@@ -563,7 +563,7 @@ Player-facing text never uses the word "relay" for panel sounds. Captions feed t
 
 Red wants the pattern-native hint in the game: the wall's arrows click round to point a route in three 30° ratchets, then the rows step along it. These rules govern it during pursuit:
 
-**As built (2026-10-22 21:48):** `FrontRoomsWayfinding` and `FrontRoomsWayCueDriver` (关卡设计) drive `FrontRoomsCueInk` (游戏视觉) in main. The cue is live on desktop; phones and WebGL keep the plain print. The station phase waits for M4, so until then the calm route leads to the EXIT. m3 was settled on 10-24 by 信息设计, the cue's owner (B): see **Retract keeps the step rule** below.
+**As built (2026-10-22 21:48):** `FrontRoomsWayfinding` and `FrontRoomsWayCueDriver` (关卡设计) drive `FrontRoomsCueInk` (游戏视觉) in main. The cue is live on desktop and, turn only, on phones (C34); WebGL keeps the plain print. Corrected 2026-11-12: the station phase is built (M5), so on a floor whose station still holds its key the calm route leads to the station TV, and to the EXIT after the take (`FrontRoomsWayCueDriver.SyncMapStation`). The arrows turn only in the moments below: never outside a warning or a chase, and never because the player seems lost. The EXIT and the station are placed once per floor and never move. m3 was settled on 10-24 by 信息设计, the cue's owner (B): see **Retract keeps the step rule** below.
 
 | Moment | Arrows | Why |
 |---|---|---|

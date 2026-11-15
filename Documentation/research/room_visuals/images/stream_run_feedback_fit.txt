@@ -1,0 +1,26 @@
+stream_run_feedback.jpg 1920x5795, 23 tiles
+title | STREAM FEEDBACK: DOORS, RUN ROOM X2, NO TV | 747/1552 FIT
+elec_1m.png | Before · the lite at 1 m | the wall's face in the hole: the pale panel | label 210/938 data 344/716 FIT
+elec_1m.png | After · the room behind | an electrical room, its own pane | label 209/938 data 256/717 FIT
+elec_1m.png | Electrical room | panelboards, conduit, the wire | label 139/617 data 240/466 FIT
+staff_1m.png | Staff only | steel shelving, records cartons | label 90/617 data 248/515 FIT
+stencil_1m.png | Not an exit | mop sink, mop rack, riser | label 92/617 data 200/513 FIT
+elec_5m.png | Before · 12 m room | the far door 9 m away | label 176/938 data 168/750 FIT
+elec_5m.png | After · 24 m room | the far door 21 m away | label 165/938 data 176/761 FIT
+run_mid.png | Before · from z 6 | one cell of depth left | label 159/938 data 176/767 FIT
+run_mid.png | After · from z 6 | 18 m of corridor ahead | label 148/938 data 176/778 FIT
+run_back.png | Before · looking back | 12 m to the entrance | label 192/938 data 160/734 FIT
+run_back.png | After · looking back | 24 m to the entrance | label 181/938 data 160/745 FIT
+seam_floor.png | Seam · floor | z 12, no joint | label 114/617 data 112/491 FIT
+seam_wall.png | Seam · wall | rails and courses run on | label 106/617 data 192/499 FIT
+seam_soffit.png | Seam · soffit | strips every 3 m, 8 of them | label 117/617 data 216/488 FIT
+run_08_raw.png | Phone before · z 8 | Medium tier | label 166/617 data 88/439 FIT
+run_08_raw.png | Phone after · z 8 | Medium tier | label 155/617 data 88/450 FIT
+elec_1m.png | Phone after · the lite | the room reads on iPhone | label 193/617 data 192/412 FIT
+tv_close.png | Before · title room 1 | the T6 TV on the end wall | label 192/938 data 200/734 FIT
+tv_close.png | After · title room 1 | no TV | label 181/938 data 40/745 FIT
+wait_tv.png | Before · waiting room | the dark wall TV | label 194/938 data 128/732 FIT
+wait_tv.png | After · waiting room | no TV | label 183/938 data 40/743 FIT
+05_start_door_aim.png | Start door from the map | shut for good: LOCKED, E rattles it | label 214/938 data 280/712 FIT
+01_aim.png | The try at 0.85 m | ran before the pane fix: old lite | label 154/938 data 264/772 FIT
+ALL LABELS FIT

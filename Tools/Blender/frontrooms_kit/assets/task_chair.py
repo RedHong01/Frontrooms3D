@@ -67,6 +67,9 @@ import bmesh
 from mathutils import Vector
 
 NAME = "Kit_TaskChair"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 rebuilt; LOD2 rebuilt.
+LOD_LEVELS = {1: "q", 2: "q"}
 LODS = (0.31, 0.09)       # fix 3: 0.31 of the 5.17k LOD0 = fix 2's ~1,620 (0.35 of 4,634)
 SMOOTH_ANGLE = 50.0
 VARIANTS = {"Kit_TaskChair_Navy": {"Prop_FabricCubicle": "Prop_FabricNavy"}}

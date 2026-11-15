@@ -349,8 +349,11 @@ public static class FrontRoomsRenderSetup
     // Level 0 print palettes (gen_surfaces.py LOBBY_PALETTE / COLD_PALETTE); Shift is the Lobby
     // run under its own tint. One paper and one print serve all three wallpapers.
     static Color Hex(string hex) => ColorUtility.TryParseHtmlString(hex, out var c) ? c : Color.magenta;
-    static SurfaceDef LobbyPrint(SurfaceDef d) { d.texture = "Wallpaper_Paper"; d.print = "Wallpaper_Print_P"; d.inkGround = Hex("#D2C27C"); d.inkMid = Hex("#AC9A52"); d.inkDeep = Hex("#766A34"); d.inkCream = Hex("#E3D594"); return d; }
-    static SurfaceDef ColdPrint(SurfaceDef d) { d.texture = "Wallpaper_Paper"; d.print = "Wallpaper_Print_P"; d.inkGround = Hex("#AFC0B6"); d.inkMid = Hex("#87998F"); d.inkDeep = Hex("#56655E"); d.inkCream = Hex("#C5D3C9"); return d; }
+    // The print's four inks pulled a quarter of the way toward the print's mean ink colour (Red 2026-11-12 14:21:14, the Level 0 paper's
+    // light-dark contrast -25 %: research/stairwell/80_stairwell_a_production.md 6.21; before: #D2C27C / #AC9A52 / #766A34 / #E3D594).
+    static SurfaceDef LobbyPrint(SurfaceDef d) { d.texture = "Wallpaper_Paper"; d.print = "Wallpaper_Print_P"; d.inkGround = Hex("#CEBE78"); d.inkMid = Hex("#B1A059"); d.inkDeep = Hex("#8D8047"); d.inkCream = Hex("#DBCC8B"); return d; }
+    // The same -25 % for the cold print (before: #AFC0B6 / #87998F / #56655E / #C5D3C9).
+    static SurfaceDef ColdPrint(SurfaceDef d) { d.texture = "Wallpaper_Paper"; d.print = "Wallpaper_Print_P"; d.inkGround = Hex("#ABBCB2"); d.inkMid = Hex("#8D9F95"); d.inkDeep = Hex("#6D7C75"); d.inkCream = Hex("#BCCBC1"); return d; }
 
     static readonly SurfaceDef[] SurfaceDefs =
     {

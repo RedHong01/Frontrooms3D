@@ -54,6 +54,10 @@ public sealed partial class FrontRoomsMapWorld
     // Push-shut (Red 2026-11-04: "再去碰门就没有那种能够把门给挤关闭上"): the face a leaf hangs toward, pressed, takes the leaf back
     // to its frame. A squeeze back clicks shut within this of the frame (every rest is at least 3 deg open, 20_design 1.7).
     const float BodyShutLatchDegrees = 3f;
+    // An open leaf at rest answers a press within 70 deg of the point it is touched (its face, or its free edge), not only
+    // 60 deg of its face (11-12, measured: a player walking at an open door meets it edge-on or aslant, and every such bump
+    // slid off). Sliding along it (under 20 deg) still does nothing.
+    const float BodyOpenCone = .34f;
 
     // For either parity of a cell, its north/south and east/west leaves choose different corners.
     public static bool BodyDoorReverseHinge(GridCoord a, GridCoord b)
@@ -104,6 +108,12 @@ public sealed partial class FrontRoomsMapWorld
     int doorTicks;
     bool bodyStepping, bodySyncPending;
     readonly List<Door> bodyStepScratch = new List<Door>();
+    // The door the body last shut itself (a push-shut, a touch-close) and the last time it pressed it: under one unbroken
+    // press it stays shut (no lean, no reopen), across the game's step aside too (ResetBodyDoorInput keeps it).
+    long bodyHoldEdge;
+    float bodyHoldPressAt = float.NegativeInfinity, bodyHoldStartedAt;
+    // The longest that hold lasts after the shut began (a walk that wanders back to the door later opens it as ever).
+    const float BodyHoldSeconds = 1.5f;
 
     /// <summary>Discard input holds after a pause, teleport or move lock. Rest angles are not lost.</summary>
     public void ResetBodyDoorInput()
@@ -121,11 +131,19 @@ public sealed partial class FrontRoomsMapWorld
             d.bodyStepTick = int.MinValue;
             if (d.motion == DoorMotion.Follow) RestBodyDoor(d);
         }
+        // The registered locked doors' approaches end with the map doors' episodes (their rattle clocks stay).
+        foreach (var t in lockedDoorTries.Values)
+        {
+            t.bumped = false;
+            t.nearAt = float.NegativeInfinity;
+        }
     }
 
     void ForgetBodyDoors()
     {
         ResetBodyDoorInput();
+        bodyHoldEdge = 0;
+        bodyHoldPressAt = float.NegativeInfinity;
         bodyRestAngles.Clear();
         bodyRelayTouched.Clear();
         bodyHeldSeconds.Clear();
@@ -184,6 +202,7 @@ public sealed partial class FrontRoomsMapWorld
         TrackBodyPasses(input);
         bodyPromptDoor = null;
         if (!TryBodyPull(input, ref result)) result = SolveBodyContact(input, dt, result);
+        HoldOutOfClosingSweep(input, ref result);
         // Every body swing moves here, once a frame and before the body does, so the controller meets the leaf where it is drawn.
         StepBodySwings(input, dt, ref result);
         if (bodySyncPending)
@@ -203,6 +222,18 @@ public sealed partial class FrontRoomsMapWorld
         var deliberate = moving && speed >= 1f && input.rawTilt >= .2f;
         var direction = moving ? input.inputMove.normalized : Vector3.zero;
         var slow = input.gait == BodyDoorGait.Slow;
+        // The door the body last shut itself stays shut while the body keeps walking at it (within 1.5 m and 60 deg), and lets
+        // go 0.10 s after the body stops or turns away, or BodyHoldSeconds after the shut began (11-12: a held stick reopened it
+        // 0.12 s after it latched).
+        var holdDoor = bodyHoldEdge != 0 && doorByEdge.TryGetValue(bodyHoldEdge, out var held) ? held : null;
+        if (holdDoor != null)
+        {
+            var toHeld = holdDoor.position - input.feet;
+            toHeld.y = 0f;
+            if (bodyClock - bodyHoldStartedAt > BodyHoldSeconds) bodyHoldPressAt = float.NegativeInfinity;
+            else if (deliberate && toHeld.sqrMagnitude < 2.25f && Vector3.Dot(direction, toHeld.normalized) > .5f) bodyHoldPressAt = bodyClock;
+            if (bodyClock - bodyHoldPressAt > .10f) { bodyHoldEdge = 0; holdDoor = null; }
+        }
         var sprint = input.sprintingNow || input.gait == BodyDoorGait.Sprint;
         var barge = sprint || input.sinceSprint >= 0f && input.sinceSprint <= BodyDoorBargeGrace
             && speed >= 3.2f - .01f && Vector3.Dot(direction, input.viewForward) >= Mathf.Cos(70f * Mathf.Deg2Rad);
@@ -230,7 +261,8 @@ public sealed partial class FrontRoomsMapWorld
             // the body pushed a press facing it closes the door (touch-close, decision 14B).
             var front = !IsLatched(door) && AheadOfLeaf(door, input.feet);
             var shuttable = front && CanPushShut(door);
-            var openRest = door.angle >= DoorPassableDegrees && door.motion == DoorMotion.None;
+            // A leaf settling on its stop (natural swing) is at rest for the body.
+            var openRest = door.angle >= DoorPassableDegrees && RestingOnStop(door);
             if (openRest && !CanPushShut(door)) continue;
             var follow = door.motion == DoorMotion.Follow;
             var next = input.feet + input.inputMove;
@@ -240,18 +272,23 @@ public sealed partial class FrontRoomsMapWorld
                 var aheadDistance = BodyLeafDistance(door, ahead, out var aheadAlong);
                 if (aheadDistance <= BodyDoorReach) { next = ahead; nextDistance = aheadDistance; along = aheadAlong; }
             }
-            // A squeeze holds its leaf a little past the reach and the cone (the leaf turns away under the press).
-            if (nextDistance > BodyDoorReach + (follow ? BodyFollowSlack : 0f) || along < .15f || along > LeafLength) continue;
-            var normal = BodyLeafNormal(door, input.feet);
-            if (Vector3.Dot(direction, -normal) < (follow ? BodyFollowCone : .5f)) continue;
-            // From the front only a run into the doorway still carries the leaf through the frame (A12 Through); every other
-            // press pushes a plain leaf shut. A leaf no body may push shut moves from the front only for a crossing, as before.
+            // A squeeze holds its leaf a little past the reach and the cone (the leaf turns away under the press). An open leaf at
+            // rest is also met at its free edge, and by a press toward the touched point (BodyOpenCone).
+            if (nextDistance > BodyDoorReach + (follow ? BodyFollowSlack : 0f) || along < .15f
+                || along > LeafLength + (openRest ? BodyDoorReach : 0f)) continue;
+            var toward = openRest ? BodyLeafToward(door, input.feet) : -BodyLeafNormal(door, input.feet);
+            if (Vector3.Dot(direction, toward) < (follow ? BodyFollowCone : openRest ? BodyOpenCone : .5f)) continue;
+            // A body going through the doorway that only brushes an open leaf's free edge from the doorway side passes by it.
+            if (openRest && !front && along > LeafLength && BodyIntendsCrossing(door, input.feet, next)) continue;
+            // From the front, a walk or a run into the doorway carries a leaf ajar toward the body through the frame (A12 Through,
+            // one motion; 11-12: the 11-04 shut-then-reopen stuttered); a slow press, a press beside the doorway, and any press
+            // on an open leaf at rest push it shut. A leaf already going back under the body keeps that act. A leaf no body may
+            // push shut moves from the front only for a crossing, as before.
             var shut = false;
             if (front)
             {
                 var crossing = BodyIntendsCrossing(door, input.feet, next);
-                // A leaf already going back under the body keeps that act (a run begun mid-push changes nothing).
-                shut = shuttable && (door.bodyShut || !(barge && crossing));
+                shut = shuttable && (door.bodyShut || openRest || slow || !crossing);
                 if (!shut && !crossing) continue;
             }
             if (nextDistance < best) { contact = door; best = nextDistance; contactShut = shut; contactClose = !front && openRest; }
@@ -262,6 +299,13 @@ public sealed partial class FrontRoomsMapWorld
         foreach (var edge in bodyScratch) bodyContacts.Remove(edge);
         foreach (var other in doorByEdge.Values)
             if (other != contact && other.motion == DoorMotion.Follow) RestBodyDoor(other);
+        // A registered locked door (RegisterLockedDoor, Red 2026-11-12): its approach is kept on every frame; with no map door
+        // pressed, the first deliberate press into it in an approach is the try (rattle, the LOCKED bump; slow: the silent bump).
+        if (lockedDoors.Count > 0)
+        {
+            var lockedBump = SolveLockedDoorBody(input, deliberate && contact == null, direction, slow);
+            if (lockedBump != BodyDoorBump.None) result.bumpKind = lockedBump;
+        }
         if (contact == null) return result;
         var d = contact;
         result.door = d;
@@ -271,6 +315,8 @@ public sealed partial class FrontRoomsMapWorld
             bodyContacts.Add(d.edge, episode);
         }
         episode.nearAt = episode.pressedAt = bodyClock;
+        // A door the body itself just shut stays shut while the body keeps walking at it: no lean, no reopen (holdDoor).
+        if (d == holdDoor && IsLatched(d)) return result;
         // A press on the other face of a leaf at rest, or for another act (an open, a push-shut, a touch-close), is a new act in
         // the episode (the body went round the leaf's tip, or the leaf finished the last one).
         if (episode.verb && (episode.shut != contactShut || episode.close != contactClose) && d.motion == DoorMotion.None)
@@ -300,8 +346,7 @@ public sealed partial class FrontRoomsMapWorld
             {
                 d.rattledAt = doorClock;
                 SwingAwayFrom(d, input.feet);
-                DoorLocked?.Invoke(d.position);
-                DoorRattled?.Invoke(d, LockPoint(d, input.feet));
+                RaiseLockedTry(d.position, d, LockPoint(d, input.feet), true);
                 Rattle(d);
             }
             return BodyBlocked(d, episode, slow ? BodyDoorBump.LockedSilent : BodyDoorBump.Locked, ref result);
@@ -379,6 +424,45 @@ public sealed partial class FrontRoomsMapWorld
         if (relay.HasValue && need > d.angle + .01f && LimitByBody(d, d.angle, need, relay.Value, RelayClearance) + .01f < need)
             return BodyBlocked(d, episode, BodyDoorBump.Held, ref result);
         return result;
+    }
+
+    // The registered locked doors near the body: the hip's height (within every leaf), and the approach's 0.5 m (20_design 1.8).
+    const float LockedBodyHeight = .9f, LockedBodyNear = .5f;
+    static readonly Collider[] lockedBodyHits = new Collider[16];
+
+    /// <summary>
+    /// The body against registered locked doors, once a frame: each one within 0.5 m keeps its approach (nearAt); an approach ends
+    /// 0.5 s after the body leaves that range (20_design 1.8: stop-go inching never raises noise twice; 交互设计 11-12, so a thumb
+    /// lifted off the stick at the door does not rattle it again). On <paramref name="press"/> (a deliberate move, no map door
+    /// pressed), the first press of an approach into a door's face (its next step within BodyDoorReach of the leaf, moving within
+    /// 60 deg of it) is one try: RattleLockedDoor unless slow, and the LOCKED bump (LockedSilent when slow), as a keyless locked
+    /// map door's episode. The door's own collider stops the body; nothing here holds it.
+    /// </summary>
+    BodyDoorBump SolveLockedDoorBody(BodyDoorInput input, bool press, Vector3 direction, bool slow)
+    {
+        var bump = BodyDoorBump.None;
+        var hip = input.feet + Vector3.up * LockedBodyHeight;
+        var count = Physics.OverlapSphereNonAlloc(hip, LockedBodyNear, lockedBodyHits, ~0, QueryTriggerInteraction.Ignore);
+        for (var i = 0; i < count; i++)
+        {
+            var c = lockedBodyHits[i];
+            lockedBodyHits[i] = null;
+            if (c == null || !lockedDoors.ContainsKey(c)) continue;
+            var t = LockedTryOf(c);
+            t.nearAt = bodyClock;
+            if (!press || t.bumped || bump != BodyDoorBump.None) continue;
+            var next = hip + input.inputMove;
+            var to = c.ClosestPoint(next) - next;
+            to.y = 0f;
+            var distance = to.magnitude;
+            if (distance > BodyDoorReach || distance > 1e-4f && Vector3.Dot(direction, to / distance) < .5f) continue;
+            t.bumped = true;
+            if (!slow) RattleLockedDoor(c, input.feet);
+            bump = slow ? BodyDoorBump.LockedSilent : BodyDoorBump.Locked;
+        }
+        foreach (var t in lockedDoorTries.Values)
+            if (t.bumped && bodyClock - t.nearAt > .5f) t.bumped = false;
+        return bump;
     }
 
     // A plain door a barge would burst open now: unlocked, unsealed, whole, no armed bar, held by nothing, still, short of open.
@@ -463,9 +547,15 @@ public sealed partial class FrontRoomsMapWorld
     // still goes through (the contact gate). Pressing on into the latched leaf is a new act: its lean, then an open away.
 
     // A plain leaf out of the frame a body may push back to it: whole, not the EXIT, not being broken or key-held, no armed bar,
-    // and at rest or already going back under a body.
+    // and at rest (a leaf settling on its stop, natural swing, counts), already going back under a body, or in the player's own
+    // shut (the pull's, a touch-close's; 11-12: a body catching up with it from the front snagged on its slow smoothstep).
+    // At rest, settling on its stop, or easing back onto it off a body it bounced onto (natural swing).
+    static bool RestingOnStop(Door d) => d.motion == DoorMotion.None || d.motion == DoorMotion.Settle || d.motion == DoorMotion.Swing && d.settleReturn;
+
     bool CanPushShut(Door d) => !d.broken && !IsExitDoor(d) && !IsBeingBroken(d) && !IsHeldForKey(d) && !IsAlarmArmed(d)
-        && (d.motion == DoorMotion.None || d.bodyShut && (d.motion == DoorMotion.Follow || d.motion == DoorMotion.Through));
+        && (RestingOnStop(d)
+            || d.bodyShut && (d.motion == DoorMotion.Follow || d.motion == DoorMotion.Through)
+            || d.motion == DoorMotion.Shut && d.swingKind != DoorSwingKind.Relay && d.swingKind != DoorSwingKind.World);
 
     BodyDoorResult PushBodyShut(Door d, BodyContact episode, BodyDoorInput input, bool slow, bool barge, BodyDoorResult result)
     {
@@ -473,9 +563,13 @@ public sealed partial class FrontRoomsMapWorld
         {
             episode.verb = episode.shut = true;
             episode.close = false;
-            var verb = barge && !slow ? DoorSwingKind.Slam : DoorSwingKind.Ease;
-            BeginBodyShut(d, verb, slow);
-            RaiseDoorMoved(d);
+            // A shut already under way is the same act going on: its verb, no new noise, and its swing (never a squeeze).
+            var going = d.motion == DoorMotion.Shut;
+            var verb = going ? d.swingKind : barge && !slow ? DoorSwingKind.Slam : DoorSwingKind.Ease;
+            BeginBodyShut(d, verb, slow && !going);
+            if (!going) RaiseDoorMoved(d);
+            bodyHoldEdge = d.edge;
+            bodyHoldPressAt = bodyHoldStartedAt = bodyClock;
             result.shut = true;
             result.verb = verb;
         }
@@ -576,26 +670,118 @@ public sealed partial class FrontRoomsMapWorld
 
     // ---------- Touch-close: the face the body pushed, of an open leaf (decision 14B) ----------
     // Red 2026-11-04, decision 14 in 30_for_red_zh.md: "要，选 B". A press on the face the body pushed of a plain leaf open at rest
-    // (70 deg or more, where it cannot go further), facing it, closes it after the walk's lean (0.30 s slow) as A12's shut does
-    // (ShutDoor): the leaf swings back to its frame and the game steps the body clear (DoorPulled, A19's step aside); under the
-    // Relay's sight or in a chase there is no step and the leaf waits on the body. Quiet (EASE), or a SLAM after a run through
-    // this door within BodyDoorSlamWindow and a press at a walk or more, as the pull's. Looking away, the leaf stays a wall.
+    // (70 deg or more, where it cannot go further), or on its free edge from that side, closes it after a lean, as A12's shut
+    // does: the leaf swings back to its frame and the game steps the body out of its way (DoorPulled, A19's step aside); under
+    // the Relay's sight or in a chase there is no step and the leaf waits on the body. Quiet (EASE), or a SLAM after a run
+    // through this door within BodyDoorSlamWindow and a press at a walk or more, as the pull's.
+    // 11-12 (Red: "目前这部分没有做的特别好"; measured in a clone): the lean is the walk's 0.12 s (0.30 s slow) when the body looks at
+    // the point it touches, else the blind 0.40 s (it was refused); the step goes to the nearest spot out of the leaf's way
+    // (BodyCloseClear), no longer always along the wall toward the latch, where the held stick walked the body back into the
+    // closing leaf and the door stopped on it half shut.
     BodyDoorResult CloseBodyDoor(Door d, BodyContact episode, BodyDoorInput input, float dt, bool slow, BodyDoorResult result)
     {
         if (episode.verb) return result;
-        if (Vector3.Dot(input.viewForward, -BodyLeafNormal(d, input.feet)) < .5f) { episode.lean = 0f; return result; }
+        var facing = Vector3.Dot(input.viewForward, BodyLeafToward(d, input.feet)) >= BodyOpenCone;
         episode.lean += dt;
-        if (episode.lean + 1e-5f < (slow ? .30f : .12f)) return BodyBlocked(d, episode, BodyDoorBump.Lean, ref result, false);
+        if (episode.lean + 1e-5f < (!facing ? .40f : slow ? .30f : .12f)) return BodyBlocked(d, episode, BodyDoorBump.Lean, ref result, false);
         episode.verb = episode.close = true;
         episode.shut = false;
         var speed = input.inputMove.magnitude / dt;
         var slam = !slow && speed >= 3.2f - .01f && bodyPassedEdge == d.edge && bodyPassedSprint
             && bodyClock - bodyPassedAt <= BodyDoorSlamWindow;
         var kind = slam ? DoorSwingKind.Slam : DoorSwingKind.Ease;
-        ShutDoor(d, input.feet, kind);
+        // ShutDoor's state, with this act's own step spot.
+        BeginVerb(d, kind);
+        bodyRestAngles.Remove(d.edge);
+        d.bodyDriven = d.bodyFloorActive = false;
+        d.open = false;
+        openDoors.Remove(d.edge);
+        ajarDoors.Remove(d.edge);
+        d.pull = OnSwingSide(d, input.feet);
+        var clear = BodyCloseClear(d, input.feet);
+        if (clear.HasValue) DoorPulled?.Invoke(d, clear.Value);
+        d.wait = 0f;
+        d.motion = DoorMotion.Shut;
+        d.shutPhase = InverseSmoothstep(Mathf.Clamp01(d.angle / ModuleUnits.DoorSwingDegrees));
+        if (!movingDoors.Contains(d)) movingDoors.Add(d);
+        TouchPassageRevision();
+        RaiseDoorMoved(d);
+        bodyHoldEdge = d.edge;
+        bodyHoldPressAt = bodyHoldStartedAt = bodyClock;
         result.shut = true;
         result.verb = kind;
         return result;
+    }
+
+    // A leaf the player is shutting (the pull's, a touch-close's) keeps its way: a move that would take the body further into
+    // what is left of its sweep waits, so a held stick never walks the body back into the closing leaf, which then stopped on
+    // it half shut (11-12, measured). Moves that leave the sweep, or stay clear of it, are free.
+    void HoldOutOfClosingSweep(BodyDoorInput input, ref BodyDoorResult result)
+    {
+        if (result.moveScale <= 0f || input.inputMove.sqrMagnitude < 1e-8f) return;
+        var next = input.feet + input.inputMove * result.moveScale;
+        foreach (var door in movingDoors)
+        {
+            if (door.hinge == null || door.motion != DoorMotion.Shut || door.swingKind == DoorSwingKind.Relay
+                || door.swingKind == DoorSwingKind.World) continue;
+            if (LimitByBody(door, door.angle, 0f, next, PlayerClearance) <= LimitByBody(door, door.angle, 0f, input.feet, PlayerClearance) + .01f) continue;
+            result.moveScale = 0f;
+            result.blocked = true;
+            return;
+        }
+    }
+
+    // Where the touch-close steps the body: the nearest of three spots out of the closing leaf's way, each with room for the
+    // body and within the game's step (PullStepSpeed x PullStepSeconds): back through the opening to the side the leaf is not
+    // on (a body in the doorway), straight out from the hinge past the leaf's reach (a body in front of the leaf), and
+    // ClearOfSwing's spot in the keep-clear strip. Null when the body stands wholly on the side the leaf is not on (the closing
+    // leaf cannot reach it), or no spot is. (Not ClearOfSwing's own test: it lets a body within its reach of the hinge stay put,
+    // and a body pressing the leaf by the hinge then slid along it into the room with the door stopped on it; measured 11-12.)
+    Vector3? BodyCloseClear(Door door, Vector3 feet)
+    {
+        var p = DoorPlan(door, feet);
+        if (p.y <= -(LeafHalfThickness + PlayerClearance)) return null;
+        var strip = ClearOfSwing(door, feet, PlayerClearance, door.angle, 0f);
+        var reach = LeafLength + LeafHalfThickness + PlayerClearance + .03f;
+        var margin = PlayerClearance + .03f;
+        Vector3? best = null;
+        var bestDistance = PullStepSpeed * PullStepSeconds;
+        var back = FromDoorPlan(door, new Vector2(Mathf.Clamp(p.x, margin, DoorWidth - margin), -(LeafHalfThickness + margin)), feet.y);
+        var radial = p.sqrMagnitude > 1e-4f ? FromDoorPlan(door, p.normalized * reach, feet.y) : strip;
+        foreach (var spot in new[] { back, radial, strip })
+        {
+            var distance = Vector3.Distance(Flat(spot), Flat(feet));
+            if (distance < 1e-3f || distance > bestDistance || spot != strip && !BodySpotClear(spot)) continue;
+            best = spot;
+            bestDistance = distance;
+        }
+        return best;
+    }
+
+    readonly Collider[] bodySpotHits = new Collider[8];
+
+    // Room for the player's capsule at a spot (anything but the player itself in the way: walls, props, a leaf).
+    bool BodySpotClear(Vector3 feet)
+    {
+        var hits = Physics.OverlapCapsuleNonAlloc(feet + Vector3.up * .36f, feet + Vector3.up * 1.39f, ModuleUnits.PlayerRadius,
+            bodySpotHits, ~0, QueryTriggerInteraction.Ignore);
+        for (var i = 0; i < hits; i++)
+            if (player == null || !bodySpotHits[i].transform.IsChildOf(player)) return false;
+        return true;
+    }
+
+    static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
+
+    // The flat direction from a point to the nearest point of the leaf: its face, or its free edge past its length.
+    static Vector3 BodyLeafToward(Door door, Vector3 feet)
+    {
+        var p = DoorPlan(door, feet);
+        var radians = door.angle * Mathf.Deg2Rad;
+        var axis = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians));
+        var plan = axis * Mathf.Clamp(Vector2.Dot(p, axis), 0f, LeafLength) - p;
+        if (plan.sqrMagnitude < 1e-8f) return Vector3.zero;
+        plan.Normalize();
+        return (DoorRotation(door) * (Vector3.forward * plan.x + Vector3.right * (-door.swing * plan.y))).normalized;
     }
 
     // ---------- The body's swing: one planned ease-out ----------
@@ -819,7 +1005,7 @@ public sealed partial class FrontRoomsMapWorld
         var door = input.aimDoor;
         if (door != null && doorByEdge.TryGetValue(door.edge, out var current)) door = current;
         if (door == null || door.hinge == null || IsLatched(door) || door.broken || IsBeingBroken(door)
-            || IsHeldForKey(door) || IsExitDoor(door) || IsSealedExit(door) || door.motion != DoorMotion.None
+            || IsHeldForKey(door) || IsExitDoor(door) || IsSealedExit(door) || !RestingOnStop(door)
             || AheadOfLeaf(door, input.feet))
         {
             bodyPullLook = bodyPullBack = 0f;
@@ -858,7 +1044,7 @@ public sealed partial class FrontRoomsMapWorld
         door.wait = door.clock = 0f;
         door.from = door.angle;
         door.motion = DoorMotion.Shut;
-        door.shutPhase = InverseSmoothstep(Mathf.Clamp01(door.angle / ModuleUnits.DoorSwingDegrees));
+        door.shutPhase = ShutPhaseOf(door, door.angle);
         if (!movingDoors.Contains(door)) movingDoors.Add(door);
         RaiseDoorMoved(door);
         TouchPassageRevision();

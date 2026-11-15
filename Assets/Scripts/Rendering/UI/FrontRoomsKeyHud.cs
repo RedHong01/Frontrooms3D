@@ -230,6 +230,12 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
     /// keyZone's identity, haveKey (LockedHaveKey) and, for Read / Examine, the words as shown.</summary>
     public void SetAim(FrontRoomsMapWorld.AimKind kind, Identity id, bool haveKey, string prompt) { SetAim(AimOf(kind), id, haveKey, prompt); }
 
+    /// <summary>stream_feedback (2026-11-12): every frame, instead of SetAim, while the crosshair is on a door that does not open by
+    /// default (FrontRoomsLockedDoor: no key opens it). The padlock as on any locked door (this floor's token, <paramref name="id"/>),
+    /// line 1 LOCKED and no line 2: NEEDS STAIR KEY would send the player for a key that does not open it. The reaction to a try
+    /// (NoKey: the tug and its cue) is the same.</summary>
+    public void SetAimLockedDoor(Identity id) { SetAim(Aim.Locked, id, false, FrontRoomsLockedDoor.Prompt); }
+
     /// <summary>The map's AimKind as a crosshair state (grammar sec. 2 / sec. 4): Locked and LockedHaveKey = the padlock,
     /// Broken = B.4, Read / Examine = the eye, Open / Shut / AlarmDoor / TakeKey = Use and Glass / GlassTap / Pry / PryAlarmed = Hold
     /// (no state; the dot and the map's prompt, but they count as waiting), None. Every kind of the map's 14 has its answer here.</summary>
@@ -961,7 +967,10 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         public override int Rank => 3;
         public override Aim Kind => Aim.Locked;
         public override bool Serves(Aim a) { return a == Aim.Locked; }
-        public override bool Same(Aim a, Identity i, string text) { return a == Aim.Locked && i.Equals(id); }
+        public override bool Same(Aim a, Identity i, string text) { return a == Aim.Locked && i.Equals(id) && LockText(text) == lockText; }
+        // stream_feedback: the words of a door that does not open by default (SetAimLockedDoor), else null (every other lock).
+        static string LockText(string text) => string.Equals(text, FrontRoomsLockedDoor.Prompt, StringComparison.Ordinal) ? FrontRoomsLockedDoor.Prompt : null;
+        string lockText;
         public override string Phase => unlocking ? (umode == UMode.B && peakFade > 0f ? (tRet < 0f ? "unlock-hidden" : "unlock-return") : "unlock") : lockIn ? (u < 1f ? "in" : "hold") : "out";
         public override bool Open => unlocking || lockIn;
 
@@ -981,8 +990,8 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         {
             var i = H.aimId;
             if (!geoSet || !id.Equals(i)) { geo = HM.GeoOf((HM.Shape)(int)i.shape); geoSet = true; }
-            id = i; haveKey = H.aimHaveKey;
-            H.SetLines(Aim.Locked, haveKey, null, -1);
+            id = i; haveKey = H.aimHaveKey; lockText = LockText(H.aimText);
+            H.SetLines(Aim.Locked, haveKey, lockText, -1);
             fade = ReduceMotion; fresh = true; fa = 0f;
             lockIn = true; u = u0 = 0f; tDir = now; textA = text0 = 0f; tText = now;
             tDeny = -99f; unlocking = false;
@@ -1018,7 +1027,7 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         public override bool Step(float now, bool aimed, bool waiting)
         {
             // (a dwell hold, #39 (2), keeps this door's lines: the aim it would read has left)
-            if (aimed && !H.dwellHold && H.aimHaveKey != haveKey) { haveKey = H.aimHaveKey; H.SetLines(Aim.Locked, haveKey, null, -1); }
+            if (aimed && !H.dwellHold && (H.aimHaveKey != haveKey || LockText(H.aimText) != lockText)) { haveKey = H.aimHaveKey; lockText = LockText(H.aimText); H.SetLines(Aim.Locked, haveKey, lockText, -1); }
             if (unlocking) return StepUnlock(now, aimed, waiting);
             // #19: the tug holds the dot until its 0.50 s window ends, then the leave starts
             var want = aimed || (lockIn && DenyOn(now));
@@ -1550,7 +1559,8 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         }
         else if (linesKind == Aim.Locked)
         {
-            if (!linesHaveKey) { a = FrontRoomsLanguage.T(Strings.Locked); two = FrontRoomsLanguage.T(Strings.NeedsKey); }
+            // stream_feedback: a door that does not open by default says LOCKED alone (SetAimLockedDoor).
+            if (!linesHaveKey) { a = FrontRoomsLanguage.T(Strings.Locked); two = string.Equals(linesText, FrontRoomsLockedDoor.Prompt, StringComparison.Ordinal) ? "" : FrontRoomsLanguage.T(Strings.NeedsKey); }
             else
             {
                 two = FrontRoomsLanguage.T(Strings.HasKey);

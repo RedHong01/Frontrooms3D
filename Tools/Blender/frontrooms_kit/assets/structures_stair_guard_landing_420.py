@@ -5,6 +5,10 @@ import _struct_common as S
 import _struct_stair as T
 
 NAME = "Kit_StairGuard_Landing_420"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 as before, shown from 6.8 % of the screen height (was 13.3 %); LOD2 rebuilt.
+LOD_LEVELS = {1: "keep", 2: "q"}
+LOD_MOVE = (9.77, 12, 0)
 SMOOTH_ANGLE = 40.0
 BUDGET = (1600, 500, 60)
 

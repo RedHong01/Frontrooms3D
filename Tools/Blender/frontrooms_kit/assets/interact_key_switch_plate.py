@@ -22,6 +22,9 @@ import math
 import _station_common as sc
 
 NAME = "Kit_KeySwitchPlate"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD2 from 15.6 m (was 8: 12 px in the game; the Blender sweep reads it as LOD0 from there)
+LOD_LEVELS = {1: "keep", 2: "keep"}
+LOD_MOVE = (3.0, 15.6, 40.0)
 LODS = (0.94, 0.90)   # hard surface: LODs drop sub-pixel parts only (no collapse: it folded boxes into triangles)
 SMOOTH_ANGLE = 35.0
 

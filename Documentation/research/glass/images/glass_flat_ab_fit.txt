@@ -1,0 +1,36 @@
+FIT	TODAY	s00 arrival 10-17 m | 39px scrambled 35%	label 96/1234 data 680/1114
+FIT	BALANCED (REC)	0.7px strain 0.03	label 252/1234 data 289/958
+FIT	FLAT REFERENCE	floor 0.1px	label 257/1234 data 187/953
+FIT	TODAY	f10 far 10 m grazing | 48px scrambled 36%	label 96/1234 data 697/1114
+FIT	BALANCED (REC)	0.7px strain 0.05	label 252/1234 data 289/958
+FIT	FLAT REFERENCE	floor 0.1px	label 257/1234 data 187/953
+FIT	TODAY	x15 across 15 m | 43px scrambled 52%	label 96/1234 data 612/1114
+FIT	BALANCED (REC)	0.5px strain 0.04	label 252/1234 data 289/958
+FIT	FLAT REFERENCE	floor 0.2px	label 257/1234 data 187/953
+FIT	section head	From afar | desktop Ultra 1920x1080 fov 76: the arrival view, a guard run 10 m away at 10 deg, the storefront 15 m across the atrium	2614/3792
+FIT	TODAY	n0sf near 1 m face on | 16px strain 0.19	label 96/914 data 680/794
+FIT	BALANCED (REC)	0.7px strain 0.02	label 252/914 data 289/638
+FIT	B4 STRONGER NEAR	0.7px strain 0.04	label 303/914 data 289/587
+FIT	FLAT REFERENCE	floor 0.1px	label 257/914 data 187/633
+FIT	TODAY	n45g guard oblique | 46px scrambled 44%	label 96/914 data 663/794
+FIT	BALANCED (REC)	1.2px strain 0.03	label 252/914 data 289/638
+FIT	B4 STRONGER NEAR	18px scrambled 8%	label 303/914 data 289/587
+FIT	FLAT REFERENCE	floor 0.0px	label 257/914 data 187/633
+FIT	TODAY	n06g close guard 0.6 m | >=48px scrambled 39%	label 96/914 data 765/794
+FIT	BALANCED (REC)	1.0px strain 0.03	label 252/914 data 289/638
+FIT	B4 STRONGER NEAR	6.6px scrambled 9%	label 303/914 data 306/587
+FIT	FLAT REFERENCE	floor 0.0px	label 257/914 data 187/633
+FIT	section head	Up close | desktop: a storefront lite 1 m face on, a guard pane 1.5 m away at 45 deg and 0.6 m from above; B4 = a stronger near wave, 6 mrad within 1.25 m	3014/3792
+FIT	TODAY	phone f05 far 5 m grazing | 21px scrambled 36%	label 96/1234 data 782/1114
+FIT	BALANCED (REC)	0.5px strain 0.02	label 252/1234 data 289/958
+FIT	FLAT REFERENCE	floor 0.1px	label 257/1234 data 187/953
+FIT	TODAY	phone s00 arrival 10-17 m | 27px scrambled 28%	label 96/1234 data 782/1114
+FIT	BALANCED (REC)	0.2px strain 0.01	label 252/1234 data 289/958
+FIT	FLAT REFERENCE	floor 0.1px	label 257/1234 data 187/953
+FIT	section head	Phone | iPhone Pro profile, handheld URP 2622x1206 fov 92, GlassRT off: the guard run 5 m away with the storefront above it, the arrival view	2756/3792
+FIT	block head	From across the atrium	551/894
+FIT	block head	Walking past	303/894
+FIT	block head	Up close	200/894
+FIT	block head	Cost and reach	353/894
+FIT	block title	What a player sees with the balanced glass (recommended)	1671/3744
+ALL LABELS FIT

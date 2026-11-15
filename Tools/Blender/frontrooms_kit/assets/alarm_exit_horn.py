@@ -16,6 +16,8 @@ import interact_door_common as dc
 import alarm_exit_common as ax
 
 NAME = "Kit_AlarmExit_Horn"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 and LOD2 rebuilt (the grille stays; phones draw LOD1 from the near plane)
+LOD_LEVELS = {1: "q", 2: "q"}
 LOD1 = None
 LODS = None
 SMOOTH_ANGLE = 35.0

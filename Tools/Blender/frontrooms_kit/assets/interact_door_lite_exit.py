@@ -18,6 +18,10 @@ import interact_door_common as dc
 import interact_door_lite_common as lite
 
 NAME = "Kit_DoorLite_Exit"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 as before, shown from 4.4 % of the screen height (was 10.8 %); LOD2 rebuilt.
+LOD_LEVELS = {1: "keep", 2: "q"}
+LOD_MOVE = (9.76, 12, -1)
 LOD1_RATIO = 0.6
 LOD2_RATIO = 0.3
 LOD_DISTANCES = (4.0, 12.0, None)

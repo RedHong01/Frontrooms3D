@@ -97,8 +97,10 @@ public sealed class FrontRoomsMetalGlassRTRendererFeature : ScriptableRendererFe
 
     /// <summary>Smudge fade of the glass hook (G-2): the RT pass blurs smudges itself (P1), so RT fades out only at 0.45-0.70.</summary>
     internal static Vector4 Fade = new Vector4(.45f, .70f, 0f, 0f);
-    /// <summary>Roll-wave scale while RT is on (G-3): annealed glass has none; 0.02 x 0.075 = 0.0015.</summary>
-    internal static float RollScale = .075f;
+    /// <summary>Roll-wave scale while RT is on (G-3). 1 since the balanced office glass (2026-11-12, research/glass/10_implementation.md
+    /// "Flat glass"): the material's roller wave is physical now (Glass_Window 0.0015 rad, the old 0.02 x 0.075), so the traced and
+    /// the cube reflections draw the same pane.</summary>
+    internal static float RollScale = 1f;
     /// <summary>Harness: force weight 0 (RT traced but not shown) or skip the prepass (empty-pass cost test).</summary>
     internal static bool HarnessHideResult, HarnessEmptyPassOnly, HarnessLateTrace;
     /// <summary>Harness: throw inside the record, after the frame was built (fail-closed test of the record path).</summary>

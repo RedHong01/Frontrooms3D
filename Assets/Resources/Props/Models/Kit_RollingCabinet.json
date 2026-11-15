@@ -73,6 +73,10 @@
   "Prop_Rubber"
  ],
  "trianglesLod1": 374,
+ "lodDistances": [
+  7.78,
+  19.91
+ ],
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

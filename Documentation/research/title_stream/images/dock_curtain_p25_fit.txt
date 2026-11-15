@@ -1,0 +1,23 @@
+dock_curtain_p25.jpg 1920x6015, 20 tiles
+title | DOCK CURTAIN: THE SLAT JOINTS AT 0.28 | 643/1552 FIT
+cur100__main.png | Today, 1.0 m | the stream's dock, eye level, square on | stripes 67.1 % | label 105/938 data 448/821 FIT
+cur100__real.png | New, 1.0 m | stripes 55.7 % | swing x0.98, spread x0.45, fund x0.51 | label 91/938 data 432/835 FIT
+cur100__main.png | Today, close-up | the lamp pool's edge, 2x: a black line under each slat | label 132/938 data 432/794 FIT
+cur100__real.png | New, close-up | the black line grey and thin, the lit lip a bright line | label 118/938 data 440/808 FIT
+cur040__main.png | Today, 0.4 m | the body almost at the slats | stripes 67.5 % | label 105/938 data 360/821 FIT
+cur040__real.png | New, 0.4 m | stripes 44.9 % | swing x0.40, spread x0.47, fund x0.42 | label 91/938 data 432/835 FIT
+cur150__main.png | Today, 1.5 m | the curtain, its bar and the areaway | stripes 51.7 % | label 105/938 data 424/821 FIT
+cur150__real.png | New, 1.5 m | stripes 49.5 % | swing x1.13, spread x0.43, fund x0.52 | label 91/938 data 432/835 FIT
+SP5_v_sp100__main_newpaper2_raw.png | Today, SP5 1.0 m | scene 4's dock, the same kit | stripes 64.5 % | label 144/938 data 360/782 FIT
+SP5_v_sp100__real_newpaper2_raw.png | New, SP5 1.0 m | stripes 53.1 % | swing x0.54, spread x0.44, fund x0.47 | label 130/938 data 432/796 FIT
+SP5_v_sp300__main_newpaper2_raw.png | Today, SP5 3 m back | stripes 50.0 %, the block walls counted as well | label 172/938 data 376/754 FIT
+SP5_v_sp300__real_newpaper2_raw.png | New, SP5 3 m back | stripes 47.3 % | ribs fainter, the walls unchanged | label 158/938 data 400/768 FIT
+cur100__main.png | Today, phone 1.0 m | the phone tier, the same pose | stripes 72.4 % | label 160/938 data 368/766 FIT
+cur100__real.png | New, phone 1.0 m | stripes 37.2 % | swing x0.56, spread x0.31, fund x0.49 | label 146/938 data 432/780 FIT
+c_eye_raw.png | Today, title camera eye | the dock at 1.2 s, the curtain on the right | 1.0 % | label 197/938 data 408/729 FIT
+c_eye_raw.png | New, title camera eye | 5.0 %: the curtain's far lower right now counts | label 183/938 data 376/743 FIT
+midwell__main.png | Today, across the well | stripes 14.3 % | label 198/457 data 112/247 FIT
+midwell__real.png | New, across the well | stripes 14.3 % | label 184/457 data 112/261 FIT
+hdoor__main.png | Today, the jamb | stripes 35.0 % | label 132/457 data 112/313 FIT
+hdoor__real.png | New, the jamb | stripes 21.9 % | label 118/457 data 112/327 FIT
+ALL LABELS FIT

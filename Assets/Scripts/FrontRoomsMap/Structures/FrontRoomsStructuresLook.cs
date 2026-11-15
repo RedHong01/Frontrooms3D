@@ -218,26 +218,37 @@ public sealed class FrontRoomsStructuresLook : MonoBehaviour
     }
 
     /// <summary>A realtime box probe over a hall (world bounds), rendered a frame or two after it is made (after the build): in
-    /// its district's capture, with the district's lamps on, when the walker is in that district (GZ-A), else as it is.</summary>
-    public ReflectionProbe Probe(Transform parent, Bounds world, int resolution = 1024)
+    /// its district's capture, with the district's lamps on, when the walker is in that district (GZ-A), else as it is.
+    /// LW4 (research/light_design/10_research.md; W/level_space/drafts/lw4/probe_audit.md): the box is the room's faces (ceiling =
+    /// soffit + 0.02, floor 0.05 under the lowest glossy floor or water, walls on the centre lines where a neighbour continues);
+    /// 'capture' moves the eye where the box centre sits in geometry (the box stays put: center = box centre - eye); 'blend' is
+    /// URP's inward fade (0.02: a hard switch, no dip to the sky cube at a face; Unity's 1.0 blanked floors lying on a face; 0
+    /// would divide by zero); 'importance' 3 for a box nested in another; 'box' false where no box fits (stacked landings).
+    /// Blend and box projection take effect on FrontRooms/Surface only once its two keywords are in and the URP assets' flags
+    /// are on (游戏视觉, 设置菜单: after the clone A/B and Red); until then each renderer takes one probe, unprojected.</summary>
+    public ReflectionProbe Probe(Transform parent, Bounds world, int resolution = 1024, Vector3? capture = null, float blend = .02f,
+        int importance = 2, bool box = true)
     {
         try
         {
             var go = new GameObject("Reflection probe (rendered once)");
             go.transform.SetParent(parent, true);
-            go.transform.position = world.center;
+            var eye = capture ?? world.center;
+            go.transform.position = eye;
             var p = go.AddComponent<ReflectionProbe>();
             p.mode = ReflectionProbeMode.Realtime;
             p.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
             p.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
             p.resolution = resolution;
             p.size = world.size;
-            p.center = Vector3.zero;
-            p.boxProjection = true;
+            p.center = world.center - eye;
+            if (!box) unprojected.Add(p);
+            p.boxProjection = box && BoxProjection;
+            p.blendDistance = blend;
             p.hdr = true;
             p.nearClipPlane = .1f;
-            p.farClipPlane = Mathf.Max(20f, world.size.magnitude);
-            p.importance = 2;
+            p.farClipPlane = Mathf.Max(20f, world.size.magnitude + (world.center - eye).magnitude * 2f);
+            p.importance = importance;
             pendingProbes.Add(p);
             probeFrames = 2;
             known.Add(p);
@@ -249,6 +260,29 @@ public sealed class FrontRoomsStructuresLook : MonoBehaviour
             return null;
         }
     }
+
+    /// <summary>LW4's scene-4 key (Shift + /): every probe's own box projection on (default) or off, so the clone's A/B (asset
+    /// flags on, 游戏视觉's keywords in) shows off / on at the same views; in main it shows nothing until 设置菜单's flip. URP
+    /// reads each probe's flag every frame (the sign of urp_ReflProbes_ProbePosition.w): no re-capture. Probes made with
+    /// box = false stay off.</summary>
+    public static bool BoxProjection { get; private set; } = true;
+    readonly HashSet<ReflectionProbe> unprojected = new HashSet<ReflectionProbe>();
+
+    public int SetBoxProjection(bool on)
+    {
+        BoxProjection = on;
+        var n = 0;
+        foreach (var p in known)
+        {
+            if (p == null) continue;
+            p.boxProjection = on && !unprojected.Contains(p);
+            n++;
+        }
+        return n;
+    }
+
+    /// <summary>Scene end: the key back to its default (a static would outlive Play).</summary>
+    public static void ResetBoxProjection() => BoxProjection = true;
 
     /// <summary>Render every realtime scripted probe under root again a few frames from now (after a change of look); the
     /// current district's go through its capture (GZ-A: its lamps on), so a re-render here is never a second one.</summary>
@@ -610,7 +644,7 @@ public sealed class FrontRoomsStructuresLook : MonoBehaviour
         {
             var p = light.transform.position;
             var seed = district * 7919 ^ Mathf.RoundToInt(p.x * 10f) * 73856093 ^ Mathf.RoundToInt(p.y * 10f) * 19349663 ^ Mathf.RoundToInt(p.z * 10f) * 83492791;
-            var steady = lens == null || district == 1 || district == 2 || district == 6;
+            var steady = lens == null;
             lamps[lamps.Count - 1].mode = FrontRoomsStructuresLampModes.Roll(seed, steady);
         }
         if (lens != null)
@@ -782,6 +816,9 @@ public sealed class FrontRoomsStructuresLook : MonoBehaviour
             }
             pendingProbes.Clear();
         }
+#if UNITY_EDITOR
+        CheckCompileStall();
+#endif
         // GZ-A: the capture's frame. A finished capture gives the budget back, a due one forces its district's lamps on; either
         // runs the budget in this frame, before the probes render (they render with this frame's cameras).
         var startCapture = CaptureTick(district);
@@ -1139,6 +1176,19 @@ public sealed class FrontRoomsStructuresLook : MonoBehaviour
     readonly List<ReflectionProbe> heldProbes = new List<ReflectionProbe>();
     readonly HashSet<ReflectionProbe> renderedProbes = new HashSet<ReflectionProbe>();
     int heldKey = int.MinValue, heldFrame, heldUntil;
+#if UNITY_EDITOR
+    // Editor only (research/surface_detail/60_build.md 6.11.8, SP1's bright canary): Play mode compiles shader variants
+    // synchronously (FrontRoomsPlayModeShaderCompile), so the first capture of a district after FrontRooms/Surface changed can
+    // wait on the compiler inside its probes' render, and such a capture held the pool grid's lamps far too bright in the
+    // glaze until the next capture. The frame after a capture: if that frame took longer than CompileStallSeconds of wall time
+    // (a warm capture takes 0.13-0.25 s, a compiling one 1-290 s), or a compile is still running, the district is captured twice
+    // more as soon as nothing compiles (the first recapture already gave the warm probe in the clone's proof; the second is a
+    // margin for one that still meets a variant). Once per arrival or key. A player compiles nothing at draw time: none of this
+    // is built into it.
+    const float CompileStallSeconds = .5f;
+    const int StallRecaptures = 2;
+    int stallCheckFrame = -1, stallRecapturesPending, stallBudget = 1;
+#endif
 
     /// <summary>A district about to be rebuilt in place hands over its rendered probes, moved under keeper so they stay on while
     /// the old root goes: they light the fresh district until its first capture ends, then go.</summary>
@@ -1185,13 +1235,20 @@ public sealed class FrontRoomsStructuresLook : MonoBehaviour
     {
         if (d == null) return;
         here = d;
+#if UNITY_EDITOR
+        stallBudget = 1;
+#endif
         RequestCapture(d);
     }
 
     /// <summary>One of the district's keys changed it (SP1's night key and flume, SP6's dome light): its probes again.</summary>
     public void Changed(FrontRoomsStructuresDistrict d)
     {
-        if (d != null && d == here) RequestCapture(d);
+        if (d == null || d != here) return;
+#if UNITY_EDITOR
+        stallBudget = 1;
+#endif
+        RequestCapture(d);
     }
 
     /// <summary>A camera of a tool's own skips the reflection proxies (call it before the camera renders or is mirrored by
@@ -1281,10 +1338,35 @@ public sealed class FrontRoomsStructuresLook : MonoBehaviour
     static bool Capturable(ReflectionProbe p) =>
         p != null && p.isActiveAndEnabled && p.mode == ReflectionProbeMode.Realtime && p.refreshMode == ReflectionProbeRefreshMode.ViaScripting;
 
+#if UNITY_EDITOR
+    // The frame after a capture: was its frame a wait on the shader compiler? Then capture the district twice more, one capture
+    // after the other, once nothing compiles (its variants are in by then) and no capture is in flight or asked for.
+    void CheckCompileStall()
+    {
+        if (stallCheckFrame >= 0 && Time.frameCount >= stallCheckFrame)
+        {
+            var stalled = Time.unscaledDeltaTime > CompileStallSeconds || UnityEditor.ShaderUtil.anythingCompiling;
+            stallCheckFrame = -1;
+            if (stalled && stallBudget > 0)
+            {
+                stallBudget--;
+                stallRecapturesPending = StallRecaptures;
+            }
+        }
+        if (stallRecapturesPending <= 0 || UnityEditor.ShaderUtil.anythingCompiling || forcedDistrict >= 0 || captureFrames >= 0) return;
+        if (here == null || here.Root == null) { stallRecapturesPending = 0; return; }
+        stallRecapturesPending--;
+        RequestCapture(here);
+    }
+#endif
+
     void RenderCapture()
     {
         captureIds.Clear();
         captureFrame = Time.frameCount;
+#if UNITY_EDITOR
+        stallCheckFrame = captureFrame + 1;
+#endif
         foreach (var p in capturing)
         {
             var id = -1;
@@ -1447,8 +1529,11 @@ public sealed class FrontRoomsStructuresLook : MonoBehaviour
     void Drive(Lamp l)
     {
         if (l.proxies == null) return;
-        var on = l.light != null && l.scale > .001f;
-        var c = on ? ProxyRadiance(l.light.color) * l.scale : Color.black;
+        // a moded lamp's proxies at its resting level (a dead tube is no light in the glaze), never its flicker (structures_assets
+        // 60_build.md, "Pool troffers in the game's lamp modes")
+        var rest = FrontRoomsStructuresLampModes.RestLevel(l.mode);
+        var on = l.light != null && l.scale * rest > .001f;
+        var c = on ? ProxyRadiance(l.light.color) * (l.scale * rest) : Color.black;
         if (proxyBlock == null) proxyBlock = new MaterialPropertyBlock();
         foreach (var r in l.proxies)
         {

@@ -1,0 +1,23 @@
+lamp_lod.jpg 1920x3122, 20 tiles
+title | LAMP HOUSINGS' LEVELS: TODAY | NEW | 580/1576 FIT
+lv_troffer_8_0.png | Troffer 7.7 m · LOD0 | 396 tris · the reference | label 189/457 data 192/256 FIT
+lv_troffer_8_1.png | LOD1 | 216 tris · 150 px move: near edge | label 42/457 data 264/403 FIT
+lv_troffer_8_2.png | LOD2 | 44 tris · 680 px: lit far edge | label 42/457 data 240/403 FIT
+lv_troffer_8_x.png | Culled | the lens alone · 1,340 px | label 57/457 data 200/388 FIT
+lvd_troffer_8_1.png | LOD1 - LOD0, x4 | one line: the door's near edge | label 135/457 data 240/310 FIT
+lvd_troffer_8_2.png | LOD2 - LOD0, x4 | the lens's lit edge, sparks | label 135/457 data 216/310 FIT
+lvd_troffer_8_x.png | Culled - LOD0, x4 | the frame: a floating lens | label 150/457 data 208/295 FIT
+lvd_soil_8_x16.png | Soil off - on, x16 | 9/255 at most: not seen | label 152/457 data 184/293 FIT
+lv_pendant_8_0.png | Pendant 7.1 m · LOD0 | 770 tris · reference | label 188/457 data 160/257 FIT
+lv_pendant_8_1.png | LOD1 | 322 tris · 13 px move | label 42/457 data 168/403 FIT
+lv_pendant_8_2.png | LOD2 | 90 tris · 139 px | label 42/457 data 128/403 FIT
+lv_pendant_8_x.png | Culled | the lens strips alone | label 57/457 data 168/388 FIT
+lvd_pendant_8_1.png | LOD1 - LOD0, x4 | a few canopy pixels | label 135/457 data 152/310 FIT
+lvd_pendant_8_2.png | LOD2 - LOD0, x4 | a canopy and cable gone | label 135/457 data 184/310 FIT
+lvd_pendant_8_x.png | Culled - LOD0, x4 | body, canopies gone | label 150/457 data 152/295 FIT
+lvd_pendant_12_2.png | 12 m · LOD2 - LOD0 | TODAY's switch, lodBias 1 | label 172/457 data 200/273 FIT
+hallc_today_b1.png | TODAY · Level 0 hall · lodBias 1 | far troffers at LOD2 past 12 m | label 287/938 data 240/639 FIT
+hallc_new_b1.png | NEW · the same still | LOD0 to 16 m, LOD1 beyond | label 180/938 data 200/746 FIT
+hallcd_b1.png | TODAY - NEW, x3 · lodBias 1 | 2,601 px of edges; 2 lamps flickered | label 238/938 data 288/688 FIT
+hallcd_b2.png | TODAY - NEW, x3 · lodBias 2 | 451 px past 24 m; 2 lamps flickered | label 238/938 data 280/688 FIT
+ALL LABELS FIT

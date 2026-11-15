@@ -17,6 +17,9 @@ the typed digits are stretched 3.5 % horizontally (12 mm digits).
 import interact_key_common as kc
 
 NAME = "Kit_KeyTag_Long"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD2 from 7.5 m (was 3: 33 px in the game); LOD1 from 1 m as before (moved to 1.5 m it showed 28 px in the game)
+LOD_LEVELS = {1: "keep", 2: "keep"}
+LOD_MOVE = (1.0, 7.5, 15.0)
 VARIANTS = {"Kit_KeyTag_Long_Blue": {"Prop_PlasticRed": "Prop_PlasticBlue"},
             "Kit_KeyTag_Long_White": {"Prop_PlasticRed": "Prop_PlasticWhite"}}
 LOD1_RATIO, LOD2_RATIO = 400 / 1200, 60 / 1200

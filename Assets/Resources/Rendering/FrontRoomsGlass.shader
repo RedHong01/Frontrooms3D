@@ -14,7 +14,11 @@
 //                 view behind is dimmed by what the pane reflects (T .89 face-on)
 //   base        = linear (.02, .025, .022) -> dust colour where dusty
 //   smoothness  = .96 -> .62 under smudges (smudges blur the reflection)
-//   normal      = flat + .02 long-wave roll + .05 smudge normal
+//   normal      = flat + the pane's heat-treatment shape (FrontRoomsGlassWave.hlsl: a one-dimensional roller wave
+//                 of .0015 rad with its crests parallel to the sill, held at a physical size on screen; the
+//                 pane's bow; the kink at its top and bottom edges) + the smear normal (.012, within 2.5 m only).
+//                 2026-11-12, the balanced office glass: the old .02 two-way roll focused every crest at 1.5 m
+//                 and folded far reflections into bumps (research/glass/10_implementation.md, "Flat glass")
 //
 // Grime (keyword _FR_GLASS_GRIME, windows only) is laid out on the pane in
 // metres, so any pane size works: dust in the bottom 10-15 cm, in the corners
@@ -67,7 +71,7 @@ Shader "FrontRooms/Glass"
         _SmudgeSmoothness ("Smoothness under smudges", Range(0, 1)) = 0.62
         _Metallic ("Metallic (unused: specular setup)", Range(0, 1)) = 0
         _PaneF0 ("Pane reflectance face-on, both surfaces", Range(0, 0.2)) = 0.08
-        _RollStrength ("Long-wave roll (normal tilt)", Range(0, 0.1)) = 0.02
+        _RollStrength ("Roller wave slope (rad; bow and edge kink full at .0015)", Range(0, 0.01)) = 0.0015
         _RollPeriod ("Roll period (m)", Float) = 0.37
         _ReflectionMin ("Reflection at least (linear; 0 = the global intensity)", Range(0, 1)) = 0
         _DustFilm ("Even dust film (props without grime maps)", Range(0, 1)) = 0
@@ -75,7 +79,7 @@ Shader "FrontRooms/Glass"
         [Toggle(_FR_GLASS_GRIME)] _Grime ("Grime maps (window panes)", Float) = 0
         [NoScaleOffset] _GrimeMap ("Grime (R smear, G prints, B specks, A mottling)", 2D) = "black" {}
         [NoScaleOffset][Normal] _SmearNormal ("Smear normal", 2D) = "bump" {}
-        _SmudgeNormal ("Smudge normal strength", Range(0, 0.2)) = 0.05
+        _SmudgeNormal ("Smudge normal strength (within 2.5 m)", Range(0, 0.2)) = 0.012
         _DustColor ("Dust colour (sRGB swatch of linear .42/.40/.34)", Color) = (0.680, 0.665, 0.618, 1)
         _DustAlpha ("Alpha added by dust", Range(0, 1)) = 0.25
         _Dust ("Dust amount", Range(0, 1)) = 1
@@ -262,7 +266,8 @@ Shader "FrontRooms/Glass"
             // [G14 G-2] smudge fade range (perceptual roughness) set by the RT pass: (0.15, 0.45) without the RT
             // smudge blur, (0.45, 0.70) once the RT resolve blurs smudges itself (P1).
             float2 _FR_GlassRTFade;
-            // [G14 G-3] roll-wave scale while RT is on (0.075: annealed glass has no roll wave; true parallax shows it).
+            // [G14 G-3] roll-wave scale while RT is on: 1 since 2026-11-12 (the material's roller wave is physical now, the old
+            // .02 x .075, so the traced and the cube reflections draw the same pane).
             float _FR_GlassRTRollScale;
             #endif
             // [G14-HOOK-END]
@@ -588,6 +593,8 @@ Shader "FrontRooms/Glass"
 
             // [V7A-FOIL] the alarm foil (after Hash11 / ValueNoise, which it uses)
             #include "FrontRoomsGlassFoil.hlsl"
+            // the pane's heat-treatment shape: roller wave, bow, edge kink (the same code in both passes)
+            #include "FrontRoomsGlassWave.hlsl"
 
             void Frag(Varyings input, out half4 outColor : SV_Target0
             #ifdef _WRITE_RENDERING_LAYERS
@@ -609,9 +616,12 @@ Shader "FrontRooms/Glass"
                 half dust = 0, smudge = 0;
                 half2 tilt = 0;
 
-                // Float glass is never perfectly flat: a long, shallow roll along the pane.
-                float k = TWO_PI / max(_RollPeriod, 0.05);
-                float ph = input.misc.y * TWO_PI;
+                // A heat-treated pane is never perfectly flat (FrontRoomsGlassWave.hlsl): a faint roller wave with its crests
+                // parallel to the sill, the pane's bow and the kink near its top and bottom edges, at the sizes of real tempered
+                // glass. The derivative first, before any divergent branch.
+                float vPx = fwidth(m.y);
+                float camDist = length(input.positionWS - GetCameraPositionWS());
+                float faceSign = sign(dot(nGeo, cross(input.axisU, input.axisV)));
                 half roll = _RollStrength;
             // [G14-HOOK-BEGIN] RT-only roll attenuation; only traced coverage changes the normal.
             #if defined(_FR_GLASS_RT)
@@ -634,8 +644,8 @@ Shader "FrontRooms/Glass"
                 roll *= lerp(1.0h, (half)_FR_GlassRTRollScale, rtRollCoverage);
             #endif
             // [G14-HOOK-END]
-                tilt.x += roll * cos(m.x * k + ph);
-                tilt.y += 0.5h * roll * cos(dot(m, float2(0.31, 0.95)) * k * 0.37 + ph * 1.7);
+                tilt.y += FRGlassWaveTilt(m, halfSize, roll, (half)saturate(_RollStrength / FR_WAVE_REF), _RollPeriod,
+                                          input.misc.y, input.misc.z, camDist, vPx, faceSign);
 
             #if defined(_FR_GLASS_GRIME)
                 {
@@ -663,7 +673,9 @@ Shader "FrontRooms/Glass"
                     half prints = side * pband * smoothstep(0.55h, 0.80h, gB.g) * _Prints;
                     smudge = saturate(smear + prints);
                     half3 sn = UnpackNormal(SAMPLE_TEXTURE2D(_SmearNormal, sampler_SmearNormal, wuv / 0.9));
-                    tilt += sn.xy * (_SmudgeNormal * 2.0h) * smudge;
+                    // the smear's relief only up close (full at 1 m, gone by 2.5 m, where a 1.76 mm texel is about a pixel): its
+                    // residue is 0.1-0.2 um thick, so from afar a smear shows as the gloss loss and haze, never as ripples
+                    tilt += sn.xy * (_SmudgeNormal * 2.0h) * smudge * (half)saturate((2.5 - camDist) / 1.5);
                 }
             #endif
                 dust = saturate(dust + _DustFilm);
@@ -1230,11 +1242,14 @@ Shader "FrontRooms/Glass"
 
             // [V7A-FOIL] the alarm foil (after Hash11 / ValueNoise, which it uses; the same code as ForwardLit)
             #include "FrontRoomsGlassFoil.hlsl"
+            // the pane's heat-treatment shape (the same code as ForwardLit)
+            #include "FrontRoomsGlassWave.hlsl"
 
             void FragPrepass(Varyings input, out float outDepth : SV_Target0, out half4 outNormal : SV_Target1)
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                float vPx = fwidth(input.pane.y);   // the wave's derivative before the clips
                 clip(_RTReceive - 0.5);
                 half edge = (half)input.misc.x * step(0.5h, _AutoEdge);
                 clip(0.5 - input.misc.x);   // thin edge faces never trace (the 30 mm cube is not a thickness)
@@ -1248,11 +1263,11 @@ Shader "FrontRooms/Glass"
                 half smooth = _Smoothness;
                 half dust = 0, smudge = 0;
                 half2 tilt = 0;
-                float k = TWO_PI / max(_RollPeriod, 0.05);
-                float ph = input.misc.y * TWO_PI;
+                // the pane's shape as ForwardLit draws it (FrontRoomsGlassWave.hlsl), the wave x _FR_GlassRTRollScale (1)
+                float camDist = length(input.positionWS - GetCameraPositionWS());
                 half roll = _RollStrength * (half)_FR_GlassRTRollScale;
-                tilt.x += roll * cos(m.x * k + ph);
-                tilt.y += 0.5h * roll * cos(dot(m, float2(0.31, 0.95)) * k * 0.37 + ph * 1.7);
+                tilt.y += FRGlassWaveTilt(m, halfSize, roll, (half)saturate(_RollStrength / FR_WAVE_REF), _RollPeriod,
+                                          input.misc.y, input.misc.z, camDist, vPx, sign(dot(nGeo, cross(input.axisU, input.axisV))));
             #if defined(_FR_GLASS_GRIME)
                 {
                     float2 wuv = m + input.misc.yz * 7.31;
@@ -1276,7 +1291,9 @@ Shader "FrontRooms/Glass"
                     half prints = side * pband * smoothstep(0.55h, 0.80h, gB.g) * _Prints;
                     smudge = saturate(smear + prints);
                     half3 sn = UnpackNormal(SAMPLE_TEXTURE2D(_SmearNormal, sampler_SmearNormal, wuv / 0.9));
-                    tilt += sn.xy * (_SmudgeNormal * 2.0h) * smudge;
+                    // the smear's relief only up close (full at 1 m, gone by 2.5 m, where a 1.76 mm texel is about a pixel): its
+                    // residue is 0.1-0.2 um thick, so from afar a smear shows as the gloss loss and haze, never as ripples
+                    tilt += sn.xy * (_SmudgeNormal * 2.0h) * smudge * (half)saturate((2.5 - camDist) / 1.5);
                 }
             #endif
                 dust = saturate(dust + _DustFilm);

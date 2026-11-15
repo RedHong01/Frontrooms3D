@@ -11,6 +11,8 @@ import desk_phone as base
 NAME = "Kit_DeskPhone_Corded"
 LOD1 = base.LOD1
 SMOOTH_ANGLE = getattr(base, "SMOOTH_ANGLE", 35.0)
+LOD_LEVELS = base.LOD_LEVELS          # KIT-LOD1: as Kit_DeskPhone (LOD0 to 3.5 %, the authored level, cull at 1 %)
+LOD_MOVE = base.LOD_MOVE
 
 
 def build(kit):

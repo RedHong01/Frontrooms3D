@@ -30,6 +30,10 @@ import math
 import _pilecases_grain as grain
 
 NAME = "Kit_RollingCabinet"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 as before, shown from 5.1 % of the screen height (was 10.0 %).
+LOD_LEVELS = {1: "keep"}
+LOD_MOVE = (7.78, 19.91)
 LOD1 = 0.42
 SMOOTH_ANGLE = 40.0        # 8/10-sided knobs and wheels shade round; 45-degree chamfers stay crisp
 

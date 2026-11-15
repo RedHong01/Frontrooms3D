@@ -34,7 +34,8 @@ using UnityEngine.Rendering;
 ///                second renderer) "&lt;lens&gt; glow" whose only material is transparent, so GlassRT never traces it; the caller writes it the
 ///                lens's block (MapWorld: TickFixtures / WriteEmission), so a dead lamp leaves a dark patch of ceiling.
 ///                Housing = the extruded body, end caps, cables, canopies and cord (LODGroup 770 / 322 / 90 tris, desktop
-///                only). Draws: desktop 3, phone 2. Lens drive PendantLensPeak (1.4, the render's).
+///                only; LOD0 to 16 m at lodBias 1, LOD1 beyond, never LOD2 or culled: Housing). Draws: desktop 3, phone 2. Lens
+///                drive PendantLensPeak (1.4, the render's).
 ///   Wrap         Low back-of-house modules (Red 10-31: "low zones as recommended", Lo-C): the Run! B / stairwell 4 ft
 ///                wraparound (Kit_WrapFixture_4ft, in main) surface-mounted on the grid as ONE renderer, its LOD0 mesh on
 ///                desktop and its LOD2 on phones (a LOD copy would never get the lamp's level), the kit's own materials with
@@ -89,6 +90,11 @@ using UnityEngine.Rendering;
 ///   The two pool kits carry their own atlas (bronze, brushed stainless: not on the trim sheet), one material for lens and
 ///   housing alike (the housing samples emission-free regions), and a wall frame: the mounting face is the wall, local +Z
 ///   out of it, +Y up.
+///
+/// Every housing's levels are set as it is built (Housing, LAMP-LOD 2026-11-13): the families' prefabs hand over at 4 m and 12 m
+/// and cull at 46 m at lodBias 1 (the wall pack 6 / 20 / 80 m, the dock arm 6 / 18 / 60 m), which swapped what a player sees
+/// across a room; the pendant keeps LOD0 to 16 m and LOD1 beyond, every other family LOD0 at any distance, and no housing is
+/// culled (a lamp's lens never is).
 ///
 /// The map (BuildFixture) asks ForCell for its cell's lamp and builds it with BuildMapLamp under the fixture root, on the
 /// ceiling plane, long side along the root's Z; the lens is named "Lens" (a direct child, beside "Light" for GlassRT).
@@ -335,7 +341,7 @@ public static class FrontRoomsLampKit
                 second.reflectionProbeUsage = ReflectionProbeUsage.Off;
             }
         }
-        var housing = phone ? null : Housing(k, parent, position, rotation);
+        var housing = phone ? null : Housing(k, family, parent, position, rotation);
         // a pendant hangs into the Relay's reach: its body registers with the lens (the glow never does; 40_ceiling_lamps.md)
         if (family == Family.Pendant)
             FrontRoomsTrofferKit.RegisterLamp(lens, parent.TransformPoint(position).y, FrontRoomsTrofferKit.LampShape.Pendant,
@@ -390,10 +396,14 @@ public static class FrontRoomsLampKit
     {
         var k = Get(family);
         if (parent == null || k == null || !LoadDesktop(k)) return null;
-        return Housing(k, parent, position, rotation);
+        return Housing(k, family, parent, position, rotation);
     }
 
-    static GameObject Housing(Kit k, Transform parent, Vector3 position, Quaternion rotation)
+    // The housing's levels as it is built (LAMP-LOD, 2026-11-13; FrontRoomsTrofferKit.SetHousingLevels, which holds the measurements
+    // and Red's words): the pendant, measured in the map's Office, keeps LOD0 to HousingLod0Metres at lodBias 1 and LOD1 beyond (its
+    // LOD2 dropped the canopies and cables up to 20 m, its cull the whole body); every other family keeps LOD0 at any distance (not
+    // measured in the map: no lower level is trusted). No housing is culled (a lamp's lens never is).
+    static GameObject Housing(Kit k, Family family, Transform parent, Vector3 position, Quaternion rotation)
     {
         var housing = Object.Instantiate(k.housingSource, parent, false);
         housing.name = HousingName;
@@ -401,6 +411,8 @@ public static class FrontRoomsLampKit
         housing.transform.localRotation = rotation;
         housing.transform.localScale = Vector3.one;
         foreach (var r in housing.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
+        FrontRoomsTrofferKit.SetHousingLevels(housing.GetComponent<LODGroup>(),
+            family == Family.Pendant ? FrontRoomsTrofferKit.HousingLod0Metres : float.PositiveInfinity);
         return housing;
     }
 

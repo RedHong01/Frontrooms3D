@@ -36,7 +36,7 @@
  },
  "noCollider": true,
  "lodDistances": [
-  4.0,
+  9.76,
   12.0,
   -1.0
  ],
@@ -63,7 +63,7 @@
   "Painted_Metal"
  ],
  "trianglesLod1": 124,
- "trianglesLod2": 20,
+ "trianglesLod2": 140,
  "frontAxis": "+Z",
  "footprintCentre": [
   0.00040480028837919235,

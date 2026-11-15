@@ -7,6 +7,11 @@ import _station_common as sc
 import station_desk_small as small
 
 NAME = "Kit_NoticeBoard"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD2 rebuilt.
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD2 = LOD1 (308 tris; the rebuilt LOD2, 436, moved 37 px in the game at 8 m), no cull (it went at 10 px)
+LOD_LEVELS = {1: "keep", 2: "old1"}
+LOD_MOVE = (3.0, 8.0, 0.0)
 LODS = (0.94, 0.90)   # hard surface: LODs drop sub-pixel parts only (no collapse: it folded boxes into triangles)
 SMOOTH_ANGLE = 40.0
 

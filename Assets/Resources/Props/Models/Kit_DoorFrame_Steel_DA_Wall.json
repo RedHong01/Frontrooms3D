@@ -81,8 +81,8 @@
   "Prop_SteelBrown",
   "Prop_PlasticBlack"
  ],
- "trianglesLod1": 140,
- "trianglesLod2": 108,
+ "trianglesLod1": 204,
+ "trianglesLod2": 204,
  "frontAxis": "+Z",
  "footprintCentre": [
   0.02355000004172325,

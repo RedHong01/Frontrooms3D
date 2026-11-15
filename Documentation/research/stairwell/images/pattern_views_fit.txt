@@ -1,0 +1,19 @@
+pattern_views.jpg 1920x2569, 16 tiles
+title | STRIPE PATTERNS: WHICH VIEWS EXCEED | 616/1552 FIT
+24_play_109s_pattern.jpg | Level 0 · a wall, held | 51 % · 35 pairs · dY 0.17 · still: over 40 | label 194/617 data 336/411 FIT
+SP3_s00_today_raw_pattern.jpg | Level 0 hall · game paper | 30 % · 21 pairs · dY 0.16 · over 25 | label 228/617 data 280/377 FIT
+45_stair_f1_back_3p0_nprime_pattern.jpg | Level 0 room · door | 39 % · 22 pairs · dY 0.17 · over 25 | label 180/617 data 280/425 FIT
+walk_desktop_t160_seg3_f_01536_pattern.jpg | Walk desktop · floor 3 | 59 % · 640 px still · 25.6 s · over 40 | label 209/617 data 304/396 FIT
+walk_handheld_t160_seg3_f_00060_pattern.jpg | Walk phone · floor 3 | 55 % · turning back · 1.0 s · over 25 | label 190/617 data 296/415 FIT
+stair_desktop_today_seg3_f_00036_pattern.jpg | Stair A door · desktop | 44 % · turning back · 0.6 s · over 25 | label 199/617 data 296/406 FIT
+SP3_s00_newpaper2_raw_pattern.jpg | Level 0 hall · paper C | 31 % · 23 pairs · dY 0.16 · over 25 | label 198/617 data 280/407 FIT
+SP3_s00_today_phone_raw_pattern.jpg | Level 0 hall · phone | 25.2 % · 18 pairs · 3.6 c/deg · over 25 | label 182/617 data 312/423 FIT
+KIT_s00_today_phone_raw_pattern.jpg | KIT · phone | 39.5 % · paper + board text · over 25 | label 98/617 data 296/507 FIT
+SP2_s06_newpaper2_raw_pattern.jpg | SP2 spiral stair | 27 % · treads + tile grid · over 25 | label 143/617 data 280/462 FIT
+SP6_s01_newpaper2_raw_pattern.jpg | SP6 terrace | 26 % · tile grid, near · over 25 | label 107/617 data 256/498 FIT
+SP6_s07_newsteady_phone_raw_pattern.jpg | SP6 hall · phone 11-10 | 35 % · tile grid + steps · over 25 | label 215/617 data 272/390 FIT
+stair_f1_change_ab1_post_pattern.jpg | Stairwell going up | 30 % · block courses · over 25 | label 162/457 data 240/283 FIT
+stair_f2_flight1_down_post_pattern.jpg | Stair flight | 0 % · treads 5 pairs · pass | label 102/457 data 216/343 FIT
+SP1_s02_newpaper2_raw_pattern.jpg | SP1 pool | 16 % · grout, grate · pass | label 78/457 data 208/367 FIT
+room_far_wall_raw_pattern.jpg | Control room | 0 % · pass | label 118/457 data 80/327 FIT
+ALL LABELS FIT

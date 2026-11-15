@@ -16,6 +16,11 @@ import math
 import _station_common as sc
 
 NAME = "Kit_ConduitRun_StationKey"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 rebuilt.
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD2 from 19.5 m (was 8: 18 px in the game; the Blender sweep reads it as LOD0 from there), no cull (it went at 18 px); LOD1 as KIT-LOD1 made it (rebuilt for 9.2 m it showed 19 px in the game)
+LOD_LEVELS = {1: "q", 2: "keep"}
+LOD_MOVE = (3.0, 19.5, 0.0)
 LODS = (0.94, 0.90)   # hard surface: LODs drop sub-pixel parts only (no collapse: it folded boxes into triangles)
 SMOOTH_ANGLE = 50.0
 

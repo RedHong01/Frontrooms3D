@@ -1,0 +1,69 @@
+structures_g5.jpg 1920x5391, 66 tiles, 4 columns
+title | G5: THE G1 FIX-2 LEFTOVERS | 456/1576 FIT
+a_KIT_s02.png | FR-6 KIT s02 void A | 1 m concrete band under the floor | label 168/457 data 264/277 FIT
+b_KIT_s02.png | FR-6 KIT s02 void B | pour stop, edge beam, plenum, trim | label 169/457 data 272/276 FIT
+a_KIT_l0void_far.png | FR-6 L0 void 4 m A | reads as a 1 m slab | label 161/457 data 152/284 FIT
+b_KIT_l0void_far.png | FR-6 L0 void 4 m B | slab 0.2, W16 beam, dark plenum | label 162/457 data 248/283 FIT
+a_KIT_l0void_corner.png | FR-6 L0 corner 5 m A | one grey block round the void | label 187/457 data 232/258 FIT
+b_KIT_l0void_corner.png | FR-6 L0 corner 5 m B | beams frame into each other | label 188/457 data 216/257 FIT
+a_KIT_l0void_1m.png | FR-6 L0 section 1 m A | trowelled concrete, tie holes | label 189/457 data 232/256 FIT
+b_KIT_l0void_1m.png | FR-6 L0 section 1 m B | SFRM beam, plenum, grid trim | label 190/457 data 224/255 FIT
+a_KIT_l0void_045.png | FR-6 slab + beam A | concrete only | label 161/457 data 104/284 FIT
+b_KIT_l0void_045.png | FR-6 slab + beam B | galv pour stop over the beam | label 162/457 data 224/283 FIT
+a_KIT_s05.png | FR-6 KIT s05 tile void A | 1 m concrete under the deck | label 206/457 data 216/239 FIT
+b_KIT_s05.png | FR-6 KIT s05 tile void B | the opening's sides tiled | label 207/457 data 200/238 FIT
+a_KIT_tilevoid_far.png | FR-6 tile void 4 m A | concrete box in a tiled hall | label 171/457 data 224/274 FIT
+b_KIT_tilevoid_far.png | FR-6 tile void 4 m B | field tile down to the lower lid | label 172/457 data 256/273 FIT
+a_KIT_tilevoid_1m.png | FR-6 tile side 1 m A | concrete, tie holes | label 170/457 data 152/275 FIT
+b_KIT_tilevoid_1m.png | FR-6 tile side 1 m B | 150 mm field tile to the lower lid | label 171/457 data 272/274 FIT
+a_SP1_capjamb35_035.png | ring top 35 out 2x A | square notch at the jamb top | label 181/457 data 224/264 FIT
+b_SP1_capjamb35_035.png | ring top 35 out 2x B | rounded out-corner | label 182/457 data 144/263 FIT
+a_SP1_capjamb35in_035.png | ring top 35 in 2x A | open flap at the corner | label 167/457 data 184/278 FIT
+b_SP1_capjamb35in_035.png | ring top 35 in 2x B | closed: octant + jamb-top round | label 168/457 data 248/277 FIT
+a_SP1_capjamb100_035.png | ring top 100 out 2x A | notch where rounds meet | label 194/457 data 184/251 FIT
+b_SP1_capjamb100_035.png | ring top 100 out 2x B | three rounds meet on an octant | label 195/457 data 240/250 FIT
+a_SP1_cap_1m.png | tower cap 1.6 m A | corners read stepped up close | label 157/457 data 232/288 FIT
+b_SP1_cap_1m.png | tower cap 1.6 m B | jamb tops rounded like the cap | label 158/457 data 240/287 FIT
+a_SP1_spring_045.png | springing SP1 2x A | pier corner over the round | label 163/457 data 208/282 FIT
+b_SP1_spring_045.png | springing SP1 2x B | jamb round runs into the arch | label 164/457 data 232/281 FIT
+a_SP1_archclose.png | springing SP1 0.9 A | square edge 0.15 m over springing | label 171/457 data 264/274 FIT
+b_SP1_archclose.png | springing SP1 0.9 B | one bullnose, jamb to intrados | label 172/457 data 240/273 FIT
+a_SP2_archclose.png | springing SP2 1.3 A | pier box over the round | label 171/457 data 184/274 FIT
+b_SP2_archclose.png | springing SP2 1.3 B | continuous round at springing | label 172/457 data 232/273 FIT
+a_SP6_tallarch.png | springing SP6 1.9 A | the same corner, 1.9 m | label 171/457 data 176/274 FIT
+b_SP6_tallarch.png | springing SP6 1.9 B | continuous; corner joint at left | label 172/457 data 256/273 FIT
+a_SP1_covejoint035.png | C7 SP1 toe 0.35 A | field joint to a square wall foot | label 160/457 data 264/285 FIT
+b_SP1_covejoint035.png | C7 SP1 toe 0.35 B | unchanged: no cove at this wall | label 161/457 data 248/284 FIT
+a_SP1_corner035.png | C7 SP1 corner 0.35 A | cove corner, no joints | label 193/457 data 176/252 FIT
+b_SP1_corner035.png | C7 SP1 corner 0.35 B | toe joint on the east cove | label 194/457 data 208/251 FIT
+a_SP1_cove.png | C7 SP1 wall foot 1 m A | south wall: not PoolFinish | label 205/457 data 208/240 FIT
+b_SP1_cove.png | C7 SP1 wall foot 1 m B | unchanged (open item) | label 206/457 data 168/239 FIT
+a_SP1_corner3m.png | C7 SP1 corner 3 m A | pier foot: cove only | label 181/457 data 160/264 FIT
+b_SP1_corner3m.png | C7 SP1 corner 3 m B | toe joint round the pier | label 182/457 data 192/263 FIT
+a_SP1_corner_up2m.png | C7 SP1 SE corner 2 m A | SE corner (no cove here) | label 206/457 data 192/239 FIT
+b_SP1_corner_up2m.png | C7 SP1 SE corner 2 m B | no cove; springing at top | label 207/457 data 200/238 FIT
+a_SP2_corner035.png | C7 SP2 corner 0.35 A | F0 corner (no cove here) | label 193/457 data 192/252 FIT
+b_SP2_corner035.png | C7 SP2 corner 0.35 B | unchanged | label 194/457 data 72/251 FIT
+a_SP6_corrcorner035.png | C7 SP6 corner 0.35 A | corridor cove corner | label 193/457 data 160/252 FIT
+b_SP6_corrcorner035.png | C7 SP6 corner 0.35 B | toe bead runs to the corner | label 194/457 data 216/251 FIT
+a_SP6_corrcove.png | C7 SP6 wall foot 1 m A | corridor wall foot | label 205/457 data 144/240 FIT
+b_SP6_corrcove.png | C7 SP6 wall foot 1 m B | 6 mm toe bead along the cove | label 206/457 data 224/239 FIT
+a_SP6_corrcorner3m.png | C7 SP6 corner 3 m A | pier foot and corner: cove only | label 181/457 data 248/264 FIT
+b_SP6_corrcorner3m.png | C7 SP6 corner 3 m B | toe beads round the pier feet | label 182/457 data 232/263 FIT
+a_SP1_s02.png | SP1 s02 A | SP1 eye view | label 90/457 data 96/355 FIT
+b_SP1_s02.png | SP1 s02 B | joints at the wall feet, faint | label 91/457 data 240/354 FIT
+a_SP6_s04.png | SP6 s04 A | SP6 terraces | label 90/457 data 96/355 FIT
+b_SP6_s04.png | SP6 s04 B | toe and corner joints, faint | label 91/457 data 224/354 FIT
+b_KIT_edges.png | C13 edges 6.9 m | rim-flow bay; plinths hide the rest | label 144/457 data 280/301 FIT
+b_KIT_rollout3m.png | C13 roll-out 3 m | roll-out: a curb lip, grate behind | label 154/457 data 272/291 FIT
+b_KIT_rimflow3m.png | C13 rim-flow 3 m | rim-flow: grate flush, water up | label 156/457 data 248/289 FIT
+b_KIT_recessed3m.png | C13 recessed 3 m | recessed: water 0.3 m down | label 157/457 data 208/288 FIT
+b_SP6_vcorner2.png | C7 SP6 new corner 2 | 4 mm bead up a half-wall corner | label 187/457 data 248/258 FIT
+b_SP6_vcorner5.png | C7 SP6 new corner 5 | bead at the stair cheek corner | label 187/457 data 240/258 FIT
+g5_p_proof.png | NEW off = today | 0 px over 1/255, same state | label 136/457 data 216/309 FIT
+g5_p_walk.png | walk and colliders | floods identical, fail=0 | label 166/457 data 192/279 FIT
+g5_p_cost.png | cost in NEW | NEW only | label 99/457 data 64/346 FIT
+g5_p_flash.png | LW0 flashes | whole screen 0 flashes | label 108/457 data 176/337 FIT
+g5_p_look.png | my look | at eye and hero distance | label 66/457 data 192/379 FIT
+g5_p_open.png | open | for the owners | label 39/457 data 112/406 FIT
+ALL LABELS FIT

@@ -1,0 +1,1 @@
+logo_fade_editor.jpg (stage LOGO, 2026-11-12): every caption label and data line FIT at 1920 px, 4 columns (tools/logo_fade/make_strip.py checks with shotframe fonts); header title and sentence on one line each; all 12 tiles looked at.

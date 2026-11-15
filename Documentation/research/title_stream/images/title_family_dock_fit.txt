@@ -1,0 +1,37 @@
+title_family_dock.jpg 1920x5124, 34 tiles
+title | TITLE STREAM: THE LOADING DOCK (SP5) | 621/1552 FIT
+d_through.png | Through the entry door | R2:2.5 from room 1: the B-2 pair open on the platform | label 205/938 data 424/721 FIT
+d_eye.png | The room at the eye | z 1.2: stock, leveler, guard, the sodium slot | label 168/938 data 360/758 FIT
+d_mid_well.png | Mid, to the well | gate on the leveler, the spill | label 137/617 data 240/468 FIT
+d_mid.png | Mid | staged load, dumpster, far door | label 27/617 data 248/578 FIT
+d_back.png | Looking back | z 10.9: curtain, leveler, stock | label 109/617 data 248/496 FIT
+d_q34.png | Three-quarter | from the far left corner | label 124/617 data 192/481 FIT
+d_well_eye.png | In the well | eye 0.42 m: curtain, stair, cart | label 96/617 data 256/509 FIT
+d_under.png | Under the bar | the areaway: apron, block wall | label 120/617 data 240/485 FIT
+h_lip.png | Leveler lip | pit leveler, bumper, chock | label 96/457 data 208/349 FIT
+h_guard.png | Edge guard | stanchions, chains, the slot | label 94/457 data 224/351 FIT
+h_flood.png | Dock light | PAR38 on its swing arm | label 89/457 data 176/356 FIT
+h_sodium.png | The areaway | HPS wall pack, 1.24 m deep | label 104/457 data 208/341 FIT
+h_stair.png | The stair | 8 risers, pipe rail | label 78/457 data 152/367 FIT
+h_stock.png | Stock | shelving, two wrapped loads | label 49/457 data 216/396 FIT
+h_dumpster.png | Dumpster | front-load, by the spill | label 81/457 data 192/364 FIT
+h_gate.png | The gate | self-closing, on the leveler | label 71/457 data 224/374 FIT
+m_normal_a.png | Lamps: normal | the twelve steady at 1 | label 121/457 data 176/324 FIT
+m_dim_a.png | Lamps: dim | 1 and 7 at the map's 0.42 | label 87/457 data 200/358 FIT
+m_dead_a.png | Lamps: dead | strip 4 off, lens dark | label 98/457 data 176/347 FIT
+m_warn_a.png | Lamps: warning | dip 0.58, sodium out | label 129/457 data 160/316 FIT
+dr_normal_raw.png | After Space | the slot kept | label 101/360 data 104/247 FIT
+dr_out_raw.png | Heads out | +5.0 s, cooling | label 83/360 data 120/265 FIT
+dr_strike_raw.png | Restrike | +8.4 s violet | label 74/360 data 104/274 FIT
+dr_mercury_raw.png | Mercury | +14.2 s blue | label 72/360 data 96/276 FIT
+dr_sodium_raw.png | Sodium | +24.4 s full | label 57/360 data 96/291 FIT
+dw_over_guard_raw.png | Walk: over the chain | stopped at the guard | label 176/457 data 160/269 FIT
+dw_face_raw.png | Walk: at the face | from the well: lip, gate | label 147/457 data 192/298 FIT
+dw_under_curtain_raw.png | Walk: at the curtain | stopped: no way out | label 174/457 data 152/271 FIT
+dw_back_raw.png | Walk: back | to the entrance, room 1 | label 91/457 data 184/354 FIT
+ph_eye.png | Phone: eye | Medium, kits at LOD1 | label 86/457 data 160/359 FIT
+ph_mid_well.png | Phone: to the well | slot and spill kept | label 159/457 data 152/286 FIT
+ph_well_eye.png | Phone: in the well | sodium heads shadowed | label 155/457 data 168/290 FIT
+ph_back.png | Phone: back | curtain, leveler, stock | label 98/457 data 184/347 FIT
+dock_plan_section.png | Plan and section, to scale | the builder's numbers, the flood, the walk, the map wall from Space on | label 224/1900 data 560/1664 FIT
+ALL LABELS FIT

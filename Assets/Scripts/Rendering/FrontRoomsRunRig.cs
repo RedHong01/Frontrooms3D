@@ -691,7 +691,7 @@ public sealed class RunRigLayout
 ///   strip's middle tube is red-coated on the battery circuit (card zone_lamps 1): dark oxblood armed, struck with the heads
 ///   at the trip (RedTube); the room's red light and the alarm fronts are card 3 (RunRedLook, below).
 ///   Card 3 (71 s.6, decision 6): the look a room trips into, RedLook (DefaultRedLook: B, the alarm pulse, since it passed the
-///   project's own WCAG 2.3.1 check, Tools/lookdev/flash_check.py; A is the fallback). Today is the trip described next, as landed. A and B keep every clock below but the strips' and the pool heads':
+///   project's own flash check, Tools/lookdev/flash_check.py (WCAG 2.3.1's window on 11-04; a quarter of the whole screen since 2026-11-12); A is the fallback). Today is the trip described next, as landed. A and B keep every clock below but the strips' and the pool heads':
 ///   the front (frontSpeed from the entrance's strip) takes each strip's white out, its red tube and its Light turn red headDelay
 ///   later (redLightIntensity, redLightColor; the halo redHaloColor; the tube RedTube x the strip's red level), the pool heads rise
 ///   with it, the ambient takes redTrippedTint; B adds the pulse (pulseFirst, pulsePeriod, pulseCount). Events for the sound line:
@@ -732,8 +732,8 @@ public sealed class FrontRoomsRunRig : MonoBehaviour
     /// <summary>
     /// Card 3: the look every rig built from now on trips into (RedLook). A, ALARM CIRCUIT: B, ALARM PULSE, is the look Red picked
     /// (71 decision 6, Red 11-03: all as recommended), with A its fallback. Neither Harding FPA nor PEAT runs on this Mac, so Red chose the
-    /// project's own check (11-04, words in 60_production_66.md C3.10): Tools/lookdev/flash_check.py, WCAG 2.3.1's general and red flash rules with the
-    /// area rule, on the harness's T9 capture of B: at most 1 flash a second, under the limit of 3 (60_production_66.md C3.10, RULES 11).
+    /// project's own check (11-04, words in 60_production_66.md C3.10): Tools/lookdev/flash_check.py, WCAG 2.x's general and red flash rules counted by WCAG 2.3.1's 10-degree window
+    /// (since 2026-11-12 by a quarter of the whole screen, the window a warning), on the harness's T9 capture of B: at most 1 flash a second, under the limit of 3 (60_production_66.md C3.10, RULES 11).
     /// Reduce Flashing still drops the pulse. Today: the trip as landed. The game never sets it; tools and scene 4 may.
     /// </summary>
     public static RunRedLook DefaultRedLook = RunRedLook.AlarmPulse;

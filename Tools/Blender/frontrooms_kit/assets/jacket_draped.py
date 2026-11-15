@@ -20,11 +20,16 @@ from mathutils import Vector
 import _station_common as sc
 
 NAME = "Kit_JacketDraped"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 as before from 15.3 m (was 4: a cloth bake has no coarser structured level), LOD2 = the old LOD1
+LOD_LEVELS = {1: "keep", 2: "old1"}
+LOD_MOVE = (15.3, 20.0, 50.0)
 LODS = (2500 / 8000, 300 / 8000)
 SMOOTH_ANGLE = 80.0
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CHAIR_FBX = os.path.join(HERE, "..", "..", "..", "..", "Assets", "Resources", "Props", "Models", "Kit_TaskChair.fbx")
+# SMALL-LOD (2026-11-13): the chair the jacket was baked over on 10-29 is Kit_TaskChair_Charcoal (the same LOD0 mesh);
+# W2 (10-30) made Kit_TaskChair the armless office chair, so reading it no longer rebuilt this kit.
+CHAIR_FBX = os.path.join(HERE, "..", "..", "..", "..", "Assets", "Resources", "Props", "Models", "Kit_TaskChair_Charcoal.fbx")
 BACK_TOP_Y, BACK_Z = 0.953, -0.328
 
 

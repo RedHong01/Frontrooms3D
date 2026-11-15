@@ -1062,6 +1062,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             rattleJolts.Add((elapsed + FrontRoomsShotTimings.Rattle.Jolt2, p));
         };
         map.DoorRattled += OnDoorRattled;
+        // A door that does not open by default (map.RattleLockedDoor, Red 2026-11-12): the Relay hears it as a locked door's rattle.
+        map.LockedDoorRattled += OnLockedDoorRattled;
         map.DoorBroken += p => Jolt(p, FrontRoomsShotTimings.DoorBreak.CameraRange, FrontRoomsShotTimings.DoorBreak.BreakShakeDeg, FrontRoomsShotTimings.DoorBreak.BreakShakeDecay);
         // A live build radius change moves the far plane (in the start rooms UpdateStartRooms sets it every frame).
         map.LiveApplied += () => { if (cam != null && roomStream == null) cam.farClipPlane = map.SightDistance; };
@@ -1135,6 +1137,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         SetPhase(Phase.Playing);
         Event("start", "map seed " + runSeed + ", stream room " + terminal);
         if (exitPlan.found) Event("exit", ExitDetail());
+        // Lost-player help (FrontRooms3DGame.LostHelp.cs): D's switch, read once a run, and the lost watch's events.
+        LostHelpRunBegin(profile);
         MapRunStarted?.Invoke(map, relay);
         map.GenerationTier = tier;
         TierChanged?.Invoke(tier);
@@ -1277,7 +1281,10 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             floorDesk = FloorStationTemplateFor(ZoneTheme.Office);
         }
         if (floorWaiting == null && floorDesk == null) return;
-        var plan = FrontRoomsFloorStation.Plan(map.Cache, floorWaiting, floorDesk, startArea, door, exitPlan);
+        // Project 2 (MAP_GENERATION.md "Floor bands"): the level profile's two switches, off by default (the tools' flags in the Editor).
+        var bandsOn = BandSwitch(map.Profile != null && map.Profile.floorBands, "-floorBands", "-autopilotFloorBands");
+        var awayOn = BandSwitch(map.Profile != null && map.Profile.floorBandStation, "-floorBandStation", "-autopilotBandStation");
+        var plan = FrontRoomsFloorStation.Plan(map.Cache, floorWaiting, floorDesk, startArea, door, exitPlan, 1, bandsOn, awayOn);
         var report = plan.floor;
         var row = new FloorStationRow { floor = floor, seed = floorSeed, miss = report.miss, tries = report.tries, planMs = plan.planMs };
         floorStationRows.Add(row);
@@ -1285,6 +1292,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (!plan.Ready)
         {
             Log("STATION · " + FloorLabel(floor) + " (floor " + floor + ") plays with no station, its EXIT unlocked (A35): " + plan.error + " · " + ms);
+            if (bandsOn) Log("BANDS - " + FloorLabel(floor) + " (floor " + floor + ") has no bands: no station stands");
             return;
         }
         if (!map.SetStation(plan, report.module))
@@ -1306,6 +1314,57 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             + l.station.y + ".." + (l.station.y + l.station.h - 1) + ", E1 " + l.e1In + " from " + l.e1Out + ", " + report.walkCells + " walking cells from the arrival door, EXIT X " + l.exit + " " + report.exitCells
             + " · " + report.passed + " of " + report.candidates + " candidates passed, " + report.tries + " carved, " + ms + " · repairs A/B/C " + c.RepairA + "/" + c.RepairB + "/" + c.RepairC + ", "
             + c.RoomDrops + " rooms dropped, " + c.BorderOverrides + " border overrides · hash " + c.Hash);
+        if (bandsOn || awayOn) HoldFloorBands(report, l, door, bandsOn, awayOn);
+    }
+
+    /// <summary>
+    /// Project 2's floor bands on a floor whose station stands (MAP_GENERATION.md "Floor bands"): R1-R3 through
+    /// FrontRoomsMapWorld.SetFloorBands, before Begin, so every lamp of the floor is built in its band's mode and every room is
+    /// dressed by the bands; R4 is already in the plan's order. One BANDS line for the logs and the playtest read-outs.
+    /// </summary>
+    void HoldFloorBands(FloorStationReport report, StartGroupLayout l, GridCoord door, bool bandsOn, bool awayOn)
+    {
+        var gen = map.Cache.Generator;
+        var outside = gen.ZoneOf(l.e1Out).id != gen.ZoneOf(door).id;
+        var text = "BANDS - " + FloorLabel(floor) + " (floor " + floor + ") - the station " + (outside ? "outside" : "in") + " the arrival zone (R4 " + (awayOn ? "on" : "off") + ")";
+        var b = report.bands;
+        if (bandsOn && b != null)
+        {
+            var strength = BandStrength();
+            text += " - strength " + strength;
+            var lamps = map.SetFloorBands(b, l.station, strength);
+            text += " - route " + b.route + " cells: calm <= " + b.calmMax + " (" + b.calmCells + " cells), pressure <= " + b.pressureMax + " (" + b.pressureCells + " cells), approach "
+                + b.approachCells + (b.hasFork ? ", fork " + b.fork : ", no fork") + ", E1's outside cell " + b.At(l.e1Out) + " - lamps set on " + lamps.cells + " cells, " + lamps.lamps
+                + " with a lamp (" + lamps.steady + " Steady, " + lamps.dim + " Dim, " + lamps.off + " Off)";
+        }
+        else if (bandsOn) text += " - no bands: the plan gave none";
+        Log(text);
+    }
+
+    // The floor bands' switches (MAP_GENERATION.md "Floor bands"): the level profile's, with the command line's say over it in the Editor
+    // and in a desktop player (the playtest's on/off comparison from one build): <flag> on, <flag>Off off whatever the profile says,
+    // off wins; the tools' older names (-autopilotFloorBands, -autopilotBandStation) read the same. iPhone and iPad read the profile.
+    static bool BandSwitch(bool profileOn, string flag, string toolFlag)
+    {
+#if UNITY_EDITOR || UNITY_STANDALONE
+        var args = Environment.GetCommandLineArgs();
+        if (Array.IndexOf(args, flag + "Off") >= 0 || Array.IndexOf(args, toolFlag + "Off") >= 0) return false;
+        if (Array.IndexOf(args, flag) >= 0 || Array.IndexOf(args, toolFlag) >= 0) return true;
+#endif
+        return profileOn;
+    }
+
+    // R2's strength (FloorBandStrength): the level profile's, or -floorBandStrength off|light|medium|strong in the Editor and in a
+    // desktop player. A word it does not know leaves the profile's.
+    FloorBandStrength BandStrength()
+    {
+        var strength = map.Profile != null ? map.Profile.floorBandStrength : FloorBandStrength.Strong;
+#if UNITY_EDITOR || UNITY_STANDALONE
+        var args = Environment.GetCommandLineArgs();
+        var i = Array.IndexOf(args, "-floorBandStrength");
+        if (i >= 0 && i + 1 < args.Length && Enum.TryParse(args[i + 1], true, out FloorBandStrength asked) && Enum.IsDefined(typeof(FloorBandStrength), asked)) strength = asked;
+#endif
+        return strength;
     }
 
     // BS3's read-out, one line: a floor station's row (FloorStationRows), times in seconds after Space, "-" for never.
@@ -1624,6 +1683,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             return;
         }
 #endif
+        // D: the start area the floor's planners were given (a re-plan keeps the new pieces off it while it stands).
+        lostPlanArea = startArea;
         if (floor == 1 && stationPlan != null)
         {
             // A26: floor 1's EXIT is the start group's, k = 4 cells straight north of E1 (FromStartGroup, asserted on the
@@ -1930,6 +1991,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s · change " + floorSwapMs.ToString("0.0", CultureInfo.InvariantCulture) + " ms (EXIT "
             + exitPlanMs.ToString("0.0", CultureInfo.InvariantCulture) + ")");
         LogExit();
+        // Lost-player help: a new floor starts with no re-plan asked and its count at 0.
+        LostHelpFloorBegin();
         FloorChanged?.Invoke(map, relay, floor);
 #if UNITY_EDITOR
         AutopilotFloorStarted();
@@ -2621,6 +2684,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
 #endif
         // C22 (D14): the EXIT's seal and the change of floor, after relay.Tick (a catch this tick wins).
         UpdateExitSeal(dt);
+        // D (FrontRooms3DGame.LostHelp.cs): a re-plan asked by the lost watch, tried while nothing holds the player.
+        UpdateLostHelp(dt);
         UpdateRelayRig(dt);
         UpdateReflectionZone(false);
         // C5b: an E press on a close-up target commits with this frame's Relay state.
@@ -2982,13 +3047,25 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     // A locked door's try: a Relay noise at the lock, off until Red decides (the audit's 6 m, plan §3.4). Not const: a const 0 would make the call unreachable code.
     static readonly float RattleNoiseRadius = 0f;
 
-    void OnDoorRattled(FrontRoomsMapWorld.Door door, Vector3 lockPoint)
+    // A locked door's rattle as the Relay hears it, at the lock: one road for a map door (OnDoorRattled) and for a door that does not
+    // open by default (OnLockedDoorRattled; the map's RattleLockedDoor raised it after DoorLocked, which already brought the camera's
+    // two jolts, the sound line's rattle and the phone's ticks).
+    void RattleHeard(Vector3 lockPoint)
     {
         if (RattleNoiseRadius > 0f) relay?.Noise(lockPoint, RattleNoiseRadius);
 #if FRONTROOMS_RELAY_V2
         // V5 (RELAY 10, decided 2026-10-08): under the define a rattle is heard at 6 m and adds +1.
         RelayDoorRattled(lockPoint);
 #endif
+    }
+
+    // A door that does not open by default tried (Red 2026-11-12, the map's LockedDoorRattled): the Relay hears it exactly as a
+    // keyless locked map door; never the EXIT, so no M8 stats.
+    void OnLockedDoorRattled(Vector3 lockPoint) => RattleHeard(lockPoint);
+
+    void OnDoorRattled(FrontRoomsMapWorld.Door door, Vector3 lockPoint)
+    {
+        RattleHeard(lockPoint);
         // M8: the locked EXIT tried before the floor key was taken (BS3: a floor below the first counts on its own row).
         if (map != null && map.FloorKeyRule && map.IsExitDoor(door) && !map.StationKeyIsTaken)
         {
@@ -4792,7 +4869,12 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // FrontRoomsInspect.Closed (the key HUD hears it itself), and the crosshair is hidden by the shot's fade.
         // Before the prompt line: OwnsPrompt reads this frame's aim, so the map never shows a state's words itself.
         if (keyHud != null && play)
-            keyHud.SetAim(aimKind, HudIdentity(aimKeyZone), aimKeyHeld, FrontRoomsKeyHud.WantsWords(aimKind) && prompt != null ? DisplayPrompt(prompt) : null);
+        {
+            // A door that does not open by default (a registered locked door): the padlock and LOCKED alone (no key opens it, so no
+            // NEEDS STAIR KEY line; the game visual line's FrontRoomsKeyHud.SetAimLockedDoor).
+            if (FrontRoomsMapWorld.IsLockedDoor(aimed)) keyHud.SetAimLockedDoor(HudIdentity(aimKeyZone));
+            else keyHud.SetAim(aimKind, HudIdentity(aimKeyZone), aimKeyHeld, FrontRoomsKeyHud.WantsWords(aimKind) && prompt != null ? DisplayPrompt(prompt) : null);
+        }
         if (promptText != null)
         {
             if (inspecting) promptText.text = DisplayPrompt(FrontRoomsInspect.HintText);
@@ -5059,6 +5141,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (map != null && map.KeyTurnOwner == doorShot) map.KeyTurnOwner = null;
         if (map != null && map.KeyPresenter != null && map.KeyPresenter.Target == doorShot) map.KeyPresenter = null;
         FrontRoomsDoorShot.KeyHandoff -= OnKeyHandoff;
+        LostHelpOff();
         if (map != null) MapRunEnded?.Invoke();
         OnDestroyMobile();
         BodyDoorsActive = false;
@@ -5103,6 +5186,11 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     // When the autopilot presses Space (title seconds). -autopilotSpaceAt 1.0 starts with the
     // first stream door still shut 4.85 m ahead, so the door is reached while the map is building.
     float autoSpaceAt = 1.8f;
+    // The walker's turn rate in degrees a second: every autopilot walk turns at it, the walkable stair's AutoSteerAt too. Tools:
+    // -autopilotTurnRate <deg/s> (30-1000) caps it for a film at a human pace (ST11's re-count, the coordinator 11-11; the game's
+    // right stick at full tilt turns FrontRoomsInput.StickLookRate.x, 160). Without the flag it is 300, as before.
+    const float AutoTurnRateDefault = 300f;
+    float autoTurnRate = AutoTurnRateDefault;
     readonly List<(float ms, string text)> autoHandoffFrames = new List<(float, string)>();
     const float AutoHandoffSeconds = 4f;
     readonly List<string> autoGhostLog = new List<string>();
@@ -5281,6 +5369,15 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         AutoBaseStart(args);
         for (var i = 0; i < args.Length - 1; i++)
             if (args[i] == "-autopilotSpaceAt" && float.TryParse(args[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out var at)) autoSpaceAt = Mathf.Max(.2f, at);
+        autoTurnRate = AutoTurnRateDefault;
+        for (var i = 0; i < args.Length - 1; i++)
+            if (string.Equals(args[i], "-autopilotTurnRate", StringComparison.OrdinalIgnoreCase)
+                && float.TryParse(args[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out var rate) && rate > 0f)
+            {
+                autoTurnRate = Mathf.Clamp(rate, 30f, 1000f);
+                Log("AUTOPILOT TURN RATE " + AutoF(autoTurnRate, "0.#") + " deg/s - every walker turn capped (default " + AutoF(AutoTurnRateDefault, "0")
+                    + "; the right stick at full tilt turns " + AutoF(FrontRoomsInput.StickLookRate.x, "0") + "), a tools run only");
+            }
         autoGlassWanted = Array.IndexOf(args, "-autopilotGlass") >= 0;
         autoDoorWanted = Array.IndexOf(args, "-autopilotDoors") >= 0;
         // C32's W fix (10-30), tools: -autopilotFirstSendNoW (any letter case) runs the first send's ladder without the W
@@ -5492,12 +5589,15 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // The edge-runner needs to clear the door cell before choosing a lateral edge route;
         // seed 7 otherwise starts the route against the south wall and never releases the Relay.
         var startExitDepth = autoBaseline && autoBot == AutoBot.EdgeRunner ? 3.8f : 2.2f;
-        if (inStartRooms || (map.CellOf(playerRoot.position) == startDoorCell && playerRoot.position.z < startDoorPoint.z + startExitDepth))
+        // After a walkable stair the start door (the shell's far door) faces south: its cell N' is left southward, away from the
+        // locked door, as C22's north door cell is left northward (aimed north, a walk back into N' would press on the far door for good).
+        var nearStartDoor = floorStartedOnStair ? playerRoot.position.z > startDoorPoint.z - startExitDepth : playerRoot.position.z < startDoorPoint.z + startExitDepth;
+        if (inStartRooms || (map.CellOf(playerRoot.position) == startDoorCell && nearStartDoor))
         {
-            var aim = map.CellCenter(startDoorCell) + Vector3.forward * 1.2f - playerRoot.position;
+            var aim = map.CellCenter(startDoorCell) + (floorStartedOnStair ? Vector3.back : Vector3.forward) * 1.2f - playerRoot.position;
             aim.y = 0f;
             var aimYaw = Mathf.Atan2(aim.x, aim.z) * Mathf.Rad2Deg;
-            yaw = Mathf.MoveTowardsAngle(yaw, aimYaw, 300f * dt);
+            yaw = Mathf.MoveTowardsAngle(yaw, aimYaw, autoTurnRate * dt);
             pitch = Mathf.MoveTowards(pitch, 0f, 60f * dt);
             local = new Vector2(0f, 1f);
             if (autoBaseline && Flat(startDoorPoint - playerRoot.position).magnitude < AutoStartStandOff && !AutoBotMayLeave()) local = Vector2.zero;
@@ -5540,7 +5640,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             {
                 var face = map.CrossingPoint(here, next) - playerRoot.position;
                 face.y = 0f;
-                yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg, 300f * dt);
+                yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg, autoTurnRate * dt);
                 local = Vector2.zero;
                 return;
             }
@@ -5554,7 +5654,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         var to = target - playerRoot.position;
         to.y = 0f;
         var desiredYaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
-        yaw = Mathf.MoveTowardsAngle(yaw, desiredYaw, 300f * dt);
+        yaw = Mathf.MoveTowardsAngle(yaw, desiredYaw, autoTurnRate * dt);
         pitch = Mathf.MoveTowards(pitch, 0f, 60f * dt);
         local = new Vector2(0f, Mathf.Abs(Mathf.DeltaAngle(yaw, desiredYaw)) < 45f ? 1f : .15f);
         sprint = autoPlayClock > 16f && autoPlayClock < 22f;
@@ -6754,7 +6854,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
                 // Facing the door while the leaf swings away, into X.
                 var face = map.CrossingPoint(map.ExitFrontCell, map.ExitCell) - feet;
                 face.y = 0f;
-                yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg, 300f * dt);
+                yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg, autoTurnRate * dt);
                 pitch = Mathf.MoveTowards(pitch, 0f, 60f * dt);
                 return true;
             }
@@ -6859,7 +6959,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             if (map.TryOpenDoor(here, next)) autoDoorsOpened++;
             var face = cross - feet;
             face.y = 0f;
-            yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg, 300f * dt);
+            yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg, autoTurnRate * dt);
             pitch = Mathf.MoveTowards(pitch, 0f, 60f * dt);
             return true;
         }
@@ -6960,13 +7060,15 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             AutoStairFloorStarted(rootKept, parked, feetCell);
             return;
         }
+        // The next EXIT of a C22 change is a walkable stair's shell when the stair is on and the floor just left kept C22's vestibule
+        // (floor 1's start-group EXIT that cannot be X1): exitShell then, not exitStairwell (as AutoStairFloorStarted reads it).
         var ok = autoExitStep == ExitSeal && floor == autoExitFloorFrom + 1 && rootKept && map.HasStartArea && map.InStartArea(autoExitX) && map.InStartArea(feetCell)
             && parked && startStairwell != null && startStairwell.Cell == autoExitX && startStairwell.Sealed && startStairwell.Joined
-            && map.HasExitArea && map.ExitCell != autoExitX && exitStairwell != null && map.StreamFocus.HasValue;
+            && map.HasExitArea && map.ExitCell != autoExitX && (exitPlan.stair ? exitShell != null && map.ExitIsStair : exitStairwell != null) && map.StreamFocus.HasValue;
         AutoExitCheck(ok, "floor " + autoExitFloorFrom + " -> " + floor + " (" + FloorLabel(floor) + ", seed " + floorSeed + "): changed in " + AutoF(floorSwapMs, "0.0") + " ms; root "
             + (rootKept ? "kept" : "MOVED") + "; old X " + autoExitX + " is the start area" + (map.InStartArea(feetCell) ? " with the player in it" : ", the player OUT of it (" + feetCell + ")")
             + "; Relay " + (relay != null ? relay.State.ToString() : "none") + (parked ? ", parked" : ", NOT parked") + "; stairwell " + (startStairwell != null && startStairwell.Sealed ? "sealed" : "NOT sealed")
-            + (startStairwell != null && startStairwell.Joined ? " and joined" : ", NOT joined") + "; next EXIT " + (map.HasExitArea ? map.ExitCell.ToString() : "none"));
+            + (startStairwell != null && startStairwell.Joined ? " and joined" : ", NOT joined") + "; next EXIT " + (map.HasExitArea ? map.ExitCell + (exitPlan.stair ? " (stair)" : "") : "none"));
         if (autoExitStep == ExitSeal) AutoExitNext(ExitHold);
         else AutoExitFail("floor " + floor + ": the floor changed during the step '" + AutoExitStepNames[autoExitStep] + "'");
     }
@@ -7425,7 +7527,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         var eye = rig != null ? rig.BaseEye.position : cam.transform.position;
         var to = autoStationKeyGo.position - eye;
         var flat = new Vector2(to.x, to.z).magnitude;
-        yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, 300f * dt);
+        yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, autoTurnRate * dt);
         pitch = Mathf.MoveTowards(pitch, Mathf.Atan2(-to.y, Mathf.Max(flat, .01f)) * Mathf.Rad2Deg, 120f * dt);
     }
 
@@ -7651,7 +7753,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (autoExitUnlockStage != 1) return;
         var face = cross - feet;
         face.y = 0f;
-        yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg, 300f * dt);
+        yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg, autoTurnRate * dt);
         pitch = Mathf.MoveTowards(pitch, AutoExitUnlockPitch, 60f * dt);
     }
 

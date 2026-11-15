@@ -308,6 +308,10 @@ using UnityEngine;
 ///   validator's RunStairExits and SeedForStair on three seeds, the 1 x 2 exit area's edges, keep-outs, lamp group and forced
 ///   shadows, the next floor's 1 x 2 start area with nothing of the map on N'-X1, its lamp groups by the door's side, the Relay
 ///   deaf to X2, the shell's frame on the map's lines before and after the +FloorToFloor move, the far door no USE target).
+/// - The Office records and screens (game visual's office_props_port, ON in the map since 2026-11-13; MAP_GENERATION.md "Office
+///   records and screens"; FrontRoomsMapInteractionTests.OfficeRecords.cs): OfficeRecordsRows (the switch, off = no records and
+///   every earlier piece node for node, the walk in front of each new piece, keep-clear strips, strips joined, colliders, LOD0
+///   triangles, the Relay's 1.6 m sight against the tall spine panels, the EXIT sign from 2-6 m, the -officeRecordsOff rollback).
 /// Writes Verification/map-interaction-tests.json.
 /// Headless: -executeMethod FrontRoomsMapInteractionTests.RunBatch -quit (throws on FAIL).
 /// </summary>
@@ -328,7 +332,7 @@ public static partial class FrontRoomsMapInteractionTests
     static void Check(bool ok, string what)
     {
         if (ok) report.passed++; else report.failed++;
-        report.checks.Add((ok ? "ok   " : "FAIL ") + what);
+        report.checks.Add((ok ? "ok   " : "FAIL ") + what + checkTag);
     }
 
     [MenuItem("FrontRooms/Map/Test map interactions")]
@@ -351,11 +355,16 @@ public static partial class FrontRoomsMapInteractionTests
         var skybox = RenderSettings.skybox;
         var roots = new List<GameObject>();
         var profiles = new List<FrontRoomsLevelProfile>();
+        var naturalSwing = FrontRoomsMapWorld.NaturalDoorSwing;
         try
         {
             Relay(roots);
-            DoubleActing(roots);
-            DoorVerbs(roots);
+            // The double-acting and verb rows twice (natural door swing, game visual 2026-11-12): with the old curve, whose
+            // numbers they measure (Open's 2 deg overshoot, the rest at Open.Duration), and with the natural swing (no overshoot
+            // past the stop, the rest once its bounce settles; every event and its moment as before). Then the natural rows.
+            WithDoorCurve(false, () => { DoubleActing(roots); DoorVerbs(roots); });
+            WithDoorCurve(true, () => { DoubleActing(roots, -131f); DoorVerbs(roots, -133f); });
+            DoorSwingNatural(roots, profiles);
             RelayBreaks(roots);
             RelayBreakAborts(roots);
             RelayDoorBreakContract(roots);
@@ -412,6 +421,9 @@ public static partial class FrontRoomsMapInteractionTests
             RunCards(roots, profiles);
             FloorStations(roots);
             WalkableStair(roots, profiles);
+            FloorBandRows(roots, profiles);
+            LostHelpRows(roots, profiles);
+            OfficeRecordsRows(roots, profiles);
         }
         catch (Exception e)
         {
@@ -419,6 +431,8 @@ public static partial class FrontRoomsMapInteractionTests
         }
         finally
         {
+            FrontRoomsMapWorld.NaturalDoorSwing = naturalSwing;
+            checkTag = "";
             foreach (var r in roots)
             {
                 if (r == null) continue;
@@ -1171,6 +1185,60 @@ public static partial class FrontRoomsMapInteractionTests
         Check(middleSqueeze == 0f, "relay: DoorSqueeze 0 in the middle of a cell (" + middleSqueeze.ToString("0.00") + ")");
     }
 
+    // ---------- A door that does not open by default (Red 2026-11-12): RegisterLockedDoor, RattleLockedDoor ----------
+
+    sealed class StubLockedDoor : FrontRoomsMapWorld.ILockedDoor
+    {
+        public Vector3 at;
+        public int rattles;
+        public Vector3 LockPoint(Vector3 from) { return at; }
+        public void Rattle(Vector3 from) { rattles++; }
+    }
+
+    // A registered leaf with no Door record answers as a keyless locked door: LOCKED, Kind Locked, Use rattles (DoorLocked at its lock,
+    // LockedDoorRattled for the Relay, its own Rattle; never DoorRattled), every press past Rattle.Duration, unheard when registered so.
+    static void LockedDoorEntry(FrontRoomsMapWorld world, List<GameObject> roots, Transform player, string label,
+        Func<int> doorLocked, Func<int> doorRattled, Action<float> tick)
+    {
+        var leafObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        leafObject.name = "MAP INTERACTION TEST / locked door leaf";
+        leafObject.hideFlags = HideFlags.DontSave;
+        roots.Add(leafObject);
+        var leaf = leafObject.GetComponent<Collider>();
+        var stub = new StubLockedDoor { at = player.position + Vector3.up };
+        var heard = 0;
+        var heardAt = Vector3.zero;
+        Action<Vector3> onHeard = p => { heard++; heardAt = p; };
+        world.LockedDoorRattled += onHeard;
+        var lockedBefore = doorLocked();
+        var rattledBefore = doorRattled();
+        var unregistered = world.Describe(leaf, out _) == null && world.Use(leaf) == FrontRoomsMapWorld.UseResult.None;
+        FrontRoomsMapWorld.RegisterLockedDoor(leaf, stub);
+        var words = world.Describe(leaf, out _);
+        var kind = world.Kind(leaf, player.position, out _, out var have);
+        var first = world.Use(leaf);
+        var firstOk = first == FrontRoomsMapWorld.UseResult.Rattled && doorLocked() == lockedBefore + 1 && heard == 1 && heardAt == stub.at
+            && stub.rattles == 1 && doorRattled() == rattledBefore;
+        tick(.2f);
+        var early = world.Use(leaf);
+        var earlyQuiet = early == FrontRoomsMapWorld.UseResult.None && doorLocked() == lockedBefore + 1 && heard == 1 && stub.rattles == 1;
+        tick(FrontRoomsShotTimings.Rattle.Duration);
+        var again = world.Use(leaf) == FrontRoomsMapWorld.UseResult.Rattled && doorLocked() == lockedBefore + 2 && heard == 2 && stub.rattles == 2;
+        FrontRoomsMapWorld.RegisterLockedDoor(leaf, stub, false);
+        tick(FrontRoomsShotTimings.Rattle.Duration + .05f);
+        var unheard = world.Use(leaf) == FrontRoomsMapWorld.UseResult.Rattled && doorLocked() == lockedBefore + 3 && heard == 2 && stub.rattles == 3;
+        FrontRoomsMapWorld.UnregisterLockedDoor(leaf);
+        tick(FrontRoomsShotTimings.Rattle.Duration + .05f);
+        var gone = world.Describe(leaf, out _) == null && world.Use(leaf) == FrontRoomsMapWorld.UseResult.None && stub.rattles == 3;
+        world.LockedDoorRattled -= onHeard;
+        Check(unregistered && words == FrontRoomsMapWorld.LockedDoorPrompt && kind == FrontRoomsMapWorld.AimKind.Locked && !have && firstOk && earlyQuiet && again
+            && unheard && gone && doorRattled() == rattledBefore,
+            label + "a registered locked door (no Door record): prompt '" + words + "', Kind " + kind + ", Use " + first + " (DoorLocked at its lock, LockedDoorRattled "
+            + heard + "x, its own Rattle " + stub.rattles + "x, no DoorRattled), 0.2 s later " + early + ", past Rattle.Duration again; registered unheard: no"
+            + " LockedDoorRattled; unregistered: nothing (" + unregistered + " " + firstOk + " " + earlyQuiet + " " + again + " " + unheard + " " + gone + ")");
+        UnityEngine.Object.DestroyImmediate(leafObject);
+    }
+
     // ---------- Keys: the rattle, the key turn's hold, the commit and the release ----------
 
     static void Keys(List<GameObject> roots, List<FrontRoomsLevelProfile> profiles)
@@ -1259,6 +1327,7 @@ public static partial class FrontRoomsMapInteractionTests
         Check(opening == FrontRoomsMapWorld.UseResult.Rattled && early == FrontRoomsMapWorld.UseResult.None && earlyQuiet && late == FrontRoomsMapWorld.UseResult.Rattled && locked == lockedBefore + 1 && rattled.Count == rattledBefore + 1,
             label + "a try 0.2 s after a rattle answers " + early + " and raises nothing; at " + (FrontRoomsShotTimings.Rattle.Duration + .05f).ToString("0.00") + " s it rattles again (" + late + ")");
         Tick(FrontRoomsShotTimings.Rattle.Duration + .1f);
+        LockedDoorEntry(world, roots, player, label, () => locked, () => rattled.Count, Tick);
 
         // 2. With the key and a key-turn owner: the door is held for the shot, nothing raised.
         var zone = world.ZoneOf(a).id;
@@ -1627,9 +1696,9 @@ public static partial class FrontRoomsMapInteractionTests
         Physics.SyncTransforms();
     }
 
-    static void DoubleActing(List<GameObject> roots)
+    static void DoubleActing(List<GameObject> roots, float period = -41f)
     {
-        var world = World(roots, FrontRoomsLevelProfiles.Resolve(), -41f, "MAP INTERACTION TEST / double-acting");
+        var world = World(roots, FrontRoomsLevelProfiles.Resolve(), period, "MAP INTERACTION TEST / double-acting");
         world.BuildForCapture();
         var player = world.Player;
 
@@ -1728,9 +1797,11 @@ public static partial class FrontRoomsMapInteractionTests
             Check(secondUseIgnored, "double-acting: face " + face + ": a second E while the lever is down does nothing");
             Check(Mathf.Abs(startAt - FrontRoomsShotTimings.Open.SwingStart) <= Dt * 1.1f && movedAtStart == 1,
                 "double-acting: face " + face + ": the leaf leaves the frame " + startAt.ToString("0.000") + " s after E (lever " + FrontRoomsShotTimings.Open.SwingStart + " s, no pull beat), with DoorMoved then (" + movedAtStart + ")");
-            Check(Mathf.Abs(maxAngle - (ModuleUnits.DoorSwingDegrees + FrontRoomsShotTimings.Open.OvershootDeg)) < .3f && door.angle == ModuleUnits.DoorSwingDegrees
-                && Mathf.Abs(restAt - FrontRoomsShotTimings.Open.Duration) <= Dt * 2.1f,
-                "double-acting: face " + face + ": it eases out, overshoots to " + maxAngle.ToString("0.0") + "° and rests at " + door.angle.ToString("0.0") + "° at " + restAt.ToString("0.000") + " s (expected 97 / 95 / " + FrontRoomsShotTimings.Open.Duration + ")");
+            // The old curve overshoots by Open.OvershootDeg and rests at Open.Duration; the natural swing never passes its stop
+            // and rests once its bounce settles (RestAfterE).
+            Check(PeakAfterE(maxAngle) && door.angle == ModuleUnits.DoorSwingDegrees && Mathf.Abs(restAt - RestAfterE(false)) <= Dt * 2.1f,
+                "double-acting: face " + face + ": it swings out, peaks at " + maxAngle.ToString("0.0") + " deg and rests at " + door.angle.ToString("0.0") + " deg at " + restAt.ToString("0.000")
+                + " s (expected " + PeakWant().ToString("0.0") + " / 95 / " + RestAfterE(false).ToString("0.000") + ")");
             Check(FrontRoomsMapWorld.FaceOf(door, leaf.transform.position) != FrontRoomsMapWorld.FaceOf(door, player.position) && FrontRoomsMapWorld.OnSwingSide(door, leaf.transform.position)
                 && !FrontRoomsMapWorld.OnSwingSide(door, player.position) && world.CellOf(leaf.transform.position) != world.CellOf(player.position),
                 "double-acting: pushed from face " + face + ", the leaf rests on the far face, in the cell beyond the opener");
@@ -1972,10 +2043,10 @@ public static partial class FrontRoomsMapInteractionTests
     /// mid-shut, an E once the swing has ended works (a quick re-shut while not fast is an Ease), and TryOpenDoor works
     /// once the shut has latched.
     /// </summary>
-    static void DoorVerbs(List<GameObject> roots)
+    static void DoorVerbs(List<GameObject> roots, float period = -97f)
     {
         const string label = "door verbs (V5): ";
-        var world = World(roots, FrontRoomsLevelProfiles.Resolve(), -97f, "MAP INTERACTION TEST / door verbs");
+        var world = World(roots, FrontRoomsLevelProfiles.Resolve(), period, "MAP INTERACTION TEST / door verbs");
         world.BuildForCapture();
         if (!FindDoor(world, out var a, out var b, out _, (d, near) => !world.LockedByRule(d))) { Check(false, label + "no unlocked shut door near the spawn"); return; }
         var door = world.DoorBetween(a, b);
@@ -2033,9 +2104,6 @@ public static partial class FrontRoomsMapInteractionTests
                 if (latchAt < 0f && latched.Count > before) latchAt = k * Dt;
             }
         }
-        // The open's overshoot tail past the end of its ease-out (Open's beats; the same for the fast swing).
-        var tail = FrontRoomsShotTimings.Open.OvershootEnd - FrontRoomsShotTimings.Open.OvershootStart
-            - (FrontRoomsShotTimings.Open.SwingStart + FrontRoomsShotTimings.Open.SwingSeconds - FrontRoomsShotTimings.Open.OvershootStart);
         var ease = FrontRoomsMapWorld.DoorSwingKind.Ease;
         var barge = FrontRoomsMapWorld.DoorSwingKind.Barge;
         var slam = FrontRoomsMapWorld.DoorSwingKind.Slam;
@@ -2051,8 +2119,8 @@ public static partial class FrontRoomsMapInteractionTests
         var openEase = world.Use(leaf);
         RunOpen(out var easeLeave, out var easeRest, out _);
         Check(openEase == FrontRoomsMapWorld.UseResult.Opened && Only(began, ease) && Only(moved, ease) && Only(started, ease) && door.swingKind == ease
-              && Mathf.Abs(easeLeave - FrontRoomsShotTimings.Open.SwingStart) <= Dt * 1.1f && Mathf.Abs(easeRest - FrontRoomsShotTimings.Open.Duration) <= Dt * 2.1f,
-            label + "not fast, the open is an EASE (" + Kinds() + "): the leaf leaves at " + easeLeave.ToString("0.000") + " s and rests at " + easeRest.ToString("0.000") + " s (" + FrontRoomsShotTimings.Open.Duration + ")");
+              && Mathf.Abs(easeLeave - FrontRoomsShotTimings.Open.SwingStart) <= Dt * 1.1f && Mathf.Abs(easeRest - RestAfterE(false)) <= Dt * 2.1f,
+            label + "not fast, the open is an EASE (" + Kinds() + "): the leaf leaves at " + easeLeave.ToString("0.000") + " s and rests at " + easeRest.ToString("0.000") + " s (" + RestAfterE(false).ToString("0.000") + ")");
         Clear();
         var shutEase = world.Use(leaf);
         RunShut(out var easeLatch);
@@ -2068,12 +2136,12 @@ public static partial class FrontRoomsMapInteractionTests
         world.PlayerFast = true;
         var openBarge = world.Use(leaf);
         RunOpen(out var bargeLeave, out var bargeRest, out var bargePeak);
-        var bargeWant = FrontRoomsShotTimings.Open.SwingStart + FrontRoomsShotTimings.FastSwing.SwingSeconds + tail;
+        var bargeWant = RestAfterE(true);
         Check(openBarge == FrontRoomsMapWorld.UseResult.Opened && Only(began, barge) && Only(moved, barge) && Only(started, barge) && door.swingKind == barge
               && Mathf.Abs(bargeLeave - FrontRoomsShotTimings.Open.SwingStart) <= Dt * 1.1f && Mathf.Abs(bargeRest - bargeWant) <= Dt * 2.1f
-              && Mathf.Abs(bargePeak - (ModuleUnits.DoorSwingDegrees + FrontRoomsShotTimings.Open.OvershootDeg)) < .3f && door.angle == ModuleUnits.DoorSwingDegrees,
+              && PeakAfterE(bargePeak) && door.angle == ModuleUnits.DoorSwingDegrees,
             label + "fast, the open is a BARGE (" + Kinds() + "): the lever, the leaf leaving at " + bargeLeave.ToString("0.000") + " s, at rest at " + bargeRest.ToString("0.000") + " s (want "
-            + bargeWant.ToString("0.000") + "), overshoot to " + bargePeak.ToString("0.0") + " deg");
+            + bargeWant.ToString("0.000") + "), peak " + bargePeak.ToString("0.0") + " deg (want " + PeakWant().ToString("0.0") + ")");
         Clear();
         var shutSlam = world.Use(leaf);
         RunShut(out var slamLatch);
@@ -12176,6 +12244,11 @@ public static partial class FrontRoomsMapInteractionTests
         var problems = new List<string>();
         var pickSeeds = new Dictionary<bool, int>();
         var pickPlans = new Dictionary<bool, ExitPlan>();
+        // A flat EXIT whose N hangs the Office pendant with its lamp on (exit_pendant_clear, 11-11): the first flat pick is often
+        // a Level 0 troffer's, so this one is kept apart and built too (2-7 below).
+        var pendantSeed = 0;
+        var pendantPlan = default(ExitPlan);
+        var pendantFound = false;
         for (var k = 0; k < scan; k++)
         {
             var s = k == 0 ? seed : FrontRoomsExitPlanner.FloorSeed(seed, 9, k);
@@ -12196,6 +12269,24 @@ public static partial class FrontRoomsMapInteractionTests
                 pickSeeds[p.corridor] = s;
                 pickPlans[p.corridor] = p;
             }
+            if (!pendantFound && !p.corridor && PendantLit(world, p.frontCell))
+            {
+                pendantSeed = s;
+                pendantPlan = p;
+                pendantFound = true;
+            }
+        }
+        var pendantTries = scan;
+        for (var k = scan; !pendantFound && k < scan + PendantScanMore; k++)
+        {
+            pendantTries++;
+            var s = FrontRoomsExitPlanner.FloorSeed(seed, 9, k);
+            world.NextFloor(s, 1, new RectInt(0, 0, 0, 0), default(GridCoord));
+            var p = FrontRoomsExitPlanner.ChooseExit(world.Cache, none, start, s, FrontRoomsExitPlanner.Floor1BandMin, FrontRoomsExitPlanner.Floor1BandMax);
+            if (!p.found || p.corridor || !PendantLit(world, p.frontCell)) continue;
+            pendantSeed = s;
+            pendantPlan = p;
+            pendantFound = true;
         }
         Check(found > scan / 2 && frontOk == found && corridorOk == found && pickSeeds.Count == 2,
             label + "rules 3 and 4 hold on all " + frontOk + " of " + found + " EXITs planned over " + scan + " floor seeds from " + start
@@ -12209,6 +12300,10 @@ public static partial class FrontRoomsMapInteractionTests
             if (!pickSeeds.ContainsKey(end)) { Check(false, label + "no EXIT with " + (end ? "a corridor" : "no corridor") + " in " + scan + " floor seeds"); continue; }
             SignChecks(roots, world, eye, pickSeeds[end], pickPlans[end], end, label + (end ? "end-on blade: " : "flat sign: "));
         }
+        // When the first flat pick already hangs the pendant at N, its build above covers the case (its 4b row names N's lamp).
+        if (!pendantFound) Check(false, label + "no flat EXIT with the Office pendant lit at N in " + pendantTries + " floor seeds");
+        else if (!pickSeeds.ContainsKey(false) || pendantSeed != pickSeeds[false])
+            SignChecks(roots, world, eye, pendantSeed, pendantPlan, false, label + "flat sign, Office pendant at N: ");
 
         // 8. The hold never reaches into the start area: a start strip whose top row lies two cells south of N (X three
         //    rows north of it, off the strip and its ring) gets no lamp mode; the other cells of the 5 x 5 but X do.
@@ -12315,6 +12410,28 @@ public static partial class FrontRoomsMapInteractionTests
     }
 
     /// <summary>One EXIT, set before the build as the game does it: its sign, what stands round it, the lamp hold, and what the chunk's life does to them.</summary>
+    // A legend's clear zone (4b): no map piece within this of the flat sign's face or the blade's faces.
+    const float LegendClear = .25f;
+    // More floor seeds the scan may read for a flat EXIT with the Office pendant lit at N (about one flat EXIT in five has one).
+    const int PendantScanMore = 160;
+
+    // N's zone hangs the Office pendant: FrontRoomsLampKit.ForCell as BuildFixture asks it (N is always Standard, so never a
+    // back-of-house Low module's wrap).
+    static bool PendantZone(FrontRoomsMapWorld world, GridCoord n)
+    {
+        var zone = world.Cache.ZoneOf(n);
+        return FrontRoomsLampKit.ForCell(zone.theme, zone.height, ModuleUnits.StandardCeiling, false) == FrontRoomsLampKit.MapLamp.Pendant;
+    }
+
+    // ... and its lamp is on, read before any exit area holds it (N's chunk generated so its own mode reads; a module may take
+    // the lamp out).
+    static bool PendantLit(FrontRoomsMapWorld world, GridCoord n)
+    {
+        if (!PendantZone(world, n)) return false;
+        world.Cache.Get(MapGrid.ChunkOf(n));
+        return world.LampModeOf(n) != ModuleLamp.Off;
+    }
+
     static void SignChecks(List<GameObject> roots, FrontRoomsMapWorld world, Transform eye, int seed, ExitPlan plan, bool end, string label)
     {
         var x = plan.exitCell;
@@ -12441,6 +12558,39 @@ public static partial class FrontRoomsMapInteractionTests
             label + "it touches nothing: " + touching.Count + " colliders in its box (" + string.Join(", ", touching.Take(3)) + "), " + overlapping.Count + " props, lamps or leaves ("
             + string.Join(", ", overlapping.Take(3)) + "), " + outletsNear + " outlets within 0.5 m; seen from N's centre at eye height with nothing between ("
             + (hidden ? blockHit.collider.name : "clear") + ")");
+
+        // 4b. Nothing hangs in front of a legend (exit_pendant_clear, 11-11: N's Office pendant, centred, cut 0.165 m into the
+        //     blade and hung 0.13 m in front of the flat sign's legend, which 4 cannot see; it now turns a quarter at N): no
+        //     prop, lamp or leaf of the map within LegendClear of the flat sign's face or of either face of the blade, over the
+        //     sign's width (the blade's depth), from its bottom up to N's ceiling; N's own lamp, when it is the pendant, hangs
+        //     turned a quarter (its long side along the EXIT wall).
+        var legendLo = lo;
+        var legendHi = hi;
+        legendHi.y = Mathf.Max(hi.y, ceiling - .005f);
+        if (end)
+        {
+            legendLo.x -= LegendClear;
+            legendHi.x += LegendClear;
+        }
+        else legendLo.z -= LegendClear;
+        var legendBounds = new Bounds(world.transform.TransformPoint((legendLo + legendHi) * .5f), legendHi - legendLo);
+        var inFront = new List<string>();
+        foreach (var r in world.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r.transform.IsChildOf(sign.transform) || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+            if (r.transform.parent != null && r.transform.parent.name.StartsWith("Block ")) continue;
+            var size = r.bounds.size;
+            if (Mathf.Max(size.x, Mathf.Max(size.y, size.z)) > cs) continue;
+            if (r.bounds.Intersects(legendBounds)) inFront.Add((r.transform.parent != null ? r.transform.parent.name + "/" : "") + r.name);
+        }
+        var nFixture = world.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Fixture " + n);
+        var nPendant = nFixture != null && PendantZone(world, n);
+        var turned = nFixture != null && Quaternion.Angle(nFixture.localRotation, Quaternion.Euler(0f, 90f, 0f)) < .5f;
+        Check(inFront.Count == 0 && (!nPendant || turned),
+            label + "nothing hangs in front of its legend: " + inFront.Count + " props, lamps or leaves within " + LegendClear.ToString("0.00") + " m of "
+            + (end ? "either face of the blade" : "the sign's face") + " up to N's ceiling (" + string.Join(", ", inFront.Take(3)) + "); N's lamp: "
+            + (nFixture == null ? "none built (its module takes it out)" : nPendant ? "the Office pendant, turned " + nFixture.localEulerAngles.y.ToString("0") + " deg (90: its long side along the EXIT wall)"
+            : "not the pendant (" + nFixture.childCount + " parts)"));
 
         // 5. Nothing on X's side (10_directions 1.2: no EXIT sign inside the stair): the sign lies wholly on N's side of
         //    the wall, the stairwell holds none of its own and touches it nowhere, and from inside X (the door shut) the

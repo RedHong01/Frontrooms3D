@@ -40,8 +40,11 @@ using UnityEngine.Rendering;
 /// "Light", so no fixture hum is attached to it until the sound chat asks for one.
 /// Look: plain lit materials, and the map's own door veneer and frame trim (the EXIT door's); the visual chat
 /// restyles it later (concrete, a stair cue).
+/// The sealed south leaf is a door that does not open by default (Red 2026-11-12, "任何默认打不开的门"): from Seal on it is a
+/// registered locked door of the map (FrontRoomsMapWorld.RegisterLockedDoor, unheard by the Relay: the floor is done), so USE and
+/// the body rattle it exactly as the keyless basement door (the camera's jolts, the rattle, the phone's ticks, its leaf's jolts).
 /// </summary>
-public sealed partial class FrontRoomsStairwell : MonoBehaviour
+public sealed partial class FrontRoomsStairwell : MonoBehaviour, FrontRoomsMapWorld.ILockedDoor
 {
     // ---------- Measures: metres in the stairwell's own frame (origin on the floor at X's centre, +Z north, +X east, as the map's) ----------
 
@@ -191,6 +194,75 @@ public sealed partial class FrontRoomsStairwell : MonoBehaviour
         sealedShut = true;
         southLeafRenderer.enabled = visible;
         southLeaf.enabled = true;
+        // A door that does not open by default from now on: USE and the body rattle it (the Relay does not hear it: the floor is done).
+        FrontRoomsMapWorld.RegisterLockedDoor(southLeaf, this, false);
+    }
+
+    void OnDestroy()
+    {
+        if (!ReferenceEquals(southLeaf, null)) FrontRoomsMapWorld.UnregisterLockedDoor(southLeaf);
+    }
+
+    // ---------- The sealed leaf as a locked door (FrontRoomsMapWorld.ILockedDoor) ----------
+
+    // The middle of the south wall's depth, where its leaf hangs.
+    static float SouthLeafZ => -(Half - Inset - ShellThickness * .5f);
+
+    /// <summary>The sealed leaf's lock on the trier's face: 1.0 m up, DoorHandleInset in from the latch (east) jamb, as a map door's LockPoint.</summary>
+    public Vector3 LockPoint(Vector3 from)
+    {
+        var side = transform.InverseTransformPoint(from).z >= SouthLeafZ ? 1f : -1f;
+        return transform.TransformPoint(new Vector3(SouthOpeningWidth * .5f - ModuleUnits.DoorHandleInset, ModuleUnits.DoorHandleHeight,
+            SouthLeafZ + side * (ModuleUnits.DoorLeafThickness * .5f + ModuleUnits.DoorHandleProud)));
+    }
+
+    // The sealed leaf's rattle: everything hung on the south hinge (the leaf cube and the visual line's dress) jolts about the hinge, the
+    // hinge itself never moves (the hinge-driven door Foley reads it), on Rattle.Jolt1 / Jolt2 with the map's own jolt shape.
+    readonly List<Transform> rattleParts = new List<Transform>();
+    readonly List<Vector3> rattleHomes = new List<Vector3>();
+    readonly List<Quaternion> rattleTurns = new List<Quaternion>();
+    float rattleClock = -1f, rattleSwing = 1f;
+
+    /// <summary>The sealed leaf jolts twice away from <paramref name="from"/> (2 mm, 0.3 deg about its hinge) and settles home. Render only.</summary>
+    public void Rattle(Vector3 from)
+    {
+        if (southHinge == null) return;
+        if (rattleClock < 0f)
+        {
+            rattleParts.Clear();
+            rattleHomes.Clear();
+            rattleTurns.Clear();
+            for (var i = 0; i < southHinge.childCount; i++)
+            {
+                var part = southHinge.GetChild(i);
+                rattleParts.Add(part);
+                rattleHomes.Add(part.localPosition);
+                rattleTurns.Add(part.localRotation);
+            }
+        }
+        // As a map door's jolt: toward the swing side, away from the trier. The south hinge's +X faces out of X (south).
+        rattleSwing = transform.InverseTransformPoint(from).z >= SouthLeafZ ? -1f : 1f;
+        rattleClock = 0f;
+    }
+
+    void TickRattle(float dt)
+    {
+        if (rattleClock < 0f) return;
+        rattleClock += dt;
+        var spring = FrontRoomsShotTimings.Rattle.JoltSpring;
+        var done = rattleClock >= FrontRoomsShotTimings.Rattle.Jolt2 + spring;
+        var k = done ? 0f : Mathf.Max(FrontRoomsMapWorld.JoltShape((rattleClock - FrontRoomsShotTimings.Rattle.Jolt1) / spring),
+            FrontRoomsMapWorld.JoltShape((rattleClock - FrontRoomsShotTimings.Rattle.Jolt2) / spring));
+        var turn = Quaternion.AngleAxis(-rattleSwing * FrontRoomsShotTimings.Rattle.JoltDeg * k, Vector3.up);
+        var shift = Vector3.right * (-rattleSwing * FrontRoomsShotTimings.Rattle.JoltMetres * k);
+        for (var i = 0; i < rattleParts.Count; i++)
+        {
+            var part = rattleParts[i];
+            if (part == null) continue;
+            part.localPosition = turn * rattleHomes[i] + shift;
+            part.localRotation = turn * rattleTurns[i];
+        }
+        if (done) rattleClock = -1f;
     }
 
     /// <summary>
@@ -296,6 +368,7 @@ public sealed partial class FrontRoomsStairwell : MonoBehaviour
     public void TickForTools(float dt)
     {
         if (map != null && map.DoorsPaused) return;
+        TickRattle(dt);
         if (BodyDoors && phase != DoorPhase.Shutting) return;
         Tick(dt);
     }
@@ -303,6 +376,7 @@ public sealed partial class FrontRoomsStairwell : MonoBehaviour
     void Update()
     {
         if (map != null && map.DoorsPaused) return;
+        TickRattle(Time.deltaTime);
         if (BodyDoors && phase != DoorPhase.Shutting) return;
         Tick(Time.deltaTime);
     }

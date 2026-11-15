@@ -78,8 +78,8 @@
   "Prop_ChromeSatin",
   "Prop_PlasticBlack"
  ],
- "trianglesLod1": 84,
- "trianglesLod2": 60,
+ "trianglesLod1": 516,
+ "trianglesLod2": 364,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.005549999885261059,

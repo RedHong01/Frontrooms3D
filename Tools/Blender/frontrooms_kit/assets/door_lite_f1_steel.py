@@ -9,6 +9,9 @@ import door_pair_common as pc
 import door_lite_steel_pair_common as lc
 
 NAME = "Kit_DoorLite_F1_Steel"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD2 rebuilt.
+LOD_LEVELS = {1: "keep", 2: "q"}
 LOD_DISTANCES = (2.0, 8.0, 40.0)
 SMOOTH_ANGLE = 35.0
 

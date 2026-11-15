@@ -11,7 +11,7 @@
  "lodDistances": [
   4.0,
   12.0,
-  30.0
+  0.0
  ],
  "lodBudget": [
   300,
@@ -35,8 +35,8 @@
   "Prop_PlasticBlack",
   "RunB_GalvSteel"
  ],
- "trianglesLod1": 36,
- "trianglesLod2": 12,
+ "trianglesLod1": 340,
+ "trianglesLod2": 100,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

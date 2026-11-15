@@ -23,6 +23,9 @@ import bmesh
 from mathutils import Vector
 
 NAME = "Kit_HatStand"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 as before from 44 m (was 10 % of the screen height), cull as before
+LOD_LEVELS = {1: "keep"}
+LOD_MOVE = (44.0, 57.7)
 LOD1 = 0.29
 SMOOTH_ANGLE = 80.0            # 5-6 sided bentwood sections (72 / 60 deg) must shade round
 

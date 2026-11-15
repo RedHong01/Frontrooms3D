@@ -1,0 +1,24 @@
+deckwet_keyword.jpg 1919x2773, 21 tiles
+title | WET DECK BEHIND A KEYWORD: SAME FRAMES | 694/1576 FIT
+tile 1 | OURS + DRAFT, KW ON | SP1 drain 1 m, puddle, drive on | label 171/617 data 248/434 FIT
+tile 2 | MAIN a0cd996f | same frame | label 132/617 data 80/473 FIT
+tile 3 | DIFFERENCE | 107 px, all where the frame differs from itself | label 91/617 data 376/514 FIT
+tile 4 | OURS + DRAFT, KW ON | SP6 edge 1 m, just soaked | label 171/617 data 200/434 FIT
+tile 5 | MAIN a0cd996f | same frame | label 132/617 data 80/473 FIT
+tile 6 | DIFFERENCE | no pixel differs | label 91/617 data 128/514 FIT
+tile 7 | OURS, KEYWORD OFF | SP1 s02 pool hall, drive off | label 158/617 data 224/447 FIT
+tile 8 | BEFORE LW8 c55af201 | same frame | label 199/617 data 80/406 FIT
+tile 9 | DIFFERENCE | no pixel differs | label 91/617 data 128/514 FIT
+tile 10 | OURS, KEYWORD OFF | SP1 s02 pool hall, drive off | label 158/617 data 224/447 FIT
+tile 11 | MAIN a0cd996f | same frame | label 132/617 data 80/473 FIT
+tile 12 | DIFFERENCE | 1525 px, 731 over 1/255, max 47 | label 91/617 data 248/514 FIT
+tile 13 | OURS, 3X | SP1 s02 far waterline | label 73/617 data 168/532 FIT
+tile 14 | MAIN a0cd996f, 3X | the dots LW8 had moved | label 164/617 data 176/441 FIT
+tile 15 | DIFFERENCE X5 | 395 px here, max 47/255 | label 119/617 data 184/486 FIT
+tile 16 | OURS, KEYWORD OFF | SP3 s00 corridor, drive off | label 158/617 data 216/447 FIT
+tile 17 | MAIN a0cd996f | same frame | label 132/617 data 80/473 FIT
+tile 18 | DIFFERENCE | 468 px, all at exactly 1/255 | label 91/617 data 224/514 FIT
+tile 19 | OURS, KEYWORD OFF | Level 0 hall, drive off | label 158/617 data 184/447 FIT
+tile 20 | BEFORE LW8 c55af201 | same frame | label 199/617 data 80/406 FIT
+tile 21 | DIFFERENCE | 9247 px, all where the frame differs from itself | label 91/617 data 384/514 FIT
+ALL LABELS FIT

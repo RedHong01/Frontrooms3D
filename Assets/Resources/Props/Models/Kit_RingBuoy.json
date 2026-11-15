@@ -10,9 +10,9 @@
  ],
  "noCollider": true,
  "lodDistances": [
-  2.5,
-  9.0,
-  32.0
+  14.9,
+  34.3,
+  0.0
  ],
  "lodBudget": [
   7000,

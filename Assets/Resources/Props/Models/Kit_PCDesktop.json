@@ -88,6 +88,10 @@
   "Prop_PlasticBeige"
  ],
  "trianglesLod1": 270,
+ "lodDistances": [
+  9.21,
+  32.25
+ ],
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

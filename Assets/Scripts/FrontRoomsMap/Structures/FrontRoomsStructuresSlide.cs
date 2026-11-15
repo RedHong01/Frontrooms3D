@@ -127,6 +127,9 @@ public sealed class FrontRoomsStructuresSlide : FrontRoomsStructuresDistrict
                 .Cctv(new Vector3(10.35f, 2.6f, 15f), Vector3.left)
                 .Build());
             kit.Finish();
+            // LW8 (research/light_design/10_research.md; Red 11-06 "全部按推荐"): the dry decks' wet map for 游戏视觉's Surface
+            // (FrontRoomsStructuresDeckWet: drains' puddles, the edge's standing damp, the walker's splashes); NEW only, render only
+            kit.Safe("deck wet", () => FrontRoomsStructuresDeckWet.Build(kit));
         }
         kit.Safe("flume water", BuildWater);
         kit.Safe("signs", BuildSigns);
@@ -141,21 +144,35 @@ public sealed class FrontRoomsStructuresSlide : FrontRoomsStructuresDistrict
         kit.Stop("台地顶上", new Vector3(9.2f, 2.4f, 20.2f), new Vector3(-1f, 1.4f, 13f));
         kit.Stop("塔底", new Vector3(-4.6f, 0f, 6.4f), new Vector3(-7.5f, 2f, 3f));
 
-        try { host.Look.Probe(Root, new Bounds(Site + new Vector3(0f, Lid * .5f, 10.5f), new Vector3(21f, Lid, 21f)), 1024); }
-        catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP1 probe", "SP1 probe: " + e.Message); }
-        // K2 (NEW, FR-1): probes where the walker goes and the hall's does not reach: the start room and corridor over the lid, the
-        // core, and the tower inside the hall's box (the hall's importance)
+        if (!kit.New)
+        {
+            try { host.Look.Probe(Root, new Bounds(Site + new Vector3(0f, Lid * .5f, 10.5f), new Vector3(21f, Lid, 21f)), 1024); }
+            catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP1 probe", "SP1 probe: " + e.Message); }
+        }
+        // NEW (K2 FR-1, refitted for LW4 on W/level_space/drafts/lw4/probe_audit.md section 3, SP1): the hall on its faces (soffit
+        // 8.7 + 0.02, 0.05 under the catch pool's water); the court under the floating 5.4 ceiling in two boxes, so the troffer
+        // rows it carries line up (3.3 m out under the hall's box); the upper floor split into the start room and the corridor
+        // (one box had spanned the solid between them); the core's eye out of the scissor wall, over the top landing, without box
+        // projection (a box cannot model stacked landings); the tower's eye out of its newel, 1.2 m over tread 23 (55 degrees,
+        // r 0.875) inside the shaft's box. Nested boxes at importance 2 (see SP6). TODAY keeps its one box above.
         if (kit.New)
-            foreach (var b in new[]
+        {
+            var towerEye = new Vector3(TowerCentre.x + .875f * Mathf.Cos(55f * Mathf.Deg2Rad), 5.7f, TowerCentre.z + .875f * Mathf.Sin(55f * Mathf.Deg2Rad));
+            foreach (var (b, res, eye, box) in new (Bounds, int, Vector3?, bool)[]
             {
-                new Bounds(new Vector3(0f, (Upper + UpperLid) * .5f, 3f), new Vector3(21f, UpperLid - Upper, 6f)),
-                new Bounds(new Vector3(12f, UpperLid * .5f, 4.5f), new Vector3(3f, UpperLid, 9f)),
-                new Bounds(new Vector3(TowerCentre.x, UpperLid * .5f, TowerCentre.z), new Vector3(3.6f, UpperLid, 3.6f)),
+                (new Bounds(new Vector3(0f, 4.31f, 10.5f), new Vector3(21f, 8.82f, 21f)), 1024, null, true),          // the hall
+                (new Bounds(new Vector3(3f, 2.685f, 19.5f), new Vector3(15f, 5.47f, 3f)), 128, null, true),           // court, north
+                (new Bounds(new Vector3(9f, 2.685f, 13.5f), new Vector3(3f, 5.47f, 9f)), 128, null, true),            // court, east
+                (new Bounds(new Vector3(-3f, 10.485f, 3f), new Vector3(15f, 3.07f, 6f)), 256, null, true),            // start room
+                (new Bounds(new Vector3(7.5f, 10.485f, 1.5f), new Vector3(6f, 3.07f, 3f)), 128, null, true),          // upper corridor
+                (new Bounds(new Vector3(12f, UpperLid * .5f, 4.5f), new Vector3(3f, UpperLid, 9f)), 128, new Vector3(12f, 10.5f, 1.5f), false), // core
+                (new Bounds(new Vector3(TowerCentre.x, 5.985f, TowerCentre.z), new Vector3(3f, 12.07f, 3f)), 256, towerEye, true), // tower
             })
             {
-                try { host.Look.Probe(Root, new Bounds(Site + b.center, b.size), 256); }
-                catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP1 probe K2", "SP1 probe (K2): " + e.Message); }
+                try { host.Look.Probe(Root, new Bounds(Site + b.center, b.size), res, eye.HasValue ? Site + eye.Value : (Vector3?)null, .02f, 2, box); }
+                catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP1 probe NEW", "SP1 probe (NEW): " + e.Message); }
             }
+        }
         kit.Safe("pool zone look", BuildZoneLook);
         // K2: after the shell's colliders and the pool rooms (a bounce binds to a box of its own room)
         kit.Safe("pool lamps", kit.PlaceLampKits);

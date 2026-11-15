@@ -22,6 +22,10 @@ import math
 import _station_common as sc
 
 NAME = "Kit_TVWallBracket"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 as before, shown from 8.7 % of the screen height (was 13.6 %).
+LOD_LEVELS = {1: "keep", 2: "keep"}
+LOD_MOVE = (4.69, 8, 40)
 LODS = (0.94, 0.90)   # hard surface: LODs drop sub-pixel parts only (no collapse: it folded boxes into triangles)
 SMOOTH_ANGLE = 40.0
 

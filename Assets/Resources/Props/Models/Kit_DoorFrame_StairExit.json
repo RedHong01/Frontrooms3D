@@ -75,7 +75,7 @@
  "doorSpace": "the kits' door root: origin the opening's hinge-jamb edge on the leaf's centre plane at the floor, +Z along the opening, +X the pull face S; FrontRoomsStairwellDresser spawns it under a root scaled (-push, 1, 1)",
  "noCollider": true,
  "lodDistances": [
-  4.0,
+  9.77,
   12.0,
   -1.0
  ],
@@ -103,7 +103,7 @@
   "Stair_Hinge"
  ],
  "trianglesLod1": 216,
- "trianglesLod2": 120,
+ "trianglesLod2": 866,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

@@ -50,6 +50,12 @@ import _deskgear as dg
 NAME = "Kit_Keyboard"
 LOD1 = 0.1                 # any number: the LOD1 is authored (_build_lod1), not decimated
 SMOOTH_ANGLE = 48          # 3-segment plan corners and the 2-segment top roll shade smooth
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the authored LOD1 (one key slab, 98 tris) read as a flat slab where the
+# keys still show (from 2.9 m at lodBias 1). LOD0's caps hold to 3.5 % of the screen height (the keys there are
+# 2 px), the slab takes over after that, and the cull moves from 3 % to 1 % (it took a keyboard away at 9.8 m).
+# d(h) = 0.46 / (2 h tan 38): LOD1 at 3.5 %, cull at 1 %.
+LOD_LEVELS = {1: "old1"}
+LOD_MOVE = (8.41, 29.44)
 
 BEIGE = "Prop_PlasticBeige"
 DARK = "Prop_PlasticGrey"

@@ -18,6 +18,9 @@ import interact_door_plate_common as pc
 import interact_lock_common as lc
 
 NAME = "Kit_DoorPushPlate"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 as before from 4.6 m (was 1.5; phones start at LOD1 as before), LOD2 from 12 m (was 6)
+LOD_LEVELS = {1: "keep", 2: "keep"}
+LOD_MOVE = (4.6, 12.0, 40.0)
 SMOOTH_ANGLE = 35.0
 W, H = 0.1016, 0.4064
 SX, SY = W / 2 - 0.009525, H / 2 - 0.0127

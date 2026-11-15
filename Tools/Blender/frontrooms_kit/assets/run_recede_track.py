@@ -16,6 +16,10 @@ import _run_b_common as B
 import _run_recede_common as R
 
 NAME = "Kit_RunRecede_Track_3m"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD2 as before, shown from 5.6 % of the screen height (was 10.9 %).
+LOD_LEVELS = {1: "keep", 2: "keep"}
+LOD_MOVE = (6, 35.15, 46)
 SMOOTH_ANGLE = 35.0
 BUDGET = (600, 120, 12)
 GALV = "Prop_SteelAlmond"   # factory enamel (galvanized read black on the dark soffit: no probes, metallic)

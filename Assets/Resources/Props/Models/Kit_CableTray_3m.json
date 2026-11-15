@@ -21,7 +21,7 @@
  "lodDistances": [
   4.5,
   9.0,
-  30.0
+  0.0
  ],
  "lodBudget": [
   2600,
@@ -46,8 +46,8 @@
   "Prop_PlasticBlack",
   "Prop_PlasticGrey"
  ],
- "trianglesLod1": 832,
- "trianglesLod2": 120,
+ "trianglesLod1": 868,
+ "trianglesLod2": 868,
  "frontAxis": "+Z",
  "footprintCentre": [
   -1.5,

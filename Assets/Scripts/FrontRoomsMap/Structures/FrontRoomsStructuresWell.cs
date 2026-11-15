@@ -93,6 +93,9 @@ public sealed class FrontRoomsStructuresWell : FrontRoomsStructuresDistrict
                 .Mark(new Vector3(15f, 0f, 10.5f), Vector3.right).Mark(new Vector3(15f, 0f, 16.5f), Vector3.right)
                 .Build());
             kit.Finish();
+            // LW8 (research/light_design/10_research.md; Red 11-06 "全部按推荐"): the dry decks' wet map for 游戏视觉's Surface
+            // (FrontRoomsStructuresDeckWet: drains' puddles, the edge's standing damp, the walker's splashes); NEW only, render only
+            kit.Safe("deck wet", () => FrontRoomsStructuresDeckWet.Build(kit));
         }
         kit.Safe("office dressing", DressOffices);
         kit.Safe("zone volumes", BuildVolumes);
@@ -115,15 +118,29 @@ public sealed class FrontRoomsStructuresWell : FrontRoomsStructuresDistrict
         kit.Stop("F0 · 池边，抬头看井", new Vector3(10.5f, 0f, 19.6f), new Vector3(10.5f, F3Ceil, 12.0f), 70f);
         kit.Stop("F1 · 楼梯核（Relay 的路），往上看", new Vector3(21.8f, F1, 10.4f), new Vector3(21.8f, F1 + 2.4f, 16.5f), 45f);
 
-        try { host.Look.Probe(Root, new Bounds(Site + new Vector3(12f, Lid0 * .5f, 10.5f), new Vector3(24f, Lid0, 21f)), 1024); }
-        catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP2 probe", "SP2 probe: " + e.Message); }
-        // K2 (NEW, FR-1): one probe a floor over the pool hall (F1, F2, F3): their guards' shoes and cap rails, glass and rails
-        // reflected the zone cube
+        if (!kit.New)
+        {
+            try { host.Look.Probe(Root, new Bounds(Site + new Vector3(12f, Lid0 * .5f, 10.5f), new Vector3(24f, Lid0, 21f)), 1024); }
+            catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP2 probe", "SP2 probe: " + e.Message); }
+        }
+        // NEW (K2 FR-1, refitted for LW4 on W/level_space/drafts/lw4/probe_audit.md section 3, SP2): F0's one box had its eye in
+        // the void column behind the cascade wall (the south deck, the B4-L and the west aisle hidden from it): three boxes on
+        // the cascade and arcade walls instead (3 x 512 for 1 x 1024); F1's eye was in the shaft behind the mesh: the bay and
+        // the corridor, each its own; F2 and F3 on their faces (floor - 0.05, ceiling + 0.02). TODAY keeps its one box above.
         if (kit.New)
-            foreach (var floor in new[] { new Vector2(F1, F1Ceil), new Vector2(F2, F2Ceil), new Vector2(F3, F3Ceil) })
+            foreach (var (b, res) in new (Bounds, int)[]
             {
-                try { host.Look.Probe(Root, new Bounds(Site + new Vector3(12f, (floor.x + floor.y) * .5f, 10.5f), new Vector3(24f, floor.y - floor.x, 21f)), 512); }
-                catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP2 probe K2", "SP2 probe (K2): " + e.Message); }
+                (new Bounds(new Vector3(13.3f, 4.31f, 14.925f), new Vector3(15.2f, 8.82f, 12.15f)), 512),    // F0 void hall
+                (new Bounds(new Vector3(12f, 4.335f, 4.425f), new Vector3(24f, 8.77f, 8.85f)), 512),         // F0 south deck + B4-L
+                (new Bounds(new Vector3(2.85f, 4.335f, 14.925f), new Vector3(5.7f, 8.77f, 12.15f)), 512),    // F0 west aisle
+                (new Bounds(new Vector3(18f, (F1 + F1Ceil) * .5f - .015f, 13.5f), new Vector3(6f, F1Ceil - F1 + .07f, 9f)), 256),  // F1 bay
+                (new Bounds(new Vector3(12f, (F1 + F1Ceil) * .5f - .015f, 19.5f), new Vector3(24f, F1Ceil - F1 + .07f, 3f)), 256), // F1 corridor
+                (new Bounds(new Vector3(12f, (F2 + F2Ceil) * .5f - .015f, 10.5f), new Vector3(24f, F2Ceil - F2 + .07f, 21f)), 512), // F2
+                (new Bounds(new Vector3(12f, (F3 + F3Ceil) * .5f - .015f, 10.5f), new Vector3(24f, F3Ceil - F3 + .07f, 21f)), 512), // F3
+            })
+            {
+                try { host.Look.Probe(Root, new Bounds(Site + b.center, b.size), res); }
+                catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP2 probe NEW", "SP2 probe (NEW): " + e.Message); }
             }
     }
 

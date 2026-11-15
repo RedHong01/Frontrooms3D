@@ -1,0 +1,18 @@
+bright_state.jpg 1919x2137, 15 tiles, 3 columns
+title | SP1 BRIGHT CANARY: A CAPTURE DURING A COMPILE | 790/1552 FIT
+s00_warm.png | S00 · warm | canary 149.34, capture 0.13 s | label 107/617 data 232/498 FIT
+s00_hot.png | S00 · compiling | canary 169.54, capture 196-290 s | label 142/617 data 256/463 FIT
+s00_heat_hot.png | S00 · warm vs compiling | 1547393 px over 1/255, max 151, heat x4 | label 220/617 data 312/385 FIT
+face_warm.png | PROBE +X · warm · mip 0 | L03 row at 1/16384, 0 in red | label 217/617 data 224/388 FIT
+face_hot.png | PROBE +X · compiling · mip 0 | red: 608 texels at 65504 (FP16 max) | label 252/617 data 280/353 FIT
+strip_hot.png | PROBE · compiling · mip 1 | their glow, six faces | label 227/617 data 168/378 FIT
+s00_fix.png | S00 · draft in · nonce | bright capture, 2 recaptures: 149.34 | label 204/617 data 288/401 FIT
+s00_fixwarm.png | S00 · draft in · warm | warm capture: 149.34 | label 201/617 data 160/404 FIT
+s00_heat_fix.png | S00 · nonce vs warm, draft in | 0 px over 1/255, max 0 | label 267/617 data 176/338 FIT
+stair_hot.png | Stair · compiling | probe capture 144 s, 0 at 65504 | label 150/617 data 248/455 FIT
+stair_warm.png | Stair · warm | probe capture 0.06 s, 0 at 65504 | label 115/617 data 256/490 FIT
+stair_heat.png | Stair · compiling vs warm | 0 px over 1/255, max 1 | label 228/617 data 176/377 FIT
+c22_strip_hot.png | C22 probe · compiling · mip 1 | capture 212 s, 0 at 65504 | label 269/617 data 200/336 FIT
+c22_strip_warm.png | C22 probe · warm · mip 1 | capture 0.10 s, 0 at 65504 | label 234/617 data 208/371 FIT
+c22_strip_heat.png | C22 probe · compiling vs warm | 0 px over 1/255, max 0 | label 276/617 data 176/329 FIT
+ALL LABELS FIT

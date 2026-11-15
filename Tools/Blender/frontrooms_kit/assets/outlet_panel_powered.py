@@ -44,6 +44,10 @@ from _workstation_lod import lod1_drop as ws_lod1_drop
 import outlet_box_common as B
 
 NAME = "Kit_CubiclePanel_Powered"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the decimated LOD1 relit the panel's fabric and trims at the switch (in the map's
+# Office walk at lodBias 1: 7-59 px a panel at 9.7 m, still 11-41 px with the switch moved to 12 m). LOD1 rebuilt from this
+# module's own parts at its switch quality (kitlod.py): the panel draws as LOD0 to its cull; distances as before.
+LOD_LEVELS = {1: "q"}
 LOD1 = 0.45
 
 PANEL_TRIS, PANEL_TRIS_LOD1 = 456, 184     # Kit_CubiclePanel sidecar (built 2026-10-02/03)

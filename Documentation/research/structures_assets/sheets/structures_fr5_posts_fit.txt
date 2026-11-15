@@ -1,0 +1,83 @@
+structures_fr5_posts.jpg 1920x6308, 80 tiles, 4 columns
+title | FR-5 / G8: ONE POST AT A VOID CORNER | 615/1576 FIT
+a_c01nw_1m.png | SP3 V1 NW 1 m main | two posts 0.11 m apart | label 171/457 data 176/274 FIT
+b_c01nw_1m.png | SP3 V1 NW 1 m FR-5 | one post, rail mitred | label 175/457 data 168/270 FIT
+a_c01nw_3m.png | SP3 V1 NW 3 m main | doubled corner post | label 171/457 data 152/274 FIT
+b_c01nw_3m.png | SP3 V1 NW 3 m FR-5 | one post | label 175/457 data 64/270 FIT
+a_c02ne_1m.png | SP3 V1 NE 1 m main | two posts 0.11 m apart | label 166/457 data 176/279 FIT
+b_c02ne_1m.png | SP3 V1 NE 1 m FR-5 | one post, rail mitred | label 170/457 data 168/275 FIT
+a_c02ne_3m.png | SP3 V1 NE 3 m main | doubled corner post | label 166/457 data 152/279 FIT
+b_c02ne_3m.png | SP3 V1 NE 3 m FR-5 | one post | label 170/457 data 64/275 FIT
+a_c03sw_1m.png | SP3 V1 SW 1 m main | end posts at the wall | label 171/457 data 168/274 FIT
+b_c03sw_1m.png | SP3 V1 SW 1 m FR-5 | as main, cap kept | label 175/457 data 136/270 FIT
+a_c03sw_3m.png | SP3 V1 SW 3 m main | rail ends in the wall | label 171/457 data 168/274 FIT
+b_c03sw_3m.png | SP3 V1 SW 3 m FR-5 | unchanged (1 px) | label 175/457 data 128/270 FIT
+a_c04se_1m.png | SP3 V1 SE 1 m main | end posts at the wall | label 166/457 data 168/279 FIT
+b_c04se_1m.png | SP3 V1 SE 1 m FR-5 | as main, cap kept | label 170/457 data 136/275 FIT
+a_c04se_3m.png | SP3 V1 SE 3 m main | rail ends in the wall | label 166/457 data 168/279 FIT
+b_c04se_3m.png | SP3 V1 SE 3 m FR-5 | unchanged (2 px) | label 170/457 data 128/275 FIT
+a_c05p4sw_1m.png | KIT p4 SW 1 m main | posts cross, rails X | label 162/457 data 160/283 FIT
+b_c05p4sw_1m.png | KIT p4 SW 1 m FR-5 | one post, rails meet | label 166/457 data 160/279 FIT
+a_c05p4sw_3m.png | KIT p4 SW 3 m main | doubled corner post | label 162/457 data 152/283 FIT
+b_c05p4sw_3m.png | KIT p4 SW 3 m FR-5 | one post | label 166/457 data 64/279 FIT
+a_c06p4se_1m.png | KIT p4 SE 1 m main | posts cross, rails X | label 157/457 data 160/288 FIT
+b_c06p4se_1m.png | KIT p4 SE 1 m FR-5 | one post, rails meet | label 161/457 data 160/284 FIT
+a_c06p4se_3m.png | KIT p4 SE 3 m main | doubled corner post | label 157/457 data 152/288 FIT
+b_c06p4se_3m.png | KIT p4 SE 3 m FR-5 | one post | label 161/457 data 64/284 FIT
+a_c07vsw_1m.png | KIT void SW 1 m main | two posts 0.11 m apart | label 174/457 data 176/271 FIT
+b_c07vsw_1m.png | KIT void SW 1 m FR-5 | one post, rail mitred | label 178/457 data 168/267 FIT
+a_c07vsw_3m.png | KIT void SW 3 m main | doubled corner post | label 174/457 data 152/271 FIT
+b_c07vsw_3m.png | KIT void SW 3 m FR-5 | one post | label 178/457 data 64/267 FIT
+a_c08vse_1m.png | KIT void SE 1 m main | two posts 0.11 m apart | label 169/457 data 176/276 FIT
+b_c08vse_1m.png | KIT void SE 1 m FR-5 | one post, rail mitred | label 173/457 data 168/272 FIT
+a_c08vse_3m.png | KIT void SE 3 m main | doubled corner post | label 169/457 data 152/276 FIT
+b_c08vse_3m.png | KIT void SE 3 m FR-5 | one post | label 173/457 data 64/272 FIT
+a_c09vne_1m.png | KIT void NE 1 m main | two posts 0.11 m apart | label 169/457 data 176/276 FIT
+b_c09vne_1m.png | KIT void NE 1 m FR-5 | one post, rail mitred | label 173/457 data 168/272 FIT
+a_c09vne_3m.png | KIT void NE 3 m main | doubled corner post | label 169/457 data 152/276 FIT
+b_c09vne_3m.png | KIT void NE 3 m FR-5 | one post | label 173/457 data 64/272 FIT
+a_c10vnw_1m.png | KIT void NW 1 m main | ends in plinth faces | label 174/457 data 160/271 FIT
+b_c10vnw_1m.png | KIT void NW 1 m FR-5 | as main, caps kept | label 178/457 data 144/267 FIT
+a_c10vnw_3m.png | KIT void NW 3 m main | ends at plinth 6 | label 174/457 data 128/271 FIT
+b_c10vnw_3m.png | KIT void NW 3 m FR-5 | as main | label 178/457 data 56/267 FIT
+a_c11p6se_1m.png | KIT p6 SE 1 m main | two 2 in posts | label 157/457 data 112/288 FIT
+b_c11p6se_1m.png | KIT p6 SE 1 m FR-5 | one post, frames meet | label 161/457 data 168/284 FIT
+a_c11p6se_3m.png | KIT p6 SE 3 m main | doubled mesh post | label 157/457 data 136/288 FIT
+b_c11p6se_3m.png | KIT p6 SE 3 m FR-5 | one post | label 161/457 data 64/284 FIT
+a_c12p5sw_1m.png | tile p5 SW 1 m main | posts cross, rails X | label 170/457 data 160/275 FIT
+b_c12p5sw_1m.png | tile p5 SW 1 m FR-5 | one post, rails meet | label 174/457 data 160/271 FIT
+a_c12p5sw_3m.png | tile p5 SW 3 m main | doubled corner post | label 170/457 data 152/275 FIT
+b_c12p5sw_3m.png | tile p5 SW 3 m FR-5 | one post | label 174/457 data 64/271 FIT
+a_dt_nw.png | SP3 NW top 2x main | two caps, two saddles | label 168/457 data 168/277 FIT
+b_dt_nw.png | SP3 NW top 2x FR-5 | mitre; saddle one way | label 172/457 data 168/273 FIT
+a_dt_vsw.png | void SW top 2x main | two caps, two saddles | label 170/457 data 168/275 FIT
+b_dt_vsw.png | void SW top 2x FR-5 | mitre; saddle one way | label 174/457 data 168/271 FIT
+a_d2n9_1m.png | V1 N joint x 9 main | coincident pair x 9 | label 165/457 data 152/280 FIT
+b_d2n9_1m.png | V1 N joint x 9 FR-5 | one post, 6 a bay | label 169/457 data 136/276 FIT
+a_d3w15_1m.png | V1 W joint z 15 main | coincident pair z 15 | label 182/457 data 160/263 FIT
+b_d3w15_1m.png | V1 W joint z 15 FR-5 | one post, 5 | 6 a bay | label 186/457 data 168/259 FIT
+a_d5dais33_1m.png | V2 dais joint main | coincident pair x 33 | label 155/457 data 160/290 FIT
+b_d5dais33_1m.png | V2 dais joint FR-5 | one post (100 px) | label 159/457 data 136/286 FIT
+a_n1stage30_1m.png | stage ledge end main | hand-built rail end | label 177/457 data 152/268 FIT
+b_n1stage30_1m.png | stage ledge end FR-5 | unchanged (0 px) | label 181/457 data 128/264 FIT
+a_kitguards_l0.png | KIT L0 guards main | plinths 3-6 guards | label 160/457 data 144/285 FIT
+b_kitguards_l0.png | KIT L0 guards FR-5 | rail corners one post | label 164/457 data 168/281 FIT
+a_kitguards_tile.png | KIT tile guards main | tile hall guards | label 170/457 data 128/275 FIT
+b_kitguards_tile.png | KIT tile guards FR-5 | plinth 5 one post | label 174/457 data 136/271 FIT
+a_c8ring_3m.png | SP6 C8 3 m main | K2: a post a corner | label 141/457 data 152/304 FIT
+b_c8ring_3m.png | SP6 C8 3 m FR-5 | top rail one ring | label 145/457 data 136/300 FIT
+a_c8ring_1m.png | SP6 C8 1 m main | tube ends overlap | label 141/457 data 136/304 FIT
+b_c8ring_1m.png | SP6 C8 1 m FR-5 | mitred ring | label 145/457 data 88/300 FIT
+a_SP3_s01.png | SP3 s01 main | far corners doubled | label 117/457 data 152/328 FIT
+b_SP3_s01.png | SP3 s01 FR-5 | one post at NW, NE | label 121/457 data 144/324 FIT
+a_KIT_s01.png | KIT s01 main | K1's doubled post | label 108/457 data 136/337 FIT
+b_KIT_s01.png | KIT s01 FR-5 | corner + stub end post | label 112/457 data 176/333 FIT
+a_KIT_s02.png | KIT s02 main | two posts a corner | label 108/457 data 144/337 FIT
+b_KIT_s02.png | KIT s02 FR-5 | one post a corner | label 112/457 data 136/333 FIT
+a_SP3_s00.png | SP3 s00 main | V1 SW / SE far left | label 117/457 data 152/328 FIT
+b_SP3_s00.png | SP3 s00 FR-5 | 0 px over 2/255 | label 121/457 data 120/324 FIT
+fr5_p_proof.png | NEW off = today | 0 px off the labels | label 136/457 data 152/309 FIT
+fr5_p_change.png | unintended change | shadows / labels only | label 156/457 data 168/289 FIT
+fr5_p_cost.png | cost in NEW | NEW inventory | label 99/457 data 104/346 FIT
+fr5_p_look.png | my look | rule 26 | label 66/457 data 56/379 FIT
+ALL LABELS FIT

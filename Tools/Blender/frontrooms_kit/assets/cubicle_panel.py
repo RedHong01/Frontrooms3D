@@ -32,6 +32,10 @@ import math
 from _workstation_lod import lod1_drop, sharp_lod1
 
 NAME = "Kit_CubiclePanel"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the decimated LOD1 relit the panel's fabric and trims at the switch (in the map's
+# Office walk at lodBias 1: 7-59 px a panel at 9.7 m, still 11-41 px with the switch moved to 12 m). LOD1 rebuilt from this
+# module's own parts at its switch quality (kitlod.py): the panel draws as LOD0 to its cull; distances as before.
+LOD_LEVELS = {1: "q"}
 LOD1 = 0.45
 
 FABRIC = "Prop_FabricCubicle"

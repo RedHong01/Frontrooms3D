@@ -13,9 +13,11 @@ using UnityEngine.Rendering;
 ///            bursts reach all of it through the same property block as today. One mesh, no LOD (a LOD copy would never
 ///            get the lamp's level). Shadows off. No collider.
 ///   Housing  desktop only: the unlit exterior (T-bar, door frame, return channels, hinges, latches) on the shared trim
-///            sheet; no glow, shadows off, no collider; LODGroup 4 m / 12 m, culled at 46 m.
+///            sheet; no glow, shadows off, no collider; LODGroup 396 / 216 / 44 tris, its levels set as it is built
+///            (SetHousingLevels: LOD0 to 16 m at lodBias 1, LOD1 beyond, LOD2 and the cull never; the prefab's own
+///            4 m / 12 m / 46 m showed the swap).
 ///   Soil     desktop only: the air-handling stain on the tile beside the lamp (URP Unlit multiply, never hung, culled
-///            past 12 m). Transparent, so GlassRT never traces it.
+///            past 12 m at lodBias 1: at most 9/255 anywhere, so the cull is not seen). Transparent, so GlassRT never traces it.
 /// Phones (PhoneTier: FrontRoomsHandheld.Active, or the lab's DebugForcePhoneTier; WebGL players always): the lens is the
 /// one phone mesh (66 tris; the frame sits in emission-free swatches of the lens atlas), no housing, no soil: 0 extra draws.
 /// The behaviour is the same on every platform; only the mesh differs.
@@ -188,6 +190,7 @@ public static class FrontRoomsTrofferKit
         housing.transform.localPosition = hung;
         housing.transform.localRotation = rotation;
         housing.transform.localScale = Vector3.one;
+        SetHousingLevels(housing.GetComponent<LODGroup>(), HousingLod0Metres);
 
         var soil = Object.Instantiate(soilSource, fixtureRoot, false);
         soil.name = SoilName;
@@ -196,6 +199,47 @@ public static class FrontRoomsTrofferKit
         soil.transform.localScale = Vector3.one;
         RegisterLamp(lens, plane, LampShape.Troffer, housing.GetComponentsInChildren<Renderer>(true), fixtureRoot);
         return lens;
+    }
+
+    // ------------------------------------------------------------------ the housings' levels (LAMP-LOD, 2026-11-13)
+    /// <summary>
+    /// Red, 2026-11-13 00:31:47 (Documentation/TITLE_SEQUENCE.md, "No pop-in in the stream" and "The lamp housings' levels"):
+    /// nothing a player already sees from afar may be swapped for a lower model as the camera comes near. A lamp's lens is one
+    /// renderer with no level and is never culled; its housing kept the lamp kits' prefab levels (4 m and 12 m, culled at 46 m,
+    /// at lodBias 1, the Editor's High; 8 / 24 / 92 m at desktop Ultra's 2). Measured in the map's own
+    /// frames (two Level 0 halls and the Office, 1920 x 1080; a level differs where it moves 6 px and 1 % of the group's screen
+    /// box by more than 16/255 against LOD0): the troffer's LOD1 differs up to 8 m and reads as LOD0 past 10 m (12 px at most, 2
+    /// past 16 m); its LOD2 (no door walls, flat channels) changes the lens's lit edge up to 28 m and more (990 px at most, 84 at
+    /// 24-28 m); its cull leaves the lens floating at every distance measured (to 30 m). The pendant's LOD1 reads as LOD0 past
+    /// 14 m (18 px at most, none past 20 m), its LOD2 (canopies, cables) differs up to 20 m, its cull everywhere. So the
+    /// troffer's and the pendant's housings keep LOD0 to HousingLod0Metres at lodBias 1 (32 m on Ultra) and LOD1 beyond, and
+    /// never reach LOD2 or the cull; FrontRoomsLampKit's other families (not in the map's measured rooms) keep LOD0 at any
+    /// distance. The soil stain keeps its prefab's level (culled past 12 m at lodBias 1): it moves no pixel by more than 9/255
+    /// at any distance, so its cull is not seen.
+    /// </summary>
+    public const float HousingLod0Metres = 16f;
+    /// <summary>A transition height no group reaches (a relative screen height of 1e-6: a 1.2 m housing at 780 km).</summary>
+    public const float NeverHeight = 1e-6f;
+    /// <summary>The game camera's vertical field of view (FrontRooms3DGame, 76 degrees), the one a level's metres are read with.</summary>
+    public const float LevelFov = 76f;
+
+    /// <summary>
+    /// Sets a lamp housing's levels as it is built, before anything holds it (RoomStream.HoldDetail keeps these as the group's
+    /// own and gives them back at its release): LOD0 down to the group's relative screen height at <paramref name="lod0Metres"/>
+    /// with lodBias 1 and the game's field of view (float.PositiveInfinity: at any distance), LOD1 from there on, every lower
+    /// level never reached and nothing culled. The group's renderers, fade mode and animation are kept; FrontRoomsLodFade's widths.
+    /// </summary>
+    public static void SetHousingLevels(LODGroup group, float lod0Metres)
+    {
+        if (group == null) return;
+        var lods = group.GetLODs();
+        var n = lods.Length;
+        if (n == 0) return;
+        for (var i = 0; i < n; i++) lods[i].screenRelativeTransitionHeight = (n - 1 - i) * NeverHeight;
+        if (n > 1 && lod0Metres > 0f && !float.IsInfinity(lod0Metres))
+            lods[0].screenRelativeTransitionHeight = Mathf.Max(group.size / (2f * lod0Metres * Mathf.Tan(LevelFov * .5f * Mathf.Deg2Rad)), n * NeverHeight);
+        FrontRoomsLodFade.SetWidths(lods);
+        group.SetLODs(lods);
     }
 
     // ------------------------------------------------------------------ the live lamps (research/hunter/production_b/40_ceiling_lamps.md)

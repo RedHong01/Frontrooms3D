@@ -27,6 +27,10 @@ import math
 import _station_common as sc
 
 NAME = "Kit_FireAnnunciator"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 rebuilt; LOD2 as before, shown from 2.7 % of the screen height (was 4.2 %).
+LOD_LEVELS = {1: "q", 2: "keep"}
+LOD_MOVE = (3, 12.5, 40)
 LODS = (0.94, 0.90)   # hard surface: LODs drop sub-pixel parts only (no collapse: it folded boxes into triangles)
 SMOOTH_ANGLE = 35.0
 

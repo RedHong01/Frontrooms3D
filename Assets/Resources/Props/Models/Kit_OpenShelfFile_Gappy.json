@@ -63,8 +63,8 @@
   "Prop_SteelPutty",
   "Prop_PaperAtlas"
  ],
- "trianglesLod1": 1000,
- "trianglesLod2": 242,
+ "trianglesLod1": 2494,
+ "trianglesLod2": 2494,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

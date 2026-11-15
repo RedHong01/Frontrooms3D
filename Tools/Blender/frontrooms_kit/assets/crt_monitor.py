@@ -9,6 +9,14 @@ another asset.
 
 NAME = "Kit_CRTMonitor"
 LOD1 = 0.42
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the decimated LOD1 lost the tube (a flat bezel with a loose wedge from
+# 3.4 m in the Editor and on phones). LOD1 is this module built again at the switch's quality (kitlod.py: the same parts,
+# round sections and bevels within half a pixel there, the bevels' smooth shading kept): the tube, back, chin and cables
+# stay. The cull moves from 3 % to 1 % of the screen height (it took a monitor across the Office away at 11.2 m at lodBias
+# 1). d(h) = 0.524 / (2 h tan 38): LOD1 at 10 % as before, cull at 1 %. (A third level at 3.5 % relit the housing by
+# 26-103 px in the map's Office walk with one-segment bevels and saved only ~170 tris with them kept: not used.)
+LOD_LEVELS = {1: "q"}
+LOD_MOVE = (3.35, 33.53)
 
 BEIGE = "Prop_PlasticBeige"
 DARK = "Prop_PlasticGrey"

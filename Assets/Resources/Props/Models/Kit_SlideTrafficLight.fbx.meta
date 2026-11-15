@@ -7,6 +7,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_SlideLensGreen
+    second: {fileID: 2100000, guid: 1afdef24a329d42f7b310f3b33ffa95b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_SlideLensRed
+    second: {fileID: 2100000, guid: 211164df7c2434105b3836f575144def, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_StainlessSatin
     second: {fileID: 2100000, guid: 741ec7add8cc42bd89b4ce391eff06eb, type: 2}
   - first:

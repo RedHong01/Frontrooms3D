@@ -1,0 +1,30 @@
+lw4_c22_vestibule.jpg 1920x4950, 27 tiles
+title | LW4: C22'S VESTIBULE IN TODAY, BOX, BOTH | 684/1552 FIT
+t_exit_in_today.png | In the EXIT door · TODAY | flags 0 / 0, as the game is | label 206/617 data 216/399 FIT
+t_exit_in_box.png | In the EXIT door · BOX | same; lever 233 px over 8 | label 188/617 data 200/417 FIT
+t_exit_in_both.png | In the EXIT door · BOTH | same as BOX | label 198/617 data 88/407 FIT
+t_north_door_today.png | Stair door · TODAY | lever: highlight on top | label 163/617 data 184/442 FIT
+t_north_door_box.png | Stair door · BOX | lever reflection placed | label 145/617 data 184/460 FIT
+t_north_door_both.png | Stair door · BOTH | same as BOX | label 155/617 data 88/450 FIT
+t_floor_graze_today.png | Along the floor · TODAY | band and floor: soft sheen | label 209/617 data 208/396 FIT
+t_floor_graze_box.png | Along the floor · BOX | same; band 2 levels darker | label 191/617 data 208/414 FIT
+t_floor_graze_both.png | Along the floor · BOTH | same as BOX | label 201/617 data 88/404 FIT
+t_floor_down_today.png | Floor under lamp · TODAY | the spots' own highlight | label 223/617 data 192/382 FIT
+t_floor_down_box.png | Floor under lamp · BOX | same: max 3 / 255 | label 205/617 data 136/400 FIT
+t_floor_down_both.png | Floor under lamp · BOTH | same: max 3 / 255 | label 215/617 data 136/390 FIT
+t_south_back_today.png | EXIT leaf, sign 7 · TODAY | lamp heads: rim glints | label 210/617 data 176/395 FIT
+t_south_back_box.png | EXIT leaf, sign 7 · BOX | glints placed on heads | label 192/617 data 176/413 FIT
+t_south_back_both.png | EXIT leaf, sign 7 · BOTH | same as BOX | label 202/617 data 88/403 FIT
+t_exit_approach_today.png | From N, corridor · TODAY | paper, carpet, shut EXIT | label 218/617 data 192/387 FIT
+t_exit_approach_box.png | From N, corridor · BOX | same: max 17 / 255 | label 200/617 data 144/405 FIT
+t_exit_approach_both.png | From N, corridor · BOTH | same: max 17 / 255 | label 210/617 data 144/395 FIT
+t_lever_zoom_today.png | Lever x2 · TODAY | bright top highlight | label 148/617 data 160/457 FIT
+t_lever_zoom_box.png | Lever x2 · BOX | darker: the room below | label 130/617 data 176/475 FIT
+t_lever_zoom_both.png | Lever x2 · BOTH | same as BOX | label 140/617 data 88/465 FIT
+t_heads_zoom_today.png | Lamp heads x2 · TODAY | glint on left rim | label 194/617 data 136/411 FIT
+t_heads_zoom_box.png | Lamp heads x2 · BOX | light ring, right rim | label 176/617 data 168/429 FIT
+t_heads_zoom_both.png | Lamp heads x2 · BOTH | same as BOX | label 186/617 data 88/419 FIT
+t_graze_heat_today.png | Floor, diff x4 · TODAY | no post: the pairs' base | label 192/617 data 192/413 FIT
+t_graze_heat_box.png | Floor, diff x4 · BOX | BOX-TODAY: under 8 / 255 | label 174/617 data 192/431 FIT
+t_graze_heat_both.png | Floor, diff x4 · BOTH | BOTH-TODAY: under 8 / 255 | label 184/617 data 200/421 FIT
+ALL LABELS FIT

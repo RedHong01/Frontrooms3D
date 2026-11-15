@@ -45,8 +45,8 @@
  "slots": [
   "RunB_SprinklerRed"
  ],
- "trianglesLod1": 180,
- "trianglesLod2": 32,
+ "trianglesLod1": 200,
+ "trianglesLod2": 168,
  "frontAxis": "+Z",
  "footprintCentre": [
   -1.488999999128282,

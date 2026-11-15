@@ -1,0 +1,43 @@
+title_families.jpg 1920x5665, 40 tiles
+title | FOUR NEW ROOMS IN THE STREAM | 510/1544 FIT
+programmes.png | The programmes, today and new | rooms R0-R19, each door's look, the second it opens (desktop clock) | label 269/1900 data 536/1619 FIT
+pre_computer_raw.png | Computer: its door | R10 +6 m, 104.4 s: O-1 shut | label 162/457 data 216/283 FIT
+computer_in_raw.png | Computer: in | R11 +1 m: 1,316 dr, 706 k | label 106/457 data 200/339 FIT
+computer_mid_raw.png | Computer: mid | R11 +6 m: 929 dr, 506 k | label 118/457 data 184/327 FIT
+computer_far_raw.png | Computer: out | R11 +10.5 m: 1,123 dr, 609 k | label 120/457 data 224/325 FIT
+pre_files_raw.png | Files: its door | R12 +6 m, 125.2 s: B-2 shut | label 123/457 data 216/322 FIT
+files_in_raw.png | Files: in | R13 +1 m: 1,335 dr, 793 k | label 67/457 data 200/378 FIT
+files_mid_raw.png | Files: mid | R13 +6 m: 905 dr, 527 k | label 79/457 data 184/366 FIT
+files_far_raw.png | Files: out | R13 +10.5 m: 849 dr, 549 k | label 81/457 data 208/364 FIT
+pre_dock_raw.png | Dock: its door | R14 +6 m, 146.1 s: B-2 shut | label 121/457 data 216/324 FIT
+dock_in_raw.png | Dock: in | R15 +1 m: 764 dr, 593 k | label 65/457 data 184/380 FIT
+dock_mid_raw.png | Dock: mid | R15 +6 m: 519 dr, 317 k | label 77/457 data 184/368 FIT
+dock_far_raw.png | Dock: out | R15 +10.5 m: 963 dr, 472 k | label 79/457 data 208/366 FIT
+pre_training_raw.png | Training: its door | R16 +6 m, 167.0 s: walnut | label 150/457 data 200/295 FIT
+training_in_raw.png | Training: in | R17 +1 m: 1,352 dr, 650 k | label 94/457 data 200/351 FIT
+training_mid_raw.png | Training: mid | R17 +6 m: 820 dr, 349 k | label 106/457 data 184/339 FIT
+training_far_raw.png | Training: out | R17 +10.5 m: 1,901 dr, 953 k | label 108/457 data 224/337 FIT
+ho_space_raw.png | Space: computer | seed 22 R2 +2 m, +1.6 s | label 139/457 data 184/306 FIT
+ho_space_raw.png | Space: files | seed 9 R2 +2 m, +1.6 s | label 100/457 data 176/345 FIT
+ho_space_raw.png | Space: training | seed 1 R2 +2 m, +1.6 s | label 127/457 data 176/318 FIT
+ho_space_raw.png | Space: dock | seed 7 R2 +2 m, +1.6 s | label 98/457 data 176/347 FIT
+ho_airlock_raw.png | The airlock | R3 Level 0: B-2 preview now walnut | label 98/617 data 272/507 FIT
+ho_door_raw.png | The start door | 3.2 m before it, Level 0 walnut | label 129/617 data 248/476 FIT
+ho_map_raw.png | Out | 2 m past it at 26.5 s: station D | label 29/617 data 256/576 FIT
+d_training_mid_raw.png | Descent: training | R3 +6 m, 31.3 s: 1,349 dr, 662 k | label 146/457 data 256/299 FIT
+d_computer_mid_raw.png | Descent: computer | R4 +6 m: 1,365 dr, 779 k | label 158/457 data 192/287 FIT
+d_files_mid_raw.png | Descent: files | R5 +6 m: 1,765 dr, 913 k | label 119/457 data 192/326 FIT
+d_dock_mid_raw.png | Descent: dock | R8 +6 m: 544 dr, 347 k | label 117/457 data 176/328 FIT
+r_training_mid_raw.png | Drift 1: training | R2 +6 m, 20.9 s: 824 dr | label 142/457 data 184/303 FIT
+r_dock_mid_raw.png | Drift 1: dock | R4 +6 m, 41.7 s: 549 dr | label 113/457 data 184/332 FIT
+r_computer_mid_raw.png | Drift 1: computer | R7 +6 m, 73.0 s: 967 dr | label 154/457 data 184/291 FIT
+r_files_mid_raw.png | Drift 1: files | R12 +6 m, 125.2 s: 888 dr | label 115/457 data 200/330 FIT
+p_training_in_raw.png | Phone: training in | Descent R3 +1 m: 1,790 dr | label 149/457 data 200/296 FIT
+p_computer_in_raw.png | Phone: computer in | R4 +1 m: 1,666 dr, 554 k | label 161/457 data 192/284 FIT
+p_files_in_raw.png | Phone: files in | R5 +1 m: 2,247 dr, 915 k | label 122/457 data 192/323 FIT
+p_dock_in_raw.png | Phone: dock in | R8 +1 m: 658 dr, 240 k | label 120/457 data 176/325 FIT
+p_training_mid_raw.png | Phone: training mid | R3 +6 m: 1,284 dr, 369 k | label 161/457 data 192/284 FIT
+p_computer_mid_raw.png | Phone: computer mid | R4 +6 m: 1,292 dr, 461 k | label 173/457 data 192/272 FIT
+p_files_mid_raw.png | Phone: files mid | R5 +6 m: 1,732 dr, 720 k | label 134/457 data 192/311 FIT
+p_dock_mid_raw.png | Phone: dock mid | R8 +6 m: 483 dr, 186 k | label 132/457 data 176/313 FIT
+ALL LABELS FIT

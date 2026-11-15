@@ -1,0 +1,28 @@
+stream_run_services.jpg 1920x6987, 25 tiles
+title | STREAM RUN ROOM SERVICES: TODAY | NEW | 654/1576 FIT
+run_entry.png | TODAY · the entrance | z 0.6, eye 1.62, to the far door | label 183/938 data 256/743 FIT
+run_entry.png | NEW · the entrance | time clock left, the duct from z 3.6 | label 169/938 data 288/757 FIT
+run_mid.png | TODAY · mid | z 6: main, tray, strips, cabinet | label 99/938 data 256/827 FIT
+run_mid.png | NEW · mid | 24 x 12 in duct, hose cabinet z 10.2 | label 85/938 data 288/841 FIT
+run_far.png | TODAY · far | z 14: STAFF ONLY, NOT AN EXIT | label 101/938 data 232/825 FIT
+run_far.png | NEW · far | the duct turns into the wall, mop rack | label 87/938 data 304/839 FIT
+run_back.png | TODAY · looking back | z 23.4 to the entrance | label 181/938 data 176/745 FIT
+run_back.png | NEW · looking back | mop rack, the duct's end at z 17.4 | label 167/938 data 272/759 FIT
+plan.png | Plan and walls · to scale | from the package's numbers | label 227/1900 data 208/1661 FIT
+run_up.png | NEW · the duct | joints 1.38 m, 6 strap hangers | label 131/617 data 240/474 FIT
+elbow_start.png | NEW · first elbow | cap, stub, damper angles | label 160/617 data 192/445 FIT
+elbow_end.png | NEW · last elbow | 0.45 m short of the unit | label 153/617 data 192/452 FIT
+hose_1m.png | First build · hose | it cast: streaks, wall and tub | label 158/617 data 240/447 FIT
+hose_1m.png | NEW · hose 1 m | no shadow: clean tub, valve 1.40 | label 134/617 data 256/471 FIT
+seam_duct.png | NEW · over the seam | z 12: one duct, no step | label 178/617 data 184/427 FIT
+run_08_raw.png | TODAY · title camera z 8 | the extinguisher alone | label 213/938 data 176/713 FIT
+run_08_raw.png | NEW · title camera z 8 | one fire point: hose opposite it | label 199/938 data 256/727 FIT
+clock_1m.png | NEW · time clock | IN, recorder, OUT; one card in | label 148/457 data 240/297 FIT
+clock_q.png | NEW · by the entrance | z 2.1 left, over the rail | label 194/457 data 200/251 FIT
+mop_1m.png | NEW · mop rack | shelf 1.55, one mop out | label 136/457 data 184/309 FIT
+mop_q.png | NEW · by NOT AN EXIT | hinge side, 0.35 m off | label 175/457 data 176/270 FIT
+run_mid.png | PHONE TODAY · mid | Medium, phone tier | label 154/457 data 144/291 FIT
+run_mid.png | PHONE NEW · mid | kits' own LODs, bias 0.7 | label 140/457 data 192/305 FIT
+run_far.png | PHONE NEW · far | nothing culls in 24 m | label 142/457 data 168/303 FIT
+hose_q.png | PHONE NEW · hose | no shadows from wall units | label 152/457 data 208/293 FIT
+ALL LABELS FIT

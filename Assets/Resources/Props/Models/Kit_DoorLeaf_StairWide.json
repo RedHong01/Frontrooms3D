@@ -120,8 +120,8 @@
   "Stair_DoorSteelInside",
   "Stair_Hinge"
  ],
- "trianglesLod1": 80,
- "trianglesLod2": 32,
+ "trianglesLod1": 408,
+ "trianglesLod2": 408,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

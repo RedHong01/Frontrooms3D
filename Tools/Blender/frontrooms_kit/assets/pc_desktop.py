@@ -36,6 +36,11 @@ import _deskgear as dg
 
 NAME = "Kit_PCDesktop"
 LOD1 = 0.42                # any number: the LOD1 is authored (see build), not decimated
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the authored LOD1 (270 tris) swapped the back's ports and grille for a
+# disc and a slot from 3.2 m at lodBias 1. LOD0 (740 tris) holds to 3.5 % of the screen height, the authored level
+# after that, and the cull moves from 3 % to 1 % (it took a PC away at 10.7 m). d(h) = 0.504 / (2 h tan 38).
+LOD_LEVELS = {1: "old1"}
+LOD_MOVE = (9.21, 32.25)
 
 BEIGE = "Prop_PlasticBeige"
 BLACK = "Prop_PlasticBlack"

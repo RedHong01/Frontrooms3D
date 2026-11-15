@@ -6,3 +6,5 @@
 刀嗒孤怕撮擦洗涌港烬磁颤−Ø±≥
 # Scene 4 pool tile look flash (FrontRoomsStructures.cs TileLookName) and the Signs opener/closer 《》 (夸张结构调研与设计 signs_v28, 2026-11-05)
 凹突釉《》
+# Scene 4 N rows 21-25 (FrontRoomsStructuresRunEndLightLeaves.cs e4a2b8d7; 夸张结构调研与设计 local_d1304e83, 2026-11-12)
+憋松畸紧股鼓

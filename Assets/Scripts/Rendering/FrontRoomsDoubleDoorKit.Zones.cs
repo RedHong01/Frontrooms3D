@@ -24,10 +24,11 @@ using UnityEngine;
 ///                moulded FRP pair: white gel-coat leaves with moulded r 3 mm arrises and a faint parting seam (LeafMeshRound),
 ///                the A1 16 in porthole centred on each leaf in a moulded FRP ring on both faces (Kit_DoorLite_A1_FRP) with
 ///                1/4 in clear tempered glass (FrontRoomsDoorLite.Glazing.Tempered, Shape.Round), the one-piece moulded FRP frame
-///                in the course aqua with a fluted 630 stainless saddle (Kit_DoorFrame_FRPPair_DA, Part A's envelope), 630
-///                hinges, HW-DA1 as it is, the pool's level wear (DoorWear_Pool). PoolDoorFinish draws the sheet's other two
-///                options on the parts that exist (PD-B clear-anodised aluminium, PD-C aqua epoxy steel): set before a title is
-///                built, as Today. The title shows the pool's doors only with PoolDoorsLive (false: photosafety, see there).
+///                one step deeper than the course aqua (F1, Fix B) with a fluted 630 stainless tread in a moulded FRP threshold
+///                (Kit_DoorFrame_FRPPair_DA, Part A's envelope), 630 hinges, HW-DA1 as it is, the pool's level wear
+///                (DoorWear_Pool). PoolDoorFinish draws the sheet's other two options on the parts that exist (PD-B
+///                clear-anodised aluminium, PD-C aqua epoxy steel): set before a title is built, as Today. The title shows the
+///                pool's doors with PoolDoorsLive (true since 2026-11-12, see there).
 /// Station D (D-3) is not a zone: the start door is a Level0 pair whose +Z face takes the station's own language
 /// (SetStationFace: a 38 mm pressed-steel casing over a bronze lining cap, stainless casing guards, 630 barrels), on both
 /// builders: the stream's terminal pair (at MapRunStarted, shut and held) and StationDress's static entrance.
@@ -58,14 +59,19 @@ public static partial class FrontRoomsDoubleDoorKit
     public static PoolFinish PoolDoorFinish = PoolFinish.Frp;
 
     /// <summary>
-    /// The pool's doors live in the title (Build B, 2026-11-06). False until the title's lamp strike is bounded for photosafety:
-    /// the room past a door strikes its ballasts as the camera walks through (FrontRoomsRoomStream.ConfigureLightProfile: 0-5
-    /// flickers of 0.13-0.34 s between output 0.92 and 0.035), and PD-A's white leaves, lit by those strikes at arm's length,
-    /// take the Tour's walk through door 8 to 3.5 flashes in a second (Tools/lookdev/flash_check.py, limit 3; TODAY 2.5, PD-B
-    /// and PD-C 3.0; research/double_doors/30_build.md section B7). While false the pool's doors wear Level0 and its band keeps
-    /// today's stop: Build A's state, byte for byte. Set before a title is built (the door lab and the renders set it true).
+    /// The pool's doors live in the title (Build B, 2026-11-06; live since 2026-11-12). Red, 2026-11-07 21:52:22 in this line's
+    /// chat ("all as recommended"): the pool doors are PD-A with the porthole face accepted and the Dark pool frame F1, and this
+    /// switch goes true only after room 9's strike flicker is removed and door 8 re-measures under 3.0. Why it waited: the room
+    /// past a door strikes its ballasts as the camera walks through (FrontRoomsRoomStream.ConfigureLightProfile: 0-5 flickers of
+    /// 0.13-0.34 s between output 0.92 and 0.035), and PD-A's white leaves, lit by those strikes at arm's length, carried every
+    /// flick: on Build B's frames the Tour's walk through door 8 read 3.0 flashes in its worst second by
+    /// Tools/lookdev/flash_check.py's screen rule (Red's rule A of 2026-11-12: a quarter of the whole screen; 3.5 by the 10-degree
+    /// window, the rule before). Since then a Level 0 room entered through a live pool door reveals with no strike flick
+    /// (FrontRoomsRoomStream.PoolDoorReveal), and door 8 was re-measured on that code (research/double_doors/30_build.md section
+    /// B16). False gives the pool's doors Level0 and its band today's stop (Build A's state, byte for byte) and turns
+    /// PoolDoorReveal off. Set before a title is built (tools and tests may set it either way).
     /// </summary>
-    public static bool PoolDoorsLive;
+    public static bool PoolDoorsLive = true;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     /// <summary>WebGL players keep today's door (rule 5).</summary>

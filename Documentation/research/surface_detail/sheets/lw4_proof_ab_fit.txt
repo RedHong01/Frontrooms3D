@@ -1,0 +1,32 @@
+lw4_proof_ab.jpg 1920x3985, 29 tiles
+title | LW4 PROOF: BOX PROJECTION ON SURFACE, FLAGS OFF | ON | 908/1568 FIT
+p_off_roomplay_down.png | Control room Play · OFF | Lit W, Surface E | label 214/457 data 128/231 FIT
+p_on_roomplay_down.png | Control room Play · ON | 28.5% px >8, -3.6 luma | label 206/457 data 176/239 FIT
+p_off_roomplay_grazing.png | Control room grazing · OFF | Play, flags 0 / 0 | label 241/457 data 136/204 FIT
+p_on_roomplay_grazing.png | Control room grazing · ON | 33.6% px >8, -0.7 luma | label 233/457 data 176/212 FIT
+p_off_SP1_s02_newpaper2.png | SP1 s02 pool deck · OFF | Play, flags 0 / 0 | label 218/457 data 136/227 FIT
+p_on_SP1_s02_newpaper2.png | SP1 s02 pool deck · ON | 32.0% px >8, -4.5 luma | label 210/457 data 176/235 FIT
+p_off_SP4_s11_newpaper2.png | SP4 slot hall · OFF | Play, flags 0 / 0 | label 173/457 data 136/272 FIT
+p_on_SP4_s11_newpaper2.png | SP4 slot hall · ON | 6.7% px >8, -0.6 luma | label 165/457 data 168/280 FIT
+p_off_SP5_s00_newpaper2.png | SP5 s00 VCT · OFF | Play, flags 0 / 0 | label 163/457 data 136/282 FIT
+p_on_SP5_s00_newpaper2.png | SP5 s00 VCT · ON | 5.7% px >8, -0.1 luma | label 155/457 data 168/290 FIT
+p_off_SP3_s00_newpaper2.png | SP3 s00 hall · OFF | Play, flags 0 / 0 | label 171/457 data 136/274 FIT
+p_on_SP3_s00_newpaper2.png | SP3 s00 hall · ON | 1.2% px >8, +0.7 luma | label 163/457 data 168/282 FIT
+p_off_SP5_s00_today.png | SP5 TODAY control · OFF | no probe | label 214/457 data 64/231 FIT
+p_on_SP5_s00_today.png | SP5 TODAY control · ON | 0.0% px >8, +0.0 luma | label 206/457 data 168/239 FIT
+p_off_game_stair_f1_exit_landing_look_90.png | Game stair exit · OFF | the game, Play | label 181/457 data 112/264 FIT
+p_on_game_stair_f1_exit_landing_look_90.png | Game stair exit · ON | same event, walk timing | label 173/457 data 184/272 FIT
+p_off_game_stair_f1_turn_look_180.png | Game stair turn · OFF | the game, Play | label 189/457 data 112/256 FIT
+p_on_game_stair_f1_turn_look_180.png | Game stair turn · ON | same event, walk timing | label 181/457 data 184/264 FIT
+p_off_game_play_10s.png | Game Level 0 · OFF | no probe: control | label 164/457 data 136/281 FIT
+p_on_game_play_10s.png | Game Level 0 · ON | same event, walk timing | label 156/457 data 184/289 FIT
+k_heat_roomplay_grazing_floor.png | Control room grazing floor · where | |ON - OFF| x4 (window) | label 321/617 data 176/284 FIT
+k_off_roomplay_grazing_floor.png | OFF zoom | reflections off their bars | label 75/617 data 208/530 FIT
+k_on_roomplay_grazing_floor.png | ON zoom | each bar's reflection from its foot | label 67/617 data 280/538 FIT
+k_heat_SP1_s02_newpaper2_wall.png | SP1 s02 pool deck wall · where | |ON - OFF| x4 (window) | label 290/617 data 176/315 FIT
+k_off_SP1_s02_newpaper2_wall.png | OFF zoom | 1180,60 740x416 | label 75/617 data 120/530 FIT
+k_on_SP1_s02_newpaper2_wall.png | ON zoom | placed lamp reflections, milky glare | label 67/617 data 288/538 FIT
+k_heat_SP1_s02_newpaper2_water.png | SP1 s02 pool deck water · where | |ON - OFF| x4 (window) | label 301/617 data 176/304 FIT
+k_off_SP1_s02_newpaper2_water.png | OFF zoom | 780,560 920x518 | label 75/617 data 120/530 FIT
+k_on_SP1_s02_newpaper2_water.png | ON zoom | the water reflects nothing | label 67/617 data 208/538 FIT
+ALL LABELS FIT

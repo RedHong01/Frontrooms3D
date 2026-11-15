@@ -15,8 +15,8 @@
  },
  "lodDistances": [
   3.0,
-  8.0,
-  40.0
+  19.5,
+  0.0
  ],
  "budget": [
   2000,
@@ -43,7 +43,7 @@
   "Prop_Aluminium",
   "Prop_Chrome"
  ],
- "trianglesLod1": 788,
+ "trianglesLod1": 1404,
  "trianglesLod2": 788,
  "frontAxis": "+Z",
  "footprintCentre": [

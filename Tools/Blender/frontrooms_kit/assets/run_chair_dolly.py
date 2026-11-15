@@ -14,6 +14,9 @@ Slots: RunB_ChairGrey, Prop_SteelBlack, Prop_Rubber.
 import _run_b_common as B
 
 NAME = "Kit_ChairDolly8"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 rebuilt; LOD2 rebuilt.
+LOD_LEVELS = {1: "q", 2: "q"}
 SMOOTH_ANGLE = 40.0
 BUDGET = (12000, 4800, 900)
 

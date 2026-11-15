@@ -18,6 +18,16 @@ using UnityEngine.Rendering;
 /// - only where 关卡设计's G1 rule for floors 2+ holds (FrontRoomsExitPlanner.StairDoorPlacardWest: the door cell's west
 ///   edge Open, a wall on the west cell's south edge to hang it on). Where it does not, the floor hangs no sheet (a P1 east
 ///   or P2 copy would draw YOU ARE HERE on the wrong side of the door);
+/// - on a floor that began on the walkable stair (map.StartIsStair; FrontRooms3DGame.WalkableStair.cs) the start door is the
+///   start shell's far door, turned round: it faces -z out of the shell onto N' (south of X1), so the reader in N' faces +z
+///   to read the sheet. The sheet is drawn heads-up for a reader facing the stair door from the maze (the NO REENTRY door on
+///   its top wall, YOU ARE HERE just right of it), so the true mount there is floor 1's rule turned 180 degrees: EAST of N',
+///   on the north edge of the cell east of N' (the stair's own wall line), the frame facing -z into N', with the same kit,
+///   height, offsets, keep-clear rect (turned), glow and lens (FarDoorPlacardEast, FarDoorSpot). West of N' (FarDoorPlacardWest,
+///   the mirror, which the map line's seed search preferred until 2026-11-11 17:23) would put YOU ARE HERE on the wrong side of
+///   the door; SeedForStair now prefers FrontRoomsExitPlanner.FarDoorPlacardEast, the same test as this mount's own copy. Where
+///   the east rule does not hold the floor hangs no sheet, as a C22 floor does. The sheet's north arrow, drawn for the C22
+///   reader who faces -z, points 180 degrees off on these floors until the graphic line patches the art (used as delivered);
 /// - the sheet for THAT floor's own state (叙事 40 §3, A35): the full sheet (the security desk, the padlocked stair door)
 ///   when the floor has its own station and a locked EXIT (map.FloorHasStation and map.ExitLocked at the change), else the
 ///   Phase 0 sheet; with its LEVEL token, B10 and deeper LEVEL B10+ (FrontRoomsLandingPlacardSheets, generated with the
@@ -34,7 +44,9 @@ using UnityEngine.Rendering;
 ///   after the copy goes; Prop_EvacPlan_E (the Phase 0 glow, shared with the kit's own material) is never unloaded.
 ///   Nothing of this runs per frame.
 /// The frame shows only while its wall's chunk and the west cell's are built (as the stairwell does, D8); it goes for good when the start
-/// area is given back (the stairwell removed, its door no longer there) or when a rebuilt chunk no longer has the wall.
+/// area is given back (the stairwell removed, its door no longer there) or when a rebuilt chunk no longer has the wall. At the far
+/// door the two chunks are the east cell's (it builds its own north edge, the frame's wall) and N''s (it builds the open N'-east
+/// edge); the copy goes when the start area is given back (the shell removed) or a rebuilt chunk no longer has the wall.
 /// Desktop, iPhone and iPad hang the same copy (the lens kit too); WebGL keeps the title mount's rule: no lens.
 /// World text follows the language (2026-11-03, FrontRoomsWorldText): the base prints, patches and glows are swapped bases,
 /// so the composite is made from the language on screen, and made again when it changes (Applied); the copies are dropped
@@ -199,7 +211,13 @@ public sealed class FrontRoomsLandingPlacard : MonoBehaviour
 
     FrontRoomsMapWorld map;
     GameObject root;
-    GridCoord stairCell, doorCell, westCell, wallCell;
+    // stairCell: the start area's cell behind the door (C22: X; the walkable stair: X1). doorCell: the door's cell on the map
+    // side (C22: D, north of X; the far door: N', south of X1). sideCell: the open cell beside it that the frame faces into (C22:
+    // W, west of D; the far door: E, east of N'). Each chunk builds its cells' east and north edges, so wallCell is the cell whose
+    // chunk builds the frame's wall (C22: the cell south of W, the wall being its north edge; the far door: E, its own north
+    // edge), openCell the one whose chunk builds the open door-side edge (C22: W, its east edge; the far door: N', its east
+    // edge) and acrossCell the cell across the frame's wall from sideCell (C22: the cell south of W; the far door: north of E).
+    GridCoord stairCell, doorCell, sideCell, wallCell, openCell, acrossCell;
     bool wasBuilt;
     // sheetPrint: the _BaseMap (the base itself, or composite); composite: made here, destroyed at the floor change.
     Texture sheetPrint, composite;
@@ -241,6 +259,12 @@ public sealed class FrontRoomsLandingPlacard : MonoBehaviour
         Spot = default;
         if (map == null || floor < 2) { NoSheetReason = "LEVEL 0"; return; }
         var label = "LEVEL B" + (floor - 1) + " (floor " + floor + ")";
+        // The floor began on the walkable stair: its start door is the shell's far door, turned round (HangFarDoor).
+        if (map.StartIsStair)
+        {
+            HangFarDoor(relay, floor, label);
+            return;
+        }
         var stair = StartStairwell(map);
         if (stair == null || map.Cache == null)
         {
@@ -250,15 +274,17 @@ public sealed class FrontRoomsLandingPlacard : MonoBehaviour
         }
         stairCell = stair.Cell;
         doorCell = stair.NorthDoorCell;
-        westCell = new GridCoord(doorCell.x - 1, doorCell.y);
+        sideCell = new GridCoord(doorCell.x - 1, doorCell.y);
         // The wall the frame hangs on is the north edge of the cell south of W, so that cell's chunk builds it (each chunk
         // builds its cells' east and north edges); W's chunk builds W and the open D-W side.
-        wallCell = new GridCoord(westCell.x, westCell.y - 1);
+        wallCell = new GridCoord(sideCell.x, sideCell.y - 1);
+        openCell = sideCell;
+        acrossCell = wallCell;
         if (!FrontRoomsExitPlanner.StairDoorPlacardWest(map.Cache, doorCell))
         {
             // G1 for floors 2+ did not hold on this seed (SeedFor prefers it; the validator counts placardWestMissing).
-            NoSheetReason = "StairDoorPlacardWest false (west " + map.Cache.Edge(doorCell, westCell) + ", wall under it "
-                            + map.Cache.Edge(westCell, wallCell) + ")";
+            NoSheetReason = "StairDoorPlacardWest false (west " + map.Cache.Edge(doorCell, sideCell) + ", wall under it "
+                            + map.Cache.Edge(sideCell, wallCell) + ")";
             Debug.Log("[Placard] landing " + label + ": no sheet: " + NoSheetReason + ", door cell " + doorCell);
             return;
         }
@@ -273,6 +299,108 @@ public sealed class FrontRoomsLandingPlacard : MonoBehaviour
             Debug.LogWarning("[Placard] landing " + label + ": " + NoSheetReason + ", not P1 west at " + doorCell + "; no copy this floor");
             return;
         }
+        if (!Place(spot, sheet, relay, label)) return;
+        Debug.Log("[Placard] landing " + label + ": P1 west, sheet " + sheet.folder + (full ? " (station, EXIT locked)" : " (no station of its own)")
+                  + ", print " + PrintMode + ", door cell " + doorCell + ", glow cell " + spot.glowCell + ", at " + spot.position.ToString("F4"));
+    }
+
+    /// <summary>
+    /// The walkable stair's far door (Hang, on a floor that began on the stair: map.StartIsStair). Its door N' (south of X1)
+    /// faces -z out of the shell, so the reader in N' faces +z to read the sheet; the sheet's YOU ARE HERE sits just right of the
+    /// stair door, so the true mount is EAST of N', on the cell east of N' (E), whose north edge is the stair's own wall line:
+    /// floor 1's P1 west turned 180 degrees about the door point (FarDoorPlacardEast, FarDoorSpot). FarDoorPlacardWest, the map
+    /// line's seed preference until 2026-11-11 17:23, is its mirror and would put YOU ARE HERE on the wrong side of this door.
+    /// This mount does its own copy of the edge test (the planner's seed search now prefers the same test,
+    /// FrontRoomsExitPlanner.FarDoorPlacardEast) and hangs only where it holds; elsewhere the floor hangs no sheet, as a C22
+    /// floor does. The north arrow on the sheet stays 180 degrees off here (drawn for the C22 reader, who faces -z): a later
+    /// patch of the art for the graphic line; nothing of the art is changed here.
+    /// </summary>
+    void HangFarDoor(FrontRoomsMapHunter relay, int floor, string label)
+    {
+        var shell = StartShell(map);
+        if (shell == null || map.Cache == null)
+        {
+            NoSheetReason = "no start shell";
+            Debug.LogWarning("[Placard] landing " + label + ": the floor began on the walkable stair, but no stair shell's far door opens on its start area; no copy this floor");
+            return;
+        }
+        // The far door's centre on its line, on the new floor's floor (after the change's move); N' on the map side, X1 behind it.
+        var doorPoint = shell.FarDoorPoint;
+        var half = Vector3.forward * (MapGrid.CellSize * .5f);
+        doorCell = map.CellOf(doorPoint - half);
+        stairCell = map.CellOf(doorPoint + half);
+        sideCell = new GridCoord(doorCell.x + 1, doorCell.y);
+        // The wall the frame hangs on is E's own north edge, so E's chunk builds it (each chunk builds its cells' east and north
+        // edges); N''s chunk builds the open N'-E side (N''s east edge).
+        wallCell = sideCell;
+        openCell = doorCell;
+        acrossCell = new GridCoord(sideCell.x, sideCell.y + 1);
+        if (!FarDoorPlacardEast(map.Cache, doorCell))
+        {
+            NoSheetReason = "FarDoorPlacardEast false (east " + map.Cache.Edge(doorCell, sideCell) + ", wall over it "
+                            + map.Cache.Edge(sideCell, acrossCell) + ")";
+            Debug.Log("[Placard] landing " + label + ": no sheet: " + NoSheetReason + ", far door cell " + doorCell);
+            return;
+        }
+        var full = map.FloorHasStation && map.ExitLocked;
+        var sheet = FrontRoomsLandingPlacardSheets.For(floor - 1, full);
+        var spot = FarDoorSpot(map, doorPoint, doorCell);
+        if (!Place(spot, sheet, relay, label)) return;
+        Debug.Log("[Placard] landing " + label + ": far door (walkable stair), P1 east (floor 1's P1 west turned 180 deg), sheet " + sheet.folder
+                  + (full ? " (station, EXIT locked)" : " (no station of its own)") + ", print " + PrintMode + ", door cell " + doorCell + ", glow cell "
+                  + spot.glowCell + ", at " + spot.position.ToString("F4") + " facing -z");
+    }
+
+    /// <summary>
+    /// The walkable stair's far door: floor 1's G1 edge test turned to the true side, this mount's own copy (FarDoorPlacardWest's
+    /// mirror; the same test as the planner's FrontRoomsExitPlanner.FarDoorPlacardEast, kept here so the mount never depends on
+    /// the planner's preference): the door cell N''s east edge is Open, and the cell east of it has a wall on its north edge,
+    /// the stair's own wall line, for the frame to hang on.
+    /// </summary>
+    public static bool FarDoorPlacardEast(FrontRoomsMapCache cache, GridCoord door)
+    {
+        if (cache == null) return false;
+        var east = new GridCoord(door.x + 1, door.y);
+        return cache.Edge(door, east) == EdgeKind.Open && cache.Edge(east, new GridCoord(east.x, east.y + 1)) == EdgeKind.Wall;
+    }
+
+    /// <summary>
+    /// FrontRoomsPlacard.Resolve's P1 spot turned 180 degrees about the far door's point: the frame's inner edge on the cell
+    /// line east of the door (half a cell and half the frame from the door's centreline: Resolve's P1 offset, 1.7334 m), its
+    /// centre CentreHeight over the floor, its back on the wall's south face (the line - WallHalf) and 0.5 mm proud of it
+    /// (StationProud, Resolve's Proud), facing -z into N'; the glow gated by E's lamp; the keep-clear rect Resolve's
+    /// (1.35 .. 2.117 m along the wall, 0.90 m deep) on N''s side of the line.
+    /// </summary>
+    public static FrontRoomsPlacard.Spot FarDoorSpot(FrontRoomsMapWorld map, Vector3 doorPoint, GridCoord door)
+    {
+        var east = new GridCoord(door.x + 1, door.y);
+        var offset = MapGrid.CellSize * .5f + FrontRoomsPlacard.FrameSize.x * .5f;
+        var spot = new FrontRoomsPlacard.Spot
+        {
+            mount = FrontRoomsPlacard.Mount.P1Facade,
+            side = 1,
+            position = new Vector3(doorPoint.x + offset, doorPoint.y + FrontRoomsPlacard.CentreHeight,
+                doorPoint.z - ModuleUnits.WallHalf - FrontRoomsPlacard.StationProud),
+            rotation = Quaternion.Euler(0f, 180f, 0f),
+            glowCell = east,
+            doorCell = door,
+            keepClear = Rect.MinMaxRect(doorPoint.x + 1.35f, doorPoint.z - .90f, doorPoint.x + 2.117f, doorPoint.z),
+        };
+        if (map != null && map.Cache != null)
+        {
+            spot.west = map.Cache.Edge(door, new GridCoord(door.x - 1, door.y));
+            spot.east = map.Cache.Edge(door, east);
+        }
+        return spot;
+    }
+
+    /// <summary>
+    /// Hang the copy at <paramref name="spot"/> (both mounts): the keep-clear rect, the kit and its lens, shadows off, the glow
+    /// gated by the spot's cell, this floor's print and glow, its EXAMINE transcript; hidden until its wall stands (Update).
+    /// False when the kit is missing (no copy; NoSheetReason says so).
+    /// </summary>
+    bool Place(FrontRoomsPlacard.Spot spot, FrontRoomsLandingPlacardSheets.Sheet sheet, FrontRoomsMapHunter relay, string label)
+    {
         Spot = spot;
         map.KeepClearAtStart(spot.keepClear);
         root = new GameObject(ObjectName + " " + sheet.level);
@@ -283,7 +411,7 @@ public sealed class FrontRoomsLandingPlacard : MonoBehaviour
             NoSheetReason = FrontRoomsPlacard.KitName + " missing";
             Debug.LogWarning("[Placard] " + FrontRoomsPlacard.KitName + " is missing; no landing copy");
             Retire(false);
-            return;
+            return false;
         }
         Frame.transform.SetPositionAndRotation(spot.position, spot.rotation);
         var renderers = new List<Renderer>(Frame.GetComponentsInChildren<Renderer>(true));
@@ -320,8 +448,7 @@ public sealed class FrontRoomsLandingPlacard : MonoBehaviour
         // Nothing of the floor is built yet (Begin built nothing): the copy shows with its wall (Update).
         wasBuilt = false;
         root.SetActive(false);
-        Debug.Log("[Placard] landing " + label + ": P1 west, sheet " + sheet.folder + (full ? " (station, EXIT locked)" : " (no station of its own)")
-                  + ", print " + PrintMode + ", door cell " + doorCell + ", glow cell " + spot.glowCell + ", at " + spot.position.ToString("F4"));
+        return true;
     }
 
     void Update()
@@ -334,19 +461,20 @@ public sealed class FrontRoomsLandingPlacard : MonoBehaviour
             unloadNextFrame.Clear();
         }
         if (root == null || map == null) return;
-        // The start area given back: the stairwell and its door are gone, so the plan's YOU ARE HERE is no longer true.
+        // The start area given back: the stairwell (or the stair shell) and its door are gone, so the plan's YOU ARE HERE is no
+        // longer true.
         if (!map.HasStartArea || !map.InStartArea(stairCell))
         {
             Retire(true);
             return;
         }
-        // Shown only while both chunks stand: the wall's (the cell south of W) and W's. A revisit shift needs a drop first, so
-        // every rebuild passes through "not built" and is checked here.
-        var built = map.IsChunkBuiltAt(wallCell) && map.IsChunkBuiltAt(westCell);
+        // Shown only while both chunks stand: the wall's and the open side's (C22: the cell south of W, and W; the far door: E,
+        // and N'). A revisit shift needs a drop first, so every rebuild passes through "not built" and is checked here.
+        var built = map.IsChunkBuiltAt(wallCell) && map.IsChunkBuiltAt(openCell);
         if (built && !wasBuilt && !WallStands())
         {
             // A revisit shift rebuilt a chunk without the wall (or with the door side walled): the copy goes.
-            Debug.Log("[Placard] landing LEVEL B" + (Floor - 1) + ": the wall at " + westCell + " is gone; the copy is taken down");
+            Debug.Log("[Placard] landing LEVEL B" + (Floor - 1) + ": the wall at " + sideCell + " is gone; the copy is taken down");
             Retire(true);
             return;
         }
@@ -355,14 +483,30 @@ public sealed class FrontRoomsLandingPlacard : MonoBehaviour
     }
 
     bool WallStands() =>
-        map.Cache != null && map.Cache.Edge(doorCell, westCell) == EdgeKind.Open
-        && map.Cache.Edge(westCell, wallCell) == EdgeKind.Wall;
+        map.Cache != null && map.Cache.Edge(doorCell, sideCell) == EdgeKind.Open
+        && map.Cache.Edge(sideCell, acrossCell) == EdgeKind.Wall;
 
     // The stairwell the map's floor started in (its start area is that one cell).
     static FrontRoomsStairwell StartStairwell(FrontRoomsMapWorld map)
     {
         foreach (var s in FindObjectsByType<FrontRoomsStairwell>())
             if (s != null && s.Map == map && map.InStartArea(s.Cell)) return s;
+        return null;
+    }
+
+    // The walkable stair's shell the map's floor started in: its far door's stair side (X1, and X2 north of it) lies in the start
+    // area, its map side (N') does not. This floor's EXIT shell (its far door a floor down on another line) and the shell two
+    // floors back (its X1 no longer the start area) never match.
+    static FrontRoomsStairShell StartShell(FrontRoomsMapWorld map)
+    {
+        var half = Vector3.forward * (MapGrid.CellSize * .5f);
+        foreach (var s in FindObjectsByType<FrontRoomsStairShell>())
+        {
+            if (s == null) continue;
+            var p = s.FarDoorPoint;
+            var x1 = map.CellOf(p + half);
+            if (map.InStartArea(x1) && map.InStartArea(new GridCoord(x1.x, x1.y + 1)) && !map.InStartArea(map.CellOf(p - half))) return s;
+        }
         return null;
     }
 

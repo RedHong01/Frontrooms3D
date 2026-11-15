@@ -44,7 +44,7 @@
  "lodDistances": [
   1.5,
   5.0,
-  20.0
+  32.0
  ],
  "lodRatios": [
   1.0,
@@ -68,7 +68,7 @@
   "Prop_Chrome"
  ],
  "trianglesLod1": 940,
- "trianglesLod2": 80,
+ "trianglesLod2": 940,
  "frontAxis": "+Z",
  "footprintCentre": [
   0.129249996971339,

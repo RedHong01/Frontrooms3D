@@ -30,6 +30,9 @@ no USB, no screwless snap plate, no text, logo, UL mark or date.
 import outlet_common as oc
 
 NAME = "Kit_OutletDuplex"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 rebuilt; LOD2 rebuilt.
+LOD_LEVELS = {1: "q", 2: "q"}
 LOD1 = None
 LOD1_RATIO = 0.4
 LOD2_RATIO = 0.015

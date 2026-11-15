@@ -46,7 +46,7 @@ Why the station comes first:
 - **Floor 1 (A26; M4 as amended 10-22):** the station is the first room, the first map room behind the start door. The EXIT is 3–6 cells from its doorway, in a straight sight line.
   - Until the take, the station room's cells point at the TV.
   - After the take, every cell points at the EXIT.
-  - The Relay is not released before the take and the player leaving that room (M7), so stage 1 cannot start earlier. In play, Floor 1's arrows therefore only ever point at the EXIT. The station field still feeds the beacon (§5).
+  - The arrows turn only under the Relay's warning (stage 1 or 2) or a chase, never just because the player wanders. Corrected 2026-11-12: floor 1's first send no longer waits for the take. Since the onboarding gate (Red 2026-10-30) it is due after 150 explored cells or 180 s after the start door shut, key or not (`FrontRoomsMapHunter.StationSendDue`, `StationSendNeedsKey` false). So a warning before the take turns the player's room toward the TV, and one after it toward the EXIT. The station field also feeds the beacon (§5).
 - **Floor 2+ (M4):** the station is 10–20 cells from the arrival, off the EXIT's shortest route, and at least 6 cells from it.
 - The arrows and the TV beacon never pull two ways (A20), because both read the same field (§5).
 - **Setting the station (v1.0.3):** M4 sets each floor's station with its floor index (`SetStationTarget(floor, tvCell, tvEdgeDir)`).

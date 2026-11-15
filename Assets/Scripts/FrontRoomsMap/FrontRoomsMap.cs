@@ -1010,6 +1010,29 @@ namespace FrontRooms.Map
             foreach (var coord in carve.Pins) revisions.Remove(coord);
         }
 
+        /// <summary>
+        /// D (MAP_GENERATION.md "Lost-player help"): SetCarve for a carve planned mid-floor. The planner read the cache's records at
+        /// each chunk's CURRENT revision (Get), so with <paramref name="keepRevisions"/> the pins keep the revision they have (a pin
+        /// that shifted before keeps its shifted interior); without it, SetCarve(carve) exactly (pins back to revision 0, right for
+        /// a fresh floor, whose every revision is 0).
+        /// </summary>
+        public void SetCarve(FrontRoomsMapCarve carve, bool keepRevisions)
+        {
+            if (!keepRevisions)
+            {
+                SetCarve(carve);
+                return;
+            }
+            ClearCarve();
+            if (carve == null) return;
+            Carve = carve;
+            Generator.BorderOverride = carve.BorderOverride;
+            foreach (var coord in carve.Touched) chunks.Remove(coord);
+        }
+
+        /// <summary>A chunk's revision now (0 until its first revisit shift); tools, tests and logs.</summary>
+        public int RevisionOf(GridCoord coord) => revisions.TryGetValue(coord, out var revision) ? revision : 0;
+
         /// <summary>Forget the carve: the border overrides go and the chunks it touched are dropped, so they build raw again.</summary>
         public void ClearCarve()
         {

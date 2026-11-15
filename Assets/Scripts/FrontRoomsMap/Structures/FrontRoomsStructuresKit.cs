@@ -275,6 +275,9 @@ public sealed class FrontRoomsStructuresKit
         // (stacked doors on one wall all open; an opening never hides a later one). A round opening cuts from its sill
         // to the next opening's sill above it (or the wall top); its spandrel is the round head's, with a collider.
         var headTop = new float[ops.Count];
+        // G5: the width a tiled round head takes over from the pier on its low / high side over its springing (RunPiece fills them)
+        var ownLo = new float[ops.Count];
+        var ownHi = new float[ops.Count];
         for (var k = 0; k < ops.Count; k++)
         {
             var o = ops[k];
@@ -318,7 +321,7 @@ public sealed class FrontRoomsStructuresKit
                 runTo = xb;
                 continue;
             }
-            if (runFrom >= 0f) { RunPiece(a, t, runFrom, runTo, y0, y1, thick, m, solid, ops, headTop); runFrom = -1f; }
+            if (runFrom >= 0f) { RunPiece(a, t, runFrom, runTo, y0, y1, thick, m, solid, ops, headTop, ownLo, ownHi); runFrom = -1f; }
             ivs.Sort((p, q) => p.x.CompareTo(q.x));
             var at = y0;
             foreach (var iv in ivs)
@@ -328,26 +331,41 @@ public sealed class FrontRoomsStructuresKit
             }
             if (at < y1 - 1e-3f) Prism(a + t * xa, a + t * xb, at, y1, thick, m, solid);
         }
-        if (runFrom >= 0f) RunPiece(a, t, runFrom, runTo, y0, y1, thick, m, solid, ops, headTop);
+        if (runFrom >= 0f) RunPiece(a, t, runFrom, runTo, y0, y1, thick, m, solid, ops, headTop, ownLo, ownHi);
         for (var k = 0; k < ops.Count; k++)
-            if (ops[k].round) RoundHead(a, t, thick, ops[k].from, ops[k].to, ops[k].top, headTop[k], m, solid);
-        // NEW: a round head's spandrel is quads: it counts as touching, so the pier's edge beside it stays square
+            if (ops[k].round) RoundHead(a, t, thick, ops[k].from, ops[k].to, ops[k].top, headTop[k], m, solid, ownLo[k], ownHi[k]);
+        // NEW: a round head's spandrel is quads: it counts as touching, so the pier's edge beside it stays square. G5 (structures
+        // G1 fix-2 leftover): a tiled head also owns the pier's last round width over its springing (RunPiece), so its occluder
+        // reaches that far too
         if (isNew)
             for (var k = 0; k < ops.Count; k++)
             {
                 if (!ops[k].round || headTop[k] <= ops[k].top + 1e-3f) continue;
-                var mid = a + t * ((ops[k].from + ops[k].to) * .5f);
-                Mesh.Occluder(mid + Vector3.up * ((ops[k].top + headTop[k]) * .5f), new Vector3(thick, headTop[k] - ops[k].top, ops[k].to - ops[k].from), Quaternion.LookRotation(t, Vector3.up));
+                var mid = a + t * ((ops[k].from - ownLo[k] + ops[k].to + ownHi[k]) * .5f);
+                Mesh.Occluder(mid + Vector3.up * ((ops[k].top + headTop[k]) * .5f), new Vector3(thick, headTop[k] - ops[k].top, ops[k].to + ownHi[k] - ops[k].from + ownLo[k]), Quaternion.LookRotation(t, Vector3.up));
             }
+    }
+
+    // NEW: whether a round head in this material is the tiled arch (FrontRoomsStructureCurveTile.Arch, RoundHead's NEW branch).
+    bool TiledHead(Material m)
+    {
+        return isNew && m != null && CurveTile(m, out var own, out var ownPitch);
     }
 
     // A full-height run of a wall (no opening over it). TODAY: one prism. NEW: the same, split at the sill and head heights of the
     // openings it borders, so each jamb is one whole exposed edge for the bevels (a lintel or a sill against the rest keeps the
     // joint flush); one collider for the whole run, as before.
-    void RunPiece(Vector3 a, Vector3 t, float from, float to, float y0, float y1, float thick, Material m, bool solid, List<Opening> ops, float[] headTop)
+    void RunPiece(Vector3 a, Vector3 t, float from, float to, float y0, float y1, float thick, Material m, bool solid, List<Opening> ops, float[] headTop, float[] ownLo, float[] ownHi)
     {
         if (!isNew) { Prism(a + t * from, a + t * to, y0, y1, thick, m, solid); return; }
         var cuts = new List<float> { y0, y1 };
+        // G5 (structures G1 fix-2 leftover, the springing): over a tiled round head's springing the pier stops one round short of
+        // the opening, up to the head's top, and the arch's spandrel and round own that width (FrontRoomsStructureCurveTile.Arch):
+        // the jamb's bullnose then runs on into the intrados's without the pier's square corner over its first ~0.15 m
+        var tiled = TiledHead(m);
+        var bR = FrontRoomsStructureCurveTile.RoundR;
+        var shortA = new List<Vector2>();   // (spring, head top) of a tiled head beside this run's 'from' end
+        var shortB = new List<Vector2>();   // ... beside its 'to' end
         for (var k = 0; k < ops.Count; k++)
         {
             var o = ops[k];
@@ -356,10 +374,23 @@ public sealed class FrontRoomsStructuresKit
             if (o.sill > y0 + 1e-3f && o.sill < y1 - 1e-3f) cuts.Add(o.sill);
             var head = o.round ? o.top : o.top;
             if (head > y0 + 1e-3f && head < y1 - 1e-3f) cuts.Add(head);
+            if (!tiled || !o.round || headTop[k] <= o.top + 1e-3f || to - from < 4f * bR) continue;
+            if (headTop[k] > y0 + 1e-3f && headTop[k] < y1 - 1e-3f) cuts.Add(headTop[k]);
+            var span = new Vector2(o.top, headTop[k]);
+            if (Mathf.Abs(o.to - from) < 1e-3f) { shortA.Add(span); ownHi[k] = bR; }
+            else { shortB.Add(span); ownLo[k] = bR; }
         }
         cuts.Sort();
         for (var i = 0; i + 1 < cuts.Count; i++)
-            if (cuts[i + 1] - cuts[i] > 1e-3f) Prism(a + t * from, a + t * to, cuts[i], cuts[i + 1], thick, m, false);
+        {
+            if (cuts[i + 1] - cuts[i] <= 1e-3f) continue;
+            var mid = (cuts[i] + cuts[i + 1]) * .5f;
+            var f = from;
+            var e = to;
+            foreach (var sp in shortA) if (mid > sp.x && mid < sp.y) f = from + bR;
+            foreach (var sp in shortB) if (mid > sp.x && mid < sp.y) e = to - bR;
+            Prism(a + t * f, a + t * e, cuts[i], cuts[i + 1], thick, m, false);
+        }
         if (solid)
         {
             var pa = a + t * from;
@@ -371,7 +402,7 @@ public sealed class FrontRoomsStructuresKit
         }
     }
 
-    void RoundHead(Vector3 a, Vector3 t, float thick, float from, float to, float spring, float top, Material m, bool solid)
+    void RoundHead(Vector3 a, Vector3 t, float thick, float from, float to, float spring, float top, Material m, bool solid, float ownLo = 0f, float ownHi = 0f)
     {
         if (spring >= top) return;
         // K2 (structures G2-c, C2), NEW only: the intrados in courses by its radius with the bullnose on both arrises, the spandrels
@@ -379,7 +410,7 @@ public sealed class FrontRoomsStructuresKit
         if (isNew && m != null && CurveTile(m, out var own, out var ownPitch))
         {
             var o = new FrontRoomsStructureCurveTile.Out();
-            FrontRoomsStructureCurveTile.Arch(o, a, t, thick, from, to, spring, top, Vector3.Dot(W(new Vector3(a.x, 0f, a.z)), t));
+            FrontRoomsStructureCurveTile.Arch(o, a, t, thick, from, to, spring, top, Vector3.Dot(W(new Vector3(a.x, 0f, a.z)), t), ownLo, ownHi);
             AppendCurve(o, m);
             m = null;
         }
@@ -2124,11 +2155,38 @@ public sealed class FrontRoomsStructuresKit
         return false;
     }
 
+    /// <summary>
+    /// FR-5 / G8 (the K1 review, structures FR5; NEW only, from Plate.GuardSpans while SharedPosts is set): a rail or mesh guard on
+    /// a..b (today's line, today's collider) whose ends meet the next edge's run at the true corner: the render ends move along the
+    /// run, extA before a and extB past b (negative trims), so both runs end on one point and share one post there.
+    /// </summary>
+    void GuardJoined(Vector3 a, Vector3 b, float floorY, GuardStyle style, Material wall, float extA, float extB)
+    {
+        a.y = b.y = 0f;
+        var len = Vector3.Distance(a, b);
+        if (len < .02f) return;
+        var t = (b - a) / len;
+        var top = floorY + GuardHeight;
+        if (style == GuardStyle.Rail) RailGuard(a, b, t, len, floorY, top, GuardHeight, FamilyOf(wall), extA, extB);
+        else if (style == GuardStyle.Mesh) MeshGuard(a, b, t, len, floorY, top, GuardHeight, FamilyOf(wall), extA, extB);
+    }
+
     // Pipe rail on flanged posts at today's places (Red, 19:5x via the owners: rail positions as built): a 42.2 mm top rail on
     // post-top saddles, and on public floors (ask 3 REC B) a 33.4 mm bottom rail with 1/2 in square pickets at 140 mm (a 6 in
     // sphere does not pass, the period rule); in service zones and on ask 3 A the two-line rail made real (a 33.4 mm mid rail).
-    void RailGuard(Vector3 a, Vector3 b, Vector3 t, float len, float floorY, float top, float height, Family fam)
+    void RailGuard(Vector3 a, Vector3 b, Vector3 t, float len, float floorY, float top, float height, Family fam, float extA = 0f, float extB = 0f)
     {
+        // FR-5 / G8: a joined end (GuardJoined) moves along the run to the true corner, render only; the collider at the end keeps
+        // the run's own line a..b
+        var ca = a;
+        var cb = b;
+        var clen = len;
+        if (extA != 0f || extB != 0f)
+        {
+            a -= t * extA;
+            b += t * extB;
+            len += extA + extB;
+        }
         var metal = RailMetal(fam);
         var railY = top - RailR;
         var count = Mathf.Max(1, Mathf.CeilToInt(len / 1.2f));
@@ -2139,15 +2197,19 @@ public sealed class FrontRoomsStructuresKit
         {
             var q = a + t * (len * k / count);
             q.y = 0f;
-            // K2 (structures G2-c, C12): where guards share a corner, one post (and its flange and saddle) stands there
-            if (SharedPosts && !postsAt.Add(PostKey(q))) continue;
+            // K2 (structures G2-c, C12): where guards share a corner, one post (and its flange and saddle) stands there; FR-5 / G8:
+            // keyed by its floor too, so a run on a plinth keeps its post over a run below that ends on the same plan point
+            if (SharedPosts && !postsAt.Add(PostKey(q, floorY))) continue;
             Tube(new Vector3(q.x, floorY, q.z), new Vector3(q.x, postTop, q.z), RailTube, metal, false);
             Fitting(KitName("Kit_RailPost_BaseFlange", fam), new Vector3(q.x, floorY, q.z), t);
             if (hasSaddle) Fitting(saddle, new Vector3(q.x, postTop, q.z), t);
         }
-        Tube(a + Vector3.up * railY, b + Vector3.up * railY, RailTube, metal, true);
-        if (!SharedPosts)
+        // FR-5 / G8: with shared posts the top rail waits for Finish (FlushRails), runs on through every joint and corner it shares
+        // with a mitre at a corner, and takes its end caps only where it ends free (K2 dropped every cap while SharedPosts was set)
+        if (SharedPosts) PendRail(a + Vector3.up * railY, b + Vector3.up * railY, metal, fam, true);
+        else
         {
+            Tube(a + Vector3.up * railY, b + Vector3.up * railY, RailTube, metal, true);
             Fitting(KitName("Kit_RailEnd_Cap", fam), a + Vector3.up * railY, -t);
             Fitting(KitName("Kit_RailEnd_Cap", fam), b + Vector3.up * railY, t);
         }
@@ -2162,7 +2224,7 @@ public sealed class FrontRoomsStructuresKit
             Pickets(a, b, t, len, by, railY, count, metal);
         }
         else BayRail(a + Vector3.up * (floorY + .53f), b + Vector3.up * (floorY + .53f), count, metal);
-        Mesh.Collider((a + b) * .5f + Vector3.up * (floorY + top) * .5f, new Vector3(.05f, height, len), Quaternion.LookRotation(t));
+        Mesh.Collider((ca + cb) * .5f + Vector3.up * (floorY + top) * .5f, new Vector3(.05f, height, clen), Quaternion.LookRotation(t));
     }
 
     readonly List<Vector3> weldV = new List<Vector3>(), weldN = new List<Vector3>();
@@ -2421,8 +2483,18 @@ public sealed class FrontRoomsStructuresKit
 
     // Framed woven wire (Part B F8 (d)): 2 in square posts where they stand today, a channel frame round each bay 75 mm clear of
     // the floor, the woven wire in it (Prop_WireMesh, cut out), a 42.2 mm top rail.
-    void MeshGuard(Vector3 a, Vector3 b, Vector3 t, float len, float floorY, float top, float height, Family fam)
+    void MeshGuard(Vector3 a, Vector3 b, Vector3 t, float len, float floorY, float top, float height, Family fam, float extA = 0f, float extB = 0f)
     {
+        // FR-5 / G8: a joined end moves along the run to the true corner (as RailGuard), render only; the collider keeps a..b
+        var ca = a;
+        var cb = b;
+        var clen = len;
+        if (extA != 0f || extB != 0f)
+        {
+            a -= t * extA;
+            b += t * extB;
+            len += extA + extB;
+        }
         var metal = RailMetal(fam);
         var wire = Surf("Prop_WireMesh", MeshMaterial());
         var count = Mathf.Max(1, Mathf.CeilToInt(len / 1.5f));
@@ -2431,9 +2503,13 @@ public sealed class FrontRoomsStructuresKit
         for (var k = 0; k <= count; k++)
         {
             var q = a + t * (len * k / count);
+            // FR-5 / G8: with shared posts one 2 in post where runs meet on one floor (each run's frames stand clear of it)
+            if (SharedPosts && !postsAt.Add(PostKey(q, floorY))) continue;
             Mesh.Box(new Vector3(q.x, (floorY + top - .04f) * .5f, q.z), new Vector3(Post, top - .04f - floorY, Post), rot, metal, false);
         }
-        Tube(a + Vector3.up * (top - RailR), b + Vector3.up * (top - RailR), RailTube, metal, true);
+        // FR-5 / G8: with shared posts the top rail runs on through shared posts and corners (FlushRails), as RailGuard's
+        if (SharedPosts) PendRail(a + Vector3.up * (top - RailR), b + Vector3.up * (top - RailR), metal, fam, false);
+        else Tube(a + Vector3.up * (top - RailR), b + Vector3.up * (top - RailR), RailTube, metal, true);
         var y0 = floorY + .075f;
         var y1 = top - .06f;
         for (var k = 0; k < count; k++)
@@ -2459,7 +2535,7 @@ public sealed class FrontRoomsStructuresKit
             Quad(p1 - wo + Vector3.up * y0, p0 - wo + Vector3.up * y0, p0 - wo + Vector3.up * y1, p1 - wo + Vector3.up * y1, -n,
                 new Vector2(u1, y0), new Vector2(u0, y0), new Vector2(u0, y1), new Vector2(u1, y1), wire);
         }
-        Mesh.Collider((a + b) * .5f + Vector3.up * (floorY + top) * .5f, new Vector3(.05f, height, len), Quaternion.LookRotation(t));
+        Mesh.Collider((ca + cb) * .5f + Vector3.up * (floorY + top) * .5f, new Vector3(.05f, height, clen), Quaternion.LookRotation(t));
     }
 
     bool RakingGuardNew(Vector3 a, Vector3 b, float bottomA, float bottomB, GuardStyle style, Material wall, Material cap, float height)
@@ -2782,6 +2858,7 @@ public sealed class FrontRoomsStructuresKit
         if (pendingEdges.Count > 0) FlushEdges();
         if (pendingCaps.Count > 0) FlushCaps();
         if (pendingBasins.Count > 0) FlushBasins();
+        if (pendingRails.Count > 0) FlushRails();
     }
 
     readonly List<Vector4> pendingBasins = new List<Vector4>();
@@ -3047,12 +3124,110 @@ public sealed class FrontRoomsStructuresKit
     /// <summary>K2 (structures G2-c, C12): rails in a service zone (Red's ask 3: the two-line rail, pickets only on public floors) for
     /// the guards made while it is set (SP6's C8 balance tank).</summary>
     public bool ServiceRails;
-    /// <summary>K2 (structures G2-c, C12; the K1 review's FR-5 / G8): guards made while it is set share one post where their ends
-    /// meet (a hole's square guard: one post a corner, not two 0.11 m apart).</summary>
+    /// <summary>K2 (structures G2-c, C12; the K1 review's FR-5 / G8): rail and mesh guards made while it is set share one post where
+    /// their ends meet on one floor (a hole's square guard: one post a corner, not two 0.11 m apart); a Plate's guards also meet at
+    /// the true corner (Plate.GuardSpans), and their top rails run on through every shared post (FlushRails at Finish) with the end
+    /// caps only where a rail ends free. NEW only (TODAY's guards never read it).</summary>
     public bool SharedPosts;
-    readonly HashSet<long> postsAt = new HashSet<long>();
+    readonly HashSet<Vector3Int> postsAt = new HashSet<Vector3Int>();
 
-    static long PostKey(Vector3 p) => ((long)Mathf.RoundToInt(p.x * 200f) << 32) ^ (long)(Mathf.RoundToInt(p.z * 200f) & 0xffffffff);
+    // A post's place to 5 mm: its plan point and its floor (FR-5 / G8: two runs on two floors that meet in plan keep their own posts).
+    static Vector3Int PostKey(Vector3 p, float floorY) => new Vector3Int(Mathf.RoundToInt(p.x * 200f), Mathf.RoundToInt(floorY * 200f), Mathf.RoundToInt(p.z * 200f));
+
+    // FR-5 / G8 (NEW, while SharedPosts): a top rail waiting for Finish, with the shell state it was made under (its renderer group).
+    struct PendingRail
+    {
+        public Vector3 a, b;
+        public Material m;
+        public Family fam;
+        public bool endCaps, grimeOff, shadows;
+        public float ceiling;
+    }
+
+    readonly List<PendingRail> pendingRails = new List<PendingRail>();
+
+    void PendRail(Vector3 a, Vector3 b, Material m, Family fam, bool endCaps)
+    {
+        if (m == null || (b - a).sqrMagnitude < 1e-6f) return;
+        pendingRails.Add(new PendingRail { a = a, b = b, m = m, fam = fam, endCaps = endCaps, ceiling = Mesh.Ceiling, grimeOff = Mesh.FloorGrimeOff, shadows = Mesh.CastShadows });
+    }
+
+    static bool SamePoint(Vector3 p, Vector3 q) => Flat(p - q) < 1e-3f && Mathf.Abs(p.y - q.y) < 1e-3f;
+
+    // The shared-post guards' top rails, chained end to end (either way round) where their ends meet at one height (a cell joint, a
+    // true corner) in one material and shell state, and swept once each chain: the rail runs on through every shared post, mitred at
+    // a corner (the sweep's crease), a closed ring seamless. The tube's own cap and, on a rail, the kit's end cap (Kit_RailEnd_Cap,
+    // as RailGuard puts one at each end without shared posts) only where a chain ends and no other rail ends there.
+    void FlushRails()
+    {
+        var segs = new List<PendingRail>(pendingRails);
+        pendingRails.Clear();
+        // how many rail ends lie on each end (1: it ends free)
+        var meet = new int[segs.Count * 2];
+        for (var i = 0; i < segs.Count; i++)
+            for (var e = 0; e < 2; e++)
+            {
+                var p = e == 0 ? segs[i].a : segs[i].b;
+                foreach (var s in segs)
+                {
+                    if (SamePoint(p, s.a)) meet[i * 2 + e]++;
+                    if (SamePoint(p, s.b)) meet[i * 2 + e]++;
+                }
+            }
+        var keepCeiling = Mesh.Ceiling;
+        var keepGrime = Mesh.FloorGrimeOff;
+        var keepShadows = Mesh.CastShadows;
+        var used = new bool[segs.Count];
+        for (var i = 0; i < segs.Count; i++)
+        {
+            if (used[i]) continue;
+            used[i] = true;
+            var c = segs[i];
+            var chain = new List<Vector3> { c.a, c.b };
+            // the segment end (index * 2, + 1 for its b) at the chain's first and last point
+            int head = i * 2, tail = i * 2 + 1;
+            for (var grew = true; grew;)
+            {
+                grew = false;
+                for (var j = 0; j < segs.Count; j++)
+                {
+                    var s = segs[j];
+                    if (used[j] || s.m != c.m || s.grimeOff != c.grimeOff || s.shadows != c.shadows || Mathf.Abs(s.ceiling - c.ceiling) > 1e-3f) continue;
+                    if (SamePoint(s.a, chain[chain.Count - 1])) { chain.Add(s.b); tail = j * 2 + 1; used[j] = grew = true; }
+                    else if (SamePoint(s.b, chain[chain.Count - 1])) { chain.Add(s.a); tail = j * 2; used[j] = grew = true; }
+                    else if (SamePoint(s.b, chain[0])) { chain.Insert(0, s.a); head = j * 2; used[j] = grew = true; }
+                    else if (SamePoint(s.a, chain[0])) { chain.Insert(0, s.b); head = j * 2 + 1; used[j] = grew = true; }
+                }
+            }
+            var closed = chain.Count > 3 && SamePoint(chain[0], chain[chain.Count - 1]);
+            var path = new List<Vector3>();
+            if (closed)
+            {
+                // a closed ring starts and ends at its first side's middle (one seamless butt there, every corner mitred)
+                var m0 = (chain[0] + chain[1]) * .5f;
+                path.Add(m0);
+                for (var k = 1; k < chain.Count; k++) path.Add(chain[k]);
+                path[path.Count - 1] = chain[0];
+                path.Add(m0);
+            }
+            else path.AddRange(chain);
+            var o = FrontRoomsStructureProfiles.SweepOptions.Default;
+            o.capStart = o.capEnd = !closed;
+            o.u0 = FrontRoomsStructureProfiles.WorldU(W(path[0]), path[1] - path[0]);
+            Mesh.Ceiling = c.ceiling;
+            Mesh.FloorGrimeOff = c.grimeOff;
+            Mesh.CastShadows = c.shadows;
+            SweepTo(c.m, path, RailTube, o);
+            if (closed) continue;
+            var first = segs[head / 2];
+            var last = segs[tail / 2];
+            if (first.endCaps && meet[head] == 1) Fitting(KitName("Kit_RailEnd_Cap", first.fam), chain[0], chain[0] - chain[1]);
+            if (last.endCaps && meet[tail] == 1) Fitting(KitName("Kit_RailEnd_Cap", last.fam), chain[chain.Count - 1], chain[chain.Count - 1] - chain[chain.Count - 2]);
+        }
+        Mesh.Ceiling = keepCeiling;
+        Mesh.FloorGrimeOff = keepGrime;
+        Mesh.CastShadows = keepShadows;
+    }
 
     // K2 (structures G2-c, C14; the K1 review's FR-2): glass guard ends, so a run that starts or ends where a lower run ends steps its
     // shoe, panes and end fitting back onto its own floor (the court's +1.8 run over the +1.2 run's end at x 3.9).
@@ -3099,6 +3274,10 @@ public sealed class FrontRoomsStructuresKit
         public GuardStyle VoidGuard = GuardStyle.Rail, LedgeGuard = GuardStyle.Rail;
         /// <summary>Under a void edge, the floor's section is drawn down this far (slab and plenum to the ceiling below).</summary>
         public float SectionDepth = 1.0f;
+        /// <summary>NEW (structures G5, the K1 review's FR-6): the section under a void edge as the period built it
+        /// (FrontRoomsStructureVoidEdge: on carpet the pour stop and the fireproofed edge beam, the plenum the lower room's; on a
+        /// pool deck its tiled sides) instead of today's 1 m box in SectionMat. TODAY never reads it.</summary>
+        public bool SectionReal;
         public float WallThick = Wall, FloorThick = SlabThick;
         /// <summary>One troffer per lit cell (0.3 m north of its centre, as the map hangs them).</summary>
         public bool Troffers = true, Office;
@@ -3396,8 +3575,15 @@ public sealed class FrontRoomsStructuresKit
                 }
                 if (SectionMat != null && SectionDepth > FloorThick + .01f)
                 {
-                    var a0 = p0 + inward * .1f;
-                    kit.Box(Vector3.Min(a0, p1) + Vector3.up * (fy - SectionDepth), Vector3.Max(a0, p1) + Vector3.up * (fy - FloorThick), SectionMat, false);
+                    var carpetFloor = FloorMat != null && FloorMat.name != null && FloorMat.name.IndexOf("Carpet", StringComparison.Ordinal) >= 0;
+                    // NEW (G5, FR-6): the real section (render only, as today's box)
+                    if (kit.isNew && SectionReal && (carpetFloor || WallMat != null))
+                        FrontRoomsStructureVoidEdge.Section(kit, p0, p1, inward, fy, FloorThick, SectionDepth, carpetFloor, WallMat);
+                    else
+                    {
+                        var a0 = p0 + inward * .1f;
+                        kit.Box(Vector3.Min(a0, p1) + Vector3.up * (fy - SectionDepth), Vector3.Max(a0, p1) + Vector3.up * (fy - FloorThick), SectionMat, false);
+                    }
                 }
                 return;
             }
@@ -3444,10 +3630,18 @@ public sealed class FrontRoomsStructuresKit
             var len = Vector3.Distance(p0, p1);
             var t = (p1 - p0) / len;
             var inset = intoFloor * (style == GuardStyle.TileWall ? .1f : .08f);
+            // FR-5 / G8 (the K1 review; NEW, rails and mesh, while the district shares posts): an end at a corner meets the other
+            // edge's run at the true corner (each run stopped on its own inset line, so a corner stood two posts 0.11 m apart), and the
+            // two runs share one post there; render only, each guard's collider keeps today's line
+            var joins = kit.isNew && kit.SharedPosts && (style == GuardStyle.Rail || style == GuardStyle.Mesh);
             foreach (var sp in Spans(len, cross))
             {
                 if (sp.y - sp.x < .05f) continue;
-                kit.Guard(p0 + t * sp.x + inset, p0 + t * sp.y + inset, floorY, style, GuardWall, GuardCap);
+                var ea = joins && sp.x < 1e-4f ? CornerJoin(p0, t, intoFloor, floorY) : 0f;
+                var eb = joins && sp.y > len - 1e-4f ? CornerJoin(p1, -t, intoFloor, floorY) : 0f;
+                if ((ea != 0f || eb != 0f) && sp.y - sp.x + ea + eb >= .05f)
+                    kit.GuardJoined(p0 + t * sp.x + inset, p0 + t * sp.y + inset, floorY, style, GuardWall, ea, eb);
+                else kit.Guard(p0 + t * sp.x + inset, p0 + t * sp.y + inset, floorY, style, GuardWall, GuardCap);
             }
         }
 
@@ -3457,6 +3651,114 @@ public sealed class FrontRoomsStructuresKit
             if (cross != null)
                 foreach (var cr in cross) spans = Cut(spans, cr.x, cr.y);
             return spans;
+        }
+
+        // FR-5 / G8 (NEW): how far a rail or mesh run's end at the grid point c moves along its line to meet the run of the other edge
+        // at c (this run's edge leaves c along u, its floor lies along intoA; the other run stands on the same floor in a post style
+        // and reaches c). -0.08 where the other edge bounds this run's own floor cell (a convex corner of the floor, a plinth's: the
+        // two runs crossed, each 80 mm proud of the other); +0.08 where the floor wraps round the corner on one level, in one room
+        // and with no wall (a convex corner of the void: each run stopped 80 mm short); else 0 (a wall, a step, a lower floor there).
+        float CornerJoin(Vector3 c, Vector3 u, Vector3 intoA, float floorY)
+        {
+            var gi = Mathf.RoundToInt((c.x - X0) / Cell);
+            var gj = Mathf.RoundToInt((c.z - Z0) / Cell);
+            if (GuardFrom(gi, gj, intoA, out var style, out var fy, out var into) && PostStyle(style) && Mathf.Abs(fy - floorY) < 1e-3f && Vector3.Dot(into, u) > .5f)
+                return -.08f;
+            if (GuardFrom(gi, gj, -intoA, out style, out fy, out into) && PostStyle(style) && Mathf.Abs(fy - floorY) < 1e-3f && Vector3.Dot(into, u) < -.5f && Wraps(gi, gj, u, intoA))
+                return .08f;
+            return 0f;
+        }
+
+        static bool PostStyle(GuardStyle s) => s == GuardStyle.Rail || s == GuardStyle.Mesh;
+
+        // The guard on the edge that leaves grid point (gi, gj) along dir (an axis direction), when one of its spans reaches that point.
+        bool GuardFrom(int gi, int gj, Vector3 dir, out GuardStyle style, out float floorY, out Vector3 into)
+        {
+            var alongX = Mathf.Abs(dir.x) > .5f;
+            var positive = alongX ? dir.x > 0f : dir.z > 0f;
+            // a line along x is axis 1 (z = Z0 + 3 gj) and its edges count along x; a line along z is axis 0 (x = X0 + 3 gi)
+            var c = (alongX ? gi : gj) - (positive ? 0 : 1);
+            if (!EdgeGuard(alongX ? 1 : 0, alongX ? gj : gi, c, out style, out floorY, out into, out var spans)) return false;
+            foreach (var sp in spans)
+                if (sp.y - sp.x >= .05f && (positive ? sp.x < 1e-4f : sp.y > Cell - 1e-4f)) return true;
+            return false;
+        }
+
+        // The guard Edge gives an edge (axis, line, c as Build walks them), decided as Edge decides it: none on a wall, an open or
+        // NoWall edge, or a level edge under the drop with no GuardEdge; else its style, its floor, the direction into that floor and
+        // its spans along the edge (the crossings cut out).
+        bool EdgeGuard(int axis, int line, int c, out GuardStyle style, out float floorY, out Vector3 into, out List<Vector2> spans)
+        {
+            style = GuardStyle.None;
+            floorY = 0f;
+            into = Vector3.zero;
+            spans = null;
+            int ai, aj, bi, bj;
+            if (axis == 0) { ai = line - 1; aj = c; bi = line; bj = c; }
+            else { ai = c; aj = line - 1; bi = c; bj = line; }
+            var key = axis == 0 ? Key(0, line, c) : Key(1, c, line);
+            Kind ka = KindAt(ai, aj), kb = KindAt(bi, bj);
+            var occA = ka == Kind.Floor || ka == Kind.Held;
+            var occB = kb == Kind.Floor || kb == Kind.Held;
+            if (!occA && !occB) return false;
+            if (noWall.Contains(key) && !forceWall.Contains(key)) return false;
+            var wall = forceWall.Contains(key);
+            if (occA && occB) wall |= rooms[Idx(ai, aj)] != rooms[Idx(bi, bj)];
+            else if (occA ^ occB)
+            {
+                var other = occA ? kb : ka;
+                if (other == Kind.Outside) wall = true;
+            }
+            if (wall) return false;
+            var toB = axis == 0 ? Vector3.right : Vector3.forward;
+            float fa = occA ? floors[Idx(ai, aj)] : 0f, fb = occB ? floors[Idx(bi, bj)] : 0f;
+            if ((occA && kb == Kind.Void) || (occB && ka == Kind.Void))
+            {
+                floorY = Y0 + (occA ? fa : fb);
+                into = occA ? -toB : toB;
+                style = guards.TryGetValue(key, out var gs) ? gs : VoidGuard;
+            }
+            else if (occA && occB && Mathf.Abs(fa - fb) > 1e-3f)
+            {
+                var lo = Y0 + Mathf.Min(fa, fb);
+                var hi = Y0 + Mathf.Max(fa, fb);
+                floorY = hi;
+                into = fa < fb ? toB : -toB;
+                style = guards.TryGetValue(key, out var gs) ? gs : (hi - lo > GuardDrop ? LedgeGuard : GuardStyle.None);
+            }
+            if (style == GuardStyle.None) return false;
+            crossed.TryGetValue(key, out var cross);
+            spans = Spans(Cell, cross);
+            return true;
+        }
+
+        // The floor wraps round grid point (gi, gj) past a run's end: the cell beyond the end on the floor side is floor on the level
+        // and in the room of this run's cell and of the cell across from it, with no wall forced on the two edges between them.
+        bool Wraps(int gi, int gj, Vector3 u, Vector3 intoA)
+        {
+            CellAt(gi, gj, u + intoA, out var i1, out var j1);
+            CellAt(gi, gj, intoA - u, out var i2, out var j2);
+            CellAt(gi, gj, -u - intoA, out var i3, out var j3);
+            var k2 = KindAt(i2, j2);
+            if (k2 != Kind.Floor && k2 != Kind.Held) return false;
+            if (RoomAt(i2, j2) != RoomAt(i1, j1) || RoomAt(i2, j2) != RoomAt(i3, j3)) return false;
+            if (Mathf.Abs(FloorAt(i2, j2) - FloorAt(i1, j1)) > 1e-3f || Mathf.Abs(FloorAt(i2, j2) - FloorAt(i3, j3)) > 1e-3f) return false;
+            return !forceWall.Contains(EdgeFrom(gi, gj, intoA)) && !forceWall.Contains(EdgeFrom(gi, gj, -u));
+        }
+
+        // The cell at grid point (gi, gj) on the side d points to (by the signs of its x and z).
+        static void CellAt(int gi, int gj, Vector3 d, out int i, out int j)
+        {
+            i = d.x > 0f ? gi : gi - 1;
+            j = d.z > 0f ? gj : gj - 1;
+        }
+
+        // The key of the edge that leaves grid point (gi, gj) along an axis direction.
+        static long EdgeFrom(int gi, int gj, Vector3 dir)
+        {
+            var alongX = Mathf.Abs(dir.x) > .5f;
+            var positive = alongX ? dir.x > 0f : dir.z > 0f;
+            return alongX ? Key(1, gi - (positive ? 0 : 1), gj) : Key(0, gi, gj - (positive ? 0 : 1));
         }
 
         void BuildRun(FrontRoomsStructuresKit kit, RunSpec r)

@@ -1,0 +1,59 @@
+kit_lod2_fix.jpg 1920x13148, 56 tiles
+title | SMALLER KITS' LEVELS: TODAY | NEW | 554/1576 FIT
+corridor_b1_0_today.png | TODAY · the door corridor, lodBias 1 | ladder chairs LOD1>0 at 6.2 m: 414 px | label 323/938 data 296/603 FIT
+corridor_b1_0_new.png | NEW · the same frame | no switch of it on the whole walk now | label 188/938 data 296/738 FIT
+corridor_b1_0_today_crop.png | TODAY · x3, lodBias 1 | ladder chairs LOD1>0 at 6.2 m: 414 px | label 186/938 data 296/740 FIT
+corridor_b1_0_new_crop.png | NEW · x3, the same frame | no switch of it on the whole walk now | label 220/938 data 296/706 FIT
+stair_out_b1_0_today_crop.png | TODAY · x3, lodBias 1 | key tag LOD2>1 at 4.5 m: 37 px | label 186/938 data 240/740 FIT
+stair_out_b1_0_new_crop.png | NEW · x3, the same frame | no switch of it on the whole walk now | label 220/938 data 296/706 FIT
+stair_out_b1_1_today_crop.png | TODAY · x3, lodBias 1 | notice board LOD2>1 at 8.0 m: 34 px | label 186/938 data 280/740 FIT
+stair_out_b1_1_new_crop.png | NEW · x3, the same frame | LOD2>1 at 8.0 m: 0 px, under VISIBLE | label 220/938 data 288/706 FIT
+stair_out_b2_0_today_crop.png | TODAY · x3, lodBias 2 | heavy hook LOD1>0 at 6.0 m: 15 px | label 186/938 data 264/740 FIT
+stair_out_b2_0_new_crop.png | NEW · x3, the same frame | no switch of it on the whole walk now | label 220/938 data 296/706 FIT
+office_b2_0_today_crop.png | TODAY · x3, lodBias 2 | desk phone LOD1>0 at 11.9 m: 13 px | label 186/938 data 272/740 FIT
+office_b2_0_new_crop.png | NEW · x3, the same frame | no switch of it on the whole walk now | label 220/938 data 296/706 FIT
+f_00024.jpg | TODAY · inside the stair cell | lodBias 1: 0 VISIBLE in both runs | label 248/938 data 264/678 FIT
+f_00024.jpg | NEW · inside the stair cell | lodBias 1: 0 VISIBLE in both runs | label 234/938 data 264/692 FIT
+Kit_DoorKickPlate_Map_s0.png | kick plate (map) 0>1 | TODAY 260 px: 30 | NEW 133 px: 6 | label 179/617 data 256/426 FIT
+Kit_DoorPushPlate_s0.png | push plate 0>1 | TODAY 187 px: 52 | NEW 61 px: 3 | label 133/617 data 248/472 FIT
+Kit_DoorLeaf_Stair_s0.png | stair leaf 0>1 | TODAY 289 px: 96 | NEW 289 px: 0 | label 127/617 data 256/478 FIT
+Kit_DoorFrame_StairNorth_s0.png | stair N frame 0>1 | TODAY 375 px: 39 | NEW 375 px: 0 | label 157/617 data 256/448 FIT
+Kit_Lock_StrikeMortise_DA_s1.png | strike, mortise 1>2 | TODAY 35 px: 77 | NEW 35 px: 0 | label 171/617 data 240/434 FIT
+Kit_Lock_StrikeBored_DA_s1.png | strike, bored 1>2 | TODAY 21 px: 40 | NEW 21 px: 0 | label 155/617 data 240/450 FIT
+Kit_DoorCloser_Body_s0.png | closer body 0>1 | TODAY 135 px: 90 | NEW 28 px: 4 | label 145/617 data 248/460 FIT
+Kit_DoorCloser_Body_s1.png | closer body 1>2 | TODAY 40 px: 41 | NEW 13 px: 3 | label 145/617 data 240/460 FIT
+Kit_DoorGuard_Casing51_s1.png | casing guard 1>2 | TODAY 105 px: 34 | NEW 105 px: 0 | label 151/617 data 256/454 FIT
+Kit_DoorFrame_Steel_DA_Wall_s0.png | Run! door frame 0>1 | TODAY 371 px: 120 | NEW 371 px: 0 | label 179/617 data 264/426 FIT
+Kit_AlarmExit_Horn_s0.png | alarm horn 0>1 | TODAY 29 px: 51 | NEW 29 px: 5 | label 138/617 data 240/467 FIT
+Kit_AlarmDetector_s0.png | alarm detector 0>1 | TODAY 46 px: 45 | NEW 15 px: 4 | label 174/617 data 240/431 FIT
+Kit_ChainStaple_s0.png | chain staple 0>1 | TODAY 44 px: 36 | NEW 14 px: 3 | label 147/617 data 240/458 FIT
+Kit_StairRail_Wall_s1.png | stair wall rail 1>2 | TODAY 246 px: 52 | NEW 81 px: 7 | label 172/617 data 248/433 FIT
+Kit_StairBarrier_2660_s0.png | stair barrier 0>1 | TODAY 460 px: 186 | NEW 62 px: 7 | label 157/617 data 256/448 FIT
+Kit_RunRecede_FloorSlot_3m_s1.png | floor slot 1>2 | TODAY 173 px: 77 | NEW 173 px: 0 | label 134/617 data 256/471 FIT
+Kit_CableTray_3m_s0.png | cable tray 0>1 | TODAY 461 px: 424 | NEW 461 px: 17 | label 132/617 data 272/473 FIT
+Kit_CableTray_3m_s1.png | cable tray 1>2 | TODAY 230 px: 200 | NEW 230 px: 0 | label 132/617 data 264/473 FIT
+Kit_PipeHanger_Band_s0.png | pipe hanger 0>1 | TODAY 152 px: 76 | NEW 40 px: 6 | label 140/617 data 248/465 FIT
+Kit_SprinklerHead_Upright_s0.png | sprinkler head 0>1 | TODAY 27 px: 32 | NEW 11 px: 5 | label 170/617 data 240/435 FIT
+Kit_RunMagnetHolder_s0.png | magnet holder 0>1 | TODAY 21 px: 71 | NEW 21 px: 5 | label 165/617 data 240/440 FIT
+Kit_RunMagnetArmature_s0.png | magnet plate 0>1 | TODAY 22 px: 58 | NEW 7 px: 5 | label 152/617 data 232/453 FIT
+Kit_RingBuoy_s1.png | ring buoy 1>2 | TODAY 47 px: 60 | NEW 12 px: 4 | label 122/617 data 240/483 FIT
+Kit_JacketDraped_s1.png | draped jacket 1>2 | TODAY 43 px: 104 | NEW 21 px: 0 | label 163/617 data 248/442 FIT
+Kit_TaskChair_Charcoal_s0.png | guard chair 0>1 | TODAY 108 px: 115 | NEW 23 px: 6 | label 142/617 data 256/463 FIT
+Kit_HatStand_s0.png | hat stand 0>1 | TODAY 108 px: 71 | NEW 28 px: 4 | label 123/617 data 248/482 FIT
+Kit_Torchiere_s0.png | torchiere 0>1 | TODAY 146 px: 65 | NEW 60 px: 6 | label 125/617 data 248/480 FIT
+Kit_RegisterBook_s0.png | register book 0>1 | TODAY 114 px: 60 | NEW 37 px: 6 | label 161/617 data 248/444 FIT
+Kit_CRTTV_Station_s1.png | station TV 1>2 | TODAY 31 px: 55 | NEW 31 px: 0 | label 128/617 data 240/477 FIT
+Kit_HookHeavy_s0.png | heavy hook 0>1 | TODAY 35 px: 85 | NEW 9 px: 6 | label 134/617 data 232/471 FIT
+Kit_DoorCloser_Shoe_s1.png | closer shoe 1>2 | TODAY 6 px: 21 | NEW 6 px: 0 | label 145/617 data 224/460 FIT
+Kit_DoorCloser_Forearm_s1.png | closer forearm 1>2 | TODAY 39 px: 26 | NEW 39 px: 0 | label 177/617 data 240/428 FIT
+Kit_LadderChair_s0.png | ladder chair 0>1 | TODAY 108 px: 102 | NEW 14 px: 2 | label 150/617 data 256/455 FIT
+Kit_Lock_Lever_s1.png | lever 1>2 | TODAY 23 px: 7 | NEW 13 px: 2 | label 89/617 data 232/516 FIT
+Kit_DeskPhone_s0.png | desk phone 0>1 | TODAY 38 px: 19 | NEW 25 px: 8 | label 135/617 data 240/470 FIT
+Kit_OfficeDesk_s0.png | office desk 0>1 | TODAY 108 px: 6 | NEW 23 px: 1 | label 138/617 data 240/467 FIT
+Kit_NoticeBoard_s1.png | notice board 1>2 | TODAY 52 px: 1 | NEW 52 px: 0 | label 150/617 data 232/455 FIT
+Kit_KeySwitchPlate_s1.png | key switch plate 1>2 | TODAY 35 px: 23 | NEW 18 px: 5 | label 185/617 data 240/420 FIT
+Kit_ConduitRun_StationKey_s1.png | conduit run 1>2 | TODAY 91 px: 27 | NEW 37 px: 3 | label 142/617 data 240/463 FIT
+Kit_KeyTag_Long_s1.png | key tag 1>2 | TODAY 18 px: 3 | NEW 7 px: 1 | label 103/617 data 224/502 FIT
+Kit_ExitDevice_Crossbar_s1.png | exit crossbar 1>2 | TODAY 105 px: 38 | NEW 34 px: 4 | label 160/617 data 248/445 FIT
+Kit_Lock_Rose_s1.png | lock rose 1>2 | TODAY 12 px: 10 | NEW 10 px: 7 | label 126/617 data 240/479 FIT
+ALL LABELS FIT

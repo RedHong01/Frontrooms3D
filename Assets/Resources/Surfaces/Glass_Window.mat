@@ -55,11 +55,11 @@ Material:
     - _RTReceive: 1
     - _ReflectionMin: 1
     - _RollPeriod: 0.37
-    - _RollStrength: 0.02
+    - _RollStrength: 0.0015
     - _Scatter: 1
     - _Smear: 1
     - _Smoothness: 0.96
-    - _SmudgeNormal: 0.05
+    - _SmudgeNormal: 0.012
     - _SmudgeSmoothness: 0.62
     m_Colors:
     - _BaseColor: {r: 0.15170369, g: 0.17184407, b: 0.1600776, a: 1}

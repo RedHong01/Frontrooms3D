@@ -293,6 +293,14 @@ Shader "FrontRooms/Surface"
             // shader_feature: no material enables it, so player builds strip it; the editor
             // compiles it on demand when a tool calls Shader.EnableKeyword("_FR_DEBUG_VIEW").
             #pragma shader_feature_fragment _ _FR_DEBUG_VIEW
+            // LW8, the wet pool deck (FRDeckWet and the puddle's lighting FRTilePuddlePBR; surface_detail 60_build.md 7.11): compiled
+            // in only with this keyword. A global shader_feature as _FR_DEBUG_VIEW: no material enables it, so player builds strip it
+            // (the drive runs only in scene 4, which is in no build list); the editor compiles it on demand while the structures
+            // line's FrontRoomsStructuresDeckWet publishes a pool district's wet map (Shader.EnableKeyword, DisableKeyword when it
+            // stops). Off, everywhere else, the code is the code before LW8 (with LW8's terms FXC took about 10x as long on the pool
+            // tile's desktop variants, 7.10): D3D11, iOS and WebGL compile the programs before LW8 byte for byte; on Metal macOS the
+            // declaration alone moves FXC's choices in some programs (7.11).
+            #pragma shader_feature_fragment _ _FR_DECKWET
 
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
@@ -303,6 +311,13 @@ Shader "FrontRooms/Surface"
             #pragma multi_compile_fragment _ _LIGHT_COOKIES
             #pragma multi_compile _ _LIGHT_LAYERS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            // LW4 step 1 (research/light_design/10_research.md): URP's probe blending and box projection, as Lit declares them.
+            // Undeclared, URP 17.6's GlobalIllumination.hlsl defined both 0, so neither ever applied here. ForwardLights sets both
+            // global keywords from the URP asset (m_ReflectionProbeBlending / m_ReflectionProbeBoxProjection, 0 in FrontRooms_URP and
+            // FrontRooms_URP_Handheld): while they are 0 every draw takes the variant without them, which is the code as it was, and
+            // builds strip the others. No _REFLECTION_PROBE_ATLAS: undeclared counts as present, and URP sets it only with blending.
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
             // LOD cross-fade (tech_art row 7, FrontRoomsLodFade): Unity turns it on only for a renderer whose LODGroup is
             // fading, in this pass and in the shadow, depth, depth-normals and motion-vector passes below; every other draw
             // takes the variant without it, which is the code as it was.
@@ -838,10 +853,17 @@ Shader "FrontRooms/Surface"
                 return b;
             }
 
-            // the probe in the reflected direction, box projected for the tile (no URP keyword: the probe's own flag decides)
+            // the probe in the reflected direction, box projected for the tile (no URP keyword: the probe's own flag decides).
+            // LW4 guard: with either URP probe keyword on, GlossyEnvironmentReflection projects by itself (unity_SpecCube0 under box
+            // projection alone, each probe in its own box under blending), so the hand projection would project twice, or read a
+            // unity_SpecCube0 that Forward+ no longer fills once blending is on. Both keywords off (the assets' 0): the code as it was.
             half3 FRTileEnvSample(half3 R, float3 positionWS, half perceptualRoughness, float2 uvSS)
             {
+            #if !_REFLECTION_PROBE_BLENDING && !_REFLECTION_PROBE_BOX_PROJECTION
                 half3 dir = _FR_TileGlaze.w > 0.5 ? BoxProjectedCubemapDirection(R, positionWS, unity_SpecCube0_ProbePosition, unity_SpecCube0_BoxMin, unity_SpecCube0_BoxMax) : R;
+            #else
+                half3 dir = R;
+            #endif
                 return GlossyEnvironmentReflection(dir, positionWS, perceptualRoughness, 1.0h, uvSS);
             }
 
@@ -954,6 +976,97 @@ Shader "FrontRooms/Surface"
                 return CalculateFinalColor(lightingData, surfaceData.alpha);
             #endif
             }
+
+        #if defined(_FR_DECKWET)
+            // (only with the drive's keyword _FR_DECKWET, as every LW8 term)
+            // FRTilePBR for a deck puddle's pixels only (LW8, FRDeckWet; FRTilePBR itself stays as it was): the puddle's top is water,
+            // so the glaze's two lobes give way to the water's one (its smoothness is already in surfaceData) at water's F0 of 0.02
+            // (Lagarde, "Water drop 3b").
+            half4 FRTilePuddlePBR(InputData inputData, SurfaceData surfaceData, half lobes, float addVar, half puddle)
+            {
+                bool specularHighlightsOff = false;
+                lobes *= 1.0h - puddle;
+                half scale = saturate(surfaceData.smoothness / max((half)_TileForm2.y, 0.05h));
+                half sAA = FRTileAA(surfaceData.smoothness, addVar);
+                half core = lerp(sAA, FRTileAA(saturate(scale * (half)_FR_TileGlaze.x), addVar), lobes);
+                half halo = FRTileAA(saturate(scale * (half)_FR_TileGlaze.y), addVar);
+                half haloW = (half)_FR_TileGlaze.z * lobes;
+                surfaceData.smoothness = sAA;
+                BRDFData brdfData;
+                InitializeBRDFData(surfaceData, brdfData);
+                brdfData.specular = lerp(brdfData.specular, half3(0.02h, 0.02h, 0.02h), puddle);
+                brdfData.reflectivity = lerp(brdfData.reflectivity, 0.02h, puddle);
+                brdfData.grazingTerm = saturate(surfaceData.smoothness + brdfData.reflectivity);
+            #if defined(DEBUG_DISPLAY)
+                half4 debugColor;
+                if (CanDebugOverrideOutputColor(inputData, surfaceData, brdfData, debugColor))
+                    return debugColor;
+            #endif
+                BRDFData brdfDataClearCoat = CreateClearCoatBRDFData(surfaceData, brdfData);
+                half4 shadowMask = CalculateShadowMask(inputData);
+                AmbientOcclusionFactor aoFactor = CreateAmbientOcclusionFactor(inputData, surfaceData);
+            #if defined(_SCREEN_SPACE_OCCLUSION) && !defined(_SURFACE_TYPE_TRANSPARENT)
+                // the zone's contact shade: white porcelain bounces too much light for the shared SSAO's dark corners
+                UNITY_BRANCH
+                if (_FR_ZoneSSAO.x > 0.0)
+                {
+                    AmbientOcclusionFactor raw = GetScreenSpaceAmbientOcclusion(inputData.normalizedScreenSpaceUV);
+                    half keep = 1.0h - (half)saturate(_FR_ZoneSSAO.x);
+                    aoFactor.indirectAmbientOcclusion = min(1.0h - keep * (1.0h - raw.indirectAmbientOcclusion), surfaceData.occlusion);
+                    aoFactor.directAmbientOcclusion = 1.0h - keep * (1.0h - raw.directAmbientOcclusion);
+                }
+            #endif
+                uint meshRenderingLayers = GetMeshRenderingLayer();
+                Light mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+                MixRealtimeAndBakedGI(mainLight, inputData.normalWS, inputData.bakedGI);
+                LightingData lightingData = CreateLightingData(inputData, surfaceData);
+                lightingData.giColor = FRTileGI(brdfData, core, halo, haloW, inputData.bakedGI, aoFactor.indirectAmbientOcclusion,
+                                                inputData.positionWS, inputData.normalWS, inputData.viewDirectionWS, inputData.normalizedScreenSpaceUV);
+                half ao = surfaceData.occlusion;
+            #ifdef _LIGHT_LAYERS
+                if (IsMatchingLightLayer(mainLight.layerMask, meshRenderingLayers))
+            #endif
+                    lightingData.mainLightColor = LightingPhysicallyBased(brdfData, brdfDataClearCoat, mainLight,
+                                                                          inputData.normalWS, inputData.viewDirectionWS,
+                                                                          surfaceData.clearCoatMask, specularHighlightsOff)
+                                                * FRTileMicroShadow(saturate(dot(inputData.normalWS, mainLight.direction)), ao);
+            #if defined(_ADDITIONAL_LIGHTS)
+                uint pixelLightCount = GetAdditionalLightsCount();
+            #if USE_CLUSTER_LIGHT_LOOP
+                [loop] for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
+                {
+                    CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
+                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+            #ifdef _LIGHT_LAYERS
+                    if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
+            #endif
+                        lightingData.additionalLightsColor += LightingPhysicallyBased(brdfData, brdfDataClearCoat, light,
+                                                                                      inputData.normalWS, inputData.viewDirectionWS,
+                                                                                      surfaceData.clearCoatMask, specularHighlightsOff)
+                                                            * FRTileMicroShadow(saturate(dot(inputData.normalWS, light.direction)), ao);
+                }
+            #endif
+                LIGHT_LOOP_BEGIN(pixelLightCount)
+                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+            #ifdef _LIGHT_LAYERS
+                    if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
+            #endif
+                        lightingData.additionalLightsColor += LightingPhysicallyBased(brdfData, brdfDataClearCoat, light,
+                                                                                      inputData.normalWS, inputData.viewDirectionWS,
+                                                                                      surfaceData.clearCoatMask, specularHighlightsOff)
+                                                            * FRTileMicroShadow(saturate(dot(inputData.normalWS, light.direction)), ao);
+                LIGHT_LOOP_END
+            #endif
+            #if defined(_ADDITIONAL_LIGHTS_VERTEX)
+                lightingData.vertexLightingColor += inputData.vertexLighting * brdfData.diffuse;
+            #endif
+            #if REAL_IS_HALF
+                return min(CalculateFinalColor(lightingData, surfaceData.alpha), HALF_MAX);
+            #else
+                return CalculateFinalColor(lightingData, surfaceData.alpha);
+            #endif
+            }
+        #endif
         #endif
 
         #if !defined(SHADER_API_GLES3) && !defined(SHADER_API_WEBGPU)
@@ -968,6 +1081,45 @@ Shader "FrontRooms/Surface"
             // per wall; 2 lot steps and a butt join each roll length on walls taller than one roll), y 1 = the lay-in T-bar drawn as
             // a footprint line in tall rooms (scene 4's NEW), z one roll's length in metres (6.4: 7 yd), w unused.
             float4 _FR_ScaleTerms;
+        #endif
+        #if !defined(SHADER_API_GLES3) && !defined(SHADER_API_WEBGPU)
+            // LW8, the wet pool deck (research/light_design/10_research.md, row LW8 and its check row; surface_detail 60_build.md
+            // section 7): WebGL compiles it out
+            #define FR_DECKWET 1
+        #else
+            #define FR_DECKWET 0
+        #endif
+        #if FR_DECKWET
+        #if defined(_FR_DECKWET)
+            // (only with the drive's keyword _FR_DECKWET, see its pragma: off, none of LW8 is compiled)
+            // Globals, written by FrontRoomsStructuresDeckWet (the structures line's drive; the header agreed and frozen 2026-11-11) for
+            // the pool district the walker is in (scene 4's SP1, SP2's F0 and SP6, NEW only). Unset (the game, TODAY, every other
+            // district) _FR_DeckWetTime.z is 0: Frag's branch never runs and every frame is the one before LW8.
+            //   _FR_DeckWet       RGHalf, one texel per 150 mm deck tile (world-aligned from 0, texel centres on the tile centres):
+            //                     R the last soak's time minus the drive's base (s; -600 = never: 600 s or more, dry), G the puddle's
+            //                     depth (0..1, static: 1 standing water, below 1 its shelving rim). Read bilinear (by hand, below).
+            //   _FR_DeckWetLevel  RGHalf, the same grid: R the deck's height minus _FR_DeckWetY.x (m; -1000 = no deck), read exact;
+            //                     G the standing damp the pool's edge keeps (0..1), read bilinear (by hand).
+            //   _FR_DeckWetRect   x, z of the grid's min corner (world), 1 / its width, 1 / its depth (m).
+            //   _FR_DeckWetTime   x now, y the drive's base, z on (0 / 1), w 0; a texel's age = (now - base) - R.
+            //   _FR_DeckWetY      x the district's base height (world), y the height tolerance (0.03 m).
+            // Both maps are read by texel fetches only (FRDeckWet interpolates over the tiles of the same deck itself): no sampler, so
+            // no new sampler slot.
+            TEXTURE2D(_FR_DeckWet);
+            TEXTURE2D(_FR_DeckWetLevel);
+            float4 _FR_DeckWetRect;
+            float4 _FR_DeckWetTime;
+            float4 _FR_DeckWetY;
+            #define FR_DECKWET_TEXEL 0.15       // FrontRoomsStructurePoolFinish.Tile, the deck's tile
+            // 'precise' on FRDeckWet's four-tap sum on desktop (60_build 7.9): left free there, FXC (the D3D11 compiler, which Metal runs
+            // through HLSLcc) takes about 8x as long on print's Forward+ variants; on iOS (half is min16float) the sum was never slow and
+            // 'precise' would make the pool tile's compile about 7x slower
+            #if defined(SHADER_API_MOBILE)
+                #define FR_DECKWET_PRECISE
+            #else
+                #define FR_DECKWET_PRECISE precise
+            #endif
+        #endif
         #endif
 
             struct Attributes
@@ -2747,6 +2899,108 @@ Shader "FrontRooms/Surface"
         #endif
         #endif
 
+        #if FR_DECKWET
+        #if defined(_FR_DECKWET)
+            // (only with the drive's keyword _FR_DECKWET)
+            // ---------------------------------------------------------------- LW8, the wet pool deck
+            // Lagarde's calibrated wet surfaces ("Water drop 3b", S47 of 10_research.md): a porous part's diffuse falls toward x 0.2 at
+            // full wetness and its gloss rises toward water's at half strength; a glazed part does neither; a puddle's top is water
+            // (flat, F0 0.02, smoothness 0.95) on any up-facing deck face, glazed or not; drying is a sigmoid with the gloss going first.
+
+            // a hash of an integer cell, 0..1
+            float FRDeckHash(int2 c, uint salt)
+            {
+                uint x = (uint)c.x * 73856093u ^ (uint)c.y * 19349663u ^ salt * 83492791u;
+                x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16;
+                return (float)(x & 0xffffu) / 65535.0;
+            }
+
+            // value noise on a unit lattice, smooth, 0..1
+            float FRDeckNoise(float2 p, uint salt)
+            {
+                float2 i = floor(p);
+                float2 f = p - i;
+                float2 u = f * f * (3.0 - 2.0 * f);
+                int2 c = (int2)i;
+                float a = FRDeckHash(c, salt);
+                float b = FRDeckHash(c + int2(1, 0), salt);
+                float d = FRDeckHash(c + int2(0, 1), salt);
+                float e = FRDeckHash(c + int2(1, 1), salt);
+                return lerp(lerp(a, b, u.x), lerp(d, e, u.x), u.y);
+            }
+
+            // The deck's wetness at this point onto the albedo, smoothness, tangent normal and cavity; porous: the wet band's measure
+            // (the pool tile's grout and unglazed faces); metallic: the material's (a metal neither soaks nor turns into the water's
+            // mirror: a drain's satin chrome grate keeps its own look in its puddle); px: the pixel's footprint in metres (taken in
+            // uniform control flow); under: the point lies under a body of water (FRSub). Returns the puddle's flood, 0..1, for the
+            // lighting (FRTilePBR: the water's one lobe at F0 0.02).
+            half FRDeckWet(float3 positionWS, float3 nGeo, float px, bool under, half porous, half metallic, inout half3 albedo, inout half smoothness, inout half3 nTS, inout half cavity)
+            {
+                // an up-facing face inside the grid, not under water (there the wet band soaks and the water lights it; a basin floor
+                // deeper than the drive's 1.5 m test reads as deck in its map) ...
+                float2 uv = (positionWS.xz - _FR_DeckWetRect.xy) * _FR_DeckWetRect.zw;
+                if (nGeo.y <= 0.7 || under || any(uv <= 0.0) || any(uv >= 1.0))
+                    return 0.0h;
+                // ... at the deck's own height on this tile (a texel fetch, so a height never blends across a step): a terrace above, a
+                // floor over the deck in plan, a kerb's top or a coping stays dry
+                float2 n = max(round(1.0 / (_FR_DeckWetRect.zw * FR_DECKWET_TEXEL)), 1.0);
+                int2 own = (int2)min(floor(uv * n), n - 1.0);
+                float4 ownLevel = LOAD_TEXTURE2D(_FR_DeckWetLevel, own);
+                if (abs(positionWS.y - (_FR_DeckWetY.x + ownLevel.r)) >= _FR_DeckWetY.y)
+                    return 0.0h;
+                // a wet patch's edge and a puddle's rim wander a few centimetres, so the maps' 150 mm grid never shows: both maps are read
+                // a little off the point (two octaves of value noise, at most 0.3 of a tile), the wander fading out once a pixel spans it
+                float2 q = positionWS.xz;
+                float2 wander = float2(FRDeckNoise(q * 8.0, 11u) + 0.5 * FRDeckNoise(q * 21.0, 12u),
+                                       FRDeckNoise(q * 8.0, 13u) + 0.5 * FRDeckNoise(q * 21.0, 14u)) * (1.0 / 1.5) - 0.5;
+                float2 g = (uv + wander * (0.6 * FR_DECKWET_TEXEL * saturate(1.0 - px / 0.025)) * _FR_DeckWetRect.zw) * n - 0.5;
+                // bilinear over the four tiles round it, of this deck only (by hand: the walls, the water and another level never
+                // bleed in, so a soaked deck stays wet to the wall's foot and the edge's damp band to the edge); the point's own tile
+                // is always among the four
+                float2 g0 = floor(g);
+                float2 fr = g - g0;
+                float3 acc = float3(0.0, 0.0, 0.0);
+                float wsum = 0.0;
+                [unroll] for (int t = 0; t < 4; t++)
+                {
+                    int2 o = int2(t & 1, t >> 1);
+                    int2 c = (int2)clamp(g0 + (float2)o, 0.0, n - 1.0);
+                    float2 lv = LOAD_TEXTURE2D(_FR_DeckWetLevel, c).rg;
+                    float bw = (o.x == 1 ? fr.x : 1.0 - fr.x) * (o.y == 1 ? fr.y : 1.0 - fr.y);
+                    bw *= abs(lv.x - ownLevel.r) < 0.05 ? 1.0 : 0.0;
+                    acc += bw * float3(LOAD_TEXTURE2D(_FR_DeckWet, c).rg, lv.y);
+                    wsum += bw;
+                }
+                // the four-tap sum as written on desktop (FR_DECKWET_PRECISE, 60_build 7.9)
+                FR_DECKWET_PRECISE float3 v = wsum > 1e-4 ? acc / wsum : float3(LOAD_TEXTURE2D(_FR_DeckWet, own).rg, ownLevel.g);
+                float2 wet = v.xy;
+                half damp = (half)v.z;
+                // a splash dries as a sigmoid, the gloss first (full to 8 s, gone at 32 s), the darkening after (full to 18 s, gone at
+                // 60 s); the standing damp and a puddle's surround stay wet
+                float age = (_FR_DeckWetTime.x - _FR_DeckWetTime.y) - wet.r;
+                half still = max(damp, (half)saturate(wet.g * 3.0));
+                half gloss = max((half)(1.0 - smoothstep(8.0, 32.0, age)), still);
+                half dark = max((half)(1.0 - smoothstep(18.0, 60.0, age)), still);
+                // Lagarde 3b on the porous part only (k = 1 - lerp(1, 0.2, porous)): diffuse toward x 0.2, gloss toward 1 at half
+                // strength; porous 0 (glaze) keeps both to the bit
+                half dielectric = 1.0h - saturate(metallic);
+                half k = 0.8h * porous * dielectric;
+                albedo *= 1.0h - k * dark;
+                smoothness += (1.0h - smoothness) * (0.5h * k * gloss);
+                // the puddle (G 0 at its waterline, 1 inside its shelving rim): the water fills the joints first (G 0.05-0.25), then covers
+                // the faces (0.3-0.6); its top is flat, smooth and over the joints' recess
+                half flood = smoothstep(lerp(0.3h, 0.05h, porous), lerp(0.6h, 0.25h, porous), (half)wet.g) * dielectric;
+                if (flood > 0.0h)
+                {
+                    nTS = normalize(lerp(nTS, half3(0.0h, 0.0h, 1.0h), flood));
+                    smoothness = lerp(smoothness, 0.95h, flood);
+                    cavity = lerp(cavity, 1.0h, flood);
+                }
+                return flood;
+            }
+        #endif
+        #endif
+
             void Frag(Varyings input, out half4 outColor : SV_Target0
             #ifdef _WRITE_RENDERING_LAYERS
                 , out uint outRenderingLayers : SV_Target1
@@ -2933,6 +3187,24 @@ Shader "FrontRooms/Surface"
                 float wetY = (_WaterY < -999.0 && sub.body >= 0 && sub.roomW > 0.5) ? sub.waterY : _WaterY;
                 FRWetBand(input.positionWS, metres.x, nGeo, wetPorous, wetY, albedo.rgb, smoothness, nTS);
 
+            #if FR_DECKWET
+            #if defined(_FR_DECKWET)
+                // (only with the drive's keyword _FR_DECKWET: off, deckPuddle does not exist and the consumer below is out too)
+                // LW8, the wet pool deck (FRDeckWet): off unless the pool district the walker is in publishes its wet map (scene 4's NEW,
+                // _FR_DeckWetTime.z 1), so every other frame is the one before LW8. A uniform branch: the per-pixel tests (up-facing,
+                // not under water, the deck's height) are FRDeckWet's own, so a quad on the pool wall at the waterline never splits here
+                half deckPuddle = 0.0h;
+                UNITY_BRANCH
+                if (_FR_DeckWetTime.z > 0.5)
+                {
+                    deckPuddle = FRDeckWet(input.positionWS, nGeo, subPx, sub.under, wetPorous, _Metallic, albedo.rgb, smoothness, nTS, cavity);
+                #if FR_TILE_REAL
+                    tileLostVar *= 1.0 - (float)deckPuddle;     // the water's top hides the glaze's waviness from the specular AA
+                #endif
+                }
+            #endif
+            #endif
+
             #if defined(_FR_DAMAGE)
                 // Door break onset mask, in the leaf's object space (canonical: +X = the burst face). Left half of the
                 // map = the burst face, right half = the push face; each covers Z z0..z0+dz x Y y0..y0+dy.
@@ -3058,6 +3330,10 @@ Shader "FrontRooms/Surface"
                 if (sub.under)
                     color = half4(FRSubmergedPBR(inputData, s, sub), 1.0h);
             #if FR_TILE_REAL
+            #if defined(_FR_DECKWET)
+                else if (_FR_TileLook.x > 0.5 && deckPuddle > 0.0h)
+                    color = FRTilePuddlePBR(inputData, s, tileLobes, tileAddVar, deckPuddle);
+            #endif
                 else if (_FR_TileLook.x > 0.5)
                     color = FRTilePBR(inputData, s, tileLobes, tileAddVar);
             #endif

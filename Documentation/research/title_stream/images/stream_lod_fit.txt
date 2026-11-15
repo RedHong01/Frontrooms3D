@@ -1,0 +1,17 @@
+stream_lod.jpg 1920x5317, 14 tiles
+title | STREAM NO POP-IN: TODAY | FIXED | 515/1576 FIT
+office_door_raw.png | TODAY · Editor (High), Office door | the Tour camera at z 18.5, lodBias 1 | label 290/938 data 288/636 FIT
+office_door_raw.png | FIXED · the same frame | every CRT, PC and keyboard at LOD0 | label 197/938 data 272/729 FIT
+office_door_raw.png | TODAY · Editor, CRT at 4 m | LOD1 from 3.4 m: no tube, flat keys | label 227/938 data 280/699 FIT
+office_door_raw.png | FIXED · Editor, CRT at 4 m | LOD0 held: the tube, the keys | label 222/938 data 232/704 FIT
+office_door_raw.png | TODAY · phone tier, CRT at 4 m | lodBias 1 on iPhone and iPad as well | label 262/938 data 288/664 FIT
+office_door_raw.png | FIXED · phone tier (Hold) | the same frame, LOD0 held | label 215/938 data 200/711 FIT
+f_00509.jpg | TODAY · Ultra, title 16.97 s | CRT and keyboard at 6.7 m, LOD1 x3 | label 249/938 data 272/677 FIT
+f_00509.jpg | FIXED · Ultra, the same frame | the Tour camera's own frame, x3 | label 255/938 data 248/671 FIT
+f_00559.jpg | TODAY · Ultra, title 18.63 s | open lateral file at 8 m, LOD1 x3 | label 249/938 data 264/677 FIT
+f_00559.jpg | FIXED · Ultra, the same frame | drawer, handles, folders at LOD0 | label 255/938 data 256/671 FIT
+office_back.png | TODAY · Ultra, Office from far end | pose camera: a switch's 0.5 s dither, frozen | label 300/938 data 352/626 FIT
+office_back.png | FIXED · the same pose | no switch, nothing to dissolve | label 186/938 data 240/740 FIT
+f_01394.jpg | TODAY · Ultra, Run room, 46.47 s | mop rack at 10 m before LOD0, x3 | label 292/938 data 256/634 FIT
+f_01394.jpg | FIXED · Ultra, the same frame | the mops and their shadow at LOD0 | label 255/938 data 264/671 FIT
+ALL LABELS FIT

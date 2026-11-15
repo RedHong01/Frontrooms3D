@@ -7,12 +7,15 @@ using UnityEngine;
 /// The title corridor passes through the room families the project has designed, each as a vignette at the stream's own
 /// module (FrontRoomsTitleVignettes), placed by a programme:
 ///   Today    every room a Level 0 replica (the title as it ships; the default until Red picks, so nothing changes).
-///   Tour     rooms 0-1 Level 0 (the logo and its relay-S, the T6 TV), then OFFICE, L0, RUN!, L0, WAITING, L0, POOL, L0, repeat:
-///            8 rooms, 83.5 s (6 rooms, 62.6 s with PoolStopsReady off).
+///   Tour     rooms 0-1 Level 0 (the logo and its relay-S), then OFFICE, L0, RUN! (two slots), L0, WAITING, L0, POOL, L0,
+///            COMPUTER, L0, FILES, L0, DOCK, L0, TRAINING, L0, repeat: 17 rooms, 177.4 s (15 rooms, 156.5 s with PoolStopsReady
+///            off). The first 94 s are the Tour as it was (the four stops Red picked on 11-04, the pool's place at room 9); the
+///            four rooms of scene 4 follow it (title families, 2026-11-13).
 ///   Drift    rooms 0-1 Level 0, then a seeded shuffle bag of the families with one or two Level 0 rooms between them; every
 ///            family once a bag, a family never within five rooms of itself (one copy in the bank is enough).
-///   Descent  rooms 0-1 Level 0, then OFFICE, RUN!, LOW, NIGHT POST, (CLUB), POOL, DARK POOL, then WAKE (a Level 0 room lit
-///            at once as its door opens), repeat.
+///   Descent  rooms 0-1 Level 0, then OFFICE, TRAINING, COMPUTER, FILES, RUN!, DOCK, LOW, NIGHT POST, (CLUB), POOL, DARK POOL,
+///            then WAKE (a Level 0 room lit at once as its door opens), repeat: down from the office floor through its back of
+///            house to the pool level.
 /// What stays as it is in every programme: RoomRule (title rooms keep Lobby, so the Hunter, the map, the legacy playable
 /// cycle and its tests see nothing new), the 12 m module and its door lines, the walnut pairs and their 0.9 s, the 1.15 m/s
 /// crawl, rooms 0 and 1, the TV, the logo clock, the handoff in place. New with a programme (never with Today):
@@ -36,11 +39,41 @@ using UnityEngine;
 ///     measured 4.0 flashes in its worst second, the waiting room's 3.0-3.5; StrikeCapped);
 ///   - the stream's raised rails go from its Level 0 rooms (the game's Level 0 walls have no base); the Office lays the game's
 ///     0.10 m base at the floor and Low has none (FrontRoomsTitleVignettes).
+/// The pool rooms to image 1's standard (STREAM-POOL, 2026-11-12; Documentation/TITLE_SEQUENCE.md, "The stream's pool room to
+/// image 1's standard"): a causeway between two deep basins with image 2's own lamps (FrontRoomsTitleVignettes.Pool.cs; the basins'
+/// edge guards keep the player on the decks after the handoff). Here: the wall boxes' bounces follow their boxes
+/// (SyncVignetteFollower), a lamp may carry its own lens drive, the wet niches are registered by name, the caustic nets come from a
+/// bounce each side, the pool's own lamps strike with no flick (PoolLampFlicks), and the glaze's probe sees the boxes' lights.
+/// The pool doors (zone doors Part B, live since 2026-11-12, FrontRoomsDoubleDoorKit.PoolDoorsLive): a Level 0 room entered
+/// through a pool door reveals with no strike flick, each lamp rising from dark at its own delay and rate (PoolDoorReveal; Red
+/// 2026-11-07 21:52:22 in this line's chat, research/double_doors/30_build.md section B16).
+/// stream_feedback (Red, 2026-11-12 18:18:31 in this line's chat, item 3: "since the Run room is a straight passage, make it twice
+/// as long along its length to stress its depth, as amends for having no width to either side"): the Run! room takes two slots.
+/// Its vignette is one 24 m corridor attached to the first slot (the head); the slot after it takes RunTail, a cover with no
+/// geometry of its own (its twelve L03 and rails put away, its walls in the Run's upper tone, its far door the Run's exit door),
+/// and the door between the two slots is a SEAM: its pair, frame, door wall pieces and reveals are put away and it counts as
+/// open for good (RoomSlot.seamOpen: no swing, no sound, no shut behind the camera, no dimming), so the head and the tail are
+/// one room for the camera, the culling, the lamps (the head's eight strips light both halves and strike one cell after
+/// another over 24 m) and the walk. The slots stay 12 m, every door line and RoomStartZ stay where they were, so the game's
+/// handoff maths and every other family are unchanged. The head and its tail attach together or not at all (the tail's cover
+/// is reserved when the head attaches, a tail without its head stays Level 0); the seam closes when the head leaves its slot.
+/// Title families (2026-11-13; Red in this line's chat at 00:06:36 and 00:06:52, verbatim in Documentation/TITLE_SEQUENCE.md
+/// "Four new rooms in the stream": the computer room first, then every room of scene 4 offered joins the stream): four rooms of
+/// scene 4 at the stream's module, each in its own file
+/// (FrontRoomsTitleVignettes.Computer / .Files / .Training / .Dock): SP3's computer room (the slot's L03, the Office's door look
+/// O-1), SP3's file mezzanine as its files floor (the slot's L03, the back-of-house pair B-2), SP3's training room flattened to
+/// the slot (its own L03 in a training room's layout, Level 0's walnut pair: SP3 is Level 0's field) and SP5's loading dock (its
+/// own strips, dock light and sodium heads with their own deal, DockLampDeal; B-2). They follow the pool in the Tour, take the
+/// office floor's and the back of house's places in Descent's way down, and join Drift's bag. Each keeps the stream's rules:
+/// the 12 m slot, its doors and their 0.9 s, the lamp logic, the lights off behind a shut door, the airlock handoff (the start
+/// door from a Level 0 room), the door culling and the no-pop hold (HoldDetail at attach).
 /// </summary>
 public sealed partial class FrontRoomsRoomStream
 {
-    /// <summary>The family a title room stands for. Level 0 is the slot's own room.</summary>
-    public enum TitleFamily : byte { Level0, Office, Run, Waiting, Pool, Low, Club, DarkPool }
+    /// <summary>The family a title room stands for. Level 0 is the slot's own room. Appended only, never renumbered (each
+    /// family's bank seed is 7919 x its number + 104729): Computer, Files, Training and Dock came with the title families
+    /// (2026-11-13).</summary>
+    public enum TitleFamily : byte { Level0, Office, Run, Waiting, Pool, Low, Club, DarkPool, RunTail, Computer, Files, Training, Dock }
 
     /// <summary>The title flows of the concept sheet (TF-1 Tour, TF-2 Drift, TF-3 Descent) and today's.</summary>
     public enum TitleProgramme : byte { Today, Tour, Drift, Descent }
@@ -50,7 +83,7 @@ public sealed partial class FrontRoomsRoomStream
     public static TitleProgramme Programme = TitleProgramme.Tour;   // Red's pick (title_stream_rooms, repack.sh)
 
     /// <summary>The pool stops (Pool, DarkPool) in the programmes. On since the pool look landed in main (2026-11-04 12:52-13:03:
-    /// pool_zone_look, pool_tile, pool_water); off skips them (Tour's loop is then 6 rooms).</summary>
+    /// pool_zone_look, pool_tile, pool_water); off skips them (Tour's loop is then 15 rooms).</summary>
     public static bool PoolStopsReady = true;
 
     /// <summary>Drift's seed; 0 draws a new one every launch (the film and the tests fix one).</summary>
@@ -71,13 +104,38 @@ public sealed partial class FrontRoomsRoomStream
     public const float TightShadowCone = 120f, TightShadowInner = 90f, TightShadowRange = 7f;
     public const int FamilyShadowLamps = 4;
 
-    /// <summary>The first sequence a programme may change (rooms 0 and 1 stay Level 0: the logo's door, the TV).</summary>
+    /// <summary>The first sequence a programme may change (rooms 0 and 1 stay Level 0: the logo's door; room 1 held the TV until
+    /// stream_feedback took it out, and stays Level 0 so the Tour starts where it always did).</summary>
     public const int FirstTitleFamilySequence = 2;
 
-    static readonly TitleFamily[] TourWithPool = { TitleFamily.Office, TitleFamily.Level0, TitleFamily.Run, TitleFamily.Level0, TitleFamily.Waiting, TitleFamily.Level0, TitleFamily.Pool, TitleFamily.Level0 };
-    static readonly TitleFamily[] TourDry = { TitleFamily.Office, TitleFamily.Level0, TitleFamily.Run, TitleFamily.Level0, TitleFamily.Waiting, TitleFamily.Level0 };
-    static readonly TitleFamily[] DescentOrder = { TitleFamily.Office, TitleFamily.Run, TitleFamily.Low, TitleFamily.Waiting, TitleFamily.Club, TitleFamily.Pool, TitleFamily.DarkPool };
-    static readonly TitleFamily[] DriftBag = { TitleFamily.Office, TitleFamily.Run, TitleFamily.Waiting, TitleFamily.Pool, TitleFamily.Low, TitleFamily.Club };
+    // stream_feedback: RunTail always follows Run (the Run! room's second slot).
+    // Title families (2026-11-13): the Tour keeps its first loop as it was (OFFICE, RUN!, WAITING, POOL: Red's four stops of
+    // 11-04, the pool at room 9) and goes on through scene 4's four rooms, the computer room first, a Level 0 room between every
+    // two families: the machine room and the files after the pool (front of house, then the records), the dock between the
+    // files and the training room (its block walls and sodium break the run of furnished Level 0 rooms), the training room
+    // last, so the loop comes back to the Office from an office floor's room. Descent goes down from the office floor (Office,
+    // its training room, its machine room, its records) through the back of house (Run!, the dock, the stock room) to the night
+    // post and the pool level.
+    static readonly TitleFamily[] TourWithPool =
+    {
+        TitleFamily.Office, TitleFamily.Level0, TitleFamily.Run, TitleFamily.RunTail, TitleFamily.Level0, TitleFamily.Waiting, TitleFamily.Level0, TitleFamily.Pool, TitleFamily.Level0,
+        TitleFamily.Computer, TitleFamily.Level0, TitleFamily.Files, TitleFamily.Level0, TitleFamily.Dock, TitleFamily.Level0, TitleFamily.Training, TitleFamily.Level0,
+    };
+    static readonly TitleFamily[] TourDry =
+    {
+        TitleFamily.Office, TitleFamily.Level0, TitleFamily.Run, TitleFamily.RunTail, TitleFamily.Level0, TitleFamily.Waiting, TitleFamily.Level0,
+        TitleFamily.Computer, TitleFamily.Level0, TitleFamily.Files, TitleFamily.Level0, TitleFamily.Dock, TitleFamily.Level0, TitleFamily.Training, TitleFamily.Level0,
+    };
+    static readonly TitleFamily[] DescentOrder =
+    {
+        TitleFamily.Office, TitleFamily.Training, TitleFamily.Computer, TitleFamily.Files, TitleFamily.Run, TitleFamily.RunTail, TitleFamily.Dock, TitleFamily.Low,
+        TitleFamily.Waiting, TitleFamily.Club, TitleFamily.Pool, TitleFamily.DarkPool,
+    };
+    static readonly TitleFamily[] DriftBag =
+    {
+        TitleFamily.Office, TitleFamily.Run, TitleFamily.Waiting, TitleFamily.Pool, TitleFamily.Low, TitleFamily.Club,
+        TitleFamily.Computer, TitleFamily.Files, TitleFamily.Training, TitleFamily.Dock,
+    };
     const int DriftLength = 512;
     const int FamilyMinGap = 5;
 
@@ -110,6 +168,30 @@ public sealed partial class FrontRoomsRoomStream
     public static bool StrikeCapped(TitleFamily family) =>
         family == TitleFamily.Pool || family == TitleFamily.DarkPool || family == TitleFamily.Waiting;
 
+    /// <summary>The flicks a lamp strikes with in a Level 0 room entered through a live pool door (PoolDoorReveal): none.</summary>
+    public const int PoolDoorRevealFlicks = 0;
+
+    /// <summary>True for a title room whose lamps reveal with no strike flick: a Level 0 room entered through a door that wears the
+    /// pool's look (FrontRoomsDoubleDoorKit.PoolDoorsLive): the Tour's room 9 past door 8, a Drift Level 0 room past a pool room,
+    /// Descent's WAKE (lit at once in any case) and an airlock room turned Level 0 behind a pool door at the handoff. Red,
+    /// 2026-11-07 21:52:22 in this line's chat ("all as recommended" on the pool doors PD-A): the pool doors go live only after
+    /// room 9's strike flicker is removed and door 8 re-measures under 3.0. PD-A's white leaves, at arm's length as the camera
+    /// walks between them, carry every flick of the room past them: with room 9 striking as the other Level 0 rooms do, the Tour's
+    /// walk through door 8 read 3.0 flashes in its worst second on Build B's frames by Tools/lookdev/flash_check.py's screen rule
+    /// (Red's rule A of 2026-11-12: a quarter of the whole screen), 1.0 with one flick a lamp and 0.0 with none
+    /// (research/double_doors/30_build.md sections B13.4 and B16; research/stairwell/80_stairwell_a_production.md 6.22 row 23).
+    /// Each lamp keeps its own delay (0.4-2.2 s), rise (0.45-1.6 s) and dead or failing roll; only the strike's flicks go. The pool
+    /// rooms keep StrikeCapped (one flick a lamp) and every other room strikes as before. The entrance door is the far door of the
+    /// room before, as dressed (DressSlotDoor, PrepareTitleHandoff): it is dressed before this room's lamps are dealt
+    /// (AssignTitleFamily, then ResetRoomLights, slot by slot in sequence order).</summary>
+    bool PoolDoorReveal(RoomSlot room)
+    {
+        if (!TitleRoomsOn || !FrontRoomsDoubleDoorKit.PoolDoorsLive || FrontRoomsDoubleDoorKit.Today) return false;
+        if (room == null || room.family != TitleFamily.Level0) return false;
+        var entrance = FindSequence(room.sequence - 1);
+        return entrance != null && entrance.doorZone == FrontRoomsDoubleDoorKit.Zone.Pool;
+    }
+
     /// <summary>The last bank build, family by family (tools: the start-up cost).</summary>
     public string TitleBuildReport => lastBuildReport;
 
@@ -120,11 +202,13 @@ public sealed partial class FrontRoomsRoomStream
     /// <summary>Drift's seed in use (0 for other programmes).</summary>
     public int ActiveDriftSeed => programme == TitleProgramme.Drift ? driftSeedUsed : 0;
 
-    /// <summary>The family of any sequence, loaded or not.</summary>
+    /// <summary>The family of any sequence, loaded or not. The Run! room's second slot answers Run (stream_feedback: RunTail is
+    /// the stream's own bookkeeping; HUD, reflection and footsteps read one Run room).</summary>
     public TitleFamily FamilyAt(int sequence)
     {
         var room = initialized ? FindSequence(sequence) : null;
-        return room != null ? room.family : FamilyForSequence(sequence);
+        var family = room != null ? room.family : FamilyForSequence(sequence);
+        return family == TitleFamily.RunTail ? TitleFamily.Run : family;
     }
 
     /// <summary>Raised when a title room's door has finished opening and the room is connected (its lamps cue), with its
@@ -144,15 +228,19 @@ public sealed partial class FrontRoomsRoomStream
         return room == null ? FrontRoomsLook.ReflectionZone.Level0 : ReflectionZoneOf(room);
     }
 
-    /// <summary>True where a title pool room's ankle water stands over world <paramref name="position"/> (between the dry sills,
-    /// inside the side walls): footsteps and wading (contract sound.md; the map's WaterAt knows nothing of the stream).</summary>
+    /// <summary>True where a title pool room's water stands over world <paramref name="position"/> (over one of its basins:
+    /// FrontRoomsTitleVignette.keepOut): footsteps and wading (contract sound.md; the map's WaterAt knows nothing of the stream).
+    /// STREAM-POOL (2026-11-12): the basins are deep and fenced by their edge guards, so a player's feet are always dry.</summary>
     public bool InTitleWater(Vector3 position)
     {
         var room = initialized ? FindSequence(SequenceAtZ(position.z)) : null;
         if (room?.vignette == null || (room.family != TitleFamily.Pool && room.family != TitleFamily.DarkPool)) return false;
-        var local = position.z - room.startZ;
-        return local > FrontRoomsTitleVignettes.PoolSill && local < RoomLength - FrontRoomsTitleVignettes.PoolSill
-            && Mathf.Abs(position.x - centerX) < FrontRoomsTitleVignettes.SideFace;
+        var local = new Vector2(position.x - centerX, position.z - room.startZ);
+        var basins = room.vignette.keepOut;
+        if (basins == null) return false;
+        for (var i = 0; i < basins.Length; i++)
+            if (basins[i].Contains(local)) return true;
+        return false;
     }
 
     /// <summary>How many family vignettes this stream built (tools).</summary>
@@ -187,6 +275,16 @@ public sealed partial class FrontRoomsRoomStream
                 if (shadowedOnly && light.shadows == LightShadows.None) continue;
                 n++;
             }
+            // STREAM-POOL: a family lamp's second Light (the pool boxes' bounces) counts too
+            var follow = room.vignette?.follow;
+            if (follow != null)
+                for (var k = 0; k < follow.Length; k++)
+                {
+                    var light = follow[k];
+                    if (light == null || !light.enabled || !light.gameObject.activeInHierarchy) continue;
+                    if (shadowedOnly && light.shadows == LightShadows.None) continue;
+                    n++;
+                }
         }
         return n;
     }
@@ -243,7 +341,12 @@ public sealed partial class FrontRoomsRoomStream
 
     TitleFamily[] WantedFamilies(bool preview)
     {
-        if (preview) return new[] { TitleFamily.Office, TitleFamily.Run, TitleFamily.Waiting, TitleFamily.Pool, TitleFamily.Low, TitleFamily.DarkPool };
+        if (preview)
+            return new[]
+            {
+                TitleFamily.Office, TitleFamily.Run, TitleFamily.RunTail, TitleFamily.Waiting, TitleFamily.Pool, TitleFamily.Low, TitleFamily.DarkPool,
+                TitleFamily.Computer, TitleFamily.Files, TitleFamily.Training, TitleFamily.Dock,
+            };
         var list = new System.Collections.Generic.List<TitleFamily>(8);
         TitleFamily[] source;
         switch (programme)
@@ -258,13 +361,15 @@ public sealed partial class FrontRoomsRoomStream
             if (f == TitleFamily.Level0 || list.Contains(f) || !FamilyAllowed(f)) continue;
             list.Add(f);
         }
+        // stream_feedback: the Run! room's second slot is built with it (Drift's bag names Run only).
+        if (list.Contains(TitleFamily.Run) && !list.Contains(TitleFamily.RunTail)) list.Add(TitleFamily.RunTail);
         return list.ToArray();
     }
 
     static bool FamilyAllowed(TitleFamily family)
     {
         if ((family == TitleFamily.Pool || family == TitleFamily.DarkPool || family == TitleFamily.Club) && !PoolStopsReady) return false;
-        return FrontRoomsTitleVignettes.Available(family);
+        return FrontRoomsTitleVignettes.Available(family == TitleFamily.RunTail ? TitleFamily.Run : family);
     }
 
     bool Built(TitleFamily family) => family == TitleFamily.Level0 || (vignettes != null && vignettes[(int)family] != null);
@@ -304,10 +409,18 @@ public sealed partial class FrontRoomsRoomStream
                 // only copy could still stand in a room of the pool.
                 if (!first) at += 1 + rng.Next(2);
                 while (at - last[(int)family] < FamilyMinGap) at++;
-                if (at >= DriftLength) break;
+                // stream_feedback: the Run! room takes two slots, its tail right after it (never cut by the end of the run).
+                var two = family == TitleFamily.Run && Built(TitleFamily.RunTail);
+                if (at >= DriftLength || (two && at + 1 >= DriftLength)) break;
                 seq[at] = family;
                 last[(int)family] = at;
                 at++;
+                if (two)
+                {
+                    seq[at] = TitleFamily.RunTail;
+                    last[(int)TitleFamily.RunTail] = at;
+                    at++;
+                }
                 first = false;
             }
         }
@@ -385,6 +498,17 @@ public sealed partial class FrontRoomsRoomStream
         room.wakeLit = WakeAt(sequence);
         var family = FamilyForSequence(sequence);
         var v = family == TitleFamily.Level0 ? null : vignettes[(int)family];
+        // stream_feedback: the Run! room's two slots attach together. The head only with its tail's cover free (it is reserved
+        // for the next sequence here); the tail only behind its own head, whose seam is open (else it stays Level 0).
+        var tailCover = vignettes != null ? vignettes[(int)TitleFamily.RunTail] : null;
+        if (family == TitleFamily.Run && (tailCover == null || tailCover.inSequence >= 0)) v = null;
+        if (family == TitleFamily.RunTail)
+        {
+            var head = FindSequence(sequence - 1);
+            var reserved = v != null && v.inSequence == sequence;
+            if (v == null || head == null || head.family != TitleFamily.Run || !head.seamOpen || !(reserved || v.inSequence < 0)) v = null;
+            else v.inSequence = -1;
+        }
         // A Level 0 room, or its family's one copy is still in a room of the pool (FamilyMinGap keeps that from happening): the
         // slot stays Level 0, its shell as a Level 0 room's (title_renovation: no raised rails).
         if (v == null || v.inSequence >= 0)
@@ -394,7 +518,84 @@ public sealed partial class FrontRoomsRoomStream
             return;
         }
         AttachVignette(room, v, sequence);
+        if (family == TitleFamily.Run)
+        {
+            tailCover.inSequence = sequence + 1;
+            OpenSeam(room);
+        }
         DressSlotDoor(room);
+    }
+
+    // ------------------------------------------------------------------------------------------------- the Run! room's seam
+    /// <summary>stream_feedback: the far door of the Run! room's head becomes a seam. Its pair (frame, pivots, leaves, lites), the
+    /// door wall's returns and header and the six reveals are put away, and it counts as open for good (doorOpen, progress 0: the
+    /// leaves stay at rest, so FrontRoomsDoorSound never hears a swing). Nothing else of the door changes, so CloseSeam gives back
+    /// exactly the door it took. The slot past it (the tail) has its rear seal down whenever it stands there (TailSeal).</summary>
+    void OpenSeam(RoomSlot room)
+    {
+        if (room == null || room.seamOpen) return;
+        if (room.seamParts == null) room.seamParts = CollectSeamParts(room);
+        for (var i = 0; i < room.seamParts.Length; i++)
+            if (room.seamParts[i] != null) room.seamParts[i].SetActive(false);
+        room.seamOpen = true;
+        room.doorOpen = true;
+        room.doorOpening = false;
+        room.doorClosing = false;
+        room.doorProgress = 0f;
+        room.doorSoundPlayed = true;
+        if (room.doorAudio != null) room.doorAudio.Stop();
+        TailSeal(FindSequence(room.sequence + 1));
+    }
+
+    /// <summary>The head leaves its slot (ReleaseVignette, before the slot recycles or turns Level 0 at the handoff): its far door is
+    /// a door again, shut, as MaintainPool leaves every recycled door.</summary>
+    void CloseSeam(RoomSlot room)
+    {
+        if (room == null || !room.seamOpen) return;
+        room.seamOpen = false;
+        room.doorOpen = false;
+        room.doorOpening = false;
+        room.doorClosing = false;
+        room.doorProgress = 0f;
+        room.doorSoundPlayed = false;
+        if (room.seamParts != null)
+            for (var i = 0; i < room.seamParts.Length; i++)
+                if (room.seamParts[i] != null) room.seamParts[i].SetActive(true);
+        ApplyDoorPose(room);
+    }
+
+    /// <summary>A Run! tail behind an open seam keeps its rear seal down (the seal stands across the corridor 0.24 m into the slot).
+    /// MaintainPool raises a recycled slot's seal after AssignTitleFamily, so it calls this again then.</summary>
+    void TailSeal(RoomSlot tail)
+    {
+        if (tail == null || tail.rearSeal == null || tail.family != TitleFamily.RunTail) return;
+        var head = FindSequence(tail.sequence - 1);
+        if (head != null && head.seamOpen && tail.rearSeal.activeSelf) tail.rearSeal.SetActive(false);
+    }
+
+    /// <summary>The far door's own objects (BuildDoor's names; the pair's frame and both pivots).</summary>
+    GameObject[] CollectSeamParts(RoomSlot room)
+    {
+        var list = new System.Collections.Generic.List<GameObject>(12);
+        var root = room.root != null ? room.root.transform : null;
+        if (root != null)
+        {
+            string[] names =
+            {
+                "door wall return left", "door wall return right", "door wall above",
+                "door reveal left", "door reveal right", "door reveal header",
+                "door reveal left / far side", "door reveal right / far side", "door reveal header / far side",
+            };
+            for (var i = 0; i < names.Length; i++)
+            {
+                var t = root.Find(names[i]);
+                if (t != null) list.Add(t.gameObject);
+            }
+        }
+        if (room.doorFrame != null && !list.Contains(room.doorFrame.gameObject)) list.Add(room.doorFrame.gameObject);
+        if (room.leftDoor != null && !list.Contains(room.leftDoor.gameObject)) list.Add(room.leftDoor.gameObject);
+        if (room.rightDoor != null && !list.Contains(room.rightDoor.gameObject)) list.Add(room.rightDoor.gameObject);
+        return list.ToArray();
     }
 
     void AttachVignette(RoomSlot room, FrontRoomsTitleVignette v, int sequence)
@@ -417,6 +618,15 @@ public sealed partial class FrontRoomsRoomStream
     {
         var v = room?.vignette;
         if (v == null) return;
+        // stream_feedback: a Run! head that leaves closes its seam and gives back its tail's reservation if the tail never came.
+        // v.inSequence is the sequence it stood in (MaintainPool has already given the slot its next one).
+        if (v.family == TitleFamily.Run && room.seamOpen)
+        {
+            CloseSeam(room);
+            var tailCover = vignettes != null ? vignettes[(int)TitleFamily.RunTail] : null;
+            var tail = FindSequence(v.inSequence + 1);
+            if (tailCover != null && tailCover.inSequence == v.inSequence + 1 && (tail == null || tail.vignette != tailCover)) tailCover.inSequence = -1;
+        }
         // title_renovation: the glaze leaves with its slot (probe off, every anchor it set cleared), the caustic nets keep no lamp
         // of a slot they no longer stand in.
         if (v.glaze != null) v.glaze.Release();
@@ -526,12 +736,17 @@ public sealed partial class FrontRoomsRoomStream
         if (v?.seenOnly == null) return;
         for (var i = 0; i < v.seenOnly.Length; i++)
             if (v.seenOnly[i] != null && v.seenOnly[i].enabled != on) v.seenOnly[i].enabled = on;
-        if (v.family != TitleFamily.DarkPool || !Application.isPlaying || v.lights == null) return;
-        for (var i = 0; i < v.lights.Length; i++)
+        if (!Application.isPlaying || v.lights == null) return;
+        // STREAM-POOL: both pool rooms name their wet niches (P2-A in the basins' walls); a vignette that names none and is the dark
+        // pool registers every lamp, as before
+        var niches = v.niches != null && v.niches.Length > 0 ? v.niches : v.family == TitleFamily.DarkPool ? v.lights : null;
+        if (niches == null) return;
+        for (var i = 0; i < niches.Length; i++)
         {
-            var light = v.lights[i];
+            var light = niches[i];
             if (light == null) continue;
-            if (on) FrontRoomsWaterSubmerged.RegisterNiche(light, i < v.baseIntensity.Length ? v.baseIntensity[i] : light.intensity);
+            var k = Array.IndexOf(v.lights, light);
+            if (on) FrontRoomsWaterSubmerged.RegisterNiche(light, k >= 0 && k < v.baseIntensity.Length ? v.baseIntensity[k] : light.intensity);
             else FrontRoomsWaterSubmerged.UnregisterNiche(light);
         }
     }
@@ -561,24 +776,39 @@ public sealed partial class FrontRoomsRoomStream
         {
             var c = v.root.transform.TransformPoint(new Vector3(0f, FrontRoomsTitleVignettes.PoolWater, RoomLength * .5f));
             float sa = 0f, sb = 0f;
+            // STREAM-POOL: a pool's own lamps light the water through their bounces (P1-A's up-light lights the ceiling); with its
+            // basins either side of the causeway, the nets come from the best bounce on each side (one body, two sources)
+            var split = v.follow != null && v.follow.Length > 0;
             for (var i = 0; i < room.roomLights.Length; i++)
             {
-                var l = room.roomLights[i];
+                var follower = split && i < v.follow.Length ? v.follow[i] : null;
+                var l = split ? follower : room.roomLights[i];
                 if (l == null || (room.lampDead != null && i < room.lampDead.Length && room.lampDead[i])) continue;
-                var intensity = room.lightBaseIntensity != null && i < room.lightBaseIntensity.Length ? room.lightBaseIntensity[i] : l.intensity;
+                var intensity = follower != null ? (i < v.followBase.Length ? v.followBase[i] : l.intensity)
+                    : room.lightBaseIntensity != null && i < room.lightBaseIntensity.Length ? room.lightBaseIntensity[i] : l.intensity;
                 var d = l.transform.position - c;
                 if (d.y <= .1f) continue;
                 var r2 = d.sqrMagnitude;
                 if (r2 >= l.range * l.range) continue;
                 var score = intensity * Mathf.Max(l.color.maxColorComponent, .01f) * (d.y / Mathf.Sqrt(r2)) / Mathf.Max(r2, .25f);
+                if (split)
+                {
+                    // side A is -x, side B +x; on a tie the lamp nearer the room's middle (z) wins, then the first
+                    var left = l.transform.position.x < c.x;
+                    score -= Mathf.Abs(l.transform.position.z - c.z) * 1e-4f;
+                    if (left) { if (a == null || score > sa) { a = l; sa = score; } }
+                    else if (b == null || score > sb) { b = l; sb = score; }
+                    continue;
+                }
                 if (score > sa) { b = a; sb = sa; a = l; sa = score; }
                 else if (score > sb) { b = l; sb = score; }
             }
         }
-        if (water.causticSourceA == a && water.causticSourceB == b && water.causticSourceRadius == TitleCausticRadius) return;
+        var radius = v.causticRadius > 0f ? v.causticRadius : TitleCausticRadius;
+        if (water.causticSourceA == a && water.causticSourceB == b && water.causticSourceRadius == radius) return;
         water.causticSourceA = a;
         water.causticSourceB = b;
-        water.causticSourceRadius = TitleCausticRadius;
+        water.causticSourceRadius = radius;
         if (water.isActiveAndEnabled) water.RefreshSubmerged();
     }
 
@@ -645,7 +875,11 @@ public sealed partial class FrontRoomsRoomStream
     {
         var v = room.vignette;
         var lit = enabled ? level : 0f;
-        var emission = v.lensColor * Mathf.Lerp(.02f, v.lensPeak, lit);
+        // STREAM-POOL: a lamp may carry its own lens colour and peak (the pool's niches beside its wall boxes)
+        var lensColor = v.lensColors != null && fixtureIndex < v.lensColors.Length ? v.lensColors[fixtureIndex] : v.lensColor;
+        var lensPeak = v.lensPeaks != null && fixtureIndex < v.lensPeaks.Length && v.lensPeaks[fixtureIndex] > 0f ? v.lensPeaks[fixtureIndex] : v.lensPeak;
+        var emission = lensColor * Mathf.Lerp(.02f, lensPeak, lit);
+        SyncVignetteFollower(room, fixtureIndex);
         if (room.lightDiffusers != null && fixtureIndex < room.lightDiffusers.Length && room.lightDiffusers[fixtureIndex] != null)
         {
             var renderer = room.lightDiffusers[fixtureIndex];
@@ -673,15 +907,75 @@ public sealed partial class FrontRoomsRoomStream
         }
     }
 
+    /// <summary>STREAM-POOL (2026-11-12): a family lamp's second Light (FrontRoomsTitleVignette.follow: P1-A's bounce from its lit
+    /// ceiling) takes its lamp's state and level as the lamp's own Light has them now (its level, the stream's diffuse scale, the
+    /// room's door-culling fade; off while the room is dimmed or the lamp dead): set with the lamp (ApplyVignetteLampVisual) and
+    /// again every tick (TickTitlePools: the fades and DimRoom move the lamp's Light without its visual).</summary>
+    void SyncVignetteFollower(RoomSlot room, int fixtureIndex)
+    {
+        var v = room?.vignette;
+        if (v?.follow == null || fixtureIndex < 0 || fixtureIndex >= v.follow.Length) return;
+        var f = v.follow[fixtureIndex];
+        if (f == null) return;
+        var lamp = room.roomLights != null && fixtureIndex < room.roomLights.Length ? room.roomLights[fixtureIndex] : null;
+        var b = room.lightBaseIntensity != null && fixtureIndex < room.lightBaseIntensity.Length ? room.lightBaseIntensity[fixtureIndex] : 0f;
+        var on = lamp != null && lamp.enabled && b > 0f && !room.lightsDimmed;
+        var intensity = on && fixtureIndex < v.followBase.Length ? v.followBase[fixtureIndex] * lamp.intensity / b : 0f;
+        if (f.enabled != on) f.enabled = on;
+        f.intensity = intensity;
+    }
+
+    void SyncVignetteFollowers(RoomSlot room)
+    {
+        var v = room?.vignette;
+        if (v?.follow == null) return;
+        for (var i = 0; i < v.follow.Length; i++) SyncVignetteFollower(room, i);
+    }
+
+    /// <summary>The flicks a pool room's own lamp strikes with (STREAM-POOL): none. P1-A is a metal-halide lamp (it comes up
+    /// over its warm-up, never with a flick) and P2-A an incandescent one (filament lag only).</summary>
+    public const int PoolLampFlicks = 0;
+
     /// <summary>The family's lamp odds and, for Run!, the RESET re-strike as the reveal: from the entrance toward the far door,
     /// one cell every 0.15 s from 0.45 s, one flick, then a rise from 0.35 over 0.4 s (FrontRoomsRunRig's resetRiseStart,
     /// resetCellSeconds, resetRise; Red: "一个一个灯光熄灭，一个一个灯光在亮").
     /// title_renovation: in the pool rooms and the waiting room each lamp strikes with at most CappedStrikeFlicks flick (its own
-    /// delay, period and rise unchanged): StrikeCapped says why (photosafety, rule 11's limit of 3 flashes in any second).</summary>
-    static void ConfigureVignetteLamps(RoomSlot room)
+    /// delay, period and rise unchanged): StrikeCapped says why (photosafety, rule 11's limit of 3 flashes in any second).
+    /// The pool doors (2026-11-12): a Level 0 room entered through a live pool door strikes with no flick at all (PoolDoorReveal);
+    /// its delays, rises, dead and failing lamps stay as dealt.
+    /// STREAM-POOL (2026-11-12): a pool room with lamps of its own (P1-A wall boxes, P2-A niches) strikes with none either
+    /// (PoolLampFlicks), nothing sways (no fluorescent ballast), and its wet niches are never dealt dead (incandescent lamps on the
+    /// pool's own branch: a dead niche is not the pristine pool level's ageing); its boxes keep their dealt dead roll (a dark bay).</summary>
+    void ConfigureVignetteLamps(RoomSlot room)
     {
+        if (PoolDoorReveal(room))
+        {
+            if (room.lampFlickerCount != null)
+                for (var lamp = 0; lamp < room.lampFlickerCount.Length; lamp++) room.lampFlickerCount[lamp] = PoolDoorRevealFlicks;
+            return;
+        }
         var v = room.vignette;
         if (v == null) return;
+        if (v.ownLamps && (v.family == TitleFamily.Pool || v.family == TitleFamily.DarkPool) && room.lampFlickerCount != null)
+        {
+            var own = Mathf.Min(v.Count, room.lampFlickerCount.Length);
+            for (var lamp = 0; lamp < own; lamp++)
+            {
+                room.lampFlickerCount[lamp] = PoolLampFlicks;
+                room.lampUnstable[lamp] = false;
+                if (v.niches != null && Array.IndexOf(v.niches, v.lights[lamp]) >= 0) room.lampDead[lamp] = false;
+            }
+            return;
+        }
+        // Title families (2026-11-13): the dock deals its own lamps on top of the stream's (FrontRoomsTitleVignettes.DockLampDeal:
+        // its strips strike with at most one flick, the dock light's PAR comes up on its filament, the sodium heads outside are
+        // burning when the door shows them, never dealt dead); the other three new rooms keep the stream's deal (their reveals read
+        // 0.0 under rule A uncapped).
+        if (v.family == TitleFamily.Dock)
+        {
+            FrontRoomsTitleVignettes.DockLampDeal(v, room.lampFlickerCount, room.lampDelay, room.lampRevealSeconds, room.lampDead, room.lampUnstable);
+            return;
+        }
         if (StrikeCapped(v.family))
         {
             if (room.lampFlickerCount != null)
@@ -713,6 +1007,7 @@ public sealed partial class FrontRoomsRoomStream
         if (room.roomLights != null)
             for (var i = 0; i < room.roomLights.Length; i++)
                 if (room.roomLights[i] != null) room.roomLights[i].enabled = false;
+        SyncVignetteFollowers(room);
         SetSeenOnly(room.vignette, false);
     }
 
@@ -727,6 +1022,7 @@ public sealed partial class FrontRoomsRoomStream
             if (light == null || room.lightOutputEnabled == null || i >= room.lightOutputEnabled.Length) continue;
             light.enabled = room.lightOutputEnabled[i];
         }
+        SyncVignetteFollowers(room);
     }
 
     /// <summary>A door finished opening and connected <paramref name="next"/>: its lamps cue (WAKE: lit at once) and what costs only
@@ -739,7 +1035,16 @@ public sealed partial class FrontRoomsRoomStream
         // title_renovation: the pool's caustic nets from this slot's lamps, before its water registers.
         SetTitleCaustics(next, next.vignette);
         SetSeenOnly(next.vignette, true);
+        // stream_feedback: the Run! room's tail is part of the room it continues: it connects with its head (its rear seal down,
+        // nothing of its own to cue: the head's strips light it) and raises no TitleRoomConnected of its own.
+        if (next.family == TitleFamily.RunTail) return;
         TitleRoomConnected?.Invoke(next.sequence, next.family, new Vector3(centerX, RoomHeight * .42f, next.startZ));
+        if (!next.seamOpen) return;
+        var tail = FindSequence(next.sequence + 1);
+        if (tail == null || tail.connected) return;
+        tail.connected = true;
+        if (tail.rearSeal != null) tail.rearSeal.SetActive(false);
+        ConnectTitleRoom(tail);
     }
 
     // ------------------------------------------------------------------------------------------------- the handoff (airlock)
@@ -794,15 +1099,22 @@ public sealed partial class FrontRoomsRoomStream
     // in the shipped programmes (FamilyForSequence is fixed in advance and FamilyMinGap 5 = MaxRooms 5), and a door in view is
     // never re-dressed.
 
-    /// <summary>The door look of a title family (Club and the dark pool are the pool's: Part B).</summary>
+    /// <summary>The door look of a title family (Club and the dark pool are the pool's: Part B). Title families (2026-11-13): the
+    /// computer room wears the Office's O-1 (an office floor's machine room; B-2's louvre would vent a halon room), the file
+    /// mezzanine and the dock the back of house's B-2, the training room none (Level 0's walnut pair: SP3 is Level 0's field, and
+    /// Red's 2026-11-05 19:35:21 keeps Level 0's doors).</summary>
     public static FrontRoomsDoubleDoorKit.Zone DoorZoneOf(TitleFamily family)
     {
         switch (family)
         {
-            case TitleFamily.Office: return FrontRoomsDoubleDoorKit.Zone.Office;
+            case TitleFamily.Office:
+            case TitleFamily.Computer: return FrontRoomsDoubleDoorKit.Zone.Office;
             case TitleFamily.Waiting: return FrontRoomsDoubleDoorKit.Zone.NightPost;
-            case TitleFamily.Low: return FrontRoomsDoubleDoorKit.Zone.BackOfHouse;
-            case TitleFamily.Run: return FrontRoomsDoubleDoorKit.Zone.Run;
+            case TitleFamily.Low:
+            case TitleFamily.Files:
+            case TitleFamily.Dock: return FrontRoomsDoubleDoorKit.Zone.BackOfHouse;
+            case TitleFamily.Run:
+            case TitleFamily.RunTail: return FrontRoomsDoubleDoorKit.Zone.Run;
             case TitleFamily.Pool:
             case TitleFamily.DarkPool:
             case TitleFamily.Club: return FrontRoomsDoubleDoorKit.Zone.Pool;
@@ -886,6 +1198,8 @@ public sealed partial class FrontRoomsRoomStream
             var room = pool[i];
             var v = room?.vignette;
             if (v == null || (v.family != TitleFamily.Pool && v.family != TitleFamily.DarkPool)) continue;
+            // STREAM-POOL: the wall boxes' bounces follow their boxes through the door-culling fades and the dimming
+            SyncVignetteFollowers(room);
             var water = TitleWater(v);
             if (water != null && water.isActiveAndEnabled) waterOn = true;
             var g = v.glaze;
@@ -908,7 +1222,29 @@ public sealed partial class FrontRoomsRoomStream
         titleDoorRoots[3] = previous?.leftDoor;
         titleDoorRoots[4] = previous?.rightDoor;
         titleDoorRoots[5] = previous?.doorFrame;
-        var ok = g.Capture(room.root.transform, room.lightDiffusers, room.roomLights, room.lampDead, room.lightBaseIntensity, titleDoorRoots, streamCamera);
+        bool ok;
+        var v = room.vignette;
+        if (v != null && v.ownLamps && v.follow != null && v.follow.Length > 0 && room.roomLights != null)
+        {
+            // STREAM-POOL: a pool with its own lamps (P1-A, P2-A): the probe's faces see the boxes' up-lights and their bounces at their
+            // steady output (the up-light lights the ceiling the glaze holds, the bounce the room), and no lens copy (P1-A's glass is
+            // seen only from above; the niches stand under the water, out of a probe that leaves the water out)
+            var n = room.roomLights.Length;
+            var lights = new Light[n * 2];
+            var dead = new bool[n * 2];
+            var steady = new float[n * 2];
+            for (var i = 0; i < n; i++)
+            {
+                lights[i] = room.roomLights[i];
+                lights[n + i] = i < v.follow.Length ? v.follow[i] : null;
+                var d = room.lampDead != null && i < room.lampDead.Length && room.lampDead[i];
+                dead[i] = dead[n + i] = d;
+                steady[i] = room.lightBaseIntensity != null && i < room.lightBaseIntensity.Length ? room.lightBaseIntensity[i] : 0f;
+                steady[n + i] = i < v.followBase.Length ? v.followBase[i] : 0f;
+            }
+            ok = g.Capture(room.root.transform, null, lights, dead, steady, titleDoorRoots, streamCamera);
+        }
+        else ok = g.Capture(room.root.transform, room.lightDiffusers, room.roomLights, room.lampDead, room.lightBaseIntensity, titleDoorRoots, streamCamera);
         for (var i = 0; i < titleDoorRoots.Length; i++) titleDoorRoots[i] = null;
         if (ok && Debug.isDebugBuild)
             Debug.Log("[FrontRooms3D] title pool glaze: R" + room.sequence + " probe capture " + g.Captures + " (" + g.ProxyCount + " lamp copies at gain "
@@ -999,7 +1335,8 @@ public sealed partial class FrontRoomsRoomStream
         for (var f = 1; f < vignettes.Length; f++)
         {
             var v = vignettes[f];
-            if (v == null) continue;
+            // stream_feedback: the tail's cover stands in the slot after the Run! room (below), never on its own.
+            if (v == null || (TitleFamily)f == TitleFamily.RunTail) continue;
             var room = new RoomSlot { sequence = index, rule = RoomRule.Lobby, startZ = index * RoomLength };
             room.endZ = room.startZ + RoomLength;
             room.root = new GameObject("Title room " + index + " / " + (TitleFamily)f);
@@ -1017,6 +1354,30 @@ public sealed partial class FrontRoomsRoomStream
             room.doorProgress = 1f;
             ApplyDoorPose(room);
             ActivateRoomLightImmediately(room);
+            index++;
+            if ((TitleFamily)f != TitleFamily.Run) continue;
+            // The Run! room's 24 m corridor runs on through the next slot: its seam and the tail's cover there.
+            var cover = vignettes[(int)TitleFamily.RunTail];
+            if (cover == null) continue;
+            var tail = new RoomSlot { sequence = index, rule = RoomRule.Lobby, startZ = index * RoomLength };
+            tail.endZ = tail.startZ + RoomLength;
+            tail.root = new GameObject("Title room " + index + " / " + TitleFamily.RunTail);
+            tail.root.transform.SetParent(transform, false);
+            tail.root.transform.localPosition = new Vector3(0f, 0f, tail.startZ);
+            BuildRoom(tail, index);
+            room.seamParts = CollectSeamParts(room);
+            for (var i = 0; i < room.seamParts.Length; i++)
+                if (room.seamParts[i] != null) room.seamParts[i].SetActive(false);
+            room.seamOpen = true;
+            AttachVignette(tail, cover, index);
+            FrontRoomsDoubleDoorKit.Dress(tail.door, DoorZoneOf(TitleFamily.RunTail), -1);
+            tail.doorZone = tail.door.Zone;
+            tail.doorFamilySide = tail.door.FamilySide;
+            if (tail.rearSeal != null) tail.rearSeal.SetActive(false);
+            ResetRoomLights(tail);
+            RefreshRoomMaterials(tail);
+            tail.doorProgress = 1f;
+            ApplyDoorPose(tail);
             index++;
         }
     }

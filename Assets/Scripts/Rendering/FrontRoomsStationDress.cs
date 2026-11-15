@@ -109,6 +109,17 @@ public sealed class FrontRoomsStationDress : MonoBehaviour
         FrontRooms3DGame.FloorChanged += OnFloorChanged;
     }
 
+    // Lost help D (the level design line, 2026-11-12): the floor's goal planned again mid-floor moves the station; its set, picture and dress
+    // follow as on a floor change (Attach tears down a dress whose set is no longer map.Station and dresses the new one).
+    // Bound after SubsystemRegistration because FrontRooms3DGame.ResetLostHelpStatics clears GoalReplanned there, and the
+    // order of methods inside one load type is not fixed.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
+    static void HookReplan()
+    {
+        FrontRooms3DGame.GoalReplanned -= OnFloorChanged;
+        FrontRooms3DGame.GoalReplanned += OnFloorChanged;
+    }
+
     static void OnRunStarted(FrontRoomsMapWorld map, FrontRoomsMapHunter relay) => Attach(map, 1);
     // BS5: ChangeFloor raises it after the floor's SetStation (BS2) and Begin: the new floor's set is map.Station, or none.
     static void OnFloorChanged(FrontRoomsMapWorld map, FrontRoomsMapHunter relay, int floor) => Attach(map, floor);
@@ -272,6 +283,10 @@ public sealed class FrontRoomsStationDress : MonoBehaviour
         for (var hand = -1; hand <= 1; hand += 2)
             FrontRoomsDoubleDoorKit.PlaceLeaf(frame, pair.Pivot(hand), pair.Carrier(hand), pair.HingeBody(hand), hand, 1);
         FrontRoomsDoubleDoorKit.SetStationFace(pair, true);
+        // stream_feedback (Red 2026-11-12 18:46:29: any door that does not open by default rattles like the keyless basement door):
+        // tried from the room (E, the touch USE, the body) the static entrance is a locked door (FrontRoomsLockedDoor: a box per
+        // leaf before the map's wall, which keeps the collision; it stands only while the entrance does).
+        for (var hand = -1; hand <= 1; hand += 2) FrontRoomsLockedDoor.AttachPairLeaf(pair.Carrier(hand), hand, "static entrance");
         foreach (var r in door.GetComponentsInChildren<Renderer>(true))
         {
             own.Add(r);

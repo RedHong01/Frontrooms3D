@@ -50,6 +50,9 @@ Budget pass (2026-10-02, §5.3: 2,500 / 1,000 tris, <= 4 slots):
 import math
 
 NAME = "Kit_Copier"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 rebuilt.
+LOD_LEVELS = {1: "q"}
 LOD1 = 0.42
 
 BEIGE = "Prop_PlasticBeige"

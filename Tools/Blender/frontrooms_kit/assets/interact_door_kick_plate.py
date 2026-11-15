@@ -18,6 +18,9 @@ import interact_door_plate_common as pc
 import interact_lock_common as lc
 
 NAME = "Kit_DoorKickPlate"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 as before from 6.1 m (was 2.5: the screws; phones start at LOD1 as before)
+LOD_LEVELS = {1: "keep", 2: "keep"}
+LOD_MOVE = (6.1, 10.0, 50.0)
 VARIANTS = {"Kit_DoorKickPlate_B": {pc.KICK: pc.KICK_B}}
 SMOOTH_ANGLE = 35.0
 LEAF = (2.4 - 3 * 0.003) * 0.5        # FrontRoomsDoubleDoorKit.LeafWidth

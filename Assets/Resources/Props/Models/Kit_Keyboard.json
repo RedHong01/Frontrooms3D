@@ -47,6 +47,10 @@
   "Prop_PlasticBlack"
  ],
  "trianglesLod1": 98,
+ "lodDistances": [
+  8.41,
+  29.44
+ ],
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

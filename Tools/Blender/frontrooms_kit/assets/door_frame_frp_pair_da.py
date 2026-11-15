@@ -45,6 +45,9 @@ import door_frame_steel_pair_da as steel
 import kitlib
 
 NAME = "Kit_DoorFrame_FRPPair_DA"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 rebuilt.
+LOD_LEVELS = {1: "q", 2: "keep"}
 LOD_DISTANCES = (4.0, 12.0, None)
 SMOOTH_ANGLE = 35.0
 GELCOAT = "Door_PoolGelcoat_Frame"

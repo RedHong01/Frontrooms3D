@@ -10,7 +10,7 @@
  ],
  "noCollider": true,
  "lodDistances": [
-  5.0,
+  9.77,
   12.0,
   0.0
  ],
@@ -39,7 +39,7 @@
   "Stair_SteelEnamel"
  ],
  "trianglesLod1": 84,
- "trianglesLod2": 24,
+ "trianglesLod2": 560,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

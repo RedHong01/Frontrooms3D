@@ -5,6 +5,9 @@ import _struct_common as S
 import _struct_stair as T
 
 NAME = "Kit_StairGuard_Flight"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 rebuilt; LOD2 rebuilt.
+LOD_LEVELS = {1: "q", 2: "q"}
 SMOOTH_ANGLE = 40.0
 BUDGET = (4000, 1200, 150)
 

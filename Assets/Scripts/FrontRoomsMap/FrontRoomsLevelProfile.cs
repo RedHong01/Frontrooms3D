@@ -74,6 +74,19 @@ public sealed class FrontRoomsLevelProfile : ScriptableObject
     public FrontRoomsRoomModule stationWaiting;
     [Tooltip("Station · Desk, the found room of a floor below the first when it stands in an Office zone (FrontRoomsFloorStation). Never a random pick. With this and Station Waiting both empty every floor plays as it does today.")]
     public FrontRoomsRoomModule stationDesk;
+    [Header("Floor bands (Project 2; on in FrontRoomsLevel0 since 2026-11-12, Red: turn them on now)")]
+    [Tooltip("R1-R3 (MAP_GENERATION.md, Floor bands): on floors 2+ whose station stands, each cell takes a band from the station planner's walks over the carved floor: Calm within ceil(L/4) walking cells of the arrival door, Pressure within ceil(L/3) of the EXIT's front cell N, Approach the 5 x 5 round N, Mid the rest (L = the walk from the door to N). Calm lamps Steady, one Pressure lamp in four Dim or Off (never a mode that blinks), the fork to the station Steady; no furniture pile in a room by the start or by N, at least 0.6 in a Pressure room. Off: today's map, byte for byte.")]
+    public bool floorBands = false;
+    [Tooltip("R4: the floor station tries rooms outside the arrival zone first, then rooms outside Pressure, each group in the planner's own order (the carve budget unchanged). Off: today's order.")]
+    public bool floorBandStation = false;
+    [Tooltip("R2's strength over Pressure, read only with Floor Bands on: Off none; Light one lamp in four Dim or Off (what landed first, 11-12); Medium one in two; Strong every lamp Dim, one in four Off (Red's pick, 11-12, the default). Calm, the fork and the EXIT's 5 x 5 are the same at every strength, and none adds a lamp that blinks.")]
+    public FloorBandStrength floorBandStrength = FloorBandStrength.Strong;
+
+    [Header("Lost-player help (20_design.md sections 8, 9; Red 2026-11-12: C+D)")]
+    [Tooltip("D, the way out comes to you (MAP_GENERATION.md, Lost-player help): when the lost watch says the player is very lost (600 m walked without getting nearer, the goal over 90 m away and not built), floors 2+ plan the goal again round them: the station with its key before the floor key (the EXIT with X too when X's chunks are long gone), only the EXIT after it. Nothing in view changes: every old and new piece lies in chunks not built and left at least 30 s ago, the new ones at least 3 chunk rings away, in a direction seeded by the floor, never the player's heading; the new goal at least 30 m nearer by walk. The floor bands go off for the rest of a re-planned floor. Floor 1 never re-plans. Off: today's game, byte for byte. Takes effect on the next run.")]
+    public bool lostReplan = false;
+    [Tooltip("C, an evacuation plan of where you are (MAP_GENERATION.md, Lost-player help): when the lost watch reaches stage 2 (360 m walked without getting nearer), a live EGRESS plan of the place (the visual line's FrontRoomsEgressSheet) hangs on a plain wall of the room the player is heading into, facing the way in, with the calm route to the station or the EXIT; hung and moved only out of sight, it stays once seen within 6 m; one more after each further 360 m. Never during the Relay's warning, chase or door break. Off: today's game, byte for byte. Takes effect on the next run.")]
+    public bool lostSheet = false;
 
     [Header("Difficulty tiers (DP08 proposal)")]
     [Tooltip("The run's tier rises every Cells Per Tier unique cells the player stands in (C04: 150, so tier 5 at 600). Each row scales the Relay's tuning (on the FrontRooms 3D object) and sets the lamp odds and module tier of chunks generated at that tier. Edits apply at once, also during Play.")]

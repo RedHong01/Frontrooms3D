@@ -40,6 +40,9 @@ import interact_door_common as dc
 import interact_door_da_common as da
 
 NAME = "Kit_DoorFrame_Wood_DA"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD2 rebuilt.
+LOD_LEVELS = {1: "keep", 2: "q"}
 LOD1_RATIO = 0.40
 LOD2_RATIO = 0.09
 LOD_DISTANCES = (4.0, 12.0, None)

@@ -27,6 +27,10 @@ import interact_door_common as dc
 import door_stair_common as sc
 
 NAME = "Kit_DoorFrame_StairExit"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 as before, shown from 14.1 % of the screen height (was 34.4 %); LOD2 rebuilt.
+LOD_LEVELS = {1: "keep", 2: "q"}
+LOD_MOVE = (9.77, 12, -1)
 LOD_DISTANCES = (4.0, 12.0, None)
 SMOOTH_ANGLE = 35.0
 

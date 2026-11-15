@@ -10,8 +10,8 @@
  "drape": "cloth-baked over Kit_TaskChair (Blender cloth, 70 frames, pinned at the shoulder line)",
  "noCollider": true,
  "lodDistances": [
-  4.0,
-  10.0,
+  15.3,
+  20.0,
   50.0
  ],
  "budget": [
@@ -40,7 +40,7 @@
   "Prop_FabricNavy"
  ],
  "trianglesLod1": 1860,
- "trianglesLod2": 296,
+ "trianglesLod2": 1860,
  "frontAxis": "+Z",
  "footprintCentre": [
   0.04816606640815735,

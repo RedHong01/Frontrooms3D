@@ -24,6 +24,9 @@ import math
 import interact_lock_common as lc
 
 NAME = "Kit_Lock_Rose"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD2 from 5 m (was 4: 6 px in the game, the corridor walk of hold 2)
+LOD_LEVELS = {1: "keep", 2: "keep"}
+LOD_MOVE = (1.5, 5.0, 12.0)
 LOD1_RATIO = 0.375
 LOD1 = LOD1_RATIO  # fix pass 2026-10-08 (critic H4): FrontRoomsKitImporter honours the sidecar distances since 663e858, so LOD1 = LOD0->LOD1 at d01 and a cull at dcull
 LOD2_RATIO = 0.05

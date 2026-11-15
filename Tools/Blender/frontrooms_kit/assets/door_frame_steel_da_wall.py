@@ -34,6 +34,8 @@ import interact_door_common as dc
 import interact_door_da_common as da
 
 NAME = "Kit_DoorFrame_Steel_DA_Wall"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 and LOD2 rebuilt (204 tris: LOD0 at every level)
+LOD_LEVELS = {1: "q", 2: "q"}
 LOD1_RATIO = 0.37
 LOD2_RATIO = 0.08
 LOD_DISTANCES = (4.0, 12.0, None)

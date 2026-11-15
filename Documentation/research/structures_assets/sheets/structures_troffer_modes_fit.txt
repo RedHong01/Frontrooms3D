@@ -1,0 +1,24 @@
+structures_troffer_modes.jpg 1919x2929, 21 tiles, 3 columns
+title | POOL TROFFERS IN THE GAME'S LAMP MODES | 675/1552 FIT
+tm_00.png | SP1 S02 FILM F0141 | game modes; a dead tube strikes for 0.17 s | label 183/617 data 336/422 FIT
+tm_01.png | SP1 S02 TIMELINE | block change; 2 dead, 1 stutter; screen 0.0 | label 149/617 data 344/456 FIT
+tm_02.png | FLASH, SCREEN RULE | 20 films, all 0.0; window 0.0 | label 161/617 data 232/444 FIT
+tm_03.png | SP1 S02 GAME CAPTURE | A3: lamps as they are; dead proxies lit | label 195/617 data 312/410 FIT
+tm_04.png | SP1 S02 PROXY AT REST | C: proxies at rest level, dead ones out | label 199/617 data 312/406 FIT
+tm_05.png | SP1 S02 GAME VS REST | red: game brighter; max 170, 138,724 px | label 192/617 data 312/413 FIT
+tm_06.png | SP1 S02 WATER, GAME | left: dead troffer 1 mirrored as lit | label 183/617 data 288/422 FIT
+tm_07.png | SP1 S02 WATER, REST | the same instant, its proxy at rest | label 182/617 data 280/423 FIT
+tm_08.png | SP1 S02 FORCE ON | blue: B brighter; max 14, 49,628 px | label 156/617 data 280/449 FIT
+tm_09.png | SP1 S00 GAME VS REST | max 119/255, 244,465 px over 4/255 | label 192/617 data 272/413 FIT
+tm_10.png | SP1 S03 GAME VS REST | max 146/255, 89,288 px over 4/255 | label 192/617 data 264/413 FIT
+tm_11.png | WHAT :647 OFF MOVES | SP1 6, SP2 84, SP6 0 lamps | label 182/617 data 208/423 FIT
+tm_12.png | SP2 S08 FILM F1222 | F1-F3 up the well: 10 failing, 9 stutter | label 183/617 data 320/422 FIT
+tm_13.png | SP2 S08 HELD VS NOW | x31 over A: 57 px over 4, max 8 (F3 glass) | label 185/617 data 336/420 FIT
+tm_14.png | SP2 S08 FORCE ON | blue: B brighter; max 65, 23,864 px | label 156/617 data 280/449 FIT
+tm_15.png | SP6 S07 NO MODED LAMP | A3 = B = C, 0 px; all 11 stops alike | label 204/617 data 288/401 FIT
+tm_16.png | SP2 S08 TIMELINE | 28 lamps moving; 54 % of frames one is off | label 149/617 data 336/456 FIT
+tm_17.png | PROBE CAPTURES | arrival only; held for the visit | label 134/617 data 256/471 FIT
+tm_18.png | SP1 S02 LENS IN A DIP | level 0.99 / 0.49: lens 207, wall 197 / 179 | label 186/617 data 344/419 FIT
+tm_19.png | CANARY SP1 S00 TODAY | 149.3 left; 169.5 after a Surface swap | label 192/617 data 304/413 FIT
+tm_20.png | THE SMALLEST FIX | proxies at rest: Look.cs Drive() | label 140/617 data 256/465 FIT
+ALL LABELS FIT

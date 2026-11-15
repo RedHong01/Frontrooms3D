@@ -1,0 +1,44 @@
+stream_waiting.jpg 1920x7074, 41 tiles
+title | STREAM NIGHT POST: TODAY | NEW | 519/1576 FIT
+wp_door.png | TODAY · the door | from the Level 0 room, 1.7 m before the door line | label 147/938 data 392/779 FIT
+wp_door.png | NEW · the door | the same: Dim cells, the post at the far right | label 133/938 data 368/793 FIT
+wp_entry.png | TODAY · entry | z 0.9, eye 1.62: twelve L03 at full, odds 4 / 10 % | label 120/938 data 400/806 FIT
+wp_entry.png | NEW · entry | z 0.9: Dim cells, the far axis troffer off | label 106/938 data 336/820 FIT
+wp_mid.png | TODAY · mid | z 6.0: a plain far side, the counter along the right | label 99/938 data 416/827 FIT
+wp_mid.png | NEW · mid | the counter faces the way in; the post side behind it | label 85/938 data 424/841 FIT
+wp_post3q.png | TODAY · the post, 3/4 | about 3 m: the counter side-on, no post side | label 188/938 data 352/738 FIT
+wp_post3q.png | NEW · the post, 3/4 | ledge to the way in; key board, cabinet, sheet, hook | label 174/938 data 416/752 FIT
+wp_back.png | TODAY · looking back | z 11.2 to the way in (the room behind is dark) | label 181/938 data 368/745 FIT
+wp_back.png | NEW · looking back | the Steady pair beside the way in | label 167/938 data 264/759 FIT
+wp_ceiling.png | TODAY · ceiling | x 0 / +-3.6, as dealt: 3 failing | label 130/457 data 256/315 FIT
+wp_ceiling.png | NEW · ceiling | x 0 / +-3.0, the station's cells | label 116/457 data 256/329 FIT
+wp_band.png | TODAY · far door | no band; that troffer failing | label 148/457 data 232/297 FIT
+wp_band.png | NEW · far door | gypsum band; troffer off | label 134/457 data 192/311 FIT
+plan_today.png | TODAY · plan | main's numbers, to scale (1 m = 72 px) | label 110/938 data 304/816 FIT
+plan_new.png | NEW · plan | the package's numbers, to scale | label 96/938 data 248/830 FIT
+wpp_entry.png | TODAY · phone, entry | Medium, phone tier | label 179/457 data 144/266 FIT
+wpp_entry.png | NEW · phone, entry | the troffers' phone mesh | label 165/457 data 192/280 FIT
+wpp_mid.png | TODAY · phone, mid | z 6.0 | label 158/457 data 40/287 FIT
+wpp_mid.png | NEW · phone, mid | z 6.0, kits at LOD0 | label 144/457 data 152/301 FIT
+wp_register.png | NEW · ledge, 0.7 m | register, tent card; jacket | label 163/457 data 216/282 FIT
+wp_keyboard.png | NEW · key board, 0.5 m | STAIR KEY plate, hook empty | label 200/457 data 216/245 FIT
+wp_jewel.png | NEW · annunciator | green POWER jewel lit, 0.5 m | label 161/457 data 224/284 FIT
+wp_strip.png | NEW · the strip's side | cabinet, sign-out sheet, hook | label 192/457 data 232/253 FIT
+wp_waiting.png | TODAY · waiting side | notice board, stand at a row end | label 174/457 data 256/271 FIT
+wp_waiting.png | NEW · waiting side | stand under NO SMOKING | label 160/457 data 176/285 FIT
+wp_rail.png | NEW · corner, 1.3 m | rail and base turn the corner | label 177/457 data 232/268 FIT
+wp_railend.png | NEW · rail end, 0.6 m | stops at the S-2 casing | label 185/457 data 184/260 FIT
+wp_m_normal.png | TODAY · normal | 12 L03 at 1.0 | label 133/360 data 104/215 FIT
+wp_m_dim.png | TODAY · dim | every lamp at 0.42 | label 99/360 data 144/249 FIT
+wp_m_dead.png | TODAY · a dead tube | x 0, z 4.2 dead | label 169/360 data 120/179 FIT
+wp_m_warn.png | TODAY · warning | first dip, 0.58 | label 141/360 data 120/207 FIT
+wp_m_black.png | TODAY · blackout | every lamp out | label 149/360 data 112/199 FIT
+wp_m_normal.png | NEW · normal | 2 Steady, 9 Dim, 1 off | label 119/360 data 176/229 FIT
+wp_m_dim.png | NEW · dim | the Steady pair at 0.42 | label 85/360 data 184/263 FIT
+wp_m_dead.png | NEW · a dead tube | x 0, z 4.2 dead | label 155/360 data 120/193 FIT
+wp_m_warn.png | NEW · warning | first dip, 0.58 | label 127/360 data 120/221 FIT
+wp_m_black_jewel.png | NEW · blackout | only the jewel stays lit | label 135/360 data 192/213 FIT
+ho_space_raw.png | NEW · Space, 3 m in | the game's body takes over | label 168/617 data 208/437 FIT
+ho_airlock_raw.png | NEW · the room past it | Level 0, terminal room 3 | label 199/617 data 192/406 FIT
+ho_map_raw.png | NEW · out, 2 m in the map | start door open at z 41.67 | label 220/617 data 208/385 FIT
+ALL LABELS FIT

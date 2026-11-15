@@ -1,0 +1,23 @@
+stair_change_seams.jpg 1920x5271, 18 evidence tiles in 3 sections + 2 panels in 2 columns
+title | STAIR CHANGE SEAMS · IN PLAY, TODAY VS FIXED | 748/1576 FIT
+sheet_ab1_today_d.png | ST5 today · desktop, turn landing back | px>2 20785, >8 2269, max 184 | label 342/1900 data 224/1546 FIT
+sheet_ab1_fix_d.png | ST5 fixed · desktop, turn landing back | px>2 5918, >8 776, max 184 | label 337/1900 data 208/1551 FIT
+sheet_ab_today_h.png | ST8 today · handheld, the eye | px>2 1845, >8 1634, max 75 | label 258/1900 data 208/1630 FIT
+sheet_ab_fix_h.png | ST8 fixed · handheld, the eye | px>2 4, >8 2, max 48 | label 253/1900 data 160/1635 FIT
+sheet_grade_today.png | ST5 today · stair 2 grade | G-R +4.9 to -6.7, B-R -11.7 to -26.9 | label 228/938 data 288/698 FIT
+sheet_grade_fix.png | ST5 fixed · stair 2 grade | G-R -6.8 to -6.8, B-R -27.1 to -27.2 | label 223/938 data 288/703 FIT
+sheet_lite_today.png | ST13 today · static leaf | corridor, then a dark void | label 217/938 data 208/709 FIT
+sheet_lite_fix.png | ST13 fixed · static leaf | the dead wired lite, both | label 212/938 data 200/714 FIT
+sheet_exit_today.png | Threshold today · into stair 2 from N | B1 green N into the stair | label 333/1900 data 200/1555 FIT
+sheet_exit_fix.png | Threshold fixed · into stair 2 from N | look A from the door, 20 frames | label 328/1900 data 248/1560 FIT
+sheet_far_today.png | Threshold today · out to N' | out to N', stair 1 | label 241/1900 data 144/1647 FIT
+sheet_far_fix.png | Threshold fixed · out to N' | blends into N' over 19 frames | label 236/1900 data 232/1652 FIT
+sheet_appr_today_d.png | ST11 today · approach, desktop, 2554 | ST11 4.0, film B (map line) | label 342/1900 data 216/1546 FIT
+sheet_appr_fix_d.png | ST11 fixed · approach, desktop, 2554 | approach 2.0, ST11 3.0 | label 337/1900 data 176/1551 FIT
+sheet_appr_today_h.png | ST11 today · approach, handheld | approach 4.0, ST11 4.0 | label 289/1900 data 176/1599 FIT
+sheet_appr_fix_h.png | ST11 fixed · approach, handheld | approach 1.5, ST11 3.5 (turn) | label 284/1900 data 232/1604 FIT
+sheet_turn_today_h.png | ST11 today · flight 1 foot + turn, hh 2554 | ST11 3.5, film D (map line) | label 388/1900 data 216/1500 FIT
+sheet_turn_fix_h.png | ST11 fixed · flight 1 foot + turn, hh 2554 | ST11 2.5, descent 2.5 | label 383/1900 data 168/1505 FIT
+seams_counts.png |  |  | label 0/938 data 0/926 FIT
+seams_rows.png |  |  | label 0/938 data 0/926 FIT
+ALL LABELS FIT

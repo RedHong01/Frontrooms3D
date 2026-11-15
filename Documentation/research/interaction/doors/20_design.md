@@ -220,8 +220,29 @@ The pull (2.4) is unchanged.
 **2b.7 Tests.** FrontRoomsBodyDoorTests gains two rows.
 - **PushShut.** A real CharacterController opens and crosses the door, then presses the hanging face from the hinge pocket. A walk latches the leaf with one EASE noise and no stall. A slow press leaves it partway, where it stays (2A).
 - **TouchClose.** After the crossing the body presses the pushed face. Looking away, nothing happens. Facing it, the door closes after the lean with one EASE noise and DoorPulled; the leaf latches once the body steps clear.
+- **EdgeBump (11-12).** After the crossing the body turns back and walks straight at the wall: at the open leaf's edge from the pocket side and from the doorway side it closes the door with one noise; through the doorway's middle it passes untouched.
 
 The combined test list is in `handoff/interaction.md` §7.
+
+**2b.8 Measured and fixed (11-12; Red: "目前这部分没有做的特别好").** A clone-only probe walked a real CharacterController the way a player does (`~/FrontRoomsInteractionWork/doorfeel/`: the probe, `probe_before.txt`, `probe_after.txt`). BodyDoorTests was 47/0 before; the faults were in the design, not in its tests.
+
+| Approach | Before | After |
+|---|---|---|
+| A. Walk through, turn back, walk straight at the open door | 0 of 4 contacts closed it; the body slid off the leaf's edge, or stuck in the hinge-side corner up to 0.85 s | 4 of 4 close (0.2-0.7 s); walks through the doorway's middle still pass |
+| B. Walk diagonally at the open leaf's face (touch-close) | 3 of 4 stopped half shut on the player (38-54°): the step went sideways along the wall and the held stick walked the body back into the leaf | 4 of 4 latch |
+| C. Walk head-on through a leaf ajar toward you | shut, a 0.12 s halt, reopen, 2 noises | one Through, 1 noise (A12 as before 11-04) |
+| D. From the near side, into the doorway, at the open leaf | no contact | it closes; the body waits on its own side |
+| E. Push from the hinge pocket | worked | unchanged |
+
+Changes (map doors; the start pair and the stairwell north door take the first, second and sixth, as they have no step hook):
+1. **Edge and slant.** A plain leaf open at rest answers at its free edge too, and to a press within 70° of the touched point (was: the face only, within 60°). A body crossing the doorway that only brushes the edge from the doorway side passes it.
+2. **Touch-close lean.** 0.12 s (0.30 s slow) when the body looks within 70° of the point it touches; otherwise the blind 0.40 s (was: refused).
+3. **The step.** It goes to the nearest spot out of the leaf's way: back through the opening to the side the leaf is not on, straight out from the hinge past its reach, or ClearOfSwing's spot. Before, it was always ClearOfSwing's spot along the wall toward the latch, and none for a body by the hinge, which ClearOfSwing reads as on the hinge.
+4. **The closing leaf keeps its way.** While the player's own shut runs (a pull's, a touch-close's), a move that takes the body further into what is left of its sweep waits; moves out of it are free.
+5. **No instant reopen.** A door the body itself just shut stays shut while the body keeps walking at it (1.5 m, 60°). It lets go 0.10 s after the body stops or turns, and 1.5 s after the shut at the latest.
+6. **Walk crossings.** A walk into the doorway carries a leaf ajar toward the body through again (A12 Through); the 11-04 push-shut there stuttered. A slow press, a press beside the doorway and any press on an open leaf at rest still shut it. A shut under way, met from its front, is pushed home without a new noise.
+
+**2b.9 Natural swing: the bounce counts as rest (11-12).** Red, 18:21:55 in 游戏视觉's chat (a queued plain turn, transcript c662b9be): "门开的过于精准了，没有那种物理的门比如说因为打开到最大角度之后的会谈等一系列的效果" (会谈 is 回弹, the rebound). 游戏视觉 built the curves (`Rendering/Doors/FrontRoomsDoorSwing.cs`; `research/double_doors/30_build.md` "Natural door swing"). An open leaves at today's launch speed, so the body plan holds: the new curve is ahead of the old one until the contact. It coasts, meets its stop, knocks back once (about 3° after a walk, at most 7° after a barge) and rests on the stop. A shut keeps its clock and arrives with speed. Our part LANDED 23:20 in `FrontRoomsBodyDoorContact.cs` (b020739d -> e4d42f30), which covers the start pair in play and the stairwell north door. It is 游戏视觉's draft plus one rule of ours: **a leaf settling on its stop is at rest for the body.** Touch-close, push-shut and the pull take it from wherever it is in the bounce, as they take a leaf at rest, so a press never waits 0.25-0.3 s for a bounce to end. The map draft does the same with `DoorMotion.Settle` (§4.10: one solver, the same rules). A bounce that would come back into the body stops where it is. A pull and a touch-close latch when they did (0.55 s, or 0.30 s for a slam), now arriving with a click. A push back to the frame latches sooner, still moving: an EASE at 1/1.45 of its seconds, a SLAM at 1/1.7. `FrontRoomsBodyDoorContact.NaturalSwing = false` restores today's curves exactly. The map doors keep today's curve until 关卡设计 lands `W/structures_assets/kits/door_swing/theirs/map/CONTRACT_map.diff`.
 
 ## 3. Slam rules
 
@@ -289,7 +310,7 @@ The 2.0 s window replaces V5's 0.5 s after-sprint grace for the player (FastAfte
    - **From the maze side (N)** it is the most natural body door in the game. A walk or slow push presses the bar (DoorHandleTurned → ExitBar + BarPushed), and a sprint bursts it (BARGE, ExitBar on DoorLatchBurst).
    - **From X, before the seal,** a body push opens it into N, away from the pusher. That is A12 rule 1 for every door, the EXIT included (INTERACTION_DESIGN.md:33, :44). So a player who shut it behind them in X can always get back out.
    - **The seal.** Once you are 1.4 m into X (ExitSealDepth, FrontRooms3DGame.cs:356), the seal shuts and locks it as today (World verb). It stays the only door that shuts itself.
-   - **Sealed:** solid and silent. A press gives a dull steel thud as sound only, with no Relay noise.
+   - **Sealed:** solid and silent. A press gives a dull steel thud as sound only, with no Relay noise. (11-12: under Red's rule in item 13, 交互设计 recommends that it rattles like the keyless basement door, still with no Relay noise; 关卡设计's call, not built.)
 6. **Alarm push-bar doors** (C16 / V7b; `alarmDoor` is off today, FrontRoomsLevelProfile.cs:82) (Red: 10A).
    - An armed alarm door never barges, and never opens from a graze, a slide, your back or the slow gait.
    - Sprinting into it is a hard stop: the bar's strain cue, ALARMED shown without aiming, and 6.10.
@@ -302,7 +323,7 @@ The 2.0 s window replaces V5's 0.5 s after-sprint grace for the player (FastAfte
    - From the side it hangs toward, a crossing push is a Through (1.6).
    - The pull shuts it and latches it.
 9. **Station.** Floor 1's entrance D is a static, render-only copy of the start door with no collider; the body meets the map's wall there (FrontRoomsStationDress.cs:237-242).
-   - Optional polish: a soft thud when a body presses it (游戏视觉 + 关卡设计).
+   - Optional polish: a soft thud when a body presses it (游戏视觉 + 关卡设计). 11-12: replaced by item 13; the entrance takes FrontRoomsLockedDoor and rattles like any door that does not open (游戏视觉's follow-up).
    - Map doors around the station follow the general rules.
 10. **Start door and stairwell north door: real body doors (Red: 6B, "做成真正的身体门").** Neither is a map door today:
     - **The start door** is RoomStream's terminal door, a pair of leaves. It opens by proximity within 4 m in play (TickNearbyDoors, FrontRoomsRoomStream.cs:788-812).
@@ -323,6 +344,12 @@ The 2.0 s window replaces V5's 0.5 s after-sprint grace for the player (FastAfte
     - The live close-up locks movement (FrontRoomsInspect.cs:736-737), so nothing gets pushed during a peek.
     - A crack of 3° or more cannot be peeked; you look through the gap instead.
 12. **A43.** No door verb pauses the game. The squeeze, the barge, the slam and the pull run live, and the unlock shot is live too.
+13. **Doors that do not open by default (Red, 2026-11-12).** Red, 18:18:31 in 游戏视觉's chat: "目前玩家进不去的门，我希望从交互上（此处和交互设计一同协作）就是门体现为震动但是不会打开，和没有钥匙时开地下室门锁的逻辑是一样的。" Then 18:46:29 in this line's chat: "和没钥匙开地下室门的反应完全一致：这里不应该叫做假门，而是任何默认打不开的门。"
+    - Every door object a player can press that never opens, and is not a map door, carries 游戏视觉's FrontRoomsLockedDoor: a lock point, the leaf's own rattle, and a collider that the USE ray and the body both meet.
+    - It answers exactly as item 1. LOCKED with the padlock and no key line. USE (E, A, the touch USE or a tap) rattles it on each press, after the 0.6 s guard. A walk or sprint press rattles it once per episode (1.8). SLOW is the silent try.
+    - The rattle is DoorLocked at its lock (the two camera jolts, the locked rattle sound, the phone's two ticks), the Relay's 6 m and +1 under v2 (LockedDoorRattled), and the leaf's shake. It never opens and counts no EXIT stats.
+    - Code: 关卡设计's RattleLockedDoor and LockedDoorRattled in FrontRoomsMapWorld (Use, Describe, Kind, SolveBodyContact) and the game's handler. The phone needs nothing: UseKindOf keys on Kind. Agreed design and review: `W/structures_assets/kits/stream_doors/DESIGN_AGREED_WITH_INTERACTION.md`.
+    - Where: the stream's Run room side doors first; then the start door after it shuts for good, station D's static entrance (item 9), and scene 4's dressed doors when they leave scene 4. The sealed EXIT too if 关卡设计 agrees (item 5).
 
 ## 5. Feel
 

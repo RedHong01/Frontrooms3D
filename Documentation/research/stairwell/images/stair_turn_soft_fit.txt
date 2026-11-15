@@ -1,0 +1,14 @@
+stair_turn_soft.jpg 1920x5369, 7 evidence tiles in 2 sections + 4 panels in 2 columns
+title | STAIR TURN SOFT · THE LAST HALF COUNT | 648/1576 FIT
+pair_f3_turn.png | V25 | T4c · f3 turn landing, the first step | the scallop beside the fixture | label 378/1900 data 240/1510 FIT
+pair_f3_turn_xwall.png | V25 | T4c · f3 the +x wall under the wrap | ST16: lit at the top, fading to the band | label 377/1900 data 320/1511 FIT
+pair_f3_static_flight1_a.png | V25 | T4c · f3 flight 1, fixed pose (2.00 s) | what the walk down flight 1 sees | label 384/1900 data 256/1504 FIT
+pair_f2_turn.png | V25 | T4c · f2 turn landing, the first step | the same on the other floor | label 378/1900 data 216/1510 FIT
+events_v25_f3.jpg | V25 · f3 worst second, its window | static count 3.5: 7 onsets | label 311/1900 data 208/1577 FIT
+events_cand_f3.jpg | T4c · f3 worst second, its window | static count 3.0: 6 onsets | label 307/1900 data 208/1581 FIT
+events_extra.jpg | T4c normal N3 · f2 worst second (walk mode B) | count 3.5: 7 onsets | label 425/1900 data 152/1463 FIT
+ts_counts.png |  |  | label 0/938 data 0/926 FIT
+ts_method.png |  |  | label 0/938 data 0/926 FIT
+ts_look.png |  |  | label 0/938 data 0/926 FIT
+ts_next.png |  |  | label 0/938 data 0/926 FIT
+ALL LABELS FIT

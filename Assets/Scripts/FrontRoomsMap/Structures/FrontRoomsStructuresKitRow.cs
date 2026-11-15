@@ -44,11 +44,17 @@ public sealed class FrontRoomsStructuresKitRow : FrontRoomsStructuresDistrict
                 Troffers = true, LampScale = 1.6f, LampRange = 12f, ViewLamps = true, RunCheeks = true,
                 VoidGuard = FrontRoomsStructuresKit.GuardStyle.Rail, LedgeGuard = FrontRoomsStructuresKit.GuardStyle.HalfWall,
                 GuardWall = paper, GuardCap = oak, SectionMat = concrete, SectionDepth = 1.0f,
+                // NEW (G5, the K1 review's FR-6): the void edge's section as built (pour stop, fireproofed edge beam), not a slab
+                SectionReal = kit.New,
             };
             Ladder(a);
             // NEW (structures_assets K-01): every guard of the family side by side on the plinths over 0.76 m
             if (kit.New) GuardRow(a, FrontRoomsStructuresKit.GuardStyle.HalfWall, FrontRoomsStructuresKit.GuardStyle.Rail, FrontRoomsStructuresKit.GuardStyle.Glass, FrontRoomsStructuresKit.GuardStyle.Mesh);
-            a.Build(kit);
+            // FR-5 / G8 (the K1 review; NEW only): one post where two runs meet (plinth 4's and plinth 6's front corners, three of the
+            // void's corners, at their true corner point), the top rails running on through it, end caps where a rail ends free
+            kit.SharedPosts = kit.New;
+            try { a.Build(kit); }
+            finally { kit.SharedPosts = false; }
             Below(0f, 3.9f, a.SectionDepth, paper, carpet, tiles);
             Units(0f, carpet);
         });
@@ -60,13 +66,18 @@ public sealed class FrontRoomsStructuresKitRow : FrontRoomsStructuresDistrict
                 Troffers = false, RunCheeks = true,
                 VoidGuard = FrontRoomsStructuresKit.GuardStyle.Glass, LedgeGuard = FrontRoomsStructuresKit.GuardStyle.TileWall,
                 GuardWall = tile, GuardCap = tile, SectionMat = concrete, SectionDepth = 1.2f,
+                // NEW (G5, FR-6): the void's sides tiled down to the lower ceiling, as a natatorium leaves no concrete bare
+                SectionReal = kit.New,
             };
             Ladder(b);
             if (kit.New) GuardRow(b, FrontRoomsStructuresKit.GuardStyle.TileWall, FrontRoomsStructuresKit.GuardStyle.Glass, FrontRoomsStructuresKit.GuardStyle.Rail, FrontRoomsStructuresKit.GuardStyle.TileWall);
             // NEW (G2-d, C13; ask 1: KIT all three side by side; 30_plan K-02): three plinth pockets of row 2 hold one exhibit basin
             // each, so the plate builds no floor or lid there; EdgeExhibits lays them as the plate would (the same collider)
             if (kit.New) foreach (var i in ExhibitColumns) b.Fill(i, 2, i, 2, FrontRoomsStructuresKit.Plate.Kind.Held, 0f, Tall, 1);
-            b.Build(kit);
+            // FR-5 / G8 (NEW only): plinth 5's rail shares one post at its front corner (as the Level 0 hall's rails)
+            kit.SharedPosts = kit.New;
+            try { b.Build(kit); }
+            finally { kit.SharedPosts = false; }
             // NEW (K-02; G1 review FIX 9): the deck's cove base and one movement joint in sealant
             if (kit.New) DeckCoveAndJoint();
             if (kit.New) EdgeExhibits();
@@ -237,6 +248,10 @@ public sealed class FrontRoomsStructuresKitRow : FrontRoomsStructuresDistrict
         kit.Lid(x0, vz0 - .002f, vx0 - .002f, vz1 + .002f, lid, ceiling);
         kit.Lid(vx1 + .002f, vz0 - .002f, x1, vz1 + .002f, lid, ceiling);
         var tileHall = z0 > 1f;
+        // NEW (G5, FR-6): on the Level 0 side V1's open plenum round the void (70 section 5 (a): "plenum ... down to the lower
+        // grid at -1.00, the grid cut back at the void"): dark linings on the slab's soffit and the ceiling's top, the room's
+        // sides closed between them, the cut ceiling's edge in its white trim angle. The pool side's tiled sides close it.
+        if (kit.New && !tileHall) FrontRoomsStructureVoidEdge.Plenum(kit, x0, x1, za, zb, vx0, vx1, vz0, vz1, 0f, lid, lid + FrontRoomsStructuresKit.LidSlab);
         for (var i = 0; i < 3; i++)
             for (var j = 0; j < 3; j++)
             {

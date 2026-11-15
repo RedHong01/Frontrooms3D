@@ -36,6 +36,9 @@ import kitlib
 import _pilecases_grain as grain
 
 NAME = "Kit_Dresser70s"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 rebuilt.
+LOD_LEVELS = {1: "q"}
 LOD1 = 0.42
 SMOOTH_ANGLE = 40.0            # 1-segment 45-degree chamfers stay crisp
 

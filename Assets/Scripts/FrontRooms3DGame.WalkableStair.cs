@@ -8,7 +8,8 @@ using UnityEngine;
 // "Walkable stair", has the cells, the edges and the order of the change. Everything here runs only on a run that asked for it
 // (FrontRoomsLevelProfile.walkableStair, or the tools' -autopilotWalkableStair) with a shell factory set by the visual line's stair
 // package (FrontRoomsStairShellHost.Create). Without both, stairRun is false, exitShell and startShell stay null, and every line of
-// this file is skipped: the run is C22's, byte for byte.
+// this file is skipped: the run is C22's, byte for byte. The tools' -autopilotWalkableStairOff keeps an autopilot run on C22
+// whatever the profile says (AutoStairAsked).
 //
 // A walkable-stair floor: the EXIT door from N opens onto X1, the shell's exit landing; X2 is the turn end. Stepping 1.40 m past the
 // EXIT line seals it as C22 does, but the player walks on: a player-only blocker 0.1 m inside the line keeps them from the closing
@@ -46,6 +47,14 @@ public sealed partial class FrontRooms3DGame
     const float StairFarArrivalProgress = .9f;
     /// <summary>CloseFarDoor with no FarDoorLatched after this long: the floor start goes on (a warning), so the Relay still arms.</summary>
     const float StairLatchTimeout = 4f;
+    /// <summary>
+    /// The far door's lamp rise (StartLampsNorth 0 -> 1 once it opens, UpdateStairFloorStart) on a floor that began on the stair.
+    /// ST11, the far-door film's photosafety (the visual line's harness, 11-11: worst 1 s, limit 3): a 0.6 s rise counts 4.5,
+    /// 1.0 s 4.0, 1.5 s 3.0. In play (combined test 11-11, the crosshair beside the opening) the door part counts 2.0-2.5 at
+    /// 0.6, 1.5 and 2.5 s; 1.5 s keeps the harness's look-through case at 3.0. C22's north door and floor 1's start door keep
+    /// StartLampsRiseSeconds (.6 s).
+    /// </summary>
+    const float StairStartLampsRiseSeconds = 1.5f;
 
     // The run plays the walkable stair (StairRunBegin, once at the run's start): the profile's switch with a shell factory set.
     bool stairRun;
@@ -101,13 +110,14 @@ public sealed partial class FrontRooms3DGame
 
     /// <summary>
     /// The run's start (StartRunInPlace, before floor 1's PlanExit): the walkable stair is on when the profile asks for it (or
-    /// the autopilot's -autopilotWalkableStair) and a shell factory is set. Read once: a factory set later in the run changes nothing.
+    /// the autopilot's -autopilotWalkableStair; the autopilot's -autopilotWalkableStairOff keeps it off, AutoStairAsked) and a
+    /// shell factory is set. Read once: a factory set later in the run changes nothing.
     /// </summary>
     void StairRunBegin(FrontRoomsLevelProfile profile)
     {
         var asked = profile != null && profile.walkableStair;
 #if UNITY_EDITOR
-        if (autopilot && Array.IndexOf(Environment.GetCommandLineArgs(), "-autopilotWalkableStair") >= 0) asked = true;
+        if (autopilot) asked = AutoStairAsked(asked);
 #endif
         stairRun = asked && FrontRoomsStairShellHost.Available;
         floorStartedOnStair = false;
@@ -238,11 +248,37 @@ public sealed partial class FrontRooms3DGame
         if (exitShell == null || !exitPlan.stair) return false;
         try { exitShell.ShowExitLeafShut(true); }
         catch (Exception e) { Debug.LogException(e); }
+        // The sealed EXIT is a door that does not open by default (Red 2026-11-12): the re-entry blocker stands 0.1 m in front of the
+        // shut leaf, so it is what USE and the body meet; it is a locked door of the map from the latch on (unheard by the Relay: the
+        // floor is done). The shell's own leaf is the door when the shell is one (游戏视觉: FrontRoomsMapWorld.ILockedDoor, its leaf
+        // jolts); until then the stand-in gives the lock point and the jolts, the rattle and the ticks without a leaf jolt.
+        if (stairBlocker != null && stairBlocker.TryGetComponent<BoxCollider>(out var blockerBox))
+            FrontRoomsMapWorld.RegisterLockedDoor(blockerBox, exitShell as FrontRoomsMapWorld.ILockedDoor ?? new SealedStairLeaf(exitShell), false);
         EndTitleRooms();
         floorSwap = FloorSwap.StairWalk;
         floorSwapClock = 0f;
         Event("exit", "sealed (the walk down goes on)");
         return true;
+    }
+
+    // The walkable stair's shut EXIT leaf as a locked door while its shell is not one itself: the lock on the stair face (1.0 m up, on
+    // the latch side, +x of the map: flight 1's side), no leaf jolt of its own (the shell's leaf is the visual line's).
+    sealed class SealedStairLeaf : FrontRoomsMapWorld.ILockedDoor
+    {
+        readonly IFrontRoomsStairShell shell;
+        public SealedStairLeaf(IFrontRoomsStairShell shell) { this.shell = shell; }
+
+        public Vector3 LockPoint(Vector3 from)
+        {
+            var forward = shell.ExitDoorForward;
+            forward.y = 0f;
+            forward = forward.sqrMagnitude > 1e-6f ? forward.normalized : Vector3.forward;
+            var latch = Vector3.Cross(Vector3.up, forward);
+            return shell.ExitDoorPoint + forward * (ModuleUnits.DoorLeafThickness * .5f + ModuleUnits.DoorHandleProud)
+                + latch * (ModuleUnits.DoorWidth * .5f - ModuleUnits.DoorHandleInset) + Vector3.up * ModuleUnits.DoorHandleHeight;
+        }
+
+        public void Rattle(Vector3 from) { }
     }
 
     // From the seal: a box across the EXIT doorway 0.1 m inside its line (Ignore Raycast: aim and sight rays pass it, the body
@@ -458,7 +494,7 @@ public sealed partial class FrontRooms3DGame
         }
         if (!floorStartShut)
         {
-            map.StartLampsNorth = Mathf.MoveTowards(map.StartLampsNorth, 1f, dt / StartLampsRiseSeconds);
+            map.StartLampsNorth = Mathf.MoveTowards(map.StartLampsNorth, 1f, dt / StairStartLampsRiseSeconds);
             if (!stairFarCloseAsked && !inside && Vector2.Distance(Flat(feet), Flat(startShell.FarDoorPoint)) >= StartDoorShutDistance)
             {
                 stairFarCloseAsked = true;
@@ -514,7 +550,9 @@ public sealed partial class FrontRooms3DGame
     }
 
 #if UNITY_EDITOR
-    // ---------- The EXIT scenario on a walkable stair (-autopilotExit with -autopilotWalkableStair) ----------
+    // ---------- The EXIT scenario on a walkable stair (-autopilotExit on a walkable-stair run), and the tools' switch ----------
+    // X16 (-autopilotStartFloor N, FrontRooms3DGame.AutoRoutes.cs) walks down a start shell and out of its far door with the same
+    // steps (AutoStairPath, AutoStairOut) and checks each walkable-stair change with the same tests (AutoStairChange).
 
     /// <summary>The walk down and the hold on the far landing may take this much longer than C22's hold in place.</summary>
     const float AutoStairWalkSeconds = 8f;
@@ -525,10 +563,26 @@ public sealed partial class FrontRooms3DGame
     IFrontRoomsStairShell autoStairShell;
 
     /// <summary>
+    /// The tools' say over the walkable stair on an autopilot run (StairRunBegin, once; <paramref name="profileOn"/> is the profile's
+    /// walkableStair): -autopilotWalkableStair turns it on; -autopilotWalkableStairOff keeps every floor on C22's vestibule whatever
+    /// the profile says, so map.md row 25's "flag off = C22 unchanged" still runs once the profile is on. Off wins when both are
+    /// given, and its one line says what it overrode. Without the off flag the answer is the one before it existed.
+    /// </summary>
+    bool AutoStairAsked(bool profileOn)
+    {
+        var args = Environment.GetCommandLineArgs();
+        var on = Array.IndexOf(args, "-autopilotWalkableStair") >= 0;
+        if (Array.IndexOf(args, "-autopilotWalkableStairOff") < 0) return profileOn || on;
+        Log("STAIR - -autopilotWalkableStairOff: the walkable stair is off for this run, every floor keeps C22's vestibule"
+            + (on ? " (-autopilotWalkableStair was given too: off wins)" : "") + (profileOn ? " (the level profile's walkableStair is on)" : ""));
+        return false;
+    }
+
+    /// <summary>
     /// AutoExitSteer's walkable-stair steps: from ExitEnter's line-up in N, along the shell's PathWaypoints (through the seal and
-    /// the change, which no longer stop the player) to the last one, on the far door's latch side; then, once the far door has
-    /// opened and AutoStairLeafSeconds passed, out through it into N' and on south past StartDoorShutDistance. False for a step
-    /// it leaves to the C22 walk (the route to N, the door's opening, the line-up, the unlock).
+    /// the change, which no longer stop the player) to the last one, on the far door's latch side (AutoStairPath); then, once the
+    /// far door has opened and AutoStairLeafSeconds passed, out through it into N' and on south past StartDoorShutDistance
+    /// (AutoStairOut). False for a step it leaves to the C22 walk (the route to N, the door's opening, the line-up, the unlock).
     /// </summary>
     bool AutoStairSteer(float dt, out Vector2 local)
     {
@@ -537,11 +591,23 @@ public sealed partial class FrontRooms3DGame
         if (autoExitStep == ExitEnter && autoExitLined && exitShell != null && exitPlan.stair) shell = exitShell;
         else if (autoExitStep == ExitSeal && exitShell != null && exitPlan.stair) shell = exitShell;
         else if (autoExitStep == ExitHold && startShell != null) shell = startShell;
-        else if (autoExitStep == ExitOut && startShell != null && floorStartedOnStair) return AutoStairOut(dt, out local);
+        else if (autoExitStep == ExitOut && startShell != null && floorStartedOnStair) return AutoStairOut(dt, autoExitClock, out local);
         if (shell == null) return false;
+        return AutoStairPath(dt, shell, autoExitStep == ExitEnter, out local);
+    }
+
+    /// <summary>
+    /// The walk along <paramref name="shell"/>'s PathWaypoints to the last one, on the far door's latch side, where it stands. A
+    /// shell not walked last time starts again at its first waypoint when <paramref name="fromStart"/> (the EXIT scenario's step
+    /// into X1, X16's walk down a start shell); the same shell walks on through the seal and the change. False when the shell
+    /// gives no waypoints.
+    /// </summary>
+    bool AutoStairPath(float dt, IFrontRoomsStairShell shell, bool fromStart, out Vector2 local)
+    {
+        local = Vector2.zero;
         if (!ReferenceEquals(shell, autoStairShell))
         {
-            if (autoExitStep == ExitEnter) autoStairWaypoint = 0;
+            if (fromStart) autoStairWaypoint = 0;
             autoStairShell = shell;
         }
         var points = shell.PathWaypoints;
@@ -555,12 +621,13 @@ public sealed partial class FrontRooms3DGame
         return true;
     }
 
-    // Out through the far door: its middle and on into N', then (C22's walk out turned round) south across N' into the cell
-    // beyond it, to its middle (StartDoorShutDistance is 4 m).
-    bool AutoStairOut(float dt, out Vector2 local)
+    // Out through the far door once it has stood open AutoStairLeafSeconds (sinceOpen: the EXIT scenario's step clock, X16's
+    // AutoStairSinceOpen): its middle and on into N', then (C22's walk out turned round) south across N' into the cell beyond it,
+    // to its middle (StartDoorShutDistance is 4 m).
+    bool AutoStairOut(float dt, float sinceOpen, out Vector2 local)
     {
         local = Vector2.zero;
-        if (!floorDoorOpened || autoExitClock < AutoStairLeafSeconds) return true;
+        if (!floorDoorOpened || sinceOpen < AutoStairLeafSeconds) return true;
         var feet = playerRoot.position;
         var here = map.CellOf(feet);
         var south = -AutoExitNorthOf(feet);
@@ -593,6 +660,24 @@ public sealed partial class FrontRooms3DGame
         return true;
     }
 
+    /// <summary>Seconds since this floor's far door opened (floorClock: the far landing reached, then the hold); 0 before it opens.</summary>
+    float AutoStairSinceOpen => floorDoorOpened ? floorClock - stairFarArrivedAt - floorHeldFor : 0f;
+
+    /// <summary>
+    /// A walkable-stair change as the autopilot's walks check it, in the change's frame or after it (the EXIT scenario's
+    /// AutoStairFloorStarted, X16's StartFloorDescend), from the old X1 <paramref name="x1"/>: the shell the floor began in moved up
+    /// by its FloorToFloor and the player by the same delta (moved); the old X1-X2 the start area with its door N' south of X1
+    /// (area); the next EXIT planned with its stairwell made, or its shell when it is a stair too (next).
+    /// </summary>
+    void AutoStairChange(GridCoord x1, out bool moved, out bool area, out bool next)
+    {
+        var shell = startShell;
+        moved = shell != null && Mathf.Abs(stairRebaseDelta.y - shell.FloorToFloor) < 1e-4f && stairRebaseDelta.x == 0f && stairRebaseDelta.z == 0f;
+        area = map.HasStartArea && map.StartIsStair && map.InStartArea(x1) && map.InStartArea(new GridCoord(x1.x, x1.y + 1))
+            && startDoorCell == new GridCoord(x1.x, x1.y - 1);
+        next = map.HasExitArea && map.ExitCell != x1 && (exitPlan.stair ? exitShell != null && map.ExitIsStair : exitStairwell != null);
+    }
+
     /// <summary>
     /// AutopilotFloorStarted's check for a walkable-stair change, in its own frame: one floor down, the map root where it was, the old
     /// X1-X2 the start area (its door N' south of X1) with the player in it, the shell moved up by its FloorToFloor and the player by
@@ -602,10 +687,7 @@ public sealed partial class FrontRooms3DGame
     void AutoStairFloorStarted(bool rootKept, bool parked, GridCoord feetCell)
     {
         var shell = startShell;
-        var moved = shell != null && Mathf.Abs(stairRebaseDelta.y - shell.FloorToFloor) < 1e-4f && stairRebaseDelta.x == 0f && stairRebaseDelta.z == 0f;
-        var area = map.HasStartArea && map.StartIsStair && map.InStartArea(autoExitX) && map.InStartArea(new GridCoord(autoExitX.x, autoExitX.y + 1))
-            && startDoorCell == new GridCoord(autoExitX.x, autoExitX.y - 1);
-        var next = map.HasExitArea && map.ExitCell != autoExitX && (exitPlan.stair ? exitShell != null && map.ExitIsStair : exitStairwell != null);
+        AutoStairChange(autoExitX, out var moved, out var area, out var next);
         var ok = autoExitStep == ExitSeal && floor == autoExitFloorFrom + 1 && rootKept && area && map.InStartArea(feetCell) && parked && moved && next && map.StreamFocus.HasValue;
         AutoExitCheck(ok, "floor " + autoExitFloorFrom + " -> " + floor + " (" + FloorLabel(floor) + ", seed " + floorSeed + ", walkable stair): changed in " + AutoF(floorSwapMs, "0.0")
             + " ms; root " + (rootKept ? "kept" : "MOVED") + "; old X1-X2 " + autoExitX + " is the start area " + (area ? "with its door on N'" : "NOT as asked")

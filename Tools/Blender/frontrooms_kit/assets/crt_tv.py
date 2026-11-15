@@ -27,6 +27,9 @@ import bmesh
 from mathutils import Vector
 
 NAME = "Kit_CRTTV"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 rebuilt.
+LOD_LEVELS = {1: "q"}
 LOD1 = 0.42
 
 BLACK = "Prop_PlasticBlack"

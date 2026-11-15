@@ -68,6 +68,22 @@ public sealed class FrontRoomsTitleVignette
     /// <summary>The lit pool's lamps held in the glaze (title_renovation): its box probe, captured once per attach by the stream
     /// (TitleRooms.TickTitlePools). Null for every other family, on the phone tier and where it could not be built.</summary>
     public FrontRoomsTitlePoolGlaze glaze;
+    /// <summary>Per lamp, a second Light that goes with it (STREAM-POOL 2026-11-12: P1-A's bounce down from its lit ceiling patch,
+    /// bound to its box as the map's rig and scene 4's DownFill bind it); null where none. The stream sets it to its lamp's state
+    /// and level (TitleRooms.SyncVignetteFollower) and counts it in the light budget.</summary>
+    public Light[] follow = new Light[0];
+    public float[] followBase = new float[0];
+    /// <summary>Per lamp, its lens's colour and peak where they differ from lensColor / lensPeak (the pool's niches beside its
+    /// wall boxes); null: the vignette's for every lamp.</summary>
+    public Color[] lensColors;
+    public float[] lensPeaks;
+    /// <summary>The wet niches among the lamps: FrontRoomsWaterSubmerged.RegisterNiche while the room's water is on.</summary>
+    public Light[] niches = new Light[0];
+    /// <summary>The plan rectangles of a room's water (room space: x across, y = z along; the pool's basins): where InTitleWater
+    /// answers true. No player stands there: the pool's edge guards (FrontRoomsTitleVignettes.Pool.cs) fence them.</summary>
+    public Rect[] keepOut = new Rect[0];
+    /// <summary>The caustic nets' source radius for this room's lamps (m); 0: the stream's TitleCausticRadius.</summary>
+    public float causticRadius;
     /// <summary>The stream sequence it stands in, -1 while it waits in the bank.</summary>
     public int inSequence = -1;
     public int Count => lights.Length;
@@ -82,27 +98,61 @@ public sealed class FrontRoomsTitleVignette
 ///             and the game's Office base (title_renovation 11-05: the 0.10 m rubber cove at the floor, 6 mm proud, in Cove_Base, as
 ///             the map gives Office faces; the slot's raised rails put away).
 ///   Run       Run! B armed (R-B strips with the red tube, Red 11-04 06:22 "加，用更亮档"): a 2.84 m corridor on the axis (faces x +-1.42,
-///             the map's width; Red 10-31: a corridor stays a corridor), FrontRoomsRunDress over a 4-cell layout (VCT and lane,
-///             lower tone, cove, bumper rails, sprinkler main, tray, EMT, the fire gear by the entrance, one extinguisher cabinet,
-///             the ELECTRICAL ROOM side door, the janitor cart), a strip every cell with its soffit halo, all four shadowed,
-///             the T-A unit dark; the strips strike from the entrance toward the far door one cell at a time; no EXIT sign (C41).
+///             the map's width; Red 10-31: a corridor stays a corridor), 24 m long over two slots since stream_feedback (Red
+///             2026-11-12 18:18:31: twice as long, for the depth a corridor with no width has to make up), FrontRoomsRunDress over
+///             an 8-cell layout placed by the map's Corridor(8) rules (VCT and lane, lower tone, cove, bumper rails, sprinkler main,
+///             tray, EMT, the fire gear by the entrance, the extinguisher cabinet at z 10.2, three locked side doors: ELECTRICAL
+///             ROOM z 5 right, STAFF ONLY z 17 left, NOT AN EXIT z 20 right, the chair dolly and the janitor cart in the first two
+///             pools), a strip every cell with its soffit halo, all eight shadowed, the two T-A units dark (z 3 right, the goal
+///             end's z 18 right); the strips strike from the entrance toward the far door one cell at a time; no EXIT sign (C41).
+///             The slot after it holds RunTail (no geometry: the stream's cover for the corridor's second half). run_port (2026-11-12,
+///             PORT-AUDIT PA.5 item 1): the dress also takes scene 4's P20 back-of-house kits (FrontRoomsRunDress.TakesServices): the
+///             24 x 12 in supply duct high on the right between the two units (square elbows into the right wall at both ends), its
+///             strap hangers and fire damper angles; the Class II hose cabinet opposite the extinguisher cabinet (the right block wall
+///             opens round its semi-recessed tub, BlockWithOpening); the time clock by the entrance on the left; the mop rack beside
+///             NOT AN EXIT's casing on its hinge side.
 ///   Waiting   a B-floor night post (BS4; walls "这个版本可以" 10-22): the Post Room finish (eggshell, 6 in crash rail, VCT with its
-///             dark border), the slot's twelve L03, two tandem rows facing across the lane (T-B slate), the magazine rack, the
-///             coat stand, the smoking stand, the guard's counter with his jacket on the chair, a wall clock, a dark wall TV.
+///             dark border), two tandem rows facing across the lane (T-B slate), the magazine rack, the coat stand, the smoking
+///             stand, the guard's counter with his jacket on the chair, a wall clock (its dark wall TV went with Red's 2026-11-12
+///             18:19:31 "no small TV in the stream rooms": stream_feedback). WAITING-PORT (2026-11-13; FrontRoomsTitleVignettes.
+///             Waiting.cs) gave it the station's own ceiling and lamps: its L03 on the station's cells in the station's set modes
+///             (Steady beside the way in, Dim, the axis cell before the far door off), the gypsum bands over both doors, the
+///             station trim's own profiles round all four sides, and the post as the station's counter faces its way in, with the
+///             key board, the annunciator, the key cabinet, the sign-out sheet and the watchclock hook.
 ///   Pool      a pool-level room (bathroom_rooms D1, the pool look's PL_Chain as built in W/proj_unlock 11-04: floor -0.15, ankle
-///             water -0.03, the band at floor + 1.2 .. 1.5, tile everywhere, "瓷白"): dry tiled sills at both doors (the walnut
-///             pair never stands in water, C11), the slot's L03 with one in three dead. Its materials, grade, zone look and water
-///             come from the pool look when it is in the project (soft references: nothing here needs its code to compile);
-///             without it, main's stand-ins (FrontRoomsPoolMaterials). title_renovation (11-05, Red 13:1x "我看了一下，这个瓷砖非常work，
-///             因此我需要你在无限流房间里利用这个瓷砖来做新无限流房间的纹理材质和水光。水色需要最深"): scene 4's GZ-C in the room: the
-///             lamps held in the glaze (FrontRoomsTitlePoolGlaze: a box probe captured once per attach, desktop), 游戏视觉's water
-///             light at Recommended while a title pool water is on (TitleRooms), caustic nets from two of the room's lamps, and the
-///             deepest water, absorbScale 12 (scene 4's K 9 ankle value).
+///             water -0.03 between dry sills, the slot's L03) until STREAM-POOL (2026-11-12) rebuilt it to image 1's standard
+///             (FrontRoomsTitleVignettes.Pool.cs): a tiled causeway on the doors' axis between two real basins (1.07 m at the
+///             entry steps to 1.52 m at the deep end) behind image 1's roll-out edge, end and side decks, the cove, the lane line
+///             and its target, drains, inlets and blank depth inlays, the ring buoys either side of the far door, and image 2's
+///             lamps as the zone lamps line built them (P1-A wall boxes with their bounces, P2-A wet niches), the slot's L03 put
+///             away; the player is kept out of the basins. Its materials, grade, zone look and water come from the pool look
+///             (soft references); without it, main's stand-ins. Kept from title_renovation (11-05, Red 13:1x
+///             "我看了一下，这个瓷砖非常work，因此我需要你在无限流房间里利用这个瓷砖来做新无限流房间的纹理材质和水光。水色需要最深"):
+///             the lamps held in the glaze (FrontRoomsTitlePoolGlaze, desktop), 游戏视觉's water light at Recommended while a
+///             title pool water is on (TitleRooms), caustic nets from two of the room's lamps (the boxes' bounces); the deep basins
+///             take image 1's water colour (absorbScale 4: over 1.07-1.52 m of water a deeper colour than the 11-05 ankle water's
+///             12 over 0.12 m).
 ///   Low       a Low stock room (Red 10-31 "低矮区按推荐"): a 2.4 m soffit stepping up to the door head 1.2 m from each end wall,
-///             eight 4 ft wraps on it, steel-and-ply storage along the walls; no base (the game's Low rooms are Level 0 theme).
-///   DarkPool  the pool room with every overhead dead and four wet niches glowing under the water (P2-A is still Red's pick;
-///             these are stand-in niches, a lit face in the tile, no kit); absorbScale 12, the niches wet niches of the water while
-///             it is on (their light comes up out of the basin); no probe (its cube Refl_PoolDead holds the niches).
+///             no base (the game's Low rooms are Level 0 theme). Since LOW-PORT (2026-11-13; FrontRoomsTitleVignettes.Low.cs) a 1990
+///             back-of-house stock room in scene 4's kits: three double-faced rows of steel shelving stocked with records cartons and
+///             fanfold forms, a load on its pallet jack, a tall load, a platform truck and carton stacks by the entrance, P20's wire
+///             cage in the far right corner (its padlocked door a locked door), the floor machine by the far door; ten Lo-C wraps
+///             over its aisles, one at the map's Dim level.
+///   DarkPool  the same pool room with every wall box dead (no light, a dark lens, no lit patch) and its six P2-A niches the
+///             only light, wet niches of the water while it is on (their light comes up out of the basin); no probe (its cube
+///             Refl_PoolDead holds the niches).
+///   Computer  (title families, 2026-11-13; FrontRoomsTitleVignettes.Computer.cs) scene 4's SP3 computer room: the access floor,
+///             two rows of 1989 system cabinets across a 6 m operator floor, the reel drives facing the crawl on the far wall, the
+///             console and the band printer by the entrance, the halon power-off stations; Level 0's finish under the slot's L03.
+///   Files     (FrontRoomsTitleVignettes.Files.cs) SP3's file mezzanine as its files floor: two banks of ten mobile carriages
+///             either side of the axis, one aisle open in each, the laterals and the incoming cartons by the entrance, the open
+///             files and the fiche reader by the far door; Level 0's finish under the slot's L03.
+///   Training  (FrontRoomsTitleVignettes.Training.cs) SP3's training room flattened to the slot: ganged training tables either
+///             side of a centre aisle facing the far wall's screen and board, the overhead, the lectern, the instructor's table;
+///             its own L03 in a training room's layout (the row over the screen switched off); Level 0's finish.
+///   Dock      (FrontRoomsTitleVignettes.Dock.cs) SP5's loading dock: a platform on the walk line, the truck well with the
+///             leveler, bumpers and edge guard, the coiling door half up on the sodium-lit areaway, the stair down; Run! B's block
+///             and soffit; its own strips, the dock light and two sodium heads (DockLampDeal).
 /// Not built: the club (no locker or bench kits exist: it waits on the pool look's club dress), the stairwell (a 3 m safe zone),
 /// the Tall and pool halls (5.4 m: RoomHeight is a const).
 /// Shadows (技术美术调研 row 4, FrontRoomsRoomStream.FamilyShadows): each family casts only from the lamps over its furniture
@@ -110,7 +160,7 @@ public sealed class FrontRoomsTitleVignette
 /// soft-shadow filter set explicitly: the map's FrontRoomsMapWorld.ShippedShadowFilter (row 16, option D: Low), so the filter
 /// every lamp ships with lives in one place.
 /// </summary>
-public static class FrontRoomsTitleVignettes
+public static partial class FrontRoomsTitleVignettes
 {
     const float W = FrontRoomsRoomStream.RoomWidth, L = FrontRoomsRoomStream.RoomLength, H = FrontRoomsRoomStream.RoomHeight;
     /// <summary>The slot's side walls' inner faces (0.26 m walls on x +-5.75).</summary>
@@ -138,11 +188,17 @@ public static class FrontRoomsTitleVignettes
         switch (family)
         {
             case FrontRoomsRoomStream.TitleFamily.Office: return FrontRoomsLampKit.Available(FrontRoomsLampKit.Family.Pendant);
-            case FrontRoomsRoomStream.TitleFamily.Run: return FrontRoomsLampKit.Available(FrontRoomsLampKit.Family.Strip) && FrontRoomsSurfaces.TryGet("RunB_Floor") != null;
+            case FrontRoomsRoomStream.TitleFamily.Run:
+            case FrontRoomsRoomStream.TitleFamily.RunTail: return FrontRoomsLampKit.Available(FrontRoomsLampKit.Family.Strip) && FrontRoomsSurfaces.TryGet("RunB_Floor") != null;
             case FrontRoomsRoomStream.TitleFamily.Waiting: return FrontRoomsSurfaces.TryGet("Station_Wall") != null && FrontRoomsKitLibrary.Has("Kit_TandemBeam3");
             case FrontRoomsRoomStream.TitleFamily.Low: return FrontRoomsLampKit.Available(FrontRoomsLampKit.Family.Wrap);
             case FrontRoomsRoomStream.TitleFamily.Pool:
             case FrontRoomsRoomStream.TitleFamily.DarkPool: return true;
+            // Title families (2026-11-13): each room's own check of the kits and surfaces it needs (its file)
+            case FrontRoomsRoomStream.TitleFamily.Computer: return ComputerAvailable;
+            case FrontRoomsRoomStream.TitleFamily.Files: return FilesReady();
+            case FrontRoomsRoomStream.TitleFamily.Training: return TrainingAvailable;
+            case FrontRoomsRoomStream.TitleFamily.Dock: return DockAvailable();
             default: return false;
         }
     }
@@ -156,10 +212,15 @@ public static class FrontRoomsTitleVignettes
         {
             case FrontRoomsRoomStream.TitleFamily.Office: return Office(bank, seed);
             case FrontRoomsRoomStream.TitleFamily.Run: return Run(bank);
+            case FrontRoomsRoomStream.TitleFamily.RunTail: return RunTail(bank);
             case FrontRoomsRoomStream.TitleFamily.Waiting: return Waiting(bank);
             case FrontRoomsRoomStream.TitleFamily.Pool: return Pool(bank, false);
             case FrontRoomsRoomStream.TitleFamily.DarkPool: return Pool(bank, true);
             case FrontRoomsRoomStream.TitleFamily.Low: return Low(bank);
+            case FrontRoomsRoomStream.TitleFamily.Computer: return Computer(bank, seed);
+            case FrontRoomsRoomStream.TitleFamily.Files: return Files(bank, seed);
+            case FrontRoomsRoomStream.TitleFamily.Training: return Training(bank, seed);
+            case FrontRoomsRoomStream.TitleFamily.Dock: return Dock(bank, seed);
             default: return null;
         }
     }
@@ -236,10 +297,20 @@ public static class FrontRoomsTitleVignettes
     /// and keeps its wall units on the end walls (chosen from seeds 0-399 by FrontRoomsTitleStreamSmoke.OfficeSeeds, 11-04).</summary>
     public const int OfficeDressSeed = 285;
 
+    /// <summary>OFFICE-PORT (2026-11-12): the records' own seed in the title Office (FrontRoomsOfficeKit's records and screens,
+    /// on with FrontRoomsOfficeKit.TitleRecords; the pods, wall units and every desk are OfficeDressSeed's, unmoved). Picked from
+    /// 2,000 records seeds in the layout simulator for what the Tour's camera meets: open-shelf end-tab files on the east wall's
+    /// near half and the west wall's far half (seen over the pods), a 2-drawer counter and the one open drawer between the copier
+    /// and the far door, the stack of chairs in the far right corner, two freestanding screens on the far pods' near ends facing
+    /// the camera across the cross aisle.</summary>
+    public const int OfficeRecordsSeed = 607;
+
     /// <summary>The title Office's bullpen: the Office kit's planned cubicle farm (FrontRoomsOfficeKit.Dress, the map's own
     /// planner and pods) on the room's floor, its 1.6 m chase lane centred on the corridor's axis (the planner centres its pod
     /// grid, so the lane between the two pod columns falls on x 0; a 0.5 m keepClear strip holds it), clear approaches at both
-    /// doors (the leaves swing 1.2 m into the room), no columns (the stream module has none). Public for the seed search.</summary>
+    /// doors (the leaves swing 1.2 m into the room), no columns (the stream module has none); since OFFICE-PORT, with
+    /// FrontRoomsOfficeKit.TitleRecords the records kits and screens where the walls and the pods' ends leave room
+    /// (OfficeRecordsSeed). Public for the seed search.</summary>
     public static Transform OfficeDress(Transform room, int seed)
     {
         var dress = new GameObject("office dress").transform;
@@ -253,7 +324,7 @@ public static class FrontRoomsTitleVignettes
             new Rect(-DoorKeepHalf - .03f, .35f, (DoorKeepHalf + .03f) * 2f, 1.2f),
             new Rect(-DoorKeepHalf - .03f, L - .35f - 1.2f, (DoorKeepHalf + .03f) * 2f, 1.2f),
         };
-        FrontRoomsOfficeKit.Dress(dress, area, H, seed, keep, new Rect[0]);
+        FrontRoomsOfficeKit.Dress(dress, area, H, seed, keep, new Rect[0], FrontRoomsOfficeKit.TitleRecords, OfficeRecordsSeed);
         return dress;
     }
 
@@ -286,6 +357,10 @@ public static class FrontRoomsTitleVignettes
     /// <summary>The corridor's half width (the map's Run! corridor: faces at x +-1.42, clear 2.84 m).</summary>
     public const float RunHalf = 1.42f;
 
+    /// <summary>stream_feedback: the Run! room's length, two slots (Red 2026-11-12 18:18:31 item 3), and its cells (3 m, the map's).</summary>
+    public const float RunLength = 2f * L;
+    public const int RunCells = 8;
+
     static FrontRoomsTitleVignette Run(Transform bank)
     {
         var v = Begin(FrontRoomsRoomStream.TitleFamily.Run, bank, "Run B armed");
@@ -303,39 +378,63 @@ public static class FrontRoomsTitleVignettes
         v.chase = true;
         v.reflectionZone = "Level0";
         // The end walls inside the corridor are the stream's door reveals (beside the walnut casing, 0.15 m a side, and the
-        // 0.17 m over its head): they wear the upper tone while the vignette stands in the slot (RefreshRoomMaterials).
+        // 0.17 m over its head): they wear the upper tone while the vignette stands in the slot (RefreshRoomMaterials); the far
+        // end's are the tail slot's (RunTail wears the same upper tone).
         v.wall = FrontRoomsSurfaces.TryGet("RunB_BlockUpper");
-        // The corridor's structure: two block walls on the axis's sides (colliders, both faces), the end walls are the stream's.
+        // The corridor's structure: two block walls on the axis's sides (colliders, both faces) over both slots, the end walls are
+        // the stream's (the head's entrance, the tail's far door); the door line between the slots is the seam (no wall).
         var block = FrontRoomsSurfaces.TryGet("RunB_BlockUpper") ?? FrontRoomsSurfaces.Room(RoomRule.Run, FrontRoomsSurfaces.Slot.Wall);
+        const float len = RunLength;
         var sideZ0 = EndFace;
-        var sideZ1 = L - EndFace;
-        for (var s = -1; s <= 1; s += 2)
-            Slab(t, s < 0 ? "run b corridor block left" : "run b corridor block right", new Vector3(s * (RunHalf + .08f), H * .5f, (sideZ0 + sideZ1) * .5f),
-                new Vector3(.16f, H, sideZ1 - sideZ0), block, true, ShadowCastingMode.On);
-        // The dress over a 4-cell layout: the map's rules for the finishes, the fire gear and the services, skinned on the
-        // corridor's faces (2 mm, 5 mm clear of the stream's door reveals), the VCT 1 mm over the slot's floor.
+        var sideZ1 = len - EndFace;
+        // The dress over an 8-cell layout: the map's rules for the finishes, the fire gear and the services, skinned on the
+        // corridor's faces (2 mm, 5 mm clear of the stream's door reveals), the VCT 1 mm over the slots' floor. The doors, cabinet,
+        // units and obstacles stand where RunRigLayout.Corridor(8) puts them on the map ("every position from the cell count by
+        // the rules, never by scaling"), the ends being the stream's door walls instead of the map's arch and goal door.
         var l = new RunRigLayout
         {
-            name = "TitleRun4",
-            halfWidth = RunHalf, length = L, height = H,
+            name = "TitleRun8",
+            halfWidth = RunHalf, length = len, height = H,
             skinShell = true, buildShell = false,
-            floorX0 = -RunHalf, floorX1 = RunHalf, floorZ0 = 0f, floorZ1 = L,
+            floorX0 = -RunHalf, floorX1 = RunHalf, floorZ0 = 0f, floorZ1 = len,
             laneHalf = .45f, accentRowsX = new[] { -.6f, .6f },
             // The services ride 0.18 / 0.06 m higher than the map's (main 2.62, tray 2.70): over the walnut pair's head casing
             // (2.73 m), where the map's corridor has its 2.2 m arch.
-            mainX = .55f, mainY = 2.80f, trayX = -.60f, trayY = 2.76f, emtWallX = -RunHalf, runZ0 = EndFace, runZ1 = L - EndFace,
-            goalPoint = new Vector3(0f, 1.05f, L), goalHalf = FrontRoomsDoubleDoorKit.Width * .5f, goalTop = FrontRoomsDoubleDoorKit.HeadBottom,
+            mainX = .55f, mainY = 2.80f, trayX = -.60f, trayY = 2.76f, emtWallX = -RunHalf, runZ0 = EndFace, runZ1 = len - EndFace,
+            goalPoint = new Vector3(0f, 1.05f, len), goalHalf = FrontRoomsDoubleDoorKit.Width * .5f, goalTop = FrontRoomsDoubleDoorKit.HeadBottom,
+            // run_port: the entrance is the stream's door pair too (not the map's 1.4 m arch): the duct's rule reads both openings.
+            archHalf = FrontRoomsDoubleDoorKit.Width * .5f, archTop = FrontRoomsDoubleDoorKit.HeadBottom,
         };
         const float faceInset = .005f;
-        // The ELECTRICAL ROOM door 2 m into cell 1 on the right (Corridor's rule); the cabinet on the left at z 7.2.
-        const float doorZ = 5f, cabinetZ = 7.2f;
         const float a0 = EndFace + faceInset;
-        var left = new RunWallFace { start = new Vector3(-RunHalf, 0f, a0), along = Vector3.forward, length = L - 2f * a0, normal = Vector3.right, gaps = new[] { new Vector2(cabinetZ - .16f - a0, cabinetZ + .16f - a0) } };
-        var right = new RunWallFace { start = new Vector3(RunHalf, 0f, a0), along = Vector3.forward, length = L - 2f * a0, normal = Vector3.left, gaps = new[] { new Vector2(doorZ - .545f - a0, doorZ + .545f - a0) } };
+        // Corridor(8): ELECTRICAL ROOM 2 m into cell 1 on the right, STAFF ONLY 2 m into cell 5 on the left (it stands a cell or
+        // more short of NOT AN EXIT), NOT AN EXIT 2 m into the cell two before the goal on the right; one cabinet at z 10.2 on the
+        // left (the next would be 31.2: past the goal); the T-A units on the odd lines from the entrance (z 3) and the goal unit
+        // two cells before the goal wall (z 18), both on the right (the remote heads between them come with the trip, which the
+        // title never plays); an obstacle in each pool but the goal's, between the units, on alternate walls from the right.
+        const float cell = Cell;
+        var doorElectrical = cell * 1 + 2f;
+        var doorStaff = cell * 5 + 2f;
+        var doorStencil = cell * (RunCells - 2) + 2f;
+        const float cabinetZ = 10.2f;
+        var sideDoors = new System.Collections.Generic.List<RunSideDoor> { new RunSideDoor { z = doorElectrical, side = 1f, face = "electrical" } };
+        if (doorStaff <= doorStencil - cell) sideDoors.Add(new RunSideDoor { z = doorStaff, side = -1f, face = "staff" });
+        sideDoors.Add(new RunSideDoor { z = doorStencil, side = 1f, face = "stencil" });
+        var leftGaps = new System.Collections.Generic.List<Vector2> { new Vector2(cabinetZ - .16f - a0, cabinetZ + .16f - a0) };
+        var rightGaps = new System.Collections.Generic.List<Vector2>();
+        for (var i = 0; i < sideDoors.Count; i++)
+        {
+            var d = sideDoors[i];
+            (d.side > 0f ? rightGaps : leftGaps).Add(new Vector2(d.z - FrontRoomsRunDress.SideDoorHalfGap - a0, d.z + FrontRoomsRunDress.SideDoorHalfGap - a0));
+        }
+        leftGaps.Sort((p, q) => p.x.CompareTo(q.x));
+        rightGaps.Sort((p, q) => p.x.CompareTo(q.x));
+        var left = new RunWallFace { start = new Vector3(-RunHalf, 0f, a0), along = Vector3.forward, length = len - 2f * a0, normal = Vector3.right, gaps = leftGaps.ToArray() };
+        var right = new RunWallFace { start = new Vector3(RunHalf, 0f, a0), along = Vector3.forward, length = len - 2f * a0, normal = Vector3.left, gaps = rightGaps.ToArray() };
         // Only the long faces: an end face would grow an arch reveal through the walnut frame (RunDress.Reveal); the end walls'
         // upper tone is the reveals' (above), their lower tone and cove the four strips below.
         l.walls = new[] { left, right };
-        l.sideDoors = new[] { new RunSideDoor { z = doorZ, side = 1f, face = "electrical" } };
+        l.sideDoors = sideDoors.ToArray();
         l.wallItems = new[]
         {
             new RunWallItem { kit = "Kit_PullStation", point = new Vector3(RunHalf, 1.2f - .09f, 1f), normal = Vector3.left },
@@ -343,24 +442,49 @@ public static class FrontRoomsTitleVignettes
             new RunWallItem { kit = "Kit_ExtinguisherCabinet", point = new Vector3(-RunHalf, 1.1f - .305f, cabinetZ), normal = Vector3.right },
             new RunWallItem { kit = "Kit_AlarmZoneCard", point = new Vector3(-RunHalf, 1.55f, .9f), normal = Vector3.right },
         };
-        // One obstacle, in a pool of light (darkness is never cover): the janitor cart against the left wall between strips 2 and 3.
-        l.obstacles = new[] { new RunObstacle { kit = "Kit_JanitorCart", position = new Vector3(-RunHalf + .37f, 0f, 9.3f), yaw = 90f } };
-        FrontRoomsRunDress.Build(t, l);
+        // The obstacles in a pool of light each (darkness is never cover): the map's pool kits relative to their pool's centre, on
+        // their own wall's side (RunRigLayout's PoolObstacles), pools between the units at z 3, 9 and 18.
+        l.obstacles = new[]
+        {
+            new RunObstacle { kit = "Kit_ChairDolly8", position = new Vector3(1.0f, 0f, 6f + .4f), yaw = 90f },
+            new RunObstacle { kit = "Kit_JanitorCart", position = new Vector3(-.63f, 0f, 13.5f), yaw = 90f },
+        };
+        // run_port: the T-A units in the layout (the dress keeps the duct clear of them), placed below from it.
+        l.units = new[] { new RunUnitDef { z = cell * 1, side = 1f }, new RunUnitDef { z = cell * (RunCells - 2), side = 1f } };
+        // The block walls. run_port: the hose cabinet is semi-recessed (its tub 0.12 into the block, FrontRoomsRunDress.HoseCabinetAt:
+        // opposite the extinguisher cabinet): the block wall on its side opens round its rough opening (the dress's finishes do too),
+        // its collider whole.
+        var hoseZ = 0f;
+        var hoseSide = 0f;
+        var hoseOn = FrontRoomsKitLibrary.Has(FrontRoomsRunDress.HoseCabinetKit) && FrontRoomsRunDress.HoseCabinetAt(l, out hoseZ, out hoseSide);
+        for (var s = -1; s <= 1; s += 2)
+        {
+            var blockName = s < 0 ? "run b corridor block left" : "run b corridor block right";
+            if (hoseOn && (s > 0) == (hoseSide > 0f))
+                BlockWithOpening(t, blockName, s * (RunHalf + .08f), sideZ0, sideZ1, hoseZ - FrontRoomsRunDress.HoseOpeningHalf, hoseZ + FrontRoomsRunDress.HoseOpeningHalf,
+                    FrontRoomsRunDress.HoseOpeningBottom, FrontRoomsRunDress.HoseOpeningTop, block);
+            else
+                Slab(t, blockName, new Vector3(s * (RunHalf + .08f), H * .5f, (sideZ0 + sideZ1) * .5f), new Vector3(.16f, H, sideZ1 - sideZ0), block, true, ShadowCastingMode.On);
+        }
+        FrontRoomsRunDress.Build(t, l, true);
         var lower = FrontRoomsSurfaces.TryGet("RunB_BlockLower");
         var cove = FrontRoomsSurfaces.TryGet("RunB_Cove");
         var strip = RunHalf - DoorCasingHalf;
         for (var e = 0; e < 2; e++)
         for (var s = -1; s <= 1; s += 2)
         {
-            var z = e == 0 ? EndFace + .006f : L - EndFace - .006f;
+            var z = e == 0 ? EndFace + .006f : len - EndFace - .006f;
             var x = s * (DoorCasingHalf + strip * .5f);
             if (lower != null) Slab(t, "run b end lower tone " + e + (s < 0 ? " left" : " right"), new Vector3(x, .6f, z), new Vector3(strip, 1.2f, .002f), lower, false, ShadowCastingMode.Off);
             if (cove != null) Slab(t, "run b end cove " + e + (s < 0 ? " left" : " right"), new Vector3(x, .051f, z + (e == 0 ? .0015f : -.0015f)), new Vector3(strip, .102f, .003f), cove, false, ShadowCastingMode.Off);
         }
-        // The T-A unit by the entrance, dark while armed (its heads come with the trip, which the title never plays).
-        WallKit(t, "Kit_EmergencyTwinHead", new Vector3(RunHalf, 2.45f - .1f, 3f), Vector3.left, "run b twin head unit");
+        // The T-A units, dark while armed (their heads come with the trip, which the title never plays): by the entrance and the
+        // goal end's, Corridor(8)'s units 0 and 2 (z 3 and z 18, both on the right).
+        for (var u = 0; u < l.units.Length; u++)
+            WallKit(t, "Kit_EmergencyTwinHead", new Vector3(l.units[u].side * RunHalf, 2.45f - .1f, l.units[u].z), l.units[u].side > 0f ? Vector3.left : Vector3.right,
+                u == 0 ? "run b twin head unit" : "run b twin head unit goal");
         // A strip every cell (z 1.8 + 3k), its channel on the soffit, its long axis along the corridor; each Light shadowed (F7).
-        var count = 4;
+        var count = RunCells;
         Alloc(v, count, true, true);
         var phone = Phone || FrontRoomsRunRig.WebGLTier;
         var haloMaterial = FrontRoomsRunRig.CreateHaloMaterial(new Color(.45f, .47f, .50f));
@@ -377,82 +501,46 @@ public static class FrontRoomsTitleVignettes
             v.halo[k] = FrontRoomsRunRig.BuildHalo(frame, new Vector3(0f, -.003f, 0f), haloMaterial);
         }
         v.shadowCount = count;
-        Grade(t, "Run_B", new Vector3(0f, H * .5f, L * .5f), new Vector3(RunHalf * 2f + .16f, H, L - .3f), 1f);
+        Grade(t, "Run_B", new Vector3(0f, H * .5f, len * .5f), new Vector3(RunHalf * 2f + .16f, H, len - .3f), 1f);
         return v;
     }
 
-    // ---------------------------------------------------------------------------------------------------------- the waiting room
-    static FrontRoomsTitleVignette Waiting(Transform bank)
+    /// <summary>stream_feedback: the Run! room's second slot. No geometry and no lamps of its own: the head's 24 m vignette covers
+    /// it; standing in its slot it puts the slot's twelve L03 and rails away and gives its walls (the far door's reveals) the
+    /// Run's upper tone.</summary>
+    static FrontRoomsTitleVignette RunTail(Transform bank)
     {
-        var v = Begin(FrontRoomsRoomStream.TitleFamily.Waiting, bank, "Waiting night post");
-        var t = v.root.transform;
-        // Post Room: eggshell walls, VCT with its dark border, the Level 0 ceiling and its twelve L03 in the Level 0 colour.
-        v.wall = FrontRoomsSurfaces.TryGet("Station_Wall");
-        v.floor = FrontRoomsSurfaces.TryGet("Station_Floor");
-        v.ceiling = null;
+        var v = Begin(FrontRoomsRoomStream.TitleFamily.RunTail, bank, "Run B tail (cover)");
+        v.ownLamps = true;
         v.hideBaseboards = true;
+        v.wall = FrontRoomsSurfaces.TryGet("RunB_BlockUpper");
         v.reflectionZone = "Level0";
-        v.slotIntensity = 5.2f;
-        v.deadChance = .04f;
-        v.unstableChance = .10f;
-        var rail = FrontRoomsSurfaces.TryGet("Station_CrashRail");
-        var border = FrontRoomsSurfaces.TryGet("Station_FloorBorder");
-        var cove = FrontRoomsSurfaces.TryGet("Station_Base") ?? FrontRoomsSurfaces.CoveBase;
-        const float railBottom = .78f, railTop = .93f, railProud = .025f, borderWidth = .30f;
-        var zMid = L * .5f;
-        var zLen = L - 2f * EndFace;
-        for (var s = -1; s <= 1; s += 2)
-        {
-            var x = s * SideFace;
-            // the 6 in crash rail along both long walls; the cove base; the floor's dark border 1 mm over the VCT
-            if (rail != null) Slab(t, s < 0 ? "post crash rail left" : "post crash rail right", new Vector3(x - s * railProud * .5f, (railBottom + railTop) * .5f, zMid),
-                new Vector3(railProud, railTop - railBottom, zLen - .02f), rail, false, ShadowCastingMode.On);
-            Slab(t, s < 0 ? "post cove left" : "post cove right", new Vector3(x - s * .004f, .05f, zMid), new Vector3(.008f, .1f, zLen), cove, false, ShadowCastingMode.Off);
-            if (border != null) Slab(t, s < 0 ? "post vct border left" : "post vct border right", new Vector3(x - s * borderWidth * .5f, .0005f, zMid),
-                new Vector3(borderWidth, .001f, zLen), border, false, ShadowCastingMode.Off);
-        }
-        if (border != null)
-            for (var e = 0; e < 2; e++)
-            {
-                var z = e == 0 ? EndFace + borderWidth * .5f : L - EndFace - borderWidth * .5f;
-                var span = SideFace - DoorCasingHalf - borderWidth;
-                for (var s = -1; s <= 1; s += 2)
-                    Slab(t, "post vct border end " + e + (s < 0 ? " left" : " right"), new Vector3(s * (DoorCasingHalf + span * .5f), .0005f, z), new Vector3(span, .001f, borderWidth), border, false, ShadowCastingMode.Off);
-            }
-        // Two tandem rows facing across the lane (T-B slate: Kit_TandemBeam3, Red's pick still open), front edges 1.2 m off the axis.
-        const float rowX = 1.55f;
-        FloorKit(t, "Kit_TandemBeam3", new Vector3(-(rowX + .30f), 0f, 4.05f), 90f, "post tandem left a");
-        FloorKit(t, "Kit_TandemBeam3", new Vector3(-(rowX + .30f), 0f, 6.12f), 90f, "post tandem left b");
-        FloorKit(t, "Kit_TandemBeam3", new Vector3(rowX + .30f, 0f, 4.05f), 270f, "post tandem right a");
-        FloorKit(t, "Kit_TandemBeam2Table", new Vector3(rowX + .30f, 0f, 6.12f), 270f, "post tandem right b");
-        FloorKit(t, "Kit_SmokingStand", new Vector3(-(rowX + .30f), 0f, 7.55f), 0f, "post smoking stand");
-        FloorKit(t, "Kit_TrashBin", new Vector3(-(rowX + .40f), 0f, 2.65f), 0f, "post bin");
-        // The coat stand by the entrance, the magazine rack and the notice board on the left wall, the water cooler at the far end.
-        FloorKit(t, "Kit_HatStand", new Vector3(-(SideFace - .45f), 0f, 1.05f), 0f, "post coat stand");
-        WallKit(t, "Kit_MagazineRack", new Vector3(-SideFace, 0f, 2.45f), Vector3.right, "post magazine rack");
-        WallKit(t, "Kit_NoticeBoard", new Vector3(-SideFace, 0f, 5.1f), Vector3.right, "post notice board");
-        FloorKit(t, "Kit_WaterCooler", new Vector3(-(SideFace - .215f), 0f, 9.4f), 90f, "post water cooler");
-        // The guard's counter in the far right corner, along the wall, his jacket on the chair behind it; the radio and the book.
-        const float counterX = 4.3f;
-        FloorKit(t, "Kit_StationCounter_End", new Vector3(counterX, 0f, 8.2875f), 270f, "post counter end a");
-        FloorKit(t, "Kit_StationCounter_Run075", new Vector3(counterX, 0f, 8.65f), 270f, "post counter run a");
-        FloorKit(t, "Kit_StationCounter_Run120", new Vector3(counterX, 0f, 9.625f), 270f, "post counter run b");
-        FloorKit(t, "Kit_StationCounter_End", new Vector3(counterX, 0f, 10.2125f), 270f, "post counter end b");
-        FloorKit(t, "Kit_RegisterBook", new Vector3(counterX - .15f, 1.07f, 9.575f), 270f, "post register");
-        FloorKit(t, "Kit_TentCard", new Vector3(counterX - .15f, 1.07f, 8.925f), 270f, "post tent card");
-        FloorKit(t, "Kit_DeskBlotter", new Vector3(counterX + .02f, .74f, 9.325f), 90f, "post blotter");
-        FloorKit(t, "Kit_CoffeeCup", new Vector3(counterX + .18f, .7505f, 9.125f), 90f, "post coffee cup");
-        FloorKit(t, "Kit_DeskPhone_Corded", new Vector3(counterX + .10f, .74f, 8.645f), 110f, "post desk phone");
-        FloorKit(t, "Kit_RadioCharger", new Vector3(counterX + .12f, .74f, 8.405f), 90f, "post radio");
-        FloorKit(t, "Kit_TaskChair_Charcoal", new Vector3(counterX + .72f, 0f, 9.35f), 245f, "post guard chair");
-        FloorKit(t, "Kit_JacketDraped", new Vector3(counterX + .72f, 0f, 9.35f), 245f, "post guard jacket");
-        // The wall clock over the rows; the wall TV high on the right wall, dark (the T6 set is the title's only screen).
-        WallKit(t, "Kit_WallClock", new Vector3(SideFace, 2.2f, 6.1f), Vector3.left, "post clock");
-        WallTv(t, new Vector3(SideFace, 0f, 2.7f), Vector3.left);
-        // Row 4: the slot's L03 over the rows and the counter cast, tight (the stream picks them: ApplyShadowRoles).
-        v.occluders = Occluders(t, t);
+        v.lampColor = new Color(.90f, .95f, 1f);
+        v.lensColor = new Color(.90f, .95f, 1f);
+        v.deadChance = 0f;
+        v.unstableChance = 0f;
         return v;
     }
+
+    /// <summary>run_port: a corridor block wall (centre x, z0 - z1 long, the room's height, 0.16 m thick) with a rough opening oz0 - oz1 by
+    /// oy0 - oy1 through it (the hose cabinet's: its tub is semi-recessed): four render pieces round the opening, casting as the whole wall
+    /// did, and one collider for the whole wall, so the walk is as before (the cabinet's trim and door cover the opening). The dress's skin
+    /// hides the block's inner face, so the pieces' own metre UVs never show.</summary>
+    static void BlockWithOpening(Transform t, string name, float x, float z0, float z1, float oz0, float oz1, float oy0, float oy1, Material block)
+    {
+        Slab(t, name + " before the opening", new Vector3(x, H * .5f, (z0 + oz0) * .5f), new Vector3(.16f, H, oz0 - z0), block, false, ShadowCastingMode.On);
+        Slab(t, name + " past the opening", new Vector3(x, H * .5f, (oz1 + z1) * .5f), new Vector3(.16f, H, z1 - oz1), block, false, ShadowCastingMode.On);
+        Slab(t, name + " under the opening", new Vector3(x, oy0 * .5f, (oz0 + oz1) * .5f), new Vector3(.16f, oy0, oz1 - oz0), block, false, ShadowCastingMode.On);
+        Slab(t, name + " over the opening", new Vector3(x, (oy1 + H) * .5f, (oz0 + oz1) * .5f), new Vector3(.16f, H - oy1, oz1 - oz0), block, false, ShadowCastingMode.On);
+        var c = new GameObject(name + " collider");
+        c.transform.SetParent(t, false);
+        c.transform.localPosition = new Vector3(x, H * .5f, (z0 + z1) * .5f);
+        c.AddComponent<BoxCollider>().size = new Vector3(.16f, H, z1 - z0);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------- the waiting room
+    // The night post (Waiting) is built in FrontRoomsTitleVignettes.Waiting.cs (WAITING-PORT, 2026-11-13). WallTv below is the
+    // station set this room hung until stream_feedback (Red 2026-11-12 18:19:31: no small TV in the stream rooms); nothing calls it.
 
     /// <summary>The station's wall TV (Kit_TVWallBracket + Kit_CRTTV_Station on its set_mount, 20 deg down), dark.</summary>
     static void WallTv(Transform parent, Vector3 wallPoint, Vector3 normal)
@@ -470,173 +558,12 @@ public static class FrontRoomsTitleVignettes
     }
 
     // ---------------------------------------------------------------------------------------------------------- the pool level
-    /// <summary>The pool look's PL_Chain values (W/proj_unlock FrontRoomsPoolLook.Spaces, 11-04): floor, water, band.</summary>
-    public const float PoolFloor = -.15f, PoolWater = -.03f, PoolBand0 = 1.2f, PoolBand1 = 1.5f;
-    /// <summary>The dry tiled sill in front of each door (the walnut pair never stands in water, C11).</summary>
-    public const float PoolSill = .9f;
-    /// <summary>Both pool rooms' water colour (FrontRoomsWaterSurface.absorbScale): 12, the deepest of the water line's set (scene 4's
-    /// key K 9 at ankle depth; the zones' own are PoolLevel 4, PoolDark 3). Red 2026-11-05 13:1x: "水色需要最深".</summary>
-    public const float PoolAbsorbScale = 12f;
-
-    static FrontRoomsTitleVignette Pool(Transform bank, bool dark)
-    {
-        var v = Begin(dark ? FrontRoomsRoomStream.TitleFamily.DarkPool : FrontRoomsRoomStream.TitleFamily.Pool, bank, dark ? "Pool dark" : "Pool level");
-        var t = v.root.transform;
-        var field = PoolTile("Field", FrontRoomsPoolMaterials.Tile);
-        var course = PoolTile("Course", FrontRoomsPoolMaterials.Band);
-        var mosaic = PoolTile("Mosaic", FrontRoomsPoolMaterials.Tile);
-        var deck = PoolTile("Deck", FrontRoomsPoolMaterials.Tile);
-        v.wall = field;
-        v.ceiling = field;
-        v.floor = null;
-        v.hideShellFloor = true;
-        v.hideBaseboards = true;
-        // The level's troffers (the map's pool pass: (.86, .96, 1)); one in three dead (PL_OfficeCeiling's rule). Dark: every one dead.
-        v.lampColor = new Color(.86f, .96f, 1f);
-        v.lensColor = Normalised(new Color(.86f, .96f, 1f));
-        v.lensPeak = FrontRoomsTrofferKit.LensPeak;
-        v.slotIntensity = 5.2f;
-        v.deadChance = dark ? 1f : .34f;
-        v.unstableChance = dark ? 0f : .06f;
-        v.reflectionZone = dark ? "PoolDead" : "PoolLevel";
-        // The sunken floor (mosaic) between the dry sills; the sills (deck tile) at the doors, full width; their risers.
-        var basinZ0 = PoolSill;
-        var basinZ1 = L - PoolSill;
-        Slab(t, "pool basin mosaic", new Vector3(0f, PoolFloor - .1f, (basinZ0 + basinZ1) * .5f), new Vector3(SideFace * 2f, .2f, basinZ1 - basinZ0), mosaic, true, ShadowCastingMode.On);
-        for (var e = 0; e < 2; e++)
-        {
-            var z0 = e == 0 ? -.02f : basinZ1;
-            var z1 = e == 0 ? basinZ0 : L + .02f;
-            Slab(t, e == 0 ? "pool sill entry" : "pool sill far", new Vector3(0f, -.12f, (z0 + z1) * .5f), new Vector3(SideFace * 2f, .24f, z1 - z0), deck, true, ShadowCastingMode.On);
-        }
-        // Tile from the sunken floor up to the slot's walls (their paper starts at 0), along both long walls over the basin.
-        for (var s = -1; s <= 1; s += 2)
-            Slab(t, s < 0 ? "pool skirt left" : "pool skirt right", new Vector3(s * (SideFace - .004f), PoolFloor * .5f, (basinZ0 + basinZ1) * .5f),
-                new Vector3(.008f, -PoolFloor + .002f, basinZ1 - basinZ0), field, false, ShadowCastingMode.Off);
-        // The band (the level's one accent): floor + 1.2 .. 1.5 on every face, 2 mm proud, round the doors' casings.
-        var b0 = PoolFloor + PoolBand0;
-        var b1 = PoolFloor + PoolBand1;
-        for (var s = -1; s <= 1; s += 2)
-            Slab(t, s < 0 ? "pool band left" : "pool band right", new Vector3(s * (SideFace - .001f), (b0 + b1) * .5f, L * .5f), new Vector3(.002f, b1 - b0, L - 2f * EndFace), course, false, ShadowCastingMode.Off);
-        // the pool's doors wear the pool's look (Part B of the zone doors; today's walnut pair until it is built): its trim stop
-        var poolCasingHalf = FrontRoomsDoubleDoorKit.TrimStopHalfFor(FrontRoomsDoubleDoorKit.Zone.Pool);
-        for (var e = 0; e < 2; e++)
-        {
-            var z = e == 0 ? EndFace + .006f : L - EndFace - .006f;
-            var span = SideFace - poolCasingHalf;
-            for (var s = -1; s <= 1; s += 2)
-                Slab(t, "pool band end " + e + (s < 0 ? " left" : " right"), new Vector3(s * (poolCasingHalf + span * .5f), (b0 + b1) * .5f, z), new Vector3(span, b1 - b0, .002f), course, false, ShadowCastingMode.Off);
-        }
-        // The ankle water over the basin, from sill to sill, the deepest of the water line's set (title_renovation, Red 13:1x
-        // "水色需要最深": scene 4's key K 9 ankle value). Its room reaches the walls past the sills, as scene 4's bodies' rooms do
-        // (roomMargin): the water light lights the end walls and the sills too, with no seam on the side walls at the sill line.
-        var water = Water(t, new Rect(-SideFace, basinZ0, SideFace * 2f, basinZ1 - basinZ0), PoolWater, H - PoolWater, PoolAbsorbScale, new Vector2(0f, PoolSill));
-        if (water != null) v.seenOnly = new[] { water };
-        // The lamps held in the glaze (title_renovation, scene 4's GZ-A): the lit pool's box probe, captured by the stream once per
-        // attach; desktop only (phones keep Refl_PoolLevel). The dark pool keeps Refl_PoolDead: its niches stand under the water.
-        if (!dark && !Phone) v.glaze = FrontRoomsTitlePoolGlaze.Build(t, PoolWater, PoolFloor, SideFace, EndFace);
-        // The dark pool: four wet niches in the long walls under the water, the room's only light (P2-A is still Red's pick: a lit
-        // face in the tile, no kit), struck as the room is revealed.
-        if (dark)
-        {
-            v.ownLamps = true;
-            v.keepSlotFixtures = true;
-            v.lampColor = new Color(.62f, .92f, 1f);
-            v.lensColor = new Color(.62f, .92f, 1f);
-            v.lensPeak = 3.2f;
-            v.deadChance = 0f;
-            v.unstableChance = 0f;
-            Alloc(v, 4, false, false);
-            var face = FrontRoomsPoolMaterials.Emissive("title niche face", new Color(.62f, .92f, 1f));
-            for (var k = 0; k < 4; k++)
-            {
-                var s = k % 2 == 0 ? -1f : 1f;
-                var z = k < 2 ? 3.6f : 8.4f;
-                var frame = new GameObject("pool niche " + k).transform;
-                frame.SetParent(t, false);
-                frame.localPosition = new Vector3(s * (SideFace - .003f), PoolFloor + .07f, z);
-                frame.localRotation = Quaternion.LookRotation(new Vector3(-s, 0f, 0f), Vector3.up);
-                var lensGo = Slab(frame, "pool niche lens " + k, Vector3.zero, new Vector3(.30f, .07f, .004f), face, false, ShadowCastingMode.Off);
-                v.lens[k] = lensGo.GetComponent<Renderer>();
-                var go = new GameObject("pool niche light " + k);
-                go.transform.SetParent(frame, false);
-                go.transform.localPosition = new Vector3(0f, .02f, .12f);
-                var light = go.AddComponent<Light>();
-                light.type = LightType.Point;
-                light.color = v.lampColor;
-                light.range = 4.5f;
-                light.intensity = 1.6f;
-                light.shadows = LightShadows.None;
-                FrontRoomsMapWorld.ShippedShadowFilter(light);
-                v.lights[k] = light;
-                v.baseIntensity[k] = 1.6f;
-            }
-            v.shadowCount = 0;
-        }
-        var zone = dark ? "PoolDark" : "PoolLevel";
-        var box = new Vector3(SideFace * 2f, H - PoolFloor, L - .3f);
-        var centre = new Vector3(0f, (H + PoolFloor) * .5f, L * .5f);
-        Grade(t, zone, centre, box, 1f);
-        ZoneLook(t, zone, centre, box, 1f, PoolWater);
-        return v;
-    }
+    // The pool rooms (Pool, DarkPool): FrontRoomsTitleVignettes.Pool.cs (STREAM-POOL, 2026-11-12).
 
     // ---------------------------------------------------------------------------------------------------------- the Low stock room
     /// <summary>The Low soffit (the map's Low class) and how far it stays off each end wall (under it the door head would show).</summary>
     public const float LowSoffit = 2.4f, LowStep = 1.2f;
-
-    static FrontRoomsTitleVignette Low(Transform bank)
-    {
-        var v = Begin(FrontRoomsRoomStream.TitleFamily.Low, bank, "Low stock room");
-        var t = v.root.transform;
-        v.ownLamps = true;
-        v.secondDrive = FrontRoomsTitleVignette.SecondDrive.None;
-        v.lampColor = new Color(1f, .96f, .88f);
-        v.lensColor = Normalised(new Color(1f, .96f, .88f));
-        v.lensPeak = FrontRoomsLampKit.WrapLensPeak;
-        v.deadChance = .03f;
-        v.unstableChance = .12f;
-        v.reflectionZone = "Level0";
-        // The game's Low rooms are Level 0 theme: no base (title_renovation: the slot's raised rails put away).
-        v.hideBaseboards = true;
-        var tile = FrontRoomsSurfaces.Room(RoomRule.Lobby, FrontRoomsSurfaces.Slot.Ceiling);
-        var paper = FrontRoomsSurfaces.Room(RoomRule.Lobby, FrontRoomsSurfaces.Slot.Wall);
-        // The dropped soffit (the 2'x2' print, world-projected, so it lines up with the slot's ceiling) and its two bulkhead faces.
-        var z0 = LowStep;
-        var z1 = L - LowStep;
-        Slab(t, "low soffit", new Vector3(0f, (LowSoffit + H) * .5f, (z0 + z1) * .5f), new Vector3(SideFace * 2f + .02f, H - LowSoffit, z1 - z0), tile, true, ShadowCastingMode.On);
-        Slab(t, "low bulkhead entry", new Vector3(0f, (LowSoffit + H) * .5f, z0 - .001f), new Vector3(SideFace * 2f, H - LowSoffit, .002f), paper, false, ShadowCastingMode.Off);
-        Slab(t, "low bulkhead far", new Vector3(0f, (LowSoffit + H) * .5f, z1 + .001f), new Vector3(SideFace * 2f, H - LowSoffit, .002f), paper, false, ShadowCastingMode.Off);
-        // Eight 4 ft wraps on the soffit, two columns off the lane; column +x first (lamps 0..3 cast).
-        var count = 8;
-        Alloc(v, count, false, false);
-        var phone = Phone;
-        for (var c = 0; c < 2; c++)
-        for (var r = 0; r < 4; r++)
-        {
-            var i = c * 4 + r;
-            var frame = new GameObject("low wrap " + i).transform;
-            frame.SetParent(t, false);
-            frame.localPosition = new Vector3(c == 0 ? 2.1f : -2.1f, LowSoffit, 2.4f + 2.4f * r);
-            v.lens[i] = FrontRoomsLampKit.Build(FrontRoomsLampKit.Family.Wrap, frame, Vector3.zero, Quaternion.identity, "low wrap lens " + i, phone);
-            v.lights[i] = DownLight(frame, "fluorescent light " + i, .09f, 162f, 96f, v.lampColor, 5f, 9f, false);
-            v.baseIntensity[i] = 5f;
-        }
-        // Storage along both walls, the lane clear (Low_Storage_2x3's kits).
-        WallFloorKit(t, "Kit_Bookcase", -1f, 2.6f, "low bookcase");
-        WallFloorKit(t, "Kit_PlyCabinet", -1f, 5.0f, "low ply cabinet");
-        WallFloorKit(t, "Kit_RollingCabinet", -1f, 6.2f, "low rolling cabinet");
-        WallFloorKit(t, "Kit_Bookcase", -1f, 8.9f, "low bookcase b");
-        FloorKit(t, "Kit_Pallet", new Vector3(4.55f, 0f, 2.9f), 0f, "low pallet");
-        FloorKit(t, "Kit_Crate", new Vector3(4.6f, .144f, 2.9f), 12f, "low crate");
-        FloorKit(t, "Kit_HandTruck_Cartons", new Vector3(3.6f, 0f, 6.4f), 200f, "low hand truck");
-        FloorKit(t, "Kit_StepStool", new Vector3(4.95f, 0f, 8.3f), 75f, "low step stool");
-        FloorKit(t, "Kit_Crate", new Vector3(4.7f, 0f, 9.8f), -6f, "low crate b");
-        // Row 4: the wraps over the shelving and the stock cast, tight; the rest light unshadowed.
-        v.occluders = Occluders(t, t);
-        PickOwnShadows(v, 162f, 96f, 9f);
-        return v;
-    }
+    // The Low stock room's builder: FrontRoomsTitleVignettes.Low.cs (LOW-PORT, 2026-11-13: scene 4's back-of-house kits).
 
     // ---------------------------------------------------------------------------------------------------------- helpers
     static void Alloc(FrontRoomsTitleVignette v, int n, bool second, bool halo)

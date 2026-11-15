@@ -35,7 +35,7 @@
  ],
  "partFrame": "origin on the leaf's pull face at the armature's centre; +X out of the face; +Y up; +Z along the leaf toward its latch edge; the disc normal (cos 25, 0, sin 25)",
  "lodDistances": [
-  2.0,
+  6.1,
   7.0,
   20.0
  ],

@@ -11,11 +11,14 @@ using UnityEngine;
 /// one hums at 42 %. A per-lamp limiter holds back any change that would make a 4th flash within a second (WCAG 2.3.1), and
 /// Reduce Flashing (FrontRoomsSettings) turns every dip into one slow sag, as in the game. The clocks and the RNG advance
 /// exactly as before whichever way, so a lamp is deterministic from its seed.
-/// Pool lamps stay steady until the 0d glint finding is fixed (steadyOnly; research/structures_assets 20_research.md C.3.2):
-/// the pool districts' fluorescents and every lamp over water roll Steady.
+/// The pool districts' troffers roll the game's modes like every other district's since 0d closed under the whole-screen rule
+/// (research/stairwell 80_stairwell_a_production.md 6.22 row 7; one film per pool stop: research/structures_assets 60_build.md,
+/// "Pool troffers in the game's lamp modes"); steadyOnly stays for view-only show lamps and a caller's own choice. RestLevel
+/// gives a lamp's resting level for what must not flicker with it (the probes' reflection proxies).
 /// The levels are the caller's to apply: the K1 builder multiplies its light's intensity, its lens drive (and a far pool's,
 /// FrontRoomsStructuresLamps), never through Look.Scale (that re-captures the district's probes on every change: a
-/// flickering lamp must not); the probes are captured with every lamp at its steady level. This file creates no light and
+/// flickering lamp must not); a probe capture sees each lamp at its level then (K1's LC-1) and its reflection proxies at
+/// RestLevel (the Look's Drive). This file creates no light and
 /// keeps no scene state: it is inert until a caller uses it. ASCII only.
 /// </summary>
 public static class FrontRoomsStructuresLampModes
@@ -83,6 +86,21 @@ public static class FrontRoomsStructuresLampModes
         s.phase = Rand(ref s.rng) * 50f;
         s.nextEvent = 2f + Rand(ref s.rng) * 14f;
         return s;
+    }
+
+    /// <summary>A lamp's resting level, 0..1, for what follows its temperament but never its flicker (a reflection proxy that a
+    /// probe holds until the next capture): steady and stutter 1, failing and dim 0.42 (a dim lamp's hum, about a failing
+    /// lamp's mean), dead 0. 1 while GameModes is off (ask 5's A: every lamp steady) and for a lamp without a state.</summary>
+    public static float RestLevel(State s)
+    {
+        if (s == null || !GameModes) return 1f;
+        switch (s.mode)
+        {
+            case Mode.Dead: return 0f;
+            case Mode.Dim:
+            case Mode.Failing: return .42f;
+            default: return 1f;
+        }
     }
 
     /// <summary>

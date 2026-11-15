@@ -122,7 +122,7 @@
  },
  "lodDistances": [
   3.0,
-  8.0,
+  12.5,
   40.0
  ],
  "budget": [
@@ -152,7 +152,7 @@
   "Prop_AnnunciatorLabel",
   "Prop_JewelGreen"
  ],
- "trianglesLod1": 1650,
+ "trianglesLod1": 3878,
  "trianglesLod2": 1210,
  "frontAxis": "+Z",
  "footprintCentre": [

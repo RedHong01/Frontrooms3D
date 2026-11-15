@@ -47,6 +47,9 @@ public sealed class FrontRoomsWallFixtureSet : MonoBehaviour
     [HideInInspector] public List<Bounds> occluders = new List<Bounds>();
     /// <summary>The wall material a papered-over plate is drawn with, per face theme (the title stream uses one for both).</summary>
     public Material wallMatchLevel0, wallMatchOffice;
+    /// <summary>The title stream's no-pop rule (FrontRoomsRoomStream.HoldDetail, STREAM-LOD 2026-11-13): 0 = the renderer's own
+    /// distances; above 0 = never distance-culled and every LOD switch distance times this (+Infinity: LOD0 at any distance).</summary>
+    [System.NonSerialized] public float holdScale;
 
     // ---- Renderer cache (FrontRoomsWallFixtureRenderer; rebuilt when the plan, the root or the occluders change) ----
     [System.NonSerialized] internal int changeCount = 1;

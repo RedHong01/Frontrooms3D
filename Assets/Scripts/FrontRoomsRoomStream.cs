@@ -137,6 +137,14 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         // +1: the leaves swing into the next room (+Z); -1: back into this one,
         // when an ended stream's door is opened from its far side.
         public float doorSwing = 1f;
+        // Natural swing (game visual, 2026-11-12; Red 18:21:55, research/double_doors/30_build.md "Natural door swing"): an
+        // opening that left a shut frame follows FrontRoomsDoorSwing per leaf (a push, a coast, the stops, the bounces) on the
+        // opening's own clock (doorProgress x DoorOpenSeconds), then doorSettle seconds past it until both leaves rest. An
+        // opening from part-way and an instant one keep the smoothstep (nothing jumps).
+        public bool doorNatural;
+        public float doorSettle;
+        // A closing's start (CloseTerminalDoor): each leaf's angle then (degrees, unsigned) and the progress it left from.
+        public float closeFromLeft, closeFromRight, closeFromProgress;
         // Broken by the Relay: the door stays open and never auto-closes.
         public bool doorBroken;
         public bool connected;
@@ -204,6 +212,10 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         public float portalGain = 1f;
         public readonly System.Collections.Generic.List<Renderer> portalRenderers = new System.Collections.Generic.List<Renderer>(160);
         public readonly System.Collections.Generic.List<FrontRoomsWallFixtureSet> portalFixtureSets = new System.Collections.Generic.List<FrontRoomsWallFixtureSet>(8);
+        // stream_feedback (TitleRooms, OpenSeam): the far door is the Run! room's seam, put away and open for good (no swing, no
+        // sound, never shut behind the camera); its objects, gathered once, come back when the head leaves (CloseSeam).
+        public bool seamOpen;
+        public GameObject[] seamParts;
     }
 
     enum LampState { Off, Waiting, Striking, Rising, Steady, Unstable, Dead }
@@ -257,22 +269,11 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
     // (its own room is put away) so the leaves' slits show a wall, not the void.
     GameObject terminalSeal;
 
-    // title_tv (tutorial T6, Red 2026-10-22 "T6 标题电视带声音"; research/tutorial/10_proposal.md step 0, §4.4;
-    // 20_requests.md V5): the title corridor's one TV. Kit_CRTTV on Kit_TVWallBracket (the station's mount) high on
-    // the second title room's end wall, 0.65 m off its left wall, facing down the room at the crawl. The title camera
-    // sees it past the first door's left leaf (camera z 5, about 4.4 s) and keeps it in frame to z 13.8 (about 12 s);
-    // it is never in the first room, where retries start and whose door is the logo's. Built once, in Initialize, never
-    // rebuilt, so no pooled room gets a second one. It goes with its room's recycle (out of sight), or as the first
-    // piece of the start rooms' teardown (DisposeOneRoom, once the start door is shut for good and the stream's lamps
-    // have faded): in the terminal room it would otherwise play on behind the locked door until the stream itself goes.
-    // Attached with 声音设计's TitleTV role: FrontRoomsScreenSound plays it clear at the set, and the shared ad picture
-    // follows that broadcast (V5). The surface keeps audioOutputMode None.
-    /// <summary>The stream sequence (the second title room) whose end wall carries the title TV.</summary>
-    public const int TitleTvSequence = 1;
-    const string TitleTvKit = "Kit_CRTTV", TitleTvBracketKit = "Kit_TVWallBracket";
-    const float TitleTvFromSideWall = .65f, TitleTvPitch = 20f;
-    GameObject titleTv;
-    FrontRoomsScreenVideo titleTvScreen;
+    // stream_feedback (Red, 2026-11-12 18:19:31 in the game visual chat, with a picture of the title TV: "then remove the small TV
+    // from the infinite-stream rooms; the stream no longer needs one"): the title corridor's TV (title_tv, tutorial T6 of
+    // 2026-10-22: Kit_CRTTV on Kit_TVWallBracket on the second room's end wall, the TitleTV sound role) is gone, with its build,
+    // recycle and teardown steps. The waiting room's dark wall TV went too (FrontRoomsTitleVignettes.Waiting). The station's
+    // own TV (FrontRoomsStationDress, the game's Floor 1 and floor stations) is not the stream's and stays.
 
     /// <summary>Raised once per door, when its latch first releases.</summary>
     public event Action<int, Vector3> DoorOpeningStarted;
@@ -328,8 +329,6 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
             return room != null && !terminalLocked && room.doorProgress > 0f;
         }
     }
-    /// <summary>The title TV's screen (TitleTV role) while its room exists, else null.</summary>
-    public FrontRoomsScreenVideo TitleTv => titleTvScreen != null ? titleTvScreen : null;
     /// <summary>CloseTerminalDoor was called and the leaves are back in the frame: the stream rooms can no longer be seen.</summary>
     public bool TerminalDoorShut
     {
@@ -375,6 +374,7 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         firstPlayableSequence = -1;
         TotalRebaseShift = 0f;
         frozen = false;
+        detailReleased = false;
         terminalSequence = int.MaxValue;
         terminalLocked = false;
         TerminalDoorHeld = false;
@@ -414,9 +414,9 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         currentPoolIndex = 0;
         currentSequence = 0;
         maxExposure = MaxRooms;
-        // title_tv: once per stream, in the second title room (play only: edit-mode tools build no screens).
-        if (Application.isPlaying) BuildTitleTv(FindSequence(TitleTvSequence));
         initialized = true;
+        // No pop-in (STREAM-LOD): every room as built keeps its detail at any distance (HoldDetail).
+        for (var i = 0; i < MaxRooms; i++) if (pool[i] != null) HoldDetail(pool[i].root);
         UpdatePortals(0f);
         // GLASS G6 HOOK: no title-stream cubes yet, so the title rooms reflect the Level 0 cube, not Unity's default sky.
         if (Application.isPlaying) FrontRoomsLook.SetZoneReflection(FrontRoomsLook.ReflectionZone.Level0, 0f);
@@ -531,6 +531,8 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
     {
         if (!initialized || hasControl || startRequested || frozen) return;
         var current = FindCurrentRoom();
+        // stream_feedback: from the Run! room's head the next door is its tail's (the seam between them is no door).
+        if (current.seamOpen && FindSequence(current.sequence + 1) != null) current = FindSequence(current.sequence + 1);
         var next = FindSequence(current.sequence + 1);
         if (next == null) return;
         startRequested = true;
@@ -619,11 +621,13 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         // Door culling (row 1): the player holds the camera now and may look anywhere, so every room the stream keeps is
         // drawn again with its lamps at full, before the first frame of play.
         UpdatePortals(0f);
+        // No pop-in (STREAM-LOD): what the handoff added to the terminal room (facade, placard) keeps its detail too.
+        HoldDetail(terminal.root);
     }
 
     /// <summary>
     /// Once the terminal door has shut for good: destroy one piece of the
-    /// stream the map no longer needs. First the title TV (title_tv), then
+    /// stream the map no longer needs. First the title bank's spare vignettes, then
     /// every room but the terminal one
     /// (whose end wall and door still face the map), then that room's unused
     /// profile variants. One per call, so the teardown is spread over frames.
@@ -636,13 +640,6 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         // so the door's slits look into a shut room, not the void.
         var last = FindSequence(terminalSequence);
         if (last?.rearSeal != null && !last.rearSeal.activeSelf) last.rearSeal.SetActive(true);
-        // title_tv: the TV is the first piece to go, wherever it hangs (the terminal room itself stays until the stream
-        // is destroyed, and the set would play on behind the locked start door).
-        if (titleTv != null)
-        {
-            DestroyTitleTv();
-            return true;
-        }
         // Title rooms: the bank's vignettes that stand in no room, one a call, then the bank.
         if (DisposeOneTitleBankPiece()) return true;
         for (var i = 0; i < MaxRooms; i++)
@@ -682,6 +679,16 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
     {
         if (!frozen || terminalLocked) return;
         terminalLocked = true;
+        // No pop-in (STREAM-LOD): the way back is gone, so every level the stream held goes back to the kit's own.
+        ReleaseDetail();
+        // stream_feedback (Red 2026-11-12 18:46:29: any door that does not open by default): from here the start door is locked for
+        // good; tried from the map (E, the touch USE, the body) it rattles like the keyless basement door (FrontRoomsLockedDoor).
+        var lockedRoom = FindSequence(terminalSequence);
+        if (lockedRoom != null && !lockedRoom.doorBroken)
+        {
+            FrontRoomsLockedDoor.AttachPairLeaf(lockedRoom.leftLeaf, -1, "start door");
+            FrontRoomsLockedDoor.AttachPairLeaf(lockedRoom.rightLeaf, 1, "start door");
+        }
         // Title rooms: the family lamps' URP data goes before the game destroys the stream's Lights (ReleaseTitleLampData).
         ReleaseTitleLampData();
         var room = FindSequence(terminalSequence);
@@ -692,6 +699,11 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
             if (room.rightLeaf != null) foreach (var lite in room.rightLeaf.GetComponentsInChildren<FrontRoomsDoorLite>(true)) lite.SetDead();
         }
         if (room == null || room.doorProgress <= 0f) return;
+        // Natural swing: the closing leaves from where each leaf stands (TitleLeafAngle), read before doorClosing is set.
+        room.closeFromLeft = TitleLeafAngle(room, -1);
+        room.closeFromRight = TitleLeafAngle(room, 1);
+        room.closeFromProgress = Mathf.Clamp01(room.doorProgress);
+        room.doorNatural = false;
         room.doorOpen = false;
         room.doorOpening = false;
         room.doorClosing = true;
@@ -784,6 +796,8 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
     void TickArrival(float dt)
     {
         var source = FindSequence(currentSequence);
+        // stream_feedback: from the Run! room's head the door that opens is its tail's (RequestStart picked the room past it).
+        if (source != null && source.seamOpen) source = FindSequence(source.sequence + 1) ?? source;
         var target = transitionPoolIndex < 0 ? null : pool[transitionPoolIndex];
         if (source == null || target == null) return;
 
@@ -843,6 +857,8 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         {
             var room = pool[i];
             if (room == null || room.sequence > terminalSequence) continue;
+            // stream_feedback: the Run! room's seam is no door: open for good, it never swings, sounds, shuts or dims its room.
+            if (room.seamOpen) continue;
             var distance = room.endZ - cameraZ;
             // The terminal door leads into the map: it waits while the game
             // holds it, and once shut for good it never opens again.
@@ -879,6 +895,13 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
                         ConnectTitleRoom(next);
                     }
                 }
+            }
+            // Natural swing: past the opening's clock the pair goes on settling on its stops (doorSettle) until both rest.
+            if (NaturalDoorSwing && room.doorNatural && room.doorOpen && !room.doorClosing && !room.doorBroken && !(BodyDoors && frozen && terminal)
+                && room.doorSettle < StreamSettleSeconds(room.sequence))
+            {
+                room.doorSettle += dt;
+                ApplyDoorPose(room);
             }
             // Doors behind the camera shut so their rooms can be recycled. An
             // ended stream recycles nothing, so in play they stay open; only
@@ -1034,12 +1057,10 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         // sealed below. Wait until the player can no longer look into it
         // through the door they just used, unless the Relay broke that door.
         var behind = FindSequence(oldest.sequence + 1);
-        if (behind != null && behind.doorOpen && !behind.doorBroken) return;
+        // stream_feedback: a Run! head's far door is its seam, open for good; the door the player just used is the head's entrance.
+        if (behind != null && behind.doorOpen && !behind.doorBroken && !behind.seamOpen) return;
         var newest = FindNewestRoom();
         if (newest == null) return;
-        // title_tv: the TV goes with its room's first life (out of sight, behind two shut doors); the slot comes back
-        // as a new room ahead without it.
-        if (TitleTvIn(oldest)) DestroyTitleTv();
         var nextSequence = newest.sequence + 1;
         oldest.sequence = nextSequence;
         oldest.rule = RuleForStreamSequence(nextSequence);
@@ -1060,9 +1081,12 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         if (oldest.doorAudio != null) oldest.doorAudio.Stop();
         if (oldest.rearSeal != null) oldest.rearSeal.SetActive(true);
         if (behind != null && behind.rearSeal != null) behind.rearSeal.SetActive(true);
+        // stream_feedback: a slot that has just become a Run! tail keeps its seal down behind its head's open seam.
+        if (TitleRoomsOn) TailSeal(oldest);
         ResetRoomLights(oldest);
         RefreshRoomMaterials(oldest);
         ApplyDoorPose(oldest);
+        HoldDetail(oldest.root);
         recycledCount++;
     }
 
@@ -1149,6 +1173,10 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
     {
         var room = FindSequence(sequence);
         if (room == null) return false;
+        if (room.seamOpen) return true;   // stream_feedback: the Run! room's seam has no door to break
+        // stream_feedback: a broken start door is no locked door any more (its leaves hang open).
+        FrontRoomsLockedDoor.Detach(room.leftLeaf);
+        FrontRoomsLockedDoor.Detach(room.rightLeaf);
         room.doorBroken = true;
         room.doorOpening = false;
         room.doorOpen = true;
@@ -1465,7 +1493,10 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         var stream = stationFaceStream;
         if (stream == null || !stream.frozen || map == null || !map.HasStation || FrontRoomsDoubleDoorKit.Today) return;
         var terminal = stream.FindSequence(stream.terminalSequence);
-        if (terminal?.door != null) FrontRoomsDoubleDoorKit.SetStationFace(terminal.door, true);
+        if (terminal?.door == null) return;
+        FrontRoomsDoubleDoorKit.SetStationFace(terminal.door, true);
+        // No pop-in (STREAM-LOD): the face's kits are new in a room in sight; they keep their detail until the start door shuts.
+        stream.HoldDetail(terminal.root);
     }
 
     /// <summary>The look of the stream door whose pivot this is ("double door left / right hinge"), Level0 for any other
@@ -1714,79 +1745,6 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// title_tv: the set re-seated on the bracket's set_mount as the station's (FrontRoomsStationDress.Reseat: its
-    /// back-bottom edge on the hinge, 20 deg front-down; bracket + set 2.16 to 2.83 m, under the 2.9 m ceiling and over
-    /// the 2.05 m walk line), the bracket's plate on the end wall's paper. Screen centre about 2.46 m up and 0.6 m off
-    /// the wall, 4.97 m left of the centreline: clear of the crawl line, of the doorway (leaves and returns within
-    /// 1.4 m of the centreline, open leaves 1.233 m off the door line) and of the troffers (columns at +-3.6 m).
-    /// </summary>
-    void BuildTitleTv(RoomSlot room)
-    {
-        DestroyTitleTv();
-        if (room?.root == null) return;
-        var bracketInfo = FrontRoomsKitLibrary.GetInfo(TitleTvBracketKit);
-        var setInfo = FrontRoomsKitLibrary.GetInfo(TitleTvKit);
-        if (bracketInfo == null || setInfo == null || !bracketInfo.TryAnchor("set_mount", out var mount))
-        {
-            Debug.LogWarning("[FrontRooms3D] title TV: " + TitleTvKit + " or " + TitleTvBracketKit + " (set_mount) is missing; no title TV.");
-            return;
-        }
-        titleTv = new GameObject("title TV / T6");
-        var holder = titleTv.transform;
-        holder.SetParent(room.root.transform, false);
-        // The end wall's room-side paper is the door reveals' plane (RoomLength - DoorWallDepth / 2 - 0.002): the plate
-        // sits 1 mm proud of it. Yaw 180: the kits' fronts (+Z) face down the room, at the approaching camera.
-        holder.localPosition = new Vector3(-(RoomWidth * .5f - WallThickness * .5f - TitleTvFromSideWall), 0f, RoomLength - DoorWallDepth * .5f - .003f);
-        holder.localRotation = Quaternion.Euler(0f, 180f, 0f);
-        var bracket = FrontRoomsKitLibrary.Spawn(TitleTvBracketKit, holder, Vector3.zero, 0f);
-        var pitch = Quaternion.Euler(TitleTvPitch, 0f, 0f);
-        var set = FrontRoomsKitLibrary.Spawn(TitleTvKit, holder, mount - pitch * new Vector3(0f, setInfo.Min.y, setInfo.Min.z), pitch);
-        if (bracket == null || set == null)
-        {
-            DestroyTitleTv();
-            return;
-        }
-        CullWithBracket(set, bracket);
-        // Kit_CRTTV is a measured face: the tube draws the full CRT on it. No ad file: the default bank's ad.
-        titleTvScreen = FrontRoomsScreenVideo.Attach(set, null, FrontRoomsScreenSoundRole.TitleTV);
-    }
-
-    bool TitleTvIn(RoomSlot room) => titleTv != null && room?.root != null && titleTv.transform.IsChildOf(room.root.transform);
-
-    void DestroyTitleTv()
-    {
-        titleTvScreen = null;
-        if (titleTv == null) return;
-        var tv = titleTv;
-        titleTv = null;
-        // Out of the room first, so nothing that walks the room this frame (RefreshRoomMaterials) meets it.
-        tv.SetActive(false);
-        tv.transform.SetParent(transform, false);
-        if (Application.isPlaying) Destroy(tv);
-        else DestroyImmediate(tv);
-    }
-
-    /// <summary>
-    /// The set culls with its bracket (the bracket's sidecar: 40 m at the reference FOV), not at Kit_CRTTV's 2 % default
-    /// (about 20 m at High, 14 m at Medium, 8 m at Low): seen down the room from the first door, the bracket must never
-    /// hang empty while the set pops in. LOD0 to LOD1 is unchanged.
-    /// </summary>
-    static void CullWithBracket(GameObject set, GameObject bracket)
-    {
-        var setGroup = set.GetComponent<LODGroup>();
-        var bracketGroup = bracket.GetComponent<LODGroup>();
-        if (setGroup == null || bracketGroup == null || bracketGroup.size <= 0f) return;
-        var setLods = setGroup.GetLODs();
-        var bracketLods = bracketGroup.GetLODs();
-        if (setLods.Length == 0 || bracketLods.Length == 0) return;
-        var last = setLods.Length - 1;
-        var cull = bracketLods[bracketLods.Length - 1].screenRelativeTransitionHeight * setGroup.size / bracketGroup.size;
-        if (cull >= setLods[last].screenRelativeTransitionHeight || (last > 0 && cull >= setLods[last - 1].screenRelativeTransitionHeight)) return;
-        setLods[last].screenRelativeTransitionHeight = cull;
-        setGroup.SetLODs(setLods);
-    }
-
     void RefreshRoomMaterials(RoomSlot room)
     {
         if (room == null || room.root == null) return;
@@ -1800,8 +1758,6 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         {
             var renderer = renderers[i];
             if (renderer == null) continue;
-            // title_tv: the kits keep their own materials ("Kit_TVWallBracket_LOD0" would read as a wall).
-            if (titleTv != null && renderer.transform.IsChildOf(titleTv.transform)) continue;
             // Title rooms: a vignette keeps its own finishes; the room-side door reveals wear the room's wall.
             if (vignetteRoot != null && renderer.transform.IsChildOf(vignetteRoot)) continue;
             var name = renderer.gameObject.name.ToLowerInvariant();
@@ -2258,6 +2214,7 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
     void SetPortalDrawn(RoomSlot room, bool drawn)
     {
         room.portalDrawn = drawn;
+        if (drawn) HoldDetail(room.root);
         // Collected as the room goes out of sight (so pieces added since it was built go too) and given back from the
         // same list, so a part moved out of it meanwhile (EndStreamAt's terminal seal) is drawn again as well.
         if (!drawn) CollectPortalParts(room);
@@ -2276,6 +2233,7 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
     partial void TitleVignetteMoved(RoomSlot room, FrontRoomsTitleVignette vignette, bool attached)
     {
         if (vignette == null || vignette.root == null) return;
+        if (attached) HoldDetail(vignette.root);
         var hidden = attached && room != null && !room.portalDrawn;
         vignette.root.GetComponentsInChildren(true, titleVignetteRenderers);
         for (var i = 0; i < titleVignetteRenderers.Count; i++)
@@ -2291,17 +2249,141 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         if (room.root == null) return;
         room.root.GetComponentsInChildren(true, room.portalRenderers);
         room.root.GetComponentsInChildren(true, room.portalFixtureSets);
-        // title_tv draws as before: its screen warms its decoder while the set is in the frustum (FrontRoomsScreenVideo).
-        if (!TitleTvIn(room)) return;
-        var tv = titleTv.transform;
-        for (var i = room.portalRenderers.Count - 1; i >= 0; i--)
-            if (room.portalRenderers[i] != null && room.portalRenderers[i].transform.IsChildOf(tv)) room.portalRenderers.RemoveAt(i);
+    }
+
+    // ------------------------------------------------------------------ no pop-in (game visual, STREAM-LOD, 2026-11-13)
+    // Red, 2026-11-13 00:31:47 in this line's chat (verbatim in Documentation/TITLE_SEQUENCE.md, "No pop-in in the stream (2026-11-13)"):
+    // in the stream nothing may be drawn only once the camera comes up to it; from afar one already sees the Office's computers and
+    // monitors, and at that distance they were replaced by low models, which gave the game away. Every kit's LODGroup was set for
+    // the map (the kit importer: LOD1 below 10 % of the screen height, culled below 2-3 %, distances times QualitySettings.lodBias:
+    // Ultra 2, the Editor's High 1, phones 1): the Office's CRTs went to LOD1 at 6.7 m and were culled at 22.4 m on Ultra (3.4 m and
+    // 11.2 m in the Editor and on phones) in a room first seen from 24 m away, and the outlets and switch plates
+    // (FrontRoomsWallFixtureRenderer) lost their screws at 3 m and went at 24 m on Ultra (1.5 m and 12 m). Measured over the Tour
+    // (0-102 s): 488 switches and appearances in clear sight on desktop Ultra, 525 on the phone tier. The rooms are 12-24 m, so a
+    // stream room and a title vignette keep their detail by this rule:
+    //   Hold  (desktop, the Editor, phones and tablets): every LODGroup's levels are re-set so its top level reaches to 0: no switch and
+    //         no cull at any distance; its wall fixtures draw LOD0 with no distance cull.
+    //   Far   (kept for a device that cannot hold the frame rate): every level hands over FarBias times later than the kit's own and
+    //         the last one never culls (the animated cross-fade kept); wall fixtures switch FarBias times later and never cull. At 4 it
+    //         still left 231 switches in sight on the phone tier (51 px median at 1179), so it is not the default anywhere.
+    //   Today (WebGL players, its own track): the kits' own switches.
+    // A room or a vignette takes the rule where it is placed while sealed (Initialize, the recycle in MaintainPool,
+    // TitleVignetteMoved), again as it comes into sight (SetPortalDrawn), and the terminal room again for what the handoff adds in sight
+    // (EndStreamAt, the station face), so a room or a family added later and a piece spawned since are covered. Each group's own levels
+    // are kept and given back when the start door shuts for good (CloseTerminalDoor), so the map and the game after the title draw
+    // exactly as before.
+    public enum StreamDetail : byte { Today, Hold, Far }
+
+    /// <summary>The stream's detail rule on desktop and in the Editor (Hold; Today = the kits' own switches, for tools' A/B).</summary>
+    public static StreamDetail Detail = StreamDetail.Hold;
+    /// <summary>The rule on phones and tablets (FrontRoomsHandheld.Active): Hold as well; Far is the fallback if a device drops frames.</summary>
+    public static StreamDetail HandheldDetail = StreamDetail.Hold;
+    /// <summary>Far: how many times later than the kit's own a level hands over (a lodBias of the stream's own).</summary>
+    public static float FarBias = 4f;
+
+    readonly System.Collections.Generic.Dictionary<LODGroup, LOD[]> heldLods = new System.Collections.Generic.Dictionary<LODGroup, LOD[]>(1024);
+    readonly System.Collections.Generic.List<FrontRoomsWallFixtureSet> heldFixtures = new System.Collections.Generic.List<FrontRoomsWallFixtureSet>(32);
+    readonly System.Collections.Generic.List<LODGroup> holdScratch = new System.Collections.Generic.List<LODGroup>(256);
+    readonly System.Collections.Generic.List<FrontRoomsWallFixtureSet> holdFixtureScratch = new System.Collections.Generic.List<FrontRoomsWallFixtureSet>(8);
+    bool detailReleased;
+
+    static StreamDetail ActiveDetail
+    {
+        get
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return StreamDetail.Today;
+#else
+            return FrontRoomsHandheld.Active ? HandheldDetail : Detail;
+#endif
+        }
+    }
+
+    /// <summary>Every LODGroup and wall-fixture set under <paramref name="root"/> (inactive ones too) takes the stream's detail rule.
+    /// A group already held keeps its levels; only a group met for the first time allocates (its own levels, kept for the release).</summary>
+    void HoldDetail(GameObject root)
+    {
+        if (root == null || detailReleased || !Application.isPlaying) return;
+        var mode = ActiveDetail;
+        if (mode == StreamDetail.Today) return;
+        root.GetComponentsInChildren(true, holdScratch);
+        for (var i = 0; i < holdScratch.Count; i++) HoldLods(holdScratch[i], mode);
+        holdScratch.Clear();
+        root.GetComponentsInChildren(true, holdFixtureScratch);
+        var scale = mode == StreamDetail.Hold ? float.PositiveInfinity : Mathf.Max(1f, FarBias);
+        for (var i = 0; i < holdFixtureScratch.Count; i++)
+        {
+            var set = holdFixtureScratch[i];
+            if (set == null || set.holdScale == scale) continue;
+            set.holdScale = scale;
+            if (!heldFixtures.Contains(set)) heldFixtures.Add(set);
+        }
+        holdFixtureScratch.Clear();
+    }
+
+    void HoldLods(LODGroup group, StreamDetail mode)
+    {
+        if (group == null || heldLods.ContainsKey(group)) return;
+        var own = group.GetLODs();
+        // The last level that draws anything reaches to 0 (never culled); empty levels after it (an explicit cull) are left out.
+        var last = own.Length - 1;
+        while (last >= 0 && !Draws(own[last])) last--;
+        if (last < 0) return;
+        var held = new LOD[last + 1];
+        var bias = Mathf.Max(1f, FarBias);
+        for (var i = 0; i <= last; i++)
+        {
+            held[i] = own[i];
+            held[i].screenRelativeTransitionHeight = i == last ? 0f
+                : mode == StreamDetail.Hold ? (last - i) * 1e-6f
+                : own[i].screenRelativeTransitionHeight / bias;
+        }
+        FrontRoomsLodFade.SetWidths(held);
+        heldLods[group] = own;
+        group.SetLODs(held);
+    }
+
+    static bool Draws(LOD level)
+    {
+        var renderers = level.renderers;
+        if (renderers == null) return false;
+        for (var i = 0; i < renderers.Length; i++)
+            if (renderers[i] != null) return true;
+        return false;
+    }
+
+    /// <summary>The start door has shut for good: every held group takes its own levels back and every held fixture set its own
+    /// distances (the rooms behind go one by one in DisposeOneRoom; the terminal room stays, facing the map).</summary>
+    void ReleaseDetail()
+    {
+        detailReleased = true;
+        foreach (var pair in heldLods)
+        {
+            var group = pair.Key;
+            if (group == null) continue;
+            // The kit's own heights and fade widths on the renderers the group holds now (a kit may have added one since).
+            var own = pair.Value;
+            var now = group.GetLODs();
+            for (var i = 0; i < own.Length && i < now.Length; i++) own[i].renderers = now[i].renderers;
+            group.SetLODs(own);
+        }
+        heldLods.Clear();
+        for (var i = 0; i < heldFixtures.Count; i++)
+            if (heldFixtures[i] != null) heldFixtures[i].holdScale = 0f;
+        heldFixtures.Clear();
     }
 
     void BeginDoorOpening(RoomSlot room)
     {
         if (room == null) return;
         room.doorOpening = true;
+        // Natural swing: an opening that leaves a shut frame runs the pair's natural curves (TitleLeafAngle). This is called
+        // every frame of an opening; only its first call sees progress 0.
+        if (room.doorProgress <= 0f)
+        {
+            room.doorNatural = true;
+            room.doorSettle = 0f;
+        }
         // Swinging into the next room, the leaves pass through where its rear
         // seal stands (RearSealOffset; open, they reach 1.23 m past the line):
         // the seal goes as the swing starts, not once it ends, so no frame
@@ -2334,20 +2416,88 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
     {
         if (BodyDoors && frozen && room.sequence == terminalSequence && bodyPairReady) { ApplyBodyPairPose(room); return; }
         if (room.leftDoor == null || room.rightDoor == null) return;
-        // A hinge does not stop with a hard linear snap. Smoothstep eases the
-        // last few degrees to zero velocity, removing the visible end-of-open
-        // hitch while preserving the same 0.9 s motion clock used by the
-        // stream and title mark.
-        var t = Mathf.Clamp01(room.doorProgress);
-        t = t * t * (3f - 2f * t);
-        // Stop just shy of a right angle. This keeps a small construction
-        // margin for the thin slab and avoids any floating-point sweep into
-        // the side return while still reading fully open.
-        var angle = 88f * t * room.doorSwing;
+        // Each leaf at its own angle (TitleLeafAngle): the natural swing, a closing, or the smoothstep.
+        var left = TitleLeafAngle(room, -1) * room.doorSwing;
+        var right = TitleLeafAngle(room, 1) * room.doorSwing;
         // The leaves turn on the barrels of the face they swing toward.
         SetHingeSide(room, room.doorSwing < 0f ? -1 : 1);
-        room.leftDoor.localRotation = Quaternion.Euler(0f, -angle, 0f);
-        room.rightDoor.localRotation = Quaternion.Euler(0f, angle, 0f);
+        room.leftDoor.localRotation = Quaternion.Euler(0f, -left, 0f);
+        room.rightDoor.localRotation = Quaternion.Euler(0f, right, 0f);
+    }
+
+    // ------------------------------------------------------------------ natural swing (game visual, 2026-11-12)
+    // Red 18:21:55: the opening was stiff and too precise, with no rebound at the widest angle. The pair is pushed (a 0.16 s
+    // raised-cosine push, as if the draft of the glide shoved it), coasts nearly free against its springs (85 % of its speed
+    // kept), meets the stops near where the Foley's swing ends (0.78 s, the clock that connects the next room is unchanged:
+    // DoorOpenSeconds) at about 110 deg/s, knocks back about 6 deg, taps again (about 2 deg) and rests by 1.4 s
+    // (FrontRoomsDoorSwing.StreamStop). The left leaf is the Foley's Lead and leads; the
+    // right follows 22-38 ms later with its own push and keep, and neither leaf rests exactly where the other does, so a pair
+    // never moves as one. Every room's pair differs a little (its sequence). The stops stay below 88 deg: the construction
+    // margin to the side returns is kept and a rebound only ever turns a leaf back toward the opening's centre line.
+    const float DoorOpenDegrees = 88f, StreamContactSeconds = .78f, StreamPushSeconds = .16f, StreamKeep = .85f;
+
+    /// <summary>The natural swing on (default). Off: today's smoothstep for every opening and closing, exactly (tools' A/B).</summary>
+    public static bool NaturalDoorSwing = true;
+
+    /// <summary>The angle (degrees, unsigned) a stream leaf shows now: leaf -1 left, +1 right.</summary>
+    float TitleLeafAngle(RoomSlot room, int leaf)
+    {
+        var p = Mathf.Clamp01(room.doorProgress);
+        if (p <= 0f) return 0f;
+        if (room.doorClosing && room.closeFromProgress > 0f && NaturalDoorSwing)
+        {
+            var from = leaf < 0 ? room.closeFromLeft : room.closeFromRight;
+            // The DA spring hinges take the pair home: from rest, quicker on the way, into the frame with a little speed.
+            return from * FrontRoomsDoorSwing.ShutShare(Mathf.Clamp01(p / room.closeFromProgress), .35f);
+        }
+        if (room.doorNatural && NaturalDoorSwing)
+        {
+            var t = p < 1f ? p * DoorOpenSeconds : DoorOpenSeconds + room.doorSettle;
+            var model = StreamLeafModel(room.sequence, leaf);
+            return FrontRoomsDoorSwing.OpenAngle(model, t - StreamLeafDelay(room.sequence, leaf), out _);
+        }
+        // An instant or part-way opening: today's smoothstep to 88 deg.
+        return DoorOpenDegrees * p * p * (3f - 2f * p);
+    }
+
+    // A stable 0..1 per room sequence and salt (no Random: the same room swings the same way in every run).
+    static float StreamHash01(int sequence, int salt)
+    {
+        unchecked
+        {
+            var h = (uint)(sequence * 73856093) ^ (uint)(salt * 19349663);
+            h ^= h >> 13;
+            h *= 0x5bd1e995u;
+            h ^= h >> 15;
+            return (h & 0xffffu) / 65535f;
+        }
+    }
+
+    static FrontRoomsDoorSwing.Open StreamLeafModel(int sequence, int leaf)
+    {
+        var a = StreamHash01(sequence, leaf < 0 ? 11 : 29);
+        var b = StreamHash01(sequence, leaf < 0 ? 37 : 53);
+        var model = new FrontRoomsDoorSwing.Open
+        {
+            from = 0f,
+            stop = DoorOpenDegrees - (leaf < 0 ? .2f : .5f) - .4f * a,
+            push = StreamPushSeconds + (leaf < 0 ? 0f : .015f),
+            keep = StreamKeep - (leaf < 0 ? 0f : .05f) + .08f * (b - .5f),
+            stopping = FrontRoomsDoorSwing.StreamStop
+        };
+        var contact = StreamContactSeconds + (leaf < 0 ? 0f : .02f) + .04f * (a - .5f);
+        model.launch = FrontRoomsDoorSwing.LaunchFor(0f, model.stop, model.push, model.keep, contact);
+        return model;
+    }
+
+    static float StreamLeafDelay(int sequence, int leaf) => leaf < 0 ? 0f : .022f + .016f * StreamHash01(sequence, 71);
+
+    // Seconds past DoorOpenSeconds until both leaves of this room's pair rest on their stops.
+    static float StreamSettleSeconds(int sequence)
+    {
+        var left = FrontRoomsDoorSwing.OpenSeconds(StreamLeafModel(sequence, -1));
+        var right = StreamLeafDelay(sequence, 1) + FrontRoomsDoorSwing.OpenSeconds(StreamLeafModel(sequence, 1));
+        return Mathf.Max(0f, Mathf.Max(left, right) - DoorOpenSeconds) + .05f;
     }
 
     GameObject Box(Transform parent, string name, Vector3 localPosition, Vector3 scale, Material material)

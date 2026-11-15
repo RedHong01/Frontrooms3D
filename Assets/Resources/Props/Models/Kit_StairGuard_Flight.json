@@ -55,8 +55,8 @@
   "Stair_RailWorn",
   "Stair_RailEnamel"
  ],
- "trianglesLod1": 536,
- "trianglesLod2": 72,
+ "trianglesLod1": 4080,
+ "trianglesLod2": 4080,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.5600000023841858,

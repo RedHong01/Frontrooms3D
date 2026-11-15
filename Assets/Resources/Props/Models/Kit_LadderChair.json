@@ -69,6 +69,10 @@
   "Prop_WoodOak"
  ],
  "trianglesLod1": 689,
+ "lodDistances": [
+  46.0,
+  0.0
+ ],
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

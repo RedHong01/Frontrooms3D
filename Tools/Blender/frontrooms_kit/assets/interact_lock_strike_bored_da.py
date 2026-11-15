@@ -18,6 +18,9 @@ import interact_door_da_common as da
 import interact_lock_common as lc
 
 NAME = "Kit_Lock_StrikeBored_DA"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 as before from 2.9 m (was 1.5), LOD2 = the old LOD1, culled at 6 px (14.3 m, was 12)
+LOD_LEVELS = {1: "keep", 2: "old1"}
+LOD_MOVE = (2.9, 4.0, 14.3)
 LOD1_RATIO = 0.40
 LOD2_RATIO = 0.07
 LOD_DISTANCES = (1.5, 4.0, 12.0)

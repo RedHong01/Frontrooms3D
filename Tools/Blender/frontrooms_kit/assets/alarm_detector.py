@@ -21,6 +21,9 @@ import kitlib
 import alarm_tell_common as at
 
 NAME = "Kit_AlarmDetector"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 as before from 9.1 m (was 3; phones start at LOD1 as before), LOD2 from 12 m (was 9)
+LOD_LEVELS = {1: "keep", 2: "keep"}
+LOD_MOVE = (9.1, 12.0, 30.0)
 LOD1 = None
 LODS = None
 SMOOTH_ANGLE = 40.0

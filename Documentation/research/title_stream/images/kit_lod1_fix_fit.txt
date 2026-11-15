@@ -1,0 +1,25 @@
+kit_lod1_fix.jpg 1920x8277, 22 tiles
+title | KITS' LOWER LEVELS: TODAY | NEW | 523/1576 FIT
+crt_b1_3p8.png | TODAY · lodBias 1, 3.8 m | the Editor, iPhone, iPad: CRT LOD1 from 3.4 m | label 212/938 data 360/714 FIT
+crt_b1_3p8.png | NEW · the same frame | rebuilt CRT LOD1; keyboards LOD0 to 8.4 m | label 188/938 data 328/738 FIT
+crt_b1_3p8.png | TODAY · 3.8 m, middle x3 | loose grey wedges where the tube was | label 213/938 data 288/713 FIT
+crt_b1_3p8.png | NEW · 3.8 m, middle x3 | the tube and its back, keys | label 199/938 data 216/727 FIT
+crt_b1_11p8.png | TODAY · 11.8 m, middle x3 | CRTs, PCs, keyboards culled: empty desks | label 226/938 data 320/700 FIT
+crt_b1_11p8.png | NEW · 11.8 m, middle x3 | drawn; their cull now 1 % of the screen | label 212/938 data 312/714 FIT
+crt_b2_7p5.png | TODAY · Ultra, 7.5 m, x3 | lodBias 2: CRT LOD1 from 6.7 m | label 210/938 data 240/716 FIT
+crt_b2_7p5.png | NEW · Ultra, 7.5 m, x3 | the rebuilt LOD1 reads as LOD0 | label 196/938 data 240/730 FIT
+records_Kit_LateralFile_5_b1.png | TODAY · files, 4.7 m, x3 | lodBias 1, lateral files at LOD1 | label 204/938 data 256/722 FIT
+records_Kit_LateralFile_5_b1.png | NEW · files, 4.7 m, x3 | rebuilt LOD1: the same fronts and pulls | label 190/938 data 312/736 FIT
+Kit_CRTMonitor_s0.png | CRT · LOD0 | LOD1 | diff | 108 px; top TODAY 1456 tris, bottom NEW 1960 | label 204/938 data 352/722 FIT
+Kit_Keyboard_s0.png | Keyboard · LOD0 | LOD1 | diff | TODAY at 108 px; NEW the slab from 38 px | label 252/938 data 320/674 FIT
+Kit_Copier_s0.png | Copier · LOD0 | LOD1 | diff | 108 px; TODAY 924 tris, NEW 1756 | label 229/938 data 256/697 FIT
+Kit_LateralFile_4_Open_s0.png | Lateral file, open · LOD0 | LOD1 | 230 px; TODAY 1056 tris, NEW 1872 | label 277/938 data 264/649 FIT
+Kit_OpenShelfFile_Gappy_s0.png | Open shelf file · LOD0 | LOD1 | 295 px; TODAY 1000 tris, NEW 2494 | label 255/938 data 264/671 FIT
+Kit_JanitorCart_s1.png | Janitor cart · LOD1 | LOD2 | diff | 81 px; TODAY 256 tris, NEW 2102 | label 283/938 data 248/643 FIT
+Kit_MopRack_s0.png | Mop rack · LOD0 | LOD1 | diff | 258 px; TODAY 1206 tris, NEW 1974 | label 252/938 data 264/674 FIT
+Kit_CableTray_3m_s1.png | Cable tray · LOD1 | LOD2 | diff | 230 px; TODAY 120 tris, NEW 820 | label 265/938 data 248/661 FIT
+Kit_StackChair_Stack6_s0.png | Chair stack · LOD0 | LOD1 | diff | 170 px; TODAY 1968 tris, NEW 5008 | label 273/938 data 264/653 FIT
+Kit_Dresser70s_s0.png | Dresser (Level 0 piles) | 108 px; TODAY 676 tris, NEW 1486 | label 204/938 data 256/722 FIT
+Kit_PCDesktop_s0.png | PC · LOD0 | LOD1 | diff | TODAY at 108 px; NEW its LOD1 from 38 px | label 194/938 data 320/732 FIT
+Kit_DeskPhone_s0.png | Desk phone · LOD0 | LOD1 | TODAY at 108 px; NEW its LOD1 from 38 px | label 219/938 data 320/707 FIT
+ALL LABELS FIT

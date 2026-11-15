@@ -8,6 +8,9 @@ import door_pair_common as pc
 import door_guard_casing_common as g
 
 NAME = "Kit_DoorGuard_Casing51"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 and LOD2 rebuilt (324 tris: the guard at every level; phones start at LOD1), no cull (it went at 28 px)
+LOD_LEVELS = {1: "q", 2: "q"}
+LOD_MOVE = (2.0, 8.0, 0.0)
 LOD_DISTANCES = (2.0, 8.0, 30.0)
 SMOOTH_ANGLE = 35.0
 

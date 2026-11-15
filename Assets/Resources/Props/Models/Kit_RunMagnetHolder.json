@@ -47,8 +47,8 @@
   "Prop_Aluminium",
   "Prop_PlasticBlack"
  ],
- "trianglesLod1": 176,
- "trianglesLod2": 24,
+ "trianglesLod1": 496,
+ "trianglesLod2": 472,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

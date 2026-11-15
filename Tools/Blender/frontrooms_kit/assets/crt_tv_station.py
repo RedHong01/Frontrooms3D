@@ -20,6 +20,8 @@ import bmesh
 from mathutils import Vector
 
 NAME = "Kit_CRTTV_Station"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 and LOD2 rebuilt
+LOD_LEVELS = {1: "q", 2: "q"}
 LODS = (0.94, 0.90)   # hard surface: LODs drop sub-pixel parts only (no collapse: it folded boxes into triangles)
 SMOOTH_ANGLE = 38.0
 

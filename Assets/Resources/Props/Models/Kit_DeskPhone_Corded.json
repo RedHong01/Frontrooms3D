@@ -49,6 +49,10 @@
   "Prop_PhoneKeys"
  ],
  "trianglesLod1": 290,
+ "lodDistances": [
+  9.0,
+  20.8
+ ],
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

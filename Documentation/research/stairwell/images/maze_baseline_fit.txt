@@ -1,0 +1,152 @@
+maze_baseline.jpg 1920x4703, 2 panels in 2 columns; 12 frame tiles in 4 columns; 12 frame tiles in 4 columns; 12 frame tiles in 4 columns; 2 panels in 2 columns
+title | THE MAZE AT A HUMAN PACE | 428/1552 FIT
+panel counts | 27 lines, 1096 of 1140 px used | FIT
+panel moves | 22 lines, 916 of 1140 px used | FIT
+section 1: counts.png | COUNTS | seed 2554 - walkable stair off - one run each | label 59/938 data 360/867 FIT
+section 1: moves.png | SECONDS OVER 3 | worst 10 x 6 window, its onsets, the walker | label 134/938 data 344/792 FIT
+section 2: desktop_seg1_w_on00.jpg | DESKTOP F1 WALK 4.5  1/4 | 5.18 s  turn +160/s | label 225/457 data 152/220 FIT
+section 2: desktop_seg1_w_on02.jpg | DESKTOP F1 WALK 4.5  2/4 | 5.40 s  turn +160/s | label 225/457 data 152/220 FIT
+section 2: desktop_seg1_w_on03.jpg | DESKTOP F1 WALK 4.5  3/4 | 5.47 s  turn +160/s | label 225/457 data 152/220 FIT
+section 2: desktop_seg1_w_on06.jpg | DESKTOP F1 WALK 4.5  4/4 | 5.63 s  look -60/s | label 225/457 data 144/220 FIT
+section 2: desktop_seg2_w_on01.jpg | DESKTOP F2 WALK 4.5  1/4 | 26.92 s  walk 20 blk | label 225/457 data 160/220 FIT
+section 2: desktop_seg2_w_on02.jpg | DESKTOP F2 WALK 4.5  2/4 | 27.00 s  walk 22 blk | label 225/457 data 160/220 FIT
+section 2: desktop_seg2_w_on03.jpg | DESKTOP F2 WALK 4.5  3/4 | 27.12 s  turn +160/s | label 225/457 data 160/220 FIT
+section 2: desktop_seg2_w_on04.jpg | DESKTOP F2 WALK 4.5  4/4 | 27.15 s  turn +160/s | label 225/457 data 160/220 FIT
+section 2: desktop_seg3_w_on03.jpg | DESKTOP F3 WALK 5.5  1/4 | 27.58 s  turn +160/s | label 225/457 data 160/220 FIT
+section 2: desktop_seg3_w_on05.jpg | DESKTOP F3 WALK 5.5  2/4 | 27.72 s  turn +160/s | label 225/457 data 160/220 FIT
+section 2: desktop_seg3_w_on08.jpg | DESKTOP F3 WALK 5.5  3/4 | 27.90 s  turn +160/s | label 225/457 data 160/220 FIT
+section 2: desktop_seg3_w_on09.jpg | DESKTOP F3 WALK 5.5  4/4 | 27.93 s  turn +160/s | label 225/457 data 160/220 FIT
+section 3: handheld_seg1_w_on00.jpg | HANDHELD F1 WALK 4.0  1/4 | 4.40 s  turn +160/s | label 234/457 data 152/211 FIT
+section 3: handheld_seg1_w_on02.jpg | HANDHELD F1 WALK 4.0  2/4 | 4.58 s  turn +160/s | label 234/457 data 152/211 FIT
+section 3: handheld_seg1_w_on03.jpg | HANDHELD F1 WALK 4.0  3/4 | 4.62 s  turn +160/s | label 234/457 data 152/211 FIT
+section 3: handheld_seg1_w_on07.jpg | HANDHELD F1 WALK 4.0  4/4 | 5.35 s  turn +160/s | label 234/457 data 152/211 FIT
+section 3: handheld_seg2_w_on03.jpg | HANDHELD F2 WALK 5.0  1/4 | 39.98 s  turn +160/s | label 234/457 data 160/211 FIT
+section 3: handheld_seg2_w_on04.jpg | HANDHELD F2 WALK 5.0  2/4 | 40.07 s  turn +160/s | label 234/457 data 160/211 FIT
+section 3: handheld_seg2_w_on05.jpg | HANDHELD F2 WALK 5.0  3/4 | 40.10 s  turn +160/s | label 234/457 data 160/211 FIT
+section 3: handheld_seg2_w_on07.jpg | HANDHELD F2 WALK 5.0  4/4 | 40.23 s  turn +160/s | label 234/457 data 160/211 FIT
+section 3: handheld_seg3_w_on05.jpg | HANDHELD F3 WALK 5.0  1/4 | 33.07 s  turn -160/s | label 234/457 data 160/211 FIT
+section 3: handheld_seg3_w_on06.jpg | HANDHELD F3 WALK 5.0  2/4 | 33.15 s  walk 17 blk | label 234/457 data 160/211 FIT
+section 3: handheld_seg3_w_on08.jpg | HANDHELD F3 WALK 5.0  3/4 | 33.60 s  walk 19 blk | label 234/457 data 160/211 FIT
+section 3: handheld_seg3_w_on09.jpg | HANDHELD F3 WALK 5.0  4/4 | 33.73 s  walk 20 blk | label 234/457 data 160/211 FIT
+section 4: lamp_seg2_w_s03128_on00.jpg | LAMP F2 3.5  1/4 | 31.40 s  lamp x0.77 | label 149/457 data 152/296 FIT
+section 4: lamp_seg2_w_s03128_on01.jpg | LAMP F2 3.5  2/4 | 31.60 s  lamp x1.74 | label 149/457 data 152/296 FIT
+section 4: lamp_seg2_w_s03128_on03.jpg | LAMP F2 3.5  3/4 | 31.92 s  lamp x0.52 | label 149/457 data 152/296 FIT
+section 4: lamp_seg2_w_s03128_on04.jpg | LAMP F2 3.5  4/4 | 32.13 s  lamp x1.35 | label 149/457 data 152/296 FIT
+section 4: pendants_seg2_w_s02990_on00.jpg | PENDANTS F2 3.5  1/4 | 30.43 s  walk 16 blk | label 186/457 data 160/259 FIT
+section 4: pendants_seg2_w_s02990_on01.jpg | PENDANTS F2 3.5  2/4 | 30.50 s  walk 15 blk | label 186/457 data 160/259 FIT
+section 4: pendants_seg2_w_s02990_on02.jpg | PENDANTS F2 3.5  3/4 | 30.53 s  walk 25 blk | label 186/457 data 160/259 FIT
+section 4: pendants_seg2_w_s02990_on03.jpg | PENDANTS F2 3.5  4/4 | 30.67 s  walk 21 blk | label 186/457 data 160/259 FIT
+section 4: door+paper_hh_seg3_w_s05798_on00.jpg | DOOR+PAPER HH F3 4.0  1/4 | 57.98 s  walk 18 blk | label 235/457 data 160/210 FIT
+section 4: door+paper_hh_seg3_w_s05798_on01.jpg | DOOR+PAPER HH F3 4.0  2/4 | 58.33 s  walk 15 blk | label 235/457 data 160/210 FIT
+section 4: door+paper_hh_seg3_w_s05798_on02.jpg | DOOR+PAPER HH F3 4.0  3/4 | 58.38 s  walk 17 blk | label 235/457 data 160/210 FIT
+section 4: door+paper_hh_seg3_w_s05798_on04.jpg | DOOR+PAPER HH F3 4.0  4/4 | 58.78 s  walk 15 blk | label 235/457 data 160/210 FIT
+panel verdict | 24 lines, 988 of 1060 px used | FIT
+panel options | 22 lines, 916 of 1060 px used | FIT
+section 5: verdict.png | VERDICT | (2) game-wide, for Red with options | label 64/938 data 280/862 FIT
+section 5: options.png | OPTIONS | as a player feels them, with their cost | label 64/938 data 312/862 FIT
+ALL LABELS FIT
+
+CONTENT
+sentence | With every walker turn capped at 160 deg/s (the right stick at full tilt) the shipping maze, walkable stair off, still counts over 3 on every complete floor: desktop walk 4.5 / 4.5 / 5.5, handheld 4.0 / 5.0 / 5.0, against 3.0 / 4.0 / 4.5 and 4.0 / 5.0 / 4.5 at the walker's 300 (our own 300 run in the same clone reads as the map line's, frame for frame on the same path). The seconds over 3 are the maze's own: turns at the stick's rate past Level 0 wallpaper, wooden doors and troffers, straight walks under the Office pendants, a Stutter lamp, the C22 door passage at the limit. The 300 deg/s walker did not make them.
+panel counts | THE COUNTS, FLOOR BY FLOOR
+  count.py b6e8a8e7, window reading, area rule, limit 3.
+  door = start door opens -> shut + 0.5 s; walk = shut + 1 s -> the
+  feet at N with the floor key; (n) = separate seconds over 3.
+  
+  DESKTOP         map line 300       ours 300           ours 160           
+                  door  walk         door  walk         door  walk         
+   F1             0.0   3.0 (0)      0.0   3.0 (0)      0.0   4.5 (2)
+   F2             3.5   4.0 (8)      3.0   4.0 (7)      3.0   4.5 (11)
+   F3             3.5   4.5 (4)      3.5   4.5 (4)      3.0   5.5 (12)
+   F4 (part)      3.0   0.0 (0)      3.0   0.0 (0)      3.0   0.0 (0)
+   walk s over 3  12, 5.2/min        11, 4.7/min        25, 10.5/min
+   whole s over   6 of 138           2 of 138           17 of 141
+  
+  HANDHELD        map line 300       ours 160           
+                  door  walk         door  walk         
+   F1             0.5   4.0 (1)      0.5   4.0 (2)
+   F2             0.0   5.0 (5)      0.0   5.0 (9)
+   F3             2.5   4.5 (9)      2.0   5.0 (10)
+   F4 (part)      3.0   0.5 (0)      3.0   0.0 (0)
+   walk s over 3  15, 6.5/min        21, 8.8/min
+   whole s over   6 of 137           12 of 142
+  
+  desktop map line 300: door 2, key take 2, lamp 1, turn 3, turn + look 1, walk 5
+  desktop ours 300: door 1, key take 1, turn 4, turn + look 1, walk 5
+  desktop ours 160: key take 3, lamp 1, turn 16, walk 5
+  handheld map line 300: key take 2, lamp 1, turn 2, turn + look 3, walk 7
+  handheld ours 160: key take 3, turn 12, walk 6
+panel moves | WHAT MOVES IN THE SECONDS OVER 3
+  Each second count.py names, rebuilt with its own functions, is named
+  from its worst window's onsets: turn = most on a walker turn (yaw >
+  30 deg/s); key take = the turn to the floor key, the look down and up;
+  lamp = a frame-wide step undone within 1 s; walk = a level walk, the
+  maze's edges moving with it; door = the start door's passage.
+  
+  TURNS: a turn at 160 lasts about twice as long as at 300 and keeps the
+  room's edges sweeping through a whole second; the area rule splits a
+  slow front at its 25 % need into more onsets (55 of 188 desktop onsets
+  at 160 come 2 frames or less after the one before, 17 of 101 at 300).
+  Worst: desktop F3 5.5 from 26.98 s, a Level 0 room (chevron paper, a
+  NOT AN EXIT door, troffers), 11 onsets, all on the turn.
+  STRAIGHT WALKS at 3.15 m/s (the game's Walk is 3.2): desktop F2 under
+  the Office pendants (tube and lit ceiling glow) and doorway heads at
+  29.9-31.6 and 51.9-54.3 s in every desktop run; handheld F3 the Level
+  0 paper on a near wall and a door frame (58.0 s), a wooden door (32.8
+  s, 5.0).
+  LAMP: desktop F2 31.3 s in 2 of the 3 desktop runs (its timing is not
+  the seed's): the Office corridor's pendant in Stutter mode, two dips of
+  the whole frame (x0.52-0.77) about 0.5 s apart, a doorway looming.
+  DOOR: the C22 north-door passage, a straight walk, 3.0-3.5 at either
+  rate (3.5 in 3 of 6 desktop F2-F3 passages at 300, 3.0 at 160).
+frames | DESKTOP F1 WALK 4.5  1/4 (5.18 s  turn +160/s); DESKTOP F1 WALK 4.5  2/4 (5.40 s  turn +160/s); DESKTOP F1 WALK 4.5  3/4 (5.47 s  turn +160/s); DESKTOP F1 WALK 4.5  4/4 (5.63 s  look -60/s); DESKTOP F2 WALK 4.5  1/4 (26.92 s  walk 20 blk); DESKTOP F2 WALK 4.5  2/4 (27.00 s  walk 22 blk); DESKTOP F2 WALK 4.5  3/4 (27.12 s  turn +160/s); DESKTOP F2 WALK 4.5  4/4 (27.15 s  turn +160/s); DESKTOP F3 WALK 5.5  1/4 (27.58 s  turn +160/s); DESKTOP F3 WALK 5.5  2/4 (27.72 s  turn +160/s); DESKTOP F3 WALK 5.5  3/4 (27.90 s  turn +160/s); DESKTOP F3 WALK 5.5  4/4 (27.93 s  turn +160/s)
+frames | HANDHELD F1 WALK 4.0  1/4 (4.40 s  turn +160/s); HANDHELD F1 WALK 4.0  2/4 (4.58 s  turn +160/s); HANDHELD F1 WALK 4.0  3/4 (4.62 s  turn +160/s); HANDHELD F1 WALK 4.0  4/4 (5.35 s  turn +160/s); HANDHELD F2 WALK 5.0  1/4 (39.98 s  turn +160/s); HANDHELD F2 WALK 5.0  2/4 (40.07 s  turn +160/s); HANDHELD F2 WALK 5.0  3/4 (40.10 s  turn +160/s); HANDHELD F2 WALK 5.0  4/4 (40.23 s  turn +160/s); HANDHELD F3 WALK 5.0  1/4 (33.07 s  turn -160/s); HANDHELD F3 WALK 5.0  2/4 (33.15 s  walk 17 blk); HANDHELD F3 WALK 5.0  3/4 (33.60 s  walk 19 blk); HANDHELD F3 WALK 5.0  4/4 (33.73 s  walk 20 blk)
+frames | LAMP F2 3.5  1/4 (31.40 s  lamp x0.77); LAMP F2 3.5  2/4 (31.60 s  lamp x1.74); LAMP F2 3.5  3/4 (31.92 s  lamp x0.52); LAMP F2 3.5  4/4 (32.13 s  lamp x1.35); PENDANTS F2 3.5  1/4 (30.43 s  walk 16 blk); PENDANTS F2 3.5  2/4 (30.50 s  walk 15 blk); PENDANTS F2 3.5  3/4 (30.53 s  walk 25 blk); PENDANTS F2 3.5  4/4 (30.67 s  walk 21 blk); DOOR+PAPER HH F3 4.0  1/4 (57.98 s  walk 18 blk); DOOR+PAPER HH F3 4.0  2/4 (58.33 s  walk 15 blk); DOOR+PAPER HH F3 4.0  3/4 (58.38 s  walk 17 blk); DOOR+PAPER HH F3 4.0  4/4 (58.78 s  walk 15 blk)
+panel verdict | VERDICT: THE MAZE, NOT THE WALKER
+  (2) The maze itself counts over 3 at a human pace. Capping every turn
+  at 160 deg/s took no complete floor under the limit on either tier; it
+  raised the walk seconds over 3 (desktop 11-12 at 300 to 25 at 160,
+  handheld 15 to 21), because slower turns sweep the same edges longer.
+  Like for like in our clone the same walk at 300 reads 3.0 / 4.0 / 4.5,
+  as the map line's. The straight walks under the Office pendants come
+  back at the same moments in every run (one map: the floor seeds match
+  on both tiers).
+  
+  WHERE AND HOW OFTEN (one seed, 4 floors, about 143 s of counted walk
+  a tier: a sample): 9-11 separate seconds over 3 a minute of walking at
+  160 (4.7-6.5 at 300); 12 % of desktop, 8 % of handheld whole seconds.
+  Level 0 rooms and corridors on every floor (paper, wooden doors,
+  troffers); Office floors (pendants and their glow); Stutter lamps are
+  20 % of Auto lamps at every tier, an episode every 5-20 s each.
+  
+  OWNERS: the Level 0 wallpaper - the wallpaper line; maze surfaces,
+  door kits, the C22 stairwell - game visual; the Office pendant and its
+  ceiling glow - zone lamps (Red's O-C pick); lamp modes and the M2
+  limiter - map line; the lamp odds - system design; the walker's key
+  take - map line; Reduce Flashing - settings.
+  
+  FOR THE STAIR (ST11): at 160 the stair's own stretch reads 3.5 / 3.5
+  on desktop (map line 21:3x); the maze around it 4.5-5.5 at that pace.
+panel options | OPTIONS FOR RED (VIA THE COORDINATOR)
+  A. COUNT LIGHT, NOT THE VIEW'S MOTION. The count takes out the view's
+  own motion through the still maze (turns, walking past fixed walls and
+  fixtures) and counts what the light does (lamp modes, events). The
+  player sees no change. Cost: a criterion for the coordinator and Red,
+  a light-only reading in flash_check.py and count.py, ST11 counted the
+  same way; WCAG names no exception for camera motion, so a Harding FPA
+  or PEAT pass on these films (already due before any public build) has
+  to back it.
+  
+  B. CALM THE LAMPS. A Stutter dip becomes a slow sag (ramps of 0.25 s
+  or more, about x0.75), or Reduce Flashing starts on; the pendant's
+  ceiling glow gets a softer edge. Lamps still fail, as a breathing dim
+  instead of a snap. Cost: the map line's M2 modes and fixture tests,
+  the zone lamps' glow (Red's pick); it takes out the lamp seconds (1
+  of 25 here), not the motion.
+  
+  C. LOWER THE CONTRAST WHERE THE VIEW SWEEPS. The Level 0 paper's
+  stripes, the dark wooden doors and frames on lit walls, the pendant's
+  glow. A flatter, less striped Level 0 and Office. Cost: look changes
+  on approved surfaces (wallpaper line, game visual, zone lamps) and a
+  full re-measure; the events sit at the area threshold (15-20 blocks
+  of 60), so a sweep can still read 3.5.

@@ -49,7 +49,7 @@
  "doorSpace": "the title / station pair's door space (FrontRoomsDoubleDoorKit): origin the opening's centre on the floor, x across, y up, z through, +Z the stream's swing face; spawn at identity under 'double door frame'",
  "noCollider": true,
  "lodDistances": [
-  4.0,
+  9.77,
   12.0,
   -1.0
  ],

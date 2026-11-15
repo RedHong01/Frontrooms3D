@@ -113,6 +113,15 @@ public sealed class FrontRoomsDoorRig : MonoBehaviour, IFrontRoomsDoorRig
     float shudderClock = -1f;
     float popArmedClock = -1f, popClock = -1f, popSign = 1f;
     float slamArmedAt = -1f;
+    // The stop's knock (natural swing, 2026-11-12): the map's leaf, opening fast, turned back near its open rest (it met the
+    // casing and bounced: FrontRoomsDoorSwing in the map's own swing); the slab rings for a moment (ContactRing). The last
+    // hinge angle and its speed (deg/s, + opening) the rig saw, the ring's clock and the contact speed. Nothing with
+    // today's map swing, which eases into its rest (the bump's top speed is about 52 deg/s, under the ring's 60).
+    float knockAngle = -1f, knockSpeed, knockClock = -1f, knockContact;
+    // ... and a hard knock (over KnockLeverFrom deg/s) shakes the lever or knob on its return spring (beat kind 4): it dips
+    // up to KnockLeverDeg toward its turn and springs back onto its rest stop, never past it.
+    const float KnockLeverFrom = 200f, KnockLeverDeg = 6f, KnockLeverHz = 11f, KnockLeverDecay = .06f, KnockLeverSeconds = .25f;
+    float knockLever;
     // Strike: 0 in place, 1 falling, 2 resting on the floor.
     int strikeState;
     float strikeClock;
@@ -442,7 +451,7 @@ public sealed class FrontRoomsDoorRig : MonoBehaviour, IFrontRoomsDoorRig
 
     /// <summary>True while a beat, jolt, wobble or strike fall is running (the driver steps only these and moved doors).</summary>
     bool Active => handleBeatKind != 0 || latchClickClock >= 0f || joltClock >= 0f || wobbleClock >= 0f || strikeState == 1
-        || strikeRattleClock >= 0f || shudderClock >= 0f || popArmedClock >= 0f || popClock >= 0f;
+        || strikeRattleClock >= 0f || shudderClock >= 0f || popArmedClock >= 0f || popClock >= 0f || knockClock >= 0f;
 
     // The hinge or the map's collider child moved since the last pose (the door swung, hung crooked, was jolted).
     bool Moved()
@@ -488,6 +497,7 @@ public sealed class FrontRoomsDoorRig : MonoBehaviour, IFrontRoomsDoorRig
             poseDirty = true;
         }
         TickUnlockPop(dt);
+        TickKnock(dt);
         if (strikeState == 1)
         {
             strikeClock += dt;
@@ -523,6 +533,37 @@ public sealed class FrontRoomsDoorRig : MonoBehaviour, IFrontRoomsDoorRig
             if (popClock >= PopSeconds) popClock = -1f;
             poseDirty = true;
         }
+    }
+
+    // The stop's knock: the hinge angle's speed from frame to frame; an opening faster than the ring's floor that turns back at
+    // 80 deg or more met its stop. A rig stepped by an idle driver (no motion, no beat) keeps its last angle, so a door that
+    // was rebuilt or paused only re-reads it.
+    void TickKnock(float dt)
+    {
+        if (knockClock >= 0f)
+        {
+            knockClock += dt;
+            if (knockClock >= FrontRoomsDoorSwing.RingSeconds) knockClock = -1f;
+            poseDirty = true;
+        }
+        if (Door == null || dt <= 0f) return;
+        var angle = Door.angle;
+        if (knockAngle < 0f) { knockAngle = angle; knockSpeed = 0f; return; }
+        var speed = (angle - knockAngle) / dt;
+        if (knockSpeed > 60f && speed < 0f && knockAngle >= 80f)
+        {
+            knockClock = 0f;
+            knockContact = knockSpeed;
+            poseDirty = true;
+            if (knockSpeed > KnockLeverFrom && handleBeatKind == 0)
+            {
+                handleBeatKind = 4;
+                handleBeatClock = 0f;
+                knockLever = KnockLeverDeg * Mathf.Clamp01((knockSpeed - KnockLeverFrom) / 600f);
+            }
+        }
+        knockAngle = angle;
+        knockSpeed = speed;
     }
 
     // The hinge's turn from shut about its axis (degrees, signed): the side the leaf went.
@@ -580,6 +621,14 @@ public sealed class FrontRoomsDoorRig : MonoBehaviour, IFrontRoomsDoorRig
             handleBeat = maxDeg * k;
             if (t >= BurstSeconds) handleBeatKind = 0;
         }
+        else if (handleBeatKind == 4)
+        {
+            // The stop's knock: the lever's own inertia dips it on its spring and it taps its rest stop as it rings out.
+            handleBeatClock += dt;
+            var t = handleBeatClock;
+            handleBeat = Mathf.Min(maxDeg, knockLever * Mathf.Max(0f, Mathf.Exp(-t / KnockLeverDecay) * Mathf.Sin(2f * Mathf.PI * KnockLeverHz * t)));
+            if (t >= KnockLeverSeconds) handleBeatKind = 0;
+        }
         latchBeat = maxDeg > 0f ? handleBeat / maxDeg : 0f;
         if (latchClickClock >= 0f)
         {
@@ -621,6 +670,8 @@ public sealed class FrontRoomsDoorRig : MonoBehaviour, IFrontRoomsDoorRig
         if (wobbleClock >= 0f) turn += WobbleDeg * Mathf.Exp(-wobbleClock / (WobbleSeconds * .4f)) * Mathf.Sin(2f * Mathf.PI * WobbleHz * wobbleClock);
         if (shudderClock >= 0f) turn += ShudderAt(shudderClock);
         if (popClock >= 0f) turn += popSign * Ring(PopDeg, PopHz, PopDecay, popClock);
+        // The stop's knock: the slab's far end flexes on toward the stop first (-swing = further open), then rings out.
+        if (knockClock >= 0f) turn += -swing * FrontRoomsDoorSwing.ContactRing(knockContact, knockClock);
         // The visual pivot (fix 1): the hinge turns the rig by a about the map's point; R(-a) p - p puts the turn about p.
         var pivot = Vector3.zero;
         if (pivotZ > 0f && Door != null && Door.hinge != null)

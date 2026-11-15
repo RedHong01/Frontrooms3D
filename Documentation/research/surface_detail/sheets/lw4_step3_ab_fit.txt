@@ -1,0 +1,30 @@
+lw4_step3_ab.jpg 1920x4672, 27 tiles
+title | LW4 STEP 3: PROBE FLAGS TODAY, BOX, BOTH | 702/1552 FIT
+t_sp1_today.png | SP1 pool hall · TODAY | flags 0 / 0, as the game is | label 193/617 data 216/412 FIT
+t_sp1_box.png | SP1 pool hall · BOX | water and tile as today | label 175/617 data 184/430 FIT
+t_sp1_both.png | SP1 pool hall · BOTH | water flat, wall glares | label 185/617 data 184/420 FIT
+t_sp1wall_today.png | SP1 east wall · TODAY | two soft wall-washer glows | label 195/617 data 208/410 FIT
+t_sp1wall_box.png | SP1 east wall · BOX | same; lenses read crisp | label 177/617 data 184/428 FIT
+t_sp1wall_both.png | SP1 east wall · BOTH | milky glare under the ceiling | label 187/617 data 232/418 FIT
+t_sp1water_today.png | SP1 water · TODAY | rippled lamp highlights | label 163/617 data 184/442 FIT
+t_sp1water_box.png | SP1 water · BOX | keeps its reflection | label 145/617 data 160/460 FIT
+t_sp1water_both.png | SP1 water · BOTH | reflection gone: flat blue | label 155/617 data 208/450 FIT
+t_sp6water_today.png | SP6 dome pool · TODAY | the dome's light on the water | label 197/617 data 232/408 FIT
+t_sp6water_box.png | SP6 dome pool · BOX | keeps its reflection | label 179/617 data 160/426 FIT
+t_sp6water_both.png | SP6 dome pool · BOTH | reflection gone | label 189/617 data 120/416 FIT
+t_sp2_today.png | SP2 F0 pool · TODAY | glazed walls, soft glows | label 178/617 data 192/427 FIT
+t_sp2_box.png | SP2 F0 pool · BOX | as today | label 160/617 data 64/445 FIT
+t_sp2_both.png | SP2 F0 pool · BOTH | lamp images placed on tile | label 170/617 data 208/435 FIT
+t_sp6_today.png | SP6 terraces · TODAY | terrace water reflects | label 189/617 data 176/416 FIT
+t_sp6_box.png | SP6 terraces · BOX | as today | label 171/617 data 64/434 FIT
+t_sp6_both.png | SP6 terraces · BOTH | terrace water flat | label 181/617 data 144/424 FIT
+t_room_today.png | Control room floor · TODAY | reflections float off bars | label 245/617 data 208/360 FIT
+t_room_box.png | Control room floor · BOX | each from its bar's foot | label 227/617 data 192/378 FIT
+t_room_both.png | Control room floor · BOTH | same as BOX | label 237/617 data 88/368 FIT
+t_stair_today.png | Walkable stair · TODAY | the game, floor 1, Play | label 201/617 data 184/404 FIT
+t_stair_box.png | Walkable stair · BOX | rails, standpipe placed | label 183/617 data 184/422 FIT
+t_stair_both.png | Walkable stair · BOTH | a little more on the walls | label 193/617 data 208/412 FIT
+t_sp4_today.png | SP4 stair glass · TODAY | glass streaks unplaced | label 209/617 data 176/396 FIT
+t_sp4_box.png | SP4 stair glass · BOX | this hall in the glass | label 191/617 data 176/414 FIT
+t_sp4_both.png | SP4 stair glass · BOTH | same as BOX | label 201/617 data 88/404 FIT
+ALL LABELS FIT

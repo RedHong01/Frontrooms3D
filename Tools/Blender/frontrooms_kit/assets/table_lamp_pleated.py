@@ -26,6 +26,10 @@ import bmesh
 from mathutils import Vector
 
 NAME = "Kit_TableLampPleated"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 as before, shown from 2.6 % of the screen height (was 10.0 %).
+LOD_LEVELS = {1: "keep"}
+LOD_MOVE = (15.17, 19.87)
 LOD1 = 0.42
 SMOOTH_ANGLE = 40.0
 

@@ -107,6 +107,9 @@ except ImportError:      # imported outside build_asset.py
     pass
 
 NAME = "Kit_Torchiere"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 as before from 19.5 m (was 8), LOD2 as before from 25 m (was 20)
+LOD_LEVELS = {1: "keep", 2: "keep"}
+LOD_MOVE = (19.5, 25.0, 54.0)
 LODS = (0.30, 0.075)     # LOD1 <= 1,600, LOD2 <= 400 from a 5.3k LOD0 (fix 3; fix 2: 0.35 / 0.088 from 4.5k)
 # Creases sharper than 50 deg stay sharp (rim band corners, the groove at the
 # foot of each base bead (72 deg), the collar, the bowl's step corners); the

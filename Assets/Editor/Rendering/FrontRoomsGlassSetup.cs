@@ -81,12 +81,13 @@ public static class FrontRoomsGlassSetup
 
         var window = Ensure("Glass_Window", glass);
         Reset(window);
-        SetGlass(window, FaceLinear.gamma, .11f, .89f, .96f, .02f);
+        // the roller wave's slope: 0.0015 rad, a good 12 mm tempered pane (the balanced office glass, 2026-11-12; was .02)
+        SetGlass(window, FaceLinear.gamma, .11f, .89f, .96f, .0015f);
         window.SetFloat("_Grime", 1f);
         window.EnableKeyword("_FR_GLASS_GRIME");
         window.SetTexture("_GrimeMap", grime);
         window.SetTexture("_SmearNormal", smear);
-        window.SetFloat("_SmudgeNormal", .05f);
+        window.SetFloat("_SmudgeNormal", .012f);   // the smear's relief, drawn within 2.5 m only (was .05)
         window.SetColor("_DustColor", DustLinear.gamma);
         window.SetFloat("_DustAlpha", .25f);
         window.SetFloat("_Dust", 1f);

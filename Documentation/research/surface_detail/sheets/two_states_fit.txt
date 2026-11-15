@@ -1,0 +1,21 @@
+two_states.jpg 1919x2533, 18 tiles, 3 columns
+title | ONE BUILD, TWO UNITY RUNS: SCENE 4 AND THE GAME | 812/1552 FIT
+sp1_g5_a.png | SP1 s00 G5 run 10:12 | dark state mean 149.5 | label 203/617 data 168/402 FIT
+sp1_g5_b.png | SP1 s00 G5 run 10:14 | bright state mean 171.0 | label 203/617 data 184/402 FIT
+sp1_g5.png | SP1 same code, two runs | 1571099 px >1, max 147, heat x4 | label 214/617 data 248/391 FIT
+sp6_water_a.png | SP6 s08 main run 1 | bodies kept mean 139.4 | label 173/617 data 176/432 FIT
+sp6_water_b.png | SP6 s08 main run 4 | rebuilt at s07 mean 129.0 | label 173/617 data 200/432 FIT
+sp6_water.png | SP6 water: 2 s wall tick | 1988619 px >1, max 165, heat x4 | label 217/617 data 248/388 FIT
+sp6_scan_a.png | SP6 s04 fast run | scan 94:0 mean 138.1 | label 155/617 data 160/450 FIT
+sp6_scan_b.png | SP6 s04 slow run | scan 136:96 mean 138.5 | label 161/617 data 176/444 FIT
+sp6_scan.png | SP6 probes: 1 s wall scan | 381073 px >1, max 5, heat x50 | label 230/617 data 232/375 FIT
+sp6_fixed_a.png | SP6 s08 both fixes fast | 6 runs mean 129.0 | label 211/617 data 136/394 FIT
+sp6_fixed_b.png | SP6 s08 both fixes slow | 6 runs mean 129.0 | label 217/617 data 136/388 FIT
+sp6_fixed.png | after: one state | 0 px >1, max 0, heat x50 | label 138/617 data 192/467 FIT
+game_stair_a.png | Game stair f1 run 1 | box 1, no post mean 81.2 | label 174/617 data 192/431 FIT
+game_stair_b.png | Game stair f1 run 3 | box 1, no post mean 81.2 | label 174/617 data 192/431 FIT
+game_stair.png | stair: one state | 15 px >1, max 17, heat x15 | label 135/617 data 208/470 FIT
+game_vest_a.png | C22 from Level 0 run 1 | stair off mean 112.0 | label 211/617 data 160/394 FIT
+game_vest_b.png | C22 from Level 0 run 2 | stair off mean 112.8 | label 211/617 data 160/394 FIT
+game_vest.png | lamp timing, real time | 394835 px >1, max 3, heat x50 | label 186/617 data 232/419 FIT
+ALL LABELS FIT

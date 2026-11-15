@@ -19,6 +19,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "assets"))
 
 import kitlib  # noqa: E402
+import kitlod  # noqa: E402  (KIT-LOD1: structured lower levels, module LOD_LEVELS)
 
 OUT = os.path.join(ROOT, "Assets", "Resources", "Props", "Models")
 
@@ -55,6 +56,11 @@ def main(argv):
                 kit.make_lods(getattr(module, "LODS", None))
             else:
                 kit.make_lod1(getattr(module, "LOD1", None))
+            # Structured lower levels (kitlod.py): the module's LOD_LEVELS rebuild LOD1 / LOD2 from its own parts at
+            # the quality of each switch; LOD0 stays as built above.
+            lod_report = kitlod.rebuild(kit, module, getattr(module, "SMOOTH_ANGLE", 35.0))
+            if lod_report:
+                print("[kit] structured levels %s: %s" % (module.NAME, lod_report))
             kit.export(os.path.join(out, module.NAME + ".fbx"), os.path.join(out, module.NAME + ".json"))
             print("[kit] exported %s: %d tris (LOD1 %s, LOD2 %s), slots %s" % (module.NAME, kit.meta["triangles"], kit.meta.get("trianglesLod1", "-"), kit.meta.get("trianglesLod2", "-"), kit.meta["slots"]))
             for variant, remap in getattr(module, "VARIANTS", {}).items():

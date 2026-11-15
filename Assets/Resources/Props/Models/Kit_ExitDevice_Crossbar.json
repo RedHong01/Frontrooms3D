@@ -75,8 +75,8 @@
  "noCollider": true,
  "lodDistances": [
   2.0,
-  6.0,
-  25.0
+  18.3,
+  0.0
  ],
  "lodRatios": [
   1.0,

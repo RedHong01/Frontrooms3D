@@ -1,0 +1,33 @@
+dock_curtain_q25.jpg 1920x5050, 30 tiles
+title | DOCK CURTAIN: THE SLAT JOINTS AT A QUARTER | 724/1552 FIT
+cur100__orig.png | Original, 1.0 m | stripes 67.5 % | 6.21 spread 0.76 | label 127/617 data 264/478 FIT
+cur100__today.png | 0.28 landed, 1.0 m | stripes 55.8 % | spread x0.45, swing x0.98 | label 164/617 data 336/441 FIT
+cur100__real.png | Quarter, 1.0 m | stripes 73.1 % | spread x0.76, swing x1.55 | label 127/617 data 336/478 FIT
+cur100__orig.png | Original, close-up | at the pool's edge: a black line per slat | label 154/617 data 328/451 FIT
+cur100__today.png | 0.28 landed, close-up | the black line thin and grey, a lit lip | label 191/617 data 312/414 FIT
+cur100__real.png | Quarter, close-up | a thinner black line, a brighter lip | label 154/617 data 288/451 FIT
+cur040__orig.png | Original, 0.4 m | the body almost at the slats | 66.7 % | label 127/617 data 296/478 FIT
+cur040__today.png | 0.28 landed, 0.4 m | 0.0 %: 5 pairs, not over 5 | spread x0.47 | label 164/617 data 328/441 FIT
+cur040__real.png | Quarter, 0.4 m | stripes 72.1 % | spread x0.79, swing x0.98 | label 127/617 data 336/478 FIT
+cur150__orig.png | Original, 1.5 m | the curtain, its bar, the areaway | 51.4 % | label 127/617 data 336/478 FIT
+cur150__today.png | 0.28 landed, 1.5 m | stripes 49.6 % | spread x0.43, swing x1.13 | label 164/617 data 336/441 FIT
+cur150__real.png | Quarter, 1.5 m | stripes 55.8 % | spread x0.80, swing x1.69 | label 127/617 data 336/478 FIT
+SP5_v_sp100__orig_newpaper2_raw.png | Original, SP5 1.0 m | scene 4's dock, the same kit | 64.1 % | label 166/617 data 296/439 FIT
+SP5_v_sp100__today_newpaper2_raw.png | 0.28 landed, SP5 1.0 m | stripes 55.0 % | spread x0.44, swing x0.60 | label 203/617 data 336/402 FIT
+SP5_v_sp100__real_newpaper2_raw.png | Quarter, SP5 1.0 m | stripes 62.8 % | spread x0.80, swing x1.07 | label 166/617 data 336/439 FIT
+SP5_v_sp300__orig_newpaper2_raw.png | Original, SP5 3 m back | 49.8 %, the block walls count too | label 194/617 data 264/411 FIT
+SP5_v_sp300__today_newpaper2_raw.png | 0.28 landed, SP5 3 m back | 47.2 % | spread x0.29: ribs faint | label 231/617 data 264/374 FIT
+SP5_v_sp300__real_newpaper2_raw.png | Quarter, SP5 3 m back | 49.8 % | spread x0.46: ribs as lines | label 194/617 data 288/411 FIT
+cur100__orig.png | Original, phone 1.0 m | Medium + phone tier | 72.5 % | label 182/617 data 224/423 FIT
+cur100__today.png | 0.28 landed, phone 1.0 m | stripes 38.0 % | spread x0.31 | label 219/617 data 232/386 FIT
+cur100__real.png | Quarter, phone 1.0 m | stripes 65.1 % | spread x0.48 | label 182/617 data 232/423 FIT
+c_eye_raw.png | Original, title eye | the dock at 1.2 s, curtain right | 1.0 % | label 153/617 data 320/452 FIT
+c_eye_raw.png | 0.28 landed, title eye | 5.0 %: the curtain's far corner counts | label 190/617 data 304/415 FIT
+c_eye_raw.png | Quarter, title eye | 5.1 % (phone: 0.28 0.0, quarter 5.5) | label 153/617 data 288/452 FIT
+midwell__orig.png | Original, across the well | from the platform | 10.5 % | label 220/617 data 208/385 FIT
+midwell__today.png | 0.28 landed, across the well | 10.3 % | one grey sheet | label 257/617 data 184/348 FIT
+midwell__real.png | Quarter, across the well | 10.4 % | the lit lips as lines | label 220/617 data 240/385 FIT
+c_mid_raw.png | Original, title mid | 3.6 s, the curtain's edge right | 0.0 % | label 153/617 data 312/452 FIT
+c_mid_raw.png | 0.28 landed, title mid | 0.0 % | label 190/617 data 40/415 FIT
+c_mid_raw.png | Quarter, title mid | 0.0 % (far: the exit door, 0.0 in all) | label 153/617 data 304/452 FIT
+ALL LABELS FIT

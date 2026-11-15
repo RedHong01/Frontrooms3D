@@ -27,7 +27,7 @@
  ],
  "noCollider": true,
  "lodDistances": [
-  8.0,
+  12.5,
   18.0,
   0.0
  ],
@@ -57,7 +57,7 @@
   "Stair_PrimerChip"
  ],
  "trianglesLod1": 704,
- "trianglesLod2": 356,
+ "trianglesLod2": 4260,
  "frontAxis": "+Z",
  "footprintCentre": [
   0.0020000040531158447,

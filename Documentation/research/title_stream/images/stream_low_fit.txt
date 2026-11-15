@@ -1,0 +1,44 @@
+stream_low.jpg 1920x11144, 41 tiles
+title | LOW STOCK ROOM: TODAY | NEW | 483/1576 FIT
+low_plan.png | TODAY · plan (the body) | entrance below; green walkable, red solid | label 203/938 data 328/723 FIT
+low_plan.png | NEW · plan (the body) | rows left, receiving right, the cage (blue) | label 189/938 data 344/737 FIT
+l_through.png | TODAY · through the door | R2:2.5 from room 1, door open | label 223/938 data 232/703 FIT
+l_through.png | NEW · through the door | stock rows, wraps, the cage beyond | label 209/938 data 272/717 FIT
+l_door.png | TODAY · the door | eye 1.62 just inside: an empty hall | label 147/938 data 280/779 FIT
+l_door.png | NEW · the door | rows L, jack and load R, cage far R | label 133/938 data 280/793 FIT
+l_mid.png | TODAY · mid | z 6.0, every lamp steady | label 99/938 data 192/827 FIT
+l_mid.png | NEW · mid | row 3, floor machine, the cage side | label 85/938 data 280/841 FIT
+l_far.png | TODAY · far | z 9.0, the far pair B-2 | label 101/938 data 184/825 FIT
+l_far.png | NEW · far | floor machine L, the cage R | label 87/938 data 216/839 FIT
+l_back.png | TODAY · looking back | z 10.9 to the entrance | label 181/938 data 176/745 FIT
+l_back.png | NEW · looking back | cage L, receiving, rows R | label 167/938 data 200/759 FIT
+l_aisle.png | TODAY · down aisle 1 | x -1.2, z 4.45 to the left wall | label 183/938 data 248/743 FIT
+l_aisle.png | NEW · down aisle 1 | two stocked faces, a wrap over the aisle | label 169/938 data 320/757 FIT
+l_cage.png | TODAY · far right | the same camera | label 152/938 data 120/774 FIT
+l_cage.png | NEW · the cage | woven wire, padlocked 4 ft door | label 130/938 data 248/796 FIT
+l_receiving.png | TODAY · right, front | the same camera | label 176/938 data 120/750 FIT
+l_receiving.png | NEW · receiving | load on its jack, tall load, flats | label 137/938 data 272/789 FIT
+d_in_raw.png | TODAY · Descent R9:1.0 | the title camera's own frame | label 203/938 data 224/723 FIT
+d_in_raw.png | NEW · Descent R9:1.0 | from the dock: into the stock | label 189/938 data 232/737 FIT
+d_mid_raw.png | TODAY · Descent R9:6.0 | the title camera's own frame | label 203/938 data 224/723 FIT
+d_mid_raw.png | NEW · Descent R9:6.0 | its far door the night post S-2 | label 189/938 data 248/737 FIT
+ph_mid.png | TODAY · phone mid | Medium + phone tier | label 154/938 data 152/772 FIT
+ph_mid.png | NEW · phone mid | kits from LOD1, _Phone twins | label 140/938 data 224/786 FIT
+ph_back.png | TODAY · phone back | Medium + phone tier | label 166/938 data 152/760 FIT
+ph_back.png | NEW · phone back | the same cameras as desktop | label 152/938 data 216/774 FIT
+m_normal.png | NEW · lamps: steady | every wrap at 1 (back aisle at Dim 0.42) | label 174/617 data 320/431 FIT
+m_dim.png | NEW · lamps: dim | aisle wraps 5 and 8 at the map's 0.42 | label 145/617 data 296/460 FIT
+m_dead.png | NEW · lamps: dead | wrap 5 dead: Light off, lens dark | label 156/617 data 264/449 FIT
+m_warn.png | NEW · lamps: warning | the Relay's first dip: all at 0.58 | label 187/617 data 272/418 FIT
+m_off.png | NEW · lamps: off | before the strike: every wrap off | label 146/617 data 264/459 FIT
+m_deal.png | NEW · lamps: the deal | this loop's deal: 0, 3, 9 failing | label 189/617 data 264/416 FIT
+h_hasp.png | NEW · hero: the hasp | padlock, barrel bolt, woven wire, 0.38 m | label 181/617 data 320/424 FIT
+h_machine.png | NEW · hero: floor machine | 17 in machine stored upright | label 228/617 data 224/377 FIT
+h_jack.png | NEW · hero: the jack | pump, return spring, steer wheels | label 181/617 data 264/424 FIT
+h_shelf.png | NEW · hero: the shelf | records cartons, printed ends out | label 189/617 data 264/416 FIT
+low_msaa1_door.png | NEW · cage 8.5 m, 1 sample | the captures: a flat grey screen | label 238/617 data 256/367 FIT
+low_msaa4_door.png | NEW · cage 8.5 m, MSAA 4x | the game's default: a dense mesh | label 228/617 data 256/377 FIT
+ho_space_raw.png | NEW · walk: Space | Space at R2:2.0, the body in the room | label 158/617 data 296/447 FIT
+ho_airlock_raw.png | NEW · walk: the airlock | through the far pair into Level 0 | label 208/617 data 264/397 FIT
+ho_map_raw.png | NEW · walk: out | through the start door, 2 m into the map | label 139/617 data 320/466 FIT
+ALL LABELS FIT

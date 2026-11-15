@@ -1,0 +1,26 @@
+stream_pool.jpg 1920x4649, 23 tiles
+title | STREAM POOL ROOM: TODAY | NEW | 516/1552 FIT
+sp_through.png | TODAY · through the doors | ankle water 0.12 m, 12 L03 | label 233/938 data 208/693 FIT
+sp_through.png | NEW · through the doors | causeway between two basins, buoys | label 219/938 data 272/707 FIT
+sp_eye.png | TODAY · in the doorway | a flat blue floor 3 cm under the deck | label 200/938 data 296/726 FIT
+sp_eye.png | NEW · in the doorway | 1.07 m at the steps to 1.52 m deep | label 186/938 data 272/740 FIT
+sp_q34.png | TODAY · three-quarter | no edge, no steps, troffers | label 196/938 data 216/730 FIT
+sp_q34.png | NEW · three-quarter | roll-out edge, steps, depth inlays | label 182/938 data 272/744 FIT
+sp_water.png | NEW · the water | lane, drain, niches, inlets | label 144/457 data 216/301 FIT
+sp_steps.png | NEW · entry steps | 3 treads, dark nosing | label 160/457 data 168/285 FIT
+sp_buoy.png | NEW · ring buoy | Kit_RingBuoy, far wall | label 139/457 data 176/306 FIT
+sp_exit.png | NEW · both sides | buoys flank the far door | label 147/457 data 192/298 FIT
+sp_lamps.png | NEW · the lamps | 4 boxes up, 6 niches | label 142/457 data 160/303 FIT
+sp_box.png | NEW · P1-A box | up-light, lit ceiling | label 132/457 data 168/313 FIT
+sp_niche_hero.png | NEW · P2-A niche | 0.70 m under water | label 147/457 data 144/298 FIT
+sp_side_deck.png | NEW · side deck | 1.17 m, deck drains | label 137/457 data 152/308 FIT
+pw_space_raw.png | NEW · after Space | the player's eye | label 159/457 data 128/286 FIT
+pw_edge_down_raw.png | NEW · at the curb | the edge guard holds | label 157/457 data 160/288 FIT
+dp_eye.png | TODAY · dark pool | 4 stand-in niches | label 157/457 data 136/288 FIT
+dp_eye.png | NEW · dark pool | boxes dead, niches lit | label 143/457 data 176/302 FIT
+ph_eye.png | TODAY · phone | Medium, phone tier | label 121/457 data 144/324 FIT
+ph_eye.png | NEW · phone | same room, phone kits | label 107/457 data 168/338 FIT
+ph_water.png | NEW · phone water | depth reads | label 165/457 data 88/280 FIT
+ph_through.png | NEW · phone doors | through PD-A | label 164/457 data 96/281 FIT
+plan_section.png | PLAN · TODAY | NEW | to scale, drawn from the package's code | label 159/1900 data 312/1729 FIT
+ALL LABELS FIT

@@ -1,0 +1,35 @@
+title_family_computer.jpg 1920x5747, 32 tiles
+title | TITLE STREAM: THE COMPUTER ROOM (SP3) | 659/1576 FIT
+cr_door.png | Through the entry door | R2:2.5, from room 1: the O-1 pair open on the tape end | label 205/938 data 432/721 FIT
+cr_eye.png | The room's eye | 1.62 m, z 1.0: both rows, the perforated aisles, the far wall | label 125/938 data 488/801 FIT
+cr_mid.png | Mid | z 6: reel drives, cart, door, rack, CRAC | label 27/617 data 320/578 FIT
+cr_far_door.png | The far door | z 10: EPO + halon abort, the rack | label 110/617 data 264/495 FIT
+cr_back.png | Looking back | z 10.9: disk rows, printer, console | label 109/617 data 280/496 FIT
+cr_mid_left.png | The left row | PDU, CPU x2, disk x3, comms; console | label 111/617 data 288/494 FIT
+cr_mid_right.png | The right row | PDU, comms, CPU x2, disk x2, disk pack | label 120/617 data 304/485 FIT
+cr_q34.png | From the right corner | band printer, rows, console beyond | label 194/617 data 272/411 FIT
+cr_console.png | Console and open cell | panel up, lifter on it, the plenum | label 191/617 data 272/414 FIT
+cr_far.png | The tape string | 3 reel drives, cartridge, cart, halon | label 132/617 data 296/473 FIT
+cr_far_right.png | The air side | rack, downflow unit, chart recorder | label 99/617 data 280/506 FIT
+cr_hero_reels.png | Reel window 0.4 m | file + machine reels, head, columns | label 161/457 data 280/284 FIT
+cr_hero_panel.png | CPU operator panel | key switch, lit keys, VFD: steady | label 168/457 data 264/277 FIT
+cr_hero_terminal.png | The terminals | two VT320-class, dark, printout | label 118/457 data 248/327 FIT
+cr_hero_epo.png | Power-off, halon abort | 1.2 m beside the entry pair | label 202/457 data 216/243 FIT
+cr_hero_hole.png | The open cell | pedestal, cables, whip; guarded | label 116/457 data 248/329 FIT
+cr_hero_printer.png | Band printer | lid window, panel, forms carton | label 110/457 data 248/335 FIT
+cr_hero_pack.png | Disk pack drive | smoked lid over the pack, lit keys | label 131/457 data 272/314 FIT
+cr_hero_halon.png | Halon pair | the corner pocket past the drives | label 89/457 data 264/356 FIT
+cr_lamp_normal_up.png | Lamps: normal | the twelve L03 steady at 1 | label 121/457 data 208/324 FIT
+cr_lamp_dim_up.png | Lamps: dim | lamps 1 and 9 at the map's Dim 0.42 | label 87/457 data 280/358 FIT
+cr_lamp_dead_up.png | Lamps: a dead tube | lamp 2: light off, lens dark | label 157/457 data 224/288 FIT
+cr_lamp_warn_up.png | Lamps: warning | all at the dip 0.58, a look | label 129/457 data 216/316 FIT
+p_eye_raw.png | Phone: eye | game camera, R2:2.5, LOD1 | label 86/457 data 200/359 FIT
+p_mid_raw.png | Phone: mid | game camera, R2:6.0, LOD1 | label 86/457 data 200/359 FIT
+ph_back.png | Phone: back | rows, console, open cell | label 98/457 data 192/347 FIT
+ph_q34.png | Phone: corner | _Phone maps: 3.3 MiB new | label 120/457 data 192/325 FIT
+f_00195.jpg | Walk: Space | the body at R2:2.0, the slow gait | label 100/457 data 264/345 FIT
+f_00360.jpg | Walk: left row | stopped 0.33 m off a CPU | label 129/457 data 192/316 FIT
+f_00495.jpg | Walk: the far end | past the row end, the reel drives | label 150/457 data 264/295 FIT
+f_00990.jpg | Walk: out | through the far door into room 3 | label 81/457 data 256/364 FIT
+plan.png | Plan, to scale | the builder's numbers, the walk, the flood | label 120/1900 data 336/1768 FIT
+ALL LABELS FIT

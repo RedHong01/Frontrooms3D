@@ -12,6 +12,9 @@ import _run_b_common as B
 import _run_recede_common as R
 
 NAME = "Kit_RunRecede_FloorSlot_3m"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 and LOD2 rebuilt, no cull (it went at 69 px)
+LOD_LEVELS = {1: "q", 2: "q"}
+LOD_MOVE = (4.0, 12.0, 0.0)
 SMOOTH_ANGLE = 35.0
 BUDGET = (300, 40, 12)
 GALV = "RunB_GalvSteel"

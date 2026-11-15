@@ -1,0 +1,24 @@
+pattern_proof.jpg 1920x1643, 21 tiles
+title | STRIPE CHECK: SYNTHETIC PROOF | 508/1576 FIT
+p01_uniform_pattern.jpg | P01 uniform | 0 % · pass, as expected | label 109/457 data 184/336 FIT
+p02_noise_pattern.jpg | P02 noise | 0 % · pass, as expected | label 86/457 data 184/359 FIT
+p03_edges_pattern.jpg | P03 edges | 0 % · pass, as expected | label 90/457 data 184/355 FIT
+p04_low_contrast_pattern.jpg | P04 dY 0.06 | 0 % · pass, as expected | label 110/457 data 184/335 FIT
+p05_four_pairs_pattern.jpg | P05 four pairs | 0 % · pass, as expected | label 133/457 data 184/312 FIT
+p06_small_area_pattern.jpg | P06 18 % area | 19 % · 25 pairs · dY 0.50 · pass | label 133/457 data 256/312 FIT
+p07_bright_pattern.jpg | P07 dark bars 0.85 | 0 % · pass, as expected | label 177/457 data 184/268 FIT
+p08_big_checker_pattern.jpg | P08 big checker | 0 % · pass, as expected | label 142/457 data 184/303 FIT
+f01_vertical_pattern.jpg | F01 bars | 100 % · 22 pairs · dY 0.50 · over 40 | label 81/457 data 288/364 FIT
+f02_diagonal_pattern.jpg | F02 diagonal | 60 % · 28 pairs · dY 0.45 · over 40 | label 113/457 data 280/332 FIT
+f03_grout_grid_pattern.jpg | F03 grout grid | 100 % · 40 pairs · dY 0.37 · over 40 | label 133/457 data 288/312 FIT
+f04_dots_pattern.jpg | F04 dots | 100 % · 43 pairs · dY 0.47 · over 40 | label 80/457 data 288/365 FIT
+f05_perspective_pattern.jpg | F05 perspective | 44 % · 12 pairs · dY 0.40 · over 40 | label 143/457 data 280/302 FIT
+f06_chevron_pattern.jpg | F06 chevron | 100 % · 72 pairs · dY 0.32 · over 40 | label 111/457 data 288/334 FIT
+f07_near_threshold_pattern.jpg | F07 dY 0.13 | 100 % · 36 pairs · dY 0.17 · over 40 | label 109/457 data 288/336 FIT
+f08_sine_pattern.jpg | F08 sine | 100 % · 16 pairs · dY 0.30 · over 40 | label 75/457 data 288/370 FIT
+m01_third_pattern.jpg | M01 32 % area | 34 % · 32 pairs · over 25 | label 135/360 data 200/213 FIT
+film_still_pattern.jpg | Film still | 36 % · still, 40 % ok | label 83/360 data 168/265 FIT
+film_drift_pattern.jpg | Film drift | 36 % · drift, 40 % ok | label 85/360 data 168/263 FIT
+film_oscillate_pattern.jpg | Film oscillate | 36 % · oscillates, 25 % over | label 121/360 data 224/227 FIT
+film_reverse_pattern.jpg | Film reverse | 36 % · reverses, 25 % over | label 110/360 data 208/238 FIT
+ALL LABELS FIT

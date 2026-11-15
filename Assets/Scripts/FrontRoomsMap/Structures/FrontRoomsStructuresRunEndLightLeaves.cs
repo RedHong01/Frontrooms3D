@@ -6,6 +6,7 @@ using UrpVignette = UnityEngine.Rendering.Universal.Vignette;
 using UrpLensDistortion = UnityEngine.Rendering.Universal.LensDistortion;
 using UrpChromaticAberration = UnityEngine.Rendering.Universal.ChromaticAberration;
 using UrpCameraData = UnityEngine.Rendering.Universal.UniversalAdditionalCameraData;
+using LivingLevel = FrontRoomsStructuresRunEndLivingWall.Level;
 
 /// <summary>
 /// SP7 treatment #3, THE LIGHT LEAVES, deepened (Red 2026-11-04, choosing among the five ends built in SP7, on #3's sprint
@@ -37,8 +38,16 @@ using UrpCameraData = UnityEngine.Rendering.Universal.UniversalAdditionalCameraD
 ///       die, the frame's edges dim toward the door, Run_B's vignette 0.32 / 0.20 -> 0.38 / 0.28, the door kept brightest;
 ///       the runway opens them again) / TUNNEL + FLINCH (and L2 THE LENS FLINCHES: at the first clack the picture draws in
 ///       toward the door once, lens distortion to -0.20 and chromatic aberration to 0.15, back within 1 s; x the game's
-///       Camera Motion; at 0, or with F, only a short deepening of the edges). The whole-lens warp (74's L3, the classic
-///       stretch Red ruled out) is not built. Two local URP volumes over SP7 alone, with their own runtime profiles.
+///       Camera Motion; at 0, or with F, only a short deepening of the edges) / TUNNEL + WARP (row 25, 74 section 10: 74's L3
+///       built on Red's 2026-11-12 "当前镜头畸变目前是没有的" and, the lens alone not reading, "目前镜头畸变我没有看出来": the
+///       classic dolly zoom made by the lens and the view: lens -0.70 and the view 25 deg wider across the glide, let go over the
+///       approach, gone 4 m from the door) / TUNNEL + BREATH (row 24: one inhale to lens -0.50 and the view 10 deg wider over
+///       1.2 s from the first clack, held through the glide, exhaled over 0.9 s as the wall re-forms). Both x Camera Motion;
+///       none with F; the view is put back after. Two local URP volumes over SP7 alone, with their own runtime profiles.
+///   (h) the living wall (rows 21-24; research/level_space/75; FrontRoomsStructuresRunEndLivingWall): OFF / END (the head
+///       wall's blocks as real blocks with shadows, moved by fields and springs instead of one curve) / CORRIDOR (and both
+///       side walls as real blocks that exhale with the leave front, reach after the moving end and carry the landing's
+///       recoil back to the walker) / SEES (and the wall bows toward the walker 4 m ahead and breathes toward it standing).
 ///   Every row but the as-built two adds the door's light in the dark air: a faint beam under the goal head (the rig's own
 ///   RunBeamCone shader, faded with the fog) and, but on THE LONE LIGHT, a drop of grit from the soffit seam at the tell (a
 ///   puff at every seat under HAUL), lit only while the goal lamp is near it.
@@ -60,8 +69,8 @@ public sealed class FrontRoomsStructuresRunEndLightLeaves : FrontRoomsStructures
     enum Pocket { Carry, Long, Warm }
     enum Reveal { Sweep, Overtake, Counted, None }
     enum Restore { AsBuilt, Wash }
-    // (g) the lens, 74 section 6.3's g0 / g1 / g2 (g3, the whole-lens warp, is not built).
-    enum Lens { None, Tunnel, TunnelFlinch }
+    // (g) the lens, 74 section 6.3's g0 / g1 / g2, and 74 section 10's warp (L3, for comparison) and breath.
+    enum Lens { None, Tunnel, TunnelFlinch, TunnelWarp, TunnelBreath }
 
     struct Pick
     {
@@ -72,14 +81,16 @@ public sealed class FrontRoomsStructuresRunEndLightLeaves : FrontRoomsStructures
         public Reveal reveal;
         public Restore restore;
         public Lens lens;
+        // (h) the living wall (FrontRoomsStructuresRunEndLivingWall).
+        public LivingLevel wall;
         // halo: the beam under the goal head; grit: the drop at the tell (a puff a seat under HAUL); swallow: SWALLOWED;
         // asBuilt: the film's own version (c61562d4), nothing of the deepening.
         public bool halo, grit, swallow, asBuilt;
         public string name, shortName, tryLine;
     }
 
-    static Pick Row(Leave a, Motion b, Model c, Pocket d, Reveal e, Restore f, bool halo, bool grit, bool swallow, bool asBuilt, string name, string shortName, string tryLine, Lens g = Lens.None) =>
-        new Pick { leave = a, motion = b, model = c, pocket = d, reveal = e, restore = f, lens = g, halo = halo, grit = grit, swallow = swallow, asBuilt = asBuilt, name = name, shortName = shortName, tryLine = tryLine };
+    static Pick Row(Leave a, Motion b, Model c, Pocket d, Reveal e, Restore f, bool halo, bool grit, bool swallow, bool asBuilt, string name, string shortName, string tryLine, Lens g = Lens.None, LivingLevel h = LivingLevel.Off) =>
+        new Pick { leave = a, motion = b, model = c, pocket = d, reveal = e, restore = f, lens = g, wall = h, halo = halo, grit = grit, swallow = swallow, asBuilt = asBuilt, name = name, shortName = shortName, tryLine = tryLine };
 
     static readonly Pick[] Rows =
     {
@@ -124,6 +135,18 @@ public sealed class FrontRoomsStructuresRunEndLightLeaves : FrontRoomsStructures
             "离港 + 暗收", "离港+暗收", "冲过 FD1：和离港一样，只是前面的灯熄灭时，画面四周跟着暗下来收向门的光，红灯铺开再亮回来。", Lens.Tunnel),
         Row(Leave.Brownout, Motion.Glide, Model.LetGo, Pocket.Carry, Reveal.Sweep, Restore.AsBuilt, true, true, false, false,
             "离港 + 暗收 + 一颤", "离港+暗收+一颤", "冲过 FD1：门动的第一声咔嗒，画面朝门那边颤一下、一秒内回来；四周也跟着灯熄灭暗下来。", Lens.TunnelFlinch),
+        // Red 2026-11-12 (research/level_space/75 and 74 section 10): the living wall on the REC (h), and the two lenses that
+        // bend the picture (g): the breath on the living corridor, and 74's whole-lens warp for comparison.
+        Row(Leave.Brownout, Motion.Glide, Model.LetGo, Pocket.Carry, Reveal.Sweep, Restore.AsBuilt, true, true, false, false,
+            "活的尽头", "活的尽头", "冲过 FD1：门边的墙先打个颤，砖从门框往外一圈圈松开，一起漂着跟门走；刹车时冲过头再退回，从下往上一块等一块长回去。", Lens.None, LivingLevel.End),
+        Row(Leave.Brownout, Motion.Glide, Model.LetGo, Pocket.Carry, Reveal.Sweep, Restore.AsBuilt, true, true, false, false,
+            "活的走廊（推荐）", "活的走廊", "两边的墙也活了：灯一路熄灭，墙跟着呼出一口气；门经过的墙伸向它；门落定，一股回冲沿墙传回你身边；红灯铺过来把墙按住。", Lens.None, LivingLevel.Corridor),
+        Row(Leave.Brownout, Motion.Glide, Model.LetGo, Pocket.Carry, Reveal.Sweep, Restore.AsBuilt, true, true, false, false,
+            "它看见你", "它看见你", "活的走廊之外，墙还看着你：你前面几米的墙朝你鼓起、转向你，跟着你跑；你停下来，身边的墙慢慢朝你呼吸。", Lens.None, LivingLevel.Sees),
+        Row(Leave.Brownout, Motion.Glide, Model.LetGo, Pocket.Carry, Reveal.Sweep, Restore.AsBuilt, true, true, false, false,
+            "活的走廊 + 呼吸镜头", "活的走廊+呼吸镜头", "活的走廊，再加镜头：灯熄灭时整个画面朝门吸进去、视野变宽，一直憋着，墙砌回去时一起呼出来；四周也跟着暗下来。", Lens.TunnelBreath, LivingLevel.Corridor),
+        Row(Leave.Brownout, Motion.Glide, Model.LetGo, Pocket.Carry, Reveal.Sweep, Restore.AsBuilt, true, true, false, false,
+            "离港 + 整个镜头畸变", "整个镜头畸变", "门退走的同时，整个画面被拉长：门缩远，两边的墙往外拉伸，像经典的推拉镜头；你走近门的路上再慢慢恢复。四周也跟着暗下来。", Lens.TunnelWarp),
     };
 
     // ================================================================ identity (the plate, the placard, the G panel)
@@ -337,6 +360,15 @@ public sealed class FrontRoomsStructuresRunEndLightLeaves : FrontRoomsStructures
     const float CueWeight = .35f, CueDepth = .04f, CueUp = .12f, CueHold = .30f, CueDown = .40f, CueCalm = .5f;
     /// <summary>Above SP7's Run_B grade (1), the film look (0) and the structures' pool grade (100).</summary>
     const float LensPriority = 120f;
+    /// <summary>The bending lenses on L2's volume (74 section 10) and the walker's own field of view, so they read (Red 2026-11-12
+    /// on the -0.30 / -0.50 lens alone: "目前镜头畸变我没有看出来"): WARP (row 25, the classic dolly zoom made by the lens and the
+    /// view) to -0.70, CA 0.25 and the view 25 deg wider across the glide (the runner's own run in + the view widening = the
+    /// corridor stretches, the door shrinks, the walls at the edges pull out), back over the approach, gone at 4 m from the door
+    /// (or over 0.8 s from T); BREATH (row 24) to -0.50, CA 0.15 and the view 10 deg wider, in over 1.2 s from the first clack,
+    /// held, out over 0.9 s from the landing (the wall's re-form). x Camera Motion; F folds either out over 0.3 s; the view is
+    /// put back when the bend ends, on T, on a reset and on leaving.</summary>
+    const float WarpDistortion = -.70f, WarpChroma = .25f, WarpFov = 25f, WarpNear = 4f, WarpOutReset = .8f;
+    const float BreathDistortion = -.50f, BreathChroma = .15f, BreathFov = 10f, BreathInhale = 1.2f, BreathExhale = .9f, BendFold = .3f;
 
     // ================================================================ state
 
@@ -442,6 +474,15 @@ public sealed class FrontRoomsStructuresRunEndLightLeaves : FrontRoomsStructures
     Shudder shudder;
     float shudderAt = -1f, shudderSize, shudderFold = -1f;
     Vector2 lensCentre = new Vector2(.5f, .5f);
+    // The bending lenses (rows 24-25): the first clack, the end of the travel, the landing (frame.time); the warp's distance to
+    // the door when the travel ended; T's fold; F's fold.
+    float bendTell = -1f, bendTravelEnd = -1f, bendLand = -1f, bendFrom = -1f, bendResetAt = -1f, bendCalmAt = -1f;
+    // The walker's camera and its own field of view while a bend widens it (put back when the bend ends).
+    Camera bendView;
+    float bendFovBase = -1f;
+
+    // (h) the living wall (rows 21-24): built the first time a row asks for it.
+    FrontRoomsStructuresRunEndLivingWall living;
 
     MaterialPropertyBlock mpb;
     static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
@@ -515,6 +556,9 @@ public sealed class FrontRoomsStructuresRunEndLightLeaves : FrontRoomsStructures
         HideOwn();
         // The lens: weights 0, volumes off, its object inactive (no trigger) until a row-19/20 trip.
         LensOff();
+        // The living wall: armed for this row (its side walls shown or not), at rest.
+        if (run.wall != LivingLevel.Off && living == null) living = new FrontRoomsStructuresRunEndLivingWall(this);
+        if (living != null) living.Arm(room, run.wall);
     }
 
     public override void Exit(FrontRoomsStructuresRunEndRoom room)
@@ -528,6 +572,7 @@ public sealed class FrontRoomsStructuresRunEndLightLeaves : FrontRoomsStructures
         nod = nodVel = 0f;
         HideOwn();
         LensOff();
+        if (living != null) living.Exit();
     }
 
     public override void Release(FrontRoomsStructuresRunEndRoom room)
@@ -562,6 +607,8 @@ public sealed class FrontRoomsStructuresRunEndLightLeaves : FrontRoomsStructures
         runwayEnd = runwayFirst = float.PositiveInfinity;
         // The lamps armed at the trip itself, from the walker's feet (room.Feet).
         ArmLamps(room, room.Feet.z);
+        // The living wall's wake runs with the leave front (rows 21-24).
+        if (living != null && run.wall != LivingLevel.Off) living.Trip(room, frontFrom, FrontSpeed);
         // The lens (rows 19 and 20) counts the strips the front will take from here.
         LensArm(room);
         fogMine = true;
@@ -590,6 +637,7 @@ public sealed class FrontRoomsStructuresRunEndLightLeaves : FrontRoomsStructures
         DriveLite(room);
         Nod(room, frame.dt);
         LetGo(room, frame);
+        if (living != null && run.wall != LivingLevel.Off) living.Tick(room, frame, headSpeed, headAccel, room.HeadMoving, leaveAt, strikeAt, runwayAt);
         Embers(room);
         DriveBeam(room);
         DriveGrit(room, frame);
@@ -630,8 +678,11 @@ public sealed class FrontRoomsStructuresRunEndLightLeaves : FrontRoomsStructures
         if (beat == Beat.Gate) SetBeat(room, Beat.Off);
         if (beat == Beat.Haul && !room.HeadMoving) SetBeat(room, Beat.Off);
         if (fogMine) fogOut = true;
-        // L1 opens over 0.8 s from here if the runway has not opened it already (a shudder still running ends on its own).
+        // L1 opens over 0.8 s from here if the runway has not opened it already (a shudder still running ends on its own); a
+        // bending lens folds out over 0.8 s; the living wall folds home.
         if (lensLive) dimOutPending = true;
+        if (lensLive && bendTell >= 0f && bendResetAt < 0f) bendResetAt = -2f;
+        if (living != null) living.Calm();
         // The embers fade out over the re-strike's dark phase, from where they stand.
         if (emberShown != null)
             for (var i = 0; i < emberShown.Length; i++) emberFrom[i] = emberShown[i];
@@ -1172,8 +1223,19 @@ public sealed class FrontRoomsStructuresRunEndLightLeaves : FrontRoomsStructures
         var length = room.FinalLine - room.RestLine;
         var total = TravelTime(length);
         var brake = breathRun ? BreathEase : RampDown;
-        if (run.model == Model.LetGo && !reduce)
-            StartCloud(room, now, now + TellTime, now + TellTime + total - brake, now + TellTime + total + SeatTime);
+        var land = now + TellTime + total - brake;
+        var seated = now + TellTime + total + SeatTime;
+        // The living wall's cloud (rows 21-24) instead of c2's (its own real blocks; nothing under F, as c2).
+        if (living != null && run.wall != LivingLevel.Off) living.Tell(room, now, room.Clock, now + TellTime, land, seated, RampUp, reduce);
+        else if (run.model == Model.LetGo && !reduce) StartCloud(room, now, now + TellTime, land, seated);
+        // The bending lenses (rows 24-25): the warp or the inhale from here, the exhale at the landing.
+        if (lensLive && (run.lens == Lens.TunnelWarp || run.lens == Lens.TunnelBreath))
+        {
+            bendTell = now;
+            bendTravelEnd = now + TellTime + total;
+            bendLand = land;
+            bendFrom = -1f;
+        }
         // One drop of grit from the soffit seam at the rest line, in the goal lamp's light (left behind as it goes).
         if (run.grit) SpawnGrit(room, room.RestLine, now, GritPerDrop, .35f);
         // L2 (row 20): the first clack is marked once, now: the lens shudder x Camera Motion, or (Camera Motion 0, or F) the
@@ -2198,6 +2260,8 @@ public sealed class FrontRoomsStructuresRunEndLightLeaves : FrontRoomsStructures
         dimOutTime = DimOutMin;
         shudder = Shudder.None;
         shudderAt = shudderFold = -1f;
+        bendTell = bendTravelEnd = bendLand = bendFrom = bendResetAt = bendCalmAt = -1f;
+        RestoreFov();
         shudderSize = 0f;
         SetLensWeight(dimVolume, 0f);
         SetLensWeight(flinchVolume, 0f);
@@ -2257,6 +2321,11 @@ public sealed class FrontRoomsStructuresRunEndLightLeaves : FrontRoomsStructures
             dimFall[i] = 0f;
         }
         lensCentre = LensDoor(room);
+        // L2's profile carries this row's bend: the flinch (row 20), the warp (25) or the breath (24).
+        if (flinchDistortion != null)
+            flinchDistortion.intensity.value = run.lens == Lens.TunnelWarp ? WarpDistortion : run.lens == Lens.TunnelBreath ? BreathDistortion : FlinchDistortion;
+        if (flinchChroma != null)
+            flinchChroma.intensity.value = run.lens == Lens.TunnelWarp ? WarpChroma : run.lens == Lens.TunnelBreath ? BreathChroma : FlinchChroma;
         lensLive = true;
         lensRoot.SetActive(true);
     }
@@ -2404,6 +2473,12 @@ public sealed class FrontRoomsStructuresRunEndLightLeaves : FrontRoomsStructures
                 shudder = Shudder.None;
             }
         }
+        // The bending lenses (rows 24-25) on L2's volume, and the view widened with them.
+        if (run.lens == Lens.TunnelWarp || run.lens == Lens.TunnelBreath)
+        {
+            flinch = Bend(room, frame, now);
+            BendFov(room, flinch, run.lens == Lens.TunnelWarp ? WarpFov : BreathFov);
+        }
         // The centre on the door, eased; L2's lens centre maps it as the shader does (centre 2c - 0.5).
         var door = LensDoor(room);
         lensCentre += (door - lensCentre) * (1f - Mathf.Exp(-dt / LensCentreTau));
@@ -2412,8 +2487,66 @@ public sealed class FrontRoomsStructuresRunEndLightLeaves : FrontRoomsStructures
         SetLensWeight(dimVolume, a + (1f - a) * CueWeight * cue);
         if (flinchDistortion != null) flinchDistortion.center.value = new Vector2(.5f * (lensCentre.x + .5f), .5f * (lensCentre.y + .5f));
         SetLensWeight(flinchVolume, flinch);
-        // All done (opened, no shudder left): off until the next trip.
-        if (opening && now - dimOutAt >= dimOutTime && shudderAt < 0f) LensOff();
+        // All done (opened, no shudder left, no bend left): off until the next trip.
+        if (opening && now - dimOutAt >= dimOutTime && shudderAt < 0f && flinch <= 1e-4f) LensOff();
+    }
+
+    // The walker's field of view during a bend: its own value + the bend's share of the widening (the weight already carries
+    // Camera Motion and F's fold); put back exactly when the weight is gone.
+    void BendFov(FrontRoomsStructuresRunEndRoom room, float w, float widen)
+    {
+        var view = room.View;
+        if (view == null) return;
+        if (w <= 1e-4f)
+        {
+            if (bendView == view) RestoreFov();
+            return;
+        }
+        if (bendView != view || bendFovBase < 0f)
+        {
+            RestoreFov();
+            bendView = view;
+            bendFovBase = view.fieldOfView;
+        }
+        view.fieldOfView = bendFovBase + widen * w;
+    }
+
+    void RestoreFov()
+    {
+        if (bendView != null && bendFovBase > 0f) bendView.fieldOfView = bendFovBase;
+        bendView = null;
+        bendFovBase = -1f;
+    }
+
+    // The bend's weight now (74 section 10): WARP across the glide, held, paid back over the approach (gone 4 m from the door);
+    // BREATH in over 1.2 s from the first clack, held, out over 0.9 s from the landing. x Camera Motion; F folds it out over
+    // 0.3 s and keeps it off; T folds the warp out over 0.8 s.
+    float Bend(FrontRoomsStructuresRunEndRoom room, FrontRoomsStructuresRunEndFrame frame, float now)
+    {
+        if (bendTell < 0f) return 0f;
+        float w;
+        if (run.lens == Lens.TunnelWarp)
+        {
+            var glide = Mathf.Max(.05f, bendTravelEnd - bendTell - TellTime);
+            w = Smooth((now - bendTell - TellTime) / glide);
+            if (now >= bendTravelEnd)
+            {
+                var d = Mathf.Max(0f, room.HeadZ - FrontRoomsStructuresRunEndRoom.HeadWallHalf - frame.feet.z);
+                if (bendFrom < 0f) bendFrom = Mathf.Max(WarpNear + .5f, d);
+                w = Smooth((d - WarpNear) / (bendFrom - WarpNear));
+            }
+        }
+        else
+        {
+            w = Smooth((now - bendTell) / BreathInhale);
+            var land = living != null && living.CloudLandAt >= 0f ? living.CloudLandAt : bendLand;
+            if (land >= 0f && now >= land) w *= 1f - Smooth((now - land) / BreathExhale);
+        }
+        if (bendResetAt == -2f) bendResetAt = now;
+        if (bendResetAt >= 0f) w *= 1f - Smooth((now - bendResetAt) / WarpOutReset);
+        if (Calm(room) && bendCalmAt < 0f) bendCalmAt = now;
+        if (bendCalmAt >= 0f) w *= 1f - Smooth((now - bendCalmAt) / BendFold);
+        return w * CameraMotion();
     }
 
     // ================================================================ the goal head's nod (model animation, this build's)

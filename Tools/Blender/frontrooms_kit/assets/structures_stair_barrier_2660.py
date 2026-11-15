@@ -5,6 +5,9 @@ import _struct_common as S
 import _struct_stair as T
 
 NAME = "Kit_StairBarrier_2660"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 as before from 29.8 m (was 4; the shaft is under 7 m), LOD2 = the old LOD1
+LOD_LEVELS = {1: "keep", 2: "old1"}
+LOD_MOVE = (29.8, 30.0, 0.0)
 SMOOTH_ANGLE = 40.0
 BUDGET = (900, 300, 60)
 

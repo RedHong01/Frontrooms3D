@@ -75,6 +75,9 @@ import bmesh
 from mathutils import Vector
 
 NAME = "Kit_TaskChair_Armed"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 rebuilt; LOD2 rebuilt.
+LOD_LEVELS = {1: "q", 2: "q"}
 LODS = (0.40, 0.10)    # LOD1 ratio as before (~1.8k, §5.3); LOD2 is the hand-built proxy (fix 2)
 SMOOTH_ANGLE = 50.0
 

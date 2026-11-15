@@ -20,6 +20,9 @@ Slots: Run_PlateExtinguisher, Prop_Glass, RunB_FireRed, Prop_PlasticBlack.
 import _run_b_common as B
 
 NAME = "Kit_ExtinguisherCabinet"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD2 rebuilt.
+LOD_LEVELS = {1: "keep", 2: "q"}
 SMOOTH_ANGLE = 40.0
 BUDGET = (5500, 2200, 400)
 

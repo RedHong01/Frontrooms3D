@@ -55,14 +55,31 @@ public sealed partial class FrontRoomsStructuresLevel0 : FrontRoomsStructuresDis
         kit.Finish();
         if (kit.New)
         {
-            // K3: a box probe per hall (rendered once with the district's lamps on, as Slide's and Well's)
+            // K3: a box probe per hall (rendered once with the district's lamps on, as Slide's and Well's). LW4
+            // (W/level_space/drafts/lw4/probe_audit.md section 3, SP3): Halls() stays the renderers' zoning (generous on purpose);
+            // the probes take the rooms' faces where they differ: V1's suite apart from the patch below (its eye had been in the
+            // plenum), V2 on its pit and lid, (f) without the side passage behind its wall, (j)'s eye off the gallery slab's edge,
+            // (h)'s field apart from its patch (the eye had been under the bridge deck)
             var res = new[] { 256, 256, 256, 256, 256, 256, 256, 256, 128, 128, 128, 128, 128 };
             var halls = Halls();
             for (var i = 0; i < halls.Length; i++)
             {
-                try { host.Look.Probe(Root, new Bounds(Site + halls[i].center, halls[i].size), res[Mathf.Min(i, res.Length - 1)]); }
+                var b = halls[i];
+                Vector3? eye = null;
+                switch (i)
+                {
+                    case 0: b = new Bounds(new Vector3(7.5f, 1.435f, 18f), new Vector3(15f, 2.97f, 12f)); break;      // V1 suite
+                    case 1: b = new Bounds(new Vector3(30f, .235f, 18f), new Vector3(12f, 5.37f, 12f)); break;        // V2
+                    case 6: b = new Bounds(new Vector3(60f, .985f, 12f), new Vector3(12f, 3.87f, 12f)); break;        // (f)
+                    case 7: eye = new Vector3(177f, 1.5f, 8f); break;                                                 // (j)
+                    case 9: b = new Bounds(new Vector3(115.5f, 1.435f, 16.5f), new Vector3(33f, 2.97f, 21f)); break;  // (h) field
+                }
+                try { host.Look.Probe(Root, new Bounds(Site + b.center, b.size), res[Mathf.Min(i, res.Length - 1)], eye.HasValue ? Site + eye.Value : (Vector3?)null); }
                 catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP3 probe " + i, "SP3 probe failed: " + e.Message); }
             }
+            // V1's patch 3.9 m under the suite (its own room now)
+            try { host.Look.Probe(Root, new Bounds(Site + new Vector3(9f, -2.465f, 15f), new Vector3(18f, 2.97f, 18f)), 128); }
+            catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP3 probe patch", "SP3 probe failed: " + e.Message); }
         }
         kit.Safe("signs", BuildSigns);
 
@@ -163,7 +180,11 @@ public sealed partial class FrontRoomsStructuresLevel0 : FrontRoomsStructuresDis
         p.Open(12, 7, 'E', .6f, 2.0f, 0f, 2.2f);           // cross corridor -> room f (north-east)
         p.Open(12, 3, 'E', .9f, 2.5f, 0f, 2.2f);           // V4's slot, end-on to the spine (z 9.9..11.5)
         p.Open(15, 1, 'E', .8f, 2.3f, 0f, 2.2f);           // on east, out of the field to (f)-(k)
-        p.Build(kit);
+        // FR-5 / G8 (the K1 review; NEW only): the field's rails share one post where two runs meet (every cell joint, and the cut's
+        // two free corners at their true corner point), their top rails run on through it, end caps where a rail ends free
+        kit.SharedPosts = kit.New;
+        try { p.Build(kit); }
+        finally { kit.SharedPosts = false; }
         // 0.6 m columns on the 6 m grid inside the two plain rooms of 3 x 3 or more.
         kit.Shell(2.9f, 0f);
         kit.Box(17.7f, 0f, 17.7f, 18.3f, 2.9f, 18.3f, wall);

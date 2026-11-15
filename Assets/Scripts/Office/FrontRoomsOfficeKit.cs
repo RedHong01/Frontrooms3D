@@ -30,6 +30,21 @@ using UnityEngine;
 ///   cell corners and decor windows centre on a single cell's wall stretch.
 /// * Unit sizes: desk 1.524 x 0.762, panel 1.524 / 0.762 wide, station
 ///   1.524 x 1.70, pod aisles ≥ 1.6 m, wall units keep a 0.5 m service zone.
+///
+/// Records and screens (OFFICE-PORT, game visual line, 2026-11-12; the port audit's
+/// item 2, research/structures_assets/60_build.md PA.5): after the pods and wall
+/// rows, a room can take scene 4's P16 records kits (lateral files 2 / 4 / 5 with
+/// one drawer out, open-shelf end-tab files, records carton stacks, a stack of
+/// stack chairs) and P17's freestanding screens (1.35 / 1.65 m on T-feet), where an
+/// office of 1990 keeps them: file runs against free wall stretches, a carton stack
+/// at a run's open end, the chairs in a corner, a screen across a pod's end or as a
+/// wing at a wall row's end. Every piece keeps a measured aisle of MinAisle in
+/// front of it (to any prop, the floor's edge counts as a wall), keeps off keepClear
+/// strips and wall units' service zones, and is flood-fill tested like the rest.
+/// They are planned last, from a stream of their own, so with the switch off (and
+/// with it on) every earlier piece is exactly what it was. Switches:
+/// <see cref="TitleRecords"/> (the title's Office) and <see cref="MapRecords"/>
+/// (the map's Office zones and every caller that does not choose).
 /// </summary>
 public static class FrontRoomsOfficeKit
 {
@@ -64,6 +79,34 @@ public static class FrontRoomsOfficeKit
     public const string Filing = "Kit_FilingCabinet";
     public const string Window = "Kit_InteriorWindow";
 
+    // OFFICE-PORT records and screens (scene 4's P16 / P17 kits, Resources/Props/Models; front +Z, floor centre origin).
+    public const string LateralFile2 = "Kit_LateralFile_2";          // 36 x 18 in, counter height 0.724 m
+    public const string LateralFile4 = "Kit_LateralFile_4";          // 36 x 18 x 52.5 in, recessed pulls, lock
+    public const string LateralFile4Open = "Kit_LateralFile_4_Open"; // its 2nd drawer out 0.38 m (one a room at most)
+    public const string LateralFile5 = "Kit_LateralFile_5";          // 1.67 m
+    public const string OpenShelf = "Kit_OpenShelfFile";             // 7 tiers of end-tab folders, 0.914 x 0.305 x 2.134
+    public const string OpenShelfGappy = "Kit_OpenShelfFile_Gappy";  // gaps, leaning groups, out-guides
+    public const string CartonStack3 = "Kit_RecordsCarton_Stack3";   // three NARA cartons high
+    public const string CartonStack5 = "Kit_RecordsCarton_Stack5";   // columns of three and two
+    public const string CartonSagging = "Kit_RecordsCarton_Sagging"; // four high, the lower ones bowed
+    public const string StackChairs = "Kit_StackChair_Stack6";       // six stack chairs nested (navy; _Charcoal / _Teal)
+    public const string ScreenLow = "Kit_PanelFreestanding_1350";    // 60 in screen at 53 in on two T-feet (under the 1.6 m sight ray)
+    public const string ScreenMid = "Kit_PanelFreestanding_1650";    // the same at the family's 65 in
+
+    /// <summary>
+    /// OFFICE-PORT: the title's Office (FrontRoomsTitleVignettes.OfficeDress, game visual's) dresses with the records kits and
+    /// freestanding screens. ON: the title is ours (PORT-AUDIT PA.5 item 2).
+    /// </summary>
+    public static bool TitleRecords = true;
+
+    /// <summary>
+    /// OFFICE-PORT: the map's Office zones (FrontRoomsMapWorld's Dress / BeginDress calls) and every other caller that does not
+    /// pass its own choice (scene 4's F2 dressing, the look-dev hall, the stream's legacy Level 4 variant). OFF until the level
+    /// design line confirms its layout tests and the Relay's sight lines with it on; then one line of theirs switches it on
+    /// (FrontRoomsOfficeKit.MapRecords = true before the first room is dressed). Off, every room is what it was, piece for piece.
+    /// </summary>
+    public static bool MapRecords = false;
+
     // ------------------------------------------------------------- occupancy
     /// <summary>
     /// The floor as 0.25 m cells with a prop layer and a reserved layer.
@@ -86,6 +129,12 @@ public static class FrontRoomsOfficeKit
         readonly int w, h;
         readonly bool[] prop;      // physical obstacles
         readonly bool[] reserved;  // keepClear, service zones, aisles: walkable but not furnishable
+        // OFFICE-PORT: the reserved cells that stay unbuilt for the records and screens too (keepClear, wall units' and
+        // columns' service zones, the records' own aisles); pods' halos and wall rows' aisles are reserved only, where a late
+        // piece may stand if its measured aisle allows. Read only by the records stage.
+        readonly bool[] noBuild;
+        /// <summary>Every prop footprint as committed (exact metres), for the records stage's measured aisles.</summary>
+        public readonly List<Rect> props = new List<Rect>();
 
         // Walkable mask for walkR (the MinAisle clearance), maintained by MarkProp.
         readonly int walkR;
@@ -109,6 +158,7 @@ public static class FrontRoomsOfficeKit
             h = Mathf.Max(1, Mathf.CeilToInt(floor.height / Cell));
             prop = new bool[w * h];
             reserved = new bool[w * h];
+            noBuild = new bool[w * h];
             walkR = Radius(MinAisle);
             walk = new bool[w * h];
             for (var i = 0; i < walk.Length; i++) walk[i] = true;
@@ -166,8 +216,49 @@ public static class FrontRoomsOfficeKit
                     reserved[y * w + x] = true;
         }
 
+        /// <summary>Reserve (the same cells, the same effect on every earlier piece) and keep the cells unbuilt for the
+        /// records stage as well.</summary>
+        public void ReserveHard(Rect r)
+        {
+            Reserve(r);
+            Range(r, out var x0, out var y0, out var x1, out var y1);
+            for (var y = y0; y < y1; y++)
+                for (var x = x0; x < x1; x++)
+                    noBuild[y * w + x] = true;
+        }
+
+        /// <summary>OFFICE-PORT: inside the floor, on no prop (exact footprints) and no unbuilt reserved cell, read on the rect
+        /// less 0.13 m a side so a neighbour's cell at a shared edge is no hit (a pod's halo is allowed).</summary>
+        public bool FreeForLate(Rect r)
+        {
+            if (!Inside(r) || HitsProp(r, .005f)) return false;
+            var s = Rect.MinMaxRect(r.xMin + .13f, r.yMin + .13f, Mathf.Max(r.xMin + .13f, r.xMax - .13f), Mathf.Max(r.yMin + .13f, r.yMax - .13f));
+            Range(s, out var x0, out var y0, out var x1, out var y1);
+            if (x1 <= x0) x1 = Mathf.Min(w, x0 + 1);
+            if (y1 <= y0) y1 = Mathf.Min(h, y0 + 1);
+            for (var y = y0; y < y1; y++)
+                for (var x = x0; x < x1; x++)
+                    if (noBuild[y * w + x]) return false;
+            return true;
+        }
+
+        /// <summary>OFFICE-PORT: true when a committed prop footprint overlaps <paramref name="r"/> by more than
+        /// <paramref name="tolerance"/> on both axes (exact metres, not cells).</summary>
+        public bool HitsProp(Rect r, float tolerance)
+        {
+            for (var i = 0; i < props.Count; i++)
+            {
+                var p = props[i];
+                var dx = Mathf.Min(p.xMax, r.xMax) - Mathf.Max(p.xMin, r.xMin);
+                var dz = Mathf.Min(p.yMax, r.yMax) - Mathf.Max(p.yMin, r.yMin);
+                if (dx > tolerance && dz > tolerance) return true;
+            }
+            return false;
+        }
+
         void MarkProp(Rect r)
         {
+            props.Add(r);
             Range(r, out var x0, out var y0, out var x1, out var y1);
             if (x1 <= x0 || y1 <= y0) return;
             for (var y = y0; y < y1; y++)
@@ -437,6 +528,17 @@ public static class FrontRoomsOfficeKit
         BeginDress(parent, floorXZ, ceilingHeight, seed, keepClear, obstacles).Complete();
     }
 
+    /// <summary>
+    /// The map path with the records and screens chosen by the caller (OFFICE-PORT): <paramref name="records"/> true adds them
+    /// after everything else, false is the six-argument Dress exactly. The title's Office passes <see cref="TitleRecords"/>.
+    /// <paramref name="recordsSeed"/> seeds the records' own streams (0: the room's seed), so a designed room can pick its
+    /// records without moving a desk.
+    /// </summary>
+    public static void Dress(Transform parent, Rect floorXZ, float ceilingHeight, int seed, Rect[] keepClear, Rect[] obstacles, bool records, int recordsSeed = 0)
+    {
+        BeginDress(parent, floorXZ, ceilingHeight, seed, keepClear, obstacles, records, recordsSeed).Complete();
+    }
+
     /// <summary>Look-dev / room-stream path: Dress places its own (0.9 m Office) columns.</summary>
     public static void Dress(Transform parent, Rect floorXZ, float ceilingHeight, int seed, Rect[] keepClear)
     {
@@ -451,18 +553,24 @@ public static class FrontRoomsOfficeKit
     /// </summary>
     public static FrontRoomsDressJob BeginDress(Transform parent, Rect floorXZ, float ceilingHeight, int seed, Rect[] keepClear, Rect[] obstacles)
     {
-        return Begin(parent, floorXZ, ceilingHeight, seed, keepClear, obstacles ?? Array.Empty<Rect>(), placeColumns: false);
+        return Begin(parent, floorXZ, ceilingHeight, seed, keepClear, obstacles ?? Array.Empty<Rect>(), false, MapRecords);
+    }
+
+    /// <summary>Time-sliced map path with the records and screens chosen by the caller (OFFICE-PORT; see the seven-argument Dress).</summary>
+    public static FrontRoomsDressJob BeginDress(Transform parent, Rect floorXZ, float ceilingHeight, int seed, Rect[] keepClear, Rect[] obstacles, bool records, int recordsSeed = 0)
+    {
+        return Begin(parent, floorXZ, ceilingHeight, seed, keepClear, obstacles ?? Array.Empty<Rect>(), false, records, recordsSeed);
     }
 
     /// <summary>Time-sliced look-dev / room-stream path (places its own columns).</summary>
     public static FrontRoomsDressJob BeginDress(Transform parent, Rect floorXZ, float ceilingHeight, int seed, Rect[] keepClear)
     {
-        return Begin(parent, floorXZ, ceilingHeight, seed, keepClear, Array.Empty<Rect>(), placeColumns: true);
+        return Begin(parent, floorXZ, ceilingHeight, seed, keepClear, Array.Empty<Rect>(), true, MapRecords);
     }
 
     sealed class OfficeJob : FrontRoomsDressJob { }
 
-    static FrontRoomsDressJob Begin(Transform parent, Rect floorXZ, float ceilingHeight, int seed, Rect[] keepClear, Rect[] obstacles, bool placeColumns)
+    static FrontRoomsDressJob Begin(Transform parent, Rect floorXZ, float ceilingHeight, int seed, Rect[] keepClear, Rect[] obstacles, bool placeColumns, bool records, int recordsSeed = 0)
     {
         var job = new OfficeJob();
         if (parent == null || floorXZ.width < 2.4f || floorXZ.height < 2.4f)
@@ -477,19 +585,19 @@ public static class FrontRoomsOfficeKit
         // The inputs are read when solving starts; copies keep a caller's later edits out.
         var clearCopy = keepClear != null ? (Rect[])keepClear.Clone() : null;
         var obstacleCopy = (Rect[])obstacles.Clone();
-        job.Start(Solve(build, floorXZ, ceilingHeight, seed, clearCopy, obstacleCopy, placeColumns).GetEnumerator(), build);
+        job.Start(Solve(build, floorXZ, ceilingHeight, seed, clearCopy, obstacleCopy, placeColumns, records, recordsSeed).GetEnumerator(), build);
         return job;
     }
 
     /// <summary>The layout, a placement attempt (or a few cheap ones) per step.</summary>
-    static IEnumerable<bool> Solve(FrontRoomsDressBuild b, Rect floorXZ, float ceilingHeight, int seed, Rect[] keepClear, Rect[] obstacles, bool placeColumns)
+    static IEnumerable<bool> Solve(FrontRoomsDressBuild b, Rect floorXZ, float ceilingHeight, int seed, Rect[] keepClear, Rect[] obstacles, bool placeColumns, bool records, int recordsSeed)
     {
         var rng = new Rng(seed);
         var chairs = Mix((uint)seed);   // W2 chair lot: an integer hash of the seed, no rng draw (ChairFor)
         var occ = new Occupancy(floorXZ);
         var clear = ClipStrips(keepClear, floorXZ);
-        foreach (var r in clear) occ.Reserve(Expand(r, .25f));
-        foreach (var o in obstacles) { occ.TakeProp(o); occ.Reserve(Expand(o, .45f)); }
+        foreach (var r in clear) occ.ReserveHard(Expand(r, .25f));
+        foreach (var o in obstacles) { occ.TakeProp(o); occ.ReserveHard(Expand(o, .45f)); }
         // Obstacles from the map (module props, a pile) can already cut the strips
         // apart. Every strip stays reserved, but placements only have to keep the
         // largest still-joined set connected; otherwise every TryCommit fails and
@@ -508,14 +616,18 @@ public static class FrontRoomsOfficeKit
         foreach (var s in PlaceWallUnits(b, floorXZ, ceilingHeight, rng, occ, clear, sides, lattice)) yield return s;
         // Every pod and wall row keeps a full chase lane (Aisle) to every other.
         var runs = new List<Rect>();
+        var placed = new List<RunInfo>();
         var minSide = Mathf.Min(floorXZ.width, floorXZ.height);
         if (minSide < 7f)
-            foreach (var s in PlaceWallRows(b, floorXZ, rng, occ, clear, sides, 2, runs, chairs)) yield return s;
+            foreach (var s in PlaceWallRows(b, floorXZ, rng, occ, clear, sides, 2, runs, chairs, placed)) yield return s;
         else
         {
-            foreach (var s in PlacePods(b, floorXZ, rng, occ, clear, runs, chairs)) yield return s;
-            foreach (var s in PlaceWallRows(b, floorXZ, rng, occ, clear, sides, 1, runs, chairs)) yield return s;
+            foreach (var s in PlacePods(b, floorXZ, rng, occ, clear, runs, chairs, placed)) yield return s;
+            foreach (var s in PlaceWallRows(b, floorXZ, rng, occ, clear, sides, 1, runs, chairs, placed)) yield return s;
         }
+        // OFFICE-PORT: the records and screens go last, from their own stream, so nothing above moves.
+        if (records)
+            foreach (var s in PlaceRecords(b, floorXZ, ceilingHeight, recordsSeed != 0 ? recordsSeed : seed, occ, clear, sides, placed, chairs)) yield return s;
     }
 
     static Rect[] ClipStrips(Rect[] strips, Rect floor)
@@ -540,11 +652,17 @@ public static class FrontRoomsOfficeKit
         new WallSide { a = new Vector2(f.xMax, f.yMin), b = new Vector2(f.xMax, f.yMax), inward = Vector2.left, yaw = -90f },
     };
 
-    /// <summary>Commit a footprint only if every keepClear strip stays connected.</summary>
-    static bool TryCommit(Occupancy occ, Rect[] clear, Rect footprint, Rect? service)
+    /// <summary>Commit a footprint only if every keepClear strip stays connected. A hard service zone (a wall unit's, a
+    /// column's halo, a record's aisle) also stays unbuilt for the records stage (Occupancy.ReserveHard); the reservation
+    /// every earlier piece sees is the same either way.</summary>
+    static bool TryCommit(Occupancy occ, Rect[] clear, Rect footprint, Rect? service, bool hard = false)
     {
         if (!occ.TryTakeProp(footprint, clear, MinAisle)) return false;
-        if (service.HasValue) occ.Reserve(service.Value);
+        if (service.HasValue)
+        {
+            if (hard) occ.ReserveHard(service.Value);
+            else occ.Reserve(service.Value);
+        }
         return true;
     }
 
@@ -582,7 +700,7 @@ public static class FrontRoomsOfficeKit
             if (placed >= max) break;
             var footprint = new Rect(c.x - size * .5f, c.y - size * .5f, size, size);
             if (!occ.Free(footprint)) continue;
-            var committed = TryCommit(occ, clear, footprint, Expand(footprint, .45f));
+            var committed = TryCommit(occ, clear, footprint, Expand(footprint, .45f), true);
             if (committed)
             {
                 var column = b.Group(Root, "office column", new Vector3(c.x, 0f, c.y), Quaternion.identity);
@@ -682,8 +800,8 @@ public static class FrontRoomsOfficeKit
         var service = isWindow ? footprint : FootprintRect(centre + side.inward * (depth * .5f + .25f), side.Along, side.inward, halfW, .25f);
         if (!occ.Inside(footprint) || !occ.Free(isWindow ? footprint : Union(footprint, service))) return false;
         if (TouchesClear(Expand(footprint, isWindow ? .5f : .1f), clear)) return false;
-        if (isWindow) occ.Reserve(footprint);
-        else if (!TryCommit(occ, clear, footprint, service)) return false;
+        if (isWindow) occ.ReserveHard(footprint);
+        else if (!TryCommit(occ, clear, footprint, service, true)) return false;
         // Spec: decor window sill at 0.90 m (lower only if the ceiling is low).
         var y = isWindow ? Mathf.Min(.90f, ceiling - info.Height - .25f) : 0f;
         b.Kit(Root, asset, new Vector3(centre.x, y, centre.y), side.yaw, !isWindow, null, piece => OccludeOutlets(piece, info));
@@ -740,7 +858,7 @@ public static class FrontRoomsOfficeKit
         return true;
     }
 
-    static IEnumerable<bool> PlaceWallRows(FrontRoomsDressBuild b, Rect floor, Rng rng, Occupancy occ, Rect[] clear, List<WallSide> sides, int maxRows, List<Rect> runs, uint chairs)
+    static IEnumerable<bool> PlaceWallRows(FrontRoomsDressBuild b, Rect floor, Rng rng, Occupancy occ, Rect[] clear, List<WallSide> sides, int maxRows, List<Rect> runs, uint chairs, List<RunInfo> placed)
     {
         var desk = FrontRoomsKitLibrary.GetInfo(Desk);
         if (desk == null) yield break;
@@ -764,6 +882,7 @@ public static class FrontRoomsOfficeKit
                 if (!occ.Free(Union(footprint, aisle)) || TouchesClear(footprint, clear) || !LaneClear(runs, footprint)) continue;
                 if (!TryCommit(occ, clear, footprint, aisle)) continue;
                 runs.Add(footprint);
+                placed.Add(new RunInfo { rect = footprint, pod = false, side = side, t0 = t - span * .5f, t1 = t + span * .5f, depth = stationD });
                 var row = b.Group(Root, "cubicle row",
                     new Vector3(mid.x, 0f, mid.y) + new Vector3(side.inward.x, 0f, side.inward.y) * .045f,
                     Quaternion.Euler(0f, side.yaw, 0f));
@@ -777,7 +896,7 @@ public static class FrontRoomsOfficeKit
 
     // ================================================================== pods
 
-    static IEnumerable<bool> PlacePods(FrontRoomsDressBuild b, Rect floor, Rng rng, Occupancy occ, Rect[] clear, List<Rect> runs, uint chairs)
+    static IEnumerable<bool> PlacePods(FrontRoomsDressBuild b, Rect floor, Rng rng, Occupancy occ, Rect[] clear, List<Rect> runs, uint chairs, List<RunInfo> infos)
     {
         var desk = FrontRoomsKitLibrary.GetInfo(Desk);
         if (desk == null) yield break;
@@ -819,6 +938,7 @@ public static class FrontRoomsOfficeKit
                         if (!occ.Free(rect) || !occ.FreeOfProps(halo) || !LaneClear(runs, rect)) continue;
                         if (!TryCommit(occ, clear, rect, halo)) continue;
                         runs.Add(rect);
+                        infos.Add(new RunInfo { rect = rect, pod = true, alongX = alongX, rows = rows, depth = stationD });
                         var pod = b.Group(Root, "cubicle pod", new Vector3(rect.center.x, 0f, rect.center.y), Quaternion.Euler(0f, alongX ? 0f : 90f, 0f));
                         BuildRun(b, pod, c, rows, stationW, stationD, rng, chairs, back: false, tall: rng.Chance(.15f) && FrontRoomsKitLibrary.Has(PanelTall));
                         placed++;
@@ -848,6 +968,7 @@ public static class FrontRoomsOfficeKit
             if (committed)
             {
                 runs.Add(rect);
+                infos.Add(new RunInfo { rect = rect, pod = true, alongX = ax, rows = r, depth = stationD });
                 var pod = b.Group(Root, "cubicle pod", new Vector3(rect.center.x, 0f, rect.center.y), Quaternion.Euler(0f, ax ? 0f : 90f, 0f));
                 BuildRun(b, pod, c, r, stationW, stationD, rng, chairs, back: false, tall: rng.Chance(.15f) && FrontRoomsKitLibrary.Has(PanelTall));
                 placed++;
@@ -968,6 +1089,364 @@ public static class FrontRoomsOfficeKit
             b.Kit(station, ChairFor(chairs, station), new Vector3(rng.Range(-.25f, .25f), 0f, chairZ), 180f + rng.Range(-50f, 50f));
         }
         if (rng.Chance(.5f)) b.Kit(station, Bin, new Vector3(side * stationW * .36f, 0f, deskZ - .12f), rng.Range(0f, 360f));
+    }
+
+    // ===================================================== records and screens
+    // OFFICE-PORT (game visual line, 2026-11-12): the port audit's item 2 (research/structures_assets/60_build.md PA.4 / PA.5),
+    // Red 2026-11-12 18:18:31, item 1 of this line's chat: every visual upgrade of the last two days into the game. Scene 4's
+    // P16 records kits (research/structures_assets/60_build.md G3-a2: SP3's file mezzanine) and P17's freestanding screens
+    // (G3-b: SP4's F3 field) where a 1990 office keeps them. Planned after everything else, from streams of their own.
+
+    /// <summary>OFFICE-PORT: a pod or wall row as the records stage reads it.</summary>
+    struct RunInfo
+    {
+        public Rect rect;
+        public bool pod;
+        public bool alongX;     // a pod's spine along x (else along z)
+        public int rows;        // a pod's rows (2: back to back over its spine)
+        public float depth;     // a station's depth (desk and chair zone)
+        public WallSide side;   // a wall row's wall
+        public float t0, t1;    // a wall row's span along that wall (metres from side.a)
+    }
+
+    const int RecordsSeed = 0x2F1A5C3;
+    const float RecordWallGap = .03f;     // off the wall face, as the wall units stand
+    const float RecordJoint = .004f;      // between the units of a run
+    const float RecordStep = .1f;         // the scan along a wall
+    const float OpenDrawerAisle = .75f;   // what the one open drawer may leave of an aisle (a person passes it sideways)
+    const float ScreenToe = .04f;         // a screen's feet off the pod or row it stands at
+    public const string Carton = "Kit_RecordsCarton";                // one NARA cubic-foot carton, lid on (220 tris, no collider)
+    public const string CartonLidOff = "Kit_RecordsCarton_LidOff";   // its lid set down beside it, files inside
+
+    /// <summary>
+    /// A file run, carton stacks, a stack of chairs and freestanding screens, in that order. A file run is laterals (4-drawer,
+    /// some 5-drawer, a 2-drawer counter at an end, one drawer out a room at most) where 0.49 m of wall depth plus an aisle is
+    /// free, else open-shelf end-tab files (0.34 m; a gappy one in four, never two together, as scene 4's K3 lays them) where
+    /// the ceiling clears them by 0.35 m. Each side has a stream of its own, so one side's run never moves another's.
+    /// </summary>
+    static IEnumerable<bool> PlaceRecords(FrontRoomsDressBuild b, Rect floor, float ceiling, int seed, Occupancy occ, Rect[] clear, List<WallSide> sides, List<RunInfo> placed, uint chairs)
+    {
+        var rng = new Rng(seed ^ RecordsSeed);
+        var lateral = FrontRoomsKitLibrary.GetInfo(LateralFile4);
+        var shelf = FrontRoomsKitLibrary.GetInfo(OpenShelf);
+        var order = new List<int>();
+        for (var k = 0; k < sides.Count; k++) order.Add(k);
+        rng.Shuffle(order);
+        var area = floor.width * floor.height;
+        var maxRuns = area > 100f ? 4 : area > 40f ? 3 : 2;
+        var runCount = 0;
+        var drawerOut = false;
+        for (var n = 0; n < order.Count && runCount < maxRuns; n++)
+        {
+            var k = order[n];
+            var side = sides[k];
+            var srng = new Rng(seed ^ RecordsSeed ^ (k + 1) * 7919);
+            if (!srng.Chance(.8f)) { yield return true; continue; }
+            var preferShelf = srng.Chance(.4f);
+            var lateralCap = srng.Range(2, 6);
+            var shelfCap = srng.Range(3, 9);
+            var built = 0;
+            for (var f = 0; f < 2 && built == 0; f++)
+            {
+                var useShelf = (f == 0) == preferShelf;
+                var info = useShelf ? shelf : lateral;
+                if (info == null || ceiling < info.Height + (useShelf ? .35f : .3f)) continue;
+                var w = info.HalfFootprint.x * 2f;
+                var d = info.Depth;
+                // The longest run the side holds: from the first spot of every free stretch, as many units as fit in a row.
+                var bestT = -1f;
+                var bestCount = 0;
+                var length = side.Length;
+                var wasFit = false;
+                for (var t = .02f; t <= length - w - .02f; t += RecordStep)
+                {
+                    var fit = RecordFits(occ, clear, side, t, w, d, MinAisle);
+                    if (fit && !wasFit)
+                    {
+                        var count = 1;
+                        var cap = useShelf ? shelfCap : lateralCap;
+                        while (count < cap && t + (count + 1) * (w + RecordJoint) - RecordJoint <= length - .02f
+                               && RecordFits(occ, clear, side, t + count * (w + RecordJoint), w, d, MinAisle)) count++;
+                        if (count > bestCount || (count == bestCount && srng.Chance(.5f))) { bestCount = count; bestT = t; }
+                    }
+                    wasFit = fit;
+                }
+                yield return true;
+                if (bestCount < 2) continue;
+                // A run of laterals ends in a 2-drawer counter now and then and holds the room's one open drawer.
+                var openAt = !useShelf && !drawerOut && srng.Chance(.5f) ? srng.Range(0, bestCount) : -1;
+                var counterEnd = !useShelf && srng.Chance(.25f);
+                var lastGappy = false;
+                var runStart = bestT;
+                var runEnd = bestT;
+                for (var i = 0; i < bestCount; i++)
+                {
+                    var t = bestT + i * (w + RecordJoint);
+                    string asset;
+                    if (useShelf)
+                    {
+                        var gappy = !lastGappy && i > 0 && srng.Chance(.25f) && FrontRoomsKitLibrary.Has(OpenShelfGappy);
+                        asset = gappy ? OpenShelfGappy : OpenShelf;
+                        lastGappy = gappy;
+                    }
+                    else if (counterEnd && i == bestCount - 1 && FrontRoomsKitLibrary.Has(LateralFile2)) asset = LateralFile2;
+                    else asset = srng.Chance(.25f) && FrontRoomsKitLibrary.Has(LateralFile5) ? LateralFile5 : LateralFile4;
+                    var open = i == openAt && FrontRoomsKitLibrary.Has(LateralFile4Open);
+                    if (!PlaceRecord(b, occ, clear, side, t, w, d, asset, open)) break;
+                    if (open) drawerOut = true;
+                    else TopCartons(b, srng, side, t, w, d, asset, ceiling);
+                    runEnd = t + w;
+                    built++;
+                    yield return true;
+                }
+                if (built == 0) continue;
+                runCount++;
+                // Cartons wait at the run's open end for the archive (boxes end out, the printed end to the room).
+                if (srng.Chance(.7f))
+                {
+                    var cartons = srng.Chance(.4f) ? CartonStack5 : srng.Chance(.5f) ? CartonStack3 : CartonSagging;
+                    var turn = srng.Range(-6f, 6f);
+                    var atEnd = srng.Chance(.5f);
+                    if (!PlaceCartons(b, occ, clear, side, atEnd ? runEnd : runStart, atEnd, cartons, turn))
+                        PlaceCartons(b, occ, clear, side, atEnd ? runStart : runEnd, !atEnd, cartons, turn);
+                    yield return true;
+                }
+            }
+        }
+
+        // A stack of stack chairs in a free corner (the meeting room's, put away), the room's chair colour.
+        var crng = new Rng(seed ^ RecordsSeed ^ 0x51AC);
+        if (crng.Chance(.6f) && FrontRoomsKitLibrary.GetInfo(StackChairs) is FrontRoomsKitLibrary.Info stack)
+        {
+            const uint navyShare = 1288490189u;   // ChairFor's: the room's chair lot
+            var asset = chairs < navyShare ? StackChairs : StackChairs + "_Charcoal";
+            if (crng.Chance(.12f)) asset = StackChairs + "_Teal";
+            if (!FrontRoomsKitLibrary.Has(asset)) asset = StackChairs;
+            var start = crng.Range(0, sides.Count);
+            for (var s = 0; s < sides.Count; s++)
+            {
+                var side = sides[(start + s) % sides.Count];
+                var w = stack.HalfFootprint.x * 2f;
+                var d = stack.Depth;
+                // Its back to this wall, its side at the corner where the wall starts (or ends).
+                var t = crng.Chance(.5f) ? .06f : side.Length - w - .06f;
+                if (RecordFits(occ, clear, side, t, w, d, MinAisle) && PlaceRecord(b, occ, clear, side, t, w, d, asset, false, crng.Range(-8f, 8f)))
+                    break;
+            }
+            yield return true;
+        }
+
+        // Freestanding screens: across a pod's end (one row's half), or a wing at a wall row's end, where the aisle beyond
+        // the screen keeps MinAisle. Two a room, three in a large one.
+        var low = FrontRoomsKitLibrary.GetInfo(ScreenLow);
+        if (low != null)
+        {
+            var maxScreens = floor.width * floor.height > 100f ? 3 : 2;
+            var screens = 0;
+            var prng = new Rng(seed ^ RecordsSeed ^ 0x5C2E);
+            var list = new List<int>();
+            for (var i = 0; i < placed.Count; i++) list.Add(i);
+            prng.Shuffle(list);
+            foreach (var i in list)
+            {
+                if (screens >= maxScreens) break;
+                var run = placed[i];
+                var firstEnd = prng.Chance(.5f) ? 0 : 1;
+                for (var e = 0; e < 2 && screens < maxScreens; e++)
+                {
+                    if (!prng.Chance(.65f)) continue;
+                    var asset = prng.Chance(.3f) && FrontRoomsKitLibrary.Has(ScreenMid) ? ScreenMid : ScreenLow;
+                    var info = FrontRoomsKitLibrary.GetInfo(asset) ?? low;
+                    var end = (firstEnd + e) % 2;
+                    var half = prng.Chance(.5f) ? 0 : 1;
+                    var ok = run.pod ? PodEndScreen(b, occ, clear, run, end, half, asset, info) : RowWingScreen(b, occ, clear, run, end, asset, info);
+                    if (ok) screens++;
+                    yield return true;
+                }
+            }
+        }
+    }
+
+    /// <summary>A record unit's footprint against a wall: its back <see cref="RecordWallGap"/> off the wall face, starting t
+    /// metres along the side (from side.a), w wide, d deep.</summary>
+    static Rect RecordRect(WallSide side, float t, float w, float d, out Vector2 centre)
+    {
+        centre = side.a + side.Along * (t + w * .5f) + side.inward * (RecordWallGap + d * .5f);
+        return FootprintRect(centre, side.Along, side.inward, w * .5f, d * .5f);
+    }
+
+    /// <summary>The walk in front of a unit (d deep at the wall): <paramref name="aisle"/> deep, a little narrower than the unit.</summary>
+    static Rect FrontBand(WallSide side, Vector2 centre, float w, float d, float aisle, float from = 0f)
+    {
+        var c = centre + side.inward * (d * .5f + from + (aisle - from) * .5f);
+        return FootprintRect(c, side.Along, side.inward, Mathf.Max(.05f, w * .5f - .05f), Mathf.Max(.005f, (aisle - from) * .5f - .005f));
+    }
+
+    /// <summary>A unit fits at t: free floor (props exact, hard reservations by cell), clear of every keepClear strip by 0.1 m,
+    /// and an aisle of <paramref name="aisle"/> in front of it inside the floor with no prop in it.</summary>
+    static bool RecordFits(Occupancy occ, Rect[] clear, WallSide side, float t, float w, float d, float aisle)
+    {
+        var fp = RecordRect(side, t, w, d, out var centre);
+        if (!occ.FreeForLate(fp) || TouchesClear(Expand(fp, .1f), clear)) return false;
+        var band = FrontBand(side, centre, w, d, aisle);
+        return occ.Inside(band) && !occ.HitsProp(band, .01f);
+    }
+
+    /// <summary>Commit and spawn one unit of a run (its aisle stays unbuilt); with <paramref name="open"/> the lateral's second
+    /// drawer is out, if what it leaves of the aisle is still <see cref="OpenDrawerAisle"/>.</summary>
+    static bool PlaceRecord(FrontRoomsDressBuild b, Occupancy occ, Rect[] clear, WallSide side, float t, float w, float d, string asset, bool open, float turn = 0f)
+    {
+        var fp = RecordRect(side, t, w, d, out var centre);
+        if (!occ.FreeForLate(fp) || TouchesClear(Expand(fp, .1f), clear)) return false;
+        Rect? drawer = null;
+        if (open && FrontRoomsKitLibrary.GetInfo(LateralFile4Open) is FrontRoomsKitLibrary.Info openInfo)
+        {
+            // The drawer's reach beyond the closed body (the open kit's bounds share the closed one's back and origin).
+            var reach = openInfo.Max.z - FrontRoomsKitLibrary.GetInfo(LateralFile4).Max.z;
+            var dc = centre + side.inward * (d * .5f + reach * .5f);
+            var dr = FootprintRect(dc, side.Along, side.inward, w * .5f - .02f, reach * .5f);
+            var left = FrontBand(side, centre, w, d, reach + OpenDrawerAisle, reach);
+            if (occ.Inside(left) && !occ.HitsProp(left, .01f) && !occ.HitsProp(dr, .005f) && !TouchesClear(dr, clear)) drawer = dr;
+        }
+        var band = FrontBand(side, centre, w, d, MinAisle, Cell);
+        if (!TryCommit(occ, clear, fp, band, true)) return false;
+        if (drawer.HasValue) occ.TakeProp(drawer.Value);
+        var kit = drawer.HasValue ? LateralFile4Open : asset;
+        var info = FrontRoomsKitLibrary.GetInfo(kit);
+        // The footprint is centred on the planned rect; the kit's origin sits off its footprint's centre by the sidecar's
+        // footprintCentre (the stack of chairs: 75 mm toward its back), in the kit's frame (x along the wall, z into the room).
+        // The open drawer's kit stands where its closed twin would.
+        var own = FrontRoomsKitLibrary.GetInfo(asset);
+        var off = own != null && own.footprintCentre != null && own.footprintCentre.Length >= 2 ? new Vector2(own.footprintCentre[0], own.footprintCentre[1]) : Vector2.zero;
+        var origin = centre - side.Along * off.x - side.inward * off.y;
+        b.Kit(Root, kit, new Vector3(origin.x, 0f, origin.y), side.yaw + turn, true, null, piece => OccludeOutlets(piece, info));
+        return true;
+    }
+
+    /// <summary>
+    /// Cartons waiting on top of a unit, as files rooms keep them: on a lateral (one or two, or on a 2-drawer counter a box
+    /// with its lid off), on an open-shelf file one carton long side out (its 0.39 m along the 0.31 m deep top) where the
+    /// ceiling clears it by 0.25 m. Render only, no collider; nothing on the floor changes.
+    /// </summary>
+    static void TopCartons(FrontRoomsDressBuild b, Rng rng, WallSide side, float t, float w, float d, string asset, float ceiling)
+    {
+        var info = FrontRoomsKitLibrary.GetInfo(asset);
+        if (info == null) return;
+        var shelfUnit = asset == OpenShelf || asset == OpenShelfGappy;
+        var counter = asset == LateralFile2;
+        var roll = rng.Next();
+        var u0 = rng.Range(-.24f, .24f);
+        var turn0 = rng.Range(-9f, 9f);
+        var u1 = rng.Range(-.24f, .24f);
+        var turn1 = rng.Range(-9f, 9f);
+        var top = info.Height;
+        if (shelfUnit && info.TrySupport("top", out var topCentre, out _)) top = topCentre.y;
+        var centre = side.a + side.Along * (t + w * .5f) + side.inward * (RecordWallGap + d * .5f);
+        if (shelfUnit)
+        {
+            if (roll >= .22f || ceiling < top + .26f + .25f || !FrontRoomsKitLibrary.Has(Carton)) return;
+            var p = centre + side.Along * (u0 * .8f);
+            b.Kit(Root, Carton, new Vector3(p.x, top, p.y), side.yaw + 90f + turn0 * .5f, false, null);
+            return;
+        }
+        if (counter && roll < .4f && FrontRoomsKitLibrary.Has(CartonLidOff))
+        {
+            // The lid lies at the box's +x: keep the pair on the top (0.69 m of 0.91).
+            var p = centre + side.Along * (Mathf.Clamp(u0, -.12f, .0f) - .19f) - side.inward * .02f;
+            b.Kit(Root, CartonLidOff, new Vector3(p.x, top, p.y), side.yaw + turn0 * .4f, false, null);
+            return;
+        }
+        if (roll >= .38f || !FrontRoomsKitLibrary.Has(Carton)) return;
+        var two = roll < .1f;
+        var a = two ? -.2f + u0 * .1f : u0;
+        var pa = centre + side.Along * a - side.inward * .02f;
+        b.Kit(Root, Carton, new Vector3(pa.x, top, pa.y), side.yaw + turn0, false, null);
+        if (two)
+        {
+            var pb = centre + side.Along * (.22f + u1 * .08f) - side.inward * .02f;
+            b.Kit(Root, Carton, new Vector3(pb.x, top, pb.y), side.yaw + turn1, false, null);
+        }
+    }
+
+    /// <summary>A carton stack beside a run: past its end (<paramref name="after"/>) or before its start, 0.08 m off it.</summary>
+    static bool PlaceCartons(FrontRoomsDressBuild b, Occupancy occ, Rect[] clear, WallSide side, float at, bool after, string asset, float turn)
+    {
+        var info = FrontRoomsKitLibrary.GetInfo(asset);
+        if (info == null) return false;
+        var w = info.HalfFootprint.x * 2f + .02f;
+        var d = info.Depth + .02f;
+        var t = after ? at + .08f : at - .08f - w;
+        if (t < .02f || t + w > side.Length - .02f) return false;
+        if (!RecordFits(occ, clear, side, t, w, d, MinAisle)) return false;
+        return PlaceRecord(b, occ, clear, side, t, w, d, asset, false, turn);
+    }
+
+    /// <summary>
+    /// A freestanding screen across one end of a pod (<paramref name="end"/> 0: its low end along the spine, 1: its high end),
+    /// over one row's half (<paramref name="half"/>; a one-row pod: centred), <see cref="ScreenToe"/> off the pod's end panels,
+    /// its face to the aisle; only where the aisle beyond its feet keeps MinAisle.
+    /// </summary>
+    static bool PodEndScreen(FrontRoomsDressBuild b, Occupancy occ, Rect[] clear, RunInfo pod, int end, int half, string asset, FrontRoomsKitLibrary.Info info)
+    {
+        var r = pod.rect;
+        var len = info.Max.x - info.Min.x;     // the screen's length with its end caps
+        var feet = info.Max.z;                  // the T-feet's reach each side of the panel's plane
+        float a0, a1, endAt, sign;
+        if (pod.alongX) { a0 = r.yMin; a1 = r.yMax; endAt = end == 0 ? r.xMin : r.xMax; }
+        else { a0 = r.xMin; a1 = r.xMax; endAt = end == 0 ? r.yMin : r.yMax; }
+        sign = end == 0 ? -1f : 1f;
+        var mid = (a0 + a1) * .5f;
+        var across = pod.rows == 2 ? (half == 0 ? (a0 + mid) * .5f : (mid + a1) * .5f) : mid;
+        across = Mathf.Clamp(across, a0 + len * .5f - .3f, a1 - len * .5f + .3f);
+        var plane = endAt + sign * (ScreenToe + feet);
+        Rect box, beyond;
+        Vector3 pos;
+        float yaw;
+        if (pod.alongX)
+        {
+            box = new Rect(plane - feet, across - len * .5f, feet * 2f, len);
+            beyond = sign > 0f ? new Rect(plane + feet, across - len * .5f + .05f, MinAisle, len - .1f) : new Rect(plane - feet - MinAisle, across - len * .5f + .05f, MinAisle, len - .1f);
+            pos = new Vector3(plane, 0f, across);
+            yaw = sign > 0f ? 90f : -90f;
+        }
+        else
+        {
+            box = new Rect(across - len * .5f, plane - feet, len, feet * 2f);
+            beyond = sign > 0f ? new Rect(across - len * .5f + .05f, plane + feet, len - .1f, MinAisle) : new Rect(across - len * .5f + .05f, plane - feet - MinAisle, len - .1f, MinAisle);
+            pos = new Vector3(across, 0f, plane);
+            yaw = sign > 0f ? 0f : 180f;
+        }
+        return CommitScreen(b, occ, clear, box, beyond, pos, yaw, asset);
+    }
+
+    /// <summary>
+    /// A freestanding screen as a wing at one end of a wall row (<paramref name="end"/> 0: at t0, 1: at t1): square to the
+    /// wall, from 2 cm off it across the row's desk and chair zone, beside the row's end panel; only where the aisle beyond
+    /// it keeps MinAisle.
+    /// </summary>
+    static bool RowWingScreen(FrontRoomsDressBuild b, Occupancy occ, Rect[] clear, RunInfo row, int end, string asset, FrontRoomsKitLibrary.Info info)
+    {
+        var side = row.side;
+        var len = info.Max.x - info.Min.x;
+        var feet = info.Max.z;
+        var sign = end == 0 ? -1f : 1f;
+        var t = (end == 0 ? row.t0 : row.t1) + sign * (PostWidth * .5f + ScreenToe + feet);
+        var c = side.a + side.Along * t + side.inward * (.02f + len * .5f);
+        var box = FootprintRect(c, side.Along, side.inward, feet, len * .5f);
+        var bc = c + side.Along * (sign * (feet + MinAisle * .5f));
+        var beyond = FootprintRect(bc, side.Along, side.inward, MinAisle * .5f, len * .5f - .05f);
+        // The panel's length (its local x) runs along the wall's inward normal.
+        var yaw = side.yaw + (sign > 0f ? 90f : -90f);
+        return CommitScreen(b, occ, clear, box, beyond, new Vector3(c.x, 0f, c.y), yaw, asset);
+    }
+
+    static bool CommitScreen(FrontRoomsDressBuild b, Occupancy occ, Rect[] clear, Rect box, Rect beyond, Vector3 pos, float yaw, string asset)
+    {
+        if (!occ.FreeForLate(box) || TouchesClear(Expand(box, .1f), clear)) return false;
+        if (!occ.Inside(beyond) || occ.HitsProp(beyond, .01f)) return false;
+        if (!TryCommit(occ, clear, box, beyond, true)) return false;
+        b.Kit(Root, asset, pos, yaw, true, null);
+        return true;
     }
 
     // ================================================================ helpers

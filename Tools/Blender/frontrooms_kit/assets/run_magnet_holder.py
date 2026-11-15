@@ -13,6 +13,8 @@ import _run_b_common as B
 import _run_recede_common as R
 
 NAME = "Kit_RunMagnetHolder"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 and LOD2 rebuilt
+LOD_LEVELS = {1: "q", 2: "q"}
 SMOOTH_ANGLE = 40.0
 BUDGET = (1000, 260, 40)
 ALMOND = "Prop_SteelAlmond"

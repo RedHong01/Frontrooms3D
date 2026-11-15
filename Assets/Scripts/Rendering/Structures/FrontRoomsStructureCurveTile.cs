@@ -237,8 +237,10 @@ public static class FrontRoomsStructureCurveTile
     static float HeadR(Hole h, float rOut) { return (h.a1 - h.a0) * .5f * Mathf.Deg2Rad * rOut; }
 
     // The runs of a hole's outline inside a wall from y0 to y1 (clipped at its top; a hole from the floor has no sill).
-    static List<Run> Outline(Hole h, float rOut, float y0, float y1, out float headR)
+    static List<Run> Outline(Hole h, float rOut, float y0, float y1, out float headR, float jambTop = float.NaN)
     {
+        // jambTop: where a jamb that reaches the wall's top stops (a rounded top: one round under it); NaN: the top itself
+        var jt = float.IsNaN(jambTop) ? y1 : Mathf.Min(y1, jambTop);
         var runs = new List<Run>();
         headR = h.round ? HeadR(h, rOut) : 0f;
         var yB = Mathf.Max(h.y0, y0);
@@ -252,10 +254,11 @@ public static class FrontRoomsStructureCurveTile
             var headKind = KindFor(headR, out ph);
             var n = Mathf.Max(4, Mathf.RoundToInt(Mathf.PI * headR / ph));
             var springs = Mathf.Min(h.y1, y1);
-            if (springs > yB + 1e-4f)
+            var jambs = h.y1 >= y1 - 1e-4f ? jt : springs;
+            if (jambs > yB + 1e-4f)
             {
-                runs.Add(Jamb(h.a0, -1f, yB, springs, flat));
-                runs.Add(Jamb(h.a1, 1f, springs, yB, flat));
+                runs.Add(Jamb(h.a0, -1f, yB, jambs, flat));
+                runs.Add(Jamb(h.a1, 1f, jambs, yB, flat));
             }
             if (h.y1 < y1 - 1e-4f)
             {
@@ -270,7 +273,7 @@ public static class FrontRoomsStructureCurveTile
         }
         else
         {
-            var yT = Mathf.Min(h.y1, y1);
+            var yT = h.y1 >= y1 - 1e-4f ? jt : Mathf.Min(h.y1, y1);
             if (yT > yB + 1e-4f)
             {
                 runs.Add(Jamb(h.a0, -1f, yB, yT, flat));
@@ -465,7 +468,9 @@ public static class FrontRoomsStructureCurveTile
         foreach (var h in hs)
         {
             float hr;
-            outlines.Add(rIn > 0f ? Outline(h, rOut, y0, y1, out hr) : new List<Run>());
+            // G5 (structures G1 fix-2 leftover): under a rounded top a jamb that reaches the top stops one round short of it; the
+            // corner is closed by TopCorners (the tile setter's three-way bullnose corner)
+            outlines.Add(rIn > 0f ? Outline(h, rOut, y0, y1, out hr, topRound ? y1 - b : y1) : new List<Run>());
             hr = h.round ? HeadR(h, rOut) : 0f;
             headRs.Add(hr);
         }
@@ -477,13 +482,47 @@ public static class FrontRoomsStructureCurveTile
                 foreach (var run in outlines[i]) Reveal(o, c, faceOut, faceIn, run, rOut, headRs[i], own);
         // the top and bottom: the angle ranges no hole opens
         var topRanges = Solid(hs, rOut, y1 - 1e-4f, lo, hi, true);
-        Cap(o, c, faceOut, faceIn, topRanges, y1, topRound ? b : 0f, true, own, full && topRanges.Count == 1 && hs.Count == 0);
-        if (topRound)
-            foreach (var rg in topRanges)
+        // G5: where a rounded top's range ends on a jamb that reaches the top (rIn > 0: a cut ring), the top's rounds and cap stop
+        // one round short of the jamb's plane on each face and TopCorners turns the corner
+        var jambLo = new List<bool>();
+        var jambHi = new List<bool>();
+        foreach (var rg in topRanges)
+        {
+            jambLo.Add(topRound && faceIn != null && JambTopAt(hs, rOut, rg.x, y1, false));
+            jambHi.Add(topRound && faceIn != null && JambTopAt(hs, rOut, rg.y, y1, true));
+        }
+        if (topRound && faceIn != null)
+        {
+            float dOut = Mathf.Asin(Mathf.Clamp01(b / Mathf.Max(b * 2f, rOut - b))) * Mathf.Rad2Deg;
+            float dIn = Mathf.Asin(Mathf.Clamp01(b / Mathf.Max(b * 2f, rIn + b))) * Mathf.Rad2Deg;
+            var outerR = new List<Vector2>();
+            var innerR = new List<Vector2>();
+            for (var i = 0; i < topRanges.Count; i++)
             {
-                TopRound(o, c, faceOut, rg.x, rg.y, y1, own);
-                if (faceIn != null) TopRound(o, c, faceIn, rg.x, rg.y, y1, own);
+                var rg = topRanges[i];
+                outerR.Add(new Vector2(rg.x + (jambLo[i] ? dOut : 0f), rg.y - (jambHi[i] ? dOut : 0f)));
+                innerR.Add(new Vector2(rg.x + (jambLo[i] ? dIn : 0f), rg.y - (jambHi[i] ? dIn : 0f)));
             }
+            CapSplit(o, c, faceOut, faceIn, outerR, innerR, y1, b, own);
+            for (var i = 0; i < topRanges.Count; i++)
+            {
+                if (outerR[i].y > outerR[i].x + 1e-4f) TopRound(o, c, faceOut, outerR[i].x, outerR[i].y, y1, own);
+                if (innerR[i].y > innerR[i].x + 1e-4f) TopRound(o, c, faceIn, innerR[i].x, innerR[i].y, y1, own);
+                // a range's lower end is a hole's a1 (the hole toward falling angles), its upper end a hole's a0 (toward rising ones)
+                if (jambLo[i]) TopCorners(o, c, faceOut, faceIn, topRanges[i].x, -1f, y1, own, outerR[i].x, innerR[i].x);
+                if (jambHi[i]) TopCorners(o, c, faceOut, faceIn, topRanges[i].y, +1f, y1, own, outerR[i].y, innerR[i].y);
+            }
+        }
+        else
+        {
+            Cap(o, c, faceOut, faceIn, topRanges, y1, topRound ? b : 0f, true, own, full && topRanges.Count == 1 && hs.Count == 0);
+            if (topRound)
+                foreach (var rg in topRanges)
+                {
+                    TopRound(o, c, faceOut, rg.x, rg.y, y1, own);
+                    if (faceIn != null) TopRound(o, c, faceIn, rg.x, rg.y, y1, own);
+                }
+        }
         if (bottomCap)
         {
             var botRanges = Solid(hs, rOut, y0 + 1e-4f, lo, hi, false);
@@ -744,6 +783,142 @@ public static class FrontRoomsStructureCurveTile
         }
     }
 
+    // G5: whether a top range's end angle (hi: its upper end) is a jamb that rises to the top: a hole whose a0 (for a range's upper
+    // end) or a1 (for its lower end) is that angle and whose own top reaches the wall's top there (a rectangular hole through the
+    // top, or a round one springing at or over it).
+    static bool JambTopAt(List<Hole> hs, float rOut, float th, float y1, bool hi)
+    {
+        foreach (var h in hs)
+        {
+            var edge = hi ? h.a0 : h.a1;
+            if (Mathf.Abs(edge - th) > 1e-3f) continue;
+            if (h.y0 > y1 - 1e-3f) continue;
+            if (h.round ? h.y1 >= y1 - 1e-4f : h.y1 >= y1 - 1e-4f) return true;
+        }
+        return false;
+    }
+
+    // G5: a ring's top strip with its outer and inner chains over their own ranges (each trimmed at a jamb by its own face's round
+    // width), inset by the round from both faces, as Cap.
+    static void CapSplit(Out o, Vector3 c, Face fo, Face fi, List<Vector2> outerR, List<Vector2> innerR, float y, float inset, string own)
+    {
+        var l = o.For(own ?? fo.kind);
+        var nrm = Vector3.up;
+        for (var r = 0; r < outerR.Count; r++)
+        {
+            if (outerR[r].y <= outerR[r].x + 1e-4f || innerR[r].y <= innerR[r].x + 1e-4f) continue;
+            var outer = EdgeAngles(fo, outerR[r].x, outerR[r].y);
+            var inner = EdgeAngles(fi, innerR[r].x, innerR[r].y);
+            var oi = new List<int>();
+            foreach (var th in outer)
+            {
+                var p = fo.Point(c, th, y) - Er(th) * inset;
+                oi.Add(l.Add(p, nrm, new Vector2(p.x, p.z)));
+            }
+            var ii = new List<int>();
+            foreach (var th in inner)
+            {
+                var p = fi.Point(c, th, y) + Er(th) * inset;
+                ii.Add(l.Add(p, nrm, new Vector2(p.x, p.z)));
+            }
+            // zip the two chains by their fraction along their own ranges (their ends lie on the same lines)
+            float ox = outerR[r].x, ow = outerR[r].y - outerR[r].x, ix = innerR[r].x, iw = innerR[r].y - innerR[r].x;
+            int a = 0, bI = 0;
+            while (a < inner.Count - 1 || bI < outer.Count - 1)
+            {
+                var advanceInner = bI >= outer.Count - 1 || (a < inner.Count - 1 && (inner[a + 1] - ix) / iw <= (outer[bI + 1] - ox) / ow);
+                if (advanceInner) { l.Tri(ii[a], oi[bI], ii[a + 1], nrm); a++; }
+                else { l.Tri(ii[a], oi[bI], oi[bI + 1], nrm); bI++; }
+            }
+        }
+    }
+
+    // G5 (structures G1 fix-2 leftover: "where a ring's top round meets a hole's jamb a ~9 mm corner is open"): the corner where a
+    // jamb meets a rounded top, as a setter turns it with trim (a bullnose down-angle on each face and a round along the jamb's top):
+    // a quarter round along the jamb's top edge from the inner face to the outer (the reveal to the top), and on each face an octant
+    // of a sphere of the round's radius where that face's top round, its jamb round and the new round meet. The centres are the
+    // jamb rounds' own (Reveal) at one round under the top, so the three rounds meet the octant on its great circles. 'into' +1:
+    // the hole lies toward rising angles from the jamb at angle th (a top range's upper end, a hole's a0), -1 toward falling ones.
+    static void TopCorners(Out o, Vector3 c, Face fo, Face fi, float th, float into, float y1, string own, float thOut, float thIn)
+    {
+        float pf;
+        var l = o.For(own ?? KindFor(10f, out pf));
+        var b = RoundR;
+        var S = RoundSegs;
+        var er = Er(th);
+        var hole = Et(th) * into;
+        var up = Vector3.up;
+        var yc = y1 - b;
+        // the jamb rounds' centres (Reveal: po + n3o b - eo b; n3o points into the wall, away from the hole)
+        var co = fo.Point(c, th, yc) - hole * b - er * b;
+        var ci = fi.Point(c, th, yc) - hole * b + er * b;
+        // the faces' top rounds end at thOut / thIn: their last centres (TopRound: p - e r - up r)
+        var to = fo.Point(c, thOut, y1) - Er(thOut) * fo.side * b - up * b;
+        var ti = fi.Point(c, thIn, y1) - Er(thIn) * fi.side * b - up * b;
+        // where the two disagree (the facet's chord), the octant sits on the jamb round's centre and a short bridge joins the top
+        // round's end to it (sub-millimetre)
+        Octant(l, co, er, hole, up, b, S);
+        Octant(l, ci, -er, hole, up, b, S);
+        Bridge(l, to, co, Er(thOut) * fo.side, er, up, b, S);
+        Bridge(l, ti, ci, Er(thIn) * fi.side, -er, up, b, S);
+        // the round along the jamb's top edge, from the inner centre to the outer one: from the reveal (hole) to the top (up)
+        var prev = new int[S + 1];
+        var cur = new int[S + 1];
+        var len = Vector3.Distance(ci, co);
+        for (var k = 0; k <= S; k++)
+        {
+            var tau = Mathf.PI * .5f * k / S;
+            var n = Mathf.Cos(tau) * hole + Mathf.Sin(tau) * up;
+            prev[k] = l.Add(ci + n * b, n, new Vector2(0f, b * tau));
+            cur[k] = l.Add(co + n * b, n, new Vector2(len, b * tau));
+        }
+        for (var k = 0; k < S; k++) l.Quad(prev[k], prev[k + 1], cur[k + 1], cur[k], l.n[prev[k]] + l.n[cur[k + 1]]);
+    }
+
+    // An octant of a sphere (centre, radius b) between three unit directions, as a triangular grid of S segments a side (points on
+    // the normalised blends), facing out.
+    static void Octant(Lists l, Vector3 centre, Vector3 a, Vector3 bDir, Vector3 cDir, float b, int S)
+    {
+        var idx = new int[S + 1, S + 1];
+        for (var i = 0; i <= S; i++)
+            for (var j = 0; j <= S - i; j++)
+            {
+                var k = S - i - j;
+                var d = (a * k + bDir * i + cDir * j).normalized;
+                var p = centre + d * b;
+                idx[i, j] = l.Add(p, d, new Vector2(p.x + p.z, p.y));
+            }
+        for (var i = 0; i < S; i++)
+            for (var j = 0; j < S - i; j++)
+            {
+                var n1 = l.n[idx[i, j]] + l.n[idx[i + 1, j]] + l.n[idx[i, j + 1]];
+                l.Tri(idx[i, j], idx[i + 1, j], idx[i, j + 1], n1);
+                if (j + 1 <= S - i - 1)
+                {
+                    var n2 = l.n[idx[i + 1, j]] + l.n[idx[i + 1, j + 1]] + l.n[idx[i, j + 1]];
+                    l.Tri(idx[i + 1, j], idx[i + 1, j + 1], idx[i, j + 1], n2);
+                }
+            }
+    }
+
+    // A quarter round (face e .. up) swept straight from centre p to centre q (skipped when they coincide): joins a face's top round
+    // to its corner octant where the facet's chord leaves them a hair apart.
+    static void Bridge(Lists l, Vector3 p, Vector3 q, Vector3 eP, Vector3 eQ, Vector3 up, float b, int S)
+    {
+        if ((p - q).sqrMagnitude < 1e-10f) return;
+        var prev = new int[S + 1];
+        var cur = new int[S + 1];
+        for (var k = 0; k <= S; k++)
+        {
+            var tau = Mathf.PI * .5f * k / S;
+            var np = Mathf.Cos(tau) * eP + Mathf.Sin(tau) * up;
+            var nq = Mathf.Cos(tau) * eQ + Mathf.Sin(tau) * up;
+            prev[k] = l.Add(p + np * b, np, new Vector2(0f, b * tau));
+            cur[k] = l.Add(q + nq * b, nq, new Vector2(Vector3.Distance(p, q), b * tau));
+        }
+        for (var k = 0; k < S; k++) l.Quad(prev[k], prev[k + 1], cur[k + 1], cur[k], l.n[prev[k]] + l.n[cur[k + 1]]);
+    }
+
     // A partial ring's end at angle th (dir -1 at its first angle, +1 at its last): the radial face over the solid heights.
     static void EndFace(Out o, Vector3 c, Face fo, Face fi, float rIn, float th, List<Hole> hs, float rOut, float y0, float y1, float dir, string own)
     {
@@ -788,8 +963,12 @@ public static class FrontRoomsStructureCurveTile
     /// R 1.2, 4 1/4 in at 0.85, 75 mm at 0.6, 50 mm at 0.475), a bullnose round on both arrises continuing the jambs' (K1's rounds
     /// on the piers' boxes, the same radius); the spandrels on both faces in the caller's own material (key "": u along the line
     /// from uLine0, v = y, as K1's prisms) stop at the round. An arch higher than its wall is cut at the wall's top.
+    /// G5 (structures G1 fix-2 leftover, the springing): ownLo / ownHi, the width the head takes over from the pier on each side
+    /// over its springing (Kit.RunPiece stops the pier that far short; 0: the pier's box owns everything outside from..to, as
+    /// before). With one round's width (RoundR) the spandrels reach the dilated outline's own ends, so the intrados's bullnose
+    /// starts exactly where the jamb's K1 round ends, and no square pier corner stands over its first ~0.15 m.
     /// </summary>
-    public static void Arch(Out o, Vector3 a, Vector3 t, float thick, float from, float to, float spring, float top, float uLine0)
+    public static void Arch(Out o, Vector3 a, Vector3 t, float thick, float from, float to, float spring, float top, float uLine0, float ownLo = 0f, float ownHi = 0f)
     {
         if (to - from < .02f || top <= spring + 1e-4f) return;
         a.y = 0f;
@@ -813,8 +992,10 @@ public static class FrontRoomsStructureCurveTile
             full.s.Add(new Sample { th = mid + r * Mathf.Cos(phi), y = spring + r * Mathf.Sin(phi), phi = phi, kind = 3, v = j * ph });
         }
         var runs = ClipTop(full, top);
-        // the spandrels: above the outline dilated by the round, inside the opening's span (the piers' boxes own the rest)
+        // the spandrels: above the outline dilated by the round, inside the opening's span and the widths taken over (the piers'
+        // boxes own the rest)
         var spand = o.For("");
+        float lo = from - Mathf.Max(0f, ownLo), hi = to + Mathf.Max(0f, ownHi);
         for (var side = -1; side <= 1; side += 2)
         {
             var e = s * side;
@@ -831,14 +1012,14 @@ public static class FrontRoomsStructureCurveTile
                 if (j > 0)
                 {
                     var q = pts[j - 1];
-                    foreach (var edge in new[] { from, to })
+                    foreach (var edge in new[] { lo, hi })
                         if ((q.x - edge) * (p.x - edge) < 0f)
                         {
                             var f = (edge - q.x) / (p.x - q.x);
                             cut.Add(new Vector2(edge, Mathf.Lerp(q.y, p.y, f)));
                         }
                 }
-                if (p.x >= from - 1e-5f && p.x <= to + 1e-5f) cut.Add(p);
+                if (p.x >= lo - 1e-5f && p.x <= hi + 1e-5f) cut.Add(p);
             }
             for (var j = 0; j + 1 < cut.Count; j++)
             {

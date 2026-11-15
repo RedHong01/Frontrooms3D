@@ -50,8 +50,8 @@
   "RunB_Carton",
   "Prop_Cardboard"
  ],
- "trianglesLod1": 1512,
- "trianglesLod2": 296,
+ "trianglesLod1": 1584,
+ "trianglesLod2": 1248,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

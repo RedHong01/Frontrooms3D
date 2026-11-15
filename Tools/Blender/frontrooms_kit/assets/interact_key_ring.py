@@ -32,6 +32,9 @@ import interact_key_common as kc
 from interact_key_common import U
 
 NAME = "Kit_KeyRing"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 rebuilt.
+LOD_LEVELS = {1: "q", 2: "keep"}
 LOD1_RATIO, LOD2_RATIO = 600 / 2000, 96 / 2000
 LOD1 = LOD1_RATIO  # fix pass 2026-10-08 (critic H4): FrontRoomsKitImporter honours the sidecar distances since 663e858, so LOD1 = LOD0->LOD1 at d01 and a cull at dcull
 LOD_DISTANCES = (1.0, 3.0, 12.0)

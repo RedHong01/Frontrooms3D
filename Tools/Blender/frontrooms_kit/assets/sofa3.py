@@ -32,6 +32,9 @@ import bmesh
 from mathutils import Euler, Vector
 
 NAME = "Kit_Sofa3"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 rebuilt.
+LOD_LEVELS = {1: "q"}
 LOD1 = 0.4
 SMOOTH_ANGLE = 70.0
 VARIANTS = {

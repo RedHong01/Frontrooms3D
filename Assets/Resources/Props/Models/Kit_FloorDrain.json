@@ -11,7 +11,7 @@
  "noCollider": true,
  "lodDistances": [
   2.0,
-  7.0,
+  10.94,
   24.0
  ],
  "lodBudget": [
@@ -37,7 +37,7 @@
   "Prop_ChromeSatin",
   "Plenum_Dark"
  ],
- "trianglesLod1": 836,
+ "trianglesLod1": 1136,
  "trianglesLod2": 144,
  "frontAxis": "+Z",
  "footprintCentre": [

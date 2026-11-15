@@ -71,6 +71,9 @@ public static class FrontRoomsPostStack
         data.renderShadows = true;
         data.antialiasing = AntialiasingMode.None; // the pipeline's 4x MSAA keeps the grain sharp
         data.dithering = true;
+        // the walkable stair's own grade (FrontRoomsStairShell.BuildGrade) is a set of local volumes whose trigger boxes stand on Ignore
+        // Raycast, so no aim, prompt or sight ray meets them; the camera reads volumes there too (nothing else carries a volume on it)
+        data.volumeLayerMask = data.volumeLayerMask.value | (1 << FrontRoomsStairShell.GradeLayer);
         FrontRoomsGlassRT.OptIn(camera);   // desktop macOS: this camera may trace glass reflections (no-op elsewhere)
     }
 }

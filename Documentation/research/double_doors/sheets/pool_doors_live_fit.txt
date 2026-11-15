@@ -1,0 +1,50 @@
+pool_doors_live.jpg 1920x7023, 47 tiles
+title | POOL DOORS LIVE · DOOR 8 RE-MEASURED | 653/1576 FIT
+chart_door8.png | Door 8 · room 9 lamps · flash onsets | rule A: TODAY 0.0 · PD-A striking 3.0 · package 0.0 | label 339/1900 data 408/1549 FIT
+f_02640.jpg | PD-A striking · 88.000 s | frame mean 80.9 | label 222/457 data 120/223 FIT
+f_02645.jpg | PD-A striking · 88.167 s | frame mean 115.2 | label 222/457 data 128/223 FIT
+f_02647.jpg | PD-A striking · 88.233 s | frame mean 78.5 | label 222/457 data 120/223 FIT
+f_02652.jpg | PD-A striking · 88.400 s | frame mean 112.6 | label 222/457 data 128/223 FIT
+f_02640.jpg | package · 88.000 s | frame mean 83.5 | label 177/457 data 120/268 FIT
+f_02645.jpg | package · 88.167 s | frame mean 87.9 | label 177/457 data 120/268 FIT
+f_02647.jpg | package · 88.233 s | frame mean 90.9 | label 177/457 data 120/268 FIT
+f_02652.jpg | package · 88.400 s | frame mean 99.3 | label 177/457 data 120/268 FIT
+c7_raw.png | TODAY · title camera, room 7 | 267 draws · 35,992 tris | label 251/938 data 184/675 FIT
+c7_raw.png | NEW · title camera, room 7 | 275 draws · 45,940 tris | label 237/938 data 184/689 FIT
+pool_eye.png | TODAY · door 7 at 3 m | wired slots, walnut | label 193/938 data 152/733 FIT
+pool_eye.png | NEW · door 7 at 3 m | porthole face, F1 frame | label 179/938 data 184/747 FIT
+pool_preview11.png | TODAY · door 7 at 11 m | Level 0 pair | label 206/457 data 96/239 FIT
+pool_preview11.png | NEW · door 7 at 11 m | white pair | label 192/457 data 80/253 FIT
+pool_heroA.png | TODAY · lite at 0.35 m | wired glass | label 195/457 data 88/250 FIT
+pool_heroA.png | NEW · lite at 0.35 m | A1 ring, DARK pane | label 181/457 data 144/264 FIT
+c8_raw.png | TODAY · title camera, the pool | 283 draws · 34,424 tris | label 262/938 data 184/664 FIT
+c8_raw.png | NEW · title camera, the pool | 287 draws · 41,656 tris | label 248/938 data 184/678 FIT
+pool_exit.png | TODAY · door 8 at 3 m | walnut on tile | label 193/457 data 112/252 FIT
+pool_exit.png | NEW · door 8 at 3 m | white on tile | label 179/457 data 104/266 FIT
+pool_exit_far.png | TODAY · door 8 at 10 m | dark pair | label 206/457 data 72/239 FIT
+pool_exit_far.png | NEW · door 8 at 10 m | F1 outline | label 192/457 data 80/253 FIT
+pool_back.png | TODAY · door 7, pool side | walnut | label 221/457 data 48/224 FIT
+pool_back.png | NEW · door 7, pool side | band into F1 | label 207/457 data 96/238 FIT
+pool_exit_back.png | TODAY · door 8 from room 9 | room 9 lit | label 248/457 data 80/197 FIT
+pool_exit_back.png | NEW · door 8 from room 9 | room 9 lit | label 234/457 data 80/211 FIT
+c5_raw.png | TODAY · Descent night post | 532 draws · 195,573 tris | label 234/457 data 192/211 FIT
+c5_raw.png | NEW · Descent night post | 541 draws · 206,657 tris | label 220/457 data 192/225 FIT
+dp5_eye.png | TODAY · door 5 at 3 m | night post pair | label 193/457 data 120/252 FIT
+dp5_eye.png | NEW · door 5 at 3 m | pool pair | label 179/457 data 72/266 FIT
+c6_raw.png | TODAY · Descent pool | 278 draws · 34,266 tris | label 184/457 data 184/261 FIT
+c6_raw.png | NEW · Descent pool | 286 draws · 44,214 tris | label 170/457 data 184/275 FIT
+dp6_exit.png | TODAY · door 6 at 3 m | walnut | label 193/457 data 48/252 FIT
+dp6_exit.png | NEW · door 6 at 3 m | white | label 179/457 data 40/266 FIT
+dp7_exit.png | TODAY · goal, dark pool | dark mass | label 205/457 data 72/240 FIT
+dp7_exit.png | NEW · goal, dark pool | F1 outline | label 191/457 data 80/254 FIT
+dp7_heroA.png | TODAY · goal lite 0.35 m | wired glass | label 215/457 data 88/230 FIT
+dp7_heroA.png | NEW · goal lite 0.35 m | A1 ring | label 201/457 data 56/244 FIT
+dp7_exit_far.png | TODAY · goal at 9 m | slots | label 171/457 data 40/274 FIT
+dp7_exit_far.png | NEW · goal at 9 m | two discs | label 157/457 data 72/288 FIT
+dp8_back.png | TODAY · goal from WAKE | walnut | label 206/457 data 48/239 FIT
+dp8_back.png | NEW · goal from WAKE | white | label 192/457 data 40/253 FIT
+ho_space_raw.png | Space in room 7 · package | door 7 ahead: PD-A | label 229/457 data 144/216 FIT
+ho_airlock_raw.png | airlock: pool room as Level 0 | turned unseen, no flick | label 258/457 data 184/187 FIT
+ho_airlock_raw.png | Space in pool · airlock room 9 | lamps rise, no flick | label 271/457 data 160/174 FIT
+ho_door_raw.png | start door · walnut | rule S1: Level 0 | label 181/457 data 128/264 FIT
+ALL LABELS FIT

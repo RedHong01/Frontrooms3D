@@ -1,0 +1,34 @@
+title_family_files.jpg 1920x5810, 31 tiles
+title | TITLE FAMILY: THE FILE MEZZANINE (SP3) | 627/1552 FIT
+fl_through.png | Through the entry door | 2.6 m out: the B-2 pair open, the main aisle | label 205/938 data 352/721 FIT
+fl_eye.png | Eye 1.62 m, 1.2 m in | two banks of carriages, their wheels to the aisle | label 173/938 data 392/753 FIT
+fl_mid.png | Mid, 5.6 m in | the right aisle open, the far door | label 106/617 data 272/499 FIT
+fl_aisle_left.png | Left aisle open | end-tab folders, a file cart, its L03 | label 129/617 data 296/476 FIT
+fl_aisle_right.png | Right aisle open | lid-off carton, a stack of three | label 138/617 data 256/467 FIT
+fl_far.png | The far door | open files, the fiche reader lit | label 110/617 data 256/495 FIT
+fl_far_right.png | Far end, right | the reader's desk, its chair pushed back | label 119/617 data 320/486 FIT
+fl_back.png | Looking back | the banks' ends, the entry door shut | label 109/617 data 288/496 FIT
+fl_q34.png | Three-quarter | the left bank's front, its open aisle | label 124/617 data 296/481 FIT
+fl_entry_right.png | Entry, right | four laterals, one drawer out | label 103/617 data 232/502 FIT
+fl_entry_left.png | Entry, left | incoming cartons, flats leaning | label 94/617 data 248/511 FIT
+fl_hero_wheel.png | Hero 0.35 m | hand wheel, LOD0, laminate | label 107/457 data 208/338 FIT
+fl_hero_files.png | Hero 0.38 m | open file, colour-coded tabs | label 107/457 data 224/338 FIT
+fl_hero_reader.png | Hero 0.6 m | fiche reader, page lit | label 94/457 data 176/351 FIT
+fl_hero_drawer.png | Hero 1.0 m | open drawer, hanging folders | label 94/457 data 224/351 FIT
+fl_lamp_normal.png | Lamps: normal | 12 L03 steady | label 121/457 data 104/324 FIT
+fl_lamp_dim.png | Lamps: a dim | lamp 1 at 0.42 | label 102/457 data 112/343 FIT
+fl_lamp_dead.png | Lamps: a dead tube | lamp 2 off | label 157/457 data 80/288 FIT
+fl_lamp_warn.png | Lamps: Relay warning | each x 0.58, a dip | label 182/457 data 144/263 FIT
+fl_lamp_steady_aisle.png | Right aisle, its lamp on | lamp 10 over the open aisle, shadowed | label 199/938 data 296/727 FIT
+fl_lamp_dead_aisle.png | Right aisle, its lamp dead | lamp 10 off: the aisle goes dark | label 217/938 data 256/709 FIT
+ph_through.png | Phone: through | Medium, LOD1 near | label 129/457 data 136/316 FIT
+ph_eye.png | Phone: eye | _Phone atlas 1024 | label 86/457 data 136/359 FIT
+ph_aisle_left.png | Phone: left aisle | 4 lamps shadowed | label 143/457 data 128/302 FIT
+ph_far_right.png | Phone: far end | reader lit, LOD1 | label 123/457 data 128/322 FIT
+fw_space_raw.png | Walk: Space | the game's body, 1.2 m in | label 100/457 data 200/345 FIT
+fw_aisle_left_raw.png | Walk: the cart | stops 0.32 m off it | label 125/457 data 152/320 FIT
+fw_far_raw.png | Walk: far aisle | files, cart, desk | label 129/457 data 136/316 FIT
+fw_end_raw.png | Walk: the doorway | between the open leaves | label 159/457 data 184/286 FIT
+plan_sheet.png | Plan 1:100 | the builder's numbers, L03 dashed, swings | label 100/938 data 328/826 FIT
+walk_trace.png | The walk after Space | 27 phases, the open leaves in white | label 183/938 data 280/743 FIT
+ALL LABELS FIT

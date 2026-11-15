@@ -12,6 +12,9 @@ Slots: RunB_GalvSteel.
 import _run_b_common as B
 
 NAME = "Kit_PipeHanger_Band"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 as before from 7.6 m (was 2), no cull (it went at 15 px)
+LOD_LEVELS = {1: "keep"}
+LOD_MOVE = (7.6, 7.6, 0.0)
 SMOOTH_ANGLE = 40.0
 BUDGET = (300, 100, 0)
 

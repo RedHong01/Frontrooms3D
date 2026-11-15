@@ -123,6 +123,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     GridCoord? stationExit;
     // M5: the field's station is the map's own (SyncMapStation), not one sent by SetStationTarget.
     bool mapStation;
+    // D: the map's StationRevision the field's station was taken at (a re-plan's new station on the same floor is taken up again).
+    int mapStationRevision = -1;
 
     // Per slot (cell & 63): the cell it holds and that cell's machine.
     readonly GridCoord[] cell = new GridCoord[Slots];
@@ -205,9 +207,12 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     {
         if (Way == null || world == null) return;
         var has = world.FloorHasStation && world.HasStation;
-        if (has != mapStation)
+        // D (MAP_GENERATION.md "Lost-player help"): a station replaced on the same floor (has stays true) is taken up again.
+        var replaced = has && mapStation && world.StationRevision != mapStationRevision;
+        if (has != mapStation || replaced)
         {
             mapStation = has;
+            mapStationRevision = has ? world.StationRevision : -1;
             if (has)
             {
                 stationExit = ExitNow;
@@ -231,6 +236,22 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     }
 
     void OnStationKeyTaken(Vector3 at) => SyncMapStation();
+
+    /// <summary>
+    /// D (MAP_GENERATION.md "Lost-player help"): the game planned the goal again (FrontRooms3DGame.GoalReplanned). The station is taken
+    /// up again if it changed (SyncMapStation), the EXIT is the map's now, and the field's tie memory goes with the old goal, so the
+    /// next step rebuilds the field, the arrows and the beacon path toward the new goal. Nothing else of the cue changes.
+    /// </summary>
+    public void Replanned()
+    {
+        if (!bound || world == null || Way == null) return;
+        SyncMapStation();
+        stationExit = mapStation ? ExitNow : stationExit;
+        Way.SetExit(ExitNow);
+        Way.ResetHysteresis();
+        Way.Invalidate();
+        Debug.Log("[FrontRoomsWayCue] goal planned again (D): the route leads to " + (Way.TryGetTarget(out var t, out var isStation) ? (isStation ? "the TV in " : "the EXIT's N ") + t : "nothing"));
+    }
 
     /// <summary>Bind to a map run: the field, the texture and the globals, the Relay's events, the game's floor and pause events.</summary>
     public void Bind(FrontRoomsMapWorld map, FrontRoomsMapHunter relay)

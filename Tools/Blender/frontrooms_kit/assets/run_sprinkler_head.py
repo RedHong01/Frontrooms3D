@@ -11,6 +11,9 @@ import math
 import _run_b_common as B
 
 NAME = "Kit_SprinklerHead_Upright"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 as before from 3.7 m (was 1.5)
+LOD_LEVELS = {1: "keep"}
+LOD_MOVE = (3.7, 5.0, 15.0)
 SMOOTH_ANGLE = 40.0
 BUDGET = (700, 220, 0)
 

@@ -27,6 +27,10 @@ import interact_door_common as dc
 import door_pair_common as pc
 
 NAME = "Kit_DoorFrame_SteelPair_DA"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 as before, shown from 17.8 % of the screen height (was 43.6 %).
+LOD_LEVELS = {1: "keep", 2: "keep"}
+LOD_MOVE = (9.77, 12, -1)
 LOD_DISTANCES = (4.0, 12.0, None)
 SMOOTH_ANGLE = 35.0
 STEEL = "Prop_SteelBrown"

@@ -23,7 +23,14 @@ using UnityEngine.Rendering;
 /// Stage C (60_production_66.md): a wall item outside the corridor (the NOTICE plate on the host face, F8) hangs under
 /// <c>parent</c>, not under the dress, so it takes the host's light and ambient like the ALARM ZONE cards; the overhead
 /// services cast no shadow (every wrap is shadowed since F7: the tray and the main would band the walls, F9, as r8 never did).
-/// Render-only except the obstacles (box colliders from their sidecars) and the look-dev shell.
+/// run_port (2026-11-12, PORT-AUDIT PA.5 item 1: our structures upgrades into the game's rooms): where the host builds the shell
+/// (TakesServices: the title stream's Run room, the map's Run! modules) the dress also takes P20's back-of-house kits from scene 4
+/// (structures_run_service, research/structures_assets/60_build.md G4-b): the 24 x 12 in supply duct high on the main's side with its
+/// strap hangers, coming from a wall and going into one (Duct), the Class II hose cabinet where the host opens its wall, the time clock
+/// by the entrance and the mop rack by the janitor's closet (WallServices). The look-dev shell (scene 4's SP7, the rig tests) keeps
+/// today's dress; WebGL keeps today's (ServicesToday).
+/// Render-only except the obstacles (box colliders from their sidecars), the look-dev shell, and run_port's time clock and mop rack
+/// (boxes from their bounds: deeper than a wall unit's 0.15 m, research/level_space/63 2.1).
 /// Every object name avoids the room stream's material words (floor, carpet, ceiling, wall, seal, partition).
 /// </summary>
 public static class FrontRoomsRunDress
@@ -77,18 +84,30 @@ public static class FrontRoomsRunDress
         return m;
     }
 
-    public static Transform Build(Transform parent, RunRigLayout l)
+    public static Transform Build(Transform parent, RunRigLayout l) => Build(parent, l, false);
+
+    /// <param name="hostOpensRecess">run_port: the host's long walls leave the hose cabinet's rough opening (HoseCabinetAt, HoseOpening*):
+    /// the title stream's block walls do (FrontRoomsTitleVignettes.Run); the map's Run! walls do not, so there no hose cabinet is built.</param>
+    public static Transform Build(Transform parent, RunRigLayout l, bool hostOpensRecess)
     {
         var root = new GameObject("Run B / dress").transform;
         root.SetParent(parent, false);
+        var hose = new WallSpot();
+        if (hostOpensRecess && FrontRoomsKitLibrary.Has(HoseCabinetKit) && HoseCabinetAt(l, out var hoseZ, out var hoseSide))
+        {
+            hose.on = true;
+            hose.z = hoseZ;
+            hose.side = hoseSide;
+        }
         Vct(root, l);
         if (l.buildShell) Shell(root, l);
-        else if (l.skinShell) Skin(root, l);
-        Faces(root, l);
+        else if (l.skinShell) Skin(root, l, hose);
+        Faces(root, l, hose);
         var overhead = new GameObject("run b overhead services").transform;
         overhead.SetParent(root, false);
         Overhead(overhead, l);
         RemoteCircuit(overhead, l);
+        Duct(overhead, l);
         foreach (var r in overhead.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
         for (var i = 0; i < l.wallItems.Length; i++)
         {
@@ -105,6 +124,7 @@ public static class FrontRoomsRunDress
             if (go != null)
                 foreach (var r in go.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.On;
         }
+        WallServices(root, l, hose);
         return root;
     }
 
@@ -245,7 +265,7 @@ public static class FrontRoomsRunDress
     /// soffit is one slab under the ceiling; the arch gets its reveal (Reveal). 2 mm, no collider, no shadow (the map's walls
     /// and ceiling cast). The map's own shell stands behind in its CR-3 Run finish and shows nowhere.
     /// </summary>
-    static void Skin(Transform root, RunRigLayout l)
+    static void Skin(Transform root, RunRigLayout l, WallSpot hose)
     {
         var upper = Mat("RunB_BlockUpper");
         var soffit = Mat("RunB_Soffit");
@@ -266,7 +286,19 @@ public static class FrontRoomsRunDress
                 tops = new float[openings.Length];
                 for (var g = 0; g < openings.Length; g++) tops[g] = f.GapTop(g);
             }
-            else DoorGaps(l, f, out openings, out tops);
+            else
+            {
+                DoorGaps(l, f, out openings, out tops);
+                // run_port: the hose cabinet's rough opening, its upper tone closed over it from the opening's head (as over a door).
+                if (hose.on && FaceSide(f) == hose.side)
+                {
+                    var ha = Along(f, hose.z);
+                    System.Array.Resize(ref openings, openings.Length + 1);
+                    System.Array.Resize(ref tops, tops.Length + 1);
+                    openings[openings.Length - 1] = new Vector2(ha - HoseOpeningHalf, ha + HoseOpeningHalf);
+                    tops[tops.Length - 1] = HoseOpeningTop;
+                }
+            }
             var spans = Spans(new RunWallFace { start = f.start, along = f.along, length = f.length, normal = f.normal, gaps = openings });
             for (var s = 0; s < spans.Length; s++)
             {
@@ -364,7 +396,7 @@ public static class FrontRoomsRunDress
     }
 
     // ------------------------------------------------------------------ wall finishes
-    static void Faces(Transform root, RunRigLayout l)
+    static void Faces(Transform root, RunRigLayout l, WallSpot hose)
     {
         var lower = Mat("RunB_BlockLower");
         var cove = Mat("RunB_Cove");
@@ -378,17 +410,46 @@ public static class FrontRoomsRunDress
             // cabinet (its box stands 85 mm proud, its bottom at 0.795 m), so the map's own finish never shows under it.
             // The look-dev shell keeps every gap. The rail keeps every gap either way (it would cross the cabinet).
             var finish = spans;
+            Vector2[] doorGaps = null;
             if (l.skinShell && !l.buildShell && longFace)
             {
-                DoorGaps(l, f, out var doorGaps, out _);
+                DoorGaps(l, f, out doorGaps, out _);
                 finish = Spans(new RunWallFace { start = f.start, along = f.along, length = f.length, normal = f.normal, gaps = doorGaps });
             }
-            for (var s = 0; s < finish.Length; s++)
+            if (doorGaps != null && hose.on && FaceSide(f) == hose.side)
             {
-                var a = finish[s].x; var b = finish[s].y;
-                var c = f.start + f.along * ((a + b) * .5f);
-                Slab(root, "run b lower tone", c + f.normal * .001f + Vector3.up * (l.lowerToneTop * .5f), new Vector3(b - a, l.lowerToneTop, .002f), rot, lower, false, false);
-                Slab(root, "run b cove", c + f.normal * .0015f + Vector3.up * (l.coveHeight * .5f), new Vector3(b - a, l.coveHeight, .003f), rot, cove, false, false);
+                // run_port: the hose cabinet's rough opening reaches down into the lower tone (0.98 - 1.2 m): the tone round it and under
+                // it; the cove runs on, and so does the rail (the cabinet's door clears its top by 5 mm, as the kit was built).
+                var ha = Along(f, hose.z) - HoseOpeningHalf;
+                var hb = ha + 2f * HoseOpeningHalf;
+                var cut = new Vector2[doorGaps.Length + 1];
+                System.Array.Copy(doorGaps, cut, doorGaps.Length);
+                cut[doorGaps.Length] = new Vector2(ha, hb);
+                var round = Spans(new RunWallFace { start = f.start, along = f.along, length = f.length, normal = f.normal, gaps = cut });
+                for (var s = 0; s < round.Length; s++)
+                {
+                    var a = round[s].x; var b = round[s].y;
+                    var c = f.start + f.along * ((a + b) * .5f);
+                    Slab(root, "run b lower tone", c + f.normal * .001f + Vector3.up * (l.lowerToneTop * .5f), new Vector3(b - a, l.lowerToneTop, .002f), rot, lower, false, false);
+                }
+                var hc = f.start + f.along * ((ha + hb) * .5f);
+                Slab(root, "run b lower tone under the hose cabinet", hc + f.normal * .001f + Vector3.up * (HoseOpeningBottom * .5f), new Vector3(hb - ha, HoseOpeningBottom, .002f), rot, lower, false, false);
+                for (var s = 0; s < finish.Length; s++)
+                {
+                    var a = finish[s].x; var b = finish[s].y;
+                    var c = f.start + f.along * ((a + b) * .5f);
+                    Slab(root, "run b cove", c + f.normal * .0015f + Vector3.up * (l.coveHeight * .5f), new Vector3(b - a, l.coveHeight, .003f), rot, cove, false, false);
+                }
+            }
+            else
+            {
+                for (var s = 0; s < finish.Length; s++)
+                {
+                    var a = finish[s].x; var b = finish[s].y;
+                    var c = f.start + f.along * ((a + b) * .5f);
+                    Slab(root, "run b lower tone", c + f.normal * .001f + Vector3.up * (l.lowerToneTop * .5f), new Vector3(b - a, l.lowerToneTop, .002f), rot, lower, false, false);
+                    Slab(root, "run b cove", c + f.normal * .0015f + Vector3.up * (l.coveHeight * .5f), new Vector3(b - a, l.coveHeight, .003f), rot, cove, false, false);
+                }
             }
             for (var s = 0; s < spans.Length; s++)
             {
@@ -445,6 +506,360 @@ public static class FrontRoomsRunDress
             for (var zb = z0 + 1.5f; zb < z1; zb += 3f)
                 Kit("Kit_OutletHandyBox", root, new Vector3(l.emtWallX, low - .113f, zb), Quaternion.LookRotation(n, Vector3.up), false, "run b junction box");
         }
+    }
+
+    // ------------------------------------------------------------------ run_port: P20's services (structures G4-b) in the game's Run rooms
+    /// <summary>run_port: P20's kits (package structures_run_service, research/structures_assets/60_build.md G4-b, in main since 11-11):
+    /// the 24 x 12 in 26 ga supply duct (1.5 m sections, S-slips and drive cleats at the joints, cross-broken faces) in 3 m lengths and a
+    /// 0.5 m length for the stub, its 1 in strap hangers and the fire damper sleeves' angles; the semi-recessed Class II hose cabinet; the
+    /// time clock station with one card in IN; the mop rack with one mop out (the janitor's cart is in the corridor). No FD frames and
+    /// no DA leaves: they would be more doors that never open.</summary>
+    public const string DuctKit = "Kit_Duct_3m", DuctStubKit = "Kit_Duct_0500", DuctHangerKit = "Kit_DuctHanger", DuctCollarKit = "Kit_DuctWallCollar",
+        HoseCabinetKit = "Kit_HoseCabinet", TimeClockKit = "Kit_TimeClockStation_OneIn", MopRackKit = "Kit_MopRack_OneOut";
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    /// <summary>WebGL players keep today's Run! dress (rule 5).</summary>
+    public static bool ServicesToday { get { return true; } set { } }
+#else
+    /// <summary>run_port: true builds today's dress (no P20 services) everywhere; false (the default) builds them where TakesServices.
+    /// Read while a dress is built.</summary>
+    public static bool ServicesToday { get; set; }
+#endif
+
+    /// <summary>run_port: a Run room takes P20's services when its host builds the shell (skinShell: the title stream's Run room, the
+    /// map's Run! modules once runRooms is on), it is no receding room and has no compartment frames, and ServicesToday is off. The
+    /// dress's own look-dev shell (buildShell: scene 4's SP7, which waits on Red's pick, and the rig tests' corridor) keeps today's
+    /// dress; scene 4's SP5 has K4's own services.</summary>
+    public static bool TakesServices(RunRigLayout l) => l != null && !ServicesToday && l.skinShell && !l.buildShell && l.recedeLine < 0f
+        && (l.compartmentFrames == null || l.compartmentFrames.Length == 0);
+
+    /// <summary>The duct (Kit_Duct_*: 0.6096 x 0.3048 m; its joint bands 3-4 mm proud): its axis DuctInset in from the long wall's face on
+    /// the main's side (K4's SP5 spine, x 0.995 in the 2.84 m corridor: its inner edge 78 mm clear of the 4 in main at x 0.55, its outer
+    /// edge 0.12 m off the wall) and the hanger's reach under the soffit (Kit_DuctHanger's soffit anchor, 0.3024: the straps reach the
+    /// soffit 0.15 m over the duct's top, so the duct's underside is at 2.45 under a 2.9 m soffit: 63 RN-SPINE's ">= 2.45 m clear").</summary>
+    const float DuctInset = .425f, DuctHalfW = .3048f, DuctHalfH = .1524f, DuctToSoffit = .3024f;
+    /// <summary>The fire damper angles' half extents (Kit_DuctWallCollar: 0.6856 x 0.3808).</summary>
+    const float CollarHalfW = .3428f, CollarHalfH = .1904f;
+    /// <summary>Strap hangers about every 2.4 m (SMACNA's 8 ft for this size; K4's spacing), lengths about every 3 m.</summary>
+    const float HangerPitch = 2.4f, LengthNominal = 3f, StubNominal = .5f;
+    /// <summary>A twin-head unit on the duct's wall (its cabinet 0.346 wide at 2.35-2.55 m, its heads over it on the map) keeps the duct
+    /// UnitClear off its cabinet: a 12 in duct with its underside at 2.45 cannot pass over it. A run shorter than DuctMinRun is not built.</summary>
+    const float UnitHalf = .173f, UnitClear = .45f, DuctMinRun = 6f;
+    /// <summary>An end wall's opening (the arch, a door) with its casing: the duct goes through that wall only when its angles clear the
+    /// opening by OpeningCasing; a blocked end turns into the long wall EndClear inside the end wall's face.</summary>
+    const float OpeningCasing = .08f, EndClear = .10f;
+    /// <summary>The square elbow into the long wall: the stub's side StubOffset off the capped end (its joint flange clear of the cap), into
+    /// the wall StubEmbed (at most 0.6 of its thickness).</summary>
+    const float StubOffset = .0062f, StubEmbed = .09f;
+    /// <summary>The dress's wall finishes stand 2-3 mm proud of the host's face (upper tone 2 mm, cove 3 mm): a wall-mounted kit stands
+    /// on them, WallUnitProud off the face (its own wall legs and plates would hide behind the skin).</summary>
+    const float WallUnitProud = .003f;
+
+    /// <summary>The end wall's face (rig space): on the title stream's corridor the services stop at the door walls' faces (runZ0 / runZ1
+    /// inside the room); on the map they run to the walls' centre lines and the faces are half a wall inside z 0 and z length.</summary>
+    static float FaceZ(RunRigLayout l, bool goal) => goal ? (l.runZ1 < l.length - .001f ? l.runZ1 : l.length - l.WallHalf)
+        : (l.runZ0 > .001f ? l.runZ0 : l.WallHalf);
+
+    /// <summary>The long face's wall: +1 the right wall (x = +halfWidth, its normal -X), -1 the left.</summary>
+    static float FaceSide(RunWallFace f) => f.normal.x < 0f ? 1f : -1f;
+
+    /// <summary>A rig-space z as a distance along a long face.</summary>
+    static float Along(RunWallFace f, float z) => Vector3.Dot(new Vector3(0f, 0f, z) - f.start, f.along);
+
+    /// <summary>The duct's angles clear the end wall's opening (the arch or the entrance door at x 0, the goal door at the goal point).</summary>
+    static bool DuctPasses(RunRigLayout l, bool goal, float x, float y)
+    {
+        var half = goal ? l.goalHalf : l.archHalf;
+        var top = goal ? l.goalTop : l.archTop;
+        var cx = goal ? l.goalPoint.x : 0f;
+        if (y - CollarHalfH >= top + OpeningCasing) return true;
+        return Mathf.Abs(x - cx) - CollarHalfW >= half + OpeningCasing;
+    }
+
+    /// <summary>
+    /// run_port: where the supply duct runs (rig space). The 24 x 12 in duct goes on the main's side (sign of mainX), high: its axis
+    /// DuctInset in from the long wall and the hanger's reach under the soffit (services run high along the corridor: research/level_space/
+    /// 63 RN-SPINE, the duct along one side of the soffit, >= 2.45 m clear), along the longest stretch of that wall clear of every unit on
+    /// it (UnitClear off its cabinet), at least DuctMinRun. Each end of the stretch leaves the room through a wall, as a duct does: at an end
+    /// wall whose opening leaves room above it for the fire damper's angles (the map's arch and door) it runs into that wall, the angles on
+    /// its face, as K4 at SP5's entry and goal walls (wallEnd); at any other end (a unit; the title stream's door pairs, 2.66 m with their
+    /// casing to 2.72) it turns into the long wall in a square elbow: the trunk capped, a stub through the wall, the angles round it.
+    /// False when no stretch is long enough or a kit is missing.
+    /// </summary>
+    public static bool DuctRun(RunRigLayout l, out float x, out float y, out float z0, out float z1, out bool wallEnd0, out bool wallEnd1)
+    {
+        x = y = z0 = z1 = 0f;
+        wallEnd0 = wallEnd1 = false;
+        if (!TakesServices(l) || !FrontRoomsKitLibrary.Has(DuctKit) || !FrontRoomsKitLibrary.Has(DuctStubKit)
+            || !FrontRoomsKitLibrary.Has(DuctHangerKit) || !FrontRoomsKitLibrary.Has(DuctCollarKit)) return false;
+        var s = l.mainX >= 0f ? 1f : -1f;
+        x = s * (l.halfWidth - DuctInset);
+        var hanger = FrontRoomsKitLibrary.GetInfo(DuctHangerKit);
+        y = l.height - (hanger != null && hanger.TryAnchor("soffit", out var soffit) ? soffit.y : DuctToSoffit);
+        var face0 = FaceZ(l, false);
+        var face1 = FaceZ(l, true);
+        var pass0 = DuctPasses(l, false, x, y);
+        var pass1 = DuctPasses(l, true, x, y);
+        var cuts = new System.Collections.Generic.List<Vector2>();
+        if (l.units != null)
+            for (var i = 0; i < l.units.Length; i++)
+                if (l.units[i].side * s > 0f) cuts.Add(new Vector2(l.units[i].z - UnitHalf - UnitClear, l.units[i].z + UnitHalf + UnitClear));
+        cuts.Sort((p, q) => p.x.CompareTo(q.x));
+        var best = 0f;
+        var from = pass0 ? face0 : face0 + EndClear;
+        var fromWall = pass0;
+        for (var i = 0; i <= cuts.Count; i++)
+        {
+            var last = i == cuts.Count;
+            var to = last ? (pass1 ? face1 : face1 - EndClear) : Mathf.Min(cuts[i].x, face1 - EndClear);
+            if (to - from > best && to - from >= DuctMinRun)
+            {
+                best = to - from;
+                z0 = from;
+                z1 = to;
+                wallEnd0 = fromWall;
+                wallEnd1 = last && pass1;
+            }
+            if (last) break;
+            if (cuts[i].y > from)
+            {
+                from = cuts[i].y;
+                fromWall = false;
+            }
+        }
+        return best > 0f;
+    }
+
+    /// <summary>
+    /// run_port: the supply duct (DuctRun): whole 3 m lengths scaled to the run (two 1.5 m sections each, a joint at each section's far end),
+    /// strap hangers about every 2.4 m in the middle of their intervals (K4's rule), and its two ends (DuctEnd). Under the overhead group:
+    /// no shadow (F9), the rig's high ambient band on the map.
+    /// </summary>
+    static void Duct(Transform overhead, RunRigLayout l)
+    {
+        if (!DuctRun(l, out var x, out var y, out var z0, out var z1, out var w0, out var w1)) return;
+        var galv = FrontRoomsSurfaces.TryGet("Prop_DoorSlatGalv") ?? Mat("RunB_GalvSteel");
+        var info = FrontRoomsKitLibrary.GetInfo(DuctKit);
+        var nominal = info != null && info.Max.z > .1f ? info.Max.z : LengthNominal;
+        // A wall end runs into the end wall (its open end hidden there, as the main's and the tray's).
+        var a = w0 ? z0 - Mathf.Min(StubEmbed, l.WallHalf) : z0;
+        var b = w1 ? z1 + Mathf.Min(StubEmbed, l.WallHalf) : z1;
+        var n = Mathf.Max(1, Mathf.RoundToInt((b - a) / nominal));
+        var seg = (b - a) / n;
+        for (var k = 0; k < n; k++)
+            Kit(DuctKit, overhead, new Vector3(x, y, a + seg * k), Quaternion.identity, false, "run b duct", new Vector3(1f, 1f, seg / nominal));
+        DuctEnd(overhead, l, x, y, z0, -1f, w0, galv);
+        DuctEnd(overhead, l, x, y, z1, 1f, w1, galv);
+        var nd = Mathf.Max(1, Mathf.RoundToInt((z1 - z0) / HangerPitch));
+        for (var k = 0; k < nd; k++)
+            Kit(DuctHangerKit, overhead, new Vector3(x, y, z0 + (z1 - z0) * (k + .5f) / nd), Quaternion.identity, false, "run b duct hanger");
+    }
+
+    /// <summary>One end of the duct at z, <paramref name="outward"/> along the duct out of it (-1 the entrance's end, +1 the goal's).
+    /// Through an end wall: the angles on its face (on the skin), the duct leaving into the room. Into the long wall: a square elbow,
+    /// the trunk capped (Cap), a stub of the duct's section from the trunk's side through the wall (its joint at the trunk, its raw end
+    /// in the wall), the angles on the wall round it.</summary>
+    static void DuctEnd(Transform overhead, RunRigLayout l, float x, float y, float z, float outward, bool wallEnd, Material galv)
+    {
+        if (wallEnd)
+        {
+            Kit(DuctCollarKit, overhead, new Vector3(x, y, z - outward * WallUnitProud), Quaternion.LookRotation(new Vector3(0f, 0f, -outward), Vector3.up), false, "run b duct angles");
+            return;
+        }
+        var s = x >= 0f ? 1f : -1f;
+        Cap(overhead, x, y, z, outward, outward < 0f, galv);
+        var zc = z - outward * (DuctHalfW + StubOffset);
+        var face = s * l.halfWidth;
+        var inner = x + s * DuctHalfW;
+        var deep = face + s * Mathf.Min(StubEmbed, l.wallThickness * .6f);
+        var stub = FrontRoomsKitLibrary.GetInfo(DuctStubKit);
+        var stubNominal = stub != null && stub.Max.z > .05f ? stub.Max.z : StubNominal;
+        var into = Quaternion.LookRotation(new Vector3(-s, 0f, 0f), Vector3.up);   // the kit's +Z (its joint) toward the trunk
+        Kit(DuctStubKit, overhead, new Vector3(deep, y, zc), into, false, "run b duct stub", new Vector3(1f, 1f, Mathf.Abs(deep - inner) / stubNominal));
+        Kit(DuctCollarKit, overhead, new Vector3(face - s * WallUnitProud, y, zc), into, false, "run b duct angles");
+    }
+
+    /// <summary>An end cap on the trunk's open end at z (<paramref name="outward"/> out of the duct): a 26 ga plate in the section and, on
+    /// a raw end (the first length's start), its four 25 mm flanges slipped over the duct like the joints' S-slips and drive cleats; on a
+    /// joint end (the last length's far end) the plate sits inside the joint's bands. Metre UVs (FrontRoomsFilmMesh), the duct's slot.</summary>
+    static void Cap(Transform root, float x, float y, float z, float outward, bool flanges, Material galv)
+    {
+        const float t = .0016f, jw = .025f;
+        var pz = flanges ? z + outward * (t * .5f) : z - outward * (t * .5f);
+        Slab(root, "run b duct end cap", new Vector3(x, y, pz), new Vector3(DuctHalfW * 2f, DuctHalfH * 2f, t), Quaternion.identity, galv, false, false);
+        if (!flanges) return;
+        var bz = z - outward * (jw * .5f - t);
+        for (var sg = -1; sg <= 1; sg += 2)
+        {
+            Slab(root, "run b duct end cap slip", new Vector3(x, y + sg * (DuctHalfH + .0021f), bz), new Vector3(DuctHalfW * 2f - .006f, .0042f, jw), Quaternion.identity, galv, false, false);
+            Slab(root, "run b duct end cap cleat", new Vector3(x + sg * (DuctHalfW + .0016f), y, bz), new Vector3(.0032f, DuctHalfH * 2f + .006f, jw), Quaternion.identity, galv, false, false);
+        }
+    }
+
+    /// <summary>A wall unit's spot (rig space): on (built), its long wall (+1 right, -1 left) and its centre z.</summary>
+    struct WallSpot
+    {
+        public bool on;
+        public float z, side;
+    }
+
+    /// <summary>Kit_HoseCabinet's rough opening (its sidecar's wallOpening; _struct_run.py CAB_W, CAB_H, CAB_Y0): 0.90 wide, 0.98 - 2.03 m
+    /// over the floor; its tub 0.12 into the wall (0.13 with its back sheet), its door 0.08 proud.</summary>
+    public const float HoseOpeningHalf = .45f, HoseOpeningBottom = .98f, HoseOpeningTop = 2.03f, HoseRecessDepth = .13f;
+    /// <summary>The time clock by the entrance: its centre this far from the entrance wall's line (the staff's way in, 63 RN-SPINE).</summary>
+    const float TimeClockZ = 2.1f;
+    /// <summary>The mop rack beside the janitor's closet door (NOT AN EXIT): its edge this far past the door's casing.</summary>
+    const float MopRackGap = .35f;
+    /// <summary>A wall unit keeps this far from a door's casing, another wall item, a unit's cabinet and the end walls' faces.</summary>
+    const float WallUnitClear = .15f;
+
+    /// <summary>
+    /// run_port: the Class II hose cabinet's spot (NFPA 14, 1990: every point within 130 ft, 39.6 m, of a 1-1/2 in hose station; 63 RN-SPINE:
+    /// one a spine): on the wall opposite the first extinguisher cabinet, at its z, so the corridor has one fire point and one station
+    /// reaches every Corridor(n) (at most 42 m: 31.8 m from z 10.2). Semi-recessed (the 4 in protrusion limit of ANSI A117.1-1980 4.4.1:
+    /// its door 0.08 proud), so the dress builds it only where the host opens its wall (Build's hostOpensRecess). False without an
+    /// extinguisher cabinet, outside TakesServices, or with a door, a wall item or a unit in the way.
+    /// </summary>
+    public static bool HoseCabinetAt(RunRigLayout l, out float z, out float side)
+    {
+        z = 0f;
+        side = 0f;
+        if (!TakesServices(l) || l.wallItems == null) return false;
+        for (var i = 0; i < l.wallItems.Length; i++)
+        {
+            var it = l.wallItems[i];
+            if (it.kit != "Kit_ExtinguisherCabinet" || it.point.z < 0f || it.point.z > l.length) continue;
+            if (side == 0f || it.point.z < z)
+            {
+                z = it.point.z;
+                side = it.point.x > 0f ? -1f : 1f;
+            }
+        }
+        return side != 0f && WallClear(l, side, z, HalfWidthOf(HoseCabinetKit, .49f), WallUnitClear);
+    }
+
+    /// <summary>A wall kit's half width along its wall (its bounds' larger side).</summary>
+    static float HalfWidthOf(string kit, float fallback)
+    {
+        var info = FrontRoomsKitLibrary.GetInfo(kit);
+        return info != null ? Mathf.Max(-info.Min.x, info.Max.x) : fallback;
+    }
+
+    /// <summary>A wall unit half <paramref name="h"/> wide centred at z on <paramref name="side"/>'s long wall keeps clear (by
+    /// <paramref name="m"/>) of the end walls' faces, the side doors' casings, the layout's wall items and the units on that wall.</summary>
+    static bool WallClear(RunRigLayout l, float side, float z, float h, float m)
+    {
+        if (z - h < FaceZ(l, false) + m || z + h > FaceZ(l, true) - m) return false;
+        if (l.sideDoors != null)
+            for (var i = 0; i < l.sideDoors.Length; i++)
+                if (l.sideDoors[i].side * side > 0f && Mathf.Abs(l.sideDoors[i].z - z) < h + SideDoorHalfGap + m) return false;
+        if (l.wallItems != null)
+            for (var i = 0; i < l.wallItems.Length; i++)
+            {
+                var it = l.wallItems[i];
+                if (it.point.z < 0f || it.point.z > l.length || it.point.x * side <= 0f) continue;
+                if (Mathf.Abs(it.point.z - z) < h + HalfWidthOf(it.kit, .15f) + m) return false;
+            }
+        if (l.units != null)
+            for (var i = 0; i < l.units.Length; i++)
+                if (l.units[i].side * side > 0f && Mathf.Abs(l.units[i].z - z) < h + UnitHalf + m) return false;
+        return true;
+    }
+
+    /// <summary>
+    /// run_port: the wall-mounted P20 kits (TakesServices), each standing on the dress's finishes over the bumper rail as the kits were
+    /// built for it (the hose cabinet's door 5 mm over the rail's top, the time clock's board behind it):
+    /// - the hose cabinet at HoseCabinetAt, where the host opened its wall (Skin and Faces leave the rough opening; render-only: 0.08 proud),
+    ///   casting no shadow, as the side doors' leaves: its 1.5 mm tub and trim under the strips' 172 degree cones banded the wall beside it
+    ///   and the tub's floor in streaks (run_port's first renders, 3 m and nearer);
+    /// - the time clock station by the entrance (TimeClockZ, the staff's way in), on the wall opposite the entry unit (the pull station,
+    ///   the bell and the entry unit on the other), one card standing in IN (63's event: somebody clocked in);
+    /// - the mop rack by the janitor's closet (the side door with the NOT AN EXIT stencil), on the door's hinge side (else its latch side),
+    ///   MopRackGap past its casing: where the wet mops hang to dry by the closet, one out (the janitor's cart is in the corridor).
+    /// The time clock (0.21 m deep) and the mop rack (0.29 m) take a box collider from their bounds, so a body along the wall stops at
+    /// them; both stand outside the lane (x within 1.1 m of the axis stays clear). They cast their soft shadows on the desktop (the
+    /// shelf's band under the mops, the recorder on its board); on phones and tablets (FrontRoomsHandheld.Active) they cast none, as the
+    /// hose cabinet everywhere: each caster is drawn into the eight strips' shadow maps (run_port's counters: about 8 x their triangles).
+    /// </summary>
+    static void WallServices(Transform root, RunRigLayout l, WallSpot hose)
+    {
+        if (!TakesServices(l)) return;
+        var used = new System.Collections.Generic.List<Vector3>();   // (side, z, half width) of the units placed here
+        if (hose.on)
+        {
+            NoShadows(WallUnit(root, l, HoseCabinetKit, hose.side, hose.z, false, "run b hose cabinet"));
+            used.Add(new Vector3(hose.side, hose.z, HalfWidthOf(HoseCabinetKit, .49f)));
+        }
+        if (FrontRoomsKitLibrary.Has(TimeClockKit))
+        {
+            var entry = -1;
+            if (l.units != null)
+                for (var i = 0; i < l.units.Length; i++)
+                    if (entry < 0 || l.units[i].z < l.units[entry].z) entry = i;
+            var side = entry >= 0 ? (l.units[entry].side > 0f ? -1f : 1f) : (l.mainX >= 0f ? -1f : 1f);
+            var h = HalfWidthOf(TimeClockKit, .40f);
+            for (var k = 0; k < 4; k++)
+            {
+                var z = TimeClockZ + .3f * k;
+                if (!WallClear(l, side, z, h, WallUnitClear) || Taken(used, side, z, h)) continue;
+                var clock = WallUnit(root, l, TimeClockKit, side, z, true, "run b time clock");
+                if (FrontRoomsHandheld.Active) NoShadows(clock);
+                used.Add(new Vector3(side, z, h));
+                break;
+            }
+        }
+        if (FrontRoomsKitLibrary.Has(MopRackKit) && l.sideDoors != null)
+        {
+            var h = HalfWidthOf(MopRackKit, .48f);
+            for (var i = 0; i < l.sideDoors.Length; i++)
+            {
+                var d = l.sideDoors[i];
+                if (d.face != "stencil") continue;
+                var side = d.side > 0f ? 1f : -1f;
+                // A right-wall door hangs on its +Z jamb, a left-wall door on its -Z jamb (SideDoors): the hinge side first.
+                for (var t = 0; t < 2; t++)
+                {
+                    var dir = t == 0 ? side : -side;
+                    var z = d.z + dir * (SideDoorHalfGap + MopRackGap + h);
+                    if (!WallClear(l, side, z, h, WallUnitClear) || Taken(used, side, z, h)) continue;
+                    var rack = WallUnit(root, l, MopRackKit, side, z, true, "run b mop rack");
+                    if (FrontRoomsHandheld.Active) NoShadows(rack);
+                    used.Add(new Vector3(side, z, h));
+                    break;
+                }
+                break;
+            }
+        }
+    }
+
+    /// <summary>Every renderer of a part (all LODs) casts no shadow.</summary>
+    static void NoShadows(GameObject go)
+    {
+        if (go == null) return;
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
+    }
+
+    /// <summary>True when a unit half h wide at z on side would come within WallUnitClear of one already placed (side, z, half).</summary>
+    static bool Taken(System.Collections.Generic.List<Vector3> used, float side, float z, float h)
+    {
+        for (var i = 0; i < used.Count; i++)
+            if (used[i].x == side && Mathf.Abs(used[i].y - z) < h + used[i].z + WallUnitClear) return true;
+        return false;
+    }
+
+    /// <summary>A P20 wall kit on a long wall (side), centred at z, its back WallUnitProud off the face (on the dress's finishes), its front
+    /// into the corridor; with <paramref name="collider"/> a box from its bounds.</summary>
+    static GameObject WallUnit(Transform root, RunRigLayout l, string kit, float side, float z, bool collider, string label)
+    {
+        var n = side > 0f ? Vector3.left : Vector3.right;
+        var go = Kit(kit, root, new Vector3(side * l.halfWidth, 0f, z) + n * WallUnitProud, Quaternion.LookRotation(n, Vector3.up), false, label);
+        if (go == null || !collider) return go;
+        var info = FrontRoomsKitLibrary.GetInfo(kit);
+        if (info == null) return go;
+        var box = go.AddComponent<BoxCollider>();
+        box.center = (info.Min + info.Max) * .5f;
+        box.size = info.Size;
+        return go;
     }
 
     // ------------------------------------------------------------------ the remote circuit (zone lamps, T-B)
@@ -610,7 +1025,16 @@ public static class FrontRoomsRunDress
     ///   dark wired glass, no peek: the kit is spawned without its EXAMINE block, so nothing offers a peek onto the wall);
     /// - the locked trim (escutcheon, cylinder, plug, knob) on the corridor face, the kits' satin chrome / stainless swaps,
     ///   the leaf in B's almond enamel; the plate or the NOT AN EXIT stencil centred over the lite.
-    /// A prop never rattles and the Relay never breaks it; real RN-K edges would be map work.
+    /// The Relay never breaks it; real RN-K edges would be map work.
+    /// stream_feedback (Red, 2026-11-12 18:18:31 in the game visual chat: these doors give the stream away, and a door a player
+    /// cannot enter should shake but not open, as the basement door does without its key; 18:46:29 in the interaction design
+    /// line's chat: not fake doors but any door that does not open by default), not under DoorsToday (WebGL keeps today's look):
+    /// - the lite shows the room behind it (FrontRoomsLiteInterior: ELECTRICAL ROOM an electrical room, STAFF ONLY a store, NOT
+    ///   AN EXIT a janitor's closet; the dark lite where the room's material is missing), instead of the dead dark pane that read as
+    ///   a flat pale panel under the strips;
+    /// - every side door is a FrontRoomsLockedDoor (on every platform): a collider over the leaf for the game's USE ray and the
+    ///   body, the lock point at the escutcheon, the leaf's rattle (two jolts, the knob's 40 degrees) when the game's entry point
+    ///   takes a try (the level design line's half: W/structures_assets/kits/stream_doors/theirs/README.md).
     /// </summary>
     static void SideDoors(Transform root, RunRigLayout l)
     {
@@ -656,15 +1080,25 @@ public static class FrontRoomsRunDress
             Swap(leaf, "Door_Enamel", leafFinish);
             Swap(leaf, FrontRoomsInteractableKit.HardwareChromeFrom, satin);
             Swap(leaf, FrontRoomsInteractableKit.LeafPlateFrom, stainless);
-            if (leafInfo != null && leafInfo.HasLite) FrontRoomsDoorLite.AttachDead(leaf, leaf.transform, leafInfo.LiteRect);
+            // stream_feedback: the room behind the lite (a door that never opens may show one), else today's dead lite.
+            // Its pane 1.2 mm in front of the wall's face (the leaf's S face 2 mm proud of it): the lite's own glass is inside the wall.
+            var interior = !DoorsToday && leafInfo != null && leafInfo.HasLite
+                && FrontRoomsLiteInterior.Apply(leaf, leaf.transform, FrontRoomsLiteInterior.RoomFor(d.face), leafInfo.LiteRect, LeafFaceX - .0008f);
+            if (!interior && leafInfo != null && leafInfo.HasLite) FrontRoomsDoorLite.AttachDead(leaf, leaf.transform, leafInfo.LiteRect);
             // The locked trim, S face (the corridor's), as DoorParts.Build hangs it.
             var lt = leaf.transform;
             var esc = leafInfo != null && leafInfo.TryAnchor("escutcheon_s", out var e) ? e : new Vector3(.022f, .968f, .920f);
             var keyhole = esc + FaceS * EscKeyhole;
-            Swap(Kit(EscutcheonKit, lt, esc, FaceS, false, "run b side door escutcheon"), FrontRoomsInteractableKit.HardwareChromeFrom, satin);
+            var escutcheon = Kit(EscutcheonKit, lt, esc, FaceS, false, "run b side door escutcheon");
+            Swap(escutcheon, FrontRoomsInteractableKit.HardwareChromeFrom, satin);
             Swap(Kit(CylinderKit, lt, keyhole, FaceS, false, "run b side door cylinder"), FrontRoomsInteractableKit.HardwareChromeFrom, satin);
             Swap(Kit(PlugKit, lt, keyhole, FaceS, false, "run b side door plug"), FrontRoomsInteractableKit.HardwareChromeFrom, satin);
-            Swap(Kit(KnobKit, lt, esc + FaceS * EscKnobPivot, FaceS, false, "run b side door knob"), FrontRoomsInteractableKit.HardwareChromeFrom, satin);
+            var knob = Kit(KnobKit, lt, esc + FaceS * EscKnobPivot, FaceS, false, "run b side door knob");
+            Swap(knob, FrontRoomsInteractableKit.HardwareChromeFrom, satin);
+            // stream_feedback: tried, it rattles like the keyless basement door (the game's entry point raises the reaction).
+            var leafMin = leafInfo != null ? leafInfo.Min : new Vector3(-.0245f, .015f, .005f);
+            var leafMax = leafInfo != null ? leafInfo.Max : new Vector3(.0253f, 2.095f, .995f);
+            FrontRoomsLockedDoor.Attach(leaf, leafMin, leafMax, knob != null ? knob.transform : null, escutcheon != null ? escutcheon.transform : null, d.face);
             // The plate (10 x 7 in) or the NOT AN EXIT stencil (22 in), centred on the leaf over the F5 lite.
             var plate = d.face == "staff" ? "Kit_SafetyPlate_Staff" : d.face == "electrical" ? "Kit_SafetyPlate_Electrical" : "Kit_StencilNotExit";
             var centreZ = leafInfo != null ? (leafInfo.Min.z + leafInfo.Max.z) * .5f : .5f;

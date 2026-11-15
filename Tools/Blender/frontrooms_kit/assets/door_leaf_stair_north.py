@@ -16,6 +16,9 @@ import kitlib
 import door_stair_common as sc
 
 NAME = "Kit_DoorLeaf_StairNorth"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 rebuilt.
+LOD_LEVELS = {1: "q", 2: "keep"}
 LOD_DISTANCES = (5.0, 15.0, None)
 SMOOTH_ANGLE = 35.0
 

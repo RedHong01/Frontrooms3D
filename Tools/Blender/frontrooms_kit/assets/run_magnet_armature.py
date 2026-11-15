@@ -29,6 +29,9 @@ import _run_b_common as B
 import interact_door_common as dc
 
 NAME = "Kit_RunMagnetArmature"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 as before from 6.1 m (was 2; the rebuilt LOD1 still moved 10 px), LOD2 as before
+LOD_LEVELS = {1: "keep", 2: "keep"}
+LOD_MOVE = (6.1, 7.0, 20.0)
 SMOOTH_ANGLE = 40.0
 BUDGET = (900, 220, 40)
 

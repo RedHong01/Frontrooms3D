@@ -57,6 +57,10 @@
   "Prop_WoodDark"
  ],
  "trianglesLod1": 352,
+ "lodDistances": [
+  44.0,
+  57.7
+ ],
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

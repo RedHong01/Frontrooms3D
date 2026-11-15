@@ -86,7 +86,11 @@
   "Prop_SteelBrown",
   "Prop_SteelPutty"
  ],
- "trianglesLod1": 560,
+ "trianglesLod1": 1152,
+ "lodDistances": [
+  46.0,
+  48.8
+ ],
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

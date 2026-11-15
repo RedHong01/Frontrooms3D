@@ -409,10 +409,7 @@ public sealed class FrontRoomsStairwellDresser : MonoBehaviour
     static bool ExitLiteHole(Transform leafFrame, Transform cube, out Vector4 rect, out Vector4 hole)
     {
         rect = hole = default;
-        if (!FrontRoomsDoubleDoorKit.Lites || cube == null || !FrontRoomsKitLibrary.Has(ExitLiteKit)) return false;
-        var info = FrontRoomsKitLibrary.GetInfo(ExitLiteKit);
-        if (info == null || !info.HasLite) return false;
-        rect = info.LiteRect;
+        if (cube == null || !ExitLiteRect(out rect)) return false;
         var c = leafFrame.InverseTransformPoint(cube.position);
         var s = cube.localScale;
         const float pocket = FrontRoomsDoubleDoorKit.LitePocket;
@@ -421,13 +418,42 @@ public sealed class FrontRoomsStairwellDresser : MonoBehaviour
     }
 
     /// <summary>
+    /// Whether the EXIT carries its lite (door vision set A, F13), and its rect (z0, z1, y0, y1, visible glass) in the leaf's frame:
+    /// lites on (not WebGL, FrontRoomsDoubleDoorKit.Lites) and the lite kit in the library.
+    /// </summary>
+    internal static bool ExitLiteRect(out Vector4 rect)
+    {
+        rect = default;
+        if (!FrontRoomsDoubleDoorKit.Lites || !FrontRoomsKitLibrary.Has(ExitLiteKit)) return false;
+        var info = FrontRoomsKitLibrary.GetInfo(ExitLiteKit);
+        if (info == null || !info.HasLite) return false;
+        rect = info.LiteRect;
+        return true;
+    }
+
+    /// <summary>
+    /// The walkable stair's static EXIT leaf (FrontRoomsStairShell, 80_stairwell 6.15 fix 3): where the map's EXIT carries its lite, the
+    /// same rated wired lite in the leaf kit's own cut-out, dead (DARK for good: nothing is seen through it before or after the change), as
+    /// the sealed leaf below takes it; both of its faces in <paramref name="inside"/>. Null where the EXIT has no lite (the caller closes
+    /// the cut-out) or the kit is missing.
+    /// </summary>
+    internal static GameObject HangDeadExitLite(Transform dress, Transform root, Material inside)
+    {
+        if (!ExitLiteRect(out var rect)) return null;
+        var kit = HangExitLite(dress, null, 1f, default, inside, inside, false);
+        if (kit != null) FrontRoomsDoorLite.AttachDead(kit, root, rect);
+        return kit;
+    }
+
+    /// <summary>
     /// Hangs the lite kit under a leaf's dressing (its screws on the stair side, face S) and swaps the cube's mesh for the holed
-    /// leaf (render-only: the collider is the door's own, so the Relay's sight still stops at the leaf).
+    /// leaf (render-only: the collider is the door's own, so the Relay's sight still stops at the leaf). A stair door kit carries its own
+    /// cut-out: no cube is needed then (<paramref name="holeTheCube"/> false).
     /// </summary>
     static GameObject HangExitLite(Transform dress, Transform cube, float push, Vector4 hole, Material pushFace, Material stairFace, bool holeTheCube = true)
     {
-        var filter = cube.GetComponent<MeshFilter>();
-        if (filter == null) return null;
+        var filter = cube != null ? cube.GetComponent<MeshFilter>() : null;
+        if (cube != null ? filter == null : holeTheCube) return null;
         var kit = FrontRoomsKitLibrary.Spawn(ExitLiteKit, dress, Vector3.zero, Quaternion.identity, new Vector3(-push * ExitLiteScaleX, 1f, 1f), false, "EXIT lite", false);
         if (kit == null) return null;
         // the stair door kits carry their own cut-out (the cube is not drawn then)

@@ -179,6 +179,7 @@ public static class FrontRoomsWaterSubmerged
         var body = new Body { id = id, water = water, room = room, y = waterY, top = roomTop, scale = absorbScale, albedo = basinAlbedo, thrown = thrownGain };
         if (at >= 0 && at <= bodies.Count) bodies.Insert(at, body);
         else bodies.Add(body);
+        lampsScannedFrame = -1;
         Publish(true);
     }
 
@@ -194,7 +195,7 @@ public static class FrontRoomsWaterSubmerged
     static void Unregister(int id, bool publish)
     {
         for (var i = bodies.Count - 1; i >= 0; i--) if (bodies[i].id == id) bodies.RemoveAt(i);
-        if (publish) Publish(true);
+        if (publish) { lampsScannedFrame = -1; Publish(true); }
     }
 
     /// <summary>A wet niche (a light under a body's water): its light comes back up out of the basin as a glow that
@@ -545,7 +546,7 @@ public static class FrontRoomsWaterSubmerged
         NicheSpread = look == WaterLightLook.Spread || rec ? RecSpread : 0f;
         BounceReplace = 1f;
         MirrorLampRadius = .25f;
-        lightsScanned = -1f;
+        lampsScannedFrame = -1;
         Publish(true);
     }
 
@@ -590,7 +591,9 @@ public static class FrontRoomsWaterSubmerged
 
     static readonly Vector4[] bounceA = new Vector4[MaxBodies], bounceB = new Vector4[MaxBodies];
     static readonly List<Light> roomLamps = new List<Light>();
-    static float lightsScanned = -1f;
+    static int lampsScannedFrame = -1;
+    /// <summary>Play mode: the lamps are found again every this many frames, and at once after a body registers or goes.</summary>
+    public const int LampRescanFrames = 60;
     static readonly int WLId = Shader.PropertyToID("_FR_SubWL");
     static readonly int WL2Id = Shader.PropertyToID("_FR_SubWL2");
     static readonly int BounceAId = Shader.PropertyToID("_FR_SubBounceA");
@@ -605,7 +608,7 @@ public static class FrontRoomsWaterSubmerged
         ForceMirror = -1;
         CurrentWaterLight = WaterLightLook.Today;
         roomLamps.Clear();
-        lightsScanned = -1f;
+        lampsScannedFrame = -1;
         Shader.SetGlobalVector(WLId, Vector4.zero);
     }
 
@@ -666,12 +669,16 @@ public static class FrontRoomsWaterSubmerged
         return b.rho;
     }
 
-    /// <summary>The scene's point and spot lights, found again once a second in Play mode (every publish in edit mode).</summary>
+    /// <summary>The scene's point and spot lights, found again every LampRescanFrames frames in Play mode and at once after a
+    /// body registers or goes (every publish in edit mode). Frames, not the unscaled clock (2026-11-12, scene 4's run states,
+    /// surface_detail 60_build 6.11): the unscaled clock is wall time even under Time.captureDeltaTime, so whether the lamps of
+    /// a district built a frame earlier were in the list when its probes were captured on arrival varied from run to run, and
+    /// with it the bounce those captures saw; a district's bodies register after its lamps are built, so a scan then holds them.</summary>
     static void ScanLamps()
     {
-        var now = Application.isPlaying ? Time.unscaledTime : -1f;
-        if (Application.isPlaying && lightsScanned >= 0f && now - lightsScanned < 1f) return;
-        lightsScanned = Application.isPlaying ? now : -1f;
+        var frame = Application.isPlaying ? Time.frameCount : -1;
+        if (frame >= 0 && lampsScannedFrame >= 0 && frame >= lampsScannedFrame && frame - lampsScannedFrame < LampRescanFrames) return;
+        lampsScannedFrame = frame;
         roomLamps.Clear();
         foreach (var l in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
             if (l != null && (l.type == LightType.Point || l.type == LightType.Spot)) roomLamps.Add(l);

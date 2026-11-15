@@ -13,6 +13,9 @@ import _station_common as sc
 import task_chair_armed as base
 
 NAME = "Kit_TaskChair_Charcoal"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 as before from 29.1 m (was 10 % of the screen height), no cull
+LOD_LEVELS = {1: "keep"}
+LOD_MOVE = (29.1, 0.0)
 LODS = base.LODS
 SMOOTH_ANGLE = getattr(base, "SMOOTH_ANGLE", 35.0)
 
@@ -28,3 +31,6 @@ def build(kit):
     sc.no_pile(kit)
     kit.meta["tags"] = [t for t in kit.meta["tags"] if t != "office"] + ["station"]
     sc.station_meta(kit, "floor under the chair", "Kit_TaskChair geometry, charcoal fabric; no pile block")
+    # SMALL-LOD (2026-11-13): the guard chair keeps its two levels (main, 10-29); the armed chair's W2 lodDistances
+    # (10-30) are not its own: LOD_MOVE above gives its switches.
+    kit.meta.pop("lodDistances", None)

@@ -29,7 +29,7 @@
  "lodDistances": [
   2.0,
   8.0,
-  30.0
+  0.0
  ],
  "lodRatios": [
   1.0,
@@ -51,8 +51,8 @@
  "slots": [
   "Station_StainlessGuard"
  ],
- "trianglesLod1": 28,
- "trianglesLod2": 4,
+ "trianglesLod1": 324,
+ "trianglesLod2": 324,
  "frontAxis": "+Z",
  "footprintCentre": [
   0.023150000255554914,

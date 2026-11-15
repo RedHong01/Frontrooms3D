@@ -40,6 +40,9 @@ import sys
 import interact_door_common as dc
 
 NAME = "Kit_ExitDevice_Crossbar"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD2 from 18.3 m (was 6: 15 px in the game; the Blender sweep reads it as LOD0 from there), no cull (it went at 25 px)
+LOD_LEVELS = {1: "keep", 2: "keep"}
+LOD_MOVE = (2.0, 18.3, 0.0)
 LOD1_RATIO = 0.34
 LOD1 = LOD1_RATIO  # fix pass 2026-10-08 (critic H4): FrontRoomsKitImporter honours the sidecar distances since 663e858, so LOD1 = LOD0->LOD1 at d01 and a cull at dcull
 LOD2_RATIO = 0.051

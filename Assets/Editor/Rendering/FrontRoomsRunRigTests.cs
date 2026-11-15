@@ -27,7 +27,8 @@ using UnityEngine.Rendering.Universal;
 ///   R9  C42: the goal window light: unshadowed, lit from the trip line though past the 16 m cull, off as the far lamp comes
 ///       on (FarRoomLamp 1), half at 0.5, its no-lamp fade near the door, off once the viewer is past the goal wall,
 ///       untouched by the trip.
-///   R10 side doors on the RN-K DA kits: 3 frames + 3 leaves, every lite DEAD, no closer, the frame inside the wall.
+///   R10 side doors on the RN-K DA kits: 3 frames + 3 leaves, every lite DEAD or (stream_feedback, 2026-11-12) showing the room behind
+///       it (FrontRoomsLiteInterior), every leaf a FrontRoomsLockedDoor with its collider, no closer, the frame inside the wall.
 ///   R11 CR-4 warning burst on the wraps: at most 3 flashes a second, ends armed and whole; REDUCE FLASHING one sag >= 0.69.
 ///   R12 the map skin (skinShell, the binder's layout): the soffit skin, the arch reveal on the room's half of the wall
 ///       (2 jambs x lower tone, cove, upper tone + the head), none at the goal door, and the lower tone running on behind
@@ -73,8 +74,8 @@ using UnityEngine.Rendering.Universal;
 ///       card on the latch side clear of the frame, the detector at the door head's sight-rule depth, past the 2.5 m trip, clear of
 ///       the strips (the arch's as landed); the light under the door: one draw, zero lights, on the approach side only, cool white
 ///       armed, black in the trip's gap, back with the reset, off as the leaf opens, no allocation per Tick.
-///   R23 card 3 (71 s.6.3-6.7, decision 6: the red looks): the default look is B (it passed the project's own WCAG 2.3.1 check,
-///       Tools/lookdev/flash_check.py, Red 11-04 in 60_production_66.md C3.10; A is the fallback); armed is the same in Today, A and B; A's front (each strip's white out as the front passes at 20 m/s, its red struck
+///   R23 card 3 (71 s.6.3-6.7, decision 6: the red looks): the default look is B (it passed the project's own flash check,
+///       Tools/lookdev/flash_check.py, Red 11-04 in 60_production_66.md C3.10, and passes its whole-screen rule of 2026-11-12; A is the fallback); armed is the same in Today, A and B; A's front (each strip's white out as the front passes at 20 m/s, its red struck
 ///       0.35 s later at 0.35 rising to 1 over 0.4 s, the pool heads in its wake, the goal head as built; all red at about 2 s; the strip
 ///       Light at 3.5 in the typed red, the red tube at redTubeLinear, the halo in its red, 18 lights on and 17 shadowed); B's pulses
 ///       (every 2.5 s from 3 s, a dip to 0.35, 12 events, held until ReleasePulses); Reduce Flashing (a 0.5 s cross-fade, no band, no
@@ -126,7 +127,7 @@ public static class FrontRoomsRunRigTests
             Run("R7 corridor light budget (armed 10/9, blackout 1, tripped 9/8)", R7Budget);
             Run("R8 C41: no EXIT sign in the room, the fire gear stays", R8NoExitSign);
             Run("R9 C42: the goal window light", R9GoalLight);
-            Run("R10 side doors: RN-K DA kits, dead lites, no closer", R10SideDoors);
+            Run("R10 side doors: RN-K DA kits, dead or interior lites, locked doors, no closer", R10SideDoors);
             Run("R11 CR-4 warning burst on the wraps", R11WarnBurst);
             Run("R12 the map skin: soffit, arch reveal, lower tone behind the cabinet", R12MapSkin);
             Run("R13 F1: the cull keeps the room whole, the goal head never culls", R13Cull);
@@ -790,8 +791,19 @@ public static class FrontRoomsRunRigTests
             var lites = c.root.GetComponentsInChildren<FrontRoomsDoorLite>(true);
             var dead = 0;
             foreach (var l in lites) if (l.Dead) dead++;
-            var detail = frames + " frames, " + leaves + " leaves, " + dead + "/" + lites.Length + " dead lites, " + closers + " closers";
-            Require(frames == 3 && leaves == 3 && dead == 3 && lites.Length == 3 && closers == 0, detail);
+            // stream_feedback: a side door's lite shows the room behind it when its material is in the project (no DoorLite then).
+            var interiors = 0;
+            foreach (var r in c.root.GetComponentsInChildren<Renderer>(true))
+                foreach (var m in r.sharedMaterials)
+                    if (m != null && m.name.StartsWith(FrontRoomsLiteInterior.MaterialPrefix, StringComparison.Ordinal)) { interiors++; break; }
+            var locked = c.root.GetComponentsInChildren<FrontRoomsLockedDoor>(true);
+            var boxes = 0;
+            // Registered with the map (the level design line's RegisterLockedDoor): USE, the body and the prompt find it there.
+            foreach (var d in locked) if (d.Collider != null && FrontRoomsMapWorld.IsLockedDoor(d.Collider) && ReferenceEquals(FrontRoomsMapWorld.LockedDoorOf(d.Collider), d)) boxes++;
+            var detail = frames + " frames, " + leaves + " leaves, " + dead + "/" + lites.Length + " dead lites, " + interiors + " interior lite renderers, "
+                + locked.Length + " locked doors (" + boxes + " registered colliders), " + closers + " closers";
+            Require(frames == 3 && leaves == 3 && dead == lites.Length && (lites.Length == 3 || (lites.Length == 0 && interiors >= 3))
+                && locked.Length == 3 && boxes == 3 && closers == 0, detail);
             // The frame never shows on the neighbour's face: every frame renderer stays inside the wall's far face.
             var layout = RunRigLayout.Corridor1x9();
             var limit = layout.halfWidth + layout.wallThickness - .001f;
@@ -2143,7 +2155,7 @@ public static class FrontRoomsRunRigTests
     static string R23RedLooks()
     {
         var sb = new StringBuilder();
-        Require(shippedLook == RunRedLook.AlarmPulse, "the build ships " + shippedLook + ", not B (B passed the WCAG 2.3.1 check, flash_check.py)");
+        Require(shippedLook == RunRedLook.AlarmPulse, "the build ships " + shippedLook + ", not B (B passed the project's flash check, flash_check.py)");
         sb.Append("ships B (A the fallback)");
 
         // 1. Armed is the same in all three looks.

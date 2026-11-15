@@ -35,9 +35,16 @@ using UnityEngine.Rendering.Universal;
 /// on the emergency circuit. Movable in one frame (60 s6.7): no Static flags, realtime lights only, probes as children.
 /// Tiers: desktop = two soft-shadowed spots per fixture and realtime probes rendered once; the reduced tier (phones, WebGL:
 /// FrontRoomsStairwellDresser.ReducedTier) = one unshadowed spot per fixture, fixed probes, 1 px/mm plates (the plates' own rule).
+///
+/// The change of floor shows nothing (80_stairwell_a_production.md 6.15, measured in play): every kit the shell places is on own lights
+/// too (OwnLightsInside: an own-lights twin of each map material, Resources/Surfaces/(name)_StairInside), so the old floor's lamps never
+/// light it through the walls; the stair keeps look A's grade on every floor (BuildGrade: local volumes of the film look over every zone
+/// grade that reaches in); the static EXIT leaf carries the map EXIT's wired lite, dead (FrontRoomsStairwellDresser.HangDeadExitLite); the
+/// far landing's light hangs back from the door wall with its spots turned toward the flight, so the walk down flight 2 stays under the flash limit (FarLight, ST11); the
+/// reduced tier's turn landing spot aims a little away from the end wall (TurnAimZReduced).
 /// </summary>
 [DefaultExecutionOrder(1000)]
-public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell, IFrontRoomsStairShellVisible
+public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell, IFrontRoomsStairShellVisible, FrontRoomsMapWorld.ILockedDoor
 {
     // ---------------------------------------------------------------- measures (metres, the shell frame)
     public const float Half = ModuleUnits.Cell * .5f;
@@ -73,6 +80,19 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
     /// <summary>The turn landing's wraparound (Run! B 4 ft) on the +x side wall, flight 1's outer wall, over the turn landing: its middle
     /// along the landing (z) and its height over the landing (the 10-22 wall mount's 2.55 m). Seen end-on from flight 1.</summary>
     public const float TurnLightZ = 5.0f, TurnLightHeight = 2.55f;
+    /// <summary>The far landing's light (6.15 fix 4): the wraparound under the exit landing across the landing at FarLightZ, its spots aimed
+    /// FarSpotTilt deg toward the flight, its lens at FarLensScale of the other wraps'.</summary>
+    public const float FarLightZ = 1.4f, FarSpotTilt = 25f, FarLensScale = .35f;
+    /// <summary>The turn landing's spots aim along z by tier: TurnAimZ on the desktop tier (a little toward the end wall 0.82 m from the
+    /// fixture's middle, which its two spots wash: look A), TurnAimZReduced on the reduced tier (6.15 fix 4: its one unshadowed spot aimed
+    /// toward the end wall burnt a scallop into it that the walk down flight 1 swept through the handheld frame; counted in play over every
+    /// film of the stage, the walk from the exit landing to the turn (ST10) read 2.4 flashes on average aimed away against 2.9 aimed toward
+    /// it on the reduced tier, and 2.6 aimed toward against 2.85 aimed away on desktop).</summary>
+    public const float TurnAimZ = .1f, TurnAimZReduced = -.2f;
+    /// <summary>Sign 7's lit face on the reduced tier at RescueReducedScale of its emission (6.15 fix 4): the handheld frame is darker, so the
+    /// face stood out at the far door as the walker passed it at 1 m.</summary>
+    public const float RescueReducedScale = .5f;
+
     /// <summary>The red 4 in riser on the +x wall (the valves' axis), 90 mm off the wall.</summary>
     public static readonly Vector2 RiserXZ = new Vector2(InnerX - .09f, .80f);
     public const float RiserRadius = .05715f;
@@ -86,6 +106,22 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
     public static readonly Color PilotEmission = new Color(1f, .08f, .04f) * 1.4f;
     /// <summary>The shell's lights are on only while the camera is this near the shell (closed shaft: nothing of it is seen from farther).</summary>
     public static float LightWakeDistance = 14f;
+
+    // ---------------------------------------------------------------- the stair's own grade (look A on every floor; 6.15 fix 2)
+    /// <summary>The stair grade volumes' priority: over the zone grades (FrontRoomsPostStack.EnsureZoneVolume, priority 1, whose blends
+    /// reach 2.5 m into the stair through its walls and doorways), under the event looks (inspect 2-3, door shots 2) and the quality
+    /// override (100), which keep acting in the stair.</summary>
+    public const float GradePriority = 1.5f;
+    /// <summary>The inside volume's blend (it must not reach a corridor through the walls: the nearest eye beyond them stands about 0.55 m
+    /// from the inner faces) and the two doorway volumes' blend, over which walking through a stair door reads as one space into another.</summary>
+    public const float GradeBlendInside = .5f, GradeBlendDoor = 1.2f, GradeDoorDepth = .3f;
+    /// <summary>Ignore Raycast: no aim, prompt or sight ray meets the trigger boxes (Physics.DefaultRaycastLayers leaves the layer out);
+    /// FrontRoomsPostStack.ConfigureCamera reads volumes on it.</summary>
+    public const int GradeLayer = 2;
+
+    // ---------------------------------------------------------------- own lights for the kits inside (6.15 fix 1)
+    /// <summary>The suffix of a map material's own-lights twin in Resources/Surfaces (tools/make_stair_inside_twins.py).</summary>
+    public const string TwinSuffix = "_StairInside";
 
     // ---------------------------------------------------------------- the kits (W/structures_assets/kits/frontrooms_kit/assets/structures_stair_*.py)
     public const string FlightKit = "Kit_StairFlight_SteelPan", LandingKit = "Kit_StairLanding_SteelPan", GuardKit = "Kit_StairGuard_Flight";
@@ -161,6 +197,8 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
     readonly List<float> spotBase = new List<float>();
     readonly List<Renderer> lenses = new List<Renderer>(), pilots = new List<Renderer>();
     readonly List<int> lensSlots = new List<int>(), pilotSlots = new List<int>();
+    readonly List<float> lensScale = new List<float>();
+
     readonly List<ReflectionProbe> probes = new List<ReflectionProbe>();
     readonly List<FrontRoomsStairSigns.PlateSet> held = new List<FrontRoomsStairSigns.PlateSet>();
     readonly List<GameObject> plateParts = new List<GameObject>();
@@ -180,6 +218,11 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
     float farWallBuiltTop = float.NaN;
     // the far door's closer (stair face), solved again whenever the leaf moved
     Closer farCloser;
+    // the far leaf's corridor-face lever and rose: they face N-prime and stay map-lit (OwnLightsInside)
+    Transform farCorridorSide;
+    // the far door kits' renderers that carry the corridor faces' materials, with their map materials: own lights until the far door opens
+    readonly List<Renderer> farCorridorRenderers = new List<Renderer>();
+    readonly List<Material[]> farCorridorMaterials = new List<Material[]>();
     int exitFloor = -1;
     string exitLabel = "", farLabel = "";
     float farCeiling = ModuleUnits.StandardCeiling;
@@ -366,6 +409,96 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
         foreach (var r in exitLeafRenderers) if (r != null) r.enabled = shut;
         if (exitLeafCollider != null) exitLeafCollider.enabled = shut;
         if (shut && exitCloser != null) SolveCloser(exitCloser, true);
+        // stream_feedback (Red 2026-11-12 18:46:29: any door that does not open by default rattles like the keyless basement door): the
+        // shut EXIT leaf is a locked door of the map while it shows (unheard by the Relay: the floor is done, as C22's sealed leaf);
+        // the game registers its re-entry blocker with this shell too (FrontRooms3DGame.WalkableStair).
+        if (exitLeafCollider != null)
+        {
+            if (shut) FrontRoomsMapWorld.RegisterLockedDoor(exitLeafCollider, this, false);
+            else FrontRoomsMapWorld.UnregisterLockedDoor(exitLeafCollider);
+        }
+        if (!shut) SettleExitRattle();
+    }
+
+    // ---------- The shut EXIT leaf as a locked door (FrontRoomsMapWorld.ILockedDoor; stream_feedback) ----------
+    // The exit hinge's frame: +Z along the leaf from the hinge, +X the push face (away from the stair), the stair on -X.
+
+    /// <summary>The shut EXIT leaf's lock on the trier's face: 1.0 m up, DoorHandleInset in from the latch jamb, as a map door's LockPoint.</summary>
+    public Vector3 LockPoint(Vector3 from)
+    {
+        if (exitHinge == null) return transform.position + Vector3.up * ModuleUnits.DoorHandleHeight;
+        var side = exitHinge.InverseTransformPoint(from).x >= 0f ? 1f : -1f;
+        var w = ExitOpeningWidth - ModuleUnits.DoorLeafGap;
+        return exitHinge.TransformPoint(new Vector3(side * (ModuleUnits.DoorLeafThickness * .5f + ModuleUnits.DoorHandleProud), ModuleUnits.DoorHandleHeight,
+            w - ModuleUnits.DoorHandleInset));
+    }
+
+    // Everything hung on the exit hinge (the leaf's dress, its collider) jolts about the hinge; the hinge never moves.
+    readonly List<Transform> exitRattleParts = new List<Transform>();
+    readonly List<Vector3> exitRattleHomes = new List<Vector3>();
+    readonly List<Quaternion> exitRattleTurns = new List<Quaternion>();
+    float exitRattleClock = -1f, exitRattleAway = 1f;
+
+    /// <summary>The shut EXIT leaf jolts twice away from <paramref name="from"/> (2 mm, 0.3 deg about its hinge) and settles home. Render only.</summary>
+    public void Rattle(Vector3 from)
+    {
+        if (exitHinge == null || !exitLeafShown) return;
+        if (exitRattleClock < 0f)
+        {
+            exitRattleParts.Clear();
+            exitRattleHomes.Clear();
+            exitRattleTurns.Clear();
+            for (var i = 0; i < exitHinge.childCount; i++)
+            {
+                var part = exitHinge.GetChild(i);
+                exitRattleParts.Add(part);
+                exitRattleHomes.Add(part.localPosition);
+                exitRattleTurns.Add(part.localRotation);
+            }
+        }
+        // Away from the trier: the latch (+Z) turns toward the far face, the leaf shifts 2 mm that way.
+        exitRattleAway = exitHinge.InverseTransformPoint(from).x >= 0f ? -1f : 1f;
+        exitRattleClock = 0f;
+    }
+
+    void TickExitRattle(float dt)
+    {
+        if (exitRattleClock < 0f) return;
+        exitRattleClock += dt;
+        var k = Mathf.Max(ExitJolt((exitRattleClock - FrontRoomsShotTimings.Rattle.Jolt1) / FrontRoomsShotTimings.Rattle.JoltSpring),
+            ExitJolt((exitRattleClock - FrontRoomsShotTimings.Rattle.Jolt2) / FrontRoomsShotTimings.Rattle.JoltSpring));
+        var turn = Quaternion.AngleAxis(exitRattleAway * FrontRoomsShotTimings.Rattle.JoltDeg * k, Vector3.up);
+        var shift = Vector3.right * (exitRattleAway * FrontRoomsShotTimings.Rattle.JoltMetres * k);
+        for (var i = 0; i < exitRattleParts.Count; i++)
+        {
+            var part = exitRattleParts[i];
+            if (part == null) continue;
+            part.localPosition = turn * exitRattleHomes[i] + shift;
+            part.localRotation = turn * exitRattleTurns[i];
+        }
+        if (exitRattleClock >= FrontRoomsShotTimings.Rattle.Jolt2 + FrontRoomsShotTimings.Rattle.JoltSpring) SettleExitRattle();
+    }
+
+    void SettleExitRattle()
+    {
+        if (exitRattleClock >= 0f)
+            for (var i = 0; i < exitRattleParts.Count; i++)
+            {
+                var part = exitRattleParts[i];
+                if (part == null) continue;
+                part.localPosition = exitRattleHomes[i];
+                part.localRotation = exitRattleTurns[i];
+            }
+        exitRattleClock = -1f;
+    }
+
+    // A jolt's size through its spring (0 to 1): out in the first fifth, then eased home (the map's jolt shape).
+    static float ExitJolt(float s)
+    {
+        if (s <= 0f || s >= 1f) return 0f;
+        if (s < .2f) return s / .2f;
+        var back = 1f - (s - .2f) / .8f;
+        return back * back;
     }
 
     public bool ExitLeafShown => exitLeafShown;
@@ -423,10 +556,12 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
     public float FarDoorAngle => farAngle;
 
     /// <summary>Open the far door: the lever (Open.SwingStart; already down after a hold), then the leaf leaves the frame (FarDoorMoved)
-    /// and eases out over Open.SwingSeconds onto 95 deg, into the stair over the far landing. It waits while a body stands in its sweep.</summary>
+    /// and swings onto 95 deg at Open's launch speed, into the stair over the far landing, knocking back off its stop and settling on it
+    /// (natural swing, 2026-11-12). It waits while a body stands in its sweep.</summary>
     public void OpenFarDoor()
     {
         if (phase == DoorPhase.Latched || phase == DoorPhase.Open || phase == DoorPhase.Swing || phase == DoorPhase.Lever) return;
+        RestoreFarCorridor();
         var fromHold = phase == DoorPhase.Hold;
         phase = fromHold ? DoorPhase.Swing : DoorPhase.Lever;
         clock = 0f;
@@ -441,7 +576,8 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
         clock = 0f;
     }
 
-    /// <summary>Shut the far door for good: back into the frame on a smoothstep (FarDoorMoved), latched (FarDoorLatched). Nothing opens it again.</summary>
+    /// <summary>Shut the far door for good: back into the frame on today's clock, arriving with an EASE's speed (FarDoorMoved), latched
+    /// (FarDoorLatched). Nothing opens it again.</summary>
     public void CloseFarDoor()
     {
         if (phase == DoorPhase.Shutting || phase == DoorPhase.Latched) return;
@@ -479,6 +615,7 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
     {
         TickDoor(Time.deltaTime);
         Tick();
+        TickExitRattle(Time.deltaTime);
     }
 
     void TickDoor(float dt)
@@ -508,12 +645,21 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
             case DoorPhase.Swing:
             {
                 var next = clock + dt;
-                var t = Mathf.Clamp01(next / FrontRoomsShotTimings.Open.SwingSeconds);
-                var a = Mathf.Max(holdGive, FrontRoomsShotTimings.Open.SwingDeg * (1f - (1f - t) * (1f - t)));
+                // Natural swing (game visual 2026-11-12; research/double_doors/30_build.md "Natural door swing"): Open's launch
+                // speed (2 x 95 / SwingSeconds, today's ease-out start), a walk's coast keeping EaseKeep of it, the stop at
+                // 95 deg, about 3 deg back and onto it again (FrontRoomsDoorSwing, MapStop). A bounce back onto a body waits
+                // on it (TryPose). FarDoorMoved and the lever are unchanged.
+                var open = new FrontRoomsDoorSwing.Open
+                {
+                    from = 0f, stop = FrontRoomsShotTimings.Open.SwingDeg,
+                    launch = 2f * FrontRoomsShotTimings.Open.SwingDeg / FrontRoomsShotTimings.Open.SwingSeconds,
+                    keep = FrontRoomsDoorSwing.EaseKeep, stopping = FrontRoomsDoorSwing.MapStop
+                };
+                var a = Mathf.Max(holdGive, FrontRoomsDoorSwing.OpenAngle(open, next, out var rest));
                 if (TryPose(a))
                 {
                     clock = next;
-                    if (t >= 1f) phase = DoorPhase.Open;
+                    if (rest) phase = DoorPhase.Open;
                 }
                 if (clock > FrontRoomsShotTimings.Open.LeverBackStart)
                 {
@@ -526,7 +672,8 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
             {
                 var next = clock + dt;
                 var t = Mathf.Clamp01(next / shutSeconds);
-                var a = shutFrom * (1f - t * t * (3f - 2f * t));
+                // Natural swing: today's clock (FarDoorLatched where it was), into the frame with an EASE's speed.
+                var a = shutFrom * FrontRoomsDoorSwing.ShutShare(1f - t, FrontRoomsDoorSwing.EaseShutArrival);
                 if (TryPose(a))
                 {
                     clock = next;
@@ -639,8 +786,9 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
             l.enabled = visible && lightsAwake && lampLevel > .001f;
         }
         // every LOD's lens follows the level; the twin-heads' red pilot shows mains power: dark through the blackout (stairwell_a's rule)
-        for (var i = 0; i < lenses.Count; i++) SetEmission(lenses[i], lensSlots[i], LensEmission * lampLevel);
+        for (var i = 0; i < lenses.Count; i++) SetEmission(lenses[i], lensSlots[i], LensEmission * (lampLevel * lensScale[i]));
         for (var i = 0; i < pilots.Count; i++) SetEmission(pilots[i], pilotSlots[i], PilotEmission * Mathf.Clamp01(lampLevel * 2f - 1f));
+
         foreach (var pr in probes) if (pr != null) pr.intensity = lampLevel;
     }
 
@@ -670,7 +818,8 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
             case FrontRoomsStairSigns.Plate.ExitDoor:
                 if (exitHinge != null)
                 {
-                    var r = PlatePart(exitHinge, set, new Vector3(-face - .001f, idY, ExitOpeningWidth * .5f), Vector3.left);
+                    // 0.5 m from the hinge as on C22's sealed leaf: clear of the lite's bead (6.15; centred at 0.56 it overlapped it by 3 cm)
+                    var r = PlatePart(exitHinge, set, new Vector3(-face - .001f, idY, .5f), Vector3.left);
                     r.enabled = exitLeafShown;
                     exitLeafRenderers.Add(r);
                     plateParts.Add(r.gameObject);
@@ -698,6 +847,7 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
     void OnDestroy()
     {
         live.Remove(this);
+        if (!ReferenceEquals(exitLeafCollider, null)) FrontRoomsMapWorld.UnregisterLockedDoor(exitLeafCollider);
         foreach (var set in held) FrontRoomsStairSigns.Release(set);
         held.Clear();
     }
@@ -728,7 +878,9 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
         BuildLights(t);
         BuildProbes(t);
         BuildColliders(t);
+        BuildGrade(t);
         FlushBatches(t);
+        OwnLightsInside(t);
         GetComponentsInChildren(true, allRenderers);
         latchAnchor = NewChild(t, "latch sound anchor (EXIT latch, stair side)");
         latchAnchor.localPosition = new Vector3(ExitOpeningWidth * .5f - .06f, ModuleUnits.DoorHandleHeight, DoorWallZ);
@@ -1021,7 +1173,14 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
         var w = ExitOpeningWidth - ModuleUnits.DoorLeafGap;
         var h = OpeningHeight - ModuleUnits.DoorLeafGap;
         var leafDress = NewChild(exitHinge, "STAIR walk dress (static shut EXIT leaf)");
-        if (doorKits) KitUnder(leafDress, ExitLeafKit, 1f, "stair leaf (kit)");
+        if (doorKits)
+        {
+            KitUnder(leafDress, ExitLeafKit, 1f, "stair leaf (kit)");
+            // 6.15 fix 3 (ST13): the kit's F13 cut-out takes the map EXIT's rated wired lite, dead, as C22's sealed leaf does; where the EXIT
+            // carries none (lites off), a blank closes it. Either way nothing is ever seen through the leaf, before or after the change.
+            if (FrontRoomsStairwellDresser.HangDeadExitLite(leafDress, exitHinge, FrontRoomsStairKit.Get(FrontRoomsStairwellDresser.DoorSteelInsideName)) == null)
+                BlankExitLeafCut(leafDress);
+        }
         else Part(leafDress, "Door leaf (stand-in)", LeafMesh(w, h), FrontRoomsStairKit.LeafInside, Vector3.zero, Quaternion.identity, ShadowCastingMode.On);
         Knuckles(leafDress, -1f);
         var lining = NewChild(exitHinge, "lining side");
@@ -1069,6 +1228,7 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
         if (rose != null) farLever = Spawn("Kit_Lock_Lever", rose, new Vector3(0f, 0f, .01f), Quaternion.identity);
         var roseOut = Spawn("Kit_Lock_Rose", nd, new Vector3(-face, .968f, .92f), Quaternion.Euler(0f, -90f, 180f));
         if (roseOut != null) Spawn("Kit_Lock_Lever", roseOut, new Vector3(0f, 0f, .01f), Quaternion.identity);
+        farCorridorSide = roseOut;
         farCloser = BuildCloser(nd, frameSide, doorKits ? FrontRoomsStairwellDresser.SealedShoeOutKit : FrontRoomsStairwellDresser.SealedShoeOut, -1f);
         SolveCloser(farCloser, true);
         var c = NewChild(farHinge, "far leaf collider").gameObject.AddComponent<BoxCollider>();
@@ -1094,6 +1254,20 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
         Box(t, "far door corridor frame -x", trim, new Vector3(-(half + frame * .5f), FarY + headBottom * .5f, zc), new Vector3(frame, headBottom, depth), false);
         Box(t, "far door corridor frame +x", trim, new Vector3(half + frame * .5f, FarY + headBottom * .5f, zc), new Vector3(frame, headBottom, depth), false);
         Box(t, "far door corridor frame head", trim, new Vector3(0f, FarY + OpeningHeight + frame * .5f, zc), new Vector3(2f * half, frame, depth), false);
+    }
+
+    /// <summary>Where the map's EXIT carries no lite (lites off: WebGL), the leaf kit's own F13 cut-out (the lite kit's rect and its 9.5 mm
+    /// pocket) is closed by a blank of the leaf's own-lights steel, 1 mm inside both faces.</summary>
+    void BlankExitLeafCut(Transform leafDress)
+    {
+        var info = FrontRoomsKitLibrary.GetInfo(FrontRoomsStairwellDresser.ExitLiteKit);
+        if (info == null || !info.HasLite) return;
+        var r = info.LiteRect;
+        const float pocket = FrontRoomsDoubleDoorKit.LitePocket;
+        var mb = new FrontRoomsStairKit.MB();
+        mb.Box(new Vector3(0f, (r.z + r.w) * .5f, (r.x + r.y) * .5f),
+            new Vector3(ModuleUnits.DoorLeafThickness - .002f, r.w - r.z + 2f * pocket, r.y - r.x + 2f * pocket), Quaternion.identity);
+        MeshPart(leafDress, "lite cut-out blank (this EXIT has no lite)", mb, FrontRoomsStairKit.Get(FrontRoomsStairwellDresser.DoorSteelInsideName), ShadowCastingMode.On);
     }
 
     /// <summary>Without the door kits: C22's shell frame boxes (70 mm face, the wall's depth plus 2 cm proud into the stair).</summary>
@@ -1208,13 +1382,15 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
         r.localPosition = at;
         r.localRotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
         Part(r, "box (white enamel steel)", FrontRoomsStairKit.RescueBoxMesh, FrontRoomsStairKit.SignBox, Vector3.zero, Quaternion.identity, ShadowCastingMode.On);
-        Part(r, "face (lit, emergency circuit)", FrontRoomsStairKit.RescueFaceMesh, FrontRoomsStairKit.RescueFaceMaterial, Vector3.zero, Quaternion.identity, ShadowCastingMode.Off);
+        var face = Part(r, "face (lit, emergency circuit)", FrontRoomsStairKit.RescueFaceMesh, FrontRoomsStairKit.RescueFaceMaterial, Vector3.zero, Quaternion.identity, ShadowCastingMode.Off);
+        if (reduced && face.sharedMaterial != null && face.sharedMaterial.HasProperty(EmissionId))
+            SetEmission(face, 0, face.sharedMaterial.GetColor(EmissionId) * RescueReducedScale);
     }
 
     // ---------------------------------------------------------------- light (look A; the safe zone: own lights, SetLampLevel only)
     /// <summary>
     /// Three Run! B 4 ft two-lamp wraparounds (10_directions 1.3 / 2.4): on the slab over the exit landing, on the +x side wall over the
-    /// turn landing at 2.55 m, under the exit landing over the far landing; each with two soft-shadowed spots 0.6 m apart along the lamp
+    /// turn landing at 2.55 m, under the exit landing over the far landing (FarLight); each with two soft-shadowed spots 0.6 m apart along the lamp
     /// (desktop: the contract's six), one unshadowed spot on the reduced tier. The turn landing's fixture hangs on flight 1's outer wall with
     /// its long axis along the landing and its lens toward the well, so walking down flight 1 shows its end, not its lens: on the far end
     /// wall (the first build) its whole lens face stood in the line of sight down flight 1 and the film of the change counted 4.0 flashes in
@@ -1226,16 +1402,28 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
         var down = Quaternion.Euler(90f, 0f, 0f);
         Wrap(t, "exit landing", new Vector3(0f, SlabY, DoorWallZ + .80f), Quaternion.identity, down);
         // on the +x wall: the mounting face on the wall (kit +Y -> shell +X), the lamp along the landing (kit +X -> shell +Z), lens toward
-        // the well; the spots aim down and out over the landing and a little toward the far wall, which they wash (the wall you walk toward,
-        // 10-22) so it does not stand dark against the lit side walls
+        // the well; the spots aim down and out over the landing and a little toward the far wall, which they wash (the wall you walk
+        // toward, 10-22) so it does not stand dark against the lit side walls; the reduced tier's one spot aims a little away from it
+        // (TurnAimZReduced, 6.15): its 170 deg cone still washes it, without the hot scallop next to the fixture
         Wrap(t, "turn landing (+x wall, 2.55 m)", new Vector3(InnerX, TurnY + TurnLightHeight, TurnLightZ), Quaternion.LookRotation(Vector3.up, Vector3.right),
-            Quaternion.LookRotation(new Vector3(-.45f, -1f, .1f), Vector3.up));
-        Wrap(t, "far landing (under the exit landing)", new Vector3(0f, -.21f, DoorWallZ + .80f), Quaternion.identity, down);
+            Quaternion.LookRotation(new Vector3(-.45f, -1f, reduced ? TurnAimZReduced : TurnAimZ), Vector3.up));
+        FarLight(t);
         TwinHead(t, "exit landing", 0f, new[] { new Vector3(0f, 1.0f, DoorWallZ), new Vector3(FlightX, -.6f, ExitEdgeZ + .6f) });
         TwinHead(t, "far landing", FarY, new[] { new Vector3(0f, FarY + 1.0f, DoorWallZ), new Vector3(-FlightX, FarY + .4f, ExitEdgeZ + .3f) });
     }
 
-    void Wrap(Transform t, string where, Vector3 at, Quaternion mount, Quaternion aim)
+    /// <summary>
+    /// The far landing's light (6.15 fix 4; ST11 counted in play: the approach down flight 2 read 4.0-4.5 on desktop, 3.5-4.0 handheld). The
+    /// wraparound under the exit landing hung 0.8 m from the door wall and its spots burnt a hot band into the wall under them, which swept up
+    /// the frame with the lens on the way down flight 2. Now it hangs across the landing at FarLightZ, farther from the door wall, its spots
+    /// aimed FarSpotTilt deg toward the flight, so the wall is washed, not burnt; its lens at FarLensScale.
+    /// </summary>
+    void FarLight(Transform t)
+    {
+        Wrap(t, "far landing (under the exit landing)", new Vector3(0f, -.21f, FarLightZ), Quaternion.identity, Quaternion.Euler(90f - FarSpotTilt, 0f, 0f), FarLensScale);
+    }
+
+    void Wrap(Transform t, string where, Vector3 at, Quaternion mount, Quaternion aim, float lens = 1f)
     {
         var wrap = Spawn("Kit_WrapFixture_4ft", t, at, mount);
         if (wrap != null)
@@ -1246,7 +1434,7 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
                 r.shadowCastingMode = ShadowCastingMode.Off;
                 var mats = r.sharedMaterials;
                 for (var i = 0; i < mats.Length; i++)
-                    if (mats[i] != null && mats[i].name.StartsWith("Run_WrapLens")) { lenses.Add(r); lensSlots.Add(i); }
+                    if (mats[i] != null && mats[i].name.StartsWith("Run_WrapLens")) { lenses.Add(r); lensSlots.Add(i); lensScale.Add(lens); }
             }
         }
         else Debug.LogWarning("[StairShell] Kit_WrapFixture_4ft is missing: the " + where + " light has no housing");
@@ -1375,6 +1563,130 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
         c.Apply(false, true);
         fixedCube = c;
         return c;
+    }
+
+    // ---------------------------------------------------------------- the stair's own grade (6.15 fix 2)
+    /// <summary>
+    /// Look A's grade on every floor. The map's zone grades (the Office grade, FrontRoomsPostStack.EnsureZoneVolume: priority 1, a 2.5 m
+    /// blend) reach into the stair through its walls and doorways while the old floor stands, and leave with it at the change: on seed
+    /// 20261001 stair 2's whole view snapped from green to warm in one frame (6.14). Three local volumes of the film look itself
+    /// (Resources/Rendering/FrontRoomsPost, the global volume's profile: every parameter a zone grade can set, at look A's value) at
+    /// GradePriority: the inside (inner faces, EXIT leaf to far wall, shaft floor to slab; GradeBlendInside never reaches a corridor through
+    /// the walls) and one per doorway (GradeBlendDoor: walking through a stair door blends from the corridor's grade into the stair's).
+    /// Children of the shell: they move with it at the change and go with it. Trigger boxes on Ignore Raycast with no script on them, so no
+    /// ray, prompt, trigger or body ever reacts to them. The same effects as the global film look on every tier: nothing is added.
+    /// </summary>
+    void BuildGrade(Transform t)
+    {
+        var profile = Resources.Load<VolumeProfile>("Rendering/FrontRoomsPost");
+        if (profile == null) return;
+        GradeVolume(t, "Post / stair grade (look A, inside)", profile, new Vector3(0f, (FarY + SlabY) * .5f, (DoorAxisZ + FarWallZ) * .5f),
+            new Vector3(2f * InnerX, SlabY - FarY, FarWallZ - DoorAxisZ), GradeBlendInside);
+        GradeVolume(t, "Post / stair grade (look A, EXIT doorway)", profile, new Vector3(0f, OpeningHeight * .5f, DoorAxisZ + GradeDoorDepth * .5f),
+            new Vector3(ExitOpeningWidth, OpeningHeight, GradeDoorDepth), GradeBlendDoor);
+        GradeVolume(t, "Post / stair grade (look A, far doorway)", profile, new Vector3(0f, FarY + OpeningHeight * .5f, DoorAxisZ + GradeDoorDepth * .5f),
+            new Vector3(FarOpeningWidth, OpeningHeight, GradeDoorDepth), GradeBlendDoor);
+    }
+
+    static void GradeVolume(Transform t, string name, VolumeProfile profile, Vector3 centre, Vector3 size, float blend)
+    {
+        var go = new GameObject(name) { layer = GradeLayer };
+        go.transform.SetParent(t, false);
+        var box = go.AddComponent<BoxCollider>();
+        box.isTrigger = true;
+        box.center = centre;
+        box.size = size;
+        var v = go.AddComponent<Volume>();
+        v.isGlobal = false;
+        v.priority = GradePriority;
+        v.blendDistance = blend;
+        v.sharedProfile = profile;
+    }
+
+    // ---------------------------------------------------------------- own lights for every kit inside (6.15 fix 1)
+    /// <summary>
+    /// The landed kits the shell places carry the map's shared materials (the wraparounds' housings and lenses: Painted_Metal,
+    /// Prop_SteelAlmond, Run_WrapLens; the twin-heads; the hinges, levers, closers: Stair_Hinge, Prop_Chrome, Prop_ChromeSatin,
+    /// Prop_SteelBrown, Prop_PlasticBlack). Those take every light, so the old floor's lamps lit them through the walls until the change took
+    /// the old floor away, and they stepped darker in that frame (6.14: -9..-44 / 255). Every renderer of the shell takes the own-lights twin
+    /// of each such material (OwnLightsTwin). Kept as they are, because they face a corridor: N-prime's paper on the far wall's corridor face,
+    /// the far door's corridor frame (the map's trim) and the lever on the far leaf's corridor face. The far leaf's and frame's corridor
+    /// faces (Stair_DoorSteel, Stair_DoorFrame: also their edges and the frame's throat, seen from the stair) take the twin until the far door
+    /// opens and their map materials from then on (RestoreFarCorridor): until then they face the void under the old floor and then N' with
+    /// its lamps held dark, so nothing can be seen to change, and from the opening N''s lamps light them as the corridor's. Plates are baked
+    /// later with their own inside / outside materials (FrontRoomsStairSigns.Inside).
+    /// </summary>
+    void OwnLightsInside(Transform t)
+    {
+        var keep = new HashSet<Renderer>(paper);
+        if (farCorridorSide != null) foreach (var r in farCorridorSide.GetComponentsInChildren<Renderer>(true)) keep.Add(r);
+        var cove = FrontRoomsSurfaces.CoveBase;
+        foreach (var r in t.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null || keep.Contains(r)) continue;
+            var mats = r.sharedMaterials;
+            Material[] restore = null;
+            var changed = false;
+            for (var i = 0; i < mats.Length; i++)
+            {
+                var m = mats[i];
+                if (m == null || m == cove) continue;
+                var own = OwnLightsTwin(m);
+                if (own == m) continue;
+                if (m.name == "Stair_DoorSteel" || m.name == "Stair_DoorFrame")
+                {
+                    if (restore == null) restore = new Material[mats.Length];
+                    restore[i] = m;
+                }
+                mats[i] = own;
+                changed = true;
+            }
+            if (!changed) continue;
+            r.sharedMaterials = mats;
+            if (restore != null)
+            {
+                // what the renderer shows once the far door opens: the corridor faces' map materials, every other slot as now
+                for (var i = 0; i < mats.Length; i++) if (restore[i] == null) restore[i] = mats[i];
+                farCorridorRenderers.Add(r);
+                farCorridorMaterials.Add(restore);
+            }
+        }
+    }
+
+    /// <summary>The far door opens: its corridor faces take their map materials back (N''s lamps light them from now; OwnLightsInside).</summary>
+    void RestoreFarCorridor()
+    {
+        for (var i = 0; i < farCorridorRenderers.Count; i++)
+            if (farCorridorRenderers[i] != null) farCorridorRenderers[i].sharedMaterials = farCorridorMaterials[i];
+        farCorridorRenderers.Clear();
+        farCorridorMaterials.Clear();
+    }
+
+    static readonly Dictionary<Material, Material> twins = new Dictionary<Material, Material>();
+    static readonly int OwnLightsId = Shader.PropertyToID("_OwnLights");
+    static readonly int MacroToneId = Shader.PropertyToID("_MacroTone");
+    static readonly int MacroDirtId = Shader.PropertyToID("_MacroDirt");
+
+    /// <summary>The own-lights twin of a map material, made once and shared by every shell and floor: Resources/Surfaces/(name)_StairInside
+    /// (tools/make_stair_inside_twins.py: _FR_OWN_LIGHTS on, no world macro wear, which would slide on a kit at the +3.50 m move), else a
+    /// runtime copy with the same changes, logged once. A material already on own lights, or not on FrontRooms/Surface (no _OwnLights
+    /// toggle: glass, unlit), comes back as it is.</summary>
+    public static Material OwnLightsTwin(Material m)
+    {
+        if (m == null || !m.HasProperty(OwnLightsId) || m.IsKeywordEnabled(FrontRoomsStairKit.OwnLightsKeyword)) return m;
+        if (twins.TryGetValue(m, out var twin) && twin != null) return twin;
+        twin = FrontRoomsSurfaces.TryGet(m.name + TwinSuffix);
+        if (twin == null)
+        {
+            twin = new Material(m) { name = m.name + TwinSuffix + " (runtime)", hideFlags = HideFlags.DontSave };
+            twin.EnableKeyword(FrontRoomsStairKit.OwnLightsKeyword);
+            twin.SetFloat(OwnLightsId, 1f);
+            if (twin.HasProperty(MacroToneId)) twin.SetFloat(MacroToneId, 0f);
+            if (twin.HasProperty(MacroDirtId)) twin.SetFloat(MacroDirtId, 0f);
+            Debug.Log("[StairShell] no Surfaces/" + m.name + TwinSuffix + ": a runtime own-lights copy stands in (its variant must be in the build)");
+        }
+        twins[m] = twin;
+        return twin;
     }
 
     // ---------------------------------------------------------------- the walkable colliders (60 s6.3)

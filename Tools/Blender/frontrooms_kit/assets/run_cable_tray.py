@@ -10,6 +10,11 @@ Slots: RunB_GalvSteel, Prop_PlasticBlack, Prop_PlasticGrey.
 import _run_b_common as B
 
 NAME = "Kit_CableTray_3m"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 as before (the rebuilt level read no better); LOD2 rebuilt.
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 with LOD0's 8-sided cables, LOD2 = that LOD1, no cull (it went at 69 px)
+LOD_LEVELS = {1: "keep", 2: "old1"}
+LOD_MOVE = (4.5, 9.0, 0.0)
 SMOOTH_ANGLE = 40.0
 BUDGET = (2600, 900, 120)
 
@@ -52,7 +57,8 @@ def _level(kit, lv):
         return
     for y, r, slot in CABLES:
         z = 0.0145 + r
-        kit.tube([(0.0, y, z), (LENGTH, y, z)], r, slot, verts=8 if lv == 0 else 5, name="cable", caps=False)
+        # SMALL-LOD (2026-11-13): 8 sides at every level (a 5-sided cable moved its outline and facets along the whole tile)
+        kit.tube([(0.0, y, z), (LENGTH, y, z)], r, slot, verts=8, name="cable", caps=False)
 
 
 def build(kit):

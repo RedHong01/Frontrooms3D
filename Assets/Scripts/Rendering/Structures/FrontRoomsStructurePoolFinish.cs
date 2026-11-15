@@ -17,7 +17,12 @@ using UnityEngine;
 ///   (Prop_PoolTile_Cove: r 50 with its 50 mm flats, 2 mm proud), its open ends closed with the section's outline. Inside corners
 ///   are each wall's run carried into the other (the union of the two coves is the mitred corner piece).
 /// - Movement joints (C7; B F14, TCNA EJ171 "12 ft or less where wet"): K1's SealantJoint (10 mm grey polyurethane, tooled) on the
-///   same dry decks along the district's 3 m cell lines, wherever that deck runs under the line; they pass under the cove at a wall.
+///   same dry decks along the district's 3 m cell lines, wherever that deck runs under the line. G5 (2026-11-12, the G1 fix-2
+///   leftover "movement joints along the wall feet"; EJ171 requires a joint round the perimeter of every tile floor and at every
+///   change of plane): the perimeter joint along each cove's toe (1/4 in, 6 mm, between the cove's floor flat and the deck tile:
+///   the cove base sits on the wall's side of it), a vertical joint in every inside corner of the tiled walls over the cove (a
+///   grout joint's width, 4 mm, never under 1/8 in), and the field joints now end against the toe joint instead of running on
+///   under the cove.
 /// - Deck drains (C9; A.5.1, TM 5-662 3-5 and fig 3-3 "SLOPE TO FLOOR DRAIN"): Kit_FloorDrain at the points given, each on the
 ///   centre of its 150 mm tile, kept only on a dry deck clear of walls (the fall itself is not modelled: the deck is one slab).
 /// - Block basins' fittings (C9; review section 6): for a basin built of blocks (SP6), the main drain in a 0.45 m square of the dark
@@ -49,6 +54,11 @@ public static class FrontRoomsStructurePoolFinish
     public const float Tile = .15f, DrainClear = .35f;
     /// <summary>The district's cell (the joints' lattice).</summary>
     public const float Cell = 3f;
+    /// <summary>G5: the perimeter joint at the cove's toe (EJ171 / TCNA: 1/4 in, never under 1/8 in) and the inside corners' (a
+    /// grout joint's width: Red's tile has a 4 mm joint), both tooled concave.</summary>
+    public const float ToeJoint = .006f, CornerJoint = .004f;
+    /// <summary>G5: the cove's toe from the wall's face (its 50 mm round, its 50 mm flat, laid 2 mm proud).</summary>
+    public const float CoveToe = CoveReach + .002f;
 
     // ---------------------------------------------------------------- the district's own finished geometry
 
@@ -198,6 +208,30 @@ public static class FrontRoomsStructurePoolFinish
             return false;
         }
 
+        /// <summary>G5: whether the point is behind the nearest field-tile wall face whose plane is within 0.2 m and whose triangle it
+        /// projects into (inside a tiled wall or pier: a joint's offset line that crossed a back-track).</summary>
+        public bool InsideWall(Vector3 p)
+        {
+            var bestD = float.MaxValue;
+            var behind = false;
+            for (var i = Mathf.FloorToInt((p.x - .2f) / G); i <= Mathf.FloorToInt((p.x + .2f) / G); i++)
+                for (var j = Mathf.FloorToInt((p.z - .2f) / G); j <= Mathf.FloorToInt((p.z + .2f) / G); j++)
+                {
+                    if (!wallGrid.TryGetValue(Key(i, j), out var l)) continue;
+                    foreach (var id in l)
+                    {
+                        var t = walls[id];
+                        if (p.y < t.y0 - .01f || p.y > t.y1 + .01f) continue;
+                        var off = Vector3.Dot(p - t.a, t.n);
+                        if (Mathf.Abs(off) > .2f || Mathf.Abs(off) >= bestD) continue;
+                        if (!InTri3(p - t.n * off, t)) continue;
+                        bestD = Mathf.Abs(off);
+                        behind = off < -.001f;
+                    }
+                }
+            return behind;
+        }
+
         /// <summary>A field-tile wall face near the point (within 'd' of its plane, its normal within 25 degrees of 'facing').</summary>
         public bool FaceAt(Vector3 p, Vector3 facing, float d)
         {
@@ -344,8 +378,10 @@ public static class FrontRoomsStructurePoolFinish
         {
             if (kit == null || !kit.New || kit.Root == null) return;
             var s = new Scan(kit);
-            var cove = Coves(s, halls);
-            var joints = Joints(s, halls, gridX, gridZ);
+            var feet = new List<Vector4>();
+            var perim = new float[2];
+            var cove = Coves(s, halls, feet, perim);
+            var joints = Joints(s, halls, gridX, gridZ, feet);
             var nd = 0;
             foreach (var d in drains) if (DeckDrain(s, d) != null) nd++;
             var nm = 0;
@@ -356,7 +392,8 @@ public static class FrontRoomsStructurePoolFinish
             for (var i = 0; i < buoys.Count; i++) if (Place(kit, "Kit_RingBuoy", buoys[i], buoyOut[i]) != null) nb++;
             var nc = 0;
             for (var i = 0; i < cams.Count; i++) if (Place(kit, "Kit_CCTVCamera", cams[i], camOut[i]) != null) nc++;
-            Report = kit.District.Code + " pool finish (G2-d): cove " + cove.ToString("0.0") + " m, joints " + joints.ToString("0.0") + " m, deck drains " + nd + "/" + drains.Count
+            Report = kit.District.Code + " pool finish (G2-d, G5): cove " + cove.ToString("0.0") + " m, joints " + joints.ToString("0.0") + " m, toe joints " + perim[0].ToString("0.0")
+                + " m, inside-corner joints " + perim[1].ToString("0.0") + " m, deck drains " + nd + "/" + drains.Count
                 + ", depth marks " + nm + "/" + marks.Count + ", basin fittings " + nf + ", ring buoys " + nb + "/" + buoys.Count + ", cameras " + nc + "/" + cams.Count
                 + (cams.Count > nc ? " (Kit_CCTVCamera not in this build)" : "") + "; tile triangles read " + s.TileTriangles + ".";
             Debug.Log(FrontRoomsStructures.Log + Report);
@@ -384,10 +421,13 @@ public static class FrontRoomsStructurePoolFinish
     {
         public Vector3 a, b, n;
         public bool used;
+        public float top;   // G5: the wall face's tiled top over this foot (the inside corners' joints run up to the lower one)
     }
 
-    /// <summary>The cove base round every dry deck of the halls; returns its length (m).</summary>
-    public static float Coves(Scan s, IList<Bounds> halls)
+    /// <summary>The cove base round every dry deck of the halls; returns its length (m). G5: 'feet' gets each cove path's segments
+    /// (x, z, x, z on the walls' faces, at the deck's height in the list's order: Joints keeps the field joints clear of them) and
+    /// 'perim' the perimeter (toe) and inside-corner joints' lengths (m).</summary>
+    public static float Coves(Scan s, IList<Bounds> halls, List<Vector4> feet = null, float[] perim = null)
     {
         var kit = s.Kit;
         var coveMat = FrontRoomsPoolTile.Get("Cove");
@@ -407,17 +447,24 @@ public static class FrontRoomsStructurePoolFinish
                     if (cx < hall.min.x - 1f || cx > hall.max.x + 1f || cz < hall.min.z - 1f || cz > hall.max.z + 1f) continue;
                     Vector3 p0, p1;
                     if (!Slice(w, y, out p0, out p1)) continue;
-                    if (s.FaceTop(w, p0, p1) < y + WallMin) continue;
+                    var faceTop = s.FaceTop(w, p0, p1);
+                    if (faceTop < y + WallMin) continue;
                     var nh = new Vector3(w.n.x, 0f, w.n.z).normalized;
                     // orient: the room (the face's normal) on the plumb frame's +x
                     var t = p1 - p0;
                     if (Vector3.Dot(new Vector3(t.z, 0f, -t.x), nh) < 0f) { var sw = p0; p0 = p1; p1 = sw; }
+                    var before = runs.Count;
                     Passing(s, hall, y, p0, p1, nh, runs, seen);
+                    for (var k = before; k < runs.Count; k++) runs[k].top = faceTop;
                 }
             }
         }
         // chain: a run's end on the next run's start (2 mm), then sweep each chain
         var total = 0f;
+        var chains = new List<List<Vector3>>();
+        var chainClosed = new List<bool>();
+        var allFeet = new List<Vector4>();
+        var allTops = new List<Vector4>();
         var byStart = new Dictionary<long, List<int>>();
         var byEnd = new Dictionary<long, List<int>>();
         for (var i = 0; i < runs.Count; i++)
@@ -439,9 +486,12 @@ public static class FrontRoomsStructurePoolFinish
             var path = new List<Vector3> { runs[head].a };
             var cur = head;
             var closed = false;
+            var tops = new List<Vector4>();   // G5: each run's ends with its face top (x, z, y, top)
             for (var guard = 0; guard <= runs.Count; guard++)
             {
                 runs[cur].used = true;
+                tops.Add(new Vector4(runs[cur].a.x, runs[cur].a.z, runs[cur].a.y, runs[cur].top));
+                tops.Add(new Vector4(runs[cur].b.x, runs[cur].b.z, runs[cur].b.y, runs[cur].top));
                 path.Add(runs[cur].b);
                 var next = Find(runs, byStart, runs[cur].b, true);
                 if (next < 0)
@@ -471,8 +521,341 @@ public static class FrontRoomsStructurePoolFinish
                 CoveEnd(kit, dense[dense.Count - 1], dense[dense.Count - 1] - dense[dense.Count - 2], coveMat, 1f);
             }
             for (var k = 1; k < dense.Count; k++) total += Vector3.Distance(dense[k - 1], dense[k]);
+            // G5: kept for the perimeter and corner joints, laid once every cove of the district is known
+            chains.Add(simple);
+            chainClosed.Add(closed);
+            foreach (var tp in tops) allTops.Add(tp);
+            for (var k = 1; k < simple.Count; k++) allFeet.Add(new Vector4(simple[k - 1].x, simple[k - 1].z, simple[k].x, simple[k].z));
         }
+        if (feet != null) feet.AddRange(allFeet);
+        var lengths = Perimeter(s, chains, chainClosed, allFeet, allTops);
+        if (perim != null) { perim[0] += lengths.x; perim[1] += lengths.y; }
         return total;
+    }
+
+    // G5: the perimeter joints of every cove of the district (EJ171: round the perimeter of the tile floor) and the joints in the
+    // inside corners of the tiled walls over them (EJ171: every change of plane). A cove chain is its walls' feet as the cove pass
+    // found them: straight runs, the facets of a round arris, and the stubs and back-tracks where runs meet at a corner (each
+    // wall's run carried into the other). So each chain is split where it turns back on itself, each piece offset into the room
+    // to the cove's toe (mitred), and the offset lines kept only where they lie on a dry deck in front of their nearest cove and no
+    // nearer to any cove's wall than the toe (ends found to 1 mm): at an inside corner the two walls' lines then meet at the
+    // corner's own toe point, round a pier they run on round its rounds. An inside corner's vertical joint stands where two kept
+    // lines meet with the room between them. Returns (perimeter m, corner m).
+    static Vector2 Perimeter(Scan s, List<List<Vector3>> chains, List<bool> chainClosed, List<Vector4> feet, List<Vector4> tops)
+    {
+        var kit = s.Kit;
+        var off = CoveToe + ToeJoint * .5f;
+        var index = new FeetIndex(feet);
+        var kept = new List<List<Vector3>>();
+        for (var c = 0; c < chains.Count; c++)
+            foreach (var piece in SplitBack(chains[c], chainClosed[c]))
+            {
+                if (Length(piece.path) < .02f) continue;
+                var pts = Offset(piece.path, off, piece.closed);
+                foreach (var run in Valid(s, pts, index, piece.path[0].y, off))
+                {
+                    var simple = Simplify(run, false);
+                    if (simple.Count >= 2 && Length(simple) >= .03f) kept.Add(simple);
+                }
+            }
+        var toeLen = 0f;
+        foreach (var run in kept)
+        {
+            var bead = new List<Vector3>();
+            foreach (var q in Dense(run, JointStep)) bead.Add(q + Vector3.up * .0006f);
+            Bead(kit, bead, Vector3.up, ToeJoint);
+            toeLen += Length(run);
+        }
+        // inside corners: two kept lines' ends within 8 mm, the room between them (each line's room side faces the other line)
+        var cornerLen = 0f;
+        var done = new List<Vector3>();
+        for (var i = 0; i < kept.Count; i++)
+            for (var ei = 0; ei < 2; ei++)
+            {
+                var ri = kept[i];
+                var pi = ei == 0 ? ri[0] : ri[ri.Count - 1];
+                var ui = Flat(ei == 0 ? ri[1] - ri[0] : ri[ri.Count - 2] - ri[ri.Count - 1]);     // away from the end, along the line
+                var ni = Vector3.Cross(Vector3.up, ei == 0 ? ui : -ui);      // the room side of the line (its chain direction's right)
+                for (var j = i; j < kept.Count; j++)
+                    for (var ej = 0; ej < 2; ej++)
+                    {
+                        if (j == i && ej <= ei) continue;
+                        var rj = kept[j];
+                        var pj = ej == 0 ? rj[0] : rj[rj.Count - 1];
+                        if (Mathf.Abs(pi.y - pj.y) > .01f || Flat2(pi - pj) > .008f) continue;
+                        var uj = Flat(ej == 0 ? rj[1] - rj[0] : rj[rj.Count - 2] - rj[rj.Count - 1]);
+                        var nj = Vector3.Cross(Vector3.up, ej == 0 ? uj : -uj);
+                        var cosA = Vector3.Dot(ui, uj);
+                        if (cosA > Mathf.Cos(30f * Mathf.Deg2Rad) || cosA < Mathf.Cos(150f * Mathf.Deg2Rad)) continue;
+                        if (Vector3.Dot(ni, uj) <= 0f || Vector3.Dot(nj, ui) <= 0f) continue;
+                        var at = (pi + pj) * .5f;
+                        var wall = at - (ni + nj) * (off / Mathf.Max(.2f, 1f + Vector3.Dot(ni, nj)));
+                        wall.y = at.y;
+                        var seen = false;
+                        foreach (var d0 in done) if (Flat2(d0 - wall) < .02f && Mathf.Abs(d0.y - wall.y) < .01f) seen = true;
+                        if (seen) continue;
+                        done.Add(wall);
+                        cornerLen += CornerJointAt(kit, wall, (ni + nj).normalized, Mathf.Acos(Mathf.Clamp(cosA, -1f, 1f)), tops);
+                    }
+            }
+        // ... and where one kept line turns into the room (a chain carried round an inside corner without a back-track has no end
+        // there): the same test on the two segments either side of the vertex
+        foreach (var run in kept)
+            for (var k = 1; k + 1 < run.Count; k++)
+            {
+                var d0 = Flat(run[k] - run[k - 1]);
+                var d1 = Flat(run[k + 1] - run[k]);
+                if (d0.sqrMagnitude < .5f || d1.sqrMagnitude < .5f) continue;
+                var cosA = Vector3.Dot(-d0, d1);
+                if (cosA > Mathf.Cos(30f * Mathf.Deg2Rad) || cosA < Mathf.Cos(150f * Mathf.Deg2Rad)) continue;
+                var n0 = Vector3.Cross(Vector3.up, d0);
+                var n1 = Vector3.Cross(Vector3.up, d1);
+                if (Vector3.Dot(n0, d1) <= 0f || Vector3.Dot(n1, -d0) <= 0f) continue;
+                var at = run[k];
+                var wall = at - (n0 + n1) * (off / Mathf.Max(.2f, 1f + Vector3.Dot(n0, n1)));
+                wall.y = at.y;
+                var seen = false;
+                foreach (var d in done) if (Flat2(d - wall) < .02f && Mathf.Abs(d.y - wall.y) < .01f) seen = true;
+                if (seen) continue;
+                done.Add(wall);
+                cornerLen += CornerJointAt(kit, wall, (n0 + n1).normalized, Mathf.Acos(Mathf.Clamp(cosA, -1f, 1f)), tops);
+            }
+        return new Vector2(toeLen, cornerLen);
+    }
+
+    // G5: the cove walls' foot segments by 1 m cell, for the nearest-wall queries of the joints (a district holds thousands)
+    sealed class FeetIndex
+    {
+        readonly List<Vector4> feet;
+        readonly Dictionary<long, List<int>> grid = new Dictionary<long, List<int>>();
+
+        public FeetIndex(List<Vector4> feet)
+        {
+            this.feet = feet;
+            for (var i = 0; i < feet.Count; i++)
+            {
+                var f = feet[i];
+                int x0 = Mathf.FloorToInt(Mathf.Min(f.x, f.z)), x1 = Mathf.FloorToInt(Mathf.Max(f.x, f.z));
+                int z0 = Mathf.FloorToInt(Mathf.Min(f.y, f.w)), z1 = Mathf.FloorToInt(Mathf.Max(f.y, f.w));
+                for (var x = x0; x <= x1; x++)
+                    for (var z = z0; z <= z1; z++)
+                    {
+                        var k = ((long)(x + 100000) << 32) | (uint)(z + 100000);
+                        if (!grid.TryGetValue(k, out var l)) grid[k] = l = new List<int>();
+                        l.Add(i);
+                    }
+            }
+        }
+
+        /// <summary>The distance to the nearest foot segment within the point's cell and its neighbours (1e6 when none) and the side
+        /// the point is on (> 0: the room's, the segment's right).</summary>
+        public void Nearest(Vector2 p, out float best, out float side)
+        {
+            best = 1e6f;
+            side = 1f;
+            int cx = Mathf.FloorToInt(p.x), cz = Mathf.FloorToInt(p.y);
+            for (var x = cx - 1; x <= cx + 1; x++)
+                for (var z = cz - 1; z <= cz + 1; z++)
+                {
+                    if (!grid.TryGetValue(((long)(x + 100000) << 32) | (uint)(z + 100000), out var l)) continue;
+                    foreach (var i in l)
+                    {
+                        var f = feet[i];
+                        var a = new Vector2(f.x, f.y);
+                        var ab = new Vector2(f.z, f.w) - a;
+                        var l2 = ab.sqrMagnitude;
+                        if (l2 < 1e-10f) continue;
+                        var t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / l2);
+                        var c = a + ab * t;
+                        var d = Vector2.Distance(p, c);
+                        // the room is on the run's right: Cross(up, along) = (along.z, 0, -along.x). Two faces in one plane (a
+                        // chain's back-track, two boxes' faces) give coincident segments of opposite sides: the point is on the
+                        // room's side if it is on any of the nearest ones'
+                        var sd = Vector2.Dot(p - c, new Vector2(ab.y, -ab.x));
+                        if (d < best - 1e-4f) { best = d; side = sd; }
+                        else if (d <= best + 1e-4f) { best = Mathf.Min(best, d); side = Mathf.Max(side, sd); }
+                    }
+                }
+        }
+
+        public bool Within(Vector2 p, float d)
+        {
+            float best, side;
+            Nearest(p, out best, out side);
+            return best < d;
+        }
+    }
+
+    sealed class Piece
+    {
+        public List<Vector3> path;
+        public bool closed;
+    }
+
+    // a chain split where it turns back on itself (more than 150 degrees: a stub's return, a run carried past a corner); a closed
+    // chain with no such turn stays closed
+    static List<Piece> SplitBack(List<Vector3> path, bool closed)
+    {
+        var list = new List<Piece>();
+        var cur = new List<Vector3>();
+        var split = false;
+        for (var i = 0; i < path.Count; i++)
+        {
+            if (cur.Count > 0 && Flat2(path[i] - cur[cur.Count - 1]) < 1e-4f) continue;
+            if (cur.Count >= 2)
+            {
+                var d0 = Flat(cur[cur.Count - 1] - cur[cur.Count - 2]);
+                var d1 = Flat(path[i] - cur[cur.Count - 1]);
+                if (d0.sqrMagnitude > 0f && d1.sqrMagnitude > 0f && Vector3.Dot(d0, d1) < Mathf.Cos(150f * Mathf.Deg2Rad))
+                {
+                    list.Add(new Piece { path = cur, closed = false });
+                    cur = new List<Vector3> { cur[cur.Count - 1] };
+                    split = true;
+                }
+            }
+            cur.Add(path[i]);
+        }
+        if (cur.Count >= 2) list.Add(new Piece { path = cur, closed = closed && !split });
+        return list;
+    }
+
+    // the stretches of an offset line that are valid toe: on a dry deck, on the room side of the nearest cove wall and no nearer to
+    // any cove's wall than the toe; sampled every 5 cm, each change of state found to 1 mm
+    static List<List<Vector3>> Valid(Scan s, List<Vector3> line, FeetIndex index, float y, float off)
+    {
+        var runs = new List<List<Vector3>>();
+        var dense = Dense(line, .05f);
+        bool Ok(Vector3 q)
+        {
+            if (!s.DryDeck(q.x, y, q.z)) return false;
+            float best, side;
+            index.Nearest(new Vector2(q.x, q.z), out best, out side);
+            return best >= off - .001f && side > -1e-6f && !s.InsideWall(new Vector3(q.x, y + .03f, q.z));
+        }
+        List<Vector3> cur = null;
+        var prevOk = false;
+        for (var i = 0; i < dense.Count; i++)
+        {
+            var ok = Ok(dense[i]);
+            if (i > 0 && ok != prevOk)
+            {
+                // the crossing between dense[i - 1] and dense[i]
+                Vector3 pass = ok ? dense[i] : dense[i - 1], fail = ok ? dense[i - 1] : dense[i];
+                for (var k = 0; k < 8; k++)
+                {
+                    var mid = (pass + fail) * .5f;
+                    if (Ok(mid)) pass = mid;
+                    else fail = mid;
+                }
+                if (ok) cur = new List<Vector3> { pass };
+                else if (cur != null) { cur.Add(pass); runs.Add(cur); cur = null; }
+            }
+            if (ok)
+            {
+                if (cur == null) cur = new List<Vector3>();
+                cur.Add(dense[i]);
+            }
+            prevOk = ok;
+        }
+        if (cur != null && cur.Count >= 2) runs.Add(cur);
+        return runs;
+    }
+
+    static float Length(List<Vector3> path)
+    {
+        var l = 0f;
+        for (var i = 1; i < path.Count; i++) l += Vector3.Distance(path[i - 1], path[i]);
+        return l;
+    }
+
+    static float Flat2(Vector3 v)
+    {
+        v.y = 0f;
+        return v.magnitude;
+    }
+
+    // a path offset by d to its right (Cross(up, along): into the room), mitred at each joint (an open path's ends square), the
+    // mitre held to 3 d where a joint is sharp
+    static List<Vector3> Offset(List<Vector3> path, float d, bool closed)
+    {
+        var o = new List<Vector3>();
+        var n = path.Count;
+        for (var i = 0; i < n; i++)
+        {
+            Vector3 dPrev = Vector3.zero, dNext = Vector3.zero;
+            if (i > 0) dPrev = Flat(path[i] - path[i - 1]);
+            else if (closed && n > 2) dPrev = Flat(path[n - 1] - path[n - 2]);
+            if (i < n - 1) dNext = Flat(path[i + 1] - path[i]);
+            else if (closed && n > 2) dNext = Flat(path[1] - path[0]);
+            var nPrev = dPrev.sqrMagnitude > 0f ? Vector3.Cross(Vector3.up, dPrev) : Vector3.zero;
+            var nNext = dNext.sqrMagnitude > 0f ? Vector3.Cross(Vector3.up, dNext) : Vector3.zero;
+            Vector3 m;
+            if (nPrev.sqrMagnitude == 0f) m = nNext;
+            else if (nNext.sqrMagnitude == 0f) m = nPrev;
+            else
+            {
+                var sum = nPrev + nNext;
+                if (sum.sqrMagnitude < 1e-6f) m = nNext;
+                else
+                {
+                    var dir = sum.normalized;
+                    var c = Mathf.Max(1f / 3f, Vector3.Dot(dir, nNext));
+                    m = dir / c;
+                }
+            }
+            o.Add(path[i] + m * d);
+        }
+        return o;
+    }
+
+    static Vector3 Flat(Vector3 v)
+    {
+        v.y = 0f;
+        return v.sqrMagnitude > 1e-12f ? v.normalized : Vector3.zero;
+    }
+
+    // G5: the vertical joint in an inside corner at 'wall' (the corner on the deck, 'bis' into the room, 'turn' the angle between the
+    // two walls' toe lines), from the cove's top to the lower face's top round it (the cove pass's run tops within 0.2 m), the 4 mm
+    // bead across the corner with its edges on the two faces. Returns its length (m).
+    static float CornerJointAt(FrontRoomsStructuresKit kit, Vector3 wall, Vector3 bis, float turn, List<Vector4> tops)
+    {
+        var top = float.MaxValue;
+        foreach (var t in tops)
+            if (Mathf.Abs(t.z - wall.y) < .01f && Mathf.Abs(t.x - wall.x) < .2f && Mathf.Abs(t.y - wall.z) < .2f) top = Mathf.Min(top, t.w);
+        if (top == float.MaxValue) return 0f;
+        var y0 = wall.y + CoveToe;
+        var y1 = top - .003f;
+        if (y1 - y0 < .1f) return 0f;
+        // the walls meet at 180 degrees minus the toe lines' angle; the bead's edges touch both faces this far out along the bisector
+        var half = (Mathf.PI - turn) * .5f;
+        var reach = CornerJoint * .5f / Mathf.Max(.2f, Mathf.Tan(half)) + .0005f;
+        var at = wall + bis * reach;
+        var pts = new List<Vector3>();
+        var steps = Mathf.Max(1, Mathf.CeilToInt((y1 - y0) / JointStep));
+        for (var k = 0; k <= steps; k++) pts.Add(new Vector3(at.x, Mathf.Lerp(y0, y1, k / (float)steps), at.z));
+        Bead(kit, pts, bis, CornerJoint);
+        return y1 - y0;
+    }
+
+    static readonly List<Vector3> beadV = new List<Vector3>(), beadN = new List<Vector3>();
+    static readonly List<Vector2> beadUV = new List<Vector2>();
+    static readonly List<int> beadT = new List<int>();
+
+    // G5: a sealant bead of a given width (K1's SealantJoint is 10 mm) on the structures trim sheet's sealant strip, tooled 0.3 mm
+    // concave, along a path laid on finished surfaces ('normalHint' out of them)
+    static void Bead(FrontRoomsStructuresKit kit, List<Vector3> path, Vector3 normalHint, float width)
+    {
+        if (path == null || path.Count < 2) return;
+        var trim = FrontRoomsStructuresAssets.TrimSheet();
+        if (trim == null) { kit.SealantJoint(path, normalHint); return; }
+        var o = FrontRoomsStructureProfiles.SweepOptions.Default;
+        o.vRange = FrontRoomsStructureProfiles.StripV(FrontRoomsStructureProfiles.Strip.Sealant);
+        o.uScale = 1f / FrontRoomsStructureProfiles.TrimMetres;
+        o.u0 = FrontRoomsStructureProfiles.WorldU(W(kit, path[0]), path[1] - path[0]) / FrontRoomsStructureProfiles.TrimMetres;
+        o.creaseDeg = 40f;
+        beadV.Clear(); beadN.Clear(); beadUV.Clear(); beadT.Clear();
+        FrontRoomsStructureProfiles.Sweep(beadV, beadN, beadUV, beadT, path, normalHint, FrontRoomsStructureProfiles.Sealant(width, .0003f), o);
+        if (beadT.Count > 0) kit.Mesh.Append(beadV, beadN, beadUV, beadT, trim, false);
     }
 
     static void Index(Dictionary<long, List<int>> map, long key, int i)
@@ -658,8 +1041,15 @@ public static class FrontRoomsStructurePoolFinish
 
     /// <summary>EJ171 joints on every dry deck of the halls along the cell lines (x = gridX + 3k, z = gridZ + 3k); returns their
     /// length (m).</summary>
-    public static float Joints(Scan s, IList<Bounds> halls, float gridX, float gridZ)
+    public static float Joints(Scan s, IList<Bounds> halls, float gridX, float gridZ, List<Vector4> feet = null)
     {
+        // G5: a field joint ends against the cove's toe joint (its outer edge), not under the cove
+        var clear = CoveToe + ToeJoint;
+        var index = feet != null ? new FeetIndex(feet) : null;
+        bool Clear(float x, float z)
+        {
+            return index == null || !index.Within(new Vector2(x, z), clear);
+        }
         var kit = s.Kit;
         var total = 0f;
         if (halls == null) return 0f;
@@ -681,17 +1071,36 @@ public static class FrontRoomsStructurePoolFinish
                         var line = ((long)axis << 58) ^ ((long)Mathf.RoundToInt(at * 100f) << 38) ^ ((long)Mathf.RoundToInt(y * 1000f) << 20);
                         var steps = Mathf.CeilToInt((b1 - b0) / .05f);
                         var from = float.NaN;
+                        // G5: the deck and the cove's clearance at a point of the line, and a crossing found to 1 mm
+                        bool OkAt(float bb)
+                        {
+                            var xx = axis == 0 ? at : bb;
+                            var zz = axis == 0 ? bb : at;
+                            return s.DryDeck(xx, y, zz) && Clear(xx, zz);
+                        }
+                        float Cross(float pass, float fail)
+                        {
+                            for (var k = 0; k < 6; k++)
+                            {
+                                var mid = (pass + fail) * .5f;
+                                if (OkAt(mid)) pass = mid;
+                                else fail = mid;
+                            }
+                            return pass;
+                        }
+                        var prevB = b0;
                         for (var i = 0; i <= steps; i++)
                         {
                             var b = Mathf.Min(b1, b0 + i * .05f);
                             var x = axis == 0 ? at : b;
                             var z = axis == 0 ? b : at;
                             // a sample another hall drew already (halls that overlap: C9 in the island room) is not drawn twice
-                            var ok = s.DryDeck(x, y, z) && !drawn.Contains(line ^ Mathf.RoundToInt(b * 20f));
-                            if (ok && float.IsNaN(from)) from = b;
+                            var seenHere = drawn.Contains(line ^ Mathf.RoundToInt(b * 20f));
+                            var ok = OkAt(b) && !seenHere;
+                            if (ok && float.IsNaN(from)) from = i > 0 && !seenHere && !OkAt(prevB) && !drawn.Contains(line ^ Mathf.RoundToInt(prevB * 20f)) ? Cross(b, prevB) : b;
                             if ((!ok || i == steps) && !float.IsNaN(from))
                             {
-                                var to = ok ? b : b - .05f;
+                                var to = ok ? b : (!seenHere ? Cross(prevB, b) : b - .05f);
                                 if (to - from > .3f)
                                 {
                                     var pa = axis == 0 ? new Vector3(at, y + .0006f, from) : new Vector3(from, y + .0006f, at);
@@ -702,6 +1111,7 @@ public static class FrontRoomsStructurePoolFinish
                                 }
                                 from = float.NaN;
                             }
+                            prevB = b;
                         }
                     }
                 }

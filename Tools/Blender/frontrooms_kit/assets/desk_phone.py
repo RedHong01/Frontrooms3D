@@ -46,6 +46,12 @@ import _deskgear as dg
 
 NAME = "Kit_DeskPhone"
 LOD1 = 0.33                # any number: the LOD1 is authored (see build), not decimated
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the authored LOD1 (290 tris) changed the handset and keypad from 2.1 m at
+# lodBias 1. LOD0 (966 tris) holds to 3.5 % of the screen height, the authored level after that, and the cull moves
+# from 3 % to 1 % (it took a phone away at 6.9 m). d(h) = 0.325 / (2 h tan 38).
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD0 to 9 m (was 5.94: its authored LOD1 still moved 13 px at 11.9 m on Ultra in the Office walk); Kit_DeskPhone_Corded takes the same (base.LOD_MOVE)
+LOD_LEVELS = {1: "old1"}
+LOD_MOVE = (9.0, 20.8)
 
 BEIGE = "Prop_PlasticBeige"
 GREY = "Prop_PlasticGrey"

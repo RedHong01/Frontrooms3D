@@ -20,6 +20,8 @@ import kitlib
 import door_stair_common as sc
 
 NAME = "Kit_DoorLeaf_Stair"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 and LOD2 rebuilt (the hinge knuckles stay)
+LOD_LEVELS = {1: "q", 2: "q"}
 LOD_DISTANCES = (5.0, 15.0, None)
 SMOOTH_ANGLE = 35.0
 

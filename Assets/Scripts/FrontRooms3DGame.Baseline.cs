@@ -39,7 +39,7 @@ public sealed partial class FrontRooms3DGame
             {
                 var face = map.CrossingPoint(here, next) - playerRoot.position;
                 face.y = 0f;
-                yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg, 300f * dt);
+                yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg, autoTurnRate * dt);
                 return false;
             }
         }
@@ -59,7 +59,7 @@ public sealed partial class FrontRooms3DGame
         var to = point - playerRoot.position;
         to.y = 0f;
         var desiredYaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
-        yaw = Mathf.MoveTowardsAngle(yaw, desiredYaw, 300f * dt);
+        yaw = Mathf.MoveTowardsAngle(yaw, desiredYaw, autoTurnRate * dt);
         pitch = Mathf.MoveTowards(pitch, 0f, 60f * dt);
         var forward = Mathf.Abs(Mathf.DeltaAngle(yaw, desiredYaw)) < 45f ? 1f : .15f;
         if (arrive) forward = Mathf.Min(forward, to.magnitude / Mathf.Max(Walk * dt, 1e-4f));
@@ -1484,7 +1484,7 @@ public sealed partial class FrontRooms3DGame
         var to = point - playerRoot.position;
         to.y = 0f;
         var desired = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
-        yaw = Mathf.MoveTowardsAngle(yaw, desired, 300f * dt);
+        yaw = Mathf.MoveTowardsAngle(yaw, desired, autoTurnRate * dt);
         pitch = Mathf.MoveTowards(pitch, pitchTo, 60f * dt);
         return Mathf.Abs(Mathf.DeltaAngle(yaw, desired)) < 1f && Mathf.Abs(pitch - pitchTo) < 1f;
     }
@@ -2220,7 +2220,7 @@ public sealed partial class FrontRooms3DGame
         var eye = rig != null ? rig.BaseEye.position : cam.transform.position;
         var to = autoFollowKey.position - eye;
         var flat = new Vector2(to.x, to.z).magnitude;
-        yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, 300f * dt);
+        yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, autoTurnRate * dt);
         pitch = Mathf.MoveTowards(pitch, Mathf.Atan2(-to.y, Mathf.Max(flat, .01f)) * Mathf.Rad2Deg, 120f * dt);
         if (autoFollowTake == 2)
         {

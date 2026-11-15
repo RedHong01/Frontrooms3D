@@ -33,6 +33,8 @@ import sys
 import interact_door_common as dc
 
 NAME = "Kit_DoorCloser_Shoe"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 and LOD2 rebuilt (922 tris: the shoe at every level)
+LOD_LEVELS = {1: "q", 2: "q"}
 LOD1_RATIO = 0.4
 LOD1 = LOD1_RATIO  # fix pass 2026-10-08 (critic H4): FrontRoomsKitImporter honours the sidecar distances since 663e858, so LOD1 = LOD0->LOD1 at d01 and a cull at dcull
 LOD2_RATIO = 0.08

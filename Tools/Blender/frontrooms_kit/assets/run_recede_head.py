@@ -26,6 +26,9 @@ import _run_recede_common as R
 import _run_restack_common as RS
 
 NAME = "Kit_RunRecede_Head"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 rebuilt; LOD2 rebuilt.
+LOD_LEVELS = {1: "q", 2: "q"}
 SMOOTH_ANGLE = 35.0
 BUDGET = (4600, 1900, 360)
 

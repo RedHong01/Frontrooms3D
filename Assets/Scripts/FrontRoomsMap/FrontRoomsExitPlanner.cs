@@ -98,7 +98,10 @@ namespace FrontRooms.Map
         public bool standard;
         /// <summary>The start row leads into the maze (true for a standard seed and for the "only leads on" fallback).</summary>
         public bool leadsOn;
-        /// <summary>G1 on floors 2+: the placard fits at P1 west beside the north door (StairDoorPlacardWest). False: a fallback.</summary>
+        /// <summary>
+        /// G1 on floors 2+: the placard fits at P1 west beside the north door (StairDoorPlacardWest); after a walkable stair, east
+        /// of N' beside the far door (FarDoorPlacardEast). The name stays from C22. False: a fallback.
+        /// </summary>
         public bool placardWest;
     }
 
@@ -237,6 +240,47 @@ namespace FrontRooms.Map
         public static ExitPlan ChooseStairExit(FrontRoomsMapCache cache, CellRect startArea, GridCoord startDoor, int floorSeed, int bandMin, int bandMax) =>
             Choose(cache, startArea, startDoor, floorSeed, bandMin, bandMax, true);
 
+        /// <summary>
+        /// D (MAP_GENERATION.md "Lost-player help"): ChooseExit for a re-plan round a lost player. <paramref name="startDoor"/> is the
+        /// player's cell (the ask's from), the bands the floor's, then 10-30, 6-40 and 6-ask.bandTop, never through glass; a candidate
+        /// passes the ask too (ReplanAsk.ExitFits: the cone, every chunk of its piece free); the pick is the least sector distance,
+        /// then today's nearest-to-the-band rule, then dead ends, then the ask's hash. A null ask is ChooseExit.
+        /// </summary>
+        public static ExitPlan ChooseExit(FrontRoomsMapCache cache, CellRect startArea, GridCoord startDoor, int floorSeed, int bandMin, int bandMax, ReplanAsk ask) =>
+            ask == null ? Choose(cache, startArea, startDoor, floorSeed, bandMin, bandMax, false) : ChooseReplan(cache, startArea, startDoor, floorSeed, bandMin, bandMax, false, ask);
+
+        /// <summary>ChooseStairExit for a re-plan (ChooseExit's ask rules on the pair). A null ask is ChooseStairExit.</summary>
+        public static ExitPlan ChooseStairExit(FrontRoomsMapCache cache, CellRect startArea, GridCoord startDoor, int floorSeed, int bandMin, int bandMax, ReplanAsk ask) =>
+            ask == null ? Choose(cache, startArea, startDoor, floorSeed, bandMin, bandMax, true) : ChooseReplan(cache, startArea, startDoor, floorSeed, bandMin, bandMax, true, ask);
+
+        // The re-plan's bands, in order, on foot only (never through glass): the floor's, 10-30, 6-40, 6-bandTop; a band that adds
+        // nothing to the one before is skipped.
+        static ExitPlan ChooseReplan(FrontRoomsMapCache cache, CellRect startArea, GridCoord startDoor, int floorSeed, int bandMin, int bandMax, bool stair, ReplanAsk ask)
+        {
+            var plan = new ExitPlan { stair = stair };
+            if (cache == null || InArea(startArea, startDoor)) return plan;
+            bandMin = Math.Max(1, bandMin);
+            bandMax = Math.Max(bandMin, bandMax);
+            var los = new[] { bandMin, Math.Min(bandMin, WideBandMin), Math.Min(bandMin, WidestBandMin), Math.Min(bandMin, WidestBandMin) };
+            var his = new[] { bandMax, Math.Max(bandMax, WideBandMax), Math.Max(bandMax, WidestBandMax), Math.Max(bandMax, Math.Max(WidestBandMax, ask.bandTop)) };
+            var lost = 0;
+            for (var w = 0; w < los.Length; w++)
+            {
+                if (w > 0 && los[w] == los[w - 1] && his[w] == his[w - 1]) continue;
+                if (!TryBand(cache, startArea, startDoor, floorSeed, los[w], his[w], bandMin, bandMax, false, stair, ref plan, out var bandLost, ask))
+                {
+                    lost += bandLost;
+                    continue;
+                }
+                plan.widened = w > 0;
+                plan.throughGlass = false;
+                plan.lostToFrontRules = lost;
+                plan.corridor = CorridorPastDoor(cache, startArea, plan.exitCell);
+                return plan;
+            }
+            return plan;
+        }
+
         static ExitPlan Choose(FrontRoomsMapCache cache, CellRect startArea, GridCoord startDoor, int floorSeed, int bandMin, int bandMax, bool stair)
         {
             var plan = new ExitPlan { stair = stair };
@@ -333,7 +377,7 @@ namespace FrontRooms.Map
             distance < askedMin ? askedMin - distance : distance > askedMax ? distance - askedMax : 0;
 
         static bool TryBand(FrontRoomsMapCache cache, CellRect area, GridCoord door, int floorSeed, int lo, int hi, int askedMin, int askedMax, bool glass, bool stair, ref ExitPlan plan,
-            out int lostToFrontRules)
+            out int lostToFrontRules, ReplanAsk ask = null)
         {
             // Every N lies at most hi - 1 steps out (removing X never shortens a walk), so the walk stops there.
             var dist = WalkDistances(cache, area, door, default(GridCoord), false, hi - 1, glass);
@@ -344,6 +388,8 @@ namespace FrontRooms.Map
                 var front = pair.Key;
                 var exit = new GridCoord(front.x, front.y + 1);
                 if (stair ? !StairCellsFit(cache, area, exit) : !ExitCellFits(cache, area, exit)) continue;
+                // D: the re-plan's cone and gone chunks, before the walks round X (null: today's).
+                if (ask != null && !ask.ExitFits(exit, stair)) continue;
                 // The walk to N without X. If X is no nearer the door than N, no shortest walk to N passes
                 // through X, so the plain distance stands; otherwise walk again round X.
                 var steps = pair.Value;
@@ -378,6 +424,13 @@ namespace FrontRooms.Map
             plan.rejectedSightline = sightline;
             plan.rejectedShiftOnly = shiftOnly;
             found.Sort((a, b) => a.exit.x != b.exit.x ? a.exit.x.CompareTo(b.exit.x) : a.exit.y.CompareTo(b.exit.y));
+            // D: the least sector distance first (as near the seeded direction as the band allows), then today's rules.
+            if (ask != null)
+            {
+                var least = int.MaxValue;
+                foreach (var c in found) least = Math.Min(least, ask.SectorDistance(c.exit));
+                found = found.FindAll(c => ask.SectorDistance(c.exit) == least);
+            }
             var deadEnds = 0;
             foreach (var c in found) if (c.deadEnd) deadEnds++;
             // Nearest first (C23 round 2): only the candidates whose walk lies fewest cells outside the band asked
@@ -388,7 +441,7 @@ namespace FrontRooms.Map
             var nearestDeadEnds = 0;
             foreach (var c in nearest) if (c.deadEnd) nearestDeadEnds++;
             var pool = nearestDeadEnds > 0 ? nearest.FindAll(c => c.deadEnd) : nearest;
-            var pick = pool[(int)(MapHash.Hash(floorSeed, 0, 0, SaltExitPick) % (uint)pool.Count)];
+            var pick = ask == null ? pool[(int)(MapHash.Hash(floorSeed, 0, 0, SaltExitPick) % (uint)pool.Count)] : PickReplan(pool, ask);
             plan.found = true;
             plan.exitCell = pick.exit;
             plan.frontCell = FrontOf(pick.exit);
@@ -402,6 +455,21 @@ namespace FrontRooms.Map
             plan.nearest = nearest.Count;
             plan.nearestDeadEnds = nearestDeadEnds;
             return true;
+        }
+
+        // D: the ask's pick among the pool (the least hash of the count and the cell; ties by the pool's order, which is sorted).
+        static Candidate PickReplan(List<Candidate> pool, ReplanAsk ask)
+        {
+            var best = pool[0];
+            var bestHash = ask.Pick(best.exit, 0);
+            for (var i = 1; i < pool.Count; i++)
+            {
+                var h = ask.Pick(pool[i].exit, 0);
+                if (h >= bestHash) continue;
+                best = pool[i];
+                bestHash = h;
+            }
+            return best;
         }
 
         /// <summary>
@@ -786,7 +854,7 @@ namespace FrontRooms.Map
         /// the same fallbacks as SeedFor, with the tests turned round: N' is Standard-height Level 0 (StartRowStandard), the
         /// edge from N' to N' + (0, -1) is neither wall nor glass and the walk from there leads into the maze without coming
         /// back into N' or X1-X2 (StairRowLeadsOn, glass blocks it); no zone key or key site lies in X1 or X2 (a reserved
-        /// cell's key is never spawned; StairKeyInArea); preferred, the placard wall beside the door (FarDoorPlacardWest).
+        /// cell's key is never spawned; StairKeyInArea); preferred, the placard wall beside the door, east of N' (FarDoorPlacardEast).
         /// </summary>
         public static FloorSeedPlan SeedForStair(int runSeed, int floor, GridCoord exitCell, Func<int, FrontRoomsMapCache> cacheForSeed, out FrontRoomsMapCache cache)
         {
@@ -805,7 +873,7 @@ namespace FrontRooms.Map
                 if (!standard && (fallback != null || standardOnly != null)) continue;
                 if (!StairRowLeadsOn(probe, door, area, true)) continue;
                 if (StairKeyInArea(probe, area)) continue;
-                var placard = standard && FarDoorPlacardWest(probe, door);
+                var placard = standard && FarDoorPlacardEast(probe, door);
                 var plan = new FloorSeedPlan { seed = seed, tries = k + 1, standard = standard, leadsOn = true, placardWest = placard };
                 if (placard)
                 {
@@ -861,14 +929,16 @@ namespace FrontRooms.Map
         }
 
         /// <summary>
-        /// G1 for the walkable stair's start door (the door turned round, facing -z): N''s west edge is Open, and the cell
-        /// west of N' has a wall on its north edge, the stair's own wall line, for the B1+ sheet to hang on beside the far
-        /// door on the maze side (the mirror of StairDoorPlacardWest). The mount itself is the visual line's.
+        /// G1 for the walkable stair's start door (the door turned round, facing -z; the reader in N' faces +z): N''s east edge
+        /// is Open, and the cell east of N' has a wall on its north edge, the stair's own wall line, for the B1+ sheet to hang on
+        /// beside the far door on the maze side. East, not west (the visual line, 11-11): the BS6 sheet is drawn heads-up for a
+        /// reader facing the stairwell door, with YOU ARE HERE just right of the door, so this is floor 1's rule turned 180
+        /// degrees (C22's reader faces -z, so its west is on the reader's right). The mount itself is the visual line's.
         /// </summary>
-        public static bool FarDoorPlacardWest(FrontRoomsMapCache cache, GridCoord door)
+        public static bool FarDoorPlacardEast(FrontRoomsMapCache cache, GridCoord door)
         {
-            var west = new GridCoord(door.x - 1, door.y);
-            return StartDoorWestOpen(cache, door) && cache.Edge(west, new GridCoord(west.x, west.y + 1)) == EdgeKind.Wall;
+            var east = new GridCoord(door.x + 1, door.y);
+            return cache.Edge(door, east) == EdgeKind.Open && cache.Edge(east, new GridCoord(east.x, east.y + 1)) == EdgeKind.Wall;
         }
 
         /// <summary>A cache for one seed of these generation numbers, generating at <paramref name="tier"/>.</summary>

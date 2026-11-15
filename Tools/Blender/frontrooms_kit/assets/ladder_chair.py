@@ -62,6 +62,9 @@ from mathutils import Vector
 import _seating_grain as grain
 
 NAME = "Kit_LadderChair"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD0 to the map camera's 46 m far plane, no cull (in the game its LOD1 moved 149-419 px at 6.2 m, a Level 0 hotel pile; a rebuilt LOD1 is LOD0: 1778 tris)
+LOD_LEVELS = {1: "keep"}
+LOD_MOVE = (46.0, 0.0)
 LOD1 = 0.388          # ~690 of 1,778: §5.3 LOD1 budget 700
 SMOOTH_ANGLE = 50.0
 

@@ -38,6 +38,12 @@ import bmesh
 from _workstation_lod import sharp_lod1
 
 NAME = "Kit_OfficeDesk"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the decimated LOD1 relit the desk top at the switch (the map's Office walk at
+# lodBias 1: 44-121 px a desk at 9.7 m). LOD1 rebuilt from this module's own parts at its switch quality (kitlod.py);
+# distances as before.
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD0 to the map camera's 46 m far plane (the rebuilt LOD1 saved 104 tris and still moved 66 px in the game at 9.8 m)
+LOD_LEVELS = {1: "q"}
+LOD_MOVE = (46.0, 48.8)
 LOD1 = 0.41
 
 LAM = "Prop_LaminateBeige"

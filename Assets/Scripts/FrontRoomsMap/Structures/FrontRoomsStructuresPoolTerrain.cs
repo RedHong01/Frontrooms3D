@@ -34,6 +34,8 @@ public sealed class FrontRoomsStructuresPoolTerrain : FrontRoomsStructuresDistri
     static readonly Color SpotLens = new Color(8.6f, 9.3f, 9.6f), SoffitLens = new Color(7.4f, 8.0f, 8.3f), CornerLens = new Color(6.2f, 6.7f, 6.9f);
     static readonly Color OculusDiffuser = new Color(2.4f, 2.55f, 2.65f);
     static readonly Vector3 DomeProbeCentre = new Vector3(3f, 1.5f, 42f);
+    // LW4 (NEW): the dome probe's eye 2.1 m over the water, under the gallery, 1.5 m off the oculus axis (was on the parapet's corner)
+    static readonly Vector3 DomeProbeNew = new Vector3(1.5f, .3f, 42f);
     static readonly Vector2 Oculus = new Vector2(1.5f, 43.5f);
     bool domeB, domeReady, domeShaded;
     readonly List<Light> domeA = new List<Light>(), domeLampsB = new List<Light>();
@@ -124,6 +126,9 @@ public sealed class FrontRoomsStructuresPoolTerrain : FrontRoomsStructuresDistri
                 .Mark(new Vector3(4.8f, 0f, 24f), Vector3.forward).Mark(new Vector3(-3f, 0f, 32f), Vector3.right)
                 .Build());
             kit.Finish();
+            // LW8 (research/light_design/10_research.md; Red 11-06 "全部按推荐"): the dry decks' wet map for 游戏视觉's Surface
+            // (FrontRoomsStructuresDeckWet: drains' puddles, the edge's standing damp, the walker's splashes); NEW only, render only
+            kit.Safe("deck wet", () => FrontRoomsStructuresDeckWet.Build(kit));
         }
         kit.Safe("signs", BuildSigns);
 
@@ -143,31 +148,42 @@ public sealed class FrontRoomsStructuresPoolTerrain : FrontRoomsStructuresDistri
         kit.Stop("瓷砖块群顶上", new Vector3(-9f, 2.4f, 15f), new Vector3(-15f, .6f, 6f));
         kit.Stop("检修地板水池", new Vector3(7.4f, 0f, .4f), new Vector3(13f, -.6f, 0f));
 
-        foreach (var b in new[]
-        {
-            new Bounds(new Vector3(6f, Tall * .5f, 13.5f), new Vector3(12f, Tall, 15f)),
-            new Bounds(new Vector3(1.5f, Tall * .5f, 28.5f), new Vector3(15f, Tall, 15f)),
-            new Bounds(new Vector3(15f, 1.5f, 33f), new Vector3(12f, 8.4f, 18f)),
-            new Bounds(new Vector3(3f, 1.5f, 42f), new Vector3(12f, 7.8f, 12f)),
-            new Bounds(new Vector3(-9f, Tall * .5f, 12f), new Vector3(18f, Tall, 18f)),
-        })
-        {
-            try { host.Look.Probe(Root, new Bounds(Site + b.center, b.size), 512); }
-            catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP6 probe", "SP6 probe: " + e.Message); }
-        }
-        // K2 (NEW, FR-1): a probe where the walker goes and none covers: the corridor, C8, the grotto, and C9 inside the island
-        // room's box (the halls' importance: a higher one took over every big renderer touching it, the grotto's the dome hall's)
-        if (kit.New)
+        if (!kit.New)
             foreach (var b in new[]
             {
-                new Bounds(new Vector3(4.5f, Std * .5f, 1.5f), new Vector3(3f, Std, 9f)),
-                new Bounds(new Vector3(10.5f, .8f, 0f), new Vector3(9f, 4.2f, 6f)),
-                new Bounds(new Vector3(0f, -1.7f, 54.15f), new Vector3(3f, 2.6f, 12.3f)),
-                new Bounds(new Vector3(4.5f, Std * .5f, 33f), new Vector3(3f, Std, 6f)),
+                new Bounds(new Vector3(6f, Tall * .5f, 13.5f), new Vector3(12f, Tall, 15f)),
+                new Bounds(new Vector3(1.5f, Tall * .5f, 28.5f), new Vector3(15f, Tall, 15f)),
+                new Bounds(new Vector3(15f, 1.5f, 33f), new Vector3(12f, 8.4f, 18f)),
+                new Bounds(new Vector3(3f, 1.5f, 42f), new Vector3(12f, 7.8f, 12f)),
+                new Bounds(new Vector3(-9f, Tall * .5f, 12f), new Vector3(18f, Tall, 18f)),
             })
             {
-                try { host.Look.Probe(Root, new Bounds(Site + b.center, b.size), 256); }
-                catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP6 probe K2", "SP6 probe (K2): " + e.Message); }
+                try { host.Look.Probe(Root, new Bounds(Site + b.center, b.size), 512); }
+                catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP6 probe", "SP6 probe: " + e.Message); }
+            }
+        // NEW (K2 FR-1, refitted for LW4 on W/level_space/drafts/lw4/probe_audit.md section 3, SP6): each box on its room's faces
+        // (ceiling soffit + 0.02, floor 0.05 under the water or deck), the eye moved off the dome gallery's parapet corner and
+        // block C's parapet, and off the grotto's water; the BeachHall terrace aisle (behind the arcade, which the hall's eye
+        // cannot see) and C9 nested in the halls. All at importance 2: while each renderer takes one probe (today), a nested 3
+        // takes over every big renderer touching it (K2's finding); with blending on (the flip) the A/B decides whether nested
+        // boxes go to 3. TODAY keeps its five boxes above
+        if (kit.New)
+            foreach (var (b, res, eye, imp) in new (Bounds, int, Vector3?, int)[]
+            {
+                (new Bounds(new Vector3(6f, 2.67f, 13.5f), new Vector3(12f, 5.5f, 15f)), 512, null, 2),              // BeachHall
+                (new Bounds(new Vector3(1.5f, 3.285f, 15f), new Vector3(3f, 4.27f, 12f)), 128, null, 2),            // its terrace aisle
+                (new Bounds(new Vector3(1.5f, 2.67f, 28.5f), new Vector3(15f, 5.5f, 15f)), 512, null, 2),           // IslandChannel
+                (new Bounds(new Vector3(15f, 1.77f, 33f), new Vector3(12f, 7.3f, 18f)), 512, null, 2),              // WeirTerraces
+                (new Bounds(new Vector3(3f, 1.94f, 42f), new Vector3(12f, 7.64f, 12f)), 512, DomeProbeNew, 2),       // DomeGallery
+                (new Bounds(new Vector3(-9f, 2.67f, 12f), new Vector3(18f, 5.5f, 18f)), 512, new Vector3(-9f, 2.7f, 10.5f), 2), // Casbah
+                (new Bounds(new Vector3(4.5f, 1.435f, 1.5f), new Vector3(3f, 2.97f, 9f)), 256, null, 2),            // corridor
+                (new Bounds(new Vector3(10.5f, 1.135f, 0f), new Vector3(9f, 3.57f, 6f)), 256, null, 2),             // C8
+                (new Bounds(new Vector3(0f, -1.85f, 53.635f), new Vector3(3.06f, 2.4f, 11.57f)), 256, new Vector3(0f, -1.38f, 54f), 2), // grotto
+                (new Bounds(new Vector3(4.5f, 1.435f, 32.85f), new Vector3(2.7f, 2.97f, 5.7f)), 256, null, 2),      // C9
+            })
+            {
+                try { host.Look.Probe(Root, new Bounds(Site + b.center, b.size), res, eye.HasValue ? Site + eye.Value : (Vector3?)null, .02f, imp); }
+                catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP6 probe NEW", "SP6 probe (NEW): " + e.Message); }
             }
         kit.Safe("pool zone look", BuildZoneLook);
         // K2: after the shell's colliders and the pool rooms (a bounce binds to a box of its own room), before the dome hall's
@@ -602,9 +618,9 @@ public sealed class FrontRoomsStructuresPoolTerrain : FrontRoomsStructuresDistri
         Niche(new Vector3(4.5f, -2.4f, 47.85f), Vector3.back);
         // SP6-F7: the B2 is the Relay's way and lit as a way (rule 12): step lights in the west wall every third riser (as the
         // B4-M) and a low wall light over its landing.
-        // (K2, NEW: the B2's step and landing lights at half: the ladder of lit treads and dark nosings read 4.0 flashes a second in
-        // a turn on the deck at walking pace (LW0's check, flash_check.py); at half 3.0, the limit)
-        var b2 = kit.New ? .5f : 1f;
+        // (K2 had them at half in NEW for WCAG's 10-degree window (4.0 flashes a second turning on the deck). Under the project's
+        // whole-screen rule (Red 2026-11-12 09:54:12, flash_check.py) full reads 0.0 (游戏视觉, 80_stairwell §6.22): full again.)
+        var b2 = 1f;
         for (var f = 0; f < 2; f++)
             for (var k = 2; k <= 8; k += 3)
             {
@@ -794,7 +810,7 @@ public sealed class FrontRoomsStructuresPoolTerrain : FrontRoomsStructuresDistri
         }
         if (domeShades.Count < 1 || domeShades.Count > (kit.New ? 2 : 1)) FrontRoomsPoolMaterials.LogOnce("SP6 dome vault", "SP6 dome hall light B: " + domeShades.Count + " vault renderers found (" + (kit.New ? "1-2" : "1") + " expected).");
         foreach (var p in Root.GetComponentsInChildren<ReflectionProbe>(true))
-            if (p != null && (p.transform.position - (Site + DomeProbeCentre)).sqrMagnitude < .01f) domeProbe = p;
+            if (p != null && (p.transform.position - (Site + (kit.New ? DomeProbeNew : DomeProbeCentre))).sqrMagnitude < .01f) domeProbe = p;
 
         // B's lamps. Their GameObjects stay active (the water preview gathers a room's lights from active ones); the budget
         // switches each light by its scale. Order: the boxes' places (south, west), the soffit, under the gallery (east,

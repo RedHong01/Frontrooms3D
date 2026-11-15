@@ -62,6 +62,32 @@ public sealed class FrontRoomsStructuresRun : FrontRoomsStructuresDistrict
         return -3f;
     }
 
+    /// <summary>LW4 (NEW; W/level_space/drafts/lw4/probe_audit.md section 4, SP5): SP5 had no probe, so its waxed lanes
+    /// (RunB_FloorWax, RunB_FloorLane) and the dock's galvanised edge reflected the zone cube. The spine in nine 3 m boxes,
+    /// axis-aligned (a pitched box needs Surface's probe-rotation keyword): each from 0.05 under its lowest floor to 0.02 over
+    /// its highest soffit, so the 1:8 soffit and its strip rows sit within about 0.19 m of a face; walls on the centre lines
+    /// (x +-1.5). The dock on its faces (bay -4.2 to the lid 1.2, walls -1.5 / 7.5, z 27-39), its eye over the bay floor
+    /// rather than over the platform's edge and chain guard. 128 each, the dock 256.</summary>
+    void BuildProbes(FrontRoomsStructures host)
+    {
+        for (var z = 0f; z < 27f - .01f; z += 3f)
+        {
+            float lo = float.MaxValue, hi = float.MinValue;
+            for (var t = 0; t <= 12; t++)
+            {
+                var f = FloorAt(Mathf.Lerp(z + .001f, z + 3f - .001f, t / 12f));
+                lo = Mathf.Min(lo, f);
+                hi = Mathf.Max(hi, f);
+            }
+            var y0 = lo - .05f;
+            var y1 = hi + Clear + .02f;
+            try { host.Look.Probe(Root, new Bounds(Site + new Vector3(0f, (y0 + y1) * .5f, z + 1.5f), new Vector3(3f, y1 - y0, 3f)), 128); }
+            catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP5 probe " + z, "SP5 probe failed: " + e.Message); }
+        }
+        try { host.Look.Probe(Root, new Bounds(Site + new Vector3(3f, -1.515f, 33f), new Vector3(9f, 5.47f, 12f)), 256, Site + new Vector3(3f, -1.4f, 30f)); }
+        catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP5 probe dock", "SP5 probe failed: " + e.Message); }
+    }
+
     // ---------------------------------------------------------------- build
 
     public override void Build(FrontRoomsStructures host)
@@ -92,6 +118,7 @@ public sealed class FrontRoomsStructuresRun : FrontRoomsStructuresDistrict
         kit.Safe("outside", BuildOutside);
         kit.Safe("lamps", BuildLamps);
         kit.Finish();
+        if (kit.New) kit.Safe("probes", () => BuildProbes(host));
         kit.Safe("zone volume", () => FrontRoomsPostStack.EnsureZoneVolume(Root, "Run_B", new Bounds(new Vector3(1.5f, -.6f, 22f), new Vector3(12f, 8f, 46f))));
         kit.Safe("signs", BuildSigns);
         SetTripped(false);
@@ -1190,7 +1217,11 @@ public sealed class FrontRoomsStructuresRun : FrontRoomsStructuresDistrict
         kit.Mesh.Collider(new Vector3(1.5f, (Clear - .02f) * .5f, 1.5f), new Vector3(.05f, Clear - .02f, 3f));
         var rot = Quaternion.Euler(0f, -90f, 0f);   // the kits' front (+Z) to the corridor (-X), their +X along +Z
         foreach (var z in new[] { .105f, 1.375f, 2.895f }) KitAt("Kit_WireCagePartition_Post", new Vector3(1.5f, 0f, z), rot, Vector3.one);
-        KitAt("Kit_WireCagePartition_Door", new Vector3(1.5f, 0f, .74f), rot, Vector3.one);
+        var gate = KitAt("Kit_WireCagePartition_Door", new Vector3(1.5f, 0f, .74f), rot, Vector3.one);
+        // A door that does not open by default (Red 2026-11-12 18:46:29): the padlocked gate, tried (E, the touch USE, the body),
+        // rattles like the keyless basement door (game visual's FrontRoomsLockedDoor: its box 1 mm before the gate's corridor face,
+        // the turn about the kit's hinge anchor, the lock point at its hasp).
+        FrontRoomsLockedDoor.AttachKit(gate, "Kit_WireCagePartition_Door", gate != null ? gate.transform.forward : Vector3.left, null, "cage gate");
         KitAt("Kit_WireCagePartition_Panel1520", new Vector3(1.5f, 0f, 2.135f), rot, Vector3.one);
     }
 

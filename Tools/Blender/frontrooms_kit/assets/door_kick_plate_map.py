@@ -20,6 +20,9 @@ import interact_door_plate_common as pc
 import interact_lock_common as lc
 
 NAME = "Kit_DoorKickPlate_Map"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 as before from 4.9 m (was 2.5: the screws)
+LOD_LEVELS = {1: "keep", 2: "keep"}
+LOD_MOVE = (4.9, 10.0, 50.0)
 VARIANTS = {"Kit_DoorKickPlate_Map_B": {pc.KICK: pc.KICK_B}}
 SMOOTH_ANGLE = 35.0
 W, H = 0.94, 0.254

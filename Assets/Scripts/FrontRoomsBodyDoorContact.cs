@@ -30,7 +30,30 @@ public static class FrontRoomsBodyDoorContact
         public float away;
         // The leaf's act is a body pushing it back to its frame (push-shut, 11-04): its squeeze, or its eased-out swing.
         public bool pushed;
+        // Natural swing (game visual, 2026-11-12): this open is a barge (it keeps more speed to its stop), this shut a slam
+        // (it meets the frame hard). Start clears both; Tick sets them where the verb is chosen.
+        public bool barge, slam;
+        // Natural swing: an open past its contact with the stop, bouncing back onto it. Still moving (the pose and the hinge's
+        // sound follow it), but at rest for the body (AtRest), as the map doors' DoorMotion.Settle. Start clears it.
+        public bool settling;
     }
+
+    /// <summary>
+    /// Natural swing (game visual line, 2026-11-12; Red 18:21:55: the opening "too precise", no rebound at the widest angle;
+    /// research/double_doors/30_build.md "Natural door swing"; the curves are FrontRoomsDoorSwing in Rendering/Doors). An open
+    /// leaves at today's launch speed (2 x span / seconds, so PlannedSeconds still holds: the new curve is ahead of the old
+    /// one until the contact), coasts keeping part of it, meets its stop, knocks back (about 3 deg after a walk, at most 7
+    /// after a barge) and falls back onto it, one bounce; a bounce back onto the body rests there. A pull keeps its clock and latches where it
+    /// did, arriving with speed; a push back to the frame keeps its start speed and latches a little sooner, still moving.
+    /// The bounce is rest for the body (interaction line, 2026-11-12, the map draft's DoorMotion.Settle; doors 20_design.md
+    /// 4.10, one solver): touch-close, push-shut and the pull take a settling leaf as they take one at rest, from where it is.
+    /// False: today's ease-out and smoothstep, exactly.
+    /// </summary>
+    public static bool NaturalSwing = true;
+
+    // At rest for the body: still, or settling on its stop after an open (settling is never set with NaturalSwing false, so
+    // then this is today's !moving).
+    static bool AtRest(Leaf leaf) => !leaf.moving || leaf.settling;
 
     public static Vector3 Direction(Vector3 closedDirection, float angle) => Quaternion.AngleAxis(angle, Vector3.up) * closedDirection;
 
@@ -100,7 +123,7 @@ public static class FrontRoomsBodyDoorContact
         var verb = Verb.None;
 
         // Only a deliberate look at the latch half followed by a backwards step pulls a leaf.
-        if (!leaf.moving && !leaf.following && Mathf.Abs(leaf.angle) >= 3f)
+        if (AtRest(leaf) && !leaf.following && Mathf.Abs(leaf.angle) >= 3f)
         {
             var rayDenom = Vector3.Dot(viewForward, normal);
             var rayT = Mathf.Abs(rayDenom) > .0001f ? -planeDistance / rayDenom : -1f;
@@ -116,6 +139,7 @@ public static class FrontRoomsBodyDoorContact
             {
                 var slam = !slow && leaf.time - leaf.sprintPass <= 2f;
                 Start(leaf, 0f, slam ? .30f : .55f, true);
+                leaf.slam = slam;
                 leaf.aim = leaf.back = 0f;
                 verb = slam ? Verb.Slam : Verb.Shut;
             }
@@ -125,24 +149,33 @@ public static class FrontRoomsBodyDoorContact
         // A partial leaf can be pushed open only while crossing its doorway. Push-shut (Red 2026-11-04, the map doors' rule): a
         // press on the face a leaf hangs toward takes it back to its frame. SLOW follows it there (it stays where it is left and
         // clicks shut near the frame), a walk pushes it ahead of the body, a run into its face slams it; a run into the doorway
-        // still goes through. Touch-close (decision 14B): a press on the face the body pushed of a leaf open at rest, facing it,
-        // closes it after the walk's lean (0.30 s slow) as the pull does; with no step hook here the leaf waits on the body.
+        // still goes through. Touch-close (decision 14B): a press on the face the body pushed of a leaf open at rest closes it
+        // after a lean as the pull does; with no step hook here the leaf waits on the body. 11-12, the map doors' rule: an open
+        // leaf at rest is met at its free edge too, by a press within 70 deg of the touched point; the lean is the walk's when
+        // the body looks at that point, else the blind 0.40 s; a walk into the doorway carries a leaf ajar toward it through
+        // again; a shut under way, met from the front, is pushed home.
         var crossing = closedAlong >= 0f && closedAlong <= width && Mathf.Abs(Vector3.Dot(moveDirection, closedNormal)) >= .5f;
         var partialCrossing = Mathf.Abs(leaf.angle) < 70f && crossing;
         var blind = Vector3.Dot(viewForward, moveDirection) < .5f;
         var barge = !blind && (sprinting || sinceSprint <= .15f && speed >= 3.19f);
         var ahead = Mathf.Abs(leaf.angle) >= 3f && Ahead(leaf.angle, hinge, closedDirection, feet);
-        var pushShut = pressing && ahead && (leaf.pushed || !leaf.moving && !leaf.shutting && !(barge && crossing));
-        var touchClose = pressing && !ahead && Mathf.Abs(leaf.angle) >= 70f && !leaf.moving && !leaf.following
-            && Vector3.Dot(viewForward, -normal * Mathf.Sign(planeDistance)) >= .5f;
+        var openRest = Mathf.Abs(leaf.angle) >= 70f && AtRest(leaf) && !leaf.following;
+        var toward = Toward(feet, hinge, direction, width);
+        var pressingOpen = openRest && speed >= 1f && alongLeaf >= .15f && alongLeaf <= width + Reach
+            && Distance(predicted, hinge, direction, width) <= Reach && Vector3.Dot(moveDirection, toward) >= .34f;
+        var going = leaf.moving && leaf.shutting && !leaf.pushed;
+        var pushShut = (pressing || pressingOpen) && ahead
+            && (leaf.pushed || going || AtRest(leaf) && !leaf.shutting && (slow || !crossing || openRest));
+        var touchClose = pressingOpen && !ahead;
         if (touchClose)
         {
             leaf.offContact = 0f;
             leaf.lean += dt;
-            if (leaf.lean >= (slow ? .30f : .12f))
+            if (leaf.lean >= (Vector3.Dot(viewForward, toward) < .34f ? .40f : slow ? .30f : .12f))
             {
                 var slam = !slow && speed >= 3.19f && leaf.time - leaf.sprintPass <= 2f;
                 Start(leaf, 0f, slam ? .30f : .55f, true);
+                leaf.slam = slam;
                 leaf.lean = 0f;
                 leaf.episode = true;
                 verb = slam ? Verb.Slam : Verb.Shut;
@@ -152,14 +185,18 @@ public static class FrontRoomsBodyDoorContact
         {
             leaf.offContact = 0f;
             leaf.lean = 0f;
-            if (!leaf.pushed)
+            // A shut already under way (the pull's, a touch-close's), met from the front: the same act, pushed home on an ease-out.
+            if (going) Start(leaf, 0f, Mathf.Max(MinSwingSeconds, .55f * Mathf.Abs(leaf.angle) / stop), true);
+            else if (!leaf.pushed)
             {
                 verb = barge && !slow ? Verb.Slam : Verb.Shut;
                 leaf.episode = true;
             }
             leaf.pushed = true;
-            if (slow && !leaf.moving)
+            if (slow && AtRest(leaf))
             {
+                // A settling leaf's bounce ends where the body takes it.
+                leaf.moving = leaf.settling = false;
                 leaf.following = true;
                 var minimum = ClearAngle(leaf.angle, 0f, hinge, closedDirection, width, predicted);
                 leaf.angle = Mathf.MoveTowards(leaf.angle, minimum, 40f);
@@ -172,7 +209,7 @@ public static class FrontRoomsBodyDoorContact
             }
             else
             {
-                if (!leaf.moving)
+                if (AtRest(leaf))
                 {
                     // The verb's ease-out back to the frame, quickened when the body's straight path needs it (planned in the
                     // far side's frame, where the leaf runs from minus its angle up to 0), so the leaf stays ahead of the body.
@@ -182,6 +219,7 @@ public static class FrontRoomsBodyDoorContact
                         hinge, closedDirection, width, feet, inputMove / dt, dt);
                     Start(leaf, 0f, seconds, true);
                     leaf.pushed = true;
+                    leaf.slam = barge;
                 }
                 var floor = ClearAngle(leaf.angle, 0f, hinge, closedDirection, width, predicted);
                 if (Mathf.Abs(floor) < Mathf.Abs(leaf.angle)) leaf.angle = floor;
@@ -213,6 +251,7 @@ public static class FrontRoomsBodyDoorContact
                         var seconds = PlannedSeconds(leaf.angle, sign, stop, barge ? .30f : .55f, hinge, closedDirection, width,
                             feet, inputMove / dt, dt);
                         Start(leaf, sign * stop, seconds, false);
+                        leaf.barge = barge;
                         if (!leaf.episode) verb = barge ? Verb.Barge : Verb.Ease;
                         leaf.episode = true;
                     }
@@ -243,6 +282,7 @@ public static class FrontRoomsBodyDoorContact
         leaf.moving = true;
         leaf.shutting = shutting;
         leaf.following = leaf.pushed = false;
+        leaf.barge = leaf.slam = leaf.settling = false;
     }
 
     // The longest swing, up to the verb's seconds and down to MinSwingSeconds, whose ease-out from the leaf's angle keeps it past a
@@ -306,10 +346,22 @@ public static class FrontRoomsBodyDoorContact
     static Verb Advance(Leaf leaf, Vector3 hinge, Vector3 closedDirection, float width, Vector3 feet, float dt)
     {
         if (!leaf.moving) return Verb.None;
-        var nextElapsed = Mathf.Min(leaf.seconds, leaf.elapsed + dt);
-        var u = nextElapsed / leaf.seconds;
+        if (NaturalSwing && !leaf.shutting) return AdvanceNaturalOpen(leaf, hinge, closedDirection, width, feet, dt);
+        // Natural swing: a push back to the frame keeps its start speed and reaches the frame at seconds / (1 + keep), still
+        // moving; a pull keeps its whole clock.
+        var keep = leaf.slam ? PushedSlamKeep : FrontRoomsDoorSwing.EaseShutArrival;
+        var length = NaturalSwing && leaf.pushed ? leaf.seconds / (1f + keep) : leaf.seconds;
+        var nextElapsed = Mathf.Min(length, leaf.elapsed + dt);
+        var u = nextElapsed / length;
         // A pull eases in and out; an open and a body's push back to the frame ease out.
         var ease = leaf.shutting && !leaf.pushed ? u * u * (3f - 2f * u) : 1f - (1f - u) * (1f - u);
+        if (NaturalSwing && !leaf.pushed) ease = FrontRoomsDoorSwing.ShutProgress(u, leaf.slam ? 1f : FrontRoomsDoorSwing.EaseShutArrival);
+        else if (NaturalSwing)
+        {
+            // The coast in the share of its span: 2v - (1 - keep^2) v^2 on v = elapsed / seconds, 1 at v = 1 / (1 + keep).
+            var v = nextElapsed / leaf.seconds;
+            ease = Mathf.Min(1f, 2f * v - (1f - keep * keep) * v * v);
+        }
         var candidate = Mathf.Lerp(leaf.from, leaf.target, ease);
         // A predicted floor (an open's, or a push-shut's) can already be further than this frame's clock.
         if ((!leaf.shutting || leaf.pushed) && Mathf.Abs(leaf.target - candidate) > Mathf.Abs(leaf.target - leaf.angle)) candidate = leaf.angle;
@@ -325,6 +377,55 @@ public static class FrontRoomsBodyDoorContact
         // Latched: pressing on into it is a new act (its lean, then an open with its own verb).
         leaf.shutting = leaf.pushed = leaf.episode = false;
         return Verb.Latched;
+    }
+
+    // A slam pushed back to the frame keeps this share of its start speed into it (an EASE's push, EaseShutArrival).
+    const float PushedSlamKeep = .7f;
+
+    // Natural swing: an open coasts from where it left (from) to its stop (target) at today's launch speed, then knocks back
+    // and settles on the stop (FrontRoomsDoorSwing, MapStop). Before the contact a predicted floor that is already further
+    // wins, as the ease-out's did; after it, a bounce that would come back into the body rests where it is.
+    static Verb AdvanceNaturalOpen(Leaf leaf, Vector3 hinge, Vector3 closedDirection, float width, Vector3 feet, float dt)
+    {
+        var span = Mathf.Abs(leaf.target - leaf.from);
+        var sign = leaf.target >= leaf.from ? 1f : -1f;
+        var open = new FrontRoomsDoorSwing.Open
+        {
+            from = 0f, stop = span, launch = span > 1e-3f ? 2f * span / leaf.seconds : 1f, push = 0f,
+            keep = leaf.barge ? FrontRoomsDoorSwing.BargeKeep : FrontRoomsDoorSwing.EaseKeep, stopping = FrontRoomsDoorSwing.MapStop
+        };
+        var contact = FrontRoomsDoorSwing.ContactTime(open, out _);
+        var next = leaf.elapsed + dt;
+        var candidate = leaf.from + sign * FrontRoomsDoorSwing.OpenAngle(open, next, out var rest);
+        if (next < contact)
+        {
+            if (Mathf.Abs(leaf.target - candidate) > Mathf.Abs(leaf.target - leaf.angle)) candidate = leaf.angle;
+        }
+        else
+        {
+            leaf.settling = true;
+            var currentDistance = Distance(feet, hinge, Direction(closedDirection, leaf.angle), width);
+            var nextDistance = Distance(feet, hinge, Direction(closedDirection, candidate), width);
+            if (nextDistance < Reach && nextDistance < currentDistance - .0001f)
+            {
+                leaf.moving = leaf.settling = false;
+                return Verb.None;
+            }
+        }
+        leaf.elapsed = next;
+        leaf.angle = candidate;
+        if (!rest) return Verb.None;
+        leaf.angle = leaf.target;
+        leaf.moving = leaf.settling = false;
+        return Verb.None;
+    }
+
+    // The flat direction from the body to the nearest point of the leaf: its face, or its free edge past its width.
+    static Vector3 Toward(Vector3 feet, Vector3 hinge, Vector3 direction, float width)
+    {
+        var offset = Flat(feet - hinge);
+        var to = direction * Mathf.Clamp(Vector3.Dot(offset, direction), 0f, width) - offset;
+        return to.sqrMagnitude > 1e-8f ? to.normalized : Vector3.zero;
     }
 
     // The face a leaf out of the frame hangs toward: the body's bearing from the hinge is past the leaf's angle, on its side.

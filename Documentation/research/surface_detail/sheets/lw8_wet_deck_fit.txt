@@ -1,0 +1,46 @@
+lw8_wet_deck.jpg 1920x5260, 43 tiles
+title | LW8 WET DECK: SURFACE'S HALF, SP1 AND SP6 | 740/1576 FIT
+SP1_edge_game_off_raw.png | SP1 edge eye · OFF | drive off: today, full frame | label 163/457 data 224/282 FIT
+c_SP1_edge_game_static.png | SP1 edge eye · STATIC | nothing soaked: band, puddles | label 187/457 data 232/258 FIT
+c_SP1_edge_game_age00.png | SP1 edge eye · AGE 0 | -8.1 luma, 81% darker | label 182/457 data 168/263 FIT
+c_SP1_edge_game_age15.png | SP1 edge eye · AGE 15 S | -8.3 luma, 82% darker | label 211/457 data 168/234 FIT
+c_SP1_edge_game_age30.png | SP1 edge eye · AGE 30 S | -7.3 luma, 87% darker | label 211/457 data 168/234 FIT
+c_SP1_edge_game_age45.png | SP1 edge eye · AGE 45 S | -2.5 luma, 51% darker | label 211/457 data 168/234 FIT
+c_SP1_edge_game_age60.png | SP1 edge eye · AGE 60 S | -0.0 luma, 0% darker | label 211/457 data 160/234 FIT
+c_SP1_edge_game_age90.png | SP1 edge eye · AGE 90 S | -0.0 luma, 0% darker | label 211/457 data 160/234 FIT
+SP1_edge_1m_off_raw.png | SP1 edge 1 m · OFF | drive off: today, full frame | label 167/457 data 224/278 FIT
+c_SP1_edge_1m_static.png | SP1 edge 1 m · STATIC | nothing soaked: band, puddles | label 191/457 data 232/254 FIT
+c_SP1_edge_1m_age00.png | SP1 edge 1 m · AGE 0 | -9.0 luma, 75% darker | label 186/457 data 168/259 FIT
+c_SP1_edge_1m_age45.png | SP1 edge 1 m · AGE 45 S | -3.3 luma, 56% darker | label 215/457 data 168/230 FIT
+SP6_edge_game_off_raw.png | SP6 edge eye · OFF | drive off: today, full frame | label 163/457 data 224/282 FIT
+c_SP6_edge_game_static.png | SP6 edge eye · STATIC | nothing soaked: band, puddles | label 187/457 data 232/258 FIT
+c_SP6_edge_game_age00.png | SP6 edge eye · AGE 0 | -9.0 luma, 93% darker | label 182/457 data 168/263 FIT
+c_SP6_edge_game_age15.png | SP6 edge eye · AGE 15 S | -8.9 luma, 93% darker | label 211/457 data 168/234 FIT
+c_SP6_edge_game_age30.png | SP6 edge eye · AGE 30 S | -6.1 luma, 89% darker | label 211/457 data 168/234 FIT
+c_SP6_edge_game_age45.png | SP6 edge eye · AGE 45 S | -2.1 luma, 49% darker | label 211/457 data 168/234 FIT
+c_SP6_edge_game_age60.png | SP6 edge eye · AGE 60 S | -0.0 luma, 0% darker | label 211/457 data 160/234 FIT
+c_SP6_edge_game_age90.png | SP6 edge eye · AGE 90 S | -0.0 luma, 0% darker | label 211/457 data 160/234 FIT
+SP6_edge_1m_off_raw.png | SP6 edge 1 m · OFF | drive off: today, full frame | label 167/457 data 224/278 FIT
+c_SP6_edge_1m_static.png | SP6 edge 1 m · STATIC | nothing soaked: band, puddles | label 191/457 data 232/254 FIT
+c_SP6_edge_1m_age00.png | SP6 edge 1 m · AGE 0 | -8.5 luma, 88% darker | label 186/457 data 168/259 FIT
+c_SP6_edge_1m_age45.png | SP6 edge 1 m · AGE 45 S | -1.8 luma, 44% darker | label 215/457 data 168/230 FIT
+c_SP1_drain_game_off.png | SP1 drain eye · OFF | drive off | label 170/457 data 72/275 FIT
+c_SP1_drain_game_static.png | SP1 drain eye · PUDDLE | flat, 0.95, F0 0.02 | label 200/457 data 152/245 FIT
+c_SP1_drain_1m_off.png | SP1 drain 1 m · OFF | drive off | label 174/457 data 72/271 FIT
+c_SP1_drain_1m_static.png | SP1 drain 1 m · PUDDLE | flat, 0.95, F0 0.02 | label 204/457 data 152/241 FIT
+c_SP1_corner_game_off.png | SP1 corner eye · OFF | drive off | label 186/457 data 72/259 FIT
+c_SP1_corner_game_static.png | SP1 corner eye · PUDDLE | flat, 0.95, F0 0.02 | label 216/457 data 152/229 FIT
+c_SP1_corner_1m_off.png | SP1 corner 1 m · OFF | drive off | label 190/457 data 72/255 FIT
+c_SP1_corner_1m_static.png | SP1 corner 1 m · PUDDLE | flat, 0.95, F0 0.02 | label 220/457 data 152/225 FIT
+c_SP6_drain_game_off.png | SP6 drain eye · OFF | drive off | label 170/457 data 72/275 FIT
+c_SP6_drain_game_static.png | SP6 drain eye · PUDDLE | flat, 0.95, F0 0.02 | label 200/457 data 152/245 FIT
+c_SP6_drain_1m_off.png | SP6 drain 1 m · OFF | drive off | label 174/457 data 72/271 FIT
+c_SP6_drain_1m_static.png | SP6 drain 1 m · PUDDLE | flat, 0.95, F0 0.02 | label 204/457 data 152/241 FIT
+g_static.png | Glaze check · static | post off, window 640,300 | label 178/617 data 192/427 FIT
+g_soak.png | Glaze check · age 0 | SoakAll(0), post off | label 173/617 data 160/432 FIT
+g_mask.png | Moved pixels | joints only, thickest 7 px | label 109/617 data 208/496 FIT
+map_SP1.png | SP1 wet map | roll-out, 415 edge tiles | label 108/457 data 192/337 FIT
+map_SP6.png | SP6 wet map | rim-flow, 1453 edge tiles | label 108/457 data 200/337 FIT
+heat_soak_SP1_edge_game.png | SP1 soak | |age 0 - static| x4 | label 78/457 data 152/367 FIT
+heat_soak_SP6_edge_game.png | SP6 soak | |age 0 - static| x4 | label 78/457 data 152/367 FIT
+ALL LABELS FIT

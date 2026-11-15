@@ -64,12 +64,20 @@ public sealed class FrontRoomsStructuresOffice : FrontRoomsStructuresDistrict
         kit.Finish();
         if (kit.New)
         {
-            // K3: the halls' box probes (rendered once with the district's lamps on, as Slide's and Well's)
-            try { host.Look.Probe(Root, new Bounds(Site + new Vector3(15f, (Pit + L2) * .5f, 9f), new Vector3(30f, L2 - Pit, 18f)), 512); }
+            // K3: the halls' box probes (rendered once with the district's lamps on, as Slide's and Well's). LW4
+            // (W/level_space/drafts/lw4/probe_audit.md section 3, SP4): the atrium's own box (the pit to the laylight, x 3-18 x z
+            // 3-15) at importance 2 inside the old stack box, kept at importance 1 as the fill for the walkways and the rooms round
+            // it (a box cannot hold their 2.9 / 6.8 lids and the atrium's 10.7 at once); the raised floor's own box; the core's eye
+            // out of the scissor wall, over the S1 landing
+            try { host.Look.Probe(Root, new Bounds(Site + new Vector3(15f, (Pit + L2) * .5f, 9f), new Vector3(30f, L2 - Pit, 18f)), 256, null, .02f, 1); }
             catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP4 probe", "SP4 probe failed: " + e.Message); }
+            try { host.Look.Probe(Root, new Bounds(Site + new Vector3(10.5f, 4.735f, 9f), new Vector3(15f, 11.97f, 12f)), 512); }
+            catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP4 probe atrium", "SP4 probe failed: " + e.Message); }
+            try { host.Look.Probe(Root, new Bounds(Site + new Vector3(24f, 1.585f, 9f), new Vector3(12f, 2.67f, 12f)), 128); }
+            catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP4 probe raised", "SP4 probe failed: " + e.Message); }
             try { host.Look.Probe(Root, new Bounds(Site + new Vector3(9f, L2 * .5f, 21f), new Vector3(18f, L2, 6f)), 256); }
             catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP4 probe slot", "SP4 probe failed: " + e.Message); }
-            try { host.Look.Probe(Root, new Bounds(Site + new Vector3(21f, L2 * .5f, 19.5f), new Vector3(6f, L2, 3f)), 128); }
+            try { host.Look.Probe(Root, new Bounds(Site + new Vector3(21f, L2 * .5f, 19.5f), new Vector3(6f, L2, 3f)), 128, Site + new Vector3(18.65f, 5.4f, 19.5f)); }
             catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("SP4 probe core", "SP4 probe failed: " + e.Message); }
         }
         kit.Safe("zone volume", () => FrontRoomsPostStack.EnsureZoneVolume(Root, "Office", new Bounds(new Vector3(15f, 4.8f, 12f), new Vector3(30f, 12.4f, 24f))));

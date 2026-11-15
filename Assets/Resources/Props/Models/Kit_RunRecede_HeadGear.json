@@ -11,7 +11,7 @@
  "noCollider": true,
  "lodDistances": [
   10.0,
-  28.0,
+  43.75,
   0.0
  ],
  "lodBudget": [
@@ -37,7 +37,7 @@
   "RunB_GalvSteel",
   "Prop_Rubber"
  ],
- "trianglesLod1": 1420,
+ "trianglesLod1": 5168,
  "trianglesLod2": 284,
  "frontAxis": "+Z",
  "footprintCentre": [

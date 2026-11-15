@@ -90,11 +90,10 @@ public sealed partial class FrontRoomsRoomStream
         if (bodyPairReady && bodyPairSequence == room.sequence) return;
         bodyPairSequence = room.sequence;
         bodyPairReady = true;
-        // Preserve a pair already in a scripted title swing at the handoff.
-        var u = Mathf.Clamp01(room.doorProgress);
-        var angle = 88f * u * u * (3f - 2f * u) * room.doorSwing;
-        bodyLeft.angle = -angle;
-        bodyRight.angle = angle;
+        // Preserve a pair already in a scripted title swing at the handoff: each leaf where it is drawn (TitleLeafAngle, the
+        // natural swing's own angle since 2026-11-12), so nothing jumps.
+        bodyLeft.angle = -TitleLeafAngle(room, -1) * room.doorSwing;
+        bodyRight.angle = TitleLeafAngle(room, 1) * room.doorSwing;
         bodyLeft.moving = bodyRight.moving = false;
         bodyLeft.shutting = bodyRight.shutting = false;
         room.doorOpening = false;

@@ -128,8 +128,8 @@
   "Prop_PlasticBlack",
   "Alarm_LED"
  ],
- "trianglesLod1": 300,
- "trianglesLod2": 36,
+ "trianglesLod1": 2386,
+ "trianglesLod2": 2158,
  "frontAxis": "+Z",
  "footprintCentre": [
   0.4284999966621399,

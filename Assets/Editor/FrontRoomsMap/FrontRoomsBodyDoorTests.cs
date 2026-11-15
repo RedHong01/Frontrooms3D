@@ -77,6 +77,7 @@ public static class FrontRoomsBodyDoorTests
                 PullOnly(h);
                 PushShut(h);
                 TouchClose(h);
+                EdgeBump(h);
             }
         }
         catch (Exception e) { Check(false, e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace); }
@@ -411,5 +412,58 @@ public static class FrontRoomsBodyDoorTests
             Check(h.door.angle < .5f, "touch-close: once the body steps clear the leaf latches (" + h.door.angle.ToString("0.0") + " deg)");
         }
         finally { h.map.DoorPulled -= onPulled; }
+    }
+
+    // Natural bumps on an open door (2026-11-12, after Red's "not done well yet"): after a real walk through, the body turns back
+    // and walks straight at the wall. Into the open leaf's free edge from the hinge pocket's side (pushed shut) and from the
+    // doorway side (touch-close; the held stick never walks it back into the closing leaf), each closes the door with one EASE
+    // noise; a walk through the doorway's middle passes the open leaf untouched.
+    static void EdgeBump(H h)
+    {
+        foreach (var x in new[] { -.15f, 0f, .5f })
+        {
+            Reset(h);
+            // A still moment between two approaches: the last shut's hold on this door lets go.
+            for (var i = 0; i < 10; i++) Frame(h, Vector3.zero, 1f / 60f, FrontRoomsMapWorld.BodyDoorGait.Walk, false, 100f, 0f);
+            for (var i = 0; i < 120; i++)
+            {
+                Frame(h, h.forward * (3.2f / 60f), 1f / 60f, FrontRoomsMapWorld.BodyDoorGait.Walk);
+                if (Vector3.Dot(h.body.transform.position - h.door.position, h.forward) >= 1.4f) break;
+            }
+            for (var i = 0; i < 45; i++) Frame(h, Vector3.zero, 1f / 60f, FrontRoomsMapWorld.BodyDoorGait.Walk, false, 100f, 0f);
+            var spot = PlanToWorld(h, new Vector2(x, 1.4f));
+            if (h.door.angle < FrontRoomsMapWorld.DoorPassableDegrees || !ClearCapsule(spot))
+            {
+                Check(false, "edge bump setup at x " + x.ToString("0.00") + ": open leaf " + h.door.angle.ToString("0.0")
+                    + " deg, spot clear " + ClearCapsule(spot));
+                continue;
+            }
+            h.body.enabled = false; h.body.transform.position = spot; h.body.enabled = true;
+            Physics.SyncTransforms();
+            h.map.ResetBodyDoorInput();
+            for (var i = 0; i < 10; i++) Frame(h, Vector3.zero, 1f / 60f, FrontRoomsMapWorld.BodyDoorGait.Walk, false, 100f, 0f);
+            h.noises = 0;
+            var latchedAt = -1;
+            for (var i = 0; i < 100; i++)
+            {
+                Frame(h, h.normal * (3.2f / 60f), 1f / 60f, FrontRoomsMapWorld.BodyDoorGait.Walk, false, 100f, 1f, null, default, h.normal);
+                if (latchedAt < 0 && h.door.angle < .5f) latchedAt = i;
+            }
+            if (x > .3f)
+                Check(h.noises == 0 && h.door.angle >= FrontRoomsMapWorld.DoorPassableDegrees,
+                    "edge bump: a walk through the doorway's middle passes the open leaf untouched (noises " + h.noises + ")");
+            else
+                Check(latchedAt >= 0 && h.noises == 1, "edge bump at x " + x.ToString("0.00")
+                    + ": walking straight at the open leaf's edge closes the door (latched at frame " + latchedAt + ", noises " + h.noises + ")");
+        }
+    }
+
+    // A point in the door's floor plan: x from the hinge toward the latch jamb, y into the side the leaf swings to now.
+    static Vector3 PlanToWorld(H h, Vector2 plan)
+    {
+        var rot = (h.door.hinge.parent != null ? h.door.hinge.parent.rotation : Quaternion.identity) * h.door.closed;
+        var p = h.door.hinge.position + rot * Vector3.forward * plan.x + rot * Vector3.right * (-h.door.swing * plan.y);
+        p.y = h.body.transform.position.y;
+        return p;
     }
 }

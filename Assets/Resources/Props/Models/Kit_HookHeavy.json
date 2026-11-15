@@ -10,8 +10,8 @@
  "noCollider": true,
  "note": "30L S26 as reworded (\u00a710.3): an empty heavy hook with the strap's buckle loop left on it; never a cut strap",
  "lodDistances": [
-  3.0,
-  8.0,
+  11.5,
+  11.5,
   25.0
  ],
  "budget": [

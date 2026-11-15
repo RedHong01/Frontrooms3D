@@ -160,6 +160,51 @@ namespace FrontRooms.Map
         public int turns;
         /// <summary>On a fit: walking cells from the arrival door into the station, and from it into X (ExitPlan.distance, unmoved).</summary>
         public int walkCells, exitCells;
+        /// <summary>On a fit asked with bands (Plan's bands, Project 2): the floor's bands (R1) from the walks over the carved floor. Null otherwise.</summary>
+        public FloorBands bands;
+        /// <summary>D (a re-plan's ask, FrontRoomsReplan): carves turned down because a chunk they touch is not free (built, recently dropped, or within the ring kept round the player).</summary>
+        public int replanRejects;
+    }
+
+    /// <summary>
+    /// Project 2's floor bands (Red, 2026-11-12, in the map line's chat; MAP_GENERATION.md "Floor bands"): where a cell
+    /// lies on the floor's walk from the arrival door to N. None: the floor has no bands (the switch off, floor 1, no station).
+    /// Mid: every cell no other band takes.
+    /// </summary>
+    public enum FloorBand : byte { None, Mid, Calm, Pressure, Approach }
+
+    /// <summary>
+    /// How much R2 darkens Pressure (MAP_GENERATION.md "Floor bands"; the level profile's floorBandStrength, Strong by default, Red 11-12):
+    /// Off none; Light one cell in four Dim or Off (what landed first); Medium one in two; Strong every cell Dim, one in four Off.
+    /// Each step darkens every cell the step below it darkened. Calm, the fork and Approach are the same at every strength.
+    /// </summary>
+    public enum FloorBandStrength : byte { Off, Light, Medium, Strong }
+
+    /// <summary>
+    /// A floor's bands (R1), first match wins: Approach = within ApproachCells (Chebyshev) of N, the exit lamp hold's 5 x 5
+    /// (FrontRoomsMapWorld.ExitLampHoldCells); Calm = at most calmMax walking cells from the arrival door; Pressure = at most
+    /// pressureMax walking cells from N; Mid = the rest. Calm and Pressure never meet: a cell's two walks add up to at least the
+    /// route. Read from FrontRoomsFloorStation's own walks over the carved floor (no new walk); plain data, kept by cell for the
+    /// floor (FrontRoomsMapWorld.SetFloorBands), so desktop, iPhone and iPad play the same bands.
+    /// </summary>
+    public sealed class FloorBands
+    {
+        /// <summary>The Approach square's reach round N, in cells: the exit lamp hold's (FrontRoomsMapWorld.ExitLampHoldCells).</summary>
+        public const int ApproachCells = 2;
+        /// <summary>L: walking cells from the arrival door's cell to N over the carved floor (the EXIT's walk, which the carve keeps).</summary>
+        public int route;
+        /// <summary>ceil(L / 4) and ceil(L / 3) (FrontRoomsFloorStation.CalmMax, PressureMax).</summary>
+        public int calmMax, pressureMax;
+        /// <summary>The arrival door's cell and N.</summary>
+        public GridCoord door, front;
+        /// <summary>The fork: the station walk's last cell on a shortest walk from the door to N, where the way to the key leaves the way to the EXIT.</summary>
+        public bool hasFork;
+        public GridCoord fork;
+        /// <summary>The Calm, Pressure and Approach cells; any other cell is Mid.</summary>
+        public readonly Dictionary<GridCoord, FloorBand> cells = new Dictionary<GridCoord, FloorBand>();
+        public int calmCells, pressureCells, approachCells;
+
+        public FloorBand At(GridCoord cell) => cells.TryGetValue(cell, out var band) ? band : FloorBand.Mid;
     }
 
     /// <summary>
@@ -181,6 +226,12 @@ namespace FrontRooms.Map
         public float reachedAt = -1f, takeAt = -1f, unlockAt = -1f, exitAt = -1f;
         /// <summary>E on the locked EXIT before the take.</summary>
         public int exitTries;
+        /// <summary>D (MAP_GENERATION.md "Lost-player help"): re-plans on this floor; the last one's time (run seconds, -1 none), its station's E1
+        /// (the station kept: unchanged) and its walking cells from the player's cell to the new goal and into the new X (-1: X kept).</summary>
+        public int replans;
+        public float replanAt = -1f;
+        public GridCoord replanE1In;
+        public int replanWalkCells = -1, replanExitCells = -1;
     }
 
     /// <summary>
@@ -220,6 +271,8 @@ namespace FrontRooms.Map
             public StartGroupLayout layout;
             public EdgeKind e2;
             public uint hash;
+            // R4 (Plan's stationAway): 2 when E1's outside cell is in the arrival zone, plus 1 when it is in Pressure; 0 when not asked.
+            public int away;
         }
 
         /// <summary>
@@ -229,17 +282,30 @@ namespace FrontRooms.Map
         /// Ready: the carve is on the cache, plan.walk the walk from the door, plan.floor what was found; hand it to
         /// FrontRoomsMapWorld.SetStation with plan.floor.module. Not Ready: the cache is raw, plan.error and plan.floor say why.
         /// <paramref name="turnsForTools"/> is for the fit runs alone: 4 also tries the three turned footprints. The game never passes it.
+        /// Project 2 (MAP_GENERATION.md "Floor bands"; the level profile's floorBands and floorBandStation, both off):
+        /// <paramref name="bands"/> also gives a fit its FloorBands (plan.floor.bands, R1) from the walks over the carved floor;
+        /// <paramref name="stationAway"/> (R4) tries the candidates whose E1 outside cell lies outside the arrival zone first, then
+        /// those outside Pressure, each group in the hash's order as before (MaxCarves unchanged). Both false: the plan of before.
+        /// D (MAP_GENERATION.md "Lost-player help"): <paramref name="ask"/> plans the station again round a lost player: <paramref name="door"/> is
+        /// the player's cell, the band [ask.stationBandMin, ask.stationBandMax], candidates within the ask's cone sorted by sector distance, then
+        /// the gap to 10-20, then the ask's hash; a carve whose chunks are not all free (ReplanAsk.ChunkFree) is turned down before it is set; the
+        /// carve is set keeping its pins' revisions (ask.keepRevisions). Every rule of today's stays. Null: today's plan, byte for byte.
         /// </summary>
-        public static StartGroupPlan Plan(FrontRoomsMapCache cache, FloorStationTemplate waiting, FloorStationTemplate desk, CellRect startArea, GridCoord door, ExitPlan exit, int turnsForTools = 1)
+        public static StartGroupPlan Plan(FrontRoomsMapCache cache, FloorStationTemplate waiting, FloorStationTemplate desk, CellRect startArea, GridCoord door, ExitPlan exit, int turnsForTools = 1,
+            bool bands = false, bool stationAway = false, ReplanAsk ask = null)
         {
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            var plan = PlanUntimed(cache, waiting, desk, startArea, door, exit, turnsForTools);
+            var plan = PlanUntimed(cache, waiting, desk, startArea, door, exit, turnsForTools, bands, stationAway, ask);
             plan.planMs = (float)watch.Elapsed.TotalMilliseconds;
             return plan;
         }
 
-        static StartGroupPlan PlanUntimed(FrontRoomsMapCache cache, FloorStationTemplate waiting, FloorStationTemplate desk, CellRect startArea, GridCoord door, ExitPlan exit, int turns)
+        static StartGroupPlan PlanUntimed(FrontRoomsMapCache cache, FloorStationTemplate waiting, FloorStationTemplate desk, CellRect startArea, GridCoord door, ExitPlan exit, int turns,
+            bool bands, bool stationAway, ReplanAsk ask)
         {
+            // D: the ask's band; today's 10-20 without one.
+            var walkMin = ask != null ? ask.stationBandMin : WalkMin;
+            var walkMax = ask != null ? ask.stationBandMax : WalkMax;
             var plan = new StartGroupPlan { floor = new FloorStationReport() };
             var report = plan.floor;
             if (cache == null) return Miss(plan, FloorStationMiss.NoModule, "no map cache");
@@ -250,10 +316,13 @@ namespace FrontRooms.Map
             var n = exit.frontCell;
             // The cells the EXIT leaves out: X, or X1-X2 with the walkable stair (ExitPlan.stair); every walk keeps out of them.
             var xr = exit.ExitArea;
-            var reach = Math.Max(WalkMax, exit.distance);
+            var reach = Math.Max(walkMax, exit.distance);
             var fromDoor = Walk(cache, NoOverlay, startArea, xr, door, reach);
             if (!fromDoor.TryGetValue(n, out var route)) return Miss(plan, FloorStationMiss.NoExit, "N is not on foot from the arrival door");
             var fromN = Walk(cache, NoOverlay, startArea, xr, n, route);
+            // R4: the arrival zone (the generator's, pure) and Pressure's reach, read only when asked.
+            var arrivalZone = stationAway ? cache.Generator.ZoneOf(door).id : default(GridCoord);
+            var pressureMax = PressureMax(route);
 
             var passed = new List<Candidate>();
             var seed = cache.Generator.Seed;
@@ -267,21 +336,38 @@ namespace FrontRooms.Map
                     var t = template.Turned(turn);
                     foreach (var pair in fromDoor)
                     {
-                        if (pair.Value + 1 < WalkMin || pair.Value + 1 > WalkMax) continue;
+                        if (pair.Value + 1 < walkMin || pair.Value + 1 > walkMax) continue;
+                        // D: only the ask's cone (the seeded direction), never the player's heading.
+                        if (ask != null && ask.SectorDistance(pair.Key) > ask.cone) continue;
                         report.candidates++;
                         var l = Layout(t, pair.Key, startArea, n, x);
                         var reject = Prefilter(cache, t, l, startArea, door, x, xr, fromDoor, fromN, route, out var e2);
                         if (reject != FloorStationMiss.None) { report.rejects[(int)reject]++; continue; }
-                        passed.Add(new Candidate { template = t, order = order, layout = l, e2 = e2, hash = MapHash.Hash(seed, pair.Key.x, pair.Key.y, SaltPick + order) });
+                        // D: the footprint, its ring and both outside cells in free chunks, before a carve is spent on it.
+                        if (ask != null && !LayoutFree(l, ask)) { report.replanRejects++; continue; }
+                        var away = 0;
+                        if (stationAway)
+                        {
+                            if (cache.Generator.ZoneOf(l.e1Out).id == arrivalZone) away += 2;
+                            if (fromN.TryGetValue(l.e1Out, out var toN) && toN <= pressureMax) away += 1;
+                        }
+                        // D: sector distance first, then the gap to today's 10-20, then the ask's own hash (the count in it).
+                        if (ask != null)
+                        {
+                            away = ask.SectorDistance(pair.Key) * 1000 + FrontRoomsExitPlanner.NearestGap(pair.Value + 1, WalkMin, WalkMax);
+                            passed.Add(new Candidate { template = t, order = order, layout = l, e2 = e2, hash = ask.Pick(pair.Key, order), away = away });
+                            continue;
+                        }
+                        passed.Add(new Candidate { template = t, order = order, layout = l, e2 = e2, hash = MapHash.Hash(seed, pair.Key.x, pair.Key.y, SaltPick + order), away = away });
                     }
                 }
             }
             report.passed = passed.Count;
-            passed.Sort((a, b) => a.hash != b.hash ? a.hash.CompareTo(b.hash) : a.order != b.order ? a.order.CompareTo(b.order)
+            passed.Sort((a, b) => a.away != b.away ? a.away.CompareTo(b.away) : a.hash != b.hash ? a.hash.CompareTo(b.hash) : a.order != b.order ? a.order.CompareTo(b.order)
                 : a.layout.e1Out.x != b.layout.e1Out.x ? a.layout.e1Out.x.CompareTo(b.layout.e1Out.x) : a.layout.e1Out.y.CompareTo(b.layout.e1Out.y));
 
             // G1's answer for the arrival door, kept by the carve: C22's (west cell's south wall) or, after a walkable stair (a
-            // 1 x 2 start area with its door south of it), the far door's mirror (FarDoorPlacardWest).
+            // 1 x 2 start area with its door south of it), the far door's own rule, east of N' (FarDoorPlacardEast).
             var stairStart = FrontRoomsExitPlanner.IsStairStart(startArea, door);
             var placard = StartPlacard(cache, door, stairStart);
             foreach (var c in passed)
@@ -290,10 +376,13 @@ namespace FrontRooms.Map
                 report.tries++;
                 var l = c.layout;
                 var overlay = FrontRoomsStartGroup.BuildFloorCarve(cache, c.template, l, c.e2);
-                var miss = CheckOverlay(cache, overlay, l, startArea, door, xr, n, route, reach, out var walk);
+                var miss = CheckOverlay(cache, overlay, l, startArea, door, xr, n, route, reach, walkMin, walkMax, out var walk, out var carvedFromDoor, out var carvedFromN);
                 if (miss != FloorStationMiss.None) { report.rejects[(int)miss]++; continue; }
                 var carve = FrontRoomsMapCarve.FromFloorStation(overlay, c.template, l, seed);
-                cache.SetCarve(carve);
+                // D: nothing the carve touches may be built, recently dropped or near the player (nobody sees a room appear).
+                if (ask != null && !CarveFree(carve, ask)) { report.replanRejects++; continue; }
+                if (ask != null) cache.SetCarve(carve, ask.keepRevisions);
+                else cache.SetCarve(carve);
                 if (!ReadBack(cache, l, c.e2, startArea, door, x, n, placard, exit.stair, stairStart))
                 {
                     cache.ClearCarve();
@@ -312,12 +401,77 @@ namespace FrontRooms.Map
                 report.turns = c.template.turns;
                 report.walkCells = walk.Count - 1;
                 report.exitCells = exit.distance;
+                if (bands) report.bands = Bands(carvedFromDoor, carvedFromN, route, door, n, walk);
                 return plan;
             }
             var deepest = FloorStationMiss.NoWalk;
             for (var r = (int)FloorStationMiss.Count - 1; r > (int)FloorStationMiss.NoWalk; r--)
                 if (report.rejects[r] > 0) { deepest = (FloorStationMiss)r; break; }
             return Miss(plan, deepest, "no room fits: " + report.candidates + " candidates, " + report.passed + " past zones and walks, " + report.tries + " carved");
+        }
+
+        // D: the chunks of the footprint and the ring of cells round it (E1's and E2's outside cells, both sides of every wall the
+        // carve forces) are free for the ask: the cheap test before a carve.
+        static bool LayoutFree(StartGroupLayout l, ReplanAsk ask)
+        {
+            var s = l.station;
+            for (var j = s.y - 1; j <= s.y + s.h; j++)
+            for (var i = s.x - 1; i <= s.x + s.w; i++)
+                if (!ask.ChunkFree(MapGrid.ChunkOf(new GridCoord(i, j)))) return false;
+            return true;
+        }
+
+        // D: every chunk the carve touches is free for the ask.
+        static bool CarveFree(FrontRoomsMapCarve carve, ReplanAsk ask)
+        {
+            foreach (var c in carve.Touched)
+                if (!ask.ChunkFree(c)) return false;
+            return true;
+        }
+
+        /// <summary>Calm's reach in walking cells from the arrival door: ceil(L / 4) of the route L.</summary>
+        public static int CalmMax(int route) => (route + 3) / 4;
+
+        /// <summary>Pressure's reach in walking cells from N: ceil(L / 3) of the route L.</summary>
+        public static int PressureMax(int route) => (route + 2) / 3;
+
+        /// <summary>
+        /// R1 on one floor (MAP_GENERATION.md "Floor bands"), first match wins: Approach (the 5 x 5 round N), Calm
+        /// (<paramref name="fromDoor"/> at most CalmMax), Pressure (<paramref name="fromN"/> at most PressureMax); the fork is the last
+        /// cell of <paramref name="walk"/> (the station walk, door first) on a shortest walk from the door to N. Pure: the walks are the
+        /// planner's over the carved floor (fromDoor out to the planner's reach, fromN out to the route).
+        /// </summary>
+        public static FloorBands Bands(Dictionary<GridCoord, int> fromDoor, Dictionary<GridCoord, int> fromN, int route, GridCoord door, GridCoord front, List<GridCoord> walk)
+        {
+            var b = new FloorBands { route = route, calmMax = CalmMax(route), pressureMax = PressureMax(route), door = door, front = front };
+            for (var dy = -FloorBands.ApproachCells; dy <= FloorBands.ApproachCells; dy++)
+            for (var dx = -FloorBands.ApproachCells; dx <= FloorBands.ApproachCells; dx++)
+            {
+                b.cells[new GridCoord(front.x + dx, front.y + dy)] = FloorBand.Approach;
+                b.approachCells++;
+            }
+            if (fromDoor != null)
+                foreach (var pair in fromDoor)
+                {
+                    if (pair.Value > b.calmMax || b.cells.ContainsKey(pair.Key)) continue;
+                    b.cells[pair.Key] = FloorBand.Calm;
+                    b.calmCells++;
+                }
+            if (fromN != null)
+                foreach (var pair in fromN)
+                {
+                    if (pair.Value > b.pressureMax || b.cells.ContainsKey(pair.Key)) continue;
+                    b.cells[pair.Key] = FloorBand.Pressure;
+                    b.pressureCells++;
+                }
+            if (walk != null && fromDoor != null && fromN != null)
+                foreach (var cell in walk)
+                    if (fromDoor.TryGetValue(cell, out var a) && fromN.TryGetValue(cell, out var c) && a + c == route)
+                    {
+                        b.fork = cell;
+                        b.hasFork = true;
+                    }
+            return b;
         }
 
         static StartGroupPlan Miss(StartGroupPlan plan, FloorStationMiss miss, string why)
@@ -409,12 +563,15 @@ namespace FrontRooms.Map
         }
 
         // The rules on the virtual overlay: no glass join, both openings lead on, 10-20 cells from the door, the EXIT's walk as it was.
-        static FloorStationMiss CheckOverlay(FrontRoomsMapCache cache, StartGroupCarve overlay, StartGroupLayout l, CellRect area, GridCoord door, CellRect x, GridCoord n, int route, int reach, out List<GridCoord> walk)
+        static FloorStationMiss CheckOverlay(FrontRoomsMapCache cache, StartGroupCarve overlay, StartGroupLayout l, CellRect area, GridCoord door, CellRect x, GridCoord n, int route, int reach, int walkMin, int walkMax,
+            out List<GridCoord> walk, out Dictionary<GridCoord, int> carvedFromDoor, out Dictionary<GridCoord, int> carvedFromN)
         {
             walk = null;
+            carvedFromDoor = carvedFromN = null;
             if (overlay.windowJoins > 0 || overlay.repairFailures > 0) return FloorStationMiss.Glass;
             if (!FrontRoomsStartGroup.LeadsOn(cache, overlay, l, l.e1Out) || !FrontRoomsStartGroup.LeadsOn(cache, overlay, l, l.e2Out)) return FloorStationMiss.LeadsOn;
             var fromDoor = Walk(cache, overlay, area, x, door, reach);
+            carvedFromDoor = fromDoor;
             var s = l.station;
             var best = -1;
             var entry = default(GridCoord);
@@ -426,9 +583,10 @@ namespace FrontRooms.Map
                 best = d;
                 entry = cell;
             }
-            if (best < WalkMin || best > WalkMax) return FloorStationMiss.WalkBand;
+            if (best < walkMin || best > walkMax) return FloorStationMiss.WalkBand;
             if (!fromDoor.TryGetValue(n, out var carved) || carved != route) return FloorStationMiss.RouteMoved;
             var fromN = Walk(cache, overlay, area, x, n, route);
+            carvedFromN = fromN;
             for (var j = s.y; j < s.y + s.h; j++)
             for (var i = s.x; i < s.x + s.w; i++)
             {
@@ -450,9 +608,9 @@ namespace FrontRooms.Map
             && FrontRoomsExitPlanner.FrontStandard(cache, n) && FrontRoomsExitPlanner.Sightline(cache, x) == FrontRoomsExitPlanner.SightlineView.Clear
             && StartPlacard(cache, door, stairStart) == placard;
 
-        // G1 at the floor's arrival door: StairDoorPlacardWest after C22's vestibule, FarDoorPlacardWest after a walkable stair.
+        // G1 at the floor's arrival door: StairDoorPlacardWest after C22's vestibule, FarDoorPlacardEast after a walkable stair.
         static bool StartPlacard(FrontRoomsMapCache cache, GridCoord door, bool stairStart) =>
-            stairStart ? FrontRoomsExitPlanner.FarDoorPlacardWest(cache, door) : FrontRoomsExitPlanner.StairDoorPlacardWest(cache, door);
+            stairStart ? FrontRoomsExitPlanner.FarDoorPlacardEast(cache, door) : FrontRoomsExitPlanner.StairDoorPlacardWest(cache, door);
 
         // Walking steps from a cell over the overlay (no wall, no glass), never into the start area or X (X1-X2 with the
         // walkable stair: the rect x), out to cap.

@@ -1,0 +1,30 @@
+door_swing.jpg labels (Bayon 22 + Plex Mono 14 at the tile width), measured 2026-11-12 23:08
+TODAY BARGE · approach | t 0.30 s · 57.1 deg | 380 px of 467 | FIT
+TODAY BARGE · contact | t 0.38 s · 84.9 deg | 368 px of 467 | FIT
+TODAY BARGE · knock-back | t 0.48 s · 96.5 deg | 397 px of 467 | FIT
+TODAY BARGE · at rest | t 0.70 s · 95.0 deg | 364 px of 467 | FIT
+NATURAL BARGE · approach | t 0.30 s · 60.9 deg | 400 px of 467 | FIT
+NATURAL BARGE · contact | t 0.38 s · 94.1 deg | 388 px of 467 | FIT
+NATURAL BARGE · knock-back | t 0.48 s · 88.0 deg | 417 px of 467 | FIT
+NATURAL BARGE · at rest | t 0.70 s · 95.0 deg | 384 px of 467 | FIT
+TODAY EASE · approach | t 0.55 s · 72.5 deg | 368 px of 467 | FIT
+TODAY EASE · contact | t 0.63 s · 87.1 deg | 356 px of 467 | FIT
+TODAY EASE · knock-back | t 0.78 s · 96.9 deg | 385 px of 467 | FIT
+TODAY EASE · at rest | t 1.02 s · 95.0 deg | 352 px of 467 | FIT
+NATURAL EASE · approach | t 0.55 s · 76.6 deg | 388 px of 467 | FIT
+NATURAL EASE · contact | t 0.63 s · 94.8 deg | 376 px of 467 | FIT
+NATURAL EASE · knock-back | t 0.78 s · 90.4 deg | 405 px of 467 | FIT
+NATURAL EASE · at rest | t 1.02 s · 95.0 deg | 372 px of 467 | FIT
+TODAY TITLE · pushed | 0.70 s · 76.9 / 76.9 deg | 392 px of 467 | FIT
+TODAY TITLE · at the stop | 0.78 s · 83.9 / 83.9 deg | 430 px of 467 | FIT
+TODAY TITLE · knock-back | 0.97 s · 88.0 / 88.0 deg | 429 px of 467 | FIT
+TODAY TITLE · at rest | 1.45 s · 88.0 / 88.0 deg | 396 px of 467 | FIT
+NATURAL TITLE · pushed | 0.70 s · 77.8 / 75.4 deg | 412 px of 467 | FIT
+NATURAL TITLE · at the stop | 0.78 s · 87.1 / 84.7 deg | 450 px of 467 | FIT
+NATURAL TITLE · knock-back | 0.97 s · 81.3 / 81.5 deg | 449 px of 467 | FIT
+NATURAL TITLE · at rest | 1.45 s · 87.5 / 87.4 deg | 416 px of 467 | FIT
+TODAY BARGE · trail | its sweep, 0.55 s | 328 px of 467 | FIT
+NATURAL BARGE · trail | its sweep, 0.55 s | 348 px of 467 | FIT
+TODAY EASE · trail | its sweep, 0.55 s | 316 px of 467 | FIT
+NATURAL EASE · trail | its sweep, 0.55 s | 336 px of 467 | FIT
+ALL LABELS FIT

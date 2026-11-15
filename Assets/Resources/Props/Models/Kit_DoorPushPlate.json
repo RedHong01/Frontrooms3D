@@ -78,8 +78,8 @@
   "type": "static"
  },
  "lodDistances": [
-  1.5,
-  6.0,
+  4.6,
+  12.0,
   40.0
  ],
  "lodRatios": [

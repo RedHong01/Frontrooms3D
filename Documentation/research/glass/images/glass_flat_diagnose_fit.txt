@@ -1,0 +1,73 @@
+FIT	TODAY	s00 30.9px 1.37deg	label 96/593 data 306/473
+FIT	ROLL 0	s00 30.9px 1.37deg	label 112/593 data 306/457
+FIT	SMUDGE N 0	s00 0.1px 0% px	label 190/593 data 255/379
+FIT	GRIME OFF	s00 haze 22% px	label 161/593 data 255/408
+FIT	RT ROLL X1	s00 no RT 0.1px	label 180/593 data 255/389
+FIT	RT ROLL 0	s00 no RT 0.1px	label 162/593 data 255/407
+FIT	TODAY	f05 14.1px .97deg	label 96/593 data 289/473
+FIT	ROLL 0	f05 14.1px .97deg	label 112/593 data 289/457
+FIT	SMUDGE N 0	f05 0.1px 0% px	label 190/593 data 255/379
+FIT	GRIME OFF	f05 haze 21% px	label 161/593 data 255/408
+FIT	RT ROLL X1	f05 no RT 0.1px	label 180/593 data 255/389
+FIT	RT ROLL 0	f05 no RT 0.1px	label 162/593 data 255/407
+FIT	TODAY	f10 40.1px 2.42deg	label 96/593 data 306/473
+FIT	ROLL 0	f10 40.1px 2.42deg	label 112/593 data 306/457
+FIT	SMUDGE N 0	f10 0.1px 0% px	label 190/593 data 255/379
+FIT	GRIME OFF	f10 haze 36% px	label 161/593 data 255/408
+FIT	RT ROLL X1	f10 no RT 0.1px	label 180/593 data 255/389
+FIT	RT ROLL 0	f10 no RT 0.1px	label 162/593 data 255/407
+FIT	TODAY	f15 26.0px 1.60deg	label 96/593 data 306/473
+FIT	ROLL 0	f15 26.0px 1.60deg	label 112/593 data 306/457
+FIT	SMUDGE N 0	f15 0.1px 0% px	label 190/593 data 255/379
+FIT	GRIME OFF	f15 haze 26% px	label 161/593 data 255/408
+FIT	RT ROLL X1	f15 no RT 0.1px	label 180/593 data 255/389
+FIT	RT ROLL 0	f15 no RT 0.1px	label 162/593 data 255/407
+FIT	TODAY	gv 25.9px 1.91deg	label 96/593 data 289/473
+FIT	ROLL 0	gv 25.9px 1.91deg	label 112/593 data 289/457
+FIT	SMUDGE N 0	gv 0.1px 0% px	label 190/593 data 238/379
+FIT	GRIME OFF	gv haze 4% px	label 161/593 data 221/408
+FIT	RT ROLL X1	gv no RT 0.1px	label 180/593 data 238/389
+FIT	RT ROLL 0	gv no RT 0.1px	label 162/593 data 238/407
+FIT	TODAY	n45sf 23.7px 1.62deg	label 96/593 data 340/473
+FIT	ROLL 0	n45sf 23.7px 1.62deg	label 112/593 data 340/457
+FIT	SMUDGE N 0	n45sf 0.0px 0% px	label 190/593 data 289/379
+FIT	GRIME OFF	n45sf haze 12% px	label 161/593 data 289/408
+FIT	RT ROLL X1	n45sf no RT 0.0px	label 180/593 data 289/389
+FIT	RT ROLL 0	n45sf no RT 0.0px	label 162/593 data 289/407
+FIT	TODAY	n0sf 19.4px 1.32deg	label 96/593 data 323/473
+FIT	ROLL 0	n0sf 19.3px 1.32deg	label 112/593 data 323/457
+FIT	SMUDGE N 0	n0sf 0.1px 0% px	label 190/593 data 272/379
+FIT	GRIME OFF	n0sf haze 15% px	label 161/593 data 272/408
+FIT	RT ROLL X1	n0sf no RT 0.1px	label 180/593 data 272/389
+FIT	RT ROLL 0	n0sf no RT 0.1px	label 162/593 data 272/407
+FIT	TODAY	n45g 50.3px 3.93deg	label 96/593 data 323/473
+FIT	ROLL 0	n45g 50.9px 3.93deg	label 112/593 data 323/457
+FIT	SMUDGE N 0	n45g 0.0px 0% px	label 190/593 data 272/379
+FIT	GRIME OFF	n45g haze 23% px	label 161/593 data 272/408
+FIT	RT ROLL X1	n45g no RT 0.0px	label 180/593 data 272/389
+FIT	RT ROLL 0	n45g no RT 0.0px	label 162/593 data 272/407
+FIT	TODAY	phone s00 30.1px .84deg	label 96/593 data 391/473
+FIT	ROLL 0	phone s00 30.1px .84deg	label 112/593 data 391/457
+FIT	SMUDGE N 0	phone s00 0.1px 0% px	label 190/593 data 357/379
+FIT	GRIME OFF	phone s00 haze 23% px	label 161/593 data 357/408
+FIT	ROLL X.075	phone s00 0.2px .01deg	label 191/593 data 374/378
+FIT	DIFF X4	phone s00 look diff x4	label 123/593 data 374/446
+FIT	TODAY	phone f05 14.5px .80deg	label 96/593 data 391/473
+FIT	ROLL 0	phone f05 14.5px .80deg	label 112/593 data 391/457
+FIT	SMUDGE N 0	phone f05 0.1px 0% px	label 190/593 data 357/379
+FIT	GRIME OFF	phone f05 haze 13% px	label 161/593 data 357/408
+FIT	ROLL X.075	phone f05 0.6px .03deg	label 191/593 data 374/378
+FIT	DIFF X4	phone f05 look diff x4	label 123/593 data 374/446
+FIT	TODAY	phone f10 22.9px 2.25deg	label 96/593 data 408/473
+FIT	ROLL 0	phone f10 22.9px 2.25deg	label 112/593 data 408/457
+FIT	SMUDGE N 0	phone f10 0.2px 0% px	label 190/593 data 357/379
+FIT	GRIME OFF	phone f10 haze 22% px	label 161/593 data 357/408
+FIT	ROLL X.075	phone f10 0.3px .03deg	label 191/593 data 374/378
+FIT	DIFF X4	phone f10 look diff x4	label 123/593 data 374/446
+FIT	TODAY	phone x15 37.3px 2.89deg	label 96/593 data 408/473
+FIT	ROLL 0	phone x15 36.8px 2.81deg	label 112/593 data 408/457
+FIT	SMUDGE N 0	phone x15 0.1px 0% px	label 190/593 data 357/379
+FIT	GRIME OFF	phone x15 haze 14% px	label 161/593 data 357/408
+FIT	ROLL X.075	phone x15 0.4px .04deg	label 191/593 data 374/378
+FIT	DIFF X4	phone x15 look diff x4	label 123/593 data 374/446
+ALL LABELS FIT

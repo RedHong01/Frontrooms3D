@@ -1,0 +1,37 @@
+FIT	ROLL X1	f05 27.3px 1.82deg	label 130/593 data 306/439
+FIT	ROLL X0.5	f05 8.7px .58deg	label 165/593 data 272/404
+FIT	ROLL X0.25	f05 1.9px .14deg	label 191/593 data 272/378
+FIT	ROLL X0.1	f05 0.8px .05deg	label 165/593 data 272/404
+FIT	ROLL X0.075	f05 0.6px .04deg	label 217/593 data 272/352
+FIT	ROLL 0	f05 reference	label 112/593 data 221/457
+FIT	ROLL X1	f10 38.2px 1.66deg	label 130/593 data 306/439
+FIT	ROLL X0.5	f10 28.6px 1.44deg	label 165/593 data 306/404
+FIT	ROLL X0.25	f10 10.2px .64deg	label 191/593 data 289/378
+FIT	ROLL X0.1	f10 1.0px .07deg	label 165/593 data 272/404
+FIT	ROLL X0.075	f10 0.8px .05deg	label 217/593 data 272/352
+FIT	ROLL 0	f10 reference	label 112/593 data 221/457
+FIT	ROLL X1	f15 27.4px 1.69deg	label 130/593 data 306/439
+FIT	ROLL X0.5	f15 25.1px 1.55deg	label 165/593 data 306/404
+FIT	ROLL X0.25	f15 2.0px .12deg	label 191/593 data 272/378
+FIT	ROLL X0.1	f15 0.5px .04deg	label 165/593 data 272/404
+FIT	ROLL X0.075	f15 0.4px .03deg	label 217/593 data 272/352
+FIT	ROLL 0	f15 reference	label 112/593 data 221/457
+FIT	ROLL X1	gv 35.9px 2.26deg	label 130/593 data 289/439
+FIT	ROLL X0.5	gv 9.2px .34deg	label 165/593 data 255/404
+FIT	ROLL X0.25	gv 4.4px .21deg	label 191/593 data 255/378
+FIT	ROLL X0.1	gv 1.1px .05deg	label 165/593 data 255/404
+FIT	ROLL X0.075	gv 1.0px .04deg	label 217/593 data 255/352
+FIT	ROLL 0	gv reference	label 112/593 data 204/457
+FIT	ROLL X1	s00 34.5px 1.54deg	label 130/593 data 306/439
+FIT	ROLL X0.5	s00 18.3px .77deg	label 165/593 data 289/404
+FIT	ROLL X0.25	s00 4.9px .26deg	label 191/593 data 272/378
+FIT	ROLL X0.1	s00 0.9px .04deg	label 165/593 data 272/404
+FIT	ROLL X0.075	s00 0.7px .03deg	label 217/593 data 272/352
+FIT	ROLL 0	s00 reference	label 112/593 data 221/457
+FIT	ROLL X1	n0sf 19.3px 1.32deg	label 130/593 data 323/439
+FIT	ROLL X0.5	n0sf 9.5px .66deg	label 165/593 data 289/404
+FIT	ROLL X0.25	n0sf 4.8px .31deg	label 191/593 data 289/378
+FIT	ROLL X0.1	n0sf 1.8px .12deg	label 165/593 data 289/404
+FIT	ROLL X0.075	n0sf 1.4px .09deg	label 217/593 data 289/352
+FIT	ROLL 0	n0sf reference	label 112/593 data 238/457
+ALL LABELS FIT

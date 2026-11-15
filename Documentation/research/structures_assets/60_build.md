@@ -1981,6 +1981,7 @@ Floors in linear light: L0 hall 0.24-0.33, Office 0.29-0.32, SP1 deck 0.55-0.59 
 - **Not measured / caveats:** the stills use steady lamps (the game's flicker, dim and dead are in the films only); job A's first still drew the L03 housing before its maps were uploaded (white frame), so the sheet uses job B, which renders a warm-up frame first; GlassRT's traced glass is not in any measured patch; the game-mode films of one stop start about 4 s apart, so their lamp phases differ (the steady control is the clean comparison).
 - Sheet: sheets/structures_lw3_lens_ab.jpg (WAIT-RED, ALL LABELS FIT, rows: L0 hall eye, L0 from below, lens crop, SP5 waxed VCT, SP1 s02, pool grid crop, SP6 s07, SP4 office, numbers).
 - Files (W/structures_assets): tools/lw3ab/ (run_lw3ab.sh, run_lw3ab_chain.sh, run_lw3ab_chain_b.sh, lw3ab_analyze.py, lw3ab_flash.py, make_lw3ab_sheet.py); lw3ab/harness/ (the clone-only harness part FrontRoomsG2LightReview.LW3.cs and its two hooks); g2_light/renders/lw3ab/ (66 films, flash_summary.tsv, job A stills), g2_light/renders/lw3ab_b/ (job B stills, lw3_lamps.tsv, lw3_frames.tsv, log.txt); lw3ab/lw3ab_numbers.tsv, lw3ab/lw3ab_flash.tsv; journal 'LW3 AB' lines 09:05-09:4x.
+- **Red's pick (this line's chat, 2026-11-11 12:54:32, the button answer to '灯罩亮度选哪个？'): "保持现在（推荐）" = 1 Today.** `FrontRoomsLampLens` keeps its default and nothing lands. The tied states stay in the light line's A/B key only, which is that line's to keep or remove. 光影水反 has been told.
 
 ## Ask 4 · Red's pick C (2026-11-11 12:45)
 
@@ -1999,3 +2000,575 @@ Line 游戏视觉 (visual), session local_a9a1dce2 (account B). Red's words, thi
   - the backquote, which cycles C, A, B, C without a rebuild.
 - **Clone harness (W, not main):** `tools/g3r/harness/FrontRoomsStructuresAssetSurvey.cs` now renders every NEW mode and the tail at C, and `newpaper0` gives A. Its earlier copy is `W/_partial/FrontRoomsStructuresAssetSurvey.cs.before_paper_default`.
 - **Combined test:** SG3-6 (C at the start, the key's cycle, V4's joins up close).
+
+## FR-5 / G8 · one post at a void corner (2026-11-11)
+
+Stage 'FR5 render' of the 游戏视觉 workflow (account B, session local_a9a1dce2), after 'FR5 author' (13:19-13:52). Unity on AC power only, one slot hold (FR5-render, 14:51:56 to FREE 14:56:19), behind LW4-keywords and ST play. Red's words this stage follows (this line's chat): 2026-11-05 17:42 "我需要你开始对structure scene里面的资产进行全方位的升级和revise，就像是主游戏项目的标准一样"; 2026-11-07 21:52:22 "全部按推荐" (the structures plan's asks as recommended); 2026-11-10 11:11 3D only, no lettering. Done here: the contract rebased on main now, rendered before | after in the clone W/proj_unlock, my own look at every frame, the numbers. Not done: nothing landed (FR-5 is a contract for the structures research line), no git, no download, nothing played aloud, nothing deleted (earlier copies moved to `W/_partial/`).
+
+### FR5.1 The contract (`W/structures_assets/kits/fr5_posts`, base = main now)
+- **What it does (NEW only, Rail and Mesh guards built while `SharedPosts` is set: Level0's field plate, KitRow's two halls, and SP6's C8, which K2 already sets):**
+  - `Plate.GuardSpans` moves a run's end along its own line to the true corner when another post-style run on the same floor reaches that grid point: -0.08 m where the two runs crossed (a plinth's convex corner, each 80 mm proud of the other), +0.08 m where each stopped short (a void's convex corner, the floor wrapping round on one level, in one room, no wall forced), 0 at a wall, a step or another floor;
+  - one post, with one flange and one saddle, per plan point and floor (`PostKey` keyed by the floor too);
+  - the top rails wait for `Finish` (`FlushRails`): chained end to end where they meet, swept once a chain, mitred at a corner, a closed ring seamless; `Kit_RailEnd_Cap` only where a chain ends free (K2 had dropped every cap under `SharedPosts`);
+  - render only: each guard's collider keeps its run's own line (`ca..cb`); TODAY never reads `SharedPosts`.
+- **Rebase:** main's Level0 moved at 13:52 (lw4_probes, 4186abd0 -> 81814176, the probe section only). The one Level0 hunk applies at +17 lines with no fuzz -> **7ecfafcc**; Kit 9c3469b6 -> 1970b007 and KitRow 2dafcab1 -> 3f642ce8 as authored. CONTRACT.diff 13 hunks +275 -17; dry run on main's files = `files/` byte for byte. The author's copy: `W/_partial/fr5_posts_before_lw4_rebase/`.
+
+### FR5.2 The build in the clone and the two jobs
+- **Sync** (`tools/g4r/sync_compare.py --apply`): the 11 files main had newer than the clone (the 13:22 deck-wet and 13:52 lw4-probe landings: Structures c3c66258, DeckWet cf5ffcc9 + meta, PoolTerrain, Well, Level0, Slide, Run, Office, Look; one Blender module). The clone's older copies are in `W/structures_assets/clone_only_save/fr5_presync/`; the synced files stay (= main).
+- **Harness:** the W master v10b (`b5024b08`: every NEW mode at ask 4 C, main's default since `structures_paper_default`) replaced the clone's `4898548c` (kept in `clone_only_save/fr5_presync/`); clone-only, it stays.
+- **Job A `fr5_main`** = main's code; **job B `fr5_new`** = main + the contract's three files; then the three files back to main's (sha1 checked). Runner `tools/fr5/run_fr5.sh` (both jobs in one hold, so the builds differ only by the contract; it never writes the want file).
+- **Each job:** SP3, SP4 and KIT every stop in TODAY and in NEW with steady lamps, grain off, placards hidden, inventories in NEW, and 34 cameras (`tools/fr5/fr5_views.tsv`) in TODAY and NEW: the 12 corners at 1 m (FOV 65, 20 degrees down) and at 3 m (FOV 60, eye height), the four V1 cell joints and V2's dais joint, the stage-ledge rail end, KIT's two guard exhibits (FOV 76), SP6 C8 at 3 m and 1 m. 142 frames each; Unity exit 0, 0 error CS, harness fail=0, console errors 0 (A 185 s; B 35 s on the shader variants A had compiled).
+
+### FR5.3 Corner by corner (my look, rule 26)
+| # | corner (district metres) | main's NEW | NEW with FR-5 |
+|---|---|---|---|
+| 1 | SP3 V1 cut NW (5.92, 18.08) | two posts 0.11 m apart, two flanges, each top rail capped | one post, the top rail mitred over it, both bottom rails coped to it |
+| 2 | SP3 V1 cut NE (12.08, 18.08) | the same | the same |
+| 3 | SP3 V1 cut SW (5.92, 12.00) / (6.00, 11.92) | end posts in the spine / suite wall's end | as main (1 px at 3 m); caps on both free ends |
+| 4 | SP3 V1 cut SE (12.08, 12.00) / (12.00, 11.92) | the same | as main (2 px at 3 m) |
+| 5 | KIT plinth 4 SW (21.08, 6.08), +1.20 | the west run and the 0.30 m stub crossed: two posts, bottom rails in an X, top rails kinked over each other | one post, bottom rails in an L, the rail mitred; the 0.22 m stub keeps its end post, its picket and its cap at the cheek |
+| 6 | KIT plinth 4 SE (23.92, 6.08) | crossed | one post |
+| 7 | KIT void SW (35.92, 2.92) | two posts 0.11 m apart | one post |
+| 8 | KIT void SE (39.08, 2.92) | the same | one post |
+| 9 | KIT void NE (39.08, 6.08) | the same | one post |
+| 10 | KIT void NW (35.92, 6.00) / (36.00, 6.08) | end posts inside plinth 6's ledge faces | as main; caps kept |
+| 11 | KIT plinth 6 SE (35.92, 6.08), +1.80, mesh | two 2 in posts side by side | one 2 in post, both runs' frames clear of it, the rail mitred |
+| 12 | KIT tile hall plinth 5 SW (27.08, 21.08), +1.50 | crossed | one post |
+
+- **Cell joints** (V1 x 9 south and north, z 15 west and east; V2's dais x 33 at -1.50): the coincident pair, already one post to the eye, is one post now; at 1 m no visible change (the dais joint: 100 px over 2/255, max 31).
+- **Stage-ledge rail end** (30, 11.92) beside the flight cheek's sloped rail: hand-built, unchanged (0 px).
+- **SP6 C8 (the side effect):** K2's one post a corner stays; each hole's top rail is now one mitred ring (main's had each run's tube ends overlapping at the corners).
+- **The stop cameras that see the corners:** SP3 s01 (NW and NE now one post each), KIT s01 (K1's doubled post: from there the corner post and the stub's end post 0.22 m behind it still read as a pair, as built), KIT s02 (one post a corner); SP3 s00 sees SW / SE: 0 px.
+- No z-fight, no hole, no floating part. Clear gaps beside every post 82.6-149.0 mm (G12's 6 in rule; computed from `Pickets` for every run length FR-5 makes, and seen at 1 m).
+
+### FR5.4 Seen and left (for the structures research line)
+- **The post-top saddle at a joined corner** (`Kit_RailBracket_PostTop`) keeps the first run's line (`RailGuard` places it with that run's direction): under the mitre its cradle shows on the other leg at 1 m (the sheet's "top 2x" row). If wanted: turn it to the bisector at a shared corner, or leave it off there and let the mitre sit on the post's top (`FlushRails` knows the corner points).
+- **Picket count per cell:** a cell lengthened by 0.08 m (3.08 m) needs 6 pickets a bay (clear gap 130 mm), where a 3.00 m cell keeps 5 (149 mm; 5 in a 1.027 m bay would leave 153.5 mm, over the 6 in sphere). SP3 V1's west and east runs change density at their cell joint z 15, and its north run (6 a bay) faces the south run (5 a bay). Within G12 and not seen as a step at any stop; leave unless the owners want one count per ring.
+- **KIT's plinth labels** (`KitRow.Labels`: TextMesh on the signs' dynamic font, named "Kit label", so the harness's `SAS_NOPLACARD` keeps them) draw their glyphs differently in two Unity sessions: a pixel proof across sessions in KIT must mask them (done here) or hide them.
+
+### FR5.5 Numbers (`renders/fr5_proof.tsv`, `renders/fr5_compare.tsv`, diff maps `renders/fr5_tiles/diff_*.png`)
+- **NEW off = today:** 71 TODAY frames (SP3 29, SP4 16, KIT 24, SP6 2), main's code against the contract's: **0 px over 1/255 off KIT's label text** (largest difference 1); 5,544 px on the label text, the same text in both runs.
+- **Unintended change in NEW** (px over 2/255 outside each run FR-5 rebuilds, its floor band, the cut's faces, the floor under a void, and KIT's labels): SP3 stops 1 of 15 changed (s01, inside the guards), outside 0; **SP4 0 of 16 changed** (largest 1); KIT stops 5 of 6 changed, outside 162 px (largest 6); corner cameras outside at most 7,728 px a frame, largest 9 / 255: the changed rails' long shadows on the floor past the masks (looked at in the diff maps). Nothing else moved.
+- **Cost in NEW (inventory):** SP3 renderers 3,536 -> 3,452 (-84), LOD0 triangles 700,410 -> 681,210 (-19,200); KIT 828 -> 756 (-72), 171,256 -> 154,732 (-16,524); materials and collider parts unchanged (SP3 117, KIT 2); SP4 identical.
+- **Guard push test:** the g3r harness has none for these runs (the stair harness's push test covers the stair's own guards). FR-5 moves no collider: each guard's box keeps its run's own line, the collider counts match, TODAY is untouched.
+- **Gates (rule 25):** `fr gate --staging kits/fr5_posts` FR GATE OK macOS + iOS, 0 errors, 3 overrides (14:00, again 15:17 on main as it stands); Roslyn on the clone's whole tree before each job, 0 errors; dry run clean.
+
+### FR5.6 Files and how to resume
+- Contract: `W/structures_assets/kits/fr5_posts` (`base/` + `SHA1S.txt`, `files/`, `files_SHA1S.txt`, `CONTRACT.diff`, `GATE.txt`).
+- Tools: `tools/fr5/run_fr5.sh` (the hold and both jobs), `fr5_views.tsv` (the cameras), `fr5_compare.py` (proof, change, diff maps), `make_fr5_sheet.py` + `fr5_look.tsv` (the sheet and my look's lines). Frames `renders/fr5_main`, `renders/fr5_new`; logs `logs/fr5/`.
+- The clone after the hold: main as of 14:52 plus harness v10b; the contract's three files back to main's (sha1 checked). Main moved after the sync only in `FrontRooms3DGame.cs` and `FrontRooms3DGame.WalkableStair.cs` (not scene 4's builders).
+- Resume: `zsh tools/fr5/run_fr5.sh` (waits for FREE + NONE), then `W/venv/bin/python -B tools/fr5/fr5_compare.py`, then `FR5_STAMP=... W/venv/bin/python -B tools/fr5/make_fr5_sheet.py`.
+
+![FR-5 / G8 · one post at a void corner](sheets/structures_fr5_posts.jpg)
+
+## G5 · the G1 fix-2 leftovers (2026-11-12)
+
+Stage agent of the 游戏视觉 workflow of session local_a9a1dce2 (account B), 06:56-10:46. Red's words this stage follows (this line's chat): 2026-11-05 17:42 "我需要你开始对structure scene里面的资产进行全方位的升级和revise，就像是主游戏项目的标准一样", 17:42:55 "升级的逻辑和之前一样，调研现行，再进行revise"; 2026-11-07 21:58:37 "光影水反应该给图1 structure scene，未来图2泳池组不在推进和细化，开始删除并且节省空间。光照改在图1开始做，并且滑梯，墙壁等资产需要游戏视觉进行调研review的同时revise和升级。"; 21:52:22 "全部按推荐"; 2026-11-10 11:11:45 "目前先别做平面视觉相关的工作，把额度用在所有3d视觉相关的" (3D only: no lettering); 2026-11-11 12:45:31 "选 C（推荐）" (paper C, the renders' default) and 12:54:32 "保持现在（推荐）" (the L03 lens as today). Nothing here changes a lamp, a lens, the paper, the water or FrontRoomsSurface. Built and rendered in the clone W/proj_unlock under the slot rule, on AC power; nothing landed; no git; no download; nothing played; nothing deleted (moved aside to W/_partial only).
+
+### G5.1 What the leftovers were, and what stood in main (researched first)
+- The state file's list (handoff/visual.md section 3 item 2) predates G2-d: **C7** (the cove base) and **C13** (KIT's three edges) were built by G2-d and are in main (FrontRoomsStructurePoolFinish.cs dc3e8997, KitRow.cs 2dafcab1: cove 1,103 m, the EJ171 field joints, KIT's row-2 exhibit basins). What C7 still lacked is what its name asks: "movement joints along the wall feet"; G2-d laid field joints only and listed "inside-corner and wall joints" as not built.
+- **FR-6** (the K1 review, briefs/visual.md 2026-11-06 18:03, Polish: "the KIT void-edge section reads as a 0.68 m slab"): both KIT voids still show today's section box in NEW, 0.95 m (Level 0) and 1.0 m (tile) of trowelled concrete with tie holes under the floor.
+- **The two hero details** (G2c.4 "Open"): at SP1's tower cap (a tiled half-wall ring with a rounded top, cut 35-100 deg onto the start room) each jamb top left a corner open where the face's top round, the jamb's round and the square jamb top did not meet (a visible flap on the inner face at 0.35 m); at every tiled arch's springing the pier's box kept a square corner over the intrados's bullnose for its first ~0.15 m (the round's face edge leaves the jamb line by dy^2 / 2R: 9.5 mm only 0.151 m up at R 1.2).
+- **The 60_build correction for KIT's colliders** (doc only): G5.3.
+
+### G5.2 The fixes and their real references
+- **C7, the perimeter and corner joints** (ours, FrontRoomsStructurePoolFinish.cs): TCNA EJ171 asks a movement joint round the perimeter of every tile floor and at every change of plane (IMI's EJ171 detail: two horizontal joints where the floor meets the walls and a vertical joint at the inside corner of two tile walls, each on a backer rod); with a ceramic cove base the joint is the sealant between the floor tile and the cove's lip, about 1/4 in and never under 1/8 in (TileLetter's answer on cove base). Built: a 6 mm tooled polyurethane bead along every cove's toe (the structures trim sheet's sealant strip, centred 105 mm from the wall's face), a 4 mm bead (Red's tile's grout width) in every inside corner where two tiled walls over a PoolFinish cove meet, from the cove's top to the lower face's top, and the field joints now stop against the toe joint instead of running on under the cove (their ends found to 1 mm, no longer to 5 cm). The cove chains are not clean polylines (stubs, back-tracks where each wall's run is carried into the other, the rounds' facets: the first render showed it), so the joints are a second pass over every chain: split where it turns back, offset to the toe, kept only where the line lies on a dry deck, on the room's side of its nearest cove wall (coincident walls of opposite sides take the room's), outside every tiled wall and no nearer to any cove wall than the toe; an inside corner's joint stands where two kept lines meet with the room between them, or where one kept line turns into the room by 30-150 degrees (a cove carried round the corner).
+- **C13**: looked at, no change (G5.5).
+- **FR-6, KIT's void edge** (theirs: Kit.cs `Plate.SectionReal` and the call, KitRow.cs turns it on and adds the plenum; ours: the new FrontRoomsStructureVoidEdge.cs): on the Level 0 side the section V1 designs (70 section 5 (a): "carpet, slab 0.20, plenum ... down to the lower grid at -1.00, the grid cut back at the void"; 40 section 11.4's VOID EDGE "shows its section") with 20_research F9's period parts: the carpet and its aluminium bar (the plate's), the composite slab's galvanised bent-plate pour stop (14 ga, 2 mm proud, the slab's full depth to its soffit 0.25 under the floor; the SDI pour-stop selection table runs 20-10 ga by slab depth and overhang), under it the opening's W16x26 edge beam (AISC 399 x 140 mm) in about 20 mm of spray-applied fireproofing (Prop_Fireproofing), its flanges 25 mm behind the pour stop, carried past the corners into each other; the plenum dark (V1's 0.10 grey linings on the slab's soffit and the ceiling's top, the room's sides closed, a skin on the cut ceiling's edge) and the grid cut back on a white 7/8 in trim angle. On the pool side a natatorium leaves no slab or beam bare: the opening's sides are the hall's own field tile from the deck down to the lower ceiling, flush with the deck's edge, every exposed arris in the tile's bullnose (K1's bevels by material).
+- **The springing** (theirs: Kit.cs `RunPiece` and the occluder; ours: `CurveTile.Arch`): over a tiled round head's springing the pier's box stops one round (3/8 in) short of the opening, up to the head's top, and the arch's spandrels and bullnose take that width: the jamb's round runs on into the intrados's round from the same centre, as a setter's bullnose follows the opening's outline. RunPiece's one collider a run is as before.
+- **The ring top corners** (ours: `CurveTile.Ring`): under a rounded top a jamb that reaches the top stops one round under it; the top's rounds and the cap stop one round short of the jamb's plane on each face; the corner is turned as a setter turns it with trim (a bullnose out-corner on each face, Daltile's SCRL4449-type "Bullnose Outcorner", and a round along the jamb's top): two sphere octants on the jamb rounds' own centres, the jamb-top round between them, and a sub-millimetre bridge to each face's top round (the facet chord leaves them 0.2 mm apart).
+
+### G5.3 The correction for 60_build (KIT's colliders; doc only, nothing built)
+G1-a.6's "Correction 2026-11-06 18:1x" stands; it should name the spans, and three later lines need the same exception:
+
+| Hall | Plinth (top) | Spans (district metres, the guard line in brackets) | TODAY: the plate's LedgeGuard | NEW: GuardRow's style |
+|---|---|---|---|---|
+| Level 0 | 4 (+1.20, x 21-24, z 6-9) | S (z 6.08): x 21.00-21.30, 22.50-24.00; W (x 21.08), E (x 23.92): z 6-9 | half wall, a box 0.16 x 1.03 | rail, 0.05 x 1.07 |
+| Level 0 | 5 (+1.50, x 27-30) | S (z 6.08): x 27.00-27.30, 28.50-30.00; W (x 27.08): z 6-9 | half wall 0.16 x 1.03 | glass, 0.06 x 1.07 (on the run's own line; FR-2's end inset is render only) |
+| Level 0 | 6 (+1.80, x 33-36) | S (z 6.08): x 33-36; E (x 35.92): z 6-9 | half wall 0.16 x 1.03 | woven wire, 0.05 x 1.07 |
+| tile | 4 (+1.20, x 21-24, z 21-24) | S (z 21.10 -> 21.08): x 21.00-21.30, 22.50-24.00; W (x 21.10 -> 21.08), E (x 23.90 -> 23.92): z 21-24 | tile wall, 0.20 x 1.07 | glass, 0.06 x 1.07 |
+| tile | 5 (+1.50, x 27-30) | S (z 21.10 -> 21.08): x 27.00-27.30, 28.50-30.00; W (x 27.10 -> 27.08): z 21-24 | tile wall 0.20 x 1.07 | rail, 0.05 x 1.07 |
+
+Sixteen spans (Level 0 nine, tile seven): plinth 3 and the tile hall's plinth 6 keep the plate's own style, and the step runs' cheeks keep LedgeGuard in both modes. Each box stands on its plinth's edge from the plinth's top and is at least 1.03 m high, so the walker (1.75 m, r 0.3, step 0.3) passes neither; the floods are identical (KIT 10,812 floor points in both modes' walks of record). Lines to correct: G1r.6 "Colliders are today's calls in both modes", G1x.3 "Lights and colliders are unchanged in every district" and G1x.4 "colliders are today's calls" each take "except KIT's 16 guard spans in NEW (G1-a.6's correction)". G5 itself moves no collider (G5.6).
+
+### G5.4 Build and jobs
+- The clone W/proj_unlock (main plus our clone-only harness v10b, b5024b08; silent: m_DisableAudio 1 and FrontRoomsCloneOnlySilence, its private product name). State A = main + structures_fr5_posts_contract's three files (FR-5 lands first); state B = A + G5 (kits/g5/files: Kit.cs and KitRow.cs on FR-5's payload; CurveTile.cs and PoolFinish.cs on main's; the new FrontRoomsStructureVoidEdge.cs and its .meta).
+- Jobs per state: the survey (SP1, SP2, SP6, KIT: every stop in TODAY and in NEW with the lamps steady, grain off, placards hidden; inventories in NEW; the 31 cameras of tools/g5/g5_views.tsv in NEW), the walk test (the same four districts in NEW) and LW0's 13 turning films (3 s, area rule) where glinting surfaces change.
+- Slot holds (label G5-render, on AC power checked before and after each wait; each released with every clone file back to main's sha1, journalled): 07:44:56-08:09 (A), 08:15-08:17 (B), 08:44-08:45 (a clone-only debug build of the joints), 09:02-09:06 (B_2 and a back-to-back SP6 TODAY proof A1 | B | A2), 09:22-09:25 (B_3, then A_3), 10:11:48-10:15:07 (B_4, then A_4: the inside-corner case below), 10:40:20-10:41:22 (the vertex case's corners: a debug build of SP6 logging each, then a camera at each). Every Unity job: exit 0, no error CS, harness fail 0; Roslyn macOS + iOS 0 errors on the clone's tree before each.
+- Found at the look and fixed: the first toe pass showed beads round the piers but not along the perimeter walls (the chains' stubs and back-tracks; rebuilt as the second pass of G5.2, B_2); coincident walls of opposite sides failed the side test (tie rule and the wall guard, B_3); the plenum's skin left a light sliver at 1 m (raised 3 mm over the lid, B_3); inside-corner joints stood only where two toe lines end at a corner, so a toe line carried round an inside corner in one piece had none: the vertex case added (B_4, +7.6 m in SP6: six 90 degree corners, each then looked at from its own camera in a clone-only debug build, 10:40:20-10:41:22: five clean 4 mm beads up real inside corners, the sixth inside the stair built over its corner, hidden like its cove; the corridor corner I first suspected is a coved wall meeting an uncoved one, which takes no joint by the rule, see G5.8).
+
+### G5.5 My look (rule 26: every frame, at eye height and at hero distance)
+- **FR-6, Level 0 void** (KIT s02, 4 m, 5 m, 1 m, 0.45 m): today's 1 m concrete band is gone; at 4-5 m the void reads as a 0.2 m slab on a framed opening: the galvanised pour stop, under it the fireproofed W16 edge beam (the beams frame into each other at the corners), the dark plenum, the lower grid cut back on its white angle. At 1 m the SFRM's texture and the pour stop's strip read as materials, not as one block.
+- **FR-6, tile void** (KIT s05, 4 m, 1 m): the opening's sides are the hall's 150 mm field tile from the deck down to the lower lid (K1 rounds the exposed arrises by material); nothing reads as bare concrete in the natatorium.
+- **Ring tops** (SP1's tower cap at 0.35 m in 2x crops and at 1.6 m): the square notch on the outer face and the open flap on the inner face are closed; three rounds meet on an octant at each jamb top; at 1.6 m the jamb tops read rounded like the cap.
+- **The springing** (SP1 at 0.45 m and 0.9 m, SP2 at 1.3 m, SP6 at 1.9 m): the jamb's bullnose runs on into the intrados's; the pier's square edge over the first ~0.15 m of the round is gone. Elsewhere on the shortened pier faces the grout lines differ by about 0.1 mm (the new vertices' float rounding): invisible.
+- **C7**: a 6 mm bead along every PoolFinish cove's toe (SP1's east cove and piers, SP6's corridor and terraces), 4 mm beads up the tiled inside corners; faint at eye height, as a real hall's joints are. Unchanged where the cove is not PoolFinish's (SP1's south wall, SP1's SE corner, SP2 F0's corner).
+- **C13** (KIT's edge exhibits at 6.9 m and 3 m): roll-out (a curb lip with the grate behind it on the deck), rim-flow (a flush grate, the water up to the deck), recessed (a slot grate, the water 0.3 m down) read as three distinct edges as G2-d built them (KitRow.cs, main; the 6.9 m camera shows the middle bay, the plinths hide the others); researched and left as built.
+- Nothing else moves: TODAY is today to the pixel; KIT's NEW frames change only inside the two voids.
+
+### G5.6 Numbers (the sheet's session, B_4 | A_4)
+- **NEW off = today:** every G5 branch reads `kit.New` / `isNew` and the pool finish builds only in NEW (the log's order). Rendered: A_3 against B_3 back to back in one hold (09:22; the final code but the vertex case, NEW only): 32 TODAY stops (SP1 5, SP2 10, SP6 11, KIT 6) 0 px over 1/255, largest 1/255, labels included; the final code B_4 against A of the first hold: SP1, SP2, KIT 21 stops 0 px; SP6 alone, back to back in one hold (09:02, A1 | B_2 | A2) 0 px at 11 stops. The clone renders SP1's and SP6's TODAY in one of two states a Unity run with the same code (SP1 s00 mean 149.5 in A, B, B_2, B_4; 171.0 in A_3, B_3, A_4), so the last hold's A_4 | B_4 differ there (8.4 M px) by that state, not by G5; worth a look by LW4's owners.
+- **NEW, A against B** (px over 2/255): KIT only inside the two voids (0 px outside them and the labels at 6 stops and 10 cameras); C13's bays 0 px off the sign labels; SP1 and SP2 at the springings, ring tops and joints only; SP6 at the springings and joints at s00-s05 and its water state at s06-s10, which varies between Unity runs whatever the code (A against A: up to 1.9 M px at s08; B_3 against B_4, both with the beads, 146,643 px of wall speckle at s04 that A_4 | B_4 do not show).
+- **Walk:** SP1 11,747, SP2 14,688, SP6 16,749, KIT 10,812 floor points in A and in every B; every walk file byte-identical; FINISHED fail=0.
+- **Colliders:** none moves: no Collider call changes in either diff; RunPiece keeps main's one box a run; every new piece is render only (the void section and plenum `solid = false` and quads, the beads). Collider components SP1 14, SP2 48, SP6 15, KIT 2 in A and in B.
+- **C7** (builder report, B_4): SP1: cove 278.0 m, field joints 230.6 m, toe joints 186.3 m, inside-corner joints 43.6 m; SP2: 140.6, 274.2, 127.5, 82.8 m; SP6: 683.7, 840.2, 504.3, 211.5 m (203.9 m before the vertex case). The cove and field-joint lengths are G2-d's (the field joints now stop at the toe joint).
+- **Cost in NEW** (A -> B): SP1 LOD0 287,492 -> 293,172 tris (+5,680: the beads +5,352, the ring tops and springing +328), renderers 510 -> 511, materials 66, colliders 14, textures 323.7 MB as before; SP2 261,952 -> 264,938 (+2,986: beads +2,970, springing +16), renderers 1,003, materials 93, colliders 48, textures 708.4 MB as before; SP6 293,957 -> 303,505 (+9,548: beads +9,456, springing +72, its cove mesh +20, there since the first B with the springing (the pool finish's scan reads the wall faces; where, not traced), nothing seen at its 11 stops and 5 cameras), renderers 609 -> 610, materials 46, colliders 15, textures 180.5 MB as before; KIT 154,732 -> 154,928 (+196: Prop_Fireproofing +176, the plenum lining +32, trim +36, tile +48, today's section box -96), renderers 756 -> 760, materials 48 -> 50, colliders 2, textures 332.2 -> 340.2 MB (+8.0 MB: Prop_Fireproofing's maps, already in main). New maps: none.
+- **LW0** (13 films of 3 s turns, A -> B): whole screen (Red's criterion A as the parent's journal records it, my reading: at least a quarter of all 30 x 18 blocks transitioning within a frame, main's transitions_general): 0 flashes in all 13 films, A and B; the most of the screen moving at once is 0.20 (SP1 s03) in both. Window reading (a warning under A): KIT s02 0.5 -> 2.0 (the new section pans through the window, up to 0.25 linear), KIT s05 4.5 -> 3.5, SP1 s00 5.5 -> 5.0, SP6 s07 4.0 -> 3.5, SP1 s04 3.0 -> 3.5 and SP6 s04 1.0 -> 1.5 (the worst window differs by 0.0014 / 0.0058 linear at most: count noise), the other 7 unchanged.
+
+### G5.7 Packages, contract, gates, land order
+- **Ours: `W/apply/structures_g5.sh`** (mkapply v2; 游戏视觉 lands it): FrontRoomsStructurePoolFinish.cs dc3e8997 -> 56e240cd, FrontRoomsStructureCurveTile.cs f501cca1 -> 50177534, the new FrontRoomsStructureVoidEdge.cs 7687d5df and its .meta (guid a43d7a995b494f079a1adfb8eb5df273); the two existing .metas kept. Inert in TODAY by itself (PoolFinish's pass and the new rounds are NEW only); the new builder is called only by the contract. DRY RUN OK on main; gate alone on main (W/structures_assets/gate_g5_pkg): FR GATE OK, Roslyn macOS + iOS 0 errors, 3 overrides.
+- **Theirs: `W/apply/structures_g5_contract`** (for 夸张结构, shaped like structures_fr5_posts_contract): Kit.cs 1970b007 -> 51ec8024 and KitRow.cs 3f642ce8 -> 6c177c09 on FR-5's payload (CONTRACT.diff 11 hunks, +62 -12): Plate.SectionReal and the void branch, the springing in RunPiece / RoundHead / the occluder, SectionReal on KIT's two plates, the plenum call. Gate on the stacked state (main + FR-5's three files + our three + the contract's two, W/structures_assets/gate_g5): FR GATE OK, Roslyn macOS + iOS 0 errors, 6 overrides; its GATE.txt is in the contract.
+- **Land order:** (1) structures_fr5_posts_contract (READY since 11-11), (2) our structures_g5.sh, (3) structures_g5_contract. Rehearsed on one scratch copy under W/_rehearsal (FR-5's patch = its files; our package's dry run there, then its payload; the contract's base sha1s, its patch = files/): REHEARSAL OK (W/_rehearsal/g5_stack_order_20261112_102646, tools/g5/rehearse_g5_stack.sh: dry runs and a hand copy, no --apply), final Kit 51ec8024, KitRow 6c177c09, Level0 7ecfafcc, CurveTile 50177534, PoolFinish 56e240cd, VoidEdge 7687d5df.
+- **60_build:** the correction in G5.3 (doc only).
+
+### G5.8 Open (none blocks landing)
+- SP1's south wall and SP2 F0's north wall have coves PoolFinish does not build, so they take no toe joint; KitRow's K-02 cove neither (the owners of those builders).
+- Level0Beyond's F7 lanes keep today's section box in NEW (their plate has `SectionMat`, not `SectionReal`); one initialiser gives them the pour stop and beam if wanted.
+- RunPiece and CurveTile.Arch share the springing width (`RoundR`, as `ownLo` / `ownHi`); a change to the arch's round must keep them equal.
+- The clone renders SP1 and SP6 in run states with the same code (SP1's TODAY light, mean 149.5 or 171.0 at s00; SP6's water; once a wall speckle at s04): not G5's, but worth a look by LW4's owners (probes, reflection proxies).
+- LW0: KIT s02 0.5 -> 2.0 in the window reading (the new section pans past; under 3). Red answered the two open questions at 09:54:12 (as the parent's journal records, 10:02: "全部按推荐", flash criterion A, a quarter of the whole screen; LW4 step 4 B, box projection now): under the whole-screen reading every film counts 0 in A and in B, so the window counts are warnings. Box projection lands separately (the parent's urp_box_projection); these frames are main's URP, box projection off. The walkable stair stays off.
+- An inside corner where only one wall has a PoolFinish cove (SP6's corridor corner at 0.35 m) takes no vertical joint: the rule needs a toe line on both walls. EJ171 would joint it too; a later pass could place it from the cove's foot and the uncoved wall.
+- KIT's exhibit water stays walkable (the owners', as before).
+
+### G5.9 Files and resume
+- Code: W/structures_assets/kits/g5/files (B's files), kits/g5/debug and kits/g5/debug_vertex (clone-only debug copies, never landed). Package W/apply/structures_g5.sh (+ _payload, _base, _bases.txt, _expected.txt, _keep.txt, .diff); contract W/apply/structures_g5_contract (README.md, files/, base/, CONTRACT.diff, files_SHA1S.txt, GATE.txt). Gates W/structures_assets/gate_g5, gate_g5_pkg.
+- Renders: W/structures_assets/renders/g5_a_4 | g5_b_4 (the sheet's), g5_a_3 | g5_b_3, g5_b_2, g5_a | g5_b, the SP6 proof g5_proof_a1 | g5_proof_b | g5_proof_a2, the vertex corners renders/g5_vviews (cameras tools/g5/g5_views_vdebug.tsv); compares renders/g5_compare_4.tsv, g5_proof_4.tsv, g5_tiles_4/; walk renders/walk/g5_walk_*; films g2_light/renders/g5_flash_*. Tools W/structures_assets/tools/g5/. Logs W/structures_assets/logs/g5/. Journal lines tagged G5.
+- Sheet: W/structures_assets/to_main/Documentation/research/structures_assets/sheets/structures_g5.jpg (+ _fit.txt).
+- Resume: nothing of G5 is pending. The parent lands our package; the contract goes to 夸张结构 to land after their FR-5; this section goes into the structures docs when the parent merges the staged sections.
+
+**The parent, 2026-11-12 10:5x.** Our package `W/apply/structures_g5.sh` **landed 10:53** before FR-5 (FR GATE OK on main as it stood, `gate_g5_pkg`; DRY RUN OK; MANIFEST OK): it compiles alone and acts only in NEW, so scene 4's NEW now has C7's toe and inside-corner beads and SP1's closed ring tops; the springing and FR-6's void edges arrive with `structures_g5_contract` (夸张结构调研与设计, after `structures_fr5_posts_contract`; the contract's gate ran on main + FR-5 + this package + the contract). Sheet `sheets/structures_g5.jpg` (+ `_fit.txt`). The clone finding of G5.8 (SP1 and SP6 rendering in one of two states per Unity run with the same code) goes to our LW4 follow-up.
+
+## LW0 lens under the whole-screen rule (2026-11-12)
+<!-- staged for Frontrooms3D/Documentation/research/structures_assets/60_build.md, after "G5 · the G1 fix-2 leftovers"; sheet
+     sheets/structures_lens_rule_a.jpg (+ _fit.txt) from W/structures_assets/to_main/Documentation/research/structures_assets/ -->
+
+Stage LENS-AB of 游戏视觉 (workflow of local_a9a1dce2, account B), 2026-11-12 13:48 to 15:55. Red's words it follows (verbatim,
+this line's chat): 2026-11-12 09:54:12 "全部按推荐" (flash criterion A: a flash counts when it covers a quarter of the WHOLE screen,
+the 10-degree window a warning); 2026-11-10 12:23:46 "方案A（推荐）" (LW0 plan A, item (1): 灯具适配 dims ONLY the pool grid's L03
+lenses); 2026-11-11 12:54:32 "保持现在（推荐）" (LW3: the L03 lens keeps today's level); 2026-11-10 11:11:45 "目前先别做平面视觉相关的
+工作，把额度用在所有3d视觉相关的" (3D only). Nothing in main changed and no package was made (FrontRoomsTrofferKit.cs is 灯具适配's);
+every render in the clone W/proj_unlock (main's files, sha1-checked at every slot take and release) with a clone-only harness part;
+nothing played aloud; no git; no download.
+
+**The decision for Red.** Whether SP1's pool grid keeps its L03 lenses at 0.4 of the lens drive (plan A item (1): 灯具适配 set it on
+11-10 because the 10-degree window counted SP1 s02 at 6.0 with the lenses at 1.8) or goes back to 1.8, the level of every other L03
+in the game (Red 10-31). By the whole-screen rule the dim is no longer needed for safety (80_stairwell 6.22 row 4: 0.0 at every
+lens level), so the choice is now a look choice. Both were rendered on today's main, side by side, in one Unity run per comparison.
+
+### LWR.1 The lens states (what each number multiplies)
+
+| state | where | what it multiplies | as rendered today (SP1, from below) |
+|---|---|---|---|
+| **1.8** | `FrontRoomsTrofferKit.LensPeak` (3082fe72 :40), Red 2026-10-31 ("L03 with the lens at 1.8") | the L03 lens's band peak, the drive as a material colour is passed (gamma): every L03 in the game, the start room, the title corridor, the map, scene 4's other districts | one flat white panel (LWR.4) |
+| **0.4** (today) | `FrontRoomsTrofferKit.PoolGridLensDefault` (3082fe72 :57, 灯具适配's, line zone_lamps), read by `FrontRoomsStructuresSlide.BuildFloatingCeiling` (33586430 :805-809, `kit.New ? PoolGridLensLevel : 1f`) into `FrontRoomsStructuresKit.Troffer`'s `lensLevel` (51ec8024) | the six lit lenses of SP1's floating lay-in grid (eight cells, two dead by design), NEW only: `LensDrive x 0.4` = a band peak of 0.72 as passed (about x0.13 in linear light). Their lights (5.0 each), tint, bands, lamp logic and GZ-A proxies do not read it | four tubes and the prism ribs (LWR.4) |
+| history | 1.8 until 2026-11-10 12:50; 0.2 at 12:50 (灯具适配's first step: "as cream as the grid"); 0.4 since 15:08 | | |
+| LW3 Tied x0.55 / x1.0 | `FrontRoomsLampLens` 37ae4677, 光影水反's scene-4 key Shift + . (`FrontRoomsStructuresWater` cfcb434f) | every lens's drive replaced by pi x I / A x the light's colour x the view factor x the builder's share (the pool grid's 0.4: `ShareOf` = lensEmission / LensPeak) | one flat cream-white panel at both factors, in every zone (LW3 lens A/B) |
+
+**LW3's tied states are not part of this choice.** Red's pick of 11-11 ("保持现在（推荐）") stands on the look: 80_stairwell 6.22 row
+8 found that the tie's photosafety FAIL was the window's (0.0 in all 66 films by the screen), and what is left is that Today shows
+the tubes and the prism lines. Under the tie the L03 clips to one flat panel at both factors, so the pool grid's share (0.4 or 1)
+multiplies a lens that is already at the grade's white: the tie and this level do not interact on screen, and nothing here
+reopens LW3.
+
+### LWR.2 As a player feels it
+
+- **0.4, today (REC).** On SP1's deck the grid's lenses read as white lit panels: seen 65-82 degrees off their axis, their glossy
+  face (`Troffer_Lens` is FrontRooms/Surface at smoothness 1) mirrors the lit hall, most likely brighter since box projection
+  (main's URP since 10:43; LW4 6.9 listed SP1's lenses among the surfaces whose reflections it moves): on 11-11 the same two
+  lenses read 156-173 at s02, today 208-212 at either level and 208-211 with no emission at all. Standing on the
+  terraces under the grid and looking up, each lens shows its four tubes and its prism ribs: the 1990 prismatic troffer of
+  Red's L03, softer than in Level 0 because the white tile hall around it is far brighter than Level 0's olive ceiling. The
+  catch pool's lens glints stay as they are.
+- **1.8, as Level 0's number.** From the deck: the same white panels, a hair hotter. In the catch pool: the two lens glints
+  brighter (3-41 levels, 0.3 % of the frame at s02). Under the grid looking up: each lens is one flat white panel, the tubes and
+  ribs gone: the look the tied states had in LW3. It differs from Level 0 because of the room around the lens: in Level 0 the
+  tubes reach the white (209) while the gaps between them stay dark in the dim olive room (today's Level 0 lens from below:
+  p5 / p50 / p95 196 / 208 / 209, lens : floor 6.5), so the four tubes read; SP1's grade sits about 0.4 EV over Level 0's (post
+  exposure +0.55 against +0.15, LW3's post log of 11-11), its white is at 220, and the lens's glossy face mirrors a white hall,
+  so 1.8 lifts the gaps to the white as well (3/4 of the opening at exactly 220-221) and the tubes vanish. At 0.4 the tubes
+  reach SP1's white while the gaps stay under it: the tubes read, softer than Level 0's.
+- **The same at either level:** the hall's read (frame means move 0.0-0.35 levels), the glazed tile (its reflections come from
+  the probes, which show the lamps through their GZ-A proxies: a probe captured again with each lens changes nothing the lens
+  caused), flashes by the rule, stripe patterns.
+
+### LWR.3 How it was rendered
+
+- **Clone** W/proj_unlock = main for every file main changed today, checked at every take and release (34, then 41 files; synced
+  at the first take 14:08: `FrontRoomsWaterSubmerged.cs` eb285d79 -> 70b656a2, `FrontRoomsStructuresPoolTerrain.cs` 294de4c1 ->
+  cb7ccbff, 夸张结构's b2_full of 13:47), Surface a0cd996f and both URP assets (box projection 1) as main; Roslyn macOS + iOS 0
+  errors on the clone's tree before every job; silent clone, private product name. The slot was shared turn by turn with
+  TILE-compile, POOL-DOORS and TROFFER-modes (journal LENS-AB lines).
+- **Harness**: FrontRoomsG2LightReview (clone-only) and a new part `FrontRoomsG2LightReview.GridLens.cs` (master
+  `W/structures_assets/lensab/harness/`): the token `grid<x>` writes the Look's own lamp records of the six grid lenses to
+  `lensEmission = drive x x` and re-drives each through the Look's own `DriveLens`, which is exactly what
+  `PoolGridLensDefault = x` builds (`Kit.Troffer` scales only that drive; the lights and the GZ-A proxies never read it);
+  `recap` captures SP1's probes again; `G2L_PIN=1` holds the ripple clock between shots; `G2L_SLOW=40` makes every frame last
+  at least 40 ms of wall time (surface_detail 6.11.7: SP6's water preview ticks then fire before every shot); every job starts
+  in TODAY for the canary (SP1 s00 as the survey shoots it), then NEW.
+- **Each comparison inside one Unity run** (surface_detail 6.11): job S 14:12-14:18 (stills: grain + dithering ON, every lamp
+  steady; LW3's grain-off frames with the camera's HDR frame and the per-lamp lens : floor rows; exit 0, fail=0, 47 shots,
+  console errors 0, canary 149.34 = normal); job F 14:54-15:05 (the grain-off frames again as 0.4 | 1.8 | 0.4 again, the second
+  0.4 frame mapping what moves by itself, i.e. the falls on `_Time`, grown by 8 px and left out of every count; 28 turn films;
+  exit 0, fail=0, 31 shots, canary 149.34); job W 15:24-15:30 (LW3 frames from below, up the east strip and at s02 with the lens's
+  emission at 0 beside 0.4 and 1.8; Level 0's L03 from below for reference; seven walks: 1920 x 1080 grain on with every lamp
+  steady for the film, 960 x 540 grain off in the game's modes and steady, and the steady 0.4 walk twice; exit 0, fail=0, 18
+  shots, canary 149.34).
+- **Flashes**: main's `Tools/lookdev/flash_check.py` 449c6631 `readings()` on 30 x 18 block means of linear light at 60 fps
+  (`tools/lensab/lensab_flash.py`): the rule (25 % of the whole screen), the window reading beside it as a warning only, the
+  per-block count, the largest share of the frame changing together. Turn films 960 x 540, grain off, the game's lamp modes
+  (the pool districts' troffers are steady there; `Look.cs` :647) and two every-lamp-steady controls.
+- **Patterns**: `W/structures_assets/tools/pattern_check.py frames` on the grain-off frames of both levels.
+
+### LWR.4 Numbers
+
+**The lens itself** (grain-off frames, luma of the 8-bit frame inside the lens opening, inset 8 %; lens : floor in linear light
+before the tonemapper, LW3's method, the floor a 0.8 m patch under the same lens):
+
+| view (angle off the lens axis, distance) | 0.4: opening p5 / p50 / p95 | 1.8: opening p5 / p50 / p95 | lens : floor 0.4 -> 1.8 | lens luma 0.4 -> 1.8 |
+|---|---|---|---|---|
+| from below, under the lens at (9, 13.8) (14 deg, 2.0 m above the eye) | 192 / 214 / 220 | 213 / 220 / 221 | 2.08 -> 5.09 | 212 -> 220 |
+| up the east strip, nearest lens (43 deg, 4.1 m) | 199 / 211 / 216 | 217 / 219 / 220 | (floor not in view) | 211 -> 219 |
+| s03 terrace top, nearest lens (67 deg, 3.5 m) | | | 0.79 -> 2.66 | 156 -> 199 |
+| s00 arrival (71 deg, 11.6 m) | | | 2.36 -> 4.70 | 182 -> 195 |
+| s02 eye, two lenses (69-71 deg, 10.6-11.8 m) | | | 12.1-14.3 -> 14.4-16.5 | 209-212 -> 209-213 |
+| the grid view, two lenses (65-67 deg, 8.9-9.7 m) | | | 6.9-9.3 -> 9.2-11.7 | 213-218 -> 213-218 |
+
+The grade's white in SP1 is 220-221 (grain off); Level 0's is 209 (its lens from below today: luma 205, opening 196 / 208 / 209,
+lens : floor 6.5; 7.0 on 11-11). At grazing views most of the lens's light is its glossy face: with its emission at 0 (job W) the
+two s02 lenses still read lens Y 8.18 / 6.56 (luma 211 / 208), against 8.37 / 6.76 at 0.4 and 9.70 / 8.03 at 1.8, so from the deck
+the glossy face gives 97-98 % of the lens's light at 0.4 and 82-84 % at 1.8; from below it gives 0.73 of 0.95 at 0.4 (78 %) and
+0.73 of
+2.21 at 1.8 (33 %), and the unlit opening reads p5 / p50 / p95 183 / 203 / 219 (the prism grid with no light behind it; sheet row
+3).
+
+**What the 1.8 lens changes in the frame** (job F, the same camera, pixels changed by more than 3 levels where the two 0.4 frames
+agree; above / below the horizon from the camera's pitch):
+
+| view | changed by the lens | above the horizon (lens, halo) | below it (reflections) | > 10 levels | largest | moves by itself (left out) |
+|---|---|---|---|---|---|---|
+| from below | 1.99 % | 1.99 % | 0 | 1.10 % | 54 | 0 |
+| up the east strip | 0.63 % | 0.63 % | 0 | 0.30 % | 44 | 0 |
+| s03 terrace top | 0.67 % | 0.67 % | 0.00 % | 0.63 % | 105 | 0.15 % |
+| s02 eye | 0.31 % | 0.01 % | 0.29 % (the catch pool's glints) | 0.01 % | 41 | 0.03 % |
+| s00 arrival | 0.09 % | 0.09 % | 0.00 % | 0.07 % | 54 | 0.65 % (the falls) |
+| the court | 0.04 % | 0.01 % | 0.04 % | 0.00 % | 41 | 1.76 % (the falls) |
+| the grid view | 0.03 % | 0.03 % | 0.00 % | 0.01 % | 65 | 0.11 % |
+| SP2 s05, SP6 s04, SP6 s07 (no grid) | 0.00 %, 0.00 %, 0.00 % | | | | | 6.2 %, 2.3 %, 0 |
+| s01 tub, s04 tower foot (grid not in view; job S) | 0.00 %, 0.00 % | | | | 1 | |
+
+Frame means move by +0.00 to +0.35 levels. Job S's pairs (another run) give the same within 0.03 points where nothing moves by
+itself (s02 0.32 %, from below 2.01 %, the strip 0.62 %, s03 0.68 %).
+
+**The probes do not carry the lens** (job S, s02): 1.8 with SP1's probes captured again against 0.4 captured again differs
+exactly as 1.8 against 0.4 does without the recapture (largest disagreement 7.8 levels on 0.0003 % of the frame); a recapture by
+itself moves 0.35 % of the frame by up to 15 levels, the same at both levels, so the glazed tile's lamp images do not depend on
+this level.
+
+**Flashes** (`flash_check.py` 449c6631; screen = the rule, window = the 10-degree warning; 152 deg at 76 deg/s peak as LW0
+measured, and at 300 deg/s peak):
+
+| film | 0.4 screen / window | 1.8 screen / window | largest share changing together |
+|---|---|---|---|
+| s02 eye, 76 deg/s, game modes | 0.0 / 4.0 | 0.0 / 4.5 | 15 % |
+| s02 eye, 76 deg/s, every lamp steady | 0.0 / 5.5 | 0.0 / 6.0 | 15 % |
+| the court, 76 deg/s, game / steady | 0.0 / 3.5, 0.0 / 4.5 | 0.0 / 3.5, 0.0 / 4.0 | 14 % |
+| s03 terrace top, 76 deg/s | 0.0 / 5.0 | 0.0 / 5.0 | 21 % |
+| s00 arrival / s01 tub / s04 tower foot, 76 deg/s | 0.0 / 6.0, 3.0, 3.0 | 0.0 / 5.5, 2.5, 3.0 | 17 %, 13 %, 13 % |
+| s02 eye, 300 deg/s | 0.5 / 2.0 | 0.5 / 2.0 | 37 % (the turn's own sweep, 0.67 s) |
+| the court, 300 deg/s | 0.5 / 3.0 | 0.5 / 2.5 | 38 % |
+| s03 terrace top, 300 deg/s | 1.0 / 2.5 | 0.5 / 2.5 | 53 % (the east wall leaving the frame) |
+| SP2 s05 / SP6 s04 / SP6 s07, 76 deg/s (controls) | 0.0 / 2.5, 1.5, 4.5 | 0.0 / 2.5, 1.5, 4.5 | 9-14 % |
+| the walk, game modes / steady | 0.5 / 4.0, 0.5 / 4.0 | 0.5 / 4.5, 0.5 / 4.0 | 27 % (6.47 s: the turn round the corner onto the terraces, 150 deg/s) |
+
+Red flashes 0.0 in every film (WCAG 2.2 and the older (R - G - B) x 320). Nothing counts over 3 by the rule at either level; the
+window readings are warnings and differ by 0.5 at most between the two levels, the run-to-run noise of that count. SP6 s07 is
+already filmed with 夸张结构's B2 step lights back at full (b2_full, 13:47): 0.0 by the screen, 4.5 by the window.
+
+**Stripe patterns** (`pattern_check.py frames`, grain off, 1920 x 1080): the same at both levels within 0.4 points at every view
+(s02 8.5 / 8.5 %, the court 15.6 / 15.6, s03 19.4 / 19.2, s00 15.3 / 15.3, the grid view 15.5 / 15.9); the two looking-up views
+exceed 40 % at both levels (the strip 56.5 / 56.6 %, from below 58.9 / 57.0 %), which is the glazed wall tile's grout grid at
+arm's length filling the frame, not the lens: a reading for the pattern work (80_stairwell 6.20), unchanged by this choice.
+
+**The walk** (`lensab/walk_track.tsv`: SP1's west platform by s00, east past the catch pool, up the terraces under the east strip
+to the top by s03, then a 113-degree turn to the court; 26.8 m at the scene walker's own 3.2 m/s, 11.8 s): per frame (grain off,
+every lamp steady, the 0.4 walk rendered twice to map what moves by itself) the 1.8 lens changes the frame by more than 3 levels
+on 0.16 % on average and 0.96 % at most (4.85 s: the north strip's lenses in the top of the frame, two of them with tubes and ribs
+at 0.4 and flat white at 1.8, the third white at both; sheet row 10), largest change 110 levels, in 647 of 707 frames. Flash by
+the rule 0.5 in all four numbers walks (one event: 27 % of the frame at 6.47 s, the corner turn at 150 deg/s, the same at both
+levels and in both lamp modes); the window 4.0-4.5 (a warning). The film for Red, `video/structures_lens_rule_a_walk.mp4` (1920 x
+584, 60 fps, 11.8 s: 0.4 left, 1.8 right, grain on, every lamp steady, the FRONTROOMSSS tone mark by `W/tools/recording_mark`, no
+audio track).
+
+### LWR.5 My look (rule 26: every still, the diff maps, contact sheets of every film, the walk)
+
+- Under the east strip looking up 35 degrees: at 0.4 the nearest lens shows its four tubes and the cross ribs at its lower end;
+  at 1.8 it is one white panel with only its rim; the strip's far lenses are white at both. From below (75 degrees): 0.4 a
+  prismatic troffer, softer than Level 0's; 1.8 a lit sheet of white. This is the whole visible difference up close.
+- From the deck (s02, s00, the court, the grid view): I cannot tell the two apart without the diff; the lenses read as small
+  white panels at both (since box projection they mirror the lit lid at these angles). At s02 the diff finds the two lens
+  glints in the catch pool, brighter at 1.8 and the same shape; no new streak on the glazed walls, the deck or the slide.
+- s03: the nearest lens at the top edge goes from cream with tubes to white; the hall below is the same frame.
+- The films: the 76 deg/s turns are the same film twice except the grid lenses; the 300 deg/s turns' events are the turn's own
+  sweep (the white east wall leaving the frame at s03), the same in both. The walk (contact sheets every 0.5 s and the frames
+  where the lens changes most): the hall, the catch pool and the terraces are the same film at both levels; the difference shows
+  only where lenses enter the upper frame, from about 4.5 s (the north strip overhead) and at the top during the turn (the strip's
+  nearest lens); at 9.0 s the route's last metre swings the view onto the east wall for a moment before the turn.
+- Seen and left: SP6 s04's and the court's falls move by themselves on `_Time` (the second 0.4 frame maps them); the two
+  looking-up views read over the pattern area by the wall tile's grout (above).
+
+### LWR.6 Cost, who, and the exact line
+
+- **Keep 0.4 (REC):** nothing changes; the game is as it is. Optional, comment only, whenever 灯具适配 next touches the file: the
+  "Why 0.4" paragraph of `FrontRoomsTrofferKit.cs` (3082fe72 :48-53) still gives the window count of 11-10 as the reason. Four
+  lines to add (ASCII, the file's rule) after "...dim only these lenses." (:47):
+
+  ```
+      /// Since 2026-11-12 the flash rule is a quarter of the whole screen (Red's pick in the game visual line's chat), and SP1
+      /// s02 reads 0.0 at every lens level; 0.4 is kept for the look (structures_assets 60_build.md "LW0 lens under the
+      /// whole-screen rule"): SP1's grade sits about 0.4 EV over Level 0's, so at 1.8 these lenses clip to one flat white
+      /// panel seen from below, while at 0.4 their four tubes and prism ribs still read.
+  ```
+  Ours, also comment only: `FrontRoomsLampLens.cs` (37ae4677 :17, :231) calls the dim "Red's plan A of 2026-11-10 for the pool
+  flashes"; it rides with our next package that touches the file. 夸张结构's `FrontRoomsStructuresSlide.cs` :805 says "0.2 of the
+  drive" (stale since 15:08 on 11-10): theirs to correct when they next touch it.
+- **Back to 1.8:** one constant in 灯具适配's file, landed by them or by a contract of ours (`W/apply/`, gate Roslyn macOS + iOS
+  on main with the one override, `fr land`); no other file changes (`Kit.Troffer` skips the scale at 1, so SP1's TODAY and NEW
+  lenses become identical; `FrontRoomsLampLens.ShareOf` then returns 1 for the grid by itself). The line,
+  `Assets/Scripts/Rendering/FrontRoomsTrofferKit.cs` 3082fe72 line 57:
+
+  ```
+  -    public const float PoolGridLensDefault = .4f;
+  +    public const float PoolGridLensDefault = 1f;
+  ```
+  and the summary's first sentence (:44-45) from "its L03 lenses at this share of the map's lens drive, so LensDrive x 0.4 =
+  a band peak of 0.72 as passed against LensPeak 1.8." to "its L03 lenses at this share of the map's lens drive: 1, LensPeak
+  1.8 as every other L03 (the plan-A dim of 2026-11-10 lifted 2026-11-12 under the whole-screen flash rule).", the "Why 0.4"
+  paragraph (:48-53) kept as history. Cost in play: 0 (a constant).
+
+### LWR.7 Recommendation
+
+**Keep 0.4.** The whole-screen rule removes the safety reason (0.0 at both levels; 0.5-1.0 at 300 deg/s at both), but the look
+now keeps it: under SP1's brighter grade 0.4 is the level at which the pool grid still reads as the L03 Red picked, with its four
+tubes and prism ribs, and 1.8 turns each lens into the flat panel Red declined for the tie in LW3. 1.8 buys nothing else a player
+sees: the same white panels from the deck, brighter lens glints in the catch pool, the hall, the tile, the flashes and the
+patterns unchanged. If Red prefers one number for every L03, LWR.6 has the line.
+
+### LWR.8 Files and how to resume
+
+- Sheet `sheets/structures_lens_rule_a.jpg` (+ `_fit.txt`, Shot format, FOR RED) from
+  `W/structures_assets/to_main/Documentation/research/structures_assets/sheets/`; film `video/structures_lens_rule_a_walk.mp4`
+  (10.7 MB) from `W/structures_assets/to_main/Documentation/research/structures_assets/video/`, to land beside the sheet if wanted
+  (raw encode `W/structures_assets/lensab/structures_lens_rule_a_walk_raw.mp4`).
+- Renders `W/structures_assets/g2_light/renders/lensab_stills/` (job S), `lensab_turns/` (job F, with `flash_rule_a.tsv`),
+  `lensab_walk/` (job W, with `flash_rule_a.tsv`); numbers `lensab/lensab_numbers.txt`, `lensab_numbers2.txt`, `pairs.tsv`,
+  `lens_floor.tsv`, `pattern/stills_pattern.txt`; diff tiles `lensab/tiles/`.
+- Tools `W/structures_assets/tools/lensab/`: `run_lensab.sh` (jobs S F W in one slot hold each, the take-time sync and gate,
+  the yield between jobs), `take_and_run.sh` (the slot rule), `make_walk_track.py` (route `lensab/walk_route.tsv` on G5's walk-test
+  nodes, map `lensab/walk_track_map.png`), `lensab_flash.py`, `lensab_numbers.py`, `lensab_numbers2.py`, `make_lensab_sheet.py`,
+  `make_lensab_film.py`; harness masters `lensab/harness/` (before: `lensab/harness_before/`), clone-only in
+  `Assets/Editor/G2LightReview/`.
+- Journal lines tagged LENS-AB in `W/structures_assets/journal.txt`; Unity logs `logs/lensab/`.
+- **Resume (the parent):** merge this section after "G5 · the G1 fix-2 leftovers" in `research/structures_assets/60_build.md`
+  and land the sheet + `_fit.txt`; ask Red (keep 0.4, REC / back to 1.8) with the sheet; on "1.8", the contract of LWR.6 to
+  灯具适配 (or land it ourselves as a contract package); on "keep", optionally send 灯具适配 the comment text of LWR.6.
+
+**The parent, 2026-11-12 15:5x.** The recommendation (keep 0.4) changes nothing, so Red is told rather than asked; 1.8 stays one line in 灯具适配's TrofferKit if he wants it (LWR.6). Sheet `sheets/structures_lens_rule_a.jpg` (+ `_fit.txt`); the walk film stays in W (`W/structures_assets/to_main/Documentation/research/structures_assets/video/structures_lens_rule_a_walk.mp4`, 10.7 MB).
+
+## Pool troffers in the game's lamp modes (2026-11-12)
+<!-- staged for Frontrooms3D/Documentation/research/structures_assets/60_build.md, after the last section; sheet sheets/structures_troffer_modes.jpg (+ _fit.txt) from W/structures_assets/to_main/Documentation/research/structures_assets/sheets/ -->
+
+Stage TROFFER-MODES of session local_a9a1dce2 (line 游戏视觉, account B, workflow 13:52), 14:04-16:3x. Unity only in the clone W/proj_unlock, on AC power, through the slot rule (label TROFFER-modes; holds 14:39-14:53, 15:16-15:20, 15:30-15:47, 15:57-16:02, each released with the clone's Look.cs and Surface at main's sha1). Nothing landed, no git, no download, nothing played aloud (the survey's silence, `m_DisableAudio`, MP4s without an audio track), nothing deleted (earlier copies moved into `W/_partial/`).
+
+**Why.** Red's ask 5 (11-07 21:52:22, "全部按推荐": the structures plan's recommendation, "the pool districts' fluorescent lamps stay steady until the glint photosafety finding (0d) is fixed") is met under Red's whole-screen rule (11-12 09:54:12, "全部按推荐"; research/stairwell/80_stairwell_a_production.md 6.22 row 7: 0d's own clip reads 0.5 by the screen, one cut; the pool troffers forced to Stutter read 0.0). Row 7 left one film per pool stop with the modes on. 夸张结构调研与设计 (11-12 13:4x) asked for those films with `FrontRoomsStructuresLook.cs` (bc0ab1fd) :647's pool exception off in the clone, and for one check: since K1 (their review item LC-1, briefs/visual.md 2026-11-06 18:03: "TickModes no longer forces the district's moded lamps to 1 during a probe capture") a capture sees moded lamps at their level, so a troffer dead or off at a capture could stay in the glazed tile's reflection until the next capture: "A held black row in the glaze would be the thing to see. If the films are clean, I land the one-line Look change myself."
+
+**In short.**
+- **The films are clean.** All 20 pool stops (SP1 s00-s04, SP2 F0 s05-s08, SP6 s00-s10), 24 s each in the game's lamp modes: 0.0 by the screen rule (main's `flash_check.py` 449c6631), 0.0 by the window as well, red 0.0; at most 1.7 % of the frame changes together (SP1 s02, a dead tube's strike).
+- **What the one-line change moves:** SP1's 6 grid troffers (3 steady, 1 stutter, 2 dead), SP2's 84 lamps on F1-F3 (none on F0), and nothing in SP6 (its lamps reach `AddLamp` without a lens, so they stay steady with the change too).
+- **No held black row.** The troffers' images in the glaze are their GZ-A reflection proxies, and `Look.Drive` sets a proxy from the lamp's `Scale` only, never from its mode. A troffer that is dark at a capture still shows lit in the glaze.
+- **The opposite defect is real.** SP1's two dead troffers shine in every glazed reflection and in the pool water for the whole visit. Against the same capture with each proxy at its lamp's resting level, the game frame is up to 170/255 brighter on 3-12 % of the frame (s00-s04). At SP1 s02 the water holds a full lamp image under a dead tube.
+- **Held dark.** In SP2 the F1-F3 lamps carry no proxy, so the F0 probes do hold a failing lamp's dropout until the next capture. It shows at most 8/255 on 57 pixels (s08, in the F3 glass).
+- **The smallest fix** is in their `Look.cs`: `Drive()` gives a moded lamp's proxies its resting level (dead out), plus a `RestLevel` in our `FrontRoomsStructuresLampModes.cs`. A draft of both is gated, not applied. Forcing the lamps on for the capture would undo K1's LC-1 and puts the dead tubes' light into the reflections. Re-capturing on every mode change would capture every probe of the district per flicker step.
+
+### What ran
+- **The clone.** It was brought to main at the first take (14:39: seven files that landed today, the paper inks and the stair relief among them) and at the 15:58 take (two title-stream files, pool doors live). Each take: the clone-only edit at :647, exactly as asked (`var steady = lens == null || district == 1 || district == 2 || district == 6;` -> `var steady = lens == null;`, bc0ab1fd -> a8bc4592); the survey made `partial` with one tail line (`tools/troffer_modes/tm_patch.py`; its own text put back at every release); this stage's part `Assets/Editor/StructuresAssets/FrontRoomsStructuresAssetSurvey.Troffer.cs` and the logger RunStates (both moved aside into `W/_partial/troffer_clone_new/<time>/` at every release); Roslyn on the clone's tree, macOS + iOS 0 errors, at every take. Runner `tools/troffer_modes/run_troffer.sh`, journal lines tagged TROFFER-MODES.
+- **The films** come from the survey's tail as `SAS_FILM`'s always did: NEW, the game's lamp modes, ask 4 C, LW3 Today, the stop's own camera, 60 fps, 960 x 540 JPG frames, placards hidden as in the LW0 films. For each item of `SAS_TROFFILM` the part also does the following:
+  - after the jump and 120 frames, a game capture at this stop (the Look's own `Changed`, what a key or a re-entry does), except at a district's first stop, which keeps its arrival capture;
+  - the troffer table (`troffers_<stop>.tsv`: seed, mode, place, proxies, frame position, lens state);
+  - every frame's mode levels (`levels_<stop>.tsv`);
+  - every probe capture with every moded lamp's level, light and proxies (`captures.tsv`);
+  - after the film, five stills at 1920 x 1080 with time frozen (`Time.timeScale` 0) and grain off. A: the probes as the game's last capture left them. A2: A again three frames later, the floor of a frozen pair (0 pixels over 1/255 at all 20 stops). A3: after a game capture at that instant. B: after a capture with every moded lamp steady-on. C: after a capture at each mode's resting level, with dead, dim and failing lamps' proxies at that level. Then the modes are put back exactly, because their clocks were frozen.
+- **The modes' seed.** There is no run seed. Each lamp's seed is `district * 7919 ^ round(x * 10) * 73856093 ^ round(y * 10) * 19349663 ^ round(z * 10) * 83492791` of its light's world position (Look.cs :646), so every run rolls the same modes. The clocks start at a district's arrival. Replicated outside Unity, the rolls match the game (SP1: 0.926 dead, 0.723 stutter, 0.473 / 0.188 / 0.139 steady, 0.922 dead).
+- **Two states (6.11.7 of research/surface_detail/60_build.md).** Every A / B / C comparison is within one run. SP6 ran with `RS_SLOW=40`, because 光影水反's water check still runs on the wall clock. The canary, SP1 s00 TODAY, opened every run.
+
+| run (folder under W/structures_assets/renders/) | when | stops | canary SP1 s00 TODAY | part |
+|---|---|---|---|---|
+| `troffer_modes_a` | 15:17-15:20 (190 s) | SP1 s00-s04, SP2 s05-s08 | 149.34, normal | fb66e3d9 |
+| `troffer_modes_b` | 15:30-15:47 (985 s, `RS_SLOW=40`) | SP6 s00-s10 | 149.34, normal | 5ec31ab2 |
+| `troffer_modes_a1_bright` | 14:40-14:53 (820 s: shader variants compiled on demand) | SP1, SP2 (no A3) | 169.5, bright | 8814cb93 |
+| `troffer_modes_a3_bright` | 15:58-16:02 (250 s) | SP1, SP2 | 169.5, bright | 5ec31ab2 |
+
+- **The bright runs.** The rule says to rerun a bright run, and the stage's SP1 / SP2 data is `troffer_modes_a`. The two bright runs' tails are `troffer_modes_a`'s to the pixel: every A / C still at SP1 s00 / s02 / s04 and SP2 s05 is 0 pixels over 1/255 (a1 against a: SP2 s08 differs by 210 pixels at most 11/255), and 72 of 75 sampled film frames are equal. The bright state stays in the TODAY district's own capture (6.11.5 below).
+- **The lenses in batch.** LC-4 writes a moded lamp's lens only while `Renderer.isVisible`. In this batch the walker's camera renders only through the survey's `Camera.Render`, so SP1's grid lenses never counted as seen (diagnostics: `lens_visible` 0 in SP1, 1 in SP2, where another camera evidently sees them). Part 5ec31ab2 drives every moded lens inside the film camera's frustum by LC-4's own step rule, which gives dead 0.000 and steady 0.720 (1.8 x the pool grid's 0.4). That changes no frame: `troffer_modes_a3_bright` against `troffer_modes_a` is 0 pixels in every still. The reason is that SP1's troffer lens reads the same lit or dark in this hall (below).
+
+### The films, stop by stop
+
+The SP1 and SP2 rows count the lamps that can roll (troffers, Run! strips); "in 24 s" counts all of the district's moded lamps. A / A3 / B / C are the frozen stills after each film; the numbers are the largest change in 1/255 and the pixels over 4/255 of 2,073,600.
+
+| stop | moded lamps in the frame | in 24 s: stutter dips / failing dropouts / dead strikes | screen / window / block | most of the frame at once | A vs A3 (held vs now) | A3 vs B (forced on) | A3 vs C (rest level) |
+|---|---|---|---|---|---|---|---|
+| SP1 s00 | 3 steady, 1 stutter, 1 dead | 5 / 0 / 4 | 0.0 / 0.0 / 1.0 | 0.6 % at 4.2 s | 7 / 80 | 26 / 28,031 | 119 / 244,465 |
+| SP1 s01 | 3 steady, 1 dead (behind the tub) | 5 / 0 / 2 | 0.0 / 0.0 / 0.0 | - | 3 / 0 | 9 / 5,507 | 135 / 154,716 |
+| SP1 s02 | 1 stutter, 1 dead | 4 / 0 / 3 | 0.0 / 0.0 / 2.0 | 1.7 % at 14.1 s | 4 / 0 | 14 / 49,628 | 170 / 138,724 |
+| SP1 s03 | 1 steady, 1 stutter, 1 dead | 6 / 0 / 2 | 0.0 / 0.0 / 0.0 | - | 3 / 0 | 35 / 18,525 | 146 / 89,288 |
+| SP1 s04 | none | 5 / 0 / 3 | 0.0 / 0.0 / 0.0 | - | 2 / 0 | 7 / 1,726 | 98 / 60,546 |
+| SP2 s05 | none (the gallery over the basin) | 40 / 43 / 6 | 0.0 / 0.0 / 0.0 | - | 2 / 0 | 2 / 0 | 2 / 0 |
+| SP2 s06 | none | 43 / 54 / 6 | 0.0 / 0.0 / 0.0 | - | 3 / 0 | 2 / 0 | 2 / 0 |
+| SP2 s07 | up the well: 56 steady, 9 stutter, 9 failing, 4 dead, 5 dim | 40 / 41 / 5 | 0.0 / 0.0 / 0.0 | - | 2 / 0 | 7 / 74 | 2 / 0 |
+| SP2 s08 | up the well: 56 steady, 9 stutter, 10 failing, 4 dead, 5 dim | 44 / 47 / 5 | 0.0 / 0.0 / 0.0 | - | 8 / 57 | 65 / 23,864 | 15 / 171 |
+| SP6 s00-s10 | none can roll (7-34 steady lamps in view) | 0 / 0 / 0 | 0.0 / 0.0 / 0.0 at all 11 | - | at most 2 / 0 | 0 / 0 | 0 / 0 |
+
+- **How the films were counted.** `tools/troffer_modes/tm_count.py` runs main's `flash_check.py` through its own `readings()`, with python -B, on the frames as scene 4's frame folders are always loaded (exact sRGB decode, 30 x 18 block means of linear light, 60 fps). Results are in `<run>/flash_troffer.tsv` and `.json`, with the block means in `blocks_*.npy`. Red (WCAG 2.2 and R - G - B) reads 0.0 in all 20 films, so all 20 PASS by the rule, and there is no window warning.
+- **My look at every frame** (`tools/troffer_modes/tm_look.py`, folders `<run>/look/`). Each film has a contact sheet (every 0.5 s), a range map (the largest minus the smallest of every pixel's 4 x 4 mean over all 1440 frames, x 4), a timeline (the largest block change from the frame before, and every moded lamp's level as a raster) and its event frames. What moves:
+  - SP1: a dead tube's strike (0.8 for 6-10 frames, a 0.18-0.25 block change on the wall it lights), a stutter lamp's dips (0.49-0.55, wall pools 197 -> 179) and the water;
+  - SP2 s07 / s08: the upper floors' failing and stutter lamps seen through the well, and two glints on the F0 tile;
+  - SP2 s05 / s06 and all of SP6: only the water.
+  There is no pop, no seam and no capture inside any film.
+
+### What the one-line change switches on
+- **SP1.** The floating grid's 6 L03 troffers (`FrontRoomsStructuresSlide.cs`, `kit.Troffer`). Three are steady, idx 2 at (0, 5.34, 19.8) is a stutter, and two are dead: idx 1 at (-3, 5.34, 19.8), seed 357006851, and idx 5 at (9, 5.34, 10.8), seed 1172697109. The grid's two built-dead cells stay as they were. SP1's 27 other lamps reach `AddLamp` without a lens (the night line, the down-fills and up-fills, the tower and the service void, whose lenses come later through `AttachLens` or are children of a kit lamp), so they stay steady.
+- **SP2.** 84 lamps on F1-F3: 53 troffers on F3's ceiling, 22 on F2's and 9 Run! B strips on F1. They roll 56 steady, 9 stutter, 10 failing, 4 dead and 5 dim. F0 has no lamp of its own that rolls; its lamps are K2's rig.
+- **SP6.** Nothing. Its 35 moded lamps are kit lamps (`Kit.Lamp` passes no lens to `AddLamp`), so `lens == null` keeps them steady.
+
+### The probe captures against the lamp modes
+- **When.** Two frames after the walker arrives in a district (`Look.Entered` -> `RequestCapture` -> `CaptureTick` -> `RenderCapture`: `RenderProbe` on every realtime probe of the district) and again after a district key (`Changed`), a lamp's `Scale`, the lens hook's flip, the zone look, the tile keys (`RerenderProbes`) and the water preview's own renders (K / Z / I and on arrival, through `ProbeRendered`). Nothing captures while the walker walks.
+  - In the logs (`rs_log.txt` P lines): the tail's arrival in the rebuilt SP1 is captured at frame 264 (7 probe renders). SP2 becomes current at 8242 and is captured at 8245. SP6 becomes current at 261 and is captured at 264 (10 probes). That is three frames after each arrival, with one capture per arrival (no P line at any other frame until the next capture this stage asked for).
+  - No film saw a capture: the look's forced district reads -1 on every film frame.
+- **What a capture sees** (`captures.tsv`, `capture_stats.tsv`). Since LC-1 the forced budget is 1 but each moded lamp keeps its mode level, and its proxies follow only `Scale`.
+  - SP1, 10 game captures (the arrival, 4 at later stops, 5 at the frozen instants): no troffer was off its resting level at any of them, and the 2 dead troffers' proxies were lit in all 10.
+  - SP2, 8 game captures: 6 of them held 1-3 F1-F3 lamps in a dropout or a dip, for example the arrival with lamp 79, failing, at 0.030, and s08 with lamps 72 / 83 / 88, failing, at 0.015 / 0.016 / 0.031, all three in the s08 frame. None of these lamps has a proxy.
+  - SP6, 11 game captures: no moded lamp can change.
+
+### What the glaze holds (A / A3 / B / C, the sheet's middle rows)
+- **SP1, every stop.** A against A3 is 2-7/255 on at most 80 pixels: the held capture equals a fresh one, and nothing is held dark. A3 against C is the two dead tubes' proxies.
+  - At s02: red in the A3 - C map on the west wall's glaze (two broad patches, the tubes' images in the tile), on the grid's underside and in the pool water. In the water crop (sheet row 3) the game frame holds a full lamp image under the dead tube idx 1, and C at the same instant has none.
+  - At the other stops: s00 119/255 on 244,465 pixels, s01 135 on 154,716, s03 146 on 89,288, s04 98 on 60,546.
+  - This is the frame 夸张结构 asked for, read the other way round: not a black row, but a lit image of a dark lamp.
+- **SP2 s08.** A against A3 is 57 pixels over 4/255, at most 8/255, in the F3 glass balustrade's reflection (sheet row 5, x 31). That is the held state of the dropouts, and it is negligible. Forcing the lamps on (B) brightens the well's glazed jamb by up to 65/255 on 23,864 pixels, because it lights 4 dead and 5 dim lamps that are dark in the game. SP2 s05-s07: everything within 7/255.
+- **SP6.** A3 = B = C to the pixel at all 11 stops.
+- **Paths for 夸张结构.**
+  - SP1 s02: `renders/troffer_modes_a/SP1_s02_tmA3_raw.png` (the game), `SP1_s02_tmC_raw.png` (rest level), `ab/SP1_s02_A3C_signed.png`, `SP1_s02_A3B_signed.png`; the film frame `film_SP1_s02_new/f0141.jpg` (the dead tube idx 1 strikes); `films_mp4/SP1_s02.mp4`; crops `renders/troffer_modes_tiles/src/sp1_s02_water_game.png` / `_fix.png`.
+  - SP2 s08: `SP2_s08_tmA_raw.png` / `_tmA3_raw.png`, `ab/SP2_s08_AA3_heat.png`.
+  - SP6: `renders/troffer_modes_b/SP6_s07_tmA3_raw.png` (= B = C).
+
+### How long, and how often
+- **How long.** Until the next capture: for a walker, the whole visit to the district (arrival to leaving and coming back), or until a key that captures again.
+- **How often** (`film_modes.tsv`).
+  - SP1: the dead tubes' lit proxies are in every capture, every visit. A transient state (a stutter dip, a dead strike) is under way at 0.1-0.7 % of moments, and none of the 10 captures caught one.
+  - SP2: at a random moment at least one of the 84 lamps is under half its resting level 52-60 % of the time (0.7-1.0 lamps on average, almost all of them the 10 failing lamps' dropouts), so most captures hold one or two. Through the glaze that is at most 8/255 on 57 pixels.
+  - SP6: never.
+
+### The smallest fix (draft gated, not applied: `W/structures_assets/kits/troffer_modes/fix_draft/`, `fix_draft.diff`)
+- **Theirs (夸张结构调研与设计), `FrontRoomsStructuresLook.cs`.** `Drive(Lamp l)` multiplies a proxy by its lamp's resting level, so `var on = l.light != null && l.scale * rest > .001f;` (3 lines, plus the one-line change at :647). The resting level is a constant per lamp, so no capture follows a flicker.
+- **Theirs, `FrontRoomsStructures.cs`.** Ask 5's '.' key also calls `look.Changed(current)`, so the probes take the steady or moded proxies at once.
+- **Ours, `FrontRoomsStructuresLampModes.cs`.** `RestLevel(State)`: steady and stutter 1, failing and dim 0.42 (a dim lamp's hum, about a failing lamp's mean), dead 0, and 1 while `GameModes` is off. The header's sentence "Pool lamps stay steady until the 0d glint finding is fixed" becomes the new state (80_stairwell 6.22 row 7 lists that comment as ours).
+- **Gate:** Roslyn on main with the three files, macOS + iOS 0 errors (`logs/troffer_modes/fixdraft_*.txt`).
+- **What it does (still C).** SP1's dead tubes leave the glaze and the water (up to 170/255, 3-12 % of the frame). SP2's F1-F3 lamps carry no proxy, so their held dropouts (8/255 on 57 pixels) stay; holding lights at rest level while a probe camera renders (`beginCameraRendering` / `endCameraRendering`) would remove those too, and is not worth it at that size. SP6 is unchanged.
+- **Not B, forcing the moded lamps on for the capture.** K1's LC-1 took that out because it struck every dead and dim troffer on screen for the capture's frames. It also puts the dead tubes' light into the water and the glaze (SP1 up to 35/255, SP2 s08 65/255).
+- **Not a capture per mode change.** That would render every probe of the district per flicker step (SP2's 84 lamps step many times a second), and the glaze would then flicker with the lamps.
+
+### Seen on the way
+- **SP1's troffer lens reads lit whatever its lamp does.** `Troffer_Lens.mat` (Resources/Surfaces, ours: FrontRooms/Surface, base white, smoothness 1, emission x the pool grid's 0.4) reflects the bright hall. During a stutter dip to 0.49 the lens stays at 206-207 while the wall under it goes 197 -> 179 (sheet row 7), and a dead tube's lens at emission 0 matches a steady one's. In SP1 a dead tube therefore shows only by its missing light. Whether it should read dark is a look call for the lens material (ours) and the structures line; nothing was changed.
+- **SP1's bright state came back twice (for 6.11.5 of research/surface_detail/60_build.md).**
+  - Both bright runs were the first run after TILE-compile's hold: their Surface swaps were put back at 14:39 and 15:57, and the runs compiled variants on demand inside SP1's TODAY capture.
+  - The runs after POOL-DOORS (15:17) and LENS-AB (15:30) were normal.
+  - The logger: the capture's P line at frame 67 and the S line at s00 equal a normal run's in every logged field. The Q line does not: probe #2's cube at mip 3 has a mean luminance of 8.83 against 2.07, its +X face 37.9 against 2.34 and its +Z 6.84 against 2.69. Something far brighter was rendered east of the probe in that capture.
+  - The bright canary is byte-identical in both runs, and the NEW tail is not touched.
+- **KIT's tile hall** has 9 proxied lamps and is moded in NEW today, so a dead one there would show the same lit image. KIT was not filmed here.
+
+### Sheet, films, files, resume
+- **Sheet** `sheets/structures_troffer_modes.jpg` (1919 x 2929, 21 tiles, `_fit.txt` ALL LABELS FIT, Shot format, every tile looked at; maker `tools/troffer_modes/make_troffer_sheet.py` with `sheet_rows.json` and `make_troffer_tiles.py`).
+- **Films:** 20 silent MP4s with the FRONTROOMSSS tone mark (`W/tools/recording_mark`) in `renders/troffer_modes_a/films_mp4/` and `renders/troffer_modes_b/films_mp4/` (`_raw.mp4` unmarked), made by `tools/troffer_modes/tm_films.sh`. The flash count reads the JPG frames, never these files.
+- **Data:** `renders/troffer_modes_a` and `troffer_modes_b` hold `film_*`, `troffers_*.tsv`, `levels_*.tsv`, `captures.tsv`, `capture_stats.tsv`, `film_modes.tsv`, `flash_troffer.tsv`, `ab/ab.tsv` with the heat and signed maps, `look/`, `rs_log.txt` and the stills. The two bright runs' film folders (2.6 GB) duplicate `troffer_modes_a`'s frames; only their canary, `rs_log.txt` and stills carry anything new.
+- **Tools:** `W/structures_assets/tools/troffer_modes/` (`run_troffer.sh`, `tm_patch.py`, `harness/` master of the part, `tm_count.py`, `tm_look.py`, `tm_ab.py`, `tm_capture_stats.py`, `tm_films.sh`, the sheet makers). Logs: `logs/troffer_modes/`. Journal lines tagged TROFFER-MODES.
+- **For 夸张结构调研与设计.** Their condition holds: the films are clean, so the one-line change at :647 can land. They should know that it makes SP1's 2 dead tubes shine in the glaze and the water until `Drive()` takes the resting level, as in the draft.
+- **For us (游戏视觉).** `RestLevel` and the header comment in `FrontRoomsStructuresLampModes.cs` (draft in `fix_draft/ours/`), landed with or after their change. The 6.11.5 data above goes to the two-states record.
+
+**The parent, 2026-11-12 16:3x.** Our half of the fix landed (`FrontRoomsStructuresLampModes.cs` da7d7407 -> f999bb80: `RestLevel(State)` and the header; FR GATE OK, inert until a caller uses it). The films and the draft for their files (`W/structures_assets/kits/troffer_modes/fix_draft/theirs`: Look.cs :647 + `Drive()` at the resting level, FrontRoomsStructures.cs's ask-5 key recapture) went to 夸张结构调研与设计, who land :647. Sheet `sheets/structures_troffer_modes.jpg` (+ `_fit.txt`).
+
+## Porting the structures upgrades to the game: audit (2026-11-12)
+
+Stage PORT-AUDIT of 游戏视觉 (workflow of local_a9a1dce2, account B), 2026-11-12 18:24-18:5x. Red's words it answers (this line's chat, 2026-11-12 18:18:31, plain user turn, item 1): "首先这两天游戏视觉做的所有更新我需要你你apply到主项目（所有材质，纹理，模型更新）". The rule the work so far followed (RULES 5b, Red 2026-11-03): structure work lands in main inert for the game, in scene 4 for Red to walk, "然后我去尝试之后告诉你那些应该放在游戏里". Audit only: no Unity, nothing written to main, no package, no git, no download, nothing played. Read: LANDINGS rows of 游戏视觉 for 11-11 / 11-12, `W/apply/MERGED.md`, this file's G3 / G4 render and package, ask 4, FR-5, G5, LW0 lens and troffer sections, `research/surface_detail/60_build.md` sections 6-7, the game's builders in main, and the Editor.log of the Editor session Red opened at 18:14 (read only; command line not read).
+
+### PA.1 In short
+- **Everything of ours from 11-11 and 11-12 is in main** (the Unity project): the 17 packages (every file of each `_expected.txt` checked against main's sha1 at 18:4x) and the stage landings (paper_p25, the troffers' RestLevel, the Run rig wording, flash_check.py: main's sha1 = the LANDED rows). Five package files differ only because our own later landings replaced them (FrontRoomsSurface.shader fc8bdde4 -> cb11c056 -> 149cc906 -> a0cd996f; FrontRoomsStructuresAssets.cs c78f5f3e -> 41709000). Only `surface_tile_compile` is held, on purpose (surface_detail 7.10.5). So in the sense of the project, item 1 is already done; what Red does not see in the game lives in scene 4's NEW by design, because the game (scene 1) never builds scene 4's districts.
+- **Already in the game:** the Level 0 paper at -25 % (every Level 0 wall), the walkable stair's fixes (on floors whose EXIT fits the stair), box projection (only where a box probe exists: the stair, C22's vestibule, the title Pool room), the pool doors (the title Pool room's two doors), the water lamp scan (the title Pool's water). LW8's terms sit in Surface inert; the game pays their compile time.
+- **Scene 4 NEW only:** G3 (P16 SP3 computer / training / file kits, P17 SP4 panel family and storefront, P18 scale terms, FR-7, G11, ask 4 = C), G4 (P19 dock and HPS lamp families, P20 run services and SP7 end kits), G5, FR-5, LW8's drive, the pool troffers' RestLevel.
+- **Red's open Editor is not stale** (PA.6): started 18:14:02, imported everything at start, no compile error, nothing landed after 17:20; his 18:19 Play built the Tour with the pool look and the walkable stair on (floor 1 kept C22's vestibule).
+- **First ports recommended** (PA.5): (1) the title Run room takes P20's service kits (duct run, hose cabinet, time clock, mop rack) through `FrontRoomsRunDress`, folded into the doubled Run room of Red's item 3; (2) the Office (the title's first family room and every map Office zone) takes P16's records kits and P17's freestanding screens through `FrontRoomsOfficeKit`, behind a switch, with 关卡设计's OK on sight lines; (3) Red picks which of scene 4's rooms become title families (SP3's computer room first), as he asked on 11-04 (section 5 0f). Not now: P18, FR-7, G11, G5, FR-5, LW8's drive, the troffers' RestLevel, the dock on its own, image 1's pool in the map.
+
+### PA.2 Where a player can see anything today
+| Place | Builder (owner) | What it is built from | Switch |
+|---|---|---|---|
+| The title stream, "无限流房间" | `FrontRoomsRoomStream` + `.TitleRooms` (ours), Programme = Tour | rooms 0-1 Level 0 (the logo's door, the TV); from room 2 a loop of 8: **Office** (`FrontRoomsTitleVignettes.Office` -> `FrontRoomsOfficeKit.Dress`, ours), Level 0, **Run** (`Vignettes.Run` -> `FrontRoomsRunDress`, ours), Level 0, **Waiting** (BS4 night post), Level 0, **Pool** (`Vignettes.Pool`: `FrontRoomsPoolMaterials` Tile / Band / Mosaic / Deck, ankle water, `FrontRoomsTitlePoolGlaze`'s box probe), Level 0 | `PoolStopsReady` on. Red's 18:19 Play: "title rooms: programme Tour, 4 vignettes built in 7 ms [Office 3.8 ms, Run 2.5 ms, Waiting 0.5 ms, Pool 0.3 ms] (pool stops on, pool look present)"; pool glaze captures at rooms 8, 16, 24, 32; the map started at stream room 34 |
+| The map | `FrontRoomsMapWorld` (关卡设计) | Level 0 zones (Low / Standard / Tall, `FrontRoomsSurfaces` RoomRule sets), Office zones (officeShare 0.3, dressed by `FrontRoomsOfficeKit` through reflection, ours), modules (关卡设计's data), the station (`FrontRoomsFloorStation` + our `FrontRoomsStationDress`), the EXIT: the walkable stair (our shell) or C22's vestibule (our dresser) where the stair does not fit | `walkableStair: 1` (FrontRoomsLevel0.asset, 关卡设计 11-12 10:37) |
+| Not in the game | - | Run! rooms (`runRooms` false: not in the asset, field default; `runRamps` / `runRecede` never serialized), the map's pool family (`poolFamily` never serialized: "It becomes a serialized switch the day Red puts the pool in the game"), scene 4 (in no build list; nothing in the game refers to its bootstrap) | - |
+
+So "the Run! hall" a player meets is only the title Run room, and "the pool zones" only the title Pool room.
+
+### PA.3 Our 11-11 / 11-12 upgrades and where they show
+| Upgrade (landed) | Main sha1 now | What it is | In the game? | Where it shows, or why not |
+|---|---|---|---|---|
+| `paper_p25` (11-12 14:24; Red 14:21:14 "降四分之一") | RenderSetup 87bcbe21; L0_Wallpaper 9c18e50f, _Shift cb0f2417, Exit_Wallpaper a500e59b, Paper_Peel d22509db, Paper_Scrap abdd262c | the Level 0 paper's light-dark contrast -25 % (P25 inks) | **yes** | every Level 0 wall: the stream's Level 0 rooms, the map's Level 0 zones, Shift and EXIT paper, the transition scraps and peels (`FrontRoomsSurfaces.Get`); scene 4's hub, SP3, KIT row too |
+| `stair_change_seams` (11-11 21:06, 29 paths), `stair_far_placard` (17:44, LandingPlacard c9f65d04), `stair_block_relief` (11-12 14:22, Stair_BlockWalk 86e6d7cd) | as landed | the walkable stair's own-lights kits, grade volumes, dead wired lite, far landing light, the far-door plan, block joints at half relief | **yes**, on floors whose EXIT fits the stair | the stair between floors; Red's 18:19 run: "floor 1's start-group EXIT X (85, 18) cannot be the walkable stair's X1 (StairCellsFit): floor 1 keeps C22's vestibule" |
+| `urp_box_projection` (10:43) on `surface_probe_keywords` (01:07) and `surface_tile_probe_guard` (06:48) | URP 44f26441, Handheld 49ccc625; Surface a0cd996f | LW4 step 5: box projection on in both URP assets, blending 0 | **yes, where a box probe exists** | the walkable stair (rails, standpipe, battery unit), C22's vestibule (the chrome lever, the lamp heads), the title Pool room (its glaze probe is a box probe; the tile looks as before: the guard leaves one projection). Level 0 and the Office hold no probe (they take the zone cube): no change there (surface_detail 6.9.4, 6.10.4) |
+| `pool_doors_live` (15:55) | TitleRooms d7cbe8ca, Zones fbbe00cd | PD-A pool doors (porthole face, Dark frame F1); the room behind reveals without the strike flick | **yes** | the title Pool room's entry and exit doors (Tour), the Descent's doors 5-7 (research/double_doors/30_build.md B16) |
+| `water_lamp_scan` (13:44) | WaterSubmerged 70b656a2 | the water bounce's lamp list on body changes and every 60 frames | **yes** (no visible change in a normal walk) | the title Pool's water holds its lamps' bounce from the frame its body registers |
+| `deck_wet_surface` (06:47) | Surface a0cd996f | LW8's wet-deck terms behind a uniform branch | **inert** (the drive is scene 4's) | no pixel changes in the game; the game pays its compile time (PA.7); DECKWET-KEYWORD (running) moves it behind a keyword only scene 4 enables |
+| `structures_trim_fr7`, `structures_scale_terms`, `structures_l0_props`, `structures_office_props`, `structures_dock`, `structures_run_service` (11-11 09:41; 1,053 files) + K3 / K4 / shared polish (夸张结构, 09:43-09:44) | as landed (PA.1) | G3 / G4: SP3 / SP4 / SP5 kits, maps, the trim strip, the scale terms | no | scene 4 NEW only: the kits are named only by `FrontRoomsStructuresLevel0`, `Level0Beyond`, `Office`, `Run` and our `FrontRoomsStructureOfficeKits`; `_FR_ScaleTerms` is written only by scene 4 (zero in the game); NEW off = today 0 px (G3r.5, G4r.5) |
+| `structures_paper_default` (11-11 12:48; Red 12:45:31 "选 C（推荐）") | StructuresAssets 41709000 | ask 4 = C: per-wall lot shade, butt joins on walls over 6.4 m | no | scene 4 NEW only (the backquote cycles C / A / B) |
+| `structures_g5` (11-12 10:53) + 夸张结构's `structures_fr5_posts_contract` (10:55), `structures_g5_contract` (10:56) | PoolFinish 56e240cd, CurveTile 50177534, VoidEdge 7687d5df | C7 toe and corner beads, ring tops, springing, KIT's void edge; FR-5 posts at void corners | no | scene 4 NEW only (SP1 / SP2 / SP6, KIT row) |
+| `FrontRoomsStructuresLampModes` RestLevel (16:28) + 夸张结构's `troffer_modes` (16:30) | LampModes f999bb80 | the pool troffers in the game's lamp modes, proxies at their resting level | no | scene 4 only (the game's lamps already run the modes) |
+| LW3 (Red 11-11 12:54:32 "保持现在（推荐）"), LW0 lens 0.4 (LENS-AB) | - | look decisions, nothing landed | - | - |
+
+### PA.4 The NEW-only upgrades: counterpart in the game, what a port takes, gain, cost, risk
+Costs are from this file's own inventories (LOD0 = every LOD0 at once; per-view figures where measured); maps are block-compressed with mips (the generators' estimates). "Ours" = 游戏视觉's paths (RULES 3).
+
+| Upgrade | Counterpart in the game (builder, owner) | What a port takes | What a player gains | Cost | Risks | Order |
+|---|---|---|---|---|---|---|
+| **P20 run services** (24 x 12 in duct with hangers and wall collars, riser and clamps, caged ladder, hose cabinet, time clock, mop rack / sink, floor machine, wire cage, temp light string, TI scrap) | the title Run room (`FrontRoomsRunDress`, ours; shared with the map's Run! rooms through `FrontRoomsRunRig` once `runRooms` is on, and SP7). It already has the sprinkler main, tray, EMT, fire gear, the side door, the janitor cart; no duct | in `RunDress`: the duct along the spine as K4 places it in SP5 (axis x 0.995, floor + 2.60; S-slip joints every 1.5 m, hangers about every 2.4 m, a collar where it meets an end wall above the door head), the hose cabinet (fire gear), the time clock (staff side), the mop rack by the janitor cart; the slope8 pieces only for ramps (none); a static switch for the A/B | the corridor reads as SP5 NEW's 1988-91 service corridor instead of a lighter dress; the repeating duct joints and hangers are extra depth cues along the axis (Red's item 3) | for a 24 m room: duct 8 x 320, hangers 10 x 296, collars 2 x 376, hose cabinet 5,520, time clock 3,616, mop rack 2,638 = **about 18 k LOD0 triangles** (about 7 k at LOD1), about 23 renderers; every slot already in main (Prop_DoorSlatGalv from P19, RunB_GalvSteel, RunB_FireRed, RunB_CabinetWhite, Prop_Glass, Prop_Chrome, Prop_Brass, Prop_Canvas, Prop_Plywood, Prop_Paper ...), **no new map**, no light | the overhead casts no shadow (F9: a shadowed duct bands the walls); the duct must clear the R-B strips and their soffit halos (it does in SP5); the hose cabinet, time clock and mop rack have **no collider** (render only): keep them flush or give them boxes, then the walk test; the hose cabinet's glass is FrontRoomsGlass (dust specks at 0.35 m); no lamp, so no flash; no stripe field (joints 1.5 m apart, low contrast); phones take desktop materials (these slots have no `_Phone` twins, as the game's other kits); the same files as the work on Red's items 2 and 3 (the doors that do not open, the doubled length) | **1** |
+| **P16 records kits** (lateral files 2 / 4 / 5, open-shelf files, records cartons, stack chairs) | the Office: the title Office room (the Tour's first family room) and every map Office zone, both through `FrontRoomsOfficeKit.Dress` (ours; wall units today: vending, cooler, copier, filing cabinets) | add them to the kit's wall-unit pool with their footprints and service zones; a static switch (default off) for an A/B | offices read as working 1990 floors (files, records boxes, a stack of chairs) instead of pods and a few appliances | per room about +10-20 k LOD0 (lateral file 940-1,702, open shelf 3,050, carton stack 660-1,100, stack of six 5,320); Prop_PaperAtlas (A 2048, N / S 1024; phone 1024 / 512) and the laminates: part of G3-a2's ~7.5 MiB desktop / 2.9 MiB phone, loaded on first use; other slots main's | the kit's contract (keepClear strips, aisles >= 1.0 m flood-fill tested, 0.5 m service zones); a 2.13 m open-shelf run blocks the Relay's 1.6 m sight ray as PanelTall does (gameplay: 关卡设计 / 系统设计's OK); the map's own walk and interaction tests (关卡设计); the open-shelf files' folder-tab edges at mid distance under the stripe rule (80_stairwell 6.20); no lettering (type as dashes) | **2** |
+| **P17 panel family** (1.35 / 2.16 m panels, posts, freestanding screens on T-feet, storefront mullion / jamb / corner) | the same Office kit (`Kit_CubiclePanel` 1.52 m 456 tris, `PanelTall` 1.65 m 472) | (a) freestanding screens at pod ends and wall rows; (b) height choices 1.35 / 2.16 in the pod builder; (c) re-export the game's 1.52 / 1.65 panels with P17's detail (HERO cap rail, slots both faces, raceway plates) from P17's module at those heights | (a) small; (b) varied pods, 85 in tall runs as AO built them; (c) smoother caps up close | screens 2,106-2,234; panels 920-1,048 (LOD1 256, LOD2 116, culled at 70 m) against the game's 456 / 184; same three materials, no map | (b) changes sight lines (1.35 is under the Relay's eye, 2.16 blocks): 关卡设计 / 系统设计's call; (c) about 2x LOD0 near, cheaper far | 2 (a); (b) / (c) later |
+| **P16 rooms whole** (SP3's computer room, training room, file mezzanine) | none: no such room in the game; nearest the title families (ours) | a new `FrontRoomsTitleVignettes` builder each and a place in the Tour (`TitleRooms`, ours) | new, striking period rooms in the stream (reel drives, band printer, halon station; tiered training room; mobile files) | computer room ~80 k LOD0 (~50 k from the door), training ~82 k (~46 k), files ~63 k (~35 k); maps G3-a1 9.2 MiB / G3-a2 7.5 MiB desktop (2.3 / 2.9 phone), loaded on first use; built once into the bank at title start | RULES 5b: Red picks; the 12 x 11.5 x 2.9 m slot (the training room's tiers flattened); indicator panels emissive and steady; the game's lamp modes measured 0.0-2.0 in SP3 / SP4 (G3r.5); the Tour's pacing | **3** (Red's pick) |
+| **P19 dock** (leveler, coiling door, bumpers, guards, dumpster, pallets; WallPack / DockArm HPS families with HpsTick) | none (no dock; ramps never serialized) | a dock title family of its own (as P16 rooms) | a new room type | SP5's dock set ~84 k LOD0; maps 11.7 MiB | HPS restrike films 0.5 by the screen (G4r.5); Red's pick | with 3 |
+| **P18 scale terms** (lot step per wall, butt joins, K7 T-bar) | the game's papered and painted walls (map meshes: 关卡设计; the stream's shell: ours) | UV1 wall values in every game wall mesh (关卡设计's `FrontRoomsMapWorld`) and `_FR_ScaleTerms` written in the game | at most 3 / 255 per wall (G3r.7); joins need a wall over 6.4 m (the game's tallest papered wall is 5.4 m) and K7 a lid more than 4 m over the eye (no game room) | 10-20 ALU on papered walls; WebGL compiles it out | a lot step keyed per mesh would show at chunk seams mid-wall | not now |
+| **FR-7** (trim strip), **G11** (rail enamel as metal) | none: the trim sheet and bevel classes are used only by scene 4's builders | - | - | - | - | not now |
+| **G5**, **FR-5** | none: scene 4's pool-hall coves, rings, arches, KIT voids and guards; the title Pool room has no cove, ring or arch | a pool room v2 (cove, drains, beads) if Red wants one | a 4-6 mm bead | +5-10 k per hall | - | not now |
+| **LW8 drive** (wet joints, puddles) | the title Pool room's sills by the ankle water (`FRWetBand` already darkens within 6 cm of water) | a title drive writing the `_FR_DeckWet*` globals (ours) | darker joints along the water, puddles | brings the pool tile's 140-154 s desktop compile back into the game's pool variants once DECKWET-KEYWORD has taken it out | compile time; the glaze probe | after DECKWET-KEYWORD, Red's call |
+| **Troffer RestLevel** | the game's lamps already run the lamp modes; RestLevel only drives scene 4's GZ-A proxies | - | - | - | - | n/a |
+| **Image 1's pool in the map** (G1 / G2 assets, LW4 BOTH) | the map's pool family: off in the game | `poolFamily` serialized and on (关卡设计), then the port | the pool standard in the game | large | Red's open question of 11-07 22:0x (section 4); BOTH is blocked (the water, SP1's glare, the atlas) | Red |
+
+### PA.5 Recommended order
+1. **The title Run room, P20's services, folded into the doubled Run room (Red's item 3).** Ours end to end (`FrontRoomsRunDress`, `FrontRoomsTitleVignettes.Run`); it lands after, or inside, the work on Red's items 3 (the doubled length) and 2 (the doors that do not open), because they edit the same files. Build: the duct run and its hangers and collars, the hose cabinet, the time clock, the mop rack; no FD frames or DA leaves (they would be more doors that do not open). Gate: Roslyn macOS + iOS 0; one look A/B of the Run room (TODAY | NEW) with the walk test; it reaches the map's Run! rooms by itself when 关卡设计 turns `runRooms` on. A padlocked `Kit_WireCagePartition_Door` reads as locked at a glance: an option for item 2's work, not this one.
+2. **The Office, P16's records kits and P17's freestanding screens in `FrontRoomsOfficeKit`, behind a switch.** One A/B of the title Office (the first family room Red meets) and one map Office zone; 关卡设计 confirms the layout tests and the sight lines before the switch goes on. P17's heights and the panel re-export wait.
+3. **Red picks new title families from scene 4** (his 11-04 09:13:40 words, section 5 0f: "...我希望你在这个无限流房间的里增加上这些不同的房间作为最开始无限流房间的设计"): SP3's computer room first, then the file mezzanine, the training room (flattened) and the dock; each a vignette in the Tour. Ask Red with the TODAY | NEW sheets already in main (`structures_g3_sp3.jpg`, `structures_g4_sp5.jpg`).
+- Not now, with the reasons in PA.4: P18, FR-7, G11, G5, FR-5, LW8's drive, the troffers' RestLevel, image 1's pool in the map.
+
+### PA.6 Red's open Editor: is anything stale?
+- **Not stale.** The Editor on main was started at **18:14:02** (Editor.log header, 2026-11-13T02:14:02Z); its first refresh ("InitialRefreshV2(ForceSynchronousImport)", 7.8 s) imported every change on disk, and the newest LANDINGS row is 17:20 (着色器预加载优化's pkg2). The session log has **no `error CS` and no compilation failure**, so the Editor runs main's code. Domain reload is on ("Reloading assemblies for play mode" before each Play), so static caches (materials, kits, the Programme) start fresh each Play.
+- **Nothing is baked into the game scene:** FrontRooms3D.unity holds five script components; the stream, its family rooms, the map and every kit are built at Play from `Resources` (`FrontRoomsSurfaces.Get`, `FrontRoomsKitLibrary`), so no prefab or scene copy can hold a pre-upgrade look.
+- **No asset waits on a reimport:** no importer or postprocessor changed after the G3 / G4 kits landed (FrontRoomsKitImporter last changed 11-04 22:37; the packaged `.fbx.meta` already carry Unity's own remaps); main's Assets hold no iCloud placeholder (`find -flags +dataless`: 0).
+- **What his 18:19 Play showed:** the Tour with the pool look; the pool glaze captured at rooms 8 / 16 / 24 / 32 (so the pool doors were on screen); the walkable stair on, but floor 1 kept C22's vestibule (StairCellsFit), so the stair's upgrades start only on a floor where the stair fits.
+- **Editor-only behaviour that can look wrong:** the first Play after a shader change waits ("[FrontRooms] SHADERS - Compiling 55 shader variants this scene needs first. Play starts by itself"); on main every desktop pool-tile variant (the title Pool room's included) takes 140-154 s to compile (LW8); the prewarm compiles the traced ones before Play, and one nobody traced compiles synchronously in Play (`FrontRoomsPlayModeShaderCompile`), freezing it that long. A build compiles all of this ahead and never waits. Worth knowing for any "fine in the build, wrong in the Editor" report (the logo fade stage).
+- **How to tell next time:** (1) Editor.log's start time later than the newest LANDINGS row, and a clean Console; (2) the Play line "[FrontRooms3D] title rooms: programme Tour, 4 vignettes ... (pool stops on, pool look present)"; (3) Project Settings > Graphics > FrontRooms_URP > Reflection Probes: Box Projection ticked, Blending not; (4) the Level 0 paper: L0_Wallpaper.mat's `_InkGround` (0.808, 0.745, 0.471) = #CEBE78 (P25); (5) per floor, "STAIR · floor N ... keeps C22's vestibule" tells where the stair is absent; (6) in scene 4, `;` toggles NEW / TODAY and the backquote cycles the paper (C first). A reimport (right click > Reimport) is needed only after an importer script changes.
+
+### PA.7 What the game already pays for NEW-only work
+- **Build size:** everything under `Resources/` ships in every desktop and iOS build, used or not. Since 11-11 that adds the G3 / G4 kits and maps: 18.7 MB of FBX sources (P16 11.7, P19 3.9, P20 2.6, P17 0.5) and about 29 MiB of block-compressed desktop maps by the generators' estimates (G3-a1 9.2, G3-a2 7.5, P19 11.7, P20 0.4; the phone twins about 5 MiB more). Runtime memory in the game is unchanged: `Resources` loads on use, and the game never names these kits.
+- **Shader compile:** LW8's terms make each desktop pool-tile Forward+ variant compile in 140-154 s instead of 14-15 s (64-256 such variants per Windows build; surface_detail 7.9-7.10); DECKWET-KEYWORD (running) gives the game back the pre-LW8 programs. P18's terms sit behind a uniform branch the game never takes (the same frames, gate 140 / 0).
+- **Frames:** nothing; NEW off = today 0 px (G3r.5, G4r.5, G5.6), LW8 0 px with the drive off (7.5).
+
+### PA.8 Files and how to resume
+- Package check against main: `W/structures_assets/tools/port_audit/pkg_vs_main.py <pkg> ...` (each `W/apply/<pkg>_expected.txt` against main's sha1; 18:4x: every file the same or superseded by our own later landing); sizes under Resources: `pkg_sizes.py <pkg> ...` (both `W/venv/bin/python -I`, run from outside the folder). Journal lines tagged PORT-AUDIT in `W/structures_assets/journal.txt`.
+- The facts above come from main at 18:4x: `Assets/Levels/FrontRoomsLevel0.asset`, `FrontRoomsLevelProfile.cs` (runRooms, poolFamily, walkableStair), `FrontRoomsRoomStream.TitleRooms.cs` d7cbe8ca (TourWithPool), `FrontRoomsTitleVignettes.cs` (Office / Run / Pool builders), `FrontRoomsRunDress.cs`, `Scripts/Office/FrontRoomsOfficeKit.cs`, the kit sidecars in `Resources/Props/Models`, `Frontrooms3D/Logs/Editor.log` (Red's 18:14 session).
+- To start port 1: copy K4's spine numbers from main's `FrontRoomsStructuresRun.cs` (theirs, read only) into `FrontRoomsRunDress` (ours) after item 3's work lands; render the title Run room TODAY | NEW in `W/proj_unlock` under the slot rule.
+
+**Since the audit (account E, 2026-11-12 19:44-23:1x).** Landed: deck_wet_keyword (20:26; the game pays pre-LW8 compile times again), glass_flat (20:52), stream_feedback (22:44: the Run room 24 m, the locked doors, no TV), stream_pool (23:06: the title pool room to image 1), door_swing_natural (23:11), egress_live (23:04), logo_atlas_guard (20:00). PA.5 item 1 (the Run room's P20 services) and item 2 (the Office's P16 / P17) are next; item 3 is Red's pick.

@@ -42,6 +42,13 @@ using UnityEngine;
 ///   descent. Rows: each change (its seed, the candidate it was), floor N reached, the landing placard (its sheet,
 ///   B10+ from floor 11), the HUD there (the room line, the floor token), the north door's shut. Frames of the placard
 ///   and the landing. Then the usual walk until the Relay is on the map (the floor's first send).
+///   A floor whose EXIT is a walkable stair (a stair run, FrontRooms3DGame.WalkableStair.cs): the walker stands on the
+///   shell's exit landing at its walk's first waypoint (1.50 m past the EXIT's line, past the 1.40 m seal plane), and the
+///   game seals the EXIT and changes the floor with it in X1 (UpdateStairSeal: no blackout; SeedForStair's seed; the shell
+///   and the walker move up FloorToFloor); that change's row reads the EXIT scenario's own tests (AutoStairChange). On a
+///   floor N begun on the stair it walks down the start shell and out of its far door as the EXIT scenario does
+///   (AutoStairPath, AutoStairOut; AutoStairWalkSeconds more to get out), the far door's row needs the shell's own latch
+///   (StairFarDoorLatched), and the frames look at the far door from the south. C22 floors go exactly as before.
 /// Rows go to report.json (runRoomChecks, sashChecks, startFloorChecks), ok or FAIL; one FAIL, or a route that did not
 /// finish, fails the run. A route whose rows are in ends the run. Editor script: ASCII only, no tuples.
 /// </summary>
@@ -210,6 +217,7 @@ public sealed partial class FrontRooms3DGame
         if (toolRouteHeld) ToolRouteHold(false);
         RunRoomUnhook();
         SashUnhook();
+        StartFloorFarUnhook();
     }
 
     // Floor 1's station rows (A26) are in, or this floor has none; and the player is out of the title's rooms with its door shut.
@@ -1086,6 +1094,11 @@ public sealed partial class FrontRooms3DGame
     int startFloorFrom, startFloorChanges;
     float startFloorDepth;
     bool startFloorHudRow;
+    // The EXIT cell the walker was placed in (X, or a walkable stair's X1), for a walkable-stair change's row (AutoStairChange).
+    GridCoord startFloorX;
+    // Floor N begun on the walkable stair: the start shell's far door latched (StairFarDoorLatched, raised from the shell's own
+    // FarDoorLatched; the game's StairLatchTimeout ends the floor start without one, with a warning).
+    bool startFloorFarHooked, startFloorFarLatched;
 
     // Which of the floor's candidate seeds the game took (SeedFor tries k = 0, 1, ...): -1 when none of them.
     int StartFloorCandidate(int f, int seed)
@@ -1123,12 +1136,19 @@ public sealed partial class FrontRooms3DGame
                         startFloorHudRow = true;
                         StartFloorHudRow();
                     }
-                    ToolRouteRow(startFloorRows, startStairwell == null || startStairwell.NorthDoorLocked, "walked out of the stairwell as after any descent: the north door held " + AutoF(floorHeldFor)
+                    if (floorStartedOnStair) StartFloorStairShutRow();
+                    else ToolRouteRow(startFloorRows, startStairwell == null || startStairwell.NorthDoorLocked, "walked out of the stairwell as after any descent: the north door held " + AutoF(floorHeldFor)
                         + " s" + (floorOpenedLate ? " (its limit)" : "") + ", then shut and locked behind the walker " + AutoF(Vector2.Distance(Flat(playerRoot.position), Flat(startDoorPoint))) + " m out");
                     ToolRouteNext(SfLook);
                     return;
                 }
-                if (toolRouteClock > 25f) ToolRouteFail("did not walk out of the stairwell on floor " + floor + " within 25 s (the north door opened " + floorDoorOpened + ", in " + map.CellOf(playerRoot.position) + ")");
+                if (floorStartedOnStair)
+                {
+                    if (toolRouteClock > 25f + AutoStairWalkSeconds)
+                        ToolRouteFail("did not walk down the walkable stair and out of its far door on floor " + floor + " within " + AutoF(25f + AutoStairWalkSeconds, "0") + " s (the far landing reached "
+                            + stairFarArrived + ", the far door opened " + floorDoorOpened + ", the walker at " + playerRoot.position.ToString("F2") + " in " + map.CellOf(playerRoot.position) + ")");
+                }
+                else if (toolRouteClock > 25f) ToolRouteFail("did not walk out of the stairwell on floor " + floor + " within 25 s (the north door opened " + floorDoorOpened + ", in " + map.CellOf(playerRoot.position) + ")");
                 return;
             case SfLook:
                 StartFloorFrames();
@@ -1152,17 +1172,19 @@ public sealed partial class FrontRooms3DGame
         {
             if (floor == startFloorFrom)
             {
-                // Placed in X: the seal and the change are the game's (UpdateExitSeal: the gate, SealExit, the blackout, ChangeFloor).
+                // Placed in X: the seal and the change are the game's (UpdateExitSeal: the gate, SealExit, the blackout, ChangeFloor;
+                // on a walkable stair UpdateStairSeal: the gate, SealExit, no blackout, ChangeFloor StairLatchToChange after the latch).
                 if (toolRouteClock > 4f) ToolRouteFail("floor " + floor + ": no change of floor 4 s after the walker stood " + AutoF(startFloorDepth) + " m into X (" + floorSwap + ", the EXIT sealing "
                     + map.ExitSealing + ", sealed " + map.ExitSealed + ")");
                 return;
             }
             startFloorChanges++;
             var k = StartFloorCandidate(floor, floorSeed);
-            ToolRouteRow(startFloorRows, floor == startFloorFrom + 1 && k >= 0 && map.HasStartArea && map.InStartArea(map.CellOf(playerRoot.position)) && startStairwell != null && startStairwell.Joined,
+            if (floorStartedOnStair) StartFloorStairRow(k);
+            else ToolRouteRow(startFloorRows, floor == startFloorFrom + 1 && k >= 0 && map.HasStartArea && map.InStartArea(map.CellOf(playerRoot.position)) && startStairwell != null && startStairwell.Joined,
                 "floor " + startFloorFrom + " -> " + floor + " (" + FloorLabel(floor) + "): the game's gate sealed the EXIT behind the walker " + AutoF(startFloorDepth) + " m into X, the floor changed in "
                 + AutoF(floorSwapMs, "0.0") + " ms; seed " + floorSeed + " (SeedFor's candidate " + k + " of the run seed, this floor and X), tier " + tier + "; the walker in the start stairwell; the next EXIT "
-                + (exitPlan.found ? exitPlan.exitCell + ", " + exitPlan.distance + " walking cells" : "NONE") + (map.FloorHasStation ? "; this floor has its own station" : ""));
+                + (exitPlan.found ? exitPlan.exitCell + (exitPlan.stair ? " (stair)" : "") + ", " + exitPlan.distance + " walking cells" : "NONE") + (map.FloorHasStation ? "; this floor has its own station" : ""));
             startFloorFrom = 0;
             if (floor >= toolRouteTarget) StartFloorArrived();
             else ToolRouteNext(SfDescend);
@@ -1173,8 +1195,10 @@ public sealed partial class FrontRooms3DGame
             StartFloorArrived();
             return;
         }
-        // This floor's EXIT planned, no change under way, a moment after the last change (the floor start), nothing holding the body.
-        if (floorSwap != FloorSwap.None || exitStairwell == null || !map.HasExitArea || exitRefused || map.ExitSealing)
+        // This floor's EXIT planned (C22's stairwell made, or a walkable stair's shell), no change under way, a moment after the last
+        // change (the floor start), nothing holding the body.
+        var stair = exitShell != null && exitPlan.stair;
+        if (floorSwap != FloorSwap.None || (exitStairwell == null && !stair) || !map.HasExitArea || exitRefused || map.ExitSealing)
         {
             if (toolRouteClock > 15f) ToolRouteFail("floor " + floor + ": no EXIT to go down by 15 s after the floor began (planned " + exitPlan.found + ", refused " + exitRefused + ")");
             return;
@@ -1182,20 +1206,59 @@ public sealed partial class FrontRooms3DGame
         if (floor >= 2 && floorClock < .35f) return;
         if (climbTime >= 0f || pullClear.HasValue || (rig != null && rig.InShot) || (glassShot != null && (glassShot.Active || glassShot.Blending))
             || (doorShot != null && (doorShot.UnlockActive || doorShot.KeyClock >= 0f))) return;
-        // As a player who has walked into X: 0.35 m past its middle, facing north (where the EXIT walker stands for the seal).
-        var north = AutoExitNorth();
-        var feet = map.CellCenter(map.ExitCell) + north * .35f;
-        ToolRoutePlace(feet, Mathf.Atan2(north.x, north.z) * Mathf.Rad2Deg);
-        startFloorDepth = ExitDepth(feet);
+        if (stair) StartFloorOnLanding();
+        else
+        {
+            // As a player who has walked into X: 0.35 m past its middle, facing north (where the EXIT walker stands for the seal).
+            var north = AutoExitNorth();
+            var feet = map.CellCenter(map.ExitCell) + north * .35f;
+            ToolRoutePlace(feet, Mathf.Atan2(north.x, north.z) * Mathf.Rad2Deg);
+            startFloorDepth = ExitDepth(feet);
+        }
+        startFloorX = map.ExitCell;
         startFloorFrom = floor;
         ToolRouteNext(SfDescend);
+    }
+
+    // As a player who has walked onto a walkable stair's exit landing: the shell's first waypoint (1.50 m past the EXIT's line, past
+    // the 1.40 m seal plane, where the EXIT scenario's walk passes), facing along the door normal; 0.10 m past ExitSealDepth on the
+    // door's axis if the shell gives no waypoints. X centred 0.35 m past its middle, as for C22, would stand over the stair's well.
+    void StartFloorOnLanding()
+    {
+        var points = exitShell.PathWaypoints;
+        var forward = exitShell.ExitDoorForward;
+        forward.y = 0f;
+        forward.Normalize();
+        var feet = points != null && points.Length > 0 ? points[0] : exitShell.ExitDoorPoint + forward * (ExitSealDepth + .1f);
+        ToolRoutePlace(feet, Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg);
+        startFloorDepth = ExitDepth(feet);
+    }
+
+    // A walkable-stair change (the floor began on the stair), with the EXIT scenario's tests (AutoStairChange) from the X1 the walker
+    // stood in: the shell and the walker moved up its FloorToFloor, the old X1-X2 the start area with its door N' south of X1, the
+    // walker in it; the seed one of SeedForStair's candidates.
+    void StartFloorStairRow(int k)
+    {
+        AutoStairChange(startFloorX, out var moved, out var area, out var next);
+        var feetCell = map.CellOf(playerRoot.position);
+        var inside = map.InStartArea(feetCell);
+        ToolRouteRow(startFloorRows, floor == startFloorFrom + 1 && k >= 0 && moved && area && inside,
+            "floor " + startFloorFrom + " -> " + floor + " (" + FloorLabel(floor) + ", walkable stair): the game's gate sealed the EXIT behind the walker " + AutoF(startFloorDepth) + " m into X1 "
+            + startFloorX + ", the floor changed in " + AutoF(floorSwapMs, "0.0") + " ms; seed " + floorSeed + " (SeedForStair's candidate " + k + " of the run seed, this floor and X1), tier " + tier
+            + "; the shell and the walker moved " + AutoF(stairRebaseDelta.y) + " m (FloorToFloor " + (startShell != null ? AutoF(startShell.FloorToFloor) : "none") + "); the old X1-X2 "
+            + (area ? "is the start area with its door on N'" : "is NOT the start area as asked") + (inside ? ", the walker in it" : ", the walker OUT of it (" + feetCell + ")") + "; the next EXIT "
+            + (exitPlan.found ? exitPlan.exitCell + (exitPlan.stair ? " (stair)" : " (C22)") + (next ? "" : " NOT made") + ", " + exitPlan.distance + " walking cells" : "NONE")
+            + (map.FloorHasStation ? "; this floor has its own station" : ""));
     }
 
     void StartFloorArrived()
     {
         toolRouteSeal = false;
+        // Floor N begun on the walkable stair: its far door's latch is watched from here (StartFloorStairShutRow).
+        if (floorStartedOnStair) StartFloorFarHook();
         ToolRouteRow(startFloorRows, floor == toolRouteTarget && startFloorChanges == toolRouteTarget - 1, "floor " + floor + " reached (" + FloorLabel(floor) + "), " + startFloorChanges
-            + " changes of floor, " + AutoF(autoPlayClock, "0.0") + " s after Space: seed " + floorSeed + ", tier " + tier + " (the seed a descent at this tier gives), the walker in the start stairwell");
+            + " changes of floor, " + AutoF(autoPlayClock, "0.0") + " s after Space: seed " + floorSeed + ", tier " + tier + " (the seed a descent at this tier gives), the walker in the start "
+            + (floorStartedOnStair ? "shell of the walkable stair, on its exit landing a floor up" : "stairwell"));
         StartFloorPlacardRow();
         startFloorHudRow = false;
         ToolRouteNext(SfOut);
@@ -1210,7 +1273,9 @@ public sealed partial class FrontRooms3DGame
         var ok = p != null && p.Floor == floor && p.Sheet != null && want != null && p.Sheet.level == want.level && p.Sheet.full == full;
         ToolRouteRow(startFloorRows, ok, "the landing placard on " + FloorLabel(floor) + ": " + (p == null ? "NO landing placard on the map" : "hung for floor " + p.Floor + ", sheet "
             + (p.Sheet != null ? p.Sheet.level + (p.Sheet.full ? " full (station, EXIT locked)" : " Phase 0") + " from " + p.Sheet.folder + ", print " + (p.PrintMode ?? "none")
-            : "NONE (" + (p.NoSheetReason ?? "no reason given") + "; another -autopilotSeed may hang one)")) + "; this floor's sheet is " + (want != null ? want.level + (full ? " full" : " Phase 0") : "none"));
+            : "NONE (" + (p.NoSheetReason ?? "no reason given") + (floorStartedOnStair && p.NoSheetReason == "no start stairwell"
+                ? "; the floor began on the walkable stair, and the placard looks for a C22 start stairwell (FrontRoomsStairwell) only" : "; another -autopilotSeed may hang one") + ")"))
+            + "; this floor's sheet is " + (want != null ? want.level + (full ? " full" : " Phase 0") : "none"));
     }
 
     // The HUD out of the stairwell, in the start door's cell: the room line (FloorLabel; an Office zone names LEVEL 4), the
@@ -1229,11 +1294,15 @@ public sealed partial class FrontRooms3DGame
             + " (the key HUD's identity number " + number + "), the key identity's floor " + FrontRoomsKeyIdentity.CurrentFloor);
     }
 
-    // Frames: the landing placard head on from 1.6 m (its frame's centre), and the landing from the floor (the north door, the copy at its west).
+    // Frames: the landing placard head on from 1.6 m (its frame's centre), and the landing from the floor (the north door, the copy at its
+    // west; after a walkable stair the far door, seen from the south, the copy at its east).
     void StartFloorFrames()
     {
         var p = FrontRoomsLandingPlacard.Of(map);
         var north = AutoExitNorthOf(startDoorPoint);
+        // Out of the start door onto the floor: north out of C22's stairwell, south out of the walkable stair's far door (as the EXIT
+        // scenario looks back at it in ExitRelease).
+        var outward = floorStartedOnStair ? -north : north;
         var shown = p != null && p.Frame != null && p.Root != null && p.Root.activeSelf;
         if (shown)
         {
@@ -1246,11 +1315,11 @@ public sealed partial class FrontRooms3DGame
                 any = true;
             }
             var centre = bounds.center;
-            var from = centre + north * 1.6f;
+            var from = centre + outward * 1.6f;
             from.y = map.CellCenter(startDoorCell).y + EyeHeight;
             AutopilotLookFrom(from, centre, "startfloor" + floor + "_landing_placard");
         }
-        AutopilotLookFrom(startDoorPoint + north * 3.2f + Vector3.up * EyeHeight, startDoorPoint + Vector3.up * 1.3f, "startfloor" + floor + "_landing");
+        AutopilotLookFrom(startDoorPoint + outward * 3.2f + Vector3.up * EyeHeight, startDoorPoint + Vector3.up * 1.3f, "startfloor" + floor + "_landing");
         ToolRouteRow(startFloorRows, shown, "the landing placard " + (shown ? "shows (its wall's chunks built)" : "does NOT show" + (p == null ? " (none)" : p.Placed ? " (hung, its chunks not built)" : " (not hung)"))
             + "; frames " + (shown ? "startfloor" + floor + "_landing_placard and " : "") + "startfloor" + floor + "_landing (" + autoShots + " frames so far)");
     }
@@ -1265,11 +1334,60 @@ public sealed partial class FrontRooms3DGame
                 // Standing: placed in X by the tick, the seal and the change are the game's.
                 return true;
             case SfOut:
-                StartFloorWalkOut(dt, out local);
+                if (floorStartedOnStair) StartFloorStairOut(dt, out local);
+                else StartFloorWalkOut(dt, out local);
                 return true;
         }
         // Floor 1 before the descent, and floor N once out: the usual walk.
         return false;
+    }
+
+    /// <summary>
+    /// Down a walkable stair's start shell and out of its far door as the EXIT walker goes (its ExitHold and ExitOut steps): along the
+    /// shell's waypoints from the exit landing to the far landing (AutoStairPath; the far door opens by itself on arrival), then, once
+    /// it has stood open AutoStairLeafSeconds, out through it into N' and south past StartDoorShutDistance (AutoStairOut).
+    /// </summary>
+    void StartFloorStairOut(float dt, out Vector2 local)
+    {
+        local = Vector2.zero;
+        if (startShell == null) return;
+        if (floorDoorOpened) AutoStairOut(dt, AutoStairSinceOpen, out local);
+        else AutoStairPath(dt, startShell, true, out local);
+    }
+
+    // Floor N's far door shut behind the walker (floorStartShut on a floor begun on the walkable stair). The row needs the shell's own
+    // latch, seen through StairFarDoorLatched: the game's StairLatchTimeout ends the floor start without one (with a warning only).
+    void StartFloorStairShutRow()
+    {
+        ToolRouteRow(startFloorRows, startFloorFarLatched, "walked down the walkable stair and out of its far door as after any descent: the far door held " + AutoF(floorHeldFor)
+            + " s on the far landing" + (floorOpenedLate ? " (its limit)" : "") + " and opened by itself, then shut and " + (startFloorFarLatched ? "latched"
+            : "did NOT latch (no StairFarDoorLatched: the floor start went on after its " + AutoF(StairLatchTimeout, "0") + " s timeout)") + " behind the walker "
+            + AutoF(Vector2.Distance(Flat(playerRoot.position), Flat(startDoorPoint))) + " m out");
+    }
+
+    void StartFloorFarHook()
+    {
+        startFloorFarLatched = false;
+        if (startFloorFarHooked) return;
+        startFloorFarHooked = true;
+        StairFarDoorLatched += StartFloorFarDoorLatched;
+    }
+
+    void StartFloorFarUnhook()
+    {
+        if (!startFloorFarHooked) return;
+        startFloorFarHooked = false;
+        StairFarDoorLatched -= StartFloorFarDoorLatched;
+    }
+
+    void StartFloorFarDoorLatched(Vector3 at)
+    {
+        if (this == null)
+        {
+            StairFarDoorLatched -= StartFloorFarDoorLatched;
+            return;
+        }
+        startFloorFarLatched = true;
     }
 
     /// <summary>Out of the stairwell as the EXIT walker leaves it (its ExitOut step): the leaf, the door cell, the cell beyond.</summary>

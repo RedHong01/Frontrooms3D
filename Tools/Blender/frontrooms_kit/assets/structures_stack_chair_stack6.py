@@ -5,6 +5,9 @@ import _struct_common as S
 import _struct_l0 as L
 
 NAME = 'Kit_StackChair_Stack6'
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 rebuilt; LOD2 rebuilt.
+LOD_LEVELS = {1: "q", 2: "q"}
 SMOOTH_ANGLE = 40.0
 BUDGET = (6000, 2400, 400)
 VARIANTS = {'Kit_StackChair_Stack6_Charcoal': {'Prop_FabricNavy': 'Prop_FabricCharcoal'}, 'Kit_StackChair_Stack6_Teal': {'Prop_FabricNavy': 'Prop_FabricTeal'}}

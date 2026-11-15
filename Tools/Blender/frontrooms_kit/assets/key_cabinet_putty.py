@@ -11,6 +11,9 @@ Prop_StationPaper (door label, atlas cell key_control), Prop_PlasticBlack. No co
 import _station_common as sc
 
 NAME = "Kit_KeyCabinet_Putty"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 rebuilt.
+LOD_LEVELS = {1: "q", 2: "keep"}
 LODS = (0.94, 0.90)   # hard surface: LODs drop sub-pixel parts only (no collapse: it folded boxes into triangles)
 SMOOTH_ANGLE = 35.0
 

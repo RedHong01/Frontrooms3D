@@ -31,6 +31,9 @@ import sys
 import interact_door_common as dc
 
 NAME = "Kit_DoorCloser_Forearm"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD2 = the old LOD1 (LOD0 at 940 tris), culled at 6 px (32 m, was 20)
+LOD_LEVELS = {1: "keep", 2: "old1"}
+LOD_MOVE = (1.5, 5.0, 32.0)
 LOD1_RATIO = 0.33
 LOD1 = LOD1_RATIO  # fix pass 2026-10-08 (critic H4): FrontRoomsKitImporter honours the sidecar distances since 663e858, so LOD1 = LOD0->LOD1 at d01 and a cull at dcull
 LOD2_RATIO = 0.06

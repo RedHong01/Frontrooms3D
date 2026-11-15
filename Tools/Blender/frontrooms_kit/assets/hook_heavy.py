@@ -7,6 +7,9 @@ import _station_common as sc
 import station_desk_small as small
 
 NAME = "Kit_HookHeavy"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 as before from 11.5 m (was 3; the rebuilt LOD1 still moved 18 px)
+LOD_LEVELS = {1: "keep"}
+LOD_MOVE = (11.5, 11.5, 25.0)
 LODS = (0.94, 0.0)    # small desk/wall kit: LOD1 drops sub-pixel parts only (no collapse), no LOD2
 SMOOTH_ANGLE = 40.0
 

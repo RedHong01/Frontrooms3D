@@ -1,0 +1,35 @@
+office_props_port.jpg 1920x6169, 32 tiles
+title | OFFICE RECORDS AND SCREENS: TODAY | NEW | 686/1576 FIT
+plan_today.png | PLAN · TODAY | seed 285: 4 pods, copier, cooler, filing | label 110/938 data 320/816 FIT
+plan_new.png | PLAN · NEW | records seed 607: 22 pieces, to scale | label 96/938 data 296/830 FIT
+of_door.png | TODAY · the door | room 1 into the Office, R2:2.5 | label 147/938 data 240/779 FIT
+of_door.png | NEW · the door | a screen beside the lane at the cross aisle | label 133/938 data 344/793 FIT
+o_in_raw.png | TODAY · Tour camera | the game's own frame at R2:5.0 | label 178/938 data 240/748 FIT
+o_in_raw.png | NEW · Tour camera | files over the pods, end screen, open drawer | label 164/938 data 352/762 FIT
+of_eye.png | TODAY · down the lane | 1 m in, toward the far door | label 193/938 data 216/733 FIT
+of_eye.png | NEW · down the lane | west and east file walls over the panels | label 179/938 data 320/747 FIT
+of_far.png | TODAY · the far wall | left of the far door | label 182/938 data 160/744 FIT
+of_far.png | NEW · the far wall | 2-drawer counter, 4-drawer, one drawer out | label 168/938 data 336/758 FIT
+of_mid_left.png | TODAY · cross aisle W | toward the west wall | label 191/457 data 160/254 FIT
+of_mid_left.png | NEW · cross aisle W | screen, files, carton stack | label 177/457 data 216/268 FIT
+of_mid_right.png | TODAY · cross aisle E | toward the east wall | label 186/457 data 160/259 FIT
+of_mid_right.png | NEW · cross aisle E | end screen, east file wall | label 172/457 data 208/273 FIT
+of_q34.png | TODAY · across | from the entrance corner | label 132/457 data 192/313 FIT
+of_q34.png | NEW · across | both file walls | label 118/457 data 120/327 FIT
+of_back.png | TODAY · back | to the entrance wall | label 111/457 data 160/334 FIT
+of_back.png | NEW · back | entrance wall files | label 97/457 data 152/348 FIT
+of_hero_tabs.png | HERO 0.44 M · tabs | colour-coded end tabs | label 170/457 data 168/275 FIT
+of_hero_drawer.png | HERO · open drawer | hanging folders | label 174/457 data 120/271 FIT
+of_hero_screen.png | HERO · screen | T-feet, slotted end | label 124/457 data 152/321 FIT
+of_hero_chairs.png | HERO · stack chairs | six nested, charcoal | label 174/457 data 160/271 FIT
+ph_mid.png | PHONE · TODAY mid | Medium, phone tier | label 154/457 data 144/291 FIT
+ph_mid.png | PHONE · NEW mid | Medium, phone tier | label 140/457 data 144/305 FIT
+ph_far.png | PHONE · NEW far | counter, drawer out | label 142/457 data 152/303 FIT
+ph_hero_tabs.png | PHONE · NEW tabs | Prop_PaperAtlas_Phone | label 151/457 data 168/294 FIT
+map_records.png | MAP · TODAY | seed 2554, an Office room, switch off | label 103/938 data 296/823 FIT
+map_records.png | MAP · NEW | switch forced on: a lateral run, cartons | label 89/938 data 320/837 FIT
+map_records_near.png | MAP · TODAY | the same corner, 1.8 m | label 103/457 data 176/342 FIT
+map_records_near.png | MAP · NEW | counter + lid-off box, 5- and 4-drawer | label 89/457 data 304/356 FIT
+map_screen.png | MAP · TODAY | the 1.6 m gap between two pods | label 103/457 data 240/342 FIT
+map_screen.png | MAP · NEW | a 1.35 m screen at a pod's end | label 89/457 data 240/356 FIT
+ALL LABELS FIT

@@ -245,6 +245,14 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// <summary>The same try as DoorLocked, right after it: the door, and the lock point on the trier's face (LockPoint).</summary>
     public event Action<Door, Vector3> DoorRattled;
     /// <summary>
+    /// A door with no Door record that does not open by default (a registered locked door: RegisterLockedDoor; Red 2026-11-12
+    /// 18:18 / 18:46, "任何默认打不开的门") was tried, by USE or by the body, and the Relay hears it: the lock point on the trier's
+    /// face. Raised by RattleLockedDoor right after DoorLocked (which brings the camera's two jolts, the sound line's locked
+    /// rattle and the phone's two ticks), as DoorRattled follows DoorLocked for a map door; never for a map door, never with a
+    /// null Door. The game gives it the Relay's noise at the lock (OnDoorRattled's Relay steps, no EXIT stats).
+    /// </summary>
+    public event Action<Vector3> LockedDoorRattled;
+    /// <summary>
     /// A held key unlocked a locked door (doors need keys), once per door, for
     /// good from both sides: the door, the zone whose key opened it, and the
     /// keyhole on the opener's face (LockPose). With a key-turn owner (the
@@ -503,6 +511,15 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         // and the door tick the solver last stepped it in (it moves once a frame, before the body).
         internal float bodySeconds;
         internal int bodyStepTick = int.MinValue;
+        // Natural swing: the speed (deg/s) the leaf met its stop at; DoorMotion.Settle bounces from it. A settle the body's
+        // solver began (its swing met the stop inside StepBodySwings) was stepped there that frame: settleBySolver and
+        // settleFrame let TickDoors leave it once if it runs after the solver in the same frame (either Update order).
+        internal float settleSpeed;
+        internal int settleFrame;
+        internal bool settleBySolver;
+        // A bounce that came back onto a body (TickSwing's blocked branch) eases back onto its stop as a quiet Swing; for the
+        // body it is still a leaf settling on its stop (at rest for push-shut, touch-close and the pull), not a moving leaf.
+        internal bool settleReturn;
         /// <summary>The visual chat's door rig (FrontRoomsKitSeam), or null until DressDoor lands (D1.6): the shots then fall back to the cube leaf.</summary>
         internal IFrontRoomsDoorRig rig;
         // The map clock (TickDoors) at the last locked rattle: a try within Rattle.Duration of it does nothing.
@@ -522,7 +539,9 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     }
 
     // Through (A12): a leaf pushed from ahead of it runs back to the frame, then opens to the far side.
-    internal enum DoorMotion { None, Lever, Swing, Shut, Throw, Bounce, Through, Follow }
+    // Settle (natural swing, game visual 2026-11-12): a player's open that met its stop, bouncing back onto it
+    // (FrontRoomsDoorSwing.Bounce). Its swing is over for gameplay (no swing lock, no body plan); the leaf only settles.
+    internal enum DoorMotion { None, Lever, Swing, Shut, Throw, Bounce, Through, Follow, Settle }
 
     public sealed class Window
     {
@@ -711,6 +730,10 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     // Lamp modes set at run time (SetLampMode): kept by cell like brokenDoors, so a dropped,
     // rebuilt or shifted chunk comes back with them. Never in MapChunk.lamp (Shift regenerates it).
     readonly Dictionary<GridCoord, ModuleLamp> lampModes = new Dictionary<GridCoord, ModuleLamp>();
+    // Project 2's floor bands (SetFloorBands; MAP_GENERATION.md "Floor bands"): null on a floor without them. Kept for the floor
+    // like the lamp modes, so a dropped, rebuilt or shifted chunk is dressed by the same bands; NextFloor forgets them.
+    FloorBands floorBands;
+    CellRect floorBandsStation;
     // Lamps whose Dead strikes a warning holds dark (SetAmbientHold), by cell for the same reason.
     readonly HashSet<GridCoord> ambientHolds = new HashSet<GridCoord>();
     // M1: look holds (SetLampHold), by cell for the same reason; a lamp built during one shows it.
@@ -822,6 +845,33 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     static MethodInfo officeDress, officeDressOld, pileBuild;
     // Their time-sliced versions (FrontRoomsDressJob): a room's furniture is built a few ms per frame.
     static MethodInfo officeBegin, pileBegin;
+    // OFFICE-PORT: the kit's MapRecords switch (FrontRoomsOfficeKit.MapRecords), set round each Office room's Dress / BeginDress call.
+    static FieldInfo officeRecordsField;
+
+    /// <summary>
+    /// OFFICE-PORT (game visual's records and screens, landed 2026-11-13 00:37; MAP_GENERATION.md "Office records and screens"):
+    /// the map's Office rooms get the kit's records stage after the pods and rows (file runs on free walls, cartons, a stack of
+    /// chairs, freestanding screens). ON on every platform. The map sets FrontRoomsOfficeKit.MapRecords to this for each Office
+    /// room's dressing call and puts the kit's value back after it, so the kit's other callers (scene 4's F2 dressing, the
+    /// look-dev hall) keep their own default. -officeRecordsOff (Editor and desktop players) or false here is the rollback: every
+    /// room is then what it was, piece for piece.
+    /// </summary>
+    public static bool OfficeRecords = OfficeRecordsDefault();
+
+    static bool OfficeRecordsDefault()
+    {
+#if UNITY_EDITOR || UNITY_STANDALONE
+        return Array.IndexOf(Environment.GetCommandLineArgs(), "-officeRecordsOff") < 0;
+#else
+        return true;
+#endif
+    }
+
+    /// <summary>
+    /// Tools and tests: called right after an Office room's dressing starts, with its "office dressing" root (under the chunk's
+    /// root, chunk-local metres), the floor, the keep-clear strips and the obstacles the kit was given. Null in the game.
+    /// </summary>
+    public static Action<Transform, Rect, Rect[], Rect[]> OfficeDressProbe;
 
     /// <summary>A room waiting to be furnished. Rooms are dressed one per frame after their chunk is built.</summary>
     struct DressJob
@@ -1375,6 +1425,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         station = plan.layout;
         stationModule = module;
         FloorHasStation = true;
+        // D: a new station on the map (a floor's, or a re-plan's on the same floor): the cue driver takes it up again (SyncMapStation).
+        StationRevision = StationRevision == int.MaxValue ? 1 : StationRevision + 1;
         // M3: a station with a KeySpot puts the floor under the floor key (ValidateStation demands exactly one, so this
         // is every station in practice; a key-less module never locks the EXIT with no key to open it). A13: Floor 1, whose
         // station this is, has no locked inner doors; nor have the floors below for now (C15's 1 in 3 stays off, BS rows).
@@ -2341,6 +2393,10 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         trippedAlarmDoors.Clear();
         toolAlarmDoors.Clear();
         lampModes.Clear();
+        floorBands = null;
+        floorBandsStation = default;
+        // D: the retired bands' held lamps and piles go with the floor.
+        ForgetRetiredBands();
         lampOverrides.Clear();
         overridesByCell.Clear();
         ambientHolds.Clear();
@@ -2656,6 +2712,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             {
                 Cache.Shift(coord);
                 ShiftedChunks++;
+                // D: a retired band's lamps and piles held for this chunk end with its old interior.
+                RetiredBandsShifted(coord);
             }
             droppedAt.Remove(coord);
             stepWatch.Restart();
@@ -2737,6 +2795,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         TouchPassageRevision();
         // Run! (CR-4): a room whose chunks are both built is announced (RunRoomBuilt); nothing with runRooms off.
         if (Cache.Run != null) AnnounceRunRooms(coord);
+        // C (lost-player help, FrontRoomsMapWorld.LostSheet.cs): a seen evacuation sheet on this chunk's wall hangs again.
+        RaiseChunkBuiltAt(coord);
     }
 
     void BuildInto(GridCoord coord, BuiltChunk chunk)
@@ -3902,6 +3962,20 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         // hangs centred, both ends about 0.20 m clear of the faces.
         if (kind == FrontRoomsLampKit.MapLamp.Pendant && !PendantNorthClear(cell, zone.height))
             root.transform.localPosition = localCenter + new Vector3(0f, height, 0f);
+        // At the EXIT front N (its north edge the EXIT door, the sign over it on N's side) the centred pendant still pointed
+        // at the sign: its north end 0.196 m off the wall face, its body's bottom (2.30 m) under the sign's top (2.392 m).
+        // It cut 0.165 m into the end-on blade (0.361 m deep) and hung 0.13 m in front of the flat sign's legend, hiding up
+        // to a third of it from the approach (map line 11-11, MIT's exit sign row; integration/exit_pendant_clear: Office N
+        // on 10 % of floors 2+ with the blade, 19 % with the flat sign). As a facility crew hangs a pendant clear of an exit
+        // sign, N's turns a quarter on the same centre: its long side along the EXIT wall (and along the corridor that runs
+        // past the door), 0.92 m clear of the blade's tip and 1.22 m of the flat sign, its ends 0.20 m clear of N's west and
+        // east faces as any pendant's ends are; its light, lamp, mode and groups as before. Desktop and handheld alike, C22
+        // and the walkable stair alike (one EXIT door on N's north edge in both).
+        if (kind == FrontRoomsLampKit.MapLamp.Pendant && PendantAtExitFront(cell))
+        {
+            root.transform.localPosition = localCenter + new Vector3(0f, height, 0f);
+            root.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+        }
         var pr = FrontRoomsLampKit.BuildMapLamp(kind, root.transform, out var glow);
         if (pr != null)
         {
@@ -3979,6 +4053,10 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         var kind = InStartArea(north) || InStartArea(cell) ? EdgeKind.Wall : ExitKind(cell, north, EdgeNoGenerate(cell, north));
         return kind == EdgeKind.Open && Cache.ZoneOf(north).height == height;
     }
+
+    // N, the cell in front of the EXIT door, while an exit area stands: set before Begin, so N's chunk (X's own) is built
+    // with it, its EXIT door and sign and N's turned pendant together (and without them all once the area is cleared).
+    bool PendantAtExitFront(GridCoord cell) => hasExitArea && cell == exitFront;
 
     /// <summary>
     /// 技术美术调研 row 16 (Red 2026-11-04 14:14, "按推荐"): a light made in code with no UniversalAdditionalLightData filters its
@@ -4606,6 +4684,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             if (kit != null && officeBegin == null)
                 officeBegin = kit.GetMethod("BeginDress", BindingFlags.Public | BindingFlags.Static, null,
                     new[] { typeof(Transform), typeof(Rect), typeof(float), typeof(int), typeof(Rect[]), typeof(Rect[]) }, null);
+            if (kit != null && officeRecordsField == null)
+                officeRecordsField = kit.GetField("MapRecords", BindingFlags.Public | BindingFlags.Static);
             var pile = assembly.GetType("FrontRoomsFurniturePile");
             if (pile != null && pileBuild == null)
                 pileBuild = pile.GetMethod("Build", BindingFlags.Public | BindingFlags.Static, null,
@@ -4782,14 +4862,32 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                 var floor = new Rect(room.x * cs + ModuleUnits.WallHalf, room.y * cs + ModuleUnits.WallHalf,
                     room.w * cs - ModuleUnits.WallThickness, room.h * cs - ModuleUnits.WallThickness);
                 var args = new object[] { chunk.root.transform, floor, height, roomSeed, clear.ToArray(), obstacles.ToArray() };
-                // The job's "office dressing" root is made now; DressNext steps the rest over the next frames.
-                if (officeBegin != null) currentJob = (FrontRoomsDressJob)officeBegin.Invoke(null, args);
-                else if (officeDress != null) officeDress.Invoke(null, args);
-                else if (officeDressOld != null) officeDressOld.Invoke(null, new object[] { chunk.root.transform, floor, height, roomSeed, clear.ToArray() });
+                var children = chunk.root.transform.childCount;
+                // OFFICE-PORT: the records stage on or off for this room (the kit reads MapRecords as the room's dressing starts).
+                var kitRecords = officeRecordsField != null ? officeRecordsField.GetValue(null) : null;
+                if (kitRecords != null) officeRecordsField.SetValue(null, OfficeRecords);
+                try
+                {
+                    // The job's "office dressing" root is made now; DressNext steps the rest over the next frames.
+                    if (officeBegin != null) currentJob = (FrontRoomsDressJob)officeBegin.Invoke(null, args);
+                    else if (officeDress != null) officeDress.Invoke(null, args);
+                    else if (officeDressOld != null) officeDressOld.Invoke(null, new object[] { chunk.root.transform, floor, height, roomSeed, clear.ToArray() });
+                }
+                finally
+                {
+                    if (kitRecords != null) officeRecordsField.SetValue(null, kitRecords);
+                }
+                if (OfficeDressProbe != null && chunk.root.transform.childCount > children)
+                    OfficeDressProbe(chunk.root.transform.GetChild(chunk.root.transform.childCount - 1), floor, (Rect[])args[4], (Rect[])args[5]);
                 return officeBegin != null || officeDress != null || officeDressOld != null || worked;
             }
+            var chance = zone.height == ZoneHeight.Tall ? Mathf.Max(pileChance, .6f) : pileChance;
+            // R3 (Project 2's floor bands, only on a floor that has them): no pile by the start or by N, more of them in Pressure.
+            if (floorBands != null) chance = BandPileChance(floorBands, o, room.x, room.y, room.w, room.h, chance);
+            // D: after a re-plan retired the bands, a room of a chunk the player may come back to within 30 s keeps the bands' pile chance.
+            else if (retiredBands != null && retiredBandChunks.Contains(MapGrid.ChunkOf(o))) chance = BandPileChance(retiredBands, o, room.x, room.y, room.w, room.h, chance);
             var pile = fill == ModuleFill.Pile
-                || (fill == ModuleFill.Auto && Mathf.Min(room.w, room.h) >= 4 && MapHash.Unit((uint)roomSeed) < (zone.height == ZoneHeight.Tall ? Mathf.Max(pileChance, .6f) : pileChance));
+                || (fill == ModuleFill.Auto && Mathf.Min(room.w, room.h) >= 4 && MapHash.Unit((uint)roomSeed) < chance);
             if (pile && pileBuild != null)
             {
                 // The pile keeps off the module's props as it does off the strips.
@@ -5159,6 +5257,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         if (c == null) return null;
         // A look+E key's trigger (KeyPickupNeedsE).
         if (keyByCollider.ContainsKey(c)) return "E  ·  TAKE KEY";
+        // A registered locked door (a door that does not open by default): LOCKED, with no key to name (no key opens it).
+        if (IsLockedDoor(c)) return LockedDoorPrompt;
         if (doorByCollider.TryGetValue(c, out var door))
         {
             // Broken, the Relay is breaking it, a key is turning in it, or it is the sealed EXIT door: nothing to do with it.
@@ -5199,6 +5299,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         haveKey = false;
         if (c == null) return AimKind.None;
         if (keyByCollider.ContainsKey(c)) return AimKind.TakeKey;
+        // A registered locked door: the padlock, as a keyless locked door (no key zone, no key held).
+        if (IsLockedDoor(c)) return AimKind.Locked;
         if (doorByCollider.TryGetValue(c, out var door))
         {
             // The sealed EXIT door (C22): no prompt, so no kind.
@@ -5238,6 +5340,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     public UseResult Use(Collider c)
     {
         if (c != null && keyByCollider.ContainsKey(c)) return TakeKeyByE(c) ? UseResult.KeyTaken : UseResult.None;
+        // A registered locked door (Red 2026-11-12): E rattles it as a keyless locked door, every press past Rattle.Duration; nothing opens.
+        if (IsLockedDoor(c)) return RattleLockedDoor(c, player != null ? player.position : c.bounds.center) ? UseResult.Rattled : UseResult.None;
         if (c == null || !doorByCollider.TryGetValue(c, out var door)) return UseResult.None;
         // The sealed EXIT door (C22, D7): the map shut it for good; E does nothing, from the seal on.
         if (IsSealedExit(door)) return UseResult.None;
@@ -5273,8 +5377,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                 door.rattledAt = doorClock;
                 // A12: the trier pushes, so the leaf jolts away from them.
                 SwingAwayFrom(door, from);
-                DoorLocked?.Invoke(door.position);
-                DoorRattled?.Invoke(door, LockPoint(door, from));
+                RaiseLockedTry(door.position, door, LockPoint(door, from), true);
                 Rattle(door);
                 return UseResult.Rattled;
             }
@@ -5296,6 +5399,115 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
 
     /// <summary>The door whose leaf this collider is, or null.</summary>
     public Door DoorOf(Collider c) => c != null && doorByCollider.TryGetValue(c, out var door) ? door : null;
+
+    // ---------- Locked doors: doors with no Door record that do not open by default ----------
+    // Red 2026-11-12 (游戏视觉's chat 18:18:31; 交互设计's chat 18:46:29, "这里不应该叫做假门，而是任何默认打不开的门"): any door a
+    // player cannot open by default reacts exactly as the keyless locked basement door. A map door that is locked already does
+    // (Use, SolveBodyContact). Every other such door (游戏视觉's FrontRoomsLockedDoor on the stream's Run room doors and their
+    // kits, C22's sealed stairwell leaf, the walkable stair's shut EXIT leaf) registers its leaf collider here once; USE on it
+    // (map.Use: E, the pad's A, the touch USE, a look tap) and the body walking into it (SolveBodyContact, one rattle per
+    // approach) both reach RattleLockedDoor, the one entry point.
+
+    /// <summary>A door that does not open by default, as the map tries it. Its leaf collider is registered with RegisterLockedDoor.</summary>
+    public interface ILockedDoor
+    {
+        /// <summary>The lock (or handle) on the face of a trier standing at <paramref name="from"/>, world: the jolts, the sound and the Relay's noise come from here.</summary>
+        Vector3 LockPoint(Vector3 from);
+
+        /// <summary>The leaf's own rattle, render only, away from <paramref name="from"/> (two jolts on Rattle.Jolt1 / Jolt2). Never opens it.</summary>
+        void Rattle(Vector3 from);
+    }
+
+    /// <summary>The prompt on a registered locked door: a keyless locked door's, with no key to name (no key opens it).</summary>
+    public const string LockedDoorPrompt = "LOCKED";
+
+    sealed class LockedDoorEntry
+    {
+        public ILockedDoor door;
+        public bool heard;
+    }
+
+    // Static: a locked door may be made before the map, by a dresser or a kit that never sees it, and stays across floors.
+    static readonly Dictionary<Collider, LockedDoorEntry> lockedDoors = new Dictionary<Collider, LockedDoorEntry>();
+
+    /// <summary>
+    /// Make <paramref name="leaf"/> (a non-trigger collider the USE ray and the body both meet) a door that does not open by
+    /// default: from now on Describe says LOCKED, Kind answers Locked, Use and the body rattle it through RattleLockedDoor.
+    /// <paramref name="heard"/> false keeps the Relay deaf to it (the sealed EXIT: the floor is done, 20_design 4.5); the camera,
+    /// the sound, the phone and the leaf are the same either way. Registering again replaces. Call UnregisterLockedDoor when the
+    /// leaf goes (OnDestroy); a destroyed collider is never met by a ray, so a late unregister costs nothing but a dictionary row.
+    /// </summary>
+    public static void RegisterLockedDoor(Collider leaf, ILockedDoor door, bool heard = true)
+    {
+        if (leaf == null || door == null) return;
+        // Rows of leaves that went without unregistering (destroyed with their root) go here, so the body's test stays off once none is left.
+        lockedDoorScratch.Clear();
+        foreach (var key in lockedDoors.Keys)
+            if (key == null) lockedDoorScratch.Add(key);
+        foreach (var key in lockedDoorScratch) lockedDoors.Remove(key);
+        lockedDoorScratch.Clear();
+        lockedDoors[leaf] = new LockedDoorEntry { door = door, heard = heard };
+    }
+
+    static readonly List<Collider> lockedDoorScratch = new List<Collider>();
+
+    /// <summary>The leaf is no longer a locked door (it goes, or it may open after all).</summary>
+    public static void UnregisterLockedDoor(Collider leaf)
+    {
+        if (!ReferenceEquals(leaf, null)) lockedDoors.Remove(leaf);
+    }
+
+    /// <summary>This collider is a registered locked door's leaf.</summary>
+    public static bool IsLockedDoor(Collider c) => c != null && lockedDoors.ContainsKey(c);
+
+    /// <summary>The registered locked door of this collider, or null.</summary>
+    public static ILockedDoor LockedDoorOf(Collider c) => c != null && lockedDoors.TryGetValue(c, out var entry) ? entry.door : null;
+
+    // This map's clocks for the registered doors it has met (the map's doorClock / bodyClock, so a new map never reads another's).
+    sealed class LockedDoorTry
+    {
+        public float rattledAt = float.NegativeInfinity, nearAt = float.NegativeInfinity;
+        public bool bumped;
+    }
+    readonly Dictionary<Collider, LockedDoorTry> lockedDoorTries = new Dictionary<Collider, LockedDoorTry>();
+
+    LockedDoorTry LockedTryOf(Collider leaf)
+    {
+        if (!lockedDoorTries.TryGetValue(leaf, out var t))
+        {
+            t = new LockedDoorTry();
+            lockedDoorTries.Add(leaf, t);
+        }
+        return t;
+    }
+
+    /// <summary>
+    /// THE entry point for a door that does not open by default, tried from <paramref name="from"/> (USE, the body): exactly what a
+    /// keyless locked map door does, through the same signals (RaiseLockedTry): DoorLocked at its lock (the game's two camera jolts on
+    /// Rattle.Jolt1 / Jolt2, 声音设计's locked rattle, the phone's two firm ticks), LockedDoorRattled (the game: the Relay's noise at the
+    /// lock and RelayDoorRattled under FRONTROOMS_RELAY_V2, unless registered unheard), then the door's own Rattle. It never opens
+    /// anything and writes no EXIT stats. A try within Rattle.Duration of the last does nothing (false), so jolts and sounds never stack.
+    /// </summary>
+    public bool RattleLockedDoor(Collider leaf, Vector3 from)
+    {
+        if (leaf == null || !lockedDoors.TryGetValue(leaf, out var entry) || entry.door == null) return false;
+        var t = LockedTryOf(leaf);
+        if (doorClock - t.rattledAt < FrontRoomsShotTimings.Rattle.Duration) return false;
+        t.rattledAt = doorClock;
+        var lockPoint = entry.door.LockPoint(from);
+        RaiseLockedTry(lockPoint, null, lockPoint, entry.heard);
+        entry.door.Rattle(from);
+        return true;
+    }
+
+    // One locked try's signals, for a keyless map door and a registered locked door alike (one road): DoorLocked at at (the game's
+    // camera jolts, the sound line, the phone's ticks), then the Relay's event: DoorRattled with the map door, else LockedDoorRattled.
+    void RaiseLockedTry(Vector3 at, Door door, Vector3 lockPoint, bool heard)
+    {
+        DoorLocked?.Invoke(at);
+        if (door != null) DoorRattled?.Invoke(door, lockPoint);
+        else if (heard) LockedDoorRattled?.Invoke(lockPoint);
+    }
 
     /// <summary>
     /// V5 (RELAY 10): true while SwingLock is on and this door's player swing (Ease, Barge, Slam, the Unlock's open) still
@@ -5714,7 +5926,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         }
         door.wait = 0f;
         door.motion = DoorMotion.Shut;
-        door.shutPhase = InverseSmoothstep(Mathf.Clamp01(door.angle / ModuleUnits.DoorSwingDegrees));
+        door.shutPhase = ShutPhaseOf(door, door.angle);
         if (!movingDoors.Contains(door)) movingDoors.Add(door);
         TouchPassageRevision();
         RaiseDoorMoved(door);
@@ -5738,6 +5950,51 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         door.clock = 0f;
         door.seconds = Mathf.Max(MinSwingSeconds, SwingSecondsOf(door) * Mathf.Abs(to - door.angle) / FrontRoomsShotTimings.Open.SwingDeg);
         door.bump = bump;
+        door.settleReturn = false;
+    }
+
+    /// <summary>
+    /// Natural swing (game visual line, 2026-11-12; Red 18:21:55, the opening "too precise", no rebound at the widest angle;
+    /// research/double_doors/30_build.md "Natural door swing"; the curves are FrontRoomsDoorSwing, in the visual line's
+    /// Rendering/Doors). A player's open to its stop (a bump swing: Ease, Barge, the Unlock's open, a Through's far side) leaves
+    /// at today's launch speed (2 x span / seconds: the ease-out's start, the body plan's omega, so every plan still holds:
+    /// the new curve is ahead of the old one until the contact), coasts keeping NaturalKeep of it, meets its stop, knocks
+    /// back (about 3 deg after a walk's push, at most 7 after a barge: never under 88, the passage stays Open) and falls
+    /// back onto its 95 deg rest, one bounce (DoorMotion.Settle, 0.25-0.3 s, not swing-locked). A shut keeps today's clock and its latch
+    /// moment (DoorLatched) and arrives with speed (ShutShareOf). The Relay's swings (OPEN, push, settle, break) and the body
+    /// doors' SLAM are unchanged. False: today's ease-out with Open's 2 deg overshoot and the smoothstep shut, exactly.
+    /// </summary>
+    public static bool NaturalDoorSwing = true;
+
+    // The share of its launch speed a player's open keeps at the stop: a barge more than a walk's push.
+    static float NaturalKeep(Door door) => door.swingKind == DoorSwingKind.Barge ? FrontRoomsDoorSwing.BargeKeep : FrontRoomsDoorSwing.EaseKeep;
+
+    // A shut's speed into the frame (FrontRoomsDoorSwing.ShutShare): a slam's (Use while fast, without body doors) hard, every
+    // other shut an EASE's click.
+    static float ShutArrival(Door door) => door.swingKind == DoorSwingKind.Slam ? 1f : FrontRoomsDoorSwing.EaseShutArrival;
+
+    // The share of a full swing still open at a shut's phase; without NaturalDoorSwing today's smoothstep.
+    static float ShutShareOf(Door door, float phase) => NaturalDoorSwing ? FrontRoomsDoorSwing.ShutShare(phase, ShutArrival(door))
+        : phase * phase * (3f - 2f * phase);
+
+    // The phase a shut from this angle starts at (its inverse).
+    static float ShutPhaseOf(Door door, float angle)
+    {
+        var share = Mathf.Clamp01(angle / ModuleUnits.DoorSwingDegrees);
+        return NaturalDoorSwing ? FrontRoomsDoorSwing.ShutPhase(share, ShutArrival(door)) : InverseSmoothstep(share);
+    }
+
+    // The open met its stop at contactSpeed (deg/s), since seconds ago: the swing is over for gameplay as at the end of
+    // today's ease-out (the swing lock lets go; a body's swing completes) and the leaf settles (DoorMotion.Settle).
+    void BeginSettle(Door door, float contactSpeed, float since)
+    {
+        door.swingLocked = false;
+        BodySwingCompleted(door, false);
+        door.motion = DoorMotion.Settle;
+        door.settleSpeed = contactSpeed;
+        door.clock = Mathf.Max(0f, since);
+        door.settleBySolver = bodyStepping;
+        door.settleFrame = Time.frameCount;
     }
 
     // The locked rattle: two jolts against the bolt at Rattle.Jolt1 and Jolt2, toward the swing side (the only way the stops let the leaf go).
@@ -5837,7 +6094,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     }
 
     // A jolt's size through its spring (0 to 1): out in the first fifth, then eased home.
-    static float JoltShape(float s)
+    internal static float JoltShape(float s)
     {
         if (s <= 0f || s >= 1f) return 0f;
         if (s < .2f) return s / .2f;
@@ -6202,6 +6459,25 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             case DoorMotion.Swing:
             {
                 door.clock += dt;
+                if (door.bump && NaturalDoorSwing)
+                {
+                    // Natural swing: today's launch speed, a coast keeping NaturalKeep of it, the contact, the bounces.
+                    var span = door.to - door.from;
+                    var open = new FrontRoomsDoorSwing.Open
+                    {
+                        from = door.from, stop = door.to, launch = span > 1e-3f ? 2f * span / door.seconds : 1f, push = 0f,
+                        keep = NaturalKeep(door), stopping = FrontRoomsDoorSwing.MapStop
+                    };
+                    var contact = FrontRoomsDoorSwing.ContactTime(open, out var contactSpeed);
+                    if (door.clock < contact)
+                    {
+                        target = FrontRoomsDoorSwing.OpenAngle(open, door.clock, out _);
+                        break;
+                    }
+                    BeginSettle(door, contactSpeed, door.clock - contact);
+                    target = door.to - FrontRoomsDoorSwing.Bounce(door.settleSpeed, door.clock, FrontRoomsDoorSwing.MapStop, out done);
+                    break;
+                }
                 var u = Mathf.Clamp01(door.clock / door.seconds);
                 // Ease-out: a door starts fast and slows (Open), then the overshoot at the stop.
                 target = door.from + (door.to - door.from) * (1f - (1f - u) * (1f - u));
@@ -6223,7 +6499,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                 else
                 {
                     door.shutPhase = Mathf.Max(0f, door.shutPhase - dt / SwingSecondsOf(door));
-                    target = ModuleUnits.DoorSwingDegrees * door.shutPhase * door.shutPhase * (3f - 2f * door.shutPhase);
+                    // Natural swing: today's clock, into the frame with speed (ShutShareOf; the smoothstep without it).
+                    target = ModuleUnits.DoorSwingDegrees * ShutShareOf(door, door.shutPhase);
                     done = door.shutPhase <= 0f;
                 }
                 break;
@@ -6259,6 +6536,14 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                 target = Mathf.Max(0f, door.from - ThroughSpeedOf(door) * door.clock);
                 done = target <= 0f;
                 break;
+            case DoorMotion.Settle:
+                // Natural swing: the bounces off the stop, then the rest on it. Begun by the body's solver this frame: already
+                // stepped there (the contact's frame), so TickDoors leaves it this once.
+                if (door.settleBySolver && !bodyStepping && door.settleFrame == Time.frameCount) { door.settleBySolver = false; return true; }
+                door.settleBySolver = false;
+                door.clock += dt;
+                target = door.to - FrontRoomsDoorSwing.Bounce(door.settleSpeed, door.clock, FrontRoomsDoorSwing.MapStop, out done);
+                break;
             default:
                 return false;
         }
@@ -6279,11 +6564,13 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             // Resting on the body: the swing starts again from here once it moves away.
             if (door.motion == DoorMotion.Shut)
             {
-                door.shutPhase = InverseSmoothstep(Mathf.Clamp01(door.angle / ModuleUnits.DoorSwingDegrees));
+                door.shutPhase = ShutPhaseOf(door, door.angle);
                 if (BodyDoors && door.swingKind == DoorSwingKind.Slam) { door.from = door.angle; door.clock = 0f; }
             }
             else if (door.motion == DoorMotion.Swing) StartSwing(door, door.to, door.bump);
             else if (door.motion == DoorMotion.Through) { door.from = door.angle; door.clock = 0f; }
+            // Natural swing: a bounce that comes back onto a body rests on it, then eases quietly back onto its stop.
+            else if (door.motion == DoorMotion.Settle) { StartSwing(door, door.to, false); door.settleReturn = true; }
             else
             {
                 StartSwing(door, FrontRoomsShotTimings.DoorBreak.BounceRestDeg, false);
@@ -6626,6 +6913,100 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         f.dropStart = f.dropEnd = float.NegativeInfinity;
         f.strikeShown = false;
         if (f.flash != null) f.flash.begun = false;
+    }
+
+    // The band lamps' salts, apart from the others (the generator's 11-73, the planners' 79, 83 and 233, the map's 89, 97, 211,
+    // 223, 307, the pool's 241 on): which Pressure cells go darker (one in four), and whether Dim or Off.
+    const int SaltBandLamp = 251, SaltBandKind = 257;
+
+    /// <summary>This floor's bands (Project 2, MAP_GENERATION.md "Floor bands"): null on a floor without them.</summary>
+    public FloorBands FloorBands => floorBands;
+
+    /// <summary>A cell's band on this floor: None on a floor without bands, Mid where no band takes it.</summary>
+    public FloorBand BandOf(GridCoord cell) => floorBands == null ? FloorBand.None : floorBands.At(cell);
+
+    /// <summary>What SetFloorBands set (the game's BANDS line, the tests): cells given a mode, and of those the ones with a lamp, by mode.</summary>
+    public struct FloorBandLamps
+    {
+        public int cells, lamps, steady, dim, off;
+    }
+
+    /// <summary>
+    /// R2 for this floor and the bands R3 reads (MAP_GENERATION.md "Floor bands"): <paramref name="bands"/> is kept by cell until
+    /// NextFloor, and the lamps are set through SetLampMode as HoldExitLamps sets the 5 x 5 round N (kept by cell for the floor; a
+    /// lamp already built turns at once): every Calm cell Steady; one Pressure cell in four (a hash of the seed and the cell) Dim
+    /// or Off, by a second hash, so the band only goes darker and never takes a mode that blinks (no Dead, Failing or Stutter);
+    /// the fork Steady. The cells of <paramref name="station"/>'s footprint keep their module's lamps, Approach keeps the hold's,
+    /// and SetLampMode itself leaves the start area and X alone. Relay warnings, the C22 blackout and Reduce Flashing act on
+    /// these lamps as on any other. The game calls it once per floor, after SetStation and before Begin; null clears the bands.
+    /// </summary>
+    public FloorBandLamps SetFloorBands(FloorBands bands, CellRect station) => SetFloorBands(bands, station, FloorBandStrength.Strong);
+
+    /// <summary>SetFloorBands with R2's strength over Pressure (FloorBandStrength; the game passes the level profile's, or the flag's).</summary>
+    public FloorBandLamps SetFloorBands(FloorBands bands, CellRect station, FloorBandStrength strength)
+    {
+        var done = new FloorBandLamps();
+        floorBands = bands;
+        floorBandsStation = station;
+        if (bands == null) return done;
+        var seed = Cache != null ? Cache.Generator.Seed : 0;
+        foreach (var pair in bands.cells)
+        {
+            var cell = pair.Key;
+            var mode = bands.hasFork && cell == bands.fork ? ModuleLamp.Steady : BandLampMode(seed, cell, pair.Value, strength);
+            if (mode == ModuleLamp.Auto) continue;
+            BandLamp(cell, mode, station, ref done);
+        }
+        if (bands.hasFork && !bands.cells.ContainsKey(bands.fork)) BandLamp(bands.fork, ModuleLamp.Steady, station, ref done);
+        return done;
+    }
+
+    /// <summary>
+    /// R2's mode for one band cell (pure; SetFloorBands and the tests): Steady for Calm; for Pressure by <paramref name="strength"/>,
+    /// with a hash of <paramref name="seed"/> (the floor's map seed) and the cell picking the cells: Light, one in four Dim or Off (a
+    /// second hash); Medium, one in two Dim or Off; Strong, every cell Dim and the Light quarter Off; Off, none. Auto (left as it is)
+    /// for the rest. No strength gives a mode that blinks. The default is the profile's (Strong, Red 11-12).
+    /// </summary>
+    public static ModuleLamp BandLampMode(int seed, GridCoord cell, FloorBand band, FloorBandStrength strength = FloorBandStrength.Strong)
+    {
+        if (band == FloorBand.Calm) return ModuleLamp.Steady;
+        if (band != FloorBand.Pressure || strength == FloorBandStrength.Off) return ModuleLamp.Auto;
+        var pick = MapHash.Hash(seed, cell.x, cell.y, SaltBandLamp);
+        if (strength == FloorBandStrength.Strong) return pick % 4u == 0u ? ModuleLamp.Off : ModuleLamp.Dim;
+        if (pick % (strength == FloorBandStrength.Medium ? 2u : 4u) != 0u) return ModuleLamp.Auto;
+        return (MapHash.Hash(seed, cell.x, cell.y, SaltBandKind) & 1u) == 0u ? ModuleLamp.Dim : ModuleLamp.Off;
+    }
+
+    void BandLamp(GridCoord cell, ModuleLamp mode, CellRect station, ref FloorBandLamps done)
+    {
+        if (FrontRoomsExitPlanner.InArea(station, cell) || IsReserved(cell)) return;
+        var lamp = LampModeOf(cell, false) != ModuleLamp.Off;
+        SetLampMode(cell, mode);
+        // D: the cells the bands gave a mode, so a re-plan can give them back (RetireFloorBands).
+        floorBandModeCells.Add(cell);
+        done.cells++;
+        if (!lamp) return;
+        done.lamps++;
+        if (mode == ModuleLamp.Steady) done.steady++;
+        else if (mode == ModuleLamp.Dim) done.dim++;
+        else done.off++;
+    }
+
+    /// <summary>
+    /// R3 (MAP_GENERATION.md "Floor bands"): the Auto pile chance of a room (chunk origin <paramref name="origin"/>, the room's
+    /// chunk-local cells) on a floor with <paramref name="bands"/>: none in a room with a Calm cell or a cell in N's 5 x 5; at least
+    /// 0.6, a tall zone's chance, in a room whose centre cell is Pressure; else <paramref name="chance"/> as it was. Pure (tests).
+    /// </summary>
+    public static float BandPileChance(FloorBands bands, GridCoord origin, int x, int y, int w, int h, float chance)
+    {
+        if (bands == null) return chance;
+        var f = bands.front;
+        var r = FloorBands.ApproachCells;
+        if (origin.x + x <= f.x + r && origin.x + x + w - 1 >= f.x - r && origin.y + y <= f.y + r && origin.y + y + h - 1 >= f.y - r) return 0f;
+        for (var j = 0; j < h; j++)
+        for (var i = 0; i < w; i++)
+            if (bands.At(new GridCoord(origin.x + x + i, origin.y + y + j)) == FloorBand.Calm) return 0f;
+        return bands.At(new GridCoord(origin.x + x + w / 2, origin.y + y + h / 2)) == FloorBand.Pressure ? Mathf.Max(chance, .6f) : chance;
     }
 
     /// <summary>

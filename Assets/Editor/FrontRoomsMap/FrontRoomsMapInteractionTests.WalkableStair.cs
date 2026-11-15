@@ -253,8 +253,9 @@ public static partial class FrontRoomsMapInteractionTests
     // ---------- The switch off: C22, byte for byte ----------
 
     /// <summary>
-    /// The switch off is C22: the profile asset reads off; ChooseExit's plan is C22's (stair false, the next start area X alone
-    /// with its door north of it, nothing of the new field in its JSON); a floor set with the old calls has the 1 x 1 exit area,
+    /// The switch off is C22: the profile asset reads on (switched on in the asset; the rows below play the switch off on a scratch
+    /// copy); ChooseExit's plan is C22's (stair false, the next start area X alone with its door north of it, nothing of the new
+    /// field in its JSON); a floor set with the old calls has the 1 x 1 exit area,
     /// C22's edges and no forced lamp shadow even with forced shadows allowed; the same floor built again after a walkable-stair
     /// floor (exit area 1 x 2, then a 1 x 2 start area) fingerprints exactly as before with nothing left over; a C22 start area
     /// keeps its open north edge and its walls.
@@ -263,9 +264,9 @@ public static partial class FrontRoomsMapInteractionTests
     {
         const string label = "walkable stair, off: ";
         var asset = FrontRoomsLevelProfiles.Resolve();
-        Check(asset != null && !asset.walkableStair,
+        Check(asset != null && asset.walkableStair,
             label + "the level profile " + (asset != null ? asset.name : "none") + " reads walkableStair " + (asset != null && asset.walkableStair)
-            + " (a serialized bool, false by default and not written in the asset): every run plans C22's vestibule");
+            + " (switched on in the asset, walkableStair: 1): every run plans the walkable stair where a shell factory is set; the rows below play the switch off on a scratch copy");
 
         var world = World(roots, StairProfile(profiles, false, true), 161f, "MAP INTERACTION TEST / walkable stair off");
         world.BuildForCapture();
@@ -585,7 +586,7 @@ public static partial class FrontRoomsMapInteractionTests
         var area = FrontRoomsExitPlanner.StairArea(x1);
         var seedPlan = FrontRoomsExitPlanner.SeedForStair(seed, 2, x1, profile.generation, profile.ModuleData(), 1, out var seedCache);
         var seedOk = seedPlan.leadsOn && seedCache != null && FrontRoomsExitPlanner.StairRowLeadsOn(seedCache, n, area, true)
-            && !FrontRoomsExitPlanner.StairKeyInArea(seedCache, area) && (!seedPlan.placardWest || FrontRoomsExitPlanner.FarDoorPlacardWest(seedCache, n));
+            && !FrontRoomsExitPlanner.StairKeyInArea(seedCache, area) && (!seedPlan.placardWest || FrontRoomsExitPlanner.FarDoorPlacardEast(seedCache, n));
         var seed2 = seedPlan.seed;
         world.NextFloor(seed2, 1, new RectInt(x1.x, x1.y, 1, 2), n, true);
         var delta = Vector3.up * shell.FloorToFloor;
@@ -605,7 +606,7 @@ public static partial class FrontRoomsMapInteractionTests
             && world.EffectiveEdge(w1, x1) == EdgeKind.Wall && world.EffectiveEdge(x1, e1) == EdgeKind.Wall
             && world.EffectiveEdge(w2, x2) == EdgeKind.Wall && world.EffectiveEdge(x2, e2) == EdgeKind.Wall && world.EffectiveEdge(x2, n2) == EdgeKind.Wall;
         Check(seedOk && startOk && startEdges,
-            label + "the change: SeedForStair's seed " + seed2 + " (try " + seedPlan.tries + ", N' standard " + seedPlan.standard + ", leads on south, no key in X1-X2, placard west "
+            label + "the change: SeedForStair's seed " + seed2 + " (try " + seedPlan.tries + ", N' standard " + seedPlan.standard + ", leads on south, no key in X1-X2, placard east of N' "
             + seedPlan.placardWest + "); NextFloor(stair): the map root kept, the start area X1-X2 (reserved, a stairwell, no passage from N'), its only open edge N'-X1 "
             + "(the far door's), X1-X2 open, the other five edges walls");
 

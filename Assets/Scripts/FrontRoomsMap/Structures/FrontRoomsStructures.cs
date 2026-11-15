@@ -500,12 +500,32 @@ public sealed class FrontRoomsStructures : MonoBehaviour
             if (ask > 0)
             {
                 var line = FrontRoomsStructuresAssets.Cycle(ask);
-                if (ask == 5) FrontRoomsStructuresLampModes.SetGameModes(FrontRoomsStructuresAssets.Lamps == FrontRoomsStructuresAssets.LampModes.Game);
+                // ask 5 flips the modes; the probes hold the proxies' resting levels, so the district is captured again
+                if (ask == 5) { FrontRoomsStructuresLampModes.SetGameModes(FrontRoomsStructuresAssets.Lamps == FrontRoomsStructuresAssets.LampModes.Game); look.Changed(current); }
                 // ask 4 (` : Red's paper at the wrong scale) is FrontRooms/Surface's global (structures_scale_terms): nothing to rebuild
                 else if (ask != 4) RefreshCurrent();
                 Flash(line);
                 return;
             }
+        }
+        // Shift + , (LW8, research/light_design/10_research.md): the pool decks' wet map (FrontRoomsStructuresDeckWet): full,
+        // static only, off, full with the whole deck soaked now (to watch it dry); the comma alone is ask 3 above
+        if (k.commaKey.wasPressedThisFrame && (k.leftShiftKey.isPressed || k.rightShiftKey.isPressed))
+        {
+            Flash(FrontRoomsStructuresDeckWet.Cycle(current));
+            return;
+        }
+        // Shift + / (LW4): every scene-4 probe's box projection off / on (FrontRoomsStructuresLook.SetBoxProjection); the slash
+        // alone is ask 2 above. Shows only once Surface's keywords and the URP assets' flags are on (the clone's A/B; the flip)
+        if (k.slashKey.wasPressedThisFrame && (k.leftShiftKey.isPressed || k.rightShiftKey.isPressed))
+        {
+            var on = !FrontRoomsStructuresLook.BoxProjection;
+            var n = look.SetBoxProjection(on);
+            var live = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp
+                && urp.reflectionProbeBoxProjection;
+            Flash((on ? "反射盒投影：开（地面和瓷砖里的灯排对齐本房间的天花板）" : "反射盒投影：关（每个探针当作无限远，和今天的游戏一样）")
+                + "，" + n + " 个探针" + (live ? "" : "；渲染设置里的盒投影还没开（LW4 要你看过对比后才开），所以现在看不出差别"));
+            return;
         }
         // Home (K2, 游戏视觉's structures G2-a): a dip of the pool district's line, as the game's W1 dip, so the pool rig's
         // metal-halide cycle is seen in place: every wall box drops out at once (one step) and its quartz lamp holds 15 % in warm
@@ -575,6 +595,8 @@ public sealed class FrontRoomsStructures : MonoBehaviour
         if (FrontRoomsSurfaceDetail.Today) FrontRoomsSurfaceDetail.Today = false;
         FrontRoomsStructuresAssets.New = false;
         FrontRoomsStructuresAssets.ResetAsks();
+        FrontRoomsStructuresDeckWet.ResetScene();
+        FrontRoomsStructuresLook.ResetBoxProjection();
         FrontRoomsStructuresLampModes.SetGameModes(true);
         FrontRoomsPoolTile.SetLook(FrontRoomsPoolTile.DefaultLook);
         FrontRoomsPoolTile.DishTone = FrontRoomsPoolTile.DefaultDishTone;
@@ -620,7 +642,7 @@ public sealed class FrontRoomsStructures : MonoBehaviour
         if (flash != null && Time.time < flashUntil) Text(new Rect(cx - 380f, cy + 112f, 760f, 48f), flash, centreStyle, Accent);
 
         Text(new Rect(24f, Screen.height - 30f, 1800f, 20f),
-            "点击：看  ·  WASD 走  ·  左 Ctrl 跑  ·  Shift 慢走  ·  E 使用  ·  1-6 区域  ·  7 泳池路线  ·  8 模组件  ·  9 SP7  ·  0 大厅  ·  R 回到站点  ·  [ ] 换站点  ·  L 灯  ·  Home 灯线下陷（泳池）  ·  Q 泳池外观  ·  ` 瓷砖  ·  - = 凹凸明暗  ·  \\ 表面新旧  ·  V 变体  ·  C Relay 体型  ·  M 尺寸  ·  G 说明  ·  Esc 鼠标",
+            "点击：看  ·  WASD 走  ·  左 Ctrl 跑  ·  Shift 慢走  ·  E 使用  ·  1-6 区域  ·  7 泳池路线  ·  8 模组件  ·  9 SP7  ·  0 大厅  ·  R 回到站点  ·  [ ] 换站点  ·  L 灯  ·  Home 灯线下陷（泳池）  ·  Q 泳池外观  ·  Shift , 湿地面  ·  Shift / 反射盒投影  ·  ` 瓷砖  ·  - = 凹凸明暗  ·  \\ 表面新旧  ·  V 变体  ·  C Relay 体型  ·  M 尺寸  ·  G 说明  ·  Esc 鼠标",
             smallStyle, Muted);
 
         if (!guide) return;

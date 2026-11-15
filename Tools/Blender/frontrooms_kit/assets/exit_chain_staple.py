@@ -25,6 +25,9 @@ import interact_door_common as dc
 import kitlib
 
 NAME = "Kit_ChainStaple"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 as before from 6.1 m (was 2), LOD2 from 8 m (was 6)
+LOD_LEVELS = {1: "keep", 2: "keep"}
+LOD_MOVE = (6.1, 8.0, -1.0)
 SMOOTH_ANGLE = 40.0
 LOD_DISTANCES = (2.0, 6.0, None)
 LOD1_RATIO = 0.3

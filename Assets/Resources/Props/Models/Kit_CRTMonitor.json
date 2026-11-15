@@ -73,7 +73,11 @@
   "Prop_ScreenCRT",
   "Prop_PlasticGrey"
  ],
- "trianglesLod1": 1456,
+ "trianglesLod1": 1960,
+ "lodDistances": [
+  3.35,
+  33.53
+ ],
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

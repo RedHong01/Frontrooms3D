@@ -1231,3 +1231,303 @@ No new shader, no existing material touched. The closers' paint and the strike, 
 - **The map's RN-K row** wears the clean almond (`Door_Enamel` as today); when Run! enters the game, the row can take `Door_RunAlmond_Map` (one `Face(...)` in `FrontRoomsInteractableKit.Door.cs`'s rows, ours) so the map's locked Run! doors match the props: not done here (no map row in this package's scope; Part M owns the rows).
 - **T4 accordion doors and the D4 changed door:** Red declined (row C4); untouched.
 - **Disk:** the captures are PNG frames, about 290 MB (`W/zone_doors/captures/rd1` 174 MB, `rd2` 113 MB; rd1's lab frames are superseded and a deletion candidate for Red); the clone-only lab (`W/proj_doorlean/Assets/Editor/Audit/RunDoors/`) and the `-runDoorsToday` switch (`Assets/Scripts/CloneOnly/FrontRoomsTitleProgrammeArgs.cs`) stay outside main; the scratch `W/zone_doors/rehearsal_run` is a deletion candidate for Red.
+
+## B16. The pool doors go live: room 9 without the flick, door 8 re-measured (stage POOL-DOORS, 2026-11-12)
+<!-- staged for Frontrooms3D/Documentation/research/double_doors/30_build.md as B16, after B15 (the end of Part B, before Part S); the sheet sheets/pool_doors_live.jpg + _fit.txt and the film video/pool_doors_live_door8.mp4 are staged beside it in W/structures_assets/to_main/Documentation/research/double_doors/ -->
+
+- **Stage:** POOL-DOORS of 游戏视觉 (a workflow of session local_a9a1dce2, account B), 2026-11-12 13:53 on. Unity in `W/proj_unlock` under the slot rule (label POOL-DOORS), on AC power; the clone equal to main at each take (14:18: today's landings were already in, the sync copied 0 files; Surface a0cd996f, both URP assets with box projection, `FrontRoomsWaterSubmerged.cs` 70b656a2); silent (`m_DisableAudio` 1 and the silencer, never `-audioCapture`; frames only); a private product name. Nothing landed in main, no git, no download, nothing deleted. Journal: the POOL-DOORS lines of `W/structures_assets/journal.txt`.
+- **Red's words:** 2026-11-07 21:52:22 in 游戏视觉's chat (plain user turn, the button answer to '待定的几件事都按推荐做吗？'): "全部按推荐". Among the items: the pool doors PD-A with the porthole face accepted and the Dark pool frame F1, and (handoff `visual.md` section 5 0z) "PoolDoorsLive goes true only after room 9's strike flicker is removed and door 8 re-measures under 3.0: our follow-up". 2026-11-12 09:54:12 (section 5 0zh): "全部按推荐", so a flash counts when it covers a quarter of the WHOLE screen (rule A, `Tools/lookdev/flash_check.py` 449c6631), and the 10-degree window reading is kept as a warning.
+- **In short.** The package `W/apply/pool_doors_live` (2 files, not applied) does Red's sequence in one step: a Level 0 room entered through a pool door reveals with no strike flick (`FrontRoomsRoomStream.PoolDoorReveal`), and `FrontRoomsDoubleDoorKit.PoolDoorsLive` is true. Measured on that code in the clone, the Tour's walk through door 8 reads **0.0** by the screen (window 2.0). With PD-A live and room 9 striking as today it reads **3.0** (window 4.0), and today's walnut pair reads 0.0 (window 2.5). Every other room deals its lamps exactly as before, every other door keeps its look and its swing times, and the only frames that change are the pool doors' own and room 9's reveal. B13.4's condition is met and B14.7's FLAG closes: door 8 reads 0.0 with the F1 frame, so its "if it is 3.0 or more, Red picks between F1 and the course aqua" does not arise. The same goes for 80_stairwell 6.22 row 23.
+
+### B16.1 The rule (two of 游戏视觉's files; no file of 关卡设计, 交互设计 or 声音设计)
+
+| File | Main base | Package | Change |
+|---|---|---|---|
+| `Assets/Scripts/FrontRoomsRoomStream.TitleRooms.cs` | d86034d7 | d7cbe8ca | `PoolDoorReveal(room)`: true when a title programme plays, `PoolDoorsLive` is on, `Today` is off, the room is a Level 0 room, and its entrance door (the far door of the room before, as dressed) wears `Zone.Pool`. `ConfigureVignetteLamps` (now an instance method; its one caller is `ConfigureLightProfile`) then deals every lamp of that room `PoolDoorRevealFlicks` = 0 strike flicks, before the vignette rules. Each lamp keeps its own delay (0.4-2.2 s), rise (0.45-1.6 s), dead roll and failing roll. Headers and comments say why. |
+| `Assets/Scripts/Rendering/FrontRoomsDoubleDoorKit.Zones.cs` | ac4633d3 | fbbe00cd | `PoolDoorsLive = true` (was false), its comment rewritten (Red's words, the measurement, B16); the class header's pool line now names the F1 frame and the FRP threshold (Fix B) |
+
+- **Where it acts:** the Tour's room 9 past door 8 (and 17, 25, ... as the Tour repeats); in Drift, a Level 0 room after a pool room; Descent's WAKE (lit at once in any case, so nothing changes on screen); an airlock room turned Level 0 behind a pool door at the handoff (B16.7). A lamp with 0 flicks goes straight from Waiting to Rising (`TickLamp`): it rises from dark at its own delay and rate. A failing lamp still sways after its rise, as every failing lamp does.
+- **Where it does not act:** the pool rooms keep `StrikeCapped` (one flick a lamp). A family room entered through a pool door keeps its own rule: the Pool behind door 7, the Dark pool behind door 6. Every other room keeps its dealt strike. With `PoolDoorsLive` false, under `Today` and on WebGL (`Today` forced) the rule never fires, because no door wears `Zone.Pool` then.
+- **Order of dealing:** a slot's far door is dressed in `AssignTitleFamily` before its lamps are dealt in `ResetRoomLights`, and slots are assigned in sequence order, both at `Initialize` and at each recycle. So the room before is always dressed when a room's lamps are dealt. `PrepareTitleHandoff` re-deals a terminal room it turns Level 0 and reads its entrance door as dressed, and that door is never re-dressed while it can be seen.
+
+### B16.2 How it was measured (the title harness of Renders B / Fix B, reused)
+
+- **Harness:** `FrontRoomsTitleCapture.cs` and `FrontRoomsTitleProgrammeArgs.cs` from `W/proj_doorlean` (Fix B's, clone only, never packaged), copied into `W/proj_unlock` (masters `W/structures_assets/kits/pool_doors/harness/`). Two read-only options were added: `-tcLampDump on` writes every room's lamp deal at first sight (lamps.tsv: family, its far door's zone and side, its entrance door's zone, flicks, delays, periods, on fractions, rises, dead, failing); `-tcLampTrace` writes the named rooms' lamp outputs (`lightOutputLevel`) and states every frame for 8 s from their cue (lamptrace.tsv). Roslyn on main with the overlay and the harness gave macOS and iOS 0 errors (4 overrides); so did Roslyn on the clone's tree at each take.
+- **Runs** (`kits/pool_doors/run_pool_doors.sh`, `run_pool_doors_handoff.sh`; desktop quality Ultra, 1920 x 1080, game time 60 Hz, `-titlePool on -doorsToday off`, no strike cap from the harness). All 13 runs ended with exit 0, 0 `error CS`, 0 console errors and 0 exceptions:
+
+| Run | Code | Programme | What |
+|---|---|---|---|
+| `tour_before` | main (`PoolDoorsLive` false) | Tour | film 0-95.4 s at 30 fps, lamps, rooms 8-9 traced |
+| `tour_live` | main + `-poolDoors on` | Tour | the same: PD-A live, room 9 striking as today |
+| `tour_after` | the package | Tour | the same |
+| `descent_before`, `descent_after` | main / the package | Descent | film 0-85.02 s, lamps, rooms 6-8 traced |
+| `tourposes_*`, `descposes_*` | main / the package | Tour / Descent | the title camera's own stills (c-shots, with their counters) and 10 / 8 poses: the pool doors as a player meets them (Fix B's cameras) |
+| `tourrepeat_after` | the package | Tour | `tour_after` again: the run-to-run floor |
+| `handoff7_after`, `handoff8_after` | the package | Tour | Space in Level 0 room 7 / in the pool, then the walk to the start door and out (`-tcWalk on`), filmed |
+
+- **Flash readings:** main's `Tools/lookdev/flash_check.py` 449c6631 through its own `readings()`. `screen` is rule A; `window` is the warning. The film frames go through ffmpeg at 640 x 360 (area) into 30 x 18 block means of linear light: zone_doors' `bb_flash.py` loader, so the numbers sit beside B7, B13.4, B14.7 and 6.22. Windows: each door from its opening -1.5 s to +4.5 s, and the Tour's 84-92 s. The loader gives Fix B's own record back (`fb1/tour_pda_c0`, door 8: screen 0.0, window 2.0). Tables: `kits/pool_doors/results/` (`<run>.json`, `summary.json`, `lamps_*.txt`, `doors_*.txt`, `diff_*.tsv`, `trace_*.tsv`).
+
+### B16.3 Door 8 on the real code
+
+| Tour, door 8 (POOL 8 -> Level 0 room 9; opening 85.217 s) | Screen (rule A) | Window (warning) | Largest share of the frame changing together |
+|---|---|---|---|
+| TODAY: walnut pair, room 9 as today (`tour_before`) | 0.0 | 2.5 | 22.8 % at 88.17 s |
+| PD-A live, room 9 striking as today (`tour_live`) | **3.0**: six events, 88.000 / 88.167 / 88.333 / 88.500 / 88.700 / 88.867 s | 4.0 | 62.6 % at 88.17 s |
+| **PD-A live, room 9 without the flick: the package (`tour_after`)** | **0.0** | 2.0 | 14.1 % at 88.93 s |
+| the records: B7 / B13.4 / B14.7 on 11-06's frames, read by the screen in 6.22 row 23 | as today 3.0, one flick 1.0, none 0.0 | 3.5 / 3.0 / 1.0 (2.0 with Fix B's F1 frame) | |
+
+- **Why:** room 9's lamps are cued as door 8 finishes opening (86.10 s). Striking as today, 8 of its 12 lamps are in their strike at once at the worst moment and each pulses to full 2-5 times. The white leaves, at arm's length while the camera walks between them, carry every pulse: the whole frame's mean swings 80.9 -> 111.0 -> 115.2 -> 78.5 -> 112.6 between 88.000 and 88.400 s. Without the flick, no lamp is ever in its strike, each rises once, and the frame brightens steadily (83.5 -> 99.3). Room 9's mean lamp output is on the sheet's chart, with the onsets.
+- The whole Tour film reads 0.0 (TODAY), 3.0 (PD-A striking: the six events at door 8 and one at 77.23 s) and **0.5** (the package: that one event at 77.23 s). The event at 77.23 s is door 7 opening onto the lit pool: the white leaves and the pool beyond change about 27 % of the frame together, once. Red flashes read 0.0 by both red metrics in every film.
+
+### B16.4 Every door, before and after (screen [window])
+
+| Door | Tour TODAY | Tour package | Descent TODAY | Descent package |
+|---|---|---|---|---|
+| 0 | 0.0 [0.5] | 0.0 [0.5] | 0.0 [0.5] | 0.0 [0.5] |
+| 1 | 0.0 [2.5] | 0.0 [2.5] | 0.0 [2.5] | 0.0 [2.5] |
+| 2 | 0.0 [0.0] | 0.0 [0.0] | 0.0 [1.0] | 0.0 [1.0] |
+| 3 | 0.0 [1.5] | 0.0 [1.5] | 0.0 [0.0] | 0.0 [0.0] |
+| 4 | 0.0 [2.0] | 0.0 [2.0] | 0.0 [0.0] | 0.0 [0.0] |
+| 5 | 0.0 [1.0] | 0.0 [1.0] | 0.0 [0.5] | 0.0 [2.5] (the night post -> the pool: PD-A) |
+| 6 | 0.0 [1.0] | 0.0 [1.0] | 0.0 [1.5] | 0.0 [2.0] (the pool -> the dark pool: PD-A) |
+| 7 | 0.0 [1.5] | 0.5 [2.0] (Level 0 -> the pool: PD-A) | 0.0 [0.0] | 0.0 [1.0] (the goal: PD-A, F1) |
+| 8 | 0.0 [2.5] | 0.0 [2.0] (the pool -> room 9: PD-A) | | |
+| whole film | 0.0 [2.5] | 0.5 [2.5] | 0.0 [3.0] | 0.0 [3.0] |
+
+The Descent film's 3.0 window warning (28.7 s) is the Run! room's own light in both runs, as B13.3 recorded; it is not a door.
+
+### B16.5 Nothing else in the title stream changes
+
+- **Lamp deals** (lamps.tsv, every room the runs met: Tour 0-12, Descent 0-11). PD-A striking against the package: only room 9's flicks differ (3,5,2,1,3,4,1,4,1,0,3,0 -> all 0). TODAY against the package: the same, plus the door fields of the pool doors (rooms 7 and 8's far doors, and the entrance zones of rooms 8 and 9). In Descent only WAKE's flicks differ (lit at once). Delays, periods, on fractions, rises, dead and failing lamps are identical in every room of every run; the pool rooms keep their one-flick deal.
+- **Lamp outputs** (lamptrace.tsv): the Pool's 12 lamps (room 8) are identical frame for frame in all three Tour runs (481 frames). Room 9 is identical between TODAY and PD-A striking; the package differs from 86.85 s, the first lamp's strike, on.
+- **Doors** (doors.tsv): Tour doors 7 and 8 change from Level0 to Pool and Descent doors 5, 6 and 7 from NightPost / Level0 to Pool; every other door keeps its zone. Every swing event (27 in the Tour, 24 in Descent) falls on the same title second.
+- **Frames** (every film frame compared, the max over R, G, B):
+  - TODAY against the package: identical until door 6 opens onto room 7 (64.47 s); the pool doors are in view from then on.
+  - PD-A striking against the package: the pool doors are the same, so the frames from 64.47 s are identical until 76.4 s (but for three single frames with at most 17 px over 2/255). From 76.4 s the pool room's ceiling and water differ slightly (mean |d| 0.3-1.0 of 255, at most 63; door 8 itself is identical). Room 9's reveal differs from 86.85 s.
+  - Also: the title TV's video frames in rooms 0 and 1 (3.6-12.1 s), which play on the wall clock in every run (B6.1); single frames with 1-30 px over 2/255 and none over 8/255; and the first frame of `tour_before`, a start-up frame.
+  - **The run-to-run floor** (`tourrepeat_after` against `tour_after`: the same code twice). Lamp deals, lamp traces (rooms 8 and 9, frame for frame) and door zones and times are identical, and so are the readings (door 8 0.0 [2.0], whole film 0.5 [2.5]). Only 832 of the 2,863 frames are identical, though. In every Level 0 room (0-14.8, 22.6-35.7, 43.5-56.5, 64.4-77.4 and 85.2-95.4 s) the paper's fine pattern differs, by up to 19/255 (449,385 px over 2/255, 22,326 over 8/255); the family rooms are identical. So these films carry a per-run state, settled once per Unity run (texture streaming is off in every quality level, so it is not mip streaming; its cause is not looked for here).
+  - The pool room's difference between PD-A striking and the package (from 76.4 s, up to 63/255, with door 8 itself identical) is of this kind. Until 86.85 s room 9 is sealed and dark in both runs, with its lights off and their outputs identical, so nothing the package changes can reach those frames. The changes that are the package's are in the lamp deals, the traces and doors.tsv above, and they match exactly.
+
+### B16.6 What the player sees (looked at frame by frame: the films, the c-shots, 10 Tour and 8 Descent poses)
+
+- From Level 0 room 7 (the title camera at 7 m, the preview from 11 m): a white pair with two dark round windows over the "||" push plates, in a deeper aqua outline: the porthole face, as Red accepted it. TODAY shows the walnut pair with its two wired slots there. At 3 m the gel coat, the 630 plates and kick plates, and the F1 frame read cleanly. At 0.35 m the moulded ring is a soft white collar round the DARK pane.
+- Door 7 opens onto the lit pool (the band runs into the F1 frame). Inside the pool, door 8 is white on white, read by the F1 outline, the gaps, the plates and the two discs.
+- Through door 8: room 9's lamps come up one by one over about three seconds, each a smooth rise from dark, without the stutter the other Level 0 rooms have. From inside room 9 the shut pair is white with dark discs in the warm light.
+- Descent: door 5 from the night post, door 6 from the lit pool, and the goal in the dark pool (read by the F1 outline and the two discs, as Fix B built it); the goal opens onto WAKE, lit at once.
+
+### B16.7 The handoff with the pool doors live (Space, then the walk to the start door: `-tcWalk on`)
+
+With `PoolDoorsLive` on, the doors before and after the pool are no longer Level 0 doors, so rule S1 (A4: the start door is always a Level 0 door) moves the airlock. Part A's code does this unchanged; the package only switches it on. Both runs ended with exit 0, 0 `error CS`, 0 console errors and no "re-dressed while it may be seen" in their logs.
+
+| Run | Space | Terminal (the airlock) | Start door | The airlock's lamps | Flash (screen [window]) |
+|---|---|---|---|---|---|
+| `handoff7_after` | 70.43 s, 3 m into Level 0 room 7 (its far door the pool's) | room 8: the pool, turned Level 0 unseen behind shut door 7 | door 8, re-dressed Level 0 (walnut) | re-dealt by `PrepareTitleHandoff` and read by `PoolDoorReveal` (entrance door 7 wears Pool): never in a strike, each rises once | door 7 0.0 [1.5], the start door 0.0 [1.5]; whole walk 0.5 [1.5]: the start door opening onto the map, 25.7 % of the frame, once (78.7 s) |
+| `handoff8_after` | 80.87 s, 3 m into the pool | room 9 (Level 0, sealed) | door 9, re-dressed Level 0 (it wore the Office's) | 0 flicks (entrance door 8 wears Pool) | door 8 0.0 [**3.5**], the start door 0.0 [1.0]; whole walk 0.0 [3.5] |
+
+The 3.5 window warning in `handoff8_after` comes from the white right leaf. At the player's pace, faster than the title's crawl, it swings open across the lower right third against the still-dark room 9: 7 window onsets in 83.73-84.67 s, before room 9's lamps are cued (84.82 s), and 22 % of the frame at most, so 0.0 by the screen. The walnut pair was not filmed in that walk. The stills (ho_space, ho_airlock, ho_door, ho_map) are on the sheet's handoff row.
+
+### B16.8 Cost
+
+| Title camera c-shot (medians of 12 frames, every pass) | TODAY | Package |
+|---|---|---|
+| Tour c7: Level 0 room 7 at 5 m, door 7 ahead | 267 draws, 35,992 tris | 275 (+8), 45,940 (+9,948) |
+| Tour c8: inside the pool at 5 m, door 8 ahead | 283, 34,424 | 287 (+4), 41,656 (+7,232) |
+| Descent c5: the night post at 5 m, door 5 ahead | 532, 195,573 | 541 (+9), 206,657 (+11,084) |
+| Descent c6: the lit pool at 5 m, door 6 ahead | 278, 34,266 | 286 (+8), 44,214 (+9,948) |
+| Descent c7: the dark pool at 5 m, the goal ahead | 313, 34,832 | 317 (+4), 42,064 (+7,232) |
+
+The package's c7 and c8 equal Fix B's counters exactly (B14.8: 275 / 45,940, 287 / 41,656). The pair itself is B14.8's: PD-A 33,966 tris at LOD0 (+7,388 against walnut), +2 draws; on phones the A1 rings stay at LOD0 within 2 m. The textures (about 6.7 MiB) already ship with Build B. Frame time is not measured (rule 25: batch renders are not timed).
+
+### B16.9 The package: `W/apply/pool_doors_live` (mkapply, convention v2; NOT applied)
+
+- `pool_doors_live.sh` (no argument = dry run, `--apply` writes), `_bases.txt` (TitleRooms d86034d7, Zones ac4633d3), `_expected.txt` (d7cbe8ca, fbbe00cd), `_keep.txt` (both `.meta`s, GUIDs kept), `_payload/`, `_base/`, `.diff`. The overlay is `W/structures_assets/kits/pool_doors/overlay/`.
+- **Gate (rule 25):** `fr gate` on main with the 2 files: FR GATE OK, macOS and iOS COMPILE OK, 0 errors, 2 overrides (Assembly-CSharp 299 files, 48 warnings, main's count; `kits/pool_doors/gate_overlay.txt`). **DRY RUN OK** against main (2 bases match, 2 metas unchanged). Unity in the clone: 0 `error CS` in every run with these exact files. No shader, asset, importer or Editor script is in it, so nothing races Red's open Editor.
+- **Landing:** CLAIM in LANDINGS, `bash W/apply/pool_doors_live.sh --apply`, LANDED with the two sha1s, a MERGED row. Main's two files were unchanged since 11-06 when the package was built (no open CLAIM on them in LANDINGS). On a base mismatch, use `W/tools/rebase_apply.sh pool_doors_live`.
+- **What changes at landing:** the title's pool doors are PD-A (Tour 7 and 8, Descent 5, 6 and 7, Drift's pool doors; the Club has no vignette yet), the pool band runs into the F1 frame (`TrimStopHalfFor(Pool)`), room 9 reveals without the flick, and rule S1 hands over one room later when Space is pressed in the Level 0 room before the pool. Nothing else changes: not the map, not WebGL (`Today` forced), not the map's pool member (its own rows, Map stage), not the sound (the pool leaves keep today's wooden takes, option (a) of `W/zone_doors/contracts/sound.md`).
+
+### B16.10 Files
+
+- Renders (W, not an archive): `W/structures_assets/renders/pool_doors/<run>/` (film, lamps.tsv, lamptrace.tsv, doors.tsv, shots.tsv, counts.tsv, stills, log.txt), about 7.0 GB, nearly all film frames: deletion candidates for Red once the sheet and the film are kept. Logs: `W/structures_assets/logs/pool_doors/`.
+- Scripts (`W/structures_assets/kits/pool_doors/`): `run_pool_doors.sh`, `run_pool_doors_handoff.sh`, `tools_sync_today.py`, `analyse_pool_doors.py`, `reread.py` (the REREAD stage's), `make_pool_doors_chart.py`, `make_pool_doors_films.py`, `make_pool_doors_captions.py`, `make_pool_doors_sheet.py`, `poses/`, `harness/`, `overlay/`.
+- Staged for main: `sheets/pool_doors_live.jpg` + `_fit.txt` (Shot format) and `video/pool_doors_live_door8.mp4`. The film shows door 8's walk at the same seconds in a 2 x 2 grid: TODAY, PD-A striking, the package, and a card with the readings. It is 1080p30, silent, with the tone mark; 10.5 s, 4.0 MB. Main's `flash_check.py` on the file reads 0.0 by the screen and 3.0 by the window: one quarter tile flickers in it.
+
+### B16.11 Combined-test rows (rule 25: one test at the stopping point)
+
+- `pool_doors_live`, live in the title once applied. (1) The Tour's walk through door 8 reads under 3 by the screen (desktop and phone; the phone tier is not filmed here). Room 9's lamps rise without strike flicks; every other room strikes as before. (2) Tour doors 7 and 8 and Descent doors 5, 6 and 7 wear PD-A, with the porthole face and the F1 frame. (3) Space in Level 0 room 7 and in the pool: the airlock and the start door are Level 0, and the log has no "re-dressed while it may be seen". (4) Phones: the A1 rings stay at LOD0 within 2 m; the Handheld SSAO crease is the open option C of Part A's contract. (5) WebGL is unchanged.
+
+### B16.12 Open
+
+- The phone tier's door 8 film is not rendered (desktop is the reference; phones run the same deal and code).
+- The porthole face is accepted as built (Red, 11-07). The sound stays (a), the wooden takes, until 声音设计 resumes.
+- When the package lands, these close: the head of this file, B12 item 1 and B15's "Still open after landing" (the strike rule, `PoolDoorsLive`); `door_inventory/10_inventory.md`'s pool row (live); and the handoff's open item (`visual.md` section 3 item 6, "Pool doors live").
+
+**The parent, 2026-11-12 15:5x.** `W/apply/pool_doors_live` **landed 15:55** (FR GATE OK on main as it stood, 2 overrides; DRY RUN OK; MANIFEST OK): FrontRoomsRoomStream.TitleRooms.cs d7cbe8ca, FrontRoomsDoubleDoorKit.Zones.cs fbbe00cd. Red's 11-07 conditions are met on the real code: room 9 reveals without the strike flicker and door 8 reads 0.0 by Red's whole-screen rule (window warning 2.0). Sheet `sheets/pool_doors_live.jpg` (+ `_fit.txt`), film `video/pool_doors_live_door8.mp4`. 80_stairwell §6.22 row R23 closes with this.
+
+## Natural door swing (2026-11-12)
+
+- **Line:** 游戏视觉 (`visual`), workflow of local_a9a1dce2 (account B), stage DOOR-SWING, 2026-11-12 18:2x PST on; relaunched at 19:49 from account E (游戏视觉 local_9cd27fc4) after B's cut, which built W.6. Journal tag `DOOR-SWING` in `W/structures_assets/journal.txt`; work in `W/structures_assets/kits/door_swing/` (owners' drafts in `theirs/`).
+- **Red's ask** (this line's chat, plain user turn, 2026-11-12 18:21:55, verbatim): "然后在继续我之前给你的那些反馈的同时，我需要你优化开门的这个动画，当前比较死板，门开的过于精准了，没有那种物理的门比如说因为打开到最大角度之后的会谈等一系列的效果，因此我需要你对门的物理进行调研，思考所有3A游戏在开门动画上怎样做的自然符合真实物理，然后对其进行优化。" (会谈 is Red's typo for 回弹, rebound).
+- **Done and not done:** main read only; web pages read as text, nothing downloaded; no sound played (rule 24). Status of the build, the films and the packages: section W.6 below (written as the stage goes).
+- **Reused, not redone:** `research/interaction/doors/10_research.md` (交互设计's contact-door survey: MW2019, TLOU2, RE, Amnesia, Outlast verbs and closing), `research/door_break/01_aaa_doors.md` (Source and Frictional door code read for breaks), `research/door_hardware/10_research.md` (the title pair's DA spring hinges, HW-DA1), `Documentation/DOOR_FOLEY_SEGMENTS.md` (what the door sound reads). This section adds only what those do not cover: how a leaf moves, and how shipped games make that motion read as physical.
+- **Marks:** R = page read; S = seen only in a search summary (the page refused the fetcher or was not opened); K = our code or docs (sha1 = first 8 hex of main's file, read 2026-11-12 18:3x); E = this stage's estimate or inference.
+
+### W.1 What a real leaf does (physics)
+
+1. **A leaf is a slab on a hinge line.** Its moment of inertia about the hinge edge is I = m w² / 3 (the rod-about-its-end result; the height drops out) [DS1, S]. Our map leaf is 0.98 × 2.08 × 0.05 m (LEVEL_MODULE_SPEC, K). A 36 × 84 in solid-core wood slab weighs 51 lb at 1-3/8 in thick, and a 1-3/4 in solid-core unit with its frame about 112 lb [DS2, S], so a period 1-3/4 in office leaf of our size is about 25-45 kg [E]; at 35 kg, I ≈ 11 kg m² (8-14).
+2. **Once the hand or shoulder lets go, almost nothing slows it.** Hinge friction for three butt hinges carrying a 35 kg leaf is under about 1 N m (ball-bearing hinges turn sliding into rolling friction; plain knuckles under load rub more) [DS8, S; E], which is 2-5 deg/s² on this leaf. Air drag on a flat plate (Cd 1.28 [DS7, S]) gives about 0.37 ω² N m for our leaf [E], about 40 deg/s² at 260 deg/s. A free leaf therefore keeps about 90-95 % of its launch speed over a 95 deg swing [E].
+3. **So a pushed door reaches its stop still moving, and the stop decides the rest.** A spring stop takes some of the energy and throws the door back; a rubber wall bumper stops it flatter [DS5, S]. The coefficient of restitution falls as the impact speed rises (soft and wooden targets more so) [DS6, S], so a light push bounces proportionally more than a hard one, and a hard one spends more in the slab's ring and the knock. A leaf that bounces off its stop and is held toward it (a hold-open, a leaning hinge axis, the floor pivot's cam) comes back and taps again, smaller, before it rests [E].
+4. **What tames real doors is hardware, not friction.** A closer's backcheck valve cushions the opening, on one Dorma model from 65 to 110 deg; its sweep and latch valves then bring the door back (about 70 to 10 deg, then the last 7-15 deg), 3-6 s from 90 deg [DS3, S]. Accessibility rules set at least 5 s from 90 to 12 deg for closers and at least 1.5 s from 70 to 0 deg for spring hinges [DS4, S]. A double-acting spring hinge without damping swings back and forth through closed; damped ones stop at zero [DS9, S].
+5. **The push itself has a shape.** A hand or shoulder is soft: contact lasts a few tens of milliseconds for a shove and much longer for a walk-through push, so the leaf gathers speed over that time instead of jumping to it [E]. The game's walk (3.2 m/s) at 0.6-0.9 m from the hinge launches a leaf at 200-300 deg/s, its sprint (5.5 m/s) at 350-525 deg/s [E].
+
+**What this means for our doors.** Today every swing (K, W.2) is a curve that starts at full speed and brakes the leaf to exactly zero exactly at its rest: 627 deg/s² for an Ease, 2110 for a Barge, 15-30 times what friction and air could do. That is a door handled by an invisible hand, which is the "too precise" Red sees. A physical door either stops short (a light push) or meets its stop with speed and bounces; a pair never moves as one.
+
+### W.2 How shipped games do it
+
+| Way | Who | What it gives | What goes wrong |
+|---|---|---|---|
+| **Physics hinge with limits** (a rigid body on a hinge joint, angle limits with restitution, optional spring and motor) | Unity HingeJoint: limits with `bounciness` ("also known as restitution"), `bounceMinVelocity`, `contactDistance`, a spring toward a target angle, a motor [DS10, R]; Unreal's constraint: angular limits with Soft Constraint, Stiffness, Damping and Restitution ("the amount of bounce when the constraint is violated") [DS11, R]; Half-Life: Alyx `prop_door_rotating_physics`, both ways, pushed by the hands [DS12, S]; Amnesia / Penumbra: dynamic bodies on hinge joints [DS13, R]; TLOU2: "a new physics object" the player pushes and that pushes the player [DS16, S] | Everything for free: the impact, the bounce, the push following the body's speed | Penumbra's doors "sometimes bounced back at the player", a frustration; Amnesia made doors "stay open or closed without bouncing back" and its door code sets sticky min / max limits [DS14, R; DS13, R]. Epic notes a soft limit with both stiffness and damping high reads like moving through tar, and a soft angular limit that snaps instead of springing back (UE-305724) [DS11, S]. Solver jitter, frame-rate dependence, non-determinism |
+| **Scripted constant speed** | Valve `prop_door_rotating` / `func_door_rotating`: `speed` in degrees per second, `distance`, `returndelay` (-1 = never auto-close) [DS12, S] | Predictable, cheap | Mechanical: starts and stops dead |
+| **Scripted ease curve** | Ours today (W.3); most scripted doors; classic Resident Evil's door load screens are a canned swing [DS23, S] | Smooth, timed to sound | Precise: the leaf always arrives at zero speed at the same angle |
+| **Hybrid: gameplay angle + procedural secondary motion** | TLOU2 closes doors slowly in combat and opens them away from the player [DS16, S]; SOMA's grabbed doors lag the mouse for weight [DS15, S]; The Level Design Book: simulate the hinge's torque or velocity, open double-hinged doors away, "err on the side of player convenience" [DS17, R] | Gameplay keeps its numbers; the picture gets the physics | Must bound the bounce so it never hits the player or shuts the way |
+
+**Animation practice.** Follow-through is the strongest cue of weight, and a long one makes a thing feel unresponsive, so control should come back before the follow-through ends [DS20, R; DS21, S]. Springs give the follow-through: under-damped overshoots and its oscillation "decreases exponentially", critically damped settles without oscillating, over-damped feels "draggy" [DS19, R]; a spring "can easily overshoot", and its exact closed form is frame-rate independent and can be evaluated at any time [DS18, R].
+
+**What reads natural, what reads wrong (synthesis, E):**
+1. Natural: the leaf arrives at its stop with speed, knocks, comes back a few degrees, taps again smaller and rests; the size of the knock follows the push (a sprint's barge visibly harder than a walk's push); a pair's two leaves never match exactly; the slab rings for a moment on a hard hit; the hardware (lever, latch) shivers.
+2. Floaty or annoying: several wobbles of similar size (a rubber door), a rebound that comes back into the player's path or closes the way (Penumbra), a settle so long the door feels busy, a soft brake into the stop with a bounce added (a bounce with no impact to cause it), anything that changes when the player regains control.
+3. Precise: same arrival speed (zero) and same final angle every time, two leaves in exact mirror, constant speed.
+
+
+**What we take from each (the design in W.4):**
+- From the physics doors (Unity's and Unreal's limits with restitution, Alyx, Amnesia, TLOU2): the leaf keeps its momentum to the stop, the stop throws it back by a restitution, and the push follows the body's speed. We solve the same equations in closed form instead of in a solver, so the result is deterministic, frame-rate independent and leaves every gameplay timing where it is.
+- From Frictional's lesson (Penumbra's doors bouncing back at the player, Amnesia's sticky limits): the rebound is capped (7 deg on the map, 9 on the title pair), it never reaches the player's path or closes the way, and the leaf always comes back to rest on its stop.
+- From animation practice (follow-through, springs): one clear knock-back that settles fast (0.25-0.3 s on the map), the player's control back at the contact, not after the settle; under-damped but never a train of wobbles.
+- From the scripted doors (Source, Resident Evil): keep the clock the rest of the game reads; only the drawn angle changes shape.
+- Not found in this pass: a primary source on Hitman's, Dishonored's or the Resident Evil remakes' door motion (searches returned nothing usable); the 交互设计 survey (reused) covers RE7's creak-open and its weighted doors closing on their own [S there].
+
+### W.3 What every verb animates today (main 2026-11-12, read only)
+
+| Door, verb | Owner, code (sha1) | Today's curve | Duration, angle |
+|---|---|---|---|
+| Map door, EASE (a walk's push; Use while walking) | 关卡设计, FrontRoomsMapWorld.cs `TickSwing` Swing (e734255b) | lever 0.10 s, then an ease-out `1-(1-u)^2` (full speed at once, a constant 627 deg/s^2 brake, zero speed exactly at 95), plus Open's overshoot: a 2 deg half-sine bump (to 97, into the casing at 95.4) from 0.02 s before the end for 0.12 s | 0.10 + 0.55 s (+0.10 bump) to 95 deg; the body plan may shorten it (`PlanBodySwing`, FrontRoomsMapWorld.BodyDoors.cs 6e2e643a) |
+| Map door, BARGE (a sprint's shoulder) | same, `FastSwing.SwingSeconds` (FrontRoomsShotTimings.cs 5ca4a7f9) | the same ease-out at 633 deg/s with the same bump; the rig adds a 0.8 deg 13 Hz shudder at the start (FrontRoomsDoorRig.cs 36714455, ours) | 0.30 s (+bump) |
+| Map door, SHUT / touch-close / the pull (EASE) | same, `ShutDoor` + Shut | smoothstep `3p^2-2p^3` back to 0: zero speed at the frame, then `DoorLatched` (the latch click beat on the rig) | 0.55 s for 95 deg |
+| Map door, SLAM (the pull at speed, body doors) | same, Shut with Slam | `from(1-u^2)`: accelerating into the frame at full speed; the rig's shudder at the latch | 0.30 s |
+| Map door, UNLOCK (key, body doors) | same, `BeginBodyUnlockCrack` | an ease-out to 10 deg (no bump); the rig's pop (1 deg at 7 Hz) where it stops | 0.10 s minimum |
+| Map door, RATTLE (locked) | same, `Rattle` + `JoltLeaf` | two jolts of the leaf child (2 mm, 0.3 deg) at 0.05 and 0.16 s, out in a fifth of 0.06 s and eased home; the rig's knob and strike rattle | 0.5 s guard |
+| Map door, the Relay's OPEN / push / settle, break | same | ease-outs without the bump (OPEN to ajar, push to 95 in 0.4 s); the break: linear to 95.4 (dressed) in 0.12 s, then an ease-out to 80 deg, 3 deg crooked | unchanged by this stage |
+| Title pair (the infinite stream), open | 游戏视觉, FrontRoomsRoomStream.cs `ApplyDoorPose` (4153e5cf) | `88 x smoothstep(progress)`, both leaves in exact mirror, zero speed at 88 | 0.9 s (`DoorOpenSeconds`, the clock that connects the next room, cues its lamps, moves the title logo and times the stream Foley) |
+| Title pair, the terminal door closing; snap shut behind the camera | same | the same smoothstep back; the snap is instant and unseen | 0.9 s |
+| Terminal pair in play, the stairwell's north door (body contact) | 交互设计, FrontRoomsBodyDoorContact.cs `Advance` (98defd53) | open: the ease-out to 88 deg (or the stair's OpenDegrees) over the planned seconds; pull: smoothstep; push-shut: ease-out | 0.30 / 0.55 s |
+| The walkable stair's far door | 游戏视觉, FrontRoomsStairShell.cs `TickDoor` (0b0587e2) | lever 0.10 s, ease-out to 95 over 0.55 s; shut: smoothstep | 0.65 s / 0.55 s |
+
+Every open brakes the leaf to zero exactly at its rest, every shut eases to zero exactly in its frame, and the pair moves as one: that is the precision Red named.
+
+### W.4 The design: one physical model, per verb
+
+**The model (FrontRoomsDoorSwing, closed form, a function of the time since the leaf started, the same at 20-120 Hz, no state):**
+1. **Push.** An impulse (map and body doors: the leaf leaves at today's launch speed, so every body plan still holds), or a 0.16 s raised-cosine push for the title pair (pushed by nobody: the glide's draught gathers it).
+2. **Coast.** A constant deceleration that keeps a share of the launch speed at the stop: `keep` 0.40 for an EASE, 0.55 for a BARGE, 0.85 for the title pair (its leaves coast nearly free against their spring hinges; 1 = a free leaf, 0 = today). The leaf therefore reaches its rest sooner and still moving: an EASE at 0.39 s and about 140 deg/s, a BARGE at 0.19 s and about 350 deg/s; the harder the push, the harder the knock (the push follows the body's speed for free).
+3. **Contact.** Restitution `e = 0.42 / (1 + v / 1200)` (lower for a harder hit, W.1.3): the leaf leaves the stop at e x v.
+4. **Bounce.** It rises against hold + drag and falls back on hold - drag (the cam or hold-open that keeps a leaf on its stop, and friction), so it leaves fast and comes back slower; the first bounce is capped (7 deg map, 9 deg title) by holding a harder hit more firmly. Map leaves bounce once (back on the stop in 0.25-0.3 s; a second tap would be under a degree, and at 30 Hz the door sound's detector read its turn as a new motion); the title's spring hinges tap a second time, about 2 deg, and rest 0.57-0.66 s after the contact (a third tap of under half a degree is cut, `restSpeed` 24, for the same detector at 30 Hz).
+5. **Rest** on the stop: 95 deg for the map (every system that reads the rest angle keeps reading it), each leaf's own stop for the title pair (87.1-87.75 deg, never the same twice, never past 88).
+6. **The slab's ring** (render-only, the map rig): on a contact faster than 60 deg/s the leaf flexes on toward the stop and rings out (0.7 deg at most, 15 Hz, 45 ms decay): the knock seen, not heard.
+7. **Shuts** keep today's clock and their latch moment and arrive with speed: `ShutShare(p, arrival)`, arrival 0.45 of span / clock for an EASE (about 78 deg/s into the frame for a full shut), 1.0 for a slam without body doors; arrival 0 is today's smoothstep exactly. A push back to the frame keeps its start speed and latches a little sooner, still moving.
+
+| Verb | Before (the leaf) | After (the leaf) |
+|---|---|---|
+| EASE | eases to 95 deg at zero speed, bumps 2 deg into the casing and back | reaches 95 at 0.39 s at ~140 deg/s, knocks back ~3 deg, falls back on its stop by ~0.7 s |
+| BARGE | the same curve at 0.3 s, a shudder at the start | reaches 95 at 0.19 s at ~350 deg/s (a hit beside the hinge up to 870), knocks back 7 deg (the cap), back on the stop by ~0.5 s, the slab rings at the knock (and the start's shudder as today) |
+| SLAM | accelerates into the frame (kept) | kept; the latch and the shudder as today |
+| SHUT / pull / touch-close | smoothstep to zero speed in the frame | the same clock, into the frame at ~78 deg/s: a click, not a stop |
+| UNLOCK | 10 deg crack, the rig's pop | kept; the walk that follows is an EASE (above) |
+| RATTLE | two 0.3 deg jolts against the bolt | kept (already an impulse against a stop; the fake doors' rattle is another stage's) |
+| Title pair, open | both leaves smoothstep to 88 deg in 0.9 s | each leaf pushed (left first, right 22-38 ms later), coasting nearly free against its springs (85 % of its speed kept), meeting its own stop (87.1-87.8) at 0.76-0.85 s at 101-119 deg/s, knocking back 5.3-7.2 deg, tapping once more (1.5-2.1 deg, about 0.4 s later), at rest by 1.39-1.45 s (rooms 0-39) |
+| Title pair, closing | smoothstep | the spring hinges take it home on the same 0.9 s clock, into the frame with a little speed (arrival 0.35) |
+| Stair's far door | as the map EASE today | as the map EASE after |
+
+### W.5 What the other systems rely on, and how each is kept
+
+| Dependency | Where | Kept by |
+|---|---|---|
+| The Relay's and the director's noises (heard at 6 / 18 / 27 m, Attention +1 / +8 / +12) | `DoorMoved`, `DoorSwingStarted` (map) | No event moves: they fire as the leaf leaves the frame, which is unchanged |
+| The latch moment (`DoorLatched`, the close Foley, SlamBang, the EXIT seal's lock) | map Shut, body contact pull, stair `FarDoorLatched` | Every shut keeps its clock; a full shut latches when it did (a partial one from 50 deg about 20 ms sooner); a push back to the frame (body contact) latches at seconds / (1 + keep), still on its own event |
+| The passage (open from 70 deg; the navmesh and the Relay's path) and `TouchPassageRevision` | map | The lowest angle after an open is 88 deg (map), 81 deg (body-contact pair) and 80.6 deg (title pair): never under 70, nothing flips |
+| The body plan: the leaf stays ahead of the body (`PlanBodySwing`, `BodySwingClears`, `PlannedSeconds`) | map, body contact | The launch speed is today's; the coast brakes less, so the new curve is at or ahead of the planned one until the contact; after it the bounce is not a body swing (map: `DoorMotion.Settle`, outside `BodySwing`), and a bounce that would come back into a body rests on it |
+| The swing lock (V5: no E while a player's swing runs) | map | Released at the contact, as at today's end of the ease-out; the bounce is never locked; push-shut, touch-close and the pull treat a settling leaf as at rest |
+| The doorway clearing for the capsule | all | The bounce turns a leaf back toward the opening's side by at most 7 deg; at the map leaf's tip that is 12 cm, still clear of a walker in the middle of the 1.0 m opening (0.43 m from the leaf plane against 0.34 m of clearance); the bodies stop it where they are anyway (`LimitByBodies`, the contact's reach test, the stair's `TryPose`) |
+| The double doors' pairing | title pair, body pair | Each leaf has its own curve; the meeting stiles only part (both leaves turn away from the centre line); the barrel side still changes only with both leaves shut; `PrepareBodyPair` takes each leaf where it is drawn (`TitleLeafAngle`), so the hand-off into play never jumps |
+| The title stream's fixed seconds (connect the next room, cue its lamps, the title logo, the 0.65 progress gate for the camera) | FrontRoomsRoomStream, FrontRooms3DGame (logo) | `doorProgress` still runs 0 to 1 in 0.9 s and drives all of them; only the leaves' drawn angle reads the natural curve (and goes on settling `doorSettle` seconds past it); at progress 0.65 (the gate that lets the player-controlled title camera through, RoomStream 761 / 1141) the leaves stand at 58-66 deg (today 63), a doorway at least 1.1 m clear |
+| The door sound (FrontRoomsDoorSound reads the hinge) | 声音设计 | One motion per swing at 30, 60 and 120 Hz on every curve (`tools/check_sound_detector.py`: the map's single bounce, the title pairs of sequences 0-39 with their two taps); what they may add (the knock, the stream take's stop, the louder latch tier): theirs/README.md §3 |
+| Photosafety (rule A) | all | A leaf's motion changes no lamp; the films are counted with main's flash_check.py (W.6) |
+| Determinism | all | No Random: closed-form curves; the title's per-room variety hashes the room's sequence |
+
+### W.6 The build, the films, the packages (2026-11-12)
+
+**The title pair, tuned twice by eye.** The first tuning (knock-back 2.2-3.4 deg) was sized for the leaf alone. In the title the camera sees the open leaves almost edge-on from 3-4 m, so a knock turns into a small sideways flick of the free edge: 4.3 deg (the second tuning, before the films) moved it about 14 px in a 1080p frame, and in the first title films the rebound read only when looked for. The third tuning (the package) lets the leaf coast nearly free (`StreamKeep` 0.85: the physical case of W.1.2, a leaf keeps most of its speed), so it meets its stop at 101-119 deg/s, and a livelier stop (`StreamStop`: restitution 0.68, hold 320, drag 60, cap 9, rest speed 24) throws it back 5.3-7.2 deg (about 20 px at the free edge), a second tap of 1.5-2.1 deg about 0.4 s later, at rest 1.39-1.45 s after the opening began; never a third tap (at 30 Hz the door sound's detector read a quarter-degree third tap as a new motion, 5 of 80 leaves, before `restSpeed` was raised). The map doors keep W.4's numbers (a 3 deg knock reads plainly from 1-2 m).
+
+**Ours, package `W/apply/door_swing_natural` (NOT applied; the parent lands it):**
+
+| Path | main | package | What |
+|---|---|---|---|
+| `Assets/Scripts/Rendering/Doors/FrontRoomsDoorSwing.cs` (+ `.meta`, guid b0184374361c40c8a75c76a73ad3594b) | ABSENT | `8038d49d` (`.meta` `43709d2a`) | the model (W.4): `Open`, `Stop`, `OpenAngle`, `ContactTime`, `OpenSeconds`, `LaunchFor`, `Bounce`, `BounceSeconds`, `FirstRebound`, `ShutShare`, `ShutPhase`, `ShutProgress`, `ContactRing`; presets `MapStop`, `StreamStop`, `EaseKeep`, `BargeKeep`, `EaseShutArrival` |
+| `Assets/Scripts/FrontRoomsRoomStream.cs` | `f24d63d5` | `40027aab` | the title pair per leaf (`TitleLeafAngle`, `StreamLeafModel`, `StreamLeafDelay`, `StreamSettleSeconds`, `doorNatural` / `doorSettle` / `closeFrom*`), the settle after the 0.9 s clock, the closing from where each leaf stands; `NaturalDoorSwing` (static, default on; off = today's smoothstep exactly) |
+| `Assets/Scripts/FrontRoomsRoomStream.BodyDoors.cs` | `e0322485` | `a3625302` | `PrepareBodyPair` takes each leaf where it is drawn |
+| `Assets/Scripts/Rendering/Doors/FrontRoomsDoorRig.cs` | `36714455` | `5513adc2` | render-only: the slab's ring on a contact over 60 deg/s, the lever's flutter on its spring over 200 deg/s; nothing happens with today's map swing (its bump peaks at about 52 deg/s) |
+| `Assets/Scripts/Rendering/Stairwell/FrontRoomsStairShell.cs` | `658f80d6` | `3cb082c2` | the walkable stair's far door: the map EASE's open and shut |
+
+Gate (rule 25), on main as it stood at 23:1x (after STREAM's `stream_feedback` landing, 22:44): Roslyn on main + the package: macOS 0 errors, iOS 0 errors; with the two owners' drafts (8 overrides): 0 / 0; with the clone-only film harness too (10, and the clone's own Roslyn at each take): 0 / 0. `door_swing_natural.sh`: DRY RUN OK on main; a scratch rehearsal (`APPLY_REAL` in the scratchpad) MANIFEST OK, then ALREADY APPLIED. LF only; the new and changed lines ASCII.
+
+**Merges.** STREAM, STREAM-POOL and this package all changed `FrontRoomsRoomStream.cs` from `4153e5cf`; their hunks were disjoint (none overlapping or touching) and `patch -F0` applied them in any order with one identical result (BSD `diff3 -m` alone reported one false conflict from its own alignment, at TV code this package does not touch). STREAM landed at 22:44 (`stream_feedback`: RoomStream `f24d63d5`, StairShell `658f80d6` with its `ILockedDoor`), and this package was rebased on it without git: our diff patched onto main's file and main's diff patched onto ours give one identical file (RoomStream `40027aab`, StairShell `3cb082c2`); STREAM-POOL's overlay now leaves RoomStream as main has it. BRIGHT-state's StairShell overlay (`1078d2f7`) also merged cleanly with ours, which touches only the far door's `TickDoor` open and shut.
+
+**Theirs, drafts with a README (`W/structures_assets/kits/door_swing/theirs/`):** 关卡设计's `FrontRoomsMapWorld.cs` + `.BodyDoors.cs` (`CONTRACT_map.diff`), 交互设计's `FrontRoomsBodyDoorContact.cs` (`CONTRACT_interaction.diff`), a note to 声音设计 (the knock, the stream take, the latch tier). Both were re-made on main at 20:32, after 关卡设计's locked doors and 交互设计's touch-close rules landed (map `28b206dd` / `f7b53644` -> `a4d229b4` / `e4281d5f`; contact `b020739d` -> `deb9f724`): 11 of 12 and 7 of 8 hunks applied as they were, the other two were re-made by hand (README §1 and §2 say how); the map draft was re-made again at 22:58 on main's `73c22bb4` (clean; proposed `6d1d3d8e`). Both diffs dry-run clean on main (23:1x) and give exactly the proposed files; they need our package first (they call `FrontRoomsDoorSwing`).
+
+**Checks done without Unity:** the C# model compiled standalone (Unity's csc on dotnet 8) agrees with the Python mirror (`kits/door_swing/tools/swing_model.py`) within 6e-5 deg over 117 samples; the door sound's motion detector replayed on every curve at 30, 60 and 120 Hz: one motion per swing (`tools/check_sound_detector.py`).
+
+**Films (staged for main in `research/double_doors/video/`, 1920 x 1080, 60 fps, silent H.264):** TODAY (main's motion: the switches off) beside NATURAL (the package and both drafts, the same clone and the same run), in real time and then at 0.5x, the leaf's angle under them (the frames' own log for the map doors; the model on the stream's own numbers for the title pair). Flash rule A (main's `Tools/lookdev/flash_check.py`, a quarter of the whole screen): every film PASS, and every NATURAL picture alone 0 flashes.
+
+| Film | What it shows | Flash |
+|---|---|---|
+| `door_swing_ease.mp4` (6.6 s) | a walk (3.2 m/s) into the latched leaf: TODAY eases into 95 deg, overshoots 2 deg into the casing and comes back at zero speed; NATURAL meets its stop 0.39 s after it leaves, still moving, knocks back to 90.4 deg and falls back onto 95 | 0 |
+| `door_swing_barge.mp4` (6.6 s) | a sprint (5.5 m/s) through: NATURAL hits the stop at 0.19 s, knocks back 7 deg (the cap, to 88), the lever flutters; TODAY's overshoot is a walk's | 0 |
+| `door_swing_slam.mp4`, `door_swing_rattle.mp4`, `door_swing_unlock.mp4` | unchanged by design: the slam already meets the frame at speed; the rattle's two jolts are the rig's (its chart plots them); the unlock's 10 deg crack, then the walk's push is an EASE | 0 |
+| `door_swing_title_door0.mp4`, `door_swing_title_door3.mp4` (7.5 s) | the Tour's first pair and the pair into Run!, the doorway at 1.7x with the whole frame inset: TODAY both leaves glide into 88 deg on one smoothstep and stop dead together; NATURAL the left leaf leads, both coast, hit their stops still moving, bounce back about 6 deg, tap once more and settle by 1.4 s, never in step | 0; door 3's film 0.5, one event at its own cut from the real-time pass to the slow pass (25.2 % of the frame), its game picture alone 0 |
+
+The map films are an edit-mode Level 0 floor (seed 20261001, three chunks built, Ultra): a real built door with clearance on both sides, the walker's capsule driven by the body-door solver at 60 Hz, the rig's beats bound by hand, one observer at 1.62 m on the side the leaf swings to, the lamps settled round the door. The title films are the game's own title in batch Play mode on main after STREAM's landing (22:58-23:01), `-doorSwing off` / `on` (logged by the clone-only switch).
+
+**Sheet for Red:** `research/double_doors/sheets/door_swing.jpg` (+ `door_swing_fit.txt`: 28 labels measured by the caption strip's own rule, ALL LABELS FIT), Shot format, FOR RED: the angle logs of EASE and BARGE and the title pair's model; BARGE, EASE and title door 0 at the same moments, TODAY over NATURAL (approach, contact, the deepest knock, rest); each map leaf's sweep over the half second after its contact.
+
+**My look (every frame of the seven films through contact sheets and full-size crops, every tile of the sheet):** the knock reads in every NATURAL take and nowhere in TODAY. Measured on the frames: a walk's knock moves the map leaf's free edge 21 px back toward the doorway (1080p) and a barge's 34 px; the title pair's about 20 px at the free edge, the faces turning toward the camera and back. Door 3's leaves lie against the narrow Run corridor's walls and read less than door 0's. It took three Unity batches: v1's map frames stood the observer outside the built chunks (the clear colour) and its AFTER rattle met the BEFORE unlock's key in hand; v2 was dark (the lamps had been settled round the spawn, 37.8 m away); v3 made the films. The first title films (a 4.3 deg knock) read too faintly from the title camera, and the third tuning came from that look.
+
+**Not done, limits:** the knock is silent until 声音设计 adds it (theirs/README.md §3); the map and body-contact doors move this way only once 关卡设计 and 交互设计 take their drafts (until then the package changes the title pair, the rig's knock, inert with today's map swing, and the walkable stair's far door); not filmed: the stair's far door (the map EASE's model) and the body-contact pair in play (the same model as the map draft). Unity: four batches in the shared slot (21:41-21:47, 22:30-22:33, 22:54-22:55, 22:58-23:01; one more stopped at its own gate at 22:51 when STREAM landed), every job exit 0, error CS 0; the clone restored to main at every release; nothing played aloud.
+
+### W.7 Sources (DS; rows to append to `SOURCES.md` of this folder as they stand)
+
+| Id | Title · publisher · date | URL | How read | Used for |
+|---|---|---|---|---|
+| DS1 | "What Is the Moment of Inertia of a Door Rotating on Its Hinges?" and "Calculating moment of inertia about a door hinge" · Physics Forums; textbook problems (Pearson channels) | https://www.physicsforums.com/threads/moment-of-inertia-door.116545 ; https://www.pearson.com/channels/physics/asset/278fe083/a-25-kg-solid-door-is-220-cm-tall-91-cm-wide-what-is-the-door-s-moment-of-inerti | S | I = m w^2 / 3 about the hinge edge (W.1.1) |
+| DS2 | Trimlite 36 x 84 solid-core slab and prehung listings · build.com / fergusonhome.com; Belmont 1-3/4 in solid-core door · homecaresupply.ca | https://build.com/trimlite-3070138-8405rh1d4916/s1630415 ; https://homecaresupply.ca/product/belmont-36-inch-x-80-inch-x-1-3-4-inch-solid-core-interior-door | S | leaf masses 51 lb slab, about 112 lb with frame (W.1.1) |
+| DS3 | Door closer adjustment: Reeb "Adjusting the 5100 Door Closer"; Allegion "How do you adjust a door closer?"; dormakaba installation manuals | https://learn.reeb.com/knowledge-base/adjusting-the-5100-door-closer/ ; https://kc.allegion.com/kb/article/how-do-you-adjust-a-door-closer | S | backcheck cushions the opening (65-110 deg on one Dorma model), sweep and latch valves, 3-6 s from 90 deg (W.1.4) |
+| DS4 | ADA / ABA guide, chapter 4: entrances, doors and gates · U.S. Access Board | https://www.access-board.gov/ada/guides/chapter-4-entrances-doors-and-gates/ | S | closers at least 5 s from 90 to 12 deg, spring hinges 1.5 s from 70 to 0, 5 lbf interior opening force (W.1.4) |
+| DS5 | "What types of door stops are there?" · Direct Door Hardware; "12 Different Types of Door Stoppers" · Upgraded Home | https://www.directdoorhardware.com/what-types-of-door-stops-are-there.htm ; https://cdn-fastly.upgradedhome.com/types-of-door-stoppers | S | spring stops absorb part of the hit and throw the door back; wall bumpers stop it flatter (W.1.3) |
+| DS6 | "Simulation and Theory of the Impact of Two-Dimensional Elastic Disks" · arXiv cond-mat/0106145; drop tests of balls on wood and steel · Kathmandu University Journal of Science, Engineering and Technology; "Does the height of a ball bounce depend on the properties of the materials?" · Illinois Physics Van | https://arxiv.org/pdf/cond-mat/0106145 ; https://journals.ku.edu.np/kuset/article/download/403/271/747 ; https://van.physics.illinois.edu/ask/listing/64834 | S | restitution falls as the impact speed rises; softer targets lower (W.1.3, W.4.3) |
+| DS7 | "Shape Effects on Drag" · NASA Glenn Research Center, Beginner's Guide to Aeronautics | https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/shape-effects-on-drag/ | S | flat plate Cd 1.28 (W.1.2) |
+| DS8 | US patent 4,097,959, load supporting hinge structure; "Hinge friction physics" · vectree.io | https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/4097959 ; https://vectree.io/pdf/c/hinge-friction-physics | S | plain knuckles under load rub; ball bearings turn sliding into rolling friction (W.1.2) |
+| DS9 | US patent 9,157,262, door hinge (damped double action) | https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/9157262 | S | an undamped double-action hinge swings through zero; a damped one does not (W.1.4) |
+| DS10 | HingeJoint and JointLimits · Unity scripting reference 6000.6 | https://docs.unity.com/en-us/engine/current/script-reference/unityengine/hingejoint ; https://docs.unity.com/en-us/engine/current/script-reference/unityengine/jointlimits | R | limits, bounciness ("also known as restitution"), bounceMinVelocity, contactDistance, spring, motor (W.2) |
+| DS11 | Physics Constraint reference · Epic Games, Unreal Engine docs; issue UE-305724 | https://dev.epicgames.com/documentation/unreal-engine/physics-constraint-reference-in-unreal-engine?lang=en-US ; https://issues.unrealengine.com/issue/UE-305724 | R (reference); S (the guide's stiffness / damping remark, the issue) | angular limits: Soft Constraint, Stiffness, Damping, Restitution (W.2) |
+| DS12 | prop_door_rotating (zh page), func_door_rotating · Valve Developer Community; Half-Life: Alyx Workshop Tools / Level Design / Doors; UploadVR on Alyx's doors | https://developer.valvesoftware.com/wiki/Prop_door_rotating ; https://developer.valvesoftware.com/wiki/Half-Life:_Alyx_Workshop_Tools/Level_Design/Doors ; https://uploadvr.com/valve-vr-game-doors/ | S (the English page refused the fetcher) | `speed` in degrees per second, `returndelay`, ajar; Alyx's physics doors open both ways (W.2) |
+| DS13 | LuxProp_SwingDoor.cpp · Amnesia: The Dark Descent source, Frictional Games (GPL-3.0) | https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/amnesia/src/game/LuxProp_SwingDoor.cpp | R (code) | dynamic body on hinge joints, sticky min / max limits, the closed state (W.2) |
+| DS14 | "Let's not forget about Physics" · Thomas Grip, Frictional Games blog, 2010-09-03 | https://frictionalgames.com/?p=813 | R | Penumbra's doors bounced back at the player; Amnesia's stay open or closed; a week tuning them (W.2) |
+| DS15 | "The weighty doors and switches of Soma" · PC Gamer | https://www.pcgamer.com/au/the-weighty-doors-and-switches-of-soma | S | grabbed doors lag the mouse for weight (W.2) |
+| DS16 | Kurt Margenau on The Last of Us Part II's doors · GamesRadar+, Gamerant (secondary reports of his thread) | https://gamesradar.com/the-last-of-us-2-co-director-talks-about-the-dev-teams-true-final-boss-doors ; https://gamerant.com/the-last-of-us-2-doors-longest-to-get-right/ | S | a new physics object the player pushes and that pushes the player; open away; close slowly in combat (W.2) |
+| DS17 | "Doors" · The Level Design Book | https://book.leveldesignbook.com/process/scripting/doors | R | simulate the hinge's torque or velocity; double-hinged doors open away; "err on the side of player convenience" (W.2) |
+| DS18 | "Spring-It-On: The Game Developer's Spring-Roll-Call" · theorangeduck.com, 2021-03-04 | https://theorangeduck.com/page/spring-roll-call | R | damping ratio, half-life, exact closed form, frame-rate independence; "can easily overshoot" (W.2) |
+| DS19 | "Game Math: Precise Control over Numeric Springing" · Allen Chou, 2015-04-08 | https://allenchou.net/2015/04/game-math-precise-control-over-numeric-springing | R | frequency and decay parameters; under-damped decreases exponentially; over-damped "draggy" (W.2) |
+| DS20 | "The 12 principles of animation in video games" (from Jonathan Cooper, Game Anim) · Game Developer, 2019-05-13 | https://www.gamedeveloper.com/production/the-12-principles-of-animation-in-video-games | R | follow-through conveys weight; a long one feels unresponsive (W.2) |
+| DS21 | The twelve basic principles (Thomas and Johnston, The Illusion of Life, 1981), secondary summaries | https://www.bloopanimation.com/the-12-principles-of-animation/ | S | follow-through and overlapping action; slow in and slow out (W.2) |
+| DS22 | "Object Interaction Part 1: Common Interaction Patterns" · Meta for Developers | https://developers.meta.com/vr/blog/object-interaction-part-1-common-interaction-patterns/ | S | swinging doors simulated on a hinge joint with angle limits (W.2) |
+| DS23 | "Resident Evil 2 and the door transition scare" · Dread Central | https://www.dreadcentral.com/editorials/489745/resident-evil-2-the-door-transition-scare-that-changed-horror/ | S | classic RE doors: a canned swing used as a loading screen (W.2) |
+| K | Our code and docs, main 2026-11-12: FrontRoomsMapWorld.cs e734255b, FrontRoomsMapWorld.BodyDoors.cs 6e2e643a, FrontRoomsBodyDoorContact.cs 98defd53, FrontRoomsRoomStream.cs 4153e5cf, FrontRoomsRoomStream.BodyDoors.cs e0322485, FrontRoomsDoorRig.cs 36714455, FrontRoomsStairShell.cs 0b0587e2, FrontRoomsShotTimings.cs 5ca4a7f9, FrontRoomsDoorSound.cs c11d1be7; LEVEL_MODULE_SPEC.md (the leaf), MAP_GENERATION.md (A12), research/interaction/doors/10_research.md, research/door_hardware/10_research.md | (project) | K | W.3 to W.5 |
+
+**Landed.** 2026-11-12 23:11, account E (local_9cd27fc4): `door_swing_natural` (6 paths: FrontRoomsDoorSwing.cs new, RoomStream, RoomStream.BodyDoors, DoorRig, StairShell; MANIFEST OK). The owners' drafts (`kits/door_swing/theirs`: 关卡设计's map + BodyDoors, 交互设计's FrontRoomsBodyDoorContact) apply clean on main at 23:1x and were sent to them; the map and body doors swing this way once they land. Sheet `sheets/door_swing.jpg`, films `video/door_swing_*.mp4`.

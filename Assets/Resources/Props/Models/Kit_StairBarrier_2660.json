@@ -10,8 +10,8 @@
  ],
  "noCollider": true,
  "lodDistances": [
-  4.0,
-  10.0,
+  29.8,
+  30.0,
   0.0
  ],
  "lodBudget": [
@@ -38,7 +38,7 @@
   "Stair_RailEnamel"
  ],
  "trianglesLod1": 496,
- "trianglesLod2": 192,
+ "trianglesLod2": 496,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

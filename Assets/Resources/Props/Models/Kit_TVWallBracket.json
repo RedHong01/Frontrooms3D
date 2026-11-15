@@ -19,7 +19,7 @@
  "setMountPitchDeg": 20.0,
  "noCollider": true,
  "lodDistances": [
-  3.0,
+  4.69,
   8.0,
   40.0
  ],

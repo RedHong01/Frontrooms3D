@@ -408,3 +408,55 @@ In a clone with the glass work (never in the real project):
    `Verification/glass_g10/` (or `glass_g10_proof/`).
 4. Build the sheets with
    `/usr/bin/python3 g10_harness/g10r3_sheets.py <run3 dir> <run2 dir> <out>` (needs Pillow).
+
+## Office glass flatness: which term makes the bumps (diagnosis, 2026-11-12)
+
+Sheets: `images/glass_flat_diagnose.jpg` (views x terms), `images/glass_flat_diagnose_refl.jpg`, `images/glass_flat_diagnose_dose.jpg` (+ `_fit.txt`); the walk films and the 2.6 GB of frames stay in `W/structures_assets/renders/glass_flat/` (not an archive: deletable on Red's yes).
+
+Red, 2026-11-12 16:19:55 (游戏视觉 chat, plain user turn): "目前的办公室玻璃效果蛮不错的，但是波纹有点太明显，以至于从远看这个玻璃非常不像是一个平的玻璃，而是有太多凸起和凹陷的波纹，我需要你平衡这个部分的细节，并且research怎么处理能够保留细节的同时使其足够自然".
+
+Done: renders in the clone W/proj_unlock (scene 4, SP4 NEW, lamps steady, film grain and dithering off), each glass term switched
+off one at a time per renderer by MaterialPropertyBlock (no asset edited) plus GlassRT's RollScale, look frames and
+reflection-only frames, block-matched shifts of the reflection (32 px blocks, NCC >= 0.8). Desktop Ultra 1920 x 1080, FOV 76,
+GlassRT at Red's default (High, 40-core M3 Max); phone tier = the iPhone profile on FrontRooms_URP_Handheld, 2622 x 1206,
+FOV 92, RT off. Nothing in main changed; no Play test of the game scene. Numbers: W/structures_assets/renders/glass_flat/diagnose.tsv
+(210 rows) and diagnose_summary.tsv; harness W/structures_assets/kits/glass_flat/ (clone copy Assets/Editor/GlassFlat/).
+
+Where Red looked: scene 4 SP4 (main's Editor.log builds SP3, SP4, KIT, SP1 just before the message). SP4 has 124 panes, every one
+on the shared Glass_Window (roll 0.02 rad, period 0.37 m, grime on, smudge normal 0.05, _RTReceive 1): 102 guard panes (12 mm,
+block alpha 0.15, dust film 0.08, the smear band from each guard's floor), 16 raking panes on the pit's step runs and the slot
+stair, and 6 boardroom storefront lites (6 mm, alpha 0.11). The game's map windows use the
+same Glass_Window; door lites (Glass_Wired / Tempered) have roll 0 and no grime; the title stream's offices use Office_BlackedGlass.
+
+Findings:
+1. GlassRT traces none of scene 4's glass: coverage 0 texels and gate weight 0 at all 12 views, because GlassRT registers only the
+   game map's chunks, the Relay and explicit Register calls. In SP4 the panes therefore show the box-projected probe reflection
+   (box projection on since 2026-11-12 10:43) with the FULL roll 0.02; the RT scale 0.075 never applies there (RollScale 1 or 0
+   moves the reflection 0.1 px, the run-to-run floor). FrontRoomsStructuresKit's note that "the traced reflection carries it" does
+   not hold in scene 4. In the game, desktop at High traces the map windows (roll x 0.075 there); phone, WebGL and the tiers below
+   High get the full roll, as scene 4 does.
+2. The long-wave roll is the whole bump: 98-100 % of the reflection's change at every view, desktop and phone. The smudge normal
+   is 0-2 % (0.0-0.2 px; it changes no glass pixel by more than 4 levels in 11 of 12 desktop views, at most 0.25 % on the phone):
+   its texture is millimetre detail
+   (power-weighted period about 6 mm) on smears that also blur the reflection. Grime changes haze (4-36 % of glass pixels by more
+   than 4 levels), not shape; with grime off the waves read stronger.
+3. By distance (desktop, 10 deg grazing along the pit's north guard; median shift of the moving blocks / p90 / strain p90 /
+   textured blocks that no longer match): 5 m 13.7 px / 14 px (0.98 deg) / 0.40 / 18 %; 10 m 21 px / 40 px (2.4 deg) / 1.6 / 21 %;
+   15 m 12.9 px / 26 px (1.6 deg) / 2.1 / 39 %. On screen the 0.37 m term is 13.6, 5.2 and 3.2 px a period (phone 11.4, 4.3, 2.7):
+   an analytic wave with no filtering by distance, sampled near its Nyquist limit, so from afar it aliases into the irregular
+   bumps and dents Red describes. Near: the storefront 1 m face on 18-19 px (1.3 deg) as a smooth bend of the lamp glints (240 px
+   a period, strain 0.16); at 45 deg p90 24 px, strain 0.9; a guard pane looked down on from 1.5 m p90 39-50 px, strain 3-3.8.
+   Phone: f05 14.5 px (0.8 deg), f10 23 px (2.2 deg, strain 2.4), x15 37 px (2.9 deg, strain 3.4); at 15 m grazing the wave is
+   finer than the blocks and shows as pixel noise (5.6 % of glass pixels changed).
+4. Dose (desktop, the roll x k of today's): x0.5 still scrambles the far guards (f10 p90 28.6 px, f15 25.1 px); x0.25 f10 10.2 px
+   (strain 1.7), the rest 1.9-4.9 px; x0.1 (0.002 rad) 0.5-1.8 px everywhere (strain <= 0.09, <= 0.7 % of glass pixels change);
+   x0.075 (0.0015 rad, GlassRT's level) 0.4-1.4 px.
+5. The parent's estimate holds: a tilt of 0.02 turns the reflected ray by 0.04 rad, so things 5-10 m behind the reflection move
+   20-40 cm, 1-2.3 deg on screen (15-32 px at 1080 lines, FOV 76); measured p90s 0.98-2.4 deg at 5-15 m.
+
+What carries the near detail: the grime (dust film and the strip above the shoe or sill, hand-height smears, edge prints, the
+near-only specks, the two faces dirtied differently, their roughness) and the green edges; up to 1.5 m it changes 12-24 % of the
+glass pixels and it partly masks the roll. The smudge normal adds nothing visible at 1 m or beyond. A roll near x0.1 still bends
+the near glints gently (1.4-1.8 px at 1 m) while every far view reads flat.
+
+Not measured: the game scene with GlassRT on (scene 4 has none); closer than 1 m; WebGL; frame time.

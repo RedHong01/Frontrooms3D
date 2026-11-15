@@ -22,6 +22,10 @@ import _run_b_common as B
 import _run_recede_common as R
 
 NAME = "Kit_RunRecede_HeadGear"
+# KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
+# W/structures_assets/kits/kit_lod1/audit). LOD1 rebuilt; LOD2 as before, shown from 4.3 % of the screen height (was 6.7 %).
+LOD_LEVELS = {1: "q", 2: "keep"}
+LOD_MOVE = (10, 43.75, 0)
 SMOOTH_ANGLE = 35.0
 BUDGET = (6000, 1500, 300)
 

@@ -16,6 +16,9 @@ import bmesh
 import _station_common as sc
 
 NAME = "Kit_RegisterBook"
+# SMALL-LOD (2026-11-13, Red 11-13 00:31: no level may change where a player sees it): LOD1 as before from 9.2 m (was 3), LOD2 from 12 m (was 8), no cull
+LOD_LEVELS = {1: "keep", 2: "keep"}
+LOD_MOVE = (9.2, 12.0, 0.0)
 LODS = (0.94, 0.90)   # hard surface: LODs drop sub-pixel parts only (no collapse: it folded boxes into triangles)
 SMOOTH_ANGLE = 40.0
 

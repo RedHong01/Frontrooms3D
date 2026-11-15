@@ -54,8 +54,8 @@
   "Prop_Chrome",
   "Prop_PaperAtlas"
  ],
- "trianglesLod1": 368,
- "trianglesLod2": 120,
+ "trianglesLod1": 700,
+ "trianglesLod2": 692,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

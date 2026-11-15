@@ -72,6 +72,10 @@
   "Prop_FabricCharcoal"
  ],
  "trianglesLod1": 1792,
+ "lodDistances": [
+  29.1,
+  0.0
+ ],
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

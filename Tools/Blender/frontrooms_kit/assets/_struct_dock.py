@@ -318,6 +318,18 @@ OPEN_W, OPEN_H = 3.658, 4.267          # 12 x 14 ft
 CURT_HW = 1.880                         # the curtain runs 2 in into each guide
 SLAT = 0.0667                           # 2-5/8 in flat slat (W2)
 SLAT_D = 0.0159                         # 5/8 in profile
+# The room face's V joints (DOCK-CURTAIN, game visual, 2026-11-13). The joints' ramps stood 4.2 mm deep over 5.5 mm at LOD0 (37
+# degrees; LOD1 3.5 mm over 6 mm): each joint read as a black line (the ramp facing down) over a bright one (the ramp facing
+# up), a stripe over the whole curtain held close. JOINT_K scales both depths (1.0 = the 2026-11-10 profile). Red 2026-11-13
+# 11:05 took a quarter less bar contrast (the Level 0 paper's P25 of 11-12); 0.28 (landed 21:30) took a third to a half off; Red
+# 23:21 asked for a quarter only: 0.59 is where the sweep put the paper's own measure (research 6.21: the Michelson contrast of
+# the 10th / 90th percentile of luminance over a one-slat mean) at 75 % of the 1.0 profile's. Rendered it reads 0.75 over the 13
+# views held at the curtain (the stream dock 0.78, scene 4's SP5 0.71, the phone 0.70): the black line under each slat thinner
+# and lighter, the lit lip a little brighter (the bars' swing 1.16), held close about as many stripes as at 1.0
+# (W/structures_assets/kits/dock_curtain/q25).
+JOINT_K = 0.59
+JOINT_D0 = 0.0042 * JOINT_K                # LOD0: each slat rises JOINT_D0 over its first 5.5 mm, falls it over its last
+JOINT_D1 = 0.0035 * JOINT_K                # LOD1: rises JOINT_D1 over 6 mm, falls it over the rest
 ZC = 0.070                              # the curtain's centre plane, off the wall's room face
 G_IN = 1.826                            # the guides' inner edge (over the jamb by 3 mm)
 G_T = 0.0048                            # guide angles 2-1/2 x 2-1/2 x 3/16 in
@@ -361,9 +373,9 @@ def _curtain(kit, lv, state, rnd):
         tilt = rnd.uniform(-0.0004, 0.0004) if lv == 0 else 0.0
         bow = rnd.uniform(-0.0006, 0.0006) if lv == 0 else 0.0
         if lv == 0:
-            prof = [(ya, zf - 0.0042 - tilt), (ya + 0.0055, zf - tilt * 0.8), (ya + 0.0612, zf + tilt * 0.8), (ya + SLAT, zf - 0.0042 + tilt)]
+            prof = [(ya, zf - JOINT_D0 - tilt), (ya + 0.0055, zf - tilt * 0.8), (ya + 0.0612, zf + tilt * 0.8), (ya + SLAT, zf - JOINT_D0 + tilt)]
         elif lv == 1:
-            prof = [(ya, zf - 0.0035), (ya + 0.0060, zf), (ya + SLAT, zf - 0.0035)]
+            prof = [(ya, zf - JOINT_D1), (ya + 0.0060, zf), (ya + SLAT, zf - JOINT_D1)]
         else:
             prof = [(ya, zf), (ya + SLAT, zf)]
         dx = dents.get(k)

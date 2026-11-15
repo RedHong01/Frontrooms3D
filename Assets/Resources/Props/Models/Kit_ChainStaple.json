@@ -24,8 +24,8 @@
  },
  "noCollider": true,
  "lodDistances": [
-  2.0,
-  6.0,
+  6.1,
+  8.0,
   -1.0
  ],
  "lodRatios": [

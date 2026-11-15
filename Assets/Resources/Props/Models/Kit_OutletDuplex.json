@@ -94,8 +94,8 @@
   "Prop_PlasticBlack",
   "Prop_Brass"
  ],
- "trianglesLod1": 954,
- "trianglesLod2": 42,
+ "trianglesLod1": 2880,
+ "trianglesLod2": 2880,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,

@@ -39,7 +39,7 @@
   "Prop_PaperAtlas"
  ],
  "trianglesLod1": 58,
- "trianglesLod2": 10,
+ "trianglesLod2": 250,
  "frontAxis": "+Z",
  "footprintCentre": [
   0.19026853144168854,

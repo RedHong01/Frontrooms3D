@@ -1,0 +1,20 @@
+stair_play_st.jpg 1920x2968, 15 frame tiles in 3 columns + 2 panels in 2 columns
+title | STAIR PLAY · COMBINED TEST ROWS | 554/1576 FIT
+08_stair_f1_exit_landing.png | ST2 PASS · exit landing | desktop: look A, the wrap edge-on | label 203/617 data 264/402 FIT
+07_stair_f1_exit_door_from_n.png | ST13 · map EXIT from N | the map's leaf has a wired lite | label 203/617 data 248/402 FIT
+st13_lite_pre_post.png | ST13 FLAG · static leaf | open lite: corridor, then void | label 207/617 data 240/398 FIT
+29_stair_f1_walk_04.png | ST3 PASS · flight 2 | 0 frames airborne, feet <= 0.084 m | label 173/617 data 272/432 FIT
+21_stair_f1_turn.png | ST4 PASS · turn landing | lamp 1.000 every frame | label 211/617 data 176/394 FIT
+26_stair_f1_turn_xwall.png | ST16 PASS · wall under wrap | lit scallop, no dark band | label 262/617 data 200/343 FIT
+st5_grade_pre_post.png | ST5 FLAG · grade | stair 2: green to warm in 1 frame | label 149/617 data 264/456 FIT
+st5_wrap_ab_desktop.png | ST5 FLAG · wrap end cap | A/B pre | x8: -9/255, walls 0 | label 214/617 data 232/391 FIT
+st5_kits_ab1_desktop.png | ST5 · kits at the change | A/B x8: lite, twin-head, hardware | label 213/617 data 264/392 FIT
+35_stair_f1_far_open_0p5_door.png | ST6 PASS · far door +0.5 s | opens itself, 95 deg, no prompt | label 240/617 data 248/365 FIT
+38_stair_f1_back_0p5.png | ST7 PASS · back, 0.5 s out | the stair through N' paper | label 232/617 data 208/373 FIT
+40_stair_f1_back_3p0_nprime.png | ST7 PASS · latched | 1.80 s out, paper to 2.90 m | label 168/617 data 216/437 FIT
+49_stair_f2_exit_landing.png | ST8 · handheld landing | 3 plain spots, Custom probes | label 203/617 data 224/402 FIT
+79_stair_f2_far_open_1p0_door.png | ST8 · handheld far door | B2 plate, N' beyond | label 216/617 data 152/389 FIT
+st8_wrap_ab_handheld.png | ST8 FLAG · handheld change | end cap -36/255, no forced shadows | label 241/617 data 272/364 FIT
+panel_results.png | Results | two runs x three stairs | label 68/938 data 184/858 FIT
+panel_st14.png | ST14 | Editor play mode, not a device | label 45/938 data 240/881 FIT
+ALL LABELS FIT

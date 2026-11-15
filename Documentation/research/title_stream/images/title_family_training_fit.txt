@@ -1,0 +1,25 @@
+title_family_training.jpg 1920x3416, 22 tiles
+title | TITLE STREAM: THE TRAINING ROOM | 530/1576 FIT
+tr_through.png | Through the door | from Level 0 room 1, door 1 open, R2:3.6 | label 151/617 data 320/454 FIT
+tr_eye.png | Eye 1.62, 1.2 m in | the aisle on the doors' axis, to the front | label 155/617 data 336/450 FIT
+tr_mid.png | Mid-room | overhead, screen, lectern, desk, board | label 77/617 data 304/528 FIT
+tr_front.png | The far door | screen row off: the projection reads | label 110/617 data 288/495 FIT
+tr_back.png | Looking back | session row: handouts, tents, cups | label 109/617 data 272/496 FIT
+tr_q34_left.png | Three-quarter | chairs pushed in, facing the front | label 124/617 data 272/481 FIT
+tr_lamp_normal.png | Lamps normal | lamp 6 (row 2, right) at 1.0 | label 117/457 data 224/328 FIT
+tr_lamp_dim.png | Dim | lamp 6 failing, 0.30 | label 27/457 data 160/418 FIT
+tr_lamp_dead.png | Dead | lamp 6 out, lens 0.02 | label 38/457 data 168/407 FIT
+tr_lamp_warn.png | Relay warning | every lamp 0.58 (W1) | label 122/457 data 160/323 FIT
+tr_hero_overhead.png | Overhead | lit stage, the transparency | label 78/457 data 216/367 FIT
+tr_hero_handouts.png | Handouts | tent, handout, pencil, cup | label 78/457 data 208/367 FIT
+tr_hero_lectern.png | Lectern | notes, lamp, rows beyond | label 67/457 data 192/378 FIT
+tr_hero_screen.png | Screen | 70 in pull-down, keystoned | label 59/457 data 208/386 FIT
+ph_through.png | Phone through | Medium, LOD1 from near | label 125/457 data 176/320 FIT
+ph_eye.png | Phone eye | troffers: phone mesh | label 82/457 data 160/363 FIT
+ph_mid.png | Phone mid | desk props culled at 7 m | label 82/457 data 192/363 FIT
+ph_back.png | Phone back | same layout as desktop | label 94/457 data 176/351 FIT
+tr_dark.png | Door opens | lamps not struck yet | label 96/457 data 160/349 FIT
+f_00190.jpg | Walk: rows | between rows 0 and 1 | label 97/457 data 160/348 FIT
+f_00490.jpg | Walk: front | the front zone, 1.2 m | label 101/457 data 168/344 FIT
+f_01150.jpg | Walk: out | through the far door | label 81/457 data 160/364 FIT
+ALL LABELS FIT

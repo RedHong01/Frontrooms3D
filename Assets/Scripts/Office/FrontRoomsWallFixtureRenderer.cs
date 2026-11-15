@@ -970,7 +970,10 @@ public static class FrontRoomsWallFixtureRenderer
                 var set = registry[si];
                 if (set == null || !set.isActiveAndEnabled || set.fixtures.Count == 0 || set.gameObject.layer != currentLayer) continue;
                 Prepare(set);
-                if (set.liveCount == 0 || set.worldBounds.SqrDistance(eye) > reach2) continue;
+                // The title stream's no-pop rule (FrontRoomsWallFixtureSet.holdScale): no distance cull, switches holdScale times later.
+                var held = set.holdScale > 0f;
+                var setLod2 = held ? lodScale2 / (set.holdScale * set.holdScale) : lodScale2;
+                if (set.liveCount == 0 || (!held && set.worldBounds.SqrDistance(eye) > reach2)) continue;
                 frame.setsInReach++;
                 var n = set.fixtures.Count;
                 for (var i = 0; i < n; i++)
@@ -979,14 +982,14 @@ public static class FrontRoomsWallFixtureRenderer
                     if (r0 < 0 || set.hidden[i]) continue;
                     // A handy box's conduit run: every tile and strap is culled and LOD-picked on its own (it reaches the ceiling).
                     var ac = set.attachCount[i];
-                    if (ac > 0) DrawAttachments(set, set.attachFirst[i], ac, eye, lodScale2, reach2, LodSets[set.lodSet[i]].dcull);
+                    if (ac > 0) DrawAttachments(set, set.attachFirst[i], ac, eye, setLod2, held ? float.PositiveInfinity : reach2, held ? float.PositiveInfinity : LodSets[set.lodSet[i]].dcull);
                     var p = set.worldPosition[i];
                     float dx = p.x - eye.x, dy = p.y - eye.y, dz = p.z - eye.z;
                     var d2 = dx * dx + dy * dy + dz * dz;
-                    if (d2 > reach2) continue;
+                    if (!held && d2 > reach2) continue;
                     var ls = LodSets[set.lodSet[i]];
-                    var s2 = d2 * lodScale2;
-                    if (s2 >= ls.dcull * ls.dcull) continue;
+                    var s2 = d2 * setLod2;
+                    if (!held && s2 >= ls.dcull * ls.dcull) continue;
                     if (!Visible(p, ls.radius)) continue;
                     var lod = ForceLod >= 0 ? Mathf.Min(ForceLod, 2) : s2 < ls.d01 * ls.d01 ? 0 : s2 < ls.d12 * ls.d12 ? 1 : 2;
                     if (lod == 0) frame.lod0++; else if (lod == 1) frame.lod1++; else frame.lod2++;

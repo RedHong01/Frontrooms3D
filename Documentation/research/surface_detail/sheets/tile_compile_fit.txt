@@ -1,0 +1,15 @@
+tile_compile.jpg 1919x2239, 12 tiles
+title | POOL TILE COMPILE: TWO CANDIDATES AGAINST MAIN | 788/1552 FIT
+tile 1 | MAIN a0cd996f | SP4 s11 ceiling, no post, contrast | label 132/617 data 272/473 FIT
+tile 2 | DXC 9f129c6c | 4569 px over 8/255, max 99 | label 129/617 data 208/476 FIT
+tile 3 | FXC /OD bb51c79a | 4361 px over 8/255, max 54 | label 158/617 data 208/447 FIT
+tile 4 | MAIN a0cd996f | SP4 s11 ceiling, game post | label 132/617 data 208/473 FIT
+tile 5 | DXC 9f129c6c | 1898 px over 8/255, max 47 | label 129/617 data 208/476 FIT
+tile 6 | FXC /OD bb51c79a | 554 px over 8/255, max 32 | label 158/617 data 200/447 FIT
+tile 7 | MAIN a0cd996f | SP6 s07 corner, no post, contrast | label 132/617 data 264/473 FIT
+tile 8 | DXC 9f129c6c | 442 px over 8/255, max 24 | label 129/617 data 200/476 FIT
+tile 9 | FXC /OD bb51c79a | 2 px over 8/255, max 10 | label 158/617 data 184/447 FIT
+tile 10 | MAIN a0cd996f | SP1 s02 glaze, game post | label 132/617 data 192/473 FIT
+tile 11 | DXC 9f129c6c | 27 px over 8/255, max 68 | label 129/617 data 192/476 FIT
+tile 12 | FXC /OD bb51c79a | 5 px over 8/255, max 22 | label 158/617 data 184/447 FIT
+ALL LABELS FIT

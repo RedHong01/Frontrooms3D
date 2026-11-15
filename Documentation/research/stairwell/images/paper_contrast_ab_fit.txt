@@ -1,0 +1,57 @@
+paper_contrast_ab.jpg 1920x5398, 54 tiles
+title | LEVEL 0 PAPER: CONTRAST, RENDERED | 588/1552 FIT
+p01_f3_1m.jpg | TODAY · wall at 1 m | A 71.3 % >40 · B 100 % | label 174/457 data 176/271 FIT
+p01_f3_1m.jpg | -25 % · wall at 1 m | A 52.3 % >40 · B 100 % | label 181/457 data 176/264 FIT
+p01_f3_1m.jpg | -33 % · wall at 1 m | A 42.5 % >40 · B 100 % | label 181/457 data 176/264 FIT
+p01_f3_1m.jpg | -50 % · wall at 1 m | A 4.6 % · B 25 % | label 181/457 data 128/264 FIT
+p01_f3_far.jpg | TODAY · room at 5.7 m | A 19 % · B 72 % | label 193/457 data 120/252 FIT
+p01_f3_far.jpg | -25 % · room at 5.7 m | A 5.1 % · B 26 % | label 200/457 data 128/245 FIT
+p01_f3_far.jpg | -33 % · room at 5.7 m | A 0 % · B 0 % | label 200/457 data 104/245 FIT
+p01_f3_far.jpg | -50 % · room at 5.7 m | A 0 % · B 0 % | label 200/457 data 104/245 FIT
+p01_f3_1m.jpg | TODAY · 1 m, 1:1 crop | print spread 0.29 = 2.5x photo | label 190/457 data 240/255 FIT
+p01_f3_1m.jpg | -25 % · 1 m, 1:1 crop | print spread 0.22 = 1.9x photo | label 197/457 data 240/248 FIT
+p01_f3_1m.jpg | -33 % · 1 m, 1:1 crop | print spread 0.19 = 1.7x photo | label 197/457 data 240/248 FIT
+p01_f3_1m.jpg | -50 % · 1 m, 1:1 crop | print spread 0.15 = 1.3x photo | label 197/457 data 240/248 FIT
+p01_f3_far.jpg | TODAY · 5.7 m, 1:1 crop | frame A 19 % · B 72 % | label 207/457 data 168/238 FIT
+p01_f3_far.jpg | -25 % · 5.7 m, 1:1 crop | frame A 5.1 % · B 26 % | label 214/457 data 176/231 FIT
+p01_f3_far.jpg | -33 % · 5.7 m, 1:1 crop | frame A 0 % · B 0 % | label 214/457 data 152/231 FIT
+p01_f3_far.jpg | -50 % · 5.7 m, 1:1 crop | frame A 0 % · B 0 % | label 214/457 data 152/231 FIT
+f_03600.jpg | TODAY · Level 0 room | A 32.4 % >25 · B 95 % | label 186/457 data 168/259 FIT
+f_03600.jpg | -25 % · Level 0 room | A 7 % · B 55 % | label 193/457 data 112/252 FIT
+f_03600.jpg | -33 % · Level 0 room | A 4 % · B 36 % | label 193/457 data 112/252 FIT
+f_03600.jpg | -50 % · Level 0 room | A 0 % · B 0 % | label 193/457 data 104/252 FIT
+s0021_f2.jpg | TODAY · Level 0 hall | A 20.8 % · B 65 % | label 180/457 data 136/265 FIT
+s0021_f2.jpg | -25 % · Level 0 hall | A 8.4 % · B 50 % | label 187/457 data 128/258 FIT
+s0021_f2.jpg | -33 % · Level 0 hall | A 2.8 % · B 26 % | label 187/457 data 128/258 FIT
+s0021_f2.jpg | -50 % · Level 0 hall | A 0 % · B 0 % | label 187/457 data 104/258 FIT
+s0009_f1.jpg | TODAY · corridor, door | A 27.5 % >25 · B 90 % | label 201/457 data 168/244 FIT
+s0009_f1.jpg | -25 % · corridor, door | A 11.8 % · B 57 % | label 208/457 data 136/237 FIT
+s0009_f1.jpg | -33 % · corridor, door | A 3.5 % · B 32 % | label 208/457 data 128/237 FIT
+s0009_f1.jpg | -50 % · corridor, door | A 0 % · B 0 % | label 208/457 data 104/237 FIT
+p07_f2_1m.jpg | TODAY · phone, wall 1 m | A 66.5 % >40 · B 100 % | label 209/457 data 176/236 FIT
+p07_f2_1m.jpg | -25 % · phone, wall 1 m | A 45.2 % >40 · B 100 % | label 216/457 data 176/229 FIT
+p07_f2_1m.jpg | -33 % · phone, wall 1 m | A 28.9 % >25 · B 90 % | label 216/457 data 168/229 FIT
+p07_f2_1m.jpg | -50 % · phone, wall 1 m | A 3.5 % · B 20 % | label 216/457 data 128/229 FIT
+s0150_f3.jpg | TODAY · phone, hall | A 28.8 % >25 · B 100 % | label 168/457 data 176/277 FIT
+s0150_f3.jpg | -25 % · phone, hall | A 18.2 % · B 99 % | label 175/457 data 136/270 FIT
+s0150_f3.jpg | -33 % · phone, hall | A 14.6 % · B 85 % | label 175/457 data 136/270 FIT
+s0150_f3.jpg | -50 % · phone, hall | A 0.4 % · B 3 % | label 175/457 data 120/270 FIT
+s0006_f1.jpg | TODAY · phone, stair door | A 29.2 % >25 · B 90 % | label 222/457 data 168/223 FIT
+s0006_f1.jpg | -25 % · phone, stair door | A 20.9 % · B 81 % | label 229/457 data 136/216 FIT
+s0006_f1.jpg | -33 % · phone, stair door | A 19.5 % · B 77 % | label 229/457 data 136/216 FIT
+s0006_f1.jpg | -50 % · phone, stair door | A 8.5 % · B 61 % | label 229/457 data 128/216 FIT
+SP3_s00_newpaper2_raw.png | TODAY · SP3 paper C | A 30.4 % >25 · B 99 % | label 176/457 data 168/269 FIT
+SP3_s00_newpaper2_raw.png | -25 % · SP3 paper C | A 10.9 % · B 69 % | label 183/457 data 136/262 FIT
+SP3_s00_newpaper2_raw.png | -33 % · SP3 paper C | A 6.4 % · B 36 % | label 183/457 data 128/262 FIT
+SP3_s00_newpaper2_raw.png | -50 % · SP3 paper C | A 2.5 % · B 18 % | label 183/457 data 128/262 FIT
+KIT_s00_newpaper2_phone_raw.png | TODAY · KIT phone | A 39.9 % >25 · B 99 % | label 151/457 data 168/294 FIT
+KIT_s00_newpaper2_phone_raw.png | -25 % · KIT phone | A 18.9 % · B 70 % | label 158/457 data 136/287 FIT
+KIT_s00_newpaper2_phone_raw.png | -33 % · KIT phone | A 0 % · B 0 % | label 158/457 data 104/287 FIT
+KIT_s00_newpaper2_phone_raw.png | -50 % · KIT phone | A 0 % · B 0 % | label 158/457 data 104/287 FIT
+s0074_f4.jpg | TODAY · stair, turn wall | A 32 % >25 · B 100 % | label 213/617 data 160/392 FIT
+s0074_f4.jpg | S1 relief half · stair, turn wall | A 0 % · B 0 % | label 290/617 data 104/315 FIT
+s0074_f4.jpg | S2 lamp 0.25 m out · stair, turn wall | A 0 % · B 0 % | label 337/617 data 104/268 FIT
+s0020_f3.jpg | TODAY · stair, far wall | A 25.4 % >25 · B 100 % | label 202/617 data 176/403 FIT
+s0020_f3.jpg | S1 relief half · stair, far wall | A 0 % · B 0 % | label 279/617 data 104/326 FIT
+s0020_f3.jpg | S2 lamp 0.25 m out · stair, far wall | A 31.9 % >25 · B 100 % | label 326/617 data 176/279 FIT
+ALL LABELS FIT
