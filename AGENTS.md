@@ -5,3 +5,4 @@
 - Do not create status, summary, copy, `v2` or dated duplicates of a document. File names carry no author, tool, account, version or date.
 - Every research folder keeps its real, dated sources in `SOURCES.md`. Third-party media and licensed audio never go into this repository.
 - Do not commit credentials, tokens, local machine paths or personal names; this repository is public. Only the project owner commits and pushes.
+- The owner works from a Mac and a Windows PC. Follow `Documentation/CROSS_PLATFORM_WORKFLOW.md`: create every new asset together with its `.meta` (the owner commits both), never change an existing `.meta` GUID, write text as UTF-8 without BOM, with LF (`.ps1` and `.psm1` with BOM, as `.editorconfig` says), and keep worktrees, backups and scratch files out of the tracked tree.
