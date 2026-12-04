@@ -5,12 +5,13 @@ using F = FrontRoomsWallFixtures;
 /// <summary>
 /// Outlets as phone docks (A75; research/outlets/10_spec.md sec. 10.2-10.3; CONTRACT sec. 4). Every receptacle the wall
 /// planner drew docks (the duplexes, worn or not, the bare device, the handy box, the floor boxes; never a blank plate, a
-/// switch, a jack, or one a wall unit hides), and every receptacle drawn outside the planner that its owner registers here:
-/// the station modules' outlet props (the map, FrontRoomsMapWorld.PlaceProp) and the stairwell's (游戏视觉, once drawn).
-/// Find picks the one the player aims at: within the USE reach of the eye, on the eye's side of its wall, at most
-/// FrontRoomsPhoneLink.DockRayOff off the look ray, in clear line of sight; the nearest to the ray wins. It hands back the
-/// receptacle's face centre (the dock point: the plate 8 mm out from its origin, a handy box HandyProud, a floor box 10 cm up
-/// and 6 cm out) and the normal out of the wall, as FrontRoomsPhone.Dock takes them. Nothing here makes an object.
+/// switch, a jack, one a wall unit hides, or an office pod's floor feed), and every receptacle drawn outside the planner that
+/// its owner registers here: the station modules' outlet props (the map, FrontRoomsMapWorld.PlaceProp) and the stairwell's
+/// (游戏视觉, once drawn). Find picks the one the player aims at: within the USE reach of the eye, on the eye's side of its
+/// wall, at most FrontRoomsPhoneLink.DockRayOff off the look ray, in clear line of sight; the nearest to the ray wins. It
+/// hands back FacePoint (the dock point: a plate's centre 8 mm out from its origin, between its two receptacles; a handy box
+/// HandyProud out; a floor box 10 cm up and 6 cm out) and the normal out of the wall, as FrontRoomsPhone.Dock takes them.
+/// Nothing here makes an object.
 /// </summary>
 public static class FrontRoomsPhoneDocks
 {
@@ -130,10 +131,15 @@ public static class FrontRoomsPhoneDocks
             var t = set.transform;
             var local = t.InverseTransformPoint(eye);
             var fixtures = set.fixtures;
+            // An office pod's floor feed (the Office kit's AddPodFeeds) is the pod's own power, 5 cm from its end post: it never
+            // docks (10_spec.md sec. 10.2). It is the only floor box added after the plan, and those extras sit at the list's
+            // end (FrontRoomsWallFixtureSet.extraCount). Behind a one-row pod an aim can reach it, and the set would then stand
+            // inside the pod (游戏视觉, 12-04).
+            var firstExtra = fixtures.Count - set.extraCount;
             for (var i = 0; i < fixtures.Count; i++)
             {
                 var x = fixtures[i];
-                if (!Docks(x.kit, out var kind)) continue;
+                if (!Docks(x.kit, out var kind) || (kind == Kind.Floor && i >= firstExtra)) continue;
                 if ((x.position - local).sqrMagnitude > near) continue;
                 FacePoint(t.TransformPoint(x.position), t.TransformDirection(x.normal), kind, out var p, out var n);
                 if (!Better(eye, dir, reach, p, n, best, out var off)) continue;

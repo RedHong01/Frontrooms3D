@@ -1,0 +1,13 @@
+{
+ "advance": 6,
+ "line": 12,
+ "capTop": 2,
+ "baseline": 8,
+ "xTop": 4,
+ "descEnd": 10,
+ "em": 9,
+ "columns": 16,
+ "chars": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]_abcdefghijklmnopqrstuvwxyz{|} ¡§ª«°·º»¿ÀÁÂÃÄÇÈÉÊËÌÍÎÏÑÒÓÔÕÖ×ÙÚÛÜßàáâãäçèéêëìíîïñòóôõöùúûüÿıŸЁАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщъыьэюяё‐–—‘’“”„•…№▶◀",
+ "fallback": "?",
+ "note": "6 x 12 cells, 16 a row, top-down, white ink on black (red > 127 = ink), chars in cell order. Ink in columns 0-4; only the em dash fills column 5. A character the face lacks draws as the fallback."
+}

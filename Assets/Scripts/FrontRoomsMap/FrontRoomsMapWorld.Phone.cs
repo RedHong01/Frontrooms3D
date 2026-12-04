@@ -12,8 +12,9 @@ using UnityEngine;
 ///   target (one proxy collider the game aims, never enabled, never in physics), so the desktop's E, a pad's A, the touch USE
 ///   button and the key HUD work as for a key. Kind TakeKey: the USE look, "Take" on touch. While the phone is raised nothing
 ///   is offered (the game clears its aim).
-/// - the charging set (A75): the empty radio charger of a floor station (below LEVEL 0) stands for it while the player has none;
-///   taking it removes that prop and gives the phone its charger. One per run (once taken, later stations keep theirs as decor).
+/// - the charging set (A75): 游戏视觉's found set (PhoneSetKit) lies on the desk or counter of a floor station (below LEVEL 0),
+///   placed only while the player has none (PhoneSetWanted); taking it removes it and gives the phone its charger. One per run
+///   (once taken, later stations are built without it).
 ///   The launch's first take is shown before it goes (PhoneSetPresenter: 游戏视觉's reading close-up of the set and its card,
 ///   教程设计's beat 3.3); the game files the card when it is read (PhoneSetCardRead).
 /// - outlets as docks: FrontRoomsPhoneDocks (the planner's receptacles and the module props registered in PlaceProp).
@@ -28,14 +29,16 @@ public sealed partial class FrontRoomsMapWorld
     public const string PhoneDockPrompt = "E  ·  CHARGE PHONE";
     public const string PhoneGrabPrompt = "E  ·  TAKE PHONE";
     public const string PhoneSetPrompt = "E  ·  TAKE CHARGER";
-    /// <summary>PH6 (off: FrontRoomsPhoneLink.NoChargerRefusal).</summary>
+    /// <summary>PH6, while FrontRoomsPhoneLink.NoChargerRefusal (on since 系统设计's ruling, 12-04).</summary>
     public const string PhoneNoChargerPrompt = "NO CHARGER";
 
     /// <summary>
-    /// The module prop that stands for the charging set on a floor station (A75): the empty radio charger on the counter or desk.
-    /// 游戏视觉's own set model (40_phone_teaching.md PH7) replaces it by name.
+    /// The charging set as found (A75): 游戏视觉's model (FrontRoomsPhoneCharger.SetModel: the empty cradle, the transformer, the
+    /// lead coiled; research/player_phone/20_design.md D7), one prop entry of its own in each floor station's module
+    /// (Station_Desk_3x3: the back of the desk, beside the radio charger; Station_Waiting_3x2: the counter's high top, at its
+    /// south end). Floor 1's reception has none; the radio chargers are props everywhere.
     /// </summary>
-    public static string PhoneSetKit = "Kit_RadioCharger";
+    public static string PhoneSetKit = "Kit_PhoneChargeSet";
 
     /// <summary>USE on a phone target, after the map made its call (Dock, Grab, GiveCharger; Refused makes none): what and where.</summary>
     public event Action<PhoneTarget, Vector3, Vector3> PhoneTargetUsed;
@@ -210,8 +213,18 @@ public sealed partial class FrontRoomsMapWorld
     }
 
     /// <summary>
+    /// Whether the station places a prop of <paramref name="kit"/> (FrontRoomsStationSet, before PlaceProp): every prop but the
+    /// set; the set (PhoneSetKit) only on a floor station (<paramref name="floorStation"/>, below LEVEL 0) while the player has
+    /// none (FrontRoomsPhoneLink.HasCharger; false with no phone in the build, where the set lies as a prop), one per station.
+    /// Floors are built as the player goes down (ChangeFloor), and a moved station is built again (ForgetStation clears the
+    /// set), so a set taken keeps every later station free of it.
+    /// </summary>
+    internal bool PhoneSetWanted(string kit, bool floorStation) =>
+        kit != PhoneSetKit || (floorStation && !FrontRoomsPhoneLink.HasCharger && phoneSet == null);
+
+    /// <summary>
     /// A station prop just spawned (FrontRoomsStationSet): on a floor station (<paramref name="floorStation"/>, below LEVEL 0)
-    /// the first empty radio charger stands for the charging set (A75). Floor 1's reception keeps its radio charger as decor.
+    /// the set's entry (PhoneSetKit) is the charging set (A75).
     /// </summary>
     internal void PhoneSetProp(string kit, GameObject spawned, bool floorStation)
     {
@@ -545,5 +558,30 @@ public sealed partial class FrontRoomsMapWorld
     {
         cell = startDoorCell;
         return StartAreaIsStairwell;
+    }
+
+    /// <summary>
+    /// The cell a tried lock is marked at (FrontRoomsPhoneLink.Mark.LockedDoor, which the phone draws on that cell, known room
+    /// or not: 交互设计's D22, 12-04): the cell in front of the door on <paramref name="from"/>'s side. <paramref name="at"/> is
+    /// DoorLocked's point: a map door's middle on its cell edge, or a registered door's lock point a few centimetres off its
+    /// leaf. Doors stand on cell edges, so the door's line is taken as the side of at's cell that at lies nearest, and a
+    /// quarter cell from at across that line toward the trier lies in front of the door wherever along the wall the trier
+    /// stands: a USE from the next cell along still marks the door's own cell, and a locked EXIT's lock shares ExitFrontCell
+    /// with its EXIT mark (CONTRACT sec. 4: side by side on one cell). Only a lock point almost in its cell's corner could be
+    /// read across the wrong side. False in the title's stream rooms (a start area that is no stairwell): the phone draws no
+    /// room there (PhoneSpaceAt), so a lock would stand alone in blank dots.
+    /// </summary>
+    public bool PhoneLockCell(Vector3 at, Vector3 from, out GridCoord cell)
+    {
+        var p = transform.InverseTransformPoint(at);
+        var f = transform.InverseTransformPoint(from);
+        var c = CellAt(p);
+        var dx = p.x - (c.x + .5f) * MapGrid.CellSize;
+        var dz = p.z - (c.y + .5f) * MapGrid.CellSize;
+        var step = MapGrid.CellSize * .25f;
+        if (Mathf.Abs(dx) >= Mathf.Abs(dz)) p.x += f.x >= p.x ? step : -step;
+        else p.z += f.z >= p.z ? step : -step;
+        cell = CellAt(p);
+        return !InStartArea(cell) || InStairwell(cell);
     }
 }

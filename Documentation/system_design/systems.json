@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated": "2026-12-03a",
+ "updated": "2026-12-04c",
  "owner_data": "系统设计 (system design)",
  "owner_visuals": "平面视觉 · 信息设计 (information design)",
  "groups": [
@@ -867,26 +867,24 @@
    "id": "N8",
    "group": 7,
    "name": "Pocket phone",
-   "status": "DESIGN",
-   "status_class": "not_built",
-   "summary": "A carried retro-futurist handheld: raised any time, slow walk while up, drains only while raised, dead at zero until docked; never senses the Relay.",
+   "status": "PARTLY_LIVE",
+   "status_class": "in_game",
+   "summary": "A carried retro-futurist handheld: raised any time, slow walk while up, drains only while raised, dead at zero until docked; never senses the Relay. In main since 2026-12-03, on in every map run from 23:22 on desktop, iPad and iPhone; not yet played. Since 2026-12-04 08:30 the screen is 信息设计's look on 交互设计's fixed 144 x 192 dot grid, looks A and B by PHONE SCREEN (游戏视觉 checked it in game, 13:53). Not built yet: double type for PHONE TEXT SIZE on an iPhone (A77), the key hints (N30), the phone's settings rows and the handheld phone's far-right place (A78).",
    "owner": "Interaction, Game visuals, Graphic",
    "needs": [
     "P1",
     "I2"
    ],
-   "closed_note": "Decided 2026-12-03 (Red: \"全部按推荐\"): A64, A65, A67, A69, A70, A72, A73; spec system_design/player_phone.md",
-   "open_decisions": [
-    "A74"
-   ]
+   "closed_note": "Decided 2026-12-03 (Red: \"全部按推荐\"): A64, A65, A67, A69, A70, A72, A73; 2026-12-04 (Red: \"全部按推荐\"): A74, A76, A77; 2026-12-04: A78 (Red's own requirement); spec system_design/player_phone.md",
+   "open_decisions": []
   },
   {
    "id": "N9",
    "group": 7,
    "name": "Phone map",
-   "status": "DESIGN",
-   "status_class": "not_built",
-   "summary": "Plans read at evacuation plans plus rooms walked; the current room lit at room level, a walked trail, player stamps; nothing unseen, never the Relay.",
+   "status": "LIVE",
+   "status_class": "in_game",
+   "summary": "Plans read at evacuation plans plus rooms walked; the current room lit at room level, a walked trail, player stamps; nothing unseen, never the Relay. In main since 2026-12-03 (关卡设计's map data 21:47-23:29, 交互设计's view 23:05, the map fix 12-04 02:31); the ceiling room markers are modelled but not yet placed.",
    "owner": "Level design, Graphic",
    "needs": [
     "N8",
@@ -900,9 +898,9 @@
    "id": "I7",
    "group": 6,
    "name": "Phone notes and documents",
-   "status": "DESIGN",
-   "status_class": "not_built",
-   "summary": "Files every plan, memo and terminal page read; one authored line per document, struck through when used; full-screen reading pauses.",
+   "status": "PARTLY_LIVE",
+   "status_class": "in_game",
+   "summary": "Files every plan, memo and terminal page read; one authored line per document, struck through when used; full-screen reading pauses. In main since 2026-12-03 23:05: plans and the charger card are filed; the office terminals' memo filing is not built (游戏视觉's list).",
    "owner": "Interaction, Narrative, Graphic",
    "needs": [
     "N8",
@@ -916,19 +914,17 @@
    "id": "L9",
    "group": 5,
    "name": "Charging set and outlets",
-   "status": "DESIGN",
-   "status_class": "not_built",
-   "summary": "A charging set found in the office or security area lets the phone dock at any outlet: unusable while docked, fast to about 3/4, then slow.",
+   "status": "PARTLY_LIVE",
+   "status_class": "in_game",
+   "summary": "A charging set found at every station below LEVEL 0 (A75) lets the phone dock at any outlet: unusable while docked, fast to about 3/4, then slow. In main since 2026-12-03 (docking 23:05, the set placed 23:20); missing: the set's hand-off close-up (until then the charger card is filed unseen) and the stairwell receptacle (PH9).",
    "owner": "Level design, Game visuals",
    "needs": [
     "N8",
     "L6",
     "N6"
    ],
-   "closed_note": "Decided 2026-12-03: A68",
-   "open_decisions": [
-    "A75"
-   ]
+   "closed_note": "Decided 2026-12-03: A68; A75 settled by 关卡设计 (Red can overrule)",
+   "open_decisions": []
   }
  ],
  "edges": [
@@ -2606,8 +2602,10 @@
    "ref": "system_design/player_phone.md sections 1 and 13; research/reports/游戏内 随身智能设备 界面调研.md Q1",
    "question": "Which body does the phone have: a 1990 cellular handset with a bigger screen, or a palmtop organiser?",
    "recommendation": "A handset with a bigger monochrome backlit screen: keeps Red's 手机, and no signal explains why it only maps",
-   "rationale": "A65 settles a retro-futurist device. 系统设计 proposed the handset body in the 12-03 message to keep the word 手机 inside the era lock; Red's \"全部按推荐\" answered the nine-question list, so the body is asked again with the look round. The palmtop is the more period-true object (a real 1990 phone showed 8 characters); the handset is the one players read as a phone at once.",
-   "status": "open"
+   "rationale": "A65 settles a retro-futurist device. 系统设计 proposed the handset body in the 12-03 message to keep the word 手机 inside the era lock; Red's \"全部按推荐\" answered the nine-question list, so the body is asked again with the look round. The palmtop is the more period-true object (a real 1990 phone showed 8 characters); the handset is the one players read as a phone at once. 游戏视觉 built body A, the HALVERSON VISITOR handset, as recommended (LANDINGS 2026-12-03 22:58) and asks Red in its own chat: A handset (recommended), B palmtop organiser, C security data terminal (research/player_phone/40_for_red.md 44f20297). Another body is one kit and one constant.",
+   "status": "answered",
+   "date": "2026-12-04",
+   "answer": "Red, 2026-12-04 14:05, in 系统设计's chat (transcript 2089a5a4, a plain user turn): \"全部按推荐\", answering \"这三项都按推荐吗？（A74 选 A，A76 暗两成，A77 选 C）\". A: the HALVERSON VISITOR handset, as built (LANDINGS 2026-12-03 22:58); nothing to change."
   },
   {
    "id": "A75",
@@ -2616,7 +2614,42 @@
    "question": "Where does the charging set lie, how full is the phone at the start, and do stairwell outlets charge it?",
    "recommendation": "An office near the floor-1 security station, off the arrow route; start half full; stairwell outlets charge safely",
    "rationale": "Red placed the set in the office or security area. On the security counter it would come with the door key in the first minute, so the battery would never run low before charging is known; a short detour off the arrows lets floor 1 teach drain, warning and charging in that order. Half a charge is about 2 min of raised time. Stairwells are the safe zones (Red 10-22, A27): if they carry outlets, charging there is risk-free, which gives each floor a rhythm of exposed charging out on the floor and safe charging between floors.",
-   "status": "open"
+   "status": "answered",
+   "date": "2026-12-03",
+   "answer": "Settled by 关卡设计 (local_ce9ae5a4) on 2026-12-03 under Red, 2026-12-03, in 系统设计's chat (transcript 2089a5a4, a plain user turn): \"目前这些决定，我认为你应该调起对应的子对话，比如说游戏视觉等来处理对应的决定。根绝决定的类别分类，然后做对应的research，结束之后开始执行\"; not Red's own word, and Red can overrule. (1) The charging set lies at every station below LEVEL 0, in the spot of its empty radio charger: one per run, the player's for the run once taken; floor 1's reception keeps its radio charger as a prop. (2) Start: 105 s of raised time (StartCharge01 0.4375; the gauge shows half), so a segment goes out within the first 15 s raised (教程设计, research/tutorial/40_phone_teaching.md section 3.2). (3) One receptacle inside each stairwell; charging there is safe, since nothing inside a stairwell is heard (A27). Why not the recommended office near floor 1's station: floor 1 lasts seconds after the reception (the EXIT 12 m north, the stair key in the reception, the stair door sealing behind, C22) and from a half charge the first warning falls on B1, so a set off the arrows would be found only by explorers and most players would lose charging for the run. Every B-floor station holds the floor key everyone takes, so the set lies where everyone goes, and a missed set waits at the next station. Red's words hold (\"玩家在office/security区域找到charging set\"): a station is a security post. Source: research/outlets/10_spec.md section 10.1 (4d5f1988), SOURCES S40-S45 (9a127a99). Built: the set's placement and binding (LANDINGS 2026-12-03 21:47, 21:49, 23:20, 23:22); the stairwell receptacle (PH9, 游戏视觉) is not built."
+  },
+  {
+   "id": "A76",
+   "system": "N8",
+   "ref": "research/player_phone/40_for_red.md (44f20297) and images/phone_view_dim.jpg; system_design/player_phone.md section 14",
+   "question": "How much does the world around the raised phone darken?",
+   "recommendation": "x0.80: a steady, slight darkening that never changes with anything (游戏视觉's recommendation)",
+   "rationale": "The dim makes the raised screen the brightest thing in view without lighting anything (the screen is not a light). 游戏视觉 built it as one constant (WorldDim) and shows Red three looks in its chat: x1.00 (no dim), x0.80 (recommended), x0.50 (half). It never follows the Relay, so it tells the player nothing (A70, A73).",
+   "status": "answered",
+   "date": "2026-12-04",
+   "answer": "Red, 2026-12-04 14:05, in 系统设计's chat (transcript 2089a5a4, a plain user turn): \"全部按推荐\", answering \"这三项都按推荐吗？（A74 选 A，A76 暗两成，A77 选 C）\". x0.80: a steady, slight darkening that never changes with anything, so it tells the player nothing (A70, A73); as built (FrontRoomsPhoneBody.WorldDim 0.8); nothing to change."
+  },
+  {
+   "id": "A77",
+   "system": "N8",
+   "ref": "research/interaction/phone/20_design.md D21 (6aa50a9f) and images/phone_grid_choice.jpg (d9f95dca); research/info_type/PHONE_SCREEN_SPEC.md sections 3.4 and 9 (VL518)",
+   "question": "What does PHONE TEXT SIZE do on an iPhone now that the screen is one 144 x 192 grid?",
+   "recommendation": "C: the grid, with double type (0.20 in) when the player asks for more than the glass can give; C-prime makes that size the iPhone's default",
+   "rationale": "交互设计's decision (12-04 00:16), checked by 信息设计 in ten languages (00:53, VL518); 交互设计, 设置菜单与画质预设 and 信息设计 all recommend C. A: keep today's variable screen (0.18 in by default, about 6 lines; undoes the grid, two layouts to check). B: the grid as written (0.10 in, about 11 lines; text size does nothing on an iPhone). C: B by default, plus double type past the fit (0.20 in, 11 columns, about 5 lines, the reader scrolls). C-prime: C with LARGE as the iPhone's default, which meets XAG 101's 0.18 in at launch, so every iPhone player reads 5 lines at a time. The grid goes ahead under B, C or C-prime; only A stops it.",
+   "status": "answered",
+   "date": "2026-12-04",
+   "answer": "Red, 2026-12-04 14:05, in 系统设计's chat (transcript 2089a5a4, a plain user turn): \"全部按推荐\", answering \"这三项都按推荐吗？（A74 选 A，A76 暗两成，A77 选 C）\". C: by default the 144 x 192 grid (0.10 in, about 11 lines on a sideways iPhone); past what the glass fits, PHONE TEXT SIZE gives double type (0.20 in, 11 columns, about 5 lines; the reader scrolls). Not C-prime: an iPhone's default stays the grid's size, so XAG 101's 0.18 in holds only once the player raises PHONE TEXT SIZE. To build: 交互设计 (DoubleTypeStep, 0 today), 设置菜单与画质预设 (the PHONE TEXT SIZE row), 信息设计 (the double metrics, checked VL518), 叙事设计 (soft hyphens). No claim of Apple's Larger Text label without a verbatim re-read and a device measure (设置菜单与画质预设, 12-04 05:56)."
+  },
+  {
+   "id": "A78",
+   "system": "N8",
+   "ref": "system_design/player_phone.md section 1; joint research by 交互设计 and 平面视觉 · 信息设计 from 2026-12-04 15:08",
+   "question": "Where does the raised phone sit on an iPhone or iPad, and how much of the picture may it cover?",
+   "recommendation": "(Red's own requirement; no recommendation was put to him)",
+   "rationale": "Until then the raised phone sat at the bottom centre on every platform (player_phone.md section 1), over the middle of the touch layout.",
+   "status": "answered",
+   "date": "2026-12-04",
+   "answer": "Red, 2026-12-04 14:58, in 设置菜单与画质预设's chat (transcript 1ec59e04, a plain user turn): \"不行，因为手机哪怕在移动平台上，也不能作为一个占据太多画面的内容，不然玩家就没办法一边看手机一边继续正常前进等，因此为了不遮挡移动端画面的左侧的虚拟摇杆，手机的画幅应该放在画面的最右侧，并且保持玩家能够看到最少百分之50的画面，就像是电脑端的逻辑一样，手机是作为一个不会独占全屏的内容存在的，这样玩家一边看手机屏幕上显示的地图，一边前进才有意义。\" and 14:59 (queued, origin human): \"可以让交互设计还有平面视觉信息设计一起研究这个 feature。\" So on iPhone and iPad the raised phone sits at the far right, never over the left stick, and leaves at least 50 % of the picture in view, as on desktop: a phone read while walking, never a full-screen page. The glass's size and how it reads (信息设计) and its place, touch, pads and left-handed play (交互设计) are researched jointly from 15:08; their one proposal goes to 系统设计 and to 设置菜单与画质预设, who puts it to Red. A77's rule stands; its numbers follow the new glass (交互设计)."
   }
  ],
  "landing_order_proposed": [

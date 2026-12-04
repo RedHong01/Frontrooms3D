@@ -63,7 +63,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     public enum UseKind { Hidden, Open, Shut, Take, Locked, Hold, Tap, Broken, Read, Back, Unlock, Examine, Watch, Peek }
 
     /// <summary>Buttons the view draws a press state for.</summary>
-    public enum Button { None, Pause, Use, SprintToggle, Resume, Settings, Restart, ReturnTitle, RestartCancel, RestartConfirm, TryAgain, SettingsClose, SettingsRow, TextChip, SettingsTab, SettingsPreview, SettingsPeekBack, LanguageRow, PadMapTap, PhoneBack }
+    public enum Button { None, Pause, Use, SprintToggle, Resume, Settings, Restart, ReturnTitle, RestartCancel, RestartConfirm, TryAgain, SettingsClose, SettingsRow, TextChip, SettingsTab, SettingsPreview, SettingsPeekBack, LanguageRow, PadMapTap, PhoneBack, PhoneChip }
 
     /// <summary>The touch preference rows (the TOUCH column of the settings card).</summary>
     public enum TouchRow { LookSpeed, InvertLook, GyroLook, Stick, Sprint, StickHints, ControlsSize, ControlsOpacity, LeftHanded, HapticsGameplay, HapticsControls }
@@ -165,6 +165,13 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     // far its text is scrolled.
     public bool TextChipShown { get; set; }
     public bool TranscriptShown { get; set; }
+    /// <summary>PH3's PHONE chip takes taps (a stored plan's close-up, on touch; the view sets it and its hit rect each frame).</summary>
+    public bool PhoneChipShown { get; set; }
+    /// <summary>The PHONE chip is on screen (fading in or out included): its hit rect takes a finger, which does nothing until
+    /// PhoneChipShown (armed).</summary>
+    public bool PhoneChipVisible { get; set; }
+    /// <summary>The chip's touch area: the pill and a band round it down to the frame's bottom (layout points).</summary>
+    public Rect PhoneChipHit { get; set; }
     public float TranscriptScroll { get; set; }
     public float TranscriptScrollMax { get; set; }
     /// <summary>The close-up on screen runs live (A43: only careful reading pauses). The game sets it as a close-up opens.</summary>
@@ -1680,7 +1687,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         // A touch takes the controls back, except a look drag while playing (a pad's or keyboard's move with a finger's look)
         // and a finger on the raised phone: the keyboard's or pad's HOLD keeps it up under the finger (review 12-03: the switch
         // dropped the held Tab or RB from the snapshot, and HOLD lowered the phone at the tap).
-        var onPhone = menuState == MenuState.Playing && FrontRoomsPhone.Raised && FrontRoomsPhoneView.TouchesPhone(PhonePixels(p));
+        // The whole body counts here, plastic too (review 12-04: since only the glass takes a finger, a tap on the plastic had
+        // switched a pad's mode and dropped a HOLD phone under RB).
+        var onPhone = menuState == MenuState.Playing && FrontRoomsPhone.Raised && FrontRoomsPhoneView.OverBody(PhonePixels(p));
         if (ExternalInput && !onPhone && (!((menuState == MenuState.Playing || menuState == MenuState.Inspect) && L.InLookZone(p)) || OnTerminalPicture(p))) SetMode(InputMode.Touch);
         var f = new Finger { Start = p, Last = p, StartTime = FrontRoomsTouchMotion.Now, Row = -1 };
         switch (menuState)
@@ -1698,6 +1707,14 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                     f.Role = Role.Button;
                     f.Button = Button.Pause;
                 }
+                else if (phoneUp && FrontRoomsPhoneView.TouchesGlass(PhonePixels(p)))
+                {
+                    // The glass itself before PHONE's hit circle, which reaches into its right edge on a small phone at a
+                    // large CONTROLS SIZE: a drag on the list's scroll bar must not lower the phone. The 8 pt margin and the
+                    // rest of the circle keep PHONE first (TouchesPhone below).
+                    f.Role = Role.PhoneScreen;
+                    FrontRoomsPhoneView.TouchBegan(id, PhonePixels(p));
+                }
                 else if (PhoneButtonShown && phoneId < 0 && FrontRoomsTouchLayout.Contains(L.PhoneButtonCenter, L.PhoneButtonHitRadius, p))
                 {
                     // PHONE: a press raises or lowers it (TOGGLE) or holds it up (HOLD); docked, it takes the phone and raises it.
@@ -1714,6 +1731,12 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 {
                     f.Role = Role.PhoneScreen;
                     FrontRoomsPhoneView.TouchBegan(id, PhonePixels(p));
+                }
+                else if (phoneUp && ExternalInput && onPhone && !L.InLookZone(p))
+                {
+                    // With a pad or keyboard in hand a finger on the phone's plastic off the look side does nothing: it keeps
+                    // that mode (onPhone above) and starts no touch stick under the hand (review 12-04). On the look side it
+                    // looks, as any finger's look does beside a pad.
                 }
                 else if (!phoneUp && CurrentUsePrompt.AllowsPress && useId < 0 && FrontRoomsTouchLayout.Contains(UseCenterNow, L.UseHitRadius, p))
                 {
@@ -1751,6 +1774,18 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 {
                     f.Role = Role.Button;
                     f.Button = Button.TextChip;
+                }
+                else if (PhoneChipVisible && PhoneChipHit.Contains(p))
+                {
+                    // PH3: the PHONE chip, pressed on release as a button; the game's Inspect branch takes it as PHONE. Its area
+                    // runs down to the frame's bottom and 12 pt past its sides, so a near miss neither starts the hidden stick's
+                    // pull-back (BACK, at once under the stick's floating origin) nor opens the full view (review 12-04). Until
+                    // the chip takes taps (its first 0.25 s, and while it fades out) a finger there does nothing.
+                    if (PhoneChipShown)
+                    {
+                        f.Role = Role.Button;
+                        f.Button = Button.PhoneChip;
+                    }
                 }
                 else if (CurrentUsePrompt.AllowsPress && useId < 0 && FrontRoomsTouchLayout.Contains(UseCenterNow, L.UseHitRadius, p))
                 {
@@ -2015,6 +2050,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             case Button.TextChip: return FrontRoomsTouchLayout.Contains(L.TextChipCenter, new Vector2(L.TextChipHitSize + ButtonCancelSlop, L.TextChipHitSize + ButtonCancelSlop), p);
             case Button.SprintToggle: return FrontRoomsTouchLayout.Contains(L.SprintButtonCenter, L.SprintButtonHitRadius + ButtonCancelSlop, p);
             case Button.PhoneBack: return FrontRoomsTouchLayout.Contains(UseCenterNow, L.UseHitRadius + ButtonCancelSlop, p);
+            case Button.PhoneChip: return PhoneChipShown && FrontRoomsTouchLayout.Contains(PhoneChipHit.center, PhoneChipHit.size + new Vector2(ButtonCancelSlop, ButtonCancelSlop), p);
             case Button.SettingsRow:
             case Button.SettingsTab:
             case Button.SettingsPreview:
@@ -2166,6 +2202,11 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 break;
             case Button.PhoneBack:
                 FrontRoomsPhoneView.Back();
+                break;
+            case Button.PhoneChip:
+                // PH3 (教程设计 40 beat 1.2): the PHONE input this frame. The phone's host reads no raise while a close-up is open;
+                // the game shuts the close-up and raises the phone on this floor's map (FrontRooms3DGame.PhoneChipPressed).
+                if (menuState == MenuState.Inspect && PhoneChipShown) framePhoneDown = true;
                 break;
             case Button.SettingsRow:
             {

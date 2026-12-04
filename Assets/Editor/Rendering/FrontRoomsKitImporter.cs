@@ -47,11 +47,15 @@ sealed class FrontRoomsKitImporter : AssetPostprocessor
         // a dated paper cell (FrontRoomsStationPaper.DatedKits: the DAR and sign-out clipboards, the register) are readable
         // too, because the live date's patch is laid through their UVs at run time. The Run! T2 re-stack's pieces
         // (Kit_RunRestack_*, 71_run_room.md s.5.3) are readable because the receding end merges them, once a session, into the
-        // one skinned body that flies them (FrontRoomsRunRestack). Every other kit stays GPU-only.
+        // one skinned body that flies them (FrontRoomsRunRestack). The phone in hand (FrontRoomsPhoneBody.ModelName and
+        // its alternates) is readable because its interim shell narrows the handset's side bands at run time when the
+        // screen is too narrow for the whole body (PHONE_SCREEN_SPEC 10, FrontRoomsPhoneBody.SqueezeShell); a new
+        // ModelName reimports through its own meta. Every other kit stays GPU-only.
         var stem = Path.GetFileNameWithoutExtension(assetPath);
         importer.isReadable = (stem.StartsWith("Kit_DoorLeafBreak_", System.StringComparison.Ordinal) && stem.Contains("_Deb"))
             || FrontRoomsStationPaper.IsDatedKit(stem)
-            || stem.StartsWith(FrontRoomsRunRestack.KitPrefix, System.StringComparison.Ordinal);
+            || stem.StartsWith(FrontRoomsRunRestack.KitPrefix, System.StringComparison.Ordinal)
+            || stem.StartsWith(FrontRoomsPhoneBody.ModelName, System.StringComparison.Ordinal);
         importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
 
         var sidecar = Path.ChangeExtension(assetPath, ".json");

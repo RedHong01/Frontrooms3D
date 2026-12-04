@@ -44,12 +44,21 @@ A control per kind of row: SWITCH for on/off (the word always shown), SEGMENTS f
 | | RESET GRAPHICS | button, press twice | the device's default | — |
 | COMFORT | CAMERA MOTION | slider | 100 % · 50 % · OFF (iOS Reduce Motion → OFF at first launch) | `FrontRooms.Comfort.CameraMotion` |
 | | REDUCE FLASHING | switch | OFF · ON | `FrontRooms.Comfort.ReduceFlashing` |
+| | PHONE (header) · PHONE TEXT SIZE | segments or slider | 100 % · … · LARGE: the sizes this screen draws, hidden where there is one (**LARGE** on a handheld whose system text is above default) | `FrontRooms.Phone.TextPercent` (100–200; LARGE = 200) |
+| | PHONE SCREEN | segments | **AUTO** · LIGHT · DARK | `FrontRooms.Phone.Screen` |
+| | REDUCE SCREEN EFFECTS (phone) | switch | OFF · ON | `FrontRooms.Phone.ReduceEffects` |
 | CONTROLS | BREAK GLASS | segments | HOLD E (USE) · TAP E (USE) | `FrontRooms.Input.TapToBreak` |
+| | RAISE PHONE | segments | **TOGGLE** · HOLD | `FrontRooms.Phone.HoldToRaise` |
 | | touch rows | see `TOUCH_CONTROLS.md` §6 | | `FrontRooms.Touch.*` |
 | ASSIST | CAPTIONS | switch | OFF · ON | `FrontRooms.Assist.Captions` |
 | | THREAT READOUT | switch | OFF · ON (off by default, Red 2026-10-03; named THREAT READOUT 2026-10-29, 叙事设计: the player text never says "relay") | `FrontRooms.Assist.RelayReadout` (key name kept) |
+| | PHONE MAP ARROW | switch | **OFF** · ON | `FrontRooms.Phone.MapArrow` |
 
 What the comfort and assist rows do is unchanged: CAMERA MOTION scales every close-up pose, shake, dip and FOV change; REDUCE FLASHING turns lamp strobes into soft dips; BREAK GLASS TAP banks 0.35 s per tap (at most one every 0.3 s); CAPTIONS caption the sounds that hunt you; THREAT READOUT shows the hunter's state, its distance (the HUD calls it IT) and the run's tier (`IT  23 M  /  TIER 2`; the tier rises with new ground explored and is shown nowhere else, Red C04 Q5c).
+
+**The in-game phone's rows** (2026-12-04; design and rules: [research/interaction/settings/IA.md](research/interaction/settings/IA.md) §8) show only in a build with the phone and are pushed into it at load and on every change (`FrontRoomsPhoneSettings`). PHONE TEXT SIZE offers the sizes the phone says draw differently on this screen (`FrontRoomsPhoneView.TextSteps()`), LARGE where it doubles its type. REDUCE SCREEN EFFECTS and REDUCE FLASHING each give the phone its steady low-battery warning. While one of the COMFORT or ASSIST phone rows is focused, the desktop sheet's picture shows the raised phone over the world (click, Space or Y shows it full screen); the touch sheet's preview waits for 交互设计, and so does PHONE HINTS. On iPhone and iPad the first text size follows the system's text size (`Assets/Plugins/iOS/FrontRoomsTextSize.mm`).
+
+HDR RENDER OFF also changes the in-game phone slightly (游戏视觉, `research/player_phone/20_design.md` D3.3, 12-04): in the 8-bit buffer the lit screen (look A) comes out a little short of green low on the glass, by up to 4.6 of 206 levels (2 %); red and blue stay exact, and with HDR ON the colour is exact within 0.4 levels.
 
 ## Presets (`FrontRoomsQuality`)
 

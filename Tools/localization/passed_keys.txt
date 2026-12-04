@@ -230,22 +230,7 @@ DN
 {0}  ALL DEFAULTS
 {0}  END RUN
 PRESS A BUTTON
-# The in-game phone (2026-12-03: 97 §3, §3.1, §5, 声音设计's captions); reconcile with 交互设计's code when it lands.
-[CRADLE CLICKS]
-[CHARGER HUMS]
-[LOW-BATTERY TONE]
-MAP
-NOTES
-DOCS
-DOCUMENTS
-NO PLAN STORED
-STAND STILL TO READ
-DOOR
-KEY (door key)
-NOTE
-LOW BATTERY
-RECHARGE
-NO SVC
+# The in-game phone's words that reach T through a variable (97 §3, §3.1, §5; checked against the core in main, 2026-12-03).
 PHONE
 TAB  ·  PHONE
 RB  ·  PHONE
@@ -258,7 +243,8 @@ HALVERSON VISITOR · CHARGER
 2 Red lamp: fast, to about three quarters. Green lamp: slow, to full.
 2 It charges fast to about three quarters, then slowly to full.
 3 Lift the VISITOR out at any time. It cannot be used in the cradle.
-4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries.
+# 97 §3.4 (叙事设计, 2026-12-04): item 4 holds a no-break space (U+00A0) inside each measure, as ChargerCard does.
+4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries.
 LANDING
 OFFICE
 ROOM
@@ -286,5 +272,5 @@ EVACUATION PLAN · LEVEL B9
 LEVEL B9 · SHEET A-2 OF 4 · PRINTED 11/89
 EVACUATION PLAN · LEVEL B10+
 LEVEL B10+ · SHEET A-2 OF 4 · PRINTED 11/89
-# The phone's OPEN, if it draws the word (97 §3.2); drop it if the phone's code does not.
-OPEN (document)
+# The phone strip's printed word: 信息设计's bake takes it from the NO SVC row (PhoneLegends), no code asks for it (交互设计, 2026-12-04).
+NO SVC

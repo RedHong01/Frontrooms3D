@@ -527,10 +527,7 @@ DOCS	AKTEN	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026
 DOCUMENTS	AKTEN	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO PLAN STORED	KEIN PLAN GESPEICHERT	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 STAND STILL TO READ	ZUM LESEN STEHEN BLEIBEN	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-DOOR	TÜR	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-KEY (door key)	SCHLÜSSEL	signed 叙事设计 97 §3.2; phone map stamp: a door key (the KEY row is a keyboard key), 97 §3; AI draft 2026-12-03
-NOTE	NOTIZ	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-LOW BATTERY	AKKU SCHWACH	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+LOW BATTERY	AKKUWARNUNG	signed 叙事设计 97 §3.3 (status line: 11 columns or fewer); phone world text, 97 §3; AI draft 2026-12-03
 RECHARGE	BITTE LADEN	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO SVC	KEIN NETZ	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 PHONE	TELEFON	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
@@ -545,7 +542,7 @@ HALVERSON VISITOR · CHARGER	HALVERSON VISITOR · LADEGERÄT	signed 叙事设计
 2 Red lamp: fast, to about three quarters. Green lamp: slow, to full.	2 Rote Lampe: schnell, bis etwa drei Viertel. Grüne Lampe: langsam, bis voll.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
 2 It charges fast to about three quarters, then slowly to full.	2 Lädt schnell bis etwa drei Viertel, dann langsam bis voll.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
 3 Lift the VISITOR out at any time. It cannot be used in the cradle.	3 Den VISITOR jederzeit herausnehmen. In der Ladeschale lässt er sich nicht benutzen.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
-4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries.	4 AN RUHIGEN ORTEN: Das Klicken der Ladeschale und das Brummen des Ladegeräts reichen etwa 3 m (10 Fuß), der Akku-Warnton etwa 6 m (20 Fuß). Sonst trägt kein Geräusch des VISITOR.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries.	4 AN RUHIGEN ORTEN: Das Klicken der Ladeschale und das Brummen des Ladegeräts reichen etwa 3 m (10 Fuß), der Akku-Warnton etwa 6 m (20 Fuß). Sonst trägt kein Geräusch des VISITOR.	signed 叙事设计 97 §3.4; phone world text, the charger card, 97 §5; AI draft 2026-12-03, measures 2026-12-04
 LANDING	TREPPENABSATZ	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
 OFFICE	BÜRO	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
 ROOM	RAUM	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
@@ -572,4 +569,35 @@ EVACUATION PLAN · LEVEL B9	FLUCHTPLAN · EBENE B9	TEXT panel, landing sheet tit
 LEVEL B9 · SHEET A-2 OF 4 · PRINTED 11/89	EBENE B9 · BLATT A-2 VON 4 · GEDRUCKT 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
 EVACUATION PLAN · LEVEL B10+	FLUCHTPLAN · EBENE B10+	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
 LEVEL B10+ · SHEET A-2 OF 4 · PRINTED 11/89	EBENE B10+ · BLATT A-2 VON 4 · GEDRUCKT 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
-OPEN (document)	ÖFFNEN	phone: open a document, if drawn as a word (the OPEN row is a door's verb), 97 §3, §3.2; AI draft 2026-12-03
+UNTITLED	OHNE TITEL	signed 叙事设计 97 §3.3; phone: a document with no title; AI draft 2026-12-03
+NO NOTES	KEINE NOTIZEN	signed 叙事设计 97 §3.3; phone: the empty Notes list; AI draft 2026-12-03
+NO DOCUMENTS	KEINE AKTEN	signed 叙事设计 97 §3.3; phone: the empty Documents list; AI draft 2026-12-03
+{0} NEW	{0} NEU	signed 叙事设计 97 §3.3; phone: right of the Documents heading, the count of unread pages ({0} = the number); AI draft 2026-12-03
+PHONE TEXT SIZE	TELEFON-TEXTGRÖSSE	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Makes the phone's screen and everything on it larger. Long pages scroll.	Vergrößert das Display des Telefons samt allem darauf. Lange Seiten scrollen.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Makes the phone's words larger. LARGE doubles the letters, so half as many lines fit. Long pages scroll.	Vergrößert die Schrift des Telefons. GROSS verdoppelt die Buchstaben, dann passen halb so viele Zeilen darauf. Lange Seiten scrollen.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+LARGE	GROSS	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+DOUBLE	DOPPELT	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+10 LINES	10 ZEILEN	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+5 LINES	5 ZEILEN	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+PHONE SCREEN	TELEFONDISPLAY	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+LIGHT	HELL	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+DARK	DUNKEL	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+AUTO turns the screen dark when the room's lamps are off. LIGHT or DARK keeps one look in every room.	AUTO schaltet das Display dunkel, wenn die Lampen im Raum aus sind. HELL oder DUNKEL behält in jedem Raum dasselbe Bild.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BY LAMPS	AM LICHT	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BRIGHT	TAGHELL	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BLACK	SCHWARZ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+REDUCE SCREEN EFFECTS	WENIGER DISPLAYEFFEKTE	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Takes the glare off the phone's screen. The low-battery warning is one soft dim, the charging bar stands still and the screen fades between light and dark.	Nimmt dem Telefondisplay die Spiegelung. Die Akkuwarnung ist ein einziges sanftes Abdunkeln, der Ladebalken steht still, und der Wechsel zwischen hell und dunkel blendet über.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+FULL LOOK	VOLLER LOOK	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+PLAIN	SCHLICHT	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+RAISE PHONE	TELEFON HEBEN	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE	UMSCHALTEN	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+STAYS UP	BLEIBT OBEN	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+IF HELD	GEDRÜCKT	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE: {0} raises the phone, {0} again lowers it. HOLD: it stays up only while you hold {0}.	UMSCHALTEN: {0} hebt das Telefon, erneut {0} senkt es. HALTEN: Es bleibt nur oben, solange du {0} hältst.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE: tap the phone button to raise it, tap again to lower it. HOLD: it is up only while you hold the button.	UMSCHALTEN: Tippe auf die Telefontaste zum Heben, noch einmal zum Senken. HALTEN: Es bleibt nur oben, solange du die Taste hältst.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+PHONE MAP ARROW	TELEFON-KARTENPFEIL	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	Zeichnet auf der Karte des Telefons einen Pfeil in deinen Raum, der deine Blickrichtung zeigt. Eine Hilfe; standardmäßig aus.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+YOUR FACING	BLICKRICHTUNG	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Lamp strobes become soft dips, dead tubes stop blinking and the phone's low warning dims smoothly. It reduces flashing; some bright changes remain.	Lampenblitze werden zu weichem Dimmen, tote Röhren hören auf zu blinken, und die Akkuwarnung des Telefons dunkelt sanft ab. Das reduziert Blitze; manche hellen Wechsel bleiben.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计

@@ -171,6 +171,19 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     CanvasGroup textChipGroup, panelGroup;
     readonly MotionValue textChipAlpha = new MotionValue();
     readonly MotionValue panelAlpha = new MotionValue();
+
+    // ------------------------------------------------------ PH3's PHONE chip (教程设计 40 beat 1.1; 关卡设计's PhoneChipOffered)
+    RectTransform phoneChipRoot;
+    CanvasGroup phoneChipGroup;
+    Image phoneChipFill, phoneChipRing;
+    Text phoneChipLabel;
+    readonly MotionValue phoneChipAlpha = new MotionValue();
+    readonly MotionValue phoneChipLit = new MotionValue();
+    readonly MotionValue phoneChipX = new MotionValue();
+    float phoneChipSince = -1f, phoneChipQuietSince = -1f;
+    // The chip: its height; how long after it shows it takes taps; how long the hint row stays quiet before it shows; its
+    // glide when TEXT reframes (the reframe's 0.40 to 0.55 s, met in the middle); the band past its sides that is its own.
+    const float PhoneChipHeight = 30f, PhoneChipArm = .25f, PhoneChipQuiet = .3f, PhoneChipTravel = .475f, PhoneChipBand = 12f;
     string panelKey;
     float panelContentHeight;
     /// <summary>The placard's phosphor ink (平面视觉 G9): a glow line's colour and its 2 pt rule.</summary>
@@ -393,6 +406,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         }
         TickControls(L);
         TickExamineText(L);
+        TickPhoneChip(L);
         TickMenus(L);
         TickPeek(L);
         RenderPreview();
@@ -428,6 +442,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         BuildSprintToggle(controlsLayer);
         BuildPhoneButton(controlsLayer);
         BuildExamineText(controlsLayer);
+        BuildPhoneChip(controlsLayer);
         BuildMenus();
         BuildPeek();
         canvas.gameObject.SetActive(FrontRoomsHandheld.Active);
@@ -559,6 +574,80 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         panelFadeTop.rectTransform.localEulerAngles = new Vector3(0f, 0f, 180f);
         panelFadeBottom = Img("fade bottom", panelRoot, new Vector2(270f, 12f), WithAlpha(CardColor, 0f));
         panelFadeBottom.sprite = FrontRoomsTouchSprites.FadeUp();
+    }
+
+    /// <summary>PH3's PHONE chip (教程设计 40 beat 1.1): the PHONE button's make as a pill, its dark fill, paper ring and word.</summary>
+    void BuildPhoneChip(Transform parent)
+    {
+        var size = new Vector2(PhoneChipHeight * 3f, PhoneChipHeight);
+        phoneChipRoot = Node("PHONE chip", parent, size);
+        phoneChipGroup = phoneChipRoot.gameObject.AddComponent<CanvasGroup>();
+        phoneChipGroup.alpha = 0f;
+        phoneChipFill = Img("fill", phoneChipRoot, size, CardColor);
+        phoneChipFill.type = Image.Type.Sliced;
+        phoneChipRing = Img("ring", phoneChipRoot, size, Paper);
+        phoneChipRing.type = Image.Type.Sliced;
+        phoneChipLabel = Txt("label", phoneChipRoot, "PHONE", bayon, 17, Paper, TextAnchor.MiddleCenter, new Vector2(200f, 22f));
+        phoneChipRoot.gameObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// PH3's PHONE chip: in a stored plan's close-up (关卡设计's FrontRooms3DGame.PhoneChipOffered), on touch, once the close-up's
+    /// own hints are done, fading in as a hint does, as TAB · PHONE does in the prompt row on desktop and pad; not in the full
+    /// view. A tap is the PHONE input: the close-up shuts and the phone rises on this floor's map. It lights yellow under the
+    /// finger, as the PHONE button does while the phone is up. It takes taps 0.25 s after it starts to show: a tap meant for
+    /// the full view as the chip appears is not a PHONE.
+    /// </summary>
+    void TickPhoneChip(FrontRoomsTouchLayout L)
+    {
+        var inspect = controls.CurrentMenuState == FrontRoomsTouchControls.MenuState.Inspect && FrontRoomsInspect.Active && !FrontRoomsInspect.Closing;
+        var full = FrontRoomsInspect.FullView || FrontRoomsInspectFullView.Showing;
+        var now = FrontRoomsTouchMotion.Now;
+        // The close-up's hints first, every one: on touch the first is BACK's glyph on its button, with no words, so HintText is
+        // empty for its whole 3.6 s slot while HintAlpha runs, and TAP · CLOSER then takes this row (review 12-04: the chip came,
+        // went and came back). The row is quiet once neither has shown for a moment; two slots meet at alpha 0 for one frame.
+        var hinting = !string.IsNullOrEmpty(FrontRoomsInspect.HintText) || FrontRoomsInspect.HintAlpha > 0f;
+        if (!inspect || full || hinting) phoneChipQuietSince = -1f;
+        else if (phoneChipQuietSince < 0f) phoneChipQuietSince = now;
+        var shown = inspect && FrontRooms3DGame.PhoneChipOffered && !controls.ExternalInput && !full
+            && phoneChipQuietSince >= 0f && now - phoneChipQuietSince >= PhoneChipQuiet;
+        if (!shown) phoneChipSince = -1f;
+        else if (phoneChipSince < 0f) phoneChipSince = now;
+        var fadeIn = FrontRoomsSettings.ReduceFlashing ? FrontRoomsInspectCatalog.HintFadeCalm : FrontRoomsInspectCatalog.HintFadeIn;
+        phoneChipAlpha.To(shown ? 1f : 0f, Dur(shown ? fadeIn : .12f), shown ? Ease.OutCubic : Ease.InCubic);
+        var visible = shown || phoneChipAlpha.Current > .001f;
+        var appearing = visible && !phoneChipRoot.gameObject.activeSelf;
+        if (phoneChipRoot.gameObject.activeSelf != visible) phoneChipRoot.gameObject.SetActive(visible);
+        controls.PhoneChipShown = shown && now - phoneChipSince >= PhoneChipArm;
+        controls.PhoneChipVisible = visible;
+        if (!visible) return;
+        phoneChipGroup.alpha = phoneChipAlpha;
+        // The pill fits its word in every language, at least twice as wide as it is tall; the word's caps sit on its centre.
+        var caps = Caps(phoneChipLabel);
+        var size = new Vector2(Mathf.Round(Mathf.Max(PhoneChipHeight * 2f, caps.z + 32f)), PhoneChipHeight);
+        // It travels with the plan when TEXT reframes the close-up (FrontRoomsInspect's reframe: 0.40 to 0.55 s, sine in-out,
+        // 1.5 times as long at half CAMERA MOTION, at once with none; review 12-04: it jumped 135 pt ahead of the plan). It
+        // snaps as it appears and under Reduce Motion.
+        var place = L.PhoneChipCenter;
+        var motion = FrontRoomsSettings.CameraMotionScale;
+        var travel = motion <= 0f ? 0f : PhoneChipTravel * (motion < 1f ? FrontRoomsShotTimings.Inspect.HalfMotionTimeScale : 1f);
+        if (appearing || Reduced || travel <= 0f) { if (!Mathf.Approximately(phoneChipX.Target, place.x) || !phoneChipX.Done) phoneChipX.Snap(place.x); }
+        else if (!Mathf.Approximately(phoneChipX.Target, place.x)) phoneChipX.To(place.x, travel, Ease.InOutSine);
+        var centre = new Vector2(Mathf.Round(phoneChipX.Current), place.y);
+        phoneChipRoot.anchoredPosition = centre;
+        phoneChipRoot.sizeDelta = size;
+        phoneChipFill.rectTransform.sizeDelta = phoneChipRing.rectTransform.sizeDelta = size;
+        phoneChipLabel.rectTransform.anchoredPosition = new Vector2(-caps.x, -caps.y);
+        // Its touch area: at least 88 x 44 pt round the pill, then 12 pt more each side and down to the frame's bottom, where the
+        // hidden stick's floating origin would turn a near miss into the pull-back (BACK) at once (review 12-04).
+        var hit = new Vector2(Mathf.Max(88f, size.x + 16f), Mathf.Max(44f, size.y + 14f));
+        controls.PhoneChipHit = Rect.MinMaxRect(centre.x - hit.x * .5f - PhoneChipBand, 0f, centre.x + hit.x * .5f + PhoneChipBand, centre.y + hit.y * .5f);
+        var pressed = controls.PressedButton == FrontRoomsTouchControls.Button.PhoneChip;
+        phoneChipLit.To(pressed ? 1f : 0f, Dur(pressed ? .06f : .12f), Ease.OutCubic);
+        phoneChipFill.color = Color.Lerp(WithAlpha(CardColor, .92f), Accent, phoneChipLit);
+        phoneChipRing.color = WithAlpha(Color.Lerp(Paper, Accent, phoneChipLit), .8f + .2f * phoneChipLit);
+        phoneChipLabel.color = Color.Lerp(Paper, Ink, phoneChipLit);
+        phoneChipRoot.localScale = Vector3.one * (Reduced || !pressed ? 1f : .94f);
     }
 
     /// <summary>
@@ -768,6 +857,8 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         holdTrack.rectTransform.sizeDelta = holdArc.rectTransform.sizeDelta = new Vector2(hr, hr);
         pauseKeycapFill.sprite = FrontRoomsTouchSprites.RoundRect(4f, 0f);
         pauseKeycapLine.sprite = FrontRoomsTouchSprites.RoundRect(4f, 2f);
+        phoneChipFill.sprite = FrontRoomsTouchSprites.RoundRect(PhoneChipHeight * .5f, 0f);
+        phoneChipRing.sprite = FrontRoomsTouchSprites.RoundRect(PhoneChipHeight * .5f, 1.5f);
         var sb = L.SprintButtonRadius * 2f;
         sprintToggleDisc.sprite = FrontRoomsTouchSprites.Disc(sb);
         sprintToggleRing.sprite = FrontRoomsTouchSprites.Ring(sb, 2f);

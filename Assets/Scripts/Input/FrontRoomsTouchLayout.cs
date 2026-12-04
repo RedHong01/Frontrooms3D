@@ -142,6 +142,21 @@ public readonly struct FrontRoomsTouchLayout
     public float TextChipHitSize => 44f;
 
     /// <summary>
+    /// PH3's PHONE chip in a stored plan's close-up (教程设计 40 beat 1.1, 交互设计 12-03): under the framed plan, at the centre of
+    /// the close-up's free rect (left of the transcript panel while it shows), level with BACK. That row is under the plan (a
+    /// flat face fills the middle half of the height), above the home indicator, and clear of BACK, the TEXT chip and the panel.
+    /// </summary>
+    public Vector2 PhoneChipCenter
+    {
+        get
+        {
+            var free = FrontRoomsInspect.FreeScreenRect;
+            var x = free.width > 0f ? free.center.x * Frame.x : SafeLeft + (Frame.x - SafeLeft - SafeRight) * .5f;
+            return new Vector2(x, InspectBackCenter.y);
+        }
+    }
+
+    /// <summary>
     /// The transcript panel in a close-up (EXAMINE T7, 平面视觉 G9): the right 36 % of the safe area, from 64 pt under the top (and
     /// at least 12 pt under the TEXT chip) down to 13 pt above BACK's hit circle; on the phone x 542–812, y 64–280 from the top.
     /// </summary>

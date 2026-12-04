@@ -1,0 +1,104 @@
+{
+ "what": "HALVERSON VISITOR screen: the dot assets and numbers (平面视觉 · 信息设计, 2026-12-03). Spec: Documentation/research/info_type/PHONE_SCREEN_SPEC.md; reference renderer W/info_type/phone/lcd_render.py; sheets VL513-VL517.",
+ "grid": {
+  "w": 144,
+  "h": 192,
+  "note": "One grid everywhere (desktop, iPhone, iPad, the docked world screen); PHONE TEXT SIZE scales the dot, never the dot count."
+ },
+ "cjk": "zh-Hans, zh-Hant, ja, ko: a double-density matrix, 288 x 384 half-dots. Every graphic is drawn at 2 x 2 half-dots, so the layout is the same; text comes from Faces/<code> at 1 half-dot a pixel.",
+ "layout": {
+  "margin": 4,
+  "linePitch": 14,
+  "glyphTop": 1,
+  "strip": 12,
+  "stripGap": 2,
+  "matrixTop": 14,
+  "softKeys": 15
+ },
+ "mask": "0 off, 1 ink, 2 ink that is a fill pattern (the dot looks draw it as ink).",
+ "looks": {
+  "A": {
+   "when": "the room is lit",
+   "field": [
+    126,
+    206,
+    190
+   ],
+   "ink": [
+    11,
+    36,
+    40
+   ],
+   "offDotScale": 0.95,
+   "dimToward": [
+    20,
+    25,
+    24
+   ]
+  },
+  "B": {
+   "when": "the power is out or the room has no working lamp",
+   "field": [
+    6,
+    16,
+    15
+   ],
+   "ink": [
+    112,
+    226,
+    202
+   ],
+   "offDotTowardInk": 0.06,
+   "dimToward": [
+    5,
+    8,
+    8
+   ]
+  }
+ },
+ "inverse": "The title bar, the selected row, the warn bar, the active soft key, the current room and the stamp tiles swap field and ink.",
+ "offDot": "Inside the matrix only (rows matrixTop and down) every dot box, lit or not, tints the field: A to field x offDotScale, B to field + offDotTowardInk x (ink - field), (12, 29, 26).",
+ "dot": {
+  "desktopP": "18 * viewHeight / 1080 * textSize / 100 / 9 (P 2 at 1080p and 100 %, P 4 at 200 %); on CJK screens at least min(2, the largest P whose glass fits the view), so a half-dot is never under 1 px where the glass fits (N21, 2026-12-04)",
+  "handheldP": "min(0.18 in * ppi * textSize / 100 / 9, the largest P whose 144P x 192P glass fits the height the handset may take)",
+  "gapPx": "0 when the drawn dot is under 4 px, 1 px from 4 to 8 px, else 0.12 of the dot; the drawn dot is P, or P / 2 on CJK screens",
+  "coverage": "exact box coverage per screen pixel, so P may be fractional"
+ },
+ "lookB": {
+  "trigger": "the current room's lamp modes: every lamp cell Dead or Off (FrontRoomsMapWorld.LampModeOf), or no lamp; reserved cells do not count; Dim counts as lit. Modes, never light levels (rule 11): nothing on the screen reads, shows or varies with the Relay.",
+  "swap": "one inversion in one frame, at most one swap a second; a raise starts in the room's look",
+  "reduceScreenEffects": "a 0.4 s crossfade instead"
+ },
+ "backlight": {
+  "wake": [
+   [
+    0.08,
+    0.5
+   ],
+   [
+    0.15,
+    1.0
+   ]
+  ],
+  "lowFlicker": {
+   "level": 0.35,
+   "frames": 2
+  },
+  "lowSteady": {
+   "down": 0.3,
+   "level": 0.6,
+   "hold": 0.6,
+   "back": 0.3,
+   "note": "REDUCE SCREEN EFFECTS replaces the flicker with this"
+  },
+  "dead": "no backlight, nothing driven; in a lit room the glass is 游戏视觉's unlit panel"
+ },
+ "charSet": "Every face holds every character the phone can show in its languages: the language tables (translations and English keys) and the OFFICE MEMO sets the phone files as documents (Terminal/Content, WorldText/<code>/Terminal/Content, with the drill's day and month names from FrontRoomsTerminalContent), read when the faces were baked; plus the guard § (and U+3000 in the CJK faces). Controls and format characters are not drawn (U+00AD: the layout's -). A table or memo set that changes means a rebake (bake_assets.py), or its new characters draw as the fallback.",
+ "files": {
+  "VisitorFace": "Latin and Cyrillic face, 6 x 12 cells (VisitorFace.json)",
+  "PhoneIcons": "icons by name (PhoneIcons.json)",
+  "Faces/<code>": "ja, ko, zh-Hans, zh-Hant 16-dot faces in half-dots (Faces/<code>.json)",
+  "PhoneStrip": "strip parts and each language's layout (PhoneStrip.json)",
+  "PhoneLegends": "each market's printed NO SVC (placed by PhoneStrip.json)"
+ }
+}

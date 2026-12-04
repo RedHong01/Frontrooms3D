@@ -140,6 +140,10 @@ T72–T78 were read by the 12-03 phone research (系统设计's report `research
 | T103 | W3C, Understanding WCAG 2.1 SC 2.3.1, Three Flashes or Below Threshold | https://www.w3.org/WAI/WCAG21/Understanding/three-flashes-or-below-threshold.html | read (round B) | 40 §8 |
 | T104 | Game Accessibility Guidelines, "Ensure no essential information is conveyed by sounds alone" (Basic) | https://gameaccessibilityguidelines.com/ensure-no-essential-information-is-conveyed-by-sounds-alone/ | read (round B) | 40 §8 |
 | T105 | Xbox Accessibility Guideline 103, additional channels for visual and audio cues (never colour alone) | https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/103 | read (round B) | 40 §8, PH7 |
+| T106 | Game Accessibility Guidelines, "Include contextual in-game help / guidance / tips" (Cognitive, Intermediate: help in context beats separate tutorials; concepts brought in one at a time) | https://gameaccessibilityguidelines.com/include-contextual-in-game-helpguidancetips/ | read (round C, 12-04) | 40 §2.8, N30 |
+| T107 | Game Accessibility Guidelines, "Indicate / allow reminder of controls during gameplay" (Cognitive, Intermediate: reminders reachable through the UI) | https://gameaccessibilityguidelines.com/indicate-allow-reminder-of-controls-during-gameplay/ | read (round C) | 40 §2.8, N30 |
+| T108 | Xbox Accessibility Guideline 109, Objective clarity (tutorials available on demand whether or not completed; options for hints and reminders) | https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/109 | read (round C) | 40 §2.8, N30 |
+| T109 | Valve Developer Community, the Game Instructor and `env_instructor_hint` (a lesson's display limit and success limit; a hint's timeout) | https://developer.valvesoftware.com/wiki/Env_instructor_hint | search (round C; the wiki refused the fetch, 403) | 40 §2.8 |
 
 ## 2. Project sources (in the repo or the work roots)
 
@@ -164,3 +168,4 @@ T72–T78 were read by the 12-03 phone research (系统设计's report `research
 | P17 | `Assets/Resources/Props/Models/Kit_CRTTV.json` | a CRT TV kit with a screen anchor already exists |
 | P18 | `Documentation/GRAPHIC_VISUAL_TASKS.md`; `Documentation/Takeover_2026-10-18/briefs/course.md` | round-two playtest numbers; testers unsure of sight vs hearing (testers not named here) |
 | P19 | `Documentation/research/placard/50_tutorial_placard.md` (平面视觉, 10-22) and Figma `3459:7280` | the placard's three options, T1–T10, rules 1–6, guarantees G1–G7 / A1–A2 / B1 / C1–C3, the four calls (TP04) that §5 of the proposal defers to |
+| P20 | `Documentation/TOUCH_CONTROLS.md` §2.2 (X2); `Assets/Scripts/Input/FrontRoomsTouchControls.cs` (`FrontRooms.Touch.Taught.*`, STICK HINTS) | the game's own rule for teaching words: on the controls, retired once learned or after a time shown, kept across launches, given back in settings (40 §2.8, N30) |

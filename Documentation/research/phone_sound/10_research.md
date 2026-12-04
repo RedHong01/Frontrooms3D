@@ -66,7 +66,7 @@ So: **loudness and hardness map to reach.** The three noises have hard onsets, m
 
 The binding is `Assets/Scripts/Audio/FrontRoomsPhoneSound.cs` (this line's), added by the director beside itself; nothing in it reads the Relay. The phone also fires its events when a run ends or the player is caught (it comes down and out of the cradle then): the sounds wait for the frame's end and play only while the run is on and nobody was caught. An unplug and a raise in the same press are one handling: the unplug plays, the raise does not. A key sounds only while the phone is up; a reader shut by the lower is the lower's sound. The reading pause is the director's own: it follows 关卡设计's `FrontRooms3DGame.ReaderHolding`, the world's hold itself (timeScale 0, the doors, the Relay; let go under a pause and taken again on resume), and takes the EXAMINE close-up's mix with the Phone bus live (code 2026-12-03.30, in main now: it acts as soon as the reader can open).
 
-The FMOD events, the `Phone` bus and the 23 takes (`AudioSource/FMOD_Library/Phone/`) landed on 2026-12-03 (code 2026-12-03.29, 95 events); the binding lands once 交互设计's core is in main (§7).
+Landed on 2026-12-03: the FMOD events, the `Phone` bus and the 23 takes (`AudioSource/FMOD_Library/Phone/`) at 22:16 (code .29, 95 events); the reading pause on `ReaderHolding` at 22:24 (code .30); the binding at 23:2x (code .31), after 交互设计's core (23:05). The phone's events fire only while a run has the phone, which starts once 关卡设计's binding sets `FrontRoomsPhone.Enabled`; until then nothing here sounds.
 
 ## 6. Levels (FMOD NRT renders, `fmod_check.py render-one phone`)
 
@@ -93,7 +93,7 @@ So the hum is plainly over the room within 2 m, at the room's own level near 3 m
 
 ## 7. Open points
 
-- **The binding waits for 交互设计's core** (`Assets/Scripts/Input/Phone/FrontRoomsPhone.cs`): `FrontRoomsPhoneSound` compiles against its events `RaiseStarted`, `Lowered`, `ScreenChanged(FrontRoomsPhonePage)` (renamed from `FrontRoomsPhoneScreen` before the core lands), `ReaderChanged(bool)`, `LowWarning`, `DockedAt(Vector3, Vector3)`, `Undocked(bool)` and its `Active`, `Raised`, `ReaderOpen`, `Docked`. Built and gated against the staged core on 2026-12-03; it lands, with its row in `AUDIO_CONTRACT.md`, once the core is in main. 交互设计: a raise on a docked phone fires `Undocked(false)` and then `RaiseStarted` in the same frame (the unplug plays, the raise does not); `Lowered` also fires at the catch and the run's end (no sound then).
+- **Bound** (code .31) to 交互设计's core, `Assets/Scripts/Input/Phone/FrontRoomsPhone.cs` (CONTRACT 13ed7126 §3: the event names are final): `RaiseStarted`, `Lowered`, `ScreenChanged(FrontRoomsPhonePage)`, `ReaderChanged(bool)`, `LowWarning`, `DockedAt(Vector3, Vector3)`, `Undocked(bool)` and its `Active`, `Raised`, `ReaderOpen`, `Docked`; its row and section are in `AUDIO_CONTRACT.md`. 交互设计: a raise on a docked phone fires `Undocked(false)` and then `RaiseStarted` in the same frame (the unplug plays, the raise does not); `Lowered` also fires at the catch and the run's end (no sound then). Not yet run in Unity: the combined test (rule 25) covers it.
 - 关卡设计 posts the A70 noises into Attention; the player-side levels here follow the same three distances.
 - Whether sounding screens' pictures hold under the phone's reading pause is 游戏视觉's (C26 world hold); until they say so, the screens' sound is not held by the phone's reader (it is by a wall close-up).
 

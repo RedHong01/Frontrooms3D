@@ -126,6 +126,8 @@ namespace FrontRooms.Audio
             nearest = new int[fixtureVoices];
             nearestDistance = new float[fixtureVoices];
             for (var i = 0; i < fixtureVoices; i++) fixtureLamp[i] = -1;
+            // The in-game phone's sounds (交互设计's FrontRoomsPhone events): its own component, beside the director.
+            gameObject.AddComponent<FrontRoomsPhoneSound>();
         }
 
         /// <summary>The ears (the camera's listener), for sounds placed by the player (FrontRoomsPhoneSound).</summary>

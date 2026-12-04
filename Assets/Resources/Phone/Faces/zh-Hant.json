@@ -1,0 +1,11 @@
+{
+ "lang": "zh-Hant",
+ "face": "Unifont 16",
+ "slotW": 8,
+ "slotH": 16,
+ "perRow": 64,
+ "baseline": 14,
+ "note": "Half-dots (a dot is 2 x 2 of them). Slot k at x = (k % perRow) * 8, y = (k / perRow) * 16, top-down, white ink on black. \"half\" takes slots 0, 1, 2 ...; \"wide\" starts at the next even slot, two slots each (as Terminal/Faces). A glyph's row 0 sits 6 half-dots under its line's top; the strike is rows 7-8. Characters: every character the phone can show in zh-Hant (Language/zh-Hant.txt, translations and English keys; the OFFICE MEMO sets, WorldText/zh-Hant/Terminal/Content and Terminal/Content, with the drill's day and month names), printable ASCII, and the guard § and U+3000.",
+ "half": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~§°·×—•…",
+ "wide": "　、。「」一三上下不並中主之也了事二五些交亮人什今仍他以件任休但佇位低住佔何作你使來例依保修倉個候借值停側備傳傾像價儀儲充先光免入內全兩公六共其具再凌出分切列利到制刺刻則前劑功助動務勢勿包化匙區十升午半印即原去反取口另只可台右司各同名向吸呈告周味和品員問啟喀善喘單嗎嗡噠器四回固圈圍圓圖在地垂域堂報塊境壁壞外多夜大天失夾奔好如始姓威字存季它守安完定客室宮家寄察實寫寸封將專尋對小少就尺尾局屋層崗巡工左己已帶常幀幅幕平底度座庫廊廳式弱張影往待很後得從復心必忘快忽思性恢息您悶想意感慈態慢成或戲戶房所扇手才打承技把抓抬拇拉拖招拜括拾拿持指按捐掛探接控推提插換援搖搜撞撤撬播擁擇擊擋操擔收改放政故效敏救教散敬整數文料斜新斷方於日旨早明易星是時晃晚晨普晰暈暗暢暫曳更最會月有服朝期未末本束東析果染柔查核格框案桌桿梯業極構樓標模樣機橫檔檢欄權次止正此步歸段殺每比毯氣水永池沉沒沙法泳洋洗活洽流浮消清減測渲源準滑滾滿演潔潮濕灑火為無然照熄熱燈營爍爐爬牆片版牌物特狀獲獵率玻班現理璃環生用甩由留畢略畫疑登發白的盡盤目直相省看眠瞄知矮砰破碎碰確示禁秒租移程稍積穩空穿窗窺符第筆等管箭節範簽簿粗精糖糙約紅紙級素索累細終組結給經綠維線緣縮總繪繼續置習翻者而耐耗聲聽能脅腦腳自至致與舒芋英菸著蔽蕩薪藏處號螢螺蟲行術衛衝衡表被裂裝裡製西要見規視覽觀角解觸言訂記訪設註詢試話該認語說調請論謝警議讀變讓負貨販責費貼資賣質走起超越足跑距跟路身較輔輕輪轉辦迎近返迷追退送逃透逐途這通連週進遊過道達遞遠適遮選遺還邊邏部都配釋重量鈕銳鋸錄鍋鍵鎖鏡鑰門閃閉開閒間閱關防陀降限除陰障隨集雙雜離零電需震靈靜非靠面音響頁頂項須預領頭頻題顯食飲體高鳴麼點鼠齒（），：；？"
+}

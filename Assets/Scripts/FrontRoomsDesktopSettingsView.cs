@@ -12,8 +12,10 @@ using PromptRole = FrontRoomsPromptBar.Role;
 /// <summary>
 /// The desktop settings sheet (Mac, Windows), drawn over the pause card. Figma: section 3688:7842, S1–S3 (1920 × 1080,
 /// 12 columns, 72 px margin): SETTINGS, a tab row (Q / E), the list in columns 1–7 and pictures only in columns 9–12: on
-/// GRAPHICS a live preview of the game at the current settings. A chosen row opens in place to twice its height and says
-/// what its choice means in its own second line, and a map row unfolds its graph under it (SETTINGS_MOTION.md, Red 2026-11-01).
+/// GRAPHICS a live preview of the game at the current settings, and on COMFORT and ASSIST, while a phone row has the focus,
+/// the same picture with the phone raised over it as the game draws it (IA section 8.3). A chosen row opens in place to twice
+/// its height and says what its choice means in its own second line, and a map row unfolds its graph under it
+/// (SETTINGS_MOTION.md, Red 2026-11-01).
 /// Clicking the preview (or SPACE)
 /// leaves the sheet to show the game full screen; a click (or SPACE, ESC) brings it back (Red, 2026-10-24).
 /// A pad works it too, with the touch sheet's buttons (2026-10-31: HandleKeys), and its words follow the device in use.
@@ -48,6 +50,14 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     Image sheet, preview2Frame, veil;
     RawImage preview, frost;
     RenderTexture previewRt, frostRt;
+    // A phone row's picture (IA section 8.3): FrontRoomsPhoneView.Preview over the live picture in the column while the row has
+    // the focus, and over the whole screen in its peek. phoneRowPage: the page for the focused row, null when it is no phone
+    // row; phoneUp: this sheet has a preview up.
+    RectTransform phoneNode, peekPhoneNode, peekMeter;
+    FrontRoomsPhonePage? phoneRowPage;
+    bool phoneUp;
+    // The window the rows were last built for: PHONE TEXT SIZE's steps follow it.
+    int shownW, shownH;
     Text title, previewCaption, frameText, peekText, hints, backText, restartText;
     Image back, restart;
     // CONTROLS' maps (Red, 2026-10-29), which unfold under their rows in the list: KEYBOARD & MOUSE, and its BACK.
@@ -122,7 +132,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     }
 
     // The top level: Enter (A) works the focused row, Esc (B) closes an open row (or LANGUAGE's grid) first and then resumes the
-    // run (ConsumeEscape), ↑ ↓ choose, ← → change, Q E (LB RB) the tabs, Backspace (X) the default, Space (Y) GRAPHICS' preview,
+    // run (ConsumeEscape), ↑ ↓ choose, ← → change, Q E (LB RB) the tabs, Backspace (X) the default, Space (Y) the picture's preview,
     // R ends the run (a pad has no button for it: the corner's END RUN).
     void SheetPrompts()
     {
@@ -134,7 +144,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         prompts.Add(new Prompt(PromptRole.Change, "{0}  CHANGE", row != null && Steps(row)));
         prompts.Add(new Prompt(PromptRole.Tabs, "{0}  GROUP"));
         prompts.Add(new Prompt(PromptRole.Reset, "{0}  DEFAULT", row != null && Steps(row) && row.Kind != Kind.Language));
-        if (CurrentTab == Tab.Graphics && confirm != "{0}  PREVIEW") prompts.Add(new Prompt(PromptRole.Extra, "{0}  PREVIEW"));
+        if (PictureShown && confirm != "{0}  PREVIEW") prompts.Add(new Prompt(PromptRole.Extra, "{0}  PREVIEW"));
         prompts.Add(new Prompt(PromptRole.Restart, "{0}  END RUN"));
     }
 
@@ -324,6 +334,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         preview.raycastTarget = false;
         // A RawImage with no texture draws a flat white card (VL487 QA, 2026-11-03): clear until a frame has rendered into it.
         preview.color = Color.clear;
+        phoneNode = PhoneNode(detail, "Phone preview (column)");
         previewCaption = Txt(detail, "CLICK THE PICTURE OR PRESS SPACE TO SEE IT FULL SCREEN", mono, 13, new Color(Paper.r, Paper.g, Paper.b, .75f), TextAnchor.UpperLeft);
         // With a pad in use the line is a chip (D): the pad's PREVIEW button and its word.
         captionBar = FrontRoomsPromptBar.Create(detail, mono, Paper, Ink);
@@ -382,16 +393,22 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
 
         // PEEK: the game full screen, only a quiet line at the margin (no backing card), like the HUD.
         peekLayer = Node(canvasRoot, "Settings preview (full screen)");
-        peekLayer.anchorMin = Vector2.zero; peekLayer.anchorMax = Vector2.one; peekLayer.offsetMin = peekLayer.offsetMax = Vector2.zero;
+        Stretch(peekLayer);
+        // Under the words: the phone raised over the game, for a phone row's peek.
+        peekPhoneNode = PhoneNode(peekLayer, "Phone preview (full screen)");
+        Stretch(peekPhoneNode);
         peekText = Txt(peekLayer, "PREVIEW", bayon, 20, Paper, TextAnchor.UpperLeft);
         Place(peekText.rectTransform, M, M, 600f, 24f);
-        peekFrameText = Txt(peekLayer, "", mono, 13, Paper, TextAnchor.UpperLeft);
+        // FRAME RATE NOW over the game: GRAPHICS' peek only.
+        peekMeter = Node(peekLayer, "Frame rate");
+        Stretch(peekMeter);
+        peekFrameText = Txt(peekMeter, "", mono, 13, Paper, TextAnchor.UpperLeft);
         Place(peekFrameText.rectTransform, M + 220f, M + 36f, 400f, 20f);
-        var pl = Txt(peekLayer, "FRAME RATE NOW", mono, 13, new Color(Paper.r, Paper.g, Paper.b, .75f), TextAnchor.UpperLeft);
+        var pl = Txt(peekMeter, "FRAME RATE NOW", mono, 13, new Color(Paper.r, Paper.g, Paper.b, .75f), TextAnchor.UpperLeft);
         Place(pl.rectTransform, M, M + 36f, 200f, 20f);
         for (var i = 0; i < 10; i++)
         {
-            var d = Img(peekLayer, Paper, .2f);
+            var d = Img(peekMeter, Paper, .2f);
             Place(d.rectTransform, M + 220f + i * 19f, M + 56f, 16f, 4f);
             peekDashes.Add(d);
         }
@@ -435,6 +452,8 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
             if (padMap != null) padMap.SetActive(false);
             FrontRoomsInput.SuspendRestart = false;
             ReleasePreview();
+            phoneRowPage = null;
+            DrawPhone();
         }
     }
 
@@ -443,6 +462,8 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         Peeking = value;
         if (overlayGroup != null) overlayGroup.alpha = value ? 0f : 1f;
         if (peekLayer != null) peekLayer.gameObject.SetActive(value);
+        if (peekMeter != null) peekMeter.gameObject.SetActive(phoneRowPage == null);
+        DrawPhone();
     }
 
     void SetTab(int index)
@@ -512,7 +533,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
             if (press || Input.GetKeyDown(KeyCode.Space)) { languageStrip.PickHighlighted(); return; }
         }
         if (move != 0) { MoveFocus(move); return; }
-        if ((Input.GetKeyDown(KeyCode.Space) || pad.Defaults) && CurrentTab == Tab.Graphics) { SetPeek(true); return; }
+        if ((Input.GetKeyDown(KeyCode.Space) || pad.Defaults) && PictureShown) { SetPeek(true); return; }
         var row = Focus >= 0 && Focus < rows.Count ? rows[Focus] : null;
         if (row == null) return;
         var enter = press || Input.GetKeyDown(KeyCode.Space);
@@ -526,7 +547,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
             else if (enter) OpenLanguage();
             return;
         }
-        // A on a GRAPHICS row with a picture previews it, as the touch sheet's A does (Enter keeps doing nothing there).
+        // A on a row with a picture previews it, as the touch sheet's A does (Enter keeps doing nothing there).
         if (pad.Confirm && row.Visual && row.Kind != Kind.Switch) { SetPeek(true); return; }
         // A row ESC closed opens again before Enter works its control.
         if (enter && Opens(row) && openRow != Focus) { armed = false; SetOpenRow(Focus); Refresh(); return; }
@@ -1050,6 +1071,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     void Update()
     {
         if (!open) return;
+        if (Screen.width != shownW || Screen.height != shownH) { shownW = Screen.width; shownH = Screen.height; Refresh(); }
         var fps = FrontRoomsQuality.MeasuredFps;
         var target = Mathf.Max(1, FrontRoomsQuality.TargetFps);
         var text = Mathf.RoundToInt(fps) + " FPS  ·  " + (1000f / Mathf.Max(1f, fps)).ToString("0.0") + " MS  ·  " + FrontRoomsLanguage.T("TARGET") + " " + target;
@@ -1116,7 +1138,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         ShowPage();
         if (pageOpen) page.Refresh();
         var sig = CurrentTab.ToString();
-        foreach (var r in rows) sig += "|" + r.Key + r.Kind + (r.Options != null ? string.Join(",", r.Options) : "") + r.Label;
+        foreach (var r in rows) sig += "|" + r.Key + r.Kind + (r.Options != null ? string.Join(",", r.Options) : "") + r.Label + r.Explain;
         if (sig != signature) { signature = sig; RebuildRows(); }
         UpdateRows();
         DrawDetail();
@@ -1151,6 +1173,8 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         var w = Mathf.Round(h * DetailW / PreviewH);
         PlaceIn(preview2Frame.rectTransform, -1f, top - 1f, w + 2f, h + 2f);
         PlaceIn(preview.rectTransform, 0f, top, w, h);
+        PlaceIn(phoneNode, 0f, top, w, h);
+        if (phoneUp && !Peeking) DrawPhone();
         PlaceIn(previewCaption.rectTransform, 0f, top + h + 12f, DetailW, 20f);
         captionBar.Root.anchoredPosition = new Vector2(0f, -(top + h + 12f + 10f));
         PlaceIn(frameOsd, 0f, top, w, h);
@@ -1660,20 +1684,53 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         languagePreview.SetActive(language);
         if (language) languagePreview.Layout(DetailW, Mathf.Max(120f, root.rect.height - ListTop - (M - 16f + 38f) - 12f));
         var graphics = CurrentTab == Tab.Graphics;
-        preview.gameObject.SetActive(graphics);
-        preview2Frame.gameObject.SetActive(graphics);
-        previewCaption.gameObject.SetActive(graphics);
+        // A phone row on COMFORT or ASSIST brings the picture in with the phone over it (IA section 8.3).
+        var phone = FocusedPhonePage();
+        var arrives = phone != null && phoneRowPage == null;
+        phoneRowPage = phone;
+        var picture = PictureShown;
+        preview.gameObject.SetActive(picture);
+        preview2Frame.gameObject.SetActive(picture);
+        previewCaption.gameObject.SetActive(picture);
         frameOsd.gameObject.SetActive(graphics);
+        phoneNode.gameObject.SetActive(phone != null);
         // The picture's line names the device in use: a pad's Y opens it (2026-10-31), drawn as its chip (D); the keys keep the words.
         previewCaption.text = FrontRoomsLanguage.T("CLICK THE PICTURE OR PRESS SPACE TO SEE IT FULL SCREEN");
         previewCaption.enabled = !pad;
-        if (captionBar.Root.gameObject.activeSelf != (graphics && pad)) captionBar.Root.gameObject.SetActive(graphics && pad);
-        if (!graphics) ReleasePreview();
+        if (captionBar.Root.gameObject.activeSelf != (picture && pad)) captionBar.Root.gameObject.SetActive(picture && pad);
+        if (!picture) ReleasePreview();
+        DrawPhone();
+        // The phone's picture arrives as a new column does.
+        if (arrives && !FrontRoomsHandheld.ReduceMotion) detailFade.Restart(0f, 1f, .16f, FrontRoomsTouchMotion.Ease.OutCubic);
+    }
+
+    // The right column's picture: GRAPHICS', or a phone row's.
+    bool PictureShown => CurrentTab == Tab.Graphics || phoneRowPage != null;
+
+    // The phone page for the focused row, while the rows (not the corner, a map or LANGUAGE's grid) have the keys.
+    FrontRoomsPhonePage? FocusedPhonePage() =>
+        pageOpen || langOpen || corner != Corner.None || rows == null || Focus < 0 || Focus >= rows.Count ? null : rows[Focus].PhonePage;
+
+    // The phone preview where it belongs now: over the whole screen while peeking at a phone row, in the column while one has
+    // the focus, else gone. A call again draws the current settings at once.
+    void DrawPhone()
+    {
+        if (open && phoneRowPage != null)
+        {
+            var at = Peeking ? peekPhoneNode : phoneNode;
+            FrontRoomsPhoneView.Preview(at, at.rect, phoneRowPage.Value);
+            phoneUp = true;
+        }
+        else if (phoneUp)
+        {
+            FrontRoomsPhoneView.Preview(null, default);
+            phoneUp = false;
+        }
     }
 
     void RenderPreview()
     {
-        if (Peeking || CurrentTab != Tab.Graphics || cam == null || !cam.isActiveAndEnabled) return;
+        if (Peeking || !PictureShown || cam == null || !cam.isActiveAndEnabled) return;
         var canvas = root.GetComponentInParent<Canvas>();
         var scale = canvas != null ? canvas.scaleFactor : 1f;
         var w = Mathf.Clamp(Mathf.RoundToInt(DetailW * scale), 64, 1280);
@@ -1754,6 +1811,8 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     {
         FrontRoomsInput.SuspendRestart = false;
         FrontRoomsLanguage.Changed -= OnLanguageChanged;
+        open = false;
+        DrawPhone();
         ReleasePreview();
         ReleaseFrost();
         if (peekLayer != null) Destroy(peekLayer.gameObject);
@@ -1831,7 +1890,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         if (pageOpen && InRect(pageDefaults.rectTransform, e)) { PressDefaults(); return; }
         if (InRect(back.rectTransform, e)) { FrontRoomsDesktopSettingsHost.RequestClose?.Invoke(); return; }
         if (InRect(restart.rectTransform, e)) { FrontRoomsDesktopSettingsHost.RequestRestart?.Invoke(); return; }
-        if (CurrentTab == Tab.Graphics && InRect(preview.rectTransform, e)) { SetPeek(true); return; }
+        if (PictureShown && InRect(preview.rectTransform, e)) { SetPeek(true); return; }
         for (var i = 0; i < FrontRoomsSettingsMenu.Tabs.Length; i++)
             if (InRect(tabTexts[i + 1].rectTransform, e) || InRect(tabRules[i + 1].rectTransform, e)) { SetTab(i); return; }
         if (InRect(tabTexts[0].rectTransform, e)) { SetTab((int)CurrentTab - 1); return; }
@@ -1936,6 +1995,22 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     {
         var rt = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
         rt.SetParent(parent, false);
+        return rt;
+    }
+
+    static void Stretch(RectTransform rt)
+    {
+        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+        rt.offsetMin = rt.offsetMax = Vector2.zero;
+    }
+
+    // The phone preview's parent (its own materials draw in it); it takes no clicks, so the sheet under it still does.
+    static RectTransform PhoneNode(Transform parent, string name)
+    {
+        var rt = Node(parent, name);
+        var group = rt.gameObject.AddComponent<CanvasGroup>();
+        group.blocksRaycasts = false;
+        group.interactable = false;
         return rt;
     }
 

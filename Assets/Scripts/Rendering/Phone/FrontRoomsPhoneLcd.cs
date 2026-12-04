@@ -5,67 +5,70 @@ using UnityEngine;
 /// <summary>
 /// The phone's screen (Frontrooms3D/Documentation/system_design/player_phone.md, sections 1 and 5; the game-visual
 /// line's): drives FrontRooms/PhoneLCD on the kit's Prop_PhoneLCD slot, for the phone in hand (FrontRoomsPhoneBody) and
-/// for the phone in its cradle (FrontRoomsPhoneCharger). It shows what it is given and keeps no state of its own about the
-/// battery: the body passes the interaction line's core state (CONTRACT.md) through SetPower and Warn. Nothing here
-/// senses or varies with the Relay (rule 11).
-/// - Power.On: lit. Power.Low (the last segment, 12.5 % and under): the backlight a little weaker (LowLight, a tired
-///   pack), steady. Power.Dead: the LEDs go out at once and the liquid crystal relaxes (time constant 0.15 s), so the last
-///   picture fades out of the panel in about 0.4 s.
-/// - Warn (the core's LowWarning, the interaction line's numbers, 20_design D8): one backlight flicker, two frames down to
-///   35 %; steady (their SteadyWarning or the game's reduce flashing): one smooth dim, 0.3 s down to 60 %, 0.6 s held,
-///   0.3 s back.
-/// - Content: R = ink, one texel per dot (Dots, 120 x 160 on the REC handset), bottom-left origin. In the game the
-///   interaction line's screen-space layer draws the ink over this panel and the body binds a blank (black) texture;
-///   null shows a neutral test pattern (a frame, grey steps, a checker, a circle, a diagonal): no words, since the
-///   screen's graphics belong to the information-design line.
-/// - The panel's response (R1: STN takes about 200 ms): each frame the shown picture moves toward the content, darkening
-///   with a time constant of 45 ms and clearing with 75 ms, so moving content smears a little, as on the period's panels.
-///   Reduce screen effects turns it off (the content is shown as it comes) and halves the dot grid and drops the window's
-///   glare in the shader.
+/// for the phone in its cradle (FrontRoomsPhoneCharger). The look is the information-design line's spec
+/// (Frontrooms3D/Documentation/research/info_type/PHONE_SCREEN_SPEC.md: looks A and B in 2.1, the grid in 3, the states
+/// and timings in 8). It shows what it is given and keeps no state of its own about the battery or the room: the body
+/// passes the interaction line's core state (CONTRACT.md) through SetPower, Wake, Warn and SetLook. Nothing here senses
+/// or varies with the Relay (rule 11).
+/// - Backlight (spec 8): Wake (the core's RaiseStarted) ramps it 0 to 50 % at 0.08 s and to 100 % at 0.15 s, one rise
+///   in both modes. Warn (the core's LowWarning): 35 % for two frames and 33 ms at the least (unscaled time, so a fast
+///   frame rate never shortens it), then back; steady (WarningSteady): 0.3 s down to 60 %, 0.6 s held, 0.3 s back.
+///   Power.Low changes nothing on the panel (LOW BATTERY is content). Power.Dead: nothing driven, no backlight at once;
+///   the window shows the unlit panel in the room's light.
+/// - Look (spec 2.2): SetLook, 0 A .. 1 B; the body applies the swap rules.
+/// - Content: ShowField (the held phone under the interaction line's layer, which draws the dots at native resolution
+///   through FrontRooms/PhoneDots; with tint, the panel adds the matrix's off-dot tint itself, for a view that does not
+///   draw through PhoneDots, whose opaque look-A copy of its mask then covers the panel, tint and all) or SetContent
+///   (a mask, 0 off .. 1 on, one texel per dot, Unity's orientation, mipmapped
+///   for distance, and the strip's lit and ghost): the docked phone and lookdev. No content in mask mode shows a neutral
+///   test pattern (a frame, steps, a checker, a circle, a diagonal; no words: the screen's graphics are the
+///   information-design line's).
+/// - ReduceEffects (REDUCE SCREEN EFFECTS, FrontRoomsPhoneSettings.EffectsOff): no glare while the screen is lit (the
+///   window's reflection and the front polarizer's sheen of the room's lamps), so it reads as the spec's colours alone.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class FrontRoomsPhoneLcd : MonoBehaviour
 {
     public enum Power { On, Low, Dead }
+    public enum Content { Field = 0, FieldAndTint = 1, Mask = 2 }
 
     public const string LcdSlot = "Prop_PhoneLCD";
     public const string ShaderName = "FrontRooms/PhoneLCD";
-    public const string ResponseShaderName = "Hidden/FrontRooms/PhoneLCDResponse";
 
-    /// <summary>Tools and captures may turn the panel's response off.</summary>
-    public static bool Response = true;
-    public const float InkOnSeconds = .045f;
-    public const float InkOffSeconds = .075f;
-    /// <summary>The backlight in the last segment.</summary>
-    public const float LowLight = .82f;
+    /// <summary>Spec 8: the wake's two steps (seconds, backlight).</summary>
+    public const float WakeHalfSeconds = .08f, WakeFullSeconds = .15f;
+    /// <summary>Spec 8: the low warning's flicker holds at least this long (and at least two frames), unscaled.</summary>
+    public const float FlickerSeconds = 1f / 30f;
 
-    public Vector2Int Dots { get; private set; } = new Vector2Int(120, 160);
+    public Vector2Int Dots { get; private set; } = new Vector2Int(144, 192);
     public Power State { get; private set; } = Power.On;
-    /// <summary>The reduce-screen-effects setting (the settings line binds it).</summary>
+    public Content Mode { get; private set; } = Content.Mask;
+    /// <summary>The backlight on the panel this frame (0..1; the wake and the warning included, 0 dead).</summary>
+    public float ShownBacklight { get; private set; } = 1f;
+    /// <summary>The look shown (0 A .. 1 B).</summary>
+    public float Look { get; private set; }
+    /// <summary>REDUCE SCREEN EFFECTS (the settings line's switch, through the body).</summary>
     public bool ReduceEffects;
     /// <summary>The panel's material instance (lookdev reads and tunes it).</summary>
     public Material Material => material;
 
     Renderer lcdRenderer;
     Material material;
-    Texture content;
+    Texture content, strip;
     Texture2D placeholder;
-    RenderTexture[] shown;
-    Material response;
-    int current;
-    bool shownValid;
-    float backlight = 1f, drive = 1f, warnTime = -1f;
+    float wakeTime = -1f, warnTime = -1f, warnAt = -10f;
     int warnFrames = -1;
 
     static readonly int ContentId = Shader.PropertyToID("_ContentTex");
+    static readonly int StripId = Shader.PropertyToID("_StripTex");
+    static readonly int ModeId = Shader.PropertyToID("_ContentMode");
     static readonly int DotsId = Shader.PropertyToID("_Dots");
     static readonly int ActiveRectId = Shader.PropertyToID("_ActiveRect");
     static readonly int WindowId = Shader.PropertyToID("_WindowMM");
     static readonly int BacklightId = Shader.PropertyToID("_Backlight");
-    static readonly int DriveId = Shader.PropertyToID("_Drive");
+    static readonly int LookId = Shader.PropertyToID("_Look");
+    static readonly int DeadId = Shader.PropertyToID("_Dead");
     static readonly int ReduceId = Shader.PropertyToID("_Reduce");
-    static readonly int PrevId = Shader.PropertyToID("_FR_LCDPrev");
-    static readonly int RateId = Shader.PropertyToID("_FR_LCDRate");
 
     /// <summary>
     /// Finds the kit's Prop_PhoneLCD slot under <paramref name="phone"/>, gives it its own material and sizes the panel
@@ -108,7 +111,8 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
         }
         if (material == null) return;
 
-        // the panel's size from the kit (metres); defaults: the REC handset (120 x 160 dots at 0.35 mm in a 46 x 60 mm window)
+        // the panel's size from the kit (metres); defaults: the REC handset (144 x 192 dots on 42 x 56 mm in a 46 x 60 mm
+        // window)
         var active = new Vector2(.042f, .056f);
         var window = new Vector2(.046f, .060f);
         var recess = .0014f;
@@ -150,22 +154,35 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
         var ax = Mathf.Clamp01(activeSize.x / Mathf.Max(windowSize.x, 1e-4f));
         var ay = Mathf.Clamp01(activeSize.y / Mathf.Max(windowSize.y, 1e-4f));
         material.SetVector(ActiveRectId, new Vector4(.5f - ax * .5f, .5f - ay * .5f, .5f + ax * .5f, .5f + ay * .5f));
-        material.SetVector(WindowId, new Vector4(windowSize.x * 1000f, windowSize.y * 1000f, recess * 1000f, .55f));
+        material.SetVector(WindowId, new Vector4(windowSize.x * 1000f, windowSize.y * 1000f, recess * 1000f, 0f));
         if (placeholder != null && (placeholder.width != Dots.x || placeholder.height != Dots.y))
         {
             Destroy(placeholder);
             placeholder = null;
         }
-        ReleaseShown();
+        if (Mode == Content.Mask) material.SetTexture(ContentId, Source());
     }
 
-    /// <summary>The screen's picture (R = ink, one texel per dot); null shows the neutral test pattern.</summary>
-    public void SetContent(Texture texture)
+    /// <summary>The held phone under the interaction line's layer: the field (with <paramref name="tint"/>, the
+    /// matrix's off-dot tint too).</summary>
+    public void ShowField(bool tint)
     {
-        content = texture;
-        shownValid = false;
+        Mode = tint ? Content.FieldAndTint : Content.Field;
         if (material == null) return;
-        if (!UseResponse) material.SetTexture(ContentId, Source());
+        material.SetFloat(ModeId, (float)Mode);
+    }
+
+    /// <summary>The whole screen from a mask (0 off .. 1 on, one texel per dot, Unity's orientation; null = the test
+    /// pattern) and the strip's lit (R) and ghost (G), or none.</summary>
+    public void SetContent(Texture mask, Texture stripTexture = null)
+    {
+        content = mask;
+        strip = stripTexture;
+        Mode = Content.Mask;
+        if (material == null) return;
+        material.SetFloat(ModeId, (float)Mode);
+        material.SetTexture(ContentId, Source());
+        material.SetTexture(StripId, strip != null ? strip : Texture2D.blackTexture);
     }
 
     /// <summary>The battery's state as the screen shows it.</summary>
@@ -173,19 +190,31 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
     {
         if (power == State) return;
         State = power;
-        if (power == Power.Dead) { warnTime = -1f; warnFrames = -1; }
+        if (power == Power.Dead) { warnTime = -1f; warnFrames = -1; wakeTime = -1f; }
     }
 
-    /// <summary>The low-charge warning (the core's LowWarning): one flicker, or with <paramref name="steady"/> one smooth
-    /// dim (reduce flashing, the phone's steady-warning setting).</summary>
+    /// <summary>The raise's wake (the core's RaiseStarted): the backlight from 0, 50 % at 0.08 s, 100 % at 0.15 s.</summary>
+    public void Wake()
+    {
+        if (State == Power.Dead) return;
+        wakeTime = 0f;
+    }
+
+    /// <summary>The low-charge warning (the core's LowWarning): 35 % for two frames and 33 ms at the least, or with
+    /// <paramref name="steady"/> (WarningSteady) one smooth dim.</summary>
     public void Warn(bool steady)
     {
         if (State == Power.Dead) return;
-        if (steady || FrontRoomsSettings.ReduceFlashing) { warnTime = 0f; warnFrames = -1; }
+        if (steady) { warnTime = 0f; warnFrames = -1; }
         else { warnFrames = 0; warnTime = -1f; }
     }
 
-    bool UseResponse => Response && !ReduceEffects && ResponseMaterial() != null && SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.R8);
+    /// <summary>The look: 0 A (lit room) .. 1 B (dark room); between only during a REDUCE SCREEN EFFECTS crossfade.</summary>
+    public void SetLook(float mix)
+    {
+        Look = Mathf.Clamp01(mix);
+        if (material != null) material.SetFloat(LookId, Look);
+    }
 
     Texture Source()
     {
@@ -194,49 +223,45 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
         return placeholder;
     }
 
-    Material ResponseMaterial()
-    {
-        if (response != null) return response;
-        var shader = Shader.Find(ResponseShaderName);
-        if (shader == null) return null;
-        response = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
-        return response;
-    }
-
-    /// <summary>Called each frame by the presenter (or the charger) with whether the screen can be seen.</summary>
+    /// <summary>Called each frame by the presenter (or the charger).</summary>
     public void Tick(float dt, bool visible)
     {
         if (material == null) return;
         var dead = State == Power.Dead;
-        var target = dead ? 0f : (State == Power.Low ? LowLight : 1f);
-        backlight = dead ? 0f : Mathf.MoveTowards(backlight, target, dt / .3f);
-        var shownLight = backlight;
+        var light = 1f;
+        if (wakeTime >= 0f)
+        {
+            light = WakeCurve(wakeTime);
+            wakeTime += dt;
+            if (wakeTime > WakeFullSeconds) wakeTime = -1f;
+        }
         if (warnFrames >= 0)
         {
-            // two frames at 35 %, then back (a single flash, far under three a second)
-            if (warnFrames < 2) shownLight *= .35f;
-            warnFrames++;
-            if (warnFrames > 2) warnFrames = -1;
+            // 35 % for two frames and 33 ms at the least from its first frame, then back (a single flash, far under
+            // three a second): two frames alone are 17 ms at 120 fps and a few ms uncapped, too short to see
+            if (warnFrames == 0) warnAt = Time.unscaledTime;
+            if (warnFrames < 2 || Time.unscaledTime - warnAt < FlickerSeconds)
+            {
+                light *= .35f;
+                warnFrames++;
+            }
+            else warnFrames = -1;
         }
         else if (warnTime >= 0f)
         {
+            light *= SteadyCurve(warnTime);
             warnTime += dt;
-            shownLight *= SteadyCurve(warnTime);
             if (warnTime >= 1.2f) warnTime = -1f;
         }
-        var driveTarget = dead ? 0f : 1f;
-        drive = Mathf.Lerp(drive, driveTarget, 1f - Mathf.Exp(-dt / (dead ? .15f : .05f)));
-        if (Mathf.Abs(drive - driveTarget) < .002f) drive = driveTarget;
-        material.SetFloat(BacklightId, shownLight);
-        material.SetFloat(DriveId, drive);
-        material.SetFloat(ReduceId, ReduceEffects ? 1f : 0f);
-        if (!visible)
-        {
-            shownValid = false;
-            return;
-        }
-        if (UseResponse) StepResponse(dt);
-        else material.SetTexture(ContentId, Source());
+        ShownBacklight = dead ? 0f : light;
+        Push();
+    }
+
+    // Spec 8's wake: 0 to 50 % in 0.08 s, to 100 % at 0.15 s (straight segments: one rise).
+    static float WakeCurve(float t)
+    {
+        if (t < WakeHalfSeconds) return Mathf.Lerp(0f, .5f, t / WakeHalfSeconds);
+        return Mathf.Lerp(.5f, 1f, Mathf.Clamp01((t - WakeHalfSeconds) / (WakeFullSeconds - WakeHalfSeconds)));
     }
 
     // The steady warning: 0.3 s down to 60 %, held 0.6 s, 0.3 s back, eased.
@@ -249,62 +274,18 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
 
     static float Smooth(float k) => k * k * (3f - 2f * k);
 
-    void StepResponse(float dt)
-    {
-        if (shown == null)
-        {
-            shown = new RenderTexture[2];
-            for (var i = 0; i < 2; i++)
-            {
-                shown[i] = new RenderTexture(Dots.x, Dots.y, 0, RenderTextureFormat.R8, RenderTextureReadWrite.Linear)
-                {
-                    name = "FR Phone screen " + i,
-                    filterMode = FilterMode.Bilinear,
-                    wrapMode = TextureWrapMode.Clamp,
-                    useMipMap = false,
-                };
-                shown[i].Create();
-            }
-            shownValid = false;
-        }
-        var src = Source();
-        var on = shownValid ? 1f - Mathf.Exp(-dt / InkOnSeconds) : 1f;
-        var off = shownValid ? 1f - Mathf.Exp(-dt / InkOffSeconds) : 1f;
-        var next = 1 - current;
-        response.SetTexture(PrevId, shown[current]);
-        response.SetVector(RateId, new Vector4(on, off, 0f, 0f));
-        Graphics.Blit(src, shown[next], response, 0);
-        current = next;
-        shownValid = true;
-        material.SetTexture(ContentId, shown[current]);
-    }
-
     void Push()
     {
         if (material == null) return;
-        material.SetFloat(BacklightId, backlight);
-        material.SetFloat(DriveId, drive);
+        material.SetFloat(BacklightId, ShownBacklight);
+        material.SetFloat(DeadId, State == Power.Dead ? 1f : 0f);
+        material.SetFloat(LookId, Look);
         material.SetFloat(ReduceId, ReduceEffects ? 1f : 0f);
-    }
-
-    void ReleaseShown()
-    {
-        if (shown == null) return;
-        foreach (var rt in shown)
-            if (rt != null)
-            {
-                rt.Release();
-                Destroy(rt);
-            }
-        shown = null;
-        shownValid = false;
     }
 
     void OnDestroy()
     {
-        ReleaseShown();
         if (placeholder != null) Destroy(placeholder);
-        if (response != null) Destroy(response);
         if (material != null) Destroy(material);
     }
 
@@ -338,14 +319,14 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
         }
         // a diagonal through it
         for (var i = 0; i < h - 24; i++) Set(Mathf.RoundToInt(cx - r + i * (2f * r / (h - 24))), 18 + i, 1f);
-        var tex = new Texture2D(w, h, TextureFormat.R8, false, true)
+        var tex = new Texture2D(w, h, TextureFormat.R8, true, true)
         {
             name = "FR Phone test pattern",
-            filterMode = FilterMode.Bilinear,
+            filterMode = FilterMode.Point,
             wrapMode = TextureWrapMode.Clamp,
         };
         tex.SetPixelData(px, 0);
-        tex.Apply(false, true);
+        tex.Apply(true, true);
         return tex;
     }
 }

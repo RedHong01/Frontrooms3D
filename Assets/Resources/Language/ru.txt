@@ -527,10 +527,7 @@ DOCS	ДОКУМ.	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draf
 DOCUMENTS	ДОКУМЕНТЫ	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO PLAN STORED	НЕТ ПЛАНА В ПАМЯТИ	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 STAND STILL TO READ	ОСТАНОВИТЕСЬ, ЧТОБЫ ЧИТАТЬ	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-DOOR	ДВЕРЬ	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-KEY (door key)	КЛЮЧ	signed 叙事设计 97 §3.2; phone map stamp: a door key (the KEY row is a keyboard key), 97 §3; AI draft 2026-12-03
-NOTE	ЗАМЕТКА	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-LOW BATTERY	НИЗКИЙ ЗАРЯД	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+LOW BATTERY	МАЛО ЗАРЯДА	signed 叙事设计 97 §3.3 (status line: 11 columns or fewer); phone world text, 97 §3; AI draft 2026-12-03
 RECHARGE	ЗАРЯДИТЕ	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO SVC	НЕТ СЕТИ	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 PHONE	ТЕЛЕФОН	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
@@ -545,7 +542,7 @@ HALVERSON VISITOR · CHARGER	HALVERSON VISITOR · ЗАРЯДНОЕ УСТРОЙ�
 2 Red lamp: fast, to about three quarters. Green lamp: slow, to full.	2 Красная лампа: быстро, примерно до трёх четвертей. Зелёная лампа: медленно, до полного заряда.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
 2 It charges fast to about three quarters, then slowly to full.	2 Быстро заряжается примерно до трёх четвертей, затем медленно до полного заряда.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
 3 Lift the VISITOR out at any time. It cannot be used in the cradle.	3 VISITOR можно вынуть в любой момент. В подставке им пользоваться нельзя.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
-4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries.	4 В ТИХИХ МЕСТАХ: щелчок подставки и гудение зарядного устройства слышны примерно на 3 м (10 футов), сигнал низкого заряда — примерно на 6 м (20 футов). Остальные звуки VISITOR далеко не расходятся.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries.	4 В ТИХИХ МЕСТАХ: щелчок подставки и гудение зарядного устройства слышны примерно на 3 м (10 футов), сигнал низкого заряда — примерно на 6 м (20 футов). Остальные звуки VISITOR далеко не расходятся.	signed 叙事设计 97 §3.4; phone world text, the charger card, 97 §5; AI draft 2026-12-03, measures 2026-12-04
 LANDING	ЛЕСТНИЧНАЯ ПЛОЩАДКА	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
 OFFICE	КАБИНЕТ	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
 ROOM	КОМНАТА	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
@@ -572,4 +569,35 @@ EVACUATION PLAN · LEVEL B9	ПЛАН ЭВАКУАЦИИ · ЭТАЖ B9	TEXT pane
 LEVEL B9 · SHEET A-2 OF 4 · PRINTED 11/89	ЭТАЖ B9 · ЛИСТ A-2 ИЗ 4 · НАПЕЧАТАНО 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
 EVACUATION PLAN · LEVEL B10+	ПЛАН ЭВАКУАЦИИ · ЭТАЖ B10+	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
 LEVEL B10+ · SHEET A-2 OF 4 · PRINTED 11/89	ЭТАЖ B10+ · ЛИСТ A-2 ИЗ 4 · НАПЕЧАТАНО 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
-OPEN (document)	ОТКРЫТЬ	phone: open a document, if drawn as a word (the OPEN row is a door's verb), 97 §3, §3.2; AI draft 2026-12-03
+UNTITLED	БЕЗ НАЗВАНИЯ	signed 叙事设计 97 §3.3; phone: a document with no title; AI draft 2026-12-03
+NO NOTES	НЕТ ЗАМЕТОК	signed 叙事设计 97 §3.3; phone: the empty Notes list; AI draft 2026-12-03
+NO DOCUMENTS	НЕТ ДОКУМЕНТОВ	signed 叙事设计 97 §3.3; phone: the empty Documents list; AI draft 2026-12-03
+{0} NEW	НОВЫХ: {0}	signed 叙事设计 97 §3.3; phone: right of the Documents heading, the count of unread pages ({0} = the number); AI draft 2026-12-03
+PHONE TEXT SIZE	РАЗМЕР ТЕКСТА ТЕЛЕФОНА	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Makes the phone's screen and everything on it larger. Long pages scroll.	Увеличивает экран телефона и всё на нём. Длинные страницы прокручиваются.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Makes the phone's words larger. LARGE doubles the letters, so half as many lines fit. Long pages scroll.	Увеличивает текст на телефоне. КРУПНО удваивает буквы, и строк помещается вдвое меньше. Длинные страницы прокручиваются.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+LARGE	КРУПНО	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+DOUBLE	ВДВОЕ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+10 LINES	10 СТРОК	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+5 LINES	5 СТРОК	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+PHONE SCREEN	ЭКРАН ТЕЛЕФОНА	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+LIGHT	СВЕТЛЫЙ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+DARK	ТЁМНЫЙ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+AUTO turns the screen dark when the room's lamps are off. LIGHT or DARK keeps one look in every room.	АВТО делает экран тёмным, когда лампы в комнате выключены. СВЕТЛЫЙ или ТЁМНЫЙ сохраняет один вид в любой комнате.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BY LAMPS	ПО СВЕТУ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BRIGHT	ЯРКИЙ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BLACK	ЧЁРНЫЙ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+REDUCE SCREEN EFFECTS	МЕНЬШЕ ЭФФЕКТОВ ЭКРАНА	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Takes the glare off the phone's screen. The low-battery warning is one soft dim, the charging bar stands still and the screen fades between light and dark.	Убирает блики с экрана телефона. Предупреждение о разряде — одно плавное затемнение, шкала зарядки неподвижна, а смена светлого и тёмного вида идёт плавно.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+FULL LOOK	ПОЛНЫЙ ВИД	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+PLAIN	ПРОСТОЙ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+RAISE PHONE	ПОДЪЁМ ТЕЛЕФОНА	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE	ПЕРЕКЛЮЧ.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+STAYS UP	ОСТАЁТСЯ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+IF HELD	ПОКА ЖМЁТЕ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE: {0} raises the phone, {0} again lowers it. HOLD: it stays up only while you hold {0}.	ПЕРЕКЛЮЧ.: {0} поднимает телефон, ещё раз {0} опускает. ДЕРЖАТЬ: телефон поднят, только пока вы держите {0}.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE: tap the phone button to raise it, tap again to lower it. HOLD: it is up only while you hold the button.	ПЕРЕКЛЮЧ.: нажмите кнопку телефона, чтобы поднять, и ещё раз, чтобы опустить. ДЕРЖАТЬ: телефон поднят, только пока вы держите кнопку.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+PHONE MAP ARROW	СТРЕЛКА НА КАРТЕ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	Добавляет на карте телефона стрелку в вашей комнате, показывающую, куда вы смотрите. Это помощь; по умолчанию выключена.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+YOUR FACING	КУДА СМОТРИТЕ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Lamp strobes become soft dips, dead tubes stop blinking and the phone's low warning dims smoothly. It reduces flashing; some bright changes remain.	Стробоскоп ламп становится мягким затуханием, мёртвые лампы перестают мигать, а предупреждение телефона о разряде — плавным затемнением. Вспышек меньше, но часть резких перепадов яркости остаётся.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计

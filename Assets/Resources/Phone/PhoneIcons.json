@@ -1,0 +1,179 @@
+{
+ "note": "Rects [x, y, w, h] in px = dots, top-down, white ink on black. Drawn 1 dot = 1 dot (2 x 2 half-dots on CJK screens). Spec Documentation/research/info_type/PHONE_SCREEN_SPEC.md 6.1-6.5 (soft keys, floor triangles, bullet, unread, here) and 7.4 (marks with a 1-dot clear halo on the map; stamps knocked out of an inverse tile, 2 dots of tile round the stamp; the palette tiles 11 x 11).",
+ "icons": {
+  "k_map": [
+   0,
+   0,
+   7,
+   7
+  ],
+  "k_notes": [
+   8,
+   0,
+   7,
+   7
+  ],
+  "k_docs": [
+   16,
+   0,
+   7,
+   7
+  ],
+  "k_back": [
+   24,
+   0,
+   7,
+   7
+  ],
+  "tri_l": [
+   32,
+   0,
+   4,
+   7
+  ],
+  "tri_r": [
+   37,
+   0,
+   4,
+   7
+  ],
+  "m_locked": [
+   42,
+   0,
+   7,
+   7
+  ],
+  "m_exit": [
+   50,
+   0,
+   7,
+   7
+  ],
+  "m_stair": [
+   0,
+   8,
+   7,
+   7
+  ],
+  "m_station": [
+   8,
+   8,
+   7,
+   7
+  ],
+  "m_doc": [
+   16,
+   8,
+   7,
+   7
+  ],
+  "m_yah": [
+   24,
+   8,
+   5,
+   5
+  ],
+  "s_door": [
+   30,
+   8,
+   5,
+   7
+  ],
+  "s_key": [
+   36,
+   8,
+   7,
+   4
+  ],
+  "s_note": [
+   44,
+   8,
+   5,
+   7
+  ],
+  "s_q": [
+   50,
+   8,
+   5,
+   7
+  ],
+  "arrow_n": [
+   56,
+   8,
+   7,
+   7
+  ],
+  "arrow_ne": [
+   0,
+   16,
+   7,
+   7
+  ],
+  "zoom_minus": [
+   8,
+   16,
+   7,
+   7
+  ],
+  "zoom_plus": [
+   16,
+   16,
+   7,
+   7
+  ],
+  "unread": [
+   24,
+   16,
+   5,
+   5
+  ],
+  "bullet": [
+   30,
+   16,
+   2,
+   2
+  ],
+  "here": [
+   33,
+   16,
+   5,
+   5
+  ],
+  "arrow_e": [
+   39,
+   16,
+   7,
+   7
+  ],
+  "arrow_s": [
+   47,
+   16,
+   7,
+   7
+  ],
+  "arrow_w": [
+   55,
+   16,
+   7,
+   7
+  ],
+  "arrow_se": [
+   0,
+   24,
+   7,
+   7
+  ],
+  "arrow_sw": [
+   8,
+   24,
+   7,
+   7
+  ],
+  "arrow_nw": [
+   16,
+   24,
+   7,
+   7
+  ]
+ }
+}

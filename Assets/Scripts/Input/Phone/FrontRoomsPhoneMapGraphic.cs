@@ -11,6 +11,10 @@ using UnityEngine.UI;
 /// Placeholder graphics until 平面视觉 · 信息设计 sets the map language.
 /// </summary>
 [AddComponentMenu("")]
+// uGUI's Graphic no longer requires a CanvasRenderer (Image, RawImage and Text each ask for one themselves). Without it the
+// editor hands back a missing-component stand-in and the map threw MissingComponentException every frame, drawing nothing
+// (游戏视觉's harness, 12-04 02:29). A player adds the renderer lazily, so this only showed in the editor.
+[RequireComponent(typeof(CanvasRenderer))]
 public sealed class FrontRoomsPhoneMapGraphic : MaskableGraphic
 {
     internal FrontRoomsPhoneFloorRecord Floor;

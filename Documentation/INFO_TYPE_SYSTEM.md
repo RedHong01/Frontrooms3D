@@ -209,20 +209,41 @@ Rules:
 
 ## 5. Phone screen (decided 2026-12-03; reference renderer only, not in Unity yet)
 
-Full spec: `research/info_type/PHONE_SCREEN_SPEC.md`. It covers the grid, layers, type, every screen in dots, the map language, states and timings, settings and assets. Checks: VL513 (looks), VL514 (every state in A and B), VL515 (views, 200 %, zh-Hans).
+Full spec: `research/info_type/PHONE_SCREEN_SPEC.md`. It covers the grid, layers, type, every screen in dots, the map language, states and timings, settings and assets. Checks: VL513 (looks), VL514 (every state in A and B), VL515 (views, 100 % and 200 %, zh-Hans), VL516 (type sheet), VL517 (ten languages), VL518 (double type, ten languages), VL519 (the faces hold every character the phone can show), VL520 (the map keys on touch), VL521 (the docked bars; long Latin runs in CJK text), VL522 (the strip as the held phone's shader samples it), VL523 (a cell's mark under a room's row; the Notes toast), VL524 (the reference in the game's order: window ends, a room's stamps; VL523 counted again).
 
 - **Medium.** The handset's own backlit dot-matrix LCD, under a 1990 annunciator strip. The strip holds 8 battery bars, a 7-segment MM-DD-YY date and the NO SVC legend.
-- **Two looks (Red 12-03).** A, dark dots `#0B2428` on the blue-green EL field `#7ECEBE` (8.83 : 1), in a lit room. B, lit dots `#70E2CA` on `#06100F` (12.3 : 1), when the room's lamps are off.
+- **Two looks (Red 12-03).** A, dark dots `#0B2428` on the blue-green EL field `#7ECEBE` (8.83 : 1), in a lit room. B, lit dots `#70E2CA` on `#06100F` (12.3 : 1; 11.1 : 1 against its off-dots, 6 % toward the dots), when the room's lamps are off (`FrontRoomsPhone.RoomDark`).
   - B follows the lamps' modes (Dead/Off), never their levels, so it cannot show the Relay (rule 11).
   - The colours mean only the phone.
-- **Face.** VISITOR, this line's dot face from the terminal's C20 hand: 226 glyphs, Latin and Cyrillic.
+- **Face.** VISITOR, this line's dot face from the terminal's C20 hand: 234 glyphs, Latin and Cyrillic, every character the phone can show in the six Latin and Cyrillic languages (spec §5.5).
   - Cell 6 × 12; body 9 dots (cap 7 + descender 2); line pitch 14 (1.56 × the body).
-  - One dot = PHONE TEXT SIZE × 18 px at 1080p / 9 (P 2 at 100 %); on handhelds 0.18 in / 9.
-- **CJK.** Double-density half-dots with 16-dot bitmap faces: Unifont 17 (zh), Shinonome 16 (ja), neodgm (ko).
+  - One grid on every platform: 144 × 192 dots (0.2917 mm a dot on 游戏视觉's 42 × 56 mm panel).
+  - One dot = PHONE TEXT SIZE × 18 px at 1080p / 9 (P 2 at 100 %, P 4 at 200 %); on handhelds 0.18 in / 9, capped by the height the panel may take (about 0.10 in on an iPhone in landscape).
+  - Double type (交互设计's option C, not decided; spec §3.4, §9): past that cap the letters double, 12 × 24 cells, 0.20 in on an iPhone, 11 columns and 5 lines. Checked in ten languages; long words break at soft hyphens.
+- **CJK.** Double-density half-dots with each language's own period 16-dot bitmap face: Unifont 17 (zh-Hans, zh-Hant), Shinonome 16 (ja), Neodgm (ko).
+- **Character set (12-04).** Each face is baked from everything the phone can show: the language tables, the terminals' OFFICE MEMO sets it files as documents, and the drill's day and month names. A changed source needs a rebake, or its new characters draw as `?`.
+- **Map keys on touch (12-04).** The four stamps and zoom − + take one 24-dot column each, so a key is about 40 pt wide on an iPhone; desktop and pad keep the 13-dot pitch (spec §6.2, VL520).
+- **The strip on the held phone (12-04).** It is composed at 12 px a dot and drawn at 1.3 to 5.3, so the shader takes each pixel as a 4 × 4 box of taps: one tex2D leaves the date soft at 720p and 1080p (spec §10.2, VL522).
+- **A room's row gives way (12-04).** A tried lock or the plan's stair stays on its cell and shows whole: where a room's row would cover it, the row moves by half cells inside its room (spec §7.4, VL523).
+- **The toast covers what USE acted on (12-04).** In Notes as in Documents, STAND STILL TO READ covers the item acted on and grows over whole lines and whole items, so none is left cut (spec §6.6, VL523).
+- **Long words in double type (12-04).** Red picked C for an iPhone past the fit. A word longer than its line breaks at the marks of 叙事设计's phone-only list (`Assets/Resources/Phone/PhoneHyphens.txt`, 97 §3.5), never at marks in the tables: the TEXT panel and the terminal would draw them. Checked against every string the phone shows: no forced break in ten languages (spec §3.4).
+- **The reference draws in the game's order (12-04).** Where a window meets another edge the ink wins, so a wall closes the window's end. A room's stamps stand in the palette's order, door, key, note, ?, and the rooms with stamps line up south to north, then west to east (spec §7.2, §7.4, VL524).
+- **Ten languages.** The phone's words come from the game's language tables (叙事设计's signed phone words, 97 §3). Soft keys fall back to words alone; the NO SVC legend is narrowed or stacked per market.
+- **Assets.** Packaged for 交互设计 to land in `Assets/Resources/Phone/` (`W/apply/phone_screen_assets.sh`): the face, the four CJK faces, the icons, the strip's parts and legends, and `Phone.json` with the numbers. 游戏视觉's `FrontRooms/PhoneDots` shades the dot mask (spec §10).
 - **Rules shared with the rest of the Info system.** Labels in caps; running text in sentence case. A `·` separator never starts a line. Header fields hang their values. One colour, one meaning.
 
 ## 6. Log
 
+- 2026-12-04 14:44: §5 Red's C for A77 recorded; the soft hyphens live in 叙事设计's phone-only list (`PhoneHyphens.txt`, 交互设计's 14:35 choice, agreed here), which the reference applies before `split_long`; checked against every string the phone shows, and VL518 unchanged pixel for pixel (spec §0, §3.4).
+- 2026-12-04 13:17: §5 the rooms with stamps in the game's order too, south to north, then west to east (spec §7.4, §0; 交互设计's 13:13).
+- 2026-12-04 11:42: §5 交互设计's port of VL523 taken: the reference now draws window ends and a room's stamps in the game's order, and VL523's counts equal the port's (VL524, spec §0).
+- 2026-12-04 09:30: §5 交互设计's two choices answered: a room's row gives way to what stands on a cell, and the toast covers the item USE acted on, over whole lines and whole items (VL523, spec §0).
+- 2026-12-04 06:31: §5 the strip on the held phone: a 4 × 4 box asked of 游戏视觉 for PhoneDots instead of one tex2D (VL522), on their 05:48 correction; the reference's strip layout no longer moves with P (spec §0, §10).
+- 2026-12-04 06:11: §5 交互设计's review answered: the map keys on touch at a 24-dot pitch (VL520), the docked bars clear of the outline and long Latin runs in CJK text (VL521), a CJK dot floor on desktop, key hints off the glass (spec §0).
+- 2026-12-04 04:42: §5 the faces rebaked with every character the phone can show (VL519, spec §5.5), on 交互设计's 04:20 ask; the package is regenerated.
+- 2026-12-04 00:5x: §5 double type for PHONE TEXT SIZE past the fit (VL518); the decision is 系统设计's (spec §9).
+- 2026-12-03 23:4x: §5 assets packaged for 交互设计 (`phone_screen_assets`), B's off-dots toward the dots, the face complete over the tables, ja really in Shinonome (a reader fix).
+- 2026-12-03 23:1x: §5 one fixed grid (144 × 192), each CJK language its own face, ten languages (VL516, VL517).
 - 2026-12-03: §5 phone screen added (`research/info_type/PHONE_SCREEN_SPEC.md`, VL513–VL515); Log renumbered to §6.
 - 2026-11-04: §4 waiting station print: the NO SMOKING plate and the four magazine covers, ten languages each (VL501, VL502).
 - 2026-11-03: §4 world text (zh-Hans signs, VL494).

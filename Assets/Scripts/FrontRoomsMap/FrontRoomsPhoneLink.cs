@@ -37,6 +37,9 @@ public static class FrontRoomsPhoneLink
         float Lift { get; }
         /// <summary>Where the raised phone's whole body draws at Lift 1: screen pixels, bottom-left origin.</summary>
         Rect BodyRect { get; }
+        /// <summary>The raise input's names for a prompt that names it (CONTRACT: the key, TAB; the pad's button, RB).</summary>
+        string KeyName { get; }
+        string PadName { get; }
         void GiveCharger();
         void Dock(Vector3 point, Vector3 normal);
         void Grab();
@@ -48,6 +51,8 @@ public static class FrontRoomsPhoneLink
         void PlayEvent(PhoneEvent e, float seconds, string text);
         /// <summary>The room the phone is in is dark (信息设计's look B) or lit (look A): see <see cref="SetRoomDark"/>.</summary>
         void SetRoomDark(bool dark);
+        /// <summary>PH3: the phone rises on the Map at <paramref name="floor"/> (see <see cref="RaiseOnMap"/>).</summary>
+        void RaiseOnMap(int floor);
     }
 
     /// <summary>The phone: set by the binding before the first scene loads; <see cref="Present"/> says whether it runs now.</summary>
@@ -67,6 +72,9 @@ public static class FrontRoomsPhoneLink
     public static Vector3 DockNormal => Present ? Phone.DockNormal : Vector3.forward;
     public static float Lift => Present ? Mathf.Clamp01(Phone.Lift) : 0f;
     public static Rect BodyRect => Present ? Phone.BodyRect : default(Rect);
+    /// <summary>The raise input as the phone names it, the key (TAB) and the pad's button (RB, by pad family); null with no phone.</summary>
+    public static string KeyName => Present ? Phone.KeyName : null;
+    public static string PadName => Present ? Phone.PadName : null;
 
     // ---------- Numbers (A70, A75; spec sec. 9 and 12; 10_spec.md sec. 10) ----------
 
@@ -91,10 +99,12 @@ public static class FrontRoomsPhoneLink
     public const float DockRayOff = .35f;
 
     /// <summary>
-    /// PH6 (教程设计's proposal, 40_phone_teaching.md; 叙事设计 signed the words): an outlet aimed without the charging set says
-    /// NO CHARGER. Off until 系统设计 rules on its grammar row; the code is in (FrontRoomsMapWorld.Phone.cs).
+    /// PH6 (教程设计's 40_phone_teaching.md sec. 5; 叙事设计 signed the words, 97 sec. 3.2): an outlet aimed without the charging set
+    /// says NO CHARGER, from the same aim as CHARGE PHONE: the dot and the words, no glyph and no touch USE; E does nothing and
+    /// posts no noise (FrontRoomsMapWorld.Phone.cs). On since 系统设计 ruled its grammar row (12-04,
+    /// research/computer_ui/30_crosshair_grammar.md sec. 2); false brings back the outlet that says nothing.
     /// </summary>
-    public static bool NoChargerRefusal = false;
+    public static bool NoChargerRefusal = true;
 
     /// <summary>
     /// A67: whether a full-screen document may open now (the game sets it every frame: a map run in play, no shot or climb, the
@@ -204,6 +214,16 @@ public static class FrontRoomsPhoneLink
     public static void SetRoomDark(bool dark)
     {
         if (Present) Phone.SetRoomDark(dark);
+    }
+
+    /// <summary>
+    /// PH3 (教程设计's research/tutorial/40_phone_teaching.md beat 1.2; CONTRACT sec. 4): the phone's input in a stored plan's
+    /// close-up. The game ends the close-up, then calls this: the phone rises (out of the cradle when docked) on the Map at
+    /// <paramref name="floor"/>, and a HOLD phone stays up until the input's next press (FrontRooms3DGame.Phone.cs).
+    /// </summary>
+    public static void RaiseOnMap(int floor)
+    {
+        if (Present) Phone.RaiseOnMap(floor);
     }
 
     // ---------- The phone's events (raised by the binding from FrontRoomsPhone's own, CONTRACT sec. 3) ----------

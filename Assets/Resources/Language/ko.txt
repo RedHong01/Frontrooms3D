@@ -527,9 +527,6 @@ DOCS	문서	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 202
 DOCUMENTS	문서	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO PLAN STORED	저장된 도면 없음	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 STAND STILL TO READ	멈춰 서야 읽을 수 있음	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-DOOR	문	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-KEY (door key)	열쇠	signed 叙事设计 97 §3.2; phone map stamp: a door key (the KEY row is a keyboard key), 97 §3; AI draft 2026-12-03
-NOTE	메모	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 LOW BATTERY	배터리 부족	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 RECHARGE	충전 필요	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO SVC	통화권 이탈	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
@@ -545,7 +542,7 @@ HALVERSON VISITOR · CHARGER	HALVERSON VISITOR · 충전기	signed 叙事设计 
 2 Red lamp: fast, to about three quarters. Green lamp: slow, to full.	2 빨간 램프: 약 4분의 3까지 급속 충전. 초록 램프: 완충까지 천천히 충전.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
 2 It charges fast to about three quarters, then slowly to full.	2 약 4분의 3까지는 빠르게, 그다음은 천천히 완충됩니다.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
 3 Lift the VISITOR out at any time. It cannot be used in the cradle.	3 VISITOR는 언제든지 꺼낼 수 있습니다. 거치대에 둔 채로는 사용할 수 없습니다.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
-4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries.	4 조용한 곳에서: 거치대의 딸깍 소리와 충전기의 웅웅거림은 약 3 m(10피트), 배터리 부족 알림음은 약 6 m(20피트)까지 들립니다. VISITOR의 다른 소리는 멀리 퍼지지 않습니다.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries.	4 조용한 곳에서: 거치대의 딸깍 소리와 충전기의 웅웅거림은 약 3m(10피트), 배터리 부족 알림음은 약 6m(20피트)까지 들립니다. VISITOR의 다른 소리는 멀리 퍼지지 않습니다.	signed 叙事设计 97 §3.4; phone world text, the charger card, 97 §5; AI draft 2026-12-03, measures 2026-12-04
 LANDING	층계참	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
 OFFICE	사무실	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
 ROOM	방	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
@@ -572,4 +569,35 @@ EVACUATION PLAN · LEVEL B9	대피도 · B9층	TEXT panel, landing sheet title; 
 LEVEL B9 · SHEET A-2 OF 4 · PRINTED 11/89	B9층 · 도면 A-2 (총 4장) · 인쇄 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
 EVACUATION PLAN · LEVEL B10+	대피도 · B10+층	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
 LEVEL B10+ · SHEET A-2 OF 4 · PRINTED 11/89	B10+층 · 도면 A-2 (총 4장) · 인쇄 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
-OPEN (document)	열기	phone: open a document, if drawn as a word (the OPEN row is a door's verb), 97 §3, §3.2; AI draft 2026-12-03
+UNTITLED	제목 없음	signed 叙事设计 97 §3.3; phone: a document with no title; AI draft 2026-12-03
+NO NOTES	메모 없음	signed 叙事设计 97 §3.3; phone: the empty Notes list; AI draft 2026-12-03
+NO DOCUMENTS	문서 없음	signed 叙事设计 97 §3.3; phone: the empty Documents list; AI draft 2026-12-03
+{0} NEW	새 문서 {0}	signed 叙事设计 97 §3.3; phone: right of the Documents heading, the count of unread pages ({0} = the number); AI draft 2026-12-03
+PHONE TEXT SIZE	전화기 글자 크기	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Makes the phone's screen and everything on it larger. Long pages scroll.	전화기 화면과 그 안의 모든 것을 크게 합니다. 긴 화면은 스크롤합니다.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Makes the phone's words larger. LARGE doubles the letters, so half as many lines fit. Long pages scroll.	전화기 글자를 크게 합니다. ‘크게’는 글자를 두 배로 키워, 보이는 줄 수가 절반이 됩니다. 긴 화면은 스크롤합니다.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+LARGE	크게	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+DOUBLE	2배	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+10 LINES	10줄	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+5 LINES	5줄	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+PHONE SCREEN	전화기 화면	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+LIGHT	밝게	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+DARK	어둡게	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+AUTO turns the screen dark when the room's lamps are off. LIGHT or DARK keeps one look in every room.	‘자동’은 방의 조명이 꺼지면 화면을 어둡게 합니다. ‘밝게’나 ‘어둡게’는 모든 방에서 같은 화면을 유지합니다.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BY LAMPS	조명 따름	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BRIGHT	환함	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BLACK	검은 바탕	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+REDUCE SCREEN EFFECTS	화면 효과 줄이기	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Takes the glare off the phone's screen. The low-battery warning is one soft dim, the charging bar stands still and the screen fades between light and dark.	전화기 화면의 반사를 없앱니다. 배터리 부족 경고는 부드럽게 한 번 어두워지고, 충전 막대는 멈춰 있으며, 밝기 전환은 서서히 바뀝니다.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+FULL LOOK	전체 효과	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+PLAIN	단순	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+RAISE PHONE	전화기 들기	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE	전환	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+STAYS UP	계속 듦	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+IF HELD	누를 때만	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE: {0} raises the phone, {0} again lowers it. HOLD: it stays up only while you hold {0}.	‘전환’: {0}(으)로 전화기를 들고, {0}(으)로 다시 내립니다. ‘길게 누르기’: {0} 입력을 누르는 동안에만 듭니다.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE: tap the phone button to raise it, tap again to lower it. HOLD: it is up only while you hold the button.	‘전환’: 전화기 버튼을 눌러 들고, 다시 눌러 내립니다. ‘길게 누르기’: 버튼을 누르는 동안에만 듭니다.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+PHONE MAP ARROW	전화기 지도 화살표	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	전화기 지도의 현재 방에 바라보는 방향 화살표를 표시합니다. 보조 기능이며 기본값은 꺼짐입니다.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+YOUR FACING	바라보는 방향	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Lamp strobes become soft dips, dead tubes stop blinking and the phone's low warning dims smoothly. It reduces flashing; some bright changes remain.	램프 점멸이 부드러운 밝기 변화로 바뀌고, 죽은 형광등은 깜박이지 않으며, 전화기의 배터리 경고는 부드럽게 어두워집니다. 깜박임이 줄지만 일부 밝기 변화는 남습니다.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计

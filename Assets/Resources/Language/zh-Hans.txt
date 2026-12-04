@@ -527,9 +527,6 @@ DOCS	文件	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 202
 DOCUMENTS	文件	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO PLAN STORED	未存平面图	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 STAND STILL TO READ	停步才能阅读	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-DOOR	门	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-KEY (door key)	钥匙	signed 叙事设计 97 §3.2; phone map stamp: a door key (the KEY row is a keyboard key), 97 §3; AI draft 2026-12-03
-NOTE	注	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 LOW BATTERY	电量低	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 RECHARGE	请充电	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO SVC	无服务	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
@@ -545,7 +542,7 @@ HALVERSON VISITOR · CHARGER	HALVERSON VISITOR · 充电器	signed 叙事设计 
 2 Red lamp: fast, to about three quarters. Green lamp: slow, to full.	2 红灯：快充到约四分之三。绿灯：慢充到满。	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
 2 It charges fast to about three quarters, then slowly to full.	2 先快充到约四分之三，再慢充到满。	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
 3 Lift the VISITOR out at any time. It cannot be used in the cradle.	3 随时可以取出 VISITOR。放在充电座上时无法使用。	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
-4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries.	4 在安静的地方：充电座的咔哒声和充电器的嗡嗡声约传 3 米（10 英尺），低电量提示音约传 6 米（20 英尺）。VISITOR 的其他声音都传不开。	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries.	4 在安静的地方：充电座的咔哒声和充电器的嗡嗡声约传 3m（10ft），低电量提示音约传 6m（20ft）。VISITOR 的其他声音都传不开。	signed 叙事设计 97 §3.4; phone world text, the charger card, 97 §5; AI draft 2026-12-03, measures 2026-12-04
 LANDING	楼梯平台	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
 OFFICE	办公室	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
 ROOM	房间	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
@@ -572,4 +569,35 @@ EVACUATION PLAN · LEVEL B9	疏散平面图 · 第 B9 层	TEXT panel, landing sh
 LEVEL B9 · SHEET A-2 OF 4 · PRINTED 11/89	第 B9 层 · 图纸 A-2，共 4 张 · 印于 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
 EVACUATION PLAN · LEVEL B10+	疏散平面图 · 第 B10+ 层	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
 LEVEL B10+ · SHEET A-2 OF 4 · PRINTED 11/89	第 B10+ 层 · 图纸 A-2，共 4 张 · 印于 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
-OPEN (document)	打开	phone: open a document, if drawn as a word (the OPEN row is a door's verb), 97 §3, §3.2; AI draft 2026-12-03
+UNTITLED	无标题	signed 叙事设计 97 §3.3; phone: a document with no title; AI draft 2026-12-03
+NO NOTES	无笔记	signed 叙事设计 97 §3.3; phone: the empty Notes list; AI draft 2026-12-03
+NO DOCUMENTS	无文件	signed 叙事设计 97 §3.3; phone: the empty Documents list; AI draft 2026-12-03
+{0} NEW	未读 {0}	signed 叙事设计 97 §3.3; phone: right of the Documents heading, the count of unread pages ({0} = the number); AI draft 2026-12-03
+PHONE TEXT SIZE	手机文字大小	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Makes the phone's screen and everything on it larger. Long pages scroll.	放大手机屏幕和屏幕上的一切。较长的页面可以滚动。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Makes the phone's words larger. LARGE doubles the letters, so half as many lines fit. Long pages scroll.	放大手机上的文字。“大”会把字放大一倍，能显示的行数减半。较长的页面可以滚动。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+LARGE	大	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+DOUBLE	两倍	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+10 LINES	10 行	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+5 LINES	5 行	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+PHONE SCREEN	手机屏幕	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+LIGHT	浅色	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+DARK	深色	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+AUTO turns the screen dark when the room's lamps are off. LIGHT or DARK keeps one look in every room.	“自动”会在房间灯灭时把屏幕换成深色。选“浅色”或“深色”，则每个房间都保持同一种显示。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BY LAMPS	随灯光	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BRIGHT	明亮	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BLACK	黑底	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+REDUCE SCREEN EFFECTS	减少屏幕效果	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Takes the glare off the phone's screen. The low-battery warning is one soft dim, the charging bar stands still and the screen fades between light and dark.	去掉手机屏幕的反光。低电量警告改为一次柔和的变暗，充电条静止不动，深浅切换改为渐变。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+FULL LOOK	完整效果	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+PLAIN	简洁	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+RAISE PHONE	举起手机	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE	切换	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+STAYS UP	保持举起	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+IF HELD	按住时	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE: {0} raises the phone, {0} again lowers it. HOLD: it stays up only while you hold {0}.	“切换”：按 {0} 举起手机，再按 {0} 放下。“按住”：只在按住 {0} 时举着。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE: tap the phone button to raise it, tap again to lower it. HOLD: it is up only while you hold the button.	“切换”：点一下手机按钮举起，再点一下放下。“按住”：只在按住按钮时举着。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+PHONE MAP ARROW	手机地图箭头	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	在手机地图上你所在的房间里加一个箭头，显示你面朝的方向。这是辅助选项，默认关闭。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+YOUR FACING	你的朝向	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Lamp strobes become soft dips, dead tubes stop blinking and the phone's low warning dims smoothly. It reduces flashing; some bright changes remain.	灯管频闪变成柔和的明暗变化，坏灯管不再闪烁，手机的低电量警告改为平缓变暗。闪烁会减少，但部分亮度变化仍然存在。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计

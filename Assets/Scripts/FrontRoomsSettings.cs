@@ -24,6 +24,11 @@ public static class FrontRoomsSettings
     const string TouchHapticsKey = "FrontRooms.Touch.Haptics";
     const string TouchHapticsControlsKey = "FrontRooms.Touch.HapticsControls";
     const string TouchGyroKey = "FrontRooms.Touch.Gyro";
+    const string PhoneTextKey = "FrontRooms.Phone.TextPercent";
+    const string PhoneScreenKey = "FrontRooms.Phone.Screen";
+    const string PhoneReduceKey = "FrontRooms.Phone.ReduceEffects";
+    const string PhoneHoldKey = "FrontRooms.Phone.HoldToRaise";
+    const string PhoneArrowKey = "FrontRooms.Phone.MapArrow";
 
     /// <summary>Camera motion in shots and shakes: 0 (off: takeovers play in place, look stays free), 50 or 100.</summary>
     public static int CameraMotionPercent { get; private set; } = 100;
@@ -52,6 +57,23 @@ public static class FrontRoomsSettings
     /// <summary>0 off, 1 while a look/use finger is down, 2 always.</summary>
     public static int TouchGyroMode { get; private set; }
 
+    // The in-game phone's settings (research/interaction/settings/IA.md section 8), pushed to the phone at load and after
+    // every change (PushPhone).
+    /// <summary>PHONE TEXT SIZE, 100..200: the phone draws a value at or above FrontRoomsPhoneView.DoubleTypeStep in double
+    /// type, so LARGE is stored as 200 and stays LARGE on any screen and in any language.</summary>
+    public static int PhoneTextPercent { get; private set; } = 100;
+    /// <summary>What PHONE TEXT SIZE reads until the player changes it: 100, or LARGE (200) on an iPhone or iPad whose system
+    /// text size is above its default, as CAMERA MOTION follows Reduce Motion.</summary>
+    public static int PhoneTextDefault { get; private set; } = 100;
+    public static FrontRoomsPhoneScreenLook PhoneScreen { get; private set; } = FrontRoomsPhoneScreenLook.Auto;
+    public static bool PhoneReduceEffects { get; private set; }
+    /// <summary>RAISE PHONE: HOLD (up only while the input is held) instead of TOGGLE.</summary>
+    public static bool PhoneHoldToRaise { get; private set; }
+    /// <summary>PHONE MAP ARROW, an assist: off by default.</summary>
+    public static bool PhoneMapArrow { get; private set; }
+    /// <summary>The phone's low warning as one steady dim: REDUCE FLASHING or REDUCE SCREEN EFFECTS.</summary>
+    public static bool PhoneSteadyWarning => ReduceFlashing || PhoneReduceEffects;
+
     /// <summary>Raised after any setting changes.</summary>
     public static event Action Changed;
 
@@ -76,6 +98,13 @@ public static class FrontRoomsSettings
         TouchGyroMode = Mathf.Clamp(PlayerPrefs.GetInt(TouchGyroKey, 0), 0, 2);
         FrontRoomsMobileHaptics.GameplayEnabled = TouchHaptics;
         FrontRoomsMobileHaptics.ControlsEnabled = TouchHapticsControls;
+        PhoneTextDefault = FrontRoomsHandheld.Active && SystemTextScale() > 1.001f ? 200 : 100;
+        PhoneTextPercent = Mathf.Clamp(PlayerPrefs.GetInt(PhoneTextKey, PhoneTextDefault), 100, 200);
+        PhoneScreen = (FrontRoomsPhoneScreenLook)Mathf.Clamp(PlayerPrefs.GetInt(PhoneScreenKey, 0), 0, 2);
+        PhoneReduceEffects = PlayerPrefs.GetInt(PhoneReduceKey, 0) != 0;
+        PhoneHoldToRaise = PlayerPrefs.GetInt(PhoneHoldKey, 0) != 0;
+        PhoneMapArrow = PlayerPrefs.GetInt(PhoneArrowKey, 0) != 0;
+        PushPhone();
     }
 
     /// <summary>The next camera motion step (off, 50 %, 100 %): −1 / +1 stop at the ends, 2 cycles (100 % → off).</summary>
@@ -100,6 +129,11 @@ public static class FrontRoomsSettings
     public static void SetTapToBreak(bool on) { TapToBreak = on; Save(TapToBreakKey, on ? 1 : 0); }
     public static void SetCaptions(bool on) { Captions = on; Save(CaptionsKey, on ? 1 : 0); }
     public static void SetRelayReadout(bool on) { RelayReadout = on; Save(RelayReadoutKey, on ? 1 : 0); }
+    public static void SetPhoneTextPercent(int percent) { PhoneTextPercent = Mathf.Clamp(percent, 100, 200); Save(PhoneTextKey, PhoneTextPercent); }
+    public static void SetPhoneScreen(FrontRoomsPhoneScreenLook look) { PhoneScreen = (FrontRoomsPhoneScreenLook)Mathf.Clamp((int)look, 0, 2); Save(PhoneScreenKey, (int)PhoneScreen); }
+    public static void SetPhoneReduceEffects(bool on) { PhoneReduceEffects = on; Save(PhoneReduceKey, on ? 1 : 0); }
+    public static void SetPhoneHoldToRaise(bool on) { PhoneHoldToRaise = on; Save(PhoneHoldKey, on ? 1 : 0); }
+    public static void SetPhoneMapArrow(bool on) { PhoneMapArrow = on; Save(PhoneArrowKey, on ? 1 : 0); }
 
     public static void StepTouchControlsScale(int direction)
     {
@@ -178,6 +212,23 @@ public static class FrontRoomsSettings
     {
         PlayerPrefs.SetInt(key, value);
         PlayerPrefs.Save();
+        PushPhone();
         Changed?.Invoke();
     }
+
+    // The phone only reads what it is pushed (research/interaction/phone/CONTRACT.md section 4); the size argument retired
+    // with the fixed dot grid. Both calls do nothing when nothing changed.
+    static void PushPhone()
+    {
+        FrontRoomsPhoneSettings.Set(PhoneTextPercent, 100, PhoneReduceEffects, PhoneSteadyWarning, PhoneHoldToRaise, PhoneMapArrow);
+        FrontRoomsPhoneSettings.SetScreen(PhoneScreen);
+    }
+
+    // The system's text size on iPhone and iPad (Dynamic Type) against its default, a 17 pt body; read at launch. 1 elsewhere.
+#if UNITY_IOS && !UNITY_EDITOR
+    [System.Runtime.InteropServices.DllImport("__Internal")] static extern float FrontRoomsPreferredBodyPointSize();
+    static float SystemTextScale() => FrontRoomsPreferredBodyPointSize() / 17f;
+#else
+    static float SystemTextScale() => 1f;
+#endif
 }

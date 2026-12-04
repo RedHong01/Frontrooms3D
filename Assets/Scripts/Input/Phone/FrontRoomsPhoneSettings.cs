@@ -1,21 +1,30 @@
 using System;
 using UnityEngine;
 
+/// <summary>PHONE SCREEN (设置菜单 IA section 8.2, 12-04 00:27): AUTO follows the room (look B when its lamps are off),
+/// LIGHT keeps look A and DARK look B in every room, the docked screen too (PHONE_SCREEN_SPEC.md section 2.2).</summary>
+public enum FrontRoomsPhoneScreenLook { Auto, Light, Dark }
+
 /// <summary>
 /// The player phone's settings (system spec player_phone.md section 11; 交互设计's CONTRACT.md section 4, 2026-12-03).
-/// 设置菜单与画质预设's FrontRoomsSettings owns the values and PlayerPrefs and pushes them here with <see cref="Set"/> at load
-/// and on every change; the phone only reads them. Until that line wires its rows, the defaults hold (100 %, 100 %, effects
-/// on, flicker warning, TOGGLE, no facing arrow). REDUCE FLASHING (FrontRoomsSettings.ReduceFlashing) also gives the steady
-/// warning and takes the flicker away, as the spec's P2 and P4 ask, and stills the docked screen's charging chase; the
-/// scanlines and glare are REDUCE SCREEN EFFECTS' alone (IA section 8.2; review 12-03).
+/// 设置菜单与画质预设's FrontRoomsSettings owns the values and PlayerPrefs and pushes them here with <see cref="Set"/> and
+/// <see cref="SetScreen"/> at load and on every change; the phone only reads them. Until that line wires its rows, the
+/// defaults hold (100 %, effects on, flicker warning, TOGGLE, no facing arrow, AUTO). On the fixed dot grid (12-04,
+/// PHONE_SCREEN_SPEC.md sections 3 and 9) REDUCE SCREEN EFFECTS gives the steady low warning, the docked charging bar as a
+/// still outline and the A/B swap as a crossfade; REDUCE FLASHING (FrontRoomsSettings.ReduceFlashing) also gives the
+/// steady warning and stills the docked bar (IA section 8.2).
 /// </summary>
 public static class FrontRoomsPhoneSettings
 {
-    /// <summary>PHONE TEXT SIZE, 100..200 %: 100 % is the XAG 101 body height on the player's screen.</summary>
+    /// <summary>PHONE TEXT SIZE, 100..200 %: scales the screen's dot; the layout is the same 144 x 192 dots at every step.
+    /// 100 % is the XAG 101 body height on a desktop's view; on an iPhone or iPad the dot stops where the glass fills the
+    /// height it may take (spec section 3.2), so the steps past that draw the same (FrontRoomsPhoneView's steps query).</summary>
     public static int TextPercent { get; private set; } = 100;
-    /// <summary>PHONE SIZE, 80..130 %: the raised phone's height; text size is separate.</summary>
+    /// <summary>PHONE SIZE, 80..130 %: retired with the fixed grid (spec section 3.3: it merges into PHONE TEXT SIZE). The
+    /// value is kept so a stored one does no harm; nothing reads it.</summary>
     public static int SizePercent { get; private set; } = 100;
-    /// <summary>REDUCE SCREEN EFFECTS: no scanlines, glare or flicker on the phone's screen.</summary>
+    /// <summary>REDUCE SCREEN EFFECTS: the low warning a steady dim, the docked charging bar a still outline, the A/B swap
+    /// a 0.4 s crossfade (spec section 9).</summary>
     public static bool ReduceEffects { get; private set; }
     /// <summary>The low warning dims the backlight once, smoothly, instead of a two-frame flicker.</summary>
     public static bool SteadyWarning { get; private set; }
@@ -23,18 +32,22 @@ public static class FrontRoomsPhoneSettings
     public static bool HoldToRaise { get; private set; }
     /// <summary>PHONE MAP ARROW: the facing arrow in the current room (the assist A66 offers).</summary>
     public static bool MapArrow { get; private set; }
+    /// <summary>PHONE SCREEN: AUTO (default), LIGHT or DARK. FrontRoomsPhone.ScreenDark gives the look it resolves to.</summary>
+    public static FrontRoomsPhoneScreenLook Screen { get; private set; } = FrontRoomsPhoneScreenLook.Auto;
 
     /// <summary>Bumped on every change: the phone's view rebuilds its layout when it moves.</summary>
     public static int Version { get; private set; }
     public static event Action Changed;
 
-    /// <summary>REDUCE SCREEN EFFECTS: the phone's scanlines and glare off. Its own switch only (IA section 8.2: REDUCE
-    /// FLASHING gives the steady warning instead, and keeps them; review 12-03).</summary>
+    /// <summary>REDUCE SCREEN EFFECTS alone: 游戏视觉's body crossfades the A/B swap and its cradle draws the charging bar
+    /// as an outline (spec section 9).</summary>
     public static bool EffectsOff => ReduceEffects;
-    /// <summary>Nothing on the phone moves for show: the docked screen's charging chase stands still. Either switch.</summary>
+    /// <summary>Nothing on the phone moves for show: the docked screen's charging bar stands still as an outline. Either
+    /// switch.</summary>
     public static bool MotionOff => ReduceEffects || FrontRoomsSettings.ReduceFlashing;
-    /// <summary>The steady dim instead of the flicker: its own switch or REDUCE FLASHING.</summary>
-    public static bool WarningSteady => SteadyWarning || FrontRoomsSettings.ReduceFlashing;
+    /// <summary>The steady dim instead of the flicker: its own switch, REDUCE SCREEN EFFECTS or REDUCE FLASHING (spec
+    /// section 9 and IA section 8.2 agree; until 12-04 REDUCE SCREEN EFFECTS alone still flickered).</summary>
+    public static bool WarningSteady => SteadyWarning || ReduceEffects || FrontRoomsSettings.ReduceFlashing;
 
     /// <summary>One call for all six values (设置菜单's IA.md section 8.3 names). Out-of-range values are clamped.</summary>
     public static void Set(int textPercent, int sizePercent, bool reduceEffects, bool steadyWarning, bool holdToRaise, bool mapArrow)
@@ -53,6 +66,21 @@ public static class FrontRoomsPhoneSettings
         if (Changed != null) Changed();
     }
 
+    /// <summary>PHONE SCREEN's value (a row of its own, 设置菜单 12-04): bumps <see cref="Version"/> and fires
+    /// <see cref="Changed"/> when it changes.</summary>
+    public static void SetScreen(FrontRoomsPhoneScreenLook look)
+    {
+        if (look < FrontRoomsPhoneScreenLook.Auto || look > FrontRoomsPhoneScreenLook.Dark) look = FrontRoomsPhoneScreenLook.Auto;
+        if (look == Screen) return;
+        Screen = look;
+        Version++;
+        if (Changed != null) Changed();
+    }
+
     /// <summary>Back to the defaults (tests and a settings reset).</summary>
-    public static void ResetToDefaults() => Set(100, 100, false, false, false, false);
+    public static void ResetToDefaults()
+    {
+        Set(100, 100, false, false, false, false);
+        SetScreen(FrontRoomsPhoneScreenLook.Auto);
+    }
 }

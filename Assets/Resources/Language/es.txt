@@ -527,12 +527,9 @@ DOCS	DOCS	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-
 DOCUMENTS	DOCUMENTOS	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO PLAN STORED	SIN PLANO GUARDADO	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 STAND STILL TO READ	DETÉNGASE PARA LEER	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-DOOR	PUERTA	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-KEY (door key)	LLAVE	signed 叙事设计 97 §3.2; phone map stamp: a door key (the KEY row is a keyboard key), 97 §3; AI draft 2026-12-03
-NOTE	NOTA	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-LOW BATTERY	BATERÍA BAJA	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+LOW BATTERY	CARGA BAJA	signed 叙事设计 97 §3.3 (status line: 11 columns or fewer); phone world text, 97 §3; AI draft 2026-12-03
 RECHARGE	RECARGUE	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-NO SVC	SIN SERVICIO	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+NO SVC	SIN SEÑAL	signed 叙事设计 97 §3.3 (status line: 11 columns or fewer); phone world text, 97 §3; AI draft 2026-12-03
 PHONE	TELÉFONO	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 TAB  ·  PHONE	TAB  ·  TELÉFONO	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 RB  ·  PHONE	RB  ·  TELÉFONO	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
@@ -545,7 +542,7 @@ HALVERSON VISITOR · CHARGER	HALVERSON VISITOR · CARGADOR	signed 叙事设计 9
 2 Red lamp: fast, to about three quarters. Green lamp: slow, to full.	2 Luz roja: carga rápida, hasta unas tres cuartas partes. Luz verde: lenta, hasta el máximo.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
 2 It charges fast to about three quarters, then slowly to full.	2 Carga rápido hasta unas tres cuartas partes y luego despacio hasta el máximo.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
 3 Lift the VISITOR out at any time. It cannot be used in the cradle.	3 Puede retirar el VISITOR en cualquier momento. No se puede usar en la base.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
-4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries.	4 EN LUGARES SILENCIOSOS: el clic de la base y el zumbido del cargador llegan a unos 3 m (10 pies); el tono de batería baja, a unos 6 m (20 pies). Ningún otro sonido del VISITOR llega lejos.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries.	4 EN LUGARES SILENCIOSOS: el clic de la base y el zumbido del cargador llegan a unos 3 m (10 pies); el tono de batería baja, a unos 6 m (20 pies). Ningún otro sonido del VISITOR llega lejos.	signed 叙事设计 97 §3.4; phone world text, the charger card, 97 §5; AI draft 2026-12-03, measures 2026-12-04
 LANDING	RELLANO	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
 OFFICE	OFICINA	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
 ROOM	SALA	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
@@ -572,4 +569,35 @@ EVACUATION PLAN · LEVEL B9	PLANO DE EVACUACIÓN · NIVEL B9	TEXT panel, landing
 LEVEL B9 · SHEET A-2 OF 4 · PRINTED 11/89	NIVEL B9 · HOJA A-2 DE 4 · IMPRESO 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
 EVACUATION PLAN · LEVEL B10+	PLANO DE EVACUACIÓN · NIVEL B10+	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
 LEVEL B10+ · SHEET A-2 OF 4 · PRINTED 11/89	NIVEL B10+ · HOJA A-2 DE 4 · IMPRESO 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
-OPEN (document)	ABRIR	phone: open a document, if drawn as a word (the OPEN row is a door's verb), 97 §3, §3.2; AI draft 2026-12-03
+UNTITLED	SIN TÍTULO	signed 叙事设计 97 §3.3; phone: a document with no title; AI draft 2026-12-03
+NO NOTES	SIN NOTAS	signed 叙事设计 97 §3.3; phone: the empty Notes list; AI draft 2026-12-03
+NO DOCUMENTS	SIN DOCUMENTOS	signed 叙事设计 97 §3.3; phone: the empty Documents list; AI draft 2026-12-03
+{0} NEW	{0} SIN LEER	signed 叙事设计 97 §3.3; phone: right of the Documents heading, the count of unread pages ({0} = the number); AI draft 2026-12-03
+PHONE TEXT SIZE	TAMAÑO DE TEXTO DEL TELÉFONO	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Makes the phone's screen and everything on it larger. Long pages scroll.	Agranda la pantalla del teléfono y todo lo que muestra. Las páginas largas se desplazan.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Makes the phone's words larger. LARGE doubles the letters, so half as many lines fit. Long pages scroll.	Agranda el texto del teléfono. GRANDE duplica la letra, así que caben la mitad de líneas. Las páginas largas se desplazan.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+LARGE	GRANDE	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+DOUBLE	DOBLE	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+10 LINES	10 LÍNEAS	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+5 LINES	5 LÍNEAS	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+PHONE SCREEN	PANTALLA DEL TELÉFONO	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+LIGHT	CLARA	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+DARK	OSCURA	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+AUTO turns the screen dark when the room's lamps are off. LIGHT or DARK keeps one look in every room.	AUTO oscurece la pantalla cuando las luces de la sala están apagadas. CLARA u OSCURA mantiene el mismo aspecto en todas las salas.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BY LAMPS	POR LUZ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BRIGHT	BRILLANTE	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BLACK	NEGRA	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+REDUCE SCREEN EFFECTS	REDUCIR EFECTOS DE PANTALLA	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Takes the glare off the phone's screen. The low-battery warning is one soft dim, the charging bar stands still and the screen fades between light and dark.	Quita los reflejos de la pantalla del teléfono. El aviso de batería es un solo oscurecimiento suave, la barra de carga se queda quieta y la pantalla pasa de clara a oscura con un fundido.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+FULL LOOK	ASPECTO COMPLETO	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+PLAIN	SENCILLO	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+RAISE PHONE	LEVANTAR EL TELÉFONO	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE	ALTERNAR	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+STAYS UP	SE QUEDA	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+IF HELD	PULSADO	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE: {0} raises the phone, {0} again lowers it. HOLD: it stays up only while you hold {0}.	ALTERNAR: {0} levanta el teléfono y {0} otra vez lo baja. MANTENER: solo sigue arriba mientras mantienes {0}.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE: tap the phone button to raise it, tap again to lower it. HOLD: it is up only while you hold the button.	ALTERNAR: toca el botón del teléfono para levantarlo y otra vez para bajarlo. MANTENER: solo sigue arriba mientras mantienes el botón.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+PHONE MAP ARROW	FLECHA EN EL MAPA	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	Añade en el mapa del teléfono una flecha en tu sala que muestra hacia dónde miras. Una asistencia; desactivada por defecto.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+YOUR FACING	TU ORIENTACIÓN	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Lamp strobes become soft dips, dead tubes stop blinking and the phone's low warning dims smoothly. It reduces flashing; some bright changes remain.	Los destellos de las lámparas se vuelven bajadas suaves, los tubos muertos dejan de parpadear y el aviso de batería del teléfono se oscurece suavemente. Reduce el parpadeo; quedan algunos cambios de brillo.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计

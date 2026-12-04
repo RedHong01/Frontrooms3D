@@ -248,11 +248,12 @@ public sealed class FrontRoomsStationSet : MonoBehaviour
             Debug.LogWarning("[FrontRoomsMap] Station prop " + p.kit + " at (" + p.x.ToString("0.00") + ", " + p.z.ToString("0.00") + ") " + leftOut[index] + " the station; left out.");
             return;
         }
+        // A75 (research/outlets/10_spec.md sec. 10.1; FrontRoomsMapWorld.Phone.cs): the phone's charging set has an entry of its
+        // own, placed only on a floor station while the player has none.
+        if (!map.PhoneSetWanted(p.kit, layout.floorStation)) return;
         var spawned = map.PlaceProp(module, index, propsRoot, ox, oz);
         if (spawned == null) return;
         PropsPlaced++;
-        // A75 (research/outlets/10_spec.md sec. 10.1): on a floor station the empty radio charger stands for the phone's
-        // charging set while the player has none (FrontRoomsMapWorld.Phone.cs).
         map.PhoneSetProp(p.kit, spawned, layout.floorStation);
         // Only the renderers the kit shows: SetVisible turns them off and on again, and leaves the others as the kit made them.
         foreach (var r in spawned.GetComponentsInChildren<Renderer>(true))

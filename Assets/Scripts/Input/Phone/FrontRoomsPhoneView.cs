@@ -6,13 +6,17 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
-/// The raised phone on screen (交互设计, 2026-12-03; research/interaction/phone/20_design.md D6-D8): a screen-space layer at a
-/// fixed size at the bottom centre, drawn at the display's native resolution after upscaling, never shrinking with field of
-/// view, its text the XAG 101 body height scaled by PHONE TEXT SIZE. A flat placeholder handset frames it until 游戏视觉's 3D
-/// body does (DrawBezel = false). The screen: a status line (eight battery segments; LOW BATTERY or RECHARGE beside them;
-/// the fixed NO SVC; the clock's date, today's month and day in 1990 as MM-DD-90), the content (Map, Notes, Documents, the
-/// reader), soft keys MAP · NOTES · DOCS at the bottom. A backlit monochrome LCD: the colours and type are placeholders
-/// until 平面视觉 · 信息设计 sets them.
+/// The raised phone on screen (交互设计, 2026-12-04; research/interaction/phone/20_design.md D6-D8): a screen-space layer at
+/// the bottom centre, drawn at the display's native resolution after upscaling, never shrinking with field of view. Its
+/// screen is 平面视觉 · 信息设计's fixed dot grid (PHONE_SCREEN_SPEC.md sections 3-7): 144 x 192 dots on every platform,
+/// one dot P screen pixels, PHONE TEXT SIZE scaling P and never the count (section 3.2). On a change the reference
+/// renderer's screens (FrontRoomsPhoneScreens) draw into a dot mask (FrontRoomsPhoneCanvas), uploaded as an R8 texture and
+/// shown by one RawImage over the glass through 游戏视觉's FrontRooms/PhoneDots, which shades the dots, lays the annunciator
+/// strip (FrontRoomsPhoneStrip: the battery's 8 bars, the 1990 date MM-DD-90, the printed NO SVC) over rows 0-11 and gives
+/// looks A and B (section 10.2). Under 游戏视觉's 3D body (DrawBezel false) its panel draws the field, the backlight, the
+/// dead glass and the look under the layer; with no body a flat placeholder handset and field stand in (DrawBezel true).
+/// The docked phone's screen is drawn the same way for their cradle (DockedScreen, StripTexture). The content: Map, Notes,
+/// Documents, the reader; soft keys MAP · NOTES · DOCS at the bottom.
 ///
 /// Above the HUD (sorting order 50), under the touch controls (490) and every menu (100 and up); hidden under the pause
 /// sheet and in a close-up. Nothing here reads, shows or varies with the Relay (rule 11).
@@ -22,8 +26,14 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
 {
     // =================================================================== the contract's statics
 
-    /// <summary>The placeholder handset around the screen. 游戏视觉 sets it false once its 3D body frames ScreenRect.</summary>
+    /// <summary>The placeholder handset and its flat field around the screen. 游戏视觉 sets it false once its 3D body frames
+    /// ScreenRect: the layer then draws the dots and the strip alone, over their panel (decision 3).</summary>
     public static bool DrawBezel = true;
+    /// <summary>True while this layer draws through FrontRooms/PhoneDots (the shader was found): the dots in looks A and B
+    /// over 游戏视觉's panel, which then follows FrontRoomsPhone.ScreenDark and leaves the matrix's off-dot tint to the layer
+    /// (PHONE_SCREEN_SPEC 2 and 10.2; their ask C1, 12-03 23:40). False without the shader: the layer shows a look-A copy
+    /// of its mask and their panel stays in look A.</summary>
+    public static bool LooksAB => live != null && live.dotsMaterial != null;
     /// <summary>Reserved for an in-world screen (游戏视觉's choice, spec section 14): not drawn into yet.</summary>
     public static RenderTexture Target;
     /// <summary>The canvas order: above the HUD, under the touch controls and the menus.</summary>
@@ -32,28 +42,46 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     static FrontRoomsPhoneView live;
     static FrontRoomsPhoneView preview;
 
-    // =================================================================== palette (placeholder: a backlit monochrome LCD)
+    // =================================================================== colours (the placeholder's; the dots' are the shader's)
 
-    internal static readonly Color LcdLit = new Color32(198, 218, 205, 255);
-    internal static readonly Color LcdUnlit = new Color32(40, 48, 45, 255);
-    internal static readonly Color LcdInk = new Color32(20, 32, 29, 255);
+    // The looks' fields (PHONE_SCREEN_SPEC 2.1; FrontRoomsPhoneDots.hlsl's looks): the flat field under the layer where no 3D
+    // panel is (decision 3), and look A's ink for the copy shown when the shader is missing.
+    static readonly Color32 FieldA = new Color32(126, 206, 190, 255);
+    static readonly Color32 FieldB = new Color32(6, 16, 15, 255);
+    static readonly Color32 InkA = new Color32(11, 36, 40, 255);
+    // The glass with nothing driven (lcd_render render_dead's base: look A (24, 29, 28), look B (8, 11, 11)).
+    static readonly Color32 DeadA = new Color32(24, 29, 28, 255);
+    static readonly Color32 DeadB = new Color32(8, 11, 11, 255);
+    // Where the backlight's dim takes the field (FrontRoomsPhoneDots.hlsl's L.dimTo): the flat field dims by the same lerp
+    // as the shader's FRPD_Panel, so the dots compose over it as they do over 游戏视觉's panel.
+    static readonly Color32 DimToA = new Color32(20, 25, 24, 255);
+    static readonly Color32 DimToB = new Color32(5, 8, 8, 255);
     static readonly Color BodyColor = new Color32(27, 28, 27, 255);
     static readonly Color BodyRim = new Color32(66, 68, 65, 255);
     static readonly Color WellColor = new Color32(7, 8, 8, 255);
     static readonly Color SlotColor = new Color32(11, 12, 11, 255);
-    static Color InkA(float a) => new Color(LcdInk.r, LcdInk.g, LcdInk.b, a);
 
-    static readonly float[] ZoomSteps = { .45f, .8f, 1.35f };
+    /// <summary>The map's zoom: dots a 3 m cell (spec 7.1, decision 11; 8 at first). PHONE TEXT SIZE never zooms it.</summary>
+    static readonly int[] ZoomSteps = { 5, 8, 12 };
     const float StandStillSeconds = 1.5f;
-    const float ReaderBlendSeconds = .2f;
+    /// <summary>A text line in dots (single type: the reference's lp, 14).</summary>
+    const int LineDots = FrontRoomsPhoneCanvas.LinePitch1;
+    /// <summary>The type scale: single type until D21 is answered (decision 1).</summary>
+    const int TypeScale = 1;
+    static readonly int ScreenOverrideId = Shader.PropertyToID("_FR_ScreenOverride");
+    static readonly int ScreenValueId = Shader.PropertyToID("_FR_ScreenValue");
+    static readonly int StripId = Shader.PropertyToID("_StripTex");
+    static bool shaderWarned;
 
-    // =================================================================== metrics
+    // =================================================================== metrics (decision 2; spec 3.2, REQUIREMENTS A10-A39)
 
     struct Metrics
     {
-        public int fs, line, pad, statusH, softH, side, top, rule;
-        public float charW;
+        /// <summary>One dot in screen px, and the two it is the least of (kept apart, A32: text size against the fit).</summary>
+        public float P, PText, PFit;
+        /// <summary>The glass (144P x 192P, whole px) and the placeholder's body and antenna: screen px, bottom-left origin.</summary>
         public Rect screen, body, antenna;
+        public float side, top;
         public Vector2 view;
     }
 
@@ -83,77 +111,42 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         return 18f * view.y / 1080f;
     }
 
-    static Metrics Measure(Vector2 view, Rect safe, bool reader, bool wide) =>
-        Measure(view, safe, reader, wide, FrontRoomsPhoneSettings.TextPercent, FrontRoomsPhoneSettings.SizePercent);
+    static Metrics Measure(Vector2 view, Rect safe, bool cjk) => Measure(view, safe, FrontRoomsPhoneSettings.TextPercent, cjk);
 
-    static Metrics Measure(Vector2 view, Rect safe, bool reader, bool wide, int textPercent, int sizePercent)
+    /// <summary>Decision 2: the dot P = max(1, min(P_text, P_fit)) and the glass of 144 x 192 dots at the bottom centre of the
+    /// safe area (the whole view on a desktop). P_text: XAG 101's body (BaseTextPixels) is 9 dots, cap 7 and descender 2,
+    /// scaled by PHONE TEXT SIZE (A12, A16). P_fit: the largest dot whose glass takes at most 85 % of the view's height,
+    /// the safe height over the gap under the glass, and 92 % of the safe width (A17; the share is N13's). The glass is
+    /// whole px: its size and origin rounded (N22; the shader takes P from it). Rounding: Python's round, halves to even
+    /// (FrontRoomsPhoneCanvas.PyRound). The placeholder handset keeps today's rule around the fixed glass (lcd_render
+    /// phone_on_frame: side 5 % of the glass's width, 4 to 48 px; top 1.9 sides; an antenna in what the safe area leaves).
+    /// N21 (信息设计 12-04): a CJK screen on a desktop takes at least min(2, P_fit), so a half-dot is never under 1 px where
+    /// the glass fits (P_text is 1.33 at 720p and 100 %). A handheld keeps the rule as it is: its P is over 2 already (an
+    /// iPhone SE: P_text 6.5, P_fit 3.3; an iPad 11: P_text 5.3).</summary>
+    static Metrics Measure(Vector2 view, Rect safe, int textPercent, bool cjk)
     {
         var m = new Metrics();
         m.view = view;
-        m.fs = Mathf.Max(9, Mathf.RoundToInt(BaseTextPixels(view) * textPercent / 100f));
-        // Dense Chinese, Japanese and Korean stay clear from 16 px on a desktop (FrontRoomsLanguage's MetaFloor).
-        if (wide && !FrontRoomsHandheld.Active) m.fs = Mathf.Max(m.fs, 16);
-        m.line = Mathf.RoundToInt(m.fs * 1.34f);
-        m.pad = Mathf.Max(3, Mathf.RoundToInt(m.fs * .6f));
-        m.charW = m.fs * .6f;
-        m.rule = Mathf.Max(1, Mathf.RoundToInt(m.fs * .07f));
-        m.statusH = m.line;
-        m.softH = Mathf.RoundToInt(m.line * 1.25f);
-        // D7: ten lines' worth at 100 % or 36 % of the view, whichever is more; PHONE SIZE scales it; the reader takes more.
-        var want = Mathf.Max(m.statusH + m.softH + 7 * m.line + m.pad, .36f * view.y) * sizePercent / 100f;
-        if (reader) want = Mathf.Max(want, m.statusH + m.softH + 16 * m.line + 2 * m.pad);
-        var minW = 19f * m.charW + 2f * m.pad;
-        var w0 = Mathf.Max(.75f * want, minW);
-        m.side = Mathf.Clamp(Mathf.RoundToInt(w0 * .05f), 4, 48);
-        m.top = Mathf.RoundToInt(m.side * 1.9f);
-        var bottomGap = m.side + Mathf.RoundToInt(view.y * .012f);
-        var maxH = safe.height - m.top - bottomGap - Mathf.RoundToInt(view.y * .02f);
-        // The handset's screen keeps 3 : 4, so 游戏视觉's body frames it: when 19 columns need more width than 3 : 4 gives, the
-        // phone comes closer (taller) rather than wider. It widens only where the safe height stops it, and never passes it
-        // (status line, soft keys and one line at the least).
-        var h = Mathf.Round(Mathf.Max(m.statusH + m.softH + m.line, Mathf.Min(Mathf.Max(Mathf.Max(want, minW / .75f), m.line * 6f), maxH)));
-        var maxW = safe.width * .92f - 2f * m.side;
-        var w = Mathf.Round(Mathf.Min(Mathf.Max(.75f * h, minW), maxW));
-        m.screen = new Rect(Mathf.Round(safe.center.x - w * .5f), Mathf.Round(safe.yMin + bottomGap), w, h);
+        m.PText = BaseTextPixels(view) * textPercent / 100f / 9f;
+        var bottomGap = FrontRoomsPhoneCanvas.PyRound(.026 * view.y);
+        m.PFit = Mathf.Min(.85f * view.y / FrontRoomsPhoneCanvas.H,
+            Mathf.Min((safe.height - bottomGap) / FrontRoomsPhoneCanvas.H, .92f * safe.width / FrontRoomsPhoneCanvas.W));
+        m.P = Mathf.Max(1f, Mathf.Min(m.PText, m.PFit));
+        if (cjk && !FrontRoomsHandheld.Active) m.P = Mathf.Max(m.P, Mathf.Min(2f, m.PFit));
+        var w = FrontRoomsPhoneCanvas.PyRound(FrontRoomsPhoneCanvas.W * (double)m.P);
+        var h = FrontRoomsPhoneCanvas.PyRound(FrontRoomsPhoneCanvas.H * (double)m.P);
+        m.screen = new Rect(FrontRoomsPhoneCanvas.PyRound(safe.center.x - w * .5), FrontRoomsPhoneCanvas.PyRound(safe.yMin + bottomGap), w, h);
+        m.side = Mathf.Clamp(FrontRoomsPhoneCanvas.PyRound(w * .05), 4, 48);
+        m.top = FrontRoomsPhoneCanvas.PyRound(m.side * 1.9);
         m.body = Rect.MinMaxRect(m.screen.xMin - m.side, -m.side * 4f, m.screen.xMax + m.side, m.screen.yMax + m.top);
-        var aw = Mathf.Max(4f, Mathf.Round(w * .075f));
+        var aw = Mathf.Max(4, FrontRoomsPhoneCanvas.PyRound(w * .075));
         // The placeholder's antenna rises only as far as the safe area leaves above the body (on an iPhone the body reaches it).
-        var ah = Mathf.Min(Mathf.Round(h * .13f), Mathf.Max(0f, Mathf.Round(safe.yMax - m.body.yMax - 2f)));
-        m.antenna = new Rect(m.body.xMax - m.side - Mathf.Round(w * .12f) - aw, m.body.yMax - m.side, aw, ah + m.side);
+        var ah = Mathf.Min(FrontRoomsPhoneCanvas.PyRound(h * .13), Mathf.Max(0, FrontRoomsPhoneCanvas.PyRound(safe.yMax - m.body.yMax - 2f)));
+        m.antenna = new Rect(m.body.xMax - m.side - FrontRoomsPhoneCanvas.PyRound(w * .12) - aw, m.body.yMax - m.side, aw, ah + m.side);
         return m;
     }
 
-    static Rect LerpRect(Rect a, Rect b, float t) =>
-        Rect.MinMaxRect(Mathf.Round(Mathf.Lerp(a.xMin, b.xMin, t)), Mathf.Round(Mathf.Lerp(a.yMin, b.yMin, t)),
-            Mathf.Round(Mathf.Lerp(a.xMax, b.xMax, t)), Mathf.Round(Mathf.Lerp(a.yMax, b.yMax, t)));
-
-    // =================================================================== build
-
-    sealed class SoftKey
-    {
-        public RectTransform rt;
-        public Image bg, dot;
-        public Text label;
-    }
-
-    sealed class Row
-    {
-        public RectTransform rt;
-        public Image bg, dot;
-        public readonly List<Text> lines = new List<Text>();
-        public readonly List<Image> strikes = new List<Image>();
-        public float y, h;
-        public FrontRoomsPhoneDocument doc;
-    }
-
-    sealed class Tag
-    {
-        public RectTransform rt;
-        public Image bg;
-        public Text label;
-        public GridCoord room;
-        public int stamp;
-    }
+    // =================================================================== state
 
     sealed class Finger
     {
@@ -169,68 +162,42 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         public Vector2 centreStart;
     }
 
-    // Touch and pointer targets.
-    const int TNone = 0, TBezel = 1, TSoft = 2, TFloorLeft = 3, TFloorRight = 4, TFloorLabel = 5, TZoomMinus = 6, TZoomPlus = 7,
-        TStamp = 8, TMap = 9, TList = 10, TReader = 11;
+    // Touch and pointer targets: FrontRoomsPhoneScreens records them in dots while it draws (decision 9).
+    const int TNone = FrontRoomsPhoneScreens.TNone, TBezel = FrontRoomsPhoneScreens.TBezel, TSoft = FrontRoomsPhoneScreens.TSoft,
+        TFloorLeft = FrontRoomsPhoneScreens.TFloorLeft, TFloorRight = FrontRoomsPhoneScreens.TFloorRight,
+        TFloorLabel = FrontRoomsPhoneScreens.TFloorLabel, TZoomMinus = FrontRoomsPhoneScreens.TZoomMinus,
+        TZoomPlus = FrontRoomsPhoneScreens.TZoomPlus, TStamp = FrontRoomsPhoneScreens.TStamp, TMap = FrontRoomsPhoneScreens.TMap,
+        TList = FrontRoomsPhoneScreens.TList, TReader = FrontRoomsPhoneScreens.TReader;
     const int PointerId = -100;
 
     bool isPreview;
     FrontRoomsPhoneRecords records;
     RectTransform root, phone, screen;
     Canvas canvas;
-    // Plex Mono, or the language's face for Plex Mono's role (FrontRoomsLanguage.MetaFaceOf: Noto for Chinese, Japanese,
-    // Korean); every Text is kept with its weight so a change of language re-dresses it.
-    Font plexRegular, plexMedium, regular, medium;
-    FrontRoomsLanguage.Language builtLanguage;
-    bool wideFace;
-    readonly Dictionary<Text, bool> textBold = new Dictionary<Text, bool>();
+    // the placeholder handset (DrawBezel, the preview) and the flat field under the dots
     Image shadow, rim, body, slot, antennaRim, antennaBody, well, field;
-    Image batTop, batBottom, batLeft, batRight, batNub, statusRule, softRule;
-    readonly Image[] segs = new Image[FrontRoomsPhone.SegmentCount];
-    Text dateText, warnText, svcText;
-    Image warnBg;
-    float statusX0, statusX1;
-    // What the status line was last fitted for, compared field by field (review 12-03: no key string made every frame).
-    bool statusValid;
-    string statusWord, statusDate, statusSvc;
-    bool statusWrong;
-    float statusRoom;
-    readonly SoftKey[] keys = new SoftKey[3];
-    readonly Image[] keySeps = new Image[2];
-    RectTransform mapPage, mapViewport, mapOverlay, tagLayer;
-    FrontRoomsPhoneMapGraphic mapGraphic;
-    Image floorLeft, floorRight, arrow;
-    Text floorLabel, mapEmpty;
-    Image zoomMinusBg, zoomMinusBar, zoomPlusBg, zoomPlusH, zoomPlusV;
-    Image zoomMinusEdge, zoomPlusEdge;
-    readonly SoftKey[] stampKeys = new SoftKey[4];
-    readonly List<Tag> tags = new List<Tag>();
-    int tagsUsed;
-    RectTransform listPage, listViewport, listContent;
-    Text listTitle, listCount, listEmpty;
-    Image listRule, listBar;
-    readonly List<Row> rows = new List<Row>();
-    int rowsUsed;
-    RectTransform readerPage, readerViewport, readerContent;
-    readonly List<Text> readerHead = new List<Text>();
-    readonly List<Text> readerLines = new List<Text>();
-    Image readerRule, readerBar;
-    RectTransform toast;
-    Image toastBg;
-    readonly List<Text> toastLines = new List<Text>();
-    RectTransform pointer;
-    Image pointerEdge, pointerFill;
-    Image scan, glare, dim, dead, deadGlare;
-    CanvasGroup screenGroup;
-    // The ink's opacity over 游戏视觉's panel (its 12-03 split).
-    const float InkOnlyAlpha = .92f;
+    // the dot layer: one RawImage over the glass (decision 3)
+    RawImage dots;
+    // PhoneDots under 游戏视觉's body (their global _FR_PhoneScreen drives it), and with no panel under it (its own look)
+    Material dotsMaterial, ownMaterial;
+    bool ownLookSet, ownLookDark;
+    float ownLookLight = 1f;
+    Texture stripBound, maskBound;
+    FrontRoomsPhoneCanvas dotCanvas;
+    readonly FrontRoomsPhoneScreens screens = new FrontRoomsPhoneScreens();
+    readonly FrontRoomsPhoneScreens.State drawState = new FrontRoomsPhoneScreens.State();
+    Texture2D maskTex, copyTex;
+    Color32[] copyPixels;
+    FrontRoomsPhoneStrip previewStrip;
+    DrawKey drawnKey;
+    bool drawnValid;
 
-    // state
-    Metrics m, mNormal, mReader;
+    Metrics m;
     bool metricsValid;
     Vector2 lastView;
     Rect lastSafe;
-    int lastSettings = -1;
+    int lastSettings = -1, lastDensity;
+    bool laidBezel = true;
     FrontRoomsPhonePage page = FrontRoomsPhonePage.Map;
     int mapFloor = 1;
     bool follow = true;
@@ -238,29 +205,24 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     int zoom = 1;
     int stampArmed = -1;
     int selNotes, selDocs;
+    // The lists' and the reader's scroll: dots of content above the list's or the memo's top. A drag moves it by dots; the
+    // screens draw from the nearest line (Notes, the reader) or item (Documents) and clamp it (spec 6.3-6.5, E17).
     float scrollNotes, scrollDocs;
     bool navKeys;
     FrontRoomsPhoneDocument readerDoc;
-    float readerScroll, readerContentH, readerViewH, readerHeadH;
-    float readerBlend;
+    float readerScroll;
     float toastUntil = -10f;
     string toastText = string.Empty;
     float drawLift;
+    int liftFrame = -1;
     float lowerStartLift, lowerStartAt = -10f;
     bool wasRaised;
-    bool laidBezel = true;
-    int builtListVersion = -1, builtListPage = -1, builtListWidth = -1, builtListSel = -1, builtListFs = -1;
-    bool builtListNav;
-    int builtReaderFs = -1, builtReaderWidth = -1;
-    FrontRoomsPhoneDocument builtReaderDoc;
-    float listContentH, listViewH;
     readonly List<FrontRoomsPhoneDocument> items = new List<FrontRoomsPhoneDocument>();
+    FrontRoomsPhoneRecords itemsRecords;
+    int itemsVersion = -1, itemsPage = -1;
     readonly List<int> floorsShown = new List<int>();
-    readonly List<string> wrap = new List<string>();
-    readonly List<string> wrapMeta = new List<string>();
     readonly Dictionary<int, Finger> fingers = new Dictionary<int, Finger>();
     float pinchSpread;
-    float clockAt = -10f;
     // the desktop pointer (hold the right mouse button)
     bool pointerOn;
     Vector2 pointerPos;
@@ -275,6 +237,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     // the low warning and phone events
     static float warnAt = -10f;
     static int warnFrame = -10;
+    const float FlickerSeconds = 1f / 30f;
     static bool pendingEvent;
     static FrontRoomsPhoneEvent pendingKind;
     static float pendingSeconds, pendingAt;
@@ -283,9 +246,11 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     FrontRoomsPhoneEvent eventKind;
     float eventUntil;
     string eventText;
-    int garbleSeed;
-    int garbleAnchoredSeed = -1;
-    Vector2 garbleAnchor, garbleSpread;
+    string wrongDateFor, wrongDate8;
+    // the floor switcher's LEVEL row (FrontRooms3DGame.FloorLabel builds a string: kept until the floor or language changes)
+    string floorLabel;
+    int floorLabelFloor = int.MinValue;
+    string floorLabelLang;
     // the preview (设置菜单's picture column)
     RectTransform previewParent;
     Rect previewRect;
@@ -313,6 +278,23 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         Build();
         mapFloor = records.CurrentFloor;
         canvas.enabled = false;
+        // Warm what the first raise or the first dock draws with in the run's start frame (already a heavy one, behind the
+        // level load), not in the first frame of the 0.35 s raise: the strip's bake (two Read/Write atlases read and cut)
+        // and its texture, the language's faces, this run's mask. The bake and the faces are static, so later runs pay
+        // nothing; the first DrawFrame composes the strip through the same call, so it returns at once. Only a run with
+        // the phone gets here (FrontRoomsPhoneHost), once.
+        try
+        {
+            var code = LanguageCode();
+            FrontRoomsPhoneAssets.EnsureLanguage(code);
+            ComposeHeldStrip(FrontRoomsPhone.Dead);
+            EnsureMaskTexture(FrontRoomsPhoneCanvas.DensityFor(code));
+        }
+        catch (Exception e)
+        {
+            // A warm that fails must not stop the run from starting: the first raise loads again and says why.
+            Debug.LogException(e);
+        }
     }
 
     internal void Finish()
@@ -321,12 +303,38 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         fingers.Clear();
         if (canvas != null) Destroy(canvas.gameObject);
         canvas = null;
+        Release();
     }
 
     void OnDestroy()
     {
         if (live == this) live = null;
         if (preview == this) preview = null;
+        Release();
+    }
+
+    // The layer's own GPU objects: its materials, its mask (and the look-A copy), the preview's strip. The held strip and
+    // the docked screen are statics: they outlive a run, as the cradle reads them.
+    void Release()
+    {
+        Discard(dotsMaterial);
+        Discard(ownMaterial);
+        Discard(maskTex);
+        Discard(copyTex);
+        dotsMaterial = ownMaterial = null;
+        maskTex = copyTex = null;
+        stripBound = maskBound = null;
+        ownLookSet = false;
+        drawnValid = false;
+        if (previewStrip != null) previewStrip.Release();
+        previewStrip = null;
+    }
+
+    static void Discard(UnityEngine.Object o)
+    {
+        if (o == null) return;
+        if (Application.isPlaying) Destroy(o);
+        else DestroyImmediate(o);
     }
 
     internal void FloorChanged(int floor)
@@ -356,7 +364,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     /// plan on the Map with the facing arrow, a long note, the documents), reading and changing nothing of the run: no drain,
     /// no events, no input, no sound. <paramref name="rect"/>, in <paramref name="parent"/>'s local space, stands for the
     /// player's whole screen: the screen is scaled into it and stands at its bottom centre, so the phone keeps its in-game
-    /// share and PHONE SIZE shows; with the whole screen as rect the phone sits exactly where the game draws it. Nothing
+    /// share and PHONE TEXT SIZE shows; with the whole screen as rect the phone sits exactly where the game draws it. Nothing
     /// opaque is drawn behind it. The three screens take turns every 2.6 s (the Map only with reduced motion). A second call
     /// replaces the first; <c>Preview(null, default)</c> removes it.</summary>
     public static void Preview(RectTransform parent, Rect rect) => PreviewOn(parent, rect, -1);
@@ -368,13 +376,12 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     {
         if (parent == null)
         {
-            if (preview != null) Destroy(preview.gameObject);
-            preview = null;
+            DropPreview();
             return;
         }
         if (preview == null || preview.previewParent != parent)
         {
-            if (preview != null) Destroy(preview.gameObject);
+            DropPreview();
             var go = new GameObject("Phone preview", typeof(RectTransform));
             var rt = (RectTransform)go.transform;
             rt.SetParent(parent, false);
@@ -396,6 +403,19 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         // Placed now, not at the next LateUpdate: a call made after this frame's LateUpdate (or a moving picture column)
         // would otherwise show one frame of the unplaced build (review 12-03). LateUpdate draws it again, harmlessly.
         preview.DrawPreview();
+    }
+
+    /// <summary>Takes the preview down and frees its GPU objects now. Unity calls OnDestroy only on a GameObject that was once
+    /// active: a preview built under a hidden parent may never have been, or its parent is gone already while the C# object
+    /// still holds the material and the textures.</summary>
+    static void DropPreview()
+    {
+        var p = preview;
+        preview = null;
+        if ((object)p == null) return;
+        if (p != null) p.enabled = false;   // no LateUpdate (DrawPreview) rebuilding the strip or mask before the deferred Destroy
+        p.Release();                        // only managed fields and Discard; idempotent, so a later OnDestroy repeats it harmlessly
+        if (p != null) Destroy(p.gameObject);
     }
 
     static FrontRoomsPhoneRecords SampleRecords()
@@ -501,21 +521,6 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         return img;
     }
 
-    Text Txt(string name, Transform parent, bool bold, TextAnchor anchor)
-    {
-        var rt = Node(name, parent);
-        var t = rt.gameObject.AddComponent<Text>();
-        t.font = bold ? medium : regular;
-        textBold[t] = bold;
-        t.supportRichText = false;
-        t.raycastTarget = false;
-        t.horizontalOverflow = HorizontalWrapMode.Overflow;
-        t.verticalOverflow = VerticalWrapMode.Overflow;
-        t.alignment = anchor;
-        t.color = LcdInk;
-        return t;
-    }
-
     static void Place(RectTransform rt, float x, float y, float w, float h)
     {
         rt.anchoredPosition = new Vector2(Mathf.Round(x), Mathf.Round(y));
@@ -538,12 +543,6 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
 
     void Build()
     {
-        plexRegular = Resources.Load<Font>("Fonts/IBMPlexMono-Regular");
-        plexMedium = Resources.Load<Font>("Fonts/IBMPlexMono-Medium");
-        if (plexRegular == null) plexRegular = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (plexMedium == null) plexMedium = plexRegular;
-        PickFaces();
-
         phone = Node("Phone", root);
         shadow = Img("shadow", phone, new Color(0f, 0f, 0f, .42f));
         antennaRim = Img("antenna rim", phone, BodyRim);
@@ -555,118 +554,49 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
 
         screen = Node("Screen", phone);
         screen.gameObject.AddComponent<RectMask2D>();
-        screenGroup = screen.gameObject.AddComponent<CanvasGroup>();
-        field = Img("lcd", screen, LcdLit);
-
-        // pages
-        mapPage = Node("Map", screen);
-        floorLeft = Img("floor left", mapPage, LcdInk, FrontRoomsPhoneSprites.Triangle);
-        floorLeft.rectTransform.pivot = new Vector2(.5f, .5f);
-        floorLeft.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 180f);
-        floorRight = Img("floor right", mapPage, LcdInk, FrontRoomsPhoneSprites.Triangle);
-        floorRight.rectTransform.pivot = new Vector2(.5f, .5f);
-        floorLabel = Txt("floor", mapPage, true, TextAnchor.MiddleCenter);
-        mapViewport = Node("Map view", mapPage);
-        mapViewport.gameObject.AddComponent<RectMask2D>();
-        var graphicRt = Stretch("plan", mapViewport);
-        mapGraphic = graphicRt.gameObject.AddComponent<FrontRoomsPhoneMapGraphic>();
-        mapGraphic.raycastTarget = false;
-        mapGraphic.color = Color.white;
-        mapGraphic.Ink = LcdInk;
-        mapGraphic.Field = LcdLit;
-        mapOverlay = Stretch("marks", mapViewport);
-        tagLayer = Stretch("stamps", mapOverlay);
-        arrow = Img("facing", mapOverlay, LcdInk, FrontRoomsPhoneSprites.Triangle);
-        arrow.rectTransform.anchorMin = arrow.rectTransform.anchorMax = new Vector2(.5f, .5f);
-        arrow.rectTransform.pivot = new Vector2(.5f, .5f);
-        mapEmpty = Txt("empty", mapViewport, false, TextAnchor.MiddleCenter);
-        zoomMinusEdge = Img("zoom - edge", mapViewport, LcdInk);
-        zoomMinusBg = Img("zoom -", mapViewport, LcdLit);
-        zoomMinusBar = Img("zoom - bar", mapViewport, LcdInk);
-        zoomPlusEdge = Img("zoom + edge", mapViewport, LcdInk);
-        zoomPlusBg = Img("zoom +", mapViewport, LcdLit);
-        zoomPlusH = Img("zoom + h", mapViewport, LcdInk);
-        zoomPlusV = Img("zoom + v", mapViewport, LcdInk);
-        for (var i = 0; i < stampKeys.Length; i++) stampKeys[i] = MakeKey("stamp " + i, mapPage);
-
-        listPage = Node("List", screen);
-        listTitle = Txt("title", listPage, true, TextAnchor.MiddleLeft);
-        listCount = Txt("count", listPage, false, TextAnchor.MiddleRight);
-        listRule = Img("rule", listPage, InkA(.4f));
-        listViewport = Node("rows", listPage);
-        listViewport.gameObject.AddComponent<RectMask2D>();
-        listContent = Node("content", listViewport);
-        listContent.anchorMin = listContent.anchorMax = new Vector2(0f, 1f);
-        listContent.pivot = new Vector2(0f, 1f);
-        listEmpty = Txt("empty", listPage, false, TextAnchor.MiddleCenter);
-        listBar = Img("scroll", listPage, InkA(.55f));
-
-        readerPage = Node("Reader", screen);
-        readerViewport = Node("text", readerPage);
-        readerViewport.gameObject.AddComponent<RectMask2D>();
-        readerContent = Node("content", readerViewport);
-        readerRule = Img("rule", readerContent, InkA(.45f));
-        readerBar = Img("scroll", readerPage, InkA(.55f));
-
-        // status line
-        batTop = Img("battery top", screen, LcdInk);
-        batBottom = Img("battery bottom", screen, LcdInk);
-        batLeft = Img("battery left", screen, LcdInk);
-        batRight = Img("battery right", screen, LcdInk);
-        batNub = Img("battery nub", screen, LcdInk);
-        for (var i = 0; i < segs.Length; i++) segs[i] = Img("segment " + (i + 1), screen, LcdInk);
-        warnBg = Img("warning", screen, LcdInk);
-        warnText = Txt("warning word", screen, true, TextAnchor.MiddleCenter);
-        warnText.color = LcdLit;
-        svcText = Txt("no service", screen, false, TextAnchor.MiddleLeft);
-        dateText = Txt("date", screen, false, TextAnchor.MiddleRight);
-        statusRule = Img("status rule", screen, InkA(.4f));
-
-        // soft keys
-        softRule = Img("soft rule", screen, InkA(.55f));
-        for (var i = 0; i < keys.Length; i++) keys[i] = MakeKey("soft key " + i, screen);
-        for (var i = 0; i < keys.Length; i++)
+        // The flat field in the resolved look where no 3D panel is under the dots (the placeholder, the preview: decision
+        // 3). Square, as the reference renders the glass.
+        field = Img("field", screen, FieldA);
+        // The dots: one RawImage over the whole glass, the mask its texture, nothing it catches (decision 3).
+        dots = Stretch("dots", screen).gameObject.AddComponent<RawImage>();
+        dots.raycastTarget = false;
+        dots.uvRect = new Rect(0f, 0f, 1f, 1f);
+        dots.color = Color.white;
+        var shader = Shader.Find("FrontRooms/PhoneDots");
+        if (shader != null)
         {
-            keys[i].dot = Img("unread", keys[i].rt, LcdInk);
-            keys[i].dot.enabled = false;
+            // Under 游戏视觉's body the layer reads their global _FR_PhoneScreen (backlight, look, dead), which nothing here
+            // writes; with no panel under it a second material carries its own look (SetOwnLook). The preview never sits
+            // under the body.
+            if (!isPreview) dotsMaterial = NewDotsMaterial(shader, "Phone dots");
+            ownMaterial = NewDotsMaterial(shader, isPreview ? "Phone preview dots" : "Phone dots (own look)");
         }
-        for (var i = 0; i < keySeps.Length; i++) keySeps[i] = Img("soft sep", screen, InkA(.4f));
-
-        toast = Node("toast", screen);
-        toastBg = Img("bg", toast, LcdInk);
-
-        pointer = Node("pointer", screen);
-        pointerEdge = Img("edge", pointer, LcdLit, FrontRoomsPhoneSprites.Pointer(true));
-        pointerFill = Img("fill", pointer, LcdInk, FrontRoomsPhoneSprites.Pointer(false));
-        pointer.gameObject.SetActive(false);
-
-        scan = Img("scanlines", screen, InkA(.06f));
-        scan.type = Image.Type.Tiled;
-        glare = Img("glare", screen, new Color(1f, 1f, 1f, .1f), FrontRoomsPhoneSprites.Glare);
-        dim = Img("backlight", screen, new Color(0f, .01f, .01f, 0f));
-        dead = Img("dead", screen, LcdUnlit);
-        deadGlare = Img("dead glare", dead.rectTransform, new Color(1f, 1f, 1f, .05f), FrontRoomsPhoneSprites.Glare);
-        dead.enabled = false;
-        deadGlare.enabled = false;
+        else if (!shaderWarned)
+        {
+            shaderWarned = true;
+            Debug.LogWarning("[FrontRoomsPhoneView] The shader FrontRooms/PhoneDots is missing: the phone shows its dot mask " +
+                "in look A, without the strip, and 游戏视觉's panel stays in look A (LooksAB false).");
+        }
+        if (dotCanvas == null) dotCanvas = new FrontRoomsPhoneCanvas();
+        stripBound = maskBound = null;
+        ownLookSet = false;
+        drawnValid = false;
         metricsValid = false;
     }
 
-    void PickFaces()
-    {
-        builtLanguage = FrontRoomsLanguage.Current;
-        regular = FrontRoomsLanguage.MetaFaceOf(builtLanguage, plexRegular);
-        wideFace = regular != plexRegular;
-        medium = wideFace ? regular : plexMedium;
-        foreach (var pair in textBold) if (pair.Key != null) pair.Key.font = pair.Value ? medium : regular;
-    }
+    static Material NewDotsMaterial(Shader shader, string name) =>
+        new Material(shader) { name = name, hideFlags = HideFlags.HideAndDontSave };
 
-    SoftKey MakeKey(string name, Transform parent)
+    /// <summary>The one place a layer with no panel under it sets its look (decision 13): PhoneDots' _FR_ScreenOverride and
+    /// _FR_ScreenValue on its own material (游戏视觉 12-04: both are in the shader's Properties, so the material's value
+    /// stands over their global _FR_PhoneScreen on every API; a value for the global's own name is promised on none): the
+    /// backlight (x = 1 - light: the low warning's dim, as their panel takes it), look A or B by FrontRoomsPhone.ScreenDark
+    /// (y), alive (z 0; a dead placeholder hides the dots). The layer's other material never sets the override, so it
+    /// follows the global.</summary>
+    static void SetOwnLook(Material mat, bool dark, float light)
     {
-        var k = new SoftKey();
-        k.rt = Node(name, parent);
-        k.bg = Img("bg", k.rt, LcdInk);
-        k.label = Txt("label", k.rt, true, TextAnchor.MiddleCenter);
-        return k;
+        mat.SetFloat(ScreenOverrideId, 1f);
+        mat.SetVector(ScreenValueId, new Vector4(1f - light, dark ? 1f : 0f, 0f, 0f));
     }
 
     // =================================================================== layout
@@ -674,14 +604,12 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     void Layout(Metrics mm)
     {
         m = mm;
-        var fs = m.fs;
         Place(phone, 0f, 0f, m.view.x, m.view.y);
         // The settings preview always shows the placeholder handset: 游戏视觉's 3D body is not in the settings page. With the
-        // body in, its 3D panel is the LCD (系统设计 21:26: the body, the LCD and backlight in 3D, glare and scanlines are
-        // 游戏视觉's): the layer draws the ink alone (DrawFrame).
+        // body in, its 3D panel is the glass (系统设计 21:26: the body, the panel and the backlight in 3D): the layer draws
+        // the dots and the strip alone (DrawFrame).
         var drawBody = DrawBezel || isPreview;
         laidBezel = DrawBezel;
-        field.enabled = drawBody;
         shadow.enabled = rim.enabled = body.enabled = slot.enabled = antennaRim.enabled = antennaBody.enabled = well.enabled = drawBody;
         var radius = m.side * 1.35f;
         var shadowGrow = Mathf.Round(m.side * .7f);
@@ -704,360 +632,9 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         Place(well, m.screen.x - wellGrow, m.screen.y - wellGrow, m.screen.width + 2f * wellGrow, m.screen.height + 2f * wellGrow);
         Round(well, Mathf.Max(2f, m.side * .45f));
 
+        // The glass: 144 P x 192 P whole px (Measure); the dots stretch over it, the field under them.
         Place(screen, m.screen);
-        var W = m.screen.width;
-        var H = m.screen.height;
-        Place(field, 0f, 0f, W, H);
-        Round(field, Mathf.Max(1f, m.side * .25f));
-
-        // status line
-        var b = Mathf.Max(1f, Mathf.Round(fs * .07f));
-        var g = Mathf.Max(1f, Mathf.Round(fs * .08f));
-        var segW = Mathf.Max(2f, Mathf.Round(fs * .3f));
-        var battH = Mathf.Max(6f, Mathf.Round(fs * .64f));
-        var battW = 2f * b + 2f * g + segs.Length * segW + (segs.Length - 1) * g;
-        var bx = m.pad;
-        var by = Mathf.Round(H - m.statusH + (m.statusH - battH) * .5f);
-        Place(batTop, bx, by + battH - b, battW, b);
-        Place(batBottom, bx, by, battW, b);
-        Place(batLeft, bx, by, b, battH);
-        Place(batRight, bx + battW - b, by, b, battH);
-        var nubW = Mathf.Max(2f, b * 2f);
-        var nubH = Mathf.Round(battH * .44f);
-        Place(batNub, bx + battW, by + (battH - nubH) * .5f, nubW, nubH);
-        for (var i = 0; i < segs.Length; i++) Place(segs[i], bx + b + g + i * (segW + g), by + b + g, segW, battH - 2f * (b + g));
-        // The words after the battery's nub and the date at the right edge: DrawStatus fits them.
-        statusX0 = bx + battW + nubW;
-        statusX1 = W - Mathf.Round(m.pad * .6f);
-        dateText.fontSize = warnText.fontSize = svcText.fontSize = fs;
-        statusValid = false;
-        Place(statusRule, 0f, H - m.statusH - m.rule, W, m.rule);
-
-        LayoutSoftKeys();
-
-        // the content between them
-        var c0 = m.softH + m.rule;
-        var c1 = H - m.statusH - m.rule;
-        Place(mapPage, 0f, c0, W, c1 - c0);
-        Place(listPage, 0f, c0, W, c1 - c0);
-        Place(readerPage, 0f, c0, W, c1 - c0);
-        LayoutMap(W, c1 - c0);
-        LayoutList(W, c1 - c0);
-        LayoutReader(W, c1 - c0);
-
-        Place(toast, 0f, c0, W, c1 - c0);
-        toastBuiltFor = null;
-        var pointerSize = Mathf.Round(fs * 1.1f);
-        pointerEdge.rectTransform.pivot = pointerFill.rectTransform.pivot = new Vector2(3f / 48f, 1f - 3f / 48f);
-        Place(pointerEdge, 0f, 0f, pointerSize, pointerSize);
-        Place(pointerFill, 0f, 0f, pointerSize, pointerSize);
-
-        // effects: scanlines every few pixels at the LCD's own pitch, the glare across the top-left
-        var pitch = Mathf.Clamp(Mathf.RoundToInt(fs / 7f), 2, 12);
-        scan.sprite = FrontRoomsPhoneSprites.Scanlines(pitch, Mathf.Max(1, pitch / 3));
-        scan.pixelsPerUnitMultiplier = 1f;
-        Place(scan, 0f, 0f, W, H);
-        Place(glare, 0f, Mathf.Round(H * .3f), Mathf.Round(W * .8f), Mathf.Round(H * .7f));
-        Place(dim, 0f, 0f, W, H);
-        Place(dead, 0f, 0f, W, H);
-        Place(deadGlare, 0f, Mathf.Round(H * .3f), Mathf.Round(W * .8f), Mathf.Round(H * .7f));
-
-        builtListVersion = -1;
-        builtReaderDoc = null;
-    }
-
-    bool softReaderLayout;
-
-    // The soft keys: equal thirds while each word fits its third with a column to spare; else each key's share follows its
-    // word (叙事设计 12-03: the longest is 7 letters, de NOTIZEN and ru ЗАМЕТКИ, which equal thirds clipped at 19 columns).
-    // The words come from the tables once per layout and the labels once per change of keys (review 12-03: none a frame).
-    readonly float[] keyX = new float[4];
-    readonly string[] softWords = new string[3];
-    readonly string[] softLabels = new string[3];
-    int softLabelsFor = -1;
-    bool softLabelsHints;
-    string readerLabel = string.Empty;
-    int readerLabelFor = -1, readerLabelColumns = -1, readerLabelMode = -9;
-
-    void LayoutSoftKeys()
-    {
-        var W = m.screen.width;
-        Place(softRule, 0f, m.softH, W, m.rule);
-        softWords[0] = FrontRoomsLanguage.T("MAP");
-        softWords[1] = FrontRoomsLanguage.T("NOTES");
-        softWords[2] = FrontRoomsLanguage.T("DOCS");
-        var third = Mathf.Floor(W / keys.Length);
-        var even = true;
-        var total = 0f;
-        for (var i = 0; i < keys.Length; i++)
-        {
-            var need = (Width(softWords[i]) + 1) * m.charW;
-            if (need > third) even = false;
-            total += need;
-        }
-        keyX[0] = 0f;
-        for (var i = 0; i < keys.Length; i++)
-            keyX[i + 1] = i == keys.Length - 1 ? W
-                : even ? (i + 1) * third : Mathf.Round(keyX[i] + W * (Width(softWords[i]) + 1) * m.charW / Mathf.Max(1f, total));
-        for (var i = 0; i < keys.Length; i++)
-        {
-            var x = keyX[i];
-            var w = keyX[i + 1] - x;
-            keys[i].rt.gameObject.SetActive(true);
-            Place(keys[i].rt, x, 0f, w, m.softH);
-            Place(keys[i].bg, 0f, 0f, w, m.softH);
-            keys[i].label.fontSize = m.fs;
-            Place(keys[i].label, 0f, 0f, w, m.softH);
-            var dotS = Mathf.Max(3f, Mathf.Round(m.fs * .3f));
-            Place(keys[i].dot, w - dotS - m.pad * .5f, m.softH - dotS - m.pad * .4f, dotS, dotS);
-        }
-        for (var i = 0; i < keySeps.Length; i++) Place(keySeps[i], keyX[i + 1], Mathf.Round(m.softH * .2f), m.rule, Mathf.Round(m.softH * .6f));
-        softReaderLayout = false;
-        softLabelsFor = -1;
-        readerLabelFor = -1;
-    }
-
-    int SoftKeyAt(float x)
-    {
-        for (var i = 0; i < keys.Length - 1; i++) if (x < keyX[i + 1]) return i;
-        return keys.Length - 1;
-    }
-
-    Rect mapView, zoomMinusRect, zoomPlusRect, floorLeftRect, floorRightRect, floorLabelRect, stampBarRect;
-    readonly Rect[] stampRects = new Rect[4];
-    bool stampInitials;
-    // Made once per layout (review 12-03): the stamp bar's words or initials, the placed tags' initials, the floor's name
-    // and the empty map's words.
-    readonly string[] stampLabel = new string[4];
-    readonly string[] stampInitialText = new string[4];
-    int floorLabelFor = int.MinValue;
-    bool mapEmptyBuilt;
-
-    void LayoutMap(float W, float H)
-    {
-        var fs = m.fs;
-        var line = m.line;
-        // the floor switcher on top
-        var tri = Mathf.Round(fs * .62f);
-        var headY = H - line;
-        floorLeftRect = new Rect(0f, headY, m.pad * 2f + tri, line);
-        floorRightRect = new Rect(W - m.pad * 2f - tri, headY, m.pad * 2f + tri, line);
-        floorLabelRect = new Rect(floorLeftRect.xMax, headY, floorRightRect.xMin - floorLeftRect.xMax, line);
-        floorLeft.rectTransform.anchoredPosition = new Vector2(Mathf.Round(m.pad + tri * .5f), Mathf.Round(headY + line * .5f));
-        floorLeft.rectTransform.sizeDelta = new Vector2(tri, tri);
-        floorRight.rectTransform.anchoredPosition = new Vector2(Mathf.Round(W - m.pad - tri * .5f), Mathf.Round(headY + line * .5f));
-        floorRight.rectTransform.sizeDelta = new Vector2(tri, tri);
-        floorLabel.fontSize = fs;
-        Place(floorLabel, floorLabelRect);
-
-        // the stamps along the bottom: DOOR KEY NOTE ?, or their initials when the screen is narrow
-        var barH = line + Mathf.Round(m.pad * .3f);
-        stampBarRect = new Rect(0f, 0f, W, barH);
-        string[] words = { StampWord(0), StampWord(1), StampWord(2), StampWord(3) };
-        var gap = Mathf.Round(m.pad * .5f);
-        var total = 0f;
-        for (var i = 0; i < 4; i++) total += (Width(words[i]) + 1) * m.charW;
-        total += 3f * gap;
-        stampInitials = total > W - 2f * m.pad;
-        for (var i = 0; i < 4; i++)
-        {
-            stampInitialText[i] = Initial(words[i]);
-            stampLabel[i] = stampInitials ? stampInitialText[i] : words[i];
-        }
-        floorLabelFor = int.MinValue;
-        mapEmptyBuilt = false;
-        float x = m.pad;
-        if (stampInitials)
-        {
-            var each = Mathf.Floor((W - 2f * m.pad - 3f * gap) / 4f);
-            for (var i = 0; i < 4; i++) { stampRects[i] = new Rect(x, Mathf.Round(m.pad * .15f), each, line); x += each + gap; }
-        }
-        else
-        {
-            var spare = Mathf.Max(0f, (W - 2f * m.pad - total) / 4f);
-            for (var i = 0; i < 4; i++)
-            {
-                var w = Mathf.Round((Width(words[i]) + 1) * m.charW + spare);
-                stampRects[i] = new Rect(Mathf.Round(x), Mathf.Round(m.pad * .15f), w, line);
-                x += w + gap;
-            }
-        }
-        for (var i = 0; i < 4; i++)
-        {
-            var k = stampKeys[i];
-            Place(k.rt, stampRects[i]);
-            Place(k.bg, 0f, 0f, stampRects[i].width, stampRects[i].height);
-            Round(k.bg, Mathf.Max(1f, fs * .12f));
-            k.label.fontSize = fs;
-            Place(k.label, 0f, 0f, stampRects[i].width, stampRects[i].height);
-        }
-
-        // the plan between them
-        var vy = barH + Mathf.Round(m.pad * .25f);
-        mapView = new Rect(Mathf.Round(m.pad * .5f), vy, W - 2f * Mathf.Round(m.pad * .5f), headY - Mathf.Round(m.pad * .2f) - vy);
-        Place(mapViewport, mapView);
-        mapEmpty.fontSize = fs;
-        Place(mapEmpty, 0f, 0f, mapView.width, mapView.height);
-
-        var zb = line;
-        var inset = Mathf.Round(m.pad * .3f);
-        var e = m.rule;
-        zoomPlusRect = new Rect(mapView.width - inset - zb, inset, zb, zb);
-        zoomMinusRect = new Rect(zoomPlusRect.x - zb - inset, inset, zb, zb);
-        Place(zoomPlusEdge, zoomPlusRect);
-        Place(zoomPlusBg, zoomPlusRect.x + e, zoomPlusRect.y + e, zb - 2f * e, zb - 2f * e);
-        Place(zoomMinusEdge, zoomMinusRect);
-        Place(zoomMinusBg, zoomMinusRect.x + e, zoomMinusRect.y + e, zb - 2f * e, zb - 2f * e);
-        var bar = Mathf.Max(1f, Mathf.Round(fs * .1f));
-        var bl = Mathf.Round(zb * .5f);
-        Place(zoomMinusBar, zoomMinusRect.center.x - bl * .5f, zoomMinusRect.center.y - bar * .5f, bl, bar);
-        Place(zoomPlusH, zoomPlusRect.center.x - bl * .5f, zoomPlusRect.center.y - bar * .5f, bl, bar);
-        Place(zoomPlusV, zoomPlusRect.center.x - bar * .5f, zoomPlusRect.center.y - bl * .5f, bar, bl);
-    }
-
-    static string StampWord(int i)
-    {
-        switch (i)
-        {
-            case 0: return FrontRoomsLanguage.T("DOOR");
-            // 设置菜单 12-03: the plain KEY row is the key map's keyboard key; the stamp is a door key.
-            case 1: return FrontRoomsLanguage.IsEnglish ? "KEY" : FrontRoomsLanguage.T("KEY (door key)");
-            case 2: return FrontRoomsLanguage.T("NOTE");
-            default: return "?";
-        }
-    }
-
-    /// <summary>A stamp word's first letter (a surrogate pair kept whole).</summary>
-    static string Initial(string w)
-    {
-        if (string.IsNullOrEmpty(w)) return "?";
-        return w.Length > 1 && char.IsHighSurrogate(w[0]) ? w.Substring(0, 2) : w.Substring(0, 1);
-    }
-
-    Rect listView;
-    // The count and the empty words, made when they change (review 12-03).
-    int listCountFor = -1, listEmptyFor = -1;
-
-    void LayoutList(float W, float H)
-    {
-        var line = m.line;
-        listTitle.fontSize = listCount.fontSize = listEmpty.fontSize = m.fs;
-        Place(listTitle, m.pad, H - line, W - 2f * m.pad, line);
-        Place(listCount, m.pad, H - line, W - 2f * m.pad, line);
-        Place(listRule, m.pad * .5f, H - line - m.rule, W - m.pad, m.rule);
-        listView = new Rect(0f, 0f, W, H - line - m.rule);
-        Place(listViewport, listView);
-        Place(listEmpty, m.pad, 0f, W - 2f * m.pad, listView.height);
-        builtListVersion = -1;
-        listCountFor = -1;
-        listEmptyFor = -1;
-    }
-
-    Rect readerView;
-
-    void LayoutReader(float W, float H)
-    {
-        readerView = new Rect(0f, 0f, W, H);
-        builtReaderDoc = null;
-    }
-
-    // =================================================================== text helpers (Plex Mono is monospaced: wrap by columns)
-
-    /// <summary>A full-width glyph (Chinese, Japanese, Korean, full-width forms): two columns of the mono grid.</summary>
-    static bool Wide(char c) => c >= '\u1100' && (c <= '\u115f' || (c >= '\u2e80' && c <= '\ua4cf') || (c >= '\uac00' && c <= '\ud7a3')
-        || (c >= '\uf900' && c <= '\ufaff') || (c >= '\ufe30' && c <= '\ufe4f') || (c >= '\uff00' && c <= '\uff60') || (c >= '\uffe0' && c <= '\uffe6'));
-
-    /// <summary>Columns <paramref name="s"/> takes on the mono grid.</summary>
-    static int Width(string s)
-    {
-        if (string.IsNullOrEmpty(s)) return 0;
-        var w = 0;
-        for (var i = 0; i < s.Length; i++) w += Wide(s[i]) ? 2 : 1;
-        return w;
-    }
-
-    static readonly System.Text.StringBuilder wrapLine = new System.Text.StringBuilder();
-
-    /// <summary>Lines of at most <paramref name="columns"/> (Width): Latin breaks at spaces, a full-width glyph anywhere, a word
-    /// longer than a line is cut.</summary>
-    static void Wrap(string text, int columns, List<string> into)
-    {
-        into.Clear();
-        columns = Mathf.Max(4, columns);
-        if (string.IsNullOrEmpty(text)) return;
-        var paragraphs = text.Replace("\r", "").Split('\n');
-        var line = wrapLine;
-        for (var p = 0; p < paragraphs.Length; p++)
-        {
-            var s = paragraphs[p];
-            line.Length = 0;
-            var lineW = 0;
-            var space = false;
-            var i = 0;
-            while (i < s.Length)
-            {
-                if (s[i] == ' ') { space = line.Length > 0; i++; continue; }
-                int j;
-                int unitW;
-                if (Wide(s[i])) { j = i + 1; unitW = 2; }
-                else
-                {
-                    j = i;
-                    while (j < s.Length && s[j] != ' ' && !Wide(s[j])) j++;
-                    unitW = j - i;
-                }
-                var gap = space ? 1 : 0;
-                if (lineW + gap + unitW <= columns)
-                {
-                    if (gap > 0) line.Append(' ');
-                    line.Append(s, i, j - i);
-                    lineW += gap + unitW;
-                    space = false;
-                    i = j;
-                    continue;
-                }
-                if (line.Length > 0)
-                {
-                    into.Add(line.ToString());
-                    line.Length = 0;
-                    lineW = 0;
-                    space = false;
-                    continue;
-                }
-                // A word longer than a whole line: cut at the line's width.
-                var take = Mathf.Min(columns, j - i);
-                into.Add(s.Substring(i, take));
-                i += take;
-            }
-            into.Add(line.ToString());
-        }
-    }
-
-    static string Clip(string s, int columns)
-    {
-        if (string.IsNullOrEmpty(s)) return string.Empty;
-        columns = Mathf.Max(2, columns);
-        if (Width(s) <= columns) return s;
-        var w = 0;
-        var n = 0;
-        while (n < s.Length)
-        {
-            var cw = Wide(s[n]) ? 2 : 1;
-            if (w + cw > columns - 1) break;
-            w += cw;
-            n++;
-        }
-        return s.Substring(0, n).TrimEnd() + "\u2026";
-    }
-
-    Text PooledText(List<Text> pool, int index, Transform parent, bool bold)
-    {
-        while (pool.Count <= index) pool.Add(Txt("line", parent, bold, TextAnchor.MiddleLeft));
-        var t = pool[index];
-        t.font = bold ? medium : regular;
-        textBold[t] = bold;
-        t.gameObject.SetActive(true);
-        return t;
+        Place(field, 0f, 0f, m.screen.width, m.screen.height);
     }
 
     // =================================================================== per frame: input (the host calls it before the game)
@@ -1092,10 +669,10 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
                 // In proportion to the wheel: about 3 lines a notch (the Input System gives about 1 a notch), a trackpad's
                 // small steps stay small (review 12-03: a floor of half a line a frame raced through a memo).
                 var wheel = mouse != null && !touchMode ? mouse.scroll.y.ReadValue() : 0f;
-                if (Mathf.Abs(wheel) > .001f) readerScroll -= Mathf.Clamp(wheel * 3f, -6f, 6f) * m.line;
-                if (padDir != 0) readerScroll -= padDir * m.line * 3f;
-                if (kb != null && kb.pageDownKey.wasPressedThisFrame) readerScroll += readerViewH * .85f;
-                if (kb != null && kb.pageUpKey.wasPressedThisFrame) readerScroll -= readerViewH * .85f;
+                if (Mathf.Abs(wheel) > .001f) readerScroll -= Mathf.Clamp(wheel * 3f, -6f, 6f) * LineDots;
+                if (padDir != 0) readerScroll -= padDir * LineDots * 3f;
+                if (kb != null && kb.pageDownKey.wasPressedThisFrame) readerScroll += screens.ReaderRoom * .85f;
+                if (kb != null && kb.pageUpKey.wasPressedThisFrame) readerScroll -= screens.ReaderRoom * .85f;
             }
             FrontRoomsPhone.BackOffered = true;
             return;
@@ -1186,8 +763,6 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     static bool shortcutsResolved;
     static Keyboard shortcutKb;
     static Gamepad shortcutPad;
-    /// <summary>Counts changes of the phone's keys: the soft keys' and the reader's hints follow it.</summary>
-    static int shortcutsVersion;
 
     static bool Pressed(int k)
     {
@@ -1211,7 +786,6 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         {
             for (var k = 0; k < ShortcutCount; k++) shortcutPath[k] = ResolveShortcut(k);
             shortcutsResolved = true;
-            shortcutsVersion++;
         }
         if (!changed && kb == shortcutKb && pad == shortcutPad) return;
         shortcutKb = kb;
@@ -1243,14 +817,6 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         return string.Empty;
     }
 
-    /// <summary>The page key's name for the soft keys' hint: the digit at home, else the key it moved to; null for none.</summary>
-    static string PageKeyName(int k)
-    {
-        var path = shortcutPath[k];
-        if (string.IsNullOrEmpty(path)) return null;
-        return path == ShortcutHome[k] ? (k + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) : FrontRoomsInput.KeyName(path);
-    }
-
     void TickPointer(Mouse mouse)
     {
         if (mouse == null) { PointerOff(); return; }
@@ -1269,7 +835,11 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             var d = mouse.delta.ReadValue() * Mathf.Max(.5f, m.view.y / 1080f);
             rmbTravel += d.magnitude;
             var o = ScreenOrigin();
-            pointerPos = new Vector2(Mathf.Clamp(pointerPos.x + d.x, o.x, o.x + m.screen.width - 1f), Mathf.Clamp(pointerPos.y + d.y, o.y, o.y + m.screen.height - 1f));
+            // The tip stays on rows 14-191 (DotOf's row = 191 - floor(y / Ph)): rows 0-13 are the strip's, where the screens
+            // draw no pointer, and the switcher's targets reach up to row 0, so a tip there would step floors unseen. The
+            // bound sits half a px below row 13's lowest px, clear of float rounding.
+            var top = o.y + (FrontRoomsPhoneCanvas.H - FrontRoomsPhoneCanvas.MatrixTop) * DotPy() - .5f;
+            pointerPos = new Vector2(Mathf.Clamp(pointerPos.x + d.x, o.x, o.x + m.screen.width - 1f), Mathf.Clamp(pointerPos.y + d.y, o.y, top));
             if (mouse.leftButton.wasPressedThisFrame) { lmbDown = true; Down(PointerId, pointerPos); }
             else if (lmbDown && mouse.leftButton.isPressed) Drag(PointerId, pointerPos);
             if (lmbDown && mouse.leftButton.wasReleasedThisFrame) { lmbDown = false; Up(PointerId, pointerPos, false); }
@@ -1299,23 +869,68 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         return -(1f - e) * LiftTravel(m);
     }
 
-    // 游戏视觉's body A around the screen (12-03): 1.179 x the screen's height wide around a 3 : 4 screen, its antenna knob
-    // 0.430 x the height above the screen's top; it runs off the bottom of the frame.
-    const float BodyKnobAbove = .430f, BodySideOfHeight = .2145f;
+    // 游戏视觉's body A around the screen (12-03, Kit_Phone_Handset): around a 3 : 4 screen it reaches 0.609 x the screen's
+    // height to the left of the screen's centre and 0.589 to the right (the model's own bounds, turned to face the eye), and its
+    // antenna knob stands 0.430 x the height above the screen's top; it runs off the bottom of the frame.
+    const float BodyKnobAbove = .430f, BodyLeftOfHeight = .609f, BodyRightOfHeight = .589f;
+    // How that body meets a screen off 3 : 4 (FrontRoomsPhoneBody.ScreenAspect and MaxStretch, and its Pose): it stretches
+    // across by at most 1.12, then grows whole until its panel covers the screen, up to 1.6 view heights (the Pose's own cap;
+    // past it the screen's ink runs onto the plastic). The grid's glass is 3 : 4 on every device, so it neither stretches nor
+    // grows past whole-pixel rounding; the box and the raise's travel below follow it all the same (12-03: when 19 columns
+    // widened an iPhone's screen the drawn body passed BodyRect by about 31 pt a side).
+    const float BodyScreenAspect = .75f, BodyMaxStretch = 1.12f, BodyPanelMinOfView = .05f, BodyPanelMaxOfView = 1.6f;
+
+    /// <summary>游戏视觉's panel around <paramref name="screen"/>: its height (the screen's, or more where the screen is wider
+    /// than the stretch reaches, held to 0.05 to 1.6 view heights as the body holds it) and how much it is stretched across.
+    /// Centred on the screen.</summary>
+    static void BodyPanel(Rect screen, float viewH, out float panelH, out float stretch)
+    {
+        var ratio = screen.width / Mathf.Max(1f, screen.height) / BodyScreenAspect;
+        stretch = Mathf.Clamp(ratio, 1f / BodyMaxStretch, BodyMaxStretch);
+        panelH = Mathf.Max(screen.height, screen.width / (BodyScreenAspect * stretch));
+        var vh = Mathf.Max(1f, viewH);
+        panelH = Mathf.Clamp(panelH, BodyPanelMinOfView * vh, BodyPanelMaxOfView * vh);
+    }
+
+    /// <summary>The top of 游戏视觉's body (its antenna knob) at Lift 1, pixels from the bottom.</summary>
+    static float BodyTop(Rect screen, float viewH)
+    {
+        float panelH, stretch;
+        BodyPanel(screen, viewH, out panelH, out stretch);
+        return screen.center.y + (.5f + BodyKnobAbove) * panelH;
+    }
 
     /// <summary>How far below its place the raise starts: until the phone's top has left the frame. With 游戏视觉's body
     /// (DrawBezel false) its top is the antenna knob, and the layer slides by that same amount, so screen and body stay in
     /// register.</summary>
     static float LiftTravel(Metrics mm) =>
-        DrawBezel ? mm.body.yMax + mm.antenna.height + 8f : mm.screen.yMax + BodyKnobAbove * mm.screen.height;
+        DrawBezel ? mm.body.yMax + mm.antenna.height + 8f : BodyTop(mm.screen, mm.view.y);
 
     /// <summary>The raised phone's whole body, screen pixels, bottom-left origin, at Lift 1: the placeholder's, or with
-    /// 游戏视觉's body its box (the screen plus 0.2145 x its height each side, the frame bottom to the knob's top).</summary>
+    /// 游戏视觉's body its box (0.609 x its panel's height left of the centre and 0.589 right, times the stretch; the frame
+    /// bottom to the knob's top).</summary>
     static Rect BodyBox(Metrics mm)
     {
         if (DrawBezel) return Rect.MinMaxRect(mm.body.xMin, Mathf.Max(0f, mm.body.yMin), mm.body.xMax, mm.body.yMax);
-        var side = Mathf.Round(BodySideOfHeight * mm.screen.height);
-        return Rect.MinMaxRect(mm.screen.xMin - side, 0f, mm.screen.xMax + side, Mathf.Round(mm.screen.yMax + BodyKnobAbove * mm.screen.height));
+        float panelH, stretch;
+        BodyPanel(mm.screen, mm.view.y, out panelH, out stretch);
+        var cx = mm.screen.center.x;
+        return Rect.MinMaxRect(Mathf.Round(cx - BodyLeftOfHeight * panelH * stretch), 0f, Mathf.Round(cx + BodyRightOfHeight * panelH * stretch),
+            Mathf.Round(BodyTop(mm.screen, mm.view.y)));
+    }
+
+    /// <summary>The glass the player sees, with the screen's bottom-left at <paramref name="origin"/>: the screen, and with
+    /// 游戏视觉's body its lit panel where that reaches further. With the grid's 3 : 4 glass the panel is the screen itself
+    /// (its stretch takes up the whole-pixel rounding) on every device, so no blank lit glass lies round the ink.</summary>
+    Rect GlassAt(Vector2 origin)
+    {
+        var r = new Rect(origin, m.screen.size);
+        if (DrawBezel || isPreview) return r;
+        float panelH, stretch;
+        BodyPanel(m.screen, m.view.y, out panelH, out stretch);
+        var halfW = .5f * BodyScreenAspect * stretch * panelH;
+        var c = r.center;
+        return Rect.MinMaxRect(Mathf.Min(r.xMin, c.x - halfW), Mathf.Min(r.yMin, c.y - .5f * panelH), Mathf.Max(r.xMax, c.x + halfW), Mathf.Max(r.yMax, c.y + .5f * panelH));
     }
 
     // =================================================================== actions
@@ -1389,7 +1004,6 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         records.MarkOpened(d);
         readerDoc = d;
         readerScroll = 0f;
-        builtReaderDoc = null;
         FrontRoomsPhone.SetReader(true);
     }
 
@@ -1436,14 +1050,58 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
 
     // =================================================================== touch and the pointer (the touch layer forwards fingers)
 
-    /// <summary>A finger at <paramref name="px"/> (screen pixels, bottom-left) is on the raised phone: the touch layer gives it here.</summary>
+    /// <summary>A finger at <paramref name="px"/> (screen pixels, bottom-left) is on the raised phone: the touch layer gives it here.
+    /// The glass and 8 pt around it, not the whole body (设置菜单's option A, IA section 8.6, 12-03): the body's plastic runs
+    /// over the stick's rest on an iPhone, and over the whole width from 150 % text on an SE, where a finger must still walk
+    /// and look with the phone up (A72). The glass is the one drawn (GlassAt: the screen, with the grid's 3 : 4 glass). A
+    /// finger off the ink acts on the ink's nearest point (LocalOf).</summary>
     public static bool TouchesPhone(Vector2 px)
     {
         if (live == null || !live.metricsValid || !FrontRoomsPhone.Raised || !FrontRoomsPhone.Live) return false;
         var o = live.ScreenOrigin();
-        var box = BodyBox(live.m);
-        var bodyTop = box.yMax + live.LiftOffset();
-        return px.x >= box.xMin && px.x <= box.xMax && px.y <= bodyTop && px.y >= 0f && o.y < live.m.view.y;
+        if (o.y >= live.m.view.y) return false;
+        var g = live.GlassAt(o);
+        var e = TouchMargin;
+        return px.x >= g.xMin - e && px.x <= g.xMax + e && px.y >= g.yMin - e && px.y <= g.yMax + e;
+    }
+
+    /// <summary>A finger at <paramref name="px"/> is on the raised phone's glass itself (TouchesPhone without the 8 pt margin).
+    /// The touch layer tests it before the PHONE button's hit circle, which reaches into the glass's right edge on a small
+    /// phone at a large CONTROLS SIZE (an SE at 140 %: the list's scroll bar), so a drag there scrolls instead of lowering
+    /// the phone; the margin and the rest of the circle keep today's order.</summary>
+    public static bool TouchesGlass(Vector2 px)
+    {
+        if (live == null || !live.metricsValid || !FrontRoomsPhone.Raised || !FrontRoomsPhone.Live) return false;
+        var o = live.ScreenOrigin();
+        if (o.y >= live.m.view.y) return false;
+        var g = live.GlassAt(o);
+        return px.x >= g.xMin && px.x <= g.xMax && px.y >= g.yMin && px.y <= g.yMax;
+    }
+
+    /// <summary>A finger at <paramref name="px"/> is over the raised phone, glass or plastic (BodyRect where the phone stands
+    /// now). Only the glass takes a finger (TouchesPhone); with a pad or keyboard in hand a finger on the plastic keeps that
+    /// mode and a HOLD phone up, and does nothing (the touch layer, review 12-04).</summary>
+    public static bool OverBody(Vector2 px)
+    {
+        if (TouchesPhone(px)) return true;
+        if (live == null || !live.metricsValid || !FrontRoomsPhone.Raised || !FrontRoomsPhone.Live) return false;
+        var b = BodyBox(live.m);
+        var dy = live.LiftOffset();
+        // 游戏视觉's body runs off the bottom of the frame; the placeholder's has a bottom of its own.
+        var bottom = DrawBezel ? b.yMin + dy : float.NegativeInfinity;
+        return px.x >= b.xMin && px.x <= b.xMax && px.y >= bottom && px.y <= b.yMax + dy;
+    }
+
+    /// <summary>The finger's margin around the glass: 8 pt, in screen pixels.</summary>
+    static float TouchMargin => 8f * Mathf.Max(.01f, FrontRoomsHandheld.PointScale);
+
+    /// <summary>A point on the screen, from its bottom-left: a finger off the ink (in TouchesPhone's 8 pt margin) acts on the
+    /// ink's nearest point (a thumb that lands just below a soft key presses it); the desktop pointer stays where it is.</summary>
+    Vector2 LocalOf(int id, Vector2 px)
+    {
+        var local = px - ScreenOrigin();
+        if (id == PointerId) return local;
+        return new Vector2(Mathf.Clamp(local.x, 0f, Mathf.Max(0f, m.screen.width - .5f)), Mathf.Clamp(local.y, 0f, Mathf.Max(0f, m.screen.height - .5f)));
     }
 
     public static void TouchBegan(int id, Vector2 px) { if (live != null) live.Down(id, px); }
@@ -1454,13 +1112,14 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
 
     public static void TouchCancelAll() { if (live != null) live.fingers.Clear(); }
 
-    float Slop => Mathf.Max(8f, m.fs * .55f);
+    // A finger that moves this far is a drag, not a tap: 0.55 of the 9-dot body line, 8 px at the least (decision 9).
+    float Slop => Mathf.Max(8f, .55f * 9f * m.P);
 
     void Down(int id, Vector2 px)
     {
         if (!metricsValid || !FrontRoomsPhone.Raised || FrontRoomsPhone.Dead) return;
         var f = new Finger { id = id, start = px, last = px, startTime = Time.unscaledTime };
-        var local = px - ScreenOrigin();
+        var local = LocalOf(id, px);
         f.target = TargetAt(local, out f.index);
         // A finger lets the list go where it drags; the desktop pointer too once it takes the list (review 12-03: keeping
         // the wheel's selection in view stopped a pointer drag at the viewport's edge).
@@ -1505,16 +1164,27 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
                     else if (pinchSpread > 1f && spread / pinchSpread < .74f) { Zoom(-1); pinchSpread = spread; }
                     break;
                 }
-                var cell = CellPx();
-                if (cell > .5f) { centre -= delta / cell; follow = false; }
+                // The plan goes with the finger: delta px / (Cell x P) cells (decision 9), x east, y north (up the glass,
+                // as screen px run). It goes on from the centre the last draw settled (FrontRoomsPhoneMapDots: clamped).
+                var cell = CellDots();
+                float cx = cell * DotPx(), cy = cell * DotPy();
+                if (cx > .5f && cy > .5f)
+                {
+                    centre -= new Vector2(delta.x / cx, delta.y / cy);
+                    follow = false;
+                }
                 break;
             }
             case TList:
-                if (page == FrontRoomsPhonePage.Notes) scrollNotes = f.scrollStart + (px.y - f.start.y);
-                else scrollDocs = f.scrollStart + (px.y - f.start.y);
+            {
+                // In dots: a finger moving up the glass brings up what is further down (the list draws its nearest line or item).
+                var s = f.scrollStart + (px.y - f.start.y) / DotPy();
+                if (page == FrontRoomsPhonePage.Notes) scrollNotes = s;
+                else scrollDocs = s;
                 break;
+            }
             case TReader:
-                readerScroll = f.scrollStart + (px.y - f.start.y);
+                readerScroll = f.scrollStart + (px.y - f.start.y) / DotPy();
                 break;
         }
     }
@@ -1526,7 +1196,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         fingers.Remove(id);
         // A screen that died under the finger takes no tap (it would open a page behind the dead glass and hold the world).
         if (cancelled || f.moved || f.gesture || !metricsValid || !FrontRoomsPhone.Raised || FrontRoomsPhone.Dead) return;
-        var local = px - ScreenOrigin();
+        var local = LocalOf(id, px);
         int index;
         var target = TargetAt(local, out index);
         if (target != f.target || index != f.index) return;
@@ -1546,83 +1216,73 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             case TStamp: stampArmed = stampArmed == index ? -1 : index; break;
             case TMap: TapMap(local); break;
             case TList:
-            {
-                var i = RowAt(local) - ForeignOffset(page == FrontRoomsPhonePage.Notes);
-                if (i >= 0 && i < items.Count)
+                // An item opens (its index in the list the screen drew); the ForeignNote line and the room round the items
+                // (FrontRoomsPhoneScreens.ForeignLine, ListRoom) do nothing.
+                if (index >= 0 && index < items.Count)
                 {
-                    if (page == FrontRoomsPhonePage.Notes) selNotes = i; else selDocs = i;
-                    Open(items[i]);
+                    if (page == FrontRoomsPhonePage.Notes) selNotes = index;
+                    else selDocs = index;
+                    Open(items[index]);
                 }
                 break;
-            }
         }
     }
 
+    /// <summary>What the finger or the pointer at <paramref name="local"/> (px from the glass's bottom-left) is on: off the
+    /// glass the bezel; on it the target the screens recorded at its dot while they drew the mask shown (decision 9:
+    /// FrontRoomsPhoneScreens.Targets, then its Areas).</summary>
     int TargetAt(Vector2 local, out int index)
     {
         index = -1;
         if (local.x < 0f || local.y < 0f || local.x >= m.screen.width || local.y >= m.screen.height) return TBezel;
-        if (local.y < m.softH)
-        {
-            index = FrontRoomsPhone.ReaderOpen ? 0 : SoftKeyAt(local.x);
-            return TSoft;
-        }
-        if (FrontRoomsPhone.ReaderOpen) return TReader;
-        var c = local - new Vector2(0f, m.softH + m.rule);
-        if (page == FrontRoomsPhonePage.Map)
-        {
-            if (floorLeftRect.Contains(c)) return TFloorLeft;
-            if (floorRightRect.Contains(c)) return TFloorRight;
-            if (floorLabelRect.Contains(c)) return TFloorLabel;
-            for (var i = 0; i < 4; i++)
-                if (Grow(stampRects[i], m.pad * .25f).Contains(c)) { index = i; return TStamp; }
-            var v = c - mapView.position;
-            if (Grow(zoomMinusRect, m.pad * .3f).Contains(v)) return TZoomMinus;
-            if (Grow(zoomPlusRect, m.pad * .3f).Contains(v)) return TZoomPlus;
-            if (mapView.Contains(c)) return TMap;
-            return TNone;
-        }
-        if (listView.Contains(c)) return TList;
-        return TNone;
+        int col, row;
+        DotOf(local, out col, out row);
+        return screens.TargetAt(col, row, out index);
     }
 
-    static Rect Grow(Rect r, float by) => new Rect(r.x - by, r.y - by, r.width + 2f * by, r.height + 2f * by);
+    /// <summary>px from the glass's bottom-left to its dot (decision 9): column = clamp(floor(x / Pw), 0, 143), row = 191 -
+    /// clamp(floor(y / Ph), 0, 191), with Pw = w / 144 and Ph = h / 192 of the glass as laid (whole px). The desktop pointer
+    /// is clamped the same way (O4.6) and kept to rows 14-191 (TickPointer).</summary>
+    void DotOf(Vector2 local, out int col, out int row)
+    {
+        col = Mathf.Clamp(Mathf.FloorToInt(local.x / DotPx()), 0, FrontRoomsPhoneCanvas.W - 1);
+        row = FrontRoomsPhoneCanvas.H - 1 - Mathf.Clamp(Mathf.FloorToInt(local.y / DotPy()), 0, FrontRoomsPhoneCanvas.H - 1);
+    }
 
-    // The plan's scale is the zoom's alone (IA section 8.2: PHONE TEXT SIZE scales the words and icons, "Map zoom stays
-    // separate"; review 12-03): cells at 100 % text, whatever the text size; the labels, stamps and arrow grow with it.
-    float CellPx() => Mathf.Round(Mathf.Max(9f, BaseTextPixels(m.view)) * ZoomSteps[Mathf.Clamp(zoom, 0, ZoomSteps.Length - 1)] * 4f) / 4f;
+    float DotPx() => Mathf.Max(.001f, m.screen.width / FrontRoomsPhoneCanvas.W);
 
+    float DotPy() => Mathf.Max(.001f, m.screen.height / FrontRoomsPhoneCanvas.H);
+
+    /// <summary>The map's cell in dots: 5, 8 or 12 a 3 m cell by the zoom (spec 7.1, decision 11).</summary>
+    int CellDots() => ZoomSteps[Mathf.Clamp(zoom, 0, ZoomSteps.Length - 1)];
+
+    /// <summary>A tap on the plan, on the map as drawn: a placed stamp under it (its tile and a dot round it) comes off when
+    /// none is armed or the armed one is its kind; else an armed stamp goes on the room of the cell under the finger
+    /// (FrontRoomsPhoneMapDots.CellAt).</summary>
     void TapMap(Vector2 local)
     {
         var f = records.Floor(mapFloor);
-        if (f == null) return;
-        var v = local - new Vector2(0f, m.softH + m.rule) - mapView.position;
-        // A placed stamp under the finger comes off.
-        for (var i = 0; i < tagsUsed; i++)
+        if (f == null || !screens.MapDrawn) return;
+        int col, row;
+        DotOf(local, out col, out row);
+        var tags = screens.Map.Tags;
+        for (var i = 0; i < tags.Count; i++)
         {
             var t = tags[i];
-            var r = new Rect(t.rt.anchoredPosition + mapView.size * .5f - t.rt.sizeDelta * .5f, t.rt.sizeDelta);
-            if (!Grow(r, m.pad * .2f).Contains(v)) continue;
-            if (stampArmed < 0 || stampArmed == t.stamp) { records.ToggleStamp(mapFloor, t.room, (FrontRoomsPhoneStamp)t.stamp); stampArmed = -1; return; }
+            if (col < t.X - 1 || col > t.X + t.W || row < t.Y - 1 || row > t.Y + t.H) continue;
+            if (stampArmed < 0 || stampArmed == (int)t.Stamp)
+            {
+                records.ToggleStamp(mapFloor, t.Room, t.Stamp);
+                stampArmed = -1;
+                return;
+            }
         }
         if (stampArmed < 0) return;
-        var cellPx = CellPx();
-        var mpos = centre + (v - mapView.size * .5f) / Mathf.Max(.5f, cellPx);
-        var cell = new GridCoord(Mathf.FloorToInt(mpos.x), Mathf.FloorToInt(mpos.y));
+        var cell = FrontRoomsPhoneMapDots.CellAt(screens.Map, col, row);
         FrontRoomsPhoneCell known;
         if (!f.Cells.TryGetValue(cell, out known)) return;
         records.ToggleStamp(mapFloor, known.room, (FrontRoomsPhoneStamp)stampArmed);
         stampArmed = -1;
-    }
-
-    int RowAt(Vector2 local)
-    {
-        var c = local - new Vector2(0f, m.softH + m.rule) - listView.position;
-        var scroll = page == FrontRoomsPhonePage.Notes ? scrollNotes : scrollDocs;
-        var fromTop = listView.height - c.y + scroll;
-        for (var i = 0; i < rowsUsed; i++)
-            if (fromTop >= rows[i].y && fromTop < rows[i].y + rows[i].h) return i;
-        return -1;
     }
 
     // =================================================================== phone events (A73) and the low warning
@@ -1670,17 +1330,13 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             eventKind = pendingKind;
             eventText = pendingText;
             eventUntil = pendingSeconds > 0f ? now + pendingSeconds : float.PositiveInfinity;
-            // PlanGarbled: one still wrong picture, then right (two changes, never a loop; the same with REDUCE SCREEN EFFECTS).
-            if (eventKind == FrontRoomsPhoneEvent.PlanGarbled) garbleSeed++;
+            // PlanGarbled: one still wrong picture, then right (two changes, never a loop; the same with REDUCE SCREEN EFFECTS):
+            // the draw key's garble flag draws the map once as the event begins and once as it ends (GarbleNow).
             if (eventKind == FrontRoomsPhoneEvent.ForeignNote) { selNotes = 0; scrollNotes = 0f; }
-            builtListVersion = -1;
-            statusValid = false;
         }
         if (eventOn && (now >= eventUntil || !FrontRoomsPhone.Raised || FrontRoomsPhone.Dead || FrontRoomsPhone.ReaderOpen || !EventPageShown(eventKind)))
         {
             eventOn = false;
-            builtListVersion = -1;
-            statusValid = false;
         }
     }
 
@@ -1696,9 +1352,11 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             if (t < .9f) return .6f;
             return Mathf.Lerp(.6f, 1f, (t - .9f) / .3f);
         }
-        // One flicker: two frames down to 35 %.
+        // One flicker down to 35 %: 33 ms (信息设计 spec section 8), and two frames at the least. Two frames alone lasted 17 ms at
+        // 120 fps and less uncapped (教程设计 12-03: it nearly vanished).
         var frames = Time.frameCount - warnFrame;
-        return frames >= 0 && frames < 2 ? .35f : 1f;
+        var since = Time.unscaledTime - warnAt;
+        return frames >= 0 && (frames < 2 || since < FlickerSeconds) ? .35f : 1f;
     }
 
     // =================================================================== per frame: drawing
@@ -1708,9 +1366,28 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         if (root == null) return;
         if (isPreview) { DrawPreview(); return; }
         TickEvents();
+        TickLift();
+
+        // Hidden under the pause sheet and in a close-up; in the cradle the phone is not in hand.
+        var shown = drawLift > .001f && FrontRoomsPhone.Live && !FrontRoomsPhone.Docked;
+        if (canvas != null && canvas.enabled != shown) canvas.enabled = shown;
+        EnsureMetrics();
+        PublishRects();
+        if (!shown) return;
+        DrawFrame();
+    }
+
+    /// <summary>The drawn pose for this frame, once: up over the raise's 0.35 s, down in 0.15 s (control is the player's at
+    /// once). The phone host calls it in its Update (order -480), right after the pose, so 游戏视觉's body (its Update reads
+    /// Lift) and this layer (LateUpdate) stand at the same Lift in the same frame; the body had read the frame before's
+    /// (review 12-04: 58 pt apart in the raise's fourth frame on an iPhone 16 Pro, and a blank body one frame after the drop).
+    /// LateUpdate calls it when the host has not (no run).</summary>
+    internal void TickLift()
+    {
+        if (isPreview || liftFrame == Time.frameCount) return;
+        liftFrame = Time.frameCount;
         var raised = FrontRoomsPhone.Raised;
         var now = Time.unscaledTime;
-        // The drawn pose: up over the raise's 0.35 s, down in 0.15 s (control is the player's at once).
         if (raised) drawLift = FrontRoomsPhone.RaiseProgress;
         else
         {
@@ -1723,51 +1400,40 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         if (FrontRoomsHandheld.ReduceMotion) drawLift = raised ? (drawLift > 0f ? 1f : 0f) : 0f;
         // Lift is the eased pose the layer stands at (CONTRACT section 2): 游戏视觉's body uses it as it is.
         FrontRoomsPhone.Lift = FrontRoomsTouchMotion.Evaluate(FrontRoomsTouchMotion.Ease.OutCubic, Mathf.Clamp01(drawLift));
+    }
 
-        // Hidden under the pause sheet and in a close-up; in the cradle the phone is not in hand.
-        var shown = drawLift > .001f && FrontRoomsPhone.Live && !FrontRoomsPhone.Docked;
-        if (canvas != null && canvas.enabled != shown) canvas.enabled = shown;
-        EnsureMetrics();
-        PublishRects();
-        if (!shown) return;
-        DrawFrame(Time.unscaledDeltaTime);
+    // =================================================================== per frame: the glass
+
+    /// <summary>A handheld's safe area as the HUD and the touch layout keep to it: iOS's, less a camera band iOS folded in
+    /// (FrontRoomsHandheld.BleedSafeAreaPixels; only the Duo's displays differ from iOS's own). The glass is centred in it, so
+    /// it stands where the touch layout leaves room for it (设置菜单 12-04 08:51: centred in iOS's own area, which folds the
+    /// camera's 84 pt band in, the glass ran under PHONE on a settled Duo outer screen, and from CONTROLS SIZE 120 the
+    /// button's centre was on the glass). Read once a frame by the HUD already, so it costs nothing here.</summary>
+    static Rect HandheldSafe()
+    {
+        var area = FrontRoomsHandheld.BleedSafeAreaPixels;
+        return area.width > 0f && area.height > 0f ? area : FrontRoomsHandheld.SafeAreaPixels;
     }
 
     void EnsureMetrics()
     {
         var view = new Vector2(Screen.width, Screen.height);
-        var safe = FrontRoomsHandheld.Active ? FrontRoomsHandheld.SafeAreaPixels : new Rect(0f, 0f, view.x, view.y);
-        var reader = !isPreview && FrontRoomsPhone.ReaderOpen;
-        var target = reader ? 1f : 0f;
-        var dt = Time.unscaledDeltaTime;
-        var blendBefore = readerBlend;
-        readerBlend = FrontRoomsHandheld.ReduceMotion ? target : Mathf.MoveTowards(readerBlend, target, dt / ReaderBlendSeconds);
-        if (FrontRoomsLanguage.Current != builtLanguage)
-        {
-            PickFaces();
-            metricsValid = false;
-        }
+        var safe = FrontRoomsHandheld.Active ? HandheldSafe() : new Rect(0f, 0f, view.x, view.y);
         // 游戏视觉's body takes the placeholder's place, or gives it back, at any moment (DrawBezel).
         if (laidBezel != DrawBezel) metricsValid = false;
-        if (!metricsValid || view != lastView || safe != lastSafe || lastSettings != FrontRoomsPhoneSettings.Version)
-        {
-            mNormal = Measure(view, safe, false, wideFace);
-            mReader = Measure(view, safe, true, wideFace);
-            lastView = view;
-            lastSafe = safe;
-            lastSettings = FrontRoomsPhoneSettings.Version;
-            metricsValid = false;
-        }
-        if (!metricsValid || readerBlend != blendBefore)
-        {
-            var mm = mNormal;
-            var e = FrontRoomsTouchMotion.Evaluate(FrontRoomsTouchMotion.Ease.InOutCubic, readerBlend);
-            mm.screen = LerpRect(mNormal.screen, mReader.screen, e);
-            mm.body = LerpRect(mNormal.body, mReader.body, e);
-            mm.antenna = LerpRect(mNormal.antenna, mReader.antenna, e);
-            Layout(mm);
-            metricsValid = true;
-        }
+        // The language's density too: a desktop's CJK screen keeps P 2 where it fits (N21), and a language switch leaves
+        // the settings' Version as it was.
+        var density = FrontRoomsPhoneCanvas.DensityFor(LanguageCode());
+        if (metricsValid && view == lastView && safe == lastSafe && lastSettings == FrontRoomsPhoneSettings.Version
+            && lastDensity == density) return;
+        // The glass is the same 144 x 192 dots in every state (the reader no longer takes a taller screen): only the view,
+        // the safe area, PHONE TEXT SIZE and (on a desktop) the language move it.
+        lastView = view;
+        lastSafe = safe;
+        lastSettings = FrontRoomsPhoneSettings.Version;
+        lastDensity = density;
+        Layout(Measure(view, safe, density == 2));
+        metricsValid = true;
     }
 
     void PublishRects()
@@ -1777,442 +1443,359 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         FrontRoomsPhone.BodyRect = BodyBox(m);
     }
 
-    void DrawFrame(float dt)
+    /// <summary>One frame of the glass: the lift; where no 3D panel is, the field, the backlight's dim and the dead glass;
+    /// the strip; the dot mask, drawn again only when what it shows changed (decision 4); the material that shades both.</summary>
+    void DrawFrame()
     {
         phone.anchoredPosition = new Vector2(0f, Mathf.Round(LiftOffset()));
-        var deadNow = !isPreview && FrontRoomsPhone.Dead;
-        var reading = !isPreview && FrontRoomsPhone.ReaderOpen && readerDoc != null;
-        mapPage.gameObject.SetActive(!reading && page == FrontRoomsPhonePage.Map);
-        listPage.gameObject.SetActive(!reading && page != FrontRoomsPhonePage.Map);
-        readerPage.gameObject.SetActive(reading);
-        if (reading) DrawReader();
-        else if (page == FrontRoomsPhonePage.Map) DrawMap();
-        else DrawList();
-        DrawStatus();
-        DrawSoftKeys(reading);
-        DrawToast();
-        DrawPointer();
-        var effects = !FrontRoomsPhoneSettings.EffectsOff;
-        // With 游戏视觉's body (DrawBezel false) its panel is the LCD: the backlight, dot grid, glass, glare, the low warning's
-        // flicker and the unpowered screen are its. This layer then draws the ink alone, at 92 %, and nothing while dead.
-        var inkOnly = !DrawBezel && !isPreview;
-        scan.enabled = effects && !inkOnly;
-        glare.enabled = effects && !inkOnly;
-        var light = Backlight();
-        dim.enabled = !inkOnly;
-        dim.color = new Color(0f, .01f, .01f, (1f - light) * .9f);
-        dead.enabled = deadNow && !inkOnly;
-        deadGlare.enabled = deadNow && effects && !inkOnly;
-        screenGroup.alpha = inkOnly ? (deadNow ? 0f : InkOnlyAlpha) : 1f;
+        var dead = !isPreview && FrontRoomsPhone.Dead;
+        // With no panel under the layer (the placeholder, the preview) the view draws the field in the resolved look and the
+        // dead glass, and the low warning's dim (35 % for 33 ms and two frames, or the steady dim) goes through the shader's
+        // backlight, the field taking the same lerp toward the look's dimTo: the dots dim as on the body, not fade out.
+        // Without the shader the look-A copy covers the whole field, so the field stands at look A's dimTo and the copy's
+        // alpha is the backlight (Bind): the same lerp, taken once. Under 游戏视觉's body their panel draws all three and
+        // resolves the look (decisions 3 and 8).
+        var ownPanel = DrawBezel || isPreview;
+        var dark = FrontRoomsPhone.ScreenDark;
+        var light = ownPanel ? Backlight() : 1f;
+        if (field.enabled != ownPanel) field.enabled = ownPanel;
+        if (ownPanel)
+            field.color = dead ? (dark ? DeadB : DeadA)
+                : ownMaterial == null ? DimToA : Color32.Lerp(dark ? DimToB : DimToA, dark ? FieldB : FieldA, light);
+
+        // The strip over rows 0-11 (decision 5); Compose returns at once when nothing it shows changed.
+        FrontRoomsPhoneStrip strip;
+        if (isPreview)
+        {
+            if (previewStrip == null) previewStrip = new FrontRoomsPhoneStrip();
+            strip = previewStrip;
+            // the sample's battery: three quarters (6 bars, O4.4), today's date
+            strip.Compose(LanguageCode(), true, FrontRoomsPhone.SegmentsOf(.75f), Today8());
+        }
+        else strip = ComposeHeldStrip(dead);
+
+        // A dead phone drives nothing: the dots go (the shader's dead draws nothing either).
+        if (dots.enabled == dead) dots.enabled = !dead;
+        if (dead) return;
+        DrawMask();
+        Bind(strip.Texture, ownPanel, dark, light);
     }
 
-    string todayText = string.Empty;
-    int todayMonth, todayDay;
-
-    // The status line (spec section 4: battery segments and a clock showing the 1990 date; 教程设计 40 PH4 a and c; 叙事设计
-    // 97 section 4). Left of the date, after the battery: the warning word as an inverse annunciator (LOW BATTERY from the
-    // warning until docked, RECHARGE in the last 5 raised seconds), then the fixed NO SVC; the date at the right, MM-DD-90.
-    // No time of day: the spec's clock shows the date, and NO SVC keeps its place at 100 %. When the line is short the
-    // lowest goes first: NO SVC, then the date, then LOW BATTERY; RECHARGE and a DateWrong date stay longest. What shows is
-    // always a run from the top of that order.
-    void DrawStatus()
+    /// <summary>The RawImage's material and texture (decision 3): PhoneDots and the mask, on its own look where no panel is
+    /// under it and on 游戏视觉's global under their body; without the shader the look-A copy through the plain UI material,
+    /// its alpha the backlight over the field at dimTo (DrawFrame). The setters return at once when nothing changed.</summary>
+    void Bind(Texture stripTex, bool ownPanel, bool dark, float light)
     {
-        var charge = isPreview ? .75f : FrontRoomsPhone.Charge01;
-        var lit = FrontRoomsPhone.SegmentsOf(charge);
-        for (var i = 0; i < segs.Length; i++) segs[i].color = i < lit ? LcdInk : InkA(.12f);
-
-        var now = Time.unscaledTime;
-        if (now - clockAt >= .5f || todayText.Length == 0)
+        var mat = ownPanel ? ownMaterial : dotsMaterial;
+        if (mat == null)
         {
-            clockAt = now;
-            // The game's clock (a harness may fix it: FrontRoomsTerminalContent.ClockOverride) and calendar: today's month
-            // and day in 1990, 29 February reading the 28th as the terminals and the station paper do (review 12-03).
-            var t = FrontRoomsTerminalContent.Now;
-            var day = t.Month == 2 && t.Day == 29 ? 28 : t.Day;
-            if (t.Month != todayMonth || day != todayDay || todayText.Length == 0)
-            {
-                todayMonth = t.Month;
-                todayDay = day;
-                var inv = System.Globalization.CultureInfo.InvariantCulture;
-                todayText = t.Month.ToString("00", inv) + "-" + day.ToString("00", inv) + "-90";
-            }
-        }
-        var recharge = !isPreview && FrontRoomsPhone.RechargeShown;
-        var low = !isPreview && !recharge && FrontRoomsPhone.LowBatteryShown;
-        var wrongDate = !isPreview && eventOn && eventKind == FrontRoomsPhoneEvent.DateWrong && !string.IsNullOrEmpty(eventText);
-        var date = wrongDate ? eventText : todayText;
-        var word = recharge ? FrontRoomsLanguage.T("RECHARGE") : low ? FrontRoomsLanguage.T("LOW BATTERY") : null;
-        var svc = FrontRoomsLanguage.T("NO SVC");
-        if (statusValid && (object)word == (object)statusWord && (object)date == (object)statusDate && (object)svc == (object)statusSvc
-            && wrongDate == statusWrong && statusX1 == statusRoom) return;
-        statusValid = true;
-        statusWord = word;
-        statusDate = date;
-        statusSvc = svc;
-        statusWrong = wrongDate;
-        statusRoom = statusX1;
-
-        var cw = m.charW;
-        var padX = Mathf.Max(1f, Mathf.Round(cw * .3f));
-        var gap = Mathf.Round(cw * .6f);
-        var x0 = statusX0 + Mathf.Round(m.pad * .35f);
-        var room = statusX1 - x0;
-        var wordW = word != null ? Mathf.Round(Width(word) * cw + 2f * padX) : 0f;
-        var dateW = Mathf.Round(Width(date) * cw);
-        var svcW = Mathf.Round(Width(svc) * cw);
-        // The order of giving way, from the last kept: [RECHARGE] [a wrong date] [LOW BATTERY] [the date] [NO SVC].
-        var used = 0f;
-        var stop = false;
-        var showWord = false;
-        var showDate = false;
-        var showSvc = false;
-        for (var step = 0; step < 5 && !stop; step++)
-        {
-            float w;
-            switch (step)
-            {
-                case 0: if (!recharge) continue; w = wordW; break;
-                case 1:
-                    if (!wrongDate) continue;
-                    w = dateW;
-                    // A wrong date with a time that does not fit gives up the time first ("12-03-90 2:00 AM" -> "12-03-90").
-                    var cut = date.IndexOf(' ');
-                    if (used + (used > 0f ? gap : 0f) + w > room && cut > 0)
-                    {
-                        date = date.Substring(0, cut);
-                        dateW = Mathf.Round(Width(date) * cw);
-                        w = dateW;
-                    }
-                    break;
-                case 2: if (!low) continue; w = wordW; break;
-                case 3: if (wrongDate) continue; w = dateW; break;
-                default: w = svcW; break;
-            }
-            var need = used + (used > 0f ? gap : 0f) + w;
-            if (need > room) { stop = true; break; }
-            used = need;
-            if (step == 0 || step == 2) showWord = true;
-            else if (step == 1 || step == 3) showDate = true;
-            else showSvc = true;
-        }
-
-        var y = m.screen.height - m.statusH;
-        var x = x0;
-        warnBg.enabled = warnText.enabled = showWord;
-        if (showWord)
-        {
-            var bh = Mathf.Min(m.statusH, Mathf.Round(m.fs * 1.12f));
-            Place(warnBg, x, y + Mathf.Round((m.statusH - bh) * .5f), wordW, bh);
-            Place(warnText, x, y, wordW, m.statusH);
-            warnText.text = word;
-            x += wordW + gap;
-        }
-        svcText.enabled = showSvc;
-        if (showSvc)
-        {
-            Place(svcText, x, y, svcW + cw, m.statusH);
-            svcText.text = svc;
-        }
-        dateText.enabled = showDate;
-        if (showDate)
-        {
-            Place(dateText, statusX1 - dateW - cw, y, dateW + cw, m.statusH);
-            dateText.text = date;
-        }
-    }
-
-    void DrawSoftKeys(bool reading)
-    {
-        var keyHints = !FrontRoomsHandheld.Active || FrontRoomsTouchControls.CurrentMode == FrontRoomsTouchControls.InputMode.Keyboard;
-        var padInUse = FrontRoomsInput.PadInUse;
-        EnsureShortcuts(Keyboard.current, Gamepad.current);
-        if (reading)
-        {
-            var k = keys[0];
-            Place(k.rt, 0f, 0f, m.screen.width, m.softH);
-            Place(k.bg, 0f, 0f, m.screen.width, m.softH);
-            Place(k.label, 0f, 0f, m.screen.width, m.softH);
-            k.bg.color = LcdInk;
-            k.label.color = LcdLit;
-            // The page shuts on USE or BACK as bound: the hint names the pad's BACK as bound (review 12-03: the menus' Back
-            // button by place named a button that did nothing once BACK moved) or the keyboard's USE.
-            var columns = Mathf.FloorToInt(m.screen.width / Mathf.Max(1f, m.charW));
-            var mode = padInUse ? 1 + FrontRoomsInput.PadNames : keyHints ? 0 : -1;
-            if (readerLabelFor != shortcutsVersion || readerLabelColumns != columns || readerLabelMode != mode)
-            {
-                readerLabelFor = shortcutsVersion;
-                readerLabelColumns = columns;
-                readerLabelMode = mode;
-                var back = FrontRoomsLanguage.T("BACK");
-                string hint = null;
-                if (padInUse) hint = FrontRoomsInput.ControlName(FrontRoomsInput.Bind.PadBack);
-                else if (keyHints) hint = FrontRoomsInput.UseKey;
-                readerLabel = string.IsNullOrEmpty(hint) || Width(hint) + 2 + Width(back) > columns ? Clip(back, columns) : hint + "  " + back;
-            }
-            k.label.text = readerLabel;
-            k.dot.enabled = false;
-            keys[1].rt.gameObject.SetActive(false);
-            keys[2].rt.gameObject.SetActive(false);
-            keySeps[0].enabled = keySeps[1].enabled = false;
-            softReaderLayout = true;
+            dots.material = null;
+            dots.texture = copyTex;
+            dots.color = new Color(1f, 1f, 1f, ownPanel ? light : 1f);
             return;
         }
-        if (softReaderLayout) LayoutSoftKeys();
-        // The page keys before the words (1 MAP, or the key a page moved to) when a keyboard is in use and every key has room.
-        var hints = keyHints && !padInUse;
-        if (softLabelsFor != shortcutsVersion || softLabelsHints != hints)
+        if (ownPanel && (!ownLookSet || ownLookDark != dark || ownLookLight != light))
         {
-            softLabelsFor = shortcutsVersion;
-            softLabelsHints = hints;
-            var named = hints;
-            for (var i = 0; i < keys.Length && named; i++)
+            SetOwnLook(ownMaterial, dark, light);
+            ownLookSet = true;
+            ownLookDark = dark;
+            ownLookLight = light;
+        }
+        if (stripBound != stripTex)
+        {
+            stripBound = stripTex;
+            if (dotsMaterial != null) dotsMaterial.SetTexture(StripId, stripTex);
+            if (ownMaterial != null) ownMaterial.SetTexture(StripId, stripTex);
+        }
+        if (maskBound != maskTex)
+        {
+            // The RawImage hands the mask to the shader as _MainTex; the materials hold it too, so its texel size (which
+            // tells the shader the density: 144 or 288 across) is there however the canvas binds the texture.
+            maskBound = maskTex;
+            if (dotsMaterial != null) dotsMaterial.mainTexture = maskTex;
+            if (ownMaterial != null) ownMaterial.mainTexture = maskTex;
+        }
+        dots.material = mat;
+        dots.texture = maskTex;
+    }
+
+    // ------------------------------------------------------------------ the dot mask, on change (decision 4)
+
+    /// <summary>Everything the mask shows, as of this frame, filled page by page (what another page draws stays at its
+    /// default) and compared field by field: a steady frame allocates nothing. P is not in it: the mask is the same dots
+    /// at any P, which the shader scales.</summary>
+    struct DrawKey
+    {
+        public string Lang, Warn, Toast, Foreign;
+        public FrontRoomsPhoneRecords Records;
+        public FrontRoomsPhoneDocument Reader;
+        public int Version, Settings, CurrentFloor, Page, MapFloor, Cell, Stamp, Arrow, Selected, PointerCol, PointerRow;
+        public bool Follow, Garble, Touch, ShowSelection;
+        public float CentreX, CentreY, Scroll;
+
+        public bool Same(ref DrawKey o) =>
+            string.Equals(Lang, o.Lang, StringComparison.Ordinal) && string.Equals(Warn, o.Warn, StringComparison.Ordinal)
+            && string.Equals(Toast, o.Toast, StringComparison.Ordinal) && string.Equals(Foreign, o.Foreign, StringComparison.Ordinal)
+            && ReferenceEquals(Records, o.Records) && ReferenceEquals(Reader, o.Reader) && Version == o.Version
+            && Settings == o.Settings && CurrentFloor == o.CurrentFloor && Page == o.Page && MapFloor == o.MapFloor
+            && Cell == o.Cell && Stamp == o.Stamp && Arrow == o.Arrow && Selected == o.Selected && PointerCol == o.PointerCol
+            && PointerRow == o.PointerRow && Follow == o.Follow && Garble == o.Garble && Touch == o.Touch
+            && ShowSelection == o.ShowSelection && CentreX == o.CentreX && CentreY == o.CentreY && Scroll == o.Scroll;
+    }
+
+    DrawKey MakeKey()
+    {
+        var k = new DrawKey();
+        k.Lang = LanguageCode();
+        k.Records = records;
+        // The lists show only the documents: a walked cell or room (which bumps Version) leaves them as they are.
+        var lists = page != FrontRoomsPhonePage.Map && ReaderShown() == null;
+        k.Version = records == null ? 0 : lists ? records.DocumentsVersion : records.Version;
+        k.CurrentFloor = records != null ? records.CurrentFloor : 0;
+        k.Settings = FrontRoomsPhoneSettings.Version;
+        k.Page = (int)page;
+        k.Warn = WarnWord();
+        k.Reader = ReaderShown();
+        int col, row;
+        if (PointerDot(out col, out row))
+        {
+            k.PointerCol = col;
+            k.PointerRow = row;
+        }
+        else k.PointerCol = k.PointerRow = -1;
+        if (k.Reader != null)
+        {
+            k.Scroll = readerScroll;
+            return k;
+        }
+        k.Toast = ToastWord();
+        if (page == FrontRoomsPhonePage.Map)
+        {
+            k.MapFloor = mapFloor;
+            k.Cell = CellDots();
+            k.Stamp = stampArmed;
+            k.Arrow = ArrowNow();
+            k.Follow = follow;
+            k.Garble = GarbleNow();
+            k.Touch = TouchMode();
+            // following, the map finds its own centre (the current room's); a pan's is the state's
+            if (!follow)
             {
-                var name = PageKeyName(i);
-                if (name == null || (Width(name) + 2 + Width(softWords[i])) * m.charW > keyX[i + 1] - keyX[i]) named = false;
+                // Keyed on what Draw draws from: the origin's PyRound(centre x cell) per axis (FrontRoomsPhoneMapDots.Draw). Its
+                // clamp is monotonic, so two centres that round alike draw alike; a slow drag no longer redraws identical dots.
+                k.CentreX = FrontRoomsPhoneCanvas.PyRound((double)centre.x * k.Cell);
+                k.CentreY = FrontRoomsPhoneCanvas.PyRound((double)centre.y * k.Cell);
             }
-            for (var i = 0; i < keys.Length; i++)
-                softLabels[i] = named ? PageKeyName(i) + " " + softWords[i]
-                    : Clip(softWords[i], Mathf.FloorToInt((keyX[i + 1] - keyX[i]) / Mathf.Max(1f, m.charW)));
         }
-        for (var i = 0; i < keys.Length; i++)
+        else
         {
-            var k = keys[i];
-            k.rt.gameObject.SetActive(true);
-            var on = (int)page == i;
-            k.bg.color = on ? LcdInk : new Color(0f, 0f, 0f, 0f);
-            k.label.color = on ? LcdLit : LcdInk;
-            k.label.text = softLabels[i];
-            k.dot.enabled = i == 2 && records.UnreadCount > 0;
-            k.dot.color = on ? LcdLit : LcdInk;
+            var notes = page == FrontRoomsPhonePage.Notes;
+            k.Selected = notes ? selNotes : selDocs;
+            k.ShowSelection = navKeys;
+            k.Scroll = notes ? scrollNotes : scrollDocs;
+            k.Foreign = ForeignNow();
         }
-        // A rule between two keys neither of which is lit (a lit key is its own edge).
-        keySeps[0].enabled = page == FrontRoomsPhonePage.Documents;
-        keySeps[1].enabled = page == FrontRoomsPhonePage.Map;
+        return k;
     }
 
-    string toastBuiltFor;
-    int toastBuiltColumns = -1;
-
-    void DrawToast()
+    void DrawMask()
     {
-        var on = Time.unscaledTime < toastUntil;
-        toast.gameObject.SetActive(on);
-        if (!on) return;
-        var W = m.screen.width;
-        var columns = Mathf.FloorToInt((W - 4f * m.pad) / Mathf.Max(1f, m.charW));
-        // Laid out when its words or the layout change, not every frame it shows (review 12-03).
-        if ((object)toastBuiltFor == (object)toastText && toastBuiltColumns == columns) return;
-        toastBuiltFor = toastText;
-        toastBuiltColumns = columns;
-        Wrap(toastText, columns, wrap);
-        var h = wrap.Count * m.line + m.pad;
-        var area = toast.sizeDelta;
-        var w = 0;
-        for (var i = 0; i < wrap.Count; i++) w = Mathf.Max(w, Width(wrap[i]));
-        var bw = Mathf.Round(w * m.charW + 2f * m.pad);
-        var bx = Mathf.Round((W - bw) * .5f);
-        var by = Mathf.Round((area.y - h) * .5f);
-        Place(toastBg, bx, by, bw, h);
-        for (var i = 0; i < toastLines.Count; i++) toastLines[i].gameObject.SetActive(false);
-        for (var i = 0; i < wrap.Count; i++)
+        var key = MakeKey();
+        if (drawnValid && key.Same(ref drawnKey)) return;
+        Rasterise();
+        // What the draw settled (a clamped scroll or pan, a floor no longer offered) is the state now: the key after it.
+        drawnKey = MakeKey();
+        drawnValid = true;
+    }
+
+    /// <summary>The screen into the dot mask in the reference's order (render: the screen with its warn bar and soft keys,
+    /// the toast, then the CJK runs), the desktop pointer over all of it, then the upload. The game's data in the
+    /// reference's samples' place: the records, this view's page, selection, scroll and events, the words through
+    /// FrontRoomsLanguage.T.</summary>
+    void Rasterise()
+    {
+        var code = LanguageCode();
+        FrontRoomsPhoneAssets.EnsureLanguage(code);
+        dotCanvas.Reset(FrontRoomsPhoneCanvas.DensityFor(code), code, TypeScale);
+        EnsureMaskTexture(dotCanvas.Density);
+        var s = drawState;
+        s.Records = records;
+        s.Page = page;
+        s.ReaderDoc = ReaderShown();
+        s.Warn = WarnWord();
+        s.Toast = ToastWord();
+        s.Items = null;
+        s.Foreign = null;
+        if (s.ReaderDoc != null) s.ReaderScroll = readerScroll;
+        else if (page == FrontRoomsPhonePage.Map)
         {
-            var t = PooledText(toastLines, i, toast, true);
-            t.alignment = TextAnchor.MiddleCenter;
-            t.fontSize = m.fs;
-            t.color = LcdLit;
-            t.text = wrap[i];
-            Place(t, bx, by + h - m.pad * .5f - (i + 1) * m.line, bw, m.line);
+            // The floor shown is one the switcher offers; one no longer offered falls back to the player's.
+            records.FloorsShown(floorsShown);
+            if (!floorsShown.Contains(mapFloor)) mapFloor = records.CurrentFloor;
+            s.MapFloor = mapFloor;
+            s.FloorLabel = FloorLabelOf(mapFloor);
+            s.Here = mapFloor == records.CurrentFloor;
+            s.Follow = follow;
+            s.Centre = centre;
+            s.Cell = CellDots();
+            s.Garble = GarbleNow();
+            s.Arrow = ArrowNow();
+            s.Touch = TouchMode();
+            s.StampArmed = stampArmed;
         }
+        else
+        {
+            var notes = page == FrontRoomsPhonePage.Notes;
+            BuildItems();
+            var sel = Mathf.Clamp(notes ? selNotes : selDocs, 0, Mathf.Max(0, items.Count - 1));
+            if (notes) selNotes = sel;
+            else selDocs = sel;
+            s.Items = items;
+            s.Foreign = ForeignNow();
+            s.ShowSelection = navKeys;
+            s.Selected = sel;
+            s.Scroll = notes ? scrollNotes : scrollDocs;
+        }
+        screens.Draw(dotCanvas, s);
+        dotCanvas.Finish();
+        int col, row;
+        if (PointerDot(out col, out row)) FrontRoomsPhoneScreens.Pointer(dotCanvas, col, row);
+        // What the screens settled is the state from here: a pan goes on from the clamped centre, a scroll from its clamped
+        // value, a list from where key navigation brought the selection into view.
+        if (s.ReaderDoc != null) readerScroll = screens.ScrollDrawn;
+        else if (page == FrontRoomsPhonePage.Map)
+        {
+            if (screens.MapDrawn) centre = screens.Map.Centre;
+        }
+        else if (page == FrontRoomsPhonePage.Notes) scrollNotes = screens.ScrollDrawn;
+        else scrollDocs = screens.ScrollDrawn;
+        if (maskTex != null) dotCanvas.Upload(maskTex);
+        else CopyLookA();
     }
 
-    void DrawPointer()
+    /// <summary>The mask texture at the language's density (R8, 144 x 192, or 288 x 384 half-dots on a CJK screen), or
+    /// without the shader the RGBA32 copy that shows it in look A.</summary>
+    void EnsureMaskTexture(int density)
     {
-        var on = pointerOn && !isPreview;
-        if (pointer.gameObject.activeSelf != on) pointer.gameObject.SetActive(on);
-        if (!on) return;
-        var local = pointerPos - ScreenOrigin();
-        pointer.anchoredPosition = new Vector2(Mathf.Round(local.x), Mathf.Round(local.y));
+        int w = FrontRoomsPhoneCanvas.W * density, h = FrontRoomsPhoneCanvas.H * density;
+        if (ownMaterial != null)
+        {
+            if (maskTex != null && maskTex.width == w && maskTex.height == h) return;
+            Discard(maskTex);
+            maskTex = FrontRoomsPhoneCanvas.NewMaskTexture(density, isPreview ? "Phone preview mask" : "Phone mask");
+            return;
+        }
+        if (copyTex != null && copyTex.width == w && copyTex.height == h) return;
+        Discard(copyTex);
+        copyTex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+        {
+            name = isPreview ? "Phone preview mask (look A)" : "Phone mask (look A)",
+            filterMode = FilterMode.Point,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.HideAndDontSave,
+        };
+        copyPixels = new Color32[w * h];
     }
 
-    // ------------------------------------------------------------------ the map
-
-    void DrawMap()
+    /// <summary>No shader: the mask in look A, 0 the field (126, 206, 190), anything else the ink (11, 36, 40), point filtered
+    /// (decision 3). Unity's rows: the glass's bottom row first.</summary>
+    void CopyLookA()
     {
-        records.FloorsShown(floorsShown);
-        if (!floorsShown.Contains(mapFloor)) mapFloor = records.CurrentFloor;
+        if (copyTex == null) return;
+        int mw = dotCanvas.Mw, mh = dotCanvas.Mh;
+        var a = dotCanvas.A;
+        var px = copyPixels;
+        for (var y = 0; y < mh; y++)
+        {
+            int src = y * mw, dst = (mh - 1 - y) * mw;
+            for (var x = 0; x < mw; x++) px[dst + x] = a[src + x] != 0 ? InkA : FieldA;
+        }
+        copyTex.SetPixels32(px);
+        copyTex.Apply(false, false);
+    }
+
+    // ------------------------------------------------------------------ what the screens are given
+
+    static string LanguageCode()
+    {
+        var l = FrontRoomsLanguage.Current;
+        return l != null && !string.IsNullOrEmpty(l.Code) ? l.Code : "en";
+    }
+
+    FrontRoomsPhoneDocument ReaderShown() => !isPreview && FrontRoomsPhone.ReaderOpen ? readerDoc : null;
+
+    /// <summary>The warn bar's word under the strip (decision 6): RECHARGE while it shows, else LOW BATTERY while it stands;
+    /// none in the preview.</summary>
+    string WarnWord()
+    {
+        if (isPreview) return null;
+        if (FrontRoomsPhone.RechargeShown) return FrontRoomsLanguage.T("RECHARGE");
+        if (FrontRoomsPhone.LowBatteryShown) return FrontRoomsLanguage.T("LOW BATTERY");
+        return null;
+    }
+
+    /// <summary>STAND STILL TO READ for its 1.5 s (the toast, decision 10), else null.</summary>
+    string ToastWord() => !isPreview && Time.unscaledTime < toastUntil && !string.IsNullOrEmpty(toastText) ? toastText : null;
+
+    /// <summary>PlanGarbled's one still wrong frame while the event runs (spec 7.5): the key changes as it begins and as it
+    /// ends, so the map is drawn wrong once and right once, never in a loop (the same with REDUCE SCREEN EFFECTS).</summary>
+    bool GarbleNow() => !isPreview && eventOn && eventKind == FrontRoomsPhoneEvent.PlanGarbled;
+
+    /// <summary>The ForeignNote line on top of Notes while it runs, else null.</summary>
+    string ForeignNow() =>
+        !isPreview && page == FrontRoomsPhonePage.Notes && eventOn && eventKind == FrontRoomsPhoneEvent.ForeignNote
+        && !string.IsNullOrEmpty(eventText) ? eventText : null;
+
+    /// <summary>The facing arrow's octant (PHONE MAP ARROW, decision 11): on the player's floor with a current room, the yaw
+    /// (0 north, clockwise) to the nearest 45 degrees, Python's round (halves to even); -1 for none. The preview faces 30.</summary>
+    int ArrowNow()
+    {
+        if (!FrontRoomsPhoneSettings.MapArrow || records == null) return -1;
         var f = records.Floor(mapFloor);
-        var i = floorsShown.IndexOf(mapFloor);
-        floorLeft.color = i > 0 ? LcdInk : InkA(.18f);
-        floorRight.color = i >= 0 && i < floorsShown.Count - 1 ? LcdInk : InkA(.18f);
-        if (floorLabelFor != mapFloor)
-        {
-            floorLabelFor = mapFloor;
-            floorLabel.text = Clip(FrontRooms3DGame.FloorLabel(mapFloor), Mathf.FloorToInt(floorLabelRect.width / Mathf.Max(1f, m.charW)));
-        }
-        var here = mapFloor == records.CurrentFloor;
-        floorLabel.color = LcdInk;
-
-        var cellPx = CellPx();
-        if (follow && f != null)
-        {
-            Vector2 c;
-            RectInt bounds;
-            if (here && f.HasCurrent && f.TryRoomCentre(f.CurrentRoom, out c)) centre = c;
-            else if (f.HasYouAreHere && !here) centre = new Vector2(f.YouAreHere.x + .5f, f.YouAreHere.y + .5f);
-            else if (f.TryBounds(out bounds)) centre = bounds.center;
-        }
-        var garble = eventOn && eventKind == FrontRoomsPhoneEvent.PlanGarbled && !isPreview ? 1f : 0f;
-        // The wrong picture's stray lines stand where the map stood when the event began.
-        if (garble > 0f && garbleAnchoredSeed != garbleSeed)
-        {
-            garbleAnchoredSeed = garbleSeed;
-            garbleAnchor = centre;
-            garbleSpread = mapView.size * .4f / Mathf.Max(.5f, cellPx);
-        }
-        var g = mapGraphic;
-        var dirty = g.Floor != f || g.Centre != centre || Mathf.Abs(g.CellPx - cellPx) > .01f || g.ShowCurrent != here || g.Garble != garble
-            || g.GarbleSeed != garbleSeed || f != null && f.Version != drawnFloorVersion || mapView.size != drawnMapSize;
-        if (dirty)
-        {
-            g.Floor = f;
-            g.Centre = centre;
-            g.CellPx = cellPx;
-            g.ShowCurrent = here;
-            g.Garble = garble;
-            g.GarbleSeed = garbleSeed;
-            g.GarbleAnchor = garbleAnchor;
-            g.GarbleSpread = garbleSpread;
-            drawnFloorVersion = f != null ? f.Version : -1;
-            drawnMapSize = mapView.size;
-            g.SetVerticesDirty();
-        }
-        var empty = f == null || f.Empty;
-        mapEmpty.enabled = empty;
-        if (empty && !mapEmptyBuilt)
-        {
-            mapEmptyBuilt = true;
-            mapEmpty.text = WrapJoin(FrontRoomsLanguage.T("NO PLAN STORED"), Mathf.FloorToInt(mapView.width / Mathf.Max(1f, m.charW)) - 2);
-        }
-
-        // the zoom buttons: the end of the range greys out
-        zoomMinusBar.color = zoom > 0 ? LcdInk : InkA(.25f);
-        zoomPlusH.color = zoomPlusV.color = zoom < ZoomSteps.Length - 1 ? LcdInk : InkA(.25f);
-
-        // the stamps along the bottom
-        for (var s = 0; s < 4; s++)
-        {
-            var k = stampKeys[s];
-            var armed = stampArmed == s;
-            k.bg.color = armed ? LcdInk : InkA(.1f);
-            k.label.color = armed ? LcdLit : LcdInk;
-            k.label.text = stampLabel[s];
-        }
-
-        DrawRoomStamps(f, cellPx);
-        DrawArrow(f, here, cellPx);
+        if (f == null || !f.HasCurrent) return -1;
+        if (!isPreview && (mapFloor != records.CurrentFloor || !FrontRoomsPhoneHost.HasPlayer)) return -1;
+        var yaw = isPreview ? 30.0 : (double)FrontRoomsPhoneHost.PlayerYaw;
+        return FrontRoomsPhoneCanvas.Mod(FrontRoomsPhoneCanvas.PyRound(yaw / 45.0), 8);
     }
 
-    int drawnFloorVersion = -1;
-    Vector2 drawnMapSize;
+    /// <summary>Touch mode: the map's zoom keys show (spec 7.1, E29). The preview on a handheld shows them as touch play does.</summary>
+    bool TouchMode() =>
+        FrontRoomsHandheld.Active && (isPreview || FrontRoomsTouchControls.CurrentMode == FrontRoomsTouchControls.InputMode.Touch);
 
-    string WrapJoin(string text, int columns)
+    /// <summary>The desktop pointer's dot while it is out (drawn into the mask: decision 11), else false.</summary>
+    bool PointerDot(out int col, out int row)
     {
-        Wrap(text, columns, wrap);
-        return string.Join("\n", wrap.ToArray());
+        col = row = -1;
+        if (isPreview || !pointerOn || !metricsValid) return false;
+        DotOf(pointerPos - ScreenOrigin(), out col, out row);
+        return true;
     }
 
-    void DrawRoomStamps(FrontRoomsPhoneFloorRecord f, float cellPx)
+    /// <summary>The switcher's LEVEL row for a floor (FrontRooms3DGame.FloorLabel builds a string: kept until the floor or
+    /// the language changes).</summary>
+    string FloorLabelOf(int floor)
     {
-        tagsUsed = 0;
-        if (f != null)
-        {
-            var size = TagSize();
-            foreach (var pair in f.Stamps)
-            {
-                Vector2 c;
-                if (!f.TryRoomCentre(pair.Key, out c)) continue;
-                var p = (c - centre) * cellPx;
-                var n = 0;
-                for (var s = 0; s < 4; s++) if ((pair.Value & (1 << s)) != 0) n++;
-                var x = p.x - (n * size.x + (n - 1) * 2f) * .5f + size.x * .5f;
-                var lit = f.HasCurrent && f.CurrentRoom == pair.Key && mapFloor == records.CurrentFloor;
-                for (var s = 0; s < 4; s++)
-                {
-                    if ((pair.Value & (1 << s)) == 0) continue;
-                    var t = TagAt(tagsUsed++);
-                    t.room = pair.Key;
-                    t.stamp = s;
-                    t.rt.anchoredPosition = new Vector2(Mathf.Round(x), Mathf.Round(p.y + size.y * .6f));
-                    t.rt.sizeDelta = size;
-                    t.bg.rectTransform.sizeDelta = size;
-                    t.label.rectTransform.sizeDelta = size;
-                    t.bg.color = lit ? LcdLit : LcdInk;
-                    t.label.color = lit ? LcdInk : LcdLit;
-                    t.label.fontSize = m.fs;
-                    t.label.text = stampInitialText[s];
-                    x += size.x + 2f;
-                }
-            }
-        }
-        for (var i = 0; i < tags.Count; i++) tags[i].rt.gameObject.SetActive(i < tagsUsed);
+        var lang = LanguageCode();
+        if (floorLabel != null && floorLabelFloor == floor && string.Equals(floorLabelLang, lang, StringComparison.Ordinal)) return floorLabel;
+        floorLabelFloor = floor;
+        floorLabelLang = lang;
+        floorLabel = FrontRooms3DGame.FloorLabel(floor) ?? string.Empty;
+        return floorLabel;
     }
 
-    Tag TagAt(int i)
-    {
-        while (tags.Count <= i)
-        {
-            var t = new Tag();
-            t.rt = Node("stamp", tagLayer);
-            t.rt.anchorMin = t.rt.anchorMax = new Vector2(.5f, .5f);
-            t.rt.pivot = new Vector2(.5f, .5f);
-            t.bg = Img("bg", t.rt, LcdInk);
-            t.bg.rectTransform.anchorMin = t.bg.rectTransform.anchorMax = new Vector2(.5f, .5f);
-            t.bg.rectTransform.pivot = new Vector2(.5f, .5f);
-            t.label = Txt("label", t.rt, true, TextAnchor.MiddleCenter);
-            t.label.rectTransform.anchorMin = t.label.rectTransform.anchorMax = new Vector2(.5f, .5f);
-            t.label.rectTransform.pivot = new Vector2(.5f, .5f);
-            tags.Add(t);
-        }
-        return tags[i];
-    }
+    static readonly Comparison<FrontRoomsPhoneDocument> NewestFirst = (a, b) => b.FiledOrder.CompareTo(a.FiledOrder);
 
-    void DrawArrow(FrontRoomsPhoneFloorRecord f, bool here, float cellPx)
-    {
-        // PHONE MAP ARROW (IA section 8.2): which way the player faces, in the lit room's middle, never where in the room
-        // they stand: the phone knows the room, not the spot (97; review 12-03). The preview faces it 30 degrees.
-        var on = FrontRoomsPhoneSettings.MapArrow && f != null && f.HasCurrent && (isPreview || here && FrontRoomsPhoneHost.HasPlayer);
-        Vector2 c;
-        if (!on || !f.TryRoomCentre(f.CurrentRoom, out c)) { arrow.enabled = false; return; }
-        var p = (c - centre) * cellPx;
-        // Under the room's stamp tags when it has any: they stand just above its middle (DrawRoomStamps).
-        int mask;
-        if (f.Stamps.TryGetValue(f.CurrentRoom, out mask) && mask != 0)
-        {
-            var tag = TagSize();
-            p.y = Mathf.Min(p.y, p.y + Mathf.Round(tag.y * .6f) - tag.y * .5f - 1f - ArrowSize(cellPx) * .5f);
-        }
-        PlaceArrow(p, isPreview ? 30f : FrontRoomsPhoneHost.PlayerYaw, true, cellPx);
-    }
-
-    Vector2 TagSize() => new Vector2(Mathf.Round(m.charW * 1.6f), Mathf.Round(m.line * .9f));
-
-    float ArrowSize(float cellPx) => Mathf.Round(Mathf.Max(m.fs * .75f, cellPx * .7f));
-
-    void PlaceArrow(Vector2 p, float yaw, bool onLit, float cellPx)
-    {
-        arrow.enabled = true;
-        var s = ArrowSize(cellPx);
-        arrow.rectTransform.sizeDelta = new Vector2(s, s);
-        arrow.rectTransform.anchoredPosition = new Vector2(Mathf.Round(p.x), Mathf.Round(p.y));
-        arrow.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 90f - yaw);
-        arrow.color = onLit ? LcdLit : LcdInk;
-    }
-
-    // ------------------------------------------------------------------ Notes and Documents
-
+    /// <summary>The page's documents, newest first; Notes only those with a note that does not repeat another (the records'
+    /// NoteRepeats). Built again only when the records, their version or the page change.</summary>
     void BuildItems()
     {
+        var version = records != null ? records.DocumentsVersion : 0;
+        if (ReferenceEquals(itemsRecords, records) && itemsVersion == version && itemsPage == (int)page) return;
+        itemsRecords = records;
+        itemsVersion = version;
+        itemsPage = (int)page;
         items.Clear();
+        if (records == null) return;
         var docs = records.Documents;
         for (var i = docs.Count - 1; i >= 0; i--)
         {
@@ -2220,242 +1803,59 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             if (page == FrontRoomsPhonePage.Notes && (string.IsNullOrEmpty(d.note) || d.NoteRepeats)) continue;
             items.Add(d);
         }
-        items.Sort((a, b) => b.FiledOrder.CompareTo(a.FiledOrder));
+        items.Sort(NewestFirst);
     }
 
-    void DrawList()
-    {
-        var notes = page == FrontRoomsPhonePage.Notes;
-        var W = m.screen.width;
-        var sel = notes ? selNotes : selDocs;
-        if (builtListVersion != records.Version || builtListPage != (int)page || builtListWidth != (int)W || builtListSel != sel || builtListNav != navKeys
-            || builtListFs != m.fs)
-        {
-            BuildItems();
-            BuildRows(notes, W);
-            builtListVersion = records.Version;
-            builtListPage = (int)page;
-            builtListWidth = (int)W;
-            builtListSel = sel;
-            builtListNav = navKeys;
-            builtListFs = m.fs;
-        }
-        listTitle.text = notes ? FrontRoomsLanguage.T("NOTES") : FrontRoomsLanguage.T("DOCUMENTS");
-        var unread = notes ? 0 : records.UnreadCount;
-        if (unread != listCountFor)
-        {
-            listCountFor = unread;
-            listCount.text = unread > 0 ? FrontRoomsLanguage.F("{0} NEW", unread.ToString(System.Globalization.CultureInfo.InvariantCulture)) : string.Empty;
-        }
-        var foreign = notes && eventOn && eventKind == FrontRoomsPhoneEvent.ForeignNote && !string.IsNullOrEmpty(eventText);
-        listEmpty.enabled = items.Count == 0 && !foreign;
-        var emptyFor = notes ? 1 : 2;
-        if (listEmpty.enabled && listEmptyFor != emptyFor)
-        {
-            listEmptyFor = emptyFor;
-            listEmpty.text = WrapJoin(notes ? FrontRoomsLanguage.T("NO NOTES") : FrontRoomsLanguage.T("NO DOCUMENTS"), Mathf.FloorToInt((W - 2f * m.pad) / Mathf.Max(1f, m.charW)));
-        }
+    // ------------------------------------------------------------------ the strip's date (decision 5)
 
-        // Scroll: clamp, and keep the focused row in view while a pad or the keys move it.
-        listViewH = listView.height;
-        var max = Mathf.Max(0f, listContentH - listViewH);
-        var scroll = notes ? scrollNotes : scrollDocs;
-        if (navKeys && sel >= 0 && sel < rowsUsed)
-        {
-            var r = rows[ForeignOffset(notes) + Mathf.Min(sel, rowsUsed - 1 - ForeignOffset(notes))];
-            if (r.y < scroll) scroll = r.y;
-            if (r.y + r.h > scroll + listViewH) scroll = r.y + r.h - listViewH;
-        }
-        scroll = Mathf.Clamp(scroll, 0f, max);
-        if (notes) scrollNotes = scroll; else scrollDocs = scroll;
-        listContent.anchoredPosition = new Vector2(0f, Mathf.Round(scroll));
-        listContent.sizeDelta = new Vector2(W, Mathf.Round(listContentH));
-        listBar.enabled = max > .5f;
-        if (listBar.enabled)
-        {
-            var barH = Mathf.Max(m.fs, listViewH * listViewH / Mathf.Max(1f, listContentH));
-            var y = (listViewH - barH) * (1f - scroll / max);
-            Place(listBar, W - Mathf.Max(2f, m.rule * 2f) - 1f, y, Mathf.Max(2f, m.rule * 2f), barH);
-        }
+    static string today8 = string.Empty;
+    static int todayMonth, todayDay;
+    static float todayAt = -10f;
+
+    /// <summary>Today's month and day in 1990, MM-DD-90 (spec 4.1; 叙事设计 97 section 4): the game's clock
+    /// (FrontRoomsTerminalContent.Now; a harness may fix it), read every 0.5 s; 29 February reads the 28th, as the
+    /// terminals and the station paper do (review 12-03). A new string only when the day changes.</summary>
+    static string Today8()
+    {
+        var now = Time.unscaledTime;
+        if (today8.Length > 0 && now >= todayAt && now - todayAt < .5f) return today8;
+        todayAt = now;
+        var t = FrontRoomsTerminalContent.Now;
+        var day = t.Month == 2 && t.Day == 29 ? 28 : t.Day;
+        if (today8.Length > 0 && t.Month == todayMonth && day == todayDay) return today8;
+        todayMonth = t.Month;
+        todayDay = day;
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        today8 = t.Month.ToString("00", inv) + "-" + day.ToString("00", inv) + "-90";
+        return today8;
     }
 
-    int ForeignOffset(bool notes) => notes && eventOn && eventKind == FrontRoomsPhoneEvent.ForeignNote && !string.IsNullOrEmpty(eventText) ? 1 : 0;
-
-    Row RowAtPool(int i)
+    /// <summary>The held phone's date: a DateWrong event's text while it runs, else today.</summary>
+    string Date8()
     {
-        while (rows.Count <= i)
+        if (eventOn && eventKind == FrontRoomsPhoneEvent.DateWrong && !string.IsNullOrEmpty(eventText))
         {
-            var r = new Row();
-            r.rt = Node("row", listContent);
-            r.rt.anchorMin = r.rt.anchorMax = new Vector2(0f, 1f);
-            r.rt.pivot = new Vector2(0f, 1f);
-            r.bg = Img("bg", r.rt, LcdInk);
-            r.dot = Img("unread", r.rt, LcdInk);
-            rows.Add(r);
-        }
-        var row = rows[i];
-        row.rt.gameObject.SetActive(true);
-        return row;
-    }
-
-    void BuildRows(bool notes, float W)
-    {
-        rowsUsed = 0;
-        var y = 0f;
-        var gapIn = Mathf.Round(m.pad * .25f);
-        var sel = notes ? selNotes : selDocs;
-        var dotS = Mathf.Max(3f, Mathf.Round(m.fs * .4f));
-        var textX = notes ? m.pad : m.pad + dotS + Mathf.Round(m.pad * .6f);
-        var columns = Mathf.Max(4, Mathf.FloorToInt((W - textX - m.pad) / Mathf.Max(1f, m.charW)));
-        if (ForeignOffset(notes) == 1)
-        {
-            // 叙事设计's ForeignNote (A73): a note the player did not write, at the top while it lasts.
-            Wrap(eventText, columns, wrap);
-            y = AddRow(null, wrap, null, false, false, false, y, W, textX, dotS, gapIn);
-        }
-        for (var i = 0; i < items.Count; i++)
-        {
-            var d = items[i];
-            var focus = navKeys && i == sel;
-            if (notes)
+            if (!ReferenceEquals(eventText, wrongDateFor))
             {
-                // Every word, however long (IA section 8.2: reflowed, never truncated; review 12-03): the list scrolls.
-                Wrap(d.note, columns, wrap);
-                y = AddRow(d, wrap, null, records.NoteStruck(d), focus, false, y, W, textX, dotS, gapIn);
+                wrongDateFor = eventText;
+                wrongDate8 = DatePlaces(eventText);
             }
-            else
-            {
-                Wrap(string.IsNullOrEmpty(d.title) ? FrontRoomsLanguage.T("UNTITLED") : d.title, columns, wrap);
-                Wrap(MetaOf(d, true), columns, wrapMeta);
-                y = AddRow(d, wrap, wrapMeta, false, focus, !d.Opened, y, W, textX, dotS, gapIn);
-            }
+            return wrongDate8;
         }
-        for (var i = rowsUsed; i < rows.Count; i++) rows[i].rt.gameObject.SetActive(false);
-        listContentH = y;
+        return Today8();
     }
 
-    /// <summary>A document's floor and room ("LEVEL B1 · LANDING"), PLAN first for a plan in the list. Each " · " holds
-    /// to the word before it, so a wrapped line ends on the dot and the next starts on a word.</summary>
-    static string MetaOf(FrontRoomsPhoneDocument d, bool kind)
+    /// <summary>A text on the strip's 8 date places (decision 5): digits, '-' and spaces kept, anything else a space; a time
+    /// after the date has no places and is cut (REQUIREMENTS C38: "12-03-90 2:00 AM" shows 12-03-90).</summary>
+    static string DatePlaces(string text)
     {
-        var meta = FrontRooms3DGame.FloorLabel(d.floor);
-        if (!string.IsNullOrEmpty(d.roomName)) meta += "\u00a0· " + FrontRoomsLanguage.T(d.roomName);
-        if (kind && d.kind == FrontRoomsPhoneDocKind.Plan) meta = FrontRoomsLanguage.T("PLAN") + "\u00a0· " + meta;
-        return meta;
-    }
-
-    float AddRow(FrontRoomsPhoneDocument d, List<string> lines, List<string> subs, bool struck, bool focus, bool unread, float y, float W, float textX, float dotS, float gapIn)
-    {
-        var r = RowAtPool(rowsUsed++);
-        r.doc = d;
-        var n = lines.Count + (subs != null ? subs.Count : 0);
-        var h = n * m.line + 2f * gapIn;
-        r.y = y;
-        r.h = h;
-        r.rt.anchoredPosition = new Vector2(0f, -Mathf.Round(y));
-        r.rt.sizeDelta = new Vector2(Mathf.Round(W), Mathf.Round(h));
-        Place(r.bg, Mathf.Round(m.pad * .3f), 0f, W - 2f * Mathf.Round(m.pad * .3f), h);
-        Round(r.bg, Mathf.Max(1f, m.fs * .12f));
-        r.bg.enabled = focus;
-        var ink = focus ? LcdLit : LcdInk;
-        r.dot.enabled = unread;
-        r.dot.color = ink;
-        Place(r.dot, m.pad, h - gapIn - m.line * .5f - dotS * .5f, dotS, dotS);
-        foreach (var t in r.lines) t.gameObject.SetActive(false);
-        foreach (var s in r.strikes) s.enabled = false;
-        var strikeH = Mathf.Max(1f, Mathf.Round(m.fs * .08f));
-        for (var i = 0; i < n; i++)
+        var places = new char[8];
+        for (var i = 0; i < places.Length; i++)
         {
-            var isSub = i >= lines.Count;
-            var t = PooledText(r.lines, i, r.rt, false);
-            t.fontSize = m.fs;
-            t.alignment = TextAnchor.MiddleLeft;
-            t.text = isSub ? subs[i - lines.Count] : lines[i];
-            t.color = isSub ? new Color(ink.r, ink.g, ink.b, .62f) : struck ? new Color(ink.r, ink.g, ink.b, .55f) : ink;
-            var ty = h - gapIn - (i + 1) * m.line;
-            Place(t, textX, ty, W - textX - m.pad * .5f, m.line);
-            if (struck && !isSub)
-            {
-                while (r.strikes.Count <= i) r.strikes.Add(Img("strike", r.rt, LcdInk));
-                var s = r.strikes[i];
-                s.enabled = true;
-                s.color = new Color(ink.r, ink.g, ink.b, .8f);
-                Place(s, textX, ty + Mathf.Round(m.line * .5f), Mathf.Round(Width(lines[i]) * m.charW), strikeH);
-            }
+            var ch = i < text.Length ? text[i] : ' ';
+            places[i] = (ch >= '0' && ch <= '9') || ch == '-' ? ch : ' ';
         }
-        return y + h;
-    }
-
-    // ------------------------------------------------------------------ the reader
-
-    void DrawReader()
-    {
-        var W = m.screen.width;
-        var H = readerView.height;
-        var d = readerDoc;
-        if (builtReaderDoc != d || builtReaderFs != m.fs || builtReaderWidth != (int)W)
-        {
-            builtReaderDoc = d;
-            builtReaderFs = m.fs;
-            builtReaderWidth = (int)W;
-            var columns = Mathf.Max(4, Mathf.FloorToInt((W - 2f * m.pad) / Mathf.Max(1f, m.charW)));
-            // The title, the floor and room and the rule scroll with the body, and every word is there (IA section 8.2:
-            // reflowed, never truncated; review 12-03): a long title at 200 % no longer takes the body's room.
-            readerViewH = Mathf.Max(m.line, H);
-            Place(readerViewport, 0f, 0f, W, readerViewH);
-            foreach (var t in readerHead) t.gameObject.SetActive(false);
-            foreach (var t in readerLines) t.gameObject.SetActive(false);
-            Wrap(d.body, columns, wrap);
-            for (var i = 0; i < wrap.Count; i++)
-            {
-                var t = PooledText(readerLines, i, readerContent, false);
-                t.fontSize = m.fs;
-                t.color = LcdInk;
-                t.text = wrap[i];
-            }
-            var bodyLines = wrap.Count;
-            Wrap(string.IsNullOrEmpty(d.title) ? FrontRoomsLanguage.T("UNTITLED") : d.title, columns, wrap);
-            Wrap(MetaOf(d, false), columns, wrapMeta);
-            var gap = Mathf.Round(m.pad * .4f);
-            readerHeadH = gap + (wrap.Count + wrapMeta.Count) * m.line + gap + m.rule + gap;
-            readerContentH = readerHeadH + bodyLines * m.line + m.pad;
-            var top = gap;
-            var head = 0;
-            for (var i = 0; i < wrap.Count + wrapMeta.Count; i++)
-            {
-                var title = i < wrap.Count;
-                var t = PooledText(readerHead, head++, readerContent, title);
-                t.fontSize = m.fs;
-                t.color = title ? LcdInk : InkA(.62f);
-                t.text = title ? wrap[i] : wrapMeta[i - wrap.Count];
-                top += m.line;
-                Place(t, m.pad, readerContentH - top, W - 2f * m.pad, m.line);
-            }
-            top += gap;
-            Place(readerRule, m.pad * .5f, readerContentH - top - m.rule, W - m.pad, m.rule);
-        }
-        var max = Mathf.Max(0f, readerContentH - readerViewH);
-        readerScroll = Mathf.Clamp(readerScroll, 0f, max);
-        Place(readerContent, 0f, readerViewH + Mathf.Round(readerScroll) - readerContentH, W, readerContentH);
-        var shown = 0;
-        for (var i = 0; i < readerLines.Count; i++)
-        {
-            var t = readerLines[i];
-            if (!t.gameObject.activeSelf) continue;
-            var top = readerHeadH + (i + 1) * m.line;
-            // Only the lines in view are drawn.
-            var visible = top >= readerScroll - m.line && top - m.line <= readerScroll + readerViewH + m.line;
-            t.enabled = visible;
-            if (visible) Place(t, m.pad, readerContentH - top, W - 2f * m.pad, m.line);
-            shown++;
-        }
-        readerBar.enabled = max > .5f;
-        if (readerBar.enabled)
-        {
-            var barH = Mathf.Max(m.fs, readerViewH * readerViewH / Mathf.Max(1f, readerContentH));
-            var y = (readerViewH - barH) * (1f - readerScroll / max);
-            Place(readerBar, W - Mathf.Max(2f, m.rule * 2f) - 1f, y, Mathf.Max(2f, m.rule * 2f), barH);
-        }
+        return new string(places);
     }
 
     // ------------------------------------------------------------------ the preview
@@ -2463,12 +1863,12 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     void DrawPreview()
     {
         if (previewParent == null) { Destroy(gameObject); return; }
-        // The samples are words from the language tables: a change of language while the page shows rebuilds them.
+        // The samples are words from the language tables: a change of language while the page shows rebuilds them (the
+        // draw key sees the new records).
         if (sampleLanguage != FrontRoomsLanguage.Current)
         {
             records = SampleRecords();
             sampleLanguage = FrontRoomsLanguage.Current;
-            builtListVersion = -1;
         }
         EnsureMetrics();
         // One screen when asked; else map, notes and documents in turn, slowly, so each setting shows on each.
@@ -2486,58 +1886,102 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         root.localScale = new Vector3(s, s, 1f);
         root.sizeDelta = view;
         root.localPosition = new Vector3(previewRect.center.x - view.x * s * .5f, previewRect.yMin, 0f);
-        DrawFrame(Time.unscaledDeltaTime);
+        DrawFrame();
     }
 
-    // =================================================================== PHONE SIZE's end (设置菜单, IA section 8)
+    // =================================================================== PHONE TEXT SIZE's steps (设置菜单, IA section 8)
 
-    static readonly int[] SizeSteps = { 80, 90, 100, 115, 130 };
-    static Font plexProbe;
+    static readonly int[] TextPercents = { 100, 125, 150, 175, 200 };
+    const float TextStepGrowth = 1.02f;
 
-    /// <summary>The largest PHONE SIZE step that still makes the phone taller on this screen (its pixels and safe area, desktop
-    /// or handheld; the touch controls do not narrow it) at the current PHONE TEXT SIZE. Past it the phone is at its tallest.
-    /// 设置菜单's slider ends here and keeps the stored value; the view caps the phone itself either way. Static: it works on
-    /// the title screen.</summary>
-    public static int LargestSizePercent => LargestSizePercentFor(FrontRoomsPhoneSettings.TextPercent);
-
-    /// <summary>LargestSizePercent at a given PHONE TEXT SIZE (100 to 200).</summary>
-    public static int LargestSizePercentFor(int textPercent)
+    /// <summary>The PHONE TEXT SIZE steps that draw differently on this screen (decision 12): a step counts when its dot P is
+    /// at least 2 % above the last step that counted. Past P_fit the glass stops growing and the steps look alike, so
+    /// 设置菜单's slider ends at the last one listed. Its pixels, safe area and language (a desktop's CJK screen starts at P
+    /// 2 where it fits: N21), desktop or handheld; static: it works on the title screen. A new array a call (a settings page
+    /// asks it, not a frame).</summary>
+    public static int[] TextSteps()
     {
         var view = new Vector2(Mathf.Max(1, Screen.width), Mathf.Max(1, Screen.height));
-        var safe = FrontRoomsHandheld.Active ? FrontRoomsHandheld.SafeAreaPixels : new Rect(0f, 0f, view.x, view.y);
-        var wide = WideFaceNow();
-        // The first step at the tallest height. Below it a step may grow or, at large text where the 19 columns set the
-        // height, stand still; past it nothing grows.
-        var best = SizeSteps[0];
-        var tallest = -1f;
-        for (var i = 0; i < SizeSteps.Length; i++)
+        var safe = FrontRoomsHandheld.Active ? HandheldSafe() : new Rect(0f, 0f, view.x, view.y);
+        var cjk = FrontRoomsPhoneCanvas.IsCjk(LanguageCode());
+        var steps = new List<int>(TextPercents.Length);
+        var last = -1f;
+        for (var i = 0; i < TextPercents.Length; i++)
         {
-            var h = Measure(view, safe, false, wide, Mathf.Clamp(textPercent, 50, 400), SizeSteps[i]).screen.height;
-            if (h <= tallest + .5f) continue;
-            best = SizeSteps[i];
-            tallest = h;
+            var p = Measure(view, safe, TextPercents[i], cjk).P;
+            if (last > 0f && p < last * TextStepGrowth) continue;
+            steps.Add(TextPercents[i]);
+            last = p;
         }
-        return best;
+        return steps.ToArray();
     }
 
-    static bool WideFaceNow()
-    {
-        if (plexProbe == null) plexProbe = Resources.Load<Font>("Fonts/IBMPlexMono-Regular");
-        return plexProbe != null && FrontRoomsLanguage.MetaFaceOf(FrontRoomsLanguage.Current, plexProbe) != plexProbe;
-    }
+    /// <summary>The PHONE TEXT SIZE step from which the type doubles (T = 2): none until D21 is answered (decision 1).</summary>
+    public static int DoubleTypeStep => 0;
 
-    // =================================================================== the docked screen (教程设计 40 PH4 b and PH7)
+    /// <summary>PHONE SIZE is gone: the grid fixes the phone's size and PHONE TEXT SIZE scales its dot (decision 2). No step
+    /// grows the phone, so this is 80, the first stop: by CONTRACT section 4 and IA section 8.2 a row bound to it greys (IA
+    /// section 8.7 drops the row with the grid). Kept so a binding still compiles.</summary>
+    public static int LargestSizePercent => 80;
 
-    const int DockW = 48, DockH = 80;
+    /// <summary>LargestSizePercent at a given PHONE TEXT SIZE: 80, the first stop (PHONE SIZE is gone).</summary>
+    public static int LargestSizePercentFor(int textPercent) => 80;
+
+    // =================================================================== the cradle (decision 7; spec 6.7, E67-E73)
+
+    // The held phone's strip, shared by the docked phone's (the two never show at once): the view composes it while the
+    // phone is shown in hand, the cradle's update while it is docked.
+    static FrontRoomsPhoneStrip heldStrip;
+    static FrontRoomsPhoneCanvas dockedCanvas;
     static Texture2D dockedScreen;
-    static int dockedDrawn = -1;
-    static Color32[] dockedPixels;
+    static int dockedKey = -1;
 
-    /// <summary>The docked phone's screen, for the handset model in the cradle (游戏视觉 / 关卡设计 put it on the model's screen):
-    /// a point-filtered 48 x 80 backlit LCD with one big battery, read from standing height and without words. The stored
-    /// segments; while charging the segments above them fill in turn to the top and start again (FrontRoomsPhone.SegmentsShown);
-    /// with REDUCE SCREEN EFFECTS or REDUCE FLASHING they stand still and the one being filled shows in half tone; all eight
-    /// still at full. One texture for the whole session; FrontRoomsPhoneHost redraws it while the phone is docked.</summary>
+    static FrontRoomsPhoneStrip HeldStrip()
+    {
+        if (heldStrip == null) heldStrip = new FrontRoomsPhoneStrip();
+        return heldStrip;
+    }
+
+    /// <summary>The held strip as the glass in hand shows it now (no battery while dead, no bars while RECHARGE shows; the
+    /// held date). DrawFrame and Begin's warm both compose through it, so the warm's arguments are the first frame's.</summary>
+    FrontRoomsPhoneStrip ComposeHeldStrip(bool dead)
+    {
+        var strip = HeldStrip();
+        strip.Compose(LanguageCode(), !dead, FrontRoomsPhone.RechargeShown ? 0 : FrontRoomsPhone.Segments, Date8());
+        return strip;
+    }
+
+    // Both textures are HideAndDontSave (FrontRoomsPhoneStrip asks its owner to Release it): they go when the application
+    // quits, which the editor raises as play stops, so an editor that reloads its domain on play keeps no earlier
+    // session's textures. A run's end keeps them (the cradle reads them).
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void HookStaticRelease()
+    {
+        Application.quitting -= ReleaseStatics;
+        Application.quitting += ReleaseStatics;
+    }
+
+    static void ReleaseStatics()
+    {
+        // Freed now, not queued: Application.isPlaying is still true here, so a Destroy would wait for a frame that leaving
+        // play mode may not run, and nothing unloads HideAndDontSave objects for us (DestroyImmediate clears them).
+        if (heldStrip != null) heldStrip.Release(true);
+        heldStrip = null;
+        if (dockedScreen != null) DestroyImmediate(dockedScreen);
+        dockedScreen = null;
+        dockedKey = -1;
+    }
+
+    /// <summary>The annunciator strip, RG (R lit, G ghost), 1728 x 144 (12 px a dot), for 游戏视觉's cradle: kept current while
+    /// the phone is docked (the stored segments, 8 when full; today's date; the printed NO SVC). Null until first composed.</summary>
+    public static Texture StripTexture => heldStrip != null ? heldStrip.Texture : null;
+
+    /// <summary>The docked phone's screen for the handset in the cradle (游戏视觉's panel shades it with the strip): the
+    /// reference's screen_docked as a mask, R8 144 x 192 dots (density 1 in every language: no words in it; N47), Unity's
+    /// orientation, readable. The battery drawn large: the whole segments stored solid (0-7), the next one, the strip's
+    /// part-lit one, rising from its bottom in four steps of 0.4 s while charging, or a steady outline with REDUCE SCREEN
+    /// EFFECTS or REDUCE FLASHING (MotionOff; N10); all eight solid only when full. One texture for the session, uploaded
+    /// only when it changes; FrontRoomsPhoneHost updates it while the phone is docked.</summary>
     public static Texture2D DockedScreen
     {
         get
@@ -2551,52 +1995,30 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     {
         if (dockedScreen == null)
         {
-            dockedScreen = new Texture2D(DockW, DockH, TextureFormat.RGBA32, false);
-            dockedScreen.filterMode = FilterMode.Point;
-            dockedScreen.wrapMode = TextureWrapMode.Clamp;
-            dockedScreen.hideFlags = HideFlags.HideAndDontSave;
-            dockedScreen.name = "Phone docked screen";
-            dockedDrawn = -1;
+            dockedScreen = FrontRoomsPhoneCanvas.NewMaskTexture(1, "Phone docked screen");
+            dockedKey = -1;
         }
         var stored = FrontRoomsPhone.Segments;
-        var shown = Mathf.Clamp(FrontRoomsPhone.SegmentsShown, stored, FrontRoomsPhone.SegmentCount);
-        var half = FrontRoomsPhone.Charging && FrontRoomsPhoneSettings.MotionOff && stored < FrontRoomsPhone.SegmentCount ? stored : -1;
-        var key = shown | ((half + 1) << 4);
-        if (key == dockedDrawn) return;
-        dockedDrawn = key;
-        DrawDockedScreen(shown, half);
-    }
-
-    static Color32 Mix(Color under, Color over, float a)
-    {
-        var c = Color.Lerp(under, over, a);
-        return new Color32((byte)Mathf.RoundToInt(c.r * 255f), (byte)Mathf.RoundToInt(c.g * 255f), (byte)Mathf.RoundToInt(c.b * 255f), 255);
-    }
-
-    // Texels, y up: the battery's case 26 x 62 with a 2-texel wall at x 11..36, y 7..68; its nub 12 x 4 on top; eight
-    // segments 18 x 5, 2 apart, inside a 2-texel margin, the first at the bottom.
-    static void DrawDockedScreen(int lit, int half)
-    {
-        if (dockedPixels == null) dockedPixels = new Color32[DockW * DockH];
-        var px = dockedPixels;
-        var field = Mix(LcdLit, LcdLit, 0f);
-        var ink = Mix(LcdLit, LcdInk, 1f);
-        var ghost = Mix(LcdLit, LcdInk, .12f);
-        var halfTone = Mix(LcdLit, LcdInk, .45f);
-        for (var i = 0; i < px.Length; i++) px[i] = field;
-        for (var y = 7; y <= 68; y++)
-            for (var x = 11; x <= 36; x++)
-                if (x <= 12 || x >= 35 || y <= 8 || y >= 67) px[x + y * DockW] = ink;
-        for (var y = 69; y <= 72; y++)
-            for (var x = 18; x <= 29; x++) px[x + y * DockW] = ink;
-        for (var s = 0; s < FrontRoomsPhone.SegmentCount; s++)
-        {
-            var c = s < lit ? ink : s == half ? halfTone : ghost;
-            var y0 = 11 + s * 7;
-            for (var y = y0; y < y0 + 5; y++)
-                for (var x = 15; x <= 32; x++) px[x + y * DockW] = c;
-        }
-        dockedScreen.SetPixels32(px);
-        dockedScreen.Apply(false, false);
+        var full = FrontRoomsPhone.Charge01 >= 1f;
+        var steady = FrontRoomsPhoneSettings.MotionOff;
+        if (FrontRoomsPhone.Docked) HeldStrip().Compose(LanguageCode(), true, full ? FrontRoomsPhone.SegmentCount : stored, Today8());
+        // The big battery's solid bars are the whole segments stored (spec 6.7, and 游戏视觉's own drawing counts them so):
+        // 0-7 until full, 8 at full. The strip's count rounds a part-filled segment up, so the bar that rises here is the
+        // strip's part-lit one, and all eight stand solid and still only at full (教程设计 12-04 08:52: with the rounded
+        // count a phone from 87.5 % on, the last 30 s of the top-up, looked full).
+        var solid = full
+            ? FrontRoomsPhone.SegmentCount
+            : Mathf.Clamp(Mathf.FloorToInt(FrontRoomsPhone.Charge01 * FrontRoomsPhone.SegmentCount + .0001f), 0, FrontRoomsPhone.SegmentCount - 1);
+        // The rising bar's step (game time, as the charge: it stands while the world does), only while one rises.
+        var rising = !full && !steady && solid < FrontRoomsPhone.SegmentCount;
+        var phase = rising ? (Mathf.FloorToInt(Time.time / .4f) & 3) : 0;
+        var key = solid | (phase << 4) | ((steady ? 1 : 0) << 6) | ((full ? 1 : 0) << 7);
+        if (key == dockedKey) return;
+        dockedKey = key;
+        if (dockedCanvas == null) dockedCanvas = new FrontRoomsPhoneCanvas();
+        dockedCanvas.Reset(1, "en", TypeScale);
+        FrontRoomsPhoneScreens.Docked(dockedCanvas, solid, phase, full, steady);
+        dockedCanvas.Finish();
+        dockedCanvas.Upload(dockedScreen);
     }
 }

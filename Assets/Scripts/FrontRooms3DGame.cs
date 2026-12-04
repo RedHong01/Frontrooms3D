@@ -4787,6 +4787,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             // C6: E, S or Esc leaves the close-up once CancelAfter has passed (Esc exits: no pause-card loop).
             else if ((input.UseDown || input.ShotBackDown || input.PauseDown) && FrontRoomsInspect.Age >= FrontRoomsShotTimings.Inspect.CancelAfter)
                 EndInspect(input.ShotBackDown);
+            // PH3: in a stored plan's close-up the phone's input shuts it and raises the phone on this floor's map (FrontRooms3DGame.Phone.cs).
+            else if (input.PhoneDown) PhoneChipPressed();
         }
         // A67: while the phone's reader holds the world, Esc is the reader's (it shuts the page, as a close-up's Esc exits, C6).
         else if (input.PauseDown && ((phase == Phase.Playing && !phoneReaderHold) || phase == Phase.Paused))
@@ -4909,10 +4911,14 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         }
         if (promptText != null)
         {
-            if (inspecting) promptText.text = DisplayPrompt(FrontRoomsInspect.HintText);
+            // PH3 (教程设计 40 beat 1.1): a stored plan's close-up offers the phone's input in this row once its own hints are done
+            // (FrontRooms3DGame.Phone.cs).
+            var phoneChip = PhoneChipLine(inspecting, out var phoneChipText, out var phoneChipFade);
+            if (phoneChip) promptText.text = phoneChipText;
+            else if (inspecting) promptText.text = DisplayPrompt(FrontRoomsInspect.HintText);
             else promptText.text = play && prompt != null && (keyHud == null || !keyHud.OwnsPrompt) ? DisplayPrompt(prompt) : "";
             var c = promptText.color;
-            c.a = inspecting ? FrontRoomsInspect.HintAlpha : 1f;   // the hint's own alpha, not the HUD fade
+            c.a = phoneChip ? phoneChipFade : inspecting ? FrontRoomsInspect.HintAlpha : 1f;   // the hint's own alpha, not the HUD fade
             promptText.color = c;
             if (!promptHomeSet) { promptHome = promptText.rectTransform.anchoredPosition; promptHomeSet = true; }
             var canvasHeight = hudCanvas != null ? ((RectTransform)hudCanvas.transform).rect.height : 1080f;

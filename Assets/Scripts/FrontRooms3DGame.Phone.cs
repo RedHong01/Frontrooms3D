@@ -21,6 +21,8 @@ using UnityEngine;
 ///   with their notes when the close-up shuts, the charger card filed once it is read (the set's close-up shut, or the plain take),
 ///   the conditions that strike notes (a stair key taken, a stair door gone through, a dock), and whether the phone's room is
 ///   dark by its lamps' modes (信息设计's A/B look);
+/// - PH3: a stored plan's close-up offers the phone's input in its prompt row (TAB  ·  PHONE, a pad's RB  ·  PHONE; on touch the
+///   touch layer's PHONE chip), and that input shuts the close-up and raises the phone on this floor's map (RaiseOnMap);
 /// - the three noises (A70): the dock's click and the low-battery beep into Attention and path hearing, the hum into hearing;
 /// - captions clear the raised phone (they rise above its body with its lift) and wait, hidden, while the reader holds;
 /// - the five phone events (97 sec. 6): hosted on their rooms, fired through PlayEvent;
@@ -33,6 +35,15 @@ public sealed partial class FrontRooms3DGame
     public static bool ReaderHoldingNow { get; private set; }
     /// <summary>The reading pause starts (true) or ends (false).</summary>
     public static event Action<bool> ReaderHolding;
+    /// <summary>
+    /// PH3: the close-up open now offers the phone's input, its plan being on the phone (stored on this floor) and the phone alive.
+    /// The prompt row names the input then, and the touch layer shows its PHONE chip (交互设计), whose press arrives as
+    /// FrameSnapshot.PhoneDown and raises the phone on this floor's map. Worked out every frame of a map run (UpdatePhonePlans).
+    /// </summary>
+    public static bool PhoneChipOffered { get; private set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetPhoneStatics() => PhoneChipOffered = false;
 
     /// <summary>The EXIT is marked once the player saw it: in view, within this many metres, in clear line of sight.</summary>
     const float PhoneExitSightMetres = 18f;
@@ -52,6 +63,14 @@ public sealed partial class FrontRooms3DGame
     string phoneReadId;
     float phoneReadAge;
     FrontRoomsInspectable phoneReadTarget;
+    // The plan close-up open now: its kind and document key, worked out once a close-up (null: no plan the phone stores).
+    string phoneReadKind, phoneReadKey;
+    // PH3's prompt row (PhoneChipOffered): how long the close-up's hint row has been quiet, the line's fade, and its words,
+    // made again only when the device in use or the language changes.
+    float phoneChipQuiet, phoneChipAlpha;
+    string phoneChipWords;
+    int phoneChipDevice = -1;
+    FrontRoomsLanguage.Language phoneChipLanguage;
     bool phoneStoredOnce, phoneRaisedAfterStore, phoneDockedOnce, phoneNotesSeen, phoneDocsSeen;
     readonly bool[] phoneEventFired = new bool[5];
     bool phoneFloorEvent, phoneE1Room, phoneE1Armed, phoneE1Gone, phoneE3Room;
@@ -64,16 +83,18 @@ public sealed partial class FrontRooms3DGame
     string phoneScreen = "Map";
 
     // 叙事设计's charger card (97 sec. 5, signed, 1190eab3: item 4 as re-signed 12-03 for 教程设计's R6; proposed transcript id
-    // paper_charger_card). The catalog's copy wins once it is registered. Item 2 is the no-lamps line until 游戏视觉's cradle lamps
-    // are built (97 sec. 5, "Lamps").
+    // paper_charger_card). The catalog's copy wins once it is registered. Item 2 names the cradle's two lamps (97 sec. 5, "Lamps"):
+    // 游戏视觉's red and green lamps are built (FrontRoomsPhoneCharger, LANDINGS 12-03 22:58). Item 4's four no-break spaces (97
+    // sec. 3.4 and 5, c3f6aee4, 12-04) keep each number with its unit on the phone's reader. Every line is also the key of
+    // 设置菜单's nine language rows, which T matches exactly, so a line changes here only with its rows.
     const string ChargerCardTranscript = "paper_charger_card";
     static readonly string[] ChargerCard =
     {
         "HALVERSON VISITOR · CHARGER",
         "1 Charge in the cradle at any wall outlet.",
-        "2 It charges fast to about three quarters, then slowly to full.",
+        "2 Red lamp: fast, to about three quarters. Green lamp: slow, to full.",
         "3 Lift the VISITOR out at any time. It cannot be used in the cradle.",
-        "4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries.",
+        "4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10\u00a0ft (3\u00a0m), the low-battery tone about 20\u00a0ft (6\u00a0m). Nothing else on the VISITOR carries.",
     };
 
     // ---------- The run ----------
@@ -136,6 +157,9 @@ public sealed partial class FrontRooms3DGame
         phoneReadId = null;
         phoneReadTarget = null;
         phoneReadAge = 0f;
+        phoneReadKind = phoneReadKey = null;
+        PhoneChipOffered = false;
+        phoneChipQuiet = phoneChipAlpha = 0f;
         phoneFloorEvent = phoneE3Room = false;
         phoneHum = FrontRoomsPhoneLink.HumEverySeconds;
         phoneSightAt = 0f;
@@ -146,6 +170,7 @@ public sealed partial class FrontRooms3DGame
     /// <summary>The run ends (OnDestroy) or starts again: the hold let go, every hook removed.</summary>
     void PhoneRunOff()
     {
+        PhoneChipOffered = false;
         if (timeFrozenByReader) Time.timeScale = 1f;
         timeFrozenByReader = false;
         phoneReaderHold = false;
@@ -504,10 +529,12 @@ public sealed partial class FrontRooms3DGame
     /// <summary>
     /// Every frame of a map run, in every phase (a reading close-up holds the world): the plan close-up open now. Its time counts
     /// per plan and floor; at PlanReadSeconds in all the plan is stored (PH2, before the close-up shuts). A close-up open for
-    /// DocumentReadSeconds or more is filed as a document when it shuts (97 sec. 4.3).
+    /// DocumentReadSeconds or more is filed as a document when it shuts (97 sec. 4.3). PH3's offer follows the store: the plan on
+    /// the phone and the phone alive (PhoneChipOffered, read by the prompt row, the close-up's input and the touch layer).
     /// </summary>
     void UpdatePhonePlans()
     {
+        PhoneChipOffered = false;
         if (!phoneRun) return;
         var target = phase == Phase.Inspect && FrontRoomsInspect.Active && !FrontRoomsInspect.Closing ? FrontRoomsInspect.Current : null;
         var id = target != null && target.Def != null ? target.Def.transcript : null;
@@ -517,17 +544,92 @@ public sealed partial class FrontRooms3DGame
             phoneReadId = id;
             phoneReadTarget = target;
             phoneReadAge = 0f;
+            // Once a close-up, not every frame (the floor and the sheet stay while it is open).
+            phoneReadKind = PlanOf(id);
+            phoneReadKey = phoneReadKind != null && phoneReadKind != "q16" ? PlanKey(phoneReadKind, id, target) : null;
         }
         if (id == null || !FrontRoomsPhoneLink.Present) return;
         var dt = FrontRoomsInspect.Dt;
         phoneReadAge += dt;
-        var kind = PlanOf(id);
-        if (kind == null || kind == "q16") return;
-        var key = PlanKey(kind, id, target);
+        var key = phoneReadKey;
+        if (key == null) return;
         phonePlanOpen.TryGetValue(key, out var seconds);
         seconds += dt;
         phonePlanOpen[key] = seconds;
-        if (seconds >= FrontRoomsPhoneLink.PlanReadSeconds) PhoneStorePlan(kind, target, key);
+        if (seconds >= FrontRoomsPhoneLink.PlanReadSeconds) PhoneStorePlan(phoneReadKind, target, key);
+        PhoneChipOffered = phonePlanStored.Contains(key) && !FrontRoomsPhoneLink.Dead;
+    }
+
+    // ---------- PH3: a stored plan's close-up raises the phone on its map (教程设计 40 beats 1.1, 1.2) ----------
+
+    /// <summary>How long the close-up's hint row stays quiet before PH3's line shows (the touch chip's PhoneChipQuiet).</summary>
+    const float PhoneChipQuietSeconds = .3f;
+
+    /// <summary>
+    /// The phone's input in the plan's close-up (TAB, a pad's RB or second button, the touch layer's PHONE chip: FrameSnapshot.
+    /// PhoneDown), offered once the plan is on the phone, after CancelAfter as every exit (C6): the close-up shuts and the phone
+    /// rises on this floor's map. The phone's host runs first in the frame and reads no raise input while a close-up is open, so
+    /// this press raises the phone once; RaiseOnMap keeps a HOLD phone up until the input's next press.
+    /// </summary>
+    void PhoneChipPressed()
+    {
+        if (!PhoneChipOffered || FrontRoomsInspect.Age < FrontRoomsShotTimings.Inspect.CancelAfter) return;
+        EndInspect(false);
+        PhoneChipOffered = false;
+        FrontRoomsPhoneLink.RaiseOnMap(floor);
+        Event("phone", "PHONE in a plan's close-up: the phone rises on " + FloorLabel(floor) + "'s map");
+    }
+
+    /// <summary>
+    /// PH3's prompt row (beat 1.1; 叙事设计 97 sec. 3, signed): in a stored plan's close-up the phone's input, "TAB  ·  PHONE" (a
+    /// pad's "RB  ·  PHONE"; both as the phone names them, the word through the tables), once the close-up's own hints are done,
+    /// fading in as a hint does. Not in the full view (the hints wait there too), and not on touch, where the touch layer's PHONE
+    /// chip is the prompt (交互设计's). False: the row is the close-up's hint as before.
+    /// </summary>
+    bool PhoneChipLine(bool inspecting, out string words, out float alpha)
+    {
+        words = null;
+        alpha = 0f;
+        // The hints first, every one. On a handheld the first is BACK's glyph on its button, with no words, so HintText is empty
+        // for its whole slot while HintAlpha runs (交互设计's review 12-04: a handheld's pad saw RB  ·  PHONE come, give way to
+        // CLOSER and come back). The row is quiet once neither has shown for PhoneChipQuietSeconds, the touch chip's own wait
+        // (FrontRoomsTouchControlsView.PhoneChipQuiet): two hint slots meet at alpha 0 for one frame.
+        var hinting = !string.IsNullOrEmpty(FrontRoomsInspect.HintText) || FrontRoomsInspect.HintAlpha > 0f;
+        if (!inspecting || hinting || FrontRoomsInspect.FullView || FrontRoomsInspectFullView.Showing) phoneChipQuiet = 0f;
+        else phoneChipQuiet += FrontRoomsInspect.Dt;
+        if (!PhoneChipOffered || phoneChipQuiet < PhoneChipQuietSeconds)
+        {
+            phoneChipAlpha = 0f;
+            phoneChipWords = null;
+            return false;
+        }
+        words = PhoneChipWords();
+        if (words == null)
+        {
+            phoneChipAlpha = 0f;
+            return false;
+        }
+        var fade = FrontRoomsSettings.ReduceFlashing ? FrontRoomsInspectCatalog.HintFadeCalm : FrontRoomsInspectCatalog.HintFadeIn;
+        phoneChipAlpha = Mathf.Min(1f, phoneChipAlpha + FrontRoomsInspect.Dt / fade);
+        alpha = phoneChipAlpha;
+        return true;
+    }
+
+    /// <summary>PH3's words for the device in use, as DisplayPrompt tells it: a pad its button, a keyboard its key, touch none.</summary>
+    string PhoneChipWords()
+    {
+        var mode = mobileTouch != null ? mobileTouch.Mode : FrontRoomsTouchControls.InputMode.Touch;
+        var device = (FrontRoomsHandheld.Active ? mode == FrontRoomsTouchControls.InputMode.Gamepad : FrontRoomsInput.PadInUse) ? 1
+            : !FrontRoomsHandheld.Active || mode == FrontRoomsTouchControls.InputMode.Keyboard ? 0 : 2;
+        if (device == 2) return null;
+        if (phoneChipWords == null || device != phoneChipDevice || FrontRoomsLanguage.Current != phoneChipLanguage)
+        {
+            phoneChipDevice = device;
+            phoneChipLanguage = FrontRoomsLanguage.Current;
+            var control = device == 1 ? FrontRoomsPhoneLink.PadName : FrontRoomsPhoneLink.KeyName;
+            phoneChipWords = string.IsNullOrEmpty(control) ? null : control + "  ·  " + FrontRoomsLanguage.T("PHONE");
+        }
+        return phoneChipWords;
     }
 
     /// <summary>The plan a transcript id is: station (P1, P2), landing (P4, P5), sheet (P6), q16 (P3), or null.</summary>
@@ -739,7 +841,8 @@ public sealed partial class FrontRooms3DGame
 
     /// <summary>
     /// A locked door the player tried (DoorLocked: a keyless map door, the EXIT before its key, a reception door, a registered
-    /// locked door; by USE or the body): marked at the player's cell, once a cell a floor.
+    /// locked door; by USE or the body): marked at the cell in front of the door on the player's side (MapWorld.PhoneLockCell:
+    /// the phone draws it there), once a cell a floor; never in the title's stream rooms, where the phone draws no room.
     /// </summary>
     void OnPhoneDoorLocked(Vector3 at)
     {
@@ -747,7 +850,7 @@ public sealed partial class FrontRooms3DGame
         var d = at - playerRoot.position;
         d.y = 0f;
         if (d.sqrMagnitude > 9f) return;
-        var cell = map.CellOf(playerRoot.position);
+        if (!map.PhoneLockCell(at, playerRoot.position, out var cell)) return;
         if (phoneLockedMarks.Add(cell)) FrontRoomsPhoneLink.AddMark(floor, FrontRoomsPhoneLink.Mark.LockedDoor, cell);
     }
 

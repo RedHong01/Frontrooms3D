@@ -267,6 +267,9 @@ public sealed class FrontRoomsPhoneRecords
     public int TrailCap = 24;
     /// <summary>Bumped on every change (lists and the map redraw).</summary>
     public int Version { get; private set; }
+    /// <summary>Bumped only when the documents change (filed or refreshed, a use that strikes notes, opened, cleared).
+    /// Notes and Documents redraw on it, not on Version, which every walked cell and room also bumps.</summary>
+    public int DocumentsVersion { get; private set; }
     /// <summary>The floor the player is on (1 = LEVEL 0); FrontRooms3DGame.FloorChanged sets it.</summary>
     public int CurrentFloor { get; internal set; } = 1;
     /// <summary>The phone tracks walked rooms itself (until a host calls EnterRoom).</summary>
@@ -468,6 +471,7 @@ public sealed class FrontRoomsPhoneRecords
             old.NoteUsed = UseHappened(old.noteUse);
             CountRepeats();
             Version++;
+            DocumentsVersion++;
             return;
         }
         d.FiledOrder = ++filed;
@@ -476,6 +480,7 @@ public sealed class FrontRoomsPhoneRecords
         documents.Add(d);
         CountRepeats();
         Version++;
+        DocumentsVersion++;
         if (FiledHook != null) FiledHook(d.id);
     }
 
@@ -518,15 +523,18 @@ public sealed class FrontRoomsPhoneRecords
     {
         if (string.IsNullOrEmpty(condition)) return;
         var any = happened.Add(condition);
+        var struck = false;
         for (var i = 0; i < documents.Count; i++)
         {
             var d = documents[i];
             if (d.NoteUsed || string.IsNullOrEmpty(d.noteUse)) continue;
             if (!string.Equals(d.noteUse, condition, StringComparison.OrdinalIgnoreCase)) continue;
             d.NoteUsed = true;
-            any = true;
+            struck = true;
         }
-        if (any) Version++;
+        if (any || struck) Version++;
+        // A condition that strikes nothing changes no document: a note filed later is filed struck, and filing bumps.
+        if (struck) DocumentsVersion++;
     }
 
     /// <summary>Places a stamp on a room, or takes it off when the room has it. Returns whether it is on now.</summary>
@@ -547,6 +555,7 @@ public sealed class FrontRoomsPhoneRecords
         if (d == null || d.Opened) return;
         d.Opened = true;
         Version++;
+        DocumentsVersion++;
     }
 
     public int UnreadCount
@@ -571,5 +580,6 @@ public sealed class FrontRoomsPhoneRecords
         CurrentFloor = 1;
         AutoRooms = true;
         Version++;
+        DocumentsVersion++;
     }
 }

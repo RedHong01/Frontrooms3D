@@ -34,7 +34,8 @@ public static class FrontRoomsPhone
     public const float EventWaitSeconds = 20f;
     /// <summary>The last raised seconds, in which LOW BATTERY reads RECHARGE (教程设计 40 PH4 c).</summary>
     public const float RechargeWordSeconds = 5f;
-    /// <summary>The docked screen fills one more segment this often while charging (教程设计 40 PH4 b).</summary>
+    /// <summary>SegmentsShown's step while charging (教程设计 40 PH4 b). The docked screen's rising bar keeps its own 0.4 s
+    /// steps (FrontRoomsPhoneView.DockedScreen).</summary>
     public const float ChargeStepSeconds = .3f;
 
     // ------------------------------------------------------------------ switches for hosts and tests
@@ -54,9 +55,15 @@ public static class FrontRoomsPhone
     public static Func<bool> ReaderMayOpen;
     /// <summary>关卡设计's bridge (SetRoomDark, 12-03): the room the phone is in is dark by its lamps' modes (the player's room,
     /// or the dock's while docked). Sent at every room entry, dock and undock, and within a second of a mode change. One value
-    /// for the phone, for 平面视觉 · 信息设计's looks A and B (PHONE_SCREEN_SPEC.md section 2.2); the placeholder screen does
-    /// not read it. False after a run ends; not cleared at a run's start, so a first entry sent before the host begins holds.</summary>
+    /// for the phone, for 平面视觉 · 信息设计's looks A and B (PHONE_SCREEN_SPEC.md section 2.2): PHONE SCREEN's AUTO follows it
+    /// (<see cref="ScreenDark"/>). False after a run ends; not cleared at a run's start, so a first entry sent before the host
+    /// begins holds.</summary>
     public static bool RoomDark;
+    /// <summary>The screen shows look B (lit dots on black): PHONE SCREEN DARK, or AUTO in a room dark by its lamps
+    /// (<see cref="RoomDark"/>, the dock room's while docked); LIGHT keeps look A (设置菜单 IA section 8.2, 12-04). 游戏视觉's
+    /// body and cradle take the look from this; RoomDark stays the level line's input.</summary>
+    public static bool ScreenDark => FrontRoomsPhoneSettings.Screen == FrontRoomsPhoneScreenLook.Dark
+        || (FrontRoomsPhoneSettings.Screen == FrontRoomsPhoneScreenLook.Auto && RoomDark);
 
     /// <summary>This build has the phone (设置菜单 hides its rows when false).</summary>
     public static bool Exists => true;
@@ -98,17 +105,19 @@ public static class FrontRoomsPhone
     /// <summary>A BACK is offered on the phone (the reader is open, or a stamp is picked): touch shows BACK in USE's place.</summary>
     public static bool BackOffered { get; internal set; }
 
-    /// <summary>LOW BATTERY stands on the status line: from LowWarning until the phone is docked (教程设计 40 PH4 a).</summary>
+    /// <summary>LOW BATTERY stands on the status line: from LowWarning until the phone is docked (教程设计 40 PH4 a), and again
+    /// when it leaves the cradle still in the last segment (a dock too short to fill it; 教程设计 12-03).</summary>
     public static bool LowBatteryShown { get; private set; }
     /// <summary>The status line's warning word reads RECHARGE: raised, not dead, in the last five raised seconds.</summary>
     public static bool RechargeShown => Active && Raised && !Dead && SecondsLeft <= RechargeWordSeconds;
     /// <summary>A raise from code (RaiseOnMap) holds the phone up in HOLD as in TOGGLE, until the raise input's next press.</summary>
     internal static bool RaisedByCall;
 
-    /// <summary>The segments the docked phone's screen lights (教程设计 40 PH4 b): the stored ones, and while charging one more
-    /// every 0.3 s from there to the top, then again; all eight standing still at full; the stored ones only with REDUCE
-    /// SCREEN EFFECTS or REDUCE FLASHING (MotionOff; FrontRoomsPhoneView.DockedScreen draws the one being filled in half tone
-    /// then).</summary>
+    /// <summary>The segments lit by the docked screen as it was before the grid (教程设计 40 PH4 b): the stored ones, and while
+    /// charging one more every ChargeStepSeconds from there to the top, then again; the stored ones only with MotionOff.
+    /// Nothing in the view reads it now: FrontRoomsPhoneView.DockedScreen draws the stored bars solid and the next one rising
+    /// from its bottom in 4 steps of 0.4 s (a steady outline with MotionOff; N10), all eight when full. Kept for a host that
+    /// still reads it.</summary>
     public static int SegmentsShown
     {
         get
@@ -281,6 +290,8 @@ public static class FrontRoomsPhone
     {
         if (!Docked) return false;
         Current = Pose.Away;
+        // The word without the warning: no flicker and no beep, which belong to entering the last segment.
+        LowBatteryShown = Charge01 > 0f && Charge01 <= WarningAt;
         if (Undocked != null) Undocked(walkedAway);
         return true;
     }

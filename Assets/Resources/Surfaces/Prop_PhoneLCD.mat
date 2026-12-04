@@ -30,9 +30,11 @@ Material:
     m_Ints: []
     m_Floats:
     - _Backlight: 1
-    - _Drive: 1
+    - _ContentMode: 0
+    - _Dead: 0
+    - _Look: 0
     m_Colors:
-    - _Dots: {r: 120, g: 160, b: 0.008333334, a: 0.00625}
+    - _Dots: {r: 144, g: 192, b: 0.0069444445, a: 0.0052083335}
     - _WindowMM: {r: 46, g: 60, b: 1.4, a: 0.55}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

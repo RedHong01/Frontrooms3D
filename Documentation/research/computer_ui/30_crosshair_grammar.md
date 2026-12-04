@@ -32,12 +32,15 @@ Each state is one entry in the KeyHud registry, with build / react / leave and a
 | **Unlock** | your key opens it | `LockedHaveKey` | line 2 "KEY nn" | shackle and F·1 drop, 550 ms, latched | — | designed |
 | **Broken** | it can't be shut, ever | `Broken` | B·4, 800 ms (complete at 440 ms, then the swing settles) | won't-shut swing, **550 ms** window | 300 ms | designed (Red 10-14) |
 | **Read** (the eye) | E opens a close-up to read this | `Read` / `Examine` | E·1: opens from the dot; readable as an eye ≤ 0.25 s, prompt in ≤ 0.30 s; **one** slow blink ≤ 0.63 s, starting ≤ 0.45 s; total ≤ 1.05 s (a switch during the blink cuts it like any leave) | focus, then fade with the close-up's HUD fade (≤ 0.15 s); only when the close-up really opens | shuts into the dot, ≤ 0.30 s | picked (Red 10-15) |
+| **Phone** | E takes the charging set, docks the phone at this outlet, or takes the docked phone | the phone's targets, only while it is lowered and nothing else holds the aim: the set (`E · TAKE CHARGER`), an outlet it can dock at (`E · CHARGE PHONE`), the docked phone (`E · TAKE PHONE`); kind `TakeKey` | none: the dot stays and the prompt shows | none | — | live (12-03, 关卡设计 and 交互设计) |
+| **No charger** | E won't charge the phone here: you have no charger | an outlet in USE reach with the phone lowered, before the set is taken (`PhoneTarget.Refused`, kind `None`) | none: the dot and the words `NO CHARGER`, no glyph (no padlock: no key opens it) | none: E is swallowed, with no sound and no tug | — | ruled 2026-12-04 (系统设计, PH6): on |
 | **Hidden** | the HUD is not yours right now | pause, caught, title, a takeover shot, inside a close-up | — | — | instant off; back in 0.9 s on play | live |
 
 Notes:
 - **Prompt timing.** The prompt line appears with the build, not after it (KeyHud `OwnsPrompt` may hold it at most until its own text alpha allows). A state that reads late is a state the player misses.
 - **Unscaled time.** All motion runs on unscaled time (the KeyHud clock). A close-up pauses the world, and the HUD must still move.
 - **Return from a close-up.** The eye fades in at rest, with no blink, within 0.15 s of control returning, if the aim is still on the target.
+- **The phone's rows (2026-12-04, PH6: 教程设计's `research/tutorial/40_phone_teaching.md` §5; words signed by 叙事设计, `research/narrative/97_player_phone.md` §3).** NO CHARGER keeps rule 1: it says what E does here, now (it won't charge), from the same aim as the other phone prompts (`PhoneDescribe`), and it reads only whether the player holds the set, never the Relay. It adds no glyph and no reaction because nothing physical is tried: no plug meets the outlet, so nothing is heard (unlike LOCKED's rattle). It shows only when an outlet in USE reach is aimed on purpose, so it teaches that outlets need something before the set is found, at the moment the player wants to charge (lock before key, 教程设计's R5).
 
 ## 3. Read: the eye (Red's E·1)
 
@@ -71,7 +74,8 @@ When several things want the dot, take the first applicable row:
 3. **What the aim ray hits first:** the nearest physics hit, unless an EXAMINE aim box lies within 2 cm behind it. On a door leaf the door's state wins: **Locked > Broken > Use**, because escape verbs must never be masked.
 4. **Hold** targets (glass) when the pane is the nearest hit.
 5. **Read** when its aim box is the hit.
-6. **Idle.**
+6. **The phone's targets**, only while the phone is lowered: the docked phone, else the set (until taken), else the outlet aimed (CHARGE PHONE, or NO CHARGER before the set).
+7. **Idle.**
 
 **A sign on a door** (平面视觉's case):
 - The door state wins on the leaf. In v1, signs are read in place, so there is no conflict.
@@ -96,6 +100,7 @@ When several things want the dot, take the first applicable row:
 - The USE button mirrors the state and its verb:
   - `Read` → **READ**; `Examine` → **EXAMINE**; `Locked` → LOCKED; `Broken` → BROKEN;
   - `LockedHaveKey` → UNLOCK; `Glass` → BREAK or TAP; `Open` / `Shut` → OPEN / SHUT.
+- The phone's targets → the USE look (kind `TakeKey`); the prompt under the dot carries CHARGE PHONE, TAKE PHONE or TAKE CHARGER. NO CHARGER → no USE button and no glyph: the words alone under the dot, as on desktop.
 - The eye and the other glyphs scale to the 12 pt dot.
 - A tap in the look zone on a READ target opens the close-up, as a door tap does. Touch EXAMINE items T1 and T2 cover the exits.
 - No haptic for the eye (no meaning needs it). Locked and Broken keep their designed haptics, and on iPad, with no haptics, their picture carries the meaning anyway.
@@ -120,5 +125,6 @@ When several things want the dot, take the first applicable row:
 - **Decoration:** 0 eyes on ambient monitors, TVs, piles, door signs and number plates across 100 seeds.
 - **Strobe:** dither the aim across the 1.6 m / 60° edge at 10 Hz for 10 s. At most 1 blink per second, and 0 blinks with Reduce Flashing.
 - **Priority:** a door leaf in front of a plan → the door state; a plan 1 cm behind a glass pane → Hold, not Read (2 cm rule).
+- **Phone rows:** NO CHARGER shows on a frame iff an outlet is in USE reach, the phone is lowered and the set is not yet taken (scripted aim sweeps over the bench receptacles before and after the take, desktop and touch); never with the phone raised or docked; E on it changes nothing and posts no noise.
 - **Close-up:** E on the eye → the focus plays, and the HUD is gone within 0.15 s. On return the eye is at rest within 0.15 s, with no blink.
 - **Playtest check (Red, 2026-10-22: E·1 kept, "全部按推荐" in the 平面视觉 chat).** As a spoken line on the moderator sheet FR-PT 06, not on the forms (教程设计, 10-31; `research/tutorial/30_playtest_plan.md` §4, §7), one open item: *"If you saw the crosshair turn into an eye, what did you think it meant?"* It is conditional, so testers who never saw the eye skip it. It is open, not a tick list, so it never hints at the answer. Placed as After play item 05 on the REV. 10-22-26 drafts (FR-PT04 Figma 3512:7489 / 3512:7677, FR-PT05 3510:7479 / 3510:7787). The forms carry no coding boxes, because labels would hint. After the session the interviewer codes each answer, from the reader's `after_05` contact sheet, as **LOOK / READ** (something to look at or read: the intended meaning), **BEING SEEN** (something saw or spotted me), **OTHER** or **DIDN'T NOTICE**. Rule (accepted by 平面视觉, which owns the glyph, on 2026-10-22; `research/desktop_ui/FIX_CARD_VL217.md` §C): if 2 or more testers in one round, or 25 % or more of a round, code BEING SEEN, switch to E·3 (lowered gaze; parameters only). The form layout belongs to 平面视觉 · 印刷与演示.

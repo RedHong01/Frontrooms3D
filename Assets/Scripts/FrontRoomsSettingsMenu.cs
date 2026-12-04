@@ -28,6 +28,8 @@ public static class FrontRoomsSettingsMenu
         KeyMove, KeyLook, KeySprint, KeyUse, GestureMove, GestureLook, GestureSlow, GestureUse, KeyMap, Language, PadMap,
         // The touch sheet's CONTROLLER and KEYBOARD lists (2026-11-01): a bind row, and each list's DEFAULTS.
         BindRow, PadDefaults, KeyDefaults,
+        // The in-game phone's rows (IA section 8, 2026-12-04).
+        PhoneTextSize, PhoneScreen, PhoneReduce, RaisePhone, PhoneArrow,
     }
 
     public static readonly Tab[] Tabs = { Tab.Graphics, Tab.Comfort, Tab.Controls, Tab.Assist };
@@ -65,6 +67,9 @@ public static class FrontRoomsSettingsMenu
             || Kind == Kind.Page || Kind == Kind.Language ? string.Empty : FrontRoomsLanguage.F("DEFAULT  {0}", DefaultText);
         /// <summary>A bind row's target (the touch sheet's CONTROLLER and KEYBOARD lists, 2026-11-01); null on every other row.</summary>
         public FrontRoomsInput.Bind? Target;
+        /// <summary>A row whose picture is the in-game phone, and the page FrontRoomsPhoneView.Preview holds for it; null on every
+        /// other row.</summary>
+        public FrontRoomsPhonePage? PhonePage;
         /// <summary>Off its default. A bind row is changed while its target is off its default control, so the changed dot and
         /// X (Backspace) work on it as on any row.</summary>
         public bool Changed => Target != null ? !FrontRoomsInput.IsDefault(Target.Value)
@@ -124,6 +129,10 @@ public static class FrontRoomsSettingsMenu
 
     public static event Action Changed;
 
+    /// <summary>The touch sheet (交互设计's) sets this once its preview draws the phone of the rows with a
+    /// <see cref="Row.PhonePage"/>; until then they are not Visual there, so no tap or pad A peeks at the world without it.</summary>
+    public static bool TouchPhonePreview;
+
     static bool Handheld => FrontRoomsHandheld.Active;
     static readonly Dictionary<Key, Row> pool = new Dictionary<Key, Row>();
     static readonly Dictionary<Tab, List<Row>> lists = new Dictionary<Tab, List<Row>>();
@@ -176,6 +185,12 @@ public static class FrontRoomsSettingsMenu
     static readonly string[] LeftHandedNotes = { "STICK LEFT", "STICK RIGHT" };
     static readonly string[] CaptionNotes = { "", "SOUNDS THAT HUNT YOU" };
     static readonly string[] ReadoutNotes = { "", "STATE · DISTANCE · TIER" };
+    static readonly string[] PhoneScreenNames = { "AUTO", "LIGHT", "DARK" };
+    static readonly string[] PhoneScreenNotes = { "BY LAMPS", "BRIGHT", "BLACK" };
+    static readonly string[] PhoneReduceNotes = { "FULL LOOK", "PLAIN" };
+    static readonly string[] RaiseNames = { "TOGGLE", "HOLD" };
+    static readonly string[] RaiseNotes = { "STAYS UP", "IF HELD" };
+    static readonly string[] PhoneArrowNotes = { "", "YOUR FACING" };
 
     static string[] Percents(int[] stops, bool offAtZero)
     {
@@ -188,7 +203,7 @@ public static class FrontRoomsSettingsMenu
     {
         if (!pool.TryGetValue(key, out var r)) { r = new Row(); pool[key] = r; }
         r.Key = key; r.Kind = kind; r.Label = FrontRoomsLanguage.T(label); r.Explain = FrontRoomsLanguage.T(explain); r.Options = Translated(r, options); r.Stops = stops;
-        r.Cost = cost; r.Visual = visual; r.Mono = mono; r.Compact = false; r.Notes = null;
+        r.Cost = cost; r.Visual = visual; r.Mono = mono; r.Compact = false; r.Notes = null; r.PhonePage = null;
         return r;
     }
 
@@ -360,11 +375,126 @@ public static class FrontRoomsSettingsMenu
         cm.DefaultIndex = Handheld && FrontRoomsHandheld.OsReduceMotion ? 0 : MotionStops.Length - 1;
         Note(cm, MotionNotes);
         list.Add(cm);
-        var rf = Get(Key.ReduceFlashing, Kind.Switch, "REDUCE FLASHING",
-            "Lamp strobes become soft dips and dead tubes stop blinking. It reduces flashing; some bright changes remain.", OffOn);
+        var rf = Get(Key.ReduceFlashing, Kind.Switch, "REDUCE FLASHING", FrontRoomsPhone.Exists
+            ? "Lamp strobes become soft dips, dead tubes stop blinking and the phone's low warning dims smoothly. It reduces flashing; some bright changes remain."
+            : "Lamp strobes become soft dips and dead tubes stop blinking. It reduces flashing; some bright changes remain.", OffOn);
         rf.Index = FrontRoomsSettings.ReduceFlashing ? 1 : 0; rf.DefaultIndex = 0;
         Note(rf, FlashingNotes);
         list.Add(rf);
+        if (FrontRoomsPhone.Exists) PhoneLook(list);
+    }
+
+    // The in-game phone's look (IA section 8): the same rows on desktop, iPhone, iPad and both Duo displays.
+    static void PhoneLook(List<Row> list)
+    {
+        list.Add(Header(Tab.Comfort, "PHONE"));
+        PhoneTextRow(list);
+        var screen = Get(Key.PhoneScreen, Kind.Segments, "PHONE SCREEN",
+            "AUTO turns the screen dark when the room's lamps are off. LIGHT or DARK keeps one look in every room.", PhoneScreenNames);
+        screen.Index = (int)FrontRoomsSettings.PhoneScreen; screen.DefaultIndex = 0;
+        Note(screen, PhoneScreenNotes);
+        list.Add(PhonePictured(screen, FrontRoomsPhonePage.Map));
+        var reduce = Get(Key.PhoneReduce, Kind.Switch, "REDUCE SCREEN EFFECTS",
+            "Takes the glare off the phone's screen. The low-battery warning is one soft dim, the charging bar stands still and the screen fades between light and dark.", OffOn);
+        reduce.Index = FrontRoomsSettings.PhoneReduceEffects ? 1 : 0; reduce.DefaultIndex = 0;
+        Note(reduce, PhoneReduceNotes);
+        list.Add(PhonePictured(reduce, FrontRoomsPhonePage.Map));
+    }
+
+    static void PhoneTextRow(List<Row> list)
+    {
+        ReadPhoneSteps();
+        // One size on this screen: the row is hidden, never greyed (IA section 1).
+        if (phoneStops.Length < 2) return;
+        var large = phoneLargeFrom > 0;
+        var r = Get(Key.PhoneTextSize, large && phoneStops.Length == 2 ? Kind.Segments : Kind.Slider, "PHONE TEXT SIZE",
+            large ? "Makes the phone's words larger. LARGE doubles the letters, so half as many lines fit. Long pages scroll."
+                : "Makes the phone's screen and everything on it larger. Long pages scroll.", phoneOptions, phoneStops);
+        r.Index = PhoneStepIndex(FrontRoomsSettings.PhoneTextPercent);
+        r.DefaultIndex = PhoneStepIndex(FrontRoomsSettings.PhoneTextDefault);
+        Note(r, phoneStepNotes);
+        list.Add(PhonePictured(r, FrontRoomsPhonePage.Notes));
+    }
+
+    // PHONE TEXT SIZE's choices on this screen in this language (IA sections 8.2 and 8.7): the phone's single-type steps, then
+    // LARGE from the step where its type doubles (FrontRoomsPhoneView.DoubleTypeStep), stored as 200 so it stays LARGE on any
+    // screen and in any language. TextSteps measures and allocates and a sheet asks for rows every frame, so it is asked when
+    // the screen or the language changes, and once a second besides.
+    static int phoneStepsW, phoneStepsH, phoneLargeFrom;
+    static Rect phoneStepsSafe;
+    static FrontRoomsLanguage.Language phoneStepsLanguage;
+    static float phoneStepsAt = float.NegativeInfinity;
+    static int[] phoneStops = new int[0];
+    static string[] phoneOptions = new string[0], phoneStepNotes = new string[0];
+
+    static void ReadPhoneSteps()
+    {
+        var now = Time.unscaledTime;
+        if (Screen.width == phoneStepsW && Screen.height == phoneStepsH && Screen.safeArea == phoneStepsSafe
+            && FrontRoomsLanguage.Current == phoneStepsLanguage && now - phoneStepsAt < 1f) return;
+        phoneStepsW = Screen.width;
+        phoneStepsH = Screen.height;
+        phoneStepsSafe = Screen.safeArea;
+        phoneStepsLanguage = FrontRoomsLanguage.Current;
+        phoneStepsAt = now;
+        var large = FrontRoomsPhoneView.DoubleTypeStep;
+        var single = Array.FindAll(FrontRoomsPhoneView.TextSteps(), s => large <= 0 || s < large);
+        var n = single.Length + (large > 0 ? 1 : 0);
+        phoneLargeFrom = large;
+        phoneStops = new int[n];
+        phoneOptions = new string[n];
+        phoneStepNotes = new string[n];
+        for (var i = 0; i < single.Length; i++)
+        {
+            phoneStops[i] = single[i];
+            phoneOptions[i] = single[i] + "%";
+            phoneStepNotes[i] = i == 0 ? "STANDARD" : i == n - 1 && single[i] == 200 ? "DOUBLE" : "";
+        }
+        if (large <= 0) return;
+        phoneStops[n - 1] = 200;
+        phoneOptions[n - 1] = "LARGE";
+        phoneStepNotes[n - 1] = "5 LINES";
+        if (n != 2) return;
+        // STANDARD and LARGE alone, as on every iPhone: two named segments.
+        phoneOptions[0] = "STANDARD";
+        phoneStepNotes[0] = "10 LINES";
+    }
+
+    // Where a value stands on this screen: LARGE at or above the step where the type doubles, else the largest single step not
+    // above it (the stored value is kept for a screen or language that offers more).
+    static int PhoneStepIndex(int percent)
+    {
+        var singles = phoneStops.Length;
+        if (phoneLargeFrom > 0)
+        {
+            if (percent >= phoneLargeFrom) return singles - 1;
+            singles--;
+        }
+        var best = 0;
+        for (var i = 1; i < singles; i++) if (phoneStops[i] <= percent) best = i;
+        return best;
+    }
+
+    // A phone row's picture: the desktop sheet's column and peek, and the touch sheet's once it sets TouchPhonePreview.
+    static Row PhonePictured(Row r, FrontRoomsPhonePage page)
+    {
+        r.PhonePage = page;
+        r.Visual = !Handheld || TouchPhonePreview;
+        return r;
+    }
+
+    // RAISE PHONE (IA section 8): the words name the raise control in hand; on a handheld in touch, the phone button.
+    static Row RaiseRow()
+    {
+        var scheme = SchemeInUse;
+        var explain = scheme == Scheme.Touch
+            ? "TOGGLE: tap the phone button to raise it, tap again to lower it. HOLD: it is up only while you hold the button."
+            : FrontRoomsLanguage.F("TOGGLE: {0} raises the phone, {0} again lowers it. HOLD: it stays up only while you hold {0}.",
+                scheme == Scheme.Pad ? FrontRoomsPhone.PadName : FrontRoomsPhone.KeyName);
+        var r = Get(Key.RaisePhone, Kind.Segments, "RAISE PHONE", explain, RaiseNames);
+        r.Index = FrontRoomsSettings.PhoneHoldToRaise ? 1 : 0; r.DefaultIndex = 0;
+        Note(r, RaiseNotes);
+        return r;
     }
 
     static Row KeyRow(Key key, string label, string keys, string explain)
@@ -426,6 +556,7 @@ public static class FrontRoomsSettingsMenu
             bg.Index = FrontRoomsSettings.TapToBreak ? 1 : 0; bg.DefaultIndex = 0;
             Note(bg, BreakGlassNotes);
             list.Add(bg);
+            if (FrontRoomsPhone.Exists) list.Add(RaiseRow());
             return;
         }
         // The scheme in hand first on a handheld too (Red, 2026-11-01; "这部分如果使用的是键盘，也应该是一样的"): a pad's or a
@@ -469,6 +600,7 @@ public static class FrontRoomsSettingsMenu
         bg2.Index = FrontRoomsSettings.TapToBreak ? 1 : 0; bg2.DefaultIndex = 0;
         Note(bg2, BreakGlassNotes);
         list.Add(bg2);
+        if (FrontRoomsPhone.Exists) list.Add(RaiseRow());
         var hints = Get(Key.StickHints, Kind.Switch, "STICK HINTS",
             "Words on the stick that teach the walk and the run. ON shows them again.", OffOn);
         hints.Index = FrontRoomsTouchControls.StickHintsOn ? 1 : 0; hints.DefaultIndex = 1;
@@ -577,6 +709,12 @@ public static class FrontRoomsSettingsMenu
         rr.Index = FrontRoomsSettings.RelayReadout ? 1 : 0; rr.DefaultIndex = 0;
         Note(rr, ReadoutNotes);
         list.Add(rr);
+        if (!FrontRoomsPhone.Exists) return;
+        var arrow = Get(Key.PhoneArrow, Kind.Switch, "PHONE MAP ARROW",
+            "Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.", OffOn);
+        arrow.Index = FrontRoomsSettings.PhoneMapArrow ? 1 : 0; arrow.DefaultIndex = 0;
+        Note(arrow, PhoneArrowNotes);
+        list.Add(PhonePictured(arrow, FrontRoomsPhonePage.Map));
     }
 
     // ------------------------------------------------------------- changes
@@ -625,6 +763,11 @@ public static class FrontRoomsSettingsMenu
             case Key.HapticsControls: FrontRoomsSettings.SetTouchHapticsControls(index == 1); break;
             case Key.Captions: FrontRoomsSettings.SetCaptions(index == 1); break;
             case Key.RelayReadout: FrontRoomsSettings.SetRelayReadout(index == 1); break;
+            case Key.PhoneTextSize: FrontRoomsSettings.SetPhoneTextPercent(stop); break;
+            case Key.PhoneScreen: FrontRoomsSettings.SetPhoneScreen((FrontRoomsPhoneScreenLook)index); break;
+            case Key.PhoneReduce: FrontRoomsSettings.SetPhoneReduceEffects(index == 1); break;
+            case Key.RaisePhone: FrontRoomsSettings.SetPhoneHoldToRaise(index == 1); break;
+            case Key.PhoneArrow: FrontRoomsSettings.SetPhoneMapArrow(index == 1); break;
         }
         Changed?.Invoke();
     }

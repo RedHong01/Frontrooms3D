@@ -18,13 +18,13 @@
  ],
  "noCollider": true,
  "lodDistances": [
-  1.5,
-  4.0,
-  16.0
+  3.0,
+  8.0,
+  30.0
  ],
  "budget": [
   5000,
-  1200,
+  1400,
   300
  ],
  "boundsMin": [
@@ -47,7 +47,7 @@
   "Prop_Brass",
   "Prop_PlasticPutty"
  ],
- "trianglesLod1": 1122,
+ "trianglesLod1": 1306,
  "trianglesLod2": 132,
  "frontAxis": "+Z",
  "footprintCentre": [

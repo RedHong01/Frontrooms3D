@@ -1,0 +1,477 @@
+{
+ "pxPerDot": 12,
+ "w": 144,
+ "h": 12,
+ "ghost": 0.075,
+ "note": "The annunciator strip above the matrix (spec 4.1), as coverage at pxPerDot px a dot (antialiased, 16 samples a px), white on black, top-down. PhoneStrip.png holds the parts: \"rect\" is where a part sits in the atlas, \"at\" where its rect's top-left goes in the strip (w * pxPerDot x h * pxPerDot px); for the segments a-g \"at\" is from the digit's origin, which \"digits\" gives per language (8 characters, MM-DD-YY, y 0). PhoneLegends.png holds each market's printed NO SVC (one line, set narrower, or stacked: \"mode\"). Compose on change (battery level, date, language): lit = max of the frame, the legend, bars 1..battery and the segments the character lights; ghost = max of the other bars and segments; battery null draws neither frame nor bars. Upload lit and ghost as one mipmapped two-channel texture, read as stored (RG16, linear, not sRGB; mips by Apply(true), the 2 x 2 box; trilinear; clamp); the panel shader lays ghost x 0.075 of the dot colour, then lit at full, over the field. The held phone's layer, whose pixel footprint is exact, takes each pixel as a 4 x 4 box of taps over it at LOD max(0, log2(texels a pixel / 4)): one tex2D blends two mips and leaves the date soft below P 3 (spec 10.2). No off-dot tint in the strip: it is printed glass, not matrix.",
+ "segments": {
+  "0": "abcdef",
+  "1": "bc",
+  "2": "abged",
+  "3": "abgcd",
+  "4": "fgbc",
+  "5": "afgcd",
+  "6": "afgedc",
+  "7": "abc",
+  "8": "abcdefg",
+  "9": "abcdfg",
+  "-": "g",
+  " ": ""
+ },
+ "parts": {
+  "frame": {
+   "rect": [
+    0,
+    0,
+    345,
+    109
+   ],
+   "at": [
+    48,
+    18
+   ]
+  },
+  "bar1": {
+   "rect": [
+    0,
+    111,
+    27,
+    64
+   ],
+   "at": [
+    73,
+    40
+   ]
+  },
+  "bar2": {
+   "rect": [
+    0,
+    177,
+    27,
+    64
+   ],
+   "at": [
+    108,
+    40
+   ]
+  },
+  "bar3": {
+   "rect": [
+    0,
+    243,
+    26,
+    64
+   ],
+   "at": [
+    144,
+    40
+   ]
+  },
+  "bar4": {
+   "rect": [
+    0,
+    309,
+    27,
+    64
+   ],
+   "at": [
+    179,
+    40
+   ]
+  },
+  "bar5": {
+   "rect": [
+    0,
+    375,
+    27,
+    64
+   ],
+   "at": [
+    214,
+    40
+   ]
+  },
+  "bar6": {
+   "rect": [
+    0,
+    441,
+    27,
+    64
+   ],
+   "at": [
+    250,
+    40
+   ]
+  },
+  "bar7": {
+   "rect": [
+    0,
+    507,
+    27,
+    64
+   ],
+   "at": [
+    285,
+    40
+   ]
+  },
+  "bar8": {
+   "rect": [
+    0,
+    573,
+    26,
+    64
+   ],
+   "at": [
+    321,
+    40
+   ]
+  },
+  "a": {
+   "rect": [
+    0,
+    639,
+    40,
+    14
+   ],
+   "at": [
+    20,
+    18
+   ]
+  },
+  "b": {
+   "rect": [
+    0,
+    655,
+    18,
+    41
+   ],
+   "at": [
+    52,
+    28
+   ]
+  },
+  "c": {
+   "rect": [
+    0,
+    698,
+    18,
+    41
+   ],
+   "at": [
+    47,
+    75
+   ]
+  },
+  "d": {
+   "rect": [
+    0,
+    741,
+    40,
+    15
+   ],
+   "at": [
+    11,
+    112
+   ]
+  },
+  "e": {
+   "rect": [
+    0,
+    758,
+    18,
+    41
+   ],
+   "at": [
+    1,
+    75
+   ]
+  },
+  "f": {
+   "rect": [
+    0,
+    801,
+    17,
+    41
+   ],
+   "at": [
+    6,
+    28
+   ]
+  },
+  "g": {
+   "rect": [
+    0,
+    844,
+    40,
+    14
+   ],
+   "at": [
+    15,
+    65
+   ]
+  }
+ },
+ "languages": {
+  "en": {
+   "word": "NO SVC",
+   "mode": "line",
+   "digits": [
+    534,
+    618,
+    702,
+    786,
+    870,
+    954,
+    1038,
+    1122
+   ],
+   "legend": {
+    "rect": [
+     0,
+     0,
+     335,
+     88
+    ],
+    "at": [
+     1341,
+     28
+    ]
+   }
+  },
+  "de": {
+   "word": "KEIN NETZ",
+   "mode": "line",
+   "digits": [
+    473,
+    557,
+    641,
+    725,
+    809,
+    893,
+    977,
+    1061
+   ],
+   "legend": {
+    "rect": [
+     0,
+     90,
+     461,
+     84
+    ],
+    "at": [
+     1216,
+     30
+    ]
+   }
+  },
+  "es": {
+   "word": "SIN SEÑAL",
+   "mode": "line",
+   "digits": [
+    467,
+    551,
+    635,
+    719,
+    803,
+    887,
+    971,
+    1055
+   ],
+   "legend": {
+    "rect": [
+     0,
+     176,
+     477,
+     111
+    ],
+    "at": [
+     1202,
+     5
+    ]
+   }
+  },
+  "fr": {
+   "word": "HORS RÉSEAU",
+   "mode": "stacked",
+   "digits": [
+    534,
+    618,
+    702,
+    786,
+    870,
+    954,
+    1038,
+    1122
+   ],
+   "legend": {
+    "rect": [
+     0,
+     289,
+     199,
+     116
+    ],
+    "at": [
+     1478,
+     16
+    ]
+   }
+  },
+  "pt-BR": {
+   "word": "SEM SERVIÇO",
+   "mode": "stacked",
+   "digits": [
+    534,
+    618,
+    702,
+    786,
+    870,
+    954,
+    1038,
+    1122
+   ],
+   "legend": {
+    "rect": [
+     0,
+     407,
+     227,
+     128
+    ],
+    "at": [
+     1450,
+     16
+    ]
+   }
+  },
+  "ru": {
+   "word": "НЕТ СЕТИ",
+   "mode": "line",
+   "digits": [
+    487,
+    571,
+    655,
+    739,
+    823,
+    907,
+    991,
+    1075
+   ],
+   "legend": {
+    "rect": [
+     0,
+     537,
+     430,
+     88
+    ],
+    "at": [
+     1244,
+     28
+    ]
+   }
+  },
+  "ja": {
+   "word": "圏外",
+   "mode": "line",
+   "digits": [
+    534,
+    618,
+    702,
+    786,
+    870,
+    954,
+    1038,
+    1122
+   ],
+   "legend": {
+    "rect": [
+     0,
+     627,
+     204,
+     101
+    ],
+    "at": [
+     1475,
+     21
+    ]
+   }
+  },
+  "ko": {
+   "word": "통화권 이탈",
+   "mode": "narrow 98 %",
+   "digits": [
+    456,
+    540,
+    624,
+    708,
+    792,
+    876,
+    960,
+    1044
+   ],
+   "legend": {
+    "rect": [
+     0,
+     730,
+     499,
+     100
+    ],
+    "at": [
+     1179,
+     22
+    ]
+   }
+  },
+  "zh-Hans": {
+   "word": "无服务",
+   "mode": "line",
+   "digits": [
+    534,
+    618,
+    702,
+    786,
+    870,
+    954,
+    1038,
+    1122
+   ],
+   "legend": {
+    "rect": [
+     0,
+     832,
+     314,
+     101
+    ],
+    "at": [
+     1364,
+     21
+    ]
+   }
+  },
+  "zh-Hant": {
+   "word": "無服務",
+   "mode": "line",
+   "digits": [
+    534,
+    618,
+    702,
+    786,
+    870,
+    954,
+    1038,
+    1122
+   ],
+   "legend": {
+    "rect": [
+     0,
+     935,
+     315,
+     103
+    ],
+    "at": [
+     1363,
+     19
+    ]
+   }
+  }
+ }
+}

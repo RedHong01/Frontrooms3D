@@ -6,7 +6,10 @@ Intellicharge, a desk cradle and a separate plug-in transformer; RED = charging,
 pod tilted back 15 degrees, so the docked phone's screen faces up toward a standing player; the phone drops into the
 pod's well (sized for Kit_Phone_Handset: 66 x 24 mm shell plus the 11 mm pack). Two lenses on the foot, red (left,
 charging) and green (right, charged), modelled unlit (Prop_SlideLensRed / Green): FrontRoomsPhoneCharger swaps in
-Prop_LEDRed / Prop_LEDGreen while lit. The lead leaves the back (anchor "cord_in"; the runtime draws the lead).
+Prop_LEDRed / Prop_LEDGreen while lit; this kit keeps both lenses in its far level too (a plain six-sided cap each,
+build_parts(far_lamps=True)), so a docked set seen from past its second level, down a stairwell or at a low level-of-
+detail setting, still shows which lamp is lit (the found set's kit keeps its unlit lenses out of that level). The lead
+leaves the back (anchor "cord_in"; the runtime draws the lead).
 
 Anchors: "seat" (where the phone's origin sits), "seat_up" and "seat_front" (seat + 0.1 m along the phone's up and
 front: the runtime builds the phone's rotation from them), "cord_in", "base".
@@ -44,8 +47,10 @@ def _add(p, v, s):
     return (p[0] + v[0] * s, p[1] + v[1] * s, p[2] + v[2] * s)
 
 
-def build_parts(kit, levels_lod=True):
-    """The cradle's parts; returns its anchors (Blender space) for kits that reuse it."""
+def build_parts(kit, levels_lod=True, far_lamps=False):
+    """The cradle's parts; returns its anchors (Blender space) for kits that reuse it. far_lamps: each lens also in the
+    far level, as a six-sided cap of the same size and slot (FrontRoomsPhoneCharger lights the lenses by slot on every
+    level)."""
     lv = pc.lv if levels_lod else (lambda o, s: o)
     u, t = _frame()
     # The foot: a low plate with a soft front edge.
@@ -77,6 +82,9 @@ def build_parts(kit, levels_lod=True):
     for x, lens, name in ((-0.014, "Prop_SlideLensRed", "led_red"), (0.014, "Prop_SlideLensGreen", "led_green")):
         lv(kit.cylinder(0.0028, 0.0030, (x, -0.040, FOOT[2] + 0.0012), lens, verts=20, bevel=0.0008, segments=2,
                         name=name), "01")
+        if far_lamps and levels_lod:
+            lv(kit.cylinder(0.0028, 0.0030, (x, -0.040, FOOT[2] + 0.0012), lens, verts=6, bevel=0.0, name=name + "_lod2"),
+               "2")
         lv(kit.cylinder(0.0042, 0.0012, (x, -0.040, FOOT[2] + 0.0002), WELL, verts=20, bevel=0.0003, segments=1,
                         name=name + "_bezel"), "0")
     # The lead's grommet at the back.
@@ -95,7 +103,7 @@ def build_parts(kit, levels_lod=True):
 
 def build(kit):
     pc.register()
-    for name, pos in build_parts(kit).items():
+    for name, pos in build_parts(kit, far_lamps=True).items():
         kit.anchor(name, pos)
     kit.anchor("base", (0.0, 0.0, 0.0))
     kit.no_collider()

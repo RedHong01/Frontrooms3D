@@ -156,6 +156,8 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
         var raw = FrontRoomsInput.RawFrame();
         if (live) RaiseInput(raw);
         FrontRoomsPhone.TickPose();
+        // The drawn lift for this frame, before 游戏视觉's body reads it in its own Update (review 12-04: it read the last frame's).
+        if (view != null) view.TickLift();
         if (view != null) view.TickInput(raw, live);
         // World seconds: nothing drains or charges while the world stops (paused, a close-up, the reader's hold).
         FrontRoomsPhone.TickBattery(live ? Time.deltaTime : 0f);

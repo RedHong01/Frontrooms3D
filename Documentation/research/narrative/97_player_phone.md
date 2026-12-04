@@ -1,6 +1,6 @@
 # Player phone · the narrative part: the device's fiction, note lines, the charger card, phone events
 
-*叙事设计 (line `narrative`, account E, local_aa190ca0), 2026-12-03. For 系统设计 (spec `Documentation/system_design/player_phone.md` §1, §8, §9, §10; A64–A73, Red 2026-12-03 "全部按推荐") and the phone's peers: 交互设计 (contract `research/interaction/phone/CONTRACT.md`, sha1 16de381d), 关卡设计, 游戏视觉, 教程设计 (`research/tutorial/40_phone_teaching.md`, sha1 a0c5a25f, whose card, strings and `dock` condition this file adopts), 设置菜单与画质预设. Status: SETTLED by this line. This file holds text and data only (rule 3): the code that files, strikes and plays is the peers'. Nothing here needs Red. A74 (the body) and A75 (set, starting charge, stairwells) stay his, and everything below holds for either body (§1.9) and for either placement of the set (40 §3.2 A or C).*
+*叙事设计 (line `narrative`, account E, local_aa190ca0), 2026-12-03. For 系统设计 (spec `Documentation/system_design/player_phone.md` §1, §8, §9, §10; A64–A73, Red 2026-12-03 "全部按推荐") and the phone's peers: 交互设计 (contract `research/interaction/phone/CONTRACT.md`, sha1 16de381d), 关卡设计, 游戏视觉, 教程设计 (`research/tutorial/40_phone_teaching.md`, sha1 a0c5a25f, whose card, strings and `dock` condition this file adopts), 设置菜单与画质预设. Status: SETTLED by this line. This file holds text and data only (rule 3): the code that files, strikes and plays is the peers'. Nothing here needs Red. A74 is the handset (Red, 2026-12-04 14:05, "全部按推荐"; §1.9 is kept as a record), A75 (set, starting charge, stairwells) was settled by 关卡设计 under Red's delegation, and everything below holds for either placement of the set (40 §3.2 A or C). A77 is C: double type on an iPhone, with this line's soft hyphens (§3.5).*
 
 Red, 2026-12-03, in 系统设计's chat: "目前这些决定，我认为你应该调起对应的子对话，比如说游戏视觉等来处理对应的决定。根绝决定的类别分类，然后做对应的research，结束之后开始执行".
 
@@ -85,6 +85,7 @@ Most outside sources were read at search-result level on 2026-12-03.
 - The game never says who lent it or why the register is blank. One memo note keeps the question open (M7: "After 1800, visitors are admitted only if a tenant has called the desk.").
 
 ### 1.9 If A74 picks the palmtop
+- **Not taken:** Red chose the handset (A74 = A, 2026-12-04 14:05). This section only records what the palmtop would have changed.
 - The palmtop has the same maker, name, markers, pages, tilt switch, pack and memory. Only the phone half goes: no antenna and no `NO SVC`. The VISITOR then becomes a visitor's organiser issued by the building.
 
 ## 2. Device marks (游戏视觉 modelled them on 2026-12-03 with blank plates and labels; 平面视觉 prints the words when back)
@@ -114,12 +115,13 @@ The drafts of 交互设计 (20_design D8) and 教程设计 (40 §5) are kept as 
 | `MAP`, `NOTES`, `DOCUMENTS` | a screen's heading, where space allows (D8). The soft key stays `DOCS`, which still fits at 200 % text | 交互设计, signed | 地图、笔记、文件 |
 | `NO PLAN STORED` | the map before anything is known | 交互设计, signed | 未存平面图 |
 | `STAND STILL TO READ` | 1.5 s, on OPEN while moving | 交互设计, signed | 停步才能阅读 |
-| `DOOR · KEY · NOTE · ?` | stamps | 交互设计, signed | 门 · 钥匙 · 注 · ? |
+| `DOOR · KEY · NOTE · ?` | stamps. Icons on the dot grid since 2026-12-04 (交互设计, main 08:30), so no words: 设置菜单 dropped the `DOOR`, `KEY (door key)` and `NOTE` rows at 08:42 | 交互设计, signed | 门 · 钥匙 · 注 · ? |
 | `◀ LEVEL 0 ▶` | floor switcher | existing rows `LEVEL 0`, `LEVEL B{0}` (B10+ is `LEVEL B{0}` with "10+", as 关卡设计's code builds it) | 第 0 层 |
 | `OPEN`, `BACK` (only if drawn as words) | lists, reader | `BACK` exists; `OPEN` new if drawn | 打开 |
 | `LOW BATTERY` | status line, from the warning until docked (40 beat 2.1) | 教程设计, signed (a period word) | 电量低 |
 | `RECHARGE` | status line, the last 5 s of raised charge (40 beat 2.2) | 教程设计, signed | 请充电 |
 | `NO SVC` | status line, fixed, handset body only | this line, new | 无服务 |
+| `UNTITLED` · `NO NOTES` · `NO DOCUMENTS` · `{0} NEW` | a document with no title; the empty lists; the Documents heading's count of unread pages | 交互设计 (23:16), signed in all nine languages in §3.3 | 无标题 · 无笔记 · 无文件 · 未读 {0} |
 | `TAB  ·  PHONE` · `RB  ·  PHONE` · touch chip `PHONE` | a stored plan's close-up, prompt row (40 beat 1.1) | 教程设计, signed | `TAB  ·  手机` · `RB  ·  手机` · 手机 |
 | `PHONE` | the touch phone button's word (40 PH5) | 教程设计, signed | 手机 |
 | `E  ·  TAKE CHARGER` | the charging set | 教程设计 and this line, signed | 拾取充电器 (as `TAKE KEY` 拾取钥匙) |
@@ -171,13 +173,175 @@ Every phone row in the nine tables was read against this file: §3's words, §3.
 
 - **Accepted as 设置菜单 chose:**
   - zh-Hans 充电座 for the cradle (this file now says 充电座 too, §4.3 and §5); zh-Hant 充電座 and 電量不足.
-  - The stamp's own row `KEY (door key)`, shown as KEY in English, because the `KEY` row is a keyboard key.
+  - The stamp's own row `KEY (door key)`, shown as KEY in English, because the `KEY` row is a keyboard key. Dropped on 2026-12-04 with `DOOR` and `NOTE`, once the stamps became icons (§3).
   - de AKTEN and ru ДОКУМ. on the soft key; ja 圏外 and ko 통화권 이탈 for `NO SVC`, the words phones there show.
   - HALL kept apart from CORRIDOR in every language.
 - **Checked across rows:** in each language the card's click, hum and tone use the captions' words, and item 4 ends on the VISITOR's own sounds (R6). Every card row keeps its leading number, which the note strips (`WithoutNumber`).
 - **`OPEN (document)`** is the phone's own row since 22:28, used only if 交互设计 draws OPEN as a word. Signed as drafted: zh-Hans 打开, zh-Hant 開啟, ja 開く, ko 열기, de ÖFFNEN, es ABRIR, fr OUVRIR, pt-BR ABRIR, ru ОТКРЫТЬ. The `OPEN` row stays the door's verb (ja 開ける).
 - **Lengths:** the longest soft key is 7 letters (de NOTIZEN, ru ЗАМЕТКИ); the longest room name is 19 (es PUESTO DE SEGURIDAD, ru ЛЕСТНИЧНАЯ ПЛОЩАДКА).
 - **Applied in main** (设置菜单, LANDINGS 22:28) and checked here: the ten rows read as signed above, and the JP faces gained 携 and 帯.
+
+### 3.3 Four more words and the status line's budget (交互设计, 2026-12-03 23:16)
+
+The phone core is in main (LANDINGS 23:05). 交互设计 asked for four words and measured the status line at 100 % on a desktop: about 20 columns after the battery, of which the date takes 8; a CJK character counts 2. So `NO SVC` shows beside the date only at 11 columns or fewer, and `LOW BATTERY` keeps the date beside it only at 11 or fewer.
+
+**The four words, signed in all nine languages** (set as written; no AI round):
+
+| English | Where | zh-Hans | zh-Hant | ja | ko | de | fr | es | pt-BR | ru |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `UNTITLED` | a document with no title | 无标题 | 無標題 | 無題 | 제목 없음 | OHNE TITEL | SANS TITRE | SIN TÍTULO | SEM TÍTULO | БЕЗ НАЗВАНИЯ |
+| `NO NOTES` | the empty Notes list | 无笔记 | 無筆記 | メモなし | 메모 없음 | KEINE NOTIZEN | AUCUNE NOTE | SIN NOTAS | SEM NOTAS | НЕТ ЗАМЕТОК |
+| `NO DOCUMENTS` | the empty Documents list | 无文件 | 無文件 | 書類なし | 문서 없음 | KEINE AKTEN | AUCUN DOCUMENT | SIN DOCUMENTOS | SEM DOCUMENTOS | НЕТ ДОКУМЕНТОВ |
+| `{0} NEW` | right of the Documents heading: unread pages | 未读 {0} | 未讀 {0} | 未読 {0} | 새 문서 {0} | {0} NEU | NON LUS : {0} | {0} SIN LEER | NÃO LIDOS: {0} | НОВЫХ: {0} |
+
+- Each uses its language's own word for the screen (de AKTEN, ja 書類, ru ЗАМЕТКИ).
+- `{0} NEW` counts unread pages (`records.UnreadCount`). Where a plural would have to agree with the number, the word is a label before it (fr, pt-BR, ru) or a phrase that never changes (es, de).
+
+**The status words, refitted to 11 columns or fewer:**
+
+| Word | Language | Was (columns) | Now (columns) |
+|---|---|---|---|
+| `NO SVC` | es | SIN SERVICIO (12) | SIN SEÑAL (9) |
+| `NO SVC` | fr | AUCUN SERVICE (13) | HORS RÉSEAU (11) |
+| `LOW BATTERY` | de | AKKU SCHWACH (12) | AKKUWARNUNG (11) |
+| `LOW BATTERY` | es | BATERÍA BAJA (12) | CARGA BAJA (10) |
+| `LOW BATTERY` | fr | BATTERIE FAIBLE (15) | BATT FAIBLE (11) |
+| `LOW BATTERY` | ja | 電池残量低下 (12) | 残量低下 (8) |
+| `LOW BATTERY` | pt-BR | BATERIA FRACA (13) | CARGA BAIXA (11) |
+| `LOW BATTERY` | ru | НИЗКИЙ ЗАРЯД (12) | МАЛО ЗАРЯДА (11) |
+
+- **Why fit them rather than let them give way.** `NO SVC` is the fiction's one visible proof that there is no signal (D12), and es and fr players would never see it. While `LOW BATTERY` shows, the date is the line DateWrong rewrites (§6), so it should stay in view.
+- Each short form keeps a word of its caption or card where it can (de AKKU-, ja 残量低下, ru ЗАРЯД, fr BATT… FAIBLE). `RECHARGE` fits in all nine and stays.
+- The handheld budgets come with 交互设计's next package; these words may need another pass then.
+- **`OPEN (document)`:** the phone draws no OPEN word (USE opens; the reader's key reads BACK). The row is signed (§3.2); keep or drop it as 设置菜单's check needs. If 信息设计 draws OPEN later, it comes back with §3.2's words.
+- **Applied in main** (设置菜单, 23:23) and checked here: all 44 rows (the four words in nine languages, the eight status words) read as above, and the JP faces gained 未. `OPEN (document)` stayed, its note marked signed, until 信息设计 answered (12-03 23:43: the look draws no OPEN); 设置菜单 dropped the row at 00:24 (LANDINGS), and its words stay in §3.2.
+
+### 3.4 No break inside a measure (charger card item 4; 交互设计, 2026-12-04 08:36)
+
+The phone now draws on 信息设计's fixed dot grid (main 08:30). 交互设计 saw the reader break item 4 of the card (§5) between a number and its unit, in en and ru. Run through the grid's own rules (`Wrap` in `FrontRoomsPhoneCanvas.Type.cs`: the reader's 132 dots, 20 columns after the `4 ` indent, the CJK faces' half and wide lists), seven of the ten languages break a measure today (⏎ is the line end):
+
+| Language | Breaks today |
+|---|---|
+| en | `(3 ⏎ m)`, `(6 ⏎ m)` |
+| fr | `(10 ⏎ pieds)`, `(20 ⏎ pieds)` |
+| pt-BR | `(10 ⏎ pés)`, `(20 ⏎ pés)` |
+| ru | `(10 ⏎ футов)`, `(20 ⏎ футов)` |
+| zh-Hans | `（10 英 ⏎ 尺）`, `（20 ⏎ 英尺）` |
+| zh-Hant | `（10 ⏎ 英尺）` |
+| ko | `3 ⏎ m(10피트)` |
+
+de, es and ja happen not to.
+
+**Signed: a number never parts from its unit** (D15).
+- **en, de, fr, es, pt-BR, ru:** the space inside each measure is U+00A0, as the memos already use it (ru `лестнице A`). The Latin wrap breaks only at U+0020, and U+00A0 draws as the space (decision 14), so the page looks the same.
+- **zh-Hans, zh-Hant, ja:** U+00A0 cannot help here. The CJK wrap counts it as white space and breaks there, and it breaks between any two characters, so `英尺` and `フィート` can split as well. The measure is written closed up in Latin letters, `3m（10ft）`, which the wrap keeps whole as one Latin run. ja already printed `約3m`, and Chinese and Japanese spec cards print measures this way.
+- **ko:** the Korean wrap breaks between words and counts U+00A0 as a space between words. The measure is closed up into one word, `3m(10피트)`, as `10피트` already was.
+- **Two more no-break spaces in the same line,** where the language's own print rules want them, so the mark cannot start a line: fr before the colon (`CALMES :`), ru before the dash (`заряда —`).
+
+**The fragments that change.** `\u00a0` stands for the character itself: in the tables it is written as the character (UTF-8 `C2 A0`), because `Parse` unescapes only `\n`; in C# the escape is fine.
+
+| Language | Was | Now |
+|---|---|---|
+| en (the game file's line, and the key of all nine rows) | `10 ft (3 m)` · `20 ft (6 m)` | `10\u00a0ft (3\u00a0m)` · `20\u00a0ft (6\u00a0m)` |
+| zh-Hans | `约传 3 米（10 英尺）` · `约传 6 米（20 英尺）` | `约传 3m（10ft）` · `约传 6m（20ft）` |
+| zh-Hant | `約傳 3 公尺（10 英尺）` · `約傳 6 公尺（20 英尺）` | `約傳 3m（10ft）` · `約傳 6m（20ft）` |
+| ja | `約3m（10フィート）` · `約6m（20フィート）` | `約3m（10ft）` · `約6m（20ft）` |
+| ko | `약 3 m(10피트)` · `약 6 m(20피트)` | `약 3m(10피트)` · `약 6m(20피트)` |
+| de | `3 m (10 Fuß)` · `6 m (20 Fuß)` | `3\u00a0m (10\u00a0Fuß)` · `6\u00a0m (20\u00a0Fuß)` |
+| fr | `CALMES :` · `3 m (10 pieds)` · `6 m (20 pieds)` | `CALMES\u00a0:` · `3\u00a0m (10\u00a0pieds)` · `6\u00a0m (20\u00a0pieds)` |
+| es | `3 m (10 pies)` · `6 m (20 pies)` | `3\u00a0m (10\u00a0pies)` · `6\u00a0m (20\u00a0pies)` |
+| pt-BR | `3 m (10 pés)` · `6 m (20 pés)` | `3\u00a0m (10\u00a0pés)` · `6\u00a0m (20\u00a0pés)` |
+| ru | `3 м (10 футов)` · `заряда —` · `6 м (20 футов)` | `3\u00a0м (10\u00a0футов)` · `заряда\u00a0—` · `6\u00a0м (20\u00a0футов)` |
+
+- **Checked with the same rules:** no measure breaks in any language. The longest piece that can no longer break is 11 columns (fr `(10 pieds),`, ru `(10 футов),`), so it fits the indented line (20) and a double-type line (11) if D21 brings one. zh-Hans, zh-Hant and ja lose a line of item 4; en and ru gain one.
+- **One landing:** the English line is the key of all nine rows (`FrontRoomsLanguage.T` matches it exactly). If 关卡设计's line and the nine keys change apart, every language shows the English card until both are in. So they change together, or 设置菜单 adds the new-key row beside the old one first and drops the old one after 关卡设计 lands; the two lines took that second order (12-04). A third copy comes when 游戏视觉 registers `paper_charger_card` (their D11 item 2): the catalog's lines then win over 关卡设计's array (`PhoneFileChargerCard`), so its item 4 must be §5's line exactly, or `T` misses in all nine languages (关卡设计's catch).
+- **Unchanged:** what the English card says and how it looks, items 1–3, and the distances (A70's start values).
+- **Applied in main** (设置菜单's nine rows at 08:57, beside the old ones; 关卡设计's line at 08:58) and checked here at 08:59: the game's line decodes to the new key, and each table has exactly one row for it, reading as signed (U+00A0 as the character: four in de, es and pt-BR, five in fr and ru, none in zh, ja and ko). No CR, no duplicate keys. Run through the grid's wrap rules on the live text, no language breaks a measure. 设置菜单 dropped the old rows at 09:00; checked here at 14:21, each table holds the new key's row and no old one. 游戏视觉's transcript, once registered, must match (above).
+
+### 3.5 Soft hyphens for double type (A77 = C; 系统设计, 2026-12-04 14:19)
+
+Red answered A77 with C (14:05). Past the fit on an iPhone the phone draws double type: 11 columns in the reader and the toast, 10 in notes and document titles (信息设计, `research/info_type/PHONE_SCREEN_SPEC.md` §3.4, VL518). The view breaks a word only where the word is longer than its line: after a hyphen of its own, else at a soft hyphen (U+00AD, drawn as `-`), else before the line's last column with a hyphen added, wherever that falls (`SICHERHEIT-` `SPOSTEN`, `пользовать-` `ся`). 信息设计 §11 asks this line for soft hyphens "in every word the phone may show that is longer than 10 letters".
+
+**What was read.** Everything the phone files or shows, in ten languages, read from main on 2026-12-04:
+- the plans' transcripts (P1–P5, and P6's fixed lines);
+- the eight memos in each language's set (`Assets/Resources/WorldText/<lang>/Terminal/Content/`: head, body and sign, as the filer builds them);
+- the card (§5), the room names (§3.1) and the phone's rows (§3.2, §3.3).
+
+A word counts with its punctuation, as the view counts it.
+
+**Signed: 87 words take soft hyphens** (D16): de 37, fr 16, es 9, pt-BR 7, ru 18.
+- None in en: the longest is `Facilities.` (11 columns), which shows only in the reader, where it fits.
+- None in zh-Hans, zh-Hant, ja and ko: their wraps break between characters (ko between words), and no Latin run in them is longer than a line.
+
+**The rules:**
+- **Order of preference.** Between a compound's parts first, then after a prefix or before an ending. A syllable break inside a part goes in only where that part alone is longer than a line (`Reini·gungs·mittel`, `Благо·твори·тель·ность`).
+- **A mark only where the break reads well.** The view takes the furthest mark that fits, so every mark is an offer it may take. `Wand·steckdose` has no mark in `steckdose`, or `Wandsteck-` `dose` would win over `Wand-` `steckdose`.
+- **Never one letter alone.**
+  - French: never right after an elided article (`d'ac·cueillir`, not `d'·accueillir`).
+  - Russian: never part й or ь from the letter before (`направ·ляйте`).
+- **A no-break space holds.** A word glued by one (`l'escalier A.`, `escalera A.`, `лестнице A.`) breaks inside the word, never at the space.
+- **Case does not matter.** Caps and lower case take the same marks (`SICHER·HEITS·POSTEN`, `Sicher·heits·posten`).
+
+**The list.** `·` stands for U+00AD. Each word matches in any case, and the punctuation around it is not part of it:
+
+```
+de    Akku·warnung Aus·gehängte Aus·gehängten Aus·getragen Besucher·buch Bruch·linie Büro·schlüssel
+de    Dienst·schluss Ein·getragen Ein·schlägt Geschäfts·zeiten Ge·spei·chert Haupt·eingang Haus·technik
+de    Heraus·nehmen Mass·stäblich Nacht·runden Rauch·verbot Regel·geschoss Reini·gungs·mittel Schlies·sen
+de    Schlüs·sel Schlüssel·ausgabe Schreib·tisch Schrift·feld Sicher·heits·dienst Sicher·heits·posten Teppich·reinigung
+de    Treppen·absatz Treppen·haus·tür Treppen·häuser Treppen·türen Ver·schlossen Vorhänge·schloss Wand·pfeile
+de    Wand·steckdose Zurück·gegeben
+fr    Asso·cia·tion Bourdon·nement Cade·nas·sée Cari·ta·tive D'ac·cueillir D'ouver·ture D'évacua·tion
+fr    Inter·diction L'esca·lier L'im·meuble L'inten·dance Pour·suivent Prin·ci·pale Raccom·pagner
+fr    Respon·sable Verrouil·lées
+es    Acom·páñelas Bene·fi·cencia Desac·tua·li·zado Devol·vieron Esca·lera Mante·ni·miento Proce·di·miento
+es    Remode·lación Silen·cio·sos
+pt-BR Desa·tua·li·zada Devol·vidas Escri·tó·rios Expe·diente Manu·ten·ção Proce·di·mento Silen·cio·sos
+ru    Благо·твори·тель·ность Востре·бованные Выве·шенного Выве·шенному Лест·нице Направ·ляйте Обозна·чения
+ru    Обра·щай·тесь Останови·тесь Отме·чай·тесь Пере·да·вайте Пользо·ваться Поне·дельник Посети·телей
+ru    Продол·жается Пропус·кают Распи·сы·ваются Рас·ходятся
+```
+
+**Checked** with the view's own rule (`SplitLongWord`, `FrontRoomsPhoneCanvas.Type.cs` 206abe5b), at 10 and 11 columns, on every form found:
+- No break is forced, and no piece is under two letters.
+- At 11 columns, for example: `Wand-` `steckdose`, `Schlüssel-` `ausgabe`, `Geschäfts-` `zeiten`, `d'ac-` `cueillir`, `Manteni-` `miento`, `desatuali-` `zada,`, `благотвори-` `тельность.`.
+- VL518's 15 sample words break exactly where 信息设计's marks put them (`TREPPEN-` `TÜREN`, `heraus-` `nehmen.`, `VERROUIL-` `LÉES.`, `bourdon-` `nement`, `SILENCIO-` `SOS:`, `ОСТАНОВИ-` `ТЕСЬ,`, `пользо-` `ваться`, …).
+- Three pieces appear only where a word is longer than two lines (`SICHER-` `HEITS-` `POSTEN.`).
+
+**Not marked:**
+- The sound captions `[LADESCHALE KLICKT]` and `[ГУДИТ ЗАРЯДНОЕ УСТРОЙСТВО]`: the caption line draws them, not the phone.
+- Item 4's measures `(10 pieds),` and `(10 футов),` (11 columns): they show only in the reader, where they fit (§3.4).
+- P6's way line: an English draft today; its words get marks when they are signed (backlog).
+
+**Where the marks live: a finding, and a proposal to 交互设计 and 信息设计.** The spec's §3.4 puts them in the tables. But the same rows and memo sets are drawn by two other renderers that do not know U+00AD:
+- **The close-up's TEXT panel** (touch: `FrontRoomsTouchControlsView.BuildTranscript`; desktop: `FrontRoomsInspect.TranscriptText`).
+  - It uses Unity's legacy `UI.Text`, which has no soft-hyphen rule. TextMeshPro has one, but the game does not use it.
+  - Its two fonts draw U+00AD as a hyphen. SourceSerif4 maps it to its hyphen glyph (advance 312). IBM Plex Mono Regular has a visible glyph of its own (advance 600).
+  - So the plan's TEXT panel would read `TREPPEN-TÜREN` in mid-line. The card would read `Wand-steckdose` there once `paper_charger_card` is registered.
+- **The terminal**, which draws the memos from the same sets. Its grid puts `?` for any character outside its face (`FrontRoomsTerminalGrid.cs` lines 130 and 138), so a memo would read `Sicher?heits?posten`.
+
+**Proposal: a phone-only list.**
+- The list above becomes a resource only the phone reads; 交互设计 places it, for example beside `Phone.json`.
+- Before the view splits a word longer than its line, it puts U+00AD where the list marks that word's letters. 信息设计's reference does the same, so the port stays equal.
+- What it saves: no table row, memo set, key or other renderer changes. A word missing from the list still breaks as it does today.
+
+**The alternative, marks in the text as §3.4 says,** needs three things:
+- about 30 rows in five tables (de 15, fr 7, ru 6, es 1, pt-BR 1; 设置菜单与画质预设);
+- the 20 memo files (four sets in five languages; this line's, rebuilt through `build_terminal_langs.py`);
+- U+00AD dropped by the TEXT panel on both platforms and by the terminal.
+
+The words are the same either way. Which of the two to build is 交互设计's and 信息设计's call.
+
+**Chosen: the phone-only list** (交互设计, 2026-12-04 14:35).
+- **When and where.** 交互设计 lands it with the double-type build, after N30. It goes in `Assets/Resources/Phone/PhoneHyphens.txt` beside `Phone.json`; 信息设计 agreed at 14:44, since that is their package's folder.
+- **What the file holds.** The block above, byte for byte: its 15 lines between the fences, each ending in LF, sha1 5399f9c1. A line starting with `#` is ignored.
+- **How the view uses it.** In a token longer than its line, the view finds each run of letters (an inner apostrophe included; ' and ’ alike) and looks it up in any case, as a whole word only. It inserts U+00AD at the marks, then `SplitLongWord` runs as before.
+- **Who owns the words.** From the landing on they are this line's, changed by a CLAIM like any row.
+- **Checked by 信息设计 too** (14:44, `W/info_type/phone/long_words.py`). Their reference's own wrap ran every string the phone shows, at the width it is shown at.
+  - 70 tokens in five languages are longer than their line. With the list, none is forced and no piece is under two letters.
+  - VL518's sheet, now reading the list, is the same pixel for pixel.
+  - Their spec's §3.4 no longer puts the marks in the tables (985c568f), and `lcd_render` reads this block as it stands (536f02f1).
+- **32 words never reach a line they overflow** in that scan. Some are in plan bodies, which the phone keeps only as a record (OPEN on a plan shows the map, D8); the rest fit the reader. They stay marked: a mark acts only in a word longer than its line, so it costs nothing, and a later width or screen finds them ready.
 
 ## 4. Note lines (spec §8, A71)
 
@@ -272,7 +436,8 @@ If one of these later becomes a page to read, it gets a line in this table first
   - The distances are A70's start values (3 m, 3 m, 6 m). If 系统设计 changes them, the card is re-signed.
   - Durations are left out: 240 s, 18 s and 60 s are start values, and a printed four-minute battery would break the fiction of a real device.
   - Feet come first in the English (a 1990 US print), with metres in brackets. Metric languages put metres first.
-- **Lamps:** item 2 names 游戏视觉's two cradle lamps (40 PH7). If they are not built, item 2 becomes "2 It charges fast to about three quarters, then slowly to full."
+  - A number never parts from its unit (§3.4, D15): U+00A0 inside each measure in the Latin scripts; zh and ja print `3m（10ft）`, ko `3m(10피트)`.
+- **Lamps:** item 2 names 游戏视觉's two cradle lamps (40 PH7). They are built (LANDINGS 2026-12-03 22:58), and the game's card carries this line.
 - **Look:** mixed case, as a maker's card; the building's plans stay in capitals. The print is a placeholder until 平面视觉 is back (paused since 11-13). The numbered items follow the plans' own "1 WALK, DO NOT RUN." form.
 
 Transcript (`FrontRoomsInspectCatalog` format, proposed id `paper_charger_card`; a card has no regions):
@@ -284,7 +449,7 @@ Transcript (`FrontRoomsInspectCatalog` format, proposed id `paper_charger_card`;
     "1 Charge in the cradle at any wall outlet.",
     "2 Red lamp: fast, to about three quarters. Green lamp: slow, to full.",
     "3 Lift the VISITOR out at any time. It cannot be used in the cradle.",
-    "4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries.",
+    "4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10\u00a0ft (3\u00a0m), the low-battery tone about 20\u00a0ft (6\u00a0m). Nothing else on the VISITOR carries.",
 }
 ```
 
@@ -296,7 +461,9 @@ zh-Hans draft, in the same order (for 设置菜单与画质预设's tables; 叙�
 | 1 Charge in the cradle at any wall outlet. | 1 在任意墙上插座用充电座充电。 |
 | 2 Red lamp: fast, to about three quarters. Green lamp: slow, to full. | 2 红灯：快充到约四分之三。绿灯：慢充到满。 |
 | 3 Lift the VISITOR out at any time. It cannot be used in the cradle. | 3 随时可以取出 VISITOR。放在充电座上时无法使用。 |
-| 4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries. | 4 在安静的地方：充电座的咔哒声和充电器的嗡嗡声约传 3 米（10 英尺），低电量提示音约传 6 米（20 英尺）。VISITOR 的其他声音都传不开。 |
+| 4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries. | 4 在安静的地方：充电座的咔哒声和充电器的嗡嗡声约传 3m（10ft），低电量提示音约传 6m（20ft）。VISITOR 的其他声音都传不开。 |
+
+In item 4's English the space inside each measure is U+00A0, as in the transcript above (§3.4); that line is the tables' key.
 
 ## 6. Phone events (spec §10, A73)
 
@@ -346,6 +513,9 @@ zh-Hans draft, in the same order (for 设置菜单与画质预设's tables; 叙�
   4. On PH7's "no brand": the set carries the fictional HALVERSON (§2).
 - **设置菜单与画质预设:** new rows for §3's new words and §5's card. zh-Hans drafts are here; the other eight languages go in as AI drafts in your tables, and 叙事设计 signs them. Note lines and event texts need no new rows.
 - **Added later on 2026-12-03, after 关卡设计's 21:51 note (§3.1):** 关卡设计 by message (the signed names; split the stairwell name). Inbox lines to 交互设计 (draw the name through the language tables; up to 19 characters), 设置菜单与画质预设 (rows LANDING, OFFICE, ROOM, CORRIDOR, HALL, POOL; SECURITY DESK and STAIR A exist) and 平面视觉 · 信息设计 (the lengths).
+
+- **Added on 2026-12-04, after 交互设计's 08:36 note (§3.4):** inbox lines and messages to 关卡设计 (item 4's English line in `ChargerCard`, `FrontRooms3DGame.Phone.cs`) and 设置菜单与画质预设 (the nine rows' key and text), to land as one; 交互设计 told.
+- **Added on 2026-12-04, after 系统设计's 14:19 note (A77 = C, §3.5):** inbox lines and messages to 交互设计 and 平面视觉 · 信息设计, with the signed list and the proposal on where the marks live (theirs to choose). The phone settings rows' words wait for 设置菜单与画质预设, who builds them now.
 
 ## 8. Decisions and why
 
@@ -399,3 +569,12 @@ zh-Hans draft, in the same order (for 设置菜单与画质预设's tables; 叙�
 - **D14 · The ceiling marker is flat, with a smoked window and a steady green lamp** (游戏视觉's change, 2026-12-03).
   - A round head with a red window reads as the alarm detector, and red is the alarm colour, so players would fear every marker.
   - The fiction is unchanged; only the look leaves the alarm family. The lamp never changes, so rule 11 holds.
+- **D15 · A number never parts from its unit on the phone (§3.4, 交互设计's note of 2026-12-04).**
+  - A measure split over two lines reads as two things ("3", then "m") on the one card that teaches how far the phone's sounds carry.
+  - U+00A0 is the fix where the grid breaks only at spaces (the Latin scripts). The CJK and Korean wraps count it as white space, so there the measure is written so that it cannot break: closed up in Latin letters (zh, ja), or as one word (ko).
+  - All ten follow the rule, including de, es and ja, which do not break today, so a later change in the words, or double type (D21), cannot bring the breaks back.
+- **D16 · Soft hyphens for double type: the 87 words of §3.5 (A77 = C; 信息设计 §3.4 and §11).**
+  - Double type leaves 10 or 11 columns. Without a mark the view cuts a long word before its last column wherever that falls: `SICHERHEIT-` `SPOSTEN`, `пользовать-` `ся`.
+  - The marks go only where the break reads well, because the view takes the furthest mark that fits. Compound parts come first, then a prefix or an ending. A syllable inside a part is marked only where that part alone is longer than a line.
+  - The marks are signed as words, not as rows, so they serve either home for them (§3.5).
+  - A phone-only list keeps them off the close-up's TEXT panel and the terminal, which would draw them as `-` and `?`. 交互设计 chose it on 12-04 at 14:35.

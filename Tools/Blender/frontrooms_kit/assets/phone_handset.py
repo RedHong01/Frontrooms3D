@@ -16,9 +16,9 @@ frame, VISITOR small under the screen (both blank plates until the graphic line 
 under the screen (the layout's MAP NOTES DOCS), two wide call keys, the dial on light keys, a small dark infrared window
 on the top edge (the receiver the ceiling markers and the plans' windows talk to), two charging contacts underneath.
 
-The screen: 120 x 160 dots at 0.35 mm (42 x 56 mm active) in a 46 x 60 mm window, recessed 1.4 mm in a raised
+The screen: 144 x 192 dots at 0.2917 mm (42 x 56 mm active) in a 46 x 60 mm window, recessed 1.4 mm in a raised
 surround with a deeper top frame; FrontRooms/PhoneLCD draws the panel quad. Anchors "lcd", "lcd_active_tr",
-"lcd_window_tr", tag lcd_dots_120x160. In the game the active area frames the interaction line's ScreenRect.
+"lcd_window_tr", tag lcd_dots_144x192. In the game the active area frames the interaction line's ScreenRect.
 
 ORIGIN: the floor under the phone standing upright (bottom end on z = 0), front (screen) to -Y. No collider.
 In hand FrontRoomsPhoneBody draws LOD0 at a fixed size; docked, the world draws the LODs (hand-built, kitlib P-1b):
@@ -43,8 +43,8 @@ METAL = "Prop_Chrome"
 
 W, D, H = 0.066, 0.024, 0.188            # the shell (x across, y deep, z tall)
 YF = -D / 2                              # the shell's front face
-DOTS = (120, 160)
-ACT = (DOTS[0] * 0.00035, DOTS[1] * 0.00035)   # the active area, 42 x 56 mm
+DOTS = (144, 192)   # PHONE_SCREEN_SPEC.md section 3: one grid on every platform, a dot 0.2917 mm
+ACT = (0.042, 0.056)   # the active area, 42 x 56 mm
 WIN = (ACT[0] + 0.004, ACT[1] + 0.004)   # the window: 2 mm of unlit panel round the active area
 TOP_BAND = 0.0080                        # shell face above the surround (earpiece)
 FRAME_TOP, FRAME = 0.0045, 0.0030        # the surround's top frame (word mark) and its other sides

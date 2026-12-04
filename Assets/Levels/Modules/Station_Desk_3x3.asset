@@ -209,6 +209,12 @@ MonoBehaviour:
       yaw: 0
       y: 2.2
       noCollider: 1
+    - kit: Kit_PhoneChargeSet
+      x: 6.125
+      z: 6.76
+      yaw: 180
+      y: 0.741
+      noCollider: 1
     markers:
     - kind: 2
       x: 7.8

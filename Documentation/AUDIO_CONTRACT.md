@@ -38,6 +38,7 @@ Owner: the **声音设计** chat. The game's sound runs through FMOD. Gameplay c
 | `FrontRoomsMapHunter` (RELAY 5, C12) | `event Action<Vector3> WindowStepped` (the frame step began, at the crossing; both builds) |
 | `FrontRoomsWindowSash` (游戏视觉, sash look) | static `event Action<FrontRoomsWindowSash, Vector3, float, float> RailsDropped` (the point between the rails, seconds to the first and the last landing) |
 | `FrontRoomsRunRigBinder`, `FrontRoomsRunRig` (游戏视觉, Run! B, in main 2026-10-31) | static `RigBuilt` / `RigDropped` (`Action<FrontRoomsRunRoom, FrontRoomsRunRig>`); the rig's `MainsDropped(Vector3)`, `TransferRelay(int, Vector3)`, `ResetStarted(Vector3)`; the wraparounds' light name prefix `run b wrap light` (the director hums them) |
+| `FrontRoomsPhone` (交互设计, the in-game phone; bound in code 2026-12-03.31) | static events `RaiseStarted`, `Lowered`, `LowWarning` (`Action`), `ScreenChanged(FrontRoomsPhonePage)`, `ReaderChanged(bool)`, `DockedAt(Vector3 point, Vector3 normal)`, `Undocked(bool walkedAway)`; static `Active`, `Raised`, `ReaderOpen`, `Docked`. A raise on a docked phone fires `Undocked(false)`, then `RaiseStarted`, in one frame; `Lowered` also fires at the catch and the run's end. `FrontRoomsPhoneSound` (the director adds it) plays them; the Relay's three noises (A70) are 关卡设计's, not the audio's |
 | `FrontRoomsRelayRig` | `event Step(int foot, Vector3 position)`, `LegLeft`, `LegRight`, `event CeilingBrush(Vector3)` (only while `PressesCeiling`), `event Squeeze(Vector3, float)` |
 | `ZoneTheme.Office`, `ZoneHeight.Low / Tall` | surface, dampness and reverb zone; the `Stair` zone comes from `FrontRoomsMapWorld.InStairwell(cell)` (C22's stairwells: this floor's X and a one-cell start area; it widens with the walkable stair) |
 
@@ -157,6 +158,24 @@ Sets ending `_b` are new takes beside the old ones; the FMOD builder never re-im
 - The station's hard floor (code 2026-10-22.21): `SoundIds.Surface.VCT`, label 3 of `Surface` (append-only), wherever `map.InStation(cell)`. `plr_step_vct_*` from 727367, shoes on concrete, the nearest dry take we hold: denoised, its top end restored.
 - Glass: `win_crack_hit_b` (406261), `win_shatter_b` (648134, with 575283 above 7 kHz, because 648134 stops at 10 kHz).
 - Screens: `Screen/Whine` is a real CRT's 15,732 Hz line (637870) and `Screen/PowerOn`, `PowerOff` are real sets (637870, 784207), in place of the synthesized files.
+
+## The in-game phone (A70, A67; events 2026-12-03, bound in code 2026-12-03.31)
+
+The HALVERSON VISITOR handset (叙事设计's `research/narrative/97_player_phone.md` §1). Research, decisions and the measured levels: `research/phone_sound/10_research.md`. Every phone sound is synthesized here; nothing was downloaded.
+
+| Phone event | FMOD event | Where, bus | Caption |
+|---|---|---|---|
+| `RaiseStarted` / `Lowered` | `Phone/Raise` / `Phone/Lower` | the hand, 2D, `bus:/SFX/Phone` | none |
+| `ScreenChanged` | `Phone/Key`, only while the phone is up | the hand, Phone | none |
+| `ReaderChanged` | `Phone/ReadOpen` / `Phone/ReadClose` | the hand, Phone | none |
+| `LowWarning` | `Phone/LowBattery`: a 2048 Hz piezo tone, the phone's only tone | the hand, Phone | `[LOW-BATTERY TONE]` |
+| `DockedAt` | `Phone/Dock`, then `Phone/ChargerHum` looped from 0.4 s (the seat) | the outlet, 3D, Mechanism | `[CRADLE CLICKS]`; `[CHARGER HUMS]` while within 4 m |
+| `Undocked` | `Phone/Unplug`; the hum stops 0.2 s in (the plug's draw) | the outlet, or beside the player who walked away with it | none |
+
+- Rule 11: nothing here reads or varies with the Relay. 关卡设计 posts what the Relay hears (the click 3 m, the hum 3 m, the beep 6 m); the levels follow those reaches: the beep as loud as easing a door, the seat 6 dB under it.
+- The phone fires its events at a run's end and at a catch too: the sounds wait for the frame's end and play only while the run is on and nobody was caught. A raise that takes a docked phone plays the unplug alone.
+- The reading pause is the director's, from `FrontRooms3DGame.ReaderHolding` (above): the EXAMINE close-up's mix with the Phone bus live, so the keys still sound.
+- The hum is locked to the room's 60 Hz mains (every partial a multiple of 60 Hz), so it never beats against the 120 Hz room hum, which is the danger cue.
 
 ## Checking your change didn't break sound
 

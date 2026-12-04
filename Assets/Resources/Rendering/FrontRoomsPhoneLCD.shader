@@ -1,38 +1,48 @@
-// FrontRooms phone LCD: the screen of the phone the player carries (Frontrooms3D/Documentation/system_design/player_phone.md,
-// section 1, A74). The shader is the game-visual line's; what the screen SHOWS is not: the content texture comes from the
-// interaction line's screen code, its graphics from the information-design line. Research and the look's reasons:
-// Frontrooms3D/Documentation/research/player_phone/10_research.md (the period panel: R1; presenting it in hand: R2) and
-// 20_design.md (the decisions, D2-D3).
+// FrontRooms phone LCD: the screen of the phone the player carries, the HALVERSON VISITOR
+// (Frontrooms3D/Documentation/system_design/player_phone.md, section 1, A74). The shader is the game-visual line's; what
+// the screen SHOWS is not: the screen's content comes from the interaction line's view, its look and graphics from the
+// information-design line (Frontrooms3D/Documentation/research/info_type/PHONE_SCREEN_SPEC.md; Red's pick, A and B).
+// Research and the look's reasons: Frontrooms3D/Documentation/research/player_phone/20_design.md.
 //
-// The panel: a positive-mode yellow-green STN dot matrix (blue-black dots on yellow-green) under a clear acrylic window,
-// edge-lit by yellow-green LEDs (about 567 nm) hidden under the lower edge of the window, with a transflector behind it so
-// it still reads with the light off, as the backlit 1991-92 handsets and two-way radios did. Lit, low and dead are this one
-// shader, driven from C# (FrontRoomsPhoneLcd):
-//   _Backlight  0..1 the LEDs: 1 lit; the warning's one dip; a steady dim with reduce flashing; 0 dead.
-//   _Drive      0..1 the liquid crystal's drive: 1 powered. At zero charge it relaxes over about 0.4 s, so the last
-//               picture fades out of the glass instead of vanishing, as a real STN panel does.
-// Content contract: _ContentTex, R = ink 0..1 (grey levels allowed), origin bottom-left.
-//   _ContentMode 0 (default): one texel per dot (_Dots, 120 x 160 on the REC handset), each dot one flat value, so the
-//                picture is the panel's own dot matrix.
-//   _ContentMode 1: any resolution, sampled as an image, the dot grid laid over it (a layout drawn at screen resolution).
-// Black (no ink) when nothing is bound.
+// The panel: a dot matrix of 144 x 192 dots on a 42 x 56 mm active area in a 46 x 60 mm window, lit by an
+// electroluminescent (EL) sheet behind it, in one of two looks (spec 2.1): A, dark dots on the blue-green glow, in a lit
+// room; B, lit dots on black, when the room's lamps are off. Which one shows is FrontRoomsPhone.ScreenDark, the PHONE
+// SCREEN setting resolved (AUTO follows the room's lamps, RoomDark, the dock room's while docked; LIGHT keeps A; DARK
+// keeps B), through FrontRoomsPhoneBody's swap rules; the held panel only while the view's layer draws through
+// FrontRooms/PhoneDots (FrontRoomsPhoneView.LooksAB), else it stays in A. The shared look and its maths (the spec's
+// reference renderer) are FrontRoomsPhoneDots.hlsl, which FrontRooms/PhoneDots also includes. Driven from C#
+// (FrontRoomsPhoneLcd):
+//   _Backlight  0..1: the spec's backlight scaling (wake, the low warning), a lerp toward the look's unlit colour.
+//   _Look       0 A .. 1 B (a crossfade only under REDUCE SCREEN EFFECTS; otherwise 0 or 1).
+//   _Dead       1: nothing driven, no backlight. The window then shows the unlit panel (_UnlitAlbedo) in the room's light:
+//               grey-green in a lit room, dark in a dark one.
+//   _ContentMode 0: the field only. The held phone with the interaction line's layer: FrontRooms/PhoneDots draws the dots
+//               at native resolution over this panel, which draws the same field, backlight and vignette under them.
+//               1: the field and the matrix's off-dot tint, at the panel's own resolution, while the view's layer does
+//               not draw through FrontRooms/PhoneDots (LooksAB false: the view's fallback, whose opaque look-A copy
+//               covers the panel).
+//               2: the whole screen from _ContentTex (a mask: 0 off .. 1 on, one texel per dot or half-dot) and
+//               _StripTex (R lit, G ghost): the docked phone in the world, and lookdev.
 //
-// Light: URP's own PBR (UniversalFragmentPBR) with FrontRooms/Surface's light keywords, so the panel with its light off
-// takes exactly the light the phone's body takes; the front polarizer's own soft sheen is that PBR's specular. The
-// window over it is clear acrylic (F0 0.04 and the Fresnel of URP's clear coat) that reflects the room through the
-// scene's reflection probes only, topped up to the full captured light as every glass in the game is, so the ceiling's
-// light fittings show in it in their own shapes and slide across it as the player moves. URP's clear coat would also add every punctual light as a round hotspot, which covered the top
-// lines of the screen in the first in-game look, so the window is added here instead (_CLEARCOAT is not defined).
-// The ink casts its shadow on the reflector one glass thickness below it (the double image of the period's reflective
-// panels), offset by the view and by the ambient light's main direction (the light probe's first-order term). Reduce
-// screen effects (_Reduce 1, C#): no window reflection and half the dot grid; C# stops the ghosting and the flicker.
-//
-// Band-limited like the tube (FrontRoomsScreenVideo): the dot grid is a Fourier series of the dot's profile whose k-th
-// harmonic fades in from 2k to 4k screen px per dot (3 harmonics), so it never draws above the pixel grid's Nyquist limit
-// and never shimmers as the phone sways; the reflector grain fades in from 2 to 4 px per grain. The picture's own dot
-// edges are box-filtered over the pixel footprint. NO BOOST: nothing raises a level; the backlight term stays at or under
-// 1 per channel, and the final colour passes a soft shoulder from 0.8 that never reaches 1 (the post Bloom threshold is
-// 1.05), so neither the screen nor a reflection in its window ever blooms.
+// Colour: the spec's colours are what the player sees, so the panel's light is solved per pixel through the camera's own
+// grade (FrontRoomsPhoneBody binds URP's colour-grading LUT, its post exposure and its vignette): Newton steps through
+// the LUT find the scene-linear colour that the post turns into the spec's display colour, divided by the camera
+// vignette's factor at that pixel. So the field reads the same in every zone's grade and lines up with the layer's dots,
+// which are drawn after post. Without a bound LUT (post off, another camera) the display colour is emitted as it is.
+// The light this asks for passes 1 where the vignette is strongest (look A's field, low on a wide screen): the game's
+// HDR colour buffer keeps it; an 8-bit one (Settings' HDR RENDER off) cannot, and the solve then holds the brightest
+// channel at the buffer's top and lets the other two take up the grade's cross-talk, so that part of the field comes
+// out as near as the buffer allows (clipped channel by channel, the grade would turn it darker and bluer).
+// Light: URP's PBR (UniversalFragmentPBR) for the unlit panel and the front polarizer's soft sheen, with FrontRooms/
+// Surface's light keywords, so the panel takes the light the phone's body takes. The window over it is clear acrylic (F0
+// 0.04 and the Fresnel of URP's clear coat) that reflects the room through the scene's reflection probes only, topped up to
+// the full captured light as every glass in the game is; URP's clear coat would also add every punctual light as a round
+// hotspot, so the window is added here instead (_CLEARCOAT is not defined). In a lit room the two lift the field a few
+// levels, nearly evenly over the glass (the harness's lit room: about 4 levels in red and 1 in green and blue, 8-bit;
+// calib/compare.py, cal_A_glare_bare against cal_A_bare). REDUCE SCREEN EFFECTS (_Reduce 1): no glare while the screen
+// is lit, neither the window's reflection nor the polarizer's sheen, so the screen reads as the spec's colours alone;
+// the unlit panel (dead) keeps its sheen. The screen's own light is added after the window's share, so the window never
+// dims the spec's colours.
 //
 // Passes: ForwardLit; DepthOnly and DepthNormalsOnly for the docked phone in the world (the held phone's pass,
 // FrontRoomsPhoneBody, draws only the forward pass). No ShadowCaster: the panel lies inside the body, which casts.
@@ -40,30 +50,24 @@ Shader "FrontRooms/PhoneLCD"
 {
     Properties
     {
-        _ContentTex ("Content: R = ink (the interaction line's)", 2D) = "black" {}
-        _ContentMode ("Content: 0 one texel per dot, 1 image", Float) = 0
-        _Dots ("Dots: x, y; z, w = 1/x, 1/y", Vector) = (120, 160, 0.0083333333, 0.00625)
-        _ActiveRect ("Active area in window UV: min xy, max zw", Vector) = (0.0621, 0.0930, 0.9379, 0.9070)
-        _WindowMM ("Window: x w mm, y h mm, z recess mm, w reflector depth mm", Vector) = (46.0, 60.0, 1.4, 0.55)
-        [HDR] _BacklightColor ("Backlight through the panel (linear, max 1)", Color) = (0.40, 0.60, 0.045, 1)
+        _ContentTex ("Mask (mode 2): 0 off .. 1 on, one texel per dot", 2D) = "black" {}
+        _StripTex ("Strip (mode 2): R lit, G ghost", 2D) = "black" {}
+        _ContentMode ("Content: 0 field, 1 field and off-dot tint, 2 whole screen", Float) = 0
+        _Dots ("Dots: x, y; z, w = 1/x, 1/y", Vector) = (144, 192, 0.0069444444, 0.0052083333)
+        _ActiveRect ("Active area in window UV: min xy, max zw", Vector) = (0.0434783, 0.0333333, 0.9565217, 0.9666667)
+        _WindowMM ("Window: x w mm, y h mm, z recess mm, w unused", Vector) = (46.0, 60.0, 1.4, 0.55)
         _Backlight ("Backlight 0..1 (C#)", Range(0, 1)) = 1
-        _Drive ("Liquid crystal drive 0..1 (C#)", Range(0, 1)) = 1
-        _BgAlbedo ("Panel, light off (no ink)", Color) = (0.56, 0.60, 0.40, 1)
-        _InkAlbedo ("Ink, light off", Color) = (0.085, 0.10, 0.115, 1)
-        _InkTransmit ("Ink: share of the backlight it passes", Range(0, 0.3)) = 0.035
-        _GapFrac ("Gap between dots, share of the pitch", Range(0, 0.3)) = 0.1
-        _GridFaint ("Faint grid of the electrodes", Range(0, 0.1)) = 0.02
-        _Grain ("Reflector grain (+-)", Range(0, 0.1)) = 0.039
-        _ShadowStrength ("Ink shadow on the reflector", Range(0, 1)) = 0.55
-        _EdgeLobes ("LED lobes along the lower edge", Range(0, 0.4)) = 0.1
-        _EdgeFalloff ("Backlight falloff to the top", Range(0, 0.4)) = 0.08
+        _Look ("Look: 0 A, 1 B (C#)", Range(0, 1)) = 0
+        _Dead ("Nothing driven (C#)", Range(0, 1)) = 0
+        _UnlitAlbedo ("The panel unlit (dead), in the room's light", Color) = (0.30, 0.35, 0.33, 1)
+        _Grain ("The unlit panel's grain (+-)", Range(0, 0.1)) = 0.039
         _PolarizerSmooth ("Front polarizer smoothness (anti-glare)", Range(0, 1)) = 0.42
         _Coat ("Window reflection (probes only)", Range(0, 1)) = 1
         _CoatSmooth ("Window smoothness (pocket-worn acrylic)", Range(0, 1)) = 0.86
         _Smudge ("Window smudges", Range(0, 1)) = 0.35
         _Reduce ("Reduce screen effects (C#)", Range(0, 1)) = 0
         [HideInInspector] _BaseMap ("RT trace texture", 2D) = "white" {}
-        [HideInInspector] _BaseColor ("RT trace tint", Color) = (0.56, 0.60, 0.40, 1)
+        [HideInInspector] _BaseColor ("RT trace tint", Color) = (0.30, 0.35, 0.33, 1)
     }
 
     SubShader
@@ -77,22 +81,16 @@ Shader "FrontRooms/PhoneLCD"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             half4 _BaseColor;
+            float4 _ContentTex_TexelSize;
             float4 _Dots;
             float4 _ActiveRect;
             float4 _WindowMM;
-            half4 _BacklightColor;
-            half4 _BgAlbedo;
-            half4 _InkAlbedo;
+            half4 _UnlitAlbedo;
             half _ContentMode;
             half _Backlight;
-            half _Drive;
-            half _InkTransmit;
-            half _GapFrac;
-            half _GridFaint;
+            half _Look;
+            half _Dead;
             half _Grain;
-            half _ShadowStrength;
-            half _EdgeLobes;
-            half _EdgeFalloff;
             half _PolarizerSmooth;
             half _Coat;
             half _CoatSmooth;
@@ -132,11 +130,34 @@ Shader "FrontRooms/PhoneLCD"
 
             // no _CLEARCOAT: the window is added in Frag from the reflection probes only (see the header)
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
         #if defined(LOD_FADE_CROSSFADE)
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
         #endif
 
             TEXTURE2D(_ContentTex);
+            TEXTURE2D(_StripTex);
+
+            // The mask's dot (kx, ky), y down from the glass's top (mode 2 only): 0 off, any other value on (the view's
+            // mask holds 1 or 2 as bytes; the charger's copy 255). The far coverage reads the copy's mips (0 or 1 a dot).
+            float FRPhoneMaskDot(float kx, float ky)
+            {
+                float2 t = float2((kx + 0.5) * _ContentTex_TexelSize.x, 1.0 - (ky + 0.5) * _ContentTex_TexelSize.y);
+                return step(0.5 / 255.0, SAMPLE_TEXTURE2D_LOD(_ContentTex, sampler_PointClamp, t, 0).r);
+            }
+            #define FRPD_DOT(kx, ky) (_ContentMode > 1.5 ? FRPhoneMaskDot(kx, ky) : 0.0)
+            #include "FrontRoomsPhoneDots.hlsl"
+
+            // The camera's grade, bound by FrontRoomsPhoneBody for the game's view camera each frame (see the header).
+            TEXTURE2D(_FR_PhoneLut);
+            // 1 / width, 1 / height, height - 1 (URP's _Lut_Params), w = the post exposure (linear)
+            float4 _FR_PhoneLutParams;
+            // x = 1 while the LUT above is this camera's; 0: no grade (the display colour is emitted as it is).
+            // y = 1: the camera's colour buffer is 8-bit (nothing above 1 is kept; see the light below)
+            float4 _FR_PhoneUnpost;
+            // URP's vignette as its uber pass packs it: colour rgb, roundness; centre xy, intensity x 3, smoothness x 5
+            float4 _FR_PhoneVignette1;
+            float4 _FR_PhoneVignette2;
 
             // FrontRooms/Surface's zone height fog (FrontRoomsZoneLook), so a docked phone in a pool zone fogs like the
             // room around it; x is 0 everywhere else and the colour is returned untouched.
@@ -159,15 +180,6 @@ Shader "FrontRooms/PhoneLCD"
                 float f = abs(t) > 1e-3 ? (1.0 - exp(-t)) / t : 1.0 - 0.5 * t;
                 float tau = _FR_HeightFog.x * len * exp(-k * ya) * f;
                 return lerp(color, (half3)_FR_HeightFogColor.rgb, (half)saturate(1.0 - exp(-tau)));
-            }
-
-            // The final colour's soft shoulder: untouched up to 0.8, then bent (slope 1 at the knee) towards 1, never
-            // reaching it, so nothing on the screen crosses the post's Bloom threshold (1.05).
-            half3 FRPhoneShoulder(half3 c)
-            {
-                const half knee = 0.8h;
-                half3 over = max(c - knee, 0.0h);
-                return min(c, knee) + (1.0h - knee) * (1.0h - exp(-over / (1.0h - knee)));
             }
 
             struct Attributes
@@ -208,23 +220,6 @@ Shader "FrontRooms/PhoneLCD"
                 return o;
             }
 
-            // One axis of the dot's profile, band-limited: 1 on the dot, dipping in the gap, mean (1 - gap). The k-th
-            // harmonic of the pulse train fades in from 2k to 4k screen px per dot; amp scales all harmonics (reduce).
-            half FRDotProfile(float x, half gap, float pxPerDot, half amp)
-            {
-                float ph = 6.2831853 * (frac(x) - 0.5);   // 0 at the dot's centre
-                half duty = 1.0h - gap;
-                half m = duty;
-                [unroll]
-                for (int k = 1; k <= 3; k++)
-                {
-                    half a = 2.0h * sin(3.14159265h * (half)k * duty) / (3.14159265h * (half)k);
-                    half fade = (half)saturate((pxPerDot - 2.0 * k) / (2.0 * k));
-                    m += amp * a * fade * (half)cos((float)k * ph);
-                }
-                return saturate(m);
-            }
-
             float FRPhoneHash(float2 p)
             {
                 p = frac(p * float2(443.897, 441.423));
@@ -244,22 +239,77 @@ Shader "FrontRooms/PhoneLCD"
                 return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
             }
 
-            // The LEDs' light in the guide: three lobes from LEDs 1.5 mm under the window's lower edge, a slow falloff
-            // to the top, a little lost into the frame near the other edges. Mean about 1, peaks about 1 (no boost).
-            half FRBacklightShape(float2 mm)
+            // The camera's grade at LogC input l, as display colour (sRGB-encoded): URP's HDR grading (ApplyColorGrading).
+            float3 FRPhoneGrade(float3 l)
             {
-                float w = _WindowMM.x, h = _WindowMM.y;
-                float lobes = 0.0;
-                [unroll]
-                for (int k = 0; k < 3; k++)
+                float3 c = ApplyLut2D(TEXTURE2D_ARGS(_FR_PhoneLut, sampler_LinearClamp), saturate(l), _FR_PhoneLutParams.xyz);
+                return FRPD_ToDisplay(c);
+            }
+
+            // Solves [c0 c1 c2] x = b by Cramer's rule (the columns given); b itself when the matrix is singular.
+            float3 FRPhoneSolve3(float3 c0, float3 c1, float3 c2, float3 b)
+            {
+                float3 x12 = cross(c1, c2);
+                float det = dot(c0, x12);
+                return abs(det) > 1e-12 ? float3(dot(b, x12), dot(c0, cross(b, c2)), dot(c0, cross(c1, b))) / det : b;
+            }
+
+            // The scene-linear colour (before the post exposure) that the camera's grade turns into display colour d, or
+            // the nearest it can reach (least squares in display levels): Newton steps in LogC against the display value,
+            // the Jacobian by forward differences at every step (near no light a channel barely moves the display, so a
+            // kept Jacobian crawls there). Light is never negative: LogC stops at LinearToLogC(0), and a channel that sits
+            // there while the step pushes it lower is held, the step then taken over the others by least squares. So a
+            // colour under the grade's floor (its lift) comes out as near as the grade allows, never brighter, never
+            // white. Checked offline against an optimum solver in every zone grade (calib/newton_check.py): within
+            // 0.7 of a level. cap: the most light the colour buffer keeps, per channel, in the units returned (an 8-bit
+            // buffer keeps nothing over 1 after the vignette's division, so there it is the vignette's factor; else
+            // none). A channel at its cap while the step pushes it higher is held the same way, so where an 8-bit
+            // buffer cannot hold look A's field (low on a wide screen) its brightest channel stays at the top and the
+            // other two take up the grade's cross-talk: that part of the field comes out as near as the buffer allows.
+            float3 FRPhoneUnpost(float3 d, float3 cap)
+            {
+                float3 t = FRPD_ToLinear(d);
+                if (_FR_PhoneUnpost.x < 0.5)
+                    return min(t, cap);
+                const float h = 1.0 / 128.0;
+                const float lo = LinearToLogC(float3(0.0, 0.0, 0.0)).x;
+                float3 hi = min(LinearToLogC(cap * _FR_PhoneLutParams.w), 1.0);
+                float3 l = clamp(LinearToLogC(t), lo, hi);
+                [unroll] for (int it = 0; it < 5; it++)
                 {
-                    float2 d = mm - float2(w * (0.2 + 0.3 * k), -1.5);
-                    lobes += exp(-dot(d, d) / (2.0 * 4.5 * 4.5));
+                    float3 f = FRPhoneGrade(l);
+                    float3 s = lerp(float3(h, h, h), float3(-h, -h, -h), step(0.9, l));
+                    float3 c0 = (FRPhoneGrade(l + float3(s.x, 0.0, 0.0)) - f) / s.x;
+                    float3 c1 = (FRPhoneGrade(l + float3(0.0, s.y, 0.0)) - f) / s.y;
+                    float3 c2 = (FRPhoneGrade(l + float3(0.0, 0.0, s.z)) - f) / s.z;
+                    float3 r = d - f;
+                    float3 dl = FRPhoneSolve3(c0, c1, c2, r);
+                    float3 held = max(step(l, lo + 1e-5) * step(dl, 0.0), step(hi - 1e-5, l) * step(0.0, dl));
+                    float3 free = 1.0 - held;
+                    float3 a0 = c0 * free.x;
+                    float3 a1 = c1 * free.y;
+                    float3 a2 = c2 * free.z;
+                    float3 ls = FRPhoneSolve3(float3(dot(a0, a0) + held.x, dot(a1, a0), dot(a2, a0)),
+                                              float3(dot(a0, a1), dot(a1, a1) + held.y, dot(a2, a1)),
+                                              float3(dot(a0, a2), dot(a1, a2), dot(a2, a2) + held.z),
+                                              float3(dot(a0, r), dot(a1, r), dot(a2, r)));
+                    dl = lerp(dl, ls, saturate(held.x + held.y + held.z));
+                    l = clamp(l + clamp(dl, -0.25, 0.25), lo, hi);
                 }
-                float fall = 1.0 - _EdgeFalloff * saturate(mm.y / h);
-                float edge = min(min(mm.x, w - mm.x), h - mm.y);
-                float frame = 1.0 - 0.06 * (1.0 - smoothstep(0.0, 2.5, edge));
-                return (half)((1.0 + _EdgeLobes * lobes) * fall * frame / (1.0 + 0.5 * _EdgeLobes));
+                return max(LogCToLinear(l), 0.0) / max(_FR_PhoneLutParams.w, 1e-4);
+            }
+
+            // URP's vignette factor at this pixel of the camera's target (applied before the grade, at the uv the uber
+            // pass samples, which is the pixel's own place in the target): the panel's light is divided by it.
+            float3 FRPhoneCameraVignette(float2 uv)
+            {
+                UNITY_BRANCH
+                if (_FR_PhoneVignette2.z <= 0.0)
+                    return float3(1, 1, 1);
+                float2 dist = abs(uv - _FR_PhoneVignette2.xy) * _FR_PhoneVignette2.z;
+                dist.x *= _FR_PhoneVignette1.w;
+                float vf = pow(saturate(1.0 - dot(dist, dist)), _FR_PhoneVignette2.w);
+                return max(lerp(_FR_PhoneVignette1.rgb, float3(1, 1, 1), vf), 0.05);
             }
 
             void Frag(Varyings input, out half4 outColor : SV_Target0
@@ -275,84 +325,80 @@ Shader "FrontRooms/PhoneLCD"
                 float3 positionWS = input.positionWS;
                 float3 nGeo = normalize(input.normalWS);
                 float3 viewWS = GetWorldSpaceNormalizeViewDir(positionWS);
+                float2 screenUV = GetNormalizedScreenSpaceUV(input.positionCS);
 
-                // The panel's frame from the screen derivatives (the window is flat): +u and +v on its surface.
-                float3 dp1 = ddx(positionWS);
-                float3 dp2 = ddy(positionWS);
-                float2 duv1 = ddx(uv);
-                float2 duv2 = ddy(uv);
-                float3 dp2perp = cross(dp2, nGeo);
-                float3 dp1perp = cross(nGeo, dp1);
-                float3 gu = dp2perp * duv1.x + dp1perp * duv2.x;
-                float3 gv = dp2perp * duv1.y + dp1perp * duv2.y;
-                float3 tU = gu * rsqrt(max(dot(gu, gu), 1e-20));
-                float3 tV = gv * rsqrt(max(dot(gv, gv), 1e-20));
-
-                // Dot space: p in dots from the active area's lower-left corner; ppd = screen px per dot, per axis.
+                // The active area: ua 0..1 over it (bottom-left origin); p in dots (or half-dots) from its top-left, y down.
                 float2 aMin = _ActiveRect.xy;
                 float2 aSize = max(_ActiveRect.zw - _ActiveRect.xy, 1e-4);
-                float2 p = (uv - aMin) / aSize * _Dots.xy;
-                float2 fw = max(fwidth(p), 1e-5);
-                float2 ppd = 1.0 / fw;
+                float2 ua = (uv - aMin) / aSize;
+                float2 dUaX = ddx(ua);
+                float2 dUaY = ddy(ua);
                 float2 mm = uv * _WindowMM.xy;
                 float2 mmPx = max(fwidth(mm), 1e-6);
-                float2 mmPerDot = aSize * _WindowMM.xy * _Dots.zw;
 
-                // Inside the active area, its edge box-filtered over one pixel.
-                float2 inside2 = saturate(min(p, _Dots.xy - p) * ppd + 0.5);
-                half inside = (half)(inside2.x * inside2.y);
+                // The matrix (modes 1 and 2): exact box coverage of the pixel's footprint (axis-aligned, from the
+                // derivatives; exact up to two dots), and past one and a half dots a pixel the mask's mips x the dot's
+                // fill, so the docked phone seen across a room neither shimmers nor turns grey.
+                float2 n = _ContentMode > 1.5 ? max(_ContentTex_TexelSize.zw, float2(1, 1)) : _Dots.xy;
+                float density = max(1.0, floor(n.x / FRPD_GRID_W + 0.5));
+                float2 p = float2(ua.x, 1.0 - ua.y) * n;
+                float2 w = max(float2(abs(dUaX.x) + abs(dUaY.x), abs(dUaX.y) + abs(dUaY.y)) * n, 1e-5);
+                float pd = 1.0 / max(w.x, w.y);
+                float gap = FRPD_GapPxSmooth(pd) / pd;
+                float mt = FRPD_MATRIX_TOP * density;
+                float stripRows = FRPD_STRIP_ROWS * density;
+                float2 cov = float2(0, 0);
+                float2 strip = float2(0, 0);
+                UNITY_BRANCH
+                if (_ContentMode > 0.5)
+                {
+                    float far = saturate((max(w.x, w.y) - 1.5) / 0.75);
+                    float2 near = far < 1.0 ? FRPD_Coverage(p, min(w, float2(2, 2)), n, gap, mt) : float2(0, 0);
+                    float fill = (1.0 - gap) * (1.0 - gap);
+                    float inX = saturate((min(p.x + 0.5 * w.x, n.x) - max(p.x - 0.5 * w.x, 0.0)) / w.x);
+                    float inM = saturate((min(p.y + 0.5 * w.y, n.y) - max(p.y - 0.5 * w.y, mt)) / w.y) * inX;
+                    float inkFar = 0.0;
+                    UNITY_BRANCH
+                    if (_ContentMode > 1.5 && far > 0.0)
+                        inkFar = SAMPLE_TEXTURE2D_GRAD(_ContentTex, sampler_TrilinearClamp, ua, dUaX, dUaY).r * fill;
+                    cov = lerp(near, float2(inkFar, fill * inM), far);
+                    UNITY_BRANCH
+                    if (_ContentMode > 1.5)
+                    {
+                        float2 suv = float2(ua.x, 1.0 - p.y / stripRows);
+                        float k = n.y / stripRows;
+                        strip = SAMPLE_TEXTURE2D_GRAD(_StripTex, sampler_TrilinearClamp, saturate(suv),
+                            float2(dUaX.x, dUaX.y * k), float2(dUaY.x, dUaY.y * k)).rg;
+                        strip *= saturate((stripRows - (p.y - 0.5 * w.y)) / w.y) * inX;
+                    }
+                }
 
-                // The picture. Mode 0: each dot one flat value, the edges between dots box-filtered over the pixel
-                // footprint (bilinear at a remapped coordinate). Mode 1: an image under the grid, trilinear.
-                float2 s = p - 0.5;
-                float2 t = saturate((frac(s) - 0.5) * ppd + 0.5);
-                float2 uvDots = (floor(s) + 0.5 + t) * _Dots.zw;
-                half inkDots = SAMPLE_TEXTURE2D_LOD(_ContentTex, sampler_LinearClamp, uvDots, 0).r;
-                float2 uvImage = p * _Dots.zw;
-                half inkImage = SAMPLE_TEXTURE2D_GRAD(_ContentTex, sampler_LinearClamp, uvImage, ddx(uvImage), ddy(uvImage)).r;
-                half ink = (_ContentMode < 0.5h ? inkDots : inkImage) * inside * _Drive;
+                // The screen in its look(s), display colour, and the light that puts it on screen through the post.
+                FRPDLook A = FRPD_LookA();
+                FRPDLook B = FRPD_LookB();
+                float b = saturate(_Backlight);
+                float3 shownA = FRPD_Backlit(A, FRPD_Shade(A, cov.x, cov.y, strip.r, strip.g, 0.0, FRPD_Vignette(A, ua)), b);
+                float3 shownB = FRPD_Backlit(B, FRPD_Shade(B, cov.x, cov.y, strip.r, strip.g, 0.0, FRPD_Vignette(B, ua)), b);
+                float3 shown = lerp(shownA, shownB, saturate(_Look));
+                half alive = (half)(1.0 - saturate(_Dead));
+                float3 light = float3(0, 0, 0);
+                UNITY_BRANCH
+                if (alive > 0.0h)
+                {
+                    // an 8-bit colour buffer (HDR RENDER off) keeps nothing over 1 after the vignette's division: the
+                    // solve holds each channel under that (see FRPhoneUnpost)
+                    float3 vig = FRPhoneCameraVignette(screenUV);
+                    float3 cap = _FR_PhoneUnpost.y > 0.5 ? vig : float3(1e4, 1e4, 1e4);
+                    light = FRPhoneUnpost(shown, cap) / vig * alive;
+                }
 
-                // The view's slant through the panel, and the ambient light's main direction (the probe's L1 term).
-                float3 vT = float3(dot(viewWS, tU), dot(viewWS, tV), max(dot(viewWS, nGeo), 0.08));
-                float3 shL = unity_SHAr.xyz * 0.30 + unity_SHAg.xyz * 0.59 + unity_SHAb.xyz * 0.11;
-                float shLen = length(shL);
-                float3 lWS = shLen > 1e-4 ? shL / shLen : nGeo;
-                float3 lT = float3(dot(lWS, tU), dot(lWS, tV), max(dot(lWS, nGeo), 0.25));
-
-                // Off axis an STN panel loses contrast (the docked phone seen from the side); held, it is face-on.
-                ink *= (half)lerp(0.7, 1.0, saturate(vT.z * 1.25));
-
-                // The dot grid: each dot a square of (1 - gap) of the pitch; ink covers the dot, never the gap.
-                half amp = 1.0h - 0.5h * _Reduce;
-                half gx = FRDotProfile(p.x, _GapFrac, ppd.x, amp);
-                half gy = FRDotProfile(p.y, _GapFrac, ppd.y, amp);
-                half dotMask = gx * gy;
-                half duty2 = (1.0h - _GapFrac) * (1.0h - _GapFrac);
-                half inkCov = ink * dotMask;
-                // the unlit electrodes: dots a little darker than the gaps, mean 1
-                half tGrid = 1.0h - _GridFaint * (dotMask - duty2) / max(1.0h - duty2, 0.05h) * inside;
-
-                // The ink's shadow on the reflector, one glass thickness below: seen at p through the clear panel is the
-                // reflector at p - (view slant) * depth, lit through the ink at that point + (light slant) * depth.
-                float2 offMM = (-vT.xy / vT.z + lT.xy / lT.z) * (_WindowMM.w / 1.5);
-                float2 offDots = clamp(offMM / max(mmPerDot, 1e-4), -1.5, 1.5);
-                half shadowInk = SAMPLE_TEXTURE2D_LOD(_ContentTex, sampler_LinearClamp, (p + offDots) * _Dots.zw, 0).r;
-                float2 insideS2 = saturate(min(p + offDots, _Dots.xy - p - offDots) * ppd + 0.5);
-                shadowInk *= (half)(insideS2.x * insideS2.y) * _Drive;
-
-                // The reflector's paper-like grain (+-3.9 %, R1), 0.22 mm cells, fading in from 2 to 4 px per cell.
+                // The unlit panel (dead): the EL sheet's pale phosphor behind the clear, undriven crystal, with a fine
+                // grain (0.22 mm cells, fading in from 2 to 4 px per cell); the bezel's lip shades the window's edge.
                 float ppg = 0.22 / max(mmPx.x, mmPx.y);
                 half grain = 1.0h + _Grain * (half)saturate((ppg - 2.0) * 0.5) * (half)(2.0 * FRPhoneNoise(mm / 0.22) - 1.0);
-
-                // The bezel's lip over the window's edge (the window sits _WindowMM.z below the face).
                 float edgeD = min(min(mm.x, _WindowMM.x - mm.x), min(mm.y, _WindowMM.y - mm.y));
                 half recess = (half)lerp(0.55, 1.0, smoothstep(0.0, _WindowMM.z * 1.6, edgeD));
-
-                half3 albedo = lerp(_BgAlbedo.rgb, _InkAlbedo.rgb, inkCov) * (tGrid * grain * recess);
-                albedo *= 1.0h - _ShadowStrength * shadowInk * (1.0h - inkCov);
-
-                half trans = (1.0h - inkCov * (1.0h - _InkTransmit)) * tGrid;
-                half3 emission = min(_BacklightColor.rgb, 1.0h) * (_Backlight * FRBacklightShape(mm) * trans);
+                half3 albedo = _UnlitAlbedo.rgb * (grain * recess) * (1.0h - alive);
 
                 // The window: clear acrylic with soft smudges (static: they belong to this phone, never animate).
                 float sm = FRPhoneNoise(mm / 7.0) * 0.65 + FRPhoneNoise(mm / 2.3 + 17.0) * 0.35;
@@ -371,7 +417,7 @@ Shader "FrontRooms/PhoneLCD"
                 inputData.fogCoord = InitializeInputDataFog(float4(positionWS, 1.0), input.fogAndVertexLight.x);
                 inputData.vertexLighting = input.fogAndVertexLight.yzw;
                 inputData.bakedGI = SampleSH(nGeo);
-                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                inputData.normalizedScreenSpaceUV = screenUV;
                 inputData.shadowMask = half4(1, 1, 1, 1);
 
                 SurfaceData surf = (SurfaceData)0;
@@ -381,7 +427,7 @@ Shader "FrontRooms/PhoneLCD"
                 surf.smoothness = _PolarizerSmooth;
                 surf.normalTS = half3(0, 0, 1);
                 surf.occlusion = recess;
-                surf.emission = emission;
+                surf.emission = half3(0, 0, 0);
                 surf.alpha = 1.0h;
 
             #if defined(LOD_FADE_CROSSFADE)
@@ -389,10 +435,13 @@ Shader "FrontRooms/PhoneLCD"
             #endif
 
                 half4 color = UniversalFragmentPBR(inputData, surf);
+                // REDUCE SCREEN EFFECTS: while lit, the polarizer's sheen goes too (the window's below), so no lamp glints
+                // on the screen; the albedo is 0 while lit, so this is the sheen alone
+                color.rgb *= 1.0h - (half)_Reduce * alive;
 
-                // The window (see the header): what URP's clear coat does for the probes, and only that. The panel's
-                // light loses the window's Fresnel share; the room's reflection is added, hazier where a smudge sits
-                // and shaded by the bezel's lip near the edge, as the clear coat's GI term is by occlusion.
+                // The window (see the header): what URP's clear coat does for the probes, and only that. The room's light
+                // off the panel loses the window's Fresnel share; the room's reflection is added, hazier where a smudge
+                // sits and shaded by the bezel's lip near the edge, as the clear coat's GI term is by occlusion.
                 half coatMask = _Coat * (1.0h - _Reduce);
                 half coatSmooth = saturate(_CoatSmooth - 0.25h * smudge);
                 half coatPR = PerceptualSmoothnessToPerceptualRoughness(coatSmooth);
@@ -410,12 +459,12 @@ Shader "FrontRooms/PhoneLCD"
                 half nominal = _FR_ZoneReflNominal > 0.0 ? (half)_FR_ZoneReflNominal : _GlossyEnvironmentCubeMap_HDR.x;
                 half topUp = _GlossyEnvironmentCubeMap_HDR.w < 0.5h ? max(1.0h / max(nominal, 1e-3h), 1.0h) : 1.0h;
                 color.rgb = color.rgb * (1.0h - coatF * coatMask) + room * (coatBrdf * coatMask * recess * topUp);
+                // the screen's own light, at the spec's colour through the post
+                float3 lit = (float3)color.rgb + light;
 
-                color.rgb = MixFog(color.rgb, inputData.fogCoord);
-                color.rgb = FRPhoneHeightFog(color.rgb, positionWS);
-                color.rgb = FRPhoneShoulder(color.rgb);
-                color.a = 1.0h;
-                outColor = color;
+                lit = MixFog(lit, inputData.fogCoord);
+                lit = FRPhoneHeightFog((half3)lit, positionWS);
+                outColor = half4((half3)lit, 1.0h);
             #ifdef _WRITE_RENDERING_LAYERS
                 outRenderingLayers = EncodeMeshRenderingLayer();
             #endif

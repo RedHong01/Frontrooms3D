@@ -1,6 +1,6 @@
 # Player phone · the core contract for peers
 
-*交互设计 (line `interaction`, account E, local_8cbd5f41), 2026-12-03. For 关卡设计, 游戏视觉, 叙事设计, 教程设计, 设置菜单与画质预设, 平面视觉 · 信息设计 and 声音设计. The design is 系统设计's spec `Documentation/system_design/player_phone.md` (Red 2026-12-03 "全部按推荐", A64–A73); this file fixes only the code surface between the lines. Status: **LANDED in main 2026-12-03 23:05**, `RoomDark` 23:12 (LANDINGS.md); the screen's graphics are placeholders until 平面视觉 · 信息设计's look lands. Research and the reasons: `20_design.md` in this folder (§1 D1–D8; §4 D9–D18 for what was settled while building, D19 for what the review changed before landing).*
+*交互设计 (line `interaction`, account E, local_8cbd5f41), 2026-12-03. For 关卡设计, 游戏视觉, 叙事设计, 教程设计, 设置菜单与画质预设, 平面视觉 · 信息设计 and 声音设计. The design is 系统设计's spec `Documentation/system_design/player_phone.md` (Red 2026-12-03 "全部按推荐", A64–A73); this file fixes only the code surface between the lines. Status: **LANDED in main 2026-12-03 23:05**, `RoomDark` 23:12, the handheld package 2026-12-04 00:15, the fixed dot grid **LANDED 12-04 08:30** (LANDINGS.md): the screen is 平面视觉 · 信息设计's look on 144 × 192 dots, shaded by 游戏视觉's `FrontRooms/PhoneDots`. Research and the reasons: `20_design.md` in this folder (§1 D1–D8; §4 D9–D18 for what was settled while building, D19 for what the review changed before landing, D20 for the handheld package, D21 for the open question of the text size on an iPhone, D22 for the fixed dot grid, D23 for two fixes after it, D24 for the room's row giving way and the toast).*
 
 Red, 2026-12-03, in 系统设计's chat: "目前这些决定，我认为你应该调起对应的子对话，比如说游戏视觉等来处理对应的决定。根绝决定的类别分类，然后做对应的research，结束之后开始执行".
 
@@ -11,14 +11,20 @@ Red, 2026-12-03, in 系统设计's chat: "目前这些决定，我认为你应�
     - `FrontRoomsPhone.cs`: state, battery, dock, events, and the calls in §4.
     - `FrontRoomsPhoneHost.cs`: runs the phone in a map run (the raise input, the battery tick, the walk-away grab, the phone's own room tracking).
     - `FrontRoomsPhoneRecords.cs`: the phone's memory.
-    - `FrontRoomsPhoneView.cs`: the screen UI, the reader, the settings preview, the docked screen.
-    - `FrontRoomsPhoneMapGraphic.cs`: the plan drawing.
-    - `FrontRoomsPhoneSprites.cs`: the placeholder sprites.
+    - `FrontRoomsPhoneView.cs`: the screen layer (one RawImage over the glass, shaded by 游戏视觉's `FrontRooms/PhoneDots`), input, the reader, the settings preview, the docked screen and the strip.
+    - `FrontRoomsPhoneScreens.cs`: every page drawn into the dots (the warn bar, Map, Notes, Documents, the reader, the docked screen), and the touch targets from the same layout.
+    - `FrontRoomsPhoneCanvas.cs` and `FrontRoomsPhoneCanvas.Type.cs`: the 144 × 192 dot canvas and its type.
+    - `FrontRoomsPhoneAssets.cs` and `FrontRoomsPhoneJson.cs`: 平面视觉 · 信息设计's faces and icons, read from `Assets/Resources/Phone/`.
+    - `FrontRoomsPhoneMapDots.cs`: the plan in dots.
+    - `FrontRoomsPhoneStrip.cs`: the strip (the battery, the date, `NO SVC`).
+    - `FrontRoomsPhoneMapGraphic.cs`: the old plan drawing; nothing draws it now (kept in main).
+    - `FrontRoomsPhoneSprites.cs`: the placeholder handset's sprites.
     - `FrontRoomsPhoneSettings.cs`.
+  - `Assets/Resources/Phone/` (平面视觉 · 信息设计's, landed with the grid): `VisitorFace`, `Faces/<code>` (ja, ko, zh-Hans, zh-Hant), `PhoneIcons`, `PhoneStrip`, `PhoneLegends` and `Phone.json`.
   - `Assets/Scripts/Input/FrontRoomsInput.cs`: the Phone action; `PhoneDown` and `PhoneHeld` in the frame; `RawFrame()`; and the world lock in `ReadFrame()` while `FrontRoomsPhone.LocksWorld` and the run is `Live`.
   - Touch:
     - `FrontRoomsTouchLayout.cs`: `PhoneButtonCenter`, its radius and hit radius.
-    - `FrontRoomsTouchControls.cs`: the PHONE button, fingers on the phone, BACK in USE's place.
+    - `FrontRoomsTouchControls.cs`: the PHONE button, fingers on the phone (the glass itself before PHONE's hit circle), BACK in USE's place.
     - `FrontRoomsTouchControlsView.cs`: draws them.
   - The editor test `Assets/Editor/Input/FrontRoomsKeyBindingTests.cs`: Tab, RB and View are PHONE's.
   - Global namespace. The map types are `FrontRooms.Map.GridCoord` and `EdgeKind` as they are.
@@ -37,21 +43,22 @@ Red, 2026-12-03, in 系统设计's chat: "目前这些决定，我认为你应�
 | `FrontRoomsPhone.Pose Current` | `Away` (lowered), `Raising` (0.35 s), `Up`, `Docked` |
 | `bool Raised` | `Raising` or `Up`: hands on the phone (slow walk, no run, no USE in the world) |
 | `bool LocksWorld` | `Raised` or `ReaderOpen`. While it is true and the run is `Live`, `FrontRoomsInput.ReadFrame()` gives the world the slow walk only: no USE, run or close-up; the look stays. A pause or a close-up entered with the phone up keeps its whole input (its USE and BACK exits); the reader's hold is not a close-up, so the lock stays while reading. |
-| `float Lift` | 0..1, the eased pose the layer stands at; 游戏视觉's body uses it as it is. It rises over 0.35 s and falls to 0 in 0.15 s (the player is free at once). The layer stands (1 − `Lift`) × its travel low. It is 0 after the run ends. |
+| `float Lift` | 0..1, the eased pose the layer stands at; 游戏视觉's body uses it as it is. It rises over 0.35 s and falls to 0 in 0.15 s (the player is free at once). The layer stands (1 − `Lift`) × its travel low. It is 0 after the run ends. It is set once a frame, early (the phone host's Update, order −480), so an Update at the default order reads this frame's value. |
 | `bool Docked`, `bool HasCharger`, `bool Dead` | In the cradle; the charging set taken; the charge is 0 (screen dark, memory kept). |
 | `bool CanDock` | The charger is taken, the phone is lowered and not docked, and the run is live. Show an outlet's dock prompt only while this is true. |
 | `float Charge01`, `int Segments`, `float SecondsLeft` | 0..1; lit segments 0..8 (`ceil(Charge01 * 8)`); raised seconds left (`Charge01 * 240`). |
 | `bool Charging` | Docked and below full. |
-| `int SegmentsShown` | What the docked screen shows now: the stored segments, and while charging the ones above them fill in turn (steps of 0.3 s). Equals `Segments` otherwise, and with `FrontRoomsPhoneSettings.MotionOff`. |
-| `bool LowBatteryShown` | `LOW BATTERY` is on the status line: from the warning until the phone is docked. |
-| `bool RechargeShown` | `RECHARGE` is on the status line: raised, in the last 5 raised seconds. |
+| `int SegmentsShown` | Kept for old readers; nothing draws it now. It still counts the old docked chase: the stored segments, and while charging the ones above them in turn every 0.3 s; `Segments` otherwise and with `MotionOff`. The docked screen is `FrontRoomsPhoneView.DockedScreen` (§4, 游戏视觉). |
+| `bool LowBatteryShown` | `LOW BATTERY` stands in the warn bar under the strip: from the warning until the phone is docked. Taken from the cradle still in the last segment (a short dock), it is on again at once, with no new `LowWarning` (no flicker, no beep). |
+| `bool RechargeShown` | `RECHARGE` takes the warn bar in `LOW BATTERY`'s place: raised, in the last 5 raised seconds. The strip's battery then shows no bar. |
 | `FrontRoomsPhonePage Showing` | `Map`, `Notes` or `Documents`. |
 | `bool ReaderOpen` | A document is open full-screen: **the world must be held** (§4, 关卡设计). |
 | `bool PointerActive` | The desktop pointer is on the phone (right mouse button held): the look is frozen. |
 | `bool BackOffered` | The phone has something for BACK (the reader, an armed stamp). Touch shows BACK in USE's place. |
 | `bool Live` | The run is live for the phone: a map run, not paused, not in a close-up, not caught. |
+| `bool ScreenDark` | The screen shows look B (lit dots on black): PHONE SCREEN DARK, or AUTO while `RoomDark` (the dock room's while docked). LIGHT keeps look A. It is the look peers draw; `RoomDark` stays 关卡设计's input (§4). |
 | `Vector3 DockPoint, DockNormal` | Where the cradle sits (world), while `Docked`. |
-| `Rect ScreenRect`, `Rect BodyRect` | Where the raised phone's screen and whole body draw, in screen pixels, bottom-left origin (at `Lift` 1). ScreenRect keeps 3 : 4. When the 19 columns need more width, the phone grows taller (closer to the eye) instead of wider. It is wider than 3 : 4 only where the safe height caps it: an iPhone in landscape (about 1.1 at 100 %, wider at larger text) and an iPad at 200 % (about 0.83). With 游戏视觉's body (`DrawBezel` false), BodyRect is that body's box: the screen plus 0.2145 × its height on each side, from the frame bottom up to the antenna knob, which stands 0.430 × the screen height above the screen. It stays within the safe height: at the largest text the screen keeps no less than the status line, one line and the soft keys. |
+| `Rect ScreenRect`, `Rect BodyRect` | Where the raised phone's screen and whole body draw, in screen pixels, bottom-left origin (at `Lift` 1). ScreenRect is the glass: 144 × 192 dots of P px each, in whole pixels, so always 3 : 4. It stands at the bottom centre of the safe area (the whole view on a desktop), 2.6 % of the view's height above the safe area's bottom. On a handheld that is the bleed safe area the HUD and the touch layout keep to (`FrontRoomsHandheld.BleedSafeAreaPixels`: iOS's, less a camera band iOS folded in; only the Duo's displays differ), so the glass stands where the touch layout leaves room for it (since 12-04 09:01, 20_design D23). P = max(1, min(P_text, P_fit)): P_text is XAG 101's body height ÷ 9 dots × PHONE TEXT SIZE; P_fit keeps the glass within 85 % of the view's height, the safe height less that gap, and 92 % of the safe width. Past P_fit the glass stops growing: every iPhone held sideways is there at 100 %. On a desktop a CJK screen's P is at least min(2, P_fit), so its half-dots are a pixel or more wherever the glass fits at P 2 (信息设计's N21): at 720p and 100 % its glass is 288 × 384 px, as at 1080p. With 游戏视觉's body (`DrawBezel` false), BodyRect is that body's box by its own rule (`FrontRoomsPhoneBody.Pose`). Its 3 : 4 panel stretches across by at most 1.12 and grows whole to cover the rest, up to 1.6 view heights: it is `min(max(h, w ÷ (0.75 × stretch)), 1.6 × the view's height)` tall, the stretch being the screen's aspect ÷ 0.75 held within 1/1.12 and 1.12. The body reaches 0.609 × that height × the stretch left of the screen's centre and 0.589 right (the kit's own bounds), from the frame bottom up to the antenna knob, 0.430 × the panel's height above the panel. On the grid's 3 : 4 glass the stretch is 1 and the panel is the glass: about 0.22 × its height of shell on each side and the knob 0.430 × its height above it. |
 
 ## 3. Events
 
@@ -62,7 +69,7 @@ Static C# events on `FrontRoomsPhone`. Game code only posts audio events. A70's 
 | `RaiseStarted` | A raise begins. | silent | raise rustle (cosmetic) |
 | `Lowered` | The phone is lowered (also on the catch and at run end). | silent | lower (cosmetic) |
 | `SegmentLost(int left)` | A segment goes out while raised. | silent | none |
-| `LowWarning` | The charge enters the last segment (≤ 12.5 %), once per crossing. | **6 m, +1 Attention** | One beep. The view flickers the backlight once (a steady dim with reduce flashing). |
+| `LowWarning` | The charge enters the last segment (≤ 12.5 %), once per crossing. | **6 m, +1 Attention** | One beep. The backlight flickers once, 33 ms and two frames at the least (one steady dim with `WarningSteady`: STEADY WARNING, REDUCE FLASHING or REDUCE SCREEN EFFECTS). 游戏视觉's panel does it under their body, the view's placeholder elsewhere. |
 | `Died` | The charge reaches 0. | silent, triggers nothing | none (the screen goes dark) |
 | `DockedAt(Vector3 point, Vector3 normal)` | The cradle is in and the phone is in. 关卡设计 posts the note condition `dock` from it. | **click 3 m, +1**; **hum 3 m, 0** until `Undocked` | click, hum loop |
 | `Undocked(bool walkedAway)` | Grabbed by input, or by walking more than 2.7 m from `DockPoint`. | silent | unplug |
@@ -85,7 +92,7 @@ The dock event is `DockedAt`, not `Docked` as this file first said. C# does not 
   - On USE call `FrontRoomsPhone.Dock(point, normal)`. The point is the receptacle's face centre and the normal points out of the wall. It returns false when it cannot dock now.
   - While `Docked`, the docked phone is a USE target "TAKE PHONE": USE calls `FrontRoomsPhone.Grab()`.
   - The phone key also grabs (and raises), and walking away grabs on its own.
-  - Put `FrontRoomsPhoneView.DockedScreen` on the docked handset's screen (§4, 游戏视觉).
+  - The docked handset's screen is 游戏视觉's cradle, which reads `FrontRoomsPhoneView.DockedScreen` and `StripTexture` itself (§4, 游戏视觉): nothing to put there.
 - **While `LocksWorld`, offer no USE target and no prompt.** The input layer already withholds USE from the world while the phone is up (`FrontRoomsInput.ReadFrame().UseDown` is false; the phone reads `RawFrame()`). Two things are yours to do in the game file:
   - hide the world's USE prompt;
   - lift the captions above `BodyRect` while `Raised`.
@@ -99,7 +106,8 @@ The dock event is `DockedAt`, not `Docked` as this file first said. C# does not 
   - When it is null, the phone uses its own check: no move input and under 0.35 m/s.
   - An exception in it is logged, and the phone's own check decides.
 - **Raise from code: `FrontRoomsPhone.RaiseOnMap(int floor)`.** This is 教程设计's PH3, the PHONE chip of a stored plan's close-up.
-  - Call it as the plan close-up shuts. While the phone is down the close-up sees the raise press in `FrontRoomsInput.ReadFrame().PhoneDown`, so the chip can follow the same key.
+  - 关卡设计's `PhoneChipPressed` calls it as the plan close-up shuts (12-03 23:29). The close-up sees the raise press in `FrontRoomsInput.ReadFrame().PhoneDown`: Tab, RB / View, and on touch the close-up's own PHONE chip.
+  - **The touch chip** (`FrontRoomsTouchControls.Button.PhoneChip`, 12-04): a pill reading PHONE at the bottom centre of the close-up's free area, where desktop and pad players read `TAB · PHONE`, level with BACK. It shows while `FrontRooms3DGame.PhoneChipOffered` is true, once the close-up's hint line has been quiet (no text, no fade) for 0.3 s, and not in the full view or with a keyboard or pad in hand. It fades in with the hints and takes a press only after 0.25 s; the press arrives as `PhoneDown` on release, like every touch button. Its touch area runs 12 pt past its sides and down to the frame's bottom, so a near miss is neither the hidden stick's pull-back nor the full view.
   - It closes an open reader, raises the phone (out of the cradle when docked) and shows the Map at that floor.
   - It posts `ScreenChanged(Map)`.
   - In HOLD it stays up until the raise input is pressed again.
@@ -125,11 +133,11 @@ The dock event is `DockedAt`, not `Docked` as this file first said. C# does not 
     - With `cells`, the room is replaced: its walked cells that are not in the array are dropped, so a room can be re-cut.
     - With null, the room stays as last given.
   - `AddMark(int floor, FrontRoomsPhoneMark kind, GridCoord cell)`: only for things the player saw.
-    - `LockedDoor` (tried), `Exit` (seen) and `StairDoor` (seen) take the **cell**.
-    - `Station` and `DocumentSource` (the room a read memo or page came from) take the **room**, by the id `EnterRoom` gives it. The phone knows the room, never the spot, so the glyph stands in the room's middle, drawn once the room is known. A read plan drawn to scale that shows the station counts as seen.
+    - `LockedDoor` (tried), `Exit` (seen) and `StairDoor` (seen) take the **cell**; a lock's is the cell in front of its door on the side it was tried from (your `PhoneLockCell`), never the door's edge. The icon stands on that cell at once, before its room is known, and the map's pan reaches it. Two kinds on one cell stand side by side (a locked EXIT). A seen `Exit` or `StairDoor` within one cell of a read plan's exit or stair glyph is not drawn again. A room's row (its station and document marks, the stamps, the facing arrow) gives way to a cell's icon and to a plan glyph: where the row on its room's centre would touch one, it moves by half cells to the nearest place in its room that touches none (信息设计's §7.4, 20_design D24). Where no place clears them all, it takes the nearest place that touches nothing on another room's cells, or failing that the centre, and its own room's icons that it touches join it, after its marks and before its stamps. The cells' icons draw first and the rooms' rows over them, so no cell's icon covers the arrow or a stamp.
+    - `Station` and `DocumentSource` (the room a read memo or page came from) take the **room**, by the id `EnterRoom` gives it. The phone knows the room, never the spot, so the glyph stands in the room's row, on the room's middle unless the row gives way (above), drawn once the room is known. A read plan drawn to scale that shows the station counts as seen.
 - **Floors** follow `FrontRooms3DGame.FloorChanged` by themselves. Each raise opens the Map on the current floor; browsing other floors lasts while the phone is up.
 - **The room's darkness: `FrontRoomsPhone.RoomDark`** (your `SetRoomDark`, 12-03). Set it at every room entry, dock and undock, and on a lamp mode change: true when the room the phone is in (the player's, or the dock's while docked) is dark by its lamps' modes.
-  - It is one value for the phone. 平面视觉 · 信息设计's looks A and B read it (PHONE_SCREEN_SPEC.md §2.2); the placeholder screen does not.
+  - It is one value for the phone. Under PHONE SCREEN AUTO it picks 平面视觉 · 信息设计's look (PHONE_SCREEN_SPEC.md §2.2) through `FrontRoomsPhone.ScreenDark`: look B while it is true. LIGHT and DARK hold one look in every room.
   - It is false after a run ends. It is not cleared at a run's start, so a first entry sent before the phone's host begins still holds.
 
 **叙事设计, and whoever files a read (关卡设计's close-up exit, 游戏视觉's terminal):**
@@ -143,11 +151,12 @@ The dock event is `DockedAt`, not `Docked` as this file first said. C# does not 
   - `noteUse`: the condition that strikes the note, for example `key:stair:2`, `stairdoor:2`, `dock`.
   - The same `note` text on the same floor is listed once in Notes: the first filing. The others carry `NoteRepeats`.
   - A row is struck when any copy's use has happened.
-  - Nothing is cut with "…": titles, notes and the floor and room line wrap in full, and the reader's title scrolls with its page.
+  - Nothing is cut with "…": titles, notes and the floor and room line wrap in full. The reader's head (the title, the floor and room) stays at the top while the page scrolls under it. The Documents list leaves off a title's last part when it is the floor the page was found on (EVACUATION PLAN · LEVEL 0 found on LEVEL 0 lists as EVACUATION PLAN); the reader shows the whole title.
 - **`Records.Happened(string condition)`.** It strikes every note whose `noteUse` matches (case ignored).
   - It is remembered for the run, so a note filed later whose use already happened is filed struck.
   - `Records.HasHappened(condition)` and `Records.NoteStruck(d)` read it.
   - Every condition has one poster: 关卡设计's map posts them all, `dock` included (from `DockedAt`; 教程设计 12-03).
+- **`Records.DocumentsVersion`** goes up only when the documents change: a filing or refresh, a use that strikes a note, an opening, a clear. Notes and Documents redraw on it. `Records.Version` still goes up on every change, walked cells and rooms included; the map and the reader use it.
 - **Phone events (A73): `FrontRoomsPhone.PlayEvent(FrontRoomsPhoneEvent e, float seconds, string text)`.**
   - When each event plays:
     - `DateWrong` while the phone is up;
@@ -157,14 +166,14 @@ The dock event is `DockedAt`, not `Docked` as this file first said. C# does not 
   - An event waits up to 20 s for its page, then lapses. It never switches pages.
   - It ends when its time is up, or when the phone is lowered, the reader opens, the page changes or the screen dies.
   - It is silent: no sound and no noise. Nothing about it is tied to the Relay; when to call it is yours (97 §6).
-  - `DateWrong`'s `text` replaces the date on the status line as written: `MM-DD-YY`, optionally followed by a space and a time ("12-03-90 2:00 AM"). Where the whole text does not fit, the time goes first and the date stays; a date that still does not fit leaves the line with what follows it (the order below).
+  - `DateWrong`'s `text` replaces the strip's date: its first 8 characters fill the 8 seven-segment places (`MM-DD-YY`). Digits and '-' show as written; any other character is a blank place, and a shorter text leaves the rest blank. A time after the date has no places and is dropped ("12-03-90 2:00 AM" shows 12-03-90).
   - `PlanGarbled` keeps one garble for the whole event, so the wrong picture stands still.
-- **The status line's words** (signed in 97 §3), in priority order; what does not fit drops from the end:
-  1. `RECHARGE`;
-  2. a `DateWrong` date;
-  3. `LOW BATTERY`;
-  4. today's date from the game clock (`FrontRoomsTerminalContent.Now`, so `ClockOverride` sets it) as `MM-DD-90`; 29 February shows as 02-28, since 1990 had none;
-  5. `NO SVC` (fixed).
+- **The strip and the warn bar** (平面视觉 · 信息设计's bake; the words signed in 97 §3):
+  - The strip on top always prints the battery, 8 date places and `NO SVC`.
+  - The battery's 8 bars are the lit segments; none while `RECHARGE` shows.
+  - The date is a `DateWrong` text (above), else today's date from the game clock (`FrontRoomsTerminalContent.Now`, so `ClockOverride` sets it) as `MM-DD-90`; 29 February shows as 02-28, since 1990 had none.
+  - `NO SVC` is fixed, baked per language from its row.
+  - Under the strip, the warn bar shows `RECHARGE`, else `LOW BATTERY`, else nothing. While it shows, the page below moves down a line.
 
   There is no time of day (20_design D9).
 
@@ -172,59 +181,70 @@ The dock event is `DockedAt`, not `Docked` as this file first said. C# does not 
 
 | Item | What the phone gives |
 |---|---|
-| PH3 | `RaiseOnMap(floor)` (above) |
+| PH3 | `RaiseOnMap(floor)` (above), called by 关卡设计's `PhoneChipPressed`; on touch the close-up's PHONE chip |
 | PH4 a | `LowBatteryShown` |
-| PH4 b and PH7 | the docked screen, `FrontRoomsPhoneView.DockedScreen` (below) |
+| PH4 b and PH7 | the docked screen, `FrontRoomsPhoneView.DockedScreen` with `StripTexture` (below) |
 | PH4 c | `RechargeShown` |
 | PH4 d | taken off this list by 教程设计 (12-03): 关卡设计 posts `dock`; the phone gives the `DockedAt`, `ChargerGiven`, `PlanStored` and `Filed` events |
 | PH5 | the touch button reads `PHONE` |
 
 **游戏视觉 (the device, A74, and the view around it):**
 
-- Read `Lift`, `Current`, `Dead`, `Segments`, `SegmentsShown`, `LowWarning`, `DockPoint` and `DockNormal`.
+- Read `Lift`, `Current`, `Dead`, `Segments`, `LowWarning`, `DockPoint`, `DockNormal` and `ScreenDark` (the look; `RoomDark` only through it), and the view's `LooksAB`, `StripTexture` and `DockedScreen`. `SegmentsShown` no longer describes the docked screen.
 - The screen content is drawn by 交互设计 in screen space at `ScreenRect`: a fixed size at the bottom centre that never shrinks with the field of view.
 - Proposal (§14 of the spec, yours and ours): the 3D body is yours and frames `ScreenRect`. Set `FrontRoomsPhoneView.DrawBezel = false` once it does; until then a flat placeholder bezel draws.
-- If you want the screen in-world instead, `FrontRoomsPhoneView.Target` takes a `RenderTexture` and the UI draws into it at the same layout.
+- `FrontRoomsPhoneView.Target` is reserved for an in-world screen and not built: nothing draws into it. Say if you want it.
 - **Registration with your body.**
-  - With `DrawBezel` false, the layer slides (1 − `Lift`) × (ScreenRect.yMax + 0.430 × ScreenRect.height), your BodyTop, so the two move in register.
+  - With `DrawBezel` false, the layer slides (1 − `Lift`) × your body's top: the screen's centre plus 0.93 × your panel's height (`coverH` in your `Pose`, held to 1.6 view heights as you hold `h`; on the grid's 3 : 4 glass, the glass's height). So the two move in register on every screen. A change to your stretch, cover or cap rule needs the same change here (20_design D20).
+  - `Lift` is set in the phone host's Update (order −480), before yours, so your Update reads this frame's value (until 12-04 it read the frame before's).
   - The layer follows `DrawBezel` whenever it flips.
   - The settings preview always draws the 2D placeholder body.
-- **Ink only while your body is in** (your ask A of 12-03, inside 系统设计's 21:26 division: the body, the LCD and backlight in 3D, glare and scanlines are yours). With `DrawBezel` false:
-  - the layer leaves out its LCD field, scanlines, glare, the warning dim and the dead fill;
-  - it draws the ink alone at 92 %;
-  - it draws nothing while `Dead`.
-  Inverse annunciators, rows and the zoom buttons keep their lit face on an ink block. Your panel does the backlight, the dot grid, the glass, lit / low / dead and the low warning, with the phone's switches:
-  - `FrontRoomsPhoneSettings.EffectsOff`: REDUCE SCREEN EFFECTS alone (scanlines and glare off). REDUCE FLASHING alone keeps them (20_design D19).
-  - `WarningSteady`: the low warning is one smooth dim, not a flicker.
-  - `MotionOff`: either switch; motion such as the charging fill stands still.
-- **The names are yours:** your in-world panel (`FrontRoomsPhoneLcd` in your 12-03 message), `FrontRoomsPhoneCharger`, `FrontRoomsPhoneBody` and the PhoneLCD shaders. The phone's page enum is `FrontRoomsPhonePage`: it was `FrontRoomsPhoneScreen` until this landing, so that name is free too.
-- **The docked handset's screen: `FrontRoomsPhoneView.DockedScreen`.**
-  - A `Texture2D`, 48 × 80, point filtered: a backlit LCD with one big battery and no words, readable from standing height.
-  - It shows the stored segments. While charging, the segments above them fill in turn and start again; with REDUCE SCREEN EFFECTS or REDUCE FLASHING (`MotionOff`) they stand still and the one being filled shows in half tone. All eight stay lit at full.
-  - It is one texture for the session, redrawn while docked.
+- **The dots while your body is in** (your ask A of 12-03, inside 系统设计's 21:26 division: the body, the LCD and backlight in 3D, glare and scanlines are yours). With `DrawBezel` false:
+  - the layer is one RawImage over the glass, drawn through your `FrontRooms/PhoneDots`. `_MainTex` is the dot mask (R8: 0 off, 1 ink, 2 the walked rooms' pattern; 144 × 192, or 288 × 384 half-dots on a CJK screen) and `_StripTex` is `StripTexture`;
+  - its material sets no state of its own, so your global `_FR_PhoneScreen` shades it (x = 1 − backlight, y = the A/B mix, z = dead);
+  - it draws no field, scanlines, glare, warning dim or dead fill, and hides the dots while `Dead`;
+  - `FrontRoomsPhoneView.LooksAB` (your C1) is true while that material exists: in a run, once the shader is found. Without the shader it is false and the layer shows a look-A copy of its mask; your body then keeps the panel in A. It is false outside a run too;
+  - where no 3D panel is under the dots (the placeholder handset, the settings preview), the layer's own material sets your override pair (your 05:48 method): `_FR_ScreenOverride` 1 and `_FR_ScreenValue` (1 − backlight, the look, 0, 0), over a flat field in that look that dims as your panel does.
+  Inverse parts (the warn bar, the active soft key, a selected row, the lit room) are ink with their glyphs knocked out, the same in looks A and B. Your panel and PhoneDots do the backlight, the dot grid, the glass, lit / low / dead and the low warning, with the phone's switches:
+  - `FrontRoomsPhoneSettings.EffectsOff`: REDUCE SCREEN EFFECTS alone. Your panel drops its glare and your body makes the A/B swap a 0.4 s crossfade. REDUCE FLASHING alone keeps them (20_design D19). The layer has no scanlines or glare of its own.
+  - `WarningSteady`: the low warning is one smooth dim, not a flicker: STEADY WARNING, REDUCE FLASHING, or since the grid REDUCE SCREEN EFFECTS too (PHONE_SCREEN_SPEC §9). The flicker lasts 33 ms and two frames at the least (信息设计 §8, 20_design D20); two frames alone are 17 ms at 120 fps. This layer's placeholder does so, and so does your panel's `Warn`, in unscaled time; your check at a fast frame rate is still to come (05:48).
+  - `MotionOff`: either switch; the docked screen's charging bar stands still as an outline.
+- **The names are yours:** your in-world panel (`FrontRoomsPhoneLcd` in your 12-03 message), `FrontRoomsPhoneCharger`, `FrontRoomsPhoneBody` and the PhoneLCD shaders. The phone's page enum is `FrontRoomsPhonePage`: it was `FrontRoomsPhoneScreen` until this landing, so that name is free too. The grid takes these global names: `FrontRoomsPhoneScreens`, `FrontRoomsPhoneCanvas`, `FrontRoomsPhoneBits`, `FrontRoomsPhoneAssets`, `FrontRoomsPhoneJson`, `FrontRoomsPhoneMapDots`, `FrontRoomsPhoneStrip` and `FrontRoomsPhoneScreenLook`.
+- **The docked handset's screen: `FrontRoomsPhoneView.DockedScreen`, with `StripTexture`.**
+  - A `Texture2D`, R8, 144 × 192 dots (density 1 in every language: it has no words), point filtered, readable, in Unity's orientation: a mask like the held one, for your cradle to shade. One big battery, readable from standing height: 信息设计's §6.7 with their O4.1, a double outline 102 × 30 dots from x 19 and 8 bars of 10 × 22 at x 23 + 12k, each 2 dots clear of the outline.
+  - The whole segments stored are solid: `floor(Charge01 × 8)`, 0 to 7 below full. While charging, the next one (the strip's part-lit bar) rises from its bottom in four steps of 0.4 s of game time, then again; with `MotionOff` it stands as a still outline. All eight are solid only at full. Until 12-04 09:01 the solid count was `Segments`, which rounds a part-filled segment up, so from 87.5 % on a charging phone showed eight solid bars and nothing rising (教程设计, 20_design D23).
+  - Your charger's own drawing, for when no mask comes, has the same outline since your 12-04 08:29 landing: 102 from x 19, the bars at x 23 + 12k.
+  - It is one texture for the session, uploaded only when it changes. The phone host updates it while docked, and reading `DockedScreen` updates it too.
+  - `FrontRoomsPhoneView.StripTexture` is the strip: RG16 (RGBA32 where RG16 is missing), 1728 × 144 px, 12 px a dot, linear, box mips, trilinear, clamp; since your 08:29 landing PhoneDots reads it as a 4 × 4 box of taps at the mip a quarter of the pixel (VL522). R is lit, G is ghost, and v = 1 is the strip's top. It is null until first composed, then updated in place, so a reference you keep stays good. While docked it shows `Segments` (a part-filled segment as a bar, as in the hand; 8 at full), today's date and `NO SVC`.
+  - Both are released when the application quits.
 
 **平面视觉 · 信息设计 (the screen's look):**
-- Everything `FrontRoomsPhoneView` draws now is a placeholder: the faces, the LCD colours, the map strokes, the stamps, the status line and the docked screen.
-- Your layout spec and assets replace it. Where they live and who lands them is agreed in our inboxes.
-- `FrontRoomsPhone.RoomDark` is your looks A and B's switch (关卡设计 sets it, above).
+- The screen is your look on the fixed grid: a C# port of your `lcd_render.py` as frozen at 76a6ae91 (with `lcd_face.py` at da1fdec9; your ee48c0bd changes one comment only), the same dots for the same input except the differences named in 20_design D22 and D24. Your d0a605b7 (12-04 11:46) draws the window ends and a room's stamps as the game does, and nothing else that draws differs from 76a6ae91. The port was checked against it as it stands: your 7,398 cases equal case for case, the 1,145 map cases equal but for the map's extent, and 753 of 780 screens equal, the other 27 designed (20_design D24).
+- Your assets are in `Assets/Resources/Phone/` (§1); they landed with the grid. The code reads the faces, the icons and the strip's bake. A rebake with the same names, formats and GUIDs needs no code; a `PhoneIcons` atlas of another size also needs `FrontRoomsPhoneAssets`' `IconsW` and `IconsH`. `Phone.json`'s numbers are carried in the code as constants, so a change there needs the code too.
+- The strip's `NO SVC` is baked from its table row: a change to that row needs a rebake.
+- Your answers of 12-04 06:12 are in this port: N14 (on touch, six keys under the map, one to each 24-dot column), O4.1 (the docked outline 102 wide), N40 (a Latin run wider than a CJK line breaks as a Latin word) and N21 (§2). N30's hints beside the phone wait on 教程设计 (§6).
+- Your answer of 12-04 09:32 (VL523) is in this port (20_design D24): a room's row gives way to what stands on a cell (your §7.4), and the toast covers the note or document USE acted on, over whole lines and whole items (your §6.3, §6.6). A room's stamps draw in the palette's order, door, key, note, ?: the records keep them as bits. You signed that order, and the ink winning where a window meets another edge (D22's Q2), at 12-04 11:46 (VL524). One order still differs: the game takes the rooms with stamps by room id, south to north, then west to east; your reference takes them in the order of their first stamp. Where two rooms' rows overlap, that can change which is on top, and at times where a row stands (20_design D24).
+- `FrontRoomsPhone.ScreenDark` is your looks A and B's switch: `RoomDark` under PHONE SCREEN AUTO (关卡设计 sets it, above), one look under LIGHT or DARK.
 
 **设置菜单与画质预设 (your names from `research/interaction/settings/IA.md` §8.3, kept):**
 
 - **Values.**
-  - Your `FrontRoomsSettings` owns the values and `PlayerPrefs`. Push them into the phone at load and on every change with one call: `FrontRoomsPhoneSettings.Set(int textPercent, int sizePercent, bool reduceEffects, bool steadyWarning, bool holdToRaise, bool mapArrow)`. `steadyWarning` is your `PhoneSteadyWarning`.
-  - The phone reads only `FrontRoomsPhoneSettings.TextPercent` (100–200), `SizePercent` (80–130), `ReduceEffects`, `SteadyWarning`, `HoldToRaise` and `MapArrow`. The defaults are 100, 100, off, off, off, off.
-  - `reduceEffects` alone turns `EffectsOff` on (scanlines, glare). The game's REDUCE FLASHING stills motion (`MotionOff`) and steadies the warning (`WarningSteady`), as before.
-  - PHONE MAP ARROW draws the facing arrow at the centre of the room the player is in: the phone knows the room, never the spot (97).
-  - 100 % text is the XAG 101 body height measured on the player's screen (`Screen.dpi` ÷ the UIKit scale on iPhone and iPad, 18 px at 1080 on desktop), independent of PHONE SIZE. PHONE TEXT SIZE does not zoom the map: its cells stay at the 100 % size times the map's own zoom (IA §8.2).
-- **PHONE SIZE's end.**
-  - `FrontRoomsPhoneView.LargestSizePercent` is the largest PHONE SIZE step (80, 90, 100, 115, 130) that still makes the phone taller on this screen at the current text size. `LargestSizePercentFor(textPercent)` gives it for any text size.
-  - End the slider there and keep the stored value. The view caps the phone either way.
-  - At large text, where the 19 columns already set the phone's height, no step may grow it. `LargestSizePercent` is then 80: grey the row there, or say it is set by PHONE TEXT SIZE.
-  - It works on the title screen.
-- **Words.** Everything the phone draws goes through `FrontRoomsLanguage.T` by its English key, room words included.
-  - The map's KEY stamp uses the row `KEY (door key)` (your rule of 12-03); English shows `KEY`. The plain `KEY` row stays the key map's keyboard key.
-  - Rows missing from the tables at landing (they show in English until added): `UNTITLED`, `NO DOCUMENTS`, `NO NOTES` and `{0} NEW` (through `F`). The preview's words are the run's own plan rows, which the tables have.
-  - The soft keys share the width equally. Where a translated word would be cut, they take widths in proportion to their words.
+  - Your `FrontRoomsSettings` owns the values and `PlayerPrefs`. Push them into the phone at load and on every change with one call: `FrontRoomsPhoneSettings.Set(int textPercent, int sizePercent, bool reduceEffects, bool steadyWarning, bool holdToRaise, bool mapArrow)`. `steadyWarning` is your `PhoneSteadyWarning`. PHONE SCREEN is a call of its own, at load and on change: `FrontRoomsPhoneSettings.SetScreen(FrontRoomsPhoneScreenLook look)` (`Auto`, `Light` or `Dark`). `ResetToDefaults()` resets both.
+  - The phone reads `FrontRoomsPhoneSettings.TextPercent` (100–200), `ReduceEffects`, `SteadyWarning`, `HoldToRaise`, `MapArrow` and `Screen`. `SizePercent` (80–130) is kept so a stored value does no harm, but nothing reads it: PHONE SIZE is gone (below). The defaults are 100, 100, off, off, off, off and `Auto`.
+  - `reduceEffects` alone turns `EffectsOff` on (游戏视觉's glare off, the A/B swap a 0.4 s crossfade). It and the game's REDUCE FLASHING each still the docked charging bar (`MotionOff`) and steady the warning (`WarningSteady`: `steadyWarning`, `reduceEffects` or REDUCE FLASHING).
+  - PHONE SCREEN resolves to `FrontRoomsPhone.ScreenDark` (DARK, or AUTO while the room is dark; LIGHT never): the dots, 游戏视觉's panel and cradle, the placeholder and the preview all follow it. 游戏视觉's body reads it already. Do not gate the row on `FrontRoomsPhoneView.LooksAB`: that is true only while a run's layer has its material, so it is false on the title screen and between runs. Look B draws from this landing on.
+  - PHONE MAP ARROW draws the facing arrow first in the row of the room the player is in, in eight directions: the phone knows the room, never the spot (97). The row stands on the room's centre, or moves inside the room where it would cover a mark or a plan glyph (20_design D24).
+  - 100 % text is the XAG 101 body height measured on the player's screen (`Screen.dpi` ÷ the UIKit scale on iPhone and iPad, 18 px at 1080 on desktop), as 9 dots. PHONE TEXT SIZE scales the dot, never the grid: the whole glass grows, the map with it, but the map shows the same cells, since its zoom is 5, 8 or 12 dots a cell (IA §8.2). The dot stops at the fit (§2, `ScreenRect`): on every iPhone held sideways it is there at 100 %, under XAG 101 (20_design D21).
+- **PHONE TEXT SIZE's steps.**
+  - `FrontRoomsPhoneView.TextSteps()` gives the steps of 100, 125, 150, 175 and 200 that draw differently on this screen in the current language: a step counts when its dot is at least 2 % larger than the last step that counted. End the slider at its last value and keep the stored value; the view caps the dot either way.
+  - Where it gives one step, grey the row with your note: every iPhone, an iPad mini. An iPad 10th gen gets 100, 125 and 150; a 1080p desktop all five. A CJK language on a smaller desktop gets fewer, as its dot starts at 2 px wherever the glass fits at that size (§2): 100, 150, 175 and 200 at 1366 × 768; 100, 175 and 200 at 720p.
+  - It is static and works on the title screen. Each call makes a new array: ask it when the page opens, the screen changes or the language changes, not every frame.
+  - `FrontRoomsPhoneView.DoubleTypeStep` is 0: no double type until 系统设计 answers D21 (A77).
+- **PHONE SIZE is gone** with the grid (your IA §8.7): build no row. `LargestSizePercent` and `LargestSizePercentFor(textPercent)` stay for old bindings and return 80, the first stop, so a row still bound to them greys.
+- **Words.** Everything the phone draws goes through `FrontRoomsLanguage.T` by its English key, room words included, each call with the key as a literal, so your checker sees it. The one exception is the strip's printed `NO SVC`: 信息设计's bake takes it from the `NO SVC` row and the code never asks for it. List it in `Tools/localization/passed_keys.txt`, or the checker counts it unused.
+  - The map's stamps are icons with no words. The phone no longer draws the rows `DOOR`, `KEY (door key)` or `NOTE`; they are unused now, yours to keep or drop. The plain `KEY` row stays the key map's keyboard key.
+  - Every word the phone draws has its row in the nine tables. `{0} NEW` goes through `T`, then takes the count. The preview's words are the run's own plan rows, which the tables have.
+  - The soft keys show an icon and a word on every key at equal widths when every word fits its share. Otherwise each key takes its content plus an equal share of what is left; failing that, the words alone, the same way; failing that, the icons alone. They show no key hints and no unread dot.
 - **Rows and names.**
   - `FrontRoomsPhone.Exists` is true in every build that has the phone; hide your rows when it is false.
   - The raise input's names for RAISE PHONE's words:
@@ -235,11 +255,13 @@ The dock event is `DockedAt`, not `Docked` as this file first said. C# does not 
 - **Preview: `FrontRoomsPhoneView.Preview(RectTransform parent, Rect rect)`.**
   - It draws the raised phone at the current settings on a fixed sample: a stored plan on the Map with the facing arrow, and two of the run's own sheets (EVACUATION PLAN · LEVEL 0 at STAIR A, · LEVEL B1 at the LANDING) with their item-4 notes in Notes and Documents. It redraws on a language change.
   - Nothing of the run is read or changed: no drain, noise, input, sound or Relay.
-  - `rect`, in `parent`'s local space, stands for the player's whole screen. The screen is scaled into it and the phone stands at its bottom centre, so it keeps its in-game share and PHONE SIZE shows. With the whole screen as `rect`, the phone sits exactly where the game draws it.
+  - `rect`, in `parent`'s local space, stands for the player's whole screen. The screen is scaled into it and the phone stands at its bottom centre, so it keeps its in-game share and PHONE TEXT SIZE shows. With the whole screen as `rect`, the phone sits exactly where the game draws it.
   - Nothing opaque is drawn behind it.
+  - Its glass is always lit and alive, in `ScreenDark`'s look, with 6 bars and today's date on its strip. It has its own `FrontRooms/PhoneDots` material, so the held phone's state never shows in it.
+  - Do not put it under a stencil `Mask`: uGUI copies the material once, so later changes of look or strip would not show. `RectMask2D` is fine.
   - The three screens take turns every 2.6 s; with reduced motion only the Map shows.
-  - A second call replaces the first. `Preview(null, default)` removes it.
-  - `Preview(parent, rect, FrontRoomsPhonePage screen)` holds one screen: Notes (the B1 sheet's long note reflows) for PHONE TEXT SIZE, the Map for the other rows.
+  - A second call replaces the first. `Preview(null, default)` removes it and frees its textures and material at once.
+  - `Preview(parent, rect, FrontRoomsPhonePage screen)` holds one screen: Notes for PHONE TEXT SIZE (the words grow with the glass; the layout never reflows), the Map for the other rows.
 - **HOLD.** Your proposals are taken:
   - Release lowers at once, also mid-raise.
   - Release never closes the open reader: BACK does, then the phone follows the input.
@@ -257,10 +279,11 @@ The dock event is `DockedAt`, not `Docked` as this file first said. C# does not 
 | `RECHARGE` | the last 5 raised seconds |
 | Start charge | 43.75 %: 105 s, 3.5 segments (A75, 关卡设计 12-03) |
 | Dock | 0→75 % in 18 s, then 75→100 % in 60 s |
-| Docked screen | steps every 0.3 s |
+| Docked screen | the charging bar rises in 4 steps of 0.4 s |
 | Raise / lower | raise 0.35 s; lowering is instant |
 | Walk-away grab | 2.7 m (USE reach 2.4 m + .3) |
 | Phone events | wait 20 s |
+| Screen | 144 × 192 dots, 3 : 4 (288 × 384 half-dots on a CJK screen); map zoom 5, 8 or 12 dots a cell |
 
 Drain happens only while raised, never while paused, in a close-up or with the reader open. Charging stops with the world too.
 
@@ -280,13 +303,14 @@ Drain happens only while raised, never while paused, in a close-up or with the r
   - the wheel zooms the map or steps a list;
   - E opens or places;
   - E, S or a right click goes back from the reader; so does Esc while 关卡设计's reading pause holds the world;
-  - holding the right mouse button gives a pointer on the phone.
-- **The phone's own keys yield to the player's bindings.** 1 2 3, Q, [ ] and the pad's Y, X and d-pad left and right are free on the key map. A key the player binds to the walk, END RUN, USE or BACK stays that binding's, and the phone's action moves to the key the binding left (USE on X: X places, A cycles the stamps). The soft keys' hints and the reader's BACK hint follow.
+  - holding the right mouse button gives a pointer on the phone: an arrow drawn in the dots, its tip on the dot under the mouse, kept off the strip (rows 14–191).
+- **The phone's own keys yield to the player's bindings.** 1 2 3, Q, [ ] and the pad's Y, X and d-pad left and right are free on the key map. A key the player binds to the walk, END RUN, USE or BACK stays that binding's, and the phone's action moves to the key the binding left (USE on X: X places, A cycles the stamps). The glass shows no key names (20_design D22). Hints beside the phone on desktop and pad (信息设计's N30) come once 教程设计 decides when they show; 交互设计 places them. None on touch.
 - **Pad:** Y for the next screen, the d-pad, A to open or place, B for back (Start too in the reader while the host holds the world), X to stamp.
 - **Touch:**
-  - touch the phone itself; fingers that start on the phone belong to it;
+  - touch the phone's glass: a finger that starts on the glass or within 8 pt of it belongs to the phone, and acts on the glass's nearest dot when it lands in the margin or slides off. On the glass itself (`FrontRoomsPhoneView.TouchesGlass`) the phone comes before the PHONE button and BACK (PHONE's hit circle reaches into the glass on an iPhone SE at 140 % CONTROLS SIZE); in the margin (`TouchesPhone`) those buttons come first. The 3D shell round the glass is not the phone's: a finger there walks, looks or presses the button under it;
+  - the targets are the drawn layout's: a soft key takes the bottom rows across its width; under the map the four stamps and zoom − and + stand one to each 24-dot column of the glass, and each key takes its whole column, every row from the map's name line to the soft keys (信息设计's N14: 39.8 pt wide on an iPhone SE); the floor switcher's targets run up to the glass's top; list rows run x 0–140;
   - BACK takes USE's place when the phone offers it.
   - The resting finger of a pinch is not a tap; a tap in the look zone does not use the world while the phone locks it.
-  - With a keyboard or pad in hand on an iPhone or iPad, a finger on the raised phone keeps that mode (a HOLD phone stays up).
+  - With a keyboard or pad in hand on an iPhone or iPad, a finger on the raised phone keeps that mode (a HOLD phone stays up). On the shell off the look side it does nothing; on the look side it looks.
 
 Details: `20_design.md` §1.

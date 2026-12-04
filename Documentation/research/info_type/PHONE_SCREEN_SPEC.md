@@ -9,10 +9,89 @@
 - *设置菜单与画质预设 owns PHONE TEXT SIZE and REDUCE SCREEN EFFECTS.*
 - *教程设计 owns the LOW BATTERY and RECHARGE beats.*
 
-*Reference renderer: `W/info_type/phone/lcd_render.py`, with the dot face `lcd_face.py` and the sheets `look_sheet.py` and `state_sheet.py`. Every picture in VL513–VL515 is its output. Nothing here has been seen in Unity yet.*
+*Reference renderer: `W/info_type/phone/lcd_render.py`, with the dot face `lcd_face.py`, the sheets `look_sheet.py`, `state_sheet.py`, `type_sheet.py`, `lang_sheet.py`, `double_sheet.py`, `faces_sheet.py`, `touch_palette_sheet.py`, `docked_runs_sheet.py`, `strip_filter_sheet.py` and `marks_toast_sheet.py`, and the asset bake `bake_assets.py` (§10). Every picture in VL513–VL523 is its output. Nothing here has been seen in Unity yet.*
 
 ## 0. Decisions (newest first)
 
+- **2026-12-04 15:23, this line, on its own 14:59 finding: the trail walks the rooms' own cells (§7.2, §7.3, VL525 PENDING).**
+  - **The fault.** Legs ran along each room's centre lines, and in a room that is not a rectangle those lines cross walls and other rooms. On 交互设计's T hall, hall → K2 ran through K's top row.
+    - The game's rooms are its zones, and its record keeps only the cells stepped on (`TrackRooms`), so few rooms are rectangles.
+    - `trail_floors.py` models this: BSP rooms with doors under the zones, one site an 8-cell chunk, as `FrontRoomsMap.Zone`. It is a model, not dumps from the game.
+    - On 400 of its walks, 2,219 of 3,200 legs (69 %) left their room or crossed a wall.
+  - **Doors chosen one pair at a time were not enough.** A room's recorded cells come in pieces.
+    - Legs through each room's own cells, with `door_between`'s doors, still failed in 553 legs: the least door out was often in another piece than the door in.
+    - Taking each door out nearest the door in left 259.
+  - **The rule (§7.3).** One walk through each run of rooms, cell to cell through each room's own cells, the fewest cells, then turns. A clean rectangle keeps its centre lines between the doors the walk takes.
+    - Now 0 of the 3,200 legs leave their room or cross a wall.
+    - 47 of 400 runs start from another cell than the first room's centre cell, and no run fell back.
+  - **(B) narrows.** The walk picks the trail's doors: 1,052 of 3,200 differ from the least (y, x, side). `door_between` keeps (B)'s rule for a run that cannot be walked. 交互设计 ports the walk (§11).
+  - **Unchanged, dot for dot:** the sample floor (every room a clean rectangle, one door a pair) and the 240 single-type cases. door_between's 26,254 random pairs are unchanged too.
+  - **Open sides** now exist in the reference (`'O'`, the port's `EdgeKind.Open`): they draw nothing and count as doors (§7.2).
+- **2026-12-04 14:59, this line, on 交互设计's (B) (14:46): the trail's door between two rooms is the least by (y, x, side) (§7.3).**
+  - **Why.** The reference took the first door or arch in its edge table, and that table's order is only the order the floor was built in. The game's record holds no edge order (a hall's cells arrive breadth-first), so the port takes the least: the cell on the leaving room's side, south to north, then west to east, then side E, N, W, S. The two agreed only on floors built row by row from the south-west. 交互设计 counted 285 differing runs on a T hall built bar first, and 2,155 of their checker's 9,000 cases. Now the reference takes the least too, as the ink did in D22's Q2 (§0, 11:42).
+  - **Checked** (`door_check.py`, scratch): 3,000 random floors, L, T and split rooms included, each built two ways (cells in order, doors after `finish`; cells shuffled, doors before it). That gives 26,254 pairs of touching rooms, 2,966 of them joined by two or more doors or arches. The new rule gives the same door both ways in every pair, and that door equals the port's `DoorBetween`/`EdgeBefore`/`CompareCells` transcribed. The old rule differed in 3,861 pairs. The T hall's door into K is now the stem's, (6.0, 3.5), whichever arm is listed first. The 240 single-type cases are unchanged (the sample floor's rooms meet by one door each).
+  - **Found on the way, open (§11).** In a room that is not a rectangle, a leg along the room's centre lines can leave the room. On the T hall, hall → K2 runs through K's top row; with the stem to the north, hall → K cuts through K's corner. Neither rule of door prevents it. The game's rooms are its zones (each cell's nearest site), so few of them are rectangles. §7.3's legs stay as they are until a fix lands here.
+- **2026-12-04 14:44, this line, on Red's C (A77) and 交互设计's two asks (14:35): the soft hyphens live in a phone-only list (§3.4).**
+  - **Red's pick.** Red answered 系统设计's "这三项都按推荐吗？（A74 选 A，A76 暗两成，A77 选 C）" with "全部按推荐" (14:05, a plain user turn in 系统设计's chat, transcript 2089a5a4, checked here). So an iPhone past the fit draws double type, and an iPhone's default stays the grid's size (C, not C′).
+  - **Where the marks live.** Marks in the tables would show as a hyphen in the close-up's TEXT panel and as `?` on the terminal (叙事设计's finding, 14:34). So they live in `Assets/Resources/Phone/PhoneHyphens.txt`, in this package's folder:
+    - 交互设计 lands it with the double type;
+    - 叙事设计 owns its words (97 §3.5);
+    - the reference applies the same list before `split_long`.
+  - **Checked** against every string the phone shows, in ten languages: no forced break and no piece under two letters. VL518 is unchanged pixel for pixel.
+  - **`Phone.json` takes no double metrics.** The port carries the `t = 2` constants from the reference, and the C# reads no layout from `Phone.json`.
+- **2026-12-04 13:17, this line, on 交互设计's 13:13: the rooms with stamps in the game's order too (§7.4).** Their checker found the reference and the port alike in every case but one kind: the order of the rooms that have stamps. The game takes those rooms by room id, south to north, then west to east, where a room's id is its south-west-most cell. The reference took them in the order of each room's first stamp. The order shows wherever two rooms' rows meet: the later row draws on top, and a row that took in its room's marks changes what the rows after it give way to. Now the reference sorts them as the game does.
+  - Over 1,101 cases of two neighbouring rooms with two stamps each (zoom 5, 8 and 12, with and without a tried lock), the reference now draws both orders of stamping alike, and draws what d0a605b7 drew when given the game's order. Given the order as placed, d0a605b7 differed in 226 of them. The 240 single-type cases and VL523's counts do not change: their stamps lie in one room.
+  - My 09:32 note to 交互设计 said "the order of rooms does not matter". That holds only where no two rows meet.
+- **2026-12-04 11:42, this line, on 交互设计's port of VL523 (their 11:28): the reference takes the game's order where it kept its own.** Their port draws every case as the reference does except in two places, where the reference followed an order the game does not keep. Both are now the game's (VL524).
+  - **Where a window meets another edge, the ink wins (§7.2; D22's Q2, signed).** Every window's clear row goes down first and every edge's ink after it. So a wall or a door's stub beside a window closes the window's end, and no window cuts a notch into a wall line, whatever order the floor was built in. A plan draws a window the same way, set between solid jambs. Drawn edge by edge, the reference's result hung on the order the rooms were built in. On the sample floor at zoom 8, three window ends each took the second dot of the wall or door stub beside them, so one of the main entrance's two jambs was a dot short.
+  - **A room's stamps stand in the palette's order: door, key, note, ? (§7.4).** The game keeps a room's stamps as bits, one of a kind. The reference took them in the order placed. Now a row reads in the palette's order however the player stamped it, so each stamp keeps its place in every room.
+  - **VL523 counted again in that order (VL524).** The locks that lose dots fall from 1,625 to 128 (106, 18 and 4 at zoom 5, 8 and 12), none of them in the row's own room. The plan's glyphs covered fall from 856 to 179. Rows move in 1,849 cases, 81 % of them by a cell or less.
+    - These counts equal 交互设计's port case for case.
+    - Of the 22 at zoom 8 and 12, 18 sit beside a room of one or two cells; the other 4 lie under a row of two stamps in a larger room.
+    - The 08:30 map hid 5 of the lock's 33 dots in VL523's office case, not 3.
+    - The rule stands.
+- **2026-12-04 09:30, this line, on 交互设计's two choices (their 08:36): a cell's mark under a room's row, and the Notes toast.**
+  - **A room's row gives way to what stands on a cell (§7.4, VL523).** A room's row may stand anywhere in its room, but a tried lock, a seen exit or stair door and the plan's own glyphs only on their cell. So where the row on the room's centre would touch one, the row moves and the mark stays. Moving the mark instead, off the row or into its room's row, hides none but takes 1,646 of 7,398 locks off their cell, 1,158 or 1,453 of them past its edge.
+  - Over every cell within 2 cells of a room on two floors (7,398 cases: 0, 1 or 2 stamps, zoom 5, 8 and 12), the locks that lose dots fall from 1,623 (21.9 %) to 126 (1.7 %), none of them in the row's own room. 106 of the 126 are at zoom 5, where a cell is 5 dots and a 7-dot glyph seldom clears its neighbour; of the 20 at zoom 8 and 12, all but one sit beside a room of one or two cells. The plan's glyphs covered fall from 856 to 163, and 84 % of the moves are a cell or less. (Counted with the stamps in the order placed. The palette's order, as the game keeps them, is counted in the 11:42 entry above.)
+  - **The toast covers the note USE acted on (§6.3, §6.6, VL523),** as in Documents, and grows over whole lines and whole notes. Their rule (the middle band, grown over the note once it reaches the note's text rows) leaves a note as a head or a tail in 34 of 54 cases (every note in ten languages, single and double type, and none acted on) and misses the note acted on in 13 of 34; this one in none.
+  - **The same growth mends Documents (§6.6).** A band taller than the item acted on cut the heading or the next item in 8 of 62 cases: the two-line bands of de and ru over the first document, and ru, ja and ko in double type. None now.
+  - **A tried lock stands on the cell in front of its door, on the side it was tried from (§7.4),** as the game records it (`PhoneLockCell`), not at the door's edge. The reference's sample floor follows.
+  - Checked: single type 240 cases, 60 differing, all of them maps and only where the sample's lock moved to its cell; no row moved in them. Notes, Documents, the reader and the docked screen are unchanged dot for dot. `lcd_render.py` is ee48c0bd (SHA-1) and `lcd_face.py` is unchanged. The bake reads none of the changed code, so the package stands.
+- **2026-12-04 06:30, this line, on 游戏视觉's correction (their 05:48): the strip as the held phone's shader samples it.**
+  - **The strip takes a 4 × 4 box, not one tex2D (§10.2, VL522).** The strip is composed at 12 px a dot and drawn at P 1.33 to 5.34. One tex2D blends a mip finer and a mip coarser than the pixel, each read bilinearly, so its read reaches past the pixel: at 720p and 1080p the lit segments keep 0.84 and 0.90 of their ink, and the date reads soft. Sixteen taps over the pixel, at the mip whose texels are a quarter of it, keep 0.988 or more, within 15 levels over a dot of the exact coverage at every P a player meets (worded 09:43 on 游戏视觉's review; it said "two mips coarser than the screen").
+  - This line answered at 23:43 that trilinear was enough. That answer rested on a mean (0.03) and is withdrawn; 游戏视觉's per-pixel measure showed it.
+  - **The strip texture is read as stored (§10.1).** RG16, linear, mips by `Apply(true)`, trilinear, clamp. PhoneStrip.json's note now says so.
+  - **The reference's strip layout no longer moves with P (§10.1).** `strip_layers` measures the legend at 48 px a dot, the bake's size, so the date and the legend sit where the game puts them at every P. Before, the date moved by up to 0.13 dot in de, es and ru. The bake's check falls from 0.0317 to 0.0230.
+  - Checked: dots, runs and modes unchanged in all 240 single-type cases, and the renders differ in the strip's rows only. The bake is byte-identical but for PhoneStrip.json's note. The package is regenerated; the dry run passed at 06:29.
+- **2026-12-04 06:09, this line, on 交互设计's review (their 05:44): the touch palette, the docked bars, long Latin runs in CJK text, a CJK dot floor on desktop, the strip's wording and the key hints.**
+  - **N14, the palette on touch (§6.2, VL520).** The four stamps and zoom − + take one 24-dot column each, every box centred in its column. A key is 39.8 pt wide on an iPhone SE and 42.7 on a 16 Pro, where the 13-dot pitch gave 21.6. Desktop and pad keep the 13-dot pitch. This is 交互设计's option A.
+  - **O4.1, the docked bars (§6.7, VL521).** The bars sit at x 23 + 12k, as 交互设计 proposed, and the outline grows a dot each side (102 × 30), so every bar keeps 2 clear dots to it, as between bars, instead of their proposal's 1.
+  - **N40, long Latin runs (§5.3, VL521).** A run wider than a line breaks as a Latin word does, filling its line only where no word is forced apart that a new line keeps whole.
+  - **N21, CJK on desktop (§3.2).** P is at least min(2, the fit), as 交互设计 proposed.
+  - **N59, the strip (§10.1).** The wording changes, not the bake: the bake's own check measured 0.0317 too, and §10.1 had rounded it to 0.03.
+  - **N30, key hints (§11).** Yes on desktop and with a pad, off the glass; 教程设计 decides when.
+  - **Q1, Q4, Q5** (seen exits, stair doors and tried locks back at their own places): this line agrees (§7.4).
+  - Checked: single type 240 cases, 40 differing, all of them the touch map (20) or the docked screen (20); double type differs only on the docked screen; 560 map canvases with 0 faults. The package is regenerated for Phone.json's dot note (N21); the dry run passed at 06:07.
+
+- **2026-12-04 04:41, this line, on 交互设计's ask (04:20): the faces hold every character the phone can show (§5.5, VL519).** The phone files the terminals' OFFICE MEMOs as documents, but the faces were baked from the language tables alone, so the grid port drew what they lacked as `?` (`收件: 全体?户`).
+  - The bake now takes its character set from three sources: the tables, the memo sets, and the drill's day and month names the terminal puts in them.
+  - Added: ja 58, ko 25, zh-Hans 55 and zh-Hant 60 glyphs, among them 星期二's 星 and 二 (the drill is always a Tuesday). VISITOR gains U+00A0 (`Treppe A` drew `Treppe?A` in five languages) and a § as a guard.
+  - The package is regenerated: 11 of 34 files change; names, formats and GUIDs do not. The dry run passed at 04:39.
+
+- **2026-12-04 00:5x, this line: double type is specified and checked (§3.4, VL518).** It is 交互设计's option C for PHONE TEXT SIZE on an iPhone (`briefs/system.md` 00:16). Between A, B and C, 系统设计 or Red decides.
+  - This line recommends C, as 交互设计 and 设置菜单 do. If Red wants XAG 101's default size on an iPhone, C′ (double type from the first launch) meets it (§9).
+  - Nothing is cut in ten languages. 15 long words in the sample texts break at soft hyphens (§3.4).
+  - Single type is unchanged: 240 screens compared dot for dot before and after.
+
+- **2026-12-03 23:40, 游戏视觉: 144 × 192 taken, and §10.2's split with one change of place.** Their `FrontRooms/PhoneDots` shades the dots at native resolution on 交互设计's RawImage; their 3D panel draws the field, the backlight and the dead panel. They withdrew 120 × 160, the yellow-green ink and the multiply composite.
+  - Their Q2 changed §2.1: B's off-dots sit 6 % of the way to the dot colour, (12, 29, 26), since field × 1.06 is under one level.
+- **2026-12-03 23:43, this line: the assets are packaged** (`W/apply/phone_screen_assets.sh`, §10.3); proposed by inbox that 交互设计 lands them with the dot pipeline.
+- **2026-12-03 23:4x, 叙事设计's 97 §3.3 words (signed 23:16, in the tables 23:23):** the Documents heading's `{0} NEW`, the empty lists and `UNTITLED` (§6.3, §6.4). es NO SVC is now `SIN SEÑAL` and fits one line; fr `HORS RÉSEAU` stacks (§4.1). The look draws no OPEN (answered to 设置菜单).
+- **2026-12-03 23:01–23:12, 关卡设计 and 交互设计: the room's darkness is in main** as `FrontRoomsPhone.RoomDark` (§2.2).
+- **2026-12-03 23:1x, this line: one fixed grid, 144 × 192 dots, on every platform** (§3). PHONE TEXT SIZE scales the dot, never the grid.
+  - It matches 游戏视觉's 3D panel (42 × 56 mm active area): a dot is 0.2917 mm. Their first proposal was 120 × 160; this line answered with 144 × 192 (§3.1 says why).
+  - Proposed to 游戏视觉 at 23:00 with the split of work in §10.2; taken 23:40 (above).
+- **2026-12-03 23:00, this line, to 关卡设计:** a room-dark flag sent with `EnterRoom`, judged by lamp modes only (§2.2). Sent from 23:01 (above).
 - **2026-12-03, Red, in this line's chat:** "可以黑色模式是在断电/游戏内光源不够的情况下的显示状态，因此所有黑色底的本质上需要有一套不是黑色底的作为ab组合".
   - The screen has two looks. **A** (PH-A, dark dots on blue-green) shows in a lit room. **B** (PH-B, lit dots on black) shows when the room's lamps are off.
   - Every screen and state exists in both looks (VL514, VL515). B's trigger is §2.2.
@@ -47,7 +126,7 @@
 | | Field | Dots | Contrast | Off-dot tint (inside the matrix) |
 |---|---|---|---|---|
 | **A** (PH-A) | `#7ECEBE` (126, 206, 190), the EL glow | `#0B2428` (11, 36, 40) | 8.83 : 1 | field −5 % |
-| **B** (PH-B) | `#06100F` (6, 16, 15) | lit `#70E2CA` (112, 226, 202) | 12.3 : 1 | field +6 % |
+| **B** (PH-B) | `#06100F` (6, 16, 15) | lit `#70E2CA` (112, 226, 202) | 12.3 : 1 | 6 % toward the dots, (12, 29, 26); text 11.1 : 1 against it |
 
 - **Inverse parts** swap the two colours. These are the title bar, the selected row, the warn bar, the active soft key, the current room and stamp tiles.
 - **Unlit strip segments** are ghosted at 7.5 % of the dot colour over the field, in both looks.
@@ -64,6 +143,9 @@
 - **B shows when the current room is dark by its lamps' modes.** That means one of two things:
   - every lamp cell of the room, as `EnterRoom` reports it, has `FrontRoomsMapWorld.LampModeOf` = `Dead` or `Off`;
   - or the room has no lamp at all.
+- **Who computes it:** 关卡设计's `FrontRoomsMapWorld.PhoneRoomDark(cells)`, sent as `FrontRoomsPhoneLink.SetRoomDark` at every room entry, at a dock and an undock, and within a second of a mode change (landed 23:01); the view reads `FrontRoomsPhone.RoomDark` (交互设计, 23:12). 游戏视觉's body turns it into the A/B mix with the swap rules below.
+- **Pools** are reserved cells today, so a pool room reads A. When pools join runs, a pool room is judged by the pool family's own lamps like any room: B when they are `Dead` or `Off` or it has none, A when one works. The reservation's `Off` never decides it.
+  - Agreed by 关卡设计 (23:50). They build it when the pools land: no run makes a pool yet (`FrontRoomsPoolPlan.Plan` has no caller, so pools exist only in scene 4). Until then the rule waits in their state file beside card 7.
 - **Reserved cells do not count.** These are the start area and X, for which `LampModeOf` reports `Off`. A room made only of reserved cells stays in A.
 - **`Dim` counts as lit (A) for now.** If the A panel glares in Dim rooms in the combined test, Dim joins Dead and Off.
 - **Rule 11: modes, never levels.**
@@ -82,54 +164,95 @@
   - At most one swap per second. A second change waits, so it can never become a flash pattern (WCAG 2.3.1 allows at most three a second).
   - A raise (wake) starts in the current room's look from its first frame.
   - REDUCE SCREEN EFFECTS: a 0.4 s crossfade instead of the instant inversion.
-- **Proposal for 设置菜单 (not decided):** a setting PHONE SCREEN: AUTO (default) / ALWAYS A / ALWAYS B.
-  - Light-on-dark text blurs for players with astigmatism.
-  - A bright panel can hurt photophobic players.
+- **PHONE SCREEN (taken by 设置菜单 12-04 00:27, IA §8.2):** AUTO (default) · LIGHT · DARK. LIGHT keeps A and DARK keeps B in every room, the docked screen too. The row shows once look B draws.
+  - Why (设置菜单's sources, IA §8.2): XAG 102 asks for a high-contrast mode, light, dark or both, and both looks pass 7 : 1. NN/g finds light reads better for most people and dark faster for some with cloudy eye media, so people should be able to switch.
+  - The astigmatism reason this line first gave was not verified, so it is dropped.
 
 ## 3. The dot grid
 
-### 3.1 Dot size
+### 3.1 One grid: 144 × 192 dots
+
+- **The screen is 144 dots wide and 192 tall (3 : 4) everywhere:** desktop, iPhone, iPad, and the docked world screen.
+- **On 游戏视觉's panel** (42 × 56 mm active area) a dot is 0.2917 mm, about a Game Boy's dot.
+- **Why 144 × 192:**
+  - at 1080p and 100 % a dot is 2 px, so the body is XAG's 18 px exactly and the glass is 288 × 384 px, about D7's 36 % of the view height;
+  - it holds 10 lines of 22 columns (notes: 20), and the strip keeps NO SVC beside the date;
+  - every screen is laid out once and checked once in ten languages (VL517), with no reflow between sizes;
+  - a real panel has one electrode grid, so the dot count never changes.
+- **Not 120 × 160** (游戏视觉's first proposal): 8 lines, 17–18 columns, and NO SVC never fits. Its only gain is text 20 % larger on an iPhone in landscape.
+- **Not Measure's variable grid** (146 × 194 at 100 %, 122 × 162 from 125 %): two layouts to check in every language, and a dot count no panel has.
+
+### 3.2 Dot size
 
 - **One dot is P screen pixels.** The body is 9 dots: cap height 7 plus descender 2.
-- **P = `BaseTextPixels(view)` × PHONE TEXT SIZE / 100 / 9.** `BaseTextPixels` is 交互设计's:
-  - Desktop: 18 × view height / 1080 (XAG PC), which gives P 2 at 1080p and 100 %.
-  - Handheld: 0.18 in × the device's pixels per inch (XAG mobile). That gives P 9.2 on a 460 ppi iPhone and P 5.28 on a 264 ppi iPad.
+- **Desktop: P = 18 × view height / 1080 × PHONE TEXT SIZE / 100 / 9.** That gives P 2 at 1080p and 100 %, and P 4 at 200 %.
+  - **On a CJK screen P is at least min(2, the fit)**, the fit being the largest P whose glass fits the view. A half-dot is then never under 1 px where the glass fits (N21, 12-04).
+  - Without the floor, a 720 px window gave P 1.33 and half-dots of 0.67 px, and the 16-dot faces turned grey. With it, the phone takes about 53 % of that window's height instead of 36 %: legible type wins over proportion.
+- **Handhelds: P = the smaller of the text size and the fit.**
+  - Text size: 0.18 in × pixels per inch × PHONE TEXT SIZE / 100 / 9 (XAG mobile).
+  - Fit: the largest P whose 144P × 192P glass fits the height the handset may take (Measure's safe area and D7).
+  - iPhone 15 Pro in landscape (1179 px tall, 460 ppi): if the glass may take 85 % of the height, P is about 5.2. The body is then about 47 device px, 0.10 in (2.6 mm), close to iOS body text (17 pt). No 3 : 4 panel of 192 rows can reach 0.18 in on that height, and the text-size setting cannot raise it.
+  - iPad 10th gen in landscape (1640 px tall, 264 ppi): P 5.28 at 100 % (XAG's 0.18 in), with room up to about 135 %.
 - **P may be fractional.** The dot shader computes exact box coverage per pixel, so dots stay even at P 2.5 or 2.67, with no alternating 2/3 px beat.
-- **Dot gap:**
-  - none when the dot is under 3 px;
-  - 1 px when it is under 6 px;
-  - otherwise 0.12 × the dot.
+- **Dot gap** (changed 23:1x):
+  - none when the dot is under 4 px;
+  - 1 px from 4 to 8 px;
+  - above that, 0.12 × the dot.
+  - The first rule put a 1 px gap on a 3 px dot (150 %): a third of every dot went, and the text turned grey (VL516).
 
-### 3.2 Screen size
+### 3.3 Measure
 
-`FrontRoomsPhoneView.Measure` keeps deciding the screen rectangle in pixels: 3 : 4, the D7 height, the safe area, the reader's growth and PHONE SIZE.
+`FrontRoomsPhoneView.Measure` now only decides P (§3.2) and places a glass of 144P × 192P px at the bottom centre, inside the safe area.
 
-- **Converting to dots.** The view takes W = floor(rect width / P) and H = floor(rect height / P) dots, and centres a glass of W·P × H·P px in the rectangle.
-- **Measure's constants in dots:**
+- The reader no longer grows: it has the same 10 lines and scrolls.
+- A separate PHONE SIZE setting would do the same as PHONE TEXT SIZE, so the two become one (§9).
+- **Short screens.** The renderer still knows the rules for screens under 150 dots tall (the map drops its name line, the reader's head scrolls). The fixed grid uses them only in double type (§3.4).
 
-  | Constant | Dots |
-  |---|---|
-  | character | 6 |
-  | line | 14 |
-  | status | 14 |
-  | soft keys | 15 |
-  | margin | 4 |
-  | minimum width (19 characters) | 122 |
+### 3.4 Double type (past the fit; option C, Red's pick 2026-12-04 14:05)
 
-- **Sizes this gives:**
-
-  | Device | Setting | Screen (dots) | P |
-  |---|---|---|---|
-  | 1080p | 100 % | 146 × 194 | 2 |
-  | 1080p | 125 % to 200 % | 122 × 162 (19 columns, 3 : 4) | 2.5 to 4 |
-  | iPhone 15 Pro, landscape | 100 % | about 122 × 102 | 9.2 |
-  | iPad 10th gen, landscape | 100 % | about 122 × 131 | 5.28 |
-
-- **The world screen** (the docked phone on its cradle) is always 146 × 194 dots. PHONE TEXT SIZE does not apply to it.
-- **Short screens (H under 150 dots, handhelds in landscape):**
-  - the map drops its room-name line (the current room is still drawn solid);
-  - the reader's head scrolls with the memo instead of staying pinned.
-- **Minimums:** W at least 122 dots. H gets at least the status, the soft keys and one line (Measure's own floor).
+- **When.** PHONE TEXT SIZE may ask for a bigger dot than the glass allows. On every iPhone held sideways that happens from the first step above 100 %. The dot then stays at the largest the glass allows and the letters double, so the phone never shrinks as text grows. Where single type reaches the asked size (desktop, and an iPad up to its fit), nothing changes.
+- **What doubles:**
+  - every letter: the VISITOR face's 5 × 11 bitmaps drawn 2 × 2 in 12 × 24 cells. The body is 18 dots, 0.20 in on an iPhone 16 Pro;
+  - every icon that stands with words: soft keys, floor triangles, the bullet, the unread dot, the stamps, the zoom keys;
+  - CJK: the same 16-dot faces, set on whole dots (16 × 16) instead of half-dots.
+- **What stays single:** the strip, the map's drawing and its marks, rules and hairlines, the 4-dot margins and the scroll bar.
+- **Metrics:**
+  - the line pitch is 28 dots, 1.56 × the body as in single type;
+  - the soft-key band is 28 dots and a heading 30;
+  - room: 5 lines under the strip, 4 under a heading, 3 with the warn bar too;
+  - columns: 11 in the reader and the toast, 10 in notes and documents (the bullet or the unread dot takes the first), 8–9 CJK characters.
+- **Screens:**
+  - **Map.** The heading and its triangles double. The drawing keeps 100 of its 120 rows. The room's name line gives way, as on the old short screens; the drawing's here mark stays. The stamps sit in 18-dot boxes; on touch the six keys take the 24-dot columns, 6 dots apart (§6.2).
+  - **Notes.** Each wraps at 10 columns, so one note may fill the room; the list scrolls.
+  - **Documents.** The list shows titles only; the place heads the reader. It scrolls line by line and keeps the selected title whole.
+    - The heading keeps the unread count in every language: DOCUMENTS and its words, DOCUMENTS and the dot, then the tab's own word (DOCS, ДОКУМ.) with the words or the dot.
+    - In VL518: en `DOCS 1 NEW`; de `AKTEN 1 NEU`; es, fr, pt-BR and ru the tab's word and the dot; CJK the words.
+  - **Reader.** The head is not pinned; it scrolls with the text. No hanging indent: at 11 columns it left one-word lines. A document's first screen is mostly its head.
+  - **Soft keys.** Latin languages show icons alone; CJK languages show words alone.
+  - **Warn bar and toast.** Every LOW BATTERY and RECHARGE fits one line (11 letters at most). STAND STILL TO READ takes 1–3 lines; ja and ko take two, balanced (§6.6).
+- **Long words.** The view breaks a word only where the word is longer than its line: after a hyphen it has; else at a soft hyphen (U+00AD, drawn as -); else before the last column, adding a hyphen.
+  - **The soft hyphens come from a phone-only list, not from the text.** 交互设计 chose this at 14:35 on 叙事设计's finding; this line agrees (14:44).
+    - `Assets/Resources/Phone/PhoneHyphens.txt`, beside `Phone.json`, holds 叙事设计's signed words: 97 §3.5, 87 words (de 37, ru 18, fr 16, es 9, pt-BR 7), one language a line, `·` = U+00AD.
+    - 交互设计 lands it with the double-type build. 叙事设计 owns the words; this package's apply script writes only its own paths, so it never touches the file.
+  - **Why not in the tables.** The same table rows and OFFICE MEMO sets feed two renderers that do not know U+00AD:
+    - the close-up's TEXT panel (legacy `UI.Text`) draws IBM Plex Mono's and Source Serif 4's hyphen for it, and Bayon's empty box;
+    - the terminal's grid draws `?`.
+    So the tables and the memo sets carry no soft hyphen.
+  - **How the view uses it.** In a token longer than its line, it looks up each run of letters in the screen language's list: an inner apostrophe is part of the run (' and ’ alike), any case matches, and only a whole word counts.
+    - A match takes U+00AD at its marks. Its case, the punctuation around it and a U+00A0 stay as they are.
+    - Then the rule above runs, taking the last mark that fits. A word missing from the list breaks as before.
+  - **The reference does the same** (`lcd_render.mark_word`, in `Canvas.wrap` before `split_long`). It reads main's `PhoneHyphens.txt`, or 97 §3.5's block until that lands (sha1 5399f9c1, the same 15 lines).
+  - **Checked against every string the phone shows** (12-04 14:42, `long_words.py`, `out/phone_long_words_check.txt`).
+    - The scan covers 97 §4.3's documents, the room names, the ForeignNote lines and the screen words, in each language. Each string is wrapped at the width it is shown at: 10 columns in Notes and Documents, 11 in the reader and the toast.
+    - 70 tokens in five languages are longer than their line: de 30, fr 12, ru 11, pt-BR 9, es 8. None in en or CJK.
+    - With the list, no break is forced and no piece is under two letters.
+    - 32 of the list's words never reach a place where they are longer than their line in this scan: plan bodies, which the phone never draws, or words that fit the reader. A mark acts only on a word longer than its line, so they do no harm.
+  - **VL518 now reads the list** (`double_sheet.py`). It renders pixel for pixel as it did with its own sample marks, with the same fit report. Its 15 words break where 叙事设计 signed them.
+- **What reading costs.** The charger card takes about 2 screens in single type. In double type it takes 8–10 screens in Latin languages and 4–6 in CJK.
+- **Checked (VL518, `out/phone_double_type_fit.txt`).** Covered: ten languages; the map, notes, documents, the reader, the warn bar with the toast, the empty lists, NO PLAN STORED and the B3 floor label.
+  - Nothing is cut and no break is forced.
+  - The floor labels clear their triangles, and on touch every key keeps 6 clear dots to the next (§6.2).
+- **Renderer:** `lcd_render.build(..., t=2)`.
 
 ## 4. Layers
 
@@ -145,10 +268,14 @@ The strip takes rows 0–11, with 2 clear rows below it, so the matrix starts at
   - 7-segment MM-DD-YY;
   - digit 5 × 9, advance 7, slant 0.10, stroke 1.15, gap 0.3. The dash is segment g.
   - Centred, or centred between the battery and the legend.
-- **Legend:**
-  - `NO SVC` in Oswald Bold, cap 7 dots, tracking 0.55;
-  - zh `无服务` in Noto Sans SC Bold at 8.84 dots.
-  - When the strip is too narrow, the legend gives way first (122 dots is too narrow).
+- **Legend: printed glass, one per market**, from the language table's `NO SVC`.
+  - Latin and Cyrillic: Oswald Bold, cap 7 dots, tracking 0.55. CJK: Noto Sans SC, TC, JP or KR Bold, ideographs 6.2 dots tall.
+  - The room it has is from the date's end + 5 to the right margin, 42 dots, with the date pushed left if it must be.
+  - **One line** when it fits: en `NO SVC`, de `KEIN NETZ`, es `SIN SEÑAL`, ru `НЕТ СЕТИ`, ja `圏外`, zh `无服务` / `無服務`.
+  - **Set narrower**, down to 85 %, when it is up to 15 % too long: ko `통화권 이탈` (about 98 %).
+  - **Two words stacked** in small capitals (cap 4 dots, baselines 5.4 and 10.9) when it is longer still: fr `HORS / RÉSEAU`, pt-BR `SEM / SERVIÇO`.
+  - A single word that fits none of these is left off.
+  - 叙事设计's short forms (97 §3.3) brought es to one line. A form of at most 42 dots (about 9 Oswald capitals) would do the same for fr and pt-BR; stacked, they read well as they are.
 
 ### 4.2 The matrix
 
@@ -156,11 +283,12 @@ The matrix takes rows 14 to H−1. Each dot has three values: 0 off, 1 on, 2 pat
 
 ### 4.3 CJK (double density)
 
-- CJK glyphs sit on half-dots (P/2). Each is 16 × 16 half-dots, and Latin inside a CJK line uses the same font's half-width glyphs.
-- Fonts:
-  - zh-Hans and zh-Hant: Unifont 17 (SIL OFL 1.1, dual with GPL 2+ and the font exception);
-  - ja: Shinonome 16 (public domain);
-  - ko: neodgm (OFL 1.1).
+- CJK glyphs sit on half-dots (P/2). Each is 16 × 16 half-dots. Latin inside a CJK line uses half-width glyphs (8 × 16 half-dots).
+- Each language has the 16-dot bitmap face of its own period (VL516):
+  - zh-Hans and zh-Hant: Unifont 17, 16 × 16 song style (SIL OFL 1.1, dual with GPL 2+ and the font exception);
+  - ja: Shinonome 16, JIS X 0208 (public domain), the X11 and PC-98 lineage;
+  - ko: Neodgm (OFL 1.1), the DOS Dunggeunmo lineage, with its own half-width Latin.
+  - Anything a face lacks comes from Unifont, so a line never shows a box. Japanese half-width Latin is Unifont's.
 - A glyph's top sits at 2 × (line top) + 6 half-dots.
 - At P 2 a CJK glyph is 16 px tall. That is FrontRoomsLanguage's MetaFloor for dense CJK on desktop.
 
@@ -168,7 +296,10 @@ The matrix takes rows 14 to H−1. Each dot has three values: 0 off, 1 on, 2 pat
 
 ### 5.1 The VISITOR face (`lcd_face.py`)
 
-- 226 glyphs, Latin and Cyrillic, taken from the terminal's C20 hand.
+- 234 glyphs, Latin and Cyrillic, taken from the terminal's C20 hand. With `\ { } ° × •` (23:3x) every character of the six Latin and Cyrillic tables has one; `×` is 3 × 3, smaller than `x`.
+- **Added 12-04 (§5.5):**
+  - U+00A0, the no-break space the memos set in `Treppe A`: blank, as the space.
+  - **§**, a guard (no shown text sets it yet). It stays in the 5 × 7 box, as a 1990s LCD sets it: two open s-curves round a loop, four bars. S has three bars and 8 has closed sides.
 - **Cell:** advance 6, with ink in columns 0–4 and column 5 clear. The cell has 12 rows:
 
   | Rows | Content |
@@ -196,12 +327,30 @@ The matrix takes rows 14 to H−1. Each dot has three values: 0 off, 1 on, 2 pat
 - **Body text** wraps by words. A `·` separator never starts a line: it stays at the end of the line before, or is dropped when it would overflow.
 - **Titles and places** (`R.M., Facilities · Remodeling`, `LEVEL 0 · COPY ROOM`) break between their `·` parts first and drop the `·` at a break. A part longer than the line wraps by words.
 - **Header fields** (`FROM:`, `TO:`, `发件:`) hang a wrapped value under the value, not under the field name.
-- **CJK** breaks anywhere except before closing punctuation, and a Latin run stays whole. A `·` at a break is dropped, and no line starts with a space.
+- **Notes with a `·`** break at it when the part after it fits a line of its own: `LEVEL B3` / `YOU ARE HERE`, not `LEVEL B3 · YOU ARE` / `HERE`.
+- **Numbered lines** (the charger card's 1–4) hang from their number, as header fields do.
+- **Chinese and Japanese** break between any two characters, and a Latin run stays whole unless it is wider than the line (below). No line starts with closing punctuation, a small kana (ぁぃぅぇぉっゃゅょゎ, ァィゥェォッャュョヮヵヶ), ー or ・. A `·` at a break is dropped, and no line starts with a space.
+- **Korean** breaks between words (어절), as its text is spaced; a word longer than the line breaks anywhere.
+- **A Latin run wider than a line in CJK text** (a tag, a code; N40, 12-04, VL521) breaks as a Latin word does: after a hyphen of its own, else before the last column with a hyphen added.
+  - It fills the line it starts on when it can break there at a hyphen of its own, or when even a fresh line would have to force the break.
+  - Otherwise, or with under 3 columns left, it starts the next line, so a word is never forced apart that a new line keeps whole.
+  - Korean uses the same rule for a Latin run; its own long words still break anywhere. Nothing runs off the glass.
 
 ### 5.4 Strike
 
 - A done note keeps a 1-dot strike through the middle of the x-height: row 5 of the cell for capitals, row 6 for mixed case.
 - In CJK the strike is 2 half-dots through the middle of the glyph. It is trimmed to the last ink, so it never runs through a final 。.
+
+### 5.5 Character set (12-04, VL519)
+
+- **Every face holds every character the phone can show in its languages.** The bake reads three sources from main (`bake_assets.py`, `shown()`):
+  - **The language tables:** the translations, and the English keys a missing translation falls back to. Room names, LEVELs, plans, the charger card and their notes come through them. Comment lines (`#`) and the note column are never shown, so they are skipped.
+  - **The OFFICE MEMO sets** the phone files as documents: `WorldText/<lang>/Terminal/Content` and the English `Terminal/Content`, every string but `_about`.
+  - **The drill's day and month names** that `FrontRoomsTerminalContent` puts in the memos, with their `:U` capitals. They live in code, so a scan of the files misses them.
+- **Guards:** § in every face, and U+3000 in the CJK faces. No shown text sets them yet.
+- **Controls and format characters are not drawn.** A soft hyphen (U+00AD) is a break, which the layout draws as `-`.
+- **A character VISITOR lacks stops the bake,** and it is drawn in `lcd_face.py`. The CJK faces take theirs from their bitmap fonts.
+- **A changed table, memo set or name list needs a rebake,** or its new characters draw as `?`.
 
 ## 6. Screens (layout in dots, y down from the top of the glass)
 
@@ -213,7 +362,9 @@ The matrix takes rows 14 to H−1. Each dot has three values: 0 off, 1 on, 2 pat
 - **Soft keys:**
   - a rule at H−15, with the keys at H−13 to H−1;
   - each key is a 7-dot icon, 4 dots of space, then the word;
-  - the keys are equal widths when every word fits its share. Otherwise each key is its content plus an equal share of what is left. Only if even that fails do all keys drop their words together;
+  - the keys are equal widths when every word fits its share. Otherwise each key is its content plus an equal share of what is left;
+  - if even that fails, every key shows its word alone (equal, then proportional): de `KARTE NOTIZEN AKTEN`, ru `КАРТА ЗАМЕТКИ ДОКУМ.`;
+  - only if that fails too do all keys show their icon alone (no language does today; VL516);
   - the active key is inverse, with 1-dot gaps between keys.
   - The reader has one key, `← BACK` (zh `返回`).
 - **Heading** (`NOTES 5`, `DOCUMENTS 4`):
@@ -227,12 +378,16 @@ From the top:
 
 1. The floor switcher, `◀ LEVEL n ▶` (zh `第 n 层`), with 4 × 7 triangles at the margins.
 2. The map area.
-3. The current room's name line: a `■` mark, then the name. Short screens drop it.
-4. The stamp palette: 4 keys, each 11 × 11 at a pitch of 13, with the selected one inverse. It shows on every platform: Q cycles and E places.
-5. On touch only, the zoom keys − + (11 × 11 each) at the right of the palette row.
+3. The current room's name line: a `■` mark, then the room word from 叙事设计's list (97 §3.1). A word too long to follow the mark gives the mark up and keeps its words.
+4. The stamp palette: 4 keys, each 11 × 11, with the selected one inverse. It shows on every platform: Q cycles and E places. On desktop and with a pad the keys sit at a pitch of 13 from the left margin (x 4 + 13k).
+5. **On touch** the zoom keys − + join the row, and the six keys take one 24-dot column of the glass each: the soft keys' equal shares halved (N14, 12-04, VL520).
+   - Each box is centred in its column, to the floor as every centring here: x 6 + 24k in single type, 3 + 24k in double (18-dot boxes).
+   - The column is the key's hit width: 39.8 pt on an iPhone SE and 42.7 on a 16 Pro. The 13-dot pitch gave 21.6; Apple asks for 44 and its floor is 28.
+   - The row keeps its rows, so the map keeps its height.
+   - No rule or gap sets the zoom pair apart: the − and + and the stamps' inverse selection tell the two kinds apart. A dotted rule was tried; it cannot centre in double type's 6-dot gap.
 6. The soft keys.
 
-**NO PLAN STORED** keeps the switcher and the palette, and centres the words in the map area.
+**NO PLAN STORED** keeps the switcher and the palette. The words wrap and centre in the map area.
 
 ### 6.3 Notes
 
@@ -240,12 +395,19 @@ From the top:
 - A bullet sits at margin + 1 and the text at margin + 7; items are 4 dots apart.
 - Done notes are struck.
 - **ForeignNote** adds one more line on top in the same style. It is not struck and not stored.
+- The heading shows the count of notes at the right.
+- **The selected note** (keys and pad; 交互设计's decision 10, N32) is inverse up to W−4, from the row above its first line over its drawn lines, as Documents' item is. The ForeignNote line is never selected. The note USE acted on is kept whether or not the selection is shown, and the toast covers it (§6.6; 12-04, VL523).
+- **Empty:** `NO NOTES` (97 §3.3) centred in the list's room, as the map's NO PLAN STORED; no count, no scroll bar.
 
 ### 6.4 Documents
 
 - Documents run newest first.
 - The unread dot sits at the margin, and the title and place lines start at margin + 8. Both lines use the label wrap.
+- A title that ends in the floor it was found on drops that floor: `EVACUATION PLAN · LEVEL 0`, found on `LEVEL 0 · HALL`, lists as `EVACUATION PLAN`.
 - The selected item is inverse up to W−4; items are 3 dots apart.
+- **The heading:** `{0} NEW` (97 §3.3) at the right while there are unread pages. Where it does not fit beside the title with one column between, the unread dot and the figure stand in for it (pt-BR `NÃO LIDOS:` at 10 and over).
+- **Empty:** `NO DOCUMENTS` centred in the list's room.
+- **No title:** the row reads `UNTITLED`.
 
 ### 6.5 Reader
 
@@ -256,22 +418,25 @@ From the top:
 3. A dotted rule.
 4. The memo. Header fields hang their wrapped value, and paragraphs are a blank line apart.
 
-On tall screens the head stays put and the memo scrolls under it. On short screens the head scrolls with the memo.
+The head stays put and the memo scrolls under it.
 
 ### 6.6 Toast (`STAND STILL TO READ`, 1.5 s, on OPEN while the player moves)
 
 - An edge-to-edge band with a double rule above and below the words. The rules sit at rows 0, 2, h−3 and h−1 of the band, and h = lines × 14 + 6.
 - The words are centred. If they need two lines, the break is balanced: `STAND STILL / TO READ`.
-- The band replaces whole rows:
-  - in Documents, the selected item's rows;
-  - anywhere else, the content's middle, grown until no text line is cut.
-- Everything under the band is cleared, so a glyph is never sliced.
+  - Korean balances between words: `멈춰 서야 / 읽을 수 있음`.
+  - Japanese and Chinese balance between characters, never before a closing mark, a small kana or ー. A break after punctuation, or in Japanese where kana meets kanji or katakana (the edge of a phrase), wins over a more even one: `立ち止まると / 読めます`, not `立ち止まると読め / ます`.
+- The band replaces whole rows (12-04, VL523):
+  - **in Notes and Documents, the rows of the item USE acted on,** whether or not the selection is shown. Where the item is shorter than the band, the band grows evenly about it and is kept inside the list, from the row above the list's first item to the row over the soft keys' rule;
+  - **anywhere else, or with no item acted on,** the content's middle.
+  - Either way it then grows over every text line it touches and, in a list, over every item whose text rows it reaches (the item's block less its first and last row), until nothing more is touched. So no glyph is sliced and no note or document is left as a head or a tail. Over a tall item the words stand in blank rows.
+- Everything under the band is cleared.
 
 ### 6.7 Docked (the world screen on the cradle)
 
 - The strip, then the battery drawn large:
-  - a double 1-dot outline, 100 × 30 dots, with a 4 × 12 nub;
-  - 8 bars, each 10 × 22, at a pitch of 12.
+  - a double 1-dot outline, 102 × 30 dots from x 19, with a 4 × 12 nub;
+  - 8 bars, each 10 × 22, at x 23 + 12k: 2 clear dots to the inner outline on every side, as between bars (O4.1, 12-04, VL521). At 100 dots the 8th bar met the outline, and a full phone read as seven bars and a thick end.
 - Charged bars are solid. The next bar rises in 4 steps of 0.4 s each and repeats.
 - Under REDUCE SCREEN EFFECTS that bar is drawn as an outline, steady: an outline means charging, solid means charged.
 - When full, all 8 bars are solid and steady.
@@ -290,7 +455,9 @@ On tall screens the head stays put and the memo scrolls under it. On short scree
 - **Walls** are 1 dot. Exterior walls are 2 dots, outward, once a plan is stored.
 - **Doors** are gaps that keep stubs of max(2, round(cell / 4)) dots at each end.
 - **Glass** is the boundary line, one clear dot, then a line 2 dots outward.
+  - Every glass's clear dots go down before any edge's ink. So where a window meets a wall, a door's stub or another edge, the ink wins: the window's end is closed and the wall line has no notch (12-04, D22's Q2, VL524).
 - **Arches** are open.
+- **Open sides** draw nothing: two rooms that meet with nothing between them (the port's `EdgeKind.Open`; the reference's `'O'`, 12-04). A walker crosses them, as a door or an arch.
 
 ### 7.3 Route and trail
 
@@ -298,17 +465,38 @@ On tall screens the head stays put and the memo scrolls under it. On short scree
   - 2 × 2 dashes (3 on, 2 off) through the cells' centres;
   - its end is pulled back by cell / 2 + 1 so it stays clear of the stair glyph;
   - then an arrowhead 6, 4 and 2 dots wide.
-- **The trail:**
-  - the last 9 rooms walked, drawn door to door along each room's centre lines in orthogonal legs;
+- **A route that runs past its sheet** (关卡设计's `FrontRoomsPhoneFloorRecord.RouteContinues`, a landing copy):
+  - the arrowhead sits at the last known cell's far edge, with no pull-back;
+  - then 2 × 2 dots, 2 on and 2 off, for one more cell in the same direction, each in a 1-dot clear ring so it reads over a walked room's fill.
+- **The trail** (12-04 15:23, VL525): the last 9 rooms walked, drawn as the player could have walked them.
+  - **One walk a run** (`Floor.trail`, `walk_through`). A run is a stretch of those rooms in which each room has a side into the next that a walker crosses: a door, an arch or an open side, not a wall or glass. As the port's `EdgeOf`, a side is the stronger of its two cells' copies. A room with no such side into the next ends the run, and the trail starts again at the next room's centre.
+  - **Where it goes.** It starts at the cell under the run's first room's centre (§7.4's centre). From there it steps cell to cell through each room's own known cells in turn, crossing only such sides, into the next room's cells. It ends on the side of the last but one room's cell that opens into the last room.
+  - **Which walk.** The fewest cells, then the fewest turns; the turn out into the last room counts, the first step's does not. Among equals, each step takes the heading first in E, N, W, S, and the last step the side first in that order. Where the centre cell cannot reach the end, the walk starts at the first of the room's cells, south to north, then west to east, that gives the least.
+  - **Each room's leg** runs from the door in (in a run's first room, its centre) to the door out.
+    - In a clean rectangle it runs along the room's centre lines in orthogonal legs, as before. A clean rectangle's known cells fill their bounding box, and no side between two of them is anything but open.
+    - In any other room it runs through the centres of the cells walked.
+    - So no leg leaves its room or crosses a wall.
+  - **A run that cannot be walked so** (none in 400 game-like walks) takes `door_between`'s doors and the centre lines, as before 12-04.
   - offset 2 dots right of and 2 below those lines, so it runs beside the route;
   - it ends at the current room's door.
+- **`door_between`** (12-04, 交互设计's (B)), now only for a run that cannot be walked: the least door, arch or open side by the cell on the side of the room it leaves, south to north, then west to east, then side E, N, W, S. With none, it takes the least other edge. It comes out the same however the floor was built or its cells are held.
 
 ### 7.4 Glyphs, marks and stamps
 
 - **The plan's own glyphs** (stairs, exits, the plan's YOU ARE HERE) sit at their own cells with a 1-dot halo.
-- **Room marks and stamps** sit side by side on the room's centre, 3 dots apart. Stamps are inverse tiles: the glyph, 2 dots of padding and a 1-dot clear ring.
-- **The PHONE MAP ARROW** (facing) goes first in the current room's row. It is never drawn over a mark.
-- **Door marks** (a locked door that was tried) sit at the door's edge midpoint.
+- **Room marks and stamps** sit side by side in a row, 3 dots apart, centred on the room's centre, once the room is known. The centre is the mean of the room's cell centres or, where that falls outside the room (an L-shaped hall), the centre of its nearest cell. Stamps are inverse tiles: the glyph, 2 dots of padding and a 1-dot clear ring.
+  - A room's stamps come after its marks, in the palette's order: door, key, note, ?. Each stamp shows at most once, whatever order the player placed them in. The game keeps a room's stamps as bits (12-04, D24, VL524).
+  - The rooms with stamps take their rows south to north, then west to east, by each room's south-west-most cell (the game's room id), after the rows the marks began. Where two rooms' rows meet, the later one draws on top, so this order is part of the drawing (12-04, 交互设计's 13:13).
+- **The PHONE MAP ARROW** (facing) goes first in the current room's row.
+- **A tried lock** sits at the cell in front of the door, on the side the player tried it from, as the game records it (`FrontRoomsMapWorld.PhoneLockCell`, 12-04), not at the door's edge. That is the player's own cell unless they tried the door from the next cell along the wall, so a lock never stands beside the wrong stretch of wall, and a locked EXIT's lock shares its cell with the EXIT mark.
+- **Marks for a seen exit or stair door** sit at their own cell, as the plan's glyphs do. One within a cell of a plan's glyph is not drawn twice.
+  - With the tried locks, they show before their room is known, and two locks in one room both show.
+  - This is CONTRACT §4 and the live map. 交互设计's review restored it on 12-04 (Q1, Q4, Q5), and this line agrees.
+- **A room's row gives way to what stands on a cell (12-04, VL523).** A row may stand anywhere in its room; a cell's mark or a plan glyph only on its cell.
+  1. Where the row on the centre would touch a dot of a plan glyph or a cell's mark (the row's items with their halo or clear ring, against the glyph's own box), the row moves by half cells to the first place that touches none. The nearest place comes first, then the more upright move, up before down, left before right. The row's centre stays inside its room: every cell it touches is the room's.
+  2. Where no place clears everything, the row takes the first place that touches nothing of another room's, and the room's own marks it touches join it, after its marks and before its stamps. The row is then placed again.
+  3. Where no such place exists either, it stays on the centre.
+  - Cells' marks draw first and rooms' rows over them, so a row hides a mark only where nothing in its room clears it: a room of one or two cells, or zoom 5.
 
 ### 7.5 PlanGarbled
 
@@ -321,10 +509,10 @@ On tall screens the head stays put and the memo scrolls under it. On short scree
 | State | Trigger | Screen | Time | REDUCE SCREEN EFFECTS |
 |---|---|---|---|---|
 | Wake | `RaiseStarted` | backlight 0 → 50 % → 100 % | 50 % at 0.08 s, 100 % at 0.15 s | same ramp (one rise, not a flash) |
-| Low · flicker | `LowWarning` | backlight 35 % for 2 frames, then back | about 33 ms | steady dim to 60 % for 0.6 s, back over 0.3 s |
+| Low · flicker | `LowWarning` | backlight 35 % for 2 frames, then back | about 33 ms | steady dim: 0.3 s down to 60 %, hold 0.6 s, 0.3 s back (游戏视觉's numbers) |
 | LOW BATTERY | `Segments` ≤ 1 (≤ 12.5 %) | warn bar under the strip until docked; strip shows 1 bar | — | same |
 | RECHARGE | `SecondsLeft` ≤ 5 | warn bar `RECHARGE`; strip shows 0 bars, all ghosted | 5 s | same |
-| Dead | `Died` | dark glass: nothing driven, no backlight (memory kept) | — | same |
+| Dead | `Died` | nothing driven, no backlight (memory kept). In a dark room the glass is dark; in a lit room it is 游戏视觉's unlit grey-green panel | — | same |
 | Docked · charging | `Docked`, `Charging` | §6.7, the bar rises | 4 × 0.4 s, looped | outline bar, steady |
 | Docked · full | `ChargeFull` | 8 solid bars | steady | same |
 | DateWrong (E1, E4) | `PlayEvent` | the strip's date shows the event text (E4: one year back, -89) | 3 s | same, no transition |
@@ -336,70 +524,131 @@ On tall screens the head stays put and the memo scrolls under it. On short scree
 
 ## 9. Settings (answer to 设置菜单与画质预设)
 
-- **PHONE TEXT SIZE 100–200 %** scales P.
-  - At 1080p:
+- **PHONE TEXT SIZE 100–200 %** scales the dot. The layout is the same 144 × 192 dots at every step, so 200 % is the same screen twice the size.
 
-    | Setting | P | Screen (dots) |
-    |---|---|---|
-    | 100 % | 2 | 146 × 194 |
-    | 125 % | 2.5 | 122 × 162 |
-    | 150 % | 3 | 122 × 162 |
-    | 175 % | 3.5 | 122 × 162 |
-    | 200 % | 4 | 122 × 162 |
+  | Setting | P at 1080p | Glass (px) | Share of the view height |
+  |---|---|---|---|
+  | 100 % | 2 | 288 × 384 | 36 % |
+  | 125 % | 2.5 | 360 × 480 | 44 % |
+  | 150 % | 3 | 432 × 576 | 53 % |
+  | 175 % | 3.5 | 504 × 672 | 62 % |
+  | 200 % | 4 | 576 × 768 | 71 % |
 
-  - From 125 % up the layout in dots is identical, and only P grows.
-  - On a 122-dot strip NO SVC gives way, and the soft keys keep both icon and word.
-- **CJK** is 16 px at 100 % on 1080p. That is the existing MetaFloor and is below XAG's 18 px figure for a Latin body. If the combined test finds it tight, CJK languages could start at 125 % (P 2.5, 20 px).
-- **REDUCE SCREEN EFFECTS:**
-  - the low warning is a steady dim, not a flicker;
-  - the docked bar is an outline, steady;
+  - A separate PHONE SIZE would be the same knob: merge it into PHONE TEXT SIZE.
+  - On handhelds P stops at the fit (§3.2). On an iPhone held sideways the fit is reached below 100 %, so on the grid as written the setting changes nothing there. What happens past the fit is 系统设计's decision (below); IA §8.7 gives the menu for each choice.
+- **PHONE TEXT SIZE on an iPhone: this line's input to 系统设计's decision** (交互设计's A, B and C, `briefs/system.md` 12-04 00:16; 设置菜单's menu for each, IA §8.7).
+  - **What XAG 101 asks on mobile:**
+    - 18 px at 100 DPI, scaling linearly with DPI (0.18 in of body height), as the minimum "upon game launch";
+    - text the player can resize to 200 % (0.36 in) without loss; scrolling one way is fine; icons scale with the text;
+    - a system magnifier does not count. The player may still choose smaller.
+  - **What each choice gives on an iPhone 16 Pro held sideways** (1206 px tall, 460 ppi; the glass takes 85 % of the height):
+
+    | Choice | Default | Largest | Columns × lines at the largest | What it costs |
+    |---|---|---|---|---|
+    | A, variable screen | 0.18 in | 0.36 in | 18 × 2 | At 200 % the phone covers the stick, PHONE and BACK (IA §8.6). The dot count changes with the setting, which no panel does (§3.1). |
+    | B, grid as written | 0.10 in | 0.10 in | 22 × 10 | The setting does nothing on an iPhone. |
+    | C, grid + double type past the fit | 0.10 in | 0.20 in | 11 × 5 | At LARGE a document takes 4–5 times the scrolling; the map loses its name line (§3.4). |
+    | C′, double type from the first launch | 0.20 in | 0.20 in | 11 × 5 | Every iPhone player pays C's reading cost. Single type becomes a step down. |
+
+  - **The angle.** People hold a phone about 32–36 cm from the eye (Bababekova 2011).
+    - There, 0.10 in subtends 0.44°, as XAG's own desktop minimum does: 18 px on a 24-inch 1080p monitor at 60 cm is 0.47°.
+    - It is also about iOS's default body text (17 pt, about 0.105 in from descender to ascender).
+    - XAG's mobile figure asks 1.7 times that angle. C's default reads like XAG's desktop minimum, not its mobile one.
+  - **First launch** follows the iOS text size (IA §8.2). Under C a system size above the default starts at LARGE, so a player who needs large text everywhere gets it without opening the menu.
+  - **LARGE on each handheld** (double type at the fit's dot):
+
+    | Device, sideways | Single type at the fit | LARGE | LARGE against XAG's 0.18 in |
+    |---|---|---|---|
+    | iPhone SE (3rd) | 0.09 in | 0.18 in | 102 % |
+    | iPhone 16e / 15 Pro / 16 Pro | 0.10 in | 0.20 in | 113–116 % |
+    | iPad mini (326 ppi) | 0.18 in (fit at 101 %) | 0.36 in | 202 % |
+    | iPad 11" (264 ppi) | 0.25 in (fit at 138 %) | 0.50 in | 275 % |
+    | iPad Pro 13" | 0.31 in (fit at 173 %) | 0.62 in | 346 % |
+
+    On an iPad the single-type steps reach the fit first, and LARGE then lies past 200 %.
+  - **This line's recommendation: C**, with IA §8.7's menu: an iPhone offers STANDARD · LARGE; an iPad offers its single-type steps up to the fit, then LARGE. 交互设计 and 设置菜单 recommend the same.
+    - Every choice offered changes the screen, and LARGE is twice the default.
+    - VL518 shows it fits in ten languages. The cost is the soft hyphens (叙事设计's 87 words, a phone-only list) and the view's hyphen rule (交互设计, §3.4).
+  - **Red's pick: C** (2026-12-04 14:05, "全部按推荐", via 系统设计). An iPhone's default stays single type, and LARGE is double type (§3.4).
+  - **What C does not meet:** XAG 101 on an iPhone. The default is 0.10 in and the largest 0.20 in, not 0.36 in.
+    - If Red wants XAG's default on an iPhone, C′ meets it (0.20 in ≥ 0.18 in) and is the same build as C with one different default.
+    - Nothing on the 3 : 4 glass reaches 200 % on an iPhone. The only place is a reader drawn past the glass while the world is held (设置菜单's note, IA §8.7). That is a second layout for one screen; this line can draw and check it if 系统设计 asks.
+- **CJK** is 16 px at 100 % on 1080p, the existing MetaFloor, below XAG's 18 px figure for a Latin body. If the combined test finds it tight, CJK languages could start at 125 % (P 2.5, 20 px).
+- **REDUCE SCREEN EFFECTS** (this line's list and 游戏视觉's, merged):
+  - the low warning is a steady dim (0.3 s down to 60 %, hold 0.6 s, 0.3 s back), not a flicker;
+  - the docked bar is an outline, steady: an outline means charging, solid means charged;
   - PlanGarbled is one still frame;
   - the A/B swap is a 0.4 s crossfade;
-  - there is no smear and no ghost on scroll (the screen has none anyway).
-  - The strip's ghosted segments stay, because they never move.
+  - there is no smear and no ghost on scroll (the screen has none anyway);
+  - the strip's ghosted segments stay, because they never move.
+- **PHONE SCREEN: AUTO · LIGHT · DARK** (taken by 设置菜单 12-04 00:27, §2.2). The REDUCE SCREEN EFFECTS list above is in IA §8.2 too.
 - **PHONE MAP ARROW:** §7.4.
 
 ## 10. Assets and hand-off
 
 ### 10.1 What 平面视觉 bakes from the reference renderer
 
-The bake is delivered as a `W/apply/` package.
+`W/info_type/phone/bake_assets.py` writes them and `W/apply/phone_screen_assets.sh` packages them (§10.3). Each JSON's `note` gives its format.
 
-- **`VisitorFace`:**
-  - a 1-bit atlas of 6 × 12 cells, with a metrics JSON;
-  - made by `lcd_face.write_atlas`.
-- **`PhoneIcons`:** a 1-bit atlas of:
-  - soft-key icons;
-  - floor triangles;
-  - marks and stamps;
-  - facing arrows (8 directions);
-  - zoom keys;
-  - the bullet, unread and here marks.
-- **CJK atlases, one per language:**
-  - only the glyphs the phone can show: every string in 97 §3, the notes, the memos and the room names;
-  - 16 × 16 half-dots each.
-- **Strip sprites:**
-  - the battery outline and bar, the 7 segments, and the NO SVC legend per language;
-  - baked at 8 px per dot with mipmaps.
+- **`Phone.json`:** the grid, the layout constants (§6), looks A and B (§2.1), the dot size and gap (§3.2), look B's rule (§2.2), the backlight timings (§8).
+- **`VisitorFace`:** 6 × 12 cells, white ink on black, 234 glyphs (`lcd_face.write_atlas`); the em dash fills its sixth column.
+- **`Faces/<ja|ko|zh-Hans|zh-Hant>`:** the 16-dot faces in half-dots (ja Shinonome, ko Neodgm, zh Unifont; Unifont for anything a face lacks).
+  - 8 × 16 slots in Terminal/Faces' scheme: half-width first, then full-width on even slot pairs, 64 slots a row.
+  - Every character the phone can show in the language (§5.5), plus ASCII and the guards. Until 12-04 the faces held the table's characters only, which missed the memos (VL519).
+- **`PhoneIcons`:** 29 icons by name, rects in dots.
+- **`PhoneStrip` and `PhoneLegends`:** the strip's parts (battery outline, 8 bars, the 7 segments of a digit) at 12 px a dot, 16 samples a px, and each language's printed NO SVC and digit positions.
+  - 交互设计's view composes lit and ghost from them on a change of battery, date or language.
+  - The composite differs from `strip_layers()` by at most 0.023 on average (P 2, 3, 4 and 5.25; ten languages; three states).
+  - The worst is 0.0230, at P 2, where the parts are drawn smallest (6 : 1 from their 12 px a dot). At the 99th percentile a pixel differs by 0.25 at most. What is left is sampling: the reference draws at P with 4 × 4 samples a pixel, the bake at 12 px a dot with 16 a pixel, minified.
+  - Until 12-04 06:2x the reference measured the legend at each P, so its date moved with P in de, es and ru. The check then gave 0.0317 (99th 0.50), and 交互设计's review measured 0.0317 too. This line said 0.03 until 12-04 (N59).
+  - The view uploads the composite as stored: RG16, linear (not sRGB), mips by `Apply(true)` (the 2 × 2 box), trilinear, clamp. An sRGB texture would thin every edge, and differently where a platform has no sRGB RG8.
+- **Checks** (`W/info_type/phone/out/phone_bake_check.txt`): every atlas read back equals the renderer's glyphs; no character the phone can show lacks a glyph (§5.5; the bake exits 1 if one does); every GUID is fixed per path and unused in the project.
+- **The memos through the atlases** (`faces_sheet.py`, VL519): every memo in every language, read as the loader reads them (half, wide, then VISITOR, then `?`), shows no `?`.
 
-### 10.2 Proposed Unity pipeline (交互设计 decides)
+### 10.2 The Unity pipeline (游戏视觉 took it at 23:40)
 
-- Draw the content into a W × H texture: R8, point-sampled, 0/1/2. CJK languages use a 2W × 2H texture.
-- A two-colour shader draws each texel as a dot box with the §3.1 gap, by exact coverage. It also applies the off-dot tint, the backlight scale and the A/B colours.
-- The strip sprites sit above the texture.
+- **The content is a dot mask.** 交互设计's view draws every screen into a 144 × 192 R8 texture (0 off, 1 on, 2 pattern); CJK languages use 288 × 384. The mask is the same in A and B.
+- **The strip** is composed by the view on change into one two-channel texture (lit, ghost) with mips (§10.1).
+- **How PhoneDots samples the strip (12-04, VL522).** Each output pixel is a 4 × 4 box of trilinear taps over its own footprint, at LOD max(0, log2(texels a pixel ÷ 4)), not one tex2D.
+  - One tex2D, at LOD log2(12 / P), blends a mip finer and a mip coarser than the pixel, each read bilinearly, so its read reaches past the pixel. It is exact only where the pixels sit on a mip's texels: 12 / P a power of two and the glass on whole pixels (P 1.5, 3, 6). Lit segments keep 0.84 of their ink at 720p, 0.90 at 1080p, 0.96 on the iPhone SE and at 2160p and 0.98 on the 16 Pro, and the date reads soft.
+  - The box keeps 0.988 or more and stays within 11 levels over a dot of the exact coverage for the battery and the date, and 15 for the legend, at every P a player meets (1.33 to 5.34). Only the strip's rows take the taps (12 P of 192 P).
+  - **In main since 12-04 08:29** (游戏视觉's `player_phone_strip_filter`). In game, at nine screens from 720p to the iPhone 16 Pro, the battery and the date keep 0.988 of their ink at 720p and 0.991 at 1080p, within 11 levels over a dot; one tex2D lost up to 76. The combined test looks at the date by eye (`handoff/visual_combined_test.md`, PF-2).
+  - The 3D panel's docked screen keeps tex2D: its footprint is the scene's, not a pixel's.
+  - The numbers for every P, with a 3 × 3 box for comparison, are in `W/info_type/phone/out/phone_strip_filter_check.txt`, measured against an area mean at the true P (12-04 09:43, on 游戏视觉's review). VL522's slide of 06:28 used a box resize at rounded P, which is an area mean only at P 2, 2.4, 3 and 4; against the true mean the box reads within a level of the game.
+- **游戏视觉's `FrontRooms/PhoneDots`** shades both on 交互设计's RawImage at native resolution, after post: `coverage()` per output pixel, the off-dot tint, the strip, the dot colour per look, the vignette and the backlight lerp. It is premultiplied, so the 3D panel shows wherever nothing is drawn.
+- **游戏视觉's 3D panel**, in the scene: the field per look × the vignette, the backlight's lerp toward the unlit colours, the unlit grey-green panel when dead, the recess and the glass.
+- **The docked world screen:** the 3D panel shades the same mask with the same include.
+- **One shared state:** `_FR_PhoneScreen` (x = 1 − backlight, y = the A/B mix, z = dead). 游戏视觉's body sets it from `RoomDark` and 交互设计's events, with §2.2's swap rules and §8's timings.
+- **The handset, its glass and the light it throws** are 游戏视觉's.
 
 ### 10.3 Where it lands
 
-The proposal is `Assets/Resources/Phone/`, landed by 交互设计 (rule 3). This is to be agreed by inbox.
+- `Assets/Resources/Phone/`, a new folder, landed by 交互设计 with the view's dot pipeline (rule 3; proposed by inbox at 23:43).
+- `bash W/apply/phone_screen_assets.sh` is the dry run (OK against main at 23:41; the 12-04 rebake's at 04:39; with N21's dot note at 06:07; with the strip texture's contract in PhoneStrip.json's note at 06:29); `--apply` writes.
+- 34 new files. Texture metas are cloned from `Terminal/TerminalFace.png.meta` (readable, point, uncompressed, no mips).
 
 ## 11. Findings for peers
+
+- **iPhone size:** no 3 : 4 panel of 192 rows reaches XAG's 0.18 in on an iPhone in landscape; about 0.10 in is the most in single type (§3.2). Double type gives 0.20 in on the same glass (§3.4); A, B, C and C′ are compared in §9.
+- **C is picked** (Red, 12-04 14:05; §3.4):
+  - 交互设计's view: the double metrics (line pitch 28, soft keys 28, heading 30), the docs list's titles only, the docs heading's fallback order, and the hyphen rule (a word breaks only where it is longer than its line: after its own hyphen, else at a soft hyphen, else before the last column with a hyphen added). The renderer's `t=2` path is the reference. Being built since 14:35, with the phone-only list's lookup.
+  - 叙事设计: soft hyphens in every word the phone may show that is longer than its line. Done: 97 §3.5 signs 87 words, kept in `PhoneHyphens.txt` rather than in the tables (§3.4).
+- **The tables' `4 STAIR DOORS ARE LOCKED…`** is line 4 of the onboarding placard (`research/narrative/40_floors_exit_tutorial_strings.md`); every language keeps the 4 as a list number. A note that records the line drops the number.
 
 - **Font subset:** the game's Noto Sans SC subset (`Resources/Fonts/NotoSansSC-Regular.ttf`, 301 KB) lacks 笔, 租 and 注.
   - The staged zh-Hans phone therefore shows tofu in the 笔记 soft key and heading, in the NOTE stamp, and in memo text containing 租.
   - The dot atlases end this for the phone. The HUD's subset still needs those glyphs.
 - **Line pitch:** the staged view's pitch of round(fs × 1.34) becomes 14 dots (1.56 × the body).
 - **Trail:** the staged trail runs through room centres. The spec's trail runs door to door along room centre lines (§7.3).
+- **Trail: the walk (12-04, VL525):** 交互设计 ports `Floor.trail` and `walk_through` (§7.3). Their `DoorBetween` stays for a run that cannot be walked. Their thall family and checker cases will differ from ref5 by design wherever a room on the trail is not a clean rectangle or two rooms share more than one opening.
+  - **Open, this line's: the trail and walls look alike on a walked-only map.** On the game's own record (cells stepped on, walls as built), walls are short 1-dot lines, and the trail is a 1-dot line too (VL525, section 2). A distinct trail stroke is a separate decision; nothing changes here yet.
 - **LOW BATTERY / RECHARGE:** the bar sits under the strip, not in the status line.
+- **Key hints (N30, with 教程设计):** the glass carries no key names.
+  - The glass is the device in the world, and its soft keys are at capacity: de and ru already drop their icons.
+  - This line wants hints back on desktop and with a pad, off the glass, in the game's own key-hint style. They show the current screen's controls: 1 2 3, Q E, PageUp PageDown and BACK, or the pad's.
+  - 教程设计 decides when they show and when they stop; 交互设计 places them. Touch needs none: its keys are the targets.
+- **DockedScreen:** the contract's 48 × 80 texture is 3 : 5, and the panel is 3 : 4. The docked screen should be the same 144 × 192 mask (§6.7), as 游戏视觉 asks too.
+- **交互设计's handheld large-text layout** (their next package) is not needed on the fixed grid: a handheld's P stops at the fit (§3.2). Under C the large text is double type on the same grid (§3.4).
 
 ## 12. Sources
 
@@ -409,6 +658,7 @@ The full notes, with quotes and access status, are in `W/info_type/phone/researc
   - https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/101
   - https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-101-text-display
 - **XAG 102:** https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/102
+- **Phone reading distance:** Bababekova Y. et al. (2011), "Font size and viewing distance of handheld smart phones", *Optometry and Vision Science* 88(7): 795–797: a mean 36.2 cm for text messages and 32.2 cm for web pages. https://pubmed.ncbi.nlm.nih.gov/21499163/
 - **Dot-matrix legibility:**
   - https://apps.dtic.mil/sti/pdfs/AD0702491.pdf
   - https://apps.dtic.mil/sti/pdfs/ADA235033.pdf
@@ -441,6 +691,42 @@ The full notes, with quotes and access status, are in `W/info_type/phone/researc
   - https://en.wikipedia.org/wiki/Game_Boy
 
 ## 13. Log (newest first)
+
+- **2026-12-04 15:23:** The trail walks the rooms' own cells (§0, §7.2, §7.3, §11; VL525 PENDING). lcd_render 37a22d76: `Floor.trail`, `walk_through`, `opens_into`, `clean_rect`, `passable`, `centre_leg`; open sides `'O'`. `trail_floors.py` (a game-like model) and `trail_sheet.py`.
+- **2026-12-04 14:59:** 交互设计's (B) answered: the trail's door between two rooms is the least by (y, x, side), as the port's (§7.3, §0). lcd_render `door_between`. The legs' leaving a room that is not a rectangle is listed open (§11).
+- **2026-12-04 14:44:** Red's C for A77 recorded (§0, §3.4, §9, §11). The soft hyphens live in 叙事设计's phone-only list, `PhoneHyphens.txt` (交互设计's 14:35 choice, agreed here).
+  - The reference reads the list (`lcd_render` 536f02f1: `hyphens`, `mark_word`).
+  - `long_words.py` (63ada09b) checks it against every string the phone shows: no forced break in ten languages.
+  - VL518 reads the list and is unchanged pixel for pixel (`double_sheet.py` 69842922).
+- **2026-12-04 13:17:** 交互设计's 13:13 taken: the rooms with stamps now in the game's order, south to north, then west to east by the south-west-most cell (§7.4, §0). `rows_yield` records where a row ends (a row that took in its marks and went back to its centre kept its first move). lcd_render 4731c5d0.
+- **2026-12-04 11:42:** 交互设计's port of VL523 (main 11:26, their 11:28) taken. The reference now draws in the game's order. Where a window meets another edge the ink wins (§7.2, D22's Q2 signed), and a room's stamps stand in the palette's order (§7.4). VL523 was counted again in that order, and the counts equal the port's (§0, VL524). lcd_render d0a605b7.
+- **2026-12-04 09:43:** 游戏视觉's 09:39 review taken: one tex2D's loss worded as trilinear's (a mip finer and a mip coarser than the pixel, exact only where 12 / P is a power of two), the strip check's target made an area mean at the true P, and the in-game numbers added (§0 06:30, §10.2).
+- **2026-12-04 09:36:** §7.4 and §0: the tried lock's cell worded as the game records it, the cell in front of the door on the side it was tried from (关卡设计's note); the VL523 decision is unchanged.
+- **2026-12-04 09:30:** 交互设计's two choices (08:36) answered: a room's row gives way to what stands on a cell (§7.4), and the toast covers the note USE acted on and grows over whole lines and whole notes, which also mends the Documents toast (§6.3, §6.6); VL523.
+- **2026-12-04 06:30:** 游戏视觉's correction (05:48) followed up: the strip under one tex2D emulated at every P a player meets, soft below P 3; a 4 × 4 box asked of 游戏视觉 (§10.2, VL522). The texture contract is in PhoneStrip.json's note; the reference's legend is measured at 48 px a dot (§10.1). Package regenerated, dry run 06:29.
+- **2026-12-04 06:09:** 交互设计's review (05:44) answered: N14, O4.1 and N40 drawn in the reference renderer (§6.2, §6.7, §5.3; VL520, VL521); N21, N30 and N59 decided (§3.2, §11, §10.1); Q1, Q4 and Q5 agreed (§7.4).
+  - Checked: single type 240 cases, 40 differing, all of them the touch map or the docked screen; 560 map canvases (both types, ten languages, both looks, touch or not, 7 states) with 0 faults; long runs in all four CJK languages in both types, none off the glass.
+  - Only Phone.json's dot note changes in the package (N21); the dry run is OK (06:07).
+
+- **2026-12-04 04:41:** the faces are rebaked with every character the phone can show (§5.5, VL519), on 交互设计's 04:20 ask.
+  - Their table of missing memo characters is all in. Three gaps their scan could not see are closed too: the drill names, U+00A0 in VISITOR, and the claim in §10.1 that the tables were a superset.
+  - § is only in the memo files' `_about` and the tables' notes; it is added as a guard.
+  - Single type is unchanged: 240 cases, 0 differing. The package is regenerated and the dry run is OK.
+
+- **2026-12-04 00:5x:** double type (§3.4) for 交互设计's option C, checked in ten languages (VL518); this line's input on A, B, C and C′ (§9); findings for the view and the tables (§11); the reading-distance source (§12).
+  - Built in the reference renderer (`build(..., t=2)`, sheet `double_sheet.py`): the docs list line by line with titles only, the docs heading's short-title fallback, no hanging indent in the reader, the hyphen rule with soft hyphens, and the CJK toast's balanced break (§6.6; VL518 rebuilt 00:57).
+  - Single type is unchanged: 240 screens (ten languages, both looks, every view) compared dot for dot before and after.
+
+- **2026-12-03 23:50:** 关卡设计 agreed the pool rule (§2.2) and builds it when pools join runs. Nothing changes for the look or the package.
+- **2026-12-03 23:4x:** the asset package (§10), 游戏视觉's answer (§10.2) and B's off-dot tint (§2.1), RoomDark (§2.2), 97 §3.3's words (§6.3, §6.4), the face's last six table characters (§5.1).
+  - Found and fixed: the reference renderer's Shinonome reader stopped after its first glyph (most `ENDCHAR` lines carry a comment), so every ja picture before 23:3x showed Unifont. VL516 and VL517 are rebuilt in Shinonome.
+  - Sheets VL514, VL515 and VL517 rebuilt (the empty lists, `1 NEW`, B's off-dots); VL516 rebuilt (Shinonome; the strip's captions read from the render).
+- **2026-12-03 23:1x:** one fixed grid, 144 × 192 (§3), and ten languages.
+  - Words read from the game's language tables; ja, ko and zh each on their own 16-dot face.
+  - Soft keys fall back to words alone; the NO SVC legend narrows or stacks per market; Korean wraps between words, Japanese keeps small kana off a line's start.
+  - Notes break at their `·`; numbered lines hang; a long room word gives up its mark; a title drops a repeated floor.
+  - The route that runs past its sheet (RouteContinues); the dot gap starts at 4 px.
+  - Sheets VL514 and VL515 rebuilt, VL516 (type sheet) and VL517 (ten languages) built.
 
 - **2026-12-03 22:5x:** spec written.
   - Red's A/B pick, and B tied to lamp modes, not levels.

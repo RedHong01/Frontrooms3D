@@ -40,6 +40,20 @@ def unescape(s):
     return s.replace('\\"', '"').replace("\\n", "\n").replace("\\\\", "\\")
 
 
+CS_ESCAPE = re.compile(r"\\(u[0-9a-fA-F]{4}|.)")
+
+
+def unescape_code(s):
+    """The text of a C# literal: \\" \\n \\\\ and \\uXXXX decoded, other escapes as written. The tables hold the characters
+    themselves (the loader turns only \\n into a line break)."""
+    def one(m):
+        e = m.group(1)
+        if len(e) == 5:
+            return chr(int(e[1:], 16))
+        return {"n": "\n", '"': '"', "\\": "\\"}.get(e, "\\" + e)
+    return CS_ESCAPE.sub(one, s).encode("utf-16", "surrogatepass").decode("utf-16")
+
+
 def keys(root):
     found = {}
     for path in glob.glob(root + "/Assets/Scripts/**/*.cs", recursive=True):
@@ -55,14 +69,14 @@ def keys(root):
                     found.setdefault(m.group(1), f"{name}:{number}")
             if name in WHOLE_FILE:
                 for m in LITERAL.finditer(code):
-                    s = unescape(m.group(1))
+                    s = unescape_code(m.group(1))
                     if not NOT_TEXT.match(s) and any(c.isalpha() for c in s):
                         found.setdefault(s, f"{name}:{number}")
             else:
                 for m in CALL.finditer(code):
                     for s in m.groups():
                         if s and any(c.isalpha() for c in s):
-                            found.setdefault(unescape(s), f"{name}:{number}")
+                            found.setdefault(unescape_code(s), f"{name}:{number}")
             if "const string HintKeys" in code:
                 found.setdefault(LITERAL.search(code).group(1), f"{name}:{number}")
     listed = os.path.join(os.path.dirname(os.path.abspath(__file__)), "passed_keys.txt")
