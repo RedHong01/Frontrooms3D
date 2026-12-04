@@ -972,6 +972,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         map.SetStartArea(startArea, startDoorCell);
         // A26: the station's room, before Begin (FloorHasStation is read at MapRunStarted).
         if (stationPlan != null) HoldStation();
+        // The reception gate (FrontRooms3DGame.Reception.cs): floor 1's reception doors and the door key, before Begin.
+        ReceptionRunBegin(profile);
         // Q1 B: HoldStation clears the plan when the map refuses it, so this is "floor 1 holds the station".
         stationRun = stationPlan != null;
         floorStationsRead = false;
@@ -1140,6 +1142,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // Lost-player help (FrontRooms3DGame.LostHelp.cs): D's switch, read once a run, and the lost watch's events.
         LostHelpRunBegin(profile);
         MapRunStarted?.Invoke(map, relay);
+        // The player phone's map side (FrontRooms3DGame.Phone.cs): after MapRunStarted, so the phone is made by then.
+        PhoneRunBegin();
         map.GenerationTier = tier;
         TierChanged?.Invoke(tier);
 #if UNITY_EDITOR
@@ -1507,7 +1511,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
 
     static string StationGateName(FrontRoomsMapHunter.StationGate why) =>
         why == FrontRoomsMapHunter.StationGate.Explored ? FrontRoomsMapHunter.StationExploreCells + " cells of the floor explored"
-            : why == FrontRoomsMapHunter.StationGate.Fallback ? FallbackSecondsNow.ToString("0", CultureInfo.InvariantCulture) + " s after the start door shut"
+            : why == FrontRoomsMapHunter.StationGate.Fallback ? FallbackSecondsNow.ToString("0", CultureInfo.InvariantCulture) + " s after the start door shut (with the reception gate: after its unlock)"
             : why == FrontRoomsMapHunter.StationGate.Left ? "left the station (onboarding off, tools)"
             : why == FrontRoomsMapHunter.StationGate.ThirdZone ? "a third zone (retired)" : "not due";
 
@@ -1604,8 +1608,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             + FirstSendWalkText(s) + " · grace " + (relay.ChaseGrace ? "on" : "off") + " · first leg " + (s.hunt ? "Hunt" : "Listen"));
     }
 
-    // M7's fallback clock: seconds since the start door shut behind the player on floor 1 (0 before it).
-    float StationFallbackClock => startDoorShutAt >= 0f ? elapsed - startDoorShutAt : 0f;
+    // M7's fallback clock: seconds since the start door shut behind the player on floor 1 (0 before it). RG8 (the reception gate,
+    // 2026-11-22): with floor 1's reception doors, since their unlock instead (StationClockStart), so no one is hunted while reading.
+    float StationFallbackClock => OnboardingClock(elapsed, startDoorShutAt, receptionOn && floor == 1, receptionUnlockAt);
 
     // M6 (FrontRoomsMapWorld.StationKeyTaken, raised by the floor key's take, M3): a sent Relay hunts to the take point
     // (v1: a noise it cannot miss, FrontRoomsMapHunter.HuntStation); one not yet sent starts with that hunt
@@ -1994,6 +1999,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // Lost-player help: a new floor starts with no re-plan asked and its count at 0.
         LostHelpFloorBegin();
         FloorChanged?.Invoke(map, relay, floor);
+        // The player phone: the last floor's stair door gone through; the new floor's rooms, marks and plans.
+        PhoneFloorBegin();
 #if UNITY_EDITOR
         AutopilotFloorStarted();
 #endif
@@ -2390,10 +2397,12 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // HK M-8 (KP-1b, DECISIONS #37, Red 2026-10-29): on the INSTANT pickup (nothing presents the key: shipped play
         // until D1.6's real key) the key HUD's B glyph plays the full lab P4 by itself: 0.5 s held at the hand position
         // (0.65, 0.30), then into the key panel's slot. A presented key hands over at HoldUntil instead (KP-1, M-5).
-        if (keyHud != null && (doorShot == null || !doorShot.Presenting(zone)))
+        // The reception gate: the door key plays no glyph into the key panel, which names the stair key (until RG7's two-key panel).
+        if (keyHud != null && zone != FrontRoomsMapWorld.DoorKeyZone && (doorShot == null || !doorShot.Presenting(zone)))
             keyHud.PickupInstant(HudIdentity(zone), rig != null ? rig.BaseFov : cam.fieldOfView);
         // The key panel fading in is the pickup cue until keys open doors (audit F1, 1.8).
-        Event("key", zone == FrontRoomsMapWorld.FloorKeyZone ? "floor key" : zone.ToString());
+        Event("key", zone == FrontRoomsMapWorld.FloorKeyZone ? "floor key" : zone == FrontRoomsMapWorld.DoorKeyZone ? "door key" : zone.ToString());
+        if (zone == FrontRoomsMapWorld.DoorKeyZone) OnDoorKeyTaken();
 #if UNITY_EDITOR
         if (autopilot) AutoKeyTaken(zone);
 #endif
@@ -2461,6 +2470,12 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             local = input.Move;
             sprintHeld = input.SprintHeld;
             slowHeld = input.SlowHeld;
+        }
+        // The phone in hand (CONTRACT sec. 2): the slow gait only, no run, while it is raised.
+        if (FrontRoomsPhoneLink.Raised)
+        {
+            sprintHeld = false;
+            slowHeld = true;
         }
         // C25: E and S that ended a close-up are latched until released (no door on the exit E, no walking backward on the exit S).
         if (useLatch && !EHeld()) useLatch = false;
@@ -2628,6 +2643,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
                 }
             }
         }
+        // The player phone's map: the room at room level, marks seen, the hum, the five events (FrontRooms3DGame.Phone.cs).
+        UpdatePhoneMap(dt);
         if (phase == Phase.Playing) UpdateAim(dt);   // A43: a live close-up aims at nothing (E, S and Esc are the close-up's)
 #if UNITY_EDITOR
         if (autoBaseline) AutoBaseBeforeRelayTick();
@@ -3065,6 +3082,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
 
     void OnDoorRattled(FrontRoomsMapWorld.Door door, Vector3 lockPoint)
     {
+        // The reception gate: a locked reception door's try costs nothing: the camera, the sound and the phone as any locked door
+        // (DoorLocked), never the Relay's noise or Attention (it is never out before the unlock). Its row: OnReceptionDoorTried.
+        if (map != null && map.IsReceptionDoor(door)) return;
         RattleHeard(lockPoint);
         // M8: the locked EXIT tried before the floor key was taken (BS3: a floor below the first counts on its own row).
         if (map != null && map.FloorKeyRule && map.IsExitDoor(door) && !map.StationKeyIsTaken)
@@ -3161,6 +3181,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             }
         }
         if (map.BodyDoors && prompt == null && bodyBumpUntil > elapsed) prompt = FrontRoomsLanguage.T(bodyBumpPrompt);
+        // The player phone (CONTRACT sec. 4): raised, nothing is aimed and no prompt shows; lowered, the docked phone, the
+        // charging set or an outlet takes the aim when nothing else has it.
+        PhoneAim(ray);
         if (previous != null && previous != aimed)
         {
             map.ReleaseHold(previous);
@@ -4765,7 +4788,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             else if ((input.UseDown || input.ShotBackDown || input.PauseDown) && FrontRoomsInspect.Age >= FrontRoomsShotTimings.Inspect.CancelAfter)
                 EndInspect(input.ShotBackDown);
         }
-        else if (input.PauseDown && (phase == Phase.Playing || phase == Phase.Paused))
+        // A67: while the phone's reader holds the world, Esc is the reader's (it shuts the page, as a close-up's Esc exits, C6).
+        else if (input.PauseDown && ((phase == Phase.Playing && !phoneReaderHold) || phase == Phase.Paused))
         {
             if (phase == Phase.Playing) SetPhase(Phase.Paused);
             else ResumeFromPause();
@@ -4808,7 +4832,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             // A43: a live close-up's rig ticks with the world, in UpdateMapPlay below.
             if (!liveInspect) rig?.Tick(u);
         }
-        if ((phase == Phase.Playing && mapPlay) || liveInspect)
+        // A67: the phone's reader holds the world as a reading close-up does (FrontRooms3DGame.Phone.cs): no map play under it.
+        UpdatePhoneReaderHold();
+        if ((phase == Phase.Playing && mapPlay && !phoneReaderHold) || liveInspect)
         {
             elapsed += dt;
             flashTime -= dt;
@@ -4823,6 +4849,10 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         }
         // C22 (D8): the stairwells show with X's chunk, in every phase of a run.
         if (mapPlay) UpdateStairwells();
+        // The reception gate: the read is counted in play and in the placard's close-up alike (FrontRooms3DGame.Reception.cs).
+        if (mapPlay) UpdateReception();
+        // The player phone: a plan close-up's read count (stored at 5 s) and its filing when it shuts, in every phase of a run.
+        if (mapPlay) UpdatePhonePlans();
         UpdateHud();
     }
     void UpdateHud()
@@ -4873,6 +4903,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             // A door that does not open by default (a registered locked door): the padlock and LOCKED alone (no key opens it, so no
             // NEEDS STAIR KEY line; the game visual line's FrontRoomsKeyHud.SetAimLockedDoor).
             if (FrontRoomsMapWorld.IsLockedDoor(aimed)) keyHud.SetAimLockedDoor(HudIdentity(aimKeyZone));
+            // The reception gate: a locked reception door names neither the stair key nor NEEDS STAIR KEY (ReceptionHudAim).
+            else if (ReceptionHudAim()) { }
             else keyHud.SetAim(aimKind, HudIdentity(aimKeyZone), aimKeyHeld, FrontRoomsKeyHud.WantsWords(aimKind) && prompt != null ? DisplayPrompt(prompt) : null);
         }
         if (promptText != null)
@@ -4927,6 +4959,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         else if (keyPanel != null) keyPanel.SetActive(showKey);
         if (contextPanel != null) contextPanel.SetActive(play && hint.Length > 0);
         UpdateCaptions(play);
+        // The raised phone: the caption card rises clear of its body (FrontRooms3DGame.Phone.cs).
+        PhoneCaptionLift();
     }
 
     // Captions: one line per sound, with its direction from where the player looks, fading out at the end.
@@ -4935,7 +4969,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     {
         if (captionPanel == null) return;
         var lines = FrontRoomsCaptions.Lines;
-        var show = play && FrontRoomsSettings.Captions && lines.Count > 0;
+        // The phone's reader holds the world as a reading close-up does: the lines wait, hidden (FrontRooms3DGame.Phone.cs).
+        var show = play && !phoneReaderHold && FrontRoomsSettings.Captions && lines.Count > 0;
         if (captionPanel.activeSelf != show) captionPanel.SetActive(show);
         if (!show) return;
         var eye = rig != null ? rig.BaseEye : new Pose(cam.transform.position, cam.transform.rotation);
@@ -4983,6 +5018,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     // EXAMINE hold end; call PickupFlight(..., clock, takeOffClock) then).
     void OnKeyHandoff(GridCoord zone, Vector2 viewport, float depth, float clock)
     {
+        // The reception gate: the door key never flies into the key panel (FrontRoomsDoorShot.HandsOffToHud keeps it in the pocket).
+        if (zone == FrontRoomsMapWorld.DoorKeyZone) return;
         if (keyHud != null) keyHud.PickupFlight(HudIdentity(zone), viewport, depth, rig != null ? rig.BaseFov : cam.fieldOfView, clock);
     }
 
@@ -5142,6 +5179,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (map != null && map.KeyPresenter != null && map.KeyPresenter.Target == doorShot) map.KeyPresenter = null;
         FrontRoomsDoorShot.KeyHandoff -= OnKeyHandoff;
         LostHelpOff();
+        PhoneRunOff();
         if (map != null) MapRunEnded?.Invoke();
         OnDestroyMobile();
         BodyDoorsActive = false;
@@ -5558,7 +5596,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         else if (autoExitWanted && autoExitDone && !autoBotAfterExit) AutopilotFinish("exits");
         // A bot-after-exit run follows the bot (caught, or its budget below); it ends early only when the walk failed.
         else if (autoBotAfterExit && autoExitDone && !autoBotHandedOff) AutopilotFinish("the exit walker failed (floor " + floor + ", step " + AutoExitStepNames[autoExitStep] + ")");
-        else if (autoPlayClock >= (autoBaseline ? autoBotSeconds : autoExitWanted ? AutoExitPlayLimit : AutoRoutesPlaySeconds)) AutopilotFinish("time");
+        else if (autoPlayClock >= (autoBaseline ? autoBotSeconds : autoExitWanted ? AutoExitPlayLimit : AutoRoutesPlaySeconds) + AutoReceptionSeconds) AutopilotFinish("time");
     }
 
     /// <summary>Walk the current route; plan a new far route when it ends or the walk stalls.</summary>
@@ -5580,6 +5618,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             AutoStationTakeSteer(dt, out local);
             return;
         }
+        // The reception gate (FrontRooms3DGame.Reception.cs): the door key, the read and E1's unlock come first, for every autopilot.
+        if (AutoReceptionSteer(dt, out local)) return;
         // The tools' routes (FrontRooms3DGame.AutoRoutes.cs) steer once floor 1's station rows are in; until then the walk below.
         if (toolRouteOn && AutoRoutesSteer(dt, out local, out sprint)) return;
         // The EXIT scenario walks on its own from the first step past the stream rooms' door (C22).
@@ -6629,8 +6669,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         switch (autoExitStep)
         {
             case ExitRoute:
-                // Floor 1: the usual walk out of the stream rooms first.
-                if (floor <= 1 && inStartRooms) { autoExitClock = 0f; break; }
+                // Floor 1: the usual walk out of the stream rooms first; then the reception gate's walk (its own clock).
+                if (floor <= 1 && (inStartRooms || AutoReceptionActive)) { autoExitClock = 0f; break; }
                 if (!autoExitPlanChecked)
                 {
                     autoExitPlanChecked = true;
@@ -7341,7 +7381,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // M3 / M6: the floor key taken by E as the walk passes the KeySpot on its way to E1, before the first send, as a
         // player who reads the room would (AutoStationTakeBegin, then AutoStationTakeStep each frame; the stand and the
         // facing are AutoStationTakeSteer's).
-        if (autoStationTake == 0 && relay != null && !relay.Released && map.StationAnchor(ModuleMarkerKind.KeySpot, out var keyAt, out var keyTurn, out _)
+        // The reception gate: its walk first (the door key, the read, E1's unlock); the stair key's take waits for it.
+        AutoReceptionTick();
+        if (autoStationTake == 0 && !AutoReceptionActive && relay != null && !relay.Released && map.StationAnchor(ModuleMarkerKind.KeySpot, out var keyAt, out var keyTurn, out _)
             && Vector2.Distance(Flat(playerRoot.position), Flat(keyAt)) <= AutoStationKeyReach)
             AutoStationTakeBegin(keyAt, keyTurn);
         if (autoStationTake >= 1 && autoStationTake <= 3) AutoStationTakeStep(l);
@@ -7372,9 +7414,10 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         var why = stationSendWhy;
         var left = why == FrontRoomsMapHunter.StationGate.Left;
         var explored = why == FrontRoomsMapHunter.StationGate.Explored;
-        var shutFor = stationSendAt - startDoorShutAt;
+        // RG8: the onboarding's clock starts at the reception's unlock with the reception gate, else at the start door's shut.
+        var shutFor = stationSendAt - StationClockStart;
         var gateOk = explored ? !OnboardOffForTools && stationSendExplored >= FrontRoomsMapHunter.StationExploreCells
-            : why == FrontRoomsMapHunter.StationGate.Fallback ? startDoorShutAt >= 0f && shutFor >= FallbackSecondsNow - .05f
+            : why == FrontRoomsMapHunter.StationGate.Fallback ? StationClockStart >= 0f && shutFor >= FallbackSecondsNow - .05f
                 && (OnboardOffForTools || stationSendExplored < FrontRoomsMapHunter.StationExploreCells)
             : left && OnboardOffForTools && stationSendPath >= FrontRoomsMapHunter.StationLeaveCells;
         var ringed = FrontRoomsExitPlanner.InAreaOrRing(l.station, s.cell);
@@ -7876,7 +7919,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     /// The EXIT in view (plan 6 step 4): physics rays at eye height from the stream rooms, 2, 6 and 16 m behind the door
     /// line on its axis (a point past the stream rooms' rear wall is moved to 0.5 m inside it), from D's middle and
     /// from E1, to the middle of the EXIT sign's renderers. Nothing may be hit on the way but the sign itself and the
-    /// player's own body; the stream rooms' door must still stand open.
+    /// player's own body; the stream rooms' door must still stand open. A shut reception leaf (the reception gate) lets a
+    /// ray by only through its glass, the player-side sight rule (FrontRoomsDoorLite.PassesPlayerSight); every origin
+    /// still counts while the gate is shut.
     /// </summary>
     void AutoStationSight(FrontRoomsExitSign sign)
     {
@@ -7915,21 +7960,36 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         labels.Add("E1");
         Physics.SyncTransforms();
         var ok = roomStream != null && roomStream.TerminalDoorOpen;
+        var receptionLeafBlocks = false;
         var parts = new List<string>();
         for (var i = 0; i < points.Count; i++)
         {
             var ray = target - points[i];
             var blockers = new List<string>();
+            var glass = "";
             foreach (var hit in Physics.RaycastAll(points[i], ray.normalized, ray.magnitude, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (hit.collider == playerBody || hit.collider.transform.IsChildOf(sign.transform)) continue;
+                // The reception gate: a shut reception leaf lets a ray by only through its glass (liteRect inset 10 mm), the
+                // rule the hunter's VisibleThroughLites uses; the rest of the leaf blocks like a wall. The old skip of the whole
+                // leaf reported clear while the sign stood mostly hidden: the rays cross E1 at 1.93-2.09 m, today's glass top is
+                // 1.905 m (游戏视觉, 2026-11-22). The crossing height is logged for RG7's door.
+                if (map.IsReceptionDoorLeaf(hit.collider))
+                {
+                    var up = AutoF(hit.point.y - map.transform.position.y, "0.000") + " m up";
+                    if (FrontRoomsDoorLite.PassesPlayerSight(hit.collider, hit.point)) { glass += ", through " + hit.collider.name + "'s glass " + up; continue; }
+                    receptionLeafBlocks = true;
+                    blockers.Add(hit.collider.name + " (a shut reception leaf, outside its glass) at " + AutoF(hit.distance, "0.0") + " m, " + up);
+                    continue;
+                }
                 blockers.Add(hit.collider.name + " at " + AutoF(hit.distance, "0.0") + " m");
             }
             ok &= blockers.Count == 0;
-            parts.Add(labels[i] + " (" + AutoF(ray.magnitude, "0.0") + " m): " + (blockers.Count == 0 ? "clear" : "HIT " + string.Join(", ", blockers)));
+            parts.Add(labels[i] + " (" + AutoF(ray.magnitude, "0.0") + " m): " + (blockers.Count == 0 ? "clear" + glass : "HIT " + string.Join(", ", blockers)));
         }
         AutoStationCheck(ok, "the EXIT in view: rays at eye height (" + AutoF(EyeHeight) + " m) to the sign's middle, " + AutoF(target.y - map.transform.position.y) + " m up over "
-            + l.front + " -> " + l.exit + ", the stream door " + (roomStream != null && roomStream.TerminalDoorOpen ? "open" : "NOT open") + ": " + string.Join("; ", parts));
+            + l.front + " -> " + l.exit + ", the stream door " + (roomStream != null && roomStream.TerminalDoorOpen ? "open" : "NOT open") + ": " + string.Join("; ", parts)
+            + (receptionLeafBlocks ? " (a shut reception leaf passes a ray only through its glass: the door and its glass are RG7's)" : ""));
     }
 
     /// <summary>
@@ -8104,6 +8164,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             if (!autoStationShut) AutoStationCheck(false, "the start door never shut");
             if (autoStationTake < 4) AutoStationCheck(false, "the floor key was never taken (M3; the take's stage " + autoStationTake + ")");
             else if (!autoStationPanelRow) AutoStationCheck(false, "the key panel after the take was never checked (left floor 1 within 1.5 s of the take)");
+            // The reception gate: a run whose reception doors stood walked through them.
+            AutoReceptionFinish();
             if (autoRouteStage == 0) AutoStationCheck(false, "M5: the route at the start was never checked");
             else if (autoStationTake >= 4 && autoRouteStage < 3) AutoStationCheck(false, "M5: the route's flip at the take was never checked (stage " + autoRouteStage + ")");
             if (OnboardOffForTools)
@@ -8127,7 +8189,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
                     var clock = StationFallbackClock;
                     AutoStationCheck(floorExplored < FrontRoomsMapHunter.StationExploreCells && clock < FrontRoomsMapHunter.StationSendSeconds,
                         "onboarding: no send on floor 1 in this run (explored " + floorExplored + " < " + FrontRoomsMapHunter.StationExploreCells + " cells, " + AutoF(clock, "0.0") + " < "
-                        + AutoF(FrontRoomsMapHunter.StationSendSeconds, "0") + " s since the start door shut); the run passes without a release on floor 1");
+                        + AutoF(FrontRoomsMapHunter.StationSendSeconds, "0") + " s on the onboarding's clock, from " + (receptionOn ? "the reception's unlock" : "the start door's shut")
+                        + "); the run passes without a release on floor 1");
                 }
             }
             if (autoExitWanted && autoStationBelowRows < autoExitCycles)

@@ -103,10 +103,19 @@ public static class FrontRoomsFmodVerify
         { SoundIds.ScreenWhine, new string[0] },
         { SoundIds.ScreenPowerOn, new string[0] },
         { SoundIds.ScreenPowerOff, new string[0] },
+        { SoundIds.PhoneRaise, new string[0] },
+        { SoundIds.PhoneLower, new string[0] },
+        { SoundIds.PhoneKey, new string[0] },
+        { SoundIds.PhoneReadOpen, new string[0] },
+        { SoundIds.PhoneReadClose, new string[0] },
+        { SoundIds.PhoneLowBattery, new string[0] },
+        { SoundIds.PhoneDock, new string[0] },
+        { SoundIds.PhoneChargerHum, new string[0] },
+        { SoundIds.PhoneUnplug, new string[0] },
     };
 
     static readonly string[] Globals = { SoundIds.Param.Tension, SoundIds.Param.Zone, SoundIds.Param.Tier };
-    static readonly string[] Buses = { SoundIds.BusAmbience, SoundIds.BusSfx, SoundIds.BusMusic, SoundIds.BusSubjective, SoundIds.BusScreen };
+    static readonly string[] Buses = { SoundIds.BusAmbience, SoundIds.BusSfx, SoundIds.BusMusic, SoundIds.BusSubjective, SoundIds.BusScreen, SoundIds.BusPhone };
 
     [MenuItem("FrontRooms/Audio/Verify FMOD banks against code")]
     public static bool Verify()

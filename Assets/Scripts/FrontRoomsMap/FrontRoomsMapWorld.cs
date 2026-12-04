@@ -1437,6 +1437,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         if (station.floorStation) { if (plan.walk != null) stationWalk.AddRange(plan.walk); }
         else
             for (var y = station.door.y; y <= station.front.y; y++) stationWalk.Add(new GridCoord(station.door.x, y));
+        // The player phone: a new station brings its own charging set (FrontRoomsMapWorld.Phone.cs).
+        phoneSet = null;
         stationSet = FrontRoomsStationSet.Create(this, station, module, stationSkin.wall, trim, doorLeaf);
         foreach (var coord in Cache.Carve.Touched)
             if (built.ContainsKey(coord)) RebuildChunk(coord);
@@ -1466,6 +1468,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     {
         FloorHasStation = false;
         stationKeyTaken = false;
+        // The reception gate (FrontRoomsMapWorld.Reception.cs): its doors, the door key and the read go with the station.
+        ForgetReception();
         // M3: the floor key's rule goes with the station, and so does a floor key held (no zone ever holds its identity).
         floorKey = noInteriorLocks = false;
         keysHeld.Remove(FloorKeyZone);
@@ -1484,6 +1488,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             Kill(stationSet.gameObject);
             stationSet = null;
         }
+        phoneSet = null;
     }
 
     /// <summary>The map holds a station (SetStation): the floor-1 start group's room is carved, skinned and dressed.</summary>
@@ -2971,6 +2976,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         if (floorKey && !keysHeld.Contains(FloorKeyZone) && StationAnchor(ModuleMarkerKind.KeySpot, out var floorKeyAt, out var floorKeyTurn, out var floorKeyCell)
             && MapGrid.ChunkOf(floorKeyCell) == coord)
             SpawnFloorKey(chunk, floorKeyAt, floorKeyTurn);
+        // The reception gate (FrontRoomsMapWorld.Reception.cs): the door key on the SECURITY counter, until taken.
+        SpawnDoorKeyIn(chunk, coord);
         RegisterRelayEntries(chunk, data);
         AddZoneGrades(chunk, data);
         AddPoolLooks(chunk, data);
@@ -5024,6 +5031,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         var p = module.props[index];
         var spawned = FrontRoomsKitLibrary.Spawn(p.kit, root, new Vector3(ox + p.x, p.y, oz + p.z), p.yaw, null, !p.noCollider, p.kit);
         if (spawned == null) return null;
+        // A module's receptacle docks the player phone (FrontRoomsMapWorld.Phone.cs).
+        PhoneDockProp(p.kit, spawned);
         if (TagModuleProps)
         {
             var tag = spawned.AddComponent<FrontRoomsModulePropTag>();
@@ -5255,8 +5264,10 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     {
         holdToUse = false;
         if (c == null) return null;
-        // A look+E key's trigger (KeyPickupNeedsE).
-        if (keyByCollider.ContainsKey(c)) return "E  ·  TAKE KEY";
+        // The player phone's targets (an outlet, the docked phone, the charging set: FrontRoomsMapWorld.Phone.cs).
+        if (IsPhoneTarget(c)) return PhoneDescribe();
+        // A look+E key's trigger (KeyPickupNeedsE). The reception gate: the door key says READ THE EVACUATION PLAN until the read.
+        if (keyByCollider.TryGetValue(c, out var takeZone)) return takeZone == DoorKeyZone && ReceptionReadPending ? ReceptionReadPrompt : "E  ·  TAKE KEY";
         // A registered locked door (a door that does not open by default): LOCKED, with no key to name (no key opens it).
         if (IsLockedDoor(c)) return LockedDoorPrompt;
         if (doorByCollider.TryGetValue(c, out var door))
@@ -5266,6 +5277,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             if (BodyDoors && !NeedsKey(door))
                 return BodyDoorPullPrompt(door) ?? (IsAlarmArmed(door) ? "ALARMED" : null);
             if (door.open) return "E  ·  SHUT DOOR";
+            // The reception gate (RG1): its two doors name where the door key is, or the unlock once it is in the hand.
+            if (IsReceptionDoor(door) && NeedsKey(door)) return LockedHere(door) ? ReceptionLockedPrompt : UnlockPrompt;
             // M3 (A22): on a floor-key floor a locked door names the stair key (the EXIT, and any inner door locked there).
             if (floorKey && NeedsKey(door)) return LockedHere(door) ? LockedNeedsStairKey : UnlockPrompt;
             // C16 (V7b): an armed alarm door that needs no key says so (Kind AlarmDoor); a locked one keeps the key's words.
@@ -5298,6 +5311,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         keyZone = default;
         haveKey = false;
         if (c == null) return AimKind.None;
+        if (IsPhoneTarget(c)) return PhoneKind();
         if (keyByCollider.ContainsKey(c)) return AimKind.TakeKey;
         // A registered locked door: the padlock, as a keyless locked door (no key zone, no key held).
         if (IsLockedDoor(c)) return AimKind.Locked;
@@ -5310,6 +5324,13 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             if (door.open || BodyDoors && !NeedsKey(door) && door.angle > LatchedDegrees) return AimKind.Shut;
             // C16 (V7b): an armed alarm door (not tripped this floor) answers AlarmDoor; once tripped it is a plain Open.
             if (!NeedsKey(door)) return IsAlarmArmed(door) ? AimKind.AlarmDoor : AimKind.Open;
+            // The reception gate (RG1): only the door key opens its doors, from either side, named by DoorKeyZone.
+            if (IsReceptionDoor(door))
+            {
+                keyZone = DoorKeyZone;
+                haveKey = keysHeld.Contains(DoorKeyZone);
+                return haveKey ? AimKind.LockedHaveKey : AimKind.Locked;
+            }
             // The locked EXIT (ExitLocked, C23 round 3): no zone key fits it, so never LockedHaveKey. The floor key does (M3).
             if (IsExitDoor(door) && !floorKey) return AimKind.Locked;
             if (Cache != null)
@@ -5339,7 +5360,18 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// </summary>
     public UseResult Use(Collider c)
     {
-        if (c != null && keyByCollider.ContainsKey(c)) return TakeKeyByE(c) ? UseResult.KeyTaken : UseResult.None;
+        // The player phone's targets: the map makes the phone's call (Dock, Grab, GiveCharger) and answers None.
+        if (IsPhoneTarget(c)) return PhoneUse();
+        if (c != null && keyByCollider.TryGetValue(c, out var takeZone))
+        {
+            // The reception gate (RG3): the door key refuses before the read; nothing is taken and nothing is heard.
+            if (takeZone == DoorKeyZone && ReceptionReadPending)
+            {
+                RefuseDoorKey(c.bounds.center);
+                return UseResult.None;
+            }
+            return TakeKeyByE(c) ? UseResult.KeyTaken : UseResult.None;
+        }
         // A registered locked door (Red 2026-11-12): E rattles it as a keyless locked door, every press past Rattle.Duration; nothing opens.
         if (IsLockedDoor(c)) return RattleLockedDoor(c, player != null ? player.position : c.bounds.center) ? UseResult.Rattled : UseResult.None;
         if (c == null || !doorByCollider.TryGetValue(c, out var door)) return UseResult.None;
@@ -5507,6 +5539,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         DoorLocked?.Invoke(at);
         if (door != null) DoorRattled?.Invoke(door, lockPoint);
         else if (heard) LockedDoorRattled?.Invoke(lockPoint);
+        // The reception gate: a locked reception door tried (E or the body), for the game's events and the bots.
+        if (door != null && IsReceptionDoor(door)) ReceptionDoorTried?.Invoke(door, lockPoint);
     }
 
     /// <summary>
@@ -5532,8 +5566,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// door, keeps the floor's rule. Nothing in the game sets it.</summary>
     public Func<Door, bool?> LockRuleForTools { get; set; }
 
-    public bool LockedByRule(Door door) => door != null && !IsRunDoor(door) && !IsPoolFireStairDoor(door)
-        && (IsExitDoor(door) ? exitLocked : LockRuleForTools?.Invoke(door) ?? InteriorDoorsLocked);
+    public bool LockedByRule(Door door) => door != null && (IsReceptionDoor(door) || (!IsRunDoor(door) && !IsPoolFireStairDoor(door)
+        && (IsExitDoor(door) ? exitLocked : LockRuleForTools?.Invoke(door) ?? InteriorDoorsLocked)));
 
     /// <summary>
     /// §7 Q3 seam, the only place the key rule lives: the zone whose key opens this door from
@@ -5546,6 +5580,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     public GridCoord? KeyFor(Door door, Vector3 from)
     {
         if (!NeedsKey(door) || Cache == null) return null;
+        // The reception gate (RG1): its doors take the door key alone, from either side; the floor key never fits them.
+        if (IsReceptionDoor(door)) return keysHeld.Contains(DoorKeyZone) ? DoorKeyZone : (GridCoord?)null;
         if (floorKey) return keysHeld.Contains(FloorKeyZone) ? FloorKeyZone : (GridCoord?)null;
         if (IsExitDoor(door)) return null;
         var zone = Cache.ZoneOf(CellOf(from)).id;
@@ -5580,7 +5616,10 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         if (door.rig != null) door.rig.Jolt(FrontRoomsShotTimings.Unlock.LeafShiftMetres);
         else JoltLeaf(door, FrontRoomsShotTimings.Unlock.LeafShiftMetres, 0f, FrontRoomsShotTimings.Unlock.BoltJolt);
         if (IsExitDoor(door) && exitLocked) SetExitLocked(false);
+        // The reception gate (RG1): one lock for both doors, and the door key stays in this one (out of the hand).
+        var reception = UnlockReception(door);
         DoorUnlocked?.Invoke(door, hold.zone, LockPose(door, hold.from).position);
+        if (reception) RaiseReceptionUnlocked(door);
     }
 
     /// <summary>A key turn given up before its commit: the hold goes and the door is still locked. Nothing is raised.</summary>
@@ -7551,6 +7590,12 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                 if (keyByCollider.Count > 0 && go.TryGetComponent<Collider>(out var trigger) && keyByCollider.ContainsKey(trigger)) continue;
                 var d = go.transform.position - p;
                 if (new Vector2(d.x, d.z).sqrMagnitude > .9f * .9f) continue;
+                // The reception gate (RG3): no walk-over take of the door key before the read either.
+                if (zone == DoorKeyZone && ReceptionReadPending)
+                {
+                    RefuseDoorKey(go.transform.position);
+                    continue;
+                }
                 TakeKey(chunk, i);
             }
     }
@@ -7580,6 +7625,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         var (go, zone, _) = chunk.keys[index];
         chunk.keys.RemoveAt(index);
         keysHeld.Add(zone);
+        // The reception gate: the door key is taken for the floor (a rebuild never lays it on the counter again).
+        if (zone == DoorKeyZone) doorKeyTaken = true;
         // A look+E trigger is spent: no query finds a key that is already taken.
         if (keyByCollider.Count > 0 && go.TryGetComponent<Collider>(out var trigger) && keyByCollider.Remove(trigger)) trigger.enabled = false;
         KeyPickupStarted?.Invoke(zone, go.transform.position);

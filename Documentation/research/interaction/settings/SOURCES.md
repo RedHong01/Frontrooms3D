@@ -443,3 +443,20 @@ Every source below was opened on 2026-10-24 (by the account-B research agents be
 | R4-S70 | https://docs.unity3d.com/6000.2/Documentation/Manual/urp/shader-stripping-features.html; `.../urp/shader-stripping.html` (Unity 6.2 pages; the 6000.3 path returned 404) | Which assets are included; strip a feature in every asset; Strip Unused Variants required | write-up |
 | R4-S71 | https://www.imore.com/apple-clears-120hz-iphone-13-pro-confusion-developers | Secondary report on the ProMotion plist key | agent |
 | R4-S72 | https://issuetracker.unity.com/api/v1.0/redirects/slug/frame-rate-stutters-in-macos-player-when-vsynccount-is-2-or-more | Title only ("Frame rate stutters in macOS Player when vSyncCount is 2 or more"); body not readable | agent |
+
+## R5 · The in-game phone's settings (`IA.md` §8)
+
+Opened 2026-12-03 by this line's fetch agents; links only, nothing downloaded. The phone's own research and its sources: `../../reports/游戏内 随身智能设备 界面调研.md`.
+
+| # | URL | What it shows | Owner | Accessed | Usage note |
+|---|---|---|---|---|---|
+| R5-S1 | https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/101 | Text display: resize to 200 % without loss; scroll one way; icons scale with text; minimum body height PC 18 px at 1080p, mobile 18 / 36 / 72 px at 100 / 200 / 400 DPI | Microsoft | 2026-12-03 | © Microsoft; link only; page marked archive, current copy on docs.xbox.com |
+| R5-S2 | https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/107 | Input: consider toggles for held controls; settings menus operable with single presses | Microsoft | 2026-12-03 | as R5-S1 |
+| R5-S3 | https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/117 | Moving, blinking or flashing content on a UI with text needs a way to disable it entirely | Microsoft | 2026-12-03 | as R5-S1 |
+| R5-S4 | https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/118 | Photosensitivity: flash limits; stripe patterns fail above 10 % contrast over about 20 % of the screen | Microsoft | 2026-12-03 | as R5-S1 |
+| R5-S5 | https://developer.apple.com/help/app-store-connect/manage-app-accessibility/larger-text-evaluation-criteria | App Store Larger Text label: 200 % or the system maximum; an in-app control counts; no overlap or severe truncation | Apple | 2026-12-03 | © Apple; read as an extracted summary: re-read before claiming the label |
+| R5-S6 | https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/accessibility/accessibilitysettings | `AccessibilitySettings` is supported on Android and iOS | Unity | 2026-12-03 | © Unity; link only; same members in the 6000.6.3f1 editor's `UnityEngine.AccessibilityModule.xml` |
+| R5-S7 | https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/accessibility/accessibilitysettings/fontscale | `fontScale`: the system font scale; no value range given | Unity | 2026-12-03 | as R5-S6 |
+| R5-S8 | https://gameaccessibilityguidelines.com/allow-interfaces-to-be-resized/ | Make interfaces resizable from a good default; some players want them smaller | Game Accessibility Guidelines project | 2026-12-03 | link only |
+| R5-S9 | https://gameaccessibilityguidelines.com/avoid-flickering-images-and-repetitive-patterns/ | Flashes and repeated patterns, scanlines among them; offer to disable; do not call a setting epilepsy safe | Game Accessibility Guidelines project | 2026-12-03 | link only |
+| R5-S10 | https://gameaccessibilityguidelines.com/avoid-provide-alternatives-to-requiring-buttons-to-be-held-down/ | Toggle where holding is not essential, ideally as a setting | Game Accessibility Guidelines project | from the phone report | link only |

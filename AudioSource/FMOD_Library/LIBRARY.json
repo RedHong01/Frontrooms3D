@@ -2124,6 +2124,121 @@
   "seconds": 0.1231,
   "source": "536414@0.04s -5 st + 453301@0.48s"
  },
+ "Phone/phone_charger_hum_loop.wav": {
+  "note": "the charger's transformer under load; every partial a multiple of the room's mains, so it never beats",
+  "seconds": 3.9993,
+  "source": "synthesized: 240 cycles of 60.01 Hz mains"
+ },
+ "Phone/phone_dock_01.wav": {
+  "note": "plug in, cradle on the carpet, the handset dropped in (seat at 0.42 s)",
+  "seconds": 0.6571,
+  "source": "synthesized + 757195@0.04s +5 st"
+ },
+ "Phone/phone_dock_02.wav": {
+  "note": "plug in, cradle on the carpet, the handset dropped in (seat at 0.42 s)",
+  "seconds": 0.6325,
+  "source": "synthesized + 757195@0.04s +5 st"
+ },
+ "Phone/phone_dock_03.wav": {
+  "note": "plug in, cradle on the carpet, the handset dropped in (seat at 0.42 s)",
+  "seconds": 0.6646,
+  "source": "synthesized + 757195@0.04s +5 st"
+ },
+ "Phone/phone_key_01.wav": {
+  "note": "a key: the screen changes",
+  "seconds": 0.1631,
+  "source": "synthesized: a rubber-dome key"
+ },
+ "Phone/phone_key_02.wav": {
+  "note": "a key: the screen changes",
+  "seconds": 0.1756,
+  "source": "synthesized: a rubber-dome key"
+ },
+ "Phone/phone_key_03.wav": {
+  "note": "a key: the screen changes",
+  "seconds": 0.1683,
+  "source": "synthesized: a rubber-dome key"
+ },
+ "Phone/phone_key_04.wav": {
+  "note": "a key: the screen changes",
+  "seconds": 0.1696,
+  "source": "synthesized: a rubber-dome key"
+ },
+ "Phone/phone_key_05.wav": {
+  "note": "a key: the screen changes",
+  "seconds": 0.1714,
+  "source": "synthesized: a rubber-dome key"
+ },
+ "Phone/phone_lowbatt_beep.wav": {
+  "note": "the low-battery tone: 0.22 s, the phone's only tone",
+  "seconds": 0.236,
+  "source": "synthesized: a piezo disc on 2048 Hz"
+ },
+ "Phone/phone_lower_01.wav": {
+  "note": "put away",
+  "seconds": 0.2795,
+  "source": "429080@23.45s + a synthesized tilt-switch tick"
+ },
+ "Phone/phone_lower_02.wav": {
+  "note": "put away",
+  "seconds": 0.3031,
+  "source": "429080@41.95s + a synthesized tilt-switch tick"
+ },
+ "Phone/phone_lower_03.wav": {
+  "note": "put away",
+  "seconds": 0.2762,
+  "source": "429080@30.20s + a synthesized tilt-switch tick"
+ },
+ "Phone/phone_raise_01.wav": {
+  "note": "drawn from the jacket, the screen wakes",
+  "seconds": 0.39,
+  "source": "429080@3.87s + a synthesized tilt-switch tick"
+ },
+ "Phone/phone_raise_02.wav": {
+  "note": "drawn from the jacket, the screen wakes",
+  "seconds": 0.39,
+  "source": "429080@28.89s + a synthesized tilt-switch tick"
+ },
+ "Phone/phone_raise_03.wav": {
+  "note": "drawn from the jacket, the screen wakes",
+  "seconds": 0.39,
+  "source": "429080@14.26s + a synthesized tilt-switch tick"
+ },
+ "Phone/phone_read_close_01.wav": {
+  "note": "the reader closed: a lighter key",
+  "seconds": 0.1633,
+  "source": "synthesized: a rubber-dome key"
+ },
+ "Phone/phone_read_close_02.wav": {
+  "note": "the reader closed: a lighter key",
+  "seconds": 0.1609,
+  "source": "synthesized: a rubber-dome key"
+ },
+ "Phone/phone_read_open_01.wav": {
+  "note": "READ pressed firmly, the hand settling to read",
+  "seconds": 0.27,
+  "source": "synthesized key + 429080@16.37s"
+ },
+ "Phone/phone_read_open_02.wav": {
+  "note": "READ pressed firmly, the hand settling to read",
+  "seconds": 0.27,
+  "source": "synthesized key + 429080@33.03s"
+ },
+ "Phone/phone_unplug_01.wav": {
+  "note": "the handset lifted out, the plug drawn (0.2 s); soft",
+  "seconds": 0.3445,
+  "source": "synthesized + 757195@0.04s +5 st"
+ },
+ "Phone/phone_unplug_02.wav": {
+  "note": "the handset lifted out, the plug drawn (0.2 s); soft",
+  "seconds": 0.3408,
+  "source": "synthesized + 757195@0.04s +5 st"
+ },
+ "Phone/phone_unplug_03.wav": {
+  "note": "the handset lifted out, the plug drawn (0.2 s); soft",
+  "seconds": 0.3511,
+  "source": "synthesized + 757195@0.04s +5 st"
+ },
  "Relay/relay_lockon_chime.wav": {
   "note": "the only chime in the game",
   "seconds": 0.53,

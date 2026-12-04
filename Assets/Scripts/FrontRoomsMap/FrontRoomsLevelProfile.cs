@@ -45,6 +45,19 @@ public sealed class FrontRoomsLevelProfile : ScriptableObject
     [Header("Floor-1 start group (A26)")]
     [Tooltip("The station module (the Front Desk) floor 1's start group is built from, behind the start door. Never a random pick: it is not in Modules. Empty: today's start (the title's root search, the EXIT 14-18 cells away).")]
     public FrontRoomsRoomModule stationModule;
+    [Tooltip("The reception gate (Red 2026-11-22; MAP_GENERATION.md, Reception gate): floor 1's first room keeps its two ways out, E1 and E2, as map doors on one lock, and the door key lies on the SECURITY counter (the stair key stays on its hook). USE with the door key unlocks both doors at once and the key stays in the lock; then walking in opens (body doors). The onboarding's 180 s fallback counts from that unlock. The start door is never touched. Off (or -receptionDoorsOff): today's arches. Floor 1 with a station only. Takes effect on the next run.")]
+    public bool receptionDoors = false;
+    [Tooltip("RG3: the door key refuses (READ THE EVACUATION PLAN) until the evacuation plan is read, as Reception Read says. Off (or -readGateOff, the tools' switch for bots): the door key takes at once and nothing is counted; the doors stay locked. Read only with Reception Doors on.")]
+    public bool receptionReadGate = false;
+    [Tooltip("D1 (Red 2026-11-22: the close-up, 5 s in all): CloseUp, the placard's close-up open 5 s in all (unscaled time, visits add up; where the close-up cannot open, the look counts instead, so the key always becomes takeable); Look, facing the placard within 2.4 m for 2 s.")]
+    public ReceptionReadMode receptionRead = ReceptionReadMode.CloseUp;
+    [Tooltip("D3 (Red 2026-11-22: once per launch): OncePerLaunch, the first run after the game starts needs the read and later runs in that launch keep the key free (a static flag, never PlayerPrefs); EveryRun, every run (playtest tools).")]
+    public ReceptionReadRepeat receptionReadRepeat = ReceptionReadRepeat.OncePerLaunch;
+
+    /// <summary>D1: what counts as reading the evacuation plan in floor 1's reception.</summary>
+    public enum ReceptionReadMode { CloseUp, Look }
+    /// <summary>D3: how often the reception's read is asked.</summary>
+    public enum ReceptionReadRepeat { OncePerLaunch, EveryRun }
 
     [Header("Run! rooms (L7; R2, off in the PT4 snapshot)")]
     [Tooltip("Master switch, off by default. On: alarm corridors are planned in Standard zones first met at tier 2 or later and after the run's first send (never the arrival zone), at most one a floor from the run's deck, 7 cells for the run's first, then 9, 12 from tier 4, 14 at tier 5 where it fits (71 s.9 cards 1-3), with the Run finish, the rig's lamps, the alarm (RoomTriggered / RoomReset), the goal door (RN-F, F5, never locked) and no other trigger in the host zone or beyond the goal door. Off: today's map, byte for byte.")]

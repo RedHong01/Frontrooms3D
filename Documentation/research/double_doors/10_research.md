@@ -848,3 +848,157 @@ Pages with photos that would help a look round, if Red allows a download batch. 
 - **No period photograph of a 1985-93 US natatorium door was found or opened.** The FRP evidence is patents and maker histories; the pool evidence is post-1993.
 - The 1985 *Planning Facilities for Athletics, Physical Education and Recreation* (ERIC ED252951, 278 pp.) has a swimming-pool chapter, but its PDF is over the fetch limit and was not read.
 - The UBC 1988 / 1991 text on occupant loads and safety glazing was not found online; the IBC values used are marked LATER.
+
+---
+
+# Part R · The reception doors (RG7, 2026-11-22)
+
+- **Line and run:** 游戏视觉 (ledger key `visual`), account E, for 总控 (`local_e91fe10c-7c2d-4feb-a4ac-31bfb4e66663` since 15:27). Workflow wf_96b213a3-a6c (journal tag `RG7-DOORS`, work folder `W/structures_assets/kits/reception_doors`), stages D1 TODAY (14:58-15:28), D2 PERIOD (14:59-15:29), BUILD (15:31-). Main read only; no git; no download; nothing played aloud.
+- **The ask:** RG7 of 教程设计's reception gate (`research/tutorial/10_proposal.md` §3a, `20_requests.md` "Reception gate" RG1, RG2, RG7): both archways of the reception (`Station_FrontDesk_4x4`) become body doors on one lock, in the Post Room frame (bronze cased frame, stainless guards), each with a narrow wired-glass vision panel (a 1990 fire door) through which the lit EXIT stays in view, and the panel cannot be broken into a passage.
+- **Red's words behind the gate** (plain user turns, 2026-11-22, verbatim): 关卡设计调研's chat 14:21:33 "目前在最开始的关卡设计上，我希望能够增加一个开始的section，就是玩家最开始除了拿钥匙以外，也需要强制阅读最开始的evacuation guide，去理解游戏的基本机制。因此在最开始的接待室里，我希望能够增加强引导，让玩家一定要阅读这些基本材料来开始游戏。" and 14:24:03 "然后目前应该有两个钥匙，一个钥匙是用来开当前守卫的门的，另一个钥匙是之前用来开逃生楼梯门"; 教程设计's chat 14:26:32 "用来开这个接待室的门的钥匙是放在security的台子上，然后用来开逃生梯的门的钥匙是像是之前那样放在挂钥匙的位置不变。" The doors themselves are 教程设计's design (rule 14: a line's message is not Red's approval), so their look goes to Red as options (`40_for_red.md`).
+- **Notes in force** (journal PARENT NOTEs): 15:00 the order is read -> door key -> doors; the panel "打不碎、钻不过" (never shatters, never lets anyone through); no highlight, glow or HUD marker on the doors; the lit EXIT through E1's panel must stay readable from the start door on desktop and phone. 15:09: the crosshair shows only what E does, so the panel is decoration with no state (no HOLD USE · BREAK GLASS): that is the REC; a "cracks but never opens" option would advertise a shortcut that goes nowhere and cost 系统设计 a new crosshair state.
+- **Reused, not redone:** `door_vision/10_period.md` (lite families, the 10 in top rail habit, the GGI wired-glass data: 80 % light, 9 % reflection), `20_games.md`, `30_design.md` (the DA-L1 lite, A42: door lites never break), `50_lite_forms.md` (set A, F13 the EXIT's rated 4 × 25); `door_hardware/10_research.md` (626 / 630, kick plates, lever versus knob in 1990-92); Part M of `30_build.md` (how a map member ships, the back-of-house member). The run's full working notes stay in W (`K/research/D1_today.md`, `D2_period.md`, `D2_SOURCES.md`; geometry `K/scripts/d1_sightline.py`, `d2_sightline.py`); this Part keeps what the design needs.
+- **Sources:** `SOURCES.md`, section "Reception doors (Part R)": RC codes, RH hardware, RW wired glass, RV games, RK ours. **Access note:** at about 15:0x the fetch tool, given the ICC code-history PDF, cached the binary by itself in the session's own tool-results folder; it was never opened, used or copied, and no PDF was fetched after that.
+
+## R0. Answer first
+
+1. **Today E1 and E2 are open arches** (E1 north, cell 2, 1.70 m clear; E2 west, cell 1, 1.20 m; both 2.20 m high in 0.16 m walls under a 2.90 m ceiling), in the station's dark-bronze cased frame (50 mm face, 12 mm proud) with stainless angle guards on the station face (y 0.10-1.32). The EXIT sign (0.346 × 0.212 m, bottom 2.18 m) hangs 23.9 m from the start door on the same axis x 7.5, over a corridor that is lit Steady all the way; E1's own cell is unlit, so a lite in E1 is a window onto light, not a mirror [RK].
+2. **The geometry problem is the panel's height, not its glass.** From the start door at eye 1.62 m the line to the sign crosses E1 at 1.90 m (sign bottom), 1.955 m (centre) and 2.008 m (top). Every lite a 2.1 m door carries in this game stops at 1.905 m (the period's 10 in top rail), so through any of them the sign is hidden at the first look and rises into the glass only 3-5 m in, when the start door is already shutting behind the player [RK; D1 §2.3].
+3. **Width matters too:** from the door line a 4 in slot is a 0.20 m window on the sign's plane and the sign is 0.35 m wide, so a 4 in slot never shows the whole sign; 6 in shows its lit face (0.32 m) from the axis [D2 §3.1].
+4. **Period class:** in a 1990 office building the reception is the public lobby, and a door from it into a rated corridor is a 20-minute smoke- and draft-control door ("C" class), not a 1 h / 1-1/2 h stair door ("B"). Stair doors took about 100 sq in of wired glass (the 4 × 25 / 5 × 20 "narrow lite"); 3/4 h doors could take 1,296 sq in per light [RC1, RC3, RC4]. So a **6 in narrow lite** is period-legal on these doors, and the world keeps one rule: stair doors carry the 4 in slot (the EXIT's F13), corridor doors a 6 in lite.
+5. **Our DA family:** every map door is double-acting (A12 / A19), and our lite kits follow the DA rule (≥ 200 sq in, bottom ≤ 48 in, Cal. Title 8 §3235(i), `door_vision/50`). A **6 × 34 in** lite (204 sq in) satisfies both the DA rule and "narrow".
+6. **The height has a period cost:** a labelled door keeps its cut-out at least 6 in below the leaf top [RH3]; on the map's 2.1 m leaf a glass top of 2.01 m leaves a 2.6 in rail. A 7'2" leaf (2.184 m, fits E1's 2.20 m arch) would keep a period 7.2 in rail with the same glass top; that is a door height change for 关卡设计 (RG1). Pass 3 (总控 21:31) asked for the 8'0" door instead (A8, §R4): 8'0" is a standard steel-door height [RH19-RH21], it takes a 10 in rail with the glass top at 2.17 m, and it clears every sight origin of the code's check.
+7. **No glass in the game turns into a passage except map windows.** Door lites never break (A42), the leaf collider stays one solid box, and the door break carries the lite intact; so "cannot be broken into a passage" already holds with no new code. Today every lited map door offers `E · PEEK` within 1 m of its glass; a panel with no state means the reception leaf ships **without** that block [RK].
+8. **Wired glass, 1990:** 1/4 in (6.8 mm) polished both faces for vision, 1/2 in diamond (the period spec default) or square ("Georgian") mesh, wire 0.46 mm, faint green, about 80 % light, 9 % reflection; it cracks like plain glass in radials and rings but the wire keeps every piece in the frame [RW1-RW7].
+9. **Games:** an inert pane is an old category (GoldSrc's "Unbreakable Glass" [RV6, RV7]); a visible crack promises a break [RV9, RV10], and a crack that never opens is a false affordance [RV11]; an unbreakable window that is the only blocker frustrates [RV1]. Light the goal, keep it in sight, show the lock before the key [RV3-RV5]. This backs the parent's REC: no crack state, no prompt.
+10. **Lock:** a mortise lock with lever trim was the accessible 1990 choice (ADAAG 1991 §4.13.9 [RC9]); the key cylinder sits apart above the lever on the key side, the other face free for egress (UBC §3304(c) [RC1]). The door key must fit that cylinder (agreed with the TWO-KEYS run through journal lines, §R3.4).
+
+## R1. The room today (main, read 2026-11-22; main unchanged since 11-13)
+
+| Item | Value | Source |
+|---|---|---|
+| Module | `Station_FrontDesk_4x4`, 4 × 4 cells, 12 × 12 m, Standard 2.90 m | RK (module asset :15-28; ModuleUnits :33) |
+| E1 | north wall z 12, clear x 6.65-8.35 (1.70 m), top 2.20 | RK (StartGroup :29) |
+| E2 | west wall x 0, clear z 3.90-5.10 (1.20 m), top 2.20 | RK |
+| Start door D | the stream's DA pair x 6.30-8.70, leaves 1.12 × 2.62; shuts 4 m after the player passes | RK (StationSet :38-46; game :274) |
+| Casing at E1 / E2 | dark-bronze pressed steel on both faces, face 0.050, proud 0.012, 12 mm throat liners; stainless angle guards (50 × 50 × 3 mm) on the station face, y 0.10-1.32; rubber reducer on the Level 0 face; 0.30 m gypsum band on the ceiling | RK (StationTrim :24-31, 298-354) |
+| Walls | "walls 2 · Post Room" #9AA3A6 eggshell; crash rail 6 in navy-charcoal #3E4650 at 0.78-0.93 m; base 4 in black rubber | RK (`station/70_...plan.md` :250-262) |
+| Lamps | E1's cell and the TV cell Off; the placard cell and the two cells by D Steady; the rest Dim; beyond E1 every lamp to the EXIT Steady | RK (module :236; MapCarve :117; MapWorld :1299-1322) |
+| EXIT | sign 0.346 × 0.212 m, letters 6 in, x 7.327-7.673, y 2.18-2.392, face plane z 23.86 (station metres); the EXIT door under it with its own F13 4 × 25 | RK (MapWorld :1832-1918; Kit_ExitSign) |
+| Map door today | `EdgeKind.Door` builds a 1.0 × 2.1 m DA leaf centred on the edge (hinge by cell parity); `DressDoor` dresses it (member rule: E1 Lobby -> L0-K when locked) | RK (MapWorld :3373-3480; IKD :167-266, 440-494) |
+| The 总控 map worker | (not landed, `~/FrontRoomsMapWork/proj5`, 15:12-15:25) forces E1 / E2 to map doors, locked for good until the door key opens both, provisional key at (9.12, 1.07, 7.30); leaves the arch trim at the old spans round the new 1.0 m doors; its `AutoStationSight` skips the reception leaf on the assumption that "the panel keeps the sign in view" | read only |
+
+## R2. Period research (sources §RC-RV)
+
+### R2.1 Codes: which door this is
+
+| Rule (1991 UBC unless marked) | Number | For the reception doors | Src |
+|---|---|---|---|
+| §3305(g)(h) corridors | corridor walls 1 h where 30 or more use it; doors into them a 20 min smoke- and draft-control assembly, self-closing, gasketed | the reception doors are this class | RC1 |
+| §3309 stair enclosures | doors 1 h or 1-1/2 h | the EXIT (stair) door is this class | RC1 |
+| §4306(g) glass in fire doors | none at 3 h; 100 sq in per leaf on pairs; 1,296 sq in per light at 3/4 h (the single 1 h figure unreadable in the OCR; 100 sq in by RC3, RC4, RC8) | a corridor door may take a bigger lite than a stair door | RC1, RC3, RC4, RC8 |
+| §4306(f) hardware | at least 2 hinges + 1 per 30 in over 60 in; an automatic latch | (our doors are the map's DA pivot doors: game rule A12) | RC1 |
+| §4306(l) sign | "FIRE DOOR / DO NOT OBSTRUCT" where the official asks (NY: "FIRE DOOR - KEEP CLOSED") | optional; not on the REC (it would compete with the locked line) | RC1, RC10 |
+| §3314 EXIT signs | letters 6 in, stroke 3/4 in | our Kit_ExitSign matches | RC1 |
+| §3304(c) egress | exit doors open from inside without a key | the key face is the lobby's; the Level 0 face is free | RC1 |
+| ADAAG 1991 §4.13.9 | lever or push hardware, ≤ 48 in | lever trim | RC9 |
+
+### R2.2 Doors, frames and lite kits
+
+- **Leaf:** hollow metal 1-3/4 in; standard duty 20 ga, heavy duty 18 ga (a lobby door on a public corridor), factory primer and field paint [RH7, RH8]. Ours: the D1.6 DA leaf (44 mm), painted.
+- **Frame:** 16 ga, 2 in faces, 5/8 in stops [RH9]; the station's 50 mm casing face and the D1.6 frame's 2 in (50.8 mm) face are the same period face. DA doors have no stops.
+- **Narrow lites:** the stock 100 sq in family (4 × 25, 5 × 20) belongs to stair doors; 6 × 27 and larger narrow lites are stock too, also in a bronze finish [RH4, RH6]. Kits are two-piece pressed steel, mitred, with the removable stop screwed from the secure side and the fixed stop on foam tape [RH5].
+- **Cut-out minimums (one maker):** 5-29/32 in from a vertical edge, **6 in from the top**, 10 in from the bottom [RH3]. Top rails ran about 10 in by habit (`door_vision/10_period.md` P11).
+- **Label:** on the hinge edge between the top and second hinge, often painted over; the frame's on the hinge jamb [RH1, RH2, RH18]. LOD0-only detail, not modelled in this round.
+- **Colour:** dark-bronze frames match the period's anodised entrances [RH17]; whether 1990 lobbies painted the leaf bronze or a lighter enamel is not settled by any source found (UNVERIFIED): both are offered (A bronze, C almond).
+- **Corner guards:** stainless, 16 ga, #4, 48 in long [RH16]: the station plan's 1.22 m guards.
+
+### R2.3 Hardware
+
+| Part | Period fact | Src |
+|---|---|---|
+| Lockset | mortise (body in the edge, separate cylinder with a cam) or bored; latching on fire doors | RH14, RC1 |
+| Trim | levers for access (ADAAG 1991); a 1992 city spec still wrote knobs as default with levers as the option, so both existed and a lever marked a newer building | RC9, `door_hardware/10` S1 |
+| Cylinder | mortise cylinders about 1-1/8 in; conventional pin tumbler (key stops on a shoulder) or small-format interchangeable core (figure-eight face, key stops on its tip) | RH12, RH13 |
+| Keyway | North American cylinders mostly pins up, the key cuts up (weak source) | RH15 |
+| Finish | 626 satin chrome / 630 satin stainless the commercial defaults | `door_hardware/10` S1 |
+| Kick plate | 10 in × 0.050 in satin stainless; ≤ 16 in needs no label | RH10 |
+| Closer | surface closer painted to match (a common series from 1973); none on our DA map doors (game rule) | RH11 |
+
+### R2.4 Wired glass, as built and as it fails
+
+- **As built:** polished both faces for vision panels, rough-cast or stippled for privacy; 1/4 in nominal = 6.8 mm; square ("Georgian") or diamond mesh at about 12.5 mm, wire 0.46 mm, slightly distorted and off-centre in the thickness; a faint green body and edge [RW2-RW6]. A February 1992 city spec asks for polished wired glass with **diamond** mesh (`door_vision/10_period.md` P6).
+- **As it fails:** an impact gives radial cracks from the point and concentric rings round it, a later crack stopping where it meets an earlier one; the wire holds the pieces, so the pane keeps its shape in the frame [RW1, RW5, RW7, RW8, RW9].
+- **Story:** exempt from the 1977 CPSC safety-glazing rule in fire doors [RC5]; fire protective, not resistive [RC7]; barred from hazardous locations by the 2003 / 2006 IBC [RC6]. In 1990 it was the ordinary fire-door glass.
+- **No passage either way:** even broken, the pane stays on its wire, and a 6 in lite is narrower than a person.
+
+### R2.5 Games: glass that never breaks, and a panel that keeps the goal in view
+
+- GoldSrc already had "Unbreakable Glass" (glass sounds, never breaks) [RV6, RV7]; Source's surface glass breaks bit by bit [RV8]. What tells the two apart for a player is that the inert pane never shows damage.
+- Crack states in shipped games are authored promises of a break: The Last of Us Part II's glass is pre-broken and staged [RV9]; BioShock's tunnels crack just before the water comes in [RV10]. A crack that never opens works like a red herring [RV11], and an unbreakable window that is the only thing in the way frustrates [RV1].
+- Keep the goal lit and in sight, and show the lock before the key [RV3, RV4, RV5]; the EXIT line sits only 1.4-2.3 deg above the eye from the start door, so nobody has to look up (Portal's finding that players rarely look up [RV4]).
+- Our precedents: lites read as safe glass (`door_vision/20_games.md` §2.6); a lite is not a window: no BREAK GLASS, no hold (A42, M-L7).
+
+## R3. What the design takes from this (numbers for `20_design.md` Part R)
+
+### R3.1 The sight line (station metres; eye 1.62 m on the axis x 7.5)
+
+| Stand | Glass top at E1 that shows the sign's bottom / centre / whole |
+|---|---|
+| 2 m behind the door line | 1.923 / 1.981 / 2.038 |
+| **the door line** | **1.902 / 1.955 / 2.008** |
+| 1.5 m in | 1.883 / 1.933 / 1.983 |
+| 4 m in (the start door shuts) | 1.846 / 1.888 / 1.931 |
+
+A glass top of 1.905 (every 2.1 m door's lite today) shows the sign's centre from 3.1 m in and the whole sign from 5.1 m in; 2.000 from 0.5 m in; 2.040 already from behind the door. A 4 in slot shows at most 58 % of the sign's width from the door line (22 % at its usual place beside the hinge); 6 in its whole lit face. Screen size from the start door: about 10 × 6 px at 1080p (letters 4.4 px) and 11 × 7 px on a phone: the EXIT reads by its glow and colour, never by its letters, whatever the lite [D1 §2.2-2.4; D2 §3.1-3.2].
+
+### R3.2 Lites considered
+
+| Lite | Glass y on the 2.1 m leaf | From the start door | Period basis | Offered as |
+|---|---|---|---|---|
+| 6 × 34 raised, centred | 1.146-2.010 | the whole sign on the axis | C-class corridor door; ≥ 200 sq in DA rule; rail 2.6 in (labelled doors keep 6 in) | A, C |
+| 4 × 25 at the trade height, centred | 1.270-1.905 | the sign hidden, rising in 3-5 m in | the EXIT's own rated slot | B |
+| 4 × 25 raised | 1.375-2.010 | the full height but only part of the width | legal anywhere | not offered (the word clipped) |
+| 10 × 30 (L0-K's F1, 0.10 m off the axis) | 1.143-1.905 | 2 % of the sign from the door line | DA lobby lite, not narrow | the map worker's provisional kit |
+
+### R3.3 The member (what the build stage builds)
+
+The map's 1.0 × 2.1 m DA opening (drop-in for the map worker's `EdgeKind.Door`), main's `Kit_DoorFrame_Steel_DA` (dark bronze 2 in face) with stainless guards on the reception face, a hollow-metal DA leaf with the option's lite, the lock of §R3.4, no sign, no number plates, no inspect block, `liteNoPassage`. E2 wears the same member (one lock, keyed alike).
+
+### R3.4 The lock agreed with the TWO-KEYS run
+
+Journal line `RG7-DOORS LOCK PROPOSAL` (15:41, corrected 15:42): the reception doors keep today's keyway (`Kit_Lock_Plug`: brass 11.5 mm, 6 pins at 3.8 mm, cuts up, the key's shoulder at the plug face) with the keyhole at Y 1.000 m, 75 mm in from the latch edge, on the reception face only; the Level 0 face carries a plain lever (free egress). The trim per option is in `20_design.md` §R4 (A and B: a lever on a rose with a round cylinder above it; C: today's knob and figure-8 interchangeable-core set). The door key may take any bow, fob and tag, but its blade is today's blade family (Kit_Key_Zone's section and length, 6 cuts). At the unlock it stays in the plug at 0 deg (cuts up, bow vertical) on the door the player unlocked; the other door only draws its bolt. The keys run's answer ("TWO-KEYS LOCK ...") is recorded in `20_design.md` §R4.
+
+### R3.5 Open (not settled by the research)
+
+- The single-door 1 h glass cap of the 1991 UBC §4306(g) is unreadable in the OCR (taken as 100 sq in from RC3, RC4, RC8; UNVERIFIED for the UBC text).
+- The leaf colour most typical of a 1990 lobby with dark-bronze frames (UNVERIFIED: both offered).
+- The hub-to-cylinder distance on 1990 mortise locks (about 2-1/2 in, ESTIMATE).
+
+## R4. Pass 3: the 8'0" door (A8) and the code's sight origins (2026-11-22, 21:3x-)
+
+Asked by 总控 (journal `RG7-DOORS PARENT NOTE 8FT + SIGHT ROW`, 21:31): an option A8 (A's lite, bronze and lever on an ~8 ft leaf with a proper 10 in top rail, E2 to match) and a SIGHT row from the code's own origins (`FrontRooms3DGame.AutoStationSight`, main 115e5607 since the 21:27 landing: a shut reception leaf passes a ray only through its glass by `FrontRoomsDoorLite.PassesPlayerSight`) and the room, so Red picks once between A8 and A.
+
+### R4.1 Sources first
+
+- **8'0" is a standard height.** The Steel Door Institute's ANSI/SDI A250.8 (the former SDI-100) sizes standard doors to the openings of its Table 1: for 1-3/4 in doors the heights 6'8", 7'0", 7'2", 7'10" and 8'0" (2,438 mm), widths 2'0"-4'0" [RH19, read; the 2023 edition on SDI's page]. Makers list the same: Steelcraft standard heights to 8'0" (and 9'0" / 10'0"), stock commercial doors "heights to 8'0"" [RH20, search summary]. The period edition, ANSI/SDI-100-91, is listed as inactive and its table was not read [RH21]: that 8'0" was already standard in 1991 is an ESTIMATE (the same height family; no source against it).
+- **The rail:** Steelcraft-type leaves keep a lite cut-out at least 6 in under the leaf top [RH3]; 10 in is the period habit of the lite kits on 7'0" leaves (`door_vision/10_period.md`). A8's 10 in to the cut-out is the habit, not the minimum.
+- **Our own numbers (RK):** `ModuleUnits.DoorHeight` 2.1 and `DoorLeafGap` 0.02 (the map's leaf collider is 2.08 m tall under a 2.10 m head); `FrontRoomsRoomStream`: the stream door opens once the player is within 4 m of it ("in reach") and the map round it is ready; `AutoStationSight`: origins 2 / 6 / 16 m behind the door line on its axis (clamped to 0.5 m inside the stream's rear wall), D's cell and E1, rays to the middle of the sign's renderers.
+
+### R4.2 What the geometry says (plain geometry, `K/scripts/sight_row.py`; the batch measures the same in the engine, `20_design.md` §R3)
+
+| Origin | Crossing at E1 | TODAY | A (glass top 2.010) | A8 (glass top 2.1715) | B |
+|---|---|---|---|---|---|
+| 16 m behind | 2.088 | GAP (over the 2.080 collider) | GAP | PASS · 50 / 50 | GAP |
+| 6 m behind | 2.021 | BLOCK | BLOCK · 25 / 67 | PASS · 67 / 67 | BLOCK |
+| 4 m back (the start door starts to open) | 2.002 | BLOCK | BLOCK · 33 / 67 | PASS · 67 / 67 | BLOCK |
+| 2 m behind | 1.980 | BLOCK | PASS · 42 / 67 | PASS · 67 / 67 | BLOCK |
+| D (1.5 m in) | 1.932 | BLOCK · 7 / 58 | PASS · 83 / 83 | PASS · 83 / 83 | BLOCK · 6 / 50 |
+| 0.3 m in | 1.950 | BLOCK · 0 | PASS · 83 / 83 | PASS · 83 / 83 | BLOCK · 0 |
+| 4 m in | 1.888 | PASS · 37 / 58 | PASS · 100 | PASS · 100 | PASS · 42 / 67 |
+
+(the centre ray's verdict and the share of the sign seen, area % / width %; C = A.) Three readings: (1) inside the room A and A8 are the same, both limited by the 6 in width; (2) on the walk up, while the start door opens, A shows the sign's lower third to half and A8 two thirds at full height; (3) on every 2.1 m door the 16 m ray crosses the doorway between the leaf collider's top (2.080) and the head (2.100), so the code passes it through a 20 mm gap whatever the glass, while the picture shows the kit's leaf top, head fin and frame there: a collider artefact for 关卡设计, not a view.
+
+### R4.3 What the design takes
+
+A8 = `Kit_DoorLeaf_ReceptionTall_DA` (+ the P hand) on a 2.438 m opening (8'0"), leaf 0.015-2.435 m, A's 6 × 34 lite at 1.308-2.1715 m under a 10 in rail; `Kit_DoorFrame_SteelTall_DA` (main's frame code at that height); hardware heights unchanged (lever 0.9365, keyhole 1.000); the map's carve and collider for these two doors only (`contracts/CONTRACT_map_A8.diff`). The REC between A8 and A and its honest flaw: `20_design.md` §R0, `40_for_red.md` 问题 1.

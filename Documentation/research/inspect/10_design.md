@@ -923,6 +923,100 @@ if (backLatch) { if (input.Move.y < -.1f) local.y = Mathf.Max(local.y, 0f); else
   - pause every `VideoPlayer` on true and resume on false.
 - **Later (L1):** the power toggle moves onto the shared aim path, and the screen becomes a `panel` target.
 
+### 7.7 RG4: the read cue (options for Red; nothing landed)
+
+游戏视觉 (ledger `visual`), workflow RG4-READ, stage B2, 2026-11-22 (parent session local_9cd27fc4; 总控 for a hand-over: local_e91fe10c). **Options only: nothing landed.**
+
+**Red's call.** D1, 2026-11-22 15:00:21 in 总控's chat (plain user turn, checked by the parent in the transcript): "特写累计 5 秒". The Floor 1 evacuation placard's close-up open 5 s in all, in unscaled time, in any of its views, visits adding up. Spec: `research/tutorial/10_proposal.md` §3a items 3, 4, 7-10; `20_requests.md` "Reception gate" RG3, RG4, RG9. RG4 asks for "a cue that the read counted, grown from an existing element of the close-up: no countdown, no chime"; 总控 gave the cue to 游戏视觉.
+
+**Done.** Three cue options built in the game's code on main as of 16:11 (the map's reception gate, 16:00, and its read fix, 16:11; main's C# unchanged since, main_fp 558e4fa4892b), behind one switch that stays at `None` until Red picks; Roslyn mac + iOS 0 errors on main and on the clone's tree; rendered in the game (one Unity batch in `W/proj_unlock`, 22:34-22:46, desktop and phone, 0 failures, §7.7.4) into the sheet `sheets/inspect_read_cue_options.jpg` and four silent films `video/readcue_{today,A,B,C}_desktop.mp4` (flash_check PASS); the recommended option staged for landing after the pick (fr gate OK, fr land dry run OK). **Not done.** Nothing in main; no download; no message to any session; the pad and the iPad are specified, not rendered.
+
+#### 7.7.1 Who counts, who shows
+
+- **The map counts** (`FrontRooms3DGame.Reception.cs`, 09432569): `UpdateReception` adds `FrontRoomsInspect.Dt` on every frame of map play where the station placard's close-up is open (`Phase.Inspect`, `Active`, not `Closing`, `Current` the Kit_EvacPlacard under `map.Station`). At 5 s it calls `map.MarkReceptionPlanRead()`: the door key takes from then on. It publishes `ReceptionReadProgress01` (0..1, 1 once read, 0 with no gate, `-readGateOff` or a later run of the launch) and `ReceptionReadCounting` (true on a frame it counted).
+- **The cue shows** (`Scripts/Rendering/Inspect/FrontRoomsInspectReadCue.cs`, ours). It reads those two statics and nothing else, and keeps no count of its own. It latches `ReceptionReadCounting` per visit (so the open close-up is known to be the gated placard's) and starts on the frame `ReceptionReadProgress01` rises to 1 while that close-up is open. That is the frame the door key unlocks, so the cue never promises what the key then refuses.
+  - The Inspect-side counter of stage B1 (`FrontRoomsInspectable` open time, `ReadCounted`) is superseded and never lands (`W/_partial/inspect_read_counter_superseded/`).
+- **The look mode shows nothing.** In the look mode (`-readGateLook`, the profile's Look) and under the harness (where EXAMINE never opens and the look counts instead), no close-up is open when the read counts: no cue. The key's prompt (`READ THE EVACUATION PLAN`, then `E  ·  TAKE KEY`) stays the proof everywhere.
+
+#### 7.7.2 The rules every option keeps
+
+| Rule | Source | How |
+|---|---|---|
+| One predicate | crosshair grammar §1 | the cue starts on the map's rising edge to 1, the same frame as `MarkReceptionPlanRead` |
+| No countdown | RG4; 10_proposal §3a item 4 | nothing changes before the read counts; a progress below 1 is never drawn |
+| No sound | RG4; RULES rule 17 | no event is posted |
+| Grows from what is there | RULES rule 9; Red 10-14 | A: the exit line's verb; B: the band's printed rule; C: the exit line's dot and the disc's ring. No card, no new panel |
+| The read never ends on a timer | Game Accessibility Guidelines | at 5 s nothing closes; the cue only adds |
+| Full view = the content alone | Red 10-30 | A and C step aside in the full view and wait; B is on the sheet and shows there |
+| Reduce Motion | crosshair grammar §5 | A and C: a 0.15 s cross-fade, no rise or swell; B: the rule is there at once, no draw |
+| Photosafe | flash_check.py (Red 11-12) | one change, never repeated: the films below |
+| Parity | memory three-platform-parity | the same predicate and timing on desktop, phone and pad |
+| One clock | `FrontRoomsInspect.Dt` | the growth runs in `Tick`, so it freezes under the pause card |
+
+#### 7.7.3 The options
+
+| | A · DONE | B · THE KEY LINE (REC) | C · READY LAMP |
+|---|---|---|---|
+| Grows from | the close-up's exit line: `E  ·  BACK` (pad `B  ·  BACK`); touch: the USE disc in BACK mode | the alarm band's printed rule (0.35 mm, white ink, `tutorial_placard.swift` alarmBlock) | the exit line's middle dot; touch: the BACK disc's 2 pt ring |
+| At the read | `E  ·` stays; BACK lifts out (0.25 s), DONE rises in (0.10-0.60 s, out-cubic). Touch: the disc's own verb cross-fade, slowed to 0.6 s | a rule in the band's own ink draws itself left to right under item 4's second line, `KEY AT SECURITY DESK.` (0.6 s, sine in-out) | the dot swells from r 1.3 to 5 px and warms from paper to the accent #F4DF3B, with a 1 px ink keyline (0.6 s). Touch: the ring warms to the accent and thickens 2 to 3 pt |
+| Before the read | the gated placard's exit line holds for the whole visit (the 2-per-launch hint rule and CLOSER give way on this one target) | nothing; the sheet as printed | as A |
+| Full view | waits: the line steps aside; the turn plays when the player steps back | **shows**: it is on the sheet (on desktop the game's own hint line still crosses its middle while it shows, §7.7.4) | waits, as A |
+| T's text (handhelds) | the disc under the panel turns | shows, left of the panel | the disc's ring lights |
+| A later visit in the run | opens on DONE | the rule stays printed for the run | opens lit |
+| Reduce Motion | 0.15 s cross-fade | at once | 0.15 s cross-fade at full size |
+| New words / glyphs | 1 word, `DONE` (a placeholder for 叙事; nine language rows) | none | none |
+| Files | ours, plus the hint line's owner (the game's `promptText`, 关卡设计) and the touch disc (`FrontRoomsTouchControlsView`, 交互设计) | ours only (`Scripts/Rendering/Inspect`) | as A |
+| Honest flaws | a verb on one target only; peripheral (about 15° off the sheet's centre); never in the full view; a word to translate; takes the hint slot | thin (0.5 mm: about 2 px rendered on a 1080p desktop plan, 1.3 px geometric); in the desktop full view the game's hint line (SCROLL · CLOSER, first two close-ups of a launch, 3.6-7.2 s) covers its middle until it fades; a mark appears on paper in a frozen world, which can read as uncanny; it leans on printed text for direction (§0 of the tutorial proposal) | the least clear meaning; the accent already means "pressed" and "hold"; a lit ring reads like a finished hold arc |
+
+**B's geometry** (measured on the shipped textures, `Prop_EvacPlan_A_Room` / `_RoomPhase0`, 4096 × 2048: the 432 × 279 mm sheet at 6 px/mm with one edge row added, stretched; the kit's sheet quad maps u = x / 432, v = (1675 − 6y) / 1676). The station sheet is printed in English for every language (`FrontRoomsLanguagePreview`), so there is one rect per sheet, not nine.
+- The band's rule: texture rows 1605-1614, centroid y 219.39 mm; plain band red #C70F2E from row 1604 up and row 1615 down, the same in every column x 26-282 mm.
+- Item 4's second line: ink x 163.49-248.71 mm on `sheetA_room` (`KEY AT SECURITY DESK.`), 163.28-230.04 mm on `sheetA_room_phase0` (`ONE FLOOR DOWN.`); its lowest ink row ends at y 253.79 mm.
+- The cue: one quad under the placard's frame, on the placard's own print material instance (no new material or texture), its UVs on the band's own printed rule (rows 1604.9-1614.9, scaled 1.43× in height: 0.5 mm), centred at y 254.85 mm, 0.2 mm off the print and under the lens (1.0 mm). The texture filtering and mips are the print's own, so the rule reads as print at every distance. The draw moves the right end and its texture column together (the copy is never squeezed).
+- Weight 0.5 mm: about 1.3 px in the desktop plan view (2.55 px/mm at 1080p), 2.0 px in the desktop full view (3.9 px/mm), 1.4 px on an iPhone 16 Pro plan at 3x (0.95 pt/mm), 2.2 px in its full view (A1 §4's solver figures, ±5 %); rendered with the print's filtering it spans 2-3 pixel rows (§7.7.4). The band's own 0.35 mm is 平面视觉's alternative (0.9 px on the desktop plan). A redraw of the sheet moves these numbers: the generator should export them.
+- A texture-level preview of the rule as it prints (not a game frame): `W/structures_assets/kits/inspect_read/build/B2_keyline_on_texture_sim.png`, and at the desktop plan's 2.55 px/mm, 4x: `B2_keyline_plan_2p55pxmm_sim_4x.png`.
+
+#### 7.7.4 The render (one Unity batch, `W/proj_unlock`)
+
+**Done, 22:34-22:46, Unity rc 0, desktop 0 failures, phone 0 failures.** The batch ran in its own hold of `W/unity_slot.txt` (READCUE-design) once no Unity had run on `W/proj_*` for 15 s: the machine's Unity was held on `W/proj_build` from 16:48 by the snapshot build 20261122-1530 and then, from 18:24 to 22:32, by the course line's one-off Windows player of the Project 2 prototype and its rerun (`p2_win_tree.sh`, `p2_win_rerun.sh`, 480 min watchdogs). Steps (`W/structures_assets/kits/inspect_read/scripts/`): `slot_batch.py take`, `sync` (0 files: the clone already at main's sha1 for every file changed since 11-13), `stage` (the options overlay, the clone-only touch view patch for A and C, the harness), `run`, `release` (12 staged paths moved aside to `W/_partial/readcue_staged_20261122-2247/`, 2 back to main's sha1, nothing else written by Unity), `free`; then `b2_sheet.py --films` and one look at every tile.
+- **A dry run first.** Batch 1 (21:53-22:00, its own hold) ran the same harness and showed three faults, all in the harness, none in the cue: the run has the body doors, so the start door opens by contact only and standing beside it never opened it (the station lamps stayed at 0; the close-up frames still matched the 10-30 lit capture within 2 levels); B's and C's desktop plan reads followed a Reduce Motion read whose return is instant, so the one E press fell inside the game's inspect cooldown; the phone drew with `FrontRooms_URP`, since the Handheld level is excluded on Standalone and no level lists its asset. Fixed for batch 2: the player walks into the start door (W held from 1.2 m), E is pressed again every 0.3 s until the close-up opens, the handheld URP is loaded by its path. Batch 1's frames stay in `kits/inspect_read/renders/b2_batch1/` (not on the sheet). The other clone runs (doors, keys) can take the same three fixes.
+- **Setup.** Desktop 1920 × 1080 at Ultra (`FrontRooms_URP`); the phone an iPhone 16 Pro, 2622 × 1206 px (874 × 402 pt at 3x), High with `FrontRooms_URP_Handheld`, lod bias 1, hard shadows. Seed 4242; floor 1; the start door walked open (`StartLampsNorth` 1.0); the station TV's light on one card (`ToolsTime` 6.0); time steps 1/60 (`captureDeltaTime`). Silent (the clone's `m_DisableAudio` and its FMOD NOSOUND hook).
+- **Per option** (TODAY, A, B, C): plan and full view on desktop, plan, full view and T's text on the phone, frames at t 0 (the first settled frame), 2.5, 5.0 (the frame the read counts), 5.3 and 6.0 s of the map's own count; a visit after the read; on desktop a Reduce Motion read (Camera motion 0 %), a film of the plan read (30 fps) and a capture-free read for COST.
+- **The count.** In all 27 reads the map's count reached 5.000 s on frame 300 of the close-up (no frame 301 under 1/60 here) and the cue started on that frame; the first settled frame is 0.45 s in the plan (the camera's arrival) and 1.15 s in the full view and T's text (after their fades).
+- **The growth as measured.** A and B and C settle 0.60 s after the read. In the full view A and C wait (state Waiting at 5.3 and 6.0 s) and B draws. Reduce Motion: A and C cross-fade in 0.15 s (half at +5 frames, whole at +9), B's rule is there on the read's frame. A visit after the read opens settled in every option (DONE, the rule, the lamp).
+- **B on screen.** The rule covers x 163.49-248.71 mm of `sheetA_room`, under `KEY AT SECURITY DESK.` from the K to the full stop. Rendered with the print's own filtering it is about 2 px tall on the 1080p desktop plan (rows 829-831, the peak on 830; 1.3 px geometric), 2 rows and 337 px long in the desktop full view, 2 rows and 245 px long on the phone plan and in T's text, 3 rows and 376 px long in the phone full view.
+- **COST** (desktop: the capture-free read; phone: the plan read; batch-mode Editor, indicative). The cue's own CPU per inspect frame (marker `FrontRooms.ReadCue`): TODAY 0.0006 ms (the marker alone); A 0.0023 ms at rest, 0.0066 ms growing (max 0.036); B 0.0007 / 0.0108 ms (max 0.096, the frame that builds the quad); C 0.0025 / 0.0148 ms (max 0.035); on the phone 0.0005 ms at rest, B 0.0087 ms growing. Its settled LateTick, 2000 calls: 0.06 / 0.48 / 0.11 / 0.42 µs, 0 B allocated in each. The frame's GC (harness and game, about 5-6 KB) and the main thread (16.7 ms, paced) are as TODAY's within noise. One exception, on touch only: C's render-only ring patch builds a ring sprite per quarter point during the growth (up to 370 KB in one frame on the phone); a production ring would be built once (交互设计's file).
+- **Films and the flash rule.** `video/readcue_{today,A,B,C}_desktop.mp4`: 1920 × 1080, 30 fps, 6.7 s, video only, the FRONTROOMSSS tone mark; `Tools/lookdev/flash_check.py` PASS on all four, 0.0 flashes in the worst second on every rule; the largest change at once (19.4-19.8 %) is the camera's move into the close-up at 0.33 s, the same in TODAY.
+- **Found on the way (TODAY, not the cue).** In the full view the game still draws the close-up's hint line over the content: on desktop over item 4's second line (`E  ·  BACK`, then `SCROLL  ·  CLOSER` from 3.6 to 7.2 s in the first two close-ups of a launch), so it covers the middle of B's rule while it shows; on the phone over the band's top. Red's full view (10-30) is the content alone. The fix is ours and one line (`FrontRoomsInspect.HintAlpha` at 0 while `FullView` or the bands show); it is not in this package and waits for Red's or 总控's word. A and C hide the hint for the gated placard anyway, as their exit line steps aside there.
+- **Fixed after the render (INSPECT-HINT, 2026-11-22; packaged, lands on its own).** Red's 10-30 full view is the content alone (交互设计 chat, 21:08: "然后如果再点一次，用户可以直接看到full bleed的只有显示内容的版本，而不是带有四周环境。"; on BACK there, 23:02: "Keep it hidden"). While `FullView` or its bands (`FrontRoomsInspectFullView.Showing`) show, `FrontRoomsInspect.HintText` is now empty and `HintAlpha` 0 on desktop, pad and touch alike (all three draw the one hint line from them), and the hint's clock holds, so neither of a launch's two showings is spent unseen; once the bands have gone it goes on where it was, on its own fade-in (0.3 s, 0.6 s under Reduce Flashing), with no new motion. `FrontRoomsInspect.cs` 0a1b10de → d7c4e470, package `W/apply/inspect_fullview_hint` (fr gate mac + iOS 0 errors, dry run OK on main). The sheet and films above predate it; with it B's desktop flaw (the hint over the rule's middle) goes away, and REC B lands from `kits/inspect_read/gate_cue_after_hint` (the cue rebased on the fix) instead of `gate_cue`.
+
+**For 总控 (the map's count; not ours to change).**
+- No cap on a frame's step: `receptionCloseUp += FrontRoomsInspect.Dt` takes the whole unscaled step, so a long frame inside the close-up (the look's first build, a GC, an asset load) adds its full length to the read. Ask: `receptionCloseUp += Mathf.Min(FrontRoomsInspect.Dt, .1f)`, the game's own step cap.
+- Under the harness's 1/60 clock, 300 steps may sum a hair under 5 s, so the read can count on frame 301. A slack of 1e-3 s would make it frame 300.
+- RG9: under the autopilot the read is the look (EXAMINE never opens there), so the close-up and its cue never run in autopilot runs; the touch playtest driver opens the close-up and can check `FrontRoomsInspectReadCue.Now`.
+- The look mode shows no cue, by design: no close-up is open when the read counts.
+
+#### 7.7.5 API (for the drivers, the tests and the parent)
+
+- `FrontRoomsInspectReadCue.Shown` (`None`, `Done`, `KeyLine`, `Lamp`): the switch, `None` until Red picks. Nothing changes on screen at `None`.
+- `Now` (`None`, `Waiting`, `Growing`, `Settled`), `Age` (inspect seconds grown, −1 before), `Grow01`, `Fired`, `Target`, `Duration`, `Reduced`; B: `KeyLineX0`, `KeyLineX1`, `KeyLineDrawn`, `KeyLineRenderer`. `Reset()` starts over (a run's start and end call it).
+- Hooks in `FrontRoomsInspect.cs` (0a1b10de → 3e367884): `OnOpened` in Begin, `OnTick` after the age in Tick, `OnLateTick` at the end of LateTick, `Reset` in ResetStatics, OnMapRunStarted and OnMapRunEnded; `HintAlpha` hides the game's hint while A or C draws the exit line (`HudOwnsHint`).
+- The touch playtest driver (RG9): after the read, `FrontRoomsInspectReadCue.Now == State.Settled` within `GrowSeconds` of the read frame; the events CSV's `read plan` rows are the map's.
+
+#### 7.7.6 Staged
+
+- REC B: `W/structures_assets/kits/inspect_read/overlay_cue/` (FrontRoomsInspect.cs 3e367884, FrontRoomsInspectReadCue.cs, its .meta with a fresh GUID), staging `kits/inspect_read/gate_cue` (fr gate mac + iOS 0 errors, re-run at 22:5x on main_fp 641e77ce2c39 after 总控's reception_sight_fix of 21:27; fr land dry run OK). It lands inert (`Shown = None`); after Red's pick one line flips it: `public static Option Shown = Option.KeyLine;`, then gate and land.
+- A and C (if picked): `FrontRoomsInspectReadCue.Hud.cs` (the options render's prototype: it draws the exit line itself in the hint's style, Bayon 20 with the 2 px keyline, centred 83 px above the bottom; its words are built once a visit, so nothing is allocated per frame; it names the USE key as bound and a pad's step back as bound, takes the language's face as the game's hint does, and waits under the pause card) and the touch view's three hooks; in production they become requests to 关卡设计 (the hint line in runs) and 交互设计 (the disc's verb and ring), and `DONE` to 叙事.
+
+#### 7.7.7 Asks and open questions
+
+- Red: which cue (A, B or C)? Recommended B.
+- 平面视觉 (held by Red): B's weight (0.5 mm or the band's 0.35 mm); the generator to export item 4's rect when the sheet is redrawn (the archways will become doors).
+- 教程设计: does emphasising the sheet's own line 4 break "Direction never comes from text" (§0)? If it does, B's mechanism can double the title rule instead (a bookkeeping "closed" rule, no pointing).
+- 叙事: is a rule appearing on the sheet on tone, or too uncanny? For A: the word.
+- 交互设计 (A, C): the gated placard's exit line held for the visit; the disc's 0.6 s verb cross-fade; for C, the ring's four widths built once, not during the growth.
+- Red or 总控 (TODAY, ours to fix): the close-up's hint line hidden in the full view (`FrontRoomsInspect.HintAlpha` at 0 while `FullView` or the bands show), as Red's 10-30 full view asks; it also clears B's rule there on desktop.
+- 总控 (the map's count, not ours to change): see the note in 7.7.4.
+
 ---
 
 ## 8. Budgets and acceptance tests

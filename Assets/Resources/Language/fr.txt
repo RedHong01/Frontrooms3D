@@ -518,3 +518,58 @@ SOUNDS THAT HUNT YOU	SONS QUI VOUS TRAQUENT	settings note (叙事设计 signed 2
 STATE · DISTANCE · TIER	ÉTAT · DISTANCE · NIVEAU	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 How the smaller picture is scaled up to the screen. SHARP restores edges from the last few frames (STP); SOFT is a plain, smooth scale.	Comment la petite image est agrandie à l'écran. NET restaure les bords à partir des dernières images (STP) ; DOUX est une mise à l'échelle simple.	settings, UPSCALING when SHARP is STP (tech_art 20_ranked_changes §3.13, 2026-11-04; shown once FrontRooms/Surface writes motion vectors); AI draft, 叙事设计 to sign
 STP	STP	settings note, UPSCALING when SHARP is STP (tech_art 20 §3.13, 2026-11-04); AI draft, 叙事设计 to sign
+[CRADLE CLICKS]	[DÉCLIC DU SOCLE DE CHARGE]	signed 叙事设计 97 §3.2; caption (声音设计, the in-game phone); AI draft 2026-12-03
+[CHARGER HUMS]	[LE CHARGEUR BOURDONNE]	signed 叙事设计 97 §3.2; caption (声音设计, the in-game phone); AI draft 2026-12-03
+[LOW-BATTERY TONE]	[BIP DE BATTERIE FAIBLE]	signed 叙事设计 97 §3.2; caption (声音设计, the in-game phone); AI draft 2026-12-03
+MAP	PLAN	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+NOTES	NOTES	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+DOCS	DOCS	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+DOCUMENTS	DOCUMENTS	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+NO PLAN STORED	AUCUN PLAN EN MÉMOIRE	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+STAND STILL TO READ	ARRÊTEZ-VOUS POUR LIRE	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+DOOR	PORTE	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+KEY (door key)	CLÉ	signed 叙事设计 97 §3.2; phone map stamp: a door key (the KEY row is a keyboard key), 97 §3; AI draft 2026-12-03
+NOTE	NOTE	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+LOW BATTERY	BATTERIE FAIBLE	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+RECHARGE	RECHARGEZ	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+NO SVC	AUCUN SERVICE	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+PHONE	TÉLÉPHONE	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+TAB  ·  PHONE	TAB  ·  TÉLÉPHONE	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+RB  ·  PHONE	RB  ·  TÉLÉPHONE	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+TAKE CHARGER	PRENDRE LE CHARGEUR	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+CHARGE PHONE	RECHARGER LE TÉLÉPHONE	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+NO CHARGER	PAS DE CHARGEUR	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+TAKE PHONE	REPRENDRE LE TÉLÉPHONE	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+HALVERSON VISITOR · CHARGER	HALVERSON VISITOR · CHARGEUR	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+1 Charge in the cradle at any wall outlet.	1 Rechargez sur le socle, à n'importe quelle prise murale.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+2 Red lamp: fast, to about three quarters. Green lamp: slow, to full.	2 Voyant rouge : charge rapide, jusqu'aux trois quarts environ. Voyant vert : charge lente, jusqu'au plein.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+2 It charges fast to about three quarters, then slowly to full.	2 La charge est rapide jusqu'aux trois quarts environ, puis lente jusqu'au plein.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+3 Lift the VISITOR out at any time. It cannot be used in the cradle.	3 Retirez le VISITOR à tout moment. Il ne peut pas servir sur le socle.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries.	4 DANS LES LIEUX CALMES : le déclic du socle et le bourdonnement du chargeur portent à environ 3 m (10 pieds), le bip de batterie faible à environ 6 m (20 pieds). Aucun autre son du VISITOR ne porte.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+LANDING	PALIER	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+OFFICE	BUREAU	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+ROOM	PIÈCE	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+CORRIDOR	COULOIR	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+HALL	PASSAGE	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+POOL	PISCINE	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+EVACUATION PLAN · LEVEL B1	PLAN D'ÉVACUATION · NIVEAU B1	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B1 · SHEET A-2 OF 4 · PRINTED 11/89	NIVEAU B1 · FEUILLE A-2 SUR 4 · IMPRIMÉ 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B2	PLAN D'ÉVACUATION · NIVEAU B2	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B2 · SHEET A-2 OF 4 · PRINTED 11/89	NIVEAU B2 · FEUILLE A-2 SUR 4 · IMPRIMÉ 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B3	PLAN D'ÉVACUATION · NIVEAU B3	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B3 · SHEET A-2 OF 4 · PRINTED 11/89	NIVEAU B3 · FEUILLE A-2 SUR 4 · IMPRIMÉ 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B4	PLAN D'ÉVACUATION · NIVEAU B4	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B4 · SHEET A-2 OF 4 · PRINTED 11/89	NIVEAU B4 · FEUILLE A-2 SUR 4 · IMPRIMÉ 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B5	PLAN D'ÉVACUATION · NIVEAU B5	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B5 · SHEET A-2 OF 4 · PRINTED 11/89	NIVEAU B5 · FEUILLE A-2 SUR 4 · IMPRIMÉ 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B6	PLAN D'ÉVACUATION · NIVEAU B6	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B6 · SHEET A-2 OF 4 · PRINTED 11/89	NIVEAU B6 · FEUILLE A-2 SUR 4 · IMPRIMÉ 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B7	PLAN D'ÉVACUATION · NIVEAU B7	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B7 · SHEET A-2 OF 4 · PRINTED 11/89	NIVEAU B7 · FEUILLE A-2 SUR 4 · IMPRIMÉ 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B8	PLAN D'ÉVACUATION · NIVEAU B8	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B8 · SHEET A-2 OF 4 · PRINTED 11/89	NIVEAU B8 · FEUILLE A-2 SUR 4 · IMPRIMÉ 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B9	PLAN D'ÉVACUATION · NIVEAU B9	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B9 · SHEET A-2 OF 4 · PRINTED 11/89	NIVEAU B9 · FEUILLE A-2 SUR 4 · IMPRIMÉ 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B10+	PLAN D'ÉVACUATION · NIVEAU B10+	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B10+ · SHEET A-2 OF 4 · PRINTED 11/89	NIVEAU B10+ · FEUILLE A-2 SUR 4 · IMPRIMÉ 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+OPEN (document)	OUVRIR	phone: open a document, if drawn as a word (the OPEN row is a door's verb), 97 §3, §3.2; AI draft 2026-12-03

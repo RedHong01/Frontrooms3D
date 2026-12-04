@@ -31,7 +31,7 @@ STRING =r'"((?:[^"\\\n]|\\.)*)"'
 CALL = re.compile(r'(?:FrontRoomsLanguage\.[TF]\(|\bMetaLine\(|\bKeylineButton\(|\bTxt\([^,"]*,\s*)\s*(?:[^"\n;]*\?\s*)?' + STRING + r'(?:\s*:\s*' + STRING + r')?')
 LITERAL = re.compile(r'(?<![\w@])\$?' + STRING)
 WHOLE_FILE = ("FrontRoomsSettingsMenu.cs", "FrontRoomsCaptions.cs")
-CAPTION = re.compile(r'"(\[[A-Z][A-Z ,]*\])"')
+CAPTION = re.compile(r'"(\[[A-Z][A-Z ,\-]*\])"')
 # Literals in those files that are not text: separators, units and codes.
 NOT_TEXT = re.compile(r'^[|%\s]*$|^\{0\}$|^\d+%?$|^\d+ FPS$|^\d+$|^\|$')
 

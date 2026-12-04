@@ -236,7 +236,8 @@ public sealed partial class FrontRooms3DGame
     // ---------- V4a: what each noise carries (RELAY 7, 10) ----------
 
     // V5: the door noise is its verb's (Ease, Barge, Slam, Unlock, Rattle); V4a's one door loudness (doorNoiseRadius) is gone.
-    enum RelayNoiseKind : byte { Glass, Sprint, Device, Pry, Ease, Barge, Slam, Unlock, Rattle }
+    // Append only. PhoneDock, PhoneHum, PhoneBeep: the player phone (A70, FrontRooms3DGame.Phone.cs), at its own metres.
+    enum RelayNoiseKind : byte { Glass, Sprint, Device, Pry, Ease, Barge, Slam, Unlock, Rattle, PhoneDock, PhoneHum, PhoneBeep }
 
     float RelayLoudness(RelayNoiseKind kind)
     {
@@ -250,11 +251,14 @@ public sealed partial class FrontRooms3DGame
             case RelayNoiseKind.Slam: return hunterTuning.slamLoudness;
             case RelayNoiseKind.Unlock: return hunterTuning.unlockLoudness;
             case RelayNoiseKind.Rattle: return hunterTuning.rattleLoudness;
+            case RelayNoiseKind.PhoneDock: return FrontRoomsPhoneLink.DockClickMetres;
+            case RelayNoiseKind.PhoneHum: return FrontRoomsPhoneLink.HumMetres;
+            case RelayNoiseKind.PhoneBeep: return FrontRoomsPhoneLink.LowBeepMetres;
             default: return hunterTuning.deviceLoudness;
         }
     }
 
-    static bool IsDoorNoise(RelayNoiseKind kind) => kind >= RelayNoiseKind.Ease;
+    static bool IsDoorNoise(RelayNoiseKind kind) => kind >= RelayNoiseKind.Ease && kind <= RelayNoiseKind.Rattle;
 
     // A noise the Relay may hear, at the v2 loudness (the hunter multiplies by the tier's hearing). The walk is not here: it
     // reaches relay.Noise from Mobile.cs's WalkStepNoise at the same 9 m, the Walk gait only, and never reaches the director.

@@ -1,0 +1,133 @@
+# two_keys_options.jpg: every label measured against its box (px)
+FIT | column TODAY | 55 / 544 px | TODAY
+FIT | column TODAY sub | 352 / 544 px | the stair key on its hook, the counter empty
+FIT | column A | 141 / 544 px | A · CONTINUITY
+FIT | column A sub | 280 / 544 px | nickel key, red Rect fob 1.5x, flat
+FIT | column B | 154 / 544 px | B · GUARD POST
+FIT | column B sub | 392 / 544 px | coin-bow brass, red octagon over the edge, keeper
+FIT | column C | 216 / 544 px | C · ROUND KEY  · REC
+FIT | column C sub | 344 / 544 px | O-bow brass, white disc fob 2.0x, flat line
+FIT | row label | 140 / 276 px | START DOOR 7.5 M
+FIT | START DOOR 7.5 M TODAY caption | 288 / 548 px | counter empty  ·  stair key 6 x 5 px
+FIT | START DOOR 7.5 M A caption | 328 / 548 px | door key 13 x 2 px  ·  stair key 6 x 5 px
+FIT | START DOOR 7.5 M B caption | 328 / 548 px | door key 10 x 6 px  ·  stair key 6 x 5 px
+FIT | START DOOR 7.5 M C caption | 328 / 548 px | door key 17 x 2 px  ·  stair key 3 x 5 px
+FIT | row label | 146 / 276 px | START DOOR, PIXELS
+FIT | START DOOR, PIXELS TODAY caption | 448 / 548 px | x4 crop of the 1080p frame  ·  door -  ·  stair 6 x 5 px
+FIT | START DOOR, PIXELS A caption | 512 / 548 px | x4 crop of the 1080p frame  ·  door 13 x 2 px  ·  stair 6 x 5 px
+FIT | START DOOR, PIXELS B caption | 512 / 548 px | x4 crop of the 1080p frame  ·  door 10 x 6 px  ·  stair 6 x 5 px
+FIT | START DOOR, PIXELS C caption | 512 / 548 px | x4 crop of the 1080p frame  ·  door 17 x 2 px  ·  stair 3 x 5 px
+FIT | row label | 120 / 276 px | 4 M, DOOR SHUT
+FIT | 4 M, DOOR SHUT TODAY caption | 296 / 548 px | counter empty  ·  stair key 10 x 8 px
+FIT | 4 M, DOOR SHUT A caption | 336 / 548 px | door key 27 x 5 px  ·  stair key 10 x 8 px
+FIT | 4 M, DOOR SHUT B caption | 344 / 548 px | door key 20 x 13 px  ·  stair key 10 x 8 px
+FIT | 4 M, DOOR SHUT C caption | 328 / 548 px | door key 35 x 6 px  ·  stair key 7 x 8 px
+FIT | row label | 128 / 276 px | DOOR KEY AT 3 M
+FIT | DOOR KEY AT 3 M TODAY caption | 152 / 548 px | 1:1 crop  ·  door -
+FIT | DOOR KEY AT 3 M A caption | 216 / 548 px | 1:1 crop  ·  door 34 x 9 px
+FIT | DOOR KEY AT 3 M B caption | 224 / 548 px | 1:1 crop  ·  door 25 x 18 px
+FIT | DOOR KEY AT 3 M C caption | 216 / 548 px | 1:1 crop  ·  door 43 x 8 px
+FIT | row label | 128 / 276 px | STAIR KEY AT 3 M
+FIT | STAIR KEY AT 3 M TODAY caption | 232 / 548 px | 1:1 crop  ·  stair 25 x 19 px
+FIT | STAIR KEY AT 3 M A caption | 232 / 548 px | 1:1 crop  ·  stair 25 x 19 px
+FIT | STAIR KEY AT 3 M B caption | 232 / 548 px | 1:1 crop  ·  stair 25 x 19 px
+FIT | STAIR KEY AT 3 M C caption | 232 / 548 px | 1:1 crop  ·  stair 27 x 18 px
+FIT | row label | 121 / 276 px | AT THE COUNTER
+FIT | AT THE COUNTER TODAY caption | 304 / 548 px | counter empty  ·  stair key 15 x 20 px
+FIT | AT THE COUNTER A caption | 352 / 548 px | door key 78 x 66 px  ·  stair key 15 x 20 px
+FIT | AT THE COUNTER B caption | 352 / 548 px | door key 75 x 81 px  ·  stair key 16 x 23 px
+FIT | AT THE COUNTER C caption | 360 / 548 px | door key 135 x 54 px  ·  stair key 14 x 21 px
+FIT | row label | 119 / 276 px | COUNTER FRONT
+FIT | COUNTER FRONT TODAY caption | 304 / 548 px | counter empty  ·  stair key 15 x 21 px
+FIT | COUNTER FRONT A caption | 352 / 548 px | door key 70 x 54 px  ·  stair key 15 x 21 px
+FIT | COUNTER FRONT B caption | 352 / 548 px | door key 65 x 70 px  ·  stair key 16 x 21 px
+FIT | COUNTER FRONT C caption | 360 / 548 px | door key 124 x 42 px  ·  stair key 14 x 21 px
+FIT | row label | 135 / 276 px | PICKUP: DOOR KEY
+FIT | PICKUP: DOOR KEY TODAY caption | 208 / 548 px | t 0.12 s  |  t 0.50 s held
+FIT | PICKUP: DOOR KEY A caption | 208 / 548 px | t 0.12 s  |  t 0.50 s held
+FIT | PICKUP: DOOR KEY B caption | 208 / 548 px | t 0.12 s  |  t 0.50 s held
+FIT | PICKUP: DOOR KEY C caption | 208 / 548 px | t 0.12 s  |  t 0.50 s held
+FIT | row label | 135 / 276 px | PICKUP: STAIR KEY
+FIT | PICKUP: STAIR KEY TODAY caption | 208 / 548 px | t 0.12 s  |  t 0.50 s held
+FIT | PICKUP: STAIR KEY A caption | 208 / 548 px | t 0.12 s  |  t 0.50 s held
+FIT | PICKUP: STAIR KEY B caption | 208 / 548 px | t 0.12 s  |  t 0.50 s held
+FIT | PICKUP: STAIR KEY C caption | 208 / 548 px | t 0.12 s  |  t 0.50 s held
+FIT | row label | 143 / 276 px | CLOSE-UP, FACE ON
+FIT | CLOSE-UP, FACE ON TODAY caption | 176 / 548 px | door key  |  stair key
+FIT | CLOSE-UP, FACE ON A caption | 176 / 548 px | door key  |  stair key
+FIT | CLOSE-UP, FACE ON B caption | 176 / 548 px | door key  |  stair key
+FIT | CLOSE-UP, FACE ON C caption | 176 / 548 px | door key  |  stair key
+FIT | row label | 157 / 276 px | HUD: LOCKED, NO KEY
+FIT | HUD: LOCKED, NO KEY TODAY caption | 232 / 548 px | in game, 1:1  ·  keys  |  pad
+FIT | HUD: LOCKED, NO KEY A caption | 232 / 548 px | in game, 1:1  ·  keys  |  pad
+FIT | HUD: LOCKED, NO KEY B caption | 232 / 548 px | in game, 1:1  ·  keys  |  pad
+FIT | HUD: LOCKED, NO KEY C caption | 232 / 548 px | in game, 1:1  ·  keys  |  pad
+FIT | row label | 142 / 276 px | HUD: ONE KEY HELD
+FIT | HUD: ONE KEY HELD TODAY caption | 232 / 548 px | in game, 1:1  ·  one key held
+FIT | HUD: ONE KEY HELD A caption | 232 / 548 px | in game, 1:1  ·  one key held
+FIT | HUD: ONE KEY HELD B caption | 232 / 548 px | in game, 1:1  ·  one key held
+FIT | HUD: ONE KEY HELD C caption | 232 / 548 px | in game, 1:1  ·  one key held
+FIT | row label | 119 / 276 px | HUD: BOTH HELD
+FIT | HUD: BOTH HELD TODAY caption | 360 / 548 px | from the shipped parts, 1:1  ·  today's panel
+FIT | HUD: BOTH HELD A caption | 208 / 548 px | in game, 1:1  ·  both held
+FIT | HUD: BOTH HELD B caption | 208 / 548 px | in game, 1:1  ·  both held
+FIT | HUD: BOTH HELD C caption | 208 / 548 px | in game, 1:1  ·  both held
+FIT | row label | 138 / 276 px | HUD: WITH THE KEY
+FIT | HUD: WITH THE KEY A caption | 232 / 548 px | in game, 1:1  ·  keys  |  pad
+FIT | HUD: WITH THE KEY B caption | 232 / 548 px | in game, 1:1  ·  keys  |  pad
+FIT | HUD: WITH THE KEY C caption | 232 / 548 px | in game, 1:1  ·  keys  |  pad
+FIT | row label | 124 / 276 px | HUD: KEY LEAVES
+FIT | HUD: KEY LEAVES A caption | 352 / 548 px | in game, 1:1  ·  slot 2 fading at the unlock
+FIT | HUD: KEY LEAVES B caption | 352 / 548 px | in game, 1:1  ·  slot 2 fading at the unlock
+FIT | HUD: KEY LEAVES C caption | 352 / 548 px | in game, 1:1  ·  slot 2 fading at the unlock
+FIT | row label | 175 / 276 px | TOUCH: LOCKED, NO KEY
+FIT | TOUCH: LOCKED, NO KEY TODAY caption | 232 / 548 px | 1:1 at the iPhone's 3x pixels
+FIT | TOUCH: LOCKED, NO KEY A caption | 232 / 548 px | 1:1 at the iPhone's 3x pixels
+FIT | TOUCH: LOCKED, NO KEY B caption | 232 / 548 px | 1:1 at the iPhone's 3x pixels
+FIT | TOUCH: LOCKED, NO KEY C caption | 232 / 548 px | 1:1 at the iPhone's 3x pixels
+FIT | row label | 160 / 276 px | TOUCH: ONE KEY HELD
+FIT | TOUCH: ONE KEY HELD TODAY caption | 248 / 548 px | the top band, 3x pixels at 0.37
+FIT | TOUCH: ONE KEY HELD A caption | 248 / 548 px | the top band, 3x pixels at 0.37
+FIT | TOUCH: ONE KEY HELD B caption | 248 / 548 px | the top band, 3x pixels at 0.37
+FIT | TOUCH: ONE KEY HELD C caption | 248 / 548 px | the top band, 3x pixels at 0.37
+FIT | row label | 137 / 276 px | TOUCH: BOTH HELD
+FIT | TOUCH: BOTH HELD A caption | 248 / 548 px | the top band, 3x pixels at 0.37
+FIT | TOUCH: BOTH HELD B caption | 248 / 548 px | the top band, 3x pixels at 0.37
+FIT | TOUCH: BOTH HELD C caption | 248 / 548 px | the top band, 3x pixels at 0.37
+FIT | row label | 156 / 276 px | TOUCH: WITH THE KEY
+FIT | TOUCH: WITH THE KEY A caption | 232 / 548 px | 1:1 at the iPhone's 3x pixels
+FIT | TOUCH: WITH THE KEY B caption | 232 / 548 px | 1:1 at the iPhone's 3x pixels
+FIT | TOUCH: WITH THE KEY C caption | 232 / 548 px | 1:1 at the iPhone's 3x pixels
+FIT | row label | 142 / 276 px | TOUCH: KEY LEAVES
+FIT | TOUCH: KEY LEAVES A caption | 248 / 548 px | the top band, 3x pixels at 0.37
+FIT | TOUCH: KEY LEAVES B caption | 248 / 548 px | the top band, 3x pixels at 0.37
+FIT | TOUCH: KEY LEAVES C caption | 248 / 548 px | the top band, 3x pixels at 0.37
+FIT | row label | 85 / 276 px | PHONE TIER
+FIT | PHONE TIER TODAY caption | 288 / 548 px | counter empty  ·  stair key 6 x 6 px
+FIT | PHONE TIER A caption | 328 / 548 px | door key 14 x 2 px  ·  stair key 6 x 6 px
+FIT | PHONE TIER B caption | 328 / 548 px | door key 11 x 7 px  ·  stair key 6 x 6 px
+FIT | PHONE TIER C caption | 328 / 548 px | door key 20 x 2 px  ·  stair key 4 x 6 px
+FIT | row label | 141 / 276 px | PHONE, KEY AT 3 M
+FIT | PHONE, KEY AT 3 M TODAY caption | 152 / 548 px | 1:1 crop  ·  door -
+FIT | PHONE, KEY AT 3 M A caption | 224 / 548 px | 1:1 crop  ·  door 38 x 10 px
+FIT | PHONE, KEY AT 3 M B caption | 224 / 548 px | 1:1 crop  ·  door 28 x 20 px
+FIT | PHONE, KEY AT 3 M C caption | 216 / 548 px | 1:1 crop  ·  door 48 x 9 px
+FIT | TODAY COST | 520 / 536 px | stair key: 5184 / 3284 / 696 tris, 3 draws, 0.993 MiB mesh (live)
+FIT | TODAY COST | 240 / 536 px | door key: none (counter empty)
+FIT | TODAY COST | 144 / 536 px | textures 0 MiB new
+FIT | A COST | 512 / 536 px | door key: 5184 / 3272 / 665 tris, 3 draws, 0.987 MiB mesh (live)
+FIT | A COST | 240 / 536 px | new kits 0  ·  new materials 0
+FIT | A COST | 256 / 536 px | new textures 0 MiB  ·  HUD art 0
+FIT | A COST | 160 / 536 px | stair key: unchanged
+FIT | B COST | 512 / 536 px | door key: 6744 / 3774 / 932 tris, 3 draws, 1.257 MiB mesh (live)
+FIT | B COST | 480 / 536 px | keeper: 1800 / 878 / 324 tris, 1 draw, 0.331 MiB mesh (live)
+FIT | B COST | 424 / 536 px | new kits 3 (key 3080, octagon 1692, keeper 1800 LOD0)
+FIT | B COST | 296 / 536 px | new materials 3  ·  textures ~1.1 MiB
+FIT | B COST | 256 / 536 px | stair key: nickel blade (0 tris)
+FIT | C COST | 504 / 536 px | door key: 5992 / 3567 / 752 tris, 3 draws, 1.09 MiB mesh (live)
+FIT | C COST | 376 / 536 px | new kits 1 (Kit_Key_RoundBow 2760 / 1016 / 252)
+FIT | C COST | 384 / 536 px | new materials 0  ·  textures 0 MiB  ·  HUD art 0
+FIT | C COST | 288 / 536 px | stair key: nickel blade, tag twist 0
+FIT | row label | 37 / 276 px | COST
+FIT | header title | 1273 / 2074 px | TWO KEYS: OPTIONS A / B / C FOR THE RECEPTION'S DOOR KEY
+ALL LABELS FIT

@@ -621,6 +621,12 @@ EXIT_CUT_DB = -8.0     # the cut's chain: one part at a time on its own frame, 4
 SASH_DB = -10.0        # C12's pry is the quiet way through a window (8 m against the pane's 40 m)
 RUN3D = dict(spatial=True, min=1.5, max=30.0, extent=120, bus="Mechanism", bank="SFX")   # a Run! room's devices, at RunDevicePoint
 RUN_DB = -4.0
+# The in-game phone (声音设计 2026-12-03, Documentation/research/phone_sound/10_research.md). The handset's sounds play at the
+# hand (2D) on the Phone bus, which the reading pause leaves live; the cradle and charger sit at the outlet on Mechanism.
+# Levels from the NRT renders (fmod_check phone): see PHONE_DB's note in the research file, section 6.
+PHONE3D = dict(spatial=True, min=.5, extent=40, bus="Mechanism", bank="SFX")   # a small thing on the floor by the outlet
+PHONE_DB = dict(raise_=-24.0, lower=-25.5, key=-18.0, read_open=-15.0, read_close=-20.5, beep=-11.5, dock=-4.5, hum=-3.5,
+                unplug=-11.0)
 
 # Stream double doors (FrontRoomsDoorSound Mode.Stream): one instance per leaf, Leaf = Lead (left hinge) or
 # Follow (right). The two pools are disjoint recorded moments (recorded_library.build_stream_doors), so a pair
@@ -642,7 +648,7 @@ def leaf_tracks(name, takes, start=0.0, volume=0.0, follow_db=-2.0, **kw):
 
 
 SPEC = {
-    "eventRoots": ["Ambience", "Mechanism", "Foley", "Relay", "Subjective", "Music", "UI", "Screen"],
+    "eventRoots": ["Ambience", "Mechanism", "Foley", "Relay", "Subjective", "Music", "UI", "Screen", "Phone"],
     "params": {
         # global
         "Tension": dict(min=0, max=1, isGlobal=True),
@@ -680,8 +686,9 @@ SPEC = {
         dict(name="Relay", parent="SFX"), dict(name="Subjective", volume=-2), dict(name="Music", volume=-3),
         dict(name="UI", volume=0),   # only HUD B's cues use it (their levels are per event)
         dict(name="Screen", parent="SFX"),
+        dict(name="Phone", parent="SFX"),   # the handset in the hand: live through the reading pause (EXAMINE holds Foley)
     ],
-    "reverb": dict(name="Room Reverb", sends={"Foley": -14, "Mechanism": -10, "Relay": -8},
+    "reverb": dict(name="Room Reverb", sends={"Foley": -14, "Mechanism": -10, "Relay": -8, "Phone": -14},
                    # decay (ms) / wet (dB) per Zone label: Low, Standard, Tall, Office, Stair (painted block and steel
                    # pan stairs, a two-storey shaft: a long, bright, wet tail; C22 / look A, 2026-10-22), Corridor (a Run!
                    # room: painted block, service VCT, a painted soffit at 2.9 m; CR-S2, 2026-10-31)
@@ -1006,6 +1013,39 @@ SPEC = {
         dict(path="Foley/Player/KeyPickup", bus="Foley", bank="SFX",
              note="Diegetic key ring. The motif hook (first two notes) gets layered here once the motif is chosen.",
              tracks=[dict(name="Keys", sounds=[dict(files=lib("Foley/plr_key_pickup") + lib("Foley/plr_key_pickup_b"), volume=1, randPitch=.6)])]),
+        # ---------------------------------------------------------- the in-game phone (交互设计's FrontRoomsPhone events; FrontRoomsPhoneSound)
+        dict(path="Phone/Raise", bus="Phone", bank="SFX",
+             note="RaiseStarted: drawn from the jacket; the tilt switch ticks as the screen wakes (0.25 s). The player's alone.",
+             tracks=[dict(name="Raise", sounds=[dict(files=lib("Phone/phone_raise"), volume=PHONE_DB["raise_"], randPitch=.5, randVol=1)])]),
+        dict(path="Phone/Lower", bus="Phone", bank="SFX",
+             note="Lowered, not at a catch or a run's end: the tilt ball rolls back, the stow, the handset settling.",
+             tracks=[dict(name="Lower", sounds=[dict(files=lib("Phone/phone_lower"), volume=PHONE_DB["lower"], randPitch=.5, randVol=1)])]),
+        dict(path="Phone/Key", bus="Phone", bank="SFX",
+             note="ScreenChanged while raised: a rubber-dome key, press and release. Never a beep: the phone has one tone.",
+             tracks=[dict(name="Key", sounds=[dict(files=lib("Phone/phone_key"), volume=PHONE_DB["key"], randPitch=.4, randVol=1)])]),
+        dict(path="Phone/ReadOpen", bus="Phone", bank="SFX",
+             note="ReaderChanged(true): READ pressed firmly, the hand settling to read. No paper: it is an LCD.",
+             tracks=[dict(name="Open", sounds=[dict(files=lib("Phone/phone_read_open"), volume=PHONE_DB["read_open"], randPitch=.3)])]),
+        dict(path="Phone/ReadClose", bus="Phone", bank="SFX",
+             note="ReaderChanged(false) with the phone still up: a lighter key.",
+             tracks=[dict(name="Close", sounds=[dict(files=lib("Phone/phone_read_close"), volume=PHONE_DB["read_close"], randPitch=.3)])]),
+        dict(path="Phone/LowBattery", bus="Phone", bank="SFX",
+             note="LowWarning: the phone's only tone, 0.22 s at 2048 Hz, the same every time (no random pitch or level: a crystal "
+                  "holds it), at the hand. The Relay hears it at 6 m, +1, as easing a door (关卡设计 posts it). Caption [LOW-BATTERY TONE].",
+             tracks=[dict(name="Tone", sounds=[dict(files=[rec("Phone/phone_lowbatt_beep.wav")], volume=PHONE_DB["beep"])])]),
+        dict(path="Phone/Dock", **PHONE3D, max=10.0,
+             note="DockedAt(point, normal), at the outlet: the plug in, the cradle on the carpet, the handset dropped in (the seat "
+                  "at 0.42 s is the loud part). The Relay hears it at 3 m, +1. Caption [CRADLE CLICKS].",
+             tracks=[dict(name="Dock", sounds=[dict(files=lib("Phone/phone_dock"), volume=PHONE_DB["dock"], randPitch=.3)])]),
+        dict(path="Phone/ChargerHum", **PHONE3D, max=6.0, ahdsr=[350, 40],
+             note="While docked, from the seat (0.4 s after DockedAt) to the plug's draw: the charger's transformer. Every partial is "
+                  "a multiple of the room's 60.01 Hz mains, so it never beats against the room tone (the Tension cue): no random "
+                  "pitch, no doppler, no change at 75 %. The Relay hears it at 3 m. Caption [CHARGER HUMS].",
+             tracks=[dict(name="Hum", sounds=[dict(files=[rec("Phone/phone_charger_hum_loop.wav")], loop=True, volume=PHONE_DB["hum"])])]),
+        dict(path="Phone/Unplug", **PHONE3D, max=8.0,
+             note="Undocked: the handset lifted out, the plug drawn at 0.2 s (the hum stops there). At the outlet, or beside the "
+                  "player when they walked away with it. Silent to the Relay.",
+             tracks=[dict(name="Unplug", sounds=[dict(files=lib("Phone/phone_unplug"), volume=PHONE_DB["unplug"], randPitch=.4)])]),
         # ---------------------------------------------------------- the Relay
         dict(path="Relay/WindowStep", spatial=True, min=1.5, max=30.0, extent=140, bus="Relay", bank="SFX",
              note="RELAY 5 / C12: the Relay's 0.6 s frame step over a broken or pried window (relay.WindowStepped, at the crossing): "

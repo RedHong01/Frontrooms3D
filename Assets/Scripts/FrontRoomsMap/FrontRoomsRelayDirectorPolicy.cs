@@ -39,7 +39,9 @@ public enum FrontRoomsRelayCallCause
 /// tier, the handheld Walk gait included (10-08: on-map hearing only, never the panel); Sprint +3 per step;
 /// EaseDoor +1; Unlock +1 (the open after a key turn); Rattle +1 (a locked door's handle tried, 6 m);
 /// Barge +8; Slam +12; Pry +8; Other 0. E on a broken door is a failed try, not a door verb: it is never
-/// reported, and broken doors are never rehung (Red, 10-14).
+/// reported, and broken doors are never rehung (Red, 10-14). The player phone (A70, system_design/player_phone.md sec. 9,
+/// 2026-12-03): PhoneDock +1 (the charger clicked into an outlet, 3 m) and PhoneBeep +1 (the low-battery beep, 6 m); the
+/// charging hum (3 m, 0) is a noise only and never a disturbance.
 /// </summary>
 public enum FrontRoomsRelayDisturbanceKind
 {
@@ -51,7 +53,9 @@ public enum FrontRoomsRelayDisturbanceKind
     Slam,
     Pry,
     Other,
-    Rattle
+    Rattle,
+    PhoneDock,
+    PhoneBeep
 }
 
 public enum FrontRoomsRelayDisturbanceSource
@@ -808,7 +812,9 @@ public sealed class FrontRoomsRelayDirectorPolicy
             case FrontRoomsRelayDisturbanceKind.Sprint: return 3f;
             case FrontRoomsRelayDisturbanceKind.EaseDoor:
             case FrontRoomsRelayDisturbanceKind.Unlock:
-            case FrontRoomsRelayDisturbanceKind.Rattle: return 1f;
+            case FrontRoomsRelayDisturbanceKind.Rattle:
+            case FrontRoomsRelayDisturbanceKind.PhoneDock:
+            case FrontRoomsRelayDisturbanceKind.PhoneBeep: return 1f;
             case FrontRoomsRelayDisturbanceKind.Barge: return 8f;
             case FrontRoomsRelayDisturbanceKind.Slam: return 12f;
             case FrontRoomsRelayDisturbanceKind.Pry: return 8f;
@@ -826,7 +832,9 @@ public sealed class FrontRoomsRelayDirectorPolicy
             case FrontRoomsRelayDisturbanceKind.Rattle:
             case FrontRoomsRelayDisturbanceKind.Barge:
             case FrontRoomsRelayDisturbanceKind.Slam:
-            case FrontRoomsRelayDisturbanceKind.Pry: return 1;
+            case FrontRoomsRelayDisturbanceKind.Pry:
+            case FrontRoomsRelayDisturbanceKind.PhoneDock:
+            case FrontRoomsRelayDisturbanceKind.PhoneBeep: return 1;
             default: return 0;
         }
     }

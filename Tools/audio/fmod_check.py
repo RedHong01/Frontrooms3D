@@ -686,6 +686,54 @@ def scenario_exit_fall(out):
     s.close()
 
 
+PHONE_OUTLET = (0.0, -1.25, 0.9)     # an outlet 0.3 m up, 0.9 m ahead of the player docking at it (ears 1.55 m)
+PHONE_HANDLE = (0.3, -.45, .85)      # a door handle 1.1 m up, 1 m from the ears: the EASE yardstick
+
+
+def scenario_phone(out):
+    """The in-game phone (research/phone_sound/10_research.md §6). Each part alone on the default listener so its level reads
+    clean: ph_steps (4 carpet walk steps, the yardstick), ph_room (the room tone, Standard), ph_ease (EaseClick at the handle
+    1 m away, then at the outlet), ph_hand (Raise, Key, ReadOpen, ReadClose, Lower, LowBattery, a second apart), ph_outlet
+    (Dock, then Unplug, at the outlet), ph_hum (the charger 1.5, 2, 3 and 4 m from the ears, 4 s each), and ph_story: the
+    room, a walk to the outlet, the dock, the hum from the seat 0.4 s later, the unplug and the hum's stop at the plug's draw."""
+    def one(name, seconds, script, keep_room=False):
+        s = Studio(os.path.join(out, name + ".wav"))
+        s.set_global("Zone", 1)
+        room = [s.play("event:/Ambience/HumBed", keep=True), s.play("event:/Ambience/AirBed", keep=True)] if keep_room else []
+        s.run(seconds, script(s))
+        for k in room:
+            s.stop(k)
+        s.close()
+
+    one("ph_steps", 3.0, lambda s: walk(s, 4, .55, start=.3, Surface=0, Gait=0, Dampness=.4))
+    one("ph_room", 6.0, lambda s: [], keep_room=True)
+    one("ph_ease", 3.5, lambda s: [(.5, lambda: s.play("event:/Mechanism/Door/EaseClick", PHONE_HANDLE)),
+                                   (2.0, lambda: s.play("event:/Mechanism/Door/EaseClick", PHONE_OUTLET))])
+    one("ph_hand", 6.5, lambda s: [(.3 + k, (lambda e=e: s.play("event:/Phone/" + e))) for k, e in
+                                   enumerate(("Raise", "Key", "ReadOpen", "ReadClose", "Lower", "LowBattery"))])
+    one("ph_outlet", 3.0, lambda s: [(.3, lambda: s.play("event:/Phone/Dock", PHONE_OUTLET)),
+                                     (2.0, lambda: s.play("event:/Phone/Unplug", PHONE_OUTLET))])
+
+    def hum(s):
+        held = []
+        at = [(d, (0.0, -1.25, math.sqrt(d * d - 1.5625))) for d in (1.5, 2.0, 3.0, 4.0)]
+        script = [(.3, lambda: held.append(s.play("event:/Phone/ChargerHum", at[0][1], keep=True)))]
+        script += [(.3 + 4 * k, (lambda p=p: s.move(held[0], p))) for k, (d, p) in enumerate(at) if k]
+        script.append((16.3, lambda: s.stop(held[0])))
+        return script
+    one("ph_hum", 17.0, hum)
+
+    def story(s):
+        held = []
+        script = walk(s, 3, .55, start=.3, Surface=0, Gait=0, Dampness=.4)
+        script += [(2.2, lambda: s.play("event:/Phone/Dock", PHONE_OUTLET)),
+                   (2.6, lambda: held.append(s.play("event:/Phone/ChargerHum", PHONE_OUTLET, keep=True))),
+                   (8.0, lambda: s.play("event:/Phone/Unplug", PHONE_OUTLET)),
+                   (8.2, lambda: s.stop(held[0]))]
+        return script + walk(s, 3, .55, start=9.0, Surface=0, Gait=0, Dampness=.4)
+    one("ph_story", 11.5, story, keep_room=True)
+
+
 def scenario_alarms(out):
     """Relay v2's device sounds (V7a / V7b): carpet steps as the yardstick, a pane shattering 8 m ahead (the loudest noise in
     the game), the foil's bell at the same window, then the alarm door's horn 6 m ahead, 2.24 m up; the foil's magnet on the

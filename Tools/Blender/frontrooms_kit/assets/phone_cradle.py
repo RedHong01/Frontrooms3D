@@ -1,0 +1,104 @@
+"""Kit_PhoneCradle: the drop-in desk cradle of the charging set (player_phone.md section 6; the game-visual line's).
+
+In the style of the empty two-way-radio charger on the security counter (Kit_RadioCharger: a black base with soft
+bevels, a grey well insert, chrome contacts, a round lamp) and of the period's own drop-in chargers (R1: MicroTAC II
+Intellicharge, a desk cradle and a separate plug-in transformer; RED = charging, GREEN = charged). A flat foot and a
+pod tilted back 15 degrees, so the docked phone's screen faces up toward a standing player; the phone drops into the
+pod's well (sized for Kit_Phone_Handset: 66 x 24 mm shell plus the 11 mm pack). Two lenses on the foot, red (left,
+charging) and green (right, charged), modelled unlit (Prop_SlideLensRed / Green): FrontRoomsPhoneCharger swaps in
+Prop_LEDRed / Prop_LEDGreen while lit. The lead leaves the back (anchor "cord_in"; the runtime draws the lead).
+
+Anchors: "seat" (where the phone's origin sits), "seat_up" and "seat_front" (seat + 0.1 m along the phone's up and
+front: the runtime builds the phone's rotation from them), "cord_in", "base".
+ORIGIN: the floor under the cradle's centre, front to -Y. No collider.
+"""
+
+import math
+
+import _phone_common as pc
+
+NAME = "Kit_PhoneCradle"
+LODS = None
+SMOOTH_ANGLE = 40.0
+
+BODY = "Prop_PlasticBlack"
+WELL = "Prop_PlasticGrey"
+
+TILT = 15.0
+FOOT = (0.096, 0.118, 0.018)
+POD = (0.080, 0.050, 0.056)            # x, depth, height in the pod's tilted frame
+COLLAR_H = 0.014
+OPEN = (0.069, 0.0375)                 # the well's opening (x, depth)
+PHONE_Y = 0.0052                       # the phone's origin sits this far in front of the opening's centre
+
+
+def _frame():
+    """The pod's tilted frame: up u and back t (Blender space)."""
+    a = math.radians(TILT)
+    u = (0.0, math.sin(a), math.cos(a))
+    t = (0.0, math.cos(a), -math.sin(a))
+    return u, t
+
+
+def _add(p, v, s):
+    return (p[0] + v[0] * s, p[1] + v[1] * s, p[2] + v[2] * s)
+
+
+def build_parts(kit, levels_lod=True):
+    """The cradle's parts; returns its anchors (Blender space) for kits that reuse it."""
+    lv = pc.lv if levels_lod else (lambda o, s: o)
+    u, t = _frame()
+    # The foot: a low plate with a soft front edge.
+    foot_c = (0.0, 0.004, FOOT[2] / 2)
+    lv(kit.box(FOOT, foot_c, BODY, bevel=0.0060, segments=3, name="foot"), "0")
+    lv(kit.box(FOOT, foot_c, BODY, bevel=0.0050, segments=1, name="foot_lod12"), "12")
+    # The pod: its top (the well floor) at O, tilted back; its lower part buried in the foot.
+    o = (0.0, 0.016, 0.0615)
+    pod_c = _add(o, u, -POD[2] / 2)
+    lv(kit.box(POD, pod_c, BODY, bevel=0.0060, segments=3, rot=(-TILT, 0, 0), name="pod"), "0")
+    lv(kit.box(POD, pod_c, BODY, bevel=0.0050, segments=1, rot=(-TILT, 0, 0), name="pod_lod12"), "12")
+    # The maker's mark on the pod's front (HALVERSON VISITOR, the narrative line's; a blank plate until it is printed).
+    mark_c = _add(_add(pod_c, t, -(POD[1] / 2 + 0.0002)), u, 0.0095)
+    lv(kit.box((0.040, 0.0005, 0.0070), mark_c, WELL, bevel=0.0002, segments=1, rot=(-TILT, 0, 0), name="mark"), "01")
+    # The collar round the well (a frame whose depth runs along u), the grey insert on the well floor.
+    collar_c = _add(o, u, COLLAR_H / 2 - 0.0010)
+    lv(kit.frame((POD[0], POD[1]), OPEN, COLLAR_H + 0.002, collar_c, BODY, bevel=0.0030, segments=3,
+                 rot=(90 - TILT, 0, 0), name="collar"), "0")
+    lv(kit.frame((POD[0], POD[1]), OPEN, COLLAR_H + 0.002, collar_c, BODY, bevel=0.0025, segments=1,
+                 rot=(90 - TILT, 0, 0), name="collar_lod1"), "1")
+    insert_c = _add(o, u, -0.0005)
+    lv(kit.box((OPEN[0] + 0.001, OPEN[1] + 0.001, 0.003), insert_c, WELL, bevel=0.0006, segments=1, rot=(-TILT, 0, 0),
+               name="insert"), "01")
+    seat = _add(_add(o, u, 0.0012), t, -PHONE_Y)
+    for x in (-0.010, 0.010):
+        kit.box((0.0060, 0.0080, 0.0016), (x, seat[1], seat[2] - 0.0002), "Prop_Chrome", bevel=0.0004, segments=1,
+                rot=(-TILT, 0, 0), name="contact")
+    # The two lenses on the foot, in front of the pod.
+    for x, lens, name in ((-0.014, "Prop_SlideLensRed", "led_red"), (0.014, "Prop_SlideLensGreen", "led_green")):
+        lv(kit.cylinder(0.0028, 0.0030, (x, -0.040, FOOT[2] + 0.0012), lens, verts=20, bevel=0.0008, segments=2,
+                        name=name), "01")
+        lv(kit.cylinder(0.0042, 0.0012, (x, -0.040, FOOT[2] + 0.0002), WELL, verts=20, bevel=0.0003, segments=1,
+                        name=name + "_bezel"), "0")
+    # The lead's grommet at the back.
+    lv(kit.cylinder(0.0035, 0.0080, (0.0, FOOT[1] / 2 + 0.004 + 0.002, 0.0090), BODY, verts=12, rot=(90, 0, 0),
+                    bevel=0.0006, segments=1, name="grommet"), "01")
+    anchors = {
+        "seat": seat,
+        "seat_up": _add(seat, u, 0.1),
+        "seat_front": _add(seat, t, -0.1),
+        "cord_in": (0.0, FOOT[1] / 2 + 0.004 + 0.006, 0.0090),
+        "led_red": (-0.014, -0.040, FOOT[2] + 0.003),
+        "led_green": (0.014, -0.040, FOOT[2] + 0.003),
+    }
+    return anchors
+
+
+def build(kit):
+    pc.register()
+    for name, pos in build_parts(kit).items():
+        kit.anchor(name, pos)
+    kit.anchor("base", (0.0, 0.0, 0.0))
+    kit.no_collider()
+    kit.tag("phone_cradle", "desk_top")
+    kit.meta["lodDistances"] = [1.5, 4.0, 16.0]
+    kit.meta["budget"] = [2500, 600, 150]

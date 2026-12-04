@@ -102,6 +102,8 @@ public static class FrontRoomsInspect
     static float hintClock;
     static string hintText = "";
     static float hintAlpha;
+    // After the full view (HintWaits) the line comes back on its own fade-in: 0 while it waits, 1 again one fade later.
+    static float hintReturn = 1f;
     // world
     static FrontRoomsMapWorld map;
     // A43: the run's Relay (MapRunStarted), for a live close-up's threat gate (WantsEnd).
@@ -150,8 +152,14 @@ public static class FrontRoomsInspect
     public static bool Closing => closing;
     public static float Age => age;
     public static FrontRoomsInspectable Current => current;
-    public static string HintText => active && !closing ? hintText : "";
-    public static float HintAlpha => active && !closing ? hintAlpha : 0f;
+    public static string HintText => active && !closing && !HintWaits ? hintText : "";
+    public static float HintAlpha => active && !closing && !HintWaits ? hintAlpha : 0f;
+    /// <summary>
+    /// The full view is the content alone (Red 2026-10-30: "然后如果再点一次，用户可以直接看到full bleed的只有显示内容的版本，而不是带有四周环境";
+    /// on BACK there: "Keep it hidden"), so the hint line waits while the full view or its bands show: both read-outs are off on
+    /// desktop, pad and touch, and its clock holds, so no showing is spent unseen.
+    /// </summary>
+    static bool HintWaits => fullView || FrontRoomsInspectFullView.Showing;
     /// <summary>
     /// The transcript panel shows: the desktop setting (C24; it lasts until Abort) or a phone's TEXT chip. Setting it is
     /// <see cref="SetTranscript"/>, so during a close-up the camera eases to the framing for the new free rect.
@@ -1164,6 +1172,7 @@ public static class FrontRoomsInspect
         hintClock = 0f;
         hintText = "";
         hintAlpha = 0f;
+        hintReturn = 1f;
         if (hintCounts[0] < FrontRoomsInspectCatalog.HintShowings) hintQueue[hintQueueLength++] = 0;
         if (ZoomInputWired && (zoomStep.offered || (FrontRoomsHandheld.Active && kind == InspectKind.Flat)) && kind != InspectKind.Object && kind != InspectKind.Peek && !FrontRoomsInspectTerminal.Owns && hintCounts[1] < FrontRoomsInspectCatalog.HintShowings) hintQueue[hintQueueLength++] = 1;
         if (kind == InspectKind.Object && hintCounts[2] < FrontRoomsInspectCatalog.HintShowings) hintQueue[hintQueueLength++] = 2;
@@ -1189,12 +1198,16 @@ public static class FrontRoomsInspect
 
     static void TickHint(float dt)
     {
+        // The full view (HintWaits): the line is off and its clock holds. Then it goes on where it was, on its own fade-in.
+        if (HintWaits) { hintReturn = 0f; return; }
         if (hintQueueIndex >= hintQueueLength) { hintText = ""; hintAlpha = 0f; return; }
         var fade = FrontRoomsSettings.ReduceFlashing ? FrontRoomsInspectCatalog.HintFadeCalm : FrontRoomsInspectCatalog.HintFadeIn;
         var length = fade + FrontRoomsInspectCatalog.HintHold + fade;
         hintClock += dt;
         hintText = HintString(hintQueue[hintQueueIndex]);
         hintAlpha = hintClock < fade ? hintClock / fade : hintClock < fade + FrontRoomsInspectCatalog.HintHold ? 1f : Mathf.Clamp01((length - hintClock) / fade);
+        hintReturn = Mathf.Min(1f, hintReturn + dt / fade);
+        hintAlpha = Mathf.Min(hintAlpha, hintReturn);
         if (hintClock >= length)
         {
             hintClock = 0f;

@@ -63,7 +63,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     public enum UseKind { Hidden, Open, Shut, Take, Locked, Hold, Tap, Broken, Read, Back, Unlock, Examine, Watch, Peek }
 
     /// <summary>Buttons the view draws a press state for.</summary>
-    public enum Button { None, Pause, Use, SprintToggle, Resume, Settings, Restart, ReturnTitle, RestartCancel, RestartConfirm, TryAgain, SettingsClose, SettingsRow, TextChip, SettingsTab, SettingsPreview, SettingsPeekBack, LanguageRow, PadMapTap }
+    public enum Button { None, Pause, Use, SprintToggle, Resume, Settings, Restart, ReturnTitle, RestartCancel, RestartConfirm, TryAgain, SettingsClose, SettingsRow, TextChip, SettingsTab, SettingsPreview, SettingsPeekBack, LanguageRow, PadMapTap, PhoneBack }
 
     /// <summary>The touch preference rows (the TOUCH column of the settings card).</summary>
     public enum TouchRow { LookSpeed, InvertLook, GyroLook, Stick, Sprint, StickHints, ControlsSize, ControlsOpacity, LeftHanded, HapticsGameplay, HapticsControls }
@@ -193,6 +193,12 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     public bool LeftHanded => leftHanded;
     public UsePrompt CurrentUsePrompt { get; private set; } = UsePrompt.Hidden;
     public bool UseHeld => useId >= 0;
+    /// <summary>A finger is on the PHONE button (HOLD keeps the phone up while it stays).</summary>
+    public bool PhoneHeld => phoneId >= 0;
+    /// <summary>The PHONE button shows: a map run with the phone, live, touch in use (交互设计 phone 20_design D1; 教程设计 40 PH5).</summary>
+    public bool PhoneButtonShown => menuState == MenuState.Playing && FrontRoomsPhone.Active && FrontRoomsPhone.Live && !ExternalInput;
+    /// <summary>USE's place reads BACK: the phone is up and offers a back (the reader open, a stamp picked).</summary>
+    public bool PhoneBackShown => menuState == MenuState.Playing && FrontRoomsPhone.Raised && FrontRoomsPhone.BackOffered;
     /// <summary>The button a finger is on right now (its press state), or None.</summary>
     public Button PressedButton { get; private set; }
     public int PressedSettingsRow { get; private set; } = -1;
@@ -304,6 +310,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     bool following, openArmed = true;
 
     int moveId = -1, lookId = -1, useId = -1;
+    // The PHONE button's finger, and its press this frame (FrameSnapshot.PhoneDown / PhoneHeld).
+    int phoneId = -1;
+    bool framePhoneDown;
     bool shotBackArmed;
     Vector2 moveFinger;
     // EXAMINE: the second finger of a pinch (with lookId) and its last spread.
@@ -311,7 +320,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     float pinchSpread;
 
 #if UNITY_IOS || UNITY_ANDROID || UNITY_EDITOR
-    enum Role { None, Move, Look, Use, Button, Scroll, Start, Pinch, PanelScroll, SliderDrag, TerminalPicture }
+    enum Role { None, Move, Look, Use, Button, Scroll, Start, Pinch, PanelScroll, SliderDrag, TerminalPicture, Phone, PhoneScreen }
 
     struct Finger
     {
@@ -426,7 +435,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             frameRestartDown,
             frameShotBack,
             frameZoom,
-            frameZoomToggle);
+            frameZoomToggle,
+            phoneDown: framePhoneDown,
+            phoneHeld: phoneId >= 0);
         FrontRoomsInput.SetVirtualSnapshot(ExternalInput ? MergePhysical(snapshot) : snapshot);
     }
 
@@ -486,7 +497,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             t.ZoomToggleDown || p.ZoomToggleDown,
             text,
             // SLOW on a phone's keyboard (hold Shift): the game sizes the move to the slow gait, as on a Mac.
-            p.SlowHeld);
+            p.SlowHeld,
+            t.PhoneDown || p.PhoneDown,
+            t.PhoneHeld || p.PhoneHeld);
     }
 
     struct MenuNav
@@ -757,6 +770,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         frameUseDown = framePauseDown = frameStartDown = frameSettingsDown = frameRestartDown = frameShotBack = false;
         frameZoom = 0f;
         frameZoomToggle = false;
+        framePhoneDown = false;
     }
 
     Vector2 lastLayoutPixels;
@@ -956,6 +970,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
 
     void UpdateStick()
     {
+        // The phone up (A72): the slow walk only; a run, the stick's or the RUN button's, ends.
+        var phoneUp = FrontRoomsPhone.Raised;
+        if (phoneUp && Running) SetRunning(false);
         if (moveId < 0)
         {
             StickOrigin = floatingStick ? StickOrigin : Layout.StickRest;
@@ -980,7 +997,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         var r = L.StickRadius;
         var magnitude = offset.magnitude;
         var ahead = magnitude > .001f && Vector2.Angle(Vector2.up, offset) <= RunHalfAngle;
-        var canRun = runStickMode && !Winded;
+        var canRun = runStickMode && !Winded && !phoneUp;
 
         // Run past the ring (Red, 2026-10-08): in at the line 24 pt beyond the ring, ahead, with a click you feel;
         // out once the thumb is back inside the ring (or pulled back). Between the two the gait holds, so a thumb
@@ -1012,6 +1029,8 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             var edge = L.SlowRadius + (walking ? -L.SlowHysteresis : L.SlowHysteresis);
             CurrentGait = magnitude >= edge ? FrontRoomsGait.Walk : FrontRoomsGait.Slow;
         }
+        // The game slows any move while the phone is up (FrontRoomsInput's lock); the stick shows the gait it gets.
+        if (phoneUp && CurrentGait != FrontRoomsGait.Still) CurrentGait = FrontRoomsGait.Slow;
         frameMove = CurrentGait == FrontRoomsGait.Still ? Vector2.zero
             : offset / magnitude * (CurrentGait == FrontRoomsGait.Slow ? SlowSpeedShare : 1f);
 
@@ -1658,8 +1677,11 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     {
         LastTouchTime = FrontRoomsTouchMotion.Now;
         var L = Layout;
-        // A touch takes the controls back, except a look drag while playing (a pad's or keyboard's move with a finger's look).
-        if (ExternalInput && (!((menuState == MenuState.Playing || menuState == MenuState.Inspect) && L.InLookZone(p)) || OnTerminalPicture(p))) SetMode(InputMode.Touch);
+        // A touch takes the controls back, except a look drag while playing (a pad's or keyboard's move with a finger's look)
+        // and a finger on the raised phone: the keyboard's or pad's HOLD keeps it up under the finger (review 12-03: the switch
+        // dropped the held Tab or RB from the snapshot, and HOLD lowered the phone at the tap).
+        var onPhone = menuState == MenuState.Playing && FrontRoomsPhone.Raised && FrontRoomsPhoneView.TouchesPhone(PhonePixels(p));
+        if (ExternalInput && !onPhone && (!((menuState == MenuState.Playing || menuState == MenuState.Inspect) && L.InLookZone(p)) || OnTerminalPicture(p))) SetMode(InputMode.Touch);
         var f = new Finger { Start = p, Last = p, StartTime = FrontRoomsTouchMotion.Now, Row = -1 };
         switch (menuState)
         {
@@ -1667,19 +1689,40 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 f.Role = Role.Start;
                 break;
             case MenuState.Playing:
+            {
+                // The phone up (A72): no USE and no RUN; BACK in USE's place when the phone offers one; a finger on the
+                // phone is the phone's (its keys, map, lists and reader); the stick still walks, slowly, and the look looks.
+                var phoneUp = FrontRoomsPhone.Raised;
                 if (FrontRoomsTouchLayout.Contains(L.PauseCenter, new Vector2(L.PauseHitSize, L.PauseHitSize), p))
                 {
                     f.Role = Role.Button;
                     f.Button = Button.Pause;
                 }
-                else if (CurrentUsePrompt.AllowsPress && useId < 0 && FrontRoomsTouchLayout.Contains(UseCenterNow, L.UseHitRadius, p))
+                else if (PhoneButtonShown && phoneId < 0 && FrontRoomsTouchLayout.Contains(L.PhoneButtonCenter, L.PhoneButtonHitRadius, p))
+                {
+                    // PHONE: a press raises or lowers it (TOGGLE) or holds it up (HOLD); docked, it takes the phone and raises it.
+                    f.Role = Role.Phone;
+                    phoneId = id;
+                    framePhoneDown = true;
+                }
+                else if (phoneUp && PhoneBackShown && FrontRoomsTouchLayout.Contains(UseCenterNow, L.UseHitRadius, p))
+                {
+                    f.Role = Role.Button;
+                    f.Button = Button.PhoneBack;
+                }
+                else if (phoneUp && FrontRoomsPhoneView.TouchesPhone(PhonePixels(p)))
+                {
+                    f.Role = Role.PhoneScreen;
+                    FrontRoomsPhoneView.TouchBegan(id, PhonePixels(p));
+                }
+                else if (!phoneUp && CurrentUsePrompt.AllowsPress && useId < 0 && FrontRoomsTouchLayout.Contains(UseCenterNow, L.UseHitRadius, p))
                 {
                     f.Role = Role.Use;
                     useId = id;
                     frameUseDown = true;
                     FrontRoomsMobileInteractionEvents.UsePressed();
                 }
-                else if (!runStickMode && FrontRoomsTouchLayout.Contains(L.SprintButtonCenter, L.SprintButtonHitRadius, p))
+                else if (!phoneUp && !runStickMode && FrontRoomsTouchLayout.Contains(L.SprintButtonCenter, L.SprintButtonHitRadius, p))
                 {
                     f.Role = Role.Button;
                     f.Button = Button.SprintToggle;
@@ -1698,6 +1741,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                     lookId = id;
                 }
                 break;
+            }
             case MenuState.Inspect:
                 // A close-up (contract T1): USE is BACK; the left zone is a hidden stick whose pull-back is the desktop S;
                 // the right zone drags to look and pinches to zoom; a tap anywhere opens the full view and closes it. No pause button
@@ -1851,6 +1895,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             case Role.Move:
                 moveFinger = p;
                 break;
+            case Role.PhoneScreen:
+                FrontRoomsPhoneView.TouchMoved(id, PhonePixels(p));
+                break;
             case Role.Look:
                 if (pinchId >= 0) { Pinch(p, PinchOther(id)); break; }
                 frameLook += LookDegrees(delta);
@@ -1967,6 +2014,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             case Button.Pause: return FrontRoomsTouchLayout.Contains(L.PauseCenter, new Vector2(L.PauseHitSize + ButtonCancelSlop, L.PauseHitSize + ButtonCancelSlop), p);
             case Button.TextChip: return FrontRoomsTouchLayout.Contains(L.TextChipCenter, new Vector2(L.TextChipHitSize + ButtonCancelSlop, L.TextChipHitSize + ButtonCancelSlop), p);
             case Button.SprintToggle: return FrontRoomsTouchLayout.Contains(L.SprintButtonCenter, L.SprintButtonHitRadius + ButtonCancelSlop, p);
+            case Button.PhoneBack: return FrontRoomsTouchLayout.Contains(UseCenterNow, L.UseHitRadius + ButtonCancelSlop, p);
             case Button.SettingsRow:
             case Button.SettingsTab:
             case Button.SettingsPreview:
@@ -2011,7 +2059,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                         pinchId = -1;
                     }
                     else if (tap && menuState == MenuState.Inspect) frameZoomToggle = true;   // the second tap: the full view, and back
-                    else if (tap)
+                    // With the phone up a tap is a look, never a USE on the world (20_design D3, review 12-03): it would open a
+                    // close-up, take a key or try a door past the phone's lock.
+                    else if (tap && !FrontRoomsPhone.LocksWorld)
                     {
                         var frame = Layout.Frame;
                         LookTapped?.Invoke(new Vector2(p.x / Mathf.Max(1f, frame.x), p.y / Mathf.Max(1f, frame.y)));
@@ -2023,6 +2073,12 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 break;
             case Role.Use:
                 if (useId == id) ReleaseUse();
+                break;
+            case Role.Phone:
+                if (phoneId == id) phoneId = -1;
+                break;
+            case Role.PhoneScreen:
+                FrontRoomsPhoneView.TouchEnded(id, PhonePixels(p), cancelled);
                 break;
             case Role.Start:
                 if (!cancelled) frameStartDown = true;
@@ -2106,7 +2162,10 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 TranscriptToggled?.Invoke();
                 break;
             case Button.SprintToggle:
-                if (!Winded) SetRunning(!Running);
+                if (!Winded && !FrontRoomsPhone.Raised) SetRunning(!Running);
+                break;
+            case Button.PhoneBack:
+                FrontRoomsPhoneView.Back();
                 break;
             case Button.SettingsRow:
             {
@@ -2256,12 +2315,18 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         ClearTouchState();
     }
 
+    /// <summary>Touch points (bottom-left origin) to the phone view's screen pixels.</summary>
+    static Vector2 PhonePixels(Vector2 points) => points * Mathf.Max(.01f, FrontRoomsHandheld.PointScale);
+
     void ClearTouchState()
     {
         if (useId >= 0) ReleaseUse();
 #if UNITY_IOS || UNITY_ANDROID || UNITY_EDITOR
         fingers.Clear();
 #endif
+        FrontRoomsPhoneView.TouchCancelAll();
+        phoneId = -1;
+        framePhoneDown = false;
         moveId = lookId = pinchId = -1;
         shotBackArmed = false;
         SetRunning(false);

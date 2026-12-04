@@ -518,3 +518,58 @@ SOUNDS THAT HUNT YOU	追著你的聲音	settings note (叙事设计 signed 2026-
 STATE · DISTANCE · TIER	狀態 · 距離 · 等級	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 How the smaller picture is scaled up to the screen. SHARP restores edges from the last few frames (STP); SOFT is a plain, smooth scale.	較小的畫面如何放大到螢幕。銳利：用最近的幀恢復邊緣（STP）。柔和：普通的平滑放大。	settings, UPSCALING when SHARP is STP (tech_art 20_ranked_changes §3.13, 2026-11-04; shown once FrontRooms/Surface writes motion vectors); AI draft, 叙事设计 to sign
 STP	STP	settings note, UPSCALING when SHARP is STP (tech_art 20 §3.13, 2026-11-04); AI draft, 叙事设计 to sign
+[CRADLE CLICKS]	[充電座喀噠一聲]	signed 叙事设计 97 §3.2; caption (声音设计, the in-game phone); AI draft 2026-12-03
+[CHARGER HUMS]	[充電器嗡嗡作響]	signed 叙事设计 97 §3.2; caption (声音设计, the in-game phone); AI draft 2026-12-03
+[LOW-BATTERY TONE]	[低電量提示音]	signed 叙事设计 97 §3.2; caption (声音设计, the in-game phone); AI draft 2026-12-03
+MAP	地圖	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+NOTES	筆記	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+DOCS	文件	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+DOCUMENTS	文件	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+NO PLAN STORED	未存平面圖	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+STAND STILL TO READ	停步才能閱讀	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+DOOR	門	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+KEY (door key)	鑰匙	signed 叙事设计 97 §3.2; phone map stamp: a door key (the KEY row is a keyboard key), 97 §3; AI draft 2026-12-03
+NOTE	註	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+LOW BATTERY	電量不足	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+RECHARGE	請充電	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+NO SVC	無服務	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+PHONE	手機	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+TAB  ·  PHONE	TAB  ·  手機	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+RB  ·  PHONE	RB  ·  手機	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+TAKE CHARGER	拾取充電器	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+CHARGE PHONE	給手機充電	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+NO CHARGER	沒有充電器	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+TAKE PHONE	取回手機	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+HALVERSON VISITOR · CHARGER	HALVERSON VISITOR · 充電器	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+1 Charge in the cradle at any wall outlet.	1 在任一牆上插座用充電座充電。	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+2 Red lamp: fast, to about three quarters. Green lamp: slow, to full.	2 紅燈：快充到約四分之三。綠燈：慢充到滿。	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+2 It charges fast to about three quarters, then slowly to full.	2 先快充到約四分之三，再慢充到滿。	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+3 Lift the VISITOR out at any time. It cannot be used in the cradle.	3 隨時可以取出 VISITOR。放在充電座上時無法使用。	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries.	4 在安靜的地方：充電座的喀噠聲和充電器的嗡嗡聲約傳 3 公尺（10 英尺），低電量提示音約傳 6 公尺（20 英尺）。VISITOR 的其他聲音都傳不開。	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+LANDING	樓梯平台	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+OFFICE	辦公室	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+ROOM	房間	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+CORRIDOR	走廊	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+HALL	過道	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+POOL	泳池	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+EVACUATION PLAN · LEVEL B1	逃生平面圖 · 第 B1 層	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B1 · SHEET A-2 OF 4 · PRINTED 11/89	第 B1 層 · 圖紙 A-2，共 4 張 · 印於 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B2	逃生平面圖 · 第 B2 層	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B2 · SHEET A-2 OF 4 · PRINTED 11/89	第 B2 層 · 圖紙 A-2，共 4 張 · 印於 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B3	逃生平面圖 · 第 B3 層	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B3 · SHEET A-2 OF 4 · PRINTED 11/89	第 B3 層 · 圖紙 A-2，共 4 張 · 印於 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B4	逃生平面圖 · 第 B4 層	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B4 · SHEET A-2 OF 4 · PRINTED 11/89	第 B4 層 · 圖紙 A-2，共 4 張 · 印於 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B5	逃生平面圖 · 第 B5 層	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B5 · SHEET A-2 OF 4 · PRINTED 11/89	第 B5 層 · 圖紙 A-2，共 4 張 · 印於 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B6	逃生平面圖 · 第 B6 層	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B6 · SHEET A-2 OF 4 · PRINTED 11/89	第 B6 層 · 圖紙 A-2，共 4 張 · 印於 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B7	逃生平面圖 · 第 B7 層	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B7 · SHEET A-2 OF 4 · PRINTED 11/89	第 B7 層 · 圖紙 A-2，共 4 張 · 印於 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B8	逃生平面圖 · 第 B8 層	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B8 · SHEET A-2 OF 4 · PRINTED 11/89	第 B8 層 · 圖紙 A-2，共 4 張 · 印於 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B9	逃生平面圖 · 第 B9 層	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B9 · SHEET A-2 OF 4 · PRINTED 11/89	第 B9 層 · 圖紙 A-2，共 4 張 · 印於 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B10+	逃生平面圖 · 第 B10+ 層	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B10+ · SHEET A-2 OF 4 · PRINTED 11/89	第 B10+ 層 · 圖紙 A-2，共 4 張 · 印於 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+OPEN (document)	開啟	phone: open a document, if drawn as a word (the OPEN row is a door's verb), 97 §3, §3.2; AI draft 2026-12-03

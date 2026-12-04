@@ -312,6 +312,12 @@ using UnityEngine;
 ///   records and screens"; FrontRoomsMapInteractionTests.OfficeRecords.cs): OfficeRecordsRows (the switch, off = no records and
 ///   every earlier piece node for node, the walk in front of each new piece, keep-clear strips, strips joined, colliders, LOD0
 ///   triangles, the Relay's 1.6 m sight against the tall spine panels, the EXIT sign from 2-6 m, the -officeRecordsOff rollback).
+/// - The reception gate (Red 2026-11-22; MAP_GENERATION.md "Reception gate"; FrontRoomsMapInteractionTests.ReceptionGate.cs):
+///   ReceptionGateRows (the door key's provisional spot on the Front Desk's counter; the key kinds and A40's anchor at the unlock;
+///   E1 and E2 doors on one lock where the template had arches, the start door's edge untouched; the door key refusing before the
+///   read, E and a walk-over; both doors locked without it, the stair key never opening them; the read, the take, the unlock of both
+///   with the key left in the lock; the stair key and the EXIT unchanged; rebuilds; a key-holder's door opening unread; -readGateOff;
+///   the rollback to today's arches).
 /// Writes Verification/map-interaction-tests.json.
 /// Headless: -executeMethod FrontRoomsMapInteractionTests.RunBatch -quit (throws on FAIL).
 /// </summary>
@@ -424,6 +430,7 @@ public static partial class FrontRoomsMapInteractionTests
             FloorBandRows(roots, profiles);
             LostHelpRows(roots, profiles);
             OfficeRecordsRows(roots, profiles);
+            ReceptionGateRows(roots);
         }
         catch (Exception e)
         {

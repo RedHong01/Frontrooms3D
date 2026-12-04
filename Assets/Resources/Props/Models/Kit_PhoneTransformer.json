@@ -1,0 +1,67 @@
+{
+ "name": "Kit_PhoneTransformer",
+ "supports": [],
+ "colliders": [],
+ "anchors": [
+  {
+   "name": "cord_out",
+   "pos": [
+    -0.0,
+    -0.0625,
+    0.024
+   ]
+  },
+  {
+   "name": "base",
+   "pos": [
+    -0.0,
+    0.0,
+    -0.0
+   ]
+  }
+ ],
+ "tags": [
+  "phone_transformer"
+ ],
+ "noCollider": true,
+ "lodDistances": [
+  1.5,
+  4.0,
+  16.0
+ ],
+ "budget": [
+  1500,
+  400,
+  100
+ ],
+ "boundsMin": [
+  -0.028999999165534973,
+  -0.06200000271201134,
+  -0.015950001776218414
+ ],
+ "boundsMax": [
+  0.029200000688433647,
+  0.019999999552965164,
+  0.045399997383356094
+ ],
+ "triangles": 686,
+ "slots": [
+  "Prop_PlasticBlack",
+  "Prop_Brass",
+  "Prop_PlasticPutty"
+ ],
+ "trianglesLod1": 162,
+ "trianglesLod2": 44,
+ "frontAxis": "+Z",
+ "footprintCentre": [
+  0.000100000761449337,
+  0.01472499780356884
+ ],
+ "footprintSize": [
+  0.05819999985396862,
+  0.06134999915957451
+ ],
+ "placement": "Floor",
+ "service": 0.0,
+ "minCeiling": 0.07
+}

@@ -207,8 +207,23 @@ Rules:
   - Glyphs come from the cmap. Tokens (0, B1, A) stay.
   - Details: `research/info_type/STAIR_SIGNS_SPEC.md` §10, VL494.
 
-## 5. Log
+## 5. Phone screen (decided 2026-12-03; reference renderer only, not in Unity yet)
 
+Full spec: `research/info_type/PHONE_SCREEN_SPEC.md`. It covers the grid, layers, type, every screen in dots, the map language, states and timings, settings and assets. Checks: VL513 (looks), VL514 (every state in A and B), VL515 (views, 200 %, zh-Hans).
+
+- **Medium.** The handset's own backlit dot-matrix LCD, under a 1990 annunciator strip. The strip holds 8 battery bars, a 7-segment MM-DD-YY date and the NO SVC legend.
+- **Two looks (Red 12-03).** A, dark dots `#0B2428` on the blue-green EL field `#7ECEBE` (8.83 : 1), in a lit room. B, lit dots `#70E2CA` on `#06100F` (12.3 : 1), when the room's lamps are off.
+  - B follows the lamps' modes (Dead/Off), never their levels, so it cannot show the Relay (rule 11).
+  - The colours mean only the phone.
+- **Face.** VISITOR, this line's dot face from the terminal's C20 hand: 226 glyphs, Latin and Cyrillic.
+  - Cell 6 × 12; body 9 dots (cap 7 + descender 2); line pitch 14 (1.56 × the body).
+  - One dot = PHONE TEXT SIZE × 18 px at 1080p / 9 (P 2 at 100 %); on handhelds 0.18 in / 9.
+- **CJK.** Double-density half-dots with 16-dot bitmap faces: Unifont 17 (zh), Shinonome 16 (ja), neodgm (ko).
+- **Rules shared with the rest of the Info system.** Labels in caps; running text in sentence case. A `·` separator never starts a line. Header fields hang their values. One colour, one meaning.
+
+## 6. Log
+
+- 2026-12-03: §5 phone screen added (`research/info_type/PHONE_SCREEN_SPEC.md`, VL513–VL515); Log renumbered to §6.
 - 2026-11-04: §4 waiting station print: the NO SMOKING plate and the four magazine covers, ten languages each (VL501, VL502).
 - 2026-11-03: §4 world text (zh-Hans signs, VL494).
 - 2026-11-03: §4 alarm family: the C16 alarm door placard (VL485, VL486); the ALARM ZONE card's reading distances corrected to the screen-centre scale.

@@ -1,0 +1,89 @@
+{
+ "name": "Kit_Phone_Handset",
+ "supports": [],
+ "colliders": [],
+ "anchors": [
+  {
+   "name": "lcd",
+   "pos": [
+    -0.0,
+    0.1455,
+    0.013
+   ]
+  },
+  {
+   "name": "lcd_active_tr",
+   "pos": [
+    -0.021,
+    0.1735,
+    0.013
+   ]
+  },
+  {
+   "name": "lcd_window_tr",
+   "pos": [
+    -0.023,
+    0.1755,
+    0.0144
+   ]
+  },
+  {
+   "name": "base",
+   "pos": [
+    -0.0,
+    0.0,
+    -0.0
+   ]
+  }
+ ],
+ "tags": [
+  "lcd_dots_120x160",
+  "phone_body",
+  "phone_handset"
+ ],
+ "noCollider": true,
+ "lodDistances": [
+  1.2,
+  3.5,
+  14.0
+ ],
+ "budget": [
+  6500,
+  1200,
+  300
+ ],
+ "boundsMin": [
+  -0.032999999821186066,
+  -0.00031999999191612005,
+  -0.023000000044703484
+ ],
+ "boundsMax": [
+  0.0340999998152256,
+  0.19760000705718994,
+  0.015200000256299973
+ ],
+ "triangles": 5772,
+ "slots": [
+  "Prop_PhonePlastic",
+  "Prop_PlasticGrey",
+  "Prop_PhoneLCD",
+  "Prop_Rubber",
+  "Prop_GlassCRT",
+  "Prop_PhoneKeys",
+  "Prop_Chrome"
+ ],
+ "trianglesLod1": 912,
+ "trianglesLod2": 122,
+ "frontAxis": "+Z",
+ "footprintCentre": [
+  0.0005499999970197678,
+  -0.0038999998942017555
+ ],
+ "footprintSize": [
+  0.06709999963641167,
+  0.038200000301003456
+ ],
+ "placement": "Floor",
+ "service": 0.0,
+ "minCeiling": 0.248
+}

@@ -1,0 +1,64 @@
+{
+ "name": "Kit_PhoneChargeSet",
+ "supports": [],
+ "colliders": [],
+ "anchors": [
+  {
+   "name": "base",
+   "pos": [
+    -0.0,
+    0.0,
+    -0.0
+   ]
+  }
+ ],
+ "tags": [
+  "phone_charge_set",
+  "desk_top"
+ ],
+ "noCollider": true,
+ "lodDistances": [
+  1.5,
+  4.0,
+  16.0
+ ],
+ "budget": [
+  5000,
+  1200,
+  300
+ ],
+ "boundsMin": [
+  -0.11500000208616257,
+  -0.0010555904591456056,
+  -0.09159133583307266
+ ],
+ "boundsMax": [
+  0.13577952980995178,
+  0.08073931932449341,
+  0.05645764619112015
+ ],
+ "triangles": 4302,
+ "slots": [
+  "Prop_PlasticBlack",
+  "Prop_PlasticGrey",
+  "Prop_Chrome",
+  "Prop_SlideLensRed",
+  "Prop_SlideLensGreen",
+  "Prop_Brass",
+  "Prop_PlasticPutty"
+ ],
+ "trianglesLod1": 1122,
+ "trianglesLod2": 132,
+ "frontAxis": "+Z",
+ "footprintCentre": [
+  0.010389763861894608,
+  -0.017566844820976257
+ ],
+ "footprintSize": [
+  0.25077953189611435,
+  0.1480489820241928
+ ],
+ "placement": "DeskTop",
+ "service": 0.0,
+ "minCeiling": 0.131
+}

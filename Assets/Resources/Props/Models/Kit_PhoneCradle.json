@@ -1,0 +1,110 @@
+{
+ "name": "Kit_PhoneCradle",
+ "supports": [],
+ "colliders": [],
+ "anchors": [
+  {
+   "name": "seat",
+   "pos": [
+    -0.0,
+    0.06400497002607998,
+    -0.01128776855741987
+   ]
+  },
+  {
+   "name": "seat_up",
+   "pos": [
+    -0.0,
+    0.16059755265498682,
+    -0.037169673067671945
+   ]
+  },
+  {
+   "name": "seat_front",
+   "pos": [
+    -0.0,
+    0.08988687453633205,
+    0.08530481407148696
+   ]
+  },
+  {
+   "name": "cord_in",
+   "pos": [
+    -0.0,
+    0.009,
+    -0.069
+   ]
+  },
+  {
+   "name": "led_red",
+   "pos": [
+    0.014,
+    0.020999999999999998,
+    0.04
+   ]
+  },
+  {
+   "name": "led_green",
+   "pos": [
+    -0.014,
+    0.020999999999999998,
+    0.04
+   ]
+  },
+  {
+   "name": "base",
+   "pos": [
+    -0.0,
+    0.0,
+    -0.0
+   ]
+  }
+ ],
+ "tags": [
+  "phone_cradle",
+  "desk_top"
+ ],
+ "noCollider": true,
+ "lodDistances": [
+  1.5,
+  4.0,
+  16.0
+ ],
+ "budget": [
+  2500,
+  600,
+  150
+ ],
+ "boundsMin": [
+  -0.04800000041723251,
+  0.0,
+  -0.0689999982714653
+ ],
+ "boundsMax": [
+  0.04800000041723251,
+  0.080739326775074,
+  0.054999999701976776
+ ],
+ "triangles": 1876,
+ "slots": [
+  "Prop_PlasticBlack",
+  "Prop_PlasticGrey",
+  "Prop_Chrome",
+  "Prop_SlideLensRed",
+  "Prop_SlideLensGreen"
+ ],
+ "trianglesLod1": 852,
+ "trianglesLod2": 88,
+ "frontAxis": "+Z",
+ "footprintCentre": [
+  -0.0,
+  -0.006999999284744263
+ ],
+ "footprintSize": [
+  0.09600000083446503,
+  0.12399999797344208
+ ],
+ "placement": "DeskTop",
+ "service": 0.0,
+ "minCeiling": 0.131
+}

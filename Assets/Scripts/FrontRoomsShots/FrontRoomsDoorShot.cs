@@ -56,6 +56,13 @@ public sealed class FrontRoomsDoorShot
     public static event Action<GridCoord, Vector2, float, float> KeyHandoff;
 
     /// <summary>
+    /// The reception gate (2026-11-22): which zones' presented keys hand over to the HUD key at all (null: every zone, as
+    /// before). The game answers false for floor 1's door key (FrontRoomsMapWorld.DoorKeyZone) while the key HUD's panel names
+    /// only the stair key: that key drops into the pocket as with no listener. 游戏视觉's two-key panel (RG7) lifts it.
+    /// </summary>
+    public static Func<GridCoord, bool> HandsOffToHud;
+
+    /// <summary>
     /// How much of the unlock shot is on screen this frame, 0..1: its blend weight × the Camera motion
     /// setting × what is left before its return (1.15–1.55 s); 0 when none runs. For the visual chat's
     /// post stack, as FrontRoomsGlassShot.Weight. Updated in Tick.
@@ -697,7 +704,7 @@ public sealed class FrontRoomsDoorShot
         if (!keyArrived && keyT + 1e-5f >= KP.Arrive) ArriveKey();
         // HK M-5 (KP-1): with the key HUD listening, its P4 flight replaces the drop into the pocket: the 3D key hides
         // at HoldUntil; the pocket beat and the end below keep their clock.
-        if (!keyHandedOff && KeyHandoff != null && keyT + 1e-5f >= KP.HoldUntil)
+        if (!keyHandedOff && KeyHandoff != null && (HandsOffToHud == null || HandsOffToHud(keyZone)) && keyT + 1e-5f >= KP.HoldUntil)
         {
             keyHandedOff = true;
             var lens = camera.transform;

@@ -128,6 +128,12 @@ namespace FrontRooms.Audio
             for (var i = 0; i < fixtureVoices; i++) fixtureLamp[i] = -1;
         }
 
+        /// <summary>The ears (the camera's listener), for sounds placed by the player (FrontRoomsPhoneSound).</summary>
+        internal Transform Ears => listener;
+
+        /// <summary>The Relay caught the player: everything has been cut to silence.</summary>
+        internal bool Caught => caught;
+
         void OnEnable()
         {
             FrontRooms3DGame.MapRunStarted += OnMapRunStarted;
@@ -135,6 +141,7 @@ namespace FrontRooms.Audio
             FrontRooms3DGame.PlayerClimbed += OnPlayerClimbed;
             FrontRooms3DGame.Paused += OnPaused;
             FrontRooms3DGame.Inspecting += OnInspecting;
+            FrontRooms3DGame.ReaderHolding += OnReaderHolding;
             FrontRooms3DGame.WarnBurst += OnWarnBurst;
             FrontRoomsDoorShot.Beat += OnDoorShotBeat;
             FrontRoomsExitUnlockCut.Cue += OnExitUnlockCue;
@@ -154,6 +161,7 @@ namespace FrontRooms.Audio
             FrontRooms3DGame.PlayerClimbed -= OnPlayerClimbed;
             FrontRooms3DGame.Paused -= OnPaused;
             FrontRooms3DGame.Inspecting -= OnInspecting;
+            FrontRooms3DGame.ReaderHolding -= OnReaderHolding;
             FrontRooms3DGame.WarnBurst -= OnWarnBurst;
             FrontRoomsDoorShot.Beat -= OnDoorShotBeat;
             FrontRoomsExitUnlockCut.Cue -= OnExitUnlockCue;
@@ -167,6 +175,7 @@ namespace FrontRooms.Audio
             FrontRoomsKeyHud.SoundCue -= OnHudSoundCue;
             foreach (var s in stairwells) if (s != null) { s.NorthDoorLatched -= OnNorthDoorLatched; s.NorthDoorMoved -= OnNorthDoorMoved; }
             stairwells.Clear();
+            phoneReading = false;
             OnPaused(false);
             OnInspecting(false);
             SceneManager.sceneLoaded -= OnSceneLoaded;
@@ -898,13 +907,17 @@ namespace FrontRooms.Audio
         // Mode). The 3D voices that keep playing are attenuated from the body, not the travelling close-up camera.
         // Sounding screens hold with their pictures (游戏视觉's C26 world hold), all but the one being inspected: R3
         // (Red 10-29), the close-up of the playing station TV keeps its broadcast running, as its picture does.
+        // The phone's reader (A67) holds the world as a reading close-up does (FrontRooms3DGame.ReaderHolding, 关卡设计's
+        // hold: timeScale 0, the doors, the Relay), so it takes the same mix; the handset's own bus (Phone: its keys) is not
+        // in the list and stays live. The camera does not move, and screens keep their pictures (no C26 hold for the phone
+        // yet), so neither the ears nor the screens change for it.
         static readonly string[] InspectPausedBuses = { SoundIds.BusFoley, SoundIds.BusMechanism, SoundIds.BusMusic, SoundIds.BusSubjective };
         const float InspectRelayVolume = .501f, InspectAmbienceVolume = .316f;   // -6 dB, -10 dB
-        bool inspecting, pausedNow;
+        bool inspecting, pausedNow, phoneReading;
 
         /// <summary>A43: a reading close-up stops the world and takes the EXAMINE mix; a looking one runs live, so nothing here
-        /// holds or ducks (the Relay can end the shot, and the player has to hear it coming).</summary>
-        bool InspectFrozen => inspecting && FrontRoomsInspect.CurrentPauses;
+        /// holds or ducks (the Relay can end the shot, and the player has to hear it coming). A67: so does the phone's reader.</summary>
+        bool InspectFrozen => (inspecting && FrontRoomsInspect.CurrentPauses) || phoneReading;
 
         void OnInspecting(bool on)
         {
@@ -914,10 +927,21 @@ namespace FrontRooms.Audio
             FrontRoomsFmod.Note(on ? "inspect on" : "inspect off");
         }
 
+        /// <summary>FrontRooms3DGame.ReaderHolding (关卡设计): the phone's reader holds the world or lets it go (A67, the reading
+        /// pause). The game lets the hold go under a pause and takes it again on resume.</summary>
+        void OnReaderHolding(bool on)
+        {
+            if (phoneReading == on) return;
+            phoneReading = on;
+            ApplyInspect(inspecting);
+            FrontRoomsFmod.Note(on ? "phone reading on" : "phone reading off");
+        }
+
         void ApplyInspect(bool on)
         {
             if (!FrontRoomsFmod.Ready) return;
-            var frozen = on && FrontRoomsInspect.CurrentPauses;
+            var closeUp = on && FrontRoomsInspect.CurrentPauses;
+            var frozen = closeUp || phoneReading;
             foreach (var path in InspectPausedBuses)
             {
                 // Under the pause screen these stay paused: a close-up that ends there (an R restart) must not bring the
@@ -931,8 +955,8 @@ namespace FrontRooms.Audio
             catch (System.Exception e) { Debug.LogWarning("[FrontRoomsAudio] inspect " + SoundIds.BusAmbience + ": " + e.Message); }
             // FrontRoomsInspect.Open sets Current before Inspecting(true) fires; the TV's inspectable sits on its
             // FrontRoomsScreenVideo or under it (游戏视觉, research/inspect/NOTE_1029_R3_station_tv.md).
-            var inspected = frozen && FrontRoomsInspect.Current != null ? FrontRoomsInspect.Current.GetComponentInParent<FrontRoomsScreenVideo>() : null;
-            FrontRoomsScreenSound.HoldForInspect(frozen, inspected);
+            var inspected = closeUp && FrontRoomsInspect.Current != null ? FrontRoomsInspect.Current.GetComponentInParent<FrontRoomsScreenVideo>() : null;
+            FrontRoomsScreenSound.HoldForInspect(closeUp, inspected);
             // S4: the ears stay on the camera (panning follows the view); distance attenuation stays at the body's eye,
             // the camera's parent under the rig (FrontRoomsCameraRig parents the camera to its eye).
             var ears = listener != null ? listener.GetComponent<StudioListener>() : null;

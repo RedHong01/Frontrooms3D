@@ -22,7 +22,9 @@ esac
 
 # Level0 ships bodyDoors: 1 (since 10-31), so every editor autopilot without -autopilotBodyDoors gets zero leaf input and
 # the start door never opens (11-04: the flagged run opened it 8.78 s after Space; the unflagged ones never did).
-EXTRA="${EXTRA:-} -autopilotBodyDoors -audioCapture"
+# Floor 1's reception gate (11-22, RG9): -readGateOff skips only the read, so no unscaled-time count enters a seeded run;
+# the bot still takes the door key and unlocks E1 (AutoReceptionTick), and the onboarding clock starts at that unlock.
+EXTRA="${EXTRA:-} -autopilotBodyDoors -readGateOff -audioCapture"
 
 if [[ ! -d "$ROOT/Assets" || ! -x "$UNITY" ]]; then
   echo "Unity project or editor not found: $ROOT / $UNITY" >&2

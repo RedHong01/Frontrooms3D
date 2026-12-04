@@ -1,0 +1,412 @@
+using System;
+using System.Collections.Generic;
+using FrontRooms.Map;
+using UnityEditor;
+using UnityEngine;
+
+// ---------- The reception gate (Red 2026-11-22; research/tutorial/10_proposal.md 3a, 20_requests.md RG1-RG3, RG8, RG9) ----------
+// ReceptionGateRows (MAP_GENERATION.md "Reception gate"), on the stand-in station (H 4, k 4) at StartGroupKeys' two door rows:
+// - ReceptionSpot: the door key's provisional spot lies on the Front Desk module's SECURITY counter ledge, clear of the register
+//   book and the tent card, on the visitor's side, inside the station;
+// - ReceptionKindsAndClock: the key kinds (Door for the door key, Stair for the floor key and a zone key) and A40's anchor (RG8,
+//   FrontRooms3DGame.OnboardingClock: with the reception doors the clock starts at the unlock, 0 before it however long ago the
+//   start door shut; without them at the shut), and floor 1's gate read on it (Waiting, then Fallback at 180 s);
+// - ReceptionWorld t 0 (the gate on, the normal walk): E1 and E2 doors where the template had arches, no other reception door, D's
+//   south edge (the start door's, RoomStream's: never the map's) unchanged; one door key on its spot; before the read the key
+//   refuses (READ THE EVACUATION PLAN, E and a walk-over take nothing, DoorKeyRefused); both doors locked without it (Locked by the
+//   door key, KEY AT SECURITY DESK, E rattles: DoorLocked, DoorRattled, ReceptionDoorTried; TryOpenDoor false; the wayfinding
+//   closed), the stair key held changes nothing; the read (MarkReceptionPlanRead) frees the key: Look + E takes it (no
+//   StationKeyTaken); with it the doors read E . UNLOCK, the EXIT stays the stair key's; E on E1 unlocks both, the key stays in
+//   that lock (DoorUnlocked with the door key, then ReceptionUnlockedBy; the kit's LOCKED model kept: LockedByRule true); the
+//   stair key unchanged (its take, StationKeyTaken, the EXIT); rebuilds keep it all and never bring the door key back;
+// - ReceptionWorld t 1 (the key given before the read): a key-holder's door always opens (the gate is on the key, never the
+//   doors), here through E2, which unlocks E1 too;
+// - ReceptionGateOff (-readGateOff): the key takes at once, nothing is counted, the doors stay locked until it turns;
+// - ReceptionOff: SetReception(false): today's arches, no door key, nothing raised.
+// Editor script: ASCII only, no tuples.
+public static partial class FrontRoomsMapInteractionTests
+{
+    static void ReceptionGateRows(List<GameObject> roots)
+    {
+        var profile = FrontRoomsLevelProfiles.Resolve();
+        var template = StartGroupTemplate.From(FrontRoomsMapVerification.StandInStation(4), null, out var why);
+        if (template == null) { Check(false, "reception gate: the stand-in station is refused: " + why); return; }
+        ReceptionSpot();
+        ReceptionKindsAndClock();
+        ReceptionWorld(roots, profile, template, 0, false);
+        ReceptionWorld(roots, profile, template, 1, true);
+        ReceptionGateOff(roots, profile, template);
+        ReceptionOff(roots, profile, template);
+    }
+
+    // The door key's provisional spot against the shipped station module's props (Kit_StationCounter_Run120's ledge: kit support
+    // "ledge", centre (0, 1.07, 0.154), 1.18 x 0.30 m, front +Z = the visitor face; Kit_RegisterBook's footprint 0.497 x 0.30 m
+    // centred -0.0335; Kit_TentCard's 0.20 x 0.056 m).
+    static void ReceptionSpot()
+    {
+        const string label = "reception gate, the door key's spot: ";
+        var module = AssetDatabase.LoadAssetAtPath<FrontRoomsRoomModule>("Assets/Levels/Modules/Station_FrontDesk_4x4.asset");
+        if (module == null || module.data == null || module.data.props == null) { Check(false, label + "Station_FrontDesk_4x4 is not found"); return; }
+        var s = FrontRoomsMapWorld.DoorKeySpotLocal;
+        bool onLedge = false, clearBook = true, clearCard = true;
+        var counter = "";
+        foreach (var p in module.data.props)
+        {
+            var turn = Quaternion.Euler(0f, p.yaw, 0f);
+            var local = Quaternion.Inverse(turn) * new Vector3(s.x - p.x, 0f, s.z - p.z);
+            if (p.kit == "Kit_StationCounter_Run120")
+            {
+                // The key's half size on the ledge (0.16 x 0.06 m, the cube; the kit key is smaller), kept inside it.
+                onLedge = Mathf.Abs(local.x) <= .59f - .16f && local.z >= .004f + .06f && local.z <= .304f - .06f && Mathf.Abs(s.y - (p.y + 1.07f)) < .005f;
+                counter = "counter at (" + p.x + ", " + p.z + ") yaw " + p.yaw + ": the key at (" + local.x.ToString("0.000") + ", " + local.z.ToString("0.000") + ") in its frame";
+            }
+            else if (p.kit == "Kit_RegisterBook")
+                clearBook = Mathf.Abs(local.x - (-.0335f)) > .2485f + .16f || Mathf.Abs(local.z) > .15f + .06f;
+            else if (p.kit == "Kit_TentCard")
+                clearCard = Mathf.Abs(local.x) > .10f + .16f || Mathf.Abs(local.z) > .028f + .06f;
+        }
+        var inRoom = s.x > 0f && s.x < module.data.width * MapGrid.CellSize && s.z > 0f && s.z < module.data.depth * MapGrid.CellSize;
+        // Visitor's side: the yaw turns the key's front toward -z (south, the start door), as the counter's front.
+        var front = Quaternion.Euler(0f, FrontRoomsMapWorld.DoorKeySpotYaw, 0f) * Vector3.forward;
+        Check(onLedge && clearBook && clearCard && inRoom && front.z < -.99f,
+            label + "DoorKeySpotLocal " + s.ToString("F3") + " (provisional) lies on the SECURITY counter's ledge " + onLedge + " (" + counter + "), clear of the register book " + clearBook
+            + " and the tent card " + clearCard + ", in the room " + inRoom + ", facing the visitor's side (south) " + (front.z < -.99f));
+    }
+
+    static void ReceptionKindsAndClock()
+    {
+        const string label = "reception gate, key kinds and A40's anchor (RG8): ";
+        var zoneKey = new GridCoord(3, -2);
+        var kinds = FrontRoomsMapWorld.KeyKindOf(FrontRoomsMapWorld.DoorKeyZone) == FrontRoomsKeyKind.Door
+            && FrontRoomsMapWorld.KeyKindOf(FrontRoomsMapWorld.FloorKeyZone) == FrontRoomsKeyKind.Stair && FrontRoomsMapWorld.KeyKindOf(zoneKey) == FrontRoomsKeyKind.Stair
+            && FrontRoomsMapWorld.DoorKeyZone != FrontRoomsMapWorld.FloorKeyZone;
+        // The start door shut at 10 s; the reception unlocked at 70 s (-1 before).
+        var beforeUnlock = FrontRooms3DGame.OnboardingClock(500f, 10f, true, -1f);
+        var atUnlock = FrontRooms3DGame.OnboardingClock(70f, 10f, true, 70f);
+        var after = FrontRooms3DGame.OnboardingClock(250f, 10f, true, 70f);
+        var noReception = FrontRooms3DGame.OnboardingClock(250f, 10f, false, -1f);
+        var noShut = FrontRooms3DGame.OnboardingClock(250f, -1f, false, -1f);
+        Check(kinds && beforeUnlock == 0f && atUnlock == 0f && Mathf.Abs(after - 180f) < 1e-4f && Mathf.Abs(noReception - 240f) < 1e-4f && noShut == 0f,
+            label + "KeyKindOf: the door key " + FrontRoomsMapWorld.KeyKindOf(FrontRoomsMapWorld.DoorKeyZone) + ", the floor key " + FrontRoomsMapWorld.KeyKindOf(FrontRoomsMapWorld.FloorKeyZone)
+            + ", a zone key " + FrontRoomsMapWorld.KeyKindOf(zoneKey) + "; the onboarding's clock with the reception doors: " + beforeUnlock + " s at 500 s before the unlock (the start door shut at 10 s), "
+            + atUnlock + " s at the unlock (70 s), " + after + " s at 250 s; without them " + noReception + " s at 250 s, " + noShut + " s before the shut");
+    }
+
+    // StartGroupKeys' set-up with the reception gate as asked, begun round D: null (a FAIL row) when the plan or the station is refused.
+    static FrontRoomsMapWorld ReceptionWorldAt(List<GameObject> roots, FrontRoomsLevelProfile profile, StartGroupTemplate template, int t, float period, string name,
+        bool doors, bool readGate, out StartGroupLayout l, out EdgeKind e1Before, out EdgeKind e2Before, out EdgeKind dSouthBefore, out bool set)
+    {
+        l = default;
+        e1Before = e2Before = dSouthBefore = EdgeKind.Wall;
+        set = false;
+        var doorX = Mathf.FloorToInt(FrontRooms3DGame.TitleCenterX / MapGrid.CellSize);
+        var world = World(roots, profile, period, name);
+        world.BuildForCapture();
+        world.KeyPickupNeedsE = true;
+        world.NextFloor(StationPinSeed, 1, new RectInt(0, 0, 0, 0), default(GridCoord));
+        var plan = FrontRoomsStartGroup.Plan(world.Cache, template, new GridCoord(doorX, 2 + 4 * t));
+        if (!plan.Ready) { Check(false, name + ": no plan on the map's cache: " + plan.error); return null; }
+        l = plan.layout;
+        world.SetStartArea(new RectInt(l.door.x - FrontRoomsStartGroup.StripHalfCells, l.door.y - 8, FrontRoomsStartGroup.StripHalfCells * 2 + 1, 8), l.door);
+        if (!world.SetStation(plan, FrontRoomsMapVerification.StandInStation(4))) { Check(false, name + ": SetStation refused the plan"); return null; }
+        world.SetExitArea(plan.exit.exitCell);
+        e1Before = world.Cache.Edge(l.e1In, l.e1Out);
+        e2Before = world.Cache.Edge(l.e2In, l.e2Out);
+        dSouthBefore = world.Cache.Edge(l.door, new GridCoord(l.door.x, l.door.y - 1));
+        set = world.SetReception(doors, readGate);
+        world.SetExitLocked(true);
+        var eye = world.Player;
+        eye.position = world.CellCenter(l.door) + Vector3.up * .05f;
+        world.Begin(eye, false);
+        world.StreamForTools(eye.position, 0f);
+        Physics.SyncTransforms();
+        return world;
+    }
+
+    // The door keys lying under the map now (active objects named DoorKeyName), the last one found.
+    static Transform ReceptionKey(FrontRoomsMapWorld world, out int count)
+    {
+        count = 0;
+        Transform key = null;
+        foreach (var tr in world.GetComponentsInChildren<Transform>(false))
+        {
+            if (tr.name != FrontRoomsMapWorld.DoorKeyName) continue;
+            count++;
+            key = tr;
+        }
+        return key;
+    }
+
+    // Reception doors other than E1 and E2 in and round the station (the start door's edge included): there must be none.
+    static int OtherReceptionDoors(FrontRoomsMapWorld world, StartGroupLayout l, FrontRoomsMapWorld.Door e1, FrontRoomsMapWorld.Door e2)
+    {
+        var n = 0;
+        var s = l.station;
+        for (var y = s.y - 1; y <= s.y + s.h; y++)
+        for (var x = s.x - 1; x <= s.x + s.w; x++)
+            foreach (var step in Steps)
+            {
+                var a = new GridCoord(x, y);
+                var door = world.DoorBetween(a, a + step);
+                if (door != null && world.IsReceptionDoor(door) && door != e1 && door != e2) n++;
+            }
+        return n;
+    }
+
+    static void ReceptionTick(FrontRoomsMapWorld world)
+    {
+        for (var k = 0; k < Mathf.CeilToInt((FrontRoomsShotTimings.Rattle.Duration + .1f) / Dt); k++) world.TickDoorsForTools(Dt);
+    }
+
+    static void ReceptionWorld(List<GameObject> roots, FrontRoomsLevelProfile profile, StartGroupTemplate template, int t, bool keyFirst)
+    {
+        var label = "reception gate, t " + t + (keyFirst ? " (the door key given before the read)" : "") + ": ";
+        var world = ReceptionWorldAt(roots, profile, template, t, 151f + 2f * t, "MAP INTERACTION TEST / reception t" + t, true, true,
+            out var l, out var e1Before, out var e2Before, out var dBefore, out var set);
+        if (world == null) return;
+        var fk = FrontRoomsMapWorld.FloorKeyZone;
+        var dk = FrontRoomsMapWorld.DoorKeyZone;
+        var eye = world.Player;
+        var order = new List<string>();
+        int refused = 0, readSet = 0, tried = 0, unlockedBy = 0, locked = 0, rattled = 0, stationTakes = 0;
+        var unlockZone = default(GridCoord);
+        world.DoorKeyRefused += p => refused++;
+        world.ReceptionPlanReadSet += () => readSet++;
+        world.ReceptionDoorTried += (d, p) => tried++;
+        world.ReceptionUnlockedBy += d => { unlockedBy++; order.Add("R"); };
+        world.DoorUnlocked += (d, z, p) => { order.Add(world.IsReceptionDoor(d) ? "U" : "u"); unlockZone = z; };
+        world.KeyPickupStarted += (z, p) => order.Add(z == dk ? "S" : z == fk ? "F" : "s");
+        world.KeyTaken += z => order.Add(z == dk ? "T" : z == fk ? "G" : "t");
+        world.StationKeyTaken += p => stationTakes++;
+        world.DoorLocked += p => locked++;
+        world.DoorRattled += (d, p) => rattled++;
+
+        // 1. The doors: E1 and E2 where the template had arches, no other reception door, the start door's edge unchanged.
+        var e1 = world.ReceptionDoor(0);
+        var e2 = world.ReceptionDoor(1);
+        var dSouth = new GridCoord(l.door.x, l.door.y - 1);
+        var others = OtherReceptionDoors(world, l, e1, e2);
+        Check(set && e1Before == EdgeKind.Arch && e2Before == EdgeKind.Arch && world.Cache.Edge(l.e1In, l.e1Out) == EdgeKind.Door && world.Cache.Edge(l.e2In, l.e2Out) == EdgeKind.Door
+              && e1 != null && e2 != null && world.IsReceptionDoor(e1) && world.IsReceptionDoor(e2) && world.IsReceptionDoorLeaf(e1.leaf) && others == 0
+              && world.Cache.Edge(l.door, dSouth) == dBefore && world.DoorBetween(l.door, dSouth) == null && world.ReceptionDoorsOn && world.ReceptionReadGate
+              && world.ReceptionLocked && !world.ReceptionUnlocked && world.LockedByRule(e1) && world.LockedByRule(e2) && !e1.open && !e2.open,
+            label + "SetReception " + set + ": E1 " + l.e1In + "-" + l.e1Out + " " + e1Before + " -> " + world.Cache.Edge(l.e1In, l.e1Out) + ", E2 " + l.e2In + "-" + l.e2Out + " " + e2Before + " -> "
+            + world.Cache.Edge(l.e2In, l.e2Out) + ", both built as reception doors " + (e1 != null && e2 != null) + ", " + others + " other reception doors round the station; the start door's edge D-south "
+            + dBefore + " -> " + world.Cache.Edge(l.door, dSouth) + " with no map door on it (the start door is RoomStream's, never gated); locked " + world.ReceptionLocked);
+        if (e1 == null || e2 == null) return;
+
+        // 2. The door key on its spot, once; the stair key on its KeySpot, once.
+        var key = ReceptionKey(world, out var keyCount);
+        world.DoorKeySpot(out var spot, out _, out var spotCell);
+        var dressed = key != null && key.GetComponentInChildren<IFrontRoomsKeyRig>(true) != null;
+        var keyPose = key != null && (key.position - (spot + Vector3.up * (dressed ? 0f : .06f))).magnitude < 1e-3f;
+        var trigger = key != null ? key.GetComponent<Collider>() : null;
+        CountKeys(world, out var zoneKeys, out var floorKeys, out var floorKey);
+        Check(keyCount == 1 && keyPose && trigger != null && trigger.isTrigger && world.InStation(spotCell) && floorKeys == 1 && zoneKeys == 0 && !world.DoorKeyTakeable
+              && world.ReceptionReadPending && !world.DoorKeyHeld && !world.DoorKeyTaken,
+            label + keyCount + " door key (\"" + FrontRoomsMapWorld.DoorKeyName + "\") at its spot " + keyPose + " in station cell " + spotCell + ", look+E trigger " + (trigger != null && trigger.isTrigger)
+            + "; " + floorKeys + " floor key, " + zoneKeys + " zone keys; takeable " + world.DoorKeyTakeable + " (the read pending " + world.ReceptionReadPending + ")");
+        if (trigger == null) return;
+
+        // 3. Before the read the door key refuses: its words, E and a walk-over take nothing; DoorKeyRefused.
+        eye.position = new Vector3(spot.x, world.CellCenter(spotCell).y, spot.z) + Vector3.back * .75f + Vector3.up * .05f;
+        var keyWords = world.Describe(trigger, out _);
+        var keyKind = world.Kind(trigger, eye.position, out _, out _);
+        var refuse = world.Use(trigger);
+        ReceptionTick(world);
+        world.KeyPickupNeedsE = false;
+        world.RebuildChunk(MapGrid.ChunkOf(spotCell));
+        var walkKey = ReceptionKey(world, out var walkCount);
+        eye.position = walkKey != null ? new Vector3(walkKey.position.x, eye.position.y, walkKey.position.z) : eye.position;
+        world.CollectKeysForTools();
+        var walkRefused = refused;
+        var keptAfterWalk = ReceptionKey(world, out var afterWalkCount) != null && afterWalkCount == 1 && !world.DoorKeyTaken;
+        world.KeyPickupNeedsE = true;
+        world.RebuildChunk(MapGrid.ChunkOf(spotCell));
+        ReceptionTick(world);
+        key = ReceptionKey(world, out keyCount);
+        trigger = key != null ? key.GetComponent<Collider>() : null;
+        Check(keyWords == FrontRoomsMapWorld.ReceptionReadPrompt && keyKind == FrontRoomsMapWorld.AimKind.TakeKey && refuse == FrontRoomsMapWorld.UseResult.None && walkCount == 1 && walkRefused == 2
+              && keptAfterWalk && keyCount == 1 && trigger != null && !world.DoorKeyHeld && world.ReceptionReadPending,
+            label + "before the read the door key reads \"" + keyWords + "\" (Kind " + keyKind + "); E answers " + refuse + ", a walk-over onto it takes nothing (kept " + keptAfterWalk
+            + "); DoorKeyRefused " + walkRefused + "x; still " + keyCount + " door key on the counter after the rebuilds");
+        if (trigger == null) return;
+
+        // 4. Without the door key both doors are locked: Locked by the door key, KEY AT SECURITY DESK, E rattles them as any keyless
+        //    locked door (DoorLocked, DoorRattled, ReceptionDoorTried), TryOpenDoor refuses, the wayfinding is closed. t 1: the stair
+        //    key in hand changes nothing (the floor key never opens them).
+        e1 = world.ReceptionDoor(0);
+        e2 = world.ReceptionDoor(1);
+        if (e1 == null || e2 == null) { Check(false, label + "a reception door is gone after the key's rebuilds"); return; }
+        var way = new FrontRoomsWayfinding.WorldMap(world);
+        var door1 = ReceptionTry(world, e1, l.e1In, out var k1, out var z1, out var h1, out var w1, out var u1);
+        ReceptionTick(world);
+        var door2 = ReceptionTry(world, e2, l.e2In, out var k2, out var z2, out var h2, out var w2, out var u2);
+        ReceptionTick(world);
+        var triesOk = locked == 2 && rattled == 2 && tried == 2;
+        var tryOpen = world.TryOpenDoor(l.e1In, l.e1Out);
+        var wayClosed = float.IsPositiveInfinity(way.Crossing(l.e1In, l.e1Out, out _)) && float.IsPositiveInfinity(way.Crossing(l.e2In, l.e2Out, out _));
+        var stairKind = FrontRoomsMapWorld.AimKind.Locked;
+        var stairZone = dk;
+        var stairHave = false;
+        GridCoord? stairKeyFor = null;
+        var stairWay = true;
+        if (keyFirst)
+        {
+            world.GiveKeyForTools(fk);
+            eye.position = world.CellCenter(l.e1In) + Vector3.up * .05f;
+            stairKind = world.Kind(e1.leaf, eye.position, out stairZone, out stairHave);
+            stairKeyFor = world.KeyFor(e1, eye.position);
+            stairWay = float.IsPositiveInfinity(way.Crossing(l.e1In, l.e1Out, out _));
+        }
+        Check(door1 && door2 && k1 == FrontRoomsMapWorld.AimKind.Locked && k2 == FrontRoomsMapWorld.AimKind.Locked && z1 == dk && z2 == dk && !h1 && !h2
+              && w1 == FrontRoomsMapWorld.ReceptionLockedPrompt && w2 == FrontRoomsMapWorld.ReceptionLockedPrompt && u1 == FrontRoomsMapWorld.UseResult.Rattled && u2 == FrontRoomsMapWorld.UseResult.Rattled
+              && triesOk && !tryOpen && !e1.open && !e2.open && wayClosed && stairKind == FrontRoomsMapWorld.AimKind.Locked && stairZone == dk && !stairHave && !stairKeyFor.HasValue && stairWay,
+            label + "without the door key: E1 Kind " + k1 + " (the door key " + (z1 == dk) + "), \"" + w1 + "\", E " + u1 + "; E2 Kind " + k2 + ", \"" + w2 + "\", E " + u2 + "; DoorLocked " + locked
+            + "x, DoorRattled " + rattled + "x, ReceptionDoorTried " + tried + "x; TryOpenDoor " + tryOpen + "; the wayfinding closed at both " + wayClosed
+            + (keyFirst ? "; holding the stair key: Kind " + stairKind + ", KeyFor none " + !stairKeyFor.HasValue + ", still closed " + stairWay : ""));
+
+        // 5. The door key in hand: by the read and Look + E (t 0), or given before the read (t 1: the gate is on the key, not the doors).
+        if (!keyFirst)
+        {
+            var read = world.MarkReceptionPlanRead();
+            var again = world.MarkReceptionPlanRead();
+            var wordsAfter = world.Describe(trigger, out _);
+            order.Clear();
+            var take = world.Use(trigger);
+            var takeOrder = string.Join("", order.ToArray());
+            ReceptionKey(world, out var afterTake);
+            Check(read && !again && readSet == 1 && world.ReceptionPlanRead && wordsAfter == "E" + "  \u00B7  " + "TAKE KEY" && take == FrontRoomsMapWorld.UseResult.KeyTaken && takeOrder == "ST"
+                  && stationTakes == 0 && world.DoorKeyHeld && world.DoorKeyTaken && afterTake == 0 && world.HoldsKeyKind(FrontRoomsKeyKind.Door) && !world.ReceptionReadPending,
+                label + "MarkReceptionPlanRead " + read + " (again " + again + ", ReceptionPlanReadSet " + readSet + "x); the key then reads \"" + wordsAfter + "\", E " + take + ", events " + takeOrder
+                + " (KeyPickupStarted, KeyTaken with the door key; StationKeyTaken " + stationTakes + "x); DoorKeyHeld " + world.DoorKeyHeld + ", " + afterTake + " door keys left");
+        }
+        else world.GiveKeyForTools(dk);
+        var kinds = new List<FrontRoomsKeyKind>();
+        world.HeldKeyKinds(kinds);
+        var kindsOk = keyFirst ? kinds.Count == 2 && kinds[0] == FrontRoomsKeyKind.Door && kinds[1] == FrontRoomsKeyKind.Stair : kinds.Count == 1 && kinds[0] == FrontRoomsKeyKind.Door;
+        var via = keyFirst ? e2 : e1;
+        var viaIn = keyFirst ? l.e2In : l.e1In;
+        var viaOut = keyFirst ? l.e2Out : l.e1Out;
+        eye.position = world.CellCenter(viaIn) + Vector3.up * .05f;
+        var haveKind = world.Kind(via.leaf, eye.position, out var haveZone, out var haveHeld);
+        var haveWords = world.Describe(via.leaf, out _);
+        var haveKeyFor = world.KeyFor(via, eye.position);
+        var exit = world.ExitDoor;
+        var exitFrom = world.CellCenter(l.front);
+        var exitKeyFor = exit != null ? world.KeyFor(exit, exitFrom) : null;
+        var exitZone = default(GridCoord);
+        var exitKind = exit != null ? world.Kind(exit.leaf, exitFrom, out exitZone, out _) : FrontRoomsMapWorld.AimKind.None;
+        // t 0: the door key alone never opens the EXIT (the stair key's); t 1: the stair key in hand opens it.
+        var exitOk = exit != null && exitZone == fk && (keyFirst ? exitKeyFor.HasValue && exitKeyFor.Value == fk && exitKind == FrontRoomsMapWorld.AimKind.LockedHaveKey
+            : !exitKeyFor.HasValue && exitKind == FrontRoomsMapWorld.AimKind.Locked);
+        var wayOpen = !float.IsPositiveInfinity(way.Crossing(viaIn, viaOut, out _));
+        Check(haveKind == FrontRoomsMapWorld.AimKind.LockedHaveKey && haveZone == dk && haveHeld && haveWords == FrontRoomsMapWorld.UnlockPrompt && haveKeyFor.HasValue && haveKeyFor.Value == dk
+              && kindsOk && exitOk && wayOpen && (keyFirst ? world.ReceptionReadPending : !world.ReceptionReadPending),
+            label + "with the door key in hand" + (keyFirst ? " (and the stair key)" : "") + ": " + (keyFirst ? "E2" : "E1") + " Kind " + haveKind + " (the door key " + (haveZone == dk) + ", held " + haveHeld + "), \"" + haveWords
+            + "\", KeyFor the door key " + (haveKeyFor.HasValue && haveKeyFor.Value == dk) + "; held kinds " + string.Join("+", kinds.ConvertAll(k => k.ToString()).ToArray()) + "; the EXIT stays the stair key's (KeyFor "
+            + (exitKeyFor.HasValue ? (exitKeyFor.Value == fk ? "the stair key" : exitKeyFor.Value.ToString()) : "none") + ", Kind " + exitKind + "); the wayfinding open " + wayOpen
+            + (keyFirst ? "; the read still pending " + world.ReceptionReadPending + " (the gate is on the key, never the doors)" : ""));
+
+        // 6. E with the door key: both doors unlocked, the key in that lock (no owner: UnlockAtOnce; with body doors the open is the crack).
+        order.Clear();
+        var other = keyFirst ? e1 : e2;
+        var unlock = world.Use(via.leaf);
+        var unlockOrder = string.Join("", order.ToArray());
+        ReceptionTick(world);
+        eye.position = world.CellCenter(keyFirst ? l.e1In : l.e2In) + Vector3.up * .05f;
+        var otherKind = world.Kind(other.leaf, eye.position, out _, out _);
+        var otherUse = world.Use(other.leaf);
+        var wayAfter = !float.IsPositiveInfinity(way.Crossing(l.e1In, l.e1Out, out _)) && !float.IsPositiveInfinity(way.Crossing(l.e2In, l.e2Out, out _));
+        world.HeldKeyKinds(kinds);
+        Check((unlock == FrontRoomsMapWorld.UseResult.Opened || unlock == FrontRoomsMapWorld.UseResult.KeyTurn) && unlockOrder == "UR" && unlockZone == dk && unlockedBy == 1 && world.ReceptionUnlocked
+              && !world.ReceptionLocked && world.IsUnlockedForTools(e1) && world.IsUnlockedForTools(e2) && !world.DoorKeyHeld && !world.HoldsKeyKind(FrontRoomsKeyKind.Door)
+              && world.LockedByRule(e1) && world.LockedByRule(e2) && otherKind != FrontRoomsMapWorld.AimKind.Locked && otherKind != FrontRoomsMapWorld.AimKind.LockedHaveKey
+              && otherUse != FrontRoomsMapWorld.UseResult.Rattled && wayAfter && (keyFirst ? world.FloorKeyHeld : !world.FloorKeyHeld) && kinds.Count == (keyFirst ? 1 : 0),
+            label + "E on " + (keyFirst ? "E2" : "E1") + " with the door key: " + unlock + ", events " + unlockOrder + " (DoorUnlocked with the door key " + (unlockZone == dk) + ", then ReceptionUnlockedBy); both unlocked (E1 "
+            + world.IsUnlockedForTools(e1) + ", E2 " + world.IsUnlockedForTools(e2) + "), the key left in the lock (held " + world.DoorKeyHeld + ", kinds held now " + kinds.Count + "), LockedByRule kept (the kit's LOCKED model) "
+            + world.LockedByRule(e1) + "; the other door Kind " + otherKind + ", E " + otherUse + "; the wayfinding open at both " + wayAfter);
+
+        // 7. Rebuilds keep the doors and the unlock; the door key never comes back once taken (t 0), lies once more if it was not (t 1).
+        world.RebuildChunk(MapGrid.ChunkOf(l.e1In));
+        if (MapGrid.ChunkOf(l.e2In) != MapGrid.ChunkOf(l.e1In)) world.RebuildChunk(MapGrid.ChunkOf(l.e2In));
+        if (MapGrid.ChunkOf(spotCell) != MapGrid.ChunkOf(l.e1In) && MapGrid.ChunkOf(spotCell) != MapGrid.ChunkOf(l.e2In)) world.RebuildChunk(MapGrid.ChunkOf(spotCell));
+        var r1 = world.ReceptionDoor(0);
+        var r2 = world.ReceptionDoor(1);
+        ReceptionKey(world, out var keysAfterRebuild);
+        Check(r1 != null && r2 != null && world.IsReceptionDoor(r1) && world.IsUnlockedForTools(r1) && world.IsUnlockedForTools(r2) && keysAfterRebuild == (keyFirst ? 1 : 0) && world.ReceptionUnlocked,
+            label + "after rebuilding E1's, E2's and the key's chunks: both reception doors stand, unlocked " + (r1 != null && world.IsUnlockedForTools(r1)) + " / " + (r2 != null && world.IsUnlockedForTools(r2))
+            + "; " + keysAfterRebuild + " door keys on the counter (" + (keyFirst ? "never taken, so it lies there once" : "taken, so never again") + ")");
+
+        // 8. The stair key unchanged (t 0): no read gate on it, its take by E raises StationKeyTaken once, the EXIT then opens to it.
+        if (keyFirst) return;
+        CountKeys(world, out _, out var stairKeys, out var stair);
+        var stairTrigger = stair != null ? stair.GetComponent<Collider>() : null;
+        var stairWords = stairTrigger != null ? world.Describe(stairTrigger, out _) : null;
+        order.Clear();
+        var stairTake = stairTrigger != null ? world.Use(stairTrigger) : FrontRoomsMapWorld.UseResult.None;
+        var stairOrder = string.Join("", order.ToArray());
+        var exitAfter = exit != null ? world.KeyFor(exit, exitFrom) : null;
+        world.HeldKeyKinds(kinds);
+        Check(stairKeys == 1 && stairWords == "E" + "  \u00B7  " + "TAKE KEY" && stairTake == FrontRoomsMapWorld.UseResult.KeyTaken && stairOrder == "FG" && stationTakes == 1 && world.FloorKeyHeld
+              && exitAfter.HasValue && exitAfter.Value == fk && world.ExitLocked && kinds.Count == 1 && kinds[0] == FrontRoomsKeyKind.Stair,
+            label + "the stair key unchanged: " + stairKeys + " on its KeySpot reading \"" + stairWords + "\" (no read gate on it); E " + stairTake + ", events " + stairOrder + ", StationKeyTaken " + stationTakes
+            + "x; the EXIT still locked " + world.ExitLocked + " and opened by the stair key " + (exitAfter.HasValue && exitAfter.Value == fk) + "; held kinds " + string.Join("+", kinds.ConvertAll(k => k.ToString()).ToArray()));
+    }
+
+    // One locked try on a reception door from its inside cell: its kind, key, words and E. False when the door is null.
+    static bool ReceptionTry(FrontRoomsMapWorld world, FrontRoomsMapWorld.Door door, GridCoord inside, out FrontRoomsMapWorld.AimKind kind, out GridCoord zone, out bool have,
+        out string words, out FrontRoomsMapWorld.UseResult use)
+    {
+        kind = FrontRoomsMapWorld.AimKind.None;
+        zone = default;
+        have = false;
+        words = null;
+        use = FrontRoomsMapWorld.UseResult.None;
+        if (door == null) return false;
+        var eye = world.Player;
+        eye.position = world.CellCenter(inside) + Vector3.up * .05f;
+        kind = world.Kind(door.leaf, eye.position, out zone, out have);
+        words = world.Describe(door.leaf, out _);
+        use = world.Use(door.leaf);
+        return true;
+    }
+
+    // -readGateOff (the profile's receptionReadGate off): the key takes at once and nothing is counted; the doors stay locked until it turns.
+    static void ReceptionGateOff(List<GameObject> roots, FrontRoomsLevelProfile profile, StartGroupTemplate template)
+    {
+        const string label = "reception gate, read gate off (-readGateOff): ";
+        var world = ReceptionWorldAt(roots, profile, template, 0, 161f, "MAP INTERACTION TEST / reception gate off", true, false, out var l, out _, out _, out _, out var set);
+        if (world == null) return;
+        var e1 = world.ReceptionDoor(0);
+        var key = ReceptionKey(world, out var count);
+        var trigger = key != null ? key.GetComponent<Collider>() : null;
+        var words = trigger != null ? world.Describe(trigger, out _) : null;
+        var beforeKind = e1 != null ? world.Kind(e1.leaf, world.CellCenter(l.e1In), out _, out _) : FrontRoomsMapWorld.AimKind.None;
+        var take = trigger != null ? world.Use(trigger) : FrontRoomsMapWorld.UseResult.None;
+        var afterKind = e1 != null ? world.Kind(e1.leaf, world.CellCenter(l.e1In), out _, out _) : FrontRoomsMapWorld.AimKind.None;
+        Check(set && !world.ReceptionReadGate && !world.ReceptionReadPending && count == 1 && words == "E" + "  \u00B7  " + "TAKE KEY" && take == FrontRoomsMapWorld.UseResult.KeyTaken
+              && !world.ReceptionPlanRead && !world.MarkReceptionPlanRead() && beforeKind == FrontRoomsMapWorld.AimKind.Locked && afterKind == FrontRoomsMapWorld.AimKind.LockedHaveKey
+              && world.ReceptionLocked && world.DoorKeyHeld,
+            label + "SetReception(doors, no gate) " + set + ": the gate " + world.ReceptionReadGate + ", " + count + " door key reading \"" + words + "\", E " + take + "; nothing counted (PlanRead "
+            + world.ReceptionPlanRead + ", MarkReceptionPlanRead refused); E1 " + beforeKind + " before the take, " + afterKind + " after it, still locked " + world.ReceptionLocked);
+    }
+
+    // SetReception(false): today's arches, no door key, no reception door, nothing raised.
+    static void ReceptionOff(List<GameObject> roots, FrontRoomsLevelProfile profile, StartGroupTemplate template)
+    {
+        const string label = "reception gate off (receptionDoors off, -receptionDoorsOff): ";
+        var world = ReceptionWorldAt(roots, profile, template, 1, 163f, "MAP INTERACTION TEST / reception off", false, true, out var l, out var e1Before, out var e2Before, out _, out var set);
+        if (world == null) return;
+        var raised = 0;
+        world.ReceptionUnlockedBy += d => raised++;
+        world.DoorKeyRefused += p => raised++;
+        ReceptionKey(world, out var count);
+        var e1 = world.Cache.Edge(l.e1In, l.e1Out);
+        var e2 = world.Cache.Edge(l.e2In, l.e2Out);
+        Check(!set && e1 == EdgeKind.Arch && e2 == EdgeKind.Arch && e1Before == EdgeKind.Arch && e2Before == EdgeKind.Arch && count == 0 && world.DoorBetween(l.e1In, l.e1Out) == null
+              && world.DoorBetween(l.e2In, l.e2Out) == null && !world.ReceptionDoorsOn && !world.ReceptionLocked && !world.ReceptionReadPending && !world.MarkReceptionPlanRead()
+              && !world.UnlockReceptionForTools() && raised == 0 && world.ReceptionDoor(0) == null,
+            label + "SetReception(false) " + set + ": E1 " + e1 + ", E2 " + e2 + " (today's arches), " + count + " door keys, no reception door, nothing raised (" + raised + ")");
+    }
+}

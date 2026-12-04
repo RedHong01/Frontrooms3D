@@ -1,0 +1,267 @@
+using System;
+using FrontRooms.Map;
+using UnityEngine;
+
+/// <summary>
+/// Runs the player phone in a map run (交互设计, 2026-12-03; CONTRACT.md section 1): made at FrontRooms3DGame.MapRunStarted,
+/// gone at MapRunEnded. Each frame, before the game reads its input (the world lock is FrontRoomsInput's, while
+/// FrontRoomsPhone.LocksWorld): the raise input (TOGGLE or HOLD, A72), whether the run is live for the phone, the raise,
+/// the battery and the cradle (A68, A69), the walk-away grab, and the rooms walked. The view reads the same frame.
+/// The Relay's catch is heard only to put the phone down; nothing else of the Relay is read (rule 11).
+/// </summary>
+[DefaultExecutionOrder(-480)]
+[AddComponentMenu("")]
+public sealed class FrontRoomsPhoneHost : MonoBehaviour
+{
+    static FrontRoomsPhoneHost current;
+
+    FrontRoomsMapWorld map;
+    FrontRoomsMapHunter hunter;
+    FrontRoomsPhoneView view;
+    bool paused, inspecting, caught;
+    int floor = 1;
+    bool hasLastCell;
+    GridCoord lastCell;
+    int lastCellFloor;
+    Vector3 lastPlayerPosition;
+    bool hasPlayerPosition;
+
+    /// <summary>The player's speed on the floor, m/s (the reader opens only standing still).</summary>
+    public static float PlayerSpeed { get; private set; }
+    /// <summary>The player's position and yaw (degrees, 0 = north, clockwise), for the facing arrow.</summary>
+    public static bool HasPlayer { get; private set; }
+    public static Vector3 PlayerPosition { get; private set; }
+    public static float PlayerYaw { get; private set; }
+    /// <summary>The run's map (for cell positions), or null.</summary>
+    public static FrontRoomsMapWorld Map => current != null ? current.map : null;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Hook()
+    {
+        // Enter Play Mode without a domain reload keeps static handlers: take them off before adding them.
+        FrontRooms3DGame.MapRunStarted -= OnRunStarted;
+        FrontRooms3DGame.MapRunStarted += OnRunStarted;
+        FrontRooms3DGame.MapRunEnded -= OnRunEnded;
+        FrontRooms3DGame.MapRunEnded += OnRunEnded;
+        FrontRooms3DGame.Paused -= OnPaused;
+        FrontRooms3DGame.Paused += OnPaused;
+        FrontRooms3DGame.Inspecting -= OnInspecting;
+        FrontRooms3DGame.Inspecting += OnInspecting;
+        FrontRooms3DGame.FloorChanged -= OnFloorChanged;
+        FrontRooms3DGame.FloorChanged += OnFloorChanged;
+    }
+
+    static bool CommandLineOff()
+    {
+        try
+        {
+            var args = Environment.GetCommandLineArgs();
+            for (var i = 0; i < args.Length; i++)
+                if (string.Equals(args[i], "-phoneOff", StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        catch (Exception) { }
+        return false;
+    }
+
+    static void OnRunStarted(FrontRoomsMapWorld map, FrontRoomsMapHunter hunter)
+    {
+        OnRunEnded();
+        if (!FrontRoomsPhone.Enabled || CommandLineOff()) return;
+        var go = new GameObject("FrontRooms Phone");
+        current = go.AddComponent<FrontRoomsPhoneHost>();
+        current.Begin(map, hunter);
+    }
+
+    static void OnRunEnded()
+    {
+        if (current == null)
+        {
+            FrontRoomsPhone.EndRun();
+            return;
+        }
+        var host = current;
+        current = null;
+        host.Finish();
+        if (host != null) Destroy(host.gameObject);
+    }
+
+    static void OnPaused(bool on)
+    {
+        if (current == null) return;
+        current.paused = on;
+        // HOLD after the settings page: the phone is down unless the input is held (设置菜单 IA section 8).
+        if (on) FrontRoomsPhone.RaisedByCall = false;
+    }
+
+    static void OnInspecting(bool on) { if (current != null) current.inspecting = on; }
+
+    static void OnFloorChanged(FrontRoomsMapWorld map, FrontRoomsMapHunter hunter, int floor)
+    {
+        if (current == null) return;
+        current.floor = floor;
+        current.hasLastCell = false;
+        current.hasPlayerPosition = false;
+        FrontRoomsPhone.Records.CurrentFloor = floor;
+        if (current.view != null) current.view.FloorChanged(floor);
+    }
+
+    void Begin(FrontRoomsMapWorld world, FrontRoomsMapHunter relay)
+    {
+        map = world;
+        hunter = relay;
+        floor = 1;
+        paused = inspecting = caught = false;
+        FrontRoomsPhone.BeginRun();
+        FrontRoomsPhone.Records.CurrentFloor = floor;
+        // Only to put the phone down at the end (rule 11).
+        if (hunter != null) hunter.Caught += OnCaught;
+        view = gameObject.AddComponent<FrontRoomsPhoneView>();
+        view.Begin();
+    }
+
+    void Finish()
+    {
+        if (hunter != null) hunter.Caught -= OnCaught;
+        hunter = null;
+        if (view != null) view.Finish();
+        FrontRoomsPhone.EndRun();
+        HasPlayer = false;
+        PlayerSpeed = 0f;
+    }
+
+    void OnDestroy()
+    {
+        if (current == this)
+        {
+            current = null;
+            Finish();
+        }
+    }
+
+    void OnCaught()
+    {
+        caught = true;
+        FrontRoomsPhone.Live = false;
+        // The run ends: the phone comes down and out of any cradle (it is never left behind).
+        FrontRoomsPhone.Lower();
+        FrontRoomsPhone.Undock(false);
+    }
+
+    void Update()
+    {
+        if (!FrontRoomsPhone.Active) return;
+        TrackPlayer();
+        var live = !paused && !inspecting && !caught && !FrontRoomsInput.SuspendGameplay && !FrontRooms3DGame.InspectingNow;
+        FrontRoomsPhone.Live = live;
+        var raw = FrontRoomsInput.RawFrame();
+        if (live) RaiseInput(raw);
+        FrontRoomsPhone.TickPose();
+        if (view != null) view.TickInput(raw, live);
+        // World seconds: nothing drains or charges while the world stops (paused, a close-up, the reader's hold).
+        FrontRoomsPhone.TickBattery(live ? Time.deltaTime : 0f);
+        if (FrontRoomsPhone.Docked) FrontRoomsPhoneView.UpdateDockedScreen();
+        if (live) WalkAway();
+        if (live) TrackRooms();
+    }
+
+    void RaiseInput(FrontRoomsInput.FrameSnapshot raw)
+    {
+        if (FrontRoomsPhoneSettings.HoldToRaise)
+        {
+            // HOLD: up while held; release lowers at once (also mid-raise), but never closes an open reader: BACK does, then
+            // the phone follows the input. A press while docked grabs it and raises it. A raise from code (RaiseOnMap) stays
+            // up until the input's next press, which hands the phone back to the hold.
+            if (raw.PhoneDown) FrontRoomsPhone.RaisedByCall = false;
+            if (raw.PhoneDown && raw.PhoneHeld && !FrontRoomsPhone.Raised) FrontRoomsPhone.Raise();
+            else if (!raw.PhoneHeld && FrontRoomsPhone.Raised && !FrontRoomsPhone.ReaderOpen && !FrontRoomsPhone.RaisedByCall) FrontRoomsPhone.Lower();
+            return;
+        }
+        if (!raw.PhoneDown) return;
+        if (FrontRoomsPhone.Raised) FrontRoomsPhone.Lower();
+        else FrontRoomsPhone.Raise();
+    }
+
+    void TrackPlayer()
+    {
+        var player = map != null ? map.Player : null;
+        if (player == null)
+        {
+            HasPlayer = false;
+            PlayerSpeed = 0f;
+            return;
+        }
+        var p = player.position;
+        var dt = Time.deltaTime;
+        if (hasPlayerPosition && dt > 0f)
+        {
+            var d = p - lastPlayerPosition;
+            d.y = 0f;
+            PlayerSpeed = d.magnitude / dt;
+        }
+        else if (!hasPlayerPosition) PlayerSpeed = 0f;
+        lastPlayerPosition = p;
+        hasPlayerPosition = true;
+        HasPlayer = true;
+        PlayerPosition = p;
+        var forward = player.forward;
+        var cam = Camera.main;
+        if (cam != null && cam.transform.IsChildOf(player)) forward = cam.transform.forward;
+        forward.y = 0f;
+        if (forward.sqrMagnitude > .0001f)
+        {
+            // The map is north up in the map's own frame: turn the facing into it.
+            var local = map != null ? map.transform.InverseTransformDirection(forward) : forward;
+            PlayerYaw = Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg;
+        }
+    }
+
+    void WalkAway()
+    {
+        if (!FrontRoomsPhone.Docked || !HasPlayer) return;
+        var d = PlayerPosition - FrontRoomsPhone.DockPoint;
+        d.y = 0f;
+        if (d.magnitude > FrontRoomsPhone.WalkAwayMeters) FrontRoomsPhone.Undock(true);
+    }
+
+    /// <summary>The phone's own room tracking until a host names rooms (FrontRoomsPhoneRecords.EnterRoom): the cell the player
+    /// stands on, its four edges as built, its room being its zone (the fiction's ceiling sensors, room level only).</summary>
+    void TrackRooms()
+    {
+        var records = FrontRoomsPhone.Records;
+        if (!records.AutoRooms || map == null || !HasPlayer || map.Cache == null) return;
+        GridCoord cell;
+        try { cell = map.CellOf(PlayerPosition); }
+        catch (Exception) { return; }
+        if (hasLastCell && cell == lastCell && lastCellFloor == floor) return;
+        try
+        {
+            var zone = map.ZoneOf(cell);
+            var c = new FrontRoomsPhoneCell(cell, zone.id,
+                map.EffectiveEdge(cell, new GridCoord(cell.x + 1, cell.y)),
+                map.EffectiveEdge(cell, new GridCoord(cell.x, cell.y + 1)),
+                map.EffectiveEdge(new GridCoord(cell.x - 1, cell.y), cell),
+                map.EffectiveEdge(new GridCoord(cell.x, cell.y - 1), cell));
+            records.WalkCell(floor, c, ZoneWord(zone));
+            hasLastCell = true;
+            lastCell = cell;
+            lastCellFloor = floor;
+        }
+        catch (Exception)
+        {
+            // A cell whose chunk is not generated yet: tried again next frame.
+        }
+    }
+
+    // 叙事设计's signed room words (97 section 3.1), kept as English keys: the view draws them through the language tables.
+    static string ZoneWord(ZoneInfo zone)
+    {
+        switch (zone.theme)
+        {
+            case ZoneTheme.Office: return "OFFICE";
+            case ZoneTheme.PoolClub:
+            case ZoneTheme.PoolLevel:
+            case ZoneTheme.PoolDark: return "POOL";
+        }
+        return zone.height == ZoneHeight.Tall ? "HALL" : "ROOM";
+    }
+}

@@ -930,3 +930,30 @@ The R3 path needs **no importer change**: it reads meshes and sidecar anchors an
   - The figure `images/10_plan_seed2554.jpg` comes from a third probe run (seed 2554, `OUTLET_PROBE_DUMP`, 12:45–12:50, load 553 → 502).
   - After the 20-seed run, one string in the reference file changed: the jumbo kit name became `Kit_OutletDuplex_Jumbo`. The plan does not depend on it.
 - LOD convention: `../interactables/10_spec.md` §1.8, §8, §9.
+
+
+## 10. Outlets as phone docks, and the charging set (A75)
+
+*关卡设计 (line `map`, account E, local_ce9ae5a4), 2026-12-03. Asked by 系统设计 (`briefs/map.md`, 2026-12-03 20:15) on Red's word in its chat, 2026-12-03: "目前这些决定，我认为你应该调起对应的子对话，比如说游戏视觉等来处理对应的决定。根绝决定的类别分类，然后做对应的research，结束之后开始执行". Spec: `system_design/player_phone.md` §5–§7, §9, §13. Contract: `research/interaction/phone/CONTRACT.md` (16de381d). Teaching side: `research/tutorial/40_phone_teaching.md` (教程设计) §3 and asks PH1–PH10. As built: `MAP_GENERATION.md`, "The player phone on the map".*
+
+### 10.1 A75, settled (Red can overrule)
+
+| | Recommended (spec §5–§6) | Settled | Why |
+|---|---|---|---|
+| Where the charging set lies | An office near floor 1's security station, off the arrows | **Every station below LEVEL 0 (BS1–BS3) holds the set while the player has none, in the spot of its empty radio charger (the set takes that prop's place on the counter or desk). One set per run. Floor 1's reception keeps its empty radio charger.** | The recommendation's aim is that floor 1 teaches drain, then the warning, then charging. Floor 1 cannot: after the reception it lasts seconds (the EXIT stands 4 cells, 12 m, north of E1; the stair key hangs in the reception), and from half charge the first warning falls on B1 (`40_phone_teaching.md` §3.1: 15 / 51 / 95 s raised at B1's station, light / typical / heavy, ESTIMATE). An office off the arrows is seen only by explorers, and the stair door seals behind the player (C22), so everyone else would lose charging for the run. Every B-floor station holds its floor key, which every player must take, so the set lies where everyone goes, near the warning for heavy users; a missed set waits at the next station. Red's words hold ("在office/security区域找到charging set"): a station is a security post, the Desk station an office. Security posts kept the period's drop-in and gang chargers (`40` §2.4, T78); FNaF: Security Breach hands its flashlight's charger out at a security desk (T73). |
+| Starting charge | Half, 120 s raised | **Half on the gauge (4 of 8 segments lit), 105 s of raised time: `StartCharge01` = 0.4375** | 教程设计 §3.2: at 105 s the top segment is half spent, so one goes out within the first 15 s raised and the player sees that looking costs before leaving the reception; at 120 s nothing goes out for 30 s raised, usually not before B1. Heavy users are still warned (75 s raised) before B1's station. |
+| Stairwells | Outlets there charge, safely | **Yes: one receptacle inside each stairwell, drawn by 游戏视觉 in the stairwell's own-lights finish and registered as a dock. Charging there is safe by today's rules: in X and the start area nobody is seen or caught, and no noise from inside is heard.** | The spec's rhythm: exposed charging out on the floor, safe charging between floors. Inside the stairwell, not beside the landing copy (`40` PH9): the copy hangs outside, on the floor's wall west of the north door (`FrontRoomsLandingPlacard.Hang`, P1 west), in a cell the Relay can reach. Own lights, so the plate never dims with the map's lamps (W1). Real buildings: campus wiring standards mention a receptacle at stair landings (S40, S41); the NEC does not require one (S42, S43); a battery emergency unit plugs into a receptacle on the lighting circuit within 3 ft (S44, S45), as the stairwell's twin-head unit would. |
+
+### 10.2 Which outlets dock
+- Every receptacle the wall planner placed: `Duplex`, `DuplexSteel`, `Duplex20`, `DuplexCracked`, `DuplexJumbo`, `DuplexScorched`, `Bare`, `HandyBox`, `FloorBox`, `FloorBox2`; not `Blank`, switches or jacks; not one a wall unit hides (`Occluded`). Worn plates work too (spec §6: every placed receptacle docks).
+- Receptacles drawn outside the planner, registered by whoever draws them with `FrontRoomsPhoneDocks.Register(kit origin)`: the station modules' `Kit_OutletDuplex` props (the map, as `FrontRoomsStationSet` places them) and the stairwell's (游戏视觉's dresser, once drawn). Until it is registered a stairwell has no dock: an outlet nobody can see is never a dock.
+- No planner receptacle stands in a station, its corridor, X or the start strip (`FixtureKeepOut`), so a station's own outlet prop is its only dock.
+
+### 10.3 The aim (start values)
+- Within USE reach (2.4 m) of the eye, on the eye's side of its wall, at most 0.35 m off the look ray, in clear line of sight; the receptacle nearest the ray wins; only when nothing else is aimed (a door, a key or a close-up wins).
+- `E  ·  CHARGE PHONE` only while `FrontRoomsPhone.CanDock` (the set taken, the phone down, not docked); USE calls `Dock(point, normal)`: point = the receptacle's face centre (a plate 8 mm out from its origin; a handy box 55 mm; a floor box 10 cm up and 6 cm out), normal out of the wall. While docked the phone in its cradle is the target: `E  ·  TAKE PHONE` calls `Grab()`. While the phone is raised nothing in the world is a target and no prompt shows (CONTRACT §4).
+- `NO CHARGER` (PH6, a proposal): built, and off (`FrontRoomsPhoneLink.NoChargerRefusal`) until 系统设计 rules on its grammar row.
+
+### 10.4 The three noises (A70, spec §9; posted by the map)
+- The dock: a click, 3 m, Attention +1, at the dock point. While docked: the hum, 3 m, Attention 0, every 2 s of running world. The low-battery warning: a beep, 6 m, Attention +1, at the player. Path hearing, the tier's hearing and the safe zones are the hunter's and the director's own rules.
+- Appended kinds: `RelayNoiseKind` PhoneDock, PhoneHum, PhoneBeep; `FrontRoomsRelayDisturbanceKind` PhoneDock (9), PhoneBeep (10). The hum posts no disturbance.

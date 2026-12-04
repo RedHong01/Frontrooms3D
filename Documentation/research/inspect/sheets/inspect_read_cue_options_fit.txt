@@ -1,0 +1,157 @@
+# inspect_read_cue_options.jpg label fit (shotframe caption strips; Bayon 22u label + Plex Mono 14u data; u = 1.365)
+# sheet 2620 x 10707 px
+TODAY | t 0.45 s · first frame | label 65 / 492 px | data 242 / 411 px | FIT
+TODAY | t 2.50 s | label 65 / 492 px | data 88 / 411 px | FIT
+TODAY | t 5.00 s | label 65 / 492 px | data 88 / 411 px | FIT
+TODAY | t 5.30 s | label 65 / 492 px | data 88 / 411 px | FIT
+TODAY | t 6.00 s | label 65 / 492 px | data 88 / 411 px | FIT
+A · DONE | t 0.45 s · first frame | label 102 / 492 px | data 242 / 374 px | FIT
+A · DONE | t 2.50 s · none | label 102 / 492 px | data 165 / 374 px | FIT
+A · DONE | t 5.00 s · waiting | label 102 / 492 px | data 198 / 374 px | FIT
+A · DONE | t 5.30 s · growing | label 102 / 492 px | data 198 / 374 px | FIT
+A · DONE | t 6.00 s · settled | label 102 / 492 px | data 198 / 374 px | FIT
+B · KEY LINE · REC | t 0.45 s · first frame | label 215 / 492 px | data 242 / 261 px | FIT
+B · KEY LINE · REC | t 2.50 s · none | label 215 / 492 px | data 165 / 261 px | FIT
+B · KEY LINE · REC | t 5.00 s · waiting | label 215 / 492 px | data 198 / 261 px | FIT
+B · KEY LINE · REC | t 5.30 s · growing | label 215 / 492 px | data 198 / 261 px | FIT
+B · KEY LINE · REC | t 6.00 s · settled | label 215 / 492 px | data 198 / 261 px | FIT
+C · READY LAMP | t 0.45 s · first frame | label 177 / 492 px | data 242 / 299 px | FIT
+C · READY LAMP | t 2.50 s · none | label 177 / 492 px | data 165 / 299 px | FIT
+C · READY LAMP | t 5.00 s · waiting | label 177 / 492 px | data 198 / 299 px | FIT
+C · READY LAMP | t 5.30 s · growing | label 177 / 492 px | data 198 / 299 px | FIT
+C · READY LAMP | t 6.00 s · settled | label 177 / 492 px | data 198 / 299 px | FIT
+TODAY | t 1.15 s · first frame | label 65 / 492 px | data 242 / 411 px | FIT
+TODAY | t 2.50 s | label 65 / 492 px | data 88 / 411 px | FIT
+TODAY | t 5.00 s | label 65 / 492 px | data 88 / 411 px | FIT
+TODAY | t 5.30 s | label 65 / 492 px | data 88 / 411 px | FIT
+TODAY | t 6.00 s | label 65 / 492 px | data 88 / 411 px | FIT
+A · DONE | t 1.15 s · first frame | label 102 / 492 px | data 242 / 374 px | FIT
+A · DONE | t 2.50 s · none | label 102 / 492 px | data 165 / 374 px | FIT
+A · DONE | t 5.00 s · waiting | label 102 / 492 px | data 198 / 374 px | FIT
+A · DONE | t 5.30 s · waiting | label 102 / 492 px | data 198 / 374 px | FIT
+A · DONE | t 6.00 s · waiting | label 102 / 492 px | data 198 / 374 px | FIT
+B · KEY LINE · REC | t 1.15 s · first frame | label 215 / 492 px | data 242 / 261 px | FIT
+B · KEY LINE · REC | t 2.50 s · none | label 215 / 492 px | data 165 / 261 px | FIT
+B · KEY LINE · REC | t 5.00 s · waiting | label 215 / 492 px | data 198 / 261 px | FIT
+B · KEY LINE · REC | t 5.30 s · growing | label 215 / 492 px | data 198 / 261 px | FIT
+B · KEY LINE · REC | t 6.00 s · settled | label 215 / 492 px | data 198 / 261 px | FIT
+C · READY LAMP | t 1.15 s · first frame | label 177 / 492 px | data 242 / 299 px | FIT
+C · READY LAMP | t 2.50 s · none | label 177 / 492 px | data 165 / 299 px | FIT
+C · READY LAMP | t 5.00 s · waiting | label 177 / 492 px | data 198 / 299 px | FIT
+C · READY LAMP | t 5.30 s · waiting | label 177 / 492 px | data 198 / 299 px | FIT
+C · READY LAMP | t 6.00 s · waiting | label 177 / 492 px | data 198 / 299 px | FIT
+TODAY | t 0.45 s · first frame | label 65 / 492 px | data 242 / 411 px | FIT
+TODAY | t 2.50 s | label 65 / 492 px | data 88 / 411 px | FIT
+TODAY | t 5.00 s | label 65 / 492 px | data 88 / 411 px | FIT
+TODAY | t 5.30 s | label 65 / 492 px | data 88 / 411 px | FIT
+TODAY | t 6.00 s | label 65 / 492 px | data 88 / 411 px | FIT
+A · DONE | t 0.45 s · first frame | label 102 / 492 px | data 242 / 374 px | FIT
+A · DONE | t 2.50 s · none | label 102 / 492 px | data 165 / 374 px | FIT
+A · DONE | t 5.00 s · waiting | label 102 / 492 px | data 198 / 374 px | FIT
+A · DONE | t 5.30 s · growing | label 102 / 492 px | data 198 / 374 px | FIT
+A · DONE | t 6.00 s · settled | label 102 / 492 px | data 198 / 374 px | FIT
+B · KEY LINE · REC | t 0.45 s · first frame | label 215 / 492 px | data 242 / 261 px | FIT
+B · KEY LINE · REC | t 2.50 s · none | label 215 / 492 px | data 165 / 261 px | FIT
+B · KEY LINE · REC | t 5.00 s · waiting | label 215 / 492 px | data 198 / 261 px | FIT
+B · KEY LINE · REC | t 5.30 s · growing | label 215 / 492 px | data 198 / 261 px | FIT
+B · KEY LINE · REC | t 6.00 s · settled | label 215 / 492 px | data 198 / 261 px | FIT
+C · READY LAMP | t 0.45 s · first frame | label 177 / 492 px | data 242 / 299 px | FIT
+C · READY LAMP | t 2.50 s · none | label 177 / 492 px | data 165 / 299 px | FIT
+C · READY LAMP | t 5.00 s · waiting | label 177 / 492 px | data 198 / 299 px | FIT
+C · READY LAMP | t 5.30 s · growing | label 177 / 492 px | data 198 / 299 px | FIT
+C · READY LAMP | t 6.00 s · settled | label 177 / 492 px | data 198 / 299 px | FIT
+TODAY | t 1.15 s · first frame | label 65 / 492 px | data 242 / 411 px | FIT
+TODAY | t 2.50 s | label 65 / 492 px | data 88 / 411 px | FIT
+TODAY | t 5.00 s | label 65 / 492 px | data 88 / 411 px | FIT
+TODAY | t 5.30 s | label 65 / 492 px | data 88 / 411 px | FIT
+TODAY | t 6.00 s | label 65 / 492 px | data 88 / 411 px | FIT
+A · DONE | t 1.15 s · first frame | label 102 / 492 px | data 242 / 374 px | FIT
+A · DONE | t 2.50 s · none | label 102 / 492 px | data 165 / 374 px | FIT
+A · DONE | t 5.00 s · waiting | label 102 / 492 px | data 198 / 374 px | FIT
+A · DONE | t 5.30 s · waiting | label 102 / 492 px | data 198 / 374 px | FIT
+A · DONE | t 6.00 s · waiting | label 102 / 492 px | data 198 / 374 px | FIT
+B · KEY LINE · REC | t 1.15 s · first frame | label 215 / 492 px | data 242 / 261 px | FIT
+B · KEY LINE · REC | t 2.50 s · none | label 215 / 492 px | data 165 / 261 px | FIT
+B · KEY LINE · REC | t 5.00 s · waiting | label 215 / 492 px | data 198 / 261 px | FIT
+B · KEY LINE · REC | t 5.30 s · growing | label 215 / 492 px | data 198 / 261 px | FIT
+B · KEY LINE · REC | t 6.00 s · settled | label 215 / 492 px | data 198 / 261 px | FIT
+C · READY LAMP | t 1.15 s · first frame | label 177 / 492 px | data 242 / 299 px | FIT
+C · READY LAMP | t 2.50 s · none | label 177 / 492 px | data 165 / 299 px | FIT
+C · READY LAMP | t 5.00 s · waiting | label 177 / 492 px | data 198 / 299 px | FIT
+C · READY LAMP | t 5.30 s · waiting | label 177 / 492 px | data 198 / 299 px | FIT
+C · READY LAMP | t 6.00 s · waiting | label 177 / 492 px | data 198 / 299 px | FIT
+TODAY | t 1.15 s · first frame | label 65 / 492 px | data 242 / 411 px | FIT
+TODAY | t 2.50 s | label 65 / 492 px | data 88 / 411 px | FIT
+TODAY | t 5.00 s | label 65 / 492 px | data 88 / 411 px | FIT
+TODAY | t 5.30 s | label 65 / 492 px | data 88 / 411 px | FIT
+TODAY | t 6.00 s | label 65 / 492 px | data 88 / 411 px | FIT
+A · DONE | t 1.15 s · first frame | label 102 / 492 px | data 242 / 374 px | FIT
+A · DONE | t 2.50 s · none | label 102 / 492 px | data 165 / 374 px | FIT
+A · DONE | t 5.00 s · waiting | label 102 / 492 px | data 198 / 374 px | FIT
+A · DONE | t 5.30 s · growing | label 102 / 492 px | data 198 / 374 px | FIT
+A · DONE | t 6.00 s · settled | label 102 / 492 px | data 198 / 374 px | FIT
+B · KEY LINE · REC | t 1.15 s · first frame | label 215 / 492 px | data 242 / 261 px | FIT
+B · KEY LINE · REC | t 2.50 s · none | label 215 / 492 px | data 165 / 261 px | FIT
+B · KEY LINE · REC | t 5.00 s · waiting | label 215 / 492 px | data 198 / 261 px | FIT
+B · KEY LINE · REC | t 5.30 s · growing | label 215 / 492 px | data 198 / 261 px | FIT
+B · KEY LINE · REC | t 6.00 s · settled | label 215 / 492 px | data 198 / 261 px | FIT
+C · READY LAMP | t 1.15 s · first frame | label 177 / 492 px | data 242 / 299 px | FIT
+C · READY LAMP | t 2.50 s · none | label 177 / 492 px | data 165 / 299 px | FIT
+C · READY LAMP | t 5.00 s · waiting | label 177 / 492 px | data 198 / 299 px | FIT
+C · READY LAMP | t 5.30 s · growing | label 177 / 492 px | data 198 / 299 px | FIT
+C · READY LAMP | t 6.00 s · settled | label 177 / 492 px | data 198 / 299 px | FIT
+TODAY | desktop plan · t 6.0 s | label 65 / 623 px | data 242 / 542 px | FIT
+A · DONE | desktop plan · t 6.0 s | label 102 / 623 px | data 242 / 505 px | FIT
+B · KEY LINE · REC | desktop plan · t 6.0 s | label 215 / 623 px | data 242 / 392 px | FIT
+C · READY LAMP | desktop plan · t 6.0 s | label 177 / 623 px | data 242 / 430 px | FIT
+TODAY | desktop full view · t 6.0 s | label 65 / 623 px | data 297 / 542 px | FIT
+A · DONE | desktop full view · t 6.0 s | label 102 / 623 px | data 297 / 505 px | FIT
+B · KEY LINE · REC | desktop full view · t 6.0 s | label 215 / 623 px | data 297 / 392 px | FIT
+C · READY LAMP | desktop full view · t 6.0 s | label 177 / 623 px | data 297 / 430 px | FIT
+TODAY | phone plan · t 6.0 s | label 65 / 623 px | data 220 / 542 px | FIT
+A · DONE | phone plan · t 6.0 s | label 102 / 623 px | data 220 / 505 px | FIT
+B · KEY LINE · REC | phone plan · t 6.0 s | label 215 / 623 px | data 220 / 392 px | FIT
+C · READY LAMP | phone plan · t 6.0 s | label 177 / 623 px | data 220 / 430 px | FIT
+TODAY | phone full view · t 6.0 s | label 65 / 623 px | data 275 / 542 px | FIT
+A · DONE | phone full view · t 6.0 s | label 102 / 623 px | data 275 / 505 px | FIT
+B · KEY LINE · REC | phone full view · t 6.0 s | label 215 / 623 px | data 275 / 392 px | FIT
+C · READY LAMP | phone full view · t 6.0 s | label 177 / 623 px | data 275 / 430 px | FIT
+TODAY | phone T's text · t 6.0 s | label 65 / 623 px | data 264 / 542 px | FIT
+A · DONE | phone T's text · t 6.0 s | label 102 / 623 px | data 264 / 505 px | FIT
+B · KEY LINE · REC | phone T's text · t 6.0 s | label 215 / 623 px | data 264 / 392 px | FIT
+C · READY LAMP | phone T's text · t 6.0 s | label 177 / 623 px | data 264 / 430 px | FIT
+A · DONE · RM | 5.0 s, the read | label 166 / 623 px | data 165 / 441 px | FIT
+A · DONE · RM | +5 frames, 0.08 s | label 166 / 623 px | data 187 / 441 px | FIT
+A · DONE · RM | +9 frames, 0.15 s | label 166 / 623 px | data 187 / 441 px | FIT
+A · DONE · RM | 6.0 s | label 166 / 623 px | data 55 / 441 px | FIT
+B · KEY LINE · REC · RM | 5.0 s, the read | label 279 / 623 px | data 165 / 328 px | FIT
+B · KEY LINE · REC · RM | +5 frames, 0.08 s | label 279 / 623 px | data 187 / 328 px | FIT
+B · KEY LINE · REC · RM | +9 frames, 0.15 s | label 279 / 623 px | data 187 / 328 px | FIT
+B · KEY LINE · REC · RM | 6.0 s | label 279 / 623 px | data 55 / 328 px | FIT
+C · READY LAMP · RM | 5.0 s, the read | label 241 / 623 px | data 165 / 366 px | FIT
+C · READY LAMP · RM | +5 frames, 0.08 s | label 241 / 623 px | data 187 / 366 px | FIT
+C · READY LAMP · RM | +9 frames, 0.15 s | label 241 / 623 px | data 187 / 366 px | FIT
+C · READY LAMP · RM | 6.0 s | label 241 / 623 px | data 55 / 366 px | FIT
+TODAY | desktop · revisit | label 65 / 623 px | data 187 / 542 px | FIT
+A · DONE | desktop · revisit | label 102 / 623 px | data 187 / 505 px | FIT
+B · KEY LINE · REC | desktop · revisit | label 215 / 623 px | data 187 / 392 px | FIT
+C · READY LAMP | desktop · revisit | label 177 / 623 px | data 187 / 430 px | FIT
+TODAY | phone · revisit | label 65 / 623 px | data 165 / 542 px | FIT
+A · DONE | phone · revisit | label 102 / 623 px | data 165 / 505 px | FIT
+B · KEY LINE · REC | phone · revisit | label 215 / 623 px | data 165 / 392 px | FIT
+C · READY LAMP | phone · revisit | label 177 / 623 px | data 165 / 430 px | FIT
+TODAY | COST | label 65 / 623 px | data 44 / 542 px | FIT
+A · DONE | COST | label 102 / 623 px | data 44 / 505 px | FIT
+B · KEY LINE · REC | COST | label 215 / 623 px | data 44 / 392 px | FIT
+C · READY LAMP | COST | label 177 / 623 px | data 44 / 430 px | FIT
+DESKTOP 1920 X 1080 · PLAN VIEW · ITEM 4 OF THE BAND (TOP) AND THE EXIT LINE (BOTTOM), 2X SQUARE PIXELS · T = THE MAP'S OWN COUNT | label 1576 / 2592 px | data 0 / 1000 px | FIT
+DESKTOP · FULL VIEW (RMB) · ITEM 4 AND THE GAME'S EXIT LINE, WHICH IT DRAWS OVER THE BAND THERE, 1:1 | label 1189 / 2592 px | data 0 / 1387 px | FIT
+PHONE · IPHONE 16 PRO 874 X 402 PT AT 3X, HANDHELD QUALITY · PLAN VIEW · ITEM 4 (TOP, 2X) AND THE BACK DISC (BOTTOM, 0.5X) | label 1491 / 2592 px | data 0 / 1085 px | FIT
+PHONE · FULL VIEW (A TAP ON THE PICTURE) · ITEM 4 AT 1:1 | label 669 / 2592 px | data 0 / 1907 px | FIT
+PHONE · T'S TEXT (THE TEXT CHIP) · ITEM 4 AT 2X | label 549 / 2592 px | data 0 / 2027 px | FIT
+WHOLE FRAME AT 6.0 S · EVERY VIEW · DESKTOP 1920 X 1080, PHONE 2622 X 1206 (874 X 402 PT AT 3X) | label 1251 / 2592 px | data 0 / 1325 px | FIT
+REDUCE MOTION (CAMERA MOTION 0 %) · DESKTOP PLAN  ·  AND A VISIT AFTER THE READ (SETTLED) | label 1073 / 2592 px | data 0 / 1503 px | FIT
+COST · THE CUE'S OWN CPU PER INSPECT FRAME (PROFILER MARKER FRONTROOMS.READCUE) AND ALLOCATIONS; DESKTOP: A CAPTURE-FREE READ; BATCH-MODE EDITOR, INDICATIVE | label 1894 / 2592 px | data 0 / 682 px | FIT
+title: FIT
+missing frames: 0
+ALL LABELS FIT

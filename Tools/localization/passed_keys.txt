@@ -230,3 +230,61 @@ DN
 {0}  ALL DEFAULTS
 {0}  END RUN
 PRESS A BUTTON
+# The in-game phone (2026-12-03: 97 §3, §3.1, §5, 声音设计's captions); reconcile with 交互设计's code when it lands.
+[CRADLE CLICKS]
+[CHARGER HUMS]
+[LOW-BATTERY TONE]
+MAP
+NOTES
+DOCS
+DOCUMENTS
+NO PLAN STORED
+STAND STILL TO READ
+DOOR
+KEY (door key)
+NOTE
+LOW BATTERY
+RECHARGE
+NO SVC
+PHONE
+TAB  ·  PHONE
+RB  ·  PHONE
+TAKE CHARGER
+CHARGE PHONE
+NO CHARGER
+TAKE PHONE
+HALVERSON VISITOR · CHARGER
+1 Charge in the cradle at any wall outlet.
+2 Red lamp: fast, to about three quarters. Green lamp: slow, to full.
+2 It charges fast to about three quarters, then slowly to full.
+3 Lift the VISITOR out at any time. It cannot be used in the cradle.
+4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries.
+LANDING
+OFFICE
+ROOM
+CORRIDOR
+HALL
+POOL
+# The landing sheets' title and foot lines for B1 to B10+ (FrontRoomsLandingPlacardSheets.cs), 2026-12-03.
+EVACUATION PLAN · LEVEL B1
+LEVEL B1 · SHEET A-2 OF 4 · PRINTED 11/89
+EVACUATION PLAN · LEVEL B2
+LEVEL B2 · SHEET A-2 OF 4 · PRINTED 11/89
+EVACUATION PLAN · LEVEL B3
+LEVEL B3 · SHEET A-2 OF 4 · PRINTED 11/89
+EVACUATION PLAN · LEVEL B4
+LEVEL B4 · SHEET A-2 OF 4 · PRINTED 11/89
+EVACUATION PLAN · LEVEL B5
+LEVEL B5 · SHEET A-2 OF 4 · PRINTED 11/89
+EVACUATION PLAN · LEVEL B6
+LEVEL B6 · SHEET A-2 OF 4 · PRINTED 11/89
+EVACUATION PLAN · LEVEL B7
+LEVEL B7 · SHEET A-2 OF 4 · PRINTED 11/89
+EVACUATION PLAN · LEVEL B8
+LEVEL B8 · SHEET A-2 OF 4 · PRINTED 11/89
+EVACUATION PLAN · LEVEL B9
+LEVEL B9 · SHEET A-2 OF 4 · PRINTED 11/89
+EVACUATION PLAN · LEVEL B10+
+LEVEL B10+ · SHEET A-2 OF 4 · PRINTED 11/89
+# The phone's OPEN, if it draws the word (97 §3.2); drop it if the phone's code does not.
+OPEN (document)

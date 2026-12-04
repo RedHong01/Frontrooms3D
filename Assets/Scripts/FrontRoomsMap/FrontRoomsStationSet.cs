@@ -251,6 +251,9 @@ public sealed class FrontRoomsStationSet : MonoBehaviour
         var spawned = map.PlaceProp(module, index, propsRoot, ox, oz);
         if (spawned == null) return;
         PropsPlaced++;
+        // A75 (research/outlets/10_spec.md sec. 10.1): on a floor station the empty radio charger stands for the phone's
+        // charging set while the player has none (FrontRoomsMapWorld.Phone.cs).
+        map.PhoneSetProp(p.kit, spawned, layout.floorStation);
         // Only the renderers the kit shows: SetVisible turns them off and on again, and leaves the others as the kit made them.
         foreach (var r in spawned.GetComponentsInChildren<Renderer>(true))
         {

@@ -1,0 +1,68 @@
+reception_doors_options.jpg 3872 x 7237, 65 tiles of 768 px, u 2.017
+FITS title | Reception doors: today + four door options
+FITS TODAY · 2 m back | EXIT 0 %, x4
+FITS A · 2 m back | EXIT 42 %, x4
+FITS A8 REC · 2 m back | EXIT 67 %, x4
+FITS B · 2 m back | EXIT 0 %, x4
+FITS C · 2 m back | EXIT 42 %, x4
+FITS TODAY · start door | today's kit
+FITS A · start door | 6x34, 2.1 m leaf
+FITS A8 REC · start door | 6x34, 8 ft leaf
+FITS B · start door | 4x25 slot
+FITS C · start door | 6x34, almond
+FITS TODAY · exit 1:1 x4 | EXIT 0 %, 0.3 m in
+FITS A · exit 1:1 x4 | EXIT 83 %, 0.3 m in
+FITS A8 REC · exit 1:1 x4 | EXIT 83 %, 0.3 m in
+FITS B · exit 1:1 x4 | EXIT 0 %, 0.3 m in
+FITS C · exit 1:1 x4 | EXIT 83 %, 0.3 m in
+FITS TODAY · E1 at 2 m | square on
+FITS A · E1 at 2 m | square on
+FITS A8 REC · E1 at 2 m | square on
+FITS B · E1 at 2 m | square on
+FITS C · E1 at 2 m | square on
+FITS TODAY · panel 0.35 m | wire, kit edge
+FITS A · panel 0.35 m | wire, kit edge
+FITS A8 REC · panel 0.35 m | wire, kit edge
+FITS B · panel 0.35 m | wire, kit edge
+FITS C · panel 0.35 m | wire, kit edge
+FITS TODAY · lock 0.35 m | reception face
+FITS A · lock 0.35 m | reception face
+FITS A8 REC · lock 0.35 m | reception face
+FITS B · lock 0.35 m | reception face
+FITS C · lock 0.35 m | reception face
+FITS TODAY · E2 at 2 m | west door
+FITS A · E2 at 2 m | west door
+FITS A8 REC · E2 at 2 m | west door
+FITS B · E2 at 2 m | west door
+FITS C · E2 at 2 m | west door
+FITS TODAY · locked try | 0.083 s, HUD
+FITS A · locked try | 0.083 s, HUD
+FITS A8 REC · locked try | 0.083 s, HUD
+FITS B · locked try | 0.083 s, HUD
+FITS C · locked try | 0.083 s, HUD
+FITS TODAY · cracked look | no crack state
+FITS A · cracked look | struck, held
+FITS A8 REC · cracked look | struck, held
+FITS B · cracked look | struck, held
+FITS C · cracked look | struck, held
+FITS TODAY · phone | start door, 2532x1170
+FITS A · phone | start door, 2532x1170
+FITS A8 REC · phone | start door, 2532x1170
+FITS B · phone | start door, 2532x1170
+FITS C · phone | start door, 2532x1170
+FITS TODAY · phone exit x4 | EXIT 0 % seen
+FITS A · phone exit x4 | EXIT 83 % seen
+FITS A8 REC · phone exit x4 | EXIT 83 % seen
+FITS B · phone exit x4 | EXIT 0 % seen
+FITS C · phone exit x4 | EXIT 83 % seen
+FITS TODAY · sight | engine + geometry
+FITS A · sight | engine + geometry
+FITS A8 REC · sight | engine + geometry
+FITS B · sight | engine + geometry
+FITS C · sight | engine + geometry
+FITS TODAY · cost | one door
+FITS A · cost | one door
+FITS A8 REC · cost | one door
+FITS B · cost | one door
+FITS C · cost | one door
+ALL LABELS FIT

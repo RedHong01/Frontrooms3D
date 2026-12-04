@@ -153,6 +153,16 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     readonly MotionValue toggleOn = new MotionValue();
     readonly MotionValue controlsAlpha = new MotionValue();
 
+    // ------------------------------------------------------ PHONE (交互设计 phone 20_design D1; 教程设计 40 PH5)
+    RectTransform phoneRoot;
+    CanvasGroup phoneGroup;
+    Image phoneDisc, phoneRing;
+    Text phoneText;
+    readonly MotionValue phoneShown = new MotionValue();
+    readonly MotionValue phoneOn = new MotionValue();
+    readonly MotionValue phoneUpFade = new MotionValue();
+    readonly MotionValue phoneGiveX = new MotionValue(), phoneGiveY = new MotionValue();
+
     // ------------------------------------------------------ EXAMINE text (T6, T7)
     RectTransform textChipRoot, panelRoot, panelViewport, panelContent;
     Image textChipFill, panelSurface, panelFadeTop, panelFadeBottom;
@@ -416,6 +426,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         BuildUse(controlsLayer);
         BuildPause(controlsLayer);
         BuildSprintToggle(controlsLayer);
+        BuildPhoneButton(controlsLayer);
         BuildExamineText(controlsLayer);
         BuildMenus();
         BuildPeek();
@@ -712,6 +723,17 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         sprintToggleText = Txt("label", sprintToggleRoot, "RUN", bayon, 17, Paper, TextAnchor.MiddleCenter, new Vector2(60f, 22f));
     }
 
+    // PHONE: the RUN button's make (a solid disc carrying its word, a paper ring), lit yellow while the phone is up.
+    void BuildPhoneButton(Transform parent)
+    {
+        phoneRoot = Node("Phone", parent, Vector2.zero);
+        phoneGroup = phoneRoot.gameObject.AddComponent<CanvasGroup>();
+        phoneGroup.alpha = 0f;
+        phoneDisc = Img("button", phoneRoot, Vector2.zero, Media);
+        phoneRing = Img("ring", phoneRoot, Vector2.zero, Paper);
+        phoneText = Txt("label", phoneRoot, "PHONE", bayon, 17, Paper, TextAnchor.MiddleCenter, new Vector2(60f, 22f));
+    }
+
     void ApplyGeometry(FrontRoomsTouchLayout L)
     {
         var k = L.Scale;
@@ -750,6 +772,10 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         sprintToggleDisc.sprite = FrontRoomsTouchSprites.Disc(sb);
         sprintToggleRing.sprite = FrontRoomsTouchSprites.Ring(sb, 2f);
         sprintToggleDisc.rectTransform.sizeDelta = sprintToggleRing.rectTransform.sizeDelta = new Vector2(sb, sb);
+        var pb = L.PhoneButtonRadius * 2f;
+        phoneDisc.sprite = FrontRoomsTouchSprites.Disc(pb);
+        phoneRing.sprite = FrontRoomsTouchSprites.Ring(pb, 2f);
+        phoneDisc.rectTransform.sizeDelta = phoneRing.rectTransform.sizeDelta = new Vector2(pb, pb);
         frostVeil.sprite = FrontRoomsTouchSprites.Solid();
         foreach (var fill in chipFills.Values) fill.sprite = FrontRoomsTouchSprites.Solid();
         ApplyMenuSprites();
@@ -766,7 +792,11 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         controlsAlpha.To(shown ? 1f : 0f, Dur(shown ? .18f : .12f), shown ? Ease.OutCubic : Ease.InCubic);
         controlsGroup.alpha = controlsAlpha;
         outsideInspect.To(inspect ? 0f : 1f, Dur(inspect ? .12f : .18f), inspect ? Ease.InCubic : Ease.OutCubic);
-        pauseGroup.alpha = sprintToggleGroup.alpha = outsideInspect;
+        // The phone up: RUN steps away (A72: the slow walk only) while the PHONE button stays lit.
+        var phoneUp = playing && FrontRoomsPhone.Raised;
+        phoneUpFade.To(phoneUp ? 1f : 0f, Dur(.12f), Ease.OutCubic);
+        pauseGroup.alpha = outsideInspect;
+        sprintToggleGroup.alpha = outsideInspect * (1f - phoneUpFade);
         var opacity = Mathf.Clamp(FrontRoomsSettings.TouchOpacityPercent / 34f, .5f, 1.9f);
 
         TickStick(L, opacity);
@@ -801,6 +831,25 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             sprintToggleText.color = toggleWinded ? Muted : Color.Lerp(Paper, Ink, toggleOn);
             var pressed = controls.PressedButton == FrontRoomsTouchControls.Button.SprintToggle;
             sprintToggleRoot.localScale = Vector3.one * (Reduced || !pressed ? 1f : .92f);
+        }
+
+        // PHONE: the word on its solid disc, up and inward of USE; yellow while the phone is up; pressed while held.
+        var phoneButton = controls.PhoneButtonShown;
+        phoneShown.To(phoneButton ? 1f : 0f, Dur(phoneButton ? .16f : .12f), phoneButton ? Ease.OutCubic : Ease.InCubic);
+        phoneGroup.alpha = phoneShown * outsideInspect;
+        var phoneVisible = phoneShown.Current > .001f || phoneButton;
+        if (phoneRoot.gameObject.activeSelf != phoneVisible) phoneRoot.gameObject.SetActive(phoneVisible);
+        if (phoneVisible)
+        {
+            var phoneGive = L.PhoneButtonCenter - L.PhoneButtonCenterBase;
+            GiveWay(phoneGiveX, phoneGive.x, controlsOff);
+            GiveWay(phoneGiveY, phoneGive.y, controlsOff);
+            phoneRoot.anchoredPosition = L.PhoneButtonCenterBase + new Vector2(phoneGiveX, phoneGiveY);
+            phoneOn.To(phoneUp ? 1f : 0f, Dur(.12f), Ease.OutCubic);
+            phoneDisc.color = Color.Lerp(CardColor, Accent, phoneOn);
+            phoneRing.color = WithAlpha(Color.Lerp(Paper, Accent, phoneOn), Mathf.Min(1f, .8f * opacity + phoneOn));
+            phoneText.color = Color.Lerp(Paper, Ink, phoneOn);
+            phoneRoot.localScale = Vector3.one * (Reduced || !controls.PhoneHeld ? 1f : .92f);
         }
     }
 
@@ -967,8 +1016,9 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     void TickSlot(FrontRoomsTouchLayout L, bool touched, bool running, bool winded, Vector2 thumb)
     {
         var dt = Time.deltaTime;
-        // SLOW · UNHEARD's dwell: in after 0.25 s of continuous Slow, out after 0.20 s without (walk starts pass Slow).
-        if (touched && controls.CurrentGait == FrontRoomsGait.Slow)
+        // SLOW · UNHEARD's dwell: in after 0.25 s of continuous Slow, out after 0.20 s without (walk starts pass Slow). The
+        // slow the raised phone forces is not the inner ring's: it neither shows the word nor retires it (review 12-03).
+        if (touched && controls.CurrentGait == FrontRoomsGait.Slow && !FrontRoomsPhone.Raised)
         {
             slotSlowOutFor = 0f;
             slotSlowFor += dt;
@@ -1040,7 +1090,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         // Retiring (X2 §3.4): the flag is set when met; the word leaves from the next touch.
         var host = controls.Host;
         var slowShowing = slotShown == SlotWord.Slow && !slotLeaving && labelAlpha.Current > .5f;
-        if (slowShowing && host != null && host.RelayEverReleased && host.CreepCounts) slotCreepFor += dt;
+        if (slowShowing && host != null && host.RelayEverReleased && host.CreepCounts && !FrontRoomsPhone.Raised) slotCreepFor += dt;
         else slotCreepFor = 0f;
         if (slotCreepFor >= 1.5f && !FrontRoomsTouchControls.TaughtSlow) FrontRoomsTouchControls.SetTaught(true, true);
         if (slotShown == SlotWord.Preview && !slotLeaving) FrontRoomsTouchControls.PreviewShownFor += dt;
@@ -1073,7 +1123,10 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     {
         var prompt = controls.CurrentUsePrompt;
         var state = controls.CurrentMenuState;
-        var visible = prompt.Visible && (state == FrontRoomsTouchControls.MenuState.Playing || state == FrontRoomsTouchControls.MenuState.Inspect);
+        // The phone up: no USE in the world (A72); BACK in its place while the phone offers one (the reader, a picked stamp).
+        var phoneUp = state == FrontRoomsTouchControls.MenuState.Playing && FrontRoomsPhone.Raised;
+        var phoneBack = controls.PhoneBackShown;
+        var visible = (phoneBack || prompt.Visible && !phoneUp) && (state == FrontRoomsTouchControls.MenuState.Playing || state == FrontRoomsTouchControls.MenuState.Inspect);
         if (visible && useAlpha.Target < .5f)
         {
             useAlpha.To(1f, Dur(.16f), Ease.OutCubic);
@@ -1104,17 +1157,17 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         useTakeover.To(controls.UseHeld ? 0f : controls.Takeover, Dur(.12f), Ease.OutCubic);
         useGroup.alpha = useAlpha * (1f - useTakeover);
 
-        var held = controls.UseHeld;
+        var held = controls.UseHeld || phoneBack && controls.PressedButton == FrontRoomsTouchControls.Button.PhoneBack;
         if (held != wasUseHeld)
         {
             usePress.To(held ? 1f : 0f, Dur(held ? .07f : .14f), Ease.OutCubic);
             if (!Reduced) useScale.Restart(useScale.Current, held ? .92f : 1f, held ? .07f : .18f, held ? Ease.OutCubic : Ease.OutBack);
-            if (held && prompt.Kind == FrontRoomsTouchControls.UseKind.Locked && !Reduced) lockedShake.Restart(0f, 1f, .24f, Ease.Linear);
+            if (held && !phoneBack && prompt.Kind == FrontRoomsTouchControls.UseKind.Locked && !Reduced) lockedShake.Restart(0f, 1f, .24f, Ease.Linear);
             wasUseHeld = held;
         }
         useRoot.localScale = Vector3.one * (Reduced ? 1f : useScale.Current);
 
-        var label = UseVerb(prompt);
+        var label = phoneBack ? FrontRoomsLanguage.T("BACK") : UseVerb(prompt);
         if (visible && label != useLabelShown)
         {
             // The verb changes by crossfade (OPEN ↔ SHUT) instead of a jump.
@@ -1132,7 +1185,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             useLabelShown = label;
         }
         // LOCKED and BROKEN are refusals: the verb in muted ink, and a press says no instead of "go".
-        var refused = prompt.Kind == FrontRoomsTouchControls.UseKind.Locked || prompt.Kind == FrontRoomsTouchControls.UseKind.Broken || prompt.Locked;
+        var refused = !phoneBack && (prompt.Kind == FrontRoomsTouchControls.UseKind.Locked || prompt.Kind == FrontRoomsTouchControls.UseKind.Broken || prompt.Locked);
         var press = usePress.Current;
         var textColor = refused ? Muted : Color.Lerp(Paper, Ink, press);
         var current = useLabelOnA ? useTextA : useTextB;
@@ -1152,7 +1205,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         useRing.color = WithAlpha(Paper, refused ? Mathf.Lerp(.3f, 1f, press) : Mathf.Min(1f, .9f * opacity + .3f));
 
         // The hold ring sits outside the thumb, so the progress stays visible under a pressing thumb.
-        var hold = visible && prompt.Hold;
+        var hold = visible && !phoneBack && prompt.Hold;
         holdTrackAlpha.To(hold ? 1f : 0f, Dur(.12f), Ease.OutCubic);
         holdShown = Mathf.MoveTowards(holdShown, hold ? prompt.Progress : 0f, FrontRoomsTouchMotion.Delta / .06f);
         holdTrack.color = WithAlpha(Paper, .3f * holdTrackAlpha);

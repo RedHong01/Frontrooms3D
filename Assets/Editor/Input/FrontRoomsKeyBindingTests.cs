@@ -135,6 +135,9 @@ public static class FrontRoomsKeyBindingTests
         Check(FrontRoomsInput.CheckBind(Bind.Use, "<Keyboard>/r", out owner, out locked) == BindCheck.Taken && owner == Bind.Restart, "R is taken by RESTART");
         Check(FrontRoomsInput.CheckBind(Bind.Use, "<Keyboard>/f", out owner, out locked) == BindCheck.Ok, "F is free");
         Check(FrontRoomsInput.CheckBind(Bind.Use, "<Keyboard>/space", out owner, out locked) == BindCheck.Ok, "Space is free in play (START only reads it on the title)");
+        // The player phone (2026-12-03): Tab raises and lowers it, fixed, as Esc is PAUSE's.
+        Check(FrontRoomsInput.LockedOwner("<Keyboard>/tab") == "PHONE" && FrontRoomsInput.DesktopBoundPaths().Contains("<keyboard>/tab"), "Tab is PHONE's, in use");
+        Check(FrontRoomsInput.CheckBind(Bind.Use, "<Keyboard>/tab", out owner, out locked) == BindCheck.Locked && locked == "PHONE", "Tab is PHONE's locked key (" + locked + ")");
     }
 
     static void AssignAndPrompts()
@@ -241,8 +244,8 @@ public static class FrontRoomsKeyBindingTests
     }
 
     // The pad's buttons on CONTROLS / CONTROLLER (2026-10-31): four targets of their own, saved after the keys under their own
-    // names; MENU, the right stick and the d-pad's up and down are never bound, L3 is SPRINT's locked button, and a map binds
-    // its own device only. Names are an Xbox pad's (Run pins them).
+    // names; MENU, the right stick and the d-pad's up and down are never bound, L3 is SPRINT's locked button, RB and VIEW are
+    // the phone's (2026-12-03), and a map binds its own device only. Names are an Xbox pad's (Run pins them).
     static void Pads()
     {
         Bind owner; string locked;
@@ -255,8 +258,9 @@ public static class FrontRoomsKeyBindingTests
         Check(apart, "four pad targets, apart from the keys");
         var bound = FrontRoomsInput.PadBoundPaths();
         var inUse = new[] { "<gamepad>/buttonsouth", "<gamepad>/buttoneast", "<gamepad>/leftshoulder", "<gamepad>/leftstickpress", "<gamepad>/righttrigger",
-            "<gamepad>/start", "<gamepad>/leftstick", "<gamepad>/rightstick", "<gamepad>/dpad/down", "<gamepad>/dpad/up" };
-        var free = new[] { "<gamepad>/buttonwest", "<gamepad>/buttonnorth", "<gamepad>/rightshoulder", "<gamepad>/lefttrigger", "<gamepad>/select" };
+            "<gamepad>/start", "<gamepad>/leftstick", "<gamepad>/rightstick", "<gamepad>/dpad/down", "<gamepad>/dpad/up",
+            "<gamepad>/rightshoulder", "<gamepad>/select" };
+        var free = new[] { "<gamepad>/buttonwest", "<gamepad>/buttonnorth", "<gamepad>/lefttrigger" };
         var wrongUse = new List<string>();
         foreach (var path in inUse) if (!bound.Contains(path)) wrongUse.Add(path + " free");
         foreach (var path in free) if (bound.Contains(path)) wrongUse.Add(path + " in use");
@@ -278,6 +282,9 @@ public static class FrontRoomsKeyBindingTests
             "the right stick and the d-pad's up and down are never bound");
         Check(FrontRoomsInput.CheckBind(Bind.PadUse, "<Gamepad>/leftStickPress", out owner, out locked) == BindCheck.Locked && locked == "SPRINT", "L3 is SPRINT's locked button (" + locked + ")");
         Check(FrontRoomsInput.CheckBind(Bind.PadSprint, "<Gamepad>/leftStickPress", out owner, out locked) == BindCheck.Ok, "SPRINT may take L3");
+        Check(FrontRoomsInput.CheckBind(Bind.PadUse, "<Gamepad>/rightShoulder", out owner, out locked) == BindCheck.Locked && locked == "PHONE"
+            && FrontRoomsInput.CheckBind(Bind.PadSprint, "<Gamepad>/select", out owner, out locked) == BindCheck.Locked && locked == "PHONE",
+            "RB and VIEW are PHONE's locked buttons (" + locked + ")");
         Check(FrontRoomsInput.CheckBind(Bind.PadUse, "<Gamepad>/leftShoulder", out owner, out locked) == BindCheck.Taken && owner == Bind.PadSprint, "LB is taken by SPRINT (" + owner + ")");
         Check(FrontRoomsInput.CheckBind(Bind.PadUse, "<Gamepad>/buttonWest", out owner, out locked) == BindCheck.Ok
             && FrontRoomsInput.CheckBind(Bind.PadUse, "<Gamepad>/dpad/left", out owner, out locked) == BindCheck.Ok, "X and the d-pad's left are free");

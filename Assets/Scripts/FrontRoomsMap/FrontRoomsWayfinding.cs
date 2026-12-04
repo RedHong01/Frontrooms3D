@@ -164,9 +164,10 @@ public sealed class FrontRoomsWayfinding
         }
 
         // KeyFor's rule, read without a Vector3: a shut door locked by the level's rule, not unlocked yet, whose key the
-        // player does not hold (the key of the zone the player stands in; on a floor-key floor, M3, the floor key).
+        // player does not hold (the key of the zone the player stands in; on a floor-key floor, M3, the floor key; for floor 1's
+        // reception doors, the door key: FrontRoomsMapWorld.HoldsKeyFor).
         bool LockedAgainst(FrontRoomsMapWorld.Door door, GridCoord from) =>
-            !door.open && !door.broken && world.LockedByRule(door) && !world.IsUnlockedForTools(door) && !world.HoldsKeyAt(from);
+            !door.open && !door.broken && world.LockedByRule(door) && !world.IsUnlockedForTools(door) && !world.HoldsKeyFor(door, from);
 
         public bool Shuttable(GridCoord a, GridCoord b)
         {

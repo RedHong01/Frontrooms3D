@@ -1649,6 +1649,220 @@ def build_glass_keys():
          "key ring lifted")
 
 
+# ----------------------------------------------------------------- the phone
+# 声音设计 2026-12-03, Documentation/research/phone_sound/10_research.md (P1-P10). Nothing in the library is a cordless handset,
+# its cradle or its charger, and nothing new is downloaded without Red, so the plastic, the springs, the piezo and the
+# transformer are built from their physics, as the alarm devices were; the cloth is 429080 (CC0) and the charging contacts
+# carry 757195's real latch tick (CC0).
+PHONE_MAINS = 60.01      # the room's mains: amb_hum_bed_loop's 120 Hz family measures 120.02 Hz
+PHONE_HUM_CYCLES = 240   # 240 mains cycles = 191968 samples (3.9993 s): the charger loop's seam falls on a whole cycle
+PHONE_CLOTH = "highpass=f=250,highpass=f=250,lowpass=f=7500"   # a hand-sized movement: no body rumble
+# (Hz, gain, seconds to -60 dB). ABS damps fast and its high modes faster; knock() splits every mode in two.
+HANDSET_SEAT = [(210, .3, .05), (320, .4, .06), (1150, 1.0, .09), (1730, .8, .07), (2480, .75, .05), (3350, .55, .04),
+                (4600, .35, .03), (6100, .2, .02)]    # the handset's shell in the cradle's, the cradle on the carpet
+PLUG_BODY = [(150, .4, .04), (620, 1.0, .05), (940, .8, .04), (1500, .6, .03), (2300, .4, .02), (3400, .25, .015)]
+CRADLE_CARPET = [(260, 1.0, .06), (480, .7, .05), (900, .45, .035), (1500, .2, .02)]
+SPRING = [(5200, 1.0, .03), (7900, .6, .02), (11300, .35, .012)]           # a charging contact's bronze leaf
+KEY_SHELL = [(880, .5, .04), (1420, .8, .035), (1950, 1.0, .028), (2700, .7, .02), (3900, .4, .014), (5300, .15, .009)]
+TILT_BALL = [(7200, 1.0, .008), (9800, .6, .006), (12500, .3, .004)]       # the tilt switch's ball meeting its can
+POCKET = [(180, 1.0, .05), (320, .6, .04), (700, .2, .02)]                 # the handset settling against the body
+
+
+def peak1(x):
+    k = 1.0 / (max(abs(v) for v in x) or 1.0)
+    return [v * k for v in x]
+
+
+def pulse(seconds):
+    """A half-sine contact force: 0.05-0.2 ms is metal or hard ABS, 0.5-1 ms a rubber dome, 2-3 ms carpet or cloth."""
+    n = max(2, int(round(seconds * SR)))
+    return [math.sin(math.pi * (i + .5) / n) for i in range(n)]
+
+
+def knock(hits, modes, seconds, rnd, jitter=.012, pair=.35):
+    """A small part struck by hits [(t, force, contact seconds)] through its modes [(Hz, gain, t60)], each moved +-jitter and
+    split in two (a shell is never one clean mode), peak 1. A short contact reaches the high modes, a long one only the low."""
+    n = int(seconds * SR)
+    force = [0.0] * n
+    for t, amp, dur in hits:
+        i0 = int(t * SR)
+        for i, v in enumerate(pulse(dur)):
+            if i0 + i < n:
+                force[i0 + i] += amp * v
+    ms = []
+    for f, g, t60 in modes:
+        f *= 1 + rnd.uniform(-jitter, jitter)
+        ms += [(f, g, t60), (f * rnd.uniform(1.025, 1.06), g * pair, t60 * .8)]
+    return peak1(resonators(force, ms, seconds))
+
+
+def rub(seconds, lo, hi, rnd, shape, grain=0.0):
+    """Dry friction, peak 1: noise between lo and hi Hz under shape(u) (u 0..1); `grain` is the share of stick-slip grains."""
+    n = int(seconds * SR)
+    ah, al = math.exp(-TAU * hi / SR), math.exp(-TAU * lo / SR)
+    l1 = l2 = h = 0.0
+    out = []
+    for i in range(n):
+        v = rnd.uniform(-1, 1) * (4.0 if rnd.random() < grain else 1.0)
+        l1 = (1 - ah) * v + ah * l1
+        l2 = (1 - ah) * l1 + ah * l2
+        h = (1 - al) * l2 + al * h
+        out.append((l2 - h) * shape(i / n))
+    return peak1(out)
+
+
+def contacts(rnd, tick, leaves=2):
+    """The charging contacts meeting or leaving the handset: each leaf's own ring and the real latch tick (757195 +5 st)."""
+    layers = [(cut(tick, .03, .012, pre=.001, fin=.0005, fout=.006), 0, -5)]
+    for k in range(leaves):
+        layers.append((knock([(0, 1, .00006)], SPRING, .05, rnd), k * rnd.uniform(.0015, .004), -2.0 * k))
+    return peak1(mix(*layers))
+
+
+def phone_beep():
+    """P1, the phone's only tone: a piezo disc driven by a square at 2048 Hz (32.768 kHz / 16), so odd partials and a weak 2nd
+    from the drive's asymmetry; on in 2 ms; the weak pack sags 1.5 dB across 0.22 s; then the drive stops and the disc rings
+    out at its own mode (2.9 kHz), gone in about 6 ms. The crystal holds the pitch: nothing in it moves."""
+    out = []
+    for i in range(int(.236 * SR)):
+        t = i / SR
+        ph = TAU * 2048.0 * t
+        if t < .22:
+            env, ring = min(1.0, t / .002) * 10 ** (-1.5 * t / .22 / 20), 0.0
+        else:
+            env = 10 ** (-1.5 / 20) * math.exp(-(t - .22) / .0012)
+            ring = .1 * math.exp(-(t - .22) / .002) * math.sin(TAU * 2900.0 * (t - .22))
+        out.append(env * (math.sin(ph) + .05 * math.sin(2 * ph + .4) + .26 * math.sin(3 * ph) + .09 * math.sin(5 * ph)
+                          + .035 * math.sin(7 * ph)) + ring)
+    return out
+
+
+def phone_hum(rnd):
+    """P3, the charger's transformer under load, every partial a multiple of the room's mains so it never beats against the
+    room's hum (the Tension cue): magnetostriction on the 120 Hz family, the half-wave rectifier's DC bias adding 60 Hz and its
+    odd multiples, and loose laminations slapping at each flux peak, the biased half harder (the buzz, through the plates'
+    modes). Built over two loops and the second kept, so the plates' ring crosses the seam as it does everywhere else."""
+    n = int(round(PHONE_HUM_CYCLES * SR / PHONE_MAINS))
+    w = TAU * PHONE_MAINS / SR
+    partials = [(1, .12), (2, .55), (3, .18), (4, 1.0), (5, .1), (6, .62), (7, .05), (8, .42), (10, .24), (12, .17),
+                (14, .09), (16, .07), (18, .04), (20, .03)]
+    lines = [(k * w, a, rnd.uniform(0, TAU)) for k, a in partials]
+    tone = [sum(a * math.sin(wk * i + p) for wk, a, p in lines) for i in range(n)]
+    halves = 2 * PHONE_HUM_CYCLES
+    amp = [(1.0 if h % 2 == 0 else .72) * (1 + rnd.uniform(-.15, .15)) for h in range(halves)]
+    force = [0.0] * (2 * n + 16)
+    for h in range(2 * halves):
+        i0 = int(round(h * n / halves))
+        for i, v in enumerate(pulse(.00015)):
+            force[i0 + i] += amp[h % halves] * v
+    plates = [(1250, .5, .02), (1850, 1.0, .016), (2600, .75, .012), (3900, .35, .008), (5200, .15, .005)]
+    buzz = resonators(force, plates, len(force) / SR)[n:2 * n]
+    kb = 10 ** (-5 / 20) * math.sqrt(sum(v * v for v in tone) / sum(v * v for v in buzz))
+    return [a + kb * b for a, b in zip(tone, buzz)]
+
+
+def phone_dock(rnd, tick):
+    """P2: the plug's blades spread the receptacle's springs and its body meets the faceplate (t 0), the cradle is set on the
+    carpet (0.2 s), the handset is dropped in (0.42 s): a hard ABS seat with the two charging contacts' give and a settle.
+    The seat is the loud part: the click the Relay hears at 3 m."""
+    slide = rub(.045 * rnd.uniform(.85, 1.15), 2500, 9000, rnd, lambda u: u ** 1.5, grain=.03)
+    t_body = len(slide) / SR
+    plug = knock([(0, 1, .00025)], PLUG_BODY, .12, rnd)
+    cradle = knock([(0, 1, .002), (.014, .2, .003)], CRADLE_CARPET, .15, rnd)
+    t_seat = .42 + rnd.uniform(-.025, .025)
+    seat = knock([(0, 1, .00015), (rnd.uniform(.026, .04), rnd.uniform(.25, .4), .0002)], HANDSET_SEAT, .22, rnd)
+    return mix((slide, 0, -20), (plug, t_body, -9), (cradle, .2 + rnd.uniform(-.02, .02), -11), (seat, t_seat, 0),
+               (contacts(rnd, tick), t_seat + .002, -12))
+
+
+def phone_unplug(rnd, tick):
+    """P7, soft: the handset lifted out (the contacts let go, the shell slides past the cradle's lip), then the plug drawn
+    (its blades slide out of the springs and leave them with a snick, the body knocking the faceplate's edge)."""
+    lift = mix((contacts(rnd, tick), 0, 0), (rub(.05, 1000, 5000, rnd, lambda u: (1 - u) ** 2), .003, -12))
+    t_pull = .2 + rnd.uniform(-.02, .03)
+    slide = rub(.04 * rnd.uniform(.85, 1.15), 2500, 9000, rnd, lambda u: 1 - .6 * u ** 3, grain=.04)
+    t_out = t_pull + len(slide) / SR
+    return mix((lift, 0, -6), (slide, t_pull, -12), (contacts(rnd, tick, 1), t_out, -4),
+               (knock([(0, 1, .0004)], PLUG_BODY, .08, rnd), t_out + .008, -14))
+
+
+def phone_key(rnd, scale=1.0, contact=.0006, release_db=-8.5):
+    """P5, a rubber-dome key: the dome buckles (a short snap) and the cap bottoms on the board, the handset's shell answering;
+    the dome springs back on release. Soft and mechanical, never a beep. scale < 1 is a bigger key."""
+    press = knock([(0, 1, contact * rnd.uniform(.85, 1.15))], [(f * scale, g, t) for f, g, t in KEY_SHELL], .08, rnd)
+    snap = rub(.0012, 3000, 12000, rnd, lambda u: 1 - u)
+    release = knock([(0, 1, .0004)], [(f * scale * 1.03, g, t * .8) for f, g, t in KEY_SHELL], .06, rnd)
+    return mix((press, 0, 0), (snap, 0, -14), (release, rnd.uniform(.085, .12), release_db + rnd.uniform(-1.5, 1.5)))
+
+
+def phone_raise(cloth, t, rnd):
+    """P4: the handset drawn from the jacket (RaiseSeconds 0.35) and the tilt switch's ball rolling over as the screen wakes
+    at 0.25 s (ReadableLift 0.72 of the raise; 97 §1.5)."""
+    draw = peak1(cut(cloth, t, .36, pre=.03, fin=.02, fout=.12))
+    return mix((draw, 0, 0), (knock([(0, 1, .00005)], TILT_BALL, .02, rnd), .25 + rnd.uniform(-.01, .01), -15))
+
+
+def phone_lower(cloth, t, rnd):
+    """P4: the ball rolls back as the handset tips (t 0), a quicker stow (LowerDrawSeconds 0.15), the handset settling."""
+    stow = peak1(cut(cloth, t, .22, pre=.02, fin=.01, fout=.09))
+    return mix((knock([(0, 1, .00005)], TILT_BALL, .02, rnd), 0, -15), (stow, .02, 0),
+               (knock([(0, 1, .003)], POCKET, .1, rnd), .19 + rnd.uniform(-.015, .015), -15))
+
+
+def build_phone():
+    """The in-game phone's sounds (交互设计's FrontRoomsPhone; brief of 2026-12-03 in briefs/sound.md). The Relay hears three
+    (关卡设计 posts them): the cradle's click, the charger's hum, the low-battery tone; the rest are the player's alone."""
+    import random
+    print("phone")
+    tick = prepared(757195, varispeed(st(5)) + ",highpass=f=2500,lowpass=f=12000")
+    cloth = prepared(429080, PHONE_CLOTH)
+    rnd = random.Random(2048)
+    contact_ref = ref(757195, .04) + " +5 st"
+    emit_one("Phone/phone_lowbatt_beep.wav", level_rms(phone_beep(), -16.0), "synthesized: a piezo disc on 2048 Hz",
+             "the low-battery tone: 0.22 s, the phone's only tone")
+    emit_one("Phone/phone_charger_hum_loop.wav", level_rms(phone_hum(rnd), -26.0),
+             "synthesized: %d cycles of %.2f Hz mains" % (PHONE_HUM_CYCLES, PHONE_MAINS),
+             "the charger's transformer under load; every partial a multiple of the room's mains, so it never beats")
+    emit("Phone/phone_dock", [phone_dock(rnd, tick) for _ in range(3)], ["synthesized + " + contact_ref] * 3,
+         "plug in, cradle on the carpet, the handset dropped in (seat at 0.42 s)", tight=False)
+    emit("Phone/phone_unplug", [phone_unplug(rnd, tick) for _ in range(3)], ["synthesized + " + contact_ref] * 3,
+         "the handset lifted out, the plug drawn (0.2 s); soft", tight=False)
+    t_up, t_down = (3.87, 28.89, 14.26), (23.45, 41.95, 30.20)
+    emit("Phone/phone_raise", [phone_raise(cloth, t, rnd) for t in t_up],
+         ["%s + a synthesized tilt-switch tick" % ref(429080, t) for t in t_up], "drawn from the jacket, the screen wakes",
+         tight=False)
+    emit("Phone/phone_lower", [phone_lower(cloth, t, rnd) for t in t_down],
+         ["%s + a synthesized tilt-switch tick" % ref(429080, t) for t in t_down], "put away", tight=False)
+    emit("Phone/phone_key", [phone_key(rnd) for _ in range(5)], ["synthesized: a rubber-dome key"] * 5,
+         "a key: the screen changes")
+    t_read = (16.37, 33.03)
+    emit("Phone/phone_read_open",
+         [mix((phone_key(rnd, .95, .00045, -9.0), 0, 0), (peak1(cut(cloth, t, .18, pre=.02, fin=.02, fout=.08)), .07, -17))
+          for t in t_read], ["synthesized key + %s" % ref(429080, t) for t in t_read],
+         "READ pressed firmly, the hand settling to read", tight=False)
+    emit("Phone/phone_read_close", [phone_key(rnd, 1.02, .0007, -10.0) for _ in range(2)],
+         ["synthesized: a rubber-dome key"] * 2, "the reader closed: a lighter key")
+
+
+def write_manifest():
+    os.makedirs(BUILD, exist_ok=True)
+    for path in (os.path.join(BUILD, "library_manifest.json"), os.path.join(LIB, "LIBRARY.json")):
+        with open(path, "w") as f:
+            json.dump(MANIFEST, f, indent=1, sort_keys=True)
+
+
+def phone_only():
+    """Rebuild Phone/ alone into the existing library (the whole build is long and needs every source)."""
+    with open(os.path.join(LIB, "LIBRARY.json")) as f:
+        MANIFEST.update(json.load(f))
+    for k in [k for k in MANIFEST if k.startswith("Phone/")]:
+        del MANIFEST[k]
+    shutil.rmtree(os.path.join(LIB, "Phone"), ignore_errors=True)
+    build_phone()
+    write_manifest()
+    print("rebuilt Phone/;", len(MANIFEST), "assets in", LIB)
+
+
 def build():
     if os.path.isdir(LIB):
         shutil.rmtree(LIB)
@@ -1674,10 +1888,8 @@ def build():
     build_hud()
     build_ambience()
     build_glass_keys()
-    os.makedirs(BUILD, exist_ok=True)
-    for path in (os.path.join(BUILD, "library_manifest.json"), os.path.join(LIB, "LIBRARY.json")):
-        with open(path, "w") as f:
-            json.dump(MANIFEST, f, indent=1, sort_keys=True)
+    build_phone()
+    write_manifest()
     print("built", len(MANIFEST), "assets into", LIB)
 
 
@@ -1721,4 +1933,4 @@ def credits():
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "build"
-    {"ingest": ingest, "analyze": analyze, "build": build, "credits": credits}[cmd]()
+    {"ingest": ingest, "analyze": analyze, "build": build, "credits": credits, "phone": phone_only}[cmd]()

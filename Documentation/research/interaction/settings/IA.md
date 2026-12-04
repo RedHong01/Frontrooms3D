@@ -1,6 +1,6 @@
 # Settings: one information architecture for Mac, Windows, iPhone, iPad and iPhone Duo (proposal, 2026-10-24)
 
-Status: **BUILT 2026-10-24** on Red's word ("目前我希望你把这个做到当前的build里"), with Red's same-morning notes folded in (below). Was: proposal. Research behind each rule: `README.md` §2 (R1 PC/console, R2 mobile, R3 accessibility and components, R4 Unity runtime). Build waits for Red's pick (decision page). Type and sizes are provisional until 平面视觉 signs off. Figma: section `3688:7842` (page 2099:76), under DUO FLOWS.
+Status: **BUILT 2026-10-24** on Red's word ("目前我希望你把这个做到当前的build里"), with Red's same-morning notes folded in (below). Was: proposal. Research behind each rule: `README.md` §2 (R1 PC/console, R2 mobile, R3 accessibility and components, R4 Unity runtime). Build waits for Red's pick (decision page). Type and sizes are provisional until 平面视觉 signs off. Figma: section `3688:7842` (page 2099:76), under DUO FLOWS. §8 (2026-12-03): the in-game phone's settings, planned, not built.
 
 ## 0. Red's notes while it was built (2026-10-24, this line's chat)
 
@@ -156,4 +156,94 @@ Focus is the 4 px yellow bar on the row's left edge plus the label in full paper
 - **Device health:** Low Power Mode is `UnityEngine.iOS.Device.lowPowerModeEnabled`; thermal state needs a small native plugin (no Apple Adaptive Performance provider in 6.3). Step down with hysteresis, frame cap first, then render scale; never swap tiers by itself.
 - **Frame rate:** iOS ignores vSync; `Application.targetFrameRate` 30 / 60. 40 and 120 need `appleEnableProMotion` (decision D4).
 - **Tests before relying on it** (R4 list): tier-asset stripping, `SetRenderer` hitch on a device, 40 fps with ProMotion, a desktop pixel diff before and after.
+
+## 8. The in-game phone's settings (plan, 2026-12-03; not built)
+
+Red decided the phone on 2026-12-03 ("全部按推荐", A64–A73); 系统设计 gave this line its settings (`../../../system_design/player_phone.md` §3, §5, §11). 交互设计's contract (`../phone/CONTRACT.md`) keeps this section's names and fixes the code surface. Its code (`Assets/Scripts/Input/Phone/`) and 游戏视觉's body (`../../player_phone/20_design.md`) are in main since 2026-12-03 23:05 and 22:58; these settings are built when 系统设计 says so. Sources: `SOURCES.md` R5 and the phone report `../../reports/游戏内 随身智能设备 界面调研.md`.
+
+### 8.1 Rows (settled here)
+
+| Row | Tab and place | Component | Values (default first) | `PlayerPrefs` |
+|---|---|---|---|---|
+| PHONE TEXT SIZE | COMFORT, new PHONE header | Slider | 100 · 125 · 150 · 175 · 200 % | `FrontRooms.Phone.TextPercent` |
+| PHONE SIZE | COMFORT › PHONE | Slider | default 100; stops 80 · 90 · 100 · 115 · 130 % | `FrontRooms.Phone.SizePercent` |
+| REDUCE SCREEN EFFECTS | COMFORT › PHONE | Switch | OFF · ON | `FrontRooms.Phone.ReduceEffects` |
+| RAISE PHONE | CONTROLS, after BREAK GLASS (desktop: KEYS group; touch: MOVE group) | Segments | TOGGLE · HOLD | `FrontRooms.Phone.HoldToRaise` |
+| PHONE MAP ARROW | ASSIST, after THREAT READOUT | Switch | OFF · ON | `FrontRooms.Phone.MapArrow` |
+
+- **Same on desktop, iPhone, iPad and both Duo displays.** Rows apply at once, show the changed dot and reset with Backspace / X. Quality presets, RESET GRAPHICS and Low Power never touch them. A build without the phone (`FrontRoomsPhone.Exists` false) hides them (rule 1); WebGL shows them only if it gets the phone.
+- **Placement by kind, no fifth tab** (principle 2). A PHONE tab was weighed: the touch header already gives up its heading in long languages and has four tab slots, and the tab would pull a control and an assist out of their groups. The PHONE header keeps the three look rows together.
+
+### 8.2 What each option means
+
+**PHONE TEXT SIZE**
+- Scales every word and icon on the phone's own screens: map labels and stamps, lists, notes, documents (the full-screen reader too), tabs, status line, `STAND STILL TO READ` (XAG 101: up to 200 %, icons with the text). Text reflows and scrolls one way only, never truncated (XAG 101, Apple Larger Text). Map zoom stays separate.
+- 100 % is the XAG 101 minimum or larger, **measured on the player's screen** (contract §4: `Screen.dpi` on handhelds, 18 px at 1080 on desktop), so PHONE SIZE changes how much fits, never how small the words are.
+- XAG 101 body height at 100 % / 200 %: desktop 1080p 18 / 36 px; iPhone (460 ppi, @3x) 27.6 / 55 pt; iPad 11" (264 ppi) 24 / 48 pt; iPad mini (326 ppi) 29 / 59 pt. In the core an iPhone 16 Pro shows 6.3 lines between the status line and the soft keys at 100 %, 2.0 at 200 % (§8.6).
+- First launch on iPhone and iPad follows the system text size (nearest stop, never under 100 %), as CAMERA MOTION follows Reduce Motion. API: `UnityEngine.Accessibility.AccessibilitySettings.fontScale` (Android and iOS only). Needs `com.unity.modules.accessibility` in `Packages/manifest.json` (absent today). Unity gives no value range: check on a device. Desktop starts at 100.
+
+**PHONE SIZE**
+- The raised phone's footprint against its designed size, anchored bottom centre, still independent of field of view. GAG: a good default, still adjustable, some players want less covered.
+- The slider ends at `FrontRoomsPhoneView.LargestSizePercentFor(PhoneTextPercent)` (the core's query, contract §4); the stored value is kept (a Duo unfold brings it back). Where that is the first stop, the row is greyed with the note THE PHONE IS AS LARGE AS THIS SCREEN ALLOWS (draft). On every iPhone and the iPad 11" that is so even at 100 % text (§8.6); the PHONE SIZE row works on desktop (and 130 % on the iPad mini and Duo inner adds 3 pt).
+
+**REDUCE SCREEN EFFECTS**
+- ON removes scanlines, glare, LCD ghosting and every flicker on the phone's screen. The low-battery warning becomes one steady dim; authored phone events (A73) show still. Content, segments and the dead screen stay. XAG 117 asks for a way to disable moving or flashing content on a UI with text.
+- As built (the core's `EffectsOff`, `MotionOff`, `WarningSteady`; 游戏视觉 `20_design.md` D9): the layer drops scanlines and glare; the 3D body drops the window's reflection and the panel's response and halves the dot grid; the warning is one steady dip (REDUCE FLASHING also gives it and stills the docked screen's charging chase). Kept: the ×0.80 world dim while raised, the low backlight, the dead look, the docked lamps.
+- The steady warning applies when **REDUCE FLASHING or REDUCE SCREEN EFFECTS** is on (the spec names only the first; a player who removed flicker should not get one).
+- OFF (default) still stays inside the photosensitivity limits, for 游戏视觉's LCD look: no high-contrast stripe pattern over about 20 % of the screen (XAG 118: contrast above 10 % fails; GAG: more than 8 static stripes), no more than 3 flashes in a second. Never worded "epilepsy safe" (GAG).
+
+**RAISE PHONE**
+- TOGGLE is the default (A72; GAG and XAG 107 on holds). HOLD: up only while the phone input is held; release lowers at once, also mid-raise.
+- Fixed by the contract (§4, §6): release never closes the open reader, whose world is paused (BACK does; then the phone follows the input); after the settings page the phone is down unless the input is held; while docked the input grabs the phone and raises it (TOGGLE) or raises it while held (HOLD), because a dead press reads as broken (this line had proposed nothing happens); on touch the map has + and − buttons and one finger pans. Inputs, fixed in the first build: Tab; RB or View / Select; the touch phone button.
+
+**PHONE MAP ARROW**
+- ON draws an arrow in the lit current room on the map screen (north-up): which way the player faces. No position inside the room, never on stored documents, nothing of the Relay. Off by default, as THREAT READOUT.
+
+### 8.3 Code and screens
+
+- `FrontRoomsSettings`: `PhoneTextPercent`, `PhoneSizePercent`, `PhoneReduceEffects`, `PhoneHoldToRaise`, `PhoneMapArrow`, each with its `Set…`, all raising `Changed`; `PhoneSteadyWarning => ReduceFlashing || PhoneReduceEffects`. It pushes them into the phone with one call at load and on every change, REDUCE FLASHING included: `FrontRoomsPhoneSettings.Set(PhoneTextPercent, PhoneSizePercent, PhoneReduceEffects, PhoneSteadyWarning, PhoneHoldToRaise, PhoneMapArrow)`.
+- `FrontRoomsSettingsMenu`: five `Key`s appended; rows in `Comfort`, `Controls`, `Assist`, hidden unless `FrontRoomsPhone.Exists`; the four look rows `Visual`. RAISE PHONE's words name `FrontRoomsPhone.KeyName` (TAB) or `PadName` (RB, through the pad families); on touch "the phone button". No rebinding row in the first build.
+- **Preview** (Red's 10-24 note, §0: visual settings get a preview and a full-screen peek). `FrontRoomsPhoneView.Preview(parent, rect)` draws the raised phone at the current settings on a fixed sample screen (a stored plan, a long note, the map for the arrow), reading and changing nothing of the run; `Preview(null, default)` removes it. As built: `rect` stands for the player's whole screen (the phone keeps its share, so PHONE SIZE shows; with the whole screen it sits where the game draws it), nothing opaque is drawn behind it, a second call replaces the first, `Preview(parent, rect, page)` holds one page (Notes suits PHONE TEXT SIZE, Map the others), and it draws the placeholder handset (the 3D body is not in the menus). Desktop sheet (this line): picture column on COMFORT and ASSIST while a phone row is focused, the live world picture under the phone; call again after each change, remove when the row loses focus or the sheet closes; click, Space or Y peeks with the whole screen as `rect`; Enter / A still flips switches (today the peek is GRAPHICS only). Touch: 交互设计 builds these `Visual` rows' preview in its files.
+- **Sharpness, from this line:** the phone's screen is drawn at the display's native resolution after upscaling, on every preset, RESOLUTION, STP / FSR / bilinear and Low Power. A screen inside the scaled game camera fails XAG 101 below 100 % and may ghost under STP.
+
+### 8.4 Strings (drafts; 叙事设计 signs; nine tables and font re-cut at build)
+
+| Key | Explanation | Second-line notes |
+|---|---|---|
+| PHONE (header) | | |
+| PHONE TEXT SIZE | Makes the words and icons on the phone larger, up to twice the size. Long pages scroll. | STANDARD · · · · DOUBLE |
+| PHONE SIZE | How large the raised phone is on your screen. Words on it keep their own size. | SMALLEST · · · · LARGEST |
+| REDUCE SCREEN EFFECTS | Takes the glare, scanlines and smear off the phone's screen and softens its dot grid. Its low battery warning dims once instead of flickering. | FULL LOOK · PLAIN |
+| RAISE PHONE · TOGGLE · HOLD | Keys: TOGGLE: {0} raises the phone, {0} again lowers it. HOLD: it stays up only while you hold {0}. Touch: TOGGLE: tap the phone button to raise it, tap again to lower it. HOLD: it is up only while you hold the button. | PRESS UP · DOWN / WHILE HELD |
+| PHONE MAP ARROW | Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default. | · YOUR FACING |
+| REDUCE FLASHING (new text) | Lamp strobes become soft dips, dead tubes stop blinking and the phone's warning dims. It reduces flashing; some bright changes remain. | unchanged |
+
+### 8.5 Build order and checks
+
+1. On 系统设计's word (the code is in main): `FrontRoomsSettings` (values and the push), `FrontRoomsSettingsMenu` rows (PHONE SIZE greyed as above), the desktop sheet's picture and peek, `com.unity.modules.accessibility` in the manifest, strings, `DISPLAY_SETTINGS.md`; gate macOS + iOS; land.
+2. Needed from others: 交互设计: its touch preview of these rows; §8.6's options. 叙事设计: strings.
+3. Combined test: five rows on desktop, iPhone, iPad, Duo outer and inner in ten languages; values survive a restart; nothing clipped at 200 %; either reduce switch gives the steady dim; HOLD release is instant and a docked press grabs in both modes; the preview drains nothing and makes no noise; phone text stays sharp at LOW, under STP and in Low Power.
+
+### 8.6 The footprint on touch screens (checked 2026-12-03 against main, for 游戏视觉)
+
+From the code, not a device: `FrontRoomsPhoneView.Measure` / `BodyBox` / `TouchesPhone`, `FrontRoomsPhoneBody.Pose`, `FrontRoomsTouchLayout`. Sheet: `images/phone_size_iphone.png`; scripts in `~/FrontRoomsInteractionWork/settings/phone_footprint/`. Duo: 460 ppi assumed. The touch box is where a finger counts as the phone (a control's own hit still wins); a negative gap means the control lies under it.
+
+At 100 % text and CONTROLS SIZE 100 %, **every PHONE SIZE step draws the same phone** on every iPhone and the iPad 11": the 19 columns already put it at the safe height.
+
+| Screen | phone screen, pt | touch box, % of width | 3D body drawn, % | stick rest | PHONE button | BACK |
+|---|---|---|---|---|---|---|
+| iPhone 16 / 17 Pro | 349 × 322 | 22–78 | 63 | −16 | −42 | +16 |
+| iPhone 17 Pro Max | 349 × 359 | 24–76 | 57 | +17 | −9 | +49 |
+| iPhone 16e | 349 × 310 | 21–79 | 65 | −14 | −40 | +18 |
+| iPhone 13 mini | 361 × 296 | 20–80 | 70 | −36 | −62 | −4 |
+| iPhone SE (3rd) | 372 × 310 | 12–88 | 88 | −66 | −93 | −35 |
+| Duo outer | 349 × 371 | 19–94 | 81 | −105 | −131 | −73 |
+| Duo inner | 349 × 465 | 21–79 | 58 | +54 | +27 | +85 |
+| iPad 11" | 302 × 404 | 30–70 | 40 | +156 | +120 | +201 |
+| iPad mini | 372 × 495 | 24–76 | 52 | +79 | +42 | +123 |
+
+- Larger text on an iPhone 16 Pro: touch box 17–83 % at 125 %, 12–88 % at 150 %, 4–96 % at 200 % (39 pt a side). On an SE from 150 % it covers the whole width: with the phone up no touch can start the stick or the look (pause, PHONE and BACK still answer). CONTROLS SIZE 140 % moves the controls inward: stick −64, PHONE −101, BACK −20 on the 16 Pro at 100 % text.
+- The rect on an iPhone is wider than the panel's 3 : 4 by more than the body's 12 % stretch, so the 3D body grows whole: its shell reaches about 31 pt a side past the touch box (16 Pro), the panel passes the screen's top and bottom, and the antenna is above the screen.
+- 游戏视觉's thumb-zone rule (the outer 35 % each side free) cannot be met at XAG 101 text on an iPhone: a 3 : 4 phone inside it holds about 8 columns. The real controls are the better test.
+- Options sent to 交互设计 (its files): **A**, on touch let `TouchesPhone` take the screen plus 8 pt (16 Pro: 29–71 %, stick +45, PHONE +19, BACK +77; the SE and the Duo outer still cover some controls); **C**, with A, on touch keep the screen at most 45 % wide and wrap at fewer columns (200 % on the 16 Pro: 27–73 %, stick +22, PHONE −4, 10 columns instead of 18). Fewer columns alone (15 or 12) narrow it to 26–74 % or 28–72 % but give PHONE SIZE almost nothing.
 

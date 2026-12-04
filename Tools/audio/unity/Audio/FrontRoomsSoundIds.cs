@@ -116,6 +116,17 @@ namespace FrontRooms.Audio
         // Music
         public const string MusicTitle = "event:/Music/Title";
 
+        // The in-game phone (FrontRoomsPhoneSound, from 交互设计's FrontRoomsPhone events; research/phone_sound/10_research.md)
+        public const string PhoneRaise = "event:/Phone/Raise";
+        public const string PhoneLower = "event:/Phone/Lower";
+        public const string PhoneKey = "event:/Phone/Key";                   // a screen change: a rubber-dome key, never a beep
+        public const string PhoneReadOpen = "event:/Phone/ReadOpen";
+        public const string PhoneReadClose = "event:/Phone/ReadClose";
+        public const string PhoneLowBattery = "event:/Phone/LowBattery";     // the phone's only tone; the Relay hears it at 6 m
+        public const string PhoneDock = "event:/Phone/Dock";                 // at the outlet; the Relay hears the seat at 3 m
+        public const string PhoneChargerHum = "event:/Phone/ChargerHum";     // while docked; the Relay hears it at 3 m
+        public const string PhoneUnplug = "event:/Phone/Unplug";
+
         // Buses
         public const string BusMaster = "bus:/";
         public const string BusAmbience = "bus:/AMB";
@@ -127,6 +138,7 @@ namespace FrontRooms.Audio
         public const string BusMechanism = "bus:/SFX/Mechanism";
         public const string BusRelay = "bus:/SFX/Relay";
         public const string BusScreen = "bus:/SFX/Screen";
+        public const string BusPhone = "bus:/SFX/Phone";     // the handset in the hand: live through the reading pause
 
         public static class Param
         {

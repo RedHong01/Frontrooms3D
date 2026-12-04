@@ -252,6 +252,61 @@ namespace FrontRooms.Map
             return false;
         }
 
+        // ---------- The reception gate (Red 2026-11-22; research/tutorial/10_proposal.md 3a, RG1) ----------
+
+        /// <summary>True while floor 1's E1 and E2 are map doors (SetReceptionDoors), not the template's arches.</summary>
+        public bool ReceptionDoors { get; private set; }
+
+        /// <summary>
+        /// The reception gate (RG1): floor 1's E1 and E2 become map doors (true) or stay the template's arches (false, the carve as
+        /// planned). Only the two edges' forced kind changes: their authored spans stay (TryArch still answers for them, so the
+        /// station set's keep-clear rects inside them and the station trim's spans are today's), the planner's hash and counts do
+        /// not move, and a floor station (BS1) is never asked. The caller drops and rebuilds the chunks holding the two edges
+        /// (FrontRoomsMapWorld.SetReception). False with no forced E1 or E2 (nothing changed).
+        /// </summary>
+        public bool SetReceptionDoors(bool doors)
+        {
+            var l = Layout;
+            if (l.floorStation || !TryForced(l.e1In, l.e1Out, out _) || !TryForced(l.e2In, l.e2Out, out _)) return false;
+            var kind = doors ? EdgeKind.Door : EdgeKind.Arch;
+            Force(l.e1In, l.e1Out, kind);
+            Force(l.e2In, l.e2Out, kind);
+            ReceptionDoors = doors;
+            return true;
+        }
+
+        // One forced edge's kind, in the edge list, both chunks' writes and the border override (as Common wrote them).
+        void Force(GridCoord a, GridCoord b, EdgeKind kind)
+        {
+            if (b.x < a.x || b.y < a.y) { var t = a; a = b; b = t; }
+            var id = MapGrid.EdgeId(a, b);
+            if (!edgeIndex.TryGetValue(id, out var i)) return;
+            var e = edges[i];
+            e.kind = kind;
+            edges[i] = e;
+            var east = b.x > a.x;
+            var chunkA = MapGrid.ChunkOf(a);
+            var oa = MapGrid.ChunkOrigin(chunkA);
+            SetWrite(chunkA, (byte)(east ? 0 : 1), MapGrid.LocalIndex(a.x - oa.x, a.y - oa.y), kind);
+            var chunkB = MapGrid.ChunkOf(b);
+            if (chunkB == chunkA) return;
+            var ob = MapGrid.ChunkOrigin(chunkB);
+            SetWrite(chunkB, (byte)(east ? 2 : 3), east ? b.y - ob.y : b.x - ob.x, kind);
+            borderOverride[id] = kind;
+        }
+
+        void SetWrite(GridCoord chunk, byte array, int index, EdgeKind kind)
+        {
+            if (!writes.TryGetValue(chunk, out var list)) return;
+            for (var k = 0; k < list.Count; k++)
+            {
+                if (list[k].array != array || list[k].index != index) continue;
+                var w = list[k];
+                w.kind = kind;
+                list[k] = w;
+            }
+        }
+
         // ---------- Apply (FrontRoomsMapCache.Get, last) ----------
 
         /// <summary>

@@ -35,6 +35,10 @@ public static class FrontRoomsInput
         /// <summary>SLOW held (Red, 2026-10-30): the slow walk the Relay never hears. Shift on a keyboard; a pad's small stick
         /// tilt and the phone's ring are the slow gait on their own side.</summary>
         public readonly bool SlowHeld;
+        /// <summary>PHONE pressed this frame (交互设计, 2026-12-03, A72): Tab, a pad's RB (R1) or View, the touch PHONE button.</summary>
+        public readonly bool PhoneDown;
+        /// <summary>PHONE held (HOLD TO RAISE in the settings).</summary>
+        public readonly bool PhoneHeld;
 
         public FrameSnapshot(
             Vector2 move,
@@ -50,7 +54,9 @@ public static class FrontRoomsInput
             float zoom = 0f,
             bool zoomToggleDown = false,
             bool textToggleDown = false,
-            bool slowHeld = false)
+            bool slowHeld = false,
+            bool phoneDown = false,
+            bool phoneHeld = false)
         {
             Move = Vector2.ClampMagnitude(move, 1f);
             Look = look;
@@ -66,6 +72,8 @@ public static class FrontRoomsInput
             ZoomToggleDown = zoomToggleDown;
             TextToggleDown = textToggleDown;
             SlowHeld = slowHeld;
+            PhoneDown = phoneDown;
+            PhoneHeld = phoneHeld;
         }
 
         public static FrameSnapshot Empty => new FrameSnapshot(Vector2.zero, Vector2.zero);
@@ -88,6 +96,13 @@ public static class FrontRoomsInput
     static InputAction zoomToggleAction;
     static InputAction lookStickAction;
     static InputAction textToggleAction;
+    static InputAction phoneAction;
+
+    /// <summary>The player phone's fixed controls (交互设计, 2026-12-03): Tab on a keyboard, RB (R1) on a pad and View (Select) as
+    /// its second button; LockedOwner names them PHONE, so no key-map target can move onto them.</summary>
+    public const string PhoneKeyPath = "<Keyboard>/tab";
+    public const string PhonePadPath = "<Gamepad>/rightShoulder";
+    public const string PhonePadSecondPath = "<Gamepad>/select";
 
     /// <summary>The right stick at full tilt, degrees a second (yaw, pitch); a squared response keeps small tilts fine.</summary>
     public static readonly Vector2 StickLookRate = new Vector2(160f, 110f);
@@ -155,8 +170,44 @@ public static class FrontRoomsInput
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void InitializeOnLoad() => EnsureInitialized();
 
-    /// <summary>Read the physical, virtual, or Editor-injected frame state.</summary>
+    /// <summary>Read the physical, virtual, or Editor-injected frame state, as the world gets it: while the player phone is up
+    /// (FrontRoomsPhone.LocksWorld) the hands are on the phone, so the world gets a slow walk with no use, run or close-up
+    /// controls (A72), no walk while reading (A67), and no look while the phone's pointer or reader has the mouse.</summary>
     public static FrameSnapshot ReadFrame()
+    {
+        var raw = RawFrame();
+        // Only while the run is live for the phone: a close-up or a pause entered with the phone up keeps its own exits
+        // (USE, BACK), which the lock would otherwise swallow (review 12-03).
+        return FrontRoomsPhone.LocksWorld && FrontRoomsPhone.Live ? PhoneLocked(raw) : raw;
+    }
+
+    // Pause, the menus' keys and the phone's own input pass; the world's hands do not.
+    static FrameSnapshot PhoneLocked(FrameSnapshot raw)
+    {
+        var reading = FrontRoomsPhone.ReaderOpen;
+        var pointer = FrontRoomsPhone.PointerActive;
+        return new FrameSnapshot(
+            reading ? Vector2.zero : raw.Move,
+            reading || pointer ? Vector2.zero : raw.Look,
+            sprintHeld: false,
+            useDown: false,
+            useHeld: false,
+            pauseDown: raw.PauseDown,
+            startDown: raw.StartDown,
+            settingsDown: raw.SettingsDown,
+            restartDown: raw.RestartDown,
+            shotBackDown: false,
+            zoom: 0f,
+            zoomToggleDown: false,
+            textToggleDown: false,
+            slowHeld: true,
+            phoneDown: raw.PhoneDown,
+            phoneHeld: raw.PhoneHeld);
+    }
+
+    /// <summary>This frame's input before the phone's world lock (the phone reads this one): physical, virtual or injected,
+    /// read once per Unity frame.</summary>
+    public static FrameSnapshot RawFrame()
     {
         EnsureInitialized();
 
@@ -265,6 +316,7 @@ public static class FrontRoomsInput
         moveAction = lookAction = sprintAction = slowAction = useAction = null;
         pauseAction = startAction = settingsAction = restartAction = null;
         shotBackAction = zoomAction = zoomToggleAction = null;
+        phoneAction = null;
         scrollArmed = true;
         lastScrollTime = -1f;
         useKeyName = null;
@@ -372,6 +424,15 @@ public static class FrontRoomsInput
         zoomToggleAction.AddBinding("<Mouse>/rightButton");
 
         AddGamepadBindings();
+
+        // The player phone (交互设计, 2026-12-03, A72): one input raises and lowers it, on every device. Added after the pad
+        // bindings, as its own action, so no existing binding index moves.
+        phoneAction = gameplay.AddAction("Phone", InputActionType.Button);
+        phoneAction.expectedControlType = "Button";
+        phoneAction.AddBinding(PhoneKeyPath);
+        phoneAction.AddBinding(PhonePadPath);
+        phoneAction.AddBinding(PhonePadSecondPath);
+
         gameplay.Enable();
         initialized = true;
         // After initialized: applying a saved key goes through ActionOf, which would build the map again.
@@ -589,6 +650,8 @@ public static class FrontRoomsInput
             case "<gamepad>/rightstick": return "LOOK";
             case "<gamepad>/dpad": case "<gamepad>/dpad/up": case "<gamepad>/dpad/down": return "ZOOM STEP";
             case "<gamepad>/leftstickpress": return "SPRINT";
+            // The player phone (2026-12-03): Tab, and a pad's RB (R1) and View (Select), raise and lower it.
+            case "<keyboard>/tab": case "<gamepad>/rightshoulder": case "<gamepad>/select": return "PHONE";
         }
         return null;
     }
@@ -1405,6 +1468,8 @@ public static class FrontRoomsInput
             // A close-up's left click is a tap on it: the second tap (Red 2026-10-30), read only in a close-up.
             zoomToggleAction.WasPressedThisFrame() || (!FrontRoomsHandheld.Active && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame),
             textToggleAction.WasPressedThisFrame(),
-            slowAction.IsPressed());
+            slowAction.IsPressed(),
+            phoneAction.WasPressedThisFrame(),
+            phoneAction.IsPressed());
     }
 }

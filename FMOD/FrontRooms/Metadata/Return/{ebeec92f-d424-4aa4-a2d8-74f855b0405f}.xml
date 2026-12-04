@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="MixerReturn" id="{ebeec92f-d424-4aa4-a2d8-74f855b0405f}">
+		<property name="name">
+			<value>Room Reverb</value>
+		</property>
+		<relationship name="effectChain">
+			<destination>{9fc9da34-6821-4a4d-afcb-03d61373173c}</destination>
+		</relationship>
+		<relationship name="panner">
+			<destination>{f2e09db4-c162-4344-aa82-601080e52d36}</destination>
+		</relationship>
+		<relationship name="output">
+			<destination>{13ea28f2-9128-40de-821a-caea961381f5}</destination>
+		</relationship>
+	</object>
+	<object class="MixerBusEffectChain" id="{9fc9da34-6821-4a4d-afcb-03d61373173c}">
+		<relationship name="effects">
+			<destination>{5fa020bd-0317-4fcf-b590-cee3e8623e69}</destination>
+			<destination>{517c8089-cf5d-4f08-878d-93861728aaba}</destination>
+		</relationship>
+	</object>
+	<object class="MixerBusPanner" id="{f2e09db4-c162-4344-aa82-601080e52d36}" />
+	<object class="MixerBusFader" id="{5fa020bd-0317-4fcf-b590-cee3e8623e69}" />
+	<object class="SFXReverbEffect" id="{517c8089-cf5d-4f08-878d-93861728aaba}">
+		<property name="earlyDelay">
+			<value>1</value>
+		</property>
+		<property name="lateDelay">
+			<value>7</value>
+		</property>
+		<property name="dryLevel">
+			<value>-80</value>
+		</property>
+		<relationship name="automators">
+			<destination>{faed6bfb-5821-4ce3-90cc-1891c753c618}</destination>
+			<destination>{bf54dc4b-1a5a-4090-9475-b4589fdc8317}</destination>
+		</relationship>
+	</object>
+	<object class="Automator" id="{faed6bfb-5821-4ce3-90cc-1891c753c618}">
+		<property name="nameOfPropertyBeingAutomated">
+			<value>decayTime</value>
+		</property>
+		<relationship name="automationCurves">
+			<destination>{76ed9dd5-9b61-48f4-85ac-c9a7b3073769}</destination>
+		</relationship>
+	</object>
+	<object class="Automator" id="{bf54dc4b-1a5a-4090-9475-b4589fdc8317}">
+		<property name="nameOfPropertyBeingAutomated">
+			<value>wetLevel</value>
+		</property>
+		<relationship name="automationCurves">
+			<destination>{77e86b24-99c4-4b50-a352-9143cb8a9879}</destination>
+		</relationship>
+	</object>
+	<object class="AutomationCurve" id="{76ed9dd5-9b61-48f4-85ac-c9a7b3073769}">
+		<relationship name="parameter">
+			<destination>{375b09be-3e11-4c4c-be8f-1a3b37d392f7}</destination>
+		</relationship>
+		<relationship name="automationPoints">
+			<destination>{f4288f4c-3592-4365-b3ce-eb0e5331d50f}</destination>
+			<destination>{f622e28f-4856-4229-b14e-8e5ec37fab1d}</destination>
+			<destination>{b7a6588e-0902-42f5-b98d-50e5185d7e25}</destination>
+			<destination>{8f4526e9-e5fb-428e-80b9-72e321b80ed1}</destination>
+			<destination>{e73cf2f7-f4d7-467b-bc64-54084d839606}</destination>
+			<destination>{cde8ef48-e58c-43cf-a1bf-9360e1651a91}</destination>
+		</relationship>
+	</object>
+	<object class="AutomationCurve" id="{77e86b24-99c4-4b50-a352-9143cb8a9879}">
+		<relationship name="parameter">
+			<destination>{375b09be-3e11-4c4c-be8f-1a3b37d392f7}</destination>
+		</relationship>
+		<relationship name="automationPoints">
+			<destination>{cc9fcf8a-9510-4aab-8431-a60c458a5be1}</destination>
+			<destination>{d74d5e40-3d2d-46f2-a752-1a6763493695}</destination>
+			<destination>{a0625b5b-e6e1-4ef6-acf1-2e05cc795e95}</destination>
+			<destination>{173abe17-730f-47b2-8793-0e17d7a37517}</destination>
+			<destination>{2d43bc43-c4ef-47ee-b64b-5a2946dc878d}</destination>
+			<destination>{06dea6de-7e0b-4189-8b5c-83c0c147f423}</destination>
+		</relationship>
+	</object>
+	<object class="AutomationPoint" id="{f4288f4c-3592-4365-b3ce-eb0e5331d50f}">
+		<property name="position">
+			<value>0</value>
+		</property>
+		<property name="value">
+			<value>430</value>
+		</property>
+	</object>
+	<object class="AutomationPoint" id="{f622e28f-4856-4229-b14e-8e5ec37fab1d}">
+		<property name="position">
+			<value>1</value>
+		</property>
+		<property name="value">
+			<value>500</value>
+		</property>
+	</object>
+	<object class="AutomationPoint" id="{b7a6588e-0902-42f5-b98d-50e5185d7e25}">
+		<property name="position">
+			<value>2</value>
+		</property>
+		<property name="value">
+			<value>1400</value>
+		</property>
+	</object>
+	<object class="AutomationPoint" id="{8f4526e9-e5fb-428e-80b9-72e321b80ed1}">
+		<property name="position">
+			<value>3</value>
+		</property>
+		<property name="value">
+			<value>380</value>
+		</property>
+	</object>
+	<object class="AutomationPoint" id="{e73cf2f7-f4d7-467b-bc64-54084d839606}">
+		<property name="position">
+			<value>4</value>
+		</property>
+		<property name="value">
+			<value>1700</value>
+		</property>
+	</object>
+	<object class="AutomationPoint" id="{cde8ef48-e58c-43cf-a1bf-9360e1651a91}">
+		<property name="position">
+			<value>5</value>
+		</property>
+		<property name="value">
+			<value>1000</value>
+		</property>
+	</object>
+	<object class="AutomationPoint" id="{cc9fcf8a-9510-4aab-8431-a60c458a5be1}">
+		<property name="position">
+			<value>0</value>
+		</property>
+		<property name="value">
+			<value>-12</value>
+		</property>
+	</object>
+	<object class="AutomationPoint" id="{d74d5e40-3d2d-46f2-a752-1a6763493695}">
+		<property name="position">
+			<value>1</value>
+		</property>
+		<property name="value">
+			<value>-10</value>
+		</property>
+	</object>
+	<object class="AutomationPoint" id="{a0625b5b-e6e1-4ef6-acf1-2e05cc795e95}">
+		<property name="position">
+			<value>2</value>
+		</property>
+		<property name="value">
+			<value>-6</value>
+		</property>
+	</object>
+	<object class="AutomationPoint" id="{173abe17-730f-47b2-8793-0e17d7a37517}">
+		<property name="position">
+			<value>3</value>
+		</property>
+		<property name="value">
+			<value>-15</value>
+		</property>
+	</object>
+	<object class="AutomationPoint" id="{2d43bc43-c4ef-47ee-b64b-5a2946dc878d}">
+		<property name="position">
+			<value>4</value>
+		</property>
+		<property name="value">
+			<value>-3</value>
+		</property>
+	</object>
+	<object class="AutomationPoint" id="{06dea6de-7e0b-4189-8b5c-83c0c147f423}">
+		<property name="position">
+			<value>5</value>
+		</property>
+		<property name="value">
+			<value>-6</value>
+		</property>
+	</object>
+</objects>

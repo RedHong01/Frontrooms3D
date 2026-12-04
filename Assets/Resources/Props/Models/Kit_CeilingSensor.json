@@ -1,0 +1,61 @@
+{
+ "name": "Kit_CeilingSensor",
+ "supports": [],
+ "colliders": [],
+ "anchors": [
+  {
+   "name": "base",
+   "pos": [
+    -0.0,
+    0.0,
+    -0.0
+   ]
+  }
+ ],
+ "tags": [
+  "ceiling",
+  "phone_sensor"
+ ],
+ "noCollider": true,
+ "lodDistances": [
+  3.0,
+  8.0,
+  25.0
+ ],
+ "budget": [
+  1200,
+  300,
+  60
+ ],
+ "boundsMin": [
+  -0.05999999865889549,
+  -0.03450000286102295,
+  -0.035999998450279236
+ ],
+ "boundsMax": [
+  0.05999999865889549,
+  0.0,
+  0.035999998450279236
+ ],
+ "triangles": 956,
+ "slots": [
+  "Prop_PlasticPutty",
+  "Prop_GlassCRT",
+  "Prop_LEDGreen",
+  "Prop_Rubber"
+ ],
+ "trianglesLod1": 256,
+ "trianglesLod2": 72,
+ "frontAxis": "+Z",
+ "footprintCentre": [
+  -0.0,
+  -0.0
+ ],
+ "footprintSize": [
+  0.11999999731779099,
+  0.07199999690055847
+ ],
+ "placement": "Ceiling",
+ "service": 0.0,
+ "minCeiling": 0.05
+}

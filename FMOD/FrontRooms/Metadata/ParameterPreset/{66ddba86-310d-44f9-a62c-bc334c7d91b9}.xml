@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{66ddba86-310d-44f9-a62c-bc334c7d91b9}">
+		<property name="name">
+			<value>Proximity</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{5ba5d6c9-3f2f-4597-99ac-8429c93f3c1c}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{5ba5d6c9-3f2f-4597-99ac-8429c93f3c1c}" />
+</objects>

@@ -92,6 +92,23 @@ public sealed class FrontRoomsLostSheetDirector
     // ---------- read-outs (logs, tools, tests) ----------
 
     public Sheet Live => live;
+
+    /// <summary>
+    /// The sheet (the live one or a snapshot) whose hung object holds <paramref name="o"/>, or null: the player phone stores
+    /// what a read sheet shows (FrontRooms3DGame.Phone.cs, research/outlets/10_spec.md sec. 10).
+    /// </summary>
+    public Sheet SheetOf(GameObject o)
+    {
+        if (o == null) return null;
+        var t = o.transform;
+        if (live != null && live.root != null && t.IsChildOf(live.root.transform)) return live;
+        for (var i = 0; i < snapshots.Count; i++)
+        {
+            var s = snapshots[i];
+            if (s != null && s.root != null && t.IsChildOf(s.root.transform)) return s;
+        }
+        return null;
+    }
     public int SnapshotCount => snapshots.Count;
     public int Hung { get; private set; }
     public int Moved { get; private set; }

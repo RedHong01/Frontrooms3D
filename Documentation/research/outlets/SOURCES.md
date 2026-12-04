@@ -70,3 +70,9 @@ Ledger for `01_period_research.md` and the images in `images/`. Accessed 2026-10
 | S37 | Leviton 688 clock hanger receptacle | https://leviton.com/content/leviton/us/en/products.688-w.html | [search] | clock outlet |
 | S38 | NEC 517 emergency receptacle colour | https://forums.mikeholt.com/threads/receptacle-color-for-emergency-systems.96181/ | [search] | red convention |
 | S39 | Wikimedia Commons file metadata (API) for the media candidates | https://commons.wikimedia.org/w/api.php (imageinfo queries) | [read] metadata only | `media_candidates.md` |
+| S40 | Johns Hopkins facilities design standard, Section 26 05 70 Wiring Devices (2024) | https://jhfre.jhu.edu/wp-content/uploads/2024/12/SECTION-260570-Wiring-Devices.pdf | [search] 2026-12-03 | receptacles at stair landings (10_spec §10.1) |
+| S41 | Duke University facilities, 26 27 26 Wiring Devices | https://facilities.duke.edu/sites/default/files/26%2027%2026_Wiring%20Devices.pdf | [search] 2026-12-03 | receptacles at stair landings (§10.1) |
+| S42 | Mike Holt forum, "Receptacle outlets at stair landings" | https://forums.mikeholt.com/threads/receptacle-outlets-at-stair-landings.25280 | [search] 2026-12-03 | the NEC does not require one (§10.1) |
+| S43 | Mike Holt forum, "Receptacles in stairwells" | https://forums.mikeholt.com/goto/post?id=1710777 | [search] 2026-12-03 | as S42 (§10.1) |
+| S44 | EC&M, "Don't get me started on unit equipment" | https://www.ecmweb.com/cee-news-archive/dont-get-me-started-unit-equipment | [search] 2026-12-03 | battery unit equipment: cord to a receptacle on the lighting branch circuit within 3 ft (§10.1) |
+| S45 | Mike Holt forum, "Emergency lights" | https://forums.mikeholt.com/threads/emergency-lights.7819 | [search] 2026-12-03 | as S44 (§10.1) |

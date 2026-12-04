@@ -411,7 +411,8 @@ public sealed partial class FrontRooms3DGame
         public float firstStage1 = -1f, firstStage2 = -1f, firstChase = -1f, warnLead = -1f;
         public string firstChaseEnd = "";
         // The onboarding gate (A40, Red 2026-10-30) as the game counted it at the send: its explored cells on this floor
-        // (floorExplored) and its clock (StationFallbackClock: seconds of play since the start door shut); whether this
+        // (floorExplored) and its clock (StationFallbackClock: seconds of play since the reception's unlock on floor 1 with
+        // the reception doors, RG8 2026-11-22, else since the start door shut); whether this
         // appearance came by the run's first send (the hunter's OnFirstSend), and that send's placement (LastFirstSend):
         // rung, walking cells, straight metres, unseen, anchored on the FLOW target.
         public int explored = -1;
@@ -419,6 +420,26 @@ public sealed partial class FrontRooms3DGame
         public bool byFirstSend, unseen, flow;
         public int rung = -1, placedCells = -1;
         public float placedStraight = -1f;
+    }
+
+    [Serializable]
+    sealed class BaselineReception
+    {
+        // Floor 1's reception gate (Red 2026-11-22; FrontRooms3DGame.Reception.cs): whether its doors stood this run, the read
+        // gate (off under -readGateOff, which relay_baseline_run.sh passes: the door key takes at once and nothing is counted)
+        // and what counts as the read (readMode CloseUp or Look; readBy as the game logged it; the seconds counted). Every bot
+        // walks the gate itself (AutoReceptionTick: the door key, the read, E1's door): walkStartedAt and walkDoneAt in play
+        // seconds (-1 never), walkSeconds its length. keyTakenAt and unlockedAt: play seconds at the door key's take and at the
+        // doors' unlock (-1 never); unlockElapsed is the game's ReceptionUnlockAt (seconds after Space), the onboarding clock's
+        // anchor since RG8. releaseAfterUnlock: the first release in seconds after the unlock (-1 without either). fails: the
+        // walk's FAIL rows (a step it failed was forced as a tool would, so the run went on); rows: its station rows, at most 12.
+        public bool on, readGate;
+        public string readMode = "", readBy = "";
+        public float closeUpSeconds, lookSeconds;
+        public float walkStartedAt = -1f, walkDoneAt = -1f, walkSeconds;
+        public float keyTakenAt = -1f, unlockedAt = -1f, unlockElapsed = -1f, releaseAfterUnlock = -1f;
+        public int fails;
+        public List<string> rows = new List<string>();
     }
 
     [Serializable]
@@ -576,6 +597,7 @@ public sealed partial class FrontRooms3DGame
         public BaselineFollower follower = new BaselineFollower();
         public BaselineGait gait = new BaselineGait();
         public BaselineFirstSend firstSend = new BaselineFirstSend();
+        public BaselineReception reception = new BaselineReception();
         public BaselineDirector director = new BaselineDirector();
         public int walkAwayEpisodes, walkAwayWithDoor;
         public BaselinePerf perf = new BaselinePerf();
@@ -717,9 +739,44 @@ public sealed partial class FrontRooms3DGame
         }
     }
 
-    /// <summary>Each frame (the game's autopilot calls it). Frame times are no longer kept; see autoBaseWall.</summary>
+    /// <summary>Each frame (the game's autopilot calls it): the play seconds of floor 1's door key take and of the reception's
+    /// unlock (BaselineReception). Frame times are no longer kept; see autoBaseWall.</summary>
     void AutoBaseFrame()
     {
+        if (map == null || floor != 1) return;
+        if (autoBaseDoorKeyAt < 0f && map.DoorKeyTaken) autoBaseDoorKeyAt = autoPlayClock;
+        if (autoBaseUnlockAt < 0f && map.ReceptionUnlocked) autoBaseUnlockAt = autoPlayClock;
+    }
+
+    // Floor 1's reception (BaselineReception): play seconds at the door key's take and at the doors' unlock, -1 before.
+    float autoBaseDoorKeyAt = -1f, autoBaseUnlockAt = -1f;
+
+    /// <summary>Floor 1's reception gate as the run met it (BaselineReception).</summary>
+    BaselineReception AutoReceptionReport()
+    {
+        var rec = new BaselineReception
+        {
+            on = receptionOn && map != null && map.ReceptionDoorsOn,
+            readGate = map != null && map.ReceptionReadGate,
+            readMode = receptionMode.ToString(),
+            readBy = receptionReadBy ?? "",
+            closeUpSeconds = receptionCloseUp,
+            lookSeconds = receptionLook,
+            walkStartedAt = autoReceptionStartedAt,
+            walkDoneAt = autoReceptionDoneAt,
+            walkSeconds = AutoReceptionSeconds,
+            keyTakenAt = autoBaseDoorKeyAt,
+            unlockedAt = autoBaseUnlockAt,
+            unlockElapsed = receptionUnlockAt,
+        };
+        if (autoBaseUnlockAt >= 0f && autoBaseReleaseAt >= 0f) rec.releaseAfterUnlock = autoBaseReleaseAt - autoBaseUnlockAt;
+        foreach (var row in autoStationChecks)
+        {
+            if (row.IndexOf("reception: ", StringComparison.Ordinal) < 0) continue;
+            if (row.StartsWith("FAIL", StringComparison.Ordinal)) rec.fails++;
+            if (rec.rows.Count < 12) rec.rows.Add(row);
+        }
+        return rec;
     }
 
     /// <summary>The start hold (see AutoStartHoldSeconds): true from the frame the bot may walk out of the stream rooms.</summary>
@@ -2722,6 +2779,7 @@ public sealed partial class FrontRooms3DGame
             if (first.firstStage1 >= 0f) first.warnLead = first.firstChase - first.firstStage1;
         }
         r.firstSend = first;
+        r.reception = AutoReceptionReport();
 #if FRONTROOMS_RELAY_V2
         r.director = AutoV2Report();
 #endif
@@ -2911,6 +2969,16 @@ public sealed partial class FrontRooms3DGame
         for (var i = 0; i < n; i++) if (autoStageTrace[i] == autoHunterStageTrace[i]) same++;
         var agree = n > 0 ? same / (float)n : 1f;
         AutoCheck("stagesAgree", agree >= .95f, (agree * 100f).ToString("0.0", CultureInfo.InvariantCulture) + " % of " + n + " on-map samples (§9.1 sampler vs hunter WarnStage)", true);
+        // Floor 1's reception gate (11-22): every bot walks it itself. The doors must have opened, or the bot never left the
+        // reception and nothing after it was measured; a step its walk failed was forced as a tool would (soft).
+        if (r.reception.on)
+        {
+            AutoCheck("receptionUnlocked", r.reception.unlockedAt >= 0f, r.reception.unlockedAt >= 0f
+                ? "doors unlocked at " + r.reception.unlockedAt.ToString("0.0", CultureInfo.InvariantCulture) + " s of play, the door key taken at "
+                    + r.reception.keyTakenAt.ToString("0.0", CultureInfo.InvariantCulture) + " s"
+                : "the reception's doors never unlocked (walk step " + autoReception + ")");
+            AutoCheck("receptionWalk", r.reception.fails == 0, r.reception.fails + " FAIL rows in the reception's walk", true);
+        }
         if (autoTierLock) AutoCheck("tierLocked", r.tierFinal == autoBotTier, "tier " + autoBotTier + " → " + r.tierFinal + (r.tierFinal != autoBotTier ? " (the RaiseTier guard is missing)" : ""));
         // Sprinting makes noise on every step: a run that sprinted with none counted lost them on the way.
         if (autoBotSprintSeconds > .5f)

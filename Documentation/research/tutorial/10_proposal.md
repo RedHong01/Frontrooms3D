@@ -17,6 +17,8 @@ Written 2026-10-22 by 教程设计.
 - **EXIT:** 4 cells straight north of the room's opening E1 (7–8 cells from the start).
 - **Arrows stay honest:** Red, 2026-10-30, 教程设计 chat: "维持说实话" (C29 stands, after the teacher's note). The playtest measures trust; it does not test a lie.
 
+**2026-11-22: the reception gate (§3a).** Red asked for a forced, unskippable read of the evacuation plan in the first room before play, and for two keys: the reception doors' key on the security desk, the stair key on its hook as before. §3a is the design. **D1 decided:** the close-up open 5 s in all (Red, 11-22 about 15:00 in 总控's chat, relayed by 总控: "特写累计 5 秒"). **D3 decided:** once per launch (Red, 11-22, 教程设计 chat: "每次启动一次"). Asks RG1–RG9 are in `20_requests.md`, "Reception gate".
+
 **Inputs.**
 - Red's request (10-22, after the class): no text pop-ups; Idea A is the TV beacon; Idea B is the evacuation plan as the tutorial; plus a survey of AAA horror tutorials.
 - Research: `01_research.md`, with rules R1–R10 in its §7. Sources: `SOURCES.md`.
@@ -139,6 +141,75 @@ Times are for a first-time player who walks. Owner and status are at the end of 
 - **They never take the key, or stay in the first room.** The hunter is released anyway 150 s (SP) after control returns, or when they enter a third zone, whichever comes first. The game does not wait forever. (Floor 2+: the same fallback if they never find the TV.)
 - **They take the key before trying the EXIT.** That is fine: the EXIT is in view from the doorway, and lesson 2 pays off at the door. The placard already said the stair is locked.
 - **They break glass.** Glass is never on the critical path (C22 placement rule: the EXIT is reachable without glass), and L5 also checks that the station is reachable without glass and without keys.
+
+## 3a. The reception gate: read the plan, then the door key (Red, 2026-11-22)
+
+**Red's request.**
+- Relayed by 关卡设计调研 (account E) on 11-22, a paraphrase, not Red's own words: in the first room (the reception, 接待室) the player must read the evacuation plan, besides taking the key, before play starts; it is forced and never skippable. Then: come close to the placard, open the full reading view, and 5 s of reading opens the door. Then: two keys at the start, one for the reception's door, one for the stair door.
+- In the 教程设计 chat, 11-22: the button "Yes, look gate" (the answer to my look-gate question, asked before the full-view relay arrived), then in Red's words: "用来开这个接待室的门的钥匙是放在security的台子上，然后用来开逃生梯的门的钥匙是像是之前那样放在挂钥匙的位置不变。"
+
+**The room today** (main, read 11-22; `Assets/Levels/Modules/Station_FrontDesk_4x4.asset`, 4 × 4 cells, 12 × 12 m):
+- The start door on the south wall (StationEntrance marker, x 7.5) shuts and locks behind the player once they are 4 m in (`NO REENTRY`).
+- Two archways into Level 0, no doors: north (cell 2, the opening E1; the EXIT stands 4 cells straight north of it) and west (cell 1).
+- The SECURITY counter at z 7.5 faces the start door. Its transaction top (y 1.07) carries the register book (x 9.55) and the tent card (x 10.2).
+- The stair key hangs on the key-switch plate (KeySpot marker, x 10.23, y 1.42), lit by the TV (north wall, x 9.35).
+- The placard hangs on the north wall (Placard marker, x 5.5, centre 1.56 m), left of E1, in the first sightline from the start door.
+- Its close-up is shipped: `E  ·  READ PLAN` (`FrontRoomsInspectCatalog.cs:22`), T shows the text, E or S goes back, touch USE; the game pauses (A07). The use reach is 2.4 m (`FrontRooms3DGame.cs:412`).
+
+**The design.**
+1. **Two keys, two jobs.**
+   - **Door key (new):** on the counter's transaction top beside the register book, on the visitor's side, lit and readable from the start door. It opens the reception's doors. Its tag words are 叙事's (placeholder `LOBBY DOORS`).
+   - **Stair key:** unchanged. It stays on its hook on the key-switch plate, lit by the TV, and opens the EXIT; its take still kills the TV (§4.7). The read gate never touches it.
+2. **The reception's ways out become doors.** Both archways become doors on one lock, and the door key unlocks both at once, so the room keeps its two exits once open (station rule: no pocket).
+   - Each door has a narrow wired-glass vision panel (a 1990 fire door), so the lit EXIT stays in view through E1 and the lock is still met before the key (R5). The panel cannot be broken into a passage.
+   - There is no other way out: the start door stays `NO REENTRY` and the room has no window.
+   - Body doors (1C): USE unlocks with the key, then walking in opens. The first door the player pushes is now in a safe room, which teaches D4's legend at once.
+   - At the unlock the door key stays in the lock and leaves the key panel.
+3. **The read gate sits on the door key, not on the doors.** A padlocked door must open for a player who holds its key: one lock, one key is the placard's own grammar, and a door that refuses its key-holder reads as a broken rule. So:
+   - before the read, aiming at the door key shows `READ THE EVACUATION PLAN` where `E  ·  TAKE KEY` would be. It is a crosshair prompt like every verb (§0), so nothing pops up;
+   - the tent card beside the key states the visitor rule in the world (a Floor 1 variant; words 叙事, print 平面视觉);
+   - the locked doors say where the key is (placeholder `LOCKED  ·  KEY AT SECURITY DESK`).
+4. **What counts as read (D1, decided by Red on 11-22 at about 15:00 in 总控's chat, relayed by 总控: "特写累计 5 秒").** The placard's close-up is open for 5 s in all, in any of its views (the plan, the full view, T's text).
+   - It is counted in real time, because the close-up pauses the game. Visits add up, and there is no countdown on screen.
+   - Once 5 s are in, the key's prompt turns to `E  ·  TAKE KEY`.
+   - The player can tell the read counted without a countdown: a cue that grows from an existing element of the close-up (a proposal for the close-up's owner and 交互设计), never a chime.
+   - **Not chosen as the rule: the look gate** (the button Red clicked first): facing the placard within 2.4 m for 2 s. It is weak, because the placard faces the start door in the first sightline, so walking in can fill the 2 s without reading, and at 2.4 m the four lines are small.
+   - The map worker keeps the look only as a build fallback until the close-up's count (RG4) is wired, so the gate never deadlocks. Once RG4 is in, a look alone must never open the gate (a combined-test line).
+   - My answer of 11-22 that the full view breaks "no pop-ups" was wrong. The full view is the shipped close-up (Red 10-30: square on, one more tap shows the content alone). The player opens it with E, and §0's rule is about text cards that appear by themselves.
+5. **A40 re-anchored.** The onboarding fallback (180 s, `FrontRooms3DGame.cs:1608` `StationFallbackClock`, today from the start door's shut) counts from the reception doors' unlock. No hunter is out while the player is still shut in the reception (Red, 10-30: "最开始的阶段应该是玩家开始熟悉游戏的阶段"). The 150-cell count is unchanged.
+6. **How often (D3, decided by Red on 11-22 in the 教程设计 chat: "每次启动一次"): once per launch.** The first run after the game starts needs the read; later runs in the same launch keep the door key free, while the tent card and the plan stay. For a playtest, quitting and relaunching between testers resets it.
+   - **Not chosen: every run.** Strict, but a returning player would reread after every catch.
+   - **Not chosen: once per device.** Smoothest, but a second playtester on the same Mac would skip it unless the moderator reset it.
+7. **Parity.** The same close-up and prompts on desktop (E), touch (USE) and pad.
+8. **Tools.** The autopilot and the touch playtest driver do the read (close-up 5 s) and the take. Relay baselines and other bots can switch the gate off (`-readGateOff`; a profile flag, Floor 1's first room only).
+9. **Events CSV (PT1).** `read plan` (opened; counted at 5 s), `tried key before read`, `took door key`, `tried reception locked`, `reception unlocked`.
+10. **How the player finds the door key** (for 游戏视觉's two-key design, asked 11-22; workflow wf_8cf0eef1-82f):
+    - **Staging and light only.** No outline, glow, sparkle, beacon or HUD marker: cues are never a radar, and nothing pops up. No camera move either. The player keeps the camera; the only camera moves are close-ups the player opens (`E  ·  READ PLAN`, the key's hand-off close-up).
+    - **Sightline.** The key lies flat on the counter's transaction top (y 1.07) beside the register book, on the visitor's side. The counter faces the start door, so the key is in the first sightline, about 7.5 m away. From there it must read as a key, by silhouette and by contrast with the counter top.
+    - **Light.** The counter top sits in a pool of the room's own light, with no new small lamp (station rule: small lamps stay dark). The stair key keeps its own light, the TV's cold spill (G5).
+    - **Never confused.** The two keys differ in posture (door key flat on the counter, stair key hanging on its hook on the key-switch plate), in fob and tag, and in the colour of the light on them. 游戏视觉 designs the look.
+    - **Prompts.** Crosshair only, from one predicate (`computer_ui/30_crosshair_grammar.md` §1). A lying key shows `E  ·  TAKE KEY` and never the EXAMINE eye (`FrontRoomsInteractableKit.Key.cs:9`, DECISIONS #18).
+      - Before the read: the line `READ THE EVACUATION PLAN`, no eye, and E is swallowed. This adds no new refusal vocabulary; 系统设计 adds the row to the grammar.
+      - After the read: `E  ·  TAKE KEY`.
+      - At the take: the hand-off close-up shows the tag (`FrontRoomsShots/FrontRoomsDoorShot.cs`). The first take of each key in a run gets it, so the stair key keeps its close-up when the door key came first.
+    - **The world says why.** The tent card beside the key gives the visitor rule, and the locked reception doors point at the desk (`LOCKED  ·  KEY AT SECURITY DESK`).
+    - **Order.** Read the plan, take the door key, open the reception doors. The stair key can be taken any time in the room (it is not gated), and the EXIT needs it. The order is not "door key, then read, then door".
+
+**A first-timer's minute** (SP):
+
+| # | What the player does and meets | What it teaches |
+|---|---|---|
+| 1 | Through the start door, which shuts behind. Ahead: the SECURITY counter with a key on it, the TV playing, the plan on the north wall, two shut doors; through E1's panel, the lit EXIT sign | This room is the start; there is a way out, and it is shut |
+| 2 | Tries a door: the locked rattle, the padlock, `LOCKED  ·  KEY AT SECURITY DESK` | Lock before key (R5) |
+| 3 | At the counter, aims at the key: `READ THE EVACUATION PLAN`; the tent card says why | Reading is part of getting in, and the rule is the building's |
+| 4 | At the plan: `E  ·  READ PLAN`, the close-up, the four lines and the floor number; after 5 s the read has counted | L1, L2, L4–L6 (§5.2), now surely read |
+| 5 | Takes the door key: the hand-off close-up shows its tag | Keys open named doors |
+| 6 | Unlocks a door (`E  ·  UNLOCK`) and walks into it: it opens | The door lesson (D4) in a safe room |
+| 7 | Leaves; the A40 clock starts. The stair key is on its hook if not taken yet | §3 rows 3–12, unchanged |
+
+**Owners** (asks RG1–RG9 in `20_requests.md`, "Reception gate"): 关卡设计 (the doors, the door key's spot, the gate, A40's anchor, the flag, the events), the close-up's owner (`Scripts/Rendering/Inspect`, 游戏视觉 by rule 3) with 交互设计 (open time, the read cue), 交互设计 (the touch driver), 游戏视觉 (the key, the doors and panels, the two-key panel in `FrontRoomsKeyHud.cs`), 叙事设计 (strings), 平面视觉 (the tent card), 系统设计 (record), 关卡设计调研 (baselines).
+
+**The phone (2026-12-03).** The player's phone stores floor 1's plan at this read, and the close-up then offers the phone's input: `40_phone_teaching.md` beat 1 (PH2, PH3). The rest of the phone's teaching (warning, charger, first dock) falls on B1: same file, §3–§4.
 
 ---
 

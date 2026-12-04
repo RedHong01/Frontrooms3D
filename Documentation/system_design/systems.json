@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated": "2026-11-04b",
+ "updated": "2026-12-03a",
  "owner_data": "系统设计 (system design)",
  "owner_visuals": "平面视觉 · 信息设计 (information design)",
  "groups": [
@@ -116,7 +116,8 @@
    "summary": "Sprints, barges and slams add up and call it; walking is almost free.",
    "owner": "Level design",
    "needs": [
-    "D2"
+    "D2",
+    "N8"
    ],
    "closed_note": "Decided: yes (10-21)",
    "open_decisions": []
@@ -861,6 +862,73 @@
    ],
    "closed_note": "Decided: E1; first send at 22–30 m (10-22)",
    "open_decisions": []
+  },
+  {
+   "id": "N8",
+   "group": 7,
+   "name": "Pocket phone",
+   "status": "DESIGN",
+   "status_class": "not_built",
+   "summary": "A carried retro-futurist handheld: raised any time, slow walk while up, drains only while raised, dead at zero until docked; never senses the Relay.",
+   "owner": "Interaction, Game visuals, Graphic",
+   "needs": [
+    "P1",
+    "I2"
+   ],
+   "closed_note": "Decided 2026-12-03 (Red: \"全部按推荐\"): A64, A65, A67, A69, A70, A72, A73; spec system_design/player_phone.md",
+   "open_decisions": [
+    "A74"
+   ]
+  },
+  {
+   "id": "N9",
+   "group": 7,
+   "name": "Phone map",
+   "status": "DESIGN",
+   "status_class": "not_built",
+   "summary": "Plans read at evacuation plans plus rooms walked; the current room lit at room level, a walked trail, player stamps; nothing unseen, never the Relay.",
+   "owner": "Level design, Graphic",
+   "needs": [
+    "N8",
+    "I1",
+    "L1"
+   ],
+   "closed_note": "Decided 2026-12-03: A66",
+   "open_decisions": []
+  },
+  {
+   "id": "I7",
+   "group": 6,
+   "name": "Phone notes and documents",
+   "status": "DESIGN",
+   "status_class": "not_built",
+   "summary": "Files every plan, memo and terminal page read; one authored line per document, struck through when used; full-screen reading pauses.",
+   "owner": "Interaction, Narrative, Graphic",
+   "needs": [
+    "N8",
+    "I2",
+    "I3"
+   ],
+   "closed_note": "Decided 2026-12-03: A71 (with A64, A67)",
+   "open_decisions": []
+  },
+  {
+   "id": "L9",
+   "group": 5,
+   "name": "Charging set and outlets",
+   "status": "DESIGN",
+   "status_class": "not_built",
+   "summary": "A charging set found in the office or security area lets the phone dock at any outlet: unusable while docked, fast to about 3/4, then slow.",
+   "owner": "Level design, Game visuals",
+   "needs": [
+    "N8",
+    "L6",
+    "N6"
+   ],
+   "closed_note": "Decided 2026-12-03: A68",
+   "open_decisions": [
+    "A75"
+   ]
   }
  ],
  "edges": [
@@ -1259,6 +1327,78 @@
    "target": "L8",
    "meaning": "target needs source",
    "cross_group": false
+  },
+  {
+   "source": "P1",
+   "target": "N8",
+   "meaning": "target needs source",
+   "cross_group": true
+  },
+  {
+   "source": "I2",
+   "target": "N8",
+   "meaning": "target needs source",
+   "cross_group": true
+  },
+  {
+   "source": "N8",
+   "target": "N9",
+   "meaning": "target needs source",
+   "cross_group": false
+  },
+  {
+   "source": "I1",
+   "target": "N9",
+   "meaning": "target needs source",
+   "cross_group": true
+  },
+  {
+   "source": "L1",
+   "target": "N9",
+   "meaning": "target needs source",
+   "cross_group": true
+  },
+  {
+   "source": "N8",
+   "target": "I7",
+   "meaning": "target needs source",
+   "cross_group": true
+  },
+  {
+   "source": "I2",
+   "target": "I7",
+   "meaning": "target needs source",
+   "cross_group": false
+  },
+  {
+   "source": "I3",
+   "target": "I7",
+   "meaning": "target needs source",
+   "cross_group": false
+  },
+  {
+   "source": "N8",
+   "target": "L9",
+   "meaning": "target needs source",
+   "cross_group": true
+  },
+  {
+   "source": "L6",
+   "target": "L9",
+   "meaning": "target needs source",
+   "cross_group": false
+  },
+  {
+   "source": "N6",
+   "target": "L9",
+   "meaning": "target needs source",
+   "cross_group": true
+  },
+  {
+   "source": "N8",
+   "target": "B4",
+   "meaning": "target needs source",
+   "cross_group": true
   }
  ],
  "decisions": [
@@ -2359,6 +2499,124 @@
    "status": "answered",
    "date": "2026-11-04",
    "answer": "Red, 11-04 06:51, in 交互设计's sub-chat: \"要，选 B\" (transcript 78e33521, a plain user turn). The ask came from Red's complaint the same day: \"目前门关闭和打开还是有一点奇怪，现在我一旦把门打开之后，再去碰门就没有那种能够把门给挤关闭上。\" Option B as Red read it (30_for_red_zh.md): \"碰这一面也能关\" - \"走上去碰门板，门先顶 0.12 秒，然后转回门框关上\"; \"你站在它转回来的路上，游戏会把你往旁边让一步\" (the A19 step); \"追逐中、被 Relay 看见时不挪人，门会停在你身上，等你让开再关\" (A12); \"声音和回头拉一样：一般是轻关，6 米。刚跑着穿过这扇门 2 秒内、用走路以上的速度碰它，就是甩上，27 米\". Options A (keep) and C (USE shuts, Requiem's way) were not taken. Built: push-shut 06:43 (no decision needed: a slow press on the face the leaf hangs toward squeezes it back, a walking press swings it shut and latches it, a sprint into that face slams it) and touch-close 06:57 (decision 14B). Compile-gated and never played (rule 25). Effect on this line: none on the numbers. Both use the pull's ease (6 m, +1) and slam (27 m, +12), so A61 item 7 stands: the T5 loudness is still 7.8 m / 23.4 m / 35.1 m and the margin to the 49 m worst case is still 14 m. In words, it softens A57 and RELAY section 10: the pull is no longer the only shut; USE still moves no door (the USE assist, O1, stays not approved), and row 12 (watching the testers) stays unanswered."
+  },
+  {
+   "id": "A64",
+   "system": "N8",
+   "ref": "research/reports/游戏内 随身智能设备 界面调研.md (Proposal); system_design/player_phone.md section 2",
+   "question": "What does the in-game phone offer the player?",
+   "recommendation": "Map, Notes, Documents and a status line (battery, 1990 clock); no camera, calls, threat sensing or light",
+   "status": "answered",
+   "date": "2026-12-03",
+   "answer": "Red, 2026-12-03, in the 系统设计 chat (session local_2f2d0b2b, transcript 2089a5a4), a plain user turn: \"全部按推荐\", the reply to 系统设计's Chinese summary of the phone research (a function table and nine questions, each with one recommendation); the function table was shown as \"地图 / 笔记 / 文件 / 状态栏；不做：相机、通话、怪物探测、手电\". Map: plans read and rooms walked, the current room lit at room level, the walked route, door/key/note/question stamps, nothing unseen. Notes: one line per memo or terminal page, struck through when used. Documents: every text read, with floor and room, unread marked. Status line: battery segments and a clock with the in-game 1990 date."
+  },
+  {
+   "id": "A65",
+   "system": "N8",
+   "ref": "research/reports/游戏内 随身智能设备 界面调研.md Q1",
+   "question": "Is the device a strict 1990 palmtop, a retro-futurist handheld or an openly modern phone?",
+   "recommendation": "A retro-futurist handheld; the test: could a fictional maker have built it by 1990?",
+   "status": "answered",
+   "date": "2026-12-03",
+   "answer": "Red, 2026-12-03, in the 系统设计 chat (session local_2f2d0b2b, transcript 2089a5a4), a plain user turn: \"全部按推荐\", the reply to 系统设计's Chinese summary of the phone research (a function table and nine questions, each with one recommendation); Q1 was shown as \"复古科幻风格的手持设备。判断标准是：一个虚构厂商在 1990 年能不能造出来\". No real brand, no signal. The body form (handset or palmtop) is A74."
+  },
+  {
+   "id": "A66",
+   "system": "N9",
+   "ref": "research/reports/游戏内 随身智能设备 界面调研.md Q2",
+   "question": "How does the phone's map show where the player is?",
+   "recommendation": "The current room lit on plans read, plus the walked trail; a facing arrow only as an assist option",
+   "status": "answered",
+   "date": "2026-12-03",
+   "answer": "Red, 2026-12-03, in the 系统设计 chat (session local_2f2d0b2b, transcript 2089a5a4), a plain user turn: \"全部按推荐\", the reply to 系统设计's Chinese summary of the phone research (a function table and nine questions, each with one recommendation); Q2 was shown as \"在读过的平面图上亮出所在房间，再加走过的路线。朝向箭头只作为辅助选项\". Report Q2: before a floor's plan is read, only rooms walked are drawn; nothing unseen is ever drawn."
+  },
+  {
+   "id": "A67",
+   "system": "N8",
+   "ref": "research/reports/游戏内 随身智能设备 界面调研.md Q3; A43",
+   "question": "What pauses on the phone, and does the battery drain while the world is paused?",
+   "recommendation": "Map and lists run live; a full-screen document pauses, opened only standing still; no drain while paused",
+   "status": "answered",
+   "date": "2026-12-03",
+   "answer": "Red, 2026-12-03, in the 系统设计 chat (session local_2f2d0b2b, transcript 2089a5a4), a plain user turn: \"全部按推荐\", the reply to 系统设计's Chinese summary of the phone research (a function table and nine questions, each with one recommendation); Q3 was shown as \"地图实时，不暂停。只有站着不动、全屏读文件时才暂停。暂停时不掉电\". This extends A43: the wall plan's close-up still pauses because the player stands at it; its stored copy in the phone does not."
+  },
+  {
+   "id": "A68",
+   "system": "L9",
+   "ref": "research/reports/游戏内 随身智能设备 界面调研.md Q4",
+   "question": "What does charging cost when outlets are everywhere?",
+   "recommendation": "Dock at any outlet: unusable while docked, instant grab, about 3/4 in 15-20 s, then about 1 min to full",
+   "status": "answered",
+   "date": "2026-12-03",
+   "answer": "Red, 2026-12-03, in the 系统设计 chat (session local_2f2d0b2b, transcript 2089a5a4), a plain user turn: \"全部按推荐\", the reply to 系统设计's Chinese summary of the phone research (a function table and nine questions, each with one recommendation); Q4 was shown as \"用座充，充电时手机不能用，可以随时一键拿走。先快充到大约四分之三（约 15 到 20 秒），再慢充约 1 分钟到满\". Partial charge is kept; the numbers are starting values for playtests. A tethered plug-in (usable while charging on a cord of about 1.5 m) was 系统设计's aside in the same message and is not picked; it stays a playtest variant only."
+  },
+  {
+   "id": "A69",
+   "system": "N8",
+   "ref": "research/reports/游戏内 随身智能设备 界面调研.md Q5",
+   "question": "How long does a charge last, and what happens at zero?",
+   "recommendation": "3-5 min of raised time; a warning in the last 10-15%; a dead screen at zero with every plan and note kept",
+   "status": "answered",
+   "date": "2026-12-03",
+   "answer": "Red, 2026-12-03, in the 系统设计 chat (session local_2f2d0b2b, transcript 2089a5a4), a plain user turn: \"全部按推荐\", the reply to 系统设计's Chinese summary of the phone research (a function table and nine questions, each with one recommendation); Q5 was shown as \"举起时间合计 3 到 5 分钟。电量低于 10% 到 15% 时有警告。没电就黑屏，但数据都保留\". Report Q5: no idle drain; the warning is a backlight flicker and one beep; zero never connects to the Relay."
+  },
+  {
+   "id": "A70",
+   "system": "N8",
+   "ref": "research/reports/游戏内 随身智能设备 界面调研.md Q6; views.json verbs_objects",
+   "question": "Does the phone make sound the Relay can hear?",
+   "recommendation": "Only the dock click and charger hum (about 3 m) and the low-battery beep (about 6 m, as easing a door)",
+   "status": "answered",
+   "date": "2026-12-03",
+   "answer": "Red, 2026-12-03, in the 系统设计 chat (session local_2f2d0b2b, transcript 2089a5a4), a plain user turn: \"全部按推荐\", the reply to 系统设计's Chinese summary of the phone research (a function table and nine questions, each with one recommendation); Q6 was shown as \"只有三种声音算噪音：插座的“咔哒”声和充电嗡声（约 3 米），低电提示音（约 6 米，和轻轻推门一样）\". No phone sound varies with the Relay's distance or state, the screen's glow has no detection cost, and an in-world manual page teaches the rule."
+  },
+  {
+   "id": "A71",
+   "system": "I7",
+   "ref": "research/reports/游戏内 随身智能设备 界面调研.md Q7",
+   "question": "How do a camera and note-taking fit 1990?",
+   "recommendation": "No camera; text read is copied in automatically; stamps on the map; never a conclusion",
+   "status": "answered",
+   "date": "2026-12-03",
+   "answer": "Red, 2026-12-03, in the 系统设计 chat (session local_2f2d0b2b, transcript 2089a5a4), a plain user turn: \"全部按推荐\", the reply to 系统设计's Chinese summary of the phone research (a function table and nine questions, each with one recommendation); Q7 was shown as \"不做相机。读过的文字自动抄进来，地图上盖图章\". Report Q7: one writer-authored line per document lands in Notes and is struck through when used; any audio gets a transcript line."
+  },
+  {
+   "id": "A72",
+   "system": "N8",
+   "ref": "research/reports/游戏内 随身智能设备 界面调研.md Q8",
+   "question": "What does raising the phone block?",
+   "recommendation": "Slow walk only, no run, no pick-ups; nothing lowers it by itself (that would leak the Relay)",
+   "status": "answered",
+   "date": "2026-12-03",
+   "answer": "Red, 2026-12-03, in the 系统设计 chat (session local_2f2d0b2b, transcript 2089a5a4), a plain user turn: \"全部按推荐\", the reply to 系统设计's Chinese summary of the phone research (a function table and nine questions, each with one recommendation); Q8 was shown as \"只能慢走，不能跑，不能捡东西。手机永远不会自动放下，否则就等于告诉玩家 Relay 来了\". Report Q8: a toggle by default with an optional hold mode, and instant lowering on the same input on every platform; in Run! rooms the wall arrows carry the chase."
+  },
+  {
+   "id": "A73",
+   "system": "N8",
+   "ref": "research/reports/游戏内 随身智能设备 界面调研.md Q9",
+   "question": "Should the phone ever act on its own?",
+   "recommendation": "Rarely: authored, tied to places, seen only when raised; never tied to the Relay",
+   "status": "answered",
+   "date": "2026-12-03",
+   "answer": "Red, 2026-12-03, in the 系统设计 chat (session local_2f2d0b2b, transcript 2089a5a4), a plain user turn: \"全部按推荐\", the reply to 系统设计's Chinese summary of the phone research (a function table and nine questions, each with one recommendation); Q9 was shown as \"偶尔会，事先写好、和地点绑定，比如某个房间里平面图乱码、日期变错。永远不和 Relay 的距离或状态挂钩\"."
+  },
+  {
+   "id": "A74",
+   "system": "N8",
+   "ref": "system_design/player_phone.md sections 1 and 13; research/reports/游戏内 随身智能设备 界面调研.md Q1",
+   "question": "Which body does the phone have: a 1990 cellular handset with a bigger screen, or a palmtop organiser?",
+   "recommendation": "A handset with a bigger monochrome backlit screen: keeps Red's 手机, and no signal explains why it only maps",
+   "rationale": "A65 settles a retro-futurist device. 系统设计 proposed the handset body in the 12-03 message to keep the word 手机 inside the era lock; Red's \"全部按推荐\" answered the nine-question list, so the body is asked again with the look round. The palmtop is the more period-true object (a real 1990 phone showed 8 characters); the handset is the one players read as a phone at once.",
+   "status": "open"
+  },
+  {
+   "id": "A75",
+   "system": "L9",
+   "ref": "system_design/player_phone.md sections 5 and 6; research/reports/游戏内 随身智能设备 界面调研.md Q4",
+   "question": "Where does the charging set lie, how full is the phone at the start, and do stairwell outlets charge it?",
+   "recommendation": "An office near the floor-1 security station, off the arrow route; start half full; stairwell outlets charge safely",
+   "rationale": "Red placed the set in the office or security area. On the security counter it would come with the door key in the first minute, so the battery would never run low before charging is known; a short detour off the arrows lets floor 1 teach drain, warning and charging in that order. Half a charge is about 2 min of raised time. Stairwells are the safe zones (Red 10-22, A27): if they carry outlets, charging there is risk-free, which gives each floor a rhythm of exposed charging out on the floor and safe charging between floors.",
+   "status": "open"
   }
  ],
  "landing_order_proposed": [

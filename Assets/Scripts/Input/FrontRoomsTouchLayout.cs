@@ -100,6 +100,23 @@ public readonly struct FrontRoomsTouchLayout
 
     public Vector2 UseCenter => FrontRoomsHandheld.ClearCircle(UseCenterBase, Mathf.Max(UseHitRadius, HoldRingRadius));
 
+    // ------------------------------------------------------------------ PHONE (交互设计 phone 20_design D1, 2026-12-03)
+    /// <summary>The phone's raise button before it gives way: up and inward of USE, 62 pt across and 78 pt up (about (681, 218)
+    /// from the bottom-left on an iPhone held sideways). Its Ø80 hit stays clear of USE's Ø88 hit and hold ring (centres 100 pt
+    /// apart); the thumb reaches it from USE with a short arc.</summary>
+    public Vector2 PhoneButtonCenterBase
+    {
+        get
+        {
+            var u = UseCenterBase;
+            return KeepInsideSafe(new Vector2(u.x + (LeftHanded ? 62f : -62f) * Scale, u.y + 78f * Scale), PhoneButtonHitRadius);
+        }
+    }
+
+    public Vector2 PhoneButtonCenter => FrontRoomsHandheld.ClearCircle(PhoneButtonCenterBase, PhoneButtonHitRadius);
+    public float PhoneButtonRadius => 28f * Scale;
+    public float PhoneButtonHitRadius => Mathf.Max(22f, 40f * Scale);
+
     /// <summary>
     /// USE as BACK in a close-up (EXAMINE, contract T2): moved to the lower right, clear of the transcript panel (y 64–280 pt
     /// from the top) and the framed plan, its hit circle touching the safe area's bottom and outer edges. On the phone that is
