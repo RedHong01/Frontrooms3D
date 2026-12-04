@@ -1,7 +1,9 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Auto-detect text files, store them with LF and check them out with LF on
+# every OS, whatever core.autocrlf says on the machine.
+* text=auto eol=lf
 .gitattributes text eol=lf
 .gitignore text eol=lf
+.editorconfig text eol=lf
 *.cs text eol=lf
 *.shader text eol=lf
 *.compute text eol=lf
@@ -24,6 +26,8 @@
 *.controller text eol=lf
 *.playable text eol=lf
 *.overrideController text eol=lf
+# Unity writes LightingData.asset as binary even with Force Text serialization
+LightingData.asset binary
 
 # Binary assets
 *.png binary
@@ -40,6 +44,16 @@
 *.mov binary
 *.ttf binary
 *.otf binary
+*.bank binary
+*.flac binary
+*.aiff binary
+*.mid binary
+*.exr binary
+*.jar binary
+*.pyc binary
+*.blend1 binary
+*.uasset binary
+*.umap binary
 
 # Additional portable source and binary types
 *.c text eol=lf
@@ -64,7 +78,26 @@
 *.fobj binary
 *.br binary
 *.blend binary
-*.logicx binary
+**/*.logicx/** binary
 *.hpp text eol=lf
 *.mjs text eol=lf
 *.ps1 text eol=lf
+
+# Text types that used to rely on auto-detection
+*.tsv text eol=lf
+*.csv text eol=lf
+*.svg text eol=lf
+*.diff text eol=lf
+*.patch text eol=lf
+*.metal text eol=lf
+*.fspro text eol=lf
+# Git hooks and merge helpers run under sh on both OSes
+Tools/githooks/** text eol=lf
+
+# Signed macOS plug-in bundles: never convert anything inside them, so the
+# files keep the bytes their code signature seals
+**/*.bundle/** -text
+
+# Windows command scripts need CRLF (none are tracked yet)
+*.bat text eol=crlf
+*.cmd text eol=crlf

@@ -1,0 +1,446 @@
+#!/bin/sh
+# Pre-commit guard for working on this repository from macOS and Windows.
+# It refuses a commit that adds something the other machine or GitHub cannot
+# handle, and it checks only what this commit changes. Rules and fixes:
+# Documentation/CROSS_PLATFORM_WORKFLOW.md
+#
+#   enable in a clone:   git config core.hooksPath Tools/githooks
+#   disable:             git config --unset core.hooksPath
+#   skip it once (CLI):  git commit --no-verify
+#   test it:             bash Tools/githooks/test_pre_commit.sh
+#
+# POSIX sh, git, awk, grep, sed, tr and cut only. GitHub Desktop on Windows
+# runs it with the tools bundled with its own Git, and macOS runs it with
+# /bin/sh, which is bash 3.2. Keep every case statement and every shell comment
+# outside "$( )": bash 3.2 ends a command substitution at the first ")" it sees.
+
+LC_ALL=C
+export LC_ALL
+tab=$(printf '\t')
+bom=$(printf '\357\273\277')
+
+# Committing a merge only records what the other side already committed.
+if [ -f "$(git rev-parse --git-path MERGE_HEAD)" ]; then
+	exit 0
+fi
+
+# Text files, as Tools/validate_cross_platform.py lists them (TEXT_SUFFIXES).
+text_types='[.](asmdef|asmref|asset|anim|c|cginc|compute|cpp|cs|csv|diff|fspro|h|hlsl|hpp|html|inputactions|js|json|m|mat|md|meta|metal|mjs|mm|patch|playable|po|prefab|ps1|psm1|py|shader|sh|svg|swift|ts|tsv|txt|unity|uss|uxml|xml|yml|yaml)$|(^|/)[.](editorconfig|gitattributes|gitignore)$'
+# A clone in C:\Users\<name>\Documents\GitHub\ leaves about 210 characters
+# below the Windows limit of 260.
+max_path=200
+fmod_settings=Assets/Plugins/FMOD/Resources/FMODStudioSettings.asset
+fmod_banks=Assets/StreamingAssets/FMOD
+version_file=ProjectSettings/ProjectVersion.txt
+
+problems=''
+add_problems() {
+	if [ -n "$1" ]; then
+		problems="$problems$1
+"
+	fi
+}
+
+gitq() {
+	git -c core.quotePath=false "$@"
+}
+
+# Added paths longer than $max_path characters. UTF-8 continuation bytes are
+# dropped before counting, so a Chinese character counts once, as on Windows.
+long_paths() {
+	{
+		printf '%s\n' "$added"
+		printf '%s\n' "$added" | tr -d '\200-\277'
+	} | awk -v max="$max_path" '
+		{ line[NR] = $0 }
+		END {
+			half = NR / 2
+			for (i = 1; i <= half; i++)
+				if (length(line[half + i]) > max)
+					print line[i] ": path is longer than " max " characters; Windows tools fail above 260 including the clone folder."
+		}'
+}
+
+# Turns the "?orphan" lines of check 4 into problems. Unity recreates an empty
+# folder from a folder .meta, so an orphan folder .meta is stable.
+resolve_orphans() {
+	while IFS= read -r line; do
+		case $line in
+		("?orphan$tab"*)
+			meta=${line#*"$tab"}
+			if git cat-file blob ":$meta" 2>/dev/null | grep -q '^folderAsset: yes'; then
+				continue
+			fi
+			printf '%s\n' "$meta: has no asset in this commit; Unity on the other machine deletes it. Stage the asset too, or unstage the .meta."
+			;;
+		(?*)
+			printf '%s\n' "$line"
+			;;
+		esac
+	done
+}
+
+# Input for guid_problems: O lines are the GUID of every .meta in the index,
+# R lines are renames, D lines are the diff of the .meta files this commit
+# adds, deletes or changes.
+guid_input() {
+	gitq -c grep.lineNumber=false -c grep.column=false grep --cached --no-color -e '^guid: ' -- 'Assets/*.meta' | sed "s/^/O$tab/"
+	gitq diff --cached -M --name-status --no-color --diff-filter=R -- 'Assets/*' | sed "s/^/R$tab/"
+	printf '%s\n' "$meta_diff" | sed "s/^/D$tab/"
+}
+
+guid_problems() {
+	awk '
+		{
+			tag = substr($0, 1, 1)
+			line = substr($0, 3)
+			sub(/\r$/, "", line)
+		}
+		tag == "O" {
+			i = index(line, ":guid: ")
+			if (i == 0) next
+			g = tolower(substr(line, i + 7, 32))
+			count[g]++
+			owner[g, count[g]] = substr(line, 1, i - 1)
+			next
+		}
+		tag == "R" {
+			split(line, r, "\t")
+			if (r[2] !~ /[.]meta$/ && r[3] !~ /[.]meta$/) {
+				moves++
+				from[moves] = r[2]
+				to[moves] = r[3]
+			}
+			next
+		}
+		tag == "D" && substr(line, 1, 4) == "--- " { a = substr(line, 5); sub(/\t$/, "", a); next }
+		tag == "D" && substr(line, 1, 4) == "+++ " {
+			b = substr(line, 5)
+			sub(/\t$/, "", b)
+			file = (b != "/dev/null") ? substr(b, 3) : substr(a, 3)
+			next
+		}
+		tag == "D" && substr(line, 1, 7) == "-guid: " { old[file] = tolower(substr(line, 8, 32)); next }
+		tag == "D" && substr(line, 1, 7) == "+guid: " { new[file] = tolower(substr(line, 8, 32)); next }
+		END {
+			for (f in old) {
+				if (!(f in new) || old[f] == new[f]) continue
+				# When another .meta has the old GUID now, the asset was renamed
+				# and a new asset took its name: no reference breaks.
+				if (old[f] in count) continue
+				print f ": GUID changes from " old[f] " to " new[f] ", which breaks every reference to the asset. Restore it: git checkout HEAD -- \"" f "\""
+			}
+			for (i = 1; i <= moves; i++) {
+				om = from[i] ".meta"
+				nm = to[i] ".meta"
+				if (!(om in old) || (om in new) || !(nm in new) || (nm in old)) continue
+				if (old[om] == new[nm] || (old[om] in count)) continue
+				print to[i] ": moved from " from[i] " without its .meta, so its GUID changes from " old[om] " to " new[nm] " and every reference to it breaks. Quit Unity, run git checkout HEAD -- \"" om "\" and then git mv -f \"" om "\" \"" nm "\""
+			}
+			for (f in new) {
+				g = new[f]
+				if (!(g in count) || count[g] < 2) continue
+				for (j = 1; j <= count[g]; j++) {
+					q = owner[g, j]
+					if (q == f || ((q SUBSEP f) in told)) continue
+					told[f SUBSEP q] = 1
+					print f ": has the same GUID as " q ", so each machine would give one of them a new GUID. Open the project in Unity, which gives the copy a new GUID, then stage the .meta again."
+					break
+				}
+			}
+		}'
+}
+
+# Text files that this commit gives a UTF-8 byte order mark. PowerShell
+# scripts keep theirs, and the FMOD package keeps its upstream bytes.
+bom_files() {
+	gitq diff --cached -U0 --no-renames --no-ext-diff --no-color --no-textconv \
+		--src-prefix=a/ --dst-prefix=b/ --diff-filter=AMT | awk -v bom="$bom" -v types="$text_types" '
+		substr($0, 1, 4) == "+++ " {
+			file = substr($0, 5)
+			sub(/\t$/, "", file)
+			file = substr(file, 3)
+			first = 0
+			next
+		}
+		substr($0, 1, 3) == "@@ " {
+			split($0, h, " ")
+			first = (substr(h[3], 2) + 0 == 1)
+			next
+		}
+		substr($0, 1, 1) == "+" {
+			if (first && index($0, "+" bom) == 1 && tolower(file) ~ types && tolower(file) !~ /[.]psm?1$/ && substr(file, 1, 20) != "Assets/Plugins/FMOD/")
+				print file ": starts with a UTF-8 byte order mark (BOM); save it as UTF-8 without BOM."
+			first = 0
+		}'
+}
+
+# Input for fmod_problems: H and I lines are the FMOD settings in HEAD and in
+# this commit, B lines are the committed bank copies.
+fmod_input() {
+	git cat-file blob "HEAD:$fmod_settings" 2>/dev/null | sed 's/^/H /'
+	git cat-file blob ":$fmod_settings" 2>/dev/null | sed 's/^/I /'
+	gitq ls-files -- "$fmod_banks/*.bank" | sed 's/^/B /'
+}
+
+fmod_problems() {
+	awk -v f="$fmod_settings" -v dir="$fmod_banks" '
+		{
+			tag = substr($0, 1, 1)
+			line = substr($0, 3)
+			sub(/\r$/, "", line)
+			if (tag != last) { list = ""; last = tag }
+		}
+		tag == "B" { have[line] = 1; next }
+		line ~ /^  (MasterBanks|Banks):/ {
+			list = substr(line, 3)
+			sub(/:.*/, "", list)
+			size[tag, list] += 0
+			next
+		}
+		list != "" && substr(line, 1, 4) == "  - " {
+			size[tag, list]++
+			if (tag == "I") {
+				banks++
+				name[banks] = substr(line, 5)
+				master[banks] = (list == "MasterBanks")
+			}
+			next
+		}
+		{ list = "" }
+		END {
+			for (i = 1; i <= 2; i++) {
+				k = (i == 1) ? "MasterBanks" : "Banks"
+				if (size["H", k] > 0 && size["I", k] == 0)
+					print f ": empties " k ", so FMOD would load no banks. Unity does this on a machine without the folder FMOD/FrontRooms/Build. Discard the change to this file (AUDIO_CONTRACT.md)."
+			}
+			for (i = 1; i <= banks; i++) {
+				b = dir "/" name[i] ".bank"
+				if (!(b in have)) print b ": missing, but " f " loads it. Restore the bank; do not commit its deletion."
+				b = dir "/" name[i] ".strings.bank"
+				if (master[i] && !(b in have)) print b ": missing, but " f " loads it. Restore the bank; do not commit its deletion."
+			}
+		}'
+}
+
+# Sets the executable bit of new scripts in the index; prints a problem when
+# Git cannot change the index.
+mark_executable() {
+	while IFS="$tab" read -r blob script; do
+		chmod +x "$script" 2>/dev/null
+		if git update-index --cacheinfo "100755,$blob,$script"; then
+			printf 'pre-commit: marked %s executable for macOS\n' "$script" >&2
+		else
+			printf '%s\n' "$script: could not mark it executable (is another Git program running?); commit again."
+		fi
+	done
+}
+
+# Staged files; a rename counts as a deletion plus an addition.
+raw=$(gitq diff --cached --raw --no-abbrev --no-renames --diff-filter=AMT)
+added=$(gitq diff --cached --name-only --no-renames --diff-filter=A)
+modified=$(gitq diff --cached --name-only --no-renames --diff-filter=MT)
+
+# 1. GitHub refuses files over 100 MiB and warns above 50 MiB.
+if [ -n "$raw" ]; then
+	# Input lines are "<blob> <path>"; %(rest) echoes the path back.
+	sizes=$(printf '%s\n' "$raw" |
+		awk -F"$tab" '{ split($1, f, " "); print f[4] " " $2 }' |
+		git cat-file --batch-check='%(objectsize) %(rest)')
+	add_problems "$(printf '%s\n' "$sizes" | awk '
+		$1 ~ /^[0-9]+$/ && length($1) < 15 && $1 >= 99614720 { size = $1; sub(/^[0-9]+ /, ""); printf "%s is %.1f MiB; GitHub refuses files over 100 MiB. Keep it out of Git.\n", $0, size / 1048576 }')"
+	printf '%s\n' "$sizes" | awk '
+		$1 ~ /^[0-9]+$/ && length($1) < 15 && $1 >= 52428800 && $1 < 99614720 { size = $1; sub(/^[0-9]+ /, ""); printf "pre-commit warning: %s is %.1f MiB; GitHub warns above 50 MiB.\n", $0, size / 1048576 }' >&2
+fi
+
+if [ -n "$added" ]; then
+	# 2. Names Windows cannot check out (Git for Windows refuses them).
+	add_problems "$(printf '%s\n' "$added" | grep -E '[<>:"|?*\\]|[[:cntrl:]]|[. ](/|$)' |
+		sed 's/$/: Windows cannot check out a name with <>:"|?*\\, a control character, or a trailing dot or space./')"
+	add_problems "$(printf '%s\n' "$added" | grep -iE '(^|/)(con|prn|aux|nul|com[1-9]|lpt[1-9]|conin[$]|conout[$]) *([.][^/]*)?(/|$)' |
+		sed 's/$/: uses a name Windows reserves (CON, PRN, AUX, NUL, COM1-9, LPT1-9, CONIN$, CONOUT$)./')"
+	add_problems "$(long_paths)"
+
+	# 3a. Files .gitignore excludes that were added with git add -f.
+	add_problems "$(printf '%s\n' "$added" | gitq check-ignore --no-index --stdin |
+		sed 's/$/: .gitignore excludes this file. Unstage it, or change .gitignore if it really belongs in Git./')"
+fi
+
+# 3b. Changes to files that are still tracked although .gitignore excludes them
+# (caches, backups): they would reach the other machine and conflict there.
+if [ -n "$modified" ]; then
+	add_problems "$(printf '%s\n' "$modified" | gitq check-ignore --no-index --stdin |
+		sed 's/$/: .gitignore excludes this file, but Git still tracks it. Discard this change; to stop tracking the file, run git rm --cached on it and commit that./')"
+fi
+
+# 4. Unity .meta pairing, case clashes and iCloud/Finder conflict copies, for
+# the paths this commit adds or deletes, checked against the whole index.
+checks=$(gitq ls-files | awk '
+	function unity_parts(p, c,    k, j, lc, stream) {
+		# Number of path parts of the Unity asset that owns p, or 0 outside
+		# Assets. For a name Unity skips, hidden is 1 and the result counts the
+		# visible folders above it. Unity imports a .bundle folder as one
+		# asset, and it imports dot names under StreamingAssets.
+		hidden = 0
+		if (substr(p, 1, 7) != "Assets/") return 0
+		k = split(p, c, "/")
+		stream = (k > 2 && c[2] == "StreamingAssets")
+		for (j = 2; j <= k; j++) {
+			lc = tolower(c[j])
+			if ((substr(c[j], 1, 1) == "." && !stream) || substr(c[j], length(c[j]), 1) == "~" || lc == "cvs" || lc ~ /[.]tmp$/) {
+				hidden = 1
+				return j - 1
+			}
+			if (j < k && lc ~ /[.]bundle$/) return j
+		}
+		return k
+	}
+	{
+		tracked[$0] = 1
+		key = tolower($0)
+		if ((key in lowfile) && lowfile[key] != $0) fileclash[key] = 1
+		lowfile[key] = $0
+		p = $0
+		while (match(p, /\/[^\/]*$/)) {
+			p = substr(p, 1, RSTART - 1)
+			if (p in folder) break
+			folder[p] = 1
+			key = tolower(p)
+			if ((key in lowdir) && lowdir[key] != p) dirclash[key] = 1
+			lowdir[key] = p
+		}
+	}
+	END {
+		split("", c)
+		cmd = "git -c core.quotePath=false diff --cached --name-status --no-renames"
+		while ((cmd | getline line) > 0) {
+			status = substr(line, 1, 1)
+			p = substr(line, index(line, "\t") + 1)
+			if (status == "A") {
+				clash = ((tolower(p) in fileclash) || (tolower(p) in lowdir))
+				q = p
+				while (!clash && match(q, /\/[^\/]*$/)) {
+					q = substr(q, 1, RSTART - 1)
+					clash = ((tolower(q) in dirclash) || (tolower(q) in lowfile))
+				}
+				if (clash) print p ": another tracked path differs only in upper/lower case; Windows and macOS treat them as the same file."
+				k = split(p, c, "/")
+				prefix = ""
+				for (j = 1; j <= k; j++) {
+					if (match(c[j], / ([2-9]|[1-9][0-9]+)([.][^.]*)?$/) && RSTART > 1) {
+						stem = prefix substr(c[j], 1, RSTART - 1)
+						rest = substr(c[j], RSTART + 1)
+						ext = match(rest, /[.]/) ? substr(rest, RSTART) : ""
+						if (j == k) {
+							copy = ((stem ext) in tracked)
+							numbered = ((stem " 1" ext) in tracked)
+						} else {
+							copy = ((stem ext) in folder)
+							numbered = ((stem " 1" ext) in folder)
+						}
+						# Unity numbers its duplicates from 1; Finder and iCloud start at 2.
+						if (copy && !(numbered && c[1] == "Assets")) {
+							print p ": looks like an iCloud/Finder conflict copy of " stem ext ". Unstage it; if the name is intended, rename it."
+							break
+						}
+					}
+					prefix = prefix c[j] "/"
+				}
+			}
+			n = unity_parts(p, c)
+			if (n == 0) continue
+			k = split(p, c, "/")
+			if (status == "A") {
+				own = (!hidden && n == k && p ~ /[.]meta$/)
+				last = own ? n - 1 : n
+				a = "Assets"
+				for (j = 2; j <= last; j++) {
+					a = a "/" c[j]
+					if (((a ".meta") in tracked) || ((a ".meta") in said)) continue
+					said[a ".meta"] = 1
+					if (j == last && !hidden && !own)
+						print a ".meta: missing, but " p " needs it; without it each machine gives the asset its own GUID. Stage the .meta too."
+					else
+						print a ".meta: missing; without it each machine gives the folder " a " its own GUID. Stage the folder .meta too."
+				}
+				if (own) {
+					asset = substr(p, 1, length(p) - 5)
+					if (!(asset in tracked) && !(asset in folder)) print "?orphan\t" p
+				}
+			} else if (status == "D" && !hidden) {
+				if (n == k && p ~ /[.]meta$/) {
+					asset = substr(p, 1, length(p) - 5)
+					if ((asset in tracked) || (asset in folder)) print p ": deleted while " asset " stays; Unity would give the asset a new GUID. Restore the .meta."
+				} else {
+					a = c[1]
+					for (j = 2; j <= n; j++) a = a "/" c[j]
+					if (!(a in tracked) && !(a in folder) && ((a ".meta") in tracked) && !((a ".meta") in said)) {
+						said[a ".meta"] = 1
+						print a ".meta: still committed although " a " is deleted; delete the .meta too."
+					}
+				}
+			}
+		}
+		close(cmd)
+	}')
+add_problems "$(printf '%s\n' "$checks" | resolve_orphans)"
+
+# 5. Unity GUIDs: a committed .meta keeps its GUID, a moved asset takes its
+# .meta along, and no two .meta files share a GUID.
+meta_diff=$(gitq diff --cached -U0 --no-renames --no-ext-diff --no-color --no-textconv \
+	--src-prefix=a/ --dst-prefix=b/ --diff-filter=ADM -- 'Assets/*.meta')
+if [ -n "$meta_diff" ]; then
+	add_problems "$(guid_input | guid_problems)"
+fi
+
+# 6. Text files saved as UTF-16 (for example by Windows PowerShell 5.1).
+binary_text=$(gitq diff --cached --numstat --no-renames --diff-filter=AMT |
+	awk -F"$tab" '$1 == "-" && $2 == "-" { print $3 }' | grep -iE "$text_types")
+if [ -n "$binary_text" ]; then
+	add_problems "$(printf '%s\n' "$binary_text" | tr '\n' '\000' | git check-attr -z --stdin text | tr '\000' '\n' |
+		awk 'NR % 3 == 1 { p = $0 } NR % 3 == 0 && $0 != "unset" { print p ": text file with NUL bytes (UTF-16?); save it as UTF-8." }')"
+fi
+
+# 7. UTF-8 byte order marks.
+if [ -n "$raw" ]; then
+	add_problems "$(bom_files)"
+fi
+
+# 8. FMOD: Unity on a machine without FMOD/FrontRooms/Build empties the bank
+# lists in the FMOD settings and moves the committed bank copies to the trash.
+if ! git diff --cached --quiet --no-renames -- "$fmod_settings" "$fmod_banks" 2>/dev/null; then
+	add_problems "$(fmod_input | fmod_problems)"
+fi
+
+# 9. Unity version: opening the project with another Unity rewrites it.
+if [ -z "$UNITY_VERSION_CHANGE" ] && ! git diff --cached --quiet -- "$version_file" 2>/dev/null; then
+	old_version=$(git cat-file blob "HEAD:$version_file" 2>/dev/null | sed -n 's/^m_EditorVersion: *//p' | tr -d '\r')
+	new_version=$(git cat-file blob ":$version_file" 2>/dev/null | sed -n 's/^m_EditorVersion: *//p' | tr -d '\r')
+	if [ -n "$old_version" ] && [ "$old_version" != "$new_version" ]; then
+		add_problems "$version_file: changes the Unity version from $old_version to ${new_version:-nothing}, so the other machine would have to switch too. If Unity was opened with the wrong version, discard every change it made. For a planned upgrade of both machines, commit in a terminal: UNITY_VERSION_CHANGE=1 git commit -m \"Upgrade Unity to ${new_version:-X}\""
+	fi
+fi
+
+# 10. New shell scripts and hooks must be executable on macOS. Windows cannot
+# set the bit, and GitHub Desktop restages files before it commits, so set it
+# here. A commit with file names or -a uses another index, which Git rebuilds.
+new_scripts=$(printf '%s\n' "$raw" | awk -F"$tab" '{ split($1, f, " "); if ((f[5] == "A" || f[5] == "T") && f[2] == "100644" && ($2 ~ /[.]sh$/ || $2 ~ /^Tools\/githooks\//)) print f[4] "\t" $2 }')
+if [ -n "$new_scripts" ]; then
+	case ${GIT_INDEX_FILE:-index} in
+	(*index)
+		add_problems "$(printf '%s\n' "$new_scripts" | mark_executable)"
+		;;
+	(*)
+		add_problems "$(printf '%s\n' "$new_scripts" | cut -f2 |
+			sed 's/$/: new script is not executable on macOS. Commit it without file names and without -a (as GitHub Desktop does), and this hook marks it executable; on the Mac, chmod +x on the file also works./')"
+		;;
+	esac
+fi
+
+if [ -n "$problems" ]; then
+	printf 'pre-commit: this commit would cause trouble on the other machine or on GitHub:\n' >&2
+	printf '%s' "$problems" | awk 'NR <= 40 { print "  - " $0 } END { if (NR > 40) print "  ... and " (NR - 40) " more" }' >&2
+	printf 'Nothing was committed. Fix the files above and commit again (rules: Documentation/CROSS_PLATFORM_WORKFLOW.md).\n' >&2
+	exit 1
+fi
+exit 0

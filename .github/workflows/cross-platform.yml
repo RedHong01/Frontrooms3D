@@ -17,10 +17,11 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python: ['3.11']
     steps:
-      - name: Use LF text on every runner
+      - name: Use LF text and long paths on every runner
         run: |
           git config --global core.autocrlf false
           git config --global core.eol lf
+          git config --global core.longpaths true
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -31,6 +32,20 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Validate repository while preserving upstream vendor newline bytes
-        run: python Tools/validate_cross_platform.py --preserve-vendor-line-endings
+        shell: bash
+        env:
+          # Commit to compare Unity .meta GUIDs against; empty or all zeros skips that check
+          GUID_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PYTHONUTF8: '1'
+        run: python Tools/validate_cross_platform.py --preserve-vendor-line-endings --guid-base "$GUID_BASE"
+      - name: Validate again with the macOS system python3, which the owner's Mac uses
+        if: ${{ runner.os == 'macOS' && !cancelled() }}
+        run: |
+          /usr/bin/python3 --version
+          /usr/bin/python3 Tools/validate_cross_platform.py --preserve-vendor-line-endings
+      - name: Test the pre-commit hook with this runner's /bin/sh, awk and Git
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: bash Tools/githooks/test_pre_commit.sh
       - name: Check portable deterministic and manifest helper contracts
         run: python -m unittest -v Tools/UnrealMigration/test_map_hash_reference.py Tools/UnrealMigration/test_sync_unity_unreal.py

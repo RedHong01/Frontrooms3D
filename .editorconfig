@@ -1,0 +1,19 @@
+# Encoding and line endings only. Do not add trim_trailing_whitespace or
+# insert_final_newline here: Unity YAML (.meta, .mat, .asset, .unity), the
+# byte-compared golden files and Markdown hard line breaks depend on the
+# exact bytes.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+
+[*.{ps1,psm1}]
+charset = utf-8-bom
+
+[*.{bat,cmd}]
+end_of_line = crlf
+
+# Third-party FMOD for Unity sources keep their upstream encoding (UTF-8 BOM)
+[Assets/Plugins/FMOD/**]
+charset = unset
