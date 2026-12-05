@@ -1,7 +1,9 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using FrontRooms.Map;
+using Unity.Jobs;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -687,7 +689,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             foreach (var i in t) triangles.Add(o + i);
         }
 
-        public Mesh ToMesh(string name)
+        public Mesh ToMesh(string name, bool tangents = true)
         {
             var mesh = new Mesh { name = name };
             if (vertices.Count > 65000) mesh.indexFormat = IndexFormat.UInt32;
@@ -695,8 +697,19 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             mesh.SetNormals(normals);
             mesh.SetUVs(0, uvs);
             mesh.SetTriangles(triangles, 0);
-            mesh.RecalculateTangents();
+            if (tangents) mesh.RecalculateTangents();
             mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        // A MeshCollider's mesh: positions and triangles only (cooking reads nothing else), so no normals, UVs or tangents
+        // (技术美术 12-05: RecalculateTangents was the larger half of a chunk's collision cost). SetTriangles sets the bounds.
+        public Mesh ToCollisionMesh(string name)
+        {
+            var mesh = new Mesh { name = name };
+            if (vertices.Count > 65000) mesh.indexFormat = IndexFormat.UInt32;
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(triangles, 0);
             return mesh;
         }
     }
@@ -1132,6 +1145,237 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         if (stationSet != null) stationSet.CompleteProps();
         TickFixtures(0f);
         return made;
+    }
+
+    /// <summary>
+    /// Title-time loading (L2): once the warm pass has drawn the slot, drop every chunk beyond the build radius of the streaming
+    /// centre (the start door's cell), so the title holds exactly the window Space opens onto and Space drops nothing. The chunks
+    /// go as a drop takes them, but the map forgets it dropped them: nobody has seen them, so a first visit builds them as the run's
+    /// first build would (no revisit shift). Returns the chunks dropped.
+    /// </summary>
+    public int TrimToWindow()
+    {
+        if (!begun || player == null) return 0;
+        var center = ChunkOf(StreamCenter);
+        scratch.Clear();
+        foreach (var coord in built.Keys)
+            if (Mathf.Abs(coord.x - center.x) > buildRadius || Mathf.Abs(coord.y - center.y) > buildRadius) scratch.Add(coord);
+        foreach (var coord in scratch)
+        {
+            Drop(coord);
+            droppedAt.Remove(coord);
+        }
+        failedChunks.RemoveWhere(c => Mathf.Abs(c.x - center.x) > buildRadius || Mathf.Abs(c.y - center.y) > buildRadius);
+        return scratch.Count;
+    }
+
+    /// <summary>
+    /// Title-time loading (L2, budgeted; 技术美术's split, 12-05): what PrebuildWindow does in one call, as steps a frame driver
+    /// advances under a time budget while the title runs. Every chunk within the build radius of the streaming centre (the start
+    /// door's cell), nearest ring first, then of each given chunk (the walk's windows); each chunk built by BuildSteps (stepped:
+    /// meshes uploaded at once, the collision cooked on a worker) and announced as Build announces it, a step at a time; then the
+    /// station's props and every room's furnishing, a dressing budget a step. A chunk that throws is undone and left out, as Build
+    /// leaves it. A yield of <see cref="EndFrame"/> asks the driver to stop for this frame (a job to wait for). After Begin, for a
+    /// prebuilt slot nobody watches (<see cref="Prebuilding"/>, which also keeps the map's own Update from streaming meanwhile:
+    /// the steps share its build state). <see cref="AbortPrebuildSteps"/> undoes a chunk left half built.
+    /// </summary>
+    public IEnumerator PrebuildSteps(IEnumerable<GridCoord> chunks)
+    {
+        if (!begun || player == null) yield break;
+        var order = new List<GridCoord>();
+        void AddRings(GridCoord c)
+        {
+            for (var ring = 0; ring <= buildRadius; ring++)
+            for (var dy = -ring; dy <= ring; dy++)
+            for (var dx = -ring; dx <= ring; dx++)
+            {
+                if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != ring) continue;
+                var coord = new GridCoord(c.x + dx, c.y + dy);
+                if (!order.Contains(coord)) order.Add(coord);
+            }
+        }
+        AddRings(ChunkOf(StreamCenter));
+        if (chunks != null)
+            foreach (var c in chunks) AddRings(c);
+        stepBuildActive = true;
+        try
+        {
+            foreach (var coord in order)
+            {
+                if (BuiltOrFailed(coord)) continue;
+                var chunk = new BuiltChunk();
+                stepChunk = chunk;
+                var steps = BuildSteps(coord, chunk, true);
+                var failed = false;
+                while (true)
+                {
+                    bool more;
+                    try { more = steps.MoveNext(); }
+                    catch (Exception e)
+                    {
+                        if (stepBaking)
+                        {
+                            stepBake.Complete();
+                            stepBaking = false;
+                        }
+                        stepChunk = null;
+                        FailBuild(coord, chunk, e);
+                        failed = true;
+                        break;
+                    }
+                    if (!more) break;
+                    yield return steps.Current;
+                }
+                stepChunk = null;
+                if (failed) continue;
+                var announce = AnnounceSteps(coord, chunk);
+                while (announce.MoveNext()) yield return null;
+            }
+            StepIs("station props", stepCoord);
+            while (StepStation()) yield return null;
+            StepIs("room furnishing", stepCoord);
+            while (DressNext()) yield return null;
+            StepIs("fixtures tick", stepCoord);
+            TickFixtures(0f);
+        }
+        finally
+        {
+            stepBuildActive = false;
+        }
+    }
+
+    /// <summary>The budgeted build: a frame's work for this frame is done (a job is under way); the driver yields to the next frame.</summary>
+    public static readonly object EndFrame = new object();
+
+    /// <summary>True while <see cref="PrebuildSteps"/> is part way (tools and logs).</summary>
+    public bool StepBuildActive => stepBuildActive;
+
+    /// <summary>
+    /// The slot is let go part way through <see cref="PrebuildSteps"/> (an Editor Space before it is done): the collision job is
+    /// completed and the chunk left half built is undone, so the slot can be destroyed. Nothing to do once the steps are done.
+    /// </summary>
+    public void AbortPrebuildSteps()
+    {
+        if (stepBaking)
+        {
+            stepBake.Complete();
+            stepBaking = false;
+        }
+        if (stepChunk != null)
+        {
+            var chunk = stepChunk;
+            stepChunk = null;
+            Unregister(chunk);
+        }
+        transition = null;
+        stepBuildActive = false;
+    }
+
+    /// <summary>
+    /// <see cref="TrimToWindow"/> as steps: one chunk beyond the window dropped, and forgotten, a step, each followed by
+    /// <see cref="EndFrame"/> (its objects are destroyed at the end of that frame).
+    /// </summary>
+    public IEnumerator TrimSteps()
+    {
+        if (!begun || player == null) yield break;
+        var center = ChunkOf(StreamCenter);
+        var far = new List<GridCoord>();
+        foreach (var coord in built.Keys)
+            if (Mathf.Abs(coord.x - center.x) > buildRadius || Mathf.Abs(coord.y - center.y) > buildRadius) far.Add(coord);
+        foreach (var coord in far)
+        {
+            StepIs("trimmed chunk dropped", coord);
+            Drop(coord);
+            droppedAt.Remove(coord);
+            yield return EndFrame;
+        }
+        failedChunks.RemoveWhere(c => Mathf.Abs(c.x - center.x) > buildRadius || Mathf.Abs(c.y - center.y) > buildRadius);
+    }
+
+    // The budgeted build's state: the chunk part way, its collision job, and whether the steps are under way.
+    BuiltChunk stepChunk;
+    JobHandle stepBake;
+    bool stepBaking, stepBuildActive;
+    // What the step now running does (StepLabel; 技术美术 12-05: name a step that runs long). Constant strings, no allocation.
+    string stepKind = "";
+    GridCoord stepCoord;
+    int stepDetail = -1;
+
+    void StepIs(string kind, GridCoord coord, int detail = -1)
+    {
+        stepKind = kind;
+        stepCoord = coord;
+        stepDetail = detail;
+    }
+
+    /// <summary>The budgeted build's current step, for a log line when one runs long (built only when asked).</summary>
+    public string StepLabel => stepKind + " (chunk " + stepCoord + (stepDetail >= 0 ? ", #" + stepDetail : "") + ")";
+
+    // Physics.BakeMesh on a worker: the cooking a MeshCollider would do when its mesh is assigned, with that collider's own cooking
+    // options, so the assignment finds it cached (the glass debris' hull bake does the same, FrontRoomsGlassDebrisJobs.HullBakeJob).
+    struct BakeJob : IJob
+    {
+        public EntityId mesh;
+        public MeshColliderCookingOptions options;
+        public void Execute() => Physics.BakeMesh(mesh, false, options);
+    }
+
+    /// <summary>
+    /// Raised by <see cref="Rebase"/> once the root and the map's own world points have moved, with the move (world metres). For
+    /// anything that keeps a world point of this map outside the map's children (a dresser's cached position, a sound anchor):
+    /// add the move to it. The map's children move with the root by themselves.
+    /// </summary>
+    public event Action<FrontRoomsMapWorld, Vector3> RootMoved;
+
+    /// <summary>
+    /// Title-time loading (L2): move the whole map by <paramref name="delta"/> (world metres: whole cells, no turn) while none of it
+    /// can be seen; the game moves the prebuilt slot from 384 m east of the title to behind the terminal door at Space. The root
+    /// moves, and so does every world point the map keeps outside its children: the stream focus, each built chunk's doors' and
+    /// windows' positions and its Relay entries, the station key's take point, the phone's aim and set points, the start area's
+    /// keep-clear rects and a key turn's opener point. Cells, plans and the cache are map-local and stay as they are. Then <see cref="RootMoved"/>, each
+    /// listener on its own. The game calls Physics.SyncTransforms after it (auto-sync is off). The wall rows (ResetAll on a root
+    /// change), the Glass RT system (its Rebase on a root change) and the way cues (_FR_WayOrigin from the root) follow by themselves.
+    /// </summary>
+    public void Rebase(Vector3 delta)
+    {
+        if (delta == Vector3.zero) return;
+        transform.position += delta;
+        if (StreamFocus.HasValue) StreamFocus = StreamFocus.Value + delta;
+        foreach (var chunk in built.Values)
+        {
+            foreach (var door in chunk.doors) door.position += delta;
+            foreach (var window in chunk.windows) window.position += delta;
+            for (var i = 0; i < chunk.relayEntries.Count; i++)
+            {
+                var entry = chunk.relayEntries[i];
+                chunk.relayEntries[i] = (entry.pos + delta, entry.tag);
+            }
+        }
+        if (stationKeyTaken) stationTakePoint += delta;
+        phoneAimPoint += delta;
+        if (phoneSet != null) phoneSetPoint += delta;
+        for (var i = 0; i < startKeepClear.Count; i++)
+        {
+            var rect = startKeepClear[i];
+            rect.position += new Vector2(delta.x, delta.z);
+            startKeepClear[i] = rect;
+        }
+        foreach (var hold in keyTurns.Values) hold.from += delta;
+        if (RootMoved == null) return;
+        foreach (var listener in RootMoved.GetInvocationList())
+        {
+            try { ((Action<FrontRoomsMapWorld, Vector3>)listener)(this, delta); }
+            catch (Exception ex) { Debug.LogException(ex); }
+        }
+    }
+
+    /// <summary>
+    /// Title-time loading (L2): the player this map streams round, lights for and takes keys by from now on, in place of the
+    /// stand-in it was begun with. No second Begin: the floor's planners are armed and every chunk in range is built.
+    /// </summary>
+    public void SetPlayer(Transform playerTransform)
+    {
+        if (playerTransform != null) player = playerTransform;
     }
 
     /// <summary>While set, chunks stream round this world point instead of round the player.</summary>
@@ -2713,15 +2957,45 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     void Update()
     {
         if (!begun || player == null) return;
-        PollSurfaceDetail();   // surface bevels and the pool's wet band follow FrontRoomsSurfaceDetail.Today (a change rebuilds the built chunks)
+        // A prebuilt slot's own Update, measured for the title-start trace (FrontRooms3DGame.TraceTitleStartFrame).
+        long updateBytesFrom = 0;
+        if (Prebuilding)
+        {
+            updateWatch.Restart();
+            updateBytesFrom = GC.GetAllocatedBytesForCurrentThread();
+        }
+        UpdateBody();
+        if (Prebuilding)
+        {
+            LastUpdateMs = updateWatch.Elapsed.TotalMilliseconds;
+            LastUpdateBytes = GC.GetAllocatedBytesForCurrentThread() - updateBytesFrom;
+        }
+    }
+
+    /// <summary>A prebuilt slot's last Update: its milliseconds and the managed bytes it allocated (the title-start trace).</summary>
+    public double LastUpdateMs { get; private set; }
+    public long LastUpdateBytes { get; private set; }
+    readonly System.Diagnostics.Stopwatch updateWatch = new System.Diagnostics.Stopwatch();
+
+    void UpdateBody()
+    {
+        // Surface bevels and the pool's wet band follow FrontRoomsSurfaceDetail.Today (a change rebuilds the built chunks); not while
+        // the slot's budgeted build is part way (it would rebuild under it).
+        if (!stepBuildActive) PollSurfaceDetail();
         frameWork.Clear();
         workWatch.Restart();
-        Stream(ChunkOf(StreamCenter), chunksPerFrame);
-        // While the game streams round a focus (the player still in the
-        // title's stream room, watching), a heavy chunk build and a room's
-        // furniture never share a frame. A26: the station's props, which the start door waits for, come first.
-        if (StreamFocus == null || workWatch.Elapsed.TotalMilliseconds < FocusFrameBudgetMs)
-            if (!StepStation()) DressNext();
+        // A prebuilt slot (Prebuilding) is built only by PrebuildWindow or PrebuildSteps, never by streaming: a streamed chunk
+        // would share the budgeted build's state (transition, wallFaces, the pool and bevel passes), and the slot's stand-in never
+        // moves, so there is nothing else to build or furnish.
+        if (!Prebuilding)
+        {
+            Stream(ChunkOf(StreamCenter), chunksPerFrame);
+            // While the game streams round a focus (the player still in the
+            // title's stream room, watching), a heavy chunk build and a room's
+            // furniture never share a frame. A26: the station's props, which the start door waits for, come first.
+            if (StreamFocus == null || workWatch.Elapsed.TotalMilliseconds < FocusFrameBudgetMs)
+                if (!StepStation()) DressNext();
+        }
         TickFixtures(Time.deltaTime);
         TickDoors(Time.deltaTime);
         // Run! (CR-2): the alarm's trip test (nothing with runRooms off). A prebuilt slot's stand-in (Prebuilding) trips
@@ -2847,17 +3121,39 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         }
         catch (Exception e)
         {
-            Unregister(chunk);
-            built.Remove(coord);
-            failedChunks.Add(coord);
-            Debug.LogError("[FrontRoomsMap] Chunk " + coord + " failed to build and is left out until it leaves range: " + e);
+            FailBuild(coord, chunk, e);
             return;
         }
         // Announced once the chunk is registered, outside the guard round the build.
-        foreach (var window in chunk.windows) RaiseWindowBuilt(window);
+        var announce = AnnounceSteps(coord, chunk);
+        while (announce.MoveNext()) { }
+    }
+
+    // A build that threw: undone (nothing half built stays registered or in the scene), logged, and left out until it leaves range.
+    void FailBuild(GridCoord coord, BuiltChunk chunk, Exception e)
+    {
+        Unregister(chunk);
+        built.Remove(coord);
+        failedChunks.Add(coord);
+        Debug.LogError("[FrontRoomsMap] Chunk " + coord + " failed to build and is left out until it leaves range: " + e);
+    }
+
+    // A built chunk's announcements, one step each (Build runs them through; the slot's budgeted build, PrebuildSteps, a frame's
+    // budget at a time).
+    IEnumerator AnnounceSteps(GridCoord coord, BuiltChunk chunk)
+    {
+        foreach (var window in chunk.windows)
+        {
+            StepIs("window dressed and announced", coord);
+            RaiseWindowBuilt(window);
+            yield return null;
+        }
         // C23 round 3: the EXIT door, with its leaf rig, crossbar, frame and sign all standing (BuildEdge).
+        StepIs("EXIT door announced", coord);
         RaiseExitDoorBuilt(chunk);
+        yield return null;
         // A26: the station's shell for the rendering layers, and the set piece shown with c or c'.
+        StepIs("station shell, Run! rooms and chunk announced", coord);
         RaiseStationShellBuilt(coord, chunk);
         UpdateStationVisibility();
         TouchPassageRevision();
@@ -2867,8 +3163,24 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         RaiseChunkBuiltAt(coord);
     }
 
+    // One chunk, built at once (streaming, Begin's build-all, PrebuildWindow, the tools): BuildSteps run through.
     void BuildInto(GridCoord coord, BuiltChunk chunk)
     {
+        var steps = BuildSteps(coord, chunk, false);
+        while (steps.MoveNext()) { }
+    }
+
+    /// <summary>
+    /// One chunk's build as steps (技术美术's split, 12-05, for the slot built behind the running title): the chunk's data, every
+    /// cell, the transition kits and the pool pass, each renderer, the collision, the keys, the Relay entries, the grades and the
+    /// wall fixtures, with a yield between them. BuildInto runs it through in one call, so a streamed chunk is built exactly as
+    /// before. With <paramref name="stepped"/> (PrebuildSteps), each renderer's mesh is uploaded to the GPU at once and the
+    /// collision is cooked on a worker (Physics.BakeMesh) before it is assigned; a yield of <see cref="EndFrame"/> asks the frame
+    /// driver to stop for this frame. Throws as BuildInto did (the caller undoes the chunk).
+    /// </summary>
+    IEnumerator BuildSteps(GridCoord coord, BuiltChunk chunk, bool stepped)
+    {
+        StepIs("chunk data", coord);
         const int n = MapGrid.ChunkCells;
         var cs = MapGrid.CellSize;
         var data = Cache.Get(coord);
@@ -2877,6 +3189,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         chunk.root.transform.SetParent(transform, false);
         chunk.root.transform.localPosition = origin;
         if (FailBuildForTools != null && FailBuildForTools(coord)) throw new InvalidOperationException("tools: forced build failure");
+        yield return null;
 
         // One set of meshes per 6 m block and ceiling height, so each renderer
         // can carry its own _CeilingHeight for the surface shader's grime band.
@@ -2920,6 +3233,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         for (var j = 0; j < n; j++)
         for (var i = 0; i < n; i++)
         {
+            StepIs("cell floor and east edge", coord, i + j * n);
             var index = MapGrid.LocalIndex(i, j);
             var cell = data.Cell(i, j);
             var zone = Cache.ZoneOf(cell);
@@ -2974,6 +3288,10 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                 !BothInStartArea(new GridCoord(cell.x, cell.y + 1), new GridCoord(cell.x + 1, cell.y + 1)) && !(startSide && cell.y + 1 == startArea.yMax),
                 eastSide ? BlockOf(i, j, height) : -1, eastSide ? BlockOf(i, j, MapGrid.CeilingHeight(eastZone.height)) : -1,
                 data, wallFaces);
+            // A door or window and its kit dressing is the heaviest part of a cell (技术美术 12-05: cell steps of 35-87 ms): each edge
+            // its own step.
+            yield return null;
+            StepIs("cell north edge", coord, i + j * n);
             BuildEdge(chunk, northKind, cell, north, new Vector3(i * cs, 0f, (j + 1) * cs), Vector3.right,
                 northHeight, northA, northB, BlockOf(i, j, northHeight), Get, Solid, origin,
                 !BothInStartArea(new GridCoord(cell.x - 1, cell.y), new GridCoord(cell.x - 1, cell.y + 1)),
@@ -2981,6 +3299,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                 northSide ? BlockOf(i, j, height) : -1, northSide ? BlockOf(i, j, MapGrid.CeilingHeight(northZone.height)) : -1,
                 data, wallFaces);
             transition?.Corner(cell);   // TRANSITION (T4c): this cell's south-west lattice point (each point once)
+            yield return null;
+            StepIs("cell column and lamp", coord, i + j * n);
 
             if (!reserved && data.pillar[i + j * (n + 1)] && !TouchesReserved(cell.x, cell.y, cell.x, cell.y))
             {
@@ -2992,19 +3312,26 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             }
 
             if (!reserved) BuildFixture(chunk, cell, cellCenter, height, theme, data.lamp[index], data.tier, BackOfHouse(data, i, j));
+            yield return null;
         }
 
         // TRANSITION (T4d): the kits' pieces join the blocks, their own renderers and props are made, and each
         // free post gets a collider box (LT16 default; the only collision the kits add).
+        StepIs("transition kits and pool", coord);
         if (transition != null)
         {
             foreach (var post in transition.Finish((blk, m, c, s, r) => Get(blk, m).Box(c, s, origin, r), (blk, m, v, nn, uv, t) => Get(blk, m).Append(v, nn, uv, t), chunk.meshes))
                 collision.Box(post.center, post.size, origin, 1f);
             transition = null;
+            yield return null;
         }
 
         // Pool family: the pool cells' floors, ceilings, water, lamps, columns and stand-ins (no plan: never called).
-        if (Cache.HasPool) BuildPoolChunk(chunk, data, BlockOf, Get, Solid, collision, origin);
+        if (Cache.HasPool)
+        {
+            BuildPoolChunk(chunk, data, BlockOf, Get, Solid, collision, origin);
+            yield return null;
+        }
 
         for (var b = 0; b < builders.Length; b++)
         {
@@ -3014,17 +3341,38 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             go.transform.SetParent(chunk.root.transform, false);
             foreach (var pair in builders[b])
             {
+                StepIs("renderer", coord, b);
                 var mesh = AddRenderer(go, pair.Key, pair.Value, chunk.root.transform.position.y + ceiling);
-                if (mesh != null) chunk.meshes.Add(mesh);
+                if (mesh != null)
+                {
+                    chunk.meshes.Add(mesh);
+                    // The slot's build: the vertex buffers reach the GPU now, not at the first draw after Space (the CPU copy stays).
+                    if (stepped) mesh.UploadMeshData(false);
+                }
+                yield return null;
             }
         }
+        StepIs("collision", coord);
         var col = new GameObject("Collision");
         col.transform.SetParent(chunk.root.transform, false);
         var shell = col.AddComponent<MeshCollider>();
-        shell.sharedMesh = collision.ToMesh("Chunk collision " + coord);
-        chunk.meshes.Add(shell.sharedMesh);
+        var shellMesh = collision.ToCollisionMesh("Chunk collision " + coord);
+        chunk.meshes.Add(shellMesh);
+        if (stepped)
+        {
+            // Cooked on a worker (Physics.BakeMesh is thread-safe), so the assignment below finds the cooking done and the main
+            // thread pays almost nothing (技术美术 12-05). AbortPrebuildSteps completes the job before the mesh can go.
+            stepBake = new BakeJob { mesh = shellMesh.GetEntityId(), options = shell.cookingOptions }.Schedule();
+            stepBaking = true;
+            while (!stepBake.IsCompleted) yield return EndFrame;
+            stepBake.Complete();
+            stepBaking = false;
+        }
+        shell.sharedMesh = shellMesh;
         shellColliders.Add(shell);
+        yield return null;
 
+        StepIs("keys", coord);
         SpawnKeyHost(chunk, data);   // D1.6 (contract M3): the key's host on every build, held key or not
         // M3: a floor-key floor has no zone keys (the data keeps them: the carve hash, L5 and the verification are unchanged).
         // Q1 B: nor has a floor below a station floor (ZoneKeysOff).
@@ -3034,17 +3382,25 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             var atSpot = data.keySpot && !KeyRoomInStartArea(data);
             if (!IsReserved(atSpot ? data.keyCell : data.keySiteCell)) SpawnKey(chunk, data, atSpot);
         }
+        yield return null;
         // M3: the floor key at the station's KeySpot, in the chunk holding that cell (c or c', both pinned), until taken: a
         // drop or a rebuild brings it back once, never twice.
         if (floorKey && !keysHeld.Contains(FloorKeyZone) && StationAnchor(ModuleMarkerKind.KeySpot, out var floorKeyAt, out var floorKeyTurn, out var floorKeyCell)
             && MapGrid.ChunkOf(floorKeyCell) == coord)
             SpawnFloorKey(chunk, floorKeyAt, floorKeyTurn);
         // The reception gate (FrontRoomsMapWorld.Reception.cs): the door key on the SECURITY counter, until taken.
+        StepIs("door key and relay entries", coord);
         SpawnDoorKeyIn(chunk, coord);
         RegisterRelayEntries(chunk, data);
+        yield return null;
+        StepIs("zone grades and pool looks", coord);
         AddZoneGrades(chunk, data);
         AddPoolLooks(chunk, data);
+        yield return null;
+        StepIs("wall fixtures", coord);
         if (!Cache.HasPool || !PoolChunkHasCells(data)) FrontRoomsWallFixtures.Install(chunk.root.transform, wallFaces, Cache.Generator.Seed, data, FixtureKeepOut(coord), chunk.meshes);
+        yield return null;
+        StepIs("furnishing queue", coord);
         Furnish(chunk, data);
         built[coord] = chunk;
     }
@@ -3063,7 +3419,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         if (builder.vertices.Count == 0 || material == null) return null;
         var go = new GameObject(material.name);
         go.transform.SetParent(parent.transform, false);
-        var mesh = builder.ToMesh(parent.name + " " + material.name);
+        var mesh = builder.ToMesh(parent.name + " " + material.name, NeedsTangents(material));
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
         var r = go.AddComponent<MeshRenderer>();
         r.sharedMaterial = material;
@@ -3080,6 +3436,26 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             r.SetPropertyBlock(props);
         }
         return mesh;
+    }
+
+    // Mesh tangents only where the material reads them (技术美术 12-05: RecalculateTangents made a block renderer a 20-25 ms step).
+    // FrontRooms/Surface reads them only with _FR_MESH_UV: in its world-planar projection the forward pass builds its own frame
+    // from the position and normal (FrontRoomsSurface.shader, PlanarFrame), and its DepthNormals pass has no normal map. URP Lit and
+    // Simple Lit read them only with a normal, detail or height map. Any other shader keeps them. Decided once per material.
+    static readonly Dictionary<Material, bool> tangentsWanted = new Dictionary<Material, bool>();
+
+    static bool NeedsTangents(Material material)
+    {
+        if (material == null) return true;
+        if (tangentsWanted.TryGetValue(material, out var wanted)) return wanted;
+        var shader = material.shader != null ? material.shader.name : "";
+        if (shader == "FrontRooms/Surface") wanted = material.IsKeywordEnabled("_FR_MESH_UV");
+        else if (shader == "Universal Render Pipeline/Lit" || shader == "Universal Render Pipeline/Simple Lit")
+            wanted = material.IsKeywordEnabled("_NORMALMAP") || material.IsKeywordEnabled("_DETAIL_MULX2") || material.IsKeywordEnabled("_DETAIL_SCALED")
+                || material.IsKeywordEnabled("_PARALLAXMAP");
+        else wanted = true;
+        tangentsWanted[material] = wanted;
+        return wanted;
     }
 
     delegate MeshBuilder BuilderFn(int blockIndex, Material material);
@@ -4241,10 +4617,14 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// <summary>
     /// Title-time loading (L1, FrontRooms3DGame.Prebuild.cs; 技术美术's plan 40_title_loading.md §4): this map is a prebuilt slot,
     /// built whole during the title round a stand-in nobody plays, 384 m east of the title. The game sets it before Begin and keeps
-    /// it until the slot is discarded, right after the warm pass under the curtain (L1). While set: no key is taken by walking over it, Run! rooms run no trip test,
-    /// nothing is dropped from the build (the slot keeps every chunk PrebuildWindow built), and the wall rows write both switches 0
-    /// and take no hold on the scene's fill (WallRowsStep), so nothing in the title changes; under the warm pass's
-    /// <see cref="WarmLamps"/> they run as in a begun map.
+    /// it through the title: by default the game builds it in budgeted steps while the title runs (<see cref="PrebuildSteps"/>,
+    /// <see cref="TrimSteps"/>; the map's own Update then neither streams nor furnishes); the tools build it in one go and trim it
+    /// (<see cref="TrimToWindow"/>). At Space the game moves it behind the terminal door (<see cref="Rebase"/>), hands it the player
+    /// (<see cref="SetPlayer"/>) and clears this; a slot Space cannot take (still being built, or off the print lattice) is
+    /// discarded instead. While set: no key is taken by walking
+    /// over it, Run! rooms run no trip test, nothing is dropped from the build (the slot keeps every chunk PrebuildWindow built), and
+    /// the wall rows write both switches 0 and take no hold on the scene's fill (WallRowsStep), so nothing in the title changes;
+    /// under the warm pass's <see cref="WarmLamps"/> they run as in a begun map.
     /// </summary>
     public bool Prebuilding { get; set; }
 

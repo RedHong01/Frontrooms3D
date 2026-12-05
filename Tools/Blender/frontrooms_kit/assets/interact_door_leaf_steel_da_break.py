@@ -5,9 +5,9 @@ shows before it gives), baked throws (4 per family), the leak card.
 
 A steel leaf never splinters: it dents, bows and opens its edge seam, and stays whole (50 3.5). So unlike the veneer family
 (lofted, split, torn) this family is the INTACT kit cut and deformed (interact_door_break_kitcut): the intact
-Kit_DoorLeaf_Steel_DA is built here with its own recipe, a window Z 0.60..0.995 x Y 0.50..1.22 is cut out by planes (the top
-stays under SteelLite's lite kit at Y 1.229, so both leaves share the cassettes), and the window is refined and deformed per
-stage:
+Kit_DoorLeaf_Steel_DA is built here with its own recipe (as it was before door vision's lite: CASSETTE_LEAF), a window
+Z 0.60..0.995 x Y 0.50..1.22 is cut out by planes (the top stays under SteelLite's lite kit at Y 1.229, so both leaves share
+the cassettes), and the window is refined and deformed per stage:
   M     the push face's contact dish, 3 mm (the Relay's forearm at Y ~1.08, Z ~0.745), enamel crazing in the onset mask
   D1    the leaf bows 8 mm toward the burst side round the lock; dish 6 mm; the lock edge crushed 1.5 mm (latch gap 4.5 mm)
   D2    bow 15 mm; dish 10 mm; the lock edge crushed 6 mm (latch gap 9 mm, a lit line: the leak card); the EDGE SEAM opens
@@ -19,15 +19,21 @@ normals), so the swap frame changes only the window. Every field is zero with ze
 
 Run (one Blender, headless):
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup \
-      --python Tools/Blender/frontrooms_kit/assets/interact_door_leaf_steel_da_break.py -- [--out-root <unity project>]
+      --python Tools/Blender/frontrooms_kit/assets/interact_door_leaf_steel_da_break.py -- [--out-root <unity project>] \
+      [--cassette-leaf pre_lite|lited]
 
 Writes into Assets/Resources/Props/Models/:
-  Kit_DoorLeafBreak_Steel_DA          base + family sidecar: body_L0..L2 (Steel_DA minus the window)
   Kit_DoorLeafBreak_Steel_DA_M0..M2   per motif: cas_<M|D1|D2|TORN>_L0..L2, leak_D1, leak_D2
   Kit_DoorLeafBreak_Steel_DA_Deb0..2  per motif: deb_chip_00..09 (enamel flakes off the crushed lock edge), deb_gyp_00..05
                                       (gypsum from the frame anchors behind the strike); readable (the floor merge)
   Kit_DoorLeafBreak_SteelLite_DA      base only: body_L0..L2 (SteelLite_DA minus the same window); its sidecar points at the
                                       Steel family's motifs, debris and throws
+Not the family's base Kit_DoorLeafBreak_Steel_DA (3D建模, 2026-12-05): door_break_lite_bases.py writes it since door vision
+(2026-10-30 20:43), the lited Steel_DA minus the window, and its sidecar carries this family's motifs, throws, palettes and
+anchors forward (door_break_map_bases.py and door_break_reception_bases.py copy them from there). This generator used to write
+its own base there too, over the landed one (the leaf cut across every face, no liteBody, no door_vision tag); now it only
+checks that the family fields it computes equal that sidecar's (family_check), so a change to the motifs here cannot leave the
+family sidecar behind unnoticed.
 Canonical burst toward +X (the push face is -X); the run time mirrors for a -X burst.
 """
 
@@ -43,14 +49,22 @@ sys.path.insert(0, os.path.dirname(HERE))
 
 import interact_door_break_common as bc  # noqa: E402
 
-NAME = "Kit_DoorLeafBreak_Steel_DA"
+NAME = "Kit_DoorLeafBreak_Steel_DA"            # the family (its base and sidecar: door_break_lite_bases.py's)
 LITE_NAME = "Kit_DoorLeafBreak_SteelLite_DA"
-INTACT = "Kit_DoorLeaf_Steel_DA"
-HANGS_ON = ["Kit_DoorLeaf_Steel_DA", "Kit_DoorLeaf_Steel_PaintedMetal_DA"]
 LITE_HANGS_ON = ["Kit_DoorLeaf_SteelLite_DA"]
 MOTIF_SEEDS = (1, 2, 3)
 THROWS = 4
 STAGES = ("M", "D1", "D2", "TORN")
+# The leaf the window (every cassette) is cut from, named here rather than whatever interact_door_leaf_steel_da.build() makes
+# today (3D建模, 2026-12-05, W/modeling/break_generators):
+#   "pre_lite"  the landed Steel_DA_M0-M2 (cut 2026-10-30 17:33): Kit_DoorLeaf_Steel_DA before door vision gave it its DA-L1
+#               lite (20:43), i.e. build_steel(kit, Random(41250)) with no extra, that generator's build() at git a4e9844a.
+#   "lited"     today's Kit_DoorLeaf_Steel_DA. The lite lies outside the window (Z <= 0.5495) but re-triangulates the face
+#               the window is cut from (+108 tris in every cassette stage at LOD0, +56 at LOD1, an unused Glass_Wired slot), so
+#               it re-cuts every cassette and changes SteelLite_DA's sidecar (casTris, intactTris): new kits to land, a
+#               deliberate choice only.
+CASSETTE_LEAF = "pre_lite"
+FAMILY_FIELDS = ("material", "anchors", "burst", "window", "motifs", "throws", "palettes")   # family_check
 
 ENAMEL, CORE_STEEL, GYPSUM, CHROME, ALU, LEAK = "Door_Enamel", "Door_CoreSteel", "Door_CoreGypsum", "Prop_Chrome", "Prop_Aluminium", "Door_LeakCard"
 bc.SLOT_COLOURS.update({ENAMEL: (0.61, 0.56, 0.43), CORE_STEEL: (0.45, 0.33, 0.20), GYPSUM: (0.85, 0.84, 0.80), CHROME: (0.7, 0.7, 0.7)})
@@ -313,16 +327,54 @@ def stage_info(motif):
     return out
 
 
+def cassette_leaf(sd, source=CASSETTE_LEAF):
+    """The intact leaf the window is cut from (CASSETTE_LEAF), as kc.build_intact takes it (NAME, build, SMOOTH_ANGLE);
+    sd = interact_door_leaf_steel_da."""
+    import types
+    if source == "lited":
+        return sd
+    if source != "pre_lite":
+        raise ValueError("cassette leaf %r: pre_lite or lited" % (source,))
+
+    def build(kit):
+        sd.build_steel(kit, random.Random(41250))
+        sd.meta(kit, sd)
+    return types.SimpleNamespace(NAME=sd.NAME, SMOOTH_ANGLE=sd.SMOOTH_ANGLE, build=build)
+
+
+def family_check(models, common):
+    """The family fields this run computed vs the family sidecar's (NAME.json: door_break_lite_bases.py writes it and carries
+    them forward; door_break_map_bases.py and door_break_reception_bases.py copy them). True when they are equal."""
+    path = os.path.join(models, NAME + ".json")
+    if not os.path.exists(path):
+        print("[steel] family sidecar %s.json: not in this project, not checked" % NAME)
+        return True
+    with open(path) as f:
+        side = json.load(f)
+    behind = [k for k in FAMILY_FIELDS if json.loads(json.dumps(common[k])) != side.get(k)]
+    if behind:
+        print("[steel] FAMILY SIDECAR BEHIND: %s.json's %s differ from this run's (%s.json holds this run's): put them into "
+              "it, then re-run door_break_lite_bases.py, door_break_map_bases.py and door_break_reception_bases.py"
+              % (NAME, ", ".join(behind), LITE_NAME))
+        return False
+    print("[steel] family sidecar %s.json: %s equal to this run's" % (NAME, ", ".join(FAMILY_FIELDS)))
+    return True
+
+
 def main(argv):
     import interact_door_break_kitcut as kc
     import interact_door_leaf_steel_da as sd
     import interact_door_leaf_steel_lite_da as sl
     out_root = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
+    leaf = CASSETTE_LEAF
     i = 0
     while i < len(argv):
         if argv[i] == "--out-root":
             out_root = argv[i + 1]; i += 2; continue
+        if argv[i] == "--cassette-leaf":
+            leaf = argv[i + 1]; i += 2; continue
         i += 1
+    print("[steel] cassette leaf: %s" % leaf)
     models = os.path.join(out_root, "Assets", "Resources", "Props", "Models")
     os.makedirs(models, exist_ok=True)
     pal = {}
@@ -332,7 +384,7 @@ def main(argv):
     palettes = [{"name": k, "linear": [c for col in v for c in col]} for k, v in pal.items()]
 
     # 1. the intact leaves, cut
-    intact, _kit = kc.build_intact(sd)
+    intact, _kit = kc.build_intact(cassette_leaf(sd, leaf))
     bodies, wins = {}, {}
     for lv, pc in intact.items():
         for v in (WIN_Y0, WIN_Y1):
@@ -350,7 +402,7 @@ def main(argv):
 
     budget = []
     motifs_meta = []
-    base_tris = {"body_L%d" % lv: p.tris() for lv, p in bodies.items()}
+    base_tris = {"body_L%d" % lv: p.tris() for lv, p in bodies.items()}   # the cut leaf's body: the budget only (not written)
     for k, seed in enumerate(MOTIF_SEEDS):
         motif = Motif(seed)
         pieces = {}
@@ -405,8 +457,7 @@ def main(argv):
         "palettes": palettes,
         "intactTris": [intact_tris.get(lv, 0) for lv in (0, 1, 2)],
     }
-    meta = dict(common, intact=INTACT, hangsOn=HANGS_ON, budget=budget, triangles=base_tris.get("body_L0", 0), trianglesLod1=base_tris.get("body_L1", 0))
-    kc.export(models, NAME, {"body_L%d" % lv: p for lv, p in bodies.items()}, meta=meta, tags=("production_p3",))
+    # no family base here (module docstring): Kit_DoorLeafBreak_Steel_DA is door_break_lite_bases.py's; family_check below
     lite_tris = {"body_L%d" % lv: p.tris() for lv, p in lite_bodies.items()}
     meta_l = dict(common, intact="Kit_DoorLeaf_SteelLite_DA", hangsOn=LITE_HANGS_ON, triangles=lite_tris.get("body_L0", 0), trianglesLod1=lite_tris.get("body_L1", 0),
                   note="SteelLite: the window stays under the lite kit (Y 1.229), so it shares the Steel family's cassettes, debris and throws")
@@ -419,6 +470,7 @@ def main(argv):
             print("[steel] m%d %-9s LOD%d %5d / %5d %s" % (b["motif"], b["part"], b["lod"], b["tris"], b["budget"], "OK" if b["ok"] else "OVER"))
     print("[steel] budgets: %d checks, %d over" % (len(budget), len(over)))
     print("[steel] palettes: %s" % (", ".join(sorted(pal.keys())) or "MISSING"))
+    family_check(models, common)
 
 
 if __name__ == "__main__":

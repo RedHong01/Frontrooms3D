@@ -15,7 +15,7 @@ using PromptRole = FrontRoomsPromptBar.Role;
 /// GRAPHICS a live preview of the game at the current settings, and on COMFORT and ASSIST, while a phone row has the focus,
 /// the same picture with the phone raised over it as the game draws it (IA section 8.3). A chosen row opens in place to twice
 /// its height and says what its choice means in its own second line, and a map row unfolds its graph under it
-/// (SETTINGS_MOTION.md, Red 2026-11-01).
+/// (SETTINGS_MOTION.md, Red 2026-11-01). Q and E deal the next group's rows in as cards (4 · RE-DEAL, Red 2026-12-05: SetTab).
 /// Clicking the preview (or SPACE)
 /// leaves the sheet to show the game full screen; a click (or SPACE, ESC) brings it back (Red, 2026-10-24).
 /// A pad works it too, with the touch sheet's buttons (2026-10-31: HandleKeys), and its words follow the device in use.
@@ -213,12 +213,12 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     RectTransform frameOsd;
     Text frameLabel;
     float pictureH = -1f, frameReadW;
-    // Page motion (Red, 2026-11-01): the list fades out as a map comes in and back as it leaves; the detail column, the corner
-    // buttons and the hint line fade up with their new words; a map going back is animated until it has hidden itself.
-    CanvasGroup listGroup, detailGroup;
+    // Page motion (Red, 2026-11-01): a phone row's picture fades up as a new column does; the corner buttons and the hint line
+    // fade up with their new words as a map unfolds or folds; a map going back is animated until it has hidden itself. (A group
+    // switch deals cards instead: SetTab.)
+    CanvasGroup detailGroup;
     readonly List<CanvasGroup> cornerGroups = new List<CanvasGroup>();
-    readonly FrontRoomsTouchMotion.Value listFade = new FrontRoomsTouchMotion.Value(1f), detailFade = new FrontRoomsTouchMotion.Value(1f),
-        cornerFade = new FrontRoomsTouchMotion.Value(1f);
+    readonly FrontRoomsTouchMotion.Value detailFade = new FrontRoomsTouchMotion.Value(1f), cornerFade = new FrontRoomsTouchMotion.Value(1f);
     FrontRoomsKeyMapView closingPage;
     // What the open map was last fitted to (FitMap).
     FrontRoomsKeyMapView mapFitPage;
@@ -248,6 +248,8 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     sealed class RowView
     {
         public RectTransform Rect;
+        // Its card's alpha in a group switch (4 · RE-DEAL); 1 at rest.
+        public CanvasGroup Group;
         public Text Label, Value;
         public Image Changed, Divider;
         public readonly List<Image> Cells = new List<Image>();
@@ -316,11 +318,29 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         rule.rectTransform.anchorMin = new Vector2(0f, 1f); rule.rectTransform.anchorMax = new Vector2(1f, 1f);
         rule.rectTransform.pivot = new Vector2(0f, 1f);
         rule.rectTransform.offsetMin = new Vector2(M, -233f); rule.rectTransform.offsetMax = new Vector2(-M, -232f);
+        // A group switch's old hand (SetTab), under the new one: its rows in a mask of their own, 24 px wider than the list's
+        // each side, and the picture column's parts while they leave.
+        ghostMask = Node(root, "Old hand");
+        ghostMask.gameObject.AddComponent<RectMask2D>();
+        ghostGroup = ghostMask.gameObject.AddComponent<CanvasGroup>();
+        ghostGroup.blocksRaycasts = false;
+        ghostGroup.interactable = false;
+        ghostContent = Node(ghostMask, "Rows");
+        ghostMask.gameObject.SetActive(false);
         listMask = Node(root, "List");
         listMask.gameObject.AddComponent<RectMask2D>();
-        listGroup = listMask.gameObject.AddComponent<CanvasGroup>();
         listContent = Node(listMask, "Rows");
         Place(listContent, 0f, 0f, 1026f, 10f);
+        // The yellow bar while cards are dealt: apart from them, at the focused row (LayoutRows).
+        dealBar = Img(listContent, Accent, 1f);
+        dealBar.gameObject.SetActive(false);
+        ghostColumn = Node(root, "Old column");
+        ghostColumn.anchorMin = ghostColumn.anchorMax = new Vector2(1f, 1f); ghostColumn.pivot = new Vector2(0f, 1f);
+        ghostColumn.sizeDelta = new Vector2(DetailW, 760f);
+        ghostColumnGroup = ghostColumn.gameObject.AddComponent<CanvasGroup>();
+        ghostColumnGroup.blocksRaycasts = false;
+        ghostColumnGroup.interactable = false;
+        ghostColumn.gameObject.SetActive(false);
         detail = Node(root, "Detail");
         detail.anchorMin = detail.anchorMax = new Vector2(1f, 1f); detail.pivot = new Vector2(0f, 1f);
         detail.sizeDelta = new Vector2(DetailW, 760f);
@@ -357,6 +377,8 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
             frameDashes.Add(d);
         }
         frameOsd.gameObject.SetActive(false);
+        // In the order they were made, so lent and returned they keep their stacking.
+        columnParts = new[] { preview2Frame.rectTransform, preview.rectTransform, phoneNode, previewCaption.rectTransform, captionBar.Root, frameOsd };
         hints = Txt(root, "", mono, 13, new Color(Paper.r, Paper.g, Paper.b, .75f), TextAnchor.LowerLeft);
         hints.rectTransform.anchorMin = hints.rectTransform.anchorMax = Vector2.zero; hints.rectTransform.pivot = Vector2.zero;
         hints.rectTransform.anchoredPosition = new Vector2(M, M - 8f); hints.rectTransform.sizeDelta = new Vector2(1200f, 20f);
@@ -390,6 +412,10 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         cornerGroups.Add(pageDefaults.gameObject.AddComponent<CanvasGroup>());
         languageStrip = FrontRoomsLanguageStrip.Create(listContent, serif);
         languageStrip.SetActive(false);
+        // Its card's alpha in a group switch: it lives in the list, so it follows its row's card in and out (AnimateSwitch).
+        stripGroup = languageStrip.Root.gameObject.AddComponent<CanvasGroup>();
+        stripGroup.blocksRaycasts = false;
+        stripGroup.interactable = false;
         FrontRoomsLanguage.Changed += OnLanguageChanged;
 
         // PEEK: the game full screen, only a quiet line at the margin (no backing card), like the HUD.
@@ -426,6 +452,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
 
     public void SetOpen(bool value)
     {
+        EndSwitch();
         open = value;
         if (!open) SetPeek(false);
         gameObject.SetActive(open);
@@ -484,30 +511,326 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         return r.PhonePage.HasValue && r.Key != FrontRoomsSettingsMenu.Key.PhoneReduce && r.Options != null && r.Options.Length >= 2 ? r : null;
     }
 
-    void SetTab(int index)
+    // ------------------------------------------------------------- the group switch (Q / E): 4 · RE-DEAL
+
+    // Red, 2026-12-05 12:21 (交互设计's chat: "选4redeal"), of 交互设计's four directions (settings_motion/final/SPEC.md §4 · 4; its
+    // numbers are the ones the final clips were drawn with, settings_motion/fix/tools/motion.py). The rows are cards. The new
+    // group's are dealt in from the key's side, top first: each from 24 px out over 0.14 s (ease-out quart), its alpha
+    // 1 - (1 - u/0.10)^3, the first 0.04 s after the press and each next Δ later, Δ = min(0.014, 0.06 / (slots - 1)); a leading
+    // section header comes with the first row, and the picture column is card 0. The old cards slide 18 px the other way over
+    // 0.05 s at alpha (1 - u/0.05)^2.5, each starting a beat (0.04 s) ahead of the new card at its height: they leave in the
+    // deal's wave, top first, and the list is never empty. An open map leaves as one card. The yellow bar is drawn apart from
+    // the cards and cuts to the new focused row on the press frame; each landing row's divider ticks (0.07 s after its card
+    // starts, +0.30 decaying as (1 - τ/0.16)^2); LANGUAGE's charms swing as their row lands (FrontRoomsLanguageStrip.Deal). The
+    // tab words, the rule and the chips cut; out of a map the corner's boxes stay and only their words fade through. A press
+    // while a group is still arriving turns its cards round from where they are (newest wins; the old hand still leaving is
+    // dropped). Reduce Motion: one hand-over, no stagger, no move, no tick, no swing: old seen a0 (1 - OutCubic(t/0.06)), new
+    // seen OutCubic((t - 0.02)/0.10). The clock starts a frame early (33 ms at most), so the press frame already draws the
+    // switch's first frame.
+    const float DealInPx = 24f, DealInAt = .04f, DealInX = .14f, DealInA = .10f, DealOutPx = 18f, DealOutS = .05f, DealSpread = .06f,
+        DealStep = .014f, TickAt = .07f, TickS = .16f, TickA = .30f, SwingAt = .10f, HandIn = .02f, HandInS = .10f, HandOutS = .06f,
+        WordOutS = .05f, WordInAt = .03f, WordInS = .09f, DividerAlpha = .08f;
+    float switchAt = -10f, switchStep, dealEnd = -10f, ghostEnd = -10f;
+    int switchSide = 1;
+    bool switchReduced;
+
+    // A card of the old hand: a row, the whole list with an open map, or the picture column. Top: its top on screen (list-local),
+    // until the new list is laid out and gives it its beat, Delay.
+    sealed class Card
     {
-        // The new list and its column fade up (Red, 2026-11-01); a map goes with the list it is in.
-        var fromPage = pageOpen;
-        if (pageOpen) { pageOpen = false; page.SetActive(false); }
-        if (closingPage != null) { closingPage.SetActive(false); closingPage = null; }
-        var reduced = FrontRoomsHandheld.ReduceMotion;
-        if (reduced) { listFade.Snap(1f); detailFade.Snap(1f); cornerFade.Snap(1f); }
-        else
-        {
-            var delay = fromPage ? .06f : 0f;
-            listFade.Restart(0f, 1f, .16f, FrontRoomsTouchMotion.Ease.OutCubic, delay);
-            detailFade.Restart(0f, 1f, .16f, FrontRoomsTouchMotion.Ease.OutCubic, delay);
-            if (fromPage) cornerFade.Restart(0f, 1f, .2f, FrontRoomsTouchMotion.Ease.OutCubic, delay);
-        }
-        corner = Corner.None;
+        public RectTransform Rect;
+        public CanvasGroup Group;
+        public float BaseX, X0, A0 = 1f, Top, Delay;
+    }
+
+    readonly List<Card> ghosts = new List<Card>();
+    readonly List<RowView> ghostRows = new List<RowView>();
+    RectTransform ghostMask, ghostContent, ghostColumn;
+    CanvasGroup ghostGroup, ghostColumnGroup, stripGroup;
+    // The picture column's parts, lent to the old hand while it leaves (a held frame: nothing renders into the picture then).
+    RectTransform[] columnParts;
+    bool columnLent;
+    // The open map the old hand took; LANGUAGE's strip, which stays in the list and follows its old row's card out.
+    FrontRoomsKeyMapView ghostMap;
+    Card stripCard;
+    float stripLeft, stripTop;
+    Image dealBar;
+    // Out of a map: BACK · DEFAULTS hand the corner back to RESUME · END RUN (SwapCorner), their words' alphas at the press.
+    float cornerSwapAt = -10f, pageBackWord = 1f, pageDefaultsWord = 1f;
+    readonly Dictionary<Image, List<Image>> keylineEdges = new Dictionary<Image, List<Image>>();
+
+    static float OutCubic(float t) { t = Mathf.Clamp01(t); var u = 1f - t; return 1f - u * u * u; }
+
+    // What the eye reads, as an alpha: Unity blends the sheet in linear light (SPEC §2.6).
+    static float Pa(float seen) => Mathf.Pow(Mathf.Clamp01(seen), 2.2f);
+
+    bool Dealing(float now) => switchAt > -5f && now < dealEnd;
+
+    // A card's slot: the list's items top to bottom, a leading section header sharing the first row's.
+    int SlotOf(int i) => rows != null && rows.Count > 1 && rows[0].Kind == Kind.Header ? Mathf.Max(0, i - 1) : i;
+
+    int LastSlot() => rows == null || rows.Count == 0 ? 0 : SlotOf(rows.Count - 1);
+
+    // The slot of the new list's lowest card whose top is at or above y (0 above the first).
+    int SlotAt(float y)
+    {
+        var best = 0;
+        for (var i = 0; i < views.Count && i < rows.Count; i++)
+            if (views[i] != null && views[i].Y <= y + .5f) best = Mathf.Max(best, SlotOf(i));
+        return best;
+    }
+
+    // An arriving card's time since it started: 0.04 s and its slot's beats after the press (at once under Reduce Motion).
+    float SinceDealt(int slot, float now) => now - switchAt - (switchReduced ? 0f : DealInAt + slot * switchStep);
+
+    float DealtX(float u) => switchReduced ? 0f : switchSide * DealInPx * (1f - OutQuart(u / DealInX));
+
+    float DealtAlpha(float u) => switchReduced ? Pa(OutCubic((u - HandIn) / HandInS)) : OutCubic(u / DealInA);
+
+    // Where a row of the new hand (or the column, slot 0) stands: 0 at rest.
+    float DealX(int slot, float now) => Dealing(now) ? DealtX(SinceDealt(slot, now)) : 0f;
+
+    /// <summary>Shows group <paramref name="index"/> (wrapping), dealt in from <paramref name="side"/>: -1 from the left (Q, LB,
+    /// the Q chip, a tab left of this one), +1 from the right (E, Tab, RB, the E chip, a tab to the right). The tab already shown
+    /// does nothing.</summary>
+    void SetTab(int index, int side)
+    {
         var n = FrontRoomsSettingsMenu.Tabs.Length;
-        CurrentTab = FrontRoomsSettingsMenu.Tabs[(index % n + n) % n];
+        var next = FrontRoomsSettingsMenu.Tabs[(index % n + n) % n];
+        if (next == CurrentTab) return;
+        var now = FrontRoomsTouchMotion.Now;
+        switchAt = now - Mathf.Min(FrontRoomsTouchMotion.Delta, 1f / 30f);
+        switchSide = side < 0 ? -1 : 1;
+        switchReduced = FrontRoomsHandheld.ReduceMotion;
+        // The old hand: every card on screen, at rest or still arriving, from where the last frame drew it. A map leaves with its
+        // list as one card, and the corner goes back to RESUME · END RUN with its words fading through.
+        var fromPage = pageOpen;
+        DealOut(fromPage);
+        if (fromPage)
+        {
+            pageOpen = false;
+            pageBackWord = pageBackText.color.a;
+            pageDefaultsWord = pageDefaultsText.color.a;
+            cornerFade.Snap(1f);
+            cornerSwapAt = switchAt;
+        }
+        if (closingPage != null) { closingPage.SetActive(false); closingPage = null; }
+        corner = Corner.None;
+        dragRow = -1;
+        CurrentTab = next;
         ResetOpen();
         signature = null;
         FrontRoomsSettingsMenu.LatchControlsOrder();
         rows = ListRows();
+        var last = LastSlot();
+        switchStep = switchReduced ? 0f : Mathf.Min(DealStep, DealSpread / Mathf.Max(1, last));
+        dealEnd = switchAt + (switchReduced ? HandIn + HandInS : DealInAt + last * switchStep + Mathf.Max(DealInX, TickAt + TickS));
+        animateUntil = Mathf.Max(animateUntil, dealEnd + .05f);
         Focus = FirstSelectable();
         Refresh();
+        // The old cards' beats against the new list, laid out now; LANGUAGE's charms swing as their row lands.
+        ghostEnd = switchAt;
+        foreach (var c in ghosts)
+        {
+            c.Delay = switchReduced ? 0f : switchStep * SlotAt(c.Top);
+            ghostEnd = Mathf.Max(ghostEnd, switchAt + c.Delay + (switchReduced ? HandOutS : DealOutS));
+        }
+        for (var i = 0; !switchReduced && i < rows.Count && i < views.Count; i++)
+            if (rows[i].Kind == Kind.Language) languageStrip.Deal(switchSide, switchAt + DealInAt + SlotOf(i) * switchStep + SwingAt - now);
+        AnimateSwitch(now);
+    }
+
+    // The old hand at the press, under the new one: the rows in a mask 24 px wider than the list's each side, at the scroll they
+    // had, each a card (with an open map, the whole list one card); the picture column's parts lent to a card of their own.
+    void DealOut(bool mapOpen)
+    {
+        DropGhosts();
+        var scrolled = listContent.anchoredPosition.y;
+        Place(ghostMask, listMask.anchoredPosition.x - DealInPx, -listMask.anchoredPosition.y, listMask.sizeDelta.x + 2f * DealInPx, listMask.sizeDelta.y);
+        Place(ghostContent, DealInPx, -scrolled, listContent.sizeDelta.x, listContent.sizeDelta.y);
+        ghostGroup.alpha = 1f;
+        for (var i = 0; i < views.Count; i++)
+        {
+            var v = views[i];
+            if (v == null) continue;
+            var x = v.Rect.anchoredPosition.x;
+            var a = v.Group != null ? v.Group.alpha : 1f;
+            v.Rect.SetParent(ghostContent, false);
+            // The bar cuts to the new focused row: the old hand has none.
+            if (v.Bar != null) v.Bar.color = Color.clear;
+            ghostRows.Add(v);
+            if (mapOpen) continue;
+            if (a <= .003f) { v.Rect.gameObject.SetActive(false); continue; }
+            var card = new Card { Rect = v.Rect, Group = v.Group, X0 = x, A0 = a, Top = v.Y - scrolled };
+            ghosts.Add(card);
+            if (rows != null && i < rows.Count && rows[i].Kind == Kind.Language && languageStrip.Root.gameObject.activeSelf)
+            {
+                stripCard = card;
+                stripTop = v.Y - scrolled;
+            }
+        }
+        views.Clear();
+        if (mapOpen)
+        {
+            ghostMap = page;
+            ClipOf(page).SetParent(ghostContent, false);
+            ghosts.Add(new Card { Rect = ghostContent, Group = ghostGroup, BaseX = DealInPx });
+        }
+        ghostMask.gameObject.SetActive(ghostRows.Count > 0);
+        if (!PictureShown) return;
+        var at = -M - DetailW;
+        ghostColumn.anchoredPosition = new Vector2(at, -ListTop);
+        foreach (var part in columnParts) part.SetParent(ghostColumn, false);
+        columnLent = true;
+        ghostColumn.gameObject.SetActive(true);
+        ghosts.Add(new Card { Rect = ghostColumn, Group = ghostColumnGroup, BaseX = at, X0 = detail.anchoredPosition.x - at, A0 = detailGroup.alpha });
+    }
+
+    // The old hand gone: its rows destroyed; what it borrowed home (LANGUAGE's strip, the open map, the picture column's parts).
+    void DropGhosts()
+    {
+        if (stripCard != null)
+        {
+            stripCard = null;
+            stripGroup.alpha = 1f;
+            if (!HasRow(Kind.Language)) languageStrip.SetActive(false);
+        }
+        if (ghostMap != null)
+        {
+            var clip = ClipOf(ghostMap);
+            clip.SetParent(listContent, false);
+            clip.SetAsFirstSibling();
+            if (!pageOpen || page != ghostMap) ghostMap.SetActive(false);
+            ghostMap = null;
+        }
+        foreach (var v in ghostRows) if (v != null && v.Rect != null) Destroy(v.Rect.gameObject);
+        ghostRows.Clear();
+        ghosts.Clear();
+        ghostMask.gameObject.SetActive(false);
+        if (columnLent) { ReturnColumn(); DrawDetail(); }
+        ghostColumn.gameObject.SetActive(false);
+        ghostEnd = -10f;
+    }
+
+    void ReturnColumn()
+    {
+        if (!columnLent) return;
+        columnLent = false;
+        foreach (var part in columnParts) part.SetParent(detail, false);
+    }
+
+    bool HasRow(Kind kind)
+    {
+        if (rows != null) foreach (var r in rows) if (r.Kind == kind) return true;
+        return false;
+    }
+
+    // Each frame while a switch runs, and on its press frame: the new cards' alphas and ticks (LayoutRows places them), the
+    // column and LANGUAGE's strip; the old hand; the corner out of a map.
+    void AnimateSwitch(float now)
+    {
+        if (switchAt < -5f) return;
+        var t = now - switchAt;
+        var dealing = now < dealEnd;
+        var lang = -1;
+        for (var i = 0; i < views.Count && i < rows.Count; i++)
+        {
+            var v = views[i];
+            if (v == null) continue;
+            var u = SinceDealt(SlotOf(i), now);
+            var a = dealing ? DealtAlpha(u) : 1f;
+            if (v.Group != null) v.Group.alpha = a;
+            if (rows[i].Kind == Kind.Language) lang = i;
+            if (v.Divider == null) continue;
+            // The tick lies over the divider as the clips draw it, 1 - (1 - 0.08 a)(1 - tick), seen through the card's alpha.
+            var tau = u - TickAt;
+            var tick = dealing && !switchReduced && tau >= 0f && tau < TickS ? TickA * (1f - tau / TickS) * (1f - tau / TickS) : 0f;
+            v.Divider.color = new Color(Paper.r, Paper.g, Paper.b, tick > 0f ? Mathf.Min(1f, (1f - (1f - DividerAlpha * a) * (1f - tick)) / Mathf.Max(a, .001f)) : DividerAlpha);
+        }
+        var cu = SinceDealt(0, now);
+        detail.anchoredPosition = new Vector2(-M - DetailW + (dealing ? DealtX(cu) : 0f), -ListTop);
+        detailGroup.alpha = detailFade.Current * (dealing ? DealtAlpha(cu) : 1f);
+        if (lang >= 0) stripGroup.alpha = dealing ? DealtAlpha(SinceDealt(SlotOf(lang), now)) : 1f;
+        foreach (var c in ghosts)
+        {
+            var u = t - c.Delay;
+            var x = switchReduced ? c.X0 : c.X0 - switchSide * DealOutPx * Mathf.Clamp01(u / DealOutS);
+            var a = switchReduced ? Pa(Mathf.Pow(c.A0, 1f / 2.2f) * (1f - OutCubic(u / HandOutS))) : c.A0 * Mathf.Pow(1f - Mathf.Clamp01(u / DealOutS), 2.5f);
+            c.Rect.anchoredPosition = new Vector2(c.BaseX + x, c.Rect.anchoredPosition.y);
+            if (c.Group != null) c.Group.alpha = a;
+            if (c != stripCard) continue;
+            languageStrip.PlaceAt(stripLeft + x, stripTop + listContent.anchoredPosition.y);
+            stripGroup.alpha = a;
+        }
+        if (ghosts.Count > 0 && now >= ghostEnd) DropGhosts();
+        if (cornerSwapAt > -5f) SwapCorner(now - cornerSwapAt);
+        if (!dealing && ghosts.Count == 0 && cornerSwapAt < -5f) FinishSwitch();
+    }
+
+    // The switch over: every card at rest, the bars back in their rows.
+    void FinishSwitch()
+    {
+        switchAt = dealEnd = -10f;
+        foreach (var v in views)
+        {
+            if (v == null) continue;
+            if (v.Group != null) v.Group.alpha = 1f;
+            if (v.Divider != null) v.Divider.color = new Color(Paper.r, Paper.g, Paper.b, DividerAlpha);
+        }
+        stripGroup.alpha = 1f;
+        detail.anchoredPosition = new Vector2(-M - DetailW, -ListTop);
+        detailGroup.alpha = detailFade.Current;
+        if (!open || rows == null) return;
+        LayoutRows();
+        if (HasRow(Kind.Language)) PlaceLanguageStrip();
+    }
+
+    // A switch cut short: the sheet opening or closing.
+    void EndSwitch()
+    {
+        DropGhosts();
+        if (cornerSwapAt > -5f) SwapCorner(1f);
+        FinishSwitch();
+    }
+
+    // Out of a map (SPEC §7.4): a box at the same place stays at full strength and only its word fades through (old seen
+    // 1 - OutCubic(t/0.05), new OutCubic((t - 0.03)/0.09)), so no frame shows both words above 11 %; a box that moves or changes
+    // size (another language's words) fades through with its word. Done by 0.12 s.
+    void SwapCorner(float t)
+    {
+        var done = t >= WordInAt + WordInS;
+        var gone = Pa(1f - OutCubic(t / WordOutS));
+        var come = Pa(OutCubic((t - WordInAt) / WordInS));
+        SwapButton(pageBack, pageBackText, pageBackWord, back, backText, gone, come, done);
+        SwapButton(pageDefaults, pageDefaultsText, pageDefaultsWord, restart, restartText, gone, come, done);
+        if (!done) return;
+        cornerSwapAt = -10f;
+        PaintCorner(back, backText, corner == Corner.Resume);
+        PaintCorner(restart, restartText, corner == Corner.EndRun);
+        ShowPage();
+    }
+
+    void SwapButton(Image from, Text fromWord, float fromAlpha, Image to, Text toWord, float gone, float come, bool done)
+    {
+        var a = from.rectTransform;
+        var b = to.rectTransform;
+        var same = (a.anchoredPosition - b.anchoredPosition).sqrMagnitude < .25f && (a.sizeDelta - b.sizeDelta).sqrMagnitude < .25f;
+        if (keylineEdges.TryGetValue(from, out var edges))
+            foreach (var e in edges) e.color = new Color(Paper.r, Paper.g, Paper.b, done || !same ? .5f : 0f);
+        var fromGroup = from.GetComponent<CanvasGroup>();
+        var toGroup = to.GetComponent<CanvasGroup>();
+        if (done)
+        {
+            fromWord.color = new Color(Paper.r, Paper.g, Paper.b, fromAlpha);
+            if (fromGroup != null) fromGroup.alpha = cornerFade.Current;
+            if (toGroup != null) toGroup.alpha = cornerFade.Current;
+            return;
+        }
+        fromWord.color = new Color(Paper.r, Paper.g, Paper.b, fromAlpha * (same ? gone : 1f));
+        var w = toWord.color;
+        toWord.color = new Color(w.r, w.g, w.b, same ? come : 1f);
+        if (fromGroup != null) fromGroup.alpha = same ? 1f : gone;
+        if (toGroup != null) toGroup.alpha = same ? 1f : come;
     }
 
     int FirstSelectable()
@@ -546,7 +869,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         // the game, which reads this frame after the sheet, does not take it for the pad's BACK out of a shot (2026-10-31).
         if (pad.Back) { if (!ConsumeEscape()) { FrontRoomsInput.ConsumeFrame(); FrontRoomsDesktopSettingsHost.RequestClose?.Invoke(); } return; }
         var tab = Input.GetKeyDown(KeyCode.Q) ? -1 : Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Tab) ? 1 : pad.Tab;
-        if (tab != 0) { SetTab((int)CurrentTab + tab); return; }
+        if (tab != 0) { SetTab((int)CurrentTab + tab, tab); return; }
         var move = Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W) ? -1 : Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S) ? 1
             : pad.Dir.y > 0 ? -1 : pad.Dir.y < 0 ? 1 : 0;
         var step = Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A) ? -1 : Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D) ? 1 : pad.Dir.x;
@@ -650,7 +973,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         if (dir.y != 0f) { var leave = dir.y < 0f ? -1 : 1; ClosePage(); MoveFocus(leave); return; }
         if (dir.x != 0f) { page.Step(dir.x > 0f ? 1 : -1); KeepChosenVisible(); DrawPageDetail(); return; }
         var tab = Input.GetKeyDown(KeyCode.Q) ? -1 : Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Tab) ? 1 : pad.Tab;
-        if (tab != 0) { SetTab((int)CurrentTab + tab); return; }
+        if (tab != 0) { SetTab((int)CurrentTab + tab, tab); return; }
         if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space) || pad.Confirm) { page.BeginCapture(); DrawPageDetail(); return; }
         if (Input.GetKeyDown(KeyCode.Backspace) || pad.Reset) { page.ResetChosen(); DrawPageDetail(); return; }
         if (Input.GetKeyDown(KeyCode.Delete) || pad.Defaults) PressDefaults();
@@ -777,7 +1100,6 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     {
         if (closingPage != null) closingPage.SetActive(false);
         closingPage = null;
-        listFade.Snap(1f);
         detailFade.Snap(1f);
         cornerFade.Snap(1f);
     }
@@ -785,7 +1107,6 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     // Per frame: the list, the detail column, the corner buttons and the hint line follow the motion; a map folding fades out.
     void AnimatePageMotion()
     {
-        listGroup.alpha = listFade.Current;
         detailGroup.alpha = detailFade.Current;
         foreach (var g in cornerGroups) g.alpha = cornerFade.Current;
         if (closingPage != null)
@@ -823,8 +1144,10 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         FrontRoomsInput.SuspendRestart = pageOpen;
         back.gameObject.SetActive(!pageOpen);
         restart.gameObject.SetActive(!pageOpen);
-        pageBack.gameObject.SetActive(pageOpen);
-        pageDefaults.gameObject.SetActive(pageOpen);
+        // Out of a map by Q / E the old pair stays until its words have faded (SwapCorner).
+        var leaving = cornerSwapAt > -5f;
+        pageBack.gameObject.SetActive(pageOpen || leaving);
+        pageDefaults.gameObject.SetActive(pageOpen || leaving);
         DrawPrompts();
     }
 
@@ -988,6 +1311,10 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         if (rows == null) return;
         var now = FrontRoomsTouchMotion.Now;
         var w = listContent.sizeDelta.x;
+        // While cards are dealt (SetTab) each row stands where its card is, and the bar stays out of the cards: one bar, drawn
+        // apart at the focused row from the press frame.
+        var dealing = Dealing(now);
+        var dealt = false;
         var y = 8f;
         for (var i = 0; i < views.Count && i < rows.Count; i++)
         {
@@ -997,19 +1324,27 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
             var f = FoldAmount(v, now);
             v.H = v.Opens ? Mathf.Lerp(v.RestH, v.OpenH, o) : v.RestH + f * v.FoldH;
             v.Y = y;
-            PlaceIn(v.Rect, 0f, y, w, v.H);
+            PlaceIn(v.Rect, DealX(SlotOf(i), now), y, w, v.H);
             y += v.H;
             if (rows[i].Kind == Kind.Header) continue;
             PlaceIn(v.Divider.rectTransform, 0f, v.H - 1f, w, 1f);
             // Its own bar, as tall as the row: it leads the open and folds with the row; a focused row at rest keeps it (while the
             // corner has the focus no row's bar shows and the focused button is yellow, 2026-10-31).
             var focus = i == Focus && corner == Corner.None;
-            v.Bar.color = new Color(Accent.r, Accent.g, Accent.b, focus ? 1f : Mathf.Min(1f, Mathf.Max(o, f) * 4f));
             // A map row's bar stays at its name: its graph has its own bars.
-            PlaceIn(v.Bar.rectTransform, 0f, 0f, 4f, v.Unfolds ? v.RestH : v.H);
+            var barH = v.Unfolds ? v.RestH : v.H;
+            v.Bar.color = new Color(Accent.r, Accent.g, Accent.b, dealing ? 0f : focus ? 1f : Mathf.Min(1f, Mathf.Max(o, f) * 4f));
+            PlaceIn(v.Bar.rectTransform, 0f, 0f, 4f, barH);
+            if (dealing && focus)
+            {
+                PlaceIn(dealBar.rectTransform, 0f, v.Y, 4f, barH);
+                dealt = true;
+            }
             if (v.Opens) AnimateOpen(v, rows[i], o, now, w, i == Focus || i == hoverRow);
             if (v.Unfolds && rows[i].Kind == Kind.Page) AnimateFold(v, rows[i], f, i == Focus || i == hoverRow);
         }
+        if (dealBar.gameObject.activeSelf != dealt) dealBar.gameObject.SetActive(dealt);
+        if (dealt) dealBar.rectTransform.SetAsLastSibling();
         // LANGUAGE's strip follows its row while rows move.
         if (CurrentTab == Tab.Assist && FrontRoomsTouchMotion.Now < animateUntil) PlaceLanguageStrip();
         contentH = y + 8f;
@@ -1079,9 +1414,12 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         word = Txt(b.rectTransform, widest, bayon, 20, Paper, TextAnchor.MiddleCenter);
         FitKeyline(b, word, rightInset);
         word.rectTransform.anchorMin = Vector2.zero; word.rectTransform.anchorMax = Vector2.one; word.rectTransform.offsetMin = word.rectTransform.offsetMax = Vector2.zero;
+        var edges = new List<Image>(4);
+        keylineEdges[b] = edges;
         foreach (var edge in new[] { new Vector4(0f, 1f, 1f, 1f), new Vector4(0f, 0f, 1f, 0f), new Vector4(0f, 0f, 0f, 1f), new Vector4(1f, 0f, 1f, 1f) })
         {
             var e = Img(b.rectTransform, Paper, .5f);
+            edges.Add(e);
             var ert = e.rectTransform;
             ert.anchorMin = new Vector2(edge.x, edge.y); ert.anchorMax = new Vector2(edge.z, edge.w);
             ert.sizeDelta = new Vector2(edge.x == edge.z ? 1f : 0f, edge.y == edge.w ? 1f : 0f);
@@ -1145,6 +1483,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         // While a map is open every frame: a resized window keeps it on the grid.
         if (pageOpen) { LayoutFrame(); FitMap(); }
         if (FrontRoomsTouchMotion.Now < animateUntil || pageOpen) LayoutRows();
+        AnimateSwitch(FrontRoomsTouchMotion.Now);
         PlacePicture();
         if (pageOpen)
         {
@@ -1181,7 +1520,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         var controls = CurrentTab == Tab.Controls;
         Place(listMask, M, ListTop, controls ? Mathf.Max(listW, w - 2f * M) + 24f : listW + 24f, Mathf.Max(200f, root.rect.height - ListTop - (controls ? 96f : 120f)));
         listContent.sizeDelta = new Vector2(listW, listContent.sizeDelta.y);
-        detail.anchoredPosition = new Vector2(-M - DetailW, -ListTop);
+        detail.anchoredPosition = new Vector2(-M - DetailW + DealX(0, FrontRoomsTouchMotion.Now), -ListTop);
         var read = FrontRoomsSettingsMenu.TextWidth("000 FPS  ·  000.0 MS  ·  " + FrontRoomsLanguage.T("TARGET") + " " + Mathf.Max(1, FrontRoomsQuality.TargetFps), 13f, true);
         if (read != frameReadW) { frameReadW = read; pictureH = -1f; }
         PlacePicture();
@@ -1296,6 +1635,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         {
             var v = new RowView { Y = y };
             v.Rect = Node(listContent, "row · " + r.Label);
+            v.Group = v.Rect.gameObject.AddComponent<CanvasGroup>();
             if (r.Kind == Kind.Header)
             {
                 v.H = v.RestH = 32f;
@@ -1674,6 +2014,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         PlaceLanguageStrip();
         PaintCorner(back, backText, corner == Corner.Resume);
         PaintCorner(restart, restartText, corner == Corner.EndRun);
+        if (cornerSwapAt > -5f) SwapCorner(FrontRoomsTouchMotion.Now - cornerSwapAt);
     }
 
     // A corner button with the focus: an Accent fill with the word in ink, as focus is everywhere in settings; else the
@@ -1692,10 +2033,13 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     {
         var at = -1;
         for (var i = 0; i < rows.Count && i < views.Count; i++) if (rows[i].Kind == Kind.Language) at = i;
-        if (at < 0) { languageStrip.SetActive(false); return; }
+        // Out of ASSIST by Q / E the strip follows its old row's card out (AnimateSwitch), unless the new list has the row again.
+        if (at < 0) { if (stripCard == null) languageStrip.SetActive(false); return; }
+        stripCard = null;
         var left = FrontRoomsLanguageStrip.StartAfter(FrontRoomsLanguageStrip.Desktop, LanguageLabelEnd(rows[at]));
+        stripLeft = left;
         languageStrip.Layout(FrontRoomsLanguageStrip.Desktop, listContent.sizeDelta.x - left);
-        languageStrip.PlaceAt(left, views[at].Y);
+        languageStrip.PlaceAt(left + DealX(SlotOf(at), FrontRoomsTouchMotion.Now), views[at].Y);
         // Its grid (E3): five cells across the row from where its name starts, under the row's head.
         var cells = listContent.sizeDelta.x - 24f;
         languageStrip.PlaceGrid(24f - left, views[at].RestH, cells / FrontRoomsLanguageStrip.GridColumns, LangCellH);
@@ -1717,16 +2061,21 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         var arrives = phone != null && phoneRowPage == null;
         phoneRowPage = phone;
         var picture = PictureShown;
-        preview.gameObject.SetActive(picture);
-        preview2Frame.gameObject.SetActive(picture);
-        previewCaption.gameObject.SetActive(picture);
-        frameOsd.gameObject.SetActive(graphics);
-        phoneNode.gameObject.SetActive(phone != null);
-        // The picture's line names the device in use: a pad's Y opens it (2026-10-31), drawn as its chip (D); the keys keep the words.
-        previewCaption.text = FrontRoomsLanguage.T("CLICK THE PICTURE OR PRESS SPACE TO SEE IT FULL SCREEN");
-        previewCaption.enabled = !pad;
-        if (captionBar.Root.gameObject.activeSelf != (picture && pad)) captionBar.Root.gameObject.SetActive(picture && pad);
-        if (!picture) ReleasePreview();
+        // The old hand of a group switch has the picture's parts for 0.05 s; a picture wanted meanwhile takes them back.
+        if (columnLent && picture) ReturnColumn();
+        if (!columnLent)
+        {
+            preview.gameObject.SetActive(picture);
+            preview2Frame.gameObject.SetActive(picture);
+            previewCaption.gameObject.SetActive(picture);
+            frameOsd.gameObject.SetActive(graphics);
+            phoneNode.gameObject.SetActive(phone != null);
+            // The picture's line names the device in use: a pad's Y opens it (2026-10-31), drawn as its chip (D); the keys keep the words.
+            previewCaption.text = FrontRoomsLanguage.T("CLICK THE PICTURE OR PRESS SPACE TO SEE IT FULL SCREEN");
+            previewCaption.enabled = !pad;
+            if (captionBar.Root.gameObject.activeSelf != (picture && pad)) captionBar.Root.gameObject.SetActive(picture && pad);
+            if (!picture) ReleasePreview();
+        }
         DrawPhone();
         // The phone's picture arrives as a new column does.
         if (arrives && !FrontRoomsHandheld.ReduceMotion) detailFade.Restart(0f, 1f, .16f, FrontRoomsTouchMotion.Ease.OutCubic);
@@ -1749,8 +2098,9 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
             FrontRoomsPhoneView.Preview(at, at.rect, phoneRowPage.Value);
             phoneUp = true;
         }
-        else if (phoneUp)
+        else if (phoneUp && !columnLent)
         {
+            // (A group switch's old hand keeps it while it leaves: DropGhosts draws this again.)
             FrontRoomsPhoneView.Preview(null, default);
             phoneUp = false;
         }
@@ -1950,9 +2300,9 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         if (InRect(restart.rectTransform, e)) { FrontRoomsDesktopSettingsHost.RequestRestart?.Invoke(); return; }
         if (PictureShown && InRect(preview.rectTransform, e)) { SetPeek(true); return; }
         for (var i = 0; i < FrontRoomsSettingsMenu.Tabs.Length; i++)
-            if (InRect(tabTexts[i + 1].rectTransform, e) || InRect(tabRules[i + 1].rectTransform, e)) { SetTab(i); return; }
-        if (InRect(tabTexts[0].rectTransform, e)) { SetTab((int)CurrentTab - 1); return; }
-        if (InRect(tabTexts[tabTexts.Count - 1].rectTransform, e)) { SetTab((int)CurrentTab + 1); return; }
+            if (InRect(tabTexts[i + 1].rectTransform, e) || InRect(tabRules[i + 1].rectTransform, e)) { SetTab(i, i < (int)CurrentTab ? -1 : 1); return; }
+        if (InRect(tabTexts[0].rectTransform, e)) { SetTab((int)CurrentTab - 1, -1); return; }
+        if (InRect(tabTexts[tabTexts.Count - 1].rectTransform, e)) { SetTab((int)CurrentTab + 1, 1); return; }
         if (pageOpen)
         {
             var at = page.ActionAt(MapPoint(e));

@@ -3,9 +3,16 @@ day; research/door_break/50_rethink.md 3.3, 3.7, 4.3 item 2; 52_production.md). 
 intact Kit_DoorLeaf_Veneer_DA / _Veneer_Oak_DA / _Ward_DA are not touched (byte-identical): the run time hangs this
 family on all three and gives the break the intact leaf's own face, hardware and plate surfaces (the "slot swap").
 
+Latch section (3D建模, 2026-12-05): main() turns on interact_door_break_common.LATCH_SECTION and loads the intact
+Kit_DoorLeaf_Veneer_DA (load_intact_reference), so every cassette's latch end at LOD0 and LOD1 is the intact leaf's own latch
+section (its fillets, edge-band seams and wear arris) with the intact leaf's normals and UVs, and the arris no longer jumps at
+the swap; the split, strip, petal and D2 shapes stay as approved. --latch-section off builds the square latch end of the
+2026-10-30 kits.
+
 Run (one Blender, headless):
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup \
-      --python Tools/Blender/frontrooms_kit/assets/interact_door_leaf_veneer_da_break.py -- [--out-root <unity project>] [--seed 1]
+      --python Tools/Blender/frontrooms_kit/assets/interact_door_leaf_veneer_da_break.py -- [--out-root <unity project>] [--seed 1] \
+      [--latch-section on|off]
 
 Writes into Assets/Resources/Props/Models/ (each FBX with its .json sidecar; no _LOD names, so Unity builds no LODGroup;
 FrontRoomsDoorBreakVisual builds its own with the intact leaf's switch heights, 4 m and 12 m):
@@ -42,7 +49,8 @@ THROWS = 4
 LOD_DISTANCES = (4.0, 12.0, None)          # the intact leaf's
 BUDGET = {                                 # 50_rethink 3.7 (LOD2 "the zone as plain quads" for M)
     0: {"body": 2900, "cas_M": 1000, "cas_D1": 2200, "cas_D2": 4500, "cas_TORN": 4000, "debris": 3000},
-    1: {"body": 1100, "cas_M": 300, "cas_D1": 600, "cas_D2": 1200, "cas_TORN": 1000},
+    # cas_M LOD1 300 -> 340 (3D建模, 2026-12-05): the latch section, the intact LOD1's 45 deg chamfer lofted, gives 328
+    1: {"body": 1100, "cas_M": 340, "cas_D1": 600, "cas_D2": 1200, "cas_TORN": 1000},
     2: {"body": 160, "cas_M": 12, "cas_D1": 40, "cas_D2": 60, "cas_TORN": 60},
 }
 PALETTES = os.path.join(HERE, "..", "..", "..", "door_break", "palettes.json")
@@ -116,13 +124,23 @@ def export(models, name, geos, meta):
 
 def main(argv):
     out_root = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
+    latch = "on"
     i = 0
     while i < len(argv):
         if argv[i] == "--out-root":
             out_root = argv[i + 1]; i += 2; continue
+        if argv[i] == "--latch-section":
+            latch = argv[i + 1]; i += 2; continue
         i += 1
+    if latch not in ("on", "off"):
+        raise ValueError("--latch-section %r: on or off" % (latch,))
     models = os.path.join(out_root, "Assets", "Resources", "Props", "Models")
     os.makedirs(models, exist_ok=True)
+    # the latch section (module docstring; 3D建模, 2026-12-05): the cassettes' latch end is the intact leaf's
+    bc.LATCH_SECTION = latch == "on"
+    if bc.LATCH_SECTION:
+        bc.load_intact_reference(vd)
+    print("[break] latch section: %s" % latch)
     base = build_base()
     budget = []
     motifs_meta = []

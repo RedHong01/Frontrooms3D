@@ -315,7 +315,7 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     float yawP, yawV, pitchP, pitchV, viewYaw, viewPitch, walkEnv, swayPhase, swayGate, handover = 1f, gaitFwd = 1f, runShare;
     Vector3 swayEye, swayPos, swayEuler;
     bool swayInit, swayRegistered = true, maskOk;
-    int handoverFrame = -1, registeredFrames, maskFrame = -100;
+    int handoverFrame = -1, registeredFrames, maskFrame = -100, swayStepFrame = -1;
 
     static readonly int ScreenId = Shader.PropertyToID("_FR_PhoneScreen");
 
@@ -1076,10 +1076,15 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     {
         var camT = camera.transform;
         var e = camT.rotation.eulerAngles;
-        // not Live (the reader's hold at timeScale 0, a pause): settled, so the peek's glass meets the panel (交互设计 12-05 10:00, (c))
+        // not Live (a pause, a close-up, caught): settled, so the peek's glass meets the panel (交互设计 12-05 10:00, (c)); the reader's
+        // hold keeps Live true at timeScale 0, and the sway steps on the hand's unscaled clock below, so it settles there too (O2)
         var amount = !atRest || !HeldSway || !Supported || FrontRoomsHandheld.ReduceMotion || (CoreDriven && !CoreLink.Live) ? 0f
             : Mathf.Clamp01(FrontRoomsSettings.CameraMotionPercent / 100f);
-        var step = dt <= 0f ? 0f : ClockStepOverride >= 0f ? ClockStepOverride : dt;
+        // once a frame on the hand's clock (a tool's, else unscaled): the reader's hold (timeScale 0) still settles it, and a second
+        // pose in the same frame (a capture) integrates nothing
+        var first = swayStepFrame != Time.frameCount;
+        swayStepFrame = Time.frameCount;
+        var step = !first ? 0f : ClockStepOverride >= 0f ? ClockStepOverride : Time.unscaledDeltaTime;
         var yawC = e.y;
         var pitchC = Wrap(e.x);
         if (!swayInit || amount <= 0f)
@@ -1872,7 +1877,8 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         /// <summary>The core has Raised (the player wants the phone up).</summary>
         public static bool HasRaised => Has(raised);
         public static bool Raised => Read(raised, true);
-        /// <summary>The core's Live (the phone up and answering; false in the reader's hold and a pause); true without one.</summary>
+        /// <summary>The core's Live (the phone up and answering; false in a pause, a close-up or caught, true in the reader's hold);
+        /// true without one.</summary>
         public static bool Live => Read(live, true);
 
         /// <summary>True once per RaiseStarted the core posted since the last call.</summary>

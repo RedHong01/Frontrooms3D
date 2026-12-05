@@ -51,6 +51,10 @@ using UnityEngine;
 /// Relay's speed or distance. While any cell is off 0 it holds the ambient print on K00 (FrontRoomsPrintDriver
 /// SetHold "cue"), since the cue slices are authored on K00. Past FrontRoomsWayfinding.MaxBuildRadius the cue is off
 /// (_FR_WayOrigin.w 0): the 64-cell window no longer holds every built cell.
+/// A cue starts on K00 only (Red 2026-12-05, option A): while cells are claimed but none has clicked and the ambient print
+/// still shows another frame (its hold toward K00 begins with the warning or the chase itself, a 1.2 s fade), the cue's
+/// clock waits, so the old frame fades out under the hold and the first click changes only the arrows (WaitForK00, capped
+/// at WallSettleCapSeconds).
 /// </summary>
 public sealed class FrontRoomsWayCueDriver : MonoBehaviour
 {
@@ -414,13 +418,81 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         return used[s] && cell[s] == c && mode[s] != Idle ? cdir[s] : -1;
     }
 
+    // ---------- Option A: a cue starts on K00 (Red 2026-12-05) ----------
+
+    /// <summary>The longest the cue's clock waits for the ambient print to reach K00 (its hold fades over 1.2 s), in game
+    /// seconds; past it the cue starts on the frame the wall shows, as before (logged once).</summary>
+    public const float WallSettleCapSeconds = 2f;
+
+    float k00Wait;
+    bool k00CapLogged;
+
+    /// <summary>Tools: the last step held the cue's clock while the ambient print went to K00.</summary>
+    public bool WaitingForK00 { get; private set; }
+
+    /// <summary>
+    /// The ambient print shows K00 exactly: no print driver (WebGL, no array), or its frame is 0 (a run's start, the cut that ends
+    /// a hold's fade, a full cycle of jumps). While a hold fades toward K00 the frame is still the old one; the print driver cuts it
+    /// to 0 in the Update the fade ends, before this LateUpdate.
+    /// </summary>
+    public static bool WallOnK00
+    {
+        get
+        {
+            var print = FrontRoomsPrintDriver.Instance;
+            return print == null || print.Frame == 0.0;
+        }
+    }
+
+    // Every claimed cell still shows the live print (from = to = 0): holding the cue's clock now changes nothing on the walls.
+    bool CueAtRest()
+    {
+        for (var i = 0; i < activeCount; i++)
+        {
+            var s = active[i];
+            if (from[s] != 0 || to[s] != 0) return false;
+        }
+        return true;
+    }
+
+    // Red 2026-12-05 ("按 A 修"): the turn slices are authored on K00 (CUE_DRIVER_INTERFACE.md 5, item 14), but the print's hold toward K00
+    // starts with the warning or the chase itself (a 1.2 s fade) while the first click came 0.2 s in (a chase's room set at
+    // once), so that 0.07 s click cut the whole face from the ambient frame to K00 ("整面墙的纹路都刷新一下"). Now, while cells
+    // are claimed, none has clicked and the wall is not on K00, the cue's clock stands still: every time already set (the stage
+    // turn's +0.20 / +0.50 / +0.80 s, the wave's arrivals and its ripple, a turn-back) runs from the step the wall is on K00, so
+    // the old frame fades out smoothly under the hold and the first click changes only the arrows. When the wall is already on
+    // K00 (the first jump comes 45-90 s into a run; Reduce Motion; WebGL) nothing waits. Capped at WallSettleCapSeconds.
+    bool WaitForK00(float dt)
+    {
+        WaitingForK00 = false;
+        if (activeCount == 0 || tooWide || frozen || WallOnK00 || !CueAtRest())
+        {
+            k00Wait = 0f;
+            return false;
+        }
+        if (k00Wait >= WallSettleCapSeconds)
+        {
+            if (!k00CapLogged)
+            {
+                k00CapLogged = true;
+                Debug.LogWarning("[FrontRoomsWayCue] the ambient print did not reach K00 within " + WallSettleCapSeconds.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)
+                    + " s: the cue starts on the frame it shows");
+            }
+            return false;
+        }
+        k00Wait += Mathf.Max(0f, dt);
+        WaitingForK00 = true;
+        return true;
+    }
+
     // ---------- The step ----------
 
     void Step(float dt)
     {
         if (!bound || world == null || world.Cache == null || Way == null) return;
         stepWatch.Restart();
-        clock += Mathf.Max(0f, dt);
+        // Option A: nothing of the cue starts before the wall is on K00 (WaitForK00).
+        if (!WaitForK00(dt)) clock += Mathf.Max(0f, dt);
         // Past MaxBuildRadius built cells 64 apart would share a texel (wrong arrows on far walls): the cue is off.
         var wide = world.BuildRadius > FrontRoomsWayfinding.MaxBuildRadius;
         if (wide != tooWide)

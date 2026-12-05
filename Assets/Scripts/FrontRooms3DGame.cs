@@ -268,6 +268,10 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     Vector3 startDoorPoint;
     Light[] streamLights;
     float[] streamLightLevels;
+    // Title-time loading L2 (技术美术, 12-05 10:15): the faded stream lights go a few a frame (StepStreamLightTeardown), at the room
+    // stream's own teardown pace (FrontRoomsRoomStream.ReleaseLightDataPerStep), not all in the fade's last frame; how many are gone.
+    const int StreamLightsGonePerFrame = 4;
+    int streamLightsGone;
     float streamFade = -1f, startRearZ, startDoorHeldFor;
     // The door opens once the map in sight through it is built and
     // furnished, and never later than this after Space.
@@ -657,6 +661,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (deferLoads || behindLogo)
         {
             startupReady = false;
+            promptReady = false;
             logoHeldOn = true;
             startupCurtainAlpha = startupCurtainTarget = startupCurtain != null ? 1f : 0f;
             FrontRoomsHandheld.StartupReady = false;
@@ -686,6 +691,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         FrontRoomsMapWorld.Prewarm();
         var prewarm = watch.ElapsedMilliseconds;
         startupReady = true;
+        promptReady = true;
         FrontRoomsHandheld.StartupReadyAt = FrontRoomsTouchMotion.Now;
         FrontRoomsHandheld.StartupReady = true;
         Log("READY · handheld start · room shown at " + roomAt.ToString("0.00") + " s · map prewarm " + prewarm + " ms · title from "
@@ -708,6 +714,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         var eased = startupCurtainAlpha * startupCurtainAlpha * (3f - 2f * startupCurtainAlpha);
         if (shown) startupCurtain.style.opacity = eased;
         SetLogoTint(Color.Lerp(Color.white, LoadingWordmarkYellow, shown ? eased : 0f));
+        // Red 2026-12-05 10:30:30 (交互设计's chat): no sound while the black and the yellow wordmark are up; it comes in with the
+        // rooms on the same ease (FrontRoomsCurtainSilence), and the curtain lets go of it once gone.
+        FrontRoomsCurtainSilence.Set(this, shown ? eased : 0f);
     }
 
     /// <summary>The brand yellow (RULES 9, #F4DF3B; the HUD's accent): the wordmark's colour on the startup curtain.</summary>
@@ -787,6 +796,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     void UpdateTitleSequence(float dt)
     {
         if (roomStream == null || cam == null) return;
+        // The title prompt shows once the title runs, its slot is built and (players) the shader warm-up is done (FrontRooms3DGame.Prebuild.cs).
+        UpdatePromptReady();
         if (!startupReady)
         {
             // Cold start on a handheld: the room and the logo hold until everything is loaded.
@@ -794,7 +805,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             UpdateLogoMotion();
             return;
         }
+        TraceBegin();
         roomStream.Tick(dt);
+        TraceEnd(ref traceStreamMs, ref traceStreamBytes);
         // Historical title clock: the complete wordmark stays present while
         // the first streamed door drives the two trailing-S relays. After a
         // handheld cold start it has been on since the launch screen.
@@ -931,7 +944,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     void RequestTitleStart()
     {
         if (mapPlay || roomStream == null || cam == null) return;
-        if (!startupReady && !StartBeforeReady()) return;
+        // The prompt's own gate (FrontRooms3DGame.Prebuild.cs): the title runs and no slot is being built behind it; the Editor may start early.
+        if (!TitlePromptReady && !StartBeforeReady()) return;
         FrontRoomsMobileInteractionEvents.MenuConfirmed();
         StartRunInPlace();
     }
@@ -957,6 +971,10 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     /// left out of it as its start area. The map fills in at the normal
     /// streaming budget, round the door first, and the door stays shut until
     /// it is built and furnished, so nothing is ever built in view.
+    /// Title-time loading L2 (FrontRooms3DGame.Prebuild.cs): where the title
+    /// was loaded behind the logo, the start level the warm pass drew is that
+    /// map, moved behind the door (AttachPrebuilt): built and furnished
+    /// already, so the door opens on the first push and nothing is built here.
     /// </summary>
     void StartRunInPlace()
     {
@@ -966,46 +984,63 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             Log("START · no shut stream door is loaded yet");
             return;
         }
-        // Title-time loading L1 (FrontRooms3DGame.Prebuild.cs): the slot has been drawn under the curtain; the run builds its own map.
-        DiscardPrebuilt();
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var profile = levelProfile != null ? levelProfile : FrontRoomsLevelProfile.Default;
-        // The slot's seed, drawn at prebuild, so the run plays the maze the warm pass drew.
-        runSeed = prebuiltSeed != 0 ? prebuiltSeed : profile.runSeed != 0 ? profile.runSeed : UnityEngine.Random.Range(1, int.MaxValue);
-        prebuiltSeed = 0;
-#if UNITY_EDITOR
-        if (autopilot && autopilotSeed != 0) runSeed = autopilotSeed;
-#endif
-        map = FrontRoomsMapWorld.CreateEmbedded(transform, profile, runSeed);
-        ConfigureBodyDoors(profile);
-        // C14 (Red, 2026-10-21): every key is taken by looking at it and pressing E ("E · TAKE KEY"). Phones too
-        // (交互设计, 2026-10-22): USE says TAKE on a key under the crosshair, and a tap on a key takes it (HandleMobileLookTap).
-        map.KeyPickupNeedsE = true;
-        var createMs = watch.Elapsed.TotalMilliseconds;
-
         // The door line is a map cell line and the stream centreline a cell
         // centre (BuildTitleCorridor, TitleCenterX), so the door opens onto
         // one cell; the stream rooms take the 5-cell strip behind it.
         var centerX = roomStream.CenterX;
         var doorZ = roomStream.RoomStartZ(terminal) + FrontRoomsRoomStream.RoomLength;
         var rearZ = roomStream.RoomStartZ(roomStream.OldestSequence);
-        var rows = Mathf.RoundToInt((doorZ - rearZ) / MapGrid.CellSize);
-        // A26: with a station module the start group's planner places the map and carves the station into its data;
-        // without one, or with no plan, MapRootFor as before (G1, the placard's P1 west, then ChooseExit in PlanExit).
-        stationPlan = PlanStation(profile, centerX, doorZ);
-        map.transform.SetPositionAndRotation(stationPlan != null ? StationRoot(stationPlan) : MapRootFor(map, centerX, doorZ, rows), Quaternion.identity);
-        var placeMs = watch.Elapsed.TotalMilliseconds - createMs;
-        startDoorCell = map.CellOf(new Vector3(centerX, 0f, doorZ + MapGrid.CellSize * .5f));
+        // L2: the prebuilt slot becomes this run's map, with its seed, plan, station, reception gate, stair and EXIT as the
+        // prebuild set them; else (no slot: a retry, WebGL, title loading off; or one that cannot stand here, logged) it is
+        // discarded and the map is built here as before, with the slot's seed when there was one.
+        var attached = AttachPrebuilt(new Vector3(centerX, 0f, doorZ), out var moved);
+        double createMs, placeMs;
+        if (attached)
+        {
+            runSeed = prebuiltSeed;
+            prebuiltSeed = 0;
+            createMs = 0d;
+            placeMs = watch.Elapsed.TotalMilliseconds;
+        }
+        else
+        {
+            DiscardPrebuilt();
+            // The slot's seed, drawn at prebuild, so the run plays the maze the warm pass drew.
+            runSeed = prebuiltSeed != 0 ? prebuiltSeed : profile.runSeed != 0 ? profile.runSeed : UnityEngine.Random.Range(1, int.MaxValue);
+            prebuiltSeed = 0;
+#if UNITY_EDITOR
+            if (autopilot && autopilotSeed != 0) runSeed = autopilotSeed;
+#endif
+            map = FrontRoomsMapWorld.CreateEmbedded(transform, profile, runSeed);
+            ConfigureBodyDoors(profile);
+            // C14 (Red, 2026-10-21): every key is taken by looking at it and pressing E ("E · TAKE KEY"). Phones too
+            // (交互设计, 2026-10-22): USE says TAKE on a key under the crosshair, and a tap on a key takes it (HandleMobileLookTap).
+            map.KeyPickupNeedsE = true;
+            createMs = watch.Elapsed.TotalMilliseconds;
+            var rows = Mathf.RoundToInt((doorZ - rearZ) / MapGrid.CellSize);
+            // A26: with a station module the start group's planner places the map and carves the station into its data;
+            // without one, or with no plan, MapRootFor as before (G1, the placard's P1 west, then ChooseExit in PlanExit).
+            stationPlan = PlanStation(profile, centerX, doorZ);
+            map.transform.SetPositionAndRotation(stationPlan != null ? StationRoot(stationPlan) : MapRootFor(map, centerX, doorZ, rows), Quaternion.identity);
+            placeMs = watch.Elapsed.TotalMilliseconds - createMs;
+            startDoorCell = map.CellOf(new Vector3(centerX, 0f, doorZ + MapGrid.CellSize * .5f));
+        }
         startDoorPoint = new Vector3(centerX, 0f, doorZ);
         startRearZ = rearZ;
         startDoorHeldFor = 0f;
-        var rearCell = map.CellOf(new Vector3(centerX, 0f, rearZ + MapGrid.CellSize * .5f));
-        var startArea = new RectInt(startDoorCell.x - StartAreaHalfCells, rearCell.y, StartAreaHalfCells * 2 + 1, startDoorCell.y - rearCell.y);
-        map.SetStartArea(startArea, startDoorCell);
-        // A26: the station's room, before Begin (FloorHasStation is read at MapRunStarted).
-        if (stationPlan != null) HoldStation();
-        // The reception gate (FrontRooms3DGame.Reception.cs): floor 1's reception doors and the door key, before Begin.
-        ReceptionRunBegin(profile);
+        var startArea = default(RectInt);
+        if (!attached)
+        {
+            var rearCell = map.CellOf(new Vector3(centerX, 0f, rearZ + MapGrid.CellSize * .5f));
+            startArea = new RectInt(startDoorCell.x - StartAreaHalfCells, rearCell.y, StartAreaHalfCells * 2 + 1, startDoorCell.y - rearCell.y);
+            map.SetStartArea(startArea, startDoorCell);
+            // A26: the station's room, before Begin (FloorHasStation is read at MapRunStarted).
+            if (stationPlan != null) HoldStation();
+            // The reception gate (FrontRooms3DGame.Reception.cs): floor 1's reception doors and the door key, before Begin.
+            ReceptionRunBegin(profile);
+        }
         // Q1 B: HoldStation clears the plan when the map refuses it, so this is "floor 1 holds the station".
         stationRun = stationPlan != null;
         floorStationsRead = false;
@@ -1071,6 +1106,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         startDoorOpened = false;
         streamFade = -1f;
         streamLights = null;
+        streamLightsGone = 0;
         map.DoorMoved += OnDoorMoved;
         map.GlassBroken += OnGlassBroken;
         map.SashPried += OnSashPried;
@@ -1110,14 +1146,19 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         floorSwap = FloorSwap.None;
         floorStartShut = floorDoorOpened = floorLeftStart = false;
         floorClock = floorHeldFor = floorSwapMs = 0f;
-        // The walkable stair (FrontRooms3DGame.WalkableStair.cs): on only with the profile's switch and a shell factory.
-        StairRunBegin(profile);
-        PlanExit(new CellRect(startArea.x, startArea.y, startArea.width, startArea.height), startDoorCell);
+        if (!attached)
+        {
+            // The walkable stair (FrontRooms3DGame.WalkableStair.cs): on only with the profile's switch and a shell factory.
+            StairRunBegin(profile);
+            PlanExit(new CellRect(startArea.x, startArea.y, startArea.width, startArea.height), startDoorCell);
+        }
         map.ExitDoorSealed += OnExitDoorSealed;
         map.StreamFocus = map.CellCenter(startDoorCell);
         map.StartLampsNorth = 0f;
         map.StartLampsSouth = 0f;
-        map.Begin(playerRoot, false);
+        // L2: the slot was begun at prebuild (its planners armed, the door's window built and furnished): it takes the player.
+        if (attached) HandSlotPlayer();
+        else map.Begin(playerRoot, false);
         // The start rooms take Level 0's reflection at once (no blend from the title's).
         reflectionSet = false;
         UpdateReflectionZone(true);
@@ -1187,7 +1228,10 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         startRunMs = (float)watch.Elapsed.TotalMilliseconds;
 #endif
         Log("START · in place in stream room " + terminal + " · maze seed " + runSeed + " behind its door, map root " + map.transform.position + ", door cell " + startDoorCell
-            + " · " + watch.Elapsed.TotalMilliseconds.ToString("0.0", CultureInfo.InvariantCulture) + " ms (map " + createMs.ToString("0.0", CultureInfo.InvariantCulture) + ", placing " + placeMs.ToString("0.0", CultureInfo.InvariantCulture) + ")");
+            + (attached ? " · attached the prebuilt level, moved (" + moved.x.ToString("0", CultureInfo.InvariantCulture) + ", " + moved.z.ToString("0", CultureInfo.InvariantCulture)
+                + ") m, " + map.BuiltChunkCount + " chunks built, nothing built here" : "")
+            + " · " + watch.Elapsed.TotalMilliseconds.ToString("0.0", CultureInfo.InvariantCulture) + " ms (map " + createMs.ToString("0.0", CultureInfo.InvariantCulture)
+            + (attached ? ", attach " : ", placing ") + placeMs.ToString("0.0", CultureInfo.InvariantCulture) + ")");
         LogStation();
         LogExit();
     }
@@ -1907,6 +1951,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         StopTitleCorridor();
         streamLights = null;
         streamLightLevels = null;
+        streamLightsGone = 0;
         streamFade = -1f;
         inStartRooms = false;
         if (cam != null && map != null) cam.farClipPlane = map.SightDistance;
@@ -2291,6 +2336,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             // gently, for their light on the map's side and the hum that reads them.
             streamFade = 0f;
             streamLights = titleWorld.GetComponentsInChildren<Light>();
+            streamLightsGone = 0;
             streamLightLevels = new float[streamLights.Length];
             for (var i = 0; i < streamLights.Length; i++) streamLightLevels[i] = streamLights[i].enabled ? streamLights[i].intensity : 0f;
             startDoorShutAt = elapsed;
@@ -2302,20 +2348,11 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             streamFade = Mathf.Min(1f, streamFade + dt / StreamFadeSeconds);
             map.StartLampsNorth = 1f;
             for (var i = 0; i < streamLights.Length; i++)
-            {
-                if (streamLights[i] == null) continue;
-                streamLights[i].intensity = streamLightLevels[i] * (1f - streamFade);
-                if (streamFade >= 1f)
-                {
-                    // URP's per-light data requires its Light (RequireComponent): it goes first, or Unity refuses to
-                    // remove the Light ("Can't remove Light because UniversalAdditionalLightData depends on it").
-                    var urpData = streamLights[i].GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>();
-                    if (urpData != null) DestroyImmediate(urpData);
-                    Destroy(streamLights[i]);
-                }
-            }
+                if (streamLights[i] != null) streamLights[i].intensity = streamLightLevels[i] * (1f - streamFade);
             return;
         }
+        // The faded lights go a few a frame, then the rooms.
+        if (StepStreamLightTeardown()) return;
         // One room a frame, behind the shut door; the last one keeps facing the maze.
         if (roomStream.DisposeOneRoom() || map.StartAreaBuilt) return;
         // Every chunk round the rooms is gone, far out of sight: so is the last of them.
@@ -2323,6 +2360,32 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         map.ClearStartArea();
         inStartRooms = false;
         Event("start rooms", "removed");
+    }
+
+    /// <summary>
+    /// Title-time loading L2 (技术美术, 12-05 10:15): the stream's lights, faded to 0, go StreamLightsGonePerFrame a frame (each
+    /// light's URP data first, then the Light), where the fade's last frame used to take them all at once. True while this frame
+    /// had any to take; the rooms go only after the last.
+    /// </summary>
+    bool StepStreamLightTeardown()
+    {
+        if (streamLights == null || streamLightsGone >= streamLights.Length) return false;
+        var budget = StreamLightsGonePerFrame;
+        while (budget > 0 && streamLightsGone < streamLights.Length)
+        {
+            var light = streamLights[streamLightsGone];
+            streamLights[streamLightsGone] = null;
+            streamLightsGone++;
+            // Gone already (with its object): passed over without using up the step.
+            if (light == null) continue;
+            // URP's per-light data requires its Light (RequireComponent): it goes first, or Unity refuses to remove the Light
+            // ("Can't remove Light because UniversalAdditionalLightData depends on it").
+            var urpData = light.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>();
+            if (urpData != null) DestroyImmediate(urpData);
+            Destroy(light);
+            budget--;
+        }
+        return true;
     }
 
     void OnDoorMoved(Vector3 p)
@@ -4161,7 +4224,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (titleLegend != null)
         {
             // Title-time loading: the legend, which carries the start prompt, shows 1 s after everything is ready, as TAP TO START.
-            var loaded = startupReady && Time.unscaledTime >= startupReadyAt + 1f;
+            var loaded = TitlePromptReady && Time.unscaledTime >= startupReadyAt + 1f;
             if (phase == Phase.Title && loaded && !titleLegendDismissed && Input.anyKeyDown) titleLegendDismissed = true;
             var shown = phase == Phase.Title && loaded && !titleLegendDismissed;
             titleLegendAlpha = shown ? 1f : Mathf.MoveTowards(titleLegendAlpha, 0f, Time.unscaledDeltaTime / LogoExitSeconds);
@@ -4795,6 +4858,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     void Update()
     {
         if (!Application.isPlaying) return;
+        TraceTitleStartFrame();   // title-time loading: the first frames the title runs, measured (FrontRooms3DGame.Prebuild.cs)
         ApplyMobileSafeAreaLayout();
         var input = FrontRoomsInput.ReadFrame();
         UpdateDesktopMenu();
@@ -5196,6 +5260,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     void OnDestroy()
     {
         EndTitleFirst();   // title-time loading L3: never leave the Editor's pump held or its async camera pointing at this camera
+        FrontRoomsCurtainSilence.Set(this, 0f);   // and never leave the sound held down by a curtain that is gone
+        EndTitlePreloads();   // nor the async loading priority held for the title's preloads
         SaveEvents();
         FrontRoomsWayCueDriver.ArrowsTurned -= OnArrowsTurned;
 #if UNITY_EDITOR

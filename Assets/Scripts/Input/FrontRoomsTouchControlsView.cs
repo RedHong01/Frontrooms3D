@@ -244,7 +244,21 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     CanvasGroup frostGroup;
     RawImage frostFrame, frostPaper;
     Image frostVeil;
+    // The frost's first child, under the frozen frame: card black at alpha 1, drawn only in a frame where the Settings sheet
+    // is whole over a frozen frame (CoversScreen; LateUpdate's finally turns it on and off), so the sheet then hides the game
+    // camera's screen in every pixel (游戏视觉's warm pass, 12-05 10:08: a re-warm poses that camera under the cover). The
+    // frame alone cannot promise it: its ARGB32 target keeps whatever alpha the camera wrote, and the RawImage multiplies by
+    // it. Never drawn in a fade, a peek, the pause card or CAUGHT, so each of those frames is today's to the pixel. Under a
+    // whole sheet it shows only where the frame's alpha a is below 1, by at most .14 x (1 - a) toward card black under the
+    // 86 % veil; today's frames have none (the camera's post pass writes alpha 1).
+    Image frostBase;
     RenderTexture frostTexture;
+    // This opening froze no frame because the warm pass had the game camera at the press (FrontRoomsWarmPass.Running): its
+    // no-frost veil is opaque, the paper .98 -> 1 and Settings' black .86 -> 1, as the desktop sheet's Ink veil at 1
+    // (游戏视觉 12-05 10:08). Set by the skipped capture, cleared by the next capture or release.
+    bool veilOpaque;
+    // This view wrote FrontRoomsWarmPass.ScreenCovered true and has not cleared it since (HoldScreenCover).
+    bool screenCoverHeld;
     /// <summary>Paper over the blurred frame, blended linear like all UI here: the room shows, the ink still reads (≥ 6 : 1).</summary>
     const float FrostVeil = .30f;
     /// <summary>Bayon's cap height in em (平面视觉, measured; Figma's glyph bounds agree at 12.17 pt for 17 pt).</summary>
@@ -445,6 +459,14 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         FrontRoomsPhone.Lowered += OnPhoneLowered;
     }
 
+    // The touch layer turned off mid-run, the scene unloading: the warm pass never keeps a cover this view no longer draws,
+    // and a canvas left standing without this view draws as it would without the base.
+    void OnDisable()
+    {
+        HoldScreenCover(false);
+        ShowFrostBase(false);
+    }
+
     void OnDestroy()
     {
         FrontRoomsSettings.Changed -= OnSettingsChanged;
@@ -455,6 +477,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         ReleaseFrost();
         DropPhonePreview();
         ReleasePreview();
+        HoldScreenCover(false);
     }
 
     void OnLanguageChanged() => chipWords.Clear();
@@ -502,24 +525,39 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
 
     void LateUpdate()
     {
-        var active = FrontRoomsHandheld.Active;
-        if (canvas.gameObject.activeSelf != active) canvas.gameObject.SetActive(active);
-        if (!active) { DropPhonePreview(); return; }
-        var density = FrontRoomsHandheld.PointScale;
-        if (!Mathf.Approximately(scaler.scaleFactor, density)) scaler.scaleFactor = density;
-        var L = controls.Layout;
-        if (!Mathf.Approximately(builtDensity, density) || !Mathf.Approximately(builtScale, L.Scale))
+        // 游戏视觉's ScreenCovered and the opaque base, decided last (CoversScreen): after TickMenus and TickPeek have set this
+        // frame's alphas, before the canvases are built and the camera renders this frame. Both are off while the canvas is
+        // off, and set in a finally, so a throw in any tick leaves them off, never stale.
+        var covered = false;
+        try
         {
-            ApplyGeometry(L);
-            builtDensity = density;
-            builtScale = L.Scale;
+            var active = FrontRoomsHandheld.Active;
+            if (canvas.gameObject.activeSelf != active) canvas.gameObject.SetActive(active);
+            if (!active) { DropPhonePreview(); return; }
+            var density = FrontRoomsHandheld.PointScale;
+            if (!Mathf.Approximately(scaler.scaleFactor, density)) scaler.scaleFactor = density;
+            var L = controls.Layout;
+            if (!Mathf.Approximately(builtDensity, density) || !Mathf.Approximately(builtScale, L.Scale))
+            {
+                ApplyGeometry(L);
+                builtDensity = density;
+                builtScale = L.Scale;
+            }
+            TickControls(L);
+            TickExamineText(L);
+            TickPhoneChip(L);
+            TickMenus(L);
+            TickPeek(L);
+            RenderPreview();
+            covered = CoversScreen();
         }
-        TickControls(L);
-        TickExamineText(L);
-        TickPhoneChip(L);
-        TickMenus(L);
-        TickPeek(L);
-        RenderPreview();
+        finally
+        {
+            // Off: the bit goes before the base. On: the base is up before the bit. The bit never stands without its layer.
+            if (!covered) HoldScreenCover(false);
+            ShowFrostBase(covered && frostTexture != null);
+            if (covered) HoldScreenCover(true);
+        }
     }
 
     // =================================================================== build
@@ -1022,7 +1060,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         markFlash.sprite = FrontRoomsTouchSprites.RoundRect(1.5f, 0f);
         foreach (var arm in markChevron) arm.sprite = FrontRoomsTouchSprites.RoundRect(1f, 0f);
         foreach (var arm in cueChevrons) arm.sprite = FrontRoomsTouchSprites.RoundRect(1f, 0f);
-        frostVeil.sprite = FrontRoomsTouchSprites.Solid();
+        frostBase.sprite = frostVeil.sprite = FrontRoomsTouchSprites.Solid();
         foreach (var fill in chipFills.Values) fill.sprite = FrontRoomsTouchSprites.Solid();
         ApplyMenuSprites();
     }
@@ -1669,6 +1707,10 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         frostGroup.alpha = 0f;
         frostGroup.blocksRaycasts = false;
         frostGroup.interactable = false;
+        // First, so under the frame: the opaque base (frostBase), card black at 1, drawn only under a whole sheet (LateUpdate).
+        frostBase = Img("Opaque base", frost, Vector2.zero, CardColor);
+        Stretch(frostBase.rectTransform);
+        frostBase.enabled = false;
         frostFrame = Node("Paused frame (blurred)", frost, Vector2.zero).gameObject.AddComponent<RawImage>();
         Stretch(frostFrame.rectTransform);
         frostFrame.raycastTarget = false;
@@ -1690,11 +1732,16 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     /// <summary>
     /// Freezes the frame under the frost: the game camera alone (no HUD), at half resolution, halved down to
     /// 1/16 of the screen and back up to 1/4 with bilinear steps (frosted, not just out of focus). Once per
-    /// pause, so it costs one extra camera render on the press.
+    /// pause, so it costs one extra camera render on the press. None while 游戏视觉's warm pass has the camera:
+    /// that opening's veil is opaque instead (veilOpaque).
     /// </summary>
     void CaptureFrost()
     {
         ReleaseFrost();
+        // The warm pass moves the game camera itself (its startup pass, or a re-warm under a cover): freeze nothing while
+        // FrontRoomsWarmPass.Running reads true, and make this opening's veil opaque, as the desktop sheet does (游戏视觉
+        // 12-05 10:08: "for TouchControlsView.RenderPreview and CaptureFrost to skip while it is true"; the pass's header).
+        if (FrontRoomsWarmPass.Running) { veilOpaque = true; return; }
         var cam = controls.Host != null ? controls.Host.BackdropCamera : null;
         if (cam == null || !cam.isActiveAndEnabled) return;
         var px = FrontRoomsHandheld.ScreenPixels;
@@ -1727,10 +1774,66 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
 
     void ReleaseFrost()
     {
+        veilOpaque = false;
         if (frostFrame != null) frostFrame.texture = null;
         if (frostTexture == null) return;
         RenderTexture.ReleaseTemporary(frostTexture);
         frostTexture = null;
+    }
+
+    /// <summary>
+    /// The Settings sheet drawn whole this frame: the canvas on and drawn over the screen (an overlay; the Editor's touch
+    /// playtest turns it into a camera canvas drawn into a texture), Settings with no END RUN question and no peek, and the
+    /// menus' group, the frost and the black exactly 1 as this frame draws them (TickPeek, TickMenus; Now is fixed within a
+    /// frame). Exactly 1, not near it: a MotionValue's Current lands on its target once its time is up (Evaluate gives 1,
+    /// and from + (1 - from) x 1 is 1 in floats) and stays there, and a fade keeps its old value in the frame it starts.
+    /// </summary>
+    bool SheetWhole() =>
+        canvas.isActiveAndEnabled && canvas.renderMode == RenderMode.ScreenSpaceOverlay
+        && controls.CurrentMenuState == FrontRoomsTouchControls.MenuState.Settings
+        && !controls.RestartConfirmationOpen && !controls.SettingsPeek
+        && menuGroup.alpha == 1f && frostGroup.alpha == 1f && settingsDark.Current == 1f;
+
+    /// <summary>
+    /// Whether this sheet hides the game camera's screen image in every pixel this frame: 游戏视觉's
+    /// FrontRoomsWarmPass.ScreenCovered (12-05 10:08: "Set it true only while your opaque cover is fully up to allow a short
+    /// in-place re-warm after a pipeline key change"). While it reads true, from a second after such a change, the pass
+    /// poses the game camera round itself inside that camera's own screen renders (six views; the pass's header and
+    /// TourStep), and those are views the player must never see. So: the sheet whole (SheetWhole) over an opaque layer at
+    /// alpha 1, the base under a frozen frame (LateUpdate's finally draws it in exactly these frames) or an opening's opaque
+    /// veil; the screen image then adds nothing to any pixel. The pause card and CAUGHT never cover. Any frame with an alpha
+    /// below 1 reads false, and every way out that stays in the scene (RESUME, a peek; the pause card and the END RUN
+    /// question, neither of which a touch run opens today) reads false a frame before that: its fade starts from 1 in the
+    /// frame it is seen, so the pass unposes and stops at that frame's screen render, under a cover still whole. END RUN and
+    /// R reload the scene (ReturnToTitle): the cover stays whole until the unload, where OnDisable clears the bit before the
+    /// new scene's first render.
+    /// </summary>
+    bool CoversScreen() =>
+        SheetWhole() && (frostTexture != null || (veilOpaque && frostVeil.enabled && frostVeil.color.a == 1f));
+
+    /// <summary>The opaque base: on exactly while CoversScreen holds over a frozen frame (LateUpdate), off otherwise.</summary>
+    void ShowFrostBase(bool on)
+    {
+        if (frostBase != null && frostBase.enabled != on) frostBase.enabled = on;
+    }
+
+    /// <summary>
+    /// ScreenCovered, written on a change only: true when it reads false (it is then this view's), false only if this view
+    /// set it, so another owner's true (设置菜单's desktop sheet, FrontRoomsDesktopSettingsView.SetCover, in main 12-05
+    /// 10:19) is never cleared here; ours goes with the canvas off, OnDisable, OnDestroy and a throw in LateUpdate.
+    /// </summary>
+    void HoldScreenCover(bool covered)
+    {
+        if (covered)
+        {
+            if (FrontRoomsWarmPass.ScreenCovered) return;
+            FrontRoomsWarmPass.ScreenCovered = true;
+            screenCoverHeld = true;
+            return;
+        }
+        if (!screenCoverHeld) return;
+        screenCoverHeld = false;
+        if (FrontRoomsWarmPass.ScreenCovered) FrontRoomsWarmPass.ScreenCovered = false;
     }
 
     void BuildMenus()
@@ -2680,6 +2783,10 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             if (!fading) ReleasePreview();
             return;
         }
+        // The warm pass moves the game camera itself (its startup pass, or a re-warm under the sheet): while
+        // FrontRoomsWarmPass.Running reads true the picture keeps its last frame, no render and no release (游戏视觉 12-05
+        // 10:08, read directly; the desktop sheet's RenderPreview holds its picture the same way).
+        if (FrontRoomsWarmPass.Running) return;
         var size = preview.rectTransform.sizeDelta * Mathf.Max(1f, FrontRoomsHandheld.PointScale);
         var w = Mathf.Clamp(Mathf.RoundToInt(size.x), 32, 960);
         var h = Mathf.Clamp(Mathf.RoundToInt(size.y), 18, 720);
@@ -2782,12 +2889,14 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         // the paper veil and its texture crossfade to black over the frozen room, and the card dissolves into it.
         var settingsNow = state == FrontRoomsTouchControls.MenuState.Settings && !confirm;
         if (entered || confirmChanged) settingsDark.To(settingsNow ? 1f : 0f, Dur(.24f), settingsNow ? Ease.OutCubic : Ease.InCubic);
-        frostVeil.color = Color.Lerp(WithAlpha(WashColor, frostTexture != null ? FrostVeil : .98f), WithAlpha(CardColor, SettingsVeil), settingsDark);
+        // No frame because the warm pass had the camera at the press (veilOpaque): both ends of the crossfade opaque.
+        frostVeil.color = Color.Lerp(WithAlpha(WashColor, frostTexture != null ? FrostVeil : veilOpaque ? 1f : .98f),
+            WithAlpha(CardColor, veilOpaque ? 1f : SettingsVeil), settingsDark);
         frostPaper.color = WithAlpha(Color.white, 1f - settingsDark);
         if (settingsCardImage != null) settingsCardImage.color = WithAlpha(CardColor, .88f * (1f - settingsDark));
         var frame = L.Frame;
         frostPaper.uvRect = new Rect(0f, 0f, frame.x / FrostTileWidth, frame.y / (FrostTileWidth * 1.5f));
-        if (!washed && washAlpha.Current <= .001f && frostTexture != null) ReleaseFrost();
+        if (!washed && washAlpha.Current <= .001f && (frostTexture != null || veilOpaque)) ReleaseFrost();
 
         var paused = state == FrontRoomsTouchControls.MenuState.Paused;
         if (entered || confirmChanged)
