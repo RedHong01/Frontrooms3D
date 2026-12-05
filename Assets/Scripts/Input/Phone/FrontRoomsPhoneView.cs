@@ -287,6 +287,10 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     int liftFrame = -1;
     float lowerStartLift, lowerStartAt = -10f;
     bool wasRaised;
+    // A79: the drawn lift was held for the screen's off beat on the last frame (TickLift), and where a raise in that hold
+    // starts from.
+    bool liftHeld;
+    float raiseFromLift;
     readonly List<FrontRoomsPhoneDocument> items = new List<FrontRoomsPhoneDocument>();
     FrontRoomsPhoneRecords itemsRecords;
     int itemsVersion = -1, itemsPage = -1;
@@ -883,7 +887,8 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
 
     // The phone's fixed keys: 1 2 3, Q, [ and ] on a keyboard; a pad's Y (north), X (west) and the d-pad's left and right.
     // The key map leaves them free, so a binding the world still reads with the phone up can sit on one: the walk, END RUN,
-    // and USE and BACK, which the phone takes. One press then did two things (USE on X armed a stamp and placed it at once).
+    // SPRINT (its press puts the phone away, A79), and USE and BACK, which the phone takes. One press then did two things (USE
+    // on X armed a stamp and placed it at once).
     // Such a key stays the binding's, and the phone's action moves to the key that binding left, following the chain when
     // that key is taken too: USE on X, so X places and A cycles the stamps. With no key left on the device the action stays
     // on the pointer and the touch screen.
@@ -892,14 +897,17 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     static readonly string[] ShortcutHome = { "<keyboard>/1", "<keyboard>/2", "<keyboard>/3", "<keyboard>/q", "<keyboard>/leftbracket",
         "<keyboard>/rightbracket", "<gamepad>/buttonnorth", "<gamepad>/buttonwest", "<gamepad>/dpad/left", "<gamepad>/dpad/right" };
     // What the world reads with the phone up (FrontRoomsInput.PhoneLocked passes the walk and END RUN; the phone reads USE
-    // and BACK raw). SPRINT, SLOW and ZOOM are zeroed or held while it is up, so a phone key on one of them does one thing.
+    // and BACK raw; the host reads SPRINT's press, the set-aside, A79). SLOW and ZOOM are zeroed or held while it is up, so a
+    // phone key on one of them does one thing.
     static readonly FrontRoomsInput.Bind[] LiveKeyBinds = { FrontRoomsInput.Bind.Forward, FrontRoomsInput.Bind.Back,
-        FrontRoomsInput.Bind.Left, FrontRoomsInput.Bind.Right, FrontRoomsInput.Bind.Use, FrontRoomsInput.Bind.Restart };
-    static readonly FrontRoomsInput.Bind[] LivePadBinds = { FrontRoomsInput.Bind.PadUse, FrontRoomsInput.Bind.PadBack };
+        FrontRoomsInput.Bind.Left, FrontRoomsInput.Bind.Right, FrontRoomsInput.Bind.Use, FrontRoomsInput.Bind.Restart,
+        FrontRoomsInput.Bind.Sprint };
+    static readonly FrontRoomsInput.Bind[] LivePadBinds = { FrontRoomsInput.Bind.PadUse, FrontRoomsInput.Bind.PadBack,
+        FrontRoomsInput.Bind.PadSprint };
     static readonly string[] shortcutPath = new string[ShortcutCount];
     static readonly UnityEngine.InputSystem.Controls.ButtonControl[] shortcutControl =
         new UnityEngine.InputSystem.Controls.ButtonControl[ShortcutCount];
-    static readonly string[] boundSeen = new string[8];
+    static readonly string[] boundSeen = new string[LiveKeyBinds.Length + LivePadBinds.Length];
     static bool shortcutsResolved;
     static Keyboard shortcutKb;
     static Gamepad shortcutPad;
@@ -1572,27 +1580,60 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         metricsValid = false;
     }
 
+    // A79: 游戏视觉's body runs the screen's off curve on LowerStarted once it has its static ScreenLight mirror (their landing;
+    // read by name and looked up once, so either line lands first), and only while it frames the screen (DrawBezel false).
+    static int screenLightLooked;   // 0 not yet, 1 present, -1 absent
+    static bool BodyDarkensScreen
+    {
+        get
+        {
+            if (screenLightLooked == 0)
+            {
+                var body = typeof(FrontRoomsPhoneView).Assembly.GetType("FrontRoomsPhoneBody");
+                var members = body != null ? body.GetMember("ScreenLight", System.Reflection.BindingFlags.Public
+                    | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static) : null;
+                screenLightLooked = members != null && members.Length > 0 ? 1 : -1;
+            }
+            return screenLightLooked > 0 && !DrawBezel;
+        }
+    }
+
     /// <summary>The drawn pose for this frame, once: up over the raise's 0.35 s, down in 0.15 s (control is the player's at
     /// once). The phone host calls it in its Update (order -480), right after the pose, so 游戏视觉's body (its Update reads
     /// Lift) and this layer (LateUpdate) stand at the same Lift in the same frame; the body had read the frame before's
     /// (review 12-04: 58 pt apart in the raise's fourth frame on an iPhone 16 Pro, and a blank body one frame after the drop).
-    /// LateUpdate calls it when the host has not (no run).</summary>
+    /// LateUpdate calls it when the host has not (no run). A79: while 游戏视觉's body darkens the screen (BodyDarkensScreen) the
+    /// drop waits FrontRoomsPhone.ScreenOffSeconds of unscaled time from the press, the phone held where it stands. The hold
+    /// counts from LowerStarted's own frame (FrontRoomsPhone.LowerStartedAt), also for the catch's lower, which comes after
+    /// this call in its frame (a lower by input comes before it). A raise in the hold ends it at once: no drop, and the raise
+    /// rises from where the phone stands, as it never moved. Without that body the drop starts at the press and a raise from
+    /// the bottom, as before.</summary>
     internal void TickLift()
     {
         if (isPreview || liftFrame == Time.frameCount) return;
         liftFrame = Time.frameCount;
         var raised = FrontRoomsPhone.Raised;
         var now = Time.unscaledTime;
-        if (raised) drawLift = FrontRoomsPhone.RaiseProgress;
+        if (raised)
+        {
+            if (!wasRaised) raiseFromLift = liftHeld ? drawLift : 0f;
+            drawLift = Mathf.Max(FrontRoomsPhone.RaiseProgress, raiseFromLift);
+            liftHeld = false;
+        }
         else
         {
-            if (wasRaised) { lowerStartLift = drawLift; lowerStartAt = now; }
-            var k = Mathf.Clamp01((now - lowerStartAt) / FrontRoomsPhone.LowerDrawSeconds);
+            var darkens = BodyDarkensScreen;
+            if (wasRaised) { lowerStartLift = drawLift; lowerStartAt = darkens ? FrontRoomsPhone.LowerStartedAt : now; }
+            var held = darkens ? FrontRoomsPhone.ScreenOffSeconds : 0f;
+            var since = now - lowerStartAt;
+            liftHeld = since < held;
+            var k = Mathf.Clamp01((since - held) / FrontRoomsPhone.LowerDrawSeconds);
             drawLift = lowerStartLift * (1f - FrontRoomsTouchMotion.Evaluate(FrontRoomsTouchMotion.Ease.InCubic, k));
             if (k >= 1f) drawLift = 0f;
         }
         wasRaised = raised;
-        if (FrontRoomsHandheld.ReduceMotion) drawLift = raised ? (drawLift > 0f ? 1f : 0f) : 0f;
+        // Reduce Motion cuts the rise and the drop; the screen's off beat is not motion, so the hold stays, then the cut.
+        if (FrontRoomsHandheld.ReduceMotion) drawLift = raised ? (drawLift > 0f ? 1f : 0f) : liftHeld ? drawLift : 0f;
         // Lift is the eased pose the layer stands at (CONTRACT section 2): 游戏视觉's body uses it as it is.
         FrontRoomsPhone.Lift = FrontRoomsTouchMotion.Evaluate(FrontRoomsTouchMotion.Ease.OutCubic, Mathf.Clamp01(drawLift));
     }

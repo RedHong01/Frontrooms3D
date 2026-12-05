@@ -23,6 +23,11 @@ public static class FrontRoomsPhone
     public const float RaiseSeconds = .35f;
     /// <summary>The drawn phone drops in this long; control is the player's the same frame (A72: lowering is instant).</summary>
     public const float LowerDrawSeconds = .15f;
+    /// <summary>A lower's screen goes dark in this long from the press, before the phone moves (A79; 系统设计's ruling 12-04:
+    /// dark at the press over 0.10 s, then the move, the rules at the press; Red 23:43 "先关上再收起来（屏幕熄灭，整个手机再缩回去）").
+    /// 游戏视觉's body runs the off curve on LowerStarted; FrontRoomsPhoneView holds the drawn lift this long first, only while
+    /// that body runs it.</summary>
+    public const float ScreenOffSeconds = .1f;
     /// <summary>The screen reads from this far into the raise (about 0.25 s).</summary>
     public const float ReadableLift = .72f;
     public const float FastChargeTo = .75f;
@@ -76,9 +81,10 @@ public static class FrontRoomsPhone
     /// <summary>A map run with the phone is on.</summary>
     public static bool Active { get; private set; }
     public static Pose Current { get; private set; }
-    /// <summary>Hands on the phone: the slow walk only, no run, no USE in the world.</summary>
+    /// <summary>Hands on the phone: the slow walk only, no USE in the world; RUN puts it away (A79, FrontRoomsPhoneHost).</summary>
     public static bool Raised => Current == Pose.Raising || Current == Pose.Up;
-    /// <summary>0..1, the drawn pose: rises over 0.35 s, falls in 0.15 s.</summary>
+    /// <summary>0..1, the drawn pose: rises over 0.35 s, falls in 0.15 s (after ScreenOffSeconds held while 游戏视觉's body
+    /// darkens the screen, A79).</summary>
     public static float Lift { get; internal set; }
     public static bool Docked => Current == Pose.Docked;
     public static bool HasCharger { get; private set; }
@@ -130,7 +136,8 @@ public static class FrontRoomsPhone
         }
     }
 
-    /// <summary>The input layer's world lock: while true the world reads the slow walk, no run, no USE, no close-up keys.</summary>
+    /// <summary>The input layer's world lock: while true the world reads the slow walk, no run, no USE, no close-up keys. A RUN
+    /// press never meets it: the host puts the phone away at the press first (A79).</summary>
     public static bool LocksWorld => Active && (Raised || ReaderOpen);
     /// <summary>The dock prompt may show on an aimed outlet: the set taken, the phone lowered, not docked, the run live.</summary>
     public static bool CanDock => Active && HasCharger && Current == Pose.Away && Live;
@@ -140,6 +147,10 @@ public static class FrontRoomsPhone
 
     // ------------------------------------------------------------------ events (game code only posts audio events; A70)
     public static event Action RaiseStarted;
+    /// <summary>A lower begins: posted once at the press of every lower (the raise input in TOGGLE or HOLD, a pad, RUN per A79, a
+    /// lower from code), in the frame the rules switch, just before Lowered. 游戏视觉's body runs the screen's 0.10 s off curve
+    /// on it (ScreenOffSeconds; 系统设计's ruling 12-04, Red 23:43 "先关上再收起来").</summary>
+    public static event Action LowerStarted;
     public static event Action Lowered;
     public static event Action<int> SegmentLost;
     public static event Action LowWarning;
@@ -156,6 +167,9 @@ public static class FrontRoomsPhone
     public static event Action<string> Filed;
 
     static float raiseStartedAt;
+    /// <summary>The last lower's press in unscaled time (LowerStarted's frame): the view's screen-off hold counts from it, also
+    /// for the catch's lower, which comes after the view's tick in its frame (A79).</summary>
+    internal static float LowerStartedAt { get; private set; }
     static int lastSegments;
     static bool timeHeld;
     static float timeScaleBefore = 1f;
@@ -274,7 +288,8 @@ public static class FrontRoomsPhone
         if (RaiseStarted != null) RaiseStarted();
     }
 
-    /// <summary>Instant for control (A72): the player is free this frame; the view draws the drop.</summary>
+    /// <summary>Instant for control (A72): the player is free this frame; the view draws the drop (A79: the screen dark first
+    /// under 游戏视觉's body, then the drop).</summary>
     internal static void Lower()
     {
         if (!Raised) return;
@@ -283,6 +298,8 @@ public static class FrontRoomsPhone
         PointerActive = false;
         BackOffered = false;
         RaisedByCall = false;
+        LowerStartedAt = Time.unscaledTime;
+        if (LowerStarted != null) LowerStarted();
         if (Lowered != null) Lowered();
     }
 

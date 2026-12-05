@@ -3,6 +3,8 @@
 // F10; research/level_space/70_structures_districts.md section 5 (a) V1 "a slab edge that shows the section: carpet, slab 0.20,
 // plenum ... down to the lower grid at -1.00, the grid cut back at the void"; 40 section 11.4 "VOID EDGE: guard 1.07 on a slab
 // edge that shows its section (V1)").
+// Structures G5.8 (2026-12-05, 60_build G5.8): the same section in runs round islands and under bridges, for Level0Beyond's F7
+// lanes (PourStopRun, BeamLoop, IslandPlenum, SoffitLining).
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -19,6 +21,11 @@ using UnityEngine;
 /// - Tile (a pool deck): a natatorium leaves no slab or beam bare; the opening's sides are tiled down to the lower ceiling on
 ///   the hall's own field tile, flush with the deck's edge, every exposed arris in the tile's bullnose (K1's bevels give the box
 ///   its rounds by material).
+/// - Runs (G5.8, Level0Beyond's F7: void lanes round two islands, crossed by four bridges, over a patch room): the pour stop along a
+///   run of slab edges at one floor level as one mitred sweep, the edge beam round a closed framing line (mitred: an island's
+///   corners are outside corners), the plenum under an island over its own lower ceiling, a bridge slab's soffit lining. The
+///   district calls them in NEW instead of the plate's per-cell Section, whose square ends and run-on suit a void cut in a floor,
+///   not an island standing in one.
 /// District-local metres (the kit's root has no rotation). ASCII only.
 /// </summary>
 public static class FrontRoomsStructureVoidEdge
@@ -193,5 +200,177 @@ public static class FrontRoomsStructureVoidEdge
         if (xb - xa < .001f || zb - za < .001f) return;
         var front = side > 0f ? Vector3.up : Vector3.down;
         kit.QuadPlanar(new Vector3(xa, y, za), new Vector3(xb, y, za), new Vector3(xb, y, zb), new Vector3(xa, y, zb), front, m);
+    }
+
+    // ---------------------------------------------------------------- runs round islands and under bridges (G5.8, F7's lanes)
+
+    /// <summary>How far behind the void's edge line the edge beam's coated flanges stand (the pour stop's face is 2 mm proud of it).</summary>
+    public static float BeamFaceBack { get { return BeamSetBack - PourStopProud; } }
+
+    /// <summary>The coated beam's width: W16x26's flange and the fireproofing on both its edges.</summary>
+    public static float BeamWidth { get { return BeamB + 2f * Sfrm; } }
+
+    /// <summary>
+    /// The pour stop along one run of slab edges at one floor level (structures G5.8: Level0Beyond's F7, whose lanes run round two
+    /// islands and under four bridges): Section's plate swept as one piece, so it turns every corner of the run mitred where
+    /// Section's pieces, one a cell edge, stop square (a 2 mm notch at an outside corner). 'path' on the edge lines in plan (y
+    /// ignored), walked so the section's +x (Cross(up, along)) points into the void; fy the floor's top. Render only; NEW only.
+    /// </summary>
+    public static void PourStopRun(FrontRoomsStructuresKit kit, IList<Vector3> path, float fy)
+    {
+        if (kit == null || !kit.New) return;
+        var top = fy - .014f;
+        var h = top - (fy - SlabSoffit);
+        var run = Lift(path, top);
+        if (run.Count < 2 || h <= .02f) return;
+        var trim = FrontRoomsStructuresAssets.TrimSheet();
+        var plate = trim != null ? trim : FrontRoomsPoolMaterials.Surface("RunB_GalvSteel", new Color(.6f, .62f, .63f));
+        // Section's plate with its face carried 2 mm proud in the section itself, so the mitres keep the face parallel to the lines
+        var ps = new FrontRoomsStructureProfiles.Section("pour stop",
+            new[] { new Vector2(PourStopProud - PourStopLeg, -h), new Vector2(PourStopProud, -h), new Vector2(PourStopProud, 0f) }, new[] { true, true, true }, false);
+        var o = FrontRoomsStructureProfiles.SweepOptions.Default;
+        o.plumb = true;
+        o.creaseDeg = 10f;
+        if (trim != null)
+        {
+            o.vRange = FrontRoomsStructureProfiles.StripV(FrontRoomsStructureProfiles.Strip.PourStop);
+            o.uScale = 1f / FrontRoomsStructureProfiles.TrimMetres;
+            o.u0 = FrontRoomsStructureProfiles.WorldU(W(kit, run[0]), run[1] - run[0]) / FrontRoomsStructureProfiles.TrimMetres;
+        }
+        else o.u0 = FrontRoomsStructureProfiles.WorldU(W(kit, run[0]), run[1] - run[0]);
+        Sweep(kit, run, ps, o, plate);
+    }
+
+    /// <summary>
+    /// The edge beam round a closed framing line (G5.8: F7's ring and islands): 'corners' the line's corners in plan (y ignored, at
+    /// least three), walked as PourStopRun's; Section's W16x26 in fireproofing, its top at the slab's soffit and its flanges 25 mm
+    /// behind the pour stop's face, mitred at every corner: an island's corners stand out in the void, where Section's run-on past
+    /// an edge's ends would put 0.25 of beam out into the lane. One sweep from the middle of the first side (give the side a bridge
+    /// hides, for the texture's seam). The beam counts as touching for the bevels (an occluder per side), so a wall carried up to
+    /// its soffit keeps a square head. Render only; NEW only.
+    /// </summary>
+    public static void BeamLoop(FrontRoomsStructuresKit kit, IList<Vector3> corners, float fy)
+    {
+        if (kit == null || !kit.New || corners == null || corners.Count < 3) return;
+        var soffit = fy - SlabSoffit;
+        var n = corners.Count;
+        var loop = new List<Vector3>(n + 2);
+        var c0 = corners[0];
+        var c1 = corners[1];
+        c0.y = c1.y = soffit;
+        loop.Add((c0 + c1) * .5f);
+        for (var i = 1; i <= n; i++)
+        {
+            var c = corners[i % n];
+            c.y = soffit;
+            loop.Add(c);
+        }
+        loop.Add(loop[0]);
+        var fire = FrontRoomsPoolMaterials.Surface("Prop_Fireproofing", new Color(.80f, .79f, .76f));
+        // Section's coated W16x26, its web as far behind the lines as Section puts it, carried in the section so the mitres hold it
+        var beam = Shifted(FrontRoomsStructureProfiles.IBeam(BeamD + Sfrm, BeamWidth, BeamTf + Sfrm, BeamTw + 2f * Sfrm), -(BeamFaceBack + BeamWidth * .5f));
+        var o = FrontRoomsStructureProfiles.SweepOptions.Default;
+        o.plumb = true;
+        o.creaseDeg = 10f;
+        o.u0 = FrontRoomsStructureProfiles.WorldU(W(kit, loop[0]), loop[1] - loop[0]);
+        Sweep(kit, loop, beam, o, fire);
+        // each side's coated beam as a box the bevels see, corner to corner (Mesh.Occluder: not drawn)
+        var depth = BeamD + Sfrm;
+        for (var i = 0; i < n; i++)
+        {
+            var a = corners[i];
+            var b = corners[(i + 1) % n];
+            a.y = b.y = 0f;
+            var len = Vector3.Distance(a, b);
+            if (len < 1e-3f) continue;
+            var t = (b - a) / len;
+            var intoFloor = -Vector3.Cross(Vector3.up, t);
+            kit.Mesh.Occluder((a + b) * .5f + intoFloor * (BeamFaceBack + BeamWidth * .5f) + Vector3.up * (soffit - depth * .5f),
+                new Vector3(BeamWidth, depth, len), Quaternion.LookRotation(t, Vector3.up));
+        }
+    }
+
+    /// <summary>
+    /// The plenum under an island (G5.8: F7's islands, slabs x0..x1 by z0..z1 at floor fy over a lower ceiling of the same footprint,
+    /// soffit ceilBottom, top ceilTop, voids on every side): Plenum's dark linings on the slab's soffit and the ceiling's top, the
+    /// cut ceiling's dark skin all round and its white 7/8 in trim angle, turned outward (the island's corners are outside corners).
+    /// No closures: under the beams the plenum stays open to the voids, as V1's does; from the floors round it the eye looks down
+    /// into it, onto the ceiling's lining. 'lining' null: Plenum's. Render only; NEW only.
+    /// </summary>
+    public static void IslandPlenum(FrontRoomsStructuresKit kit, float x0, float x1, float z0, float z1, float fy, float ceilBottom, float ceilTop,
+        Material lining = null)
+    {
+        if (kit == null || !kit.New || x1 - x0 < .01f || z1 - z0 < .01f) return;
+        if (lining == null) lining = FrontRoomsPoolMaterials.Lit("KIT plenum lining", new Color(.10f, .10f, .10f), .2f);
+        // the slab's soffit (facing down) and the ceiling's top (facing up), each over the whole footprint
+        SoffitLining(kit, x0, x1, z0, z1, fy, lining);
+        Rect(kit, x0, z0, x1, z1, ceilTop + .001f, 1f, lining);
+        // the cut ceiling's edge: the lid's sides stand on the lines; Plenum's layers, measured from them: a dark skin 0.5 mm proud over
+        // the trim, each side run on to the next side's plane so the outside corners close, and the trim's face 1 mm proud. The trim
+        // hangs 1 mm under the ceiling's soffit (the tile rests on its leg), so its leg never lies in the tile's plane
+        const float Angle = .0222f, Skin = .0005f, Face = .001f, SkinOver = .003f, Drop = .001f;
+        var y = ceilBottom - Drop;
+        var skinBottom = y + Angle;
+        var skinTop = ceilTop + SkinOver;
+        if (skinTop > skinBottom + .002f)
+        {
+            kit.QuadPlanar(new Vector3(x0 - Skin, skinBottom, z0 - Skin), new Vector3(x1 + Skin, skinBottom, z0 - Skin), new Vector3(x1 + Skin, skinTop, z0 - Skin), new Vector3(x0 - Skin, skinTop, z0 - Skin), Vector3.back, lining);
+            kit.QuadPlanar(new Vector3(x1 + Skin, skinBottom, z1 + Skin), new Vector3(x0 - Skin, skinBottom, z1 + Skin), new Vector3(x0 - Skin, skinTop, z1 + Skin), new Vector3(x1 + Skin, skinTop, z1 + Skin), Vector3.forward, lining);
+            kit.QuadPlanar(new Vector3(x0 - Skin, skinBottom, z1 + Skin), new Vector3(x0 - Skin, skinBottom, z0 - Skin), new Vector3(x0 - Skin, skinTop, z0 - Skin), new Vector3(x0 - Skin, skinTop, z1 + Skin), Vector3.left, lining);
+            kit.QuadPlanar(new Vector3(x1 + Skin, skinBottom, z0 - Skin), new Vector3(x1 + Skin, skinBottom, z1 + Skin), new Vector3(x1 + Skin, skinTop, z1 + Skin), new Vector3(x1 + Skin, skinTop, z0 - Skin), Vector3.right, lining);
+        }
+        var trim = FrontRoomsStructuresAssets.TrimSheet();
+        var white = trim != null ? trim : FrontRoomsPoolMaterials.Lit("KIT grid trim", new Color(.86f, .86f, .84f), .35f);
+        var sec = new FrontRoomsStructureProfiles.Section("grid edge angle",
+            new[] { new Vector2(-Angle, 0f), new Vector2(0f, 0f), new Vector2(0f, Angle) }, new[] { true, true, true }, false);
+        var o = FrontRoomsStructureProfiles.SweepOptions.Default;
+        o.plumb = true;
+        o.creaseDeg = 10f;
+        if (trim != null)
+        {
+            o.vRange = FrontRoomsStructureProfiles.StripV(FrontRoomsStructureProfiles.Strip.WallAngle);
+            o.uScale = 1f / FrontRoomsStructureProfiles.TrimMetres;
+        }
+        // a closed loop round the island, walked so the angle's face (+x) looks out into the void: anticlockwise seen from above, from
+        // the middle of the west side (where F7's bridges meet the islands)
+        var zm = (z0 + z1) * .5f;
+        var loop = new List<Vector3>
+        {
+            new Vector3(x0 - Face, y, zm), new Vector3(x0 - Face, y, z0 - Face), new Vector3(x1 + Face, y, z0 - Face),
+            new Vector3(x1 + Face, y, z1 + Face), new Vector3(x0 - Face, y, z1 + Face), new Vector3(x0 - Face, y, zm),
+        };
+        o.u0 = FrontRoomsStructureProfiles.WorldU(W(kit, loop[0]), loop[1] - loop[0]) * (trim != null ? 1f / FrontRoomsStructureProfiles.TrimMetres : 1f);
+        Sweep(kit, loop, sec, o, white);
+    }
+
+    /// <summary>A slab's soffit lining (G5.8: under F7's islands and bridges, whose slabs are the kit's boxes): x0..x1 by z0..z1, 2 mm
+    /// under the soffit (floor fy, SlabSoffit under it), facing down, so the pour stop's leg stays behind it. 'lining' null: Plenum's.
+    /// Render only; NEW only.</summary>
+    public static void SoffitLining(FrontRoomsStructuresKit kit, float x0, float x1, float z0, float z1, float fy, Material lining = null)
+    {
+        if (kit == null || !kit.New) return;
+        if (lining == null) lining = FrontRoomsPoolMaterials.Lit("KIT plenum lining", new Color(.10f, .10f, .10f), .2f);
+        Rect(kit, Mathf.Min(x0, x1), Mathf.Min(z0, z1), Mathf.Max(x0, x1), Mathf.Max(z0, z1), fy - SlabSoffit - .002f, -1f, lining);
+    }
+
+    // The path's points at height y, repeats dropped.
+    static List<Vector3> Lift(IList<Vector3> path, float y)
+    {
+        var list = new List<Vector3>();
+        if (path == null) return list;
+        foreach (var p in path)
+        {
+            var q = new Vector3(p.x, y, p.z);
+            if (list.Count == 0 || (q - list[list.Count - 1]).sqrMagnitude > 1e-8f) list.Add(q);
+        }
+        return list;
+    }
+
+    // A section moved across by dx (its +x into the void), so a sweep's mitres keep its faces parallel to the lines.
+    static FrontRoomsStructureProfiles.Section Shifted(FrontRoomsStructureProfiles.Section s, float dx)
+    {
+        var p = new Vector2[s.P.Length];
+        for (var i = 0; i < p.Length; i++) p[i] = new Vector2(s.P[i].x + dx, s.P[i].y);
+        return new FrontRoomsStructureProfiles.Section(s.Name, p, (bool[])s.Hard.Clone(), s.Closed);
     }
 }

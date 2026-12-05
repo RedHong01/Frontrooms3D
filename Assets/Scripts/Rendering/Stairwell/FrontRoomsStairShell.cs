@@ -48,6 +48,10 @@ using UnityEngine.Rendering.Universal;
 /// from flight 2's foot to the far door), fed by EMT strapped up the block to the exit landing's pan (PanUnderside), in the stair's
 /// own-lights finish. Built with the lights, so OwnLightsInside and SetVisible reach it; a phone dock only from Rebased on (the change:
 /// the shell is then the floor's start shell and never moves again; a dock made before the move would be left 3.50 m below).
+///
+/// The HALVERSON room markers (N9; FrontRoomsRoomMarkers, 2026-12-04): one per floor landing, as a building has: STAIR A's on the slab
+/// over the exit landing (ExitMarkerAt), LANDING's on the exit landing's pan in the joist bay over the walk to the far door (FarMarkerAt);
+/// built with the lights, so they take the own-lights twins, hide with the shell and move with it at the change.
 /// </summary>
 [DefaultExecutionOrder(1000)]
 public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell, IFrontRoomsStairShellVisible, FrontRoomsMapWorld.ILockedDoor
@@ -115,6 +119,17 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
     /// ends (Kit_StairLanding_SteelPan: 50 mm fill on a 3 mm pan; its three C6 joists, at x -0.95 / 0 / +0.95, reach -0.205, its C10
     /// header on the flight edge -0.254).</summary>
     public const float PanUnderside = -.053f;
+    /// <summary>
+    /// The room markers (N9; FrontRoomsRoomMarkers.Spawn, Kit_CeilingSensor's origin on the plate's top). STAIR A (this floor's
+    /// landing): on the slab over the exit landing, on the shaft's centre line between the exit wrap and the nosing edge, its plate
+    /// 0.32 m clear of the wrap (z 0.845..1.095), 0.25 m in from the nosing edge (1.74), 1.07 m from the sprinkler head, 1.27 m from
+    /// the riser, 1.4 m from the twin-head's EMT. LANDING (the next floor's): on the pan's underside (PanUnderside) in the -x joist bay (open from
+    /// the -0.95 joist's flange tip, -0.904, to the middle joist's web, -0.0025: the joists' bottom flanges take no 72 mm plate), over
+    /// the walk from flight 2's foot to the far door, 0.63 m in from the door wall: its plate 0.39 m clear of both joists, 0.44 m of
+    /// the far wrap (z 1.275), 0.52 m of the wall angle, 0.74 m of the far twin-head's EMT and 1.78 m of the receptacle's EMT (+x wall,
+    /// z 1.35). Both strips along x: across the shaft, so a player walking in at the EXIT or down to the far door sees the long side.
+    /// </summary>
+    public static readonly Vector3 ExitMarkerAt = new Vector3(0f, SlabY, 1.45f), FarMarkerAt = new Vector3(-.45f, PanUnderside, .80f);
 
     // ---------------------------------------------------------------- light (look A, 10_directions 1.3 / 2.4; safe zone)
     public static float SpotIntensity = 2.2f, SpotRange = 5.6f, ReducedIntensity = 2.6f, ReducedRange = 5.6f;
@@ -906,6 +921,8 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
         // the stairwell receptacle (A75): before OwnLightsInside (idempotent on its own-lights finish) and the renderer list (SetVisible
         // hides it with the shell); it docks from Rebased on, not now
         receptacle = FrontRoomsStairReceptacle.Build(t, ReceptacleAt, ReceptacleRotation, PanUnderside, false);
+        // the room markers (N9): before OwnLightsInside (their own-lights twins) and the renderer list (SetVisible)
+        BuildMarkers(t);
         BuildProbes(t);
         BuildColliders(t);
         BuildGrade(t);
@@ -1536,6 +1553,19 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
 
     static Vector3 KitAnchor(FrontRoomsKitLibrary.Info info, string anchor, Vector3 fallback) =>
         info != null && info.TryAnchor(anchor, out var p) ? p : fallback;
+
+    /// <summary>The two room markers (N9): STAIR A over the exit landing, LANDING under it (ExitMarkerAt, FarMarkerAt; the strip
+    /// along x). Their lamp ends by FrontRoomsRoomMarkers' hash of the shell's cell (X1, from the door-edge centre; the shell knows no
+    /// seed), one bit each. Their slots take the own-lights twins in OwnLightsInside (Resources/Surfaces/Prop_*_StairInside).</summary>
+    void BuildMarkers(Transform t)
+    {
+        var p = t.position;
+        var cell = new GridCoord(Mathf.FloorToInt(p.x / ModuleUnits.Cell), Mathf.FloorToInt((p.z + Half) / ModuleUnits.Cell));
+        // without the stair kits the stand-in exit landing's underside is at -0.05 (BuildStandIns)
+        var far = kits ? FarMarkerAt : new Vector3(FarMarkerAt.x, -.05f, FarMarkerAt.z);
+        FrontRoomsRoomMarkers.Spawn(t, ExitMarkerAt, FrontRoomsRoomMarkers.YawFor(false, 0, cell), FrontRoomsRoomMarkers.NamePrefix + "STAIR A (exit landing)");
+        FrontRoomsRoomMarkers.Spawn(t, far, FrontRoomsRoomMarkers.YawFor(false, 0, cell, FrontRoomsRoomMarkers.Salt + 1), FrontRoomsRoomMarkers.NamePrefix + "LANDING (far landing)");
+    }
 
     // ---------------------------------------------------------------- probes (60 s6.7: box probes as children of the shell)
     void BuildProbes(Transform t)

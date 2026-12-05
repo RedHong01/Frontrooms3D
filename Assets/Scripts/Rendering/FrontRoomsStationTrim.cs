@@ -29,6 +29,14 @@ public static class FrontRoomsStationTrim
     public const float BandWidth = .30f, BandDepth = .06f;
     /// <summary>The rail and the base stop this far short of D's opening edges (the stream leaves open to 90 deg).</summary>
     public const float DoorStop = .05f;
+    /// <summary>RG7: the reception doors' frame (Kit_DoorFrame_Steel_DA, the 2 in pressed-steel face) reaches 48.8 mm past the
+    /// 1.0 m opening; the room side stops there. Its station face stands 91.1 mm off the wall's centre plane, its lining 2 mm in.</summary>
+    public const float SteelDoorCasing = .0488f, SteelDoorFace = .0911f, SteelDoorLining = .002f;
+    /// <summary>RG7: the Post Room frame's stainless guard over the steel frame's casing arris (station face, y 0.10-1.32).</summary>
+    public const string DoorGuardKit = "Kit_DoorGuard_FrameDA";
+    public const float DoorGuardMidY = .71f;
+
+    static float OpeningStop(Room r) => r.doors ? SteelDoorCasing : CasingFace;
 
     /// <summary>Which rendering-layer class a trim renderer takes once the layers are on (61 §7).</summary>
     public enum MaskClass { StationOnly, BothLayers }
@@ -46,7 +54,10 @@ public static class FrontRoomsStationTrim
     public struct Room
     {
         public float west, east, south, north;        // cell lines
-        public float e1x0, e1x1, e2z0, e2z1;          // the arch openings' clear spans
+        public float e1x0, e1x1, e2z0, e2z1;          // the arch openings' clear spans (the door openings with doors on)
+        /// <summary>RG7 (reception gate, 2026-11-22): E1 and E2 are the map's reception doors (map.ReceptionDoorsOn): the spans
+        /// above are the 1.0 m door openings, the arch trim is not built, and the room side stops at the door frame's casing.</summary>
+        public bool doors;
         public float riserX, riserZ;                  // the riser chase's west and south faces
         public float doorX0, doorX1;                  // the stream door's opening
         public float ceiling;
@@ -68,6 +79,16 @@ public static class FrontRoomsStationTrim
             r.e1x1 = set.E1Clear.xMax;
             r.e2z0 = set.E2Clear.yMin;
             r.e2z1 = set.E2Clear.yMax;
+            // RG7: with the reception doors on, the map builds a 1.0 m DA door (ModuleUnits.DoorWidth) centred on each arch's edge
+            // (FrontRoomsMapCarve.SetReceptionDoors); the arches' authored spans stay in the carve, so the trim takes the door's.
+            if (map.ReceptionDoorsOn)
+            {
+                r.doors = true;
+                var c1 = (r.e1x0 + r.e1x1) * .5f;
+                var c2 = (r.e2z0 + r.e2z1) * .5f;
+                r.e1x0 = c1 - ModuleUnits.DoorWidth * .5f; r.e1x1 = c1 + ModuleUnits.DoorWidth * .5f;
+                r.e2z0 = c2 - ModuleUnits.DoorWidth * .5f; r.e2z1 = c2 + ModuleUnits.DoorWidth * .5f;
+            }
             r.riserX = r.east - FrontRoomsStationSet.RiserWidth;
             r.riserZ = r.north - FrontRoomsStationSet.RiserDepth;
             var axis = (l.door.x + .5f) * cs;
@@ -236,11 +257,11 @@ public static class FrontRoomsStationTrim
             new WallRun(w, s, r.doorX0 - DoorStop, s, Vector3.forward),
             new WallRun(r.doorX1 + DoorStop, s, e, s, Vector3.forward),
             // West: from the south run's front to E2's casing, from E2's casing to the north wall.
-            new WallRun(w, s + proud, w, r.e2z0 - CasingFace, Vector3.right),
-            new WallRun(w, r.e2z1 + CasingFace, w, n, Vector3.right),
+            new WallRun(w, s + proud, w, r.e2z0 - OpeningStop(r), Vector3.right),
+            new WallRun(w, r.e2z1 + OpeningStop(r), w, n, Vector3.right),
             // North: from the west run's front to E1's casing, from E1's casing to the riser's west run front.
-            new WallRun(w + proud, n, r.e1x0 - CasingFace, n, Vector3.back),
-            new WallRun(r.e1x1 + CasingFace, n, r.riserX - proud, n, Vector3.back),
+            new WallRun(w + proud, n, r.e1x0 - OpeningStop(r), n, Vector3.back),
+            new WallRun(r.e1x1 + OpeningStop(r), n, r.riserX - proud, n, Vector3.back),
             // Riser west face: from just past its outside corner (covering the corner) up to the north wall.
             new WallRun(r.riserX, r.riserZ - proud, r.riserX, n, Vector3.left),
             // Riser south face: from the outside corner to the east wall.
@@ -295,9 +316,15 @@ public static class FrontRoomsStationTrim
         Emit(parent, "room side", buckets, parts, meshes);
     }
 
-    /// <summary>The E1 / E2 trim (frames, liners, guards, throat floors, reducers, ceiling bands), both masks.</summary>
+    /// <summary>The E1 / E2 trim (frames, liners, guards, throat floors, reducers, ceiling bands), both masks. RG7: with the
+    /// reception doors on (r.doors) only the ceiling bands and the door frames' stainless guards (BuildDoorOpenings).</summary>
     public static void BuildOpenings(Transform parent, Room r, List<Part> parts, List<Mesh> meshes)
     {
+        if (r.doors)
+        {
+            BuildDoorOpenings(parent, r, parts, meshes);
+            return;
+        }
         var buckets = new Dictionary<string, Bucket>();
         var frame = Get(buckets, "Prop_SteelBrown", MaskClass.BothLayers, true);
         var guard = Get(buckets, "Station_StainlessGuard", MaskClass.BothLayers, false);
@@ -351,6 +378,52 @@ public static class FrontRoomsStationTrim
         var cellZ0 = Mathf.Floor((z0 + z1) * .5f / MapGrid.CellSize) * MapGrid.CellSize;
         band.b.Box(new Vector3(r.west - BandWidth * .5f, r.ceiling - BandDepth, cellZ0), new Vector3(r.west + BandWidth * .5f, r.ceiling - .001f, cellZ0 + MapGrid.CellSize));
         Emit(parent, "openings", buckets, parts, meshes);
+    }
+
+    /// <summary>
+    /// RG7 (reception gate, 2026-11-22; research/double_doors/20_design.md Part R): E1 and E2 are the map's reception doors, so the
+    /// arch's cased frame, throat liners, angle guards, throat VCT and reducer give way to the door's own frame kit (the map's
+    /// dressing: Kit_DoorFrame_Steel_DA, dark bronze); the trim keeps the 0.30 m ceiling bands and puts the Post Room frame's
+    /// stainless guards (Kit_DoorGuard_FrameDA, y 0.10-1.32) over the frame's casing arrises on the station face. The room side
+    /// stops at the casing (Runs, OpeningStop). Render-only, no colliders. The guards' renderers join the trim's parts (both
+    /// layers), so the dress sets their layers and visibility as the rest of the trim. Landed alone 12-05 ahead of RG7 (Red
+    /// picked A8 at 01:15 and asked why the reception doors had two frames): until the guard kit lands the doors show the
+    /// map's steel DA frame alone, with no arch trim round it.
+    /// </summary>
+    static void BuildDoorOpenings(Transform parent, Room r, List<Part> parts, List<Mesh> meshes)
+    {
+        var buckets = new Dictionary<string, Bucket>();
+        var band = Get(buckets, "Station_CeilingBand", MaskClass.BothLayers, false);
+        var cellX0 = Mathf.Floor((r.e1x0 + r.e1x1) * .5f / MapGrid.CellSize) * MapGrid.CellSize;
+        band.b.Box(new Vector3(cellX0, r.ceiling - BandDepth, r.north - BandWidth * .5f), new Vector3(cellX0 + MapGrid.CellSize, r.ceiling - .001f, r.north + BandWidth * .5f));
+        var cellZ0 = Mathf.Floor((r.e2z0 + r.e2z1) * .5f / MapGrid.CellSize) * MapGrid.CellSize;
+        band.b.Box(new Vector3(r.west - BandWidth * .5f, r.ceiling - BandDepth, cellZ0), new Vector3(r.west + BandWidth * .5f, r.ceiling - .001f, cellZ0 + MapGrid.CellSize));
+        Emit(parent, "openings", buckets, parts, meshes);
+        // E1 (north wall): the station face looks -z; the guard's +x runs along the band away from the opening, its +z out of it.
+        var zf = r.north - SteelDoorFace;
+        Guard(parent, new Vector3(r.e1x0 + SteelDoorLining, DoorGuardMidY, zf), Quaternion.LookRotation(Vector3.back, Vector3.up), parts);
+        Guard(parent, new Vector3(r.e1x1 - SteelDoorLining, DoorGuardMidY, zf), Quaternion.LookRotation(Vector3.back, Vector3.down), parts);
+        // E2 (west wall): the station face looks +x.
+        var xf = r.west + SteelDoorFace;
+        Guard(parent, new Vector3(xf, DoorGuardMidY, r.e2z0 + SteelDoorLining), Quaternion.LookRotation(Vector3.right, Vector3.up), parts);
+        Guard(parent, new Vector3(xf, DoorGuardMidY, r.e2z1 - SteelDoorLining), Quaternion.LookRotation(Vector3.right, Vector3.down), parts);
+    }
+
+    // Whether the guard kit is in the build, looked up once and quietly: it lands with the RG7 package (3D建模's kit), and until
+    // then the trim builds no guard and logs nothing (FrontRoomsKitLibrary.Model would warn of a missing model once a run).
+    static int guardKit;   // 0 not looked, 1 present, -1 absent
+
+    static void Guard(Transform parent, Vector3 at, Quaternion turn, List<Part> parts)
+    {
+        if (guardKit == 0) guardKit = Resources.Load<GameObject>(FrontRoomsKitLibrary.ModelFolder + DoorGuardKit) != null ? 1 : -1;
+        if (guardKit < 0) return;
+        var go = FrontRoomsKitLibrary.Spawn(DoorGuardKit, parent, at, turn, null, false, "Trim / openings / door guard", false);
+        if (go == null) return;
+        foreach (var mr in go.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            parts.Add(new Part { renderer = mr, mask = MaskClass.BothLayers });
+        }
     }
 
     // ------------------------------------------------------------------ BS5: a floor station (floors below the first)

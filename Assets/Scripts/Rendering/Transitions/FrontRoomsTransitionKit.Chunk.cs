@@ -189,8 +189,10 @@ public static partial class FrontRoomsTransitionKit
             };
             reno.Begin(cell0, chunkRoot.position);
             FrameKit.R = reduced;
-            // A keep-out left over from a chunk whose Install never ran (Suppressed) must not reach this one.
+            // A keep-out left over from a chunk whose Install never ran (Suppressed) must not reach this one; nor a failed build's
+            // ceiling rows for the room markers (N9).
             FrontRoomsWallFixtures.PendingKeepOuts.Clear();
+            FrontRoomsRoomMarkers.PendingCeilingKeepOuts.Clear();
         }
 
         Vector3 LocalOf(GridCoord p) => new Vector3((p.x - cell0.x) * MapGrid.CellSize, 0f, (p.y - cell0.y) * MapGrid.CellSize);

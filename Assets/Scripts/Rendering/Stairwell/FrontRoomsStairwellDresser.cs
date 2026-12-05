@@ -34,6 +34,8 @@ using UnityEngine.Rendering.Universal;
 /// - the stairwell receptacle (A75, the tutorial line's PH9; FrontRoomsStairReceptacle): a galvanized handy box on the bare
 ///   east wall, centred, 0.46 m up, its EMT strapped up to the slab, in the own-lights finish; a phone dock at once (X never
 ///   moves), out of FrontRoomsPhoneDocks.Find while the dress root is inactive (X hidden); on every platform and under Today;
+/// - the HALVERSON room marker (N9; FrontRoomsRoomMarkers): X's one ceiling unit (STAIR A and LANDING alike: one cell), on the slab
+///   north of the wraparound, in the own-lights finish; on every platform and under Today;
 /// - light (the safe zone): desktop = two soft-shadowed spots from the wraparound (the map's unshadowed point lamp
 ///   is switched off); phones and WebGL (the reduced tier) keep the map's lamp, no extra light, 1 px/mm
 ///   plates and a fixed reflection. Every stair light follows only the stairwell's LampLevel (the C22 blackout at
@@ -82,6 +84,9 @@ public sealed class FrontRoomsStairwellDresser : MonoBehaviour
     public const float ExitShoeOutKit = .2011f, SealedShoeOutKit = .0611f;
     /// <summary>The kit frames' 2 in face: the band and its cut-in line stop there (TrimFace 0.07 under Today).</summary>
     public const float KitFrameFace = .0508f;
+    /// <summary>The vestibule's room marker (N9; FrontRoomsRoomMarkers) on the slab, z from X's centre: its plate 0.54 m clear of the
+    /// wraparound (z -0.125..0.125), 0.59 m off the north wall, 1.4 m from the receptacle's EMT up the east wall, 2 m from the twin-head's.</summary>
+    public const float VestibuleMarkerZ = .70f;
 
     /// <summary>The stair door kits are dressed: not Today, and every kit is in the library (else today's dress, whole).</summary>
     public static bool KitsLive => !Today && KitsAvailable;
@@ -755,6 +760,20 @@ public sealed class FrontRoomsStairwellDresser : MonoBehaviour
             if (s.lensGo != null) s.lensGo.gameObject.SetActive(false);
         }
         else Debug.LogWarning("[StairwellA] Kit_WrapFixture_4ft is missing: the map's lamp housing stays");
+
+        // The HALVERSON room marker (N9; FrontRoomsRoomMarkers): X's one, STAIR A and LANDING alike (one cell), on the slab north of
+        // the wraparound (VestibuleMarkerZ), its strip along x as the wrap; every slot on its own-lights twin, no shadow. On every
+        // platform and under Today, as the receptacle.
+        var marker = FrontRoomsRoomMarkers.Spawn(root, new Vector3(0f, ceiling, VestibuleMarkerZ),
+            FrontRoomsRoomMarkers.YawFor(false, map != null && map.Cache != null ? map.Cache.Generator.Seed : 0, sw.Cell), FrontRoomsRoomMarkers.NamePrefix + sw.Cell);
+        if (marker != null)
+            foreach (var r in marker.GetComponentsInChildren<Renderer>(true))
+            {
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                var mats = r.sharedMaterials;
+                for (var i = 0; i < mats.Length; i++) mats[i] = FrontRoomsStairShell.OwnLightsTwin(mats[i]);
+                r.sharedMaterials = mats;
+            }
 
         // The twin-head battery unit, high on the hinge-side (west) wall by the EXIT, normal power: heads dark, the red
         // AC pilot lit (two 6 V sealed-beam heads, one on each door). Run! B production kits (2026-10-31): the cabinet's

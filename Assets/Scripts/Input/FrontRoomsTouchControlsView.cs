@@ -160,7 +160,6 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     Text phoneText;
     readonly MotionValue phoneShown = new MotionValue();
     readonly MotionValue phoneOn = new MotionValue();
-    readonly MotionValue phoneUpFade = new MotionValue();
     readonly MotionValue phoneGiveX = new MotionValue(), phoneGiveY = new MotionValue();
 
     // ------------------------------------------------------ EXAMINE text (T6, T7)
@@ -936,11 +935,11 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         controlsAlpha.To(shown ? 1f : 0f, Dur(shown ? .18f : .12f), shown ? Ease.OutCubic : Ease.InCubic);
         controlsGroup.alpha = controlsAlpha;
         outsideInspect.To(inspect ? 0f : 1f, Dur(inspect ? .12f : .18f), inspect ? Ease.InCubic : Ease.OutCubic);
-        // The phone up: RUN steps away (A72: the slow walk only) while the PHONE button stays lit.
+        // The phone up: the PHONE button stays lit, and RUN stays, since its tap puts the phone away (A79; it stepped away
+        // under A72 until then).
         var phoneUp = playing && FrontRoomsPhone.Raised;
-        phoneUpFade.To(phoneUp ? 1f : 0f, Dur(.12f), Ease.OutCubic);
         pauseGroup.alpha = outsideInspect;
-        sprintToggleGroup.alpha = outsideInspect * (1f - phoneUpFade);
+        sprintToggleGroup.alpha = outsideInspect;
         var opacity = Mathf.Clamp(FrontRoomsSettings.TouchOpacityPercent / 34f, .5f, 1.9f);
 
         TickStick(L, opacity);
@@ -1289,7 +1288,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             brokenSwingSeen = controls.BrokenTriedAt;
             if (!Reduced) brokenSwing.Restart(0f, 1f, FrontRoomsShotTimings.BrokenDoor.Duration, Ease.Linear);
         }
-        var swing = Reduced ? 0f : (controls.LeftHanded ? 1f : -1f) * BrokenSwing(brokenSwing.Current);
+        var swing = Reduced ? 0f : -BrokenSwing(brokenSwing.Current);
         var hang = new Vector2(Mathf.Sin(swing * Mathf.Deg2Rad), 1f - Mathf.Cos(swing * Mathf.Deg2Rad)) * L.UseRadius;
         var useGive = controls.UseCenterNow - controls.UseCenterNowBase;
         GiveWay(useGiveX, useGive.x, controlsGroup.alpha < .01f);

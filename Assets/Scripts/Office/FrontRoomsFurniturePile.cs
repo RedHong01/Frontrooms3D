@@ -223,6 +223,8 @@ public static class FrontRoomsFurniturePile
             job.Start(null, null);
             return job;
         }
+        // The room markers (N9): a marker under this disc moves off it now, before the pile appears (a move, no new child).
+        FrontRoomsRoomMarkers.KeepOff(parent, localCenter, radius);
         job.parent = parent;
         job.localCenter = localCenter;
         var build = new FrontRoomsDressBuild(null);

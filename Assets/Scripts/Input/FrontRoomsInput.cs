@@ -172,7 +172,10 @@ public static class FrontRoomsInput
 
     /// <summary>Read the physical, virtual, or Editor-injected frame state, as the world gets it: while the player phone is up
     /// (FrontRoomsPhone.LocksWorld) the hands are on the phone, so the world gets a slow walk with no use, run or close-up
-    /// controls (A72), no walk while reading (A67), and no look while the phone's pointer or reader has the mouse.</summary>
+    /// controls (A72), no walk while reading (A67), and no look while the phone's pointer or reader has the mouse. A RUN press
+    /// is the set-aside instead (A79): FrontRoomsPhoneHost puts the phone away at the press, before the game reads this frame,
+    /// so the run reaches the world unlocked in that frame. Only a run held into the raise, which waits for a fresh press, or
+    /// one refused while winded, is still swallowed here.</summary>
     public static FrameSnapshot ReadFrame()
     {
         var raw = RawFrame();

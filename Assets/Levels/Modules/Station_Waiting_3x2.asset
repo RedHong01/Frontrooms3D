@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 58cc46c43b38b46bea2553f1ea679bee, type: 3}
   m_Name: Station_Waiting_3x2
   m_EditorClassIdentifier: Assembly-CSharp::FrontRoomsRoomModule
-  notes: 'BS4 Station - Waiting (direction B, Level 0 floors below the first; Red 10-22 21:11, walls 2 Post Room by the map''s station skin). Plan W'' rev 3/4 (research/station/30_look.md 9-10) on the floor station contract: E1 west wall north cell 1.70 m on the set''s axis (z 4.80), E2 south wall east cell 1.20 m at the staff strip''s end. The set on its bracket on the east wall, the key on the north wall 38 deg off the screen axis, 1.9 m. Held only in the profile''s stationWaiting, never in the pool, never turned. Existing kits stand in for the tandem beams, magazine rack and smoking stand.'
+  notes: 'BS4 Station - Waiting (direction B, Level 0 floors below the first; Red 10-22 21:11, walls 2 Post Room by the map''s station skin). Plan W'' rev 3/4 (research/station/30_look.md 9-10) on the floor station contract: E1 west wall north cell 1.70 m on the set''s axis (z 4.80), E2 south wall east cell 1.20 m at the staff strip''s end. The set on its bracket on the east wall, the key on the north wall 38 deg off the screen axis, 1.9 m. Held only in the profile''s stationWaiting, never in the pool, never turned. Hero kits (bs4 hero kits, 2026-11-03) in place of the stand-ins: a three-seat tandem beam (row A), a two-seat beam with its table (row B), a smoking stand and its NO SMOKING plate on the south wall, and a magazine rack on the north wall.'
   data:
     width: 3
     depth: 2
@@ -191,36 +191,36 @@ MonoBehaviour:
       yaw: 65
       y: 0
       noCollider: 1
-    - kit: Kit_TaskChair_Navy
-      x: 3.6
-      z: 1.5
-      yaw: 90
-      y: 0
-      noCollider: 0
-    - kit: Kit_TaskChair_Navy
+    - kit: Kit_TandemBeam3
       x: 3.6
       z: 2.15
       yaw: 90
       y: 0
       noCollider: 0
-    - kit: Kit_TaskChair_Navy
-      x: 3.6
-      z: 2.8
-      yaw: 90
-      y: 0
-      noCollider: 0
-    - kit: Kit_TaskChair_Navy
+    - kit: Kit_TandemBeam2Table
       x: 1.2
       z: 0.5
       yaw: 0
       y: 0
       noCollider: 0
-    - kit: Kit_TaskChair_Navy
-      x: 1.85
-      z: 0.5
+    - kit: Kit_SmokingStand
+      x: 4.6
+      z: 0.42
       yaw: 0
       y: 0
       noCollider: 0
+    - kit: Kit_SignNoSmoking
+      x: 4.6
+      z: 0.08
+      yaw: 0
+      y: 0
+      noCollider: 1
+    - kit: Kit_MagazineRack
+      x: 2.1
+      z: 5.92
+      yaw: 180
+      y: 0
+      noCollider: 1
     - kit: Kit_TrashBin
       x: 2.6
       z: 0.25

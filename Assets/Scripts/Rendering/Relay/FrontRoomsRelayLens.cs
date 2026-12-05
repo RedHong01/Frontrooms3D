@@ -9,10 +9,10 @@ using UnityEngine;
 ///
 ///   IdleListen  0.06 standby; from a lit state a 1.0 s phosphor decay
 ///   Search      0.06 base; up to 3 starter attempts in its first 2.5 s, one per latched head snap (to 0.35)
-///   Walk        0.25 steady, a 1.6 m self-light (desktop only)
+///   Walk        0.25 steady, a 1.0 m self-light (none on WebGL)
 ///   Run         strike 0.9 / 0.4 / 1.0 (3 transitions), then steady, a 3 m light
 ///   BreakDoor   1.0; each blow a -8 % shudder (below the 10 % flash threshold); the final blow dips to 0.2
-///               for 0.3 s and re-strikes
+///               for 0.3 s and re-strikes; no self-light (LightAllowed)
 ///   Stagger     drops to 0.1, holds 0.3 s, re-strikes
 ///
 /// Photosafety: at most 3 transitions (monotonic swings of 10 % of full or more) in any sliding 1 s window; an
@@ -32,8 +32,15 @@ public sealed class FrontRoomsRelayLens
     public static readonly Color FullEmission = new Color(.80f, .76f, .65f, 1f);
     /// <summary>The self-light at full (Run): a wide spot from the lens along its normal, so the hood's own rim beside the lens
     /// stays dark (a point light 0.25 m out blew the rim out). Walk is 0.25 of it. At 1 m ahead the carpet gets at most about half
-    /// a troffer pool (troffer spot 5 at 2.84 m vs this light at ~1.9 m, range 3 m).</summary>
-    public const float FullLightIntensity = 1.6f, WalkLightRange = 1.6f, RunLightRange = 3f;
+    /// a troffer pool (troffer spot 5 at 2.84 m vs this light at ~1.9 m, range 3 m).
+    /// WalkLightRange 1.0 m (was 1.6; Lighting's V6 / W10, 20_light_leaks.md 4.3, "range inside its own body's reach"): the light
+    /// casts no shadow (the shadow budget is Red's), so its range is all that stops it at a wall. 1.0 m is the largest round range
+    /// that never meets a floor or a ceiling from any room pose: a floor is never nearer than the lens's height (1.2 m at the
+    /// lowest, the low pose pinned under an Office pendant's 2.30 m bottom), and inside the 140 deg cone a ceiling is never
+    /// nearer than 1.39 m (low; 1.006 m at faceLift 1). So a walking Relay lights its own gloves (0.3-0.55 m from the lens:
+    /// 0.85-0.93 of the old light) and a doorway's jambs and head as it squeezes through, and never lays a warm patch on a floor
+    /// or a ceiling behind a wall.</summary>
+    public const float FullLightIntensity = 1.6f, WalkLightRange = 1f, RunLightRange = 3f;
     public static readonly Color LightColour = new Color(1f, .93f, .80f, 1f);
 
     struct Segment { public float to, seconds; public bool hold; }
@@ -210,9 +217,16 @@ public sealed class FrontRoomsRelayLens
         {
             case FrontRoomsRelayRig.MotionState.Walk: return walk;
             case FrontRoomsRelayRig.MotionState.Run:
-            case FrontRoomsRelayRig.MotionState.BreakDoor:
             case FrontRoomsRelayRig.MotionState.Stagger: return true;
-            default: return false;        // Listen and Search: no own light
+            // BreakDoor: none (Lighting's V6 / W10, 20_light_leaks.md 4.3: it lit the player's side through the leaf). The map
+            // stands the axis 0.45 m from the wall's centre line (FrontRoomsMapHunter.BreakFaceDistance), on which the shut leaf
+            // hangs (its faces 0.425 and 0.475 m ahead), and the hood hangs further out: the lens 0.78 m ahead between blows,
+            // 0.98 m at a blow, 1.07 m at the final one (std; low 0.80-1.05; the pose's open clip, production_b/20_build.md M8).
+            // So the lens, and this light 3 cm past it, stay 0.31-0.60 m beyond the leaf all through the break: no range keeps
+            // a light there on the Relay's side, and one moved back to the Relay's side would shine with no lens in view. A
+            // shadow is the other way, and the shadow budget is Red's. The lens keeps its blows; the light comes back with the
+            // state that follows, 0.3 s after the door gives (the map's DoorFallSeconds), when the leaf has swung open.
+            default: return false;        // Listen, Search and BreakDoor: no own light
         }
     }
 

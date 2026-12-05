@@ -118,39 +118,34 @@ public sealed class FrontRoomsStructuresKitRow : FrontRoomsStructuresDistrict
 
     // NEW: the tile hall's cove base (Prop_PoolTile_Cove: r 50 with 50 mm flats, a natatorium deck's sanitary cove) along its
     // south, east and west walls and the north wall's two floor-level ends (to plinth 6's and plinth 1's faces), mitred at the
-    // corners; and one EJ171 movement joint across the deck on the grout line x 19.5, in grey polyurethane sealant, over the
-    // cove and up its wall flat. The plinths' feet and the basins' coves are the plate's, with the pool's contract (G2, K2).
+    // corners; and one EJ171 movement joint across the deck on the grout line x 19.5, in grey polyurethane sealant. G5.8 (G5's
+    // open "K-02's cove takes no toe joint"): the cove takes the pool halls' own EJ171 beads (FrontRoomsStructurePoolFinish.
+    // CoveJoints: the 6 mm perimeter joint along its toe, a 4 mm joint up each of its four inside corners to the ceiling), and the
+    // x 19.5 joint ends against the toe joint as the pool halls' field joints do (the perimeter joint lies between the deck tile
+    // and the cove base), where it ran on over the cove and up its wall flat. The plinths' feet and the basins' coves are the
+    // plate's, with the pool's contract (G2, K2).
     void DeckCoveAndJoint()
     {
         const float Face = .08f;   // the 0.16 walls stand centred on the plate's lines
         float x0 = Face, x1 = Width * 3f - Face, z0 = Hall2Z + Face, z1 = Hall2Z + Rows * 3f - Face;
         var cove = FrontRoomsPoolTile.Get("Cove");
+        var corners = new[] { new Vector3(36.1f, 0f, z1), new Vector3(x1, 0f, z1), new Vector3(x1, 0f, z0), new Vector3(x0, 0f, z0),
+            new Vector3(x0, 0f, z1), new Vector3(2.9f, 0f, z1) };
         // a ring every 1.2 m (eight tiles): one 42 m quad strip, its far ends behind the camera, interpolated the cove's u with a
         // visible error at the 0.35 m hero (each facet's joint stepped)
         if (cove != null)
-            kit.CoveBase(Dense(new[] { new Vector3(36.1f, 0f, z1), new Vector3(x1, 0f, z1), new Vector3(x1, 0f, z0), new Vector3(x0, 0f, z0),
-                new Vector3(x0, 0f, z1), new Vector3(2.9f, 0f, z1) }, 1.2f), cove);
-        // the joint's path on the finished surfaces (the cove laid 2 mm proud, r 50, flats 50), 0.6 mm over them
-        const float X = 19.5f, R = .05f, Flat = .05f, Lift = .002f, Up = .0006f;
-        var path = new System.Collections.Generic.List<Vector3>();
-        if (cove != null)
         {
-            path.Add(new Vector3(X, R + Flat + Lift - .004f, z0 + Lift + Up));
-            // the cove's own six facets (CoveBase: Cove(.05, .05, 6)): the bead follows them, never dips behind a facet's chord
-            for (var i = 0; i <= 6; i++)
-            {
-                var a = Mathf.PI * .5f * (6 - i) / 6f;   // 90 deg at the wall's flat .. 0 at the floor's
-                var n = new Vector3(0f, Mathf.Cos(a), Mathf.Sin(a));
-                path.Add(new Vector3(X, R - Mathf.Cos(a) * R + Lift, z0 + R - Mathf.Sin(a) * R + Lift) + n * Up);
-            }
-            path.Add(new Vector3(X, Lift + Up, z0 + R + Flat + Lift));
-            path.Add(new Vector3(X, Up, z0 + R + Flat + Lift + .003f));
+            kit.CoveBase(Dense(corners, 1.2f), cove);
+            FrontRoomsStructurePoolFinish.CoveJoints(kit, corners, Tall);
         }
-        else path.Add(new Vector3(X, Up, z0));
+        // the joint on the deck, 0.6 mm over it, from the toe joint's outer edge (or the wall's face where no cove is built)
+        const float X = 19.5f, Up = .0006f;
+        var path = new System.Collections.Generic.List<Vector3>();
+        path.Add(new Vector3(X, Up, cove != null ? z0 + FrontRoomsStructurePoolFinish.CoveToe + FrontRoomsStructurePoolFinish.ToeJoint : z0));
         // G2-d (C13): the joint's line x 19.5 crosses plinth pocket 6, which now holds the rim-flow exhibit: it ends at that
         // exhibit's edge line (under the edge's deck leg) instead of running on over its water
         path.Add(new Vector3(X, Up, X > ExhibitColumns[2] * 3f && X < ExhibitColumns[2] * 3f + 3f ? Hall2Z + 7.5f : z1));
-        kit.SealantJoint(Dense(path, .6f), new Vector3(0f, 1f, 1f));
+        kit.SealantJoint(Dense(path, .6f), Vector3.up);
     }
 
     // NEW (G2-d, C13; ask 1 "KIT all three side by side"; 30_plan K-02 "one bay of each edge system (roll-out, rim-flow,

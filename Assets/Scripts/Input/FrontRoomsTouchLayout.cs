@@ -23,7 +23,6 @@ public readonly struct FrontRoomsTouchLayout
     public readonly Vector2 Frame;
     public readonly float SafeLeft, SafeRight, SafeBottom, SafeTop;
     public readonly float Scale;
-    public readonly bool LeftHanded;
     public readonly bool Tablet;
     /// <summary>Android's back gesture lives on both long edges: a move touch never starts this close to them.</summary>
     public readonly float EdgeGuard;
@@ -32,6 +31,8 @@ public readonly struct FrontRoomsTouchLayout
     public readonly float SettingsFooter;
     public Rect SafeRect => Rect.MinMaxRect(SafeLeft, SafeBottom, Frame.x - SafeRight, Frame.y - SafeTop);
 
+    /// <summary><paramref name="leftHanded"/> is ignored: LEFT-HANDED is gone (Red, 2026-12-04 20:45: the stick is always on the
+    /// left, the raised phone always at the right). It stays for the layout tests that still pass it.</summary>
     public FrontRoomsTouchLayout(Vector2 framePoints, Rect safePoints, float scale, bool leftHanded, bool tablet, float edgeGuard, bool settingsFooter = false)
     {
         Frame = framePoints;
@@ -40,7 +41,6 @@ public readonly struct FrontRoomsTouchLayout
         SafeRight = Mathf.Max(0f, framePoints.x - safePoints.xMax);
         SafeTop = Mathf.Max(0f, framePoints.y - safePoints.yMax);
         Scale = Mathf.Clamp(scale, .6f, 2.2f);
-        LeftHanded = leftHanded;
         Tablet = tablet;
         EdgeGuard = edgeGuard;
         SettingsFooter = settingsFooter ? SafeBottom + SettingsFooterBand : 0f;
@@ -67,7 +67,7 @@ public readonly struct FrontRoomsTouchLayout
         get
         {
             var inset = 28f + StickRadius;
-            var x = LeftHanded ? Frame.x - SafeRight - inset : SafeLeft + inset;
+            var x = SafeLeft + inset;
             return KeepInsideSafe(new Vector2(x, SafeBottom + 31f + StickRadius), StickRadius);
         }
     }
@@ -93,7 +93,7 @@ public readonly struct FrontRoomsTouchLayout
         get
         {
             var inset = 28f + 44f * Scale;
-            var x = LeftHanded ? SafeLeft + inset : Frame.x - SafeRight - inset;
+            var x = Frame.x - SafeRight - inset;
             return KeepInsideSafe(new Vector2(x, SafeBottom + 75f + 44f * Scale), Mathf.Max(UseHitRadius, HoldRingRadius));
         }
     }
@@ -109,7 +109,7 @@ public readonly struct FrontRoomsTouchLayout
         get
         {
             var u = UseCenterBase;
-            return KeepInsideSafe(new Vector2(u.x + (LeftHanded ? 62f : -62f) * Scale, u.y + 78f * Scale), PhoneButtonHitRadius);
+            return KeepInsideSafe(new Vector2(u.x - 62f * Scale, u.y + 78f * Scale), PhoneButtonHitRadius);
         }
     }
 
@@ -127,7 +127,7 @@ public readonly struct FrontRoomsTouchLayout
         get
         {
             var u = UseCenterBase;
-            return KeepInsideSafe(new Vector2(u.x + (LeftHanded ? -28f : 28f) * Scale, SafeBottom + 44f * Scale), UseHitRadius);
+            return KeepInsideSafe(new Vector2(u.x + 28f * Scale, SafeBottom + 44f * Scale), UseHitRadius);
         }
     }
 
@@ -196,14 +196,14 @@ public readonly struct FrontRoomsTouchLayout
         if (p.y >= TopBandBottom || p.y < SafeBottom) return false;
         if (p.x < EdgeGuard || p.x > Frame.x - EdgeGuard) return false;
         var mid = Frame.x * .5f;
-        return LeftHanded ? p.x >= mid : p.x < mid;
+        return p.x < mid;
     }
 
     public bool InLookZone(Vector2 p)
     {
         if (p.y >= TopBandBottom) return false;
         var mid = Frame.x * .5f;
-        return LeftHanded ? p.x < mid : p.x >= mid;
+        return p.x >= mid;
     }
 
     /// <summary>A floating stick's centre for a touch at <paramref name="finger"/>: the finger, kept far enough from the screen edges that the ring stays on screen, and clear of a camera or rounded corner.</summary>

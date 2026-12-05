@@ -11,6 +11,8 @@
 // FrontRoomsWallFixtureSet component on the chunk root (freed with the chunk),
 // and FrontRoomsWallFixtureRenderer draws it with instanced, shadowless,
 // culled draws. The E ray, the Relay's sight ray and nav never meet an outlet.
+//
+// Install first hands the chunk to the HALVERSON room markers (FrontRoomsRoomMarkers.PlaceChunk, N9), whatever Suppressed says.
 using System;
 using System.Collections.Generic;
 using FrontRooms.Map;
@@ -930,6 +932,8 @@ public static class FrontRoomsWallFixtures
     /// </summary>
     public static FrontRoomsWallFixtureSet Install(Transform chunkRoot, List<WallFace> faces, int seed, MapChunk data, RectInt startArea, List<Mesh> ownedMeshes)
     {
+        // The room markers (N9) first: their own switch (FrontRoomsRoomMarkers.Enabled) and time (PlaceTicks), not Suppressed's.
+        FrontRoomsRoomMarkers.PlaceChunk(chunkRoot, data, chunkRoot != null ? chunkRoot.GetComponentInParent<FrontRoomsMapWorld>() : null);
         if (Suppressed || chunkRoot == null || data == null || faces == null) return null;
         var t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         var set = InstallBody(chunkRoot, faces, seed, data, startArea);
@@ -1327,7 +1331,7 @@ public static class FrontRoomsWallFixtures
         KitPresence.Clear();
     }
 
-    static float[] Footprint(string kit)
+    internal static float[] Footprint(string kit)
     {
         if (FootprintCache.TryGetValue(kit, out var f)) return f;
         f = FrontRoomsMapWorld.KitFootprint(kit);
@@ -1368,7 +1372,7 @@ public static class FrontRoomsWallFixtures
     }
 
     /// <summary>RoomModuleData.Bounds without its two temporary arrays: the same corners in the same order.</summary>
-    static void PropBounds(in ModuleProp p, float[] f, out float x0, out float z0, out float x1, out float z1)
+    internal static void PropBounds(in ModuleProp p, float[] f, out float x0, out float z0, out float x1, out float z1)
     {
         var rad = p.yaw * (Math.PI / 180.0);
         float c = (float)Math.Cos(rad), s = (float)Math.Sin(rad);

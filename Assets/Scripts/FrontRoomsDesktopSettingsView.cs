@@ -1753,9 +1753,34 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         }
     }
 
+    // 游戏视觉's warm pass (技术美术's title loading, research/tech_art/40_title_loading.md §4) tours with the game camera
+    // itself, so while FrontRoomsWarmPass.Running reads true the picture keeps its last frame and an opening takes no frost
+    // (游戏视觉, 2026-12-05 00:1x). Read by name: the class lands later, on another account; while it is absent there is
+    // nothing to hold. Once it is in main this can become a direct read.
+    static System.Func<bool> warmPassRunning;
+    static bool warmPassLooked;
+
+    static bool WarmPassRunning()
+    {
+        if (!warmPassLooked)
+        {
+            warmPassLooked = true;
+            const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public
+                | System.Reflection.BindingFlags.NonPublic;
+            var type = System.Type.GetType("FrontRoomsWarmPass");
+            var getter = type?.GetProperty("Running", any)?.GetGetMethod(true);
+            var field = type?.GetField("Running", any);
+            if (getter != null && getter.ReturnType == typeof(bool))
+                warmPassRunning = (System.Func<bool>)System.Delegate.CreateDelegate(typeof(System.Func<bool>), getter);
+            else if (field != null && field.FieldType == typeof(bool))
+                warmPassRunning = () => (bool)field.GetValue(null);
+        }
+        return warmPassRunning != null && warmPassRunning();
+    }
+
     void RenderPreview()
     {
-        if (Peeking || !PictureShown || cam == null || !cam.isActiveAndEnabled) return;
+        if (Peeking || !PictureShown || cam == null || !cam.isActiveAndEnabled || WarmPassRunning()) return;
         var canvas = root.GetComponentInParent<Canvas>();
         var scale = canvas != null ? canvas.scaleFactor : 1f;
         var w = Mathf.Clamp(Mathf.RoundToInt(DetailW * scale), 64, 1280);
@@ -1801,7 +1826,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     void CaptureFrost()
     {
         ReleaseFrost();
-        if (cam == null || !cam.isActiveAndEnabled) { frost.enabled = false; veil.color = new Color(Ink.r, Ink.g, Ink.b, 1f); return; }
+        if (cam == null || !cam.isActiveAndEnabled || WarmPassRunning()) { frost.enabled = false; veil.color = new Color(Ink.r, Ink.g, Ink.b, 1f); return; }
         var w = Mathf.Max(64, Screen.width / 2);
         var h = Mathf.Max(32, Screen.height / 2);
         var src = RenderTexture.GetTemporary(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);

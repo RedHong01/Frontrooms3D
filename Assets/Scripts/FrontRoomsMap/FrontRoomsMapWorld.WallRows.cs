@@ -33,17 +33,18 @@ using UnityEngine.Rendering;
 /// built cell c is clamp01(sum over lit lamps L with a row within 2 cells (Chebyshev) of share(L) x fall x vis(L, c) / 1.6):
 /// share = clamp01(intensity / base intensity), fall 1 / 0.5 / 0.25 by ring, vis the row's own verdict on c's centre at 1.0 m.
 /// The shader scales the ambient by lerp(_FR_RoomToneFloor, 1, fill) x the theme's tint. While room tone is on, this partial
-/// holds the scene's shadowless directional fill ("Soft ambient direction", FrontRooms3D.unity; found once by that name, else
-/// the first directional light, none tolerated) disabled, and gives it back, enabled or not as it was found, the moment room
-/// tone goes off. The scene and FrontRooms3DGame.ApplySceneLighting keep the fill enabled.
+/// holds the scene's shadowless directional fill ("Soft ambient direction", FrontRooms3D.unity; by that name, else the first
+/// directional light, none tolerated) disabled through FrontRoomsFillHold, the one hold it shares with the title stream's room
+/// tone (Lighting, T1_title_audit.md 5.4), and lets go the moment room tone goes off: the fill comes back, enabled or not as it
+/// was found, once nobody holds it. The scene and FrontRooms3DGame.ApplySceneLighting keep the fill enabled.
 ///
 /// When. Both are on in the game whenever this map is active (begun) on desktop, iPhone and iPad. WebGL players default to
 /// both off (WallRowsPlatformDefault): FrontRooms/Surface compiles both out on WebGL, so WebGL keeps today's look and its fill
 /// and runs no rows. WallRowsForTools and RoomToneForTools switch them for A/B captures, WallRowsForQuality and
 /// RoomToneForQuality for a quality preset. A switch reads 1 only after a step that made and bound both textures. With no map,
-/// a map not begun, disabled or destroyed, and on quit, both globals are 0, the cell table is cleared and the fill is given
-/// back, so the title renders as before. While the map runs, the fill is off everywhere, also where room tone does not reach
-/// (the stream rooms, the stairwell, the station: their cells are not built).
+/// a map not begun, disabled or destroyed, and on quit, both globals are 0, the cell table is cleared and the map lets go of
+/// the fill, so the title renders as before (its own room tone holds the fill there). While the map runs, the fill is off
+/// everywhere, also where room tone does not reach (the stream rooms, the stairwell, the station: their cells are not built).
 ///
 /// Events, not polling: TouchPassageRevision (chunk built, dropped or rebuilt, a reseed, every door crossing
 /// DoorPassableDegrees or breaking) marks the chunks and doors for the next step; the lamp tick reports every lamp whose Light
@@ -151,22 +152,25 @@ public sealed partial class FrontRoomsMapWorld
     static FrontRoomsMapWorld wrOwner;
     // The switch values last written (-1: unknown, write the next one).
     static float wrRowsOnSet = -1f, wrToneOnSet = -1f;
-    // The scene's fill while room tone holds it: the Light (kept once found; found again if destroyed), whether it is held off,
-    // and its enabled state when it was taken (what it gets back).
-    const string WrFillName = "Soft ambient direction";
-    static Light wrFill;
-    static bool wrFillHeld, wrFillWasEnabled;
+    // The map's hold on the scene's fill (FrontRoomsFillHold, Assets/Scripts/Lighting: one hold shared with the title stream's
+    // room tone, which finds the light, records it and gives it back): this token holds it while room tone is on. Static, as
+    // the switches are (one map writes them at a time).
+    static readonly WrFillToken WrFillOwner = new WrFillToken();
+
+    sealed class WrFillToken
+    {
+        public override string ToString() => "the map's room tone";
+    }
 
     WallRowsCore wallRows;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void WallRowsResetStatics()
     {
+        // FrontRoomsFillHold resets its own statics (nobody holding) at the same point.
         wrOwner = null;
         wrRowsOnSet = wrToneOnSet = -1f;
         wrRowsTex = wrCellsTex = wrStagingTex = null;
-        wrFill = null;
-        wrFillHeld = wrFillWasEnabled = false;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -204,50 +208,24 @@ public sealed partial class FrontRoomsMapWorld
         WallRowsFill(tone);
     }
 
-    // Room tone replaces the scene's shadowless directional fill. Tone 1: the fill is taken (found once, its enabled state
-    // recorded) and held disabled; held, it is disabled again if anything enabled it. Tone 0 (not begun, both off, a step that
-    // bound nothing, the map disabled or destroyed, the tools' 0, quit): it gets back exactly the enabled state it was taken
-    // with. Taken in Play mode only, so an edit-mode tool never changes a scene Light that could be saved.
+    // Room tone replaces the scene's shadowless directional fill. Tone 1: the map holds it off through FrontRoomsFillHold, every
+    // step (the first holder takes it, found by name, else the first directional light, none tolerated, and records its enabled
+    // state; each holder's step disables it again if anything enabled it). Tone 0 (not begun, both off, a step that bound
+    // nothing, the map disabled or destroyed, the tools' 0, quit): the map lets go, and the fill gets back exactly the enabled
+    // state it was taken with once nobody holds it (the title stream's room tone may still hold it: it stays off until that
+    // ends too). A 0 from a map that does not hold it changes nothing. Held in Play mode only, so an edit-mode tool never changes
+    // a scene Light that could be saved.
     static void WallRowsFill(bool tone)
     {
         if (tone)
         {
             if (!Application.isPlaying) return;
-            if (!wrFillHeld)
-            {
-                if (wrFill == null) wrFill = WrFindFill();
-                wrFillWasEnabled = wrFill != null && wrFill.enabled;
-                wrFillHeld = true;
-            }
-            if (wrFill != null && wrFill.enabled) wrFill.enabled = false;
+            FrontRoomsFillHold.Hold(WrFillOwner);
         }
-        else if (wrFillHeld)
-        {
-            wrFillHeld = false;
-            if (wrFill != null && wrFill.enabled != wrFillWasEnabled) wrFill.enabled = wrFillWasEnabled;
-        }
+        else FrontRoomsFillHold.Release(WrFillOwner);
     }
 
-    // The scene's directional light named "Soft ambient direction" (FrontRooms3D.unity, FrontRooms3DGame.ApplySceneLighting), else
-    // the first directional light, else none (nothing to hold). Lights of active objects, enabled or not.
-    static Light WrFindFill()
-    {
-        Light first = null;
-        foreach (var l in FindObjectsByType<Light>(FindObjectsInactive.Exclude))
-        {
-            if (l == null || l.type != LightType.Directional) continue;
-            if (l.name == WrFillName) return l;
-            if (first == null) first = l;
-        }
-        return first;
-    }
-
-    static string WrFillText()
-    {
-        if (!wrFillHeld) return "not held";
-        if (wrFill == null) return "held, none found";
-        return "held off (" + wrFill.name + ", taken " + (wrFillWasEnabled ? "enabled" : "disabled") + ")";
-    }
+    static string WrFillText() => FrontRoomsFillHold.Describe();
 
     static bool WrHasDevice => SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
 
@@ -296,9 +274,13 @@ public sealed partial class FrontRoomsMapWorld
         wrOwner = this;
         var rows = WallRowsWanted;
         var tone = RoomToneWanted;
-        if (!begun || Cache == null)
+        if (!begun || Cache == null || (Prebuilding && !WarmLamps))
         {
-            // Not begun (the title, a floor between NextFloor and Begin): nothing of this map is lit yet.
+            // Not begun (the title, a floor between NextFloor and Begin): nothing of this map is lit yet. A prebuilt slot
+            // (Prebuilding: begun round a stand-in during the title) is treated the same, so the title keeps its look and the map
+            // takes no fill hold. Only while the warm pass lights the slot (WarmLamps: the game camera inside it, under the curtain,
+            // 384 m from the title) does it run as a begun map, so the pass draws the rows, room tone and the air (FrontRoomsAir
+            // draws only while _FR_WallRowsOn is 1); the step after WarmLamps goes off writes 0 again.
             WallRowsWriteSwitches(false, false);
             if (wallRows != null) wallRows.Suspend(false);
             return;
@@ -312,7 +294,7 @@ public sealed partial class FrontRoomsMapWorld
         }
         if (wallRows == null) wallRows = new WallRowsCore(this);
         // A switch reads 1 only after a step that made and bound both textures: a step that failed before that (the first one
-        // above all) writes 0 and gives the fill back, so the maze renders today's look, never dark over unbound textures.
+        // above all) writes 0 and lets go of the fill, so the maze renders today's look, never dark over unbound textures.
         var bound = wallRows.Step(false);
         WallRowsWriteSwitches(rows && bound, tone && bound);
     }
@@ -331,8 +313,8 @@ public sealed partial class FrontRoomsMapWorld
     }
 
     // Hook (OnDisable, OnDestroy): the job finished and its memory freed; if this map held the textures, both switches off,
-    // the cell table cleared and the scene's fill given back, so whatever renders next (the title, another map) sees no row,
-    // no room tone and the fill as it was.
+    // the cell table cleared and the map's hold on the scene's fill let go, so whatever renders next (the title, another map)
+    // sees no row, no room tone and the fill as it was (or as the title stream's room tone holds it).
     void WallRowsRelease()
     {
         if (wallRows != null)
@@ -353,9 +335,9 @@ public sealed partial class FrontRoomsMapWorld
     /// and edges), every door, every lamp's Light, every lit lamp's row from its Light's position now (the job completed at once,
     /// or the main-thread path), fill, full upload, globals. The switches as WallRowsForTools / RoomToneForTools say (the data
     /// is made even with both off; a switch reads 1 only if this step bound both textures), and the scene's fill with the room
-    /// tone switch (held off at 1, given back at 0). Set the tools' values and call this; never write the switch globals
-    /// directly (the map caches what it wrote). Returns the milliseconds it took on this thread, or -1 when this map is not
-    /// begun or another live map holds the textures.
+    /// tone switch (held off at 1, the map's hold let go at 0: FrontRoomsFillHold). Set the tools' values and call this; never
+    /// write the switch globals directly (the map caches what it wrote). Returns the milliseconds it took on this thread, or -1
+    /// when this map is not begun or another live map holds the textures.
     /// </summary>
     public float WallRowsRebuildForTools()
     {

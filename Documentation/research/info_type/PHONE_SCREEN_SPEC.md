@@ -13,6 +13,8 @@
 
 ## 0. Decisions (newest first)
 
+- **2026-12-05 00:5x, this line, on 系统设计's 00:0x ask: the green comparison variant's colours and ink check (§2.3, VL546 PENDING).** Not a decision: Red asked to compare (12-04 23:58), and A and B stay. GA, lit room: Red's measured green on the off-dot cells, dots `#102C0A`, 7.59 : 1 (A 7.96). GB, lamps off: the LED's lime `#9CC420` on olive-black, 8.64 : 1. Sent to 游戏视觉 (their preview build and videos) and the cost lines to 系统设计, who puts them to Red beside the videos.
+  - §2.1's sentence on the glow ink is reworded: the terminals are VGA blue and grey; the taken colour is the glow ink's.
 - **2026-12-04 20:43, Red's A78 (12-04 20:39 in 系统设计's chat, plain turn, checked): option A, the raised phone at the far right on every handheld, its body never past the picture's middle (§3.2, §3.3).** The cap is this line's floored closed form with D21's 1.5 px margin and one size per display, as confirmed to 交互设计 at 20:2x (VL526). Red also dropped the PHONE key while the phone is up: a left-to-right swipe sets it aside. Red's "其余按推荐" (20:44, plain turn, checked) settled the rest: the desktop slides right from 125 % (1b), the LEFT-HANDED switch goes, narrow iPad windows are not capped for now.
 - **2026-12-04 16:47, this line, on 游戏视觉's proposal B (their 13:53 note): the dot gap sits after the dot (§3.2).** A dot covers [kP, (k+1)P − gap) on each axis, so the gap is right of it and under it, as PhoneDots draws it since main 16:45 (`FRPD_GAP_LEAD` 0, `fr land player_phone_gap_lead`).
   - **Why.** At a whole P the dot now covers whole pixels and the gap is one whole pixel; the centred box drew the gap as two half pixels. On the reader (en, look A), the share of lit pixels only part-covered, centred → after: P 4 75 % → 0, P 5 64 % → 0, P 6 56 % → 0, P 7 49 % → 0, P 8 44 % → 22 %, P 9 40 % → 23 %. Fractional P is no softer (5.34: 58 % / 59 %; 7.55: 44 % / 44 %). zh-Hans half-dots at P 8 (4 px): 75 % → 0.
@@ -140,7 +142,9 @@
 - **Backlight scaling** (wake, low battery):
   - A mixes toward `#141918` (20, 25, 24).
   - B mixes toward `#050808` (5, 8, 8).
-- **The phone's colours mean only the phone.** Its blue-green is not the terminal's glow-ink yellow-green, not alarm red and not decision yellow.
+- **The phone's colours mean only the phone.** Its blue-green is not the glow ink's pale yellow-green, not alarm red and not decision yellow.
+  - The glow ink means the building's guidance in the dark: the evacuation placard's legend glows in it when its room's lamps fail (`FrontRoomsPhosphor`, ZnS:Cu, sRGB (199, 242, 148)).
+  - The terminals keep out of the same colours: they are VGA blue and grey (`research/computer_ui/20_design.md` §8.7). (Until 12-05 this line said "the terminal's glow-ink yellow-green", which read as if the terminals were green.)
 
 ### 2.2 When B shows
 
@@ -171,6 +175,27 @@
 - **PHONE SCREEN (taken by 设置菜单 12-04 00:27, IA §8.2):** AUTO (default) · LIGHT · DARK. LIGHT keeps A and DARK keeps B in every room, the docked screen too. The row shows once look B draws.
   - Why (设置菜单's sources, IA §8.2): XAG 102 asks for a high-contrast mode, light, dark or both, and both looks pass 7 : 1. NN/g finds light reads better for most people and dark faster for some with cloudy eye media, so people should be able to switch.
   - The astigmatism reason this line first gave was not verified, so it is dropped.
+
+### 2.3 The green comparison variant (a preview for Red, 2026-12-05; not a decision)
+
+- **Red, 12-04 23:58, 系统设计's chat (plain user turn, three images, checked):** "同时我喜欢这种绿色的上面也带有屏幕脏污的感觉，在保留你当前做的蓝色的这种UI和板式设计的情况下，我也希望你做一个你之前这种绿色的材质但是应用现在这种UI的版本比对一下。"
+  - His images are 游戏视觉's first in-game look of 12-03 (`research/research_notes/游戏内 随身智能设备 界面调研/images/green_smudge_ref_*`).
+  - A and B stay exactly as §2.1 gives them. 游戏视觉 builds the variant behind a preview switch and records the videos; Red compares first.
+- **The colours** (display sRGB, as §2.1; `W/info_type/phone/out/green_variant/palette.json`, VL546):
+
+| | Field | Dots | Off-dot cells | Unlit (backlight lerp, dead) | Text on its cells |
+|---|---|---|---|---|---|
+| **GA**, lit room | `#AECB85` (174, 203, 133) | `#102C0A` (16, 44, 10) | field −5 % = `#A5C17E` (165, 193, 126), Red's frame as measured | `#4E6B44` (78, 107, 68), his screen-off glass | 7.59 : 1 (A 7.96), APCA 61 (A 61) |
+| **GB**, lamps off | `#071202` (7, 18, 2) | `#9CC420` (156, 196, 32), the LED's lime | 6 % toward the dots, (16, 29, 4) | `#050704` (5, 7, 4) | 8.64 : 1 (B 11.1), APCA 63 (B 76) |
+
+- **Why GA's cells, not its field, carry Red's green.** Below 4 px a dot no gap is drawn (§3.2), so a 1080p player sees the cells around every stroke; the field shows in the strip band and, from P 4, in the gaps.
+- **Why the ink is darker than in his frame.** His ink, (48, 80, 34), reads 4.59 : 1, and his smudges would take it under 4.5 : 1 on 55 % of the glass. At `#102C0A` the variant reads at A's tier, so Red compares the material, not the contrast; a real STN's selected dots pass only about 3.5 % of the LED.
+- **GB is needed.** B shows in every room whose lamps are Off or Dead (§2.2), and Red's 12-03 rule pairs a dark look with a light one. Without GB a video would keep GA glaring in the dark or fall back to B, two materials in one phone.
+- **Smudges** (游戏视觉's window layer) stay as in his frame: a neutral reflection of +0.03 linear luminance at a typical blotch and +0.085 at the strongest, the old clear coat's hotspot left out. GA's text then keeps 5.60 and 3.96 : 1 (A 5.76 and 4.01); 4.5 : 1 fails on 0.5 % of the glass (A 0.4 %). The window reflects little in a dark room, so GB shows almost none.
+- **The cost (§2.1, one colour, one meaning).**
+  - In a lit room it is small: the placard's glow ink does not glow there, and GA reads as a lit LCD, dE2000 11.7 from the ink's tint on its cells (9.2 on the strip band's field).
+  - With the lamps off the green phone lights the glow ink's family of colour in the player's hand, where the evacuation plan's legend glows in the same darkness.
+  - Red's own green lit on black would be the ink's chromaticity (Δu'v' 0.007). GB's saturated lime is five times further (dE2000 14.2, and 17.3 from TROUBLE yellow), but still a yellow-green. Only a dark look that gives up the green would separate them.
 
 ## 3. The dot grid
 
@@ -701,6 +726,7 @@ The full notes, with quotes and access status, are in `W/info_type/phone/researc
 
 ## 13. Log (newest first)
 
+- **2026-12-05 00:5x:** §2.3 (new): the green comparison variant GA / GB for 游戏视觉's preview build (VL546; `W/info_type/phone/green_variant.py`, `green_sheet.py`, `out/green_variant/palette.json`; three independent palettes compared, faithful, period physics and meaning first). §2.1: the glow-ink sentence reworded.
 - **2026-12-04 20:51:** The floor alone beside the triangles (§6.2) and the CJK carry-down (§5.3) are in the port (交互设计, main 20:50: Canvas.Type 3f61dacb, Screens a05bc955, View 293ee345): the 1,800 phone strings at t 1 and 2 equal the reference (lines past their column 57 → 0), and an independent checker's 3.5 M CJK wraps equal it.
 - **2026-12-04 20:46:** The rest of A78 (Red 20:44, "其余按推荐"): the desktop slide from 125 %, no LEFT-HANDED switch, no cap for narrow iPad windows (§0, §3.3).
 - **2026-12-04 20:43:** A78 decided (Red 20:39, option A): §0, §3.2, §3.3 say the far right and the cap.

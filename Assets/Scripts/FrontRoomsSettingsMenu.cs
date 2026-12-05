@@ -32,6 +32,10 @@ public static class FrontRoomsSettingsMenu
         PhoneTextSize, PhoneScreen, PhoneReduce, RaisePhone, PhoneArrow,
         // PHONE HINTS (教程设计's PH12, 交互设计's N30 hints; 2026-12-04).
         PhoneHints,
+        // VOLUMETRIC LIGHT, the Lighting line's air (2026-12-05).
+        Air,
+        // A78 on touch (2026-12-05): GESTURES' PHONE · SWIPE row and the PHONE BY TAP switch.
+        GesturePhone, PhoneByTap,
     }
 
     public static readonly Tab[] Tabs = { Tab.Graphics, Tab.Comfort, Tab.Controls, Tab.Assist };
@@ -173,6 +177,7 @@ public static class FrontRoomsSettingsMenu
     static readonly string[] AmbientOcclusionNotes = { "HALF", "FULL" };
     static readonly string[] ShadowNotes = { "25 M", "2K", "FULL" };
     static readonly string[] BloomNotes = { "BLOCKY", "SOFT" };
+    static readonly string[] AirNotes = { "STILL", "DRIFTING" };
     static readonly string[] HdrNotes = { "SDR", "FULL RANGE" };
     static readonly string[] LowPowerNotes = { "30 FPS·LOW", "AS SET" };
     static readonly string[] MotionNotes = { "STILL", "HALF", "FULL" };
@@ -340,6 +345,13 @@ public static class FrontRoomsSettingsMenu
         sh.Index = FrontRoomsQuality.Shadows; sh.DefaultIndex = 2;
         Note(sh, ShadowNotes);
         list.Add(sh);
+        // The Lighting line's air (Red, 2026-12-05 00:06): HIGH marches the lit haze, LOW is its analytic form; dust on both.
+        var air = Get(Key.Air, Kind.Segments, "VOLUMETRIC LIGHT",
+            "Haze and dust in the lamp light. HIGH traces the haze drifting through the room; LOW draws a cheaper, still haze.",
+            LowHigh, cost: 2, visual: true);
+        air.Index = FrontRoomsQuality.Air; air.DefaultIndex = FrontRoomsQuality.AirFor(defaults);
+        Note(air, AirNotes);
+        list.Add(air);
         var bl = Get(Key.Bloom, Kind.Segments, "BLOOM",
             "The glow around the tubes and the lit screens. LOW uses a cheaper, slightly blockier glow.", LowHigh, cost: 1, visual: true);
         bl.Index = FrontRoomsQuality.Bloom; bl.DefaultIndex = 1;
@@ -487,12 +499,13 @@ public static class FrontRoomsSettingsMenu
         return r;
     }
 
-    // RAISE PHONE (IA section 8): the words name the raise control in hand; on a handheld in touch, the phone button.
+    // RAISE PHONE (IA section 8): the words name the raise control in hand; on a handheld in touch, the swipes of A78 (交互设计's
+    // GESTURE_SPEC section 7; Red, 2026-12-05 00:39: TOGGLE and HOLD keep their meaning, HOLD holds by the thumb that brought it).
     static Row RaiseRow()
     {
         var scheme = SchemeInUse;
         var explain = scheme == Scheme.Touch
-            ? "TOGGLE: tap the phone button to raise it, tap again to lower it. HOLD: it is up only while you hold the button."
+            ? "TOGGLE: swipe in from the right edge to bring the phone, push it right to put it aside. HOLD: it stays up only while your thumb holds it in."
             : FrontRoomsLanguage.F("TOGGLE: {0} raises the phone, {0} again lowers it. HOLD: it stays up only while you hold {0}.",
                 scheme == Scheme.Pad ? FrontRoomsPhone.PadName : FrontRoomsPhone.KeyName);
         var r = Get(Key.RaisePhone, Kind.Segments, "RAISE PHONE", explain, RaiseNames);
@@ -504,12 +517,26 @@ public static class FrontRoomsSettingsMenu
     // PHONE HINTS (IA section 8, 教程设计's PH12): the key hints 交互设计 draws beside the raised phone with a keyboard or a pad
     // (N30). As STICK HINTS it keeps no value of this line's: it reads and writes 交互设计's learned flags (FrontRoomsPhoneHints,
     // phone CONTRACT section 4), which save at once. No preview, presets never touch it, a reset gives the hints back (ON).
+    // On a handheld it also reaches A78's touch marks (the groove at the right edge, PUT AWAY on the plastic; 交互设计's L2-L3,
+    // Red's first-time cues, 2026-12-05 00:39), so its words say so there.
     static Row PhoneHintsRow()
     {
         var r = Get(Key.PhoneHints, Kind.Switch, "PHONE HINTS",
-            "Words beside the raised phone that name its keys, when you play with a keyboard or a pad. ON shows them again.", OffOn);
+            Handheld ? "Words beside the raised phone that name its keys, when you play with a keyboard or a pad. On touch, the marks that show where the phone comes back and how to put it away. ON shows them again."
+                     : "Words beside the raised phone that name its keys, when you play with a keyboard or a pad. ON shows them again.", OffOn);
         r.Index = FrontRoomsPhoneHints.PhoneHintsOn ? 1 : 0; r.DefaultIndex = 1;
         Note(r, PhoneHintNotes);
+        return r;
+    }
+
+    // PHONE BY TAP (A78 on touch; Red, 2026-12-05 00:39, 交互设计's question 3): with it on, the groove at the right edge is drawn
+    // always, a tap on it brings the phone and a tap on the phone's plastic puts it away (the same timed moves as a key).
+    // Off by default; a touch row only (FrontRoomsSettings.TouchPhoneByTap, read by 交互设计's touch layer).
+    static Row PhoneByTapRow()
+    {
+        var r = Get(Key.PhoneByTap, Kind.Switch, "PHONE BY TAP",
+            "A tap on the groove at the right edge brings the phone; a tap on its plastic puts it away.", OffOn);
+        r.Index = FrontRoomsSettings.TouchPhoneByTap ? 1 : 0; r.DefaultIndex = 0;
         return r;
     }
 
@@ -579,12 +606,14 @@ public static class FrontRoomsSettingsMenu
         // keyboard's own list heads the tab while it was the scheme in use as the list was entered. Touch keeps GESTURES first.
         if (FirstScheme == Scheme.Pad) PadList(list); else if (FirstScheme == Scheme.Keyboard) KeyList(list);
         // The phone's PAUSED legend lives here now (Red, 2026-10-24: the pause is this sheet). PAST THE RING · RUN and
-        // HOLD USE · BREAK GLASS are the RUN and BREAK GLASS rows below, so only the other four are named here.
+        // HOLD USE · BREAK GLASS are the RUN and BREAK GLASS rows below, so only the other four, and A78's phone swipe, are named here.
         list.Add(Header(Tab.Controls, "GESTURES"));
         list.Add(KeyRow(Key.GestureMove, "MOVE", "STICK", "Push the stick to walk; past its ring you run."));
         list.Add(KeyRow(Key.GestureLook, "LOOK", "DRAG", "Drag on the look side of the screen to turn your head."));
         list.Add(KeyRow(Key.GestureSlow, FrontRooms3DGame.BodyDoorsActive ? "SLOW · QUIET STEPS" : "SLOW · UNHEARD", "INSIDE THE RING", FrontRooms3DGame.BodyDoorsActive ? "Slow footsteps are not heard. Doors still make a sound." : "Keep the stick inside its ring: you walk slowly, and slow steps are not heard."));
         list.Add(KeyRow(Key.GestureUse, FrontRooms3DGame.BodyDoorsActive ? "DOORS" : "USE · DOOR", FrontRooms3DGame.BodyDoorsActive ? "BODY" : "USE", FrontRooms3DGame.BodyDoorsActive ? "Walk into a door to push it. Turn, aim at the door and step back to pull it shut. USE only unlocks." : "Tap USE, or the door itself, to open it."));
+        if (FrontRoomsPhone.Exists)
+            list.Add(KeyRow(Key.GesturePhone, "PHONE", "SWIPE", "Swipe in from the right edge to bring the phone. Push it to the right to put it aside."));
         list.Add(Header(Tab.Controls, "LOOK"));
         var ls = Get(Key.LookSpeed, Kind.Slider, "LOOK SPEED",
             "How far the view turns for each point you drag. 100% turns 0.20° per point.", Percents(LookStops, false), LookStops);
@@ -616,7 +645,7 @@ public static class FrontRoomsSettingsMenu
         bg2.Index = FrontRoomsSettings.TapToBreak ? 1 : 0; bg2.DefaultIndex = 0;
         Note(bg2, BreakGlassNotes);
         list.Add(bg2);
-        if (FrontRoomsPhone.Exists) list.Add(RaiseRow());
+        if (FrontRoomsPhone.Exists) { list.Add(RaiseRow()); list.Add(PhoneByTapRow()); }
         var hints = Get(Key.StickHints, Kind.Switch, "STICK HINTS",
             "Words on the stick that teach the walk and the run. ON shows them again.", OffOn);
         hints.Index = FrontRoomsTouchControls.StickHintsOn ? 1 : 0; hints.DefaultIndex = 1;
@@ -753,6 +782,7 @@ public static class FrontRoomsSettingsMenu
             case Key.AmbientOcclusion: FrontRoomsQuality.SetAmbientOcclusion(index); break;
             case Key.Shadows: FrontRoomsQuality.SetShadows(index); break;
             case Key.Bloom: FrontRoomsQuality.SetBloom(index); break;
+            case Key.Air: FrontRoomsQuality.SetAir(index); break;
             case Key.Hdr: HdrSet?.Invoke(index == 1); break;
             case Key.LowPower: FrontRoomsQuality.SetLowPower(index); break;
             case Key.CameraMotion: FrontRoomsSettings.SetCameraMotion(stop); break;
@@ -784,6 +814,7 @@ public static class FrontRoomsSettingsMenu
             case Key.PhoneArrow: FrontRoomsSettings.SetPhoneMapArrow(index == 1); break;
             // OFF retires every keyboard and pad hint, ON gives them all back and restarts their 60 s.
             case Key.PhoneHints: FrontRoomsPhoneHints.SetPhoneHintsTaught(index == 0); break;
+            case Key.PhoneByTap: FrontRoomsSettings.SetTouchPhoneByTap(index == 1); break;
         }
         Changed?.Invoke();
     }

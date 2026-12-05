@@ -5,8 +5,9 @@ using UnityEngine;
 /// <summary>
 /// Runs the player phone in a map run (交互设计, 2026-12-03; CONTRACT.md section 1): made at FrontRooms3DGame.MapRunStarted,
 /// gone at MapRunEnded. Each frame, before the game reads its input (the world lock is FrontRoomsInput's, while
-/// FrontRoomsPhone.LocksWorld): the raise input (TOGGLE or HOLD, A72), whether the run is live for the phone, the raise,
-/// the battery and the cradle (A68, A69), the walk-away grab, and the rooms walked. The view reads the same frame.
+/// FrontRoomsPhone.LocksWorld): the raise input (TOGGLE or HOLD, A72) and RUN's set-aside (A79), whether the run is live for
+/// the phone, the raise, the battery and the cradle (A68, A69), the walk-away grab, and the rooms walked. The view reads the
+/// same frame.
 /// The Relay's catch is heard only to put the phone down; nothing else of the Relay is read (rule 11).
 /// </summary>
 [DefaultExecutionOrder(-480)]
@@ -20,6 +21,7 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
     FrontRoomsPhoneView view;
     bool paused, inspecting, caught;
     bool phoneHeldWas;   // N30: the PHONE input was held on the last live frame (RaiseInput)
+    bool runHeldWas;     // A79: RUN was held, and not refused as winded, on the host's last frame (live or not)
     int floor = 1;
     bool hasLastCell;
     GridCoord lastCell;
@@ -112,7 +114,7 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
         map = world;
         hunter = relay;
         floor = 1;
-        paused = inspecting = caught = phoneHeldWas = false;
+        paused = inspecting = caught = phoneHeldWas = runHeldWas = false;
         FrontRoomsPhone.BeginRun();
         FrontRoomsPhone.Records.CurrentFloor = floor;
         // Only to put the phone down at the end (rule 11).
@@ -165,7 +167,13 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
         var live = !paused && !inspecting && !caught && !FrontRoomsInput.SuspendGameplay && !FrontRooms3DGame.InspectingNow;
         FrontRoomsPhone.Live = live;
         var raw = FrontRoomsInput.RawFrame();
-        if (live) RaiseInput(raw);
+        // A79: RUN is pressed this frame only after a frame without it, live or not, so a run held through a pause, a close-up
+        // or the raise waits for its next press. Winded the run is refused, so RUN presses nothing until breath is back (then a
+        // RUN still held is a press, as a touch thumb still past the run line runs again then).
+        var run = raw.SprintHeld && !FrontRooms3DGame.PlayerWinded;
+        var runPressed = run && !runHeldWas;
+        runHeldWas = run;
+        if (live) RaiseInput(raw, runPressed);
         FrontRoomsPhone.TickPose();
         // The drawn lift for this frame, before 游戏视觉's body reads it in its own Update (review 12-04: it read the last frame's).
         if (view != null) view.TickLift();
@@ -177,7 +185,7 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
         if (live) TrackRooms();
     }
 
-    void RaiseInput(FrontRoomsInput.FrameSnapshot raw)
+    void RaiseInput(FrontRoomsInput.FrameSnapshot raw, bool runPressed)
     {
         // N30: the touch PHONE button arrives here as PhoneDown and PhoneHeld; a finger is no key (08:52 "Never in touch mode").
         var touch = FrontRoomsHandheld.Active && FrontRoomsTouchControls.CurrentMode == FrontRoomsTouchControls.InputMode.Touch;
@@ -185,6 +193,16 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
         // the drop after a pause (OnPaused clears RaisedByCall) or after TOGGLE was switched to HOLD there.
         var keyActed = phoneHeldWas || raw.PhoneDown;
         phoneHeldWas = raw.PhoneHeld;
+        // A79 (Red 2026-12-04 23:55, "方案3，不自动拿回"): RUN while raised is the set-aside. The phone goes down as the raise
+        // input puts it down, here, before the game reads this frame, so the rules switch at the press and the run reaches the
+        // world in this frame (nothing locks it); nothing brings the phone back. Every RUN arrives as the frame's SprintHeld:
+        // the run key, a pad's run, the touch run line and RUN button. The reader shuts with it (Lower). In HOLD the phone stays
+        // down while the input stays held; the release does nothing, the next press raises it. Not a use of the PHONE hint.
+        if (runPressed && FrontRoomsPhone.Raised)
+        {
+            FrontRoomsPhone.Lower();
+            return;
+        }
         if (FrontRoomsPhoneSettings.HoldToRaise)
         {
             // HOLD: up while held; release lowers at once (also mid-raise), but never closes an open reader: BACK does, then

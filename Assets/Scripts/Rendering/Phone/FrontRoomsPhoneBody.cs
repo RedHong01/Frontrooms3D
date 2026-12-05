@@ -824,7 +824,10 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             var punchShader = Shader.Find(FrontRoomsHeldItem.DepthPunchShaderName);
             var dimShader = Shader.Find(DimShaderName);
             if (punchShader == null || dimShader == null) return;
-            pass = new PhonePass(CoreUtils.CreateEngineMaterial(punchShader), CoreUtils.CreateEngineMaterial(dimShader)) { renderPassEvent = RenderPassEvent.AfterRenderingTransparents };
+            // One step after the transparents: Lighting's air (lit haze, shafts and motes, enqueued at AfterRenderingTransparents) must
+            // draw into the world before the dim and the raised phone, or the handset would be fogged; an explicit event, not the hooks'
+            // subscription order (Lighting · 光照优化 2026-12-05 00:3x).
+            pass = new PhonePass(CoreUtils.CreateEngineMaterial(punchShader), CoreUtils.CreateEngineMaterial(dimShader)) { renderPassEvent = RenderPassEvent.AfterRenderingTransparents + 1 };
         }
         pass.body = body;
         renderer.EnqueuePass(pass);

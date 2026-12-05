@@ -19,7 +19,7 @@ using UnityEngine.Rendering;
 ///   4. constraints   the ceiling pin (pelvis moved so the shrug sits 0.02 m under the ceiling, the knees take it),
 ///                    foot locking and two-bone leg IK, so no stance foot slides;
 ///   5. lens          FrontRoomsRelayLens (state only, never distance) into a per-material property block and a
-///                    point light (Walk light desktop only);
+///                    shadowless spot (1.0 m in Walk, none on WebGL; 3 m in Run; none while breaking a door);
 ///   6. contacts      Step at each foot plant (the boot's ball), CeilingBrush at the step's peak while pinned
 ///                    (>= 0.5 s apart), Squeeze from real collider contact (fallback: the old threshold rule).
 ///   V6 window step   (C12, only while the run's sashPry flag is on: FrontRoomsRelayRig feeds SetWindowStep) the hunter's
@@ -1020,6 +1020,9 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
             lensLight.type = LightType.Spot;
             lensLight.spotAngle = 140f;
             lensLight.innerSpotAngle = 70f;
+            // No shadow: the number of shadowed lights is Red's. Nothing but its range then stops it at a wall, so the lens keeps
+            // it inside its own reach: 1.0 m in Walk, off while breaking a door (Lighting's V6 / W10, 20_light_leaks.md 4.3;
+            // FrontRoomsRelayLens.WalkLightRange and LightAllowed). Run keeps 3 m.
             lensLight.shadows = LightShadows.None;
             lensLight.color = FrontRoomsRelayLens.LightColour;
             lensLight.renderMode = LightRenderMode.ForcePixel;

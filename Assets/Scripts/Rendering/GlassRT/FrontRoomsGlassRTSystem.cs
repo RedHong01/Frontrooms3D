@@ -2331,6 +2331,10 @@ static partial class FrontRoomsGlassRTSystem
             var n = p.name;
             if (n.StartsWith("Lock ", StringComparison.Ordinal) || n.StartsWith("Door plate", StringComparison.Ordinal)
                 || n.StartsWith("Door sign", StringComparison.Ordinal) || n == "Key ring" || n == "Key tag") return true;
+            // N9's room markers (FrontRoomsRoomMarkers.NamePrefix "Room marker "): a 120 mm ceiling unit never reads in a pane's
+            // reflection, and the candidate list already stands at its 2,048 cap without them (clone run rmk1, B3), so about
+            // 165 markers a floor would push real objects out (room_markers plan 4.9).
+            if (n.StartsWith("Room marker", StringComparison.Ordinal)) return true;
             if (n == "Leaf rig" || n == "Door frame (kit)" || n.StartsWith("Door hinge", StringComparison.Ordinal)) return false;
         }
         return false;
@@ -2906,7 +2910,8 @@ static partial class FrontRoomsGlassRTSystem
             var intensity = l.intensity;
             if (intensity <= 0f) continue;
             var col = rec.colorLinear * intensity;   // URP: lightsUseLinearIntensity -> color.linear * intensity
-            var shadow = l.shadows != LightShadows.None ? rec.shadowStrength : 0f;
+            // Live, not rec.shadowStrength (the rescan's): the map's lamps fade Light.shadowStrength 0..1 over 0.5 s (MapWorld SetShadow).
+            var shadow = l.shadows != LightShadows.None ? l.shadowStrength : 0f;
             var lamp = new Native.Lamp
             {
                 posInvRange2 = new Vector4(rec.pos.x, rec.pos.y, rec.pos.z, rec.invRange2),

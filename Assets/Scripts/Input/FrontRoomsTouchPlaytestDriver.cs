@@ -3437,7 +3437,7 @@ public sealed class FrontRoomsTouchPlaytestDriver : MonoBehaviour
         yield return Frames(.3f);
         FrontRoomsTouchControls.SetTaught(true, false);
         FrontRoomsTouchControls.SetTaught(false, false);
-        Note("X2", "check 11 (legibility on lit ground) is read from frames x2_03 / x2_06 for 平面视觉; check 10's LEFT-HANDED and key-held origins are not driven here");
+        Note("X2", "check 11 (legibility on lit ground) is read from frames x2_03 / x2_06 for 平面视觉; check 10's key-held origins are not driven here");
     }
 
     /// <summary>How far a rect (touch-canvas points) keeps from the nearest cutout; large when there is none near.</summary>

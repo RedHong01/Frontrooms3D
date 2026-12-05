@@ -400,7 +400,7 @@ public static partial class FrontRoomsTitleVignettes
         v.lens[DockFloodLamp] = FrontRoomsLampKit.Build(FrontRoomsLampKit.Family.DockArm, lamps, mount, arm, "dock flood lens", phone);
         var flood = SpotLight(lamps, "dock flood light", mount + arm * new Vector3(.653f, -.118f, .993f),
             Quaternion.LookRotation(arm * new Vector3(0f, -.4226f, .9063f), Vector3.up), 60f, 40f, DockFloodColour, DockFloodIntensity, DockFloodRange);
-        DockShadowed(flood, !phone, .92f);
+        DockShadowed(flood, !phone, 1f);   // a wall stops it (at .92 8 % passed: Lighting's title batch, as V2 / W4 for the stream's lamps)
         v.lights[DockFloodLamp] = flood;
         v.baseIntensity[DockFloodLamp] = DockFloodIntensity;
         v.lensColors[DockFloodLamp] = DockFloodColour;

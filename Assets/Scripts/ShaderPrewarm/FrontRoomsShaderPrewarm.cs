@@ -24,6 +24,12 @@ using Debug = UnityEngine.Debug;
 /// Editor: the warm-up only runs when FrontRoomsShaderPrecompile says every variant of the collection is compiled, so a
 /// Play never waits on the Editor's HLSL compiler. Owners may hold a start prompt on Done (true once the warm-up has
 /// finished, or at once when there is nothing to warm).
+/// Title-time loading (tech_art, Documentation/research/tech_art/40_title_loading.md, Red 2026-12-04 "all as recommended"):
+///   - the game marks where the run is with MarkPhase (e.g. "play" once the title logo has gone); every later
+///     "first use at draw time" line ends with that phase, so a proof can count the first uses after the logo;
+///   - a warm pass (FrontRoomsWarmPass) calls BeginWatch / EndWatch and reads WatchedVariantCount and WatchedStateCount
+///     each frame: it is done when they stop growing. This run's trace is used when one runs; otherwise a watch-only
+///     trace runs for the pass (players do not trace by default).
 /// </summary>
 public static class FrontRoomsShaderPrewarm
 {
@@ -48,6 +54,8 @@ public static class FrontRoomsShaderPrewarm
     public static int MissCount { get; private set; }
     public static double MissMilliseconds { get; private set; }
     public static event Action Completed;
+    /// <summary>Where the run is, as the game last marked it (MarkPhase): "boot" until then. Ends each draw-time miss line.</summary>
+    public static string Phase { get; private set; } = "boot";
 
     /// <summary>Editor only (FrontRoomsShaderPrecompile): true when every variant of the collection is compiled. Null in players.</summary>
     public static Func<bool> EditorMayWarm;
@@ -61,6 +69,7 @@ public static class FrontRoomsShaderPrewarm
     static GraphicsStateCollection extra;
     static bool warmedMain;
     static GraphicsStateCollection trace;
+    static GraphicsStateCollection watchTrace;
     static JobHandle handle;
     static Stopwatch watch;
     static float nextMissSummary;
@@ -151,6 +160,9 @@ public static class FrontRoomsShaderPrewarm
         extra = null;
         warmedMain = false;
         trace = null;
+        if (watchTrace != null && watchTrace.isTracing) watchTrace.EndTrace();
+        watchTrace = null;
+        Phase = "boot";
         handle = default(JobHandle);
         watch = null;
         nextMissSummary = 0f;
@@ -221,14 +233,69 @@ public static class FrontRoomsShaderPrewarm
             MissMilliseconds += d.uploadTimeInMilliseconds;
             if (MissCount <= MissLogLimit)
                 Debug.Log("[FrontRooms] SHADERS - first use at draw time, " + d.uploadTimeInMilliseconds.ToString("0.0") + " ms: "
-                    + Describe(d.shader, d.passIdentifier, d.keywords) + (MissCount == MissLogLimit ? " (further ones summed once a minute)" : ""));
+                    + Describe(d.shader, d.passIdentifier, d.keywords) + " (" + Phase + ")"
+                    + (MissCount == MissLogLimit ? " (further ones summed once a minute)" : ""));
         }
         if (MissCount > MissLogLimit && MissCount != missesSummarised && Time.realtimeSinceStartup >= nextMissSummary)
         {
             missesSummarised = MissCount;
             nextMissSummary = Time.realtimeSinceStartup + MissSummarySeconds;
-            Debug.Log("[FrontRooms] SHADERS - " + MissCount + " variants first used at draw time so far, " + MissMilliseconds.ToString("0") + " ms in all");
+            Debug.Log("[FrontRooms] SHADERS - " + MissCount + " variants first used at draw time so far, " + MissMilliseconds.ToString("0") + " ms in all (" + Phase + ")");
         }
+    }
+
+    /// <summary>
+    /// The game marks where the run is (e.g. "play" when the title logo has gone). Later draw-time first uses are logged
+    /// with it, so the proof of the title-time loading plan can count the ones after the logo. Logs the change once.
+    /// </summary>
+    public static void MarkPhase(string phase)
+    {
+        if (string.IsNullOrEmpty(phase) || phase == Phase) return;
+        Phase = phase;
+        Debug.Log("[FrontRooms] SHADERS - phase " + phase + " (" + MissCount + " draw-time first uses before it)");
+    }
+
+    /// <summary>
+    /// A warm pass watches whether it still meets new variants and pipeline states. Uses this run's trace when one runs,
+    /// otherwise starts a watch-only trace until EndWatch. True when WatchedVariantCount / WatchedStateCount are available.
+    /// </summary>
+    public static bool BeginWatch()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        return false;
+#else
+        if (Tracing && trace != null) return true;
+        if (watchTrace != null) return watchTrace.isTracing;
+        watchTrace = new GraphicsStateCollection();
+        if (watchTrace.BeginTrace()) return true;
+        watchTrace = null;
+        return false;
+#endif
+    }
+
+    /// <summary>Ends the watch-only trace of BeginWatch (this run's own trace, when it runs, keeps running).</summary>
+    public static void EndWatch()
+    {
+        if (watchTrace == null) return;
+        if (watchTrace.isTracing) watchTrace.EndTrace();
+        watchTrace = null;
+    }
+
+    static GraphicsStateCollection Watched
+    {
+        get { return Tracing && trace != null ? trace : watchTrace; }
+    }
+
+    /// <summary>Variants met so far by the watched trace (this run's trace or the watch-only one); -1 when none runs.</summary>
+    public static int WatchedVariantCount
+    {
+        get { var t = Watched; return t != null ? t.variantCount : -1; }
+    }
+
+    /// <summary>Pipeline states met so far by the watched trace; -1 when none runs.</summary>
+    public static int WatchedStateCount
+    {
+        get { var t = Watched; return t != null ? t.totalGraphicsStateCount : -1; }
     }
 
     /// <summary>"FrontRooms/Surface pass 0/0 [FOG_EXP2 _FR_TILE ...]" for logs.</summary>

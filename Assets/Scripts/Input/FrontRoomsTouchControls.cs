@@ -66,7 +66,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     public enum Button { None, Pause, Use, SprintToggle, Resume, Settings, Restart, ReturnTitle, RestartCancel, RestartConfirm, TryAgain, SettingsClose, SettingsRow, TextChip, SettingsTab, SettingsPreview, SettingsPeekBack, LanguageRow, PadMapTap, PhoneBack, PhoneChip, PeekCell }
 
     /// <summary>The touch preference rows (the TOUCH column of the settings card).</summary>
-    public enum TouchRow { LookSpeed, InvertLook, GyroLook, Stick, Sprint, StickHints, ControlsSize, ControlsOpacity, LeftHanded, HapticsGameplay, HapticsControls }
+    public enum TouchRow { LookSpeed, InvertLook, GyroLook, Stick, Sprint, StickHints, ControlsSize, ControlsOpacity, HapticsGameplay, HapticsControls }
 
     /// <summary>Settings rows for the touch column start here; the game's own rows use their index.</summary>
     public const int TouchRowBase = 100;
@@ -197,7 +197,6 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     /// <summary>Settings › RUN: STICK (push past the ring) or BUTTON.</summary>
     public bool RunStickMode => runStickMode;
     public bool FloatingStick => floatingStick;
-    public bool LeftHanded => leftHanded;
     public UsePrompt CurrentUsePrompt { get; private set; } = UsePrompt.Hidden;
     public bool UseHeld => useId >= 0;
     /// <summary>A finger is on the PHONE button (HOLD keeps the phone up while it stays).</summary>
@@ -317,7 +316,6 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     public const float TryAgainDelay = .6f;
     bool floatingStick = true;
     bool runStickMode = true;
-    bool leftHanded;
     float controlsScale = 1f;
     float lookDegreesPerPoint = BaseLookDegreesPerPoint;
     bool invertLook;
@@ -343,6 +341,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     int phoneId = -1;
     bool framePhoneDown;
     bool shotBackArmed;
+    // A79: a run the raise met leaves the run line spent while the phone stays up (UpdateStick); the frame a run last began.
+    bool runLineSpent;
+    int runBeganFrame = -1;
     Vector2 moveFinger;
     // EXAMINE: the second finger of a pinch (with lookId) and its last spread.
     int pinchId = -1;
@@ -890,8 +891,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
 #if UNITY_ANDROID
         edgeGuard = 24f;
 #endif
-        // A pad or a keyboard in use keeps the sheet's foot for the prompt bar (D3): the list ends above it.
-        Layout = new FrontRoomsTouchLayout(FrontRoomsHandheld.ScreenPoints, safe, controlsScale * FrontRoomsHandheld.DeviceControlsScale, leftHanded, FrontRoomsHandheld.IsTablet, edgeGuard, ExternalInput);
+        // A pad or a keyboard in use keeps the sheet's foot for the prompt bar (D3): the list ends above it. No LEFT-HANDED since
+        // 2026-12-04 (Red, 20:45): the stick is always on the left.
+        Layout = new FrontRoomsTouchLayout(FrontRoomsHandheld.ScreenPoints, safe, controlsScale * FrontRoomsHandheld.DeviceControlsScale, false, FrontRoomsHandheld.IsTablet, edgeGuard, ExternalInput);
     }
 
     // ------------------------------------------------------------ public api
@@ -999,8 +1001,6 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     public void ApplySavedSettings()
     {
         controlsScale = Mathf.Clamp(FrontRoomsSettings.TouchControlsScalePercent / 100f, .8f, 1.4f);
-        var hand = FrontRoomsSettings.TouchLeftHanded;
-        if (hand != leftHanded) { leftHanded = hand; ClearTouchState(); }
         lookDegreesPerPoint = BaseLookDegreesPerPoint * FrontRoomsSettings.TouchLookSpeedPercent / 100f;
         invertLook = FrontRoomsSettings.TouchInvertLook;
         gyroMode = Mathf.Clamp(FrontRoomsSettings.TouchGyroMode, 0, 2);
@@ -1021,11 +1021,17 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
 
     void UpdateStick()
     {
-        // The phone up (A72): the slow walk only; a run, the stick's or the RUN button's, ends.
+        // The phone up (A72): the slow walk only. A run the raise meets ends, and while the phone stays up the run line takes no
+        // crossing until the thumb is back inside the ring or pulled back (the run's own way out): a thumb held past it is no
+        // RUN, as a run key held into the raise is none. A fresh crossing, or a tap on the RUN button, is RUN, which puts the
+        // phone away (A79, Red 2026-12-04 23:55 "方案3，不自动拿回"): a run begun this frame stays, the frame's SprintHeld, and
+        // FrontRoomsPhoneHost lowers the phone before the game reads it. The phone down by any input frees the line.
         var phoneUp = FrontRoomsPhone.Raised;
-        if (phoneUp && Running) SetRunning(false);
+        if (phoneUp && Running && runBeganFrame != Time.frameCount) { SetRunning(false); runLineSpent = true; }
+        if (!phoneUp) runLineSpent = false;
         if (moveId < 0)
         {
+            runLineSpent = false;
             StickOrigin = floatingStick ? StickOrigin : Layout.StickRest;
             StickThumb = StickOrigin;
             CurrentGait = FrontRoomsGait.Still;
@@ -1048,7 +1054,8 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         var r = L.StickRadius;
         var magnitude = offset.magnitude;
         var ahead = magnitude > .001f && Vector2.Angle(Vector2.up, offset) <= RunHalfAngle;
-        var canRun = runStickMode && !Winded && !phoneUp;
+        if (magnitude < r || offset.y < 0f) runLineSpent = false;
+        var canRun = runStickMode && !Winded && !runLineSpent;
 
         // Run past the ring (Red, 2026-10-08): in at the line 24 pt beyond the ring, ahead, with a click you feel;
         // out once the thumb is back inside the ring (or pulled back). Between the two the gait holds, so a thumb
@@ -1080,8 +1087,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             var edge = L.SlowRadius + (walking ? -L.SlowHysteresis : L.SlowHysteresis);
             CurrentGait = magnitude >= edge ? FrontRoomsGait.Walk : FrontRoomsGait.Slow;
         }
-        // The game slows any move while the phone is up (FrontRoomsInput's lock); the stick shows the gait it gets.
-        if (phoneUp && CurrentGait != FrontRoomsGait.Still) CurrentGait = FrontRoomsGait.Slow;
+        // The game slows any move while the phone is up (FrontRoomsInput's lock); the stick shows the gait it gets. A run begun
+        // this frame is RUN: the phone goes away before the game reads the move, so it takes the run's whole move (A79).
+        if (phoneUp && !Running && CurrentGait != FrontRoomsGait.Still) CurrentGait = FrontRoomsGait.Slow;
         frameMove = CurrentGait == FrontRoomsGait.Still ? Vector2.zero
             : offset / magnitude * (CurrentGait == FrontRoomsGait.Slow ? SlowSpeedShare : 1f);
 
@@ -1094,6 +1102,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     {
         if (Running == value) return;
         Running = value;
+        if (value) runBeganFrame = Time.frameCount;
         FrontRoomsMobileInteractionEvents.RunChanged(value);
         RunChanged?.Invoke(value);
     }
@@ -1410,7 +1419,6 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             case TouchRow.StickHints: return "STICK HINTS";
             case TouchRow.ControlsSize: return "CONTROLS SIZE";
             case TouchRow.ControlsOpacity: return "CONTROLS OPACITY";
-            case TouchRow.LeftHanded: return "LEFT-HANDED";
             case TouchRow.HapticsGameplay: return "HAPTICS  ·  GAMEPLAY";
             case TouchRow.HapticsControls: return "HAPTICS  ·  CONTROLS";
             default: return string.Empty;
@@ -1429,7 +1437,6 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             case TouchRow.StickHints: return StickHintsOn ? "ON" : "OFF";
             case TouchRow.ControlsSize: return FrontRoomsSettings.TouchControlsScalePercent + "%";
             case TouchRow.ControlsOpacity: return FrontRoomsSettings.TouchOpacityPercent + "%";
-            case TouchRow.LeftHanded: return FrontRoomsSettings.TouchLeftHanded ? "ON" : "OFF";
             case TouchRow.HapticsGameplay: return FrontRoomsSettings.TouchHaptics ? "ON" : "OFF";
             case TouchRow.HapticsControls: return FrontRoomsSettings.TouchHapticsControls ? "ON" : "OFF";
             default: return string.Empty;
@@ -1459,7 +1466,6 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             }
             case TouchRow.ControlsSize: FrontRoomsSettings.StepTouchControlsScale(direction); break;
             case TouchRow.ControlsOpacity: FrontRoomsSettings.StepTouchOpacity(direction); break;
-            case TouchRow.LeftHanded: FrontRoomsSettings.SetTouchLeftHanded(!FrontRoomsSettings.TouchLeftHanded); break;
             case TouchRow.HapticsGameplay: FrontRoomsSettings.SetTouchHaptics(!FrontRoomsSettings.TouchHaptics); break;
             case TouchRow.HapticsControls: FrontRoomsSettings.SetTouchHapticsControls(!FrontRoomsSettings.TouchHapticsControls); break;
         }
@@ -1804,8 +1810,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 break;
             case MenuState.Playing:
             {
-                // The phone up (A72): no USE and no RUN; BACK in USE's place when the phone offers one; a finger on the
-                // phone is the phone's (its keys, map, lists and reader); the stick still walks, slowly, and the look looks.
+                // The phone up (A72): no USE; BACK in USE's place when the phone offers one; a finger on the phone is the
+                // phone's (its keys, map, lists and reader); the stick still walks, slowly, and the look looks. RUN stays, the
+                // run line and the RUN button: it puts the phone away (A79).
                 var phoneUp = FrontRoomsPhone.Raised;
                 if (FrontRoomsTouchLayout.Contains(L.PauseCenter, new Vector2(L.PauseHitSize, L.PauseHitSize), p))
                 {
@@ -1850,7 +1857,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                     frameUseDown = true;
                     FrontRoomsMobileInteractionEvents.UsePressed();
                 }
-                else if (!phoneUp && !runStickMode && FrontRoomsTouchLayout.Contains(L.SprintButtonCenter, L.SprintButtonHitRadius, p))
+                else if (!runStickMode && FrontRoomsTouchLayout.Contains(L.SprintButtonCenter, L.SprintButtonHitRadius, p))
                 {
                     f.Role = Role.Button;
                     f.Button = Button.SprintToggle;
@@ -2309,7 +2316,8 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 TranscriptToggled?.Invoke();
                 break;
             case Button.SprintToggle:
-                if (!Winded && !FrontRoomsPhone.Raised) SetRunning(!Running);
+                // A raise ends a run, so with the phone up a tap turns RUN on: RUN, which puts the phone away (A79).
+                if (!Winded) SetRunning(!Running);
                 break;
             case Button.PhoneBack:
                 FrontRoomsPhoneView.Back();

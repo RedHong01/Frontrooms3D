@@ -925,7 +925,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     void OnDisable()
     {
         FrontRoomsLevelProfile.Changed -= OnProfileChanged;
-        // Wall rows: both switches off, the cell table cleared and the scene's fill given back, so the title renders as before.
+        // Wall rows: both switches off, the cell table cleared and the map's hold on the scene's fill let go (FrontRoomsFillHold: the
+        // fill comes back once nobody holds it; in the title the stream's room tone holds it), so the title renders as before.
         WallRowsRelease();
     }
 
@@ -1105,6 +1106,32 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             if (stationSet != null) stationSet.CompleteProps();
         }
         TickFixtures(0f);
+    }
+
+    /// <summary>
+    /// Title-time loading (L1): build now every chunk within the build radius of each of these chunks (the union of their windows,
+    /// what the walk from the start door through the station to the EXIT can see), then furnish every room and stand the station's
+    /// props, as Begin's build-all does round one centre. For a prebuilt slot nobody watches, after Begin; <see cref="Prebuilding"/>
+    /// keeps it all. Returns the chunks it built.
+    /// </summary>
+    public int PrebuildWindow(IEnumerable<GridCoord> chunks)
+    {
+        if (!begun || chunks == null) return 0;
+        var made = 0;
+        foreach (var c in chunks)
+            for (var dy = -buildRadius; dy <= buildRadius; dy++)
+            for (var dx = -buildRadius; dx <= buildRadius; dx++)
+            {
+                var coord = new GridCoord(c.x + dx, c.y + dy);
+                if (BuiltOrFailed(coord)) continue;
+                stepWatch.Restart();
+                Build(coord);
+                made++;
+            }
+        while (DressNext(all: true)) { }
+        if (stationSet != null) stationSet.CompleteProps();
+        TickFixtures(0f);
+        return made;
     }
 
     /// <summary>While set, chunks stream round this world point instead of round the player.</summary>
@@ -2697,9 +2724,10 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             if (!StepStation()) DressNext();
         TickFixtures(Time.deltaTime);
         TickDoors(Time.deltaTime);
-        // Run! (CR-2): the alarm's trip test (nothing with runRooms off).
-        if (Cache.Run != null) TickRunRooms();
-        CollectKeys();
+        // Run! (CR-2): the alarm's trip test (nothing with runRooms off). A prebuilt slot's stand-in (Prebuilding) trips
+        // nothing and takes no key.
+        if (Cache.Run != null && !Prebuilding) TickRunRooms();
+        if (!Prebuilding) CollectKeys();
         if (frameWork.Length > 0) frameWork.Append(" = ").Append(workWatch.Elapsed.TotalMilliseconds.ToString("0.0")).Append(" ms");
         previousWork = lastWork;
         previousWorkFrame = lastWorkFrame;
@@ -2725,10 +2753,14 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     void Stream(GridCoord center, int budget)
     {
         scratch.Clear();
-        foreach (var coord in built.Keys)
-            if (Mathf.Abs(coord.x - center.x) > buildRadius || Mathf.Abs(coord.y - center.y) > buildRadius) scratch.Add(coord);
-        foreach (var coord in scratch) Drop(coord);
-        failedChunks.RemoveWhere(c => Mathf.Abs(c.x - center.x) > buildRadius || Mathf.Abs(c.y - center.y) > buildRadius);
+        // A prebuilt slot (Prebuilding) keeps every chunk PrebuildWindow built round its still stand-in.
+        if (!Prebuilding)
+        {
+            foreach (var coord in built.Keys)
+                if (Mathf.Abs(coord.x - center.x) > buildRadius || Mathf.Abs(coord.y - center.y) > buildRadius) scratch.Add(coord);
+            foreach (var coord in scratch) Drop(coord);
+            failedChunks.RemoveWhere(c => Mathf.Abs(c.x - center.x) > buildRadius || Mathf.Abs(c.y - center.y) > buildRadius);
+        }
         // Nearest ring first, so the chunk the player walks into is never the one still waiting.
         for (var ring = 0; ring <= buildRadius && budget > 0; ring++)
         for (var dy = -ring; dy <= ring && budget > 0; dy++)
@@ -4158,11 +4190,33 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     public float StartLampsNorth { get; set; } = 1f;
     public float StartLampsSouth { get; set; } = 1f;
 
+    /// <summary>
+    /// Title-time loading (L1, FrontRooms3DGame.Prebuild.cs; 技术美术's plan 40_title_loading.md §4): this map is a prebuilt slot,
+    /// built whole during the title round a stand-in nobody plays, 384 m east of the title. The game sets it before Begin and keeps
+    /// it until the slot is discarded, right after the warm pass under the curtain (L1). While set: no key is taken by walking over it, Run! rooms run no trip test,
+    /// nothing is dropped from the build (the slot keeps every chunk PrebuildWindow built), and the wall rows write both switches 0
+    /// and take no hold on the scene's fill (WallRowsStep), so nothing in the title changes; under the warm pass's
+    /// <see cref="WarmLamps"/> they run as in a begun map.
+    /// </summary>
+    public bool Prebuilding { get; set; }
+
+    /// <summary>
+    /// The warm pass's (游戏视觉's FrontRoomsWarmPass): while set on a prebuilt slot (<see cref="Prebuilding"/>), the start groups'
+    /// lamps light as at the open start door (factor 1, from the map's next Update), without writing <see cref="StartLampsNorth"/>
+    /// or <see cref="StartLampsSouth"/>, which the TV light and the TV Beacon's sound follow; and the wall rows and room tone run
+    /// as in a begun map (switches 1 once bound, the map's fill hold taken), so the pass draws them and the air (技术美术, 12-05
+    /// 00:3x: FrontRoomsAir draws only while _FR_WallRowsOn is 1). Safe because only the game camera inside the slot renders
+    /// then, 384 m from the title (whose surfaces would read the same toroidal cells). Off again, the next step writes 0.
+    /// No effect on any other map.
+    /// </summary>
+    public bool WarmLamps { get; set; }
+
     // How far a lamp's groups hold it: its start group's factor, times ExitLamps in the exit group (C22). A lamp in
-    // no exit group reads exactly what it read before the exit group existed.
+    // no exit group reads exactly what it read before the exit group existed. The warm pass lights both start groups.
     float Held(Fixture f)
     {
         var held = f.startGroup == 1 ? StartLampsNorth : f.startGroup == 2 ? StartLampsSouth : 1f;
+        if (WarmLamps && Prebuilding && (f.startGroup == 1 || f.startGroup == 2)) held = 1f;
         return f.exitGroup ? held * ExitLamps : held;
     }
 

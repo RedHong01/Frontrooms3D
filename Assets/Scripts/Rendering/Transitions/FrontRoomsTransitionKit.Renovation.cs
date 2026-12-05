@@ -1510,6 +1510,10 @@ public static partial class FrontRoomsTransitionKit
             // 2'x4' print let a long slot reach the corner on an X side, a whole 2'x2' tile there would be the corner tile).
             var lineSlots = slots.FindAll(s => Overlaps(s, band) && !Overlaps(s, troffer) && (primary.side <= 1 ? InteriorX(s) : InteriorZ(s)));
             if (lineSlots.Count == 0) return false;
+            // The room markers (N9; FrontRoomsRoomMarkers) keep off the hole's strip and the askew tile's two rows: from the crossing
+            // line, before the rng picks them, so every tier keeps the same rows out (chunk-local, read by this chunk's Install).
+            FrontRoomsRoomMarkers.PendingCeilingKeepOuts.Add(Rect.MinMaxRect(local.x + band.x0, local.z + band.z0, local.x + band.x1, local.z + band.z1));
+            FrontRoomsRoomMarkers.PendingCeilingKeepOuts.Add(Rect.MinMaxRect(local.x + band2.x0, local.z + band2.z0, local.x + band2.x1, local.z + band2.z1));
             var miss = lineSlots[rng.Int(0, lineSlots.Count)];
             // New tiles: two 2x2 tiles side by side along the line strip, not next to the hole (one when its neighbour is taken).
             var newSlots = new List<Rect2>();

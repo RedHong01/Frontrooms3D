@@ -53,6 +53,8 @@ public static class FrontRoomsQuality
     public static int Shadows { get; private set; } = 2;
     /// <summary>0 LOW (no high-quality filtering), 1 HIGH (as shipped).</summary>
     public static int Bloom { get; private set; } = 1;
+    /// <summary>VOLUMETRIC LIGHT, the Lighting line's air (FrontRoomsAir): 0 LOW (the analytic form, A), 1 HIGH (the march, B).</summary>
+    public static int Air { get; private set; } = 1;
     /// <summary>0 FOLLOW iOS Low Power Mode (30 FPS and LOW while it is on), 1 IGNORE.</summary>
     public static int LowPower { get; private set; }
 
@@ -76,6 +78,27 @@ public static class FrontRoomsQuality
 
     public static event Action Changed;
 
+    /// <summary>
+    /// What the game camera's shader variants and Metal pipeline states depend on, among the settings: MSAA samples, HDR,
+    /// the upscaling filter and whether the picture is scaled, the shadow cascades, bloom's filtering and the air's method
+    /// (VOLUMETRIC LIGHT: the air's shader draws a different pass for each). URP keys a
+    /// pipeline by its target's sample count and colour format and by the keywords these switch, so a new key pays
+    /// first-time pipeline work on its first frames. Metal keeps the states for the app session, so equal keys draw with
+    /// states already made. Render scale, shadow map sizes, SSAO's resolution and the frame rate change only target sizes
+    /// or timing and are left out. 0 until the first Apply.
+    /// </summary>
+    public static int PipelineKey { get; private set; }
+
+    /// <summary>
+    /// Raised each time PipelineKey changes, on the title and in play, once the new values are written: a preset,
+    /// ANTI-ALIASING, SHADOWS, BLOOM, VOLUMETRIC LIGHT, RESOLUTION or UPSCALING, HDR RENDER (the menu, or the game's H key),
+    /// Low Power Mode, or a handheld fold or rotation that takes AUTO across 100 %. Not raised for the first key.
+    /// 游戏视觉's FrontRoomsWarmPass runs again on it, since a preset change would otherwise bring the start door's hitch back
+    /// once (技术美术's title loading, Documentation/research/tech_art/40_title_loading.md §4; Red, 2026-12-04 23:5x:
+    /// "全部按推荐"). Stepping through the menu raises it at every step: the subscriber decides when a pass runs.
+    /// </summary>
+    public static event Action PipelineKeyChanged;
+
     static bool loaded;
     static bool Handheld => FrontRoomsHandheld.Active;
 
@@ -83,6 +106,14 @@ public static class FrontRoomsQuality
     public static bool LowPowerSupported => Application.platform == RuntimePlatform.IPhonePlayer || (Application.isEditor && Handheld);
 
     public static Preset DefaultPreset => Handheld ? Preset.High : Preset.Ultra;
+
+    /// <summary>VOLUMETRIC LIGHT for a preset on this device (Red, 2026-12-05 00:06, Lighting · 光照优化's chat, his words in
+    /// research/light_design/30_air.md §11: "全部用B，但是iPhone和网页默认a" and any platform may be raised to B): HIGH, the march, at
+    /// every desktop preset; iPhone, iPad and WebGL run LOW, the analytic form, unless raised, a handheld by ULTRA, every
+    /// platform by the row. The iPad counts as mobile with the iPhone, as FrontRoomsAir.PlatformDefault has it.</summary>
+    public static int AirFor(Preset p) => WebPlayer ? 0 : Handheld ? (p == Preset.Ultra ? 1 : 0) : 1;
+
+    static bool WebPlayer => Application.platform == RuntimePlatform.WebGLPlayer;
 
     // ------------------------------------------------------------- state
 
@@ -107,6 +138,7 @@ public static class FrontRoomsQuality
             AmbientOcclusion = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "AmbientOcclusion", AmbientOcclusion), 0, 1);
             Shadows = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "Shadows", Shadows), 0, 2);
             Bloom = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "Bloom", Bloom), 0, 1);
+            Air = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "Air", Air), 0, 1);
         }
         LowPower = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "LowPower", 0), 0, 1);
         FrontRoomsQualityRunner.Ensure();
@@ -145,6 +177,7 @@ public static class FrontRoomsQuality
     public static void SetAmbientOcclusion(int value) { AmbientOcclusion = Mathf.Clamp(value, 0, 1); SaveAll(); }
     public static void SetShadows(int value) { Shadows = Mathf.Clamp(value, 0, 2); SaveAll(); }
     public static void SetBloom(int value) { Bloom = Mathf.Clamp(value, 0, 1); SaveAll(); }
+    public static void SetAir(int value) { Air = Mathf.Clamp(value, 0, 1); SaveAll(); }
     public static void SetLowPower(int value) { LowPower = Mathf.Clamp(value, 0, 1); SaveAll(); }
 
     static void SetDetailsFrom(Preset p)
@@ -160,17 +193,18 @@ public static class FrontRoomsQuality
         AmbientOcclusion = p == Preset.Low || p == Preset.Medium ? 0 : 1;
         Shadows = p == Preset.Low ? 0 : p == Preset.Medium ? 1 : 2;
         Bloom = p == Preset.Low || p == Preset.Medium ? 0 : 1;
+        Air = AirFor(p);
     }
 
     static bool Matches(Preset p)
     {
         var resolution = Resolution; var scale = RenderScalePercent; var up = Upscaling; var fr = FrameRate;
-        var aa = AntiAliasing; var ao = AmbientOcclusion; var sh = Shadows; var bl = Bloom;
+        var aa = AntiAliasing; var ao = AmbientOcclusion; var sh = Shadows; var bl = Bloom; var air = Air;
         SetDetailsFrom(p);
         var same = resolution == Resolution && (Resolution == 0 || scale == RenderScalePercent) && up == Upscaling && fr == FrameRate
-            && aa == AntiAliasing && ao == AmbientOcclusion && sh == Shadows && bl == Bloom;
+            && aa == AntiAliasing && ao == AmbientOcclusion && sh == Shadows && bl == Bloom && air == Air;
         Resolution = resolution; RenderScalePercent = scale; Upscaling = up; FrameRate = fr;
-        AntiAliasing = aa; AmbientOcclusion = ao; Shadows = sh; Bloom = bl;
+        AntiAliasing = aa; AmbientOcclusion = ao; Shadows = sh; Bloom = bl; Air = air;
         return same;
     }
 
@@ -187,6 +221,7 @@ public static class FrontRoomsQuality
         PlayerPrefs.SetInt(Prefix + "AmbientOcclusion", AmbientOcclusion);
         PlayerPrefs.SetInt(Prefix + "Shadows", Shadows);
         PlayerPrefs.SetInt(Prefix + "Bloom", Bloom);
+        PlayerPrefs.SetInt(Prefix + "Air", Air);
         PlayerPrefs.SetInt(Prefix + "LowPower", LowPower);
         PlayerPrefs.Save();
         Apply();
@@ -292,6 +327,7 @@ public static class FrontRoomsQuality
         var ao = useLow ? 0 : AmbientOcclusion;
         var sh = useLow ? 0 : Shadows;
         var bl = useLow ? 0 : Bloom;
+        var air = useLow ? 0 : Air;
 
         EffectiveRenderScale = ResolveScale(useLow);
         Write(urp.renderScale, EffectiveRenderScale, v => urp.renderScale = v);
@@ -318,6 +354,52 @@ public static class FrontRoomsQuality
         SetSsaoDownsample(ao == 0 ? true : orig.SsaoDownsample);
         SetBloomOverride(bl == 0, Handheld);
         ApplyFrameRate(useLow);
+
+        // VOLUMETRIC LIGHT. The air draws only where the map's wall rows are on, and WebGL players keep them off by default, so
+        // a WebGL player turns them on for it (Lighting · 光照优化, 2026-12-05 00:3x: the rows run on the main thread there within
+        // WallRowBudgetMs; FrontRooms/Surface keeps them compiled out, and room tone and the scene's fill stay as they are).
+        FrontRoomsAir.AirForQuality = (int)(air == 1 ? FrontRoomsAirMethod.March : FrontRoomsAirMethod.Analytic);
+        if (WebPlayer) FrontRoomsMapWorld.WallRowsForQuality = 1;
+
+        appliedKey = (msaa & 15) | ((int)filter & 15) << 4 | (EffectiveRenderScale < .999f ? 1 << 8 : 0) | (cascades & 7) << 9
+            | (bl == 0 ? 1 << 12 : 0) | (air == 1 ? 1 << 13 : 0);
+        keyApplied = true;
+        NotePipelineKey();
+    }
+
+    // PipelineKey's bits: what Apply writes (MSAA 0-3, upscaling filter 4-7, scaled 8, cascades 9-11, bloom LOW 12, air march
+    // 13) and HDR (15), the game camera's own switch (FrontRooms3DGame.ApplyHdrMode).
+    const int HdrKeyBit = 1 << 15;
+    static readonly string[] FilterNames = { "auto", "bilinear", "point", "FSR", "STP" };
+    static int appliedKey;
+    static bool keyApplied, keyKnown;
+
+    /// <summary>Recomputes PipelineKey and raises PipelineKeyChanged when it moved. Apply calls it; so does the runner
+    /// every frame, because HDR changes outside this class (the menu's row and the game's H key both call
+    /// FrontRooms3DGame.ApplyHdrMode).</summary>
+    internal static void NotePipelineKey()
+    {
+        if (!keyApplied) return;
+        var hdr = FrontRoomsSettingsMenu.HdrGet;
+        var key = appliedKey | (hdr != null && hdr() ? HdrKeyBit : 0);
+        if (keyKnown && key == PipelineKey) return;
+        var was = PipelineKey;
+        var moved = keyKnown;
+        PipelineKey = key;
+        keyKnown = true;
+        if (!moved) return;
+        Debug.Log("[FrontRooms] QUALITY - pipeline key " + DescribePipelineKey(was) + " -> " + DescribePipelineKey(key));
+        PipelineKeyChanged?.Invoke();
+    }
+
+    /// <summary>A pipeline key in words, for log lines: "MSAA 4, HDR, auto, 4 cascades, bloom high, air march".</summary>
+    public static string DescribePipelineKey(int key)
+    {
+        var filter = key >> 4 & 15;
+        return "MSAA " + (key & 15) + ((key & HdrKeyBit) != 0 ? ", HDR, " : ", SDR, ")
+            + (filter < FilterNames.Length ? FilterNames[filter] : filter.ToString()) + ((key & 1 << 8) != 0 ? " scaled, " : ", ")
+            + (key >> 9 & 7) + " cascades, bloom " + ((key & 1 << 12) != 0 ? "low" : "high")
+            + ((key & 1 << 13) != 0 ? ", air march" : ", air analytic");
     }
 
     static float ResolveScale(bool useLow)
@@ -408,6 +490,8 @@ public static class FrontRoomsQuality
         SetSsaoDownsample(orig.SsaoDownsample);
         QualitySettings.vSyncCount = orig.VSync;
         orig = null;
+        keyApplied = keyKnown = false;
+        PipelineKey = 0;
     }
 
     // SSAO's settings class is internal (URP 17.3): its half-resolution switch is reached by reflection. Only the
@@ -542,6 +626,7 @@ public sealed class FrontRoomsQualityRunner : MonoBehaviour
     void Update()
     {
         FrontRoomsQuality.Tick(Time.unscaledDeltaTime);
+        FrontRoomsQuality.NotePipelineKey();
         var pixels = FrontRoomsHandheld.ScreenPixels;
         var w = Mathf.RoundToInt(pixels.x);
         var h = Mathf.RoundToInt(pixels.y);

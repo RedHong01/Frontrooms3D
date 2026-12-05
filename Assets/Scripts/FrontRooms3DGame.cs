@@ -637,11 +637,14 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // start draws the title first and loads them behind it, with
         // everything held (FinishHandheldStartup).
         var deferLoads = FrontRoomsHandheld.Active && !restart;
+        // Title-time loading (L1, FrontRooms3DGame.Prebuild.cs): every title start that is not a retry holds the logo on black,
+        // desktop too, while the start level is built in its slot and the warm pass draws it (WebGL keeps today's start).
+        var behindLogo = TitleLoadingOn && !restart;
         if (!deferLoads)
         {
             FrontRoomsMapWorld.Prewarm();
             Step("map prewarm");
-            FrontRoomsHandheld.StartupReady = true;
+            if (!behindLogo) FrontRoomsHandheld.StartupReady = true;
         }
         BuildTitleCorridor();
         Step("title room");
@@ -651,18 +654,18 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             restart = false;
             StartCanonicalStreamedRestart();
         }
-        if (deferLoads)
+        if (deferLoads || behindLogo)
         {
             startupReady = false;
             logoHeldOn = true;
             startupCurtainAlpha = startupCurtainTarget = startupCurtain != null ? 1f : 0f;
             FrontRoomsHandheld.StartupReady = false;
             UpdateStartupCurtain(0f);
-            StartCoroutine(FinishHandheldStartup());
+            StartCoroutine(behindLogo ? FinishStartup(deferLoads) : FinishHandheldStartup());
         }
         Log("READY · manual title, first-person · display " + Screen.width + "x" + Screen.height
             + " " + Screen.fullScreenMode + " · camera " + (cam != null && cam.enabled ? "active" : "missing")
-            + " · startup" + startupSteps + (deferLoads ? " · the rest loads behind the title" : string.Empty));
+            + " · startup" + startupSteps + (behindLogo ? " · the start level loads behind the logo" : deferLoads ? " · the rest loads behind the title" : string.Empty));
     }
 
     /// <summary>
@@ -789,6 +792,10 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (titleLogoAlpha <= 0f)
         {
             logoFading = false;
+            // Title-time loading L0 (技术美术's probe): from here on nothing may be built or compiled for the first time; every
+            // later "first use at draw time" line ends with "(play)" (FrontRoomsShaderPrewarm.MarkPhase).
+            Log("PLAY · logo gone · " + Time.realtimeSinceStartup.ToString("0.00", CultureInfo.InvariantCulture) + " s (engine clock), frame " + Time.frameCount);
+            FrontRoomsShaderPrewarm.MarkPhase("play");
             // On mobile the title logo shares the transparent overlay with
             // the title prompt. Keep that overlay alive for the 0.55 s fade,
             // then release it so the playing HUD is the only owner of the
@@ -903,7 +910,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
 
     void RequestTitleStart()
     {
-        if (mapPlay || roomStream == null || cam == null || !startupReady) return;
+        if (mapPlay || roomStream == null || cam == null) return;
+        if (!startupReady && !StartBeforeReady()) return;
         FrontRoomsMobileInteractionEvents.MenuConfirmed();
         StartRunInPlace();
     }
@@ -938,9 +946,13 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             Log("START · no shut stream door is loaded yet");
             return;
         }
+        // Title-time loading L1 (FrontRooms3DGame.Prebuild.cs): the slot has been drawn under the curtain; the run builds its own map.
+        DiscardPrebuilt();
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var profile = levelProfile != null ? levelProfile : FrontRoomsLevelProfile.Default;
-        runSeed = profile.runSeed != 0 ? profile.runSeed : UnityEngine.Random.Range(1, int.MaxValue);
+        // The slot's seed, drawn at prebuild, so the run plays the maze the warm pass drew.
+        runSeed = prebuiltSeed != 0 ? prebuiltSeed : profile.runSeed != 0 ? profile.runSeed : UnityEngine.Random.Range(1, int.MaxValue);
+        prebuiltSeed = 0;
 #if UNITY_EDITOR
         if (autopilot && autopilotSeed != 0) runSeed = autopilotSeed;
 #endif
@@ -4128,8 +4140,10 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         UpdateRetryChip();
         if (titleLegend != null)
         {
-            if (phase == Phase.Title && !titleLegendDismissed && Input.anyKeyDown) titleLegendDismissed = true;
-            var shown = phase == Phase.Title && !titleLegendDismissed;
+            // Title-time loading: the legend, which carries the start prompt, shows 1 s after everything is ready, as TAP TO START.
+            var loaded = startupReady && Time.unscaledTime >= startupReadyAt + 1f;
+            if (phase == Phase.Title && loaded && !titleLegendDismissed && Input.anyKeyDown) titleLegendDismissed = true;
+            var shown = phase == Phase.Title && loaded && !titleLegendDismissed;
             titleLegendAlpha = shown ? 1f : Mathf.MoveTowards(titleLegendAlpha, 0f, Time.unscaledDeltaTime / LogoExitSeconds);
             // Never over a card: a pause in the first moments of play drops it at once.
             if (phase != Phase.Title && phase != Phase.Playing) titleLegendAlpha = 0f;

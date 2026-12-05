@@ -22,7 +22,13 @@ using UnityEngine;
 ///   change of plane): the perimeter joint along each cove's toe (1/4 in, 6 mm, between the cove's floor flat and the deck tile:
 ///   the cove base sits on the wall's side of it), a vertical joint in every inside corner of the tiled walls over the cove (a
 ///   grout joint's width, 4 mm, never under 1/8 in), and the field joints now end against the toe joint instead of running on
-///   under the cove.
+///   under the cove. G5.8 (2026-12-05, G5's open "coves PoolFinish does not build" and "one-coved inside corners"): the wall-foot
+///   scan read past two kinds of face (a box whose bottom corner the bevels round leaves its whole foot in a sliver a third of a
+///   millimetre high; a long face whose foot triangle's centre lies past the hall it faces), so SP1's south wall, SP2 F0's
+///   outer walls and SP6's corridor end had no cove and no joint: they take both now, by the same rule; a run's ends are found
+///   to 1 mm as this file always said; an inside corner where only one wall is coved takes the same vertical joint (EJ171 joints
+///   every inside corner of two tile walls); a corner's joint stops under the next deck over it and sits on both faces at any
+///   angle; and CoveJoints gives a cove another builder lays (KitRow's K-02) the same beads.
 /// - Deck drains (C9; A.5.1, TM 5-662 3-5 and fig 3-3 "SLOPE TO FLOOR DRAIN"): Kit_FloorDrain at the points given, each on the
 ///   centre of its 150 mm tile, kept only on a dry deck clear of walls (the fall itself is not modelled: the deck is one slab).
 /// - Block basins' fittings (C9; review section 6): for a basin built of blocks (SP6), the main drain in a 0.45 m square of the dark
@@ -188,6 +194,21 @@ public static class FrontRoomsStructurePoolFinish
         /// <summary>A dry field-tile floor at y under the plan point.</summary>
         public bool DryDeck(float x, float y, float z) => FloorAt(x, y, z) && !WetAt(x, y, z);
 
+        /// <summary>G5.8: the lowest field-tile floor over the plan point that lies higher than 'above' (float.MaxValue when none):
+        /// a terrace, a gallery or the floor upstairs that a corner runs into.</summary>
+        public float FloorAbove(float x, float z, float above)
+        {
+            var best = float.MaxValue;
+            if (!floorGrid.TryGetValue(Key(Mathf.FloorToInt(x / G), Mathf.FloorToInt(z / G)), out var l)) return best;
+            foreach (var id in l)
+            {
+                var t = floors[id];
+                if (t.y0 <= above || t.y0 >= best) continue;
+                if (Inside(t, x, z)) best = t.y0;
+            }
+            return best;
+        }
+
         /// <summary>Whether a field-tile wall face standing over height y (from y - 2 cm to y + 0.3) comes within 'd' of the plan point.</summary>
         public bool WallNear(float x, float y, float z, float d)
         {
@@ -250,6 +271,38 @@ public static class FrontRoomsStructurePoolFinish
                     }
                 }
             return false;
+        }
+
+        /// <summary>G5.8: the nearest field-tile wall face whose plane lies within 'd' of the point and whose triangle it projects
+        /// into: its normal in plan, the point's foot on its plane and the height its plane is tiled up to there (FaceTop).</summary>
+        public bool FaceNear(Vector3 p, float d, out Vector3 normal, out Vector3 onPlane, out float top)
+        {
+            normal = onPlane = Vector3.zero;
+            top = float.MinValue;
+            Tri best = null;
+            var bestD = float.MaxValue;
+            for (var i = Mathf.FloorToInt((p.x - d) / G); i <= Mathf.FloorToInt((p.x + d) / G); i++)
+                for (var j = Mathf.FloorToInt((p.z - d) / G); j <= Mathf.FloorToInt((p.z + d) / G); j++)
+                {
+                    if (!wallGrid.TryGetValue(Key(i, j), out var l)) continue;
+                    foreach (var id in l)
+                    {
+                        var t = walls[id];
+                        if (p.y < t.y0 - .01f || p.y > t.y1 + .01f) continue;
+                        var off = Vector3.Dot(p - t.a, t.n);
+                        if (Mathf.Abs(off) > d || Mathf.Abs(off) >= bestD) continue;
+                        if (!InTri3(p - t.n * off, t)) continue;
+                        bestD = Mathf.Abs(off);
+                        best = t;
+                        onPlane = p - t.n * off;
+                    }
+                }
+            if (best == null) return false;
+            normal = new Vector3(best.n.x, 0f, best.n.z);
+            if (normal.sqrMagnitude < 1e-8f) return false;
+            normal.Normalize();
+            top = FaceTop(best, onPlane, onPlane);
+            return true;
         }
 
         static bool InTri3(Vector3 q, Tri t)
@@ -441,10 +494,13 @@ public static class FrontRoomsStructurePoolFinish
             {
                 foreach (var w in s.walls)
                 {
-                    if (w.y0 > y + .002f || w.y1 < y + .02f) continue;
-                    var cx = (w.a.x + w.b.x + w.c.x) / 3f;
-                    var cz = (w.a.z + w.b.z + w.c.z) / 3f;
-                    if (cx < hall.min.x - 1f || cx > hall.max.x + 1f || cz < hall.min.z - 1f || cz > hall.max.z + 1f) continue;
+                    // G5.8: a face's foot counts when its triangle rises off the deck at all (where the bevels round a box's bottom
+                    // corner, the face's fan leaves its whole foot to a sliver r (1 - cos 15) = 0.3 mm high: a 20 mm test skipped
+                    // SP1's south wall and SP2 F0's outer walls; FaceTop below still asks a wall's height of the face) and when the
+                    // triangle reaches within 1 m of the hall (its centre is two thirds along a long face: SP6's beach hall wall was
+                    // skipped for the corridor it faces); Passing keeps only the stretch in front of the hall, as before
+                    if (w.y0 > y + .002f || w.y1 < y + .0001f) continue;
+                    if (w.hi.x < hall.min.x - 1f || w.lo.x > hall.max.x + 1f || w.hi.y < hall.min.z - 1f || w.lo.y > hall.max.z + 1f) continue;
                     Vector3 p0, p1;
                     if (!Slice(w, y, out p0, out p1)) continue;
                     var faceTop = s.FaceTop(w, p0, p1);
@@ -569,6 +625,14 @@ public static class FrontRoomsStructurePoolFinish
         // inside corners: two kept lines' ends within 8 mm, the room between them (each line's room side faces the other line)
         var cornerLen = 0f;
         var done = new List<Vector3>();
+        // G5.8: a corner's joint stops under the next deck over the corner (a terrace's top, a gallery, the floor upstairs): above
+        // it the corner is that deck's, with its own joint, so two levels' joints never run up one corner together (and none
+        // runs on through a lid into the room upstairs)
+        float DeckOver(Vector3 corner, Vector3 into)
+        {
+            var q = corner + into * .03f;
+            return s.FloorAbove(q.x, q.z, corner.y + CoveToe);
+        }
         for (var i = 0; i < kept.Count; i++)
             for (var ei = 0; ei < 2; ei++)
             {
@@ -595,7 +659,7 @@ public static class FrontRoomsStructurePoolFinish
                         foreach (var d0 in done) if (Flat2(d0 - wall) < .02f && Mathf.Abs(d0.y - wall.y) < .01f) seen = true;
                         if (seen) continue;
                         done.Add(wall);
-                        cornerLen += CornerJointAt(kit, wall, (ni + nj).normalized, Mathf.Acos(Mathf.Clamp(cosA, -1f, 1f)), tops);
+                        cornerLen += CornerJointAt(kit, wall, (ni + nj).normalized, Mathf.Acos(Mathf.Clamp(cosA, -1f, 1f)), tops, DeckOver(wall, (ni + nj).normalized));
                     }
             }
         // ... and where one kept line turns into the room (a chain carried round an inside corner without a back-track has no end
@@ -618,9 +682,100 @@ public static class FrontRoomsStructurePoolFinish
                 foreach (var d in done) if (Flat2(d - wall) < .02f && Mathf.Abs(d.y - wall.y) < .01f) seen = true;
                 if (seen) continue;
                 done.Add(wall);
-                cornerLen += CornerJointAt(kit, wall, (n0 + n1).normalized, Mathf.Acos(Mathf.Clamp(cosA, -1f, 1f)), tops);
+                cornerLen += CornerJointAt(kit, wall, (n0 + n1).normalized, Mathf.Acos(Mathf.Clamp(cosA, -1f, 1f)), tops, DeckOver(wall, (n0 + n1).normalized));
+            }
+        // G5.8: an inside corner where only one wall has a cove. EJ171 joints every inside corner of two tile walls whether or not
+        // the floor's cove turns it (IMI's EJ171N detail: a vertical joint in the inside corner of the two tile walls over the two
+        // floor joints), so a kept line that ends against a field-tile face standing a wall's height over its deck, the face
+        // turned back along the line with the room between them (30-150 degrees), takes the same 4 mm joint as a coved corner:
+        // from the cove's top up the corner to the lower of the two tiled tops (read off both faces: the face has no run). A face
+        // of another material (block, glass, steel, a frame) is not in the scan; EJ171's joint where tile meets it stays open.
+        foreach (var run in kept)
+            for (var ei = 0; ei < 2; ei++)
+            {
+                var pi = ei == 0 ? run[0] : run[run.Count - 1];
+                var ui = Flat(ei == 0 ? run[1] - run[0] : run[run.Count - 2] - run[run.Count - 1]);     // away from the end, along the line
+                if (ui.sqrMagnitude < .5f) continue;
+                var ni = Vector3.Cross(Vector3.up, ei == 0 ? ui : -ui);      // the room side of the line
+                // the face 3 mm past the end, 5 cm over the cove's top
+                var probeY = Vector3.up * (CoveToe + .05f);
+                Vector3 nb, onB;
+                float topB;
+                if (!s.FaceNear(pi - ui * .003f + probeY, .008f, out nb, out onB, out topB)) continue;
+                if (topB < pi.y + WallMin || Vector3.Dot(nb, ui) < .2f) continue;
+                // the face's own line from the corner into the room, and the angle the two walls make
+                var ub = Vector3.Cross(Vector3.up, nb);
+                if (Vector3.Dot(ub, ni) < 0f) ub = -ub;
+                var cosA = Vector3.Dot(ui, ub);
+                if (cosA > Mathf.Cos(30f * Mathf.Deg2Rad) || cosA < Mathf.Cos(150f * Mathf.Deg2Rad)) continue;
+                // the corner on the deck: the coved wall's face line (the toe line moved back by 'off') met with the face's plane
+                var foot = pi - ni * off;
+                onB.y = foot.y;
+                var along = Vector3.Dot(nb, foot - onB) / Vector3.Dot(nb, ui);
+                if (Mathf.Abs(along) > .3f) continue;
+                var wall = foot - ui * along;
+                wall.y = pi.y;
+                // ... and both faces reach it (a pier standing clear of the wall leaves no corner), their tiled tops 1 cm from it
+                Vector3 nc, onC, na, onA;
+                float topC, topA;
+                if (!s.FaceNear(wall + ub * .01f - nb * .002f + probeY, .008f, out nc, out onC, out topC) || Vector3.Dot(nc, nb) < .95f) continue;
+                if (!s.FaceNear(wall + ui * .01f - ni * .002f + probeY, .008f, out na, out onA, out topA) || Vector3.Dot(na, ni) < .95f) continue;
+                var seen = false;
+                foreach (var d in done) if (Flat2(d - wall) < .02f && Mathf.Abs(d.y - wall.y) < .01f) seen = true;
+                if (seen) continue;
+                done.Add(wall);
+                cornerTop.Clear();
+                cornerTop.Add(new Vector4(wall.x, wall.z, wall.y, Mathf.Min(topA, topC)));
+                cornerLen += CornerJointAt(kit, wall, (ni + nb).normalized, Mathf.Acos(Mathf.Clamp(cosA, -1f, 1f)), cornerTop, DeckOver(wall, (ni + nb).normalized));
             }
         return new Vector2(toeLen, cornerLen);
+    }
+
+    static readonly List<Vector4> cornerTop = new List<Vector4>();
+
+    /// <summary>
+    /// G5.8 (G5's open "KitRow's K-02 cove takes no toe joint"): the EJ171 joints of a cove base another builder lays with
+    /// FrontRoomsStructuresKit.CoveBase, the pool finish's own beads on it: the perimeter joint along its toe (ToeJoint wide, its
+    /// middle CoveToe + ToeJoint / 2 out from the walls' faces, 0.6 mm over the deck, square with the cove at an open end) and the
+    /// vertical joint in each inside corner of its path (CornerJoint wide, from the cove's top to 3 mm under 'faceTop', the tiled
+    /// walls' top there). 'path' is the cove's path as CoveBase takes it (the walls' faces on the deck, the room on its right),
+    /// its corners as points (a closed one ends on its first point); the caller knows the deck in front of it clear. A field joint
+    /// that meets it ends at the toe joint's outer edge, CoveToe + ToeJoint from the wall's face. NEW only, render only; returns
+    /// the joints' length (m).
+    /// </summary>
+    public static float CoveJoints(FrontRoomsStructuresKit kit, IList<Vector3> path, float faceTop)
+    {
+        if (kit == null || !kit.New || path == null || path.Count < 2) return 0f;
+        var pts = new List<Vector3>(path);
+        var closed = pts.Count > 3 && Flat2(pts[0] - pts[pts.Count - 1]) < .003f;
+        var simple = Simplify(pts, closed);
+        if (simple.Count < 2) return 0f;
+        // Offset reads a closed path with its first point again at the end, as the cove pass's loops carry it
+        if (closed) simple.Add(simple[0]);
+        var toe = Offset(simple, CoveToe + ToeJoint * .5f, closed);
+        var bead = new List<Vector3>();
+        foreach (var q in Dense(toe, JointStep)) bead.Add(q + Vector3.up * .0006f);
+        Bead(kit, bead, Vector3.up, ToeJoint);
+        var total = Length(toe);
+        var n = simple.Count;
+        for (var k = 0; k < n; k++)
+        {
+            if (closed ? k == n - 1 : k == 0 || k == n - 1) continue;
+            var prev = simple[closed && k == 0 ? n - 2 : k - 1];
+            var d0 = Flat(simple[k] - prev);
+            var d1 = Flat(simple[k + 1] - simple[k]);
+            if (d0.sqrMagnitude < .5f || d1.sqrMagnitude < .5f) continue;
+            var cosA = Vector3.Dot(-d0, d1);
+            if (cosA > Mathf.Cos(30f * Mathf.Deg2Rad) || cosA < Mathf.Cos(150f * Mathf.Deg2Rad)) continue;
+            var n0 = Vector3.Cross(Vector3.up, d0);
+            var n1 = Vector3.Cross(Vector3.up, d1);
+            // an inside corner: the path turns toward its room side
+            if (Vector3.Dot(n0, d1) <= 0f || Vector3.Dot(n1, -d0) <= 0f) continue;
+            cornerTop.Clear();
+            cornerTop.Add(new Vector4(simple[k].x, simple[k].z, simple[k].y, faceTop));
+            total += CornerJointAt(kit, simple[k], (n0 + n1).normalized, Mathf.Acos(Mathf.Clamp(cosA, -1f, 1f)), cornerTop);
+        }
+        return total;
     }
 
     // G5: the cove walls' foot segments by 1 m cell, for the nearest-wall queries of the joints (a district holds thousands)
@@ -817,17 +972,21 @@ public static class FrontRoomsStructurePoolFinish
     // G5: the vertical joint in an inside corner at 'wall' (the corner on the deck, 'bis' into the room, 'turn' the angle between the
     // two walls' toe lines), from the cove's top to the lower face's top round it (the cove pass's run tops within 0.2 m), the 4 mm
     // bead across the corner with its edges on the two faces. Returns its length (m).
-    static float CornerJointAt(FrontRoomsStructuresKit kit, Vector3 wall, Vector3 bis, float turn, List<Vector4> tops)
+    static float CornerJointAt(FrontRoomsStructuresKit kit, Vector3 wall, Vector3 bis, float turn, List<Vector4> tops, float topCap = float.MaxValue)
     {
         var top = float.MaxValue;
         foreach (var t in tops)
             if (Mathf.Abs(t.z - wall.y) < .01f && Mathf.Abs(t.x - wall.x) < .2f && Mathf.Abs(t.y - wall.z) < .2f) top = Mathf.Min(top, t.w);
         if (top == float.MaxValue) return 0f;
+        // G5.8: 'topCap' lower still: the deck over the corner, the tiled top of a wall with no cove run of its own (one-coved)
+        top = Mathf.Min(top, topCap);
         var y0 = wall.y + CoveToe;
         var y1 = top - .003f;
         if (y1 - y0 < .1f) return 0f;
-        // the walls meet at 180 degrees minus the toe lines' angle; the bead's edges touch both faces this far out along the bisector
-        var half = (Mathf.PI - turn) * .5f;
+        // G5.8: the walls meet at the toe lines' own angle (each line runs along its wall), so the bead's edges touch both faces
+        // (w / 2) / tan(turn / 2) out along the bisector (the G5 form, (180 - turn) / 2, held only at 90 degrees: a 135 degree
+        // corner's bead stood about 4 mm off its faces, a 60 degree one's edges sank 1 mm into them)
+        var half = turn * .5f;
         var reach = CornerJoint * .5f / Mathf.Max(.2f, Mathf.Tan(half)) + .0005f;
         var at = wall + bis * reach;
         var pts = new List<Vector3>();
@@ -938,10 +1097,12 @@ public static class FrontRoomsStructurePoolFinish
         var start = -1f;
         for (var i = 0; i <= steps; i++)
         {
-            if (ok[i] && start < 0f) start = i == 0 ? 0f : Edge(Ok, fs[i - 1], fs[i]);
+            // G5.8: Edge takes the passing fraction first (the two calls had them swapped, so an end fell on the first passing or
+            // the last failing sample, up to 5 cm off; a run carried into the next hall now meets that hall's run and chains)
+            if (ok[i] && start < 0f) start = i == 0 ? 0f : Edge(Ok, fs[i], fs[i - 1]);
             var endHere = start >= 0f && (!ok[i] || i == steps);
             if (!endHere) continue;
-            var end = ok[i] ? 1f : Edge(Ok, fs[i], fs[i - 1]);
+            var end = ok[i] ? 1f : Edge(Ok, fs[i - 1], fs[i]);
             if (end - start > 1e-4f)
             {
                 var a = Vector3.Lerp(p0, p1, start);

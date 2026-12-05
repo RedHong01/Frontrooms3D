@@ -5,8 +5,8 @@ using UnityEngine.Video;
 /// <summary>
 /// A26 station-look-v1: the station set's own light (30L §3.1 as amended by r7 §10.1; T20 V1/V3; 61 §7; plan 70 §8).
 /// A spot at the screen, 0.02 m in front of the bezel along the tilted screen normal, facing the room (along D's axis):
-/// - cone inner 100°, outer 160°, URP range 9 m; a cookie with the cosine falloff and an up-clip that fades it from 10°
-///   to 30° above the horizontal (no ceiling wash);
+/// - cone inner 100°, outer 160°, URP range 9 m (RangeWebGL 4.5 m on WebGL, where it casts no shadow); a cookie with the
+///   cosine falloff and an up-clip that fades it from 10° to 30° above the horizontal (no ceiling wash);
 /// - intensity I = 6 x sqrt(Y / 0.140) clamped 4.86-8.4, colour = the frame's mean linear colour with its luminance kept
 ///   (I_eff = I x 0.71 / Y(colour)), blended 60 % toward the set's white (0.86, 0.91, 1.00); both from a track baked
 ///   offline from the ad (Resources/Rendering/StationTvLightTrack.json, 10 Hz x 160 samples, Tools/lookdev/
@@ -16,7 +16,8 @@ using UnityEngine.Video;
 ///   so nothing leaks before D opens: B10);
 /// - at the key take (map.StationKeyTaken) it falls to 0 by 0.60 s and stays off for the floor (50 §6);
 /// - on while the set is powered and within one chunk (24 m) of the camera; never part of W1 (the lamps dip, the TV
-///   doesn't); desktop soft shadows, none on WebGL (V3); light layer Station only (bit 1), set by bit operations.
+///   doesn't); desktop soft shadows, none on WebGL (V3); light layer Station only (bit 1), set by bit operations (inert
+///   while the URP assets keep light layers off, so on WebGL only the range keeps it in the station: Lighting's V7 / W11).
 /// </summary>
 [AddComponentMenu("")]
 public sealed class FrontRoomsStationTvLight : MonoBehaviour
@@ -24,6 +25,19 @@ public sealed class FrontRoomsStationTvLight : MonoBehaviour
     public const string TrackResource = "Rendering/StationTvLightTrack";
     public const float K = 6f, YRef = .140f, IMin = 4.86f, IMax = 8.4f, LumKeep = .71f, WhiteBlend = .6f;
     public const float Inner = 100f, Outer = 160f, Range = 9f, GateDistance = 24f;
+    /// <summary>
+    /// Lighting's V7 / W11 (research/light_design/20_light_leaks.md 4.3): the range on WebGL, where this light has no
+    /// shadow and its Station layer is inert, so nothing else stops it at the station's walls (desktop and handheld keep
+    /// Range and their shadow). From the three station layouts, the light 0.62 m off the set's wall at 2.45 m: the key is
+    /// 1.63 m (floor 1) or 1.88 m (Waiting, Desk) away, 2.0 m at most (G4); the cone's full-strength part (50 deg) first
+    /// leaves floor 1's room through its east wall, 2.57 m to the side, 3.65 m out (the floor behind it 4.22 m out). At
+    /// 4.5 m the key keeps 94-97 % of the 9 m light and the light within 3 m 86-89 %; the floor behind floor 1's east wall
+    /// gets 0.0085 at most on the mean card (0.081 at 9 m). On Waiting and Desk the key's own wall stands 1.12 m to the
+    /// side: the range takes the floor behind it lit over 0.01 from 16.5-17.9 m2 to 3.1 m2, but its peak (0.15, right
+    /// behind the key) needs a shadow (Red's shadow budget) or the wall rows (D1). Beyond 4 m the 9 m light was only a tint
+    /// (30L 3.2).
+    /// </summary>
+    public const float RangeWebGL = 4.5f;
     public const float Tau = .12f, TauReduced = .5f, TakeOff = .60f;
     public const float UpClipFrom = 10f, UpClipTo = 30f;
     public const float ShadowDepthBias = 1.5f, ShadowNormalBias = 1.0f;
@@ -87,6 +101,8 @@ public sealed class FrontRoomsStationTvLight : MonoBehaviour
         lamp.intensity = 0f;
 #if (UNITY_WEBGL && !UNITY_EDITOR) || FRONTROOMS_WEBGL_PREVIEW
         lamp.shadows = LightShadows.None;
+        // No shadow and an inert layer: the range alone keeps the light in the station (RangeWebGL; Lighting's V7 / W11).
+        lamp.range = RangeWebGL;
 #else
         lamp.shadows = LightShadows.Soft;
         // Shadow size: URP's per-light tier (UniversalAdditionalLightData), which defaults to High. Light.shadowResolution is

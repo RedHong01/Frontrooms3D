@@ -10,7 +10,7 @@
 
 ### D1. One input raises and lowers (A72): Tab · RB / View · the phone button
 - **Desktop: Tab.** Free in play (the touch sheet's Tab is a menu key only). Next to the left hand's WASD and Shift, so a walking player raises without letting go of movement. Tab is the device key of several PC games (Subnautica's PDA, Alien: Isolation's tracker), so many players try it first.
-- **Pad: RB, and View / Select.** RB is free in play (LB is sprint, and sprint is off while the phone is up), and a shoulder can be held while both sticks work, which HOLD mode needs (a face button or View cannot be held while walking and looking). View is the button many games put their map on, so it works too.
+- **Pad: RB, and View / Select.** RB is free in play (LB is sprint; with the phone up its press puts the phone away, A79, D3), and a shoulder can be held while both sticks work, which HOLD mode needs (a face button or View cannot be held while walking and looking). View is the button many games put their map on, so it works too.
 - **Touch: one phone button on USE's arc**, up and in from USE (iPhone: centre about (678, 218) pt bottom-up beside USE's (740, 140)), Ø56 pt drawn, Ø80 pt hit (Apple's 44 pt minimum; Hoober's preferred 23 pt / 8 mm). The right thumb already lives there; the left thumb keeps the stick (the report's §5 inference: "one thumb keeps movement"). It lights in the accent while the phone is up.
 - Fixed in the first build; on the CONTROLS map with 平面视觉 once it is back.
 
@@ -22,6 +22,7 @@
 
 ### D3. What the raised phone takes (A72 + the report's Q8): the run, the USE, the pick-ups; the look stays
 - **Slow walk only, no run:** done once in the input layer (`FrontRoomsInput.ReadFrame` gives the world SLOW held and SPRINT released while `FrontRoomsPhone.LocksWorld`), so every platform and every gait rule (GaitMove, RunAhead, the Relay's silent slow gait) follows with no change in the game's files.
+  - **RUN puts it away (A79, Red 12-04 23:55 "方案3，不自动拿回"):** RUN while raised is the set-aside, with no automatic return. Every RUN reaches the phone host as the frame's SprintHeld (the run key, a pad's run, the touch run line, the RUN button); at its press the host lowers the phone as the raise input does, before the game reads the frame, so the rules switch at the press and the run starts in that frame. A press counts only after a frame without RUN: a run held into the raise (or through a pause) waits for its next press, and on touch the run line stays spent until the thumb is back inside the ring. Winded, RUN does nothing and the phone stays up; a RUN still held when breath is back is a press then, as the touch thumb past the line runs again. HOLD: down while the input stays held, its release does nothing, the next press raises. The reader shuts with the lower. A dead phone lowers the same. `LowerStarted` (new) is posted at every lower's press: 游戏视觉's body darkens the screen over 0.10 s on it, and the drawn lift holds that long first while their body runs it (`ScreenOffSeconds`; 系统设计's ruling 12-04).
 - **USE goes to the phone, never to the world** (a pick-up, a close-up, a key, a PEEK, a locked try): the world reads USE released. On the phone, USE is OPEN / PLACE. One rule the player can say: *phone up, hands busy*.
 - **The look stays live** on every device (mouse, right stick, a drag outside the phone on touch). GTA keeps walking during calls; Alien: Isolation keeps the view and shifts focus with a held button; Far Cry 2 and Metro hold the map up in real time (`device_shell_handling.md` §1). Freezing the look would make the phone a blindfold, and would differ by device (touch could still look with the second thumb), which breaks parity.
 - **Desktop pointer: hold the right mouse button.** While held, the view stops turning and a pointer moves on the phone: click a tab, a row, a stamp, a room; drag pans the map. Release and the mouse looks again. This is Alien: Isolation's held focus shift turned round (`device_shell_handling.md` §1 A). Nothing needs the pointer: every action has a key (D8), so the hold is never required (GAG).
@@ -140,7 +141,7 @@ Drain only while raised, the run live, the reader closed, not paused, not in a c
 - **Start charge:** `StartCharge01 = .4375` (105 s, 3.5 segments) is 关卡设计's A75 value of 12-03.
 - **Touch:**
   - The PHONE button is up and inward of USE (D1). It shows only in a live run.
-  - While the phone is up, RUN fades out and BACK takes USE's place when the phone offers it.
+  - While the phone is up, BACK takes USE's place when the phone offers it. RUN faded out until A79; since A79 the RUN button stays and the run line takes a fresh crossing, and either puts the phone away (D3).
   - Fingers that start on the phone belong to the phone.
 
 ### D17. Papers gather, and room marks stand in the room (关卡设计 12-03)
@@ -177,7 +178,7 @@ A review workflow read the staged core against the spec, CONTRACT.md and the pee
   - Why: landed alone, the phone would rise and drain, but nothing would give the charger, dock it, store a plan or file a read. A phone that only dies is worse than none.
 - **Run boundaries clear it.** A queued event drops when a run begins or ends, `PlayEvent` with no run does nothing, and `Lift` is 0 after the run.
 - **The world lock holds only while the run is `Live`.** A pause or a close-up entered with the phone up keeps its own exits (USE, BACK), which the lock would otherwise swallow. The reader's hold is not a close-up, so the lock stays while reading.
-- **The phone's own keys yield to the player's bindings.** 1 2 3, Q, [ ] and the pad's Y, X and d-pad left and right are free on the key map, so a player may bind the walk, END RUN, USE or BACK to one of them.
+- **The phone's own keys yield to the player's bindings.** 1 2 3, Q, [ ] and the pad's Y, X and d-pad left and right are free on the key map, so a player may bind the walk, END RUN, USE or BACK to one of them, and since A79 SPRINT, whose press puts the phone away.
   - That key stays the binding's. The phone's action moves to the key the binding left, following the chain (USE on X: X places, A cycles the stamps). With no key left, the action stays on the pointer and the touch screen.
   - The soft keys' hints and the reader's BACK hint name the key in use.
   - Why: one press did two things (USE on X armed a stamp and placed it in the same frame).

@@ -23,6 +23,7 @@ public static class FrontRoomsSettings
     const string TouchHapticsKey = "FrontRooms.Touch.Haptics";
     const string TouchHapticsControlsKey = "FrontRooms.Touch.HapticsControls";
     const string TouchGyroKey = "FrontRooms.Touch.Gyro";
+    const string TouchPhoneByTapKey = "FrontRooms.Touch.PhoneByTap";
     const string PhoneTextKey = "FrontRooms.Phone.TextPercent";
     const string PhoneScreenKey = "FrontRooms.Phone.Screen";
     const string PhoneReduceKey = "FrontRooms.Phone.ReduceEffects";
@@ -44,10 +45,6 @@ public static class FrontRoomsSettings
     /// <summary>Mobile touch preferences, kept here so scene reloads preserve the player's layout.</summary>
     public static int TouchControlsScalePercent { get; private set; } = 100;
     public static int TouchOpacityPercent { get; private set; } = 34;
-    /// <summary>Always false: LEFT-HANDED is gone (Red, 2026-12-04 20:45: the stick is always on the left, the raised phone
-    /// always at the right). The stored value is no longer read. This and SetTouchLeftHanded stay, inert, only while
-    /// 交互设计's touch files still read them; whoever lands last deletes both.</summary>
-    public static bool TouchLeftHanded => false;
     public static int TouchLookSpeedPercent { get; private set; } = 100;
     public static bool TouchInvertLook { get; private set; }
     public static bool TouchFloatingStick { get; private set; } = true;
@@ -58,6 +55,10 @@ public static class FrontRoomsSettings
     public static bool TouchHapticsControls { get; private set; } = true;
     /// <summary>0 off, 1 while a look/use finger is down, 2 always.</summary>
     public static int TouchGyroMode { get; private set; }
+    /// <summary>PHONE BY TAP (A78 on touch, 交互设计's question 3; Red, 2026-12-05 00:39: "全部按推荐"): a tap on the groove at the
+    /// right edge brings the phone, a tap on its plastic puts it away, the same timed moves as a key. Off by default; 交互设计's
+    /// touch layer reads it directly.</summary>
+    public static bool TouchPhoneByTap { get; private set; }
 
     // The in-game phone's settings (research/interaction/settings/IA.md section 8), pushed to the phone at load and after
     // every change (PushPhone).
@@ -97,6 +98,7 @@ public static class FrontRoomsSettings
         TouchHaptics = PlayerPrefs.GetInt(TouchHapticsKey, 1) != 0;
         TouchHapticsControls = PlayerPrefs.GetInt(TouchHapticsControlsKey, 1) != 0;
         TouchGyroMode = Mathf.Clamp(PlayerPrefs.GetInt(TouchGyroKey, 0), 0, 2);
+        TouchPhoneByTap = PlayerPrefs.GetInt(TouchPhoneByTapKey, 0) != 0;
         FrontRoomsMobileHaptics.GameplayEnabled = TouchHaptics;
         FrontRoomsMobileHaptics.ControlsEnabled = TouchHapticsControls;
         PhoneTextDefault = FrontRoomsHandheld.Active && SystemTextScale() > 1.001f ? 200 : 100;
@@ -148,8 +150,6 @@ public static class FrontRoomsSettings
         Save(TouchOpacityKey, TouchOpacityPercent);
     }
 
-    public static void SetTouchLeftHanded(bool on) { }
-
     public static void StepTouchLookSpeed(int direction)
     {
         TouchLookSpeedPercent = Step(TouchLookSpeedPercent, new[] { 60, 80, 100, 120, 150 }, direction);
@@ -159,6 +159,7 @@ public static class FrontRoomsSettings
     public static void SetTouchInvertLook(bool on) { TouchInvertLook = on; Save(TouchInvertLookKey, on ? 1 : 0); }
     public static void SetTouchFloatingStick(bool on) { TouchFloatingStick = on; Save(TouchFloatingStickKey, on ? 1 : 0); }
     public static void SetTouchSprintSocket(bool on) { TouchSprintSocket = on; Save(TouchSprintSocketKey, on ? 1 : 0); }
+    public static void SetTouchPhoneByTap(bool on) { TouchPhoneByTap = on; Save(TouchPhoneByTapKey, on ? 1 : 0); }
 
     public static void SetTouchHaptics(bool on)
     {

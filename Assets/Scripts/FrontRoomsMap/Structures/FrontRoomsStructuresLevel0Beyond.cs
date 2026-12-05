@@ -26,7 +26,10 @@ public sealed partial class FrontRoomsStructuresLevel0
             WallMat = wall, FloorMat = carpet, FloorThick = .05f, CeilingMat = ceiling, LedgeMat = wall, TreadMat = carpet,
             Troffers = true, VoidGuard = FrontRoomsStructuresKit.GuardStyle.HalfWall, GuardWall = wall,
             GuardCap = FrontRoomsPoolMaterials.Surface("Prop_WoodOak", new Color(.55f, .40f, .25f)),
-            LedgeGuard = FrontRoomsStructuresKit.GuardStyle.HalfWall, SectionMat = concrete, SectionDepth = 1.0f,
+            LedgeGuard = FrontRoomsStructuresKit.GuardStyle.HalfWall, SectionMat = concrete,
+            // NEW (structures G5.8, 60_build G5.8): no section from the plate under F7's lanes, its only voids; BuildIslands builds the
+            // section the period built there (LanesNew: the plate's per-cell pieces would stop square at the islands' outside corners)
+            SectionDepth = kit.New ? 0f : 1.0f,
         };
         var floor = FrontRoomsStructuresKit.Plate.Kind.Floor;
         var voidKind = FrontRoomsStructuresKit.Plate.Kind.Void;
@@ -208,11 +211,15 @@ public sealed partial class FrontRoomsStructuresLevel0
             }
         // The patch at -3.90 under the lanes: its floor, walls, a lid under the islands and the ring, troffers under them.
         kit.Shell(Patch + 2.9f, Patch);
-        kit.Slab(102f, 9f, 129f, 24f, Patch, carpet, .2f);
-        kit.WallX(9f, 101.92f, 129.08f, Patch, -.3f, wall);
-        kit.WallX(24f, 101.92f, 129.08f, Patch, -.3f, wall);
-        kit.WallZ(102f, 9f, 24f, Patch, -.3f, wall);
-        kit.WallZ(129f, 9f, 24f, Patch, -.3f, wall);
+        if (kit.New) PatchNew();
+        else
+        {
+            kit.Slab(102f, 9f, 129f, 24f, Patch, carpet, .2f);
+            kit.WallX(9f, 101.92f, 129.08f, Patch, -.3f, wall);
+            kit.WallX(24f, 101.92f, 129.08f, Patch, -.3f, wall);
+            kit.WallZ(102f, 9f, 24f, Patch, -.3f, wall);
+            kit.WallZ(129f, 9f, 24f, Patch, -.3f, wall);
+        }
         foreach (var r in new[] { new Vector4(105f, 12f, 114f, 21f), new Vector4(117f, 12f, 126f, 21f) })
         {
             kit.Lid(r.x, r.y, r.z, r.w, PatchCeil, ceiling);
@@ -220,6 +227,94 @@ public sealed partial class FrontRoomsStructuresLevel0
                 for (var z = r.y + 1.5f; z < r.w; z += 3f)
                     kit.Troffer(new Vector3(x, PatchCeil, z + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
         }
+        if (kit.New) LanesNew();
+    }
+
+    // G5.8 (NEW; 60_build G5.8, the F7 lanes): the patch's walls carried up to the ring's edge beams, as a partition is at a beam:
+    // centred under them (LanesNew), their faces 10 mm inside the beams' coated flanges, up to the beams' soffit. Today's walls stand on
+    // the cell lines, 80 mm proud of the floor's edge, up to -0.30, through where the beams hang. The floor runs on under them. The
+    // floor and the walls collide as today (m = null: the collider alone); the rest is render only.
+    void PatchNew()
+    {
+        kit.Slab(102f, 9f, 129f, 24f, Patch, null, .2f);
+        kit.WallX(9f, 101.92f, 129.08f, Patch, -.3f, null);
+        kit.WallX(24f, 101.92f, 129.08f, Patch, -.3f, null);
+        kit.WallZ(102f, 9f, 24f, Patch, -.3f, null);
+        kit.WallZ(129f, 9f, 24f, Patch, -.3f, null);
+        const float w = FrontRoomsStructuresKit.Wall;
+        var c = FrontRoomsStructureVoidEdge.BeamFaceBack + FrontRoomsStructureVoidEdge.BeamWidth * .5f;   // the beams' webs, behind the edge lines
+        var o = c + w * .5f;                                                                                // the walls' backs
+        var head = -FrontRoomsStructureVoidEdge.StructureDepth;                                             // the ring's beams' soffit (its floor at +-0)
+        kit.Box(102f - o, Patch - .2f, 9f - o, 129f + o, Patch, 24f + o, carpet, false);
+        kit.WallX(9f - c, 102f - o, 129f + o, Patch, head, wall, null, w, false);
+        kit.WallX(24f + c, 102f - o, 129f + o, Patch, head, wall, null, w, false);
+        kit.WallZ(102f - c, 9f - c + w * .5f, 24f + c - w * .5f, Patch, head, wall, null, w, false);
+        kit.WallZ(129f + c, 9f - c + w * .5f, 24f + c - w * .5f, Patch, head, wall, null, w, false);
+    }
+
+    // G5.8 (NEW; 60_build G5.8, the K1 review's FR-6 carried to the F7 lanes): the lanes' edges as KIT's void got them in G5
+    // (FrontRoomsStructureVoidEdge; 20_research F9): the slab's galvanised pour stop along every slab edge over a lane, one sweep per
+    // run at one floor level round the islands and along the bridges, mitred at every corner; the W16 edge beams in fireproofing round
+    // the ring and each island; under each island the plenum down to its lid at -1.00, the lid cut back on its trim angle. The bridges
+    // are one-way slabs of 3 m between the beams: their free sides take the pour stop and no beam, their soffits a lining. Where a
+    // bridge meets an island a level up its slab is poured against the island's beam: its edges run on to the beam's face. The plate
+    // draws no section box here in NEW (BuildBeyond). Render only.
+    void LanesNew()
+    {
+        kit.Shell(2.9f, PatchCeil);   // the lanes' room under its 2.9 lid; nothing here stands on the floor at +-0 (no floor grime)
+        var lining = FrontRoomsPoolMaterials.Lit("SP3 plenum lining", new Color(.10f, .10f, .10f), .2f);   // V1's lining (Plenum_Dark in NEW)
+        var f = FrontRoomsStructureVoidEdge.BeamFaceBack;
+        // the edge beams, each loop from the middle of a west side (under a bridge): the ring walked with the lanes on its right
+        // (clockwise seen from above), each island with the lanes round it on its right (anticlockwise)
+        FrontRoomsStructureVoidEdge.BeamLoop(kit, new[] { At(102f, 9f), At(102f, 24f), At(129f, 24f), At(129f, 9f) }, 0f);
+        FrontRoomsStructureVoidEdge.BeamLoop(kit, new[] { At(105f, 21f), At(105f, 12f), At(114f, 12f), At(114f, 21f) }, .3f);
+        FrontRoomsStructureVoidEdge.BeamLoop(kit, new[] { At(117f, 21f), At(117f, 12f), At(126f, 12f), At(126f, 21f) }, .6f);
+        // the pour stops round the three voids the bridges leave, each void's edge split where a bridge meets an island a level up,
+        // walked with the void on the right. South-west void: at +-0 B south, the ring's south and west, A west; at +0.30 A and A-B;
+        // at +0.60 B
+        FrontRoomsStructureVoidEdge.PourStopRun(kit, new[] { At(120.6f, 12f), At(120.6f, 9f), At(102f, 9f), At(102f, 15.6f), At(105f + f, 15.6f) }, 0f);
+        FrontRoomsStructureVoidEdge.PourStopRun(kit, new[] { At(105f, 15.6f), At(105f, 12f), At(114f, 12f), At(114f, 15.6f), At(117f + f, 15.6f) }, .3f);
+        FrontRoomsStructureVoidEdge.PourStopRun(kit, new[] { At(117f, 15.6f), At(117f, 12f), At(120.6f, 12f) }, .6f);
+        // east void: at +0.60 B; at +-0 B north, the ring's north, east and south, B south
+        FrontRoomsStructureVoidEdge.PourStopRun(kit, new[] { At(122.4f, 12f), At(126f, 12f), At(126f, 21f), At(122.4f, 21f) }, .6f);
+        FrontRoomsStructureVoidEdge.PourStopRun(kit, new[] { At(122.4f, 21f), At(122.4f, 24f), At(129f, 24f), At(129f, 9f), At(122.4f, 9f), At(122.4f, 12f) }, 0f);
+        // north-west void: at +-0 A west, the ring's west and north, B north; at +0.60 B; at +0.30 A-B and A
+        FrontRoomsStructureVoidEdge.PourStopRun(kit, new[] { At(105f + f, 17.4f), At(102f, 17.4f), At(102f, 24f), At(120.6f, 24f), At(120.6f, 21f) }, 0f);
+        FrontRoomsStructureVoidEdge.PourStopRun(kit, new[] { At(120.6f, 21f), At(117f, 21f), At(117f, 17.4f) }, .6f);
+        FrontRoomsStructureVoidEdge.PourStopRun(kit, new[] { At(117f + f, 17.4f), At(114f, 17.4f), At(114f, 21f), At(105f, 21f), At(105f, 17.4f) }, .3f);
+        // A west and A-B poured against the island a level up: concrete from the bridge's end to the beam's face (B north and B south
+        // reach B under its beam's soffit and end on B's edge line)
+        kit.Box(105f, -.25f, 15.6f, 105f + f, 0f, 17.4f, concrete, false);
+        kit.Box(117f, .05f, 15.6f, 117f + f, .3f, 17.4f, concrete, false);
+        // where a bridge's step run climbs onto the island, the plate's slab face (Plate.Edge's SectionFace, laid along the whole void
+        // edge) shows 38 mm of concrete on the top riser under its nosing: the riser's carpet runs on up behind the nosing's leg, in
+        // its step run's shell
+        kit.Shell(2.9f, 0f);
+        TopRiser(At(105f, 15.65f), At(105f, 17.35f), Vector3.left, .15f, .3f);
+        TopRiser(At(120.65f, 12f), At(122.35f, 12f), Vector3.back, .45f, .6f);
+        TopRiser(At(120.65f, 21f), At(122.35f, 21f), Vector3.forward, .45f, .6f);
+        kit.Shell(2.9f, .3f);
+        TopRiser(At(117f, 15.65f), At(117f, 17.35f), Vector3.left, .45f, .6f);
+        kit.Shell(2.9f, PatchCeil);
+        // the bridges' soffits, and the islands' plenums over their lids at PatchCeil
+        FrontRoomsStructureVoidEdge.SoffitLining(kit, 102f, 105f + f, 15.6f, 17.4f, 0f, lining);
+        FrontRoomsStructureVoidEdge.SoffitLining(kit, 114f, 117f + f, 15.6f, 17.4f, .3f, lining);
+        FrontRoomsStructureVoidEdge.SoffitLining(kit, 120.6f, 122.4f, 21f, 24f, 0f, lining);
+        FrontRoomsStructureVoidEdge.SoffitLining(kit, 120.6f, 122.4f, 9f, 12f, 0f, lining);
+        FrontRoomsStructureVoidEdge.IslandPlenum(kit, 105f, 114f, 12f, 21f, .3f, PatchCeil, PatchCeil + FrontRoomsStructuresKit.LidSlab, lining);
+        FrontRoomsStructureVoidEdge.IslandPlenum(kit, 117f, 126f, 12f, 21f, .6f, PatchCeil, PatchCeil + FrontRoomsStructuresKit.LidSlab, lining);
+    }
+
+    // A plan point of F7 (district metres, y 0).
+    static Vector3 At(float x, float z) => new Vector3(x, 0f, z);
+
+    // A top riser's carpet on the edge line a..b, 2.5 mm out toward 'toward' (in front of the slab face, behind the nosing's leg at
+    // 3 mm), from its tread at y0 up to 16 mm under the floor fy, where the nosing's leg covers it. Render only.
+    void TopRiser(Vector3 a, Vector3 b, Vector3 toward, float y0, float fy)
+    {
+        var o = toward * .0025f;
+        var y1 = fy - .016f;
+        kit.QuadPlanar(a + o + Vector3.up * y0, b + o + Vector3.up * y0, b + o + Vector3.up * y1, a + o + Vector3.up * y1, toward, carpet);
     }
 
     // ---------------------------------------------------------------- (i) the sunken lounge's hand-built floor

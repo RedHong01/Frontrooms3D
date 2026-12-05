@@ -177,13 +177,12 @@ Red, in this chat after seeing the sheets (plain turn): "看起来雾有点太�
 
 ## 9. Who builds what Red picks
 
-Owners build (RULES 3); this line lands only its docs. After Red's answer, the chosen option's spec goes to each owner's inbox.
-- **游戏视觉** (`Scripts/Rendering`, shaders; `briefs/visual.md`): the medium (B's march at B_FAST settings or cheaper, A's closed form as the scaled path), `AirVisibility` reading Lighting's wall rows, the lens lobe, the motes, and the exp² replacement in FrontRooms/Surface's fog path. The prototype source (clone only, not production code) and its measurements are in `~/FrontRoomsVisualWork/lighting/air/proto/` (`SPEC.md`, `RUN.md`).
-- **设置菜单与画质预设** (URP assets, quality tiers; `briefs/settings_quality.md`): which path each platform and tier takes (recommended: B on desktop, A on iPhone and WebGL2, iPad by its budget), steps and resolution per tier. Since 2026-12-04 20:4x (Red in 系统设计's chat, "其余按推荐", relayed by Lighting) it picks each tier's method once 游戏视觉 has measured each device's cost; the prototype's cost table went to it at 20:4x. Wherever the air is on, it reads the same wall rows as the surfaces (Red put them on every non-ray-traced setting; production contract `~/FrontRoomsVisualWork/apply/lighting_wallrows_contract/`).
-- **关卡设计** (map; `briefs/map.md`): the per-cell lamp lists shared with Lighting's wall rows; room tags for C (smoking, break, conference, private office) when C is wanted.
-- **Lighting**: the wall rows (D1) are the shared wall test; the room tone (D2) feeds the haze's ambient term.
-- **灯具适配**: lens sizes and lobes of the lensed fixture families (the medium lights from the lens rectangle).
-- **光影水反**: LW6's beams v2 and motes for compact sources stay as decided; the haze follows `FrontRoomsZoneLook.SetLampShare`.
+Red moved the build to Lighting on 2026-12-04 23:0x (two plain turns in Lighting's chat, checked by 系统设计 in transcript 0d9a19f3: "目前我认为游戏视觉又做模型又做体积雾等，应该进行有机拆分，否则很多具体作业都会回到这一个对话里，效率不高。" and "比如说3D建模应该是一个特定的对话，体积雾，光穿模检测等应该仍然归当前这个lightning来管理"). `LINES.json` gives Lighting `Scripts/Lighting`, `Resources/Lighting` and `Editor/Lighting`; this sub-chat builds the air there (section 11). Shared files keep their owners through contracts:
+- **游戏视觉** (`Scripts/Rendering`, URP renderer assets, FrontRooms/Surface, `FrontRoomsPhoneBody`): nothing of theirs changes. The air is enqueued from a script hook (no renderer asset entry) at `AfterRenderingTransparents`, before the raised phone; a one-line contract keeps that order for good (section 11.5).
+- **设置菜单与画质预设** (`FrontRoomsQuality.cs`, tiers): picks each preset's method through the air's public switches once the device timings are in (section 11.4); the prototype's cost table went to it at 20:4x.
+- **关卡设计** (map): nothing new. The air reads the wall rows and room tone the map already writes (contract in main since 21:58).
+- **技术美术** (title preload): the air's four shader passes join the warm-up (section 11.5).
+- **光影水反**: LW6's beams v2 and motes for compact sources stay as decided.
 
 ## 10. 给 Red 的决定
 
@@ -228,3 +227,51 @@ Owners build (RULES 3); this line lands only its docs. After Red's answer, the c
 **下载请求 · 参考图集**
 
 你要的"足够多的研究样本和参考"整理在 `media_candidates.md`：62 张图片，共约 32.6 MB，按五组排好：电影画面 19 张、照片和油画 12 张、游戏截图 14 张、Backrooms 原始来源 4 张、空气干净的反例 13 张。来源分别是：film-grab.com 25 张（3.7 MB）、Wikimedia Commons 19 张（23.0 MB）、Steam 商店截图 16 张（5.4 MB）、YouTube 缩略图 1 张、美国国会图书馆 1 张。每张的文件名、来源网址和大小（只读了 HTTP 头，没有下载）都在表里。可以下载吗？下载后放在 `Research/light_air/`（课程文件夹里，不进 git 仓库，和 `Research/bathroom_rooms/` 一样），我再拼一张参考总图给你看。其中 47 张有版权，只做私下参考；15 张是自由许可或公有领域。
+
+## 11. The production build (Lighting, 2026-12-04/05)
+
+### 11.1 What is in the game
+The air of Red's step 3 is production code of the Lighting line (folders recorded in `LINES.json` 2026-12-04 23:4x):
+- `Assets/Scripts/Lighting/FrontRoomsAir.cs`: the look's constants (sigma_s 0.003 /m, albedo 0.9, phase 0.85 HG(0.6) + 0.15 HG(-0.15), drift 0.45 at 0.3 /m, wind (0.05, 0.015, 0.03) m/s, 3000 motes of 2.5 mm, HG 0.85), the tier switches, a static hook on `beginCameraRendering` (no scene object, no renderer asset entry) that enqueues one pass on the game camera, and the exp2 fog held at density 0 while that camera renders with air (the fog keyword and its warmed-up variants stay; `FrontRoomsLook` is untouched).
+- `FrontRoomsAir.Lamps.cs`: the lamps are URP's own visible lights of that camera, filtered to the map lamps FrontRooms/Surface puts through a wall row (a spot pointing straight down within 0.15 m of its cell centre, under a map fixture), so colour, intensity, flicker, the handheld light budget and death follow the surfaces exactly; each lamp's lens rectangle comes from its fixture's `Lens` renderer (troffer 0.51 x 1.12 m, Office pendant 0.27 x 2.43 m); per-cell lamp lists (24 x 24 cells round the camera, 16 lamps each, ranked by URP's falloff) are rebuilt only when the camera changes cell or a lamp enters or leaves.
+- `FrontRoomsAir.Pass.cs`: two render-graph raster passes at `AfterRenderingTransparents`, before the raised phone (its dim and handset are drawn at the same event and are in no depth texture) and before depth of field, TAA, bloom, tone mapping and grade: the haze at reduced resolution (march or analytic), then the composite (depth-aware 3 x 3 upsample, dither, Blend One SrcAlpha) and the motes (soft depth test).
+- `Assets/Resources/Lighting/FrontRoomsAir.shader` (`Hidden/FrontRooms/Air`): four passes, no keyword. The wall test is the map's own wall row of each lamp, read per sample (two angle bins blended, softer edges than a surface's, since the air has no surface); a lamp whose cell holds no row lights no air at all, so a missing row can never leak light through a wall. The ambient in-scatter follows room tone per cell (lerp(floor, 1, fill) x the theme's tint; the bare fill while room tone is off; nothing where the map holds no cell).
+
+- `FrontRoomsAir.Dust.cs`: option D's dust shafts (the visual line's `FrontRoomsDustShaft`) built under every troffer of the lamp table and driven from its lamp every frame (colour; level = live intensity / 5), switched off when the lamp leaves the view, none on WebGL (section 11.6).
+- Glinting motes: 35 % of the motes are flakes tumbling at about 0.9 rad/s; a flake throws a lamp's light at the eye for about a tenth of a second as it turns past (Phong power 48), a sparkle on a 1-2 px mote, never a flash of any area.
+
+### 11.2 Where it runs, and the title
+Only while the map's wall rows are on (`_FR_WallRowsOn`, the switch FrontRooms/Surface reads). So the air never glows behind a wall, and it is off where no rows exist: at the title (no map: rows 0), in WebGL players (rows off by default and compiled out of the surfaces), in the stream rooms, the stairwell and the station (no lamp there has a row). The title keeps its look until Red's D-T1: when the stream gate it may bring gives the title rooms a wall test, the air can follow it there.
+
+### 11.3 Same look as the approved step (clone check, VL545)
+Clone `general` (main @22:09 with the wall rows and room tone, plus the package), the VL538 cameras and run seed, every column rendered in one tick: TODAY, the prototype's step 3 exactly as Red saw it (PROTO_L3), the production desktop march (16 steps at 0.35 resolution), the same at the prototype's quality (32 at 0.5) and the production phone method (closed form at 0.25).
+
+| Pose | Step 3 (prototype) room change | Desktop march: room change, air r vs step 3 | Phone method: room change, air r |
+|---|---|---|---|
+| Toward lamps (L0room_1) | 7.41 | 7.44, 0.996 | 7.33, 0.922 |
+| Detail 1:1 | 12.7 | 12.7, 0.996 | 12.0, 0.912 |
+| Corridor (L0corr_4) | 1.97 | 1.96, 0.990 | 1.97, 0.954 |
+| Doorway (door5) | 2.12 | 2.10, 0.976 | 2.84, 0.907 |
+| Office (OFcorr_1) | 2.42 | 2.40, 0.984 | 2.92, 0.964 |
+| Phone row (handheld asset) | 7.34 | 7.36, 0.995 | 7.25, 0.917 |
+
+Room change: mean of |X - TODAY| over RGB, 0-255. Air r: the air of the column (X - TODAY) against step 3's air, pixel by pixel. The desktop march differs from step 3 by 0.5/255 on average (99th percentile 2/255, more than 4/255 on at most 0.02 % of pixels): the same image within noise. The phone method has the same level in the lamp-facing room and is up to 1.4x brighter in the doorway and the Office; its glow spreads a little wider under the ceiling and is a little weaker right at the lens (its slow factors are taken at one point per quarter of the view segment). No light behind walls in either.
+
+### 11.4 Cost, tiers and the switches
+M3 Max, 3840 x 2160 with 4x MSAA, 15 timed renders after 3 warm-ups, the delta scaled to 2560 x 1440 by pixel count (an upper estimate), the lamp-facing hall (the worst case, 81 lamps): desktop march +4.0 ms (min-based +5.1), phone method +1.0 ms (+1.9), the prototype's step 3 +16.0 ms in the same run (the desktop march costs a quarter of it, as B_FAST did in session 5). Phones and iPads need a device build for real numbers (the combined test, or a development build).
+Switches, the shape of the map's wall-row switches, for 设置菜单与画质预设: `FrontRoomsAir.AirForQuality` (-1 the game's choice, 0 off, 1 analytic, 2 march), `MarchStepsForQuality`, `ResolutionForQuality`, `MotesForQuality`, `DustForQuality`, `GlintForQuality`, `KeepFogForQuality`; tools win through the `...ForTools` twins.
+**Tiers decided by Red (2026-12-05 00:1x, this chat, plain turn):** "全部用B，但是iPhone和网页默认a，但是也保留可以开启B的借口（相当于所有移动端都是可以调整到最高规格的，只不过游戏默认以特定画质预设运行如果不额外设置的话）". So B (the march) is the full spec on every platform; the game's default is the march on desktop and the analytic form (A) on iPhone, iPad and WebGL, and a preset or the player's settings can raise any platform to the march. The shader is WebGL2-capable (target 3.5; 32 lamps on GLES3); WebGL players also need the map's wall rows on there (`FrontRoomsMapWorld.WallRowsForQuality = 1`, a preset's say, main-thread rows within a 1.5 ms budget), which goes to 设置菜单与画质预设 with this decision.
+
+### 11.5 Option 1 and option 2 (Red, 2026-12-05 00:1x)
+Red, same turn: "然后我希望雾保持正常，加上飘尘和反光。也就是类似于D的那种感觉". Asked which of two readings he meant, he answered "都做，然后给我视频去对比". Both are built from the same code with the switches above and filmed side by side in the clone (`films3`, the map running, every column from the same game frames, the camera walking 3 m):
+- **Option 1:** the lit air of step 3 + today's exp2 fog kept (no longer held at density 0) + option D's dust shafts under the troffers + glinting motes. Lamp-facing hall: room change 8.9 against TODAY (step 3 as built: 7.4).
+- **Option 2:** the lit air off; today's fog + D's dust + glinting motes. Room change 2.3.
+Films: `images/air_options_room.mp4`, `images/air_options_corridor.mp4` (2 x 2: TODAY, step 3 as built, option 1, option 2) and their 1:1 crops `images/air_options_room_detail.mp4`, `images/air_options_corridor_detail.mp4`; step 3 as built against the approved prototype in motion: `images/air_production_walk.mp4`. D's dust reopens 光影水反's LW6 rule "no shafts under lit troffers" (11-06) by Red's newer words.
+**Red picked option 1 (2026-12-05 00:2x, this chat, plain turn): "方案1".** The switches' defaults are option 1 (haze per the tiers, fog kept, dust and glints on), and the code landed in main at 00:30 (LANDINGS: shader e0374870, FrontRoomsAir.cs 8b2cdfb8, .Lamps 4f428dab, .Pass fbb68cb0, .Dust 60541fe5, with their metas and the folder meta). Briefs the same hour: 设置菜单与画质预设 (the tiers on its presets, WebGL rows), 游戏视觉 (the phone pass at AfterRenderingTransparents + 1; its dust shafts used), 技术美术 (the warm-up).
+
+### 11.6 Checks and contracts
+- Flash check (`Tools/lookdev/flash_check.py`, the screen rule): a lamp in view forced Failing, 6 s at 30 fps, TODAY and the air rendered from the same game frames: both PASS, 0 flashes in the worst second; the share of the frame changing together is 3.9 % today and 3.7 % with air (an event needs 25 %).
+- Walk: TODAY, step 3 and both production methods walked 2.4 m through the lamp-facing hall with the map running (`air_production_walk.mp4`).
+- Contract asked of 游戏视觉: the phone pass at `AfterRenderingTransparents + 1` (the same slot), so the air's order before the phone no longer rests on the hooks' subscription order.
+- 技术美术 (title preload): the four passes of `Hidden/FrontRooms/Air` join the warm-up, so the first frame with air does not compile pipelines mid-play.
+- Combined test: a held key with air (it is in the camera depth, so it should take almost no air), the raised phone (no air on the handset), the first map frame (air from the first frame the rows are on), device timings on iPhone and iPad.

@@ -592,7 +592,6 @@ TOGGLE	切换	phone settings (research/interaction/settings/IA.md section 8); AI
 STAYS UP	保持举起	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 IF HELD	按住时	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 TOGGLE: {0} raises the phone, {0} again lowers it. HOLD: it stays up only while you hold {0}.	“切换”：按 {0} 举起手机，再按 {0} 放下。“按住”：只在按住 {0} 时举着。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
-TOGGLE: tap the phone button to raise it, tap again to lower it. HOLD: it is up only while you hold the button.	“切换”：点一下手机按钮举起，再点一下放下。“按住”：只在按住按钮时举着。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 PHONE MAP ARROW	手机地图箭头	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	在手机地图上你所在的房间里加一个箭头，显示你面朝的方向。这是辅助选项，默认关闭。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 YOUR FACING	你的朝向	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
@@ -608,3 +607,12 @@ HOLD RIGHT CLICK  ·  POINTER	按住 右键  ·  指针	phone key hints (N30): h
 PHONE HINTS	手机提示	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 Words beside the raised phone that name its keys, when you play with a keyboard or a pad. ON shows them again.	使用键盘或手柄时，在举起的手机一侧标出其按键的文字。打开后会重新显示。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 KEYS BESIDE THE PHONE	手机一侧显示按键	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+VOLUMETRIC LIGHT	体积光	settings row VOLUMETRIC LIGHT (research/interaction/settings/IA.md section 3; Lighting's air, Red 2026-12-05 00:06); AI draft 2026-12-05, for 叙事设计
+Haze and dust in the lamp light. HIGH traces the haze drifting through the room; LOW draws a cheaper, still haze.	灯光里的薄雾和浮尘。高：追踪在房间里飘动的薄雾；低：开销更小，薄雾静止。	settings row VOLUMETRIC LIGHT (research/interaction/settings/IA.md section 3; Lighting's air, Red 2026-12-05 00:06); AI draft 2026-12-05, for 叙事设计
+DRIFTING	飘动	settings row VOLUMETRIC LIGHT (research/interaction/settings/IA.md section 3; Lighting's air, Red 2026-12-05 00:06); AI draft 2026-12-05, for 叙事设计
+TOGGLE: swipe in from the right edge to bring the phone, push it right to put it aside. HOLD: it stays up only while your thumb holds it in.	“切换”：从右边缘向内滑动拿出手机，向右推开收起。“按住”：只在拇指按住时举着。	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
+SWIPE	滑动	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
+Swipe in from the right edge to bring the phone. Push it to the right to put it aside.	从右边缘向内滑动，拿出手机。把它向右推开，就能收起。	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
+Words beside the raised phone that name its keys, when you play with a keyboard or a pad. On touch, the marks that show where the phone comes back and how to put it away. ON shows them again.	使用键盘或手柄时，在举起的手机一侧标出其按键的文字。触屏上，则是标出手机从哪里拿回、怎样收起的记号。打开后会重新显示。	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
+PHONE BY TAP	点按拿手机	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
+A tap on the groove at the right edge brings the phone; a tap on its plastic puts it away.	点按右边缘的细槽拿出手机；点按手机的塑料边框收起。	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计

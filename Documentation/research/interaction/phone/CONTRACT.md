@@ -45,9 +45,9 @@ Red, 2026-12-03, in 系统设计's chat: "目前这些决定，我认为你应�
 |---|---|
 | `bool Exists`, `bool Active` | This build has the phone. A run has it now. |
 | `FrontRoomsPhone.Pose Current` | `Away` (lowered), `Raising` (0.35 s), `Up`, `Docked` |
-| `bool Raised` | `Raising` or `Up`: hands on the phone (slow walk, no run, no USE in the world) |
-| `bool LocksWorld` | `Raised` or `ReaderOpen`. While it is true and the run is `Live`, `FrontRoomsInput.ReadFrame()` gives the world the slow walk only: no USE, run or close-up; the look stays. A pause or a close-up entered with the phone up keeps its whole input (its USE and BACK exits); the reader's hold is not a close-up, so the lock stays while reading. |
-| `float Lift` | 0..1, the eased pose the layer stands at; 游戏视觉's body uses it as it is. It rises over 0.35 s and falls to 0 in 0.15 s (the player is free at once). The layer stands (1 − `Lift`) × its travel low. It is 0 after the run ends. It is set once a frame, early (the phone host's Update, order −480), so an Update at the default order reads this frame's value. |
+| `bool Raised` | `Raising` or `Up`: hands on the phone (slow walk, no USE in the world). RUN puts it away (A79, §6). |
+| `bool LocksWorld` | `Raised` or `ReaderOpen`. While it is true and the run is `Live`, `FrontRoomsInput.ReadFrame()` gives the world the slow walk only: no USE, run or close-up; the look stays. A pause or a close-up entered with the phone up keeps its whole input (its USE and BACK exits); the reader's hold is not a close-up, so the lock stays while reading. A RUN press never meets the lock: the host puts the phone away at the press first, so the run reaches the world in that frame (A79); only a run held into the raise, or refused while winded, is still swallowed. |
+| `float Lift` | 0..1, the eased pose the layer stands at; 游戏视觉's body uses it as it is. It rises over 0.35 s and falls to 0 in 0.15 s (the player is free at once). Once 游戏视觉's body has its static `FrontRoomsPhoneBody.ScreenLight` and frames the screen, it holds where it stands for `ScreenOffSeconds` (0.10 s) after `LowerStarted` while their screen goes dark, then falls (A79); a raise inside that hold rises from where the phone stands, not from 0. The layer stands (1 − `Lift`) × its travel low. It is 0 after the run ends. It is set once a frame, early (the phone host's Update, order −480), so an Update at the default order reads this frame's value. |
 | `bool Docked`, `bool HasCharger`, `bool Dead` | In the cradle; the charging set taken; the charge is 0 (screen dark, memory kept). |
 | `bool CanDock` | The charger is taken, the phone is lowered and not docked, and the run is live. Show an outlet's dock prompt only while this is true. |
 | `float Charge01`, `int Segments`, `float SecondsLeft` | 0..1; lit segments 0..8 (`ceil(Charge01 * 8)`); raised seconds left (`Charge01 * 240`). |
@@ -71,6 +71,7 @@ Static C# events on `FrontRoomsPhone`. Game code only posts audio events. A70's 
 | Event | When | Relay (A70, 关卡设计 posts) | Sound (声音设计) |
 |---|---|---|---|
 | `RaiseStarted` | A raise begins. | silent | raise rustle (cosmetic) |
+| `LowerStarted` | A lower begins: once at the press of every lower (the raise input in TOGGLE or HOLD, a pad, RUN per A79, the catch, run end), in the frame the rules switch, just before `Lowered`. 游戏视觉's body runs the screen's 0.10 s off curve on it (A79, 系统设计's ruling 12-04). | silent | none (the lower's sound stays on `Lowered`, the same frame) |
 | `Lowered` | The phone is lowered (also on the catch and at run end). | silent | lower (cosmetic) |
 | `SegmentLost(int left)` | A segment goes out while raised. | silent | none |
 | `LowWarning` | The charge enters the last segment (≤ 12.5 %), once per crossing. | **6 m, +1 Attention** | One beep. The backlight flickers once, 33 ms and two frames at the least (one steady dim with `WarningSteady`: STEADY WARNING, REDUCE FLASHING or REDUCE SCREEN EFFECTS). 游戏视觉's panel does it under their body, the view's placeholder elsewhere. |
@@ -301,7 +302,7 @@ The dock event is `DockedAt`, not `Docked` as this file first said. C# does not 
 | Start charge | 43.75 %: 105 s, 3.5 segments (A75, 关卡设计 12-03) |
 | Dock | 0→75 % in 18 s, then 75→100 % in 60 s |
 | Docked screen | the charging bar rises in 4 steps of 0.4 s |
-| Raise / lower | raise 0.35 s; lowering is instant |
+| Raise / lower | raise 0.35 s; lowering is instant in its rules, drawn as the screen dark over 0.10 s (`ScreenOffSeconds`, while 游戏视觉's body runs it) and then the 0.15 s drop (A79) |
 | Walk-away grab | 2.7 m (USE reach 2.4 m + .3) |
 | Phone events | wait 20 s |
 | Screen | 144 × 192 dots, 3 : 4 (288 × 384 half-dots on a CJK screen); map zoom 5, 8 or 12 dots a cell; the type single, or doubled past the fit (20_design D21) |
@@ -313,10 +314,10 @@ Drain happens only while raised, never while paused, in a close-up or with the r
 - **Raise and lower:**
   - **Tab** on a keyboard;
   - **RB** (and **View / Select**) on a pad;
-  - the **PHONE** button on touch: Ø56 pt with an 80 pt hit area, up and inward of USE (mirrored for left-handed play), shown only in a live run.
+  - the **PHONE** button on touch: Ø56 pt with an 80 pt hit area, up and inward of USE, shown only in a live run.
 - **Mode:** toggle by default, hold in settings. Fixed in the first build: it is not yet on the CONTROLS map, and rebinding comes with 平面视觉's key map.
 - **While raised:**
-  - the slow gait only, with no run (touch's RUN fades out);
+  - the slow gait only; RUN puts the phone away and runs, in one press (A79, Red 12-04 23:55 "方案3，不自动拿回"): the run key, a pad's run, the touch run line or RUN button, which stays on screen. The phone goes down as the raise input puts it down (the reader shuts with it; in HOLD it stays down while the input stays held, and the next press raises it) and stays down until the player raises it. A run held into the raise waits for its next press, and a winded RUN does nothing;
   - USE goes to the phone;
   - the look stays live.
 - **Desktop:**
@@ -325,7 +326,7 @@ Drain happens only while raised, never while paused, in a close-up or with the r
   - E opens or places;
   - E, S or a right click goes back from the reader; so does Esc while 关卡设计's reading pause holds the world;
   - holding the right mouse button gives a pointer on the phone: an arrow drawn in the dots, its tip on the dot under the mouse, kept off the strip (rows 14–191).
-- **The phone's own keys yield to the player's bindings.** 1 2 3, Q, [ ] and the pad's Y, X and d-pad left and right are free on the key map. A key the player binds to the walk, END RUN, USE or BACK stays that binding's, and the phone's action moves to the key the binding left (USE on X: X places, A cycles the stamps). The glass shows no key names (20_design D22). With a keyboard or a pad, up to three hints beside the raised phone name the current screen's keys, a moved one included, until each is used or has shown 60 s (信息设计's N30, 教程设计's 08:52; 20_design D25). None on touch.
+- **The phone's own keys yield to the player's bindings.** 1 2 3, Q, [ ] and the pad's Y, X and d-pad left and right are free on the key map. A key the player binds to the walk, END RUN, SPRINT (its press puts the phone away, A79), USE or BACK stays that binding's, and the phone's action moves to the key the binding left (USE on X: X places, A cycles the stamps). The glass shows no key names (20_design D22). With a keyboard or a pad, up to three hints beside the raised phone name the current screen's keys, a moved one included, until each is used or has shown 60 s (信息设计's N30, 教程设计's 08:52; 20_design D25). None on touch.
 - **Pad:** Y for the next screen, the d-pad, A to open or place, B for back (Start too in the reader while the host holds the world), X to stamp.
 - **Touch:**
   - touch the phone's glass: a finger that starts on the glass or within 8 pt of it belongs to the phone, and acts on the glass's nearest dot when it lands in the margin or slides off. On the glass itself (`FrontRoomsPhoneView.TouchesGlass`) the phone comes before the PHONE button and BACK (PHONE's hit circle reaches into the glass on an iPhone SE at 140 % CONTROLS SIZE); in the margin (`TouchesPhone`) those buttons come first. The 3D shell round the glass is not the phone's: a finger there walks, looks or presses the button under it;

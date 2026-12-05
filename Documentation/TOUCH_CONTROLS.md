@@ -238,7 +238,6 @@ Rebuilt 2026-10-24 by the settings line (设置菜单与画质预设) on Red's w
 | | STICK HINTS | switch | ON / OFF (X2): ON clears both taught flags, OFF sets both; the only row that can change by itself |
 | CONTROLS · LAYOUT | CONTROLS SIZE | slider | 100% (80 · 100 · 120 · 140) |
 | | CONTROLS OPACITY | slider | 34% (20 · 34 · 50 · 65); 34% draws the Figma state alphas exactly; a control that carries a word stays solid |
-| | LEFT-HANDED | switch | OFF / ON |
 | CONTROLS · HAPTICS (not on iPad) | GAMEPLAY | switch | ON / OFF (door, glass, lock-on, caught) |
 | | CONTROLS | switch | ON / OFF (the run click, USE, menus) |
 
@@ -298,7 +297,7 @@ Ownership (agreed with 声音设计, 2026-10-03): this touch layer owns the hapt
 |---|---|---|
 | Platform gate | `FrontRoomsHandheld.cs` | `Active`, point scale, safe area in pixels, iPad (tablet ×1.4 controls), Reduce Motion, haptics support; Editor preview and the playtest's forced profiles (iPhone 16 Pro, Android 20:9, iPad 11") |
 | Native (iOS) | `Assets/Plugins/iOS/FrontRoomsHandheldNative.mm` | `nativeScale`, Reduce Motion, iPad check, impact / selection haptics (UIKit only, plain `int` returns) |
-| Geometry | `FrontRoomsTouchLayout.cs` | §3 in points: stick (slow ring 36, ±2 hysteresis; run line 84; thumb reach 88), USE (Ø72 / hit Ø88), pause (32 / hit 44), zones, settings card; left-handed mirror |
+| Geometry | `FrontRoomsTouchLayout.cs` | §3 in points: stick (slow ring 36, ±2 hysteresis; run line 84; thumb reach 88), USE (Ø72 / hit Ø88), pause (32 / hit 44), zones, settings card |
 | Input | `FrontRoomsTouchControls.cs` | finger ownership by touch-down zone; floating / fixed stick; three gaits and the run line (§2.1: in at the line ahead ±70°, out inside the ring or on a pull-back or lift, refused while winded); RUN button mode; look (0.20° per pt × LOOK SPEED, gyro); USE tap / hold / locked; tap-the-door; pause; menus; settings rows and scroll; writes `FrontRoomsInput`'s virtual snapshot |
 | Picture and motion | `FrontRoomsTouchControlsView.cs`, `FrontRoomsTouchMotion.cs`, `FrontRoomsTouchSprites.cs` | the TK / TS masters drawn at device density, every transition in §10 |
 | Game side | `FrontRooms3DGame.Mobile.cs` | the host (rows, pause meta, caught stats), prompt → USE verb, END RUN / QUIT TO TITLE (`ReturnToTitle`, at once since 2026-10-30), Back, tap-the-door, haptic hooks on the map's and Relay's own events, `PlayerGait` and the walk noise (§2.1) |
