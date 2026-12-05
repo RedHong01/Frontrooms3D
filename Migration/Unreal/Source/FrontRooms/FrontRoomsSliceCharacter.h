@@ -2,9 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "../../../UnrealCore/FrontRoomsPlayerMovement.hpp"
 #include "FrontRoomsSliceCharacter.generated.h"
 
 class UCameraComponent;
+class UFrontRoomsPlayerRunMeter;
+class UFrontRoomsPlayerAudioComponent;
 
 /**
  * First playable movement slice for the migration.
@@ -37,10 +40,10 @@ public:
     TObjectPtr<UCameraComponent> FrontRoomsCamera;
 
     UFUNCTION(BlueprintCallable, Category = "FrontRooms|Movement")
-    void MoveForward(float Value);
+    virtual void MoveForward(float Value);
 
     UFUNCTION(BlueprintCallable, Category = "FrontRooms|Movement")
-    void MoveRight(float Value);
+    virtual void MoveRight(float Value);
 
     UFUNCTION(BlueprintCallable, Category = "FrontRooms|Movement")
     void StartSprint();
@@ -50,6 +53,15 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "FrontRooms|Movement")
     float GetCurrentMoveSpeed() const;
+
+    float GetPlayerStamina01() const { return AuthoredMovement.Stamina01(); }
+    bool IsPlayerWinded() const { return AuthoredMovement.Winded(); }
+    frontrooms::migration::PlayerGait GetPlayerGait() const;
+    int32 GetStaminaFilledSegments() const { return AuthoredMovement.Segments(); }
+    bool IsStaminaMeterVisible() const { return bUseAuthoredMovement && AuthoredMovement.MeterVisible(); }
+    FVector2D GetPlayerMoveIntent() const;
+    void SetTouchLocomotion(FVector2D Move, bool bSprintHeld);
+    UFrontRoomsPlayerAudioComponent* GetPlayerAudio() const { return PlayerAudio; }
 
     UFUNCTION(BlueprintCallable, Category = "FrontRooms|Run")
     void BeginRunPressed();
@@ -65,7 +77,30 @@ public:
 
 protected:
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+    void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+    void EnableAuthoredMovement();
+    bool IsSprintInputHeld() const;
+    void AdvanceAuthoredMovement(float DeltaSeconds, bool bPhoneSlow, bool bBlockMovement, bool bFreezeClock);
+    virtual float AdjustAuthoredMove(const frontrooms::migration::PlayerMoveFrame& Frame, float DeltaSeconds, bool bHeld);
 
 private:
+    UPROPERTY(Transient)
+    TObjectPtr<UFrontRoomsPlayerRunMeter> RunMeter;
+
+    UPROPERTY(VisibleAnywhere, Category = "FrontRooms|Audio")
+    TObjectPtr<UFrontRoomsPlayerAudioComponent> PlayerAudio;
+
+    frontrooms::migration::PlayerMovement AuthoredMovement;
+    FVector2D KeyMove = FVector2D::ZeroVector;
+    FVector2D StickMove = FVector2D::ZeroVector;
+    FVector2D TouchMove = FVector2D::ZeroVector;
+    bool bTouchSprintHeld = false;
+    bool bUseAuthoredMovement = false;
+    bool bSprintRequested = false;
+
+    void MoveStickForward(float Value);
+    void MoveStickRight(float Value);
+    void UpdateRunMeter(bool bVisible);
     void RefreshMoveSpeed();
 };

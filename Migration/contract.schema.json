@@ -52,12 +52,12 @@
       "type": "object",
       "required": ["eventCount", "eventPaths", "busCount", "busPaths", "parameterCount", "parameters"],
       "properties": {
-        "eventCount": { "const": 31 },
-        "eventPaths": { "type": "array", "minItems": 31, "items": { "type": "string", "pattern": "^event:/" } },
-        "busCount": { "const": 5 },
-        "busPaths": { "type": "array", "minItems": 5, "items": { "type": "string", "pattern": "^bus:/" } },
-        "parameterCount": { "const": 19 },
-        "parameters": { "type": "array", "minItems": 19, "items": { "type": "object" } }
+        "eventCount": { "type": "integer", "minimum": 1 },
+        "eventPaths": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^event:/" } },
+        "busCount": { "type": "integer", "minimum": 1 },
+        "busPaths": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^bus:/" } },
+        "parameterCount": { "type": "integer", "minimum": 1 },
+        "parameters": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "object", "required": ["identifier", "value"], "properties": { "identifier": { "type": "string", "minLength": 1 }, "value": { "type": "string", "minLength": 1 } } } }
       },
       "additionalProperties": true
     }

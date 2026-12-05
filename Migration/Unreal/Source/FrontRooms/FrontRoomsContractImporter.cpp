@@ -2,6 +2,7 @@
 
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
@@ -156,16 +157,65 @@ bool FFrontRoomsContractImporter::LoadContractFile(const FString& Filename, UFro
 
 bool FFrontRoomsContractImporter::ValidateKitManifestFile(const FString& Filename, FFrontRoomsContractImportReport& OutReport)
 {
+    OutReport = {};
     TSharedPtr<FJsonObject> Root;
     if (!ReadJson(Filename, Root, OutReport.Error)) return false;
-    Root->TryGetNumberField(TEXT("count"), OutReport.KitCount);
+
+    FString Schema;
+    if (!Root->TryGetStringField(TEXT("schema"), Schema) || Schema != TEXT("frontrooms.unreal.kit-manifest")
+        || !Root->HasTypedField<EJson::Number>(TEXT("schemaVersion")) || Root->GetNumberField(TEXT("schemaVersion")) != 1)
+    {
+        OutReport.Error = TEXT("Unsupported FrontRooms kit manifest schema");
+        return false;
+    }
+
+    const TArray<TSharedPtr<FJsonValue>>* Models = nullptr;
+    double DeclaredCount = 0.0;
+    if (!Root->HasTypedField<EJson::Number>(TEXT("count")) || !Root->TryGetNumberField(TEXT("count"), DeclaredCount)
+        || !Root->TryGetArrayField(TEXT("models"), Models) || Models == nullptr || Models->IsEmpty()
+        || DeclaredCount != Models->Num())
+    {
+        OutReport.Error = TEXT("Kit manifest count must match the nonempty models array");
+        return false;
+    }
+    OutReport.KitCount = Models->Num();
+
     const TArray<TSharedPtr<FJsonValue>>* Missing = nullptr;
-    if (Root->TryGetArrayField(TEXT("missingFbx"), Missing) && Missing != nullptr) OutReport.MissingKitMeshes = Missing->Num();
-    OutReport.ModuleCount = 0;
-    OutReport.bValid = Root->GetStringField(TEXT("schema")) == TEXT("frontrooms.unreal.kit-manifest")
-        && Root->GetIntegerField(TEXT("schemaVersion")) == 1
-        && OutReport.KitCount == 113
-        && OutReport.MissingKitMeshes == 0;
-    if (!OutReport.bValid && OutReport.Error.IsEmpty()) OutReport.Error = TEXT("Kit manifest gate failed");
-    return OutReport.bValid;
+    if (!Root->TryGetArrayField(TEXT("missingFbx"), Missing) || Missing == nullptr)
+    {
+        OutReport.Error = TEXT("Kit manifest has no missingFbx array");
+        return false;
+    }
+    OutReport.MissingKitMeshes = Missing->Num();
+    if (OutReport.MissingKitMeshes != 0)
+    {
+        OutReport.Error = FString::Printf(TEXT("Kit manifest reports %d missing FBX meshes"), OutReport.MissingKitMeshes);
+        return false;
+    }
+
+    TSet<FString> Sources;
+    for (const TSharedPtr<FJsonValue>& Value : *Models)
+    {
+        const TSharedPtr<FJsonObject>* Model = nullptr;
+        FString Name, Source, Mesh;
+        bool bMeshExists = false;
+        if (!Value.IsValid() || !Value->TryGetObject(Model) || Model == nullptr || !Model->IsValid()
+            || !(*Model)->TryGetStringField(TEXT("name"), Name) || Name.IsEmpty()
+            || !(*Model)->TryGetStringField(TEXT("source"), Source)
+            || !Source.StartsWith(TEXT("Assets/Resources/Props/Models/"), ESearchCase::CaseSensitive)
+            || Source.Contains(TEXT("/../")) || Source.Contains(TEXT("\\"))
+            || !Source.EndsWith(TEXT(".json"), ESearchCase::CaseSensitive)
+            || !(*Model)->TryGetStringField(TEXT("mesh"), Mesh)
+            || Mesh != FPaths::ChangeExtension(Source, TEXT("fbx"))
+            || !(*Model)->HasTypedField<EJson::Boolean>(TEXT("meshExists"))
+            || !(*Model)->TryGetBoolField(TEXT("meshExists"), bMeshExists) || !bMeshExists
+            || Sources.Contains(Source))
+        {
+            OutReport.Error = FString::Printf(TEXT("Invalid or duplicate kit record: %s"), *Source);
+            return false;
+        }
+        Sources.Add(Source);
+    }
+    OutReport.bValid = true;
+    return true;
 }

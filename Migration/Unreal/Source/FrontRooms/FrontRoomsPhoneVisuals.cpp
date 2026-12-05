@@ -1,0 +1,1177 @@
+#include "FrontRoomsPhoneVisuals.h"
+#include "FrontRoomsPhoneDockedPanel.h"
+#include "FrontRoomsPhoneHeldLcd.h"
+#include "FrontRoomsPhoneRegisteredLayer.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "../../../UnrealCore/FrontRoomsPhoneHand.hpp"
+#include "HAL/IConsoleManager.h"
+
+#include "Camera/CameraComponent.h"
+#include "Components/SplineMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/WidgetComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshSocket.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/App.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+    constexpr double DotHeight = 192.0;
+    constexpr double DotWidth = 144.0;
+    constexpr double GlassBottomShare = 0.026;
+    constexpr double HandsetHeightAboveScreen = 0.43036;
+    constexpr double AuthoredHandViewDistanceMetres = .28;
+    constexpr double AuthoredShellAboveGlass = .25893;
+
+    double ReadPhoneDotPixels(int32 Width, int32 Height)
+    {
+        return FMath::Max(1.0, FMath::Min3(Height * (2.0 / 1080.0), Height * 0.85 / DotHeight, Width * 0.92 / DotWidth));
+    }
+
+    FVector2D GlassDots(const FFrontRoomsPhoneTouchGeometry& Geometry, frontrooms::migration::phoneTouch::Point Point)
+    {
+        const auto& Glass = Geometry.Glass;
+        return FVector2D(FMath::Clamp((Point.x - Glass.left) / (Glass.right - Glass.left) * DotWidth, 0.0, DotWidth - .5),
+            FMath::Clamp((Glass.top - Point.y) / (Glass.top - Glass.bottom) * DotHeight, 0.0, DotHeight - .5));
+    }
+    constexpr double WireRadius = 0.18;
+
+    UStaticMesh* ImportedPhoneMesh(const TCHAR* Kit)
+    {
+        const FString ObjectName = FString::Printf(TEXT("%s_%s_LOD0"), Kit, Kit);
+        const FString Path = FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Props/%s/%s.%s"), Kit, *ObjectName, *ObjectName);
+        return ConstructorHelpers::FObjectFinderOptional<UStaticMesh>(*Path, LOAD_NoWarn).Get();
+    }
+
+    UMaterialInterface* ImportedPhoneSurface(const TCHAR* Name)
+    {
+        const FString Path = FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Materials/M_%s.M_%s"), Name, Name);
+        return ConstructorHelpers::FObjectFinderOptional<UMaterialInterface>(*Path, LOAD_NoWarn).Get();
+    }
+
+    void RemovePhonePart(UActorComponent* Part)
+    {
+        if (!Part) return;
+        if (AActor* Owner = Part->GetOwner()) Owner->RemoveInstanceComponent(Part);
+        Part->DestroyComponent();
+    }
+
+    void OverrideSlot(UStaticMeshComponent& Mesh, FName SlotName, UMaterialInterface* Surface)
+    {
+        const UStaticMesh* Asset = Mesh.GetStaticMesh();
+        if (!Asset) return;
+        const FName ImportedName(*FString::Printf(TEXT("M_%s"), *SlotName.ToString()));
+        const TArray<FStaticMaterial>& Slots = Asset->GetStaticMaterials();
+        for (int32 Index = 0; Index < Slots.Num(); ++Index)
+            if (Slots[Index].MaterialSlotName == SlotName ||
+                (Slots[Index].MaterialInterface && Slots[Index].MaterialInterface->GetFName() == ImportedName))
+                Mesh.SetMaterial(Index, Surface);
+    }
+
+    TAutoConsoleVariable<float> PhoneCameraMotion(TEXT("FrontRooms.Phone.CameraMotion"), 1.0f,
+        TEXT("Camera motion share for the held phone (0 to 1)."), ECVF_Default);
+
+    frontrooms::migration::phoneHand::Vector ToAuthoredAxes(FVector V)
+    {
+        return {static_cast<float>(V.Y), static_cast<float>(V.Z), static_cast<float>(V.X)};
+    }
+
+    FQuat ToUnrealHandTurn(frontrooms::migration::phoneHand::Vector Euler)
+    {
+        return FQuat(FVector::UpVector, FMath::DegreesToRadians(Euler.y)) *
+            FQuat(FVector::RightVector, FMath::DegreesToRadians(Euler.x)) *
+            FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Euler.z));
+    }
+
+    float WarningLevel(float Time, int32 Frames, bool bSteady)
+    {
+        if (!bSteady) return Time < 1.0f / 30.0f || Frames > 0 ? 0.35f : 1.0f;
+        if (Time < 0.3f) return FMath::Lerp(1.0f, 0.6f, FMath::SmoothStep(0.0f, 0.3f, Time));
+        if (Time < 0.9f) return 0.6f;
+        return FMath::Lerp(0.6f, 1.0f, FMath::SmoothStep(0.9f, 1.2f, Time));
+    }
+
+    int32 PhoneDate()
+    {
+        const FDateTime Today = FDateTime::Now();
+        return Today.GetMonth() * 100 + Today.GetDay();
+    }
+
+    void PresentLcd(UWidgetComponent* Screen, const FFrontRoomsPhoneLcdFrame& Frame,
+        const FFrontRoomsPhoneRecords* Records = nullptr)
+    {
+        if (!Screen) return;
+        if (auto* Widget = Cast<UFrontRoomsPhoneLcdWidget>(Screen->GetUserWidgetObject()))
+            if (Widget->Present(Frame, Records)) Screen->RequestRedraw();
+    }
+
+    FVector Catmull(FVector A, FVector B, FVector C, FVector D, double T)
+    {
+        const double T2 = T * T;
+        return 0.5 * (2.0 * B + (-A + C) * T + (2.0 * A - 5.0 * B + 4.0 * C - D) * T2 +
+            (-A + 3.0 * B - 3.0 * C + D) * (T2 * T));
+    }
+
+    FVector CatmullCentripetal(FVector A, FVector B, FVector C, FVector D, double T)
+    {
+        const auto Knot = [](double Start, FVector From, FVector To)
+        {
+            return Start + FMath::Max(FMath::Sqrt(FVector::Distance(From, To)), 0.01);
+        };
+        const double T1 = Knot(0.0, A, B);
+        const double T2 = Knot(T1, B, C);
+        const double T3 = Knot(T2, C, D);
+        const double Sample = FMath::Lerp(T1, T2, T);
+        const auto At = [Sample](FVector From, FVector To, double Start, double End)
+        {
+            return FMath::Lerp(From, To, (Sample - Start) / (End - Start));
+        };
+        const FVector L = At(A, B, 0.0, T1);
+        const FVector M = At(B, C, T1, T2);
+        const FVector R = At(C, D, T2, T3);
+        return At(At(L, M, 0.0, T2), At(M, R, T1, T3), T1, T2);
+    }
+
+    TArray<FVector> LeadRoute(FVector Start, FVector End, FVector Exit, FVector Forward, FVector Right, double FloorZ)
+    {
+        // FrontRoomsPhoneCharger.BuildLead, centimetres. The floor never cuts through the lead.
+        const double Floor = FloorZ + WireRadius;
+        FVector Behind = End - Forward * 6.0;
+        Behind.Z = Floor;
+        TArray<FVector> Control;
+        Control.Add(Start);
+        const bool bUpright = Exit.Z < -0.7;
+        if (bUpright)
+        {
+            const FVector WallFoot = FVector(Start.X, Start.Y, Floor) + Forward * 3.5;
+            Control.Add(Start - FVector::UpVector * 5.0 + Forward * 0.4);
+            Control.Add(FMath::Lerp(Start, WallFoot, 0.55) + Forward * 1.2);
+            Control.Add(WallFoot + FVector::UpVector * 1.2);
+            Control.Add(WallFoot + Forward * 3.0 + Right * 2.0);
+            Control.Add(FMath::Lerp(WallFoot, Behind, 0.5) + Forward * 2.0);
+        }
+        else
+        {
+            const bool bUp = Exit.Z > 0.3;
+            const FVector Relief = Start + Exit * 1.5;
+            const FVector Down = -FVector::UpVector;
+            const FVector Bend = FVector::VectorPlaneProject(bUp ? Forward : Down, Exit)
+                .GetSafeNormal(UE_SMALL_NUMBER, FVector::VectorPlaneProject(Right, Exit).GetSafeNormal());
+            const double Turn = bUp ? UE_DOUBLE_PI : FMath::Acos(FMath::Clamp(FVector::DotProduct(Exit, Down), -1.0, 1.0));
+            const int32 Steps = FMath::Max(2, FMath::CeilToInt(Turn / FMath::DegreesToRadians(30.0)));
+            const FVector Centre = Relief + Bend * 1.8;
+            Control.Add(Relief);
+            for (int32 Step = 1; Step <= Steps; ++Step)
+            {
+                const double Angle = Turn * Step / Steps;
+                Control.Add(Centre - Bend * (1.8 * FMath::Cos(Angle)) + Exit * (1.8 * FMath::Sin(Angle)));
+            }
+            const FVector BendEnd = Control.Last();
+            const FVector Foot = FVector(BendEnd.X, BendEnd.Y, Floor) + Forward;
+            const FVector Drop = BendEnd + Down * 3.0;
+            if (Drop.Z > Foot.Z + 5.0)
+            {
+                Control.Add(Drop);
+                Control.Add(FMath::Lerp(Drop, Foot, 0.5) + Forward * 0.4);
+            }
+            const double Lift = FMath::Min(1.2, (BendEnd.Z - Floor) * 0.5);
+            if (Lift > 0.2) Control.Add(Foot + FVector::UpVector * Lift);
+            Control.Add(Foot + Forward * 3.0 + Right * 2.0);
+            Control.Add(FMath::Lerp(Foot, Behind, 0.5) + Forward * 2.0);
+        }
+        Control.Add(Behind);
+        Control.Add(End);
+
+        TArray<FVector> Path;
+        for (int32 Index = 0; Index + 1 < Control.Num(); ++Index)
+        {
+            const FVector B = Control[Index];
+            const FVector C = Control[Index + 1];
+            const FVector A = Index > 0 ? Control[Index - 1] : (bUpright ? B : B * 2.0 - C);
+            const FVector D = Control.IsValidIndex(Index + 2) ? Control[Index + 2] : (bUpright ? C : C * 2.0 - B);
+            for (int32 Sample = 0; Sample < 6; ++Sample)
+            {
+                const double T = Sample / 6.0;
+                FVector Point = bUpright ? Catmull(A, B, C, D, T) : CatmullCentripetal(A, B, C, D, T);
+                if (!Path.IsEmpty()) Point.Z = FMath::Max(Point.Z, Floor);
+                Path.Add(Point);
+            }
+        }
+        Path.Add(End);
+        return Path;
+    }
+}
+
+struct FFrontRoomsPhoneHandMotion
+{
+    frontrooms::migration::phoneHand::Sway Sway;
+    frontrooms::migration::phoneHand::Backlight Light;
+    FrontRoomsPhoneHeldLcd::FState Optics;
+    FrontRoomsPhoneRegisteredLayer::FState RegisteredLayer;
+    uint64 LastFrame = MAX_uint64;
+    float RegisteredWeight = 1.f;
+};
+
+UFrontRoomsPhoneVisualsComponent::UFrontRoomsPhoneVisualsComponent()
+{
+    PrimaryComponentTick.bCanEverTick = false;
+    static UStaticMesh* const AuthoredHandset = ImportedPhoneMesh(TEXT("Kit_Phone_Handset"));
+    static UStaticMesh* const AuthoredCradle = ImportedPhoneMesh(TEXT("Kit_PhoneCradle"));
+    static UStaticMesh* const AuthoredTransformer = ImportedPhoneMesh(TEXT("Kit_PhoneTransformer"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    static UMaterialInterface* const AuthoredLead = ImportedPhoneSurface(TEXT("Prop_PlasticBlack"));
+    static UMaterialInterface* const AuthoredRed = ImportedPhoneSurface(TEXT("Prop_LEDRed"));
+    static UMaterialInterface* const AuthoredGreen = ImportedPhoneSurface(TEXT("Prop_LEDGreen"));
+    HandsetMesh = AuthoredHandset;
+    CradleMesh = AuthoredCradle;
+    TransformerMesh = AuthoredTransformer;
+    LeadCrossSection = Cylinder.Object;
+    LeadMaterial = AuthoredLead;
+    RedLamp = AuthoredRed;
+    GreenLamp = AuthoredGreen;
+}
+
+bool UFrontRoomsPhoneVisualsComponent::HasAuthoredAssets() const
+{
+    return HandsetMesh && HandsetMesh->FindSocket(TEXT("lcd")) && HandsetMesh->FindSocket(TEXT("lcd_active_tr")) &&
+        CradleMesh && CradleMesh->FindSocket(TEXT("seat")) && CradleMesh->FindSocket(TEXT("seat_up")) &&
+        CradleMesh->FindSocket(TEXT("seat_front")) && CradleMesh->FindSocket(TEXT("cord_in")) &&
+        TransformerMesh && TransformerMesh->FindSocket(TEXT("cord_out")) && LeadMaterial && RedLamp && GreenLamp;
+}
+
+bool UFrontRoomsPhoneVisualsComponent::IsShowingHeld() const
+{
+    return HeldBody && HeldBody->IsVisible();
+}
+
+bool UFrontRoomsPhoneVisualsComponent::IsShowingDock() const
+{
+    return DockBody && DockCradle && DockTransformer;
+}
+
+UStaticMeshComponent* UFrontRoomsPhoneVisualsComponent::MakeMesh(UStaticMesh* Mesh, USceneComponent* Parent, bool bFirstPerson) const
+{
+    AActor* Owner = GetOwner();
+    if (!Owner || !Mesh) return nullptr;
+    auto* Part = NewObject<UStaticMeshComponent>(Owner, NAME_None, RF_Transient);
+    Part->SetStaticMesh(Mesh);
+    Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Part->SetCanEverAffectNavigation(false);
+    Part->SetMobility(EComponentMobility::Movable);
+    Part->SetCastShadow(!bFirstPerson);
+    if (Parent) Part->SetupAttachment(Parent);
+    if (bFirstPerson)
+    {
+        Part->SetOnlyOwnerSee(true);
+        Part->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+    }
+    Owner->AddInstanceComponent(Part);
+    Part->RegisterComponent();
+    return Part;
+}
+
+UWidgetComponent* UFrontRoomsPhoneVisualsComponent::MakeScreen(UStaticMeshComponent* Body, APlayerController* Player, bool bFirstPerson) const
+{
+    if (!Body || !Player || !FApp::CanEverRender()) return nullptr;
+    const UStaticMesh* Asset = Body->GetStaticMesh();
+    const UStaticMeshSocket* Centre = Asset ? Asset->FindSocket(TEXT("lcd")) : nullptr;
+    const UStaticMeshSocket* Active = Asset ? Asset->FindSocket(TEXT("lcd_active_tr")) : nullptr;
+    if (!Centre || !Active) return nullptr;
+    const UStaticMeshSocket* Window = Asset->FindSocket(TEXT("lcd_window_tr"));
+    FTransform Panel;
+    FVector Face = Centre->RelativeLocation;
+    // The source LCD lies in a recess. The widget covers only its active rectangle
+    // and comes just past the imported glass, independently of that asset's blend mode.
+    Face.X = FMath::Max(Face.X + 0.01, Window ? Window->RelativeLocation.X + 0.01 : Face.X);
+    Panel.SetLocation(Face);
+    Panel.SetScale3D(FVector(1.0, 2.0 * FMath::Abs(Active->RelativeLocation.Y - Face.Y) / DotWidth,
+        2.0 * FMath::Abs(Active->RelativeLocation.Z - Face.Z) / DotHeight));
+
+    AActor* Owner = GetOwner();
+    auto* Screen = NewObject<UWidgetComponent>(Owner, NAME_None, RF_Transient);
+    Screen->SetupAttachment(Body);
+    Screen->SetRelativeTransform(Panel);
+    Screen->SetWidgetSpace(EWidgetSpace::World);
+    Screen->SetDrawSize(FVector2D(DotWidth, DotHeight));
+    Screen->SetPivot(FVector2D(0.5, 0.5));
+    Screen->SetBlendMode(EWidgetBlendMode::Opaque);
+    Screen->SetTwoSided(false);
+    Screen->SetManuallyRedraw(true);
+    Screen->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Screen->SetCanEverAffectNavigation(false);
+    Screen->SetCastShadow(false);
+    Screen->SetOwnerPlayer(Player->GetLocalPlayer());
+    if (bFirstPerson)
+    {
+        Screen->SetOnlyOwnerSee(true);
+        Screen->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+    }
+    Owner->AddInstanceComponent(Screen);
+    Screen->RegisterComponent();
+    Screen->SetWidget(CreateWidget<UFrontRoomsPhoneLcdWidget>(Player, UFrontRoomsPhoneLcdWidget::StaticClass()));
+    return Screen;
+}
+
+void UFrontRoomsPhoneVisualsComponent::SetPage(EFrontRoomsPhonePage Page)
+{
+    if (!IsReaderOpen() && Page != CurrentPage)
+    {
+        CurrentPage = Page;
+        if (Page != EFrontRoomsPhonePage::Map) ArmedStamp = INDEX_NONE;
+        ReaderRefusedUntil = 0.0;
+        if (auto* Phone = SourcePhone.Get()) Phone->OnScreenChanged.Broadcast();
+    }
+}
+
+int32 UFrontRoomsPhoneVisualsComponent::FRoomLook::Step(bool bDark, bool bSeen, bool bCrossfade, float Delta)
+{
+    SinceSwap += Delta;
+    const float Desired = bDark ? 1.0f : 0.0f;
+    if (!bSeen)
+    {
+        Mix = Desired;
+        Target = Desired;
+    }
+    else if (Target != Desired && SinceSwap >= 1.0f)
+    {
+        Target = Desired;
+        SinceSwap = 0.0f;
+    }
+    Mix = bCrossfade ? FMath::FInterpConstantTo(Mix, Target, Delta, 1.0f / 0.4f) : Target;
+    return FMath::RoundToInt(255.0f * Mix);
+}
+
+bool UFrontRoomsPhoneVisualsComponent::CanUseRecords() const
+{
+    const UFrontRoomsPlayerPhoneComponent* Phone = SourcePhone.Get();
+    return Phone && Phone->IsActive() && Phone->IsRaised() && !Phone->IsDead() && !Phone->IsDocked();
+}
+
+bool UFrontRoomsPhoneVisualsComponent::HandleRecordUse(bool bMayOpenReader)
+{
+    if (!CanUseRecords()) return false;
+    if (HandleRecordBack()) return true;
+    if (CurrentPage == EFrontRoomsPhonePage::Map)
+    {
+        if (ArmedStamp == INDEX_NONE) return false;
+        UFrontRoomsPlayerPhoneComponent& Phone = *SourcePhone.Get();
+        const FFrontRoomsPhoneFloorRecord* Floor = Phone.GetRecords().Floor(MapFloor());
+        if (MapFloor() == LiveFloor && Floor && Floor->CurrentRoom.IsSet())
+            Phone.ToggleMapStamp(LiveFloor, *Floor->CurrentRoom, static_cast<EFrontRoomsPhoneMapStamp>(ArmedStamp));
+        ArmedStamp = INDEX_NONE;
+        return true;
+    }
+    const bool bNotes = CurrentPage == EFrontRoomsPhonePage::Notes;
+    UFrontRoomsPlayerPhoneComponent& Phone = *SourcePhone.Get();
+    const TArray<const FFrontRoomsPhoneDocument*> Items = Phone.GetRecords().List(bNotes);
+    if (Items.IsEmpty()) return false;
+    const int32 Selected = bNotes ? SelectedNotes : SelectedDocuments;
+    const FFrontRoomsPhoneDocument& Document = *Items[FMath::Clamp(Selected, 0, Items.Num() - 1)];
+    if (Document.bPlan)
+    {
+        Phone.OpenDocument(Document.Id);
+        ShowMapFloor(Document.Floor);
+        return true;
+    }
+    if (!bMayOpenReader)
+    {
+        ReaderRefusedUntil = FPlatformTime::Seconds() + 1.5;
+        return true;
+    }
+
+    ReaderId = Document.Id;
+    ReaderLine = 0;
+    ReaderRefusedUntil = 0.0;
+    Phone.OpenDocument(ReaderId);
+    Phone.OnReaderChanged.Broadcast(true);
+    return true;
+}
+
+bool UFrontRoomsPhoneVisualsComponent::HandleRecordBack()
+{
+    if (!IsReaderOpen()) return false;
+    ReaderId.Reset();
+    ReaderLine = 0;
+    if (auto* Phone = SourcePhone.Get()) Phone->OnReaderChanged.Broadcast(false);
+    return true;
+}
+
+bool UFrontRoomsPhoneVisualsComponent::MoveReader(int32 Direction, bool bPage)
+{
+    const UFrontRoomsPlayerPhoneComponent& Phone = *SourcePhone.Get();
+    if (const auto* Document = Phone.GetRecords().FindDocument(ReaderId))
+    {
+        int32 VisibleLines = 0;
+        const bool bWarning = Phone.IsLowBatteryShown() || Phone.GetCharge01() * Phone.FullSeconds <= 5.0f;
+        const int32 LastLine = UFrontRoomsPhoneLcdWidget::ReaderLastLine(*Document, bWarning, &VisibleLines);
+        const int32 Delta = Direction * (bPage ? FMath::Max(1, VisibleLines - 1) : 3);
+        ReaderLine = FMath::Clamp(ReaderLine + Delta, 0, LastLine);
+    }
+    return true;
+}
+
+bool UFrontRoomsPhoneVisualsComponent::HandleRecordStep(int32 Direction)
+{
+    if (!CanUseRecords() || Direction == 0) return false;
+    Direction = FMath::Clamp(Direction, -1, 1);
+    if (IsReaderOpen()) return MoveReader(Direction, false);
+    if (CurrentPage == EFrontRoomsPhonePage::Map)
+    {
+        MapZoom = FMath::Clamp(MapZoom + Direction, 0, 2);
+        return true;
+    }
+
+    const bool bNotes = CurrentPage == EFrontRoomsPhonePage::Notes;
+    int32& Selected = bNotes ? SelectedNotes : SelectedDocuments;
+    const int32 Count = SourcePhone->GetRecords().List(bNotes).Num();
+    Selected = FMath::Clamp(Selected + Direction, 0, FMath::Max(Count - 1, 0));
+    ReaderRefusedUntil = 0.0;
+    return true;
+}
+
+bool UFrontRoomsPhoneVisualsComponent::TickRecordPad(bool bUp, bool bDown, double Now)
+{
+    constexpr float ReadableLift = .72f;
+    const int32 Direction = bUp ? 1 : bDown ? -1 : 0;
+    if (!Direction || !CanUseRecords() || !SourcePhone->ShouldSlowWorldInput()
+        || SourcePhone->GetRaiseProgress() < ReadableLift)
+    {
+        PadDirection = 0;
+        return false;
+    }
+
+    const bool bFirstStep = Direction != PadDirection;
+    if (!bFirstStep && Now < PadRepeatAt) return false;
+    PadDirection = Direction;
+    PadRepeatAt = Now + (bFirstStep ? .35 : .12);
+    // Up zooms in on the map and goes toward the first item or line on other pages.
+    return HandleRecordStep(CurrentPage == EFrontRoomsPhonePage::Map && !IsReaderOpen() ? Direction : -Direction);
+}
+
+bool UFrontRoomsPhoneVisualsComponent::HandleRecordPageStep(int32 Direction)
+{
+    if (!CanUseRecords() || Direction == 0) return false;
+    if (IsReaderOpen()) return MoveReader(FMath::Clamp(Direction, -1, 1), true);
+    return HandleRecordFloorStep(Direction);
+}
+
+bool UFrontRoomsPhoneVisualsComponent::HandleRecordFloorStep(int32 Direction)
+{
+    if (!CanUseRecords() || IsReaderOpen() || CurrentPage != EFrontRoomsPhonePage::Map || Direction == 0) return false;
+    const int32 Floor = ViewedFloor > 0 ? ViewedFloor : LiveFloor;
+    const int32 NextFloor = SourcePhone->GetRecords().StepFloor(Floor, Direction, LiveFloor);
+    if (NextFloor != Floor) ShowMapFloor(NextFloor);
+    return true;
+}
+
+bool UFrontRoomsPhoneVisualsComponent::HandleRecordWheel(int32 Notches)
+{
+    if (!CanUseRecords() || Notches == 0) return false;
+    if (IsReaderOpen()) return MoveReader(FMath::Clamp(-Notches, -2, 2), false);
+    return HandleRecordStep(CurrentPage == EFrontRoomsPhonePage::Map ? Notches : -Notches);
+}
+
+bool UFrontRoomsPhoneVisualsComponent::HandleMapStampCycle()
+{
+    if (!CanUseRecords() || IsReaderOpen() || CurrentPage != EFrontRoomsPhonePage::Map) return false;
+    ArmedStamp = ArmedStamp >= static_cast<int32>(EFrontRoomsPhoneMapStamp::Question) ? INDEX_NONE : ArmedStamp + 1;
+    return true;
+}
+
+bool UFrontRoomsPhoneVisualsComponent::HandleMapStampCancel()
+{
+    if (ArmedStamp == INDEX_NONE) return false;
+    ArmedStamp = INDEX_NONE;
+    return true;
+}
+
+bool UFrontRoomsPhoneVisualsComponent::CyclePage()
+{
+    if (!CanUseRecords() || IsReaderOpen()) return false;
+    SetPage(static_cast<EFrontRoomsPhonePage>((static_cast<int32>(CurrentPage) + 1) % 3));
+    return true;
+}
+
+void UFrontRoomsPhoneVisualsComponent::FollowCurrentMap()
+{
+    MapPan.Reset();
+}
+
+void UFrontRoomsPhoneVisualsComponent::ShowMapFloor(int32 Floor)
+{
+    HandleRecordBack();
+    ViewedFloor = Floor == LiveFloor ? 0 : Floor;
+    FollowCurrentMap();
+    ArmedStamp = INDEX_NONE;
+    SetPage(EFrontRoomsPhonePage::Map);
+}
+
+bool UFrontRoomsPhoneVisualsComponent::HasPhoneWarning() const
+{
+    const UFrontRoomsPlayerPhoneComponent* Phone = SourcePhone.Get();
+    return Phone && (Phone->IsLowBatteryShown() || Phone->GetCharge01() * Phone->FullSeconds <= 5.0f);
+}
+
+TOptional<FFrontRoomsPhoneMapLayout> UFrontRoomsPhoneVisualsComponent::MapLayout() const
+{
+    const UFrontRoomsPlayerPhoneComponent* Phone = SourcePhone.Get();
+    const FFrontRoomsPhoneFloorRecord* Floor = Phone ? Phone->GetRecords().Floor(MapFloor()) : nullptr;
+    if (!Floor || Floor->Cells.IsEmpty()) return {};
+    const int32 Top = HasPhoneWarning() ? 42 : 28;
+    return FFrontRoomsPhoneMapLayout::Make(*Floor, Top, MapZoom, MapFloor() == LiveFloor, MapPan);
+}
+
+bool UFrontRoomsPhoneVisualsComponent::BeginPhonePointer()
+{
+    if (!CanUseRecords()) return false;
+    if (bPointerActive && !bScreenTouch) return true;
+    CancelPhoneScreenTouch();
+    Pointer = FVector2D(72.0, 86.4);
+    PointerAt = FPlatformTime::Seconds();
+    PointerTravel = 0.0;
+    bPointerActive = true;
+    return true;
+}
+
+void UFrontRoomsPhoneVisualsComponent::ClearPhonePointer()
+{
+    bScreenTouch = false;
+    bPointerActive = false;
+    bPointerDragging = false;
+    PointerPressed = {};
+}
+
+bool UFrontRoomsPhoneVisualsComponent::EndPhonePointer()
+{
+    if (!bPointerActive) return false;
+    const bool bQuick = PointerTravel < 6.0 && FPlatformTime::Seconds() - PointerAt < 0.25;
+    ClearPhonePointer();
+    if (bQuick && !HandleRecordBack()) HandleMapStampCancel();
+    return true;
+}
+
+bool UFrontRoomsPhoneVisualsComponent::MovePhonePointer(FVector2D MouseDelta)
+{
+    if (!bPointerActive) return false;
+    MouseDelta *= PointerSpeed;
+    PointerTravel += MouseDelta.Size();
+    MovePhonePointerTo(FVector2D(FMath::Clamp(Pointer.X + MouseDelta.X / DotPixels, 0.0, 143.0),
+        FMath::Clamp(Pointer.Y - MouseDelta.Y / DotPixels, 14.0, 191.0)));
+    return true;
+}
+
+void UFrontRoomsPhoneVisualsComponent::MovePhonePointerTo(FVector2D Position)
+{
+    const FVector2D Previous = Pointer;
+    Pointer = Position;
+    if (PointerPressed.Target == EPointerTarget::None) return;
+
+    const double Slop = FMath::Max(8.0, 0.55 * 9.0 * DotPixels);
+    if (!bPointerDragging && FVector2D::Distance(Pointer, PointerStart) * DotPixels > Slop) bPointerDragging = true;
+    if (!bPointerDragging) return;
+    if (PointerPressed.Target == EPointerTarget::Map)
+    {
+        if (const auto Layout = MapLayout(); Layout.IsSet())
+        {
+            const FVector2D Delta = Pointer - Previous;
+            MapPan = Layout->Centre + FVector2D(-Delta.X, Delta.Y) / Layout->CellDots;
+        }
+    }
+    else if (PointerPressed.Target == EPointerTarget::Reader)
+    {
+        const auto* Document = SourcePhone->GetRecords().FindDocument(ReaderId);
+        if (Document)
+        {
+            const int32 Last = UFrontRoomsPhoneLcdWidget::ReaderLastLine(*Document, HasPhoneWarning());
+            ReaderLine = FMath::Clamp(PointerStartLine - FMath::RoundToInt((Pointer.Y - PointerStart.Y) / 14.0), 0, Last);
+        }
+    }
+}
+
+UFrontRoomsPhoneVisualsComponent::FPointerHit UFrontRoomsPhoneVisualsComponent::HitPhonePointer(FVector2D Position) const
+{
+    const FIntPoint Dot(FMath::FloorToInt(Position.X), FMath::FloorToInt(Position.Y));
+    if (Dot.Y >= FFrontRoomsPhoneMapLayout::SoftKeyY)
+        return IsReaderOpen() ? FPointerHit{ EPointerTarget::Back } : FPointerHit{ EPointerTarget::Page, Dot.X / 48 };
+    if (IsReaderOpen()) return { EPointerTarget::Reader };
+    if (CurrentPage != EFrontRoomsPhonePage::Map)
+    {
+        if (HeldLcd)
+        {
+            if (const auto* Widget = Cast<UFrontRoomsPhoneLcdWidget>(HeldLcd->GetUserWidgetObject()))
+            {
+                const int32 Row = Widget->DocumentRowAt(Dot);
+                if (Row != INDEX_NONE) return { EPointerTarget::List, Row };
+            }
+        }
+        return {};
+    }
+
+    const int32 Top = HasPhoneWarning() ? 42 : 28;
+    if (Dot.Y < Top)
+    {
+        if (Dot.X < 20) return { EPointerTarget::FloorDown };
+        if (Dot.X >= FFrontRoomsPhoneMapLayout::Width - 20) return { EPointerTarget::FloorUp };
+        return { EPointerTarget::Follow };
+    }
+    if (Dot.Y >= FFrontRoomsPhoneMapLayout::NameY + 3 && Dot.X >= 4 && Dot.X < 4 + 4 * 13)
+        return { EPointerTarget::Palette, (Dot.X - 4) / 13 };
+    if (const auto Layout = MapLayout(); Layout.IsSet() && Layout->Area.Contains(Dot)) return { EPointerTarget::Map };
+    return {};
+}
+
+TOptional<FFrontRoomsPhoneTouchGeometry> UFrontRoomsPhoneVisualsComponent::QueryPhoneTouchGeometry(APlayerController& Player) const
+{
+    const auto* Centre = HandsetMesh ? HandsetMesh->FindSocket(TEXT("lcd")) : nullptr;
+    const auto* Active = HandsetMesh ? HandsetMesh->FindSocket(TEXT("lcd_active_tr")) : nullptr;
+    int32 Width = 0, Height = 0;
+    Player.GetViewportSize(Width, Height);
+    if (!Centre || !Active || Width <= 0 || Height <= 0) return {};
+    const double Dot = ReadPhoneDotPixels(Width, Height);
+    const double W = FMath::RoundHalfToEven(DotWidth * Dot);
+    const double H = FMath::RoundHalfToEven(DotHeight * Dot);
+    const double Left = FMath::RoundHalfToEven((Width - W) * .5);
+    const double Bottom = FMath::RoundHalfToEven(Height * GlassBottomShare);
+    const FBox Mesh = HandsetMesh->GetBoundingBox();
+    const double GlassWidth = 2.0 * FMath::Abs(Active->RelativeLocation.Y - Centre->RelativeLocation.Y);
+    const double PixelsPerCm = W / FMath::Max(GlassWidth, .0001);
+    const double BodyLeft = Left + W * .5 - (Mesh.Max.Y - Centre->RelativeLocation.Y) * PixelsPerCm;
+    const double BodyWidth = Mesh.GetSize().Y * PixelsPerCm;
+    return FFrontRoomsPhoneTouchGeometry{
+        {float(Width), float(Height)},
+        {float(Left), float(Bottom), float(Left + W), float(Bottom + H)},
+        {float(BodyLeft), 0.f, float(BodyLeft + BodyWidth), float(FMath::CeilToDouble(Bottom + H * (1. + AuthoredShellAboveGlass)))},
+        float(frontrooms::migration::phoneMotion::RightTravel(Width, BodyLeft, BodyWidth)),
+        float(FMath::Max(8., .55 * 9. * Dot))};
+}
+
+frontrooms::migration::phoneTouch::Region UFrontRoomsPhoneVisualsComponent::ClassifyPhoneTouch(
+    const FFrontRoomsPhoneTouchGeometry& Geometry, frontrooms::migration::phoneTouch::Point Point, float& OutCone) const
+{
+    using namespace frontrooms::migration::phoneTouch;
+    OutCone = PushCone;
+    const auto* Phone = SourcePhone.Get();
+    if (!Phone || !Phone->IsRaised() || !Phone->IsLiveForPhone() || !IsShowingHeld() ||
+        (Phone->UsesAsideLift() && Phone->GetLift() < 1.f)) return Region::None;
+    auto Margin = Geometry.Glass;
+    Margin.left -= 8.f;
+    Margin.right += 8.f;
+    Margin.bottom -= 8.f;
+    Margin.top += 8.f;
+    if (Margin.Contains(Point))
+    {
+        if (!Phone->IsDead())
+        {
+            const auto Target = HitPhonePointer(GlassDots(Geometry, Point)).Target;
+            if (Target == EPointerTarget::Map) return Region::Plan;
+            if (Target == EPointerTarget::Reader || Target == EPointerTarget::List) OutCone = ListCone;
+        }
+        return Geometry.Glass.Contains(Point) ? Region::Glass : Region::Margin;
+    }
+    return Geometry.Body.Contains(Point) ? Region::Plastic : Region::None;
+}
+
+bool UFrontRoomsPhoneVisualsComponent::BeginPhoneScreenTouch(const FFrontRoomsPhoneTouchGeometry& Geometry,
+    frontrooms::migration::phoneTouch::Point Point)
+{
+    if (!CanUseRecords() || bScreenTouch) return false;
+    ClearPhonePointer();
+    bPointerActive = bScreenTouch = true;
+    Pointer = GlassDots(Geometry, Point);
+    return PressPhonePointer();
+}
+
+void UFrontRoomsPhoneVisualsComponent::MovePhoneScreenTouch(const FFrontRoomsPhoneTouchGeometry& Geometry,
+    frontrooms::migration::phoneTouch::Point Point)
+{
+    if (bScreenTouch) MovePhonePointerTo(GlassDots(Geometry, Point));
+}
+
+void UFrontRoomsPhoneVisualsComponent::EndPhoneScreenTouch(const FFrontRoomsPhoneTouchGeometry& Geometry,
+    frontrooms::migration::phoneTouch::Point Point, bool bTap)
+{
+    if (!bScreenTouch) return;
+    if (bTap)
+    {
+        MovePhonePointerTo(GlassDots(Geometry, Point));
+        ReleasePhonePointer(true);
+    }
+    ClearPhonePointer();
+}
+
+void UFrontRoomsPhoneVisualsComponent::CancelPhoneScreenTouch()
+{
+    if (bScreenTouch) ClearPhonePointer();
+}
+
+bool UFrontRoomsPhoneVisualsComponent::PressPhonePointer()
+{
+    if (!bPointerActive || !CanUseRecords()) return false;
+    PointerPressed = HitPhonePointer();
+    PointerStart = Pointer;
+    PointerStartLine = ReaderLine;
+    bPointerDragging = false;
+    return true;
+}
+
+bool UFrontRoomsPhoneVisualsComponent::ReleasePhonePointer(bool bMayOpenReader)
+{
+    if (!bPointerActive) return false;
+    const FPointerHit Pressed = PointerPressed;
+    const bool bTap = !bPointerDragging && CanUseRecords() && Pressed == HitPhonePointer();
+    PointerPressed = {};
+    bPointerDragging = false;
+    if (!bTap) return true;
+    switch (Pressed.Target)
+    {
+    case EPointerTarget::Page: SetPage(static_cast<EFrontRoomsPhonePage>(Pressed.Index)); break;
+    case EPointerTarget::Back: HandleRecordBack(); break;
+    case EPointerTarget::FloorDown: HandleRecordFloorStep(-1); break;
+    case EPointerTarget::FloorUp: HandleRecordFloorStep(1); break;
+    case EPointerTarget::Follow: FollowCurrentMap(); break;
+    case EPointerTarget::Palette: ArmedStamp = ArmedStamp == Pressed.Index ? INDEX_NONE : Pressed.Index; break;
+    case EPointerTarget::Map: TapPhoneMap(FIntPoint(FMath::FloorToInt(Pointer.X), FMath::FloorToInt(Pointer.Y))); break;
+    case EPointerTarget::List:
+        (CurrentPage == EFrontRoomsPhonePage::Notes ? SelectedNotes : SelectedDocuments) = Pressed.Index;
+        HandleRecordUse(bMayOpenReader);
+        break;
+    default: break;
+    }
+    return true;
+}
+
+bool UFrontRoomsPhoneVisualsComponent::TapPhoneMap(FIntPoint Dot)
+{
+    const auto Layout = MapLayout();
+    UFrontRoomsPlayerPhoneComponent& Phone = *SourcePhone.Get();
+    const FFrontRoomsPhoneFloorRecord* Floor = Phone.GetRecords().Floor(MapFloor());
+    if (!Layout.IsSet() || !Floor || !Layout->Area.Contains(Dot)) return false;
+    const auto Tiles = Layout->StampTiles(*Floor, MapFloor() == LiveFloor ? Floor->CurrentRoom : TOptional<FIntPoint>{});
+    for (int32 Index = Tiles.Num() - 1; Index >= 0; --Index)
+    {
+        const auto& Tile = Tiles[Index];
+        const FIntPoint Halo(1, 1);
+        const FIntRect Hit(Tile.Bounds.Min - Halo, Tile.Bounds.Max + Halo);
+        if (Hit.Contains(Dot) && (ArmedStamp == INDEX_NONE || ArmedStamp == static_cast<int32>(Tile.Stamp)))
+        {
+            Phone.ToggleMapStamp(MapFloor(), Tile.Room, Tile.Stamp);
+            ArmedStamp = INDEX_NONE;
+            return true;
+        }
+    }
+
+    const FFrontRoomsPhoneMapCell* Cell = Floor->Cells.Find(Layout->CellAt(Dot));
+    if (!Cell || ArmedStamp == INDEX_NONE) return false;
+    Phone.ToggleMapStamp(MapFloor(), Cell->Room, static_cast<EFrontRoomsPhoneMapStamp>(ArmedStamp));
+    ArmedStamp = INDEX_NONE;
+    return true;
+}
+
+void UFrontRoomsPhoneVisualsComponent::RefreshPhone(UFrontRoomsPlayerPhoneComponent* Phone, UCameraComponent* Camera,
+    APlayerController* Player, bool bShowHeld, bool bRoomDark, int32 Floor, bool bReduceEffects)
+{
+    if (SourcePhone.Get() != Phone)
+    {
+        if (UFrontRoomsPlayerPhoneComponent* Previous = SourcePhone.Get())
+        {
+            Previous->OnLowWarning.RemoveAll(this);
+            Previous->SetAsideBodyReady(false);
+        }
+        SourcePhone = Phone;
+        if (Phone) Phone->OnLowWarning.AddUObject(this, &UFrontRoomsPhoneVisualsComponent::OnLowBattery);
+        CurrentPage = EFrontRoomsPhonePage::Map;
+        LastRaisedLcd.Reset();
+        HandleRecordBack();
+        SelectedNotes = 0;
+        SelectedDocuments = 0;
+        ViewedFloor = 0;
+        MapZoom = 1;
+        PadDirection = 0;
+        HeldLook = {};
+        DockLook = {};
+        WarningTime = 1.2f;
+        WarningFrames = 0;
+        bWasRaised = false;
+        SeenMapRequest = 0;
+        ArmedStamp = INDEX_NONE;
+        MapPan.Reset();
+        ClearPhonePointer();
+        ReaderRefusedUntil = 0.0;
+        ClearHeld();
+        ClearDock();
+    }
+    const int32 NextLiveFloor = FMath::Max(1, Floor);
+    const bool bRaisedNow = Phone && Phone->IsRaised() && !bWasRaised;
+    const FFrontRoomsPhoneFloorRecord* ViewedRecord = Phone && ViewedFloor > 0 ? Phone->GetRecords().Floor(ViewedFloor) : nullptr;
+    const bool bViewedFloorEmpty = ViewedFloor > 0 && ViewedFloor != NextLiveFloor && (!ViewedRecord || ViewedRecord->Cells.IsEmpty());
+    if (LiveFloor != NextLiveFloor || (bRaisedNow && MapFloor() != NextLiveFloor) || bViewedFloorEmpty)
+    {
+        ViewedFloor = 0;
+        FollowCurrentMap();
+        ArmedStamp = INDEX_NONE;
+    }
+    LiveFloor = NextLiveFloor;
+    if (!CanUseRecords())
+    {
+        HandleRecordBack();
+        ClearPhonePointer();
+    }
+    if (Phone && Phone->GetMapRequestRevision() != SeenMapRequest)
+    {
+        SeenMapRequest = Phone->GetMapRequestRevision();
+        if (Phone->GetRequestedMapFloor() > 0)
+        {
+            const bool bWasMap = CurrentPage == EFrontRoomsPhonePage::Map;
+            ShowMapFloor(Phone->GetRequestedMapFloor());
+            if (bWasMap) Phone->OnScreenChanged.Broadcast();
+        }
+    }
+    const bool bReadPad = bShowHeld && Player;
+    TickRecordPad(bReadPad && Player->IsInputKeyDown(EKeys::Gamepad_DPad_Up),
+        bReadPad && Player->IsInputKeyDown(EKeys::Gamepad_DPad_Down), FPlatformTime::Seconds());
+    if (!Phone || !Phone->IsActive())
+    {
+        ClearHeld();
+        ClearDock();
+        return;
+    }
+
+    using namespace frontrooms::migration::phoneEvents;
+    static_assert(static_cast<uint8>(Page::Map) == static_cast<uint8>(EFrontRoomsPhonePage::Map) &&
+        static_cast<uint8>(Page::Notes) == static_cast<uint8>(EFrontRoomsPhonePage::Notes) &&
+        static_cast<uint8>(Page::Documents) == static_cast<uint8>(EFrontRoomsPhonePage::Documents));
+    const UWorld* World = GetWorld();
+    const auto Events = Phone->TickPhoneEvents(FPlatformTime::Seconds(), static_cast<Page>(CurrentPage),
+        bShowHeld && World && !World->IsPaused());
+    if (Events.resetNotesSelection) SelectedNotes = 0;
+
+    if (Phone->IsDocked()) UpdateDock(*Phone, Player, Phone->IsScreenDark(true, bRoomDark), bReduceEffects);
+    else ClearDock();
+    if (Camera && Player)
+        UpdateHeld(*Phone, *Camera, *Player, bShowHeld, Phone->IsScreenDark(false, bRoomDark), Floor, bReduceEffects, Events);
+    else
+    {
+        Phone->SetAsideBodyReady(false);
+        if (HeldBody) HeldBody->SetVisibility(false, true);
+    }
+}
+
+void UFrontRoomsPhoneVisualsComponent::UpdateHeld(UFrontRoomsPlayerPhoneComponent& Phone, UCameraComponent& Camera,
+    APlayerController& Player, bool bVisible, bool bDark, int32 Floor, bool bReduceEffects,
+    const frontrooms::migration::phoneEvents::Frame& Events)
+{
+    if (DrawingCamera.Get() != &Camera)
+    {
+        ClearHeld();
+        DrawingCamera = &Camera;
+    }
+    if (!HandMotion) HandMotion = MakeShared<FFrontRoomsPhoneHandMotion>();
+    const bool bNewFrame = HandMotion->LastFrame != GFrameCounter;
+    const float Delta = bNewFrame ? static_cast<float>(FApp::GetDeltaTime()) : 0.f;
+    HandMotion->LastFrame = GFrameCounter;
+    const float Motion = FMath::Clamp(PhoneCameraMotion.GetValueOnGameThread(), 0.f, 1.f);
+    const UStaticMeshSocket* Centre = HandsetMesh ? HandsetMesh->FindSocket(TEXT("lcd")) : nullptr;
+    const UStaticMeshSocket* Active = HandsetMesh ? HandsetMesh->FindSocket(TEXT("lcd_active_tr")) : nullptr;
+    if (Centre && Active && !HeldBody)
+    {
+        HeldBody = MakeMesh(HandsetMesh, &Camera, true);
+        HeldLcd = MakeScreen(HeldBody, &Player, true);
+    }
+    Phone.SetAsideBodyReady(HeldBody && Centre && Active);
+
+    const bool bAsideAxis = Phone.UsesAsideLift();
+    float Lift = Phone.GetLift();
+    if (Motion <= 0.f && !bAsideAxis)
+    {
+        if (Phone.IsRaised() && Lift > 0.f) Lift = 1.f;
+        else if (!Phone.IsRaised() && Phone.GetScreenPower() <= 0.f) Lift = 0.f;
+    }
+    const bool bDrawn = bVisible && !Phone.IsDocked() && Lift > UE_SMALL_NUMBER;
+    const bool bMovingAside = bAsideAxis && Lift > 0.f && Lift < 1.f;
+    if (bNewFrame)
+        HandMotion->RegisteredWeight = frontrooms::migration::phoneMotion::Registration(HandMotion->RegisteredWeight, bMovingAside);
+    if (bMovingAside) ClearPhonePointer();
+    const bool bSeen = bWasRaised && Phone.IsRaised() && bDrawn;
+    const int32 DarkMix = HeldLook.Step(bDark, bSeen, bReduceEffects, Delta);
+    bWasRaised = Phone.IsRaised();
+    const float Level = HandMotion->Light.Step({Delta, Lift, bDrawn, bWasRaised, Phone.IsDead(), bAsideAxis}) *
+        WarningLevel(WarningTime, WarningFrames, bReduceEffects || bSteadyWarning);
+    WarningTime += Delta;
+    if (bNewFrame && WarningFrames > 0) --WarningFrames;
+    if (!bDrawn)
+    {
+        HandMotion->Sway.Step({});
+        HandMotion->RegisteredLayer.Hide();
+        ClearPhonePointer();
+        if (HeldBody) HeldBody->SetVisibility(false, true);
+        return;
+    }
+    if (!HeldBody || !Centre || !Active) return;
+
+    int32 WindowWidth = 0, WindowHeight = 0;
+    Player.GetViewportSize(WindowWidth, WindowHeight);
+    if (WindowWidth <= 0 || WindowHeight <= 0) return;
+
+    // Same square glass and bottom-centre framing as the source's PhoneView.Measure.
+    const double Dot = ReadPhoneDotPixels(WindowWidth, WindowHeight);
+    DotPixels = Dot;
+    PointerSpeed = FMath::Max(0.5, WindowHeight / 1080.0);
+    auto* Layer = HandMotion->RegisteredLayer.Bind(Camera);
+    const double ScreenWidth = Layer ? FMath::RoundHalfToEven(DotWidth * Dot) : DotWidth * Dot;
+    const double ScreenHeight = Layer ? FMath::RoundHalfToEven(DotHeight * Dot) : DotHeight * Dot;
+    const double Bottom = Layer ? FMath::RoundHalfToEven(WindowHeight * GlassBottomShare) : WindowHeight * GlassBottomShare;
+    const double Slide = bAsideAxis ? 0.0 : (1.0 - Lift) * (Bottom + ScreenHeight * (0.5 + HandsetHeightAboveScreen));
+    const auto Swing = frontrooms::migration::phoneMotion::Swing(bMovingAside ? 1.f - Lift : 0.f, Motion <= 0.f);
+    const double ScreenCentreFromBottom = Bottom + ScreenHeight * (0.5 - Swing.dropShare) -
+        (Layer ? FMath::RoundHalfToEven(Slide) : Slide);
+    const double ScreenLeft = Layer ? FMath::RoundHalfToEven((WindowWidth - ScreenWidth) * 0.5) :
+        (WindowWidth - ScreenWidth) * 0.5;
+    const double Aspect = static_cast<double>(WindowWidth) / WindowHeight;
+    const double ViewFov = Camera.bEnableFirstPersonFieldOfView ? Camera.FirstPersonFieldOfView : Camera.FieldOfView;
+    const double TanHalfY = FMath::Tan(FMath::DegreesToRadians(ViewFov * 0.5)) / Aspect;
+    const double GlassHeight = FMath::Abs(Active->RelativeLocation.Z - Centre->RelativeLocation.Z) * 2.0;
+    const double Distance = GlassHeight * WindowHeight / (2.0 * TanHalfY * ScreenHeight) *
+        (1.0 + Swing.retreatMetres / AuthoredHandViewDistanceMetres);
+    const double AboveCentre = ScreenCentreFromBottom / WindowHeight * 2.0 - 1.0;
+    const FRotator View = Camera.GetComponentRotation();
+    frontrooms::migration::phoneHand::SwayInput MotionFrame;
+    MotionFrame.eye = ToAuthoredAxes(Camera.GetComponentLocation() * .01);
+    MotionFrame.forward = ToAuthoredAxes(Camera.GetForwardVector());
+    MotionFrame.up = ToAuthoredAxes(Camera.GetUpVector());
+    MotionFrame.yaw = static_cast<float>(View.Yaw);
+    MotionFrame.pitch = -static_cast<float>(View.Pitch);
+    MotionFrame.seconds = Delta;
+    MotionFrame.glassWidth = static_cast<float>(FMath::Abs(Active->RelativeLocation.Y - Centre->RelativeLocation.Y) * .02);
+    MotionFrame.glassHeight = static_cast<float>(GlassHeight * .01);
+    MotionFrame.pixelsPerMetre = static_cast<float>(ScreenHeight / FMath::Max(GlassHeight * .01, .0001));
+    MotionFrame.cameraMotion = Motion;
+    MotionFrame.drawn = true;
+    // The pinned overlay publishes no raised-mask mirror; the body remains registered.
+    MotionFrame.panelReady = !Layer && HeldLcd && HeldLcd->GetWidget();
+    const auto Pose = HandMotion->Sway.Step(MotionFrame);
+    const auto Drift = Layer ? frontrooms::migration::phoneHand::Vector{} : Pose.Position();
+    const FQuat Turn = ToUnrealHandTurn({Swing.pitch, Swing.yaw, Swing.roll}) *
+        ToUnrealHandTurn(Layer ? frontrooms::migration::phoneHand::Vector{} : Pose.Euler()) *
+        FRotator(0.0, 180.0, 0.0).Quaternion();
+    const FBox Shell = HandsetMesh->GetBoundingBox();
+    const double GlassWidth = 2.0 * FMath::Abs(Active->RelativeLocation.Y - Centre->RelativeLocation.Y);
+    const double PixelsPerCm = ScreenWidth / FMath::Max(GlassWidth, .0001);
+    // The handset faces the eye after its base half-turn, so its positive local Y is screen-left.
+    const double BodyLeft = ScreenLeft + ScreenWidth * .5 - (Shell.Max.Y - Centre->RelativeLocation.Y) * PixelsPerCm;
+    const double Across = bMovingAside ? (1.0 - Lift) * frontrooms::migration::phoneMotion::RightTravel(
+        WindowWidth, BodyLeft, Shell.GetSize().Y * PixelsPerCm) : 0.0;
+    const double CentreOffset = (2.0 * (ScreenLeft + Across) + ScreenWidth) / WindowWidth - 1.0;
+    const FVector GlassAt(Distance, CentreOffset * Distance * TanHalfY * Aspect + Drift.x * 100.,
+        AboveCentre * Distance * TanHalfY + Drift.y * 100.);
+    HeldBody->SetRelativeLocationAndRotation(GlassAt - Turn.RotateVector(Centre->RelativeLocation), Turn);
+    HeldBody->SetVisibility(true);
+
+    auto Frame = FFrontRoomsPhoneLcdFrame{};
+    Frame.Page = CurrentPage;
+    Frame.Floor = CurrentPage == EFrontRoomsPhonePage::Map && ViewedFloor > 0 ? ViewedFloor : Floor;
+    Frame.bShowCurrent = Frame.Floor == LiveFloor;
+    Frame.RecordRevision = Phone.GetRecords().GetRevision();
+    Frame.ReaderId = ReaderId;
+    Frame.ReaderLine = ReaderLine;
+    Frame.SelectedRow = CurrentPage == EFrontRoomsPhonePage::Notes ? SelectedNotes : SelectedDocuments;
+    Frame.MapZoom = MapZoom;
+    Frame.MapPan = MapPan;
+    Frame.ArmedStamp = ArmedStamp;
+    if (bPointerActive && !bScreenTouch && !bMovingAside) Frame.PointerDot = FIntPoint(FMath::FloorToInt(Pointer.X), FMath::FloorToInt(Pointer.Y));
+    if (CurrentPage == EFrontRoomsPhonePage::Map)
+    {
+        const FVector Heading = Camera.GetForwardVector();
+        const double HeadingRadians = FMath::Atan2(Heading.Y, Heading.X);
+        Frame.MapBearing = (FMath::RoundToInt(HeadingRadians * (4.0 / UE_PI)) + 8) % 8;
+    }
+    Frame.bReaderRefused = FPlatformTime::Seconds() < ReaderRefusedUntil;
+    Frame.Date = PhoneDate();
+    if (Events.active)
+    {
+        using frontrooms::migration::phoneEvents::Cue;
+        const Cue CueShown = *Events.active;
+        if (const auto Date = Phone.GetPhoneEventDate(CueShown))
+            Frame.WrongDate = FString::Printf(TEXT("%02d-%02d-%02d"), Date->month, Date->day, Date->year % 100);
+        Frame.bGarbleMap = CueShown == Cue::B2Plan;
+        if (CueShown == Cue::B3ForeignNote) Frame.ForeignNoteLevel = TEXT("LEVEL B3");
+        if (CueShown == Cue::B7ForeignNote) Frame.ForeignNoteLevel = TEXT("LEVEL 0");
+    }
+    Frame.Segments = Phone.GetSegments();
+    Frame.DarkMix = DarkMix;
+    Frame.bDead = Phone.IsDead();
+    Frame.bLow = Phone.IsLowBatteryShown();
+    Frame.bRecharge = !Frame.bDead && Phone.GetCharge01() * Phone.FullSeconds <= 5.0f;
+    if (!Phone.IsRaised())
+    {
+        // The last readable image stays on the panel through the dark beat.
+        if (LastRaisedLcd.IsSet()) Frame = LastRaisedLcd.GetValue();
+        Frame.PointerDot.Reset();
+        Frame.WrongDate.Reset();
+        Frame.ForeignNoteLevel.Reset();
+        Frame.bGarbleMap = false;
+    }
+    Frame.bBlank = (bMovingAside || Phone.HasHeldPhoneTouch()) && !Phone.IsRaised();
+    Frame.Backlight = Frame.bDead || Phone.IsDead() ? 0 : FMath::RoundToInt(255.f * Level);
+    if (Phone.IsRaised()) LastRaisedLcd = Frame;
+    const auto& Records = Phone.GetRecords();
+    const bool bNative = HandMotion->Optics.Present(*HeldBody, Frame, bReduceEffects,
+        [&]() { return FrontRoomsPhoneHeldLcd::DrawMask(Frame, &Records); });
+    // Keep the view's physical LCD grade alive through the swing. The moving screen draws its
+    // dots on the mesh, so there is no copy at the registered pixel rectangle until it returns.
+    auto* Registered = bNative ? Layer : nullptr;
+    const float OverlayShare = bMovingAside ? 0.f : HandMotion->RegisteredWeight;
+    HandMotion->Optics.ApplyRegisteredLayer(Registered, OverlayShare);
+    if (Registered)
+    {
+        HandMotion->RegisteredLayer.SetPanel(HandMotion->Optics.GetPanel());
+        Registered->SetVectorParameterValue(TEXT("PhoneLayerRect"), bMovingAside ? FLinearColor::Transparent :
+            FLinearColor(ScreenLeft / WindowWidth, (WindowHeight - ScreenCentreFromBottom - ScreenHeight * .5) / WindowHeight,
+                ScreenWidth / WindowWidth, ScreenHeight / WindowHeight));
+    }
+    else HandMotion->RegisteredLayer.Hide();
+    if (HeldLcd)
+    {
+        HeldLcd->SetVisibility(!bNative);
+        if (auto* Widget = HeldLcd->GetUserWidgetObject())
+            Widget->SetVisibility(bNative ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+        PresentLcd(HeldLcd, Frame, &Records);
+    }
+}
+
+void UFrontRoomsPhoneVisualsComponent::UpdateDock(const UFrontRoomsPlayerPhoneComponent& Phone, APlayerController* Player,
+    bool bDark, bool bReduceEffects)
+{
+    const FFrontRoomsPhoneDockPose& Dock = Phone.GetDockPose();
+    const bool bWasDockDrawn = IsShowingDock();
+    if (!Dock.Handset.IsSet() || !HasAuthoredAssets()) return;
+
+    if (DockCradle && !DockCradle->GetComponentTransform().Equals(Dock.Cradle, 0.1f)) ClearDock();
+    if (!DockCradle)
+    {
+        DockTransformer = MakeMesh(TransformerMesh, nullptr, false);
+        DockCradle = MakeMesh(CradleMesh, nullptr, false);
+        DockBody = MakeMesh(HandsetMesh, nullptr, false);
+        if (!DockCradle || !DockTransformer || !DockBody)
+        {
+            ClearDock();
+            return;
+        }
+        DockTransformer->SetWorldTransform(Dock.Transformer);
+        DockCradle->SetWorldTransform(Dock.Cradle);
+        DockBody->SetWorldTransform(Dock.Handset.GetValue());
+        CreateLead();
+    }
+
+    const EFrontRoomsPhoneChargeLamp Lamp = Phone.GetChargeLamp();
+    if (Lamp != LastLamp)
+    {
+        LastLamp = Lamp;
+        OverrideSlot(*DockCradle, TEXT("Prop_SlideLensRed"), Lamp == EFrontRoomsPhoneChargeLamp::Red ? RedLamp.Get() : nullptr);
+        OverrideSlot(*DockCradle, TEXT("Prop_SlideLensGreen"), Lamp == EFrontRoomsPhoneChargeLamp::Green ? GreenLamp.Get() : nullptr);
+    }
+
+    auto Frame = FFrontRoomsPhoneLcdFrame{};
+    Frame.bDocked = true;
+    Frame.DarkMix = DockLook.Step(bDark, bWasDockDrawn, bReduceEffects, static_cast<float>(FApp::GetDeltaTime()));
+    Frame.bSteady = bReduceEffects;
+    Frame.bFull = !Phone.IsCharging();
+    Frame.Date = PhoneDate();
+    Frame.Segments = Phone.GetSegments();
+    Frame.SolidBars = Frame.bFull ? 8 : FMath::Clamp(FMath::FloorToInt(Phone.GetCharge01() * 8.0f + 0.0001f), 0, 7);
+    Frame.ChargePhase = !Frame.bFull && !Frame.bSteady ? FMath::FloorToInt(GetWorld()->GetTimeSeconds() / 0.4) & 3 : 0;
+    if (!DockOptics) DockOptics = MakeShared<FrontRoomsPhoneDockedPanel::FState>();
+    if (DockOptics->Present(*DockBody, Frame))
+    {
+        RemovePhonePart(DockLcd);
+        DockLcd = nullptr;
+    }
+    else
+    {
+        if (!DockLcd && Player) DockLcd = MakeScreen(DockBody, Player, false);
+        PresentLcd(DockLcd, Frame);
+    }
+}
+
+void UFrontRoomsPhoneVisualsComponent::CreateLead()
+{
+    if (!LeadCrossSection || !LeadMaterial || !DockCradle || !DockTransformer) return;
+    const UStaticMeshSocket* From = TransformerMesh->FindSocket(TEXT("cord_out"));
+    const UStaticMeshSocket* To = CradleMesh->FindSocket(TEXT("cord_in"));
+    if (!From || !To) return;
+
+    const FTransform Transformer = DockTransformer->GetComponentTransform();
+    const FTransform Cradle = DockCradle->GetComponentTransform();
+    const FVector Exit = -Transformer.GetUnitAxis(EAxis::Z);
+    const TArray<FVector> Path = LeadRoute(Transformer.TransformPosition(From->RelativeLocation),
+        Cradle.TransformPosition(To->RelativeLocation), Exit, Cradle.GetUnitAxis(EAxis::X),
+        Cradle.GetUnitAxis(EAxis::Y), Cradle.GetLocation().Z);
+    const FVector Extent = LeadCrossSection->GetBounds().BoxExtent;
+    const FVector2D Scale(WireRadius / Extent.X, WireRadius / Extent.Y);
+    AActor* Owner = GetOwner();
+
+    for (int32 Index = 1; Index < Path.Num(); ++Index)
+    {
+        const FVector FromPoint = Path[Index - 1];
+        const FVector ToPoint = Path[Index];
+        const FVector Tangent = ToPoint - FromPoint;
+        if (Tangent.IsNearlyZero()) continue;
+        auto* Section = NewObject<USplineMeshComponent>(Owner, NAME_None, RF_Transient);
+        Section->SetStaticMesh(LeadCrossSection);
+        Section->SetMaterial(0, LeadMaterial);
+        Section->SetForwardAxis(ESplineMeshAxis::Z, false);
+        Section->SetStartScale(Scale, false);
+        Section->SetEndScale(Scale, false);
+        Section->SetStartAndEnd(FromPoint, Tangent, ToPoint, Tangent, false);
+        Section->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Section->SetCanEverAffectNavigation(false);
+        Owner->AddInstanceComponent(Section);
+        Section->RegisterComponent();
+        LeadSections.Add(Section);
+    }
+}
+
+void UFrontRoomsPhoneVisualsComponent::OnLowBattery()
+{
+    WarningTime = 0.0f;
+    WarningFrames = 2;
+}
+
+void UFrontRoomsPhoneVisualsComponent::ClearHeld()
+{
+    if (HandMotion) HandMotion->RegisteredLayer.Reset();
+    RemovePhonePart(HeldLcd);
+    RemovePhonePart(HeldBody);
+    HeldLcd = nullptr;
+    HeldBody = nullptr;
+    HandMotion.Reset();
+    DrawingCamera.Reset();
+}
+
+void UFrontRoomsPhoneVisualsComponent::ClearDock()
+{
+    DockOptics.Reset();
+    for (USplineMeshComponent* Section : LeadSections) RemovePhonePart(Section);
+    LeadSections.Reset();
+    RemovePhonePart(DockLcd);
+    RemovePhonePart(DockBody);
+    RemovePhonePart(DockCradle);
+    RemovePhonePart(DockTransformer);
+    DockLcd = nullptr;
+    DockBody = nullptr;
+    DockCradle = nullptr;
+    DockTransformer = nullptr;
+    LastLamp = EFrontRoomsPhoneChargeLamp::Off;
+}
+
+void UFrontRoomsPhoneVisualsComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (UFrontRoomsPlayerPhoneComponent* Phone = SourcePhone.Get()) Phone->OnLowWarning.RemoveAll(this);
+    ClearHeld();
+    ClearDock();
+    Super::EndPlay(EndPlayReason);
+}

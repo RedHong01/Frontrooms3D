@@ -1,0 +1,72 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "FrontRoomsModuleCatalog.h"
+#include "FrontRoomsPlacardPhosphor.h"
+#include "FrontRoomsStationRoomTrim.h"
+
+class AActor;
+class FJsonObject;
+class UPrimitiveComponent;
+class USceneComponent;
+class UFrontRoomsStationTvComponent;
+
+namespace frontrooms::migration
+{
+    struct FloorStationPlan;
+}
+
+struct FFrontRoomsStationEnvironmentData
+{
+    FFrontRoomsModuleCatalog Catalog;
+    TSharedPtr<FJsonObject> Art;
+    TSharedPtr<FJsonObject> Template;
+    TMap<FString, TSharedPtr<FJsonObject>> KitRecords;
+
+    bool bReceptionDoors = false;
+    bool bReceptionReadGate = false;
+    int32 ReceptionReadMode = 0;
+    int32 ReceptionReadRepeat = 0;
+
+    bool bFloorBands = false;
+    bool bFloorBandStation = false;
+    uint8 FloorBandStrength = 3;
+
+    static FString DefaultPath();
+    static FString LowerPath();
+    static bool Load(const FString& Path, FFrontRoomsStationEnvironmentData& Data, FString& Error, bool bLowerFloor = false);
+};
+
+struct FFrontRoomsStationEnvironment
+{
+    TArray<TWeakObjectPtr<USceneComponent>> Components;
+    FTransform PlacardPose = FTransform::Identity;
+    FTransform PlacardAnchor = FTransform::Identity;
+    FrontRoomsPlacardPhosphor::FState PlacardGlow;
+    FrontRoomsStationRoomTrim::FPhases RoomTrim;
+    FTransform FloorKeyPose = FTransform::Identity;
+    FVector TakePoint(float FloorZ) const
+    {
+        FVector Point = FloorKeyPose.GetLocation() + FloorKeyPose.GetRotation().GetForwardVector() * 50.0;
+        Point.Z = FloorZ;
+        return Point;
+    }
+    TWeakObjectPtr<UPrimitiveComponent> PlacardTarget;
+    TWeakObjectPtr<UPrimitiveComponent> KeyTarget;
+    TWeakObjectPtr<USceneComponent> KeyPresentation;
+    TWeakObjectPtr<USceneComponent> ChargerPresentation;
+    TWeakObjectPtr<UFrontRoomsStationTvComponent> Television;
+    FVector ChargerAimPoint = FVector::ZeroVector;
+    int32 AuthoredPropsBuilt = 0;
+    int32 PropsOmitted = 0;
+    int32 PropsMissing = 0;
+};
+
+/** Builds room props and the riser on top of the streamed shell, plus native visibility-query targets. */
+bool BuildFrontRoomsStationEnvironment(AActor& Owner, USceneComponent& Root, const FFrontRoomsStationEnvironmentData& Data,
+    FIntPoint StationSouthWestCell, FFrontRoomsStationEnvironment& State, bool bStartWithLiner = false);
+
+bool BuildFrontRoomsLowerStationEnvironment(AActor& Owner, USceneComponent& Root, const FFrontRoomsStationEnvironmentData& Data,
+    const frontrooms::migration::FloorStationPlan& Plan, FFrontRoomsStationEnvironment& State);
+
+void DestroyFrontRoomsStationEnvironment(AActor& Owner, FFrontRoomsStationEnvironment& State);

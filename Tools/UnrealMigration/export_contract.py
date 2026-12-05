@@ -114,7 +114,8 @@ def struct_list(lines: list[str], heading: str) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
     current: dict[str, Any] | None = None
     for line in lines[start + 1 :]:
-        if line.strip() and len(line) - len(line.lstrip(" ")) < 4:
+        indent = len(line) - len(line.lstrip(" "))
+        if line.strip() and (indent < 4 or (indent == 4 and not line.startswith("    - "))):
             break
         if line.startswith("    - "):
             if current is not None:

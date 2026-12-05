@@ -1,0 +1,61 @@
+#include "/Engine/Private/Common.ush"
+// SceneDepth is reversed-Z on Unreal. Resolve receives linear camera-axis depth in cm so
+// all taps compare the same quantity, regardless of whether the projection is jittered.
+Texture2D<float> DeviceDepth;
+Texture2D<float4> SceneColor;
+Texture2D<float4> MarchTransport;
+
+int2 ColorMin;
+int2 ColorSize;
+int2 LowSize;
+
+
+float EyeDepth(int2 pixel)
+{
+    const float z = DeviceDepth.Load(int3(pixel, 0));
+    return z * View.InvDeviceZToWorldZTransform.x + View.InvDeviceZToWorldZTransform.y +
+        1. / (z * View.InvDeviceZToWorldZTransform.z - View.InvDeviceZToWorldZTransform.w);
+}
+
+float PixelJitter(float2 pixel)
+{
+    return frac(52.9829189 * frac(dot(pixel, float2(.06711056, .00583715))));
+}
+
+float4 ResolveAir(float4 screenPosition : SV_Position) : SV_Target
+{
+    const int2 pixel = (int2)screenPosition.xy;
+    const float4 scene = SceneColor.Load(int3(pixel, 0));
+    const float2 uv = (screenPosition.xy - (float2)ColorMin) / (float2)ColorSize;
+    const float2 texel = uv * (float2)LowSize - .5;
+    const float2 nearest = floor(texel + .5);
+    const float reference = EyeDepth(pixel);
+    const float tolerance = .08 * max(reference, .001);
+    float4 filtered = 0.;
+    float4 best = float4(0., 0., 0., 1.);
+    float total = 0.;
+    float closest = 1e20;
+    [unroll] for (int i = 0; i < 9; ++i)
+    {
+        const float2 offset = float2((float)(i % 3) - 1., (float)(i / 3) - 1.);
+        const float2 tc = clamp(nearest + offset, 0., (float2)LowSize - 1.);
+        const int2 srcPixel = ColorMin + (int2)((tc + .5) * ((float2)ColorSize / (float2)LowSize));
+        const float dz = abs(EyeDepth(srcPixel) - reference);
+        const float2 tent = saturate(1. - abs(nearest + offset - texel) / 1.5);
+        const float weight = tent.x * tent.y * exp(-dz / tolerance);
+        const float4 sample = MarchTransport.Load(int3((int2)tc, 0));
+        if (dz < closest)
+        {
+            closest = dz;
+            best = sample;
+        }
+        filtered += weight * sample;
+        total += weight;
+    }
+    const float4 haze = total > .0001 ? filtered / total : best;
+    const float gray = dot(haze.rgb, float3(.2126, .7152, .0722));
+    const float amplitude = max((.5 / 255.) * saturate(gray * 64.), .008 * gray);
+    const float noise = PixelJitter(screenPosition.xy) + PixelJitter(screenPosition.xy + float2(47., 17.)) - 1.;
+    const float3 inscatter = clamp(haze.rgb + noise * amplitude, 0., 64.);
+    return float4(scene.rgb * saturate(haze.a) + inscatter * View.PreExposure, scene.a);
+}

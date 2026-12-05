@@ -1,0 +1,125 @@
+#include "FrontRoomsReception.h"
+
+#include "Engine/Texture2D.h"
+#include "Fonts/CompositeFont.h"
+#include "Misc/Paths.h"
+#include "Rendering/DrawElements.h"
+#include "Styling/CoreStyle.h"
+
+#define LOCTEXT_NAMESPACE "FrontRoomsKeyHud"
+
+namespace
+{
+    constexpr float DoorFadeSeconds = .15f;
+    const FLinearColor Paper(FColor(244, 241, 232));
+    const FLinearColor Yellow(FColor(244, 223, 59));
+    const FLinearColor Keyline(FColor(30, 29, 26));
+
+    TSharedPtr<const FCompositeFont> LoadFont(const TCHAR* Name)
+    {
+        const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("FrontRooms/RuntimeData/Fonts") / Name);
+        if (!FPaths::FileExists(Path)) return nullptr;
+        return MakeShared<FCompositeFont>(NAME_None, Path, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+    }
+
+    FSlateFontInfo KeyFont(const TSharedPtr<const FCompositeFont>& Face, float Size, const TCHAR* Fallback)
+    {
+        auto Font = Face ? FSlateFontInfo(Face, Size) : FCoreStyle::GetDefaultFontStyle(Fallback, Size);
+        Font.OutlineSettings.OutlineSize = 1;
+        Font.OutlineSettings.OutlineColor = Keyline;
+        return Font;
+    }
+}
+
+void UFrontRoomsReceptionComponent::UpdateKeyHud(bool bHasStairKey, int32 CurrentFloor, float RealDelta)
+{
+    bShowStairKey = bHasStairKey;
+    KeyHudFloor = FMath::Clamp(CurrentFloor, 1, 100);
+    DoorKeyOpacity = FMath::FInterpConstantTo(DoorKeyOpacity, HasKey() ? 1.f : 0.f, FMath::Max(0.f, RealDelta), 1.f / DoorFadeSeconds);
+}
+
+FText UFrontRoomsReceptionComponent::GetReceptionLockHint() const
+{
+    if (!bAimingLockedReception) return {};
+    return HasKey() ? LOCTEXT("LockHasDoorKey", "DOOR KEY")
+        : LOCTEXT("LockMissingDoorKey", "KEY AT SECURITY DESK");
+}
+
+void UFrontRoomsReceptionWidget::LoadKeyHudArt()
+{
+    static const TCHAR* Names[] = {
+        TEXT("KeyB_key_2x"), TEXT("KeyBKL_key_2x"),
+        TEXT("KeyB_long_white_2x"), TEXT("KeyBKL_long_2x"), TEXT("KeyNumTag_long_regular_2x"),
+        TEXT("KeyB_round_white_2x"), TEXT("KeyBKL_round_2x"), TEXT("KeyNumTag_round_regular_2x")
+    };
+    KeyHudArt.Reset(UE_ARRAY_COUNT(Names));
+    for (const TCHAR* Name : Names)
+    {
+        const FString Path = FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Textures/UI/KeyHud/%s.%s"), Name, Name);
+        KeyHudArt.Add(LoadObject<UTexture2D>(nullptr, *Path, nullptr, LOAD_NoWarn));
+    }
+}
+
+int32 UFrontRoomsReceptionWidget::PaintKeyPanels(const FGeometry& Geometry, FSlateWindowElementList& OutElements, int32 LayerId) const
+{
+    const auto* Gate = Reception.Get();
+    if (!Gate || KeyHudArt.Num() != 8 || (!Gate->IsStairKeyShown() && Gate->GetDoorKeyOpacity() <= 0.f)) return LayerId;
+    const FVector2D View = Geometry.GetLocalSize();
+    if (View.X < 1. || View.Y < 1.) return LayerId;
+    const double Scale = FMath::Sqrt(View.X / 1920. * View.Y / 1080.);
+    const FVector2D Home(72. * Scale, View.Y - 166. * Scale);
+    static const auto LabelFace = LoadFont(TEXT("Bayon-Regular.ttf"));
+    static const auto DetailFace = LoadFont(TEXT("IBMPlexMono-Regular.ttf"));
+    const auto LabelFont = KeyFont(LabelFace, 20.f * Scale, TEXT("Bold"));
+    const auto DetailFont = KeyFont(DetailFace, 13.f * Scale, TEXT("Normal"));
+    const auto* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
+    const auto PaintPanel = [&](bool bReception, const FVector2D& Origin, float Opacity)
+    {
+        const auto Offset = [&](FVector2D Position) { return Origin + Position * Scale; };
+        const auto Box = [&](FVector2D Position, FVector2D Size)
+        {
+            return Geometry.ToPaintGeometry(Size * Scale, FSlateLayoutTransform(Offset(Position)));
+        };
+        const auto Glyph = [&](int32 Index, FLinearColor Tint, int32 Layer, FVector2D Position, FVector2D Size, TOptional<FBox2f> UV = {})
+        {
+            UTexture2D* Texture = KeyHudArt[Index].Get();
+            if (!Texture) return;
+            FSlateBrush Brush;
+            Brush.SetResourceObject(Texture);
+            Brush.DrawAs = ESlateBrushDrawType::Image;
+            if (UV) Brush.SetUVRegion(UV.GetValue());
+            FSlateDrawElement::MakeBox(OutElements, LayerId + Layer, Box(Position, Size), &Brush,
+                ESlateDrawEffect::None, Tint.CopyWithNewOpacity(Opacity));
+        };
+
+        FSlateDrawElement::MakeBox(OutElements, LayerId + 1, Box(FVector2D::ZeroVector, {4., 48.}), White,
+            ESlateDrawEffect::None, Yellow.CopyWithNewOpacity(Opacity));
+        const int32 Shape = bReception ? 5 : 2;
+        Glyph(1, Keyline, 1, {18., 0.}, {72., 48.});
+        Glyph(Shape + 1, Keyline, 1, {18., 0.}, {72., 48.});
+        Glyph(Shape, FLinearColor::White, 2, {18., 0.}, {72., 48.});
+        Glyph(0, FLinearColor::White, 3, {18., 0.}, {72., 48.});
+
+        // RG7 shares the same pre-rendered Courier Prime token atlas as the source HUD.
+        const int32 Token = bReception ? 0 : Gate->GetKeyHudFloor() - 1;
+        const FVector2f UvMin((Token % 10) / 10.f, (Token / 10) / 10.f);
+        const FBox2f UV(UvMin, UvMin + FVector2f(.1f));
+        const FVector2D UpperLeft(bReception ? 35.0 : 34.0, bReception ? 29.0 : 23.5);
+        Glyph(Shape + 2, FLinearColor::White, 4, UpperLeft, {bReception ? 20.5 : 22.5, 10.5}, UV);
+
+        const auto Title = bReception ? LOCTEXT("DoorKey", "DOOR KEY") : LOCTEXT("StairKey", "STAIR KEY");
+        const auto Detail = bReception ? LOCTEXT("OpensLobby", "OPENS THE LOBBY DOORS")
+            : LOCTEXT("OpensStairs", "OPENS THE STAIR DOOR");
+        FSlateDrawElement::MakeText(OutElements, LayerId + 4, Geometry.ToOffsetPaintGeometry(Offset({104., 0.})),
+            Title, LabelFont, ESlateDrawEffect::None, Paper.CopyWithNewOpacity(Opacity));
+        FSlateDrawElement::MakeText(OutElements, LayerId + 4, Geometry.ToOffsetPaintGeometry(Offset({104., 25.})),
+            Detail, DetailFont, ESlateDrawEffect::None, Paper.CopyWithNewOpacity(Opacity));
+    };
+
+    if (Gate->IsStairKeyShown()) PaintPanel(false, Home, 1.f);
+    if (Gate->GetDoorKeyOpacity() > 0.f)
+        PaintPanel(true, Home - FVector2D(0., Gate->IsStairKeyShown() ? 64. * Scale : 0.), Gate->GetDoorKeyOpacity());
+    return LayerId + 4;
+}
+
+#undef LOCTEXT_NAMESPACE

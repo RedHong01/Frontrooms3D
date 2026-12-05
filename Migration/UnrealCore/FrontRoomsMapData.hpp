@@ -1,7 +1,10 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace frontrooms::migration {
 
@@ -12,6 +15,8 @@ struct GridCoord final {
     constexpr bool operator==(const GridCoord& other) const noexcept {
         return x == other.x && y == other.y;
     }
+
+    constexpr bool operator!=(const GridCoord& other) const noexcept { return !(*this == other); }
 };
 
 struct CellRect final {
@@ -19,6 +24,14 @@ struct CellRect final {
     std::int32_t y = 0;
     std::int32_t w = 0;
     std::int32_t h = 0;
+
+    constexpr bool Contains(std::int32_t cx, std::int32_t cy) const noexcept {
+        return cx >= x && cx < x + w && cy >= y && cy < y + h;
+    }
+
+    constexpr bool Overlaps(CellRect other) const noexcept {
+        return x < other.x + other.w && other.x < x + w && y < other.y + other.h && other.y < y + h;
+    }
 };
 
 enum class EdgeKind : std::uint8_t {
@@ -38,6 +51,16 @@ enum class ZoneHeight : std::uint8_t {
 enum class ZoneTheme : std::uint8_t {
     Level0 = 0,
     Office = 1,
+    PoolClub = 2,
+    PoolLevel = 3,
+    PoolDark = 4,
+};
+
+enum class ModuleLamp : std::uint8_t { Auto, Steady, Stutter, Failing, Dead, Dim, Off };
+
+struct RoomModuleRef final {
+    std::int32_t libraryIndex = -1;
+    std::uint8_t quarterTurns = 0;
 };
 
 struct MapConstants final {
@@ -68,6 +91,7 @@ struct ZoneInfo final {
 // Unreal's USTRUCT wrapper may add TObjectPtr/DataAsset references, but must
 // preserve these arrays and their local indexing exactly.
 struct ChunkSnapshot final {
+    static constexpr std::uint8_t ColumnLarge = 1, ColumnBeamEast = 2, ColumnBeamNorth = 4;
     GridCoord coord;
     std::int32_t revision = 0;
     std::int32_t tier = 1;
@@ -88,6 +112,17 @@ struct ChunkSnapshot final {
     float keyZ = 0.0f;
     float keyY = 0.0f;
     float keyYaw = 0.0f;
+    std::string keyHost;
+    std::vector<CellRect> rooms;
+    std::vector<RoomModuleRef> roomModules;
+    std::array<ModuleLamp, MapConstants::CellsPerChunk> lamp{};
+
+    bool RoomIntact(std::size_t room) const noexcept {
+        for (auto later = room + 1; later < rooms.size(); ++later) {
+            if (rooms[room].Overlaps(rooms[later])) return false;
+        }
+        return true;
+    }
 };
 
 constexpr std::int32_t LocalIndex(std::int32_t i, std::int32_t j) noexcept {

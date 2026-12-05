@@ -1,0 +1,119 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "FrontRoomsProceduralAir.h"
+#include "../../../UnrealCore/FrontRoomsLampTiming.hpp"
+#include "../../../UnrealCore/FrontRoomsMapShadows.hpp"
+
+class AActor;
+class UInstancedStaticMeshComponent;
+class USceneComponent;
+class USpotLightComponent;
+class UStaticMeshComponent;
+
+namespace frontrooms::migration
+{
+    class MapGenerator;
+    struct ChunkSnapshot;
+    struct StairFloorReservation;
+    struct StartGroupLayout;
+    namespace lamps { struct WarningLampHold; }
+}
+
+namespace FrontRoomsWallRows { struct FDesktopFixture; }
+
+namespace FrontRoomsProceduralLighting
+{
+    enum class EModelKind : uint8 { Troffer, Pendant, Wrap };
+
+    struct FFixture
+    {
+        FIntPoint Cell;
+        FVector RelativeLightLocation = FVector::ZeroVector;
+        frontrooms::migration::lamps::State State;
+        EModelKind ModelKind = EModelKind::Troffer;
+        FLinearColor Color = FLinearColor::White;
+        float Lumens = 0.f;
+        float Range = 0.f;
+        float DistanceFade = 0.f;
+        float WarningGain = 1.f;
+        TSharedPtr<frontrooms::migration::lamps::WarningLampHold> WarningHold;
+        uint8 StartGroup = 0;
+        float StartGain = 1.f;
+        float Level() const { return State.level * WarningGain * StartGain; }
+        bool bSelected = false;
+        TWeakObjectPtr<USpotLightComponent> Light;
+        TWeakObjectPtr<USpotLightComponent> SoftFill;
+        TSharedPtr<float> LogicalPower;
+        uint64 ShadowId = 0;
+        bool bForcedShadow = false;
+        TWeakObjectPtr<UStaticMeshComponent> Dust;
+        double DustSeenAt = -1.0;
+        bool bDustSelected = false;
+        FLinearColor LensPeak = FLinearColor::Black;
+        float LastLensFactor = -1.f;
+        int32 LensInstance = INDEX_NONE;
+        bool bHasDrivenLensMaterial = false;
+        TWeakObjectPtr<UInstancedStaticMeshComponent> Lens;
+        TWeakObjectPtr<UInstancedStaticMeshComponent> Glow;
+        int32 GlowInstance = INDEX_NONE;
+        float LastGlowFactor = -1.f;
+    };
+
+    struct FEmissionCheck
+    {
+        int32 CheckedLights = 0;
+        int32 InstancedLenses = 0;
+        int32 MaterialDrivenLenses = 0;
+        int32 Mismatches = 0;
+        double DirectIntensitySum = 0.0;
+        double LensFactorSum = 0.0;
+    };
+
+    struct FChunk
+    {
+        TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Models;
+        TArray<FFixture> Fixtures;
+        TArray<FrontRoomsProceduralAir::FCell> AirCells;
+        int32 ModelledFixtures = 0;
+        int32 MeshInstances = 0;
+        int32 MissingModelFixtures = 0;
+        int32 AcousticSeed = 0;
+        TWeakObjectPtr<USceneComponent> AcousticRoot;
+
+        int32 CountActiveLights() const;
+        FEmissionCheck CheckEmissionSynchronization() const;
+    };
+
+    struct FDirectState
+    {
+        frontrooms::migration::map_shadows::Picker Shadows;
+        uint64 NextFixtureId = 1;
+        TOptional<FIntPoint> StairCell;
+        int32 ForcedRefreshFrames = 0;
+        bool bStarted = false;
+    };
+
+    bool GetReduceFlashing();
+    void SetReduceFlashing(bool bEnabled);
+
+    void BuildChunk(AActor& Owner, USceneComponent& Root, const frontrooms::migration::ChunkSnapshot& Chunk,
+        frontrooms::migration::MapGenerator& Generator, FChunk& Output,
+        const frontrooms::migration::StairFloorReservation* Reservation = nullptr,
+        const frontrooms::migration::StartGroupLayout* Layout = nullptr);
+
+    /** Re-evaluate distance fade and near-light allocation when the loaded chunks or focus move. */
+    void RefreshNearLights(AActor& Owner, USceneComponent& Root, const FVector& FocusWorld,
+        TArrayView<FChunk* const> Chunks, FrontRoomsProceduralAir::FState& Air);
+
+    /** Advance every loaded fixture and update the selected lights, including while the player is stationary. */
+    void TickLights(AActor& Owner, USceneComponent& Root, const FVector& FocusWorld,
+        TArrayView<FChunk* const> Chunks, FrontRoomsProceduralAir::FState& Air, FDirectState& Direct,
+        TOptional<FIntPoint> WalkableExit, float DeltaSeconds);
+    void UpdateDirectLights(AActor& Owner, USceneComponent& Root, const FVector& FocusWorld,
+        TArrayView<FChunk* const> Chunks, FrontRoomsProceduralAir::FState& Air, FDirectState& Direct,
+        TOptional<FIntPoint> WalkableExit, float DeltaSeconds);
+    void AppendDesktopAirFixtures(const FChunk& Chunk, const USceneComponent& Root, FVector FocusWorld,
+        TArray<FrontRoomsWallRows::FDesktopFixture>& Out);
+    void DestroyChunk(AActor& Owner, FChunk& Chunk);
+}

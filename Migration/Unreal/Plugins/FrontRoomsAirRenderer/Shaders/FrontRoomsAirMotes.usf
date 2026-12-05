@@ -1,0 +1,187 @@
+#include "/Engine/Private/Common.ush"
+#include "/FrontRoomsAir/FrontRoomsAirTitleGate.ush"
+// World-volume motes are independent of the lamp-local troffer shafts.
+float3 EyeMetres;
+float AirFloorMetres;
+float TimeSeconds;
+float ViewHeightPx;
+float TanHalfVerticalFov;
+
+float4 LampGrid;
+
+float4x4 CameraRelativeMapToClip;
+float3 CameraRightMap;
+float3 CameraUpMap;
+float3 CameraForwardMap;
+uint GlintsEnabled;
+Texture2D<float4> LampTable;
+Texture2D<float4> WallRows;
+Texture2D<float4> CellTable;
+Texture2D<float4> TitleGate;
+uint TitleGateOn;
+Texture2D<float> DeviceDepth;
+
+static const float Pi = 3.14159265358979323846;
+static const float CellMeters = 3.;
+static const int MaxLampSlots = 96;
+float Phase(float cosine, float g)
+{
+    const float gg = g * g;
+    const float denominator = max(1. + gg - 2. * g * cosine, .0001);
+    return (1. - gg) / (4. * Pi * denominator * sqrt(denominator));
+}
+
+float Crossing(int slot, int column, float distance, float lightY, float probeY)
+{
+    const float4 row = WallRows.Load(int3(column, slot, 0));
+    float visible = 1. - smoothstep(row.x - .05, row.x + .10, distance);
+    if (distance > row.y)
+    {
+        const float openingY = lerp(lightY, probeY, row.y / distance);
+        visible *= smoothstep(row.w - .06, row.w + .06, openingY) *
+            (1. - smoothstep(row.z - .06, row.z + .06, openingY));
+    }
+    return visible;
+}
+
+float Visibility(int slot, float3 light, float3 probe)
+{
+    const float2 displacement = probe.xz - light.xz;
+    const float horizontal = length(displacement);
+    if (horizontal < .001) return 1.;
+    const int columns = (int)LampGrid.w;
+    const float angleBin = frac(atan2(displacement.y, displacement.x) / (2. * Pi)) * columns - .5;
+    const int lo = ((int)floor(angleBin) + columns) % columns;
+    const int hi = (lo + 1) % columns;
+    return lerp(Crossing(slot, lo, horizontal, light.y, probe.y),
+        Crossing(slot, hi, horizontal, light.y, probe.y), frac(angleBin));
+}
+
+float3 LensIncident(int slot, float3 probe, out float3 wi)
+{
+    const float4 light = LampTable.Load(int3(0, slot, 0));
+    const float3 centerOffset = probe - light.xyz;
+    wi = 0.;
+    const float centerSquared = dot(centerOffset, centerOffset);
+    if (centerSquared >= light.w * light.w) return 0.;
+    const float4 lightColor = LampTable.Load(int3(1, slot, 0));
+    const float3 color = lightColor.rgb;
+    const float4 aim = LampTable.Load(int3(2, slot, 0));
+    const float4 lens = LampTable.Load(int3(3, slot, 0));
+    const float2 lensOffset = clamp(centerOffset.xz, -lens.xy, lens.xy);
+    const float3 fromLens = centerOffset - float3(lensOffset.x, 0., lensOffset.y);
+    const float square = dot(fromLens, fromLens);
+    wi = fromLens * rsqrt(max(square, 1e-8));
+    const float range = max(centerSquared, .04) / max(light.w * light.w, .0001);
+    const float softEdge = saturate(1. - range * range);
+    const float inner = lens.x > 0. ? 1. : aim.w;
+    const float cone = saturate((dot(aim.xyz, wi) - lens.w) / max(inner - lens.w, .001));
+    const float attenuation = softEdge * softEdge * cone * cone;
+    if (attenuation * (color.r + color.g + color.b) < 1e-6) return 0.;
+    float vis = lightColor.a < -.5 ? (float)TitleGateOn : Visibility(slot, light.xyz, probe);
+    if (TitleGateOn != 0 && vis > 0.) vis *= FRTitleAirVisibility(TitleGate, light.xyz, probe);
+    return color * (attenuation * vis / max(square + lens.z, .04));
+}
+
+float Hash01(uint n)
+{
+    n = (n ^ 61u) ^ (n >> 16u);
+    n *= 9u;
+    n ^= n >> 4u;
+    n *= 0x27d4eb2du;
+    n ^= n >> 15u;
+    return (float)(n & 0xffffffu) * (1. / 16777216.);
+}
+
+float3 SampleMoteLight(float3 at, float3 toEye, float3 normal, bool glint)
+{
+    const int2 cell = (int2)floor(at.xz / CellMeters - LampGrid.xy);
+    if (any(cell < 0) || any(cell >= LampGrid.z)) return 0.;
+    float3 diffuse = 0.;
+    float3 specular = 0.;
+    [loop] for (int group = 0; group < 4; ++group)
+    {
+        const float4 slots = CellTable.Load(int3(cell.x * 4 + group, cell.y, 0));
+        if (slots.x < 0.) break;
+        [unroll] for (int lane = 0; lane < 4; ++lane)
+        {
+            const int slot = (int)slots[lane];
+            if (slot < 0 || slot >= MaxLampSlots) continue;
+            float3 incoming;
+            const float3 lit = LensIncident(slot, at, incoming);
+            diffuse += lit * Phase(dot(incoming, toEye), .85);
+            if (glint)
+            {
+                const float3 face = dot(incoming, normal) > 0. ? -normal : normal;
+                const float echo = saturate(dot(reflect(incoming, face), toEye));
+                specular += lit * pow(echo, 48.);
+            }
+        }
+    }
+    return diffuse + specular * (10. * 50. / (8. * Pi));
+}
+
+struct FMoteVertex
+{
+    float4 Position : SV_Position;
+    float2 Corner : TEXCOORD0;
+    nointerpolation float EyeDepth : TEXCOORD1;
+    nointerpolation float3 Color : COLOR0;
+};
+
+FMoteVertex MotesVS(uint vertex : SV_VertexID)
+{
+    const uint index = vertex / 6u;
+    const uint cornerId = vertex % 6u;
+    const float2 vertices[6] = {float2(-1.,-1.), float2(1.,-1.), float2(1.,1.),
+        float2(-1.,-1.), float2(1.,1.), float2(-1.,1.)};
+    const float2 corner = vertices[cornerId];
+    const float floorY = AirFloorMetres + .1;
+    const uint seed = index * 7u;
+    const float phase = 2. * Pi * Hash01(seed + 5u);
+    const float wave = 2. * Pi * lerp(.1, .3, Hash01(seed + 4u)) * TimeSeconds;
+    float3 at = float3(Hash01(seed + 1u) * 10., floorY + 2.75 * Hash01(seed + 2u),
+        Hash01(seed + 3u) * 10.);
+    at += float3(.05, .015, .03) * TimeSeconds +
+        .06 * float3(sin(wave + phase), sin(.73 * wave + 1.7 * phase), cos(1.21 * wave + .6 * phase));
+    const float2 relative = at.xz - (EyeMetres.xz - 5.);
+    at.xz -= 10. * floor(relative / 10.);
+    at.y -= 2.75 * floor((at.y - floorY) / 2.75);
+    const float3 fromEye = at - EyeMetres;
+    const float depth = dot(fromEye, CameraForwardMap);
+    const float distance = length(fromEye);
+    const float edge = max(abs(fromEye.x), abs(fromEye.z));
+    const float fade = smoothstep(.2, .4, distance) * (1. - smoothstep(5.6, 7., distance)) *
+        (1. - smoothstep(4., 5., edge));
+    FMoteVertex Out;
+    Out.Corner = corner;
+    Out.EyeDepth = depth;
+    Out.Color = 0.;
+    Out.Position = float4(0., 0., -2., 1.);
+    if (fade <= 0. || depth <= .05) return Out;
+
+    const float pixelSize = 2. * TanHalfVerticalFov * depth / ViewHeightPx;
+    const float size = max(.0025, 1.2 * pixelSize);
+    const float amplitude = .0025 / size;
+    const bool glint = GlintsEnabled && Hash01(seed + 6u) < .35;
+    const uint flake = index * 11u;
+    const float turn = .9 * lerp(.6, 1.4, Hash01(flake + 1u)) * TimeSeconds;
+    const float theta = 2. * Pi * Hash01(flake + 3u) + turn;
+    const float phi = 2. * Pi * Hash01(flake + 5u) + .71 * turn;
+    const float3 normal = float3(cos(theta) * sin(phi), cos(phi), sin(theta) * sin(phi));
+    const float3 lit = SampleMoteLight(at, -fromEye / max(distance, .0001), normal, glint);
+    Out.Color = lit * (Pi * amplitude * amplitude * fade);
+    if (dot(Out.Color, float3(1., 1., 1.)) <= 0.) return Out;
+    const float3 billboardPoint = fromEye + .5 * size * (corner.x * CameraRightMap + corner.y * CameraUpMap);
+    Out.Position = mul(float4(billboardPoint, 1.), CameraRelativeMapToClip);
+    return Out;
+}
+
+float4 MotesPS(FMoteVertex In) : SV_Target
+{
+    const float raw = DeviceDepth.Load(int3((int2)In.Position.xy, 0));
+    const float sceneDepth = .01 * (raw * View.InvDeviceZToWorldZTransform.x + View.InvDeviceZToWorldZTransform.y + 1. / (raw * View.InvDeviceZToWorldZTransform.z - View.InvDeviceZToWorldZTransform.w));
+    const float visible = saturate((sceneDepth - In.EyeDepth) / .05);
+    const float disc = saturate(1. - dot(In.Corner, In.Corner));
+    return float4(3. * In.Color * disc * disc * visible * View.PreExposure, 0.);
+}

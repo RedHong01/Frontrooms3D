@@ -1,0 +1,170 @@
+#include "/Engine/Private/Common.ush"
+#include "/FrontRoomsAir/FrontRoomsAirTitleGate.ush"
+// Prepared for RGBA16F with marched transmittance in A and linear in-scatter in RGB.
+
+
+
+float3 NoiseOrigin;
+float TimeSeconds;
+float4 ToneGrid;
+float4 LampGrid;
+float3 SkyRgb;
+Texture2D<float4> RoomTone;
+Texture2D<float4> LampTable;
+Texture2D<float4> WallRows;
+Texture2D<float4> CellTable;
+Texture2D<float4> TitleGate;
+uint TitleGateOn;
+Texture3D<float> DensityNoise;
+SamplerState NoiseWrapLinear;
+
+static const float Pi = 3.14159265358979323846;
+static const float SigmaS = .003;
+static const float Albedo = .9;
+static const float CellMeters = 3.;
+static const int MaxLampSlots = 96;
+static const int Steps = 16;
+
+float PixelJitter(float2 pixel)
+{
+    return frac(52.9829189 * frac(dot(pixel, float2(.06711056, .00583715))));
+}
+
+float Phase(float cosine, float g)
+{
+    const float gg = g * g;
+    const float denominator = max(1. + gg - 2. * g * cosine, .0001);
+    return (1. - gg) / (4. * Pi * denominator * sqrt(denominator));
+}
+
+float Crossing(int slot, int column, float distance, float lightY, float probeY)
+{
+    const float4 row = WallRows.Load(int3(column, slot, 0));
+    float visible = 1. - smoothstep(row.x - .05, row.x + .10, distance);
+    if (distance > row.y)
+    {
+        const float openingY = lerp(lightY, probeY, row.y / distance);
+        visible *= smoothstep(row.w - .06, row.w + .06, openingY) *
+            (1. - smoothstep(row.z - .06, row.z + .06, openingY));
+    }
+    return visible;
+}
+
+float Visibility(int slot, float3 light, float3 probe)
+{
+    const float2 displacement = probe.xz - light.xz;
+    const float horizontal = length(displacement);
+    if (horizontal < .001) return 1.;
+    const int columns = (int)LampGrid.w;
+    const float angleBin = frac(atan2(displacement.y, displacement.x) / (2. * Pi)) * columns - .5;
+    const int lo = ((int)floor(angleBin) + columns) % columns;
+    const int hi = (lo + 1) % columns;
+    return lerp(Crossing(slot, lo, horizontal, light.y, probe.y),
+        Crossing(slot, hi, horizontal, light.y, probe.y), frac(angleBin));
+}
+
+float3 LampRadiance(int slot, float3 probe, float3 toEye)
+{
+    const float4 light = LampTable.Load(int3(0, slot, 0));
+    const float3 centerOffset = probe - light.xyz;
+    const float centerSquared = dot(centerOffset, centerOffset);
+    if (centerSquared >= light.w * light.w) return 0.;
+    const float4 lightColor = LampTable.Load(int3(1, slot, 0));
+    const float3 color = lightColor.rgb;
+    const float4 aim = LampTable.Load(int3(2, slot, 0));
+    const float4 lens = LampTable.Load(int3(3, slot, 0));
+    const float2 lensOffset = clamp(centerOffset.xz, -lens.xy, lens.xy);
+    const float3 fromLens = centerOffset - float3(lensOffset.x, 0., lensOffset.y);
+    const float square = dot(fromLens, fromLens);
+    const float3 wi = fromLens * rsqrt(max(square, 1e-8));
+    const float range = max(centerSquared, .04) / max(light.w * light.w, .0001);
+    const float softEdge = saturate(1. - range * range);
+    const float inner = lens.x > 0. ? 1. : aim.w;
+    const float cone = saturate((dot(aim.xyz, wi) - lens.w) / max(inner - lens.w, .001));
+    const float attenuation = softEdge * softEdge * cone * cone;
+    if (attenuation * (color.r + color.g + color.b) < 1e-6) return 0.;
+    const float cosine = dot(wi, toEye);
+    const float phase = lerp(Phase(cosine, -.15), Phase(cosine, .6), .85);
+    float vis = lightColor.a < -.5 ? (float)TitleGateOn : Visibility(slot, light.xyz, probe);
+    if (TitleGateOn != 0 && vis > 0.) vis *= FRTitleAirVisibility(TitleGate, light.xyz, probe);
+    return color * (attenuation * vis * phase / max(square + lens.z, .04));
+}
+
+float3 PointLamps(float3 probe, float3 toEye)
+{
+    const int2 cell = (int2)floor(probe.xz / CellMeters - LampGrid.xy);
+    if (any(cell < 0) || any(cell >= LampGrid.z)) return 0.;
+    float3 lamps = 0.;
+    [loop] for (int group = 0; group < 4; ++group)
+    {
+        const float4 slots = CellTable.Load(int3(cell.x * 4 + group, cell.y, 0));
+        if (slots.x < 0.) break;
+        [unroll] for (int lane = 0; lane < 4; ++lane)
+        {
+            const int slot = (int)slots[lane];
+            if (slot >= 0 && slot < MaxLampSlots) lamps += LampRadiance(slot, probe, toEye);
+        }
+    }
+    return lamps;
+}
+
+float4 PointTone(float3 p)
+{
+    if (TitleGateOn != 0)
+    {
+        const float4 title = FRTitleAirTone(TitleGate, p);
+        if (title.a > .5) return title;
+    }
+    const int2 cell = (int2)floor(p.xz / CellMeters - ToneGrid.xy);
+    if (any(cell < 0) || any(cell >= ToneGrid.zw)) return 0.;
+    return RoomTone.Load(int3(cell, 0));
+}
+
+float4 MarchAir(float3 Eye, float3 Surface, float2 LowPixel)
+{
+    const float3 ray = Surface - Eye;
+    const float distance = length(ray);
+    const float path = min(distance, 40.);
+    const bool eyeInTitle = TitleGateOn != 0 && FRTitleAirRoom(Eye, TitleGate.Load(int3(0, 0, 0))) >= 0;
+    if (path < .001 || (!eyeInTitle && PointTone(Eye).a <= .5)) return float4(0., 0., 0., 1.);
+    const float3 away = ray / max(distance, .00001);
+    const float jitter = PixelJitter(LowPixel);
+    float3 scatter = 0.;
+    float visible = 1.;
+    [loop] for (int i = 0; i < Steps; ++i)
+    {
+        const float lo = (float)i / Steps;
+        const float hi = (float)(i + 1) / Steps;
+        const float sample = ((float)i + jitter) / Steps;
+        const float width = path * (hi * sqrt(hi) - lo * sqrt(lo));
+        const float3 p = Eye + away * (path * sample * sqrt(sample));
+        const float3 q = (p + NoiseOrigin - float3(.05, .015, .03) * TimeSeconds) * .3;
+        const float textureNoise = DensityNoise.SampleLevel(NoiseWrapLinear, q, 0);
+        const float sigma = SigmaS * lerp(1., 2. * textureNoise, .45);
+        const float stepVisibility = exp(-sigma * width / Albedo);
+        const float4 tone = PointTone(p);
+        const float3 radiance = Pi * PointLamps(p, -away) + SkyRgb * tone.rgb * step(.5, tone.a);
+        scatter += visible * Albedo * (1. - stepVisibility) * radiance;
+        visible *= stepVisibility;
+    }
+    return float4(scatter, visible);
+}
+
+
+// Map the actual scene viewport, which can have a nonzero origin or dynamic resolution.
+Texture2D<float> DeviceDepth;
+int2 ColorMin;
+int2 ColorSize;
+int2 LowSize;
+float3 MapEye;
+float4 Axes;
+
+float4 MainMarch(float4 LowPosition : SV_Position) : SV_Target
+{
+    const float2 center = (float2)ColorMin + LowPosition.xy * ((float2)ColorSize / (float2)LowSize);
+    const float rawDepth = DeviceDepth.Load(int3((int2)center, 0));
+    const float3 at = SvPositionToTranslatedWorld(float4(center, max(rawDepth, 1e-8), 1.));
+    const float3 cm = at - View.TranslatedWorldCameraOrigin;
+    const float3 ray = .01 * float3(dot(cm.xy, Axes.xy), cm.z, dot(cm.xy, Axes.zw));
+    return MarchAir(MapEye, MapEye + ray, LowPosition.xy);
+}

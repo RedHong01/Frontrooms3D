@@ -1,0 +1,117 @@
+#include "FrontRoomsTitleAir.h"
+
+#include "Components/PrimitiveComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "FrontRoomsFixtureDust.h"
+#include "FrontRoomsProceduralAir.h"
+#include "GameFramework/Actor.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/App.h"
+
+namespace FrontRoomsTitleAir
+{
+    namespace
+    {
+        constexpr int32 MaxShafts = 96;
+        constexpr float DustLevelIntensity = 5.f;
+        constexpr double DustKeepSeconds = 2.;
+    }
+
+    void FState::SetAmbientTone(UPostProcessComponent& Presentation, UMaterialInstanceDynamic* Material)
+    {
+        if (!Air) Air = MakeShared<FrontRoomsAirAnalytic::FTitleFrame>();
+        Air->Ambient = Material;
+        Air->Presentation = &Presentation;
+    }
+
+    void FState::BeginFrame(const frontrooms::migration::TitleLightGate& Gate)
+    {
+        if (!Air) Air = MakeShared<FrontRoomsAirAnalytic::FTitleFrame>();
+        Air->Gate = Gate;
+        Air->Lamps.Reset();
+        LitShafts = 0;
+    }
+
+    void FState::AddLamp(AActor& Owner, ULocalLightComponent* Light, UPrimitiveComponent* Lens, bool bTroffer,
+        float UnityIntensity)
+    {
+        auto* Spot = Cast<USpotLightComponent>(Light);
+        if (!Air->Gate.gate || !Spot || !Spot->IsRegistered() || !Spot->IsVisible() || UnityIntensity <= 0.f) return;
+        const FVector Extent = Lens ? Lens->Bounds.BoxExtent : FVector::ZeroVector;
+        Air->Lamps.Add({Spot, FVector2D(Extent.Y, Extent.X), UnityIntensity});
+        if (!bTroffer || !Lens || !Owner.GetWorld() || !FApp::CanEverRender()) return;
+
+        auto* Parent = Spot->GetAttachParent();
+        if (!Parent) return;
+        const TWeakObjectPtr<USpotLightComponent> Key(Spot);
+        FShaft* Existing = Shafts.Find(Key);
+        if (!Existing && Shafts.Num() >= MaxShafts) return;
+        FShaft& Shaft = Existing ? *Existing : Shafts.Add(Key);
+        Shaft.Seen = Owner.GetWorld()->GetRealTimeSeconds();
+        const FVector LightPosition = Spot->GetComponentLocation();
+        const FVector LensCentre(Lens->Bounds.Origin.X, Lens->Bounds.Origin.Y, LightPosition.Z + 3.);
+        const FVector Local = Parent->GetComponentTransform().InverseTransformPosition(LensCentre);
+        if (!Shaft.Volume.IsValid())
+            Shaft.Volume = FrontRoomsFixtureDust::Create(Owner, *Parent, Local, Spot->GetLightColor(),
+                FVector2D(LightPosition.Y * .01, LightPosition.X * .01));
+        if (auto* Volume = Shaft.Volume.Get())
+        {
+            FrontRoomsFixtureDust::Drive(*Volume, UnityIntensity / DustLevelIntensity);
+            Shaft.bLit = true;
+            ++LitShafts;
+        }
+    }
+
+    void FState::FinishFrame(USceneComponent& Root, FVector Eye, bool bUseMapView)
+    {
+        const auto* World = Root.GetWorld();
+        if (!World || !Root.GetOwner()) return;
+        const double Now = World->GetRealTimeSeconds();
+        for (auto It = Shafts.CreateIterator(); It; ++It)
+        {
+            auto* Volume = It.Value().Volume.Get();
+            if (!Volume || !It.Key().IsValid() || Now - It.Value().Seen >= DustKeepSeconds)
+            {
+                if (Volume)
+                {
+                    Root.GetOwner()->RemoveInstanceComponent(Volume);
+                    Volume->DestroyComponent();
+                }
+                It.RemoveCurrent();
+            }
+            else if ((!Air->Gate.gate || Now > It.Value().Seen) && It.Value().bLit)
+            {
+                FrontRoomsFixtureDust::Drive(*Volume, 0.f);
+                It.Value().bLit = false;
+            }
+        }
+
+        if (bUseMapView || !Air->Gate.gate || !FApp::CanEverRender())
+        {
+            if (View) View->Deactivate();
+            return;
+        }
+        if (!View) View = MakeShared<FrontRoomsAirAnalytic::FView>();
+        const auto Quality = FrontRoomsProceduralAir::GetQuality();
+        if (Quality == FrontRoomsProceduralAir::EQuality::High && View->UpdateTitle(Root, Eye, *Air, true, false)) return;
+        if (!View->UpdateTitle(Root, Eye, *Air, false, Quality == FrontRoomsProceduralAir::EQuality::Off))
+            View->Deactivate();
+    }
+
+    void FState::Reset(AActor& Owner)
+    {
+        if (View) View->Reset();
+        for (const auto& Entry : Shafts)
+            if (auto* Volume = Entry.Value.Volume.Get())
+            {
+                Owner.RemoveInstanceComponent(Volume);
+                Volume->DestroyComponent();
+            }
+        Shafts.Reset();
+        Air.Reset();
+        View.Reset();
+        LitShafts = 0;
+    }
+}

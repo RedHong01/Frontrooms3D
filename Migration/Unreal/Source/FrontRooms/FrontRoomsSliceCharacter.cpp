@@ -1,11 +1,16 @@
 #include "FrontRoomsSliceCharacter.h"
 
 #include "FrontRoomsSliceGameMode.h"
+#include "FrontRoomsPlayerRunMeter.h"
+#include "FrontRoomsPlayerAudio.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
+#include "Misc/App.h"
 
 AFrontRoomsSliceCharacter::AFrontRoomsSliceCharacter(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer)
@@ -15,6 +20,7 @@ AFrontRoomsSliceCharacter::AFrontRoomsSliceCharacter(const FObjectInitializer& O
     GetCharacterMovement()->bOrientRotationToMovement = true;
     GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
 
+    PlayerAudio = CreateDefaultSubobject<UFrontRoomsPlayerAudioComponent>(TEXT("FrontRoomsPlayerAudio"));
     FrontRoomsCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FrontRoomsCamera"));
     FrontRoomsCamera->SetupAttachment(GetCapsuleComponent());
     FrontRoomsCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 64.0f));
@@ -42,8 +48,16 @@ void AFrontRoomsSliceCharacter::SetupPlayerInputComponent(UInputComponent* Playe
 
     PlayerInputComponent->BindAxis(TEXT("MoveForward"), this, &AFrontRoomsSliceCharacter::MoveForward);
     PlayerInputComponent->BindAxis(TEXT("MoveRight"), this, &AFrontRoomsSliceCharacter::MoveRight);
-    PlayerInputComponent->BindAction(TEXT("Sprint"), IE_Pressed, this, &AFrontRoomsSliceCharacter::StartSprint);
-    PlayerInputComponent->BindAction(TEXT("Sprint"), IE_Released, this, &AFrontRoomsSliceCharacter::StopSprint);
+    if (bUseAuthoredMovement)
+    {
+        PlayerInputComponent->BindAxisKey(EKeys::Gamepad_LeftY, this, &AFrontRoomsSliceCharacter::MoveStickForward);
+        PlayerInputComponent->BindAxisKey(EKeys::Gamepad_LeftX, this, &AFrontRoomsSliceCharacter::MoveStickRight);
+    }
+    else
+    {
+        PlayerInputComponent->BindAction(TEXT("Sprint"), IE_Pressed, this, &AFrontRoomsSliceCharacter::StartSprint);
+        PlayerInputComponent->BindAction(TEXT("Sprint"), IE_Released, this, &AFrontRoomsSliceCharacter::StopSprint);
+    }
     PlayerInputComponent->BindAction(TEXT("BeginRun"), IE_Pressed, this, &AFrontRoomsSliceCharacter::BeginRunPressed);
     PlayerInputComponent->BindAction(TEXT("TogglePause"), IE_Pressed, this, &AFrontRoomsSliceCharacter::TogglePausePressed);
     PlayerInputComponent->BindAction(TEXT("Interact"), IE_Pressed, this, &AFrontRoomsSliceCharacter::InteractPressed);
@@ -52,6 +66,12 @@ void AFrontRoomsSliceCharacter::SetupPlayerInputComponent(UInputComponent* Playe
 
 void AFrontRoomsSliceCharacter::MoveForward(float Value)
 {
+    if (bUseAuthoredMovement)
+    {
+        KeyMove.X = FMath::Clamp(Value, -1.0f, 1.0f);
+        LastMoveInput = GetPlayerMoveIntent();
+        return;
+    }
     LastMoveInput.X = FMath::Clamp(Value, -1.0f, 1.0f);
     if (!FMath::IsNearlyZero(Value))
     {
@@ -61,6 +81,12 @@ void AFrontRoomsSliceCharacter::MoveForward(float Value)
 
 void AFrontRoomsSliceCharacter::MoveRight(float Value)
 {
+    if (bUseAuthoredMovement)
+    {
+        KeyMove.Y = FMath::Clamp(Value, -1.0f, 1.0f);
+        LastMoveInput = GetPlayerMoveIntent();
+        return;
+    }
     LastMoveInput.Y = FMath::Clamp(Value, -1.0f, 1.0f);
     if (!FMath::IsNearlyZero(Value))
     {
@@ -70,12 +96,22 @@ void AFrontRoomsSliceCharacter::MoveRight(float Value)
 
 void AFrontRoomsSliceCharacter::StartSprint()
 {
+    if (bUseAuthoredMovement)
+    {
+        bSprintRequested = true;
+        return;
+    }
     bSprinting = true;
     RefreshMoveSpeed();
 }
 
 void AFrontRoomsSliceCharacter::StopSprint()
 {
+    if (bUseAuthoredMovement)
+    {
+        bSprintRequested = false;
+        return;
+    }
     bSprinting = false;
     RefreshMoveSpeed();
 }
@@ -115,6 +151,112 @@ void AFrontRoomsSliceCharacter::PickupKeyPressed()
 float AFrontRoomsSliceCharacter::GetCurrentMoveSpeed() const
 {
     return GetCharacterMovement() ? GetCharacterMovement()->MaxWalkSpeed : 0.0f;
+}
+
+void AFrontRoomsSliceCharacter::EnableAuthoredMovement()
+{
+    bUseAuthoredMovement = true;
+    PlayerAudio->Enable();
+    WalkSpeed = frontrooms::migration::PlayerMovement::WalkCm;
+    SprintSpeed = frontrooms::migration::PlayerMovement::RunCm;
+    if (auto* Movement = GetCharacterMovement())
+    {
+        // The authored gait queues the combined input on the pawn tick, before physics consumes it.
+        Movement->bTickBeforeOwner = false;
+        PrimaryActorTick.RemovePrerequisite(Movement, Movement->PrimaryComponentTick);
+        Movement->PrimaryComponentTick.AddPrerequisite(this, PrimaryActorTick);
+    }
+    RefreshMoveSpeed();
+}
+
+FVector2D AFrontRoomsSliceCharacter::GetPlayerMoveIntent() const
+{
+    if (!bUseAuthoredMovement) return LastMoveInput;
+    const FVector2D Physical = KeyMove.IsNearlyZero() ? StickMove : KeyMove;
+    return Physical.SizeSquared() > TouchMove.SizeSquared() ? Physical : TouchMove;
+}
+
+void AFrontRoomsSliceCharacter::SetTouchLocomotion(FVector2D Move, bool bSprintHeld)
+{
+    TouchMove = Move.GetClampedToMaxSize(1.0);
+    bTouchSprintHeld = bSprintHeld;
+    if (bUseAuthoredMovement) LastMoveInput = GetPlayerMoveIntent();
+}
+
+void AFrontRoomsSliceCharacter::MoveStickForward(float Value)
+{
+    StickMove.X = FMath::Clamp(Value, -1.0f, 1.0f);
+    LastMoveInput = GetPlayerMoveIntent();
+}
+
+void AFrontRoomsSliceCharacter::MoveStickRight(float Value)
+{
+    StickMove.Y = FMath::Clamp(Value, -1.0f, 1.0f);
+    LastMoveInput = GetPlayerMoveIntent();
+}
+
+frontrooms::migration::PlayerGait AFrontRoomsSliceCharacter::GetPlayerGait() const
+{
+    using frontrooms::migration::PlayerGait;
+    if (bUseAuthoredMovement) return AuthoredMovement.Gait();
+    if (LastMoveInput.IsNearlyZero()) return PlayerGait::Still;
+    return bSprinting ? PlayerGait::Run : PlayerGait::Walk;
+}
+
+bool AFrontRoomsSliceCharacter::IsSprintInputHeld() const
+{
+    if (bSprintRequested || bTouchSprintHeld) return true;
+    const APlayerController* Player = Cast<APlayerController>(GetController());
+    return Player && (Player->IsInputKeyDown(EKeys::LeftControl) ||
+        Player->IsInputKeyDown(EKeys::RightControl) || Player->IsInputKeyDown(EKeys::Gamepad_LeftShoulder));
+}
+
+void AFrontRoomsSliceCharacter::AdvanceAuthoredMovement(float DeltaSeconds, bool bPhoneSlow, bool bBlockMovement, bool bFreezeClock)
+{
+    if (!bUseAuthoredMovement) return;
+    const APlayerController* Player = Cast<APlayerController>(GetController());
+    const bool bSlowInput = Player && (Player->IsInputKeyDown(EKeys::LeftShift) || Player->IsInputKeyDown(EKeys::RightShift));
+    LastMoveInput = GetPlayerMoveIntent();
+    const frontrooms::migration::PlayerMoveInput Input{ static_cast<float>(LastMoveInput.X), static_cast<float>(LastMoveInput.Y),
+        IsSprintInputHeld(), bSlowInput, bPhoneSlow, bBlockMovement, bFreezeClock };
+    const auto Move = AuthoredMovement.Advance(Input, DeltaSeconds);
+    bSprinting = Move.gait == frontrooms::migration::PlayerGait::Run;
+
+    const float Scale = AdjustAuthoredMove(Move, DeltaSeconds, bBlockMovement || bFreezeClock);
+    if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+    {
+        const float Speed = Move.speedCm > 0.f ? Move.speedCm : bPhoneSlow ? frontrooms::migration::PlayerMovement::SlowCm : WalkSpeed;
+        Movement->MaxWalkSpeed = Speed * Scale;
+        if (Scale <= 0.f) Movement->StopMovementImmediately();
+    }
+    if (Scale > 0.f && Move.gait != frontrooms::migration::PlayerGait::Still && DeltaSeconds > 0.f)
+        AddMovementInput(GetActorForwardVector() * Move.forward + GetActorRightVector() * Move.right);
+    UpdateRunMeter(!bFreezeClock && IsStaminaMeterVisible());
+}
+
+float AFrontRoomsSliceCharacter::AdjustAuthoredMove(const frontrooms::migration::PlayerMoveFrame&, float, bool)
+{
+    return 1.f;
+}
+
+void AFrontRoomsSliceCharacter::UpdateRunMeter(bool bVisible)
+{
+    if (bVisible && !RunMeter && FApp::CanEverRender())
+    {
+        if (auto* Player = Cast<APlayerController>(GetController()); Player && Player->GetLocalPlayer())
+        {
+            RunMeter = CreateWidget<UFrontRoomsPlayerRunMeter>(Player, UFrontRoomsPlayerRunMeter::StaticClass());
+            if (RunMeter) RunMeter->AddToPlayerScreen(8);
+        }
+    }
+    if (RunMeter) RunMeter->SetMeterState(bVisible, GetStaminaFilledSegments());
+}
+
+void AFrontRoomsSliceCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (RunMeter) RunMeter->RemoveFromParent();
+    RunMeter = nullptr;
+    Super::EndPlay(EndPlayReason);
 }
 
 void AFrontRoomsSliceCharacter::RefreshMoveSpeed()

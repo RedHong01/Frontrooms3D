@@ -1,9 +1,25 @@
 #include "FrontRoomsMaterialFactoryCommandlet.h"
+#include "FrontRoomsOfficeKitLod.h"
+
+#include "Algo/AnyOf.h"
+#include "FrontRoomsLampSpecialMaterials.h"
+#include "FrontRoomsAirAnalyticMaterial.h"
+#include "FrontRoomsDoorLeakMaterial.h"
+#include "FrontRoomsSurfaceBinding.h"
+#include "FrontRoomsPrintAssets.h"
+#include "FrontRoomsPhoneDockedPanel.h"
+#include "FrontRoomsTitleLightMaterial.h"
+#include "FrontRoomsTitleLensDrive.h"
+#include "FrontRoomsStationTvLightMaterial.h"
+#include "FrontRoomsFixtureDust.h"
+#include "FrontRoomsWallRows.h"
+#include "FrontRoomsWalkableStairLighting.h"
 
 #include "Dom/JsonObject.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureDefines.h"
 #include "HAL/FileManager.h"
+#include "Misc/EngineVersion.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
@@ -24,10 +40,17 @@ namespace FrontRoomsMaterialFactoryPrivate
         bool bNormalMap = false;
         bool bActualSrgb = false;
         bool bActualNormalMap = false;
+        bool bCompressionNoAlpha = false;
+        bool bFlipGreen = false;
         bool bActualCompressionNoAlpha = false;
+        bool bActualFlipGreen = false;
         FString ActualCompression;
         FString TextureGroup = TEXT("TEXTUREGROUP_World");
         FString ActualTextureGroup;
+        bool bMirrorLeafWearU = false;
+        FString ActualAddressU;
+        bool bClampPoolTileV = false;
+        FString ActualAddressV;
         bool bApplied = false;
         FString Error;
     };
@@ -35,7 +58,8 @@ namespace FrontRoomsMaterialFactoryPrivate
     struct FReport
     {
         FString Manifest;
-        FString TargetEngine = TEXT("5.8.3");
+        FString TargetEngine = FEngineVersion::Current().ToString(EVersionComponent::Patch);
+        TSharedPtr<FJsonObject> SurfaceReport;
         int32 Requested = 0;
         int32 Applied = 0;
         int32 Skipped = 0;
@@ -85,6 +109,17 @@ namespace FrontRoomsMaterialFactoryPrivate
         return TC_Default;
     }
 
+    bool IsStreamedLeafWearMask(FString Source)
+    {
+        // Unity switches these four map masks to Mirror-U when it dresses a door.
+        // Their FBX uses signed U on opposite faces. The paired title masks still wrap.
+        FPaths::NormalizeFilename(Source);
+        return Source == TEXT("Assets/Resources/Surfaces/Textures/DoorWear_OfficeMap.png") ||
+            Source == TEXT("Assets/Resources/Surfaces/Textures/DoorWear_BackOfHouseMap.png") ||
+            Source == TEXT("Assets/Resources/Surfaces/Textures/DoorWear_RunMap.png") ||
+            Source == TEXT("Assets/Resources/Surfaces/Textures/DoorWear_PoolMap.png");
+    }
+
     void SetCount(TMap<FString, int32>& Counts, const FString& Channel)
     {
         if (!Channel.IsEmpty()) Counts.FindOrAdd(Channel)++;
@@ -110,6 +145,7 @@ namespace FrontRoomsMaterialFactoryPrivate
         Root->SetNumberField(TEXT("skipped"), Report.Skipped);
         Root->SetNumberField(TEXT("errors"), Report.Errors);
         Root->SetNumberField(TEXT("changed"), Report.Changed);
+        if (Report.SurfaceReport.IsValid()) Root->SetObjectField(TEXT("surfaceBinding"), Report.SurfaceReport);
         AddJsonIntMap(Root, TEXT("requestedByChannel"), Report.RequestedByChannel);
         AddJsonIntMap(Root, TEXT("appliedByChannel"), Report.AppliedByChannel);
         TArray<TSharedPtr<FJsonValue>> Entries;
@@ -126,9 +162,22 @@ namespace FrontRoomsMaterialFactoryPrivate
             Entry->SetStringField(TEXT("actualCompressionSettings"), Change.ActualCompression);
             Entry->SetBoolField(TEXT("actualSRGB"), Change.bActualSrgb);
             Entry->SetBoolField(TEXT("actualNormalMap"), Change.bActualNormalMap);
+            Entry->SetBoolField(TEXT("compressionNoAlpha"), Change.bCompressionNoAlpha);
+            Entry->SetBoolField(TEXT("flipGreenChannel"), Change.bFlipGreen);
             Entry->SetBoolField(TEXT("actualCompressionNoAlpha"), Change.bActualCompressionNoAlpha);
+            Entry->SetBoolField(TEXT("actualFlipGreenChannel"), Change.bActualFlipGreen);
             Entry->SetStringField(TEXT("textureGroup"), Change.TextureGroup);
             Entry->SetStringField(TEXT("actualTextureGroup"), Change.ActualTextureGroup);
+            if (Change.bMirrorLeafWearU)
+            {
+                Entry->SetStringField(TEXT("addressU"), TEXT("TA_Mirror"));
+                Entry->SetStringField(TEXT("actualAddressU"), Change.ActualAddressU);
+            }
+            if (Change.bClampPoolTileV)
+            {
+                Entry->SetStringField(TEXT("addressV"), TEXT("TA_Clamp"));
+                Entry->SetStringField(TEXT("actualAddressV"), Change.ActualAddressV);
+            }
             Entry->SetBoolField(TEXT("applied"), Change.bApplied);
             if (!Change.Error.IsEmpty()) Entry->SetStringField(TEXT("error"), Change.Error);
             Entries.Add(MakeShared<FJsonValueObject>(Entry));
@@ -165,19 +214,40 @@ namespace FrontRoomsMaterialFactoryPrivate
         FString CompressionName;
         bool bSrgb = false;
         bool bNormalMap = false;
+        bool bTargetCompressionNoAlpha = Change.Channel == TEXT("S");
+        bool bTargetFlipGreen = Change.Channel == TEXT("N");
         if (Entry->TryGetObjectField(TEXT("ueTextureSettings"), SettingsObject) && SettingsObject != nullptr && SettingsObject->IsValid())
         {
             ReadString(*SettingsObject, TEXT("compressionSettings"), CompressionName);
             ParseBool(*SettingsObject, TEXT("sRGB"), bSrgb, Change.Channel == TEXT("A") || Change.Channel == TEXT("P"));
             ParseBool(*SettingsObject, TEXT("normalMap"), bNormalMap, Change.Channel == TEXT("N"));
+            ParseBool(*SettingsObject, TEXT("compressionNoAlpha"), bTargetCompressionNoAlpha, bTargetCompressionNoAlpha);
+            ParseBool(*SettingsObject, TEXT("flipGreenChannel"), bTargetFlipGreen, bTargetFlipGreen);
         }
         if (CompressionName.IsEmpty())
         {
             CompressionName = Change.Channel == TEXT("N") ? TEXT("TC_Normalmap") :
                 ((Change.Channel == TEXT("S") || Change.Channel == TEXT("M")) ? TEXT("TC_Masks") : TEXT("TC_Default"));
         }
+        if (Change.Source.StartsWith(TEXT("Assets/Resources/Surfaces/Pool/Textures/PoolTile_"), ESearchCase::IgnoreCase))
+        {
+            FString Stem = FPaths::GetBaseFilename(Change.Source);
+            Stem.RemoveFromEnd(TEXT("_Phone"));
+            // Unity's pool S maps put chipped glaze in alpha, independently of their factory channel.
+            if (Stem.EndsWith(TEXT("_S"))) bTargetCompressionNoAlpha = false;
+            if (Stem.EndsWith(TEXT("_D")) || Stem.EndsWith(TEXT("_N")) || Stem.EndsWith(TEXT("_S")))
+            {
+                Stem.LeftChopInline(2);
+                // These seven moulded strips repeat along U and clamp across their shaped cross-section.
+                const TCHAR* const Clamped[] = { TEXT("PoolTile_Bullnose"), TEXT("PoolTile_Cap"), TEXT("PoolTile_Coping"),
+                    TEXT("PoolTile_Cove"), TEXT("PoolTile_Gutter"), TEXT("PoolTile_Nosing"), TEXT("PoolTile_WeirLip") };
+                Change.bClampPoolTileV = Algo::AnyOf(Clamped, [&](const TCHAR* Name) { return Stem == Name; });
+            }
+        }
         if (Change.Channel == TEXT("N")) bNormalMap = true;
-        if (Change.Channel == TEXT("S") || Change.Channel == TEXT("M") || Change.Channel == TEXT("E")) bSrgb = false;
+        if (Change.Channel == TEXT("N") || Change.Channel == TEXT("S") || Change.Channel == TEXT("M")) bSrgb = false;
+        Change.bCompressionNoAlpha = bTargetCompressionNoAlpha;
+        Change.bFlipGreen = bTargetFlipGreen;
         Change.Compression = CompressionName;
         Change.bSrgb = bSrgb;
         Change.bNormalMap = bNormalMap;
@@ -204,35 +274,52 @@ namespace FrontRoomsMaterialFactoryPrivate
             return false;
         }
 
-        const bool bTargetCompressionNoAlpha = Change.Channel == TEXT("S") || Change.Channel == TEXT("M");
-        const bool bChanged = Texture->SRGB != static_cast<uint8>(bSrgb) ||
+        Change.bMirrorLeafWearU = IsStreamedLeafWearMask(Change.Source);
+        const bool bChanged = (Change.bMirrorLeafWearU && Texture->AddressX != TA_Mirror) ||
+            (Change.bClampPoolTileV && Texture->AddressY != TA_Clamp) ||
+            Texture->SRGB != static_cast<uint8>(bSrgb) ||
             Texture->CompressionSettings != Compression ||
             Texture->bNormalizeNormals != static_cast<uint8>(bNormalMap) ||
             Texture->CompressionNoAlpha != static_cast<uint8>(bTargetCompressionNoAlpha) ||
+            Texture->bFlipGreenChannel != static_cast<uint8>(bTargetFlipGreen) ||
             Texture->LODGroup != TEXTUREGROUP_World;
-        Texture->Modify();
-        Texture->PreEditChange(nullptr);
-        Texture->SRGB = bSrgb;
-        Texture->CompressionSettings = Compression;
-        Texture->bNormalizeNormals = bNormalMap;
-        Texture->CompressionNoAlpha = bTargetCompressionNoAlpha;
-        Texture->LODGroup = TEXTUREGROUP_World;
-        Texture->PostEditChange();
-        Texture->MarkPackageDirty();
+        if (bChanged)
+        {
+            Texture->Modify();
+            Texture->PreEditChange(nullptr);
+            Texture->SRGB = bSrgb;
+            Texture->CompressionSettings = Compression;
+            Texture->bNormalizeNormals = bNormalMap;
+            Texture->CompressionNoAlpha = bTargetCompressionNoAlpha;
+            Texture->bFlipGreenChannel = bTargetFlipGreen;
+            Texture->LODGroup = TEXTUREGROUP_World;
+            if (Change.bMirrorLeafWearU) Texture->AddressX = TA_Mirror;
+            if (Change.bClampPoolTileV) Texture->AddressY = TA_Clamp;
+            Texture->PostEditChange();
+            Texture->MarkPackageDirty();
+        }
         Change.bActualSrgb = Texture->SRGB != 0;
         Change.bActualNormalMap = Texture->CompressionSettings == TC_Normalmap && Texture->bNormalizeNormals != 0;
         Change.bActualCompressionNoAlpha = Texture->CompressionNoAlpha != 0;
+        Change.bActualFlipGreen = Texture->bFlipGreenChannel != 0;
         Change.ActualCompression = StaticEnum<TextureCompressionSettings>()->GetNameStringByValue(static_cast<int64>(Texture->CompressionSettings));
         Change.ActualTextureGroup = UTexture::GetTextureGroupString(Texture->LODGroup);
-        if (Change.bActualSrgb != bSrgb || Texture->CompressionSettings != Compression ||
+        if (Change.bMirrorLeafWearU)
+            Change.ActualAddressU = StaticEnum<TextureAddress>()->GetNameStringByValue(Texture->AddressX.GetValue());
+        if (Change.bClampPoolTileV)
+            Change.ActualAddressV = StaticEnum<TextureAddress>()->GetNameStringByValue(Texture->AddressY.GetValue());
+        if ((Change.bMirrorLeafWearU && Texture->AddressX != TA_Mirror) ||
+            (Change.bClampPoolTileV && Texture->AddressY != TA_Clamp) ||
+            Change.bActualSrgb != bSrgb || Texture->CompressionSettings != Compression ||
             Change.bActualNormalMap != bNormalMap ||
             Change.bActualCompressionNoAlpha != bTargetCompressionNoAlpha ||
+            Change.bActualFlipGreen != bTargetFlipGreen ||
             Change.ActualTextureGroup != Change.TextureGroup)
         {
-            Change.Error = TEXT("serialized texture properties did not match requested channel settings");
+            Change.Error = TEXT("serialized texture properties did not match requested import settings");
             return false;
         }
-        if (!SaveTexture(Texture))
+        if (bChanged && !SaveTexture(Texture))
         {
             Change.Error = TEXT("failed to save texture package");
             return false;
@@ -253,12 +340,68 @@ UFrontRoomsMaterialFactoryCommandlet::UFrontRoomsMaterialFactoryCommandlet()
 
 int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
 {
+#if WITH_EDITOR
+    if (FParse::Param(*Params, TEXT("StairLightsOnly")))
+    {
+        const bool bSaved = FFrontRoomsWalkableStairLighting::GenerateMaterials();
+        UE_LOG(LogTemp, Display, TEXT("FrontRooms stair fixture materials saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
+        return bSaved ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("DoorLeakOnly")))
+    {
+        const bool bSaved = FrontRoomsDoorLeakMaterial::Generate();
+        UE_LOG(LogTemp, Display, TEXT("FrontRooms door leak card saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
+        return bSaved ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("PrintArraysOnly"))) return FrontRoomsPrintAssets::Generate() ? 0 : 3;
+    if (FParse::Param(*Params, TEXT("PhoneDockedPanelOnly"))) return FrontRoomsPhoneDockedPanel::Generate() ? 0 : 3;
+    if (FParse::Param(*Params, TEXT("LampSpecialOnly")))
+    {
+        return FrontRoomsLampSpecialMaterials::Generate() ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("WallRowsOnly")))
+    {
+        const bool bSaved = FrontRoomsWallRows::Generate();
+        UE_LOG(LogTemp, Display, TEXT("FrontRooms wall-row visibility material saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
+        return bSaved ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("FixtureDustOnly")))
+    {
+        const bool bSaved = FrontRoomsFixtureDust::Generate();
+        UE_LOG(LogTemp, Display, TEXT("FrontRooms fixture dust saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
+        return bSaved ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("AirAnalyticOnly")))
+    {
+        const bool bSaved = FrontRoomsAirAnalyticMaterial::Generate();
+        UE_LOG(LogTemp, Display, TEXT("FrontRooms native analytic air material pair saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
+        return bSaved ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("StationTvLightOnly")))
+    {
+        const bool bSaved = FrontRoomsStationTvLightMaterial::Generate();
+        UE_LOG(LogTemp, Display, TEXT("FrontRooms station TV light function saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
+        return bSaved ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("TitleLampLensesOnly")))
+    {
+        const bool bSaved = FrontRoomsTitleLensDrive::Generate();
+        UE_LOG(LogTemp, Display, TEXT("FrontRooms title-only lens materials saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
+        return bSaved ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("TitleLightOnly")))
+    {
+        const bool bSaved = FrontRoomsTitleLightMaterial::Generate();
+        UE_LOG(LogTemp, Display, TEXT("FrontRooms title light function saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
+        return bSaved ? 0 : 3;
+    }
+#endif
     FString ManifestPath;
     FString ReportPath;
     FParse::Value(*Params, TEXT("Manifest="), ManifestPath);
     FParse::Value(*Params, TEXT("Report="), ReportPath);
     if (ManifestPath.IsEmpty()) ManifestPath = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../exports/unreal_material_factory.json"));
-    if (ReportPath.IsEmpty()) ReportPath = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../exports/unreal_material_asset_factory.json"));
+    if (ReportPath.IsEmpty()) ReportPath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("unreal_material_asset_factory.json"));
 
     FrontRoomsMaterialFactoryPrivate::FReport Report;
     Report.Manifest = ManifestPath;
@@ -275,6 +418,14 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
         UE_LOG(LogTemp, Error, TEXT("FrontRooms material factory manifest is invalid JSON: %s"), *ManifestPath);
         return 2;
     }
+#if WITH_EDITOR
+    if (FParse::Param(*Params, TEXT("PrintedSurfacesOnly")))
+    {
+        const TArray<TSharedPtr<FJsonValue>>* PrintedProfiles = nullptr;
+        return Root->TryGetArrayField(TEXT("materials"), PrintedProfiles) && PrintedProfiles &&
+            FrontRoomsPrintAssets::Generate() && FrontRoomsSurfaceBinding::GeneratePrinted(*PrintedProfiles) ? 0 : 3;
+    }
+#endif
     const TArray<TSharedPtr<FJsonValue>>* Entries = nullptr;
     if (!Root->TryGetArrayField(TEXT("textures"), Entries) || Entries == nullptr)
     {
@@ -315,6 +466,67 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
         }
         Report.Changes.Add(MoveTemp(Change));
     }
+
+#if WITH_EDITOR
+    if (Report.Errors == 0 && !FParse::Param(*Params, TEXT("TexturesOnly")))
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Materials = nullptr;
+        if (!Root->TryGetArrayField(TEXT("materials"), Materials) || Materials == nullptr || Materials->IsEmpty())
+        {
+            ++Report.Errors;
+            Report.SurfaceReport = MakeShared<FJsonObject>();
+            Report.SurfaceReport->SetStringField(TEXT("bindingError"), TEXT("material profiles are missing from the factory manifest"));
+        }
+        else
+        {
+            FString MeshRoot = TEXT("/Game/FrontRooms/UnityImported");
+            FParse::Value(*Params, TEXT("MeshRoot="), MeshRoot);
+            const TSharedRef<FJsonObject> SurfaceReport = MakeShared<FJsonObject>();
+            const bool bLampSpecials = FrontRoomsLampSpecialMaterials::Generate();
+            SurfaceReport->SetBoolField(TEXT("lampSpecialMaterials"), bLampSpecials);
+            Report.Errors += static_cast<int32>(!bLampSpecials);
+            Report.Errors += static_cast<int32>(!FrontRoomsPrintAssets::Generate());
+            Report.Errors += static_cast<int32>(!FrontRoomsPhoneDockedPanel::Generate());
+            const bool bDoorLeak = FrontRoomsDoorLeakMaterial::Generate();
+            SurfaceReport->SetBoolField(TEXT("doorLeakCard"), bDoorLeak);
+            Report.Errors += static_cast<int32>(!bDoorLeak);
+            const int32 BindingErrors = FrontRoomsSurfaceBinding::GenerateAndBind(
+                *Materials, MeshRoot, FParse::Param(*Params, TEXT("RequireBoundSlots")), SurfaceReport);
+            Report.Errors += BindingErrors;
+            if (BindingErrors == 0 && MeshRoot == TEXT("/Game/FrontRooms/UnityImported"))
+            {
+                if (const auto Lod = FrontRoomsOfficeKitLod::BakeAvailableMaterials())
+                {
+                    SurfaceReport->SetBoolField(TEXT("officeLodMaterials"), *Lod);
+                    Report.Errors += static_cast<int32>(!*Lod);
+                }
+            }
+            const bool bTitleLight = FrontRoomsTitleLightMaterial::Generate();
+            const bool bDust = FrontRoomsFixtureDust::Generate();
+            const bool bTvCookie = FrontRoomsStationTvLightMaterial::Generate();
+            const bool bAnalyticAir = FrontRoomsAirAnalyticMaterial::Generate();
+            SurfaceReport->SetBoolField(TEXT("stationTvCookie"), bTvCookie);
+            SurfaceReport->SetBoolField(TEXT("analyticAir"), bAnalyticAir);
+            SurfaceReport->SetBoolField(TEXT("titleLightGate"), bTitleLight);
+            SurfaceReport->SetBoolField(TEXT("fixtureDust"), bDust);
+            if (FFrontRoomsWalkableStairLighting::HasMaterialSources())
+            {
+                const bool bStairLights = FFrontRoomsWalkableStairLighting::GenerateMaterials();
+                SurfaceReport->SetBoolField(TEXT("stairFixtureMaterials"), bStairLights);
+                Report.Errors += static_cast<int32>(!bStairLights);
+            }
+            const bool bWallRows = FrontRoomsWallRows::Generate();
+            SurfaceReport->SetBoolField(TEXT("mapWallRows"), bWallRows);
+            Report.Errors += static_cast<int32>(!bWallRows) + static_cast<int32>(!bAnalyticAir);
+            Report.Errors += static_cast<int32>(!bTitleLight) + static_cast<int32>(!bDust) + static_cast<int32>(!bTvCookie);
+            Report.SurfaceReport = SurfaceReport;
+            UE_LOG(LogTemp, Display, TEXT("FrontRooms surface binding: %d materials, %d bound mesh slots, %d unmapped"),
+                static_cast<int32>(SurfaceReport->GetNumberField(TEXT("passedMaterials"))),
+                static_cast<int32>(SurfaceReport->GetNumberField(TEXT("boundSlots"))),
+                static_cast<int32>(SurfaceReport->GetNumberField(TEXT("unmappedSlotCount"))));
+        }
+    }
+#endif
 
     if (!FrontRoomsMaterialFactoryPrivate::WriteReport(ReportPath, Report))
     {

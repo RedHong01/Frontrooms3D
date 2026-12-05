@@ -78,22 +78,22 @@ void AFrontRoomsRuntimeMap::BuildMap()
 
     // Reuse the imported Unity office kit assets.  These are static meshes
     // created by the existing FBX bridge, so no source reimport is required.
-    AddProp(MeshAssetPath(TEXT("Kit_LadderChair"), TEXT("Kit_LadderChair_LOD0")), TEXT("WaitingChairA"), FVector(120.0f, 690.0f, 0.0f), 180.0f, FVector(0.75f));
-    AddProp(MeshAssetPath(TEXT("Kit_LadderChair"), TEXT("Kit_LadderChair_LOD0")), TEXT("WaitingChairB"), FVector(240.0f, 690.0f, 0.0f), 180.0f, FVector(0.75f));
-    AddProp(MeshAssetPath(TEXT("Kit_LadderChair"), TEXT("Kit_LadderChair_LOD0")), TEXT("WaitingChairC"), FVector(360.0f, 690.0f, 0.0f), 180.0f, FVector(0.75f));
-    AddProp(MeshAssetPath(TEXT("Kit_SideTableTurned"), TEXT("Kit_SideTableTurned_LOD0")), TEXT("WaitingSideTable"), FVector(520.0f, 690.0f, 0.0f), 180.0f, FVector(0.75f));
+    AddProp(MeshAssetPath(TEXT("Kit_LadderChair"), TEXT("Kit_LadderChair_Kit_LadderChair_LOD0")), TEXT("WaitingChairA"), FVector(120.0f, 690.0f, 0.0f), 180.0f, FVector(0.75f));
+    AddProp(MeshAssetPath(TEXT("Kit_LadderChair"), TEXT("Kit_LadderChair_Kit_LadderChair_LOD0")), TEXT("WaitingChairB"), FVector(240.0f, 690.0f, 0.0f), 180.0f, FVector(0.75f));
+    AddProp(MeshAssetPath(TEXT("Kit_LadderChair"), TEXT("Kit_LadderChair_Kit_LadderChair_LOD0")), TEXT("WaitingChairC"), FVector(360.0f, 690.0f, 0.0f), 180.0f, FVector(0.75f));
+    AddProp(MeshAssetPath(TEXT("Kit_SideTableTurned"), TEXT("Kit_SideTableTurned_Kit_SideTableTurned_LOD0")), TEXT("WaitingSideTable"), FVector(520.0f, 690.0f, 0.0f), 180.0f, FVector(0.75f));
     AddProp(MeshAssetPath(TEXT("Kit_WallClock"), TEXT("Kit_WallClock")), TEXT("WaitingWallClock"), FVector(450.0f, 210.0f, 210.0f), 180.0f, FVector(0.75f));
-    AddProp(MeshAssetPath(TEXT("Kit_Torchiere"), TEXT("Kit_Torchiere_LOD0")), TEXT("WaitingTorchiere"), FVector(29.1f, 600.0f, 0.0f), 90.0f, FVector(0.75f));
-    AddProp(MeshAssetPath(TEXT("Kit_Bookcase"), TEXT("Kit_Bookcase_LOD0")), TEXT("StorageBookcase"), FVector(-780.0f, 450.0f, 0.0f), 90.0f, FVector(0.8f));
+    AddProp(MeshAssetPath(TEXT("Kit_Torchiere"), TEXT("Kit_Torchiere_Kit_Torchiere_LOD0")), TEXT("WaitingTorchiere"), FVector(29.1f, 600.0f, 0.0f), 90.0f, FVector(0.75f));
+    AddProp(MeshAssetPath(TEXT("Kit_Bookcase"), TEXT("Kit_Bookcase_Kit_Bookcase_LOD0")), TEXT("StorageBookcase"), FVector(-780.0f, 450.0f, 0.0f), 90.0f, FVector(0.8f));
     AddProp(MeshAssetPath(TEXT("Kit_PlyCabinet"), TEXT("Kit_PlyCabinet")), TEXT("StorageCabinet"), FVector(-760.0f, 620.0f, 0.0f), 90.0f, FVector(0.8f));
-    AddProp(MeshAssetPath(TEXT("Kit_Crate"), TEXT("Kit_Crate_LOD0")), TEXT("StorageCrate"), FVector(-760.0f, 150.0f, 0.0f), 12.0f, FVector(0.9f));
-    AddProp(MeshAssetPath(TEXT("Kit_Pallet"), TEXT("Kit_Pallet_LOD0")), TEXT("StoragePallet"), FVector(-760.0f, 540.0f, 0.0f), 0.0f, FVector(0.9f));
-    AddProp(MeshAssetPath(TEXT("Kit_OfficeDesk"), TEXT("Kit_OfficeDesk_LOD0")), TEXT("OfficeDeskA"), FVector(270.0f, 1550.0f, 0.0f), 180.0f, FVector(0.8f));
-    AddProp(MeshAssetPath(TEXT("Kit_TaskChair"), TEXT("Kit_TaskChair_LOD0")), TEXT("OfficeChairA"), FVector(270.0f, 1250.0f, 0.0f), 0.0f, FVector(0.8f));
-    AddProp(MeshAssetPath(TEXT("Kit_Copier"), TEXT("Kit_Copier_LOD0")), TEXT("OfficeCopier"), FVector(120.0f, 1320.0f, 0.0f), 90.0f, FVector(0.8f));
-    AddProp(MeshAssetPath(TEXT("Kit_WaterCooler"), TEXT("Kit_WaterCooler_LOD0")), TEXT("OfficeWaterCooler"), FVector(80.0f, 2050.0f, 0.0f), 90.0f, FVector(0.8f));
-    AddProp(MeshAssetPath(TEXT("Kit_FilingCabinet"), TEXT("Kit_FilingCabinet_LOD0")), TEXT("OfficeFilingCabinet"), FVector(400.0f, 2250.0f, 0.0f), 180.0f, FVector(0.8f));
-    AddProp(MeshAssetPath(TEXT("Kit_DoorLeaf_Steel"), TEXT("Kit_DoorLeaf_Steel_LOD0")), TEXT("OfficeDoor"), FVector(600.0f, 1200.0f, 0.0f), 90.0f, FVector(0.9f));
+    AddProp(MeshAssetPath(TEXT("Kit_Crate"), TEXT("Kit_Crate_Kit_Crate_LOD0")), TEXT("StorageCrate"), FVector(-760.0f, 150.0f, 0.0f), 12.0f, FVector(0.9f));
+    AddProp(MeshAssetPath(TEXT("Kit_Pallet"), TEXT("Kit_Pallet_Kit_Pallet_LOD0")), TEXT("StoragePallet"), FVector(-760.0f, 540.0f, 0.0f), 0.0f, FVector(0.9f));
+    AddProp(MeshAssetPath(TEXT("Kit_OfficeDesk"), TEXT("Kit_OfficeDesk_Kit_OfficeDesk_LOD0")), TEXT("OfficeDeskA"), FVector(270.0f, 1550.0f, 0.0f), 180.0f, FVector(0.8f));
+    AddProp(MeshAssetPath(TEXT("Kit_TaskChair"), TEXT("Kit_TaskChair_Kit_TaskChair_LOD0")), TEXT("OfficeChairA"), FVector(270.0f, 1250.0f, 0.0f), 0.0f, FVector(0.8f));
+    AddProp(MeshAssetPath(TEXT("Kit_Copier"), TEXT("Kit_Copier_Kit_Copier_LOD0")), TEXT("OfficeCopier"), FVector(120.0f, 1320.0f, 0.0f), 90.0f, FVector(0.8f));
+    AddProp(MeshAssetPath(TEXT("Kit_WaterCooler"), TEXT("Kit_WaterCooler_Kit_WaterCooler_LOD0")), TEXT("OfficeWaterCooler"), FVector(80.0f, 2050.0f, 0.0f), 90.0f, FVector(0.8f));
+    AddProp(MeshAssetPath(TEXT("Kit_FilingCabinet"), TEXT("Kit_FilingCabinet_Kit_FilingCabinet_LOD0")), TEXT("OfficeFilingCabinet"), FVector(400.0f, 2250.0f, 0.0f), 180.0f, FVector(0.8f));
+    AddProp(MeshAssetPath(TEXT("Kit_DoorLeaf_Steel"), TEXT("Kit_DoorLeaf_Steel_Kit_DoorLeaf_Steel_LOD0")), TEXT("OfficeDoor"), FVector(600.0f, 1200.0f, 0.0f), 90.0f, FVector(0.9f));
 
     // Explicit gameplay affordances mirror the Unity map's first keyed-door
     // route.  They remain native components so the packaged Windows build

@@ -1,6 +1,7 @@
 #include "FrontRoomsSidecarCommandlet.h"
 
 #include "FrontRoomsSidecarImporter.h"
+#include "FrontRoomsOfficeKitLod.h"
 #include "Misc/PackageName.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
@@ -15,6 +16,9 @@ UFrontRoomsSidecarCommandlet::UFrontRoomsSidecarCommandlet()
 
 int32 UFrontRoomsSidecarCommandlet::Main(const FString& Params)
 {
+#if WITH_EDITOR
+    if (FParse::Param(*Params, TEXT("OfficeLodFadeOnly"))) return FrontRoomsOfficeKitLod::BakeMaterials() ? 0 : 3;
+#endif
     FString Directory;
     FString ReportPath;
     FString AssetRoot = TEXT("/Game/FrontRooms/UnityImported");

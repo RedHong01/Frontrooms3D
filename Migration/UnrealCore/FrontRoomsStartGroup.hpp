@@ -1,0 +1,777 @@
+#pragma once
+
+#include "FrontRoomsMapCarve.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <map>
+#include <numeric>
+#include <optional>
+#include <queue>
+#include <set>
+
+namespace frontrooms::migration {
+
+struct StartGroupTemplate final {
+    static constexpr std::int32_t Width = 4;
+    std::int32_t depth = 4, corridor = 4, entrance = 2, e2Row = 1;
+    float e1Width = 1.7f, e2Width = 1.2f;
+    std::vector<ModuleLamp> lamps;
+    std::vector<ModuleEdge> innerEast, innerNorth;
+
+    ModuleLamp LampAt(std::int32_t i, std::int32_t j) const {
+        if (!lamps.empty()) return lamps[i + j * Width];
+        if (j == 0 && (i == entrance - 1 || i == entrance + 1)) return ModuleLamp::Steady;
+        if (j == depth - 1 && i == 1) return ModuleLamp::Steady;
+        if (j == depth - 1 && (i == Width - 1 || i == entrance)) return ModuleLamp::Off;
+        return ModuleLamp::Dim;
+    }
+
+    EdgeKind InnerEast(std::int32_t i, std::int32_t j) const {
+        return innerEast.empty() ? EdgeKind::Open : ToEdge(innerEast[i + j * (Width - 1)]);
+    }
+
+    EdgeKind InnerNorth(std::int32_t i, std::int32_t j) const {
+        return innerNorth.empty() ? EdgeKind::Open : ToEdge(innerNorth[i + j * Width]);
+    }
+
+    bool Valid() const {
+        if (depth < 3 || depth > 4 || corridor < 3 || corridor > 5 || depth + corridor < 7
+            || depth + corridor > 8 || entrance != 2 || e2Row < 1 || e2Row >= depth
+            || !(e1Width >= 1.6f && e1Width <= 1.8f && e2Width >= 1.1f && e2Width <= 1.4f)) return false;
+        if ((!lamps.empty() && lamps.size() != static_cast<std::size_t>(Width * depth))
+            || std::find(lamps.begin(), lamps.end(), ModuleLamp::Auto) != lamps.end()
+            || (!innerEast.empty() && innerEast.size() != static_cast<std::size_t>((Width - 1) * depth))
+            || (!innerNorth.empty() && innerNorth.size() != static_cast<std::size_t>(Width * (depth - 1)))) return false;
+        if (InnerEast(entrance - 1, 0) != EdgeKind::Open) return false;
+        for (auto j = 0; j < depth - 1; ++j) {
+            if (InnerNorth(entrance, j) != EdgeKind::Open) return false;
+        }
+        return true;
+    }
+
+private:
+    static EdgeKind ToEdge(ModuleEdge edge) {
+        switch (edge) {
+        case ModuleEdge::Open: return EdgeKind::Open;
+        case ModuleEdge::Arch: return EdgeKind::Arch;
+        case ModuleEdge::Door: return EdgeKind::Door;
+        default: return EdgeKind::Wall;
+        }
+    }
+};
+
+// Unity validates prop footprints against the kit in the editor. Check the
+// station properties used by this planner again when loading its native data.
+inline std::optional<StartGroupTemplate> MakeStartGroupTemplate(RoomModuleData module) {
+    if (module.width != StartGroupTemplate::Width || module.depth < 3 || module.depth > 4
+        || module.height != ZoneHeight::Standard || module.theme != ZoneTheme::Level0
+        || module.columns != ModuleColumns::None || module.fill != ModuleFill::None
+        || module.weight != 0.0f || module.allowRotate || module.placement != ModulePlacement::Room) return {};
+    module.Normalize();
+    StartGroupTemplate result;
+    result.depth = module.depth;
+    std::int32_t entrances = 0;
+    for (const auto& marker : module.markers) {
+        if (marker.kind != ModuleMarkerKind::StationEntrance) continue;
+        if (!(marker.x >= 6.0f && marker.x < 9.0f && marker.z >= 0.0f && marker.z <= 3.0f)) return {};
+        ++entrances;
+    }
+    if (entrances != 1) return {};
+    for (auto i = 0; i < module.width; ++i) {
+        if (module.south[i] != ModuleEdge::Wall
+            || module.north[i] != (i == result.entrance ? ModuleEdge::Arch : ModuleEdge::Wall)) return {};
+    }
+    for (auto j = 0; j < module.depth; ++j) {
+        if (module.east[j] != ModuleEdge::Wall
+            || module.west[j] != (j == result.e2Row ? ModuleEdge::Arch : ModuleEdge::Wall)) return {};
+    }
+    if (std::count(module.lamps.begin(), module.lamps.begin() + module.width, ModuleLamp::Steady) < 2) return {};
+    const auto archWidth = [&module](ModuleSide side, std::int32_t index, float fallback) {
+        for (const auto& edge : module.edgeRecords) {
+            if (edge.side == side && edge.index == index) return edge.archWidth > 0.0f ? edge.archWidth : fallback;
+        }
+        return fallback;
+    };
+    result.e1Width = archWidth(ModuleSide::North, result.entrance, result.e1Width);
+    result.e2Width = archWidth(ModuleSide::West, result.e2Row, result.e2Width);
+    result.lamps = std::move(module.lamps);
+    result.innerEast = std::move(module.innerEast);
+    result.innerNorth = std::move(module.innerNorth);
+    return result.Valid() ? std::optional{std::move(result)} : std::nullopt;
+}
+
+struct StartGroupLayout final {
+    GridCoord door;
+    CellRect station;
+    GridCoord e1In, e1Out, e2In, e2Out;
+    std::int32_t corridor = 0;
+    GridCoord front, exit;
+    CellRect strip;
+
+    GridCoord Corridor(std::int32_t i) const { return {door.x, station.y + station.h - 1 + i}; }
+    bool InStation(GridCoord cell) const { return station.Contains(cell.x, cell.y); }
+    bool InStrip(GridCoord cell) const { return strip.Contains(cell.x, cell.y); }
+    bool Protected(GridCoord cell) const {
+        return InStation(cell) || cell == exit || (cell.x == front.x && cell.y >= e1Out.y && cell.y <= front.y);
+    }
+};
+
+struct StartGroupPlan final {
+    GridCoord root;
+    StartGroupLayout layout;
+    MapCarve carve;
+    std::int32_t rootIndex = 0, ring = 0, zoneRoots = 0, leadsOnRetries = 0, distance = 0;
+    std::int32_t repairA = 0, repairB = 0, repairC = 0, repairFailures = 0;
+    std::int32_t windowJoins = 0, tallWindowJoins = 0, glassWalled = 0, borderOverrides = 0;
+    std::int32_t roomDrops = 0, roomDropsOutside = 0;
+    bool leadsOnE2 = false, leadsOnC1 = false;
+    std::uint64_t hash = 0;
+
+    bool SetReceptionDoors(bool doors) {
+        EdgeKind oldKind;
+        if (!carve.TryForced(layout.e1In, layout.e1Out, oldKind)
+            || !carve.TryForced(layout.e2In, layout.e2Out, oldKind)) return false;
+        const auto kind = doors ? EdgeKind::Door : EdgeKind::Arch;
+        carve.SetForcedKind(layout.e1In, layout.e1Out, kind);
+        carve.SetForcedKind(layout.e2In, layout.e2Out, kind);
+        return true;
+    }
+};
+
+namespace start_group_detail {
+
+inline constexpr auto N = MapConstants::ChunkCells;
+inline constexpr float CellSize = MapConstants::CellSizeMeters;
+inline constexpr auto RootRings = 24, PeriodCells = 64, MaxLeadsOnRetries = 8;
+inline constexpr auto LeadsOnCells = 150, SightlineCells = 3, MaxExitDistance = 40;
+inline constexpr std::array<GridCoord, 4> Steps = {{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}};
+
+struct CoordLess final {
+    bool operator()(GridCoord a, GridCoord b) const { return a.y < b.y || (a.y == b.y && a.x < b.x); }
+};
+
+struct EdgeLess final {
+    bool operator()(std::uint64_t a, std::uint64_t b) const {
+        // Unity orders its packed edge IDs as signed long values.
+        return (a ^ (UINT64_C(1) << 63)) < (b ^ (UINT64_C(1) << 63));
+    }
+};
+
+inline GridCoord Add(GridCoord a, GridCoord b) { return {a.x + b.x, a.y + b.y}; }
+inline bool Walkable(EdgeKind kind) { return kind != EdgeKind::Wall && kind != EdgeKind::Window; }
+
+inline StartGroupLayout MakeLayout(const StartGroupTemplate& station, GridCoord door, std::int32_t stripRows) {
+    const auto x0 = door.x - station.entrance;
+    const auto top = door.y + station.depth - 1;
+    const auto e2 = door.y + station.e2Row;
+    return {
+        door, {x0, door.y, station.Width, station.depth},
+        {door.x, top}, {door.x, top + 1}, {x0, e2}, {x0 - 1, e2}, station.corridor,
+        {door.x, top + station.corridor}, {door.x, top + station.corridor + 1},
+        {door.x - 2, door.y - stripRows, 5, stripRows},
+    };
+}
+
+template <class Visit>
+void EachCell(CellRect rect, Visit visit) {
+    for (auto j = rect.y; j < rect.y + rect.h; ++j) {
+        for (auto i = rect.x; i < rect.x + rect.w; ++i) visit(GridCoord{i, j});
+    }
+}
+
+inline bool ZoneFits(MapGenerator& generator, const StartGroupLayout& layout) {
+    const auto standard = [&generator](GridCoord cell) {
+        const auto zone = generator.ZoneOf(cell);
+        return zone.height == ZoneHeight::Standard && zone.theme == ZoneTheme::Level0;
+    };
+    for (auto i = -2; i <= 2; ++i) {
+        if (!standard(Add(layout.door, {i, 0}))) return false;
+    }
+    bool stationFits = true;
+    EachCell(layout.station, [&](GridCoord cell) { stationFits = stationFits && standard(cell); });
+    if (!stationFits || generator.HeightOf(layout.e2Out) != ZoneHeight::Standard) return false;
+    for (auto i = 1; i <= layout.corridor; ++i) {
+        if (!standard(layout.Corridor(i))) return false;
+    }
+    return true;
+}
+
+inline std::uint64_t EdgeId(GridCoord a, GridCoord b) {
+    if (b.x < a.x || b.y < a.y) std::swap(a, b);
+    return MapGenerator::EdgeId(a, a.x < b.x);
+}
+
+// Each planner pass reads revision-zero chunks at the time the floor starts.
+struct ChunkCache final {
+    MapGenerator& generator;
+    const MapCarve* carve = nullptr;
+    std::map<GridCoord, ChunkSnapshot, CoordLess> chunks;
+
+    const ChunkSnapshot& Get(GridCoord coord) {
+        const auto found = chunks.find(coord);
+        if (found != chunks.end()) return found->second;
+        auto chunk = generator.Generate(coord);
+        if (carve) carve->Apply(generator, chunk);
+        return chunks.emplace(coord, std::move(chunk)).first->second;
+    }
+
+    EdgeKind Edge(GridCoord a, GridCoord b) {
+        if (b.x < a.x || b.y < a.y) std::swap(a, b);
+        const auto coord = MapGenerator::ChunkOf(a);
+        const auto origin = MapGenerator::Cell(coord, 0, 0);
+        const auto index = LocalIndex(a.x - origin.x, a.y - origin.y);
+        const auto& chunk = Get(coord);
+        return a.x < b.x ? chunk.east[index] : chunk.north[index];
+    }
+};
+
+struct Candidate final {
+    StartGroupPlan plan;
+    std::map<std::uint64_t, MapCarveEdge, EdgeLess> forced;
+    std::vector<MapCarveKeyMove> keyMoves;
+    std::vector<std::pair<GridCoord, CellRect>> dropped;
+
+    void Force(GridCoord a, GridCoord b, EdgeKind kind, bool isProtected = true) {
+        if (b.x < a.x || b.y < a.y) std::swap(a, b);
+        forced.insert_or_assign(EdgeId(a, b), MapCarveEdge{a, b, kind, isProtected});
+    }
+
+    bool IsProtected(GridCoord a, GridCoord b) const {
+        const auto found = forced.find(EdgeId(a, b));
+        return found != forced.end() && found->second.isProtected;
+    }
+
+    EdgeKind Edge(ChunkCache& raw, GridCoord a, GridCoord b) const {
+        const auto found = forced.find(EdgeId(a, b));
+        return found == forced.end() ? raw.Edge(a, b) : found->second.kind;
+    }
+
+    EdgeKind OuterEdge(MapGenerator& generator, GridCoord a, GridCoord b) const {
+        const auto found = forced.find(EdgeId(a, b));
+        if (found != forced.end()) return found->second.kind;
+        if (b.x < a.x || b.y < a.y) std::swap(a, b);
+        return generator.BorderEdge(a, b.x > a.x);
+    }
+};
+
+inline void ForceStation(Candidate& candidate, const StartGroupTemplate& station) {
+    const auto& layout = candidate.plan.layout;
+    const auto rect = layout.station;
+    const auto x0 = rect.x, x1 = rect.x + rect.w - 1, y0 = rect.y, y1 = rect.y + rect.h - 1;
+    EachCell(rect, [&](GridCoord cell) {
+        if (cell.x < x1) candidate.Force(cell, Add(cell, {1, 0}), station.InnerEast(cell.x - x0, cell.y - y0));
+        if (cell.y < y1) candidate.Force(cell, Add(cell, {0, 1}), station.InnerNorth(cell.x - x0, cell.y - y0));
+    });
+    for (auto x = x0; x <= x1; ++x) {
+        candidate.Force({x, y0 - 1}, {x, y0}, EdgeKind::Wall);
+        candidate.Force({x, y1}, {x, y1 + 1}, x == layout.e1In.x ? EdgeKind::Arch : EdgeKind::Wall);
+    }
+    for (auto y = y0; y <= y1; ++y) {
+        candidate.Force({x0 - 1, y}, {x0, y}, y == layout.e2In.y ? EdgeKind::Arch : EdgeKind::Wall);
+        candidate.Force({x1, y}, {x1 + 1, y}, EdgeKind::Wall);
+    }
+}
+
+class Connectivity final {
+public:
+    explicit Connectivity(std::size_t count) : parent_(count), lower_(count) {
+        std::iota(parent_.begin(), parent_.end(), std::size_t{0});
+    }
+
+    std::size_t Find(std::size_t i) {
+        while (parent_[i] != i) {
+            parent_[i] = parent_[parent_[i]];
+            i = parent_[i];
+        }
+        return i;
+    }
+
+    void MarkLower(std::size_t i) { lower_[Find(i)] = true; }
+    bool HasLower(std::size_t i) { return lower_[Find(i)]; }
+
+    void Join(std::size_t a, std::size_t b) {
+        a = Find(a);
+        b = Find(b);
+        if (a == b) return;
+        if (b < a) std::swap(a, b);
+        parent_[b] = a;
+        lower_[a] = lower_[a] || lower_[b];
+    }
+
+private:
+    std::vector<std::size_t> parent_;
+    std::vector<bool> lower_;
+};
+
+struct RepairOpening final {
+    GridCoord a, b;
+    EdgeKind kind;
+    std::int32_t cost;
+
+    static RepairOpening Between(MapGenerator& generator, GridCoord a, GridCoord b) {
+        const auto ha = generator.HeightOf(a), hb = generator.HeightOf(b);
+        if (ha == hb) return {a, b, EdgeKind::Arch, 1};
+        if (ha == ZoneHeight::Tall || hb == ZoneHeight::Tall) return {a, b, EdgeKind::Window, 9};
+        return {a, b, EdgeKind::Door, 2};
+    }
+
+    bool operator<(const RepairOpening& other) const {
+        return cost != other.cost ? cost < other.cost : EdgeLess{}(EdgeId(a, b), EdgeId(other.a, other.b));
+    }
+
+    void Force(Candidate& candidate, std::int32_t& count, bool lowerPiece = false) const {
+        candidate.Force(a, b, kind, false);
+        ++count;
+        if (kind == EdgeKind::Window) {
+            if (lowerPiece) ++candidate.plan.windowJoins;
+            else ++candidate.plan.tallWindowJoins;
+        }
+    }
+};
+
+using CellIndex = std::map<GridCoord, std::size_t, CoordLess>;
+
+template <class Excluded>
+CellIndex Index(const std::vector<GridCoord>& cells, Excluded excluded) {
+    CellIndex result;
+    for (std::size_t i = 0; i < cells.size(); ++i) {
+        if (!excluded(cells[i])) result.emplace(cells[i], i);
+    }
+    return result;
+}
+
+inline bool InRegion(const Candidate& candidate, GridCoord cell) {
+    return candidate.plan.carve.IsPinned(MapGenerator::ChunkOf(cell));
+}
+
+inline void KeepCheapest(std::map<std::size_t, RepairOpening>& openings,
+                         std::size_t piece, RepairOpening opening) {
+    const auto found = openings.find(piece);
+    if (found == openings.end() || opening < found->second) openings.insert_or_assign(piece, opening);
+}
+
+inline std::set<std::size_t> Pieces(Connectivity& joiner, const CellIndex& index) {
+    std::set<std::size_t> pieces;
+    for (const auto& entry : index) pieces.insert(joiner.Find(entry.second));
+    return pieces;
+}
+
+template <class Excluded>
+void RepairGeometric(ChunkCache& raw, Candidate& candidate, const std::vector<GridCoord>& cells, Excluded excluded) {
+    const auto index = Index(cells, excluded);
+    auto& generator = raw.generator;
+    Connectivity joiner(cells.size());
+    for (const auto& [a, i] : index) {
+        if (generator.HeightOf(a) != ZoneHeight::Tall) joiner.MarkLower(i);
+        for (const auto step : {GridCoord{1, 0}, GridCoord{0, 1}}) {
+            const auto b = Add(a, step);
+            const auto found = index.find(b);
+            if (found == index.end()) continue;
+            if (candidate.IsProtected(a, b) && !Walkable(candidate.Edge(raw, a, b))) continue;
+            joiner.Join(i, found->second);
+        }
+    }
+
+    std::set<std::size_t> hasOut;
+    std::map<std::size_t, RepairOpening> best;
+    for (const auto& [a, i] : index) {
+        const auto piece = joiner.Find(i);
+        for (const auto step : Steps) {
+            const auto b = Add(a, step);
+            if (InRegion(candidate, b) || excluded(b)) continue;
+            const auto kind = candidate.OuterEdge(generator, a, b);
+            if (Walkable(kind) || (kind == EdgeKind::Window && !joiner.HasLower(piece))) {
+                hasOut.insert(piece);
+            } else if (kind == EdgeKind::Wall && !candidate.IsProtected(a, b)) {
+                KeepCheapest(best, piece, RepairOpening::Between(generator, a, b));
+            }
+        }
+    }
+
+    for (const auto piece : Pieces(joiner, index)) {
+        if (hasOut.count(piece)) continue;
+        const auto found = best.find(piece);
+        if (found == best.end()) ++candidate.plan.repairFailures;
+        else found->second.Force(candidate, candidate.plan.repairA, joiner.HasLower(piece));
+    }
+}
+
+template <class Excluded>
+void RepairJoin(ChunkCache& raw, Candidate& candidate, const std::vector<GridCoord>& cells,
+                Excluded excluded, std::int32_t& count) {
+    const auto index = Index(cells, excluded);
+    auto& generator = raw.generator;
+    const auto outNode = cells.size();
+    Connectivity walk(outNode), glass(outNode + 1);
+    std::vector<RepairOpening> inner, border;
+    std::set<std::size_t> walkOut;
+    for (const auto& [a, i] : index) {
+        if (generator.HeightOf(a) != ZoneHeight::Tall) {
+            walk.MarkLower(i);
+            glass.MarkLower(i);
+        }
+        for (const auto step : Steps) {
+            const auto b = Add(a, step);
+            if (!InRegion(candidate, b)) {
+                if (excluded(b)) continue;
+                const auto kind = candidate.OuterEdge(generator, a, b);
+                if (Walkable(kind)) walkOut.insert(i);
+                if (kind != EdgeKind::Wall) glass.Join(i, outNode);
+                else if (!candidate.IsProtected(a, b)) border.push_back(RepairOpening::Between(generator, a, b));
+                continue;
+            }
+            if (step.x < 0 || step.y < 0) continue;
+            const auto next = index.find(b);
+            if (next == index.end()) continue;
+            const auto kind = candidate.Edge(raw, a, b);
+            if (Walkable(kind)) walk.Join(i, next->second);
+            if (kind != EdgeKind::Wall) glass.Join(i, next->second);
+            else if (!candidate.IsProtected(a, b)) inner.push_back(RepairOpening::Between(generator, a, b));
+        }
+    }
+
+    const auto tallFree = [&](std::size_t i) { return glass.HasLower(i) || glass.Find(i) == glass.Find(outNode); };
+    std::sort(inner.begin(), inner.end());
+    for (const auto& opening : inner) {
+        const auto ia = index.at(opening.a), ib = index.at(opening.b);
+        const auto ra = walk.Find(ia), rb = walk.Find(ib);
+        if (ra == rb) continue;
+        const auto la = walk.HasLower(ra), lb = walk.HasLower(rb);
+        if (!(la && lb) && (la || tallFree(ia)) && (lb || tallFree(ib))) continue;
+        opening.Force(candidate, count);
+        if (Walkable(opening.kind)) walk.Join(ia, ib);
+        glass.Join(ia, ib);
+    }
+
+    std::set<std::size_t> pieceOut;
+    for (const auto i : walkOut) pieceOut.insert(walk.Find(i));
+    std::map<std::size_t, RepairOpening> best;
+    for (const auto& opening : border) KeepCheapest(best, walk.Find(index.at(opening.a)), opening);
+    for (const auto piece : Pieces(walk, index)) {
+        const auto lower = walk.HasLower(piece);
+        if (lower ? pieceOut.count(piece) != 0 : tallFree(piece)) continue;
+        const auto found = best.find(piece);
+        if (found != best.end() && (!lower || found->second.cost < 9)) {
+            found->second.Force(candidate, count);
+        } else if (lower && (glass.Find(piece) == glass.Find(outNode) || found != best.end())) {
+            ++candidate.plan.windowJoins;
+        } else {
+            ++candidate.plan.repairFailures;
+        }
+    }
+}
+
+inline void DropRoomsAndMoveKeys(ChunkCache& raw, Candidate& candidate) {
+    const auto& layout = candidate.plan.layout;
+    auto& carve = candidate.plan.carve;
+    auto& generator = raw.generator;
+    ChunkCache trimmed{generator, &carve, {}};
+    for (const auto coord : carve.Pins()) {
+        const auto& chunk = raw.Get(coord);
+        for (const auto room : chunk.rooms) {
+            bool hit = false, outside = false;
+            EachCell(room, [&](GridCoord local) {
+                if (layout.Protected(MapGenerator::Cell(coord, local.x, local.y))) hit = true;
+                else outside = true;
+            });
+            if (!hit) continue;
+            ++candidate.plan.roomDrops;
+            if (outside) ++candidate.plan.roomDropsOutside;
+            candidate.dropped.emplace_back(coord, room);
+        }
+    }
+
+    std::vector<GridCoord> zones;
+    const auto addZone = [&](GridCoord cell) {
+        const auto id = generator.ZoneOf(cell).id;
+        if (std::find(zones.begin(), zones.end(), id) == zones.end()) zones.push_back(id);
+    };
+    EachCell(layout.station, addZone);
+    addZone(layout.exit);
+    const auto off = [&](GridCoord cell) { return layout.InStation(cell) || cell == layout.exit; };
+    for (const auto id : zones) {
+        const auto zone = generator.Zone(id);
+        if (zone.height == ZoneHeight::Tall) continue;
+        const auto& home = trimmed.Get(id);
+        if (!home.hasKey || (!off(home.keyCell) && !off(home.keySiteCell))) continue;
+
+        auto best = std::numeric_limits<float>::max();
+        auto to = home.keySiteCell;
+        EachCell({(id.x - 2) * N, (id.y - 2) * N, 5 * N, 5 * N}, [&](GridCoord cell) {
+            if (off(cell) || generator.ZoneOf(cell).id != id) return;
+            const auto x = (cell.x + .5f) * CellSize - zone.siteX;
+            const auto z = (cell.y + .5f) * CellSize - zone.siteZ;
+            const auto distance = x * x + z * z;
+            if (distance >= best) return;
+            best = distance;
+            to = cell;
+        });
+        candidate.keyMoves.push_back({id, home.keyCell, home.keySiteCell, to});
+    }
+}
+
+inline Candidate BuildCarve(ChunkCache& raw, const StartGroupTemplate& station, StartGroupPlan plan) {
+    Candidate result;
+    result.plan = std::move(plan);
+    const auto& layout = result.plan.layout;
+    ForceStation(result, station);
+    for (auto i = 1; i <= layout.corridor; ++i) result.Force(layout.Corridor(i), layout.Corridor(i + 1), EdgeKind::Open);
+    for (const auto step : {GridCoord{-1, 0}, GridCoord{1, 0}}) {
+        result.Force(layout.front, Add(layout.front, step), EdgeKind::Wall);
+        result.Force(layout.exit, Add(layout.exit, step), EdgeKind::Wall);
+    }
+    result.Force(layout.exit, Add(layout.exit, {0, 1}), EdgeKind::Wall);
+    result.Force(layout.front, layout.exit, EdgeKind::Open);
+    for (auto k = 0; k < SightlineCells; ++k) {
+        const auto a = Add(layout.front, {0, -k});
+        for (const auto step : Steps) {
+            const auto b = Add(a, step);
+            if (b != layout.exit && !result.forced.count(EdgeId(a, b)) && raw.Edge(a, b) == EdgeKind::Window) {
+                result.Force(a, b, EdgeKind::Wall);
+                ++result.plan.glassWalled;
+            }
+        }
+    }
+
+    std::vector<GridCoord> protectedCells;
+    EachCell(layout.station, [&](GridCoord cell) { protectedCells.push_back(cell); });
+    for (auto i = 1; i <= layout.corridor; ++i) protectedCells.push_back(layout.Corridor(i));
+    protectedCells.push_back(layout.exit);
+    std::set<GridCoord, CoordLess> pins;
+    for (const auto cell : protectedCells) {
+        result.plan.carve.Protect(cell);
+        pins.insert(MapGenerator::ChunkOf(cell));
+    }
+    std::vector<GridCoord> regionCells;
+    for (const auto coord : pins) {
+        result.plan.carve.Pin(coord);
+        const auto origin = MapGenerator::Cell(coord, 0, 0);
+        EachCell({origin.x, origin.y, N, N}, [&](GridCoord cell) { regionCells.push_back(cell); });
+    }
+    DropRoomsAndMoveKeys(raw, result);
+    const auto excludedC = [&](GridCoord cell) { return layout.InStation(cell) || cell == layout.exit; };
+    const auto excludedAB = [&](GridCoord cell) { return excludedC(cell) || layout.InStrip(cell); };
+    RepairGeometric(raw, result, regionCells, excludedAB);
+    RepairJoin(raw, result, regionCells, excludedAB, result.plan.repairB);
+    RepairJoin(raw, result, regionCells, excludedC, result.plan.repairC);
+    return result;
+}
+
+template <class Edge>
+bool LeadsOn(const StartGroupLayout& layout, GridCoord start, Edge edge) {
+    std::set<GridCoord, CoordLess> seen{start, layout.door};
+    std::queue<GridCoord> queue;
+    queue.push(start);
+    while (!queue.empty()) {
+        const auto cell = queue.front();
+        queue.pop();
+        for (const auto step : Steps) {
+            const auto next = Add(cell, step);
+            if (seen.count(next) || layout.InStrip(next) || layout.InStation(next) || next == layout.exit
+                || !Walkable(edge(cell, next))) continue;
+            seen.insert(next);
+            if (seen.size() >= LeadsOnCells) return true;
+            queue.push(next);
+        }
+    }
+    return false;
+}
+
+inline void FinishCarve(MapGenerator& generator, const StartGroupTemplate& station, Candidate& candidate) {
+    auto& plan = candidate.plan;
+    const auto& layout = plan.layout;
+    auto hash = UINT64_C(14695981039346656037);
+    const auto add = [&](std::uint64_t value) {
+        for (auto i = 0; i < 8; ++i) {
+            hash ^= static_cast<std::uint8_t>(value >> (8 * i));
+            hash *= UINT64_C(1099511628211);
+        }
+    };
+    const auto addCoord = [&](GridCoord coord) {
+        add(static_cast<std::uint64_t>(coord.x));
+        add(static_cast<std::uint64_t>(coord.y));
+    };
+    addCoord(plan.root);
+    addCoord(layout.door);
+    addCoord(layout.exit);
+    for (const auto& [id, edge] : candidate.forced) {
+        plan.carve.ForceEdge(edge.a, edge.b, edge.kind, edge.isProtected);
+        if (MapGenerator::ChunkOf(edge.a) != MapGenerator::ChunkOf(edge.b)
+            && generator.BorderEdge(edge.a, edge.b.x > edge.a.x) != edge.kind) ++plan.borderOverrides;
+        add(id);
+        add(static_cast<std::uint64_t>(edge.kind));
+    }
+    plan.carve.SetArch(layout.e1In, layout.e1Out, {station.e1Width, .5f * CellSize});
+    plan.carve.SetArch(layout.e2In, layout.e2Out, {station.e2Width, .5f * CellSize});
+    EachCell(layout.station, [&](GridCoord cell) {
+        plan.carve.AddLamp(cell, station.LampAt(cell.x - layout.station.x, cell.y - layout.station.y));
+    });
+    plan.carve.AddLamp(layout.e1Out, ModuleLamp::Steady);
+    for (const auto& move : candidate.keyMoves) {
+        plan.carve.MoveKey(move);
+        addCoord(move.zone);
+        addCoord(move.to);
+    }
+    for (const auto& [coord, room] : candidate.dropped) {
+        addCoord(coord);
+        add(static_cast<std::uint64_t>(room.x));
+        add(static_cast<std::uint64_t>(room.y));
+        add(static_cast<std::uint64_t>(room.w));
+        add(static_cast<std::uint64_t>(room.h));
+    }
+    plan.hash = hash;
+}
+
+inline bool ExitFits(ChunkCache& final, const StartGroupLayout& layout) {
+    const auto cell = layout.exit;
+    const auto strip = layout.strip;
+    if (strip.h > 0 && CellRect{strip.x - 1, strip.y - 1, strip.w + 2, strip.h + 2}.Contains(cell.x, cell.y)) {
+        return false;
+    }
+    const auto coord = MapGenerator::ChunkOf(cell);
+    const auto origin = MapGenerator::Cell(coord, 0, 0);
+    const auto i = cell.x - origin.x, j = cell.y - origin.y;
+    if (i < 1 || i > N - 2 || j < 1 || j > N - 2) return false;
+    const auto& chunk = final.Get(coord);
+    for (const auto& room : chunk.rooms) {
+        if (room.Contains(i, j)) return false;
+    }
+    constexpr auto C = N + 1;
+    if (chunk.pillar[i + j * C] || chunk.pillar[(i + 1) + j * C]
+        || chunk.pillar[i + (j + 1) * C] || chunk.pillar[(i + 1) + (j + 1) * C]) return false;
+    const auto& home = final.Get(final.generator.ZoneOf(cell).id);
+    return !home.hasKey || (home.keyCell != cell && home.keySiteCell != cell);
+}
+
+inline bool KeepsChunkWhole(ChunkCache& final, const StartGroupLayout& layout) {
+    const auto coord = MapGenerator::ChunkOf(layout.exit);
+    if (coord != MapGenerator::ChunkOf(layout.front)) return false;
+    const auto reach = [&](bool avoidExit) {
+        std::set<GridCoord, CoordLess> seen{layout.front};
+        std::vector<GridCoord> stack{layout.front};
+        while (!stack.empty()) {
+            const auto cell = stack.back();
+            stack.pop_back();
+            for (const auto step : Steps) {
+                const auto next = Add(cell, step);
+                if (seen.count(next) || MapGenerator::ChunkOf(next) != coord || layout.InStrip(next)
+                    || (avoidExit && next == layout.exit) || final.Edge(cell, next) == EdgeKind::Wall) continue;
+                seen.insert(next);
+                stack.push_back(next);
+            }
+        }
+        return seen;
+    };
+    const auto withExit = reach(false);
+    return withExit.count(layout.exit) && reach(true).size() + 1 == withExit.size();
+}
+
+inline bool ClearSightline(ChunkCache& final, const StartGroupLayout& layout) {
+    const auto exitChunk = MapGenerator::ChunkOf(layout.exit);
+    for (auto k = 0; k < SightlineCells; ++k) {
+        const auto cell = Add(layout.front, {0, -k});
+        const auto coord = MapGenerator::ChunkOf(cell);
+        for (const auto step : Steps) {
+            const auto next = Add(cell, step);
+            if (next == layout.exit) continue;
+            if (final.Edge(cell, next) == EdgeKind::Window) return false;
+            if (coord != exitChunk && coord == MapGenerator::ChunkOf(next) && !final.carve->IsPinned(coord)
+                && (final.generator.HeightOf(cell) == ZoneHeight::Tall) != (final.generator.HeightOf(next) == ZoneHeight::Tall)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+inline std::int32_t ExitDistance(ChunkCache& final, const StartGroupLayout& layout) {
+    std::map<GridCoord, std::int32_t, CoordLess> seen{{layout.door, 0}};
+    std::queue<GridCoord> queue;
+    queue.push(layout.door);
+    while (!queue.empty()) {
+        const auto cell = queue.front();
+        queue.pop();
+        const auto distance = seen.at(cell);
+        if (cell == layout.front) return distance + 1;
+        if (distance >= MaxExitDistance) continue;
+        for (const auto step : Steps) {
+            const auto next = Add(cell, step);
+            if (seen.count(next) || next == layout.exit || layout.InStrip(next) || !Walkable(final.Edge(cell, next))) continue;
+            seen.emplace(next, distance + 1);
+            queue.push(next);
+        }
+    }
+    return -1;
+}
+
+inline bool ValidateFinal(MapGenerator& generator, StartGroupPlan& plan) {
+    plan.carve.InstallBorders(generator);
+    ChunkCache final{generator, &plan.carve, {}};
+    const auto& layout = plan.layout;
+    const auto edge = [&](GridCoord a, GridCoord b) { return final.Edge(a, b); };
+    if (LeadsOn(layout, layout.e2Out, edge) != plan.leadsOnE2 || LeadsOn(layout, layout.e1Out, edge) != plan.leadsOnC1
+        || edge(layout.door, Add(layout.door, {-1, 0})) != EdgeKind::Open
+        || !ExitFits(final, layout) || !KeepsChunkWhole(final, layout) || !ClearSightline(final, layout)
+        || generator.HeightOf(layout.front) != ZoneHeight::Standard) return false;
+    const auto west = Add(layout.front, {-1, 0}), east = Add(layout.front, {1, 0});
+    if (!layout.InStrip(west) && !layout.InStrip(east) && Walkable(edge(layout.front, west)) && Walkable(edge(layout.front, east))) {
+        return false;
+    }
+    plan.distance = ExitDistance(final, layout);
+    return plan.distance >= 0;
+}
+
+}  // namespace start_group_detail
+
+// Recreate the Unity floor-1 plan from an untouched revision-zero map. The
+// caller can install the returned carve into its own generator and cache.
+inline std::optional<StartGroupPlan> PlanStartGroup(MapGenerator& generator, const StartGroupTemplate& station,
+                                                   GridCoord doorWorldCell, std::int32_t stripRows = 20) {
+    using namespace start_group_detail;
+    if (!station.Valid() || stripRows < 0) return {};
+    constexpr auto Margin = (RootRings + 8) * PeriodCells;
+    const auto minDoor = std::numeric_limits<std::int32_t>::min() + Margin;
+    const auto maxDoor = std::numeric_limits<std::int32_t>::max() - Margin;
+    if (doorWorldCell.x < minDoor || doorWorldCell.x > maxDoor
+        || static_cast<std::int64_t>(doorWorldCell.y) - stripRows < minDoor || doorWorldCell.y > maxDoor) return {};
+
+    auto planningGenerator = generator;
+    planningGenerator.SetBorderOverrides({});
+    ChunkCache raw{planningGenerator, nullptr, {}};
+    std::optional<Candidate> first, chosen;
+    std::int32_t rootIndex = 0, tried = 0;
+    for (auto ring = 0; ring <= RootRings && !chosen && tried <= MaxLeadsOnRetries; ++ring) {
+        for (auto b = -ring; b <= ring && !chosen && tried <= MaxLeadsOnRetries; ++b) {
+            for (auto a = -ring; a <= ring && !chosen && tried <= MaxLeadsOnRetries; ++a) {
+                if (std::max(std::abs(a), std::abs(b)) != ring) continue;
+                StartGroupPlan plan;
+                plan.root = {a * PeriodCells, b * PeriodCells};
+                plan.rootIndex = rootIndex++;
+                plan.ring = ring;
+                plan.layout = MakeLayout(station, {doorWorldCell.x - plan.root.x, doorWorldCell.y - plan.root.y}, stripRows);
+                if (!ZoneFits(planningGenerator, plan.layout)) continue;
+
+                ++tried;
+                auto candidate = BuildCarve(raw, station, std::move(plan));
+                const auto edge = [&](GridCoord from, GridCoord to) { return candidate.Edge(raw, from, to); };
+                auto& p = candidate.plan;
+                p.leadsOnE2 = LeadsOn(p.layout, p.layout.e2Out, edge);
+                p.leadsOnC1 = LeadsOn(p.layout, p.layout.e1Out, edge);
+                if (p.leadsOnE2 && p.leadsOnC1 && p.windowJoins == 0 && p.repairFailures == 0) chosen = std::move(candidate);
+                else if (!first) first = std::move(candidate);
+            }
+        }
+    }
+    if (!chosen) chosen = std::move(first);
+    if (!chosen) return {};
+    FinishCarve(planningGenerator, station, *chosen);
+    auto& plan = chosen->plan;
+    plan.zoneRoots = tried;
+    plan.leadsOnRetries = tried - 1;
+    if (!ValidateFinal(planningGenerator, plan)) return {};
+    return std::move(plan);
+}
+
+}  // namespace frontrooms::migration

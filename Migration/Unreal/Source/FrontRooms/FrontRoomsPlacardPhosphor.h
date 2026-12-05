@@ -1,0 +1,41 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "../../../UnrealCore/FrontRoomsPlacardPhosphor.hpp"
+
+class UMaterialInstanceDynamic;
+class UStaticMeshComponent;
+
+namespace FrontRoomsPlacardPhosphor
+{
+    inline const FName RoomSheet(TEXT("FrontRoomsPlacardRoomSheet"));
+    inline const FName LockedSheet(TEXT("FrontRoomsPlacardLockedSheet"));
+    inline const FName Emission(TEXT("FrontRoomsPlacardEmission"));
+
+    struct FSample
+    {
+        bool bBuilt = false;
+        frontrooms::migration::ModuleLamp Mode = frontrooms::migration::ModuleLamp::Off;
+        float LogicalLevel = 0.f;
+    };
+
+    class FState
+    {
+    public:
+        bool Bind(UStaticMeshComponent& Frame, FIntPoint InCell);
+        void SelectStationSheet(bool bExitLocked);
+        void Tick(TFunctionRef<FSample(FIntPoint)> Query, bool bCalm, bool bCaught, float Seconds);
+        UMaterialInstanceDynamic* GetMaterial() const { return Material.Get(); }
+        FIntPoint GetCell() const { return Cell; }
+        float GetShown() const { return Ink.shown; }
+
+    private:
+        TWeakObjectPtr<UMaterialInstanceDynamic> Material;
+        FIntPoint Cell = FIntPoint::ZeroValue;
+        frontrooms::migration::ModuleLamp Mode = frontrooms::migration::ModuleLamp::Off;
+        frontrooms::migration::placard::Phosphor Ink;
+        float ModeAge = 0.f;
+        FLinearColor Last = FLinearColor::Black;
+        bool bFrozen = false;
+    };
+}

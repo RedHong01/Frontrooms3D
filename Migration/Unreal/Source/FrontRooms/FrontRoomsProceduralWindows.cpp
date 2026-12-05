@@ -1,0 +1,209 @@
+#include "FrontRoomsProceduralWorld.h"
+#include "FrontRoomsEnvironmentAudio.h"
+
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "../../../UnrealCore/FrontRoomsMapGenerator.hpp"
+
+namespace
+{
+    using namespace frontrooms::migration;
+    constexpr double TileCm = MapConstants::CellSizeMeters * 100.0;
+
+    EFrontRoomsWindowTarget ReachableWindow(const AFrontRoomsStreamedWindow* Window, const FHitResult& Hit, FVector Eye)
+    {
+        if (!Window || !Hit.bBlockingHit ||
+            FVector::DistSquared(Eye, Hit.ImpactPoint) > FMath::Square(AFrontRoomsStreamedWindow::Reach))
+            return EFrontRoomsWindowTarget::None;
+        return Window->AimTarget(Hit.GetComponent());
+    }
+}
+
+AFrontRoomsStreamedWindow* AFrontRoomsProceduralWorld::FindLoadedWindow(FFrontRoomsDoorEdgeKey Key) const
+{
+    const auto* Window = LoadedWindows.Find(Key);
+    return Window ? Window->Get() : nullptr;
+}
+
+bool AFrontRoomsProceduralWorld::IsWindowOpen(FFrontRoomsDoorEdgeKey Key) const
+{
+    if (const auto* Window = FindLoadedWindow(Key)) return Window->IsOpen();
+    const auto* Rest = WindowRest.Find(Key);
+    return Rest && Rest->IsOpen();
+}
+
+TOptional<FFrontRoomsWindowVault> AFrontRoomsProceduralWorld::FindWindowVault(FVector Feet, FVector Input) const
+{
+    if (Input.SizeSquared2D() < .1) return {};
+    const FVector Local = GetActorTransform().InverseTransformPosition(Feet);
+    const FIntPoint Cell(FMath::FloorToInt32(Local.Y / TileCm), FMath::FloorToInt32(Local.X / TileCm));
+    const FFrontRoomsDoorEdgeKey Edges[] = {{Cell, false}, {Cell - FIntPoint(1, 0), false},
+        {Cell, true}, {Cell - FIntPoint(0, 1), true}};
+    for (const FFrontRoomsDoorEdgeKey Edge : Edges)
+        if (const auto* Window = FindLoadedWindow(Edge))
+            if (auto Vault = Window->TryStartVault(Feet, Input)) return Vault;
+    return {};
+}
+
+void AFrontRoomsProceduralWorld::RefreshWindows(MapGenerator* Generator)
+{
+    TSet<FFrontRoomsDoorEdgeKey> Desired;
+    for (const auto& Chunk : Chunks)
+        for (const FFrontRoomsDoorEdgeKey& Edge : Chunk.Value.WindowEdges) Desired.Add(Edge);
+
+    static uint64 DebrisReleaseOrder = 0;
+    bool bReleasedDebris = false;
+    for (auto It = LoadedWindows.CreateIterator(); It; ++It)
+    {
+        if (IsValid(It.Value()) && Desired.Contains(It.Key())) continue;
+        if (auto* Window = It.Value().Get(); IsValid(Window))
+        {
+            if (Window->HasRestChange())
+            {
+                auto State = Window->CaptureStreamedRest();
+                if (!State.settledShards.empty())
+                {
+                    State.debrisReleaseOrder = ++DebrisReleaseOrder;
+                    bReleasedDebris = true;
+                }
+                WindowRest.Add(It.Key(), MoveTemp(State));
+            }
+            Window->Destroy();
+        }
+        It.RemoveCurrent();
+    }
+    if (bReleasedDebris)
+    {
+        // Unity drops the oldest released floor glass above its session cap.
+        // Its window still remains broken and rebuilds with the frame teeth.
+        constexpr int32 MaxDebrisRecords = 512;
+        int32 Total = 0;
+        TArray<TPair<FFrontRoomsDoorEdgeKey, uint64>> Released;
+        for (const auto& Entry : WindowRest)
+        {
+            if (Entry.Value.settledShards.empty()) continue;
+            ++Total;
+            if (!Desired.Contains(Entry.Key)) Released.Emplace(Entry.Key, Entry.Value.debrisReleaseOrder);
+        }
+        if (Total > MaxDebrisRecords)
+        {
+            Released.Sort([](const auto& A, const auto& B) { return A.Value < B.Value; });
+            const int32 Evict = FMath::Min(Total - MaxDebrisRecords, Released.Num());
+            for (int32 I = 0; I < Evict; ++I)
+            {
+                auto& State = WindowRest.FindChecked(Released[I].Key);
+                State.settledShards = std::vector<WindowShardRest>{};
+            }
+        }
+    }
+    if (!Generator || Desired.IsEmpty()) return;
+
+    FActorSpawnParameters Params;
+    Params.Owner = this;
+    Params.ObjectFlags |= RF_Transient;
+    Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    for (const FFrontRoomsDoorEdgeKey& Key : Desired)
+    {
+        if (LoadedWindows.Contains(Key)) continue;
+        const GridCoord A{Key.Cell.X, Key.Cell.Y};
+        const GridCoord B{A.x + (Key.bNorth ? 0 : 1), A.y + (Key.bNorth ? 1 : 0)};
+        const double East = (A.x + (Key.bNorth ? .5 : 1.0)) * TileCm;
+        const double North = (A.y + (Key.bNorth ? 1.0 : .5)) * TileCm;
+        const FTransform Pose(FRotator(0, Key.bNorth ? 0.0 : 90.0, 0), FVector(North, East, 0));
+        auto* Window = GetWorld()->SpawnActor<AFrontRoomsStreamedWindow>(AFrontRoomsStreamedWindow::StaticClass(),
+            Pose * GetActorTransform(), Params);
+        if (!Window) continue;
+        const bool bRoomIsB = Generator->HeightOf(A) == ZoneHeight::Tall;
+        const bool bOffice = Generator->ZoneOf(bRoomIsB ? B : A).theme == ZoneTheme::Office;
+        const auto* Saved = WindowRest.Find(Key);
+        Window->InitializeWindow(Key, Saved ? *Saved : AFrontRoomsStreamedWindow::InitialRest(LoadedSeed, Key),
+            bRoomIsB, bOffice, bSashPry, IsFoiledWindow(Key));
+        Window->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform);
+        LoadedWindows.Add(Key, Window);
+    }
+}
+
+bool AFrontRoomsProceduralPreviewCharacter::BeginWindowUse(AFrontRoomsStreamedWindow& Window, const FHitResult& Hit,
+    FVector Eye, FVector Forward)
+{
+    const EFrontRoomsWindowTarget Target = ReachableWindow(&Window, Hit, Eye);
+    if (Target == EFrontRoomsWindowTarget::None) return false;
+    if (AimingWindow.Get() != &Window || HeldWindowTarget != Target)
+    {
+        ClearWindowUse();
+        if (!Window.BeginInteraction(Target, Hit.ImpactPoint, Eye, Forward)) return false;
+        AimingWindow = &Window;
+        HeldWindowTarget = Target;
+    }
+    bUseWindowHeld = true;
+    bUseWindowPressed = true;
+    return true;
+}
+
+void AFrontRoomsProceduralPreviewCharacter::ReleasePreviewUse()
+{
+    bUseWindowHeld = false;
+    if (!bTapWindows) ClearWindowUse();
+}
+
+void AFrontRoomsProceduralPreviewCharacter::ClearWindowUse()
+{
+    UFrontRoomsEnvironmentAudioSubsystem::StopWindowHold(*this);
+    WindowInput.Release();
+    bUseWindowHeld = false;
+    bUseWindowPressed = false;
+    if (auto* Window = AimingWindow.Get()) Window->ReleaseInteraction();
+    AimingWindow.Reset();
+    HeldWindowTarget = EFrontRoomsWindowTarget::None;
+    VisibleWindowProgress = 0.0f;
+}
+
+FText AFrontRoomsProceduralPreviewCharacter::UpdateWindowUse(AFrontRoomsStreamedWindow* Aimed,
+    const FHitResult& Hit, FVector Eye, float Seconds)
+{
+    const EFrontRoomsWindowTarget Target = ReachableWindow(Aimed, Hit, Eye);
+    if (Aimed != AimingWindow.Get() || Target != HeldWindowTarget)
+    {
+        ClearWindowUse();
+    }
+    if (Target == EFrontRoomsWindowTarget::None) return FText::GetEmpty();
+    const double Now = GetWorld()->GetTimeSeconds();
+    const float Effort = WindowInput.Step(Target, bTapWindows, bUseWindowPressed, bUseWindowHeld, Seconds, Now);
+    bUseWindowPressed = false;
+    if (Effort > 0.f && Aimed == AimingWindow.Get())
+    {
+        const auto Work = Aimed->AdvanceInteraction(Target, Effort);
+        VisibleWindowProgress = Work.progress;
+        const bool bGlass = Target == EFrontRoomsWindowTarget::Pane;
+        const FVector At = !bGlass && Hit.GetComponent() ? Hit.GetComponent()->Bounds.Origin : Aimed->OpeningCenterWorld();
+        UFrontRoomsEnvironmentAudioSubsystem::UpdateWindowHold(*this, *Aimed, bGlass, At, Work.progress);
+        if (Work.eventCount > 0)
+            if (auto* Runtime = RuntimeForPlayer()) Runtime->ReportWindowEvents(*Aimed, Work);
+        if (Aimed->IsOpen())
+        {
+            ClearWindowUse();
+            return FText::GetEmpty();
+        }
+    }
+    else UFrontRoomsEnvironmentAudioSubsystem::StopWindowHold(*this);
+    if (Target == EFrontRoomsWindowTarget::Pane)
+        return FText::FromString(bTapWindows ? TEXT("TAP E  ·  BREAK GLASS") : TEXT("HOLD E  ·  BREAK GLASS"));
+    if (Target == EFrontRoomsWindowTarget::FoiledLatch)
+        return FText::FromString(bTapWindows ? TEXT("TAP E  ·  PRY SASH  ·  ALARMED") : TEXT("HOLD E  ·  PRY SASH  ·  ALARMED"));
+    return FText::FromString(bTapWindows ? TEXT("TAP E  ·  PRY SASH") : TEXT("HOLD E  ·  PRY SASH"));
+}
+
+void AFrontRoomsProceduralPreviewCharacter::TickWindowVault(float Seconds)
+{
+    if (!ActiveVault) return;
+    VaultElapsed += Seconds;
+    const double HalfHeight = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    SetActorLocation(ActiveVault->FeetAt(VaultElapsed) + FVector::UpVector * HalfHeight,
+        false, nullptr, ETeleportType::TeleportPhysics);
+    FrontRoomsCamera->SetRelativeLocation(CameraBeforeVault - FVector::UpVector * ActiveVault->EyeDropCm(VaultElapsed));
+    if (VaultElapsed < AFrontRoomsStreamedWindow::VaultSeconds) return;
+    ActiveVault.Reset();
+    GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+}

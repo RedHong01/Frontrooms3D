@@ -1,0 +1,90 @@
+#pragma once
+
+// Air has no geometric surface normal. The stream gate tests the actual medium sample.
+// Coordinates are Unity-style X, absolute Y-up, Z in the current air view's basis.
+static const float FRTitleAirRoomLength = 12.;
+static const float FRTitleAirHalfWidth = 5.75;
+static const float FRTitleAirBottom = -1.70;
+static const float FRTitleAirTop = 2.90;
+static const float FRTitleAirFeather = .015;
+
+int FRTitleAirRoom(float3 p, float4 box)
+{
+    const float u = (p.z - box.y) / FRTitleAirRoomLength;
+    return abs(p.x - box.x) < FRTitleAirHalfWidth && p.y > FRTitleAirBottom &&
+        p.y < FRTitleAirTop && u > 0. && u < box.z ? (int)floor(u) : -1;
+}
+
+float FRTitleAirAperture(float offset, float halfWidth, float height, float sill, float head)
+{
+    const float s = FRTitleAirFeather;
+    return (1. - smoothstep(halfWidth - s, halfWidth + s, abs(offset))) *
+        smoothstep(sill - s, sill + s, height) * (1. - smoothstep(head - s, head + s, height));
+}
+
+float FRTitleAirDoor(Texture2D gate, float4 box, float3 a, float3 b, int k)
+{
+    const float2 door = gate.Load(int3(2 + clamp(k, 0, 5), 0, 0)).xy;
+    if (door.y > 1.5) return 1.;
+    if (door.y < .5) return 0.;
+    const float dz = b.z - a.z;
+    const float3 p = lerp(a, b, (door.x - a.z) / (abs(dz) > 1e-6 ? dz : 1e-6));
+    return FRTitleAirAperture(p.x - box.x, 1.219, p.y, 0., 2.66);
+}
+
+float FRTitleAirBetween(Texture2D gate, float4 box, float3 a, float3 b, int ra, int rb)
+{
+    const int lo = min(ra, rb);
+    const int delta = abs(ra - rb);
+    if (delta == 0) return 1.;
+    if (delta > 2) return 0.;
+    const float nearDoor = FRTitleAirDoor(gate, box, a, b, lo + 1);
+    return delta == 2 ? nearDoor * FRTitleAirDoor(gate, box, a, b, lo + 2) : nearDoor;
+}
+
+float FRTitleAirLeave(Texture2D gate, float4 box, float3 inner, float3 outer, int ri)
+{
+    const float3 d = outer - inner;
+    const float ox = outer.x - box.x;
+    const float end = box.y + box.z * FRTitleAirRoomLength;
+    const float tx = abs(ox) >= FRTitleAirHalfWidth ?
+        ((ox > 0. ? FRTitleAirHalfWidth : -FRTitleAirHalfWidth) - (inner.x - box.x)) / d.x : 2.;
+    const float ty = outer.y >= FRTitleAirTop ? (FRTitleAirTop - inner.y) / d.y :
+        (outer.y <= FRTitleAirBottom ? (FRTitleAirBottom - inner.y) / d.y : 2.);
+    const float tz = outer.z >= end ? (end - inner.z) / d.z :
+        (outer.z <= box.y ? (box.y - inner.z) / d.z : 2.);
+    const float3 at = inner + d * min(tx, min(ty, tz));
+    const int re = (int)clamp(floor((at.z - box.y) / FRTitleAirRoomLength), 0., box.z - 1.);
+    float vis = 0.;
+    if (tx <= ty && tx <= tz)
+    {
+        const float4 gap = gate.Load(int3(8 + clamp(re, 0, 4), 0, 0));
+        const float side = ox > 0. ? 1. : -1.;
+        if (gap.y * side > 0.)
+            vis = FRTitleAirAperture(at.z - (box.y + re * FRTitleAirRoomLength) - gap.x, abs(gap.y), at.y, gap.z, gap.w);
+    }
+    else if (tz < ty && outer.z >= end && box.w > .5)
+        vis = FRTitleAirDoor(gate, box, inner, outer, (int)box.z);
+    return vis > 0. ? vis * FRTitleAirBetween(gate, box, inner, at, ri, re) : 0.;
+}
+
+float FRTitleAirVisibility(Texture2D gate, float3 light, float3 probe)
+{
+    if (gate.Load(int3(1, 0, 0)).y < .5) return 1.;
+    const float4 box = gate.Load(int3(0, 0, 0));
+    const int rl = FRTitleAirRoom(light, box);
+    const int rp = FRTitleAirRoom(probe, box);
+    if (rl < 0 && rp < 0) return 1.;
+    if (rl >= 0 && rp >= 0) return FRTitleAirBetween(gate, box, light, probe, rl, rp);
+    return rl >= 0 ? FRTitleAirLeave(gate, box, light, probe, rl) : FRTitleAirLeave(gate, box, probe, light, rp);
+}
+
+float4 FRTitleAirTone(Texture2D gate, float3 p)
+{
+    const float toneFloor = gate.Load(int3(1, 0, 0)).x;
+    const int room = FRTitleAirRoom(p, gate.Load(int3(0, 0, 0)));
+    if (toneFloor < 0. || room < 0) return 0.;
+    const float4 tone = gate.Load(int3(13 + room, 0, 0));
+    const float3 tint = dot(tone.yzw, tone.yzw) > 0. ? tone.yzw : float3(1., 1., 1.);
+    return float4(tint * lerp(toneFloor, 1., saturate(tone.x)), 1.);
+}

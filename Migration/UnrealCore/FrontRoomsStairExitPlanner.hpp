@@ -1,0 +1,282 @@
+#pragma once
+
+#include "FrontRoomsWalkableStair.hpp"
+
+namespace frontrooms::migration {
+
+struct StairExitBand final {
+    std::int32_t min = 14, max = 22;
+
+    static constexpr StairExitBand ForFloor(std::int32_t floor) {
+        return {14, floor <= 1 ? 18 : 22};
+    }
+};
+
+struct StairExitPlan final {
+    WalkableStairExit stair;
+    std::int32_t distance = 0;
+    StairExitBand band;
+    bool widened = false, throughGlass = false, corridor = false;
+    std::int32_t candidates = 0, deadEnds = 0;
+    std::int32_t nearestGap = 0, nearest = 0, nearestDeadEnds = 0;
+    std::int32_t beforeFrontRules = 0, rejectedHeight = 0, rejectedSightline = 0, rejectedShiftOnly = 0;
+    std::int32_t lostToFrontRules = 0;
+    bool walkable = true;
+};
+
+// Geometry uses EffectiveEdge. AI route checks use PassageEdge so neither
+// shell serves as a shortcut through the maze. Generated chunk data is untouched.
+struct StairFloorReservation final {
+    CellRect startArea;
+    GridCoord startDoor;
+    std::optional<WalkableStairExit> exit;
+    bool startAreaCleared = false;
+
+    bool IsStart(GridCoord cell) const { return !startAreaCleared && startArea.Contains(cell.x, cell.y); }
+    bool IsExit(GridCoord cell) const { return exit && exit->area.Contains(cell.x, cell.y); }
+    bool IsReserved(GridCoord cell) const { return IsStart(cell) || IsExit(cell); }
+    bool IsExitChunk(GridCoord coord) const { return exit && MapGenerator::ChunkOf(exit->exit) == coord; }
+    void ClearStartArea() { startAreaCleared = true; }
+
+    // a and b must be adjacent. N-prime's opening belongs to the retained
+    // shell's far leaf. N's outgoing opening is a map-operated EXIT door.
+    EdgeKind EffectiveEdge(GridCoord a, GridCoord b, EdgeKind generated) const {
+        const auto startA = IsStart(a), startB = IsStart(b);
+        if (startA || startB) {
+            if (startA && startB) return EdgeKind::Open;
+            const auto walkableStart = startArea.w == 1 && startArea.h == 2
+                && startDoor.x == startArea.x && startDoor.y == startArea.y - 1;
+            if (!walkableStart) {
+                return a.x == b.x && (a.y < b.y ? startA : startB) ? EdgeKind::Open : EdgeKind::Wall;
+            }
+            return (a == startDoor && b == GridCoord{startArea.x, startArea.y})
+                    || (b == startDoor && a == GridCoord{startArea.x, startArea.y})
+                ? EdgeKind::Open : EdgeKind::Wall;
+        }
+        const auto exitA = IsExit(a), exitB = IsExit(b);
+        if (!exitA && !exitB) return generated;
+        if (exitA && exitB) return EdgeKind::Open;
+        return a == exit->front || b == exit->front ? EdgeKind::Door : EdgeKind::Wall;
+    }
+
+    EdgeKind PassageEdge(GridCoord a, GridCoord b, EdgeKind generated) const {
+        return IsReserved(a) || IsReserved(b) ? EdgeKind::Wall : generated;
+    }
+};
+
+namespace stair_exit_detail {
+
+using stair_floor_detail::Add;
+using stair_floor_detail::Chunks;
+using stair_floor_detail::CoordLess;
+using stair_floor_detail::Steps;
+using stair_floor_detail::Walkable;
+
+using Distances = std::map<GridCoord, std::int32_t, CoordLess>;
+
+inline Distances WalkDistances(Chunks& chunks, CellRect startArea, GridCoord door, std::int32_t maxSteps, bool glass,
+                               CellRect avoid = {}, std::optional<GridCoord> target = {}) {
+    Distances distances;
+    if (startArea.Contains(door.x, door.y) || avoid.Contains(door.x, door.y)) return distances;
+    distances.emplace(door, 0);
+    std::queue<GridCoord> queue;
+    queue.push(door);
+    while (!queue.empty()) {
+        const auto cell = queue.front();
+        queue.pop();
+        if (target && cell == *target) break;
+        const auto d = distances.at(cell);
+        if (d >= maxSteps) continue;
+        for (const auto step : Steps) {
+            const auto next = Add(cell, step);
+            if (distances.count(next) || startArea.Contains(next.x, next.y) || avoid.Contains(next.x, next.y)) continue;
+            const auto edge = chunks.Edge(cell, next);
+            if (edge == EdgeKind::Wall || (!glass && edge == EdgeKind::Window)) continue;
+            distances.emplace(next, d + 1);
+            queue.push(next);
+        }
+    }
+    return distances;
+}
+
+enum class SightlineView : std::uint8_t { Clear, Window, MayGetWindow };
+
+inline SightlineView Sightline(Chunks& chunks, const WalkableStairExit& stair) {
+    auto view = SightlineView::Clear;
+    const auto exitChunk = MapGenerator::ChunkOf(stair.exit);
+    for (auto k = 0; k < 3; ++k) {
+        const auto cell = Add(stair.front, {0, -k});
+        const auto coord = MapGenerator::ChunkOf(cell);
+        for (const auto step : Steps) {
+            const auto other = Add(cell, step);
+            if (other == stair.exit) continue;
+            if (chunks.Edge(cell, other) == EdgeKind::Window) return SightlineView::Window;
+            if (view != SightlineView::Clear || coord == exitChunk || coord != MapGenerator::ChunkOf(other)
+                || (chunks.carve && chunks.carve->IsPinned(coord))) continue;
+            const auto cellTall = chunks.generator.HeightOf(cell) == ZoneHeight::Tall;
+            const auto otherTall = chunks.generator.HeightOf(other) == ZoneHeight::Tall;
+            if (cellTall != otherTall) view = SightlineView::MayGetWindow;
+        }
+    }
+    return view;
+}
+
+inline bool CorridorPastDoor(Chunks& chunks, CellRect area, GridCoord front) {
+    const auto west = Add(front, {-1, 0}), east = Add(front, {1, 0});
+    return !area.Contains(west.x, west.y) && !area.Contains(east.x, east.y)
+        && Walkable(chunks.Edge(front, west)) && Walkable(chunks.Edge(front, east));
+}
+
+inline std::int32_t NearestGap(std::int32_t distance, StairExitBand asked) {
+    if (distance < asked.min) return asked.min - distance;
+    return distance > asked.max ? distance - asked.max : 0;
+}
+
+struct Candidate final {
+    WalkableStairExit geometry;
+    std::int32_t distance;
+    std::int32_t gap, sectorDistance;
+};
+
+inline void PickCandidate(std::vector<Candidate>& candidates, std::int32_t floorSeed, StairExitPlan& plan,
+                          const ReplanAsk* ask) {
+    if (ask) {
+        auto least = candidates.front().sectorDistance;
+        for (const auto& c : candidates) least = std::min(least, c.sectorDistance);
+        candidates.erase(std::remove_if(candidates.begin(), candidates.end(),
+            [&](const Candidate& c) { return c.sectorDistance != least; }), candidates.end());
+    }
+    plan.candidates = static_cast<std::int32_t>(candidates.size());
+    plan.nearestGap = candidates.front().gap;
+    for (const auto& c : candidates) {
+        if (c.geometry.deadEnd) ++plan.deadEnds;
+        plan.nearestGap = std::min(plan.nearestGap, c.gap);
+    }
+
+    std::vector<const Candidate*> nearest;
+    for (const auto& c : candidates) {
+        if (c.gap != plan.nearestGap) continue;
+        nearest.push_back(&c);
+        if (c.geometry.deadEnd) ++plan.nearestDeadEnds;
+    }
+
+    // The hash addresses a list sorted by X, then Y, after the dead-end
+    // preference. Search iteration order has no effect on that list.
+    plan.nearest = static_cast<std::int32_t>(nearest.size());
+    if (plan.nearestDeadEnds > 0) {
+        nearest.erase(std::remove_if(nearest.begin(), nearest.end(),
+            [](const Candidate* c) { return !c->geometry.deadEnd; }), nearest.end());
+    }
+    std::sort(nearest.begin(), nearest.end(), [](const Candidate* a, const Candidate* b) {
+        const auto x = a->geometry.exit, y = b->geometry.exit;
+        return x.x != y.x ? x.x < y.x : x.y < y.y;
+    });
+    const Candidate* pick = nullptr;
+    if (!ask) pick = nearest[MapHash::Hash(floorSeed, 0, 0, 83) % nearest.size()];
+    else pick = *std::min_element(nearest.begin(), nearest.end(),
+        [&](const Candidate* a, const Candidate* b) { return ask->Pick(a->geometry.exit, 0) < ask->Pick(b->geometry.exit, 0); });
+    plan.stair = pick->geometry;
+    plan.distance = pick->distance;
+}
+
+inline std::optional<StairExitPlan> TryBand(Chunks& chunks, CellRect area, GridCoord door, std::int32_t floorSeed,
+                                           StairExitBand band, StairExitBand asked, bool glass, std::int32_t& lost,
+                                           const ReplanAsk* ask, bool walkable) {
+    const auto maxSteps = band.max - 1;
+    const auto distances = WalkDistances(chunks, area, door, maxSteps, glass);
+    std::vector<Candidate> candidates;
+    StairExitPlan plan;
+    plan.band = band;
+    plan.walkable = walkable;
+    for (const auto& [front, rawSteps] : distances) {
+        const auto x = Add(front, {0, 1}), turn = Add(front, {0, 2});
+        WalkableStairExit stair{front, x, turn, {x.x, x.y, 1, walkable ? 2 : 1}, false};
+        if (!stair_floor_detail::ExitCellsFit(chunks, area, x, stair.area.h) || (ask && !ask->ExitFits(x, walkable))) continue;
+
+        auto steps = rawSteps;
+        const auto nearer = [&](GridCoord cell) {
+            const auto found = distances.find(cell);
+            return found != distances.end() && found->second < steps;
+        };
+        if (nearer(x) || (walkable && nearer(turn))) {
+            // An otherwise shortest path crossing the stair footprint will
+            // disappear when the shell owns it. Measure around both cells.
+            const auto avoiding = WalkDistances(chunks, area, door, maxSteps, glass, stair.area, front);
+            const auto found = avoiding.find(front);
+            if (found == avoiding.end()) continue;
+            steps = found->second;
+        }
+        const auto distance = steps + 1;
+        if (distance < band.min || distance > band.max || !stair_floor_detail::KeepsChunkWhole(chunks, area, stair)) continue;
+
+        ++plan.beforeFrontRules;
+        const auto standard = chunks.generator.HeightOf(front) == ZoneHeight::Standard;
+        const auto sightline = Sightline(chunks, stair);
+        if (!standard) ++plan.rejectedHeight;
+        if (sightline != SightlineView::Clear) {
+            ++plan.rejectedSightline;
+            if (sightline == SightlineView::MayGetWindow) ++plan.rejectedShiftOnly;
+        }
+        if (!standard || sightline != SightlineView::Clear) continue;
+        stair.deadEnd = stair_floor_detail::ExitDeadEnd(chunks, stair);
+        candidates.push_back({stair, distance, NearestGap(distance, asked), ask ? ask->SectorDistance(x) : 0});
+    }
+
+    if (candidates.empty()) {
+        lost += plan.beforeFrontRules;
+        return {};
+    }
+    PickCandidate(candidates, floorSeed, plan, ask);
+    return plan;
+}
+
+inline std::optional<StairExitPlan> ChooseExit(const MapGenerator& generator, CellRect startArea, GridCoord startDoor,
+                                              std::int32_t tier, StairExitBand band, const MapCarve* pinnedCarve,
+                                              const ReplanAsk* ask, const PlanningChunkRecords* records, bool walkable) {
+    if (startArea.Contains(startDoor.x, startDoor.y)) return {};
+    band.min = std::max(1, band.min);
+    band.max = std::max(band.min, band.max);
+    const std::array<StairExitBand, 4> bands{{
+        band, {std::min(band.min, 10), std::max(band.max, 30)}, {std::min(band.min, 6), std::max(band.max, 40)},
+        {std::min(band.min, 6), std::max({band.max, 40, ask ? ask->bandTop : 40})},
+    }};
+    auto probe = generator;
+    if (pinnedCarve) pinnedCarve->InstallBorders(probe);
+    Chunks chunks{probe, pinnedCarve, std::max(1, tier), {}, records};
+
+    std::int32_t lost = 0;
+    for (const auto glass : {false, true}) {
+        if (ask && glass) break;
+        const std::size_t count = ask ? bands.size() : bands.size() - 1;
+        for (std::size_t i = 0; i < count; ++i) {
+            if (i > 0 && bands[i].min == bands[i - 1].min && bands[i].max == bands[i - 1].max) continue;
+            auto plan = TryBand(chunks, startArea, startDoor, probe.Seed(), bands[i], band, glass, lost, ask, walkable);
+            if (!plan) continue;
+            plan->widened = i > 0;
+            plan->throughGlass = glass;
+            plan->lostToFrontRules = lost;
+            plan->corridor = CorridorPastDoor(chunks, startArea, plan->stair.front);
+            return plan;
+        }
+    }
+    return {};
+}
+
+}  // namespace stair_exit_detail
+
+// Choose the EXIT before reserving it in streamed geometry.
+inline std::optional<StairExitPlan> ChooseStairExit(const MapGenerator& generator, CellRect startArea, GridCoord startDoor,
+                                                   std::int32_t tier = 1, StairExitBand band = {},
+                                                   const MapCarve* pinnedCarve = nullptr, const ReplanAsk* ask = nullptr,
+                                                   const PlanningChunkRecords* records = nullptr) {
+    return stair_exit_detail::ChooseExit(generator, startArea, startDoor, tier, band, pinnedCarve, ask, records, true);
+}
+
+inline std::optional<StairExitPlan> ChooseVestibuleExit(const MapGenerator& generator, CellRect startArea, GridCoord startDoor,
+                                                       std::int32_t tier = 1, StairExitBand band = {},
+                                                       const MapCarve* pinnedCarve = nullptr, const ReplanAsk* ask = nullptr,
+                                                       const PlanningChunkRecords* records = nullptr) {
+    return stair_exit_detail::ChooseExit(generator, startArea, startDoor, tier, band, pinnedCarve, ask, records, false);
+}
+
+}  // namespace frontrooms::migration

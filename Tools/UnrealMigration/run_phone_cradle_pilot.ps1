@@ -1,6 +1,6 @@
 ﻿[CmdletBinding(DefaultParameterSetName = "Revision")]
 param(
-    [string]$Root = (Join-Path $PSScriptRoot "../.."),
+    [string]$Root,
     [Parameter(Mandatory = $true, ParameterSetName = "Revision")]
     [string]$UnityRevision,
     [Parameter(ParameterSetName = "Revision")]
@@ -17,6 +17,7 @@ param(
 $ErrorActionPreference = "Stop"
 if ($env:OS -ne "Windows_NT") { throw "Run this pilot on a Windows test checkout with the Unreal Win64 toolchain." }
 
+if (-not $Root) { $Root = Join-Path $PSScriptRoot "../.." }
 $Root = (Resolve-Path -LiteralPath $Root).Path
 $project = Join-Path $Root "Migration/Unreal/FrontRoomsss.uproject"
 $projectRoot = Split-Path -Parent $project
@@ -208,6 +209,9 @@ try {
         [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
     $engine = & (Join-Path $tools "resolve_unreal_engine.ps1") -Root $Root -UnrealEditorCmd $UnrealEditorCmd
     $report.engineVersion = $engine.Version
+    if ($engine.Version -ne "5.8.4") {
+        throw "PhoneCradle acceptance requires UE 5.8.4. Detected $($engine.Version). Pass -UnrealEditorCmd for the matching editor."
+    }
     $report.unrealImplementationSha256 = Get-ImplementationFingerprint
     if ($PSCmdlet.ParameterSetName -eq "Revision") {
         if (-not $SourceRepository) { $SourceRepository = $Root }
@@ -237,7 +241,7 @@ try {
 param([string]$BuildScript, [string]$Project)
 # The call operator runs the resolved Build.bat path. PowerShell supplies the
 # project path as a single native argument even when it contains spaces.
-& $BuildScript FrontRoomsEditor Win64 Development $Project -NoHotReloadFromIDE -NoUBA
+& $BuildScript FrontRoomsEditor Win64 Development $Project -NoHotReloadFromIDE -NoUBA -WaitMutex
 exit $LASTEXITCODE
 '@ | Set-Content -LiteralPath $worker -Encoding UTF8
     Invoke-PilotStage -Name "compile" -Executable "$env:SystemRoot/System32/WindowsPowerShell/v1.0/powershell.exe" -ProcessArguments @(
@@ -290,7 +294,7 @@ exit $LASTEXITCODE
             $beforeImport = (Get-Item -LiteralPath $packagePath).LastWriteTimeUtc
         }
         Invoke-PilotStage -Name "$pass-fbx" -Executable $engine.EditorCmd -ProcessArguments ($common + @(
-            "-run=ImportAssets", "-importsettings=$settings",
+            "-run=ImportAssets", "-importsettings=$settings", "-dest=$destination", "-nosourcecontrol",
             "-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False"
         ))
         $packages = @(Get-ChildItem -LiteralPath $meshFolder -Filter "*.uasset" -File | Sort-Object Name | ForEach-Object { $_.Name })

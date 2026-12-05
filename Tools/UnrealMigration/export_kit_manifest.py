@@ -22,6 +22,20 @@ def relative(repo: Path, path: Path) -> str:
     return path.relative_to(repo).as_posix()
 
 
+def is_animation_clip(data: dict[str, Any]) -> bool:
+    """Recognize motion-only payloads stored beside the static-mesh sidecars."""
+    pieces = data.get("pieces")
+    frames = data.get("frames")
+    return (
+        data.get("method") in ("ballistic", "choreographed")
+        and "triangles" not in data
+        and type(frames) is int and frames > 0
+        and isinstance(pieces, list) and bool(pieces)
+        and all(isinstance(piece, dict) and isinstance(piece.get("keys"), list)
+                and piece["keys"] for piece in pieces)
+    )
+
+
 def build_manifest(repo: Path) -> dict[str, Any]:
     model_root = repo / "Assets/Resources/Props/Models"
     records = []
@@ -30,12 +44,14 @@ def build_manifest(repo: Path) -> dict[str, Any]:
     for sidecar in sorted(model_root.glob("*.json")):
         data = json.loads(sidecar.read_text(encoding="utf-8"))
         model = model_root / (sidecar.stem + ".fbx")
+        if not model.is_file() and is_animation_clip(data):
+            continue
         record = {
             "name": data.get("name", sidecar.stem),
             "source": relative(repo, sidecar),
             "sourceSha256": digest(sidecar),
             "mesh": relative(repo, model),
-            "meshExists": model.exists(),
+            "meshExists": model.is_file(),
             "triangles": int(data.get("triangles", 0)),
             "trianglesLod1": int(data.get("trianglesLod1", 0)),
             "lodDistances": data.get("lodDistances", []),
@@ -66,7 +82,7 @@ def build_manifest(repo: Path) -> dict[str, Any]:
         totals["supports"] += len(record["supports"])
         totals["colliders"] += len(record["colliders"])
         totals["piles"] += int(record["pile"] is not None)
-        if not model.exists():
+        if not model.is_file():
             missing_fbx.append(record["name"])
 
     return {

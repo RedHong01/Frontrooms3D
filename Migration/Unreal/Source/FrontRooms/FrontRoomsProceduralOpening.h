@@ -1,0 +1,138 @@
+#pragma once
+
+#include "../../../UnrealCore/FrontRoomsFloorStation.hpp"
+#include "FrontRoomsOpeningEntrance.h"
+#include "FrontRoomsExitEnvironment.h"
+#include "FrontRoomsStationEnvironment.h"
+#include "FrontRoomsStreamedDoor.h"
+#include "FrontRoomsWalkableStairScene.h"
+#include "FrontRoomsVestibuleScene.h"
+#include "../../../UnrealCore/FrontRoomsVestibuleTransition.hpp"
+
+struct FFrontRoomsIncomingStair
+{
+    frontrooms::migration::WalkableStairExit Exit;
+    frontrooms::migration::WalkableStairTransition Transition;
+    FFrontRoomsWalkableStairScene Scene;
+};
+
+struct FFrontRoomsVestibule
+{
+    frontrooms::migration::VestibuleTransition Transition;
+    FFrontRoomsVestibuleScene Scene;
+};
+
+struct FFrontRoomsOpeningState
+{
+    int32 Seed = 0;
+    int32 FloorSeed = 0;
+    int32 Floor = 1;
+    std::optional<FFrontRoomsIncomingStair> Incoming;
+    std::optional<FFrontRoomsVestibule> IncomingVestibule;
+    std::optional<FFrontRoomsVestibule> OutgoingVestibule;
+    bool bVestibuleRun = false;
+    frontrooms::migration::StairFloorReservation Reservation;
+    std::optional<frontrooms::migration::WalkableStairExit> StairExit;
+    std::optional<frontrooms::migration::StairExitPlan> PlannedExit;
+    TOptional<frontrooms::migration::GridCoord> StationBeacon;
+    frontrooms::migration::StairFloorSeedPlan NextFloor;
+    frontrooms::migration::WalkableStairTransition Transition;
+    FFrontRoomsWalkableStairScene Stair;
+    frontrooms::migration::StartGroupPlan Plan;
+    std::optional<frontrooms::migration::FloorStationPlan> FloorStation;
+    TOptional<FFrontRoomsStationEnvironmentData> LowerStationData;
+
+    float StartLampsNorth = 0.f;
+    float StartLampsSouth = 0.f;
+    bool bLeftStartArea = false;
+    bool bArrivalDoorSealed = false;
+    bool bTitleStartAreaReturned = false;
+    struct FEntranceTry
+    {
+        double LastNearby = -10000.;
+        double LastRattle = -10000.;
+        bool bBumped = false;
+    };
+    FEntranceTry EntranceTries[2];
+
+    bool InFirstFloorStartStrip(frontrooms::migration::GridCoord Cell) const
+    {
+        return Floor == 1 && !bTitleStartAreaReturned && Plan.layout.InStrip(Cell);
+    }
+
+    TOptional<frontrooms::migration::StartGroupLayout> StreamingStationLayout() const
+    {
+        if (Floor == 1)
+        {
+            auto Layout = Plan.layout;
+            if (bTitleStartAreaReturned) Layout.strip = {};
+            return Layout;
+        }
+        if (FloorStation) return FloorStation->layout;
+        return {};
+    }
+
+    frontrooms::migration::CellRect StartLampArea() const
+    {
+        if (Floor > 1) return Reservation.startArea;
+        if (bTitleStartAreaReturned) return {};
+        const auto& Layout = Plan.layout;
+        return {Layout.door.x - 2, Layout.strip.y, 5, Layout.strip.h};
+    }
+
+    uint8 StartLampGroup(FIntPoint Cell, float RangeCm) const
+    {
+        const auto Area = StartLampArea();
+        if (Area.w <= 0 || Area.h <= 0 || (Floor > 1 && !Incoming && !IncomingVestibule)) return 0;
+        constexpr double CellCm = frontrooms::migration::MapConstants::CellSizeMeters * 100.0;
+        const double X = Cell.X + .5, Z = Cell.Y + .5;
+        const double DX = FMath::Max3(Area.x - X, 0.0, X - (Area.x + Area.w));
+        const double DZ = FMath::Max3(Area.y - Z, 0.0, Z - (Area.y + Area.h));
+        if (DX * DX + DZ * DZ >= FMath::Square(RangeCm / CellCm)) return 0;
+        const int32 DoorY = Floor == 1 ? Plan.layout.door.y : Reservation.startDoor.y;
+        const bool bOnDoorSide = Floor == 1 || IncomingVestibule ? Cell.Y >= DoorY : Cell.Y <= DoorY;
+        return bOnDoorSide ? 1 : 2;
+    }
+
+    float StartLampGain(uint8 Group) const
+    {
+        return Group == 1 ? StartLampsNorth : Group == 2 ? StartLampsSouth : 1.f;
+    }
+
+    float ExitLampGain(FIntPoint Cell, float RangeCm) const
+    {
+        if (!OutgoingVestibule || !Reservation.exit) return 1.f;
+        const float Gain = OutgoingVestibule->Transition.ExitLampGain();
+        if (Gain == 1.f) return Gain;
+        const auto X = Reservation.exit->exit;
+        constexpr double CellCm = frontrooms::migration::MapConstants::CellSizeMeters * 100.0;
+        const double DX = FMath::Max(0.0, FMath::Abs(Cell.X - double(X.x)) - .5);
+        const double DY = FMath::Max(0.0, FMath::Abs(Cell.Y - double(X.y)) - .5);
+        return DX * DX + DY * DY < FMath::Square(RangeCm / CellCm) ? Gain : 1.f;
+    }
+
+    void TickStartLamps(float DeltaSeconds, bool bInside, bool bOpened, bool bShut)
+    {
+        bLeftStartArea |= !bInside;
+        if (bLeftStartArea) StartLampsSouth = FMath::Min(1.f, StartLampsSouth + DeltaSeconds / 1.2f);
+        if (bShut) StartLampsNorth = 1.f;
+        else if (bOpened) StartLampsNorth = FMath::Min(1.f,
+            StartLampsNorth + DeltaSeconds / (Floor == 1 || IncomingVestibule ? .6f : 1.5f));
+    }
+
+    const frontrooms::migration::MapCarve* ActiveCarve() const
+    {
+        return Floor == 1 ? &Plan.carve : FloorStation ? &FloorStation->carve : nullptr;
+    }
+    FFrontRoomsDoorEdgeKey Entry;
+    FFrontRoomsDoorEdgeKey ReceptionEdges[2];
+    FFrontRoomsDoorEdgeKey ExitEdge;
+    FFrontRoomsExitEnvironment ExitEnvironment;
+    FFrontRoomsStationEnvironment Station;
+    FFrontRoomsOpeningEntrance Entrance;
+    FrontRoomsAudioBridge::FVoice ExitAirLeak;
+    FRandomStream ExitAudioRandom;
+    TOptional<frontrooms::migration::GridCoord> LastSlamCell;
+    double NextWhistle = 0.0;
+    double FarSlamAt = -1.0;
+};

@@ -1,0 +1,805 @@
+#include "FrontRoomsProceduralOpening.h"
+
+#include "Components/CapsuleComponent.h"
+#include "Components/SceneComponent.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Engine/World.h"
+#include "../../../UnrealCore/FrontRoomsVestibuleSeed.hpp"
+#include "../../../UnrealCore/FrontRoomsTerminalDeck.hpp"
+#include "../../../UnrealCore/FrontRoomsTitleStartStrip.hpp"
+#include "FrontRoomsModuleCatalog.h"
+#include "FrontRoomsProceduralWorld.h"
+#include "FrontRoomsExitInteraction.h"
+#include "FrontRoomsReception.h"
+#include "FrontRoomsRelayRuntime.h"
+#include "FrontRoomsPlayerPhone.h"
+
+namespace
+{
+    using namespace frontrooms::migration;
+
+    bool IsWalkable(EdgeKind Kind)
+    {
+        return Kind != EdgeKind::Wall && Kind != EdgeKind::Window;
+    }
+
+    bool IsCrossCorridor(MapGenerator& Generator, const StartGroupPlan& Plan)
+    {
+        Plan.carve.InstallBorders(Generator);
+        const GridCoord Front = Plan.layout.front;
+        const GridCoord Coord = MapGenerator::ChunkOf(Front);
+        const GridCoord Base = MapGenerator::Cell(Coord, 0, 0);
+        const int32 X = Front.x - Base.x;
+        const int32 Y = Front.y - Base.y;
+        ChunkSnapshot Chunk = Generator.Generate(Coord);
+        Plan.carve.Apply(Generator, Chunk);
+        const EdgeKind West = X == 0 ? Chunk.west[Y] : Chunk.east[LocalIndex(X - 1, Y)];
+        return IsWalkable(West) && IsWalkable(Chunk.east[LocalIndex(X, Y)]);
+    }
+
+    FVector LocalDoorPoint(GridCoord Door)
+    {
+        constexpr double CellCentimetres = MapConstants::CellSizeMeters * 100.0;
+        return FVector(Door.y * CellCentimetres, (Door.x + 0.5) * CellCentimetres, 0);
+    }
+
+    FFrontRoomsDoorEdgeKey OpeningEdge(GridCoord A, GridCoord B)
+    {
+        return {FIntPoint(FMath::Min(A.x, B.x), FMath::Min(A.y, B.y)), A.x == B.x};
+    }
+}
+
+bool AFrontRoomsProceduralWorld::EnsureModuleCatalog()
+{
+    if ((bUseAuthoredModules || bUseReceptionOpening) && !bCheckedModuleCatalog)
+    {
+        bCheckedModuleCatalog = true;
+        const TSharedRef<FFrontRoomsModuleCatalog> Loaded = MakeShared<FFrontRoomsModuleCatalog>();
+        FString Error;
+        if (FFrontRoomsModuleCatalog::Load(FFrontRoomsModuleCatalog::DefaultPath(), *Loaded, Error))
+            ModuleCatalog = Loaded;
+        else
+            UE_LOG(LogTemp, Error, TEXT("%s"), *Error);
+    }
+    return (!bUseAuthoredModules && !bUseReceptionOpening) || ModuleCatalog.IsValid();
+}
+
+void AFrontRoomsProceduralWorld::ConfigureTitleHandoff(FVector Eye, float DoorNorth, float RearNorth)
+{
+    check(!Opening);
+    TitleEntrance = FTitleEntrance{Eye, DoorNorth, RearNorth};
+}
+
+bool AFrontRoomsProceduralWorld::PrepareOpening()
+{
+    if (Opening && (!bUseReceptionOpening || Opening->Seed != Seed)) ResetOpening();
+    if (!bUseReceptionOpening || Opening) return true;
+    if (!EnsureModuleCatalog()) return false;
+
+    FString Error;
+    FFrontRoomsStationEnvironmentData Data;
+    if (!FFrontRoomsStationEnvironmentData::Load(FFrontRoomsStationEnvironmentData::DefaultPath(), Data, Error))
+    {
+        UE_LOG(LogTemp, Error, TEXT("FrontRooms station inputs: %s"), *Error);
+        return false;
+    }
+
+    const auto StationTemplate = MakeStartGroupTemplate(Data.Catalog.Modules.front());
+    if (!StationTemplate) return false;
+    constexpr double Tile = MapConstants::CellSizeMeters * 100.0;
+    const GridCoord TerminalDoorWorldCell = TitleEntrance ?
+        GridCoord{FMath::FloorToInt32(TitleEntrance->Eye.Y / Tile), FMath::RoundToInt32(TitleEntrance->DoorNorth / Tile)} :
+        GridCoord{85, 2};
+    MapGenerator Generator(ModuleCatalog->Settings(Seed), ModuleCatalog->Modules);
+    auto Plan = PlanStartGroup(Generator, *StationTemplate, TerminalDoorWorldCell);
+    if (!Plan || (Data.bReceptionDoors && !Plan->SetReceptionDoors(true)))
+    {
+        UE_LOG(LogTemp, Error, TEXT("No usable Floor 1 start group for seed %d."), Seed);
+        return false;
+    }
+
+    if (TitleEntrance)
+    {
+        SetActorLocation(FVector(Plan->root.y * Tile, Plan->root.x * Tile, 0), false, nullptr, ETeleportType::TeleportPhysics);
+        const int32 Rows = FMath::RoundToInt32((TitleEntrance->DoorNorth - TitleEntrance->RearNorth) / Tile);
+        Plan->layout.strip.y = Plan->layout.door.y - Rows;
+        Plan->layout.strip.h = Rows;
+    }
+
+    TSharedRef<FFrontRoomsOpeningState> State = MakeShared<FFrontRoomsOpeningState>();
+    State->Seed = Seed;
+    State->FloorSeed = Seed;
+    State->ExitAudioRandom.GenerateNewSeed();
+    State->Plan = MoveTemp(*Plan);
+    const StartGroupLayout& Layout = State->Plan.layout;
+    if (!Data.Catalog.Modules.empty())
+    {
+        for (const auto& Marker : Data.Catalog.Modules.front().markers)
+        {
+            if (Marker.kind != ModuleMarkerKind::StationBeacon) continue;
+            State->StationBeacon = GridCoord{Layout.station.x + FMath::FloorToInt32(Marker.x / MapConstants::CellSizeMeters),
+                Layout.station.y + FMath::FloorToInt32(Marker.z / MapConstants::CellSizeMeters)};
+            break;
+        }
+    }
+    State->Entry = OpeningEdge(Layout.door, {Layout.door.x, Layout.door.y - 1});
+    State->ReceptionEdges[0] = OpeningEdge(Layout.e1In, Layout.e1Out);
+    State->ReceptionEdges[1] = OpeningEdge(Layout.e2In, Layout.e2Out);
+    State->ExitEdge = OpeningEdge(Layout.front, Layout.exit);
+
+    Phone->StartPhoneRun();
+    if (!BuildFrontRoomsStationEnvironment(*this, *SceneRoot, Data,
+            FIntPoint(Layout.station.x, Layout.station.y), State->Station, TitleEntrance.IsSet()) ||
+        !State->Entrance.Build(*this, *SceneRoot, LocalDoorPoint(Layout.door)) ||
+        (Data.bReceptionDoors && !Reception->StartReception(State->ReceptionEdges[0], State->ReceptionEdges[1],
+            Data.bReceptionReadGate && !FParse::Param(FCommandLine::Get(), TEXT("readGateOff")),
+            Data.ReceptionReadMode != 0 || FParse::Param(FCommandLine::Get(), TEXT("readGateLook")),
+            Data.ReceptionReadRepeat != 0 || FParse::Param(FCommandLine::Get(), TEXT("readGateEveryRun")), bBodyDoors)))
+    {
+        DestroyFrontRoomsStationEnvironment(*this, State->Station);
+        State->Entrance.Destroy(*this);
+        Reception->ResetReception();
+        Phone->EndPhoneRun();
+        UE_LOG(LogTemp, Error, TEXT("Could not build the Floor 1 reception for seed %d."), Seed);
+        return false;
+    }
+
+    if (bUseExitSequence)
+    {
+        const RoomModuleData& AuthoredStation = Data.Catalog.Modules.front();
+        const bool bFloorKey = std::any_of(AuthoredStation.markers.begin(), AuthoredStation.markers.end(),
+            [](const ModuleMarker& Marker) { return Marker.kind == ModuleMarkerKind::KeySpot; });
+        const FTransform ExitThreshold = FTransform(LocalDoorPoint(Layout.exit)) * GetActorTransform();
+        State->StairExit = PlanWalkableStairExit(Generator, State->Plan);
+        State->Reservation.exit = State->StairExit;
+        bool bStairBuilt = State->StairExit && ShellCube &&
+            State->Stair.Build(*this, *SceneRoot, *ShellCube, ExitThreshold, MapConstants::CeilingMeters(ZoneHeight::Standard));
+        if (!bStairBuilt)
+        {
+            State->bVestibuleRun = State->StairExit.has_value();
+            bStairBuilt = BuildOutgoingVestibule(*State, Layout.exit, ExitThreshold);
+        }
+        if (!bStairBuilt || !BuildFrontRoomsExitEnvironment(*this, *SceneRoot, State->Station.FloorKeyPose, ExitThreshold,
+            IsCrossCorridor(Generator, State->Plan), State->ExitEnvironment))
+        {
+            State->Stair.Destroy(*this);
+            if (State->OutgoingVestibule) State->OutgoingVestibule->Scene.Destroy(*this);
+            DestroyFrontRoomsExitEnvironment(*this, State->ExitEnvironment);
+            DestroyFrontRoomsStationEnvironment(*this, State->Station);
+            State->Entrance.Destroy(*this);
+            Reception->ResetReception();
+            Phone->EndPhoneRun();
+        UE_LOG(LogTemp, Error, TEXT("Could not build the Floor 1 EXIT and stair key for seed %d."), Seed);
+            return false;
+        }
+        ExitInteraction->StartExit(State->ExitEdge, bFloorKey, bBodyDoors);
+        ExitInteraction->SetStairKeyTargets(State->ExitEnvironment.StairKeyTarget.Get(),
+            State->ExitEnvironment.StairKeyPresentation.Get(), State->Station.TakePoint(GetActorLocation().Z));
+    }
+
+    const bool bExitLocked = ExitInteraction->IsDoorLocked(State->ExitEdge);
+    State->Station.PlacardGlow.SelectStationSheet(bExitLocked);
+    Reception->SetTargets(State->Station.PlacardPose, State->Station.PlacardTarget.Get(),
+        State->Station.KeyTarget.Get(), State->Station.KeyPresentation.Get());
+    Reception->SetPlanArtwork(State->Station.PlacardAnchor, State->Station.PlacardGlow.GetMaterial(), bExitLocked);
+    UE_LOG(LogTemp, Display, TEXT("FrontRooms opening generated: seed %d, root %d,%d, door %d,%d, station props %d"),
+        Seed, State->Plan.root.x, State->Plan.root.y, Layout.door.x, Layout.door.y, State->Station.AuthoredPropsBuilt);
+    Opening = State;
+    OfficeTerminalDeck = MakeShared<frontrooms::migration::terminal::Deck>(Seed);
+    OfficeTerminalSequence = 0;
+    return true;
+}
+
+void AFrontRoomsProceduralWorld::ResetOpening()
+{
+    ResetBodyDoorStep();
+    ResetLostHelp();
+    ResetRelay(true);
+    OfficeTerminalDeck.Reset();
+    if (!Opening) return;
+    FrontRoomsAudioBridge::StopVoice(Opening->ExitAirLeak);
+    Phone->EndPhoneRun();
+    ExitInteraction->ResetExit();
+    Reception->ResetReception();
+    Opening->Stair.Destroy(*this);
+    if (Opening->Incoming) Opening->Incoming->Scene.Destroy(*this);
+    if (Opening->IncomingVestibule) Opening->IncomingVestibule->Scene.Destroy(*this);
+    if (Opening->OutgoingVestibule) Opening->OutgoingVestibule->Scene.Destroy(*this);
+    DestroyFrontRoomsExitEnvironment(*this, Opening->ExitEnvironment);
+    DestroyFrontRoomsStationEnvironment(*this, Opening->Station);
+    Opening->Entrance.Destroy(*this);
+    Opening.Reset();
+}
+
+void AFrontRoomsProceduralWorld::SyncReceptionDoors()
+{
+    if (!Opening) return;
+    for (const FFrontRoomsDoorEdgeKey& Key : Opening->ReceptionEdges)
+        if (AFrontRoomsStreamedDoor* Door = FindLoadedDoor(Key)) Door->SetOpeningLock(Reception->IsDoorLocked(Key), true);
+}
+
+void AFrontRoomsProceduralWorld::SyncExitDoor(bool bLocked)
+{
+    if (!Opening) return;
+    if (AFrontRoomsStreamedDoor* Door = FindLoadedDoor(Opening->ExitEdge)) Door->SetOpeningLock(bLocked, true);
+}
+
+void AFrontRoomsProceduralWorld::CrackOpeningDoor(FFrontRoomsDoorEdgeKey Edge, FVector Feet, bool bBodyMode)
+{
+    if (AFrontRoomsStreamedDoor* Door = FindLoadedDoor(Edge)) Door->CrackAfterKeyTurn(Feet, bBodyMode);
+}
+
+FFrontRoomsDoorEdgeKey AFrontRoomsProceduralWorld::GetReceptionEdge(int32 Which) const
+{
+    return Opening && Which >= 0 && Which < 2 ? Opening->ReceptionEdges[Which] : FFrontRoomsDoorEdgeKey{};
+}
+
+FVector AFrontRoomsProceduralWorld::GetEntranceWorldLocation() const
+{
+    return Opening ? GetActorTransform().TransformPosition(LocalDoorPoint(Opening->Plan.layout.door)) : GetActorLocation();
+}
+
+void AFrontRoomsProceduralWorld::UpdateOpeningEntrance(FVector WorldFeet, float DeltaSeconds)
+{
+    if (!Opening || Opening->Floor != 1 || Opening->bTitleStartAreaReturned) return;
+    const FVector LocalFeet = GetActorTransform().InverseTransformPosition(WorldFeet);
+    auto& Entrance = Opening->Entrance;
+    const bool bWasOpening = Entrance.HasStartedOpening();
+    Entrance.Update(LocalFeet, DeltaSeconds);
+    constexpr double CellCm = MapConstants::CellSizeMeters * 100.0;
+    const bool bInside = Opening->StartLampArea().Contains(
+        FMath::FloorToInt32(LocalFeet.Y / CellCm), FMath::FloorToInt32(LocalFeet.X / CellCm));
+    Opening->TickStartLamps(DeltaSeconds, bInside, bWasOpening, Entrance.IsSealed());
+}
+
+bool AFrontRoomsProceduralWorld::IsEntrancePassable() const
+{
+    return Opening && Opening->Entrance.IsPassable();
+}
+
+bool AFrontRoomsProceduralWorld::IsEntranceLightGateOpen() const
+{
+    return Opening && Opening->Entrance.IsLightGateOpen();
+}
+
+bool AFrontRoomsProceduralWorld::IsEntranceSealed() const
+{
+    return Opening && (Opening->bTitleStartAreaReturned || Opening->Entrance.IsSealed());
+}
+
+bool AFrontRoomsProceduralWorld::IsTitleStartAreaBuilt() const
+{
+    if (!TitleEntrance || !Opening || Opening->Floor != 1 || Opening->bTitleStartAreaReturned) return false;
+    for (const auto& Entry : Chunks)
+        if (frontrooms::title_start_strip::TouchesChunk(Opening->Plan.layout.strip, {Entry.Key.X, Entry.Key.Y}))
+            return true;
+    return false;
+}
+
+void AFrontRoomsProceduralWorld::ReturnTitleStartArea()
+{
+    if (!TitleEntrance || !Opening || Opening->Floor != 1 || Opening->bTitleStartAreaReturned ||
+        !Opening->Entrance.IsSealed() || IsTitleStartAreaBuilt()) return;
+    Opening->bTitleStartAreaReturned = true;
+    Opening->Station.RoomTrim.ReturnToDataWall();
+    Opening->Entrance.Destroy(*this);
+}
+
+TOptional<int32> AFrontRoomsProceduralWorld::FindTitleEntranceLeaf(FVector Eye, FVector Forward, double Reach) const
+{
+    if (!Opening || Opening->Floor != 1 || !Opening->bTitleStartAreaReturned || Reach <= 0.) return {};
+    const auto Leaves = Opening->Station.RoomTrim.GetEntranceDress().GetLockedLeaves();
+    const FVector End = Eye + Forward.GetSafeNormal() * Reach;
+    TOptional<int32> Best;
+    float BestTime = 1.f;
+    for (int32 Index = 0; Index < Leaves.Num(); ++Index)
+    {
+        const auto& Leaf = Leaves[Index];
+        const auto* Frame = Leaf.Frame.Get();
+        if (!Frame) continue;
+        const auto& Transform = Frame->GetComponentTransform();
+        const FBox Bounds(Leaf.Center - Leaf.HalfExtent, Leaf.Center + Leaf.HalfExtent);
+        FVector Point, Normal;
+        float Time = 0.f;
+        if (FMath::LineExtentBoxIntersection(Bounds, Transform.InverseTransformPosition(Eye),
+                Transform.InverseTransformPosition(End), FVector::ZeroVector, Point, Normal, Time) && Time < BestTime)
+        {
+            BestTime = Time;
+            Best = Index;
+        }
+    }
+    return Best;
+}
+
+bool AFrontRoomsProceduralWorld::RattleTitleEntranceLeaf(int32 Leaf, FVector From)
+{
+    if (!Opening || Opening->Floor != 1 || !Opening->bTitleStartAreaReturned ||
+        Leaf < 0 || Leaf >= UE_ARRAY_COUNT(Opening->EntranceTries)) return false;
+    auto& Art = Opening->Station.RoomTrim.GetEntranceDress();
+    const auto Leaves = Art.GetLockedLeaves();
+    if (!Leaves.IsValidIndex(Leaf) || !Leaves[Leaf].LockPoint.IsValid()) return false;
+    auto& Try = Opening->EntranceTries[Leaf];
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (Now - Try.LastRattle < .50 || !Art.StartLockedRattle(Leaf, From)) return false;
+
+    Try.LastRattle = Now;
+    const FVector Position = Leaves[Leaf].LockPoint->GetComponentLocation();
+    FrontRoomsAudioBridge::EmitAt(GetWorld(), TEXT("event:/Mechanism/Door/Locked"), Position);
+    if (RelayLayer)
+    {
+        RelayLayer->ReportNoise(Position, frontrooms::migration::relay::NoiseKind::Rattle);
+        RelayLayer->ReportDisturbance(frontrooms::migration::relay::Disturbance::Rattle, Position);
+    }
+    NotifyPlayerDoorLocked(Position, true);
+    return true;
+}
+
+void AFrontRoomsProceduralWorld::TickTitleEntranceContact(FVector Feet, FVector Move, bool bPress, bool bSlow)
+{
+    if (!Opening || Opening->Floor != 1 || !Opening->bTitleStartAreaReturned) return;
+    const auto Leaves = Opening->Station.RoomTrim.GetEntranceDress().GetLockedLeaves();
+    const FVector Hip = Feet + FVector::UpVector * 90.;
+    const FVector Next = Hip + Move;
+    const FVector Direction = Move.GetSafeNormal2D();
+    const double Now = GetWorld()->GetTimeSeconds();
+    for (int32 Index = 0; Index < Leaves.Num(); ++Index)
+    {
+        const auto& Leaf = Leaves[Index];
+        const auto* Frame = Leaf.Frame.Get();
+        if (!Frame || Index >= UE_ARRAY_COUNT(Opening->EntranceTries)) continue;
+        const auto& Transform = Frame->GetComponentTransform();
+        const FBox Bounds(Leaf.Center - Leaf.HalfExtent, Leaf.Center + Leaf.HalfExtent);
+        const auto ClosestPoint = [&Transform, &Bounds](FVector WorldPosition)
+        {
+            return Transform.TransformPosition(Bounds.GetClosestPointTo(Transform.InverseTransformPosition(WorldPosition)));
+        };
+        auto& Try = Opening->EntranceTries[Index];
+        if (FVector::DistSquared(ClosestPoint(Hip), Hip) > FMath::Square(50.))
+        {
+            if (Now - Try.LastNearby > .50) Try.bBumped = false;
+            continue;
+        }
+        Try.LastNearby = Now;
+        if (!bPress || Try.bBumped) continue;
+        FVector To = ClosestPoint(Next) - Next;
+        To.Z = 0.;
+        if (To.SizeSquared() > FMath::Square(35.5) ||
+            (!To.IsNearlyZero(.01) && FVector::DotProduct(Direction, To.GetSafeNormal()) < .50)) continue;
+        Try.bBumped = true;
+        if (!bSlow) RattleTitleEntranceLeaf(Index, Feet);
+        else NotifyPlayerDoorLocked(Feet, false);
+        bPress = false;
+    }
+}
+
+const FFrontRoomsStationEnvironment* AFrontRoomsProceduralWorld::GetOpeningStation() const
+{
+    return Opening ? &Opening->Station : nullptr;
+}
+
+uint64 AFrontRoomsProceduralWorld::GetOpeningPlanHash() const
+{
+    if (!Opening) return 0;
+    return Opening->Floor == 1 ? Opening->Plan.hash : Opening->FloorStation ? Opening->FloorStation->hash : 0;
+}
+
+const FFrontRoomsExitEnvironment* AFrontRoomsProceduralWorld::GetExitEnvironment() const
+{
+    return Opening && bUseExitSequence ? &Opening->ExitEnvironment : nullptr;
+}
+
+FFrontRoomsDoorEdgeKey AFrontRoomsProceduralWorld::GetExitDoorEdge() const
+{
+    return Opening ? Opening->ExitEdge : FFrontRoomsDoorEdgeKey{};
+}
+
+const FFrontRoomsWalkableStairScene* AFrontRoomsProceduralWorld::GetWalkableStair() const
+{
+    return Opening && Opening->Incoming ? &Opening->Incoming->Scene : GetOutgoingStair();
+}
+
+const FFrontRoomsWalkableStairScene* AFrontRoomsProceduralWorld::GetOutgoingStair() const
+{
+    return Opening && Opening->StairExit ? &Opening->Stair : nullptr;
+}
+
+int32 AFrontRoomsProceduralWorld::GetOpeningFloor() const
+{
+    return Opening ? Opening->Floor : 1;
+}
+
+int32 AFrontRoomsProceduralWorld::GetOpeningFloorSeed() const
+{
+    return Opening ? Opening->FloorSeed : Seed;
+}
+
+void AFrontRoomsProceduralWorld::PrepareLowerFloorExit()
+{
+    FFrontRoomsOpeningState& State = *Opening;
+    const MapGenerator Generator(ModuleCatalog->Settings(State.FloorSeed), ModuleCatalog->Modules);
+    auto Plan = State.bVestibuleRun
+        ? ChooseVestibuleExit(Generator, State.Reservation.startArea, State.Reservation.startDoor, Tier)
+        : ChooseStairExit(Generator, State.Reservation.startArea, State.Reservation.startDoor, Tier);
+    if (!Plan)
+    {
+        UE_LOG(LogTemp, Display, TEXT("No EXIT on floor %d, seed %d."), State.Floor, State.FloorSeed);
+        return;
+    }
+
+    if (Plan->walkable && (!ShellCube || !State.Stair.Build(*this, *SceneRoot, *ShellCube,
+        FTransform(LocalDoorPoint(Plan->stair.exit)) * GetActorTransform(), MapConstants::CeilingMeters(ZoneHeight::Standard))))
+    {
+        State.bVestibuleRun = true;
+        Plan = ChooseVestibuleExit(Generator, State.Reservation.startArea, State.Reservation.startDoor, Tier);
+        if (!Plan) return;
+    }
+    const WalkableStairExit& Exit = Plan->stair;
+    const FTransform Threshold = FTransform(LocalDoorPoint(Exit.exit)) * GetActorTransform();
+    if ((!Plan->walkable && !BuildOutgoingVestibule(State, Exit.exit, Threshold)) ||
+        !BuildFrontRoomsExitEnvironment(*this, *SceneRoot, {}, Threshold, Plan->corridor, State.ExitEnvironment))
+    {
+        State.Stair.Destroy(*this);
+        if (State.OutgoingVestibule) State.OutgoingVestibule->Scene.Destroy(*this);
+        State.OutgoingVestibule.reset();
+        State.Reservation.exit.reset();
+        DestroyFrontRoomsExitEnvironment(*this, State.ExitEnvironment);
+        UE_LOG(LogTemp, Error, TEXT("Could not build the EXIT on floor %d, seed %d."), State.Floor, State.FloorSeed);
+        return;
+    }
+
+    if (Plan->walkable) State.StairExit = Exit;
+    State.PlannedExit = *Plan;
+    State.Reservation.exit = Exit;
+    State.ExitEdge = OpeningEdge(Exit.front, Exit.exit);
+    if (!State.LowerStationData)
+    {
+        FFrontRoomsStationEnvironmentData Loaded;
+        FString Error;
+        if (FFrontRoomsStationEnvironmentData::Load(FFrontRoomsStationEnvironmentData::LowerPath(), Loaded, Error, true) &&
+            Loaded.Catalog.SourceCommit == ModuleCatalog->SourceCommit)
+            State.LowerStationData = MoveTemp(Loaded);
+        else
+            UE_LOG(LogTemp, Error, TEXT("FrontRooms lower station inputs for floor %d: %s. Expected source %s."),
+                State.Floor, *Error, *ModuleCatalog->SourceCommit);
+    }
+
+    if (const auto* StationData = State.LowerStationData.GetPtrOrNull())
+    {
+        std::optional<FloorStationTemplate> Waiting, Desk;
+        for (const RoomModuleData& Module : StationData->Catalog.Modules)
+        {
+            if (Module.theme == ZoneTheme::Office) Desk = MakeFloorStationTemplate(Module);
+            else if (Module.theme == ZoneTheme::Level0) Waiting = MakeFloorStationTemplate(Module);
+        }
+        auto Result = PlanFloorStation(Generator, Waiting ? &*Waiting : nullptr, Desk ? &*Desk : nullptr,
+            State.Reservation.startArea, State.Reservation.startDoor, *Plan, GetLiveTier(), StationData->bFloorBands,
+            StationData->bFloorBandStation);
+        if (Result.plan && BuildFrontRoomsLowerStationEnvironment(*this, *SceneRoot, *StationData, *Result.plan, State.Station))
+        {
+            State.FloorStation = MoveTemp(Result.plan);
+            State.ExitEnvironment.StairKeyTarget = State.Station.KeyTarget;
+            State.ExitEnvironment.StairKeyPresentation = State.Station.KeyPresentation;
+            Phone->SetChargerPickup(State.Station.ChargerPresentation.Get(), State.Station.ChargerAimPoint);
+            const auto& LowerPlan = *State.FloorStation;
+            for (const auto& Marker : LowerPlan.module.markers)
+            {
+                if (Marker.kind != ModuleMarkerKind::StationBeacon) continue;
+                State.StationBeacon = GridCoord{LowerPlan.layout.station.x + FMath::FloorToInt32(Marker.x / MapConstants::CellSizeMeters),
+                    LowerPlan.layout.station.y + FMath::FloorToInt32(Marker.z / MapConstants::CellSizeMeters)};
+                break;
+            }
+            UE_LOG(LogTemp, Display, TEXT("FrontRooms floor %d station: %s at %d,%d, %d props, %d carved tries, hash %016llx."),
+                State.Floor, LowerPlan.theme == ZoneTheme::Office ? TEXT("Desk") : TEXT("Waiting"), LowerPlan.layout.station.x,
+                LowerPlan.layout.station.y, State.Station.AuthoredPropsBuilt, Result.report.tries, LowerPlan.hash);
+        }
+        else if (Result.plan)
+        {
+            UE_LOG(LogTemp, Error, TEXT("FrontRooms floor %d: could not build the authored station and floor key."), State.Floor);
+        }
+        else
+        {
+            UE_LOG(LogTemp, Display, TEXT("FrontRooms floor %d: no station fit, EXIT unlocked (reason %d)."),
+                State.Floor, static_cast<int32>(Result.report.miss));
+        }
+    }
+
+    ExitInteraction->StartExit(State.ExitEdge, State.FloorStation.has_value(), bBodyDoors);
+    if (State.FloorStation)
+        ExitInteraction->SetStairKeyTargets(State.Station.KeyTarget.Get(),
+            State.Station.KeyPresentation.Get(), State.Station.TakePoint(GetActorLocation().Z));
+    UE_LOG(LogTemp, Display, TEXT("FrontRooms floor %d EXIT: N %d,%d, X %d,%d, distance %d."),
+        State.Floor, Exit.front.x, Exit.front.y, Exit.exit.x, Exit.exit.y, Plan->distance);
+}
+
+void AFrontRoomsProceduralWorld::ChangeFloorFromStair(APawn& Player)
+{
+    if (!Opening || !Opening->StairExit) return;
+    FFrontRoomsOpeningState& State = *Opening;
+    const FVector Offset = State.Stair.Rebase();
+    if (State.Incoming) State.Incoming->Scene.Destroy(*this);
+    if (State.IncomingVestibule) State.IncomingVestibule->Scene.Destroy(*this);
+    State.IncomingVestibule.reset();
+    State.Incoming = FFrontRoomsIncomingStair{*State.StairExit, State.Transition, MoveTemp(State.Stair)};
+    State.Stair = {};
+    State.Transition = {};
+    State.Reservation = {State.Incoming->Exit.area, State.Incoming->Exit.NextDoor(), {}, false};
+    State.Incoming->Transition.OnFloorStarted();
+    BeginNextFloor(Player, State.NextFloor.seed, State.NextFloor.tries, Offset);
+}
+
+void AFrontRoomsProceduralWorld::BeginNextFloor(APawn& Player, int32 FloorSeed, int32 SeedTries, FVector Offset)
+{
+    ResetRelay(false);
+    FFrontRoomsOpeningState& State = *Opening;
+    if (!Offset.IsNearlyZero())
+        Player.SetActorLocation(Player.GetActorLocation() + Offset, false, nullptr, ETeleportType::TeleportPhysics);
+    Phone->MarkStairDoorUsed(State.Floor);
+    ++State.Floor;
+    State.StartLampsNorth = State.StartLampsSouth = 0.f;
+    State.bLeftStartArea = false;
+    State.bArrivalDoorSealed = false;
+    Phone->SetRecordFloor(State.Floor);
+    LastPhoneCell.Reset();
+    State.FloorSeed = FloorSeed;
+    State.StairExit.reset();
+    State.PlannedExit.reset();
+    State.StationBeacon.Reset();
+    State.FloorStation.reset();
+
+    ExitInteraction->ResetExit();
+    Phone->SetChargerPickup(nullptr, FVector::ZeroVector);
+    Reception->ResetReception();
+    DestroyFrontRoomsExitEnvironment(*this, State.ExitEnvironment);
+    DestroyFrontRoomsStationEnvironment(*this, State.Station);
+    State.Entrance.Destroy(*this);
+    ClearChunks();
+    DoorRest.Reset();
+    WindowRest.Reset();
+    PrepareLowerFloorExit();
+    RefreshAtWorldLocation(Player.GetActorLocation());
+    UE_LOG(LogTemp, Display, TEXT("FrontRooms descended to floor %d (seed %d, try %d, rebase Z=%.1f cm)."),
+        State.Floor, State.FloorSeed, SeedTries, Offset.Z);
+}
+
+void AFrontRoomsProceduralWorld::UpdateWalkableStair(APawn& Player, float DeltaSeconds)
+{
+    if (!Opening) return;
+    FFrontRoomsOpeningState& State = *Opening;
+    const ACharacter* Character = Cast<ACharacter>(&Player);
+    const double CentreHeight = Character ? Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0;
+    const FVector Feet = Player.GetActorLocation() - FVector::UpVector * CentreHeight;
+    const int32 PreviousFloor = State.Floor;
+    UpdateVestibules(Player, Feet, DeltaSeconds);
+    if (PreviousFloor != State.Floor) return;
+    const auto IsInside = [](StairPoint Local)
+    {
+        return FMath::Abs(Local.x) < WalkableStairGeometry::Half &&
+            Local.z >= 0 && Local.z < MapConstants::CellSizeMeters * 2;
+    };
+
+    if (auto& Incoming = State.Incoming)
+    {
+        auto& Scene = Incoming->Scene;
+        auto& Transition = Incoming->Transition;
+        if (Scene.FarDoorLatched()) Transition.OnFarDoorLatched();
+        const auto Loaded = [&](GridCoord Cell)
+        {
+            const auto Chunk = MapGenerator::ChunkOf(Cell);
+            return IsChunkLoaded(FIntPoint(Chunk.x, Chunk.y));
+        };
+        const StairPoint Local = Scene.ToShell(Feet);
+        const bool bStartAreaBuilt = Loaded(Incoming->Exit.exit) || Loaded(Incoming->Exit.turn);
+        const bool bReady = bHasActiveChunk && LoadedFloor == State.Floor && Loaded(Incoming->Exit.NextDoor());
+        State.TickStartLamps(DeltaSeconds, IsInside(Local), Transition.Phase() >= StairPhase::FarDoorOpen,
+            Transition.Phase() >= StairPhase::FarDoorShut);
+        const StairEvent Event = Transition.TickStart(DeltaSeconds, Local, IsInside(Local), bReady, bStartAreaBuilt);
+        State.bArrivalDoorSealed |= Transition.Phase() >= StairPhase::FarDoorShut;
+        switch (Event)
+        {
+        case StairEvent::OpenFarDoor:
+            Scene.OpenFarDoor(Feet);
+            break;
+        case StairEvent::CloseFarDoor:
+            Scene.CloseFarDoor();
+            break;
+        case StairEvent::ReleaseStartArea:
+            Scene.Destroy(*this);
+            Incoming.reset();
+            State.Reservation.ClearStartArea();
+            break;
+        default:
+            break;
+        }
+    }
+
+    if (!State.StairExit) return;
+    const StairPoint Local = State.Stair.ToShell(Feet);
+    const bool bInside = IsInside(Local);
+    AFrontRoomsStreamedDoor* Door = FindLoadedDoor(State.ExitEdge);
+    const bool bMaySeal = Door && Door->IsPassable() && ExitInteraction->IsUnlocked() &&
+        !ExitInteraction->IsUnlockInProgress() && !Reception->IsCloseUpOpen() && !ShouldDeferExitSeal();
+    if (State.Transition.CanSeal(bMaySeal, bInside, Local.z, 0.0f))
+    {
+        State.Stair.SealUpperExit(*this);
+        Door->SealForTransition();
+        State.Transition.OnSealRequested(true);
+        State.NextFloor = PlanStairFloorSeed(ModuleCatalog->Settings(State.Seed), ModuleCatalog->Modules, State.Seed,
+            State.Floor + 1, State.StairExit->exit, Tier);
+    }
+    if (Door && Door->GetDoorMotion() == EFrontRoomsDoorMotion::Rest && Door->GetDoorOpenAngle() < 0.5f)
+        State.Transition.OnExitLatched();
+    if (State.Transition.TickExit(DeltaSeconds, bInside) == StairEvent::ChangeFloor)
+        ChangeFloorFromStair(Player);
+}
+
+void AFrontRoomsProceduralWorld::UpdateStairwellAudio(const APlayerController& Player)
+{
+    if (!Opening) return;
+    auto& State = *Opening;
+    FVector Eye;
+    FRotator Rotation;
+    Player.GetPlayerViewPoint(Eye, Rotation);
+    const FVector Local = GetActorTransform().InverseTransformPosition(Eye);
+    constexpr double Tile = MapConstants::CellSizeMeters * 100;
+    const GridCoord Cell{FMath::FloorToInt32(Local.Y / Tile), FMath::FloorToInt32(Local.X / Tile)};
+    const bool bInside = !IsRelayCaught() && State.Reservation.IsExit(Cell);
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (bInside)
+    {
+        const auto X = State.Reservation.exit->exit;
+        const FVector Gap = GetActorTransform().TransformPosition(LocalDoorPoint({X.x, X.y + 1})) + FVector::UpVector * 120;
+        if (!State.ExitAirLeak.IsSet())
+        {
+            FrontRoomsAudioBridge::FPlayOptions Options;
+            Options.Emitter = FrontRoomsAudioBridge::FEmitter{Gap};
+            State.ExitAirLeak = FrontRoomsAudioBridge::StartVoice(GetWorld(), TEXT("event:/Ambience/NorthDoorLeak"), Options);
+            State.NextWhistle = Now + State.ExitAudioRandom.FRandRange(9.f, 20.f);
+        }
+        if (Now >= State.NextWhistle)
+        {
+            State.NextWhistle = Now + State.ExitAudioRandom.FRandRange(9.f, 20.f);
+            FrontRoomsAudioBridge::EmitAt(GetWorld(), TEXT("event:/Ambience/NorthDoorWhistle"), Gap);
+        }
+        if (!State.LastSlamCell.IsSet() || State.LastSlamCell.GetValue() != X)
+        {
+            State.LastSlamCell = X;
+            State.FarSlamAt = State.ExitAudioRandom.FRand() < .6f ? Now + State.ExitAudioRandom.FRandRange(5.f, 12.f) : -1.0;
+        }
+    }
+    else if (State.ExitAirLeak.IsSet())
+    {
+        FrontRoomsAudioBridge::StopVoice(State.ExitAirLeak);
+    }
+    if (State.FarSlamAt >= 0.0 && Now >= State.FarSlamAt)
+    {
+        State.FarSlamAt = -1.0;
+        if (bInside) FrontRoomsAudioBridge::EmitEvent(GetWorld(), TEXT("event:/Ambience/FarDoorSlam"));
+    }
+}
+
+bool AFrontRoomsProceduralWorld::BuildOutgoingVestibule(FFrontRoomsOpeningState& State,
+    frontrooms::migration::GridCoord ExitCell, const FTransform& Threshold)
+{
+    State.StairExit.reset();
+    State.Reservation.exit.reset();
+    if (!ShellCube) return false;
+    auto& Vestibule = State.OutgoingVestibule.emplace();
+    if (!Vestibule.Scene.Build(*this, *SceneRoot, *ShellCube, Threshold))
+    {
+        State.OutgoingVestibule.reset();
+        return false;
+    }
+    const GridCoord North{ExitCell.x, ExitCell.y + 1};
+    State.Reservation.exit = WalkableStairExit{{ExitCell.x, ExitCell.y - 1}, ExitCell, North, {ExitCell.x, ExitCell.y, 1, 1}};
+    return true;
+}
+
+bool AFrontRoomsProceduralWorld::IsVestibuleMovementHeld() const
+{
+    return Opening && Opening->OutgoingVestibule && Opening->OutgoingVestibule->Transition.BlocksMovement();
+}
+
+void AFrontRoomsProceduralWorld::ChangeFloorFromVestibule(APawn& Player)
+{
+    auto& State = *Opening;
+    const auto Exit = *State.Reservation.exit;
+    const auto Next = PlanVestibuleFloorSeed(ModuleCatalog->Settings(State.Seed), ModuleCatalog->Modules,
+        State.Seed, State.Floor + 1, Exit.exit, Tier);
+    if (State.Incoming) State.Incoming->Scene.Destroy(*this);
+    if (State.IncomingVestibule) State.IncomingVestibule->Scene.Destroy(*this);
+    State.Incoming.reset();
+    State.IncomingVestibule = MoveTemp(State.OutgoingVestibule);
+    State.OutgoingVestibule.reset();
+    State.Reservation = {Exit.area, Exit.NextDoor(), {}, false};
+    auto& Incoming = *State.IncomingVestibule;
+    Incoming.Transition.OnFloorStarted();
+    MapGenerator NextMap(ModuleCatalog->Settings(Next.seed), ModuleCatalog->Modules);
+    const auto Zone = NextMap.ZoneOf(Exit.NextDoor());
+    UMaterialInterface* Paper = Zone.theme == ZoneTheme::Office ? OfficeWallSurface.Get() : WallSurface.Get();
+    Incoming.Scene.JoinNextFloor(*this, *ShellCube, MapConstants::CeilingMeters(Zone.height), Paper);
+    BeginNextFloor(Player, Next.seed, Next.tries, FVector::ZeroVector);
+}
+
+void AFrontRoomsProceduralWorld::UpdateVestibules(APawn& Player, FVector Feet, float DeltaSeconds)
+{
+    auto& State = *Opening;
+    constexpr double CellCm = MapConstants::CellSizeMeters * 100.0;
+    const FVector LocalFeet = GetActorTransform().InverseTransformPosition(Feet);
+    const GridCoord Cell{FMath::FloorToInt32(LocalFeet.Y / CellCm), FMath::FloorToInt32(LocalFeet.X / CellCm)};
+    const auto Loaded = [this](GridCoord Coord)
+    {
+        const auto Chunk = MapGenerator::ChunkOf(Coord);
+        return IsChunkLoaded(FIntPoint(Chunk.x, Chunk.y));
+    };
+    if (auto& Arrival = State.IncomingVestibule)
+    {
+        auto& Transition = Arrival->Transition;
+        const bool bInside = State.Reservation.IsStart(Cell);
+        auto* Door = Arrival->Scene.NorthDoor();
+        if (Door && Door->GetDoorMotion() == EFrontRoomsDoorMotion::Rest && Door->GetDoorOpenAngle() < .5f)
+            Transition.OnArrivalDoorLatched();
+        const auto Phase = Transition.Phase();
+        State.bArrivalDoorSealed |= Phase == VestibulePhase::ExitSealed;
+        State.TickStartLamps(DeltaSeconds, bInside, Phase >= VestibulePhase::ExitOpen, State.bArrivalDoorSealed);
+        const bool bReady = bHasActiveChunk && LoadedFloor == State.Floor && Loaded(State.Reservation.startDoor);
+        const bool bStartBuilt = Loaded({State.Reservation.startArea.x, State.Reservation.startArea.y});
+        const float Distance = FVector::Dist2D(Feet, Arrival->Scene.NorthThreshold()) * .01f;
+        const StairEvent Event = Transition.TickStart(DeltaSeconds, bInside, Distance, bReady, bStartBuilt);
+        Arrival->Scene.SetLampGain(Transition.ArrivalLampGain());
+        switch (Event)
+        {
+        case StairEvent::OpenFarDoor:
+            if (Door)
+            {
+                Door->SetOpeningLock(false, true);
+                if (!bBodyDoors) Door->CrackAfterKeyTurn(Feet, false);
+            }
+            break;
+        case StairEvent::CloseFarDoor:
+            if (Door) Door->SealForTransition();
+            break;
+        case StairEvent::ReleaseStartArea:
+            Arrival->Scene.Destroy(*this);
+            Arrival.reset();
+            State.Reservation.ClearStartArea();
+            break;
+        default:
+            break;
+        }
+    }
+
+    if (auto& Departure = State.OutgoingVestibule)
+    {
+        auto& Transition = Departure->Transition;
+        auto* Door = FindLoadedDoor(State.ExitEdge);
+        const bool bMaySeal = Door && ExitInteraction->IsUnlocked() &&
+            !ExitInteraction->IsUnlockInProgress() && !Reception->IsCloseUpOpen() && !GetWorld()->IsPaused() && !ShouldDeferExitSeal();
+        if (Transition.CanSeal(bMaySeal, State.Reservation.IsExit(Cell), Departure->Scene.SouthDepth(Feet), .7f))
+        {
+            Transition.OnSealRequested(!Door->IsBroken());
+            if (Door->IsBroken()) return;
+            if (auto* Character = Cast<ACharacter>(&Player)) Character->GetCharacterMovement()->StopMovementImmediately();
+            Door->SealForTransition();
+        }
+
+        if (Transition.Phase() == VestibulePhase::Sealing && Door &&
+            Door->GetDoorMotion() == EFrontRoomsDoorMotion::Rest && Door->GetDoorOpenAngle() < .5f)
+        {
+            Departure->Scene.SealSouth();
+            State.Entrance.Destroy(*this);
+            Transition.OnExitLatched();
+            return;
+        }
+
+        const StairEvent Event = Transition.TickExit(DeltaSeconds);
+        Departure->Scene.SetLampGain(Transition.ExitLampGain());
+        if (Event == StairEvent::ChangeFloor)
+            ChangeFloorFromVestibule(Player);
+    }
+}

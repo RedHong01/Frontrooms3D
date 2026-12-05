@@ -1,0 +1,654 @@
+#include "FrontRoomsWallRows.h"
+#include "../../../UnrealCore/FrontRoomsDesktopAirRows.hpp"
+#include "FrontRoomsAmbientToneMaterial.h"
+#include "../../../UnrealCore/FrontRoomsMapRoomTone.hpp"
+
+#include "Components/LightComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Components/SceneComponent.h"
+#include "Engine/Texture2D.h"
+#include "GameFramework/Actor.h"
+#include "HAL/PlatformProcess.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/App.h"
+#include "Misc/Crc.h"
+#include "Misc/Paths.h"
+#include "Math/Float16Color.h"
+#include "RHITypes.h"
+
+#if WITH_EDITOR
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionCameraPositionWS.h"
+#include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionTextureObjectParameter.h"
+#include "Materials/MaterialExpressionVectorParameter.h"
+#include "Materials/MaterialExpressionWorldPosition.h"
+#include "Misc/PackageName.h"
+#include "UObject/SavePackage.h"
+#endif
+
+namespace FrontRoomsWallRows
+{
+    namespace
+    {
+        float ReadLampPower(const ULightComponent* Light, const TSharedPtr<const float>& LogicalPower)
+        {
+            if (!Light || !Light->IsVisible()) return 0.f;
+            return LogicalPower ? *LogicalPower : Light->Intensity;
+        }
+
+        constexpr TCHAR PackagePath[] = TEXT("/Game/FrontRooms/UnityImported/Materials/M_MapFixtureWalls");
+        constexpr TCHAR MaterialPath[] =
+            TEXT("/Game/FrontRooms/UnityImported/Materials/M_MapFixtureWalls.M_MapFixtureWalls");
+        constexpr int32 Bins = 512;
+        constexpr int32 NativeBatchRows = static_cast<int32>(frontrooms::migration::air::NativeRowsPerBake);
+        constexpr int32 GridSide = 128;
+        constexpr double MetresPerCm = .01;
+        constexpr double Tile = 3.;
+        const FName LampParameter(TEXT("FixtureLamp"));
+        const FName RowParameter(TEXT("FixtureWalls"));
+
+        struct FRow
+        {
+            int32 Side;
+            int32 StartX;
+            int32 StartY;
+            float LampX;
+            float LampY;
+            float LampHeight;
+            float Cap;
+        };
+
+        static_assert(sizeof(FCell) == 56);
+        static_assert(STRUCT_OFFSET(FCell, East) == 8);
+        static_assert(STRUCT_OFFSET(FCell, Built) == 48);
+        static_assert(sizeof(FRow) == 28);
+
+        using FVersion = uint32 (*)();
+        using FBake = int32 (*)(const FCell*, int32, const FRow*, int32, uint16*, int32, float);
+        using FBakeWithRaw = int32 (*)(const FCell*, int32, const FRow*, int32, uint16*, int32, float, float*, int32);
+
+        struct FSolver
+        {
+            FBake Bake = nullptr;
+            FBakeWithRaw BakeWithRaw = nullptr;
+        };
+
+        FSolver LoadSolver()
+        {
+#if PLATFORM_WINDOWS
+            const FString File = TEXT("FrontRoomsWallRowsNative.dll");
+            const FString Locations[] = {
+                FPaths::ProjectSavedDir() / TEXT("WallRowsNative/win-x64") / File,
+                FPaths::ProjectDir() / TEXT("Binaries/Win64") / File
+            };
+            for (const FString& Location : Locations)
+            {
+                const FString Absolute = FPaths::ConvertRelativePathToFull(Location);
+                if (!FPaths::FileExists(Absolute)) continue;
+                void* Library = FPlatformProcess::GetDllHandle(*Absolute);
+                if (!Library) continue;
+                auto* Version = reinterpret_cast<FVersion>(FPlatformProcess::GetDllExport(Library, TEXT("FrontRoomsWallRowsAbiVersion")));
+                auto* Solver = reinterpret_cast<FBake>(FPlatformProcess::GetDllExport(Library, TEXT("FrontRoomsWallRowsBake")));
+                if (Version && Version() == 1 && Solver)
+                    return {Solver, reinterpret_cast<FBakeWithRaw>(FPlatformProcess::GetDllExport(Library, TEXT("FrontRoomsWallRowsBakeWithRaw")))};
+                FPlatformProcess::FreeDllHandle(Library);
+            }
+#endif
+            return {};
+        }
+
+        int32 CellSlot(int32 X, int32 Y)
+        {
+            return (X & (GridSide - 1)) + (Y & (GridSide - 1)) * GridSide;
+        }
+
+        uint32 GetFingerprint(TConstArrayView<FCell> Cells, TConstArrayView<FLamp> Lamps, const FTransform& Transform)
+        {
+            uint32 Hash = GetTypeHash(Transform.GetTranslation());
+            for (const FCell& Cell : Cells)
+            {
+                Hash = HashCombineFast(Hash, GetTypeHash(FIntPoint(Cell.X, Cell.Y)));
+                Hash = HashCombineFast(Hash, FCrc::MemCrc32(&Cell.East, sizeof(FOpening) * 2u));
+                const uint32 State = Cell.Built | (static_cast<uint32>(Cell.EastKind) << 8) |
+                    (static_cast<uint32>(Cell.NorthKind) << 16) | (static_cast<uint32>(Cell.EastOpen) << 24) |
+                    (static_cast<uint32>(Cell.NorthOpen) << 25) | (static_cast<uint32>(Cell.Theme) << 26);
+                Hash = HashCombineFast(Hash, State);
+            }
+            for (const FLamp& Lamp : Lamps)
+            {
+                Hash = HashCombineFast(Hash, GetTypeHash(Lamp.Cell));
+                Hash = HashCombineFast(Hash, GetTypeHash(Lamp.RangeCm));
+                Hash = HashCombineFast(Hash, GetTypeHash(Lamp.BaseLumens));
+                Hash = HashCombineFast(Hash, PointerHash(Lamp.Light));
+                if (Lamp.Light) Hash = HashCombineFast(Hash, GetTypeHash(Lamp.Light->GetComponentLocation()));
+            }
+            return Hash;
+        }
+    }
+
+    float FLamp::ReadDirectPower() const
+    {
+        return ReadLampPower(Light, LogicalPower);
+    }
+
+    struct FState::FRoomTone final
+    {
+        struct FProbeLamp
+        {
+            TWeakObjectPtr<ULightComponent> Light;
+            FIntPoint Cell;
+            float BaseLumens;
+            float RangeCm;
+            TSharedPtr<const float> LogicalPower;
+            frontrooms::migration::MapRoomToneProbes Probes;
+        };
+
+        struct FToneCell
+        {
+            uint8 Theme = 0;
+            float Fill = 0.f;
+            float Sum = 0.f;
+
+            FLinearColor Color() const
+            {
+                const auto RGB = frontrooms::migration::MapRoomToneAmbient(Fill, static_cast<frontrooms::migration::ZoneTheme>(Theme));
+                return FLinearColor(RGB[0], RGB[1], RGB[2], 1.f);
+            }
+        };
+
+        TArray<FProbeLamp> Lamps;
+        TMap<FIntPoint, FToneCell> Cells;
+        FIntPoint GridAnchor = FIntPoint::ZeroValue;
+        TWeakObjectPtr<UPostProcessComponent> Volume;
+        TWeakObjectPtr<UMaterialInstanceDynamic> Blendable;
+        TStrongObjectPtr<UTexture2D> Texture;
+        bool bNeedsUpload = false;
+
+        void Update(bool bChangedCells)
+        {
+            using namespace frontrooms::migration;
+            for (auto& Entry : Cells) Entry.Value.Sum = 0.f;
+            for (const FProbeLamp& Lamp : Lamps)
+            {
+                const float Power = ReadLampPower(Lamp.Light.Get(), Lamp.LogicalPower);
+                if (Power <= 0.f) continue;
+                AccumulateMapRoomToneLamp({Lamp.Cell.X, Lamp.Cell.Y}, Lamp.Probes, Power, Lamp.BaseLumens,
+                    [this](GridCoord At, float Gain)
+                    {
+                        if (auto* Entry = Cells.Find(FIntPoint(At.x, At.y))) Entry->Sum += Gain;
+                    });
+            }
+
+            bNeedsUpload |= bChangedCells || !Texture.IsValid();
+            for (auto& Entry : Cells)
+            {
+                auto& Cell = Entry.Value;
+                const float Next = RetainMapRoomToneFill(Cell.Fill, MapRoomToneFill(Cell.Sum));
+                bNeedsUpload |= Next != Cell.Fill;
+                Cell.Fill = Next;
+            }
+            if (!bNeedsUpload || (Texture.IsValid() && !Texture->GetResource())) return;
+
+            TArray<FFloat16Color> Pixels;
+            Pixels.Init(FFloat16Color(FLinearColor::Transparent), GridSide * GridSide);
+            for (const auto& Entry : Cells)
+            {
+                const FIntPoint At = Entry.Key - GridAnchor;
+                if (At.X >= 0 && At.Y >= 0 && At.X < GridSide && At.Y < GridSide)
+                    Pixels[At.X + At.Y * GridSide] = FFloat16Color(Entry.Value.Color());
+            }
+
+            const int32 PixelBytes = sizeof(FFloat16Color);
+            const int32 ByteCount = Pixels.Num() * PixelBytes;
+            if (!Texture.IsValid())
+            {
+                const TConstArrayView<uint8> Bytes(reinterpret_cast<const uint8*>(Pixels.GetData()), ByteCount);
+                UTexture2D* Created = UTexture2D::CreateTransient(GridSide, GridSide, PF_FloatRGBA, NAME_None, Bytes);
+                if (!Created) return;
+                Created->SRGB = false;
+                Created->Filter = TF_Nearest;
+                Created->NeverStream = true;
+                Created->UpdateResource();
+                Texture.Reset(Created);
+                bNeedsUpload = false;
+                return;
+            }
+
+            bNeedsUpload = false;
+            auto* Data = new uint8[ByteCount];
+            FMemory::Memcpy(Data, Pixels.GetData(), ByteCount);
+            auto* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, GridSide, GridSide);
+            Texture->UpdateTextureRegions(0, 1, Region, GridSide * PixelBytes, PixelBytes, Data,
+                [](uint8* Buffer, const FUpdateTextureRegion2D* UploadedRegion)
+                {
+                    delete[] Buffer;
+                    delete UploadedRegion;
+                });
+        }
+
+        void BindPresentation(const USceneComponent& Root)
+        {
+            AActor* Owner = Root.GetOwner();
+            if (!Owner || !Texture.IsValid()) return;
+            if (!Volume.IsValid())
+            {
+                auto* Post = NewObject<UPostProcessComponent>(Owner, NAME_None, RF_Transient);
+                auto* Material = FrontRoomsAmbientToneMaterial::Bind(*Post, FrontRoomsAmbientToneMaterial::ERegion::Map);
+                if (!Material) return;
+                Post->bUnbound = true;
+                Owner->AddInstanceComponent(Post);
+                Post->RegisterComponent();
+                Blendable = Material;
+                Volume = Post;
+            }
+            if (auto* Material = Blendable.Get())
+            {
+                const auto Transform = Root.GetComponentTransform();
+                constexpr double TileCm = Tile / MetresPerCm;
+                const FVector Origin = Transform.TransformPosition(FVector(GridAnchor.Y * TileCm, GridAnchor.X * TileCm, 0.));
+                const FVector X = Transform.InverseTransformVector(FVector::XAxisVector) / TileCm;
+                const FVector Y = Transform.InverseTransformVector(FVector::YAxisVector) / TileCm;
+                FrontRoomsAmbientToneMaterial::UpdateMap(*Material, Texture.Get(), FVector2D(Origin.X, Origin.Y),
+                    FVector2D(X.Y, Y.Y), FVector2D(X.X, Y.X));
+            }
+        }
+
+        void RemovePresentation()
+        {
+            if (auto* Post = Volume.Get())
+            {
+                if (auto* Owner = Post->GetOwner()) Owner->RemoveInstanceComponent(Post);
+                Post->DestroyComponent();
+            }
+        }
+    };
+
+    void FState::SetTitleRoomToneMask(const frontrooms::migration::TitleLightGate& Gate)
+    {
+        if (RoomTone)
+            if (auto* Material = RoomTone->Blendable.Get()) FrontRoomsAmbientToneMaterial::UpdateTitle(*Material, Gate, true);
+    }
+
+    TOptional<FLinearColor> FState::GetRoomTone(FIntPoint Cell) const
+    {
+        if (!RoomTone) return {};
+        if (const auto* Found = RoomTone->Cells.Find(Cell)) return Found->Color();
+        return {};
+    }
+
+    UTexture2D* FState::AirRoomTone(FIntPoint& GridAnchor) const
+    {
+        if (!RoomTone) return nullptr;
+        GridAnchor = RoomTone->GridAnchor;
+        return RoomTone->Texture.Get();
+    }
+
+    UMaterialInstanceDynamic* FState::AirMapAmbient(UPostProcessComponent*& Presentation) const
+    {
+        Presentation = RoomTone ? RoomTone->Volume.Get() : nullptr;
+        return RoomTone ? RoomTone->Blendable.Get() : nullptr;
+    }
+
+    void FState::ReadAirLamps(TArray<FLamp>& Out) const
+    {
+        Out.Reset();
+        if (!RoomTone || !Texture.IsValid()) return;
+        const int32 Count = FMath::Min(RoomTone->Lamps.Num(), static_cast<int32>(frontrooms::migration::air::PortableLampSlots));
+        Out.Reserve(Count);
+        // Keep the compact row indices, including any streamed-light holes.
+        for (int32 Index = 0; Index < Count; ++Index)
+        {
+            const auto& Lamp = RoomTone->Lamps[Index];
+            Out.Add({Lamp.Light.Get(), Lamp.Cell, Lamp.RangeCm, Lamp.BaseLumens, Lamp.LogicalPower});
+        }
+    }
+
+    struct FState::FDesktopAir final
+    {
+        frontrooms::migration::air::DesktopAirSlots Slots;
+        TArray<FDesktopFixture> Fixtures;
+        TOptional<uint32> Fingerprint;
+        TStrongObjectPtr<UTexture2D> Rows;
+    };
+
+    UTexture2D* FState::ReadDesktopAir(TConstArrayView<FDesktopFixture>& Fixtures) const
+    {
+        Fixtures = DesktopAir && DesktopAir->Rows.IsValid() ? MakeArrayView(DesktopAir->Fixtures) : TConstArrayView<FDesktopFixture>{};
+        return DesktopAir ? DesktopAir->Rows.Get() : nullptr;
+    }
+
+    void FState::RefreshDesktopAir(const USceneComponent& Root, TConstArrayView<FCell> Cells,
+        TConstArrayView<FDesktopFixture> Visible)
+    {
+        using namespace frontrooms::migration::air;
+        if (Cells.IsEmpty() || Visible.IsEmpty())
+        {
+            DesktopAir.Reset();
+            return;
+        }
+
+        static const FSolver Solver = LoadSolver();
+        if (!Solver.Bake) return;
+        if (!DesktopAir) DesktopAir = MakeShared<FDesktopAir>();
+        auto& State = *DesktopAir;
+        const FTransform Transform = Root.GetComponentTransform();
+
+        TArray<FCell> Grid;
+        Grid.SetNumZeroed(GridSide * GridSide);
+        for (const FCell& Cell : Cells) Grid[CellSlot(Cell.X, Cell.Y)] = Cell;
+        TArray<VisibleAirLamp, TInlineAllocator<DesktopVisibleCandidateCap>> Candidates;
+        for (int32 Index = 0; Index < Visible.Num(); ++Index)
+        {
+            const auto& Fixture = Visible[Index];
+            const auto& TileCell = Grid[CellSlot(Fixture.Cell.X, Fixture.Cell.Y)];
+            if (!TileCell.Built || TileCell.X != Fixture.Cell.X || TileCell.Y != Fixture.Cell.Y) continue;
+            const uint64 Id = (uint64(uint32(Fixture.Cell.X)) << 32u) | uint32(Fixture.Cell.Y);
+            // Bias the packed value so the legitimate cell (-1,-1) never uses the empty marker.
+            Candidates.Add({Id ^ 0x8000000000000000ull, Fixture.DistanceSquared, static_cast<size_t>(Index)});
+        }
+        auto Slots = State.Slots;
+        const auto Bindings = Slots.Assign({Candidates.GetData(), static_cast<size_t>(Candidates.Num())}, DesktopLampSlots);
+        TArray<FDesktopFixture> NextFixtures;
+        NextFixtures.SetNum(static_cast<int32>(DesktopLampSlots));
+        uint32 AtlasKey = GetFingerprint(Cells, {}, Transform);
+        for (const auto Bound : Bindings)
+            NextFixtures[static_cast<int32>(Bound.Slot)] = Visible[static_cast<int32>(Bound.SourceIndex)];
+        for (int32 Index = 0; Index < NextFixtures.Num(); ++Index)
+        {
+            const auto& Fixture = NextFixtures[Index];
+            if (Fixture.RangeCm <= 0.f) continue;
+            AtlasKey = HashCombineFast(AtlasKey, GetTypeHash(Index));
+            AtlasKey = HashCombineFast(AtlasKey, GetTypeHash(Fixture.Cell));
+            AtlasKey = HashCombineFast(AtlasKey, GetTypeHash(Fixture.WorldPosition));
+            AtlasKey = HashCombineFast(AtlasKey, GetTypeHash(Fixture.RangeCm));
+        }
+        if (State.Rows.IsValid() && State.Fingerprint == AtlasKey)
+        {
+            State.Fixtures = MoveTemp(NextFixtures);
+            return;
+        }
+
+        std::vector<DesktopAirWallRow<FRow>> Requests;
+        Requests.reserve(Bindings.size());
+        for (const auto Bound : Bindings)
+        {
+            const auto& Fixture = NextFixtures[static_cast<int32>(Bound.Slot)];
+            const FVector Local = Transform.InverseTransformPosition(Fixture.WorldPosition) * MetresPerCm;
+            const int32 Radius = FMath::Clamp(FMath::CeilToInt((Fixture.RangeCm * MetresPerCm + 1.) / Tile), 1, 7);
+            const int32 X = Fixture.Cell.X - Radius;
+            const int32 Y = Fixture.Cell.Y - Radius;
+            Requests.push_back({Bound.Slot, {2 * Radius + 1, X, Y,
+                static_cast<float>(Local.Y - X * Tile), static_cast<float>(Local.X - Y * Tile),
+                static_cast<float>(Local.Z), static_cast<float>(Fixture.RangeCm * MetresPerCm + 1.)}});
+        }
+        const float RootHeight = static_cast<float>(Transform.GetTranslation().Z * MetresPerCm);
+        const auto Bake = [&](std::span<const FRow> Rows, std::span<uint16> Output)
+        {
+            return Solver.Bake(Grid.GetData(), Grid.Num(), Rows.data(), static_cast<int32>(Rows.size()),
+                Output.data(), static_cast<int32>(Output.size()), RootHeight) == 0;
+        };
+        const auto Pixels = BakeDesktopAirWalls<FRow>(Requests, Bake);
+        if (!Pixels)
+        {
+            State.Rows.Reset();
+            State.Fingerprint.Reset();
+            return;
+        }
+        const TConstArrayView<uint8> Bytes(reinterpret_cast<const uint8*>(Pixels->data()), Pixels->size() * sizeof(uint16));
+        auto* Next = UTexture2D::CreateTransient(Bins, static_cast<int32>(DesktopLampSlots), PF_FloatRGBA, NAME_None, Bytes);
+        if (!Next)
+        {
+            State.Rows.Reset();
+            State.Fingerprint.Reset();
+            return;
+        }
+        Next->SRGB = false;
+        Next->Filter = TF_Nearest;
+        Next->AddressX = TA_Clamp;
+        Next->AddressY = TA_Clamp;
+        Next->NeverStream = true;
+        Next->UpdateResource();
+
+        State.Fingerprint = AtlasKey;
+        State.Slots = MoveTemp(Slots);
+        State.Fixtures = MoveTemp(NextFixtures);
+        State.Rows.Reset(Next);
+    }
+
+    void FState::Refresh(const USceneComponent& Root, TConstArrayView<FCell> Cells, TConstArrayView<FLamp> Lamps)
+    {
+        if (!FApp::CanEverRender()) return;
+        if (Cells.IsEmpty())
+        {
+            Reset();
+            return;
+        }
+
+        static const FSolver Solver = LoadSolver();
+        if (!Solver.Bake) return;
+        const FTransform Transform = Root.GetComponentTransform();
+        const uint32 NextFingerprint = GetFingerprint(Cells, Lamps, Transform);
+        if (Fingerprint.IsSet() && *Fingerprint == NextFingerprint)
+        {
+            if (RoomTone) RoomTone->Update(false);
+            return;
+        }
+        TArray<FCell> Grid;
+        Grid.SetNumZeroed(GridSide * GridSide);
+        for (const FCell& Cell : Cells) Grid[CellSlot(Cell.X, Cell.Y)] = Cell;
+        TArray<FRow> Rows;
+        TArray<FLamp> Lights;
+        TArray<FVector> LampLocations;
+        const int32 Reservation = FMath::Min(Lamps.Num(), PrimaryLampCapacity);
+        Rows.Reserve(Reservation);
+        Lights.Reserve(Reservation);
+        LampLocations.Reserve(Reservation);
+        for (const FLamp& Lamp : Lamps)
+        {
+            if (Rows.Num() == PrimaryLampCapacity) break;
+            if (!Lamp.Light || Lamp.RangeCm <= 0.f) continue;
+            const auto& Cell = Grid[CellSlot(Lamp.Cell.X, Lamp.Cell.Y)];
+            if (!Cell.Built || Cell.X != Lamp.Cell.X || Cell.Y != Lamp.Cell.Y) continue;
+            const FVector Local = Transform.InverseTransformPosition(Lamp.Light->GetComponentLocation()) * MetresPerCm;
+            const int32 Radius = FMath::Clamp(FMath::CeilToInt((Lamp.RangeCm * MetresPerCm + 1.) / Tile), 1, 7);
+            const int32 OriginX = Lamp.Cell.X - Radius;
+            const int32 OriginY = Lamp.Cell.Y - Radius;
+            Rows.Add({2 * Radius + 1, OriginX, OriginY,
+                static_cast<float>(Local.Y - OriginX * Tile), static_cast<float>(Local.X - OriginY * Tile),
+                static_cast<float>(Local.Z), static_cast<float>(Lamp.RangeCm * MetresPerCm + 1.)});
+            Lights.Add(Lamp);
+            LampLocations.Add(Local);
+        }
+
+        TArray<float> RawBins;
+        if (!Rows.IsEmpty())
+        {
+            UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, MaterialPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+            if (!Parent) return;
+            constexpr int32 WordsPerRow = Bins * 4;
+            TArray<uint16> Pixels;
+            Pixels.SetNumZeroed(WordsPerRow * PrimaryLampCapacity);
+            if (Solver.BakeWithRaw) RawBins.SetNumUninitialized(Rows.Num() * WordsPerRow);
+            const float RootHeight = static_cast<float>(Transform.GetTranslation().Z * MetresPerCm);
+            // The atlas is independent of the solver's 32-row job. Both outputs share the same
+            // offsets, and the previous texture stays live until every batch has succeeded.
+            for (int32 Start = 0; Start < Rows.Num(); Start += NativeBatchRows)
+            {
+                const int32 Count = FMath::Min(Rows.Num() - Start, NativeBatchRows);
+                const int32 Offset = Start * WordsPerRow;
+                const int32 Size = Count * WordsPerRow;
+                const int32 Result = Solver.BakeWithRaw
+                    ? Solver.BakeWithRaw(Grid.GetData(), Grid.Num(), Rows.GetData() + Start, Count,
+                        Pixels.GetData() + Offset, Size, RootHeight, RawBins.GetData() + Offset, Size)
+                    : Solver.Bake(Grid.GetData(), Grid.Num(), Rows.GetData() + Start, Count,
+                        Pixels.GetData() + Offset, Size, RootHeight);
+                if (Result != 0) return;
+            }
+
+            const TConstArrayView<uint8> Bytes(reinterpret_cast<const uint8*>(Pixels.GetData()), Pixels.Num() * sizeof(uint16));
+            UTexture2D* Next = UTexture2D::CreateTransient(Bins, PrimaryLampCapacity, PF_FloatRGBA, NAME_None, Bytes);
+            if (!Next) return;
+            Next->SRGB = false;
+            Next->Filter = TF_Nearest;
+            Next->AddressX = TA_Clamp;
+            Next->AddressY = TA_Clamp;
+            Next->NeverStream = true;
+            Next->UpdateResource();
+
+            for (int32 Index = 0; Index < Lights.Num(); ++Index)
+            {
+                auto* Light = Lights[Index].Light;
+                auto* Material = Cast<UMaterialInstanceDynamic>(Light->LightFunctionMaterial);
+                if (!Material || Material->Parent != Parent)
+                {
+                    Material = UMaterialInstanceDynamic::Create(Parent, Light);
+                    Light->SetLightFunctionMaterial(Material);
+                    Light->SetLightFunctionFadeDistance(30000.f);
+                    Light->SetLightFunctionDisabledBrightness(1.f);
+                }
+                const FVector Location = Light->GetComponentLocation() * MetresPerCm;
+                Material->SetVectorParameterValue(LampParameter, FLinearColor(Location.Y, Location.Z, Location.X, Index));
+                Material->SetTextureParameterValue(RowParameter, Next);
+            }
+            if (!Texture.IsValid())
+                UE_LOG(LogTemp, Display, TEXT("FrontRooms wall rows bound %d lamps across %d occupied cells."), Lights.Num(), Cells.Num());
+            Texture.Reset(Next);
+        }
+        else
+        {
+            Texture.Reset();
+        }
+        Fingerprint = NextFingerprint;
+        NumBound = Lights.Num();
+        if (!Solver.BakeWithRaw) return;
+
+        using namespace frontrooms::migration;
+        const bool bFirstTone = !RoomTone;
+        if (bFirstTone) RoomTone = MakeShared<FRoomTone>();
+        TMap<FIntPoint, FRoomTone::FToneCell> ToneCells;
+        ToneCells.Reserve(Cells.Num());
+        FIntPoint Anchor(MAX_int32, MAX_int32);
+        for (const FCell& Cell : Cells)
+        {
+            if (!Cell.Built) continue;
+            const FIntPoint At(Cell.X, Cell.Y);
+            Anchor.X = FMath::Min(Anchor.X, At.X);
+            Anchor.Y = FMath::Min(Anchor.Y, At.Y);
+            const auto* Existing = RoomTone->Cells.Find(At);
+            ToneCells.Add(At, {Cell.Theme, Existing ? Existing->Fill : 0.f, 0.f});
+        }
+        RoomTone->GridAnchor = Anchor;
+        RoomTone->Cells = MoveTemp(ToneCells);
+        RoomTone->Lamps.Reset(Lights.Num());
+        for (int32 Index = 0; Index < Lights.Num(); ++Index)
+        {
+            const auto& Lamp = Lights[Index];
+            const FVector& Local = LampLocations[Index];
+            const std::span<const float, MapRoomToneRowFloatCount> Probes(
+                RawBins.GetData() + Index * MapRoomToneRowFloatCount, MapRoomToneRowFloatCount);
+            RoomTone->Lamps.Add({Lamp.Light, Lamp.Cell, Lamp.BaseLumens, Lamp.RangeCm, Lamp.LogicalPower,
+                ComputeMapRoomToneProbes(Probes, {Lamp.Cell.X, Lamp.Cell.Y},
+                    static_cast<float>(Local.Y), static_cast<float>(Local.X), static_cast<float>(Local.Z))});
+        }
+        RoomTone->Update(true);
+        RoomTone->BindPresentation(Root);
+        if (bFirstTone)
+            UE_LOG(LogTemp, Display, TEXT("FrontRooms room tone computed from %d unquantized lamp rows for %d occupied cells."),
+                RoomTone->Lamps.Num(), RoomTone->Cells.Num());
+    }
+
+    void FState::Reset()
+    {
+        if (RoomTone) RoomTone->RemovePresentation();
+        RoomTone.Reset();
+        DesktopAir.Reset();
+        Texture.Reset();
+        Fingerprint.Reset();
+        NumBound = 0;
+    }
+
+#if WITH_EDITOR
+    namespace
+    {
+        constexpr TCHAR Shader[] = TEXT(R"FR(
+float3 p = LWCToFloat(WorldCm).yzx * .01;
+float3 fromCamera = p - LWCToFloat(CameraCm).yzx * .01;
+float3 surface = cross(ddx(p), ddy(p));
+float norm2 = dot(surface, surface);
+if (norm2 > 1e-10)
+{
+    surface *= rsqrt(norm2);
+    p += surface * (dot(surface, fromCamera) <= 0.0 ? .05 : -.05);
+}
+float3 delta = p - FixtureLamp.xyz;
+float rad = length(delta.xz);
+if (rad < .0001) return 1.0;
+float angle = atan2(delta.z, delta.x);
+int bin = min(511, (int)(frac(angle / 6.28318530718) * 512.0));
+float4 limits = FixtureWalls.Load(int3(bin, (int)FixtureLamp.w, 0));
+float gain = 1.0 - smoothstep(limits.x - .02, limits.x + .06, rad);
+if (rad > limits.y && limits.y < 9999.0)
+{
+    float y = FixtureLamp.y + delta.y * (limits.y / rad);
+    gain *= smoothstep(limits.w - .015, limits.w + .015, y) *
+        (1.0 - smoothstep(limits.z - .015, limits.z + .015, y));
+}
+return gain;
+)FR");
+
+        template<typename T>
+        T* Add(UMaterial& Material, int32 X, int32 Y)
+        {
+            auto* Node = NewObject<T>(&Material);
+            Node->MaterialExpressionEditorX = X;
+            Node->MaterialExpressionEditorY = Y;
+            Material.GetExpressionCollection().AddExpression(Node);
+            return Node;
+        }
+
+        void Wire(UMaterialExpressionCustom& ShaderNode, FName Name, UMaterialExpression& Source, int32 Pin = 0)
+        {
+            auto& Input = ShaderNode.Inputs.AddDefaulted_GetRef();
+            Input.InputName = Name;
+            Input.Input.Connect(Pin, &Source);
+        }
+    }
+
+    bool Generate()
+    {
+        UPackage* Package = CreatePackage(PackagePath);
+        auto* Material = LoadObject<UMaterial>(nullptr, MaterialPath, nullptr, LOAD_NoWarn);
+        const bool bNew = Material == nullptr;
+        if (bNew) Material = NewObject<UMaterial>(Package, FName(TEXT("M_MapFixtureWalls")), RF_Public | RF_Standalone);
+        Material->PreEditChange(nullptr);
+        Material->MaterialDomain = MD_LightFunction;
+        Material->SetShadingModel(MSM_Unlit);
+        Material->GetExpressionCollection().Empty();
+        auto* ShaderNode = Add<UMaterialExpressionCustom>(*Material, -100, 0);
+        ShaderNode->OutputType = CMOT_Float1;
+        ShaderNode->Description = TEXT("FrontRooms fixture wall and aperture visibility");
+        ShaderNode->Code = Shader;
+        Wire(*ShaderNode, TEXT("WorldCm"), *Add<UMaterialExpressionWorldPosition>(*Material, -400, -230));
+        Wire(*ShaderNode, TEXT("CameraCm"), *Add<UMaterialExpressionCameraPositionWS>(*Material, -400, -90));
+        auto* Lamp = Add<UMaterialExpressionVectorParameter>(*Material, -400, 65);
+        Lamp->ParameterName = LampParameter;
+        Wire(*ShaderNode, LampParameter, *Lamp, 5);
+        auto* Rows = Add<UMaterialExpressionTextureObjectParameter>(*Material, -400, 220);
+        Rows->ParameterName = RowParameter;
+        Rows->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+        if (!Rows->Texture) return false;
+        Rows->SamplerType = SAMPLERTYPE_Color;
+        Wire(*ShaderNode, RowParameter, *Rows);
+        Material->GetEditorOnlyData()->EmissiveColor.Connect(0, ShaderNode);
+        Material->PostEditChange();
+        if (bNew) FAssetRegistryModule::AssetCreated(Material);
+        Package->MarkPackageDirty();
+        FSavePackageArgs Args;
+        Args.TopLevelFlags = RF_Public | RF_Standalone;
+        return UPackage::SavePackage(Package, Material,
+            *FPackageName::LongPackageNameToFilename(PackagePath, FPackageName::GetAssetPackageExtension()), Args);
+    }
+#endif
+}

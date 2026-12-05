@@ -1,56 +1,68 @@
 {
   "assetInventory": {
     ".a": 22,
+    ".aiff": 1,
     ".asmdef": 5,
-    ".asset": 13,
+    ".asset": 33,
     ".bank": 5,
     ".blend": 2,
     ".blend1": 1,
     ".br": 4,
-    ".cs": 198,
+    ".cs": 593,
     ".dll": 21,
     ".dylib": 1,
-    ".exr": 4,
-    ".fbx": 123,
-    ".flac": 3,
+    ".exr": 7,
+    ".fbx": 588,
+    ".flac": 12,
     ".fobj": 330,
     ".fspro": 1,
+    ".graphicsstate": 3,
+    ".hlsl": 7,
     ".jar": 1,
     ".jpg": 2,
     ".js": 4,
-    ".json": 159,
-    ".mat": 91,
-    ".md": 8,
+    ".json": 964,
+    ".mat": 466,
+    ".md": 14,
     ".mid": 1,
-    ".mm": 1,
-    ".mp4": 1,
-    ".otf": 24,
+    ".mjs": 9,
+    ".mm": 4,
+    ".mp3": 2,
+    ".mp4": 18,
+    ".otf": 41,
     ".plist": 13,
-    ".png": 290,
+    ".png": 2169,
     ".po": 2,
-    ".py": 178,
-    ".sh": 2,
-    ".shader": 8,
+    ".prefab": 22,
+    ".ps1": 5,
+    ".py": 647,
+    ".sh": 6,
+    ".shader": 32,
     ".so": 25,
     ".svg": 21,
-    ".swift": 2,
-    ".ttf": 87,
-    ".txt": 39,
-    ".unity": 5,
-    ".wav": 575,
-    ".xml": 314,
-    "<no-extension>": 15
+    ".swift": 10,
+    ".ttf": 93,
+    ".txt": 56,
+    ".unity": 6,
+    ".wav": 1268,
+    ".xml": 688,
+    "<no-extension>": 17
   },
   "audio": {
-    "busCount": 5,
+    "busCount": 10,
     "busPaths": [
       "bus:/",
       "bus:/AMB",
       "bus:/SFX",
       "bus:/Music",
-      "bus:/Subjective"
+      "bus:/Subjective",
+      "bus:/SFX/Foley",
+      "bus:/SFX/Mechanism",
+      "bus:/SFX/Relay",
+      "bus:/SFX/Screen",
+      "bus:/SFX/Phone"
     ],
-    "eventCount": 31,
+    "eventCount": 95,
     "eventPaths": [
       "event:/Ambience/HumBed",
       "event:/Ambience/AirBed",
@@ -60,16 +72,54 @@
       "event:/Mechanism/Door/Unlatch",
       "event:/Mechanism/Door/Swing",
       "event:/Mechanism/Door/StopLimit",
-      "event:/Mechanism/Door/StopMid",
       "event:/Mechanism/Door/LatchStrike",
       "event:/Mechanism/Door/Locked",
       "event:/Mechanism/Door/Blow",
       "event:/Mechanism/Door/Break",
-      "event:/Mechanism/Door/AutoOperator",
+      "event:/Mechanism/Door/NorthOpen",
+      "event:/Ambience/NorthDoorLeak",
+      "event:/Ambience/NorthDoorWhistle",
+      "event:/Ambience/FarDoorSlam",
+      "event:/Mechanism/Door/EaseClick",
+      "event:/Mechanism/Door/FastSwing",
+      "event:/Mechanism/Door/SlamBang",
+      "event:/Mechanism/Door/ExitCloser",
+      "event:/Mechanism/Door/ExitChainTug",
+      "event:/Mechanism/Door/ExitChainDrop",
+      "event:/Mechanism/Door/ExitChainSlip",
+      "event:/Mechanism/Door/ExitChainRun",
+      "event:/Mechanism/Door/ExitChainSway",
+      "event:/Mechanism/Door/ExitChainFloor",
+      "event:/Mechanism/Door/ExitChainHaul",
+      "event:/Mechanism/Door/ExitChainClink",
+      "event:/Mechanism/Door/BlowCrack",
+      "event:/Mechanism/Door/BrokenGrind",
       "event:/Mechanism/Door/StreamOpen",
       "event:/Mechanism/Door/StreamClose",
       "event:/Mechanism/Door/StreamLock",
+      "event:/Mechanism/Door/ExitBar",
+      "event:/Mechanism/Door/ExitClose",
+      "event:/Mechanism/Lock/KeyInsert",
+      "event:/Mechanism/Lock/KeyTurn",
+      "event:/Mechanism/Lock/BoltRetract",
+      "event:/Mechanism/Lock/KeyWithdraw",
+      "event:/Mechanism/Lock/KnobTurn",
+      "event:/Mechanism/Lock/KnobReturn",
+      "event:/Mechanism/Lock/PadlockKeyIn",
+      "event:/Mechanism/Lock/PadlockKeySeat",
+      "event:/Mechanism/Lock/PadlockKeyTurn",
+      "event:/Mechanism/Lock/PadlockRelease",
+      "event:/Mechanism/Lock/PadlockSwivel",
+      "event:/Mechanism/Lock/PadlockKnock",
+      "event:/Mechanism/Lock/PadlockTap",
+      "event:/Mechanism/Alarm/FoilBell",
+      "event:/Mechanism/Alarm/DoorHorn",
       "event:/Mechanism/Window/Stress",
+      "event:/Mechanism/Window/SashStrain",
+      "event:/Mechanism/Window/SashGive",
+      "event:/Mechanism/Window/SashRailLand",
+      "event:/Mechanism/Window/FoilMagnet",
+      "event:/Mechanism/Window/FoilBlock",
       "event:/Mechanism/Window/Crack",
       "event:/Mechanism/Window/Shatter",
       "event:/Foley/Player/Footstep",
@@ -79,12 +129,38 @@
       "event:/Relay/Presence",
       "event:/Relay/Clicks",
       "event:/Relay/Stinger",
+      "event:/Relay/Hum",
+      "event:/Relay/LockOn",
+      "event:/Relay/LockOnShort",
+      "event:/Relay/WindowStep",
+      "event:/Mechanism/Run/MainsDrop",
+      "event:/Mechanism/Run/TransferRelay",
+      "event:/Mechanism/Run/Reset",
+      "event:/UI/HudKeyFlight",
+      "event:/UI/HudKeyLand",
+      "event:/UI/HudLockTug",
+      "event:/UI/HudUnlockDrop",
+      "event:/UI/HudBrokenBuild",
+      "event:/UI/HudBrokenKnock",
+      "event:/Screen/TitleTV",
+      "event:/Screen/Whine",
+      "event:/Screen/PowerOn",
+      "event:/Screen/PowerOff",
       "event:/Subjective/Breath",
       "event:/Subjective/Heartbeat",
       "event:/Subjective/Tinnitus",
-      "event:/Music/Title"
+      "event:/Music/Title",
+      "event:/Phone/Raise",
+      "event:/Phone/Lower",
+      "event:/Phone/Key",
+      "event:/Phone/ReadOpen",
+      "event:/Phone/ReadClose",
+      "event:/Phone/LowBattery",
+      "event:/Phone/Dock",
+      "event:/Phone/ChargerHum",
+      "event:/Phone/Unplug"
     ],
-    "parameterCount": 19,
+    "parameterCount": 26,
     "parameters": [
       {
         "identifier": "Tension",
@@ -115,6 +191,14 @@
         "value": "Damage"
       },
       {
+        "identifier": "Stage",
+        "value": "Stage"
+      },
+      {
+        "identifier": "DoorType",
+        "value": "DoorType"
+      },
+      {
         "identifier": "Progress",
         "value": "Progress"
       },
@@ -133,6 +217,26 @@
       {
         "identifier": "Occlusion",
         "value": "Occlusion"
+      },
+      {
+        "identifier": "PathGain",
+        "value": "PathGain"
+      },
+      {
+        "identifier": "BeaconGain",
+        "value": "BeaconGain"
+      },
+      {
+        "identifier": "BeaconCutoff",
+        "value": "BeaconCutoff"
+      },
+      {
+        "identifier": "Groan",
+        "value": "Groan"
+      },
+      {
+        "identifier": "Arousal",
+        "value": "Arousal"
       },
       {
         "identifier": "Dampness",
@@ -186,27 +290,30 @@
     },
     "generation": {
       "borderOpening": 0.15,
+      "columnMinRoomCells": 3,
+      "level0ColumnRooms": 0.25,
       "lowArch": 0.2,
       "lowDoorway": 0.25,
-      "lowPillar": 0,
       "lowRoomMax": 3,
       "lowRoomMin": 2,
       "lowRooms": 2,
       "lowShare": 0.35,
       "lowWall": 0.5,
+      "moduleChance": 0.3,
+      "moduleTier": 0,
+      "officeColumnRooms": 0.75,
       "officeShare": 0.3,
       "seed": 20261001,
       "standardArch": 0.1,
       "standardDoorway": 0.3,
-      "standardPillar": 0,
       "standardRoomMax": 4,
       "standardRoomMin": 2,
       "standardRooms": 2,
       "standardShare": 0.55,
       "standardWall": 0.82,
       "tallArch": 0.1,
+      "tallColumnHalls": 0.7,
       "tallDoorway": 0.1,
-      "tallPillar": 0.06,
       "tallRoomMax": 7,
       "tallRoomMin": 5,
       "tallRooms": 1,
@@ -222,7 +329,10 @@
       "4632b3f0205194fed9874dac6dbe573a",
       "7970eac7f87914162937d8767042418e",
       "9d904919031224c88a8ee73f76e98147",
-      "ebabc4fdf51ef462aa8d50937adf6519"
+      "ebabc4fdf51ef462aa8d50937adf6519",
+      "5182c0194ca04bc7804ebc62428bf1e5",
+      "3f28dc1da5c4410988d16f7e090e26e5",
+      "160572fb6b2c4f34acfa50af9811fd94"
     ],
     "name": "FrontRoomsLevel0",
     "run": {
@@ -425,15 +535,6 @@
           "y": 0,
           "yaw": 90,
           "z": 6.6
-        },
-        {
-          "host": null,
-          "kind": 0,
-          "tag": null,
-          "x": 3.2,
-          "y": 0.66,
-          "yaw": 20,
-          "z": 8.66
         }
       ],
       "source": "Assets/Levels/Modules/L0_WaitingRoom_4x3.asset"
@@ -442,6 +543,7 @@
       "customColumns": [],
       "data": {
         "allowRotate": 1,
+        "backOfHouse": 1,
         "columns": 1,
         "columnsName": "None",
         "customColumns": [],
@@ -572,15 +674,6 @@
           "y": 0,
           "yaw": 0,
           "z": 5.4
-        },
-        {
-          "host": null,
-          "kind": 0,
-          "tag": null,
-          "x": 1.4,
-          "y": 0.7504,
-          "yaw": 12,
-          "z": 7.25
         }
       ],
       "source": "Assets/Levels/Modules/Low_Storage_2x3.asset"
@@ -785,18 +878,1295 @@
           "y": 0,
           "yaw": 180,
           "z": 11.56
-        },
-        {
-          "host": null,
-          "kind": 1,
-          "tag": "vent",
-          "x": 11.45,
-          "y": 0,
-          "yaw": 270,
-          "z": 7.6
         }
       ],
       "source": "Assets/Levels/Modules/Office_Bullpen_4x4.asset"
+    },
+    {
+      "customColumns": [],
+      "data": {
+        "allowRotate": 0,
+        "columns": 1,
+        "columnsName": "None",
+        "customColumns": [],
+        "depth": 3,
+        "east": "000200",
+        "eastValues": [
+          0,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        "edgeRecords": null,
+        "fill": 0,
+        "fillName": "None",
+        "finish": 0,
+        "height": 1,
+        "heightName": "Standard",
+        "innerEast": "010101010101",
+        "innerEastValues": [
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1
+        ],
+        "innerNorth": "010101010101",
+        "innerNorthValues": [
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1
+        ],
+        "lamps": "050101050505050506",
+        "lampsValues": [
+          0,
+          5,
+          0,
+          1,
+          0,
+          1,
+          0,
+          5,
+          0,
+          5,
+          0,
+          5,
+          0,
+          5,
+          0,
+          5,
+          0,
+          6
+        ],
+        "markers": null,
+        "maxTier": 4,
+        "minTier": 0,
+        "north": "000000",
+        "northValues": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "placement": 0,
+        "props": null,
+        "south": "000002",
+        "southValues": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          2
+        ],
+        "theme": 1,
+        "themeName": "Office",
+        "trigger": 0,
+        "weight": 0,
+        "west": "000000",
+        "westValues": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "width": 3
+      },
+      "markers": [
+        {
+          "host": null,
+          "kind": 2,
+          "kindName": "Unknown(2)",
+          "tag": null,
+          "x": 7.8,
+          "y": 2.461,
+          "yaw": 180,
+          "z": 8.316
+        },
+        {
+          "host": "Kit_KeySwitchPlate",
+          "kind": 0,
+          "kindName": "KeySpot",
+          "tag": null,
+          "x": 8.852,
+          "y": 1.4215,
+          "yaw": 270,
+          "z": 7.13
+        },
+        {
+          "host": null,
+          "kind": 3,
+          "kindName": "Unknown(3)",
+          "tag": null,
+          "x": 4.9,
+          "y": 1.56,
+          "yaw": 180,
+          "z": 8.92
+        },
+        {
+          "host": null,
+          "kind": 5,
+          "kindName": "Unknown(5)",
+          "tag": null,
+          "x": 7.8,
+          "y": 0,
+          "yaw": 0,
+          "z": 0
+        }
+      ],
+      "name": "Station_Desk_3x3",
+      "notes": "BS4 Station - Desk (direction A, Office floors below the first; Red 10-22 21:11, walls 2 Post Room by the map's station skin). Plan D' rev 3 (research/station/30_look.md 9-10) on the floor station contract: E1 south wall east cell 1.70 m on the set's axis (x 7.80), E2 east wall middle cell 1.20 m. The set on its bracket on the north wall (the contract hangs every screen at 2.15 m or more, so no credenza under it), the key on the east wall 39 deg off the screen axis, 1.9 m; the guard's chair rolled out under the screen, his back to E1. Held only in the profile's stationDesk, never in the pool, never turned. Hero kits (bs4 hero kits, 2026-11-03): two sled guest chairs in place of the stand-ins, the sign-in ledge on the west wall with the register and tent card on it, and a laminate credenza under the key cabinet.",
+      "props": [
+        {
+          "kit": "Kit_TVWallBracket",
+          "noCollider": 1,
+          "x": 7.8,
+          "y": 0,
+          "yaw": 180,
+          "z": 8.92
+        },
+        {
+          "kit": "Kit_CRTTV_Station",
+          "noCollider": 1,
+          "x": 7.8,
+          "y": 2.33,
+          "yaw": 180,
+          "z": 8.63
+        },
+        {
+          "kit": "Kit_TVCords",
+          "noCollider": 1,
+          "x": 8,
+          "y": 0,
+          "yaw": 180,
+          "z": 8.92
+        },
+        {
+          "kit": "Kit_OutletDuplex",
+          "noCollider": 1,
+          "x": 8.05,
+          "y": 0.3,
+          "yaw": 180,
+          "z": 8.92
+        },
+        {
+          "kit": "Kit_JackF",
+          "noCollider": 1,
+          "x": 8.2,
+          "y": 0.3,
+          "yaw": 180,
+          "z": 8.92
+        },
+        {
+          "kit": "Kit_KeySwitchPlate",
+          "noCollider": 1,
+          "x": 8.92,
+          "y": 0,
+          "yaw": 270,
+          "z": 7.13
+        },
+        {
+          "kit": "Kit_ConduitRun_StationKey",
+          "noCollider": 1,
+          "x": 8.92,
+          "y": 0,
+          "yaw": 270,
+          "z": 7.13
+        },
+        {
+          "kit": "Kit_FireAnnunciator",
+          "noCollider": 1,
+          "x": 8.92,
+          "y": 0,
+          "yaw": 270,
+          "z": 8.13
+        },
+        {
+          "kit": "Kit_KeyCabinet_Putty",
+          "noCollider": 1,
+          "x": 7,
+          "y": 0,
+          "yaw": 180,
+          "z": 8.92
+        },
+        {
+          "kit": "Kit_Clipboard_Wall",
+          "noCollider": 1,
+          "x": 6.47,
+          "y": 0,
+          "yaw": 180,
+          "z": 8.92
+        },
+        {
+          "kit": "Kit_HookHeavy",
+          "noCollider": 1,
+          "x": 6.17,
+          "y": 0,
+          "yaw": 180,
+          "z": 8.92
+        },
+        {
+          "kit": "Kit_OfficeDesk",
+          "noCollider": 0,
+          "x": 6.3,
+          "y": 0,
+          "yaw": 180,
+          "z": 6.5
+        },
+        {
+          "kit": "Kit_DeskBlotter",
+          "noCollider": 1,
+          "x": 6.2,
+          "y": 0.741,
+          "yaw": 180,
+          "z": 6.4
+        },
+        {
+          "kit": "Kit_CoffeeCup",
+          "noCollider": 1,
+          "x": 6.05,
+          "y": 0.7515,
+          "yaw": 180,
+          "z": 6.32
+        },
+        {
+          "kit": "Kit_Clipboard",
+          "noCollider": 1,
+          "x": 6.62,
+          "y": 0.741,
+          "yaw": 180,
+          "z": 6.42
+        },
+        {
+          "kit": "Kit_BinderPostOrders",
+          "noCollider": 1,
+          "x": 6.9,
+          "y": 0.741,
+          "yaw": 270,
+          "z": 6.68
+        },
+        {
+          "kit": "Kit_DeskPhone_Corded",
+          "noCollider": 1,
+          "x": 5.72,
+          "y": 0.741,
+          "yaw": 200,
+          "z": 6.58
+        },
+        {
+          "kit": "Kit_Ashtray",
+          "noCollider": 1,
+          "x": 5.68,
+          "y": 0.741,
+          "yaw": 180,
+          "z": 6.25
+        },
+        {
+          "kit": "Kit_RadioCharger",
+          "noCollider": 1,
+          "x": 6.4,
+          "y": 0.741,
+          "yaw": 180,
+          "z": 6.75
+        },
+        {
+          "kit": "Kit_TaskChair_Charcoal",
+          "noCollider": 0,
+          "x": 7.25,
+          "y": 0,
+          "yaw": 11,
+          "z": 5.55
+        },
+        {
+          "kit": "Kit_JacketDraped",
+          "noCollider": 1,
+          "x": 7.25,
+          "y": 0,
+          "yaw": 11,
+          "z": 5.55
+        },
+        {
+          "kit": "Kit_TrashBin",
+          "noCollider": 0,
+          "x": 5.25,
+          "y": 0,
+          "yaw": 0,
+          "z": 6.7
+        },
+        {
+          "kit": "Kit_GuestChairSled",
+          "noCollider": 0,
+          "x": 0.49,
+          "y": 0,
+          "yaw": 90,
+          "z": 1.7
+        },
+        {
+          "kit": "Kit_GuestChairSled",
+          "noCollider": 0,
+          "x": 0.49,
+          "y": 0,
+          "yaw": 90,
+          "z": 2.4
+        },
+        {
+          "kit": "Kit_NoticeBoard",
+          "noCollider": 1,
+          "x": 0.08,
+          "y": 0,
+          "yaw": 90,
+          "z": 2.05
+        },
+        {
+          "kit": "Kit_FilingCabinet",
+          "noCollider": 0,
+          "x": 0.445,
+          "y": 0,
+          "yaw": 90,
+          "z": 7.4
+        },
+        {
+          "kit": "Kit_FilingCabinet",
+          "noCollider": 0,
+          "x": 0.445,
+          "y": 0,
+          "yaw": 90,
+          "z": 7.79
+        },
+        {
+          "kit": "Kit_HatStand",
+          "noCollider": 0,
+          "x": 5.55,
+          "y": 0,
+          "yaw": 0,
+          "z": 0.45
+        },
+        {
+          "kit": "Kit_WallClock",
+          "noCollider": 1,
+          "x": 4.6,
+          "y": 2.2,
+          "yaw": 0,
+          "z": 0.08
+        },
+        {
+          "kit": "Kit_PhoneChargeSet",
+          "noCollider": 1,
+          "x": 6.125,
+          "y": 0.741,
+          "yaw": 180,
+          "z": 6.76
+        },
+        {
+          "kit": "Kit_StationCounter_Ledge120",
+          "noCollider": 0,
+          "x": 0.08,
+          "y": 0,
+          "yaw": 90,
+          "z": 4.5
+        },
+        {
+          "kit": "Kit_RegisterBook",
+          "noCollider": 1,
+          "x": 0.245,
+          "y": 1.07,
+          "yaw": 90,
+          "z": 4.72
+        },
+        {
+          "kit": "Kit_TentCard",
+          "noCollider": 1,
+          "x": 0.28,
+          "y": 1.07,
+          "yaw": 90,
+          "z": 4.14
+        },
+        {
+          "kit": "Kit_Credenza_Laminate",
+          "noCollider": 0,
+          "x": 6.36,
+          "y": 0,
+          "yaw": 180,
+          "z": 8.651
+        }
+      ],
+      "source": "Assets/Levels/Modules/Station_Desk_3x3.asset"
+    },
+    {
+      "customColumns": [],
+      "data": {
+        "allowRotate": 0,
+        "columns": 1,
+        "columnsName": "None",
+        "customColumns": [],
+        "depth": 4,
+        "east": "00000000",
+        "eastValues": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "fill": 0,
+        "fillName": "None",
+        "height": 1,
+        "heightName": "Standard",
+        "innerEast": "010101010101010101010101",
+        "innerEastValues": [
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1
+        ],
+        "innerNorth": "010101010101010101010101",
+        "innerNorthValues": [
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1
+        ],
+        "lamps": "05010501050505050505050105010606",
+        "lampsValues": [
+          0,
+          5,
+          0,
+          1,
+          0,
+          5,
+          0,
+          1,
+          0,
+          5,
+          0,
+          5,
+          0,
+          5,
+          0,
+          5,
+          0,
+          5,
+          0,
+          5,
+          0,
+          5,
+          0,
+          1,
+          0,
+          5,
+          0,
+          1,
+          0,
+          6,
+          0,
+          6
+        ],
+        "markers": null,
+        "maxTier": 4,
+        "minTier": 0,
+        "north": "00000200",
+        "northValues": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        "props": null,
+        "south": "00000000",
+        "southValues": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "theme": 0,
+        "themeName": "Level0",
+        "weight": 0,
+        "west": "00020000",
+        "westValues": [
+          0,
+          0,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "width": 4
+      },
+      "markers": [
+        {
+          "host": "Kit_KeySwitchPlate",
+          "kind": 0,
+          "kindName": "KeySpot",
+          "tag": null,
+          "x": 10.232,
+          "y": 1.4215,
+          "yaw": 270,
+          "z": 10.4
+        },
+        {
+          "host": null,
+          "kind": 2,
+          "kindName": "Unknown(2)",
+          "tag": null,
+          "x": 9.35,
+          "y": 2.461,
+          "yaw": 180,
+          "z": 11.316
+        },
+        {
+          "host": null,
+          "kind": 3,
+          "kindName": "Unknown(3)",
+          "tag": null,
+          "x": 5.5,
+          "y": 1.56,
+          "yaw": 180,
+          "z": 11.92
+        },
+        {
+          "host": null,
+          "kind": 4,
+          "kindName": "Unknown(4)",
+          "tag": null,
+          "x": 7.5,
+          "y": 0,
+          "yaw": 0,
+          "z": 0
+        }
+      ],
+      "name": "Station_FrontDesk_4x4",
+      "notes": "Floor 1 first room (A26, FD-b): the building's security post at its entrance, the one kept room; walls 2 Post Room via the station skin. Held only in the profile's stationModule, never in the pool. Plan: research/station/70_station_look_v1_plan.md",
+      "props": [
+        {
+          "kit": "Kit_TVWallBracket",
+          "noCollider": 1,
+          "x": 9.35,
+          "y": 0,
+          "yaw": 180,
+          "z": 11.92
+        },
+        {
+          "kit": "Kit_CRTTV_Station",
+          "noCollider": 1,
+          "x": 9.35,
+          "y": 2.33,
+          "yaw": 180,
+          "z": 11.63
+        },
+        {
+          "kit": "Kit_KeySwitchPlate",
+          "noCollider": 1,
+          "x": 10.3,
+          "y": 0,
+          "yaw": 270,
+          "z": 10.4
+        },
+        {
+          "kit": "Kit_FireAnnunciator",
+          "noCollider": 1,
+          "x": 10.3,
+          "y": 0,
+          "yaw": 270,
+          "z": 11.4
+        },
+        {
+          "kit": "Kit_ConduitRun_StationKey",
+          "noCollider": 1,
+          "x": 10.3,
+          "y": 0,
+          "yaw": 270,
+          "z": 10.4
+        },
+        {
+          "kit": "Kit_KeyCabinet_Putty",
+          "noCollider": 1,
+          "x": 11.25,
+          "y": 0,
+          "yaw": 180,
+          "z": 9.9
+        },
+        {
+          "kit": "Kit_Clipboard_Wall",
+          "noCollider": 1,
+          "x": 10.72,
+          "y": 0,
+          "yaw": 180,
+          "z": 9.9
+        },
+        {
+          "kit": "Kit_HookHeavy",
+          "noCollider": 1,
+          "x": 10.42,
+          "y": 0,
+          "yaw": 180,
+          "z": 9.9
+        },
+        {
+          "kit": "Kit_StationCounter_Run120",
+          "noCollider": 0,
+          "x": 9.5,
+          "y": 0,
+          "yaw": 180,
+          "z": 7.5
+        },
+        {
+          "kit": "Kit_StationCounter_Run075",
+          "noCollider": 0,
+          "x": 10.475,
+          "y": 0,
+          "yaw": 180,
+          "z": 7.5
+        },
+        {
+          "kit": "Kit_StationCounter_End",
+          "noCollider": 0,
+          "x": 8.9125,
+          "y": 0,
+          "yaw": 180,
+          "z": 7.5
+        },
+        {
+          "kit": "Kit_StationCounter_End",
+          "noCollider": 0,
+          "x": 10.8375,
+          "y": 0,
+          "yaw": 180,
+          "z": 7.5
+        },
+        {
+          "kit": "Kit_SecurityLetters",
+          "noCollider": 1,
+          "x": 9.875,
+          "y": 0.75,
+          "yaw": 180,
+          "z": 7.2
+        },
+        {
+          "kit": "Kit_TaskChair_Charcoal",
+          "noCollider": 0,
+          "x": 9.9,
+          "y": 0,
+          "yaw": 349,
+          "z": 8.8
+        },
+        {
+          "kit": "Kit_JacketDraped",
+          "noCollider": 1,
+          "x": 9.9,
+          "y": 0,
+          "yaw": 349,
+          "z": 8.8
+        },
+        {
+          "kit": "Kit_RegisterBook",
+          "noCollider": 1,
+          "x": 9.55,
+          "y": 1.07,
+          "yaw": 180,
+          "z": 7.35
+        },
+        {
+          "kit": "Kit_TentCard",
+          "noCollider": 1,
+          "x": 10.2,
+          "y": 1.07,
+          "yaw": 180,
+          "z": 7.35
+        },
+        {
+          "kit": "Kit_BinderPostOrders",
+          "noCollider": 1,
+          "x": 9.08,
+          "y": 0.74,
+          "yaw": 90,
+          "z": 7.62
+        },
+        {
+          "kit": "Kit_Clipboard",
+          "noCollider": 1,
+          "x": 9.37,
+          "y": 0.74,
+          "yaw": 0,
+          "z": 7.56
+        },
+        {
+          "kit": "Kit_DeskBlotter",
+          "noCollider": 1,
+          "x": 9.8,
+          "y": 0.74,
+          "yaw": 0,
+          "z": 7.52
+        },
+        {
+          "kit": "Kit_CoffeeCup",
+          "noCollider": 1,
+          "x": 10,
+          "y": 0.7505,
+          "yaw": 0,
+          "z": 7.68
+        },
+        {
+          "kit": "Kit_Ashtray",
+          "noCollider": 1,
+          "x": 10.22,
+          "y": 0.74,
+          "yaw": 0,
+          "z": 7.66
+        },
+        {
+          "kit": "Kit_DeskPhone_Corded",
+          "noCollider": 1,
+          "x": 10.48,
+          "y": 0.74,
+          "yaw": 20,
+          "z": 7.6
+        },
+        {
+          "kit": "Kit_RadioCharger",
+          "noCollider": 1,
+          "x": 10.72,
+          "y": 0.74,
+          "yaw": 0,
+          "z": 7.62
+        },
+        {
+          "kit": "Kit_NoticeBoard",
+          "noCollider": 1,
+          "x": 11.92,
+          "y": 0,
+          "yaw": 270,
+          "z": 8.4
+        },
+        {
+          "kit": "Kit_WallClock",
+          "noCollider": 1,
+          "x": 3,
+          "y": 2.2,
+          "yaw": 180,
+          "z": 11.92
+        },
+        {
+          "kit": "Kit_TVCords",
+          "noCollider": 1,
+          "x": 9.55,
+          "y": 0,
+          "yaw": 180,
+          "z": 11.92
+        },
+        {
+          "kit": "Kit_OutletDuplex",
+          "noCollider": 1,
+          "x": 9.6,
+          "y": 0.3,
+          "yaw": 180,
+          "z": 11.92
+        },
+        {
+          "kit": "Kit_JackF",
+          "noCollider": 1,
+          "x": 9.75,
+          "y": 0.3,
+          "yaw": 180,
+          "z": 11.92
+        }
+      ],
+      "source": "Assets/Levels/Modules/Station_FrontDesk_4x4.asset"
+    },
+    {
+      "customColumns": [],
+      "data": {
+        "allowRotate": 0,
+        "columns": 1,
+        "columnsName": "None",
+        "customColumns": [],
+        "depth": 2,
+        "east": "0000",
+        "eastValues": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "edgeRecords": null,
+        "fill": 0,
+        "fillName": "None",
+        "finish": 0,
+        "height": 1,
+        "heightName": "Standard",
+        "innerEast": "01010101",
+        "innerEastValues": [
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1
+        ],
+        "innerNorth": "010101",
+        "innerNorthValues": [
+          0,
+          1,
+          0,
+          1,
+          0,
+          1
+        ],
+        "lamps": "010505010506",
+        "lampsValues": [
+          0,
+          1,
+          0,
+          5,
+          0,
+          5,
+          0,
+          1,
+          0,
+          5,
+          0,
+          6
+        ],
+        "markers": null,
+        "maxTier": 4,
+        "minTier": 0,
+        "north": "000000",
+        "northValues": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "placement": 0,
+        "props": null,
+        "south": "000002",
+        "southValues": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          2
+        ],
+        "theme": 0,
+        "themeName": "Level0",
+        "trigger": 0,
+        "weight": 0,
+        "west": "0002",
+        "westValues": [
+          0,
+          0,
+          0,
+          2
+        ],
+        "width": 3
+      },
+      "markers": [
+        {
+          "host": null,
+          "kind": 2,
+          "kindName": "Unknown(2)",
+          "tag": null,
+          "x": 8.316,
+          "y": 2.461,
+          "yaw": 270,
+          "z": 4.8
+        },
+        {
+          "host": "Kit_KeySwitchPlate",
+          "kind": 0,
+          "kindName": "KeySpot",
+          "tag": null,
+          "x": 7.13,
+          "y": 1.4215,
+          "yaw": 180,
+          "z": 5.852
+        },
+        {
+          "host": null,
+          "kind": 3,
+          "kindName": "Unknown(3)",
+          "tag": null,
+          "x": 5,
+          "y": 1.56,
+          "yaw": 180,
+          "z": 5.92
+        },
+        {
+          "host": null,
+          "kind": 5,
+          "kindName": "Unknown(5)",
+          "tag": null,
+          "x": 0,
+          "y": 0,
+          "yaw": 0,
+          "z": 4.8
+        }
+      ],
+      "name": "Station_Waiting_3x2",
+      "notes": "BS4 Station - Waiting (direction B, Level 0 floors below the first; Red 10-22 21:11, walls 2 Post Room by the map's station skin). Plan W' rev 3/4 (research/station/30_look.md 9-10) on the floor station contract: E1 west wall north cell 1.70 m on the set's axis (z 4.80), E2 south wall east cell 1.20 m at the staff strip's end. The set on its bracket on the east wall, the key on the north wall 38 deg off the screen axis, 1.9 m. Held only in the profile's stationWaiting, never in the pool, never turned. Hero kits (bs4 hero kits, 2026-11-03) in place of the stand-ins: a three-seat tandem beam (row A), a two-seat beam with its table (row B), a smoking stand and its NO SMOKING plate on the south wall, and a magazine rack on the north wall.",
+      "props": [
+        {
+          "kit": "Kit_TVWallBracket",
+          "noCollider": 1,
+          "x": 8.92,
+          "y": 0,
+          "yaw": 270,
+          "z": 4.8
+        },
+        {
+          "kit": "Kit_CRTTV_Station",
+          "noCollider": 1,
+          "x": 8.63,
+          "y": 2.33,
+          "yaw": 270,
+          "z": 4.8
+        },
+        {
+          "kit": "Kit_TVCords",
+          "noCollider": 1,
+          "x": 8.92,
+          "y": 0,
+          "yaw": 270,
+          "z": 4.6
+        },
+        {
+          "kit": "Kit_OutletDuplex",
+          "noCollider": 1,
+          "x": 8.92,
+          "y": 0.3,
+          "yaw": 270,
+          "z": 4.55
+        },
+        {
+          "kit": "Kit_JackF",
+          "noCollider": 1,
+          "x": 8.92,
+          "y": 0.3,
+          "yaw": 270,
+          "z": 4.4
+        },
+        {
+          "kit": "Kit_KeySwitchPlate",
+          "noCollider": 1,
+          "x": 7.13,
+          "y": 0,
+          "yaw": 180,
+          "z": 5.92
+        },
+        {
+          "kit": "Kit_ConduitRun_StationKey",
+          "noCollider": 1,
+          "x": 7.13,
+          "y": 0,
+          "yaw": 180,
+          "z": 5.92
+        },
+        {
+          "kit": "Kit_FireAnnunciator",
+          "noCollider": 1,
+          "x": 6.13,
+          "y": 0,
+          "yaw": 180,
+          "z": 5.92
+        },
+        {
+          "kit": "Kit_KeyCabinet_Putty",
+          "noCollider": 1,
+          "x": 8.92,
+          "y": 0,
+          "yaw": 270,
+          "z": 1.6
+        },
+        {
+          "kit": "Kit_Clipboard_Wall",
+          "noCollider": 1,
+          "x": 8.92,
+          "y": 0,
+          "yaw": 270,
+          "z": 2.13
+        },
+        {
+          "kit": "Kit_HookHeavy",
+          "noCollider": 1,
+          "x": 8.92,
+          "y": 0,
+          "yaw": 270,
+          "z": 2.43
+        },
+        {
+          "kit": "Kit_StationCounter_Run120",
+          "noCollider": 0,
+          "x": 6.54,
+          "y": 0,
+          "yaw": 270,
+          "z": 2.625
+        },
+        {
+          "kit": "Kit_StationCounter_Run075",
+          "noCollider": 0,
+          "x": 6.54,
+          "y": 0,
+          "yaw": 270,
+          "z": 1.65
+        },
+        {
+          "kit": "Kit_StationCounter_End",
+          "noCollider": 0,
+          "x": 6.54,
+          "y": 0,
+          "yaw": 270,
+          "z": 3.2125
+        },
+        {
+          "kit": "Kit_StationCounter_End",
+          "noCollider": 0,
+          "x": 6.54,
+          "y": 0,
+          "yaw": 270,
+          "z": 1.2875
+        },
+        {
+          "kit": "Kit_RegisterBook",
+          "noCollider": 1,
+          "x": 6.39,
+          "y": 1.07,
+          "yaw": 270,
+          "z": 2.575
+        },
+        {
+          "kit": "Kit_TentCard",
+          "noCollider": 1,
+          "x": 6.39,
+          "y": 1.07,
+          "yaw": 270,
+          "z": 1.925
+        },
+        {
+          "kit": "Kit_BinderPostOrders",
+          "noCollider": 1,
+          "x": 6.66,
+          "y": 0.74,
+          "yaw": 180,
+          "z": 3.045
+        },
+        {
+          "kit": "Kit_Clipboard",
+          "noCollider": 1,
+          "x": 6.6,
+          "y": 0.74,
+          "yaw": 90,
+          "z": 2.755
+        },
+        {
+          "kit": "Kit_DeskBlotter",
+          "noCollider": 1,
+          "x": 6.56,
+          "y": 0.74,
+          "yaw": 90,
+          "z": 2.325
+        },
+        {
+          "kit": "Kit_CoffeeCup",
+          "noCollider": 1,
+          "x": 6.72,
+          "y": 0.7505,
+          "yaw": 90,
+          "z": 2.125
+        },
+        {
+          "kit": "Kit_Ashtray",
+          "noCollider": 1,
+          "x": 6.7,
+          "y": 0.74,
+          "yaw": 90,
+          "z": 1.905
+        },
+        {
+          "kit": "Kit_DeskPhone_Corded",
+          "noCollider": 1,
+          "x": 6.64,
+          "y": 0.74,
+          "yaw": 110,
+          "z": 1.645
+        },
+        {
+          "kit": "Kit_RadioCharger",
+          "noCollider": 1,
+          "x": 6.66,
+          "y": 0.74,
+          "yaw": 90,
+          "z": 1.405
+        },
+        {
+          "kit": "Kit_TaskChair_Charcoal",
+          "noCollider": 0,
+          "x": 6.2,
+          "y": 0,
+          "yaw": 65,
+          "z": 3.8
+        },
+        {
+          "kit": "Kit_JacketDraped",
+          "noCollider": 1,
+          "x": 6.2,
+          "y": 0,
+          "yaw": 65,
+          "z": 3.8
+        },
+        {
+          "kit": "Kit_TandemBeam3",
+          "noCollider": 0,
+          "x": 3.6,
+          "y": 0,
+          "yaw": 90,
+          "z": 2.15
+        },
+        {
+          "kit": "Kit_TandemBeam2Table",
+          "noCollider": 0,
+          "x": 1.2,
+          "y": 0,
+          "yaw": 0,
+          "z": 0.5
+        },
+        {
+          "kit": "Kit_SmokingStand",
+          "noCollider": 0,
+          "x": 4.6,
+          "y": 0,
+          "yaw": 0,
+          "z": 0.42
+        },
+        {
+          "kit": "Kit_SignNoSmoking",
+          "noCollider": 1,
+          "x": 4.6,
+          "y": 0,
+          "yaw": 0,
+          "z": 0.08
+        },
+        {
+          "kit": "Kit_MagazineRack",
+          "noCollider": 1,
+          "x": 2.1,
+          "y": 0,
+          "yaw": 180,
+          "z": 5.92
+        },
+        {
+          "kit": "Kit_TrashBin",
+          "noCollider": 0,
+          "x": 2.6,
+          "y": 0,
+          "yaw": 0,
+          "z": 0.25
+        },
+        {
+          "kit": "Kit_HatStand",
+          "noCollider": 0,
+          "x": 0.4,
+          "y": 0,
+          "yaw": 0,
+          "z": 2.55
+        },
+        {
+          "kit": "Kit_WallClock",
+          "noCollider": 1,
+          "x": 0.08,
+          "y": 2.2,
+          "yaw": 90,
+          "z": 1.7
+        },
+        {
+          "kit": "Kit_PhoneChargeSet",
+          "noCollider": 1,
+          "x": 6.36,
+          "y": 1.07,
+          "yaw": 270,
+          "z": 1.57
+        }
+      ],
+      "source": "Assets/Levels/Modules/Station_Waiting_3x2.asset"
     },
     {
       "customColumns": [],
@@ -1063,19 +2433,19 @@
   "schema": "frontrooms.unreal.migration.contract",
   "schemaVersion": 1,
   "source": {
-    "gitBranch": "unreal-migration",
-    "gitHead": "164db10a088ef8f60467699ad5288861106a66aa",
+    "gitBranch": "unreal-mapping",
+    "gitHead": "ba1e6b100a266e824ca433e37c52952123f20eb6",
     "sourceHashes": {
-      "Assets/Scripts/Audio/FrontRoomsSoundIds.cs": "fbde6aaff31aebde43f2320cfba2ac2606b2b137832d04c8f183b93e9411efde",
-      "Assets/Scripts/FrontRoomsMap/FrontRoomsLevelProfile.cs": "0f779f31a704b0805277f8a4ef29820f6c0deab26f815334378c37c5ed107ca1",
-      "Assets/Scripts/FrontRoomsMap/FrontRoomsMap.cs": "c63ada01ba042424ac88236e5973e815b55717349a44a999f12ab6315b6a2f09",
-      "Assets/Scripts/FrontRoomsMap/FrontRoomsMapHunter.cs": "2d8f6b3838d981f62742329ea2e89c2548d962706302a679af1c8e3b8cba6caf",
-      "Assets/Scripts/FrontRoomsMap/FrontRoomsMapWorld.cs": "4144008eb0ca487e36c0bc166cbe4d232ad486245fab825491f9893fb855bf3a",
-      "Assets/Scripts/FrontRoomsMap/FrontRoomsRoomModuleData.cs": "9fad43a6f3505b33f8f934f2df242cd6c6030ab957f211bb4fd4905a1f8b554d"
+      "Assets/Scripts/Audio/FrontRoomsSoundIds.cs": "2357c9790c276c91674a7938bfe24500a2c25d446e05275dc1b4074562cc4946",
+      "Assets/Scripts/FrontRoomsMap/FrontRoomsLevelProfile.cs": "a4dd949bd7de1bbb46d7677dd99bf640e35370793ca5c2a2a480c90c8cb49fb8",
+      "Assets/Scripts/FrontRoomsMap/FrontRoomsMap.cs": "6d73034e0805b88390a6405a0fb01503c4e23d2b6983e327f05508d6a2a8d3b7",
+      "Assets/Scripts/FrontRoomsMap/FrontRoomsMapHunter.cs": "3f08cbc71cf57e64e9803ef0adc73015a62e72f4d3c95301f8b406d2ee683409",
+      "Assets/Scripts/FrontRoomsMap/FrontRoomsMapWorld.cs": "83ab6b500d02da16930e1bc343e8b5862f82e34e76cb0b16924319640298f550",
+      "Assets/Scripts/FrontRoomsMap/FrontRoomsRoomModuleData.cs": "a1ac63c87b9a601a06592a68a287c6389247f6e31d5a280d8e8aaf032410ff4e"
     },
-    "unityManifestSha256": "8f376574369ccfcccc3801c00ecd4b9fc3cdc104a15e97c0e3794ef293211765",
-    "unityVersion": "6000.3.10f1",
-    "unityVersionWithRevision": "6000.3.10f1 (e35f0c77bd8e)"
+    "unityManifestSha256": "7d920057a15aa355077c2ceba0f0ab5a195b7e086bfe6cf3881502184506cb7a",
+    "unityVersion": "6000.6.3f1",
+    "unityVersionWithRevision": "6000.6.3f1 (45d8eee7de74)"
   },
   "validationSeeds": [
     2554,

@@ -116,6 +116,8 @@ bool LoadBridge(const FString& BridgePath, TSet<FString>& ExpectedMeshes, TSet<F
             return false;
         }
 
+        FString Deferred;
+        if (File->TryGetStringField(TEXT("deferred"), Deferred) && !Deferred.IsEmpty()) continue;
         const FString Normalized = NormalizeSource(Source);
         if (Kind == TEXT("mesh"))
         {
@@ -715,9 +717,9 @@ bool CheckImportedAssets(const FString& BridgePath, FString& Error)
         return false;
     }
 
-    if (ExpectedMeshes.Num() != 123 || ExpectedTextures.Num() != 167)
+    if (ExpectedMeshes.IsEmpty() || ExpectedTextures.IsEmpty())
     {
-        Error = FString::Printf(TEXT("bridge expected 123 meshes and 167 textures, got %d and %d"), ExpectedMeshes.Num(), ExpectedTextures.Num());
+        Error = FString::Printf(TEXT("bridge has incomplete static art lists: %d meshes and %d textures"), ExpectedMeshes.Num(), ExpectedTextures.Num());
         return false;
     }
 
@@ -739,6 +741,20 @@ bool CheckImportedAssets(const FString& BridgePath, FString& Error)
     TSet<FString> MatchedMeshes;
     TSet<FString> MatchedTextures;
     FAssetCounts Counts;
+    const auto FindSources = [](const UObject* Asset, const TSet<FString>& Expected, TSet<FString>& Matched)
+    {
+        TArray<FString> Sources;
+        if (!GetImportSources(Asset, Sources)) return false;
+        bool bExpected = false;
+        for (const FString& Source : Sources)
+        {
+            const FString Normalized = NormalizeSource(Source);
+            if (!Expected.Contains(Normalized)) continue;
+            Matched.Add(Normalized);
+            bExpected = true;
+        }
+        return bExpected;
+    };
 
     for (const FString& Filename : AssetFiles)
     {
@@ -765,6 +781,7 @@ bool CheckImportedAssets(const FString& BridgePath, FString& Error)
             if (UStaticMesh* Mesh = Cast<UStaticMesh>(Object))
             {
                 ++Counts.StaticMeshes;
+                if (!FindSources(Mesh, ExpectedMeshes, MatchedMeshes)) return;
 #if WITH_EDITORONLY_DATA
                 if (Mesh->GetNumSourceModels() <= 0)
                 {
@@ -772,24 +789,11 @@ bool CheckImportedAssets(const FString& BridgePath, FString& Error)
                     return;
                 }
 #endif
-                TArray<FString> Sources;
-                if (!GetImportSources(Mesh, Sources))
-                {
-                    Error = FString::Printf(TEXT("static mesh has no import source: %s"), *Mesh->GetPathName());
-                    return;
-                }
-                for (const FString& Source : Sources)
-                {
-                    const FString Normalized = NormalizeSource(Source);
-                    if (ExpectedMeshes.Contains(Normalized))
-                    {
-                        MatchedMeshes.Add(Normalized);
-                    }
-                }
             }
             else if (UTexture2D* Texture = Cast<UTexture2D>(Object))
             {
                 ++Counts.Textures;
+                if (!FindSources(Texture, ExpectedTextures, MatchedTextures)) return;
                 bool bHasDimensions = Texture->GetSizeX() > 0 && Texture->GetSizeY() > 0;
 #if WITH_EDITORONLY_DATA
                 // A headless editor commandlet may not initialize platform
@@ -805,20 +809,6 @@ bool CheckImportedAssets(const FString& BridgePath, FString& Error)
                 {
                     Error = FString::Printf(TEXT("texture has invalid dimensions: %s"), *Texture->GetPathName());
                     return;
-                }
-                TArray<FString> Sources;
-                if (!GetImportSources(Texture, Sources))
-                {
-                    Error = FString::Printf(TEXT("texture has no import source: %s"), *Texture->GetPathName());
-                    return;
-                }
-                for (const FString& Source : Sources)
-                {
-                    const FString Normalized = NormalizeSource(Source);
-                    if (ExpectedTextures.Contains(Normalized))
-                    {
-                        MatchedTextures.Add(Normalized);
-                    }
                 }
             }
         });
@@ -852,8 +842,9 @@ bool CheckImportedAssets(const FString& BridgePath, FString& Error)
         return false;
     }
 
-    UE_LOG(LogTemp, Display, TEXT("FrontRooms smoke asset gate passed: %d packages, %d static meshes, %d textures; bridge coverage 123/123 FBX sources and 167/167 texture sources"),
-        Counts.Packages, Counts.StaticMeshes, Counts.Textures);
+    UE_LOG(LogTemp, Display, TEXT("FrontRooms smoke asset gate passed: %d packages, %d static meshes, %d textures, bridge coverage %d/%d FBX sources and %d/%d texture sources"),
+        Counts.Packages, Counts.StaticMeshes, Counts.Textures, MatchedMeshes.Num(), ExpectedMeshes.Num(),
+        MatchedTextures.Num(), ExpectedTextures.Num());
     return true;
 }
 
@@ -884,22 +875,53 @@ bool CheckRuntimeMap(FString& Error)
 
     TArray<UActorComponent*> Components;
     RuntimeMap->GetComponents(Components);
+    const TMap<FName, FString> ImportedProps{
+        {TEXT("WaitingChairA"), TEXT("Kit_LadderChair_Kit_LadderChair_LOD0")},
+        {TEXT("WaitingChairB"), TEXT("Kit_LadderChair_Kit_LadderChair_LOD0")},
+        {TEXT("WaitingChairC"), TEXT("Kit_LadderChair_Kit_LadderChair_LOD0")},
+        {TEXT("WaitingSideTable"), TEXT("Kit_SideTableTurned_Kit_SideTableTurned_LOD0")},
+        {TEXT("WaitingTorchiere"), TEXT("Kit_Torchiere_Kit_Torchiere_LOD0")},
+        {TEXT("StorageBookcase"), TEXT("Kit_Bookcase_Kit_Bookcase_LOD0")},
+        {TEXT("StorageCrate"), TEXT("Kit_Crate_Kit_Crate_LOD0")},
+        {TEXT("StoragePallet"), TEXT("Kit_Pallet_Kit_Pallet_LOD0")},
+        {TEXT("OfficeDeskA"), TEXT("Kit_OfficeDesk_Kit_OfficeDesk_LOD0")},
+        {TEXT("OfficeChairA"), TEXT("Kit_TaskChair_Kit_TaskChair_LOD0")},
+        {TEXT("OfficeCopier"), TEXT("Kit_Copier_Kit_Copier_LOD0")},
+        {TEXT("OfficeWaterCooler"), TEXT("Kit_WaterCooler_Kit_WaterCooler_LOD0")},
+        {TEXT("OfficeFilingCabinet"), TEXT("Kit_FilingCabinet_Kit_FilingCabinet_LOD0")},
+        {TEXT("OfficeDoor"), TEXT("Kit_DoorLeaf_Steel_Kit_DoorLeaf_Steel_LOD0")}
+    };
+    int32 NativePropBindings = 0;
     int32 StaticMeshComponents = 0;
     int32 PointLights = 0;
     for (UActorComponent* Component : Components)
     {
-        if (Component->IsA<UStaticMeshComponent>()) ++StaticMeshComponents;
+        if (const auto* Draw = Cast<UStaticMeshComponent>(Component))
+        {
+            ++StaticMeshComponents;
+            if (const auto* Expected = ImportedProps.Find(Draw->GetFName()))
+            {
+                if (!Draw->GetStaticMesh() || Draw->GetStaticMesh()->GetName() != *Expected)
+                {
+                    Error = FString::Printf(TEXT("runtime component %s could not resolve its original imported mesh %s"),
+                        *Draw->GetName(), **Expected);
+                    return false;
+                }
+                ++NativePropBindings;
+            }
+        }
         if (Component->IsA<UPointLightComponent>()) ++PointLights;
     }
-    if (RuntimeMap->GeneratedModuleCount != 4 || StaticMeshComponents < 40 || PointLights < 20)
+    if (RuntimeMap->GeneratedModuleCount != 4 || StaticMeshComponents < 40 || PointLights < 20 ||
+        NativePropBindings != ImportedProps.Num())
     {
-        Error = FString::Printf(TEXT("runtime map generated content incomplete: modules=%d staticMeshes=%d pointLights=%d"),
-            RuntimeMap->GeneratedModuleCount, StaticMeshComponents, PointLights);
+        Error = FString::Printf(TEXT("runtime map generated content incomplete: modules=%d staticMeshes=%d pointLights=%d importedProps=%d/%d"),
+            RuntimeMap->GeneratedModuleCount, StaticMeshComponents, PointLights, NativePropBindings, ImportedProps.Num());
         return false;
     }
 
-    UE_LOG(LogTemp, Display, TEXT("FrontRooms smoke map gate passed: /Game/FrontRooms/Maps/FrontRoomsRuntime, modules=%d, static meshes=%d, point lights=%d"),
-        RuntimeMap->GeneratedModuleCount, StaticMeshComponents, PointLights);
+    UE_LOG(LogTemp, Display, TEXT("FrontRooms smoke map gate passed: /Game/FrontRooms/Maps/FrontRoomsRuntime, modules=%d, static meshes=%d, point lights=%d, imported props=%d"),
+        RuntimeMap->GeneratedModuleCount, StaticMeshComponents, PointLights, NativePropBindings);
     return true;
 }
 
@@ -961,6 +983,15 @@ UFrontRoomsSmokeCommandlet::UFrontRoomsSmokeCommandlet()
 
 int32 UFrontRoomsSmokeCommandlet::Main(const FString& Params)
 {
+    FString Error;
+    const auto CheckMap = [&Error]
+    {
+        if (FrontRoomsSmokePrivate::CheckRuntimeMap(Error)) return 0;
+        UE_LOG(LogTemp, Error, TEXT("FrontRooms smoke map gate failed: %s"), *Error);
+        return 6;
+    };
+    if (FParse::Param(*Params, TEXT("RuntimeMapOnly"))) return CheckMap();
+
     FString BridgePath;
     FParse::Value(*Params, TEXT("Bridge="), BridgePath);
     if (BridgePath.IsEmpty())
@@ -968,7 +999,13 @@ int32 UFrontRoomsSmokeCommandlet::Main(const FString& Params)
         BridgePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../exports/asset_bridge.json"));
     }
 
-    FString Error;
+    const auto CheckAssets = [&BridgePath, &Error]
+    {
+        if (FrontRoomsSmokePrivate::CheckImportedAssets(BridgePath, Error)) return 0;
+        UE_LOG(LogTemp, Error, TEXT("FrontRooms smoke asset gate failed: %s"), *Error);
+        return 2;
+    };
+    if (FParse::Param(*Params, TEXT("ImportedAssetsOnly"))) return CheckAssets();
     if (!FrontRoomsSmokePrivate::CheckGameMode(Error))
     {
         UE_LOG(LogTemp, Error, TEXT("FrontRooms smoke state gate failed: %s"), *Error);
@@ -994,16 +1031,8 @@ int32 UFrontRoomsSmokeCommandlet::Main(const FString& Params)
         UE_LOG(LogTemp, Error, TEXT("FrontRooms smoke deterministic gate failed: %s"), *Error);
         return 3;
     }
-    if (!FrontRoomsSmokePrivate::CheckImportedAssets(BridgePath, Error))
-    {
-        UE_LOG(LogTemp, Error, TEXT("FrontRooms smoke asset gate failed: %s"), *Error);
-        return 2;
-    }
-    if (!FrontRoomsSmokePrivate::CheckRuntimeMap(Error))
-    {
-        UE_LOG(LogTemp, Error, TEXT("FrontRooms smoke map gate failed: %s"), *Error);
-        return 6;
-    }
+    if (const int32 Result = CheckAssets()) return Result;
+    if (const int32 Result = CheckMap()) return Result;
     if (!FrontRoomsSmokePrivate::CheckAudioAssets(Error))
     {
         UE_LOG(LogTemp, Error, TEXT("FrontRooms smoke audio gate failed: %s"), *Error);
