@@ -261,6 +261,23 @@ public static class FrontRoomsQuality
     // and WebGL keep the asset's 4096: the memory is the desktop reference's, not theirs.
     static int HighAdditionalShadowAtlas => Handheld || Application.platform == RuntimePlatform.WebGLPlayer ? orig.AddShadowRes : Mathf.Max(8192, orig.AddShadowRes);
 
+    // SHADOWS LOW and Low Power Mode keep MEDIUM's lamp atlas (Lighting, 2026-12-04, research/light_design/20_light_leaks.md W6).
+    // At 1024 a room's shadowed lamps get 128-256 px slices, and URP's bias grows with the texel and the soft kernel
+    // (ShadowUtils.GetShadowBias) until it passes the 0.16 m walls: lines of light along wall bases. LOW still saves its
+    // shorter distance, its one cascade and the smaller main-light map.
+    const int LeastAdditionalShadowAtlas = 2048;
+
+    /// <summary>Additional-light shadow slices URP draws per camera on this device (Lighting, 2026-12-04, 20_light_leaks.md
+    /// W5): URP 17.6 keeps light data in uniform buffers (RenderingUtils.useStructuredBuffer is false), so the slices stop at
+    /// its visible-light cap: 32 on iPhone, iPad and WebGL2 (16 on GLES 3.0), 256 on desktop. A spot lamp takes one slice, a
+    /// point light six. Past the cap URP drops the farthest soft shadows at once, with no fade, and those lamps light through
+    /// walls until the view changes.</summary>
+    public static int ShadowSliceCap => UniversalRenderPipeline.maxVisibleAdditionalLights;
+
+    // How many map lamps cast at once is the map's (关卡设计's M2 tick, agreed 2026-12-04): FrontRoomsMapWorld.ShadowLampsDesktop
+    // and ShadowLampsHandheld, N + 4 while fades run; WebGL keeps its hash. The presets leave ShadowLampsForQuality at -1,
+    // so the count is the same at every SHADOWS level until per-lamp wall rows (Lighting's D1) stop the leaks.
+
     /// <summary>Applies the effective settings (call after Load, and whenever the screen or Low Power Mode changes).</summary>
     public static void Apply()
     {
@@ -292,7 +309,7 @@ public static class FrontRoomsQuality
         var distance = sh == 0 ? 25f : orig.ShadowDistance;
         var cascades = sh == 0 ? 1 : orig.Cascades;
         var mainRes = sh == 0 ? Mathf.Min(1024, orig.MainShadowRes) : orig.MainShadowRes;
-        var addRes = sh == 0 ? Mathf.Min(1024, orig.AddShadowRes) : sh == 1 ? Mathf.Min(2048, orig.AddShadowRes) : HighAdditionalShadowAtlas;
+        var addRes = sh == 2 ? HighAdditionalShadowAtlas : Mathf.Min(LeastAdditionalShadowAtlas, orig.AddShadowRes);
         Write(urp.shadowDistance, distance, v => urp.shadowDistance = v);
         if (urp.shadowCascadeCount != cascades) urp.shadowCascadeCount = cascades;
         if (urp.mainLightShadowmapResolution != mainRes) urp.mainLightShadowmapResolution = mainRes;

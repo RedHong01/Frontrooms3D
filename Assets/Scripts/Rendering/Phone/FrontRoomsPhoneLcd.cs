@@ -18,7 +18,7 @@ using UnityEngine;
 /// - Look (spec 2.2): SetLook, 0 A .. 1 B; the body applies the swap rules.
 /// - Content: ShowField (the held phone under the interaction line's layer, which draws the dots at native resolution
 ///   through FrontRooms/PhoneDots; with tint, the panel adds the matrix's off-dot tint itself, for a view that does not
-///   draw through PhoneDots, whose opaque look-A copy of its mask then covers the panel, tint and all) or SetContent
+///   draw through PhoneDots, whose look-A copy of its mask, clear but for its ink, then lies over the panel) or SetContent
 ///   (a mask, 0 off .. 1 on, one texel per dot, Unity's orientation, mipmapped
 ///   for distance, and the strip's lit and ghost): the docked phone and lookdev. No content in mask mode shows a neutral
 ///   test pattern (a frame, steps, a checker, a circle, a diagonal; no words: the screen's graphics are the

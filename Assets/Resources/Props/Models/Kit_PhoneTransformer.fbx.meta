@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Print_PhoneXfLabel
+    second: {fileID: 2100000, guid: 877ae10bacef4f45be55c8d9204aac87, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_Brass
     second: {fileID: 2100000, guid: 1764413bc8c5242e387dc40348603646, type: 2}
   - first:
@@ -14,11 +19,6 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Prop_PlasticBlack
     second: {fileID: 2100000, guid: d42344237967d4c6d90e16ca66229968, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Prop_PlasticPutty
-    second: {fileID: 2100000, guid: 5cee8cfbaf3374c308ea0176ff7bad8b, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

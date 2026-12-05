@@ -29,7 +29,7 @@ public sealed class FrontRoomsTitleVignette
     /// <summary>Own lamps, but the slot's L03 stay up, dark and dead (the dark pool's overheads).</summary>
     public bool keepSlotFixtures;
     /// <summary>Own lamps in lamp-logic order; <see cref="shadowCount"/> of them cast soft shadows (row 4: the lamps over the
-    /// furniture, as tight cones; Run!'s strips all, as its rig).</summary>
+    /// furniture, as tight cones; Run!'s strips all, as its rig, and the four at its ends on the phone tier: V8).</summary>
     public Light[] lights = new Light[0];
     public float[] baseIntensity = new float[0];
     public Renderer[] lens = new Renderer[0];
@@ -103,7 +103,8 @@ public sealed class FrontRoomsTitleVignette
 ///             an 8-cell layout placed by the map's Corridor(8) rules (VCT and lane, lower tone, cove, bumper rails, sprinkler main,
 ///             tray, EMT, the fire gear by the entrance, the extinguisher cabinet at z 10.2, three locked side doors: ELECTRICAL
 ///             ROOM z 5 right, STAFF ONLY z 17 left, NOT AN EXIT z 20 right, the chair dolly and the janitor cart in the first two
-///             pools), a strip every cell with its soffit halo, all eight shadowed, the two T-A units dark (z 3 right, the goal
+///             pools), a strip every cell with its soffit halo, all eight shadowed (the two at each end on the phone tier:
+///             V8, RunStripShadowedOnPhone), the two T-A units dark (z 3 right, the goal
 ///             end's z 18 right); the strips strike from the entrance toward the far door one cell at a time; no EXIT sign (C41).
 ///             The slot after it holds RunTail (no geometry: the stream's cover for the corridor's second half). run_port (2026-11-12,
 ///             PORT-AUDIT PA.5 item 1): the dress also takes scene 4's P20 back-of-house kits (FrontRoomsRunDress.TakesServices): the
@@ -361,6 +362,30 @@ public static partial class FrontRoomsTitleVignettes
     public const float RunLength = 2f * L;
     public const int RunCells = 8;
 
+    /// <summary>V8 (Lighting B, 2026-12-04 18:10, T/briefs/visual.md; Red 2026-12-04 21:22 in 游戏视觉's chat, "全部按推荐"): on the
+    /// phone tier (iPhone, iPad, WebGL) half the strips cast, 8 -> 4, so the start-room view after the title's handoff keeps
+    /// URP's additional-light shadow slices at full size (the handheld 4096 atlas holds 16 slices at the 1024 tier; past 16 URP
+    /// halves every slice to 512). The desktop keeps all eight. Which four keep their shadow: the two at each end, k 0 and 1 by
+    /// the entrance, 6 and 7 by the far door. The title strips are not behind the Run rooms' box gate (_FR_RunGateB is the map
+    /// rig's), so an open (unshadowed) strip lights through every wall within its range, and the end strips stand 1.78 m (k 0)
+    /// and 1.18 m (k 7) from the 4 cm door walls of the room before the corridor and of the start room past its far door (k 1
+    /// and 6: 4.78 and 4.18 m). Open at 10 m, k 0 would put 33 % and k 7 45 % of a corridor pool's level on those rooms' floors,
+    /// and no range short enough to stop them at those walls keeps their pools (the floor is 2.81 m below them; k 1 at 4.78 m
+    /// already loses 21 % of its own pool). Every second strip leaves k 0 or k 7 open, so the open four are the middle ones.</summary>
+    static bool RunStripShadowedOnPhone(int k) => k < 2 || k >= RunCells - 2;
+
+    /// <summary>V8: an open strip's range on the phone tier. After the handoff the map stands beside the stream rooms: its
+    /// start-area walls run on x +-7.5 (faces at 7.42) the whole length of the start area (FrontRoomsMapWorld.SetStartArea,
+    /// FrontRooms3DGame.StartRunInPlace), and the tail's far door wall faces k 5 at 7.18 m. At 7.1 m an open strip's light ends
+    /// 8 cm short of that door wall and 32 cm short of the map's walls: it reaches no room but its own (at 10 m the middle four
+    /// put 0.25 % of a pool's level on the floor of the room before, 0.63 % on the start room's and 0.40 % in the map beside).</summary>
+    const float RunOpenStripRange = 7.1f;
+
+    /// <summary>V8: the open strips' intensity (5.5 x 1.08 = 5.94), so the corridor keeps its level with the shorter range (URP
+    /// 17.6's punctual model, against today): the floor within -9.0 % (at the wall foot midway between k 3 and k 4) and +0 %,
+    /// its mean -3.9 %, every pool centre within -4 %; the walls within -8.0 % and +7.7 %. Without it the floor would drop 15.6 %.</summary>
+    const float RunOpenStripGain = 1.08f;
+
     static FrontRoomsTitleVignette Run(Transform bank)
     {
         var v = Begin(FrontRoomsRoomStream.TitleFamily.Run, bank, "Run B armed");
@@ -484,10 +509,14 @@ public static partial class FrontRoomsTitleVignettes
             WallKit(t, "Kit_EmergencyTwinHead", new Vector3(l.units[u].side * RunHalf, 2.45f - .1f, l.units[u].z), l.units[u].side > 0f ? Vector3.left : Vector3.right,
                 u == 0 ? "run b twin head unit" : "run b twin head unit goal");
         // A strip every cell (z 1.8 + 3k), its channel on the soffit, its long axis along the corridor; each Light shadowed (F7).
+        // V8: on the phone tier only the two at each end cast (RunStripShadowedOnPhone); the middle four are open, at a range
+        // that ends short of every wall round other rooms (RunOpenStripRange) and an intensity that keeps the floor's level
+        // (RunOpenStripGain). The desktop builds every strip as before (cast, 5.5, 10 m).
         var count = RunCells;
         Alloc(v, count, true, true);
         var phone = Phone || FrontRoomsRunRig.WebGLTier;
         var haloMaterial = FrontRoomsRunRig.CreateHaloMaterial(new Color(.45f, .47f, .50f));
+        v.shadowCount = 0;
         for (var k = 0; k < count; k++)
         {
             var frame = new GameObject("run b strip " + k).transform;
@@ -496,11 +525,13 @@ public static partial class FrontRoomsTitleVignettes
             MeshRenderer red;
             v.lens[k] = FrontRoomsLampKit.Build(FrontRoomsLampKit.Family.Strip, frame, Vector3.zero, Quaternion.identity, "run b strip tubes " + k, phone, out red);
             v.second[k] = red;
-            v.lights[k] = DownLight(frame, "run b wrap light " + k, .092f, 172f, 124f, v.lampColor, 5.5f, 10f, true);
-            v.baseIntensity[k] = 5.5f;
+            var cast = !phone || RunStripShadowedOnPhone(k);
+            var intensity = cast ? 5.5f : 5.5f * RunOpenStripGain;
+            v.lights[k] = DownLight(frame, "run b wrap light " + k, .092f, 172f, 124f, v.lampColor, intensity, cast ? 10f : RunOpenStripRange, cast);
+            v.baseIntensity[k] = intensity;
+            if (cast) v.shadowCount++;
             v.halo[k] = FrontRoomsRunRig.BuildHalo(frame, new Vector3(0f, -.003f, 0f), haloMaterial);
         }
-        v.shadowCount = count;
         Grade(t, "Run_B", new Vector3(0f, H * .5f, len * .5f), new Vector3(RunHalf * 2f + .16f, H, len - .3f), 1f);
         return v;
     }
@@ -596,7 +627,7 @@ public static partial class FrontRoomsTitleVignettes
         light.range = range;
         light.intensity = intensity;
         light.shadows = shadows ? LightShadows.Soft : LightShadows.None;
-        light.shadowStrength = .92f;
+        light.shadowStrength = 1f;   // a wall stops it (at .92 8 % passed: Lighting's V2 / W4, 20_light_leaks.md 4.3)
         light.shadowNearPlane = .1f;
         FrontRoomsMapWorld.ShippedShadowFilter(light);
         return light;

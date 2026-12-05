@@ -330,6 +330,318 @@ Shader "FrontRooms/Surface"
         #if defined(LOD_FADE_CROSSFADE)
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
         #endif
+
+            // ---------------------------------------------------------------- wall rows and room tone (Lighting line)
+            // Red 2026-12-04 (research/light_design/20_light_leaks.md 4.1 option 1 "wall rows", 4.2 D2 "room tone"; the look he
+            // approved after the clone A/B of section 8): on phones and on every setting without ray tracing a map lamp's light stops
+            // at the maze's walls through its polar wall row, tested per pixel here, and the ambient follows the live lamps per cell.
+            // FrontRoomsMapWorld writes the globals below (its wall-rows part, FrontRoomsMapWorld.WallRows.cs). With both switches off
+            // (0, which is also what an unset global reads) FRWallRowVis returns 1 and FRRoomTone the ambient as it came, before any
+            // fetch, and URP's own UniversalFragmentPBR runs where it ran (FRLitPBR): every draw renders as before. No keyword, pass,
+            // render state or variant is added: the switches are uniforms read in uniform branches, and the globals sit outside
+            // UnityPerMaterial, so the SRP batcher layout never changes.
+            //   _FR_WallRows       RGBAHalf, K x MaxRows, point, clamp. Texel (bin k, row r) = (wallDist, openDist, openHead, openSill) in
+            //                      metres. wallDist: horizontal distance from the lamp's Light to the near face of the first full-height
+            //                      obstruction (openings pass), the 0.05 m bias already in, capped at range + 1: of the faces the bin's 4
+            //                      sub-rays meet the nearest, each face at its farthest sub-ray hit, so a face the lamp sees at a grazing
+            //                      angle does not stripe (read with one fetch). openDist: horizontal distance to the first opening crossing
+            //                      before it (10000: none). openHead, openSill: that opening's head and sill, world y (sill = floor for
+            //                      doors, arches and portals). Bin k holds atan2(dz, dx) in [k, k + 1) x 2 pi / K, the angle taken in
+            //                      [0, 2 pi).
+            //   _FR_LampCells      RGBAHalf, T x T, point, repeat. Texel (cx mod T, cz mod T) of the WORLD cell (cx, cz) = floor(world xz /
+            //                      cellSize) = (lamp row + 1, 0 = no enabled lamp with a row; fill 0..1; theme 0 Level 0, 1 Office, 2+ the
+            //                      others; built 0 / 1).
+            //   _FR_WallRowParams  (cellSize 3, T 128, K 512, MaxRows 256)
+            //   _FR_WallRowsOn, _FR_RoomToneOn          0 / 1
+            //   _FR_RoomToneFloor                       the ambient factor in a cell no live lamp lights (0.3)
+            //   _FR_RoomToneTint0, _FR_RoomToneTint1    rgb on the ambient of theme 0 (Level 0) and theme 1 (Office); other themes 1
+            // A light is a map lamp, and takes the row of the cell under it, only if it is a spot pointing straight down (every map
+            // lamp is, A5 4.1), it hangs within FR_WR_LAMP_CENTRE of that cell's centre (every map lamp's Light does since the map's
+            // M1, FrontRoomsMapWorld.BuildFixture) and the cell holds a row. Every other light keeps all its light: directional
+            // lights, the stream rooms', the stair's and the station's lights, and also the Relay's lens light, a door-break breach
+            // light or a held light standing in a lamp's cell, which that lamp's row would mask from the wrong origin.
+            // WebGL (GLES3, WebGPU) compiles it out, as it does the cue ink: the print variant already binds 12 of WebGL2's 16 sampler
+            // units (+2 with light cookies, which the station TV light uses; +1 with probe blending; see _FR_Print), and these are two
+            // more. That budget is the WebGL line's call; there FRWallRowVis is the constant 1 and FRRoomTone returns its input.
+        #if !defined(SHADER_API_GLES3) && !defined(SHADER_API_WEBGPU)
+            #define FR_WALL_ROWS 1
+            TEXTURE2D(_FR_WallRows);
+            TEXTURE2D(_FR_LampCells);
+            float4 _FR_WallRowParams;
+            float _FR_WallRowsOn;
+            float _FR_RoomToneOn;
+            float _FR_RoomToneFloor;
+            float4 _FR_RoomToneTint0;
+            float4 _FR_RoomToneTint1;
+        #else
+            #define FR_WALL_ROWS 0
+        #endif
+
+            #define FR_WR_NUDGE 0.05        // m along the surface normal: a face belongs to the cell it faces (R3 rule 4)
+            #define FR_WR_EDGE_IN 0.02      // the wall edge: fully lit to wallDist - 0.02, dark from wallDist + 0.06 (horizontal m)
+            #define FR_WR_EDGE_OUT 0.06
+            #define FR_WR_OPEN_SOFT 0.03    // the soft edge of an opening's head and sill (m of the ray's height at the crossing)
+            #define FR_WR_LAMP_CENTRE 0.15  // m: the farthest a map lamp's Light stands from its cell's centre (horizontal)
+            #define FR_WR_TWO_PI 6.28318530718
+
+            // The index URP 17.6 reads a light's data at, for the index a loop passes to GetAdditionalLight (RealtimeLights.hlsl:245-262):
+            // Forward+ passes the light's own index (LIGHT_LOOP_BEGIN has already added URP_FP_DIRECTIONAL_LIGHTS_COUNT, and the
+            // directional loop runs 0 .. that count), the classic loop maps it through GetPerObjectLightIndex (unity_PackedLightIndices).
+            int FRPerObjectLightIndex(uint lightIndex)
+            {
+            #if USE_CLUSTER_LIGHT_LOOP
+                return (int)lightIndex;
+            #else
+                return GetPerObjectLightIndex(lightIndex);
+            #endif
+            }
+
+            // The position URP shades a light with (GetAdditionalPerObjectLight, RealtimeLights.hlsl:156-170): xyz world and w 1 for a
+            // punctual light, xyz its direction and w 0 for a directional one. USE_STRUCTURED_BUFFER_FOR_LIGHT_DATA is 0 in 17.6
+            // (Input.hlsl:12), so it is the UBO array _AdditionalLightsPosition; the other branch keeps the helper exact if that changes.
+            float4 FRLightPosAt(int perObjectLightIndex)
+            {
+            #if USE_STRUCTURED_BUFFER_FOR_LIGHT_DATA
+                return _AdditionalLightsBuffer[perObjectLightIndex].position;
+            #else
+                return _AdditionalLightsPosition[perObjectLightIndex];
+            #endif
+            }
+
+            // The position URP uses for the light a loop shades as lightIndex, in either loop.
+            float4 FRAdditionalLightPos(uint lightIndex)
+            {
+                return FRLightPosAt(FRPerObjectLightIndex(lightIndex));
+            }
+
+            // URP's spot direction (minus the light's forward, UniversalRenderPipelineCore.cs:1850-1854): (0, 1, 0) for a light pointing
+            // straight down; (0, 0, 1) for point and directional lights.
+            half3 FRLightSpotDirAt(int perObjectLightIndex)
+            {
+            #if USE_STRUCTURED_BUFFER_FOR_LIGHT_DATA
+                return (half3)_AdditionalLightsBuffer[perObjectLightIndex].spotDirection.xyz;
+            #else
+                return (half3)_AdditionalLightsSpotDir[perObjectLightIndex].xyz;
+            #endif
+            }
+
+        #if FR_WALL_ROWS
+            // The map's cell size (m)
+            float FRWallRowCellSize()
+            {
+                return _FR_WallRowParams.x > 0.0 ? _FR_WallRowParams.x : 3.0;
+            }
+
+            // The cell table's texel for a world xz (the table's repeat is done here: a texel load does not wrap)
+            float4 FRLampCell(float2 xz)
+            {
+                float cellSize = FRWallRowCellSize();
+                float T = _FR_WallRowParams.y >= 1.0 ? _FR_WallRowParams.y : 128.0;
+                float2 c = floor(xz / cellSize);
+                float2 m = clamp(c - T * floor(c / T), 0.0, T - 1.0);       // c mod T, exact for T a power of two
+                return LOAD_TEXTURE2D(_FR_LampCells, int2(m));
+            }
+        #endif
+
+            // How much of the light a loop shades as lightIndex reaches this surface past the maze's walls: 1 lit, 0 behind a wall or
+            // above an opening's head (below a window's sill), soft at the edges. p is the surface nudged FR_WR_NUDGE along its normal,
+            // the bin is atan2 of p - the light in the horizontal plane. 1 for every light that is not a map lamp, and while
+            // _FR_WallRowsOn is off. Multiply it into light.distanceAttenuation, so the diffuse and the specular both go.
+            half FRWallRowVis(uint lightIndex, float3 posWS, half3 normalWS)
+            {
+            #if FR_WALL_ROWS
+                UNITY_BRANCH
+                if (_FR_WallRowsOn > 0.5)
+                {
+                    int li = FRPerObjectLightIndex(lightIndex);
+                    float4 lp = FRLightPosAt(li);
+                    if (lp.w < 0.5)
+                        return 1.0h;                                            // directional
+                    if (FRLightSpotDirAt(li).y < 0.99h)
+                        return 1.0h;                                            // not a spot pointing straight down: not a map lamp
+                    float cellSize = FRWallRowCellSize();
+                    float2 offCentre = lp.xz - (floor(lp.xz / cellSize) + 0.5) * cellSize;
+                    if (dot(offCentre, offCentre) > FR_WR_LAMP_CENTRE * FR_WR_LAMP_CENTRE)
+                        return 1.0h;                                            // not over its cell's centre: not a map lamp
+                    float rowPlusOne = round(FRLampCell(lp.xz).r);
+                    float maxRows = _FR_WallRowParams.w >= 1.0 ? _FR_WallRowParams.w : 256.0;
+                    if (rowPlusOne < 0.5 || rowPlusOne > maxRows + 0.5)
+                        return 1.0h;                                            // no row under this light: not a map lamp
+                    int row = (int)rowPlusOne - 1;
+                    float3 p = posWS + (float3)normalWS * FR_WR_NUDGE;
+                    float2 d = p.xz - lp.xz;
+                    float dh = length(d);
+                    if (dh < 1e-3)
+                        return 1.0h;                                            // straight under the lamp (and atan2(0, 0) is undefined)
+                    float K = _FR_WallRowParams.z >= 1.0 ? _FR_WallRowParams.z : 512.0;
+                    float a = atan2(d.y, d.x);
+                    a = a < 0.0 ? a + FR_WR_TWO_PI : a;
+                    float u = a * (K / FR_WR_TWO_PI);
+                    float kf = clamp(floor(u), 0.0, K - 1.0);
+                    int k = (int)kf;
+                    float4 w = LOAD_TEXTURE2D(_FR_WallRows, int2(k, row));
+                    float wallDist = w.x;
+                    float vis = 1.0 - smoothstep(wallDist - FR_WR_EDGE_IN, wallDist + FR_WR_EDGE_OUT, dh);
+                    if (dh > w.y)
+                    {
+                        // past an opening: the ray from the lamp must cross it between its sill and its head
+                        float h = lp.y + (p.y - lp.y) * (w.y / dh);
+                        float s = 0.5 * FR_WR_OPEN_SOFT;
+                        vis *= smoothstep(w.w - s, w.w + s, h) * (1.0 - smoothstep(w.z - s, w.z + s, h));
+                    }
+                    return (half)vis;
+                }
+            #endif
+                return 1.0h;
+            }
+
+            // Room tone: the ambient (bakedGI) of the cell this surface faces, x lerp(_FR_RoomToneFloor, 1, its fill) x its theme's
+            // tint, while _FR_RoomToneOn is on. A cell the table does not hold (built 0: outside the map, the stream rooms) keeps the
+            // ambient as it came.
+            half3 FRRoomTone(half3 bakedGI, float3 posWS, half3 normalWS)
+            {
+            #if FR_WALL_ROWS
+                UNITY_BRANCH
+                if (_FR_RoomToneOn > 0.5)
+                {
+                    float4 cell = FRLampCell(posWS.xz + (float2)normalWS.xz * FR_WR_NUDGE);
+                    if (cell.a > 0.5)
+                    {
+                        float theme = round(cell.b);
+                        float3 tint = theme < 0.5 ? _FR_RoomToneTint0.rgb : (theme < 1.5 ? _FR_RoomToneTint1.rgb : float3(1.0, 1.0, 1.0));
+                        tint = dot(tint, tint) > 0.0 ? tint : float3(1.0, 1.0, 1.0);        // an unset tint (0) is no tint
+                        half k = lerp((half)_FR_RoomToneFloor, 1.0h, (half)saturate(cell.g));
+                        return bakedGI * (k * (half3)tint);
+                    }
+                }
+            #endif
+                return bakedGI;
+            }
+
+        #if FR_WALL_ROWS
+            // URP 17.6's UniversalFragmentPBR (Lighting.hlsl:302-392) line for line, with the wall row on both additional-light loops.
+            // URP loops inside its own function, so this copy is what FRLitPBR runs while _FR_WallRowsOn is on.
+            half4 FRWallRowsPBR(InputData inputData, SurfaceData surfaceData)
+            {
+            #if defined(_SPECULARHIGHLIGHTS_OFF)
+                bool specularHighlightsOff = true;
+            #else
+                bool specularHighlightsOff = false;
+            #endif
+                BRDFData brdfData;
+                InitializeBRDFData(surfaceData, brdfData);
+            #if defined(DEBUG_DISPLAY)
+                half4 debugColor;
+                if (CanDebugOverrideOutputColor(inputData, surfaceData, brdfData, debugColor))
+                    return debugColor;
+            #endif
+                BRDFData brdfDataClearCoat = CreateClearCoatBRDFData(surfaceData, brdfData);
+                half4 shadowMask = CalculateShadowMask(inputData);
+                AmbientOcclusionFactor aoFactor = CreateAmbientOcclusionFactor(inputData, surfaceData);
+                uint meshRenderingLayers = GetMeshRenderingLayer();
+            #if (UNITY_PLATFORM_META_QUEST)
+                if (dot(GetMainLight().direction, inputData.normalWS) <= 0.0)
+                    inputData.shadowCoord.z = -1;
+            #endif
+                Light mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+                MixRealtimeAndBakedGI(mainLight, inputData.normalWS, inputData.bakedGI);
+                LightingData lightingData = CreateLightingData(inputData, surfaceData);
+                lightingData.giColor = GlobalIllumination(brdfData, brdfDataClearCoat, surfaceData.clearCoatMask,
+                                                          inputData.bakedGI, aoFactor.indirectAmbientOcclusion, inputData.positionWS,
+                                                          inputData.normalWS, inputData.viewDirectionWS, inputData.normalizedScreenSpaceUV);
+            #ifdef _LIGHT_LAYERS
+                if (IsMatchingLightLayer(mainLight.layerMask, meshRenderingLayers))
+            #endif
+                {
+                    lightingData.mainLightColor = LightingPhysicallyBased(brdfData, brdfDataClearCoat, mainLight,
+                                                                          inputData.normalWS, inputData.viewDirectionWS,
+                                                                          surfaceData.clearCoatMask, specularHighlightsOff);
+                }
+            #if defined(_ADDITIONAL_LIGHTS)
+                uint pixelLightCount = GetAdditionalLightsCount();
+            #if USE_CLUSTER_LIGHT_LOOP
+                [loop] for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
+                {
+                    CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
+                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS);
+            #ifdef _LIGHT_LAYERS
+                    if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
+            #endif
+                    {
+                        lightingData.additionalLightsColor += LightingPhysicallyBased(brdfData, brdfDataClearCoat, light,
+                                                                                      inputData.normalWS, inputData.viewDirectionWS,
+                                                                                      surfaceData.clearCoatMask, specularHighlightsOff);
+                    }
+                }
+            #endif
+                LIGHT_LOOP_BEGIN(pixelLightCount)
+                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS);
+            #ifdef _LIGHT_LAYERS
+                    if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
+            #endif
+                    {
+            #if defined(UNITY_PLATFORM_META_QUEST)
+                        if (light.distanceAttenuation > 0.0)
+            #endif
+                        lightingData.additionalLightsColor += LightingPhysicallyBased(brdfData, brdfDataClearCoat, light,
+                                                                                      inputData.normalWS, inputData.viewDirectionWS,
+                                                                                      surfaceData.clearCoatMask, specularHighlightsOff);
+                    }
+                LIGHT_LOOP_END
+            #endif
+            #if defined(_ADDITIONAL_LIGHTS_VERTEX)
+                lightingData.vertexLightingColor += inputData.vertexLighting * brdfData.diffuse;
+            #endif
+            #if REAL_IS_HALF && !defined(UNITY_PLATFORM_META_QUEST)
+                return min(CalculateFinalColor(lightingData, surfaceData.alpha), HALF_MAX);
+            #else
+                return CalculateFinalColor(lightingData, surfaceData.alpha);
+            #endif
+            }
+        #endif
+
+            // What UniversalFragmentPBR gave, with the wall rows while _FR_WallRowsOn is on; off (and on WebGL), URP's own, bit for bit.
+            half4 FRLitPBR(InputData inputData, SurfaceData surfaceData)
+            {
+            #if FR_WALL_ROWS
+                UNITY_BRANCH
+                if (_FR_WallRowsOn > 0.5)
+                    return FRWallRowsPBR(inputData, surfaceData);
+            #endif
+                return UniversalFragmentPBR(inputData, surfaceData);
+            }
+
+            // URP's VertexLighting (Lighting.hlsl:141-170) with the wall row (per vertex) while the switch is on. Only the variant with
+            // _ADDITIONAL_LIGHTS_VERTEX lights per vertex: no FrontRooms URP asset selects it (both per pixel, FrontRoomsRenderSetup.cs:95)
+            // and Forward+ removes it (Core.hlsl:19-21). Every other variant returns URP's own (0), as before.
+            half3 FRVertexLighting(float3 positionWS, half3 normalWS)
+            {
+            #if FR_WALL_ROWS && defined(_ADDITIONAL_LIGHTS_VERTEX)
+                UNITY_BRANCH
+                if (_FR_WallRowsOn > 0.5)
+                {
+                    half3 vertexLightColor = half3(0.0, 0.0, 0.0);
+                    uint lightsCount = GetAdditionalLightsCount();
+                    uint meshRenderingLayers = GetMeshRenderingLayer();
+                    LIGHT_LOOP_BEGIN(lightsCount)
+                        Light light = GetAdditionalLight(lightIndex, positionWS);
+                        light.distanceAttenuation *= FRWallRowVis(lightIndex, positionWS, normalWS);
+                #ifdef _LIGHT_LAYERS
+                        if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
+                #endif
+                        {
+                            half3 lightColor = light.color * light.distanceAttenuation;
+                            vertexLightColor += LightingLambert(lightColor, light.direction, normalWS);
+                        }
+                    LIGHT_LOOP_END
+                    return vertexLightColor;
+                }
+            #endif
+                return VertexLighting(positionWS, normalWS);
+            }
+
             // Submerged (research/bathroom_rooms/70_look_build.md, "Submerged"): under a registered body of water the colour
             // comes from the water (absorption, the trapping, the caustics); above it, in its room, the wet niches' thrown
             // light. With no body registered (_FR_SubCount 0: everywhere outside a pool zone) it returns at once.
@@ -947,6 +1259,7 @@ Shader "FrontRooms/Surface"
                 {
                     CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
                     Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #ifdef _LIGHT_LAYERS
                     if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -958,6 +1271,7 @@ Shader "FrontRooms/Surface"
             #endif
                 LIGHT_LOOP_BEGIN(pixelLightCount)
                     Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #ifdef _LIGHT_LAYERS
                     if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -1037,6 +1351,7 @@ Shader "FrontRooms/Surface"
                 {
                     CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
                     Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #ifdef _LIGHT_LAYERS
                     if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -1048,6 +1363,7 @@ Shader "FrontRooms/Surface"
             #endif
                 LIGHT_LOOP_BEGIN(pixelLightCount)
                     Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #ifdef _LIGHT_LAYERS
                     if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -1169,7 +1485,7 @@ Shader "FrontRooms/Surface"
                 o.wall = input.wallUV;
             #endif
                 half fog = ComputeFogFactor(p.positionCS.z);
-                o.fogAndVertexLight = half4(fog, VertexLighting(p.positionWS, n.normalWS));
+                o.fogAndVertexLight = half4(fog, FRVertexLighting(p.positionWS, n.normalWS));
                 OUTPUT_SH(o.normalWS, o.vertexSH);
                 return o;
             }
@@ -2042,6 +2358,7 @@ Shader "FrontRooms/Surface"
                 {
                     CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
                     Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #ifdef _LIGHT_LAYERS
                     if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -2057,6 +2374,7 @@ Shader "FrontRooms/Surface"
             #endif
                 LIGHT_LOOP_BEGIN(pixelLightCount)
                     Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #ifdef _LIGHT_LAYERS
                     if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -2087,11 +2405,11 @@ Shader "FrontRooms/Surface"
                 UNITY_BRANCH
                 if (_FR_Detail.x < 0.5)
                     return FRDetailPBR(inputData, surfaceData, o);
-                return UniversalFragmentPBR(inputData, surfaceData);
+                return FRLitPBR(inputData, surfaceData);
             }
             #define FR_DETAIL_LIT(i, s, d) FRDetailLit(i, s, d)
         #else
-            #define FR_DETAIL_LIT(i, s, d) UniversalFragmentPBR(i, s)
+            #define FR_DETAIL_LIT(i, s, d) FRLitPBR(i, s)
         #endif
 
         #if defined(_FR_PRINT)
@@ -2442,6 +2760,7 @@ Shader "FrontRooms/Surface"
                 {
                     CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
                     Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #ifdef _LIGHT_LAYERS
                     if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -2452,6 +2771,7 @@ Shader "FrontRooms/Surface"
             #endif
                 LIGHT_LOOP_BEGIN(pixelLightCount)
                     Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #ifdef _LIGHT_LAYERS
                     if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -2609,6 +2929,7 @@ Shader "FrontRooms/Surface"
                 {
                     CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
                     Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #ifdef _LIGHT_LAYERS
                     if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -2621,6 +2942,7 @@ Shader "FrontRooms/Surface"
                     if (FROwnLight(lightIndex, inputData.positionWS))
                     {
                         Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                        light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #ifdef _LIGHT_LAYERS
                         if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -2679,6 +3001,7 @@ Shader "FrontRooms/Surface"
                 {
                     CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
                     Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #ifdef _LIGHT_LAYERS
                     if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -2692,6 +3015,7 @@ Shader "FrontRooms/Surface"
                     if (FROwnLight(lightIndex, inputData.positionWS))
                     {
                         Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                        light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #ifdef _LIGHT_LAYERS
                         if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -2736,7 +3060,7 @@ Shader "FrontRooms/Surface"
                 white.specular = half3(0, 0, 0);
                 white.smoothness = 0;
                 white.emission = half3(0, 0, 0);
-                half3 received = UniversalFragmentPBR(inputData, white).rgb;
+                half3 received = FRLitPBR(inputData, white).rgb;
                 half nv = saturate(dot(inputData.normalWS, inputData.viewDirectionWS));
                 half grazing = (1.0h - nv) * (1.0h - nv);
                 grazing *= grazing;
@@ -2773,7 +3097,7 @@ Shader "FrontRooms/Surface"
                 aoFactor.indirectAmbientOcclusion = 1.0h;
                 aoFactor.directAmbientOcclusion = 1.0h;
                 uint meshRenderingLayers = GetMeshRenderingLayer();
-                half3 sum = SampleSH(nb) * occlusion;
+                half3 sum = FRRoomTone(SampleSH(nb), inputData.positionWS, nb) * occlusion;
                 Light mainLight = GetMainLight(inputData, shadowMask, aoFactor);
             #ifdef _LIGHT_LAYERS
                 if (IsMatchingLightLayer(mainLight.layerMask, meshRenderingLayers))
@@ -2786,6 +3110,7 @@ Shader "FrontRooms/Surface"
                 {
                     CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
                     Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, nb);
             #ifdef _LIGHT_LAYERS
                     if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -2794,6 +3119,7 @@ Shader "FrontRooms/Surface"
             #endif
                 LIGHT_LOOP_BEGIN(pixelLightCount)
                     Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, nb);
             #ifdef _LIGHT_LAYERS
                     if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -3282,7 +3608,7 @@ Shader "FrontRooms/Surface"
                 inputData.fogCoord = InitializeInputDataFog(float4(input.positionWS, 1.0), input.fogAndVertexLight.x);
                 inputData.vertexLighting = input.fogAndVertexLight.yzw;
                 inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
-                inputData.bakedGI = SampleSH(inputData.normalWS);
+                inputData.bakedGI = FRRoomTone(SampleSH(inputData.normalWS), inputData.positionWS, inputData.normalWS);
                 inputData.shadowMask = half4(1, 1, 1, 1);
 
                 SurfaceData s = (SurfaceData)0;
@@ -3317,7 +3643,7 @@ Shader "FrontRooms/Surface"
                 if (_FR_DebugView > 0.5)
                     color = FRDebugLobePBR(inputData, s, _FR_DebugView < 1.5);   // one lobe, no fog
                 else
-                    color = half4(FRHeightFog(MixFog(UniversalFragmentPBR(inputData, s).rgb, inputData.fogCoord), input.positionWS), 1);
+                    color = half4(FRHeightFog(MixFog(FRLitPBR(inputData, s).rgb, inputData.fogCoord), input.positionWS), 1);
             #elif defined(_FR_OWN_LIGHTS)
                 half4 color = FR_DETAIL_OWN_LIT(inputData, s, detail);
                 color.rgb = MixFog(color.rgb, inputData.fogCoord);

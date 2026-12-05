@@ -19,26 +19,6 @@
         {
             "first": {
                 "serializedVersion": "2",
-                "Hash": "a8bf48267e2470307a5a335b8aee88f7"
-            },
-            "second": {
-                "shader": {
-                    "fileID": 4800000,
-                    "guid": "38dd6d7df75f84369b8237ac8848106c",
-                    "type": 3
-                },
-                "shaderName": "FrontRooms/Surface",
-                "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
-                "shaderAssetLocalIdentifierInFile": 4800000,
-                "keywordNames": "FOG_EXP2 _ADDITIONAL_LIGHT_SHADOWS _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _FR_LEAFWEAR _FR_MESH_UV _FR_OWN_LIGHTS _LIGHT_COOKIES _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION _SHADOWS_SOFT",
-                "subShaderIndex": 0,
-                "passIndex": 3,
-                "graphicsStateInfoSet": []
-            }
-        },
-        {
-            "first": {
-                "serializedVersion": "2",
                 "Hash": "3c80db8ccd728a91d3c6942e57ef04df"
             },
             "second": {
@@ -545,44 +525,6 @@
                 "graphicsStateInfoSet": [
                     {
                         "vertexLayout": 3633328445689846823,
-                        "renderPass": 15034995325729770884,
-                        "renderState": 15649462741326987297,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    },
-                    {
-                        "vertexLayout": 3633328445689846823,
-                        "renderPass": 3144762649933053333,
-                        "renderState": 15649462741326987297,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    },
-                    {
-                        "vertexLayout": 3633328445689846823,
                         "renderPass": 5792161946754699403,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -594,6 +536,25 @@
                         "depthBias": 0.0,
                         "slopeDepthBias": 0.0,
                         "userBackface": true,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 3633328445689846823,
+                        "renderPass": 15034995325729770884,
+                        "renderState": 15649462741326987297,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
                         "appBackface": false,
                         "wireframe": false,
                         "invertProjectionMatrix": true,
@@ -622,6 +583,25 @@
                     {
                         "vertexLayout": 3633328445689846823,
                         "renderPass": 17318133528098631400,
+                        "renderState": 15649462741326987297,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 3633328445689846823,
+                        "renderPass": 3144762649933053333,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
                         "topology": 0,
@@ -1234,7 +1214,7 @@
                 "passIndex": 0,
                 "graphicsStateInfoSet": [
                     {
-                        "vertexLayout": 7317643961676635007,
+                        "vertexLayout": 13932157223242250965,
                         "renderPass": 17318133528098631400,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -1253,7 +1233,7 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 13932157223242250965,
+                        "vertexLayout": 7317643961676635007,
                         "renderPass": 17318133528098631400,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -1293,7 +1273,7 @@
                 "passIndex": 0,
                 "graphicsStateInfoSet": [
                     {
-                        "vertexLayout": 13932157223242250965,
+                        "vertexLayout": 7317643961676635007,
                         "renderPass": 15945554207292896147,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -1312,7 +1292,7 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 7317643961676635007,
+                        "vertexLayout": 13932157223242250965,
                         "renderPass": 15945554207292896147,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -2459,7 +2439,7 @@
                 "passIndex": 3,
                 "graphicsStateInfoSet": [
                     {
-                        "vertexLayout": 2678698996222534488,
+                        "vertexLayout": 3460807511446102843,
                         "renderPass": 16862079738348285526,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -2478,7 +2458,7 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 3460807511446102843,
+                        "vertexLayout": 2678698996222534488,
                         "renderPass": 16862079738348285526,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -2816,6 +2796,46 @@
         {
             "first": {
                 "serializedVersion": "2",
+                "Hash": "9288b827ffe007485fcaf426798a1474"
+            },
+            "second": {
+                "shader": {
+                    "fileID": 4800000,
+                    "guid": "38dd6d7df75f84369b8237ac8848106c",
+                    "type": 3
+                },
+                "shaderName": "FrontRooms/Surface",
+                "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "FOG_EXP2 _ADDITIONAL_LIGHT_SHADOWS _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _FR_LEAFWEAR _FR_MESH_UV _FR_OWN_LIGHTS _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION _SCREEN_SPACE_OCCLUSION",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": [
+                    {
+                        "vertexLayout": 7317643961676635007,
+                        "renderPass": 17318133528098631400,
+                        "renderState": 15649462741326987297,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
+                        "appBackface": true,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    }
+                ]
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
                 "Hash": "a8087a16c57da168ffd95143c3428c02"
             },
             "second": {
@@ -2864,46 +2884,6 @@
                         "slopeDepthBias": 0.0,
                         "userBackface": false,
                         "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    }
-                ]
-            }
-        },
-        {
-            "first": {
-                "serializedVersion": "2",
-                "Hash": "9288b827ffe007485fcaf426798a1474"
-            },
-            "second": {
-                "shader": {
-                    "fileID": 4800000,
-                    "guid": "38dd6d7df75f84369b8237ac8848106c",
-                    "type": 3
-                },
-                "shaderName": "FrontRooms/Surface",
-                "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
-                "shaderAssetLocalIdentifierInFile": 4800000,
-                "keywordNames": "FOG_EXP2 _ADDITIONAL_LIGHT_SHADOWS _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _FR_LEAFWEAR _FR_MESH_UV _FR_OWN_LIGHTS _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION _SCREEN_SPACE_OCCLUSION",
-                "subShaderIndex": 0,
-                "passIndex": 0,
-                "graphicsStateInfoSet": [
-                    {
-                        "vertexLayout": 7317643961676635007,
-                        "renderPass": 17318133528098631400,
-                        "renderState": 15649462741326987297,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
-                        "appBackface": true,
                         "wireframe": false,
                         "invertProjectionMatrix": true,
                         "unfilterableTextureBindings": 0,
@@ -3113,7 +3093,7 @@
         {
             "first": {
                 "serializedVersion": "2",
-                "Hash": "4e09e4e7d3575895eea25eeb12bd4542"
+                "Hash": "6e49c661d41f248a48c59923575fb132"
             },
             "second": {
                 "shader": {
@@ -3124,49 +3104,10 @@
                 "shaderName": "FrontRooms/Surface",
                 "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
                 "shaderAssetLocalIdentifierInFile": 4800000,
-                "keywordNames": "FOG_EXP2 _ADDITIONAL_LIGHT_SHADOWS _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _LIGHT_COOKIES _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION _SCREEN_SPACE_OCCLUSION _SHADOWS_SOFT",
+                "keywordNames": "FOG_EXP2 _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _FR_OWN_LIGHTS _LIGHT_COOKIES _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION",
                 "subShaderIndex": 0,
-                "passIndex": 0,
-                "graphicsStateInfoSet": [
-                    {
-                        "vertexLayout": 13352026648579891474,
-                        "renderPass": 17318133528098631400,
-                        "renderState": 15649462741326987297,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    },
-                    {
-                        "vertexLayout": 13932157223242250965,
-                        "renderPass": 15034995325729770884,
-                        "renderState": 15649462741326987297,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    }
-                ]
+                "passIndex": 1,
+                "graphicsStateInfoSet": []
             }
         },
         {
@@ -3271,6 +3212,65 @@
         {
             "first": {
                 "serializedVersion": "2",
+                "Hash": "4e09e4e7d3575895eea25eeb12bd4542"
+            },
+            "second": {
+                "shader": {
+                    "fileID": 4800000,
+                    "guid": "38dd6d7df75f84369b8237ac8848106c",
+                    "type": 3
+                },
+                "shaderName": "FrontRooms/Surface",
+                "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "FOG_EXP2 _ADDITIONAL_LIGHT_SHADOWS _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _LIGHT_COOKIES _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION _SCREEN_SPACE_OCCLUSION _SHADOWS_SOFT",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": [
+                    {
+                        "vertexLayout": 13932157223242250965,
+                        "renderPass": 15034995325729770884,
+                        "renderState": 15649462741326987297,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 13352026648579891474,
+                        "renderPass": 17318133528098631400,
+                        "renderState": 15649462741326987297,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    }
+                ]
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
                 "Hash": "84091db4314f02f508509431c1a85759"
             },
             "second": {
@@ -3363,26 +3363,6 @@
                 "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
                 "shaderAssetLocalIdentifierInFile": 4800000,
                 "keywordNames": "FOG_EXP2 LOD_FADE_CROSSFADE _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _EMISSION _FR_MESH_UV _FR_OWN_LIGHTS _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION",
-                "subShaderIndex": 0,
-                "passIndex": 1,
-                "graphicsStateInfoSet": []
-            }
-        },
-        {
-            "first": {
-                "serializedVersion": "2",
-                "Hash": "6e49c661d41f248a48c59923575fb132"
-            },
-            "second": {
-                "shader": {
-                    "fileID": 4800000,
-                    "guid": "38dd6d7df75f84369b8237ac8848106c",
-                    "type": 3
-                },
-                "shaderName": "FrontRooms/Surface",
-                "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
-                "shaderAssetLocalIdentifierInFile": 4800000,
-                "keywordNames": "FOG_EXP2 _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _FR_OWN_LIGHTS _LIGHT_COOKIES _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION",
                 "subShaderIndex": 0,
                 "passIndex": 1,
                 "graphicsStateInfoSet": []
@@ -4364,7 +4344,7 @@
                 "passIndex": 0,
                 "graphicsStateInfoSet": [
                     {
-                        "vertexLayout": 7317643961676635007,
+                        "vertexLayout": 13932157223242250965,
                         "renderPass": 17318133528098631400,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -4383,7 +4363,7 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 13932157223242250965,
+                        "vertexLayout": 7317643961676635007,
                         "renderPass": 17318133528098631400,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -5699,6 +5679,26 @@
         {
             "first": {
                 "serializedVersion": "2",
+                "Hash": "97d03464b287a5c68317ac9640a97be5"
+            },
+            "second": {
+                "shader": {
+                    "fileID": 4800000,
+                    "guid": "38dd6d7df75f84369b8237ac8848106c",
+                    "type": 3
+                },
+                "shaderName": "FrontRooms/Surface",
+                "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "FOG_EXP2 _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _FR_MESH_UV _FR_TILE _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION",
+                "subShaderIndex": 0,
+                "passIndex": 1,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
                 "Hash": "afd05079bdad507a736e5174f99541fa"
             },
             "second": {
@@ -5772,26 +5772,6 @@
                         "nonfilteringSamplerBindings": 0
                     }
                 ]
-            }
-        },
-        {
-            "first": {
-                "serializedVersion": "2",
-                "Hash": "97d03464b287a5c68317ac9640a97be5"
-            },
-            "second": {
-                "shader": {
-                    "fileID": 4800000,
-                    "guid": "38dd6d7df75f84369b8237ac8848106c",
-                    "type": 3
-                },
-                "shaderName": "FrontRooms/Surface",
-                "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
-                "shaderAssetLocalIdentifierInFile": 4800000,
-                "keywordNames": "FOG_EXP2 _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _FR_MESH_UV _FR_TILE _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION",
-                "subShaderIndex": 0,
-                "passIndex": 1,
-                "graphicsStateInfoSet": []
             }
         },
         {
@@ -6907,7 +6887,7 @@
                 "passIndex": 0,
                 "graphicsStateInfoSet": [
                     {
-                        "vertexLayout": 13932157223242250965,
+                        "vertexLayout": 7317643961676635007,
                         "renderPass": 15945554207292896147,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -6926,7 +6906,7 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 7317643961676635007,
+                        "vertexLayout": 13932157223242250965,
                         "renderPass": 15945554207292896147,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -6966,7 +6946,7 @@
                 "passIndex": 4,
                 "graphicsStateInfoSet": [
                     {
-                        "vertexLayout": 2678698996222534488,
+                        "vertexLayout": 3460807511446102843,
                         "renderPass": 16862079738348285526,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -6985,7 +6965,7 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 3460807511446102843,
+                        "vertexLayout": 2678698996222534488,
                         "renderPass": 16862079738348285526,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -7883,7 +7863,7 @@
                 "passIndex": 0,
                 "graphicsStateInfoSet": [
                     {
-                        "vertexLayout": 7317643961676635007,
+                        "vertexLayout": 13932157223242250965,
                         "renderPass": 17318133528098631400,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -7902,7 +7882,7 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 13932157223242250965,
+                        "vertexLayout": 7317643961676635007,
                         "renderPass": 17318133528098631400,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -7973,46 +7953,6 @@
                         "depthBias": 0.0,
                         "slopeDepthBias": 0.0,
                         "userBackface": true,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    }
-                ]
-            }
-        },
-        {
-            "first": {
-                "serializedVersion": "2",
-                "Hash": "e255dcd6115228e6df65078862d4f47d"
-            },
-            "second": {
-                "shader": {
-                    "fileID": 4800000,
-                    "guid": "38dd6d7df75f84369b8237ac8848106c",
-                    "type": 3
-                },
-                "shaderName": "FrontRooms/Surface",
-                "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
-                "shaderAssetLocalIdentifierInFile": 4800000,
-                "keywordNames": "FOG_EXP2 LOD_FADE_CROSSFADE _ADDITIONAL_LIGHT_SHADOWS _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _EMISSION _FR_MESH_UV _LIGHT_COOKIES _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION _SCREEN_SPACE_OCCLUSION _SHADOWS_SOFT",
-                "subShaderIndex": 0,
-                "passIndex": 0,
-                "graphicsStateInfoSet": [
-                    {
-                        "vertexLayout": 13932157223242250965,
-                        "renderPass": 17318133528098631400,
-                        "renderState": 15649462741326987297,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
                         "appBackface": false,
                         "wireframe": false,
                         "invertProjectionMatrix": true,
@@ -8201,7 +8141,7 @@
         {
             "first": {
                 "serializedVersion": "2",
-                "Hash": "13966e37db6e7f39bf542106df06414a"
+                "Hash": "e255dcd6115228e6df65078862d4f47d"
             },
             "second": {
                 "shader": {
@@ -8212,29 +8152,10 @@
                 "shaderName": "FrontRooms/Surface",
                 "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
                 "shaderAssetLocalIdentifierInFile": 4800000,
-                "keywordNames": "FOG_EXP2 _ADDITIONAL_LIGHT_SHADOWS _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _FR_DETAIL _LIGHT_COOKIES _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION _SCREEN_SPACE_OCCLUSION _SHADOWS_SOFT",
+                "keywordNames": "FOG_EXP2 LOD_FADE_CROSSFADE _ADDITIONAL_LIGHT_SHADOWS _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _EMISSION _FR_MESH_UV _LIGHT_COOKIES _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION _SCREEN_SPACE_OCCLUSION _SHADOWS_SOFT",
                 "subShaderIndex": 0,
                 "passIndex": 0,
                 "graphicsStateInfoSet": [
-                    {
-                        "vertexLayout": 13352026648579891474,
-                        "renderPass": 17318133528098631400,
-                        "renderState": 15649462741326987297,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    },
                     {
                         "vertexLayout": 13932157223242250965,
                         "renderPass": 17318133528098631400,
@@ -8327,6 +8248,65 @@
                         "depthBias": 0.0,
                         "slopeDepthBias": 0.0,
                         "userBackface": true,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    }
+                ]
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "13966e37db6e7f39bf542106df06414a"
+            },
+            "second": {
+                "shader": {
+                    "fileID": 4800000,
+                    "guid": "38dd6d7df75f84369b8237ac8848106c",
+                    "type": 3
+                },
+                "shaderName": "FrontRooms/Surface",
+                "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "FOG_EXP2 _ADDITIONAL_LIGHT_SHADOWS _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _FR_DETAIL _LIGHT_COOKIES _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION _SCREEN_SPACE_OCCLUSION _SHADOWS_SOFT",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": [
+                    {
+                        "vertexLayout": 13932157223242250965,
+                        "renderPass": 17318133528098631400,
+                        "renderState": 15649462741326987297,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 13352026648579891474,
+                        "renderPass": 17318133528098631400,
+                        "renderState": 15649462741326987297,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
                         "appBackface": false,
                         "wireframe": false,
                         "invertProjectionMatrix": true,
@@ -9234,7 +9214,7 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 2678698996222534488,
+                        "vertexLayout": 3460807511446102843,
                         "renderPass": 5792161946754699403,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -9253,7 +9233,7 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 3460807511446102843,
+                        "vertexLayout": 2678698996222534488,
                         "renderPass": 5792161946754699403,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -11117,6 +11097,25 @@
                 "graphicsStateInfoSet": [
                     {
                         "vertexLayout": 7317643961676635007,
+                        "renderPass": 9646781723255491453,
+                        "renderState": 10674684948625014834,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 7317643961676635007,
                         "renderPass": 17318133528098631400,
                         "renderState": 10674684948625014834,
                         "subPassIndex": 0,
@@ -11137,25 +11136,6 @@
                     {
                         "vertexLayout": 7317643961676635007,
                         "renderPass": 3144762649933053333,
-                        "renderState": 10674684948625014834,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    },
-                    {
-                        "vertexLayout": 7317643961676635007,
-                        "renderPass": 9646781723255491453,
                         "renderState": 10674684948625014834,
                         "subPassIndex": 0,
                         "topology": 0,
@@ -11749,25 +11729,6 @@
                 "passIndex": 3,
                 "graphicsStateInfoSet": [
                     {
-                        "vertexLayout": 2678698996222534488,
-                        "renderPass": 16862079738348285526,
-                        "renderState": 15649462741326987297,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": true,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    },
-                    {
                         "vertexLayout": 13932157223242250965,
                         "renderPass": 16862079738348285526,
                         "renderState": 15649462741326987297,
@@ -11780,6 +11741,25 @@
                         "depthBias": 0.0,
                         "slopeDepthBias": 0.0,
                         "userBackface": false,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 2678698996222534488,
+                        "renderPass": 16862079738348285526,
+                        "renderState": 15649462741326987297,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": true,
                         "appBackface": false,
                         "wireframe": false,
                         "invertProjectionMatrix": true,
@@ -12027,6 +12007,25 @@
                     {
                         "vertexLayout": 13932157223242250965,
                         "renderPass": 17318133528098631400,
+                        "renderState": 15649462741326987297,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 13352026648579891474,
+                        "renderPass": 15034995325729770884,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
                         "topology": 0,
@@ -12731,6 +12730,25 @@
                 "graphicsStateInfoSet": [
                     {
                         "vertexLayout": 13352026648579891474,
+                        "renderPass": 15945554207292896147,
+                        "renderState": 10674684948625014834,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 13352026648579891474,
                         "renderPass": 5792161946754699403,
                         "renderState": 10674684948625014834,
                         "subPassIndex": 0,
@@ -12742,25 +12760,6 @@
                         "depthBias": 0.0,
                         "slopeDepthBias": 0.0,
                         "userBackface": true,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    },
-                    {
-                        "vertexLayout": 13352026648579891474,
-                        "renderPass": 11479219226651015746,
-                        "renderState": 10674684948625014834,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
                         "appBackface": false,
                         "wireframe": false,
                         "invertProjectionMatrix": true,
@@ -12864,7 +12863,7 @@
                     },
                     {
                         "vertexLayout": 13352026648579891474,
-                        "renderPass": 17318133528098631400,
+                        "renderPass": 11479219226651015746,
                         "renderState": 10674684948625014834,
                         "subPassIndex": 0,
                         "topology": 0,
@@ -12883,7 +12882,7 @@
                     },
                     {
                         "vertexLayout": 13352026648579891474,
-                        "renderPass": 15945554207292896147,
+                        "renderPass": 17318133528098631400,
                         "renderState": 10674684948625014834,
                         "subPassIndex": 0,
                         "topology": 0,
@@ -12982,7 +12981,7 @@
                 "passIndex": 0,
                 "graphicsStateInfoSet": [
                     {
-                        "vertexLayout": 13932157223242250965,
+                        "vertexLayout": 7317643961676635007,
                         "renderPass": 15945554207292896147,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -13001,7 +13000,7 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 7317643961676635007,
+                        "vertexLayout": 13932157223242250965,
                         "renderPass": 15945554207292896147,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -13339,25 +13338,6 @@
                 "passIndex": 0,
                 "graphicsStateInfoSet": [
                     {
-                        "vertexLayout": 4334786086607807567,
-                        "renderPass": 3144762649933053333,
-                        "renderState": 10674684948625014834,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    },
-                    {
                         "vertexLayout": 7317643961676635007,
                         "renderPass": 11479219226651015746,
                         "renderState": 10674684948625014834,
@@ -13389,25 +13369,6 @@
                         "depthBias": 0.0,
                         "slopeDepthBias": 0.0,
                         "userBackface": true,
-                        "appBackface": true,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    },
-                    {
-                        "vertexLayout": 7317643961676635007,
-                        "renderPass": 11479219226651015746,
-                        "renderState": 10674684948625014834,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
                         "appBackface": true,
                         "wireframe": false,
                         "invertProjectionMatrix": true,
@@ -13454,7 +13415,7 @@
                     },
                     {
                         "vertexLayout": 7317643961676635007,
-                        "renderPass": 17318133528098631400,
+                        "renderPass": 11479219226651015746,
                         "renderState": 10674684948625014834,
                         "subPassIndex": 0,
                         "topology": 0,
@@ -13465,7 +13426,7 @@
                         "depthBias": 0.0,
                         "slopeDepthBias": 0.0,
                         "userBackface": false,
-                        "appBackface": false,
+                        "appBackface": true,
                         "wireframe": false,
                         "invertProjectionMatrix": true,
                         "unfilterableTextureBindings": 0,
@@ -13523,6 +13484,44 @@
                         "slopeDepthBias": 0.0,
                         "userBackface": true,
                         "appBackface": true,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 7317643961676635007,
+                        "renderPass": 17318133528098631400,
+                        "renderState": 10674684948625014834,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 4334786086607807567,
+                        "renderPass": 3144762649933053333,
+                        "renderState": 10674684948625014834,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
+                        "appBackface": false,
                         "wireframe": false,
                         "invertProjectionMatrix": true,
                         "unfilterableTextureBindings": 0,
@@ -14383,25 +14382,6 @@
                 "passIndex": 0,
                 "graphicsStateInfoSet": [
                     {
-                        "vertexLayout": 7317643961676635007,
-                        "renderPass": 15034995325729770884,
-                        "renderState": 15649462741326987297,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    },
-                    {
                         "vertexLayout": 13932157223242250965,
                         "renderPass": 5792161946754699403,
                         "renderState": 15649462741326987297,
@@ -14433,6 +14413,44 @@
                         "depthBias": 0.0,
                         "slopeDepthBias": 0.0,
                         "userBackface": true,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 13932157223242250965,
+                        "renderPass": 3144762649933053333,
+                        "renderState": 15649462741326987297,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 5945587869483002286,
+                        "renderPass": 3144762649933053333,
+                        "renderState": 15649462741326987297,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
                         "appBackface": false,
                         "wireframe": false,
                         "invertProjectionMatrix": true,
@@ -14459,25 +14477,6 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 13932157223242250965,
-                        "renderPass": 3144762649933053333,
-                        "renderState": 15649462741326987297,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    },
-                    {
                         "vertexLayout": 7317643961676635007,
                         "renderPass": 5792161946754699403,
                         "renderState": 15649462741326987297,
@@ -14497,8 +14496,8 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 5945587869483002286,
-                        "renderPass": 3144762649933053333,
+                        "vertexLayout": 13932157223242250965,
+                        "renderPass": 9646781723255491453,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
                         "topology": 0,
@@ -14516,8 +14515,8 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 13932157223242250965,
-                        "renderPass": 17318133528098631400,
+                        "vertexLayout": 7317643961676635007,
+                        "renderPass": 15034995325729770884,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
                         "topology": 0,
@@ -14555,7 +14554,7 @@
                     },
                     {
                         "vertexLayout": 13932157223242250965,
-                        "renderPass": 9646781723255491453,
+                        "renderPass": 17318133528098631400,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
                         "topology": 0,
@@ -15049,7 +15048,7 @@
                 "passIndex": 0,
                 "graphicsStateInfoSet": [
                     {
-                        "vertexLayout": 13352026648579891474,
+                        "vertexLayout": 7317643961676635007,
                         "renderPass": 17318133528098631400,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -15068,7 +15067,7 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 7317643961676635007,
+                        "vertexLayout": 13352026648579891474,
                         "renderPass": 17318133528098631400,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -15285,7 +15284,7 @@
                 "passIndex": 4,
                 "graphicsStateInfoSet": [
                     {
-                        "vertexLayout": 3460807511446102843,
+                        "vertexLayout": 2678698996222534488,
                         "renderPass": 16862079738348285526,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -15304,7 +15303,7 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 2678698996222534488,
+                        "vertexLayout": 3460807511446102843,
                         "renderPass": 16862079738348285526,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -15363,8 +15362,8 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 15153508674034679770,
-                        "renderPass": 11479219226651015746,
+                        "vertexLayout": 3401095066264429555,
+                        "renderPass": 17318133528098631400,
                         "renderState": 10674684948625014834,
                         "subPassIndex": 0,
                         "topology": 0,
@@ -15382,8 +15381,8 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 3401095066264429555,
-                        "renderPass": 17318133528098631400,
+                        "vertexLayout": 15153508674034679770,
+                        "renderPass": 11479219226651015746,
                         "renderState": 10674684948625014834,
                         "subPassIndex": 0,
                         "topology": 0,
@@ -16222,6 +16221,85 @@
         {
             "first": {
                 "serializedVersion": "2",
+                "Hash": "fdadf2539c88c2c5148e7cabe620ea39"
+            },
+            "second": {
+                "shader": {
+                    "fileID": 4800000,
+                    "guid": "38dd6d7df75f84369b8237ac8848106c",
+                    "type": 3
+                },
+                "shaderName": "FrontRooms/Surface",
+                "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "FOG_EXP2 LOD_FADE_CROSSFADE _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _FR_DETAIL _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION",
+                "subShaderIndex": 0,
+                "passIndex": 1,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "05ee5ad901f4105d783179be4bda1020"
+            },
+            "second": {
+                "shader": {
+                    "fileID": 4800000,
+                    "guid": "38dd6d7df75f84369b8237ac8848106c",
+                    "type": 3
+                },
+                "shaderName": "FrontRooms/Surface",
+                "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "FOG_EXP2 LOD_FADE_CROSSFADE _ADDITIONAL_LIGHT_SHADOWS _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _EMISSION _FR_LAMP_FIELD _FR_MESH_UV _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION _SCREEN_SPACE_OCCLUSION _SHADOWS_SOFT",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": [
+                    {
+                        "vertexLayout": 7317643961676635007,
+                        "renderPass": 17318133528098631400,
+                        "renderState": 15649462741326987297,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 7317643961676635007,
+                        "renderPass": 5792161946754699403,
+                        "renderState": 15649462741326987297,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": true,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    }
+                ]
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
                 "Hash": "e42d50467a05821b2d29855afa2eae53"
             },
             "second": {
@@ -16326,85 +16404,6 @@
                         "depthBias": 0.0,
                         "slopeDepthBias": 0.0,
                         "userBackface": false,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    }
-                ]
-            }
-        },
-        {
-            "first": {
-                "serializedVersion": "2",
-                "Hash": "fdadf2539c88c2c5148e7cabe620ea39"
-            },
-            "second": {
-                "shader": {
-                    "fileID": 4800000,
-                    "guid": "38dd6d7df75f84369b8237ac8848106c",
-                    "type": 3
-                },
-                "shaderName": "FrontRooms/Surface",
-                "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
-                "shaderAssetLocalIdentifierInFile": 4800000,
-                "keywordNames": "FOG_EXP2 LOD_FADE_CROSSFADE _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _FR_DETAIL _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION",
-                "subShaderIndex": 0,
-                "passIndex": 1,
-                "graphicsStateInfoSet": []
-            }
-        },
-        {
-            "first": {
-                "serializedVersion": "2",
-                "Hash": "05ee5ad901f4105d783179be4bda1020"
-            },
-            "second": {
-                "shader": {
-                    "fileID": 4800000,
-                    "guid": "38dd6d7df75f84369b8237ac8848106c",
-                    "type": 3
-                },
-                "shaderName": "FrontRooms/Surface",
-                "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
-                "shaderAssetLocalIdentifierInFile": 4800000,
-                "keywordNames": "FOG_EXP2 LOD_FADE_CROSSFADE _ADDITIONAL_LIGHT_SHADOWS _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _EMISSION _FR_LAMP_FIELD _FR_MESH_UV _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION _SCREEN_SPACE_OCCLUSION _SHADOWS_SOFT",
-                "subShaderIndex": 0,
-                "passIndex": 0,
-                "graphicsStateInfoSet": [
-                    {
-                        "vertexLayout": 7317643961676635007,
-                        "renderPass": 17318133528098631400,
-                        "renderState": 15649462741326987297,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    },
-                    {
-                        "vertexLayout": 7317643961676635007,
-                        "renderPass": 5792161946754699403,
-                        "renderState": 15649462741326987297,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": true,
                         "appBackface": false,
                         "wireframe": false,
                         "invertProjectionMatrix": true,
@@ -17185,7 +17184,7 @@
         {
             "first": {
                 "serializedVersion": "2",
-                "Hash": "fcb0fed31ab7f62163b0058a683b9fc3"
+                "Hash": "edb010fbb376fc269d0b5e648c75f28b"
             },
             "second": {
                 "shader": {
@@ -17196,7 +17195,7 @@
                 "shaderName": "FrontRooms/Surface",
                 "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
                 "shaderAssetLocalIdentifierInFile": 4800000,
-                "keywordNames": "FOG_EXP2 _ADDITIONAL_LIGHT_SHADOWS _CLUSTER_LIGHT_LOOP _EMISSION _FR_MESH_UV _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION _SCREEN_SPACE_OCCLUSION",
+                "keywordNames": "FOG_EXP2 LOD_FADE_CROSSFADE _ADDITIONAL_LIGHT_SHADOWS _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _FR_LEAFWEAR _FR_MESH_UV _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION _SCREEN_SPACE_OCCLUSION _SHADOWS_SOFT",
                 "subShaderIndex": 0,
                 "passIndex": 0,
                 "graphicsStateInfoSet": [
@@ -17220,8 +17219,27 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 5945587869483002286,
-                        "renderPass": 3144762649933053333,
+                        "vertexLayout": 7317643961676635007,
+                        "renderPass": 5792161946754699403,
+                        "renderState": 15649462741326987297,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": true,
+                        "appBackface": true,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 7317643961676635007,
+                        "renderPass": 17318133528098631400,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
                         "topology": 0,
@@ -17239,8 +17257,8 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 13932157223242250965,
-                        "renderPass": 17318133528098631400,
+                        "vertexLayout": 7317643961676635007,
+                        "renderPass": 15034995325729770884,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
                         "topology": 0,
@@ -17361,7 +17379,7 @@
         {
             "first": {
                 "serializedVersion": "2",
-                "Hash": "edb010fbb376fc269d0b5e648c75f28b"
+                "Hash": "fcb0fed31ab7f62163b0058a683b9fc3"
             },
             "second": {
                 "shader": {
@@ -17372,7 +17390,7 @@
                 "shaderName": "FrontRooms/Surface",
                 "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
                 "shaderAssetLocalIdentifierInFile": 4800000,
-                "keywordNames": "FOG_EXP2 LOD_FADE_CROSSFADE _ADDITIONAL_LIGHT_SHADOWS _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _FR_LEAFWEAR _FR_MESH_UV _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION _SCREEN_SPACE_OCCLUSION _SHADOWS_SOFT",
+                "keywordNames": "FOG_EXP2 _ADDITIONAL_LIGHT_SHADOWS _CLUSTER_LIGHT_LOOP _EMISSION _FR_MESH_UV _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION _SCREEN_SPACE_OCCLUSION",
                 "subShaderIndex": 0,
                 "passIndex": 0,
                 "graphicsStateInfoSet": [
@@ -17396,8 +17414,8 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 7317643961676635007,
-                        "renderPass": 17318133528098631400,
+                        "vertexLayout": 5945587869483002286,
+                        "renderPass": 3144762649933053333,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
                         "topology": 0,
@@ -17415,27 +17433,8 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 7317643961676635007,
-                        "renderPass": 5792161946754699403,
-                        "renderState": 15649462741326987297,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": true,
-                        "appBackface": true,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    },
-                    {
-                        "vertexLayout": 7317643961676635007,
-                        "renderPass": 15034995325729770884,
+                        "vertexLayout": 13932157223242250965,
+                        "renderPass": 17318133528098631400,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
                         "topology": 0,
@@ -17453,26 +17452,6 @@
                         "nonfilteringSamplerBindings": 0
                     }
                 ]
-            }
-        },
-        {
-            "first": {
-                "serializedVersion": "2",
-                "Hash": "65f1c25c48ba13090289daf66733d097"
-            },
-            "second": {
-                "shader": {
-                    "fileID": 4800000,
-                    "guid": "38dd6d7df75f84369b8237ac8848106c",
-                    "type": 3
-                },
-                "shaderName": "FrontRooms/Surface",
-                "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
-                "shaderAssetLocalIdentifierInFile": 4800000,
-                "keywordNames": "FOG_EXP2 _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _FR_DETAIL _FR_MESH_UV _FR_OWN_LIGHTS _LIGHT_COOKIES _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION",
-                "subShaderIndex": 0,
-                "passIndex": 1,
-                "graphicsStateInfoSet": []
             }
         },
         {
@@ -17513,6 +17492,26 @@
                         "nonfilteringSamplerBindings": 0
                     }
                 ]
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "65f1c25c48ba13090289daf66733d097"
+            },
+            "second": {
+                "shader": {
+                    "fileID": 4800000,
+                    "guid": "38dd6d7df75f84369b8237ac8848106c",
+                    "type": 3
+                },
+                "shaderName": "FrontRooms/Surface",
+                "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "FOG_EXP2 _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _FR_DETAIL _FR_MESH_UV _FR_OWN_LIGHTS _LIGHT_COOKIES _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION",
+                "subShaderIndex": 0,
+                "passIndex": 1,
+                "graphicsStateInfoSet": []
             }
         },
         {
@@ -17578,26 +17577,6 @@
         {
             "first": {
                 "serializedVersion": "2",
-                "Hash": "d6710e7911e5fc1051e9c0bb8dd6bbd2"
-            },
-            "second": {
-                "shader": {
-                    "fileID": 4800000,
-                    "guid": "38dd6d7df75f84369b8237ac8848106c",
-                    "type": 3
-                },
-                "shaderName": "FrontRooms/Surface",
-                "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
-                "shaderAssetLocalIdentifierInFile": 4800000,
-                "keywordNames": "FOG_EXP2 _ADDITIONAL_LIGHT_SHADOWS _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _FR_TILE _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION",
-                "subShaderIndex": 0,
-                "passIndex": 3,
-                "graphicsStateInfoSet": []
-            }
-        },
-        {
-            "first": {
-                "serializedVersion": "2",
                 "Hash": "ca313a9f88f2dda0c5514c707d6ad76b"
             },
             "second": {
@@ -17657,7 +17636,7 @@
         {
             "first": {
                 "serializedVersion": "2",
-                "Hash": "0f32a69c15fdfc62eb2cc6a649db0ad2"
+                "Hash": "d6710e7911e5fc1051e9c0bb8dd6bbd2"
             },
             "second": {
                 "shader": {
@@ -17668,9 +17647,9 @@
                 "shaderName": "FrontRooms/Surface",
                 "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
                 "shaderAssetLocalIdentifierInFile": 4800000,
-                "keywordNames": "FOG_EXP2 _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION",
+                "keywordNames": "FOG_EXP2 _ADDITIONAL_LIGHT_SHADOWS _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _FR_TILE _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION",
                 "subShaderIndex": 0,
-                "passIndex": 1,
+                "passIndex": 3,
                 "graphicsStateInfoSet": []
             }
         },
@@ -17864,6 +17843,26 @@
                         "nonfilteringSamplerBindings": 0
                     }
                 ]
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "0f32a69c15fdfc62eb2cc6a649db0ad2"
+            },
+            "second": {
+                "shader": {
+                    "fileID": 4800000,
+                    "guid": "38dd6d7df75f84369b8237ac8848106c",
+                    "type": 3
+                },
+                "shaderName": "FrontRooms/Surface",
+                "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "FOG_EXP2 _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION",
+                "subShaderIndex": 0,
+                "passIndex": 1,
+                "graphicsStateInfoSet": []
             }
         },
         {
@@ -19201,25 +19200,6 @@
                     },
                     {
                         "vertexLayout": 7317643961676635007,
-                        "renderPass": 15945554207292896147,
-                        "renderState": 10674684948625014834,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    },
-                    {
-                        "vertexLayout": 7317643961676635007,
                         "renderPass": 5792161946754699403,
                         "renderState": 10674684948625014834,
                         "subPassIndex": 0,
@@ -19231,6 +19211,25 @@
                         "depthBias": 0.0,
                         "slopeDepthBias": 0.0,
                         "userBackface": true,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 7317643961676635007,
+                        "renderPass": 15945554207292896147,
+                        "renderState": 10674684948625014834,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
                         "appBackface": false,
                         "wireframe": false,
                         "invertProjectionMatrix": true,
@@ -20587,7 +20586,7 @@
                 "passIndex": 0,
                 "graphicsStateInfoSet": [
                     {
-                        "vertexLayout": 13932157223242250965,
+                        "vertexLayout": 7317643961676635007,
                         "renderPass": 15945554207292896147,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -20606,7 +20605,7 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 7317643961676635007,
+                        "vertexLayout": 13932157223242250965,
                         "renderPass": 15945554207292896147,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -20899,7 +20898,65 @@
                 "keywordNames": "FOG_EXP2 _ADDITIONAL_LIGHT_SHADOWS _CLUSTER_LIGHT_LOOP _FR_MESH_UV _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION",
                 "subShaderIndex": 0,
                 "passIndex": 3,
-                "graphicsStateInfoSet": []
+                "graphicsStateInfoSet": [
+                    {
+                        "vertexLayout": 3460807511446102843,
+                        "renderPass": 16862079738348285526,
+                        "renderState": 15649462741326987297,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 2678698996222534488,
+                        "renderPass": 16862079738348285526,
+                        "renderState": 15649462741326987297,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 3633328445689846823,
+                        "renderPass": 16862079738348285526,
+                        "renderState": 15649462741326987297,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    }
+                ]
             }
         },
         {
@@ -21080,7 +21137,7 @@
                 "passIndex": 0,
                 "graphicsStateInfoSet": [
                     {
-                        "vertexLayout": 13932157223242250965,
+                        "vertexLayout": 7317643961676635007,
                         "renderPass": 15945554207292896147,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -21099,7 +21156,7 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 7317643961676635007,
+                        "vertexLayout": 13932157223242250965,
                         "renderPass": 15945554207292896147,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -21258,44 +21315,6 @@
                 "graphicsStateInfoSet": [
                     {
                         "vertexLayout": 3401095066264429555,
-                        "renderPass": 17318133528098631400,
-                        "renderState": 10674684948625014834,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    },
-                    {
-                        "vertexLayout": 13352026648579891474,
-                        "renderPass": 17318133528098631400,
-                        "renderState": 10674684948625014834,
-                        "subPassIndex": 0,
-                        "topology": 0,
-                        "forceCullMode": -1,
-                        "shadingRateCombinerPrimitive": 0,
-                        "shadingRateCombinerFragment": 0,
-                        "baseShadingRate": 0,
-                        "depthBias": 0.0,
-                        "slopeDepthBias": 0.0,
-                        "userBackface": false,
-                        "appBackface": false,
-                        "wireframe": false,
-                        "invertProjectionMatrix": true,
-                        "unfilterableTextureBindings": 0,
-                        "nonfilteringSamplerBindings": 0
-                    },
-                    {
-                        "vertexLayout": 3401095066264429555,
                         "renderPass": 3144762649933053333,
                         "renderState": 10674684948625014834,
                         "subPassIndex": 0,
@@ -21316,6 +21335,44 @@
                     {
                         "vertexLayout": 3401095066264429555,
                         "renderPass": 9646781723255491453,
+                        "renderState": 10674684948625014834,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 3401095066264429555,
+                        "renderPass": 17318133528098631400,
+                        "renderState": 10674684948625014834,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 13352026648579891474,
+                        "renderPass": 17318133528098631400,
                         "renderState": 10674684948625014834,
                         "subPassIndex": 0,
                         "topology": 0,
@@ -22343,7 +22400,7 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 2678698996222534488,
+                        "vertexLayout": 3460807511446102843,
                         "renderPass": 5792161946754699403,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -22362,7 +22419,7 @@
                         "nonfilteringSamplerBindings": 0
                     },
                     {
-                        "vertexLayout": 3460807511446102843,
+                        "vertexLayout": 2678698996222534488,
                         "renderPass": 5792161946754699403,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
@@ -22402,6 +22459,25 @@
                     {
                         "vertexLayout": 2678698996222534488,
                         "renderPass": 3144762649933053333,
+                        "renderState": 15649462741326987297,
+                        "subPassIndex": 0,
+                        "topology": 0,
+                        "forceCullMode": -1,
+                        "shadingRateCombinerPrimitive": 0,
+                        "shadingRateCombinerFragment": 0,
+                        "baseShadingRate": 0,
+                        "depthBias": 0.0,
+                        "slopeDepthBias": 0.0,
+                        "userBackface": false,
+                        "appBackface": false,
+                        "wireframe": false,
+                        "invertProjectionMatrix": true,
+                        "unfilterableTextureBindings": 0,
+                        "nonfilteringSamplerBindings": 0
+                    },
+                    {
+                        "vertexLayout": 2678698996222534488,
+                        "renderPass": 17318133528098631400,
                         "renderState": 15649462741326987297,
                         "subPassIndex": 0,
                         "topology": 0,
@@ -22786,6 +22862,26 @@
                         "nonfilteringSamplerBindings": 0
                     }
                 ]
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "a8bf48267e2470307a5a335b8aee88f7"
+            },
+            "second": {
+                "shader": {
+                    "fileID": 4800000,
+                    "guid": "38dd6d7df75f84369b8237ac8848106c",
+                    "type": 3
+                },
+                "shaderName": "FrontRooms/Surface",
+                "shaderAssetGUID": "38dd6d7df75f84369b8237ac8848106c",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "FOG_EXP2 _ADDITIONAL_LIGHT_SHADOWS _CASTING_PUNCTUAL_LIGHT_SHADOW _CLUSTER_LIGHT_LOOP _FR_LEAFWEAR _FR_MESH_UV _FR_OWN_LIGHTS _LIGHT_COOKIES _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BOX_PROJECTION _SHADOWS_SOFT",
+                "subShaderIndex": 0,
+                "passIndex": 3,
+                "graphicsStateInfoSet": []
             }
         },
         {
@@ -25579,24 +25675,24 @@
     ],
     "m_RenderPassInfoMap": [
         {
-            "first": 15475857116339969100,
+            "first": 17185684721477496244,
             "second": {
                 "attachments": [
                     {
-                        "format": 4,
-                        "needsResolve": true,
-                        "canMultiview": false,
-                        "loadAction": 2,
-                        "storeAction": 2,
-                        "sampleCount": 4
-                    },
-                    {
-                        "format": 0,
+                        "format": 94,
                         "needsResolve": false,
                         "canMultiview": false,
                         "loadAction": 0,
-                        "storeAction": 0,
-                        "sampleCount": 0
+                        "storeAction": 2,
+                        "sampleCount": 1
+                    },
+                    {
+                        "format": 57,
+                        "needsResolve": false,
+                        "canMultiview": false,
+                        "loadAction": 2,
+                        "storeAction": 2,
+                        "sampleCount": 1
                     },
                     {
                         "format": 0,
@@ -25647,7 +25743,7 @@
                         "sampleCount": 0
                     }
                 ],
-                "attachmentCount": 1,
+                "attachmentCount": 2,
                 "subPasses": [
                     {
                         "inputs": {
@@ -25665,7 +25761,36 @@
                         },
                         "colorOutputs": {
                             "attachments": [
+                                1,
+                                -1,
+                                -1,
+                                -1,
+                                -1,
+                                -1,
+                                -1,
+                                -1
+                            ],
+                            "activeAttachments": 1
+                        },
+                        "flags": 2
+                    },
+                    {
+                        "inputs": {
+                            "attachments": [
                                 0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0
+                            ],
+                            "activeAttachments": 0
+                        },
+                        "colorOutputs": {
+                            "attachments": [
+                                1,
                                 -1,
                                 -1,
                                 -1,
@@ -26083,43 +26208,14 @@
                             "activeAttachments": 0
                         },
                         "flags": 0
-                    },
-                    {
-                        "inputs": {
-                            "attachments": [
-                                0,
-                                0,
-                                0,
-                                0,
-                                0,
-                                0,
-                                0,
-                                0
-                            ],
-                            "activeAttachments": 0
-                        },
-                        "colorOutputs": {
-                            "attachments": [
-                                0,
-                                0,
-                                0,
-                                0,
-                                0,
-                                0,
-                                0,
-                                0
-                            ],
-                            "activeAttachments": 0
-                        },
-                        "flags": 0
                     }
                 ],
-                "subPassCount": 1,
-                "depthAttachmentIndex": -1,
+                "subPassCount": 2,
+                "depthAttachmentIndex": 0,
                 "shadingRateIndex": -1,
                 "foveationImageIndex": -1,
                 "multiviewCount": 0,
-                "sampleCount": 4
+                "sampleCount": 1
             }
         },
         {
@@ -39179,24 +39275,24 @@
             }
         },
         {
-            "first": 17185684721477496244,
+            "first": 15475857116339969100,
             "second": {
                 "attachments": [
                     {
-                        "format": 94,
-                        "needsResolve": false,
-                        "canMultiview": false,
-                        "loadAction": 0,
-                        "storeAction": 2,
-                        "sampleCount": 1
-                    },
-                    {
-                        "format": 57,
-                        "needsResolve": false,
+                        "format": 4,
+                        "needsResolve": true,
                         "canMultiview": false,
                         "loadAction": 2,
                         "storeAction": 2,
-                        "sampleCount": 1
+                        "sampleCount": 4
+                    },
+                    {
+                        "format": 0,
+                        "needsResolve": false,
+                        "canMultiview": false,
+                        "loadAction": 0,
+                        "storeAction": 0,
+                        "sampleCount": 0
                     },
                     {
                         "format": 0,
@@ -39247,7 +39343,7 @@
                         "sampleCount": 0
                     }
                 ],
-                "attachmentCount": 2,
+                "attachmentCount": 1,
                 "subPasses": [
                     {
                         "inputs": {
@@ -39265,7 +39361,7 @@
                         },
                         "colorOutputs": {
                             "attachments": [
-                                1,
+                                0,
                                 -1,
                                 -1,
                                 -1,
@@ -39276,7 +39372,7 @@
                             ],
                             "activeAttachments": 1
                         },
-                        "flags": 2
+                        "flags": 0
                     },
                     {
                         "inputs": {
@@ -39294,16 +39390,16 @@
                         },
                         "colorOutputs": {
                             "attachments": [
-                                1,
-                                -1,
-                                -1,
-                                -1,
-                                -1,
-                                -1,
-                                -1,
-                                -1
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0
                             ],
-                            "activeAttachments": 1
+                            "activeAttachments": 0
                         },
                         "flags": 0
                     },
@@ -39714,12 +39810,12 @@
                         "flags": 0
                     }
                 ],
-                "subPassCount": 2,
-                "depthAttachmentIndex": 0,
+                "subPassCount": 1,
+                "depthAttachmentIndex": -1,
                 "shadingRateIndex": -1,
                 "foveationImageIndex": -1,
                 "multiviewCount": 0,
-                "sampleCount": 1
+                "sampleCount": 4
             }
         }
     ],

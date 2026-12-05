@@ -31,6 +31,9 @@ using UnityEngine.Rendering.Universal;
 ///   and lever (NOT AN EXIT on its corridor face), the sealed south leaf's stair face (knuckles, closer, NO
 ///   REENTRY), a 4 ft two-lamp wraparound and the twin-head battery unit with its red AC pilot (mains: dark in the
 ///   blackout), and its own reflection probe;
+/// - the stairwell receptacle (A75, the tutorial line's PH9; FrontRoomsStairReceptacle): a galvanized handy box on the bare
+///   east wall, centred, 0.46 m up, its EMT strapped up to the slab, in the own-lights finish; a phone dock at once (X never
+///   moves), out of FrontRoomsPhoneDocks.Find while the dress root is inactive (X hidden); on every platform and under Today;
 /// - light (the safe zone): desktop = two soft-shadowed spots from the wraparound (the map's unshadowed point lamp
 ///   is switched off); phones and WebGL (the reduced tier) keep the map's lamp, no extra light, 1 px/mm
 ///   plates and a fixed reflection. Every stair light follows only the stairwell's LampLevel (the C22 blackout at
@@ -788,6 +791,12 @@ public sealed class FrontRoomsStairwellDresser : MonoBehaviour
             var feed = root.InverseTransformPoint(cab.TransformPoint(KitAnchor(cabInfo, "feed", new Vector3(0f, .1965f, .03f))));
             Part(root, "unit feed EMT", FrontRoomsStairKit.EmtRun(Mathf.Max(.05f, ceiling - feed.y)), FrontRoomsStairKit.Conduit, feed, Quaternion.identity, ShadowCastingMode.On);
         }
+
+        // The stairwell receptacle (A75; FrontRoomsStairReceptacle): a galvanized handy box on the bare east wall, centred, 0.46 m up
+        // (1 m off the walk, outside the EXIT leaf's sweep and the north door's), its EMT strapped up to the slab, own lights. It docks
+        // at once: X never moves, the player stays in it through the change; while X is hidden its dress root is inactive, and
+        // FrontRoomsPhoneDocks.Find skips it. Gameplay, so neither Today nor the reduced tier changes it.
+        FrontRoomsStairReceptacle.Build(root, new Vector3(inner, FrontRoomsStairReceptacle.CentreHeight, 0f), Quaternion.LookRotation(Vector3.left, Vector3.up), ceiling, true);
 
         // Light: desktop = two soft-shadowed spots under the wraparound; the reduced tier keeps the map's lamp.
         if (!ReducedTier)

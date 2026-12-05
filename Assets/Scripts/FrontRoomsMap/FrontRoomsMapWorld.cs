@@ -407,6 +407,15 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         public bool budgetWanted;
         public float budget;
         public int budgetTick = -1;
+        // The nearest lamps cast (Lighting's M2, 12-04; PickShadows): this tick's XZ metres to the player and rank score, the
+        // shadow's share of ShadowStrength (0..1, fading over ShadowFadeSeconds), whether the last pick chose it, the shadow clock
+        // when it was last lit, whether its light came on this tick, the tick that last visited it and the tick it was a
+        // candidate, and the strength this map last wrote.
+        public float shadowDistance, shadowScore, shadowShare;
+        public bool shadowWanted, shadowWasOn, shadowJustLit;
+        public float shadowLitAt = float.NegativeInfinity;
+        public int shadowTick = -1, shadowPick = -1;
+        public float strengthWritten = ShadowStrength;
         // The ambient flicker (M2, RELAY §9.5), modes 1-3 only: the dip's gain on the mode's level this frame
         // (1: none); Stutter's episode (2 or 3 dips, 0 = none) and its shape seed; Failing's dropout; Dead's
         // strike (shown, or held dark) and the last one shown; SetAmbientHold; the flash limiter's track.
@@ -907,11 +916,18 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     void TouchPassageRevision()
     {
         PassageRevision = PassageRevision == int.MaxValue ? 1 : PassageRevision + 1;
+        // Wall rows (FrontRoomsMapWorld.WallRows.cs): a chunk built, dropped or rebuilt, a reseed, a door past DoorPassableDegrees or broken.
+        WallRowsPassageTouched();
     }
 
     void OnEnable() => FrontRoomsLevelProfile.Changed += OnProfileChanged;
 
-    void OnDisable() => FrontRoomsLevelProfile.Changed -= OnProfileChanged;
+    void OnDisable()
+    {
+        FrontRoomsLevelProfile.Changed -= OnProfileChanged;
+        // Wall rows: both switches off, the cell table cleared and the scene's fill given back, so the title renders as before.
+        WallRowsRelease();
+    }
 
     void OnProfileChanged(FrontRoomsLevelProfile changed)
     {
@@ -2270,6 +2286,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     static bool ForcedExitShadowsOn => ForcedExitShadowsForTools >= 0 ? ForcedExitShadowsForTools > 0
         : Application.platform != RuntimePlatform.WebGLPlayer && !FrontRoomsHandheld.Active;
     readonly List<Fixture> forcedPick = new List<Fixture>();
+    readonly List<Fixture> forcedWas = new List<Fixture>();
     int forcedShadowFrame;
 
     /// <summary>How many lamps carry the walkable stair's forced shadows now (tools and tests).</summary>
@@ -2299,21 +2316,34 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     void RefreshForcedShadows()
     {
         forcedPick.Clear();
+        forcedWas.Clear();
         var on = hasExitArea && exitStair && ForcedExitShadowsOn;
         foreach (var chunk in built.Values)
             foreach (var f in chunk.fixtures)
             {
+                if (f.forceShadow) forcedWas.Add(f);
                 f.forceShadow = false;
                 if (on && f.exitGroup && f.light != null && ExitRectMetres(f.cell) <= ForcedExitShadowMetres) forcedPick.Add(f);
             }
-        if (forcedPick.Count == 0) return;
-        forcedPick.Sort((a, b) =>
+        if (forcedPick.Count > 0)
         {
-            var c = ExitRectMetres(a.cell).CompareTo(ExitRectMetres(b.cell));
-            return c != 0 ? c : a.cell.x != b.cell.x ? a.cell.x.CompareTo(b.cell.x) : a.cell.y.CompareTo(b.cell.y);
-        });
-        for (var k = 0; k < forcedPick.Count && k < ForcedExitShadows; k++) forcedPick[k].forceShadow = true;
-        forcedPick.Clear();
+            forcedPick.Sort((a, b) =>
+            {
+                var c = ExitRectMetres(a.cell).CompareTo(ExitRectMetres(b.cell));
+                return c != 0 ? c : a.cell.x != b.cell.x ? a.cell.x.CompareTo(b.cell.x) : a.cell.y.CompareTo(b.cell.y);
+            });
+            for (var k = 0; k < forcedPick.Count && k < ForcedExitShadows; k++) forcedPick[k].forceShadow = true;
+            forcedPick.Clear();
+        }
+        // M2: a lamp no longer forced hands its shadow to the pick, which keeps it if the lamp is among the nearest or fades it.
+        foreach (var f in forcedWas)
+        {
+            if (f.forceShadow || f.light == null || f.shadowMode == LightShadows.None || !NearestShadows) continue;
+            f.shadowShare = 1f;
+            f.shadowWanted = false;
+            if (!shadowHeld.Contains(f)) shadowHeld.Add(f);
+        }
+        forcedWas.Clear();
     }
 
     // ---------- The next floor, in place (C22, D1) ----------
@@ -2456,6 +2486,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     {
         // Run! (M8): the kit's member hook goes with the map that set it.
         if (runMemberHook != null && FrontRoomsInteractableKit.DoorMemberFromMap == runMemberHook) FrontRoomsInteractableKit.DoorMemberFromMap = null;
+        WallRowsRelease();
         Release();
     }
 
@@ -4004,11 +4035,16 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             fixture.emission = theme.lens.HasProperty("_EmissionColor") ? theme.lens.GetColor("_EmissionColor") : Color.black;
         }
 
-        // A troffer only throws light downward: a wide spot at the lens, as
+        // A troffer only throws light downward: a wide spot under the lamp, as
         // in the room stream, so the lit lens reads against the ceiling.
+        // M1 (Lighting 12-04, research/light_design/20_light_leaks.md §1, VL527): the Light hangs over the cell's centre, whatever
+        // offset the lens takes (TrofferOffsetZ, a centred or turned pendant). At the lens's +0.30 m the 162° cone put a hot band
+        // at 1.8-2.2 m on every north wall, so a doorway's head lit up from a lamp its header hid (Red 12-04 15:28); over the
+        // centre a north wall's head band falls from 1.15 to 0.46, as an east or west wall's. The lens stays where the tiles want it.
         var lightGo = new GameObject("Light");
         lightGo.transform.SetParent(root.transform, false);
-        lightGo.transform.localPosition = new Vector3(0f, -ModuleUnits.LampDrop, 0f);
+        var overCentre = localCenter + new Vector3(0f, height, 0f) - root.transform.localPosition;
+        lightGo.transform.localPosition = Quaternion.Inverse(root.transform.localRotation) * overCentre + new Vector3(0f, -ModuleUnits.LampDrop, 0f);
         lightGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
         var light = lightGo.AddComponent<Light>();
         ShippedShadowFilter(light);
@@ -4018,15 +4054,15 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         light.color = theme.lampColor;
         light.range = height > 4f ? 12f : 10f;
         light.shadows = LightShadows.None;
-        light.shadowStrength = .92f;
+        light.shadowStrength = ShadowStrength;
         light.shadowNearPlane = .1f;
         fixture.baseIntensity = theme.lampIntensity * (height > 4f ? 1.6f : 1f);
         fixture.light = light;
         fixture.offset = light.transform.position - chunk.root.transform.position;
         fixture.startGroup = StartLampGroup(cell, light.range);
         fixture.exitGroup = ExitLampGroup(cell, light.range);
-        // About one lamp in three may cast shadows, and only near the player.
-        fixture.castsShadow = MapHash.Unit(MapHash.Hash(seed, cell.x, cell.y, 223)) < .34f;
+        // M2: every lamp may cast, and the nearest lit ones do (PickShadows); WebGL keeps one lamp in three, near the player.
+        fixture.castsShadow = NearestShadows || MapHash.Unit(MapHash.Hash(seed, cell.x, cell.y, 223)) < .34f;
 
         // Lamp temperament, rolled once per lamp from the seed and its cell:
         // 0 steady, 1 stutters now and then, 2 failing, 3 dead with rare blinks, 4 dim.
@@ -4180,6 +4216,9 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             forcedShadowFrame = 0;
             RefreshForcedShadows();
         }
+        shadowTick++;
+        shadowClock += dt;
+        shadowPool.Clear();
         if (TickFixturesNearOnly || !TickFixturesEveryLens) { TickFixturesNear(dt, !TickFixturesNearOnly); return; }
         var p = player.position;
         foreach (var chunk in built.Values)
@@ -4192,15 +4231,140 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             var held = Held(f);
             var fade = Mathf.Clamp01((lightRadius - d) / 3f) * held;
             var on = fade > 0f && f.level > .01f;
+            if (f.lightOn != on) WallRowsLampSwitched(f);
             if (f.light.enabled != on) f.light.enabled = on;
             f.lightOn = on;
             if (on) f.light.intensity = f.baseIntensity * f.level * fade;
-            var shadows = (f.castsShadow && on && d < shadowRadius) || (f.forceShadow && on) ? LightShadows.Soft : LightShadows.None;
-            if (f.light.shadows != shadows) f.light.shadows = shadows;
-            f.shadowMode = shadows;
+            ShadowSeen(f, d, on);
+            if (!NearestShadows) SetShadow(f, (f.castsShadow && on && d < shadowRadius) || (f.forceShadow && on) ? LightShadows.Soft : LightShadows.None, ShadowStrength);
+            else if (f.forceShadow || !on) SetShadow(f, f.forceShadow && on ? LightShadows.Soft : LightShadows.None, ShadowStrength);
             WriteEmission(f, Mathf.Max(.04f, f.level * held));
         }
+        if (NearestShadows) PickShadows(dt);
     }
+
+    // ---------- The nearest lamps cast (Lighting's M2, 12-04; LW5, Red 11-06 "全部按推荐") ----------
+
+    /// <summary>
+    /// A map lamp's shadow is what stops its light at a wall (research/light_design/20_light_leaks.md §2.1, §4.3). One lamp in three
+    /// (a hash of its cell) used to cast within shadowRadius, so two lamps in three lit straight through every wall, whichever stood
+    /// nearest. Now, on desktop and handheld, the ShadowLamps nearest lit lamps within shadowRadius cast (XZ metres to the player;
+    /// a lamp the last pick chose counts ShadowHoldMetres nearer, so the set holds at its edge). A shadow taken or given up while
+    /// its light stays on fades its strength over ShadowFadeSeconds, so no wall pops lit or dark in a walk; a light that has just
+    /// come on takes its share at once (its shadow comes with it, never after). A lamp dark for less than ShadowKeepSeconds (a
+    /// stutter's dropout) keeps its place. At most ShadowLamps + ShadowFadeSlack lamps hold a share (the worst cut at once past
+    /// that), which keeps handhelds' shadowed lights well under URP's 32 a camera (设置菜单's Q1). The walkable stair's forced exit
+    /// lamps keep their own rule (RefreshForcedShadows) outside the count. WebGL keeps the hash (its own track, rule 5).
+    /// </summary>
+    public const float ShadowStrength = 1f;
+    public const int ShadowLampsDesktop = 16, ShadowLampsHandheld = 8;
+    const int ShadowFadeSlack = 4;
+    const float ShadowFadeSeconds = .5f, ShadowHoldMetres = 1.5f, ShadowKeepSeconds = .75f;
+
+    /// <summary>The count, read every frame; this file is its one place (设置菜单, 12-04 18:1x): ShadowLampsDesktop on desktop,
+    /// ShadowLampsHandheld on iPhone and iPad, the same at every SHADOWS level and in Low Power Mode until D1's wall rows stop the
+    /// leaks. Overrides, when 0 or more: ShadowLampsForTools, then ShadowLampsForQuality (the presets leave it at -1).</summary>
+    public static int ShadowLampsForQuality { get; set; } = -1;
+    public static int ShadowLampsForTools { get; set; } = -1;
+    static int ShadowLamps => ShadowLampsForTools >= 0 ? ShadowLampsForTools : ShadowLampsForQuality >= 0 ? ShadowLampsForQuality
+        : FrontRoomsHandheld.Active ? ShadowLampsHandheld : ShadowLampsDesktop;
+    static bool NearestShadows => Application.platform != RuntimePlatform.WebGLPlayer;
+
+    readonly List<Fixture> shadowPool = new List<Fixture>();
+    readonly List<Fixture> shadowHeld = new List<Fixture>();
+    readonly List<Fixture> shadowLeaving = new List<Fixture>();
+    int shadowTick;
+    float shadowClock;
+    static readonly Comparison<Fixture> ByShadowScore = (a, b) =>
+        a.shadowScore != b.shadowScore ? a.shadowScore.CompareTo(b.shadowScore)
+        : a.cell.x != b.cell.x ? a.cell.x.CompareTo(b.cell.x) : a.cell.y.CompareTo(b.cell.y);
+
+    // Every lamp a tick visits, once: a candidate when it may cast, is not forced, stands within shadowRadius and is lit now or
+    // was lit less than ShadowKeepSeconds ago.
+    void ShadowSeen(Fixture f, float d, bool on)
+    {
+        f.shadowTick = shadowTick;
+        f.shadowDistance = d;
+        f.shadowJustLit = on && !f.shadowWasOn;
+        f.shadowWasOn = on;
+        if (on) f.shadowLitAt = shadowClock;
+        if (!f.castsShadow || f.forceShadow || d >= shadowRadius || shadowClock - f.shadowLitAt >= ShadowKeepSeconds) return;
+        f.shadowPick = shadowTick;
+        shadowPool.Add(f);
+    }
+
+    // The pick: rank this tick's candidates, give the best ShadowLamps their shadows, fade the rest and last pick's lamps that are
+    // no candidates now (past shadowRadius while lit); a lamp gone with its chunk, dark too long or forced drops its share at once.
+    void PickShadows(float dt)
+    {
+        var cap = ShadowLamps;
+        shadowLeaving.Clear();
+        foreach (var f in shadowHeld)
+        {
+            if (f.shadowPick == shadowTick) continue;
+            if (f.light == null || f.shadowTick != shadowTick || f.forceShadow || !f.lightOn) { DropShadow(f); continue; }
+            f.shadowWanted = false;
+            shadowLeaving.Add(f);
+        }
+        foreach (var f in shadowPool) f.shadowScore = f.shadowDistance - (f.shadowWanted ? ShadowHoldMetres : 0f);
+        shadowPool.Sort(ByShadowScore);
+        shadowHeld.Clear();
+        var step = dt / ShadowFadeSeconds;
+        var kept = 0;
+        var count = shadowPool.Count + shadowLeaving.Count;
+        for (var k = 0; k < count; k++)
+        {
+            var f = k < shadowPool.Count ? shadowPool[k] : shadowLeaving[k - shadowPool.Count];
+            if (k < shadowPool.Count) f.shadowWanted = k < cap;
+            var target = f.shadowWanted ? 1f : 0f;
+            f.shadowShare = f.shadowJustLit ? target : Mathf.MoveTowards(f.shadowShare, target, step);
+            if (f.shadowShare > 0f && ++kept > cap + ShadowFadeSlack) f.shadowShare = 0f;
+            var cast = f.lightOn && f.shadowShare > 0f;
+            SetShadow(f, cast ? LightShadows.Soft : LightShadows.None, cast ? ShadowStrength * f.shadowShare : ShadowStrength);
+            if (f.shadowShare > 0f || f.shadowWanted) shadowHeld.Add(f);
+        }
+    }
+
+    void DropShadow(Fixture f)
+    {
+        f.shadowShare = 0f;
+        f.shadowWanted = false;
+        if (f.light != null && !f.forceShadow) SetShadow(f, LightShadows.None, ShadowStrength);
+    }
+
+    // What this map last wrote on the Light, so an unchanged shadow costs no native call. A Light at rest keeps ShadowStrength.
+    void SetShadow(Fixture f, LightShadows shadows, float strength)
+    {
+        if (f.shadowMode != shadows) { f.light.shadows = shadows; f.shadowMode = shadows; }
+        if (Mathf.Abs(f.strengthWritten - strength) > 1e-4f) { f.light.shadowStrength = strength; f.strengthWritten = strength; }
+    }
+
+    /// <summary>
+    /// Tools and tests (M2), after a tick: the map lamps casting now (the forced exit lamps apart), their count past the pick
+    /// (ShadowLamps), the farthest casting one and the nearest lit candidate that does not cast (XZ metres; NaN when none).
+    /// A settled pick has nearestBare >= farthestCast - ShadowHoldForTools.
+    /// </summary>
+    public int ShadowStateForTools(out int cap, out float farthestCast, out float nearestBare)
+    {
+        cap = ShadowLamps;
+        farthestCast = float.NaN;
+        nearestBare = float.NaN;
+        var casting = 0;
+        foreach (var chunk in built.Values)
+            foreach (var f in chunk.fixtures)
+            {
+                if (f.forceShadow || !f.lightOn || f.shadowTick != shadowTick) continue;
+                if (f.shadowMode != LightShadows.None)
+                {
+                    casting++;
+                    if (float.IsNaN(farthestCast) || f.shadowDistance > farthestCast) farthestCast = f.shadowDistance;
+                }
+                else if (f.shadowPick == shadowTick && (float.IsNaN(nearestBare) || f.shadowDistance < nearestBare)) nearestBare = f.shadowDistance;
+            }
+        return casting;
+    }
+
+    public static float ShadowHoldForTools => ShadowHoldMetres;
 
     /// <summary>
     /// 技术美术调研 row 12 (Red 2026-11-04): iPhone, iPad and WebGL shade at most 32 additional lights a camera, taken in
@@ -4263,22 +4427,24 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                     continue;
                 }
                 var on = fade > 0f && f.level > .01f;
-                if (f.lightOn != on) { f.light.enabled = on; f.lightOn = on; }
+                if (f.lightOn != on) { f.light.enabled = on; f.lightOn = on; WallRowsLampSwitched(f); }
+                ShadowSeen(f, d, on);
                 if (on)
                 {
                     // Lit: the same per-frame updates as the every-lens path.
                     f.light.intensity = f.baseIntensity * f.level * fade;
-                    var shadows = (f.castsShadow && d < shadowRadius) || f.forceShadow ? LightShadows.Soft : LightShadows.None;
-                    if (f.shadowMode != shadows) { f.light.shadows = shadows; f.shadowMode = shadows; }
+                    if (!NearestShadows) SetShadow(f, (f.castsShadow && d < shadowRadius) || f.forceShadow ? LightShadows.Soft : LightShadows.None, ShadowStrength);
+                    else if (f.forceShadow) SetShadow(f, LightShadows.Soft, ShadowStrength);
                     WriteEmission(f, factor);
                     continue;
                 }
                 // Off: only a real change of glow reaches the renderer, or a lens on screen.
-                if (f.shadowMode != LightShadows.None) { f.light.shadows = LightShadows.None; f.shadowMode = LightShadows.None; }
+                if (f.shadowMode != LightShadows.None) SetShadow(f, LightShadows.None, ShadowStrength);
                 if (seen && (f.panel.isVisible || f.glow != null && f.glow.isVisible) || Mathf.Abs(factor - f.emissionWritten) > FarEmissionStep) WriteEmission(f, factor);
             }
         }
         if (cap > 0) BudgetLights(cap, dt);
+        if (NearestShadows) PickShadows(dt);
     }
 
     // Row 12's choice: rank the lamps within reach, light the best cap of the lit ones, fade the rest.
@@ -4305,9 +4471,10 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             var on = bright && f.budget > 0f && lit < cap + BudgetFadeSlack;
             if (bright && f.budget > 0f && !on) f.budget = 0f;
             if (on) lit++;
-            if (f.lightOn != on) { f.light.enabled = on; f.lightOn = on; }
-            var shadows = on && f.castsShadow && f.budgetDistance < shadowRadius ? LightShadows.Soft : LightShadows.None;
-            if (f.shadowMode != shadows) { f.light.shadows = shadows; f.shadowMode = shadows; }
+            if (f.lightOn != on) { f.light.enabled = on; f.lightOn = on; WallRowsLampSwitched(f); }
+            ShadowSeen(f, f.budgetDistance, on);
+            if (!NearestShadows) SetShadow(f, on && f.castsShadow && f.budgetDistance < shadowRadius ? LightShadows.Soft : LightShadows.None, ShadowStrength);
+            else if ((!on || f.forceShadow) && f.shadowMode != LightShadows.None) SetShadow(f, LightShadows.None, ShadowStrength);
             if (on) f.light.intensity = f.baseIntensity * f.level * f.budgetFade * f.budget;
         }
     }
@@ -4342,7 +4509,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// Tools: every lamp's Light and lens against the lamp formula, read back
     /// from the components (lit within lightRadius with level above 0.01 and
     /// its start and exit groups not held, at baseIntensity × level × fade, soft shadows
-    /// within shadowRadius when it casts; otherwise off). A lit lens carries
+    /// as the pick (M2) or the forced exit rule gives them; otherwise off). A lit lens carries
     /// exactly the current glow and its lamp's override dip (_FR_LampDip, V1); an
     /// unlit one within <see cref="FarEmissionStep"/> of it. Returns the number of
     /// disagreements, with what they were.
@@ -4355,6 +4522,9 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         var read = new MaterialPropertyBlock();
         // On a budget tier (row 12) the light's share is the budget's (BudgetStateForTools checks the choice itself).
         var cap = TickFixturesEveryLens && !TickFixturesNearOnly ? 0 : LightBudget;
+        // M2: a lamp casts when the pick gave it a share (at ShadowStrength x its share) or, on desktop, when it is forced; at most
+        // ShadowLamps + ShadowFadeSlack cast (ShadowStateForTools checks the order). WebGL: the hash within shadowRadius, as before.
+        var casting = 0;
         foreach (var chunk in built.Values)
         foreach (var f in chunk.fixtures)
         {
@@ -4368,10 +4538,17 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             f.panel.GetPropertyBlock(read);
             var glow = read.GetColor(EmissionColorId);
             var expectedGlow = f.emission * factor;
+            var forced = f.forceShadow && cap == 0;
+            var expectedShadows = !NearestShadows
+                ? ((f.castsShadow && d < shadowRadius) || forced ? LightShadows.Soft : LightShadows.None)
+                : (forced || (!f.forceShadow && f.shadowShare > 0f) ? LightShadows.Soft : LightShadows.None);
+            var expectedStrength = NearestShadows && !forced ? ShadowStrength * f.shadowShare : ShadowStrength;
+            if (on && !forced && f.light.shadows != LightShadows.None) casting++;
             string problem = null;
             if (f.light.enabled != on) problem = "enabled " + f.light.enabled + " expected " + on;
             else if (on && Mathf.Abs(f.light.intensity - f.baseIntensity * f.level * fade) > 1e-4f) problem = "intensity " + f.light.intensity + " expected " + f.baseIntensity * f.level * fade;
-            else if (on && f.light.shadows != ((f.castsShadow && d < shadowRadius) || (f.forceShadow && cap == 0) ? LightShadows.Soft : LightShadows.None)) problem = "shadows " + f.light.shadows;
+            else if (on && f.light.shadows != expectedShadows) problem = "shadows " + f.light.shadows + " expected " + expectedShadows;
+            else if (on && f.light.shadows != LightShadows.None && Mathf.Abs(f.light.shadowStrength - expectedStrength) > 1e-4f) problem = "shadow strength " + f.light.shadowStrength + " expected " + expectedStrength;
             else if (!on && f.light.shadows != LightShadows.None) problem = "shadows " + f.light.shadows + " while off";
             else if (on && (glow - expectedGlow).maxColorComponent > 1e-4f) problem = "lit glow " + glow + " expected " + expectedGlow;
             else if (on && Mathf.Abs(read.GetFloat(LampDipId) - f.dip) > 1e-5f) problem = "lens dip " + read.GetFloat(LampDipId) + " expected " + f.dip;
@@ -4380,6 +4557,11 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             if (problem == null) continue;
             mismatches++;
             if (problems != null && problems.Count < 12) problems.Add(f.light.transform.parent.name + " d " + d.ToString("0.0") + " level " + f.level.ToString("0.00") + ": " + problem);
+        }
+        if (NearestShadows && casting > ShadowLamps + ShadowFadeSlack)
+        {
+            mismatches++;
+            if (problems != null && problems.Count < 12) problems.Add(casting + " lamps cast, over " + ShadowLamps + " + " + ShadowFadeSlack);
         }
         return mismatches;
     }

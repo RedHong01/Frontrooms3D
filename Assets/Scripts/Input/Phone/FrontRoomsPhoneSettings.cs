@@ -17,8 +17,10 @@ public enum FrontRoomsPhoneScreenLook { Auto, Light, Dark }
 public static class FrontRoomsPhoneSettings
 {
     /// <summary>PHONE TEXT SIZE, 100..200 %: scales the screen's dot; the layout is the same 144 x 192 dots at every step.
-    /// 100 % is the XAG 101 body height on a desktop's view; on an iPhone or iPad the dot stops where the glass fills the
-    /// height it may take (spec section 3.2), so the steps past that draw the same (FrontRoomsPhoneView's steps query).</summary>
+    /// 100 % is the XAG 101 body height on a desktop's view; the dot stops where the glass fills the height it may take
+    /// (spec section 3.2: every iPhone held sideways is there at 100 %), and a step above 100 % that asks for over 2 % more
+    /// draws double type at that dot (spec section 3.4; D21, option C), so the steps from there draw the same
+    /// (FrontRoomsPhoneView.TextSteps and DoubleTypeStep).</summary>
     public static int TextPercent { get; private set; } = 100;
     /// <summary>PHONE SIZE, 80..130 %: retired with the fixed grid (spec section 3.3: it merges into PHONE TEXT SIZE). The
     /// value is kept so a stored one does no harm; nothing reads it.</summary>

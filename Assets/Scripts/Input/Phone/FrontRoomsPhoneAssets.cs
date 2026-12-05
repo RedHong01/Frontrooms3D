@@ -15,7 +15,8 @@ using UnityEngine;
 /// </summary>
 internal static class FrontRoomsPhoneAssets
 {
-    const string VisitorPath = "Phone/VisitorFace", IconsPath = "Phone/PhoneIcons", FacesFolder = "Phone/Faces/";
+    const string VisitorPath = "Phone/VisitorFace", IconsPath = "Phone/PhoneIcons", FacesFolder = "Phone/Faces/",
+        HyphensPath = "Phone/PhoneHyphens";
 
     /// <summary>VISITOR's 6 x 12 cell (lcd_face.py ADV and LINE; VisitorFace.json advance and line) and what of it draws:
     /// rows 0-10 (11 is the line gap) and columns 0-5 (column 5 is inked only by the em dash, so dashes join; lcd_render
@@ -85,6 +86,23 @@ internal static class FrontRoomsPhoneAssets
     internal static bool VisitorReady()
     {
         return LoadVisitor();
+    }
+
+    /// <summary>The phone-only soft hyphens (PHONE_SCREEN_SPEC 3.4 "Long words"; Resources/Phone/PhoneHyphens.txt, 叙事设计's
+    /// list from 97 section 3.5): the file's text for FrontRoomsPhoneCanvas.LoadHyphens, which asks once, at the first
+    /// wrap. Null, with one warning, when the file is missing: no word is marked then, and a long word breaks before its
+    /// line's last column as before. The asset is unloaded at once.</summary>
+    internal static string HyphensText()
+    {
+        var asset = Resources.Load<TextAsset>(HyphensPath);
+        if (asset == null)
+        {
+            Warn(HyphensPath, ".txt is missing: no long word takes a soft hyphen.");
+            return null;
+        }
+        var text = asset.text;
+        Resources.UnloadAsset(asset);
+        return text;
     }
 
     /// <summary>The VISITOR slot that draws c: its own; U+00A0's is the space's (decision 14: no face has U+00A0, D38); a
@@ -381,6 +399,7 @@ internal static class FrontRoomsPhoneAssets
         DropCjk();
         iconsTried = false;
         icons.Clear();
+        FrontRoomsPhoneCanvas.ForgetHyphens();
         warned.Clear();
 #if UNITY_EDITOR
         logged.Clear();

@@ -125,7 +125,6 @@ KEYS TAKEN	CHAVES PEGAS
 Keep the stick inside its ring: you walk slowly, and slow steps are not heard.	Mantenha o analógico dentro do anel: você anda devagar, e passos lentos não são ouvidos.
 LANGUAGE	IDIOMA
 LAYOUT	LAYOUT
-LEFT-HANDED	MODO CANHOTO
 LEGEND	LEGENDA	TEXT panel, region head
 LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT	LEGENDA: VOCÊ ESTÁ AQUI · ESCADA (SAÍDA), UM ANDAR ABAIXO · POSTO DE SEGURANÇA (CHAVE) · SETAS NA PAREDE, APONTAM A SAÍDA	TEXT panel
 LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT	LEGENDA: VOCÊ ESTÁ AQUI · ESCADA (SAÍDA), UM ANDAR ABAIXO · SETAS NA PAREDE, APONTAM A SAÍDA	TEXT panel
@@ -229,7 +228,6 @@ Sets every detail below at once. ULTRA is the game's full look; lower presets ke
 Shows what hunts you, its state, its distance and its tier, on the HUD. The tier rises as you explore. An assist; off by default.	Mostra no HUD o que caça você: estado, distância e nível. O nível sobe conforme você explora. É uma assistência; desligada por padrão.
 Smooths jagged edges. HIGH samples each pixel four times, LOW twice.	Suaviza bordas serrilhadas. ALTO usa quatro amostras por pixel; BAIXO, duas.
 Soft shading where walls, floors and furniture meet. LOW draws it at half resolution.	Sombreamento suave onde paredes, pisos e móveis se encontram. BAIXO desenha em meia resolução.
-Swaps the stick and the look side.	Troca o analógico e o lado de olhar.
 TAKE	PEGAR
 TAKE KEY	PEGAR CHAVE
 TALL	ALTO
@@ -512,8 +510,6 @@ ONE SPOT	FIXO	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 PUSH OUT	EMPURRAR	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 OVER STICK	POR CIMA	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 WORDS ON THE STICK	TEXTO NO STICK	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-STICK LEFT	STICK À ESQ.	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-STICK RIGHT	STICK À DIR.	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 SOUNDS THAT HUNT YOU	SONS QUE CAÇAM VOCÊ	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 STATE · DISTANCE · TIER	ESTADO · DISTÂNCIA · NÍVEL	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 How the smaller picture is scaled up to the screen. SHARP restores edges from the last few frames (STP); SOFT is a plain, smooth scale.	Como a imagem menor é ampliada para a tela. NÍTIDO recupera bordas a partir dos últimos quadros (STP); SUAVE é uma escala simples.	settings, UPSCALING when SHARP is STP (tech_art 20_ranked_changes §3.13, 2026-11-04; shown once FrontRooms/Surface writes motion vectors); AI draft, 叙事设计 to sign
@@ -601,3 +597,14 @@ PHONE MAP ARROW	SETA NO MAPA	phone settings (research/interaction/settings/IA.md
 Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	Adiciona no mapa do telefone uma seta na sua sala, mostrando para onde você olha. Uma assistência; desligada por padrão.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 YOUR FACING	PARA ONDE OLHA	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 Lamp strobes become soft dips, dead tubes stop blinking and the phone's low warning dims smoothly. It reduces flashing; some bright changes remain.	Os estrobos das lâmpadas viram quedas suaves, tubos queimados param de piscar e o aviso de bateria do telefone escurece suavemente. Reduz os flashes; algumas mudanças fortes de brilho continuam.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+SCREENS	TELAS	phone key hints (N30): beside the raised phone, the keys that switch its screens; AI draft 2026-12-04, 叙事设计 to sign
+LEVEL	NÍVEL	phone key hints (N30): the keys that step the map's level; the glass's word in LEVEL {0}; AI draft 2026-12-04, 叙事设计 to sign
+STAMP	CARIMBO	phone key hints (N30): the key that picks a map stamp; AI draft 2026-12-04, 叙事设计 to sign
+PLACE	COLOCAR	phone key hints (N30): the key that puts the picked stamp on the player's room; AI draft 2026-12-04, 叙事设计 to sign
+PAGE	PÁGINA	phone key hints (N30): the keys that page the reader's text; AI draft 2026-12-04, 叙事设计 to sign
+SCROLL  ·  ZOOM	RODA  ·  ZOOM	phone key hints (N30): the mouse wheel zooms the map; head from SCROLL  ·  CLOSER, tail from ZOOM; keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
+SCROLL  ·  CHOOSE	RODA  ·  ESCOLHER	phone key hints (N30): the mouse wheel moves the Notes or Documents selection; head from SCROLL  ·  CLOSER, tail from {0}  CHOOSE; keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
+HOLD RIGHT CLICK  ·  POINTER	SEGURAR CLIQUE DIREITO  ·  PONTEIRO	phone key hints (N30): holding the right button shows the phone's pointer; HOLD {0} with RIGHT CLICK (drafted: the tables have no RIGHT CLICK row); keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
+PHONE HINTS	DICAS DO TELEFONE	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Words beside the raised phone that name its keys, when you play with a keyboard or a pad. ON shows them again.	Palavras ao lado do telefone erguido que dão nome às suas teclas e botões quando você joga com teclado ou controle. LIG. as mostra de novo.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+KEYS BESIDE THE PHONE	TECLAS JUNTO AO TELEFONE	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计

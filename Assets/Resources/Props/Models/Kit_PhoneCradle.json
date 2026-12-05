@@ -75,6 +75,8 @@
   600,
   150
  ],
+ "standIn": true,
+ "printArt": "STAND-IN plate print (HALVERSON VISITOR, TeX Gyre Heros Bold) until \u5e73\u9762\u89c6\u89c9 delivers: structures_assets/kits/player_phone/research/closeup/closeup_brief.md",
  "boundsMin": [
   -0.04800000041723251,
   0.0,
@@ -85,15 +87,16 @@
   0.080739326775074,
   0.054999999701976776
  ],
- "triangles": 1876,
+ "triangles": 1878,
  "slots": [
   "Prop_PlasticBlack",
   "Prop_PlasticGrey",
+  "Print_PhoneCradlePlate",
   "Prop_Chrome",
   "Prop_SlideLensRed",
   "Prop_SlideLensGreen"
  ],
- "trianglesLod1": 852,
+ "trianglesLod1": 854,
  "trianglesLod2": 128,
  "frontAxis": "+Z",
  "footprintCentre": [

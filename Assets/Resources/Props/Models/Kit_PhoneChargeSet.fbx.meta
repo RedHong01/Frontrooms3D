@@ -7,6 +7,26 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Print_PhoneCard
+    second: {fileID: 2100000, guid: ba85b591038f4a83ab5a6d8242b54ebe, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Print_PhoneCardBack
+    second: {fileID: 2100000, guid: f07c04023c2e4f619b9ee4a8b721ccfa, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Print_PhoneCradlePlate
+    second: {fileID: 2100000, guid: 6b9d222a71fc45ba80a33f7a2f2b54b6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Print_PhoneXfLabel
+    second: {fileID: 2100000, guid: 877ae10bacef4f45be55c8d9204aac87, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_Brass
     second: {fileID: 2100000, guid: 1764413bc8c5242e387dc40348603646, type: 2}
   - first:
@@ -24,11 +44,6 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Prop_PlasticGrey
     second: {fileID: 2100000, guid: 501b0be8d0ab54186ab860087c8f2cb2, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Prop_PlasticPutty
-    second: {fileID: 2100000, guid: 5cee8cfbaf3374c308ea0176ff7bad8b, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

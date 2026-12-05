@@ -444,6 +444,38 @@ public sealed class FrontRoomsTouchPlaytestDriver : MonoBehaviour
         yield return Tap(new Vector2(L.Frame.x * .5f, L.Frame.y * .5f), 7);
         yield return Frames(.4f);
         Check("settings: another tap brings the sheet back", !controls.SettingsPeek && controls.CurrentMenuState == FrontRoomsTouchControls.MenuState.Settings, "peek " + controls.SettingsPeek);
+        // The touch preview of the phone rows (交互设计, runs/touchpreview/final): COMFORT's PHONE SCREEN shows the phone where the
+        // game raises it, from the column's picture on a tablet or the open row's second line on a phone; with D-TP1's ROW CARD on
+        // (a narrow sheet) a cell sets the row in place (09f); a tap off the card brings the sheet back.
+        yield return Tap(controls.SettingsTabRects[1].center, 7);
+        yield return Frames(.3f);
+        var screenRow = FindRow("PHONE SCREEN");
+        if (screenRow.HasValue) yield return Tap(new Vector2(screenRow.Value.Rect.xMin + 20f, RowInView(screenRow.Value).y), 7);
+        yield return Frames(.5f);
+        var screenOpen = FindRow("PHONE SCREEN");
+        var phoneAt = controls.Layout.SettingsPictures ? controls.SettingsPreviewRect.center
+            : screenOpen.HasValue ? new Vector2(screenOpen.Value.Rect.xMin + 20f, screenOpen.Value.Rect.yMax + controls.SettingsScroll - screenOpen.Value.Rest - 14f) : Vector2.zero;
+        Check("settings: a phone row has its picture (the column on a tablet, TAP HERE on a phone)", phoneAt != Vector2.zero, controls.Layout.SettingsPictures ? "column" : "line");
+        if (phoneAt != Vector2.zero) yield return Tap(phoneAt, 7);
+        yield return Frames(.5f);
+        Check("settings: the phone row's peek holds its Map", controls.SettingsPeek && controls.PeekPhonePage == FrontRoomsPhonePage.Map,
+            "peek " + controls.SettingsPeek + " page " + controls.PeekPhonePage);
+        yield return Capture("09e_settings_phone_preview");
+        if (controls.PeekCellCount >= 3)
+        {
+            var lookBefore = FrontRoomsSettings.PhoneScreen;
+            yield return Tap(controls.PeekCellRects[2].center, 7);
+            yield return Frames(.3f);
+            Check("settings: the ROW CARD sets DARK in place", controls.SettingsPeek && FrontRoomsSettings.PhoneScreen == FrontRoomsPhoneScreenLook.Dark,
+                FrontRoomsSettings.PhoneScreen.ToString());
+            yield return Capture("09f_settings_phone_preview_dark");
+            yield return Tap(controls.PeekCellRects[(int)lookBefore].center, 7);
+            yield return Frames(.3f);
+        }
+        yield return Tap(new Vector2(L.Frame.x * .5f, L.Frame.y * .5f), 7);
+        yield return Frames(.4f);
+        Check("settings: a tap off the card brings the sheet back", !controls.SettingsPeek && controls.CurrentMenuState == FrontRoomsTouchControls.MenuState.Settings,
+            "peek " + controls.SettingsPeek);
         // ASSIST: CAPTIONS is a switch; a tap on the row flips it.
         yield return Tap(controls.SettingsTabRects[3].center, 7);
         yield return Frames(.3f);

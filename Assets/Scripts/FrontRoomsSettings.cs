@@ -16,7 +16,6 @@ public static class FrontRoomsSettings
     const string RelayReadoutKey = "FrontRooms.Assist.RelayReadout";
     const string TouchScaleKey = "FrontRooms.Touch.Scale";
     const string TouchOpacityKey = "FrontRooms.Touch.Opacity";
-    const string TouchLeftHandedKey = "FrontRooms.Touch.LeftHanded";
     const string TouchLookSpeedKey = "FrontRooms.Touch.LookSpeed";
     const string TouchInvertLookKey = "FrontRooms.Touch.InvertLook";
     const string TouchFloatingStickKey = "FrontRooms.Touch.FloatingStick";
@@ -45,7 +44,10 @@ public static class FrontRoomsSettings
     /// <summary>Mobile touch preferences, kept here so scene reloads preserve the player's layout.</summary>
     public static int TouchControlsScalePercent { get; private set; } = 100;
     public static int TouchOpacityPercent { get; private set; } = 34;
-    public static bool TouchLeftHanded { get; private set; }
+    /// <summary>Always false: LEFT-HANDED is gone (Red, 2026-12-04 20:45: the stick is always on the left, the raised phone
+    /// always at the right). The stored value is no longer read. This and SetTouchLeftHanded stay, inert, only while
+    /// 交互设计's touch files still read them; whoever lands last deletes both.</summary>
+    public static bool TouchLeftHanded => false;
     public static int TouchLookSpeedPercent { get; private set; } = 100;
     public static bool TouchInvertLook { get; private set; }
     public static bool TouchFloatingStick { get; private set; } = true;
@@ -88,7 +90,6 @@ public static class FrontRoomsSettings
         RelayReadout = PlayerPrefs.GetInt(RelayReadoutKey, 0) != 0;
         TouchControlsScalePercent = SnapTouchScale(PlayerPrefs.GetInt(TouchScaleKey, 100));
         TouchOpacityPercent = SnapTouchOpacity(PlayerPrefs.GetInt(TouchOpacityKey, 34));
-        TouchLeftHanded = PlayerPrefs.GetInt(TouchLeftHandedKey, 0) != 0;
         TouchLookSpeedPercent = SnapTouchLookSpeed(PlayerPrefs.GetInt(TouchLookSpeedKey, 100));
         TouchInvertLook = PlayerPrefs.GetInt(TouchInvertLookKey, 0) != 0;
         TouchFloatingStick = PlayerPrefs.GetInt(TouchFloatingStickKey, 1) != 0;
@@ -147,7 +148,7 @@ public static class FrontRoomsSettings
         Save(TouchOpacityKey, TouchOpacityPercent);
     }
 
-    public static void SetTouchLeftHanded(bool on) { TouchLeftHanded = on; Save(TouchLeftHandedKey, on ? 1 : 0); }
+    public static void SetTouchLeftHanded(bool on) { }
 
     public static void StepTouchLookSpeed(int direction)
     {

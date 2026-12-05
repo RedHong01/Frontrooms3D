@@ -78,6 +78,12 @@ public class InspectDef
     /// door-vision package).
     /// </summary>
     public bool noThreatGate;
+    /// <summary>
+    /// 20_design D11 (the charging set's hand-off close-up, research/closeup/closeup_brief.md section 6): true = the object kind's
+    /// look does not turn the object and no TURN hint shows, so a handed card is read square on (FrontRoomsPhoneSetShot sets it).
+    /// False (every sidecar, the default: JsonUtility leaves it false) = as before.
+    /// </summary>
+    public bool noTurn;
 
     /// <summary>The <see cref="pause"/> overrides.</summary>
     public const string PauseAlways = "pause", PauseNever = "live";

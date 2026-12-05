@@ -40,7 +40,8 @@ public sealed class FrontRoomsPromptBar
         Menu,      // ESC · MENU (OPTIONS; +)
         Restart,   // the END RUN key as bound · no chip on a pad
         Bound,     // a gameplay action's control as bound: Prompt.KeyBind on the keys, Prompt.PadBind on a pad (FrontRoomsInput)
-        Text       // no glyph: the verb alone ("PRESS A BUTTON")
+        Text,      // no glyph: the verb alone ("PRESS A BUTTON")
+        Paths      // the phone's key hints (N30): a glyph a control path, Prompt.KeyPaths on the keys, Prompt.PadPaths on a pad
     }
 
     /// <summary>A chip: its role, its words as a table key with the glyph's place as {0} ("{0}  OPEN"; a Text chip's plain
@@ -51,6 +52,7 @@ public sealed class FrontRoomsPromptBar
         public string Verb;
         public bool Live;
         public FrontRoomsInput.Bind KeyBind, PadBind; // Role.Bound only
+        public string[] KeyPaths, PadPaths;           // Role.Paths only: compared by reference, so the owner keeps its arrays
 
         public Prompt(Role role, string verb, bool live = true)
         {
@@ -58,6 +60,7 @@ public sealed class FrontRoomsPromptBar
             Verb = verb;
             Live = live;
             KeyBind = PadBind = default(FrontRoomsInput.Bind);
+            KeyPaths = PadPaths = null;
         }
 
         /// <summary>A gameplay action's chip: its control as the player bound it on the keys (<paramref name="key"/>) or on a pad
@@ -65,7 +68,13 @@ public sealed class FrontRoomsPromptBar
         public static Prompt Bound(FrontRoomsInput.Bind key, FrontRoomsInput.Bind pad, string verb, bool live = true) =>
             new Prompt(Role.Bound, verb, live) { KeyBind = key, PadBind = pad };
 
-        public bool Same(Prompt o) => Role == o.Role && Verb == o.Verb && Live == o.Live && KeyBind == o.KeyBind && PadBind == o.PadBind;
+        /// <summary>The phone's key hints (N30): a glyph for each control path the phone's action is on now, the keys'
+        /// (<paramref name="keys"/>) or a pad's (<paramref name="pads"/>); a new array redraws, the same one costs nothing.</summary>
+        public static Prompt Paths(string[] keys, string[] pads, string verb, bool live = true) =>
+            new Prompt(Role.Paths, verb, live) { KeyPaths = keys, PadPaths = pads };
+
+        public bool Same(Prompt o) => Role == o.Role && Verb == o.Verb && Live == o.Live && KeyBind == o.KeyBind && PadBind == o.PadBind
+            && KeyPaths == o.KeyPaths && PadPaths == o.PadPaths;
     }
 
     // ---------------------------------------------------------------- the geometry (desktop px at scale 1; the mock's)
@@ -99,6 +108,7 @@ public sealed class FrontRoomsPromptBar
         public PadButton? Button;
         public string Path;           // the END RUN key as bound
         public ButtonControl Control; // Path's control, found once (again if its device went)
+        public int Arms;              // Role.Paths' d-pad: the arms that press it (up 1, down 2, left 4, right 8), never the stick
     }
 
     // One glyph on screen.
@@ -112,6 +122,7 @@ public sealed class FrontRoomsPromptBar
         public Image Ring;
         public GlyphSpec Spec;
         public float W, X;
+        public float BoxW, BoxH;      // the rect drawn: W x the band, or a PixelDensity bar's whole px (Dress)
         public float PressedAt = float.NegativeInfinity;
         public bool WasDown;
     }
@@ -203,6 +214,18 @@ public sealed class FrontRoomsPromptBar
     }
 
     bool keyline;
+
+    /// <summary>The canvas's px per unit, set by the phone's key hints (N30) only, until 平面视觉 and 设置菜单 agree: where the
+    /// chips come out under 1 px a unit (720p, 768p, 4:3) their masks are drawn at one texel a screen px with a one-px edge, so
+    /// the 1 unit keyline is an even ring instead of 0 to 1 px round one keycap (design C, proof 10); at any density each glyph
+    /// is drawn on whole px (its x, its box and a press's drop; the layout's widths are kept). 0, the default: off.</summary>
+    public float PixelDensity
+    {
+        get => pixelDensity;
+        set { if (!Mathf.Approximately(value, pixelDensity)) { pixelDensity = value; dirty = true; } }
+    }
+
+    float pixelDensity;
     float EdgeA => Solid ? .85f : EdgeAlpha;
     float LegendA => Solid ? 1f : LegendAlpha;
     float VerbA => Hud || Solid ? 1f : VerbAlpha;
@@ -239,7 +262,9 @@ public sealed class FrontRoomsPromptBar
         if (same) return;
         // Only a chip's Live changed: its alphas follow in Tick, the layout stands.
         var layoutSame = list.Count == prompts.Count;
-        for (var i = 0; layoutSame && i < list.Count; i++) layoutSame = list[i].Role == prompts[i].Role && list[i].Verb == prompts[i].Verb;
+        for (var i = 0; layoutSame && i < list.Count; i++)
+            layoutSame = list[i].Role == prompts[i].Role && list[i].Verb == prompts[i].Verb
+                && list[i].KeyPaths == prompts[i].KeyPaths && list[i].PadPaths == prompts[i].PadPaths;
         var bindsSame = layoutSame;
         for (var i = 0; bindsSame && i < list.Count; i++) bindsSame = list[i].KeyBind == prompts[i].KeyBind && list[i].PadBind == prompts[i].PadBind;
         prompts.Clear();
@@ -403,7 +428,8 @@ public sealed class FrontRoomsPromptBar
             {
                 if (i > 0) cx += GlyphGap * scale;
                 var g = c.Glyphs[i];
-                g.X = cx;
+                // PixelDensity: each glyph on a whole px (FINAL_DESIGN 2.2); the pen stays unrounded, so Width does not move.
+                g.X = pixelDensity > 0f ? Mathf.Round(cx * pixelDensity) / pixelDensity : cx;
                 cx += g.W;
             }
             if (c.After != null) { if (c.Glyphs.Count > 0) cx += VerbGap * scale; PlaceText(c.After, cx); }
@@ -446,7 +472,7 @@ public sealed class FrontRoomsPromptBar
         rt.anchorMin = rt.anchorMax = new Vector2(0f, .5f);
         rt.pivot = new Vector2(0f, .5f);
         rt.anchoredPosition = new Vector2(x, 0f);
-        rt.sizeDelta = new Vector2(g.W, Band * scale);
+        rt.sizeDelta = new Vector2(g.BoxW, g.BoxH);
     }
 
     Text TakeText(string value)
@@ -538,6 +564,11 @@ public sealed class FrontRoomsPromptBar
     void Dress(GlyphView g)
     {
         var s = g.Spec;
+        // PixelDensity (the phone's key hints): under 1 px a unit, the masks at one texel a screen px, kept apart by name.
+        var density = pixelDensity * scale;
+        var fine = density > 0f && density < 1f;
+        maskTpu = fine ? Mathf.Max(1f / 64f, Mathf.Round(density * 64f) / 64f) : Super;
+        maskTag = fine ? " @" + Mathf.RoundToInt(maskTpu * 64f) : string.Empty;
         // The solid chip's legend is Plex Mono Bold, at the same 13 px (平面视觉 2026-11-04: Regular's 1 px stroke reads grey
         // in the paper beside the Bayon verb). Set here, before a keycap's width is read: a pooled glyph follows Hud.
         g.Legend.font = Hud ? BoldMono(mono) : mono;
@@ -557,11 +588,24 @@ public sealed class FrontRoomsPromptBar
             default: w = Band; h = Band; break;
         }
         g.W = w * scale;
-        // The shape's masks fill a box of w x h centred in the band (a pill is thinner than the band).
-        var key = s.Shape + " " + w + "x" + h;
-        g.Fill.texture = ShapeMask(key, s.Shape, w, h, false);
-        g.Edge.texture = ShapeMask(key, s.Shape, w, h, true);
-        var inset = (Band - h) * .5f * scale;
+        // PixelDensity: the box drawn, masks and rect, a whole number of px (a pill's top and bottom whole px in the band), so
+        // pixel snapping moves the fill and its rings alike; the layout keeps w, so Width does not move.
+        var bw = w;
+        var bh = h;
+        var bb = Band;
+        if (pixelDensity > 0f)
+        {
+            bw = Mathf.Max(1f, Mathf.Round(w * density)) / density;
+            bb = Mathf.Max(1f, Mathf.Round(Band * density)) / density;
+            bh = bb - 2f * Mathf.Round((bb - h) * .5f * density) / density;
+        }
+        g.BoxW = bw * scale;
+        g.BoxH = bb * scale;
+        // The shape's masks fill a box of bw x bh centred in the band (a pill is thinner than the band).
+        var key = s.Shape + " " + bw + "x" + bh;
+        g.Fill.texture = ShapeMask(key, s.Shape, bw, bh, false);
+        g.Edge.texture = ShapeMask(key, s.Shape, bw, bh, true);
+        var inset = (bb - bh) * .5f * scale;
         g.Fill.rectTransform.offsetMin = g.Edge.rectTransform.offsetMin = new Vector2(0f, inset);
         g.Fill.rectTransform.offsetMax = g.Edge.rectTransform.offsetMax = new Vector2(0f, -inset);
         // Marks: ✕ ○ □ △ on a disc (the solid chip's at a 2 px stroke, beside its bold legend), the d-pad's arms in use (the
@@ -591,12 +635,16 @@ public sealed class FrontRoomsPromptBar
         if (g.Keyline != null) g.Keyline.enabled = g.KeylinePressed.enabled = line;
         if (line)
         {
-            g.Keyline.texture = KeylineMask(key, s.Shape, w, h, FrontRoomsHudStyle.KeylineDistance);
-            var k = FrontRoomsHudStyle.KeylineDistance * scale;
+            // PixelDensity: each ring's quad a whole number of px outside the fill's, so pixel snapping rounds the two alike
+            // at every density; the ring stays its 1 or PressKeyline units, drawn inside that margin.
+            var km = pixelDensity > 0f ? Mathf.Ceil(FrontRoomsHudStyle.KeylineDistance * density) / density : FrontRoomsHudStyle.KeylineDistance;
+            g.Keyline.texture = KeylineMask(key, s.Shape, bw, bh, FrontRoomsHudStyle.KeylineDistance, km);
+            var k = km * scale;
             g.Keyline.rectTransform.offsetMin = new Vector2(-k, inset - k);
             g.Keyline.rectTransform.offsetMax = new Vector2(k, k - inset);
-            g.KeylinePressed.texture = KeylineMask(key, s.Shape, w, h, PressKeyline);
-            var kp = PressKeyline * scale;
+            var kpm = pixelDensity > 0f ? Mathf.Ceil(PressKeyline * density) / density : PressKeyline;
+            g.KeylinePressed.texture = KeylineMask(key, s.Shape, bw, bh, PressKeyline, kpm);
+            var kp = kpm * scale;
             g.KeylinePressed.rectTransform.offsetMin = new Vector2(-kp, inset - kp);
             g.KeylinePressed.rectTransform.offsetMax = new Vector2(kp, kp - inset);
         }
@@ -609,11 +657,16 @@ public sealed class FrontRoomsPromptBar
             g.Mark.rectTransform.offsetMin = new Vector2(0f, inset);
             g.Mark.rectTransform.offsetMax = new Vector2(0f, -inset);
         }
+        maskTpu = Super;
+        maskTag = string.Empty;
     }
 
     void PaintGlyph(GlyphView g, bool pressed, float dim, bool reduced)
     {
         var drop = pressed && !reduced ? -1f * scale : 0f;
+        // PixelDensity (the phone's key hints): the drop a whole number of px, at least 1, as the box (Dress); a fractional
+        // drop let pixel snapping part the pressed fill from its ring by up to 1 px.
+        if (pressed && !reduced && pixelDensity > 0f) drop = -Mathf.Max(1f, Mathf.Round(scale * pixelDensity)) / pixelDensity;
         var p = g.Rect.anchoredPosition;
         if (!Mathf.Approximately(p.y, drop)) g.Rect.anchoredPosition = new Vector2(p.x, drop);
         if (g.Ring != null) g.Ring.color = Alpha(paper, dim);
@@ -672,6 +725,7 @@ public sealed class FrontRoomsPromptBar
         var role = p.Role;
         var list = new List<GlyphSpec>(4);
         if (role == Role.Bound) { list.Add(BoundSpec(FrontRoomsInput.PathOf(pad ? p.PadBind : p.KeyBind))); return list; }
+        if (role == Role.Paths) { PathSpecs(pad ? p.PadPaths : p.KeyPaths, list); return list; }
         if (!pad)
         {
             switch (role)
@@ -753,6 +807,65 @@ public sealed class FrontRoomsPromptBar
         }
     }
 
+    // The phone's key hints (Role.Paths, N30): a glyph a path, as a bound control's (BoundSpec); a path given twice drawn once;
+    // the brackets by the character the keyboard prints there and PageUp and PageDown by short legends, so each fits a keycap;
+    // d-pad arms in a row as one plus with those arms marked, pressed by those arms only (the phone's d-pad keys are the arms,
+    // never the stick: FrontRoomsPhoneView.PadStep).
+    static void PathSpecs(string[] paths, List<GlyphSpec> list)
+    {
+        if (paths == null) return;
+        for (var i = 0; i < paths.Length; i++)
+        {
+            var path = paths[i];
+            if (string.IsNullOrEmpty(path)) continue;
+            var n = FrontRoomsInput.Normalise(path);
+            var seen = false;
+            for (var j = 0; j < i && !seen; j++) seen = !string.IsNullOrEmpty(paths[j]) && FrontRoomsInput.Normalise(paths[j]) == n;
+            if (seen) continue;
+            var arm = DpadArm(n);
+            if (arm != 0)
+            {
+                var last = list.Count > 0 ? list[list.Count - 1] : null;
+                if (last != null && last.Arms != 0) { last.Arms |= arm; last.Mark |= ArmAxis(arm); continue; }
+                list.Add(new GlyphSpec { Shape = Shape.Dpad, Mark = ArmAxis(arm), Arms = arm });
+                continue;
+            }
+            var spec = BoundSpec(path);
+            var legend = PathLegend(path, n);
+            if (legend != null && spec.Shape == Shape.Keycap && spec.Mark < 0) spec.Legend = legend;
+            list.Add(spec);
+        }
+    }
+
+    // A d-pad arm's bit (up 1, down 2, left 4, right 8), or 0.
+    static int DpadArm(string n)
+    {
+        switch (n)
+        {
+            case "<gamepad>/dpad/up": return 1;
+            case "<gamepad>/dpad/down": return 2;
+            case "<gamepad>/dpad/left": return 4;
+            case "<gamepad>/dpad/right": return 8;
+            default: return 0;
+        }
+    }
+
+    // The bar's d-pad mark for an arm: 1 the vertical arms, 2 the horizontal.
+    static int ArmAxis(int arm) => arm <= 2 ? 1 : 2;
+
+    // Short legends for keys KeyName spells out: the brackets as the keyboard in use prints them (a US board "[", a German one
+    // "Ü", as KeyName does for letters), PageUp and PageDown as PG UP and PG DN.
+    static string PathLegend(string path, string n)
+    {
+        if (n == "<keyboard>/pageup") return "PG UP";
+        if (n == "<keyboard>/pagedown") return "PG DN";
+        if (n != "<keyboard>/leftbracket" && n != "<keyboard>/rightbracket") return null;
+        var key = InputSystem.FindControl(path) as KeyControl;
+        var shown = key != null ? key.displayName : null;
+        if (!string.IsNullOrEmpty(shown) && shown.Length == 1 && !char.IsWhiteSpace(shown[0])) return shown.ToUpperInvariant();
+        return n == "<keyboard>/leftbracket" ? "[" : "]";
+    }
+
     // A face button: its letter, or on a PlayStation pad its shape drawn (✕ south, ○ east, □ west, △ north).
     static GlyphSpec Face(PadButton button)
     {
@@ -784,6 +897,10 @@ public sealed class FrontRoomsPromptBar
         if (pad == null) return false;
         if (s.Shape == Shape.Dpad)
         {
+            // The phone's key hints (Role.Paths): the arms named, never the stick.
+            if (s.Arms != 0)
+                return ((s.Arms & 1) != 0 && pad.dpad.up.isPressed) || ((s.Arms & 2) != 0 && pad.dpad.down.isPressed)
+                    || ((s.Arms & 4) != 0 && pad.dpad.left.isPressed) || ((s.Arms & 8) != 0 && pad.dpad.right.isPressed);
             // The d-pad, or the left stick past half a tilt along the arms in use (the menus take both).
             var stick = pad.leftStick.ReadValue();
             var vertical = (s.Mark & 1) != 0 && (pad.dpad.up.isPressed || pad.dpad.down.isPressed || Mathf.Abs(stick.y) > .5f);
@@ -798,18 +915,23 @@ public sealed class FrontRoomsPromptBar
     // ---------------------------------------------------------------- masks (made once per run of the game, as the key map's)
 
     const int Super = 4;
+    // The texels a unit of the masks being drawn (Super; a PixelDensity bar under 1 px a unit, its own px a unit) and the name
+    // suffix that keeps such masks apart: Dress sets them round its masks and puts Super back after.
+    static float maskTpu = Super;
+    static string maskTag = string.Empty;
     static readonly Dictionary<string, Texture2D> masks = new Dictionary<string, Texture2D>();
 
-    // A shape's fill, or its 1 px inside keyline, w x h in px at scale 1, drawn at 4x and anti-aliased from the signed distance.
+    // A shape's fill, or its 1 px inside keyline, w x h in px at scale 1, drawn at 4x (maskTpu) and anti-aliased from the
+    // signed distance.
     static Texture2D ShapeMask(string key, Shape shape, float w, float h, bool edge)
     {
-        var name = key + (edge ? " edge" : " fill");
+        var name = key + (edge ? " edge" : " fill") + maskTag;
         if (masks.TryGetValue(name, out var cached) && cached != null) return cached;
         var tex = Draw(name, w, h, p =>
         {
             var d = ShapeDistance(shape, p, w, h);
-            var a = Mathf.Clamp01(.5f - d * Super);
-            if (edge) a -= Mathf.Clamp01(.5f - (d + 1f) * Super);
+            var a = Mathf.Clamp01(.5f - d * maskTpu);
+            if (edge) a -= Mathf.Clamp01(.5f - (d + 1f) * maskTpu);
             return a;
         });
         masks[name] = tex;
@@ -817,15 +939,15 @@ public sealed class FrontRoomsPromptBar
     }
 
     // The solid chip's keyline (Hud): a ring k px wide OUTSIDE the shape (the HUD's KeylineDistance; PressKeyline while
-    // pressed), in a box that much larger on each side, so none of it lies under the fill.
-    static Texture2D KeylineMask(string key, Shape shape, float w, float h, float k)
+    // pressed), in a box margin larger on each side (k; a PixelDensity bar's whole px), so none of it lies under the fill.
+    static Texture2D KeylineMask(string key, Shape shape, float w, float h, float k, float margin)
     {
-        var name = key + " keyline " + k;
+        var name = key + " keyline " + k + (margin != k ? " in " + margin : string.Empty) + maskTag;
         if (masks.TryGetValue(name, out var cached) && cached != null) return cached;
-        var tex = Draw(name, w + 2f * k, h + 2f * k, p =>
+        var tex = Draw(name, w + 2f * margin, h + 2f * margin, p =>
         {
-            var d = ShapeDistance(shape, p - new Vector2(k, k), w, h);
-            return Mathf.Clamp01(.5f - (d - k) * Super) - Mathf.Clamp01(.5f - d * Super);
+            var d = ShapeDistance(shape, p - new Vector2(margin, margin), w, h);
+            return Mathf.Clamp01(.5f - (d - k) * maskTpu) - Mathf.Clamp01(.5f - d * maskTpu);
         });
         masks[name] = tex;
         return tex;
@@ -881,6 +1003,7 @@ public sealed class FrontRoomsPromptBar
     // solid chip's, 2 px).
     static Texture2D MarkMask(string name, int kind)
     {
+        name += maskTag;
         if (masks.TryGetValue(name, out var cached) && cached != null) return cached;
         var w = kind == 20 ? MenuW : Band;
         var h = kind == 20 ? PillH : Band;
@@ -936,7 +1059,7 @@ public sealed class FrontRoomsPromptBar
                     break;
                 }
             }
-            return Mathf.Clamp01(.5f - d * Super);
+            return Mathf.Clamp01(.5f - d * maskTpu);
         });
         masks[name] = tex;
         return tex;
@@ -949,17 +1072,19 @@ public sealed class FrontRoomsPromptBar
         return (p - (a + ab * t)).magnitude;
     }
 
-    // A white mask w x h px at 4x; alpha from coverage(p), p in px with y down from the top-left.
+    // A white mask w x h px at 4x (maskTpu); alpha from coverage(p), p in px with y down from the top-left. The texel centres
+    // spread over exactly w x h, as the quad stretches the texture: where w x maskTpu is not whole (a PixelDensity bar) the
+    // shape would otherwise shrink toward the top-left; at 4x and a whole w this is (i + .5) / 4, as before.
     static Texture2D Draw(string name, float w, float h, System.Func<Vector2, float> coverage)
     {
-        var tw = Mathf.CeilToInt(w * Super);
-        var th = Mathf.CeilToInt(h * Super);
+        var tw = Mathf.CeilToInt(w * maskTpu);
+        var th = Mathf.CeilToInt(h * maskTpu);
         var tex = new Texture2D(tw, th, TextureFormat.RGBA32, false) { name = "prompt " + name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
         var pixels = new Color32[tw * th];
         for (var j = 0; j < th; j++)
         for (var i = 0; i < tw; i++)
         {
-            var p = new Vector2((i + .5f) / Super, (th - j - .5f) / Super);
+            var p = new Vector2((i + .5f) * w / tw, (th - j - .5f) * h / th);
             pixels[j * tw + i] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(coverage(p)) * 255f));
         }
         tex.SetPixels32(pixels);

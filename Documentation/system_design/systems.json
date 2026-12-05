@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated": "2026-12-04c",
+ "updated": "2026-12-04m",
  "owner_data": "系统设计 (system design)",
  "owner_visuals": "平面视觉 · 信息设计 (information design)",
  "groups": [
@@ -869,7 +869,7 @@
    "name": "Pocket phone",
    "status": "PARTLY_LIVE",
    "status_class": "in_game",
-   "summary": "A carried retro-futurist handheld: raised any time, slow walk while up, drains only while raised, dead at zero until docked; never senses the Relay. In main since 2026-12-03, on in every map run from 23:22 on desktop, iPad and iPhone; not yet played. Since 2026-12-04 08:30 the screen is 信息设计's look on 交互设计's fixed 144 x 192 dot grid, looks A and B by PHONE SCREEN (游戏视觉 checked it in game, 13:53). Not built yet: double type for PHONE TEXT SIZE on an iPhone (A77), the key hints (N30), the phone's settings rows and the handheld phone's far-right place (A78).",
+   "summary": "A carried retro-futurist handheld: raised any time, slow walk while up, drains only while raised, dead at zero until docked; never senses the Relay. In main since 2026-12-03, on in every map run from 23:22 on desktop, iPad and iPhone; not yet played. Since 2026-12-04 08:30 the screen is 信息设计's look on 交互设计's fixed 144 x 192 dot grid, looks A and B by PHONE SCREEN (游戏视觉 checked it in game, 13:53). Since 14:54 its settings rows are in main (设置菜单与画质预设: PHONE TEXT SIZE, PHONE SCREEN, REDUCE SCREEN EFFECTS, RAISE PHONE, PHONE MAP ARROW). Since 17:18, with a keyboard or a pad, up to three key hints sit beside the raised phone (N30, 交互设计), and since 18:01 the PHONE HINTS row under CONTROLS turns them on or off (设置菜单与画质预设); their words are drafts until 叙事设计 signs them. Since 18:54 PHONE TEXT SIZE doubles the type past the fit (A77 C, 交互设计, with 叙事设计's soft hyphens): STANDARD · LARGE on every iPhone, the iPad mini and the Duo's outer display, 100 · 125 · LARGE on an iPad 11 and the Duo's inner display, 100 to 175 % and LARGE on a 13-inch iPad. Not built yet: the handheld phone's far-right place, A78 option A as Red picked it on 12-04 20:39-20:45, with no PHONE key (a swipe sets the phone aside, a swipe in from the right edge brings it back) and the desktop's slide from 125 % (交互设计), and its sideways motion (游戏视觉). The LEFT-HANDED switch is gone since 20:52 (设置菜单与画质预设): every player's stick is on the left.",
    "owner": "Interaction, Game visuals, Graphic",
    "needs": [
     "P1",
@@ -900,7 +900,7 @@
    "name": "Phone notes and documents",
    "status": "PARTLY_LIVE",
    "status_class": "in_game",
-   "summary": "Files every plan, memo and terminal page read; one authored line per document, struck through when used; full-screen reading pauses. In main since 2026-12-03 23:05: plans and the charger card are filed; the office terminals' memo filing is not built (游戏视觉's list).",
+   "summary": "Files every plan, memo and terminal page read; one authored line per document, struck through when used; full-screen reading pauses. In main since 2026-12-03 23:05: plans and the charger card are filed; since 12-04 20:24 each office terminal memo files when read (游戏视觉: once per run, in the player's language, even with a dead or docked phone), but no map run has a terminal until 关卡设计's parked L2 (host desks) and 游戏视觉's V2 land (I3).",
    "owner": "Interaction, Narrative, Graphic",
    "needs": [
     "N8",
@@ -916,14 +916,14 @@
    "name": "Charging set and outlets",
    "status": "PARTLY_LIVE",
    "status_class": "in_game",
-   "summary": "A charging set found at every station below LEVEL 0 (A75) lets the phone dock at any outlet: unusable while docked, fast to about 3/4, then slow. In main since 2026-12-03 (docking 23:05, the set placed 23:20); missing: the set's hand-off close-up (until then the charger card is filed unseen) and the stairwell receptacle (PH9).",
+   "summary": "A charging set found at every station below LEVEL 0 (A75) lets the phone dock at any outlet: unusable while docked, fast to about 3/4, then slow. In main since 2026-12-03 (docking 23:05, the set placed 23:20); since 12-04 14:24 an outlet aimed before the set is taken says NO CHARGER, silently (PH6); since 12-04 18:57 the first take opens the set's hand-off close-up, the world paused and the charger card read square on, then filed (游戏视觉's shot 18:55, 关卡设计's Inspect entry 18:57; Auto by default, 教程设计 may choose Examine). Missing: the stairwell receptacle (PH9).",
    "owner": "Level design, Game visuals",
    "needs": [
     "N8",
     "L6",
     "N6"
    ],
-   "closed_note": "Decided 2026-12-03: A68; A75 settled by 关卡设计 (Red can overrule)",
+   "closed_note": "Decided 2026-12-03: A68; A75 settled by 关卡设计 (Red can overrule); PH6 (NO CHARGER at an outlet before the set, no sound) ruled by 系统设计 on 2026-12-04, on in main since 14:24 (Red can overrule)",
    "open_decisions": []
   }
  ],
@@ -2649,7 +2649,7 @@
    "rationale": "Until then the raised phone sat at the bottom centre on every platform (player_phone.md section 1), over the middle of the touch layout.",
    "status": "answered",
    "date": "2026-12-04",
-   "answer": "Red, 2026-12-04 14:58, in 设置菜单与画质预设's chat (transcript 1ec59e04, a plain user turn): \"不行，因为手机哪怕在移动平台上，也不能作为一个占据太多画面的内容，不然玩家就没办法一边看手机一边继续正常前进等，因此为了不遮挡移动端画面的左侧的虚拟摇杆，手机的画幅应该放在画面的最右侧，并且保持玩家能够看到最少百分之50的画面，就像是电脑端的逻辑一样，手机是作为一个不会独占全屏的内容存在的，这样玩家一边看手机屏幕上显示的地图，一边前进才有意义。\" and 14:59 (queued, origin human): \"可以让交互设计还有平面视觉信息设计一起研究这个 feature。\" So on iPhone and iPad the raised phone sits at the far right, never over the left stick, and leaves at least 50 % of the picture in view, as on desktop: a phone read while walking, never a full-screen page. The glass's size and how it reads (信息设计) and its place, touch, pads and left-handed play (交互设计) are researched jointly from 15:08; their one proposal goes to 系统设计 and to 设置菜单与画质预设, who puts it to Red. A77's rule stands; its numbers follow the new glass (交互设计)."
+   "answer": "Red, 2026-12-04 14:58, in 设置菜单与画质预设's chat (transcript 1ec59e04, a plain user turn): \"不行，因为手机哪怕在移动平台上，也不能作为一个占据太多画面的内容，不然玩家就没办法一边看手机一边继续正常前进等，因此为了不遮挡移动端画面的左侧的虚拟摇杆，手机的画幅应该放在画面的最右侧，并且保持玩家能够看到最少百分之50的画面，就像是电脑端的逻辑一样，手机是作为一个不会独占全屏的内容存在的，这样玩家一边看手机屏幕上显示的地图，一边前进才有意义。\" and 14:59 (queued, origin human): \"可以让交互设计还有平面视觉信息设计一起研究这个 feature。\" So on iPhone and iPad the raised phone sits at the far right, never over the left stick, and leaves at least 50 % of the picture in view, as on desktop: a phone read while walking, never a full-screen page. The glass's size and how it reads (信息设计) and its place, touch, pads and left-handed play (交互设计) are researched jointly from 15:08; their one proposal goes to 系统设计 and to 设置菜单与画质预设, who puts it to Red. A77's rule stands; its numbers follow the new glass (交互设计). Then Red, 2026-12-04, in 系统设计's chat (transcript d5d0997f), on the joint proposal (research/interaction/phone/handheld_place.md): 20:37, a plain user turn on the LEFT-HANDED mock, \"这个不对，肯定是手机要在右侧，因为移动虚拟摇杆一直在左侧\" (the phone always at the right, never mirrored); 20:39, a plain user turn, \"OptionA，并且按钮不应该是Phone，而是直接在手机覆盖的区域作为trigger area，然后从左向右滑把手机暂时撇在一边。\"; 20:40 (queued, origin human) \"手机滑回来的方式是从屏幕的右侧往左边滑，右侧边缘。\"; 20:41 (queued, origin human) \"然后我希望这个视觉上就像是手机在暂时被拿到一边，然后玩家不看手机，滑回来的时候也是。需要你做这个对应的 motion transition。\" So: option A (the whole body never past the screen's middle; the sizes as proposed, one size per display); no PHONE key: a left-to-right swipe on the phone's area sets it aside and a swipe in from the right edge brings it back, with a motion that reads as the phone taken aside and not looked at (游戏视觉). 系统设计's ruling (Red can overrule): aside is the lowered state for every rule. Then 20:45, a plain user turn, \"其余按推荐\" to 系统设计's list: the LEFT-HANDED switch goes (the movement stick always on the left); the desktop phone slides right from 125 % (100 % unchanged); narrow iPad windows not capped for now."
   }
  ],
  "landing_order_proposed": [

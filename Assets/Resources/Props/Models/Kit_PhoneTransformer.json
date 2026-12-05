@@ -34,6 +34,8 @@
   400,
   100
  ],
+ "standIn": true,
+ "printArt": "STAND-IN rating label (TeX Gyre Heros Condensed) until \u5e73\u9762\u89c6\u89c9 delivers: structures_assets/kits/player_phone/research/closeup/closeup_brief.md",
  "boundsMin": [
   -0.028999999165534973,
   -0.06200000271201134,
@@ -48,7 +50,7 @@
  "slots": [
   "Prop_PlasticBlack",
   "Prop_Brass",
-  "Prop_PlasticPutty"
+  "Print_PhoneXfLabel"
  ],
  "trianglesLod1": 162,
  "trianglesLod2": 44,

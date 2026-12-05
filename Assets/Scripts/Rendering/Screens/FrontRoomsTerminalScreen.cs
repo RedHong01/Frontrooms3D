@@ -21,6 +21,7 @@ using UnityEngine;
 /// a phone full bleed (0.265 m, 95 % of the full height, no TEXT), an iPad at 70 %. FrontRoomsInspectTerminal joins the
 /// close-up to the panel machine: it calls BeginReading / Apply / Press / Tap / EndReading and names the player's controls
 /// with <see cref="SetControlNames"/>.
+/// Each memo opened in Read Memo is filed into the player phone (FrontRoomsTerminalPhoneFiling, I7).
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class FrontRoomsTerminalScreen : MonoBehaviour
@@ -44,6 +45,9 @@ public sealed class FrontRoomsTerminalScreen : MonoBehaviour
     public static event Action<FrontRoomsTerminalScreen, TerminalRefusal> TerminalRefused;
     /// <summary>An accepted key, tap or swipe: sound design's TerminalKey (41 section 4.5).</summary>
     public static event Action<FrontRoomsTerminalScreen> TerminalKey;
+    /// <summary>A memo opened in Read Memo on this terminal (I7), with its index in the terminal's content set. The player
+    /// phone has filed it by then (FrontRoomsTerminalPhoneFiling.File); sound, tutorial or level code may listen.</summary>
+    public static event Action<FrontRoomsTerminalScreen, int> MemoRead;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
@@ -60,6 +64,7 @@ public sealed class FrontRoomsTerminalScreen : MonoBehaviour
         fallbackCamera = null;
         TerminalRefused = null;
         TerminalKey = null;
+        MemoRead = null;
     }
 
     public static IReadOnlyList<FrontRoomsTerminalScreen> All => all;
@@ -209,6 +214,7 @@ public sealed class FrontRoomsTerminalScreen : MonoBehaviour
         machine = new FrontRoomsTerminal(FrontRoomsTerminalContent.Load(contentKey), grid, contentKey);
         machine.Refused += OnRefused;
         machine.KeyAccepted += OnKey;
+        machine.MemoOpened += OnMemoOpened;
         var group = s.GetComponent<LODGroup>();
         if (group != null)
         {
@@ -315,10 +321,19 @@ public sealed class FrontRoomsTerminalScreen : MonoBehaviour
     {
         machine.Refused -= OnRefused;
         machine.KeyAccepted -= OnKey;
+        machine.MemoOpened -= OnMemoOpened;
     }
 
     void OnRefused(TerminalRefusal kind) => TerminalRefused?.Invoke(this, kind);
     void OnKey() => TerminalKey?.Invoke(this);
+
+    // I7: the phone files the memo first, then anyone listening hears it. The machine raises it from inside its key
+    // handling (the page is built, not yet laid out), so neither may throw into it: a failure is logged, the terminal goes on.
+    void OnMemoOpened(int memo)
+    {
+        try { FrontRoomsTerminalPhoneFiling.File(machine.Content, memo); } catch (Exception e) { Debug.LogException(e); }
+        try { MemoRead?.Invoke(this, memo); } catch (Exception e) { Debug.LogException(e); }
+    }
 
     void OnEnable()
     {

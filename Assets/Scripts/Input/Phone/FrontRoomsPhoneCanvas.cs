@@ -50,7 +50,7 @@ internal sealed partial class FrontRoomsPhoneCanvas
     /// <summary>The language code (FrontRoomsLanguage.Current.Code): faces, widths and wrapping follow it.</summary>
     public string Lang { get; private set; }
     public bool Cjk { get; private set; }
-    /// <summary>The type scale: 1 single type; 2 double type (spec section 3.4, if D21 is answered C): every dot of a
+    /// <summary>The type scale: 1 single type; 2 double type (spec section 3.4; D21, option C, past the fit): every dot of a
     /// letter or of an icon that stands with words is 2 x 2; hairlines, margins, the strip and the map's drawing stay.</summary>
     public int T { get; private set; }
     /// <summary>The line pitch, glyph top and soft-key band at this type scale (14t, t, 15 or 2 + 13t).</summary>

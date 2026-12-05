@@ -19,8 +19,8 @@
 //   _ContentMode 0: the field only. The held phone with the interaction line's layer: FrontRooms/PhoneDots draws the dots
 //               at native resolution over this panel, which draws the same field, backlight and vignette under them.
 //               1: the field and the matrix's off-dot tint, at the panel's own resolution, while the view's layer does
-//               not draw through FrontRooms/PhoneDots (LooksAB false: the view's fallback, whose opaque look-A copy
-//               covers the panel).
+//               not draw through FrontRooms/PhoneDots (LooksAB false: the view's fallback, whose look-A copy is clear
+//               but for its ink, so this panel shows between).
 //               2: the whole screen from _ContentTex (a mask: 0 off .. 1 on, one texel per dot or half-dot) and
 //               _StripTex (R lit, G ghost): the docked phone in the world, and lookdev.
 //

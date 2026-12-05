@@ -1004,6 +1004,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         map.KeyTurnOwner = doorShot;
         // It also presents picked-up keys, only when there is a model to show (none in shipped play: pickups stay instant).
         map.KeyPresenter = doorShot.BeginKeyPickup;
+        FrontRoomsInspectHandOff.Queue = QueueHandOff;   // 游戏视觉's hand-off close-up (the charging set's take)
         // HK M-5 (KP-1): with the key HUD attached the pickup hands over to it at HoldUntil (its P4 flight).
         FrontRoomsDoorShot.KeyHandoff -= OnKeyHandoff;
         if (keyHud != null) FrontRoomsDoorShot.KeyHandoff += OnKeyHandoff;
@@ -2706,6 +2707,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         UpdateRelayRig(dt);
         UpdateReflectionZone(false);
         // C5b: an E press on a close-up target commits with this frame's Relay state.
+        CommitHandOff();
         if (pendingInspect != null)
         {
             var t = pendingInspect;
@@ -5186,6 +5188,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         FrontRoomsDoorShot.KeyHandoff -= OnKeyHandoff;
         LostHelpOff();
         PhoneRunOff();
+        HandOffOff();
         if (map != null) MapRunEnded?.Invoke();
         OnDestroyMobile();
         BodyDoorsActive = false;

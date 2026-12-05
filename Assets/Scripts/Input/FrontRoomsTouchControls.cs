@@ -63,7 +63,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     public enum UseKind { Hidden, Open, Shut, Take, Locked, Hold, Tap, Broken, Read, Back, Unlock, Examine, Watch, Peek }
 
     /// <summary>Buttons the view draws a press state for.</summary>
-    public enum Button { None, Pause, Use, SprintToggle, Resume, Settings, Restart, ReturnTitle, RestartCancel, RestartConfirm, TryAgain, SettingsClose, SettingsRow, TextChip, SettingsTab, SettingsPreview, SettingsPeekBack, LanguageRow, PadMapTap, PhoneBack, PhoneChip }
+    public enum Button { None, Pause, Use, SprintToggle, Resume, Settings, Restart, ReturnTitle, RestartCancel, RestartConfirm, TryAgain, SettingsClose, SettingsRow, TextChip, SettingsTab, SettingsPreview, SettingsPeekBack, LanguageRow, PadMapTap, PhoneBack, PhoneChip, PeekCell }
 
     /// <summary>The touch preference rows (the TOUCH column of the settings card).</summary>
     public enum TouchRow { LookSpeed, InvertLook, GyroLook, Stick, Sprint, StickHints, ControlsSize, ControlsOpacity, LeftHanded, HapticsGameplay, HapticsControls }
@@ -260,6 +260,28 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     public FrontRoomsSettingsMenu.Tab SettingsTab { get; private set; } = FrontRoomsSettingsMenu.Tab.Graphics;
     /// <summary>The sheet is set aside to show the game at the new settings; a tap brings it back (Red, 2026-10-24).</summary>
     public bool SettingsPeek { get; private set; }
+    // 交互设计's touch preview of the phone rows (IA §8.3; runs/touchpreview/final): the row a peek was opened on, latched by its
+    // Key as it begins (a pad or a key that takes the sheet mid-peek moves the focus, SetMode), and that row's phone page.
+    FrontRoomsSettingsMenu.Key peekKey;
+    bool peekKeyed;
+    FrontRoomsPhonePage? peekPage;
+    /// <summary>The phone page of the peek: the page of the phone row it was opened on, latched as it began; null for any other
+    /// peek (GRAPHICS'). Kept after the peek ends, so its phone fades out with it; the next peek sets it again.</summary>
+    public FrontRoomsPhonePage? PeekPhonePage => peekPage;
+    /// <summary>The row the peek was opened on, read from this frame's list by its Key (its slot id can move: PHONE TEXT SIZE
+    /// comes and goes with the screen); null when the peek began on no row.</summary>
+    public FrontRoomsSettingsMenu.Row PeekRow => peekKeyed ? RowOfKey(peekKey) : null;
+    /// <summary>The ROW CARD of a narrow sheet's phone-row peek (D-TP1), in frame points, from the view: the card (empty: none)
+    /// and its choices' cells. A touch on the card never goes back to the sheet; one on a cell sets that choice.</summary>
+    public Rect PeekCardRect;
+    public readonly Rect[] PeekCellRects = new Rect[5];
+    public int PeekCellCount;
+    /// <summary>The card's cell under a finger right now (its press shading), or -1.</summary>
+    public int PressedPeekCell => PressedButton == Button.PeekCell ? PressedSettingsRow : -1;
+    // The column's picture row as a finger came down on it (its slot id, or -1): the picture keeps showing that row under the
+    // finger and the lift peeks at it, though the touch handed the sheet back to touch (a pad's focus is not touch's open row).
+    // Not PressedSettingsRow, which would shade that row in the list as pressed.
+    int pictureHeld = -1;
     /// <summary>The LANGUAGE strip on ASSIST's first row (Red, 2026-10-30). The view draws it and hands it here, with where it
     /// sits in frame points: wider than the list, so its taps come before the list's. Empty while it isn't showing.</summary>
     public FrontRoomsLanguageStrip LanguageStrip { get; set; }
@@ -464,7 +486,16 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         navHeld = Vector2Int.zero;
         // A pad or a keyboard taking the sheet enters CONTROLS' list again: its own list first (Red, 2026-11-01), focused (the
         // first row's id is the same in either order, so the focus lands on the new first list).
-        if (mode != InputMode.Touch && menuState == MenuState.Settings && !RestartConfirmationOpen) { FrontRoomsSettingsMenu.LatchControlsOrder(); FocusFirstRow(); }
+        if (mode != InputMode.Touch && menuState == MenuState.Settings && !RestartConfirmationOpen)
+        {
+            FrontRoomsSettingsMenu.LatchControlsOrder();
+            // Mid-peek the focus stays on the row being previewed (its Key) and the list where the player left it (FocusFirstRow
+            // would scroll it to its top first): the sheet comes back where the player was, and a tablet's column takes its phone
+            // back (runs/touchpreview/final).
+            var peekId = SettingsPeek && peekKeyed ? SlotIdOf(peekKey) : -1;
+            if (peekId >= 0) { ActiveSettingsRow = peekId; KeepRowInView(peekId); }
+            else FocusFirstRow();
+        }
     }
 
     /// <summary>
@@ -487,6 +518,11 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         if (escape) pause = false;
 #endif
         if (RestartConfirmationOpen && pause) { RestartCancelRequested?.Invoke(); pause = false; }
+        // The full-screen preview: Esc or MENU brings the sheet back first, as the desktop's ConsumeEscape (DV:598), and so does O,
+        // the keys' settings key, which is the sheet's RESUME on touch (the game's Update); neither closes the sheet and resumes the
+        // run under a chip that says BACK any more.
+        var settingsKey = p.SettingsDown;
+        if (menuState == MenuState.Settings && SettingsPeek && (pause || settingsKey)) { SettingsPeek = false; pause = false; settingsKey = false; }
         var text = t.TextToggleDown;
         if (p.TextToggleDown && menuState == MenuState.Inspect && TextChipShown) TranscriptToggled?.Invoke();
         return new FrontRoomsInput.FrameSnapshot(
@@ -497,7 +533,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             t.UseHeld || p.UseHeld,
             t.PauseDown || pause,
             t.StartDown || p.StartDown,
-            t.SettingsDown || p.SettingsDown,
+            t.SettingsDown || settingsKey,
             t.RestartDown || p.RestartDown,
             t.ShotBackDown || (p.ShotBackDown && menuState != MenuState.Settings),
             t.Zoom + p.Zoom,
@@ -512,13 +548,13 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     struct MenuNav
     {
         public Vector2Int Dir;
-        public bool Confirm, Back, Reset, Preview;
+        public bool Confirm, Back, Reset, Preview, Space, PadConfirm;
         public int Tab;
     }
 
     /// <summary>D-pad, left stick, arrows or W A S D (held: again after 0.35 s, then every 0.12 s); A, Enter or Space;
-    /// B (the keyboard's Esc is the game's pause key); X or Backspace (the row back to its default) and Y (GRAPHICS'
-    /// preview), as on the desktop sheet since 2026-10-31; LB / RB, Q / E or Tab for the tabs.</summary>
+    /// B (the keyboard's Esc is the game's pause key); X or Backspace (the row back to its default) and Y or Space (a picture
+    /// row's preview: GRAPHICS' or a phone row's), as on the desktop sheet since 2026-10-31; LB / RB, Q / E or Tab for the tabs.</summary>
     MenuNav ReadMenuNav()
     {
         var nav = new MenuNav();
@@ -544,8 +580,10 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         else if (now >= navRepeatAt) { navRepeatAt = now + .12f; nav.Dir = dir; }
         // The menus' buttons by role (D6: a Nintendo pad confirms on its A, east, and goes back on its B, south; its X resets
         // and its Y previews).
-        nav.Confirm = (pad != null && FrontRoomsInput.PadControl(pad, FrontRoomsInput.ConfirmButton).wasPressedThisFrame)
-            || (keys != null && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame));
+        nav.PadConfirm = pad != null && FrontRoomsInput.PadControl(pad, FrontRoomsInput.ConfirmButton).wasPressedThisFrame;
+        // Space shows a picture row full screen, as on the desktop (DV:536; NavigateSheet); elsewhere it confirms, as Enter does.
+        nav.Space = keys != null && keys.spaceKey.wasPressedThisFrame;
+        nav.Confirm = nav.PadConfirm || nav.Space || (keys != null && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame));
         nav.Back = pad != null && FrontRoomsInput.PadControl(pad, FrontRoomsInput.BackButton).wasPressedThisFrame;
         // X (or a keyboard's Backspace) puts the focused row back to its default and Y opens GRAPHICS' preview, as on the
         // desktop sheet (2026-10-31).
@@ -591,6 +629,10 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         {
             case MenuState.Settings when SettingsPeek:
                 if (nav.Confirm || nav.Back || nav.Preview) SettingsPeek = false;
+                // A narrow sheet's ROW CARD: ← → (or ↑ ↓: the card is a list) step its choice, never on the press that hands the
+                // sheet to this pad or keyboard (it only shows the bar).
+                else if (nav.Dir != Vector2Int.zero && PeekCardRect.width > 0f && Time.frameCount != modeChangedFrame)
+                    StepPeekCard(nav.Dir.x != 0 ? nav.Dir.x : -nav.Dir.y);
                 return;
             case MenuState.Settings when RestartConfirmationOpen:
             {
@@ -681,13 +723,13 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         var row = SlotRow(ActiveSettingsRow);
         if (row == null) return;
         // X: the row back to its default, then the game redraws the sheet as after a tap (RowExplain changes nothing itself);
-        // Y on GRAPHICS: its preview. The header chips returned above, so neither acts on RESUME or END RUN; nor on the press
+        // Y or Space on a picture row: its preview. The header chips returned above, so neither acts on RESUME or END RUN; nor on the press
         // that switched the sheet to this pad or keyboard, which only shows the focus (2026-10-31).
         var handedOver = Time.frameCount == modeChangedFrame;
         // CONTROLLER's map row, as the desktop's: A or → unfolds it.
         if (row.Key == FrontRoomsSettingsMenu.Key.PadMap && !handedOver && (nav.Confirm || nav.Dir.x > 0)) { SetMapUnfolded(true); FollowRow(ActiveSettingsRow); return; }
         if (nav.Reset && !handedOver) { FrontRoomsSettingsMenu.ResetRow(row); ApplySettingsRow(ActiveSettingsRow, RowExplain); return; }
-        if (nav.Preview && !handedOver && SettingsTab == FrontRoomsSettingsMenu.Tab.Graphics) { ApplySettingsRow(ActiveSettingsRow, RowPreview); return; }
+        if ((nav.Preview || nav.Space) && !handedOver && PictureFor(row)) { ApplySettingsRow(ActiveSettingsRow, RowPreview); return; }
         if (nav.Dir.x != 0)
         {
             if (row.Kind == FrontRoomsSettingsMenu.Kind.Switch) ApplySettingsRow(ActiveSettingsRow, RowActivate);
@@ -699,6 +741,8 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             }
             return;
         }
+        // A on a picture row that is not a switch shows it full screen, open or closed, as the desktop's A (DV:551); Enter never does.
+        if (nav.PadConfirm && !handedOver && row.Visual && row.Kind != FrontRoomsSettingsMenu.Kind.Switch) { ApplySettingsRow(ActiveSettingsRow, RowPreview); return; }
         // A row B closed opens again before A works its control (as Enter on the desktop).
         if (nav.Confirm && !handedOver && Opens(row) && OpenSettingsRow != ActiveSettingsRow) { openArmed = false; SetOpenRow(ActiveSettingsRow); FollowRow(ActiveSettingsRow); return; }
         // A too (2026-11-01): the A that hands the sheet to a pad only shows the focus, so it never starts a bind row's capture.
@@ -708,7 +752,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             if (LanguageStrip != null && LanguageStrip.HighlightedLanguage != FrontRoomsLanguage.Current) LanguageStrip.PickHighlighted();
             else { SetLanguageUnfolded(true); FollowRow(ActiveSettingsRow); }
         }
-        else if (nav.Confirm && !handedOver) ApplySettingsRow(ActiveSettingsRow, row.Visual && row.Kind != FrontRoomsSettingsMenu.Kind.Switch ? RowPreview : RowActivate);
+        else if (nav.Confirm && !handedOver) ApplySettingsRow(ActiveSettingsRow, RowActivate);
     }
 
     void FocusFirstRow()
@@ -1612,6 +1656,64 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         return null;
     }
 
+    /// <summary>The row whose picture a tablet's column shows (the desktop's FocusedPhonePage, DV:1711-1712): with a pad or the
+    /// keys the focused row, its yellow bar; with touch the open row, the one row touch marks as chosen; while a finger holds the
+    /// picture, the row it showed as the finger came down. None while END RUN's question, a header chip, LANGUAGE's grid or
+    /// CONTROLLER's map has the sheet.</summary>
+    public FrontRoomsSettingsMenu.Row PictureRow => menuState != MenuState.Settings || RestartConfirmationOpen || FocusChip != Button.None
+        || LanguageUnfolded || MapUnfolded ? null
+        : SlotRow(PressedButton == Button.SettingsPreview && pictureHeld >= 0 ? pictureHeld : ExternalInput ? ActiveSettingsRow : OpenSettingsRow);
+
+    /// <summary>A row with a picture, as the desktop's PictureShown (DV:1707-1708): every GRAPHICS row (the live game) and a phone
+    /// row (its phone). Y, Space and a tap on the column's picture show it full screen.</summary>
+    public bool PictureFor(FrontRoomsSettingsMenu.Row row) =>
+        SettingsTab == FrontRoomsSettingsMenu.Tab.Graphics || (row != null && row.Visual && row.PhonePage.HasValue);
+
+    FrontRoomsSettingsMenu.Row RowOfKey(FrontRoomsSettingsMenu.Key key)
+    {
+        foreach (var s in slots) if (!s.Header && s.Row != null && s.Row.Key == key) return s.Row;
+        return null;
+    }
+
+    int SlotIdOf(FrontRoomsSettingsMenu.Key key)
+    {
+        foreach (var s in slots) if (!s.Header && s.Row != null && s.Row.Key == key) return s.Id;
+        return -1;
+    }
+
+    // The peek begins: its row's Key and phone page are latched now, so nothing that moves the focus meanwhile changes them.
+    void BeginPeek(FrontRoomsSettingsMenu.Row row)
+    {
+        peekKeyed = row != null;
+        if (row != null) peekKey = row.Key;
+        peekPage = row != null && row.Visual ? row.PhonePage : null;
+        SettingsPeek = true;
+    }
+
+    // The ROW CARD's choice i (a tap on its cell, or a step with a pad or the keys): set on the latched row, found by its Key
+    // now, as a tap on the sheet's control sets it; the preview redraws at once (it measures again on the settings' version).
+    void ChoosePeekCell(int i)
+    {
+        var row = PeekRow;
+        if (row == null || row.Options == null || PeekCardRect.width <= 0f || i < 0 || i >= row.Options.Length) return;
+        var id = SlotIdOf(row.Key);
+        if (id >= 0) ApplySettingsRow(id, RowSet + i);
+    }
+
+    void StepPeekCard(int direction)
+    {
+        var row = PeekRow;
+        if (row == null || row.Options == null) return;
+        var to = Mathf.Clamp(row.Index + (direction > 0 ? 1 : -1), 0, row.Options.Length - 1);
+        if (to != row.Index) ChoosePeekCell(to);
+    }
+
+    int PeekCellAt(Vector2 p)
+    {
+        for (var i = 0; i < PeekCellCount && i < PeekCellRects.Length; i++) if (PeekCellRects[i].Contains(p)) return i;
+        return -1;
+    }
+
     /// <summary>Applies a settings row tap (or a slider's new stop); the view and the game read the result.</summary>
     void ApplySettingsRow(int id, int direction)
     {
@@ -1619,7 +1721,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         ActiveSettingsRow = id;
         if (r != null)
         {
-            if (direction == RowPreview) { SettingsPeek = true; return; }
+            if (direction == RowPreview) { BeginPeek(r); return; }
             if (direction == RowActivate) FrontRoomsSettingsMenu.Activate(r);
             else if (direction >= RowSet && direction - RowSet != r.Index) FrontRoomsSettingsMenu.Set(r, direction - RowSet);
         }
@@ -1690,6 +1792,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         // The whole body counts here, plastic too (review 12-04: since only the glass takes a finger, a tap on the plastic had
         // switched a pad's mode and dropped a HOLD phone under RB).
         var onPhone = menuState == MenuState.Playing && FrontRoomsPhone.Raised && FrontRoomsPhoneView.OverBody(PhonePixels(p));
+        // The column's picture row before this touch hands the sheet back to touch (with a pad or the keys it is the focused row,
+        // which touch would read as the open row): a tap on the picture peeks at the row it showed (runs/touchpreview/final).
+        var pictureBefore = PictureRow;
         if (ExternalInput && !onPhone && (!((menuState == MenuState.Playing || menuState == MenuState.Inspect) && L.InLookZone(p)) || OnTerminalPicture(p))) SetMode(InputMode.Touch);
         var f = new Finger { Start = p, Last = p, StartTime = FrontRoomsTouchMotion.Now, Row = -1 };
         switch (menuState)
@@ -1845,9 +1950,11 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 }
                 if (SettingsPeek)
                 {
-                    // The full-screen preview: a tap anywhere brings the sheet back.
+                    // The full-screen preview: a tap anywhere brings the sheet back, except on a narrow sheet's ROW CARD, where a
+                    // cell sets its choice and the rest of the card holds (a near miss never returns).
                     f.Role = Role.Button;
-                    f.Button = Button.SettingsPeekBack;
+                    if (PeekCardRect.width > 0f && PeekCardRect.Contains(p)) { f.Button = Button.PeekCell; f.Row = PeekCellAt(p); }
+                    else f.Button = Button.SettingsPeekBack;
                     break;
                 }
                 f.Button = MenuButtonAt(p);
@@ -1882,10 +1989,13 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                     f.Button = Button.SettingsTab;
                     f.Row = tabHit;
                 }
-                else if (SettingsTab == FrontRoomsSettingsMenu.Tab.Graphics && SettingsPreviewRect.width > 0f && SettingsPreviewRect.Contains(p))
+                // The column's picture, GRAPHICS' game or a phone row's phone: the view sets the rect only while one shows. It holds
+                // the row it showed as the finger came down (pictureBefore: a pad's focus, not touch's open row).
+                else if (SettingsPreviewRect.width > 0f && SettingsPreviewRect.Contains(p))
                 {
                     f.Role = Role.Button;
                     f.Button = Button.SettingsPreview;
+                    pictureHeld = pictureBefore != null ? SlotIdOf(pictureBefore.Key) : -1;
                 }
                 else if (SettingsRowAt(p, out var row, out var dir))
                 {
@@ -2055,6 +2165,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             case Button.SettingsTab:
             case Button.SettingsPreview:
             case Button.SettingsPeekBack:
+            case Button.PeekCell:
             case Button.PadMapTap:
                 return (p - f.Start).sqrMagnitude <= TapSlop * TapSlop * 4f;
             case Button.LanguageRow:
@@ -2275,13 +2386,25 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 }
                 break;
             case Button.SettingsPreview:
-                SettingsPeek = true;
+            {
+                // The column's picture: the row it showed as the finger came down (a phone row's phone, or GRAPHICS' game). A phone
+                // row opens too, so with touch the column takes its phone back after the peek (FINAL_DESIGN 4.2).
+                var shown = pictureHeld >= 0 ? SlotRow(pictureHeld) : PictureRow;
+                if (pictureHeld >= 0 && shown != null && shown.PhonePage.HasValue && OpenSettingsRow != pictureHeld) SetOpenRow(pictureHeld);
+                pictureHeld = -1;
+                BeginPeek(shown);
                 break;
+            }
             case Button.SettingsPeekBack:
                 SettingsPeek = false;
                 break;
+            case Button.PeekCell:
+                // The ROW CARD: a cell sets its choice; elsewhere on the card nothing happens.
+                if (f.Row >= 0) ChoosePeekCell(f.Row);
+                break;
         }
-        if (f.Button != Button.Pause && f.Button != Button.SprintToggle) FrontRoomsMobileInteractionEvents.MenuConfirmed();
+        // A tap on the ROW CARD off its cells does nothing, so it gives no confirm either (runs/touchpreview/final).
+        if (f.Button != Button.Pause && f.Button != Button.SprintToggle && !(f.Button == Button.PeekCell && f.Row < 0)) FrontRoomsMobileInteractionEvents.MenuConfirmed();
     }
 
     /// <summary>The other finger of the pinch, where it is now.</summary>

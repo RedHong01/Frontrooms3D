@@ -13,6 +13,10 @@
 
 ## 0. Decisions (newest first)
 
+- **2026-12-04 20:43, Red's A78 (12-04 20:39 in 系统设计's chat, plain turn, checked): option A, the raised phone at the far right on every handheld, its body never past the picture's middle (§3.2, §3.3).** The cap is this line's floored closed form with D21's 1.5 px margin and one size per display, as confirmed to 交互设计 at 20:2x (VL526). Red also dropped the PHONE key while the phone is up: a left-to-right swipe sets it aside. Red's "其余按推荐" (20:44, plain turn, checked) settled the rest: the desktop slides right from 125 % (1b), the LEFT-HANDED switch goes, narrow iPad windows are not capped for now.
+- **2026-12-04 16:47, this line, on 游戏视觉's proposal B (their 13:53 note): the dot gap sits after the dot (§3.2).** A dot covers [kP, (k+1)P − gap) on each axis, so the gap is right of it and under it, as PhoneDots draws it since main 16:45 (`FRPD_GAP_LEAD` 0, `fr land player_phone_gap_lead`).
+  - **Why.** At a whole P the dot now covers whole pixels and the gap is one whole pixel; the centred box drew the gap as two half pixels. On the reader (en, look A), the share of lit pixels only part-covered, centred → after: P 4 75 % → 0, P 5 64 % → 0, P 6 56 % → 0, P 7 49 % → 0, P 8 44 % → 22 %, P 9 40 % → 23 %. Fractional P is no softer (5.34: 58 % / 59 %; 7.55: 44 % / 44 %). zh-Hans half-dots at P 8 (4 px): 75 % → 0.
+  - **What changes.** Rendered pixels only, and only where the drawn dot is 4 px or more (P ≥ 4; CJK P ≥ 8). Every dot mask, every run and the bake are unchanged: `regress_single.py`, 240 cases at P 2, 0 differing. `lcd_render.py` 37a22d76 → 330d37ab (`_axis`). Sheets made before keep the centred gap; they are not remade.
 - **2026-12-04 15:23, this line, on its own 14:59 finding: the trail walks the rooms' own cells (§7.2, §7.3, VL525 PENDING).**
   - **The fault.** Legs ran along each room's centre lines, and in a room that is not a rectangle those lines cross walls and other rooms. On 交互设计's T hall, hall → K2 ran through K's top row.
     - The game's rooms are its zones, and its record keeps only the cells stepped on (`TrackRooms`), so few rooms are rectangles.
@@ -190,7 +194,7 @@
   - Without the floor, a 720 px window gave P 1.33 and half-dots of 0.67 px, and the 16-dot faces turned grey. With it, the phone takes about 53 % of that window's height instead of 36 %: legible type wins over proportion.
 - **Handhelds: P = the smaller of the text size and the fit.**
   - Text size: 0.18 in × pixels per inch × PHONE TEXT SIZE / 100 / 9 (XAG mobile).
-  - Fit: the largest P whose 144P × 192P glass fits the height the handset may take (Measure's safe area and D7).
+  - Fit: the largest P whose 144P × 192P glass fits the height the handset may take (Measure's safe area and D7), and since A78 the cap that keeps the phone's body out of the left half of the picture (§3.3).
   - iPhone 15 Pro in landscape (1179 px tall, 460 ppi): if the glass may take 85 % of the height, P is about 5.2. The body is then about 47 device px, 0.10 in (2.6 mm), close to iOS body text (17 pt). No 3 : 4 panel of 192 rows can reach 0.18 in on that height, and the text-size setting cannot raise it.
   - iPad 10th gen in landscape (1640 px tall, 264 ppi): P 5.28 at 100 % (XAG's 0.18 in), with room up to about 135 %.
 - **P may be fractional.** The dot shader computes exact box coverage per pixel, so dots stay even at P 2.5 or 2.67, with no alternating 2/3 px beat.
@@ -199,10 +203,13 @@
   - 1 px from 4 to 8 px;
   - above that, 0.12 × the dot.
   - The first rule put a 1 px gap on a 3 px dot (150 %): a third of every dot went, and the text turned grey (VL516).
+  - **Where:** after the dot, right of it and under it: a dot covers [kP, (k+1)P − gap) on each axis. At a whole P the dot is whole pixels and the gap one whole pixel (游戏视觉's proposal B, taken 16:47; PhoneDots `FRPD_GAP_LEAD` 0, main 12-04 16:45). The centred box before drew the gap as two half pixels.
 
 ### 3.3 Measure
 
-`FrontRoomsPhoneView.Measure` now only decides P (§3.2) and places a glass of 144P × 192P px at the bottom centre, inside the safe area.
+`FrontRoomsPhoneView.Measure` decides P (§3.2) and places a glass of 144P × 192P px. **On a handheld it stands at the far right (A78 option A, Red 12-04 20:39):** its right edge on the bleed safe area's right edge, its bottom where Measure put it before (on the Duo lifted clear of the corner and camera: the outer display's turn 4 to 78 pt, the inner to 55 pt), never mirrored (Red 20:35: "这个不对，肯定是手机要在右侧，因为移动虚拟摇杆一直在左侧"). **The desktop** keeps the bottom centre at 100 %; from the step where the shell's top would reach the crosshair (125 % on every Latin desktop; 100 % on a CJK screen at 720p, at 1366 × 768 and in a 5:4 window, where P ≥ 2), the phone slides right just far enough that its frame stays 20 u past the middle (Red 20:44, "其余按推荐": question 1b of 交互设计's `handheld_place.md` §7). The LEFT-HANDED switch is gone (the stick is always on the left), and narrow iPad windows are not capped for now.
+- **The cap** (D21's `HandheldGlassCap = BodyHalf`): the phone's body never crosses the picture's middle. P ≤ floor(192 × (safe.xMax − view.x / 2 − 1.5) / (72 + 192 × BodyLeftOfHeight)) / 192, one more term of P_fit, the smallest over both hands and, on the Duo, both turns (one size per display). Text at the cap and the steps under it: VL526 and 交互设计's `research/interaction/phone/handheld_place.md` §2.2, §10. It reads at every cap: no device goes below the iPhones' own sizes, which C was decided on.
+- **No PHONE key while the phone is up** (Red 20:39: "OptionA，并且按钮不应该是Phone，而是直接在手机覆盖的区域作为trigger area，然后从左向右滑把手机暂时撇在一边。"): a swipe from left to right on the phone sets it aside; 交互设计 builds it, 游戏视觉 the sideways motion. Nothing on the glass changes.
 
 - The reader no longer grows: it has the same 10 lines and scrolls.
 - A separate PHONE SIZE setting would do the same as PHONE TEXT SIZE, so the two become one (§9).
@@ -215,7 +222,7 @@
   - every letter: the VISITOR face's 5 × 11 bitmaps drawn 2 × 2 in 12 × 24 cells. The body is 18 dots, 0.20 in on an iPhone 16 Pro;
   - every icon that stands with words: soft keys, floor triangles, the bullet, the unread dot, the stamps, the zoom keys;
   - CJK: the same 16-dot faces, set on whole dots (16 × 16) instead of half-dots.
-- **What stays single:** the strip, the map's drawing and its marks, rules and hairlines, the 4-dot margins and the scroll bar.
+- **What stays single:** the strip, the map's drawing and its marks, the desktop pointer (the map's 7-dot arrow: not type, and it stands with no words; confirmed to 交互设计 19:02), rules and hairlines, the 4-dot margins and the scroll bar.
 - **Metrics:**
   - the line pitch is 28 dots, 1.56 × the body as in single type;
   - the soft-key band is 28 dots and a heading 30;
@@ -330,6 +337,7 @@ The matrix takes rows 14 to H−1. Each dot has three values: 0 off, 1 on, 2 pat
 - **Notes with a `·`** break at it when the part after it fits a line of its own: `LEVEL B3` / `YOU ARE HERE`, not `LEVEL B3 · YOU ARE` / `HERE`.
 - **Numbered lines** (the charger card's 1–4) hang from their number, as header fields do.
 - **Chinese and Japanese** break between any two characters, and a Latin run stays whole unless it is wider than the line (below). No line starts with closing punctuation, a small kana (ぁぃぅぇぉっゃゅょゎ, ァィゥェォッャュョヮヵヶ), ー or ・. A `·` at a break is dropped, and no line starts with a space.
+  - **Nothing hangs past the column (12-04, 交互设计's 18:55).** Where such a character would start a line, the character before it goes down with it (追い出し), with any such characters between them; the shorter line stays short. Hanging it at the line's end, as before, let 。, ）, ー or っ reach the scroll bar (148 lines in each Chinese and 142 in Japanese of every string the phone shows, at t 1 and 2; now 0). Only a line of one token still hangs.
 - **Korean** breaks between words (어절), as its text is spaced; a word longer than the line breaks anywhere.
 - **A Latin run wider than a line in CJK text** (a tag, a code; N40, 12-04, VL521) breaks as a Latin word does: after a hyphen of its own, else before the last column with a hyphen added.
   - It fills the line it starts on when it can break there at a hyphen of its own, or when even a fresh line would have to force the break.
@@ -376,7 +384,7 @@ The matrix takes rows 14 to H−1. Each dot has three values: 0 off, 1 on, 2 pat
 
 From the top:
 
-1. The floor switcher, `◀ LEVEL n ▶` (zh `第 n 层`), with 4 × 7 triangles at the margins.
+1. The floor switcher, `◀ LEVEL n ▶` (zh `第 n 层`), with 4 × 7 triangles at the margins. Where the word and the floor would come within 2t dots of a triangle, the floor stands alone (`◀ B10 ▶`): in double type fr NIVEAU B10–B99, and floors 101 and up in five languages (12-04, 交互设计's 18:55). Every language and floor from B99 to 199 clears by 2t in single and double type.
 2. The map area.
 3. The current room's name line: a `■` mark, then the room word from 叙事设计's list (97 §3.1). A word too long to follow the mark gives the mark up and keeps its words.
 4. The stamp palette: 4 keys, each 11 × 11, with the selected one inverse. It shows on every platform: Q cycles and E places. On desktop and with a pad the keys sit at a pitch of 13 from the left margin (x 4 + 13k).
@@ -640,13 +648,14 @@ The head stays put and the memo scrolls under it.
   - The dot atlases end this for the phone. The HUD's subset still needs those glyphs.
 - **Line pitch:** the staged view's pitch of round(fs × 1.34) becomes 14 dots (1.56 × the body).
 - **Trail:** the staged trail runs through room centres. The spec's trail runs door to door along room centre lines (§7.3).
-- **Trail: the walk (12-04, VL525):** 交互设计 ports `Floor.trail` and `walk_through` (§7.3). Their `DoorBetween` stays for a run that cannot be walked. Their thall family and checker cases will differ from ref5 by design wherever a room on the trail is not a clean rectangle or two rooms share more than one opening.
+- **Trail: the walk (12-04, VL525):** ported (交互设计, main 19:41, MapDots aea1f85e): on the 400 trail floors 400 trails, 3,200 legs and 1,200 maps equal bit for bit, none leaving its room; two designed differences on game data those floors never hold (a fallback run takes their DoorBetween where a side's two copies differ or one is missing; a room that follows itself is ignored). Their `DoorBetween` stays for a run that cannot be walked. Their thall family and checker cases will differ from ref5 by design wherever a room on the trail is not a clean rectangle or two rooms share more than one opening.
   - **Open, this line's: the trail and walls look alike on a walked-only map.** On the game's own record (cells stepped on, walls as built), walls are short 1-dot lines, and the trail is a 1-dot line too (VL525, section 2). A distinct trail stroke is a separate decision; nothing changes here yet.
 - **LOW BATTERY / RECHARGE:** the bar sits under the strip, not in the status line.
 - **Key hints (N30, with 教程设计):** the glass carries no key names.
   - The glass is the device in the world, and its soft keys are at capacity: de and ru already drop their icons.
   - This line wants hints back on desktop and with a pad, off the glass, in the game's own key-hint style. They show the current screen's controls: 1 2 3, Q E, PageUp PageDown and BACK, or the pad's.
   - 教程设计 decides when they show and when they stop; 交互设计 places them. Touch needs none: its keys are the targets.
+  - **Built** (交互设计, main 12-04 17:18, `land_hints`; their 20_design D25, sheet `research/interaction/phone/images/phone_key_hints.jpg`): the USE line's chips beside the raised phone, off the glass, on desktop and with a pad; none on touch. Their four open points, as this line reads them (no change asked, 17:27): the mouse stays words (SCROLL · ZOOM, SCROLL · CHOOSE, HOLD RIGHT CLICK · POINTER), and their 16 × 24 wheel glyph (their sheet's tile 8) stays an option for 平面视觉; LEVEL's ← → on the d-pad as built; the chips beside the phone and PH3's words in the plan close-up may both stay (教程设计's to bring together if it wants); PHONE TEXT SIZE does not lift the hints, which keep the HUD's size as the USE line does.
 - **DockedScreen:** the contract's 48 × 80 texture is 3 : 5, and the panel is 3 : 4. The docked screen should be the same 144 × 192 mask (§6.7), as 游戏视觉 asks too.
 - **交互设计's handheld large-text layout** (their next package) is not needed on the fixed grid: a handheld's P stops at the fit (§3.2). Under C the large text is double type on the same grid (§3.4).
 
@@ -692,6 +701,14 @@ The full notes, with quotes and access status, are in `W/info_type/phone/researc
 
 ## 13. Log (newest first)
 
+- **2026-12-04 20:51:** The floor alone beside the triangles (§6.2) and the CJK carry-down (§5.3) are in the port (交互设计, main 20:50: Canvas.Type 3f61dacb, Screens a05bc955, View 293ee345): the 1,800 phone strings at t 1 and 2 equal the reference (lines past their column 57 → 0), and an independent checker's 3.5 M CJK wraps equal it.
+- **2026-12-04 20:46:** The rest of A78 (Red 20:44, "其余按推荐"): the desktop slide from 125 %, no LEFT-HANDED switch, no cap for narrow iPad windows (§0, §3.3).
+- **2026-12-04 20:43:** A78 decided (Red 20:39, option A): §0, §3.2, §3.3 say the far right and the cap.
+- **2026-12-04 19:43:** The trail walk is ported (交互设计, main 19:41): §11.
+- **2026-12-04 19:02:** On 交互设计's 18:55 (D21 in main 18:54): the desktop pointer stays single (§3.4); CJK text carries a character down instead of hanging it past the column (§5.3); the floor stands alone where its word would crowd the triangles (§6.2); the charger card's line 4 keeps the tables' no-break spaces, so the reference draws it translated as the game does. lcd_render e972b2af; 240 single-type cases: 36 differ, all readers showing the card or a CJK memo and the ja notes; VL517 and VL518 rebuilt.
+- **2026-12-04 18:11:** The reference skips a known room with no cells (it divided by zero laying out the room's row; the game never records one: 交互设计's harness, 18:08). lcd_render 61247ef3 (`Floor.centre` returns None, map_view drops the room's row); 240 single-type cases unchanged. 交互设计's counts against a886b5fb equal the reference in every family (their 18:08, an independent check reproduced them); their stale room key is in main (MapDots ea6cab05).
+- **2026-12-04 17:27:** N30 is built (交互设计, main 17:18, D25): §11 records it and this line's reading of their four open points (no change asked).
+- **2026-12-04 16:47:** The dot gap sits after the dot (§0, §3.2), on 游戏视觉's proposal B; PhoneDots follows in main (16:45). lcd_render 330d37ab (`_axis`); 240 single-type cases unchanged (P 2 has no gap).
 - **2026-12-04 15:23:** The trail walks the rooms' own cells (§0, §7.2, §7.3, §11; VL525 PENDING). lcd_render 37a22d76: `Floor.trail`, `walk_through`, `opens_into`, `clean_rect`, `passable`, `centre_leg`; open sides `'O'`. `trail_floors.py` (a game-like model) and `trail_sheet.py`.
 - **2026-12-04 14:59:** 交互设计's (B) answered: the trail's door between two rooms is the least by (y, x, side), as the port's (§7.3, §0). lcd_render `door_between`. The legs' leaving a room that is not a rectangle is listed open (§11).
 - **2026-12-04 14:44:** Red's C for A77 recorded (§0, §3.4, §9, §11). The soft hyphens live in 叙事设计's phone-only list, `PhoneHyphens.txt` (交互设计's 14:35 choice, agreed here).

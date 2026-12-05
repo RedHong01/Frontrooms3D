@@ -88,11 +88,21 @@ float FRPD_GapPxSmooth(float pd)
     return pd < 8.0 ? saturate(pd - 3.5) : 0.12 * pd;
 }
 
-// One axis: the share of the pixel span [c - w/2, c + w/2) (dots) that dot k's box [k + gap/2, k + 1 - gap/2) covers.
+// Where a dot's gap goes (the info design line's reference, PHONE_SCREEN_SPEC sec. 3.2 and lcd_render._axis, 12-04): a dot
+// covers [k, k + 1 - gap) of its cell, the gap after it (right and below), so at a dot of a whole number of pixels from 4 px
+// on (where FRPD_GapPx gives a whole pixel) the dot and its gap fall on whole pixels and no lit pixel is part-covered;
+// a centred box (0.5) split the 1 px gap into two half pixels. The share of the gap before the box: 0 the reference,
+// 0.5 the old centred box. Both FrontRooms/PhoneDots (the held glass) and FrontRooms/PhoneLCD (the docked screen) use it.
+#ifndef FRPD_GAP_LEAD
+#define FRPD_GAP_LEAD 0.0
+#endif
+
+// One axis: the share of the pixel span [c - w/2, c + w/2) (dots) that dot k's box [k + lead, k + 1 - (gap - lead))
+// covers, lead = FRPD_GAP_LEAD x gap.
 float FRPD_Span(float c, float w, float k, float gap)
 {
-    float lo = k + 0.5 * gap;
-    float hi = k + 1.0 - 0.5 * gap;
+    float lo = k + FRPD_GAP_LEAD * gap;
+    float hi = k + 1.0 - (1.0 - FRPD_GAP_LEAD) * gap;
     return saturate((min(c + 0.5 * w, hi) - max(c - 0.5 * w, lo)) / max(w, 1e-5));
 }
 

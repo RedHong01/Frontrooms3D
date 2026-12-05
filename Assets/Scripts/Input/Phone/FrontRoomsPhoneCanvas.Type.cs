@@ -11,7 +11,10 @@ using System.Text;
 /// Latin and Cyrillic: the VISITOR face, a 6-dot advance (a run of n characters is 6n - 1 dots wide), drawn at once.
 /// CJK (zh-Hans, zh-Hant, ja, ko): the language's 16-dot face on half-dots, a half glyph 4 dots, a wide one 8; the runs
 /// are drawn last, in <see cref="Finish"/>, over everything, as the reference draws them at render time. Every size
-/// follows the type scale T (1 now; 2 is double type, spec section 3.4, if D21 is answered C).
+/// follows the type scale T (1, or 2 past the fit: double type, spec section 3.4; D21, option C). A token longer than its
+/// line first takes the phone-only soft hyphens of PhoneHyphens.txt (MarkWords; spec 3.4 "Long words", lcd_render 536f02f1).
+/// A CJK character no line may start with carries the token before it down rather than hang past the column (WrapCjkLines;
+/// spec 5.3, lcd_render e972b2af).
 /// Where the reference leans on Python's string rules (str.split, strip, isspace, islower, re's \s), <see cref="PyStr"/>
 /// keeps them as Python has them, so a line breaks where the reference breaks it. Code points outside ASCII are written as
 /// numbers, so no invisible or look-alike character sits in the code.
@@ -203,10 +206,134 @@ internal sealed partial class FrontRoomsPhoneCanvas
             return lines;
         }
         var cols = FloorDiv(width + T, TypeAdvance * T);   // D10, D40: floor((w + t) / 6t)
+        s = MarkWords(s, cols);                            // the phone-only soft hyphens (spec 3.4, 97 section 3.5)
         var parts = s.Split(' ');
         for (var i = 0; i < parts.Length; i++)
             if (Visible(parts[i]) > cols) Broken.Add(parts[i]);
         return label ? WrapLatinLabel(s, cols) : WrapLatinLines(s, cols);
+    }
+
+    // ------------------------------------------------------------------ the phone-only soft hyphens (spec 3.4; 97 section 3.5)
+    // language -> word in lower case (U+2019 read as ') -> the marks, each the count of the word's characters before it;
+    // null until the first wrap reads Resources/Phone/PhoneHyphens.txt (FrontRoomsPhoneAssets.HyphensText).
+    static Dictionary<string, Dictionary<string, int[]>> hyphens;
+    const char RightQuote = (char)0x2019;
+
+    /// <summary>The reference's hyphens(): PhoneHyphens.txt's text, one language a line and its words, U+00B7 for U+00AD; a
+    /// line starting with # is skipped (null or empty: no list, so no word is marked).</summary>
+    public static void LoadHyphens(string text)
+    {
+        var all = new Dictionary<string, Dictionary<string, int[]>>();
+        foreach (var ln in (text ?? string.Empty).Split('\n'))
+        {
+            var p = PyStr.Split(ln);
+            if (p.Count == 0 || ln.StartsWith("#", StringComparison.Ordinal)) continue;
+            Dictionary<string, int[]> d;
+            if (!all.TryGetValue(p[0], out d)) all[p[0]] = d = new Dictionary<string, int[]>();
+            for (var k = 1; k < p.Count; k++)
+            {
+                var marks = new List<int>();
+                var plain = new StringBuilder(p[k].Length);
+                foreach (var ch in p[k])
+                {
+                    if (ch == MiddleDot) marks.Add(plain.Length);
+                    else plain.Append(ch);
+                }
+                d[plain.ToString().Replace(RightQuote, '\'').ToLowerInvariant()] = marks.ToArray();
+            }
+        }
+        hyphens = all;
+    }
+
+    /// <summary>No list read: the next wrap reads the file again (FrontRoomsPhoneAssets.ResetStatics, for a run entered
+    /// without a domain reload).</summary>
+    internal static void ForgetHyphens()
+    {
+        hyphens = null;
+    }
+
+    /// <summary>The reference's mark over a line's text (Canvas.wrap): each token (split at spaces) longer than its line gets
+    /// mark_word. The list is read once, at the first call.</summary>
+    string MarkWords(string s, int cols)
+    {
+        if (hyphens == null) LoadHyphens(FrontRoomsPhoneAssets.HyphensText());
+        Dictionary<string, int[]> list;
+        if (Lang == null || !hyphens.TryGetValue(Lang, out list) || list.Count == 0) return s;
+        // No token longer than its line (Visible, spaces apart): nothing to mark, and no split on the common path.
+        var run = 0;
+        var longToken = false;
+        for (var k = 0; k < s.Length; k++)
+        {
+            var ch = s[k];
+            if (ch == ' ') { run = 0; continue; }
+            if (ch == SoftHyphen) continue;
+            if (++run > cols) { longToken = true; break; }
+        }
+        if (!longToken) return s;
+        var parts = s.Split(' ');
+        var changed = false;
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (Visible(parts[i]) <= cols) continue;
+            var m = MarkWord(parts[i], list);
+            if (m == null) continue;
+            parts[i] = m;
+            changed = true;
+        }
+        return changed ? string.Join(" ", parts) : s;
+    }
+
+    // re's [^\W\d_]: a letter, or a number that is not a decimal digit
+    static bool RunChar(char c) => char.IsLetter(c) || (char.IsNumber(c) && !char.IsDigit(c));
+
+    /// <summary>mark_word(): each run of letters (an inner ' or U+2019 between letters is part of it) found in the list in any
+    /// case, as a whole word, takes U+00AD at its marks; null when nothing changed.</summary>
+    static string MarkWord(string tok, Dictionary<string, int[]> list)
+    {
+        StringBuilder sb = null;
+        var done = 0;
+        var i = 0;
+        while (i < tok.Length)
+        {
+            if (!RunChar(tok[i]))
+            {
+                i++;
+                continue;
+            }
+            var j = i;
+            while (true)
+            {
+                while (j < tok.Length && RunChar(tok[j])) j++;
+                if (j + 1 < tok.Length && (tok[j] == '\'' || tok[j] == RightQuote) && RunChar(tok[j + 1]))
+                {
+                    j++;
+                    continue;
+                }
+                break;
+            }
+            int[] marks;
+            var run = tok.Substring(i, j - i);
+            if (list.TryGetValue(run.Replace(RightQuote, '\'').ToLowerInvariant(), out marks) && marks.Length > 0)
+            {
+                if (sb == null) sb = new StringBuilder(tok.Length + 4);
+                sb.Append(tok, done, i - done);
+                var k = 0;
+                for (var q = 0; q < run.Length; q++)
+                {
+                    while (k < marks.Length && marks[k] == q)
+                    {
+                        sb.Append(SoftHyphen);
+                        k++;
+                    }
+                    sb.Append(run[q]);
+                }
+                done = j;
+            }
+            i = j;
+        }
+        if (sb == null) return null;
+        sb.Append(tok, done, tok.Length - done);
+        return sb.ToString();
     }
 
     /// <summary>The reference's balance_cjk(): two balanced lines for a centred CJK label, or null.</summary>
@@ -467,17 +594,24 @@ internal sealed partial class FrontRoomsPhoneCanvas
     // ------------------------------------------------------------------ CJK wrapping (lcd_render wrap_cjk, wrap_label_cjk)
     // Widths compare as the reference compares them, w + tw > width / t in dots, here t x half-dots > 2 x width so every
     // number stays whole. Greedy: Latin runs stay whole; Chinese and Japanese break between any two characters, Korean
-    // between words (어절), a word longer than the line breaking anywhere; no line starts with a NO_START character, which
-    // hangs past the line's end instead (spec 3.3, D22-D24). N40 (12-04): a Latin run wider than a whole line breaks as a
-    // Latin word does (SplitLongWord, in columns of the face's M): it fills the line it starts on when it can break there
-    // at a hyphen of its own, or when even a fresh line would force the break; else, or with under 3 columns left, it
-    // starts the next line. So no word a new line keeps whole is forced apart, and nothing runs off the glass.
+    // between words (어절), a word longer than the line breaking anywhere; no line starts with a NO_START character (spec
+    // 3.3, 5.3, D22-D24). Where one would, the token before it goes down with it, with any NO_START tokens between them
+    // (追い出し, 12-04, lcd_render e972b2af): nothing hangs past the column, where 。 ） ー or っ met the scroll bar. It still
+    // hangs, as before, where the run would take every token of the line with it (one token, or nothing but NO_START,
+    // before it), where the token before it is white space, or where the run is wider than a line. N40 (12-04): a Latin
+    // run wider than a whole line breaks as a Latin word does (SplitLongWord, in columns of the face's M): it fills the
+    // line it starts on when it can break there at a hyphen of its own, or when even a fresh line would force the break;
+    // else, or with under 3 columns left, it starts the next line. So no word a new line keeps whole is forced apart, and
+    // nothing runs off the glass.
     List<string> WrapCjkLines(string s, int width, bool face)
     {
         var toks = Lang == "ko" ? KoreanTokens(s, width, face) : CjkTokens(s);
         var lines = new List<string>();
         var line = new StringBuilder();
         var w = 0;
+        // the reference's held: how many tokens the line holds, always the last ones read (toks[i - held] to toks[i - 1]),
+        // since a token is skipped only on an empty line
+        var held = 0;
         var unit = CjkHalfDots("M", face);   // a Latin column in this face, in half-dots
         for (var i = 0; i < toks.Count; i++)
         {
@@ -487,13 +621,14 @@ internal sealed partial class FrontRoomsPhoneCanvas
             if (T * tw > 2 * width && IsLatinRunToken(tok))
             {
                 // int(width / t // unit) and int((width / t - w) // unit): whole columns, floored as Python floors them
-                // (below zero too, where a NO_START character hangs past the line's end)
+                // (below zero too, where a NO_START character still hangs past the line's end)
                 int full = FloorDiv(2 * width, T * unit), room = FloorDiv(2 * width - T * w, T * unit);
                 if (line.Length > 0 && (room < 3 || !HyphenWithin(tok, room) && HyphenWithin(tok, full)))
                 {
                     lines.Add(PyStr.RStrip(line.ToString()));
                     line.Length = 0;
                     w = 0;
+                    held = 0;
                     room = full;
                 }
                 string head, tail;
@@ -502,19 +637,53 @@ internal sealed partial class FrontRoomsPhoneCanvas
                 lines.Add(PyStr.RStrip(line.ToString()));
                 line.Length = 0;
                 w = 0;
+                held = 0;
                 toks[i] = tail;   // toks.insert(0, rest): the rest is the next token
                 i--;
                 continue;
             }
-            if (line.Length > 0 && T * (w + tw) > 2 * width && !IsNoStart(tok))
+            if (line.Length > 0 && T * (w + tw) > 2 * width)
             {
-                lines.Add(PyStr.RStrip(line.ToString()));
-                line.Length = 0;
-                w = 0;
-                if (PyStr.IsSpace(tok) || (tok.Length == 1 && tok[0] == MiddleDot)) continue;
+                if (IsNoStart(tok))
+                {
+                    // 追い出し: k steps back over the NO_START tokens that end the line; the run from the token before them
+                    // (toks[first]) to this one goes down, if the line keeps a token, that one is not white space and the
+                    // run fits a line. Else it hangs, as before.
+                    var k = held;
+                    while (k > 0 && IsNoStart(toks[i - held + k - 1])) k--;
+                    var first = i - held + k - 1;
+                    if (k > 1 && !PyStr.IsSpace(toks[first]))
+                    {
+                        int runW = tw, runLength = 0;
+                        for (var j = first; j < i; j++)
+                        {
+                            runW += CjkHalfDots(toks[j], face);
+                            runLength += toks[j].Length;
+                        }
+                        if (T * runW <= 2 * width)
+                        {
+                            var keep = line.Length - runLength;
+                            lines.Add(PyStr.RStrip(line.ToString(0, keep)));
+                            line.Remove(0, keep);
+                            line.Append(tok);
+                            w = runW;
+                            held = i - first + 1;
+                            continue;
+                        }
+                    }
+                }
+                else
+                {
+                    lines.Add(PyStr.RStrip(line.ToString()));
+                    line.Length = 0;
+                    w = 0;
+                    held = 0;
+                    if (PyStr.IsSpace(tok) || (tok.Length == 1 && tok[0] == MiddleDot)) continue;
+                }
             }
             line.Append(tok);
             w += tw;
+            held++;
         }
         var rest = line.ToString();
         if (PyStr.Strip(rest).Length > 0) lines.Add(PyStr.RStrip(rest));

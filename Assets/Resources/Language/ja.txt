@@ -125,7 +125,6 @@ KEYS TAKEN	取った鍵
 Keep the stick inside its ring: you walk slowly, and slow steps are not heard.	スティックをリングの内側に保つとゆっくり歩き、その足音は聞こえません。
 LANGUAGE	言語
 LAYOUT	レイアウト
-LEFT-HANDED	左利きモード
 LEGEND	凡例	TEXT panel, region head
 LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT	凡例：現在地 · 階段（出口）、一階下へ · 警備デスク（鍵） · 壁の矢印、出口を指す	TEXT panel
 LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT	凡例：現在地 · 階段（出口）、一階下へ · 壁の矢印、出口を指す	TEXT panel
@@ -229,7 +228,6 @@ Sets every detail below at once. ULTRA is the game's full look; lower presets ke
 Shows what hunts you, its state, its distance and its tier, on the HUD. The tier rises as you explore. An assist; off by default.	追ってくるものの状態、距離、ティアをHUDに表示します。ティアは探索するほど上がります。アシストで、初期設定はオフです。
 Smooths jagged edges. HIGH samples each pixel four times, LOW twice.	ギザギザの輪郭を滑らかにします。高は1ピクセルを4回、低は2回サンプリングします。
 Soft shading where walls, floors and furniture meet. LOW draws it at half resolution.	壁、床、家具が接する部分の柔らかな陰影です。低は半分の解像度で描画します。
-Swaps the stick and the look side.	スティックと視点の左右を入れ替えます。
 TAKE	取る
 TAKE KEY	鍵を取る
 TALL	高い
@@ -512,8 +510,6 @@ ONE SPOT	1か所	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draf
 PUSH OUT	外へ押す	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 OVER STICK	スティック上	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 WORDS ON THE STICK	スティックに文字	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-STICK LEFT	スティック左	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-STICK RIGHT	スティック右	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 SOUNDS THAT HUNT YOU	あなたを追う音	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 STATE · DISTANCE · TIER	状態 · 距離 · ティア	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 How the smaller picture is scaled up to the screen. SHARP restores edges from the last few frames (STP); SOFT is a plain, smooth scale.	小さな画像の拡大方法です。シャープは直前のフレームから輪郭を復元します（STP）。ソフトは単純で滑らかな拡大です。	settings, UPSCALING when SHARP is STP (tech_art 20_ranked_changes §3.13, 2026-11-04; shown once FrontRooms/Surface writes motion vectors); AI draft, 叙事设计 to sign
@@ -601,3 +597,14 @@ PHONE MAP ARROW	携帯地図の矢印	phone settings (research/interaction/setti
 Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	携帯の地図で現在の部屋に、向いている方向の矢印を表示します。アシスト機能で、初期設定はオフです。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 YOUR FACING	向いている方向	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 Lamp strobes become soft dips, dead tubes stop blinking and the phone's low warning dims smoothly. It reduces flashing; some bright changes remain.	ランプの点滅は穏やかな明暗に変わり、切れた管は点滅せず、携帯の残量警告はなめらかに暗くなります。点滅は減りますが、一部の明るさの変化は残ります。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+SCREENS	画面	phone key hints (N30): beside the raised phone, the keys that switch its screens; AI draft 2026-12-04, 叙事设计 to sign
+LEVEL	階	phone key hints (N30): the keys that step the map's level; the glass's word in LEVEL {0}; AI draft 2026-12-04, 叙事设计 to sign
+STAMP	スタンプ	phone key hints (N30): the key that picks a map stamp; AI draft 2026-12-04, 叙事设计 to sign
+PLACE	置く	phone key hints (N30): the key that puts the picked stamp on the player's room; AI draft 2026-12-04, 叙事设计 to sign
+PAGE	ページ	phone key hints (N30): the keys that page the reader's text; AI draft 2026-12-04, 叙事设计 to sign
+SCROLL  ·  ZOOM	ホイール  ·  ズーム	phone key hints (N30): the mouse wheel zooms the map; head from SCROLL  ·  CLOSER, tail from ZOOM; keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
+SCROLL  ·  CHOOSE	ホイール  ·  選択	phone key hints (N30): the mouse wheel moves the Notes or Documents selection; head from SCROLL  ·  CLOSER, tail from {0}  CHOOSE; keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
+HOLD RIGHT CLICK  ·  POINTER	右クリック長押し  ·  ポインター	phone key hints (N30): holding the right button shows the phone's pointer; HOLD {0} with RIGHT CLICK (drafted: the tables have no RIGHT CLICK row); keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
+PHONE HINTS	携帯のヒント	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Words beside the raised phone that name its keys, when you play with a keyboard or a pad. ON shows them again.	キーボードやコントローラーでプレイするとき、構えた携帯の横にそのキーを示す文字です。オンでもう一度表示します。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+KEYS BESIDE THE PHONE	携帯の横にキー	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计

@@ -17,6 +17,9 @@ using UnityEngine;
 /// Nothing here senses or varies with the Relay (rule 11): the two lamps follow the charge only, steady, never blinking:
 /// red while the pack charges fast (to about three quarters), green from the switch to slow and at full (the narrative
 /// line's 97 section 1.6, the tutorial line's 40 PH7; the period's rapid NiCd chargers).
+/// At a stairwell's receptacle (A75, FrontRoomsStairReceptacle) the set takes the stair's finish (<see cref="OwnLights"/>):
+/// every FrontRooms/Surface material on it, the lamps' lit and unlit lenses included, its own-lights twin, so the map's
+/// lamps that reach through the stair's walls never light it, and every renderer casts shadows, as the receptacle does.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class FrontRoomsPhoneCharger : MonoBehaviour
@@ -47,6 +50,9 @@ public sealed class FrontRoomsPhoneCharger : MonoBehaviour
     public Transform Phone { get; private set; }
     public Transform Cradle { get; private set; }
     public Transform Transformer { get; private set; }
+    /// <summary>The set stands at a stairwell's receptacle (FrontRoomsStairReceptacle.OwnsFace) and wears the stair's finish:
+    /// own-lights twins and shadows (tools and the harness).</summary>
+    public bool OwnLights { get; private set; }
 
     readonly List<Renderer> lampRenderers = new List<Renderer>();
     Material redOff, greenOff, redOn, greenOn;
@@ -82,11 +88,15 @@ public sealed class FrontRoomsPhoneCharger : MonoBehaviour
     /// receptacle in the kit's own frame (a wall kit's face_top, a floor box's face_a): so a ground-up duplex takes the
     /// transformer upside down and a sideways one sideways, as a polarised plug goes. The floor box's duplex lies sideways
     /// 31-34 mm off the carpet, so the transformer turns a quarter with it, its body over the other receptacle and clear of
-    /// the floor. A point no planner fixture owns (a module's registered outlet prop: every station's is an upright
-    /// Kit_OutletDuplex) is read as an upright duplex plate: its top receptacle 19.45 mm up and 1.4 mm in.
+    /// the floor. A stairwell's receptacle (A75) gives its own kit's face_top in its own pose (FrontRoomsStairReceptacle.TryFace:
+    /// the galvanized handy box's cover 51.4 mm out). A point nobody owns (a module's registered outlet prop: every station's is
+    /// an upright Kit_OutletDuplex) is read as an upright duplex plate: its top receptacle 19.45 mm up and 1.4 mm in.
     /// </summary>
     public static void Receptacle(Vector3 dockPoint, Vector3 dockNormal, out Vector3 face, out Quaternion rotation)
     {
+        // a stairwell's receptacle first (asked before the defaults: TryFace always writes its out values); no planner fixture
+        // lies within MatchMetres of one (the stairwells' cells are reserved)
+        if (FrontRoomsStairReceptacle.TryFace(dockPoint, out face, out rotation)) return;
         var n = dockNormal.sqrMagnitude > 1e-6f ? dockNormal.normalized : Vector3.forward;
         rotation = Quaternion.LookRotation(n, Mathf.Abs(n.y) > .99f ? Vector3.forward : Vector3.up);
         face = dockPoint + rotation * new Vector3(0f, PlateFaceUp, -PlateFaceIn);
@@ -181,8 +191,34 @@ public sealed class FrontRoomsPhoneCharger : MonoBehaviour
         }
 
         BuildLead(floorY, outDir, side);
+        // A75: at a stairwell's receptacle the set wears the stair's finish (before BindLamps, which then finds the twins)
+        OwnLights = FrontRoomsStairReceptacle.OwnsFace(face);
+        if (OwnLights) StairFinish();
         BindLamps();
         SetCharge(0f);
+    }
+
+    // At a stairwell's receptacle (A75): every slot of every renderer of the set takes its own-lights twin
+    // (FrontRoomsStairShell.OwnLightsTwin: only lights under 6 m, the stair's own, reach it; the map's lamps that light through
+    // the stair's walls and rise as the far door opens never do), as every kit in the stair; the LCD's own material is not on
+    // FrontRooms/Surface and comes back as it is. Every renderer casts shadows under the stair's soft spots, as the receptacle
+    // (the kit library leaves pieces under 0.3 m without; the reduced tier's spots cast none).
+    void StairFinish()
+    {
+        foreach (var r in GetComponentsInChildren<Renderer>(true))
+        {
+            var mats = r.sharedMaterials;
+            var changed = false;
+            for (var i = 0; i < mats.Length; i++)
+            {
+                var own = FrontRoomsStairShell.OwnLightsTwin(mats[i]);
+                if (own == mats[i]) continue;
+                mats[i] = own;
+                changed = true;
+            }
+            if (changed) r.sharedMaterials = mats;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        }
     }
 
     /// <summary>The pack's charge (0..1) and the docked screen. The lamps: red below FastUntil, green from it. The
@@ -351,6 +387,13 @@ public sealed class FrontRoomsPhoneCharger : MonoBehaviour
     {
         redOn = Resources.Load<Material>("Surfaces/Prop_LEDRed");
         greenOn = Resources.Load<Material>("Surfaces/Prop_LEDGreen");
+        // at a stairwell's receptacle the lit lenses are twins too, so SetLamp's swap stays in the stair's finish (the unlit ones,
+        // twins already, are found below by the same prefix: a twin's name keeps its source's as a prefix)
+        if (OwnLights)
+        {
+            redOn = FrontRoomsStairShell.OwnLightsTwin(redOn);
+            greenOn = FrontRoomsStairShell.OwnLightsTwin(greenOn);
+        }
         if (Cradle == null) return;
         foreach (var r in Cradle.GetComponentsInChildren<Renderer>(true))
         {

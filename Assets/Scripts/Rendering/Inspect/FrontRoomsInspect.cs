@@ -839,7 +839,8 @@ public static class FrontRoomsInspect
                 lookTarget = new Vector2(Mathf.Clamp(lookTarget.x + lookDegrees.x, -orbit, orbit), Mathf.Clamp(lookTarget.y + lookDegrees.y, -10f, 10f));
                 break;
             case InspectKind.Object:
-                turnTarget = new Vector2(turnTarget.x + lookDegrees.x, Mathf.Clamp(turnTarget.y - lookDegrees.y, -80f, 80f));
+                // D11 (InspectDef.noTurn): a handed card stays square on while it is read; look does not turn it.
+                if (!def.noTurn) turnTarget = new Vector2(turnTarget.x + lookDegrees.x, Mathf.Clamp(turnTarget.y - lookDegrees.y, -80f, 80f));
                 break;
             case InspectKind.Peek:
                 lookTarget = new Vector2(Mathf.Clamp(lookTarget.x + lookDegrees.x, -PeekYaw, PeekYaw), Mathf.Clamp(lookTarget.y + lookDegrees.y, -PeekPitch, PeekPitch));
@@ -1175,7 +1176,7 @@ public static class FrontRoomsInspect
         hintReturn = 1f;
         if (hintCounts[0] < FrontRoomsInspectCatalog.HintShowings) hintQueue[hintQueueLength++] = 0;
         if (ZoomInputWired && (zoomStep.offered || (FrontRoomsHandheld.Active && kind == InspectKind.Flat)) && kind != InspectKind.Object && kind != InspectKind.Peek && !FrontRoomsInspectTerminal.Owns && hintCounts[1] < FrontRoomsInspectCatalog.HintShowings) hintQueue[hintQueueLength++] = 1;
-        if (kind == InspectKind.Object && hintCounts[2] < FrontRoomsInspectCatalog.HintShowings) hintQueue[hintQueueLength++] = 2;
+        if (kind == InspectKind.Object && !def.noTurn && hintCounts[2] < FrontRoomsInspectCatalog.HintShowings) hintQueue[hintQueueLength++] = 2;   // no TURN where look does not turn (D11)
         if (hintQueueLength > 0) hintCounts[hintQueue[0]]++;
     }
 

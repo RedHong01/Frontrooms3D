@@ -14,10 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/ExitChainDrop
   Guid:
-    Data1: -1570020517
-    Data2: 1341228483
-    Data3: -1823869004
-    Data4: 1650286228
+    Data1: 2141434540
+    Data2: 1320271315
+    Data3: -686970226
+    Data4: -1035770110
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -27,6 +27,30 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 24
   Length: 1724
+--- !u!114 &-8714796274838617014
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/ExitClose/Impact
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: Impact
+  StudioPath: 
+  Min: 0
+  Max: 1
+  Default: 0
+  ID:
+    data1: 3946548767
+    data2: 3620491393
+  Type: 0
+  IsGlobal: 0
+  Labels: []
+  Exists: 1
 --- !u!114 &-8480870709991169003
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -41,10 +65,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Lock/KeyInsert
   Guid:
-    Data1: -898232088
-    Data2: 1291739908
-    Data3: -1312093788
-    Data4: 109013363
+    Data1: -2545262
+    Data2: 1306120454
+    Data3: -2095924349
+    Data4: 1413883687
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -68,10 +92,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Ambience/NorthDoorLeak
   Guid:
-    Data1: 592740727
-    Data2: 1181513436
-    Data3: -1034219092
-    Data4: 788993240
+    Data1: 1325975596
+    Data2: 1250020623
+    Data3: -679441532
+    Data4: -1283912929
   Banks:
   - {fileID: 1026721242600610676}
   IsStream: 1
@@ -95,10 +119,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Lock/KnobTurn
   Guid:
-    Data1: -871941851
-    Data2: 1162885657
-    Data3: 1016683435
-    Data4: -152020566
+    Data1: 306643645
+    Data2: 1197139844
+    Data3: 60990131
+    Data4: -2092433176
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -108,7 +132,7 @@ MonoBehaviour:
   MinDistance: 0.4
   MaxDistance: 14
   Length: 482
---- !u!114 &-8199912789113057259
+--- !u!114 &-8198124182060335565
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -118,94 +142,16 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/AirBed/Zone
+  m_Name: parameter:/Blow/Damage
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Zone
-  StudioPath: 
-  Min: 0
-  Max: 5
-  Default: 1
-  ID:
-    data1: 2133859092
-    data2: 4196799624
-  Type: 2
-  IsGlobal: 1
-  Labels:
-  - Low
-  - Standard
-  - Tall
-  - Office
-  - Stair
-  - Corridor
-  Exists: 1
---- !u!114 &-8131704063247311813
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/BlowCrack/Stage
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Stage
-  StudioPath: 
-  Min: 0
-  Max: 4
-  Default: 0
-  ID:
-    data1: 1684859359
-    data2: 1414141330
-  Type: 1
-  IsGlobal: 0
-  Labels: []
-  Exists: 1
---- !u!114 &-8056630898510576757
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Blow/Stage
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Stage
-  StudioPath: 
-  Min: 0
-  Max: 4
-  Default: 0
-  ID:
-    data1: 1684859359
-    data2: 1414141330
-  Type: 1
-  IsGlobal: 0
-  Labels: []
-  Exists: 1
---- !u!114 &-7920409256812851597
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Hum/Occlusion
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Occlusion
+  Name: Damage
   StudioPath: 
   Min: 0
   Max: 1
   Default: 0
   ID:
-    data1: 436752760
-    data2: 3567358737
+    data1: 3693757093
+    data2: 809812652
   Type: 0
   IsGlobal: 0
   Labels: []
@@ -224,10 +170,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Lock/KeyWithdraw
   Guid:
-    Data1: 1828326776
-    Data2: 1195863801
-    Data3: 1585117628
-    Data4: -1691883182
+    Data1: -433954968
+    Data2: 1295856865
+    Data3: 1061775535
+    Data4: -720996608
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -237,6 +183,54 @@ MonoBehaviour:
   MinDistance: 0.4
   MaxDistance: 14
   Length: 256
+--- !u!114 &-7872279347135203701
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/TitleTV/BeaconGain
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: BeaconGain
+  StudioPath: 
+  Min: -80
+  Max: 0
+  Default: 0
+  ID:
+    data1: 2060507535
+    data2: 1677059364
+  Type: 0
+  IsGlobal: 0
+  Labels: []
+  Exists: 1
+--- !u!114 &-7868193933175082466
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/Footstep/Dampness
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: Dampness
+  StudioPath: 
+  Min: 0
+  Max: 1
+  Default: 0.4
+  ID:
+    data1: 3043487907
+    data2: 3786177555
+  Type: 0
+  IsGlobal: 0
+  Labels: []
+  Exists: 1
 --- !u!114 &-7732141303885211019
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -251,10 +245,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Alarm/FoilBell
   Guid:
-    Data1: -1961333413
-    Data2: 1284953687
-    Data3: -1108229495
-    Data4: -1764932583
+    Data1: 1893489134
+    Data2: 1266803900
+    Data3: 2145103782
+    Data4: 5585967
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -278,22 +272,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/Swing
   Guid:
-    Data1: 979050905
-    Data2: 1202556577
-    Data3: -2009104239
-    Data4: -1890845451
+    Data1: -1970038170
+    Data2: 1160544136
+    Data3: -1996832323
+    Data4: -653130262
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
   Is3D: 1
   IsOneShot: 1
   Parameters:
-  - {fileID: -7439501221587309963}
-  - {fileID: -5679029716932341921}
+  - {fileID: -5821560286155516322}
+  - {fileID: 1628181289560283295}
   MinDistance: 1
   MaxDistance: 26
   Length: 0
---- !u!114 &-7439501221587309963
+--- !u!114 &-7226794618339441218
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -303,72 +297,19 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Swing/AngularVelocity
+  m_Name: parameter:/Footstep/PathGain
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: AngularVelocity
+  Name: PathGain
   StudioPath: 
   Min: 0
   Max: 1
-  Default: 0
+  Default: 1
   ID:
-    data1: 3828713422
-    data2: 709592364
+    data1: 803714531
+    data2: 2160150916
   Type: 0
   IsGlobal: 0
   Labels: []
-  Exists: 1
---- !u!114 &-7335097317845812524
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Footstep/RelayGait
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: RelayGait
-  StudioPath: 
-  Min: 0
-  Max: 2
-  Default: 0
-  ID:
-    data1: 149842808
-    data2: 1464496508
-  Type: 2
-  IsGlobal: 0
-  Labels:
-  - Walk
-  - Run
-  - Drag
-  Exists: 1
---- !u!114 &-7266265271225910865
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/StreamOpen/Leaf
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Leaf
-  StudioPath: 
-  Min: 0
-  Max: 1
-  Default: 0
-  ID:
-    data1: 4123624789
-    data2: 99248798
-  Type: 2
-  IsGlobal: 0
-  Labels:
-  - Lead
-  - Follow
   Exists: 1
 --- !u!114 &-7054754938026229070
 MonoBehaviour:
@@ -384,10 +325,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Window/FoilBlock
   Guid:
-    Data1: 1408508473
-    Data2: 1178553833
-    Data3: -662309985
-    Data4: 2087218910
+    Data1: 1777897849
+    Data2: 1262639835
+    Data3: -259010913
+    Data4: -2023764572
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -411,10 +352,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Lock/PadlockKnock
   Guid:
-    Data1: -775694004
-    Data2: 1198022552
-    Data3: 1227330982
-    Data4: -1941793441
+    Data1: -769613655
+    Data2: 1271174438
+    Data3: 314020540
+    Data4: 102634544
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -424,85 +365,7 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 24
   Length: 242
---- !u!114 &-6534783064759392417
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
-  m_Name: event:/Mechanism/Alarm/DoorHorn
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
-  Path: event:/Mechanism/Alarm/DoorHorn
-  Guid:
-    Data1: 1102967724
-    Data2: 1081850747
-    Data3: -197250913
-    Data4: -87341736
-  Banks:
-  - {fileID: 5976493076312977116}
-  IsStream: 0
-  Is3D: 1
-  IsOneShot: 1
-  Parameters: []
-  MinDistance: 2
-  MaxDistance: 45
-  Length: 1420
---- !u!114 &-6519739610061862885
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/HumBed/Tension
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Tension
-  StudioPath: 
-  Min: 0
-  Max: 1
-  Default: 0
-  ID:
-    data1: 1595129812
-    data2: 2122335011
-  Type: 0
-  IsGlobal: 1
-  Labels: []
-  Exists: 1
---- !u!114 &-6487668641479146956
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
-  m_Name: event:/Mechanism/Run/Reset
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
-  Path: event:/Mechanism/Run/Reset
-  Guid:
-    Data1: -1369733668
-    Data2: 1274306298
-    Data3: -254499394
-    Data4: 1650811709
-  Banks:
-  - {fileID: 5976493076312977116}
-  IsStream: 0
-  Is3D: 1
-  IsOneShot: 1
-  Parameters: []
-  MinDistance: 1.5
-  MaxDistance: 30
-  Length: 453
---- !u!114 &-6393356064683443438
+--- !u!114 &-6810855062787470880
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -520,8 +383,8 @@ MonoBehaviour:
   Max: 5
   Default: 1
   ID:
-    data1: 2133859092
-    data2: 4196799624
+    data1: 1088052771
+    data2: 1531681071
   Type: 2
   IsGlobal: 1
   Labels:
@@ -532,7 +395,61 @@ MonoBehaviour:
   - Stair
   - Corridor
   Exists: 1
---- !u!114 &-6327514348026011010
+--- !u!114 &-6534783064759392417
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Mechanism/Alarm/DoorHorn
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/Mechanism/Alarm/DoorHorn
+  Guid:
+    Data1: -179113821
+    Data2: 1237246344
+    Data3: 226938300
+    Data4: -917103927
+  Banks:
+  - {fileID: 5976493076312977116}
+  IsStream: 0
+  Is3D: 1
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 2
+  MaxDistance: 45
+  Length: 1420
+--- !u!114 &-6487668641479146956
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Mechanism/Run/Reset
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/Mechanism/Run/Reset
+  Guid:
+    Data1: -1478377330
+    Data2: 1131046121
+    Data3: 1302761371
+    Data4: 1449952077
+  Banks:
+  - {fileID: 5976493076312977116}
+  IsStream: 0
+  Is3D: 1
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1.5
+  MaxDistance: 30
+  Length: 453
+--- !u!114 &-6468540314719148428
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -542,21 +459,48 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/StopLimit/Impact
+  m_Name: parameter:/Tension
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Impact
-  StudioPath: 
+  Name: Tension
+  StudioPath: parameter:/Tension
   Min: 0
   Max: 1
   Default: 0
   ID:
-    data1: 1122898690
-    data2: 3001394975
+    data1: 2063228309
+    data2: 3457852983
   Type: 0
-  IsGlobal: 0
+  IsGlobal: 1
   Labels: []
   Exists: 1
---- !u!114 &-6222186980573452293
+--- !u!114 &-6203221856312222375
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Mechanism/Lock/BoltRetract
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/Mechanism/Lock/BoltRetract
+  Guid:
+    Data1: -699628415
+    Data2: 1181859860
+    Data3: -1893746027
+    Data4: -1462916890
+  Banks:
+  - {fileID: 5976493076312977116}
+  IsStream: 0
+  Is3D: 1
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 0.4
+  MaxDistance: 14
+  Length: 323
+--- !u!114 &-6064555058757865454
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -574,39 +518,12 @@ MonoBehaviour:
   Max: 1
   Default: 0.4
   ID:
-    data1: 2191342400
-    data2: 3278832079
+    data1: 3043487907
+    data2: 3786177555
   Type: 0
   IsGlobal: 0
   Labels: []
   Exists: 1
---- !u!114 &-6203221856312222375
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
-  m_Name: event:/Mechanism/Lock/BoltRetract
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
-  Path: event:/Mechanism/Lock/BoltRetract
-  Guid:
-    Data1: 1700887284
-    Data2: 1077479288
-    Data3: 583769787
-    Data4: 399118130
-  Banks:
-  - {fileID: 5976493076312977116}
-  IsStream: 0
-  Is3D: 1
-  IsOneShot: 1
-  Parameters: []
-  MinDistance: 0.4
-  MaxDistance: 14
-  Length: 323
 --- !u!114 &-6019423734719772026
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -621,22 +538,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Relay/Presence
   Guid:
-    Data1: -703720078
-    Data2: 1127405806
-    Data3: 1234185387
-    Data4: 1557756038
+    Data1: -1552470513
+    Data2: 1182371806
+    Data3: -1260745834
+    Data4: 838533601
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
   Is3D: 1
   IsOneShot: 0
   Parameters:
-  - {fileID: 1830605284771419827}
-  - {fileID: 153072836655542866}
+  - {fileID: 3467464778447837637}
+  - {fileID: 2263494051549361474}
   MinDistance: 2
   MaxDistance: 30
   Length: 4000
---- !u!114 &-6018331377536977146
+--- !u!114 &-5965902261821576515
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -646,16 +563,43 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Footstep/PathGain
+  m_Name: parameter:/Footstep/Gait
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: PathGain
+  Name: Gait
+  StudioPath: 
+  Min: 0
+  Max: 2
+  Default: 0
+  ID:
+    data1: 582397901
+    data2: 784115194
+  Type: 2
+  IsGlobal: 0
+  Labels:
+  - Walk
+  - Run
+  - Stop
+  Exists: 1
+--- !u!114 &-5939082161531124542
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/Footstep/Occlusion
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: Occlusion
   StudioPath: 
   Min: 0
   Max: 1
-  Default: 1
+  Default: 0
   ID:
-    data1: 3520455598
-    data2: 2222749237
+    data1: 1181720789
+    data2: 2845240917
   Type: 0
   IsGlobal: 0
   Labels: []
@@ -674,10 +618,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Relay/LockOnShort
   Guid:
-    Data1: 585790525
-    Data2: 1171873637
-    Data3: -969360737
-    Data4: -1267674390
+    Data1: 710848654
+    Data2: 1318415035
+    Data3: 845961879
+    Data4: -195372483
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -701,21 +645,21 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/StreamOpen
   Guid:
-    Data1: 1123338537
-    Data2: 1177023152
-    Data3: -1692310388
-    Data4: -746202411
+    Data1: 335574792
+    Data2: 1226130569
+    Data3: -1664917623
+    Data4: -229886800
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
   Is3D: 1
   IsOneShot: 1
   Parameters:
-  - {fileID: -7266265271225910865}
+  - {fileID: 4865784702477525800}
   MinDistance: 1
   MaxDistance: 26
   Length: 998
---- !u!114 &-5679029716932341921
+--- !u!114 &-5821560286155516322
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -725,18 +669,42 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Swing/Openness
+  m_Name: parameter:/Swing/AngularVelocity
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Openness
+  Name: AngularVelocity
   StudioPath: 
   Min: 0
   Max: 1
   Default: 0
   ID:
-    data1: 1705211716
-    data2: 198805278
+    data1: 672267657
+    data2: 3937861234
   Type: 0
   IsGlobal: 0
+  Labels: []
+  Exists: 1
+--- !u!114 &-5784006121714170552
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/Tier
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: Tier
+  StudioPath: parameter:/Tier
+  Min: 0
+  Max: 4
+  Default: 0
+  ID:
+    data1: 2424009050
+    data2: 1610624295
+  Type: 1
+  IsGlobal: 1
   Labels: []
   Exists: 1
 --- !u!114 &-5623231116833517317
@@ -754,7 +722,7 @@ MonoBehaviour:
   Path: FMOD/FrontRooms/Build/Desktop/Music.bank
   Name: Music
   StudioPath: bank:/Music
-  lastModified: 639293215949045793
+  lastModified: 639319329646465086
   FileSizes:
   - Name: Desktop
     Value: 1326
@@ -773,10 +741,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Music/Title
   Guid:
-    Data1: -2085769157
-    Data2: 1170764524
-    Data3: -513674613
-    Data4: 948936
+    Data1: 476491623
+    Data2: 1190937828
+    Data3: -1598232693
+    Data4: -1520514826
   Banks:
   - {fileID: -5623231116833517317}
   IsStream: 0
@@ -800,10 +768,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/UI/HudLockTug
   Guid:
-    Data1: 492652961
-    Data2: 1115882769
-    Data3: 462347439
-    Data4: -1172195505
+    Data1: -2135800713
+    Data2: 1261790742
+    Data3: 1286045094
+    Data4: -584560078
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -813,6 +781,30 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 20
   Length: 500
+--- !u!114 &-5345637462826263407
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/LatchStrike/Impact
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: Impact
+  StudioPath: 
+  Min: 0
+  Max: 1
+  Default: 0
+  ID:
+    data1: 3946548767
+    data2: 3620491393
+  Type: 0
+  IsGlobal: 0
+  Labels: []
+  Exists: 1
 --- !u!114 &-5311518875346717309
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -827,10 +819,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/UI/HudUnlockDrop
   Guid:
-    Data1: 882283027
-    Data2: 1315953797
-    Data3: 195394953
-    Data4: -774189371
+    Data1: -1477117993
+    Data2: 1266383116
+    Data3: -628778859
+    Data4: -1080372642
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -840,33 +832,6 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 20
   Length: 450
---- !u!114 &-5277410312311630775
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Footstep/Gait
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Gait
-  StudioPath: 
-  Min: 0
-  Max: 2
-  Default: 0
-  ID:
-    data1: 460858450
-    data2: 1343081152
-  Type: 2
-  IsGlobal: 0
-  Labels:
-  - Walk
-  - Run
-  - Stop
-  Exists: 1
 --- !u!114 &-5260517751000963633
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -881,10 +846,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Window/FoilMagnet
   Guid:
-    Data1: -2140772109
-    Data2: 1122194891
-    Data3: 733754043
-    Data4: 1394113498
+    Data1: -1202643148
+    Data2: 1316983721
+    Data3: -1476994417
+    Data4: -637350627
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -894,6 +859,30 @@ MonoBehaviour:
   MinDistance: 0.5
   MaxDistance: 12
   Length: 88
+--- !u!114 &-5131342834230114153
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/StopLimit/Impact
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: Impact
+  StudioPath: 
+  Min: 0
+  Max: 1
+  Default: 0
+  ID:
+    data1: 3946548767
+    data2: 3620491393
+  Type: 0
+  IsGlobal: 0
+  Labels: []
+  Exists: 1
 --- !u!114 &-5014033019846477466
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -908,10 +897,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Ambience/NorthDoorWhistle
   Guid:
-    Data1: -2085419570
-    Data2: 1315179435
-    Data3: -1053313878
-    Data4: 326202511
+    Data1: 425858884
+    Data2: 1244077768
+    Data3: 1237042622
+    Data4: -1755864031
   Banks:
   - {fileID: 1026721242600610676}
   IsStream: 0
@@ -935,10 +924,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/Locked
   Guid:
-    Data1: 445759861
-    Data2: 1092243699
-    Data3: -556526677
-    Data4: -2103010215
+    Data1: -1115204582
+    Data2: 1245220761
+    Data3: -1795860812
+    Data4: -954084948
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -962,10 +951,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/UI/HudKeyFlight
   Guid:
-    Data1: 1110732160
-    Data2: 1159984291
-    Data3: -21084780
-    Data4: -1274518829
+    Data1: -2077049578
+    Data2: 1304944552
+    Data3: 1736285073
+    Data4: 2080991235
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -989,10 +978,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/FastSwing
   Guid:
-    Data1: -977346442
-    Data2: 1152758196
-    Data3: 1580202122
-    Data4: -760375501
+    Data1: 2057010710
+    Data2: 1206127413
+    Data3: -1810838596
+    Data4: 55741479
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -1016,19 +1005,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Foley/Player/Footstep
   Guid:
-    Data1: 1100227050
-    Data2: 1199597037
-    Data3: 1622919606
-    Data4: 693516068
+    Data1: -2084839836
+    Data2: 1254317558
+    Data3: 992847235
+    Data4: -1693675889
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
   Is3D: 1
   IsOneShot: 1
   Parameters:
-  - {fileID: -6222186980573452293}
-  - {fileID: -4227914934377705183}
-  - {fileID: -5277410312311630775}
+  - {fileID: -5965902261821576515}
+  - {fileID: 3162289127425474113}
+  - {fileID: -6064555058757865454}
   MinDistance: 0.5
   MaxDistance: 16
   Length: 503
@@ -1046,10 +1035,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/SlamBang
   Guid:
-    Data1: -1172235014
-    Data2: 1189009415
-    Data3: -395640688
-    Data4: -1319981719
+    Data1: 1100613738
+    Data2: 1230329417
+    Data3: 1826144684
+    Data4: -451049643
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -1059,7 +1048,7 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 40
   Length: 1434
---- !u!114 &-4471737626526349523
+--- !u!114 &-4265991129411025761
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1069,71 +1058,19 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/LatchStrike/Impact
+  m_Name: parameter:/Breath/Stamina
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Impact
+  Name: Stamina
   StudioPath: 
   Min: 0
   Max: 1
-  Default: 0
+  Default: 1
   ID:
-    data1: 1122898690
-    data2: 3001394975
+    data1: 2868143602
+    data2: 317977427
   Type: 0
   IsGlobal: 0
   Labels: []
-  Exists: 1
---- !u!114 &-4338279253571592944
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/TitleTV/BeaconCutoff
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: BeaconCutoff
-  StudioPath: 
-  Min: 100
-  Max: 22000
-  Default: 22000
-  ID:
-    data1: 3868212718
-    data2: 2460950035
-  Type: 0
-  IsGlobal: 0
-  Labels: []
-  Exists: 1
---- !u!114 &-4227914934377705183
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Footstep/Surface
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Surface
-  StudioPath: 
-  Min: 0
-  Max: 3
-  Default: 0
-  ID:
-    data1: 3068338648
-    data2: 1477293444
-  Type: 2
-  IsGlobal: 0
-  Labels:
-  - Carpet
-  - CarpetTile
-  - Metal
-  - VCT
   Exists: 1
 --- !u!114 &-4158058879334311875
 MonoBehaviour:
@@ -1149,17 +1086,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Ambience/FixtureEvent
   Guid:
-    Data1: 1772722414
-    Data2: 1079838228
-    Data3: -1494508405
-    Data4: 1874761623
+    Data1: -1690909143
+    Data2: 1270223491
+    Data3: 472581248
+    Data4: 941823824
   Banks:
   - {fileID: 1026721242600610676}
   IsStream: 0
   Is3D: 1
   IsOneShot: 1
   Parameters:
-  - {fileID: 5120717156951148684}
+  - {fileID: 6166116100425050112}
   MinDistance: 0.5
   MaxDistance: 14
   Length: 1904
@@ -1177,10 +1114,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Lock/PadlockRelease
   Guid:
-    Data1: -1551573503
-    Data2: 1298408733
-    Data3: 846455227
-    Data4: 1694149375
+    Data1: -745577961
+    Data2: 1242058458
+    Data3: 1007161483
+    Data4: 1087129762
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -1204,10 +1141,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/UI/HudKeyLand
   Guid:
-    Data1: -2109222516
-    Data2: 1147691287
-    Data3: 255493812
-    Data4: -193549172
+    Data1: 1989498344
+    Data2: 1093354253
+    Data3: 410664372
+    Data4: 2052260547
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -1231,10 +1168,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/Handle
   Guid:
-    Data1: 1016954945
-    Data2: 1327546424
-    Data3: 1824341903
-    Data4: -1104114335
+    Data1: -344859936
+    Data2: 1183877868
+    Data3: -1372494181
+    Data4: 1583258788
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -1258,10 +1195,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/ExitBar
   Guid:
-    Data1: 1270621122
-    Data2: 1090263161
-    Data3: -836719963
-    Data4: -1219621114
+    Data1: 1514139991
+    Data2: 1083097683
+    Data3: 1189097642
+    Data4: 71628795
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -1285,10 +1222,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Lock/PadlockKeyTurn
   Guid:
-    Data1: 1922495541
-    Data2: 1281529091
-    Data3: -18542147
-    Data4: -935871278
+    Data1: 15299162
+    Data2: 1288275620
+    Data3: -624094544
+    Data4: -1369188
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -1298,32 +1235,6 @@ MonoBehaviour:
   MinDistance: 0.4
   MaxDistance: 14
   Length: 151
---- !u!114 &-2819139708650030811
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/BlowCrack/DoorType
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: DoorType
-  StudioPath: 
-  Min: 0
-  Max: 1
-  Default: 0
-  ID:
-    data1: 546453474
-    data2: 815868432
-  Type: 2
-  IsGlobal: 0
-  Labels:
-  - Wood
-  - Steel
-  Exists: 1
 --- !u!114 &-2708695275253143498
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1338,10 +1249,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Foley/Player/Cloth
   Guid:
-    Data1: -1307713369
-    Data2: 1282010284
-    Data3: -746550647
-    Data4: 1091786733
+    Data1: -1760759914
+    Data2: 1100630786
+    Data3: -935288951
+    Data4: -1721727939
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -1365,10 +1276,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Lock/PadlockKeyIn
   Guid:
-    Data1: 1409006727
-    Data2: 1122523363
-    Data3: 1930306974
-    Data4: 1833259040
+    Data1: 1953170167
+    Data2: 1144676527
+    Data3: -43307856
+    Data4: -1169729813
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -1392,10 +1303,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/ExitCloser
   Guid:
-    Data1: -288597271
-    Data2: 1246109183
-    Data3: -372032867
-    Data4: -717653717
+    Data1: -164075119
+    Data2: 1270820298
+    Data3: 1309780666
+    Data4: 1291706073
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -1405,7 +1316,7 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 18
   Length: 566
---- !u!114 &-2313881364015385899
+--- !u!114 &-2238127666047874088
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1415,19 +1326,23 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Footstep/Dampness
+  m_Name: parameter:/Stinger/RelayState
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Dampness
+  Name: RelayState
   StudioPath: 
   Min: 0
-  Max: 1
-  Default: 0.4
+  Max: 3
+  Default: 0
   ID:
-    data1: 2191342400
-    data2: 3278832079
-  Type: 0
+    data1: 1568485784
+    data2: 1104250850
+  Type: 2
   IsGlobal: 0
-  Labels: []
+  Labels:
+  - Hunt
+  - Search
+  - Chase
+  - Lost
   Exists: 1
 --- !u!114 &-2139290115423491958
 MonoBehaviour:
@@ -1443,10 +1358,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Run/TransferRelay
   Guid:
-    Data1: 2002530428
-    Data2: 1105648429
-    Data3: -1544267895
-    Data4: -732361310
+    Data1: -1499062093
+    Data2: 1222351822
+    Data3: 22838404
+    Data4: -851770805
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -1470,10 +1385,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Window/Crack
   Guid:
-    Data1: 172355769
-    Data2: 1106475665
-    Data3: -14873176
-    Data4: 2014795351
+    Data1: 543724380
+    Data2: 1215232830
+    Data3: 474473120
+    Data4: -226409613
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -1497,10 +1412,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Window/SashRailLand
   Guid:
-    Data1: -1872147565
-    Data2: 1092894203
-    Data3: 276429711
-    Data4: -411168600
+    Data1: -313245586
+    Data2: 1098012766
+    Data3: -644561254
+    Data4: -1236401796
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -1510,6 +1425,59 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 20
   Length: 254
+--- !u!114 &-1620496757244842619
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/StreamClose/Leaf
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: Leaf
+  StudioPath: 
+  Min: 0
+  Max: 1
+  Default: 0
+  ID:
+    data1: 1043262981
+    data2: 884067848
+  Type: 2
+  IsGlobal: 0
+  Labels:
+  - Lead
+  - Follow
+  Exists: 1
+--- !u!114 &-1578678329169752611
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Phone/Unplug
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/Phone/Unplug
+  Guid:
+    Data1: -714772743
+    Data2: 1081051511
+    Data3: 1068844692
+    Data4: -1341064682
+  Banks:
+  - {fileID: 5976493076312977116}
+  IsStream: 0
+  Is3D: 1
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 0.5
+  MaxDistance: 8
+  Length: 351
 --- !u!114 &-1466755442497111131
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1524,10 +1492,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Screen/PowerOn
   Guid:
-    Data1: -725828993
-    Data2: 1340620601
-    Data3: -901290334
-    Data4: -1034805236
+    Data1: 1256457759
+    Data2: 1273183127
+    Data3: -880721245
+    Data4: -1170021472
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -1551,10 +1519,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Lock/PadlockTap
   Guid:
-    Data1: 1287099657
-    Data2: 1204037174
-    Data3: 84727730
-    Data4: 685338545
+    Data1: 1147060017
+    Data2: 1213883044
+    Data3: -1814080067
+    Data4: -514381022
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -1564,30 +1532,6 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 18
   Length: 123
---- !u!114 &-1351963976520506521
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Fixture/Level
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Level
-  StudioPath: 
-  Min: 0
-  Max: 1
-  Default: 1
-  ID:
-    data1: 1845725645
-    data2: 2632785650
-  Type: 0
-  IsGlobal: 0
-  Labels: []
-  Exists: 1
 --- !u!114 &-1328778628260732529
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1602,17 +1546,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/StreamClose
   Guid:
-    Data1: -183910782
-    Data2: 1144286957
-    Data3: 140559773
-    Data4: -1742229363
+    Data1: 481524723
+    Data2: 1144665130
+    Data3: 1078317449
+    Data4: -620526109
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
   Is3D: 1
   IsOneShot: 1
   Parameters:
-  - {fileID: 8937113148298379109}
+  - {fileID: -1620496757244842619}
   MinDistance: 1
   MaxDistance: 26
   Length: 1880
@@ -1630,10 +1574,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Foley/Player/KeyPickup
   Guid:
-    Data1: 749004492
-    Data2: 1293104028
-    Data3: -1182710368
-    Data4: -1743586183
+    Data1: -1538912765
+    Data2: 1307008287
+    Data3: 759217038
+    Data4: -1986525229
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -1657,10 +1601,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Lock/KnobReturn
   Guid:
-    Data1: 156277310
-    Data2: 1102307834
-    Data3: 405369503
-    Data4: 812725987
+    Data1: 697056691
+    Data2: 1085729486
+    Data3: -1357303390
+    Data4: -1381886337
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -1670,7 +1614,34 @@ MonoBehaviour:
   MinDistance: 0.4
   MaxDistance: 14
   Length: 222
---- !u!114 &-775332770102439277
+--- !u!114 &-633757195758819196
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Phone/ReadOpen
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/Phone/ReadOpen
+  Guid:
+    Data1: 1619832010
+    Data2: 1202286014
+    Data3: 338188721
+    Data4: 1826107469
+  Banks:
+  - {fileID: 5976493076312977116}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 270
+--- !u!114 &-627294162170233982
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1680,43 +1651,49 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Tier
+  m_Name: parameter:/Fixture/Level
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Tier
-  StudioPath: parameter:/Tier
-  Min: 0
-  Max: 4
-  Default: 0
-  ID:
-    data1: 4063685324
-    data2: 1123241550
-  Type: 1
-  IsGlobal: 1
-  Labels: []
-  Exists: 1
---- !u!114 &-555458434225660932
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Footstep/Occlusion
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Occlusion
+  Name: Level
   StudioPath: 
   Min: 0
   Max: 1
-  Default: 0
+  Default: 1
   ID:
-    data1: 436752760
-    data2: 3567358737
+    data1: 1127785716
+    data2: 3416856277
   Type: 0
   IsGlobal: 0
   Labels: []
+  Exists: 1
+--- !u!114 &-460462876941746667
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/AirBed/Zone
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: Zone
+  StudioPath: 
+  Min: 0
+  Max: 5
+  Default: 1
+  ID:
+    data1: 1088052771
+    data2: 1531681071
+  Type: 2
+  IsGlobal: 1
+  Labels:
+  - Low
+  - Standard
+  - Tall
+  - Office
+  - Stair
+  - Corridor
   Exists: 1
 --- !u!114 &-95955771732203991
 MonoBehaviour:
@@ -1732,10 +1709,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Screen/Whine
   Guid:
-    Data1: -2045284312
-    Data2: 1131920636
-    Data3: 149122704
-    Data4: 1673672038
+    Data1: -1259296608
+    Data2: 1304680974
+    Data3: 897256078
+    Data4: -187422730
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 1
@@ -1850,16 +1827,25 @@ MonoBehaviour:
   - {fileID: -6534783064759392417}
   - {fileID: 8795284292457453409}
   - {fileID: -5260517751000963633}
+  - {fileID: 943085361239441293}
+  - {fileID: 3013460012311331676}
+  - {fileID: 568939771734951501}
+  - {fileID: 4186485919514045256}
+  - {fileID: -633757195758819196}
+  - {fileID: 9193949415805304025}
+  - {fileID: 1252249413629990286}
+  - {fileID: -1578678329169752611}
+  - {fileID: 6328587463417045120}
   EditorParameters:
-  - {fileID: 47147581613779792}
-  - {fileID: -6393356064683443438}
-  - {fileID: -775332770102439277}
+  - {fileID: -5784006121714170552}
+  - {fileID: -6810855062787470880}
+  - {fileID: -6468540314719148428}
   MasterBanks:
   - {fileID: 461052681647789301}
   StringsBanks:
   - {fileID: 328245436203601040}
   cacheVersion: 131861
-  cacheTime: 639293215949189916
+  cacheTime: 639319329646552680
   SerializableEventsDict:
   - key: event:/Ambience/HumBed
     index: 0
@@ -2033,6 +2019,24 @@ MonoBehaviour:
     index: 84
   - key: event:/Mechanism/Window/FoilMagnet
     index: 85
+  - key: event:/Phone/Lower
+    index: 86
+  - key: event:/Phone/Dock
+    index: 87
+  - key: event:/Phone/Raise
+    index: 88
+  - key: event:/Phone/Key
+    index: 89
+  - key: event:/Phone/ReadOpen
+    index: 90
+  - key: event:/Phone/ReadClose
+    index: 91
+  - key: event:/Phone/LowBattery
+    index: 92
+  - key: event:/Phone/Unplug
+    index: 93
+  - key: event:/Phone/ChargerHum
+    index: 94
 --- !u!114 &1284868805183098
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2047,10 +2051,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Window/SashGive
   Guid:
-    Data1: -1183633842
-    Data2: 1318289467
-    Data3: -135692139
-    Data4: 279448229
+    Data1: 1853203721
+    Data2: 1304869833
+    Data3: -1418616645
+    Data4: -706764176
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -2060,34 +2064,6 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 16
   Length: 881
---- !u!114 &14698351876291537
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Stinger/RelayState
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: RelayState
-  StudioPath: 
-  Min: 0
-  Max: 3
-  Default: 0
-  ID:
-    data1: 1446974085
-    data2: 4035170095
-  Type: 2
-  IsGlobal: 0
-  Labels:
-  - Hunt
-  - Search
-  - Chase
-  - Lost
-  Exists: 1
 --- !u!114 &33173617175404261
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2102,10 +2078,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/ExitChainRun
   Guid:
-    Data1: 1614609820
-    Data2: 1318749110
-    Data3: -1995775815
-    Data4: -1441712239
+    Data1: 1217995189
+    Data2: 1098420958
+    Data3: 1079798172
+    Data4: 27165990
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -2129,44 +2105,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/LatchStrike
   Guid:
-    Data1: 493151777
-    Data2: 1306964880
-    Data3: -746289790
-    Data4: 136705668
+    Data1: 57337797
+    Data2: 1091556486
+    Data3: 1204180392
+    Data4: -817978287
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
   Is3D: 1
   IsOneShot: 1
   Parameters:
-  - {fileID: -4471737626526349523}
+  - {fileID: -5345637462826263407}
   MinDistance: 1
   MaxDistance: 26
   Length: 900
---- !u!114 &47147581613779792
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Tension
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Tension
-  StudioPath: parameter:/Tension
-  Min: 0
-  Max: 1
-  Default: 0
-  ID:
-    data1: 1595129812
-    data2: 2122335011
-  Type: 0
-  IsGlobal: 1
-  Labels: []
-  Exists: 1
 --- !u!114 &101055985521981938
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2181,10 +2133,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/ExitChainTug
   Guid:
-    Data1: -1916747396
-    Data2: 1157503890
-    Data3: -1574020673
-    Data4: -2060245206
+    Data1: 1123606337
+    Data2: 1173355280
+    Data3: -1744157506
+    Data4: -557897376
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -2194,30 +2146,6 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 24
   Length: 604
---- !u!114 &153072836655542866
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Presence/Occlusion
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Occlusion
-  StudioPath: 
-  Min: 0
-  Max: 1
-  Default: 0
-  ID:
-    data1: 436752760
-    data2: 3567358737
-  Type: 0
-  IsGlobal: 0
-  Labels: []
-  Exists: 1
 --- !u!114 &159246245729214954
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2232,10 +2160,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/ExitChainSlip
   Guid:
-    Data1: 1829928288
-    Data2: 1322079390
-    Data3: 2077373317
-    Data4: 405842229
+    Data1: -506609306
+    Data2: 1129170100
+    Data3: 1271517362
+    Data4: -287234909
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -2259,10 +2187,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/Break
   Guid:
-    Data1: -1896902087
-    Data2: 1262781435
-    Data3: -367683681
-    Data4: -69633537
+    Data1: 1360888514
+    Data2: 1307359585
+    Data3: -1474121818
+    Data4: 5838286
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -2272,6 +2200,30 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 40
   Length: 961
+--- !u!114 &301316824065551848
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/HumBed/Tension
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: Tension
+  StudioPath: 
+  Min: 0
+  Max: 1
+  Default: 0
+  ID:
+    data1: 2063228309
+    data2: 3457852983
+  Type: 0
+  IsGlobal: 1
+  Labels: []
+  Exists: 1
 --- !u!114 &328245436203601040
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2287,12 +2239,36 @@ MonoBehaviour:
   Path: FMOD/FrontRooms/Build/Desktop/Master.strings.bank
   Name: Master.strings
   StudioPath: bank:/Master.strings
-  lastModified: 639293215948910372
+  lastModified: 639319329646457360
   FileSizes:
   - Name: Desktop
-    Value: 6454
+    Value: 6876
   - Name: Desktop 2
-    Value: 6454
+    Value: 6876
+  Exists: 1
+--- !u!114 &395986225228639340
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/Hum/PathGain
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: PathGain
+  StudioPath: 
+  Min: 0
+  Max: 1
+  Default: 1
+  ID:
+    data1: 803714531
+    data2: 2160150916
+  Type: 0
+  IsGlobal: 0
+  Labels: []
   Exists: 1
 --- !u!114 &461052681647789301
 MonoBehaviour:
@@ -2309,10 +2285,114 @@ MonoBehaviour:
   Path: FMOD/FrontRooms/Build/Desktop/Master.bank
   Name: Master
   StudioPath: bank:/Master
-  lastModified: 639293215948775473
+  lastModified: 639319329646444814
   FileSizes:
   - Name: Desktop
-    Value: 4932
+    Value: 5198
+  Exists: 1
+--- !u!114 &473876127510133255
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/Blow/DoorType
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: DoorType
+  StudioPath: 
+  Min: 0
+  Max: 1
+  Default: 0
+  ID:
+    data1: 4170150596
+    data2: 488235470
+  Type: 2
+  IsGlobal: 0
+  Labels:
+  - Wood
+  - Steel
+  Exists: 1
+--- !u!114 &568939771734951501
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Phone/Raise
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/Phone/Raise
+  Guid:
+    Data1: 1287923294
+    Data2: 1216135578
+    Data3: -1182981742
+    Data4: 1722511850
+  Banks:
+  - {fileID: 5976493076312977116}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 390
+--- !u!114 &943085361239441293
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Phone/Lower
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/Phone/Lower
+  Guid:
+    Data1: -313046006
+    Data2: 1210851425
+    Data3: 134131625
+    Data4: 1919488678
+  Banks:
+  - {fileID: 5976493076312977116}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 303
+--- !u!114 &1003251640625594701
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/HumBed/Groan
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: Groan
+  StudioPath: 
+  Min: 0
+  Max: 1
+  Default: 0
+  ID:
+    data1: 1555499735
+    data2: 2113653821
+  Type: 0
+  IsGlobal: 0
+  Labels: []
   Exists: 1
 --- !u!114 &1026721242600610676
 MonoBehaviour:
@@ -2329,11 +2409,38 @@ MonoBehaviour:
   Path: FMOD/FrontRooms/Build/Desktop/Ambience.bank
   Name: Ambience
   StudioPath: bank:/Ambience
-  lastModified: 639293215948646115
+  lastModified: 639319329646377969
   FileSizes:
   - Name: Desktop
     Value: 1288640
   Exists: 1
+--- !u!114 &1252249413629990286
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Phone/LowBattery
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/Phone/LowBattery
+  Guid:
+    Data1: 1464885742
+    Data2: 1098789598
+    Data3: -1314048097
+    Data4: -2105615740
+  Banks:
+  - {fileID: 5976493076312977116}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 236
 --- !u!114 &1293493856690758314
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2348,10 +2455,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Run/MainsDrop
   Guid:
-    Data1: 1579747614
-    Data2: 1244572218
-    Data3: 1207991170
-    Data4: 872931813
+    Data1: 2050754679
+    Data2: 1340593611
+    Data3: -168605513
+    Data4: -1846880271
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -2375,10 +2482,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/ExitChainSway
   Guid:
-    Data1: 1895021597
-    Data2: 1125309314
-    Data3: -1402469749
-    Data4: -872602569
+    Data1: -1537861068
+    Data2: 1200692587
+    Data3: 1431406015
+    Data4: 1032458608
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -2388,6 +2495,30 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 18
   Length: 1282
+--- !u!114 &1628181289560283295
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/Swing/Openness
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: Openness
+  StudioPath: 
+  Min: 0
+  Max: 1
+  Default: 0
+  ID:
+    data1: 4016893365
+    data2: 171568452
+  Type: 0
+  IsGlobal: 0
+  Labels: []
+  Exists: 1
 --- !u!114 &1699102755810120690
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2402,17 +2533,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/ExitClose
   Guid:
-    Data1: 262110057
-    Data2: 1118117420
-    Data3: -2099602802
-    Data4: 1114110979
+    Data1: -463480272
+    Data2: 1334832665
+    Data3: -1881048940
+    Data4: 1496478195
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
   Is3D: 1
   IsOneShot: 1
   Parameters:
-  - {fileID: 8389152805146869692}
+  - {fileID: -8714796274838617014}
   MinDistance: 1
   MaxDistance: 26
   Length: 796
@@ -2430,10 +2561,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/NorthOpen
   Guid:
-    Data1: 149118853
-    Data2: 1300633872
-    Data3: 575584387
-    Data4: -780620137
+    Data1: 1089642230
+    Data2: 1189891891
+    Data3: 1031816599
+    Data4: 895251798
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -2443,7 +2574,7 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 24
   Length: 804
---- !u!114 &1830605284771419827
+--- !u!114 &2263494051549361474
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -2461,8 +2592,8 @@ MonoBehaviour:
   Max: 1
   Default: 0
   ID:
-    data1: 3042895280
-    data2: 4102809427
+    data1: 1305970350
+    data2: 3551165966
   Type: 0
   IsGlobal: 0
   Labels: []
@@ -2481,10 +2612,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Window/Shatter
   Guid:
-    Data1: 1460357445
-    Data2: 1210216412
-    Data3: 233204411
-    Data4: -1223883325
+    Data1: -1925162378
+    Data2: 1299223338
+    Data3: -1131034448
+    Data4: -1361357221
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -2508,18 +2639,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/BlowCrack
   Guid:
-    Data1: -221439805
-    Data2: 1341431448
-    Data3: 411530636
-    Data4: 604110438
+    Data1: -1008623500
+    Data2: 1129440903
+    Data3: 2002816416
+    Data4: 1405457557
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
   Is3D: 1
   IsOneShot: 1
   Parameters:
-  - {fileID: -8131704063247311813}
-  - {fileID: -2819139708650030811}
+  - {fileID: 8773334957646615594}
+  - {fileID: 9092235926728467711}
   MinDistance: 1
   MaxDistance: 36
   Length: 504
@@ -2537,19 +2668,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/Blow
   Guid:
-    Data1: -1557597045
-    Data2: 1256008026
-    Data3: -1415089744
-    Data4: -1606235554
+    Data1: -194950386
+    Data2: 1091044819
+    Data3: 1219734165
+    Data4: -754362466
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
   Is3D: 1
   IsOneShot: 1
   Parameters:
-  - {fileID: -8056630898510576757}
-  - {fileID: 7998395921761036279}
-  - {fileID: 8587829663989782659}
+  - {fileID: -8198124182060335565}
+  - {fileID: 473876127510133255}
+  - {fileID: 7555254412990823813}
   MinDistance: 1
   MaxDistance: 36
   Length: 1097
@@ -2567,10 +2698,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Screen/PowerOff
   Guid:
-    Data1: 1554220576
-    Data2: 1299182596
-    Data3: 867937665
-    Data4: -465007329
+    Data1: 1820307435
+    Data2: 1284628601
+    Data3: -1235000156
+    Data4: 796617228
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -2594,21 +2725,48 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Ambience/Fixture
   Guid:
-    Data1: -1318700872
-    Data2: 1144395519
-    Data3: 490555064
-    Data4: -1138177541
+    Data1: 525706078
+    Data2: 1325158873
+    Data3: 1837836934
+    Data4: 2018952578
   Banks:
   - {fileID: 1026721242600610676}
   IsStream: 0
   Is3D: 1
   IsOneShot: 0
   Parameters:
-  - {fileID: -1351963976520506521}
+  - {fileID: -627294162170233982}
   MinDistance: 0.5
   MaxDistance: 9
   Length: 3996
---- !u!114 &3185066567933031257
+--- !u!114 &3013460012311331676
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Phone/Dock
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/Phone/Dock
+  Guid:
+    Data1: -607408302
+    Data2: 1318356456
+    Data3: -1479194998
+    Data4: 1684659135
+  Banks:
+  - {fileID: 5976493076312977116}
+  IsStream: 0
+  Is3D: 1
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 0.5
+  MaxDistance: 10
+  Length: 664
+--- !u!114 &3162289127425474113
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -2618,19 +2776,23 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Breath/Stamina
+  m_Name: parameter:/Footstep/Surface
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Stamina
+  Name: Surface
   StudioPath: 
   Min: 0
-  Max: 1
-  Default: 1
+  Max: 3
+  Default: 0
   ID:
-    data1: 3664058136
-    data2: 1426747404
-  Type: 0
+    data1: 1073264339
+    data2: 2906148335
+  Type: 2
   IsGlobal: 0
-  Labels: []
+  Labels:
+  - Carpet
+  - CarpetTile
+  - Metal
+  - VCT
   Exists: 1
 --- !u!114 &3463949582717233781
 MonoBehaviour:
@@ -2646,21 +2808,45 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Screen/TitleTV
   Guid:
-    Data1: 934172719
-    Data2: 1306436447
-    Data3: 690457498
-    Data4: -1524166303
+    Data1: 497382183
+    Data2: 1153059640
+    Data3: 846827159
+    Data4: -898411763
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 1
   Is3D: 1
   IsOneShot: 0
   Parameters:
-  - {fileID: 8619746954481336665}
-  - {fileID: -4338279253571592944}
+  - {fileID: -7872279347135203701}
+  - {fileID: 7835263361612078075}
   MinDistance: 1
   MaxDistance: 25
   Length: 16000
+--- !u!114 &3467464778447837637
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/Presence/Occlusion
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: Occlusion
+  StudioPath: 
+  Min: 0
+  Max: 1
+  Default: 0
+  ID:
+    data1: 1181720789
+    data2: 2845240917
+  Type: 0
+  IsGlobal: 0
+  Labels: []
+  Exists: 1
 --- !u!114 &3484501559714327332
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2675,10 +2861,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Subjective/Tinnitus
   Guid:
-    Data1: -2117200437
-    Data2: 1337359239
-    Data3: -2057633907
-    Data4: -1682757890
+    Data1: -1234701516
+    Data2: 1270271794
+    Data3: 750432419
+    Data4: -479084269
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -2702,10 +2888,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/UI/HudBrokenKnock
   Guid:
-    Data1: 1156586198
-    Data2: 1184318944
-    Data3: 1764582037
-    Data4: 1404788593
+    Data1: -656029055
+    Data2: 1330849772
+    Data3: -93376604
+    Data4: -842048047
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -2715,30 +2901,6 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 20
   Length: 520
---- !u!114 &3677717594105998213
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Stress/Progress
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Progress
-  StudioPath: 
-  Min: 0
-  Max: 1
-  Default: 0
-  ID:
-    data1: 2534688480
-    data2: 2084352803
-  Type: 0
-  IsGlobal: 0
-  Labels: []
-  Exists: 1
 --- !u!114 &3720906761535565314
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2753,10 +2915,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/UI/HudBrokenBuild
   Guid:
-    Data1: -1082054536
-    Data2: 1189813735
-    Data3: 1407916187
-    Data4: -598818624
+    Data1: 1973609651
+    Data2: 1317192809
+    Data3: 1816496809
+    Data4: 525942959
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -2780,20 +2942,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Relay/Footstep
   Guid:
-    Data1: -1664470279
-    Data2: 1286172502
-    Data3: -532141417
-    Data4: 1662933151
+    Data1: 1191198807
+    Data2: 1336926103
+    Data3: 31276220
+    Data4: 411283706
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
   Is3D: 1
   IsOneShot: 1
   Parameters:
-  - {fileID: -7335097317845812524}
-  - {fileID: -555458434225660932}
-  - {fileID: -2313881364015385899}
-  - {fileID: -6018331377536977146}
+  - {fileID: 9163921646100314351}
+  - {fileID: -7226794618339441218}
+  - {fileID: -5939082161531124542}
+  - {fileID: -7868193933175082466}
   MinDistance: 1.5
   MaxDistance: 60
   Length: 1514
@@ -2811,21 +2973,21 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Ambience/AirBed
   Guid:
-    Data1: -1394985712
-    Data2: 1299725631
-    Data3: 1033833150
-    Data4: -1961942781
+    Data1: -931081446
+    Data2: 1323111665
+    Data3: -131790945
+    Data4: 769564427
   Banks:
   - {fileID: 1026721242600610676}
   IsStream: 1
   Is3D: 0
   IsOneShot: 0
   Parameters:
-  - {fileID: -8199912789113057259}
+  - {fileID: -460462876941746667}
   MinDistance: 1
   MaxDistance: 20
   Length: 30000
---- !u!114 &3981867025178322065
+--- !u!114 &4186485919514045256
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -2834,45 +2996,24 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/SashStrain/Progress
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Progress
-  StudioPath: 
-  Min: 0
-  Max: 1
-  Default: 0
-  ID:
-    data1: 2534688480
-    data2: 2084352803
-  Type: 0
-  IsGlobal: 0
-  Labels: []
-  Exists: 1
---- !u!114 &4312903151155363458
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Heartbeat/Arousal
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Arousal
-  StudioPath: 
-  Min: 0
-  Max: 1
-  Default: 0
-  ID:
-    data1: 1645632310
-    data2: 3933637631
-  Type: 0
-  IsGlobal: 0
-  Labels: []
-  Exists: 1
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Phone/Key
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/Phone/Key
+  Guid:
+    Data1: -1407380093
+    Data2: 1333016425
+    Data3: 1597761462
+    Data4: -1676012978
+  Banks:
+  - {fileID: 5976493076312977116}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 175
 --- !u!114 &4434270332970798914
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2887,44 +3028,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Window/Stress
   Guid:
-    Data1: -1912292980
-    Data2: 1191971924
-    Data3: -1744844372
-    Data4: 2110716673
+    Data1: 1112898263
+    Data2: 1190175377
+    Data3: -161446248
+    Data4: 55967948
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
   Is3D: 1
   IsOneShot: 0
   Parameters:
-  - {fileID: 3677717594105998213}
+  - {fileID: 7170199078102334425}
   MinDistance: 1
   MaxDistance: 22
   Length: 2000
---- !u!114 &4567856412788118376
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Hum/PathGain
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: PathGain
-  StudioPath: 
-  Min: 0
-  Max: 1
-  Default: 1
-  ID:
-    data1: 3520455598
-    data2: 2222749237
-  Type: 0
-  IsGlobal: 0
-  Labels: []
-  Exists: 1
 --- !u!114 &4576954636025924973
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2939,10 +3056,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/StreamLock
   Guid:
-    Data1: 2036763867
-    Data2: 1240339190
-    Data3: -962371418
-    Data4: 777877639
+    Data1: 336763407
+    Data2: 1120148141
+    Data3: -1271617137
+    Data4: -951521579
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -2952,7 +3069,7 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 30
   Length: 1130
---- !u!114 &5120717156951148684
+--- !u!114 &4865784702477525800
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -2962,22 +3079,21 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/FixtureEvent/FixtureEvent
+  m_Name: parameter:/StreamOpen/Leaf
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: FixtureEvent
+  Name: Leaf
   StudioPath: 
   Min: 0
-  Max: 2
+  Max: 1
   Default: 0
   ID:
-    data1: 78417851
-    data2: 3555285286
+    data1: 1043262981
+    data2: 884067848
   Type: 2
   IsGlobal: 0
   Labels:
-  - Strike
-  - Tick
-  - Pop
+  - Lead
+  - Follow
   Exists: 1
 --- !u!114 &5183681299532647698
 MonoBehaviour:
@@ -2993,10 +3109,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Lock/PadlockKeySeat
   Guid:
-    Data1: -1660935844
-    Data2: 1323628726
-    Data3: 769909930
-    Data4: 864530028
+    Data1: -1803550972
+    Data2: 1154028458
+    Data3: 293235880
+    Data4: -1959906658
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -3020,17 +3136,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Subjective/Heartbeat
   Guid:
-    Data1: 2127559894
-    Data2: 1205863676
-    Data3: -1089185626
-    Data4: -1385888605
+    Data1: -1860657787
+    Data2: 1082513367
+    Data3: -1006854010
+    Data4: 557676995
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
   Is3D: 0
   IsOneShot: 0
   Parameters:
-  - {fileID: 4312903151155363458}
+  - {fileID: 5820537068604197519}
   MinDistance: 1
   MaxDistance: 20
   Length: 2960
@@ -3048,17 +3164,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Relay/Stinger
   Guid:
-    Data1: -734710525
-    Data2: 1093716987
-    Data3: 1053335965
-    Data4: 100111033
+    Data1: -522241931
+    Data2: 1198933008
+    Data3: -1663254632
+    Data4: 1475687296
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
   Is3D: 0
   IsOneShot: 1
   Parameters:
-  - {fileID: 14698351876291537}
+  - {fileID: -2238127666047874088}
   MinDistance: 1
   MaxDistance: 20
   Length: 2400
@@ -3076,10 +3192,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Lock/KeyTurn
   Guid:
-    Data1: 296623400
-    Data2: 1279945681
-    Data3: -691311739
-    Data4: -1685527519
+    Data1: 601751117
+    Data2: 1084514634
+    Data3: 92203403
+    Data4: 1493729363
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -3103,21 +3219,45 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Relay/Hum
   Guid:
-    Data1: 192813417
-    Data2: 1295364039
-    Data3: -661246068
-    Data4: -107262214
+    Data1: -653155107
+    Data2: 1235240456
+    Data3: -308273269
+    Data4: 261189253
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
   Is3D: 1
   IsOneShot: 0
   Parameters:
-  - {fileID: 4567856412788118376}
-  - {fileID: -7920409256812851597}
+  - {fileID: 395986225228639340}
+  - {fileID: 6561325365563568735}
   MinDistance: 2
   MaxDistance: 60
   Length: 4000
+--- !u!114 &5772551967460732699
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/SashStrain/Progress
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: Progress
+  StudioPath: 
+  Min: 0
+  Max: 1
+  Default: 0
+  ID:
+    data1: 91338072
+    data2: 2726522703
+  Type: 0
+  IsGlobal: 0
+  Labels: []
+  Exists: 1
 --- !u!114 &5787088870180718861
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3132,10 +3272,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Ambience/FarDoorSlam
   Guid:
-    Data1: -1204655085
-    Data2: 1341290610
-    Data3: 880861828
-    Data4: 813892549
+    Data1: -1292850694
+    Data2: 1094357348
+    Data3: 295146131
+    Data4: -495461678
   Banks:
   - {fileID: 1026721242600610676}
   IsStream: 0
@@ -3145,6 +3285,30 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 20
   Length: 4004
+--- !u!114 &5820537068604197519
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/Heartbeat/Arousal
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: Arousal
+  StudioPath: 
+  Min: 0
+  Max: 1
+  Default: 0
+  ID:
+    data1: 1383295057
+    data2: 75236178
+  Type: 0
+  IsGlobal: 0
+  Labels: []
+  Exists: 1
 --- !u!114 &5933045151032900591
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3159,10 +3323,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/ExitChainHaul
   Guid:
-    Data1: -1586260432
-    Data2: 1086434565
-    Data3: -725254981
-    Data4: -913143385
+    Data1: 1009531035
+    Data2: 1115595010
+    Data3: 446744763
+    Data4: -104676688
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -3187,10 +3351,10 @@ MonoBehaviour:
   Path: FMOD/FrontRooms/Build/Desktop/SFX.bank
   Name: SFX
   StudioPath: bank:/SFX
-  lastModified: 639293215949189916
+  lastModified: 639319329646552680
   FileSizes:
   - Name: Desktop
-    Value: 2408480
+    Value: 2517248
   Exists: 1
 --- !u!114 &6110675984052025319
 MonoBehaviour:
@@ -3206,10 +3370,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/BrokenGrind
   Guid:
-    Data1: -210911167
-    Data2: 1101397507
-    Data3: 485311116
-    Data4: 411919109
+    Data1: 126093754
+    Data2: 1226746262
+    Data3: 1234861467
+    Data4: 1034420666
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -3219,6 +3383,33 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 14
   Length: 704
+--- !u!114 &6166116100425050112
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/FixtureEvent/FixtureEvent
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: FixtureEvent
+  StudioPath: 
+  Min: 0
+  Max: 2
+  Default: 0
+  ID:
+    data1: 1007598268
+    data2: 2987945430
+  Type: 2
+  IsGlobal: 0
+  Labels:
+  - Strike
+  - Tick
+  - Pop
+  Exists: 1
 --- !u!114 &6177930451980923208
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3233,10 +3424,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Relay/LockOn
   Guid:
-    Data1: 1830828509
-    Data2: 1125700891
-    Data3: 76674691
-    Data4: -727939629
+    Data1: -548123175
+    Data2: 1149312520
+    Data3: 86046337
+    Data4: 1946759395
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -3246,6 +3437,57 @@ MonoBehaviour:
   MinDistance: 2
   MaxDistance: 14
   Length: 600
+--- !u!114 &6328587463417045120
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Phone/ChargerHum
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/Phone/ChargerHum
+  Guid:
+    Data1: 474357501
+    Data2: 1109783152
+    Data3: -1590293068
+    Data4: -1067897810
+  Banks:
+  - {fileID: 5976493076312977116}
+  IsStream: 0
+  Is3D: 1
+  IsOneShot: 0
+  Parameters: []
+  MinDistance: 0.5
+  MaxDistance: 6
+  Length: 3999
+--- !u!114 &6561325365563568735
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/Hum/Occlusion
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: Occlusion
+  StudioPath: 
+  Min: 0
+  Max: 1
+  Default: 0
+  ID:
+    data1: 1181720789
+    data2: 2845240917
+  Type: 0
+  IsGlobal: 0
+  Labels: []
+  Exists: 1
 --- !u!114 &7122802423146581420
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3260,21 +3502,45 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Ambience/HumBed
   Guid:
-    Data1: -1101483827
-    Data2: 1245608821
-    Data3: -1375905370
-    Data4: -233025865
+    Data1: -1706915974
+    Data2: 1252252591
+    Data3: 172200339
+    Data4: -585518242
   Banks:
   - {fileID: 1026721242600610676}
   IsStream: 0
   Is3D: 0
   IsOneShot: 0
   Parameters:
-  - {fileID: 7963812750571961083}
-  - {fileID: -6519739610061862885}
+  - {fileID: 1003251640625594701}
+  - {fileID: 301316824065551848}
   MinDistance: 1
   MaxDistance: 20
   Length: 9599
+--- !u!114 &7170199078102334425
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/Stress/Progress
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: Progress
+  StudioPath: 
+  Min: 0
+  Max: 1
+  Default: 0
+  ID:
+    data1: 91338072
+    data2: 2726522703
+  Type: 0
+  IsGlobal: 0
+  Labels: []
+  Exists: 1
 --- !u!114 &7227336856374644077
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3289,10 +3555,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Lock/PadlockSwivel
   Guid:
-    Data1: 811804408
-    Data2: 1246341647
-    Data3: -1323864145
-    Data4: -1569007506
+    Data1: -1518295082
+    Data2: 1301903193
+    Data3: 584611976
+    Data4: 128217954
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -3302,6 +3568,54 @@ MonoBehaviour:
   MinDistance: 0.4
   MaxDistance: 14
   Length: 136
+--- !u!114 &7555254412990823813
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/Blow/Stage
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: Stage
+  StudioPath: 
+  Min: 0
+  Max: 4
+  Default: 0
+  ID:
+    data1: 203336821
+    data2: 1050925292
+  Type: 1
+  IsGlobal: 0
+  Labels: []
+  Exists: 1
+--- !u!114 &7835263361612078075
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/TitleTV/BeaconCutoff
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: BeaconCutoff
+  StudioPath: 
+  Min: 100
+  Max: 22000
+  Default: 22000
+  ID:
+    data1: 3343826853
+    data2: 1372620933
+  Type: 0
+  IsGlobal: 0
+  Labels: []
+  Exists: 1
 --- !u!114 &7892615052519222300
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3316,68 +3630,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/StopLimit
   Guid:
-    Data1: 164181298
-    Data2: 1082606757
-    Data3: -1966848628
-    Data4: 783896967
+    Data1: -1486040456
+    Data2: 1261960242
+    Data3: -250586463
+    Data4: -1874285332
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
   Is3D: 1
   IsOneShot: 1
   Parameters:
-  - {fileID: -6327514348026011010}
+  - {fileID: -5131342834230114153}
   MinDistance: 1
   MaxDistance: 26
   Length: 410
---- !u!114 &7963812750571961083
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/HumBed/Groan
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Groan
-  StudioPath: 
-  Min: 0
-  Max: 1
-  Default: 0
-  ID:
-    data1: 746636268
-    data2: 3315374001
-  Type: 0
-  IsGlobal: 0
-  Labels: []
-  Exists: 1
---- !u!114 &7998395921761036279
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Blow/Damage
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Damage
-  StudioPath: 
-  Min: 0
-  Max: 1
-  Default: 0
-  ID:
-    data1: 1984257908
-    data2: 559651907
-  Type: 0
-  IsGlobal: 0
-  Labels: []
-  Exists: 1
 --- !u!114 &8209959077861359114
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3392,10 +3658,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/ExitChainFloor
   Guid:
-    Data1: -55569985
-    Data2: 1334715060
-    Data3: 495242924
-    Data4: -1677314356
+    Data1: -428410405
+    Data2: 1244123072
+    Data3: -1982522443
+    Data4: -1161094838
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -3419,10 +3685,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/EaseClick
   Guid:
-    Data1: 1819680696
-    Data2: 1322895119
-    Data3: -1430819681
-    Data4: 175762303
+    Data1: 482477267
+    Data2: 1136391514
+    Data3: -352254055
+    Data4: 1291401191
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -3446,10 +3712,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Relay/WindowStep
   Guid:
-    Data1: 1740463246
-    Data2: 1126020162
-    Data3: 1815614382
-    Data4: 1879617295
+    Data1: 252433759
+    Data2: 1305325912
+    Data3: -1666351705
+    Data4: 96350599
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -3459,56 +3725,6 @@ MonoBehaviour:
   MinDistance: 1.5
   MaxDistance: 30
   Length: 2114
---- !u!114 &8389152805146869692
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/ExitClose/Impact
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Impact
-  StudioPath: 
-  Min: 0
-  Max: 1
-  Default: 0
-  ID:
-    data1: 1122898690
-    data2: 3001394975
-  Type: 0
-  IsGlobal: 0
-  Labels: []
-  Exists: 1
---- !u!114 &8587829663989782659
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/Blow/DoorType
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: DoorType
-  StudioPath: 
-  Min: 0
-  Max: 1
-  Default: 0
-  ID:
-    data1: 546453474
-    data2: 815868432
-  Type: 2
-  IsGlobal: 0
-  Labels:
-  - Wood
-  - Steel
-  Exists: 1
 --- !u!114 &8589965256990721494
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3523,17 +3739,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Subjective/Breath
   Guid:
-    Data1: -522232474
-    Data2: 1078298070
-    Data3: 2060166560
-    Data4: 1532304775
+    Data1: 1382287082
+    Data2: 1144408745
+    Data3: 1073183650
+    Data4: 278148636
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
   Is3D: 0
   IsOneShot: 0
   Parameters:
-  - {fileID: 3185066567933031257}
+  - {fileID: -4265991129411025761}
   MinDistance: 1
   MaxDistance: 20
   Length: 4800
@@ -3551,10 +3767,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Relay/Clicks
   Guid:
-    Data1: -2072677474
-    Data2: 1325329655
-    Data3: -1685304436
-    Data4: -2078203474
+    Data1: -1893008159
+    Data2: 1095918985
+    Data3: 648920463
+    Data4: 1979377139
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -3564,30 +3780,6 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 30
   Length: 600
---- !u!114 &8619746954481336665
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/TitleTV/BeaconGain
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: BeaconGain
-  StudioPath: 
-  Min: -80
-  Max: 0
-  Default: 0
-  ID:
-    data1: 4259919394
-    data2: 2398121727
-  Type: 0
-  IsGlobal: 0
-  Labels: []
-  Exists: 1
 --- !u!114 &8663445416912937652
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3602,20 +3794,46 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Window/SashStrain
   Guid:
-    Data1: 1082293340
-    Data2: 1095810654
-    Data3: 1747188122
-    Data4: 1473129126
+    Data1: 2033705705
+    Data2: 1280966238
+    Data3: 905075604
+    Data4: -1244167077
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
   Is3D: 1
   IsOneShot: 0
   Parameters:
-  - {fileID: 3981867025178322065}
+  - {fileID: 5772551967460732699}
   MinDistance: 1
   MaxDistance: 14
   Length: 1000
+--- !u!114 &8773334957646615594
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/BlowCrack/DoorType
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: DoorType
+  StudioPath: 
+  Min: 0
+  Max: 1
+  Default: 0
+  ID:
+    data1: 4170150596
+    data2: 488235470
+  Type: 2
+  IsGlobal: 0
+  Labels:
+  - Wood
+  - Steel
+  Exists: 1
 --- !u!114 &8795284292457453409
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3630,10 +3848,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/ExitChainClink
   Guid:
-    Data1: 882972121
-    Data2: 1217325329
-    Data3: -28896123
-    Data4: 29681505
+    Data1: 1667177704
+    Data2: 1233106436
+    Data3: -2058956617
+    Data4: 1751489816
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -3643,32 +3861,6 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 16
   Length: 172
---- !u!114 &8937113148298379109
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
-  m_Name: parameter:/StreamClose/Leaf
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
-  Name: Leaf
-  StudioPath: 
-  Min: 0
-  Max: 1
-  Default: 0
-  ID:
-    data1: 4123624789
-    data2: 99248798
-  Type: 2
-  IsGlobal: 0
-  Labels:
-  - Lead
-  - Follow
-  Exists: 1
 --- !u!114 &9084369708932551602
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3683,10 +3875,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Mechanism/Door/Unlatch
   Guid:
-    Data1: -2072525253
-    Data2: 1149631340
-    Data3: 1860755866
-    Data4: -256024418
+    Data1: 1458883138
+    Data2: 1214852166
+    Data3: -1546909520
+    Data4: -1483263889
   Banks:
   - {fileID: 5976493076312977116}
   IsStream: 0
@@ -3696,3 +3888,81 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 26
   Length: 204
+--- !u!114 &9092235926728467711
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/BlowCrack/Stage
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: Stage
+  StudioPath: 
+  Min: 0
+  Max: 4
+  Default: 0
+  ID:
+    data1: 203336821
+    data2: 1050925292
+  Type: 1
+  IsGlobal: 0
+  Labels: []
+  Exists: 1
+--- !u!114 &9163921646100314351
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecb8ef7f94ca804a8ab72049b86782e, type: 3}
+  m_Name: parameter:/Footstep/RelayGait
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorParamRef
+  Name: RelayGait
+  StudioPath: 
+  Min: 0
+  Max: 2
+  Default: 0
+  ID:
+    data1: 670382639
+    data2: 1686764725
+  Type: 2
+  IsGlobal: 0
+  Labels:
+  - Walk
+  - Run
+  - Drag
+  Exists: 1
+--- !u!114 &9193949415805304025
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Phone/ReadClose
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/Phone/ReadClose
+  Guid:
+    Data1: -281931806
+    Data2: 1258380353
+    Data3: -616852049
+    Data4: 23343767
+  Banks:
+  - {fileID: 5976493076312977116}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 163

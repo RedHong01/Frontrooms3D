@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Print_PhoneCradlePlate
+    second: {fileID: 2100000, guid: 6b9d222a71fc45ba80a33f7a2f2b54b6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_Chrome
     second: {fileID: 2100000, guid: dfe95bc2fc6ec41df8fe411fc1cc19c5, type: 2}
   - first:

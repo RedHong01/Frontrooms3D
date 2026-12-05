@@ -61,17 +61,20 @@ public sealed class FrontRoomsTerminalContent
     public Words words = new Words();
     public Refusals refusals = new Refusals();
 
-    /// <summary>Where this set came from (the resource name), for logs.</summary>
+    /// <summary>Where this set came from (the resource name): for logs, and the player phone's memo ids (I7: memo:&lt;Source&gt;:&lt;k&gt;,
+    /// FrontRoomsTerminalPhoneFiling).</summary>
     [NonSerialized] public string Source = "";
     /// <summary>The language the set is in (its drill words follow it).</summary>
     [NonSerialized] public string Language = FrontRoomsWorldText.English;
 
     static readonly Dictionary<string, FrontRoomsTerminalContent> cache = new Dictionary<string, FrontRoomsTerminalContent>();
+    static readonly Dictionary<string, FrontRoomsTerminalContent> sets = new Dictionary<string, FrontRoomsTerminalContent>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
         cache.Clear();
+        sets.Clear();
         ClockOverride = null;
     }
 
@@ -93,6 +96,40 @@ public sealed class FrontRoomsTerminalContent
         content.Source = name;
         content.Language = code;
         cache[key] = content;
+        return content;
+    }
+
+    /// <summary>
+    /// The content set <paramref name="name"/> (its resource name: interoffice, terminal_1 ...) in language <paramref name="code"/>,
+    /// whatever language the terminals show (I7: the player phone files a memo in the player's language, also where the
+    /// terminal still shows English for want of a face): the base for English, else its WorldText copy
+    /// (Resources/WorldText/&lt;code&gt;/Terminal/Content/&lt;name&gt;), else the base (warned). Cached; null when even the base
+    /// is missing.
+    /// </summary>
+    public static FrontRoomsTerminalContent LoadSet(string code, string name)
+    {
+        if (string.IsNullOrEmpty(name)) return null;
+        if (string.IsNullOrEmpty(code)) code = FrontRoomsWorldText.English;
+        var key = code + "/" + name;
+        if (sets.TryGetValue(key, out var hit)) return hit;
+        var language = code;
+        TextAsset asset = null;
+        if (code != FrontRoomsWorldText.English) asset = Resources.Load<TextAsset>(FrontRoomsWorldText.Root + code + "/" + Folder + name);
+        if (asset == null)
+        {
+            if (code != FrontRoomsWorldText.English)
+                Debug.LogWarning("[FrontRoomsTerminalContent] no " + code + " copy of " + name + "; the English set is used.");
+            asset = Resources.Load<TextAsset>(Folder + name);
+            language = FrontRoomsWorldText.English;
+        }
+        var content = asset != null ? Parse(asset.text) : null;
+        if (asset != null) Resources.UnloadAsset(asset);
+        if (content != null)
+        {
+            content.Source = name;
+            content.Language = language;
+        }
+        sets[key] = content;
         return content;
     }
 

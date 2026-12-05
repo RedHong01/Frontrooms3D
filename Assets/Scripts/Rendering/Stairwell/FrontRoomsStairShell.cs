@@ -42,6 +42,12 @@ using UnityEngine.Rendering.Universal;
 /// grade that reaches in); the static EXIT leaf carries the map EXIT's wired lite, dead (FrontRoomsStairwellDresser.HangDeadExitLite); the
 /// far landing's light hangs back from the door wall with its spots turned toward the flight, so the walk down flight 2 stays under the flash limit (FarLight, ST11); the
 /// reduced tier's turn landing spot aims a little away from the end wall (TurnAimZReduced).
+///
+/// The stairwell receptacle (A75, the tutorial line's PH9; FrontRoomsStairReceptacle, 2026-12-04): a galvanized handy box on the far
+/// landing's +x wall, 0.46 m up at z 1.35 (ReceptacleAt: north of the riser and its hose station, under the exit landing, off the walk
+/// from flight 2's foot to the far door), fed by EMT strapped up the block to the exit landing's pan (PanUnderside), in the stair's
+/// own-lights finish. Built with the lights, so OwnLightsInside and SetVisible reach it; a phone dock only from Rebased on (the change:
+/// the shell is then the floor's start shell and never moves again; a dock made before the move would be left 3.50 m below).
 /// </summary>
 [DefaultExecutionOrder(1000)]
 public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell, IFrontRoomsStairShellVisible, FrontRoomsMapWorld.ILockedDoor
@@ -98,6 +104,17 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
     public const float RiserRadius = .05715f;
     /// <summary>ADAAG 1991 4.4.2: where flight 1's underside drops below 80 in over the shaft floor.</summary>
     public const float BarrierZ = 3.72f;
+
+    /// <summary>The stairwell receptacle (A75; FrontRoomsStairReceptacle): its kit origin on the far landing's +x wall face, the box centre
+    /// CentreHeight (0.46 m) over the landing at z 1.35, on the 0.15 m grid (0.43 m clear of the riser's and hose station's colliders,
+    /// south of the exit landing's edge, so its cradle stands under the exit landing, 1.8 m off the walk), its front -x
+    /// (ReceptacleRotation).</summary>
+    public static readonly Vector3 ReceptacleAt = new Vector3(InnerX, FarY + FrontRoomsStairReceptacle.CentreHeight, 1.35f);
+    public static Quaternion ReceptacleRotation => Quaternion.LookRotation(Vector3.left, Vector3.up);
+    /// <summary>The structure over the receptacle: the exit landing's pan seen from the far landing at the side walls, where its EMT run
+    /// ends (Kit_StairLanding_SteelPan: 50 mm fill on a 3 mm pan; its three C6 joists, at x -0.95 / 0 / +0.95, reach -0.205, its C10
+    /// header on the flight edge -0.254).</summary>
+    public const float PanUnderside = -.053f;
 
     // ---------------------------------------------------------------- light (look A, 10_directions 1.3 / 2.4; safe zone)
     public static float SpotIntensity = 2.2f, SpotRange = 5.6f, ReducedIntensity = 2.6f, ReducedRange = 5.6f;
@@ -226,6 +243,8 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
     int exitFloor = -1;
     string exitLabel = "", farLabel = "";
     float farCeiling = ModuleUnits.StandardCeiling;
+    // the stairwell receptacle (A75): built with the shell, docking from Rebased on
+    FrontRoomsStairReceptacle receptacle;
 
     // the static shut EXIT leaf (shown after NextFloor: ShowExitLeafShut)
     Transform exitHinge;
@@ -526,11 +545,19 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
         }
     }
 
-    /// <summary>After the game's +3.50 m move of Root (the map root never moves, 60 s3 (b)): re-bake _CeilingHeight from the shell's own world y.</summary>
+    /// <summary>After the game's +3.50 m move of Root (the map root never moves, 60 s3 (b)): re-bake _CeilingHeight from the shell's own world y;
+    /// the stairwell receptacle docks from now.</summary>
     public void Rebased(Vector3 delta)
     {
         BakeCeilings();
+        // A75: the game calls Rebased once, at the change, when this shell becomes the floor's start shell, and never moves it again
+        // (IFrontRoomsStairShell's order), so its receptacle docks from now; a dock made before the move would have been left 3.50 m
+        // below with the core's DockPoint and the docked set, which do not follow PlayerRebased
+        if (receptacle != null) receptacle.SetDocking(true);
     }
+
+    /// <summary>The stairwell receptacle (A75; tools and the harness). Its Origin is null when its outlet kits are missing.</summary>
+    public FrontRoomsStairReceptacle Receptacle => receptacle;
 
     static readonly int CeilingHeightId = Shader.PropertyToID("_CeilingHeight");
     static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
@@ -876,6 +903,9 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
         BuildFarDoor(t);
         BuildSigns(t);
         BuildLights(t);
+        // the stairwell receptacle (A75): before OwnLightsInside (idempotent on its own-lights finish) and the renderer list (SetVisible
+        // hides it with the shell); it docks from Rebased on, not now
+        receptacle = FrontRoomsStairReceptacle.Build(t, ReceptacleAt, ReceptacleRotation, PanUnderside, false);
         BuildProbes(t);
         BuildColliders(t);
         BuildGrade(t);

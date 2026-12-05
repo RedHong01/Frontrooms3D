@@ -1,0 +1,15 @@
+de    Akku·warnung Aus·gehängte Aus·gehängten Aus·getragen Besucher·buch Bruch·linie Büro·schlüssel
+de    Dienst·schluss Ein·getragen Ein·schlägt Geschäfts·zeiten Ge·spei·chert Haupt·eingang Haus·technik
+de    Heraus·nehmen Mass·stäblich Nacht·runden Rauch·verbot Regel·geschoss Reini·gungs·mittel Schlies·sen
+de    Schlüs·sel Schlüssel·ausgabe Schreib·tisch Schrift·feld Sicher·heits·dienst Sicher·heits·posten Teppich·reinigung
+de    Treppen·absatz Treppen·haus·tür Treppen·häuser Treppen·türen Ver·schlossen Vorhänge·schloss Wand·pfeile
+de    Wand·steckdose Zurück·gegeben
+fr    Asso·cia·tion Bourdon·nement Cade·nas·sée Cari·ta·tive D'ac·cueillir D'ouver·ture D'évacua·tion
+fr    Inter·diction L'esca·lier L'im·meuble L'inten·dance Pour·suivent Prin·ci·pale Raccom·pagner
+fr    Respon·sable Verrouil·lées
+es    Acom·páñelas Bene·fi·cencia Desac·tua·li·zado Devol·vieron Esca·lera Mante·ni·miento Proce·di·miento
+es    Remode·lación Silen·cio·sos
+pt-BR Desa·tua·li·zada Devol·vidas Escri·tó·rios Expe·diente Manu·ten·ção Proce·di·mento Silen·cio·sos
+ru    Благо·твори·тель·ность Востре·бованные Выве·шенного Выве·шенному Лест·нице Направ·ляйте Обозна·чения
+ru    Обра·щай·тесь Останови·тесь Отме·чай·тесь Пере·да·вайте Пользо·ваться Поне·дельник Посети·телей
+ru    Продол·жается Пропус·кают Распи·сы·ваются Рас·ходятся

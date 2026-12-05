@@ -6,12 +6,15 @@ using UnityEngine;
 
 /// <summary>
 /// The phone's screens on the dot grid (交互设计, 12-04): the reference renderer's screen parts (W/info_type/phone/
-/// lcd_render.py, frozen at 76a6ae91: warn_bar, soft_keys, heading, empty_list, scroll_bar, screen_map, screen_notes,
-/// screen_docs, screen_reader, toast, screen_docked) ported call for call onto FrontRoomsPhoneCanvas, so the same state
-/// draws the same dots (PHONE_SCREEN_SPEC.md sections 5-7). FrontRoomsPhoneView fills <see cref="State"/> from the game:
+/// lcd_render.py: warn_bar, soft_keys, heading, empty_list, scroll_bar, screen_map, screen_notes, screen_docs,
+/// screen_reader, toast, screen_docked) ported call for call onto FrontRoomsPhoneCanvas (PHONE_SCREEN_SPEC.md sections
+/// 5-7), from 76a6ae91 (rows give way, D24); checked against 信息设计's 4731c5d0 on 12-04 (screens 753 of 780 equal, 27
+/// designed: 20_design D22, D24), and in double type against 536f02f1 (1,826 of 1,962 equal, 136 designed: D24); the floor
+/// alone beside the switcher's triangles is e972b2af's (spec 6.2).
+/// FrontRoomsPhoneView fills <see cref="State"/> from the game:
 /// the records, its pages, selection, scroll and events, and the language tables through FrontRoomsLanguage.T, where the
-/// reference draws its samples. Single type (T = 1, decision 1): where the reference branches on t its t = 1 branch is
-/// ported and T stays the canvas's parameter.
+/// reference draws its samples. Both type scales (T = 1, and T = 2 past the fit: D21, option C, PHONE_SCREEN_SPEC 3.4):
+/// where the reference branches on t both branches are ported, but for the differences 20_design D22 and D24 name.
 /// While it draws, everything a finger or the desktop pointer can use records its dots, kind and index
 /// (<see cref="Targets"/>, <see cref="Areas"/>), and the lists and the reader report the scroll they drew, so the view
 /// hit-tests and scrolls on the very layout that drew the mask (REQUIREMENTS K8, K22). The strip (rows 0-11) is not drawn
@@ -63,6 +66,9 @@ internal sealed class FrontRoomsPhoneScreens
         // the map (screen_map)
         public int MapFloor;
         public string FloorLabel;
+        /// <summary>The floor alone (B10), the switcher's row where FloorLabel would come within 2T dots of a triangle (spec
+        /// 6.2); with none, FloorLabel stays.</summary>
+        public string FloorAlone;
         /// <summary>The shown floor is the player's: its current room is lit and named.</summary>
         public bool Here;
         public bool Follow;
@@ -85,7 +91,8 @@ internal sealed class FrontRoomsPhoneScreens
         public int Selected;
         /// <summary>The list's scroll: dots of content above the list's top (the nearest line or item is drawn).</summary>
         public float Scroll;
-        /// <summary>The reader's scroll: dots of memo above its top (the nearest whole line is drawn).</summary>
+        /// <summary>The reader's scroll: dots of memo above its top (the nearest whole line is drawn). In double type the head
+        /// scrolls with the memo and its rows count too, a line's pitch (28 dots) each, the rule's included.</summary>
         public float ReaderScroll;
     }
 
@@ -96,12 +103,22 @@ internal sealed class FrontRoomsPhoneScreens
     /// <summary>The list's or the reader's scroll to keep: the asked one clamped to its range, or the line or item the
     /// selection moved to.</summary>
     public float ScrollDrawn;
-    /// <summary>The memo's rows under the pinned head (PageUp and PageDown move 0.85 of it).</summary>
+    /// <summary>The reader's room in dots: under the pinned head in single type, under the strip (or the warn bar) in double
+    /// type, where the head scrolls with the memo. PageUp and PageDown move the lines it holds less one (the view's
+    /// ReaderPaged).</summary>
     public int ReaderRoom;
+    /// <summary>N30 (the key hints): the Notes or Documents list runs past the screen, so LIST does something.</summary>
+    public bool ListOverflows;
+    /// <summary>N30: how far the reader's text runs past the screen (ScrollDrawn's units); PAGE does something while above 0.</summary>
+    public float ReaderMaxScroll;
 
     // The item USE acts on (State.Selected) on Notes or Documents, as drawn, rows selTop to selEnd - 1 (from the row above
     // its first line over its drawn lines): the toast's rows (E62; 12-04, VL523). -1 when none is drawn.
     int selTop = -1, selEnd = -1;
+    // The toast's band as drawn, rows bandTop to bandEnd - 1 (-1 with no toast): a finger or a click there meets
+    // the band alone, which does nothing (TargetAt), so nothing it hides is opened, scrolled, panned or stamped
+    // (view-audit S3).
+    int bandTop = -1, bandEnd = -1;
     // The list's top (the reference's c.list_top: the first item's top row, the row above it lying under the heading's
     // rule; -1 off the lists) and every drawn item's rows, two ints an item (c.item_rows: top - 1 and its end, as selTop
     // and selEnd): the toast keeps inside the list and grows over every item whose text rows it reaches, so no note or
@@ -126,7 +143,10 @@ internal sealed class FrontRoomsPhoneScreens
         MapDrawn = false;
         ScrollDrawn = 0f;
         ReaderRoom = 0;
+        ListOverflows = false;
+        ReaderMaxScroll = 0f;
         selTop = selEnd = -1;
+        bandTop = bandEnd = -1;
         listTop = -1;
         itemRows.Clear();
         if (s.ReaderDoc != null) ScreenReader(c, s);
@@ -137,10 +157,12 @@ internal sealed class FrontRoomsPhoneScreens
     }
 
     /// <summary>What is at dot (col, row): the target whose rect holds it (grown keys can overlap in the 2 clear dots between
-    /// them: the nearest centre wins), else the area; TNone for the strip, the headings and the gaps.</summary>
+    /// them: the nearest centre wins), else the area; TNone for the strip, the headings and the gaps, and for every
+    /// dot of the toast's band while it shows (bandTop), whatever was drawn under it.</summary>
     public int TargetAt(int col, int row, out int index)
     {
         index = -1;
+        if (row >= bandTop && row < bandEnd) return TNone;
         var best = -1;
         var bestD = int.MaxValue;
         for (var i = 0; i < Targets.Count; i++)
@@ -347,19 +369,31 @@ internal sealed class FrontRoomsPhoneScreens
         c.IBlit(Icon("tri_l"), M, y + c.Toff + 2 * t);
         c.IBlit(Icon("tri_r"), W - M - 4 * t, y + c.Toff + 2 * t);
         var lab = s.FloorLabel ?? string.Empty;
-        c.Text(FloorDiv(W - c.Tw(lab), 2), y + c.Toff, lab);
+        // The floor alone (B10) where the LEVEL row would come within 2T dots of a triangle (spec 6.2; 信息设计's 12-04
+        // 19:03, lcd_render e972b2af): the triangles already say it is the floor switch. In double type that is fr from
+        // NIVEAU B10, and en, de, es and pt-BR from B100; no single-type row comes near.
+        if (c.Tw(lab) > W - 2 * (M + 6 * t) && !string.IsNullOrEmpty(s.FloorAlone)) lab = s.FloorAlone;
+        var labX = FloorDiv(W - c.Tw(lab), 2);
+        c.Text(labX, y + c.Toff, lab);
         // its ends step the floor, the label between follows the player again (today's three rects, on the line's rows
         // and up to the glass's top: nothing above them takes input)
-        AddTarget(TFloorLeft, -1, 0, 0, SwitchEnd - 1, y + c.Lp - 1);
-        AddTarget(TFloorRight, -1, W - SwitchEnd, 0, W - 1, y + c.Lp - 1);
-        AddTarget(TFloorLabel, -1, SwitchEnd, 0, W - SwitchEnd - 1, y + c.Lp - 1);
+        // The ends stop at the label's ink, so every column of the label follows the player: in double type a 9-letter row
+        // (fr NIVEAU B3, LEVEL B10 to B99) runs from x 19 to 124, a dot into each 20-dot end (no single-type label reaches
+        // them; a longer row stands as the floor alone, above). Each end keeps its whole triangle (M to M + 4t - 1, and its
+        // mirror), so a label over the triangles would still leave a step under each one.
+        var endL = Math.Max(Math.Min(SwitchEnd, labX), M + 4 * t);
+        var endR = Math.Min(Math.Max(W - SwitchEnd, labX + c.Tw(lab)), W - M - 4 * t);
+        AddTarget(TFloorLeft, -1, 0, 0, endL - 1, y + c.Lp - 1);
+        AddTarget(TFloorRight, -1, endR, 0, W - 1, y + c.Lp - 1);
+        AddTarget(TFloorLabel, -1, endL, 0, endR - 1, y + c.Lp - 1);
         y += c.Lp;
         var box = t == 1 ? 11 : 18;
         var palY = H - c.Sk - box - 3;
         var shortScreen = H < 150 || t > 1;
         var nameY = shortScreen ? palY : palY - c.Lp;
-        // the palette's and zoom keys' touch rows (N14): from the name line's ink to the row above the soft keys' rule
-        var keyY0 = shortScreen ? palY - KeyGrow : nameY + 3;
+        // the palette's and zoom keys' touch rows (N14): from the name line's ink to the row above the soft keys' rule; with
+        // no name line (double type) from the blank row over the boxes, so the plan keeps its last row (palY - 2)
+        var keyY0 = shortScreen ? palY - 1 : nameY + 3;
         var keyY1 = H - c.Sk - 1;
         var f = s.Records != null ? s.Records.Floor(s.MapFloor) : null;
         if (f == null || f.Empty)
@@ -475,6 +509,7 @@ internal sealed class FrontRoomsPhoneScreens
         var room = bottom - top - lp + 2 * t;
         var maxFirst = 0;
         while (maxFirst < total - 1 && noteOffs[total - 1] - noteOffs[maxFirst] > room) maxFirst++;
+        ListOverflows = maxFirst > 0;
         var first = total > 0 ? NearestOffset(noteOffs, s.Scroll, maxFirst) : 0;
         var scroll = Mathf.Clamp(s.Scroll, 0f, total > 0 ? noteOffs[maxFirst] : 0f);
         // The note USE acts on (the ForeignNote line is never one) and the selection, shown only with key or pad
@@ -629,14 +664,17 @@ internal sealed class FrontRoomsPhoneScreens
             PageKeys(c, 2);
             return;
         }
-        var tx = t == 1 ? M + 8 : M + 14;              // the unread dot and 3 clear
+        var tx = t == 1 ? M + 8 : M + 14;              // the unread dot and 3 clear (double type: 10 and 4)
         var width = W - tx - M - 3;
+        var gap = DocsGap(t);
         LayoutDocs(c, s, width, t == 1);               // double type lists titles alone (places = False)
         var lp = c.Lp;
-        // Whole items only (top + 14n - 2 <= bottom, E43): the list scrolls by items (E17, N35), the nearest to the asked
-        // scroll, up to the first item from which the last one shows.
+        // Single type, whole items only (top + 14n - 2 <= bottom, E43); double type, the item the bottom cuts shows the
+        // lines that fit (the reference's t > 1). The list scrolls by items (E17, N35), the nearest to the asked scroll,
+        // up to the first item from which the last one shows whole.
         var maxFirst = 0;
-        while (maxFirst < n - 1 && !DocsFit(maxFirst, n - 1, top, bottom, lp)) maxFirst++;
+        while (maxFirst < n - 1 && !DocsFit(maxFirst, n - 1, top, bottom, lp, t)) maxFirst++;
+        ListOverflows = maxFirst > 0;
         var first = NearestOffset(docOffs, s.Scroll, maxFirst);
         var scroll = Mathf.Clamp(s.Scroll, 0f, docOffs[maxFirst]);
         var sel = s.Selected;
@@ -646,15 +684,27 @@ internal sealed class FrontRoomsPhoneScreens
             // key and pad navigation keep the selected item whole in view (the reference's double-type rule, by items)
             var was = first;
             if (sel < first) first = sel;
-            while (first < sel && !DocsFit(first, sel, top, bottom, lp)) first++;
+            while (first < sel && !DocsFit(first, sel, top, bottom, lp, t)) first++;
             if (first != was) scroll = docOffs[first];
         }
-        var shown = 0;
+        double shown = 0;
         var dot = Icon("unread");
         for (var i = first; i < n; i++)
         {
-            var hgt = (docStart[i + 1] - docStart[i]) * lp;
-            if (y + hgt - 2 > bottom) break;
+            var len = docStart[i + 1] - docStart[i];
+            var vis = len;
+            if (t == 1)
+            {
+                if (y + len * lp - 2 > bottom) break;
+            }
+            else
+            {
+                // double type: the lines whose rows reach no lower than the reference's line test (y + lp - 2t <= bottom)
+                vis = 0;
+                while (vis < len && y + vis * lp + lp - 2 * t <= bottom) vis++;
+                if (vis == 0) break;
+            }
+            var hgt = vis * lp;
             var on = show && i == sel;
             if (on) c.Rect(0, y - 1, W - 4, hgt, 1);   // x 0-139, rows top - 1 to top + 14n - 2 (E45)
             if (i == sel)
@@ -665,22 +715,28 @@ internal sealed class FrontRoomsPhoneScreens
             itemRows.Add(y - 1);
             itemRows.Add(y - 1 + hgt);
             var v = on ? 0 : 1;
-            if (docUnread[i]) c.IBlit(dot, M, y + c.Toff + 3, v);
-            for (var k = docStart[i]; k < docStart[i + 1]; k++) c.Text(tx, y + (k - docStart[i]) * lp + c.Toff, docLines[k], v);
-            AddTarget(TList, i, 0, y - 1, ListRight, y + hgt + 1);   // the item and the 3 rows under it
-            y += hgt + 3;
-            shown++;
+            if (docUnread[i]) c.IBlit(dot, M, y + c.Toff + 3 * t, v);
+            for (var k = 0; k < vis; k++) c.Text(tx, y + k * lp + c.Toff, docLines[docStart[i] + k], v);
+            AddTarget(TList, i, 0, y - 1, ListRight, y + hgt + gap - 2);   // the item and the rows under it to the next
+            y += hgt + gap;
+            shown += (double)vis / len;
+            if (vis < len) break;                      // the item the bottom cuts ends the list
         }
         ScrollDrawn = scroll;
-        // the position as the reference's double-type list has it: first / (items - shown) (E17)
-        ScrollBar(c, top, bottom, (double)shown / n, (double)first / Math.Max(1, n - shown));
+        // the position as the reference's double-type list has it: first / (items - shown), a cut item counting its part
+        ScrollBar(c, top, bottom, shown / n, first / Math.Max(1.0, n - shown));
         AddArea(TList, ListRoom, 0, top, W - 1, bottom);
         PageKeys(c, 2);
     }
 
-    // Items a..b all show from item a: the last one's bottom (its top + 14n - 2) stays at the list's bottom or above.
-    bool DocsFit(int a, int b, int top, int bottom, int lp) =>
-        top + docOffs[b] - docOffs[a] + (docStart[b + 1] - docStart[b]) * lp - 2 <= bottom;
+    // Items a..b all show from item a, the last one whole: in single type its bottom (its top + 14n - 2) stays at the list's
+    // bottom or above; in double type the reference's keep-whole rule, the items' lines and gaps less the last gap within
+    // the list (no 2-dot slack).
+    bool DocsFit(int a, int b, int top, int bottom, int lp, int t) =>
+        top + docOffs[b] - docOffs[a] + (docStart[b + 1] - docStart[b]) * lp - (t == 1 ? 2 : 0) <= bottom;
+
+    // Dots between two items: 3, double type 4 (the reference).
+    static int DocsGap(int t) => t == 1 ? 3 : 4;
 
     void LayoutDocs(FrontRoomsPhoneCanvas c, State s, int width, bool places)
     {
@@ -713,7 +769,7 @@ internal sealed class FrontRoomsPhoneScreens
             docUnread.Add(!d.Opened);
             docLines.AddRange(c.Wrap(title, width, true));
             if (places) docLines.AddRange(c.Wrap(MetaOf(d, place), width, true));
-            off += (docLines.Count - docStart[i]) * c.Lp + 3;
+            off += (docLines.Count - docStart[i]) * c.Lp + DocsGap(c.T);
         }
         docStart.Add(docLines.Count);
         docOffs.Add(off);
@@ -745,30 +801,66 @@ internal sealed class FrontRoomsPhoneScreens
         var bottom = H - c.Sk - 2;
         var lp = c.Lp;
         // Pinned (a tall screen in single type, the reference's h >= 150 and t == 1): the head stays and the memo scrolls
-        // under it by whole lines (E55; N12 takes the spec's side). Double type's unpinned head is not built (decision 1).
-        for (var k = 0; k < headKind.Count; k++)
-            if (!ReaderRow(c, headKind[k], 0, headText[k], ref y, bottom)) break;
+        // under it by whole lines (E55; N12 takes the spec's side). Double type (5 lines of room, spec 3.4): the head scrolls
+        // with the memo, one run of rows from under the strip (or the warn bar), the scroll counting rows (the reference's
+        // t > 1), up to the last full page.
+        var nHead = 0;
+        if (t == 1)
+        {
+            for (var k = 0; k < headKind.Count; k++)
+                if (!ReaderRow(c, headKind[k], 0, headText[k], ref y, bottom)) break;
+        }
+        else nHead = headKind.Count;
         var top = y;
-        var total = memoText.Count;
-        var fit = 0;
-        while (top + fit * lp + lp - 2 * t <= bottom) fit++;
-        var maxScroll = Math.Max(0, total - fit);
+        var total = nHead + memoText.Count;
+        int maxScroll;
+        if (t == 1)
+        {
+            var fit = 0;
+            while (top + fit * lp + lp - 2 * t <= bottom) fit++;
+            maxScroll = Math.Max(0, total - fit);
+        }
+        else maxScroll = ReaderLastPage(nHead, total, top, bottom, t, lp);
         var scroll = Mathf.Clamp(FrontRoomsPhoneCanvas.PyRound(s.ReaderScroll / lp), 0, maxScroll);
         var vis = 0;
         var yy = top;
         for (var j = scroll; j < total; j++)
         {
-            if (!ReaderRow(c, RowTxt, memoInd[j], memoText[j], ref yy, bottom)) break;
+            var drawn = j < nHead ? ReaderRow(c, headKind[j], 0, headText[j], ref yy, bottom)
+                : ReaderRow(c, RowTxt, memoInd[j - nHead], memoText[j - nHead], ref yy, bottom);
+            if (!drawn) break;
             vis++;
         }
         // (a head taller than the screen leaves no room: no bar then, where the reference would draw one out of it)
         if (bottom > top) ScrollBar(c, top, bottom, (double)vis / Math.Max(1, total), (double)scroll / Math.Max(1, total - vis));
         ScrollDrawn = Mathf.Clamp(s.ReaderScroll, 0f, maxScroll * lp);
+        ReaderMaxScroll = maxScroll * lp;
         ReaderRoom = Math.Max(0, bottom - top);
         AddArea(TReader, -1, 0, 0, W - 1, H - c.Sk - 1);
         // one key across the glass, k_back and BACK, drawn plain (the reference; N37)
         keyLabels[0] = FrontRoomsLanguage.T("BACK");
         SoftKeys(c, -1, keyLabels, BackIcons, 1);
+    }
+
+    /// <summary>Double type: the first row from which every row to the end is drawn, the reader's last full page (the
+    /// reference scrolls on past it; D24). The rows from s all draw when the last text row does, ReaderRow's test on the
+    /// rows' heights above it (a rule is drawn wherever it falls).</summary>
+    int ReaderLastPage(int nHead, int total, int top, int bottom, int t, int lp)
+    {
+        var last = total - 1;
+        while (last >= 0 && last < nHead && headKind[last] == RowRule) last--;
+        if (last <= 0) return 0;
+        var s = last;
+        var above = 0;
+        while (s > 0)
+        {
+            var k = s - 1;
+            var h = k < nHead ? (headKind[k] == RowRule ? 3 : headKind[k] == RowInvLast ? lp + 1 : lp) : lp;
+            if (top + above + h + lp - 2 * t > bottom) break;
+            above += h;
+            s--;
+        }
+        return s;
     }
 
     /// <summary>The reference's draw(): one row of the head or the memo at y; false (nothing drawn) when a text row does
@@ -900,7 +992,8 @@ internal sealed class FrontRoomsPhoneScreens
     /// (the item USE acted on, on Notes or Documents) it stands on them, grown evenly to the band's height and kept inside
     /// the list (from the row above its first item to the row over the soft keys' rule); else on the matrix's middle. Either
     /// way it then grows over every line it touches and over every item whose text rows it reaches (Whole), so no note or
-    /// document is left as a head or a tail (12-04, VL523). Draw it before Finish.</summary>
+    /// document is left as a head or a tail (12-04, VL523). While it shows, its rows answer only the band, which does
+    /// nothing (bandTop). Draw it before Finish.</summary>
     void Toast(FrontRoomsPhoneCanvas c, string word, int r0, int r1)
     {
         var t = c.T;
@@ -974,6 +1067,11 @@ internal sealed class FrontRoomsPhoneScreens
         z0 = Math.Max(topC, z0);
         z1 = Math.Min(botC, z1);
         c.ClearBand(z0, z1);
+        // What it hides takes no finger or click while it shows: a tap on the band had opened the note or document
+        // under it, or put the armed stamp on a hidden room. The targets stay as drawn, so every dot off the band
+        // answers as before (trimming them would move their centres, and the nearest-centre rule with them).
+        bandTop = z0;
+        bandEnd = z1;
         var y = z0 + FloorDiv(z1 - z0 - hb, 2);
         c.HLine(0, y, W);
         c.HLine(0, y + 2, W);

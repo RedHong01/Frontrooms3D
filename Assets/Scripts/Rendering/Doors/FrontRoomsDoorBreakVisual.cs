@@ -1061,8 +1061,10 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
                 var b = brokenClock;
                 level = b < .05f ? Mathf.Lerp(breachLevel, 1f, b / .05f) : b < BreachFlare ? 1f : Mathf.Max(0f, 1f - (b - BreachFlare) / BreachFade);
             }
-            breach.intensity = level * 6f * Mathf.Max(.25f, FarLampLevel);
-            breach.enabled = level > .001f;
+            // The far room's lamp to zero: a dead room sends no light through the cracks (Lighting's V4 / S6, 20_light_leaks.md 4.3).
+            var lit = level * FarLampLevel;
+            breach.intensity = lit * 6f;
+            breach.enabled = lit > .001f;
         }
         // debris playback (the baked keys, interpolated, relative to this motif's rests)
         if (finalClock >= 0f)

@@ -191,8 +191,10 @@ public sealed partial class FrontRooms3DGame
     /// The seal and the change on a walkable-stair floor, each frame of play after relay.Tick (UpdateExitSeal hands over): C22's
     /// gate and SealExit, then no freeze and no blackout on desktop. From the seal: the re-entry blocker, the next floor's seed
     /// searched (SeedForStair). From the latch (OnStairExitSealed): at least StairLatchToChange, then the change as soon as the
-    /// feet stand in X1 or X2 (a hard hold otherwise). WebGL takes the map's exit lamps to 0 over BlackoutSeconds from the latch,
-    /// as C22 does (no forced shadows there).
+    /// feet stand in X1 or X2 (a hard hold otherwise). Every platform takes the map's exit lamps to 0 over BlackoutSeconds from the
+    /// latch, as C22 does: Lighting's M4 (12-04, research/light_design/20_light_leaks.md §4.3 W9) found the old floor's lamps behind
+    /// the shell lighting the stair side of the EXIT frame on desktop and handheld, where only WebGL ramped them. Until the latch
+    /// the desktop's forced shadows keep them at the shell's walls.
     /// </summary>
     void UpdateStairSeal(float dt)
     {
@@ -223,9 +225,7 @@ public sealed partial class FrontRooms3DGame
         }
         // Where C22's blackout takes its vestibule's LampLevel to 0 (UpdateExitSeal): the walk keeps the stair lit, on every platform.
         StairShellLamp(exitShell, ref exitShellLamp, 1f);
-#if UNITY_WEBGL && !UNITY_EDITOR
         map.ExitLamps = Mathf.Clamp01(1f - floorSwapClock / BlackoutSeconds);
-#endif
         if (floorSwapClock < StairLatchToChange) return;
         if (!map.InExitArea(map.CellOf(playerRoot.position)))
         {

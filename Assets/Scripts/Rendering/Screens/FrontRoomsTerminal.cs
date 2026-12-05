@@ -133,6 +133,10 @@ public sealed class FrontRoomsTerminal
     public event Action KeyAccepted;
     /// <summary>Raised when the panel changes (silent in v1).</summary>
     public event Action<TerminalPanel> PanelChanged;
+    /// <summary>A memo opened in Read Memo (DOC): MAIN's SELECT or a tap on its lit line, or paging into it from the memo
+    /// before or after it. Raised once per opening, after its page is built (I7: the terminal screen files it into the player
+    /// phone; research/narrative/97_player_phone.md sec. 4.3).</summary>
+    public event Action<int> MemoOpened;
 
     public FrontRoomsTerminal(FrontRoomsTerminalContent content, FrontRoomsTerminalGrid grid, int contentKey)
     {
@@ -577,6 +581,7 @@ public sealed class FrontRoomsTerminal
         SetPanel(TerminalPanel.Doc);
         BuildDoc();
         scroll = atEnd ? MaxScroll : 0;
+        MemoOpened?.Invoke(m);
     }
 
     void OpenHelp()

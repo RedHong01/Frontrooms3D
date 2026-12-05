@@ -156,6 +156,8 @@ Shader "FrontRooms/PhoneDots"
                 float3 wantB = FRPD_Backlit(B, FRPD_Shade(B, cov.x, cov.y, strip.r, strip.g, g, vB), b);
                 float3 want = lerp(wantA, wantB, mixAB);
                 float3 under = lerp(FRPD_Panel(A, vA, b), FRPD_Panel(B, vB, b), mixAB);
+                // vertex alpha scales the whole result: the interaction line's view draws this pass once at a run's first
+                // frame with alpha 0 to build its Metal pipeline (12-04 18:54), so keep the multiply
                 float4 o = FRPD_Over(want, under) * i.color.a;
 
                 #ifdef UNITY_UI_CLIP_RECT

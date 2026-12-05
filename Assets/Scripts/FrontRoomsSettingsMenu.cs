@@ -24,12 +24,14 @@ public static class FrontRoomsSettingsMenu
     {
         None, Quality, Frame, Resolution, RenderScale, Upscaling, FrameRate, AntiAliasing, AmbientOcclusion, Shadows, Bloom,
         Hdr, LowPower, ResetGraphics, CameraMotion, ReduceFlashing, BreakGlass, LookSpeed, InvertLook, GyroLook, Stick, Run,
-        StickHints, ControlsSize, ControlsOpacity, LeftHanded, HapticsGameplay, HapticsControls, Captions, RelayReadout,
+        StickHints, ControlsSize, ControlsOpacity, HapticsGameplay, HapticsControls, Captions, RelayReadout,
         KeyMove, KeyLook, KeySprint, KeyUse, GestureMove, GestureLook, GestureSlow, GestureUse, KeyMap, Language, PadMap,
         // The touch sheet's CONTROLLER and KEYBOARD lists (2026-11-01): a bind row, and each list's DEFAULTS.
         BindRow, PadDefaults, KeyDefaults,
         // The in-game phone's rows (IA section 8, 2026-12-04).
         PhoneTextSize, PhoneScreen, PhoneReduce, RaisePhone, PhoneArrow,
+        // PHONE HINTS (教程设计's PH12, 交互设计's N30 hints; 2026-12-04).
+        PhoneHints,
     }
 
     public static readonly Tab[] Tabs = { Tab.Graphics, Tab.Comfort, Tab.Controls, Tab.Assist };
@@ -182,7 +184,6 @@ public static class FrontRoomsSettingsMenu
     static readonly string[] StickNotes = { "UNDER THUMB", "ONE SPOT" };
     static readonly string[] RunNotes = { "PUSH OUT", "OVER STICK" };
     static readonly string[] HintNotes = { "", "WORDS ON THE STICK" };
-    static readonly string[] LeftHandedNotes = { "STICK LEFT", "STICK RIGHT" };
     static readonly string[] CaptionNotes = { "", "SOUNDS THAT HUNT YOU" };
     static readonly string[] ReadoutNotes = { "", "STATE · DISTANCE · TIER" };
     static readonly string[] PhoneScreenNames = { "AUTO", "LIGHT", "DARK" };
@@ -191,6 +192,7 @@ public static class FrontRoomsSettingsMenu
     static readonly string[] RaiseNames = { "TOGGLE", "HOLD" };
     static readonly string[] RaiseNotes = { "STAYS UP", "IF HELD" };
     static readonly string[] PhoneArrowNotes = { "", "YOUR FACING" };
+    static readonly string[] PhoneHintNotes = { "", "KEYS BESIDE THE PHONE" };
 
     static string[] Percents(int[] stops, bool offAtZero)
     {
@@ -398,7 +400,9 @@ public static class FrontRoomsSettingsMenu
             "Takes the glare off the phone's screen. The low-battery warning is one soft dim, the charging bar stands still and the screen fades between light and dark.", OffOn);
         reduce.Index = FrontRoomsSettings.PhoneReduceEffects ? 1 : 0; reduce.DefaultIndex = 0;
         Note(reduce, PhoneReduceNotes);
-        list.Add(PhonePictured(reduce, FrontRoomsPhonePage.Map));
+        // No picture (Q-a, 2026-12-04): its effects live on the 3D handset only, which no preview draws, so a picture would never
+        // change. A plain row on every platform: no column, no peek, no TAP HERE.
+        list.Add(reduce);
     }
 
     static void PhoneTextRow(List<Row> list)
@@ -497,6 +501,18 @@ public static class FrontRoomsSettingsMenu
         return r;
     }
 
+    // PHONE HINTS (IA section 8, 教程设计's PH12): the key hints 交互设计 draws beside the raised phone with a keyboard or a pad
+    // (N30). As STICK HINTS it keeps no value of this line's: it reads and writes 交互设计's learned flags (FrontRoomsPhoneHints,
+    // phone CONTRACT section 4), which save at once. No preview, presets never touch it, a reset gives the hints back (ON).
+    static Row PhoneHintsRow()
+    {
+        var r = Get(Key.PhoneHints, Kind.Switch, "PHONE HINTS",
+            "Words beside the raised phone that name its keys, when you play with a keyboard or a pad. ON shows them again.", OffOn);
+        r.Index = FrontRoomsPhoneHints.PhoneHintsOn ? 1 : 0; r.DefaultIndex = 1;
+        Note(r, PhoneHintNotes);
+        return r;
+    }
+
     static Row KeyRow(Key key, string label, string keys, string explain)
     {
         var r = Get(key, Kind.Keys, label, explain, new[] { keys }, mono: true);
@@ -556,7 +572,7 @@ public static class FrontRoomsSettingsMenu
             bg.Index = FrontRoomsSettings.TapToBreak ? 1 : 0; bg.DefaultIndex = 0;
             Note(bg, BreakGlassNotes);
             list.Add(bg);
-            if (FrontRoomsPhone.Exists) list.Add(RaiseRow());
+            if (FrontRoomsPhone.Exists) { list.Add(RaiseRow()); list.Add(PhoneHintsRow()); }
             return;
         }
         // The scheme in hand first on a handheld too (Red, 2026-11-01; "这部分如果使用的是键盘，也应该是一样的"): a pad's or a
@@ -606,6 +622,8 @@ public static class FrontRoomsSettingsMenu
         hints.Index = FrontRoomsTouchControls.StickHintsOn ? 1 : 0; hints.DefaultIndex = 1;
         Note(hints, HintNotes);
         list.Add(hints);
+        // After STICK HINTS: the phone's hints follow the input in hand, so a keyboard or a pad on an iPhone or iPad gets them.
+        if (FrontRoomsPhone.Exists) list.Add(PhoneHintsRow());
         list.Add(Header(Tab.Controls, "LAYOUT"));
         var size = Get(Key.ControlsSize, Kind.Slider, "CONTROLS SIZE",
             "The size of the stick, USE and the buttons.", Percents(SizeStops, false), SizeStops);
@@ -615,10 +633,7 @@ public static class FrontRoomsSettingsMenu
             "How solid the empty controls look. A control that carries a word stays solid.", Percents(OpacityStops, false), OpacityStops);
         op.Index = IndexOf(OpacityStops, FrontRoomsSettings.TouchOpacityPercent); op.DefaultIndex = 1;
         list.Add(op);
-        var lh = Get(Key.LeftHanded, Kind.Switch, "LEFT-HANDED", "Swaps the stick and the look side.", OffOn);
-        lh.Index = FrontRoomsSettings.TouchLeftHanded ? 1 : 0; lh.DefaultIndex = 0;
-        Note(lh, LeftHandedNotes);
-        list.Add(lh);
+        // No LEFT-HANDED row since 2026-12-04 (Red, 20:45: the stick is always on the left, the raised phone always at the right).
         if (FrontRoomsHandheld.HapticsSupported)
         {
             list.Add(Header(Tab.Controls, "HAPTICS"));
@@ -758,7 +773,6 @@ public static class FrontRoomsSettingsMenu
             }
             case Key.ControlsSize: FrontRoomsSettings.SetTouchControlsScale(stop); break;
             case Key.ControlsOpacity: FrontRoomsSettings.SetTouchOpacity(stop); break;
-            case Key.LeftHanded: FrontRoomsSettings.SetTouchLeftHanded(index == 1); break;
             case Key.HapticsGameplay: FrontRoomsSettings.SetTouchHaptics(index == 1); break;
             case Key.HapticsControls: FrontRoomsSettings.SetTouchHapticsControls(index == 1); break;
             case Key.Captions: FrontRoomsSettings.SetCaptions(index == 1); break;
@@ -768,6 +782,8 @@ public static class FrontRoomsSettingsMenu
             case Key.PhoneReduce: FrontRoomsSettings.SetPhoneReduceEffects(index == 1); break;
             case Key.RaisePhone: FrontRoomsSettings.SetPhoneHoldToRaise(index == 1); break;
             case Key.PhoneArrow: FrontRoomsSettings.SetPhoneMapArrow(index == 1); break;
+            // OFF retires every keyboard and pad hint, ON gives them all back and restarts their 60 s.
+            case Key.PhoneHints: FrontRoomsPhoneHints.SetPhoneHintsTaught(index == 0); break;
         }
         Changed?.Invoke();
     }

@@ -1,0 +1,86 @@
+{
+ "name": "Kit_PhoneChargeCard",
+ "supports": [],
+ "colliders": [],
+ "anchors": [
+  {
+   "name": "face",
+   "pos": [
+    -0.0,
+    0.0003,
+    -0.0
+   ]
+  },
+  {
+   "name": "face_dir",
+   "pos": [
+    -0.0,
+    0.1003,
+    -0.0
+   ]
+  },
+  {
+   "name": "up",
+   "pos": [
+    -0.0,
+    0.0003,
+    -0.1
+   ]
+  },
+  {
+   "name": "base",
+   "pos": [
+    -0.0,
+    0.0,
+    -0.0
+   ]
+  }
+ ],
+ "tags": [
+  "phone_charge_card",
+  "paper"
+ ],
+ "noCollider": true,
+ "lodDistances": [
+  1.5,
+  4.0,
+  10.0
+ ],
+ "budget": [
+  400,
+  24,
+  2
+ ],
+ "partFrame": "origin = the back's centre; face up (+Y), title edge -Z, reader's right -X; anchors face, face_dir, up (+0.1 m along the normal / toward the title edge), base",
+ "standIn": true,
+ "printArt": "STAND-IN (TeX Gyre Heros and the WORLD_TYPE sans) until \u5e73\u9762\u89c6\u89c9 / \u4fe1\u606f\u8bbe\u8ba1 deliver: structures_assets/kits/player_phone/research/closeup/closeup_brief.md",
+ "boundsMin": [
+  -0.06350000202655792,
+  0.0,
+  -0.038100000470876694
+ ],
+ "boundsMax": [
+  0.06350000202655792,
+  0.0008971153874881566,
+  0.038100000470876694
+ ],
+ "triangles": 224,
+ "slots": [
+  "Print_PhoneCard",
+  "Print_PhoneCardBack"
+ ],
+ "trianglesLod1": 12,
+ "trianglesLod2": 2,
+ "frontAxis": "+Z",
+ "footprintCentre": [
+  -0.0,
+  -0.0
+ ],
+ "footprintSize": [
+  0.12700000405311584,
+  0.07620000094175339
+ ],
+ "placement": "Floor",
+ "service": 0.0,
+ "minCeiling": 0.051
+}

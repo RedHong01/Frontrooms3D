@@ -1163,7 +1163,7 @@ public sealed partial class FrontRoomsMapWorld
         light.color = color;
         light.range = range;
         light.shadows = LightShadows.None;
-        light.shadowStrength = .92f;
+        light.shadowStrength = ShadowStrength;
         light.shadowNearPlane = .1f;
         f.light = light;
         f.panel = panel;
@@ -1172,7 +1172,8 @@ public sealed partial class FrontRoomsMapWorld
         f.offset = light.transform.position - chunk.root.transform.position;
         f.startGroup = StartLampGroup(cell, range);
         f.exitGroup = ExitLampGroup(cell, range);
-        f.castsShadow = salt == 0 && MapHash.Unit(MapHash.Hash(seed, cell.x, cell.y, 223)) < .34f;
+        // The cell's first lamp may cast (M2: the nearest lit lamps do; WebGL: one in three, as BuildFixture's).
+        f.castsShadow = salt == 0 && (NearestShadows || MapHash.Unit(MapHash.Hash(seed, cell.x, cell.y, 223)) < .34f);
         var roll = Rand(ref f.rng);
         f.mode = (tierRules ?? new FrontRoomsTierRules()).At(tier).LampMode(roll);
         if (lamp != ModuleLamp.Auto) f.mode = (int)lamp - 1;

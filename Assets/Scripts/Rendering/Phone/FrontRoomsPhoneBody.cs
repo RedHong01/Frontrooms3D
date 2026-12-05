@@ -25,7 +25,8 @@ using UnityEngine.Rendering.RendererUtils;
 ///   (_FR_PhoneScreen: x = 1 - backlight, y = the A/B mix, z = dead); the panel takes the same values in the same Update
 ///   as its material's _Backlight, _Look and _Dead (FrontRoomsPhoneLcd), so the two switch in the same frame. Until the view
 ///   says its layer draws the looks (FrontRoomsPhoneView.LooksAB) the panel stays in A and adds the matrix's off-dot
-///   tint, which the view's fallback (an opaque look-A copy of its mask) covers. With no core (lookdev, a build without
+///   tint, which shows between the ink of the view's fallback (a look-A copy of its mask, clear but for its ink since the
+///   view's 12-04 18:54 landing). With no core (lookdev, a build without
 ///   the phone) the body frames its own rect (PlatformLcdHeight), leans and moves as held, and its panel shows
 ///   SetContent's picture.
 /// - Looks and timings (spec 2.2 and 8), from the core's ScreenDark (PHONE SCREEN resolved; the level line's RoomDark
@@ -40,11 +41,10 @@ using UnityEngine.Rendering.RendererUtils;
 ///   (PostLink.State.ldr).
 /// - The shell within BodyRect: where the view's BodyRect is narrower than the drawn body, the side bezels narrow so the
 ///   drawn shell stays within it; the glass, keys and knob keep their shape. The view's BodyRect follows this body's own
-///   pose (CONTRACT section 2), so in play only its rounding narrows anything: its right reach (0.589 of the panel's
-///   height, the kit's 0.58929) and its whole pixels can fall more than SideSqueeze's 0.5 px short, and the shell then
-///   narrows by under a pixel a side; the rounding, not the glass's size, decides where (grid check 12-04: the 576 x 768
-///   glass of 2160p, of 1080p at PHONE TEXT SIZE 200 % and of 1440p at 150 %, the iPhone SE's and the 16 Pro's; not the
-///   larger iPad 11's or 2160p's at 200 %).
+///   pose (CONTRACT section 2) with the kit's own proportions (BodyLeftOfHeight .60893, BodyRightOfHeight .58929,
+///   BodyKnobAbove .43036) and its edges rounded outward (the view's 12-04 18:54 landing), so in play nothing narrows;
+///   the grid check of 12-04 had found the shell narrowed by under a pixel a side on 35 of 274 glasses while the right
+///   reach was 0.589 and the edges rounded in. The squeeze stays for a rect narrower than the body (lookdev, a later view).
 /// - Its own projection. The phone's renderers sit on layer 29 (unnamed; 27 is the structures' proxy layer, 30 the held
 ///   item, 31 the editor tools' scratch), which no game camera culls (OnBeginCamera clears the bit). Two passes are
 ///   injected into the view camera's URP renderer from beginCameraRendering: before the opaques, one binds the camera's
@@ -152,7 +152,7 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     Vector3 lcdCentreModel;
     Vector2 lcdSize = new Vector2(.042f, .056f);   // the active area, m (the REC handset's 144 x 192 dots at 0.2917 mm)
     // rig-local extents round the screen's centre, m (from the model): up, down, and across to each side (the handset
-    // reaches 0.609 of the active area's height to the screen's left and 0.589 to its right, as the view's BodyRect has it)
+    // reaches 0.60893 of the active area's height to the screen's left and 0.58929 to its right: the view's BodyRect proportions)
     float bodyTop = .09f, bodyBottom = -.12f, bodyLeft = .035f, bodyRight = .035f;
     readonly List<Renderer> renderers = new List<Renderer>();
     bool wantRaised;
@@ -332,8 +332,8 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             var dark = false;
             if (core)
             {
-                // the layer draws the dots (FrontRooms/PhoneDots) once the view says so; until then the view's opaque
-                // look-A copy of its mask covers the panel, which stays in A with the matrix's off-dot tint drawn here
+                // the layer draws the dots (FrontRooms/PhoneDots) once the view says so; until then the view's look-A copy
+                // of its mask (clear but for its ink) lies over the panel, which stays in A with the off-dot tint drawn here
                 var looks = CoreLink.LooksAB;
                 Lcd.ShowField(!looks);
                 Lcd.SetPower(CoreLink.Dead ? FrontRoomsPhoneLcd.Power.Dead
@@ -676,9 +676,9 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
 
     /// <summary>The side bands' scale that keeps the drawn shell within the view's BodyRect (1 = none needed): each side's
     /// reach from the screen's centre (<paramref name="centreX"/>, camera px) against that side of the rect, and the
-    /// tighter side's scale for both. The body is not symmetric (0.609 of the screen's height to its left, 0.589 to its
-    /// right), so the view's own rect, made from these proportions, needs none but what its rounding leaves (under a
-    /// pixel a side in the grid check; see the summary); half its width would.</summary>
+    /// tighter side's scale for both. The body is not symmetric (0.60893 of the screen's height to its left, 0.58929 to its
+    /// right), so the view's own rect, made from these proportions and rounded outward, needs none (see the summary); half
+    /// its width would.</summary>
     float ShellSqueezeFor(Matrix4x4 proj, int pw, float centreX)
     {
         Rect br;

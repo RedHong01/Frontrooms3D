@@ -1297,7 +1297,8 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
                 // furniture, behind door leaves and in the corners. The side
                 // columns only fill, which keeps the shadow atlas at 4 maps a room.
                 light.shadows = fixtureIndex < FixtureZ.Length ? LightShadows.Soft : LightShadows.None;
-                light.shadowStrength = .92f;
+                // Full strength: at .92 a wall let 8 % of the lamp through (Lighting's V2 / W4, research/light_design/20_light_leaks.md 4.3).
+                light.shadowStrength = 1f;
                 light.shadowNearPlane = .1f;
                 light.bounceIntensity = diffuseCoefficient;
             }
@@ -2606,7 +2607,7 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         red.intensity = 3.6f;
         red.range = 9.5f;
         red.shadows = LightShadows.Soft;
-        red.shadowStrength = .85f;
+        red.shadowStrength = 1f;   // a wall stops it (at .85 15 % passed: Lighting's V2 / W4)
         return AttachExitSign(sign, red, 3.6f, RunExitSignEmissionGain);
     }
 

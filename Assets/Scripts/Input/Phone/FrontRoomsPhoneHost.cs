@@ -19,6 +19,7 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
     FrontRoomsMapHunter hunter;
     FrontRoomsPhoneView view;
     bool paused, inspecting, caught;
+    bool phoneHeldWas;   // N30: the PHONE input was held on the last live frame (RaiseInput)
     int floor = 1;
     bool hasLastCell;
     GridCoord lastCell;
@@ -87,6 +88,7 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
 
     static void OnPaused(bool on)
     {
+        if (on) FrontRoomsPhoneHints.SaveIfPending();   // N30: the learned flags at the next pause or menu (08:52)
         if (current == null) return;
         current.paused = on;
         // HOLD after the settings page: the phone is down unless the input is held (设置菜单 IA section 8).
@@ -110,13 +112,14 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
         map = world;
         hunter = relay;
         floor = 1;
-        paused = inspecting = caught = false;
+        paused = inspecting = caught = phoneHeldWas = false;
         FrontRoomsPhone.BeginRun();
         FrontRoomsPhone.Records.CurrentFloor = floor;
         // Only to put the phone down at the end (rule 11).
         if (hunter != null) hunter.Caught += OnCaught;
         view = gameObject.AddComponent<FrontRoomsPhoneView>();
         view.Begin();
+        gameObject.AddComponent<FrontRoomsPhoneHints>();   // N30: the key hints beside the phone (their LateUpdate after the view's)
     }
 
     void Finish()
@@ -127,6 +130,13 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
         FrontRoomsPhone.EndRun();
         HasPlayer = false;
         PlayerSpeed = 0f;
+        FrontRoomsPhoneHints.SaveIfPending();   // N30: a run's learned flags, before whatever comes next
+    }
+
+    // N30: the learned flags reach the disk when the app is put away (iOS may end it there), as X2's do.
+    void OnApplicationPause(bool pausing)
+    {
+        if (pausing) FrontRoomsPhoneHints.SaveIfPending();
     }
 
     void OnDestroy()
@@ -150,6 +160,7 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
     void Update()
     {
         if (!FrontRoomsPhone.Active) return;
+        FrontRoomsPhoneHints.ClearUsed();   // N30: this frame's key uses start empty (RaiseInput, then the view's TickInput)
         TrackPlayer();
         var live = !paused && !inspecting && !caught && !FrontRoomsInput.SuspendGameplay && !FrontRooms3DGame.InspectingNow;
         FrontRoomsPhone.Live = live;
@@ -168,6 +179,12 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
 
     void RaiseInput(FrontRoomsInput.FrameSnapshot raw)
     {
+        // N30: the touch PHONE button arrives here as PhoneDown and PhoneHeld; a finger is no key (08:52 "Never in touch mode").
+        var touch = FrontRoomsHandheld.Active && FrontRoomsTouchControls.CurrentMode == FrontRoomsTouchControls.InputMode.Touch;
+        // N30: HOLD's put-away counts only a release the host saw while live, or a press and release inside this frame: not
+        // the drop after a pause (OnPaused clears RaisedByCall) or after TOGGLE was switched to HOLD there.
+        var keyActed = phoneHeldWas || raw.PhoneDown;
+        phoneHeldWas = raw.PhoneHeld;
         if (FrontRoomsPhoneSettings.HoldToRaise)
         {
             // HOLD: up while held; release lowers at once (also mid-raise), but never closes an open reader: BACK does, then
@@ -175,11 +192,20 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
             // up until the input's next press, which hands the phone back to the hold.
             if (raw.PhoneDown) FrontRoomsPhone.RaisedByCall = false;
             if (raw.PhoneDown && raw.PhoneHeld && !FrontRoomsPhone.Raised) FrontRoomsPhone.Raise();
-            else if (!raw.PhoneHeld && FrontRoomsPhone.Raised && !FrontRoomsPhone.ReaderOpen && !FrontRoomsPhone.RaisedByCall) FrontRoomsPhone.Lower();
+            else if (!raw.PhoneHeld && FrontRoomsPhone.Raised && !FrontRoomsPhone.ReaderOpen && !FrontRoomsPhone.RaisedByCall)
+            {
+                FrontRoomsPhone.Lower();
+                // N30: the input put it away: its release (keyActed), never a finger's (touch)
+                if (keyActed && !touch) FrontRoomsPhoneHints.Used(FrontRoomsPhoneHints.Hint.Phone, FrontRoomsInput.PadInUse);
+            }
             return;
         }
         if (!raw.PhoneDown) return;
-        if (FrontRoomsPhone.Raised) FrontRoomsPhone.Lower();
+        if (FrontRoomsPhone.Raised)
+        {
+            FrontRoomsPhone.Lower();
+            if (!touch) FrontRoomsPhoneHints.Used(FrontRoomsPhoneHints.Hint.Phone, FrontRoomsInput.PadInUse);   // N30: the input put it away
+        }
         else FrontRoomsPhone.Raise();
     }
 

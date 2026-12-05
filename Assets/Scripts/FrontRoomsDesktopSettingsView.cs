@@ -415,7 +415,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         // The way back as a chip (D): Esc, or a pad's B (A and Y return too, and a click, Space or Enter).
         peekBar = FrontRoomsPromptBar.Create(peekLayer, mono, Paper, Ink);
         peekBar.Root.anchoredPosition = new Vector2(M, M + 3f);
-        peekBar.Set(new Prompt(PromptRole.Back, "{0}  BACK"));
+        peekBar.Set(PeekLook);
         // Over the game itself, so the HUD's keyline keeps it readable on bright wallpaper.
         peekBar.Keyline = true;
         peekLayer.gameObject.SetActive(false);
@@ -463,7 +463,22 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         if (overlayGroup != null) overlayGroup.alpha = value ? 0f : 1f;
         if (peekLayer != null) peekLayer.gameObject.SetActive(value);
         if (peekMeter != null) peekMeter.gameObject.SetActive(phoneRowPage == null);
+        if (value && peekBar != null) peekBar.Set(PeekStepRow() != null ? PeekStep : PeekLook);
         DrawPhone();
+    }
+
+    // A peek's bar: BACK, and CHANGE where ← → step the row (a phone row's peek, PeekStepRow).
+    static readonly Prompt[] PeekLook = { new Prompt(PromptRole.Back, "{0}  BACK") };
+    static readonly Prompt[] PeekStep = { new Prompt(PromptRole.Back, "{0}  BACK"), new Prompt(PromptRole.Change, "{0}  CHANGE") };
+
+    /// <summary>The row a peek steps (Red's D-TP1 a with Q-b, 2026-12-04 21:1x: the iPhone peek's ROW CARD and this, so a pad
+    /// does the same on every platform): the focused phone row with two choices or more, as 交互设计's card takes it; never
+    /// REDUCE SCREEN EFFECTS, whose effects live on the 3D handset only. Null in GRAPHICS' peek, which only looks.</summary>
+    Row PeekStepRow()
+    {
+        if (phoneRowPage == null || rows == null || Focus < 0 || Focus >= rows.Count) return null;
+        var r = rows[Focus];
+        return r.PhonePage.HasValue && r.Key != FrontRoomsSettingsMenu.Key.PhoneReduce && r.Options != null && r.Options.Length >= 2 ? r : null;
     }
 
     void SetTab(int index)
@@ -509,7 +524,17 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         var pad = FrontRoomsInput.ReadPadMenu();
         if (Peeking)
         {
-            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || pad.Confirm || pad.Back || pad.Defaults) SetPeek(false);
+            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || pad.Confirm || pad.Back || pad.Defaults) { SetPeek(false); return; }
+            // A phone row's peek: ← → (or ↑ ↓, as the iPhone's card, a list, takes them) step the row's choice, clamped as the
+            // card's step, and the phone redraws at once (DrawPhone through Refresh). Keys and a pad alike.
+            var peekRow = PeekStepRow();
+            if (peekRow == null) return;
+            var d = Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W) ? -1
+                : Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S) ? 1
+                : pad.Dir.x != 0 ? pad.Dir.x : pad.Dir.y > 0 ? -1 : pad.Dir.y < 0 ? 1 : 0;
+            if (d == 0) return;
+            var to = Mathf.Clamp(peekRow.Index + (d > 0 ? 1 : -1), 0, peekRow.Options.Length - 1);
+            if (to != peekRow.Index) { FrontRoomsSettingsMenu.Set(peekRow, to); Refresh(); }
             return;
         }
         if (pageOpen) { HandlePageKeys(pad); return; }

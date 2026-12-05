@@ -125,7 +125,6 @@ KEYS TAKEN	얻은 열쇠
 Keep the stick inside its ring: you walk slowly, and slow steps are not heard.	스틱을 링 안에 두면 천천히 걷고, 그 발소리는 들리지 않습니다.
 LANGUAGE	언어
 LAYOUT	배치
-LEFT-HANDED	왼손잡이 모드
 LEGEND	범례	TEXT panel, region head
 LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT	범례: 현재 위치 · 계단 (출구), 한 층 아래 · 경비 데스크 (열쇠) · 벽 화살표, 나가는 길 표시	TEXT panel
 LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT	범례: 현재 위치 · 계단 (출구), 한 층 아래 · 벽 화살표, 나가는 길 표시	TEXT panel
@@ -229,7 +228,6 @@ Sets every detail below at once. ULTRA is the game's full look; lower presets ke
 Shows what hunts you, its state, its distance and its tier, on the HUD. The tier rises as you explore. An assist; off by default.	당신을 쫓는 것의 상태, 거리, 티어를 HUD에 표시합니다. 티어는 탐험할수록 오릅니다. 보조 기능이며 기본값은 꺼짐입니다.
 Smooths jagged edges. HIGH samples each pixel four times, LOW twice.	들쭉날쭉한 윤곽을 매끄럽게 합니다. 높음은 픽셀당 네 번, 낮음은 두 번 샘플링합니다.
 Soft shading where walls, floors and furniture meet. LOW draws it at half resolution.	벽, 바닥, 가구가 만나는 곳의 부드러운 음영입니다. 낮음은 절반 해상도로 그립니다.
-Swaps the stick and the look side.	스틱과 시점 쪽을 서로 바꿉니다.
 TAKE	줍기
 TAKE KEY	열쇠 줍기
 TALL	높음
@@ -512,8 +510,6 @@ ONE SPOT	한 곳	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draf
 PUSH OUT	밖으로	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 OVER STICK	스틱 위	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 WORDS ON THE STICK	스틱에 글자	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-STICK LEFT	스틱 왼쪽	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-STICK RIGHT	스틱 오른쪽	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 SOUNDS THAT HUNT YOU	당신을 쫓는 소리	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 STATE · DISTANCE · TIER	상태 · 거리 · 티어	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 How the smaller picture is scaled up to the screen. SHARP restores edges from the last few frames (STP); SOFT is a plain, smooth scale.	작은 그림을 어떻게 확대할지 정합니다. 선명은 최근 프레임으로 윤곽을 되살리고(STP), 부드럽게는 단순하고 매끈하게 확대합니다.	settings, UPSCALING when SHARP is STP (tech_art 20_ranked_changes §3.13, 2026-11-04; shown once FrontRooms/Surface writes motion vectors); AI draft, 叙事设计 to sign
@@ -601,3 +597,14 @@ PHONE MAP ARROW	전화기 지도 화살표	phone settings (research/interaction/
 Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	전화기 지도의 현재 방에 바라보는 방향 화살표를 표시합니다. 보조 기능이며 기본값은 꺼짐입니다.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 YOUR FACING	바라보는 방향	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 Lamp strobes become soft dips, dead tubes stop blinking and the phone's low warning dims smoothly. It reduces flashing; some bright changes remain.	램프 점멸이 부드러운 밝기 변화로 바뀌고, 죽은 형광등은 깜박이지 않으며, 전화기의 배터리 경고는 부드럽게 어두워집니다. 깜박임이 줄지만 일부 밝기 변화는 남습니다.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+SCREENS	화면	phone key hints (N30): beside the raised phone, the keys that switch its screens; AI draft 2026-12-04, 叙事设计 to sign
+LEVEL	층	phone key hints (N30): the keys that step the map's level; the glass's word in LEVEL {0}; AI draft 2026-12-04, 叙事设计 to sign
+STAMP	도장	phone key hints (N30): the key that picks a map stamp; AI draft 2026-12-04, 叙事设计 to sign
+PLACE	놓기	phone key hints (N30): the key that puts the picked stamp on the player's room; AI draft 2026-12-04, 叙事设计 to sign
+PAGE	페이지	phone key hints (N30): the keys that page the reader's text; AI draft 2026-12-04, 叙事设计 to sign
+SCROLL  ·  ZOOM	휠  ·  줌	phone key hints (N30): the mouse wheel zooms the map; head from SCROLL  ·  CLOSER, tail from ZOOM; keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
+SCROLL  ·  CHOOSE	휠  ·  선택	phone key hints (N30): the mouse wheel moves the Notes or Documents selection; head from SCROLL  ·  CLOSER, tail from {0}  CHOOSE; keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
+HOLD RIGHT CLICK  ·  POINTER	우클릭 길게 누르기  ·  포인터	phone key hints (N30): holding the right button shows the phone's pointer; HOLD {0} with RIGHT CLICK (drafted: the tables have no RIGHT CLICK row); keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
+PHONE HINTS	전화기 힌트	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Words beside the raised phone that name its keys, when you play with a keyboard or a pad. ON shows them again.	키보드나 컨트롤러로 플레이할 때 든 전화기 옆에 그 키를 알려 주는 글자입니다. 켬으로 다시 표시합니다.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+KEYS BESIDE THE PHONE	전화기 옆에 키	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计

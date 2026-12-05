@@ -125,7 +125,6 @@ KEYS TAKEN	拿到钥匙
 Keep the stick inside its ring: you walk slowly, and slow steps are not heard.	让摇杆留在圈内：你会慢慢走，慢步不会被听见。
 LANGUAGE	语言
 LAYOUT	布局
-LEFT-HANDED	左手模式
 LEGEND	图例	TEXT panel, region head
 LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT	图例：您所在位置 · 楼梯（出口），下一层 · 保安台（钥匙） · 墙上箭头，指向出路	TEXT panel
 LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT	图例：您所在位置 · 楼梯（出口），下一层 · 墙上箭头，指向出路	TEXT panel
@@ -229,7 +228,6 @@ Sets every detail below at once. ULTRA is the game's full look; lower presets ke
 Shows what hunts you, its state, its distance and its tier, on the HUD. The tier rises as you explore. An assist; off by default.	在 HUD 上显示追猎你的东西：它的状态、距离和等级。等级会随探索上升。这是辅助选项，默认关闭。
 Smooths jagged edges. HIGH samples each pixel four times, LOW twice.	平滑锯齿边缘。高：每个像素采样四次。低：两次。
 Soft shading where walls, floors and furniture meet. LOW draws it at half resolution.	墙壁、地面和家具相接处的柔和阴影。低：以一半分辨率绘制。
-Swaps the stick and the look side.	交换摇杆和视角的左右位置。
 TAKE	拾取
 TAKE KEY	拾取钥匙
 TALL	高
@@ -512,8 +510,6 @@ ONE SPOT	固定位置	settings note (叙事设计 signed 2026-11-04, 90 §9); AI
 PUSH OUT	推出圈外	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 OVER STICK	摇杆之上	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 WORDS ON THE STICK	摇杆上显示文字	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-STICK LEFT	摇杆在左	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-STICK RIGHT	摇杆在右	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 SOUNDS THAT HUNT YOU	追着你的声音	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 STATE · DISTANCE · TIER	状态 · 距离 · 等级	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 How the smaller picture is scaled up to the screen. SHARP restores edges from the last few frames (STP); SOFT is a plain, smooth scale.	较小的画面如何放大到屏幕。锐利：用最近的帧恢复边缘（STP）。柔和：普通的平滑放大。	settings, UPSCALING when SHARP is STP (tech_art 20_ranked_changes §3.13, 2026-11-04; shown once FrontRooms/Surface writes motion vectors); AI draft, 叙事设计 to sign
@@ -601,3 +597,14 @@ PHONE MAP ARROW	手机地图箭头	phone settings (research/interaction/settings
 Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	在手机地图上你所在的房间里加一个箭头，显示你面朝的方向。这是辅助选项，默认关闭。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 YOUR FACING	你的朝向	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 Lamp strobes become soft dips, dead tubes stop blinking and the phone's low warning dims smoothly. It reduces flashing; some bright changes remain.	灯管频闪变成柔和的明暗变化，坏灯管不再闪烁，手机的低电量警告改为平缓变暗。闪烁会减少，但部分亮度变化仍然存在。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+SCREENS	界面	phone key hints (N30): beside the raised phone, the keys that switch its screens; AI draft 2026-12-04, 叙事设计 to sign
+LEVEL	楼层	phone key hints (N30): the keys that step the map's level; the glass's word in LEVEL {0}; AI draft 2026-12-04, 叙事设计 to sign
+STAMP	标记	phone key hints (N30): the key that picks a map stamp; AI draft 2026-12-04, 叙事设计 to sign
+PLACE	放置	phone key hints (N30): the key that puts the picked stamp on the player's room; AI draft 2026-12-04, 叙事设计 to sign
+PAGE	换页	phone key hints (N30): the keys that page the reader's text; AI draft 2026-12-04, 叙事设计 to sign
+SCROLL  ·  ZOOM	滚轮  ·  缩放	phone key hints (N30): the mouse wheel zooms the map; head from SCROLL  ·  CLOSER, tail from ZOOM; keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
+SCROLL  ·  CHOOSE	滚轮  ·  选择	phone key hints (N30): the mouse wheel moves the Notes or Documents selection; head from SCROLL  ·  CLOSER, tail from {0}  CHOOSE; keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
+HOLD RIGHT CLICK  ·  POINTER	按住 右键  ·  指针	phone key hints (N30): holding the right button shows the phone's pointer; HOLD {0} with RIGHT CLICK (drafted: the tables have no RIGHT CLICK row); keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
+PHONE HINTS	手机提示	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Words beside the raised phone that name its keys, when you play with a keyboard or a pad. ON shows them again.	使用键盘或手柄时，在举起的手机一侧标出其按键的文字。打开后会重新显示。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+KEYS BESIDE THE PHONE	手机一侧显示按键	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计

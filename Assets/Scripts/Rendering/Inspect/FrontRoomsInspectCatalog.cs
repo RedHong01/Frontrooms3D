@@ -35,12 +35,21 @@ public static class FrontRoomsInspectCatalog
     public const string TerminalKit = "Screen_OfficeTerminal";
     /// <summary>The transcript id a terminal's close-up reads (its current panel's lines; one terminal is read at a time).</summary>
     public const string TerminalTranscript = "terminal_panel";
+    /// <summary>
+    /// 20_design D11, mode Examine only (FrontRoomsPhoneSetShot.HandOff): the registry label of the charging set's hand-off
+    /// carrier (FrontRoomsPhoneSetShot builds it; no kit sidecar). Only that carrier carries it, so its prompt row is reached by
+    /// nothing else.
+    /// </summary>
+    public const string PhoneSetHandOffKit = "PhoneSet_HandOff";
+    /// <summary>D11 Examine's prompt: PROPOSED words (叙事设计 signs them and 设置菜单 adds the nine rows only if 教程设计 picks Examine).</summary>
+    public const string PromptReadCard = "E  ·  READ CARD";
     static readonly Dictionary<string, string> PromptByKit = new Dictionary<string, string>
     {
         { "Kit_EvacPlacard", PromptReadPlan },
         { "Kit_DoorSign", PromptReadSign },
         { StationTvKit, PromptWatchTv },
         { TerminalKit, PromptReadScreen },
+        { PhoneSetHandOffKit, PromptReadCard },
     };
     /// <summary>Door vision: the PEEK on a door's vision lite, signed by 叙事设计 (LOOK already names the camera control).
     /// A pad reads "A  ·  PEEK" (the game's DisplayPrompt); touch: the USE disc reads PEEK.</summary>
@@ -193,6 +202,21 @@ public static class FrontRoomsInspectCatalog
             {
                 "STAIR KEY",
                 "SILENT ALARM: REMOVAL SIGNALS PANEL",
+            }
+        },
+        // The phone's charger card (叙事设计's signed card, research/narrative/97_player_phone.md sec. 5, 5e167154; A70, 教程设计 40
+        // beat 3.3). A card has no regions. Every line is copied byte for byte from 关卡设计's ChargerCard
+        // (FrontRooms3DGame.Phone.cs, dd71391e), which files this transcript once it is registered: each line is also the key of
+        // 设置菜单's nine language rows, which FrontRoomsLanguage.T matches exactly, so a line changes here only with ChargerCard
+        // and its rows. Item 4 keeps its four U+00A0 (97 sec. 3.4) and no U+00AD (sec. 3.5). The set's hand-off close-up shows it.
+        {
+            "paper_charger_card", new[]
+            {
+                "HALVERSON VISITOR · CHARGER",
+                "1 Charge in the cradle at any wall outlet.",
+                "2 Red lamp: fast, to about three quarters. Green lamp: slow, to full.",
+                "3 Lift the VISITOR out at any time. It cannot be used in the cradle.",
+                "4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10\u00a0ft (3\u00a0m), the low-battery tone about 20\u00a0ft (6\u00a0m). Nothing else on the VISITOR carries.",
             }
         },
     };

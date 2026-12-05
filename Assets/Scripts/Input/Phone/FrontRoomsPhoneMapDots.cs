@@ -5,8 +5,9 @@ using UnityEngine;
 
 /// <summary>
 /// The phone's Map on the dot grid (交互设计, 12-04): 平面视觉 · 信息设计's map language (PHONE_SCREEN_SPEC.md section 7)
-/// drawn by a line-for-line port of their reference renderer's map_view() and rows_yield() (lcd_render.py, frozen at
-/// 76a6ae91), the game's floor record in place of the reference's sample Floor. North up; 5, 8 or 12 dots a 3 m cell;
+/// drawn by a line-for-line port of their reference renderer's map_view() and rows_yield() (lcd_render.py: ported from
+/// 76a6ae91; the rows and their order as checked against a886b5fb on 12-04; the designed differences in 20_design D22 and
+/// D24), the game's floor record in place of the reference's sample Floor. North up; 5, 8 or 12 dots a 3 m cell;
 /// walked rooms one dot in nine, the current room lit; walls, doors, glass and arches; the printed route, the trail, the
 /// plan's glyphs, the marks, the stamps and the facing arrow, a room's row giving way to what stands on a cell; PlanGarbled's
 /// still wrong frame. Only what the record holds is drawn: never the Relay, never a room not read or walked, never a route
@@ -140,8 +141,8 @@ internal static class FrontRoomsPhoneMapDots
         public GridCoord Owner;
     }
 
-    /// <summary>South to north, then west to east: the reference builds its rooms row by row (Floor.room), so a room's edges
-    /// come in this order (door_between's first door); the stamps' rooms take it too, so the rows draw in one fixed order
+    /// <summary>South to north, then west to east: the order of a room's openings (door_between takes the least) and of the
+    /// stamped rooms (each by the south-west-most cell it holds, SouthWestCell), so the rows draw in one fixed order
     /// whatever order the record was filled in.</summary>
     static int CompareCells(GridCoord a, GridCoord b)
     {
@@ -158,7 +159,9 @@ internal static class FrontRoomsPhoneMapDots
     // The area's dots before PlanGarbled moves them (map_view's region); allocated on the first garble.
     static byte[] garbleCopy;
     static readonly List<FrontRoomsPhoneCell> edgeCells = new List<FrontRoomsPhoneCell>();
-    static readonly List<GridCoord> stampRooms = new List<GridCoord>();
+    // The stamped rooms that hold a cell, in their order, and beside each the south-west-most cell it holds (its place in
+    // that order), worked out once a draw.
+    static readonly List<GridCoord> stampRooms = new List<GridCoord>(), stampCells = new List<GridCoord>();
     // The rows in the order they first appear (the cells' rows keep theirs, as the rooms' rows keep theirs), rowCount of
     // them, and which row each cell's and each room's is; every row's items, itemCount of them, each row's in its order
     // along a chain (Row.First, RowItem.Next). The arrays grow and never shrink, so a draw allocates nothing once they hold
@@ -206,7 +209,21 @@ internal static class FrontRoomsPhoneMapDots
     static int gridDraw, gridState, roomLooks, gridX0, gridY0, gridX1, gridY1, gridW;
     const int GridCap = 1 << 16, GridAfter = 512;
     static readonly List<DotPoint> routeDots = new List<DotPoint>();
-    static readonly CellPoint[] leg = new CellPoint[5];
+    // The trail's points in cells, a leg at a time (DrawLeg): room for a leg through every cell of a 64-cell room, grown
+    // for a longer one, never shrunk.
+    static CellPoint[] leg = new CellPoint[66];
+    // The trail's walk through one run (DrawRun), sized for 8 rooms of 64 cells, grown for a larger run, never shrunk:
+    // the nodes (k, cell), block k from nodeBase[k] (nodeBase[n] the count), each node's cell as the record holds it
+    // (its cell set) and its k; per node and side the node a step by that side leads to (stepTo) and the node whose step
+    // by that heading leads here (stepFrom), -1 for none; the sides that end the walk (nodeEnds, a bit a side); the cells
+    // to go (nodeTogo, -1 where no end is reached), the breadth-first order (nodeOrder) and per heading in the turns to
+    // go (turnsTogo, four a node); a cell's place in its room's block (slotOf).
+    static readonly int[] nodeBase = new int[10];
+    static FrontRoomsPhoneCell[] nodePc = new FrontRoomsPhoneCell[512];
+    static int[] nodeK = new int[512], nodeTogo = new int[512], nodeOrder = new int[512];
+    static byte[] nodeEnds = new byte[512];
+    static int[] stepTo = new int[2048], stepFrom = new int[2048], turnsTogo = new int[2048];
+    static readonly Dictionary<GridCoord, int> slotOf = new Dictionary<GridCoord, int>(512);
     static readonly Result scratch = new Result();
 
     /// <summary>The reference's map_view() into the area (x0, y0, w, h) in dots, and its marks, stamps and arrow.</summary>
@@ -333,7 +350,7 @@ internal static class FrontRoomsPhoneMapDots
         // 4 The printed route (spec 7.3; F13-F16).
         DrawRoute(c, f, ox, oy, cell);
 
-        // 5 The trail: the last 9 rooms walked, door to door (spec 7.3; F17).
+        // 5 The trail: the last 9 rooms walked, one walk through their own cells, door to door (spec 7.3; F17).
         DrawTrail(c, f, ox, oy, cell);
 
         // 6 What stands on a cell, then the rooms' rows (spec 7.4; F19-F22). On a cell: the plan's own glyphs (stairs,
@@ -662,51 +679,347 @@ internal static class FrontRoomsPhoneMapDots
 
     // ------------------------------------------------------------------ the trail
 
-    /// <summary>map_view step 5: the last 9 entries of the walk (repeats count), door to door along each room's centre lines
-    /// in orthogonal legs, a 1-dot line drawn 2 dots right of and below those lines so it runs beside the printed route; it
-    /// ends at the current room's door.</summary>
+    /// <summary>map_view step 5 (spec 7.3; F17), Floor.trail of lcd_render 37a22d76: the last 9 entries of the walk
+    /// (repeats count) split into runs where a room has no passable side into a known cell of the next (OpensInto); each
+    /// run of two or more rooms is one walk through the rooms' own cells (DrawRun), a leg a room but the run's last, door
+    /// to door: a 1-dot line drawn 2 dots right of and below the legs so it runs beside the printed route; it ends at the
+    /// door into the current room. The legs follow from the record alone and are worked out on every draw: they cost a
+    /// few hundredths of a millisecond, and a cache keyed on the floor's Version would miss a record written past it.
+    /// </summary>
     static void DrawTrail(FrontRoomsPhoneCanvas c, FrontRoomsPhoneFloorRecord f, int ox, int oy, int cell)
     {
         var trail = f.Trail;
         var end = trail.Count;
         var start = Math.Max(0, end - 9);
-        if (end - start < 2) return;
-        double prevX, prevY;
-        var hasPrev = RoomCentre(f, trail[start], out prevX, out prevY);
-        for (var i = start; i + 1 < end; i++)
+        // Bit p: trail[start + p] opens into trail[start + p + 1]. Each pair is asked once (the reference asks a pair
+        // that breaks the trail twice, with the same answer).
+        var opens = 0;
+        for (var p = start; p + 1 < end; p++)
+            if (OpensInto(f, trail[p], trail[p + 1])) opens |= 1 << (p - start);
+        // The runs: from i as far as each room opens into the next. A room that does not ends its run and draws no leg;
+        // the next run starts at the room after it.
+        var i = start;
+        while (i + 1 < end)
         {
-            var a = trail[i];
-            var b = trail[i + 1];
-            double doorX, doorY;
-            if (!DoorBetween(f, a, b, out doorX, out doorY))
+            var j = i;
+            while (j + 1 < end && (opens & (1 << (j - start))) != 0) j++;
+            if (j == i)
             {
-                hasPrev = RoomCentre(f, b, out prevX, out prevY);
+                i++;
                 continue;
             }
-            double centreX, centreY;
-            // A door was found, so room a has cells, and the leg's start (a's centre or the last door) is known.
-            if (!hasPrev || !RoomCentre(f, a, out centreX, out centreY))
-            {
-                prevX = doorX;
-                prevY = doorY;
-                hasPrev = true;
-                continue;
-            }
-            double p1x, p1y, d1x, d1y;
-            var vertical = Spine(prevX, prevY, centreX, centreY, out p1x, out p1y);
-            Spine(doorX, doorY, centreX, centreY, out d1x, out d1y);
-            var n = 0;
-            leg[n++] = new CellPoint(prevX, prevY);
-            leg[n++] = new CellPoint(p1x, p1y);
-            if (Math.Abs(p1x - d1x) > 1e-6 && Math.Abs(p1y - d1y) > 1e-6)
-                leg[n++] = vertical ? new CellPoint(p1x, d1y) : new CellPoint(d1x, p1y);
-            leg[n++] = new CellPoint(d1x, d1y);
-            leg[n++] = new CellPoint(doorX, doorY);
-            DrawLeg(c, n, ox, oy, cell);
-            prevX = doorX;
-            prevY = doorY;
-            hasPrev = true;
+            DrawRun(c, f, trail, i, j - i, ox, oy, cell);
+            i = j;
         }
+    }
+
+    /// <summary>Floor.passable on EdgeOf's kind (the stronger of a side's two copies): a walker crosses a door, an arch
+    /// or an open side, never a wall or glass.</summary>
+    static bool Passable(EdgeKind kind) => kind != EdgeKind.Wall && kind != EdgeKind.Window;
+
+    /// <summary>Floor.opens_into: a cell the record holds as room a's has a passable side into a cell of room b. A room
+    /// never opens into itself (the port's): the record's Enter never keeps a room twice in a row, and the reference's
+    /// walk could not leave such a pair (its door_between has no door from a room to itself), so a repeat ends the run.
+    /// </summary>
+    static bool OpensInto(FrontRoomsPhoneFloorRecord f, GridCoord a, GridCoord b)
+    {
+        if (a == b) return false;
+        var cells = f.CellsOfRoom(a);
+        for (var i = 0; i < cells.Count; i++)
+        {
+            FrontRoomsPhoneCell pc;
+            if (!f.Cells.TryGetValue(cells[i], out pc) || pc.room != a) continue;
+            pc.cell = cells[i];
+            for (var side = 0; side < 4; side++)
+            {
+                bool known;
+                GridCoord beyond;
+                var kind = EdgeOf(f, pc, side, out known, out beyond);
+                if (known && beyond == b && Passable(kind)) return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Floor.clean_rect: the room's cells fill their bounding box, and no side between two of them is anything
+    /// but Open (EdgeOf is Open only where both copies are).</summary>
+    static bool CleanRect(FrontRoomsPhoneFloorRecord f, GridCoord room)
+    {
+        var cells = f.CellsOfRoom(room);
+        int n = 0, minx = int.MaxValue, maxx = int.MinValue, miny = int.MaxValue, maxy = int.MinValue;
+        for (var i = 0; i < cells.Count; i++)
+        {
+            FrontRoomsPhoneCell pc;
+            if (!f.Cells.TryGetValue(cells[i], out pc) || pc.room != room) continue;
+            var k = cells[i];
+            if (k.x < minx) minx = k.x;
+            if (k.x > maxx) maxx = k.x;
+            if (k.y < miny) miny = k.y;
+            if (k.y > maxy) maxy = k.y;
+            n++;
+        }
+        if (n == 0 || ((long)maxx - minx + 1) * ((long)maxy - miny + 1) != n) return false;
+        for (var i = 0; i < cells.Count; i++)
+        {
+            FrontRoomsPhoneCell pc;
+            if (!f.Cells.TryGetValue(cells[i], out pc) || pc.room != room) continue;
+            pc.cell = cells[i];
+            for (var side = 0; side < 2; side++)
+            {
+                bool known;
+                GridCoord beyond;
+                var kind = EdgeOf(f, pc, side, out known, out beyond);
+                if (known && beyond == room && kind != EdgeKind.Open) return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>One run r_0 .. r_n (r_k = trail[first + k], n at least 1): Floor.walk_through, and the legs Floor.trail
+    /// draws from it. The walk goes over states (k, cell, heading in), k below n. It starts on the cell under r_0's centre
+    /// with no heading; a step crosses a passable side into a cell of r_k, or of r_(k + 1) while k + 1 is below n; it ends
+    /// on a passable side of an r_(n - 1) cell into a cell of r_n. Fewest cells, then fewest turns: a step turns where its
+    /// heading is not the heading in (the first step never), the end where its side is not. The costs to go come back
+    /// from every end, the cells by a breadth-first pass over the nodes (k, cell) and the turns per heading in along it:
+    /// the least costs, the reference's Dijkstra's whatever order its heap pops in. Forward, the walk ends as soon as it
+    /// can (by the side it came in by where that leads into r_n, else by the first such of east, north, west, south), else
+    /// steps by the first of east, north, west, south that keeps the cost. A centre cell that reaches no end gives way to
+    /// r_0's cell with the least cost, the first south to north, then west to east; with none, the run takes DoorBetween's
+    /// doors and the centre lines, pair by pair. Legs, door to door: in a clean rectangle along its centre lines
+    /// (CentreLeg; r_0's from its centre), in any other room through the centres of the cells walked (r_0's from the
+    /// first of them). The port's own, for a record written past PutCell (the reference holds none): a cell is a node
+    /// only where Cells names the room it is listed under.</summary>
+    static void DrawRun(FrontRoomsPhoneCanvas c, FrontRoomsPhoneFloorRecord f, List<GridCoord> trail, int first, int n,
+        int ox, int oy, int cell)
+    {
+        double cx, cy;
+        RoomCentre(f, trail[first], out cx, out cy);
+        // The nodes: block k holds r_k's cells in CellsOfRoom's order; slotOf gives a cell its place in its room's block
+        // (a room twice in the run has two blocks alike).
+        slotOf.Clear();
+        var count = 0;
+        for (var k = 0; k < n; k++)
+        {
+            nodeBase[k] = count;
+            var room = trail[first + k];
+            var cells = f.CellsOfRoom(room);
+            for (var i = 0; i < cells.Count; i++)
+            {
+                FrontRoomsPhoneCell pc;
+                if (!f.Cells.TryGetValue(cells[i], out pc) || pc.room != room) continue;
+                if (count == nodePc.Length)
+                {
+                    Array.Resize(ref nodePc, 2 * count);
+                    Array.Resize(ref nodeK, 2 * count);
+                    Array.Resize(ref nodeTogo, 2 * count);
+                    Array.Resize(ref nodeOrder, 2 * count);
+                    Array.Resize(ref nodeEnds, 2 * count);
+                    Array.Resize(ref stepTo, 8 * count);
+                    Array.Resize(ref stepFrom, 8 * count);
+                    Array.Resize(ref turnsTogo, 8 * count);
+                }
+                pc.cell = cells[i];
+                nodePc[count] = pc;
+                nodeK[count] = k;
+                slotOf[pc.cell] = count - nodeBase[k];
+                count++;
+            }
+        }
+        nodeBase[n] = count;
+        // Each node's steps, and its sides that end the walk (an r_(n - 1) cell's into r_n).
+        var into = trail[first + n];
+        for (var u = 0; u < count; u++)
+        {
+            var k = nodeK[u];
+            var pc = nodePc[u];
+            var ends = 0;
+            for (var side = 0; side < 4; side++)
+            {
+                stepTo[4 * u + side] = stepFrom[4 * u + side] = -1;
+                bool known;
+                GridCoord beyond;
+                var kind = EdgeOf(f, pc, side, out known, out beyond);
+                if (!known || !Passable(kind)) continue;
+                if (k == n - 1 && beyond == into) ends |= 1 << side;
+                var kn = beyond == trail[first + k] ? k : k + 1 < n && beyond == trail[first + k + 1] ? k + 1 : -1;
+                int slot;
+                if (kn >= 0 && slotOf.TryGetValue(new GridCoord(pc.cell.x + Dx(side), pc.cell.y + Dy(side)), out slot))
+                    stepTo[4 * u + side] = nodeBase[kn] + slot;
+            }
+            nodeEnds[u] = (byte)ends;
+        }
+        for (var u = 0; u < count; u++)
+            for (var side = 0; side < 4; side++)
+                if (stepTo[4 * u + side] >= 0) stepFrom[4 * stepTo[4 * u + side] + side] = u;
+        // The cells to go, breadth first from the ends; then the turns to go per heading in, in that order (a node's
+        // after every node one cell nearer an end).
+        int head = 0, tail = 0;
+        for (var u = 0; u < count; u++)
+        {
+            nodeTogo[u] = -1;
+            if (nodeEnds[u] == 0) continue;
+            nodeTogo[u] = 0;
+            nodeOrder[tail++] = u;
+        }
+        while (head < tail)
+        {
+            var u = nodeOrder[head++];
+            for (var h = 0; h < 4; h++)
+            {
+                var v = stepFrom[4 * u + h];
+                if (v < 0 || nodeTogo[v] >= 0) continue;
+                nodeTogo[v] = nodeTogo[u] + 1;
+                nodeOrder[tail++] = v;
+            }
+        }
+        for (var q = 0; q < tail; q++)
+        {
+            var u = nodeOrder[q];
+            for (var h = 0; h < 4; h++)
+            {
+                int best;
+                if (nodeTogo[u] == 0) best = (nodeEnds[u] & (1 << h)) != 0 ? 0 : 1;
+                else
+                {
+                    best = int.MaxValue;
+                    for (var side = 0; side < 4; side++)
+                    {
+                        var v = stepTo[4 * u + side];
+                        if (v < 0 || nodeTogo[v] != nodeTogo[u] - 1) continue;
+                        var t = turnsTogo[4 * v + side] + (side != h ? 1 : 0);
+                        if (t < best) best = t;
+                    }
+                }
+                turnsTogo[4 * u + h] = best;
+            }
+        }
+        // Where the walk starts: the cell under r_0's centre where it reaches an end; else r_0's cell with the least cost.
+        int start = -1, togo = 0, turns = 0, slot0;
+        var centre = new GridCoord((int)Math.Floor(cx), (int)Math.Floor(cy));
+        FrontRoomsPhoneCell at;
+        if (f.Cells.TryGetValue(centre, out at) && at.room == trail[first] && slotOf.TryGetValue(centre, out slot0)
+            && StartCost(nodeBase[0] + slot0, out togo, out turns))
+            start = nodeBase[0] + slot0;
+        if (start < 0)
+            for (var u = nodeBase[0]; u < nodeBase[1]; u++)
+            {
+                int cl, tn;
+                if (!StartCost(u, out cl, out tn)) continue;
+                if (start >= 0 && (cl > togo || cl == togo && (tn > turns
+                    || tn == turns && CompareCells(nodePc[u].cell, nodePc[start].cell) >= 0))) continue;
+                start = u;
+                togo = cl;
+                turns = tn;
+            }
+        double px = cx, py = cy;
+        if (start < 0)
+        {
+            // No walk: DoorBetween's doors and the centre lines, as before 12-04 (a door is always there: r_k opens into
+            // r_(k + 1)).
+            for (var k = 0; k < n; k++)
+            {
+                double dx, dy;
+                if (!DoorBetween(f, trail[first + k], trail[first + k + 1], out dx, out dy)) continue;
+                DrawLeg(c, CentreLeg(f, trail[first + k], px, py, dx, dy), ox, oy, cell);
+                px = dx;
+                py = dy;
+            }
+            return;
+        }
+        // The walk, a leg a room: the door in (none in r_0), each cell's centre, the door out; a clean rectangle's leg
+        // takes its centre lines from the door in to the door out instead.
+        var u0 = start;
+        int heading = -1, m = 0;
+        leg[m++] = new CellPoint(nodePc[u0].cell.x + .5, nodePc[u0].cell.y + .5);
+        while (true)
+        {
+            var kU = nodeK[u0];
+            int side = -1, next = -1;
+            if (nodeTogo[u0] == 0)
+            {
+                // The end: by the heading in where that side leads into r_n (no turn), else by the first side that does.
+                if (heading >= 0 && (nodeEnds[u0] & (1 << heading)) != 0) side = heading;
+                else
+                {
+                    side = 0;
+                    while ((nodeEnds[u0] & (1 << side)) == 0) side++;
+                }
+            }
+            else
+            {
+                for (var s = 0; s < 4; s++)
+                {
+                    var v = stepTo[4 * u0 + s];
+                    if (v < 0 || nodeTogo[v] != togo - 1) continue;
+                    if (turnsTogo[4 * v + s] + (heading >= 0 && s != heading ? 1 : 0) != turns) continue;
+                    side = s;
+                    next = v;
+                    break;
+                }
+                // The costs to go are exact, so a step that keeps the cost is always there.
+                if (side < 0) return;
+            }
+            if (next < 0 || nodeK[next] != kU)
+            {
+                // r_k's leg ends by this side, at its midpoint.
+                var last = nodePc[u0].cell;
+                double dx = last.x + .5 + Dx(side) * .5, dy = last.y + .5 + Dy(side) * .5;
+                var room = trail[first + kU];
+                if (CleanRect(f, room)) DrawLeg(c, CentreLeg(f, room, px, py, dx, dy), ox, oy, cell);
+                else
+                {
+                    leg[m++] = new CellPoint(dx, dy);
+                    DrawLeg(c, m, ox, oy, cell);
+                }
+                px = dx;
+                py = dy;
+                if (next < 0) return;
+                m = 0;
+                leg[m++] = new CellPoint(px, py);
+            }
+            if (m + 2 > leg.Length) Array.Resize(ref leg, 2 * leg.Length);
+            leg[m++] = new CellPoint(nodePc[next].cell.x + .5, nodePc[next].cell.y + .5);
+            togo = nodeTogo[next];
+            turns = turnsTogo[4 * next + side];
+            heading = side;
+            u0 = next;
+        }
+    }
+
+    /// <summary>The cost of a walk from node u with no heading in: an end costs nothing; else one cell more than the
+    /// nearest next node, and its turns to go by the heading stepped (the first step turns nothing). False when u
+    /// reaches no end.</summary>
+    static bool StartCost(int u, out int togo, out int turns)
+    {
+        togo = nodeTogo[u];
+        turns = 0;
+        if (togo <= 0) return togo == 0;
+        turns = int.MaxValue;
+        for (var side = 0; side < 4; side++)
+        {
+            var v = stepTo[4 * u + side];
+            if (v >= 0 && nodeTogo[v] == togo - 1 && turnsTogo[4 * v + side] < turns) turns = turnsTogo[4 * v + side];
+        }
+        return true;
+    }
+
+    /// <summary>Floor.centre_leg into leg: along room a's centre lines from (px, py) to the door (dx, dy), as every leg
+    /// ran before 12-04 (Spine): the start, where it meets the centre line, a corner where both coordinates still
+    /// differ, where the door's line meets the centre line, the door. Returns the number of points.</summary>
+    static int CentreLeg(FrontRoomsPhoneFloorRecord f, GridCoord a, double px, double py, double dx, double dy)
+    {
+        double centreX, centreY, p1x, p1y, d1x, d1y;
+        RoomCentre(f, a, out centreX, out centreY);
+        var vertical = Spine(px, py, centreX, centreY, out p1x, out p1y);
+        Spine(dx, dy, centreX, centreY, out d1x, out d1y);
+        var n = 0;
+        leg[n++] = new CellPoint(px, py);
+        leg[n++] = new CellPoint(p1x, p1y);
+        if (Math.Abs(p1x - d1x) > 1e-6 && Math.Abs(p1y - d1y) > 1e-6)
+            leg[n++] = vertical ? new CellPoint(p1x, d1y) : new CellPoint(d1x, p1y);
+        leg[n++] = new CellPoint(d1x, d1y);
+        leg[n++] = new CellPoint(dx, dy);
+        return n;
     }
 
     /// <summary>map_view's spine(): a point on a horizontal wall slides along it onto the room's centre line, one on a vertical
@@ -904,12 +1217,27 @@ internal static class FrontRoomsPhoneMapDots
         return false;
     }
 
+    /// <summary>The south-west-most cell the room holds (the lowest row, then the lowest column), as map_view sorts the
+    /// stamped rooms: by min (y, x) over each one's cells. That is the room's key (the south-west-most cell of the space as
+    /// entered) while the room still holds it; a newer space that took it (a revisit shift: EnterRoom, PutCell) leaves the
+    /// room keyed by a cell it no longer holds. False when it holds none.</summary>
+    static bool SouthWestCell(FrontRoomsPhoneFloorRecord f, GridCoord room, out GridCoord at)
+    {
+        var cells = f.CellsOfRoom(room);
+        at = default(GridCoord);
+        if (cells.Count == 0) return false;
+        at = cells[0];
+        for (var i = 1; i < cells.Count; i++)
+            if (CompareCells(cells[i], at) < 0) at = cells[i];
+        return true;
+    }
+
     /// <summary>map_view's per_cell and per_room: the marks in the record's order, one of a kind a row (LockedDoor, Exit
     /// and StairDoor in their cell's own row, Station and DocumentSource in their room's row; a seen EXIT or stair door
-    /// within one cell of the plan's own glyph is skipped), then the stamps (rooms south to north, west to east; bits in
-    /// FrontRoomsPhoneStamp order), then the facing arrow first in the current room's row. Rows keep the order they first
-    /// appear in, and so the rooms' rows give way and draw in it. Last, each room's row lists its room's own cells' rows,
-    /// the only ones it may take in (Join).</summary>
+    /// within one cell of the plan's own glyph is skipped), then the stamps (rooms that hold a cell, by the south-west-most
+    /// cell each holds, south to north, then west to east; bits in FrontRoomsPhoneStamp order), then the facing arrow first
+    /// in the current room's row. Rows keep the order they first appear in, and so the rooms' rows give way and draw in it.
+    /// Last, each room's row lists its room's own cells' rows, the only ones it may take in (Join).</summary>
     static void BuildRows(FrontRoomsPhoneFloorRecord f, bool hasCur, GridCoord cur, int arrow)
     {
         itemCount = 0;
@@ -926,16 +1254,30 @@ internal static class FrontRoomsPhoneMapDots
             if (HasMark(r, icon)) continue;
             AddItem(r, ItemMark, icon, default(FrontRoomsPhoneStamp), false);
         }
+        // A room that holds no cell is not known (Row.Known): map_view leaves its stamps out, so it takes no place here.
         stampRooms.Clear();
+        stampCells.Clear();
         foreach (var pair in f.Stamps)
-            if ((pair.Value & 15) != 0) stampRooms.Add(pair.Key);
-        // In cell order, by insertion: a handful of rooms, and List.Sort with a comparer allocates on some runtimes.
+        {
+            GridCoord at;
+            if ((pair.Value & 15) == 0 || !SouthWestCell(f, pair.Key, out at)) continue;
+            stampRooms.Add(pair.Key);
+            stampCells.Add(at);
+        }
+        // By that cell in cell order, by insertion: a handful of rooms, and List.Sort with a comparer allocates on some
+        // runtimes. A cell is one room's, so no two rooms tie.
         for (var i = 1; i < stampRooms.Count; i++)
         {
             var key = stampRooms[i];
+            var at = stampCells[i];
             var j = i - 1;
-            for (; j >= 0 && CompareCells(stampRooms[j], key) > 0; j--) stampRooms[j + 1] = stampRooms[j];
+            for (; j >= 0 && CompareCells(stampCells[j], at) > 0; j--)
+            {
+                stampRooms[j + 1] = stampRooms[j];
+                stampCells[j + 1] = stampCells[j];
+            }
             stampRooms[j + 1] = key;
+            stampCells[j + 1] = at;
         }
         for (var i = 0; i < stampRooms.Count; i++)
         {

@@ -324,6 +324,56 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     readonly Image[] peekDashes = new Image[10];
     readonly MotionValue peekAlpha = new MotionValue();
     bool previewWanted;
+    // 交互设计's touch preview of the phone rows (IA §8.3; runs/touchpreview/final), the desktop's phoneNode and peekPhoneNode
+    // (DV:337, DV:394-399): FrontRoomsPhoneView.Preview over the column's live picture while a phone row is the picture row,
+    // and over the whole screen in its peek, where the game raises the phone. One static preview: phoneAt is its parent now
+    // (null: none up), with the rect and page last passed (TickPhonePreview, its one call site).
+    RectTransform columnPhone, peekPhone, phoneAt;
+    CanvasGroup detailGroup, peekPhoneGroup;
+    Rect phoneRect;
+    FrontRoomsPhonePage phonePage;
+    // The column's phone page this frame (TickDetailColumn); kept through a peek, so the column takes the phone back after it.
+    FrontRoomsPhonePage? columnPage;
+    // A phone row's picture arrives as a new column does: 0.16 s OutCubic, at once under Reduce Motion (the desktop's detailFade).
+    readonly MotionValue columnFade = new MotionValue(1f);
+    // A phone row's peek keeps its words clear of what the preview drew (and of play's raised handset where there is room),
+    // read every frame from the drawn parts, never worked out here: Measure's place (today's, D21's, A78's) comes with it.
+    readonly List<Graphic> phoneParts = new List<Graphic>();
+    readonly Vector3[] partCorners = new Vector3[4];
+    readonly List<string> titleParts = new List<string>(3), nameParts = new List<string>(3);
+    // The title's and the card name's lines are laid again only when their words or their width change (no garbage a frame).
+    string titleOf, cardNameOf, cardNameText;
+    float titleWidth = -1f, cardNameWidth = -1f;
+    int titleSize = 17, cardNameSize = 17, cardNameLines = 1;
+    FrontRoomsLanguage.Language cardNameLanguage;
+    readonly Text[] peekTitleMore = new Text[2];
+    const string PeekTitleText = "PREVIEW  ·  TAP ANYWHERE TO RETURN";
+    const float TitlePitch = 22f, TitleGap = 10f, WordsGap = 12f, WordsColumnMax = 320f;
+    static readonly FrontRoomsPromptBar.Prompt[] PeekBack = { new FrontRoomsPromptBar.Prompt(FrontRoomsPromptBar.Role.Back, "{0}  BACK") };
+    static readonly FrontRoomsPromptBar.Prompt[] PeekChange = { new FrontRoomsPromptBar.Prompt(FrontRoomsPromptBar.Role.Change, "{0}  CHANGE") };
+    // ← → CHANGE, while the ROW CARD shows, is a bar of its own: a bar never drops its first two chips (PromptBar's Layout), so
+    // BACK and CHANGE side by side could cross the phone in a narrow column. Beside BACK at PromptBar's own chip gap where the
+    // column holds both, else one band above it; both from the column's outer edge.
+    FrontRoomsPromptBar peekBarChange;
+    const float PeekChipGap = 32f * BarScale, PeekBarStack = 28f;
+    // D-TP1 (Red, 12-04 21:13: "D-TP1 a 开卡片"): the ROW CARD in a narrow sheet's phone-row peek, the open row's choices
+    // beside the phone, one tap apart; with 设置菜单's Q-b (← → in the desktop's peek), so the peek stays one system on every
+    // platform. False makes the peek look only, as GRAPHICS'. Its parts and metrics (pt): runs/touchpreview/final/FINAL_DESIGN.md §3.4.
+    static readonly bool PeekRowCard = true;
+    const float CardMax = 260f, CardPadL = 14f, CardPadR = 8f, CardPadV = 10f, CardNameH = 22f, CardNameGap = 8f, CellOne = 44f,
+        CellTwo = 52f, CellIn = 9f, CellNoteGap = 12f;
+
+    sealed class RowCardView
+    {
+        public RectTransform Root;
+        public CanvasGroup Group;
+        public Image Body, Wash, Bar;
+        public Text Name;
+        public readonly Image[] Fill = new Image[5], Rule = new Image[5], Mark = new Image[5], Edge = new Image[3];
+        public readonly Text[] Label = new Text[5], Note = new Text[5];
+    }
+
+    RowCardView rowCard;
     float lastScroll;
     float settingsOpenedAt;
     // An open row's second line (SETTINGS_MOTION.md, touch metrics in pt): the name 17 -> 24 Bayon, the sentence Source Serif 14 at
@@ -358,6 +408,8 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         plex = LoadFont("Fonts/IBMPlexMono-Regular");
         serif = LoadFont("Fonts/SourceSerif4-Variable");
         BuildCanvas();
+        // The phone rows' preview draws from here on (IA §8.3; 设置菜单 12-04 14:56): their rows are Visual on a handheld now.
+        FrontRoomsSettingsMenu.TouchPhonePreview = true;
         FrontRoomsSettings.Changed += OnSettingsChanged;
         FrontRoomsLanguage.Changed += OnLanguageChanged;
     }
@@ -367,6 +419,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         FrontRoomsSettings.Changed -= OnSettingsChanged;
         FrontRoomsLanguage.Changed -= OnLanguageChanged;
         ReleaseFrost();
+        DropPhonePreview();
         ReleasePreview();
     }
 
@@ -394,7 +447,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     {
         var active = FrontRoomsHandheld.Active;
         if (canvas.gameObject.activeSelf != active) canvas.gameObject.SetActive(active);
-        if (!active) return;
+        if (!active) { DropPhonePreview(); return; }
         var density = FrontRoomsHandheld.PointScale;
         if (!Mathf.Approximately(scaler.scaleFactor, density)) scaler.scaleFactor = density;
         var L = controls.Layout;
@@ -1775,12 +1828,21 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         controls.LanguageStrip = languageStrip;
         controls.ChipWordWidth = ChipWordWidth;
         detailRoot = Node("Explanation", cardRoot, Vector2.zero, false);
+        // The column fades up as a phone row's picture arrives (TickPhonePreview); it takes no input (this canvas has no raycaster).
+        detailGroup = detailRoot.gameObject.AddComponent<CanvasGroup>();
+        detailGroup.blocksRaycasts = false;
         languagePreview = FrontRoomsLanguagePreview.Create(detailRoot, serif, plex);
         languagePreview.SetActive(false);
         previewKeyline = Img("preview keyline", detailRoot, Vector2.zero, WithAlpha(Paper, .35f));
         previewKeyline.sprite = FrontRoomsTouchSprites.Solid();
         preview = Node("preview", detailRoot, Vector2.zero, false).gameObject.AddComponent<RawImage>();
         preview.raycastTarget = false;
+        // A RawImage with no texture draws a flat white card: clear until a frame has rendered into it (the desktop's, DV:335-336).
+        preview.color = Color.clear;
+        // The phone over the picture on a phone row (IA §8.3), as the desktop's phoneNode (DV:337): after the picture, before the
+        // words under it.
+        columnPhone = Node("Phone preview (column)", detailRoot, Vector2.zero, false);
+        columnPhone.gameObject.SetActive(false);
         previewCaption = Txt("preview caption", detailRoot, "TAP THE PICTURE TO SEE IT FULL SCREEN", plex, 11, WithAlpha(Paper, .75f), TextAnchor.UpperLeft, new Vector2(256f, 14f));
         // FRAME RATE NOW in the picture's bottom-right corner (Red, 2026-11-01), keylined like the HUD; no card behind it.
         previewFrameWord = Txt("preview frame word", detailRoot, "FRAME RATE NOW", plex, 11, WithAlpha(Paper, .75f), TextAnchor.LowerRight, new Vector2(256f, 14f));
@@ -1823,7 +1885,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         }
         var row = controls.ActiveRow;
         // With the keys, Esc is the game's pause key on touch: it resumes from anywhere on the sheet (only a pad's B goes back a
-        // level); Y's PREVIEW and DEFAULTS are a pad's alone (ReadMenuNav). Captures 2026-11-03.
+        // level); DEFAULTS is a pad's alone, PREVIEW Y's or Space's (ReadMenuNav). Captures 2026-11-03.
         var keys = controls.Mode == FrontRoomsTouchControls.InputMode.Keyboard;
         var back = keys ? "{0}  RESUME" : "{0}  BACK";
         if (controls.LanguageUnfolded && row != null && row.Kind == FrontRoomsSettingsMenu.Kind.Language)
@@ -1851,7 +1913,11 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         Chip(FrontRoomsPromptBar.Role.Change, "{0}  CHANGE", row != null && Steps(row));
         Chip(FrontRoomsPromptBar.Role.Tabs, "{0}  GROUP");
         Chip(FrontRoomsPromptBar.Role.Reset, "{0}  DEFAULT", row != null && Steps(row) && row.Kind != FrontRoomsSettingsMenu.Kind.Language);
-        if (!keys && controls.SettingsTab == FrontRoomsSettingsMenu.Tab.Graphics && confirm != "{0}  PREVIEW") Chip(FrontRoomsPromptBar.Role.Extra, "{0}  PREVIEW");
+        // Y, or Space with the keys, shows a picture row full screen: GRAPHICS' and a phone row's (the desktop's, DV:147). After
+        // ← → CHANGE, not last: a touch sheet's bar drops chips from the end (PromptBar; every phone and the Duo inner in some
+        // languages), and this is the only cue for a picture on a keyboard or on a switch row, so GROUP and DEFAULT give way first.
+        if (controls.PictureFor(row) && confirm != "{0}  PREVIEW")
+            barPrompts.Insert(Mathf.Min(4, barPrompts.Count), new FrontRoomsPromptBar.Prompt(FrontRoomsPromptBar.Role.Extra, "{0}  PREVIEW"));
         return barPrompts;
     }
 
@@ -1878,10 +1944,12 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         live = true;
         if (row == null) { live = false; return "{0}  CHANGE"; }
         if (row.Key == FrontRoomsSettingsMenu.Key.PadMap) return "{0}  OPEN";
+        // A pad's A on a picture row that is not a switch shows it full screen, open or closed, as the desktop's (DV:159); Enter
+        // never does: with the keys such a row says OPEN, then CHANGE dimmed (Enter does nothing on segments or a slider).
+        if (controls.Mode == FrontRoomsTouchControls.InputMode.Gamepad && row.Visual && row.Kind != FrontRoomsSettingsMenu.Kind.Switch) return "{0}  PREVIEW";
         if (FrontRoomsTouchControls.Opens(row) && controls.OpenSettingsRow != controls.ActiveSettingsRow) return "{0}  OPEN";
         if (row.Kind == FrontRoomsSettingsMenu.Kind.Language)
             return languageStrip != null && languageStrip.HighlightedLanguage != FrontRoomsLanguage.Current ? "{0}  SET" : "{0}  OPEN";
-        if (row.Visual && row.Kind != FrontRoomsSettingsMenu.Kind.Switch) return "{0}  PREVIEW";
         if (row.Kind == FrontRoomsSettingsMenu.Kind.Switch || row.Target != null) return "{0}  CHANGE";
         if (row.Key == FrontRoomsSettingsMenu.Key.PadDefaults || row.Key == FrontRoomsSettingsMenu.Key.KeyDefaults
             || (row.Kind == FrontRoomsSettingsMenu.Kind.Action && row.Key == FrontRoomsSettingsMenu.Key.ResetGraphics)) return "{0}  ALL DEFAULTS";
@@ -1893,23 +1961,73 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     static bool Steps(FrontRoomsSettingsMenu.Row r) => r.Kind == FrontRoomsSettingsMenu.Kind.Switch || r.Kind == FrontRoomsSettingsMenu.Kind.Segments
         || r.Kind == FrontRoomsSettingsMenu.Kind.Slider || r.Kind == FrontRoomsSettingsMenu.Kind.Language;
 
-    /// <summary>The full-screen preview: the game at the new settings, a quiet line at the HUD's corner, no backing card.</summary>
+    /// <summary>The full-screen preview: the game at the new settings, a quiet line at the HUD's corner, no backing card. On a
+    /// phone row (交互设计's touch preview, IA §8.3; runs/touchpreview/final) the phone raised over the game exactly where play
+    /// raises it, its title beside it and, on a sheet without the picture column, the ROW CARD: the row's choices.</summary>
     void BuildPeek()
     {
         peekLayer = Layer("Settings preview");
+        // Under the words: the phone, its rect the whole screen, so it stands where the game raises it (the desktop's
+        // peekPhoneNode, DV:394-399). The layer has no group: this one fades it with the peek.
+        peekPhone = Node("Phone preview (full screen)", peekLayer, Vector2.zero);
+        Stretch(peekPhone);
+        peekPhoneGroup = peekPhone.gameObject.AddComponent<CanvasGroup>();
+        peekPhoneGroup.alpha = 0f;
+        peekPhoneGroup.blocksRaycasts = false;
         peekTitle = Txt("preview title", peekLayer, "PREVIEW  ·  TAP ANYWHERE TO RETURN", bayon, 17, Paper, TextAnchor.UpperLeft, new Vector2(320f, 22f), true);
+        // A phone row's title in two or three lines (rule W): the lines after the first.
+        for (var i = 0; i < peekTitleMore.Length; i++)
+        {
+            peekTitleMore[i] = Txt("preview title " + (i + 2), peekLayer, string.Empty, bayon, 17, Paper, TextAnchor.MiddleLeft, new Vector2(320f, 22f), true);
+            peekTitleMore[i].enabled = false;
+        }
         peekLine = Txt("preview frame", peekLayer, string.Empty, plex, 11, Paper, TextAnchor.UpperLeft, new Vector2(320f, 14f), true);
+        // Words over the game itself: the HUD's keyline, as the bar's (contract P8).
+        Keyline(peekTitle, FrontRoomsHudStyle.KeylineDistance);
+        foreach (var t in peekTitleMore) Keyline(t, FrontRoomsHudStyle.KeylineDistance);
+        Keyline(peekLine, FrontRoomsHudStyle.KeylineDistance);
         for (var i = 0; i < peekDashes.Length; i++)
         {
             peekDashes[i] = Img("frame dash", peekLayer, new Vector2(14f, 4f), WithAlpha(Paper, .2f), true);
             peekDashes[i].sprite = FrontRoomsTouchSprites.Solid();
         }
+        BuildRowCard();
         peekBar = FrontRoomsPromptBar.Create(peekLayer, plex, Paper, Ink, BarScale);
-        peekBar.Set(new FrontRoomsPromptBar.Prompt(FrontRoomsPromptBar.Role.Back, "{0}  BACK"));
+        peekBar.Set(PeekBack);
         // Over the game itself: the HUD's keyline.
         peekBar.Keyline = true;
         peekBar.Group.alpha = 0f;
+        peekBarChange = FrontRoomsPromptBar.Create(peekLayer, plex, Paper, Ink, BarScale);
+        peekBarChange.Set(PeekChange);
+        peekBarChange.Keyline = true;
+        peekBarChange.Group.alpha = 0f;
         peekLayer.gameObject.SetActive(false);
+    }
+
+    // The ROW CARD (FINAL_DESIGN.md §3.4): black glass .88, the open row's 7 % paper wash and 4 pt yellow bar, its name, its
+    // choices as a list of cells, the current one paper with ink words, the default's note underlined; laid in frame points.
+    void BuildRowCard()
+    {
+        var c = new RowCardView { Root = Node("Row card", peekLayer, Vector2.zero) };
+        c.Group = c.Root.gameObject.AddComponent<CanvasGroup>();
+        c.Group.alpha = 0f;
+        c.Group.blocksRaycasts = false;
+        c.Body = Img("card", c.Root, Vector2.zero, WithAlpha(CardColor, .88f));
+        c.Wash = Img("open wash", c.Root, Vector2.zero, WithAlpha(Paper, .07f));
+        c.Bar = Img("open bar", c.Root, Vector2.zero, Accent);
+        c.Name = Txt("name", c.Root, string.Empty, bayon, 17, Paper, TextAnchor.MiddleLeft, new Vector2(200f, 22f));
+        for (var i = 0; i < c.Fill.Length; i++)
+        {
+            c.Fill[i] = Img("cell", c.Root, Vector2.zero, Paper);
+            c.Rule[i] = Img("cell rule", c.Root, Vector2.zero, WithAlpha(Paper, .5f));
+            c.Label[i] = Txt("cell label", c.Root, string.Empty, bayon, 17, Paper, TextAnchor.MiddleLeft, new Vector2(200f, 22f));
+            c.Note[i] = Txt("cell note", c.Root, string.Empty, plex, 11, Paper, TextAnchor.MiddleRight, new Vector2(200f, 14f));
+            c.Mark[i] = Img("default mark", c.Root, Vector2.zero, Paper);
+        }
+        for (var i = 0; i < c.Edge.Length; i++) c.Edge[i] = Img("list keyline", c.Root, Vector2.zero, WithAlpha(Paper, .5f));
+        foreach (var image in c.Root.GetComponentsInChildren<Image>(true)) image.sprite = FrontRoomsTouchSprites.Solid();
+        c.Root.gameObject.SetActive(false);
+        rowCard = c;
     }
 
     void TickPeek(FrontRoomsTouchLayout L)
@@ -1919,38 +2037,435 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         menuGroup.alpha = 1f - peekAlpha.Current;
         var show = peekAlpha.Current > .001f;
         if (peekLayer.gameObject.activeSelf != show) peekLayer.gameObject.SetActive(show);
+        // The phone preview's one call site, now that the peek layer is set for this frame: the column, the peek or none.
+        TickPhonePreview();
+        controls.PeekCardRect = default;
+        controls.PeekCellCount = 0;
         if (!show) return;
-        // The line keeps the HUD's place: 16 pt from the edges, and 16 pt from a rounded corner's curve.
         var frame = L.Frame;
-        var block = FrontRoomsHandheld.ClearCornerBlock(new Rect(16f, frame.y - 16f - 46f, 320f, 46f));
-        var fps = FrontRoomsQuality.MeasuredFps;
-        var target = Mathf.Max(1, FrontRoomsQuality.TargetFps);
-        peekTitle.rectTransform.anchoredPosition = new Vector2(block.x + 160f, block.yMax - 11f);
-        peekLine.text = FrontRoomsLanguage.T("FRAME RATE NOW") + "   " + Mathf.RoundToInt(fps) + " FPS  ·  " + (1000f / Mathf.Max(1f, fps)).ToString("0.0") + " MS";
-        peekLine.rectTransform.anchoredPosition = new Vector2(block.x + 160f, block.yMax - 32f);
-        var lit = Mathf.Clamp(Mathf.RoundToInt(10f * fps / target), 0, 10);
-        for (var i = 0; i < peekDashes.Length; i++)
+        // A phone row's peek: the phone where play raises it, its words beside it, no frame meter (the desktop's, DV:465).
+        var phone = phoneAt == peekPhone;
+        peekLine.enabled = !phone;
+        foreach (var d in peekDashes) d.enabled = !phone;
+        var right = false;
+        var col = phone ? LayPhoneWords(L, frame, out right) : default;
+        if (!phone)
         {
-            peekDashes[i].rectTransform.anchoredPosition = new Vector2(block.x + 7f + i * 17f, block.yMax - 44f);
-            peekDashes[i].color = WithAlpha(Paper, (i < lit ? 1f : .2f) * peekAlpha.Current);
+            // The line keeps the HUD's place: 16 pt from the edges, and 16 pt from a rounded corner's curve.
+            rowCard.Root.gameObject.SetActive(false);
+            TitleOneLine();
+            var block = FrontRoomsHandheld.ClearCornerBlock(new Rect(16f, frame.y - 16f - 46f, 320f, 46f));
+            var fps = FrontRoomsQuality.MeasuredFps;
+            var target = Mathf.Max(1, FrontRoomsQuality.TargetFps);
+            peekTitle.rectTransform.anchoredPosition = new Vector2(block.x + 160f, block.yMax - 11f);
+            peekLine.text = FrontRoomsLanguage.T("FRAME RATE NOW") + "   " + Mathf.RoundToInt(fps) + " FPS  ·  " + (1000f / Mathf.Max(1f, fps)).ToString("0.0") + " MS";
+            peekLine.rectTransform.anchoredPosition = new Vector2(block.x + 160f, block.yMax - 32f);
+            var lit = Mathf.Clamp(Mathf.RoundToInt(10f * fps / target), 0, 10);
+            for (var i = 0; i < peekDashes.Length; i++)
+            {
+                peekDashes[i].rectTransform.anchoredPosition = new Vector2(block.x + 7f + i * 17f, block.yMax - 44f);
+                peekDashes[i].color = WithAlpha(Paper, (i < lit ? 1f : .2f) * peekAlpha.Current);
+            }
         }
         peekTitle.color = WithAlpha(Paper, peekAlpha.Current);
+        foreach (var t in peekTitleMore) t.color = WithAlpha(Paper, peekAlpha.Current);
         peekLine.color = WithAlpha(Paper, .8f * peekAlpha.Current);
-        // With a pad or the keys, the way back as a chip at the foot, in the HUD's corner rule (a pad's B, A and Y return too).
+        rowCard.Group.alpha = peekAlpha.Current;
+        // With a pad or the keys, the way back as a chip at the foot, in the HUD's corner rule (a pad's B, A and Y return too); on
+        // a phone row at its words' column's foot, from the column's outer edge, with ← → CHANGE while the card shows (chosen by
+        // the card itself, so CHANGE fades out with it): beside BACK where the column holds both, else one band above it, so the
+        // bar never reaches the phone.
+        var change = false;
         if (controls.ExternalInput)
         {
-            var foot = FrontRoomsHandheld.ClearCornerBlock(new Rect(16f, L.SafeBottom + 12f, 240f, 20f));
-            peekBar.Root.anchoredPosition = new Vector2(foot.x, foot.center.y);
-            peekBar.Tick();
+            if (col.width > 0f)
+            {
+                change = rowCard.Root.gameObject.activeSelf;
+                peekBar.RightToLeft = right;
+                peekBar.Tick();
+                if (change) { peekBarChange.RightToLeft = right; peekBarChange.Tick(); }
+                var cw = change ? peekBarChange.Width : 0f;
+                var side = change && peekBar.Width + PeekChipGap + cw <= col.width;
+                var w = Mathf.Min(col.width, side ? peekBar.Width + PeekChipGap + cw : peekBar.Width);
+                var foot = FrontRoomsHandheld.ClearCornerBlock(new Rect(right ? col.xMax - w : col.xMin, L.SafeBottom + 12f, w, 20f));
+                if (side && (foot.xMin < col.xMin - .5f || foot.xMax > col.xMax + .5f))
+                {
+                    // A rounded corner or a camera pushed the pair past the column (the Duo's outer display): CHANGE goes up after all.
+                    side = false;
+                    w = Mathf.Min(col.width, peekBar.Width);
+                    foot = FrontRoomsHandheld.ClearCornerBlock(new Rect(right ? col.xMax - w : col.xMin, L.SafeBottom + 12f, w, 20f));
+                }
+                var ax = right ? foot.xMax : foot.xMin;
+                // A right-anchored pair reads BACK then CHANGE, CHANGE at the edge (PromptBar's own order); stacked, both at the edge.
+                peekBar.Root.anchoredPosition = new Vector2(side && right ? ax - cw - PeekChipGap : ax, foot.center.y);
+                if (change)
+                {
+                    var uw = Mathf.Min(cw, col.width);
+                    var up = side ? foot : FrontRoomsHandheld.ClearCornerBlock(new Rect(right ? col.xMax - uw : col.xMin, foot.y + PeekBarStack, uw, 20f));
+                    peekBarChange.Root.anchoredPosition = new Vector2(side ? (right ? ax : ax + peekBar.Width + PeekChipGap) : right ? up.xMax : up.xMin, up.center.y);
+                }
+            }
+            else
+            {
+                var foot = FrontRoomsHandheld.ClearCornerBlock(new Rect(16f, L.SafeBottom + 12f, 240f, 20f));
+                peekBar.RightToLeft = false;
+                peekBar.Root.anchoredPosition = new Vector2(foot.x, foot.center.y);
+                peekBar.Tick();
+            }
         }
         peekBar.Group.alpha = controls.ExternalInput ? peekAlpha.Current : 0f;
+        peekBarChange.Group.alpha = change ? peekAlpha.Current : 0f;
+    }
+
+    /// <summary>The phone rows' preview, as the desktop's DrawPhone (DV:1716-1729): over the whole screen while the peek's layer
+    /// shows a phone row's peek (its page latched as it began); else over the column's picture while a phone row is the picture
+    /// row, held while the card fades out; else down. The column never shows its picture without its phone: empty while the
+    /// peek has it, fading up 0.16 s as it takes it back or as a phone row's picture arrives (at once under Reduce Motion).
+    /// Preview is called only when the place, its rect or the page changes: the preview draws itself every frame.</summary>
+    void TickPhonePreview()
+    {
+        var settings = controls.CurrentMenuState == FrontRoomsTouchControls.MenuState.Settings;
+        var peekShown = peekLayer.gameObject.activeSelf;
+        RectTransform at = null;
+        var page = default(FrontRoomsPhonePage);
+        if (peekShown && controls.PeekPhonePage.HasValue) { at = peekPhone; page = controls.PeekPhonePage.Value; }
+        else if (!peekShown && columnPage.HasValue && settingsCard.Alpha.Current > .001f) { at = columnPhone; page = columnPage.Value; }
+        if (at == peekPhone) columnFade.Snap(0f);
+        else if (at == columnPhone && phoneAt != columnPhone && settings)
+        {
+            if (Reduced) columnFade.Snap(1f); else columnFade.Restart(0f, 1f, .16f, Ease.OutCubic);
+        }
+        else if (at == null && columnFade.Target < 1f) columnFade.Snap(1f);
+        if (at == null) DropPhonePreview();
+        else if (at != phoneAt || at.rect != phoneRect || page != phonePage)
+        {
+            FrontRoomsPhoneView.Preview(at, at.rect, page);
+            phoneAt = at;
+            phoneRect = at.rect;
+            phonePage = page;
+        }
+        peekPhoneGroup.alpha = peekAlpha.Current;
+        detailGroup.alpha = columnPage.HasValue ? columnFade.Current : 1f;
+    }
+
+    // Preview(null) only on a change, as the desktop's phoneUp guard (DV:1724-1728): never every frame.
+    void DropPhonePreview()
+    {
+        if (phoneAt == null) return;
+        FrontRoomsPhoneView.Preview(null, default);
+        phoneAt = null;
+    }
+
+    // A phone row's peek (FINAL_DESIGN.md §3.3): the title and the ROW CARD in the free column beside the phone, 12 pt from what
+    // the preview drew solid and, where the column then still holds them, from play's handset raised in the paused world (a phone
+    // up at the pause, contract A13); else they may cross that handset's plastic, never a glass. Returns the column (empty: none).
+    Rect LayPhoneWords(FrontRoomsTouchLayout L, Vector2 frame, out bool right)
+    {
+        var row = controls.PeekRow;
+        var card = PeekRowCard && !L.SettingsPictures && row != null && row.Visual && row.PhonePage.HasValue
+            && row.Key != FrontRoomsSettingsMenu.Key.PhoneReduce && row.Options != null && row.Options.Length >= 2;
+        var need = card ? RowCardNeed(row) : 100f;
+        var keep = PreviewKeepOut(frame);
+        var col = WordsColumn(L, frame, keep, out right);
+        if (FrontRoomsPhone.Active && !FrontRoomsPhoneView.DrawBezel && FrontRoomsPhone.Lift > .001f && !FrontRoomsPhone.Docked)
+        {
+            var k = Mathf.Max(.01f, FrontRoomsHandheld.PointScale);
+            var body = FrontRoomsPhone.BodyRect;
+            var both = keep.width > 0f
+                ? Rect.MinMaxRect(Mathf.Min(keep.xMin, body.xMin / k), keep.yMin, Mathf.Max(keep.xMax, body.xMax / k), keep.yMax)
+                : Rect.MinMaxRect(body.xMin / k, 0f, body.xMax / k, frame.y);
+            var wide = WordsColumn(L, frame, both, out var bothRight);
+            if (wide.width >= need) { col = wide; right = bothRight; }
+        }
+        if (col.width < 44f)
+        {
+            rowCard.Root.gameObject.SetActive(false);
+            TitleOneLine();
+            var corner = FrontRoomsHandheld.ClearCornerBlock(new Rect(16f, frame.y - 16f - 46f, 320f, 46f));
+            peekTitle.rectTransform.anchoredPosition = new Vector2(corner.x + 160f, corner.yMax - 11f);
+            return default;
+        }
+        var under = LayPhoneTitle(col, right);
+        if (card && col.width >= need) LayRowCard(row, col, under - TitleGap, right);
+        else rowCard.Root.gameObject.SetActive(false);
+        return col;
+    }
+
+    // What the preview drew under the peek's node, frame points: its solid parts (alpha .5 or more: the plastic, the antenna, the
+    // glass; not the .42 shadow under them), read from their rects, so Measure's place and the body's box come with them.
+    Rect PreviewKeepOut(Vector2 frame)
+    {
+        var min = new Vector2(float.MaxValue, float.MaxValue);
+        var max = new Vector2(float.MinValue, float.MinValue);
+        peekPhone.GetComponentsInChildren(false, phoneParts);
+        var origin = root.rect.min;
+        foreach (var g in phoneParts)
+        {
+            if (!g.enabled || g.color.a < .5f) continue;
+            g.rectTransform.GetWorldCorners(partCorners);
+            for (var i = 0; i < 4; i++)
+            {
+                var p = (Vector2)root.InverseTransformPoint(partCorners[i]) - origin;
+                min = Vector2.Min(min, p);
+                max = Vector2.Max(max, p);
+            }
+        }
+        if (min.x > max.x) return default;
+        return Rect.MinMaxRect(Mathf.Max(0f, min.x), Mathf.Max(0f, min.y), Mathf.Min(frame.x, max.x), Mathf.Min(frame.y, max.y));
+    }
+
+    // The free column beside the phone: left or right of keep (12 pt off), the wider (ties within 1 pt: left), from the HUD's corner block
+    // (16 pt from the edges, a curve or a camera), inside the bleed safe area sideways, at most 320 pt; empty under 44 pt.
+    Rect WordsColumn(FrontRoomsTouchLayout L, Vector2 frame, Rect keep, out bool right)
+    {
+        right = false;
+        var y = frame.y - 16f - 46f;
+        var lb = FrontRoomsHandheld.ClearCornerBlock(new Rect(16f, y, WordsColumnMax, 46f));
+        var rb = FrontRoomsHandheld.ClearCornerBlock(new Rect(frame.x - 16f - WordsColumnMax, y, WordsColumnMax, 46f));
+        var safe = L.SafeRect;
+        var lx = Mathf.Max(lb.xMin, safe.xMin);
+        var rx = Mathf.Min(rb.xMax, safe.xMax);
+        var lw = Mathf.Min(WordsColumnMax, (keep.width > 0f ? keep.xMin - WordsGap : frame.x) - lx);
+        var rw = Mathf.Min(WordsColumnMax, rx - (keep.width > 0f ? keep.xMax + WordsGap : 0f));
+        if (Mathf.Max(lw, rw) < 44f) return default;
+        var bottom = L.SafeBottom + 12f;
+        if (lw >= rw - 1f) return Rect.MinMaxRect(lx, bottom, lx + lw, lb.yMax);
+        right = true;
+        return Rect.MinMaxRect(rx - rw, bottom, rx, rb.yMax);
+    }
+
+    // GRAPHICS' title, and a phone row's with no room beside it: one line, 17 pt, its box 320 x 22 (TV's own since 10-24).
+    void TitleOneLine()
+    {
+        SetTitleLine(peekTitle, FrontRoomsLanguage.T(PeekTitleText), 17, TextAnchor.UpperLeft, new Vector2(320f, 22f));
+        foreach (var t in peekTitleMore) t.enabled = false;
+    }
+
+    // Rule W: the title on one line where the column holds it; else PREVIEW over TAP ANYWHERE TO RETURN (split where every table
+    // has its "  ·  "), 17 pt down to 14; the second part wraps only past that. To the column's outer edge. Returns the y under it.
+    float LayPhoneTitle(Rect col, bool right)
+    {
+        var full = FrontRoomsLanguage.T(PeekTitleText);
+        if (full != titleOf || !Mathf.Approximately(col.width, titleWidth))
+        {
+            titleOf = full;
+            titleWidth = col.width;
+            titleSize = 17;
+            titleParts.Clear();
+            if (FrontRoomsSettingsMenu.TextWidth(full, 17f, false) <= col.width) titleParts.Add(full);
+            else
+            {
+                var cut = full.IndexOf("  ·  ", System.StringComparison.Ordinal);
+                var head = cut >= 0 ? full.Substring(0, cut) : full;
+                var tail = cut >= 0 ? full.Substring(cut + 5) : string.Empty;
+                titleSize = 14;
+                for (var s = 17; s > 14; s--)
+                    if (Mathf.Max(FrontRoomsSettingsMenu.TextWidth(head, s, false), FrontRoomsSettingsMenu.TextWidth(tail, s, false)) <= col.width) { titleSize = s; break; }
+                titleParts.Add(head);
+                if (tail.Length > 0) WrapInto(titleParts, tail, titleSize, col.width);
+            }
+        }
+        var size = titleSize;
+        var pitch = TitlePitch * size / 17f;
+        var anchor = right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
+        var lines = Mathf.Min(titleParts.Count, peekTitleMore.Length + 1);
+        for (var i = 0; i <= peekTitleMore.Length; i++)
+        {
+            var t = i == 0 ? peekTitle : peekTitleMore[i - 1];
+            t.enabled = i < lines;
+            if (i >= lines) continue;
+            SetTitleLine(t, titleParts[i], size, anchor, new Vector2(col.width, pitch));
+            t.rectTransform.anchoredPosition = new Vector2(col.center.x, col.yMax - pitch * (i + .5f));
+        }
+        return col.yMax - pitch * lines;
+    }
+
+    // A line of the title at a size in pt: the language's face at its label scale (FrontRoomsLanguage.Dress), no wrap.
+    static void SetTitleLine(Text t, string text, int size, TextAnchor anchor, Vector2 box)
+    {
+        var px = Mathf.Max(1, Mathf.RoundToInt(size * FrontRoomsLanguage.Current.LabelScale));
+        if (t.text != text) t.text = text;
+        if (t.fontSize != px) t.fontSize = px;
+        t.alignment = anchor;
+        t.horizontalOverflow = HorizontalWrapMode.Overflow;
+        t.rectTransform.sizeDelta = box;
+    }
+
+    // Greedy lines of a label at a size: broken after a space or a hyphen where it has them (the space dropped, the hyphen kept:
+    // TELEFON- / TEXTGRÖSSE), never inside a word; else between characters (CJK). Its measure is the sheet's own.
+    static void WrapInto(List<string> lines, string s, int size, float width)
+    {
+        var words = s.IndexOf(' ') >= 0 || s.IndexOf('-') >= 0;
+        var cur = string.Empty;
+        var i = 0;
+        while (i < s.Length)
+        {
+            var j = i + 1;
+            if (words)
+            {
+                j = i;
+                while (j < s.Length && s[j] != ' ' && s[j] != '-') j++;
+                if (j < s.Length && s[j] == '-') j++;
+            }
+            var piece = s.Substring(i, j - i);
+            i = j < s.Length && s[j] == ' ' ? j + 1 : j;
+            if (piece.Length == 0) continue;
+            var glue = cur.Length == 0 || !words || cur[cur.Length - 1] == '-' ? string.Empty : " ";
+            var next = cur + glue + piece;
+            if (cur.Length > 0 && FrontRoomsSettingsMenu.TextWidth(next, size, false) > width) { lines.Add(cur); cur = piece; }
+            else cur = next;
+        }
+        if (cur.Length > 0) lines.Add(cur);
+    }
+
+    // The sheet's label rule (FitText 17 to 13) for a name with room below it: one line at the largest size from max down to
+    // min that holds it; else two lines at the largest size that holds two (WrapInto); else min, in as many lines as it takes.
+    // Returns the size; lines holds the lines.
+    static int FitLines(List<string> lines, string s, float width, int max, int min)
+    {
+        lines.Clear();
+        for (var size = max; size >= min; size--)
+            if (FrontRoomsSettingsMenu.TextWidth(s, size, false) <= width) { lines.Add(s); return size; }
+        for (var size = max; size >= min; size--)
+        {
+            lines.Clear();
+            WrapInto(lines, s, size, width);
+            if (lines.Count <= 2) return size;
+        }
+        return min;
+    }
+
+    static string NoteOf(FrontRoomsSettingsMenu.Row row, int i) =>
+        row.Notes != null && i >= 0 && i < row.Notes.Length && row.Notes[i] != null ? row.Notes[i] : string.Empty;
+
+    // The narrowest card that holds the row's choices in two-line cells (label over note): under it, no card.
+    static float RowCardNeed(FrontRoomsSettingsMenu.Row row)
+    {
+        var w = 0f;
+        for (var i = 0; i < row.Options.Length; i++)
+        {
+            w = Mathf.Max(w, FrontRoomsSettingsMenu.TextWidth(row.Options[i], 17f, false));
+            var note = NoteOf(row, i);
+            if (note.Length > 0) w = Mathf.Max(w, FrontRoomsSettingsMenu.TextWidth(note, 11f, true));
+        }
+        return Mathf.Max(100f, Mathf.Ceil(CardPadL + CellIn + w + CellIn + CardPadR));
+    }
+
+    // A text's lines at a pitch in pt whatever its language's face (Bayon's own line is 1.81 em, Oswald's 1.48, Noto's 1.45).
+    static void SetLinePitch(Text t, float pitch)
+    {
+        var f = t.font;
+        var natural = f != null && f.fontSize > 0 ? f.lineHeight * t.fontSize / (float)f.fontSize : t.fontSize * 1.2f;
+        t.lineSpacing = natural > .01f ? pitch / natural : 1f;
+    }
+
+    static void PlaceRect(Graphic g, Rect r)
+    {
+        g.rectTransform.sizeDelta = r.size;
+        g.rectTransform.anchoredPosition = r.center;
+    }
+
+    // The ROW CARD for the peek's row under its title, laid every frame from the row as it is now (its value, kind and options can
+    // change while it shows: a Duo fold reads PHONE TEXT SIZE again); its cells go to the touch hit test while the peek is up.
+    void LayRowCard(FrontRoomsSettingsMenu.Row row, Rect col, float top, bool right)
+    {
+        var c = rowCard;
+        var n = Mathf.Min(row.Options.Length, c.Fill.Length);
+        var cw = Mathf.Min(col.width, CardMax);
+        var inner = cw - CardPadL - CardPadR;
+        var two = false;
+        for (var i = 0; i < n; i++)
+        {
+            var note = NoteOf(row, i);
+            if (note.Length > 0 && CellIn + FrontRoomsSettingsMenu.TextWidth(row.Options[i], 17f, false) + CellNoteGap
+                + FrontRoomsSettingsMenu.TextWidth(note, 11f, true) + CellIn > inner) two = true;
+        }
+        // The name as the sheet's labels: one line from 17 down to 13 pt, else two at the largest size that holds two (never
+        // broken inside a word), else 13; its lines at the title's pitch for its size, and the card grows with them.
+        if (row.Label != cardNameOf || !Mathf.Approximately(inner, cardNameWidth) || FrontRoomsLanguage.Current != cardNameLanguage)
+        {
+            cardNameOf = row.Label;
+            cardNameWidth = inner;
+            cardNameLanguage = FrontRoomsLanguage.Current;
+            cardNameSize = FitLines(nameParts, row.Label, inner, 17, 13);
+            cardNameLines = Mathf.Max(1, nameParts.Count);
+            cardNameText = cardNameLines == 1 ? row.Label : string.Join("\n", nameParts);
+        }
+        var namePitch = CardNameH * cardNameSize / 17f;
+        var nameH = Mathf.Max(CardNameH, cardNameLines * namePitch);
+        var h = CardPadV + nameH + CardNameGap + CardPadV;
+        for (var i = 0; i < n; i++) h += two && NoteOf(row, i).Length > 0 ? CellTwo : CellOne;
+        // It gives way to a camera or a corner as the sheet's blocks do.
+        var card = FrontRoomsHandheld.ClearRect(new Rect(right ? col.xMax - cw : col.xMin, top - h, cw, h), false, 12f, FrontRoomsHandheld.HudCornerGap);
+        c.Root.gameObject.SetActive(true);
+        PlaceRect(c.Body, card);
+        PlaceRect(c.Wash, card);
+        PlaceRect(c.Bar, new Rect(card.x, card.y, 4f, card.height));
+        var il = card.x + CardPadL;
+        var y = card.yMax - CardPadV;
+        SetTitleLine(c.Name, cardNameText, cardNameSize, TextAnchor.MiddleLeft, new Vector2(inner, nameH));
+        SetLinePitch(c.Name, namePitch);
+        PlaceRect(c.Name, new Rect(il, y - nameH, inner, nameH));
+        y -= nameH + CardNameGap;
+        var listTop = y;
+        var pressed = controls.PressedPeekCell;
+        for (var i = 0; i < c.Fill.Length; i++)
+        {
+            var shown = i < n;
+            c.Fill[i].enabled = shown;
+            c.Rule[i].enabled = shown;
+            c.Label[i].enabled = shown;
+            c.Note[i].enabled = shown;
+            c.Mark[i].enabled = false;
+            if (!shown) continue;
+            var note = NoteOf(row, i);
+            var tall = two && note.Length > 0;
+            var cell = new Rect(il, y - (tall ? CellTwo : CellOne), inner, tall ? CellTwo : CellOne);
+            var current = i == row.Index;
+            var ink = current ? Ink : Paper;
+            c.Fill[i].color = WithAlpha(Paper, current ? 1f : pressed == i ? .12f : 0f);
+            PlaceRect(c.Fill[i], cell);
+            PlaceRect(c.Rule[i], new Rect(il, cell.yMax - 1f, inner, 1f));
+            if (c.Label[i].text != row.Options[i]) c.Label[i].text = row.Options[i];
+            c.Label[i].color = WithAlpha(ink, current ? 1f : .75f);
+            PlaceRect(c.Label[i], new Rect(il + CellIn, tall ? cell.yMax - 28f : cell.y, inner - 2f * CellIn, tall ? 22f : cell.height));
+            if (c.Note[i].text != note) c.Note[i].text = note;
+            c.Note[i].alignment = tall ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight;
+            c.Note[i].color = WithAlpha(ink, current ? .75f : .5f);
+            var noteY = tall ? cell.yMax - 37f : cell.center.y;
+            PlaceRect(c.Note[i], new Rect(il + CellIn, noteY - 7f, inner - 2f * CellIn, 14f));
+            // The default's note underlined, as on the sheet's second line.
+            if (i == row.DefaultIndex && note.Length > 0)
+            {
+                var nw = Mathf.Ceil(FrontRoomsSettingsMenu.TextWidth(note, 11f, true));
+                c.Mark[i].enabled = true;
+                c.Mark[i].color = WithAlpha(ink, current ? .5f : .6f);
+                PlaceRect(c.Mark[i], new Rect(tall ? il + CellIn : il + inner - CellIn - nw, noteY - 8.5f, nw, 1f));
+            }
+            controls.PeekCellRects[i] = cell;
+            y = cell.y;
+        }
+        PlaceRect(c.Edge[0], new Rect(il, y, 1f, listTop - y));
+        PlaceRect(c.Edge[1], new Rect(il + inner - 1f, y, 1f, listTop - y));
+        PlaceRect(c.Edge[2], new Rect(il, y, inner, 1f));
+        if (!controls.SettingsPeek) return;
+        controls.PeekCardRect = card;
+        controls.PeekCellCount = n;
     }
 
     /// <summary>The GRAPHICS preview: the game camera alone (no HUD) into a texture, at the current settings.</summary>
     void RenderPreview()
     {
         var cam = controls.Host != null ? controls.Host.BackdropCamera : null;
-        if (!previewWanted || cam == null || !cam.isActiveAndEnabled) { ReleasePreview(); return; }
+        if (!previewWanted || cam == null || !cam.isActiveAndEnabled)
+        {
+            // Held, not freed, while the card or the menus fade out over it (the sheet closing, a peek starting): its last frame
+            // fades with them instead of an empty or white card; freed once they are gone.
+            var fading = settingsCard.Alpha.Current > .001f && menuGroup.alpha > .001f
+                && (controls.CurrentMenuState != FrontRoomsTouchControls.MenuState.Settings || controls.SettingsPeek);
+            if (!fading) ReleasePreview();
+            return;
+        }
         var size = preview.rectTransform.sizeDelta * Mathf.Max(1f, FrontRoomsHandheld.PointScale);
         var w = Mathf.Clamp(Mathf.RoundToInt(size.x), 32, 960);
         var h = Mathf.Clamp(Mathf.RoundToInt(size.y), 18, 720);
@@ -1968,6 +2483,8 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         {
             cam.targetTexture = previewRt;
             cam.Render();
+            // A frame is in it: the picture shows (clear until then).
+            preview.color = Color.white;
         }
         finally
         {
@@ -1977,7 +2494,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
 
     void ReleasePreview()
     {
-        if (preview != null) preview.texture = null;
+        if (preview != null) { preview.texture = null; preview.color = Color.clear; }
         if (previewRt == null) return;
         previewRt.Release();
         Destroy(previewRt);
@@ -2816,24 +3333,34 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     }
 
     /// <summary>The picture column (a tablet's sheet; SETTINGS_MOTION.md: the right column keeps only pictures): on GRAPHICS the
-    /// live game at the current settings, the frame rate in its corner, a tap on it the game full screen; with LANGUAGE's grid out
-    /// the game's words in the language under the finger, before it is picked (设置菜单's FrontRoomsLanguagePreview, as the
-    /// desktop's). Other tabs leave it empty.</summary>
+    /// live game at the current settings, the frame rate in its corner, a tap on it the game full screen; on a phone row (IA
+    /// §8.3, the desktop's DrawDetail, DV:1686-1705) the live game with the phone over it, at its in-game share and place, a tap
+    /// on it the phone full screen; with LANGUAGE's grid out the game's words in the language under the finger, before it is
+    /// picked (设置菜单's FrontRoomsLanguagePreview, as the desktop's). Other rows and tabs leave it empty.</summary>
     void TickDetailColumn(FrontRoomsTouchLayout L, System.Func<Vector2, Vector2> local)
     {
         var rect = L.SettingsDetailRect;
         var graphics = controls.SettingsTab == FrontRoomsSettingsMenu.Tab.Graphics;
         var language = controls.SettingsTab == FrontRoomsSettingsMenu.Tab.Assist && controls.LanguageUnfolded;
-        detailRoot.gameObject.SetActive(rect.width > 1f && (graphics || language));
+        // The picture row: the focused row with a pad or the keys, the open row with touch (TC PictureRow).
+        var row = rect.width > 1f && !graphics ? controls.PictureRow : null;
+        var phone = row != null && row.Visual ? row.PhonePage : null;
+        var picture = graphics || phone.HasValue;
+        columnPage = null;
+        detailRoot.gameObject.SetActive(rect.width > 1f && (picture || language));
         controls.SettingsPreviewRect = default;
-        preview.gameObject.SetActive(graphics);
-        previewKeyline.gameObject.SetActive(graphics);
-        previewCaption.gameObject.SetActive(graphics);
+        preview.gameObject.SetActive(picture);
+        previewKeyline.gameObject.SetActive(picture);
+        previewCaption.gameObject.SetActive(picture);
+        // FRAME RATE NOW is GRAPHICS' alone (the desktop's, DV:1695).
         previewFrameWord.gameObject.SetActive(graphics);
         previewFrameLine.gameObject.SetActive(graphics);
         foreach (var d in previewDashes) d.gameObject.SetActive(graphics);
+        columnPhone.gameObject.SetActive(phone.HasValue);
         languagePreview.SetActive(language && rect.width > 1f && !controls.SettingsPeek);
-        if (rect.width <= 1f || controls.SettingsPeek) return;
+        if (rect.width <= 1f) return;
+        // The peek has the phone: the column keeps its page, to take it back once the peek is gone.
+        if (controls.SettingsPeek) { columnPage = phone; return; }
         var w = rect.width;
         var top = rect.yMax - 8f;
         if (language)
@@ -2849,14 +3376,14 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             languagePreview.Animate();
             return;
         }
-        if (!graphics) return;
+        if (!picture) return;
         var frame = L.Frame;
         var ph = Mathf.Round(w * frame.y / Mathf.Max(1f, frame.x));
         // The column steps aside as a whole for a camera or a corner (16 pt from a curve).
         var block = new Rect(rect.x, top - ph - 36f, w, ph + 36f);
         var left = rect.x + FrontRoomsHandheld.ClearRect(block, false, 12f, FrontRoomsHandheld.HudCornerGap).x - block.x;
         var pr = new Rect(left, top - ph, w, ph);
-        TickPreviewFrame(pr, local);
+        if (graphics) TickPreviewFrame(pr, local);
         preview.rectTransform.sizeDelta = pr.size;
         preview.rectTransform.anchoredPosition = local(pr.center);
         previewKeyline.rectTransform.sizeDelta = pr.size + Vector2.one * 2f;
@@ -2865,6 +3392,15 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         previewWanted = settingsCard.Alpha.Current > .5f;
         previewCaption.rectTransform.sizeDelta = new Vector2(w, 14f);
         previewCaption.rectTransform.anchoredPosition = local(new Vector2(left + w * .5f, top - ph - 6f - 7f));
+        // The keyline is a filled card behind the picture: shown once a frame covers its middle, so a clear picture (no frame yet)
+        // never shows a grey card.
+        previewKeyline.enabled = preview.color.a > 0f;
+        if (!phone.HasValue) return;
+        // The phone's rect is the picture's, which keeps the screen's shape: the whole screen scaled into it, the phone keeps its
+        // in-game share and place (PV DrawPreview).
+        columnPhone.sizeDelta = pr.size;
+        columnPhone.anchoredPosition = local(pr.center);
+        columnPage = phone;
     }
 
     /// <summary>CONTROLLER's map in its row (E4c; SETTINGS_MOTION.md: "On the phone the controller fills the 710 pt list"): made
