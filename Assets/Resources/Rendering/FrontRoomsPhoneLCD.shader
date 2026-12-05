@@ -23,6 +23,18 @@
 //               but for its ink, so this panel shows between).
 //               2: the whole screen from _ContentTex (a mask: 0 off .. 1 on, one texel per dot or half-dot) and
 //               _StripTex (R lit, G ghost): the docked phone in the world, and lookdev.
+//               3: mode 2 as the layer draws it, for the held phone while its glass turns away and the view's layer is
+//               hidden (A78, the set-aside and the return; 20_design D15; its spec,
+//               W/structures_assets/kits/player_phone/research/aside/spec.md, 1.7): so the last frame
+//               of 3D dots and the layer's first, at the raise's end, show the same picture, it takes FrontRooms/
+//               PhoneDots' own dot gap (stepped at the dot's size rounded to 1/256 px, blended into the smooth rule
+//               by _RaisedTurn as the glass turns, where a stepped gap would band across it), its grain (one value per
+//               output pixel of the glass), its strip filter (a 4 x 4 box of taps, VL522) and its glare (the window's
+//               reflection and the sheen held back by the share of the panel the layer would keep). The dock's mode 2
+//               is unchanged. What the shader cannot match is the post (bloom, grain, aberration) and the resolution,
+//               which the layer, drawn after post at native resolution, does not get. Mode 3 also carries the held phone
+//               while it sways off its registered pose (walking, a turn; the A78 revision of 12-05), its dots weighted by
+//               _RaisedWeight against the bare field for the three-frame hand-over with the layer.
 //
 // Colour: the spec's colours are what the player sees, so the panel's light is solved per pixel through the camera's own
 // grade (FrontRoomsPhoneBody binds URP's colour-grading LUT, its post exposure and its vignette): Newton steps through
@@ -50,9 +62,11 @@ Shader "FrontRooms/PhoneLCD"
 {
     Properties
     {
-        _ContentTex ("Mask (mode 2): 0 off .. 1 on, one texel per dot", 2D) = "black" {}
-        _StripTex ("Strip (mode 2): R lit, G ghost", 2D) = "black" {}
-        _ContentMode ("Content: 0 field, 1 field and off-dot tint, 2 whole screen", Float) = 0
+        _ContentTex ("Mask (modes 2, 3): 0 off .. 1 on, one texel per dot", 2D) = "black" {}
+        _StripTex ("Strip (modes 2, 3): R lit, G ghost", 2D) = "black" {}
+        _ContentMode ("Content: 0 field, 1 field and off-dot tint, 2 whole screen, 3 raised (the layer's shading)", Float) = 0
+        _RaisedTurn ("Raised (mode 3): 0 square to the view .. 1 turned (C#)", Range(0, 1)) = 0
+        _RaisedWeight ("Raised (mode 3): the panel's own dots against the bare field, the layer's hand-over (C#)", Range(0, 1)) = 1
         _Dots ("Dots: x, y; z, w = 1/x, 1/y", Vector) = (144, 192, 0.0069444444, 0.0052083333)
         _ActiveRect ("Active area in window UV: min xy, max zw", Vector) = (0.0434783, 0.0333333, 0.9565217, 0.9666667)
         _WindowMM ("Window: x w mm, y h mm, z recess mm, w unused", Vector) = (46.0, 60.0, 1.4, 0.55)
@@ -82,6 +96,7 @@ Shader "FrontRooms/PhoneLCD"
             float4 _BaseMap_ST;
             half4 _BaseColor;
             float4 _ContentTex_TexelSize;
+            float4 _StripTex_TexelSize;
             float4 _Dots;
             float4 _ActiveRect;
             float4 _WindowMM;
@@ -96,6 +111,8 @@ Shader "FrontRooms/PhoneLCD"
             half _CoatSmooth;
             half _Smudge;
             half _Reduce;
+            half _RaisedTurn;
+            half _RaisedWeight;
         CBUFFER_END
         ENDHLSL
 
@@ -138,8 +155,9 @@ Shader "FrontRooms/PhoneLCD"
             TEXTURE2D(_ContentTex);
             TEXTURE2D(_StripTex);
 
-            // The mask's dot (kx, ky), y down from the glass's top (mode 2 only): 0 off, any other value on (the view's
-            // mask holds 1 or 2 as bytes; the charger's copy 255). The far coverage reads the copy's mips (0 or 1 a dot).
+            // The mask's dot (kx, ky), y down from the glass's top (modes 2 and 3): 0 off, any other value on (the view's
+            // mask holds 1 or 2 as bytes; the charger's and the held body's copies 255). The far coverage reads the
+            // copy's mips (0 or 1 a dot).
             float FRPhoneMaskDot(float kx, float ky)
             {
                 float2 t = float2((kx + 0.5) * _ContentTex_TexelSize.x, 1.0 - (ky + 0.5) * _ContentTex_TexelSize.y);
@@ -336,7 +354,7 @@ Shader "FrontRooms/PhoneLCD"
                 float2 mm = uv * _WindowMM.xy;
                 float2 mmPx = max(fwidth(mm), 1e-6);
 
-                // The matrix (modes 1 and 2): exact box coverage of the pixel's footprint (axis-aligned, from the
+                // The matrix (modes 1 to 3): exact box coverage of the pixel's footprint (axis-aligned, from the
                 // derivatives; exact up to two dots), and past one and a half dots a pixel the mask's mips x the dot's
                 // fill, so the docked phone seen across a room neither shimmers nor turns grey.
                 float2 n = _ContentMode > 1.5 ? max(_ContentTex_TexelSize.zw, float2(1, 1)) : _Dots.xy;
@@ -345,6 +363,12 @@ Shader "FrontRooms/PhoneLCD"
                 float2 w = max(float2(abs(dUaX.x) + abs(dUaY.x), abs(dUaX.y) + abs(dUaY.y)) * n, 1e-5);
                 float pd = 1.0 / max(w.x, w.y);
                 float gap = FRPD_GapPxSmooth(pd) / pd;
+                // Mode 3 (the raised glass, see the header): FrontRooms/PhoneDots' stepped gap, at the dot's size rounded to
+                // 1/256 px as the layer rounds it, so at registration the dots match the layer's; it gives way to the
+                // smooth rule as the glass turns (the dot's size then runs across the glass, and a step would band it).
+                float raised = _ContentMode > 2.5 ? 1.0 : 0.0;
+                float pdr = max(floor(256.0 / max(w.x, w.y) + 0.5), 1.0) / 256.0;
+                gap = raised > 0.5 ? lerp(FRPD_GapPx(pdr) / pdr, gap, saturate((float)_RaisedTurn)) : gap;
                 float mt = FRPD_MATRIX_TOP * density;
                 float stripRows = FRPD_STRIP_ROWS * density;
                 float2 cov = float2(0, 0);
@@ -366,19 +390,58 @@ Shader "FrontRooms/PhoneLCD"
                     if (_ContentMode > 1.5)
                     {
                         float2 suv = float2(ua.x, 1.0 - p.y / stripRows);
-                        float k = n.y / stripRows;
-                        strip = SAMPLE_TEXTURE2D_GRAD(_StripTex, sampler_TrilinearClamp, saturate(suv),
-                            float2(dUaX.x, dUaX.y * k), float2(dUaY.x, dUaY.y * k)).rg;
+                        UNITY_BRANCH
+                        if (raised > 0.5)
+                        {
+                            // mode 3: the layer's filter (FrontRooms/PhoneDots, VL522), a 4 x 4 box of taps over the pixel's
+                            // footprint at the mip whose texels are a quarter of it (explicit LODs: no derivative in here)
+                            UNITY_BRANCH
+                            if (p.y - 0.5 * w.y < stripRows)
+                            {
+                                float2 du = float2(w.x / n.x, w.y / stripRows);
+                                float lod = max(0.0, log2(max(du.x * _StripTex_TexelSize.z, du.y * _StripTex_TexelSize.w) * 0.25));
+                                [unroll] for (int ty = 0; ty < 4; ty++)
+                                    [unroll] for (int tx = 0; tx < 4; tx++)
+                                        strip += SAMPLE_TEXTURE2D_LOD(_StripTex, sampler_TrilinearClamp,
+                                            saturate(suv + (float2(tx, ty) - 1.5) * 0.25 * du), lod).rg;
+                                strip *= 1.0 / 16.0;
+                            }
+                        }
+                        else
+                        {
+                            float k = n.y / stripRows;
+                            strip = SAMPLE_TEXTURE2D_GRAD(_StripTex, sampler_TrilinearClamp, saturate(suv),
+                                float2(dUaX.x, dUaX.y * k), float2(dUaY.x, dUaY.y * k)).rg;
+                        }
                         strip *= saturate((stripRows - (p.y - 0.5 * w.y)) / w.y) * inX;
                     }
+                }
+                // mode 3: the layer's grain, one N(0, 1) value per output pixel of the glass, fixed to it (the same cells
+                // as the layer's at registration: p / w is the pixel's place on the glass in both)
+                float g = 0.0;
+                UNITY_BRANCH
+                if (raised > 0.5)
+                    g = FRPD_Gauss(floor(p / w));
+                // mode 3 while the held phone sways (A78 revision, 12-05): the panel's own dots against the bare field by
+                // _RaisedWeight, the layer drawing at 1 - weight, three frames each way at the hand-over (FrontRoomsPhoneBody.
+                // RegisteredWeight); 1 while the glass turns aside, the layer hidden. At 0 this is mode 0's field exactly.
+                UNITY_BRANCH
+                if (raised > 0.5)
+                {
+                    float wr = saturate((float)_RaisedWeight);
+                    cov *= wr;
+                    strip *= wr;
+                    g *= wr;
                 }
 
                 // The screen in its look(s), display colour, and the light that puts it on screen through the post.
                 FRPDLook A = FRPD_LookA();
                 FRPDLook B = FRPD_LookB();
                 float b = saturate(_Backlight);
-                float3 shownA = FRPD_Backlit(A, FRPD_Shade(A, cov.x, cov.y, strip.r, strip.g, 0.0, FRPD_Vignette(A, ua)), b);
-                float3 shownB = FRPD_Backlit(B, FRPD_Shade(B, cov.x, cov.y, strip.r, strip.g, 0.0, FRPD_Vignette(B, ua)), b);
+                float vA = FRPD_Vignette(A, ua);
+                float vB = FRPD_Vignette(B, ua);
+                float3 shownA = FRPD_Backlit(A, FRPD_Shade(A, cov.x, cov.y, strip.r, strip.g, g, vA), b);
+                float3 shownB = FRPD_Backlit(B, FRPD_Shade(B, cov.x, cov.y, strip.r, strip.g, g, vB), b);
                 float3 shown = lerp(shownA, shownB, saturate(_Look));
                 half alive = (half)(1.0 - saturate(_Dead));
                 float3 light = float3(0, 0, 0);
@@ -390,6 +453,16 @@ Shader "FrontRooms/PhoneLCD"
                     float3 vig = FRPhoneCameraVignette(screenUV);
                     float3 cap = _FR_PhoneUnpost.y > 0.5 ? vig : float3(1e4, 1e4, 1e4);
                     light = FRPhoneUnpost(shown, cap) / vig * alive;
+                }
+                // mode 3: the glare (the sheen and the window's reflection, below) held back where the layer would cover
+                // the panel, by the share of the panel its premultiplied dots keep (FRPD_Over), as on the layer's glass:
+                // under look A's ink about 0.02, over the field and B's lit dots all of it
+                half keepGlare = 1.0h;
+                UNITY_BRANCH
+                if (raised > 0.5 && alive > 0.0h)
+                {
+                    float3 under = lerp(FRPD_Panel(A, vA, b), FRPD_Panel(B, vB, b), saturate(_Look));
+                    keepGlare = (half)(1.0 - FRPD_Over(shown, under).a);
                 }
 
                 // The unlit panel (dead): the EL sheet's pale phosphor behind the clear, undriven crystal, with a fine
@@ -459,6 +532,7 @@ Shader "FrontRooms/PhoneLCD"
                 half nominal = _FR_ZoneReflNominal > 0.0 ? (half)_FR_ZoneReflNominal : _GlossyEnvironmentCubeMap_HDR.x;
                 half topUp = _GlossyEnvironmentCubeMap_HDR.w < 0.5h ? max(1.0h / max(nominal, 1e-3h), 1.0h) : 1.0h;
                 color.rgb = color.rgb * (1.0h - coatF * coatMask) + room * (coatBrdf * coatMask * recess * topUp);
+                color.rgb *= keepGlare;
                 // the screen's own light, at the spec's colour through the post
                 float3 lit = (float3)color.rgb + light;
 

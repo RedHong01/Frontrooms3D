@@ -11,7 +11,11 @@ using UnityEngine;
 /// passes the interaction line's core state (CONTRACT.md) through SetPower, Wake, Warn and SetLook. Nothing here senses
 /// or varies with the Relay (rule 11).
 /// - Backlight (spec 8): Wake (the core's RaiseStarted) ramps it 0 to 50 % at 0.08 s and to 100 % at 0.15 s, one rise
-///   in both modes. Warn (the core's LowWarning): 35 % for two frames and 33 ms at the least (unscaled time, so a fast
+///   in both modes; a wake called while the light is going out turns it back from where it stands, on the same curve.
+///   Off (A79 and Red's 12-04 23:43 "先关上再收起来（屏幕熄灭，整个手机再缩回去）": the screen goes dark before the phone is
+///   put away) takes the light from where it stands to 0 in 0.10 s, as (1 - k)^2 (it starts at once and lands softly, about
+///   even to the eye), and holds it at 0 until the next wake; ForceDark holds it at 0 at once (the phone not drawn, so each
+///   appearance starts dark and wakes by the body's rule). Warn (the core's LowWarning): 35 % for two frames and 33 ms at the least (unscaled time, so a fast
 ///   frame rate never shortens it), then back; steady (WarningSteady): 0.3 s down to 60 %, 0.6 s held, 0.3 s back.
 ///   Power.Low changes nothing on the panel (LOW BATTERY is content). Power.Dead: nothing driven, no backlight at once;
 ///   the window shows the unlit panel in the room's light.
@@ -22,7 +26,10 @@ using UnityEngine;
 ///   (a mask, 0 off .. 1 on, one texel per dot, Unity's orientation, mipmapped
 ///   for distance, and the strip's lit and ghost): the docked phone and lookdev. No content in mask mode shows a neutral
 ///   test pattern (a frame, steps, a checker, a circle, a diagonal; no words: the screen's graphics are the
-///   information-design line's).
+///   information-design line's). ShowRaised (A78, 20_design D15): the held phone while its glass turns away and the
+///   view's layer is hidden, the whole screen from the view's raised screen (a <see cref="MaskCopy"/> of it) and the
+///   strip, shaded as the layer shades them (FrontRooms/PhoneLCD mode 3), so the hand-over to the layer at the raise's
+///   end shows the same picture.
 /// - ReduceEffects (REDUCE SCREEN EFFECTS, FrontRoomsPhoneSettings.EffectsOff): no glare while the screen is lit (the
 ///   window's reflection and the front polarizer's sheen of the room's lamps), so it reads as the spec's colours alone.
 /// </summary>
@@ -30,13 +37,16 @@ using UnityEngine;
 public sealed class FrontRoomsPhoneLcd : MonoBehaviour
 {
     public enum Power { On, Low, Dead }
-    public enum Content { Field = 0, FieldAndTint = 1, Mask = 2 }
+    public enum Content { Field = 0, FieldAndTint = 1, Mask = 2, Raised = 3 }
 
     public const string LcdSlot = "Prop_PhoneLCD";
     public const string ShaderName = "FrontRooms/PhoneLCD";
 
     /// <summary>Spec 8: the wake's two steps (seconds, backlight).</summary>
     public const float WakeHalfSeconds = .08f, WakeFullSeconds = .15f;
+    /// <summary>A79: a lower's screen goes dark in this long (the interaction line's FrontRoomsPhone.ScreenOffSeconds,
+    /// 系统设计's ruling of 12-04: dark at the press over 0.10 s, then the move).</summary>
+    public const float OffSeconds = .10f;
     /// <summary>Spec 8: the low warning's flicker holds at least this long (and at least two frames), unscaled.</summary>
     public const float FlickerSeconds = 1f / 30f;
 
@@ -45,6 +55,10 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
     public Content Mode { get; private set; } = Content.Mask;
     /// <summary>The backlight on the panel this frame (0..1; the wake and the warning included, 0 dead).</summary>
     public float ShownBacklight { get; private set; } = 1f;
+    /// <summary>A wake (<see cref="Wake"/>) is still ramping the backlight.</summary>
+    public bool Waking => wakeTime >= 0f;
+    /// <summary>The light is going out (<see cref="Off"/>) or out, until the next wake.</summary>
+    public bool Darkened => offTime >= 0f || dark;
     /// <summary>The look shown (0 A .. 1 B).</summary>
     public float Look { get; private set; }
     /// <summary>REDUCE SCREEN EFFECTS (the settings line's switch, through the body).</summary>
@@ -56,8 +70,9 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
     Material material;
     Texture content, strip;
     Texture2D placeholder;
-    float wakeTime = -1f, warnTime = -1f, warnAt = -10f;
+    float wakeTime = -1f, warnTime = -1f, warnAt = -10f, offTime = -1f, offFrom = 1f, level = 1f;
     int warnFrames = -1;
+    bool dark;
 
     static readonly int ContentId = Shader.PropertyToID("_ContentTex");
     static readonly int StripId = Shader.PropertyToID("_StripTex");
@@ -69,6 +84,8 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
     static readonly int LookId = Shader.PropertyToID("_Look");
     static readonly int DeadId = Shader.PropertyToID("_Dead");
     static readonly int ReduceId = Shader.PropertyToID("_Reduce");
+    static readonly int RaisedTurnId = Shader.PropertyToID("_RaisedTurn");
+    static readonly int RaisedWeightId = Shader.PropertyToID("_RaisedWeight");
 
     /// <summary>
     /// Finds the kit's Prop_PhoneLCD slot under <paramref name="phone"/>, gives it its own material and sizes the panel
@@ -185,19 +202,63 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
         material.SetTexture(StripId, strip != null ? strip : Texture2D.blackTexture);
     }
 
+    /// <summary>
+    /// The held phone while its glass turns away (A78, FrontRoomsPhoneBody; 20_design D15): the whole screen from
+    /// <paramref name="mask"/> (the panel's copy of the view's raised screen: 0 off, else on, one texel per dot or half-dot,
+    /// Unity's orientation, mipmapped) and <paramref name="stripTexture"/> (R lit, G ghost; none = black), shaded as the
+    /// layer shades them (FrontRooms/PhoneLCD mode 3: the layer's dot gap, grain, strip filter and glare).
+    /// <paramref name="turned"/>, 0 square to the view .. 1 turned, blends the gap's steps (the layer's, right at
+    /// registration) into the smooth rule a turned glass needs. <paramref name="weight"/>, 0 .. 1: the panel's own dots
+    /// against the bare field, for the hand-over with the layer while the held phone sways (the layer draws at 1 -
+    /// weight; three frames each way, FrontRoomsPhoneBody.RegisteredWeight); 1 while the glass turns aside (the layer is
+    /// hidden). Material values only: nothing is allocated. ShowField goes back to the field.
+    /// </summary>
+    public void ShowRaised(Texture mask, Texture stripTexture, float turned, float weight = 1f)
+    {
+        Mode = Content.Raised;
+        if (material == null) return;
+        material.SetFloat(ModeId, (float)Mode);
+        material.SetTexture(ContentId, mask != null ? mask : Source());
+        material.SetTexture(StripId, stripTexture != null ? stripTexture : Texture2D.blackTexture);
+        material.SetFloat(RaisedTurnId, Mathf.Clamp01(turned));
+        material.SetFloat(RaisedWeightId, Mathf.Clamp01(weight));
+    }
+
     /// <summary>The battery's state as the screen shows it.</summary>
     public void SetPower(Power power)
     {
         if (power == State) return;
         State = power;
-        if (power == Power.Dead) { warnTime = -1f; warnFrames = -1; wakeTime = -1f; }
+        if (power == Power.Dead) { warnTime = -1f; warnFrames = -1; wakeTime = -1f; offTime = -1f; }
     }
 
-    /// <summary>The raise's wake (the core's RaiseStarted): the backlight from 0, 50 % at 0.08 s, 100 % at 0.15 s.</summary>
+    /// <summary>The raise's wake (the core's RaiseStarted): the backlight from 0, 50 % at 0.08 s, 100 % at 0.15 s. Called
+    /// while the light goes out (<see cref="Off"/>), it turns back from where it stands, on the same curve.</summary>
     public void Wake()
     {
         if (State == Power.Dead) return;
-        wakeTime = 0f;
+        wakeTime = offTime >= 0f ? WakeTimeAt(level) : 0f;
+        offTime = -1f;
+        dark = false;
+    }
+
+    /// <summary>A79: the light from where it stands to 0 in <see cref="OffSeconds"/>, held there until the next wake; once
+    /// per leave (a second call while it goes out or is out does nothing).</summary>
+    public void Off()
+    {
+        if (State == Power.Dead || offTime >= 0f || dark) return;
+        offFrom = level;
+        offTime = 0f;
+        wakeTime = -1f;
+    }
+
+    /// <summary>The light at 0 at once and held (the phone not drawn): every appearance starts dark.</summary>
+    public void ForceDark()
+    {
+        offTime = -1f;
+        wakeTime = -1f;
+        dark = true;
+        level = 0f;
     }
 
     /// <summary>The low-charge warning (the core's LowWarning): 35 % for two frames and 33 ms at the least, or with
@@ -229,12 +290,22 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
         if (material == null) return;
         var dead = State == Power.Dead;
         var light = 1f;
-        if (wakeTime >= 0f)
+        if (offTime >= 0f)
+        {
+            var k = Mathf.Clamp01(offTime / OffSeconds);
+            light = offFrom * (1f - k) * (1f - k);
+            offTime += dt;
+            if (k >= 1f) { offTime = -1f; dark = true; light = 0f; }
+        }
+        else if (dark) light = 0f;
+        else if (wakeTime >= 0f)
         {
             light = WakeCurve(wakeTime);
             wakeTime += dt;
             if (wakeTime > WakeFullSeconds) wakeTime = -1f;
         }
+        // the light before the warning's dip, where an Off or a turned-back wake starts from
+        level = light;
         if (warnFrames >= 0)
         {
             // 35 % for two frames and 33 ms at the least from its first frame, then back (a single flash, far under
@@ -262,6 +333,14 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
     {
         if (t < WakeHalfSeconds) return Mathf.Lerp(0f, .5f, t / WakeHalfSeconds);
         return Mathf.Lerp(.5f, 1f, Mathf.Clamp01((t - WakeHalfSeconds) / (WakeFullSeconds - WakeHalfSeconds)));
+    }
+
+    // Where on the wake's curve a light already stands (its inverse), so a wake turned back from an Off goes on from there.
+    static float WakeTimeAt(float light)
+    {
+        light = Mathf.Clamp01(light);
+        if (light <= .5f) return light / .5f * WakeHalfSeconds;
+        return WakeHalfSeconds + (light - .5f) / .5f * (WakeFullSeconds - WakeHalfSeconds);
     }
 
     // The steady warning: 0.3 s down to 60 %, held 0.6 s, 0.3 s back, eased.
@@ -328,5 +407,64 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
         tex.SetPixelData(px, 0);
         tex.Apply(true, true);
         return tex;
+    }
+
+    /// <summary>
+    /// A screen's mask as the panel reads it (20_design D15; the A78 code study,
+    /// W/structures_assets/kits/player_phone/research/aside/code_study.md, b.2): the view's R8 or Alpha8 mask
+    /// of 144 x 192 dots (288 x 384 half-dots) copied into the panel's own R8 texture as 0 or 255 a dot, with mips, so the
+    /// panel's far coverage (past one and a half dots a pixel) reads it right (the view's mask stores 1 or 2 and has no
+    /// mips). It copies again only when the source changes (Texture.updateCount), into a reused buffer, so nothing is
+    /// allocated per frame. The held phone's raised screen uses it (FrontRoomsPhoneBody); the cradle keeps its own copy of
+    /// the docked screen by the same rule (FrontRoomsPhoneCharger.CopyMask).
+    /// </summary>
+    public sealed class MaskCopy
+    {
+        Texture2D copy, copiedFrom;
+        uint copiedCount;
+        byte[] pixels;
+
+        /// <summary>The panel's copy (R8, point, clamp, mipmapped), or null before the first copy.</summary>
+        public Texture2D Texture => copy;
+
+        /// <summary>Copies <paramref name="source"/> if it changed since the last call. False when there is none to copy
+        /// (no texture, not readable, not R8 or Alpha8, not the grid's size).</summary>
+        public bool Take(Texture source)
+        {
+            var tex = source as Texture2D;
+            if (tex == null || !tex.isReadable) return false;
+            if (tex.format != TextureFormat.R8 && tex.format != TextureFormat.Alpha8) return false;
+            int w = tex.width, h = tex.height;
+            var density = w / 144;
+            if (density < 1 || density > 2 || w != 144 * density || h != 192 * density) return false;
+            if (tex == copiedFrom && tex.updateCount == copiedCount && copy != null) return true;
+            var src = tex.GetPixelData<byte>(0);
+            if (src.Length < w * h) return false;
+            if (pixels == null || pixels.Length != w * h) pixels = new byte[w * h];
+            for (var i = 0; i < w * h; i++) pixels[i] = src[i] != 0 ? (byte)255 : (byte)0;
+            if (copy == null || copy.width != w || copy.height != h)
+            {
+                if (copy != null) UnityEngine.Object.Destroy(copy);
+                copy = new Texture2D(w, h, TextureFormat.R8, true, true)
+                {
+                    name = "FR Phone raised screen",
+                    filterMode = FilterMode.Point,
+                    wrapMode = TextureWrapMode.Clamp,
+                };
+            }
+            copy.SetPixelData(pixels, 0);
+            copy.Apply(true, false);
+            copiedFrom = tex;
+            copiedCount = tex.updateCount;
+            return true;
+        }
+
+        /// <summary>Destroys the copy (the owner's OnDestroy).</summary>
+        public void Release()
+        {
+            if (copy != null) UnityEngine.Object.Destroy(copy);
+            copy = null;
+            copiedFrom = null;
+        }
     }
 }

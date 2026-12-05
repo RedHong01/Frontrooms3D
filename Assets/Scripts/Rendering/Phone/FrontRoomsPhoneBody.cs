@@ -64,9 +64,45 @@ using UnityEngine.Rendering.RendererUtils;
 /// - The docked phone: while the core says Docked, the charging set stands at the outlet the core's DockPoint names, the
 ///   transformer in that outlet's own receptacle (FrontRoomsPhoneCharger.Receptacle), its lamps and its own screen
 ///   following the core's charge.
+/// - Set aside and brought back (A78, Red's option A of 12-04: the phone always at the right, a left-to-right swipe on it
+///   sets it aside, a swipe in from the right edge brings it back; 20_design D15; the motion's spec, "the A78 spec"
+///   below: W/structures_assets/kits/player_phone/research/aside/spec.md, and "the A78 code study", code_study.md
+///   beside it). On the core's second axis (its LiftAxis Aside, read by name, once a move) the body maps the aside
+///   progress a = 1 - Lift to one pose, and the return runs the same path backwards. The screen moves right by exactly
+///   a x AsideTravelPx (the lens shift that makes the raise, so it stays under the finger); from a = 0.12 the hand
+///   takes it about the screen's centre: the face turns toward the player's body, the top tips back and clockwise, the
+///   phone dips (Unity Euler 16, 34 and -5 degrees x r^1.6, r^1.6, r^1.3 and 12 % of the glass's height x r^2,
+///   r = (a - 0.12) / 0.88), out of view by a = 0.92-0.96 on every handheld; under Reduce Motion the slide alone. While
+///   it moves on that axis and the view hands its raised screen (its layer hidden for the turn) the panel draws the
+///   whole screen itself in the layer's shading (FrontRooms/PhoneLCD mode 3), picked at beginCameraRendering; at a = 0
+///   the pose is the registered one and the layer takes over. The world dim stays linear in Lift. On the desktop the
+///   core keeps the vertical axis (the A78 spec's D1). Until the core has the aside, a tool drives it (A78's clone
+///   harness: LiftAxisOverride, AsideOverride, AsideTravelPxOverride, RaisedMaskOverride, RaisedStripOverride,
+///   ClockStepOverride, ToolLowerStarted) and shows Red's other options (AsideOption); none of them changes anything
+///   unless set.
+/// - The A78 revision (12-05; Red 12-04 23:43 in the interaction line's chat: "同时如果玩家跑步的时候，应该手机也会跟随着玩家
+///   的跑步的状态摇晃和倾斜，并且这种倾斜应该在转身，旋转视角的时候符合对应的动势。在手机端那开手机的时候（也就是不再让手机画面常驻显示）
+///   应该就像是手机被收起来的那种感觉，先关上再收起来（屏幕熄灭，整个手机再缩回去）"; A79 23:55 "方案3，不自动拿回": RUN puts the
+///   phone away, so the held motion covers the slow walk and the turn; 00:39 "in, then on"). The leave is dark first: at
+///   every lower's press (the core's LowerStarted; its drive then holds the drawn lift ScreenOffSeconds, only while this
+///   class has ScreenLight) or the drag's first frame aside, the light goes out in 0.10 s, the body 1:1 with the thumb
+///   meanwhile; then on the aside axis the hand takes it aside AND back, away from the eye (0.10 m x r^1.3, C 0.12 m), so it
+///   shrinks in perspective as it turns and dips: put away, not slid off. The bring-back comes in dark and wakes from
+///   a <= 0.15, lit at rest; the vertical raise wakes as before. Held at rest the phone sways with the slow walk (a bob
+///   each step, a sway and a rock each stride, by speed against the slow gait's 1.44 m/s) and lags the view's turn on a
+///   spring (16 rad/s, damping 0.8): it trails the turn, its face turning against it and its top lagging behind it, and
+///   settles in about 0.3 s when the turn or the walk stops. While it sways the panel draws the screen itself
+///   (FrontRooms/PhoneLCD mode 3 from the view's raised screen), the layer handing over in three frames each way
+///   (RegisteredWeight); standing still it is registered again and the layer reads pixel-exact; the gait follows the direction
+///   of travel (Red 12-05 02:19: ahead more up and down than sideways, a turn on the spot sideways only). Reduce Motion, CAMERA
+///   MOTION 0 % and WebGL: no sway; the dark beat stays (it is not motion). Published for the interaction line, read by
+///   name and kept from stripping: ScreenLight, ScreenRegistered, RegisteredWeight, Current, TryGetScreenCorners.
 /// - WebGL: both passes compiled out like the held item's (Supported false). The phone is then drawn by the camera itself,
 ///   on the Default layer, posed at the distance that gives the same screen height at the camera's field of view, so
-///   WebGL has no world dim, no depth punch, and no grade solve or lens pre-warp for the panel.
+///   WebGL has no world dim, no depth punch, and no grade solve or lens pre-warp for the panel. Square to the view it is
+///   sheared in its own frame by the lens shift it stands at (x += kx z, y += ky z, as two hosts above the turn), so off
+///   the middle (A78's 1b place from 125 %) no side wall shows, as natively, and it is scaled about the eye until its
+///   front clears the near plane (cut at 175-200 % before; the picture is the same; A78 spec section 5).
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class FrontRoomsPhoneBody : MonoBehaviour
@@ -103,7 +139,25 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     public static float WorldDim = .8f;
 
     /// <summary>The phone drawn in hand (raised or on its way), or null.</summary>
+    [UnityEngine.Scripting.Preserve]
     public static FrontRoomsPhoneBody Current { get; private set; }
+
+    /// <summary>The held screen's backlight as drawn this frame, 0 .. 1 (1 - _FR_PhoneScreen.x; 0 while the phone is
+    /// down or dead): the off ramp at a lower, the wake, the warning. The interaction line reads it by name: its drive
+    /// holds the drawn lift ScreenOffSeconds after LowerStarted only while this exists, and its taps use it while dark.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static float ScreenLight { get; private set; }
+
+    /// <summary>The body stands on its registered pose (within RegisteredPx and RegisteredDeg of it, not moving aside),
+    /// so the layer may draw pixel-exact; false while the held phone sways or moves aside. Written in Update, before the
+    /// interaction line's LateUpdate, which hands its raised screen while this is false. Read by name.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static bool ScreenRegistered { get; private set; } = true;
+
+    /// <summary>The layer's share at the hand-over, 0 .. 1: the layer draws at this alpha, the panel's own dots at 1 -
+    /// this; HandoverFrames frames each way; 1 while registered. Read by name.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static float RegisteredWeight { get; private set; } = 1f;
 
     /// <summary>The camera to draw the phone for in place of the game's own (a capture or lookdev harness that renders
     /// the game camera into a texture); null = the highest-depth active game camera without a target texture.</summary>
@@ -129,6 +183,70 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     /// <summary>Lookdev: the core's BodyRect (pixels of the drawing camera, bottom-left origin) for the interim shell; a
     /// zero size = none.</summary>
     public static Rect BodyRectOverride;
+
+    /// <summary>The set-aside's looks (A78, the options for Red, A78 spec section 3): A Swing, the REC (the
+    /// hand takes the phone aside, turning it toward the body); B Slide (a plain slide, the Reduce Motion form); C Hip
+    /// (lowered to the hip: turned further, dropped 45 % of the glass).</summary>
+    public enum AsideStyle { Swing, Slide, Hip }
+
+    /// <summary>Tools only (the sheets of the options): the set-aside's look; Swing, the REC, unless a tool sets it.</summary>
+    public static AsideStyle AsideOption = AsideStyle.Swing;
+
+    /// <summary>Tools (A78's clone harness, before the core has the aside): the lift's axis, -1 the core's, 0 vertical,
+    /// 1 aside.</summary>
+    public static int LiftAxisOverride = -1;
+
+    /// <summary>Tools: the aside progress a = 1 - Lift in place of the core's Lift (without a core, of SetRaised's raise);
+    /// below 0 = none.</summary>
+    public static float AsideOverride = -1f;
+
+    /// <summary>Tools: AsideTravelPx in pixels of the drawing camera (as FrameRectOverride); 0 or less = none.</summary>
+    public static float AsideTravelPxOverride;
+
+    /// <summary>Tools: the raised screen (the view's R8 mask) while the aside runs, in place of the view's; null = none.</summary>
+    public static Texture RaisedMaskOverride;
+
+    /// <summary>Tools: the raised screen's strip in place of the view's StripTexture; null = none.</summary>
+    public static Texture RaisedStripOverride;
+
+    /// <summary>A78: up to this aside progress the phone only slides (no turn, no drop), so a drag reads as dragging it.</summary>
+    public const float AsideStill = .12f;
+    /// <summary>A78: the travel past the view's right edge, of BodyRect's width, where the core gives no AsideTravelPx
+    /// (A78 spec 1.3: 3 %; the interaction line's own value wins whenever the core has one).</summary>
+    public const float AsideMargin = .03f;
+
+    /// <summary>A79 (系统设计's ruling of 12-04; Red 23:43 "先关上再收起来"): a lower's screen goes dark in this long from the
+    /// press, before the phone moves (the core's FrontRoomsPhone.ScreenOffSeconds).</summary>
+    public const float ScreenOffSeconds = FrontRoomsPhoneLcd.OffSeconds;
+    /// <summary>A78's bring-back, "in, then on" (Red 12-05 00:39): it comes in dark and wakes from this aside progress on
+    /// the way in (the last ~50 ms of a key's return), lit at rest.</summary>
+    public const float WakeFromAside = .15f;
+    /// <summary>After a wake mid-way on the aside axis the screen goes dark again only past this much more aside progress,
+    /// so a thumb resting on the glass never flickers it.</summary>
+    public const float RedarkAside = .04f;
+    /// <summary>Photosafety: at most one wake in this long (three a second at most), so no input played back and forth
+    /// makes the glass a flash pattern; a wake due sooner waits, dark.</summary>
+    public const float MinWakeSeconds = .34f;
+    /// <summary>The held sway's registration (agreed with the interaction line 12-05 00:0x): within these of its still
+    /// pose the body is registered and the layer draws; past them the panel draws the screen itself.</summary>
+    public const float RegisteredPx = .25f, RegisteredDeg = .05f;
+    /// <summary>The hand-over between the layer and the panel's own dots, in frames each way.</summary>
+    public const int HandoverFrames = 3;
+    /// <summary>The held sway's full walk: the slow gait (FrontRoomsTouchControls.SlowSpeedShare of the walk, 1.44 m/s),
+    /// the only gait with the phone up (A72; A79 puts it away on RUN).</summary>
+    public const float SwayWalkSpeed = 1.44f;
+
+    /// <summary>Tools (a capture that steps the game slower than real time): the hand's clock step, seconds a frame, for
+    /// the screen's light and the held sway, in place of the frame's own step; below 0 = none.</summary>
+    public static float ClockStepOverride = -1f;
+    /// <summary>Tools: false stills the held sway (the registered pose at rest, as before the A78 revision).</summary>
+    public static bool HeldSway = true;
+    /// <summary>Tools (a capture that keeps the core raised while it plays a lower and a raise): the core's Raised for the
+    /// screen's light, -1 the core's own, 0 lowered, 1 raised.</summary>
+    public static int RaisedOverride = -1;
+
+    /// <summary>Tools: as the core's LowerStarted, for a capture that drives the body without the core's own lower.</summary>
+    public static void ToolLowerStarted() => CoreLink.NoteLower();
 
     /// <summary>Without a core: the phone-size setting, scaling the screen's height on screen (0.7 to 1.6).</summary>
     public float SizeScale = 1f;
@@ -176,6 +294,29 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     Vector4 frameNdc;
     bool prewarp;
 
+    // A78: the hosts between the root and the kit, root > shearA > shearB > rig > kit. The two shear hosts carry WebGL's
+    // shear (identity natively); the rig, whose origin is the screen's centre, carries the phone's own turn (the hand's,
+    // the held lean); the helpers and the shell work in its frame. Then this frame's aside axis (Update; the core's axis
+    // read once a move), the hand's share of the turn (Pose, for the panel's gap), the first-drawn-frame wake, the
+    // field's tint, and the body's depth round the panel (front toward the eye, back), for WebGL's near plane.
+    Transform shearA, shearB, rig;
+    bool sheared, aside, axisRead, axisAside, wasDrawn, fieldTint;
+    float turnShare;
+    float bodyFront = .0022f, bodyBack = .0353f;
+    readonly FrontRoomsPhoneLcd.MaskCopy raisedCopy = new FrontRoomsPhoneLcd.MaskCopy();
+
+    // The A78 revision (12-05). The screen's light: the lift a frame before, the hand's clock, the last wake, the aside
+    // progress at a wake mid-way, lit or not. The held sway: the hand's yaw and pitch on their springs (degrees, and
+    // degrees a second), the view's a frame before, the walk's envelope and its step phase, the eye a frame before, the
+    // sway as posed (rig metres and Euler degrees), its gate (0 .. 1, open once the panel's dots have taken over), the
+    // hand-over's weight and frame, and whether the raw sway is within registration and the panel took the raised screen.
+    float prevEased, handClock, lastWakeAt = -10f, wakeAside;
+    bool lit;
+    float yawP, yawV, pitchP, pitchV, viewYaw, viewPitch, walkEnv, swayPhase, swayGate, handover = 1f, gaitFwd = 1f, runShare;
+    Vector3 swayEye, swayPos, swayEuler;
+    bool swayInit, swayRegistered = true, maskOk;
+    int handoverFrame = -1, registeredFrames, maskFrame = -100;
+
     static readonly int ScreenId = Shader.PropertyToID("_FR_PhoneScreen");
 
     // The pose of this frame (OnBeginCamera, view camera), read by the pass.
@@ -203,7 +344,14 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
 
     bool Build(string modelName)
     {
-        var instance = FrontRoomsKitLibrary.Spawn(modelName, transform, Vector3.zero, Quaternion.identity, null, false, modelName, false);
+        // the hosts (A78, see the fields), all identity until the first pose
+        shearA = new GameObject("shear").transform;
+        shearA.SetParent(transform, false);
+        shearB = new GameObject("shear (b)").transform;
+        shearB.SetParent(shearA, false);
+        rig = new GameObject("rig").transform;
+        rig.SetParent(shearB, false);
+        var instance = FrontRoomsKitLibrary.Spawn(modelName, rig, Vector3.zero, Quaternion.identity, null, false, modelName, false);
         if (instance == null)
         {
             Debug.LogWarning("[FrontRoomsPhoneBody] kit missing: " + modelName);
@@ -224,19 +372,26 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         if (info != null && info.TryAnchor("lcd", out var lc) && info.TryAnchor("lcd_window_tr", out var wtr))
             shellKeep = Mathf.Abs(wtr.x - lc.x) + .0035f;
         // The body's extents round the screen's centre (the rig is still at the origin, unrotated): for the slide and
-        // for BodyRect.
+        // for BodyRect; and its depth (front toward the eye, -z; back), for WebGL's near plane.
         var first = true;
         foreach (var r in renderers)
         {
             if (r == null) continue;
             var b = r.bounds;
-            if (first) { bodyTop = b.max.y; bodyBottom = b.min.y; bodyLeft = -b.min.x; bodyRight = b.max.x; first = false; }
+            if (first)
+            {
+                bodyTop = b.max.y; bodyBottom = b.min.y; bodyLeft = -b.min.x; bodyRight = b.max.x;
+                bodyFront = -b.min.z; bodyBack = b.max.z;
+                first = false;
+            }
             else
             {
                 bodyTop = Mathf.Max(bodyTop, b.max.y);
                 bodyBottom = Mathf.Min(bodyBottom, b.min.y);
                 bodyLeft = Mathf.Max(bodyLeft, -b.min.x);
                 bodyRight = Mathf.Max(bodyRight, b.max.x);
+                bodyFront = Mathf.Max(bodyFront, -b.min.z);
+                bodyBack = Mathf.Max(bodyBack, b.max.z);
             }
         }
         foreach (var r in renderers)
@@ -252,7 +407,13 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         Lcd = FrontRoomsPhoneLcd.Attach(instance, info);
         SetDrawn(false);
         Current = this;
-        if (CoreDriven) CoreLink.SetDrawBezel(false);
+        if (CoreDriven)
+        {
+            CoreLink.SetDrawBezel(false);
+            // A78: this body maps the aside axis and shows the raised screen, so the core may run the axis (until this is
+            // set it keeps the vertical one: the interaction line's sequencing guard)
+            CoreLink.SetAsideReady(true);
+        }
         return true;
     }
 
@@ -299,11 +460,26 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     {
         if (Current == this) Current = null;
         if (Charger != null) Destroy(Charger.gameObject);
-        if (CoreDriven) CoreLink.SetDrawBezel(true);
+        if (CoreDriven)
+        {
+            CoreLink.SetDrawBezel(true);
+            CoreLink.SetAsideReady(false);
+        }
         foreach (var part in shellParts)
             if (part.narrowed != null) Destroy(part.narrowed);
+        raisedCopy.Release();
         Shader.SetGlobalVector(ScreenId, Vector4.zero);
+        ScreenLight = 0f;
+        ScreenRegistered = true;
+        RegisteredWeight = 1f;
     }
+
+    /// <summary>The hand's clock step this frame: a tool's, else the unscaled step (the reader's hold stops the world's
+    /// time, not the hand's).</summary>
+    static float HandStep() => ClockStepOverride >= 0f ? ClockStepOverride : Time.unscaledDeltaTime;
+
+    /// <summary>The axis of the move now: a tool's, else the core's (read at a press, before the phone is drawn).</summary>
+    static bool AxisAsideNow() => LiftAxisOverride >= 0 ? LiftAxisOverride == 1 : CoreDriven && CoreLink.LiftAside;
 
     void Update()
     {
@@ -311,8 +487,15 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         var core = CoreDriven;
         if (core)
         {
-            eased = Mathf.Clamp01(CoreLink.Lift);
+            // the core's Lift as it is (on the aside axis it comes raw, linear under the finger: A78 spec
+            // 1.1), or a tool's aside progress
+            eased = Mathf.Clamp01(AsideOverride >= 0f ? 1f - AsideOverride : CoreLink.Lift);
             raise = eased;
+            wantRaised = eased > 0f;
+        }
+        else if (AsideOverride >= 0f)
+        {
+            eased = raise = Mathf.Clamp01(1f - AsideOverride);
             wantRaised = eased > 0f;
         }
         else
@@ -324,6 +507,18 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             // (ease-out), leaving slow and dropping fast on the way down (ease-in)
             eased = 1f - Cube(1f - raise);
         }
+        // A78: the axis matters only while the phone moves (at Lift 1 both axes pose alike, at 0 nothing is drawn). The core
+        // sets its LiftAxis when a move starts and keeps it until Lift is 0 or 1 (the interaction line's GESTURE_SPEC 5.5),
+        // so it is read once a move, in its first frame: its enum is boxed once a move, not every frame.
+        var moving = eased > 0f && eased < 1f;
+        if (!moving) axisRead = false;
+        else if (!axisRead)
+        {
+            axisAside = core && CoreLink.LiftAside;
+            axisRead = true;
+        }
+        aside = moving && (LiftAxisOverride >= 0 ? LiftAxisOverride == 1 : axisAside);
+        // the world dim stays linear in Lift on both axes (20_design D4; A78 spec 1.6): it follows a drag 1:1
         dimNow = Mathf.Lerp(1f, WorldDim, eased);
         SetDrawn(raise > 0f);
         if (Lcd != null)
@@ -333,14 +528,17 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             if (core)
             {
                 // the layer draws the dots (FrontRooms/PhoneDots) once the view says so; until then the view's look-A copy
-                // of its mask (clear but for its ink) lies over the panel, which stays in A with the off-dot tint drawn here
+                // of its mask (clear but for its ink) lies over the panel, which stays in A with the off-dot tint drawn
+                // here. The panel's content itself is picked at beginCameraRendering (PickScreen), after the view's
+                // LateUpdate has shown or hidden its layer.
                 var looks = CoreLink.LooksAB;
-                Lcd.ShowField(!looks);
+                fieldTint = !looks;
                 Lcd.SetPower(CoreLink.Dead ? FrontRoomsPhoneLcd.Power.Dead
                     : CoreLink.Segments <= 1 ? FrontRoomsPhoneLcd.Power.Low : FrontRoomsPhoneLcd.Power.On);
                 Lcd.ReduceEffects = CoreLink.EffectsOff;
-                // a raise wakes the backlight and starts in the room's look from its first frame
-                if (CoreLink.TakeRaise()) { Lcd.Wake(); seen = false; }
+                // The light by the leave and the bring-back (ScreenLightRules); a wake starts in the room's look.
+                var raiseStarted = CoreLink.TakeRaise();
+                if (ScreenLightRules(seen, raiseStarted, CoreLink.TakeLower())) seen = false;
                 if (CoreLink.TakeWarning()) Lcd.Warn(CoreLink.WarningSteady);
                 // PHONE SCREEN resolved (DARK, or AUTO in a dark room; LIGHT never): the core's ScreenDark, else RoomDark
                 dark = looks && CoreLink.ScreenDark;
@@ -351,11 +549,88 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             // With the core the backlight's wake and steady dip run on the hand's clock, unscaled like the raise, the
             // flicker and the look's swap: the reader's hold stops the world's time, and a dip running as a document
             // opened froze where it was (60 % in its hold) for the whole reading (12-04). Lookdev keeps the frame's step.
-            Lcd.Tick(core ? Time.unscaledDeltaTime : dt, raise > 0f);
+            Lcd.Tick(core ? HandStep() : dt, raise > 0f);
             Shader.SetGlobalVector(ScreenId, new Vector4(1f - Lcd.ShownBacklight, heldLook.Mix,
                 Lcd.State == FrontRoomsPhoneLcd.Power.Dead ? 1f : 0f, 0f));
         }
+        ScreenLight = Lcd != null && raise > 0f ? Lcd.ShownBacklight : 0f;
+        // The hand-over (A78 revision): registered = the last pose's raw sway within RegisteredPx / RegisteredDeg and not
+        // moving aside; the layer's weight steps HandoverFrames frames each way, once a frame, before the view's LateUpdate.
+        ScreenRegistered = !core || (swayRegistered && !aside);
+        if (handoverFrame != Time.frameCount)
+        {
+            handoverFrame = Time.frameCount;
+            handover = Mathf.MoveTowards(handover, ScreenRegistered ? 1f : 0f, 1f / HandoverFrames);
+        }
+        RegisteredWeight = handover;
+        wasDrawn = raise > 0f;
         if (core) UpdateDock();
+    }
+
+    /// <summary>
+    /// The held screen's light (A78 revision, 12-05), with the core; true in a frame that starts a wake (the look then
+    /// follows the room at once, as at a raise).
+    /// - Not drawn: dark, so each appearance starts dark (a vertical raise from code wakes at its press, as before).
+    /// - The leave, dark first (A79; Red 12-04 23:43 "先关上再收起来（屏幕熄灭，整个手机再缩回去）"): at the core's
+    ///   LowerStarted (every lower's press, RUN's included; the core then holds the drawn lift ScreenOffSeconds) or the
+    ///   lift's first frame down while lit (a core without LowerStarted; on the aside axis the drag from its recognition,
+    ///   the body 1:1 with the thumb and the light going out over the same 0.10 s; after a wake mid-way, past RedarkAside
+    ///   more), over FrontRoomsPhoneLcd.OffSeconds.
+    /// - The vertical raise: the wake on the first drawn frame (spec 8); a raise in the dark beat, the lift rising, or the
+    ///   phone up at rest with the core's Raised turns the light back from where it stands.
+    /// - The aside axis, "in, then on" (Red 12-05 00:39): the phone comes in dark and wakes from a &lt;= WakeFromAside on
+    ///   the way in (or at rest); the bring-back's RaiseStarted wakes nothing.
+    /// - At most one wake in MinWakeSeconds (photosafety): a wake due sooner waits, dark. Reduce Motion keeps all of it.
+    /// </summary>
+    bool ScreenLightRules(bool seen, bool raiseStarted, bool lowerStarted)
+    {
+        handClock += HandStep();
+        if (!seen)
+        {
+            prevEased = eased;
+            if (raiseStarted && !AxisAsideNow() && WakeAllowed()) { WakeScreen(0f); return true; }
+            if (!Lcd.Waking) { Lcd.ForceDark(); lit = false; }
+            return false;
+        }
+        var a = aside ? 1f - eased : 0f;
+        var falling = eased < prevEased - 1e-5f;
+        var rising = eased > prevEased + 1e-5f;
+        var waking = false;
+        if (lit)
+        {
+            if (lowerStarted || (falling && (!aside || a > wakeAside + (wakeAside > 0f ? RedarkAside : 0f))))
+            {
+                Lcd.Off();
+                lit = false;
+            }
+        }
+        else if (aside)
+        {
+            if (rising && a <= WakeFromAside && WakeAllowed()) { WakeScreen(a); waking = true; }
+        }
+        else
+        {
+            // the vertical axis, or at rest: wanted up (the core's Raised where it has it) and coming or standing up
+            var wanted = RaisedOverride >= 0 ? RaisedOverride == 1 : !CoreLink.HasRaised || CoreLink.Raised;
+            if (wanted && (!wasDrawn || raiseStarted || rising || eased >= 1f) && WakeAllowed())
+            {
+                waking = !wasDrawn;
+                WakeScreen(0f);
+            }
+        }
+        if (lit && eased >= 1f) wakeAside = 0f;
+        prevEased = eased;
+        return waking;
+    }
+
+    bool WakeAllowed() => handClock - lastWakeAt >= MinWakeSeconds;
+
+    void WakeScreen(float atAside)
+    {
+        Lcd.Wake();
+        lastWakeAt = handClock;
+        wakeAside = atAside;
+        lit = true;
     }
 
     /// <summary>
@@ -443,9 +718,11 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     }
 
     /// <summary>
-    /// The screen's four corners on screen, pixels from the bottom-left (bl, br, tr, tl), for touch on the screen. False
-    /// while the phone is down.
+    /// The screen's four corners on screen, pixels from the bottom-left (bl, br, tr, tl), for touch on the screen: the
+    /// swayed or turned glass as drawn this frame (the A78 revision; the interaction line maps its taps through them while
+    /// ScreenRegistered is false, by name). False while the phone is down.
     /// </summary>
+    [UnityEngine.Scripting.Preserve]
     public bool TryGetScreenCorners(Camera camera, Vector2[] corners)
     {
         if (!poseValid || raise <= 0f || corners == null || corners.Length < 4 || camera == null) return false;
@@ -477,11 +754,13 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     // A side's reach as the shell draws it now: past shellKeep the side band is narrowed by the squeeze.
     float DrawnReach(float reach) => reach > shellKeep ? shellKeep + (reach - shellKeep) * shellSqueeze : reach;
 
+    // A rig point on screen. The rig, not the root: the hand's turn and WebGL's shear stand between them (the matrix is
+    // exact under the shear, where Transform's own rotation is not).
     bool Project(Camera camera, Vector3 local, out Vector2 pixel)
     {
         pixel = default;
         var rect = camera.pixelRect;
-        var world = transform.TransformPoint(local);
+        var world = rig.localToWorldMatrix.MultiplyPoint3x4(local);
         var clip = projMatrix * viewMatrix * new Vector4(world.x, world.y, world.z, 1f);
         if (clip.w <= 1e-5f) return false;
         pixel = new Vector2(rect.x + (clip.x / clip.w * .5f + .5f) * rect.width, rect.y + (clip.y / clip.w * .5f + .5f) * rect.height);
@@ -501,11 +780,13 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         var invVp = (projMatrix * viewMatrix).inverse;
         var a = invVp.MultiplyPoint(new Vector3(ndc.x, ndc.y, -1f));
         var b = invVp.MultiplyPoint(new Vector3(ndc.x, ndc.y, 1f));
-        var root = transform;
-        var plane = new Plane(-root.forward, root.position);
+        // the panel's plane (rig z = 0) through the rig's matrices, exact under the hand's turn and WebGL's shear
+        var toWorld = rig.localToWorldMatrix;
+        var plane = new Plane(Vector3.Cross(toWorld.MultiplyVector(Vector3.up), toWorld.MultiplyVector(Vector3.right)).normalized,
+            toWorld.MultiplyPoint3x4(Vector3.zero));
         var ray = new Ray(a, (b - a).normalized);
         if (!plane.Raycast(ray, out var enter)) return false;
-        var local = root.InverseTransformPoint(ray.GetPoint(enter));
+        var local = rig.worldToLocalMatrix.MultiplyPoint3x4(ray.GetPoint(enter));
         var u = (local.x / lcdSize.x) + .5f;
         var v = (local.y / lcdSize.y) + .5f;
         dots = new Vector2(u * Lcd.Dots.x, v * Lcd.Dots.y);
@@ -589,28 +870,42 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         var proj = Matrix4x4.Perspective(fov, aspect, camera.nearClipPlane, camera.farClipPlane);
 
         var viewRot = camRot * Quaternion.Euler(ViewPitch, 0f, 0f);
-        var u = 1f - eased;
+        // A78, the set-aside (20_design D15; A78 spec 1.2): on the aside axis there is no vertical slide and
+        // the phone goes by the aside progress a = 1 - Lift: its screen's centre right by exactly a x AsideTravelPx (sx,
+        // NDC: the lens shift, so the screen stays 1:1 under the finger), and from a = AsideStill the hand's turn about the
+        // screen's centre and its dip (sy, NDC; a share of the glass's height, so it dips alike on every display). At a = 0
+        // all of it is 0: exactly the registered pose, where the layer takes over.
+        var a = aside ? 1f - eased : 0f;
+        var u = aside ? 0f : 1f - eased;
+        AsideTurn(a, out var turn, out var dropShare, out var back);
+        var sx = a > 0f ? 2f * a * AsideTravel(pw, frame, coverH / Mathf.Max(lcdSize.y, 1e-4f) * stretch) / pw : 0f;
+        var sy = -2f * dropShare * coverH / ph;
         Vector3 posV;
         Quaternion rotV;
         if (square)
         {
             // Registration with the screen-space layer: the face square to the view, still; the raise slides the whole
             // phone, so at Lift L it draws (1 - L) x its top's height above the frame's bottom lower (BodyRect.yMax).
+            // The aside's shift and dip are lens shifts too; the shell keeps the unshifted centre (its place at Lift 1).
+            // The aside's retreat (back) moves the rig away along the view's axis: the screen's centre stays on its lens
+            // shift (under the thumb) and the phone shrinks about it. Held at rest, the sway (HeldSway) on the rig, once the
+            // panel's own dots have taken over from the layer (swayGate).
             var topNdc = ndcY + bodyTop / Mathf.Max(lcdSize.y, 1e-4f) * 2f * h;
             var slide = u * (topNdc + 1f);
-            proj.m02 = -ndcX;
-            proj.m12 = -(ndcY - slide);
+            proj.m02 = -(ndcX + sx);
+            proj.m12 = -(ndcY - slide + sy);
             proj.m00 *= stretch;
-            posV = new Vector3(0f, 0f, ViewDistance);
-            rotV = Quaternion.identity;
+            SwayStep(camera, dt, CoreDriven && eased > 0f, coverH / Mathf.Max(lcdSize.y, 1e-4f));
+            posV = new Vector3(0f, 0f, ViewDistance + back) + swayPos * swayGate;
+            rotV = turn * Quaternion.Euler(swayEuler * swayGate);
             motionInit = false;
-            frameNdc = new Vector4(ndcX, ndcY - slide, frame.width / pw, coverH / ph);
+            frameNdc = new Vector4(ndcX + sx, ndcY - slide + sy, frame.width / pw, coverH / ph);
             SqueezeShell(ShellSqueezeFor(proj, pw, frame.center.x));
         }
         else
         {
-            proj.m02 = -ndcX;
-            proj.m12 = -ndcY;   // lens shift: the screen's centre to its place (NDC, +1 at the top)
+            proj.m02 = -(ndcX + sx);
+            proj.m12 = -(ndcY + sy);   // lens shift: the screen's centre to its place (NDC, +1 at the top), and the aside's
             SqueezeShell(1f);
 
             // Motion (screen-height fractions turned to metres at the phone: the view's height there is 2 * d * t).
@@ -641,16 +936,21 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             var bobY = (Mathf.Cos(bobPhase) * .0025f * bobAmount + Mathf.Sin(breathPhase) * .001f) * metresPerView * motion;
             var bobX = Mathf.Sin(bobPhase * .5f) * .002f * bobAmount * metresPerView * motion;
 
-            // The raise: up from below the frame, face tilted up while low, settling to the held lean.
-            posV = new Vector3(bobX, bobY - .18f * u, ViewDistance - .03f * u);
+            // The raise: up from below the frame, face tilted up while low, settling to the held lean. The aside's turn
+            // stands in the view's axes, on the held lean.
+            posV = new Vector3(bobX, bobY - .18f * u, ViewDistance - .03f * u + back);
             rotV = Quaternion.Euler(lagPitch, lagYaw, 0f);
             posV = rotV * posV;
-            rotV = rotV * Quaternion.Euler(FaceTilt + 38f * u, 0f, FaceRoll + 4f * u);
+            rotV = rotV * turn * Quaternion.Euler(FaceTilt + 38f * u, 0f, FaceRoll + 4f * u);
         }
 
         if (Supported)
         {
-            transform.SetPositionAndRotation(eye + viewRot * posV, viewRot * rotV);
+            // the root at the screen's centre in the view's frame, the phone's own turn on the rig (the world pose the root
+            // alone carried before A78); the shear hosts stay identity
+            transform.SetPositionAndRotation(eye + viewRot * posV, viewRot);
+            Shear(0f, 0f);
+            rig.localRotation = rotV;
             viewMatrix = Matrix4x4.Scale(new Vector3(1f, 1f, -1f)) * Matrix4x4.TRS(eye, viewRot, Vector3.one).inverse;
             projMatrix = proj;
         }
@@ -661,11 +961,26 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             var camT2 = Mathf.Tan(camera.fieldOfView * .5f * Mathf.Deg2Rad);
             var dist = lcdSize.y / (2f * camT2 * h);
             var slide = square ? u * (ndcY + bodyTop / Mathf.Max(lcdSize.y, 1e-4f) * 2f * h + 1f) : 0f;
-            var dir = new Vector3((ndcX) * camT2 * aspect, (ndcY - slide) * camT2, 1f);
-            var at = dir * dist;
-            var face = square ? Quaternion.identity : Quaternion.FromToRotation(Vector3.forward, dir.normalized) * Quaternion.Euler(FaceTilt + 38f * u, 0f, FaceRoll);
+            var dir = new Vector3((ndcX + sx) * camT2 * aspect, (ndcY - slide + sy) * camT2, 1f);
+            // the aside's retreat along the ray (the aside never runs on WebGL, a desktop: kept for the same pose)
+            var at = dir * (dist * (ViewDistance + back) / ViewDistance);
+            // Square, the face stays parallel to the image plane and the rig is sheared by the lens shift it stands at
+            // (kx, ky = dir.x, dir.y at dir.z 1): the camera's own projection then draws the phone as natively, its
+            // side and top walls on the eye's rays (A78's 1b place, from 125 %, showed 12-19 px of inner wall; A78 spec
+            // section 5), the panel's plane unmoved, and the aside's turn below the shear (A78 code study a.5). Not
+            // square (no core), the face turns to the eye as before, the turn on the held lean.
+            var face = square ? Quaternion.identity : Quaternion.FromToRotation(Vector3.forward, dir.normalized);
+            var own = square ? turn : turn * Quaternion.Euler(FaceTilt + 38f * u, 0f, FaceRoll);
             var drop = square ? Vector3.zero : new Vector3(0f, -.18f * u * dist / ViewDistance, 0f);
-            transform.SetPositionAndRotation(eye + camRot * (at + drop), camRot * face);
+            // The near plane (A78 code study d.3): at 175-200 % the front stood 0.048-0.055 m from the eye, inside the
+            // camera's 0.06 m, and was cut. The whole phone scales about the eye until its nearest point (as posed) is
+            // 1.1 x the near plane away: the same picture (similar triangles), 1.19 at 175 %, 1.37 at 200 %, 1 to 125 %.
+            var s = Mathf.Max(1f, 1.1f * camera.nearClipPlane / Mathf.Max(dist + NearestDepth(face * own), 1e-4f));
+            transform.SetPositionAndRotation(eye + camRot * ((at + drop) * s), camRot * face);
+            transform.localScale = new Vector3(s, s, s);
+            if (square) Shear(dir.x, dir.y);
+            else Shear(0f, 0f);
+            rig.localRotation = own;
             viewMatrix = camera.worldToCameraMatrix;
             projMatrix = camera.projectionMatrix;
         }
@@ -673,6 +988,271 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     }
 
     static float Wrap(float a) => a > 180f ? a - 360f : a;
+
+    /// <summary>The hand's turn and dip at aside progress <paramref name="a"/> (20_design D15; A78 spec 1.2 and section
+    /// 3): none up to AsideStill, so a drag starts as a pure slide; then by r = (a - AsideStill) / (1 - AsideStill)
+    /// Unity's Euler about the screen's centre (x: the top tips back; y: the face turns toward the player's body, the
+    /// phone's outer right wall showing; z negative: the top tips clockwise) and the dip as a share of the glass's
+    /// height. The REC (Swing): 16, 34 and -5 degrees x r^1.6, r^1.6, r^1.3, the dip 0.12 x r^2; seen where the body
+    /// leaves the frame, 29-30 degrees toward the body, 16 back, 11 clockwise. The roll leads (the forearm's swing), the
+    /// face's turn grows as the elbow opens, the dip comes late. The face turns toward the body because a right hand
+    /// letting go turns it that way, and with the turn the other way the battery's back corner (35 mm behind the glass)
+    /// swings left and an 18 pt sliver stays on screen at a = 1. Hip (option C): 22, 40 and -12 degrees x r^1.6, r^1.6,
+    /// r^1.2, the dip 0.45 x r^1.6. Slide (option B) and Reduce Motion (the OS switch or CAMERA MOTION 0 %; A78 spec
+    /// section 2): the slide alone, no turn and no dip (the finger still drives it).
+    /// <paramref name="back"/> (the A78 revision, Red 12-04 23:43 "整个手机再缩回去"): the retreat away from the eye, metres
+    /// along the view's axis, so the phone shrinks in perspective as the hand takes it: A 0.10 x r^1.3 (x 0.97 of its size
+    /// at a 0.35, x 0.86 at 0.6, x 0.77 where it leaves, about a 0.92), C 0.12 x r^1.3; with the roll it leads the turn, as
+    /// the arm draws in before the wrist relaxes. None for B and under Reduce Motion.</summary>
+    void AsideTurn(float a, out Quaternion turn, out float drop, out float back)
+    {
+        turn = Quaternion.identity;
+        drop = 0f;
+        back = 0f;
+        turnShare = 0f;
+        if (a <= AsideStill || AsideOption == AsideStyle.Slide || FrontRoomsHandheld.ReduceMotion) return;
+        var r = Mathf.Clamp01((a - AsideStill) / (1f - AsideStill));
+        turnShare = r;
+        var lead = Mathf.Pow(r, 1.3f);
+        if (AsideOption == AsideStyle.Hip)
+        {
+            var e = Mathf.Pow(r, 1.6f);
+            turn = Quaternion.Euler(22f * e, 40f * e, -12f * Mathf.Pow(r, 1.2f));
+            drop = .45f * e;
+            back = .12f * lead;
+            return;
+        }
+        var k = Mathf.Pow(r, 1.6f);
+        turn = Quaternion.Euler(16f * k, 34f * k, -5f * lead);
+        drop = .12f * r * r;
+        back = .10f * lead;
+    }
+
+    static float Tanh(float x)
+    {
+        if (x > 9f) return 1f;
+        if (x < -9f) return -1f;
+        var e = Mathf.Exp(2f * x);
+        return (e - 1f) / (e + 1f);
+    }
+
+    /// <summary>
+    /// The held sway (the A78 revision, 12-05; Red 12-04 23:43: the phone sways and tilts with the player's movement, and
+    /// its tilt follows the momentum of a turn): at rest on the raise (<paramref name="atRest"/>: the core's Lift at 1, not
+    /// aside), natively, without Reduce Motion, scaled by CAMERA MOTION. Integrated once a frame (dt 0 for a second pose
+    /// in the same frame), on the hand's clock when a tool sets one.
+    /// - The turn: the hand's yaw and pitch follow the view's on a spring (16 rad/s, damping 0.8: no visible overshoot,
+    ///   settled in about 0.3 s), the lag passed through tanh at 15 degrees, so a fast turn saturates and a mouse flick
+    ///   never throws the phone off: it trails the turn by up to 2.6 % of the glass's height across (about 9 pt on an
+    ///   iPhone 16 Pro) and 1.8 % up or down, its face turned 1.5 degrees against the turn, its top lagging 2 degrees
+    ///   behind it (a turn to the right rolls it anticlockwise) and tipping 1.2 degrees against a pitch.
+    /// - The walk: an envelope of the eye's ground speed against the slow gait's 1.44 m/s (up in 0.15 s, down in 0.06 s,
+    ///   so a stop stills it at once), its phase from the distance walked (a step each 0.62 m, longer toward a run's 1.1 m), and
+    ///   by the direction of travel against the facing (Red 12-05 02:19, 系统设计's chat: "如果是直着向前跑就应该上下摆幅大雨左右
+    ///   摆幅，如果是转弯但是没有走路则只有左右摆幅"): straight ahead or back a bob of 1.6 % of the glass each step, lowest at the
+    ///   footfall with half a hop's sharp bottom, against a 0.6 % sway and a 0.5 degree rock each stride; a sidestep 0.64 % up
+    ///   and down against 1.4 % and 1 degree; between, blended by the share; a turn on the spot no bob at all, only the turn's
+    ///   sideways lag. Past the slow gait (RUN's first steps as the phone swings away) the bob grows to x 1.5. Not only at rest:
+    ///   while the phone is drawn (the set-aside and a raise too), always behind the gate below.
+    /// - Registration: the raw sway within RegisteredPx at the glass (its corners included) and RegisteredDeg, two frames
+    ///   running, snaps to exactly the still pose (the springs onto the view), so the layer reads pixel-exact standing.
+    /// - The gate: the sway shows only once the panel's own dots have taken over (RegisteredWeight 0 and the view's raised
+    ///   screen taken), opening over 0.1 s; it shuts at registration. A core that hands no raised screen while the body
+    ///   is off registration (one before the A78 build) never sees the phone sway.
+    /// </summary>
+    void SwayStep(Camera camera, float dt, bool atRest, float pxPerMetre)
+    {
+        var camT = camera.transform;
+        var e = camT.rotation.eulerAngles;
+        var amount = !atRest || !HeldSway || !Supported || FrontRoomsHandheld.ReduceMotion ? 0f
+            : Mathf.Clamp01(FrontRoomsSettings.CameraMotionPercent / 100f);
+        var step = dt <= 0f ? 0f : ClockStepOverride >= 0f ? ClockStepOverride : dt;
+        var yawC = e.y;
+        var pitchC = Wrap(e.x);
+        if (!swayInit || amount <= 0f)
+        {
+            SwayReset(yawC, pitchC, camT.position, amount > 0f);
+            return;
+        }
+        if (step > 0f)
+        {
+            // a cut or a teleport (a lag past 120 degrees, a step past 1 m) starts the sway over instead of flinging it; a mouse
+            // flick at 600 degrees a second lags about 60 (2 x 0.8 x 600 / 16), already saturated by the tanh, so it never snaps
+            if (Mathf.Abs(Mathf.DeltaAngle(yawP, yawC)) > 120f || Mathf.Abs(Mathf.DeltaAngle(pitchP, pitchC)) > 120f)
+            {
+                SwayReset(yawC, pitchC, camT.position, true);
+                return;
+            }
+            const float W = 16f, Z = .8f;
+            var n = Mathf.Clamp(Mathf.CeilToInt(step * 120f), 1, 12);
+            var hstep = step / n;
+            var dYaw = Mathf.DeltaAngle(viewYaw, yawC);
+            var dPitch = Mathf.DeltaAngle(viewPitch, pitchC);
+            // a snap of the view (over 45 degrees in one frame: a cut, a respawn, a scripted look) is not a turn the hand follows
+            if (Mathf.Abs(dYaw) > 45f || Mathf.Abs(dPitch) > 45f)
+            {
+                SwayReset(yawC, pitchC, camT.position, true);
+                return;
+            }
+            for (var i = 1; i <= n; i++)
+            {
+                var yc = viewYaw + dYaw * i / n;
+                var pc = viewPitch + dPitch * i / n;
+                yawV += (W * W * Mathf.DeltaAngle(yawP, yc) - 2f * Z * W * yawV) * hstep;
+                yawP += yawV * hstep;
+                pitchV += (W * W * Mathf.DeltaAngle(pitchP, pc) - 2f * Z * W * pitchV) * hstep;
+                pitchP += pitchV * hstep;
+            }
+            var eye = camT.position;
+            var walked = eye - swayEye;
+            walked.y = 0f;
+            swayEye = eye;
+            var dist = walked.magnitude;
+            if (dist > 1f) dist = 0f;
+            var speed = dist / step;
+            var target = Mathf.Clamp01(speed / SwayWalkSpeed);
+            walkEnv = Mathf.Lerp(walkEnv, target, 1f - Mathf.Exp(-step / (target > walkEnv ? .15f : .06f)));
+            // the direction of travel against the facing (Red 12-05 02:19): ahead or back is the forward share, a sidestep the side share
+            var ahead = camT.forward;
+            ahead.y = 0f;
+            if (ahead.sqrMagnitude < 1e-6f) { ahead = camT.up; ahead.y = 0f; }
+            var fwdNow = gaitFwd;
+            if (dist > 1e-5f && ahead.sqrMagnitude > 1e-6f) fwdNow = Mathf.Abs(Vector3.Dot(walked / dist, ahead.normalized));
+            gaitFwd = Mathf.Lerp(gaitFwd, fwdNow, 1f - Mathf.Exp(-step / .15f));
+            // past the slow gait (RUN's first steps, as the phone swings away): longer strides and a bigger bounce
+            runShare = Mathf.Lerp(runShare, Mathf.Clamp01((speed - SwayWalkSpeed) / (3.2f - SwayWalkSpeed)), 1f - Mathf.Exp(-step / .1f));
+            swayPhase = Mathf.Repeat(swayPhase + dist / Mathf.Lerp(.62f, 1.1f, runShare) * Mathf.PI * 2f, Mathf.PI * 4f);
+        }
+        viewYaw = yawC;
+        viewPitch = pitchC;
+        var ty = Tanh(Mathf.DeltaAngle(yawP, yawC) / 15f);
+        var tp = Tanh(Mathf.DeltaAngle(pitchP, pitchC) / 15f);
+        // the gait (Red 12-05 02:19: walking straight ahead the phone bobs up and down more than it sways; turning without walking it
+        // only sways side to side, which the turn's lag gives): the bob lowest at each footfall, half a hop's sharp bottom and half a
+        // walk's round one; the sway and the rock each stride, the sidestep's larger
+        var side = Mathf.Sin(swayPhase * .5f) * walkEnv;
+        var bob = Mathf.Lerp(-Mathf.Cos(swayPhase), 2f * Mathf.Abs(Mathf.Sin(swayPhase * .5f)) - 1f, .5f) * walkEnv;
+        var sideShare = Mathf.Sqrt(Mathf.Max(0f, 1f - gaitFwd * gaitFwd));
+        var bobAmp = .016f * (.4f + .6f * gaitFwd) * (1f + .5f * runShare);
+        var sideAmp = .006f * gaitFwd + .014f * sideShare;
+        var rockAmp = .5f * gaitFwd + 1f * sideShare;
+        var g = lcdSize.y;
+        swayPos = new Vector3(g * (-.026f * ty + sideAmp * side), g * (.018f * tp + bobAmp * bob), 0f) * amount;
+        swayEuler = new Vector3(-1.2f * tp, -1.5f * ty, 2f * ty - rockAmp * side) * amount;
+        // registration: the centre's shift plus the turn at the glass's corner, in px; and the largest angle
+        var halfDiag = .5f * Mathf.Sqrt(lcdSize.x * lcdSize.x + lcdSize.y * lcdSize.y);
+        var angle = Mathf.Max(Mathf.Abs(swayEuler.x), Mathf.Max(Mathf.Abs(swayEuler.y), Mathf.Abs(swayEuler.z)));
+        var px = (Mathf.Max(Mathf.Abs(swayPos.x), Mathf.Abs(swayPos.y)) + angle * Mathf.Deg2Rad * halfDiag) * pxPerMetre;
+        var within = px < RegisteredPx && angle < RegisteredDeg;
+        if (within && swayRegistered)
+        {
+            // standing still: exactly the still pose, the springs kept on the view (a drift under about 5 degrees a second
+            // stays registered; a turn or a step leaves it within a frame)
+            SwayReset(yawC, pitchC, camT.position, true);
+            return;
+        }
+        if (step > 0f) registeredFrames = within ? registeredFrames + 1 : 0;
+        if (within && registeredFrames >= 2)
+        {
+            SwayReset(yawC, pitchC, camT.position, true);
+            return;
+        }
+        swayRegistered = false;
+        if (step > 0f) swayGate = handover <= 0f && maskOk ? Mathf.MoveTowards(swayGate, 1f, step / .1f) : 0f;
+    }
+
+    // The sway onto the still pose: the springs on the view, nothing walked, the gate shut, registered.
+    void SwayReset(float yawC, float pitchC, Vector3 eye, bool init)
+    {
+        swayInit = init;
+        yawP = viewYaw = yawC;
+        pitchP = viewPitch = pitchC;
+        yawV = pitchV = 0f;
+        walkEnv = 0f;
+        swayEye = eye;
+        swayPos = Vector3.zero;
+        swayEuler = Vector3.zero;
+        swayGate = 0f;
+        swayRegistered = true;
+        registeredFrames = 0;
+    }
+
+    /// <summary>
+    /// AsideTravelPx in the drawing camera's pixels: how far the screen moves from up to aside (A78 spec 1.3,
+    /// section 7.1). A tool's value; else the core's (Screen px, as ScreenRect); else the agreed rule on the view's own
+    /// right edge, not the safe area's: right edge - BodyRect.xMin + AsideMargin x BodyRect.width, BodyRect being a tool's,
+    /// the core's, or this body's own reach at its place (<paramref name="pxPerMetre"/> across, at the screen's plane).
+    /// </summary>
+    float AsideTravel(int pw, Rect frame, float pxPerMetre)
+    {
+        if (AsideTravelPxOverride > 0f) return AsideTravelPxOverride;
+        var toCamera = Screen.width > 0 ? pw / (float)Screen.width : 1f;
+        if (CoreDriven)
+        {
+            var core = CoreLink.AsideTravelPx;
+            if (core > 0f) return core * toCamera;
+        }
+        float left, width;
+        var br = BodyRectOverride.width > 4f ? BodyRectOverride : default(Rect);
+        if (br.width <= 4f && CoreDriven)
+        {
+            var c = CoreLink.BodyRect;
+            br = new Rect(c.x * toCamera, c.y, c.width * toCamera, c.height);
+        }
+        if (br.width > 4f)
+        {
+            left = br.xMin;
+            width = br.width;
+        }
+        else
+        {
+            left = frame.center.x - DrawnReach(bodyLeft) * pxPerMetre;
+            width = (DrawnReach(bodyLeft) + DrawnReach(bodyRight)) * pxPerMetre;
+        }
+        return Mathf.Max(0f, pw - left + AsideMargin * width);
+    }
+
+    /// <summary>The nearest point of the body toward the eye (metres along the rig's z, negative in front of the panel)
+    /// with the rig turned by <paramref name="turn"/>: the eight corners of its box.</summary>
+    float NearestDepth(Quaternion turn)
+    {
+        var z = float.PositiveInfinity;
+        for (var i = 0; i < 8; i++)
+        {
+            var c = new Vector3((i & 1) == 0 ? -bodyLeft : bodyRight, (i & 2) == 0 ? bodyBottom : bodyTop,
+                (i & 4) == 0 ? -bodyFront : bodyBack);
+            z = Mathf.Min(z, (turn * c).z);
+        }
+        return z;
+    }
+
+    /// <summary>
+    /// WebGL's shear (A78 code study d.2): x += kx z, y += ky z in the rig's frame, made of the two shear hosts as
+    /// S = U diag(s1, 1, s2) V^T: k = |(kx, ky)|, phi = atan2(ky, kx), theta = atan2(2, k) / 2, s1,2 = (sqrt(k^2 + 4) +- k)
+    /// / 2, U = Rz(phi) Ry(-theta), V = Rz(phi) Ry(theta - 90 degrees) (Unity's rotations; checked offline against the
+    /// shear to 2e-15 over 20,000 random (kx, ky)). Unity draws a non-uniform scale under a rotated child as this skew, its
+    /// normals through the inverse matrix, so the face keeps its own normal. Identity for no shear (natively).
+    /// </summary>
+    void Shear(float kx, float ky)
+    {
+        var k = Mathf.Sqrt(kx * kx + ky * ky);
+        if (k < 1e-6f)
+        {
+            if (!sheared) return;
+            sheared = false;
+            shearA.localRotation = Quaternion.identity;
+            shearA.localScale = Vector3.one;
+            shearB.localRotation = Quaternion.identity;
+            return;
+        }
+        sheared = true;
+        var spin = Quaternion.Euler(0f, 0f, Mathf.Atan2(ky, kx) * Mathf.Rad2Deg);
+        var theta = .5f * Mathf.Atan2(2f, k) * Mathf.Rad2Deg;
+        var root = Mathf.Sqrt(k * k + 4f);
+        shearA.localRotation = spin * Quaternion.Euler(0f, -theta, 0f);
+        shearA.localScale = new Vector3((root + k) * .5f, 1f, (root - k) * .5f);
+        shearB.localRotation = Quaternion.Inverse(spin * Quaternion.Euler(0f, theta - 90f, 0f));
+    }
 
     /// <summary>The side bands' scale that keeps the drawn shell within the view's BodyRect (1 = none needed): each side's
     /// reach from the screen's centre (<paramref name="centreX"/>, camera px) against that side of the rect, and the
@@ -717,7 +1297,8 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         k = k >= .995f ? 1f : k;
         if (Mathf.Abs(k - shellSqueeze) < .01f && (k < 1f) == (shellSqueeze < 1f)) return;
         shellSqueeze = k;
-        var rig = transform.worldToLocalMatrix;
+        // the rig's frame (the turn host's, A78: the parts sit in it as they sat in the root's before)
+        var worldToRig = rig.worldToLocalMatrix;
         for (var i = 0; i < shellParts.Count; i++)
         {
             var part = shellParts[i];
@@ -727,7 +1308,7 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
                 part.filter.sharedMesh = part.original;
                 continue;
             }
-            var toRig = rig * part.filter.transform.localToWorldMatrix;
+            var toRig = worldToRig * part.filter.transform.localToWorldMatrix;
             var fromRig = toRig.inverse;
             var verts = part.original.vertices;
             var normals = part.original.normals;
@@ -775,6 +1356,47 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// The held panel's content this frame (A78; 20_design D15; A78 spec 1.7 and 7.2), picked at beginCameraRendering,
+    /// after every LateUpdate: while the phone moves on the aside axis and the view hands its raised screen (its layer
+    /// hidden while the glass is turned) the panel draws the whole screen itself, a copy of that mask and the view's strip
+    /// in the layer's own shading (FrontRooms/PhoneLCD mode 3), its look, backlight and dead state this body's as the
+    /// layer's are; otherwise the field under the layer (mode 0, or 1 with the off-dot tint while the view does not draw
+    /// through PhoneDots). The view's hide is "aside axis and Lift below 1" (their GESTURE_SPEC 5.4), the same Lift in the
+    /// same frame as this body's aside, so no frame shows both dot layers (look B: double light, a flash) or neither. Both are
+    /// required: a raised screen handed only during the hide (the A78 spec's 7.2) leaves the view's condition the one that
+    /// counts; one that is always there, as the docked screen is (their BUILD_BRIEF calls it "the current R8 mask"), would
+    /// otherwise draw 3D dots under the layer at rest. A raised screen that cannot be copied (no R8 mask: the view's
+    /// fallback) leaves the field.
+    /// </summary>
+    void PickScreen()
+    {
+        if (Lcd == null || !CoreDriven) return;
+        // The A78 revision: the panel's own dots also while the held phone sways and through the hand-over (the layer at
+        // RegisteredWeight, the panel's dots at 1 - it; while the glass turns aside at full, the layer hidden). Where the
+        // view stops handing its raised screen the moment the body is registered again, the hand-over's last frames show
+        // the panel's copy from a frame or two before (a picture under 50 ms old).
+        var own = aside || !swayRegistered || handover < 1f;
+        var mask = !own ? null : RaisedMaskOverride != null ? RaisedMaskOverride : CoreLink.RaisedScreen;
+        var strip = RaisedStripOverride != null ? RaisedStripOverride : CoreLink.StripTexture;
+        var weight = aside ? 1f : 1f - handover;
+        if (mask != null && raisedCopy.Take(mask))
+        {
+            maskOk = true;
+            maskFrame = Time.frameCount;
+            // the gap's steps (the layer's, right at registration) give way to the smooth rule within the turn's first third
+            Lcd.ShowRaised(raisedCopy.Texture, strip, 3f * turnShare, weight);
+            return;
+        }
+        maskOk = false;
+        if (own && !aside && handover < 1f && raisedCopy.Texture != null && Time.frameCount - maskFrame <= HandoverFrames + 1)
+        {
+            Lcd.ShowRaised(raisedCopy.Texture, strip, 3f * turnShare, weight);
+            return;
+        }
+        Lcd.ShowField(fieldTint);
+    }
+
     static void OnBeginCamera(ScriptableRenderContext context, Camera camera)
     {
         var body = Current;
@@ -798,6 +1420,7 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
                 body.poseKey = key;
                 body.Pose(camera, dt);
             }
+            body.PickScreen();
         }
 #if !(UNITY_WEBGL && !UNITY_EDITOR)
         var data = camera.GetUniversalAdditionalCameraData();
@@ -874,20 +1497,58 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     /// RaiseStarted and LowWarning events; FrontRoomsPhoneSettings.EffectsOff and WarningSteady (before 12-03:
     /// ReduceEffects and SteadyWarning); FrontRoomsPhoneView.DrawBezel (false while this body frames the screen),
     /// DockedScreen (the docked phone's picture) and, once the view has them, LooksAB (its layer draws looks A and B
-    /// through FrontRooms/PhoneDots) and StripTexture (the strip's lit and ghost, for the docked screen). Read by
-    /// reflection so either line lands first; a missing name leaves its default and logs once (the optional ones
-    /// silently).
+    /// through FrontRooms/PhoneDots) and StripTexture (the strip's lit and ghost, for the docked screen and the raised
+    /// one). Once the core has them, A78's (see <see cref="AsideNames"/>): the lift's axis, the aside's travel, the view's
+    /// raised screen, and the ready flag this body writes. Read by reflection so either line lands first; a missing name
+    /// leaves its default and logs once (the optional ones silently). A static property's getter is bound once as a typed
+    /// delegate, so a read allocates nothing (before A78 every value read was boxed); fields, and the axis's enum where
+    /// the core has no bool mirror, still go through reflection.
     /// </summary>
     static class CoreLink
     {
         const BindingFlags Flags = BindingFlags.Public | BindingFlags.Static;
         static bool looked, present, bound, warned;
-        static MemberInfo screenRect, bodyRect, lift, dead, segments, docked, charge, dockPoint, dockNormal, roomDark, screenDark;
-        static MemberInfo steady, reduce, effectsOff, warningSteady, motionOff, drawBezel, dockedScreen, looksAB, stripTexture;
-        static int warnings, raises;
+        static Link<Rect> screenRect, bodyRect;
+        static Link<float> lift, charge, asideTravel;
+        static Link<bool> dead, docked, roomDark, screenDark, steady, reduce, effectsOff, warningSteady, motionOff, looksAB, liftAside;
+        static Link<int> segments;
+        static Link<Vector3> dockPoint, dockNormal;
+        static Link<Texture> stripTexture, raisedScreen;
+        static Link<Texture2D> dockedScreen;
+        static MemberInfo drawBezel, liftAxis, asideReady;
+        static Link<bool> raised;
+        static long asideValue = 1;
+        static int warnings, raises, lowers;
 
         public static bool Present { get { Look(); return present; } }
         public static bool Bound => bound;
+
+        /// <summary>
+        /// A78's names on the interaction line's side, kept here alone so a rename is one edit: their final ones
+        /// (GESTURE_SPEC.md 5.5, 12-04 23:06, and its BUILD_BRIEF, in ~/FrontRoomsInteractionWork/phone/runs/a78/final)
+        /// first, then the A78 spec's own proposals (its section 7); the first that exists binds. A missing one means
+        /// today's behaviour: no axis, vertical; no travel, the agreed rule (AsideTravel); no raised screen, the field; no
+        /// ready flag, nothing written.
+        /// </summary>
+        static class AsideNames
+        {
+            /// <summary>FrontRoomsPhone, bool: the axis is Aside, a mirror that reads without boxing (the A78 spec's ask;
+            /// not in their final interface, so the enum below is read, once a move).</summary>
+            public static readonly string[] Aside = { "LiftAside" };
+            /// <summary>FrontRoomsPhone, an enum with a member <see cref="AxisAside"/> (theirs: LiftAxisKind): the axis of
+            /// the current or last lower or raise, set when a move starts and kept until Lift is 0 or 1.</summary>
+            public static readonly string[] Axis = { "LiftAxis" };
+            public const string AxisAside = "Aside";
+            /// <summary>FrontRoomsPhone, float, Screen px (as ScreenRect): the screen's travel from up to aside (theirs: the
+            /// view's right edge - BodyRect.xMin + 8 % of BodyRect.width, with their catch-up on the return).</summary>
+            public static readonly string[] TravelPx = { "AsideTravelPx" };
+            /// <summary>FrontRoomsPhoneView (else FrontRoomsPhone), Texture: the held screen's R8 mask, the texture the
+            /// layer samples, for the turning panel while the layer is hidden (aside axis, Lift below 1).</summary>
+            public static readonly string[] RaisedScreen = { "RaisedScreen" };
+            /// <summary>FrontRoomsPhone (theirs: a public static field) or FrontRoomsPhoneView, bool, written by this body:
+            /// it maps the aside axis and shows the raised screen (until then the core keeps the vertical axis).</summary>
+            public static readonly string[] Ready = { "AsidePathReady", "AsideBodyReady" };
+        }
 
         static void Look()
         {
@@ -897,36 +1558,123 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             var phone = asm.GetType("FrontRoomsPhone");
             present = phone != null;
             if (!present) return;
-            screenRect = Member(phone, "ScreenRect");
-            bodyRect = Member(phone, "BodyRect");
-            roomDark = Member(phone, "RoomDark");
-            screenDark = Optional(phone, "ScreenDark");
-            lift = Member(phone, "Lift");
-            dead = Member(phone, "Dead");
-            segments = Member(phone, "Segments");
-            docked = Member(phone, "Docked");
-            charge = Member(phone, "Charge01");
-            dockPoint = Member(phone, "DockPoint");
-            dockNormal = Member(phone, "DockNormal");
+            screenRect = new Link<Rect>(Member(phone, "ScreenRect"));
+            bodyRect = new Link<Rect>(Member(phone, "BodyRect"));
+            roomDark = new Link<bool>(Member(phone, "RoomDark"));
+            screenDark = new Link<bool>(Optional(phone, "ScreenDark"));
+            lift = new Link<float>(Member(phone, "Lift"));
+            dead = new Link<bool>(Member(phone, "Dead"));
+            segments = new Link<int>(Member(phone, "Segments"));
+            docked = new Link<bool>(Member(phone, "Docked"));
+            charge = new Link<float>(Member(phone, "Charge01"));
+            dockPoint = new Link<Vector3>(Member(phone, "DockPoint"));
+            dockNormal = new Link<Vector3>(Member(phone, "DockNormal"));
             var settings = asm.GetType("FrontRoomsPhoneSettings");
             if (settings != null)
             {
-                effectsOff = Optional(settings, "EffectsOff");
-                warningSteady = Optional(settings, "WarningSteady");
-                motionOff = Optional(settings, "MotionOff");
-                if (effectsOff == null) reduce = Member(settings, "ReduceEffects");
-                if (warningSteady == null) steady = Member(settings, "SteadyWarning");
+                effectsOff = new Link<bool>(Optional(settings, "EffectsOff"));
+                warningSteady = new Link<bool>(Optional(settings, "WarningSteady"));
+                motionOff = new Link<bool>(Optional(settings, "MotionOff"));
+                if (effectsOff.Info == null) reduce = new Link<bool>(Member(settings, "ReduceEffects"));
+                if (warningSteady.Info == null) steady = new Link<bool>(Member(settings, "SteadyWarning"));
             }
             var view = asm.GetType("FrontRoomsPhoneView");
             if (view != null)
             {
                 drawBezel = Member(view, "DrawBezel");
-                dockedScreen = Member(view, "DockedScreen");
-                looksAB = Optional(view, "LooksAB");
-                stripTexture = Optional(view, "StripTexture");
+                dockedScreen = new Link<Texture2D>(Member(view, "DockedScreen"));
+                looksAB = new Link<bool>(Optional(view, "LooksAB"));
+                stripTexture = new Link<Texture>(Optional(view, "StripTexture"));
             }
+            // A78 (all optional: the core without them is today's)
+            liftAside = new Link<bool>(First(phone, null, AsideNames.Aside));
+            asideTravel = new Link<float>(First(phone, null, AsideNames.TravelPx));
+            raisedScreen = new Link<Texture>(First(view, phone, AsideNames.RaisedScreen));
+            var axis = First(phone, null, AsideNames.Axis);
+            var axisType = TypeOf(axis);
+            if (axisType != null && axisType.IsEnum)
+            {
+                try
+                {
+                    asideValue = Convert.ToInt64(Enum.Parse(axisType, AsideNames.AxisAside));
+                    liftAxis = axis;
+                }
+                catch (Exception) { liftAxis = null; }
+            }
+            var ready = First(view, phone, AsideNames.Ready);
+            if (TypeOf(ready) == typeof(bool)) asideReady = ready;
             Hook(phone, "LowWarning", nameof(OnLowWarning));
             Hook(phone, "RaiseStarted", nameof(OnRaiseStarted));
+            // the A78 revision (optional: a core without them is today's): Raised (the player wants it up) and A79's
+            // LowerStarted (every lower's press; the interaction line's land_a79)
+            raised = new Link<bool>(Optional(phone, "Raised"));
+            HookOptional(phone, "LowerStarted", nameof(OnLowerStarted));
+        }
+
+        // As Hook, silent when the core has no such event.
+        static void HookOptional(Type phone, string name, string handlerName)
+        {
+            var ev = phone.GetEvent(name, Flags);
+            if (ev == null) return;
+            try
+            {
+                var handler = Delegate.CreateDelegate(ev.EventHandlerType, typeof(CoreLink).GetMethod(handlerName, BindingFlags.NonPublic | BindingFlags.Static));
+                ev.AddEventHandler(null, handler);
+            }
+            catch (Exception) { }
+        }
+
+        // The first of the names that type a (then b) has as a public static property or field; null when none.
+        static MemberInfo First(Type a, Type b, string[] names)
+        {
+            for (var i = 0; i < names.Length; i++)
+            {
+                var m = a != null ? Optional(a, names[i]) : null;
+                if (m == null && b != null) m = Optional(b, names[i]);
+                if (m != null) return m;
+            }
+            return null;
+        }
+
+        static Type TypeOf(MemberInfo m)
+        {
+            var p = m as PropertyInfo;
+            if (p != null) return p.PropertyType;
+            var f = m as FieldInfo;
+            return f != null ? f.FieldType : null;
+        }
+
+        /// <summary>One core member: what was found (or null), and for a static property of the type read (or, for a
+        /// reference type, one it holds) its getter bound once as a typed delegate, so a read boxes nothing; a field or a
+        /// property of another type is read through reflection.</summary>
+        sealed class Link<T>
+        {
+            public readonly MemberInfo Info;
+            readonly Func<T> get;
+
+            public Link(MemberInfo info)
+            {
+                Info = info;
+                var p = info as PropertyInfo;
+                if (p == null) return;
+                var t = p.PropertyType;
+                if (t != typeof(T) && (typeof(T).IsValueType || !typeof(T).IsAssignableFrom(t))) return;
+                var getter = p.GetGetMethod();
+                if (getter == null) return;
+                try { get = (Func<T>)Delegate.CreateDelegate(typeof(Func<T>), getter); }
+                catch (Exception) { get = null; }
+            }
+
+            public T Read(T fallback)
+            {
+                if (get != null)
+                {
+                    try { return get(); }
+                    catch (Exception) { return fallback; }
+                }
+                var v = Get(Info);
+                return v is T typed ? typed : fallback;
+            }
         }
 
         static void Hook(Type phone, string name, string handlerName)
@@ -955,7 +1703,7 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         public static void Bind()
         {
             Look();
-            bound = present && lift != null && screenRect != null;
+            bound = present && lift != null && lift.Info != null && screenRect != null && screenRect.Info != null;
         }
 
         static MemberInfo Member(Type type, string name)
@@ -984,17 +1732,15 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             catch (Exception) { return null; }
         }
 
-        static T Read<T>(MemberInfo m, T fallback)
-        {
-            var v = Get(m);
-            return v is T typed ? typed : fallback;
-        }
+        static T Read<T>(Link<T> link, T fallback) => link != null ? link.Read(fallback) : fallback;
+
+        static bool Has<T>(Link<T> link) => link != null && link.Info != null;
 
         public static Rect ScreenRect => Read(screenRect, default(Rect));
         public static Rect BodyRect => Read(bodyRect, default(Rect));
         public static bool RoomDark => Read(roomDark, false);
         // PHONE SCREEN resolved by the core (DARK, or AUTO and RoomDark; LIGHT never); the room's darkness until it has it
-        public static bool ScreenDark => screenDark != null ? Read(screenDark, false) : RoomDark;
+        public static bool ScreenDark => Has(screenDark) ? Read(screenDark, false) : RoomDark;
         public static float Lift => Read(lift, 0f);
         public static bool Dead => Read(dead, false);
         public static int Segments => Read(segments, 8);
@@ -1003,30 +1749,70 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         public static Vector3 DockPoint => Read(dockPoint, Vector3.zero);
         public static Vector3 DockNormal => Read(dockNormal, Vector3.forward);
         // REDUCE SCREEN EFFECTS alone (the IA keeps it apart from REDUCE FLASHING; the interaction line, 12-03 23:16)
-        public static bool EffectsOff => effectsOff != null ? Read(effectsOff, false) : Read(reduce, false);
+        public static bool EffectsOff => Has(effectsOff) ? Read(effectsOff, false) : Read(reduce, false);
         // the steady dim: the core's WarningSteady (REDUCE FLASHING; REDUCE SCREEN EFFECTS too as the interaction line's
         // 12-04 02:41 has it), before 12-03 the pushed SteadyWarning; REDUCE FLASHING here as well in either case
-        public static bool WarningSteady => (warningSteady != null ? Read(warningSteady, false) : Read(steady, false)) || FrontRoomsSettings.ReduceFlashing;
+        public static bool WarningSteady => (Has(warningSteady) ? Read(warningSteady, false) : Read(steady, false)) || FrontRoomsSettings.ReduceFlashing;
         // nothing moves for show (the docked charging bar): either switch
-        public static bool MotionOff => motionOff != null ? Read(motionOff, false) : EffectsOff || FrontRoomsSettings.ReduceFlashing;
+        public static bool MotionOff => Has(motionOff) ? Read(motionOff, false) : EffectsOff || FrontRoomsSettings.ReduceFlashing;
         public static bool LooksAB => Read(looksAB, false);
-        public static Texture StripTexture => Read<Texture>(stripTexture, null);
-        public static Texture2D DockedScreen => Read<Texture2D>(dockedScreen, null);
+        public static Texture StripTexture => Read(stripTexture, (Texture)null);
+        public static Texture2D DockedScreen => Read(dockedScreen, (Texture2D)null);
 
-        public static void SetDrawBezel(bool on)
+        // A78 (A78 spec 7.1-7.2)
+        /// <summary>The core's lift runs on the aside axis: its bool mirror when it has one (no boxing); else its enum,
+        /// boxed per read, which is why the body reads this once a move (in the move's first frame).</summary>
+        public static bool LiftAside
         {
-            if (drawBezel == null) return;
+            get
+            {
+                if (Has(liftAside)) return Read(liftAside, false);
+                var v = Get(liftAxis);
+                if (v == null) return false;
+                try { return Convert.ToInt64(v) == asideValue; }
+                catch (Exception) { return false; }
+            }
+        }
+        /// <summary>The core's AsideTravelPx (Screen px), 0 without one.</summary>
+        public static float AsideTravelPx => Read(asideTravel, 0f);
+        /// <summary>The view's raised screen (its R8 mask while its layer is hidden for the turn), or null.</summary>
+        public static Texture RaisedScreen => Read(raisedScreen, (Texture)null);
+
+        public static void SetDrawBezel(bool on) => Write(drawBezel, on);
+
+        /// <summary>The ready flag (AsideNames.Ready): true once this body is made, false in its OnDestroy.</summary>
+        public static void SetAsideReady(bool on) => Write(asideReady, on);
+
+        static void Write(MemberInfo m, bool on)
+        {
+            if (m == null) return;
             try
             {
-                var p = drawBezel as PropertyInfo;
+                var p = m as PropertyInfo;
                 if (p != null) { if (p.CanWrite) p.SetValue(null, on); }
-                else ((FieldInfo)drawBezel).SetValue(null, on);
+                else ((FieldInfo)m).SetValue(null, on);
             }
             catch (Exception) { }
         }
 
         static void OnLowWarning() { warnings++; }
         static void OnRaiseStarted() { raises++; }
+        static void OnLowerStarted() { lowers++; }
+
+        /// <summary>A lower's press from a tool (FrontRoomsPhoneBody.ToolLowerStarted), as the core's LowerStarted.</summary>
+        public static void NoteLower() { lowers++; }
+
+        /// <summary>True once per LowerStarted (or a tool's) since the last call.</summary>
+        public static bool TakeLower()
+        {
+            if (lowers == 0) return false;
+            lowers = 0;
+            return true;
+        }
+
+        /// <summary>The core has Raised (the player wants the phone up).</summary>
+        public static bool HasRaised => Has(raised);
+        public static bool Raised => Read(raised, true);
 
         /// <summary>True once per RaiseStarted the core posted since the last call.</summary>
         public static bool TakeRaise()
