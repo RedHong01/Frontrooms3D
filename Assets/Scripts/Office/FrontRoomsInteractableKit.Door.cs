@@ -163,12 +163,17 @@ public static partial class FrontRoomsInteractableKit
     /// Run, and Stair for a door into a fire stair once the map gives it), then the map line's back-of-house predicate, then the
     /// Standard side: Office, then a pool zone (Pool), else Lobby. Precedence Run / Exit / Stair > Office / Pool > BackOfHouse >
     /// Lobby: the predicate is false wherever the Office or the pool test would answer (FrontRoomsMapWorld.BackOfHouse.cs), and a
-    /// pool door keeps Pool whatever zone it opens into. Under DoorRowsToday, today's rule.</summary>
+    /// pool door keeps Pool whatever zone it opens into. Under DoorRowsToday, today's rule.
+    /// RG7 (reception gate, 2026-11-22): floor 1's two reception doors are Reception by the map's own predicate
+    /// (FrontRoomsMapWorld.IsReceptionDoor), asked here as BackOfHouseDoor is: the map's word through DoorMemberFromMap reaches the
+    /// kit only on a map with Run! rooms (FrontRoomsMapWorld.AttachRunRooms sets the hook), and runRooms is off in
+    /// FrontRoomsLevel0, so without this line the shipped game would dress them as Lobby (L0-K).</summary>
     public static FrontRoomsDoorMember DoorMemberFor(FrontRoomsMapWorld map, FrontRoomsMapWorld.Door door)
     {
         if (map == null || map.Cache == null || door == null) return FrontRoomsDoorMember.Lobby;
         var fromMap = DoorMemberFromMap != null ? DoorMemberFromMap(door) : null;
         if (fromMap.HasValue) return fromMap.Value;
+        if (!DoorRowsToday && map.IsReceptionDoor(door)) return FrontRoomsDoorMember.Reception;
         if (!DoorRowsToday && map.BackOfHouseDoor(door)) return FrontRoomsDoorMember.BackOfHouse;
         var za = map.ZoneOf(door.a);
         var zb = map.ZoneOf(door.b);
@@ -184,8 +189,46 @@ public static partial class FrontRoomsInteractableKit
         return FrontRoomsDoorMember.Lobby;
     }
 
-    /// <summary>The parts row of a member and model (10_design §3.2): data, so a variant is a row.</summary>
+    /// <summary>The parts row of a member and model (10_design §3.2): data, so a variant is a row. RG7: for Reception this is
+    /// the 2.1 m pair (RC-F / RC-K, A's leaf and main's frame); a door's own row, with its opening, is DoorRowFor(map, door) or
+    /// DoorRowFor(rig).</summary>
     public static DoorRow DoorRowFor(FrontRoomsDoorMember member, bool locked) => DoorParts.Row(member, locked);
+
+    /// <summary>RG7 A8: the row of a member and model in a door opening <paramref name="openingTop"/> m tall: the 8'0" pair
+    /// (RC-F8 / RC-K8) for Reception in an 8'0" opening (TallReceptionOpening), else DoorRowFor(member, locked).</summary>
+    public static DoorRow DoorRowFor(FrontRoomsDoorMember member, bool locked, float openingTop) => DoorParts.Row(member, locked, TallOpening(openingTop));
+
+    /// <summary>RG7 A8: the row DressDoor hangs on a door: its member (DoorMemberOverride, the map's word, the theme rule), its model
+    /// (DoorLockedOverride or LockedByRule) and its opening as the map built it (DoorOpeningTop).</summary>
+    public static DoorRow DoorRowFor(FrontRoomsMapWorld map, FrontRoomsMapWorld.Door door)
+    {
+        if (map == null || door == null) return null;
+        var member = DoorMemberOverride != null ? DoorMemberOverride(door) ?? DoorMemberFor(map, door) : DoorMemberFor(map, door);
+        var locked = DoorLockedOverride != null ? DoorLockedOverride(door) ?? map.LockedByRule(door) : map.LockedByRule(door);
+        return DoorRowFor(member, locked, DoorOpeningTop(door));
+    }
+
+    /// <summary>RG7 A8: the row a dressed rig hangs (its member, its model and its door's opening): what the door-break visual reads
+    /// for the intact leaf and the frame (FrontRoomsDoorBreakVisual.LeafKitOf, Init), so a break base follows the 8'0" door too.</summary>
+    public static DoorRow DoorRowFor(FrontRoomsDoorRig rig) =>
+        rig == null ? null : DoorRowFor(rig.Member, rig.LockedModel, DoorOpeningTop(rig.Door));
+
+    /// <summary>RG7 A8: the 8'0" kits (Kit_DoorFrame_SteelTall_DA, lining 2.438 m; Kit_DoorLeaf_ReceptionTall_DA, 0.015-2.435 m)
+    /// fit this opening and no other (FrontRoomsMapWorld.ReceptionDoorHeight with the A8 carve).</summary>
+    public const float ReceptionTallOpening = 2.438f;
+
+    /// <summary>RG7 A8: a door's opening top as the map built it. The map's leaf cube (the collider) is the opening less
+    /// ModuleUnits.DoorLeafGap tall (FrontRoomsMapWorld.BuildEdge; nothing rescales it after), so the kit reads the map's own
+    /// word on every door, with or without the A8 carve and whatever the carve's guard decided: 2.1 m on main, 2.438 m on a
+    /// reception door the A8 carve made 8'0". DoorHeight for a door with no leaf.</summary>
+    public static float DoorOpeningTop(FrontRoomsMapWorld.Door door) =>
+        door != null && door.leaf != null ? door.leaf.transform.localScale.y + ModuleUnits.DoorLeafGap : ModuleUnits.DoorHeight;
+
+    /// <summary>RG7 A8: an opening the 8'0" kits fit (within 5 mm of ReceptionTallOpening).</summary>
+    public static bool TallOpening(float openingTop) => Mathf.Abs(openingTop - ReceptionTallOpening) < .005f;
+
+    /// <summary>RG7 A8: the door's opening is 8'0" (the kit hangs the tall pair on a Reception door there).</summary>
+    public static bool TallReceptionOpening(FrontRoomsMapWorld.Door door) => TallOpening(DoorOpeningTop(door));
 
     /// <summary>
     /// Dress one map door (D1.6). Returns the leaf rig (the map stores it as door.rig), or null when nothing was built.
@@ -198,7 +241,8 @@ public static partial class FrontRoomsInteractableKit
         if (map.IsExitDoor(door)) return null;
         var member = DoorMemberOverride != null ? DoorMemberOverride(door) ?? DoorMemberFor(map, door) : DoorMemberFor(map, door);
         var locked = DoorLockedOverride != null ? DoorLockedOverride(door) ?? map.LockedByRule(door) : map.LockedByRule(door);
-        var row = DoorParts.Row(member, locked);
+        // RG7 A8: a Reception door takes the 8'0" pair only where the map built its opening 8'0" (the carve's guard), else A's 2.1 m pair.
+        var row = DoorRowFor(member, locked, DoorOpeningTop(door));
         var acting = Acting;
         if (!DoorParts.Available(row, acting)) return null;
         // C16 (V7b): an alarm door wears the exit-alarm push bar on both faces (FrontRoomsAlarmDoorLook). door.alarm is false
@@ -393,6 +437,10 @@ public static partial class FrontRoomsInteractableKit
         // and shadow hole round).
         public string faceFrom, faceTo, frameFrom, frameTo, trim, louvre, ring, partFace;
         public bool kick, liteRound;
+        // RG7 (reception doors, 2026-11-22; research/double_doors/20_design.md Part R): a locked row with LEVER trim (rose + lever on
+        // both faces, the mortise latch's line) and the key cylinder (shell + plug) on the reception face only (ReceptionKeySide;
+        // the other face is free egress). Null on every other row.
+        public string keyedShell;
     }
 
     static class DoorParts
@@ -401,6 +449,8 @@ public static partial class FrontRoomsInteractableKit
         static readonly Vector3 EscKeyhole = new Vector3(0f, .032f, .0095f), EscKnobPivot = new Vector3(0f, -.0315f, .002f), RoseSpindle = new Vector3(0f, 0f, .01f);
         static readonly Quaternion FaceS = Quaternion.Euler(0f, 90f, 0f), FaceP = Quaternion.Euler(0f, -90f, 0f), StrikeTurn = Quaternion.Euler(0f, 180f, 0f);
         static readonly Vector3 ShadowCentre = new Vector3(0f, 1.055f, .500f), ShadowSize = new Vector3(.10f, 2.08f, .96f);
+        // The proxy box's Y span (ShadowCentre / ShadowSize; FrontRoomsDoorLite.HoledShadowBox builds the same 0.015-2.095 m box).
+        const float ShadowBottom = .015f, ShadowTop = 2.095f;
         internal const string KeyTagNoSlot = "Prop_KeyTagNo", KeyTagNoFallback = "Prop_Paper", SignSlot = "Prop_SignEngraved";
         // The sign atlas's colourways (W/info_type/stair_signs/SPEC.md two-ply plate rules, atlas v2): cells 0, 1, 3 are
         // pale plates (black letters on a white cap), cell 2 a dark plate (white on black). The kit is modelled dark (cap
@@ -424,6 +474,37 @@ public static partial class FrontRoomsInteractableKit
         };
 
         static DoorRow ChromeLeaf(DoorRow row) { row.leafChrome = true; return row; }
+
+        // RG7: the Reception rows. Free: levers both faces on the mortise latch (the leaf's anchors). Locked: the same levers, the
+        // round mortise cylinder over today's plug (the door key's keyway) on the reception face, the deadbolt; no sign, no plates.
+        static DoorRow ReceptionFree(string code, string frame, string leaf) => new DoorRow
+        {
+            code = code, frame = frame, leaf = leaf, locked = false,
+            rose = "Kit_Lock_Rose", lever = "Kit_Lock_Lever", latch = "Kit_Lock_Latchbolt_Mortise_DA", strike = "Kit_Lock_StrikeMortise_DA",
+        };
+
+        static DoorRow ReceptionLocked(string code, string frame, string leaf) => new DoorRow
+        {
+            code = code, frame = frame, leaf = leaf, locked = true,
+            rose = "Kit_Lock_Rose", lever = "Kit_Lock_Lever", keyedShell = "Kit_Lock_CylinderRound", plug = "Kit_Lock_Plug",
+            deadbolt = "Kit_Lock_Deadbolt", latch = "Kit_Lock_Latchbolt_Mortise_DA", strike = "Kit_Lock_StrikeMortise_DA",
+        };
+
+        /// <summary>RG7: the face (0 S, 1 P) of a reception door that looks into the station (its inside cell), where the key
+        /// cylinder goes; -1 for any other door.</summary>
+        static int ReceptionKeySide(FrontRoomsMapWorld map, FrontRoomsMapWorld.Door door, Transform root)
+        {
+            if (map == null || door == null || root == null || !map.IsReceptionDoor(door)) return -1;
+            for (var which = 0; which < 2; which++)
+            {
+                if (map.ReceptionDoor(which) != door || !map.ReceptionDoorCells(which, out var inside, out _)) continue;
+                return root.InverseTransformPoint(map.CellCenter(inside)).x >= 0f ? 0 : 1;
+            }
+            return -1;
+        }
+
+        // RG7: Kit_Lock_CylinderRound's collar: its back sits on the leaf, its origin (the keyhole) 7 mm out.
+        const float ReceptionCylinderCollar = .007f;
 
         static DoorRow Face(DoorRow row, string from, string to) { row.faceFrom = from; row.faceTo = to; return row; }
         static DoorRow Kick(DoorRow row) { row.kick = true; return row; }
@@ -484,6 +565,21 @@ public static partial class FrontRoomsInteractableKit
             Louvre(Locked("BH-K", "Kit_DoorFrame_Steel_DA", "Kit_DoorLeaf_SteelLouvreLocked_DA", 0), EnamelSlot),
             FrameFinish(Face(Free("ST-F", "Kit_DoorFrame_Steel_DA", "Kit_DoorLeaf_Steel_PaintedMetal_DA", false), PaintSlot, "Stair_DoorSteel_Map"), SteelBrownSlot, "Stair_DoorFrame"),
             FrameFinish(Locked("ST-K", "Kit_DoorFrame_Steel_DA", "Kit_DoorLeaf_Steel_DA", -1), SteelBrownSlot, "Stair_DoorFrame"),
+            // RG7 Reception, the 2.1 m door: option A (the dark-bronze DA leaf, 6 x 34 lite to a 2.010 m glass top) in main's steel DA
+            // frame. With Red's A pick these are the rows; with A8 (REC) they are the fallback for a reception opening the map's guard
+            // keeps at DoorHeight (a side under ReceptionDoorMinCeiling; never on today's planner), so a 2.1 m opening never gets the
+            // 8'0" frame. B swaps the leaf for Kit_DoorLeaf_ReceptionSlot_DA; C uses Locked("RC-K", ..., the almond variant, -1) without plates.
+            ReceptionFree("RC-F", "Kit_DoorFrame_Steel_DA", "Kit_DoorLeaf_Reception_DA"),
+            ReceptionLocked("RC-K", "Kit_DoorFrame_Steel_DA", "Kit_DoorLeaf_Reception_DA"),
+        };
+
+        // RG7 A8 (REC A8 staged, pass 3; it lands only with the map's 8'0" opening, contracts/CONTRACT_map_A8.diff): the same leaf
+        // language on an 8'0" door (6 x 34 lite under a 10 in top rail), in the station frames' steel DA frame raised to the 8'0"
+        // opening. Hung only where the map built the door 8'0" (Row(member, locked, tall), DoorOpeningTop), never by index.
+        static readonly DoorRow[] TallReceptionRows =
+        {
+            ReceptionFree("RC-F8", "Kit_DoorFrame_SteelTall_DA", "Kit_DoorLeaf_ReceptionTall_DA"),
+            ReceptionLocked("RC-K8", "Kit_DoorFrame_SteelTall_DA", "Kit_DoorLeaf_ReceptionTall_DA"),
         };
 
         internal static DoorRow Row(FrontRoomsDoorMember member, bool locked)
@@ -493,13 +589,17 @@ public static partial class FrontRoomsInteractableKit
             return i >= 0 && i < TodayRows.Length ? TodayRows[i] : TodayRows[locked ? 1 : 0];
         }
 
+        /// <summary>RG7 A8: Row(member, locked), with the 8'0" Reception pair in an 8'0" opening (<paramref name="tallOpening"/>).</summary>
+        internal static DoorRow Row(FrontRoomsDoorMember member, bool locked, bool tallOpening) =>
+            tallOpening && !DoorRowsToday && member == FrontRoomsDoorMember.Reception ? TallReceptionRows[locked ? 1 : 0] : Row(member, locked);
+
         // The dormant Single mode spawns today's stop kits (main's GUIDs): the same names without "_DA".
         internal static string Kit(string name, DoorActing acting) =>
             name == null || acting == DoorActing.Double || !name.EndsWith("_DA") ? name : name.Substring(0, name.Length - 3);
 
         internal static bool Available(DoorRow row, DoorActing acting)
         {
-            foreach (var n in new[] { row.frame, row.leaf, row.rose, row.lever, row.escutcheon, row.shell, row.plug, row.knob, row.deadbolt, row.latch, row.strike })
+            foreach (var n in new[] { row.frame, row.leaf, row.rose, row.lever, row.escutcheon, row.shell, row.plug, row.knob, row.deadbolt, row.latch, row.strike, row.keyedShell })
                 if (n != null && !FrontRoomsKitLibrary.Has(Kit(n, acting))) return false;
             return true;
         }
@@ -606,6 +706,12 @@ public static partial class FrontRoomsInteractableKit
         {
             var t = rig.transform;
             var leafKit = Kit(row.leaf, acting);
+            // RG7: a reception leaf's lite kit keeps its screws on the secure (Level 0) face. The kit (screws on S) has a face-P
+            // hand built beside it (the same name with "P" before "_DA"); the map turns face S into the station by its hinge
+            // parity on some seeds, and then the P hand takes its place.
+            if (row.code != null && row.code.StartsWith("RC", StringComparison.Ordinal) && ReceptionKeySide(map, door, t) == 0
+                && leafKit.EndsWith("_DA", StringComparison.Ordinal) && FrontRoomsKitLibrary.Has(leafKit.Substring(0, leafKit.Length - 3) + "P_DA"))
+                leafKit = leafKit.Substring(0, leafKit.Length - 3) + "P_DA";
             var leafGo = Spawn(leafKit, t, Vector3.zero, Quaternion.identity, Vector3.one, LeafLabel);
             if (row.leafChrome) SwapSurface(leafGo, LeafBrassFrom, HardwareChromeTo);
             if (row.faceTo != null) SwapSurface(leafGo, row.faceFrom, row.faceTo);
@@ -634,7 +740,7 @@ public static partial class FrontRoomsInteractableKit
                 var mirror = side == 0 ? Vector3.one : new Vector3(-1f, 1f, 1f);
                 var sign = side == 0 ? 1f : -1f;
                 var faceLabel = side == 0 ? " s" : " p";
-                if (row.locked)
+                if (row.locked && row.keyedShell == null)
                 {
                     var esc = Anchor(leafInfo, "escutcheon" + s, new Vector3(sign * .022f, .968f, .920f));
                     Trimmed(Spawn(row.escutcheon, t, esc, rot, mirror, "Lock escutcheon" + faceLabel), row);
@@ -658,6 +764,19 @@ public static partial class FrontRoomsInteractableKit
                     var lever = Spawn(row.lever, t, rose + rot * Vector3.Scale(mirror, RoseSpindle), rot, mirror, "Lock lever" + faceLabel);
                     Trimmed(lever, row);
                     rig.SetHandle(side, lever.transform, sign);
+                    // RG7: the key cylinder on the reception face only (both faces on a door that is not a reception door).
+                    if (row.keyedShell != null)
+                    {
+                        var keySide = ReceptionKeySide(map, door, t);
+                        if (keySide < 0 || keySide == side)
+                        {
+                            var keyhole = Anchor(leafInfo, "cylinder" + s, new Vector3(sign * .022f, 1.000f, .920f)) + rot * new Vector3(0f, 0f, ReceptionCylinderCollar);
+                            Trimmed(Spawn(row.keyedShell, t, keyhole, rot, Vector3.one, "Lock cylinder" + faceLabel), row);
+                            var plug = Spawn(row.plug, t, keyhole, rot, Vector3.one, "Lock plug" + faceLabel);
+                            Trimmed(plug, row);
+                            rig.SetPlugPart(side, plug.transform, sign);
+                        }
+                    }
                 }
                 // The engraved sign is type: hung only once the graphic-visual line has OKed it (ShowKitType).
                 if (ShowKitType && row.signCell >= 0 && FrontRoomsKitLibrary.Has("Kit_DoorSign"))
@@ -775,12 +894,24 @@ public static partial class FrontRoomsInteractableKit
             var go = new GameObject(LeafShadowLabel);
             go.transform.SetParent(rig, false);
             var holed = leafInfo != null && leafInfo.HasLite;
-            go.transform.localPosition = holed ? Vector3.zero : ShadowCentre;
-            go.transform.localScale = holed ? Vector3.one : ShadowSize;
+            // RG7 A8: a lited leaf taller than the proxy box (the 8'0" reception leaf tops at 2.435 m): the holed box (0.015-2.095 m)
+            // is stretched in Y to the leaf's top and its hole given in the unstretched frame, so the hole lands on the lite
+            // (1.308-2.172 m) and the 10 in top rail casts; unstretched, the rail threw no shadow and a band over the lite's top did.
+            // Every other lited leaf tops at 2.095 m (stretch 1): its proxy is exactly as before.
+            var stretch = holed && row.louvre == null && !row.liteRound && leafInfo.Max.y > ShadowTop + .01f
+                ? (leafInfo.Max.y - ShadowBottom) / (ShadowTop - ShadowBottom) : 1f;
+            var lite = holed ? leafInfo.LiteRect : Vector4.zero;
+            if (stretch != 1f)
+            {
+                lite.z = ShadowBottom + (lite.z - ShadowBottom) / stretch;
+                lite.w = ShadowBottom + (lite.w - ShadowBottom) / stretch;
+            }
+            go.transform.localPosition = holed ? new Vector3(0f, ShadowBottom * (1f - stretch), 0f) : ShadowCentre;
+            go.transform.localScale = holed ? new Vector3(1f, stretch, 1f) : ShadowSize;
             go.AddComponent<MeshFilter>().sharedMesh = !holed ? filter.sharedMesh
-                : row.liteRound ? FrontRoomsDoorLite.HoledShadowBoxRound(leafInfo.LiteRect)
-                : row.louvre != null ? FrontRoomsDoorLite.HoledShadowBox(leafInfo.LiteRect, LouvreHole)
-                : FrontRoomsDoorLite.HoledShadowBox(leafInfo.LiteRect);
+                : row.liteRound ? FrontRoomsDoorLite.HoledShadowBoxRound(lite)
+                : row.louvre != null ? FrontRoomsDoorLite.HoledShadowBox(lite, LouvreHole)
+                : FrontRoomsDoorLite.HoledShadowBox(lite);
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = cube.sharedMaterial;
             r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;

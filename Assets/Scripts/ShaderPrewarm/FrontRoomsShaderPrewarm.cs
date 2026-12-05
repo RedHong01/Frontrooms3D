@@ -64,6 +64,47 @@ public static class FrontRoomsShaderPrewarm
     /// <summary>Editor only (FrontRoomsShaderPrecompile): the active scene's own Editor set (structures, level designer, ...),
     /// returned once its variants are compiled, warmed beside the shipped one. Null in players.</summary>
     public static Func<GraphicsStateCollection> EditorExtraCollection;
+    /// <summary>Editor only (FrontRoomsShaderPrecompile): the active scene's variants still compiling in the background, and how
+    /// many there were when Play began behind a loading curtain. Null in players.</summary>
+    public static Func<int> EditorScenePending;
+    public static Func<int> EditorSceneTotal;
+    /// <summary>
+    /// Editor only (title-first loading, Red 2026-12-05 03:29: play while the rest keeps loading): the camera whose draws compile
+    /// asynchronously, so a variant a loading curtain's title view or a warm pass needs compiles behind the curtain instead of
+    /// freezing Play. Null = none. Players ignore it.
+    /// </summary>
+    public static Camera EditorAsyncCamera;
+    /// <summary>Editor only: hold the background compile of the scene's other variants while the curtain's own draws compile first.</summary>
+    public static bool EditorHoldPump;
+    /// <summary>Editor only (FrontRoomsShaderPrecompile): true while any shader variant compiles. Null in players.</summary>
+    public static Func<bool> EditorAnythingCompiling;
+    /// <summary>True while the Editor still compiles a variant (a curtain waits for a few frames of false); always false in players.</summary>
+    public static bool AnythingCompiling { get { return EditorAnythingCompiling != null && EditorAnythingCompiling(); } }
+    /// <summary>Pipeline states built per batch: the warm-up runs one batch at a time (WarmUpProgressively), the next once the last is done.</summary>
+    public static int ProgressiveBatchStates = 32;
+
+    /// <summary>
+    /// True when the active scene's shaders can draw without a compile: always in players; in the Editor once the background
+    /// compile of the scene's set is done. A loading curtain waits on it (title-time loading L3, Red 2026-12-05 03:29: the
+    /// curtain also while the Editor compiles shaders). Readable every frame.
+    /// </summary>
+    public static bool SceneShadersReady { get { return EditorScenePending == null || EditorScenePending() <= 0; } }
+
+    /// <summary>True while the Editor still compiles the scene's set (something to wait for); false when nothing is pending.</summary>
+    public static bool SceneShadersTracking { get { return EditorScenePending != null && EditorScenePending() > 0; } }
+
+    /// <summary>0..1 over the scene's set since Play began behind the curtain; 1 when nothing is pending.</summary>
+    public static float SceneShadersProgress01
+    {
+        get
+        {
+            if (EditorScenePending == null) return 1f;
+            var left = EditorScenePending();
+            if (left <= 0) return 1f;
+            var all = EditorSceneTotal != null ? EditorSceneTotal() : left;
+            return all > 0 ? Mathf.Clamp01(1f - left / (float)all) : 0f;
+        }
+    }
 
     static GraphicsStateCollection collection;
     static GraphicsStateCollection extra;
@@ -71,6 +112,8 @@ public static class FrontRoomsShaderPrewarm
     static GraphicsStateCollection trace;
     static GraphicsStateCollection watchTrace;
     static JobHandle handle;
+    static bool mainPending, extraPending;
+    static int lastCompleted = -1;
     static Stopwatch watch;
     static float nextMissSummary;
     static int missesSummarised;
@@ -127,16 +170,18 @@ public static class FrontRoomsShaderPrewarm
             {
                 StateCount += collection.totalGraphicsStateCount;
                 VariantCount += collection.variantCount;
-                handle = collection.WarmUp(default(JobHandle), false);
+                mainPending = true;
             }
             if (extra != null)
             {
                 StateCount += extra.totalGraphicsStateCount;
                 VariantCount += extra.variantCount;
-                var h = extra.WarmUp(default(JobHandle), false);
-                handle = warmedMain ? JobHandle.CombineDependencies(handle, h) : h;
+                extraPending = true;
             }
+            handle = default(JobHandle);
+            lastCompleted = -1;
             Warming = true;
+            StepWarmUp();
         }
         else
         {
@@ -164,6 +209,10 @@ public static class FrontRoomsShaderPrewarm
         watchTrace = null;
         Phase = "boot";
         handle = default(JobHandle);
+        mainPending = extraPending = false;
+        lastCompleted = -1;
+        EditorAsyncCamera = null;
+        EditorHoldPump = false;
         watch = null;
         nextMissSummary = 0f;
     }
@@ -204,10 +253,11 @@ public static class FrontRoomsShaderPrewarm
     /// <summary>Each frame (FrontRoomsShaderPrewarmRunner.LateUpdate): the warm-up's end, then the draw-time miss watch.</summary>
     internal static void Tick()
     {
+        // Editor: the shipped set finished compiling during this Play (behind a loading curtain): warm it now.
+        if (!Warming && !warmedMain && HasCollection && EditorMayWarm != null && EditorMayWarm()) BeginLateWarmUp();
         if (Warming)
         {
-            if (!handle.IsCompleted) return;
-            handle.Complete();
+            if (!StepWarmUp()) return;
             Warming = false;
             Done = true;
             WarmMilliseconds = watch != null ? watch.Elapsed.TotalMilliseconds : 0.0;
@@ -219,6 +269,54 @@ public static class FrontRoomsShaderPrewarm
             if (done != null) done();
         }
         WatchMisses();
+    }
+
+    /// <summary>
+    /// One batch of pipeline states at a time (WarmUpProgressively), the next once the last is complete; true when every set is done.
+    /// A burst of every state at once dropped Metal's compiler service in a clone (2026-12-04: 63 XPC_ERROR_CONNECTION_INTERRUPTED
+    /// while 738 states warmed). A batch that adds nothing ends that set rather than spin.
+    /// </summary>
+    static bool StepWarmUp()
+    {
+        if (!handle.IsCompleted) return false;
+        handle.Complete();
+        if (mainPending)
+        {
+            if (Batch(collection)) return false;
+            mainPending = false;
+            lastCompleted = -1;
+        }
+        if (extraPending)
+        {
+            if (Batch(extra)) return false;
+            extraPending = false;
+            lastCompleted = -1;
+        }
+        return true;
+    }
+
+    static bool Batch(GraphicsStateCollection c)
+    {
+        if (c == null) return false;
+        var done = c.completedWarmupCount;
+        if (done >= c.totalGraphicsStateCount || done == lastCompleted) return false;
+        lastCompleted = done;
+        handle = c.WarmUpProgressively(Math.Max(1, ProgressiveBatchStates), default(JobHandle));
+        return true;
+    }
+
+    static void BeginLateWarmUp()
+    {
+        warmedMain = true;
+        watch = Stopwatch.StartNew();
+        StateCount += collection.totalGraphicsStateCount;
+        VariantCount += collection.variantCount;
+        mainPending = true;
+        lastCompleted = -1;
+        handle = default(JobHandle);
+        Warming = true;
+        Done = false;
+        Debug.Log("[FrontRooms] SHADERS - the Editor finished compiling " + CollectionName + " during this Play: warming it now");
     }
 
     static void WatchMisses()
@@ -373,4 +471,13 @@ public static class FrontRoomsShaderPrewarm
             Debug.LogWarning("[FrontRooms] SHADERS - trace not saved: " + e.Message);
         }
     }
+}
+
+/// <summary>
+/// Marker for a scene's loading curtain (title-time loading L3): a MonoBehaviour in the active scene that implements it holds
+/// the game behind a curtain until FrontRoomsShaderPrewarm.SceneShadersReady, so the Editor's Play gate lets Play in at once
+/// and keeps compiling the scene's set in the background during Play, instead of waiting in Edit mode.
+/// </summary>
+public interface IFrontRoomsShaderCurtain
+{
 }

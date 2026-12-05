@@ -1,0 +1,114 @@
+{
+ "name": "Kit_Lock_CylinderRound",
+ "supports": [],
+ "colliders": [],
+ "anchors": [
+  {
+   "name": "keyhole",
+   "pos": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "keyhole_in",
+   "pos": [
+    0.0,
+    0.0,
+    -0.1
+   ]
+  },
+  {
+   "name": "keyhole_up",
+   "pos": [
+    0.0,
+    0.1,
+    0.0
+   ]
+  },
+  {
+   "name": "collar_back",
+   "pos": [
+    0.0,
+    0.0,
+    -0.007
+   ]
+  }
+ ],
+ "tags": [
+  "interactable",
+  "lock_part",
+  "cylinder",
+  "lock_static",
+  "mortise_cylinder",
+  "reception"
+ ],
+ "noCollider": true,
+ "motion": {
+  "type": "static"
+ },
+ "lodDistances": [
+  1.5,
+  4.0,
+  12.0
+ ],
+ "lodRatios": [
+  0.385,
+  0.058
+ ],
+ "lodBudget": [
+  2200,
+  900,
+  150
+ ],
+ "partFrame": "origin = pivot/mount; front = Unity +Z (kit -Y); +Y up (10_spec \u00a71.2)",
+ "collarDepth": 0.007,
+ "cylinderCentreAboveKeyhole": 0.004,
+ "plug": "Kit_Lock_Plug (main): the same keyway, 6 pins; the door key = Kit_Key_Zone's blade family, shoulder stop",
+ "boundsMin": [
+  -0.017999999225139618,
+  -0.014000000432133675,
+  -0.007000000216066837
+ ],
+ "boundsMax": [
+  0.017999999225139618,
+  0.02199999988079071,
+  -0.0
+ ],
+ "triangles": 2100,
+ "slots": [
+  "Prop_Chrome",
+  "Prop_PlasticBlack"
+ ],
+ "trianglesLod1": 747,
+ "trianglesLod2": 120,
+ "lodBuild": {
+  "method": "limited dissolve (interact_lod_dissolve.py, D1.6 fix 1)",
+  "targets": [
+   808,
+   122
+  ],
+  "angleDeg": [
+   8.0,
+   55.0
+  ],
+  "tris": [
+   2100,
+   747,
+   120
+  ]
+ },
+ "frontAxis": "+Z",
+ "footprintCentre": [
+  -0.0,
+  -0.0035000001080334187
+ ],
+ "footprintSize": [
+  0.035999998450279236,
+  0.007000000216066837
+ ],
+ "placement": "Floor",
+ "service": 0.0,
+ "minCeiling": 0.072
+}

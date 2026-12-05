@@ -63,10 +63,14 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
     /// The zone doors' Map stage (2026-11-06, research/double_doors/30_build.md Part M) appends the bases of the map members' new
     /// leaves: the back-of-house louvre leaves and the pool's FRP leaves, each the intact leaf minus the steel window, sharing the
     /// steel family's cassettes (Tools/Blender/frontrooms_kit/door_break_map_bases.py).
+    /// RG7 A8 (2026-12-05): the 8'0" reception leaves' base (Kit_DoorLeafBreak_ReceptionTall_DA, hung on the A8 rows' leaf; its
+    /// face-P hand by Family.handP), the intact tall leaf minus the steel window, sharing the steel family's cassettes
+    /// (Tools/Blender/frontrooms_kit/assets/door_break_reception_bases.py).
     public static readonly string[] FamilyNames = { FamilyName, "Kit_DoorLeafBreak_Steel_DA", "Kit_DoorLeafBreak_SteelLite_DA", "Kit_DoorLeafBreak_Ward_DA", "Kit_DoorLeafBreak_SteelRun_DA",
-        "Kit_DoorLeafBreak_SteelLouvre_DA", "Kit_DoorLeafBreak_FRP_DA" };
-    /// <summary>P4: the frames' strike-zone families (sidecar hangsOn = the intact frame kits).</summary>
-    public static readonly string[] FrameFamilyNames = { "Kit_DoorFrameBreak_Wood_DA", "Kit_DoorFrameBreak_Steel_DA" };
+        "Kit_DoorLeafBreak_SteelLouvre_DA", "Kit_DoorLeafBreak_FRP_DA", "Kit_DoorLeafBreak_ReceptionTall_DA" };
+    /// <summary>P4: the frames' strike-zone families (sidecar hangsOn = the intact frame kits). RG7 A8: the 8'0" frame's
+    /// (Kit_DoorFrameBreak_SteelTall_DA on Kit_DoorFrame_SteelTall_DA).</summary>
+    public static readonly string[] FrameFamilyNames = { "Kit_DoorFrameBreak_Wood_DA", "Kit_DoorFrameBreak_Steel_DA", "Kit_DoorFrameBreak_SteelTall_DA" };
     public enum FinalPose { A, B }
 
     /// <summary>P5: handheld players (FrontRoomsHandheld.Active: iOS / Android players, the Editor's handheld preview) take the
@@ -156,7 +160,9 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
     [Serializable] public sealed class Window { public float[] z; public float[] y; }
     // slotSwaps (Map stage, 2026-11-06): a family's own surfaces in its break parts and the VFX's core solid (the FRP leaves' foam core
     // for the steel cassettes' kraft honeycomb); absent on every landed family (JsonUtility leaves it null).
-    [Serializable] public sealed class Family { public string name; public string material; public string[] hangsOn; public Anchor[] anchors; public MotifInfo[] motifs; public string[] throws; public Palette[] palettes; public Window window; public SlotSwap[] slotSwaps; }
+    // handP (RG7 A8, 2026-12-05): the base of the leaf's other hand (the reception leaves' lite screws on face P), spawned by
+    // BaseKitName; absent on every other family.
+    [Serializable] public sealed class Family { public string name; public string material; public string[] hangsOn; public Anchor[] anchors; public MotifInfo[] motifs; public string[] throws; public Palette[] palettes; public Window window; public SlotSwap[] slotSwaps; public string handP; }
     [Serializable] public sealed class FrameStage { public string name; public int from; }
     [Serializable] public sealed class SlotSwap { public string kit; public string from; public string to; }
     [Serializable] public sealed class FrameFamily { public string name; public string material; public string[] hangsOn; public FrameStage[] stages; public SlotSwap[] slotSwaps; }
@@ -269,11 +275,12 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
 
     // =========================================================================================== set-up
 
-    /// <summary>The intact leaf kit a rig hangs (its row's), or null.</summary>
+    /// <summary>The intact leaf kit a rig hangs (its row's), or null. RG7 A8: the row of the rig's own door (DoorRowFor(rig)), so
+    /// a reception door's break base follows its opening (the 8'0" leaf only in an 8'0" opening, A's 2.1 m leaf otherwise).</summary>
     public static string LeafKitOf(FrontRoomsDoorRig rig)
     {
         if (rig == null || rig.Acting != DoorActing.Double) return null;
-        var row = FrontRoomsInteractableKit.DoorRowFor(rig.Member, rig.LockedModel);
+        var row = FrontRoomsInteractableKit.DoorRowFor(rig);
         return row != null ? row.leaf : null;
     }
 
@@ -308,7 +315,7 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
         motif = fam.motifs[Motif];
         throwData = LoadThrow(fam.throws != null && fam.throws.Length > 0 ? fam.throws[ThrowVariant] : fam.name + "_throw0");
         if (hasRec) { BurstSign = rec.burst < 0 ? -1f : 1f; BlowsTaken = (rec.flags >> 8) & 15; }
-        var row = rig.Acting == DoorActing.Double ? FrontRoomsInteractableKit.DoorRowFor(rig.Member, rig.LockedModel) : null;
+        var row = rig.Acting == DoorActing.Double ? FrontRoomsInteractableKit.DoorRowFor(rig) : null;   // RG7 A8: the door's own row (its opening)
         frameKitName = row != null ? row.frame : null;
         rowFrameFrom = row != null ? row.frameFrom : null;
         rowFrameTo = row != null ? row.frameTo : null;
@@ -380,10 +387,11 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
     }
 
     /// <summary>The Map stage's leaf faces (zone doors, 2026-11-06): the back-of-house grey, the pool's gel coats, the stair putty
-    /// (the Office faces start with Door_Veneer / Door_Enamel already).</summary>
+    /// (the Office faces start with Door_Veneer / Door_Enamel already). RG7 A8: the reception leaves' dark bronze (Prop_SteelBrown,
+    /// painted to match the station frames; only the intact LEAF is scanned, and no other hung leaf carries it).</summary>
     static bool IsMapMemberFace(string n) =>
         n.StartsWith("Door_BackOfHouse", StringComparison.Ordinal) || n.StartsWith("Door_PoolGelcoat", StringComparison.Ordinal)
-        || n.StartsWith("Stair_DoorSteel", StringComparison.Ordinal);
+        || n.StartsWith("Stair_DoorSteel", StringComparison.Ordinal) || n.StartsWith("Prop_SteelBrown", StringComparison.Ordinal);
 
     static Material StageMaterial(Material face, int stage)
     {
@@ -436,7 +444,7 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
         kitRoot = new GameObject("Break kit").transform;
         kitRoot.SetParent(breakPose, false);
         kitRoot.localScale = new Vector3(BurstSign, 1f, 1f);
-        var baseGo = FrontRoomsKitLibrary.Spawn(fam.name, kitRoot, Vector3.zero, Quaternion.identity, null, false, "Break base", false);
+        var baseGo = FrontRoomsKitLibrary.Spawn(BaseKitName(), kitRoot, Vector3.zero, Quaternion.identity, null, false, "Break base", false);
         var motifGo = FrontRoomsKitLibrary.Spawn(motif.model, kitRoot, Vector3.zero, Quaternion.identity, null, false, "Break motif " + Motif, false);
         if (baseGo == null || motifGo == null) { LastNote = "kit missing"; return; }
         parts.Clear();
@@ -473,6 +481,30 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
         if (lite != null) lite.AdoptBreakBody(baseGo);
         if (intactLeaf != null) intactLeaf.SetActive(false);
         Swapped = true;
+    }
+
+    /// <summary>RG7 A8: the base this door's break spawns. A family with a handP (the reception leaves: the lite kit's six screws
+    /// on face P) spawns it when the intact leaf is the dressed P hand XOR the break root is mirrored (BurstSign negative), so the
+    /// screws stay on the face the intact leaf showed them; every other family spawns its own base, as before.</summary>
+    string BaseKitName()
+    {
+        if (fam == null || string.IsNullOrEmpty(fam.handP) || !FrontRoomsKitLibrary.Has(fam.handP)) return fam != null ? fam.name : null;
+        return DressedHandP() != (BurstSign < 0f) ? fam.handP : fam.name;
+    }
+
+    /// <summary>RG7 A8: the intact leaf is the face-P hand (DressDoor hangs the row leaf's "P" kit, the same name with "P" before
+    /// "_DA", where face S looks into the station): its LOD meshes carry that kit's name.</summary>
+    bool DressedHandP()
+    {
+        if (intactLeaf == null || string.IsNullOrEmpty(LeafKit) || !LeafKit.EndsWith("_DA", StringComparison.Ordinal)) return false;
+        var p = LeafKit.Substring(0, LeafKit.Length - 3) + "P_DA";
+        foreach (var f in intactLeaf.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (f.name.StartsWith(p, StringComparison.Ordinal)) return true;
+            var m = f.sharedMesh;
+            if (m != null && m.name.StartsWith(p, StringComparison.Ordinal)) return true;
+        }
+        return false;
     }
 
     bool LodAllowed(string k) => !(Phone && k.EndsWith("_L0", StringComparison.Ordinal));

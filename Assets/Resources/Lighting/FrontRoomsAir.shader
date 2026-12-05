@@ -39,7 +39,8 @@ Shader "Hidden/FrontRooms/Air"
         float4 _AirLampDir[AIR_MAX_LAMPS];    // xyz the Light's forward, w 1 spot / 0 point
         float4 _AirLampCol[AIR_MAX_LAMPS];    // rgb URP's final colour (linear colour x intensity), a 0
         float4 _AirLampAtt[AIR_MAX_LAMPS];    // x 1/range^2, y 0, z spot invAngleRange, w -cosOuter x invAngleRange (point: 0, 1)
-        float4 _AirLampRect[AIR_MAX_LAMPS];   // x, y half size of the lens along world x and z (0: a point), z R^2 = lens area / pi
+        float4 _AirLampRect[AIR_MAX_LAMPS];   // x, y half size of the lens along world x and z (0: a point), z R^2 = lens area / pi,
+                                              // w 0 a map lamp (its wall row), 1 a title stream room's lamp (the stream gate)
 
         float4 _AirGrid;        // x, y world xz of the window's min corner, z cells per side, w cell size (m)
         float4 _AirGridInfo;    // x texels per cell in _AirCellLamps (slots / 4), y lamp count, z floor y (world), w 0
@@ -75,12 +76,28 @@ Shader "Hidden/FrontRooms/Air"
         TEXTURE2D(_FR_WallRows);         // RGBAHalf K x MaxRows: (wallDist, openDist, openHead, openSill) per angle bin and row
         TEXTURE2D(_FR_LampCells);        // RGBAHalf T x T, toroidal over WORLD cells: (row + 1, fill, theme, built)
         float4 _FR_WallRowParams;        // (cellSize 3, T 128, K 512, MaxRows 256)
+        float _FR_WallRowsOn;
         float _FR_RoomToneOn;
         float _FR_RoomToneFloor;
         float4 _FR_RoomToneTint0;
         float4 _FR_RoomToneTint1;
 
+        // The title stream's gate and room tone (FrontRoomsStreamLight writes them; meaning as in
+        // Assets/Resources/Lighting/FrontRoomsLightVis.hlsl, the block "stream gate and stream room tone"): the title's rooms are
+        // axis-aligned 12 m boxes in a line along +z joined by door openings.
+        float _FR_StreamGateOn;
+        float _FR_StreamToneOn;
+        float4 _FR_StreamGate;           // (centre x, z of the first kept door line, room length, 1 = a stream is written)
+        float4 _FR_StreamGateY;          // (lowest y, ceiling y, door opening half width, door head y)
+        float4 _FR_StreamGateX;          // (box half width x, rooms kept n, door sill y, 0)
+        float4 _FR_StreamDoors[6];       // line k: (z, 0 shut / 1 open / 2 seam, 0, 0)
+        float4 _FR_StreamGaps[5];        // room i's side opening: (centre z from its entrance, signed half length, bottom y, top y)
+        float _FR_StreamOutside;         // 1: the map past the last line, through its door only
+        float4 _FR_StreamTone[6];        // room i: (fill, tint rgb)
+        float _FR_StreamToneFloor;
+
         #define AIR_TWO_PI 6.28318530718
+        #define AIR_STREAM_SOFT 0.03     // FR_WR_OPEN_SOFT of FrontRoomsLightVis.hlsl (the soft rim of an opening)
         #define AIR_EDGE_IN 0.05         // horizontal m: lit to wallDist - 0.05, dark from wallDist + 0.10 (the air has no normal)
         #define AIR_EDGE_OUT 0.10
         #define AIR_OPEN_SOFT 0.06       // m of the ray's height at an opening: head and sill fade over +-0.06
@@ -157,8 +174,21 @@ Shader "Hidden/FrontRooms/Air"
         // The ambient's factor in the cell of P: room tone's lerp(floor, 1, fill) x the theme's tint while room tone is on,
         // the bare fill while it is off (so dead cells stay dark either way), 0 in a cell the map does not hold (stream rooms,
         // stairwell, station: no lamp lights the air there).
+        int AirStreamRoomOf(float3 q);
+
         float3 AirRoomTone(float3 P)
         {
+            // the title stream's own room tone first, on its own switch (FRRoomTone's stream branch)
+            if (_FR_StreamToneOn > 0.5)
+            {
+                int room = AirStreamRoomOf(P);
+                if (room >= 0)
+                {
+                    float4 tone = _FR_StreamTone[clamp(room, 0, 5)];
+                    float3 st = dot(tone.yzw, tone.yzw) > 0.0 ? tone.yzw : float3(1.0, 1.0, 1.0);
+                    return st * lerp(_FR_StreamToneFloor, 1.0, saturate(tone.x));
+                }
+            }
             float4 cell = AirMapCell(P.xz);
             if (cell.a < 0.5) return float3(0.0, 0.0, 0.0);
             float fill = saturate(cell.g);
@@ -187,9 +217,8 @@ Shader "Hidden/FrontRooms/Air"
         // under its Light, as FRWallRowVis finds it), read at the two angle bins round P's direction and blended (a soft edge one
         // bin wide: the air has no surface to put a hard edge on). A lamp whose cell holds no row lights no air at all: its light
         // would pass the walls (a lamp's first frame, the rare lamp without a slot). C# uploads only map lamps.
-        float AirVisibility(int idx, float3 P)
+        float AirRowVis(float4 lp, float3 P)
         {
-            float4 lp = _AirLampPos[idx];
             float rowPlusOne = round(AirMapCell(lp.xz).r);
             float maxRows = _FR_WallRowParams.w >= 1.0 ? _FR_WallRowParams.w : 256.0;
             if (rowPlusOne < 0.5 || rowPlusOne > maxRows + 0.5) return 0.0;
@@ -208,6 +237,115 @@ Shader "Hidden/FrontRooms/Air"
             float v0 = AirBinVis(k0, row, dh, lp.y, P.y);
             float v1 = AirBinVis(k1, row, dh, lp.y, P.y);
             return lerp(v0, v1, t);
+        }
+
+        // ---- the title stream's gate: FrontRoomsLightVis.hlsl's FRStreamRoomOf, FRStreamDoorPass, FRStreamBetween and FRStreamLeave,
+        // the same arithmetic (renamed, float for half; change both together), and FRStreamGateVis taking the lamp's position.
+        int AirStreamRoomOf(float3 q)
+        {
+            float len = max(_FR_StreamGate.z, 1.0);
+            float n = _FR_StreamGateX.y;
+            float u = (q.z - _FR_StreamGate.y) / len;
+            bool inside = _FR_StreamGate.w > 0.5 && abs(q.x - _FR_StreamGate.x) < _FR_StreamGateX.x
+                && q.y > _FR_StreamGateY.x && q.y < _FR_StreamGateY.y && u > 0.0 && u < n;
+            return inside ? (int)min(floor(u), n - 1.0) : -1;
+        }
+
+        float AirStreamDoorPass(float3 a, float3 b, int k)
+        {
+            float4 door = _FR_StreamDoors[clamp(k, 0, 5)];
+            if (door.y > 1.5) return 1.0;                                       // a seam: no wall
+            if (door.y < 0.5) return 0.0;                                       // shut
+            float dz = b.z - a.z;
+            float t = (door.x - a.z) / (abs(dz) > 1e-6 ? dz : 1e-6);
+            float3 c = a + (b - a) * t;
+            float s = 0.5 * AIR_STREAM_SOFT;
+            float vis = 1.0 - smoothstep(_FR_StreamGateY.z - s, _FR_StreamGateY.z + s, abs(c.x - _FR_StreamGate.x));
+            vis *= smoothstep(_FR_StreamGateX.z - s, _FR_StreamGateX.z + s, c.y) * (1.0 - smoothstep(_FR_StreamGateY.w - s, _FR_StreamGateY.w + s, c.y));
+            return vis;
+        }
+
+        float AirStreamBetween(float3 a, float3 b, int ra, int rb)
+        {
+            int lo = min(ra, rb);
+            int hi = max(ra, rb);
+            if (hi == lo) return 1.0;
+            if (hi - lo > 2) return 0.0;
+            float vis = AirStreamDoorPass(a, b, lo + 1);
+            if (hi - lo == 2) vis *= AirStreamDoorPass(a, b, lo + 2);
+            return vis;
+        }
+
+        float AirStreamLeave(float3 i, float3 o, int ri)
+        {
+            float3 d = o - i;
+            float cx = _FR_StreamGate.x;
+            float hx = _FR_StreamGateX.x;
+            float len = max(_FR_StreamGate.z, 1.0);
+            float n = _FR_StreamGateX.y;
+            float z0 = _FR_StreamGate.y;
+            float z1 = z0 + n * len;
+            float ox = o.x - cx;
+            float tx = abs(ox) >= hx ? ((ox > 0.0 ? hx : -hx) - (i.x - cx)) / d.x : 2.0;
+            float ty = o.y >= _FR_StreamGateY.y ? (_FR_StreamGateY.y - i.y) / d.y : (o.y <= _FR_StreamGateY.x ? (_FR_StreamGateY.x - i.y) / d.y : 2.0);
+            float tz = o.z >= z1 ? (z1 - i.z) / d.z : (o.z <= z0 ? (z0 - i.z) / d.z : 2.0);
+            float3 e = i + d * min(tx, min(ty, tz));
+            int re = (int)clamp(floor((e.z - z0) / len), 0.0, n - 1.0);
+            float v = 0.0;
+            if (tx <= ty && tx <= tz)
+            {
+                float4 g = _FR_StreamGaps[clamp(re, 0, 4)];
+                float side = ox > 0.0 ? 1.0 : -1.0;
+                if (g.y * side > 0.0)
+                {
+                    float s = 0.5 * AIR_STREAM_SOFT;
+                    float hl = abs(g.y);
+                    float along = e.z - (z0 + re * len) - g.x;
+                    v = 1.0 - smoothstep(hl - s, hl + s, abs(along));
+                    v *= smoothstep(g.z - s, g.z + s, e.y) * (1.0 - smoothstep(g.w - s, g.w + s, e.y));
+                }
+            }
+            else if (tz < ty && o.z >= z1 && _FR_StreamOutside > 0.5)
+            {
+                v = AirStreamDoorPass(i, o, (int)n);
+            }
+            if (v <= 0.0) return 0.0;
+            return v * AirStreamBetween(i, e, ri, re);
+        }
+
+        // How much of a light at lp reaches the air at P past the title stream's walls (FRStreamGateVis, the point itself: the air has
+        // no surface to nudge): 1 when neither end is inside the stream's box or both are in one room, the door lines between rooms,
+        // into or out of the box only through an opening.
+        float AirStreamVis(float3 lp, float3 P)
+        {
+            int rl = AirStreamRoomOf(lp);
+            int rp = AirStreamRoomOf(P);
+            if (rl < 0 && rp < 0) return 1.0;
+            if (rl >= 0 && rp >= 0) return AirStreamBetween(lp, P, rl, rp);
+            float3 inner = rl >= 0 ? lp : P;
+            float3 outer = rl >= 0 ? P : lp;
+            return AirStreamLeave(inner, outer, max(rl, rp));
+        }
+
+        // How much of lamp idx's light reaches the air at P past the walls: a map lamp through its wall row (no row, or the rows off:
+        // no air from it), a title stream room's lamp only while the stream gate is on; and while the gate is on every lamp's ray also
+        // passes the stream's walls (FrontRooms/Surface multiplies FRWallRowVis by FRStreamGateVis the same way).
+        float AirVisibility(int idx, float3 P)
+        {
+            float4 lp = _AirLampPos[idx];
+            float vis = 1.0;
+            if (_AirLampRect[idx].w > 0.5)
+            {
+                if (_FR_StreamGateOn < 0.5) return 0.0;
+            }
+            else
+            {
+                if (_FR_WallRowsOn < 0.5) return 0.0;
+                vis = AirRowVis(lp, P);
+                if (vis <= 0.0) return 0.0;
+            }
+            if (_FR_StreamGateOn > 0.5) vis *= AirStreamVis(lp.xyz, P);
+            return vis;
         }
 
         // ------------------------------------------------------------------------------------------ lamps

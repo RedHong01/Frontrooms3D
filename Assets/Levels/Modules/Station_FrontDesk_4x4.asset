@@ -233,7 +233,7 @@ MonoBehaviour:
       yaw: 0
       tag: 
       host: 
-    lamps: 05010501050505050505050505010606
+    lamps: 05010501050505050505050105010606
     weight: 0
     allowRotate: 0
     minTier: 0

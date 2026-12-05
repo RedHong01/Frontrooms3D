@@ -23,6 +23,16 @@ using UnityEngine;
 //   doors), here through E2, which unlocks E1 too;
 // - ReceptionGateOff (-readGateOff): the key takes at once, nothing is counted, the doors stay locked until it turns;
 // - ReceptionOff: SetReception(false): today's arches, no door key, nothing raised.
+// - ReceptionTallOpenings (RG7 A8; lands with contracts/CONTRACT_map_A8.diff only, research/double_doors/20_design.md Part R), on t 0,
+//   t 1 and ReceptionOff: E1 and E2 are 8 ft (ReceptionDoorHeight, 2.438 m) exactly where both their cells' ceilings clear
+//   ReceptionDoorMinCeiling (the opening, its head trim and an arch's header), DoorHeight otherwise; the leaf collider's top is the
+//   opening's top less DoorLeafGap, and the kit reads that opening; the kit's row is the 8 ft pair iff the opening is 8 ft (A's
+//   2.1 m pair otherwise); the header stands over the opening (built at the taller ceiling, at least 5 cm; a ray through the
+//   doorway's middle 10 mm under the opening's top crosses over the leaf, 10 mm over it meets the header); no other door round the
+//   station is 8 ft, and with the doors off none is (inert);
+// - ReceptionTallGuard: the guard with a side forced Low (the planner never puts one beside E1 or E2: FrontRoomsStartGroup.
+//   ZoneFitsStation / ZoneFitsCorridor keep the station, C1 and E2o Standard, so no built world can show it): Low beside
+//   Standard keeps DoorHeight and the kit's 2.1 m pair, Standard and Tall take 8 ft, the threshold's edge.
 // Editor script: ASCII only, no tuples.
 public static partial class FrontRoomsMapInteractionTests
 {
@@ -37,6 +47,7 @@ public static partial class FrontRoomsMapInteractionTests
         ReceptionWorld(roots, profile, template, 1, true);
         ReceptionGateOff(roots, profile, template);
         ReceptionOff(roots, profile, template);
+        ReceptionTallGuard();
     }
 
     // The door key's provisional spot against the shipped station module's props (Kit_StationCounter_Run120's ledge: kit support
@@ -194,6 +205,7 @@ public static partial class FrontRoomsMapInteractionTests
             + world.Cache.Edge(l.e2In, l.e2Out) + ", both built as reception doors " + (e1 != null && e2 != null) + ", " + others + " other reception doors round the station; the start door's edge D-south "
             + dBefore + " -> " + world.Cache.Edge(l.door, dSouth) + " with no map door on it (the start door is RoomStream's, never gated); locked " + world.ReceptionLocked);
         if (e1 == null || e2 == null) return;
+        ReceptionTallOpenings(world, l, label);
 
         // 2. The door key on its spot, once; the stair key on its KeySpot, once.
         var key = ReceptionKey(world, out var keyCount);
@@ -408,5 +420,121 @@ public static partial class FrontRoomsMapInteractionTests
               && world.DoorBetween(l.e2In, l.e2Out) == null && !world.ReceptionDoorsOn && !world.ReceptionLocked && !world.ReceptionReadPending && !world.MarkReceptionPlanRead()
               && !world.UnlockReceptionForTools() && raised == 0 && world.ReceptionDoor(0) == null,
             label + "SetReception(false) " + set + ": E1 " + e1 + ", E2 " + e2 + " (today's arches), " + count + " door keys, no reception door, nothing raised (" + raised + ")");
+        ReceptionTallOpenings(world, l, label);
+    }
+
+    // RG7 A8 (lands with CONTRACT_map_A8): E1 and E2 as built: the opening by the guard (both cells' ceilings against
+    // ReceptionDoorMinCeiling), the leaf collider's top and the kit's reading of it, the kit's row, the header over the opening (by
+    // the edge's build height and by two rays through the doorway's middle, 10 mm under and over the opening's top), and no other
+    // door round the station 8 ft. With the reception doors off (ReceptionOff) only the last: nothing 8 ft.
+    static void ReceptionTallOpenings(FrontRoomsMapWorld world, StartGroupLayout l, string label)
+    {
+        var text = new List<string>();
+        var ok = true;
+        var on = world.ReceptionDoorsOn;
+        for (var which = 0; which < 2 && on; which++)
+        {
+            var door = world.ReceptionDoor(which);
+            world.ReceptionDoorCells(which, out var inside, out var outside);
+            var name = which == 0 ? "E1" : "E2";
+            if (door == null || door.leaf == null) { ok = false; text.Add(name + " not built"); continue; }
+            var ceilIn = MapGrid.CeilingHeight(world.Cache.ZoneOf(inside).height);
+            var ceilOut = MapGrid.CeilingHeight(world.Cache.ZoneOf(outside).height);
+            var top = world.DoorOpeningTopOf(door);
+            var tall = world.IsTallReceptionOpening(door);
+            var wantTall = Mathf.Min(ceilIn, ceilOut) >= FrontRoomsMapWorld.ReceptionDoorMinCeiling;
+            var openingOk = tall == wantTall && Mathf.Abs(top - (wantTall ? FrontRoomsMapWorld.ReceptionDoorHeight : ModuleUnits.DoorHeight)) < 1e-4f
+                && Mathf.Abs(top - FrontRoomsMapWorld.ReceptionOpeningTop(ceilIn, ceilOut)) < 1e-4f;
+            // The leaf collider: the opening less DoorLeafGap, and the kit reads the same opening off it.
+            var leaf = door.leaf.transform;
+            var leafTop = leaf.localPosition.y + leaf.localScale.y * .5f;
+            var kitReads = FrontRoomsInteractableKit.DoorOpeningTop(door);
+            var leafOk = Mathf.Abs(leafTop - (top - ModuleUnits.DoorLeafGap)) < 1e-4f && Mathf.Abs(kitReads - top) < 1e-4f;
+            // The kit's row for this door, as DressDoor picks it in the shipped game: the 8 ft pair iff the opening is 8 ft, A's 2.1 m
+            // pair otherwise. The shipped game has no Run! member hook (runRooms is off in FrontRoomsLevel0); an earlier row's Run!
+            // world may have left its hook set, so it is held off for this one read.
+            var hook = FrontRoomsInteractableKit.DoorMemberFromMap;
+            FrontRoomsInteractableKit.DoorRow row;
+            try
+            {
+                FrontRoomsInteractableKit.DoorMemberFromMap = null;
+                row = FrontRoomsInteractableKit.DoorRowFor(world, door);
+            }
+            finally { FrontRoomsInteractableKit.DoorMemberFromMap = hook; }
+            var kitTall = row != null && row.frame == "Kit_DoorFrame_SteelTall_DA" && row.leaf == "Kit_DoorLeaf_ReceptionTall_DA";
+            var kitShort = row != null && row.frame == "Kit_DoorFrame_Steel_DA" && row.leaf == "Kit_DoorLeaf_Reception_DA";
+            var kitOk = tall ? kitTall : kitShort;
+            // The header: no reserved cell touches E1 or E2 (the start area lies south of D, X four cells north of C1), so the edge is
+            // built at the taller cell's ceiling, from the opening's top up (BuildEdge drops a header under 5 cm).
+            var header = Mathf.Max(ceilIn, ceilOut) - top;
+            var mid = world.CrossingPoint(inside, outside);
+            var across = world.CellCenter(outside) - world.CellCenter(inside);
+            across.y = 0f;
+            across.Normalize();
+            var from = mid - across * .15f;
+            var under = Physics.Raycast(from + Vector3.up * (top - .01f), across, out var underHit, .3f, ~0, QueryTriggerInteraction.Ignore);
+            var over = Physics.Raycast(from + Vector3.up * (top + .01f), across, out var overHit, .3f, ~0, QueryTriggerInteraction.Ignore);
+            var headerOk = header >= .05f && !under && over;
+            ok &= openingOk && leafOk && kitOk && headerOk;
+            text.Add(name + " " + inside + "|" + outside + " ceilings " + ceilIn.ToString("0.0") + " / " + ceilOut.ToString("0.0") + " m: opening " + top.ToString("0.000")
+                + " (8 ft " + tall + ", by the guard " + wantTall + "), leaf collider top " + leafTop.ToString("0.000") + " (the kit reads " + kitReads.ToString("0.000")
+                + "), kit " + (row != null ? row.code + " " + row.frame + " + " + row.leaf : "none") + ", header " + header.ToString("0.000") + " m (10 mm under the top a ray "
+                + (under ? "hit " + underHit.collider.name : "crossed") + ", 10 mm over it " + (over ? "hit " + overHit.collider.name : "crossed") + ")");
+        }
+        // No other door round the station is 8 ft (none at all with the doors off).
+        var others = 0;
+        var s = l.station;
+        for (var y = s.y - 2; y <= s.y + s.h + 1; y++)
+        for (var x = s.x - 2; x <= s.x + s.w + 1; x++)
+            foreach (var step in Steps)
+            {
+                var a = new GridCoord(x, y);
+                var near = world.DoorBetween(a, a + step);
+                if (near == null || world.DoorOpeningTopOf(near) <= ModuleUnits.DoorHeight + .01f) continue;
+                if (on && (near == world.ReceptionDoor(0) || near == world.ReceptionDoor(1))) continue;
+                others++;
+            }
+        ok &= others == 0;
+        Check(ok, label + "8 ft openings (RG7 A8; the guard: both ceilings at least " + FrontRoomsMapWorld.ReceptionDoorMinCeiling.ToString("0.000") + " m): "
+            + (on ? string.Join("; ", text.ToArray()) : "the reception doors off, nothing 8 ft (inert)") + "; other 8 ft doors round the station " + others);
+    }
+
+    // RG7 A8: the guard itself with a side forced Low. The planner never puts a Low cell beside E1 or E2, so no built world shows the
+    // fallback; the map's own pure ReceptionOpeningTop does: Low beside Standard keeps DoorHeight (and the kit A's 2.1 m pair, whose
+    // header and head trim clear the Low ceiling), Standard / Standard and Standard / Tall take 8 ft, and the edge falls on
+    // ReceptionDoorMinCeiling = ReceptionDoorHeight + DoorTrimFace + ArchHeaderMin.
+    static void ReceptionTallGuard()
+    {
+        const string label = "reception gate, the 8 ft guard (RG7 A8) with a side forced Low: ";
+        float low = MapGrid.CeilingHeight(ZoneHeight.Low), standard = MapGrid.CeilingHeight(ZoneHeight.Standard), tall = MapGrid.CeilingHeight(ZoneHeight.Tall);
+        var min = FrontRoomsMapWorld.ReceptionDoorMinCeiling;
+        var tallTop = FrontRoomsMapWorld.ReceptionDoorHeight;
+        var lowOut = FrontRoomsMapWorld.ReceptionOpeningTop(standard, low);
+        var lowIn = FrontRoomsMapWorld.ReceptionOpeningTop(low, standard);
+        var both = FrontRoomsMapWorld.ReceptionOpeningTop(standard, standard);
+        var hall = FrontRoomsMapWorld.ReceptionOpeningTop(standard, tall);
+        var under = FrontRoomsMapWorld.ReceptionOpeningTop(standard, min - .001f);
+        var at = FrontRoomsMapWorld.ReceptionOpeningTop(standard, min);
+        var thresholdOk = Mathf.Abs(min - (tallTop + FrontRoomsMapWorld.DoorTrimFace + ModuleUnits.ArchHeaderMin)) < 1e-4f && low < min && standard >= min && tall >= min;
+        var fallback = Mathf.Abs(lowOut - ModuleUnits.DoorHeight) < 1e-4f && Mathf.Abs(lowIn - ModuleUnits.DoorHeight) < 1e-4f && Mathf.Abs(under - ModuleUnits.DoorHeight) < 1e-4f;
+        var tallOk = Mathf.Abs(both - tallTop) < 1e-4f && Mathf.Abs(hall - tallTop) < 1e-4f && Mathf.Abs(at - tallTop) < 1e-4f;
+        // What the fallback builds by a Low side: the header from the opening's top to the Standard wall top, the head trim under the
+        // Low ceiling by at least an arch's header; and the kit's row for each opening.
+        var header = standard - lowOut;
+        var trimClear = low - (lowOut + FrontRoomsMapWorld.DoorTrimFace);
+        var shortRow = FrontRoomsInteractableKit.DoorRowFor(FrontRoomsDoorMember.Reception, true, lowOut);
+        var tallRow = FrontRoomsInteractableKit.DoorRowFor(FrontRoomsDoorMember.Reception, true, both);
+        var kitOk = shortRow != null && shortRow.frame == "Kit_DoorFrame_Steel_DA" && shortRow.leaf == "Kit_DoorLeaf_Reception_DA"
+            && tallRow != null && tallRow.frame == "Kit_DoorFrame_SteelTall_DA" && tallRow.leaf == "Kit_DoorLeaf_ReceptionTall_DA";
+        // Unguarded, the 8 ft opening's head trim would stand this far into a Low ceiling.
+        var unguarded = tallTop + FrontRoomsMapWorld.DoorTrimFace - low;
+        Check(thresholdOk && fallback && tallOk && header >= .05f && trimClear >= ModuleUnits.ArchHeaderMin - 1e-4f && kitOk,
+            label + "threshold " + min.ToString("0.000") + " m (8 ft " + tallTop.ToString("0.000") + " + head trim " + FrontRoomsMapWorld.DoorTrimFace.ToString("0.000")
+            + " + an arch's header " + ModuleUnits.ArchHeaderMin.ToString("0.000") + "); Standard|Low " + lowOut.ToString("0.000") + ", Low|Standard " + lowIn.ToString("0.000")
+            + ", Standard|Standard " + both.ToString("0.000") + ", Standard|Tall " + hall.ToString("0.000") + ", 1 mm under the threshold " + under.ToString("0.000") + ", at it "
+            + at.ToString("0.000") + "; by a Low side the header is " + header.ToString("0.000") + " m and the head trim " + trimClear.ToString("0.000")
+            + " m under the Low ceiling (unguarded the 8 ft head trim would stand " + unguarded.ToString("0.000") + " m into it); the kit: "
+            + (shortRow != null ? shortRow.code + " " + shortRow.frame + " + " + shortRow.leaf : "none") + " at " + lowOut.ToString("0.000") + " m, "
+            + (tallRow != null ? tallRow.code + " " + tallRow.frame + " + " + tallRow.leaf : "none") + " at " + both.ToString("0.000") + " m");
     }
 }

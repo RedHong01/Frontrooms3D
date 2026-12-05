@@ -155,6 +155,20 @@ public sealed class FrontRoomsStationPaper : MonoBehaviour
         Attach(map);
     }
 
+    // Title-time loading L1 (tech_art plan 40_title_loading.md section 4): the prebuilt slot's station paper is dated too,
+    // so the warm pass draws its patches; the paper lives under the slot's set and goes with it. The run's stamp is still
+    // worked out afresh at MapRunStarted (OnRunStarted clears it), so nothing here outlives the title.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
+    static void HookPrebuilt()
+    {
+#if !((UNITY_WEBGL && !UNITY_EDITOR) || FRONTROOMS_WEBGL_PREVIEW)
+        FrontRooms3DGame.MapPrebuilt -= OnPrebuilt;
+        FrontRooms3DGame.MapPrebuilt += OnPrebuilt;
+#endif
+    }
+
+    static void OnPrebuilt(FrontRoomsMapWorld slot) => Attach(slot);
+
     static void OnFloorChanged(FrontRoomsMapWorld map, FrontRoomsMapHunter relay, int floor) => Attach(map);
     static void OnRunEnded() => runStamp = null;
 

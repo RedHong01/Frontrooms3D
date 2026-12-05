@@ -3,7 +3,8 @@ using UnityEngine;
 
 // THE AIR, option D's dust in the lamps' light (see FrontRoomsAir.cs). ASCII only.
 //
-// Under every troffer of the lamp table (the map lamps the camera sees, FrontRoomsAir.Lamps.cs) one of the visual line's dust
+// Under every troffer of the lamp table (the map lamps and, in the title, the stream rooms' lamps the camera sees,
+// FrontRoomsAir.Lamps.cs; the shaft under the lens's centre, 3 cm under the ceiling plane) one of the visual line's dust
 // shafts (FrontRoomsDustShaft: a box under the lens that marches its own few steps, brightest just under the lens, gone well above
 // the floor, drifting dust squashed into thin layers, forward scattering) is built as a child of the lamp's fixture, as the
 // prototype's option D built them (FrontRoomsAirProto.BuildShafts: the lens centre 3 cm under the fixture root, the L03 lens's half
@@ -64,7 +65,7 @@ public static partial class FrontRoomsAir
                 if (d == null && dustShafts.Count >= DustShaftMax) continue;
                 var root = l.transform.parent;
                 if (root == null) continue;
-                var r = FrontRoomsDustShaft.Build(root, new Vector3(0f, -.03f, 0f), FrontRoomsDustShaft.TrofferLensHalfX, FrontRoomsDustShaft.TrofferLensHalfZ,
+                var r = FrontRoomsDustShaft.Build(root, lampDustLocal[s], FrontRoomsDustShaft.TrofferLensHalfX, FrontRoomsDustShaft.TrofferLensHalfZ,
                     FrontRoomsDustShaft.TrofferShaftLength, "FrontRooms air dust");
                 if (r == null) return;      // no shader: nothing to build
                 var p = l.transform.position;

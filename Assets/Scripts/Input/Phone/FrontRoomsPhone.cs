@@ -21,8 +21,10 @@ public static class FrontRoomsPhone
     /// <summary>The warning: entering the last segment.</summary>
     public const float WarningAt = 1f / SegmentCount;
     public const float RaiseSeconds = .35f;
-    /// <summary>The drawn phone drops in this long; control is the player's the same frame (A72: lowering is instant).</summary>
-    public const float LowerDrawSeconds = .15f;
+    /// <summary>The drawn phone drops in this long, after the screen's off beat; control is the player's the same frame (A72:
+    /// lowering is instant). 0.30 s, as a key's aside on a handheld (系统设计's ruling 12-04 23:53: "0.1 s screen off + 0.30 s
+    /// away, rules at the press"; Red 12-05 07:54: the phone must not seem to vanish; it was 0.15 s, which read as a vanish).</summary>
+    public const float LowerDrawSeconds = .30f;
     /// <summary>A lower's screen goes dark in this long from the press, before the phone moves (A79; 系统设计's ruling 12-04:
     /// dark at the press over 0.10 s, then the move, the rules at the press; Red 23:43 "先关上再收起来（屏幕熄灭，整个手机再缩回去）").
     /// 游戏视觉's body runs the off curve on LowerStarted; FrontRoomsPhoneView holds the drawn lift this long first, only while
@@ -63,10 +65,12 @@ public static class FrontRoomsPhone
     /// for the phone, for 平面视觉 · 信息设计's looks A and B (PHONE_SCREEN_SPEC.md section 2.2): PHONE SCREEN's AUTO follows it
     /// (<see cref="ScreenDark"/>). False after a run ends; not cleared at a run's start, so a first entry sent before the host
     /// begins holds.</summary>
+    [UnityEngine.Scripting.Preserve]
     public static bool RoomDark;
     /// <summary>The screen shows look B (lit dots on black): PHONE SCREEN DARK, or AUTO in a room dark by its lamps
     /// (<see cref="RoomDark"/>, the dock room's while docked); LIGHT keeps look A (设置菜单 IA section 8.2, 12-04). 游戏视觉's
     /// body and cradle take the look from this; RoomDark stays the level line's input.</summary>
+    [UnityEngine.Scripting.Preserve]
     public static bool ScreenDark => FrontRoomsPhoneSettings.Screen == FrontRoomsPhoneScreenLook.Dark
         || (FrontRoomsPhoneSettings.Screen == FrontRoomsPhoneScreenLook.Auto && RoomDark);
 
@@ -78,32 +82,93 @@ public static class FrontRoomsPhone
     public static string PadName => FrontRoomsInput.PadName(FrontRoomsInput.PadButton.RightShoulder);
 
     // ------------------------------------------------------------------ state (read only)
+    // [Preserve] on each member here that 游戏视觉's body binds by name (FrontRoomsPhoneBody.CoreLink: its Member, Optional, First
+    // and Hook lists; RoomDark and ScreenDark above, LowWarning below; Live too, which CoreLink does not read today): iOS strips
+    // managed code at Low, and a member only reflection reads may go (FrontRoomsMapWorld.KeepClearAtStart's convention).
     /// <summary>A map run with the phone is on.</summary>
     public static bool Active { get; private set; }
     public static Pose Current { get; private set; }
-    /// <summary>Hands on the phone: the slow walk only, no USE in the world; RUN puts it away (A79, FrontRoomsPhoneHost).</summary>
+    /// <summary>Hands on the phone: the slow walk only, no USE in the world; RUN puts it away (A79, FrontRoomsPhoneHost), winded
+    /// too, with no run (系统设计's ruling 2026-12-05c). 游戏视觉's body reads it by name for the dark beat (their ask, 12-05 01:36).</summary>
+    [UnityEngine.Scripting.Preserve]
     public static bool Raised => Current == Pose.Raising || Current == Pose.Up;
-    /// <summary>0..1, the drawn pose: rises over 0.35 s, falls in 0.15 s (after ScreenOffSeconds held while 游戏视觉's body
-    /// darkens the screen, A79).</summary>
+    /// <summary>0..1, the drawn pose (1 up, 0 away): on the vertical axis it rises over 0.35 s and falls in LowerDrawSeconds
+    /// (OutCubic); on the aside axis (A78, LiftAxis; the desktop's too since D2, Red 2026-12-05 08:07:22 "右边 + D2") it is published
+    /// raw, follows the thumb, then 游戏视觉's completions, and is exactly 0.0 or 1.0 at rest (CONTRACT section 2). A key's, a pad's
+    /// or RUN's lower holds it ScreenOffSeconds first while 游戏视觉's body darkens the screen (A79), on either axis; under the
+    /// thumb there is no hold.</summary>
+    [UnityEngine.Scripting.Preserve]
     public static float Lift { get; internal set; }
+    [UnityEngine.Scripting.Preserve]
     public static bool Docked => Current == Pose.Docked;
     public static bool HasCharger { get; private set; }
+    [UnityEngine.Scripting.Preserve]
     public static float Charge01 { get; private set; }
+    [UnityEngine.Scripting.Preserve]
     public static bool Dead => Active && Charge01 <= 0f;
     /// <summary>Lit segments, 0..8.</summary>
+    [UnityEngine.Scripting.Preserve]
     public static int Segments => SegmentsOf(Charge01);
     public static float SecondsLeft => Charge01 * FullSeconds;
     public static bool Charging => Docked && Charge01 < 1f;
     /// <summary>A document is open full-screen: the world is held.</summary>
     public static bool ReaderOpen { get; private set; }
     /// <summary>The run is live for the phone: a map run, not paused, not in a close-up, not caught.</summary>
+    [UnityEngine.Scripting.Preserve]
     public static bool Live { get; internal set; }
+    [UnityEngine.Scripting.Preserve]
     public static Vector3 DockPoint { get; private set; }
+    [UnityEngine.Scripting.Preserve]
     public static Vector3 DockNormal { get; private set; }
     /// <summary>Where the raised phone's screen draws, screen pixels, bottom-left origin, at Lift 1.</summary>
+    [UnityEngine.Scripting.Preserve]
     public static Rect ScreenRect { get; internal set; }
     /// <summary>Where the raised phone's whole visible body draws, screen pixels, bottom-left origin, at Lift 1.</summary>
+    [UnityEngine.Scripting.Preserve]
     public static Rect BodyRect { get; internal set; }
+
+    // ------------------------------------------------------------------ A78: the aside axis (GESTURE_SPEC section 5.5)
+    // 游戏视觉's spec section 7, adopted as is at 12-04 23:10 (runs/a78/motion_iface.md section 1): their body binds these by name
+    // through reflection, silently on a missing optional one, so the names are the contract. Read only for peers, written once a
+    // frame by FrontRoomsPhoneView.TickLift (the host's Update, order -480). [Preserve]: iOS strips managed code at Low and the
+    // body reads them by reflection only (FrontRoomsMapWorld.KeepClearAtStart's convention).
+
+    /// <summary>The axis a lower or a raise runs on: Vertical, the slide up and down; Aside, to the view's right edge and back (Red
+    /// 2026-12-04 20:41: "手机在暂时被拿到一边"; on the desktop too since 2026-12-05 08:07:22 "右边 + D2"). [Preserve]: their body
+    /// parses its member Aside by name (CoreLink's Enum.Parse).</summary>
+    [UnityEngine.Scripting.Preserve]
+    public enum Axis { Vertical = 0, Aside = 1 }
+    /// <summary>The axis of the current or last lower or raise: set as one starts (a stroke's drive included), kept until Lift is
+    /// 0 or 1. While FrontRoomsPhoneView.AsideBodyReady is true every lower and raise is Aside, on a handheld (the swipes, RB or
+    /// View, a key, RUN, a raise from code, the cradle's raise) and on the desktop alike (D2: Tab, a pad's RB or View, RUN, a raise
+    /// from code, the cradle's raise; a mouse has no stroke); Vertical everywhere while it is false (GESTURE_SPEC 5.7: until
+    /// 游戏视觉's body maps the axis a stroke drives nothing and its commit plays the vertical raise or drop).</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static Axis LiftAxis { get; internal set; }
+    /// <summary>LiftAxis is Aside (their body binds a Func&lt;bool&gt; with no boxing).</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static bool LiftAside => LiftAxis == Axis.Aside;
+    /// <summary>The aside travel in Screen px (ScreenRect's space): Screen.width - BodyRect.xMin + 3 % of BodyRect.width, so 游戏视觉's
+    /// body is fully out of view by a = 0.92-0.96 (motion_iface.md section 2); 0 while ScreenRect is not valid. The pose's x shift
+    /// is exactly a x AsideTravelPx, a = 1 - Lift.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static float AsideTravelPx { get; internal set; }
+    /// <summary>Ours, their body need not bind it: a finger drives Lift this frame.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static bool LiftHeld { get; internal set; }
+    /// <summary>Ours: Lift's speed, Lift/s, signed (the interruption rule projects it on a new direction, MS 1.5).</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static float LiftVelocity { get; internal set; }
+    /// <summary>Ours: the rules say raised. It rises at RaiseStarted and falls at LowerStarted, in the frame the rules switch (a
+    /// stroke's commit, a key's press). The content rule's key (GESTURE_SPEC 5.4): while it is false the screen the view hands
+    /// 游戏视觉's panel (FrontRoomsPhoneView.RaisedScreen, StripTexture) carries nothing to read on the aside path or under a
+    /// thumb; γ's in-hand hand-over (the held sway) carries what the flat layer draws, through the 0.10 s dark beat too (check
+    /// F1, 12-05). Their body may key a dark incoming panel to it. runs/heldmotion may make it fall earlier, never later.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static bool ScreenAwake { get; internal set; }
+    /// <summary>The Lift a raise started from: a touch commit's (RaiseFrom), else 0 (a key, a pad, PH3, the cradle). The aside axis
+    /// continues from the published Lift whatever it says; kept for the view.</summary>
+    internal static float RaiseStartLift { get; private set; }
     /// <summary>The screen the phone shows.</summary>
     public static FrontRoomsPhonePage Showing { get; private set; }
     /// <summary>The desktop pointer is out (the right mouse button held): the view stops turning.</summary>
@@ -146,13 +211,34 @@ public static class FrontRoomsPhone
     public static readonly FrontRoomsPhoneRecords Records = new FrontRoomsPhoneRecords();
 
     // ------------------------------------------------------------------ events (game code only posts audio events; A70)
+    // [Preserve] on the ones 游戏视觉's body hooks by name (CoreLink.Hook and HookOptional: RaiseStarted, LowWarning, LowerStarted;
+    // A78 delta d, their ask (2) of 12-05 01:36): iOS strips managed code at Low.
+    /// <summary>A raise begins, in the frame the rules switch: a key's or a pad's press, a raise from code, the cradle's raise, a
+    /// touch bring-back's commit (its release, or in HOLD the frame its drag crosses the commit point; A78).</summary>
+    [UnityEngine.Scripting.Preserve]
     public static event Action RaiseStarted;
     /// <summary>A lower begins: posted once at the press of every lower (the raise input in TOGGLE or HOLD, a pad, RUN per A79, a
-    /// lower from code), in the frame the rules switch, just before Lowered. 游戏视觉's body runs the screen's 0.10 s off curve
-    /// on it (ScreenOffSeconds; 系统设计's ruling 12-04, Red 23:43 "先关上再收起来").</summary>
+    /// lower from code; A78: a touch set-aside's commit, its release or the frame the thumb reaches the view's edge, and HOLD's
+    /// lift), in the frame the rules switch, just before Lowered. 游戏视觉's body runs the screen's 0.10 s off curve on it
+    /// (ScreenOffSeconds; 系统设计's ruling 12-04, Red 23:43 "先关上再收起来").</summary>
+    [UnityEngine.Scripting.Preserve]
     public static event Action LowerStarted;
+    [UnityEngine.Scripting.Preserve]
     public static event Action Lowered;
+    /// <summary>A78: a set-aside stroke is recognised (the touch layer's push starts its drive on the raised phone at rest): 游戏视觉's
+    /// body darkens the screen over 0.10 s while the body follows the thumb 1:1, with no hold (Red 2026-12-04 23:43 "先关上再收起来";
+    /// their answers in runs/heldmotion/final/HELD_MOTION_SPEC.md sections 2-3: "never wait for dark"). Once a stroke, only on the
+    /// aside axis (a handheld whose body maps it, FrontRoomsPhoneView.AsideBodyReady). The rules do not switch: a stroke that has
+    /// not committed is still raised (系统设计); its commit posts LowerStarted.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static event Action AsideDragStarted;
+    /// <summary>A78: that stroke springs back (released short, flicked back, or ended by a menu with the rules still raised): their
+    /// body wakes the screen as the phone settles. Posted by the view's TickLift as the completion back up starts, once for each
+    /// AsideDragStarted that did not end in a lower.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static event Action AsideDragCancelled;
     public static event Action<int> SegmentLost;
+    [UnityEngine.Scripting.Preserve]
     public static event Action LowWarning;
     public static event Action Died;
     /// <summary>Cradle in, phone in: point (the receptacle's face) and normal (out of the wall).</summary>
@@ -173,6 +259,24 @@ public static class FrontRoomsPhone
     static int lastSegments;
     static bool timeHeld;
     static float timeScaleBefore = 1f;
+
+    // A78: the drive (GESTURE_SPEC 5.2). The touch layer writes it at order -500 (Drive each frame a finger drives, DriveEnd at the
+    // release); the view's TickLift reads it at -480, the frame's Lift. Nothing here changes a rule: the commit reaches the host
+    // as the frame's PhoneRaiseDown or PhoneLowerDown (FrontRoomsPhoneHost.RaiseInput).
+    static bool driveOn;            // a drive started and has not ended
+    static bool driveHeld;          // its last Drive was a finger's (LiftHeld)
+    static bool driveSetAside;      // it started while the rules said raised (Lift falls with the thumb); else a bring-back
+    static bool driveTold;          // AsideDragStarted was posted for it
+    static bool driveNudge;         // the last drive was the touch layer's nudge (held false) and the rules have not switched since
+    static float driveLift;
+    static int driveFrame = -1;     // the frame of its last Drive
+    static int driveEndFrame = -1;  // the frame it ended in
+    static bool driveEndCommitted;
+    static float driveEndVelocity;  // Lift/s at its end, signed
+    // its own samples (time, Lift), for its speed when the touch layer gives none (a key mid-stroke, a lapse)
+    const int DriveSampleCount = 16;
+    static readonly float[] driveTimes = new float[DriveSampleCount], driveLifts = new float[DriveSampleCount];
+    static int driveSamples, driveSampleNext;
 
     static FrontRoomsPhone()
     {
@@ -254,6 +358,7 @@ public static class FrontRoomsPhone
         PointerActive = false;
         BackOffered = false;
         Showing = FrontRoomsPhonePage.Map;
+        ClearAside();
         FrontRoomsPhoneView.ClearEvents();
         ReleaseTime();
     }
@@ -273,23 +378,50 @@ public static class FrontRoomsPhone
         RoomDark = false;
         // The view dies in the same teardown, so its drop never finishes: the hand is down between runs.
         Lift = 0f;
+        ClearAside();
         FrontRoomsPhoneView.ClearEvents();
         ReleaseTime();
         Records.Clear();
     }
 
-    internal static void Raise()
+    // A78: the aside axis and the drive start each run clean (the view and 游戏视觉's body are made again).
+    static void ClearAside()
+    {
+        LiftAxis = Axis.Vertical;
+        AsideTravelPx = 0f;
+        LiftHeld = false;
+        LiftVelocity = 0f;
+        ScreenAwake = false;
+        RaiseStartLift = 0f;
+        driveOn = driveHeld = driveSetAside = driveTold = driveNudge = driveEndCommitted = false;
+        driveLift = driveEndVelocity = 0f;
+        driveFrame = driveEndFrame = -1;
+        driveSamples = driveSampleNext = 0;
+    }
+
+    /// <summary>A key's, a pad's, PH3's or the cradle's raise (a raise from rest, or the interruption rule while the phone moves).</summary>
+    internal static void Raise() => BeginRaise(0f);
+
+    /// <summary>A78: a touch bring-back's raise at its commit (GESTURE_SPEC 5.3 item 4): the same checks as Raise, then Raising with
+    /// the Lift it started from kept for the view (RaiseStartLift); RaiseBegins and RaiseStarted as Raise. On the aside axis the
+    /// view runs 游戏视觉's IN from the release's a and speed; on the vertical axis (the interim) the raise is today's, from 0.</summary>
+    internal static void RaiseFrom(float lift) => BeginRaise(Mathf.Clamp01(lift));
+
+    static void BeginRaise(float fromLift)
     {
         if (!Active || Raised) return;
         if (Docked) Undock(false);
         Current = Pose.Raising;
         raiseStartedAt = Time.unscaledTime;
+        RaiseStartLift = fromLift;
+        ScreenAwake = true;
+        driveNudge = false;
         FrontRoomsPhoneView.RaiseBegins();
         if (RaiseStarted != null) RaiseStarted();
     }
 
     /// <summary>Instant for control (A72): the player is free this frame; the view draws the drop (A79: the screen dark first
-    /// under 游戏视觉's body, then the drop).</summary>
+    /// under 游戏视觉's body, then the drop; A78: on the aside axis the move to the right edge).</summary>
     internal static void Lower()
     {
         if (!Raised) return;
@@ -298,6 +430,8 @@ public static class FrontRoomsPhone
         PointerActive = false;
         BackOffered = false;
         RaisedByCall = false;
+        ScreenAwake = false;
+        driveNudge = false;
         LowerStartedAt = Time.unscaledTime;
         if (LowerStarted != null) LowerStarted();
         if (Lowered != null) Lowered();
@@ -313,13 +447,125 @@ public static class FrontRoomsPhone
         return true;
     }
 
-    /// <summary>The raise's progress (0..1) in real time: the raise is the hand's, not the world's.</summary>
+    /// <summary>The raise's progress (0..1) in real time: the raise is the hand's, not the world's. A78: on the aside axis the view
+    /// settles the raise instead (SettleUp), when Lift is exactly 1.0 with nothing driving and no completion running.</summary>
     internal static void TickPose()
     {
+        if (LiftAxis == Axis.Aside) return;
         if (Current == Pose.Raising && Time.unscaledTime - raiseStartedAt >= RaiseSeconds) Current = Pose.Up;
     }
 
-    internal static float RaiseProgress => Current == Pose.Up ? 1f : Current == Pose.Raising ? Mathf.Clamp01((Time.unscaledTime - raiseStartedAt) / RaiseSeconds) : 0f;
+    /// <summary>How far into the raise: 1 when Up; while Raising, the time over RaiseSeconds on the vertical axis and the published
+    /// Lift on the aside axis (A78: the keys' readable gate at ReadableLift, PV TickInput, keeps its meaning); 0 otherwise.</summary>
+    internal static float RaiseProgress => Current == Pose.Up ? 1f : Current == Pose.Raising
+        ? (LiftAxis == Axis.Aside ? Mathf.Clamp01(Lift) : Mathf.Clamp01((Time.unscaledTime - raiseStartedAt) / RaiseSeconds)) : 0f;
+
+    /// <summary>A78: the view's TickLift on the aside axis, Lift exactly 1.0 with nothing driving or running: Raising becomes Up.</summary>
+    internal static void SettleUp()
+    {
+        if (Current == Pose.Raising) Current = Pose.Up;
+    }
+
+    // ------------------------------------------------------------------ A78: the drive (the touch layer's side, GESTURE_SPEC 5.2)
+
+    /// <summary>
+    /// A finger (or, with <paramref name="held"/> false, the touch layer's own nudge) drives Lift this frame to
+    /// <paramref name="lift"/> (FrontRoomsPhoneGesture.DriveLift: from the Lift it caught, 1:1 with the thumb). Call it each frame
+    /// the finger drives, at order -500; the first call starts the drive. A drive that starts while the rules say raised is a
+    /// set-aside (a push, or the nudge), else a bring-back. A set-aside stroke a finger drives posts AsideDragStarted once, on the
+    /// aside axis only. The rules never change here (a stroke that has not committed keeps the state it started in, 系统设计). On
+    /// the vertical axis (until 游戏视觉's body maps the aside axis) the view ignores the value: a stroke drives nothing (GESTURE_SPEC
+    /// 5.7). Only the touch layer drives, so a desktop never does: its aside axis (D2) runs the keys' timed moves alone. A frame
+    /// with no Drive while a drive is on ends it with no decision (the view's TickLift), so a drive is never left on.
+    /// </summary>
+    internal static void Drive(float lift, bool held)
+    {
+        if (!Active) return;
+        var now = Time.unscaledTime;
+        if (!driveOn)
+        {
+            driveOn = true;
+            driveSamples = driveSampleNext = 0;
+            // The rules alone tell the stroke: a bring-back starts while they say away (the band is live only then), a set-aside
+            // while they say raised. Not "Lift exactly 1.0" as well: a push may start during L4's 6 pt nudge, Lift then just under
+            // 1 (check D3, 12-05), and read as a bring-back it would post no AsideDragStarted and turn its release speed around.
+            driveSetAside = Raised;
+            driveTold = held && driveSetAside && FrontRoomsHandheld.Active && FrontRoomsPhoneView.AsideBodyReady;
+            driveNudge = !held;
+            if (driveTold && AsideDragStarted != null) AsideDragStarted();
+        }
+        driveLift = Mathf.Clamp01(lift);
+        driveHeld = held;
+        driveFrame = Time.frameCount;
+        driveTimes[driveSampleNext] = now;
+        driveLifts[driveSampleNext] = driveLift;
+        driveSampleNext = (driveSampleNext + 1) % DriveSampleCount;
+        driveSamples = Mathf.Min(driveSamples + 1, DriveSampleCount);
+    }
+
+    /// <summary>
+    /// The drive ends (at order -500): the release, or the edge frame, with <paramref name="committed"/> as
+    /// FrontRoomsPhoneGesture.Commits decided (the rules switch through the frame's PhoneRaiseDown or PhoneLowerDown, which the
+    /// touch layer sets with it); in HOLD at the commit point's crossing (committed; the thumb then holds without driving); a key
+    /// or pad press during the stroke, a menu, a cancelled touch: committed false, <paramref name="vToward"/> 0 (no decision:
+    /// GESTURE_SPEC 4.5). <paramref name="vToward"/>: the thumb's release speed toward the stroke's goal, pt/s (right for a
+    /// set-aside, left for a bring-back; negative away from it), the value Commits took. The view's TickLift then runs 游戏视觉's
+    /// OUT or IN toward the rules' rest from where the phone is, at that speed projected on the new direction (0: the drive's
+    /// own speed, MS 1.5's interruption rule).
+    /// </summary>
+    internal static void DriveEnd(bool committed, float vToward)
+    {
+        if (!driveOn) return;
+        driveOn = false;
+        driveEndFrame = Time.frameCount;
+        driveEndCommitted = committed;
+        var travelPt = AsideTravelPx / Mathf.Max(.01f, FrontRoomsHandheld.PointScale);
+        driveEndVelocity = vToward != 0f && travelPt > 0f
+            ? (driveSetAside ? -vToward : vToward) / travelPt
+            : DriveSpeed();
+    }
+
+    // The drive's own Lift speed: the least-squares slope of its last FrontRoomsPhoneGesture.VelocityWindow (GESTURE_SPEC 4.1),
+    // else the last frame's.
+    static float DriveSpeed()
+    {
+        var since = Time.unscaledTime - FrontRoomsPhoneGesture.VelocityWindow;
+        var inWindow = 0;
+        for (var i = 0; i < driveSamples; i++) if (driveTimes[i] >= since) inWindow++;
+        return inWindow >= 2 ? FrontRoomsPhoneGesture.Slope(driveTimes, driveLifts, driveSamples, since) : LiftVelocity;
+    }
+
+    /// <summary>A drive is on (started, not ended).</summary>
+    internal static bool DriveActive => driveOn;
+    /// <summary>The drive was written this frame: TickLift publishes its value.</summary>
+    internal static bool DrivenThisFrame => driveOn && driveFrame == Time.frameCount;
+    internal static float DriveValue => driveLift;
+    internal static bool DriveHeld => driveHeld;
+    /// <summary>The last drive (on or ended) started while the rules said raised (a set-aside); DriveToldStart: AsideDragStarted was
+    /// posted for it and no AsideDragCancelled since.</summary>
+    internal static bool DriveSetAside => driveSetAside;
+    internal static bool DriveToldStart => driveTold;
+    /// <summary>A78 (check D3, 12-05): the phone's only motion is L4's nudge, the touch layer's 6 pt dip on a plastic tap (a drive held
+    /// false), or the completion back to 1.0 that follows it, with the rules raised throughout. The view's touch tests take new
+    /// fingers then as at rest: the nudge is not the phone moving aside (GESTURE_SPEC 5.4), and refusing them would drop a tap on a
+    /// key or the glass for about 0.3 s after every plastic tap. A finger's drive, a key or a raise ends it.</summary>
+    internal static bool NudgeMotion => driveNudge && Raised;
+    /// <summary>A drive ended this frame, and how: committed (the host raises with RaiseFrom), its Lift speed at the end.</summary>
+    internal static bool DriveEndedThisFrame => driveEndFrame == Time.frameCount;
+    internal static bool DriveCommittedThisFrame => driveEndFrame == Time.frameCount && driveEndCommitted;
+    internal static float DriveEndVelocity => driveEndVelocity;
+
+    /// <summary>The view's TickLift: a drive with no Drive this frame ends with no decision (the touch layer ends each drive itself;
+    /// this keeps GESTURE_SPEC 4.5's invariant should one be left on).</summary>
+    internal static void DriveLapsed() => DriveEnd(false, 0f);
+
+    /// <summary>The view's TickLift: the set-aside stroke that posted AsideDragStarted springs back (the rules still raised).</summary>
+    internal static void PostAsideDragCancelled()
+    {
+        if (!driveTold) return;
+        driveTold = false;
+        if (AsideDragCancelled != null) AsideDragCancelled();
+    }
 
     /// <summary>Drain while raised and charge while docked, in world seconds (the caller passes 0 while the world is stopped).</summary>
     internal static void TickBattery(float worldSeconds)

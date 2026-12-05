@@ -75,8 +75,8 @@ using UnityEngine.Rendering.RendererUtils;
 ///   r = (a - 0.12) / 0.88), out of view by a = 0.92-0.96 on every handheld; under Reduce Motion the slide alone. While
 ///   it moves on that axis and the view hands its raised screen (its layer hidden for the turn) the panel draws the
 ///   whole screen itself in the layer's shading (FrontRooms/PhoneLCD mode 3), picked at beginCameraRendering; at a = 0
-///   the pose is the registered one and the layer takes over. The world dim stays linear in Lift. On the desktop the
-///   core keeps the vertical axis (the A78 spec's D1). Until the core has the aside, a tool drives it (A78's clone
+///   the pose is the registered one and the layer takes over. The world dim stays linear in Lift. Since 12-05 10:00 the desktop
+///   (WebGL included) runs the aside too: Red 08:07 "右边 + D2", 交互设计's land_deskright, the phone at the right. Until the core has the aside, a tool drives it (A78's clone
 ///   harness: LiftAxisOverride, AsideOverride, AsideTravelPxOverride, RaisedMaskOverride, RaisedStripOverride,
 ///   ClockStepOverride, ToolLowerStarted) and shows Red's other options (AsideOption); none of them changes anything
 ///   unless set.
@@ -554,13 +554,25 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
                 Lcd.State == FrontRoomsPhoneLcd.Power.Dead ? 1f : 0f, 0f));
         }
         ScreenLight = Lcd != null && raise > 0f ? Lcd.ShownBacklight : 0f;
+        // Down, the sway starts over from the view at the next raise (a turn made while the phone was down is not a lag to swing
+        // out of: without this the bring-back's first frames whipped through it) and the body counts as registered (交互设计 12-05
+        // 06:13: it hands its raised screen only while Lift > 0, and the statics now read registered while down too).
+        if (raise <= 0f)
+        {
+            swayInit = false;
+            swayRegistered = true;
+            swayGate = 0f;
+        }
         // The hand-over (A78 revision): registered = the last pose's raw sway within RegisteredPx / RegisteredDeg and not
         // moving aside; the layer's weight steps HandoverFrames frames each way, once a frame, before the view's LateUpdate.
         ScreenRegistered = !core || (swayRegistered && !aside);
         if (handoverFrame != Time.frameCount)
         {
             handoverFrame = Time.frameCount;
-            handover = Mathf.MoveTowards(handover, ScreenRegistered ? 1f : 0f, 1f / HandoverFrames);
+            // the layer gives way only once the panel has drawn the view's raised screen (maskOk, its last PickScreen): until then
+            // the weight holds at 1, the layer stays and the sway's gate stays shut, so no frame shows neither screen
+            var target = ScreenRegistered || (!aside && !maskOk) ? 1f : 0f;
+            handover = Mathf.MoveTowards(handover, target, 1f / HandoverFrames);
         }
         RegisteredWeight = handover;
         wasDrawn = raise > 0f;
@@ -962,7 +974,7 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             var dist = lcdSize.y / (2f * camT2 * h);
             var slide = square ? u * (ndcY + bodyTop / Mathf.Max(lcdSize.y, 1e-4f) * 2f * h + 1f) : 0f;
             var dir = new Vector3((ndcX + sx) * camT2 * aspect, (ndcY - slide + sy) * camT2, 1f);
-            // the aside's retreat along the ray (the aside never runs on WebGL, a desktop: kept for the same pose)
+            // the aside's retreat along the ray (WebGL's desktop runs the aside since 12-05, D2)
             var at = dir * (dist * (ViewDistance + back) / ViewDistance);
             // Square, the face stays parallel to the image plane and the rig is sheared by the lens shift it stands at
             // (kx, ky = dir.x, dir.y at dir.z 1): the camera's own projection then draws the phone as natively, its
@@ -1064,7 +1076,8 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     {
         var camT = camera.transform;
         var e = camT.rotation.eulerAngles;
-        var amount = !atRest || !HeldSway || !Supported || FrontRoomsHandheld.ReduceMotion ? 0f
+        // not Live (the reader's hold at timeScale 0, a pause): settled, so the peek's glass meets the panel (交互设计 12-05 10:00, (c))
+        var amount = !atRest || !HeldSway || !Supported || FrontRoomsHandheld.ReduceMotion || (CoreDriven && !CoreLink.Live) ? 0f
             : Mathf.Clamp01(FrontRoomsSettings.CameraMotionPercent / 100f);
         var step = dt <= 0f ? 0f : ClockStepOverride >= 0f ? ClockStepOverride : dt;
         var yawC = e.y;
@@ -1378,6 +1391,7 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         // the panel's copy from a frame or two before (a picture under 50 ms old).
         var own = aside || !swayRegistered || handover < 1f;
         var mask = !own ? null : RaisedMaskOverride != null ? RaisedMaskOverride : CoreLink.RaisedScreen;
+        if (mask != null && !MaskSizeOk(mask)) mask = null;
         var strip = RaisedStripOverride != null ? RaisedStripOverride : CoreLink.StripTexture;
         var weight = aside ? 1f : 1f - handover;
         if (mask != null && raisedCopy.Take(mask))
@@ -1397,11 +1411,42 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         Lcd.ShowField(fieldTint);
     }
 
+    // The view's raised screen must be the panel's own grid (144 x 192 dots, or the half-dot 288 x 384): the panel takes its row count
+    // from the mask, so a taller canvas (a scroll buffer) would be squeezed into the glass and its lines would land on the strip
+    // (系统设计 12-05 02:4x, on Red's crop: 12-dot rows for 14, 192 / 224). Any other size is refused, logged once a size, and the panel
+    // shows the field; the view should hand the visible 144 x 192 window.
+    static Vector2Int warnedMaskSize = new Vector2Int(-1, -1);
+
+    bool MaskSizeOk(Texture mask)
+    {
+        var d = Lcd.Dots;
+        int w = mask.width, h = mask.height;
+        if ((w == d.x && h == d.y) || (w == 2 * d.x && h == 2 * d.y)) return true;
+        if (warnedMaskSize.x != w || warnedMaskSize.y != h)
+        {
+            warnedMaskSize = new Vector2Int(w, h);
+            Debug.LogWarning("[FrontRoomsPhoneBody] the view's raised screen is " + w + " x " + h + ", not the panel's " + d.x + " x " + d.y + " (or "
+                + 2 * d.x + " x " + 2 * d.y + "): refused, the panel shows the field (hand the visible " + d.x + " x " + d.y + " window).");
+        }
+        return false;
+    }
+
     static void OnBeginCamera(ScriptableRenderContext context, Camera camera)
     {
         var body = Current;
         if (camera == null || camera.cameraType != CameraType.Game) return;
-        if (camera.targetTexture != null && camera != CameraOverride) return;
+        // WebGL draws the held phone with the camera itself (Default layer), so a picture rendered into a texture (the settings'
+        // GRAPHICS preview, a pause's frost) would show a second phone: hidden for that render, shown again after it (交互设计 12-05
+        // 10:00, (b)). Natively the phone has its own pass on layer 29, which no texture render draws.
+        if (camera.targetTexture != null && camera != CameraOverride)
+        {
+            if (!Supported && body != null && body.raise > 0f)
+            {
+                body.SetDrawn(false);
+                hiddenForCamera = camera;
+            }
+            return;
+        }
         // no game camera ever draws the phone's layer itself
         if ((camera.cullingMask & LayerBit) != 0) camera.cullingMask &= ~LayerBit;
         if (body == null || !body.isActiveAndEnabled) return;
@@ -1435,7 +1480,11 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         p.cullingMask = (uint)LayerBit;
         p.cullingOptions &= ~(CullingOptions.OcclusionCull | CullingOptions.ShadowCasters);
         var vp = body.projMatrix * body.viewMatrix;
-        GeometryUtility.CalculateFrustumPlanes(vp, Planes);
+        // The culling planes of a 150-degree frustum about the virtual view, not the narrow lens-shifted one the phone is drawn with:
+        // only layer 29 (the phone) is culled here and it is always in view while held, so a wide frustum costs nothing, while the
+        // narrow one could cull the whole phone for a frame on a fast turn or a run when its bounds lagged the pose set just above
+        // (Red 12-05 07:54, 交互设计's chat: "目前在跑步的时候有些时候手机会直接消失，或者视角转的快了一点点的时候也一样").
+        GeometryUtility.CalculateFrustumPlanes(Matrix4x4.Perspective(150f, 1f, camera.nearClipPlane, camera.farClipPlane) * body.viewMatrix, Planes);
         for (var i = 0; i < 6; i++) p.SetCullingPlane(i, Planes[i]);
         p.cullingPlaneCount = 6;
         p.cullingMatrix = vp;
@@ -1462,7 +1511,16 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     static void OnEndCamera(ScriptableRenderContext context, Camera camera)
     {
         PostLink.Unbind();
+        if (hiddenForCamera != null && hiddenForCamera == camera)
+        {
+            hiddenForCamera = null;
+            var body = Current;
+            if (body != null) body.SetDrawn(body.raise > 0f);
+        }
     }
+
+    // WebGL: the texture render the held phone is hidden for (OnBeginCamera), shown again at its end.
+    static Camera hiddenForCamera;
 
     // ---------------------------------------------------------------- the run
 
@@ -1516,7 +1574,7 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         static Link<Texture> stripTexture, raisedScreen;
         static Link<Texture2D> dockedScreen;
         static MemberInfo drawBezel, liftAxis, asideReady;
-        static Link<bool> raised;
+        static Link<bool> raised, live;
         static long asideValue = 1;
         static int warnings, raises, lowers;
 
@@ -1608,6 +1666,7 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             // the A78 revision (optional: a core without them is today's): Raised (the player wants it up) and A79's
             // LowerStarted (every lower's press; the interaction line's land_a79)
             raised = new Link<bool>(Optional(phone, "Raised"));
+            live = new Link<bool>(Optional(phone, "Live"));
             HookOptional(phone, "LowerStarted", nameof(OnLowerStarted));
         }
 
@@ -1813,6 +1872,8 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         /// <summary>The core has Raised (the player wants the phone up).</summary>
         public static bool HasRaised => Has(raised);
         public static bool Raised => Read(raised, true);
+        /// <summary>The core's Live (the phone up and answering; false in the reader's hold and a pause); true without one.</summary>
+        public static bool Live => Read(live, true);
 
         /// <summary>True once per RaiseStarted the core posted since the last call.</summary>
         public static bool TakeRaise()

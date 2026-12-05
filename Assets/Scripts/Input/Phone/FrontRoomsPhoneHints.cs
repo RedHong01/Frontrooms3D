@@ -67,19 +67,21 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
     }
 
     /// <summary>PHONE HINTS' read (08:59, IA §8.2): ON while a hint the input in hand can show is not learned; with touch in
-    /// hand, while any keyboard or pad hint is not.</summary>
+    /// hand, while any keyboard or pad hint is not, or one of A78's first-time touch cues (GESTURE_SPEC 16 L7: the edge mark and
+    /// PUT AWAY, learned as X2's words are, FrontRoomsTouchControls.PhoneCuesOn).</summary>
     public static bool PhoneHintsOn
     {
         get
         {
             var touch = FrontRoomsHandheld.Active && FrontRoomsTouchControls.CurrentMode == FrontRoomsTouchControls.InputMode.Touch;
-            if (touch) return Unlearned(false) != 0 || Unlearned(true) != 0;
+            if (touch) return Unlearned(false) != 0 || Unlearned(true) != 0 || FrontRoomsTouchControls.PhoneCuesOn;
             return Unlearned(FrontRoomsInput.PadInUse) != 0;
         }
     }
 
-    /// <summary>PHONE HINTS' write: OFF (<paramref name="learned"/> true) retires every keyboard and pad hint, ON gives them all
-    /// back. A menu action, so it saves at once.</summary>
+    /// <summary>PHONE HINTS' write: OFF (<paramref name="learned"/> true) retires every keyboard and pad hint and A78's two touch
+    /// cues (L7, through the touch layer, which also restarts their counts), ON gives them all back. A menu action, so it saves
+    /// at once.</summary>
     public static void SetPhoneHintsTaught(bool learned)
     {
         for (var i = 0; i < Count; i++)
@@ -87,6 +89,8 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
             SetTaught((Hint)i, false, learned);
             SetTaught((Hint)i, true, learned);
         }
+        FrontRoomsTouchControls.SetPhoneCuesTaught(learned);
+        savePending = true;
         SaveIfPending();
     }
 
@@ -150,6 +154,12 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
     const float BodyGapMin = 4f;
     const float FlashGap = 12f;           // desktop: over the flash slot's box
     const float DesktopMargin = 72f, HandheldMargin = 16f;
+    // Desktop: what stands under the crosshair while the phone is up, its stamina dashes (FrontRooms3DGame.BuildHud: five 24 x 6 u
+    // segments centred 92 u under the view's middle, shown whenever stamina is below full, the phone up or not; the prompt at -45 u
+    // and the hold bar at -68 u stay empty while it is up, PhoneAim), their bottom 95 u under the middle, and 4 u kept under them;
+    // the tallest column there, three lines, none wrapped (Pitch x 3 less the gap over the top one; chip 1 on a desktop)
+    const float UnderCrosshair = 95f, CrosshairGap = 4f;
+    const float ColumnTallest = 3f * Pitch - (Pitch - Band);
     const float ScaleFloor = .9f, ScaleStep = .005f;
 
     enum Phase { Empty, In, On, Pressed, Out }
@@ -604,9 +614,112 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
         if (layoutDirty) return true;
         if (Screen.width != laidW || Screen.height != laidH || FrontRoomsLanguage.Current != laidLanguage || setKind != laidKind) return true;
         if (FrontRoomsPhone.BodyRect != laidBody || FrontRoomsPhone.ScreenRect != laidGlass) return true;
-        if (FrontRoomsHandheld.Active && FrontRoomsHandheld.SafeAreaPixels != laidSafe) return true;
+        // A78 (B10): keyed on the bleed safe area, where the column now stands
+        if (FrontRoomsHandheld.Active && HandheldSafe() != laidSafe) return true;
         return false;
     }
+
+    // A78 (BUILD_BRIEF B10; HP section 5): a handheld's bleed safe area (iOS's, less a camera band iOS folded in), as the glass
+    // and the touch layout keep to it; in iOS's own area the settled Duo outer's 84 pt left band left the inner side 64 pt.
+    static Rect HandheldSafe()
+    {
+        var area = FrontRoomsHandheld.BleedSafeAreaPixels;
+        return area.width > 0f && area.height > 0f ? area : FrontRoomsHandheld.SafeAreaPixels;
+    }
+
+    /// <summary>
+    /// A78 (BUILD_BRIEF 2.6, build_now B10; HP section 5): where the column stands, by view, in the HUD canvas's units (points on a
+    /// handheld). PlaceColumn, ColumnEdge and ColumnBox are Layout's own placement as pure functions of the body and the glass at
+    /// Lift 1, the safe area the column keeps to and the view's width, so FrontRoomsPhoneHintsTests checks each side and view
+    /// (check G1, 12-05). With the phone at the right edge the column stands on the body's inner side: phones (short side under
+    /// 600 pt) end each line 12 pt left of the body and of G's flash slot, whichever is further left, the far limit the bleed safe
+    /// area's left edge + 16, the foot as landed (low at the bottom left, in the periphery); large views
+    /// (FrontRoomsHandheld.IsTablet) beside the body, each line ending 12 pt left of it, the foot over the flash slot (its top + 12);
+    /// a desktop beside the body, each line ending 12 u left of it, the foot as landed (the glass's bottom, at least the flash slot's
+    /// top + 12), never so high that three lines reach the stamina dashes under the crosshair (95 u under the middle, less 4 u):
+    /// since Red's 2026-12-05 08:07:22 "右边 + D2" the desktop's phone stands at the right at every size, its glass's bottom a third
+    /// of the body's reach up, so at 150 % and LARGE (16:9) a column from there would have crossed the dashes, and at LARGE reached
+    /// 5 u into the crosshair's box. Otherwise (a desktop phone not right of the middle, which B15's slide left at its centre below
+    /// 125 % and nothing does now) the landed rule: right of the body. Every line keeps the ladder (nothing dropped, the margin
+    /// kept).
+    /// </summary>
+    internal struct ColumnPlace
+    {
+        /// <summary>G's flash slot: on a handheld its own (FrontRooms3DGame's mobile layout, mobileFlashBox), frame-centred and
+        /// clamped to the bleed safe area, min(410, safe width - 32) wide, from the safe bottom + 8, 52 tall; on a desktop the 920 x
+        /// 120 box (FrontRooms3DGame 4280).</summary>
+        public Rect Flash;
+        /// <summary>A handheld view; the column stands on the body's inner side, each line ending at the near edge (every
+        /// handheld, and every desktop since its phone stands at the right); a large view (beside the body only, the foot over the
+        /// flash slot).</summary>
+        public bool Handheld, Inner, Large;
+        /// <summary>The far limit no line passes: the safe area's far edge less the margin (16 pt on a handheld, 72 u on a desktop).</summary>
+        public float Limit;
+        /// <summary>The lowest line's foot, before the corners.</summary>
+        public float Foot;
+    }
+
+    /// <summary>The view's side, far limit and foot (see ColumnPlace). <paramref name="glass"/>, <paramref name="safe"/>: the raised
+    /// glass and the safe area the column keeps to (a handheld's bleed safe area; the whole view on a desktop), canvas units;
+    /// <paramref name="viewWidth"/>: the view's width in the same units; <paramref name="tablet"/>: FrontRoomsHandheld.IsTablet;
+    /// <paramref name="slid"/>: the desktop's phone stands right of the view's middle (FrontRoomsPhoneView.PhoneSlid: every desktop
+    /// since 12-05 08:07, the name B15's slide's).</summary>
+    internal static ColumnPlace PlaceColumn(Rect glass, Rect safe, float viewWidth, bool handheld, bool tablet, bool slid)
+    {
+        Rect flash;
+        if (handheld)
+        {
+            var fw = Mathf.Min(410f, safe.width - 32f);
+            var cx = Mathf.Clamp(viewWidth * .5f, safe.xMin, safe.xMax);
+            flash = new Rect(cx - fw * .5f, safe.yMin + 8f, fw, 52f);
+        }
+        else flash = new Rect(safe.width * .5f - 460f, 72f, 920f, 120f);
+        var inner = handheld || slid;
+        var large = handheld && tablet;
+        var margin = handheld ? HandheldMargin : DesktopMargin;
+        var foot = large ? flash.yMax + FlashGap
+            : handheld ? Mathf.Max(glass.yMin, safe.yMin + HandheldMargin) : Mathf.Max(glass.yMin, flash.yMax + FlashGap);
+        // The desktop (Red 12-05 08:07:22 "右边 + D2"): the glass's bottom a third of the body's reach up, three lines from it would
+        // cross the stamina dashes under the crosshair at 150 % and LARGE; they stand lower then, the top line CrosshairGap under
+        // them (the safe area is the whole view there, so its middle is the crosshair's), never under the flash slot's top + 12
+        if (!handheld)
+            foot = Mathf.Max(flash.yMax + FlashGap, Mathf.Min(foot, safe.center.y - UnderCrosshair - CrosshairGap - ColumnTallest));
+        return new ColumnPlace
+        {
+            Flash = flash,
+            Handheld = handheld,
+            Inner = inner,
+            Large = large,
+            Limit = inner ? safe.xMin + margin : safe.xMax - margin,
+            Foot = foot,
+        };
+    }
+
+    /// <summary>The column's near edge at <paramref name="gap"/> from the body (the ladder's 12, then 4): on the inner side the
+    /// lines' right end, left of the body and, on a phone, of the flash slot, whichever is further left; else their left start,
+    /// right of the body (a handheld is always on the inner side). <paramref name="column"/>: the room from there to the far
+    /// limit.</summary>
+    internal static float ColumnEdge(ColumnPlace c, Rect body, float gap, out float column)
+    {
+        float x0;
+        if (c.Inner)
+        {
+            x0 = body.xMin - gap;
+            if (c.Handheld && !c.Large) x0 = Mathf.Min(x0, c.Flash.xMin - gap);
+            column = x0 - c.Limit;
+        }
+        else
+        {
+            x0 = body.xMax + gap;
+            column = c.Limit - x0;
+        }
+        return x0;
+    }
+
+    /// <summary>The column's box, <paramref name="widest"/> by <paramref name="height"/>, at the near edge <paramref name="x0"/> and
+    /// the foot <paramref name="foot"/> (on the inner side it ends at x0): what ClearCornerBlock moves last on a handheld.</summary>
+    internal static Rect ColumnBox(ColumnPlace c, float x0, float foot, float widest, float height) =>
+        new Rect(c.Inner ? x0 - widest : x0, foot, widest, height);
 
     void Layout()
     {
@@ -618,7 +731,7 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
         laidBody = FrontRoomsPhone.BodyRect;
         laidGlass = FrontRoomsPhone.ScreenRect;
         handheld = FrontRoomsHandheld.Active;
-        laidSafe = handheld ? FrontRoomsHandheld.SafeAreaPixels : new Rect(0f, 0f, Screen.width, Screen.height);
+        laidSafe = handheld ? HandheldSafe() : new Rect(0f, 0f, Screen.width, Screen.height);
         chip = handheld ? FrontRoomsKeyHud.ChipScaleHandheld : 1f;
         k = handheld ? FrontRoomsHandheld.PointScale : Mathf.Sqrt(Screen.width / 1920f * (Screen.height / 1080f));
         if (!(k > .01f)) k = 1f;
@@ -627,28 +740,23 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
         var body = Units(laidBody);
         var glass = Units(laidGlass);
         var safe = Units(laidSafe);
-        Rect flash;
-        if (handheld)
-        {
-            var fw = Mathf.Min(410f, safe.width - 32f);
-            flash = new Rect(safe.center.x - fw * .5f, safe.yMin + 8f, fw, 52f);       // FrontRooms3DGame 4462, 4476-4477
-        }
-        else flash = new Rect(safe.width * .5f - 460f, 72f, 920f, 120f);             // FrontRooms3DGame 4280
-        var limit = safe.xMax - (handheld ? HandheldMargin : DesktopMargin);
-        var y0 = handheld ? Mathf.Max(glass.yMin, safe.yMin + HandheldMargin) : Mathf.Max(glass.yMin, flash.yMax + FlashGap);
+        // A78 (B10): the side, the far limit and the foot by view (PlaceColumn, the per-view Editor checks' seam)
+        var runView = FrontRoomsPhoneView.RunView;
+        var place = PlaceColumn(glass, safe, Screen.width / k, handheld, FrontRoomsHandheld.IsTablet, runView != null && runView.PhoneSlid);
+        var y0 = place.Foot;
         var tol = .5f / k;
         EnsureFaces();
         for (var i = 0; i < setCount; i++) WriteWords(slots[i]);
 
-        // The ladder: nothing is ever dropped and the right margin is never narrowed.
+        // The ladder: nothing is ever dropped and the far margin is never narrowed. x0 is the column's near edge: its left
+        // right of the body, its right end on the inner side.
         var x0 = 0f;
         var widest = 0f;
         for (var step = 0; step < 5; step++)
         {
             var gap = step == 0 ? BodyGap : BodyGapMin;
-            x0 = body.xMax + gap;
-            if (handheld) x0 = Mathf.Max(x0, flash.xMax + gap);
-            var column = limit - x0;
+            float column;
+            x0 = ColumnEdge(place, body, gap, out column);
             var s = step == 2 || step == 4 ? ScaleFloor : 1f;
             if (step == 2) s = FitScale(column, tol);
             else Measure(s);
@@ -669,7 +777,8 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
         for (var i = 0; i < setCount; i++) total += pitch + (slots[i].Wrapped ? band : 0f);
         if (handheld)
         {
-            var box = new Rect(x0, y0, widest, total - (pitch - band));
+            // The rounded corners and cutouts last (A78: on the inner side the box ends at x0)
+            var box = ColumnBox(place, x0, y0, widest, total - (pitch - band));
             var clear = FrontRoomsHandheld.ClearCornerBlock(box);
             x0 += clear.x - box.x;
             y0 += clear.y - box.y;
@@ -678,7 +787,9 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
         for (var i = setCount - 1; i >= 0; i--)
         {
             var sl = slots[i];
-            sl.Rect.anchoredPosition = new Vector2(Snap(x0), Snap(foot));
+            // On the inner side each line ends at x0 (right-aligned); right of the body each starts there.
+            var x = place.Inner ? x0 - (sl.Wrapped ? sl.WrapW : sl.LineW) : x0;
+            sl.Rect.anchoredPosition = new Vector2(Snap(x), Snap(foot));
             Arrange(sl, band);
             foot += pitch + (sl.Wrapped ? band : 0f);
         }

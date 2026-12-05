@@ -296,10 +296,11 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         root = (RectTransform)transform;
         root.anchorMin = Vector2.zero; root.anchorMax = Vector2.one; root.offsetMin = root.offsetMax = Vector2.zero;
         // The handheld sheet's look (Red, 2026-10-24: one black frosted sheet): the paused frame, frosted, under black at
-        // 86 %. The root Image only takes the pointer. (A translucent sheet over the light pause wash reads grey: UI blends
-        // in linear light.)
+        // 86 %. The root Image takes the pointer and backs the frost in opaque Ink, so the sheet hides the game camera's
+        // screen even where the frost's alpha is not 1: a re-warm poses that camera under it (SetCover). (A translucent sheet
+        // over the light pause wash reads grey: UI blends in linear light.)
         sheet = gameObject.AddComponent<Image>();
-        sheet.color = new Color(0f, 0f, 0f, 0f);
+        sheet.color = Ink;
         frost = new GameObject("Paused frame (frosted)", typeof(RectTransform)).AddComponent<RawImage>();
         frost.transform.SetParent(root, false);
         frost.raycastTarget = false;
@@ -455,12 +456,14 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
             phoneRowPage = null;
             DrawPhone();
         }
+        SetCover();
     }
 
     void SetPeek(bool value)
     {
         Peeking = value;
         if (overlayGroup != null) overlayGroup.alpha = value ? 0f : 1f;
+        SetCover();
         if (peekLayer != null) peekLayer.gameObject.SetActive(value);
         if (peekMeter != null) peekMeter.gameObject.SetActive(phoneRowPage == null);
         if (value && peekBar != null) peekBar.Set(PeekStepRow() != null ? PeekStep : PeekLook);
@@ -1753,29 +1756,34 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         }
     }
 
-    // 游戏视觉's warm pass (技术美术's title loading, research/tech_art/40_title_loading.md §4) tours with the game camera
-    // itself, so while FrontRoomsWarmPass.Running reads true the picture keeps its last frame and an opening takes no frost
-    // (游戏视觉, 2026-12-05 00:1x). Read by name: the class lands later, on another account; while it is absent there is
-    // nothing to hold. Once it is in main this can become a direct read.
-    static System.Func<bool> warmPassRunning;
-    static bool warmPassLooked;
+    // 游戏视觉's warm pass (技术美术's title loading, research/tech_art/40_title_loading.md §4) moves the game camera itself,
+    // so while FrontRoomsWarmPass.Running reads true (its startup pass, or a re-warm under this sheet) the picture keeps its
+    // last frame and an opening takes no frost (游戏视觉, 2026-12-05 00:1x; a direct read since the class reached main, 10:08).
+    static bool WarmPassRunning() => FrontRoomsWarmPass.Running;
 
-    static bool WarmPassRunning()
+    // The other half of their contract (游戏视觉 12-05 10:1x): while this sheet covers the screen (open, not peeking) it says so
+    // in FrontRoomsWarmPass.ScreenCovered, and a pipeline key changed here (a preset, ANTI-ALIASING, BLOOM, HDR RENDER) is
+    // re-warmed under it a second after it settles: six views round the camera, posed only inside the game camera's own
+    // screen renders, which the opaque root hides, so play after the sheet closes meets no first-use pipeline builds. A peek
+    // shows the live game, so it lifts the cover and the tour stops. Written on a change only, so this sheet never clears
+    // another owner's cover (the touch sheet's, 交互设计's).
+    bool coverSet;
+
+    void SetCover()
     {
-        if (!warmPassLooked)
-        {
-            warmPassLooked = true;
-            const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public
-                | System.Reflection.BindingFlags.NonPublic;
-            var type = System.Type.GetType("FrontRoomsWarmPass");
-            var getter = type?.GetProperty("Running", any)?.GetGetMethod(true);
-            var field = type?.GetField("Running", any);
-            if (getter != null && getter.ReturnType == typeof(bool))
-                warmPassRunning = (System.Func<bool>)System.Delegate.CreateDelegate(typeof(System.Func<bool>), getter);
-            else if (field != null && field.FieldType == typeof(bool))
-                warmPassRunning = () => (bool)field.GetValue(null);
-        }
-        return warmPassRunning != null && warmPassRunning();
+        var covered = open && !Peeking && isActiveAndEnabled;
+        if (covered == coverSet) return;
+        coverSet = covered;
+        FrontRoomsWarmPass.ScreenCovered = covered;
+    }
+
+    void OnEnable() => SetCover();
+
+    void OnDisable()
+    {
+        if (!coverSet) return;
+        coverSet = false;
+        FrontRoomsWarmPass.ScreenCovered = false;
     }
 
     void RenderPreview()

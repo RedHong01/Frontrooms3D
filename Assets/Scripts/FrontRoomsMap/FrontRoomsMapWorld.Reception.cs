@@ -40,12 +40,14 @@ public sealed partial class FrontRoomsMapWorld
     public const string DoorKeyName = "Key · door";
 
     /// <summary>
-    /// PROVISIONAL (one place; 游戏视觉's proposed spot replaces it): where the door key lies in the station module, in metres from
-    /// the station's south-west corner, like a module marker: on Station_FrontDesk_4x4's SECURITY counter, its transaction ledge
-    /// (Kit_StationCounter_Run120 at x 9.5, z 7.5: the ledge spans x 8.91-10.09, z 7.20-7.50, top 1.07 m), west of the register
-    /// book (x 9.34-9.83), on the visitor's side. DoorKeySpotYaw turns it to read from the visitor's side (south, the start door).
+    /// The door key's spot (TWO-KEYS option C, research/ui_key_icon/two_keys/20_design.md; carried in the game visual line's RG7
+    /// package with the coordinator's OK, journal 16:05): where the door key lies in the station module, in metres from the station's south-west corner, like a
+    /// module marker: on Station_FrontDesk_4x4's SECURITY counter, its transaction ledge (Kit_StationCounter_Run120 at x 9.5, z 7.5:
+    /// the ledge spans x 8.91-10.09, z 7.20-7.50, top 1.07 m), west of the register book (x 9.34-9.83), 51 mm in from the oak's
+    /// visitor edge. The fob, ring and key lie in one line along the edge (FrontRoomsKeyAssembly.LayFlatLine: the disc west of the
+    /// root, the key east). DoorKeySpotYaw turns the root's +Z to the visitor's side (south, the start door).
     /// </summary>
-    public static readonly Vector3 DoorKeySpotLocal = new Vector3(9.12f, 1.07f, 7.30f);
+    public static readonly Vector3 DoorKeySpotLocal = new Vector3(9.145f, 1.07f, 7.243f);
     public const float DoorKeySpotYaw = 180f;
 
     /// <summary>

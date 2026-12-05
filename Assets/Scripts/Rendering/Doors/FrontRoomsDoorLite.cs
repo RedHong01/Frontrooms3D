@@ -39,13 +39,18 @@ public sealed class FrontRoomsDoorLite : MonoBehaviour
     public enum Kind { MapDoor, StreamDoor, StationSkin }
 
     /// <summary>The glass of a lite (append-only).</summary>
-    public enum Glazing : byte { Wired, Tempered }
+    public enum Glazing : byte { Wired, Tempered, WiredBalanced }
 
     /// <summary>The lite's outline for the sight test (append-only): Rect, or Round (the circle inscribed in the Rect).</summary>
     public enum Shape : byte { Rect, Round }
 
     public const string LiveMaterialName = "Glass_Wired", DarkMaterialName = "Glass_WiredDark";
     public const string TemperedLiveName = "Glass_Tempered", TemperedDarkName = "Glass_TemperedDark";
+    /// <summary>RG7's reception doors (A8, in main 12-05 08:24): the wired glass with the balanced roller wave (Glass_Wired with
+    /// _RollStrength 0.0015). Its DARK twin is made at run time as Glass_WiredDark is to Glass_Wired (the same material with
+    /// _LiteDark 1), so the lite fades and goes dark like every other wired lite (3D建模's finding: uncollected, the reception lites
+    /// never went DARK).</summary>
+    public const string BalancedLiveName = "Glass_WiredBalanced", BalancedDarkName = "Glass_WiredBalanced (dark)";
     /// <summary>LIVE to DARK and back (30_design 2.3).</summary>
     public const float FadeSeconds = .40f;
     /// <summary>The player-side sight passes inside the lite rect inset by this much (30_design 5.2).</summary>
@@ -108,6 +113,10 @@ public sealed class FrontRoomsDoorLite : MonoBehaviour
     static Material temperedLive, temperedDark;
     static readonly Stack<Material> temperedPool = new Stack<Material>();
     static int temperedMade;
+    // the balanced wired glazing's pair (the dark one made from the live one) and fade pool, made only when such a lite exists
+    static Material balancedLive, balancedDark;
+    static readonly Stack<Material> balancedPool = new Stack<Material>();
+    static int balancedMade;
     static Runner runner;
     static readonly int LiteDarkId = Shader.PropertyToID("_LiteDark"), PeekReflectId = Shader.PropertyToID("_PeekReflect"), WireSoftId = Shader.PropertyToID("_WireSoftPx");
 
@@ -220,6 +229,13 @@ public sealed class FrontRoomsDoorLite : MonoBehaviour
                     glassRenderers.Add(r);
                     glassSlots.Add(i);
                     if (LiteGlazing != Glazing.Tempered) { ReturnBorrowed(); LiteGlazing = Glazing.Tempered; }
+                }
+                else if (mats[i] != null && (mats[i].name == BalancedLiveName || mats[i].name == BalancedDarkName))
+                {
+                    // the reception doors' balanced wired glass (RG7, A8)
+                    glassRenderers.Add(r);
+                    glassSlots.Add(i);
+                    if (LiteGlazing != Glazing.WiredBalanced) { ReturnBorrowed(); LiteGlazing = Glazing.WiredBalanced; }
                 }
         }
     }
@@ -375,9 +391,11 @@ public sealed class FrontRoomsDoorLite : MonoBehaviour
         Material want;
         var dark = DarkAmount;
         var tempered = LiteGlazing == Glazing.Tempered;
+        var balanced = LiteGlazing == Glazing.WiredBalanced;
         if (tempered) EnsureTempered();
-        var liveMat = tempered ? temperedLive : liveShared;
-        var darkMat = tempered ? temperedDark : darkShared;
+        if (balanced) EnsureBalanced();
+        var liveMat = tempered ? temperedLive : balanced ? balancedLive : liveShared;
+        var darkMat = tempered ? temperedDark : balanced ? balancedDark : darkShared;
         if (PeekWeight <= 0f && dark <= 0f) want = liveMat;
         else if (PeekWeight <= 0f && dark >= 1f) want = darkMat;
         else
@@ -427,6 +445,13 @@ public sealed class FrontRoomsDoorLite : MonoBehaviour
             temperedMade++;
             return new Material(temperedLive) { name = TemperedLiveName + " (fade " + temperedMade + ")", hideFlags = HideFlags.DontSave };
         }
+        if (glazing == Glazing.WiredBalanced)
+        {
+            if (balancedPool.Count > 0) return balancedPool.Pop();
+            if ((balancedMade >= FadePoolSize && !must) || balancedLive == null) return null;
+            balancedMade++;
+            return new Material(balancedLive) { name = BalancedLiveName + " (fade " + balancedMade + ")", hideFlags = HideFlags.DontSave };
+        }
         if (pool.Count > 0) return pool.Pop();
         if (poolMade >= FadePoolSize && !must) return null;
         poolMade++;
@@ -437,6 +462,7 @@ public sealed class FrontRoomsDoorLite : MonoBehaviour
     {
         if (borrowed == null) return;
         if (borrowedGlazing == Glazing.Tempered) temperedPool.Push(borrowed);
+        else if (borrowedGlazing == Glazing.WiredBalanced) balancedPool.Push(borrowed);
         else pool.Push(borrowed);
         borrowed = null;
     }
@@ -454,6 +480,17 @@ public sealed class FrontRoomsDoorLite : MonoBehaviour
         if (temperedDark == null) temperedDark = FrontRoomsSurfaces.TryGet(TemperedDarkName);
     }
 
+    // loaded only when a balanced lite exists; its DARK twin is the live one with _LiteDark 1 (as Glass_WiredDark is to Glass_Wired)
+    static void EnsureBalanced()
+    {
+        if (balancedLive == null) balancedLive = FrontRoomsSurfaces.TryGet(BalancedLiveName);
+        if (balancedDark == null && balancedLive != null)
+        {
+            balancedDark = new Material(balancedLive) { name = BalancedDarkName, hideFlags = HideFlags.DontSave };
+            balancedDark.SetFloat(LiteDarkId, 1f);
+        }
+    }
+
     /// <summary>The shared materials (DoubleDoorKit builds its glass with them).</summary>
     public static Material LiveShared { get { EnsureShared(); return liveShared; } }
     public static Material DarkShared { get { EnsureShared(); return darkShared; } }
@@ -462,6 +499,7 @@ public sealed class FrontRoomsDoorLite : MonoBehaviour
     public static Material LiveSharedOf(Glazing glazing)
     {
         if (glazing == Glazing.Tempered) { EnsureTempered(); return temperedLive; }
+        if (glazing == Glazing.WiredBalanced) { EnsureBalanced(); return balancedLive; }
         return LiveShared;
     }
 
@@ -469,6 +507,7 @@ public sealed class FrontRoomsDoorLite : MonoBehaviour
     public static Material DarkSharedOf(Glazing glazing)
     {
         if (glazing == Glazing.Tempered) { EnsureTempered(); return temperedDark; }
+        if (glazing == Glazing.WiredBalanced) { EnsureBalanced(); return balancedDark; }
         return DarkShared;
     }
 
@@ -725,6 +764,9 @@ public sealed class FrontRoomsDoorLite : MonoBehaviour
         temperedPool.Clear();
         temperedMade = 0;
         temperedLive = temperedDark = null;
+        balancedPool.Clear();
+        balancedMade = 0;
+        balancedLive = balancedDark = null;
         holedShadows.Clear();
         holedUnits.Clear();
         holedShadows2.Clear();

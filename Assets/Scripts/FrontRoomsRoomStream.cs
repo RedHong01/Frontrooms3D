@@ -375,6 +375,7 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         TotalRebaseShift = 0f;
         frozen = false;
         detailReleased = false;
+        ClearTeardown();
         terminalSequence = int.MaxValue;
         terminalLocked = false;
         TerminalDoorHeld = false;
@@ -501,6 +502,8 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
     public void Tick(float dt)
     {
         if (!initialized || streamCamera == null) return;
+        // title_warm L2: while the start door swings shut, a few pieces of its release a frame (nothing queued before that).
+        StepTeardown();
         dt = Mathf.Clamp(dt, 0f, .1f);
         titleElapsed += dt;
         if (!startRequested)
@@ -631,6 +634,7 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
     /// every room but the terminal one
     /// (whose end wall and door still face the map), then that room's unused
     /// profile variants. One per call, so the teardown is spread over frames.
+    /// Before any of them, what is left of the start door's release (StepTeardown), a few pieces a call.
     /// False when nothing is left to remove. Tick must not run afterwards.
     /// </summary>
     public bool DisposeOneRoom()
@@ -640,6 +644,8 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         // so the door's slits look into a shut room, not the void.
         var last = FindSequence(terminalSequence);
         if (last?.rearSeal != null && !last.rearSeal.activeSelf) last.rearSeal.SetActive(true);
+        // title_warm L2: first what is left of the release (it all went before any room did, and still does), a few pieces a call.
+        if (StepTeardown()) return true;
         // Title rooms: the bank's vignettes that stand in no room, one a call, then the bank.
         if (DisposeOneTitleBankPiece()) return true;
         for (var i = 0; i < MaxRooms; i++)
@@ -680,7 +686,8 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         if (!frozen || terminalLocked) return;
         terminalLocked = true;
         // No pop-in (STREAM-LOD): the way back is gone, so every level the stream held goes back to the kit's own.
-        ReleaseDetail();
+        // title_warm L2: queued here, given back a few groups a frame (BeginReleaseDetail, StepTeardown).
+        BeginReleaseDetail();
         // stream_feedback (Red 2026-11-12 18:46:29: any door that does not open by default): from here the start door is locked for
         // good; tried from the map (E, the touch USE, the body) it rattles like the keyless basement door (FrontRoomsLockedDoor).
         var lockedRoom = FindSequence(terminalSequence);
@@ -2272,7 +2279,7 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
     // TitleVignetteMoved), again as it comes into sight (SetPortalDrawn), and the terminal room again for what the handoff adds in sight
     // (EndStreamAt, the station face), so a room or a family added later and a piece spawned since are covered. Each group's own levels
     // are kept and given back when the start door shuts for good (CloseTerminalDoor), so the map and the game after the title draw
-    // exactly as before.
+    // exactly as before (title_warm L2: a few groups a frame, and only the groups that outlive the rooms behind; BeginReleaseDetail).
     public enum StreamDetail : byte { Today, Hold, Far }
 
     /// <summary>The stream's detail rule on desktop and in the Editor (Hold; Today = the kits' own switches, for tools' A/B).</summary>
@@ -2353,25 +2360,104 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         return false;
     }
 
-    /// <summary>The start door has shut for good: every held group takes its own levels back and every held fixture set its own
-    /// distances (the rooms behind go one by one in DisposeOneRoom; the terminal room stays, facing the map).</summary>
-    void ReleaseDetail()
+    // title_warm L2 (research/tech_art/40_title_loading.md section 4, row L2): the release at the start door's shut, spread over
+    // frames. It used to be one frame: GetLODs + SetLODs on every group the stream ever held (up to about a thousand: the title
+    // rooms, the bank's vignettes, the terminal room) and a DestroyImmediate of every vignette lamp's URP data. Now
+    // CloseTerminalDoor queues what outlives the rooms behind (BeginReleaseDetail) and the lamps' data (ReleaseTitleLampData),
+    // and StepTeardown does a few pieces a call: from Tick while the door swings shut (the game ticks the stream until
+    // TerminalDoorShut), then from DisposeOneRoom after the lamps' fade, before any room goes. A queued object destroyed meanwhile
+    // is skipped. The lists are reused; per group the release allocates what it always did (GetLODs).
+    const int ReleaseGroupsPerStep = 8, ReleaseLightDataPerStep = 4;
+    readonly System.Collections.Generic.List<LODGroup> releaseGroups = new System.Collections.Generic.List<LODGroup>(128);
+    readonly System.Collections.Generic.List<LOD[]> releaseLevels = new System.Collections.Generic.List<LOD[]>(128);
+    readonly System.Collections.Generic.List<UnityEngine.Rendering.Universal.UniversalAdditionalLightData> releaseLightData
+        = new System.Collections.Generic.List<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>(32);
+    readonly System.Collections.Generic.List<UnityEngine.Rendering.Universal.UniversalAdditionalLightData> releaseLightDataScratch
+        = new System.Collections.Generic.List<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>(16);
+    int releaseGroupAt, releaseLightDataAt;
+
+    /// <summary>The start door has shut for good (CloseTerminalDoor): every held fixture set takes its own distances at once (a
+    /// field each), and every held group that outlives the rooms behind is queued with its own levels for StepTeardown: the
+    /// terminal room's (it stays, facing the map, until the game stops the corridor) and any group moved out of the stream since
+    /// it was held (it outlives the stream). The groups of the rooms behind and of the bank are dropped, not released:
+    /// DisposeOneRoom destroys them with their rooms right after the lamps' fade, so until then they stay held (no level switch
+    /// behind the closing door).</summary>
+    void BeginReleaseDetail()
     {
         detailReleased = true;
+        var terminal = FindSequence(terminalSequence);
+        var kept = terminal?.root != null ? terminal.root.transform : null;
+        var stream = transform;
         foreach (var pair in heldLods)
         {
             var group = pair.Key;
             if (group == null) continue;
-            // The kit's own heights and fade widths on the renderers the group holds now (a kit may have added one since).
-            var own = pair.Value;
-            var now = group.GetLODs();
-            for (var i = 0; i < own.Length && i < now.Length; i++) own[i].renderers = now[i].renderers;
-            group.SetLODs(own);
+            var t = group.transform;
+            if (t.IsChildOf(stream) && (kept == null || !t.IsChildOf(kept))) continue;
+            releaseGroups.Add(group);
+            releaseLevels.Add(pair.Value);
         }
         heldLods.Clear();
         for (var i = 0; i < heldFixtures.Count; i++)
             if (heldFixtures[i] != null) heldFixtures[i].holdScale = 0f;
         heldFixtures.Clear();
+    }
+
+    /// <summary>A few pieces of the queued release a call: up to ReleaseGroupsPerStep groups take their own levels back and up to
+    /// ReleaseLightDataPerStep vignette lamps lose their URP data. True while anything is left. Nothing to do before
+    /// CloseTerminalDoor.</summary>
+    bool StepTeardown()
+    {
+        // Only real work counts against a step: an entry destroyed meanwhile is passed over without using it up.
+        var budget = ReleaseGroupsPerStep;
+        while (budget > 0 && releaseGroupAt < releaseGroups.Count)
+        {
+            var group = releaseGroups[releaseGroupAt];
+            var own = releaseLevels[releaseGroupAt];
+            releaseGroups[releaseGroupAt] = null;
+            releaseLevels[releaseGroupAt] = null;
+            releaseGroupAt++;
+            if (group == null || own == null) continue;
+            // The kit's own heights and fade widths on the renderers the group holds now (a kit may have added one since).
+            var now = group.GetLODs();
+            for (var i = 0; i < own.Length && i < now.Length; i++) own[i].renderers = now[i].renderers;
+            group.SetLODs(own);
+            budget--;
+        }
+        if (releaseGroupAt > 0 && releaseGroupAt >= releaseGroups.Count)
+        {
+            releaseGroups.Clear();
+            releaseLevels.Clear();
+            releaseGroupAt = 0;
+        }
+        budget = ReleaseLightDataPerStep;
+        while (budget > 0 && releaseLightDataAt < releaseLightData.Count)
+        {
+            var data = releaseLightData[releaseLightDataAt];
+            releaseLightData[releaseLightDataAt] = null;
+            releaseLightDataAt++;
+            // Gone already: removed by the game before its Light (the fade's end), or with its GameObject.
+            if (data == null) continue;
+            DestroyImmediate(data);
+            budget--;
+        }
+        if (releaseLightDataAt > 0 && releaseLightDataAt >= releaseLightData.Count)
+        {
+            releaseLightData.Clear();
+            releaseLightDataAt = 0;
+        }
+        return releaseGroupAt < releaseGroups.Count || releaseLightDataAt < releaseLightData.Count;
+    }
+
+    /// <summary>Initialize: no release left over from an earlier start of this component.</summary>
+    void ClearTeardown()
+    {
+        releaseGroups.Clear();
+        releaseLevels.Clear();
+        releaseLightData.Clear();
+        releaseLightDataScratch.Clear();
+        releaseGroupAt = 0;
+        releaseLightDataAt = 0;
     }
 
     void BeginDoorOpening(RoomSlot room)

@@ -153,14 +153,41 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     readonly MotionValue toggleOn = new MotionValue();
     readonly MotionValue controlsAlpha = new MotionValue();
 
-    // ------------------------------------------------------ PHONE (交互设计 phone 20_design D1; 教程设计 40 PH5)
-    RectTransform phoneRoot;
-    CanvasGroup phoneGroup;
-    Image phoneDisc, phoneRing;
-    Text phoneText;
-    readonly MotionValue phoneShown = new MotionValue();
-    readonly MotionValue phoneOn = new MotionValue();
-    readonly MotionValue phoneGiveX = new MotionValue(), phoneGiveY = new MotionValue();
+    // ------------------------------------------------------ A78's first-time cues (交互设计, GESTURE_SPEC section 16)
+    // No PHONE button any more (Red, 2026-12-04 20:39): the phone is pushed aside from its own body and brought back from the right
+    // edge. Two marks teach the two strokes until learned (Red's question 2, option 3, 2026-12-05 00:39 "全部按推荐"): words on the
+    // control, no disc, no fill, no card (VISUAL_STANDARD 1.2), in the stick's ghost vocabulary (ApplyStickStyle).
+    // L2, the edge mark while the phone is down: a groove 5 x 44 pt (MEDIA .30) round a paper core 2 x 36 pt (.55), both x CONTROLS
+    //   OPACITY, 6.5 pt in from the view's right edge; an inward chevron 10 pt tall, 15.5 pt in; PHONE right-aligned 23.5 pt in (X2's
+    //   slot word: Bayon 17 with the HUD keyline), 4 s at its first coming and after each set-aside, 2 s after a tap on the mark. Born
+    //   at each set-aside as an ACCENT line the glass's height where the phone left, shrinking into the groove over 0.4 s. A finger in
+    //   the band lights the core (.95, 56 pt); a bring-back fades it out (0.10 s). With PHONE BY TAP on the groove stays (question 3).
+    // L3, PUT AWAY under three chevrons on the raised phone's left plastic, 0.3 s after it stands up, until the first set-aside by
+    //   touch or 60 s shown; it fades out as a push starts.
+    RectTransform markRoot, markGroove, cueRoot;
+    CanvasGroup markGroup, cueGroup;
+    Image markSlot, markCore, markFlash;
+    readonly Image[] markChevron = new Image[2];
+    readonly Image[] cueChevrons = new Image[6];
+    Text markWord, cueWord;
+    readonly MotionValue markShown = new MotionValue();
+    readonly MotionValue markLit = new MotionValue();
+    readonly MotionValue markWordAlpha = new MotionValue();
+    readonly MotionValue markNudge = new MotionValue(1f);
+    readonly MotionValue markComing = new MotionValue(1f);
+    readonly MotionValue cueAlpha = new MotionValue();
+    // The mark has come this run (the first stored plan or the first raise); PHONE shows until; the last set-aside bore it, with the
+    // glass (points) where the phone left; the last tap on the mark seen; when the phone last stood up (L3 waits 0.3 s).
+    bool markCame;
+    float markWordUntil = -1f, markBornAt = -10f, markTapSeen = float.NegativeInfinity, cueUpSince = -1f;
+    Rect markBornGlass;
+    const float MarkGrooveIn = 6.5f, MarkChevronIn = 15.5f, MarkWordIn = 23.5f, MarkBirthSeconds = .4f, MarkReducedIn = .15f,
+        MarkWordSeconds = 4f, MarkTapWordSeconds = 2f, MarkNudgeSeconds = .3f, MarkNudgePoints = 4f, CueWait = .3f, CueRetireSeconds = 60f;
+    // A chevron 10 pt tall with a 2 pt stroke: its arms 4.2 pt across and 5 pt up or down, so 6.53 pt long at 50 degrees (the mocks'
+    // chevron, runs/a78/design/guided/mocks_guided.py); L3's three stand 7.5 pt apart over PUT AWAY, 12 pt above and 8 pt below its
+    // centre on the plastic; its rect for a push after a rest is 58.9 pt wide and its height + 8 pt (review C5).
+    const float ChevronArm = 6.53f, ChevronTurn = 50f, CueChevronPitch = 7.5f, CueChevronsUp = 12f, CueWordDown = 8f, CueKeepClear = 8f;
+    static readonly Vector2 CueHit = new Vector2(58.9f, 42f);
 
     // ------------------------------------------------------ EXAMINE text (T6, T7)
     RectTransform textChipRoot, panelRoot, panelViewport, panelContent;
@@ -350,9 +377,10 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     const float TitlePitch = 22f, TitleGap = 10f, WordsGap = 12f, WordsColumnMax = 320f;
     static readonly FrontRoomsPromptBar.Prompt[] PeekBack = { new FrontRoomsPromptBar.Prompt(FrontRoomsPromptBar.Role.Back, "{0}  BACK") };
     static readonly FrontRoomsPromptBar.Prompt[] PeekChange = { new FrontRoomsPromptBar.Prompt(FrontRoomsPromptBar.Role.Change, "{0}  CHANGE") };
-    // ← → CHANGE, while the ROW CARD shows, is a bar of its own: a bar never drops its first two chips (PromptBar's Layout), so
-    // BACK and CHANGE side by side could cross the phone in a narrow column. Beside BACK at PromptBar's own chip gap where the
-    // column holds both, else one band above it; both from the column's outer edge.
+    // ← → CHANGE, while the ROW CARD shows or a pictures sheet's peek steps its row with no card (agreed with 设置菜单,
+    // 2026-12-05), is a bar of its own: a bar never drops its first two chips (PromptBar's Layout), so BACK and CHANGE side
+    // by side could cross the phone in a narrow column. Beside BACK at PromptBar's own chip gap where the column holds both,
+    // else one band above it; both from the column's outer edge.
     FrontRoomsPromptBar peekBarChange;
     const float PeekChipGap = 32f * BarScale, PeekBarStack = 28f;
     // D-TP1 (Red, 12-04 21:13: "D-TP1 a 开卡片"): the ROW CARD in a narrow sheet's phone-row peek, the open row's choices
@@ -411,18 +439,48 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         FrontRoomsSettingsMenu.TouchPhonePreview = true;
         FrontRoomsSettings.Changed += OnSettingsChanged;
         FrontRoomsLanguage.Changed += OnLanguageChanged;
+        // A78's edge mark comes with the run's first stored plan or first raise, and is born again at each set-aside (L2).
+        FrontRoomsPhone.PlanStored += OnPlanStored;
+        FrontRoomsPhone.RaiseStarted += OnPhoneRaised;
+        FrontRoomsPhone.Lowered += OnPhoneLowered;
     }
 
     void OnDestroy()
     {
         FrontRoomsSettings.Changed -= OnSettingsChanged;
         FrontRoomsLanguage.Changed -= OnLanguageChanged;
+        FrontRoomsPhone.PlanStored -= OnPlanStored;
+        FrontRoomsPhone.RaiseStarted -= OnPhoneRaised;
+        FrontRoomsPhone.Lowered -= OnPhoneLowered;
         ReleaseFrost();
         DropPhonePreview();
         ReleasePreview();
     }
 
     void OnLanguageChanged() => chipWords.Clear();
+
+    // L2's comings (GESTURE_SPEC section 16): the first stored plan or the first raise, whichever is first, shows PHONE for 4 s; each
+    // set-aside (each lower: a stroke, a key, RUN) bears the mark again where the phone left, with PHONE for 4 s.
+    void OnPlanStored(int floor) => MarkComes();
+
+    void OnPhoneRaised() => MarkComes();
+
+    void MarkComes()
+    {
+        if (markCame) return;
+        markCame = true;
+        markWordUntil = FrontRoomsTouchMotion.Now + MarkWordSeconds;
+    }
+
+    void OnPhoneLowered()
+    {
+        markCame = true;
+        markBornAt = FrontRoomsTouchMotion.Now;
+        markWordUntil = markBornAt + MarkWordSeconds;
+        var scale = Mathf.Max(.01f, FrontRoomsHandheld.PointScale);
+        var glass = FrontRoomsPhone.ScreenRect;
+        markBornGlass = new Rect(glass.x / scale, glass.y / scale, glass.width / scale, glass.height / scale);
+    }
 
     // Measured once per language: the hit test asks for it every frame.
     float ChipWordWidth(FrontRoomsTouchControls.Button button)
@@ -492,7 +550,8 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         BuildUse(controlsLayer);
         BuildPause(controlsLayer);
         BuildSprintToggle(controlsLayer);
-        BuildPhoneButton(controlsLayer);
+        BuildEdgeMark(controlsLayer);
+        BuildAsideCue(controlsLayer);
         BuildExamineText(controlsLayer);
         BuildPhoneChip(controlsLayer);
         BuildMenus();
@@ -628,7 +687,8 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         panelFadeBottom.sprite = FrontRoomsTouchSprites.FadeUp();
     }
 
-    /// <summary>PH3's PHONE chip (教程设计 40 beat 1.1): the PHONE button's make as a pill, its dark fill, paper ring and word.</summary>
+    /// <summary>PH3's PHONE chip (教程设计 40 beat 1.1): the RUN button's make as a pill, its dark fill, paper ring and word (A78: no
+    /// PHONE button any more; the chip keeps its pill, GESTURE_SPEC section 14).</summary>
     void BuildPhoneChip(Transform parent)
     {
         var size = new Vector2(PhoneChipHeight * 3f, PhoneChipHeight);
@@ -646,9 +706,10 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     /// <summary>
     /// PH3's PHONE chip: in a stored plan's close-up (关卡设计's FrontRooms3DGame.PhoneChipOffered), on touch, once the close-up's
     /// own hints are done, fading in as a hint does, as TAB · PHONE does in the prompt row on desktop and pad; not in the full
-    /// view. A tap is the PHONE input: the close-up shuts and the phone rises on this floor's map. It lights yellow under the
-    /// finger, as the PHONE button does while the phone is up. It takes taps 0.25 s after it starts to show: a tap meant for
-    /// the full view as the chip appears is not a PHONE.
+    /// view. A tap is the PHONE input: the close-up shuts and the phone rises on this floor's map, coming in from the right on a
+    /// handheld (A78). It lights yellow under the finger, as RUN does while it runs. It takes taps 0.25 s after it starts to show:
+    /// a tap meant for the full view as the chip appears is not a PHONE. A swipe in from the right edge does the same here
+    /// (FrontRoomsTouchControls.BandLive; GESTURE_SPEC section 14).
     /// </summary>
     void TickPhoneChip(FrontRoomsTouchLayout L)
     {
@@ -864,15 +925,55 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         sprintToggleText = Txt("label", sprintToggleRoot, "RUN", bayon, 17, Paper, TextAnchor.MiddleCenter, new Vector2(60f, 22f));
     }
 
-    // PHONE: the RUN button's make (a solid disc carrying its word, a paper ring), lit yellow while the phone is up.
-    void BuildPhoneButton(Transform parent)
+    /// <summary>L2, the edge mark (A78, GESTURE_SPEC section 16): the birth line, the groove (slot and core), the inward chevron and the
+    /// word PHONE, all from its root at the view's right edge on the mark's row.</summary>
+    void BuildEdgeMark(Transform parent)
     {
-        phoneRoot = Node("Phone", parent, Vector2.zero);
-        phoneGroup = phoneRoot.gameObject.AddComponent<CanvasGroup>();
-        phoneGroup.alpha = 0f;
-        phoneDisc = Img("button", phoneRoot, Vector2.zero, Media);
-        phoneRing = Img("ring", phoneRoot, Vector2.zero, Paper);
-        phoneText = Txt("label", phoneRoot, "PHONE", bayon, 17, Paper, TextAnchor.MiddleCenter, new Vector2(60f, 22f));
+        markRoot = Node("Edge mark", parent, Vector2.zero);
+        markGroup = markRoot.gameObject.AddComponent<CanvasGroup>();
+        markGroup.alpha = 0f;
+        markFlash = Img("birth line", markRoot, new Vector2(3f, 44f), Accent);
+        markFlash.type = Image.Type.Sliced;
+        markGroove = Node("groove", markRoot, Vector2.zero, false);
+        markSlot = Img("slot", markGroove, new Vector2(5f, 44f), Media);
+        markSlot.type = Image.Type.Sliced;
+        markCore = Img("core", markGroove, new Vector2(2f, 36f), Paper);
+        markCore.type = Image.Type.Sliced;
+        // The inward chevron "‹": its tip toward the screen's middle, its arms back toward the edge.
+        for (var i = 0; i < 2; i++)
+        {
+            var arm = Img("chevron", markRoot, new Vector2(ChevronArm + 2f, 2f), Paper);
+            arm.type = Image.Type.Sliced;
+            arm.rectTransform.anchoredPosition = new Vector2(-MarkChevronIn, i == 0 ? 2.5f : -2.5f);
+            arm.rectTransform.localEulerAngles = new Vector3(0f, 0f, i == 0 ? ChevronTurn : -ChevronTurn);
+            markChevron[i] = arm;
+        }
+        markWord = Txt("word", markRoot, "PHONE", bayon, 17, Paper, TextAnchor.MiddleRight, new Vector2(160f, 22f));
+        Keyline(markWord, FrontRoomsHudStyle.KeylineDistance);
+        markRoot.gameObject.SetActive(false);
+    }
+
+    /// <summary>L3, PUT AWAY (A78, GESTURE_SPEC section 16): three right chevrons over the word, keylined as the HUD's words, on the
+    /// raised phone's left plastic.</summary>
+    void BuildAsideCue(Transform parent)
+    {
+        cueRoot = Node("PUT AWAY cue", parent, Vector2.zero);
+        cueGroup = cueRoot.gameObject.AddComponent<CanvasGroup>();
+        cueGroup.alpha = 0f;
+        for (var i = 0; i < cueChevrons.Length; i++)
+        {
+            // Chevron i / 2 of three, its upper arm (even i) or its lower: the tip toward the right edge, where the phone goes.
+            var upper = i % 2 == 0;
+            var arm = Img("chevron", cueRoot, new Vector2(ChevronArm + 2f, 2f), Paper);
+            arm.type = Image.Type.Sliced;
+            Keyline(arm, FrontRoomsHudStyle.KeylineDistance);
+            arm.rectTransform.anchoredPosition = new Vector2((i / 2 - 1) * CueChevronPitch, CueChevronsUp + (upper ? 2.5f : -2.5f));
+            arm.rectTransform.localEulerAngles = new Vector3(0f, 0f, upper ? -ChevronTurn : ChevronTurn);
+            cueChevrons[i] = arm;
+        }
+        cueWord = Txt("word", cueRoot, "PUT AWAY", bayon, 17, Paper, TextAnchor.MiddleCenter, new Vector2(240f, 22f));
+        Keyline(cueWord, FrontRoomsHudStyle.KeylineDistance);
+        cueRoot.gameObject.SetActive(false);
     }
 
     void ApplyGeometry(FrontRoomsTouchLayout L)
@@ -915,10 +1016,12 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         sprintToggleDisc.sprite = FrontRoomsTouchSprites.Disc(sb);
         sprintToggleRing.sprite = FrontRoomsTouchSprites.Ring(sb, 2f);
         sprintToggleDisc.rectTransform.sizeDelta = sprintToggleRing.rectTransform.sizeDelta = new Vector2(sb, sb);
-        var pb = L.PhoneButtonRadius * 2f;
-        phoneDisc.sprite = FrontRoomsTouchSprites.Disc(pb);
-        phoneRing.sprite = FrontRoomsTouchSprites.Ring(pb, 2f);
-        phoneDisc.rectTransform.sizeDelta = phoneRing.rectTransform.sizeDelta = new Vector2(pb, pb);
+        // A78's cues: rounded ends at the device's density (the slot's 2.5 pt, the core's and the chevrons' 1 pt, the birth line's 1.5).
+        markSlot.sprite = FrontRoomsTouchSprites.RoundRect(2.5f, 0f);
+        markCore.sprite = FrontRoomsTouchSprites.RoundRect(1f, 0f);
+        markFlash.sprite = FrontRoomsTouchSprites.RoundRect(1.5f, 0f);
+        foreach (var arm in markChevron) arm.sprite = FrontRoomsTouchSprites.RoundRect(1f, 0f);
+        foreach (var arm in cueChevrons) arm.sprite = FrontRoomsTouchSprites.RoundRect(1f, 0f);
         frostVeil.sprite = FrontRoomsTouchSprites.Solid();
         foreach (var fill in chipFills.Values) fill.sprite = FrontRoomsTouchSprites.Solid();
         ApplyMenuSprites();
@@ -935,9 +1038,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         controlsAlpha.To(shown ? 1f : 0f, Dur(shown ? .18f : .12f), shown ? Ease.OutCubic : Ease.InCubic);
         controlsGroup.alpha = controlsAlpha;
         outsideInspect.To(inspect ? 0f : 1f, Dur(inspect ? .12f : .18f), inspect ? Ease.InCubic : Ease.OutCubic);
-        // The phone up: the PHONE button stays lit, and RUN stays, since its tap puts the phone away (A79; it stepped away
-        // under A72 until then).
-        var phoneUp = playing && FrontRoomsPhone.Raised;
+        // The phone up: RUN stays, since its tap puts the phone away (A79; it stepped away under A72 until then).
         pauseGroup.alpha = outsideInspect;
         sprintToggleGroup.alpha = outsideInspect;
         var opacity = Mathf.Clamp(FrontRoomsSettings.TouchOpacityPercent / 34f, .5f, 1.9f);
@@ -945,7 +1046,9 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         TickStick(L, opacity);
         TickUse(L, opacity);
 
-        // Pause keycap: at the right bleed, giving way to a camera or a rounded corner with a motion transition.
+        // Pause keycap: at the right bleed, giving way to a camera or a rounded corner with a motion transition, and while the
+        // phone is up to the raised glass and its 8 pt (A78, BUILD_BRIEF B7: the give-way is in L.PauseCenter, so the drawing eases
+        // to where the hit already is; on the aside axis the moving glass passes under it for the motion's length, GESTURE_SPEC 8).
         var pauseGive = L.PauseCenter - L.PauseCenterBase;
         var controlsOff = controlsGroup.alpha < .01f;
         GiveWay(pauseGiveX, pauseGive.x, controlsOff);
@@ -976,24 +1079,125 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             sprintToggleRoot.localScale = Vector3.one * (Reduced || !pressed ? 1f : .92f);
         }
 
-        // PHONE: the word on its solid disc, up and inward of USE; yellow while the phone is up; pressed while held.
-        var phoneButton = controls.PhoneButtonShown;
-        phoneShown.To(phoneButton ? 1f : 0f, Dur(phoneButton ? .16f : .12f), phoneButton ? Ease.OutCubic : Ease.InCubic);
-        phoneGroup.alpha = phoneShown * outsideInspect;
-        var phoneVisible = phoneShown.Current > .001f || phoneButton;
-        if (phoneRoot.gameObject.activeSelf != phoneVisible) phoneRoot.gameObject.SetActive(phoneVisible);
-        if (phoneVisible)
+        // A78's first-time cues (GESTURE_SPEC section 16): the edge mark while the phone is down, PUT AWAY on the raised phone.
+        TickEdgeMark(L, opacity);
+        TickAsideCue(L);
+    }
+
+    /// <summary>
+    /// L2, the edge mark, each frame: shown in play with touch in hand while the band is live (the phone away, docked, or leaving
+    /// after a set-aside) until two bring-backs from the band teach it, or always with PHONE BY TAP on; on the row
+    /// FrontRoomsPhoneGesture.MarkRect gives (USE's row, under a centred island, or above USE's hit where PHONE would meet USE's
+    /// disc: reviews C8, F12). It hands the touch layer its rect for its taps (review m3).
+    /// </summary>
+    void TickEdgeMark(FrontRoomsTouchLayout L, float opacity)
+    {
+        var now = FrontRoomsTouchMotion.Now;
+        var playing = controls.CurrentMenuState == FrontRoomsTouchControls.MenuState.Playing;
+        var teach = FrontRoomsTouchControls.PhoneCues && !FrontRoomsTouchControls.TaughtPhoneEdge && markCame;
+        var want = playing && !controls.ExternalInput && controls.BandLive && (teach || FrontRoomsSettings.TouchPhoneByTap);
+        // In over 0.15 s under Reduce Motion (no birth line), with the birth's 0.14 s otherwise; out in 0.10 s.
+        markShown.To(want ? 1f : 0f, Dur(want ? (Reduced ? MarkReducedIn : SlotIn) : SlotOut), want ? Ease.OutCubic : Ease.InCubic);
+        // A bring-back moving the phone in fades the mark out (0.10 s); a spring-back brings it back (review m1).
+        var coming = controls.BringBackDriving;
+        markComing.To(coming ? 0f : 1f, Dur(.10f), coming ? Ease.InCubic : Ease.OutCubic);
+        var visible = want || markShown.Current > .001f;
+        if (markRoot.gameObject.activeSelf != visible) markRoot.gameObject.SetActive(visible);
+        // The row is judged on PHONE as drawn here, in the language's word (GESTURE_SPEC 16's L2: 4 pt clear of USE's disc).
+        controls.EdgeMarkWordWidth = markWord.preferredWidth;
+        var y = controls.MarkPlace.center.y;
+        var reach = Mathf.Max(44f, MarkWordIn + markWord.preferredWidth + 4f);
+        controls.EdgeMarkShown = want;
+        controls.EdgeMarkRect = Rect.MinMaxRect(L.Frame.x - reach, y - 26f, L.Frame.x, y + 26f);
+        if (!visible) return;
+        markGroup.alpha = markShown * markComing;
+        markRoot.anchoredPosition = new Vector2(L.Frame.x, y);
+
+        // A finger held in the band lights the core: .95, 56 pt (from .55, 36 pt).
+        var lit = controls.BandTouched;
+        markLit.To(lit ? 1f : 0f, Dur(lit ? .08f : .16f), Ease.OutCubic);
+        // A tap on the mark: the groove nudges 4 pt inward and back over 0.3 s (none under Reduce Motion), PHONE for 2 s.
+        if (controls.MarkTappedAt != markTapSeen)
         {
-            var phoneGive = L.PhoneButtonCenter - L.PhoneButtonCenterBase;
-            GiveWay(phoneGiveX, phoneGive.x, controlsOff);
-            GiveWay(phoneGiveY, phoneGive.y, controlsOff);
-            phoneRoot.anchoredPosition = L.PhoneButtonCenterBase + new Vector2(phoneGiveX, phoneGiveY);
-            phoneOn.To(phoneUp ? 1f : 0f, Dur(.12f), Ease.OutCubic);
-            phoneDisc.color = Color.Lerp(CardColor, Accent, phoneOn);
-            phoneRing.color = WithAlpha(Color.Lerp(Paper, Accent, phoneOn), Mathf.Min(1f, .8f * opacity + phoneOn));
-            phoneText.color = Color.Lerp(Paper, Ink, phoneOn);
-            phoneRoot.localScale = Vector3.one * (Reduced || !controls.PhoneHeld ? 1f : .92f);
+            markTapSeen = controls.MarkTappedAt;
+            markWordUntil = Mathf.Max(markWordUntil, now + MarkTapWordSeconds);
+            if (!Reduced) markNudge.Restart(0f, 1f, MarkNudgeSeconds, Ease.Linear);
         }
+        var nudge = Reduced ? 0f : MarkNudgePoints * Mathf.Sin(Mathf.Clamp01(markNudge.Current) * Mathf.PI);
+        // Born where the phone left: an ACCENT line the glass's height at the edge, shrinking into the groove over 0.4 s and
+        // turning paper as the groove comes up under it (VISUAL_STANDARD 1.2: motion grows from what is on screen).
+        var t = (now - markBornAt) / MarkBirthSeconds;
+        var birth = !Reduced && t >= 0f && t < 1f && markBornGlass.height > 1f;
+        var e = birth ? FrontRoomsTouchMotion.Evaluate(Ease.OutCubic, t) : 1f;
+        markFlash.gameObject.SetActive(birth);
+        if (birth)
+        {
+            var rt = markFlash.rectTransform;
+            rt.anchoredPosition = new Vector2(-MarkGrooveIn, Mathf.Lerp(markBornGlass.center.y - y, 0f, e));
+            rt.sizeDelta = new Vector2(Mathf.Lerp(3f, 2f, e), Mathf.Lerp(markBornGlass.height, 44f, e));
+            markFlash.color = WithAlpha(Color.Lerp(Accent, Paper, e), Mathf.Lerp(.85f, Mathf.Min(1f, .55f * opacity), e));
+        }
+
+        var light = markLit.Current;
+        markGroove.anchoredPosition = new Vector2(-MarkGrooveIn - nudge, 0f);
+        var core = 36f + 20f * light;
+        markSlot.rectTransform.sizeDelta = new Vector2(5f, core + 8f);
+        markCore.rectTransform.sizeDelta = new Vector2(2f, core);
+        markSlot.color = WithAlpha(Media, Mathf.Min(1f, (.30f + .20f * light) * opacity) * e);
+        markCore.color = WithAlpha(Paper, Mathf.Min(1f, (.55f + .40f * light) * opacity) * e);
+        var chevron = WithAlpha(Paper, Mathf.Min(1f, (.55f + .40f * light) * opacity));
+        foreach (var arm in markChevron) arm.color = chevron;
+
+        // PHONE: X2's slot word, solid (a word on the control), its caps on the row, its right edge 23.5 pt in.
+        var wordOn = now < markWordUntil;
+        markWordAlpha.To(wordOn ? 1f : 0f, Dur(wordOn ? SlotIn : SlotOut), wordOn ? Ease.OutCubic : Ease.InCubic);
+        var caps = Caps(markWord);
+        markWord.rectTransform.anchoredPosition = new Vector2(-MarkWordIn - 80f, -caps.y);
+        markWord.color = WithAlpha(Paper, markWordAlpha);
+    }
+
+    /// <summary>
+    /// L3, PUT AWAY, each frame: 0.3 s after the raised phone stands up (N30's wait), in play with touch in hand, until the first
+    /// set-aside by touch or 60 s shown in all; it fades as a push starts (0.10 s) and arrives as X2's words do (0.14 s, a 6 pt rise;
+    /// the fade alone under Reduce Motion). Centred on the plastic between the body's left edge and the glass, at the glass's
+    /// mid-height; a language whose word does not fit with 8 pt each side keeps the chevrons. It hands the touch layer its rect,
+    /// where a push after a rest counts as on the glass (review C5).
+    /// </summary>
+    void TickAsideCue(FrontRoomsTouchLayout L)
+    {
+        var now = FrontRoomsTouchMotion.Now;
+        var playing = controls.CurrentMenuState == FrontRoomsTouchControls.MenuState.Playing;
+        var up = playing && FrontRoomsPhone.Live && FrontRoomsPhone.Current == FrontRoomsPhone.Pose.Up;
+        if (!up) cueUpSince = -1f;
+        else if (cueUpSince < 0f) cueUpSince = now;
+        var scale = Mathf.Max(.01f, FrontRoomsHandheld.PointScale);
+        var glassPx = FrontRoomsPhone.ScreenRect;
+        var bodyPx = FrontRoomsPhone.BodyRect;
+        var placed = glassPx.width > 0f && bodyPx.width > 0f;
+        var moving = FrontRoomsPhone.LiftAside && FrontRoomsPhone.Lift < 1f;
+        var want = up && placed && now - cueUpSince >= CueWait && !controls.ExternalInput && FrontRoomsTouchControls.PhoneCues
+            && !FrontRoomsTouchControls.TaughtPhoneAside && !controls.SetAsideDriving && !moving;
+        cueAlpha.To(want ? 1f : 0f, Dur(want ? SlotIn : .10f), want ? Ease.OutCubic : Ease.InCubic);
+        controls.AsideCueShown = want;
+        if (want && cueAlpha.Current > .5f)
+        {
+            FrontRoomsTouchControls.AsideCueShownFor += FrontRoomsTouchMotion.Delta;
+            if (FrontRoomsTouchControls.AsideCueShownFor >= CueRetireSeconds) FrontRoomsTouchControls.SetPhoneTaught(false, true);
+        }
+        var visible = want || cueAlpha.Current > .001f;
+        if (cueRoot.gameObject.activeSelf != visible) cueRoot.gameObject.SetActive(visible);
+        if (!visible || !placed) return;
+        var glassLeft = glassPx.xMin / scale;
+        var bodyLeft = Mathf.Max(0f, bodyPx.xMin / scale);
+        var centre = new Vector2((bodyLeft + glassLeft) * .5f, glassPx.center.y / scale);
+        cueGroup.alpha = cueAlpha;
+        cueRoot.anchoredPosition = centre + new Vector2(0f, Reduced ? 0f : -6f * (1f - cueAlpha.Current));
+        var fits = cueWord.preferredWidth <= glassLeft - bodyLeft - 2f * CueKeepClear;
+        var caps = Caps(cueWord);
+        cueWord.rectTransform.anchoredPosition = new Vector2(-caps.x, -CueWordDown - caps.y);
+        cueWord.color = WithAlpha(Paper, fits ? 1f : 0f);
+        var hit = new Vector2(Mathf.Max(CueHit.x, fits ? caps.z : 0f), CueHit.y);
+        controls.AsideCueRect = new Rect(centre - hit * .5f, hit);
     }
 
     void TickStick(FrontRoomsTouchLayout L, float opacity)
@@ -2073,13 +2277,14 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         // With a pad or the keys, the way back as a chip at the foot, in the HUD's corner rule (a pad's B, A and Y return too); on
         // a phone row at its words' column's foot, from the column's outer edge, with ← → CHANGE while the card shows (chosen by
         // the card itself, so CHANGE fades out with it): beside BACK where the column holds both, else one band above it, so the
-        // bar never reaches the phone.
+        // bar never reaches the phone. A pictures sheet's phone-row peek steps its row with no card (agreed with 设置菜单,
+        // 2026-12-05: controls.PicturesPeekSteps, which holds through the fade-out), so there CHANGE shows by the step, laid alike.
         var change = false;
         if (controls.ExternalInput)
         {
             if (col.width > 0f)
             {
-                change = rowCard.Root.gameObject.activeSelf;
+                change = rowCard.Root.gameObject.activeSelf || controls.PicturesPeekSteps;
                 peekBar.RightToLeft = right;
                 peekBar.Tick();
                 if (change) { peekBarChange.RightToLeft = right; peekBarChange.Tick(); }
@@ -2110,6 +2315,16 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
                 peekBar.RightToLeft = false;
                 peekBar.Root.anchoredPosition = new Vector2(foot.x, foot.center.y);
                 peekBar.Tick();
+                // No column beside the phone (a safety net: each listed pictures sheet keeps a column at LARGE, FINAL_DESIGN.md §4.2;
+                // the upright Duo inner pose is a narrow sheet, 653 pt < 700, §8): the step still says CHANGE, one band above BACK.
+                change = controls.PicturesPeekSteps;
+                if (change)
+                {
+                    peekBarChange.RightToLeft = false;
+                    peekBarChange.Tick();
+                    var up = FrontRoomsHandheld.ClearCornerBlock(new Rect(16f, foot.y + PeekBarStack, 240f, 20f));
+                    peekBarChange.Root.anchoredPosition = new Vector2(up.x, up.center.y);
+                }
             }
         }
         peekBar.Group.alpha = controls.ExternalInput ? peekAlpha.Current : 0f;

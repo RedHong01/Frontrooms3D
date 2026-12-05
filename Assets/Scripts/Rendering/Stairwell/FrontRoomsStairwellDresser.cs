@@ -144,6 +144,24 @@ public sealed class FrontRoomsStairwellDresser : MonoBehaviour
         if (d != null) d.SetFloor(floor);
     }
 
+    // Title-time loading L1 (tech_art plan 40_title_loading.md section 4): the prebuilt slot's stairwell side is dressed as
+    // floor 1's, so the warm pass draws it; the dresser is a component of the slot (OnDestroy cleans the registry and
+    // releases its plates when the slot goes). SetFloor is idempotent, so the same map at MapRunStarted bakes nothing twice.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
+    static void HookPrebuilt()
+    {
+#if !((UNITY_WEBGL && !UNITY_EDITOR) || FRONTROOMS_WEBGL_PREVIEW)
+        FrontRooms3DGame.MapPrebuilt -= OnMapPrebuilt;
+        FrontRooms3DGame.MapPrebuilt += OnMapPrebuilt;
+#endif
+    }
+
+    static void OnMapPrebuilt(FrontRoomsMapWorld slot)
+    {
+        var d = Attach(slot);
+        if (d != null) d.SetFloor(1);
+    }
+
     /// <summary>The map's dresser (added on first call). Tools call it before Begin; the game through MapRunStarted.</summary>
     public static FrontRoomsStairwellDresser Attach(FrontRoomsMapWorld map)
     {
@@ -253,7 +271,11 @@ public sealed class FrontRoomsStairwellDresser : MonoBehaviour
     /// </summary>
     public void SetFloor(int f)
     {
-        floor = Mathf.Max(1, f);
+        // Idempotent (title-time loading: the same map can be told floor 1 at MapPrebuilt and again at MapRunStarted): the
+        // floor's plates already held or queued stay. A fresh dresser (nothing held, nothing queued) always queues.
+        var target = Mathf.Max(1, f);
+        if (target == floor && pendingK == Mathf.Max(0, target - 1) && (held.Count > 0 || pendingPlates.Count > 0)) return;
+        floor = target;
         pendingK = StairK;
         pendingPlates.Clear();
         pendingPlates.Add(FrontRoomsStairSigns.Plate.ExitDoor);

@@ -14,6 +14,12 @@ using UnityEngine.Rendering;
 // its slot of the lamp table while it stays visible; its lens rectangle (the fixture's "Lens" renderer, world box: troffers
 // 0.51 x 1.12 m, Office pendants 0.27 x 2.43 m, long side along world z) is read once.
 //
+// The title (Red 2026-12-05 08:13: the air belongs in the title's stream rooms too; his words in 30_air.md 11.7): while the
+// stream gate is on (FrontRoomsStreamLight, D-T1 = A), the kept stream rooms' own Lights join the table (their stream's
+// LightGateLampsForAir), each marked as a stream lamp (lampRect.w 1) for the shader's gate test; their troffers' lenses ("fluorescent
+// diffuser N", the stream's L03 kit) give the lens rectangle and the dust's place as the map's "Lens" does. Stream rooms move along
+// z when the stream recycles a slot: a lamp that moved rebuilds the cells.
+//
 // Cells. A window of 24 x 24 world cells round the camera's cell; per cell the 16 lamps that light it most (URP's falloff at
 // six points of the cell, the lens rectangle in), rebuilt only when the camera changes cell or a lamp enters or leaves the
 // table. The wall test is not made here: the shader makes it per sample with the lamp's own wall row.
@@ -33,8 +39,9 @@ public static partial class FrontRoomsAir
 
     struct LampInfo
     {
-        public bool map, troffer;
+        public bool map, troffer, lens;
         public Vector4 rect;
+        public Vector3 dustLocal;       // the dust shaft's place in the Light's parent (just under the lens face)
     }
 
     static readonly Dictionary<Light, LampInfo> lampInfo = new Dictionary<Light, LampInfo>(512);
@@ -47,6 +54,9 @@ public static partial class FrontRoomsAir
     static readonly Vector4[] lampAtt = new Vector4[LampArraySize];
     static readonly Vector4[] lampRect = new Vector4[LampArraySize];
     static readonly bool[] lampTroffer = new bool[MaxLamps];
+    static readonly Vector3[] lampDustLocal = new Vector3[MaxLamps];
+    static readonly Vector3[] slotPos = new Vector3[MaxLamps];
+    static readonly HashSet<Light> streamLamps = new HashSet<Light>();
     static int slotsUsed, prepStamp;
 
     static readonly float[] candDist = new float[CandidateCap];
@@ -56,6 +66,7 @@ public static partial class FrontRoomsAir
     static readonly Vector4[] candRect = new Vector4[CandidateCap];
     static readonly int[] candNew = new int[CandidateCap];
     static readonly bool[] candTroffer = new bool[CandidateCap];
+    static readonly Vector3[] candDustLocal = new Vector3[CandidateCap];
 
     static readonly int[] cellCount = new int[Window * Window];
     static readonly int[] cellSlot = new int[Window * Window * SlotsPerCell];
@@ -95,6 +106,7 @@ public static partial class FrontRoomsAir
     static readonly int IdCellLamps = Shader.PropertyToID("_AirCellLamps");
     static readonly int IdNoise = Shader.PropertyToID("_AirNoise");
     static readonly int RowParamsId = Shader.PropertyToID("_FR_WallRowParams");
+    static readonly int GateOnId = Shader.PropertyToID("_FR_StreamGateOn");
 
     static void ResetLamps()
     {
@@ -129,6 +141,14 @@ public static partial class FrontRoomsAir
         EnsureLampResources();
         prepStamp++;
         var changed = cam != gridCamera;
+        var rowsOn = Shader.GetGlobalFloat(RowsOnId) > .5f;
+        var gateOn = Shader.GetGlobalFloat(GateOnId) > .5f;
+        streamLamps.Clear();
+        if (gateOn)
+        {
+            var stream = FrontRoomsRoomStream.LightGateLive;
+            if (stream != null) stream.LightGateLampsForAir(streamLamps);
+        }
 
         // the map lamps among the visible lights, nearest first
         var n = 0;
@@ -142,15 +162,17 @@ public static partial class FrontRoomsAir
             var m = vl.localToWorldMatrix;
             var p = (Vector3)m.GetColumn(3);
             var info = Info(l, p, (Vector3)m.GetColumn(2));
-            if (!info.map) continue;
+            var isStream = gateOn && streamLamps.Contains(l);
+            if (!(info.map && rowsOn) && !isStream) continue;
             if (n >= CandidateCap) { dropped++; continue; }
             var d = p - camPos;
             candDist[n] = d.sqrMagnitude;
             candOrder[n] = n;
             candVisible[n] = i;
             candLight[n] = l;
-            candRect[n] = info.rect;
+            candRect[n] = new Vector4(info.rect.x, info.rect.y, info.rect.z, isStream ? 1f : 0f);   // w: 1 = a stream lamp (the gate test)
             candTroffer[n] = info.troffer;
+            candDustLocal[n] = info.dustLocal;
             n++;
         }
         if (n > MaxLamps) Array.Sort(candDist, candOrder, 0, n);
@@ -169,6 +191,10 @@ public static partial class FrontRoomsAir
                 slotSeen[s] = prepStamp;
                 WriteLamp(s, visible[candVisible[c]], candLight[c], candRect[c]);
                 lampTroffer[s] = candTroffer[c];
+                lampDustLocal[s] = candDustLocal[c];
+                var lp = lampPos[s];
+                var moved = new Vector3(lp.x - slotPos[s].x, lp.y - slotPos[s].y, lp.z - slotPos[s].z);
+                if (moved.sqrMagnitude > .01f) { slotPos[s] = new Vector3(lp.x, lp.y, lp.z); changed = true; }   // a recycled stream room
             }
             else candNew[fresh++] = c;
         }
@@ -191,6 +217,8 @@ public static partial class FrontRoomsAir
             slotSeen[s] = prepStamp;
             WriteLamp(s, visible[candVisible[c]], candLight[c], candRect[c]);
             lampTroffer[s] = candTroffer[c];
+            lampDustLocal[s] = candDustLocal[c];
+            slotPos[s] = new Vector3(lampPos[s].x, lampPos[s].y, lampPos[s].z);
             changed = true;
         }
         for (var k = 0; k < n; k++) candLight[k] = null;
@@ -259,20 +287,30 @@ public static partial class FrontRoomsAir
         var oz = p.z - (Mathf.Floor(p.z / cs) + .5f) * cs;
         info.map = parent != null && parent.name.StartsWith("Fixture ", StringComparison.Ordinal)
             && forward.y <= -.99f && ox * ox + oz * oz <= LampCentreTolerance * LampCentreTolerance;
-        if (info.map)
+        // the lens: a map fixture's "Lens", a stream room's "fluorescent diffuser N" (the same L03 kit), beside the Light
+        Renderer r = null;
+        if (parent != null && forward.y <= -.99f)
         {
             var lens = parent.Find("Lens");
-            Renderer r = null;
             if (lens != null) lens.TryGetComponent(out r);
-            if (r != null)
+            for (var c = 0; r == null && c < parent.childCount; c++)
             {
-                // the lens's world box (map fixtures turn about y by 0 or 90 degrees only): half sizes along world x and z
-                var e = r.bounds.extents;
-                var hx = Mathf.Clamp(e.x, 0f, MaxLensHalf);
-                var hz = Mathf.Clamp(e.z, 0f, MaxLensHalf);
-                info.rect = new Vector4(hx, hz, 4f * hx * hz / Mathf.PI, 0f);   // z: R^2 of a disc of the lens's area
-                info.troffer = FrontRoomsTrofferKit.IsKitLens(r);              // option D's dust shafts: troffers only
+                var child = parent.GetChild(c);
+                if (child.name.StartsWith("fluorescent diffuser", StringComparison.Ordinal)) child.TryGetComponent(out r);
             }
+        }
+        if (r != null)
+        {
+            // the lens's world box (fixtures turn about y by 0 or 90 degrees only): half sizes along world x and z
+            var b = r.bounds;
+            var e = b.extents;
+            var hx = Mathf.Clamp(e.x, 0f, MaxLensHalf);
+            var hz = Mathf.Clamp(e.z, 0f, MaxLensHalf);
+            info.lens = true;
+            info.rect = new Vector4(hx, hz, 4f * hx * hz / Mathf.PI, 0f);   // z: R^2 of a disc of the lens's area
+            info.troffer = FrontRoomsTrofferKit.IsKitLens(r);              // option D's dust shafts: troffers only
+            // the shaft's top: under the lens's centre, 3 cm under the ceiling plane (the Light hangs 5-6 cm under it)
+            info.dustLocal = parent.InverseTransformPoint(new Vector3(b.center.x, l.transform.position.y + .03f, b.center.z));
         }
         lampInfo[l] = info;
         return info;
@@ -294,6 +332,8 @@ public static partial class FrontRoomsAir
         lampAtt[s] = new Vector4(1f, 0f, 0f, 1f);
         lampRect[s] = Vector4.zero;
         lampTroffer[s] = false;
+        lampDustLocal[s] = Vector3.zero;
+        slotPos[s] = new Vector3(0f, -10000f, 0f);
     }
 
     static void WriteLamp(int s, VisibleLight vl, Light l, Vector4 rect)

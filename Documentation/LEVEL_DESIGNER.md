@@ -59,6 +59,7 @@ While the designer scene is the active scene and its preview shows a module stam
 - Clicking a prop selects the whole kit, not a mesh inside it. A prop selected in the Scene is selected in the window and the other way round, and stays selected across rebuilds.
 - The room's outline (orange) and its openings (green, *arch* with its authored width if any, or *open*) are drawn on the floor, and its markers: a gold disc **K** for a key spot (at its height, with a dotted line down to the floor; its host beside the K), a violet disc **R** as wide as the Relay's body for a Relay entry (its tag beside the R), a cyan disc for a station's own markers (**B** beacon and **P** placard at their height, **E** entrance and **A** arch on their wall line, each with its name), each with a tick for its yaw. They are only drawn there: edit them in the plan and the Markers section.
 - In Prefab Mode and in Play the tools are off.
+- In Play, while the Editor still compiles the scene's shaders, the scene shows the loading curtain: the yellow wordmark on black, then the scene. It is `FrontRoomsLoadingCurtain`, added by `FrontRoomsModulePreview`, which carries `IFrontRoomsShaderCurtain`, so Play is entered at once (L3, Red 2026-12-05 03:29: every scene).
 
 ## How it works
 

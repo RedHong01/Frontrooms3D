@@ -117,8 +117,8 @@ public sealed partial class FrontRooms3DGame
             if (doors) Log("RECEPTION · the map refused the reception doors; E1 and E2 stay arches");
             return;
         }
-        // Until 游戏视觉's two-key panel (RG7): the door key never flies into the key panel, which names the stair key.
-        FrontRoomsDoorShot.HandsOffToHud = zone => zone != FrontRoomsMapWorld.DoorKeyZone;
+        // TWO-KEYS (RG7, the game visual line's two-key panel): the door key flies into the key panel like the stair key (home
+        // while it is the only key, else slot 2), so HandsOffToHud stays null (the coordinator's OK, journal 16:05).
         map.ReceptionPlanReadSet += OnReceptionPlanRead;
         map.DoorKeyRefused += OnDoorKeyRefused;
         map.ReceptionDoorTried += OnReceptionDoorTried;
@@ -255,14 +255,20 @@ public sealed partial class FrontRooms3DGame
     bool ReceptionHudAim()
     {
         if (!receptionOn || aimed == null || !map.IsReceptionDoorLeaf(aimed)) return false;
-        if (aimKind == FrontRoomsMapWorld.AimKind.Locked)
-        {
-            keyHud.SetAimLockedDoor(HudIdentity(FrontRoomsMapWorld.DoorKeyZone));
-            return true;
-        }
-        if (aimKind != FrontRoomsMapWorld.AimKind.LockedHaveKey) return false;
-        keyHud.SetAim(FrontRoomsKeyHud.Aim.Use, HudIdentity(FrontRoomsMapWorld.DoorKeyZone), true, prompt != null ? DisplayPrompt(prompt) : null);
+        // TWO-KEYS (RG7, parity): the padlock with the door key's tag and its own line 2 on every input: LOCKED / KEY AT SECURITY
+        // DESK without the door key, E . UNLOCK / DOOR KEY with it (FrontRoomsKeyHud.SetAimReceptionDoor)
+        if (aimKind != FrontRoomsMapWorld.AimKind.Locked && aimKind != FrontRoomsMapWorld.AimKind.LockedHaveKey) return false;
+        keyHud.SetAimReceptionDoor(HudIdentity(FrontRoomsMapWorld.DoorKeyZone), aimKind == FrontRoomsMapWorld.AimKind.LockedHaveKey);
         return true;
+    }
+
+    // TWO-KEYS (RG7): the door key on the key HUD (UpdateHud, beside the stair key's SetHeldKey): held, and not being presented
+    // (or already handed off to the HUD's flight at KeyPickup.HoldUntil).
+    bool ReceptionDoorKeyShown(bool hudOn)
+    {
+        if (!receptionOn || map == null || !hudOn || inStartRooms || !map.DoorKeyHeld) return false;
+        var presenting = doorShot != null && doorShot.Presenting(FrontRoomsMapWorld.DoorKeyZone);
+        return !presenting || doorShot.HandedOff(FrontRoomsMapWorld.DoorKeyZone);
     }
 
 #if UNITY_EDITOR

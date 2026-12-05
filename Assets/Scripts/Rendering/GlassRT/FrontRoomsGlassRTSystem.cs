@@ -1862,6 +1862,39 @@ static partial class FrontRoomsGlassRTSystem
         map = null;
     }
 
+    // Title-time loading L1 (tech_art plan 40_title_loading.md section 4; Red 2026-12-04 23:55, all as recommended): the
+    // prebuilt slot is the map the warm pass draws under the title's curtain. At MapPrebuilt the next UpdateScene searches
+    // at once (no 1 s wait), so the slot's chunks register in bursts while the pass looks at them. At MapPrebuiltDiscarded
+    // (right after the pass; the slot is switched off and destroyed next) everything of the slot goes now, still under the
+    // curtain, and the next search, a second later, finds only the run's map (FindAnyObjectByType skips inactive objects).
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
+    static void HookPrebuilt()
+    {
+        FrontRooms3DGame.MapPrebuilt -= OnSlotPrebuilt;
+        FrontRooms3DGame.MapPrebuilt += OnSlotPrebuilt;
+        FrontRooms3DGame.MapPrebuiltDiscarded -= OnSlotDiscarded;
+        FrontRooms3DGame.MapPrebuiltDiscarded += OnSlotDiscarded;
+    }
+
+    static void OnSlotPrebuilt(FrontRoomsMapWorld slot)
+    {
+        if (map == null) nextMapSearch = 0f;
+    }
+
+    static void OnSlotDiscarded(FrontRoomsMapWorld slot)
+    {
+        if (slot != null && map == slot)
+        {
+            map.GlassBroken -= GlassBroken;
+            map.LiveApplied -= OnMapLiveApplied;
+            OnMapLost();
+        }
+        nextMapSearch = Time.realtimeSinceStartup + 1f;
+    }
+
+    /// <summary>Title-time loading: true while GlassRT traces this map (the warm pass waits on the gate only then).</summary>
+    internal static bool TracesMap(FrontRoomsMapWorld m) => m != null && map == m;
+
     static void Rebase(Vector3 delta)
     {
         registryVersion++;

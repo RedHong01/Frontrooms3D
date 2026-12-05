@@ -639,7 +639,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         var deferLoads = FrontRoomsHandheld.Active && !restart;
         // Title-time loading (L1, FrontRooms3DGame.Prebuild.cs): every title start that is not a retry holds the logo on black,
         // desktop too, while the start level is built in its slot and the warm pass draws it (WebGL keeps today's start).
-        var behindLogo = TitleLoadingOn && !restart;
+        var behindLogo = LoadBehindLogo && !restart;
         if (!deferLoads)
         {
             FrontRoomsMapWorld.Prewarm();
@@ -692,14 +692,34 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             + Time.realtimeSinceStartup.ToString("0.00") + " s (engine clock)");
     }
 
-    /// <summary>The cold start's black curtain under the logo: eased out once the room has drawn.</summary>
+    /// <summary>
+    /// The cold start's black curtain under the logo: eased out once the room has drawn. Title-time loading L3 (Red, 2026-12-05
+    /// 03:28, 交互设计's chat): while the curtain is up, i.e. while the first real frame cannot show, the title's own wordmark
+    /// stands on it in the brand yellow; as the curtain eases out and the rooms fade in, the wordmark turns from yellow to white on
+    /// the same ease (one 0.6 s move, StartupCurtainSeconds), and the S relay follows once the title runs. Same element and place
+    /// as the title logo, so nothing jumps. RULES 9's yellow and today's timing hold while 平面视觉 is paused (Red, 11-11).
+    /// </summary>
     void UpdateStartupCurtain(float dt)
     {
         if (startupCurtain == null) return;
         startupCurtainAlpha = Mathf.MoveTowards(startupCurtainAlpha, startupCurtainTarget, dt / StartupCurtainSeconds);
         var shown = startupCurtainAlpha > .001f;
         startupCurtain.style.display = shown ? UiDisplayStyle.Flex : UiDisplayStyle.None;
-        if (shown) startupCurtain.style.opacity = startupCurtainAlpha * startupCurtainAlpha * (3f - 2f * startupCurtainAlpha);
+        var eased = startupCurtainAlpha * startupCurtainAlpha * (3f - 2f * startupCurtainAlpha);
+        if (shown) startupCurtain.style.opacity = eased;
+        SetLogoTint(Color.Lerp(Color.white, LoadingWordmarkYellow, shown ? eased : 0f));
+    }
+
+    /// <summary>The brand yellow (RULES 9, #F4DF3B; the HUD's accent): the wordmark's colour on the startup curtain.</summary>
+    static readonly Color LoadingWordmarkYellow = new Color(244f / 255f, 223f / 255f, 59f / 255f, 1f);
+
+    // The vector wordmark's tint (all three parts, so a trailing S never shows white on yellow); set only when it changes.
+    void SetLogoTint(Color tint)
+    {
+        if (vectorLogoLeftImage == null || vectorLogoLeftImage.tintColor == tint) return;
+        vectorLogoLeftImage.tintColor = tint;
+        if (vectorLogoS1Image != null) vectorLogoS1Image.tintColor = tint;
+        if (vectorLogoS2Image != null) vectorLogoS2Image.tintColor = tint;
     }
 
     static Color C(string hex) { ColorUtility.TryParseHtmlString("#" + hex, out var c); return c; }
@@ -2410,8 +2430,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // HK M-8 (KP-1b, DECISIONS #37, Red 2026-10-29): on the INSTANT pickup (nothing presents the key: shipped play
         // until D1.6's real key) the key HUD's B glyph plays the full lab P4 by itself: 0.5 s held at the hand position
         // (0.65, 0.30), then into the key panel's slot. A presented key hands over at HoldUntil instead (KP-1, M-5).
-        // The reception gate: the door key plays no glyph into the key panel, which names the stair key (until RG7's two-key panel).
-        if (keyHud != null && zone != FrontRoomsMapWorld.DoorKeyZone && (doorShot == null || !doorShot.Presenting(zone)))
+        // The reception gate (TWO-KEYS, RG7's two-key panel): the door key's glyph flies too (home while it is the only key, else slot 2).
+        if (keyHud != null && (doorShot == null || !doorShot.Presenting(zone)))
             keyHud.PickupInstant(HudIdentity(zone), rig != null ? rig.BaseFov : cam.fieldOfView);
         // The key panel fading in is the pickup cue until keys open doors (audit F1, 1.8).
         Event("key", zone == FrontRoomsMapWorld.FloorKeyZone ? "floor key" : zone == FrontRoomsMapWorld.DoorKeyZone ? "door key" : zone.ToString());
@@ -4977,6 +4997,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             // KP-1: from the hand-off the key HUD shows the key (its P4 flight), not only after PocketEnd
             var handedOff = presentingKey && hudOn && !inStartRooms && map.HasKeyFor(keyZone) && doorShot.HandedOff(keyZone);
             keyHud.SetHeldKey(showKey || handedOff, HudIdentity(keyZone));
+            // TWO-KEYS (RG7): the door key's slot (home while it is the only key, else slot 2)
+            keyHud.SetHeldDoorKey(ReceptionDoorKeyShown(hudOn), HudIdentity(FrontRoomsMapWorld.DoorKeyZone));
         }
         else if (keyPanel != null) keyPanel.SetActive(showKey);
         if (contextPanel != null) contextPanel.SetActive(play && hint.Length > 0);
@@ -5173,6 +5195,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     void OnApplicationQuit() => SaveEvents();
     void OnDestroy()
     {
+        EndTitleFirst();   // title-time loading L3: never leave the Editor's pump held or its async camera pointing at this camera
         SaveEvents();
         FrontRoomsWayCueDriver.ArrowsTurned -= OnArrowsTurned;
 #if UNITY_EDITOR

@@ -16,6 +16,17 @@ public static partial class FrontRoomsInteractableKit
     public const string KeyHostLabel = "Key host (kit)", KeyPartLabel = "Key", KeyRingLabel = "Key ring", KeyTagLabel = "Key tag";
     public const string KeyKit = "Kit_Key_Zone", KeyRingKit = "Kit_KeyRing";
 
+    /// <summary>TWO-KEYS (option C): the stair key's nickel-silver blank carries the mirror Prop_Aluminium; it is dressed satin
+    /// (Prop_ChromeSatin), the building's original against the door key's satin brass.</summary>
+    public const string KeyNickelFrom = "Prop_Aluminium", KeyNickelTo = "Prop_ChromeSatin";
+
+    // The blank for an identity (FrontRoomsKeyIdentity.KeyKit), or the zone blank when that kit is not in the build.
+    static string BlankFor(FrontRoomsKeyIdentity id)
+    {
+        var kit = id.KeyKit;
+        return kit != KeyKit && !FrontRoomsKitLibrary.Has(kit) ? KeyKit : kit;
+    }
+
     /// <summary>Tools and tests: DressKey builds nothing and returns null (the map's cube key).</summary>
     public static bool DisableKeyDressForTools { get; set; }
 
@@ -30,17 +41,20 @@ public static partial class FrontRoomsInteractableKit
     {
         if (DisableKeyDressForTools || !DressAllowed || root == null) return null;
         var tagKit = id.TagKit;
-        if (!FrontRoomsKitLibrary.Has(KeyKit) || !FrontRoomsKitLibrary.Has(KeyRingKit) || !FrontRoomsKitLibrary.Has(tagKit)) return null;
+        var keyKit = BlankFor(id);
+        if (!FrontRoomsKitLibrary.Has(keyKit) || !FrontRoomsKitLibrary.Has(KeyRingKit) || !FrontRoomsKitLibrary.Has(tagKit)) return null;
         GameObject keyGo = null, ringGo = null, tagGo = null;
         FrontRoomsKeyAssembly assembly = null;
         try
         {
-            keyGo = KeyParts.Spawn(KeyKit, root, KeyPartLabel);
+            keyGo = KeyParts.Spawn(keyKit, root, KeyPartLabel);
             ringGo = KeyParts.Spawn(KeyRingKit, root, KeyRingLabel);
             tagGo = KeyParts.Spawn(tagKit, root, KeyTagLabel);
             // The station's desk fob (30L S11): the white long tag at 1.5x at rest; the assembly brings it to its own size in
             // the hand and in a lock (KP-1 swap, unlock shot). Its hole is its origin, so it still hangs from the ring.
             if (id.deskFob) tagGo.transform.localScale = Vector3.one * FrontRoomsKeyIdentity.DeskFobScale;
+            // TWO-KEYS (option C): the door fob, a 76 mm disc at rest, its own size in the hand and in a lock (as the desk fob).
+            else if (id.doorFob) tagGo.transform.localScale = Vector3.one * FrontRoomsKeyIdentity.DoorFobScale;
             SetTagToken(tagGo, id);
             assembly = root.gameObject.AddComponent<FrontRoomsKeyAssembly>();
             assembly.Init(id, keyGo.transform, ringGo.transform, tagGo.transform);
@@ -98,8 +112,32 @@ public static partial class FrontRoomsInteractableKit
             var go = FrontRoomsKitLibrary.Spawn(kit, root, Vector3.zero, Quaternion.identity, Vector3.one, false, label, false);
             if (go == null) throw new InvalidOperationException("key kit missing: " + kit);
             foreach (var c in go.GetComponentsInChildren<Collider>(true)) DoorParts.Kill(c);
-            DoorParts.Remap(go, false, kit == KeyKit);
+            var blank = kit == KeyKit || kit == FrontRoomsKeyIdentity.DoorKeyKit || kit == FrontRoomsKeyIdentity.StairKeyKit;
+            DoorParts.Remap(go, false, blank);
+            if (kit == FrontRoomsKeyIdentity.StairKeyKit) SatinNickel(go);
             return go;
+        }
+
+        // TWO-KEYS: the nickel blank's mirror slot to satin (all LODs); a missing surface leaves it as it is.
+        static Material satinNickel;
+        static bool nickelLooked;
+
+        static void SatinNickel(GameObject go)
+        {
+            if (!nickelLooked)
+            {
+                nickelLooked = true;
+                satinNickel = FrontRoomsSurfaces.TryGet(KeyNickelTo);
+            }
+            if (satinNickel == null) return;
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                var changed = false;
+                for (var i = 0; i < mats.Length; i++)
+                    if (mats[i] != null && mats[i].name == KeyNickelFrom) { mats[i] = satinNickel; changed = true; }
+                if (changed) r.sharedMaterials = mats;
+            }
         }
     }
 }

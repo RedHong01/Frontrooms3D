@@ -57,7 +57,16 @@ public sealed class FrontRoomsKeyAssembly : MonoBehaviour, IFrontRoomsKeyRig
 
     // Kit anchors (sidecars): key shoulder = origin, ring_hole; ring hook_contact = origin, key_contact, tag_contact; tag hole = origin.
     internal static readonly Vector3 KeyRingHole = new Vector3(0f, .0005f, -.0265f);
+    // TWO-KEYS (option C): the door key's O bow takes the ring at its 11 mm hole's back edge (Kit_Key_RoundBow ring_hole).
+    internal static readonly Vector3 DoorKeyRingHole = new Vector3(0f, .0005f, -.025f);
+    /// <summary>The ring hole of an identity's blank (key frame).</summary>
+    internal static Vector3 RingHoleOf(FrontRoomsKeyIdentity id) => id.doorFob ? DoorKeyRingHole : KeyRingHole;
+    /// <summary>TWO-KEYS (option C, C-S 2): the desk fob hangs face square to the room from the key-switch plate (the plate's recipe:
+    /// "face to the room"); every other hung tag keeps the hook boards' 150 deg twist.</summary>
+    public const float DeskFobTagTwistDeg = 0f, HungTagTwistDeg = 150f;
     internal static readonly Vector3 RingKeyContact = new Vector3(-.004f, -.0215f, 0f), RingTagContact = new Vector3(.004f, -.0213f, 0f);
+    // The ring's centre (Kit_KeyRing sidecar "centre"), ring frame.
+    internal static readonly Vector3 RingCentre = new Vector3(0f, -.0109f, 0f);
     // Half thicknesses for resting flat (key X 0.0011, ring Z 0.0009, tag Z 0.0021).
     const float KeyHalf = .0011f, RingHalf = .0009f, TagHalf = .0021f;
 
@@ -171,7 +180,7 @@ public sealed class FrontRoomsKeyAssembly : MonoBehaviour, IFrontRoomsKeyRig
         var keyRot = host * Quaternion.Euler(0f, -30f, 0f) * Quaternion.LookRotation(Vector3.down, Vector3.left);
         key.localRotation = keyRot;
         key.localPosition = ring.localPosition + ringRot * RingKeyContact - keyRot * KeyRingHole;
-        var tagRot = host * Quaternion.Euler(0f, 150f, 0f);
+        var tagRot = host * Quaternion.Euler(0f, Identity.deskFob ? DeskFobTagTwistDeg : HungTagTwistDeg, 0f);
         tagT.localRotation = tagRot;
         tagT.localPosition = ring.localPosition + ringRot * RingTagContact;
     }
@@ -180,6 +189,7 @@ public sealed class FrontRoomsKeyAssembly : MonoBehaviour, IFrontRoomsKeyRig
     // flat beside the ring (over the edge: hanging down the support's front face, the root's +Z).
     void LayFlat(bool overEdge)
     {
+        if (Identity.doorFob && !overEdge) { LayFlatLine(); return; }
         var keyRot = Quaternion.LookRotation(Vector3.forward, Vector3.left);   // key X (flat normal) -> up
         key.localRotation = keyRot;
         key.localPosition = new Vector3(0f, KeyHalf, -.02f);
@@ -202,6 +212,26 @@ public sealed class FrontRoomsKeyAssembly : MonoBehaviour, IFrontRoomsKeyRig
             tagT.localRotation = Quaternion.LookRotation(Vector3.up, -along);
             tagT.localPosition = new Vector3(contact.x, TagHalf * tagT.localScale.z, contact.z);
         }
+    }
+
+    // TWO-KEYS (option C, C-S 1.4): the door fob's "flat line": everything flat on the surface, the ring at the root, the tag
+    // threaded at the ring's +X point and the key at its -X point, so fob, ring and key lie in one line along the root's X (the
+    // counter's visitor edge, its longest side across the start door's line of sight): the disc turned 8 deg toward the root's +Z
+    // (the visitor), the key's tip turned 10 deg toward -Z with its cut edge to -Z. Face up; the tag at its rest scale.
+    void LayFlatLine()
+    {
+        var ringRot = Quaternion.LookRotation(Vector3.up, Vector3.right);
+        ring.localRotation = ringRot;
+        ring.localPosition = new Vector3(0f, RingHalf, 0f) - ringRot * RingCentre;
+        var hang = new Vector3(.990f, 0f, .139f).normalized;
+        tagT.localRotation = Quaternion.LookRotation(Vector3.up, -hang);
+        tagT.localPosition = new Vector3(.0117f, TagHalf * tagT.localScale.z, 0f);
+        var tip = new Vector3(-.985f, 0f, -.174f).normalized;
+        var cut = new Vector3(.174f, 0f, -.985f).normalized;
+        var keyRot = Quaternion.LookRotation(tip, cut);
+        key.localRotation = keyRot;
+        var k = new Vector3(-.0117f, KeyHalf, 0f) - keyRot * DoorKeyRingHole;
+        key.localPosition = new Vector3(k.x, KeyHalf, k.z);
     }
 
     /// <summary>The root-local bounds of every part renderer (the trigger's box).</summary>
@@ -259,7 +289,7 @@ public sealed class FrontRoomsKeyAssembly : MonoBehaviour, IFrontRoomsKeyRig
         var ringWorld = Quaternion.LookRotation(Vector3.Cross(flatRight.normalized, Vector3.up), Vector3.up);
         var inv = Quaternion.Inverse(shoulder.rotation);
         ring.localRotation = inv * ringWorld;
-        ring.localPosition = KeyRingHole;
+        ring.localPosition = RingHoleOf(Identity);
         var back = Vector3.ProjectOnPlane(-(shoulder.rotation * Vector3.forward), Vector3.up);
         if (back.sqrMagnitude < 1e-6f) back = -flatRight;
         back.Normalize();
@@ -313,7 +343,9 @@ public sealed class FrontRoomsKeyAssembly : MonoBehaviour, IFrontRoomsKeyRig
         transform.SetPositionAndRotation(lensFacing.position, lensFacing.rotation);
         var k = EaseOut(heldClock / FrontRoomsShotTimings.KeyPickup.TravelToHeld);
         var shift = HeldShapeOffset(Identity.shape);
-        key.localPosition = Vector3.Lerp(restKeyPos, HeldKeyPos + shift, k);
+        // TWO-KEYS: a blank whose ring hole sits elsewhere (the door key's O bow) hangs from the same ring point.
+        var holeShift = HeldKeyRot * (KeyRingHole - RingHoleOf(Identity));
+        key.localPosition = Vector3.Lerp(restKeyPos, HeldKeyPos + shift + holeShift, k);
         key.localRotation = Quaternion.Slerp(restKeyRot, HeldKeyRot, k);
         ring.localPosition = Vector3.Lerp(restRingPos, HeldRingPos + shift, k);
         ring.localRotation = Quaternion.Slerp(restRingRot, HeldRingRot, k);

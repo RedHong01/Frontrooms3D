@@ -2,11 +2,15 @@
 // PHONE HINTS row (FrontRoomsPhoneHints' static half: OFF retires every keyboard and pad hint, ON gives them all back, a key's
 // use sets its own bit on its own device only, the bits in the tutorial's order), every table keeping the words lines' dot,
 // and the prompt bar's Role.Paths glyphs the hint lines draw (a keycap a key, a key given twice drawn once, an empty path
-// nothing, PageUp as PG UP, d-pad arms in a row as one plus, arrays compared by reference, PixelDensity leaving the layout).
-// EditMode, no scene. Batch: -executeMethod FrontRoomsPhoneHintsTests.RunBatch -quit. Reads the player's two learned-flag keys
-// first and puts them back exactly as found (absent stays absent), then saves, so no profile's flags change. Pins English
-// while it runs. A check this machine cannot make (no font to measure) is skipped with a note, never passed. ASCII, no tuples
-// (editor-script rule). It refuses to run in Play mode, where it would restart the live hints' 60 s clocks.
+// nothing, PageUp as PG UP, d-pad arms in a row as one plus, arrays compared by reference, PixelDensity leaving the layout),
+// and the column's place by side and view (A78, BUILD_BRIEF 2.6: on the raised phone's inner side on a handheld and, since Red's
+// answer of 2026-12-05 08:07:22 put the desktop's phone at the right too, on every desktop, three lines kept under the
+// stamina dashes under the crosshair). EditMode, no scene. Batch: -executeMethod FrontRoomsPhoneHintsTests.RunBatch
+// -quit. Reads the player's learned-flag keys first (N30's two, and A78's two first-time touch cues, which PHONE HINTS also
+// retires and gives back: GESTURE_SPEC 16 L7) and puts them back exactly as found (absent stays absent), then saves, so no
+// profile's flags change. Pins English while it runs. A check this machine cannot make (no font to measure) is skipped with a
+// note, never passed. ASCII, no tuples (editor-script rule). It refuses to run in Play mode, where it would restart the live
+// hints' 60 s clocks.
 using System;
 using System.Collections.Generic;
 using UnityEditor;
@@ -43,6 +47,11 @@ public static class FrontRoomsPhoneHintsTests
         var hadPad = PlayerPrefs.HasKey(FrontRoomsPhoneHints.PadPref);
         var keys = PlayerPrefs.GetInt(FrontRoomsPhoneHints.KeysPref, 0);
         var pad = PlayerPrefs.GetInt(FrontRoomsPhoneHints.PadPref, 0);
+        // A78 (L7): the edge mark's and PUT AWAY's flags, the touch layer's, written by SetPhoneHintsTaught too.
+        var hadEdge = PlayerPrefs.HasKey(FrontRoomsTouchControls.TaughtPhoneEdgeKey);
+        var hadAside = PlayerPrefs.HasKey(FrontRoomsTouchControls.TaughtPhoneAsideKey);
+        var edge = PlayerPrefs.GetInt(FrontRoomsTouchControls.TaughtPhoneEdgeKey, 0);
+        var aside = PlayerPrefs.GetInt(FrontRoomsTouchControls.TaughtPhoneAsideKey, 0);
         try
         {
             FrontRoomsLanguage.PreviewForTest(FrontRoomsLanguage.All[0]);  // English
@@ -50,6 +59,7 @@ public static class FrontRoomsPhoneHintsTests
             Flags();
             Words();
             Bars();
+            Placement();
         }
         catch (Exception e)
         {
@@ -61,6 +71,10 @@ public static class FrontRoomsPhoneHintsTests
             else PlayerPrefs.DeleteKey(FrontRoomsPhoneHints.KeysPref);
             if (hadPad) PlayerPrefs.SetInt(FrontRoomsPhoneHints.PadPref, pad);
             else PlayerPrefs.DeleteKey(FrontRoomsPhoneHints.PadPref);
+            if (hadEdge) PlayerPrefs.SetInt(FrontRoomsTouchControls.TaughtPhoneEdgeKey, edge);
+            else PlayerPrefs.DeleteKey(FrontRoomsTouchControls.TaughtPhoneEdgeKey);
+            if (hadAside) PlayerPrefs.SetInt(FrontRoomsTouchControls.TaughtPhoneAsideKey, aside);
+            else PlayerPrefs.DeleteKey(FrontRoomsTouchControls.TaughtPhoneAsideKey);
             PlayerPrefs.Save();   // SetPhoneHintsTaught saved the test's values: the disk gets the player's back
             FrontRoomsLanguage.PreviewForTest(language);
         }
@@ -96,10 +110,15 @@ public static class FrontRoomsPhoneHintsTests
         FrontRoomsPhoneHints.SetPhoneHintsTaught(true);
         Check(Keys() == all && Pad() == all, "OFF retires every keyboard and pad hint (" + Keys() + ", " + Pad() + ")");
         Check(!FrontRoomsPhoneHints.PhoneHintsOn, "OFF reads OFF");
+        Check(FrontRoomsTouchControls.TaughtPhoneEdge && FrontRoomsTouchControls.TaughtPhoneAside,
+            "OFF retires A78's two touch cues, the edge mark and PUT AWAY (L7)");
 
         FrontRoomsPhoneHints.SetPhoneHintsTaught(false);
         Check(Keys() == 0 && Pad() == 0, "ON gives every hint back (" + Keys() + ", " + Pad() + ")");
         Check(FrontRoomsPhoneHints.PhoneHintsOn, "ON reads ON");
+        Check(!FrontRoomsTouchControls.TaughtPhoneEdge && !FrontRoomsTouchControls.TaughtPhoneAside
+            && FrontRoomsTouchControls.EdgeReturns == 0 && FrontRoomsTouchControls.AsideCueShownFor == 0f,
+            "ON gives both touch cues back and restarts their counts (L7)");
 
         FrontRoomsPhoneHints.Used(Hint.Stamp, false);
         Check(Keys() == 1 << (int)Hint.Stamp && Pad() == 0, "a key's use sets its own bit, the keyboard's only (" + Keys() + ", " + Pad() + ")");
@@ -111,6 +130,9 @@ public static class FrontRoomsPhoneHintsTests
         FrontRoomsPhoneHints.SetTaught(Hint.Stamp, false, false);
         Check(Keys() == 0 && Pad() == 1 << (int)Hint.Back, "SetTaught gives one hint back, on one device (" + Keys() + ", " + Pad() + ")");
 
+        // The touch cues retired, so the next two read the keyboard's and the pad's bits alone, whichever input is in hand (with
+        // touch in hand an unlearned cue holds the row ON: the last check).
+        FrontRoomsTouchControls.SetPhoneCuesTaught(true);
         // The pad's POINTER bit (no pad key) never holds the row ON, whichever device is in hand.
         PlayerPrefs.SetInt(FrontRoomsPhoneHints.KeysPref, all);
         PlayerPrefs.SetInt(FrontRoomsPhoneHints.PadPref, all & ~(1 << (int)Hint.Pointer));
@@ -120,6 +142,13 @@ public static class FrontRoomsPhoneHintsTests
         PlayerPrefs.SetInt(FrontRoomsPhoneHints.PadPref, all);
         Check(FrontRoomsPhoneHints.PhoneHintsOn == !FrontRoomsInput.PadInUse,
             "one keyboard hint left reads ON with the keyboard in hand (pad in use: " + FrontRoomsInput.PadInUse + ")");
+        // A78 (L7): every key and pad hint learned, the edge mark not: ON with touch in hand, OFF with a keyboard or a pad.
+        PlayerPrefs.SetInt(FrontRoomsPhoneHints.KeysPref, all);
+        PlayerPrefs.SetInt(FrontRoomsPhoneHints.PadPref, all);
+        FrontRoomsTouchControls.SetPhoneTaught(true, false);
+        var touch = FrontRoomsHandheld.Active && FrontRoomsTouchControls.CurrentMode == FrontRoomsTouchControls.InputMode.Touch;
+        Check(FrontRoomsPhoneHints.PhoneHintsOn == (touch && FrontRoomsTouchControls.PhoneCues),
+            "an unlearned touch cue holds the row ON with touch in hand only (touch in hand: " + touch + ")");
     }
 
     // Every table keeps the words lines' dot (a short column wraps the line there) and {0} in the rows whose verb follows the
@@ -181,6 +210,111 @@ public static class FrontRoomsPhoneHintsTests
             UnityEngine.Object.DestroyImmediate(go);
         }
     }
+
+    // A78 (BUILD_BRIEF 2.6 and 3.11, build_now B10; check G1, 12-05): the column's place by side and view, through the placement
+    // Layout runs (FrontRoomsPhoneHints.PlaceColumn, ColumnEdge, ColumnBox), on each view's raised glass and body at Lift 1 and the
+    // safe area the column keeps to, in points or the desktop's units. The handhelds' glass and body are the design's
+    // (runs/a78/final/sim/final_numbers.out F1; the glass's rows as FrontRoomsPhoneGestureTests' devices have them), the
+    // desktop's what the view's Measure and BodyBox give at 1080p with the aside body, at the right since Red's answer of
+    // 2026-12-05 08:07:22 (the body's right edge h / 16 from the frame's, the glass's bottom round(2.104 h / 3) up: 100 %, 125 %,
+    // 150 % and LARGE, which 175 % and 200 % both draw at the place's own fit, DesktopFitDot). Phones: every line ends 12 pt
+    // left of the body and of G's flash slot, whichever is further left, the far limit the bleed left edge + 16, the foot
+    // max(glass bottom, safe bottom + 16) (room: SE 100.5 pt, build_now B10). Large views: 12 pt left of the body, the foot at the
+    // slot's top + 12 = safe bottom + 72. A desktop: its inner side, 12 u left of the body, the foot the glass's bottom unless
+    // three lines from there would reach the stamina dashes under the crosshair (their bottom 95 u under the view's middle) less
+    // 4 u (150 %: 404 down to 345; LARGE: 433 down to 345). Each handheld box, five lines as wide as the room allows up to
+    // 160 pt, is unchanged by ClearCornerBlock or moved by it to a place it leaves as is.
+    static void Placement()
+    {
+        // iPhone 16 Pro: 874 x 402 pt, insets L 62, R 62, B 21, corners 62. Flash 232-642: the lines end at 220, room 142.
+        Column("iPhone 16 Pro", new Vector2(874f, 402f), Rect.MinMaxRect(62f, 21f, 812f, 402f), 62f,
+            Rect.MinMaxRect(555.667f, 31.333f, 812f, 373f), Rect.MinMaxRect(475.7f, 0f, 874f, 402f), true, false, false,
+            true, 220f, 78f, 37f);
+        // iPhone SE: 667 x 375 pt, no insets, square corners. Flash 128.5-538.5: the lines end at 116.5, room 100.5.
+        Column("iPhone SE", new Vector2(667f, 375f), Rect.MinMaxRect(0f, 0f, 667f, 375f), 0f,
+            Rect.MinMaxRect(428f, 10f, 667f, 329f), Rect.MinMaxRect(353f, 0f, 667f, 375f), true, false, false,
+            true, 116.5f, 16f, 16f);
+        // iPhone Duo inner, turn 4: 951.1 x 669 pt, home 34, corners 55; a large view. The lines end at 528, the foot at 106.
+        Column("iPhone Duo inner", new Vector2(951.1f, 669f), Rect.MinMaxRect(0f, 34f, 951.1f, 669f), 55f,
+            Rect.MinMaxRect(638f, 55.216f, 951.1f, 472.361f), Rect.MinMaxRect(540f, 0f, 951.1f, 669f), true, true, false,
+            true, 528f, 16f, 106f);
+        // iPad mini 6: 1133 x 744 pt, home 20, corners 21.5; a large view. The lines end at 555.5, the foot at 92.
+        Column("iPad mini 6", new Vector2(1133f, 744f), Rect.MinMaxRect(0f, 20f, 1133f, 744f), 21.5f,
+            Rect.MinMaxRect(702f, 39.5f, 1133f, 614f), Rect.MinMaxRect(567.5f, 0f, 1133f, 744f), true, true, false,
+            true, 555.5f, 16f, 92f);
+        // A desktop at 1080p, 100 %: the glass 1526-1814 x 269-653 (the visual line's (1526, 269, 288 x 384)), the body's box
+        // 1436-1897 up to 819; the lines end at 1424, the foot on the glass's bottom.
+        Column("desktop 1080p at 100 %", new Vector2(1920f, 1080f), Rect.MinMaxRect(0f, 0f, 1920f, 1080f), 0f,
+            Rect.MinMaxRect(1526f, 269f, 1814f, 653f), Rect.MinMaxRect(1436f, 0f, 1897f, 819f), false, false, true,
+            true, 1424f, 72f, 269f);
+        // The same at 125 %: the glass 1427-1787 x 337-817, the body's box 1314-1890 up to 1024; the lines end at 1302.
+        Column("desktop 1080p at 125 %", new Vector2(1920f, 1080f), Rect.MinMaxRect(0f, 0f, 1920f, 1080f), 0f,
+            Rect.MinMaxRect(1427f, 337f, 1787f, 817f), Rect.MinMaxRect(1314f, 0f, 1890f, 1024f), false, false, true,
+            true, 1302f, 72f, 337f);
+        // At 150 %: the glass 1329-1761 x 404-980, the body's box 1194-1885 up to 1228; the lines end at 1182, the foot under the
+        // glass's bottom at 540 - 95 - 4 - 96 = 345, under the stamina dashes (888-1032 x 445-451 u).
+        Column("desktop 1080p at 150 %", new Vector2(1920f, 1080f), Rect.MinMaxRect(0f, 0f, 1920f, 1080f), 0f,
+            Rect.MinMaxRect(1329f, 404f, 1761f, 980f), Rect.MinMaxRect(1194f, 0f, 1885f, 1228f), false, false, true,
+            true, 1182f, 72f, 345f);
+        // At LARGE (175 % and 200 %, double type at the place's fit, P 3.2113): the glass 1287-1749 x 433-1050, the body's box
+        // 1142-1882 up to 1316; the lines end at 1130, the foot under the glass's bottom at 540 - 95 - 4 - 96 = 345, under the
+        // stamina dashes.
+        Column("desktop 1080p at LARGE", new Vector2(1920f, 1080f), Rect.MinMaxRect(0f, 0f, 1920f, 1080f), 0f,
+            Rect.MinMaxRect(1287f, 433f, 1749f, 1050f), Rect.MinMaxRect(1142f, 0f, 1882f, 1316f), false, false, true,
+            true, 1130f, 72f, 345f);
+    }
+
+    // One view: the side, the near edge at the ladder's first gap (12), the far limit and the foot against the design's numbers, the
+    // rule behind them, and on a handheld the corners last.
+    static void Column(string name, Vector2 frame, Rect safe, float corner, Rect glass, Rect body, bool handheld, bool tablet, bool slid,
+        bool wantInner, float wantEdge, float wantLimit, float wantFoot)
+    {
+        var c = FrontRoomsPhoneHints.PlaceColumn(glass, safe, frame.x, handheld, tablet, slid);
+        float room;
+        var edge = FrontRoomsPhoneHints.ColumnEdge(c, body, 12f, out room);
+        var at = name + ": ";
+        Check(c.Inner == wantInner, at + (wantInner ? "the column stands on the body's inner side, its lines right-aligned"
+            : "the column stands right of the body, as landed"));
+        Check(Near(edge, wantEdge) && Near(c.Limit, wantLimit) && Near(c.Foot, wantFoot),
+            at + "the lines " + (wantInner ? "end" : "start") + " at x " + wantEdge + ", the far limit " + wantLimit + ", the foot " + wantFoot
+            + " (" + edge + ", " + c.Limit + ", " + c.Foot + "; room " + room + ")");
+        if (!wantInner)
+            Check(Near(edge, body.xMax + 12f) && Near(c.Limit, safe.xMax - 72f), at + "12 u right of the body, 72 u from the far edge");
+        else if (!handheld)
+        {
+            Check(Near(edge, body.xMin - 12f) && Near(c.Limit, safe.xMin + 72f), at + "12 u left of the body, 72 u from the near edge");
+            // three lines (36 u apart, 24 tall) from the foot keep 4 u under the stamina dashes, their bottom 95 u under the view's
+            // middle (the crosshair's; FrontRooms3DGame.BuildHud's five 24 x 6 u segments at -92 u)
+            Check(c.Foot + 3f * 36f - 12f <= safe.center.y - 95f - 4f + .01f && c.Foot >= c.Flash.yMax + 12f - .01f,
+                at + "three lines stay under the stamina dashes less 4 u, over the flash slot's top + 12 (foot " + c.Foot + ")");
+        }
+        else if (tablet)
+            Check(Near(edge, body.xMin - 12f) && Near(c.Foot, c.Flash.yMax + 12f) && Near(c.Foot, safe.yMin + 72f),
+                at + "12 pt left of the body, the foot 12 pt over the flash slot (safe bottom + 72)");
+        else
+            Check(Near(edge, Mathf.Min(body.xMin, c.Flash.xMin) - 12f) && Near(c.Limit, safe.xMin + 16f)
+                && Near(c.Foot, Mathf.Max(glass.yMin, safe.yMin + 16f)) && Near(c.Flash.center.x, frame.x * .5f),
+                at + "12 pt left of the body and of the frame-centred flash slot, whichever is further left; limit bleed left + 16");
+        if (!handheld) return;
+        var chip = FrontRoomsKeyHud.ChipScaleHandheld;
+        var box = FrontRoomsPhoneHints.ColumnBox(c, edge, c.Foot, Mathf.Min(room, 160f), (5f * 36f - 12f) * chip);
+        var shape = new FrontRoomsHandheld.DisplayShape
+        {
+            Frame = frame,
+            Corners = new Vector4(corner, corner, corner, corner),
+            BleedSafe = safe,
+            Cutouts = new Rect[0],
+        };
+        var moved = FrontRoomsHandheld.ClearCornerBlock(shape, box, FrontRoomsHandheld.HudCornerGap, 12f);
+        var again = FrontRoomsHandheld.ClearCornerBlock(shape, moved, FrontRoomsHandheld.HudCornerGap, 12f);
+        var same = SameRect(moved, box);
+        Check(same || SameRect(again, moved), at + "the column's box " + (same ? "is left as it is by" : "is moved clear by") + " ClearCornerBlock ("
+            + box.xMin + "-" + box.xMax + " x " + box.yMin + "-" + box.yMax + ")");
+        Check(box.xMax <= body.xMin - 12f + .01f && box.xMin >= c.Limit - .01f && box.xMin >= safe.xMin,
+            at + "the box lies between the far limit and the body");
+    }
+
+    static bool SameRect(Rect a, Rect b) => Near(a.xMin, b.xMin) && Near(a.yMin, b.yMin) && Near(a.width, b.width) && Near(a.height, b.height);
 
     static float Width(FrontRoomsPromptBar bar, string[] paths)
     {

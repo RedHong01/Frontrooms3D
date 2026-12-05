@@ -60,7 +60,66 @@ public sealed class FrontRoomsPlacardMount : MonoBehaviour
         FrontRooms3DGame.MapRunStarted -= OnRunStarted;
         armed = false;
         if (this == null || retired || map == null || Placed) return;
+        // Title-time loading, step 2: a placard the prebuilt slot already holds (L2, where the slot becomes the run's map)
+        // takes the run's Relay and this stream-room mount places nothing. In L1 the run's map is a fresh one with no
+        // placard, so Place runs exactly as before.
+        var prebuilt = map.Station != null ? PlacedUnder(map.Station.transform, this) : null;
+        if (prebuilt != null)
+        {
+            prebuilt.BindRelay(relay);
+            Retire();
+            return;
+        }
         Place(map, relay);
+    }
+
+    // ---- title-time loading L1 (tech_art plan 40_title_loading.md section 4; Red 2026-12-04 23:55, all as recommended)
+    /// <summary>The mount PlacePrebuilt makes under the prebuilt slot's station set.</summary>
+    public const string PrebuiltObjectName = "Placard mount (prebuilt)";
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
+    static void HookPrebuilt()
+    {
+#if !((UNITY_WEBGL && !UNITY_EDITOR) || FRONTROOMS_WEBGL_PREVIEW)
+        FrontRooms3DGame.MapPrebuilt -= OnMapPrebuilt;
+        FrontRooms3DGame.MapPrebuilt += OnMapPrebuilt;
+#endif
+    }
+
+    static void OnMapPrebuilt(FrontRoomsMapWorld slot) => PlacePrebuilt(slot);
+
+    /// <summary>
+    /// Step 1, the prebuilt slot (MapPrebuilt): the station mount at the slot's Placard anchor, placed as Place's station
+    /// branch places it (frame, lens, the sheet by the slot's stair lock, the EXAMINE transcript), its glow bound with no
+    /// Relay, so the warm pass draws the placard under the title's curtain. Only the station branch: the other spot needs the
+    /// terminal stream room's door and facade, which the slot has not. A placed mount already under the slot's set is
+    /// returned. Null with no station or no Placard anchor. The mount lives under the slot's set and goes with it.
+    /// </summary>
+    public static FrontRoomsPlacardMount PlacePrebuilt(FrontRoomsMapWorld slot)
+    {
+        if (slot == null || !slot.FloorHasStation || slot.Station == null) return null;
+        if (!slot.StationAnchor(ModuleMarkerKind.Placard, out var pos, out var rot, out var cell)) return null;
+        var placed = PlacedUnder(slot.Station.transform, null);
+        if (placed != null) return placed;
+        var go = new GameObject(PrebuiltObjectName);
+        go.transform.SetParent(slot.Station.transform, false);
+        var mount = go.AddComponent<FrontRoomsPlacardMount>();
+        mount.PlaceStation(slot, null, pos, rot, cell);
+        return mount;
+    }
+
+    // A placed mount under the station set other than except, or null.
+    static FrontRoomsPlacardMount PlacedUnder(Transform station, FrontRoomsPlacardMount except)
+    {
+        foreach (var m in station.GetComponentsInChildren<FrontRoomsPlacardMount>(true))
+            if (m != null && m != except && m.Placed) return m;
+        return null;
+    }
+
+    /// <summary>Step 2 (L2): the run's Relay for a placard placed before the run (its glow freezes when the Relay catches).</summary>
+    public void BindRelay(FrontRoomsMapHunter relay)
+    {
+        if (Glow != null) Glow.BindRelay(relay);
     }
 
     /// <summary>Resolve, keep clear, spawn and bind. Public for the lookdev and placement tests.</summary>

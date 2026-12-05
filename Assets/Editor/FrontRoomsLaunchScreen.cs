@@ -7,11 +7,14 @@ using UnityEngine;
 
 /// <summary>
 /// The iOS launch screen is the title's first frame (Red, 2026-10-24: the logo first, then the game once its graphics
-/// are in). It shows the white FRONTROOMS wordmark on black exactly where the title's vector lockup draws it before the
+/// are in). It shows the FRONTROOMS wordmark in brand yellow #F4DF3B on black (Red, 2026-12-05 03:28: the yellow type logo
+/// on black while the game loads, turning white as the rooms fade in; Unity's startup curtain carries it on, tech_art's
+/// 40_title_loading.md section 4 L3) exactly where the title's vector lockup draws it before the
 /// trailing S relay starts (FrontRooms3DGame.ApplyMobileSafeAreaLayout): centred across, 14 pt above the middle, 540 pt
 /// wide or the width less 32 pt when that is narrower. The game's first frame (the same logo on its startup curtain)
 /// therefore carries on from it without a cut (Red, 07:05: the launch logo sat lower than the game's). This replaces Unity's default black
-/// storyboard; the logo is LaunchLogo@2x/@3x.png beside this file, rendered from Resources/Brand/FrontRoomsLogo_Left.svg.
+/// storyboard; the logo is LaunchLogo@2x/@3x.png beside this file, rendered from Resources/Brand/FrontRoomsLogo_Left.svg
+/// (recoloured to #F4DF3B on 12-05, the alpha unchanged).
 /// </summary>
 public static class FrontRoomsLaunchScreen
 {

@@ -3450,7 +3450,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         {
             width = DoorWidth;
             c = length * .5f;
-            openingTop = DoorHeight;
+            openingTop = DoorOpeningTop(a, b);   // RG7 A8: the reception doors' 8'0" opening where both ceilings clear it; DoorHeight elsewhere
         }
         else
         {
@@ -3502,8 +3502,10 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             var leaf = GameObject.CreatePrimitive(PrimitiveType.Cube);
             leaf.name = "Door leaf";
             leaf.transform.SetParent(hinge, false);
-            leaf.transform.localPosition = new Vector3(0f, (DoorHeight - ModuleUnits.DoorLeafGap) * .5f, width * .5f);
-            leaf.transform.localScale = new Vector3(ModuleUnits.DoorLeafThickness, DoorHeight - ModuleUnits.DoorLeafGap, width - ModuleUnits.DoorLeafGap);
+            // RG7 A8: the leaf (the collider) as tall as its opening (DoorHeight but on a guarded 8'0" reception door); the kit reads
+            // this height as the map's word on the opening (FrontRoomsInteractableKit.DoorOpeningTop) and hangs the 8'0" or the 2.1 m pair
+            leaf.transform.localPosition = new Vector3(0f, (openingTop - ModuleUnits.DoorLeafGap) * .5f, width * .5f);
+            leaf.transform.localScale = new Vector3(ModuleUnits.DoorLeafThickness, openingTop - ModuleUnits.DoorLeafGap, width - ModuleUnits.DoorLeafGap);
             leaf.GetComponent<Renderer>().sharedMaterial = doorLeaf;
             var door = new Door { hinge = hinge, closed = hinge.localRotation, leaf = leaf.GetComponent<Collider>(), a = a, b = b, edge = edge, position = openingCenter,
                 swing = doorSides.TryGetValue(edge, out var side) ? side : FixedSwing(a, b), leafHome = leaf.transform.localPosition,
@@ -3759,6 +3761,52 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         if (EffectiveEdge(lo, hi) == EdgeKind.Arch) ArchOpening(lo, !eastward, out _, out center);
         return transform.TransformPoint(start + along * center);
     }
+
+    /// <summary>RG7 A8 (游戏视觉 2026-11-22, research/double_doors/20_design.md Part R; with Red's A8 pick only): the opening of a door
+    /// edge. The reception doors (E1, E2 on floor 1) are 8'0" (2.438 m) for the Reception member's tall leaf and frame
+    /// (Kit_DoorLeaf_ReceptionTall_DA, Kit_DoorFrame_SteelTall_DA), so the lit EXIT stays in their glass from every
+    /// AutoStationSight origin; every other door keeps DoorHeight.
+    /// The guard (总控's condition for A8, 2026-11-22 22:2x): a door opening is not clamped as an arch's is (BuildEdge), and a Low
+    /// ceiling (2.4 m) is under 2.438 m, so a reception edge is 8'0" only where the LOWER of its two cells' ceilings clears the
+    /// opening, its head trim and an arch's header (ReceptionDoorMinCeiling, 2.683 m), each edge by its own two cells; else it
+    /// is DoorHeight, its leaf collider follows, and the kit hangs A's 2.1 m leaf and frame (same lite, paint and lock). Today
+    /// the planner already keeps both sides Standard (FrontRoomsStartGroup.ZoneFitsStation / ZoneFitsCorridor: the station,
+    /// C1 = E1's outside cell and E2's outside cell; the validator's CheckStartGroup asserts it), so on every seed both doors are
+    /// 8'0"; the guard holds if that rule ever moves. MIT: ReceptionGateRows (ReceptionTallOpenings, ReceptionTallGuard).</summary>
+    public const float ReceptionDoorHeight = 2.438f;
+
+    /// <summary>RG7 A8 guard: the header kept between the 8'0" door's head trim and the lower ceiling: an arch's own minimum header
+    /// under a lower ceiling (ModuleUnits.ArchHeaderMin, BuildEdge's arch clamp), so a door opening never comes closer to a
+    /// ceiling than an arch may. Also clears the dressed frame's head (Kit_DoorFrame_SteelTall_DA tops at 2.489 m, 6 mm over
+    /// the map's trim) and the kit library's own 0.05 m (the frame's sidecar minCeiling 2.539 m).</summary>
+    public const float ReceptionDoorHeaderMin = ModuleUnits.ArchHeaderMin;
+
+    /// <summary>RG7 A8 guard: the lowest ceiling, on both sides of the edge, that takes the 8'0" opening: ReceptionDoorHeight +
+    /// DoorTrimFace + ReceptionDoorHeaderMin = 2.438 + 0.045 + 0.2 = 2.683 m. Standard (2.9) and Tall (5.4) clear it, Low (2.4)
+    /// never does (any margin from 0 to 0.417 m sorts the three heights the same way).</summary>
+    public const float ReceptionDoorMinCeiling = ReceptionDoorHeight + DoorTrimFace + ReceptionDoorHeaderMin;
+
+    /// <summary>RG7 A8 guard, pure (the MIT's forced Low side; tools): a reception door edge's opening top from its two cells'
+    /// ceiling heights: ReceptionDoorHeight when the lower clears ReceptionDoorMinCeiling, else DoorHeight.</summary>
+    public static float ReceptionOpeningTop(float ceilingA, float ceilingB) =>
+        Mathf.Min(ceilingA, ceilingB) >= ReceptionDoorMinCeiling ? ReceptionDoorHeight : ModuleUnits.DoorHeight;
+
+    float DoorOpeningTop(GridCoord a, GridCoord b)
+    {
+        if (!receptionDoors || Cache == null) return DoorHeight;
+        var id = EdgeId(a, b);
+        if (id != receptionE1Edge && id != receptionE2Edge) return DoorHeight;
+        // The two cells' own ceilings (as the chunk build reads them), never the edge's build height: a reserved edge is built at
+        // the outside cell's height alone (StartAreaEdge, ExitAreaEdge), so the lower of the two is the one that must clear.
+        return ReceptionOpeningTop(MapGrid.CeilingHeight(Cache.ZoneOf(a).height), MapGrid.CeilingHeight(Cache.ZoneOf(b).height));
+    }
+
+    /// <summary>RG7 A8: the opening top this map builds for a door (read only; MIT ReceptionGateRows, tools): ReceptionDoorHeight on
+    /// a reception door whose two ceilings clear the guard, else DoorHeight.</summary>
+    public float DoorOpeningTopOf(Door door) => door != null ? DoorOpeningTop(door.a, door.b) : DoorHeight;
+
+    /// <summary>RG7 A8: true where a reception door is built 8'0" tall (both its cells clear ReceptionDoorMinCeiling).</summary>
+    public bool IsTallReceptionOpening(Door door) => door != null && IsReceptionDoor(door) && DoorOpeningTop(door.a, door.b) > DoorHeight + .01f;
 
     static long EdgeId(GridCoord a, GridCoord b)
     {
@@ -8253,7 +8301,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// <summary>M8 (DoorMemberFor, the D1.6 contract): Run on a Run! goal door; Stair on the pool's fire stair door (the visual
     /// line's zone doors, Map stage 2026-11-06: IsPoolFireStairDoor, the stairwell A language); null elsewhere (the kit's theme rule).</summary>
     public FrontRoomsDoorMember? DoorMemberFor(Door door) => IsRunDoor(door) ? FrontRoomsDoorMember.Run
-        : IsPoolFireStairDoor(door) ? FrontRoomsDoorMember.Stair : (FrontRoomsDoorMember?)null;
+        : IsPoolFireStairDoor(door) ? FrontRoomsDoorMember.Stair
+        : IsReceptionDoor(door) ? FrontRoomsDoorMember.Reception : (FrontRoomsDoorMember?)null;   // RG7: the reception doors' member
 
     /// <summary>The Run! room a cell belongs to, or null (always null with runRooms off).</summary>
     public FrontRoomsRunRoom RunRoomAt(GridCoord cell) => Cache != null && Cache.Run != null ? Cache.Run.RoomAt(cell) : null;

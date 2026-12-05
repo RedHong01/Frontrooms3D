@@ -77,6 +77,11 @@ public sealed class FrontRoomsTouchPlaytestDriver : MonoBehaviour
     const string TaughtRunKey = "FrontRooms.Touch.Taught.Run";
     int savedTaughtSlow = int.MinValue, savedTaughtRun = int.MinValue;
     bool taughtRestored;
+    // A78's cue flags (L2, L3) and RAISE PHONE, which the phone's strokes set: the tester's own, given back the same way.
+    int savedTaughtEdge = int.MinValue, savedTaughtAside = int.MinValue, savedHoldToRaise = -1;
+    // A78 (check G2, 12-05): the phone's events counted around the strokes: LowerStarted at every lower's commit, the stroke's
+    // included (delta c); AsideDragStarted as a set-aside stroke is recognised, AsideDragCancelled as it springs back (delta d).
+    int lowerStartedSeen, asideDragStartedSeen, asideDragCancelledSeen;
 
     static readonly BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static;
 
@@ -109,6 +114,10 @@ public sealed class FrontRoomsTouchPlaytestDriver : MonoBehaviour
         savedTaughtRun = PlayerPrefs.GetInt(TaughtRunKey, -1);
         PlayerPrefs.DeleteKey(TaughtSlowKey);
         PlayerPrefs.DeleteKey(TaughtRunKey);
+        savedTaughtEdge = PlayerPrefs.GetInt(FrontRoomsTouchControls.TaughtPhoneEdgeKey, -1);
+        savedTaughtAside = PlayerPrefs.GetInt(FrontRoomsTouchControls.TaughtPhoneAsideKey, -1);
+        PlayerPrefs.DeleteKey(FrontRoomsTouchControls.TaughtPhoneEdgeKey);
+        PlayerPrefs.DeleteKey(FrontRoomsTouchControls.TaughtPhoneAsideKey);
         Note("profile", FrontRoomsHandheld.ForcedProfile.Name + " " + FrontRoomsHandheld.ScreenPixels + " @" + F(FrontRoomsHandheld.PointScale));
 
         // Nested steps (Tap, Capture, Drag…) run inline on this stack, so an exception anywhere fails the
@@ -225,6 +234,14 @@ public sealed class FrontRoomsTouchPlaytestDriver : MonoBehaviour
         {
             Note("focus", "LANGUAGE only (-touchFocus language)");
             yield return LanguageChecks(L);
+            yield break;
+        }
+
+        // -touchFocus phone: only A78's strokes (the phone set aside and brought back on touch), for quick rounds.
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-touchFocus") >= 0 && Array.IndexOf(Environment.GetCommandLineArgs(), "phone") >= 0)
+        {
+            Note("focus", "the phone's strokes only (-touchFocus phone)");
+            yield return PhoneGestureChecks(L);
             yield break;
         }
 
@@ -969,6 +986,10 @@ public sealed class FrontRoomsTouchPlaytestDriver : MonoBehaviour
         // ------------------------------------------------------- pads and keyboards (Red, 2026-10-29)
         yield return ExternalInputChecks(L);
 
+        // ------------------------------------------------------- the phone's two strokes (A78, 2026-12-05)
+        yield return PhoneGestureChecks(L);
+        if (aborted) yield break;
+
         // X2 check 12, run last: the real release. The Relay is let go and the hook must see it leave Dormant.
         var hunter = game.GetType().GetField("relay", Any)?.GetValue(game) as FrontRoomsMapHunter;
         if (hunter != null)
@@ -1043,6 +1064,252 @@ public sealed class FrontRoomsTouchPlaytestDriver : MonoBehaviour
         if (aborted) yield break;
         yield return Frames(1.5f);
         Check("END RUN: back on the title, waiting for a tap (not a retry)", Phase() == "Title", Phase());
+    }
+
+    // ================================================================ the phone's two strokes (A78)
+
+    /// <summary>
+    /// A78 on touch (交互设计, 2026-12-05; runs/a78/final/GESTURE_SPEC.md, BUILD_BRIEF 3.11): no PHONE button. With the phone up a
+    /// stroke from left to right on the phone sets it aside; with it down a stroke in from the right edge brings it back (Red,
+    /// 2026-12-04 20:39 and 20:40). Scripted strokes, each checked by the rules it leaves (raised or away): a look and a ratcheted
+    /// turn from the band (the phone stays down), the bring-back, the map's plan panned four ways and from its margin and pinched
+    /// with a second finger beside it (the phone stays up), set-asides from the plastic, the keys row and Notes (a scroll there
+    /// keeps it up), a short push let go (it springs back), a push from the glass's right part committing at the view's edge with
+    /// the thumb still down, and HOLD; the phone's events are counted around them (check G2: LowerStarted once at each lower's
+    /// commit, AsideDragStarted and AsideDragCancelled where the aside body is ready). Until 游戏视觉's body maps the aside axis a
+    /// stroke drives nothing and its commit plays today's vertical move (GESTURE_SPEC 5.7): these checks read the rules and the
+    /// events, not the motion; the frames show the first-time cues (L2, L3).
+    /// </summary>
+    IEnumerator PhoneGestureChecks(FrontRoomsTouchLayout L)
+    {
+        if (!FrontRoomsPhone.Active)
+        {
+            Note("A78", "this run has no phone: the strokes are not driven");
+            yield break;
+        }
+        // Touch in hand (a pad's mode would hide the cues), RAISE PHONE on TOGGLE (given back at the end), the phone down.
+        yield return Tap(L.StickRest, 21);
+        yield return Frames(.2f);
+        savedHoldToRaise = FrontRoomsSettings.PhoneHoldToRaise ? 1 : 0;
+        if (FrontRoomsSettings.PhoneHoldToRaise) FrontRoomsSettings.SetPhoneHoldToRaise(false);
+        if (FrontRoomsPhone.Raised) { FrontRoomsPhone.Lower(); yield return Frames(.6f); }
+        Note("A78", "start: pose " + FrontRoomsPhone.Current + ", the aside body " + (FrontRoomsPhoneView.AsideBodyReady ? "ready" : "not landed (strokes drive nothing yet)"));
+        var w = controls.Layout.Frame.x;
+        var band = controls.BandRect;
+        Check("A78: the band is live with the phone down (the view's right 30 pt)", controls.BandLive && Mathf.Abs(band.width - 30f) < .5f,
+            "band x " + F(band.xMin) + "-" + F(band.xMax) + " y " + F(band.yMin) + "-" + F(band.yMax));
+        var by = band.center.y;
+
+        // A vertical stroke from the band is a look (GESTURE_SPEC 4.3): the phone stays down.
+        yield return Swipe(31, new Vector2(w - 8f, by - 40f), new Vector2(w - 10f, by + 60f), .3f);
+        yield return Frames(.2f);
+        Check("A78: a vertical stroke from the band turns the view, the phone stays down", !FrontRoomsPhone.Raised, FrontRoomsPhone.Current.ToString());
+        // A ratcheted turn (review C2): a quick left look lifted at speed, then the band within 0.4 s: a look at once.
+        yield return Swipe(32, new Vector2(w - 70f, by), new Vector2(w * .5f + 40f, by), .15f);
+        yield return Swipe(33, new Vector2(w - 8f, by), new Vector2(w - 208f, by), .25f);
+        yield return Frames(.3f);
+        Check("A78: a ratcheted turn's next stroke from the band turns too, the phone stays down (the ratchet guard)", !FrontRoomsPhone.Raised, FrontRoomsPhone.Current.ToString());
+        yield return Frames(.5f);
+
+        // The bring-back: 200 pt in from the edge in 0.25 s commits (110 pt, or 300 pt/s) and the rules raise at the release.
+        yield return Swipe(34, new Vector2(w - 8f, by), new Vector2(w - 208f, by), .25f);
+        var raised = false;
+        yield return Until(() => FrontRoomsPhone.Raised, 1f, ok => raised = ok);
+        Check("A78: a swipe in from the right edge brings the phone back", raised, FrontRoomsPhone.Current.ToString());
+        var up = false;
+        yield return Until(() => FrontRoomsPhone.Current == FrontRoomsPhone.Pose.Up, 2f, ok => up = ok);
+        Check("A78: it settles up (Raising turns Up)", up, FrontRoomsPhone.Current.ToString());
+        if (!up) yield break;
+        yield return Frames(.4f);
+        yield return Capture("a78_01_back_put_away_cue");
+        // From here the phone's three events are counted (check G2); AsideDragStarted and AsideDragCancelled post only where
+        // 游戏视觉's body maps the aside axis (FrontRoomsPhoneView.AsideBodyReady on a handheld).
+        HearPhoneEvents(true);
+        var aside = FrontRoomsHandheld.Active && FrontRoomsPhoneView.AsideBodyReady;
+        var asideDrag = aside ? 1 : 0;
+
+        var scale = Mathf.Max(.01f, FrontRoomsHandheld.PointScale);
+        var g = FrontRoomsPhone.ScreenRect;
+        var glass = new Rect(g.x / scale, g.y / scale, g.width / scale, g.height / scale);
+        var b = FrontRoomsPhone.BodyRect;
+        var bodyLeft = Mathf.Max(0f, b.xMin / scale);
+        Note("A78", "glass " + F(glass.xMin) + "-" + F(glass.xMax) + " x " + F(glass.yMin) + "-" + F(glass.yMax) + ", body from x " + F(bodyLeft)
+            + ", pause " + V(controls.Layout.PauseCenter));
+        // Pause gives way to the raised glass and its 8 pt (BUILD_BRIEF B7): its 44 pt hit is never on it.
+        var pause = controls.Layout.PauseCenter;
+        var pauseClear = pause.x - 22f >= glass.xMax + 8f - .01f || pause.y - 22f >= glass.yMax + 8f - .01f || pause.y + 22f <= glass.yMin - 8f + .01f
+            || pause.x + 22f <= glass.xMin - 8f + .01f;
+        Check("A78: pause's hit stands off the raised glass + 8 (T20)", pauseClear, V(pause));
+
+        // The map's plan keeps its pan in every direction, and so does its margin (Red's question 1, option 1; review C3).
+        var cx = glass.center.x;
+        var planY = glass.yMax - glass.height * (87f / 192f);
+        var kept = true;
+        foreach (var dir in new[] { Vector2.right, Vector2.left, Vector2.up, Vector2.down })
+        {
+            yield return Swipe(35, new Vector2(cx, planY), new Vector2(cx, planY) + dir * 60f, .25f);
+            yield return Frames(.1f);
+            kept &= FrontRoomsPhone.Raised;
+        }
+        Check("A78: the plan pans in four directions, the phone stays up", kept, FrontRoomsPhone.Current.ToString());
+        yield return Swipe(36, new Vector2(glass.xMin - 4f, planY), new Vector2(glass.xMin + 116f, planY), .25f);
+        yield return Frames(.1f);
+        Check("A78: a pan from 4 pt off the glass beside the plan pans, the phone stays up (review C3)", FrontRoomsPhone.Raised, FrontRoomsPhone.Current.ToString());
+        // A pinch whose second finger lands beside the plan zooms; two fingers on the phone never push (review C4).
+        Send(37, new Vector2(cx - 30f, planY), InputTouchPhase.Began);
+        yield return null;
+        yield return null;
+        Send(38, new Vector2(glass.xMax + 4f, planY + 10f), InputTouchPhase.Began);
+        yield return null;
+        for (var i = 1; i <= 12; i++)
+        {
+            Send(37, new Vector2(cx - 30f - 3f * i, planY), InputTouchPhase.Moved);
+            Send(38, new Vector2(glass.xMax + 4f + 6f * i, planY + 10f), InputTouchPhase.Moved);
+            yield return null;
+        }
+        Send(38, new Vector2(glass.xMax + 76f, planY + 10f), InputTouchPhase.Ended);
+        Send(37, new Vector2(cx - 66f, planY), InputTouchPhase.Ended);
+        yield return Frames(.3f);
+        Check("A78: a pinch with its second finger beside the plan keeps the phone up (review C4)", FrontRoomsPhone.Raised, FrontRoomsPhone.Current.ToString());
+
+        // A quick push right on the plastic sets the phone aside; L3 (PUT AWAY) is learned with it.
+        var plasticX = (bodyLeft + glass.xMin) * .5f;
+        ZeroPhoneEvents();
+        yield return Swipe(39, new Vector2(plasticX, glass.center.y), new Vector2(plasticX + 150f, glass.center.y), .25f);
+        var away = false;
+        yield return Until(() => !FrontRoomsPhone.Raised, .5f, ok => away = ok);
+        Check("A78: a push right on the phone's plastic sets it aside", away, FrontRoomsPhone.Current.ToString());
+        Check("A78: PUT AWAY (L3) is learned at the first set-aside by touch", FrontRoomsTouchControls.TaughtPhoneAside, "");
+        Check("A78: the plastic push posts LowerStarted once at its commit, and AsideDragStarted once as it is recognised where the aside body is ready (deltas c, d)",
+            lowerStartedSeen == 1 && asideDragStartedSeen == asideDrag && asideDragCancelledSeen == 0, PhoneEventsSeen());
+        yield return Frames(.5f);
+        yield return Capture("a78_02_aside_edge_mark");
+
+        // Back, then a short push on the plastic let go: it springs back, the rules still raised; AsideDragCancelled follows its
+        // AsideDragStarted and no lower is posted (delta d). Then a push on the keys row.
+        yield return PhoneBack(w, by);
+        ZeroPhoneEvents();
+        yield return Swipe(46, new Vector2(plasticX, glass.center.y), new Vector2(plasticX + 40f, glass.center.y), .25f);
+        // The view's completion runs on unscaled time: wait for the phone back at rest (Lift exactly 1.0), then a beat.
+        var settledBack = false;
+        yield return Until(() => FrontRoomsPhone.Raised && FrontRoomsPhone.Lift >= 1f && !FrontRoomsPhone.LiftHeld, 1f, ok => settledBack = ok);
+        yield return Frames(.1f);
+        Check("A78: a short push let go springs back: the phone stays up, AsideDragCancelled after AsideDragStarted where the aside body is ready, no LowerStarted",
+            settledBack && FrontRoomsPhone.Raised && lowerStartedSeen == 0 && asideDragStartedSeen == asideDrag && asideDragCancelledSeen == asideDrag,
+            FrontRoomsPhone.Current + ", Lift " + F(FrontRoomsPhone.Lift) + ", " + PhoneEventsSeen());
+        var keysY = glass.yMin + glass.height * .04f;
+        var keysX = glass.xMin + glass.width * .3f;
+        yield return Swipe(40, new Vector2(keysX, keysY), new Vector2(keysX + 150f, keysY), .25f);
+        away = false;
+        yield return Until(() => !FrontRoomsPhone.Raised, .5f, ok => away = ok);
+        Check("A78: a push right on the keys row sets it aside", away, FrontRoomsPhone.Current.ToString());
+
+        // Back, then Notes: a scroll scrolls; a quick push right within 30 degrees sets it aside (review C11).
+        yield return PhoneBack(w, by);
+        FrontRoomsPhone.SetShowing(FrontRoomsPhonePage.Notes);
+        yield return Frames(.3f);
+        yield return Swipe(41, new Vector2(cx, glass.center.y - 50f), new Vector2(cx + 6f, glass.center.y + 70f), .3f);
+        yield return Frames(.1f);
+        Check("A78: a scroll on Notes scrolls, the phone stays up", FrontRoomsPhone.Raised, FrontRoomsPhone.Current.ToString());
+        yield return Swipe(42, new Vector2(cx - 60f, glass.center.y), new Vector2(cx + 90f, glass.center.y + 20f), .22f);
+        away = false;
+        yield return Until(() => !FrontRoomsPhone.Raised, .5f, ok => away = ok);
+        Check("A78: a quick push right on Notes sets it aside", away, FrontRoomsPhone.Current.ToString());
+        FrontRoomsPhone.SetShowing(FrontRoomsPhonePage.Map);
+
+        // Back, then a slow push from the glass's right part to the screen's edge: committed at the edge, the thumb still down
+        // (review C7: there it has no 110 pt of room). It starts on the zoom keys' row (dot rows 152-176 of 192 at single type,
+        // 14.5 % up the glass), off the plan, which ends at row 147 and keeps its pan (Red's question 1): a quarter up the glass
+        // (row 144) was on the plan, and the stroke panned the map (the fixer's, 12-05).
+        yield return PhoneBack(w, by);
+        var ex = Mathf.Min(glass.xMax, w) - 60f;
+        var ey = glass.yMin + glass.height * .145f;
+        ZeroPhoneEvents();
+        Send(43, new Vector2(ex, ey), InputTouchPhase.Began);
+        yield return null;
+        yield return Drag(43, new Vector2(ex, ey), new Vector2(w - 3f, ey), 1f);
+        yield return Frames(.05f);
+        var atEdge = !FrontRoomsPhone.Raised;
+        Send(43, new Vector2(w - 3f, ey), InputTouchPhase.Ended);
+        yield return Frames(.3f);
+        Check("A78: a slow push from the glass's right part commits at the view's edge, the thumb still down (review C7)", atEdge, FrontRoomsPhone.Current.ToString());
+        Check("A78: the edge commit posts LowerStarted once (delta c), no AsideDragCancelled", lowerStartedSeen == 1 && asideDragStartedSeen == asideDrag
+            && asideDragCancelledSeen == 0, PhoneEventsSeen());
+
+        // HOLD: in from the edge and held: up from the commit point while the thumb stays, down at its lift (GESTURE_SPEC 7).
+        FrontRoomsSettings.SetPhoneHoldToRaise(true);
+        yield return Frames(.1f);
+        ZeroPhoneEvents();
+        Send(44, new Vector2(w - 8f, by), InputTouchPhase.Began);
+        yield return null;
+        yield return Drag(44, new Vector2(w - 8f, by), new Vector2(w - 208f, by), .3f);
+        yield return Frames(.4f);
+        var heldUp = FrontRoomsPhone.Raised;
+        Send(44, new Vector2(w - 208f, by), InputTouchPhase.Ended);
+        var down = false;
+        yield return Until(() => !FrontRoomsPhone.Raised, .5f, ok => down = ok);
+        Check("A78 HOLD: the bring-back raises at its commit point with the thumb down, and the thumb's lift sets it aside", heldUp && down,
+            "held " + heldUp + ", down after the lift " + down);
+        Check("A78 HOLD: the thumb's lift posts LowerStarted once (delta c); a bring-back posts neither aside event", lowerStartedSeen == 1
+            && asideDragStartedSeen == 0 && asideDragCancelledSeen == 0, PhoneEventsSeen());
+        FrontRoomsSettings.SetPhoneHoldToRaise(savedHoldToRaise == 1);
+        Check("A78: the edge mark (L2) is learned after two bring-backs from the band", FrontRoomsTouchControls.TaughtPhoneEdge, "");
+        HearPhoneEvents(false);
+        yield return Frames(.4f);
+    }
+
+    // Check G2: the phone's events, heard while PhoneGestureChecks strokes (unheard at its end and in OnDestroy, so a run that ends
+    // early leaves nothing subscribed).
+    bool phoneEventsHeard;
+
+    void HearPhoneEvents(bool on)
+    {
+        if (on == phoneEventsHeard) return;
+        phoneEventsHeard = on;
+        if (on)
+        {
+            FrontRoomsPhone.LowerStarted += OnLowerStartedSeen;
+            FrontRoomsPhone.AsideDragStarted += OnAsideDragStartedSeen;
+            FrontRoomsPhone.AsideDragCancelled += OnAsideDragCancelledSeen;
+        }
+        else
+        {
+            FrontRoomsPhone.LowerStarted -= OnLowerStartedSeen;
+            FrontRoomsPhone.AsideDragStarted -= OnAsideDragStartedSeen;
+            FrontRoomsPhone.AsideDragCancelled -= OnAsideDragCancelledSeen;
+        }
+    }
+
+    void OnLowerStartedSeen() => lowerStartedSeen++;
+    void OnAsideDragStartedSeen() => asideDragStartedSeen++;
+    void OnAsideDragCancelledSeen() => asideDragCancelledSeen++;
+    void ZeroPhoneEvents() => lowerStartedSeen = asideDragStartedSeen = asideDragCancelledSeen = 0;
+
+    string PhoneEventsSeen() => "LowerStarted " + lowerStartedSeen + ", AsideDragStarted " + asideDragStartedSeen + ", AsideDragCancelled "
+        + asideDragCancelledSeen;
+
+    /// <summary>A bring-back from the band, then the phone settled up.</summary>
+    IEnumerator PhoneBack(float w, float by)
+    {
+        yield return Swipe(45, new Vector2(w - 8f, by), new Vector2(w - 208f, by), .25f);
+        var up = false;
+        yield return Until(() => FrontRoomsPhone.Current == FrontRoomsPhone.Pose.Up, 2f, ok => up = ok);
+        if (!up) Check("A78: the bring-back between strokes settles up", false, FrontRoomsPhone.Current.ToString());
+        yield return Frames(.15f);
+    }
+
+    /// <summary>Waits up to <paramref name="seconds"/> for <paramref name="condition"/>; hands back whether it came (never aborts).</summary>
+    IEnumerator Until(Func<bool> condition, float seconds, Action<bool> done)
+    {
+        var n = Mathf.Max(1, Mathf.RoundToInt(seconds / Step));
+        for (var i = 0; i < n; i++)
+        {
+            bool ok;
+            try { ok = condition(); } catch (Exception) { ok = false; }
+            if (ok) { done(true); yield break; }
+            yield return null;
+        }
+        done(condition());
     }
 
     // ================================================================ pads and keyboards
@@ -3157,6 +3424,7 @@ public sealed class FrontRoomsTouchPlaytestDriver : MonoBehaviour
     {
         RestoreInput();
         RestoreTaught();
+        HearPhoneEvents(false);
     }
 
     void RestoreTaught()
@@ -3165,6 +3433,11 @@ public sealed class FrontRoomsTouchPlaytestDriver : MonoBehaviour
         taughtRestored = true;
         if (savedTaughtSlow < 0) PlayerPrefs.DeleteKey(TaughtSlowKey); else PlayerPrefs.SetInt(TaughtSlowKey, savedTaughtSlow);
         if (savedTaughtRun < 0) PlayerPrefs.DeleteKey(TaughtRunKey); else PlayerPrefs.SetInt(TaughtRunKey, savedTaughtRun);
+        if (savedTaughtEdge < 0) PlayerPrefs.DeleteKey(FrontRoomsTouchControls.TaughtPhoneEdgeKey);
+        else PlayerPrefs.SetInt(FrontRoomsTouchControls.TaughtPhoneEdgeKey, savedTaughtEdge);
+        if (savedTaughtAside < 0) PlayerPrefs.DeleteKey(FrontRoomsTouchControls.TaughtPhoneAsideKey);
+        else PlayerPrefs.SetInt(FrontRoomsTouchControls.TaughtPhoneAsideKey, savedTaughtAside);
+        if (savedHoldToRaise >= 0 && FrontRoomsSettings.PhoneHoldToRaise != (savedHoldToRaise == 1)) FrontRoomsSettings.SetPhoneHoldToRaise(savedHoldToRaise == 1);
         PlayerPrefs.Save();
     }
 

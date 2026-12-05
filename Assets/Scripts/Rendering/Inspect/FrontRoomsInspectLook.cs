@@ -229,7 +229,19 @@ public static class FrontRoomsInspectLook
         dofVolume.weight = 1f;
         prewarmPending = true;
         prewarmFrame = Time.frameCount;
+        prewarmedKey = FrontRoomsQuality.PipelineKey;
     }
+
+    // Title-time loading L1: the pipeline key the last prewarm frame was drawn with (FrontRoomsQuality.PipelineKey; Metal
+    // keeps pipeline states for the app session, so a frame drawn once for a key needs no repeat). Reset every session.
+    static int prewarmedKey = int.MinValue;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetPrewarmedKey() => prewarmedKey = int.MinValue;
+
+    /// <summary>True when the DOF prewarm frame was already drawn this session for pipeline key <paramref name="key"/>
+    /// (desktop; always false where there is no DOF prewarm).</summary>
+    public static bool PrewarmedFor(int key) => DofSupported && prewarmedKey == key;
 
     static void EndPrewarm()
     {

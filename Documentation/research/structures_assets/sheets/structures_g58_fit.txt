@@ -1,0 +1,4 @@
+structures_g58.jpg (1920 x 3629, shotframe grid, 2 columns, 12 tiles), 2026-12-05 08:35, 3D建模.
+Every tile label and data string read at full size: none cut, none ellipsised (longest "F7 CORNER A 0.5 M · BEFORE | main before G5.8").
+Title, sentence (two lines) and meta read whole.
+ALL LABELS FIT

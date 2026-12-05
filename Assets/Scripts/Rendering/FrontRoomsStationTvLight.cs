@@ -219,7 +219,12 @@ public sealed class FrontRoomsStationTvLight : MonoBehaviour
         var a = 1f - Mathf.Exp(-dt / tau);
         var powered = screen != null && screen.IsPoweredOn;
         Target(out var col, out var inten);
-        var lamps = map != null ? map.StartLampsNorth : 1f;
+        // Title-time loading L1: on the prebuilt slot under the warm pass (map.WarmLamps) the set lights as at the open
+        // door, as the map's start lamps do (FrontRoomsMapWorld.Held), without StartLampsNorth, which stays 0 (the TV
+        // Beacon's sound stays held), and the 24 m gate stays open (the pass's camera tours the slot). A run's map never
+        // has Prebuilding set: nothing differs there.
+        var warm = map != null && map.Prebuilding && map.WarmLamps;
+        var lamps = map != null ? (warm ? 1f : map.StartLampsNorth) : 1f;
         var goal = taken || !powered ? 0f : inten * lamps;
         if (taken)
         {
@@ -237,7 +242,7 @@ public sealed class FrontRoomsStationTvLight : MonoBehaviour
             return;
         }
         var cam = Camera.main;
-        var near = cam == null || (cam.transform.position - transform.position).sqrMagnitude <= GateDistance * GateDistance;
+        var near = warm || cam == null || (cam.transform.position - transform.position).sqrMagnitude <= GateDistance * GateDistance;
         lamp.enabled = near && intensity > 1e-3f;
         lamp.intensity = intensity;
         lamp.color = new Color(colour.x, colour.y, colour.z).gamma;

@@ -123,6 +123,20 @@ public sealed class FrontRoomsPlacardGlow : MonoBehaviour
         material.SetVector(EmissionColorId, new Vector4(e.x, e.y, e.z, 1f));
     }
 
+    /// <summary>
+    /// Title-time loading, step 2 (L2: the prebuilt slot becomes the run's map): the run's Relay for a placard bound before
+    /// the run with none. Bind's hooks only (the Caught freeze, the settings), the material instance untouched.
+    /// </summary>
+    public void BindRelay(FrontRoomsMapHunter hunter)
+    {
+        Unhook();
+        relay = hunter;
+        frozen = false;
+        if (relay != null) relay.Caught += Freeze;
+        calm = FrontRoomsSettings.ReduceFlashing;
+        FrontRoomsSettings.Changed += OnSettings;
+    }
+
     void OnSettings() => calm = FrontRoomsSettings.ReduceFlashing;
 
     // The Relay caught the player: the ink freezes where it is (LD §4).

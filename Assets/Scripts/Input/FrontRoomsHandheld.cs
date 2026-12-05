@@ -592,6 +592,27 @@ public static class FrontRoomsHandheld
     public static float DeviceControlsScale => IsTablet ? 1.4f : 1f;
 
     /// <summary>
+    /// The device is an iPad, whatever its window (A78's cap, 交互设计 BUILD_BRIEF B2; Red 2026-12-04 20:44 "其余按推荐": narrow
+    /// iPad windows stay uncapped for now): iOS's own idiom (FRIsPad), the Editor's forced or preview profile's Tablet flag, false
+    /// on Android. The one exception to <see cref="IsTablet"/>'s rule that hardware identity never chooses layout, read only by
+    /// FrontRoomsPhoneView's glass cap (GlassCapApplies) so a Slide Over or narrow Split View window is not capped; drop it the day
+    /// Red caps narrow iPad windows.
+    /// </summary>
+    public static bool TabletClassDisplay
+    {
+        get
+        {
+#if UNITY_EDITOR
+            return forced ? forcedProfile.Tablet : EditorPreviewProfile.Tablet;
+#elif UNITY_IOS
+            return FRIsPad();
+#else
+            return false;
+#endif
+        }
+    }
+
+    /// <summary>
     /// Motion should be reduced: the OS asks for it (iOS Reduce Motion, Android
     /// "remove animations"), or CAMERA MOTION is OFF. Transitions then become
     /// short opacity changes with no slide, scale or overshoot.
@@ -640,6 +661,115 @@ public static class FrontRoomsHandheld
 #endif
         }
     }
+
+    // ---------------------------------------------------------------- the right edge (A78)
+
+    /// <summary>Android counts at most 200 dp of gesture exclusion per edge, spent from the bottom up (GESTURE_SPEC 6.4 [S16, S17]).</summary>
+    public const float EdgeClaimMaxHeight = 200f;
+    /// <summary>Where USE's row stands over the band's foot at CONTROLS SIZE 100 % (TL: the safe bottom + 75 + 44; the band's foot
+    /// the safe bottom + 8): the Android claim's centre when the caller names none.</summary>
+    public const float EdgeClaimUseRowAboveFoot = 111f;
+
+    /// <summary>
+    /// The phone's bring-back band is live (交互设计 A78, GESTURE_SPEC 6.2 and 6.4; BUILD_BRIEF 3.8): the touch layer claims the
+    /// view's right edge for its swipe while the phone is down in play, and gives it back when that stops. Called unguarded on
+    /// every platform, on a change of <paramref name="on"/> or of the band (a turn, a window, the Duo's other display); a repeat
+    /// costs a compare.
+    /// iOS and iPadOS (under UNITY_IOS alone, so the gate's iOS pass compiles it; Unity's trampoline forwards it to UIKit's
+    /// preferredScreenEdgesDeferringSystemGestures, and outside an iOS player it does nothing): the right edge's system gestures
+    /// are deferred while on (the first swipe is ours, the second the system's; on an iPad a parked Slide Over then needs two),
+    /// none while off; set on a change only. hideHomeButton stays off (ProjectSettings), since deferral does nothing with it on.
+    /// Android (a player only; not compiled by the gate, read twice against AndroidDensity's own Java calls): one exclusion rect
+    /// in window pixels over the band (<paramref name="bandPoints"/>, points with the origin at the bottom-left), at most 200 dp
+    /// tall, centred on <paramref name="centreY"/> (USE's row; NaN for the band's foot + 111, USE's row at 100 %) and kept inside
+    /// the band, through Window.setSystemGestureExclusionRects on the UI thread (API 29 and later; an empty list while off);
+    /// sent again whenever the rect changes. Outside the rect Back keeps the edge and pauses the run (GM).
+    /// </summary>
+    public static void ClaimRightEdge(bool on, Rect bandPoints, float centreY = float.NaN)
+    {
+#if UNITY_IOS
+        var mode = on ? UnityEngine.iOS.SystemGestureDeferMode.RightEdge : UnityEngine.iOS.SystemGestureDeferMode.None;
+        if (!edgeDeferSet || edgeDeferMode != mode)
+        {
+            edgeDeferSet = true;
+            edgeDeferMode = mode;
+            UnityEngine.iOS.Device.deferSystemGesturesMode = mode;
+        }
+#endif
+#if UNITY_ANDROID && !UNITY_EDITOR
+        ClaimRightEdgeAndroid(on, bandPoints, centreY);
+#endif
+    }
+
+#if UNITY_IOS
+    static bool edgeDeferSet;
+    static UnityEngine.iOS.SystemGestureDeferMode edgeDeferMode;
+#endif
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+    static bool edgeClaimSent, edgeClaimOn;
+    static RectInt edgeClaimRect;
+
+    static void ClaimRightEdgeAndroid(bool on, Rect band, float centreY)
+    {
+        var rect = new RectInt();
+        if (on && band.width > 0f && band.height > 0f)
+        {
+            // At most 200 dp, centred on USE's row and kept inside the band; points are dp here (PointScale is the density).
+            var height = Mathf.Min(band.height, EdgeClaimMaxHeight);
+            var centre = float.IsNaN(centreY) ? band.yMin + EdgeClaimUseRowAboveFoot : centreY;
+            var y0 = Mathf.Clamp(centre - height * .5f, band.yMin, band.yMax - height);
+            var scale = Mathf.Max(.01f, PointScale);
+            var frame = ScreenPoints;
+            // Window pixels, top-left origin.
+            var left = Mathf.FloorToInt(band.xMin * scale);
+            var top = Mathf.FloorToInt((frame.y - (y0 + height)) * scale);
+            var right = Mathf.CeilToInt(band.xMax * scale);
+            var bottom = Mathf.CeilToInt((frame.y - y0) * scale);
+            rect = new RectInt(left, top, right - left, bottom - top);
+        }
+        else on = false;
+        if (edgeClaimSent && edgeClaimOn == on && (!on || edgeClaimRect.Equals(rect))) return;
+        edgeClaimSent = true;
+        edgeClaimOn = on;
+        edgeClaimRect = rect;
+        try
+        {
+            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+            {
+                if (activity == null) return;
+                // The view calls belong to the UI thread; the runnable fetches the activity again there, as nothing of this
+                // frame's JNI objects outlives the using block.
+                activity.Call("runOnUiThread", new AndroidJavaRunnable(() => SetEdgeExclusion(on, rect)));
+            }
+        }
+        catch (System.Exception)
+        {
+            edgeClaimSent = false;
+        }
+    }
+
+    static void SetEdgeExclusion(bool on, RectInt r)
+    {
+        try
+        {
+            using (var version = new AndroidJavaClass("android.os.Build$VERSION"))
+                if (version.GetStatic<int>("SDK_INT") < 29) return;
+            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+            using (var window = activity.Call<AndroidJavaObject>("getWindow"))
+            using (var list = new AndroidJavaObject("java.util.ArrayList"))
+            {
+                if (on)
+                    using (var rect = new AndroidJavaObject("android.graphics.Rect", r.xMin, r.yMin, r.xMax, r.yMax))
+                        list.Call<bool>("add", rect);
+                window.Call("setSystemGestureExclusionRects", list);
+            }
+        }
+        catch (System.Exception) { }
+    }
+#endif
 
     static Rect InsetRect(Profile profile, Vector2 pixels, float pointScale)
     {

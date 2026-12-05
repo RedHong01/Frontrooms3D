@@ -20,8 +20,10 @@ public enum FrontRoomsAirMethod
 /// absent indoors). Red saw TODAY and four options (images/vl530_air_options.jpg), found option B a little heavy and picked step 3
 /// of its lighter ladder on 2026-12-04 19:4x (images/vl538_air_lighter.jpg; his words in 30_air.md 8): B at sigma 0.003.
 ///
-/// What it draws, for the game camera only and only while the map's wall rows are on (FrontRoomsMapWorld.WallRows.cs; the
-/// global _FR_WallRowsOn), so the air never glows behind a wall and the title (no map, rows 0) renders as before:
+/// What it draws, for the game camera only and only where walls stop its lamps: while the map's wall rows are on
+/// (FrontRoomsMapWorld.WallRows.cs; the global _FR_WallRowsOn) for the map's lamps, and while the title stream's gate is on
+/// (FrontRoomsStreamLight, D-T1 = A; _FR_StreamGateOn) for the stream rooms' lamps (Red 2026-12-05 08:13: the air in the title's
+/// rooms too, 30_air.md 11.7), so the air never glows behind a wall:
 ///  - a participating medium (scattering sigma_s 0.003 /m, albedo 0.9) lit by every live map lamp with URP's own colour,
 ///    intensity, range and spot falloff (flicker, dimming and death follow the lamp), from the lamp's lens rectangle, stopped by
 ///    the lamp's wall row; phase 0.85 HG(0.6) + 0.15 HG(-0.15); the ambient in-scatter follows room tone per cell;
@@ -171,6 +173,7 @@ public static partial class FrontRoomsAir
     // ================================================================================================ hook
 
     static readonly int RowsOnId = Shader.PropertyToID("_FR_WallRowsOn");
+    static readonly int StreamGateOnId = Shader.PropertyToID("_FR_StreamGateOn");
     static bool hooked;
     static int lastDrawnFrame = -100;
     static Shader shader;
@@ -267,7 +270,7 @@ public static partial class FrontRoomsAir
             var method = MethodWanted;
             var dust = DustWanted;
             if (method == FrontRoomsAirMethod.Off && MoteCount <= 0 && !dust) { HideDust(); return; }
-            if (Shader.GetGlobalFloat(RowsOnId) < .5f) { HideDust(); return; }     // no wall rows (title, no map): no air
+            if (Shader.GetGlobalFloat(RowsOnId) < .5f && Shader.GetGlobalFloat(StreamGateOnId) < .5f) { HideDust(); return; }   // no wall test: no air
             if (!EnsureResources()) return;
             if (!cam.TryGetComponent(out UniversalAdditionalCameraData data)) return;
             var renderer = data.scriptableRenderer;
@@ -364,6 +367,7 @@ public static partial class FrontRoomsAir
     {
         var inv = System.Globalization.CultureInfo.InvariantCulture;
         return "air " + MethodWanted + (Running ? " running" : " idle") + ", rows " + (Shader.GetGlobalFloat(RowsOnId) > .5f ? "on" : "off")
+            + ", stream gate " + (Shader.GetGlobalFloat(StreamGateOnId) > .5f ? "on (" + streamLamps.Count + " stream lamps)" : "off")
             + ", sigma " + (DensityForTools > 0f ? DensityForTools : Density).ToString("0.####", inv)
             + ", steps " + MarchSteps + ", res " + ResolutionFor(MethodWanted).ToString("0.##", inv) + ", motes " + MoteCount
             + (GlintWanted ? " glint" : "") + ", fog " + (KeepFog ? "kept" : "held") + ", dust " + (DustWanted ? DustShaftCount + " shafts" : "off")

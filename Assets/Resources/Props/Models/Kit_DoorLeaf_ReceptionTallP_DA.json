@@ -1,0 +1,306 @@
+{
+ "name": "Kit_DoorLeaf_ReceptionTallP_DA",
+ "supports": [],
+ "colliders": [],
+ "anchors": [
+  {
+   "name": "lite_centre",
+   "pos": [
+    0.0,
+    1.7397,
+    0.5
+   ]
+  },
+  {
+   "name": "lite_dir",
+   "pos": [
+    0.1,
+    1.7397,
+    0.5
+   ]
+  },
+  {
+   "name": "pivot_axis",
+   "pos": [
+    0.0,
+    0.0,
+    0.036
+   ]
+  },
+  {
+   "name": "pivot_axis_dir",
+   "pos": [
+    0.0,
+    0.1,
+    0.036
+   ]
+  },
+  {
+   "name": "map_hinge",
+   "pos": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "escutcheon_s",
+   "pos": [
+    0.022,
+    0.968,
+    0.92
+   ]
+  },
+  {
+   "name": "sign_s",
+   "pos": [
+    0.022,
+    2.06,
+    0.5
+   ]
+  },
+  {
+   "name": "tagplate_s",
+   "pos": [
+    0.022,
+    1.0,
+    0.79
+   ]
+  },
+  {
+   "name": "kick_s",
+   "pos": [
+    0.0226,
+    0.145,
+    0.5
+   ]
+  },
+  {
+   "name": "escutcheon_p",
+   "pos": [
+    -0.022,
+    0.968,
+    0.92
+   ]
+  },
+  {
+   "name": "sign_p",
+   "pos": [
+    -0.022,
+    2.06,
+    0.5
+   ]
+  },
+  {
+   "name": "tagplate_p",
+   "pos": [
+    -0.022,
+    1.0,
+    0.79
+   ]
+  },
+  {
+   "name": "kick_p",
+   "pos": [
+    -0.0226,
+    0.145,
+    0.5
+   ]
+  },
+  {
+   "name": "latchbolt",
+   "pos": [
+    0.0,
+    0.9365,
+    0.995
+   ]
+  },
+  {
+   "name": "latchbolt_dir",
+   "pos": [
+    0.0,
+    0.9365,
+    1.095
+   ]
+  },
+  {
+   "name": "deadbolt",
+   "pos": [
+    0.0,
+    1.0,
+    0.995
+   ]
+  },
+  {
+   "name": "deadbolt_dir",
+   "pos": [
+    0.0,
+    1.0,
+    1.095
+   ]
+  },
+  {
+   "name": "latch_edge_bottom",
+   "pos": [
+    0.0,
+    0.015,
+    0.995
+   ]
+  },
+  {
+   "name": "latch_edge_top",
+   "pos": [
+    0.0,
+    2.435,
+    0.995
+   ]
+  },
+  {
+   "name": "damage_latch",
+   "pos": [
+    0.0,
+    1.1,
+    0.995
+   ]
+  },
+  {
+   "name": "rose_s",
+   "pos": [
+    0.022,
+    0.9365,
+    0.92
+   ]
+  },
+  {
+   "name": "cylinder_s",
+   "pos": [
+    0.022,
+    1.0,
+    0.92
+   ]
+  },
+  {
+   "name": "rose_p",
+   "pos": [
+    -0.022,
+    0.9365,
+    0.92
+   ]
+  },
+  {
+   "name": "cylinder_p",
+   "pos": [
+    -0.022,
+    1.0,
+    0.92
+   ]
+  }
+ ],
+ "tags": [
+  "lite",
+  "vision_lite",
+  "interactable",
+  "door",
+  "door_leaf",
+  "reception",
+  "door_type_hollow_metal",
+  "locked",
+  "double_acting",
+  "lite_no_passage",
+  "tall_door"
+ ],
+ "liteScrews": 6,
+ "liteRect": [
+  0.4238,
+  0.5762,
+  1.3079,
+  2.1715
+ ],
+ "liteGlass": [
+  0.17140000000000002,
+  0.8825999999999999,
+  0.0068
+ ],
+ "liteFrame": "steel",
+ "liteForm": "RA8",
+ "liteAreaSqIn": 204.0,
+ "liteNote": "reception door lite (RG7-DOORS): 1/4 in polished wired glass, Glass_WiredBalanced (office glass B + wire); NO inspect block (no PEEK, no BREAK GLASS: decoration with no state); liteNoPassage: never a window, the map's leaf collider stays one solid box (A42), the player's sight passes inside liteRect inset 10 mm (FrontRoomsDoorLite.PassesPlayerSight), the Relay's never",
+ "liteAsserts": {
+  "form": "RA8",
+  "frameZ": [
+   0.4048,
+   0.5952
+  ],
+  "frameY": [
+   1.2889,
+   2.1905
+  ],
+  "frameX": [
+   -0.0245,
+   0.0245
+  ],
+  "glassClearance": 0.001
+ },
+ "visualPivotZ": 0.036,
+ "stileArcRadius": 0.031,
+ "acting": "double",
+ "doorRoot": "D (closed pose): origin = pivot axis (hinge-jamb edge, wall centre plane, floor); +Z along opening; +X = face S; no handing mirror (DA)",
+ "liteNoPassage": true,
+ "member": "Reception",
+ "faces": "S = Level 0 (secure) side: lite screws; P = reception (station) side: key cylinder on the locked row",
+ "liteTopRail": 0.2445,
+ "noCollider": true,
+ "doorType": "hollow_metal",
+ "lodDistances": [
+  4.0,
+  12.0,
+  -1.0
+ ],
+ "lodRatios": [
+  1.0,
+  0.4,
+  0.04
+ ],
+ "lodNote": "hand-built LOD0/1/2 (kitlib fr_lods, P-1b); lodDistances (d01, d12, dcull) m at lodBias 1, FOV 76; -1 = never cull",
+ "liteScrewFace": "P",
+ "doorHeight": {
+  "opening": 2.438,
+  "leafY": [
+   0.015,
+   2.435
+  ],
+  "railToCutout": 0.254,
+  "note": "RG7 option A8: an 8'0\" door (the map carves the opening to 2.438 m for the reception doors on that pick)"
+ },
+ "boundsMin": [
+  -0.025309599936008453,
+  0.01484999991953373,
+  0.004999999888241291
+ ],
+ "boundsMax": [
+  0.02449999935925007,
+  2.435149908065796,
+  0.9951500296592712
+ ],
+ "triangles": 5534,
+ "slots": [
+  "Prop_SteelBrown",
+  "Prop_Aluminium",
+  "Prop_Chrome",
+  "Glass_WiredBalanced"
+ ],
+ "trianglesLod1": 1724,
+ "trianglesLod2": 212,
+ "frontAxis": "+Z",
+ "footprintCentre": [
+  -0.00040480028837919235,
+  0.5000750147737563
+ ],
+ "footprintSize": [
+  0.04980959929525852,
+  0.99015002977103
+ ],
+ "placement": "Floor",
+ "service": 0.0,
+ "minCeiling": 2.485
+}

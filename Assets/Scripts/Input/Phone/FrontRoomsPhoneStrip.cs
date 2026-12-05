@@ -48,13 +48,17 @@ internal sealed class FrontRoomsPhoneStrip
     Market shownMarket;
     bool shownBattery;
     int shownBars;
+    bool shownLit;
     readonly byte[] shownLights = new byte[Places];
     readonly byte[] wantLights = new byte[Places];
 
     /// <summary>Recomposes when anything differs from the last call: the language's legend and digit places, the battery
     /// (false: no frame and no bars, the dead phone), the lit bars (0..8; the rest ghosted), the 7-segment date (8 places
-    /// of 0-9, '-' or ' ', anything else unlit). True when the texture changed.</summary>
-    public bool Compose(string lang, bool battery, int litBars, string date8)
+    /// of 0-9, '-' or ' ', anything else unlit). True when the texture changed. A78: <paramref name="lit"/> false is the off
+    /// state (交互设计, GESTURE_SPEC 5.4's content rule: the held strip while the rules say away and the phone moves in hand):
+    /// nothing lit, no battery outline, no lit bar, no date, no legend, the ghosts only (the bars' while there is a battery,
+    /// every segment's).</summary>
+    public bool Compose(string lang, bool battery, int litBars, string date8, bool lit = true)
     {
         Load();
         if (!composed || askedBake != bakeVersion || !string.Equals(lang, askedLang, StringComparison.Ordinal))
@@ -64,17 +68,17 @@ internal sealed class FrontRoomsPhoneStrip
             askedBake = bakeVersion;
         }
         // Dead (no battery): no outline and no bars at all, lit or ghosted (the bake's note: "battery null draws neither
-        // frame nor bars"), so the count no longer matters. Otherwise the 8 printed bars, 1..litBars lit.
-        var bars = battery ? Mathf.Clamp(litBars, 0, BarCount) : 0;
+        // frame nor bars"), so the count no longer matters. Otherwise the 8 printed bars, 1..litBars lit (none when off).
+        var bars = battery && lit ? Mathf.Clamp(litBars, 0, BarCount) : 0;
         var same = composed && Texture != null && shownBake == bakeVersion && askedMarket == shownMarket
-            && battery == shownBattery && bars == shownBars;
+            && battery == shownBattery && bars == shownBars && lit == shownLit;
         // The glass always has its 8 places: a missing place reads as a space (all seven segments ghosted), and so does
         // a character the segments cannot show (the bake's compose(): SEGS.get(ch, '')). A time never fits (spec 8,
-        // DateWrong; REQUIREMENTS C38): the view sends 8 characters.
+        // DateWrong; REQUIREMENTS C38): the view sends 8 characters. Off, every place reads as a space.
         for (var i = 0; i < Places; i++)
         {
             var ch = date8 != null && i < date8.Length ? date8[i] : ' ';
-            var on = ch < lights.Length ? lights[ch] : (byte)0;
+            var on = lit && ch < lights.Length ? lights[ch] : (byte)0;
             wantLights[i] = on;
             same &= on == shownLights[i];
         }
@@ -107,7 +111,7 @@ internal sealed class FrontRoomsPhoneStrip
         // other bars, the other segments).
         if (battery)
         {
-            if (frame != null) Put(frame, frame.X, frame.Y, Lit);
+            if (lit && frame != null) Put(frame, frame.X, frame.Y, Lit);
             for (var i = 0; i < BarCount; i++)
             {
                 var bar = barParts[i];
@@ -124,8 +128,8 @@ internal sealed class FrontRoomsPhoneStrip
                     var seg = segmentParts[k];
                     if (seg != null) Put(seg, market.Digits[i] + seg.X, seg.Y, ((wantLights[i] >> k) & 1) != 0 ? Lit : Ghost);
                 }
-            // NO SVC: printed glass, always lit, dead or not (spec 4.1; REQUIREMENTS C28).
-            if (market.Legend != null) Put(market.Legend, market.Legend.X, market.Legend.Y, Lit);
+            // NO SVC: printed glass, always lit, dead or not (spec 4.1; REQUIREMENTS C28); not in the off state (A78).
+            if (lit && market.Legend != null) Put(market.Legend, market.Legend.X, market.Legend.Y, Lit);
         }
         tex.SetPixelData(texels, 0);
         tex.Apply(true, false);     // the mips from level 0; kept readable for the next change
@@ -135,6 +139,7 @@ internal sealed class FrontRoomsPhoneStrip
         shownMarket = market;
         shownBattery = battery;
         shownBars = bars;
+        shownLit = lit;
         Array.Copy(wantLights, shownLights, Places);
         return true;
     }

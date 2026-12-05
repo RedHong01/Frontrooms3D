@@ -183,7 +183,7 @@ namespace FrontRooms.Audio
             SceneManager.sceneLoaded -= OnSceneLoaded;
             OnMapRunEnded();
             StopRoomTone(true);
-            for (var i = 0; i < fixtureVoices; i++) FrontRoomsFmod.Stop(ref fixtureVoice[i], true);
+            if (fixtureVoice != null) for (var i = 0; i < fixtureVoices; i++) FrontRoomsFmod.Stop(ref fixtureVoice[i], true);
             if (muteLegacyUnityAudio) AudioListener.volume = 1f;
             if (FrontRoomsFmod.Tracing)
             {
@@ -419,9 +419,26 @@ namespace FrontRooms.Audio
         }
 
         // ------------------------------------------------------------ lamps
+        // Scripts reloaded during Play (Unity's "Recompile And Continue Playing"): FMOD's EventInstance is not serialisable, so
+        // the voice array comes back null while the plain arrays survive, and UpdateFixtures threw every frame (Red's Editor
+        // 2026-12-05). The fixture voices start afresh; the old instances end with Play.
+        void EnsureFixtureArrays()
+        {
+            if (fixtureVoice != null && fixtureLamp != null && fixtureStartAt != null && fixtureStarted != null && nearest != null && nearestDistance != null) return;
+            fixtureVoice = new EventInstance[fixtureVoices];
+            fixtureLamp = new int[fixtureVoices];
+            fixtureStartAt = new float[fixtureVoices];
+            fixtureStarted = new bool[fixtureVoices];
+            nearest = new int[fixtureVoices];
+            nearestDistance = new float[fixtureVoices];
+            for (var i = 0; i < fixtureVoices; i++) fixtureLamp[i] = -1;
+            if (Instance == null) Instance = this;
+        }
+
         void UpdateFixtures()
         {
             if (listener == null) return;
+            EnsureFixtureArrays();
             var origin = listener.position;
             var found = 0;
             var r2 = fixtureRadius * fixtureRadius;

@@ -46,6 +46,8 @@ public static class FrontRoomsShaderPrecompile
     const string ReadySceneKey = "FrontRooms.ShaderPrewarm.ReadyScene";
     const string WaitingKey = "FrontRooms.ShaderPrewarm.WaitingToPlay";
     const string WaitSinceKey = "FrontRooms.ShaderPrewarm.WaitingSince";
+    /// <summary>This Play began behind a loading curtain (IFrontRoomsShaderCurtain): the pump keeps compiling during Play.</summary>
+    const string PumpInPlayKey = "FrontRooms.ShaderPrewarm.PumpInPlay";
     /// <summary>Batch tools (FrontRoomsShaderPrewarmTrace) turn the background compile and the trace on for one Editor session.</summary>
     public const string BatchPrecompileKey = "FrontRooms.ShaderPrewarm.BatchPrecompile";
     public const string BatchTraceKey = "FrontRooms.ShaderPrewarm.BatchTrace";
@@ -81,12 +83,22 @@ public static class FrontRoomsShaderPrecompile
     static bool pipelineChecked;
     static readonly List<string> importAfterPlay = new List<string>();
     static string lastReport = "";
+    static bool playScanned;
+    static Camera asyncCamera;
+    static int playStartPending = -1;
 
     static FrontRoomsShaderPrecompile()
     {
         FrontRoomsShaderPrewarm.EditorMayWarm = () => SessionState.GetBool(ShippedReadyKey, false);
         FrontRoomsShaderPrewarm.EditorExtraCollection = SceneSetForWarmUp;
         FrontRoomsShaderPrewarm.EditorWantsTrace = () => TraceEnabled;
+        FrontRoomsShaderPrewarm.EditorScenePending = ScenePendingForGame;
+        FrontRoomsShaderPrewarm.EditorSceneTotal = () => Math.Max(playStartPending, RemainingForScene);
+        FrontRoomsShaderPrewarm.EditorAnythingCompiling = () => ShaderUtil.anythingCompiling;
+        RenderPipelineManager.beginCameraRendering -= OnBeginCamera;
+        RenderPipelineManager.beginCameraRendering += OnBeginCamera;
+        RenderPipelineManager.endCameraRendering -= OnEndCamera;
+        RenderPipelineManager.endCameraRendering += OnEndCamera;
         EditorApplication.playModeStateChanged -= OnPlayModeChanged;
         EditorApplication.playModeStateChanged += OnPlayModeChanged;
         EditorApplication.update -= Update;
@@ -310,6 +322,57 @@ public static class FrontRoomsShaderPrecompile
         return n;
     }
 
+    /// <summary>
+    /// The game's curtain reads how many of the active scene's variants are still compiling. In Play only a Play that began
+    /// behind a curtain (PumpInPlayKey) has work: entering Play reloaded the domain, so the list is scanned again once.
+    /// </summary>
+    static int ScenePendingForGame()
+    {
+        if (!EditorApplication.isPlaying) return RemainingForScene;
+        if (!SessionState.GetBool(PumpInPlayKey, false)) return 0;
+        EnsurePlayScan();
+        return RemainingForScene;
+    }
+
+    static void EnsurePlayScan()
+    {
+        if (playScanned) return;
+        playScanned = true;
+        Rescan();
+        playStartPending = RemainingForScene;
+    }
+
+    // ---- title-first loading: async draws for one camera (FrontRoomsShaderPrewarm.EditorAsyncCamera) ----------------------
+
+    /// <summary>Play compiles synchronously (FrontRoomsPlayModeShaderCompile); the curtain's own camera compiles asynchronously, so a
+    /// missing variant is queued behind the curtain (placeholders are hidden by it) instead of freezing the frame.</summary>
+    static void OnBeginCamera(ScriptableRenderContext context, Camera camera)
+    {
+        if (!EditorApplication.isPlaying || camera == null || camera != FrontRoomsShaderPrewarm.EditorAsyncCamera) return;
+        var cmd = new CommandBuffer { name = "FrontRooms async compile on" };
+        ShaderUtil.SetAsyncCompilation(cmd, true);
+        context.ExecuteCommandBuffer(cmd);
+        cmd.Release();
+        asyncCamera = camera;
+    }
+
+    static void OnEndCamera(ScriptableRenderContext context, Camera camera)
+    {
+        if (asyncCamera == null || camera != asyncCamera) return;
+        asyncCamera = null;
+        var cmd = new CommandBuffer { name = "FrontRooms async compile restore" };
+        ShaderUtil.RestoreAsyncCompilation(cmd);
+        context.ExecuteCommandBuffer(cmd);
+        cmd.Release();
+    }
+
+    static bool ActiveSceneHoldsPlayBehindCurtain()
+    {
+        foreach (var b in UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
+            if (b is IFrontRoomsShaderCurtain) return true;
+        return false;
+    }
+
     /// <summary>What the game's warm-up may use in the next Play (persisted: entering Play reloads the domain).</summary>
     static void PublishReadiness()
     {
@@ -380,13 +443,17 @@ public static class FrontRoomsShaderPrecompile
 
     static void Update()
     {
-        if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+        var pumpInPlay = EditorApplication.isPlaying && SessionState.GetBool(PumpInPlayKey, false);
+        if ((EditorApplication.isPlayingOrWillChangePlaymode && !pumpInPlay) || EditorApplication.isCompiling || EditorApplication.isUpdating) return;
         var now = EditorApplication.timeSinceStartup;
-        if (importAfterPlay.Count > 0) ImportChangedSets();
+        if (!pumpInPlay && importAfterPlay.Count > 0) ImportChangedSets();
         if (!BackgroundEnabled) return;
-        if (scanAt >= 0.0 && now >= scanAt) Rescan();
+        if (pumpInPlay) EnsurePlayScan();
+        else if (scanAt >= 0.0 && now >= scanAt) Rescan();
         if (pending.Count == 0 && inFlight.Count == 0) return;
-        if (pending.Count > 0 && inFlight.Count < MaxInFlight)
+        // Title-first loading: while a curtain's own draws compile first, the background pump sends nothing new.
+        var held = pumpInPlay && FrontRoomsShaderPrewarm.EditorHoldPump;
+        if (!held && pending.Count > 0 && inFlight.Count < MaxInFlight)
         {
             var g = IsolateGlobals();
             var allow = ShaderUtil.allowAsyncCompilation;
@@ -479,10 +546,20 @@ public static class FrontRoomsShaderPrecompile
     {
         if (change == PlayModeStateChange.ExitingEditMode)
         {
+            SessionState.SetBool(PumpInPlayKey, false);
             if (!WaitEnabled || !BackgroundEnabled) return;
             if (scanAt >= 0.0 || !string.Equals(scannedScene, ActiveScenePath, StringComparison.Ordinal)) Rescan();
             var left = RemainingForScene;
             if (left == 0) return;
+            if (ActiveSceneHoldsPlayBehindCurtain())
+            {
+                // Title-time loading L3 (Red 2026-12-05 03:29): Play enters at once behind the scene's loading curtain and the
+                // scene's set keeps compiling in the background; the curtain lifts on FrontRoomsShaderPrewarm.SceneShadersReady.
+                SessionState.SetBool(WaitingKey, false);
+                SessionState.SetBool(PumpInPlayKey, true);
+                Debug.Log("[FrontRooms] SHADERS - entering Play behind the loading curtain: " + left + " variants of this scene compile in the background");
+                return;
+            }
             if (SessionState.GetBool(WaitingKey, false))
             {
                 // Play pressed again while waiting: start now; what is left compiles on first use.
@@ -498,7 +575,11 @@ public static class FrontRoomsShaderPrecompile
             Notify(text);
             return;
         }
-        if (change == PlayModeStateChange.ExitingPlayMode) MergeTrace();
+        if (change == PlayModeStateChange.ExitingPlayMode)
+        {
+            SessionState.SetBool(PumpInPlayKey, false);
+            MergeTrace();
+        }
         if (change == PlayModeStateChange.EnteredEditMode && importAfterPlay.Count > 0) MarkDirty(.5);
     }
 

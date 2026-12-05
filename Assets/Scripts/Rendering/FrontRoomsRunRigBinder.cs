@@ -122,6 +122,18 @@ public sealed class FrontRoomsRunRigBinder : MonoBehaviour
         Bind(map, map.Player);
     }
 
+    // Title-time loading L1 (tech_art plan 40_title_loading.md section 4): the prebuilt slot's Run! rooms get their rigs as
+    // they build, so the warm pass can draw them (RunRoomsOn is known from CreateEmbedded; the slot has no player before
+    // Begin, so the viewer is the main camera). The binder is a component of the slot and goes with it.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
+    static void HookPrebuilt()
+    {
+#if !((UNITY_WEBGL && !UNITY_EDITOR) || FRONTROOMS_WEBGL_PREVIEW)
+        FrontRooms3DGame.MapPrebuilt -= BindIfOn;
+        FrontRooms3DGame.MapPrebuilt += BindIfOn;
+#endif
+    }
+
     /// <summary>The binder of a map (added on first call), bound to <paramref name="viewer"/> (the player; null: the main
     /// camera). Rooms the map already announced built are built now. The hook above calls it with Run! rooms on; public for
     /// harnesses. Idempotent.</summary>

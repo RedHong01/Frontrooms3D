@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated": "2026-12-05d",
+ "updated": "2026-12-05i",
  "owner_data": "系统设计 (system design)",
  "owner_visuals": "平面视觉 · 信息设计 (information design)",
  "groups": [
@@ -474,6 +474,23 @@
    "open_decisions": []
   },
   {
+   "id": "D10",
+   "group": 4,
+   "name": "Reception gate",
+   "status": "LIVE",
+   "status_class": "in_game",
+   "summary": "Floor 1's reception (Station_FrontDesk_4x4) is the floor's only way in: its two doors E1 (north) and E2 (west) are map doors on one lock (Red 11-22: a forced, unskippable read of the evacuation plan before play, the reception doors' key on the security desk, the stair key on its hook as before). The door key sits on the SECURITY counter and refuses until the Floor 1 placard's close-up has been open 5 s in all (A80), once per launch (A81); with it, E unlocks both doors and the key stays in the lock; the start door is untouched; A40's onboarding clock counts from the unlock. In main since 11-22 16:00 (关卡设计; profile receptionDoors / receptionReadGate, on in Level 0). Since 12-05 01:46 the old arch casing no longer frames the 1.0 m doors (游戏视觉). Since 12-05 08:11 the placard shows the read: a rule draws itself under KEY AT SECURITY DESK. (A83, 游戏视觉). Since 12-05 08:24-08:25 the round key C and the 8 ft A8 doors are in main too (A82; 3D建模's RG7 in three packages on 关卡设计's, 游戏视觉's and Lighting's terms): the key lies on the SECURITY counter and its glyph flies into its slot; the locked doors say KEY AT SECURITY DESK, then E · UNLOCK · DOOR KEY, on every input; both openings are carved 2.438 m with the tall steel frame and guard, and the wall rows' door head follows each door's own height, so an open reception door lets the lamp wedge through up to 2.438 m. Since 09:25 the tall leaves have their own door-break models (游戏视觉 still fixes three break details). Not yet run in Unity (关卡设计's combined test row 66).",
+   "owner": "Level design, Tutorial design, Game visuals, 3D modelling",
+   "needs": [
+    "D1",
+    "D9",
+    "I1",
+    "I2"
+   ],
+   "closed_note": "",
+   "open_decisions": []
+  },
+  {
    "id": "L1",
    "group": 5,
    "name": "Map, zones, modules",
@@ -858,7 +875,8 @@
     "N1",
     "B1",
     "W1",
-    "I1"
+    "I1",
+    "D10"
    ],
    "closed_note": "Decided: E1; first send at 22–30 m (10-22)",
    "open_decisions": []
@@ -869,7 +887,7 @@
    "name": "Pocket phone",
    "status": "PARTLY_LIVE",
    "status_class": "in_game",
-   "summary": "A carried retro-futurist handheld: raised any time, slow walk while up, drains only while raised, dead at zero until docked; never senses the Relay. In main since 2026-12-03, on in every map run from 23:22 on desktop, iPad and iPhone; not yet played. Since 2026-12-04 08:30 the screen is 信息设计's look on 交互设计's fixed 144 x 192 dot grid, looks A and B by PHONE SCREEN (游戏视觉 checked it in game, 13:53). Since 14:54 its settings rows are in main (设置菜单与画质预设: PHONE TEXT SIZE, PHONE SCREEN, REDUCE SCREEN EFFECTS, RAISE PHONE, PHONE MAP ARROW). Since 17:18, with a keyboard or a pad, up to three key hints sit beside the raised phone (N30, 交互设计), and since 18:01 the PHONE HINTS row under CONTROLS turns them on or off (设置菜单与画质预设); their words are drafts until 叙事设计 signs them. Since 18:54 PHONE TEXT SIZE doubles the type past the fit (A77 C, 交互设计, with 叙事设计's soft hyphens): STANDARD · LARGE on every iPhone, the iPad mini and the Duo's outer display, 100 · 125 · LARGE on an iPad 11 and the Duo's inner display, 100 to 175 % and LARGE on a 13-inch iPad. Not built yet: the handheld phone's far-right place, A78 option A as Red picked it on 12-04 20:39-20:45, with no PHONE key (a swipe sets the phone aside, a swipe in from the right edge brings it back) and the desktop's slide from 125 % (交互设计), and its sideways motion (游戏视觉). The LEFT-HANDED switch is gone since 20:52 (设置菜单与画质预设): every player's stick is on the left. Decided 23:43-23:55 (A79), RUN's rule in main since 12-05 01:36 (交互设计: RUN lowers the raised phone and runs, nothing brings it back), the sway and the put-away motion not yet: the held phone sways with the walk and leans with the turn; putting it away darkens the screen first, then the phone retracts; RUN with the phone raised puts it away and it stays away until the player brings it back (交互设计 the drive, 游戏视觉 the motion). Decided 12-05 00:39, not built yet (A78's last three questions and A79's bring-back): on the map a swipe pans; the phone is pushed away by its plastic, top row or keys (a quick swipe right on Notes, Documents and the reader); first-time cues »» PUT AWAY and a ‹ groove at the right edge, which PHONE HINTS brings back; a TOUCH row PHONE BY TAP, off by default; the phone returns dark and lights as it settles; the off phase is 0.10 s. Since 00:47-00:50 the TOUCH row PHONE BY TAP (off by default) and the touch rows' words in nine languages are in main (设置菜单与画质预设); they act once 交互设计's A78 build lands. Since 02:29 the phone's motion is in main (游戏视觉, A79 path A): dark first on every lower (live now), the swing aside to the body side, the dark bring-back, and the held bob and sway by direction of travel (Red 02:19), which shows once 交互设计's A78 build lands.",
+   "summary": "A carried retro-futurist handheld: raised any time, slow walk while up, drains only while raised, dead at zero until docked; never senses the Relay. In main since 2026-12-03, on in every map run from 23:22 on desktop, iPad and iPhone; not yet played. Since 2026-12-04 08:30 the screen is 信息设计's look on 交互设计's fixed 144 x 192 dot grid, looks A and B by PHONE SCREEN (游戏视觉 checked it in game, 13:53). Since 14:54 its settings rows are in main (设置菜单与画质预设: PHONE TEXT SIZE, PHONE SCREEN, REDUCE SCREEN EFFECTS, RAISE PHONE, PHONE MAP ARROW). Since 17:18, with a keyboard or a pad, up to three key hints sit beside the raised phone (N30, 交互设计), and since 18:01 the PHONE HINTS row under CONTROLS turns them on or off (设置菜单与画质预设); their words are drafts until 叙事设计 signs them. Since 18:54 PHONE TEXT SIZE doubles the type past the fit (A77 C, 交互设计, with 叙事设计's soft hyphens): STANDARD · LARGE on every iPhone, the iPad mini and the Duo's outer display, 100 · 125 · LARGE on an iPad 11 and the Duo's inner display, 100 to 175 % and LARGE on a 13-inch iPad. Since 12-05 04:35 the handheld phone's far-right place is in main (A78 option A as Red picked it on 12-04 20:39-20:45, 交互设计): no PHONE key, a push on the phone sets it aside, a swipe in from the right edge brings it back, and the desktop slides right from 125 %; its motion since 02:29 (游戏视觉). The LEFT-HANDED switch is gone since 20:52 (设置菜单与画质预设): every player's stick is on the left. Decided 23:43-23:55 (A79), RUN's rule in main since 12-05 01:36 (交互设计: RUN lowers the raised phone and runs, nothing brings it back), the sway and the put-away motion not yet: the held phone sways with the walk and leans with the turn; putting it away darkens the screen first, then the phone retracts; RUN with the phone raised puts it away and it stays away until the player brings it back (交互设计 the drive, 游戏视觉 the motion). Decided 12-05 00:39, not built yet (A78's last three questions and A79's bring-back): on the map a swipe pans; the phone is pushed away by its plastic, top row or keys (a quick swipe right on Notes, Documents and the reader); first-time cues »» PUT AWAY and a ‹ groove at the right edge, which PHONE HINTS brings back; a TOUCH row PHONE BY TAP, off by default; the phone returns dark and lights as it settles; the off phase is 0.10 s. Since 00:47-00:50 the TOUCH row PHONE BY TAP (off by default) and the touch rows' words in nine languages are in main (设置菜单与画质预设); they act once 交互设计's A78 build lands. Since 02:29 the phone's motion is in main (游戏视觉, A79 path A): dark first on every lower (live now), the swing aside to the body side, the dark bring-back, and the held bob and sway by direction of travel (Red 02:19), which shows once 交互设计's A78 build lands. Since 06:13 (交互设计, land_held) a winded RUN lowers the phone too, and the raised screen is handed to 游戏视觉's panel for the held sway. Decided 12-05 08:07, not built yet: the desktop phone moves to the right as well and sets aside sideways (A1 + D2, 交互设计).",
    "owner": "Interaction, Game visuals, Graphic",
    "needs": [
     "P1",
@@ -1393,6 +1411,36 @@
   {
    "source": "N8",
    "target": "B4",
+   "meaning": "target needs source",
+   "cross_group": true
+  },
+  {
+   "source": "D1",
+   "target": "D10",
+   "meaning": "target needs source",
+   "cross_group": false
+  },
+  {
+   "source": "D9",
+   "target": "D10",
+   "meaning": "target needs source",
+   "cross_group": false
+  },
+  {
+   "source": "I1",
+   "target": "D10",
+   "meaning": "target needs source",
+   "cross_group": true
+  },
+  {
+   "source": "I2",
+   "target": "D10",
+   "meaning": "target needs source",
+   "cross_group": true
+  },
+  {
+   "source": "D10",
+   "target": "N7",
    "meaning": "target needs source",
    "cross_group": true
   }
@@ -2161,7 +2209,7 @@
    "recommendation": "Delay by exploration; keep C32's gentle arrival",
    "status": "answered",
    "date": "2026-10-30",
-   "answer": "按探索量延后 and 沿用到 B1 (Red in 关卡设计's chat, 10-30 11:29: \"我不希望在玩家onboarding的时候就被追逐，最开始的阶段应该是玩家开始熟悉游戏的阶段\", then the dialog answers at 11:32). Floor 1 sends no Relay until the player has explored 150 floor-1 cells outside the station, or 3 min after the start door shut. The run's first send keeps C32's gentle arrival (unseen at 22–30 m, a lamp warning first) wherever it happens, so on B1 if the player leaves Floor 1 first. Taking the floor key no longer triggers the first send (the TV still dies). After the first send everything runs as before (the option Red picked: \"之后照常\"), so a take with the Relay out still calls it (A14). It replaces M7's leave-the-room gate, the 150 s fallback and A15's third-zone rung. Landed 10-30 12:41 (关卡设计): the clock is game time, and the first send is placed from the player and the FLOW target"
+   "answer": "按探索量延后 and 沿用到 B1 (Red in 关卡设计's chat, 10-30 11:29: \"我不希望在玩家onboarding的时候就被追逐，最开始的阶段应该是玩家开始熟悉游戏的阶段\", then the dialog answers at 11:32). Floor 1 sends no Relay until the player has explored 150 floor-1 cells outside the station, or 3 min after the start door shut. The run's first send keeps C32's gentle arrival (unseen at 22–30 m, a lamp warning first) wherever it happens, so on B1 if the player leaves Floor 1 first. Taking the floor key no longer triggers the first send (the TV still dies). After the first send everything runs as before (the option Red picked: \"之后照常\"), so a take with the Relay out still calls it (A14). It replaces M7's leave-the-room gate, the 150 s fallback and A15's third-zone rung. Landed 10-30 12:41 (关卡设计): the clock is game time, and the first send is placed from the player and the FLOW target Since 2026-11-22 16:00 the 180 s / 150 cells count from the reception gate's unlock (FrontRooms3DGame.OnboardingClock; D10)."
   },
   {
    "id": "A41",
@@ -2649,7 +2697,7 @@
    "rationale": "Until then the raised phone sat at the bottom centre on every platform (player_phone.md section 1), over the middle of the touch layout.",
    "status": "answered",
    "date": "2026-12-04",
-   "answer": "Red, 2026-12-04 14:58, in 设置菜单与画质预设's chat (transcript 1ec59e04, a plain user turn): \"不行，因为手机哪怕在移动平台上，也不能作为一个占据太多画面的内容，不然玩家就没办法一边看手机一边继续正常前进等，因此为了不遮挡移动端画面的左侧的虚拟摇杆，手机的画幅应该放在画面的最右侧，并且保持玩家能够看到最少百分之50的画面，就像是电脑端的逻辑一样，手机是作为一个不会独占全屏的内容存在的，这样玩家一边看手机屏幕上显示的地图，一边前进才有意义。\" and 14:59 (queued, origin human): \"可以让交互设计还有平面视觉信息设计一起研究这个 feature。\" So on iPhone and iPad the raised phone sits at the far right, never over the left stick, and leaves at least 50 % of the picture in view, as on desktop: a phone read while walking, never a full-screen page. The glass's size and how it reads (信息设计) and its place, touch, pads and left-handed play (交互设计) are researched jointly from 15:08; their one proposal goes to 系统设计 and to 设置菜单与画质预设, who puts it to Red. A77's rule stands; its numbers follow the new glass (交互设计). Then Red, 2026-12-04, in 系统设计's chat (transcript d5d0997f), on the joint proposal (research/interaction/phone/handheld_place.md): 20:37, a plain user turn on the LEFT-HANDED mock, \"这个不对，肯定是手机要在右侧，因为移动虚拟摇杆一直在左侧\" (the phone always at the right, never mirrored); 20:39, a plain user turn, \"OptionA，并且按钮不应该是Phone，而是直接在手机覆盖的区域作为trigger area，然后从左向右滑把手机暂时撇在一边。\"; 20:40 (queued, origin human) \"手机滑回来的方式是从屏幕的右侧往左边滑，右侧边缘。\"; 20:41 (queued, origin human) \"然后我希望这个视觉上就像是手机在暂时被拿到一边，然后玩家不看手机，滑回来的时候也是。需要你做这个对应的 motion transition。\" So: option A (the whole body never past the screen's middle; the sizes as proposed, one size per display); no PHONE key: a left-to-right swipe on the phone's area sets it aside and a swipe in from the right edge brings it back, with a motion that reads as the phone taken aside and not looked at (游戏视觉). 系统设计's ruling (Red can overrule): aside is the lowered state for every rule. Then 20:45, a plain user turn, \"其余按推荐\" to 系统设计's list: the LEFT-HANDED switch goes (the movement stick always on the left); the desktop phone slides right from 125 % (100 % unchanged); narrow iPad windows not capped for now. Then 2026-12-05 00:39:16, in 交互设计's chat (transcript d0f9dbc3, a plain user turn): \"全部按推荐\", the reply to its four choices of 00:12 (three on A78, the fourth in A79): (1) on the map a swipe pans the picture in every direction; the phone is pushed away by its plastic, its top row or its keys, and on Notes, Documents and the reader a quick swipe right puts it away; (2) first-time cues in both places: »» PUT AWAY on the phone's left plastic at the first raises, and after the first set-asides a groove with ‹ at the right edge (PHONE for 4 s), gone for good after two returns; PHONE HINTS brings both back; (3) a TOUCH row PHONE BY TAP, off by default: a tap on the groove brings the phone, a tap on its plastic puts it away (Apple's guidelines: a custom gesture is never the only way)."
+   "answer": "Red, 2026-12-04 14:58, in 设置菜单与画质预设's chat (transcript 1ec59e04, a plain user turn): \"不行，因为手机哪怕在移动平台上，也不能作为一个占据太多画面的内容，不然玩家就没办法一边看手机一边继续正常前进等，因此为了不遮挡移动端画面的左侧的虚拟摇杆，手机的画幅应该放在画面的最右侧，并且保持玩家能够看到最少百分之50的画面，就像是电脑端的逻辑一样，手机是作为一个不会独占全屏的内容存在的，这样玩家一边看手机屏幕上显示的地图，一边前进才有意义。\" and 14:59 (queued, origin human): \"可以让交互设计还有平面视觉信息设计一起研究这个 feature。\" So on iPhone and iPad the raised phone sits at the far right, never over the left stick, and leaves at least 50 % of the picture in view, as on desktop: a phone read while walking, never a full-screen page. The glass's size and how it reads (信息设计) and its place, touch, pads and left-handed play (交互设计) are researched jointly from 15:08; their one proposal goes to 系统设计 and to 设置菜单与画质预设, who puts it to Red. A77's rule stands; its numbers follow the new glass (交互设计). Then Red, 2026-12-04, in 系统设计's chat (transcript d5d0997f), on the joint proposal (research/interaction/phone/handheld_place.md): 20:37, a plain user turn on the LEFT-HANDED mock, \"这个不对，肯定是手机要在右侧，因为移动虚拟摇杆一直在左侧\" (the phone always at the right, never mirrored); 20:39, a plain user turn, \"OptionA，并且按钮不应该是Phone，而是直接在手机覆盖的区域作为trigger area，然后从左向右滑把手机暂时撇在一边。\"; 20:40 (queued, origin human) \"手机滑回来的方式是从屏幕的右侧往左边滑，右侧边缘。\"; 20:41 (queued, origin human) \"然后我希望这个视觉上就像是手机在暂时被拿到一边，然后玩家不看手机，滑回来的时候也是。需要你做这个对应的 motion transition。\" So: option A (the whole body never past the screen's middle; the sizes as proposed, one size per display); no PHONE key: a left-to-right swipe on the phone's area sets it aside and a swipe in from the right edge brings it back, with a motion that reads as the phone taken aside and not looked at (游戏视觉). 系统设计's ruling (Red can overrule): aside is the lowered state for every rule. Then 20:45, a plain user turn, \"其余按推荐\" to 系统设计's list: the LEFT-HANDED switch goes (the movement stick always on the left); the desktop phone slides right from 125 % (100 % unchanged); narrow iPad windows not capped for now. Then 2026-12-05 00:39:16, in 交互设计's chat (transcript d0f9dbc3, a plain user turn): \"全部按推荐\", the reply to its four choices of 00:12 (three on A78, the fourth in A79): (1) on the map a swipe pans the picture in every direction; the phone is pushed away by its plastic, its top row or its keys, and on Notes, Documents and the reader a quick swipe right puts it away; (2) first-time cues in both places: »» PUT AWAY on the phone's left plastic at the first raises, and after the first set-asides a groove with ‹ at the right edge (PHONE for 4 s), gone for good after two returns; PHONE HINTS brings both back; (3) a TOUCH row PHONE BY TAP, off by default: a tap on the groove brings the phone, a tap on its plastic puts it away (Apple's guidelines: a custom gesture is never the only way). As built 2026-12-05 04:35 (交互设计, land_a78, 28 files, gate and independent check passed): on every iPhone and iPad the raised phone sits at the far right with its cap (option A); there is no PHONE key; a push on the phone sets it aside and a swipe in from the right edge brings it back; the map pans; the first-time cues and PHONE BY TAP work; the desktop slides right from 125 %. The held sway and the winded RUN come with 交互设计's next build (land_held). Then 2026-12-05 08:07:22, in 游戏视觉's chat (transcript 2d329295, a plain user turn, the button answer to \"电脑端放右边（推荐的 A1）、收起用和手机端一样的 D2 吗？\"): \"右边 + D2\" = the desktop phone sits at the right too (A1: the body 24 px from the right edge, a third of the key hints showing, at 100 %), replacing the slide from 125 %, and it is set aside sideways like the handhelds (D2), so all three platforms match. Not built yet (交互设计's layout and drive; 游戏视觉's body needs no change)."
   },
   {
    "id": "A79",
@@ -2660,7 +2708,47 @@
    "rationale": "A72 lets nobody run with the phone up, so Red's sway with the run could only show with a rule change. Running with the map readable would make it a live escape guide and, if the sway were its only cost, play differently on an iPhone than on a 13-inch iPad or a desktop; an automatic return after the run would drop the player into a slow walk without an input, the worst moment in a chase.",
    "status": "answered",
    "date": "2026-12-04",
-   "answer": "Red, 2026-12-04 23:43:10, in 交互设计's chat (transcript d0f9dbc3, a plain user turn): \"同时如果玩家跑步的时候，应该手机也会跟随着玩家的跑步的状态摇晃和倾斜，并且这种倾斜应该在转身，旋转视角的时候符合对应的动势。在手机端那开手机的时候（也就是不再让手机画面常驻显示）应该就像是手机被收起来的那种感觉，先关上再收起来（屏幕熄灭，整个手机再缩回去）\"; then 23:55 in the 系统设计 chat (a plain user turn): \"方案3，不自动拿回\". So: the held phone sways and tilts with the walk and leans with the turn's momentum; putting it away reads as putting it away, the screen dark first (about 0.1 s from the press, 系统设计's ruling) and then the phone retracts (游戏视觉's 0.30 s); RUN while raised plays the same put-away and the run starts at once; the phone stays away until the player brings it back (a swipe in from the right edge on touch, the key on desktop). The rules (full speed, no drain, nothing to read) switch at the press. 交互设计 builds the drive, 游戏视觉 the motion. Then 2026-12-05 00:39:16, in 交互设计's chat (a plain user turn, \"全部按推荐\", its choice 4): the bring-back is \"in, then on\": the phone returns dark and its screen starts to light in the last ~50 ms before it settles, half lit at 0.08 s, the mirror of the put-away. The off phase is 0.10 s on every platform, desktop too (交互设计's land_a79; 游戏视觉 the same). As built 2026-12-05 01:36 (交互设计, land_a79): RUN's press on every input (keys, pad, the touch run line and RUN button, a merged pad, an iOS keyboard) lowers the phone and the run starts in the same frame; nothing brings it back. In hold mode RUN lowers it and it stays down while the key is held; a dead phone behaves as a live one; an open reader shuts, the phone lowers and the run starts in one press; a run held into a raise yields to the raise and comes back on its next press; close-ups, pause and the dock are unchanged. Winded: built as 'RUN does nothing, the phone stays up'; 系统设计 ruled 01:38 (Red can overrule) that RUN lowers the phone with no run, so the rule has no exception and a winded player is not held at the slow walk; to be built. Then 2026-12-05 02:17:59 in the 系统设计 chat (a plain user turn), to 游戏视觉's question 6 (the put-away path, A swing to the body side / B slide / C to the hip; desktop D1 vertical / D2 sideways): \"这里手机UI好像打架了，我需要你确认一下先，然后我方案选择A\" = path A (desktop not named: D1 for now); and 02:19:35 (same chat, mid-turn): \"同时跑步的摇晃不只是左右摇晃，因为人体跑步应该是类似于一跳一跳的也有上下的浮动，因此我认为要基于玩家行进的方向，比如说如如果是直着向前跑就应该上下摆幅大雨左右摆幅，如果是转弯但是没有走路则只有左右摆幅这种\". As built 02:29 (游戏视觉, player_phone_aside): every lower is dark first; the hand swings the phone to the body side, shrinking to ×0.77 as it leaves; it comes back dark and wakes as it settles; held, walking ahead it bobs 16 px against 6 px across on an iPhone 16 Pro (lowest at each footfall, a little hop), a sidestep sways 14 px across, a turn on the spot 21 px across with no bob; RUN darkens it, then it swings off with the first steps' bounce. The sway shows in play once 交互设计's A78 build lands."
+   "answer": "Red, 2026-12-04 23:43:10, in 交互设计's chat (transcript d0f9dbc3, a plain user turn): \"同时如果玩家跑步的时候，应该手机也会跟随着玩家的跑步的状态摇晃和倾斜，并且这种倾斜应该在转身，旋转视角的时候符合对应的动势。在手机端那开手机的时候（也就是不再让手机画面常驻显示）应该就像是手机被收起来的那种感觉，先关上再收起来（屏幕熄灭，整个手机再缩回去）\"; then 23:55 in the 系统设计 chat (a plain user turn): \"方案3，不自动拿回\". So: the held phone sways and tilts with the walk and leans with the turn's momentum; putting it away reads as putting it away, the screen dark first (about 0.1 s from the press, 系统设计's ruling) and then the phone retracts (游戏视觉's 0.30 s); RUN while raised plays the same put-away and the run starts at once; the phone stays away until the player brings it back (a swipe in from the right edge on touch, the key on desktop). The rules (full speed, no drain, nothing to read) switch at the press. 交互设计 builds the drive, 游戏视觉 the motion. Then 2026-12-05 00:39:16, in 交互设计's chat (a plain user turn, \"全部按推荐\", its choice 4): the bring-back is \"in, then on\": the phone returns dark and its screen starts to light in the last ~50 ms before it settles, half lit at 0.08 s, the mirror of the put-away. The off phase is 0.10 s on every platform, desktop too (交互设计's land_a79; 游戏视觉 the same). As built 2026-12-05 01:36 (交互设计, land_a79): RUN's press on every input (keys, pad, the touch run line and RUN button, a merged pad, an iOS keyboard) lowers the phone and the run starts in the same frame; nothing brings it back. In hold mode RUN lowers it and it stays down while the key is held; a dead phone behaves as a live one; an open reader shuts, the phone lowers and the run starts in one press; a run held into a raise yields to the raise and comes back on its next press; close-ups, pause and the dock are unchanged. Winded: built as 'RUN does nothing, the phone stays up'; 系统设计 ruled 01:38 (Red can overrule) that RUN lowers the phone with no run, so the rule has no exception and a winded player is not held at the slow walk; to be built. Then 2026-12-05 02:17:59 in the 系统设计 chat (a plain user turn), to 游戏视觉's question 6 (the put-away path, A swing to the body side / B slide / C to the hip; desktop D1 vertical / D2 sideways): \"这里手机UI好像打架了，我需要你确认一下先，然后我方案选择A\" = path A (desktop not named: D1 for now); and 02:19:35 (same chat, mid-turn): \"同时跑步的摇晃不只是左右摇晃，因为人体跑步应该是类似于一跳一跳的也有上下的浮动，因此我认为要基于玩家行进的方向，比如说如如果是直着向前跑就应该上下摆幅大雨左右摆幅，如果是转弯但是没有走路则只有左右摆幅这种\". As built 02:29 (游戏视觉, player_phone_aside): every lower is dark first; the hand swings the phone to the body side, shrinking to ×0.77 as it leaves; it comes back dark and wakes as it settles; held, walking ahead it bobs 16 px against 6 px across on an iPhone 16 Pro (lowest at each footfall, a little hop), a sidestep sways 14 px across, a turn on the spot 21 px across with no bob; RUN darkens it, then it swings off with the first steps' bounce. The sway shows in play once 交互设计's A78 build lands. Winded as built 2026-12-05 06:13 (交互设计, land_held): RUN while raised and winded lowers the phone on every input and starts no run; the player walks, and the run starts once breath is back with RUN still held. Desktop put-away: sideways (D2), Red 12-05 08:07 (see A78)."
+  },
+  {
+   "id": "A80",
+   "system": "D10",
+   "ref": "research/tutorial/10_proposal.md §3a and §5 (D1)",
+   "question": "What counts as reading the evacuation plan at the reception gate?",
+   "recommendation": "The Floor 1 placard's close-up open 5 s in all (unscaled, any view, visits add up); no look gate",
+   "status": "answered",
+   "date": "2026-11-22",
+   "answer": "Red, 2026-11-22 15:00:21, in 总控's chat (transcript ea018b41, a plain user turn; 教程设计's D1, relayed by 总控 and verified): \"特写累计 5 秒\" = the read counts when the Floor 1 evacuation placard's close-up has been open 5 s in all (unscaled, any view: plan, full view, T's text; visits add up); the 2 s look gate is dropped."
+  },
+  {
+   "id": "A81",
+   "system": "D10",
+   "ref": "research/tutorial/10_proposal.md §5 item 6 (D3)",
+   "question": "How often does the reception gate ask for the read?",
+   "recommendation": "Once per launch: the first run after the game starts; later runs keep the door key free",
+   "status": "answered",
+   "date": "2026-11-22",
+   "answer": "Red, 2026-11-22, in 教程设计's chat: \"每次启动一次\" = once per launch: the first run after the game starts needs the read; later runs in the same launch keep the door key free."
+  },
+  {
+   "id": "A82",
+   "system": "D10",
+   "ref": "research/double_doors/40_for_red.md; research/ui_key_icon/two_keys; Documentation/Takeover_2026-10-18/handoff/modeling.md",
+   "question": "Which door key and which reception doors?",
+   "recommendation": "Key C, the round key; doors A8, 8 ft bronze with the window under a 10 in panel; no cracked glass",
+   "status": "answered",
+   "date": "2026-12-05",
+   "answer": "Red, 2026-12-05 01:15:35, in 3D建模's chat (transcript a935f2ff, a plain user turn, verified): \"全部按照推荐\" to its seven picks = key C (the round key: a brass O-bow key with a big white disc fob), doors A8 (8 ft, the map carves two 2.438 m openings), no cracked glass (with BS4's hero furniture). In main 12-05 08:24-08:25 (3D建模's RG7, on 关卡设计's, 游戏视觉's and Lighting's terms, each step re-gated on main): land1 the inert kits (Kit_Key_RoundBow, the tall reception leaves in both hands, Kit_DoorFrame_SteelTall_DA, Kit_DoorGuard_FrameDA, Kit_Lock_CylinderRound, Glass_WiredBalanced); land2 key C on the SECURITY counter with its identity and the key HUD; land3 the A8 openings (MIT rows ReceptionTallOpenings and ReceptionTallGuard), the wall rows' door head per door and the door rig. The tall door-break models followed at 09:25 on 游戏视觉's OK (the P hand by a swap rule). Not yet run in Unity: 关卡设计's combined test row 66 (the round key under a steady troffer, the padlock words on every input, the glyph into its slot, the lamp wedge up to 2.438 m, the EXIT seen through E1 from all 4 origins)."
+  },
+  {
+   "id": "A83",
+   "system": "D10",
+   "ref": "research/inspect (REC B); Documentation/Takeover_2026-10-18/handoff/visual.md",
+   "question": "How does the placard show that the read has counted?",
+   "recommendation": "Cue B: a rule in the band's own ink draws itself under KEY AT SECURITY DESK. in 0.6 s and stays",
+   "status": "answered",
+   "date": "2026-12-05",
+   "answer": "Red, 2026-12-05 08:09:45, in 游戏视觉's chat (transcript 2d329295, a plain user turn, verified): \"选 B（推荐）\" = when the 5 s count reaches the read, a rule in the band's own ink draws itself in 0.6 s under \"KEY AT SECURITY DESK.\" on the Floor 1 placard, in the plan view, the full view and T's text; at once under Reduce Motion; it stays for the run. In main since 08:11 (游戏视觉, gate_read_cue_b)."
   }
  ],
  "landing_order_proposed": [

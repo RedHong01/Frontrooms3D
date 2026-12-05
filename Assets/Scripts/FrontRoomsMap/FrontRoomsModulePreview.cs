@@ -28,9 +28,13 @@ using UnityEngine;
 /// visual line's dressers are attached through their tool entry points, as the
 /// game attaches them at FrontRooms3DGame.MapRunStarted; their per-frame parts
 /// (closers, the TV picture, the paper's date, rig ticks) run in Play only.
+///
+/// The loading curtain (title-time loading L3; Red, 2026-12-05 03:29: every scene, also while the Editor compiles shaders):
+/// this component carries IFrontRoomsShaderCurtain, so the Editor's Play gate enters Play at once for the Level Designer, and in
+/// Play it adds FrontRoomsLoadingCurtain to itself (the yellow wordmark on black until the scene's shaders are ready).
 /// </summary>
 [ExecuteAlways]
-public sealed class FrontRoomsModulePreview : MonoBehaviour
+public sealed class FrontRoomsModulePreview : MonoBehaviour, IFrontRoomsShaderCurtain
 {
     /// <summary>What the preview shows: a room module, or one of the game's rooms that is no module.</summary>
     public enum RoomView { Module, Stairwell, RunRoom }
@@ -212,6 +216,8 @@ public sealed class FrontRoomsModulePreview : MonoBehaviour
     {
         FrontRoomsRoomModule.Changed += OnModuleChanged;
         FrontRoomsLevelProfile.Changed += OnProfileChanged;
+        // L3: the scene's loading curtain, in Play only (it does nothing once the shaders are compiled).
+        if (Application.isPlaying && GetComponent<FrontRoomsLoadingCurtain>() == null) gameObject.AddComponent<FrontRoomsLoadingCurtain>();
         MarkDirty();
     }
 

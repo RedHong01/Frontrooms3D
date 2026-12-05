@@ -15,6 +15,11 @@ using UnityEngine;
 ///   rule lands (contract M6, A13's floor key).
 /// Atlas (Prop_KeyTagNo_A, 10 x 10 cells, row 0 at the top): cells 0-24 "00".."24" (key-rack and key-cabinet hook
 /// labels use 01-24), cells 25-98 "B1".."B74", cell 99 blank paper (the held-type state, ShowKitType off).
+/// - The door fob (TWO-KEYS, Red 2026-11-22: the two keys' forms must differ, game visual decides; option C, research/ui_key_icon/two_keys/
+///   20_design.md): the reception's door key (FrontRoomsMapWorld.DoorKeyZone) is Kit_Key_RoundBow (the O-bow IC operating key, the
+///   same blade and keyway) on Kit_KeyTag_Round_White at DoorFobScale at rest, 1x in the hand and in the lock; it prints the floor
+///   token (cell 00) until narrative / graphic visual give it words. The HUD's stub answers Round / White for that zone, so the 3D key equals
+///   the HUD glyph. The stair key (the desk fob) is the building's nickel-silver original (Kit_Key_Zone_Nickel, satin).
 /// - The desk fob (station_labels 2026-10-31; 30L S11, plan 70 P06, 平面视觉's lettering spec 10-31 01:2x): the station's
 ///   floor key (FrontRoomsMapWorld.FloorKeyZone) is Kit_KeyTag_Long_White at DeskFobScale with STAIR A typed on its
 ///   insert; the floor token stays on the HUD tag only. STAIR A is not one of the 100 cells: its band (Tools/lookdev/
@@ -37,10 +42,23 @@ public struct FrontRoomsKeyIdentity : IEquatable<FrontRoomsKeyIdentity>
     public int floor;
     /// <summary>The station's desk fob (DeskFob): its tag is drawn at DeskFobScale and prints STAIR A (DeskFobST), never the floor token.</summary>
     public bool deskFob;
+    /// <summary>The reception's door key (DoorFob, TWO-KEYS): the O-bow key on the round white tag at DoorFobScale, lying flat in a line.</summary>
+    public bool doorFob;
 
     /// <summary>The desk fob's tag scale at rest (114 x 48 mm, 30L S11). In the hand and in a lock it is the tag's own size, so
     /// the KP-1 swap to the HUD glyph and the unlock shot keep their measured footprint (FrontRoomsKeyAssembly).</summary>
     public const float DeskFobScale = 1.5f;
+
+    /// <summary>The door fob's tag scale at rest (TWO-KEYS option C: a 76 mm disc that keeps the key at the post, R2 S14-S17); 1x in
+    /// the hand and in a lock, as the desk fob.</summary>
+    public const float DoorFobScale = 2.0f;
+
+    /// <summary>The kit blanks by kind (TWO-KEYS): the door key's O-bow operating key, the stair key's nickel-silver original, and the
+    /// zone keys' brass duplicate. All three share Kit_Key_Zone's blade, section and keyway (Kit_Lock_Plug).</summary>
+    public const string DoorKeyKit = "Kit_Key_RoundBow", StairKeyKit = "Kit_Key_Zone_Nickel", ZoneKeyKit = "Kit_Key_Zone";
+
+    /// <summary>The blank this identity's key is cut on (DoorKeyKit, StairKeyKit or ZoneKeyKit).</summary>
+    public string KeyKit => doorFob ? DoorKeyKit : deskFob ? StairKeyKit : ZoneKeyKit;
 
     /// <summary>_BaseMap_ST that shows the STAIR A band on a tag insert shipped on cell 00: column 9, centred on the row 8 / 9 boundary.</summary>
     public static readonly Vector4 DeskFobST = new Vector4(1f, 1f, .9f, -.85f);
@@ -79,6 +97,7 @@ public struct FrontRoomsKeyIdentity : IEquatable<FrontRoomsKeyIdentity>
         this.tint = tint;
         this.floor = Mathf.Max(1, floor);
         deskFob = false;
+        doorFob = false;
     }
 
     /// <summary>The desk fob's identity on a floor: Long, White, STAIR A.</summary>
@@ -87,11 +106,18 @@ public struct FrontRoomsKeyIdentity : IEquatable<FrontRoomsKeyIdentity>
     /// <summary>True for the floor key's zone while the desk fob is on (the 3D key and the HUD's stub both ask this).</summary>
     public static bool IsDeskFobZone(GridCoord zone) => DeskFobOn && zone == FrontRoomsMapWorld.FloorKeyZone;
 
+    /// <summary>The door fob's identity on a floor: Round, White, the floor token (TWO-KEYS option C).</summary>
+    public static FrontRoomsKeyIdentity DoorFob(int floor) => new FrontRoomsKeyIdentity(Shape.Round, Tint.White, floor) { doorFob = true };
+
+    /// <summary>True for the reception's door key (the 3D key and the HUD's stub both ask this).</summary>
+    public static bool IsDoorFobZone(GridCoord zone) => zone == FrontRoomsMapWorld.DoorKeyZone;
+
     /// <summary>The stand-in identity of a zone's key on the current floor (shape / tint: the HUD's stub hash; the floor
     /// key: the desk fob).</summary>
     public static FrontRoomsKeyIdentity Stub(GridCoord zone)
     {
         if (IsDeskFobZone(zone)) return DeskFob(CurrentFloor);
+        if (IsDoorFobZone(zone)) return DoorFob(CurrentFloor);
         unchecked
         {
             var h = (uint)(zone.x * 73856093 ^ zone.y * 19349663) * 2654435761u;
@@ -149,8 +175,21 @@ public struct FrontRoomsKeyIdentity : IEquatable<FrontRoomsKeyIdentity>
     static void OnRunStarted(FrontRoomsMapWorld map, FrontRoomsMapHunter hunter) => SetFloor(1);
     static void OnFloorChanged(FrontRoomsMapWorld map, FrontRoomsMapHunter hunter, int floor) => SetFloor(floor);
 
-    public bool Equals(FrontRoomsKeyIdentity o) => shape == o.shape && tint == o.tint && floor == o.floor && deskFob == o.deskFob;
+    // Title-time loading L1 (tech_art plan 40_title_loading.md section 4): the prebuilt slot is the run's floor 1, so its tags
+    // and plates print "00" as the run will (CurrentFloor can still be a deeper floor's after END RUN).
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
+    static void HookPrebuilt()
+    {
+#if !((UNITY_WEBGL && !UNITY_EDITOR) || FRONTROOMS_WEBGL_PREVIEW)
+        FrontRooms3DGame.MapPrebuilt -= OnPrebuilt;
+        FrontRooms3DGame.MapPrebuilt += OnPrebuilt;
+#endif
+    }
+
+    static void OnPrebuilt(FrontRoomsMapWorld slot) => SetFloor(1);
+
+    public bool Equals(FrontRoomsKeyIdentity o) => shape == o.shape && tint == o.tint && floor == o.floor && deskFob == o.deskFob && doorFob == o.doorFob;
     public override bool Equals(object o) => o is FrontRoomsKeyIdentity k && Equals(k);
-    public override int GetHashCode() => ((int)shape * 3 + (int)tint) * 1000 + floor + (deskFob ? 500000 : 0);
-    public override string ToString() => shape + "/" + tint + "/" + Token + (deskFob ? "/" + DeskFobText : string.Empty);
+    public override int GetHashCode() => ((int)shape * 3 + (int)tint) * 1000 + floor + (deskFob ? 500000 : 0) + (doorFob ? 250000 : 0);
+    public override string ToString() => shape + "/" + tint + "/" + Token + (deskFob ? "/" + DeskFobText : string.Empty) + (doorFob ? "/door" : string.Empty);
 }

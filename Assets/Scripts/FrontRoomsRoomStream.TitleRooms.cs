@@ -654,7 +654,10 @@ public sealed partial class FrontRoomsRoomStream
     /// <summary>The start door is shut for good (CloseTerminalDoor). The game then fades every Light under the stream and destroys
     /// the Light components (FrontRooms3DGame.cs, about l. 2151), which URP's per-light data refuses while it stands
     /// (RequireComponent; 技术美术调研 row 16, contract G2 of ta_lamp_lightdata). The family lamps carry that data (row 16
-    /// option D), so it goes first, here, behind the shut door; once G2 is in the game too this finds nothing to do.</summary>
+    /// option D), so it goes first, here, behind the shut door; once G2 is in the game too this finds nothing to do.
+    /// title_warm L2: the data is queued here and destroyed a few a frame by StepTeardown (FrontRoomsRoomStream.cs), no longer all
+    /// in this frame; an entry the game removed first (before its Light, at the fade's end) or that went with its GameObject is
+    /// skipped there.</summary>
     void ReleaseTitleLampData()
     {
         if (!TitleRoomsOn) return;
@@ -664,9 +667,11 @@ public sealed partial class FrontRoomsRoomStream
         {
             var v = pool[i]?.vignette;
             if (v?.root == null) continue;
-            var data = v.root.GetComponentsInChildren<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>(true);
-            for (var k = 0; k < data.Length; k++)
-                if (data[k] != null) DestroyImmediate(data[k]);
+            // Into the reused scratch list (no array), then onto the queue.
+            v.root.GetComponentsInChildren(true, releaseLightDataScratch);
+            for (var k = 0; k < releaseLightDataScratch.Count; k++)
+                if (releaseLightDataScratch[k] != null) releaseLightData.Add(releaseLightDataScratch[k]);
+            releaseLightDataScratch.Clear();
         }
     }
 

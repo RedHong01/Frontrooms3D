@@ -120,6 +120,28 @@ public sealed class FrontRoomsStationDress : MonoBehaviour
         FrontRooms3DGame.GoalReplanned += OnFloorChanged;
     }
 
+    // Title-time loading L1 (tech_art plan 40_title_loading.md section 4; Red 2026-12-04 23:55, all as recommended): the
+    // start level's prebuilt slot is dressed as floor 1 is (its set stands from HoldStation, before MapPrebuilt), so the
+    // warm pass draws the dressed station under the title's curtain; that dress lets go when the slot is discarded, right
+    // after the pass. The run's own map still arrives through MapRunStarted (OnRunStarted); on one map Attach is idempotent.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
+    static void HookPrebuilt()
+    {
+#if !((UNITY_WEBGL && !UNITY_EDITOR) || FRONTROOMS_WEBGL_PREVIEW)
+        FrontRooms3DGame.MapPrebuilt -= OnPrebuilt;
+        FrontRooms3DGame.MapPrebuilt += OnPrebuilt;
+        FrontRooms3DGame.MapPrebuiltDiscarded -= OnPrebuiltDiscarded;
+        FrontRooms3DGame.MapPrebuiltDiscarded += OnPrebuiltDiscarded;
+#endif
+    }
+
+    static void OnPrebuilt(FrontRoomsMapWorld slot) => Attach(slot, 1);
+
+    static void OnPrebuiltDiscarded(FrontRoomsMapWorld slot)
+    {
+        if (current != null && slot != null && current.map == slot) current.TearDown();
+    }
+
     static void OnRunStarted(FrontRoomsMapWorld map, FrontRoomsMapHunter relay) => Attach(map, 1);
     // BS5: ChangeFloor raises it after the floor's SetStation (BS2) and Begin: the new floor's set is map.Station, or none.
     static void OnFloorChanged(FrontRoomsMapWorld map, FrontRoomsMapHunter relay, int floor) => Attach(map, floor);

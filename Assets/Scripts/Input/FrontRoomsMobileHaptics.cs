@@ -78,6 +78,10 @@ public static class FrontRoomsMobileHaptics
     // The touch layer and FrontRooms3DGame.Mobile.cs call these from the game's own events.
 
     public static void UsePressed() => Play(Channel.Controls, Style.Rigid, .55f);
+    /// <summary>A78's commit point (交互设计, GESTURE_SPEC section 16 L5; review m2): one light pulse when a phone stroke first crosses
+    /// it toward its goal (a detent: let go now and it goes; again after the thumb falls back 8 pt), or at a release that commits by
+    /// speed or at the edge without having crossed it; in HOLD the crossing is the commit. Behind CONTROL HAPTICS; none on an iPad.</summary>
+    public static void PhoneCommitted() => Play(Channel.Controls, Style.Light, .5f);
     /// <summary>Into the run (Red, 2026-10-08): a rigid click, crisp enough to feel through a thumb that is still moving.</summary>
     public static void RunStarted() => Play(Channel.Controls, Style.Rigid, .8f);
     public static void Winded() => Pattern(Channel.Controls, new Beat(0f, Style.Soft, .5f), new Beat(.12f, Style.Soft, .35f));

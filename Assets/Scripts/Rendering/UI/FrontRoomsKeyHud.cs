@@ -47,10 +47,12 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         public Tint tint;
         /// <summary>The FLOOR the key opens out of (DECISIONS #28/#32/#33): 0 = LEVEL 0, shown "00"; n = Bn ("B1" .. "B99").</summary>
         public int number; // 0..99
-        public Identity(Shape s, Tint t, int n) { shape = s; tint = t; number = Mathf.Clamp(n, 0, 99); }
-        public bool Equals(Identity o) { return shape == o.shape && tint == o.tint && number == o.number; }
+        /// <summary>TWO-KEYS: the reception's door key (its own words in the panel and slot 2; FrontRoomsMapWorld.DoorKeyZone).</summary>
+        public bool door;
+        public Identity(Shape s, Tint t, int n) { shape = s; tint = t; number = Mathf.Clamp(n, 0, 99); door = false; }
+        public bool Equals(Identity o) { return shape == o.shape && tint == o.tint && number == o.number && door == o.door; }
         public override bool Equals(object o) { return o is Identity && Equals((Identity)o); }
-        public override int GetHashCode() { return ((int)shape * 3 + (int)tint) * 100 + number; }
+        public override int GetHashCode() { return ((int)shape * 3 + (int)tint) * 100 + number + (door ? 10000 : 0); }
         public override string ToString() { return shape + " " + tint + " " + FloorToken(number); }
     }
 
@@ -126,6 +128,13 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         public const string WontShut = "WON'T SHUT";
         public const string PanelKey = "STAIR KEY";
         public const string PanelMeta = "OPENS THE STAIR DOOR";
+        /// <summary>TWO-KEYS (RG7; the words are narrative's RG5 placeholders, each a row for the nine language tables): line 2
+        /// on a locked reception door without the door key, on EVERY input (parity, tutorial design 2026-11-22); line 2 with it; the door
+        /// key's panel label and meta.</summary>
+        public const string ReceptionNeedsKey = "KEY AT SECURITY DESK";
+        public const string DoorHasKey = "DOOR KEY";
+        public const string DoorPanelKey = "DOOR KEY";
+        public const string DoorPanelMeta = "OPENS THE LOBBY DOORS";
         /// <summary>The eye's line if the map passes no words (it should always pass its Describe words, EXAMINE G1:
         /// "E  .  READ PLAN", "E  .  READ SIGN", "E  .  EXAMINE KEY"; the line and the state are one predicate).</summary>
         public const string ReadFallback = "E  \u00B7  READ";
@@ -161,6 +170,10 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
     public static int EditorReduceFlashing = -1, EditorReduceMotion = -1;
     /// <summary>Harness only: StubIdentity's answer, shape * 1000 + colour * 100 + number.</summary>
     public static Func<FrontRooms.Map.GridCoord, int> EditorIdentityOverride;
+    /// <summary>TWO-KEYS harness: the held keys as set here, not as the game passes them (captures of the two-slot panel).</summary>
+    public static bool EditorHeldOverride;
+    public static bool EditorHeldStairShow, EditorHeldDoorShow;
+    public static Identity EditorHeldStairId, EditorHeldDoorId;
 #endif
     static float Now
     {
@@ -292,10 +305,11 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         if (EditorIdentityOverride != null)
         {
             var v = EditorIdentityOverride(zone);
-            return new Identity((Shape)(v / 1000), (Tint)((v / 100) % 10), v % 100);
+            return new Identity((Shape)(v / 1000), (Tint)((v / 100) % 10), v % 100) { door = zone == FrontRoomsMapWorld.DoorKeyZone };
         }
 #endif
         if (FrontRoomsKeyIdentity.IsDeskFobZone(zone)) return new Identity(Shape.Long, Tint.White, 0);
+        if (zone == FrontRoomsMapWorld.DoorKeyZone) return DoorIdentity;
         unchecked
         {
             var h = (uint)(zone.x * 73856093 ^ zone.y * 19349663) * 2654435761u;
@@ -317,6 +331,21 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
 
     /// <summary>Every frame: show the key panel for this identity (the player holds this zone's key).</summary>
     public void SetHeldKey(bool show, Identity id) { heldShow = show; heldId = id; }
+
+    /// <summary>TWO-KEYS (RG7): the reception's door key on the HUD (the 3D door fob's identity: option C, the round white tag;
+    /// the floor token as every tag). One place, so a re-pick changes one line.</summary>
+    public static readonly Identity DoorIdentity = new Identity(Shape.Round, Tint.White, 0) { door = true };
+
+    /// <summary>TWO-KEYS (RG7), every frame beside SetHeldKey: the player holds the reception's door key. The stair key keeps
+    /// today's slot; the door key takes it while it is the only key, else slot 2 (desktop: 16 px above; a handheld: 16 pt to
+    /// the right of the home panel's words, clear of the optional RUN button). It leaves at the unlock (the map takes it from the
+    /// hand at the commit): slot 2 fades out over HM.FadeSeconds; a door key alone at home plays U.3 there, then fades.</summary>
+    public void SetHeldDoorKey(bool show, Identity id) { doorShow = show; doorId = id; }
+
+    /// <summary>TWO-KEYS (RG7, parity): every frame instead of SetAimLockedDoor on a reception door: the padlock with the door
+    /// key's tag, line 1 LOCKED and line 2 KEY AT SECURITY DESK without the door key, line 1 E . UNLOCK and line 2 DOOR KEY with
+    /// it, the same on desktop, a pad and touch (the lines are this component's on every device).</summary>
+    public void SetAimReceptionDoor(Identity id, bool haveKey) { SetAim(Aim.Locked, id, haveKey, FrontRoomsMapWorld.ReceptionLockedPrompt); }
 
     /// <summary>Every frame (ApplyGameplayHudAlpha): the gameplay HUD alpha and the shot takeover fade (rig.HudFade).</summary>
     public void SetHudAlpha(float gameplay, float shotFade) { gameplayA = Mathf.Clamp01(gameplay); this.shotFade = Mathf.Clamp01(shotFade); }
@@ -412,6 +441,7 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
     Aim aimIn; Identity aimId; bool aimHaveKey; string aimText;
     Aim lastAim; Identity lastAimId; bool lastAimHaveKey; string lastAimText;   // the previous frame's aim (Take)
     bool heldShow; Identity heldId;
+    bool doorShow; Identity doorId;   // TWO-KEYS: the door key (SetHeldDoorKey)
     float gameplayA, shotFade;
     bool pendNoKey, pendUnlock, pendBroken, pendFlight, pendInspectOpen, pendInspectClose;
     Identity flightId; Vector2 flightViewport; float flightDepth, flightFov, flightLate, flightHeldAt = HM.P4Hold;
@@ -694,6 +724,7 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
     {
         linesLanguage = FrontRoomsLanguage.Current;
         linesDirty = true;
+        panelWordsDirty = true;   // TWO-KEYS: the home panel's words follow its key (the styler resets them to the stair key's)
         useParseGen++;   // UseChips: the HOLD / TAP words are this language's
         if (eyeS != null && active == eyeS) eyeS.Reword();
     }
@@ -749,6 +780,16 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         var now = Now;
         dt = lastNow < 0f ? 0f : Mathf.Clamp(now - lastNow, 0f, .1f);
         lastNow = now;
+        // Scripts reloaded during Play (Unity's "Recompile And Continue Playing"): the plain fields survive, but the crosshair's
+        // state objects (registry, lockS, brokenS, eyeS: not serialisable) come back null, and StateFor threw every frame
+        // (Red's Editor 2026-12-05: 6.8 GB of NullReferenceException at StateFor after one reload). The vector crosshair is
+        // off for the rest of that Play instead; the map keeps its own dot and prompt, as with a missing shader.
+        if (vectorOk && registry == null)
+        {
+            vectorOk = false;
+            active = null;
+            Debug.LogWarning("[FrontRoomsKeyHud] scripts were reloaded during Play: the vector crosshair is off until the next Play (the map keeps its own dot).");
+        }
 #if UNITY_EDITOR
         if (EditorAimOverride) { aimIn = EditorAim; aimId = EditorAimId; aimHaveKey = EditorAimHaveKey; aimText = EditorAimText; }
 #endif
@@ -764,7 +805,16 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         if (!panelExempt) exemptSawFade = false;
 
         if (vectorOk) StepCrosshair(now);
+        // TWO-KEYS (RG7): the stair key keeps the home slot; the door key takes it while it is the only key, else slot 2
+#if UNITY_EDITOR
+        if (EditorHeldOverride) { heldShow = EditorHeldStairShow; heldId = EditorHeldStairId; doorShow = EditorHeldDoorShow; doorId = EditorHeldDoorId; }
+#endif
+        var gameShow = heldShow; var gameId = heldId;
+        if (doorShow && !gameShow) { heldShow = true; heldId = doorId; }
+        slot2Want = doorShow && gameShow;
         StepPanel(now);
+        StepSlot2(now);
+        heldShow = gameShow; heldId = gameId;
         lastAim = aimIn; lastAimId = aimId; lastAimHaveKey = aimHaveKey; lastAimText = aimText;
     }
 
@@ -969,7 +1019,8 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         public override bool Serves(Aim a) { return a == Aim.Locked; }
         public override bool Same(Aim a, Identity i, string text) { return a == Aim.Locked && i.Equals(id) && LockText(text) == lockText; }
         // stream_feedback: the words of a door that does not open by default (SetAimLockedDoor), else null (every other lock).
-        static string LockText(string text) => string.Equals(text, FrontRoomsLockedDoor.Prompt, StringComparison.Ordinal) ? FrontRoomsLockedDoor.Prompt : null;
+        static string LockText(string text) => string.Equals(text, FrontRoomsLockedDoor.Prompt, StringComparison.Ordinal) ? FrontRoomsLockedDoor.Prompt
+            : string.Equals(text, FrontRoomsMapWorld.ReceptionLockedPrompt, StringComparison.Ordinal) ? FrontRoomsMapWorld.ReceptionLockedPrompt : null;
         string lockText;
         public override string Phase => unlocking ? (umode == UMode.B && peakFade > 0f ? (tRet < 0f ? "unlock-hidden" : "unlock-return") : "unlock") : lockIn ? (u < 1f ? "in" : "hold") : "out";
         public override bool Open => unlocking || lockIn;
@@ -1560,10 +1611,12 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         else if (linesKind == Aim.Locked)
         {
             // stream_feedback: a door that does not open by default says LOCKED alone (SetAimLockedDoor).
-            if (!linesHaveKey) { a = FrontRoomsLanguage.T(Strings.Locked); two = string.Equals(linesText, FrontRoomsLockedDoor.Prompt, StringComparison.Ordinal) ? "" : FrontRoomsLanguage.T(Strings.NeedsKey); }
+            // TWO-KEYS (RG7, parity): a reception door names the door key's place, and the door key, on every input
+            var reception = string.Equals(linesText, FrontRoomsMapWorld.ReceptionLockedPrompt, StringComparison.Ordinal);
+            if (!linesHaveKey) { a = FrontRoomsLanguage.T(Strings.Locked); two = string.Equals(linesText, FrontRoomsLockedDoor.Prompt, StringComparison.Ordinal) ? "" : FrontRoomsLanguage.T(reception ? Strings.ReceptionNeedsKey : Strings.NeedsKey); }
             else
             {
-                two = FrontRoomsLanguage.T(Strings.HasKey);
+                two = FrontRoomsLanguage.T(reception ? Strings.DoorHasKey : Strings.HasKey);
                 var line = TableWords(Strings.Unlock);
                 var unlock = WithUseControl(line, handheld);
                 use = unlock;
@@ -1875,6 +1928,7 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
     void StartGesture(float at)
     {
         if (ReduceMotion) return;                       // Reduce Motion: no gesture (no swing, no fold)
+        if (slot2Want && lockS != null && lockS.id.door) return;   // TWO-KEYS: the door key turns from slot 2: it leaves, the stair key stays still
         if (ps == PS.Flight && !Landed(at)) { gestureQueued = true; tGesture = at; return; }   // a flight wins: wait for the landing
         if (ps == PS.Hidden) return;
         tGesture = at; gestureOn = true; gestureCancel = false; gestureQueued = false;
@@ -1890,7 +1944,15 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
     void StepPanel(float now)
     {
         if (ps == PS.Flight && heldShow && !heldId.Equals(panelId)) ps = PS.Hidden;
-        if (!heldShow && ps == PS.Rest) ps = PS.Hidden;
+        // TWO-KEYS (RG7): the door key leaving home (the unlock took it from the hand) fades out over HM.FadeSeconds once U.3 is
+        // done; every other key goes at once, as before
+        var leaving = !heldShow && ps == PS.Rest && panelId.door && !gestureOn;
+        if (leaving && homeLeaveT < -98f) homeLeaveT = now;
+        if (!leaving) homeLeaveT = -99f;
+        if (!heldShow && ps == PS.Rest && (!panelId.door || (homeLeaveT > -98f && now - homeLeaveT >= HM.FadeSeconds))) { ps = PS.Hidden; homeLeaveT = -99f; }
+        // TWO-KEYS: another key takes the home slot with no flight of its own (the door key there, then the stair key comes by a
+        // path with no P4): it fades in at the slot, as under Reduce Motion
+        if (ps == PS.Rest && heldShow && !heldId.Equals(panelId)) { panelId = heldId; panelFadeT = now; }
         // a flight whose key is no longer held here (the player left the zone, the key was used) is dropped 0.1 s after it
         // started (KP-1b: after its hold started, not 0.5 s later at the take-off)
         if (!heldShow && ps == PS.Flight && now - tFlightStart > .1f) ps = PS.Hidden;
@@ -1900,9 +1962,18 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         if (content.gameObject.activeSelf != show) content.gameObject.SetActive(show);
         if (glyph.gameObject.activeSelf != show) glyph.gameObject.SetActive(show);
         var fadeIn = HM.Clamp01((now - panelFadeT) / HM.FadeSeconds);
-        panelGroup.alpha = show ? gameplayA * (panelExempt ? 1f : 1f - shotFade) * fadeIn : 0f;
+        var leaveA = homeLeaveT > -98f ? 1f - HM.Clamp01((now - homeLeaveT) / HM.FadeSeconds) : 1f;
+        panelGroup.alpha = show ? gameplayA * (panelExempt ? 1f : 1f - shotFade) * fadeIn * leaveA : 0f;
         if (!show) { gestureOn = gestureQueued = false; return; }
         if (!panelTexSet || !panelTexId.Equals(panelId)) { panelTexId = panelId; panelTexSet = true; panelRingDensity = -1; panelAtlasDensity = -1; }
+        if (panelWordsDirty || homeWordsDoor != panelId.door)
+        {
+            // TWO-KEYS: the home panel names the key it shows
+            panelWordsDirty = false;
+            homeWordsDoor = panelId.door;
+            labelKey.text = FrontRoomsLanguage.T(homeWordsDoor ? Strings.DoorPanelKey : Strings.PanelKey);
+            meta.text = FrontRoomsLanguage.T(homeWordsDoor ? Strings.DoorPanelMeta : Strings.PanelMeta);
+        }
         var H = canvasRect.rect.height;
         Vector2 slot; float s1;
         Slot(out slot, out s1);
@@ -2002,6 +2073,137 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
             numImg.rectTransform.pivot = new Vector2(-rect.x / cw, -rect.y / ch);
             var c = HM.GeoOf((HM.Shape)sh).c;
             numImg.rectTransform.anchoredPosition = new Vector2(c.x - 35f, -(c.y - 10f));
+        }
+    }
+
+    // ---------------------------------------------------------------- TWO-KEYS (RG7): slot 2, the door key beside the stair key
+    // A copy of the home panel's parts (rule, label, meta, the B glyph from the shipped parts) at rest: no flight and no U.3 of
+    // its own (a door key taken second fades in here, 0.15 s, as under Reduce Motion; it leaves at the unlock, 0.15 s). Built on
+    // first use; nothing is allocated per frame after that.
+    bool slot2Want, homeWordsDoor, panelWordsDirty;
+    float homeLeaveT = -99f;
+    RectTransform panel2Root, content2, glyph2; CanvasGroup panel2Group;
+    Text label2, meta2;
+    RawImage ringTag2, keyImg2, numImg2, ringTagKL2, keyKL2;
+    Identity slot2Id, slot2TexId; bool slot2TexSet; int slot2Density = -1;
+    float slot2A;
+
+    /// <summary>TWO-KEYS: slot 2 shows the door key now (tools, captures).</summary>
+    public bool Slot2Shown => panel2Group != null && panel2Group.alpha > 0f;
+
+    static T Part<T>(Transform root, string path) where T : Component
+    {
+        var t = root.Find(path);
+        return t != null ? t.GetComponent<T>() : null;
+    }
+
+    void BuildSlot2()
+    {
+        if (panel2Root != null) return;
+        panel2Root = NewRect("KeyHud / Panel 2", canvasRect, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        panel2Root.pivot = Vector2.zero;
+        panel2Root.offsetMin = panel2Root.offsetMax = Vector2.zero;
+        panel2Root.SetSiblingIndex(panelRoot.GetSiblingIndex() + 1);
+        var pc = panel2Root.gameObject.AddComponent<Canvas>();
+        pc.overridePixelPerfect = true; pc.pixelPerfect = false;
+        panel2Group = panel2Root.gameObject.AddComponent<CanvasGroup>();
+        panel2Group.ignoreParentGroups = true; panel2Group.blocksRaycasts = false; panel2Group.interactable = false;
+        panel2Group.alpha = 0f;
+        content2 = Instantiate(content, panel2Root, false);
+        content2.name = "Content 2";
+        content2.gameObject.SetActive(true);
+        glyph2 = Instantiate(glyph, panel2Root, false);
+        glyph2.name = "Glyph 2";
+        glyph2.gameObject.SetActive(true);
+        // at rest: no swing, no fold, the rule whole, the label and meta in, the label's keyline full
+        var r = content2.Find("Rule");
+        if (r != null) r.localScale = Vector3.one;
+        var lab = content2.Find("Label");
+        if (lab != null)
+        {
+            ((RectTransform)lab).anchoredPosition = Vector2.zero;
+            var g = lab.GetComponent<CanvasGroup>(); if (g != null) g.alpha = 1f;
+        }
+        var met = content2.Find("Meta");
+        if (met != null) { var g = met.GetComponent<CanvasGroup>(); if (g != null) g.alpha = 1f; }
+        label2 = Part<Text>(content2, "Label/Key label");
+        meta2 = Part<Text>(content2, "Meta/Key meta");
+        if (label2 != null)
+        {
+            var o = label2.GetComponent<Outline>();
+            if (o != null) { var c = o.effectColor; c.a = FrontRoomsHudStyle.OutlineTapAlpha; o.effectColor = c; }
+            FrontRoomsLanguage.Style(label2, Strings.DoorPanelKey);
+            label2.text = FrontRoomsLanguage.T(Strings.DoorPanelKey);
+        }
+        if (meta2 != null)
+        {
+            FrontRoomsLanguage.Style(meta2, Strings.DoorPanelMeta);
+            meta2.text = FrontRoomsLanguage.T(Strings.DoorPanelMeta);
+        }
+        foreach (var path in new[] { "Swing", "Swing keyline" }) { var t = glyph2.Find(path); if (t != null) t.localEulerAngles = Vector3.zero; }
+        foreach (var path in new[] { "Key fold", "Key fold keyline" }) { var t = glyph2.Find(path); if (t != null) t.localScale = Vector3.one; }
+        ringTag2 = Part<RawImage>(glyph2, "Swing/Ring + tag");
+        numImg2 = Part<RawImage>(glyph2, "Swing/Number");
+        keyImg2 = Part<RawImage>(glyph2, "Key fold/Key");
+        ringTagKL2 = Part<RawImage>(glyph2, "Swing keyline/Ring + tag keyline");
+        keyKL2 = Part<RawImage>(glyph2, "Key fold keyline/Key keyline");
+        slot2TexSet = false; slot2Density = -1;
+    }
+
+    // Slot 2's place: desktop 16 px above the home panel (its rule 48 + 16 higher); a handheld 16 pt to the right of the home
+    // panel's longer line (the home words as shown now), so the optional RUN button under the home panel stays clear.
+    Vector2 Slot2Offset()
+    {
+        if (!handheld) return new Vector2(0f, 64f * pS);
+        var w = Mathf.Max(labelKey != null ? labelKey.preferredWidth : 0f, meta != null ? meta.preferredWidth : 0f);
+        return new Vector2(104f * pS + w + 16f, 0f);
+    }
+
+    void StepSlot2(float now)
+    {
+        if (!slot2Want && panel2Root == null) return;
+        if (slot2Want) BuildSlot2();
+        var target = slot2Want ? 1f : 0f;
+        slot2A = Mathf.MoveTowards(slot2A, target, dt / Mathf.Max(.01f, HM.FadeSeconds));
+        if (slot2Want) slot2Id = doorId;
+        var a = slot2A * gameplayA * (panelExempt ? 1f : 1f - shotFade);
+        panel2Group.alpha = a;
+        var on = slot2A > 0f;
+        if (content2.gameObject.activeSelf != on) content2.gameObject.SetActive(on);
+        if (glyph2.gameObject.activeSelf != on) glyph2.gameObject.SetActive(on);
+        if (!on) return;
+        var scf = Mathf.Max(.01f, canvas.scaleFactor);
+        var off = Slot2Offset();
+        var o = ContentOrigin() + off;
+        o.x = Mathf.Round(o.x * scf) / scf; o.y = Mathf.Round(o.y * scf) / scf;
+        content2.anchoredPosition = o;
+        glyph2.anchoredPosition = o + new Vector2(18f * pS, 0f);
+        glyph2.localScale = new Vector3(pS, pS, 1f);
+        if (panelWordsDirty && label2 != null) { label2.text = FrontRoomsLanguage.T(Strings.DoorPanelKey); if (meta2 != null) meta2.text = FrontRoomsLanguage.T(Strings.DoorPanelMeta); }
+        var gd = DensityFor(scf * pS, FrontRoomsKeyHudParts.GlyphDensities);
+        if (!slot2TexSet || !slot2TexId.Equals(slot2Id) || gd != slot2Density)
+        {
+            slot2TexSet = true;
+            slot2TexId = slot2Id;
+            slot2Density = gd;
+            var sh = (int)slot2Id.shape;
+            if (ringTag2 != null) ringTag2.texture = Resources.Load<Texture2D>(FrontRoomsKeyHudParts.RingTagPath(sh, (int)slot2Id.tint, gd));
+            if (keyImg2 != null) keyImg2.texture = Resources.Load<Texture2D>(FrontRoomsKeyHudParts.KeyPath(gd));
+            if (ringTagKL2 != null) ringTagKL2.texture = Resources.Load<Texture2D>(FrontRoomsKeyHudParts.RingTagKeylinePath(sh, gd));
+            if (keyKL2 != null) keyKL2.texture = Resources.Load<Texture2D>(FrontRoomsKeyHudParts.KeyKeylinePath(gd));
+            if (numImg2 != null)
+            {
+                var nd = DensityFor(scf * pS, FrontRoomsKeyHudParts.NumberDensities);
+                numImg2.texture = Resources.Load<Texture2D>(FrontRoomsKeyHudParts.TagNumberAtlasPath(sh, nd));
+                Vector4 rect, uv;
+                FrontRoomsKeyHudParts.TagCell(sh, nd, slot2Id.number, out rect, out uv);
+                numImg2.uvRect = new Rect(uv.x, uv.y, uv.z - uv.x, uv.w - uv.y);
+                var cw = rect.z - rect.x; var ch = rect.w - rect.y;
+                numImg2.rectTransform.sizeDelta = new Vector2(cw, ch);
+                numImg2.rectTransform.pivot = new Vector2(-rect.x / cw, -rect.y / ch);
+                var c = HM.GeoOf((HM.Shape)sh).c;
+                numImg2.rectTransform.anchoredPosition = new Vector2(c.x - 35f, -(c.y - 10f));
+            }
         }
     }
 

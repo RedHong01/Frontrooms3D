@@ -12,7 +12,10 @@ using UnityEngine;
 // still under the curtain (DiscardPrebuilt, then a GC), so the title holds no slot and Space destroys nothing; the run is built at
 // Space as before, with the slot's seed. L1 proves the warm pass alone; L2 keeps the slot and attaches it (AttachRun, MapWorld.Rebase).
 // WebGL keeps today's start (RULES 5), and a retry keeps today's restart.
-public sealed partial class FrontRooms3DGame
+// L3 (Red, 2026-12-05 03:28 + 03:29, 交互设计's chat): the same curtain while the Editor still compiles the scene's shaders. The
+// marker (FrontRoomsShaderPrewarm.cs) lets the Editor's Play gate enter Play at once and keep compiling in the background; the
+// game holds the title behind the curtain, drawing nothing, until FrontRoomsShaderPrewarm.SceneShadersReady.
+public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
 {
     /// <summary>
     /// A prebuilt slot's map is planned (station, reception gate, stair, EXIT set) and about to build its first chunk: content
@@ -97,6 +100,11 @@ public sealed partial class FrontRooms3DGame
     Quaternion titleCamRotation = Quaternion.identity;
     bool titleCamSaved;
     float startupReadyAt = -10f;
+    // L3 title-first: the Editor's background pump held and the game camera compiling asynchronously while the curtain is up.
+    bool titleFirstOn;
+
+    /// <summary>The longest the curtain waits for the title's own variants (and the pass's) to compile in the Editor; logged.</summary>
+    const float TitleFirstCapSeconds = 90f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void PrebuildResetStatics()
@@ -107,6 +115,10 @@ public sealed partial class FrontRooms3DGame
 
     // Title-time loading runs where it is allowed once there is a warm pass to draw the slot, or when tools force it.
     static bool TitleLoadingOn => PrebuildAllowed && (TitleLoadingForTools > 0 || WarmPass != null);
+
+    // The title starts behind the logo for title-time loading, or (L3, the Editor only: players are always ready) while the
+    // active scene's shaders still compile. TitleLoadingForTools 0 and -titleLoadingOff switch both off (today's start).
+    static bool LoadBehindLogo => PrebuildAllowed && (TitleLoadingOn || !FrontRoomsShaderPrewarm.SceneShadersReady);
 
     static bool PrebuildAllowed
     {
@@ -136,13 +148,22 @@ public sealed partial class FrontRooms3DGame
         var waitFrom = Time.realtimeSinceStartup;
         if (prewarmHere)
             while (!Application.isFocused && !Application.isBatchMode && Time.realtimeSinceStartup - waitFrom < 20f) yield return null;
-        for (var i = 0; i < 3; i++) yield return null;
+        // L3, title-first (技术美术's hooks, 12-05 08:23; Red 03:29: play while the rest keeps loading). Play came in while the Editor
+        // may still compile the scene's set (IFrontRoomsShaderCurtain). The game camera's draws now compile asynchronously behind the
+        // curtain (EditorAsyncCamera) while the background pump holds the scene's other variants (EditorHoldPump), so the title
+        // view's own variants, and the warm pass's below, compile first; the curtain waits for a few frames with nothing compiling,
+        // then lifts, and the rest compiles during play. Space early still starts in the Editor (StartBeforeReady). Players compile
+        // nothing here (AnythingCompiling is false): three frames of title under the black, as before.
+        BeginTitleFirst();
+        var shaderFrom = Time.realtimeSinceStartup;
+        yield return StartCoroutine(WaitShadersQuiet());
         if (mapPlay) yield break;
+        var shaderWait = ((Time.realtimeSinceStartup - shaderFrom) * 1000f).ToString("0") + " ms" + (shadersQuiet ? "" : " (cap)");
         var watch = System.Diagnostics.Stopwatch.StartNew();
         if (prewarmHere) FrontRoomsMapWorld.Prewarm();
         var prewarmMs = watch.ElapsedMilliseconds;
         watch.Restart();
-        PrebuildRun();
+        if (TitleLoadingOn) PrebuildRun();
         var prebuildMs = watch.ElapsedMilliseconds;
         yield return null;
         if (mapPlay) yield break;
@@ -157,10 +178,14 @@ public sealed partial class FrontRooms3DGame
                 SaveTitleCamera();
                 yield return StartCoroutine(RunWarmPass(prebuiltMap));
                 if (mapPlay) yield break;
+                // The pass's own variants, still compiling behind the curtain: a few quiet frames again.
+                yield return StartCoroutine(WaitShadersQuiet());
+                if (mapPlay) yield break;
                 warm = (warmStop ?? "done") + " in " + watch.ElapsedMilliseconds + " ms";
             }
         }
         RestoreTitleCamera();
+        EndTitleFirst();
         if (prebuiltMap != null)
         {
             // L1 uses the slot for the pass alone: it goes now, under the curtain, so the title holds no slot (a handheld's memory)
@@ -170,12 +195,15 @@ public sealed partial class FrontRooms3DGame
             if (mapPlay) yield break;
             GC.Collect();
         }
+        // Title-first: the curtain does not wait for the rest (FrontRoomsShaderPrewarm.Done means everything warm; the boot warm-up
+        // runs in batches during play, and the Editor's pump resumes with the hold released above).
         startupCurtainTarget = 0f;
         if (startupCurtain != null) yield return new WaitForSecondsRealtime(StartupCurtainSeconds + .05f);
         if (mapPlay) yield break;
         MarkStartupReady();
-        Log("READY · title loaded behind the logo · map prewarm " + (prewarmHere ? prewarmMs + " ms" : "in Awake") + " · prebuild " + prebuildMs
-            + " ms · warm pass " + warm + " · title from " + Time.realtimeSinceStartup.ToString("0.00") + " s (engine clock)");
+        Log("READY · title loaded behind the logo · shader wait " + shaderWait + " · map prewarm " + (prewarmHere ? prewarmMs + " ms" : "in Awake")
+            + " · prebuild " + (TitleLoadingOn ? prebuildMs + " ms" : "off") + " · warm pass " + warm + " · the rest loads during play"
+            + " · title from " + Time.realtimeSinceStartup.ToString("0.00") + " s (engine clock)");
     }
 
     void MarkStartupReady()
@@ -196,6 +224,7 @@ public sealed partial class FrontRooms3DGame
     {
 #if UNITY_EDITOR
         if (!loadingBehindLogo) return false;
+        EndTitleFirst();
         Log("START · before the title finished loading (the Editor allows it) · " + (warmPassRun != null ? "warm pass stopped"
             : prebuiltMap != null ? "slot built" : "slot not built yet") + " · what is not warm yet compiles where it is first drawn");
         StopWarmPass("stopped by Space before ready (Editor)");
@@ -423,6 +452,37 @@ public sealed partial class FrontRooms3DGame
         if (!(run is IDisposable d)) return;
         try { d.Dispose(); }
         catch (Exception e) { Debug.LogException(e); }
+    }
+
+    // Title-first (the Editor's; players ignore both hooks): the game camera's draws compile asynchronously, the pump holds.
+    void BeginTitleFirst()
+    {
+        FrontRoomsShaderPrewarm.EditorAsyncCamera = cam;
+        FrontRoomsShaderPrewarm.EditorHoldPump = true;
+        titleFirstOn = true;
+    }
+
+    void EndTitleFirst()
+    {
+        if (!titleFirstOn) return;
+        titleFirstOn = false;
+        if (FrontRoomsShaderPrewarm.EditorAsyncCamera == cam) FrontRoomsShaderPrewarm.EditorAsyncCamera = null;
+        FrontRoomsShaderPrewarm.EditorHoldPump = false;
+    }
+
+    // Three frames in a row with nothing compiling (in-flight pump items finish first), or the cap; shadersQuiet says which.
+    bool shadersQuiet;
+
+    IEnumerator WaitShadersQuiet()
+    {
+        var from = Time.realtimeSinceStartup;
+        var quiet = 0;
+        while (quiet < 3 && !mapPlay && Time.realtimeSinceStartup - from < TitleFirstCapSeconds)
+        {
+            yield return null;
+            quiet = FrontRoomsShaderPrewarm.AnythingCompiling ? 0 : quiet + 1;
+        }
+        shadersQuiet = quiet >= 3;
     }
 
     void SaveTitleCamera()

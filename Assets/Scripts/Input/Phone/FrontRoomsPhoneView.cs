@@ -6,8 +6,14 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
-/// The raised phone on screen (交互设计, 2026-12-04; research/interaction/phone/20_design.md D6-D8): a screen-space layer at
-/// the bottom centre, drawn at the display's native resolution after upscaling, never shrinking with field of view. Its
+/// The raised phone on screen (交互设计, 2026-12-04; research/interaction/phone/20_design.md D6-D8): a screen-space layer, on a
+/// handheld at the safe area's right edge (A78, option A: Red 2026-12-04 20:35 "肯定是手机要在右侧，因为移动虚拟摇杆一直在左侧") and
+/// on a desktop at the right too (Red 2026-12-05 08:07:22 "右边 + D2": 游戏视觉's place, the body's right edge h / 16 from the
+/// frame's right edge and a third of the body below the glass in view; DesktopFitDot), drawn at the display's native
+/// resolution after upscaling, never shrinking with field of view. It is set aside to the right edge and brought back on a
+/// second axis of Lift (A78, the aside axis: GESTURE_SPEC section 5; D2, the desktop's keys too, since that same answer),
+/// where 游戏视觉's body shows the screen this view hands it (RaisedScreen) while the phone moves, and this layer stands only
+/// at Lift 1. Its
 /// screen is 平面视觉 · 信息设计's fixed dot grid (PHONE_SCREEN_SPEC.md sections 3-7): 144 x 192 dots on every platform,
 /// one dot P screen pixels, PHONE TEXT SIZE scaling P and never the count (section 3.2). On a change the reference
 /// renderer's screens (FrontRoomsPhoneScreens) draw into a dot mask (FrontRoomsPhoneCanvas), uploaded as an R8 texture and
@@ -25,15 +31,20 @@ using UnityEngine.UI;
 public sealed class FrontRoomsPhoneView : MonoBehaviour
 {
     // =================================================================== the contract's statics
+    // [Preserve] on each one 游戏视觉's body binds by name (FrontRoomsPhoneBody.CoreLink: DrawBezel, which it writes, DockedScreen,
+    // LooksAB, StripTexture, RaisedScreen and AsideBodyReady): iOS strips managed code at Low, and a member only reflection reads
+    // may go (FrontRoomsMapWorld.KeepClearAtStart's convention).
 
     /// <summary>The placeholder handset and its flat field around the screen. 游戏视觉 sets it false once its 3D body frames
     /// ScreenRect: the layer then draws the dots and the strip alone, over their panel (decision 3).</summary>
+    [UnityEngine.Scripting.Preserve]
     public static bool DrawBezel = true;
     /// <summary>True while this layer draws through FrontRooms/PhoneDots (the shader was found): the dots in looks A and B
     /// over 游戏视觉's panel, which then follows FrontRoomsPhone.ScreenDark and leaves the matrix's off-dot tint to the layer
     /// (PHONE_SCREEN_SPEC 2 and 10.2; their ask C1, 12-03 23:40). False without the shader: the layer shows a look-A copy
     /// of its mask, opaque on the ink and clear elsewhere, and their panel stays in look A, its field, off-dot tint, dim,
     /// vignette and glare showing between the ink (their ask, 12-04 13:53).</summary>
+    [UnityEngine.Scripting.Preserve]
     public static bool LooksAB => live != null && live.dotsMaterial != null;
     /// <summary>Reserved for an in-world screen (游戏视觉's choice, spec section 14): not drawn into yet.</summary>
     public static RenderTexture Target;
@@ -44,12 +55,72 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     /// picture's right half; GlassHalf, reading (d), the glass alone keeps to it and the body may cross the middle.</summary>
     public enum GlassCapReading { None, BodyHalf, GlassHalf }
     /// <summary>A78's cap on the raised glass (Red 12-04 14:58: on a handheld the phone stands at the picture's far right and
-    /// leaves at least half of it clear; the details wait on 系统设计 and Red). None today: no cap, today's glass. Under a
-    /// reading, on an iPad view 600 pt or more on its short side and on the Duo's two displays (GlassCapApplies), Measure
-    /// holds P_fit to the reading's dot (GlassCapDot), so the double-type rule, TextSteps and DoubleTypeStep follow by
-    /// themselves; desktops, iPhones and a narrower iPad window (Slide Over, a narrow Split View) never read it. Set it once
-    /// (A78's landing) or at run time: the held glass measures again on a change.</summary>
-    public static GlassCapReading HandheldGlassCap = GlassCapReading.None;
+    /// leaves at least half of it clear; 20:44 "其余按推荐"): BodyHalf, 信息设计's reading (a), the body's box keeps to the
+    /// picture's right half, with D21's 1.5 px margin (GlassCapDot). On every handheld but a narrow iPad window (GlassCapApplies:
+    /// a large view, the Duo's two displays, every phone), Measure holds P_fit to the reading's dot, so the double-type rule,
+    /// TextSteps and DoubleTypeStep follow by themselves; it binds on the Duo and the iPads, never on a listed iPhone; desktops
+    /// and a narrower iPad window (Slide Over, a narrow Split View) never read it. The held glass measures again on a change.</summary>
+    public static GlassCapReading HandheldGlassCap = GlassCapReading.BodyHalf;
+
+    // =================================================================== A78: the aside axis's screen (GESTURE_SPEC 5.4, 5.5)
+
+    /// <summary>Written by 游戏视觉's body (GESTURE_SPEC 5.5, motion_iface.md section 1): true once it maps the aside axis and shows
+    /// RaisedScreen, false in its OnDestroy. While false the core keeps FrontRoomsPhone.LiftAxis Vertical: a stroke drives nothing
+    /// and its commit plays the vertical raise or drop (GESTURE_SPEC 5.7), so nothing changes on screen before their landing.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static bool AsideBodyReady;
+
+    /// <summary>
+    /// The held screen's mask for 游戏视觉's panel while it draws the screen itself (the docked route, MS 7.2; GESTURE_SPEC 5.5):
+    /// exactly as the layer's _MainTex, R8, 144 x 192 (288 x 384 half-dots on a CJK screen; their body refuses any other size),
+    /// 0 off, 1 ink, 2 the walked rooms' pattern; point, clamp, readable, Unity's orientation, the double type as on the layer.
+    /// Non-null exactly while FrontRoomsPhone.LiftAside and 0 &lt; Lift &lt; 1, or (γ, the held sway's hand-over: HELD_MOTION_SPEC
+    /// sections 2-3, their asks 1 and 3 of 12-05 01:36) while their body holds the phone in hand off its registered pose or mid
+    /// hand-over (BodyHandsOver: FrontRoomsPhoneBody.ScreenRegistered false or RegisteredWeight below 1, the sway and the three
+    /// frames each way of its crossfade with this layer, also right after an aside ends), dead or alive (their panel draws the
+    /// dead state); null in every other frame, so at rest and registered their panel never draws dots under this layer (review
+    /// F1, F5), which shows at LayerAlpha meanwhile (hidden while the phone moves aside).
+    /// The content rule (GESTURE_SPEC 5.4, review C1, F2), on the aside path (MovingAside) or under a thumb (LiftHeld): the
+    /// raised screen's mask while the rules say raised (FrontRoomsPhone.ScreenAwake), all 0 while they say away, so a phone held
+    /// half in by a thumb, or set aside, carries nothing to read whatever the backlight does (the bring-back "in, then on"). γ:
+    /// in hand otherwise, while their body hands over, it carries what this layer draws there, the raised screen's mask, also
+    /// through the 0.10 s dark beat after a lower and the vertical drop, dimmed by their off ramp as the layer is (check F1,
+    /// 12-05). All 0 while the phone is dead. Rasterised every frame it is non-null, by the view's LateUpdate (their body reads
+    /// it at beginCameraRendering), uploaded on a change only.
+    /// </summary>
+    [UnityEngine.Scripting.Preserve]
+    public static Texture2D RaisedScreen => live != null && Handing ? live.raisedTex : null;
+
+    // The phone moves on the aside axis: the layer is hidden, RaisedScreen stands in (MS 7.2), no new finger lands on it.
+    static bool MovingAside => FrontRoomsPhone.LiftAside && FrontRoomsPhone.Lift > 0f && FrontRoomsPhone.Lift < 1f;
+
+    // The content rule (GESTURE_SPEC 5.4, review C1, F2; check F1, 12-05), one expression for both screens: the content while the
+    // rules say raised (FrontRoomsPhone.ScreenAwake), or off the aside path with no thumb driving Lift; else nothing to read (half
+    // in under a thumb, set aside, or a bring-back thumb past its travel, which holds Lift at exactly 1.0 with the rules away
+    // until its release commits: FrontRoomsPhoneGesture.DriveLift). DrawRaisedScreen's, and since O6 (land_held's check, Fixes
+    // O6) DrawFrame's too: the layer shows at Lift 1.0, so it had drawn the content there whatever the rules said.
+    static bool ContentAwake => FrontRoomsPhone.ScreenAwake || (!MovingAside && !FrontRoomsPhone.LiftHeld);
+
+    // γ (HELD_MOTION_SPEC sections 2-3; 游戏视觉's asks of 12-05 01:36): their body in hand frames this screen (DrawBezel false and
+    // FrontRoomsPhoneBody.Current set). Its statics (ScreenLight, ScreenRegistered, RegisteredWeight, Current, TryGetScreenCorners)
+    // are written in its Update, before this view's LateUpdate, and read here directly: compiled in, kept by their [Preserve].
+    static bool BodyFrames => !DrawBezel && FrontRoomsPhoneBody.Current != null;
+
+    // γ: the phone in hand (Lift above 0: not down, not docked) in a live run, with their body off its registered pose (the held
+    // sway) or the layer and their panel mid-crossfade (their ask 1: RaisedScreen also while RegisteredWeight is below 1). Never
+    // while the phone is down or docked, where their statics may still say unregistered from its last drawn frame (composing the
+    // held strip there would blank the cradle's: StripTexture is the one texture both share), nor under the pause sheet or in a
+    // close-up (not Live), where this layer hides its content too.
+    static bool BodyHandsOver => BodyFrames && FrontRoomsPhone.Live && FrontRoomsPhone.Lift > 0f && !FrontRoomsPhone.Docked
+        && (!FrontRoomsPhoneBody.ScreenRegistered || FrontRoomsPhoneBody.RegisteredWeight < 1f);
+
+    // RaisedScreen is handed this frame, and LateUpdate composes it.
+    static bool Handing => MovingAside || BodyHandsOver;
+
+    /// <summary>γ: this layer's alpha: their RegisteredWeight while their body frames the screen (their panel's own dots draw at
+    /// 1 - it, so no frame shows neither screen or both at full; the weight steps 1/3 a frame each way and climbs back from 0
+    /// as an aside ends, their ask 3), else 1. Reduce Motion and CAMERA MOTION 0 %: their body stays registered, 1 at rest.</summary>
+    internal static float LayerAlpha => BodyFrames ? Mathf.Clamp01(FrontRoomsPhoneBody.RegisteredWeight) : 1f;
 
     static FrontRoomsPhoneView live;
     static FrontRoomsPhoneView preview;
@@ -68,6 +139,10 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     internal bool ListOverflows => screens.ListOverflows;
     internal float ReaderMaxScroll => screens.ReaderMaxScroll;
     internal float ReaderScrollDrawn => screens.ScrollDrawn;
+    /// <summary>A78 (BUILD_BRIEF B10): the desktop's phone stands right of the view's middle, so N30 stands on its inner side, as
+    /// on a handheld: at every size since Red's 2026-12-05 08:07:22 "右边 + D2" (the place at the right replaced B15's slide from
+    /// the centre, which set it only at a large text size). The name is the slide's, kept for FrontRoomsPhoneHints.</summary>
+    internal bool PhoneSlid => metricsValid && m.slid;
 
     // =================================================================== colours (the placeholder's; the dots' are the shader's)
 
@@ -115,6 +190,9 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         public Rect screen, body, antenna;
         public float side, top;
         public Vector2 view;
+        /// <summary>The desktop's glass stands right of the view's middle (N30 then takes the body's inner side): every desktop
+        /// measure since Red's 12-05 08:07:22 "右边" (B15's slide set it only from its trigger).</summary>
+        public bool slid;
     }
 
     static float PointsPerInch()
@@ -145,19 +223,26 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
 
     static Metrics Measure(Vector2 view, Rect safe, bool cjk) => Measure(view, safe, FrontRoomsPhoneSettings.TextPercent, cjk);
 
-    /// <summary>Decision 2: the dot P = max(1, min(P_text, P_fit)) and the glass of 144 x 192 dots at the bottom centre of the
-    /// safe area (the whole view on a desktop). P_text: XAG 101's body (BaseTextPixels) is 9 dots, cap 7 and descender 2,
-    /// scaled by PHONE TEXT SIZE (A12, A16). P_fit: the largest dot whose glass takes at most 85 % of the view's height,
-    /// the safe height over the gap under the glass, and 92 % of the safe width (A17; the share is N13's). The glass is
-    /// whole px: its size and origin rounded (N22; the shader takes P from it). Rounding: Python's round, halves to even
+    /// <summary>Decision 2: the dot P = max(1, min(P_text, P_fit)) and the glass of 144 x 192 dots: on a handheld at the bottom of
+    /// the safe area, its right edge on the safe area's right edge, lifted out of a rounded bottom-right corner or over a camera
+    /// below the middle (A78, option A: BUILD_BRIEF B1; HandheldLift); on a desktop at the right too (Red 2026-12-05 08:07:22
+    /// "右边 + D2"; 游戏视觉's place, our inbox 2026-12-05 08:1x): the body's right edge DeskEdgeOfHeight x h from the frame's
+    /// right edge (24 px at h = 384) and a third of the body's reach below the glass in view (the glass's bottom round(2.104 h / 3)
+    /// over the frame's bottom), every term scaled with the glass's height h, so 1080p at 100 % is (1526, 269, 288 x 384), the
+    /// glass's size as before. P_text: XAG 101's body (BaseTextPixels)
+    /// is 9 dots, cap 7 and descender 2, scaled by PHONE TEXT SIZE (A12, A16). P_fit: the largest dot whose glass takes at most
+    /// 85 % of the view's height, the safe height over the gap under the glass, and 92 % of the safe width (A17; the share is
+    /// N13's); on a desktop also its place's own (DesktopFitDot: the glass's top under the frame's top less that gap, the
+    /// body's box 20 u right of the view's middle). The glass is whole px: its size and origin rounded (N22; the shader takes P
+    /// from it). Rounding: Python's round, halves to even
     /// (FrontRoomsPhoneCanvas.PyRound). The placeholder handset keeps today's rule around the fixed glass (lcd_render
     /// phone_on_frame: side 5 % of the glass's width, 4 to 48 px; top 1.9 sides; an antenna in what the safe area leaves).
     /// N21 (信息设计 12-04): a CJK screen on a desktop takes at least min(2, P_fit), so a half-dot is never under 1 px where
     /// the glass fits (P_text is 1.33 at 720p and 100 %). A handheld keeps the rule as it is: its P is over 2 already (an
     /// iPhone SE: P_text 6.5, P_fit 3.3; an iPad 11: P_text 5.3). D21 (option C, PHONE_SCREEN_SPEC 3.4): T, the type scale,
     /// is 2 where a step above 100 % asks for over 2 % more than P_fit (DoubleTypePast); P is then P_fit, so the glass keeps
-    /// its size and the letters double. 100 % never doubles. A78's cap (HandheldGlassCap, none today) can hold P_fit lower
-    /// on an iPad or the Duo; the rule then runs on the lower fit.</summary>
+    /// its size and the letters double. 100 % never doubles. A78's cap (HandheldGlassCap, BodyHalf) holds P_fit lower where it
+    /// binds (the Duo, the iPads); the rule then runs on the lower fit.</summary>
     static Metrics Measure(Vector2 view, Rect safe, int textPercent, bool cjk)
     {
         var m = new Metrics();
@@ -166,10 +251,13 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         var bottomGap = FrontRoomsPhoneCanvas.PyRound(.026 * view.y);
         m.PFit = Mathf.Min(.85f * view.y / FrontRoomsPhoneCanvas.H,
             Mathf.Min((safe.height - bottomGap) / FrontRoomsPhoneCanvas.H, .92f * safe.width / FrontRoomsPhoneCanvas.W));
-        // A78's cap on an iPad or the Duo (HandheldGlassCap; None today, no cap): the glass held smaller still, before the
-        // double-type rule reads P_fit
+        // A78's cap on every handheld but a narrow iPad window (HandheldGlassCap, BodyHalf): the glass held smaller still,
+        // before the double-type rule reads P_fit
         if (HandheldGlassCap != GlassCapReading.None && GlassCapApplies())
             m.PFit = Mathf.Min(m.PFit, GlassCapDot(view, safe));
+        // The desktop at the right (Red 12-05 08:07:22 "右边 + D2"): the glass grows only while its place holds (DesktopFitDot);
+        // past it the type doubles at that dot, as D21 does wherever the glass stops growing
+        if (!FrontRoomsHandheld.Active) m.PFit = Mathf.Min(m.PFit, DesktopFitDot(view, safe, bottomGap));
         // D21, option C (系统设计 12-04 14:19): a step above 100 % that asks for over 2 % more than the fit draws double type
         // at the fit's dot. P_text is then above P_fit, so the line below gives P_fit; the CJK floor leaves it as it is.
         m.T = textPercent > 100 && m.PText > DoubleTypePast * m.PFit ? 2 : 1;
@@ -177,7 +265,31 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         if (cjk && !FrontRoomsHandheld.Active) m.P = Mathf.Max(m.P, Mathf.Min(2f, m.PFit));
         var w = FrontRoomsPhoneCanvas.PyRound(FrontRoomsPhoneCanvas.W * (double)m.P);
         var h = FrontRoomsPhoneCanvas.PyRound(FrontRoomsPhoneCanvas.H * (double)m.P);
-        m.screen = new Rect(FrontRoomsPhoneCanvas.PyRound(safe.center.x - w * .5), FrontRoomsPhoneCanvas.PyRound(safe.yMin + bottomGap), w, h);
+        float x, y = FrontRoomsPhoneCanvas.PyRound(safe.yMin + bottomGap);
+        if (FrontRoomsHandheld.Active)
+        {
+            // A78, option A (Red 2026-12-04 20:35, 20:39; BUILD_BRIEF B1): the glass's right edge on the safe area's right edge,
+            // then lifted out of the bottom-right corner or over a camera below the middle.
+            x = FrontRoomsPhoneCanvas.PyRound(safe.xMax - w);
+            y = HandheldLift(x, y, w, h);
+        }
+        else
+        {
+            // Red 2026-12-05 08:07:22, in 游戏视觉's chat, the button answer to "电脑端放右边（推荐的 A1）、收起用和手机端一样的 D2 吗？":
+            // "右边 + D2". 游戏视觉's place (our inbox, 2026-12-05 08:1x): the body's right edge DeskEdgeOfHeight x h (24 px at h =
+            // 384) from the frame's right edge, glass centre x = W - 24 - 0.589 h, the reach to the right their body's own
+            // (BodyRightOfHeight x the panel's height and stretch, as BodyBox takes it); a third of the body below the glass in view,
+            // glass bottom y = round(2.104 h / 3), which shows the two soft-key rows and the 1 2 3 row; every term scaled with h, so
+            // the place keeps its look at every PHONE TEXT SIZE step (1080p at 100 %: (1526, 269, 288 x 384), the glass's size as
+            // before). It replaces B15's slide from the bottom centre at 125 % (Red 12-04 20:44) and the bottom centre itself; the
+            // glass stands there with or without their body (DrawBezel), as it does on a handheld. WebGL takes the same place.
+            float panelH, stretch;
+            BodyPanel(new Rect(0f, 0f, w, h), view.y, out panelH, out stretch);
+            x = FrontRoomsPhoneCanvas.PyRound(safe.xMax - DeskEdgeOfHeight * h - BodyRightOfHeight * panelH * stretch - w * .5);
+            y = FrontRoomsPhoneCanvas.PyRound(safe.yMin + BodyBelowOfHeight * h / 3.0);
+            m.slid = true;
+        }
+        m.screen = new Rect(x, y, w, h);
         m.side = Mathf.Clamp(FrontRoomsPhoneCanvas.PyRound(w * .05), 4, 48);
         m.top = FrontRoomsPhoneCanvas.PyRound(m.side * 1.9);
         m.body = Rect.MinMaxRect(m.screen.xMin - m.side, -m.side * 4f, m.screen.xMax + m.side, m.screen.yMax + m.top);
@@ -188,23 +300,85 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         return m;
     }
 
-    /// <summary>Where A78's cap applies (HandheldGlassCap): a handheld whose view is large (an iPad, the Duo's inner display:
-    /// FrontRoomsHandheld.IsTablet, its shortest side 600 pt or more) or the Duo's outer display; never a desktop, another
-    /// phone or an iPad window narrower than 600 pt.</summary>
+    /// <summary>Where A78's cap applies (HandheldGlassCap; BUILD_BRIEF B2): every handheld but a narrow iPad window: a large view
+    /// (an iPad, the Duo's inner display: FrontRoomsHandheld.IsTablet, its shortest side 600 pt or more), the Duo's outer display,
+    /// and every view that is not on an iPad (FrontRoomsHandheld.TabletClassDisplay, the one hardware exception, for the cap
+    /// only), so the half is a rule and not a fact of today's phones (a 16:9 Android phone would cross the middle by about 13 dp).
+    /// Never a desktop, nor an iPad window narrower than 600 pt (Slide Over, a narrow Split View: Red keeps them uncapped for now).</summary>
     static bool GlassCapApplies() =>
-        FrontRoomsHandheld.Active && (FrontRoomsHandheld.IsTablet || FrontRoomsHandheld.DuoDisplay != FrontRoomsHandheld.DuoNone);
+        FrontRoomsHandheld.Active && (FrontRoomsHandheld.IsTablet || FrontRoomsHandheld.DuoDisplay != FrontRoomsHandheld.DuoNone
+            || !FrontRoomsHandheld.TabletClassDisplay);
 
     /// <summary>The largest dot HandheldGlassCap allows, 信息设计's closed form floored (12-04): with the glass's right edge on
-    /// the safe area's right edge, the px from the picture's middle to that edge over the dots that must fit there (the
+    /// the safe area's right edge, the px from the picture's middle to that edge, less D21's 1.5 px margin (without it the floored
+    /// form crosses the middle on 738 of 2,201 view widths, by up to 1.5 px; HP 2.1), over the dots that must fit there (the
     /// glass's half and the body's left reach, W / 2 + H x BodyLeftOfHeight, about 188.9, for BodyHalf; the glass's width,
-    /// W, for GlassHalf), the glass's height then floored to whole px, since Measure rounds the glass to whole px.</summary>
+    /// W, for GlassHalf), the glass's height then floored to whole px, since Measure rounds the glass to whole px. The Duo
+    /// outer measures 344.0 pt in both turns (sim/final_numbers.out F5).</summary>
     static float GlassCapDot(Vector2 view, Rect safe)
     {
-        var room = safe.xMax - view.x * .5f;
+        var room = safe.xMax - view.x * .5f - 1.5f;
         var dots = HandheldGlassCap == GlassCapReading.BodyHalf
             ? FrontRoomsPhoneCanvas.W * .5f + FrontRoomsPhoneCanvas.H * BodyLeftOfHeight
             : FrontRoomsPhoneCanvas.W;
         return Mathf.Floor(FrontRoomsPhoneCanvas.H * room / dots) / FrontRoomsPhoneCanvas.H;
+    }
+
+    /// <summary>A78 (BUILD_BRIEF B1.3; HP 2.3), the glass at the right edge, px: its bottom <paramref name="y"/>, or higher out of a
+    /// rounded bottom-right corner (FrontRoomsHandheld.ClearRect's test: the glass's bottom-right corner inside the corner's
+    /// square and farther than r - 16 from the arc's centre; then out of the square, y = r: the Duo inner's 55 pt) or over a
+    /// cutout iOS reports, grown by 12 pt, that reaches its column and lies wholly below the view's middle (the Duo outer's camera
+    /// in turn 4: 78.3 pt; a side island straddles the middle and is left alone). The shape is in points
+    /// (FrontRoomsHandheld.Shape). Face ID iPhones keep their glass clear by the side inset and iPads by their height.</summary>
+    static float HandheldLift(float x, float y, float w, float h)
+    {
+        var s = FrontRoomsHandheld.Shape;
+        var scale = Mathf.Max(.01f, FrontRoomsHandheld.PointScale);
+        float gx0 = x / scale, gy0 = y / scale, gx1 = (x + w) / scale;
+        var lift = 0f;
+        var r = s.Corners.y;
+        if (r > FrontRoomsHandheld.HudCornerGap)
+        {
+            var dx = gx1 - (s.Frame.x - r);
+            var dy = r - gy0;
+            var room = r - FrontRoomsHandheld.HudCornerGap;
+            if (dx > 0f && dy > 0f && dx * dx + dy * dy > room * room) lift = r;
+        }
+        if (s.Cutouts != null)
+            foreach (var c in s.Cutouts)
+            {
+                var grown = Rect.MinMaxRect(c.xMin - CutoutGap, c.yMin - CutoutGap, c.xMax + CutoutGap, c.yMax + CutoutGap);
+                if (grown.xMax > gx0 && grown.xMin < gx1 && grown.yMax <= s.Frame.y * .5f) lift = Mathf.Max(lift, grown.yMax);
+            }
+        return lift > 0f ? Mathf.Max(y, Mathf.Ceil(lift * scale)) : y;
+    }
+
+    /// <summary>The HUD's gap round a camera (FrontRoomsHandheld.ClearCircle's 12 pt).</summary>
+    const float CutoutGap = 12f;
+    /// <summary>The desktop's place (Red 12-05 08:07:22 "右边 + D2"; 游戏视觉's spec, our inbox 2026-12-05 08:1x), in glass heights: the
+    /// body's right edge from the frame's right edge (24 px at 1080p and 100 %, where the glass is 384 px tall), and the body's reach
+    /// below the glass's bottom, measured on their kit 12-05 (knob 0.430 above, 2.104 below, 0.609 left, 0.589 right), of which a
+    /// third stands in view.</summary>
+    const float DeskEdgeOfHeight = 24f / 384f, BodyBelowOfHeight = 2.104f;
+    /// <summary>DesktopFitDot's allowance for the whole-pixel rounding of the glass's size and place and of BodyBox's edges (at most
+    /// about 2.4 px together), so the bounds it keeps hold in whole pixels.</summary>
+    const float DeskRoundingPx = 3f;
+
+    /// <summary>The desktop's largest dot at its place (Red 12-05 08:07:22 "右边 + D2"): the glass grows with PHONE TEXT SIZE only
+    /// while the place holds, the glass with a third of the body's reach below it (BodyBelowOfHeight) under the frame's top less
+    /// <paramref name="gap"/> (the 2.6 % of the view's height that stood under the glass at the bottom centre), and the body's box,
+    /// glass centre to the right edge DeskEdgeOfHeight x h away plus BodyLeftOfHeight to the left, 20 u right of the view's middle,
+    /// the margin round the crosshair's 32 u box that B15's slide kept (u the HUD's unit). Past it the type doubles at this dot
+    /// (D21, Red's C of 12-04): at 16:9 from 175 % (100, 125 and 150 % keep their own dot, so 1080p's glass is 288, 360 and 432 px
+    /// wide there, as before); the crosshair's bound takes over on a window narrower than about 3 : 2 (4 : 3, 5 : 4, an upright
+    /// monitor). Both terms are linear in the dot, h being 192 of them.</summary>
+    static float DesktopFitDot(Vector2 view, Rect safe, float gap)
+    {
+        var tall = (safe.height - gap - DeskRoundingPx) / (FrontRoomsPhoneCanvas.H * (1f + BodyBelowOfHeight / 3f));
+        var u = Mathf.Sqrt(view.x / 1920f * (view.y / 1080f));
+        var room = safe.xMax - Mathf.Ceil(view.x * .5f + 20f * u) - DeskRoundingPx;
+        var wide = room / (FrontRoomsPhoneCanvas.H * (DeskEdgeOfHeight + BodyRightOfHeight + BodyLeftOfHeight));
+        return Mathf.Min(tall, wide);
     }
 
     // =================================================================== state
@@ -213,6 +387,9 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     {
         public int id;
         public Vector2 start, last;
+        // γ: where the finger itself came down, in screen px (start is on the glass as drawn, GlassPx): the origin of its slop
+        // (Drag) and of its travel added to start for the tap (Up)
+        public Vector2 rawStart;
         public float startTime;
         public int target;
         public int index;
@@ -221,6 +398,9 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         public bool gesture;
         public float scrollStart;
         public Vector2 centreStart;
+        // A78: what a push takes back (TouchStolen): the follow, the selection's highlight and the page it scrolled on.
+        public bool followStart, navStart;
+        public FrontRoomsPhonePage pageStart;
     }
 
     // Touch and pointer targets: FrontRoomsPhoneScreens records them in dots while it draws (decision 9).
@@ -259,6 +439,13 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     bool warmCull;
     // the settings preview's field with the glass's vignette, one per look (PreviewField)
     Texture2D previewFieldA, previewFieldB;
+    // A78: RaisedScreen's texture (R8 at the language's density), what it holds (0 stale, 1 blank, 2 the mask of maskVersion),
+    // and the mask's version (Rasterise counts it)
+    Texture2D raisedTex;
+    int raisedHolds, raisedVersion, maskVersion;
+    static byte[] blankMask;
+    // O6: the layer's blank glass while the content rule says nothing to read (BlankLayerMask: R8 0s at the language's density)
+    Texture2D blankTex;
 
     Metrics m;
     bool metricsValid;
@@ -267,7 +454,14 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     int lastSettings = -1, lastDensity;
     // HandheldGlassCap as last measured (A78 may set it at run time)
     GlassCapReading lastGlassCap;
+    // A78 (BUILD_BRIEF B3): the display's turn as last measured; on the Duo outer the bleed safe area is the same in both turns,
+    // but the camera, and with it the glass's lift, changes sides
+    int lastTurn;
     bool laidBezel = true;
+    // P-A (游戏视觉 2026-12-04 21:15 §4; one phone at a time, Red 12-05 07:54 "开着设置"): the settings preview stands exactly where
+    // the game draws the phone while play's own handset, 游戏视觉's body, is raised there (a phone up at the pause): its placeholder
+    // plastic is not laid, its glass lands on that handset's panel (OverRaisedBody; Layout)
+    bool overBody;
     FrontRoomsPhonePage page = FrontRoomsPhonePage.Map;
     int mapFloor = 1;
     bool follow = true;
@@ -291,6 +485,15 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     // starts from.
     bool liftHeld;
     float raiseFromLift;
+    // A78: the aside axis (TickLift; GESTURE_SPEC 5): whether the current or last motion runs on it, whether the last tick ended
+    // at rest (nothing driving or running, Lift at the rules' rest: the axis is chosen again only then), the motion between
+    // frames (the completion running, FrontRoomsPhoneGesture.Tick), the last tick's time.
+    bool asideAxis, settled = true;
+    FrontRoomsPhoneGesture.Motion motion;
+    float liftTickAt = -1f;
+    /// <summary>A78: how often TickLift found Lift off the rules' rest with nothing driving or running and moved it there
+    /// (GESTURE_SPEC 4.5's invariant: never in a correct build; the EditMode tests read it). Counts across runs.</summary>
+    internal static int InvariantRepairs;
     readonly List<FrontRoomsPhoneDocument> items = new List<FrontRoomsPhoneDocument>();
     FrontRoomsPhoneRecords itemsRecords;
     int itemsVersion = -1, itemsPage = -1;
@@ -365,6 +568,8 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             FrontRoomsPhoneAssets.EnsureLanguage(code);
             ComposeHeldStrip(FrontRoomsPhone.Dead);
             EnsureMaskTexture(FrontRoomsPhoneCanvas.DensityFor(code));
+            // A78: RaisedScreen's texture exists before the first aside motion (游戏视觉's body may read it in its Update)
+            EnsureRaisedTexture(FrontRoomsPhoneCanvas.DensityFor(code));
         }
         catch (Exception e)
         {
@@ -391,18 +596,22 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         Release();
     }
 
-    // The layer's own GPU objects: its materials, its mask (and the look-A copy), the preview's strip and its field's
-    // vignette. The held strip and the docked screen are statics: they outlive a run, as the cradle reads them.
+    // The layer's own GPU objects: its materials, its mask (and the look-A copy), RaisedScreen's texture (A78), its blank glass
+    // (O6), the preview's strip and its field's vignette. The held strip and the docked screen are statics: they outlive a run,
+    // as the cradle reads them.
     void Release()
     {
         Discard(dotsMaterial);
         Discard(ownMaterial);
         Discard(maskTex);
         Discard(copyTex);
+        Discard(raisedTex);
+        Discard(blankTex);
         Discard(previewFieldA);
         Discard(previewFieldB);
         dotsMaterial = ownMaterial = null;
-        maskTex = copyTex = null;
+        maskTex = copyTex = raisedTex = blankTex = null;
+        raisedHolds = 0;
         previewFieldA = previewFieldB = null;
         stripBound = maskBound = null;
         ownLookSet = false;
@@ -444,8 +653,14 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     /// <summary>设置菜单's preview (IA section 8): the raised phone at the current settings on a fixed sample screen (a stored
     /// plan on the Map with the facing arrow, a long note, the documents), reading and changing nothing of the run: no drain,
     /// no events, no input, no sound. <paramref name="rect"/>, in <paramref name="parent"/>'s local space, stands for the
-    /// player's whole screen: the screen is scaled into it and stands at its bottom centre, so the phone keeps its in-game
-    /// share and PHONE TEXT SIZE shows; with the whole screen as rect the phone sits exactly where the game draws it. Nothing
+    /// player's whole screen: the screen is scaled into it and stands at its bottom centre, the phone on it where Measure puts it
+    /// in the game (at the right, on a handheld (A78) and on a desktop (Red 12-05 08:07:22 "右边")), so it keeps its in-game share
+    /// and place and PHONE TEXT SIZE shows; with the whole screen as rect the phone sits exactly where the game draws it. There,
+    /// with play's own handset raised behind it (游戏视觉's body, a phone up at the pause), it lays no plastic of its own and its
+    /// glass covers that handset's panel (P-A, 游戏视觉 12-04 21:15 §4: one phone; OverRaisedBody): the desktop's peek and the touch
+    /// sheet's both pass the whole screen. Elsewhere (a picture column) play's handset is not under it: the game camera's picture
+    /// leaves the held phone out (their body draws for no camera with a target texture), and the sheet covers the rest. It never
+    /// ticks a lift and never takes the aside axis (Lift 1, no offset). Nothing
     /// opaque is drawn behind it. The three screens take turns every 2.6 s (the Map only with reduced motion). A second call
     /// replaces the first; <c>Preview(null, default)</c> removes it.</summary>
     public static void Preview(RectTransform parent, Rect rect) => PreviewOn(parent, rect, -1);
@@ -689,10 +904,11 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     {
         m = mm;
         Place(phone, 0f, 0f, m.view.x, m.view.y);
-        // The settings preview always shows the placeholder handset: 游戏视觉's 3D body is not in the settings page. With the
+        // The settings preview shows the placeholder handset: 游戏视觉's 3D body is not in the settings page. With the
         // body in, its 3D panel is the glass (系统设计 21:26: the body, the panel and the backlight in 3D): the layer draws
-        // the dots and the strip alone (DrawFrame).
-        var drawBody = DrawBezel || isPreview;
+        // the dots and the strip alone (DrawFrame). P-A: nor does the preview over play's raised handset (overBody), whose
+        // panel its glass then covers, so one phone shows (游戏视觉 12-04 21:15: "Two outlines read as a fault").
+        var drawBody = DrawBezel || (isPreview && !overBody);
         laidBezel = DrawBezel;
         shadow.enabled = rim.enabled = body.enabled = slot.enabled = antennaRim.enabled = antennaBody.enabled = well.enabled = drawBody;
         var radius = m.side * 1.35f;
@@ -1019,6 +1235,9 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     float LiftOffset()
     {
         if (isPreview) return 0f;
+        // A78: on the aside axis the layer is not drawn while the phone moves (RaisedScreen stands in), and at Lift 1.0 it stands
+        // at its place, so no offset there (motion_iface.md section 5; review F5).
+        if (FrontRoomsPhone.LiftAside) return 0f;
         // (1 - Lift) x the travel below its place: the same for the layer and 游戏视觉's body.
         var e = FrontRoomsTouchMotion.Evaluate(FrontRoomsTouchMotion.Ease.OutCubic, Mathf.Clamp01(drawLift));
         return -(1f - e) * LiftTravel(m);
@@ -1031,6 +1250,9 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     // rounds its edges outward, so the box holds the drawn body and their shell never narrows to fit it; the slide keeps to
     // the body's within 0.01 px (their ask, 12-04 13:53: 0.589 and 0.430 fell short of the kit).
     const float BodyKnobAbove = .43036f, BodyLeftOfHeight = .60893f, BodyRightOfHeight = .58929f;
+    // The shell's own top, 14.5 mm above the screen's (0.25893 x its height, rounded up as above): between it and the knob's top
+    // only the antenna knob stands, so the box's corners there are the world (OverBody).
+    const float BodyShellAbove = .25893f;
     // How that body meets a screen off 3 : 4 (FrontRoomsPhoneBody.ScreenAspect and MaxStretch, and its Pose): it stretches
     // across by at most 1.12, then grows whole until its panel covers the screen, up to 1.6 view heights (the Pose's own cap;
     // past it the screen's ink runs onto the plastic). The grid's glass is 3 : 4 on every device, so it neither stretches nor
@@ -1056,6 +1278,14 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         float panelH, stretch;
         BodyPanel(screen, viewH, out panelH, out stretch);
         return screen.center.y + (.5f + BodyKnobAbove) * panelH;
+    }
+
+    /// <summary>The top of 游戏视觉's shell (below its antenna knob) at Lift 1, pixels from the bottom.</summary>
+    static float ShellTop(Rect screen, float viewH)
+    {
+        float panelH, stretch;
+        BodyPanel(screen, viewH, out panelH, out stretch);
+        return screen.center.y + (.5f + BodyShellAbove) * panelH;
     }
 
     /// <summary>How far below its place the raise starts: until the phone's top has left the frame. With 游戏视觉's body
@@ -1217,46 +1447,79 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     /// The glass and 8 pt around it, not the whole body (设置菜单's option A, IA section 8.6, 12-03): the body's plastic runs
     /// over the stick's rest on an iPhone, and over the whole width from 150 % text on an SE, where a finger must still walk
     /// and look with the phone up (A72). The glass is the one drawn (GlassAt: the screen, with the grid's 3 : 4 glass). A
-    /// finger off the ink acts on the ink's nearest point (LocalOf).</summary>
+    /// finger off the ink acts on the ink's nearest point (LocalOf). A78: false while the phone moves on the aside axis (no new
+    /// finger on the moving phone; Lift is exactly 1.0 at rest there, MS 7.3), but for L4's nudge (TouchRefusedMoving). γ: on the
+    /// glass as 游戏视觉's body draws it, swayed or turned (GlassPx).</summary>
     public static bool TouchesPhone(Vector2 px)
     {
         if (live == null || !live.metricsValid || !FrontRoomsPhone.Raised || !FrontRoomsPhone.Live) return false;
+        if (TouchRefusedMoving) return false;
         var o = live.ScreenOrigin();
         if (o.y >= live.m.view.y) return false;
         var g = live.GlassAt(o);
         var e = TouchMargin;
+        px = live.GlassPx(px);
         return px.x >= g.xMin - e && px.x <= g.xMax + e && px.y >= g.yMin - e && px.y <= g.yMax + e;
     }
 
     /// <summary>A finger at <paramref name="px"/> is on the raised phone's glass itself (TouchesPhone without the 8 pt margin).
-    /// The touch layer tests it before the PHONE button's hit circle, which reaches into the glass's right edge on a small
-    /// phone at a large CONTROLS SIZE (an SE at 140 %: the list's scroll bar), so a drag there scrolls instead of lowering
-    /// the phone; the margin and the rest of the circle keep today's order.</summary>
+    /// The touch layer tests it first, then the margin, then the plastic (GESTURE_SPEC 4.2). A78: false while the phone moves on
+    /// the aside axis. γ: the glass as drawn (GlassPx).</summary>
     public static bool TouchesGlass(Vector2 px)
     {
         if (live == null || !live.metricsValid || !FrontRoomsPhone.Raised || !FrontRoomsPhone.Live) return false;
+        if (TouchRefusedMoving) return false;
         var o = live.ScreenOrigin();
         if (o.y >= live.m.view.y) return false;
         var g = live.GlassAt(o);
+        px = live.GlassPx(px);
         return px.x >= g.xMin && px.x <= g.xMax && px.y >= g.yMin && px.y <= g.yMax;
     }
 
     /// <summary>A finger at <paramref name="px"/> is over the raised phone, glass or plastic (BodyRect where the phone stands
-    /// now). Only the glass takes a finger (TouchesPhone); with a pad or keyboard in hand a finger on the plastic keeps that
-    /// mode and a HOLD phone up, and does nothing (the touch layer, review 12-04).</summary>
+    /// now): A78's trigger area (Red 2026-12-04 20:39), the plastic's push and look, and with a pad or keyboard in hand a finger
+    /// there keeps that mode and a HOLD phone up (the touch layer, review 12-04). False while the phone moves on the aside axis.
+    /// γ: the body as drawn, swayed with its glass (GlassPx). With 游戏视觉's body, up to its shell's top (ShellTop), not the knob's:
+    /// BodyBox reaches the antenna knob's top across the body's whole width, and the corners beside the knob are the world, where
+    /// a quick look to the right had set the phone aside (land_deskright's report, 12-05: Red's "手机覆盖的区域作为trigger area", 12-04
+    /// 20:39, is the area the phone covers; the band is on screen on the iPads but the mini and on the Duo's inner display, 0.171
+    /// of the glass's height tall, about 87 pt on an 11- or 13-inch iPad at 100 %, beside the narrow knob).</summary>
     public static bool OverBody(Vector2 px)
     {
         if (TouchesPhone(px)) return true;
         if (live == null || !live.metricsValid || !FrontRoomsPhone.Raised || !FrontRoomsPhone.Live) return false;
+        if (TouchRefusedMoving) return false;
+        px = live.GlassPx(px);
         var b = BodyBox(live.m);
         var dy = live.LiftOffset();
         // 游戏视觉's body runs off the bottom of the frame; the placeholder's has a bottom of its own.
         var bottom = DrawBezel ? b.yMin + dy : float.NegativeInfinity;
-        return px.x >= b.xMin && px.x <= b.xMax && px.y >= bottom && px.y <= b.yMax + dy;
+        // ... and above its shell only the knob: no trigger there (the placeholder's body has no knob in its box)
+        var top = DrawBezel ? b.yMax : Mathf.Min(b.yMax, Mathf.Ceil(ShellTop(live.m.screen, live.m.view.y)));
+        return px.x >= b.xMin && px.x <= b.xMax && px.y >= bottom && px.y <= top + dy;
+    }
+
+    /// <summary>A78 (review m4): a finger at <paramref name="px"/> lands on the body as it leaves after a set-aside's commit (the
+    /// rules away, 0 &lt; Lift &lt; 1 on the aside axis): BodyBox shifted right by (1 - Lift) x AsideTravelPx, the flat slide (游戏视觉's
+    /// turn from a = 0.12 stays inside it near enough). The touch layer drops such a look finger's tap, which would otherwise reach
+    /// a door behind the phone (LocksWorld is already false).</summary>
+    public static bool OnDepartingBody(Vector2 px)
+    {
+        if (live == null || !live.metricsValid || FrontRoomsPhone.Raised || !FrontRoomsPhone.Live) return false;
+        if (!FrontRoomsPhone.LiftAside || FrontRoomsPhone.Lift <= 0f || FrontRoomsPhone.Lift >= 1f) return false;
+        var b = BodyBox(live.m);
+        var shift = (1f - FrontRoomsPhone.Lift) * FrontRoomsPhone.AsideTravelPx;
+        var bottom = DrawBezel ? b.yMin : float.NegativeInfinity;
+        return px.x >= b.xMin + shift && px.x <= b.xMax + shift && px.y >= bottom && px.y <= b.yMax;
     }
 
     /// <summary>The finger's margin around the glass: 8 pt, in screen pixels.</summary>
     static float TouchMargin => 8f * Mathf.Max(.01f, FrontRoomsHandheld.PointScale);
+
+    // A78: no new finger on the phone while it moves on the aside axis (GESTURE_SPEC 5.4; Lift is exactly 1.0 at rest there, MS 7.3),
+    // except while its only motion is L4's 6 pt nudge on a plastic tap or the settle that follows it (FrontRoomsPhone.NudgeMotion):
+    // that is no move aside, and a key or the glass tapped just after the plastic must still take the tap (check D3, 12-05).
+    static bool TouchRefusedMoving => FrontRoomsPhone.LiftAside && FrontRoomsPhone.Lift < 1f && !FrontRoomsPhone.NudgeMotion;
 
     /// <summary>A point on the screen, from its bottom-left: a finger off the ink (in TouchesPhone's 8 pt margin) acts on the
     /// ink's nearest point (a thumb that lands just below a soft key presses it); the desktop pointer stays where it is.</summary>
@@ -1267,29 +1530,177 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         return new Vector2(Mathf.Clamp(local.x, 0f, Mathf.Max(0f, m.screen.width - .5f)), Mathf.Clamp(local.y, 0f, Mathf.Max(0f, m.screen.height - .5f)));
     }
 
-    public static void TouchBegan(int id, Vector2 px) { if (live != null) live.Down(id, px); }
+    // γ: each finger on the glass as drawn (GlassPx), its own screen point kept for the slop (Drag) and the tap (Up)
+    public static void TouchBegan(int id, Vector2 px) { if (live != null) live.Down(id, live.GlassPx(px), px); }
 
-    public static void TouchMoved(int id, Vector2 px) { if (live != null) live.Drag(id, px); }
+    public static void TouchMoved(int id, Vector2 px) { if (live != null) live.Drag(id, live.GlassPx(px), px); }
 
+    // γ: the finger's own point; Up reads the tap where it came down on the glass as drawn plus its own travel (check F2, 12-05)
     public static void TouchEnded(int id, Vector2 px, bool cancelled) { if (live != null) live.Up(id, px, cancelled); }
+
+    // γ, the held sway's taps (HELD_MOTION_SPEC 3.5; 游戏视觉's asks of 12-05 01:36): while their body hands over (BodyHandsOver:
+    // off its registered pose, or mid-crossfade) a touch is mapped through the four corners of the glass as it drew it last
+    // (FrontRoomsPhoneBody.TryGetScreenCorners: bl, br, tr, tl, its camera's pixels) into the glass's own coordinates, a projective
+    // quad, and given back as the screen point it would be on the glass at its registered place (GlassAt round ScreenOrigin),
+    // so the rows, the map's pan and A78's trigger areas (TouchesGlass, TouchesPhone, OverBody) take it as today. Registered, or
+    // with no body or no corners, the point as it is: today's rects, so Reduce Motion and CAMERA MOTION 0 %, where their body
+    // stays registered, change nothing. The corners are read once a frame: the pose last drawn, which the finger saw.
+    static readonly Vector2[] heldCorners = new Vector2[4];
+    static int heldCornersFrame = -1;
+    static bool heldCornersOk;
+    static Camera[] cameraBuffer = new Camera[8];
+
+    Vector2 GlassPx(Vector2 px)
+    {
+        if (!metricsValid || !BodyHandsOver) return px;
+        if (heldCornersFrame != Time.frameCount)
+        {
+            heldCornersFrame = Time.frameCount;
+            heldCornersOk = HeldCorners(heldCorners);
+        }
+        Vector2 uv;
+        if (!heldCornersOk || !QuadToSquare(heldCorners, px, out uv)) return px;
+        var g = GlassAt(ScreenOrigin());
+        return new Vector2(g.xMin + uv.x * g.width, g.yMin + uv.y * g.height);
+    }
+
+    // Their glass's corners in Screen pixels: their camera's pixels scaled onto the screen, as their GetFrame scales ScreenRect.
+    static bool HeldCorners(Vector2[] corners)
+    {
+        var body = FrontRoomsPhoneBody.Current;
+        var cam = BodyCamera();
+        if (body == null || cam == null || !body.TryGetScreenCorners(cam, corners)) return false;
+        var r = cam.pixelRect;
+        if (r.width < 1f || r.height < 1f) return false;
+        float sx = Screen.width / r.width, sy = Screen.height / r.height;
+        for (var i = 0; i < 4; i++) corners[i] = new Vector2((corners[i].x - r.x) * sx, (corners[i].y - r.y) * sy);
+        return true;
+    }
+
+    // The camera their body poses for (FrontRoomsPhoneBody's ViewCamera rule): its CameraOverride when active, else the deepest
+    // active game camera with no target texture that draws the world (layer 0).
+    static Camera BodyCamera()
+    {
+        var over = FrontRoomsPhoneBody.CameraOverride;
+        if (over != null && over.isActiveAndEnabled) return over;
+        Camera best = null;
+        var depth = float.NegativeInfinity;
+        var n = Camera.allCamerasCount;
+        if (cameraBuffer.Length < n) cameraBuffer = new Camera[Mathf.Max(n, cameraBuffer.Length * 2)];
+        n = Camera.GetAllCameras(cameraBuffer);
+        for (var i = 0; i < n; i++)
+        {
+            var c = cameraBuffer[i];
+            if (c == null || !c.isActiveAndEnabled || c.targetTexture != null || c.cameraType != CameraType.Game) continue;
+            if ((c.cullingMask & 1) == 0) continue;
+            if (c.depth > depth) { depth = c.depth; best = c; }
+        }
+        return best;
+    }
+
+    /// <summary>γ: where <paramref name="p"/> lies in the quad <paramref name="q"/> (bl, br, tr, tl) as (u, v) on the unit square,
+    /// 0..1 on it and beyond it outside: the inverse, by its adjugate, of the projective map that takes the square onto the quad
+    /// (Heckbert's square-to-quad), so a glass seen turned or in perspective maps exactly. False for a degenerate quad or a point
+    /// on its vanishing line. Pure, for the EditMode tests.</summary>
+    internal static bool QuadToSquare(Vector2[] q, Vector2 p, out Vector2 uv)
+    {
+        uv = default(Vector2);
+        double x0 = q[0].x, y0 = q[0].y, x1 = q[1].x, y1 = q[1].y, x2 = q[2].x, y2 = q[2].y, x3 = q[3].x, y3 = q[3].y;
+        // the square onto the quad: x = (a u + b v + c) / (g u + h v + 1), y = (d u + e v + f) / (g u + h v + 1)
+        double sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
+        double dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2;
+        var den = dx1 * dy2 - dx2 * dy1;
+        if (Math.Abs(den) < 1e-9) return false;
+        double g = (sx * dy2 - dx2 * sy) / den, h = (dx1 * sy - sx * dy1) / den;
+        double a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, c = x0;
+        double d = y1 - y0 + g * y1, e = y3 - y0 + h * y3, f = y0;
+        // the quad back onto the square (the adjugate: its scale cancels in the division)
+        double px = p.x, py = p.y;
+        var w = (d * h - e * g) * px + (b * g - a * h) * py + (a * e - b * d);
+        if (Math.Abs(w) < 1e-12) return false;
+        uv = new Vector2((float)(((e - f * h) * px + (c * h - b) * py + (b * f - c * e)) / w),
+            (float)(((f * g - d) * px + (a - c * g) * py + (c * d - a * f)) / w));
+        return true;
+    }
 
     public static void TouchCancelAll() { if (live != null) live.fingers.Clear(); }
 
+    /// <summary>A78 (GESTURE_SPEC 4.2): the touch layer took finger <paramref name="id"/> for a push. It is dropped with no tap,
+    /// and what it moved goes back to where it came down: the plan's pan and follow, the list's or the reader's scroll (on the
+    /// page it scrolled), the selection's highlight. A pending finger has had no move forwarded, so usually nothing moved.</summary>
+    public static void TouchStolen(int id) { if (live != null) live.Steal(id); }
+
+    /// <summary>A78: the view's slop (Slop: a drag, not a tap, past it) in points: the glass's and its margin's push slop (8.2 pt on
+    /// an SE to 14.8 on an iPad mini, GESTURE_SPEC 4.1); 8 with no layout yet.</summary>
+    public static float TouchSlopPoints =>
+        live != null && live.metricsValid ? live.Slop / Mathf.Max(.01f, FrontRoomsHandheld.PointScale) : 8f;
+
+    /// <summary>A78 (review C3): finger <paramref name="id"/>, given here by TouchBegan, is on the map's plan, LocalOf's clamp
+    /// included, so a thumb that lands in the 8 pt margin beside the plan pans it as today. False with a dead battery (Down takes
+    /// no finger then, so every glass and margin finger is judged).</summary>
+    public static bool TouchOnPlan(int id)
+    {
+        Finger f;
+        return live != null && live.fingers.TryGetValue(id, out f) && f.target == TMap;
+    }
+
+    /// <summary>A78: what finger <paramref name="id"/> came down on (FrontRoomsPhoneScreens' targets: TList and TReader take the
+    /// +/-30 degree cone, FrontRoomsPhoneGesture.ListConeDeg); FrontRoomsPhoneScreens.TNone for a finger the view does not hold.</summary>
+    public static int TargetOf(int id)
+    {
+        Finger f;
+        return live != null && live.fingers.TryGetValue(id, out f) ? f.target : TNone;
+    }
+
+    /// <summary>A78: TargetOf is a list or the reader (the cone of FrontRoomsPhoneGesture.ListConeDeg).</summary>
+    public static bool TouchOnScroller(int id)
+    {
+        var t = TargetOf(id);
+        return t == TList || t == TReader;
+    }
+
+    void Steal(int id)
+    {
+        Finger f;
+        if (!fingers.TryGetValue(id, out f)) return;
+        fingers.Remove(id);
+        navKeys = f.navStart;
+        if (f.target == TMap)
+        {
+            centre = f.centreStart;
+            follow = f.followStart;
+        }
+        else if (f.target == TList && page == f.pageStart)
+        {
+            if (page == FrontRoomsPhonePage.Notes) scrollNotes = f.scrollStart;
+            else scrollDocs = f.scrollStart;
+        }
+        else if (f.target == TReader) readerScroll = f.scrollStart;
+    }
+
     // A finger that moves this far is a drag, not a tap: 0.55 of the 9-dot body line, 8 px at the least (decision 9).
     float Slop => Mathf.Max(8f, .55f * 9f * m.P);
+    // A78 (BUILD_BRIEF B9; HP 3.5): a touch still on the glass this long is a rest: its lift is no tap (a start value).
+    const float RestSeconds = .5f;
 
-    void Down(int id, Vector2 px)
+    void Down(int id, Vector2 px) => Down(id, px, px);
+
+    // γ: px on the glass as drawn (GlassPx), raw the finger's own screen point (the same unless their body hands over)
+    void Down(int id, Vector2 px, Vector2 raw)
     {
         if (!metricsValid || !FrontRoomsPhone.Raised || FrontRoomsPhone.Dead) return;
-        var f = new Finger { id = id, start = px, last = px, startTime = Time.unscaledTime };
+        var f = new Finger { id = id, start = px, last = px, rawStart = raw, startTime = Time.unscaledTime };
         var local = LocalOf(id, px);
         f.target = TargetAt(local, out f.index);
+        f.navStart = navKeys;
         // A finger lets the list go where it drags; the desktop pointer too once it takes the list (review 12-03: keeping
         // the wheel's selection in view stopped a pointer drag at the viewport's edge).
         if (id != PointerId || f.target == TList) navKeys = false;
         if (f.target == TList) f.scrollStart = page == FrontRoomsPhonePage.Notes ? scrollNotes : scrollDocs;
         if (f.target == TReader) f.scrollStart = readerScroll;
         f.centreStart = centre;
+        f.followStart = follow;
+        f.pageStart = page;
         fingers[id] = f;
         // A second finger on the plan: a pinch steps the zoom, and neither finger's lift is a tap (a resting thumb would
         // otherwise place the armed stamp, or take one off, at the new zoom).
@@ -1306,13 +1717,17 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         }
     }
 
-    void Drag(int id, Vector2 px)
+    void Drag(int id, Vector2 px) => Drag(id, px, px);
+
+    void Drag(int id, Vector2 px, Vector2 raw)
     {
         Finger f;
         if (!fingers.TryGetValue(id, out f)) return;
         var delta = px - f.last;
         f.last = px;
-        if (!f.moved && (px - f.start).magnitude > Slop) f.moved = true;
+        // γ: the slop on the finger's own travel, so the glass swaying under a still finger makes no drag of a tap; once it
+        // drags, the pan and the scroll follow it on the glass as drawn (px). Registered, raw is px: today's test.
+        if (!f.moved && (raw - f.rawStart).magnitude > Slop) f.moved = true;
         if (!f.moved) return;
         switch (f.target)
         {
@@ -1359,7 +1774,14 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         fingers.Remove(id);
         // A screen that died under the finger takes no tap (it would open a page behind the dead glass and hold the world).
         if (cancelled || f.moved || f.gesture || !metricsValid || !FrontRoomsPhone.Raised || FrontRoomsPhone.Dead) return;
-        var local = LocalOf(id, px);
+        // A78 (BUILD_BRIEF B9, the rest guard): a thumb resting on the glass (inside the slop for 0.5 s) lifts with no tap; a
+        // slow deliberate press past 0.5 s fails silently (HP 3.5, row 6b). The desktop pointer is never a rest.
+        if (id != PointerId && !f.moved && Time.unscaledTime - f.startTime >= RestSeconds) return;
+        // γ: a tap is where the finger came down on the glass as drawn (start, through the corners) plus its own travel under the
+        // slop, not where the glass has swayed under a still finger since (their walk's bob: up to about 28 px within a tap on a
+        // 16 Pro), which dropped taps at a target's edge (the check below) and moved a stamp (check F2, 12-05). Registered, and
+        // for the desktop pointer, start is rawStart, so this is px exactly.
+        var local = LocalOf(id, px + (f.start - f.rawStart));
         int index;
         var target = TargetAt(local, out index);
         if (target != f.target || index != f.index) return;
@@ -1531,12 +1953,22 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         TickEvents();
         TickLift();
 
-        // Hidden under the pause sheet and in a close-up; in the cradle the phone is not in hand.
-        var shown = drawLift > .001f && FrontRoomsPhone.Live && !FrontRoomsPhone.Docked;
+        // Hidden under the pause sheet and in a close-up; in the cradle the phone is not in hand. A78: never while the phone moves
+        // on the aside axis, where 游戏视觉's body shows RaisedScreen instead: one condition, so no frame shows both dot layers or
+        // neither (MS 1.7; review F5). γ: nor at LayerAlpha 0, their body's sway with their panel's own dots at full; between 0 and
+        // 1 the layer shows at that alpha over their panel at 1 - it (DrawFrame). O6: shown at Lift 1.0 under a bring-back thumb
+        // that has not committed (the rules away), it shows the glass blank there, by the content rule (DrawFrame, ContentAwake).
+        var shown = drawLift > .001f && FrontRoomsPhone.Live && !FrontRoomsPhone.Docked
+            && !(FrontRoomsPhone.LiftAside && FrontRoomsPhone.Lift < 1f) && LayerAlpha > 0f;
         if (warmStep == 2) EndWarm();
         if (canvas != null && canvas.enabled != shown) canvas.enabled = shown;
         EnsureMetrics();
         PublishRects();
+        // A78, the docked route (MS 7.2): while the phone moves on the aside axis the held strip and RaisedScreen are composed every
+        // frame with the canvas off, before 游戏视觉's body reads them at beginCameraRendering. No gate in DrawFrame, which the
+        // settings preview shares (review F11): the preview returned above and never takes the axis. γ: also while their body
+        // hands over (BodyHandsOver), the canvas off or fading.
+        if (Handing) DrawRaisedScreen();
         if (!shown)
         {
             if (warmStep == 1) WarmDots();
@@ -1561,10 +1993,9 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         field.enabled = false;
         phone.anchoredPosition = Vector2.zero;
         DrawMask();
-        Bind(ComposeHeldStrip(FrontRoomsPhone.Dead).Texture, DrawBezel, FrontRoomsPhone.ScreenDark, 1f);
+        Bind(ComposeHeldStrip(FrontRoomsPhone.Dead).Texture, DrawBezel, FrontRoomsPhone.ScreenDark, 1f, 0f);
         warmCull = dots.canvasRenderer.cullTransparentMesh;
         dots.canvasRenderer.cullTransparentMesh = false;   // else a mesh whose alpha is all 0 is culled, not drawn
-        dots.color = new Color(1f, 1f, 1f, 0f);
         dots.enabled = true;
         canvas.enabled = true;
         warmStep = 2;
@@ -1580,41 +2011,70 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         metricsValid = false;
     }
 
-    // A79: 游戏视觉's body runs the screen's off curve on LowerStarted once it has its static ScreenLight mirror (their landing;
-    // read by name and looked up once, so either line lands first), and only while it frames the screen (DrawBezel false).
-    static int screenLightLooked;   // 0 not yet, 1 present, -1 absent
-    static bool BodyDarkensScreen
-    {
-        get
-        {
-            if (screenLightLooked == 0)
-            {
-                var body = typeof(FrontRoomsPhoneView).Assembly.GetType("FrontRoomsPhoneBody");
-                var members = body != null ? body.GetMember("ScreenLight", System.Reflection.BindingFlags.Public
-                    | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static) : null;
-                screenLightLooked = members != null && members.Length > 0 ? 1 : -1;
-            }
-            return screenLightLooked > 0 && !DrawBezel;
-        }
-    }
+    // A79: 游戏视觉's body runs the screen's off curve on LowerStarted while it frames the screen (DrawBezel false). γ: its static
+    // FrontRoomsPhoneBody.ScreenLight, the mirror this waited for, is in main since 12-05 02:29 and compiled in with this view, so
+    // the by-name lookup that guarded either landing order is gone (on iOS a by-name read could lose a member nothing calls).
+    static bool BodyDarkensScreen => !DrawBezel;
 
-    /// <summary>The drawn pose for this frame, once: up over the raise's 0.35 s, down in 0.15 s (control is the player's at
-    /// once). The phone host calls it in its Update (order -480), right after the pose, so 游戏视觉's body (its Update reads
-    /// Lift) and this layer (LateUpdate) stand at the same Lift in the same frame; the body had read the frame before's
-    /// (review 12-04: 58 pt apart in the raise's fourth frame on an iPhone 16 Pro, and a blank body one frame after the drop).
-    /// LateUpdate calls it when the host has not (no run). A79: while 游戏视觉's body darkens the screen (BodyDarkensScreen) the
-    /// drop waits FrontRoomsPhone.ScreenOffSeconds of unscaled time from the press, the phone held where it stands. The hold
-    /// counts from LowerStarted's own frame (FrontRoomsPhone.LowerStartedAt), also for the catch's lower, which comes after
-    /// this call in its frame (a lower by input comes before it). A raise in the hold ends it at once: no drop, and the raise
-    /// rises from where the phone stands, as it never moved. Without that body the drop starts at the press and a raise from
-    /// the bottom, as before.</summary>
+    /// <summary>The drawn pose for this frame, once. The phone host calls it in its Update (order -480), right after the pose and
+    /// the raise input (which acts on the touch layer's commits, written at -500), so 游戏视觉's body (its Update reads Lift) and
+    /// this layer (LateUpdate) stand at the same Lift in the same frame; the body had read the frame before's (review 12-04: 58 pt
+    /// apart in the raise's fourth frame on an iPhone 16 Pro, and a blank body one frame after the drop). LateUpdate calls it
+    /// when the host has not (no run).
+    /// A78 (GESTURE_SPEC 5; BUILD_BRIEF 3.5; sim/lifecycle_sim.py is its model): the axis is chosen as a motion starts and kept
+    /// until it ends (FrontRoomsPhone.LiftAxis: Aside wherever 游戏视觉's body maps it, AsideBodyReady, the desktop too since D2,
+    /// Red 2026-12-05 08:07:22 "右边 + D2"; else Vertical). Aside on a desktop is a handheld's keys' path exactly: Tab, a pad's RB
+    /// or View, RUN, a raise from code and the cradle's raise; a mouse has no stroke (the strokes are the touch layer's).
+    /// Vertical (the fallback while AsideBodyReady is false: before their body attaches, or a build where it never sets it; a
+    /// stroke drives nothing, its commit plays this path verbatim):
+    /// up over the raise's 0.35 s, down in FrontRoomsPhone.LowerDrawSeconds (0.30 s since 12-05 08:09; control is the player's
+    /// at once), OutCubic; A79: while their body darkens the
+    /// screen (BodyDarkensScreen) the drop waits FrontRoomsPhone.ScreenOffSeconds of unscaled time from the press
+    /// (FrontRoomsPhone.LowerStartedAt, also for the catch's lower, which comes after this call in its frame), and a raise in that
+    /// hold rises from where the phone stands. Aside: Lift raw (TickAside): the thumb's drive, then 游戏视觉's completions, exactly
+    /// 0.0 or 1.0 at rest. Either axis: Docked ends any motion (Lift 0; review F14). Then Lift, LiftAxis, AsideTravelPx, LiftHeld,
+    /// LiftVelocity and ScreenAwake are published.</summary>
     internal void TickLift()
     {
         if (isPreview || liftFrame == Time.frameCount) return;
         liftFrame = Time.frameCount;
         var raised = FrontRoomsPhone.Raised;
         var now = Time.unscaledTime;
-        if (raised)
+        var before = FrontRoomsPhone.Lift;
+        var dt = liftTickAt >= 0f ? now - liftTickAt : 0f;
+        liftTickAt = now;
+        // 1. The axis, chosen again only at rest (a lower, a raise or a stroke's drive starts a motion on it). D2 (Red 12-05 08:07:22
+        // "右边 + D2"; 游戏视觉's inbox entry of 08:1x: "Enable LiftAxis Aside on the desktop when our body sets AsideBodyReady"):
+        // Aside wherever their body maps the axis, the desktop as a handheld; the vertical drop only while it does not.
+        if (settled) asideAxis = AsideBodyReady;
+        if (asideAxis) TickAside(raised, now);
+        else TickVertical(raised, now);
+        // A set-aside stroke that ended with the rules still raised springs back: 游戏视觉's body wakes the screen as it settles
+        // (AsideDragCancelled; posted only for a stroke that posted AsideDragStarted). Not when a new drive started in the same
+        // frame (the nudge ended by a push that began on it): the flag is that push's own, and it has not sprung back (check D3).
+        if (raised && FrontRoomsPhone.DriveEndedThisFrame && !FrontRoomsPhone.DriveActive) FrontRoomsPhone.PostAsideDragCancelled();
+        wasRaised = raised;
+        // 7. Published once a frame, before their body reads them in its Update.
+        FrontRoomsPhone.LiftAxis = asideAxis ? FrontRoomsPhone.Axis.Aside : FrontRoomsPhone.Axis.Vertical;
+        FrontRoomsPhone.LiftVelocity = dt > 0f ? (FrontRoomsPhone.Lift - before) / dt : 0f;
+        FrontRoomsPhone.ScreenAwake = raised;
+        PublishTravel();
+    }
+
+    // The vertical axis: today's path (A72, A79), verbatim but for the dock. Since D2 (Red 12-05 08:07:22 "右边 + D2") only the
+    // fallback, on a desktop as on a handheld, while 游戏视觉's body has not set AsideBodyReady.
+    void TickVertical(bool raised, float now)
+    {
+        // A stroke drives nothing here (GESTURE_SPEC 5.7); a drive left on ends all the same.
+        if (FrontRoomsPhone.DriveActive && !FrontRoomsPhone.DrivenThisFrame) FrontRoomsPhone.DriveLapsed();
+        motion.Completion = default(FrontRoomsPhoneGesture.Completion);
+        if (FrontRoomsPhone.Docked)
+        {
+            // 2. Docked: the hand's phone is gone at the dock, no drop left running (review F14; FrontRoomsPhone.Dock set Lift 0)
+            drawLift = lowerStartLift = 0f;
+            liftHeld = false;
+        }
+        else if (raised)
         {
             if (!wasRaised) raiseFromLift = liftHeld ? drawLift : 0f;
             drawLift = Mathf.Max(FrontRoomsPhone.RaiseProgress, raiseFromLift);
@@ -1631,20 +2091,79 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             drawLift = lowerStartLift * (1f - FrontRoomsTouchMotion.Evaluate(FrontRoomsTouchMotion.Ease.InCubic, k));
             if (k >= 1f) drawLift = 0f;
         }
-        wasRaised = raised;
         // Reduce Motion cuts the rise and the drop; the screen's off beat is not motion, so the hold stays, then the cut.
         if (FrontRoomsHandheld.ReduceMotion) drawLift = raised ? (drawLift > 0f ? 1f : 0f) : liftHeld ? drawLift : 0f;
         // Lift is the eased pose the layer stands at (CONTRACT section 2): 游戏视觉's body uses it as it is.
         FrontRoomsPhone.Lift = FrontRoomsTouchMotion.Evaluate(FrontRoomsTouchMotion.Ease.OutCubic, Mathf.Clamp01(drawLift));
+        FrontRoomsPhone.LiftHeld = false;
+        settled = !FrontRoomsPhone.DriveActive && (raised
+            ? FrontRoomsPhone.Current == FrontRoomsPhone.Pose.Up && drawLift >= 1f
+            : drawLift <= 0f && !liftHeld);
+    }
+
+    // The aside axis (GESTURE_SPEC 5.2-5.8; motion_iface.md section 3): Lift raw, under the thumb, then 游戏视觉's completions toward
+    // the rules' rest (系统设计: a stroke that has not committed keeps the state it started in; the rules switch at the commit, a
+    // key's press, RUN's press). The frame's logic and numbers are FrontRoomsPhoneGesture.Tick's, so the EditMode tests run the
+    // same code with their own clock.
+    void TickAside(bool raised, float now)
+    {
+        // A drive with no Drive this frame ends with no decision: the touch layer ends every drive itself; this keeps the invariant
+        // should one be left on.
+        if (FrontRoomsPhone.DriveActive && !FrontRoomsPhone.DrivenThisFrame) FrontRoomsPhone.DriveLapsed();
+        var input = new FrontRoomsPhoneGesture.MotionInput
+        {
+            Now = now,
+            Raised = raised,
+            Docked = FrontRoomsPhone.Docked,
+            Live = FrontRoomsPhone.Live,
+            Lift = FrontRoomsPhone.Lift,
+            LiftVelocity = FrontRoomsPhone.LiftVelocity,
+            Driven = FrontRoomsPhone.DrivenThisFrame,
+            DriveHeld = FrontRoomsPhone.DriveHeld,
+            DriveValue = FrontRoomsPhone.DriveValue,
+            DriveEnded = FrontRoomsPhone.DriveEndedThisFrame,
+            DriveEndVelocity = FrontRoomsPhone.DriveEndVelocity,
+            Reduce = FrontRoomsHandheld.ReduceMotion,
+            // A key's, a pad's or RUN's aside from rest keeps A79's hold (delta e; 系统设计 23:53, Red 23:43 "先关上再收起来"): Lift
+            // stays 1.0 for ScreenOffSeconds from the press while 游戏视觉's body darkens the screen, then the 0.30 s move. Under
+            // the thumb there is no hold.
+            KeyAsideAt = BodyDarkensScreen ? FrontRoomsPhone.LowerStartedAt + FrontRoomsPhone.ScreenOffSeconds : now,
+        };
+        // The vertical path's rules state is the one both axes keep (the axis changes only at rest).
+        motion.WasRaised = wasRaised;
+        var repairs = motion.Repairs;
+        bool held, atRest;
+        var lift = FrontRoomsPhoneGesture.Tick(ref motion, input, out held, out atRest);
+        InvariantRepairs += motion.Repairs - repairs;
+        // 6. A raise ends at exactly 1.0, nothing driving and nothing running: Raising becomes Up.
+        if (raised && atRest) FrontRoomsPhone.SettleUp();
+        FrontRoomsPhone.Lift = lift;
+        FrontRoomsPhone.LiftHeld = held;
+        // 7. drawLift follows the published Lift here, so its readers stay defined (review F5); the vertical state starts clean.
+        drawLift = lift;
+        liftHeld = false;
+        lowerStartLift = 0f;
+        settled = atRest;
+    }
+
+    // A78: AsideTravelPx from the rects as published, in ScreenRect's space: the view's right edge - BodyRect.xMin + 3 % of its
+    // width (motion_iface.md section 1); 0 while they are not valid.
+    void PublishTravel()
+    {
+        var screenRect = FrontRoomsPhone.ScreenRect;
+        var bodyRect = FrontRoomsPhone.BodyRect;
+        FrontRoomsPhone.AsideTravelPx = metricsValid && screenRect.width > 0f && bodyRect.width > 0f
+            ? Mathf.Max(0f, m.view.x - bodyRect.xMin + FrontRoomsPhoneGesture.TravelMargin * bodyRect.width)
+            : 0f;
     }
 
     // =================================================================== per frame: the glass
 
     /// <summary>A handheld's safe area as the HUD and the touch layout keep to it: iOS's, less a camera band iOS folded in
-    /// (FrontRoomsHandheld.BleedSafeAreaPixels; only the Duo's displays differ from iOS's own). The glass is centred in it, so
-    /// it stands where the touch layout leaves room for it (设置菜单 12-04 08:51: centred in iOS's own area, which folds the
-    /// camera's 84 pt band in, the glass ran under PHONE on a settled Duo outer screen, and from CONTROLS SIZE 120 the
-    /// button's centre was on the glass). Read once a frame by the HUD already, so it costs nothing here.</summary>
+    /// (FrontRoomsHandheld.BleedSafeAreaPixels; only the Duo's displays differ from iOS's own). The glass stands at its right
+    /// edge (A78), so it stands where the touch layout leaves room for it (设置菜单 12-04 08:51: laid in iOS's own area, which
+    /// folds the camera's 84 pt band in, the glass had run under the old PHONE key on a settled Duo outer screen). Read once a
+    /// frame by the HUD already, so it costs nothing here.</summary>
     static Rect HandheldSafe()
     {
         var area = FrontRoomsHandheld.BleedSafeAreaPixels;
@@ -1662,14 +2181,17 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         // The language's density too: a desktop's CJK screen keeps P 2 where it fits (N21), and a language switch leaves
         // the settings' Version as it was.
         var density = FrontRoomsPhoneCanvas.DensityFor(LanguageCode());
+        // A78 (BUILD_BRIEF B3): the display's turn too; the Duo outer's bleed safe area is the same in both, its camera is not.
+        var turn = FrontRoomsHandheld.Active ? FrontRoomsHandheld.InterfaceOrientation : 0;
         if (metricsValid && view == lastView && safe == lastSafe && lastSettings == FrontRoomsPhoneSettings.Version
-            && lastDensity == density) return;
+            && lastDensity == density && lastTurn == turn) return;
         // The glass is the same 144 x 192 dots in every state (the reader no longer takes a taller screen): only the view,
-        // the safe area, PHONE TEXT SIZE and (on a desktop) the language move it.
+        // the safe area, the turn, PHONE TEXT SIZE and (on a desktop) the language move it.
         lastView = view;
         lastSafe = safe;
         lastSettings = FrontRoomsPhoneSettings.Version;
         lastDensity = density;
+        lastTurn = turn;
         lastGlassCap = HandheldGlassCap;
         var wasType = TypeScale;
         Layout(Measure(view, safe, density == 2));
@@ -1685,10 +2207,63 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         if (isPreview || !metricsValid) return;
         FrontRoomsPhone.ScreenRect = m.screen;
         FrontRoomsPhone.BodyRect = BodyBox(m);
+        // A78: the travel follows the layout as ScreenRect does
+        PublishTravel();
+    }
+
+    /// <summary>A78 (GESTURE_SPEC 5.4, 5.5; MS 7.2): one frame of what 游戏视觉's body shows while the phone moves on the aside
+    /// axis: the held strip, with nothing lit while the rules say away (the content rule), and RaisedScreen, the raised screen's
+    /// mask while they say raised (DrawMask, rasterised on a change only; uploaded when it differs from what the texture holds) or
+    /// all 0 while they say away or the phone is dead (their panel draws the dead state). γ: also while their body hands over in
+    /// hand (BodyHandsOver); off the aside path it is then what this layer draws there, the lit strip and the mask, whatever the
+    /// rules say, unless a thumb drives Lift.</summary>
+    void DrawRaisedScreen()
+    {
+        // The content rule (GESTURE_SPEC 5.4) is the aside path's and the thumb's: half in under a thumb, or set aside, the phone
+        // carries nothing to read. γ: in hand off that path (here BodyHandsOver, as Handing is MovingAside or it) their panel
+        // stands in for this layer, so it gets what the layer draws: the content and the lit strip through the 0.10 s dark beat
+        // after a lower and the vertical drop, dimmed by their off ramp as the layer is standing (HELD_MOTION_SPEC 2: "the screen
+        // goes dark over 0.10 s"; check F1, 12-05). Not while a thumb drives Lift (LiftHeld): a bring-back held past its travel
+        // stands at exactly 1.0 with the rules away (FrontRoomsPhoneGesture.DriveLift) and stays blank here, and on the layer
+        // (O6: DrawFrame keeps the same rule, ContentAwake). Dead stays blank.
+        var awake = ContentAwake;
+        var dead = FrontRoomsPhone.Dead;
+        ComposeHeldStrip(dead, awake);
+        if (awake && !dead)
+        {
+            DrawMask();
+            EnsureRaisedTexture(dotCanvas.Density);
+            if (raisedHolds == 2 && raisedVersion == maskVersion) return;
+            if (dotCanvas.Upload(raisedTex))
+            {
+                raisedHolds = 2;
+                raisedVersion = maskVersion;
+            }
+            return;
+        }
+        EnsureRaisedTexture(FrontRoomsPhoneCanvas.DensityFor(LanguageCode()));
+        if (raisedHolds == 1) return;
+        var n = raisedTex.width * raisedTex.height;
+        if (blankMask == null || blankMask.Length != n) blankMask = new byte[n];
+        raisedTex.SetPixelData(blankMask, 0);
+        raisedTex.Apply(false, false);
+        raisedHolds = 1;
+    }
+
+    /// <summary>RaisedScreen's own R8 texture at <paramref name="density"/> (made like DockedScreen, FrontRoomsPhoneCanvas.NewMaskTexture).</summary>
+    void EnsureRaisedTexture(int density)
+    {
+        var d = density == 2 ? 2 : 1;
+        if (raisedTex != null && raisedTex.width == FrontRoomsPhoneCanvas.W * d && raisedTex.height == FrontRoomsPhoneCanvas.H * d) return;
+        Discard(raisedTex);
+        raisedTex = FrontRoomsPhoneCanvas.NewMaskTexture(d, "Phone raised screen");
+        raisedHolds = 0;
     }
 
     /// <summary>One frame of the glass: the lift; where no 3D panel is, the field, the backlight's dim and the dead glass;
-    /// the strip; the dot mask, drawn again only when what it shows changed (decision 4); the material that shades both.</summary>
+    /// the strip; the dot mask, drawn again only when what it shows changed (decision 4); the material that shades both.
+    /// O6: in a run, the content rule as RaisedScreen keeps it (ContentAwake): while it says nothing to read, the glass blank (an
+    /// all-0 mask) and the strip unlit; the preview always draws its content.</summary>
     void DrawFrame()
     {
         phone.anchoredPosition = new Vector2(0f, Mathf.Round(LiftOffset()));
@@ -1714,6 +2289,13 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
                 : Color32.Lerp(lookB ? DimToB : DimToA, lookB ? FieldB : FieldA, light);
         }
 
+        // O6 (land_held's check, Fixes O6): the content rule here too. The layer shows at Lift 1.0 (LateUpdate hides it only below
+        // 1 on the aside axis), where a bring-back thumb past its travel holds the phone with the rules away until its release
+        // commits; standing, it had drawn the content there whatever the rules said (read at full speed, no drain). Now blank, as
+        // RaisedScreen is (DrawRaisedScreen), and the strip unlit; registered and raised, and the vertical axis (LiftHeld is never
+        // set there: the desktop), as before.
+        var awake = isPreview || ContentAwake;
+
         // The strip over rows 0-11 (decision 5); Compose returns at once when nothing it shows changed.
         FrontRoomsPhoneStrip strip;
         if (isPreview)
@@ -1723,27 +2305,34 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             // the sample's battery: three quarters (6 bars, O4.4), today's date
             strip.Compose(LanguageCode(), true, FrontRoomsPhone.SegmentsOf(.75f), Today8());
         }
-        else strip = ComposeHeldStrip(dead);
+        else strip = ComposeHeldStrip(dead, awake);
 
         // A dead phone drives nothing: the dots go (the shader's dead draws nothing either).
         if (dots.enabled == dead) dots.enabled = !dead;
         if (dead) return;
-        DrawMask();
-        Bind(strip.Texture, ownPanel, dark, light);
+        // O6: blank, the mask is left as it was (DrawMask draws again on the first frame with content, on a change only)
+        if (awake) DrawMask();
+        // γ: under their body the layer fades by their RegisteredWeight (LayerAlpha); the preview, and the placeholder, at 1
+        Bind(strip.Texture, ownPanel, dark, light, isPreview ? 1f : LayerAlpha, !awake);
     }
 
     /// <summary>The RawImage's material and texture (decision 3): PhoneDots and the mask, on its own look where no panel is
     /// under it and on 游戏视觉's global under their body; without the shader the look-A copy through the plain UI material,
     /// its ink opaque over the field (DrawFrame) or their panel, which shows between the ink with its own dim. The setters
-    /// return at once when nothing changed.</summary>
-    void Bind(Texture stripTex, bool ownPanel, bool dark, float light)
+    /// return at once when nothing changed. γ: <paramref name="alpha"/>, the layer's share of the hand-over with their panel
+    /// (LayerAlpha), is the vertex alpha, by which PhoneDots multiplies its premultiplied output (WarmDots' rule) and the plain
+    /// UI material its colour. O6: <paramref name="blank"/>, the content rule's nothing to read: PhoneDots gets an all-0 mask
+    /// at the mask's density in place of the mask (BlankLayerMask), so the glass shows as RaisedScreen's blank does; the look-A
+    /// copy, which is its ink alone, is not drawn.</summary>
+    void Bind(Texture stripTex, bool ownPanel, bool dark, float light, float alpha, bool blank = false)
     {
+        var tint = new Color(1f, 1f, 1f, alpha);
         var mat = ownPanel ? ownMaterial : dotsMaterial;
         if (mat == null)
         {
             dots.material = null;
             dots.texture = copyTex;
-            dots.color = Color.white;
+            dots.color = blank ? new Color(1f, 1f, 1f, 0f) : tint;
             return;
         }
         if (ownPanel && (!ownLookSet || ownLookDark != dark || ownLookLight != light))
@@ -1759,16 +2348,34 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             if (dotsMaterial != null) dotsMaterial.SetTexture(StripId, stripTex);
             if (ownMaterial != null) ownMaterial.SetTexture(StripId, stripTex);
         }
-        if (maskBound != maskTex)
+        var mask = blank ? BlankLayerMask() : maskTex;
+        if (maskBound != mask)
         {
             // The RawImage hands the mask to the shader as _MainTex; the materials hold it too, so its texel size (which
             // tells the shader the density: 144 or 288 across) is there however the canvas binds the texture.
-            maskBound = maskTex;
-            if (dotsMaterial != null) dotsMaterial.mainTexture = maskTex;
-            if (ownMaterial != null) ownMaterial.mainTexture = maskTex;
+            maskBound = mask;
+            if (dotsMaterial != null) dotsMaterial.mainTexture = mask;
+            if (ownMaterial != null) ownMaterial.mainTexture = mask;
         }
         dots.material = mat;
-        dots.texture = maskTex;
+        dots.texture = mask;
+        dots.color = tint;
+    }
+
+    /// <summary>O6: the layer's blank glass, an R8 mask of 0s at the language's density (the mask's own, EnsureMaskTexture), made
+    /// like RaisedScreen's texture (FrontRoomsPhoneCanvas.NewMaskTexture) and filled once, as DrawRaisedScreen blanks it; made
+    /// again only when the density changes.</summary>
+    Texture2D BlankLayerMask()
+    {
+        var d = FrontRoomsPhoneCanvas.DensityFor(LanguageCode()) == 2 ? 2 : 1;
+        if (blankTex != null && blankTex.width == FrontRoomsPhoneCanvas.W * d && blankTex.height == FrontRoomsPhoneCanvas.H * d) return blankTex;
+        Discard(blankTex);
+        blankTex = FrontRoomsPhoneCanvas.NewMaskTexture(d, "Phone blank glass");
+        var n = blankTex.width * blankTex.height;
+        if (blankMask == null || blankMask.Length != n) blankMask = new byte[n];
+        blankTex.SetPixelData(blankMask, 0);
+        blankTex.Apply(false, false);
+        return blankTex;
     }
 
     // ------------------------------------------------------------------ the dot mask, on change (decision 4)
@@ -1925,6 +2532,8 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         else scrollDocs = screens.ScrollDrawn;
         if (maskTex != null) dotCanvas.Upload(maskTex);
         else CopyLookA();
+        // A78: RaisedScreen uploads this mask again when it shows it (DrawRaisedScreen)
+        maskVersion++;
     }
 
     /// <summary>The mask texture at the language's density (R8, 144 x 192, or 288 x 384 half-dots on a CJK screen), or
@@ -2145,7 +2754,35 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         root.localScale = new Vector3(s, s, 1f);
         root.sizeDelta = view;
         root.localPosition = new Vector3(previewRect.center.x - view.x * s * .5f, previewRect.yMin, 0f);
+        // P-A: over play's raised handset the plastic goes (Layout reads overBody), and comes back when the handset is not there
+        var over = OverRaisedBody(canvasRoot);
+        if (over != overBody)
+        {
+            overBody = over;
+            metricsValid = false;
+            EnsureMetrics();
+        }
         DrawFrame();
+    }
+
+    static readonly Vector3[] previewCorners = new Vector3[4];
+
+    /// <summary>P-A (游戏视觉 2026-12-04 21:15 §4: "One phone: with the preview full screen (fit 1), our body raised (!DrawBezel, Lift
+    /// >= .999, not docked), the preview lays no placeholder plastic and its glass sits on our panel"; one phone at a time, Red 12-05 07:54
+    /// "开着设置", 20_design D32's lead): this preview stands exactly where the game draws the phone, its root on the whole screen of
+    /// a screen-space overlay canvas, so its glass is ScreenRect to the pixel (both are Measure's, of the same view, settings and
+    /// language), while 游戏视觉's body holds the phone raised there: it frames the screen (BodyFrames), the run has the phone, Lift
+    /// stands at its raised rest, not docked; dead too (their dead panel lies under the preview's lit glass, which covers it). The
+    /// desktop's peek (设置菜单's FrontRoomsDesktopSettingsView: peekPhoneNode, stretched) and the touch sheet's peek
+    /// (FrontRoomsTouchControlsView: peekPhone, stretched) both pass the whole screen; a picture column never qualifies (its fit is
+    /// well under 1), nor a canvas of another kind (its corners are not screen pixels): the plastic stays there, as before.</summary>
+    bool OverRaisedBody(Canvas canvasRoot)
+    {
+        if (!BodyFrames || !FrontRoomsPhone.Active || FrontRoomsPhone.Lift < .999f || FrontRoomsPhone.Docked) return false;
+        if (canvasRoot == null || canvasRoot.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay) return false;
+        root.GetWorldCorners(previewCorners);
+        return Mathf.Abs(previewCorners[0].x) < 1f && Mathf.Abs(previewCorners[0].y) < 1f
+            && Mathf.Abs(previewCorners[2].x - Screen.width) < 1f && Mathf.Abs(previewCorners[2].y - Screen.height) < 1f;
     }
 
     /// <summary>The preview's field in a look with the glass's own vignette, as 游戏视觉's panel draws it under the held dots
@@ -2268,10 +2905,16 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
 
     /// <summary>The held strip as the glass in hand shows it now (no battery while dead, no bars while RECHARGE shows; the
     /// held date). DrawFrame and Begin's warm both compose through it, so the warm's arguments are the first frame's.</summary>
-    FrontRoomsPhoneStrip ComposeHeldStrip(bool dead)
+    FrontRoomsPhoneStrip ComposeHeldStrip(bool dead) => ComposeHeldStrip(dead, true);
+
+    /// <summary>A78: the held strip, with nothing lit when <paramref name="lit"/> is false (FrontRoomsPhoneStrip's off state: no
+    /// battery, no bars, no date, no legend, its ghosts only): the content rule while the rules say away and the phone moves in
+    /// hand on the aside axis or a thumb drives it (GESTURE_SPEC 5.4: the battery and the date on a blank screen were the last
+    /// things to read).</summary>
+    FrontRoomsPhoneStrip ComposeHeldStrip(bool dead, bool lit)
     {
         var strip = HeldStrip();
-        strip.Compose(LanguageCode(), !dead, FrontRoomsPhone.RechargeShown ? 0 : FrontRoomsPhone.Segments, Date8());
+        strip.Compose(LanguageCode(), !dead, FrontRoomsPhone.RechargeShown ? 0 : FrontRoomsPhone.Segments, Date8(), lit);
         return strip;
     }
 
@@ -2297,7 +2940,12 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     }
 
     /// <summary>The annunciator strip, RG (R lit, G ghost), 1728 x 144 (12 px a dot), for 游戏视觉's cradle: kept current while
-    /// the phone is docked (the stored segments, 8 when full; today's date; the printed NO SVC). Null until first composed.</summary>
+    /// the phone is docked (the stored segments, 8 when full; today's date; the printed NO SVC). Null until first composed.
+    /// A78: also their held panel's while the phone moves on the aside axis (with RaisedScreen), composed every such frame, with
+    /// nothing lit while the rules say away (GESTURE_SPEC 5.5); γ: and while their body hands over in hand (RaisedScreen's
+    /// BodyHandsOver), lit there as the layer's own strip is unless a thumb drives Lift (check F1, 12-05). The cradle composes
+    /// its own; the two never show at once.</summary>
+    [UnityEngine.Scripting.Preserve]
     public static Texture StripTexture => heldStrip != null ? heldStrip.Texture : null;
 
     /// <summary>The docked phone's screen for the handset in the cradle (游戏视觉's panel shades it with the strip): the
@@ -2306,6 +2954,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     /// part-lit one, rising from its bottom in four steps of 0.4 s while charging, or a steady outline with REDUCE SCREEN
     /// EFFECTS or REDUCE FLASHING (MotionOff; N10); all eight solid only when full. One texture for the session, uploaded
     /// only when it changes; FrontRoomsPhoneHost updates it while the phone is docked.</summary>
+    [UnityEngine.Scripting.Preserve]
     public static Texture2D DockedScreen
     {
         get

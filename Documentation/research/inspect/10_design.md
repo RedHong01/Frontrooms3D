@@ -1009,7 +1009,7 @@ if (backLatch) { if (input.Move.y < -.1f) local.y = Mathf.Max(local.y, 0f); else
 
 #### 7.7.7 Asks and open questions
 
-- Red: which cue (A, B or C)? Recommended B.
+- Red: which cue (A, B or C)? Recommended B. **DECIDED 2026-12-05 08:1x (游戏视觉's chat, account B, plain user turn, the button answer to "接待室疏散图的阅读提示用推荐的 B 方案吗？": "选 B（推荐）") and LANDED 08:11:32 (`gate_read_cue_b`): `FrontRoomsInspectReadCue.Shown = Option.KeyLine`; FrontRoomsInspect.cs 2806864d -> 734d07fa (the 11-22 hooks, 3-way merged onto main with no conflict), FrontRoomsInspectReadCue.cs 515c62e8 new (its 11-22 GUID, unused in main); gate mac + iOS 0. The sheet textures are the 10-29 ones the rect was measured on.**
 - 平面视觉 (held by Red): B's weight (0.5 mm or the band's 0.35 mm); the generator to export item 4's rect when the sheet is redrawn (the archways will become doors).
 - 教程设计: does emphasising the sheet's own line 4 break "Direction never comes from text" (§0)? If it does, B's mechanism can double the title rule instead (a bookkeeping "closed" rule, no pointing).
 - 叙事: is a rule appearing on the sheet on tone, or too uncanny? For A: the word.

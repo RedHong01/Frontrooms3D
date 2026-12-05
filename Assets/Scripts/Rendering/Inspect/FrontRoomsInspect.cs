@@ -153,7 +153,8 @@ public static class FrontRoomsInspect
     public static float Age => age;
     public static FrontRoomsInspectable Current => current;
     public static string HintText => active && !closing && !HintWaits ? hintText : "";
-    public static float HintAlpha => active && !closing && !HintWaits ? hintAlpha : 0f;
+    // RG4: while the read cue's HUD part draws the exit line on the gated placard (options A and C), the game's own hint hides.
+    public static float HintAlpha => active && !closing && !HintWaits && !FrontRoomsInspectReadCue.HudOwnsHint ? hintAlpha : 0f;
     /// <summary>
     /// The full view is the content alone (Red 2026-10-30: "然后如果再点一次，用户可以直接看到full bleed的只有显示内容的版本，而不是带有四周环境";
     /// on BACK there: "Keep it hidden"), so the hint line waits while the full view or its bands show: both read-outs are off on
@@ -760,6 +761,7 @@ public static class FrontRoomsInspect
         QueueHints();
         EnsureRunner();
         FrontRoomsInspectLook.Begin(runner != null ? runner.transform : null, kind);
+        FrontRoomsInspectReadCue.OnOpened();   // RG4: a new visit (a visit after the read opens settled)
         Opened?.Invoke(current);
         return shot;
     }
@@ -812,6 +814,7 @@ public static class FrontRoomsInspect
     {
         if (!active || closing) return;
         age += dt;
+        FrontRoomsInspectReadCue.OnTick(dt);   // RG4: the cue's clock runs with the close-up's (never under the pause card)
         TickReframe(dt);
         if (zoomStep.offered)
         {
@@ -1146,6 +1149,7 @@ public static class FrontRoomsInspect
         map = null;
         hunter = null;
         for (var i = 0; i < hintCounts.Length; i++) hintCounts[i] = 0;
+        FrontRoomsInspectReadCue.Reset();
         FrontRooms3DGame.MapRunStarted -= OnMapRunStarted;
         FrontRooms3DGame.MapRunStarted += OnMapRunStarted;
         FrontRooms3DGame.MapRunEnded -= OnMapRunEnded;
@@ -1156,14 +1160,30 @@ public static class FrontRoomsInspect
     {
         map = world;
         hunter = relay;
+        FrontRoomsInspectReadCue.Reset();   // RG4: a new run asks the read again (or not: the map's progress says)
         EnsureRunner();
-        FrontRoomsInspectLook.Prewarm(runner != null ? runner.transform : null);   // desktop: one zero-CoC Bokeh frame (§3.7)
+        // desktop: one zero-CoC Bokeh frame (design section 3.7), unless the title's warm pass already drew it for this key
+        // (title-time loading L1): a retry, -titleLoadingOff or a pipeline key changed since the pass still get it here.
+        if (!FrontRoomsInspectLook.PrewarmedFor(FrontRoomsQuality.PipelineKey))
+            FrontRoomsInspectLook.Prewarm(runner != null ? runner.transform : null);
+    }
+
+    /// <summary>
+    /// Title-time loading L1 (FrontRoomsWarmPass): the DOF prewarm frame (desktop only; nothing on handhelds and WebGL),
+    /// drawn by the warm pass under the title's curtain instead of in the frame of Space. The runner's next LateUpdate after
+    /// this frame ends it, as at MapRunStarted.
+    /// </summary>
+    public static void PrewarmLook()
+    {
+        EnsureRunner();
+        FrontRoomsInspectLook.Prewarm(runner != null ? runner.transform : null);
     }
 
     static void OnMapRunEnded()
     {
         map = null;
         hunter = null;
+        FrontRoomsInspectReadCue.Reset();
     }
 
     // ---------------------------------------------------------------- hints (§5.1)
@@ -1258,6 +1278,7 @@ public static class FrontRoomsInspect
             }
         }
         FrontRoomsInspectLook.Tick(dt, weight, lightW, active ? ObjectDistance : 1f);
+        FrontRoomsInspectReadCue.OnLateTick(dt);   // RG4: the read cue (it reads the map's ReceptionReadProgress01 / ReceptionReadCounting)
     }
 
     // Door vision (30_design 4.3, 4.5): the near plane drops to 0.02 m while the camera is within 0.25 m of the glass (no

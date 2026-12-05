@@ -1418,9 +1418,11 @@ public sealed partial class FrontRoomsMapWorld
                         kind = WrEdgeDoor;
                         lo = (WrCellSize - ModuleUnits.DoorWidth) * .5f;
                         hi = lo + ModuleUnits.DoorWidth;
-                        head = ModuleUnits.DoorHeight;
                         half = WrH + ModuleUnits.TrimProud;
                         var d = map.DoorBetween(a, b);
+                        // RG7 A8 (Red 2026-12-05 01:15:35; the map and lighting lines OK 01:5x): each door's own top (the reception's 2.438 m
+                        // openings), 2.1 m where no door object stands
+                        head = d != null ? map.DoorOpeningTopOf(d) : ModuleUnits.DoorHeight;
                         door = d != null ? DoorRecFor(d) : null;
                         break;
                     case EdgeKind.Window:

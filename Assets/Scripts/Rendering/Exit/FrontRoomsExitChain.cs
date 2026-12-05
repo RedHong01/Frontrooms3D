@@ -51,6 +51,19 @@ public sealed class FrontRoomsExitChain : MonoBehaviour
 
     static void OnMapRunStarted(FrontRoomsMapWorld map, FrontRoomsMapHunter relay) => Attach(map);
 
+    // Title-time loading L1 (tech_art plan 40_title_loading.md section 4): the prebuilt slot's EXIT is dressed as it builds
+    // (or caught up), so the warm pass draws the chain and padlock; the dresser is a component of the slot and goes with it.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
+    static void HookPrebuilt()
+    {
+#if !((UNITY_WEBGL && !UNITY_EDITOR) || FRONTROOMS_WEBGL_PREVIEW)
+        FrontRooms3DGame.MapPrebuilt -= OnMapPrebuilt;
+        FrontRooms3DGame.MapPrebuilt += OnMapPrebuilt;
+#endif
+    }
+
+    static void OnMapPrebuilt(FrontRoomsMapWorld slot) => Attach(slot);
+
     /// <summary>The map's A13 dresser, added on the first call and bound to the map's EXIT events. Tools call it before Begin.</summary>
     public static FrontRoomsExitChain Attach(FrontRoomsMapWorld map)
     {

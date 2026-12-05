@@ -5,9 +5,9 @@ using UnityEngine;
 /// <summary>
 /// Runs the player phone in a map run (交互设计, 2026-12-03; CONTRACT.md section 1): made at FrontRooms3DGame.MapRunStarted,
 /// gone at MapRunEnded. Each frame, before the game reads its input (the world lock is FrontRoomsInput's, while
-/// FrontRoomsPhone.LocksWorld): the raise input (TOGGLE or HOLD, A72) and RUN's set-aside (A79), whether the run is live for
-/// the phone, the raise, the battery and the cradle (A68, A69), the walk-away grab, and the rooms walked. The view reads the
-/// same frame.
+/// FrontRoomsPhone.LocksWorld): the raise input (TOGGLE or HOLD, A72; on touch the two strokes' direction-checked commits, A78)
+/// and RUN's set-aside (A79), whether the run is live for the phone, the raise, the battery and the cradle (A68, A69), the
+/// walk-away grab, and the rooms walked. The view reads the same frame.
 /// The Relay's catch is heard only to put the phone down; nothing else of the Relay is read (rule 11).
 /// </summary>
 [DefaultExecutionOrder(-480)]
@@ -20,8 +20,9 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
     FrontRoomsMapHunter hunter;
     FrontRoomsPhoneView view;
     bool paused, inspecting, caught;
-    bool phoneHeldWas;   // N30: the PHONE input was held on the last live frame (RaiseInput)
+    bool physHeldWas;    // N30: the physical PHONE key or button was held on the last live frame (RaiseInput; A78, review F7)
     bool runHeldWas;     // A79: RUN was held, and not refused as winded, on the host's last frame (live or not)
+    bool sprintHeldWas;  // 2026-12-05c: RUN itself was held on the host's last frame, winded or not (live or not)
     int floor = 1;
     bool hasLastCell;
     GridCoord lastCell;
@@ -114,7 +115,7 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
         map = world;
         hunter = relay;
         floor = 1;
-        paused = inspecting = caught = phoneHeldWas = runHeldWas = false;
+        paused = inspecting = caught = physHeldWas = runHeldWas = sprintHeldWas = false;
         FrontRoomsPhone.BeginRun();
         FrontRoomsPhone.Records.CurrentFloor = floor;
         // Only to put the phone down at the end (rule 11).
@@ -168,12 +169,21 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
         FrontRoomsPhone.Live = live;
         var raw = FrontRoomsInput.RawFrame();
         // A79: RUN is pressed this frame only after a frame without it, live or not, so a run held through a pause, a close-up
-        // or the raise waits for its next press. Winded the run is refused, so RUN presses nothing until breath is back (then a
-        // RUN still held is a press, as a touch thumb still past the run line runs again then).
+        // or the raise waits for its next press. Winded the run is refused, so a RUN held through the winded beat counts as its
+        // press when breath is back (as a touch thumb still past the run line runs again then).
         var run = raw.SprintHeld && !FrontRooms3DGame.PlayerWinded;
         var runPressed = run && !runHeldWas;
         runHeldWas = run;
-        if (live) RaiseInput(raw, runPressed);
+        // 系统设计's ruling 2026-12-05c (A79): winded, RUN's press still puts the raised phone away, and no run starts: "RUN puts
+        // the phone away" has no exception, and a winded player who sees the Relay is not left at the raised slow walk. The press
+        // is RUN's own (a frame with it after one without), so a RUN held into the raise while winded still waits; the run stays
+        // refused by the game's sprint rule (FrontRooms3DGame.UpdateMapPlay: sprinting needs !winded), so the player walks at the
+        // normal walk until breath allows a run. On touch a winded run-line crossing or RUN tap with the phone up is that press
+        // for its frame alone (FrontRoomsTouchControls).
+        var sprintHeld = raw.SprintHeld;
+        var windedPressed = sprintHeld && !sprintHeldWas && FrontRooms3DGame.PlayerWinded && FrontRoomsPhone.Raised;
+        sprintHeldWas = sprintHeld;
+        if (live) RaiseInput(raw, runPressed || windedPressed);
         FrontRoomsPhone.TickPose();
         // The drawn lift for this frame, before 游戏视觉's body reads it in its own Update (review 12-04: it read the last frame's).
         if (view != null) view.TickLift();
@@ -187,17 +197,21 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
 
     void RaiseInput(FrontRoomsInput.FrameSnapshot raw, bool runPressed)
     {
-        // N30: the touch PHONE button arrives here as PhoneDown and PhoneHeld; a finger is no key (08:52 "Never in touch mode").
-        var touch = FrontRoomsHandheld.Active && FrontRoomsTouchControls.CurrentMode == FrontRoomsTouchControls.InputMode.Touch;
-        // N30: HOLD's put-away counts only a release the host saw while live, or a press and release inside this frame: not
-        // the drop after a pause (OnPaused clears RaisedByCall) or after TOGGLE was switched to HOLD there.
-        var keyActed = phoneHeldWas || raw.PhoneDown;
-        phoneHeldWas = raw.PhoneHeld;
+        // N30 from the physical frame only (A78, review F7; GESTURE_SPEC 7; 08:52 "Never in touch mode"): the input mode is no
+        // proof (a finger on the phone or in the band keeps a pad's mode) and the frame's hold is merged (the touch thumb OR-ed
+        // with the key's), so only the devices' own frame (FrontRoomsInput.PhysicalFrame, read once a frame) marks the PHONE
+        // hint: TOGGLE's press of a key or a button, or HOLD's release of one held on the host's last live frame (or pressed and
+        // released inside this one); never a touch commit, also with a pad in hand. Not the drop after a pause (OnPaused clears
+        // RaisedByCall) or after TOGGLE was switched to HOLD there.
+        var phys = FrontRoomsInput.PhysicalFrame();
+        var keyActed = physHeldWas || phys.PhoneDown;
+        physHeldWas = phys.PhoneHeld;
         // A79 (Red 2026-12-04 23:55, "方案3，不自动拿回"): RUN while raised is the set-aside. The phone goes down as the raise
         // input puts it down, here, before the game reads this frame, so the rules switch at the press and the run reaches the
         // world in this frame (nothing locks it); nothing brings the phone back. Every RUN arrives as the frame's SprintHeld:
         // the run key, a pad's run, the touch run line and RUN button. The reader shuts with it (Lower). In HOLD the phone stays
         // down while the input stays held; the release does nothing, the next press raises it. Not a use of the PHONE hint.
+        // Winded the same, with no run (系统设计 2026-12-05c; Update's windedPressed).
         if (runPressed && FrontRoomsPhone.Raised)
         {
             FrontRoomsPhone.Lower();
@@ -207,23 +221,53 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
         {
             // HOLD: up while held; release lowers at once (also mid-raise), but never closes an open reader: BACK does, then
             // the phone follows the input. A press while docked grabs it and raises it. A raise from code (RaiseOnMap) stays
-            // up until the input's next press, which hands the phone back to the hold.
-            if (raw.PhoneDown) FrontRoomsPhone.RaisedByCall = false;
-            if (raw.PhoneDown && raw.PhoneHeld && !FrontRoomsPhone.Raised) FrontRoomsPhone.Raise();
+            // up until the input's next press, which hands the phone back to the hold. On touch (A78, GESTURE_SPEC 7) the hold is
+            // the thumb that brought the phone in: its drag's crossing of the commit point is the raise (PhoneRaiseDown; docked,
+            // the timed raise's PhoneDown), its lift the release; a set-aside stroke (PhoneLowerDown) lowers at once, closing an
+            // open reader (rule i) and ending a raise from code.
+            var raise = raw.PhoneDown || raw.PhoneRaiseDown;
+            if (raise) FrontRoomsPhone.RaisedByCall = false;
+            if (raw.PhoneLowerDown && FrontRoomsPhone.Raised)
+            {
+                FrontRoomsPhone.RaisedByCall = false;
+                FrontRoomsPhone.Lower();
+            }
+            else if (raise && raw.PhoneHeld && !FrontRoomsPhone.Raised) RaiseByInput();
             else if (!raw.PhoneHeld && FrontRoomsPhone.Raised && !FrontRoomsPhone.ReaderOpen && !FrontRoomsPhone.RaisedByCall)
             {
                 FrontRoomsPhone.Lower();
-                // N30: the input put it away: its release (keyActed), never a finger's (touch)
-                if (keyActed && !touch) FrontRoomsPhoneHints.Used(FrontRoomsPhoneHints.Hint.Phone, FrontRoomsInput.PadInUse);
+                // N30: the key or the button put it away (its release), never a finger
+                if (keyActed) FrontRoomsPhoneHints.Used(FrontRoomsPhoneHints.Hint.Phone, FrontRoomsInput.PadInUse);
             }
             return;
         }
-        if (!raw.PhoneDown) return;
-        if (FrontRoomsPhone.Raised)
+        // TOGGLE: a key's or a button's press toggles, and so do PH3's chip, the close-up band and the docked bring-back (the
+        // frame's PhoneDown). A touch commit is direction-checked (A78, GESTURE_SPEC 7; review F6): a set-aside lowers only while
+        // raised, a bring-back raises only while down, so it never toggles the wrong way. A key pressed in a touch commit's frame
+        // wins (the touch layer drops that frame's intents: GESTURE_SPEC 4.5).
+        if (raw.PhoneDown)
         {
-            FrontRoomsPhone.Lower();
-            if (!touch) FrontRoomsPhoneHints.Used(FrontRoomsPhoneHints.Hint.Phone, FrontRoomsInput.PadInUse);   // N30: the input put it away
+            if (FrontRoomsPhone.Raised)
+            {
+                FrontRoomsPhone.Lower();
+                // N30: the input put it away: a key or a button, never a finger
+                if (phys.PhoneDown) FrontRoomsPhoneHints.Used(FrontRoomsPhoneHints.Hint.Phone, FrontRoomsInput.PadInUse);
+            }
+            else FrontRoomsPhone.Raise();
+            return;
         }
+        if (raw.PhoneLowerDown)
+        {
+            if (FrontRoomsPhone.Raised) FrontRoomsPhone.Lower();
+        }
+        else if (raw.PhoneRaiseDown && !FrontRoomsPhone.Raised) RaiseByInput();
+    }
+
+    // A78: a raise by the input: from where a touch commit left the phone (RaiseFrom: on the aside axis 游戏视觉's IN continues from
+    // the release's Lift and speed, GESTURE_SPEC 5.3), else a key's (Raise: their key curve from rest, or the interruption rule).
+    static void RaiseByInput()
+    {
+        if (FrontRoomsPhone.DriveCommittedThisFrame) FrontRoomsPhone.RaiseFrom(FrontRoomsPhone.Lift);
         else FrontRoomsPhone.Raise();
     }
 

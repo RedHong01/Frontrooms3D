@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 
@@ -32,6 +33,9 @@ using UnityEngine;
 ///   DoorLiningThickness :33; static stationFaceStream :1482 (set by Initialize :385, cleared by OnDestroy, TitleRooms :1294).
 ///   Public: RoomWidth, RoomHeight, RoomLength, MaxRooms, RoomCount, TitleFamily; FrontRoomsTitleVignettes.DockWell, DockDoorZ,
 ///   DockDoorHalf, PoolDeepFloor; FrontRoomsMapWorld.RoomToneFloor, RoomToneTint0, RoomToneTint1.
+///
+/// The air (FrontRoomsAir, Lighting; Red 2026-12-05 08:13: the air in the title's rooms too) reads the kept rooms' Lights through
+/// LightGateLampsForAir: roomLights of the last computation's rooms, read only, as everything above.
 ///
 /// No Unity message is added here (this class has its own, TitleRooms' OnDestroy; a second one would not compile). Nothing
 /// allocates per frame (LightGateDescribe does, for tools). Nothing makes sound. ASCII only, no tuples, no reflection.
@@ -245,6 +249,28 @@ public sealed partial class FrontRoomsRoomStream
             steady += bases[j] * diffuseScale;
             if (l.isActiveAndEnabled) live += Mathf.Max(0f, l.intensity);
         }
+    }
+
+    /// <summary>The air's lamps (FrontRoomsAir): every live Light of the kept rooms of the last computation (the rooms the gate
+    /// was written for, oldest first), added to <paramref name="into"/>. Read only; allocates nothing. Returns how many it added
+    /// (0 before the first computation or with no room standing).</summary>
+    internal int LightGateLampsForAir(HashSet<Light> into)
+    {
+        var added = 0;
+        if (!lgComputed || into == null) return 0;
+        for (var i = 0; i < lgRoomCount; i++)
+        {
+            var room = lgRooms[i];
+            var lights = room != null ? room.roomLights : null;
+            if (lights == null) continue;
+            for (var j = 0; j < lights.Length; j++)
+            {
+                var l = lights[j];
+                if ((object)l == null || !l) continue;
+                if (into.Add(l)) added++;
+            }
+        }
+        return added;
     }
 
     // A door counts open whenever it is off its latch (T1 5.1: its whole opening passes from the first degree).

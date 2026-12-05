@@ -29,11 +29,17 @@ public readonly struct FrontRoomsTouchLayout
     /// <summary>The settings sheet's foot kept for the prompt bar while a pad or a keyboard is in use (D3): its band over the home
     /// indicator; 0 with touch alone, where the list runs full bleed to the bottom edge.</summary>
     public readonly float SettingsFooter;
+    /// <summary>The raised phone's glass in points (FrontRoomsPhone.ScreenRect over the point scale, at Lift 1) while the rules
+    /// say raised; Rect.zero otherwise. Pause and USE's BACK give way to it with an 8 pt margin (A78: BUILD_BRIEF B7, B8;
+    /// GESTURE_SPEC section 8, the proposal's HP section 3.4). The touch layer passes it each frame.</summary>
+    public readonly Rect RaisedGlass;
     public Rect SafeRect => Rect.MinMaxRect(SafeLeft, SafeBottom, Frame.x - SafeRight, Frame.y - SafeTop);
 
     /// <summary><paramref name="leftHanded"/> is ignored: LEFT-HANDED is gone (Red, 2026-12-04 20:45: the stick is always on the
-    /// left, the raised phone always at the right). It stays for the layout tests that still pass it.</summary>
-    public FrontRoomsTouchLayout(Vector2 framePoints, Rect safePoints, float scale, bool leftHanded, bool tablet, float edgeGuard, bool settingsFooter = false)
+    /// left, the raised phone always at the right). It stays for the layout tests that still pass it. <paramref name="raisedGlass"/>
+    /// is <see cref="RaisedGlass"/> (A78); the default, none, keeps every place as it was.</summary>
+    public FrontRoomsTouchLayout(Vector2 framePoints, Rect safePoints, float scale, bool leftHanded, bool tablet, float edgeGuard, bool settingsFooter = false,
+        Rect raisedGlass = default(Rect))
     {
         Frame = framePoints;
         SafeLeft = Mathf.Max(0f, safePoints.xMin);
@@ -44,6 +50,7 @@ public readonly struct FrontRoomsTouchLayout
         Tablet = tablet;
         EdgeGuard = edgeGuard;
         SettingsFooter = settingsFooter ? SafeBottom + SettingsFooterBand : 0f;
+        RaisedGlass = raisedGlass.width > 0f && raisedGlass.height > 0f ? raisedGlass : Rect.zero;
     }
 
     // ------------------------------------------------------------- the stick
@@ -100,22 +107,27 @@ public readonly struct FrontRoomsTouchLayout
 
     public Vector2 UseCenter => FrontRoomsHandheld.ClearCircle(UseCenterBase, Mathf.Max(UseHitRadius, HoldRingRadius));
 
-    // ------------------------------------------------------------------ PHONE (交互设计 phone 20_design D1, 2026-12-03)
-    /// <summary>The phone's raise button before it gives way: up and inward of USE, 62 pt across and 78 pt up (about (681, 218)
-    /// from the bottom-left on an iPhone held sideways). Its Ø80 hit stays clear of USE's Ø88 hit and hold ring (centres 100 pt
-    /// apart); the thumb reaches it from USE with a short arc.</summary>
-    public Vector2 PhoneButtonCenterBase
+    // ------------------------------------------------------------------ the raised phone (A78, 2026-12-05)
+    // No PHONE button any more (Red, 2026-12-04 20:39: "按钮不应该是Phone，而是直接在手机覆盖的区域作为trigger area"): the phone
+    // is pushed aside from its own body and brought back from the right edge (FrontRoomsPhoneGesture; GESTURE_SPEC section 0).
+    // What stays here is what gives way to the raised glass.
+
+    /// <summary>How far pause and USE's BACK keep from the raised glass (BUILD_BRIEF B7, B8; HP section 3.4).</summary>
+    public const float RaisedGlassMargin = 8f;
+    /// <summary>How much of pause's 44 pt hit may leave the screen when it steps outward past the raised glass (HP section 3.4).</summary>
+    public const float PauseHitOffScreen = 6f;
+
+    /// <summary>A disc meets the raised glass and its 8 pt (BUILD_BRIEF B8: USE's BACK under the glass is not shown, so its hit is
+    /// never reached; true on every device with the glass at the right edge).</summary>
+    public bool MeetsRaisedGlass(Vector2 centre, float radius)
     {
-        get
-        {
-            var u = UseCenterBase;
-            return KeepInsideSafe(new Vector2(u.x - 62f * Scale, u.y + 78f * Scale), PhoneButtonHitRadius);
-        }
+        if (RaisedGlass.width <= 0f || RaisedGlass.height <= 0f) return false;
+        var keep = Grow(RaisedGlass, RaisedGlassMargin);
+        var nearest = new Vector2(Mathf.Clamp(centre.x, keep.xMin, keep.xMax), Mathf.Clamp(centre.y, keep.yMin, keep.yMax));
+        return (nearest - centre).sqrMagnitude < radius * radius;
     }
 
-    public Vector2 PhoneButtonCenter => FrontRoomsHandheld.ClearCircle(PhoneButtonCenterBase, PhoneButtonHitRadius);
-    public float PhoneButtonRadius => 28f * Scale;
-    public float PhoneButtonHitRadius => Mathf.Max(22f, 40f * Scale);
+    static Rect Grow(Rect r, float by) => Rect.MinMaxRect(r.xMin - by, r.yMin - by, r.xMax + by, r.yMax + by);
 
     /// <summary>
     /// USE as BACK in a close-up (EXAMINE, contract T2): moved to the lower right, clear of the transcript panel (y 64–280 pt
@@ -184,8 +196,39 @@ public readonly struct FrontRoomsTouchLayout
             SafeBottom + PauseHitSize * .5f,
             Frame.y - SafeTop - PauseHitSize * .5f));
 
-    /// <summary>Where pause draws: drawn in along a rounded corner's diagonal until its hit circle keeps the HUD's 16 pt from the curve.</summary>
-    public Vector2 PauseCenter => FrontRoomsHandheld.ClearCircle(PauseCenterBase, PauseHitSize * .5f, 12f, FrontRoomsHandheld.HudCornerGap);
+    /// <summary>Where pause draws and takes its press: drawn in along a rounded corner's diagonal until its hit circle keeps the
+    /// HUD's 16 pt from the curve; and while the phone is raised, off the raised glass and its 8 pt (A78: BUILD_BRIEF B7,
+    /// GESTURE_SPEC section 8, HP section 3.4). It drops down the right edge out of the top-right corner's zone (its centre no
+    /// higher than the corner's radius under the top) and steps outward where the side inset allows, with at most 6 pt of its
+    /// hit off the screen; where neither clears (the SE, the Duo's outer display in turn 4) it goes up until it clears, its
+    /// keycap meeting the top edge. The view eases there (GiveWay), so its drawing follows its hit.</summary>
+    public Vector2 PauseCenter
+    {
+        get
+        {
+            var drawn = FrontRoomsHandheld.ClearCircle(PauseCenterBase, PauseHitSize * .5f, 12f, FrontRoomsHandheld.HudCornerGap);
+            if (RaisedGlass.width <= 0f || RaisedGlass.height <= 0f) return drawn;
+            var keep = Grow(RaisedGlass, RaisedGlassMargin);
+            if (!PauseMeets(drawn, keep)) return drawn;
+            var half = PauseHitSize * .5f;
+            var b = PauseCenterBase;
+            var y = b.y;
+            var round = FrontRoomsHandheld.Shape.Corners.w;
+            if (round > half + FrontRoomsHandheld.HudCornerGap) y = Mathf.Min(y, Frame.y - round);
+            var x = Mathf.Max(b.x, keep.xMax + half);
+            if (x + half <= Frame.x + PauseHitOffScreen && !PauseMeets(new Vector2(x, y), keep)) return new Vector2(x, y);
+            return new Vector2(b.x, keep.yMax + half);
+        }
+    }
+
+    /// <summary>Pause's 44 pt square overlaps <paramref name="r"/> (touching edges do not count).</summary>
+    bool PauseMeets(Vector2 centre, Rect r)
+    {
+        var half = PauseHitSize * .5f;
+        var ox = Mathf.Min(centre.x + half, r.xMax) - Mathf.Max(centre.x - half, r.xMin);
+        var oy = Mathf.Min(centre.y + half, r.yMax) - Mathf.Max(centre.y - half, r.yMin);
+        return ox > .001f && oy > .001f;
+    }
 
     /// <summary>The read-only top band (zone, key, pause): touches starting above it never move or look.</summary>
     public float TopBandBottom => Frame.y - SafeTop - 64f;

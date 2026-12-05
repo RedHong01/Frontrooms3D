@@ -143,6 +143,32 @@ public static class FrontRoomsStationPresence
         WatchKey(null);
     }
 
+    // Title-time loading L1 (tech_art plan 40_title_loading.md section 4): the prebuilt slot reads as the run's floor 1, so
+    // the warm pass draws its desk screens as the run shows them (still on a station floor). Title screens are not in a map,
+    // so a true value on the title changes nothing on screen. The slot's discard (right after the pass) lets go as a run's
+    // end does; the run's own map is read again at MapRunStarted.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
+    static void HookPrebuilt()
+    {
+#if !((UNITY_WEBGL && !UNITY_EDITOR) || FRONTROOMS_WEBGL_PREVIEW)
+        FrontRooms3DGame.MapPrebuilt -= OnMapPrebuilt;
+        FrontRooms3DGame.MapPrebuilt += OnMapPrebuilt;
+        FrontRooms3DGame.MapPrebuiltDiscarded -= OnMapPrebuiltDiscarded;
+        FrontRooms3DGame.MapPrebuiltDiscarded += OnMapPrebuiltDiscarded;
+#endif
+    }
+
+    static void OnMapPrebuilt(FrontRoomsMapWorld slot)
+    {
+        SetFloor(1);
+        Refresh(slot);
+    }
+
+    static void OnMapPrebuiltDiscarded(FrontRoomsMapWorld slot)
+    {
+        if (slot != null && keyMap == slot) OnMapRunEnded();
+    }
+
     static void SetFloor(int f)
     {
         if (f == floor) return;

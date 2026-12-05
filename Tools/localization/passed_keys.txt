@@ -274,3 +274,5 @@ EVACUATION PLAN · LEVEL B10+
 LEVEL B10+ · SHEET A-2 OF 4 · PRINTED 11/89
 # The phone strip's printed word: 信息设计's bake takes it from the NO SVC row (PhoneLegends), no code asks for it (交互设计, 2026-12-04).
 NO SVC
+# A78 (交互设计, 2026-12-05): the first-time cue on the raised phone (L3), the touch view's word for a push aside (TCV BuildAsideCue).
+PUT AWAY

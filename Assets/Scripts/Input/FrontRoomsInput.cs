@@ -35,10 +35,17 @@ public static class FrontRoomsInput
         /// <summary>SLOW held (Red, 2026-10-30): the slow walk the Relay never hears. Shift on a keyboard; a pad's small stick
         /// tilt and the phone's ring are the slow gait on their own side.</summary>
         public readonly bool SlowHeld;
-        /// <summary>PHONE pressed this frame (交互设计, 2026-12-03, A72): Tab, a pad's RB (R1) or View, the touch PHONE button.</summary>
+        /// <summary>PHONE pressed this frame (交互设计, 2026-12-03, A72): Tab, a pad's RB (R1) or View; on touch PH3's PHONE chip,
+        /// the close-up's bring-back band and the docked bring-back (A78: the touch PHONE button is gone). It toggles.</summary>
         public readonly bool PhoneDown;
-        /// <summary>PHONE held (HOLD TO RAISE in the settings).</summary>
+        /// <summary>PHONE held (HOLD TO RAISE in the settings): the key or button, or on touch the thumb that brought the phone in.</summary>
         public readonly bool PhoneHeld;
+        /// <summary>A78 (GESTURE_SPEC section 7, review F6): a touch bring-back committed this frame. It raises only while the phone
+        /// is down (direction-checked: a touch commit never toggles the wrong way); frame-long, as PhoneDown.</summary>
+        public readonly bool PhoneRaiseDown;
+        /// <summary>A78: a touch set-aside committed this frame (a release, or the thumb at the view's edge). It lowers only while
+        /// the phone is up; frame-long.</summary>
+        public readonly bool PhoneLowerDown;
 
         public FrameSnapshot(
             Vector2 move,
@@ -56,7 +63,9 @@ public static class FrontRoomsInput
             bool textToggleDown = false,
             bool slowHeld = false,
             bool phoneDown = false,
-            bool phoneHeld = false)
+            bool phoneHeld = false,
+            bool phoneRaiseDown = false,
+            bool phoneLowerDown = false)
         {
             Move = Vector2.ClampMagnitude(move, 1f);
             Look = look;
@@ -74,6 +83,8 @@ public static class FrontRoomsInput
             SlowHeld = slowHeld;
             PhoneDown = phoneDown;
             PhoneHeld = phoneHeld;
+            PhoneRaiseDown = phoneRaiseDown;
+            PhoneLowerDown = phoneLowerDown;
         }
 
         public static FrameSnapshot Empty => new FrameSnapshot(Vector2.zero, Vector2.zero);
@@ -174,8 +185,8 @@ public static class FrontRoomsInput
     /// (FrontRoomsPhone.LocksWorld) the hands are on the phone, so the world gets a slow walk with no use, run or close-up
     /// controls (A72), no walk while reading (A67), and no look while the phone's pointer or reader has the mouse. A RUN press
     /// is the set-aside instead (A79): FrontRoomsPhoneHost puts the phone away at the press, before the game reads this frame,
-    /// so the run reaches the world unlocked in that frame. Only a run held into the raise, which waits for a fresh press, or
-    /// one refused while winded, is still swallowed here.</summary>
+    /// so the run reaches the world unlocked in that frame; a winded press too, whose run the game refuses (系统设计 2026-12-05c).
+    /// Only a run held into the raise, which waits for a fresh press, is still swallowed here.</summary>
     public static FrameSnapshot ReadFrame()
     {
         var raw = RawFrame();
@@ -205,7 +216,9 @@ public static class FrontRoomsInput
             textToggleDown: false,
             slowHeld: true,
             phoneDown: raw.PhoneDown,
-            phoneHeld: raw.PhoneHeld);
+            phoneHeld: raw.PhoneHeld,
+            phoneRaiseDown: raw.PhoneRaiseDown,
+            phoneLowerDown: raw.PhoneLowerDown);
     }
 
     /// <summary>This frame's input before the phone's world lock (the phone reads this one): physical, virtual or injected,

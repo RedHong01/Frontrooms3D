@@ -199,12 +199,43 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     public bool FloatingStick => floatingStick;
     public UsePrompt CurrentUsePrompt { get; private set; } = UsePrompt.Hidden;
     public bool UseHeld => useId >= 0;
-    /// <summary>A finger is on the PHONE button (HOLD keeps the phone up while it stays).</summary>
-    public bool PhoneHeld => phoneId >= 0;
-    /// <summary>The PHONE button shows: a map run with the phone, live, touch in use (交互设计 phone 20_design D1; 教程设计 40 PH5).</summary>
-    public bool PhoneButtonShown => menuState == MenuState.Playing && FrontRoomsPhone.Active && FrontRoomsPhone.Live && !ExternalInput;
-    /// <summary>USE's place reads BACK: the phone is up and offers a back (the reader open, a stamp picked).</summary>
-    public bool PhoneBackShown => menuState == MenuState.Playing && FrontRoomsPhone.Raised && FrontRoomsPhone.BackOffered;
+    /// <summary>HOLD's thumb is down (FrameSnapshot.PhoneHeld): the thumb whose bring-back crossed the commit point, or that holds
+    /// the groove with PHONE BY TAP on; HOLD keeps the phone up while it stays (A78, GESTURE_SPEC section 7).</summary>
+    public bool PhoneHeld => holdId >= 0;
+    /// <summary>The right-edge band brings the phone (A78: no PHONE key, Red 2026-12-04 20:39-20:40; GESTURE_SPEC sections 4.3, 14,
+    /// 15): in play with the phone on and not raised (away, docked, or a set-aside's tail), either scheme in hand; and in a stored
+    /// plan's close-up while PH3's chip is offered and the full view is not up.</summary>
+    public bool BandLive => FrontRoomsPhone.Active && (menuState == MenuState.Playing ? FrontRoomsPhone.Live && !FrontRoomsPhone.Raised
+        : menuState == MenuState.Inspect && FrontRooms3DGame.PhoneChipOffered && !FrontRoomsInspect.FullView && !FrontRoomsInspectFullView.Showing);
+    /// <summary>The band in points: the view's right 30 pt, from its foot to its top (FrontRoomsPhoneGesture.Band; GESTURE_SPEC 4.1).</summary>
+    public Rect BandRect => FrontRoomsPhoneGesture.Band(Layout, FrontRoomsHandheld.Shape);
+    /// <summary>L2's place in points (FrontRoomsPhoneGesture.MarkRect; GESTURE_SPEC section 16): its centre is the edge mark's row, on
+    /// USE's row, under a centred island where the side inset is 44 pt or more, above USE's hit where PHONE would meet USE's disc,
+    /// judged on PHONE as drawn (EdgeMarkWordWidth), so a longer word in another language keeps its 4 pt too (reviews C8, F12).</summary>
+    public Rect MarkPlace => FrontRoomsPhoneGesture.MarkRect(Layout, FrontRoomsHandheld.Shape, EdgeMarkWordWidth);
+    /// <summary>PHONE's drawn width in points (Bayon 17, the language's word), set by the view each frame; 0 until it draws, which
+    /// MarkRect reads as the English word's 39 pt (fix_numbers.out X3).</summary>
+    public float EdgeMarkWordWidth { get; set; }
+    /// <summary>USE's place reads BACK: the phone is up and offers a back (the reader open, a stamp picked), and USE's disc is clear of
+    /// the raised glass and its 8 pt. With the glass at the right edge it never is (A78, BUILD_BRIEF B8): BACK's jobs stay on the
+    /// glass (the reader's soft key), the stick's pull-back and the set-aside.</summary>
+    public bool PhoneBackShown => menuState == MenuState.Playing && FrontRoomsPhone.Raised && FrontRoomsPhone.BackOffered
+        && !Layout.MeetsRaisedGlass(UseCenterNow, Layout.UseRadius);
+    /// <summary>L2, the edge mark (A78 first-time cues, GESTURE_SPEC section 16): it shows, and its rect in points (groove, chevron and
+    /// word). The view sets both each frame; a tap inside it is the mark's, never a look tap on the world behind it (review m3).</summary>
+    public bool EdgeMarkShown { get; set; }
+    public Rect EdgeMarkRect { get; set; }
+    /// <summary>L3, PUT AWAY on the raised phone's left plastic: it shows, and its rect in points (58.9 pt wide, its height + 8 pt). The
+    /// view sets both each frame; a stroke that starts inside it pushes after a rest as on the glass (review C5).</summary>
+    public bool AsideCueShown { get; set; }
+    public Rect AsideCueRect { get; set; }
+    /// <summary>A finger drives a set-aside (L3 fades as it starts) or a bring-back (L2 fades, back on a spring-back: review m1).</summary>
+    public bool SetAsideDriving => driveId >= 0 && driveSetAside;
+    public bool BringBackDriving => driveId >= 0 && !driveSetAside;
+    /// <summary>A finger in the band is held for its verdict: the edge mark's core brightens and lengthens (L2).</summary>
+    public bool BandTouched { get; private set; }
+    /// <summary>When the edge mark was last tapped (FrontRoomsTouchMotion.Now): it nudges 4 pt in and shows PHONE for 2 s (L2).</summary>
+    public float MarkTappedAt { get; private set; } = float.NegativeInfinity;
     /// <summary>The button a finger is on right now (its press state), or None.</summary>
     public Button PressedButton { get; private set; }
     public int PressedSettingsRow { get; private set; } = -1;
@@ -277,6 +308,22 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     public int PeekCellCount;
     /// <summary>The card's cell under a finger right now (its press shading), or -1.</summary>
     public int PressedPeekCell => PressedButton == Button.PeekCell ? PressedSettingsRow : -1;
+    /// <summary>A pictures sheet's phone-row peek (an iPad, the Duo's inner display) steps its row with no card (agreed with
+    /// 设置菜单, 2026-12-05 04:4x, for their IA §8.3): with a pad or the keys ← and ↑ the previous choice, → and ↓ the next,
+    /// clamped, as the desktop's peek (FrontRoomsDesktopSettingsView.PeekStepRow) and a narrow sheet's ROW CARD step it. The
+    /// peek's own row only, its Key latched as it began: rows change by leaving the peek, as on the desktop. Its rows are the
+    /// card's: a phone row with two choices or more, never REDUCE SCREEN EFFECTS. The view's bar says CHANGE while this holds,
+    /// and it holds through the peek's fade-out (the row stays latched), so CHANGE fades out with BACK.</summary>
+    public bool PicturesPeekSteps
+    {
+        get
+        {
+            if (!Layout.SettingsPictures) return false;
+            var row = PeekRow;
+            return row != null && row.Visual && row.PhonePage.HasValue && row.Key != FrontRoomsSettingsMenu.Key.PhoneReduce
+                && row.Options != null && row.Options.Length >= 2;
+        }
+    }
     // The column's picture row as a finger came down on it (its slot id, or -1): the picture keeps showing that row under the
     // finger and the lift peeks at it, though the touch handed the sheet back to touch (a pad's focus is not touch's open row).
     // Not PressedSettingsRow, which would shade that row in the list as pressed.
@@ -337,20 +384,86 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     bool following, openArmed = true;
 
     int moveId = -1, lookId = -1, useId = -1;
-    // The PHONE button's finger, and its press this frame (FrameSnapshot.PhoneDown / PhoneHeld).
-    int phoneId = -1;
-    bool framePhoneDown;
+    // A78, the phone's strokes (GESTURE_SPEC sections 4-7; BUILD_BRIEF 3.6). Outside the touch #if, as the PHONE button's finger
+    // was: the snapshot reads them on the Mac and Windows players too (review F9). driveId: the finger driving the phone, a
+    // set-aside or a bring-back (from the dock or a close-up it drives nothing and is decided at the release); holdId: HOLD's thumb
+    // (FrameSnapshot.PhoneHeld). This frame's presses: PhoneDown (a key's toggle: PH3's chip, the close-up's or the dock's band,
+    // PHONE BY TAP) and the direction-checked commits PhoneRaiseDown / PhoneLowerDown, all cleared in BeginFrame (review F6).
+    int driveId = -1, holdId = -1;
+    bool framePhoneDown, frameRaiseDown, frameLowerDown;
+    // The drive: a set-aside (else a bring-back); whether it moves the phone; where the thumb landed, the Lift it started from (0,
+    // or a caught completion's: review F4) and the slop the classifier waited for; whether the commit point's tick has played (L5,
+    // re-armed 8 pt back: review m2).
+    bool driveSetAside, driveMoves, driveTicked;
+    float driveStartX, driveLift0, driveSlop;
+    // The stroke's x over time (one finger on the phone or in the band at a time): its speed over 60 ms for a deliberate push and
+    // over 80 ms at the release (GESTURE_SPEC 4.1).
+    readonly SpeedTrace strokeTrace = new SpeedTrace();
+    // The ratchet guard (review C2): when the last look finger lifted and its x speed over its last 80 ms, from its own samples.
+    float leftLookLiftAt = -10f, leftLookLiftSpeedX;
+    readonly SpeedTrace lookTrace = new SpeedTrace();
+    // The right edge as last claimed from the system (BUILD_BRIEF 3.8): on, the band's rect, and USE's row (Android's rect's centre).
+    bool edgeClaimed;
+    Rect edgeClaimRect;
+    float edgeClaimRow;
+    // A resting thumb's lift is no tap after 0.5 s (GESTURE_SPEC section 9): nor a PHONE BY TAP tap on the plastic.
+    const float RestSeconds = .5f;
+    // L4, the nudge (GESTURE_SPEC 16): a tap on the plastic gives the phone 6 pt to the right and back over 0.24 s, driven as the
+    // touch layer's own (FrontRoomsPhone.Drive, held false: no AsideDragStarted); when it began, and whether it drives now.
+    const float NudgeSeconds = .24f, NudgePoints = 6f;
+    float nudgeAt = -10f;
+    bool nudging;
     bool shotBackArmed;
     // A79: a run the raise met leaves the run line spent while the phone stays up (UpdateStick); the frame a run last began.
     bool runLineSpent;
     int runBeganFrame = -1;
+    // 系统设计 2026-12-05c: the frame a winded RUN pressed with the phone up (a run-line crossing or a RUN tap): RUN's press for
+    // that frame alone, with no run, so the host puts the phone away. The thumb past the line on a crossing the winded body
+    // refused (free again inside the ring, on a pull-back, a lift or with breath back), and a pad's or keyboard's RUN held on the
+    // last merged frame (MergePhysical).
+    int windedRunFrame = -1;
+    bool windedPastLine, physRunWas;
     Vector2 moveFinger;
     // EXAMINE: the second finger of a pinch (with lookId) and its last spread.
     int pinchId = -1;
     float pinchSpread;
 
+    /// <summary>
+    /// A finger's x over its last frames, for its speed: the least-squares slope of x over the samples of the last window, on the
+    /// touch clock (A78, GESTURE_SPEC 4.1: 60 ms for a deliberate push from a rest, 80 ms at the release, as Android's
+    /// VelocityTracker reads its last 100 ms). One sample a frame; 0 with fewer than two in the window.
+    /// </summary>
+    public sealed class SpeedTrace
+    {
+        const int Capacity = 32;
+        readonly float[] times = new float[Capacity], xs = new float[Capacity];
+        int head, count;
+
+        public void Clear() { head = 0; count = 0; }
+
+        public void Add(float time, float x)
+        {
+            times[head] = time;
+            xs[head] = x;
+            head = (head + 1) % Capacity;
+            if (count < Capacity) count++;
+        }
+
+        /// <summary>Points per second (x up is +) over the samples no older than <paramref name="window"/> s at <paramref name="now"/>
+        /// (FrontRoomsPhoneGesture.Slope, the one least-squares fit the core's drive reads too).</summary>
+        public float Slope(float now, float window) => FrontRoomsPhoneGesture.Slope(times, xs, count, now - window - 1e-4f);
+    }
+
 #if UNITY_IOS || UNITY_ANDROID || UNITY_EDITOR
-    enum Role { None, Move, Look, Use, Button, Scroll, Start, Pinch, PanelScroll, SliderDrag, TerminalPicture, Phone, PhoneScreen }
+    // A78: Phone (the PHONE button's finger) became PhoneDrive (the finger driving the phone); PhoneHold is HOLD's thumb; the
+    // three pending roles hold a finger until the classifier decides (GESTURE_SPEC section 4): the glass or its margin
+    // (PhonePending, kept from the view), the plastic (PlasticPending, a held look) and the right-edge band (BandPending, a held look).
+    enum Role { None, Move, Look, Use, Button, Scroll, Start, Pinch, PanelScroll, SliderDrag, TerminalPicture, PhoneDrive, PhoneHold, PhoneScreen,
+        PhonePending, PlasticPending, BandPending }
+
+    /// <summary>Where a band touch landed: in play the bring-back drives the phone; docked and in a stored plan's close-up it drives
+    /// nothing and is decided at the release (review C2).</summary>
+    enum BandKind { Play, Dock, CloseUp }
 
     struct Finger
     {
@@ -366,10 +479,20 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         public float ScrollStart;
         /// <summary>A tap on the frost around the settings card: it goes back like the BACK chip.</summary>
         public bool Scrim;
+        // A78: a pending stroke's region, slop (pt) and cone (degrees); a band touch's kind; the touch landed in the edge mark (its tap
+        // is the mark's, review m3); a look or band touch that landed on the departing phone (its tap is dropped, review m4); no role
+        // until it lifts (a key mid-stroke, an edge commit, a held look with no look to give); a held band touch that landed in the
+        // band itself, the view's right 30 pt, where alone a bring-back starts (the edge mark's wider rect takes only taps: check
+        // D2, 12-05; GESTURE_SPEC 4.1, 4.3).
+        public FrontRoomsPhoneGesture.Region Region;
+        public float Slop, Cone;
+        public BandKind Band;
+        public bool Mark, OnDepartingBody, Inert, InBand;
     }
 
     readonly Dictionary<int, Finger> fingers = new Dictionary<int, Finger>();
     readonly List<int> stale = new List<int>();
+    readonly List<int> strokeIds = new List<int>();
     readonly HashSet<int> seen = new HashSet<int>();
     bool touchOwner, simulationOwner;
 #endif
@@ -407,6 +530,8 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     {
         ClearTouchState();
         FrontRoomsInput.ClearVirtualSnapshot();
+        // The right edge goes back to the system with the layer (BUILD_BRIEF 3.8: claimed only while the band is live).
+        if (edgeClaimed) { edgeClaimed = false; edgeClaimRect = Rect.zero; FrontRoomsHandheld.ClaimRightEdge(false, Rect.zero); }
 #if UNITY_IOS || UNITY_ANDROID || UNITY_EDITOR
         if (simulationOwner) { TouchSimulation.Disable(); simulationOwner = false; }
         if (touchOwner) { EnhancedTouchSupport.Disable(); touchOwner = false; }
@@ -449,6 +574,11 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         ProcessTouches();
 #endif
         UpdateStick();
+#if UNITY_IOS || UNITY_ANDROID || UNITY_EDITOR
+        // A78: a key or RUN mid-stroke, before the snapshot (review F3); after the stick, where this frame's RUN begins.
+        StrokesAfterTouches();
+#endif
+        ClaimEdge();
         AddGyroLook();
         UpdateSettingsSlots();
         UpdateScrollInertia();
@@ -456,7 +586,8 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         var snapshot = new FrontRoomsInput.FrameSnapshot(
             frameMove,
             frameLook,
-            Running && !Winded,
+            // 系统设计 2026-12-05c: a winded RUN with the phone up is RUN's press for its frame alone (no run: the game refuses it)
+            (Running && !Winded) || WindedRunPressed,
             frameUseDown,
             useId >= 0,
             framePauseDown,
@@ -467,8 +598,41 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             frameZoom,
             frameZoomToggle,
             phoneDown: framePhoneDown,
-            phoneHeld: phoneId >= 0);
+            phoneHeld: holdId >= 0,
+            phoneRaiseDown: frameRaiseDown,
+            phoneLowerDown: frameLowerDown);
         FrontRoomsInput.SetVirtualSnapshot(ExternalInput ? MergePhysical(snapshot) : snapshot);
+    }
+
+    /// <summary>系统设计's ruling 2026-12-05c (A79): a winded RUN pressed this frame with the phone up, a run-line crossing or a
+    /// tap on the RUN button: RUN's press for this frame alone (the snapshot's SprintHeld) and no run (Running stays off), so
+    /// FrontRoomsPhoneHost puts the phone away before the game reads the frame, and the game, refusing a winded run, gives the
+    /// normal walk until breath allows one ("RUN puts the phone away" has no exception).</summary>
+    bool WindedRunPressed => windedRunFrame == Time.frameCount;
+
+    /// <summary>The nudge's drive ends (its time is up, a stroke or a key took over, the touches were cleared): no decision, the
+    /// core settling the phone where the rules have it.</summary>
+    void EndNudge()
+    {
+        if (!nudging) return;
+        nudging = false;
+        FrontRoomsPhone.DriveEnd(false, 0f);
+    }
+
+    /// <summary>iOS defers the right edge's system gesture and Android excludes the band from Back only while the band is live,
+    /// sent again whenever the band's rect changes (a turn, a window, the Duo's other display: review F9). BUILD_BRIEF 3.8;
+    /// GESTURE_SPEC 6.2-6.4 (on an iPad a parked Slide Over then needs a second swipe).</summary>
+    void ClaimEdge()
+    {
+        var on = BandLive;
+        var rect = on ? BandRect : Rect.zero;
+        // Android's rect (at most 200 dp) centres on USE's row, the right thumb's home (GESTURE_SPEC 6.4).
+        var row = on ? Layout.UseCenter.y : 0f;
+        if (on == edgeClaimed && rect == edgeClaimRect && Mathf.Approximately(row, edgeClaimRow)) return;
+        edgeClaimed = on;
+        edgeClaimRect = rect;
+        edgeClaimRow = row;
+        FrontRoomsHandheld.ClaimRightEdge(on, rect, row);
     }
 
     // ------------------------------------------------------------ pads and keyboards (Red, 2026-10-29)
@@ -526,10 +690,15 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         if (menuState == MenuState.Settings && SettingsPeek && (pause || settingsKey)) { SettingsPeek = false; pause = false; settingsKey = false; }
         var text = t.TextToggleDown;
         if (p.TextToggleDown && menuState == MenuState.Inspect && TextChipShown) TranscriptToggled?.Invoke();
+        // 系统设计 2026-12-05c: a pad's or keyboard's RUN pressed while winded with the phone up passes for its frame alone, so the
+        // host puts the phone away (no run: the game refuses it); its hold stays masked while winded, so one held into the raise
+        // is no press.
+        var physRunPressed = p.SprintHeld && !physRunWas;
+        physRunWas = p.SprintHeld;
         return new FrontRoomsInput.FrameSnapshot(
             p.Move.sqrMagnitude > t.Move.sqrMagnitude ? p.Move : t.Move,
             t.Look + look,
-            t.SprintHeld || (p.SprintHeld && !Winded),
+            t.SprintHeld || (p.SprintHeld && !Winded) || (physRunPressed && Winded && FrontRoomsPhone.Raised),
             t.UseDown || p.UseDown,
             t.UseHeld || p.UseHeld,
             t.PauseDown || pause,
@@ -543,7 +712,11 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             // SLOW on a phone's keyboard (hold Shift): the game sizes the move to the slow gait, as on a Mac.
             p.SlowHeld,
             t.PhoneDown || p.PhoneDown,
-            t.PhoneHeld || p.PhoneHeld);
+            t.PhoneHeld || p.PhoneHeld,
+            // A78: the direction-checked commits are the touch strokes' (the physical frame has none). A key's or a pad's PHONE in
+            // the same frame wins: the touch intents of that frame drop (review F3; GESTURE_SPEC 4.5).
+            phoneRaiseDown: !p.PhoneDown && (t.PhoneRaiseDown || p.PhoneRaiseDown),
+            phoneLowerDown: !p.PhoneDown && (t.PhoneLowerDown || p.PhoneLowerDown));
     }
 
     struct MenuNav
@@ -631,8 +804,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             case MenuState.Settings when SettingsPeek:
                 if (nav.Confirm || nav.Back || nav.Preview) SettingsPeek = false;
                 // A narrow sheet's ROW CARD: ← → (or ↑ ↓: the card is a list) step its choice, never on the press that hands the
-                // sheet to this pad or keyboard (it only shows the bar).
-                else if (nav.Dir != Vector2Int.zero && PeekCardRect.width > 0f && Time.frameCount != modeChangedFrame)
+                // sheet to this pad or keyboard (it only shows the bar). A pictures sheet's phone-row peek steps its row the same
+                // way with no card (PicturesPeekSteps; agreed with 设置菜单, 2026-12-05).
+                else if (nav.Dir != Vector2Int.zero && (PeekCardRect.width > 0f || PicturesPeekSteps) && Time.frameCount != modeChangedFrame)
                     StepPeekCard(nav.Dir.x != 0 ? nav.Dir.x : -nav.Dir.y);
                 return;
             case MenuState.Settings when RestartConfirmationOpen:
@@ -822,7 +996,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         frameUseDown = framePauseDown = frameStartDown = frameSettingsDown = frameRestartDown = frameShotBack = false;
         frameZoom = 0f;
         frameZoomToggle = false;
-        framePhoneDown = false;
+        // A78: all three phone presses are one frame long, or the first set-aside's PhoneLowerDown would stand and a bring-back
+        // would raise and lower the phone on alternate frames (review F6).
+        framePhoneDown = frameRaiseDown = frameLowerDown = false;
     }
 
     Vector2 lastLayoutPixels;
@@ -892,8 +1068,12 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         edgeGuard = 24f;
 #endif
         // A pad or a keyboard in use keeps the sheet's foot for the prompt bar (D3): the list ends above it. No LEFT-HANDED since
-        // 2026-12-04 (Red, 20:45): the stick is always on the left.
-        Layout = new FrontRoomsTouchLayout(FrontRoomsHandheld.ScreenPoints, safe, controlsScale * FrontRoomsHandheld.DeviceControlsScale, false, FrontRoomsHandheld.IsTablet, edgeGuard, ExternalInput);
+        // 2026-12-04 (Red, 20:45): the stick is always on the left. A78: pause and USE's BACK give way to the raised glass, the
+        // phone's ScreenRect in points while the rules say raised (BUILD_BRIEF B7, B8).
+        var glassPx = FrontRoomsPhone.Raised ? FrontRoomsPhone.ScreenRect : Rect.zero;
+        var raisedGlass = new Rect(glassPx.x / scale, glassPx.y / scale, glassPx.width / scale, glassPx.height / scale);
+        Layout = new FrontRoomsTouchLayout(FrontRoomsHandheld.ScreenPoints, safe, controlsScale * FrontRoomsHandheld.DeviceControlsScale, false, FrontRoomsHandheld.IsTablet, edgeGuard, ExternalInput,
+            raisedGlass);
     }
 
     // ------------------------------------------------------------ public api
@@ -949,6 +1129,50 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         if (!taughtSavePending) return;
         taughtSavePending = false;
         PlayerPrefs.Save();
+    }
+
+    // ------------------------------------------------------------ teaching (A78's first-time cues, GESTURE_SPEC section 16)
+
+    /// <summary>The first-time cues, one switch (BUILD_BRIEF section 1): L2, the edge mark where the phone comes back, and L3, PUT AWAY
+    /// on the raised phone's plastic. On: Red's question 2, option 3, both (2026-12-05 00:39, "全部按推荐").</summary>
+    public static bool PhoneCues = true;
+    /// <summary>The cues' learned flags, X2's prefix (TCD:78), read and written by PHONE HINTS through FrontRoomsPhoneHints (L7).</summary>
+    public const string TaughtPhoneEdgeKey = "FrontRooms.Touch.Taught.PhoneEdge";
+    public const string TaughtPhoneAsideKey = "FrontRooms.Touch.Taught.PhoneAside";
+    /// <summary>L2 is learned: two committed bring-backs from the band.</summary>
+    public static bool TaughtPhoneEdge => PlayerPrefs.GetInt(TaughtPhoneEdgeKey, 0) != 0;
+    /// <summary>L3 is learned: the first set-aside by touch, or 60 s shown in all.</summary>
+    public static bool TaughtPhoneAside => PlayerPrefs.GetInt(TaughtPhoneAsideKey, 0) != 0;
+    /// <summary>PHONE HINTS' touch half (L7): ON while either cue is unlearned and the cues are built on (PhoneCues), so the row
+    /// never reads ON for marks that cannot show (FrontRoomsPhoneHints.PhoneHintsOn reads it; the integration, 12-05).</summary>
+    public static bool PhoneCuesOn => PhoneCues && (!TaughtPhoneEdge || !TaughtPhoneAside);
+    /// <summary>Seconds L3 has shown in all this launch (it retires at 60 s, as N30's hints); clearing its flag starts it again.</summary>
+    public static float AsideCueShownFor;
+    /// <summary>Bring-backs committed from the band this launch toward L2's two; clearing its flag starts them again.</summary>
+    public static int EdgeReturns;
+
+    /// <summary>Marks L2 (<paramref name="edge"/>) or L3 learned or not, as SetTaught does X2's words: straight to PlayerPrefs, saved at
+    /// the next menu or app pause.</summary>
+    public static void SetPhoneTaught(bool edge, bool learned)
+    {
+        PlayerPrefs.SetInt(edge ? TaughtPhoneEdgeKey : TaughtPhoneAsideKey, learned ? 1 : 0);
+        if (!learned) { if (edge) EdgeReturns = 0; else AsideCueShownFor = 0f; }
+        taughtSavePending = true;
+    }
+
+    /// <summary>PHONE HINTS' write for the touch cues (L7): OFF retires both, ON gives both back.</summary>
+    public static void SetPhoneCuesTaught(bool learned)
+    {
+        SetPhoneTaught(true, learned);
+        SetPhoneTaught(false, learned);
+    }
+
+    /// <summary>A bring-back from the band committed (the play's, the dock's or a close-up's): L2 retires after the second.</summary>
+    static void CountEdgeReturn()
+    {
+        if (TaughtPhoneEdge) return;
+        EdgeReturns++;
+        if (EdgeReturns >= 2) SetPhoneTaught(true, true);
     }
 
     /// <summary>
@@ -1025,13 +1249,17 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         // crossing until the thumb is back inside the ring or pulled back (the run's own way out): a thumb held past it is no
         // RUN, as a run key held into the raise is none. A fresh crossing, or a tap on the RUN button, is RUN, which puts the
         // phone away (A79, Red 2026-12-04 23:55 "方案3，不自动拿回"): a run begun this frame stays, the frame's SprintHeld, and
-        // FrontRoomsPhoneHost lowers the phone before the game reads it. The phone down by any input frees the line.
+        // FrontRoomsPhoneHost lowers the phone before the game reads it. The phone down by any input frees the line. Winded, a
+        // fresh crossing is RUN's press too, with no run (系统设计 2026-12-05c, below).
         var phoneUp = FrontRoomsPhone.Raised;
         if (phoneUp && Running && runBeganFrame != Time.frameCount) { SetRunning(false); runLineSpent = true; }
         if (!phoneUp) runLineSpent = false;
+        // With breath back the line's own run takes over (a thumb still past it runs again, as today).
+        if (!Winded) windedPastLine = false;
         if (moveId < 0)
         {
             runLineSpent = false;
+            windedPastLine = false;
             StickOrigin = floatingStick ? StickOrigin : Layout.StickRest;
             StickThumb = StickOrigin;
             CurrentGait = FrontRoomsGait.Still;
@@ -1054,8 +1282,18 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         var r = L.StickRadius;
         var magnitude = offset.magnitude;
         var ahead = magnitude > .001f && Vector2.Angle(Vector2.up, offset) <= RunHalfAngle;
-        if (magnitude < r || offset.y < 0f) runLineSpent = false;
+        if (magnitude < r || offset.y < 0f) runLineSpent = windedPastLine = false;
         var canRun = runStickMode && !Winded && !runLineSpent;
+        // 系统设计's ruling 2026-12-05c (A79: "RUN puts the phone away" has no exception; a winded player who sees the Relay must
+        // not stay at the raised slow walk): winded, the line still refuses the run, but a fresh crossing with the phone up is RUN's
+        // press for this frame alone (WindedRunPressed), so the host puts the phone away and the game, refusing the run, walks.
+        // Once a crossing, until the thumb is back inside the ring or pulled back (the run's own way out) or lifts: a thumb resting
+        // past the line, refused before the raise or met by it (spent), is no press, as a run key held into the raise is none.
+        if (runStickMode && Winded && !runLineSpent && !Running && !windedPastLine && ahead && magnitude >= L.RunLineRadius)
+        {
+            windedPastLine = true;
+            if (phoneUp) windedRunFrame = Time.frameCount;
+        }
 
         // Run past the ring (Red, 2026-10-08): in at the line 24 pt beyond the ring, ahead, with a click you feel;
         // out once the thumb is back inside the ring (or pulled back). Between the two the gait holds, so a thumb
@@ -1088,8 +1326,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             CurrentGait = magnitude >= edge ? FrontRoomsGait.Walk : FrontRoomsGait.Slow;
         }
         // The game slows any move while the phone is up (FrontRoomsInput's lock); the stick shows the gait it gets. A run begun
-        // this frame is RUN: the phone goes away before the game reads the move, so it takes the run's whole move (A79).
-        if (phoneUp && !Running && CurrentGait != FrontRoomsGait.Still) CurrentGait = FrontRoomsGait.Slow;
+        // this frame is RUN: the phone goes away before the game reads the move, so it takes the run's whole move (A79); a winded
+        // RUN's press as well, which the game walks (2026-12-05c).
+        if (phoneUp && !Running && !WindedRunPressed && CurrentGait != FrontRoomsGait.Still) CurrentGait = FrontRoomsGait.Slow;
         frameMove = CurrentGait == FrontRoomsGait.Still ? Vector2.zero
             : offset / magnitude * (CurrentGait == FrontRoomsGait.Slow ? SlowSpeedShare : 1f);
 
@@ -1696,22 +1935,32 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         SettingsPeek = true;
     }
 
-    // The ROW CARD's choice i (a tap on its cell, or a step with a pad or the keys): set on the latched row, found by its Key
-    // now, as a tap on the sheet's control sets it; the preview redraws at once (it measures again on the settings' version).
+    // The ROW CARD's choice i (a tap on its cell): only while the card shows.
     void ChoosePeekCell(int i)
     {
+        if (PeekCardRect.width <= 0f) return;
+        SetPeekChoice(i);
+    }
+
+    // The peek row's choice i (a tap on the card's cell, or a step with a pad or the keys, card or no card): set on the latched
+    // row, found by its Key now, as a tap on the sheet's control sets it; the preview redraws at once (it measures again on the
+    // settings' version).
+    void SetPeekChoice(int i)
+    {
         var row = PeekRow;
-        if (row == null || row.Options == null || PeekCardRect.width <= 0f || i < 0 || i >= row.Options.Length) return;
+        if (row == null || row.Options == null || i < 0 || i >= row.Options.Length) return;
         var id = SlotIdOf(row.Key);
         if (id >= 0) ApplySettingsRow(id, RowSet + i);
     }
 
+    // A step of the peek's row: the previous (direction < 0) or the next choice, clamped at the ends (no wrap). Its callers check
+    // that the row steps: the ROW CARD shows, or PicturesPeekSteps (the agreement with 设置菜单, 2026-12-05: no card there).
     void StepPeekCard(int direction)
     {
         var row = PeekRow;
         if (row == null || row.Options == null) return;
         var to = Mathf.Clamp(row.Index + (direction > 0 ? 1 : -1), 0, row.Options.Length - 1);
-        if (to != row.Index) ChoosePeekCell(to);
+        if (to != row.Index) SetPeekChoice(to);
     }
 
     int PeekCellAt(Vector2 p)
@@ -1813,42 +2062,70 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 // The phone up (A72): no USE; BACK in USE's place when the phone offers one; a finger on the phone is the
                 // phone's (its keys, map, lists and reader); the stick still walks, slowly, and the look looks. RUN stays, the
                 // run line and the RUN button: it puts the phone away (A79).
+                // A78 (GESTURE_SPEC 4.2-4.3; BUILD_BRIEF 3.6): no PHONE button. With the phone up the whole phone is the trigger:
+                // a stroke that starts on it is held until the classifier decides between a push to the right (the set-aside) and
+                // what the finger meant there (a tap, a scroll, a look); the map's plan and its margin keep their pan (Red's
+                // question 1, option 1, 2026-12-05 00:39). Only one finger on the phone can push (review C4). With the phone down
+                // the right edge's band holds a touch until it is a bring-back or a look.
                 var phoneUp = FrontRoomsPhone.Raised;
+                var px = PhonePixels(p);
+                var company = phoneUp && PhoneHasFinger();
+                var markHit = EdgeMarkShown && EdgeMarkRect.Contains(p);
+                // The band is the view's right 30 pt (GESTURE_SPEC 4.1). The edge mark's rect reaches past it (PHONE's word, about
+                // 66 pt in) and is held as a band touch only so its tap is the mark's (review m3): a bring-back, or PHONE BY TAP's
+                // hold in HOLD, starts only in the band itself (check D2, 12-05), so the band's cost to the look (review C2) stays
+                // the 30 pt GESTURE_SPEC 6.1 and rows T1/T2 measure.
+                var inBand = BandRect.Contains(p);
+                var bandTouch = BandLive && (inBand || markHit);
                 if (FrontRoomsTouchLayout.Contains(L.PauseCenter, new Vector2(L.PauseHitSize, L.PauseHitSize), p))
                 {
                     f.Role = Role.Button;
                     f.Button = Button.Pause;
                 }
-                else if (phoneUp && FrontRoomsPhoneView.TouchesGlass(PhonePixels(p)))
+                else if (phoneUp && FrontRoomsPhoneView.TouchesGlass(px))
                 {
-                    // The glass itself before PHONE's hit circle, which reaches into its right edge on a small phone at a
-                    // large CONTROLS SIZE: a drag on the list's scroll bar must not lower the phone. The 8 pt margin and the
-                    // rest of the circle keep PHONE first (TouchesPhone below).
-                    f.Role = Role.PhoneScreen;
-                    FrontRoomsPhoneView.TouchBegan(id, PhonePixels(p));
-                }
-                else if (PhoneButtonShown && phoneId < 0 && FrontRoomsTouchLayout.Contains(L.PhoneButtonCenter, L.PhoneButtonHitRadius, p))
-                {
-                    // PHONE: a press raises or lowers it (TOGGLE) or holds it up (HOLD); docked, it takes the phone and raises it.
-                    f.Role = Role.Phone;
-                    phoneId = id;
-                    framePhoneDown = true;
+                    // The glass: the view resolves the finger's target first. The plan's is the view's at once (it pans and
+                    // pinches as before); so is every finger that lands while another is on the phone (it may pair into a pinch)
+                    // and it decides a finger still held there (review C4). Anything else is held for its verdict, the cone
+                    // narrowed to ±30° on a list or the reader, whose own drag reads y only (review C11).
+                    FrontRoomsPhoneView.TouchBegan(id, px);
+                    if (company || FrontRoomsPhoneView.TouchOnPlan(id))
+                    {
+                        f.Role = Role.PhoneScreen;
+                        if (company) CompanyArrived();
+                    }
+                    else HoldOnPhone(ref f, Role.PhonePending, FrontRoomsPhoneGesture.Region.Glass, FrontRoomsPhoneView.TouchSlopPoints, PushCone(id));
                 }
                 else if (phoneUp && PhoneBackShown && FrontRoomsTouchLayout.Contains(UseCenterNow, L.UseHitRadius, p))
                 {
                     f.Role = Role.Button;
                     f.Button = Button.PhoneBack;
                 }
-                else if (phoneUp && FrontRoomsPhoneView.TouchesPhone(PhonePixels(p)))
+                else if (phoneUp && FrontRoomsPhoneView.TouchesPhone(px))
                 {
-                    f.Role = Role.PhoneScreen;
-                    FrontRoomsPhoneView.TouchBegan(id, PhonePixels(p));
+                    // The glass's 8 pt margin: a finger whose nearest ink is the plan is the plan (it pans, review C3); the rest
+                    // is held as on the glass.
+                    FrontRoomsPhoneView.TouchBegan(id, px);
+                    if (company || FrontRoomsPhoneView.TouchOnPlan(id))
+                    {
+                        f.Role = Role.PhoneScreen;
+                        if (company) CompanyArrived();
+                    }
+                    else HoldOnPhone(ref f, Role.PhonePending, FrontRoomsPhoneGesture.Region.Margin, FrontRoomsPhoneView.TouchSlopPoints, PushCone(id));
                 }
-                else if (phoneUp && ExternalInput && onPhone && !L.InLookZone(p))
+                else if (phoneUp && onPhone && (ExternalInput || !L.InMoveZone(p)))
                 {
-                    // With a pad or keyboard in hand a finger on the phone's plastic off the look side does nothing: it keeps
-                    // that mode (onPhone above) and starts no touch stick under the hand (review 12-04). On the look side it
-                    // looks, as any finger's look does beside a pad.
+                    // The plastic: a held look (8 pt), a push if it goes right quickly, a look otherwise; in PUT AWAY's rect while L3
+                    // shows a push after a rest as on the glass (review C5). A second finger here does nothing and decides the one
+                    // held. With a pad or keyboard in hand only a push acts (the rest keeps the pad's mode and starts nothing,
+                    // review 12-04). The stick's side keeps the stick in touch mode (A72's walk with the phone up).
+                    if (company) CompanyArrived();
+                    else
+                    {
+                        var cue = AsideCueShown && AsideCueRect.Contains(p);
+                        HoldOnPhone(ref f, Role.PlasticPending, cue ? FrontRoomsPhoneGesture.Region.Cue : FrontRoomsPhoneGesture.Region.Plastic,
+                            FrontRoomsPhoneGesture.PlasticSlop, FrontRoomsPhoneGesture.PushConeDeg);
+                    }
                 }
                 else if (!phoneUp && CurrentUsePrompt.AllowsPress && useId < 0 && FrontRoomsTouchLayout.Contains(UseCenterNow, L.UseHitRadius, p))
                 {
@@ -1862,6 +2139,28 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                     f.Role = Role.Button;
                     f.Button = Button.SprintToggle;
                 }
+                else if (bandTouch && !BandLooksAtOnce())
+                {
+                    // The band (after pause, USE and RUN): held as a look until 8 pt inward within 0.25 s makes it a bring-back.
+                    // A second band touch while a stroke runs is ignored. PHONE BY TAP in HOLD: the groove held is the key held (the
+                    // groove lies in the band; the rest of the mark's rect is held below, its tap the mark's: check D2).
+                    if (StrokeActive()) { }
+                    else if (markHit && inBand && FrontRoomsSettings.TouchPhoneByTap && FrontRoomsPhoneSettings.HoldToRaise)
+                    {
+                        f.Role = Role.PhoneHold;
+                        f.Mark = true;
+                        holdId = id;
+                        framePhoneDown = true;
+                    }
+                    else
+                    {
+                        HoldInBand(ref f, FrontRoomsPhone.Docked ? BandKind.Dock : BandKind.Play, markHit);
+                        // A band touch on the phone leaving after a set-aside (its body crosses the right 30 pt for the whole
+                        // completion) drops its tap as a look's does (review m4, check D1: the world is unlocked by then, and the tap
+                        // would reach a door or a key behind the phone; T30). Its bring-back still catches the phone (review F4).
+                        f.OnDepartingBody = FrontRoomsPhoneView.OnDepartingBody(px);
+                    }
+                }
                 else if (moveId < 0 && L.InMoveZone(p))
                 {
                     f.Role = Role.Move;
@@ -1874,6 +2173,12 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 {
                     f.Role = Role.Look;
                     lookId = id;
+                    // A look that lands on the phone leaving after a set-aside drops its tap (review m4: the world is unlocked by
+                    // then, and the tap would reach a door behind the phone); one in the edge mark taps the mark (review m3).
+                    f.OnDepartingBody = FrontRoomsPhoneView.OnDepartingBody(px);
+                    f.Mark = bandTouch && markHit;
+                    lookTrace.Clear();
+                    lookTrace.Add(FrontRoomsTouchMotion.Now, p.x);
                 }
                 break;
             }
@@ -1910,6 +2215,13 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 {
                     f.Role = Role.PanelScroll;
                     f.ScrollStart = TranscriptScroll;
+                }
+                else if (BandLive && BandRect.Contains(p) && !BandLooksAtOnce() && !StrokeActive())
+                {
+                    // A78: a swipe in from the right edge brings the phone here too, while PH3's chip is offered (GESTURE_SPEC
+                    // section 14). Tested after the chip, BACK and the shown transcript panel, which keep their hits where the band
+                    // reaches into them (reviews C6, F8). Decided at the release: a bring-back that commits is the chip's press.
+                    HoldInBand(ref f, BandKind.CloseUp, false);
                 }
                 else if (OnTerminalPicture(p))
                 {
@@ -2042,6 +2354,8 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
 
     void Move(int id, Finger f, Vector2 p, Vector2 delta)
     {
+        // A78: a finger with no role until it lifts (a key mid-stroke, an edge commit, HOLD's thumb) moves nothing.
+        if (f.Inert) return;
         switch (f.Role)
         {
             case Role.Move:
@@ -2050,7 +2364,21 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             case Role.PhoneScreen:
                 FrontRoomsPhoneView.TouchMoved(id, PhonePixels(p));
                 break;
+            case Role.PhonePending:
+            case Role.PlasticPending:
+            case Role.BandPending:
+                // Held for its verdict: the view hears nothing of it until the classifier gives it back (GESTURE_SPEC 4.2).
+                strokeTrace.Add(FrontRoomsTouchMotion.Now, p.x);
+                Classify(id, f, p);
+                break;
+            case Role.PhoneDrive:
+                strokeTrace.Add(FrontRoomsTouchMotion.Now, p.x);
+                DriveFrame(id, f, p);
+                break;
+            case Role.PhoneHold:
+                break;
             case Role.Look:
+                if (id == lookId) lookTrace.Add(FrontRoomsTouchMotion.Now, p.x);
                 if (pinchId >= 0) { Pinch(p, PinchOther(id)); break; }
                 frameLook += LookDegrees(delta);
                 if ((p - f.Start).sqrMagnitude > TapSlop * TapSlop) { f.Moved = true; fingers[id] = f; }
@@ -2187,6 +2515,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     void End(int id, Finger f, Vector2 p, bool cancelled)
     {
         fingers.Remove(id);
+        // A78: HOLD's thumb lifting lets the phone go (a cancel is its lift too, GESTURE_SPEC 4.5); a finger with no role does nothing.
+        if (holdId == id) holdId = -1;
+        if (f.Inert) return;
         switch (f.Role)
         {
             case Role.Move:
@@ -2204,6 +2535,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 if (lookId == id)
                 {
                     lookId = -1;
+                    // A78, the ratchet guard's stamp (review C2): when this look lifted and how fast it was going sideways.
+                    leftLookLiftAt = FrontRoomsTouchMotion.Now;
+                    leftLookLiftSpeedX = lookTrace.Slope(leftLookLiftAt, FrontRoomsPhoneGesture.VelocityWindow);
                     var quick = FrontRoomsTouchMotion.Now - f.StartTime <= TapMaxSeconds;
                     var tap = !cancelled && quick && !f.Moved && (p - f.Start).sqrMagnitude <= TapSlop * TapSlop;
                     if (pinchId >= 0)
@@ -2213,6 +2547,10 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                         pinchId = -1;
                     }
                     else if (tap && menuState == MenuState.Inspect) frameZoomToggle = true;   // the second tap: the full view, and back
+                    // A78: a tap in the edge mark is the mark's (review m3); one on the phone leaving after a set-aside is dropped
+                    // (review m4): neither reaches the world.
+                    else if (tap && f.Mark) MarkTapped();
+                    else if (tap && f.OnDepartingBody) { }
                     // With the phone up a tap is a look, never a USE on the world (20_design D3, review 12-03): it would open a
                     // close-up, take a key or try a door past the phone's lock.
                     else if (tap && !FrontRoomsPhone.LocksWorld)
@@ -2228,8 +2566,34 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             case Role.Use:
                 if (useId == id) ReleaseUse();
                 break;
-            case Role.Phone:
-                if (phoneId == id) phoneId = -1;
+            case Role.PhoneDrive:
+                if (driveId == id) EndDrive(f, p, cancelled);
+                break;
+            case Role.PhoneHold:
+                break;
+            case Role.PhonePending:
+                // A glass or margin finger that never left its slop: the view's tap, which the view's rest guard drops after 0.5 s
+                // still (GESTURE_SPEC section 9).
+                FrontRoomsPhoneView.TouchEnded(id, PhonePixels(p), cancelled);
+                break;
+            case Role.PlasticPending:
+                // A tap on the plastic is a look tap (nothing while the phone holds the world) and L4's nudge: the phone gives a
+                // little to the right, "it slides sideways" (not under Reduce Motion). With PHONE BY TAP on it puts the phone away,
+                // timed as a key (Red's question 3, 2026-12-05 00:39); a resting thumb's lift is no tap.
+                if (!cancelled && FrontRoomsSettings.TouchPhoneByTap && FrontRoomsPhone.Raised && FrontRoomsTouchMotion.Now - f.StartTime < RestSeconds)
+                    framePhoneDown = true;
+                else if (LookTap(f, p, cancelled) && !FrontRoomsHandheld.ReduceMotion && !(ExternalInput && !Layout.InLookZone(f.Start)))
+                    StartNudge();
+                break;
+            case Role.BandPending:
+                if (cancelled) break;
+                // A tap in the edge mark is the mark's, never the world's (review m3): its nudge and PHONE for 2 s; with PHONE BY
+                // TAP on, the phone, timed as a key (question 3). A resting thumb's lift is no tap (RestSeconds, as PHONE BY TAP's
+                // on the plastic: check D1, a thumb parked 2 s on the groove must not raise the phone as it lifts). A tap on the
+                // phone leaving after a set-aside reaches nothing (review m4, check D1). Any other tap in the band is a look tap
+                // (a door, a key).
+                if (f.Mark) { if (FrontRoomsTouchMotion.Now - f.StartTime < RestSeconds) MarkTapped(); }
+                else if (!f.OnDepartingBody) LookTap(f, p, false);
                 break;
             case Role.PhoneScreen:
                 FrontRoomsPhoneView.TouchEnded(id, PhonePixels(p), cancelled);
@@ -2256,6 +2620,380 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 if (!cancelled) ResolveTerminalTouch(f, p);
                 break;
         }
+    }
+
+    // ---------------------------------------------------------------- the phone's strokes (A78)
+    // Red, 2026-12-04: "从左向右滑把手机暂时撇在一边" (20:39) and "手机滑回来的方式是从屏幕的右侧往左边滑，右侧边缘" (20:40). The
+    // design is runs/a78/final/GESTURE_SPEC.md; its numbers, the classifier, the commit rule and the drive are FrontRoomsPhoneGesture's,
+    // shared with the core and the Editor tests. Here: which finger is held, driven or let go, and the frame's intents.
+
+    /// <summary>Holds a finger on the phone for the classifier (GESTURE_SPEC 4.2): its region, slop and cone; its samples start.</summary>
+    void HoldOnPhone(ref Finger f, Role role, FrontRoomsPhoneGesture.Region region, float slop, float cone)
+    {
+        f.Role = role;
+        f.Region = region;
+        f.Slop = slop;
+        f.Cone = cone;
+        strokeTrace.Clear();
+        strokeTrace.Add(f.StartTime, f.Start.x);
+    }
+
+    /// <summary>Holds a finger in the band as a look (GESTURE_SPEC 4.3): 8 pt inward within 0.25 s, ±40°, makes it a bring-back when
+    /// it landed in the band itself (InBand); one that landed in the edge mark's rect beyond the band is held only for the mark's tap
+    /// and looks on any verdict (check D2).</summary>
+    void HoldInBand(ref Finger f, BandKind kind, bool mark)
+    {
+        f.Role = Role.BandPending;
+        f.Band = kind;
+        f.Mark = mark;
+        f.InBand = BandRect.Contains(f.Start);
+        f.Slop = FrontRoomsPhoneGesture.BandSlop;
+        f.Cone = FrontRoomsPhoneGesture.PushConeDeg;
+        strokeTrace.Clear();
+        strokeTrace.Add(f.StartTime, f.Start.x);
+    }
+
+    /// <summary>A stroke starting on a list or the reader pushes only within ±30° of the horizontal, since their own drag reads y
+    /// only (review C11); elsewhere ±40°.</summary>
+    static float PushCone(int id)
+    {
+        var target = FrontRoomsPhoneView.TargetOf(id);
+        return target == FrontRoomsPhoneScreens.TList || target == FrontRoomsPhoneScreens.TReader
+            ? FrontRoomsPhoneGesture.ListConeDeg : FrontRoomsPhoneGesture.PushConeDeg;
+    }
+
+    /// <summary>The ratchet guard (review C2): within 0.4 s of a look's lift that moved left faster than 100 pt/s, or while another
+    /// finger holds the look, a band touch is a look at once, with no hold and no verdict.</summary>
+    bool BandLooksAtOnce() =>
+        FrontRoomsPhoneGesture.ClassifyBand(Vector2.zero, 0f, FrontRoomsTouchMotion.Now - leftLookLiftAt, leftLookLiftSpeedX, lookId >= 0)
+            == FrontRoomsPhoneGesture.Verdict.Look;
+
+    /// <summary>Another finger is on the phone (review C4): the view's, held for a verdict, driving it, or HOLD's thumb; not the
+    /// stick's, a look's or one with no role.</summary>
+    bool PhoneHasFinger()
+    {
+        foreach (var pair in fingers)
+        {
+            var g = pair.Value;
+            if (g.Inert) continue;
+            if (g.Role == Role.PhoneScreen || g.Role == Role.PhonePending || g.Role == Role.PlasticPending || g.Role == Role.PhoneDrive
+                || g.Role == Role.PhoneHold) return true;
+        }
+        return false;
+    }
+
+    /// <summary>A finger is held for a verdict (on the phone or in the band).</summary>
+    bool StrokeHeld()
+    {
+        foreach (var pair in fingers)
+        {
+            var r = pair.Value.Role;
+            if (!pair.Value.Inert && (r == Role.PhonePending || r == Role.PlasticPending || r == Role.BandPending)) return true;
+        }
+        return false;
+    }
+
+    bool StrokeActive() => driveId >= 0 || StrokeHeld();
+
+    /// <summary>A second finger came onto the phone: a finger still held there is decided now, the view's on the glass and its margin,
+    /// a look on the plastic and PUT AWAY (review C4). A pinch never pushes.</summary>
+    void CompanyArrived()
+    {
+        strokeIds.Clear();
+        foreach (var pair in fingers)
+            if (!pair.Value.Inert && (pair.Value.Role == Role.PhonePending || pair.Value.Role == Role.PlasticPending)) strokeIds.Add(pair.Key);
+        foreach (var other in strokeIds)
+        {
+            var g = fingers[other];
+            var glass = g.Region == FrontRoomsPhoneGesture.Region.Glass || g.Region == FrontRoomsPhoneGesture.Region.Margin;
+            var v = FrontRoomsPhoneGesture.ClassifyUp(g.Region, g.Last - g.Start, FrontRoomsTouchMotion.Now - g.StartTime, g.Slop, 0f, g.Cone, true);
+            if (v != FrontRoomsPhoneGesture.Verdict.Theirs && v != FrontRoomsPhoneGesture.Verdict.Look)
+                v = glass ? FrontRoomsPhoneGesture.Verdict.Theirs : FrontRoomsPhoneGesture.Verdict.Look;
+            Decide(other, g, g.Last, v);
+        }
+    }
+
+    /// <summary>A held finger moved: the classifier's verdict, or still pending (GESTURE_SPEC 4.2-4.3). The band's guards were read
+    /// at its touch-down.</summary>
+    void Classify(int id, Finger f, Vector2 p)
+    {
+        var d = p - f.Start;
+        var now = FrontRoomsTouchMotion.Now;
+        var v = f.Role == Role.BandPending
+            ? FrontRoomsPhoneGesture.ClassifyBand(d, now - f.StartTime, 1e6f, 0f, false)
+            : FrontRoomsPhoneGesture.ClassifyUp(f.Region, d, now - f.StartTime, f.Slop, strokeTrace.Slope(now, FrontRoomsPhoneGesture.DeliberateWindow), f.Cone, false);
+        Decide(id, f, p, v);
+    }
+
+    /// <summary>Acts on a verdict: a push or a bring-back starts the drive; the view's gets this move (its own slop starts its pan or
+    /// scroll); a look applies the held displacement this frame and looks on. A bring-back starts only from the band itself: a touch
+    /// held in the edge mark's rect beyond it looks (check D2).</summary>
+    void Decide(int id, Finger f, Vector2 p, FrontRoomsPhoneGesture.Verdict v)
+    {
+        switch (v)
+        {
+            case FrontRoomsPhoneGesture.Verdict.Push:
+                if (f.Role != Role.BandPending) StartDrive(id, f, p, true);
+                break;
+            case FrontRoomsPhoneGesture.Verdict.BringBack:
+                if (f.Role == Role.BandPending)
+                {
+                    if (f.InBand) StartDrive(id, f, p, false);
+                    else ToLook(id, f, p);
+                }
+                break;
+            case FrontRoomsPhoneGesture.Verdict.Theirs:
+            case FrontRoomsPhoneGesture.Verdict.Look:
+                if (f.Role == Role.PhonePending)
+                {
+                    f.Role = Role.PhoneScreen;
+                    fingers[id] = f;
+                    FrontRoomsPhoneView.TouchMoved(id, PhonePixels(p));
+                }
+                else ToLook(id, f, p);
+                break;
+        }
+    }
+
+    /// <summary>A held plastic or band touch becomes the look, its held displacement applied this frame (at most about 8 pt, 1.6°
+    /// at LOOK SPEED 100 %); with the look already taken, or with a pad's mode on the plastic off the look side, it has no role.</summary>
+    void ToLook(int id, Finger f, Vector2 p)
+    {
+        var L = Layout;
+        var quiet = ExternalInput && f.Role == Role.PlasticPending && !L.InLookZone(f.Start);
+        if (!quiet && lookId < 0 && L.InLookZone(f.Start))
+        {
+            f.Role = Role.Look;
+            f.Moved = true;
+            lookId = id;
+            frameLook += LookDegrees(p - f.Start);
+            lookTrace.Clear();
+            lookTrace.Add(FrontRoomsTouchMotion.Now, p.x);
+        }
+        else f.Inert = true;
+        fingers[id] = f;
+    }
+
+    /// <summary>T, the drive's travel in points: the view's right edge to the body's left edge at Lift 1, plus 3 % of the body
+    /// (FrontRoomsPhone.AsideTravelPx; GESTURE_SPEC 5.2). From BodyRect while that is not published; half the frame at the least.</summary>
+    float TravelPoints
+    {
+        get
+        {
+            var scale = Mathf.Max(.01f, FrontRoomsHandheld.PointScale);
+            var travel = FrontRoomsPhone.AsideTravelPx / scale;
+            if (travel > 1f) return travel;
+            var body = FrontRoomsPhone.BodyRect;
+            if (body.width > 0f) travel = (FrontRoomsHandheld.ScreenPixels.x - body.xMin + FrontRoomsPhoneGesture.TravelMargin * body.width) / scale;
+            return Mathf.Max(travel, Layout.Frame.x * .5f);
+        }
+    }
+
+    /// <summary>The verdict was a push or a bring-back: this finger drives. A glass or margin finger is taken from the view (no tap;
+    /// its scroll or pan back where it started). A set-aside drives from Lift 1; a bring-back from the Lift it catches (0, or a
+    /// set-aside's completion caught in the band: review F4). The dock's and a close-up's drive nothing: decided at the release.</summary>
+    void StartDrive(int id, Finger f, Vector2 p, bool setAside)
+    {
+        EndNudge();
+        if (f.Role == Role.PhonePending) FrontRoomsPhoneView.TouchStolen(id);
+        driveSetAside = setAside;
+        driveMoves = setAside || f.Band == BandKind.Play;
+        driveStartX = f.Start.x;
+        driveSlop = f.Slop;
+        driveTicked = false;
+        driveLift0 = setAside ? 1f : Mathf.Clamp01(FrontRoomsPhone.Lift);
+        f.Role = Role.PhoneDrive;
+        fingers[id] = f;
+        driveId = id;
+        DriveFrame(id, f, p);
+    }
+
+    /// <summary>One frame of a drive (GESTURE_SPEC 5.2): Lift = L0 ∓ max(0, d − slop) / T, linear under the thumb. The tick where the
+    /// travel first crosses the commit point (L5, re-armed 8 pt back: review m2). In HOLD a bring-back commits at that crossing and
+    /// the thumb becomes the hold (section 7). A set-aside that brings the thumb within 8 pt of the view's right edge after 24 pt
+    /// commits there, as a release (review C7).</summary>
+    void DriveFrame(int id, Finger f, Vector2 p)
+    {
+        if (driveId != id) return;
+        var travel = (p.x - driveStartX) * (driveSetAside ? 1f : -1f);
+        var travelPoints = TravelPoints;
+        if (driveMoves) FrontRoomsPhone.Drive(FrontRoomsPhoneGesture.DriveLift(driveLift0, travel, driveSlop, travelPoints, driveSetAside), true);
+        var commitPoint = Mathf.Min(FrontRoomsPhoneGesture.CommitShare * travelPoints, FrontRoomsPhoneGesture.CommitPoints);
+        if (!driveTicked && travel >= commitPoint)
+        {
+            driveTicked = true;
+            FrontRoomsMobileHaptics.PhoneCommitted();
+        }
+        else if (driveTicked && travel < commitPoint - TapSlop) driveTicked = false;
+        if (!driveSetAside && f.Band != BandKind.CloseUp && FrontRoomsPhoneSettings.HoldToRaise && travel >= commitPoint)
+        {
+            driveId = -1;
+            Commit(f, -strokeTrace.Slope(FrontRoomsTouchMotion.Now, FrontRoomsPhoneGesture.VelocityWindow));
+            f.Role = Role.PhoneHold;
+            holdId = id;
+            fingers[id] = f;
+            return;
+        }
+        if (driveSetAside && Layout.Frame.x - p.x <= FrontRoomsPhoneGesture.EdgeCommitPoints && travel >= FrontRoomsPhoneGesture.EdgeCommitMinTravel)
+        {
+            driveId = -1;
+            Commit(f, strokeTrace.Slope(FrontRoomsTouchMotion.Now, FrontRoomsPhoneGesture.VelocityWindow));
+            f.Inert = true;
+            fingers[id] = f;
+        }
+    }
+
+    /// <summary>The driving finger lifts: the commit rule on its travel, its speed over the last 80 ms and its room to the view's edge
+    /// (GESTURE_SPEC 5.3); else it springs back, the core completing to the rules' rest. In HOLD a bring-back let go before its
+    /// commit point raises nothing (section 7); a close-up's needs no HOLD rule (its chip raises by RaiseOnMap, which stays up). A
+    /// cancelled touch changes no rule (section 4.5).</summary>
+    void EndDrive(Finger f, Vector2 p, bool cancelled)
+    {
+        driveId = -1;
+        var sign = driveSetAside ? 1f : -1f;
+        var travel = (p.x - driveStartX) * sign;
+        var v = strokeTrace.Slope(FrontRoomsTouchMotion.Now, FrontRoomsPhoneGesture.VelocityWindow) * sign;
+        var holdRule = !driveSetAside && f.Band != BandKind.CloseUp && FrontRoomsPhoneSettings.HoldToRaise;
+        var commit = !cancelled && !holdRule
+            && FrontRoomsPhoneGesture.Commits(travel, v, TravelPoints, Layout.Frame.x - p.x, driveSetAside, out _);
+        if (commit) Commit(f, v);
+        else if (driveMoves) FrontRoomsPhone.DriveEnd(false, cancelled ? 0f : v);
+    }
+
+    /// <summary>A stroke commits: the rules switch this frame through the direction-checked intent (the host lowers; or raises from
+    /// the Lift where the phone is), and the core completes the motion from the release's place and speed (游戏视觉's OUT or IN,
+    /// their spec section 1.5). <paramref name="v"/>: the thumb's speed toward the stroke's goal, pt/s. The tick plays if the
+    /// crossing did not (a commit by speed or at the edge: review m2). The cues learn: L3 at the first set-aside by touch, L2 after
+    /// two bring-backs from the band. The dock's bring-back is the timed raise out of the cradle and a close-up's is the chip's
+    /// press, both PhoneDown (GESTURE_SPEC 14, 15).</summary>
+    void Commit(Finger f, float v)
+    {
+        if (!driveTicked) FrontRoomsMobileHaptics.PhoneCommitted();
+        driveTicked = true;
+        if (driveSetAside)
+        {
+            frameLowerDown = true;
+            if (!TaughtPhoneAside) SetPhoneTaught(false, true);
+        }
+        else
+        {
+            if (f.Band == BandKind.Play) frameRaiseDown = true;
+            else framePhoneDown = true;
+            CountEdgeReturn();
+        }
+        if (driveMoves) FrontRoomsPhone.DriveEnd(true, v);
+    }
+
+    /// <summary>A tap in the edge mark (review m3): with PHONE BY TAP on it brings the phone, timed as a key (Red's question 3); else
+    /// the mark nudges 4 pt inward and shows PHONE for 2 s (L2), so a player tapping it as a button learns it slides. In HOLD the
+    /// groove held is PHONE BY TAP's input (Begin) and a tap's PhoneDown would raise nothing there, so a tap on the mark's word
+    /// beyond the band nudges the groove and shows PHONE instead (check D2).</summary>
+    void MarkTapped()
+    {
+        if (FrontRoomsSettings.TouchPhoneByTap && !FrontRoomsPhoneSettings.HoldToRaise && menuState == MenuState.Playing && !FrontRoomsPhone.Raised)
+            framePhoneDown = true;
+        else MarkTappedAt = FrontRoomsTouchMotion.Now;
+    }
+
+    /// <summary>A held touch that lifted inside its slop: a look tap, as a look's (a door or a key under it; in a close-up the full
+    /// view). Nothing while the phone holds the world (20_design D3), nor from a pad's quiet plastic. True when the lift was a tap.</summary>
+    bool LookTap(Finger f, Vector2 p, bool cancelled)
+    {
+        var tap = !cancelled && FrontRoomsTouchMotion.Now - f.StartTime <= TapMaxSeconds && (p - f.Start).sqrMagnitude <= TapSlop * TapSlop;
+        if (!tap) return false;
+        if (menuState == MenuState.Inspect) { frameZoomToggle = true; return true; }
+        if (ExternalInput && f.Role == Role.PlasticPending && !Layout.InLookZone(f.Start)) return true;
+        if (FrontRoomsPhone.LocksWorld) return true;
+        var frame = Layout.Frame;
+        LookTapped?.Invoke(new Vector2(p.x / Mathf.Max(1f, frame.x), p.y / Mathf.Max(1f, frame.y)));
+        return true;
+    }
+
+    /// <summary>L4 (GESTURE_SPEC 16; the guided design's L4): a tap on the plastic moves the phone 6 pt to the right and back over
+    /// 0.24 s, Lift dipping to 1 - 6/T, so a player who taps the phone looking for a button sees it slides sideways. The touch
+    /// layer's own drive (held false: the core posts no AsideDragStarted for it); on the vertical axis the view ignores it, as any
+    /// drive. 游戏视觉 may decline it (one constant: NudgePoints).</summary>
+    void StartNudge()
+    {
+        if (driveId >= 0 || !FrontRoomsPhone.Raised) return;
+        EndNudge();
+        nudging = true;
+        nudgeAt = FrontRoomsTouchMotion.Now;
+        TickNudge();
+    }
+
+    /// <summary>One frame of the nudge: a drive is never left on without a Drive this frame (the core ends it then).</summary>
+    void TickNudge()
+    {
+        if (!nudging) return;
+        var t = (FrontRoomsTouchMotion.Now - nudgeAt) / NudgeSeconds;
+        if (t >= 1f || driveId >= 0 || !FrontRoomsPhone.Raised || menuState != MenuState.Playing) { EndNudge(); return; }
+        FrontRoomsPhone.Drive(1f - NudgePoints / TravelPoints * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t)), false);
+    }
+
+    /// <summary>
+    /// After this frame's fingers and the stick, before the snapshot (review F3; GESTURE_SPEC 4.5). A pad's or keyboard's PHONE
+    /// during a stroke or HOLD's hold, or a RUN that puts the raised phone away during a stroke (A79), ends the stroke with no
+    /// decision: the key's or RUN's own lower or raise follows in the host, and the core runs that move from the current Lift and
+    /// speed. A stroke whose rules changed under it some other way (the catch, a raise from code) ends the same way.
+    /// </summary>
+    void StrokesAfterTouches()
+    {
+        var held = StrokeHeld();
+        if (driveId >= 0 || held || holdId >= 0)
+        {
+            var key = ExternalInput && FrontRoomsInput.PhysicalFrame().PhoneDown;
+            // RUN's press this frame: a run begun now, or a winded RUN's press (系统设计 2026-12-05c), both putting the phone away
+            var run = (driveId >= 0 || held) && FrontRoomsPhone.Raised && ((Running && runBeganFrame == Time.frameCount) || WindedRunPressed);
+            if (key || run || RulesTurnedUnderStroke()) EndStrokeForKey();
+        }
+        if (nudging && ExternalInput && FrontRoomsInput.PhysicalFrame().PhoneDown) EndNudge();
+        TickNudge();
+        var band = false;
+        foreach (var pair in fingers) if (pair.Value.Role == Role.BandPending && !pair.Value.Inert) band = true;
+        BandTouched = band;
+    }
+
+    /// <summary>The rules moved under a stroke without it: a set-aside's phone no longer raised, a bring-back's raised, a held finger
+    /// on the phone with the phone gone, a held band touch with the band gone.</summary>
+    bool RulesTurnedUnderStroke()
+    {
+        var raised = FrontRoomsPhone.Raised;
+        if (driveId >= 0 && (driveSetAside ? !raised : raised)) return true;
+        var bandLive = BandLive;
+        foreach (var pair in fingers)
+        {
+            var g = pair.Value;
+            if (g.Inert) continue;
+            if ((g.Role == Role.PhonePending || g.Role == Role.PlasticPending) && !raised) return true;
+            if (g.Role == Role.BandPending && !bandLive) return true;
+        }
+        return false;
+    }
+
+    /// <summary>A key mid-stroke (review F3): the drive ends with no decision, no commit and no spring-back, so the key's own move
+    /// continues from the current Lift and speed in the core; every finger on a stroke, and HOLD's thumb (a key while the thumb
+    /// holds is a key's, GESTURE_SPEC section 7), has no role until it lifts. This frame's touch intents stay false: the key wins.</summary>
+    void EndStrokeForKey()
+    {
+        if (driveId >= 0 && driveMoves) FrontRoomsPhone.DriveEnd(false, 0f);
+        driveId = -1;
+        holdId = -1;
+        strokeIds.Clear();
+        foreach (var pair in fingers)
+        {
+            var r = pair.Value.Role;
+            if (r == Role.PhoneDrive || r == Role.PhoneHold || r == Role.PhonePending || r == Role.PlasticPending || r == Role.BandPending)
+                strokeIds.Add(pair.Key);
+        }
+        foreach (var id in strokeIds)
+        {
+            var g = fingers[id];
+            if (g.Role == Role.PhonePending && !g.Inert) FrontRoomsPhoneView.TouchStolen(id);
+            g.Inert = true;
+            fingers[id] = g;
+        }
+        framePhoneDown = frameRaiseDown = frameLowerDown = false;
     }
 
     Vector2 ViewportOf(Vector2 p) => new Vector2(p.x / Mathf.Max(1f, Layout.Frame.x), p.y / Mathf.Max(1f, Layout.Frame.y));
@@ -2316,8 +3054,11 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 TranscriptToggled?.Invoke();
                 break;
             case Button.SprintToggle:
-                // A raise ends a run, so with the phone up a tap turns RUN on: RUN, which puts the phone away (A79).
+                // A raise ends a run, so with the phone up a tap turns RUN on: RUN, which puts the phone away (A79). Winded the tap
+                // turns nothing on, but with the phone up it is RUN's press for this frame, which puts the phone away with no run
+                // (系统设计 2026-12-05c).
                 if (!Winded) SetRunning(!Running);
+                else if (FrontRoomsPhone.Raised) windedRunFrame = Time.frameCount;
                 break;
             case Button.PhoneBack:
                 FrontRoomsPhoneView.Back();
@@ -2497,11 +3238,17 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         fingers.Clear();
 #endif
         FrontRoomsPhoneView.TouchCancelAll();
-        phoneId = -1;
-        framePhoneDown = false;
+        // A78: a drive in progress ends cancelled, the core completing to the rules' rest (snapping while the phone is hidden: a
+        // pause, a menu); HOLD's thumb is gone; this frame's phone presses drop (BUILD_BRIEF 3.6; GESTURE_SPEC 4.5).
+        if (driveId >= 0 && driveMoves) FrontRoomsPhone.DriveEnd(false, 0f);
+        EndNudge();
+        driveId = holdId = -1;
+        framePhoneDown = frameRaiseDown = frameLowerDown = false;
+        BandTouched = false;
         moveId = lookId = pinchId = -1;
         shotBackArmed = false;
         SetRunning(false);
+        windedRunFrame = -1;
         CurrentGait = FrontRoomsGait.Still;
         RunReach = 0f;
         PressedButton = Button.None;

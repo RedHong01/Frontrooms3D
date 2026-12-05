@@ -27,8 +27,10 @@ public static class FrontRoomsPhoneSettings
     public static int SizePercent { get; private set; } = 100;
     /// <summary>REDUCE SCREEN EFFECTS: the low warning a steady dim, the docked charging bar a still outline, the A/B swap
     /// a 0.4 s crossfade (spec section 9).</summary>
+    [UnityEngine.Scripting.Preserve]
     public static bool ReduceEffects { get; private set; }
     /// <summary>The low warning dims the backlight once, smoothly, instead of a two-frame flicker.</summary>
+    [UnityEngine.Scripting.Preserve]
     public static bool SteadyWarning { get; private set; }
     /// <summary>RAISE PHONE: HOLD (up while held) instead of TOGGLE.</summary>
     public static bool HoldToRaise { get; private set; }
@@ -41,14 +43,20 @@ public static class FrontRoomsPhoneSettings
     public static int Version { get; private set; }
     public static event Action Changed;
 
+    // [Preserve] on the five 游戏视觉's body binds by name (FrontRoomsPhoneBody.CoreLink: EffectsOff, WarningSteady and MotionOff,
+    // and ReduceEffects and SteadyWarning where the first two are missing): iOS strips managed code at Low, and a member only
+    // reflection reads may go (FrontRoomsMapWorld.KeepClearAtStart's convention).
     /// <summary>REDUCE SCREEN EFFECTS alone: 游戏视觉's body crossfades the A/B swap and its cradle draws the charging bar
     /// as an outline (spec section 9).</summary>
+    [UnityEngine.Scripting.Preserve]
     public static bool EffectsOff => ReduceEffects;
     /// <summary>Nothing on the phone moves for show: the docked screen's charging bar stands still as an outline. Either
     /// switch.</summary>
+    [UnityEngine.Scripting.Preserve]
     public static bool MotionOff => ReduceEffects || FrontRoomsSettings.ReduceFlashing;
     /// <summary>The steady dim instead of the flicker: its own switch, REDUCE SCREEN EFFECTS or REDUCE FLASHING (spec
     /// section 9 and IA section 8.2 agree; until 12-04 REDUCE SCREEN EFFECTS alone still flickered).</summary>
+    [UnityEngine.Scripting.Preserve]
     public static bool WarningSteady => SteadyWarning || ReduceEffects || FrontRoomsSettings.ReduceFlashing;
 
     /// <summary>One call for all six values (设置菜单's IA.md section 8.3 names). Out-of-range values are clamped.</summary>
