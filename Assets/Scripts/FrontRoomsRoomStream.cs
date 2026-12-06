@@ -1486,7 +1486,13 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
     // door is shut and held (StartRunInPlace), its +Z face on the map side, unseen. Only with the map's station (floor 1's start
     // group carved); FrontRoomsStationDress gives the static entrance the same face. FrontRooms3DGame.cs is not touched: its
     // static event is listened to, as FrontRoomsStationDress does.
+    // space_frame (12-05): the face's casing and guards are spawned on the held title, when the slot is planned with a station
+    // (MapPrebuilt), switched off under this stream's own holder ("station face parts (held for the run)", a child of the stream's
+    // transform, outside every room root, so no room pass meets them), and at MapRunStarted handed to SetStationFace for the
+    // terminal pair only, which reparents them in place of spawning; the set is then released (whatever was not taken goes).
+    // Without a set (no slot: a retry, WebGL, title loading off; a second run in one scene) the face spawns its parts as before.
     static FrontRoomsRoomStream stationFaceStream;
+    FrontRoomsDoubleDoorKit.HeldStationParts heldStationFace;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void HookStationFace()
@@ -1496,15 +1502,45 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         FrontRooms3DGame.MapRunStarted += OnMapRunStartedStationFace;
     }
 
+    // As the station dressers hook it (after SubsystemRegistration). MapPrebuiltDiscarded is not listened to: the set is the
+    // stream's, not the slot's, and the run's map still decides at MapRunStarted whether it is taken.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
+    static void HookStationFacePrebuilt()
+    {
+#if !((UNITY_WEBGL && !UNITY_EDITOR) || FRONTROOMS_WEBGL_PREVIEW)
+        FrontRooms3DGame.MapPrebuilt -= OnMapPrebuiltStationFace;
+        FrontRooms3DGame.MapPrebuilt += OnMapPrebuiltStationFace;
+#endif
+    }
+
+    static void OnMapPrebuiltStationFace(FrontRoomsMapWorld slot)
+    {
+        var stream = stationFaceStream;
+        if (stream == null || !stream.initialized || stream.frozen || !stream.isActiveAndEnabled || slot == null || !slot.HasStation
+            || FrontRoomsDoubleDoorKit.Today) return;
+        if (stream.heldStationFace != null && stream.heldStationFace.Intact) return;
+        FrontRoomsDoubleDoorKit.Release(stream.heldStationFace);
+        stream.heldStationFace = FrontRoomsDoubleDoorKit.HoldStationParts(stream.transform);
+    }
+
     static void OnMapRunStartedStationFace(FrontRoomsMapWorld map, FrontRoomsMapHunter relay)
     {
         var stream = stationFaceStream;
-        if (stream == null || !stream.frozen || map == null || !map.HasStation || FrontRoomsDoubleDoorKit.Today) return;
-        var terminal = stream.FindSequence(stream.terminalSequence);
-        if (terminal?.door == null) return;
-        FrontRoomsDoubleDoorKit.SetStationFace(terminal.door, true);
-        // No pop-in (STREAM-LOD): the face's kits are new in a room in sight; they keep their detail until the start door shuts.
-        stream.HoldDetail(terminal.root);
+        var held = stream != null ? stream.heldStationFace : null;
+        if (stream != null) stream.heldStationFace = null;
+        try
+        {
+            if (stream == null || !stream.frozen || map == null || !map.HasStation || FrontRoomsDoubleDoorKit.Today) return;
+            var terminal = stream.FindSequence(stream.terminalSequence);
+            if (terminal?.door == null) return;
+            FrontRoomsDoubleDoorKit.SetStationFace(terminal.door, true, held);
+            // No pop-in (STREAM-LOD): the face's kits are new in a room in sight; they keep their detail until the start door shuts.
+            stream.HoldDetail(terminal.root);
+        }
+        finally
+        {
+            FrontRoomsDoubleDoorKit.Release(held);
+        }
     }
 
     /// <summary>The look of the stream door whose pivot this is ("double door left / right hinge"), Level0 for any other
@@ -2521,7 +2557,10 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
     // right follows 22-38 ms later with its own push and keep, and neither leaf rests exactly where the other does, so a pair
     // never moves as one. Every room's pair differs a little (its sequence). The stops stay below 88 deg: the construction
     // margin to the side returns is kept and a rebound only ever turns a leaf back toward the opening's centre line.
-    const float DoorOpenDegrees = 88f, StreamContactSeconds = .78f, StreamPushSeconds = .16f, StreamKeep = .85f;
+    // Animator's pass (2026-12-05): the carry brakes progressively into the stops (FrontRoomsDoorSwing.Carry), keeping 70 % of its
+    // speed there (85 % before), and the leaves float off their stops on the hinges' damped springs (StreamStop): about 6 deg,
+    // a second float of about 2, home softly; the stops' clock (StreamContactSeconds) is unchanged.
+    const float DoorOpenDegrees = 88f, StreamContactSeconds = .78f, StreamPushSeconds = .16f, StreamKeep = .70f;
 
     /// <summary>The natural swing on (default). Off: today's smoothstep for every opening and closing, exactly (tools' A/B).</summary>
     public static bool NaturalDoorSwing = true;

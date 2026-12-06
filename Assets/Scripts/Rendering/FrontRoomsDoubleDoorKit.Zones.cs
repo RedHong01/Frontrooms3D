@@ -31,7 +31,11 @@ using UnityEngine;
 ///                pool's doors with PoolDoorsLive (true since 2026-11-12, see there).
 /// Station D (D-3) is not a zone: the start door is a Level0 pair whose +Z face takes the station's own language
 /// (SetStationFace: a 38 mm pressed-steel casing over a bronze lining cap, stainless casing guards, 630 barrels), on both
-/// builders: the stream's terminal pair (at MapRunStarted, shut and held) and StationDress's static entrance.
+/// builders: the stream's terminal pair (at MapRunStarted, shut and held) and StationDress's static entrance. The stream's
+/// casing and guards are spawned on the held title (space_frame, 12-05: HoldStationParts at MapPrebuilt, switched off under a
+/// holder of the stream's own, outside every room) and handed to SetStationFace for its terminal pair at MapRunStarted, where
+/// EnsureStationParts reparents them in place of spawning; only the stream passes a held set, so the static entrance (and
+/// any start without one) spawns as before.
 /// How a look is worn, with no visible pop and no allocation in a recycle: the stream builds today's pair and, under the same
 /// pivots, carriers and slabs, every zone part its programme needs, switched off (Prepare); a re-dress (Dress) switches parts,
 /// swaps the slabs' shared meshes and materials and the hinges' material, and re-aims a lite whose form changes
@@ -649,11 +653,16 @@ public static partial class FrontRoomsDoubleDoorKit
     /// leaves, F4b, the oak saddle, the -Z face, the BUSINESS HOURS plate 75 mm out, the rail and base stop 50 mm out (the band
     /// ends at today's 1.250), no header panel, render-only. Builds its parts on first use. No-op under Today.
     /// </summary>
-    public static void SetStationFace(Pair pair, bool on)
+    public static void SetStationFace(Pair pair, bool on) => SetStationFace(pair, on, null);
+
+    /// <summary>As SetStationFace(pair, on), the casing and guards taken from <paramref name="held"/> (HoldStationParts) when
+    /// it is intact and the pair has none yet, in place of spawning them (space_frame, 12-05: the stream's terminal pair).
+    /// The caller still Releases the set afterwards (whatever was not taken goes with it).</summary>
+    public static void SetStationFace(Pair pair, bool on, HeldStationParts held)
     {
         if (pair == null || on == pair.StationFace || (on && Today)) return;
         if (on && pair.Faces == Faces.Both && pair.Zone != Zone.Level0) Dress(pair, Zone.Level0, 0);
-        if (on && !EnsureStationParts(pair)) return;
+        if (on && !EnsureStationParts(pair, held)) return;
         pair.StationFace = on;
         SetActive(pair.todayFrame, !on);
         SetActive(pair.stationWalnut, on);
@@ -665,31 +674,135 @@ public static partial class FrontRoomsDoubleDoorKit
             if (pair.bodyHinges[k] != null) pair.bodyHinges[k].sharedMaterial = barrels;
     }
 
-    static bool EnsureStationParts(Pair pair)
+    // The parts as today spawns them, in today's order: the casing, then guard -x and +x, each switched off; with an intact held
+    // set they are reparented onto the frame instead (local pose kept bit for bit, then written again from the same constants),
+    // so the frame's children come in today's order, the walnut part last.
+    static bool EnsureStationParts(Pair pair, HeldStationParts held)
     {
         if (pair.stationCasing != null) return true;
-        var casing = FrontRoomsKitLibrary.Spawn(StationCasingKit, pair.Frame, Vector3.zero, Quaternion.identity, null, false, "door casing steel (station face)", false);
+        var take = held != null && held.Intact;
+        var casing = take ? Adopt(held.casing, pair.Frame, Vector3.zero, Quaternion.identity) : SpawnStationCasing(pair.Frame);
         if (casing == null)
         {
             if (warnedZones.Add(Zone.Level0)) Debug.LogWarning("[FrontRooms3D] zone doors: " + StationCasingKit + " missing; station D keeps today's face");
             return false;
         }
-        casing.SetActive(false);
         for (var i = 0; i < 2; i++)
         {
-            var at = new Vector3(i == 0 ? -RiseX : RiseX, GuardMidY, FaceZ);
-            var g = FrontRoomsKitLibrary.Spawn(Guard38Kit, pair.Frame, at, i == 0 ? Quaternion.Euler(0f, 0f, 180f) : Quaternion.identity, null, false,
-                "door casing guard +Z " + (i == 0 ? "-x" : "+x") + " (station face)", false);
+            GameObject g;
+            if (take)
+            {
+                StationGuardPose(i, out var at, out var turn);
+                g = Adopt(held.guards[i], pair.Frame, at, turn);
+            }
+            else g = SpawnStationGuard(pair.Frame, i);
             if (g == null) continue;
-            Guarded(g);
-            g.SetActive(false);
             pair.guards38[i] = g;
         }
+        if (take) held.taken = true;
         var both = pair.Faces == Faces.Both;
         pair.stationWalnut = Part(pair.Frame, both ? "door frame lining and casing -Z" : "door linings", both ? FrameMeshMinusZ() : LiningsMesh(), pair.materials.walnut);
         pair.stationWalnut.SetActive(false);
         pair.stationCasing = casing;
         return true;
+    }
+
+    /// <summary>
+    /// The station face's casing and guards spawned ahead of the run (space_frame, 12-05), for the one pair that will take them
+    /// (the stream's terminal pair, known only at Space): under a holder of their own, switched off, as EnsureStationParts would
+    /// spawn them. The stream keeps the set from MapPrebuilt and passes it to SetStationFace at MapRunStarted, then Releases it.
+    /// </summary>
+    public sealed class HeldStationParts
+    {
+        internal GameObject holder, casing;
+        internal readonly GameObject[] guards = new GameObject[2];
+        internal readonly bool[] guardSpawned = new bool[2];
+        internal bool taken;
+
+        /// <summary>Nothing taken yet and every part it spawned still there.</summary>
+        internal bool Intact
+        {
+            get
+            {
+                if (taken || holder == null || casing == null) return false;
+                for (var i = 0; i < 2; i++)
+                    if (guardSpawned[i] && guards[i] == null) return false;
+                return true;
+            }
+        }
+    }
+
+    /// <summary>The held set's holder (a child of the stream's own transform, outside every room root).</summary>
+    public const string HeldStationName = "station face parts (held for the run)";
+
+    /// <summary>Spawns the station face's casing and both guards under a new holder below <paramref name="parent"/>, each
+    /// switched off, by the code EnsureStationParts spawns them with (and builds the -Z frame mesh it will need). Null under
+    /// Today, without a parent, or when the casing kit is missing (nothing is left behind; the run then logs as today).</summary>
+    public static HeldStationParts HoldStationParts(Transform parent)
+    {
+        if (Today || parent == null) return null;
+        FrameMeshMinusZ();
+        var holder = new GameObject(HeldStationName);
+        holder.transform.SetParent(parent, false);
+        var held = new HeldStationParts { holder = holder };
+        held.casing = SpawnStationCasing(holder.transform);
+        if (held.casing == null)
+        {
+            UnityEngine.Object.Destroy(holder);
+            return null;
+        }
+        for (var i = 0; i < 2; i++)
+        {
+            held.guards[i] = SpawnStationGuard(holder.transform, i);
+            held.guardSpawned[i] = held.guards[i] != null;
+        }
+        return held;
+    }
+
+    /// <summary>Ends a held set: its holder is destroyed with whatever was not taken (taken parts are the pair's now).</summary>
+    public static void Release(HeldStationParts held)
+    {
+        if (held == null) return;
+        if (held.holder != null) UnityEngine.Object.Destroy(held.holder);
+        held.holder = held.casing = null;
+        held.guards[0] = held.guards[1] = null;
+        held.taken = true;
+    }
+
+    static GameObject SpawnStationCasing(Transform parent)
+    {
+        var casing = FrontRoomsKitLibrary.Spawn(StationCasingKit, parent, Vector3.zero, Quaternion.identity, null, false, "door casing steel (station face)", false);
+        if (casing != null) casing.SetActive(false);
+        return casing;
+    }
+
+    // The guard kit's place on the frame: the +Z face at each jamb (0 -x, 1 +x); the -x one turned 180 degrees about z.
+    static void StationGuardPose(int i, out Vector3 at, out Quaternion turn)
+    {
+        at = new Vector3(i == 0 ? -RiseX : RiseX, GuardMidY, FaceZ);
+        turn = i == 0 ? Quaternion.Euler(0f, 0f, 180f) : Quaternion.identity;
+    }
+
+    static GameObject SpawnStationGuard(Transform parent, int i)
+    {
+        StationGuardPose(i, out var at, out var turn);
+        var g = FrontRoomsKitLibrary.Spawn(Guard38Kit, parent, at, turn, null, false, "door casing guard +Z " + (i == 0 ? "-x" : "+x") + " (station face)", false);
+        if (g == null) return null;
+        Guarded(g);
+        g.SetActive(false);
+        return g;
+    }
+
+    // A held part onto the frame: SetParent(frame, false) keeps its local position, rotation and scale; the pose is written
+    // again from the same constants Spawn wrote.
+    static GameObject Adopt(GameObject part, Transform frame, Vector3 at, Quaternion turn)
+    {
+        if (part == null) return null;
+        var t = part.transform;
+        t.SetParent(frame, false);
+        t.localPosition = at;
+        t.localRotation = turn;
+        return part;
     }
 
     /// <summary>Today's FrameMesh(true) less its +Z casing: the linings and the -Z casing, vertex for vertex.</summary>

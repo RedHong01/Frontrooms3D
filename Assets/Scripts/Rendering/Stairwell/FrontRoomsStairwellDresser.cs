@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using FrontRooms.Map;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -55,6 +56,13 @@ using UnityEngine.Rendering.Universal;
 /// leaves' stair faces take the own-lights finish (no skin needed), the band stops at the 2 in frame face, the two closers' shoes
 /// move onto the new frame face (11.1 mm proud of the stair wall, as F4, not the boxes' 20 mm). Today = true (WebGL players
 /// always) is today's dress byte for byte.
+///
+/// Behind the running title (structures_assets/stair_title/design.md, 2026-12-05): the slot's floor-1 plates are pre-baked from
+/// MapPrebuilt in the order a player meets them (FrontRoomsStairSigns.Prebake, a budget a frame), and the EXIT step's dress is the
+/// same statements in the same order, cut into pieces (the vestibule's S1-S13, the leaf's L1-L3): each handler makes the groups its
+/// once-per-build guards read, then FrontRoomsStairWork runs the pieces, queued while the slot builds behind the title
+/// (FrontRoomsStairWork.Deferring), at once and in order everywhere else. The fixed plates (FarDoor, NotAnExit, LetterA) are held
+/// for the dresser's life, so a later floor's EXIT never bakes them again.
 /// </summary>
 [DefaultExecutionOrder(1000)]
 public sealed class FrontRoomsStairwellDresser : MonoBehaviour
@@ -227,13 +235,16 @@ public sealed class FrontRoomsStairwellDresser : MonoBehaviour
         public int k;
         public Closer closer;
         public Transform housing, lensGo;
+        // its pieces have all run (Tick leaves it alone until then)
+        public bool ready;
     }
 
     ExitDress exit;
     readonly List<ShellDress> shells = new List<ShellDress>();
+    // The floor's per-stair plates (ExitDoor, IdSign, IdSignFar for heldK) and the fixed ones (k-independent, held for the dresser's life).
     readonly List<FrontRoomsStairSigns.PlateSet> held = new List<FrontRoomsStairSigns.PlateSet>();
-    readonly List<FrontRoomsStairSigns.Plate> pendingPlates = new List<FrontRoomsStairSigns.Plate>();
-    int pendingK = -1;
+    readonly List<FrontRoomsStairSigns.PlateSet> heldFixed = new List<FrontRoomsStairSigns.PlateSet>();
+    int heldK = -1;
     MaterialPropertyBlock block;
 
     public int ExitBuildsDressed { get; private set; }
@@ -262,43 +273,50 @@ public sealed class FrontRoomsStairwellDresser : MonoBehaviour
         registry.Remove(this);
         foreach (var p in held) FrontRoomsStairSigns.Release(p);
         held.Clear();
+        foreach (var p in heldFixed) FrontRoomsStairSigns.Release(p);
+        heldFixed.Clear();
     }
 
     /// <summary>
     /// The run's floor (1 = LEVEL 0). This floor's per-stair plates (the ID signs and the EXIT door's NO REENTRY) are
-    /// baked one per frame from the next LateUpdate, off the floor change's frame; a dressing that needs one sooner
-    /// bakes it then.
+    /// pre-baked over the following frames (FrontRoomsStairSigns.Prebake, FrontRoomsStairWork's budget), off the floor change's
+    /// frame; a dressing that needs one sooner finishes it then (Acquire). The fixed plates are pre-baked once and held. Behind the
+    /// title all six go in the order a player meets them: LetterA (the EXIT's maze face), ExitDoor, IdSign, IdSignFar, FarDoor,
+    /// NotAnExit.
     /// </summary>
     public void SetFloor(int f)
     {
         // Idempotent (title-time loading: the same map can be told floor 1 at MapPrebuilt and again at MapRunStarted): the
-        // floor's plates already held or queued stay. A fresh dresser (nothing held, nothing queued) always queues.
+        // floor's plates already held stay. A fresh dresser (nothing held) always pre-bakes.
         var target = Mathf.Max(1, f);
-        if (target == floor && pendingK == Mathf.Max(0, target - 1) && (held.Count > 0 || pendingPlates.Count > 0)) return;
+        if (target == floor && heldK == Mathf.Max(0, target - 1) && held.Count > 0) return;
         floor = target;
-        pendingK = StairK;
-        pendingPlates.Clear();
-        pendingPlates.Add(FrontRoomsStairSigns.Plate.ExitDoor);
-        pendingPlates.Add(FrontRoomsStairSigns.Plate.IdSign);
-        pendingPlates.Add(FrontRoomsStairSigns.Plate.IdSignFar);
+        heldK = StairK;
         foreach (var p in held) FrontRoomsStairSigns.Release(p);
         held.Clear();
+        var fixedNeeded = heldFixed.Count == 0;
+        if (fixedNeeded && FrontRoomsStairWork.Deferring) Hold(heldFixed, FrontRoomsStairSigns.Plate.LetterA, 0);
+        Hold(held, FrontRoomsStairSigns.Plate.ExitDoor, heldK);
+        Hold(held, FrontRoomsStairSigns.Plate.IdSign, heldK);
+        Hold(held, FrontRoomsStairSigns.Plate.IdSignFar, heldK);
+        if (!fixedNeeded) return;
+        if (heldFixed.Count == 0) Hold(heldFixed, FrontRoomsStairSigns.Plate.LetterA, 0);
+        Hold(heldFixed, FrontRoomsStairSigns.Plate.FarDoor, 0);
+        Hold(heldFixed, FrontRoomsStairSigns.Plate.NotAnExit, 0);
+    }
+
+    static void Hold(List<FrontRoomsStairSigns.PlateSet> into, FrontRoomsStairSigns.Plate p, int k)
+    {
+        var set = FrontRoomsStairSigns.Prebake(p, k);
+        if (set != null) into.Add(set);
     }
 
     /// <summary>Tools: the floor and its plates at once (the harness drives NextFloor itself).</summary>
     public void SetFloorForTools(int f)
     {
         SetFloor(f);
-        while (pendingPlates.Count > 0) BakeOnePending();
-    }
-
-    void BakeOnePending()
-    {
-        if (pendingPlates.Count == 0) return;
-        var p = pendingPlates[0];
-        pendingPlates.RemoveAt(0);
-        var set = FrontRoomsStairSigns.Acquire(p, pendingK);
-        if (set != null) held.Add(set);
+        foreach (var p in held) FrontRoomsStairSigns.Finish(p);
+        foreach (var p in heldFixed) FrontRoomsStairSigns.Finish(p);
     }
 
     void CatchUp()
@@ -320,77 +338,126 @@ public sealed class FrontRoomsStairwellDresser : MonoBehaviour
         // The stairwell first (it outlives the build); then the build itself, once.
         DressShellFor(map.ExitCell);
         if (leaf.Find(LeafDressName) != null) return;
-        var k = StairK;
-        var e = new ExitDress { door = door, leaf = leaf, frame = frame, k = k };
+        var b = new LeafBuild(this) { e = new ExitDress { door = door, leaf = leaf, frame = frame, k = StairK } };
 
         // The push face: the side the map hung the crossbar on (the EXIT swings +1: +X, N's side), as A13 reads it.
         var bar = leaf.Find(FrontRoomsMapWorld.ExitCrossbarName);
-        var push = bar != null ? (bar.localPosition.x >= 0f ? 1f : -1f) : (door.swing >= 0f ? 1f : -1f);
-        var face = ModuleUnits.DoorLeafThickness * .5f;
+        b.push = bar != null ? (bar.localPosition.x >= 0f ? 1f : -1f) : (door.swing >= 0f ? 1f : -1f);
+        b.kits = KitsLive;
 
-        // Finishes: the map's cube leaf and its EXIT frame take the steel finishes (their renderers' material only).
-        var kits = KitsLive;
-        var leafRenderer = door.leaf != null ? door.leaf.GetComponent<Renderer>() : null;
-        if (leafRenderer != null) leafRenderer.sharedMaterial = FrontRoomsStairKit.Leaf;
-        // Stairwell doors: the kits draw the leaf and the frame; the map's cube and trim stay (collider, A13's and this dress's
-        // parents) but are not drawn.
-        if (kits && leafRenderer != null) leafRenderer.forceRenderingOff = true;
-        foreach (var r in frame.GetComponentsInChildren<Renderer>(true))
-        {
-            if (r.transform != frame) continue;   // only the map's own frame mesh, never A13's or this dress's children
-            r.sharedMaterial = FrontRoomsStairKit.Frame;
-            // C23: the EXIT frame casts no shadow (the map's rule; kept if a rebuild ever forgets it).
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            if (kits) r.forceRenderingOff = true;
-        }
-        var sign = map.ExitSign;
-        if (sign != null)
-        {
-            if (Mathf.Abs(sign.EmissionGain - FrontRoomsMapWorld.ExitSignEmissionGain) > 1e-4f)
-                Debug.LogWarning("[StairwellA] EXIT sign EmissionGain " + sign.EmissionGain + " (expected " + FrontRoomsMapWorld.ExitSignEmissionGain + ")");
-            foreach (var r in sign.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
-        }
-
+        // The build's two groups now: the guard above reads the leaf's, and A13's frame group follows this one under the frame, as
+        // before. Everything else hangs on them in pieces L1-L3 (FrontRoomsStairWork: queued behind the title, at once elsewhere).
         // On the leaf rig (swings, jolts and rattles with the leaf).
         var ld = NewChild(leaf, LeafDressName);
-        var owner = ld.gameObject.AddComponent<FrontRoomsStairDressOwner>();
-        e.leafDress = ld;
-        Knuckles(ld, -push);
-        // Stairwell doors: the hollow-metal leaf (its stair face already in the own-lights finish, its F13 cut-out made).
-        if (kits) KitUnder(ld, LeafKit, push, KitLeafName, true);
-        // The pull face's skin (the safe zone): the map's cube leaf takes every light, so its stair face would dip with
-        // W1 through the walls; a 0.8 mm skin in the stair's own-lights finish covers that face only.
-        var cube = door.leaf != null ? door.leaf.transform : null;
-        var lited = ExitLiteHole(leaf, cube, out var liteRect, out var liteHole);
-        if (!kits) Skin(ld, leaf, cube, -push, FrontRoomsStairKit.LeafInside, lited ? liteRect : (Vector4?)null);
-        // Door vision set A (Red 2026-10-30): the rated 4 x 25 in wired slot; the stairwell's steady light shows through it.
-        if (lited)
-        {
-            var kit = kits
-                ? HangExitLite(ld, cube, push, liteHole, FrontRoomsStairKit.Get(DoorSteelName), FrontRoomsStairKit.Get(DoorSteelInsideName), false)
-                : HangExitLite(ld, cube, push, liteHole, FrontRoomsStairKit.Leaf, FrontRoomsStairKit.LeafInside);
-            if (kit != null) FrontRoomsDoorLite.AttachMap(kit, door, leaf, liteRect, map);
-        }
-        // Push face (the maze side): the kick plate and the STAIR A letter plate (SPEC #6).
-        Part(ld, "kick plate", FrontRoomsStairKit.KickPlate(.93f), FrontRoomsStairKit.Kick,
-            new Vector3(push * face, .012f, .5f), Quaternion.Euler(0f, 90f * push, 0f), ShadowCastingMode.Off);
-        Plate(ld, owner, FrontRoomsStairSigns.Plate.LetterA, k, new Vector3(push * (face + PlateOut), 1.524f, .5f), new Vector3(push, 0f, 0f));
-        // Pull face (the stair side): NO REENTRY / NEAREST REENTRY ON LEVEL {to} (SPEC #3).
-        Plate(ld, owner, FrontRoomsStairSigns.Plate.ExitDoor, k, new Vector3(-push * (face + PlateOut), 1.524f, .5f), new Vector3(-push, 0f, 0f));
-
+        b.owner = ld.gameObject.AddComponent<FrontRoomsStairDressOwner>();
+        b.e.leafDress = ld;
         // On the frame, in the door's shut frame (frame space: hinge.localPosition, door.closed).
         var fd = NewChild(frame, FrameDressName);
         fd.localPosition = hinge.localPosition;
         fd.localRotation = door.closed;
-        e.frameDress = fd;
-        // Stairwell doors: the hollow-metal frame on the trim's envelope; no shadow (C23, as the trim).
-        if (kits) KitUnder(fd, FrameKit, push, KitFrameName, false);
-        // The closer: a regular arm on the stair side, its shoe on the stairwell frame head's face.
-        e.closer = BuildCloser(ld, fd, kits ? ExitShoeOutKit : ExitShoeOut, push);
+        b.e.frameDress = fd;
+        FrontRoomsStairWork.Run(b);
+    }
 
-        exit = e;
-        ExitBuildsDressed++;
-        SolveCloser(e.closer, true);
+    // The EXIT build's pieces: the old handler's statements in their order, cut where nothing later in a piece depends on a frame
+    // boundary (each piece reads only the build's own objects, which nothing else moves while the slot builds).
+    sealed class LeafBuild : FrontRoomsStairWork.Steps
+    {
+        static readonly ProfilerMarker[] Markers =
+        {
+            new ProfilerMarker("FrontRooms.StairDress.L1"), new ProfilerMarker("FrontRooms.StairDress.L2"), new ProfilerMarker("FrontRooms.StairDress.L3"),
+        };
+
+        readonly FrontRoomsStairwellDresser d;
+        public ExitDress e;
+        public float push;
+        public bool kits;
+        public FrontRoomsStairDressOwner owner;
+
+        public LeafBuild(FrontRoomsStairwellDresser d) : base(Markers) => this.d = d;
+
+        protected override int Count => 3;
+        protected override bool Alive => d != null && d.map != null && e.leaf != null && e.frame != null && e.leafDress != null && e.frameDress != null && owner != null;
+        protected override void Run(int piece) => d.LeafPiece(this, piece);
+    }
+
+    void LeafPiece(LeafBuild b, int piece)
+    {
+        var e = b.e;
+        var door = e.door;
+        var leaf = e.leaf;
+        var frame = e.frame;
+        var ld = e.leafDress;
+        var fd = e.frameDress;
+        var push = b.push;
+        var kits = b.kits;
+        var face = ModuleUnits.DoorLeafThickness * .5f;
+        switch (piece)
+        {
+            case 0:
+            {
+                // L1. Finishes: the map's cube leaf and its EXIT frame take the steel finishes (their renderers' material only).
+                var leafRenderer = door.leaf != null ? door.leaf.GetComponent<Renderer>() : null;
+                if (leafRenderer != null) leafRenderer.sharedMaterial = FrontRoomsStairKit.Leaf;
+                // Stairwell doors: the kits draw the leaf and the frame; the map's cube and trim stay (collider, A13's and this dress's
+                // parents) but are not drawn.
+                if (kits && leafRenderer != null) leafRenderer.forceRenderingOff = true;
+                foreach (var r in frame.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r.transform != frame) continue;   // only the map's own frame mesh, never A13's or this dress's children
+                    r.sharedMaterial = FrontRoomsStairKit.Frame;
+                    // C23: the EXIT frame casts no shadow (the map's rule; kept if a rebuild ever forgets it).
+                    r.shadowCastingMode = ShadowCastingMode.Off;
+                    if (kits) r.forceRenderingOff = true;
+                }
+                var sign = map.ExitSign;
+                if (sign != null)
+                {
+                    if (Mathf.Abs(sign.EmissionGain - FrontRoomsMapWorld.ExitSignEmissionGain) > 1e-4f)
+                        Debug.LogWarning("[StairwellA] EXIT sign EmissionGain " + sign.EmissionGain + " (expected " + FrontRoomsMapWorld.ExitSignEmissionGain + ")");
+                    foreach (var r in sign.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
+                }
+                Knuckles(ld, -push);
+                // Stairwell doors: the hollow-metal leaf (its stair face already in the own-lights finish, its F13 cut-out made).
+                if (kits) KitUnder(ld, LeafKit, push, KitLeafName, true);
+                break;
+            }
+            case 1:
+            {
+                // L2. The pull face's skin (the safe zone): the map's cube leaf takes every light, so its stair face would dip with
+                // W1 through the walls; a 0.8 mm skin in the stair's own-lights finish covers that face only.
+                var cube = door.leaf != null ? door.leaf.transform : null;
+                var lited = ExitLiteHole(leaf, cube, out var liteRect, out var liteHole);
+                if (!kits) Skin(ld, leaf, cube, -push, FrontRoomsStairKit.LeafInside, lited ? liteRect : (Vector4?)null);
+                // Door vision set A (Red 2026-10-30): the rated 4 x 25 in wired slot; the stairwell's steady light shows through it.
+                if (lited)
+                {
+                    var kit = kits
+                        ? HangExitLite(ld, cube, push, liteHole, FrontRoomsStairKit.Get(DoorSteelName), FrontRoomsStairKit.Get(DoorSteelInsideName), false)
+                        : HangExitLite(ld, cube, push, liteHole, FrontRoomsStairKit.Leaf, FrontRoomsStairKit.LeafInside);
+                    if (kit != null) FrontRoomsDoorLite.AttachMap(kit, door, leaf, liteRect, map);
+                }
+                // Push face (the maze side): the kick plate and the STAIR A letter plate (SPEC #6).
+                Part(ld, "kick plate", FrontRoomsStairKit.KickPlate(.93f), FrontRoomsStairKit.Kick,
+                    new Vector3(push * face, .012f, .5f), Quaternion.Euler(0f, 90f * push, 0f), ShadowCastingMode.Off);
+                Plate(ld, b.owner, FrontRoomsStairSigns.Plate.LetterA, e.k, new Vector3(push * (face + PlateOut), 1.524f, .5f), new Vector3(push, 0f, 0f));
+                // Pull face (the stair side): NO REENTRY / NEAREST REENTRY ON LEVEL {to} (SPEC #3).
+                Plate(ld, b.owner, FrontRoomsStairSigns.Plate.ExitDoor, e.k, new Vector3(-push * (face + PlateOut), 1.524f, .5f), new Vector3(-push, 0f, 0f));
+                break;
+            }
+            default:
+            {
+                // L3. Stairwell doors: the hollow-metal frame on the trim's envelope; no shadow (C23, as the trim).
+                if (kits) KitUnder(fd, FrameKit, push, KitFrameName, false);
+                // The closer: a regular arm on the stair side, its shoe on the stairwell frame head's face.
+                e.closer = BuildCloser(ld, fd, kits ? ExitShoeOutKit : ExitShoeOut, push);
+
+                exit = e;
+                ExitBuildsDressed++;
+                SolveCloser(e.closer, true);
+                break;
+            }
+        }
     }
 
     static Transform NewChild(Transform parent, string name)
@@ -650,255 +717,346 @@ public sealed class FrontRoomsStairwellDresser : MonoBehaviour
     {
         if (block == null) block = new MaterialPropertyBlock();
         var t = sw.transform;
-        var s = new ShellDress { sw = sw, k = k };
-        var kits = KitsLive;
-        // The shell's own boxes take look A (named as FrontRoomsStairwell.Build and Doorway make them). The north end
-        // wall (JoinNextFloor) is the map's paper on the next floor's corridor and is left as it is.
-        foreach (Transform c in t)
-        {
-            var r = c.GetComponent<Renderer>();
-            var n = c.name;
-            if (r != null)
-            {
-                if (n.StartsWith("Wall ")) r.sharedMaterial = FrontRoomsStairKit.Block;
-                else if (n == "Floor") r.sharedMaterial = FrontRoomsStairKit.Fill;
-                else if (n == "Ceiling") r.sharedMaterial = FrontRoomsStairKit.Slab;
-                else if (n.StartsWith("Frame "))
-                {
-                    r.sharedMaterial = FrontRoomsStairKit.FrameInside;
-                    // Stairwell doors: the doorway frame kits fill the same 70 mm holes; the boxes are not drawn
-                    if (kits) r.forceRenderingOff = true;
-                }
-            }
-            if (n == "Lamp housing") s.housing = c;
-            if (n == "Lamp lens") s.lensGo = c;
-        }
-        // The south leaf (static, shown from the seal on) is seen only from inside; the north leaf is the next floor's
-        // start door and is seen from its corridor too, so it takes every light.
-        SetLeaf(t, "Door hinge stairwell south", FrontRoomsStairKit.LeafInside, kits);
-        SetLeaf(t, "Door hinge stairwell north", FrontRoomsStairKit.Leaf, kits);
-        s.mapLamp = sw.Lamp;
-
+        var b = new ShellBuild(this) { sw = sw, t = t, k = k, kits = KitsLive, s = new ShellDress { sw = sw, k = k } };
+        // The dress root and its owner now, and the dress listed (not ready: Tick leaves it alone, and DressShellFor's cell guard
+        // holds); everything else in pieces S1-S13 (FrontRoomsStairWork: queued behind the title, at once elsewhere). The root is the
+        // stairwell's last child either way (S1's loop below reads the shell's own boxes by name only).
         var root = NewChild(t, ShellDressName);
-        var owner = root.gameObject.AddComponent<FrontRoomsStairDressOwner>();
-        s.root = root.gameObject;
+        b.owner = root.gameObject.AddComponent<FrontRoomsStairDressOwner>();
+        b.root = root;
+        b.s.root = root.gameObject;
+        shells.Add(b.s);
+        FrontRoomsStairWork.Run(b);
+    }
+
+    // The vestibule's pieces: the old DressShell's statements in their order, a block a piece.
+    sealed class ShellBuild : FrontRoomsStairWork.Steps
+    {
+        static readonly ProfilerMarker[] Markers =
+        {
+            new ProfilerMarker("FrontRooms.StairDress.S1"), new ProfilerMarker("FrontRooms.StairDress.S2"), new ProfilerMarker("FrontRooms.StairDress.S3"),
+            new ProfilerMarker("FrontRooms.StairDress.S4"), new ProfilerMarker("FrontRooms.StairDress.S5"), new ProfilerMarker("FrontRooms.StairDress.S6"),
+            new ProfilerMarker("FrontRooms.StairDress.S7"), new ProfilerMarker("FrontRooms.StairDress.S8"), new ProfilerMarker("FrontRooms.StairDress.S9"),
+            new ProfilerMarker("FrontRooms.StairDress.S10"), new ProfilerMarker("FrontRooms.StairDress.S11"), new ProfilerMarker("FrontRooms.StairDress.S12"),
+            new ProfilerMarker("FrontRooms.StairDress.S13"),
+        };
+
+        readonly FrontRoomsStairwellDresser d;
+        public ShellDress s;
+        public FrontRoomsStairwell sw;
+        public Transform t, root, north, nd, south, sd;
+        public FrontRoomsStairDressOwner owner;
+        public bool kits;
+        public int k;
+
+        public ShellBuild(FrontRoomsStairwellDresser d) : base(Markers) => this.d = d;
+
+        protected override int Count => 13;
+        protected override bool Alive => d != null && sw != null && root != null && owner != null;
+        protected override void Run(int piece) => d.ShellPiece(this, piece);
+    }
+
+    void ShellPiece(ShellBuild b, int piece)
+    {
+        var s = b.s;
+        var sw = b.sw;
+        var t = b.t;
+        var root = b.root;
+        var owner = b.owner;
+        var kits = b.kits;
+        var k = b.k;
         const float half = ModuleUnits.Cell * .5f;
         var inner = half - FrontRoomsStairwell.Inset - FrontRoomsStairwell.ShellThickness;
         var ceiling = FrontRoomsStairwell.CeilingHeight;
-
-        // The band to 1.1 m and its cut-in line, painted over the block (overlays 1.5 / 2 mm off the inner faces).
-        // (stairwell doors: the band runs on to the kits' 2 in frame face, over the block infill)
-        var frameFace = kits ? KitFrameFace : ModuleUnits.TrimFace;
-        var southGap = FrontRoomsStairwell.SouthOpeningWidth * .5f + frameFace;
-        var northGap = FrontRoomsStairwell.NorthOpeningWidth * .5f + frameFace;
-        var band = new FrontRoomsStairKit.MB();
-        var cut = new FrontRoomsStairKit.MB();
-        BandWall(band, cut, new Vector3(-inner, 0f, 0f), Vector3.right, Vector3.forward, -inner, inner, 0f);
-        BandWall(band, cut, new Vector3(inner, 0f, 0f), Vector3.left, Vector3.back, -inner, inner, 0f);
-        BandWall(band, cut, new Vector3(0f, 0f, -inner), Vector3.forward, Vector3.left, -inner, inner, southGap);
-        BandWall(band, cut, new Vector3(0f, 0f, inner), Vector3.back, Vector3.right, -inner, inner, northGap);
-        var bandMesh = band.ToMesh("Stair A / band " + sw.Cell);
-        var cutMesh = cut.ToMesh("Stair A / cut-in " + sw.Cell);
-        owner.meshes.Add(bandMesh);
-        owner.meshes.Add(cutMesh);
-        Part(root, "block band (tan semi-gloss)", bandMesh, FrontRoomsStairKit.Band, Vector3.zero, Quaternion.identity, ShadowCastingMode.Off);
-        Part(root, "band cut-in line", cutMesh, FrontRoomsStairKit.CutInLine, Vector3.zero, Quaternion.identity, ShadowCastingMode.Off);
-
-        // The stair ID signs, latch side (east) of each door, centre 5 ft (UBC 1991 3306(p); SPEC #2).
         const float idX = .88f, idY = 1.524f;
-        Plate(root, owner, FrontRoomsStairSigns.Plate.IdSign, k, new Vector3(idX, idY, -inner), Vector3.forward);
-        Plate(root, owner, FrontRoomsStairSigns.Plate.IdSignFar, k, new Vector3(idX, idY, inner), Vector3.back);
-        // Sign 7 (SPEC v1.3): centred over the south ID sign, a 2 in gap, box bottom 1.753 m; lit steady.
-        var idTop = idY + FrontRoomsStairSigns.SizeOf(FrontRoomsStairSigns.Plate.IdSign).y * .5f;
-        var rescue = NewChild(root, "sign 7 AREA OF RESCUE ASSISTANCE");
-        rescue.localPosition = new Vector3(idX, idTop + .0508f + FrontRoomsStairKit.RescueBox.y * .5f, -inner);
-        rescue.localRotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
-        Part(rescue, "box (white enamel steel)", FrontRoomsStairKit.RescueBoxMesh, FrontRoomsStairKit.SignBox, Vector3.zero, Quaternion.identity, ShadowCastingMode.On);
-        Part(rescue, "face (lit, emergency circuit)", FrontRoomsStairKit.RescueFaceMesh, FrontRoomsStairKit.RescueFaceMaterial, Vector3.zero, Quaternion.identity, ShadowCastingMode.Off);
-
-        // The far (north) door: its hinge's +X is X's side. REENTRY ON THIS FLOOR and a lever on it; NOT AN EXIT outside.
-        var north = t.Find("Door hinge stairwell north");
-        if (north != null)
+        switch (piece)
         {
-            var nd = NewChild(north, FarDoorDressName);
-            var face = ModuleUnits.DoorLeafThickness * .5f;
-            // its stair face in the own-lights finish (the corridor face keeps the leaf's: it is seen from the next floor)
-            var northLeaf = north.Find("Door leaf");
-            if (kits)
+            case 0:
             {
-                // Stairwell doors: the steel stair door (its stair face in the own-lights finish, the latch at the lever),
-                // its butts on the corridor side (it is pushed open out of the stair) and the doorway's frame
-                KitUnder(nd, LeafKitNorth, 1f, KitLeafName, true);
-                Knuckles(nd, -1f);
-                KitAtHinge(root, t, north, Quaternion.LookRotation(Vector3.right, Vector3.up), FrameKitNorth, KitFrameName + " north");
+                // S1. The shell's own boxes take look A (named as FrontRoomsStairwell.Build and Doorway make them). The north end
+                // wall (JoinNextFloor) is the map's paper on the next floor's corridor and is left as it is.
+                foreach (Transform c in t)
+                {
+                    var r = c.GetComponent<Renderer>();
+                    var n = c.name;
+                    if (r != null)
+                    {
+                        if (n.StartsWith("Wall ")) r.sharedMaterial = FrontRoomsStairKit.Block;
+                        else if (n == "Floor") r.sharedMaterial = FrontRoomsStairKit.Fill;
+                        else if (n == "Ceiling") r.sharedMaterial = FrontRoomsStairKit.Slab;
+                        else if (n.StartsWith("Frame "))
+                        {
+                            r.sharedMaterial = FrontRoomsStairKit.FrameInside;
+                            // Stairwell doors: the doorway frame kits fill the same 70 mm holes; the boxes are not drawn
+                            if (kits) r.forceRenderingOff = true;
+                        }
+                    }
+                    if (n == "Lamp housing") s.housing = c;
+                    if (n == "Lamp lens") s.lensGo = c;
+                }
+                // The south leaf (static, shown from the seal on) is seen only from inside; the north leaf is the next floor's
+                // start door and is seen from its corridor too, so it takes every light.
+                SetLeaf(t, "Door hinge stairwell south", FrontRoomsStairKit.LeafInside, kits);
+                SetLeaf(t, "Door hinge stairwell north", FrontRoomsStairKit.Leaf, kits);
+                s.mapLamp = sw.Lamp;
+                break;
             }
-            else Skin(nd, north, northLeaf, 1f, FrontRoomsStairKit.LeafInside);
-            Plate(nd, owner, FrontRoomsStairSigns.Plate.FarDoor, k, new Vector3(face + PlateOut, 1.524f, .5f), Vector3.right);
-            Plate(nd, owner, FrontRoomsStairSigns.Plate.NotAnExit, k, new Vector3(-face, 1.524f, .5f), Vector3.left);
-            var rose = Spawn("Kit_Lock_Rose", nd, new Vector3(face, .968f, .92f), Quaternion.Euler(0f, 90f, 0f));
-            if (rose != null) Spawn("Kit_Lock_Lever", rose, new Vector3(0f, 0f, .01f), Quaternion.identity);
-        }
-
-        // The sealed south leaf (shown from the seal on: the EXIT door seen from X on this floor and the next): its
-        // stair face, as the map leaf's: knuckles, the closer (its shoe on the frame head's face), NO REENTRY. The
-        // south hinge's +X faces N, so the stair side is -X (push = +1 as the map's EXIT).
-        var south = t.Find("Door hinge stairwell south");
-        if (south != null)
-        {
-            var sd = NewChild(south, SealedLeafDressName);
-            Knuckles(sd, -1f);
-            // Stairwell doors: the sealed leaf as the EXIT's stair face (a 1.12 m opening's leaf, every face the own lights)
-            if (kits) KitUnder(sd, LeafKitWide, 1f, KitLeafName, true);
-            // Door vision set A: the same slot, seen from the stair, dead: dark wired glass (nothing behind it to show).
-            var cube = south.Find("Door leaf");
-            if (ExitLiteHole(south, cube, out var liteRect, out var liteHole))
+            case 1:
             {
-                var inside = kits ? FrontRoomsStairKit.Get(DoorSteelInsideName) : FrontRoomsStairKit.LeafInside;
-                var kit = HangExitLite(sd, cube, 1f, liteHole, inside, inside, !kits);
-                if (kit != null) FrontRoomsDoorLite.AttachDead(kit, south, liteRect);
+                // S2. The band to 1.1 m and its cut-in line, painted over the block (overlays 1.5 / 2 mm off the inner faces).
+                // (stairwell doors: the band runs on to the kits' 2 in frame face, over the block infill)
+                var frameFace = kits ? KitFrameFace : ModuleUnits.TrimFace;
+                var southGap = FrontRoomsStairwell.SouthOpeningWidth * .5f + frameFace;
+                var northGap = FrontRoomsStairwell.NorthOpeningWidth * .5f + frameFace;
+                var band = new FrontRoomsStairKit.MB();
+                var cut = new FrontRoomsStairKit.MB();
+                BandWall(band, cut, new Vector3(-inner, 0f, 0f), Vector3.right, Vector3.forward, -inner, inner, 0f);
+                BandWall(band, cut, new Vector3(inner, 0f, 0f), Vector3.left, Vector3.back, -inner, inner, 0f);
+                BandWall(band, cut, new Vector3(0f, 0f, -inner), Vector3.forward, Vector3.left, -inner, inner, southGap);
+                BandWall(band, cut, new Vector3(0f, 0f, inner), Vector3.back, Vector3.right, -inner, inner, northGap);
+                var bandMesh = band.ToMesh("Stair A / band " + sw.Cell);
+                var cutMesh = cut.ToMesh("Stair A / cut-in " + sw.Cell);
+                owner.meshes.Add(bandMesh);
+                owner.meshes.Add(cutMesh);
+                Part(root, "block band (tan semi-gloss)", bandMesh, FrontRoomsStairKit.Band, Vector3.zero, Quaternion.identity, ShadowCastingMode.Off);
+                Part(root, "band cut-in line", cutMesh, FrontRoomsStairKit.CutInLine, Vector3.zero, Quaternion.identity, ShadowCastingMode.Off);
+                break;
             }
-            Plate(sd, owner, FrontRoomsStairSigns.Plate.ExitDoor, k, new Vector3(-ModuleUnits.DoorLeafThickness * .5f, 1.524f, .5f), Vector3.left);
-            var lining = NewChild(south, "lining side");
-            s.closer = BuildCloser(sd, lining, kits ? SealedShoeOutKit : SealedShoeOut, 1f);
-            SolveCloser(s.closer, true);
-            s.sealedLeaf = sd.gameObject;
-            lining.SetParent(sd, true);
-            // the doorway's frame stands from the start (the EXIT door is seen through it until the seal)
-            if (kits) KitAtHinge(root, t, south, south.localRotation, FrameKitSouth, KitFrameName + " south");
-        }
-
-        // The 4 ft two-lamp wraparound on the slab, across X (it replaces the map's housing and lens).
-        var wrap = Spawn("Kit_WrapFixture_4ft", root, new Vector3(0f, ceiling, 0f), Quaternion.identity);
-        if (wrap != null)
-        {
-            foreach (var r in wrap.GetComponentsInChildren<Renderer>(true))
+            case 2:
             {
-                r.shadowCastingMode = ShadowCastingMode.Off;
-                var mats = r.sharedMaterials;
-                for (var i = 0; i < mats.Length; i++)
-                    if (mats[i] != null && mats[i].name.StartsWith("Run_WrapLens")) { s.lenses.Add(r); s.lensSlots.Add(i); }
+                // S3. The stair ID signs, latch side (east) of each door, centre 5 ft (UBC 1991 3306(p); SPEC #2).
+                Plate(root, owner, FrontRoomsStairSigns.Plate.IdSign, k, new Vector3(idX, idY, -inner), Vector3.forward);
+                Plate(root, owner, FrontRoomsStairSigns.Plate.IdSignFar, k, new Vector3(idX, idY, inner), Vector3.back);
+                // Sign 7 (SPEC v1.3): centred over the south ID sign, a 2 in gap, box bottom 1.753 m; lit steady.
+                var idTop = idY + FrontRoomsStairSigns.SizeOf(FrontRoomsStairSigns.Plate.IdSign).y * .5f;
+                var rescue = NewChild(root, "sign 7 AREA OF RESCUE ASSISTANCE");
+                rescue.localPosition = new Vector3(idX, idTop + .0508f + FrontRoomsStairKit.RescueBox.y * .5f, -inner);
+                rescue.localRotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
+                Part(rescue, "box (white enamel steel)", FrontRoomsStairKit.RescueBoxMesh, FrontRoomsStairKit.SignBox, Vector3.zero, Quaternion.identity, ShadowCastingMode.On);
+                Part(rescue, "face (lit, emergency circuit)", FrontRoomsStairKit.RescueFaceMesh, FrontRoomsStairKit.RescueFaceMaterial, Vector3.zero, Quaternion.identity, ShadowCastingMode.Off);
+                break;
             }
-            if (s.housing != null) s.housing.gameObject.SetActive(false);
-            if (s.lensGo != null) s.lensGo.gameObject.SetActive(false);
-        }
-        else Debug.LogWarning("[StairwellA] Kit_WrapFixture_4ft is missing: the map's lamp housing stays");
-
-        // The HALVERSON room marker (N9; FrontRoomsRoomMarkers): X's one, STAIR A and LANDING alike (one cell), on the slab north of
-        // the wraparound (VestibuleMarkerZ), its strip along x as the wrap; every slot on its own-lights twin, no shadow. On every
-        // platform and under Today, as the receptacle.
-        var marker = FrontRoomsRoomMarkers.Spawn(root, new Vector3(0f, ceiling, VestibuleMarkerZ),
-            FrontRoomsRoomMarkers.YawFor(false, map != null && map.Cache != null ? map.Cache.Generator.Seed : 0, sw.Cell), FrontRoomsRoomMarkers.NamePrefix + sw.Cell);
-        if (marker != null)
-            foreach (var r in marker.GetComponentsInChildren<Renderer>(true))
+            case 3:
             {
-                r.shadowCastingMode = ShadowCastingMode.Off;
-                var mats = r.sharedMaterials;
-                for (var i = 0; i < mats.Length; i++) mats[i] = FrontRoomsStairShell.OwnLightsTwin(mats[i]);
-                r.sharedMaterials = mats;
+                // S4. The far (north) door: its hinge's +X is X's side. REENTRY ON THIS FLOOR and a lever on it; NOT AN EXIT outside.
+                var north = b.north = t.Find("Door hinge stairwell north");
+                if (north == null) break;
+                b.nd = NewChild(north, FarDoorDressName);
+                // its stair face in the own-lights finish (the corridor face keeps the leaf's: it is seen from the next floor)
+                var northLeaf = north.Find("Door leaf");
+                if (kits)
+                {
+                    // Stairwell doors: the steel stair door (its stair face in the own-lights finish, the latch at the lever),
+                    // its butts on the corridor side (it is pushed open out of the stair) and the doorway's frame
+                    KitUnder(b.nd, LeafKitNorth, 1f, KitLeafName, true);
+                    Knuckles(b.nd, -1f);
+                    KitAtHinge(root, t, north, Quaternion.LookRotation(Vector3.right, Vector3.up), FrameKitNorth, KitFrameName + " north");
+                }
+                else Skin(b.nd, north, northLeaf, 1f, FrontRoomsStairKit.LeafInside);
+                break;
             }
-
-        // The twin-head battery unit, high on the hinge-side (west) wall by the EXIT, normal power: heads dark, the red
-        // AC pilot lit (two 6 V sealed-beam heads, one on each door). Run! B production kits (2026-10-31): the cabinet's
-        // origin is on its back face (the wall), so its back is set on the wall from the sidecar's bounds (the r8 look-dev
-        // kit's mid-depth origin gave -inner + 0.05); the yoke mounts, the trunnion and the conduit feed come from the
-        // sidecar anchors (production: mounts (+-0.112, 0.201, 0.059), feed (0, 0.1965, 0.03)).
-        var cabInfo = FrontRoomsKitLibrary.GetInfo("Kit_EmergencyTwinHead");
-        var cabBack = cabInfo != null ? cabInfo.Min.z : 0f;
-        var cab = Spawn("Kit_EmergencyTwinHead", root, new Vector3(-inner - cabBack, 1.98f, -.95f), Quaternion.Euler(0f, 90f, 0f));
-        if (cab != null)
-        {
-            foreach (var cr in cab.GetComponentsInChildren<Renderer>(true))
+            case 4:
             {
-                var mats = cr.sharedMaterials;
-                for (var i = 0; i < mats.Length; i++)
-                    if (mats[i] != null && mats[i].name.StartsWith("Run_NeonPilot")) { s.pilots.Add(cr); s.pilotSlots.Add(i); }
+                // S5. The far door's plates (REENTRY ON THIS FLOOR on its stair face, NOT AN EXIT outside), its rose and lever.
+                var nd = b.nd;
+                if (b.north == null || nd == null) break;
+                var face = ModuleUnits.DoorLeafThickness * .5f;
+                Plate(nd, owner, FrontRoomsStairSigns.Plate.FarDoor, k, new Vector3(face + PlateOut, 1.524f, .5f), Vector3.right);
+                Plate(nd, owner, FrontRoomsStairSigns.Plate.NotAnExit, k, new Vector3(-face, 1.524f, .5f), Vector3.left);
+                var rose = Spawn("Kit_Lock_Rose", nd, new Vector3(face, .968f, .92f), Quaternion.Euler(0f, 90f, 0f));
+                if (rose != null) Spawn("Kit_Lock_Lever", rose, new Vector3(0f, 0f, .01f), Quaternion.identity);
+                break;
             }
-            var aims = new[] { t.TransformPoint(new Vector3(0f, 1.0f, -inner)), t.TransformPoint(new Vector3(0f, .2f, inner)) };
-            var mounts = new[] { KitAnchor(cabInfo, "mount_l", new Vector3(.112f, .201f, .0593f)), KitAnchor(cabInfo, "mount_r", new Vector3(-.112f, .201f, .0593f)) };
-            var trunnion = KitAnchor(FrontRoomsKitLibrary.GetInfo("Kit_EmergencyTwinHead_Yoke"), "trunnion", new Vector3(0f, .085f, 0f));
-            for (var i = 0; i < 2; i++)
+            case 5:
             {
-                var yoke = Spawn("Kit_EmergencyTwinHead_Yoke", cab, mounts[i], Quaternion.identity);
-                if (yoke == null) continue;
-                var head = Spawn("Kit_EmergencyTwinHead_Lamp", yoke, trunnion, Quaternion.identity);
-                if (head == null) continue;
-                var dir = aims[i] - head.position;
-                var dCab = cab.InverseTransformDirection(dir);
-                yoke.localRotation = Quaternion.Euler(0f, Mathf.Atan2(dCab.x, dCab.z) * Mathf.Rad2Deg, 0f);
-                var dYoke = yoke.InverseTransformDirection(dir);
-                head.localRotation = Quaternion.Euler(Mathf.Atan2(-dYoke.y, dYoke.z) * Mathf.Rad2Deg, 0f, 0f);
+                // S6. The sealed south leaf (shown from the seal on: the EXIT door seen from X on this floor and the next): its
+                // stair face, as the map leaf's: knuckles, the closer (its shoe on the frame head's face), NO REENTRY. The
+                // south hinge's +X faces N, so the stair side is -X (push = +1 as the map's EXIT).
+                var south = b.south = t.Find("Door hinge stairwell south");
+                if (south == null) break;
+                var sd = b.sd = NewChild(south, SealedLeafDressName);
+                Knuckles(sd, -1f);
+                // Stairwell doors: the sealed leaf as the EXIT's stair face (a 1.12 m opening's leaf, every face the own lights)
+                if (kits) KitUnder(sd, LeafKitWide, 1f, KitLeafName, true);
+                // Door vision set A: the same slot, seen from the stair, dead: dark wired glass (nothing behind it to show).
+                var cube = south.Find("Door leaf");
+                if (ExitLiteHole(south, cube, out var liteRect, out var liteHole))
+                {
+                    var inside = kits ? FrontRoomsStairKit.Get(DoorSteelInsideName) : FrontRoomsStairKit.LeafInside;
+                    var kit = HangExitLite(sd, cube, 1f, liteHole, inside, inside, !kits);
+                    if (kit != null) FrontRoomsDoorLite.AttachDead(kit, south, liteRect);
+                }
+                break;
             }
-            // EMT from the unit to the slab
-            var feed = root.InverseTransformPoint(cab.TransformPoint(KitAnchor(cabInfo, "feed", new Vector3(0f, .1965f, .03f))));
-            Part(root, "unit feed EMT", FrontRoomsStairKit.EmtRun(Mathf.Max(.05f, ceiling - feed.y)), FrontRoomsStairKit.Conduit, feed, Quaternion.identity, ShadowCastingMode.On);
-        }
-
-        // The stairwell receptacle (A75; FrontRoomsStairReceptacle): a galvanized handy box on the bare east wall, centred, 0.46 m up
-        // (1 m off the walk, outside the EXIT leaf's sweep and the north door's), its EMT strapped up to the slab, own lights. It docks
-        // at once: X never moves, the player stays in it through the change; while X is hidden its dress root is inactive, and
-        // FrontRoomsPhoneDocks.Find skips it. Gameplay, so neither Today nor the reduced tier changes it.
-        FrontRoomsStairReceptacle.Build(root, new Vector3(inner, FrontRoomsStairReceptacle.CentreHeight, 0f), Quaternion.LookRotation(Vector3.left, Vector3.up), ceiling, true);
-
-        // Light: desktop = two soft-shadowed spots under the wraparound; the reduced tier keeps the map's lamp.
-        if (!ReducedTier)
-        {
-            foreach (var x in new[] { -.3f, .3f })
+            case 6:
             {
-                var go = new GameObject(SpotNamePrefix + (x < 0f ? "W" : "E"));
-                go.transform.SetParent(root, false);
-                go.transform.localPosition = new Vector3(x, ceiling - .09f, 0f);
-                go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                var l = go.AddComponent<Light>();
-                l.type = LightType.Spot;
-                l.spotAngle = 170f;
-                l.innerSpotAngle = 120f;
-                l.range = SpotRange;
-                l.color = SpotColour;
-                l.intensity = SpotIntensity;
-                l.shadows = LightShadows.Soft;
-                l.shadowStrength = .92f;
-                l.shadowNearPlane = .05f;
-                l.shadowBias = .02f;
-                l.shadowNormalBias = .3f;
-                var extra = go.AddComponent<UniversalAdditionalLightData>();
-                extra.usePipelineSettings = false;
-                s.spots.Add(l);
+                // S7. Its NO REENTRY, the closer on its lining side, and the doorway's frame.
+                var south = b.south;
+                var sd = b.sd;
+                if (south == null || sd == null) break;
+                Plate(sd, owner, FrontRoomsStairSigns.Plate.ExitDoor, k, new Vector3(-ModuleUnits.DoorLeafThickness * .5f, 1.524f, .5f), Vector3.left);
+                var lining = NewChild(south, "lining side");
+                s.closer = BuildCloser(sd, lining, kits ? SealedShoeOutKit : SealedShoeOut, 1f);
+                SolveCloser(s.closer, true);
+                s.sealedLeaf = sd.gameObject;
+                lining.SetParent(sd, true);
+                // the doorway's frame stands from the start (the EXIT door is seen through it until the seal)
+                if (kits) KitAtHinge(root, t, south, south.localRotation, FrameKitSouth, KitFrameName + " south");
+                break;
             }
-            if (s.mapLamp != null) s.mapLamp.enabled = false;
-        }
+            case 7:
+            {
+                // S8. The 4 ft two-lamp wraparound on the slab, across X (it replaces the map's housing and lens).
+                var wrap = Spawn("Kit_WrapFixture_4ft", root, new Vector3(0f, ceiling, 0f), Quaternion.identity);
+                if (wrap != null)
+                {
+                    foreach (var r in wrap.GetComponentsInChildren<Renderer>(true))
+                    {
+                        r.shadowCastingMode = ShadowCastingMode.Off;
+                        var mats = r.sharedMaterials;
+                        for (var i = 0; i < mats.Length; i++)
+                            if (mats[i] != null && mats[i].name.StartsWith("Run_WrapLens")) { s.lenses.Add(r); s.lensSlots.Add(i); }
+                    }
+                    if (s.housing != null) s.housing.gameObject.SetActive(false);
+                    if (s.lensGo != null) s.lensGo.gameObject.SetActive(false);
+                }
+                else Debug.LogWarning("[StairwellA] Kit_WrapFixture_4ft is missing: the map's lamp housing stays");
+                break;
+            }
+            case 8:
+            {
+                // S9. The HALVERSON room marker (N9; FrontRoomsRoomMarkers): X's one, STAIR A and LANDING alike (one cell), on the slab
+                // north of the wraparound (VestibuleMarkerZ), its strip along x as the wrap; every slot on its own-lights twin, no shadow.
+                // On every platform and under Today, as the receptacle.
+                var marker = FrontRoomsRoomMarkers.Spawn(root, new Vector3(0f, ceiling, VestibuleMarkerZ),
+                    FrontRoomsRoomMarkers.YawFor(false, map != null && map.Cache != null ? map.Cache.Generator.Seed : 0, sw.Cell), FrontRoomsRoomMarkers.NamePrefix + sw.Cell);
+                if (marker != null)
+                    foreach (var r in marker.GetComponentsInChildren<Renderer>(true))
+                    {
+                        r.shadowCastingMode = ShadowCastingMode.Off;
+                        var mats = r.sharedMaterials;
+                        for (var i = 0; i < mats.Length; i++) mats[i] = FrontRoomsStairShell.OwnLightsTwin(mats[i]);
+                        r.sharedMaterials = mats;
+                    }
+                break;
+            }
+            case 9:
+            {
+                // S10. The twin-head battery unit, high on the hinge-side (west) wall by the EXIT, normal power: heads dark, the red
+                // AC pilot lit (two 6 V sealed-beam heads, one on each door). Run! B production kits (2026-10-31): the cabinet's
+                // origin is on its back face (the wall), so its back is set on the wall from the sidecar's bounds (the r8 look-dev
+                // kit's mid-depth origin gave -inner + 0.05); the yoke mounts, the trunnion and the conduit feed come from the
+                // sidecar anchors (production: mounts (+-0.112, 0.201, 0.059), feed (0, 0.1965, 0.03)).
+                var cabInfo = FrontRoomsKitLibrary.GetInfo("Kit_EmergencyTwinHead");
+                var cabBack = cabInfo != null ? cabInfo.Min.z : 0f;
+                var cab = Spawn("Kit_EmergencyTwinHead", root, new Vector3(-inner - cabBack, 1.98f, -.95f), Quaternion.Euler(0f, 90f, 0f));
+                if (cab != null)
+                {
+                    foreach (var cr in cab.GetComponentsInChildren<Renderer>(true))
+                    {
+                        var mats = cr.sharedMaterials;
+                        for (var i = 0; i < mats.Length; i++)
+                            if (mats[i] != null && mats[i].name.StartsWith("Run_NeonPilot")) { s.pilots.Add(cr); s.pilotSlots.Add(i); }
+                    }
+                    var aims = new[] { t.TransformPoint(new Vector3(0f, 1.0f, -inner)), t.TransformPoint(new Vector3(0f, .2f, inner)) };
+                    var mounts = new[] { KitAnchor(cabInfo, "mount_l", new Vector3(.112f, .201f, .0593f)), KitAnchor(cabInfo, "mount_r", new Vector3(-.112f, .201f, .0593f)) };
+                    var trunnion = KitAnchor(FrontRoomsKitLibrary.GetInfo("Kit_EmergencyTwinHead_Yoke"), "trunnion", new Vector3(0f, .085f, 0f));
+                    for (var i = 0; i < 2; i++)
+                    {
+                        var yoke = Spawn("Kit_EmergencyTwinHead_Yoke", cab, mounts[i], Quaternion.identity);
+                        if (yoke == null) continue;
+                        var head = Spawn("Kit_EmergencyTwinHead_Lamp", yoke, trunnion, Quaternion.identity);
+                        if (head == null) continue;
+                        var dir = aims[i] - head.position;
+                        var dCab = cab.InverseTransformDirection(dir);
+                        yoke.localRotation = Quaternion.Euler(0f, Mathf.Atan2(dCab.x, dCab.z) * Mathf.Rad2Deg, 0f);
+                        var dYoke = yoke.InverseTransformDirection(dir);
+                        head.localRotation = Quaternion.Euler(Mathf.Atan2(-dYoke.y, dYoke.z) * Mathf.Rad2Deg, 0f, 0f);
+                    }
+                    // EMT from the unit to the slab
+                    var feed = root.InverseTransformPoint(cab.TransformPoint(KitAnchor(cabInfo, "feed", new Vector3(0f, .1965f, .03f))));
+                    Part(root, "unit feed EMT", FrontRoomsStairKit.EmtRun(Mathf.Max(.05f, ceiling - feed.y)), FrontRoomsStairKit.Conduit, feed, Quaternion.identity, ShadowCastingMode.On);
+                }
+                break;
+            }
+            case 10:
+            {
+                // S11. The stairwell receptacle (A75; FrontRoomsStairReceptacle): a galvanized handy box on the bare east wall, centred,
+                // 0.46 m up (1 m off the walk, outside the EXIT leaf's sweep and the north door's), its EMT strapped up to the slab, own
+                // lights. It docks at once: X never moves, the player stays in it through the change; while X is hidden its dress root is
+                // inactive, and FrontRoomsPhoneDocks.Find skips it. Gameplay, so neither Today nor the reduced tier changes it.
+                FrontRoomsStairReceptacle.Build(root, new Vector3(inner, FrontRoomsStairReceptacle.CentreHeight, 0f), Quaternion.LookRotation(Vector3.left, Vector3.up), ceiling, true);
+                break;
+            }
+            case 11:
+            {
+                // S12. Light: desktop = two soft-shadowed spots under the wraparound; the reduced tier keeps the map's lamp.
+                if (!ReducedTier)
+                {
+                    foreach (var x in new[] { -.3f, .3f })
+                    {
+                        var go = new GameObject(SpotNamePrefix + (x < 0f ? "W" : "E"));
+                        go.transform.SetParent(root, false);
+                        go.transform.localPosition = new Vector3(x, ceiling - .09f, 0f);
+                        go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                        var l = go.AddComponent<Light>();
+                        l.type = LightType.Spot;
+                        l.spotAngle = 170f;
+                        l.innerSpotAngle = 120f;
+                        l.range = SpotRange;
+                        l.color = SpotColour;
+                        l.intensity = SpotIntensity;
+                        l.shadows = LightShadows.Soft;
+                        l.shadowStrength = .92f;
+                        l.shadowNearPlane = .05f;
+                        l.shadowBias = .02f;
+                        l.shadowNormalBias = .3f;
+                        var extra = go.AddComponent<UniversalAdditionalLightData>();
+                        extra.usePipelineSettings = false;
+                        s.spots.Add(l);
+                    }
+                    if (s.mapLamp != null) s.mapLamp.enabled = false;
+                }
 
-        // X's own reflection (not Level 0's): desktop a realtime box probe rendered once when lit and shown; the reduced
-        // tier a fixed one (a small cube of the room's mean colour).
-        var pgo = new GameObject("Stair A reflection");
-        pgo.transform.SetParent(root, false);
-        pgo.transform.localPosition = new Vector3(0f, ceiling * .5f, 0f);
-        var probe = pgo.AddComponent<ReflectionProbe>();
-        probe.size = new Vector3(2f * inner, ceiling, 2f * inner);
-        probe.center = Vector3.zero;
-        probe.boxProjection = true;
-        probe.importance = 10;
-        probe.blendDistance = 0f;
-        probe.resolution = 64;
-        probe.hdr = true;
-        probe.nearClipPlane = .05f;
-        probe.farClipPlane = 6f;
-        if (!ReducedTier && QualitySettings.realtimeReflectionProbes)
-        {
-            probe.mode = ReflectionProbeMode.Realtime;
-            probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
-            probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.AllFacesAtOnce;
+                // X's own reflection (not Level 0's): desktop a realtime box probe rendered once when lit and shown; the reduced
+                // tier a fixed one (a small cube of the room's mean colour).
+                var pgo = new GameObject("Stair A reflection");
+                pgo.transform.SetParent(root, false);
+                pgo.transform.localPosition = new Vector3(0f, ceiling * .5f, 0f);
+                var probe = pgo.AddComponent<ReflectionProbe>();
+                probe.size = new Vector3(2f * inner, ceiling, 2f * inner);
+                probe.center = Vector3.zero;
+                probe.boxProjection = true;
+                probe.importance = 10;
+                probe.blendDistance = 0f;
+                probe.resolution = 64;
+                probe.hdr = true;
+                probe.nearClipPlane = .05f;
+                probe.farClipPlane = 6f;
+                if (!ReducedTier && QualitySettings.realtimeReflectionProbes)
+                {
+                    probe.mode = ReflectionProbeMode.Realtime;
+                    probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+                    probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.AllFacesAtOnce;
+                }
+                else
+                {
+                    probe.mode = ReflectionProbeMode.Custom;
+                    probe.customBakedTexture = FixedCube();
+                    s.probeRendered = true;
+                }
+                s.probe = probe;
+                break;
+            }
+            default:
+            {
+                // S13. Dressed: counted, and its first Tick (the root shown or hidden with X, lights and probe to the lamp level).
+                s.ready = true;
+                ShellsDressed++;
+                Tick(s);
+                break;
+            }
         }
-        else
-        {
-            probe.mode = ReflectionProbeMode.Custom;
-            probe.customBakedTexture = FixedCube();
-            s.probeRendered = true;
-        }
-        s.probe = probe;
-
-        shells.Add(s);
-        ShellsDressed++;
-        Tick(s);
     }
 
     static void SetLeaf(Transform stairwell, string hinge, Material material, bool hide)
@@ -955,7 +1113,6 @@ public sealed class FrontRoomsStairwellDresser : MonoBehaviour
     void LateUpdate()
     {
         if (!Application.isPlaying) return;
-        if (pendingPlates.Count > 0) BakeOnePending();
         Tick();
     }
 
@@ -968,6 +1125,8 @@ public sealed class FrontRoomsStairwellDresser : MonoBehaviour
         {
             var s = shells[i];
             if (s.sw == null || s.root == null) { shells.RemoveAt(i); continue; }
+            // a vestibule whose pieces are still queued (behind the title): its last piece ticks it
+            if (!s.ready) continue;
             Tick(s);
         }
         if (exit != null)
@@ -1063,6 +1222,10 @@ public sealed class FrontRoomsStairwellDresser : MonoBehaviour
         into["shellsDressed"] = ShellsDressed;
         into["exitBuildsDressed"] = ExitBuildsDressed;
         into["heldPlates"] = held.Count;
-        into["pendingPlates"] = pendingPlates.Count;
+        into["heldFixedPlates"] = heldFixed.Count;
+        var pending = 0;
+        foreach (var p in held) if (!p.Ready) pending++;
+        foreach (var p in heldFixed) if (!p.Ready) pending++;
+        into["pendingPlates"] = pending;
     }
 }

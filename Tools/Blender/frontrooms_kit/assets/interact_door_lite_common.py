@@ -27,6 +27,16 @@ LODs (switching at 4 m / 12 m as the leaves): the cut-out in EVERY level (the pi
 player-side sight rule, which sees through the lite at any range); LOD0 the full frame section (+ the steel
 kit's screws), LOD1 a 6-7 point section, LOD2 a flat ring per face; the glass box in every level.
 Slots: the frame goes into the leaf's own submesh 0 slot (no extra opaque draw); the glass is Glass_Wired.
+
+Wood bead contact faces (3D建模, 2026-12-05, W/modeling/veneer_lite): the wood bead (kind "wood", Kit_DoorLeaf_Veneer_DA and
+_Veneer_Oak_DA, and the break base cut from Veneer_DA) has no face where it sits on the leaf: neither the leg's outer face on
+the cut-out reveal (d = POCKET) nor the underside of its overhang on the leaf face (X = LEAF_X). mitred_side orients faces by
+the section's centroid, which lies outside the L-shaped wood section, so these two came out facing the same way as the
+slab's reveal and leaf face under them: 64 exactly coplanar same-facing pairs per level at LOD0 and LOD1 (1188 cm2). Most of
+that is under the bead, but the sight chamfer meets the leaf face 0.7 mm (LOD1 0.5 mm) outside the cut-out and passes 0.8 mm
+(0.6 mm) under its arris, so along every lite edge a hairline of the leaf face and of the reveal stays in view, and there the
+two layers z-fought: the dashed lite edges Red asked about (2026-12-05). The hairline is the leaf's own and stays, steady.
+The steel kit (rect_sweep_yz, normals recalculated) is unchanged.
 """
 
 import interact_door_common as dc
@@ -75,7 +85,9 @@ FORMS = {
 }
 DEFAULT = FORMS["F1"]
 
-# (d, X): d outward from the visible edge, X on face +1 (mirrored for face -1). Closed polygons.
+# (d, X): d outward from the visible edge, X on face +1 (mirrored for face -1). Closed polygons. The wood sections' two edges
+# on the leaf, (0.0190, 0.0220) -> (POCKET, 0.0220) and (POCKET, 0.0220) -> (POCKET, LIP), get no face (_contact; 3D建模,
+# 2026-12-05): the slab's leaf face and cut-out reveal are the surface there.
 WOOD_SECTIONS = {
     # LOD0: 45 deg-ish sight chamfer to a 6 mm proud flat top, 0.6 mm arrises, the leg in the cut-out against the glass
     0: [(0.0, LIP), (0.0, 0.0095), (0.0006, 0.0103), (0.0146, 0.0274), (0.0152, 0.0280), (0.0184, 0.0280),
@@ -95,9 +107,20 @@ def _side(section, sign):
     return [(d, sign * x) for d, x in section]
 
 
-def mitred_side(kit, section, which, slot, name, grain=None, rect=None):
+def _contact(p, q):
+    """True for a section edge (p, q) that lies on the leaf (3D建模, 2026-12-05, W/modeling/veneer_lite): both ends on the
+    cut-out plane d = POCKET (the leg's outer face, on the slab's reveal) or both on the leaf face |X| = LEAF_X (the overhang's
+    underside). The wood bead leaves these out: they were coplanar with the slab's faces and, built by the centroid rule
+    below, facing the same way, so they z-fought with them where the leaf's cut-out arris shows above the bead's chamfer;
+    the slab's reveal and leaf face are the surface there."""
+    return ((abs(p[0] - POCKET) < 1e-9 and abs(q[0] - POCKET) < 1e-9)
+            or (abs(abs(p[1]) - da.LEAF_X) < 1e-9 and abs(abs(q[1]) - da.LEAF_X) < 1e-9))
+
+
+def mitred_side(kit, section, which, slot, name, grain=None, rect=None, skip=None):
     """One straight frame member with 45 deg mitres at both ends (its own part, so wood grain runs along it).
-    which: "zlo" / "zhi" (the stiles, along Y) or "ylo" / "yhi" (the rails, along Z)."""
+    which: "zlo" / "zhi" (the stiles, along Y) or "ylo" / "yhi" (the rails, along Z). skip(p, q) -> True leaves out the face
+    of the section edge p -> q, and any vertex left without a face (3D建模, 2026-12-05: the wood bead passes _contact)."""
     import bmesh
     z0, z1, y0, y1 = rect if rect is not None else (Z0, Z1, Y0, Y1)
     bm = bmesh.new()
@@ -119,6 +142,8 @@ def mitred_side(kit, section, which, slot, name, grain=None, rect=None):
     cd = sum(d for d, x in section) / n
     for k in range(n):
         j = (k + 1) % n
+        if skip is not None and skip(section[k], section[j]):
+            continue
         f = bm.faces.new((a[k], a[j], b[j], b[k]))
         f.normal_update()
         # outward from the section's centroid (in Unity (d, X) terms): flip when the face points at it
@@ -136,6 +161,10 @@ def mitred_side(kit, section, which, slot, name, grain=None, rect=None):
             nd = f.normal.z
         if nx * mid_x + nd * mid_d < 0:
             f.normal_flip()
+    if skip is not None:
+        loose = [v for v in bm.verts if not v.link_faces]
+        if loose:
+            bmesh.ops.delete(bm, geom=loose, context="VERTS")
     return dc._part(kit, bm, slot, name, grain)
 
 
@@ -183,8 +212,11 @@ def _rect_frame(kit, level, rect, frame_slot, kind, prefix):
     for sign, tag in ((1, "s"), (-1, "p")):
         sec = _side(sections[level], sign)
         if kind == "wood":
+            # 3D建模, 2026-12-05 (W/modeling/veneer_lite): no face where the bead sits on the leaf (_contact), exactly two edges
+            assert sum(1 for k in range(len(sec)) if _contact(sec[k], sec[(k + 1) % len(sec)])) == 2, "wood section %d contact" % level
             for which, grain in (("zlo", "z"), ("zhi", "z"), ("ylo", "y"), ("yhi", "y")):
-                p = mitred_side(kit, sec, which, _slot(frame_slot, sign), "%s bead %s %s" % (prefix, tag, which), grain=grain, rect=rect)
+                p = mitred_side(kit, sec, which, _slot(frame_slot, sign), "%s bead %s %s" % (prefix, tag, which), grain=grain, rect=rect,
+                                skip=_contact)
                 da.tag_lods(p, lv)
         else:
             import interact_door_leaf_steel_lite as sl

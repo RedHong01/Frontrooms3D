@@ -3230,47 +3230,194 @@ public sealed class FrontRoomsTouchPlaytestDriver : MonoBehaviour
     static string Esc(string s) => string.IsNullOrEmpty(s) ? "" : s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r").Replace("\t", "\\t");
 
     /// <summary>
-    /// The caught card's strings and layout (narrative 40 s6, FIX_CARD_VL217 A7): the subtitle under CAUGHT,
-    /// KEYS TAKEN as the third number, the block pushed 10 pt, TRY AGAIN inside the safe area, and the
-    /// sentence's capitals (floor tokens and the start rooms' name).
-    /// </summary>
-    /// <summary>
-    /// The handheld cold start (Red, 2026-10-24): the logo on its black curtain while the title room loads behind it,
-    /// TAP TO START and the legend hidden, a tap ignored; once loaded, the curtain is gone and the title starts.
+    /// The handheld cold start in today's order. Red, 2026-12-05 10:29:46 + 10:30:30 in 交互设计's chat: the black and the yellow
+    /// logo stay only until the endless rooms' first Level 0 room is drawn,
+    /// "只要无限流房间的第一个level 0" / "房间被绘制出来了就可以进入到下一个section", and no ambient sound under them until the
+    /// rooms really show, "在这个黑底黄色logo状态时，不应该有任何环境声音，只有无限流房间的画面正式出现了才有声音".
+    /// Since 关卡设计's title_steps (12:27) the curtain lifts once the title's first room is drawn, the sound coming in on its ease
+    /// (FrontRoomsCurtainSilence), and the start level is then built behind the running title: FrontRoomsHandheld.StartupReady
+    /// turns true only after the lift (seconds after it), and TAP TO START comes 1 s after that. A driver that starts after the
+    /// lift finds the title already showing, which is right: a Note, not a failure. Sampled every frame until ready: the curtain
+    /// covers while it is fully up and the sound is held silent under it; the lift does not wait for the start level; TAP TO
+    /// START stays hidden and a tap would start nothing in a player (its gate is read: the Editor starts the run early on a tap,
+    /// so no tap is sent). Then the curtain is gone at ready, TAP TO START fades in no sooner than 1 s after, and the silence is
+    /// let go once the curtain is gone. A field read by reflection that is missing fails by its name, never passing by accident.
     /// </summary>
     IEnumerator ColdStartChecks()
     {
+        // The fields read by reflection, found once: one renamed, retyped or gone fails here by its name, and every check that
+        // reads it gets NaN and fails too (a missing startupCurtainAlpha used to read -1 and pass "the curtain is gone").
+        var missing = new List<string>();
+        FieldInfo Field(Type owner, string name, Type want)
+        {
+            var f = owner?.GetField(name, Any);
+            if (f != null && want.IsAssignableFrom(f.FieldType)) return f;
+            missing.Add((owner != null ? owner.FullName.Replace('+', '.') : "?") + "." + name);
+            return null;
+        }
+        var gameType = typeof(FrontRooms3DGame);
+        var curtainField = Field(gameType, "startupCurtain", typeof(object));
+        var alphaField = Field(gameType, "startupCurtainAlpha", typeof(float));
+        var targetField = Field(gameType, "startupCurtainTarget", typeof(float));
+        var gate = gameType.GetProperty("TitlePromptReady", Any);
+        if (gate == null || gate.PropertyType != typeof(bool))
+        {
+            missing.Add("FrontRooms3DGame.TitlePromptReady");
+            gate = null;
+        }
         var view = game.GetComponent<FrontRoomsTouchControlsView>();
-        object Member(object o, string name) => o?.GetType().GetField(name, Any)?.GetValue(o);
-        float PromptAlpha() => (Member(Member(view, "titlePrompt"), "Group") as CanvasGroup)?.alpha ?? -1f;
-        float Curtain() => game.GetType().GetField("startupCurtainAlpha", Any) is var f && f != null ? (float)f.GetValue(game) : -1f;
+        var promptField = Field(typeof(FrontRoomsTouchControlsView), "titlePrompt", typeof(object));
+        var groupField = promptField != null ? Field(promptField.FieldType, "Group", typeof(CanvasGroup)) : null;
+        float Curtain() => alphaField != null ? (float)alphaField.GetValue(game) : float.NaN;
+        float Target() => targetField != null ? (float)targetField.GetValue(game) : float.NaN;
+        float PromptAlpha()
+        {
+            var prompt = promptField != null && view != null ? promptField.GetValue(view) : null;
+            var group = prompt != null ? groupField?.GetValue(prompt) as CanvasGroup : null;
+            return group != null ? group.alpha : float.NaN;
+        }
+        if (missing.Count > 0)
+            Check("cold start: the fields it reads are there", false,
+                string.Join(", ", missing) + " not found (renamed, retyped or gone): the checks that read them fail below");
         if (FrontRoomsHandheld.StartupReady)
         {
             Check("cold start: still loading when the driver starts", false, "already ready: nothing to check");
             yield break;
         }
-        Check("cold start: the logo's curtain covers the room while it loads", Curtain() > .99f, "curtain " + F(Curtain()));
-        Check("cold start: TAP TO START hidden while loading", PromptAlpha() < .01f, "alpha " + F(PromptAlpha()));
-        yield return Tap(new Vector2(437f, 201f), 1);
-        yield return Frames(.1f);
-        Check("cold start: a tap while loading does not start the run", Phase() == "Title", Phase());
+
+        // Sampled every frame from here on (the waits below call it): the frames with the curtain fully up and the silence under
+        // them; the first frame below .99 (the lift) and at 0 (gone: the game stops drawing it and lets go of the silence in the
+        // same update); and until ready, TAP TO START and the title's start gate.
+        var start = FrontRoomsTouchMotion.Now;
+        string At(float t) => F(t - start) + " s";
+        var sampledFrame = -1;
+        int fullFrames = 0, silentFrames = 0, loadingFrames = 0, gateOpenFrames = 0;
+        float lowestLevel = 1f, promptPeak = 0f, liftAt = float.NaN, goneAt = float.NaN, levelWhenGone = 0f;
+        bool heldWhenGone = false, slotAtLift = false, liftOrderedFirst = false;
+        void Sample()
+        {
+            if (Time.frameCount == sampledFrame) return;
+            sampledFrame = Time.frameCount;
+            var now = FrontRoomsTouchMotion.Now;
+            var alpha = Curtain();
+            var held = FrontRoomsCurtainSilence.Held;
+            var level = FrontRoomsCurtainSilence.Level;
+            // The start level's slot (FrontRooms3DGame.Slot, set by PrebuildRun), and once: the lift ordered (target 0) while no
+            // slot was planned yet.
+            var slot = FrontRooms3DGame.Slot.Valid;
+            if (!liftOrderedFirst && !slot && Target() <= 0f) liftOrderedFirst = true;
+            if (alpha > .99f)
+            {
+                fullFrames++;
+                if (held && level >= .999f) silentFrames++;
+                lowestLevel = Mathf.Min(lowestLevel, held ? level : 0f);
+            }
+            else if (alpha < .99f && float.IsNaN(liftAt))
+            {
+                liftAt = now;
+                slotAtLift = slot;
+            }
+            if (alpha <= .001f && float.IsNaN(goneAt))
+            {
+                goneAt = now;
+                heldWhenGone = held;
+                levelWhenGone = level;
+            }
+            if (FrontRoomsHandheld.StartupReady) return;
+            loadingFrames++;
+            var prompt = PromptAlpha();
+            promptPeak = float.IsNaN(prompt) || float.IsNaN(promptPeak) ? float.NaN : Mathf.Max(promptPeak, prompt);
+            if (gate == null || (bool)gate.GetValue(game)) gateOpenFrames++;
+        }
+
+        // Red 10:29: the curtain stays up only until the title's first room is drawn. Still fully up (the game has not begun the
+        // lift: its target is 1), it must cover; already lifting (target 0), the driver came after that room was drawn: a Note.
+        var alpha0 = Curtain();
+        var target0 = Target();
+        if (curtainField == null || curtainField.GetValue(game) == null)
+            Check("cold start: the logo's curtain is there", false,
+                curtainField == null ? "FrontRooms3DGame.startupCurtain not found" : "none was built (startupCurtain null)");
+        else if (target0 > 0f || float.IsNaN(target0))
+            Check("cold start: the logo's curtain covers the room while it is fully up", alpha0 > .99f && target0 > 0f,
+                "curtain " + F(alpha0) + ", target " + F(target0));
+        else
+            Note("cold start: the curtain had begun to lift when the driver started", "curtain " + F(alpha0)
+                + ", target 0: the title's first room was drawn (title_steps, 12:27); no full curtain left to check");
+        Sample();
+
+        // A tap while loading starts nothing in a player: RequestTitleStart returns unless TitlePromptReady (once the title runs,
+        // no slot is being built behind it and, in players, the shader warm-up is done). The Editor, where this runs, starts the
+        // run on a tap at any time before that (StartBeforeReady: Space stays allowed early there), which would end this start:
+        // so the driver never taps while loading, and the player's gate is read every frame until ready instead.
         var from = FrontRoomsTouchMotion.Now;
-        yield return WaitFor(() => FrontRoomsHandheld.StartupReady, 30f, "the handheld startup finishes");
+        // 150 s, not 30: since 12-05 13:40 the warm pass's hidden twin runs before ready (8 s a pose, 120 s while the Editor compiles)
+        // and the title-first wait can hold 90 s; a timeout aborts the whole playtest, a longer wait costs nothing on a pass.
+        yield return WaitFor(() => { Sample(); return FrontRoomsHandheld.StartupReady; }, 150f, "the handheld startup finishes");
         if (aborted) yield break;
+        var readyAt = FrontRoomsHandheld.StartupReadyAt;
+
+        // Red 10:30: no sound under the curtain. Silent in FrontRoomsCurtainSilence's own terms: held (Held) at Level 1, or within
+        // .001 of it; its code then plays FMOD's master bus at 1 - Level (once FMOD's master banks are in; FMOD plays nothing
+        // before) and pauses Unity's AudioListener (any Level above 0). The game holds it at the curtain's eased alpha
+        // (UpdateStartupCurtain): 1 at alpha 1, above .9997 at any alpha above .99.
+        if (fullFrames > 0)
+            Check("cold start: no sound under the curtain (held silent while it is fully up)", silentFrames == fullFrames,
+                silentFrames + " of " + fullFrames + " frames at curtain > .99 held at Level >= .999, the lowest "
+                + lowestLevel.ToString("0.####", CultureInfo.InvariantCulture));
+        else if (alphaField == null)
+            Check("cold start: no sound under the curtain (held silent while it is fully up)", false,
+                "FrontRooms3DGame.startupCurtainAlpha not found");
+        else
+            Note("cold start: no frame under the full curtain to listen to",
+                "the curtain was " + F(alpha0) + " when the driver started (after the lift)");
+        // Red 10:29: the curtain does not wait for the start level. The game orders the lift (startupCurtainTarget 0) once the
+        // title's first room is drawn and plans the slot (PrebuildRun sets FrontRooms3DGame.Slot) 0.65 s later, behind the title.
+        // A slot already there on the lift's first frame below .99 means the curtain waited for it (L1's order, main's default
+        // this morning and TitleLoadingForTools 2 now: the slot built under the curtain, then the lift), unless a frame showed
+        // the lift ordered with no slot yet (a frame of 0.65 s or more at the lift brings the plan into that frame). The lift
+        // also comes no later than one frame after StartupReady turns true; normally seconds before, while the slot is built.
+        var liftedBefore = alpha0 < .99f;
+        var slotFirst = slotAtLift && !liftOrderedFirst;
+        Check("cold start: the curtain does not wait for the start level (it lifts before the slot is planned, and by ready)",
+            liftedBefore || (liftAt <= readyAt + Step + .001f && !slotFirst),
+            (liftedBefore ? "lifting before the checks began (curtain " + F(alpha0) + ")"
+                : float.IsNaN(liftAt) ? "never below .99 (curtain " + F(Curtain()) + ")"
+                : "lift at " + At(liftAt) + (!slotAtLift ? ", no slot yet"
+                    : slotFirst ? " with the slot already planned" : ", the slot planned after the lift was ordered"))
+            + ", ready at " + At(readyAt)
+            + (liftedBefore || float.IsNaN(liftAt) ? "" : ", " + F(readyAt - liftAt) + " s after the lift"));
         Check("cold start: loaded, the curtain is gone (the room shows)", Curtain() < .01f, "curtain " + F(Curtain()) + " after " + F(FrontRoomsTouchMotion.Now - from) + " s");
+        Check("cold start: TAP TO START hidden while loading", promptPeak < .01f,
+            "every frame until ready: the highest alpha " + F(promptPeak) + " over " + loadingFrames + " frames");
+        Check("cold start: a tap while loading does not start the run (a player's gate; no tap, the Editor starts early)",
+            gate != null && gateOpenFrames == 0,
+            "TitlePromptReady " + (gate == null ? "not found"
+                : "true on " + gateOpenFrames + " of " + loadingFrames + " frames before ready"));
         Check("cold start: TAP TO START still hidden the moment it is ready", PromptAlpha() < .01f, "alpha " + F(PromptAlpha()));
         // It comes at the later of the title's 3 s and 1 s after the loads, then fades in over 0.6 s.
-        var ready = FrontRoomsTouchMotion.Now;
         var shownAt = -1f;
         for (var i = 0; i < Mathf.RoundToInt(4.5f / Step) && PromptAlpha() < .99f; i++)
         {
-            if (shownAt < 0f && PromptAlpha() > .01f) shownAt = FrontRoomsTouchMotion.Now - ready;
+            if (shownAt < 0f && PromptAlpha() > .01f) shownAt = FrontRoomsTouchMotion.Now - readyAt;
             yield return null;
+            Sample();
         }
         Check("cold start: TAP TO START fades in once loaded (no sooner than 1 s after)", PromptAlpha() > .99f && shownAt >= .95f,
             "alpha " + F(PromptAlpha()) + ", first seen " + F(shownAt) + " s after the loads");
+        // Red 10:30, its other half: once the curtain is gone (alpha 0: the game stops drawing it and lets go of the silence in
+        // the same update), nothing holds the sound down any more.
+        Check("cold start: the silence is let go once the curtain is gone", !float.IsNaN(goneAt) && !heldWhenGone,
+            float.IsNaN(goneAt)
+                ? (alphaField == null ? "FrontRooms3DGame.startupCurtainAlpha not found" : "the curtain never went, " + F(Curtain()))
+                : (goneAt <= start ? "gone when the checks began" : "gone at " + At(goneAt))
+                    + ": Held " + heldWhenGone + ", Level " + F(levelWhenGone));
     }
 
+    /// <summary>
+    /// The caught card's strings and layout (narrative 40 s6, FIX_CARD_VL217 A7): the subtitle under CAUGHT,
+    /// KEYS TAKEN as the third number, the block pushed 10 pt, TRY AGAIN inside the safe area, and the
+    /// sentence's capitals (floor tokens and the start rooms' name).
+    /// </summary>
     void CaughtCardChecks(FrontRoomsTouchLayout L)
     {
         var view = game.GetComponent<FrontRoomsTouchControlsView>();

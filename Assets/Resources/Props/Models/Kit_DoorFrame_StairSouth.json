@@ -62,13 +62,13 @@
   2.1700000762939453,
   1.190000057220459
  ],
- "triangles": 142,
+ "triangles": 136,
  "slots": [
   "Stair_DoorFrameInside",
   "Stair_Block"
  ],
- "trianglesLod1": 94,
- "trianglesLod2": 70,
+ "trianglesLod1": 88,
+ "trianglesLod2": 64,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.00390000082552433,

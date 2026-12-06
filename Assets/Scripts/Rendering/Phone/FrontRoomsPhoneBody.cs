@@ -103,6 +103,9 @@ using UnityEngine.Rendering.RendererUtils;
 ///   sheared in its own frame by the lens shift it stands at (x += kx z, y += ky z, as two hosts above the turn), so off
 ///   the middle (A78's 1b place from 125 %) no side wall shows, as natively, and it is scaled about the eye until its
 ///   front clears the near plane (cut at 175-200 % before; the picture is the same; A78 spec section 5).
+/// - Title-time prebuild (space_frame, 12-05): with a prebuilt slot the body is built at MapPrebuilt, on the held title, and
+///   put away inactive: not Current, no core writes, no camera callbacks, renderers off. MapRunStarted shows it with
+///   Create's tail. Without a slot (a retry, WebGL, title loading switched off) the run's start makes it as before.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class FrontRoomsPhoneBody : MonoBehaviour
@@ -330,10 +333,14 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
 #endif
 
     /// <summary>Builds the phone in hand (hidden until raised) and makes it Current.</summary>
-    public static FrontRoomsPhoneBody Create(string modelName = ModelName)
+    public static FrontRoomsPhoneBody Create(string modelName = ModelName) => Make(modelName, true);
+
+    // Create's body; with live false (the title's prebuild) Build stops before Create's tail (Enter).
+    static FrontRoomsPhoneBody Make(string modelName, bool live)
     {
         var go = new GameObject("FR Phone (in hand)");
         var body = go.AddComponent<FrontRoomsPhoneBody>();
+        body.live = live;   // after OnEnable, which only adds the camera callbacks
         if (!body.Build(modelName))
         {
             Destroy(go);
@@ -403,9 +410,17 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             r.lightProbeUsage = LightProbeUsage.BlendProbes;
             r.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
         }
-        foreach (var lod in instance.GetComponentsInChildren<LODGroup>(true)) lod.ForceLOD(0);
+        instance.GetComponentsInChildren(true, lods);
+        foreach (var lod in lods) lod.ForceLOD(0);
         Lcd = FrontRoomsPhoneLcd.Attach(instance, info);
         SetDrawn(false);
+        if (live) Enter();
+        return true;
+    }
+
+    // Create's tail, at the run's start (Create, or GoLive for the body the title built).
+    void Enter()
+    {
         Current = this;
         if (CoreDriven)
         {
@@ -414,6 +429,20 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             // set it keeps the vertical one: the interaction line's sequencing guard)
             CoreLink.SetAsideReady(true);
         }
+    }
+
+    // MapRunStarted: the body the title built (put away inactive at MapPrebuilt) shown as Create would have left it at this
+    // moment: switched on (OnEnable adds the camera callbacks), still undrawn, LOD0 forced again (in case a forced level does not
+    // survive the off and on), then Create's tail. False, with nothing changed, when its kit is gone (never expected).
+    bool GoLive()
+    {
+        if (model == null) return false;
+        live = true;
+        gameObject.SetActive(true);
+        SetDrawn(false);
+        for (var i = 0; i < lods.Count; i++)
+            if (lods[i] != null) lods[i].ForceLOD(0);
+        Enter();
         return true;
     }
 
@@ -452,15 +481,19 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     {
         RenderPipelineManager.beginCameraRendering -= OnBeginCamera;
         RenderPipelineManager.endCameraRendering -= OnEndCamera;
+        if (!live) return;   // put away on the title: it bound nothing
         if (Current == this) Current = null;
         PostLink.Unbind();
     }
 
     void OnDestroy()
     {
+        if (prebuilt == this) prebuilt = null;
         if (Current == this) Current = null;
         if (Charger != null) Destroy(Charger.gameObject);
-        if (CoreDriven)
+        // live only: a body never shown wrote none of these (one put away on the title and destroyed beside a live one must not
+        // give the live one's DrawBezel and AsideReady back)
+        if (live && CoreDriven)
         {
             CoreLink.SetDrawBezel(true);
             CoreLink.SetAsideReady(false);
@@ -468,6 +501,7 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         foreach (var part in shellParts)
             if (part.narrowed != null) Destroy(part.narrowed);
         raisedCopy.Release();
+        if (!live) return;
         Shader.SetGlobalVector(ScreenId, Vector4.zero);
         ScreenLight = 0f;
         ScreenRegistered = true;
@@ -1529,22 +1563,57 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
 
     // ---------------------------------------------------------------- the run
 
+    // space_frame (12-05): the body built on the held title (MapPrebuilt) and put away inactive until MapRunStarted, or null;
+    // and whether this body has been shown for a run (false only while it waits: not Current, writes nothing, gives nothing
+    // back). Every body Create makes is live from the start, as before. The kit's LOD groups, kept for GoLive.
+    static FrontRoomsPhoneBody prebuilt;
+    bool live = true;
+    readonly List<LODGroup> lods = new List<LODGroup>();
+
     /// <summary>With the interaction line's core in the build, the body is made at each map run's start and removed at
-    /// its end (the core hosts itself the same way). Without it nothing is made (lookdev calls Create).</summary>
+    /// its end (the core hosts itself the same way). Without it nothing is made (lookdev calls Create). With a prebuilt
+    /// slot (space_frame, 12-05) it is built at MapPrebuilt, on the held title, put away inactive, and only shown at the
+    /// run's start; MapPrebuiltDiscarded is not listened to (the body belongs to no map: the run still takes it).</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void HookRuns()
     {
         FrontRooms3DGame.MapRunStarted -= OnRunStarted;
         FrontRooms3DGame.MapRunEnded -= OnRunEnded;
+#if !((UNITY_WEBGL && !UNITY_EDITOR) || FRONTROOMS_WEBGL_PREVIEW)
+        FrontRooms3DGame.MapPrebuilt -= OnMapPrebuilt;
+#endif
         if (!CoreLink.Present) return;
         FrontRooms3DGame.MapRunStarted += OnRunStarted;
         FrontRooms3DGame.MapRunEnded += OnRunEnded;
+#if !((UNITY_WEBGL && !UNITY_EDITOR) || FRONTROOMS_WEBGL_PREVIEW)
+        FrontRooms3DGame.MapPrebuilt += OnMapPrebuilt;
+#endif
     }
 
-    // The run's start hands the map and the Relay; the body reads neither (rule 11).
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetPrebuilt() => prebuilt = null;
+
+    // The slot is planned on the held title: the body is built now, exactly as Create builds it, and put away in the same call
+    // (built active: Build reads Renderer.bounds, and only an object once active gets its OnDestroy, which gives the panel's
+    // material and test pattern back). Nothing draws it, no camera callback stays, nothing is written until MapRunStarted.
+    static void OnMapPrebuilt(FrontRoomsMapWorld slot)
+    {
+        if (prebuilt != null || Current != null) return;
+        var body = Make(ModelName, false);
+        if (body == null) return;
+        body.gameObject.SetActive(false);
+        prebuilt = body;
+    }
+
+    // The run's start hands the map and the Relay; the body reads neither (rule 11). The body the title built goes live here,
+    // in the same handler and order as Create's (callbacks, Current, DrawBezel, AsideReady); without one, Create as before.
     static void OnRunStarted(FrontRoomsMapWorld map, FrontRoomsMapHunter relay)
     {
         CoreLink.Bind();
+        var body = prebuilt;
+        prebuilt = null;
+        if (body != null && Current == null && body.GoLive()) return;
+        if (body != null) Destroy(body.gameObject);
         if (Current == null) Create();
     }
 

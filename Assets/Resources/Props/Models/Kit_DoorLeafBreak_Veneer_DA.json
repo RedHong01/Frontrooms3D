@@ -95,16 +95,16 @@
   12.0,
   -1.0
  ],
- "triangles": 2754,
- "trianglesLod1": 1256,
+ "triangles": 2722,
+ "trianglesLod1": 1224,
  "partTris": [
   {
    "name": "body_L0",
-   "tris": 2754
+   "tris": 2722
   },
   {
    "name": "body_L1",
-   "tris": 1256
+   "tris": 1224
   },
   {
    "name": "body_L2",
@@ -3298,8 +3298,8 @@
  ],
  "liteBody": true,
  "intactTris": [
-  2944,
-  1228,
+  2912,
+  1196,
   188
  ]
 }

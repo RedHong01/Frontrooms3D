@@ -188,6 +188,26 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
     /// <summary>Shells alive now (the leak check reads it).</summary>
     public static int Alive => live.Count;
 
+    /// <summary>Plate kinds live shells have not hung yet (their bakes still running, or done since the shell's last Tick):
+    /// FrontRoomsStairWork.Pending counts them, so the slot behind the title is complete only once every plate hangs.</summary>
+    public static int PendingPlates
+    {
+        get
+        {
+            var n = 0;
+            foreach (var s in live)
+                if (s != null) n += s.pendingPlates.Count;
+            return n;
+        }
+    }
+
+    /// <summary>Every live shell hangs every plate whose bake is done now, in order (FrontRoomsStairWork.DrainNow).</summary>
+    public static void HangReadyPlatesNow()
+    {
+        foreach (var s in live)
+            if (s != null) s.HangReadyPlates(int.MaxValue);
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Register()
     {
@@ -397,8 +417,10 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
     /// <summary>
     /// The numerals (60 s6.5): the map passes the run's floor and FloorLabel(floor). The first call (and any later call for another exit
     /// floor) names the floor whose EXIT this shell serves: its plates are baked for stair k = floor - 1 (LEVEL token(k) at the exit landing,
-    /// token(k + 1) at the far landing), one per frame from the next LateUpdate. A call with floor = that floor + 1 (the change, after the
-    /// move) only records the far label: the shell is still the stair between the two. Either label goes to StencilPainter when set.
+    /// token(k + 1) at the far landing), over the following frames (FrontRoomsStairSigns.Prebake: FrontRoomsStairWork's budget, behind the
+    /// title with the slot's other plates), and each is hung, one a frame in this order, once its bake is done: never half-built. A call
+    /// with floor = that floor + 1 (the change, after the move) only records the far label: the shell is still the stair between the
+    /// two. Either label goes to StencilPainter when set.
     /// </summary>
     public void SetFloor(int floor, string label)
     {
@@ -417,12 +439,22 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
         foreach (var set in held) FrontRoomsStairSigns.Release(set);
         held.Clear();
         pendingPlates.Clear();
-        pendingPlates.Add(FrontRoomsStairSigns.Plate.IdSign);
-        pendingPlates.Add(FrontRoomsStairSigns.Plate.IdSignFar);
-        pendingPlates.Add(FrontRoomsStairSigns.Plate.ExitDoor);
-        pendingPlates.Add(FrontRoomsStairSigns.Plate.FarDoor);
-        pendingPlates.Add(FrontRoomsStairSigns.Plate.NotAnExit);
+        pendingSets.Clear();
+        Pend(FrontRoomsStairSigns.Plate.IdSign);
+        Pend(FrontRoomsStairSigns.Plate.IdSignFar);
+        Pend(FrontRoomsStairSigns.Plate.ExitDoor);
+        Pend(FrontRoomsStairSigns.Plate.FarDoor);
+        Pend(FrontRoomsStairSigns.Plate.NotAnExit);
         Paint();
+    }
+
+    void Pend(FrontRoomsStairSigns.Plate kind)
+    {
+        var set = FrontRoomsStairSigns.Prebake(kind, StairK);
+        if (set == null) return;
+        held.Add(set);
+        pendingPlates.Add(kind);
+        pendingSets.Add(set);
     }
 
     public int ExitFloor => exitFloor;
@@ -691,10 +723,13 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
                 // speed (2 x 95 / SwingSeconds, today's ease-out start), a walk's coast keeping EaseKeep of it, the stop at
                 // 95 deg, about 3 deg back and onto it again (FrontRoomsDoorSwing, MapStop). A bounce back onto a body waits
                 // on it (TryPose). FarDoorMoved and the lever are unchanged.
+                // Animator's pass (2026-12-05): the hand's push from rest gathers the leaf's speed over EasePush and meets the
+                // stop when the full-speed start did (RestLaunch); the carry brakes progressively and the float lands softly.
                 var open = new FrontRoomsDoorSwing.Open
                 {
-                    from = 0f, stop = FrontRoomsShotTimings.Open.SwingDeg,
-                    launch = 2f * FrontRoomsShotTimings.Open.SwingDeg / FrontRoomsShotTimings.Open.SwingSeconds,
+                    from = 0f, stop = FrontRoomsShotTimings.Open.SwingDeg, push = FrontRoomsDoorSwing.EasePush,
+                    launch = FrontRoomsDoorSwing.RestLaunch(0f, FrontRoomsShotTimings.Open.SwingDeg,
+                        2f * FrontRoomsShotTimings.Open.SwingDeg / FrontRoomsShotTimings.Open.SwingSeconds, FrontRoomsDoorSwing.EasePush, FrontRoomsDoorSwing.EaseKeep),
                     keep = FrontRoomsDoorSwing.EaseKeep, stopping = FrontRoomsDoorSwing.MapStop
                 };
                 var a = Mathf.Max(holdGive, FrontRoomsDoorSwing.OpenAngle(open, next, out var rest));
@@ -771,17 +806,36 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
     }
 
     // ---------------------------------------------------------------- lights, probes, plates
+    // The plate kinds not hung yet and their sets (held since SetFloor), in hanging order.
     readonly List<FrontRoomsStairSigns.Plate> pendingPlates = new List<FrontRoomsStairSigns.Plate>();
+    readonly List<FrontRoomsStairSigns.PlateSet> pendingSets = new List<FrontRoomsStairSigns.PlateSet>();
+
+    // The first pending plates whose bakes are done, at most 'count' (a bake that failed is let go: no plate, as before).
+    void HangReadyPlates(int count)
+    {
+        while (count > 0 && pendingPlates.Count > 0)
+        {
+            var set = pendingSets[0];
+            if (set != null && !set.Ready && !set.Failed) return;
+            var kind = pendingPlates[0];
+            pendingPlates.RemoveAt(0);
+            pendingSets.RemoveAt(0);
+            if (set == null) continue;
+            if (set.Failed)
+            {
+                held.Remove(set);
+                FrontRoomsStairSigns.Release(set);
+                continue;
+            }
+            BakePlate(kind, set);
+            count--;
+        }
+    }
 
     void Tick()
     {
-        // the plates: one bake a frame, off the change's frame
-        if (pendingPlates.Count > 0)
-        {
-            var p = pendingPlates[0];
-            pendingPlates.RemoveAt(0);
-            BakePlate(p);
-        }
+        // the plates: one a frame, each once its bake is done (FrontRoomsStairSigns.Prebake), off the change's frame
+        HangReadyPlates(1);
         var cam = Camera.main;
         var awake = true;
         if (cam != null)
@@ -842,11 +896,10 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
         r.SetPropertyBlock(block, slot);
     }
 
-    void BakePlate(FrontRoomsStairSigns.Plate kind)
+    // A plate whose set is ready (held since SetFloor) hung on its face.
+    void BakePlate(FrontRoomsStairSigns.Plate kind, FrontRoomsStairSigns.PlateSet set)
     {
-        var set = FrontRoomsStairSigns.Acquire(kind, StairK);
         if (set == null) return;
-        held.Add(set);
         const float idX = .88f, idY = 1.524f;
         var face = ModuleUnits.DoorLeafThickness * .5f;
         switch (kind)

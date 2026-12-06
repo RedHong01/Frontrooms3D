@@ -76,34 +76,83 @@ public static class FrontRoomsInspectLook
     /// <summary>Base values read at the last Open (for tests: Office resolves postExposure 0, CA 0.03).</summary>
     public static Vector4 BaseSnapshot => new Vector4(baseExposure, baseContrast, baseVignette, baseChroma);
 
+    // Made in pieces (title-time loading: PrepareStep makes one a frame while the title runs, so the frame of Space makes none of
+    // them): the profiles first, then the root and every volume in one go, registered in the order they always were (shot, adapt,
+    // DOF: volumes of equal priority blend in registration order). root is the "made" test of every reader, so it comes last.
     static void Ensure(Transform parent)
     {
         if (root != null) return;
-        root = new GameObject("Post / inspect") { hideFlags = HideFlags.DontSave };
-        if (parent != null) root.transform.SetParent(parent, false);
+        if (shotProfile == null) MakeShotProfile();
+        if (adaptProfile == null) MakeAdaptProfile();
+        if (DofSupported && dofProfile == null) MakeDofProfile();
+        MakeVolumes(parent);
+    }
+
+    static void MakeShotProfile()
+    {
         shotProfile = ScriptableObject.CreateInstance<VolumeProfile>();
         shotProfile.hideFlags = HideFlags.DontSave;
         vignette = shotProfile.Add<Vignette>(false);
         lens = shotProfile.Add<LensDistortion>(false);
         chroma = shotProfile.Add<ChromaticAberration>(false);
+        shotColor = shotProfile.Add<ColorAdjustments>(false);
+        shotColor.active = false;
+    }
+
+    static void MakeAdaptProfile()
+    {
         adaptProfile = ScriptableObject.CreateInstance<VolumeProfile>();
         adaptProfile.hideFlags = HideFlags.DontSave;
         adaptColor = adaptProfile.Add<ColorAdjustments>(false);
-        shotColor = shotProfile.Add<ColorAdjustments>(false);
-        shotColor.active = false;
+    }
+
+    static void MakeDofProfile()
+    {
+        dofProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+        dofProfile.hideFlags = HideFlags.DontSave;
+        dof = dofProfile.Add<DepthOfField>(false);
+        dof.mode.Override(DepthOfFieldMode.Bokeh);
+        dof.focalLength.Override(DofStartFocal);
+        dof.aperture.Override(DofStartAperture);
+        dof.focusDistance.Override(1f);
+    }
+
+    static void MakeVolumes(Transform parent)
+    {
+        root = new GameObject("Post / inspect") { hideFlags = HideFlags.DontSave };
+        if (parent != null) root.transform.SetParent(parent, false);
         shotVolume = MakeVolume("Post / inspect Shot", 2f, shotProfile);
         adaptVolume = MakeVolume("Post / inspect Adapt", 3f, adaptProfile);
-        if (DofSupported)
+        if (DofSupported) dofVolume = MakeVolume("Post / inspect DOF", 2f, dofProfile);
+    }
+
+    /// <summary>
+    /// Title-time loading (FrontRoomsInspect.PrepareLookStep, from the warm pass while the title runs): Ensure in pieces, one a
+    /// call, so the frame of Space makes none of it: the shot profile, the adapt profile, the DOF profile (desktop; left at the
+    /// prewarm values, as the prewarm frame leaves it), then the root and every volume as Ensure registers them. True while
+    /// pieces remain. Every volume is made at weight 0: nothing on screen changes.
+    /// </summary>
+    internal static bool PrepareStep(Transform parent)
+    {
+        if (root != null) return false;
+        if (shotProfile == null)
         {
-            dofProfile = ScriptableObject.CreateInstance<VolumeProfile>();
-            dofProfile.hideFlags = HideFlags.DontSave;
-            dof = dofProfile.Add<DepthOfField>(false);
-            dof.mode.Override(DepthOfFieldMode.Bokeh);
-            dof.focalLength.Override(DofStartFocal);
-            dof.aperture.Override(DofStartAperture);
-            dof.focusDistance.Override(1f);
-            dofVolume = MakeVolume("Post / inspect DOF", 2f, dofProfile);
+            MakeShotProfile();
+            return true;
         }
+        if (adaptProfile == null)
+        {
+            MakeAdaptProfile();
+            return true;
+        }
+        if (DofSupported && dofProfile == null)
+        {
+            MakeDofProfile();
+            PrewarmValues();
+            return true;
+        }
+        MakeVolumes(parent);
+        return false;
     }
 
     static Volume MakeVolume(string name, float priority, VolumeProfile profile)
@@ -218,18 +267,27 @@ public static class FrontRoomsInspectLook
     /// <summary>
     /// At MapRunStarted, desktop only: one frame with the DOF volume at weight 1 and zero-CoC values, so
     /// the Bokeh pass's shaders are compiled before the first object close-up (§3.7). Visually identical.
+    /// Skipped there when the warm pass already drew it for the pipeline key (PrewarmedFor; its twin, MarkPrewarmed).
     /// </summary>
     public static void Prewarm(Transform parent)
     {
         if (!DofSupported) return;
         Ensure(parent);
-        dof.focalLength.Override(DofStartFocal);
-        dof.aperture.Override(DofStartAperture);
-        dof.focusDistance.Override(10f);
+        PrewarmValues();
         dofVolume.weight = 1f;
         prewarmPending = true;
         prewarmFrame = Time.frameCount;
         prewarmedKey = FrontRoomsQuality.PipelineKey;
+    }
+
+    // The prewarm frame's zero-CoC values: Bokeh (the profile's mode), 1 mm at f/32, focus 10 m.
+    const float PrewarmFocus = 10f;
+
+    static void PrewarmValues()
+    {
+        dof.focalLength.Override(DofStartFocal);
+        dof.aperture.Override(DofStartAperture);
+        dof.focusDistance.Override(PrewarmFocus);
     }
 
     // Title-time loading L1: the pipeline key the last prewarm frame was drawn with (FrontRoomsQuality.PipelineKey; Metal
@@ -242,6 +300,35 @@ public static class FrontRoomsInspectLook
     /// <summary>True when the DOF prewarm frame was already drawn this session for pipeline key <paramref name="key"/>
     /// (desktop; always false where there is no DOF prewarm).</summary>
     public static bool PrewarmedFor(int key) => DofSupported && prewarmedKey == key;
+
+    /// <summary>
+    /// The warm pass's hidden camera (its twin, or a camera of its own where the twin does not run): a global volume on
+    /// <paramref name="layer"/> (set before the Volume registers on it) with the close-up's own DOF profile at the prewarm values,
+    /// weight 1, priority 2 as the close-up's DOF volume. Only a camera whose volume mask holds that layer blends it; the game
+    /// camera's never does. Null where there is no DOF prewarm or before PrepareStep made the profile. The caller destroys its
+    /// GameObject (a child of <paramref name="parent"/>); the profile stays the close-up's.
+    /// </summary>
+    internal static Volume MakeTwinDofVolume(int layer, Transform parent)
+    {
+        if (!DofSupported || dofProfile == null || dof == null || layer < 0 || layer > 31) return null;
+        // The close-up's DOF drives these values only while it is on (an object close-up, never on the title).
+        if (!prewarmPending && (dofVolume == null || dofVolume.weight <= 0f)) PrewarmValues();
+        var go = new GameObject("Post / inspect DOF prewarm (warm pass)") { hideFlags = HideFlags.HideInHierarchy, layer = layer };
+        if (parent != null) go.transform.SetParent(parent, false);
+        var v = go.AddComponent<Volume>();
+        v.isGlobal = true;
+        v.priority = 2f;
+        v.weight = 1f;
+        v.profile = dofProfile;   // the instance (shared with the close-up's DOF volume, which stays at weight 0)
+        return v;
+    }
+
+    /// <summary>The warm pass drew the prewarm frame with a camera of its own for pipeline key <paramref name="key"/> (desktop):
+    /// PrewarmedFor(key) holds from now, so MapRunStarted draws no frame of its own. A later key change re-arms it.</summary>
+    internal static void MarkPrewarmed(int key)
+    {
+        if (DofSupported) prewarmedKey = key;
+    }
 
     static void EndPrewarm()
     {

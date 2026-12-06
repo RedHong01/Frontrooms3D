@@ -79,6 +79,11 @@ public sealed class FrontRoomsDoorRig : MonoBehaviour, IFrontRoomsDoorRig
     Vector3 lastColliderPos;
     Quaternion lastColliderRot;
     bool poseDirty = true;
+    // The leaf's shadows-only proxy (door shadow proxy fix, 2026-12-05; SetLeafShadow): its X scale while the leaf is out of its
+    // frame (open: inside the slab) and while it is latched (shut: the SPEC 1.7 box), and the state last applied (-1: none yet).
+    Transform leafShadow;
+    float leafShadowOpenX = 1f, leafShadowShutX = 1f;
+    int leafShadowState = -1;
     // Number plates (face 0 = +X, 1 = -X) and the identity each one prints (the floor token follows the run).
     readonly GameObject[] plates = new GameObject[2];
     readonly FrontRoomsKeyIdentity[] plateIds = new FrontRoomsKeyIdentity[2];
@@ -245,6 +250,27 @@ public sealed class FrontRoomsDoorRig : MonoBehaviour, IFrontRoomsDoorRig
         pivotZ = Acting == DoorActing.Double ? Mathf.Clamp(z, 0f, .1f) : 0f;
         poseDirty = true;
     }
+
+    /// <summary>
+    /// Door shadow proxy fix (2026-12-05, W/structures_assets/door_shadow_proxy/notes.md): the leaf's "Leaf shadow" proxy and
+    /// its two X scales. While the map's leaf stands at LeafShadowShutDegrees or less (latched in its frame) the proxy is the
+    /// shut box (the SPEC 1.7 0.10 m box, as before the fix): its faces stand 28 mm out of the 44 mm slab, more than the map
+    /// lamps' caster bias takes back (5.5-6.7 cm at a 1024 slice), so no light comes through a shut leaf onto the far side's
+    /// saddle, jambs and hardware. Out of the frame it is the open box, inside the slab, so the opening leaf throws no ledge
+    /// shadow on itself (the dark wedge and saw-tooth of the door motion pass's diagnosis). ApplyPose switches it: a compare
+    /// on the frames the hinge moves, one transform write on a change, nothing else.
+    /// </summary>
+    internal void SetLeafShadow(Transform proxy, float openX, float shutX)
+    {
+        leafShadow = proxy;
+        leafShadowOpenX = openX;
+        leafShadowShutX = shutX;
+        leafShadowState = -1;
+        poseDirty = true;
+    }
+
+    /// <summary>The hinge angle (degrees) at or under which the leaf counts as latched for its shadow proxy (SetLeafShadow).</summary>
+    internal const float LeafShadowShutDegrees = .5f;
 
     /// <summary>A number plate on face side (0 = +X, 1 = -X) and the identity it prints.</summary>
     internal void SetPlate(int side, GameObject plate, FrontRoomsKeyIdentity id)
@@ -694,6 +720,19 @@ public sealed class FrontRoomsDoorRig : MonoBehaviour, IFrontRoomsDoorRig
         if (Door != null && Door.hinge != null) lastHinge = Door.hinge.localRotation;
         if (leafCollider != null) leafCollider.GetLocalPositionAndRotation(out lastColliderPos, out lastColliderRot);
         poseDirty = false;
+        ApplyLeafShadow();
+    }
+
+    // The shadow proxy's X for the leaf's state (SetLeafShadow): the shut box while latched, the open one out of the frame.
+    void ApplyLeafShadow()
+    {
+        if (leafShadow == null) return;
+        var shut = Door == null || Door.angle <= LeafShadowShutDegrees ? 1 : 0;
+        if (shut == leafShadowState) return;
+        leafShadowState = shut;
+        var s = leafShadow.localScale;
+        s.x = shut == 1 ? leafShadowShutX : leafShadowOpenX;
+        leafShadow.localScale = s;
     }
 
     void ApplyParts()

@@ -1,4 +1,5 @@
 using FrontRooms.Map;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -33,6 +34,12 @@ using UnityEngine.Rendering;
 ///
 /// The map's LockPose seam (contract unlock_contract C1, 关卡设计's to land): Keyway(map, door, from, out pose) gives the
 /// padlock's keyway for the EXIT, so the shot dips to the padlock instead of the latch case's face.
+///
+/// Behind the running title (structures_assets/stair_title/design.md, 2026-12-05) the build's dress is the same statements in the
+/// same order, cut into pieces C1-C10 (the six chain meshes, the two states with their padlocks, the staple, then the state shown and
+/// the build made current): the handler makes the two groups its guard and the hierarchy read, then FrontRoomsStairWork runs the
+/// pieces, queued while the slot builds behind the title, at once and in order everywhere else. Until the last piece the previous
+/// build (or none) stays current, as with no dressed EXIT.
 /// </summary>
 public sealed class FrontRoomsExitChain : MonoBehaviour
 {
@@ -161,22 +168,73 @@ public sealed class FrontRoomsExitChain : MonoBehaviour
         var d = new Dress { door = door, leaf = leaf };
         d.leafDress = Group(leaf, LeafDressName, Vector3.zero, Quaternion.identity, mirror);
         d.frameDress = Group(frame, FrameDressName, hinge.localPosition, door.closed, mirror);
-        // LOCKED: the chain round the bar and through the staple, the padlock shut on its two end links
-        d.locked = Group(d.leafDress, LockedName, Vector3.zero, Quaternion.identity, Vector3.one).gameObject;
-        States(d.locked.transform, true);
-        FrontRoomsExitPadlock.Build(d.locked.transform, PadlockName, FrontRoomsExitChainKit.LockedBody, false);
-        // UNLOCKED: the chain hanging from the staple, the padlock open against it (the cut's padlock too)
-        d.unlocked = Group(d.frameDress, UnlockedName, Vector3.zero, Quaternion.identity, Vector3.one).gameObject;
-        d.unlockedChain = States(d.unlocked.transform, false);
-        d.unlockedPadlock = FrontRoomsExitPadlock.Build(d.unlocked.transform, PadlockName, FrontRoomsExitChainKit.UnlockedBody, true);
-        // the wall anchor, in both states
-        Anchor(d.frameDress);
+        FrontRoomsStairWork.Run(new ChainBuild(this, d));
+    }
 
-        // The state at the build (a lock set before Begin, kept through rebuilds and revisits), not counted as a switch.
-        d.shownLocked = WantLocked(d);
-        Show(d, d.shownLocked);
-        current = d;
-        BuildsDressed++;
+    // The build's pieces: the old handler's statements in their order. C1-C3 and C5-C7 make the state's three cached meshes (made once a
+    // session: its path, mesher and tangents), so C4 and C8 only create objects.
+    sealed class ChainBuild : FrontRoomsStairWork.Steps
+    {
+        static readonly ProfilerMarker[] Markers =
+        {
+            new ProfilerMarker("FrontRooms.ExitChain.C1"), new ProfilerMarker("FrontRooms.ExitChain.C2"), new ProfilerMarker("FrontRooms.ExitChain.C3"),
+            new ProfilerMarker("FrontRooms.ExitChain.C4"), new ProfilerMarker("FrontRooms.ExitChain.C5"), new ProfilerMarker("FrontRooms.ExitChain.C6"),
+            new ProfilerMarker("FrontRooms.ExitChain.C7"), new ProfilerMarker("FrontRooms.ExitChain.C8"), new ProfilerMarker("FrontRooms.ExitChain.C9"),
+            new ProfilerMarker("FrontRooms.ExitChain.C10"),
+        };
+
+        readonly FrontRoomsExitChain owner;
+        readonly Dress d;
+
+        public ChainBuild(FrontRoomsExitChain owner, Dress d) : base(Markers)
+        {
+            this.owner = owner;
+            this.d = d;
+        }
+
+        protected override int Count => 10;
+        protected override bool Alive => owner != null && d.leaf != null && d.leafDress != null && d.frameDress != null;
+        protected override void Run(int piece) => owner.ChainPiece(d, piece);
+    }
+
+    void ChainPiece(Dress d, int piece)
+    {
+        switch (piece)
+        {
+            case 0:
+            case 1:
+            case 2:
+                FrontRoomsExitChainKit.Locked(piece);
+                break;
+            case 3:
+                // LOCKED: the chain round the bar and through the staple, the padlock shut on its two end links
+                d.locked = Group(d.leafDress, LockedName, Vector3.zero, Quaternion.identity, Vector3.one).gameObject;
+                States(d.locked.transform, true);
+                FrontRoomsExitPadlock.Build(d.locked.transform, PadlockName, FrontRoomsExitChainKit.LockedBody, false);
+                break;
+            case 4:
+            case 5:
+            case 6:
+                FrontRoomsExitChainKit.Unlocked(piece - 4);
+                break;
+            case 7:
+                // UNLOCKED: the chain hanging from the staple, the padlock open against it (the cut's padlock too)
+                d.unlocked = Group(d.frameDress, UnlockedName, Vector3.zero, Quaternion.identity, Vector3.one).gameObject;
+                d.unlockedChain = States(d.unlocked.transform, false);
+                d.unlockedPadlock = FrontRoomsExitPadlock.Build(d.unlocked.transform, PadlockName, FrontRoomsExitChainKit.UnlockedBody, true);
+                break;
+            case 8:
+                // the wall anchor, in both states
+                Anchor(d.frameDress);
+                break;
+            default:
+                // The state at the build (a lock set before Begin, kept through rebuilds and revisits), not counted as a switch.
+                d.shownLocked = WantLocked(d);
+                Show(d, d.shownLocked);
+                current = d;
+                BuildsDressed++;
+                break;
+        }
     }
 
     void OnExitLockChanged(FrontRoomsMapWorld.Door door, bool locked) => Apply();

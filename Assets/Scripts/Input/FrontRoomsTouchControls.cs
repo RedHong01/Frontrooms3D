@@ -152,6 +152,13 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
 
     /// <summary>Raised for a settings row tap: the row id (game row index, or TouchRowBase + TouchRow) and a step (−1, +1, or 2 to cycle).</summary>
     public event Action<int, int> SettingsRowRequested;
+    /// <summary>The sheet's group changed by a press, Q / E / Tab, LB / RB or a tab tap (4 · RE-DEAL, Red 2026-12-05 12:21 in
+    /// 交互设计's chat: "选4redeal"; settings_motion/final/SPEC.md §8.1). Side -1: the new group comes from the left (Q, LB, a tab
+    /// left of the shown one); +1 from the right (E, Tab, RB, a tab to its right), read before the wrap. SwitchAt: the switch
+    /// clock's zero, now less one frame (at most 1/60 s), so the press frame already draws the deal's first frame and never runs
+    /// past the clips' press frame, as the desktop's SetTab does since 设置菜单's 14:11 landing (FrontRoomsDesktopSettingsView).
+    /// The view takes the rows it drew as the old hand.</summary>
+    public event Action<int, float> SettingsGroupSwitched;
     public event Action RestartCancelRequested;
     /// <summary>Raised by the pause card's QUIT TO TITLE chip; the game owns the scene/title reset.</summary>
     public event Action ReturnTitleRequested;
@@ -763,9 +770,13 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         // desktop sheet (2026-10-31).
         nav.Reset = (pad != null && FrontRoomsInput.PadControl(pad, FrontRoomsInput.ResetButton).wasPressedThisFrame) || (keys != null && keys.backspaceKey.wasPressedThisFrame);
         nav.Preview = pad != null && FrontRoomsInput.PadControl(pad, FrontRoomsInput.ExtraButton).wasPressedThisFrame;
-        var next = (pad != null && pad.rightShoulder.wasPressedThisFrame) || (keys != null && (keys.eKey.wasPressedThisFrame || keys.tabKey.wasPressedThisFrame));
-        var previous = (pad != null && pad.leftShoulder.wasPressedThisFrame) || (keys != null && keys.qKey.wasPressedThisFrame);
-        nav.Tab = (next ? 1 : 0) - (previous ? 1 : 0);
+        // Q first, then E or Tab, then a pad's RB less LB, as the desktop sheet reads them (FrontRoomsDesktopSettingsView's keys
+        // and FrontRoomsInput's pad menu): Q and E in one frame give Q, where they cancelled here (three-platform parity, SPEC
+        // §8.1).
+        var q = keys != null && keys.qKey.wasPressedThisFrame;
+        var e = keys != null && (keys.eKey.wasPressedThisFrame || keys.tabKey.wasPressedThisFrame);
+        var shoulders = pad != null ? (pad.rightShoulder.wasPressedThisFrame ? 1 : 0) - (pad.leftShoulder.wasPressedThisFrame ? 1 : 0) : 0;
+        nav.Tab = q ? -1 : e ? 1 : shoulders;
         return nav;
     }
 
@@ -848,6 +859,8 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             UpdateSettingsSlots();
             FocusFirstRow();
             FrontRoomsMobileInteractionEvents.MenuConfirmed();
+            // Dealt in from the key's side, as read before the wrap: Q on GRAPHICS brings ASSIST from the left (SPEC §8.1).
+            RaiseGroupSwitched(nav.Tab);
             return;
         }
         // B or Esc closes the open row; a second resumes (SETTINGS_MOTION.md).
@@ -929,6 +942,10 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         }
         else if (nav.Confirm && !handedOver) ApplySettingsRow(ActiveSettingsRow, RowActivate);
     }
+
+    // The view's re-deal (SPEC §7.1, §8.1): the side, and the switch clock's zero a frame back, at most 1/60 s, as the desktop's.
+    void RaiseGroupSwitched(int side) =>
+        SettingsGroupSwitched?.Invoke(side < 0 ? -1 : 1, FrontRoomsTouchMotion.Now - Mathf.Min(FrontRoomsTouchMotion.Delta, 1f / 60f));
 
     void FocusFirstRow()
     {
@@ -3126,12 +3143,16 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             case Button.SettingsTab:
                 if (f.Row >= 0 && f.Row < FrontRoomsSettingsMenu.Tabs.Length && SettingsTab != FrontRoomsSettingsMenu.Tabs[f.Row])
                 {
+                    // A tab left of the shown one deals from the left, one to its right from the right, however far; no wrap
+                    // (SPEC §8.1).
+                    var side = f.Row < (int)SettingsTab ? -1 : 1;
                     SettingsTab = FrontRoomsSettingsMenu.Tabs[f.Row];
                     FrontRoomsSettingsMenu.LatchControlsOrder();
                     SettingsScroll = 0f;
                     scrollVelocity = 0f;
                     ActiveSettingsRow = -1;
                     CloseAllRows();
+                    RaiseGroupSwitched(side);
                 }
                 break;
             case Button.SettingsPreview:

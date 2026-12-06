@@ -182,7 +182,8 @@ public sealed class FrontRoomsLanguageStrip
     // The settings sheet's group switch (4 · RE-DEAL, Red 2026-12-05 12:21: "选4redeal"): as LANGUAGE's row is dealt in, every
     // charm, the one on the key too, swings once against the side the row came from, 4° · e^(-τ/0.30) · sin(2πτ/0.52) for 1.2 s,
     // each 12 % either way of the others (交互设计's SPEC.md §4 · 4; settings_motion/fix/tools/motion.py and render.py drew the
-    // clips with it). Never under Reduce Motion. A place's print does not swing.
+    // clips with it). Never under Reduce Motion. A place's print does not swing. It keeps the deals' clock,
+    // FrontRoomsTouchMotion.Now (which the touch playtest steps), not the strip's own unscaled time.
     const float DealDegrees = 4f, DealDecay = .30f, DealPeriod = .52f, DealSeconds = 1.2f;
     float dealAt = -10f;
     int dealSide = 1;
@@ -192,7 +193,7 @@ public sealed class FrontRoomsLanguageStrip
     public void Deal(int side, float after)
     {
         dealSide = side < 0 ? -1 : 1;
-        dealAt = Time.unscaledTime + Mathf.Max(0f, after);
+        dealAt = FrontRoomsTouchMotion.Now + Mathf.Max(0f, after);
     }
 
     /// <summary>Everything where it belongs, with no motion: the strip as it appears.</summary>
@@ -490,7 +491,7 @@ public sealed class FrontRoomsLanguageStrip
         var dealt = 0f;
         if (dealAt > -5f && !reduced)
         {
-            var tau = now - dealAt;
+            var tau = FrontRoomsTouchMotion.Now - dealAt;
             if (tau > DealSeconds) dealAt = -10f;
             else if (tau >= 0f) dealt = -dealSide * DealDegrees * Mathf.Exp(-tau / DealDecay) * Mathf.Sin(2f * Mathf.PI * tau / DealPeriod);
         }

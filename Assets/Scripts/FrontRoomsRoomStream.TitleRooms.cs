@@ -152,6 +152,15 @@ public sealed partial class FrontRoomsRoomStream
     // the door lines a pool glaze anchors off its probe (this room's far pair and its entry pair).
     bool titleWaterLight, titlePoolsEnded;
     readonly Transform[] titleDoorRoots = new Transform[6];
+#if UNITY_EDITOR
+    // title_firstdraw (12-05): the family rooms' textures, asked for ahead of their first draw (BeginTitleTextures); per pool slot,
+    // the sequence whose room was looked at; the first rooms' count until their line is written, and when they were asked for.
+    FrontRoomsFirstDrawTextures titleTextures;
+    readonly int[] titleTexturesSequence = new int[MaxRooms];
+    int titleTexturesFirst = -1, titleTexturesFrame, titleTexturesRooms;
+    float titleTexturesFrom;
+    string titleTexturesFamilies = "";
+#endif
 
     /// <summary>The caustic nets' source radius for the pool's troffers (m): the L03 lens, the water light's own MirrorLampRadius
     /// for troffers (scene 4's 0.05 is for its compact lamps).</summary>
@@ -308,6 +317,7 @@ public sealed partial class FrontRoomsRoomStream
         titlePoolsEnded = false;
         SetTitleWaterLight(false);
         FrontRoomsTitlePoolGlaze.EndAll();
+        EndTitleTextures(false);
         if (titleBank != null)
         {
             if (Application.isPlaying) Destroy(titleBank.gameObject);
@@ -337,6 +347,7 @@ public sealed partial class FrontRoomsRoomStream
             Debug.Log("[FrontRooms3D] title rooms: programme " + programme + (programme == TitleProgramme.Drift ? " seed " + driftSeedUsed : "")
                 + ", " + VignetteCount + " vignettes built in " + watch.ElapsedMilliseconds + " ms [" + lastBuildReport + "] (pool stops " + (PoolStopsReady ? "on" : "off")
                 + ", pool look " + (FrontRoomsTitleVignettes.PoolLookPresent ? "present" : "absent: stand-in tile and water") + ")");
+        BeginTitleTextures();
     }
 
     TitleFamily[] WantedFamilies(bool preview)
@@ -1165,11 +1176,13 @@ public sealed partial class FrontRoomsRoomStream
 
     // ------------------------------------------------------------------------------------------------- title look and rebase
     /// <summary>The title camera takes the family's reflection zone as it crosses into a room (before the handoff only).
-    /// title_renovation: first, in every Play tick (after Space too: the player may walk back), the pool rooms (TickTitlePools).</summary>
+    /// title_renovation: first, in every Play tick (after Space too: the player may walk back), the pool rooms (TickTitlePools).
+    /// title_firstdraw: then, until Space, the family rooms' textures read ahead of their first draw (TickTitleTextures, Editor only).</summary>
     void UpdateTitleLook()
     {
         TickTitlePools();
         if (!Application.isPlaying || frozen || startRequested) return;
+        TickTitleTextures();
         var room = FindSequence(currentSequence);
         if (room == null || room.sequence == titleLookSequence) return;
         var first = titleLookSequence == int.MinValue;
@@ -1285,12 +1298,13 @@ public sealed partial class FrontRoomsRoomStream
     }
 
     /// <summary>The title has ended (the start door shut for good, or the stream goes): Today's water light, no glaze capture in
-    /// flight, no camera hook.</summary>
+    /// flight, no camera hook; title_firstdraw: the read-ahead requests go (EndTitleTextures).</summary>
     void EndTitlePools()
     {
         titlePoolsEnded = true;
         SetTitleWaterLight(false);
         FrontRoomsTitlePoolGlaze.EndAll();
+        EndTitleTextures(true);
     }
 
     void OnDestroy()
@@ -1309,6 +1323,89 @@ public sealed partial class FrontRoomsRoomStream
         if (room.family != TitleFamily.Level0 || room.doorOpen || room.doorOpening) return false;
         var previous = FindSequence(room.sequence - 1);
         return previous == null || previous.family == TitleFamily.Level0 || (!previous.doorOpen && !previous.doorOpening);
+    }
+
+    // ------------------------------------------------------------------------------------------------- first-draw textures
+    /// <summary>title_firstdraw (game visual, 2026-12-05; tech_art's final probe 12-05 16:1x, f102 of final_1 / final_2): the Editor
+    /// loads a Material without its textures and reads them at its first draw, inside the game camera's render. A family room is first
+    /// drawn when door culling shows it past the next shut door (UpdatePortals: the camera 4.75 m from the door before that one): the
+    /// Office at the title's 1.25 m read its textures in that frame (160 ms cold, 53 ms warm), the Run! room at 13.25 m (11 ms). So the
+    /// rooms Initialize builds next (sequences FirstTitleFamilySequence to MaxRooms - 1: their families' bank vignettes and the slot
+    /// surfaces they bring) are asked for here, at the end of the bank's build, under the startup curtain, with Resources.LoadAsync
+    /// (FrontRoomsFirstDrawTextures); TickTitleTextures then looks at one pool room a frame that is not drawn yet (each recycle brings
+    /// a new one, a room or more ahead of its first draw). What is drawn does not change. Players run none of it: they read a
+    /// material's textures with the material.</summary>
+    [System.Diagnostics.Conditional("UNITY_EDITOR")]
+    void BeginTitleTextures()
+    {
+#if UNITY_EDITOR
+        if (!Application.isPlaying || vignettes == null) return;
+        titleTextures = new FrontRoomsFirstDrawTextures();
+        for (var i = 0; i < titleTexturesSequence.Length; i++) titleTexturesSequence[i] = int.MinValue;
+        var families = new System.Text.StringBuilder();
+        for (var s = FirstTitleFamilySequence; s < MaxRooms; s++)
+        {
+            var family = FamilyForSequence(s);
+            var v = family == TitleFamily.Level0 ? null : vignettes[(int)family];
+            if (v == null) continue;
+            titleTextures.Add(v.root);
+            titleTextures.Add(v.wall);
+            titleTextures.Add(v.floor);
+            titleTextures.Add(v.ceiling);
+            families.Append(families.Length > 0 ? ", " : "").Append(family);
+        }
+        titleTexturesFirst = titleTextures.Requested;
+        titleTexturesFamilies = families.ToString();
+        titleTexturesFrom = Time.realtimeSinceStartup;
+        titleTexturesFrame = Time.frameCount;
+#endif
+    }
+
+    /// <summary>Each title tick until Space (UpdateTitleLook): the first rooms' line once their textures are read (the stream ticks
+    /// from the title's first frame, so the line says by which frame), then at most one pool room ahead of the camera that is not
+    /// drawn yet and whose sequence was not looked at. No allocation when there is nothing to ask for.</summary>
+    [System.Diagnostics.Conditional("UNITY_EDITOR")]
+    void TickTitleTextures()
+    {
+#if UNITY_EDITOR
+        if (titleTextures == null) return;
+        if (titleTexturesFirst >= 0 && titleTextures.CountDone() >= titleTexturesFirst)
+        {
+            var first = FindSequence(FirstTitleFamilySequence);
+            Debug.Log("[FrontRooms3D] TITLE TEXTURES - " + titleTexturesFirst + " textures of the first family rooms (" + titleTexturesFamilies
+                + "), asked for at frame " + titleTexturesFrame + ", read by frame " + Time.frameCount + " ("
+                + ((Time.realtimeSinceStartup - titleTexturesFrom) * 1000f).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " ms), "
+                + (first != null && first.portalDrawn ? "after" : "before") + " room " + FirstTitleFamilySequence
+                + "'s first draw (the Editor reads a material's textures at its first draw; players with the material)");
+            titleTexturesFirst = -1;
+        }
+        for (var i = 0; i < MaxRooms; i++)
+        {
+            var room = pool[i];
+            if (room?.root == null || room.portalDrawn || room.sequence < currentSequence || titleTexturesSequence[i] == room.sequence) continue;
+            titleTexturesSequence[i] = room.sequence;
+            titleTextures.Add(room.root);
+            titleTexturesRooms++;
+            break;
+        }
+#endif
+    }
+
+    /// <summary>The title has ended (EndTitlePools) or is built again (BeginTitleRooms): the requests go; the textures stay loaded
+    /// while the rooms' materials refer to them.</summary>
+    [System.Diagnostics.Conditional("UNITY_EDITOR")]
+    void EndTitleTextures(bool log)
+    {
+#if UNITY_EDITOR
+        if (titleTextures == null) return;
+        if (log)
+            Debug.Log("[FrontRooms3D] TITLE TEXTURES - " + titleTextures.Requested + " textures asked for ahead of the first draw of "
+                + titleTexturesRooms + " title rooms, " + titleTextures.CountDone() + " read when the title ended");
+        titleTextures.Release();
+        titleTextures = null;
+        titleTexturesFirst = -1;
+        titleTexturesRooms = 0;
+#endif
     }
 
     // ------------------------------------------------------------------------------------------------- teardown

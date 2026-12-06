@@ -10,8 +10,10 @@ using UnityEngine;
 // curtain lifted. Red, 2026-12-05 10:29:46 + 10:30:30 (交互设计's chat): the curtain lifts as soon as the title's first Level 0 room
 // is drawn, nothing sounds under it, and the rest loads behind the title. So FinishStartup now lifts it then, plans the slot behind
 // the held title, and builds it while the title runs in frame-budgeted steps (BuildSlotBehindTitle, 技术美术's split 12-05); the
-// prompt waits for it. A cold start runs no warm pass yet (it moves the game camera; 游戏视觉's hidden twin will be called here
-// once it is in main). Tools: TitleLoadingForTools 1 builds the slot in one go behind the held title, 2 runs L1's order.
+// prompt waits for it. Once every chunk of the slot stands, and before the trim, 游戏视觉's warm pass draws it with its hidden twin
+// (title_warm_twin, 12-05 13:29: a camera of its own; the game camera never moves); the prompt waits for its door part, and the
+// rest steps on behind the prompt until Space (WarmPassPromptReady, 12-05 15:3x). Tools:
+// TitleLoadingForTools 1 builds the slot in one go behind the held title and calls no pass, 2 runs L1's order.
 // L2 (技术美术, 12-05 10:15; same plan, §4 L2): a slot is kept for Space with only the start door's window (FrontRoomsMapWorld.
 // TrimToWindow, then a GC), exactly what Space would build; at Space it becomes the run's map (AttachPrebuilt): moved behind the
 // terminal door with every world point it keeps (FrontRoomsMapWorld.Rebase, RootMoved), handed the player (SetPlayer), nothing
@@ -35,15 +37,45 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
 
     /// <summary>
     /// 游戏视觉's warm pass (FrontRoomsWarmPass), set once at load, before the game's Awake (RuntimeInitializeOnLoadMethod,
-    /// BeforeSceneLoad or earlier): Awake decides from it whether the title loads behind the logo. Since Red's 12-05 10:29 order (the
-    /// curtain lifts once the title's first room is drawn) a cold start does not run it: it moves the game camera, which shows the
-    /// title from then on. Tools run it as L1 did (TitleLoadingForTools 2): once, under the
-    /// curtain at full, with the title held, the camera at its title pose and the slot built and furnished. When the enumerator
-    /// ends, the game puts the camera back on its title pose, clears <see cref="FrontRoomsMapWorld.WarmLamps"/> and lifts the
-    /// curtain itself. An early stop (Space before ready in the Editor, <see cref="WarmPassCapSeconds"/> in players, an exception)
-    /// disposes the enumerator, so its restores belong in a finally.
+    /// BeforeSceneLoad or earlier): Awake decides from it whether the title loads behind the logo. By default (L2) it runs while the
+    /// title runs, once the budgeted build has every chunk of the slot standing (N and X still there) and before the trim
+    /// (BuildSlotBehindTitle); the build, and so the prompt, waits for its door part (<see cref="WarmPassPromptReady"/>), or for the
+    /// whole pass while that hook is unset, and the rest steps on behind the prompt until Space. Since Red's 12-05 10:29 order (the curtain lifts once the title's first room
+    /// is drawn) the game camera shows the title from then on, so nothing may move it: the pass draws with its hidden twin
+    /// (title_warm_twin, 12-05 13:29). Tools run it as L1 did (TitleLoadingForTools 2): once, under the curtain at full, with the
+    /// title held, the camera at its title pose and the slot built and furnished; when the enumerator ends, the game puts the
+    /// camera back on its title pose and lifts the curtain itself. The pass clears <see cref="FrontRoomsMapWorld.WarmLamps"/> in its
+    /// finally; the game clears it again after the default call, on an early stop and at Space. An early stop (Space before ready in the Editor,
+    /// <see cref="WarmPassCapSeconds"/> in players, an exception, the slot discarded) disposes the enumerator, so its restores belong
+    /// in a finally.
     /// </summary>
     public static Func<FrontRoomsMapWorld, Camera, IEnumerator> WarmPass;
+
+    /// <summary>
+    /// 游戏视觉's word that the warm pass's door part is warm (their proposal, 12-05 15:3x: FrontRoomsWarmPass.TwinPromptReady, true
+    /// once B1, the walk in to N, the reception B4-B12, E2, X, their views and the Inspect DOF frame are drawn, and when the pass is
+    /// skipped, stopped or ends), set once at load beside <see cref="WarmPass"/>. With it set, BuildSlotBehindTitle goes on to the trim,
+    /// the glass scan and the prompt once it reads true (the players' <see cref="WarmPassCapSeconds"/> bounds that wait only), while
+    /// the pass keeps stepping, one MoveNext a frame, behind the prompt until it ends or Space stops it (Red, 12-05 03:29: play while
+    /// the rest keeps loading; the rest is beyond the start door's window). Null: the build waits for the whole pass, capped as
+    /// before. An exception reads as true. Not reset at SubsystemRegistration (it is set after that).
+    /// </summary>
+    [UnityEngine.Scripting.Preserve]
+    public static Func<bool> WarmPassPromptReady;
+
+    /// <summary>
+    /// 游戏视觉's Glass RT title scan (FrontRoomsGlassRTSlotScan.cs; glassrt_title_scan, 12-05 14:17), set once at load before Awake
+    /// (BeforeSceneLoad); macOS only, null elsewhere (no call). Called once the budgeted build, the warm pass and the trim are done,
+    /// before the prompt may show (技术美术 13:4x: Glass RT registering the slot in play cost the reception +4 ms a frame): one
+    /// MoveNext a frame (RunSlotScan: the players' <see cref="SlotScanCapSeconds"/>, exceptions caught, Dispose on an early Space,
+    /// a discard or the attach). The slot stays registered with Glass RT after it ends, so Space attaches it with nothing to scan.
+    /// Not reset at SubsystemRegistration (it is set after that).
+    /// </summary>
+    [UnityEngine.Scripting.Preserve]
+    public static Func<FrontRoomsMapWorld, IEnumerator> SlotScan;
+
+    /// <summary>The longest a player's prompt waits for the Glass RT title scan (logged). The Editor has no cap (Space is early there).</summary>
+    public const float SlotScanCapSeconds = 20f;
 
     /// <summary>The prebuilt slot, for the warm pass's poses: valid from MapPrebuilt through the title, until Space takes the slot
     /// or it is discarded.</summary>
@@ -120,6 +152,7 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
     {
         Slot = default;
         TitleLoadingForTools = -1;
+        TitleBudget.Reset();
     }
 
     // Title-time loading (the startup curtain at every cold start, desktop too) where it is allowed, once a warm pass is registered or
@@ -154,13 +187,17 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
     /// map's first-use loads (a handheld's; the desktop ran them in Awake). The start prompt shows 1 s after that (Red 2026-10-24
     /// for handhelds, 2026-12-04 23:55 on desktop: TAP TO START once everything is loaded).
     /// The slot (L2) is planned behind the held title and built while the title runs, a budget a frame (BuildSlotBehindTitle); the
-    /// prompt waits for it, and Space then takes it (AttachPrebuilt). 游戏视觉's warm pass, which moves the game camera, does not run
-    /// at a cold start (its hidden twin will). Tools (the probe): TitleLoadingForTools 1 builds the slot behind the held title in one
-    /// go and keeps it for Space; 2 runs L1's order under the curtain (prewarm, slot, warm pass, quiet frames, trim), then lifts.
+    /// prompt waits for it, and Space then takes it (AttachPrebuilt). 游戏视觉's warm pass draws the built slot with its hidden twin
+    /// before the trim, the game camera untouched; the prompt waits for its door part (the rest runs behind the prompt until Space).
+    /// Tools (the probe): TitleLoadingForTools 1 builds the
+    /// slot behind the held title in one go and keeps it for Space (no pass); 2 runs L1's order under the curtain (prewarm, slot, warm
+    /// pass, quiet frames, trim), then lifts.
     /// </summary>
     IEnumerator FinishStartup(bool prewarmHere)
     {
         loadingBehindLogo = true;
+        // The title budget measures the frame up to this camera's render (TitleBudget.ScreenCamera).
+        TitleBudget.ScreenCamera = cam;
         var waitFrom = Time.realtimeSinceStartup;
         if (prewarmHere)
             while (!Application.isFocused && !Application.isBatchMode && Time.realtimeSinceStartup - waitFrom < 20f) yield return null;
@@ -171,6 +208,16 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
         // compiles during play. Space early still starts in the Editor (StartBeforeReady). Players compile nothing here
         // (AnythingCompiling is false): three frames of title under the black, as before.
         BeginTitleFirst();
+        // The run's cue flipbook (FrontRoomsCueInk.DefaultCue, 85 MB in one object, so its integration cannot be sliced; 技术美术's final
+        // probe 12-05 16:1x: 102 ms of "Preloading assets" in a title frame): asked for here, under the black and at the loader's high
+        // priority, so it is read and integrated behind the curtain; the loader goes back to BelowNormal when the curtain lifts.
+        // The wall rows' one-off costs too (FrontRoomsMapWorld.WallRowsPrewarm: their textures, and their methods compiled on Mono),
+        // which the warm twin's first wall-rows step paid on a visible title frame (11-13 ms).
+        if (SlotDuringTitle)
+        {
+            RequestCueUnderCurtain();
+            FrontRoomsMapWorld.WallRowsPrewarm();
+        }
         // L2's budgeted build: the managed heap grown once, here under the black (技术美术 12-05: growing it on the held title froze
         // its first frames, GC.Resize 122-317 ms), so the build allocates into free heap instead of growing it while the title runs.
         // The blocks are collected at once; the heap keeps its size.
@@ -230,6 +277,8 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
         // resumes, and the rest compiles during play).
         EndTitleFirst();
         startupCurtainTarget = 0f;
+        // The title shows from here: the loader's main-thread share back to 4 ms a frame (BelowNormal) for what still loads.
+        if (loadingPriorityHeld) Application.backgroundLoadingPriority = ThreadPriority.BelowNormal;
         if (startupCurtain != null) yield return new WaitForSecondsRealtime(StartupCurtainSeconds + .05f);
         if (mapPlay) yield break;
         // The rest, behind the title, which holds still until it is ready.
@@ -263,9 +312,10 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
             TraceBegin();
             PrebuildRun(false);
             TraceEnd(ref tracePlanMs, ref tracePlanBytes);
-            Log("TITLE START · the plan " + tracePlanMs.ToString("0.0") + " ms, " + Mb(tracePlanBytes) + " allocated");
+            Log("TITLE START · the plan " + tracePlanMs.ToString("0.0") + " ms, " + Mb(tracePlanBytes) + " heap growth");
             slot = prebuiltMap != null ? "planned in " + watch.ElapsedMilliseconds + " ms (heap " + heap + "), building behind the running title" : "failed (logged)";
             slotBuilding = prebuiltMap != null;
+            if (slotBuilding) warm = WarmPass == null ? "none registered" : "after the slot's build, before its trim (the twin)";
             // What the slot's build and the run's start would read synchronously, read asynchronously from now on (技术美术 12-05: no
             // step may load synchronously, and the Space frame read 100-200 ms of assets; Red 12-05: "Yes, do it here").
             StartTitlePreloads(prebuiltMap != null);
@@ -280,11 +330,17 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
     /// <summary>
     /// L2 by default: the planned slot built while the title runs, a budget a frame (<see cref="SlotStepBudgetMs"/>, 技术美术's
     /// split, 12-05): FrontRoomsMapWorld.PrebuildSteps (every chunk of the door's window and the walk's, announced; the station's
-    /// props; every room's furnishing), then TrimSteps (the walk's chunks beyond the door's window, one a frame). Nothing here
+    /// props; every room's furnishing); then 游戏视觉's warm pass (<see cref="WarmPass"/>: its hidden twin draws the standing slot
+    /// offscreen, the game camera untouched; one step a frame through RunWarmPass, exceptions caught), waited for up to its door part
+    /// (<see cref="WarmPassPromptReady"/>) while its rest steps on behind the prompt; then
+    /// TrimSteps (the walk's chunks beyond the door's window, one a frame); then 游戏视觉's Glass RT title scan (<see cref="SlotScan"/>,
+    /// macOS only: the trimmed slot registered with Glass RT, through RunSlotScan, so the reception registers nothing). Nothing here
     /// collects garbage (a full collection is a visible hitch; the project's GC is incremental). Then the prompt shows, 1 s later on
-    /// desktop as before, and Space takes the slot (AttachPrebuilt). An Editor Space before that stops it (StartBeforeReady) and the
-    /// run is built as before; in players Space waits for the prompt. A step that throws outside a chunk (a chunk's own failure is
-    /// left out as streaming leaves it) ends it: the slot is discarded and Space builds the run as before.
+    /// desktop as before, and Space takes the slot (AttachPrebuilt). An Editor Space before that stops it (StartBeforeReady): part
+    /// way through the chunk steps the run is built as before; once every chunk stands (the twin's pass or the trim still running,
+    /// slotChunksStand) Space stops the rest and takes the slot, trimmed at the attach. In players Space waits for the prompt. A step
+    /// that throws outside a chunk (a chunk's own failure is left out as streaming leaves it) ends it: the slot is discarded and Space
+    /// builds the run as before.
     /// </summary>
     IEnumerator BuildSlotBehindTitle()
     {
@@ -302,6 +358,7 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
         var slowSteps = 0;
         var chunksBuilt = 0;
         var trimmed = 0;
+        var warmReport = WarmPass == null ? "none registered" : "not run";
         // The slot's own assets first, read asynchronously since the plan: no chunk step reads anything synchronously.
         var preloadFrom = Time.realtimeSinceStartup;
         while (!PreloadGroupDone(slotPreloadRequests) && Time.realtimeSinceStartup - preloadFrom < PreloadWaitCapSeconds)
@@ -317,11 +374,18 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
             while (true)
             {
                 if (mapPlay || prebuiltMap != map || !slotBuilding) yield break;
+                // The shared title budget (TitleBudget, level 0: the steps come first); a frame it refuses is skipped.
+                var allowMs = TitleBudget.Allow(TitleBudget.Work.SlotSteps, SlotStepBudgetMs, .5f);
+                if (allowMs <= 0f)
+                {
+                    yield return null;
+                    continue;
+                }
                 frameWatch.Restart();
                 TraceBegin();
                 var more = true;
                 var failed = false;
-                while (more && frameWatch.Elapsed.TotalMilliseconds < SlotStepBudgetMs)
+                while (more && frameWatch.Elapsed.TotalMilliseconds < allowMs)
                 {
                     stepWatch.Restart();
                     try { more = slotSteps.MoveNext(); }
@@ -338,6 +402,7 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
                     if (more && slotSteps.Current == FrontRoomsMapWorld.EndFrame) break;
                 }
                 TraceEnd(ref traceStepsMs, ref traceStepsBytes);
+                TitleBudget.Spend(TitleBudget.Work.SlotSteps, (float)frameWatch.Elapsed.TotalMilliseconds);
                 frames++;
                 if (frameWatch.Elapsed.TotalMilliseconds > worst) worst = frameWatch.Elapsed.TotalMilliseconds;
                 if (failed)
@@ -352,10 +417,84 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
                 if (!more) break;
                 yield return null;
             }
-            if (phase == 0) chunksBuilt = map.BuiltChunkCount;
+            if (phase == 0)
+            {
+                chunksBuilt = map.BuiltChunkCount;
+                // Every chunk stands: an Editor Space from here on takes the slot (StartBeforeReady), trimmed at the attach.
+                slotChunksStand = true;
+                // 游戏视觉's warm pass (title_warm_twin, 12-05 13:29): every chunk stands (N and X too, before the trim); its hidden
+                // twin draws the slot offscreen while the title runs, the game camera untouched (no Save/RestoreTitleCamera). One step
+                // a frame on its own coroutine (RunWarmPass: exceptions caught, Dispose). slotBuilding stays true while the build waits,
+                // so the prompt waits: for the pass's door part (WarmPassPromptReady, 12-05 15:3x; the players' cap bounds the wait),
+                // or for the whole pass while that hook is unset (capped inside RunWarmPass as before). The rest of the pass steps on
+                // behind the trim, the glass scan and the prompt until it ends or Space stops it (AttachPrebuilt: StopWarmPass).
+                if (WarmPass != null)
+                {
+                    var warmFrom = Time.realtimeSinceStartup;
+                    var doorPart = WarmPassPromptReady != null;
+                    warmBehindPrompt = false;
+                    StartCoroutine(RunWarmPass(map, !doorPart));
+                    var capped = false;
+                    while (warmPassRun != null && !(doorPart && WarmDoorPartReady()))
+                    {
+                        if (mapPlay || prebuiltMap != map || !slotBuilding) yield break;
+#if !UNITY_EDITOR
+                        if (doorPart && Time.realtimeSinceStartup - warmFrom > WarmPassCapSeconds)
+                        {
+                            capped = true;
+                            break;
+                        }
+#endif
+                        yield return null;
+                    }
+                    var ms = ((Time.realtimeSinceStartup - warmFrom) * 1000f).ToString("0");
+                    if (warmPassRun == null) warmReport = (warmStop ?? "done") + " in " + ms + " ms";
+                    else
+                    {
+                        warmBehindPrompt = true;
+                        warmBehindFrom = Time.realtimeSinceStartup;
+                        warmReport = (capped ? "the prompt stopped waiting for its door part at the " + WarmPassCapSeconds.ToString("0") + " s cap"
+                            : "door part ready in " + ms + " ms") + ", the rest runs behind the prompt";
+                        Log("SLOT · warm pass " + warmReport);
+                    }
+                    if (mapPlay || prebuiltMap != map || !slotBuilding) yield break;
+                }
+            }
             else trimmed = chunksBuilt - map.BuiltChunkCount;
         }
+        TitleBudget.Idle(TitleBudget.Work.SlotSteps);
+        // 游戏视觉's stairwell work (stair_title_cost, 12-05 15:36; FrontRoomsStairWork): the stair-sign plate bakes and the EXIT step's
+        // pieces run from their own queue, a slice a frame, while the slot is Prebuilding; the prompt waits until nothing is pending
+        // (the slot's preload cap; past it, the rest is finished at once, logged), before the glass scan registers the stairwell.
+        var stairFrom = Time.realtimeSinceStartup;
+        var stairReport = "nothing pending";
+        if (FrontRoomsStairWork.Pending > 0)
+        {
+            while (FrontRoomsStairWork.Pending > 0)
+            {
+                if (mapPlay || prebuiltMap != map || !slotBuilding) yield break;
+                if (Time.realtimeSinceStartup - stairFrom > PreloadWaitCapSeconds)
+                {
+                    Log("SLOT · the stair dress was still pending after " + PreloadWaitCapSeconds.ToString("0") + " s: finished at once");
+                    FrontRoomsStairWork.DrainNow();
+                    break;
+                }
+                yield return null;
+            }
+            stairReport = "waited " + ((Time.realtimeSinceStartup - stairFrom) * 1000f).ToString("0") + " ms";
+        }
         slotSteps = null;
+        // 游戏视觉's Glass RT title scan (glassrt_title_scan, 12-05 14:17): the trimmed slot registered with Glass RT while the title
+        // runs, so the reception registers nothing in play. One step a frame (RunSlotScan); slotBuilding stays true, so the prompt
+        // waits; macOS only (null elsewhere: no call).
+        var scanReport = SlotScan == null ? "none registered" : "not run";
+        if (SlotScan != null)
+        {
+            var scanFrom = Time.realtimeSinceStartup;
+            yield return StartCoroutine(RunSlotScan(map));
+            scanReport = (slotScanStop ?? "done") + " in " + ((Time.realtimeSinceStartup - scanFrom) * 1000f).ToString("0") + " ms";
+            if (mapPlay || prebuiltMap != map || !slotBuilding) yield break;
+        }
         prebuiltComplete = true;
         slotBuilding = false;
         RequestRunPreloads();
@@ -364,12 +503,330 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
             + " s, budget " + SlotStepBudgetMs.ToString("0.#") + " ms a frame, the longest frame's share " + worst.ToString("0.0") + " ms, "
             + slowSteps + " steps over " + SlowStepMs.ToString("0") + " ms, its assets read asynchronously first in " + slotPreloadMs.ToString("0") + " ms) · "
             + map.BuiltChunkCount + " chunks kept for Space (" + chunksBuilt + " built, " + trimmed + " beyond the door's window trimmed) · "
-            + (promptReady ? "the prompt shows" : "the prompt waits for the run's preloads and the shader warm-up"));
+            + "title budget " + TitleBudget.Summary + " · warm pass " + warmReport + " · stair dress " + stairReport + " · glass scan " + scanReport + " · "
+            + (promptReady ? "the prompt shows" : "the prompt waits for the run's preloads, the phone's statics and the shader warm-up"));
     }
 
     /// <summary>The budgeted build's time a frame while the title runs (技术美术 12-05: 3 ms keeps this Mac's title under one vsync,
     /// p50 16.7 / p99 17.0 ms; tune it on devices). A single step can run over it (one renderer, one dressing budget).</summary>
     public const float SlotStepBudgetMs = 3f;
+
+    /// <summary>
+    /// One frame budget for all the title-time work (技术美术's proposal, 12-05 15:4x, agreed with 游戏视觉: each piece kept its own
+    /// budget, so a title frame where they overlapped took their sum). A piece asks before its slice how long it may run this frame
+    /// (Allow) and says what the slice took (Spend). Levels: the slot's steps 0; the twin's door part and the stair queue 1; the
+    /// Glass RT scan 2; the phone statics 3 (the prompt waits on these four); the twin's rest 4, behind the prompt. A piece leaves
+    /// room for every piece of a higher level that asked last frame or this one and has not run yet this frame, whatever order they
+    /// run in; pieces of one level take what is left first come. Starvation: a piece refused (less than its smallest unit) for
+    /// StarveFrames - 1 frames in a row gets its smallest unit on the next, so each keeps moving. The budget follows the frame time
+    /// itself, AIMD (技术美术's hr2 runs, 12-05 16:3x: the measured own cost held the render-thread, GPU and vsync waits, ~14 ms at
+    /// 60 Hz, so the budget sat at FloorMs and the prompt came at 84-106 s). It starts at StartMs and reads the last SmoothFrames
+    /// frame times against the frame period plus OverMs (技术美术's AIMD probe, 12-05 16:5x: a mean halved every ~6 frames and settled
+    /// near 2 ms, one slow frame being enough; a starvation grant's unit every 4th frame can feed that, a smaller budget refusing more):
+    /// most of them over halves it, at least FloorMs and at most once in CoolFrames frames, and keeps PlateauShare of the budget it
+    /// had as a plateau; none over adds to it if the frame before used at least half of it (an unused budget proves nothing): below
+    /// the plateau half the way back a frame (at least StepMs), above it CreepMs, StepMs once no halving came for PlateauFrames
+    /// frames; one slow frame among them holds it. Up to BudgetMs on desktop / HandheldBudgetMs on handhelds. Only
+    /// frames that follow a frame the budget ran in count. The period is the vsync's or the target rate's, never shorter than 60 Hz's
+    /// (a title that cannot hold a 120 Hz display would keep the budget at its floor). The Editor takes a fixed EditorBudgetMs: its
+    /// frame time holds its own windows' work (AimdInEditor runs the players' rule there, for probes). BudgetForTools wins. Each
+    /// piece still works in its own units; only how much a frame takes is shared. Idle: the piece has nothing left.
+    /// </summary>
+    public static class TitleBudget
+    {
+        public enum Work { SlotSteps, TwinDoor, StairQueue, GlassScan, PhoneStatics, TwinRest }
+        const int Count = 6;
+        static readonly int[] Level = { 0, 1, 1, 2, 3, 4 };
+
+        /// <summary>The most the title-time work may take a frame (ms), desktop and handhelds (技术美术: ~6-8 ms desktop, less on handhelds).</summary>
+        public const float BudgetMs = 8f, HandheldBudgetMs = 4f;
+        /// <summary>The least a frame gets (ms) and the budget's start.</summary>
+        public const float FloorMs = 1f, StartMs = 3f;
+        /// <summary>The Editor's budget a frame (ms; 技术美术's runs in the clone's Editor: a fixed 3 ms gave the prompt at 21-25 s, a
+        /// fixed 8 ms passed the vsync, AIMD should land near 4-5 ms).</summary>
+        public const float EditorBudgetMs = 5f;
+        /// <summary>The frames whose times the AIMD averages.</summary>
+        public const int SmoothFrames = 3;
+        /// <summary>The AIMD's steps (技术美术: over by ~1 ms, add 0.25-0.5 ms a frame; the plateau, 12-05 16:5x): most of the last
+        /// frames over the period plus OverMs halve the budget, at most once in CoolFrames frames, and set the plateau at PlateauShare
+        /// of the budget before; none over adds StepMs, or half the way back to the plateau (at least StepMs) below it and CreepMs
+        /// above it, until PlateauFrames frames pass without a halving. Tools and probes may change them; Reset restores them.</summary>
+        public static float OverMs = DefaultOverMs, StepMs = DefaultStepMs, PlateauShare = DefaultPlateauShare, CreepMs = DefaultCreepMs;
+        public static int CoolFrames = DefaultCoolFrames, PlateauFrames = DefaultPlateauFrames;
+        const float DefaultOverMs = 1f, DefaultStepMs = .35f, DefaultPlateauShare = .9f, DefaultCreepMs = .02f;
+        const int DefaultCoolFrames = 3, DefaultPlateauFrames = 120;
+        /// <summary>Tools and probes: the Editor runs the players' AIMD instead of EditorBudgetMs (Reset clears it).</summary>
+        public static bool AimdInEditor;
+        /// <summary>A piece refused this many frames running is given its smallest unit on the last of them.</summary>
+        public const int StarveFrames = 4;
+        /// <summary>Tools and probes: the budget a frame in ms (0 or less: the platform's).</summary>
+        public static float BudgetForTools = -1f;
+
+        static readonly float[] want = new float[Count], spentBy = new float[Count];
+        static readonly int[] askedFrame = new int[Count], refused = new int[Count];
+        static readonly bool[] ran = new bool[Count];
+        static int frame = int.MinValue;
+        static float spent, budget;
+        // The AIMD: its budget (-1: not started), the last frame times (ms, a ring of consecutive frames), their mean as last judged
+        // (-1: none yet), the plateau (0: none yet), the frame of the last halving; and a tally of the budget for the logs (Summary).
+        static float aimd = -1f, meanFrameMs = -1f, plateauMs;
+        static readonly float[] frameTimes = new float[SmoothFrames];
+        static int frameTimeCount, frameTimeNext, halvedFrame = int.MinValue, halvings, tallyFrames;
+        static float tallyMs, tallyMinMs = float.MaxValue, tallyMaxMs;
+        // Diagnostics (OwnMs): when this frame's scripts began (FrontRoomsTitleClock) and the span to the game camera's render's end,
+        // less what the pieces spent (-1: not yet).
+        static long frameStartTicks;
+        static int frameStartFrame = int.MinValue;
+        static float ownMs = -1f, lastOwnMs = -1f;
+        static bool endHooked;
+        static FrontRoomsTitleClock clock;
+
+        /// <summary>The game's own camera (FrontRooms3DGame sets it in FinishStartup): the render that holds it ends the frame's
+        /// measure, whatever its target (技术美术's probe draws it into a texture). Null: a game camera drawing to the screen counts.
+        /// The warm twin is another camera, so its renders never count.</summary>
+        public static Camera ScreenCamera { get; set; }
+
+        /// <summary>Diagnostics only (ms; -1 before the first measure), smoothed and the last frame's: the span from
+        /// FrontRoomsTitleClock's Update to the end of the game camera's render, less what the pieces spent. It holds the waits for the
+        /// render thread, the GPU and the vsync (~14 ms at 60 Hz in 技术美术's hr2 runs), so the budget does not read it.</summary>
+        public static float OwnMs => ownMs;
+        public static float LastOwnMs => lastOwnMs;
+
+        /// <summary>The mean of the frame times the AIMD judged last (ms; -1 before), how many times it has halved the budget, and
+        /// the plateau it set last (ms; 0: none yet).</summary>
+        public static float MeanFrameMs => meanFrameMs;
+        public static int Halvings => halvings;
+        public static float PlateauMs => plateauMs;
+
+        /// <summary>The budget over the frames it has run so far, for the logs: the rule, its mean, least and most, frames and halvings.</summary>
+        public static string Summary
+        {
+            get
+            {
+                var rule = BudgetForTools > 0f ? "fixed for tools" : Application.isEditor && !AimdInEditor ? "the Editor's fixed" : "AIMD";
+                if (tallyFrames == 0) return rule + ", not used yet";
+                return rule + " " + (tallyMs / tallyFrames).ToString("0.0") + " ms a frame on average (" + tallyMinMs.ToString("0.0") + "-"
+                    + tallyMaxMs.ToString("0.0") + ") over " + tallyFrames + " frames, " + halvings + " halvings"
+                    + (plateauMs > 0f ? ", the last plateau " + plateauMs.ToString("0.0") + " ms" : "");
+            }
+        }
+
+        /// <summary>This frame's whole budget (ms).</summary>
+        public static float FrameMs { get { Tick(); return budget; } }
+        /// <summary>What is left of this frame's budget before any reservation (ms).</summary>
+        public static float LeftMs { get { Tick(); return Mathf.Max(0f, budget - spent); } }
+        /// <summary>What the pieces spent this frame so far (ms), and one piece's share.</summary>
+        public static float SpentMs { get { Tick(); return spent; } }
+        public static float SpentBy(Work w) { Tick(); return spentBy[(int)w]; }
+
+        static void Tick()
+        {
+            var f = Time.frameCount;
+            if (f == frame) return;
+            var consecutive = f == frame + 1;
+            var lastSpent = spent;
+            var lastBudget = budget;
+            frame = f;
+            spent = 0f;
+            for (var i = 0; i < Count; i++)
+            {
+                ran[i] = false;
+                spentBy[i] = 0f;
+            }
+            EnsureClock();
+            var cap = FrontRoomsHandheld.Active ? HandheldBudgetMs : BudgetMs;
+            if (BudgetForTools > 0f) budget = BudgetForTools;
+#if UNITY_EDITOR
+            else if (!AimdInEditor) budget = Mathf.Min(EditorBudgetMs, cap);
+#endif
+            else budget = Aimd(cap, consecutive, lastSpent, lastBudget);
+            tallyFrames++;
+            tallyMs += budget;
+            tallyMinMs = Mathf.Min(tallyMinMs, budget);
+            tallyMaxMs = Mathf.Max(tallyMaxMs, budget);
+        }
+
+        // AIMD on the frame time (技术美术, 12-05 16:3x; the vote and the plateau after their AIMD probe, 16:5x). Time.unscaledDeltaTime
+        // is the frame before's time; it counts only when the budget ran in that frame (consecutive), else the ring starts over and
+        // the budget holds. Most of the ring over the limit (two of three; never on one frame alone): halve, and keep a plateau. None
+        // over: grow, back fast to the plateau, then creep. One over: hold, so the budget stops short of the frames' limit before it
+        // passes it.
+        static float Aimd(float cap, bool consecutive, float lastSpent, float lastBudget)
+        {
+            if (aimd < 0f) aimd = StartMs;
+            if (!consecutive) frameTimeCount = frameTimeNext = 0;
+            else
+            {
+                frameTimes[frameTimeNext] = Time.unscaledDeltaTime * 1000f;
+                frameTimeNext = (frameTimeNext + 1) % SmoothFrames;
+                if (frameTimeCount < SmoothFrames) frameTimeCount++;
+                var limit = Mathf.Max(FramePeriodMs, ShortestPeriodMs) + OverMs;
+                var sum = 0f;
+                var overs = 0;
+                for (var i = 0; i < frameTimeCount; i++)
+                {
+                    sum += frameTimes[i];
+                    if (frameTimes[i] > limit) overs++;
+                }
+                meanFrameMs = sum / frameTimeCount;
+                if (frameTimeCount >= 2 && overs * 2 > frameTimeCount)
+                {
+                    if (halvedFrame <= frame - CoolFrames)
+                    {
+                        plateauMs = aimd * PlateauShare;
+                        aimd *= .5f;
+                        halvedFrame = frame;
+                        halvings++;
+                    }
+                }
+                else if (overs == 0 && lastBudget > 0f && lastSpent >= .5f * lastBudget)
+                {
+                    if (plateauMs <= 0f || halvedFrame < frame - PlateauFrames) aimd += StepMs;
+                    else if (aimd < plateauMs) aimd = Mathf.Min(plateauMs, aimd + Mathf.Max(StepMs, (plateauMs - aimd) * .5f));
+                    else aimd += CreepMs;
+                }
+            }
+            return aimd = Mathf.Clamp(aimd, FloorMs, cap);
+        }
+
+        // The title never aims faster than 60 Hz (see the summary).
+        const float ShortestPeriodMs = 1000f / 60f;
+
+        // The frame the title aims at: the vsync's (the display's refresh over vSyncCount) where it holds, else the target frame
+        // rate; uncapped desktops aim at 60 Hz or the display's, whichever is slower; handhelds use the target frame rate.
+        static float FramePeriodMs
+        {
+            get
+            {
+                var hz = Screen.currentResolution.refreshRateRatio.value;
+                if (hz <= 1d) hz = 60d;
+                var rate = Application.targetFrameRate;
+                if (Application.isMobilePlatform) return 1000f / (rate > 0 ? rate : 30);
+                var vsync = QualitySettings.vSyncCount;
+                if (vsync > 0) return (float)(1000d * vsync / hz);
+                return rate > 0 ? 1000f / rate : (float)(1000d / Math.Min(hz, 60d));
+            }
+        }
+
+        // The clock (made once, hidden, kept across scenes) and the end of a frame's screen render.
+        static void EnsureClock()
+        {
+            if (!endHooked)
+            {
+                UnityEngine.Rendering.RenderPipelineManager.endContextRendering += OnEndContext;
+                endHooked = true;
+            }
+            if (clock != null || !Application.isPlaying) return;
+            var go = new GameObject("FrontRooms title budget clock") { hideFlags = HideFlags.HideInHierarchy };
+            UnityEngine.Object.DontDestroyOnLoad(go);
+            clock = go.AddComponent<FrontRoomsTitleClock>();
+        }
+
+        /// <summary>FrontRoomsTitleClock: this frame's scripts begin.</summary>
+        internal static void FrameStart()
+        {
+            frameStartTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            frameStartFrame = Time.frameCount;
+        }
+
+        // The end of the render that holds the game's camera (ScreenCamera, whatever its target; without it, a game camera drawing to
+        // the screen; the warm twin is another camera, so its Camera.Render never counts):
+        // the frame's span less what the pieces spent is the title's own cost, once a frame.
+        static void OnEndContext(UnityEngine.Rendering.ScriptableRenderContext context, List<Camera> cameras)
+        {
+            if (frameStartFrame != Time.frameCount || cameras == null) return;
+            var screen = false;
+            for (var i = 0; i < cameras.Count; i++)
+            {
+                var c = cameras[i];
+                if (c != null && (ScreenCamera != null ? c == ScreenCamera : c.cameraType == CameraType.Game && c.targetTexture == null))
+                {
+                    screen = true;
+                    break;
+                }
+            }
+            if (!screen) return;
+            frameStartFrame = int.MinValue;
+            var span = (float)((System.Diagnostics.Stopwatch.GetTimestamp() - frameStartTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+            var own = Mathf.Max(0f, span - (frame == Time.frameCount ? spent : 0f));
+            lastOwnMs = own;
+            ownMs = ownMs < 0f || own > ownMs ? own : Mathf.Lerp(ownMs, own, .25f);
+        }
+
+        /// <summary>How long w may run now (ms): 0 = skip this frame; else at least minMs and at most wantMs (a starved piece gets
+        /// minMs). Once a frame, before the slice; then Spend what it took.</summary>
+        public static float Allow(Work w, float wantMs, float minMs = 0f)
+        {
+            Tick();
+            var i = (int)w;
+            want[i] = Mathf.Max(0f, wantMs);
+            askedFrame[i] = frame;
+            var left = budget - spent;
+            for (var k = 0; k < Count; k++)
+                if (Level[k] < Level[i] && !ran[k] && askedFrame[k] >= frame - 1) left -= want[k];
+            var floor = Mathf.Max(minMs, .01f);
+            var allow = Mathf.Min(want[i], left);
+            if (allow < floor)
+            {
+                if (++refused[i] < StarveFrames) return 0f;
+                allow = floor;
+            }
+            refused[i] = 0;
+            return allow;
+        }
+
+        /// <summary>What w's slice took (ms), once per slice.</summary>
+        public static void Spend(Work w, float ms)
+        {
+            Tick();
+            var i = (int)w;
+            var m = Mathf.Max(0f, ms);
+            spent += m;
+            spentBy[i] += m;
+            ran[i] = true;
+        }
+
+        /// <summary>w has nothing left: no reservation for it from now on.</summary>
+        public static void Idle(Work w)
+        {
+            var i = (int)w;
+            askedFrame[i] = int.MinValue;
+            refused[i] = 0;
+        }
+
+        internal static void Reset()
+        {
+            frame = int.MinValue;
+            spent = budget = 0f;
+            BudgetForTools = -1f;
+            frameStartFrame = int.MinValue;
+            ownMs = lastOwnMs = -1f;
+            aimd = meanFrameMs = -1f;
+            plateauMs = 0f;
+            frameTimeCount = frameTimeNext = halvings = tallyFrames = 0;
+            halvedFrame = int.MinValue;
+            tallyMs = tallyMaxMs = 0f;
+            tallyMinMs = float.MaxValue;
+            OverMs = DefaultOverMs;
+            StepMs = DefaultStepMs;
+            CoolFrames = DefaultCoolFrames;
+            PlateauShare = DefaultPlateauShare;
+            CreepMs = DefaultCreepMs;
+            PlateauFrames = DefaultPlateauFrames;
+            AimdInEditor = false;
+            clock = null;
+            ScreenCamera = null;
+            UnityEngine.Rendering.RenderPipelineManager.endContextRendering -= OnEndContext;
+            endHooked = false;
+            for (var i = 0; i < Count; i++)
+            {
+                want[i] = spentBy[i] = 0f;
+                askedFrame[i] = int.MinValue;
+                refused[i] = 0;
+                ran[i] = false;
+            }
+        }
+    }
 
     // ---- Title-time preloads (技术美术 12-05; Red 12-05, "Yes, do it here": the Space frame's loads into the title)
     // What the slot's build and the run's start load from Resources, read asynchronously behind the running title and kept referenced
@@ -421,6 +878,154 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
         ("Media/CRT_AdSurface", typeof(Material)),
         (FrontRoomsStationTvLight.TrackResource, typeof(TextAsset)),
         (FrontRoomsStationPaper.DatesResource, typeof(TextAsset)),
+        // First touches (the read-only sweep of 12-05 15:4x against 技术美术's probes: renderer and cell steps of 9-88 ms reading files
+        // with no loader in them). The plan loads these surfaces synchronously, which brings the Material alone; their textures are
+        // read in the step that first touches them (AddRenderer's HasProperty / IsKeywordEnabled; renderer #40 of the door chunk is the
+        // station floor in every run). Asked for here as the textures themselves, largest first: the station's floor and walls, the
+        // Office surfaces, the station paper (4096), the renovation primer, the window glass's grime.
+        ("Surfaces/Textures/Run_VCT_A", typeof(Texture2D)),
+        ("Surfaces/Textures/Run_VCT_N", typeof(Texture2D)),
+        ("Surfaces/Textures/Run_VCT_S", typeof(Texture2D)),
+        ("Surfaces/Textures/Rooms_FloorSwirl_D", typeof(Texture2D)),
+        ("Surfaces/Textures/Rooms_FloorMarks_W", typeof(Texture2D)),
+        ("Surfaces/Textures/MacroWear_M", typeof(Texture2D)),
+        ("Surfaces/Textures/Office_CarpetTile_A", typeof(Texture2D)),
+        ("Surfaces/Textures/Office_CarpetTile_N", typeof(Texture2D)),
+        ("Surfaces/Textures/Office_CarpetTile_S", typeof(Texture2D)),
+        ("Surfaces/Textures/Office_Stains_W", typeof(Texture2D)),
+        ("Surfaces/Textures/Office_Ceiling2x2_A", typeof(Texture2D)),
+        ("Surfaces/Textures/Office_Ceiling2x2_N", typeof(Texture2D)),
+        ("Surfaces/Textures/Office_Ceiling2x2_S", typeof(Texture2D)),
+        ("Surfaces/Textures/Office_Drywall_A", typeof(Texture2D)),
+        ("Surfaces/Textures/Office_Drywall_N", typeof(Texture2D)),
+        ("Surfaces/Textures/Office_Drywall_S", typeof(Texture2D)),
+        ("Surfaces/Textures/Office_WallBase_W", typeof(Texture2D)),
+        ("Surfaces/Textures/Office_PaintStipple_D", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_StationPaper_A", typeof(Texture2D)),
+        ("Surfaces/Textures/Wall_Primer_A", typeof(Texture2D)),
+        ("Surfaces/Textures/Wall_Primer_N", typeof(Texture2D)),
+        ("Surfaces/Textures/Wall_Primer_S", typeof(Texture2D)),
+        ("Surfaces/Textures/GlassSmear_N", typeof(Texture2D)),
+        ("Surfaces/Textures/GlassGrime_M", typeof(Texture2D)),
+        // Their materials, and the kit slot materials the transition kits and the pool copy (the sweep's list).
+        ("Surfaces/Station_Floor", typeof(Material)),
+        ("Surfaces/Station_Wall", typeof(Material)),
+        ("Surfaces/Office_Carpet", typeof(Material)),
+        ("Surfaces/Office_Ceiling", typeof(Material)),
+        ("Surfaces/Office_Wall", typeof(Material)),
+        ("Surfaces/Prop_StationPaper", typeof(Material)),
+        ("Surfaces/Wall_Primer", typeof(Material)),
+        ("Surfaces/Trans_AluminiumSatin", typeof(Material)),
+        ("Surfaces/Prop_SteelBrown", typeof(Material)),
+        ("Surfaces/Prop_PlasticWhite", typeof(Material)),
+        ("Surfaces/Prop_PlasticBeige", typeof(Material)),
+        ("Surfaces/Painted_Metal", typeof(Material)),
+        ("Surfaces/Prop_PlasticGrey", typeof(Material)),
+        ("Surfaces/Prop_TapeBeige", typeof(Material)),
+        // The door, EXIT and window kits' own textures (技术美术's final probe 12-05 16:1x: the slot cell (1, 9) #15, the reception's
+        // E2 edge, read 56 ms of files with a 5-6 ms texture upload). FrontRoomsKitLibrary.Prewarm loads the kits and their slot
+        // materials synchronously, which brings each Material alone; a door's first dress touches the textures. The floor-1 door rows
+        // (L0-F wood, OF-F steel, BH-F louvre, the reception gate RC), the EXIT sign and crossbar, the window frames, from their FBX
+        // remaps; largest first.
+        ("Surfaces/Textures/DoorVeneer_A", typeof(Texture2D)),
+        ("Surfaces/Textures/DoorVeneer_N", typeof(Texture2D)),
+        ("Surfaces/Textures/DoorVeneer_S", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_WoodOak_A", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_WoodOak_N", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_WoodOak_S", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_WoodWalnut_A", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_WoodWalnut_N", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_WoodWalnut_S", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_SteelBrown_A", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_SteelBrown_N", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_SteelBrown_S", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_SteelBlack_A", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_SteelBlack_N", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_SteelBlack_S", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_PlasticBlack_A", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_PlasticBlack_N", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_PlasticBlack_S", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_PlasticWhite_A", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_PlasticWhite_N", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_PlasticWhite_S", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_Aluminium_A", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_Aluminium_N", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_Aluminium_S", typeof(Texture2D)),
+        ("Surfaces/Textures/PaintedMetal_A", typeof(Texture2D)),
+        ("Surfaces/Textures/PaintedMetal_N", typeof(Texture2D)),
+        ("Surfaces/Textures/PaintedMetal_S", typeof(Texture2D)),
+        ("Surfaces/Textures/DoorWear_BackOfHouseMap", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_KickPlate630_A", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_KickPlate630_N", typeof(Texture2D)),
+        ("Surfaces/Textures/Prop_KickPlate630_S", typeof(Texture2D)),
+        ("Surfaces/Textures/ExitSign_Face_A", typeof(Texture2D)),
+        ("Surfaces/Textures/ExitSign_Face_N", typeof(Texture2D)),
+        ("Surfaces/Textures/ExitSign_Face_S", typeof(Texture2D)),
+        ("Surfaces/Textures/ExitSign_Enamel_A", typeof(Texture2D)),
+        ("Surfaces/Textures/ExitSign_Enamel_N", typeof(Texture2D)),
+        ("Surfaces/Textures/ExitSign_Enamel_S", typeof(Texture2D)),
+        ("Surfaces/Textures/ExitSign_Diffuser_A", typeof(Texture2D)),
+        ("Surfaces/Textures/ExitSign_Diffuser_E", typeof(Texture2D)),
+        ("Surfaces/Textures/ExitSign_Diffuser_F", typeof(Texture2D)),
+        ("Surfaces/Textures/ExitSign_Diffuser_S", typeof(Texture2D)),
+        ("Surfaces/Textures/Run_ExitSign_A", typeof(Texture2D)),
+        ("Surfaces/Textures/Run_ExitSign_E", typeof(Texture2D)),
+        // Kit models a build step instances first: window frames (window dressed and announced), the keys, the station's props, the
+        // Office records, the renovation props.
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_WindowFrame_Steel", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_WindowFrame_Wood", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_Key_RoundBow", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_KeyRing", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_Key_Zone_Nickel", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_KeyTag_Long_White", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_KeyTag_Round_White", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_JacketDraped", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_SecurityLetters", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_OutletDuplex", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_CRTTV_Station", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_TaskChair_Charcoal", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_FireAnnunciator", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_KeySwitchPlate", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_TVCords", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_JackF", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_TVWallBracket", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_KeyCabinet_Putty", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_StationCounter_Run120", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_StationCounter_Run075", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_ConduitRun_StationKey", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_HookHeavy", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_StationCounter_End", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_CoffeeCup", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_RegisterBook", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_Ashtray", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_DeskBlotter", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_BinderPostOrders", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_NoticeBoard", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_Clipboard_Wall", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_DeskPhone_Corded", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_RadioCharger", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_Clipboard", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_WallClock", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_TentCard", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_StackChair_Stack6", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_StackChair_Stack6_Charcoal", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_StackChair_Stack6_Teal", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_OpenShelfFile_Gappy", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_OpenShelfFile", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_LateralFile_4_Open", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_LateralFile_5", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_PanelFreestanding_1350", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_RecordsCarton_Sagging", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_RecordsCarton_Stack5", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_LateralFile_4", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_PanelFreestanding_1650", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_LateralFile_2", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_RecordsCarton_Stack3", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_TransBucket", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_TransDropCloth", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_TransPaintTray", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_TransTileBox", typeof(GameObject)),
+        (FrontRoomsKitLibrary.ModelFolder + "Kit_StepStool", typeof(GameObject)),
     };
 
     // The run's start: what StartRunInPlace and the MapRunStarted handlers load (the search of 12-05 12:5x; everything else there was
@@ -430,22 +1035,79 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
         // FrontRoomsCueInk.Bind (FrontRoomsWayCueDriver, MapRunStarted): the wall cue's flipbook, 16 slices of 2048 (phones 1024), the
         // largest load at Space. Its LoadAsync at Space then completes at once.
         yield return (FrontRoomsCueInk.DefaultCue, typeof(Texture2DArray));
-        // 交互设计's phone (FrontRoomsPhoneView.Begin, from FrontRoomsPhoneHost at MapRunStarted): the strip's atlas and the legends,
-        // the VISITOR face and the icons, and the language's CJK face. The phone reads them once a launch and unloads them.
-        yield return ("Phone/PhoneStrip", typeof(TextAsset));
-        yield return ("Phone/PhoneStrip", typeof(Texture2D));
-        yield return ("Phone/PhoneLegends", typeof(Texture2D));
-        yield return ("Phone/VisitorFace", typeof(TextAsset));
-        yield return ("Phone/VisitorFace", typeof(Texture2D));
-        yield return ("Phone/PhoneIcons", typeof(TextAsset));
-        yield return ("Phone/PhoneIcons", typeof(Texture2D));
-        var language = FrontRoomsLanguage.Current;
-        var code = language != null && !string.IsNullOrEmpty(language.Code) ? language.Code : "en";
-        if (FrontRoomsPhoneCanvas.IsCjk(code))
+        // 交互设计's phone files (the strip's atlas and the legends, the VISITOR face and the icons, the language's CJK face) are no
+        // longer here: FrontRoomsPhoneView.WarmStatics asks for them itself (its first step, Resources.LoadAsync) and reads and unloads
+        // them as Begin would (land_warmstatics 12-05 14:56; their "cleaner variant"). RunPhoneWarm runs it right after this group is
+        // asked for, and the prompt waits for it.
+    }
+
+    // ---- 交互设计's phone statics (FrontRoomsPhoneView.WarmStatics, land_warmstatics 12-05 14:56): what the phone's Begin and the
+    // run's first Layout would read and make in the Space frame (about 4-8 ms Latin, 4.5-9.5 CJK, 4-5 MB of garbage by their
+    // estimates), done behind the running title, one MoveNext a frame, after the run's preloads are asked for (RequestRunPreloads:
+    // the end of the budgeted build, its failure path, or at once with no slot). The prompt waits for it (UpdatePromptReady). Space
+    // stops it (Begin finishes what is left from memory, never worse than before); a retry or WebGL never starts it.
+
+    /// <summary>The longest the prompt waits for the phone's statics in players (logged); theirs waits at most 20 s for its files.</summary>
+    public const float PhoneWarmCapSeconds = 30f;
+
+    IEnumerator phoneWarm;
+    bool phoneWarmDone = true;
+
+    void StartPhoneWarm()
+    {
+        if (phoneWarm != null || mapPlay) return;
+        IEnumerator run = null;
+        try { run = FrontRoomsPhoneView.WarmStatics(); }
+        catch (Exception e) { Debug.LogException(e); }
+        if (run == null) return;
+        phoneWarm = run;
+        phoneWarmDone = false;
+        StartCoroutine(RunPhoneWarm(run));
+    }
+
+    IEnumerator RunPhoneWarm(IEnumerator run)
+    {
+        var from = Time.realtimeSinceStartup;
+        var steps = 0;
+        string stop = null;
+        while (phoneWarm == run)
         {
-            yield return ("Phone/Faces/" + code, typeof(TextAsset));
-            yield return ("Phone/Faces/" + code, typeof(Texture2D));
+            // One step a frame, from the next frame on (this one carried the build's last step).
+            yield return null;
+            if (mapPlay)
+            {
+                stop = "stopped by Space (Begin finishes it)";
+                break;
+            }
+            // The shared title budget (TitleBudget, level 3): a frame it refuses is skipped (each step is about 3 ms by 交互设计's estimate).
+            if (TitleBudget.Allow(TitleBudget.Work.PhoneStatics, 3f, 1f) <= 0f) continue;
+            var more = false;
+            var stepFrom = System.Diagnostics.Stopwatch.GetTimestamp();
+            try { more = run.MoveNext(); }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                stop = "stopped by an exception (logged)";
+            }
+            TitleBudget.Spend(TitleBudget.Work.PhoneStatics, (float)((System.Diagnostics.Stopwatch.GetTimestamp() - stepFrom) * 1000.0
+                / System.Diagnostics.Stopwatch.Frequency));
+            steps++;
+            if (!more) break;
+#if !UNITY_EDITOR
+            if (Time.realtimeSinceStartup - from > PhoneWarmCapSeconds)
+            {
+                stop = "stopped at the " + PhoneWarmCapSeconds.ToString("0") + " s cap (Begin finishes it)";
+                break;
+            }
+#endif
         }
+        TitleBudget.Idle(TitleBudget.Work.PhoneStatics);
+        if (phoneWarm == run) phoneWarm = null;
+        DisposeWarmPass(run);
+        phoneWarmDone = true;
+        Log("PHONE · statics " + (stop ?? "warmed") + " in " + steps + " steps, " + ((Time.realtimeSinceStartup - from) * 1000f).ToString("0")
+            + " ms behind the title");
+        UpdatePromptReady();
     }
 
     /// <summary>The longest the slot's build, and then the prompt, wait for their preloads (logged when reached).</summary>
@@ -471,15 +1133,51 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
             return;
         }
         foreach (var (path, type) in SlotPreloads) Request(slotPreloadRequests, path, type, 1);
+        // The EXIT sign's copy for the applied language (FrontRoomsWorldText; English has none): mounted at N's north edge, its model
+        // and its sidecar were read synchronously in that cell step (the sweep, 12-05 15:4x).
+        var code = FrontRoomsWorldText.AppliedCode;
+        if (!string.IsNullOrEmpty(code) && code != FrontRoomsWorldText.English)
+            foreach (var kit in new[] { "Kit_ExitSign_End", "Kit_ExitSign" })
+            {
+                Request(slotPreloadRequests, FrontRoomsWorldText.Root + code + "/" + FrontRoomsKitLibrary.ModelFolder + kit, typeof(GameObject), 1);
+                Request(slotPreloadRequests, FrontRoomsWorldText.Root + code + "/" + FrontRoomsKitLibrary.ModelFolder + kit, typeof(TextAsset), 1);
+            }
+        // 游戏视觉's stairwell (FrontRoomsStairWork.SlotPreloads, 12-05 15:36): the EXIT step's 24 materials, then the stair plates'
+        // sources for the applied language in bake order (about 55 MB for English; their bakes unload the sources once the queue goes
+        // idle, Resources.UnloadAsset, so this group's references keep only the materials' worth).
+        foreach (var (path, type) in FrontRoomsStairWork.SlotPreloads()) Request(slotPreloadRequests, path, type, 1);
     }
 
-    // The run's group, after the slot's build (or at once with no slot): only Space needs it, and the prompt waits for it.
+    // The run's group, after the slot's build (or at once with no slot): only Space needs it, and the prompt waits for it. The
+    // phone's statics start with it (StartPhoneWarm: 交互设计's contract puts them after this request).
     void RequestRunPreloads()
     {
         if (runPreloadsRequested) return;
         runPreloadsRequested = true;
         HoldLoadingPriority();
-        foreach (var (path, type) in RunStartPreloads()) Request(runPreloadRequests, path, type, 0);
+        foreach (var (path, type) in RunStartPreloads())
+        {
+            if (cueRequested && path == FrontRoomsCueInk.DefaultCue) continue;   // asked for under the curtain
+            Request(runPreloadRequests, path, type, 0);
+        }
+        StartPhoneWarm();
+    }
+
+    // The cue flipbook under the startup curtain (FinishStartup), at the loader's high priority while nothing shows; it joins the
+    // run's group, which the prompt waits for.
+    bool cueRequested;
+
+    void RequestCueUnderCurtain()
+    {
+        if (cueRequested) return;
+        cueRequested = true;
+        if (!loadingPriorityHeld)
+        {
+            loadingPriorityBefore = Application.backgroundLoadingPriority;
+            loadingPriorityHeld = true;
+        }
+        Application.backgroundLoadingPriority = ThreadPriority.High;
+        Request(runPreloadRequests, FrontRoomsCueInk.DefaultCue, typeof(Texture2DArray), 0);
     }
 
     void HoldLoadingPriority()
@@ -545,14 +1243,14 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
     {
         if (traceFramesLeft <= 0) return;
         traceSectionWatch.Restart();
-        traceSectionBytes = GC.GetAllocatedBytesForCurrentThread();
+        traceSectionBytes = HeapNow();
     }
 
     void TraceEnd(ref double ms, ref long bytes)
     {
         if (traceFramesLeft <= 0) return;
         ms += traceSectionWatch.Elapsed.TotalMilliseconds;
-        bytes += GC.GetAllocatedBytesForCurrentThread() - traceSectionBytes;
+        bytes += HeapNow() - traceSectionBytes;
     }
 
     // At the top of the game's Update: the frame that just ended, if it was heavy, then a fresh frame.
@@ -560,7 +1258,7 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
     {
         if (traceFramesLeft <= 0) return;
         var now = Time.realtimeSinceStartup;
-        var bytesNow = GC.GetAllocatedBytesForCurrentThread();
+        var bytesNow = HeapNow();
         var gcNow = GC.CollectionCount(0);
         if (traceFrameIndex > 0)
         {
@@ -571,7 +1269,7 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
                 var slot = prebuiltMap;
                 var slotBytes = slot != null ? slot.LastUpdateBytes : 0;
                 Log("TITLE START · frame +" + traceFrameIndex + " (" + Time.frameCount + "): " + frameMs.ToString("0") + " ms, " + Mb(frameBytes)
-                    + " allocated, " + (gcNow - traceGcFrom) + " collections · stream " + traceStreamMs.ToString("0.0") + " ms / " + Mb(traceStreamBytes)
+                    + " heap growth, " + (gcNow - traceGcFrom) + " collections · stream " + traceStreamMs.ToString("0.0") + " ms / " + Mb(traceStreamBytes)
                     + " · slot steps " + traceStepsMs.ToString("0.0") + " ms / " + Mb(traceStepsBytes) + " · slot map Update "
                     + (slot != null ? slot.LastUpdateMs.ToString("0.0") : "-") + " ms / " + Mb(slotBytes) + " · the rest "
                     + Mb(frameBytes - traceStreamBytes - traceStepsBytes - slotBytes));
@@ -588,6 +1286,11 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
 
     static string Mb(long bytes) => (bytes / 1048576d).ToString("0.0") + " MB";
 
+    // The managed heap's used size, for the trace's MB figures. Unity's Boehm GC reports 0 for GC.GetAllocatedBytesForCurrentThread
+    // (技术美术 12-05: every figure read 0), so a section's figure is the heap's growth over it, at heap-block grain; a collection
+    // inside it shows as less, or below zero (each heavy frame's line also counts its collections).
+    static long HeapNow() => GC.GetTotalMemory(false);
+
     // A single step longer than this is logged with its name (StepLabel), at most SlowStepLogs times a build.
     const float SlowStepMs = 8f;
     const int SlowStepLogs = 40;
@@ -598,8 +1301,9 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
     static bool SlotAfterLift => PrebuildAllowed && TitleLoadingForTools == 1;
     static bool SlotUnderCurtain => PrebuildAllowed && TitleLoadingForTools >= 2;
 
-    // L2's budgeted build: under way (the prompt waits; an Editor Space stops it), its steps, and a slot complete enough for Space.
-    bool slotBuilding, prebuiltComplete;
+    // L2's budgeted build: under way (the prompt waits; an Editor Space stops it), its steps, and a slot complete enough for Space;
+    // every chunk standing (PrebuildSteps done: the twin's pass and the trim may still run), which is enough for an Editor Space.
+    bool slotBuilding, prebuiltComplete, slotChunksStand;
     IEnumerator slotSteps;
 
     // L2 keeps the slot for Space (AttachPrebuilt) with only the start door's window, as Space would build it: the walk's chunks
@@ -623,7 +1327,8 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
 
     /// <summary>
     /// The prompt's conditions, asked every title frame (UpdateTitleSequence) and when one of them changes: the title runs, no slot
-    /// is being built behind it, and in players the shader warm-up is done (FrontRoomsShaderPrewarm.Done; 技术美术 12-05: a Space
+    /// is being built behind it, the run's preloads are in, the phone's statics are warm (RunPhoneWarm), and in players the shader
+    /// warm-up is done (FrontRoomsShaderPrewarm.Done; 技术美术 12-05: a Space
     /// right after the prompt otherwise met 4 s of pipeline creation). The Editor does not wait for the warm-up (Space stays early
     /// there). A warm-up still running <see cref="PromptWarmCapSeconds"/> after the rest is ready shows the prompt anyway (logged).
     /// </summary>
@@ -638,6 +1343,8 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
             Log("PROMPT · the run's assets were still loading after " + PreloadWaitCapSeconds.ToString("0") + " s: the prompt shows anyway");
             runPreloadRequests.Clear();
         }
+        // 交互设计's phone statics (RunPhoneWarm, its own cap in players), with the loading priority still held for their files.
+        if (!phoneWarmDone) return;
         EndTitlePreloads();
         if (!ShadersWarmForPrompt)
         {
@@ -685,19 +1392,35 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
     /// <summary>
     /// Space before the title finished loading behind the logo. Players wait for the prompt. The Editor starts at once (Red: Space
     /// stays allowed early there, for a play test right after a shader landing, when the pass can take minutes): the pass is stopped,
-    /// the curtain eased out, and whatever is not warm yet compiles where it is first drawn, as before this landing.
+    /// the curtain eased out, and whatever is not warm yet compiles where it is first drawn, as before this landing. Once every chunk
+    /// of the slot stands (the twin's pass or the trim still running; 技术美术 12-05 14:2x: the twin took 24-104 s in the clone Editor)
+    /// the slot counts as complete: Space takes it and AttachPrebuilt trims it, so no chunk is built at Space. Part way through the
+    /// chunk steps the slot is discarded and the run built as before.
     /// </summary>
     bool StartBeforeReady()
     {
 #if UNITY_EDITOR
         if (promptReady) return false;
         EndTitleFirst();
-        Log("START · before the title finished loading (the Editor allows it) · " + (warmPassRun != null ? "warm pass stopped"
+        var attach = slotBuilding && slotChunksStand && prebuiltMap != null;
+        Log("START · before the title finished loading (the Editor allows it) · "
+            + (attach ? "every chunk of the slot stands" + (warmPassRun != null ? ", the warm pass stopped" : "")
+                + (slotScanRun != null ? ", the glass scan stopped (Glass RT goes on in play)" : "") + ": Space takes it, trimmed at the attach"
+            : warmPassRun != null ? "warm pass stopped"
             : slotBuilding ? "the slot's budgeted build stopped part way (the run is built as before)"
             : prebuiltMap != null ? "slot built" : "slot not built yet") + " · what is not warm yet compiles where it is first drawn");
         StopWarmPass("stopped by Space before ready (Editor)");
+        StopSlotScan("stopped by Space before ready (Editor)");
         EndTitlePreloads();
-        // The budgeted build stops here; StartRunInPlace finds the slot incomplete, discards it and builds the run as before.
+        if (attach)
+        {
+            // The trim part way, if it had begun: AttachPrebuilt's TrimToWindow drops what it left.
+            if (slotSteps is IDisposable steps) steps.Dispose();
+            slotSteps = null;
+            prebuiltComplete = true;
+        }
+        // The budgeted build stops here. Part way through the chunk steps StartRunInPlace finds the slot incomplete, discards it and
+        // builds the run as before.
         slotBuilding = false;
         startupCurtainTarget = 0f;
         MarkStartupReady();
@@ -794,6 +1517,8 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
                 + " ms · its chunks build behind the running title");
             return;
         }
+        // The one-go build (tools 1): 游戏视觉's queued stair work finished now (FrontRoomsStairWork.DrainNow).
+        FrontRoomsStairWork.DrainNow();
         GC.Collect();
         prebuiltComplete = true;
         Log("PREBUILD · slot at " + prebuiltMap.transform.position + " (plan root + " + SlotOffset.x.ToString("0") + " m east), door cell " + startDoorCell
@@ -839,11 +1564,13 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
     void DiscardPrebuilt(FrontRoomsMapWorld slot)
     {
         StopWarmPass("stopped: the slot was discarded");
+        StopSlotScan("stopped: the slot was discarded");
         // A budgeted build part way: its steps end, the chunk left half built is undone (and its collision job completed).
         if (slotSteps is IDisposable steps) steps.Dispose();
         slotSteps = null;
         slotBuilding = false;
         prebuiltComplete = false;
+        slotChunksStand = false;
         if (slot != null) slot.AbortPrebuildSteps();
         prebuiltMap = null;
         Slot = default;
@@ -882,10 +1609,12 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
     {
         delta = Vector3.zero;
         var slot = prebuiltMap;
-        // Only a complete slot (the budgeted build done, or built in one go by the tools); one part way is discarded by the caller.
+        // Only a complete slot (the budgeted build done, built in one go by the tools, or every chunk standing at an Editor Space);
+        // one part way is discarded by the caller.
         if (slot == null || !prebuiltComplete || !Slot.Valid || Slot.map != slot) return false;
         // An Editor Space during the pass has stopped it already (StartBeforeReady); a guard, which also puts the camera back.
         StopWarmPass("stopped: Space took the slot");
+        StopSlotScan("stopped: Space took the slot");
         delta = doorPoint - Slot.doorPoint;
         var half = MapGrid.CellSize * .5f;
         if (!OnPrintLattice(delta.x) || !OnPrintLattice(delta.z) || Mathf.Abs(delta.y) > .001f
@@ -906,6 +1635,7 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
         map = slot;
         prebuiltMap = null;
         prebuiltComplete = false;
+        slotChunksStand = false;
         Slot = default;
         exitStairwell = prebuiltStairwell;
         exitShell = prebuiltShell;
@@ -929,8 +1659,8 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
     const float PrintLattice = 6f;
     static bool OnPrintLattice(float metres) => Mathf.Abs(metres / PrintLattice - Mathf.Round(metres / PrintLattice)) < 1e-4f;
 
-    // Each subscriber on its own, so one that throws neither stops the others nor the start; one that takes over 5 ms or allocates
-    // over 1 MB is logged (the title-start trace, 技术美术 12-05).
+    // Each subscriber on its own, so one that throws neither stops the others nor the start; one that takes over 5 ms or grows
+    // the heap by over 1 MB is logged (the title-start trace, 技术美术 12-05).
     static void RaiseSlotEvent(Action<FrontRoomsMapWorld> e, FrontRoomsMapWorld slot)
     {
         if (e == null) return;
@@ -938,18 +1668,35 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
         foreach (var d in e.GetInvocationList())
         {
             watch.Restart();
-            var bytes = GC.GetAllocatedBytesForCurrentThread();
+            var bytes = HeapNow();
             try { ((Action<FrontRoomsMapWorld>)d)(slot); }
             catch (Exception ex) { Debug.LogException(ex); }
-            bytes = GC.GetAllocatedBytesForCurrentThread() - bytes;
+            bytes = HeapNow() - bytes;
             if (watch.Elapsed.TotalMilliseconds > 5d || bytes > 1 << 20)
                 Debug.Log("[FrontRooms3D] TITLE START · slot handler " + (d.Method.DeclaringType != null ? d.Method.DeclaringType.Name + "." : "")
-                    + d.Method.Name + " " + watch.Elapsed.TotalMilliseconds.ToString("0.0") + " ms, " + Mb(bytes) + " allocated");
+                    + d.Method.Name + " " + watch.Elapsed.TotalMilliseconds.ToString("0.0") + " ms, " + Mb(bytes) + " heap growth");
         }
     }
 
-    // The warm pass, one step a frame, with the players' cap and the early stop; it never throws.
-    IEnumerator RunWarmPass(FrontRoomsMapWorld slot)
+    // The warm pass's door part (WarmPassPromptReady); an exception reads as ready, so a broken hook never holds the prompt.
+    static bool WarmDoorPartReady()
+    {
+        try { return WarmPassPromptReady == null || WarmPassPromptReady(); }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+            return true;
+        }
+    }
+
+    // The rest of the default flow's pass runs behind the prompt (BuildSlotBehindTitle went on at its door part), and since when.
+    bool warmBehindPrompt;
+    float warmBehindFrom;
+
+    // The warm pass, one step a frame, with the early stop; capped, the players' WarmPassCapSeconds stops it (the tools' order, and
+    // the default flow while WarmPassPromptReady is unset). It never throws. A pass that ends by itself on a prebuilt slot leaves its
+    // lamps off (WarmLamps; StopWarmPass and the pass's own finally clear them too).
+    IEnumerator RunWarmPass(FrontRoomsMapWorld slot, bool capped = true)
     {
         warmStop = null;
         IEnumerator run = null;
@@ -980,7 +1727,7 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
             }
             if (!more) break;
 #if !UNITY_EDITOR
-            if (Time.realtimeSinceStartup - from > WarmPassCapSeconds)
+            if (capped && Time.realtimeSinceStartup - from > WarmPassCapSeconds)
             {
                 warmStop = "stopped at the " + WarmPassCapSeconds.ToString("0") + " s cap";
                 break;
@@ -992,7 +1739,83 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
         {
             warmPassRun = null;
             DisposeWarmPass(run);
+            if (slot != null && slot.Prebuilding) slot.WarmLamps = false;
         }
+        if (warmBehindPrompt)
+        {
+            warmBehindPrompt = false;
+            Log("WARM PASS · the rest " + (warmStop ?? "done") + " " + ((Time.realtimeSinceStartup - warmBehindFrom) * 1000f).ToString("0")
+                + " ms after its door part");
+        }
+    }
+
+    // 游戏视觉's Glass RT title scan, run as the warm pass is: one step a frame, the players' cap, the early stop; it never throws.
+    IEnumerator slotScanRun;
+    string slotScanStop;
+
+    IEnumerator RunSlotScan(FrontRoomsMapWorld slot)
+    {
+        slotScanStop = null;
+        IEnumerator run = null;
+        try { run = SlotScan(slot); }
+        catch (Exception e) { Debug.LogException(e); slotScanStop = "failed to start (exception logged)"; }
+        if (run == null)
+        {
+            if (slotScanStop == null) slotScanStop = "returned nothing";
+            yield break;
+        }
+        slotScanRun = run;
+#if !UNITY_EDITOR
+        var from = Time.realtimeSinceStartup;
+#endif
+        var stepWatch = new System.Diagnostics.Stopwatch();
+        while (slotScanRun == run)
+        {
+            // The shared title budget (TitleBudget, level 2): a frame it refuses is skipped; the scan's own slice is SlotStepBudgetMs.
+            if (TitleBudget.Allow(TitleBudget.Work.GlassScan, SlotStepBudgetMs, 1f) <= 0f)
+            {
+                yield return null;
+                continue;
+            }
+            var more = false;
+            object step = null;
+            stepWatch.Restart();
+            try
+            {
+                more = run.MoveNext();
+                if (more) step = run.Current;
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                slotScanStop = "stopped by an exception (logged)";
+            }
+            TitleBudget.Spend(TitleBudget.Work.GlassScan, (float)stepWatch.Elapsed.TotalMilliseconds);
+            if (!more) break;
+#if !UNITY_EDITOR
+            if (Time.realtimeSinceStartup - from > SlotScanCapSeconds)
+            {
+                slotScanStop = "stopped at the " + SlotScanCapSeconds.ToString("0") + " s cap";
+                break;
+            }
+#endif
+            yield return step;
+        }
+        TitleBudget.Idle(TitleBudget.Work.GlassScan);
+        if (slotScanRun == run)
+        {
+            slotScanRun = null;
+            DisposeWarmPass(run);
+        }
+    }
+
+    void StopSlotScan(string why)
+    {
+        var run = slotScanRun;
+        if (run == null) return;
+        slotScanRun = null;
+        slotScanStop = why;
+        DisposeWarmPass(run);
     }
 
     void StopWarmPass(string why)

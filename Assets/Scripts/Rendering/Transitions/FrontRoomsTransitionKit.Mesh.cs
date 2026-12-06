@@ -58,7 +58,10 @@ public static partial class FrontRoomsTransitionKit
             Tri(i0, i2, i3);
         }
 
-        /// <summary>tangents: only mesh-UV materials (_FR_MESH_UV) read them; world-projected ones build their own frame.</summary>
+        /// <summary>tangents: only mesh-UV materials (_FR_MESH_UV) read them; world-projected ones build their own frame. Without
+        /// them the mesh still carries a TANGENT channel, a constant (1, 0, 0, 1) from one shared array (tech_art 12-05 14:4x, the
+        /// map line's tangent fill: FrontRooms/Surface's ForwardLit declares tangentOS in every variant, so a mesh without the
+        /// channel made Unity bind a default tangent stream on each draw, about 10 us a draw; the values reach no fragment there).</summary>
         public Mesh ToMesh(string name, bool tangents = true)
         {
             var mesh = new Mesh { name = name };
@@ -68,8 +71,23 @@ public static partial class FrontRoomsTransitionKit
             mesh.SetUVs(0, uvs);
             mesh.SetTriangles(triangles, 0);
             if (tangents) mesh.RecalculateTangents();
+            else mesh.SetTangents(FlatTangents(vertices.Count), 0, vertices.Count);
             mesh.RecalculateBounds();
             return mesh;
+        }
+
+        static Vector4[] flatTangents = new Vector4[0];
+
+        // One shared array of (1, 0, 0, 1), grown (doubling) to the largest mesh seen; SetTangents copies the first n.
+        static Vector4[] FlatTangents(int n)
+        {
+            if (flatTangents.Length < n)
+            {
+                var grown = new Vector4[Mathf.Max(n, flatTangents.Length * 2, 1024)];
+                for (var i = 0; i < grown.Length; i++) grown[i] = new Vector4(1f, 0f, 0f, 1f);
+                flatTangents = grown;
+            }
+            return flatTangents;
         }
     }
 

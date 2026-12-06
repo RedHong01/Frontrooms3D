@@ -531,6 +531,13 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         // A bounce that came back onto a body (TickSwing's blocked branch) eases back onto its stop as a quiet Swing; for the
         // body it is still a leaf settling on its stop (at rest for push-shut, touch-close and the pull), not a moving leaf.
         internal bool settleReturn;
+        // Door motion, animator's pass (game visual, 2026-12-05): the open began from rest by a hand, a key or tools (not a body,
+        // whose swing must leave at its planned speed), and this swing's push (seconds from rest to its launch speed; 0: it
+        // leaves at its launch speed). A move with no stop to meet (the key's crack, the Relay's OPEN and settle) eases to its
+        // angle on approach (FrontRoomsDoorSwing.Approach) when approachSet, else on SettleOver(seconds).
+        internal bool pushFromRest, approachSet;
+        internal float pushSeconds;
+        internal FrontRoomsDoorSwing.Settle approach;
         /// <summary>The visual chat's door rig (FrontRoomsKitSeam), or null until DressDoor lands (D1.6): the shots then fall back to the cube leaf.</summary>
         internal IFrontRoomsDoorRig rig;
         // The map clock (TickDoors) at the last locked rattle: a try within Rattle.Duration of it does nothing.
@@ -689,7 +696,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             foreach (var i in t) triangles.Add(o + i);
         }
 
-        public Mesh ToMesh(string name, bool tangents = true)
+        public Mesh ToMesh(string name, bool realTangents = true)
         {
             var mesh = new Mesh { name = name };
             if (vertices.Count > 65000) mesh.indexFormat = IndexFormat.UInt32;
@@ -697,9 +704,27 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             mesh.SetNormals(normals);
             mesh.SetUVs(0, uvs);
             mesh.SetTriangles(triangles, 0);
-            if (tangents) mesh.RecalculateTangents();
+            // Every render mesh keeps its tangent channel, even where no material reads it: a mesh without the channel cost every draw a
+            // default stream (技术美术's A/B, 12-05: about +13 ms a frame in play with the 13:15 skip, SetPass counts unchanged; FrontRooms/
+            // Surface's vertex input declares TANGENT outside _FR_MESH_UV too). Where the material never reads it (NeedsTangents false)
+            // the channel holds the constant (1, 0, 0, 1) instead of RecalculateTangents (技术美术 14:0x): the same stride and offsets, so
+            // the same pipeline keys, and the same pixels, since those variants never take the tangent to a fragment.
+            if (realTangents) mesh.RecalculateTangents();
+            else mesh.SetTangents(ConstantTangents(vertices.Count), 0, vertices.Count);
             mesh.RecalculateBounds();
             return mesh;
+        }
+
+        // (1, 0, 0, 1) for every vertex: one shared array, grown once to the largest mesh (main thread only, as every build is).
+        static Vector4[] constantTangents = new Vector4[0];
+
+        static Vector4[] ConstantTangents(int count)
+        {
+            if (constantTangents.Length >= count) return constantTangents;
+            var grown = new Vector4[Mathf.NextPowerOfTwo(Mathf.Max(count, 4096))];
+            for (var i = 0; i < grown.Length; i++) grown[i] = new Vector4(1f, 0f, 0f, 1f);
+            constantTangents = grown;
+            return grown;
         }
 
         // A MeshCollider's mesh: positions and triangles only (cooking reads nothing else), so no normals, UVs or tangents
@@ -2962,17 +2987,18 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         if (Prebuilding)
         {
             updateWatch.Restart();
-            updateBytesFrom = GC.GetAllocatedBytesForCurrentThread();
+            updateBytesFrom = GC.GetTotalMemory(false);
         }
         UpdateBody();
         if (Prebuilding)
         {
             LastUpdateMs = updateWatch.Elapsed.TotalMilliseconds;
-            LastUpdateBytes = GC.GetAllocatedBytesForCurrentThread() - updateBytesFrom;
+            LastUpdateBytes = GC.GetTotalMemory(false) - updateBytesFrom;
         }
     }
 
-    /// <summary>A prebuilt slot's last Update: its milliseconds and the managed bytes it allocated (the title-start trace).</summary>
+    /// <summary>A prebuilt slot's last Update: its milliseconds and the managed heap's growth over it (the title-start trace; Unity's
+    /// Boehm GC reports 0 for GC.GetAllocatedBytesForCurrentThread, so this is GC.GetTotalMemory's difference, at heap-block grain).</summary>
     public double LastUpdateMs { get; private set; }
     public long LastUpdateBytes { get; private set; }
     readonly System.Diagnostics.Stopwatch updateWatch = new System.Diagnostics.Stopwatch();
@@ -3438,10 +3464,12 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         return mesh;
     }
 
-    // Mesh tangents only where the material reads them (技术美术 12-05: RecalculateTangents made a block renderer a 20-25 ms step).
-    // FrontRooms/Surface reads them only with _FR_MESH_UV: in its world-planar projection the forward pass builds its own frame
-    // from the position and normal (FrontRoomsSurface.shader, PlanarFrame), and its DepthNormals pass has no normal map. URP Lit and
-    // Simple Lit read them only with a normal, detail or height map. Any other shader keeps them. Decided once per material.
+    // Real tangents only where the material reads them (技术美术 12-05: RecalculateTangents made a block renderer a 20-25 ms step);
+    // elsewhere ToMesh fills the channel with a constant. FrontRooms/Surface reads them only with _FR_MESH_UV: in its world-planar
+    // projection the forward pass builds its own frame from the position and normal (FrontRoomsSurface.shader, PlanarFrame), and its
+    // DepthNormals pass has no normal map. URP Lit and Simple Lit read them only with a normal, detail or height map. Any other
+    // shader keeps real tangents. Decided once per material: a chunk renderer gets a shared material asset (its own values go in a
+    // MaterialPropertyBlock), and nothing switches those keywords at run time.
     static readonly Dictionary<Material, bool> tangentsWanted = new Dictionary<Material, bool>();
 
     static bool NeedsTangents(Material material)
@@ -4389,8 +4417,11 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         door.pull = false;
         door.wait = 0f;
         RelaySwing(door);
-        StartSwing(door, ModuleUnits.DoorSwingDegrees, false);
+        // Animator's pass (natural swing on): the shove gathers the leaf's speed over RelayPush, meets the stop at RelayContact
+        // (the passage turns Open sooner than the ease-out did), knocks and floats back onto it; off: today's ease-out.
+        StartSwing(door, ModuleUnits.DoorSwingDegrees, NaturalDoorSwing);
         door.seconds = RelayPushSeconds;
+        if (NaturalDoorSwing) door.pushSeconds = FrontRoomsDoorSwing.RelayPush;
         if (!movingDoors.Contains(door)) movingDoors.Add(door);
         return true;
     }
@@ -4624,7 +4655,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// discarded instead. While set: no key is taken by walking
     /// over it, Run! rooms run no trip test, nothing is dropped from the build (the slot keeps every chunk PrebuildWindow built), and
     /// the wall rows write both switches 0 and take no hold on the scene's fill (WallRowsStep), so nothing in the title changes;
-    /// under the warm pass's <see cref="WarmLamps"/> they run as in a begun map.
+    /// under the warm pass's <see cref="WarmLamps"/> they run as in a begun map, for the hidden twin's renders only while
+    /// <see cref="WallRowsCamera"/> is set.
     /// </summary>
     public bool Prebuilding { get; set; }
 
@@ -4632,10 +4664,13 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// The warm pass's (游戏视觉's FrontRoomsWarmPass): while set on a prebuilt slot (<see cref="Prebuilding"/>), the start groups'
     /// lamps light as at the open start door (factor 1, from the map's next Update), without writing <see cref="StartLampsNorth"/>
     /// or <see cref="StartLampsSouth"/>, which the TV light and the TV Beacon's sound follow; and the wall rows and room tone run
-    /// as in a begun map (switches 1 once bound, the map's fill hold taken), so the pass draws them and the air (技术美术, 12-05
-    /// 00:3x: FrontRoomsAir draws only while _FR_WallRowsOn is 1). Safe because only the game camera inside the slot renders
-    /// then, 384 m from the title (whose surfaces would read the same toroidal cells). Off again, the next step writes 0.
-    /// No effect on any other map.
+    /// as in a begun map, so the pass draws them and the air (FrontRoomsAir draws only while _FR_WallRowsOn or _FR_StreamGateOn
+    /// is 1). With <see cref="WallRowsCamera"/> set (the hidden twin, title_warm_twin 12-05 13:29: the title is on screen) they
+    /// reach that camera's renders only, and the title keeps its bindings, its switches 0 and its fill (the shared tables hold the
+    /// slot's data meanwhile: bindings are kept, not contents). Without it they run globally (switches 1 once bound, the map's
+    /// fill hold taken), for the tools' camera tour and the game's cover re-warm (FrontRoomsWarmPass.BeginTour): safe only while
+    /// nothing but the game camera inside the slot renders, under a cover, 384 m from the title (whose surfaces would read the same
+    /// toroidal cells). Off again, the next step writes 0. No effect on any other map.
     /// </summary>
     public bool WarmLamps { get; set; }
 
@@ -6575,6 +6610,9 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         BeginVerb(door, kind);
         bodyRestAngles.Remove(door.edge);
         if (source != DoorOpenSource.Body) door.bodyDriven = door.bodyFloorActive = false;
+        // Animator's pass: a hand, a key or tools push the leaf from rest (it eases out of the frame); a body's swing leaves at
+        // the speed its plan needs (PlanBodySwing), so the leaf stays ahead of the body.
+        door.pushFromRest = source != DoorOpenSource.Body;
         var through = !IsLatched(door) && AheadOfLeaf(door, from);
         door.open = true;
         openDoors.Add(door.edge);
@@ -6639,6 +6677,9 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     void BeginOpenSwing(Door door, float elapsed)
     {
         StartSwing(door, ModuleUnits.DoorSwingDegrees, true);
+        // Animator's pass: a hand's (or a shoulder's) push from rest gathers the leaf's speed over its push instead of starting
+        // it at full speed; the contact stays where the full-speed start had it (FrontRoomsDoorSwing.RestLaunch).
+        if (door.pushFromRest) door.pushSeconds = door.fastSwing ? FrontRoomsDoorSwing.BargePush : FrontRoomsDoorSwing.EasePush;
         door.clock = elapsed;
         RaiseDoorMoved(door);
     }
@@ -6654,6 +6695,32 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         door.seconds = Mathf.Max(MinSwingSeconds, SwingSecondsOf(door) * Mathf.Abs(to - door.angle) / FrontRoomsShotTimings.Open.SwingDeg);
         door.bump = bump;
         door.settleReturn = false;
+        // Animator's pass: a swing leaves at its launch speed unless its starter sets a push; a move with no stop to meet eases
+        // on SettleOver(seconds) unless its starter sets its own Settle.
+        door.pushSeconds = 0f;
+        door.approachSet = false;
+    }
+
+    // The open a bump swing runs (FrontRoomsDoorSwing.Open): from where it started to its stop, leaving at 2 x span / seconds
+    // (the old ease-out's start, a body plan's omega) or, with a push (a hand, a shoulder, the Relay), gathering speed from
+    // rest to a launch that meets the stop when the full-speed start would have (the Relay's: at RelayContact).
+    static FrontRoomsDoorSwing.Open NaturalOpenOf(Door door)
+    {
+        var span = door.to - door.from;
+        var impulse = span > 1e-3f ? 2f * span / door.seconds : 1f;
+        var keep = NaturalKeep(door);
+        var open = new FrontRoomsDoorSwing.Open
+        {
+            from = door.from, stop = door.to, launch = impulse, push = 0f, keep = keep, stopping = FrontRoomsDoorSwing.MapStop
+        };
+        if (door.pushSeconds > 0f && span > 1e-3f)
+        {
+            open.push = door.pushSeconds;
+            open.launch = door.swingKind == DoorSwingKind.Relay
+                ? FrontRoomsDoorSwing.LaunchFor(door.from, door.to, door.pushSeconds, keep, FrontRoomsDoorSwing.RelayContact, FrontRoomsDoorSwing.Carry, 0f)
+                : FrontRoomsDoorSwing.RestLaunch(door.from, door.to, impulse, door.pushSeconds, keep);
+        }
+        return open;
     }
 
     /// <summary>
@@ -6664,13 +6731,22 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// the new curve is ahead of the old one until the contact), coasts keeping NaturalKeep of it, meets its stop, knocks
     /// back (about 3 deg after a walk's push, at most 7 after a barge: never under 88, the passage stays Open) and falls
     /// back onto its 95 deg rest, one bounce (DoorMotion.Settle, 0.25-0.3 s, not swing-locked). A shut keeps today's clock and its latch
-    /// moment (DoorLatched) and arrives with speed (ShutShareOf). The Relay's swings (OPEN, push, settle, break) and the body
-    /// doors' SLAM are unchanged. False: today's ease-out with Open's 2 deg overshoot and the smoothstep shut, exactly.
+    /// moment (DoorLatched) and arrives with speed (ShutShareOf). The body doors' SLAM and the Relay's break are unchanged.
+    /// Animator's pass (2026-12-05; Red in the interaction line's chat: the damping was stiff and mechanical, no smooth
+    /// acceleration or deceleration; 30_build.md "Door motion, animator's pass"): an open from rest by a hand, a key or tools
+    /// gathers its speed over its push (EasePush, BargePush) and meets its stop when it did; every open's carry brakes
+    /// progressively into the stop and floats back off it on a damped spring, landing softly (FrontRoomsDoorSwing); a body's
+    /// open still leaves at its planned speed (the leaf must stay ahead of the body). The Relay's push gathers speed over
+    /// RelayPush and meets the stop at RelayContact (the passage turns Open sooner than the ease-out did); its OPEN and
+    /// settle ease in and out in their 1.0 s (EaseInOut); the key's crack (body doors) and a leaf easing back onto its stop
+    /// off a body follow their angle on a damped spring (Approach) instead of starting at full speed. False: today's
+    /// ease-out with Open's 2 deg overshoot and the smoothstep shut, exactly.
     /// </summary>
     public static bool NaturalDoorSwing = true;
 
-    // The share of its launch speed a player's open keeps at the stop: a barge more than a walk's push.
-    static float NaturalKeep(Door door) => door.swingKind == DoorSwingKind.Barge ? FrontRoomsDoorSwing.BargeKeep : FrontRoomsDoorSwing.EaseKeep;
+    // The share of its launch speed an open keeps at the stop: a barge more than a walk's push; the Relay's shove its own.
+    static float NaturalKeep(Door door) => door.swingKind == DoorSwingKind.Barge ? FrontRoomsDoorSwing.BargeKeep
+        : door.swingKind == DoorSwingKind.Relay ? FrontRoomsDoorSwing.RelayKeep : FrontRoomsDoorSwing.EaseKeep;
 
     // A shut's speed into the frame (FrontRoomsDoorSwing.ShutShare): a slam's (Use while fast, without body doors) hard, every
     // other shut an EASE's click.
@@ -7164,13 +7240,9 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                 door.clock += dt;
                 if (door.bump && NaturalDoorSwing)
                 {
-                    // Natural swing: today's launch speed, a coast keeping NaturalKeep of it, the contact, the bounces.
-                    var span = door.to - door.from;
-                    var open = new FrontRoomsDoorSwing.Open
-                    {
-                        from = door.from, stop = door.to, launch = span > 1e-3f ? 2f * span / door.seconds : 1f, push = 0f,
-                        keep = NaturalKeep(door), stopping = FrontRoomsDoorSwing.MapStop
-                    };
+                    // Natural swing: the push (from rest for a hand, a key or the Relay; none for a body), a carry braking
+                    // progressively into the stop keeping NaturalKeep of the launch, the contact, the floats (NaturalOpenOf).
+                    var open = NaturalOpenOf(door);
                     var contact = FrontRoomsDoorSwing.ContactTime(open, out var contactSpeed);
                     if (door.clock < contact)
                     {
@@ -7179,6 +7251,23 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                     }
                     BeginSettle(door, contactSpeed, door.clock - contact);
                     target = door.to - FrontRoomsDoorSwing.Bounce(door.settleSpeed, door.clock, FrontRoomsDoorSwing.MapStop, out done);
+                    break;
+                }
+                if (NaturalDoorSwing && door.swingKind == DoorSwingKind.Relay)
+                {
+                    // Animator's pass: the Relay's OPEN and its settle back to Ajar (and a broken leaf's return) ease in and out
+                    // in exactly their clock (the hunter's act ends at RelayOpenSeconds with the leaf at Ajar): from rest, to rest.
+                    var eased = Mathf.Clamp01(door.clock / door.seconds);
+                    target = door.from + (door.to - door.from) * FrontRoomsDoorSwing.EaseInOut(eased);
+                    done = eased >= 1f;
+                    break;
+                }
+                if (NaturalDoorSwing)
+                {
+                    // Animator's pass: a move with no stop to meet (the key's crack, a leaf easing back onto its stop off a
+                    // body) follows its angle on a damped spring: from rest, a hair past, home; never a full-speed start.
+                    var settle = door.approachSet ? door.approach : FrontRoomsDoorSwing.SettleOver(door.seconds);
+                    target = FrontRoomsDoorSwing.Approach(door.from, door.to, door.clock, settle, out done);
                     break;
                 }
                 var u = Mathf.Clamp01(door.clock / door.seconds);
@@ -7270,7 +7359,17 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                 door.shutPhase = ShutPhaseOf(door, door.angle);
                 if (BodyDoors && door.swingKind == DoorSwingKind.Slam) { door.from = door.angle; door.clock = 0f; }
             }
-            else if (door.motion == DoorMotion.Swing) StartSwing(door, door.to, door.bump);
+            else if (door.motion == DoorMotion.Swing)
+            {
+                // Animator's pass: at rest on the body, it starts again from rest with its own push and Settle.
+                var push = door.pushSeconds;
+                var settle = door.approach;
+                var hadSettle = door.approachSet;
+                StartSwing(door, door.to, door.bump);
+                door.pushSeconds = push;
+                door.approach = settle;
+                door.approachSet = hadSettle;
+            }
             else if (door.motion == DoorMotion.Through) { door.from = door.angle; door.clock = 0f; }
             // Natural swing: a bounce that comes back onto a body rests on it, then eases quietly back onto its stop.
             else if (door.motion == DoorMotion.Settle) { StartSwing(door, door.to, false); door.settleReturn = true; }

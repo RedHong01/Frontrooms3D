@@ -342,6 +342,11 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         public int LineTarget;
         public bool LineTap;
         public string LineSig;
+        // A group switch (4 · RE-DEAL, SPEC §8.3): its top on screen as last laid out (frame points, y up), which gives its beat
+        // when it leaves; whether it draws LANGUAGE (the strip follows its card); as a card of the old hand, its x and alpha where
+        // the press found it, and its beat (s after the press).
+        public float Top, X0, A0, Delay;
+        public bool IsLanguage;
     }
 
     RectTransform cardRoot, cardViewportLeft, cardViewportRight, scrollBar;
@@ -357,6 +362,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     readonly Image[] previewDashes = new Image[10];
     RawImage preview;
     Image previewKeyline;
+    Image[] previewEdges;
     RenderTexture previewRt;
     CanvasGroup menuGroup;
     RectTransform peekLayer;
@@ -428,6 +434,84 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     int frameTimeHead, frameTimeCount, frameTimeFrames;
     float frameTimeSum, frameTimeAt;
 
+    // ------------------------------------------------------------ the group switch (Q / E): 4 · RE-DEAL
+    // Red, 2026-12-05 12:21 (交互设计's chat: "选4redeal"), of 交互设计's four directions: the touch half of
+    // settings_motion/final/SPEC.md §8, on §7's clock and curves (motion.py's numbers, the ones the final clips were drawn with),
+    // as 设置菜单's desktop sheet built them (FrontRoomsDesktopSettingsView a18ae0d2, SetTab and DealOut). The rows are cards. The
+    // new group's are dealt in from the key's side, top first: each from 2.34 % of the list's width out (16 pt on a 694 pt list)
+    // over 0.14 s (ease-out quart), its alpha 1 - (1 - u/0.10)^3 as written, the first 0.04 s after the press and each next Δ
+    // later, Δ = min(0.014, 0.06 / (slots - 1)); a leading section header comes with the first row, and a tablet's picture
+    // column is card 0. The old cards slide 1.75 % of the width the other way (12 pt) over 0.05 s at alpha (1 - u/0.05)^2.5,
+    // each starting a beat (0.04 s) ahead of the new card at its height, in a viewport of their own where the list's mask was
+    // last drawn (its clip a little wider, up to the card's edges); an unfolded CONTROLLER map leaves with its list as one card,
+    // one still folding is cut. The yellow bar stands apart from the cards at the focused row and cuts; each landing row's
+    // divider ticks (0.07 s after its card starts, +0.30 decaying as (1 - τ/0.16)^2); LANGUAGE's charms swing as their row lands
+    // (FrontRoomsLanguageStrip.Deal). A press while a group is still arriving turns its cards round from where they are (newest
+    // wins; the old hand still leaving is dropped). Reduce Motion: one hand-over, no stagger, no move, no tick, no swing: old seen
+    // a0 (1 - OutCubic(t/0.06)), new seen OutCubic((t - 0.02)/0.10), done by 0.12 s. The clock starts a frame early, 1/60 s at
+    // most (TC's SettingsGroupSwitched), so the press frame already draws the switch's first frame and never runs past the clips'
+    // press frame. The tabs, the rule, the chips and the hint bar cut as before, and the sheet opening keeps its own entrance.
+    const float DealInShare = 24f / 1026f, DealOutShare = 18f / 1026f, DealInAt = .04f, DealInX = .14f, DealInA = .10f,
+        DealOutS = .05f, DealSpread = .06f, DealStep = .014f, TickAt = .07f, TickS = .16f, TickA = .30f, SwingAt = .10f,
+        HandIn = .02f, HandInS = .10f, HandOutS = .06f, DividerAlpha = .08f;
+    // The press TC raised this frame (SettingsGroupSwitched), taken by TickSettings before it moves a row: its side and clock.
+    bool dealPending;
+    int pendingSide = 1;
+    float pendingAt;
+    // The switch on screen: its clock's zero, its step, when its deal and its old hand end, the list's width its distances are a
+    // share of (this frame's: a fold mid-deal deals on at the new width); the side its cards come from; Reduce Motion as read at
+    // the press; whether an old hand is out.
+    float switchAt = -10f, switchStep, dealEnd = -10f, ghostEnd = -10f, dealWidth = FrontRoomsTouchLayout.SettingsListWidest;
+    int switchSide = 1;
+    bool switchReduced, handOut;
+    // The old hand: its viewport (made once, before the list's, so the new rows draw over it; placed at each press where the
+    // list's mask was last drawn, widened up to the card's edges) and its content, which keeps the mask's rect and leaves as one
+    // card with an unfolded map (oneCard); the row views it holds; the spare views, hidden and kept for the next switch, taken by
+    // kind (header or row).
+    RectTransform ghostViewport, ghostContent;
+    CanvasGroup ghostGroup;
+    bool oneCard;
+    readonly List<RowView> oldHand = new List<RowView>();
+    readonly List<RowView> spareRows = new List<RowView>();
+    // What the old hand borrows until its card ends: LANGUAGE's strip (the view whose card it follows, and its x at the press),
+    // CONTROLLER's map clip, the picture column's parts (a column of their own, card 0: its x and alpha at the press).
+    RowView stripView;
+    float stripX0, columnX0, columnA0;
+    bool mapHeld, columnLent;
+    CanvasGroup stripGroup, ghostColumnGroup;
+    RectTransform ghostColumn;
+    RectTransform[] columnParts;
+    // The yellow bar while cards are dealt, apart from them at the focused (or open) row; card 0's alpha this frame, for the
+    // column (TickPhonePreview); a switch into ASSIST swings the charms once the strip is up (its SetActive snaps them).
+    Image dealBar;
+    float columnDealAlpha = 1f;
+    bool stripDealPending;
+    // ESC 2 · FROST, THEN DEAL (交互设计, account B, 2026-12-05; Red 16:06:21 "同时按下ESC之后我也希望能有对应的motion transition，而不是直接就
+    // 啪的一下显示整套设置UI", 18:00:40 variant 2 with a slower frost, 18:37:43 "可以，就这个" at 0.32 s, 18:43:46 every screen on this
+    // logic, layouts unchanged; settings_motion/esc/design/DESIGN.md §4.2, §7, §11, renderer slowfrost/tools/esc.py). The sheet
+    // opening is a deal from the right with no old hand, its close that hand going back right. Open: the glass (the frost and its
+    // black) fades in over 0.32 s, alpha OutCubic(t/0.32), on the switch clock (t = 1/60 s on the press frame); the frame (SETTINGS,
+    // the tabs and their rules, RESUME and END RUN, the prompt bar) fades in place, seen OutCubic((t - 0.03)/0.09); the rows and the
+    // column are dealt as E deals them, the yellow bar cutting on when its row lands. Close: the rows go back right in a fast wave
+    // (1.75 % over 0.05 s, card k from k min(0.008, 0.04/(n - 1))), the frame seen 1 - OutCubic(t/0.05), the glass holds on the
+    // press frame and lifts a0 (1 - u/0.32)^2.5. Reduce Motion: nothing moves, content seen OutCubic((t - 0.02)/0.10), out in 0.06 s,
+    // the glass as above. The warm-pass cover keeps land_warmcover's rule (CoversScreen): the slower glass claims it later.
+    const float GlassIn = .32f, GlassOut = .32f, OutSpread = .04f, OutStep = .008f, FrameInAt = .03f, FrameIn = .09f, FrameOut = .05f;
+    // The glass's clock while the sheet drives it (washAlpha follows it by Snap, so every reader of washAlpha sees it): 0 none
+    // (washAlpha's own tween: the pause card's and CAUGHT's, as before), 1 coming in, 2 lifting; its value at the press, its zero.
+    int glassMode;
+    float glassFrom, glassAt;
+    // The frame's seen value (OutCubic from frameFrom to frameTo, frameDur long from frameAt), and whether it drives the sheet's two
+    // chips (only while it moves after the sheet's own way in or out).
+    float frameFrom, frameTo, frameAt = -10f, frameDur = .0001f;
+    bool chipsByFrame;
+    // The old hand's own clock, direction of travel and Reduce Motion as read at its press (a close's wave goes right while a reopen
+    // deals from the right); a close's step; an opening's deal and a close's wave waiting for TickSettings (TC's slots; the rows as
+    // the last frame drew them); an opening's bar, held until its row lands unless the focus moves.
+    float handAt = -10f, openAt = -10f, closeAt = -10f, closeStep;
+    int handDir = -1, openFocusRow = -1;
+    bool handReduced, openPending, closePending, closing, openBarHeld;
+
     bool Reduced => FrontRoomsHandheld.ReduceMotion;
     float Dur(float seconds) => Reduced ? Mathf.Min(seconds, .12f) * .9f : seconds;
 
@@ -453,6 +537,8 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         FrontRoomsSettingsMenu.TouchPhonePreview = true;
         FrontRoomsSettings.Changed += OnSettingsChanged;
         FrontRoomsLanguage.Changed += OnLanguageChanged;
+        // The sheet's group switch by a press (Q / E / Tab, LB / RB, a tab tap): the re-deal (SPEC §8.1).
+        controls.SettingsGroupSwitched += OnGroupSwitched;
         // A78's edge mark comes with the run's first stored plan or first raise, and is born again at each set-aside (L2).
         FrontRoomsPhone.PlanStored += OnPlanStored;
         FrontRoomsPhone.RaiseStarted += OnPhoneRaised;
@@ -471,6 +557,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     {
         FrontRoomsSettings.Changed -= OnSettingsChanged;
         FrontRoomsLanguage.Changed -= OnLanguageChanged;
+        if (controls != null) controls.SettingsGroupSwitched -= OnGroupSwitched;
         FrontRoomsPhone.PlanStored -= OnPlanStored;
         FrontRoomsPhone.RaiseStarted -= OnPhoneRaised;
         FrontRoomsPhone.Lowered -= OnPhoneLowered;
@@ -481,6 +568,15 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     }
 
     void OnLanguageChanged() => chipWords.Clear();
+
+    // TC's press, inside its Update (it runs first, -500): kept for TickSettings, which takes the rows the last frame drew as the
+    // old hand before it moves any. Two presses in one frame: the newest side (the group between was never drawn).
+    void OnGroupSwitched(int side, float at)
+    {
+        dealPending = true;
+        pendingSide = side < 0 ? -1 : 1;
+        pendingAt = at;
+    }
 
     // L2's comings (GESTURE_SPEC section 16): the first stored plan or the first raise, whichever is first, shows PHONE for 4 s; each
     // set-aside (each lower: a stroke, a key, RUN) bears the mark again where the phone left, with PHONE for 4 s.
@@ -2026,16 +2122,24 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             }
         }
         if (scrollBarImage != null) scrollBarImage.sprite = FrontRoomsTouchSprites.Solid();
-        foreach (var r in rows)
-        {
-            if (r.Divider != null) r.Divider.sprite = FrontRoomsTouchSprites.Solid();
-            if (r.Pressed != null) r.Pressed.sprite = FrontRoomsTouchSprites.Solid();
-            if (r.Bar != null) r.Bar.sprite = FrontRoomsTouchSprites.Solid();
-            if (r.Underlay != null) r.Underlay.sprite = FrontRoomsTouchSprites.Solid();
-            if (r.NoteRule != null) r.NoteRule.sprite = FrontRoomsTouchSprites.Solid();
-            if (r.Target != null) r.Target.sprite = FrontRoomsTouchSprites.Solid();
-            foreach (var t in r.Trace) t.sprite = FrontRoomsTouchSprites.Solid();
-        }
+        // Every row view: the list's, a group switch's old hand and the spare pool (SPEC §8.3), and the deal bar.
+        foreach (var r in rows) RowSprites(r);
+        foreach (var r in oldHand) RowSprites(r);
+        foreach (var r in spareRows) RowSprites(r);
+        if (dealBar != null) dealBar.sprite = FrontRoomsTouchSprites.Solid();
+        if (previewEdges != null) foreach (var edge in previewEdges) if (edge != null) edge.sprite = FrontRoomsTouchSprites.Solid();
+    }
+
+    static void RowSprites(RowView r)
+    {
+        if (r == null) return;
+        if (r.Divider != null) r.Divider.sprite = FrontRoomsTouchSprites.Solid();
+        if (r.Pressed != null) r.Pressed.sprite = FrontRoomsTouchSprites.Solid();
+        if (r.Bar != null) r.Bar.sprite = FrontRoomsTouchSprites.Solid();
+        if (r.Underlay != null) r.Underlay.sprite = FrontRoomsTouchSprites.Solid();
+        if (r.NoteRule != null) r.NoteRule.sprite = FrontRoomsTouchSprites.Solid();
+        if (r.Target != null) r.Target.sprite = FrontRoomsTouchSprites.Solid();
+        foreach (var t in r.Trace) t.sprite = FrontRoomsTouchSprites.Solid();
     }
 
     void BuildChip(FrontRoomsTouchControls.Button button)
@@ -2111,8 +2215,24 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         settingsCard = MakeItem("card", cardRoot);
         cardHeading = Txt("SETTINGS", cardRoot, "SETTINGS", bayon, 17, Paper, TextAnchor.MiddleLeft, new Vector2(200f, 22f));
         cardViewportLeft = Node("Left column", cardRoot, Vector2.zero, false);
+        // A group switch's old hand (4 · RE-DEAL, SPEC §8.3): its rows in a viewport of their own, made once, before the list's so
+        // the new rows draw over them, placed at each press where the list's mask was last drawn, widened up to the card's edges
+        // (the list's is placed anew every frame for the group it shows); its content keeps the mask's rect and leaves as one card
+        // with an unfolded map. It takes no input (this canvas has no raycaster; TC hit-tests the new list's slots).
+        ghostViewport = Node("Old hand", cardRoot, Vector2.zero, false);
+        ghostViewport.gameObject.AddComponent<RectMask2D>();
+        ghostGroup = ghostViewport.gameObject.AddComponent<CanvasGroup>();
+        ghostGroup.blocksRaycasts = false;
+        ghostGroup.interactable = false;
+        ghostContent = Node("Rows", ghostViewport, Vector2.zero, false);
+        Stretch(ghostContent);
+        ghostViewport.gameObject.SetActive(false);
         cardViewportRight = Node("Touch column", cardRoot, Vector2.zero, false);
         cardViewportRight.gameObject.AddComponent<RectMask2D>();
+        // The yellow bar while cards are dealt: apart from them, at the focused row's place at rest (TickSettings).
+        dealBar = Img("deal bar", cardViewportRight, new Vector2(4f, FrontRoomsTouchLayout.SettingsRowHeight), Accent);
+        dealBar.sprite = FrontRoomsTouchSprites.Solid();
+        dealBar.gameObject.SetActive(false);
         scrollBarImage = Img("scroll bar", cardRoot, new Vector2(2f, 40f), WithAlpha(Muted, 0f));
         scrollBar = scrollBarImage.rectTransform;
         // The tabs, beside SETTINGS (Figma 3688:7842): Bayon 17, the open one in full paper over a 2 pt rule.
@@ -2129,10 +2249,22 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         // grid scroll with their row and never over the sheet's head.
         languageStrip = FrontRoomsLanguageStrip.Create(cardViewportRight, serif);
         languageStrip.SetActive(false);
+        // Its card's alpha in a group switch: it follows its row's card in and out (TickLanguageStrip, TickOldHand), as the
+        // desktop's stripGroup.
+        stripGroup = languageStrip.Root.gameObject.AddComponent<CanvasGroup>();
+        stripGroup.blocksRaycasts = false;
+        stripGroup.interactable = false;
         // Its words for the list's edges (TickEdgeWords): every one it sets, made with it and kept for its life.
         AddEdgeWords(gridWords, languageStrip.Root.GetComponentsInChildren<Text>(true), null, null, null);
         controls.LanguageStrip = languageStrip;
         controls.ChipWordWidth = ChipWordWidth;
+        // A group switch's leaving column (card 0, SPEC §8.6): the picture's parts lent to it for 0.05 s, before the column so an
+        // arriving one draws over it. It takes no input.
+        ghostColumn = Node("Old column", cardRoot, Vector2.zero, false);
+        ghostColumnGroup = ghostColumn.gameObject.AddComponent<CanvasGroup>();
+        ghostColumnGroup.blocksRaycasts = false;
+        ghostColumnGroup.interactable = false;
+        ghostColumn.gameObject.SetActive(false);
         detailRoot = Node("Explanation", cardRoot, Vector2.zero, false);
         // The column fades up as a phone row's picture arrives (TickPhonePreview); it takes no input (this canvas has no raycaster).
         detailGroup = detailRoot.gameObject.AddComponent<CanvasGroup>();
@@ -2141,6 +2273,22 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         languagePreview.SetActive(false);
         previewKeyline = Img("preview keyline", detailRoot, Vector2.zero, WithAlpha(Paper, .35f));
         previewKeyline.sprite = FrontRoomsTouchSprites.Solid();
+        // Its ring as four 1 pt edges, drawn alone while a picture is live; the 35 % card only while there is none: a fill under the
+        // picture veiled it milky while the column dealt as card 0 (交互设计's combined test 12-05; 设置菜单's desktop ring, DV 76abfb48
+        // FramePicture). Children of the keyline, so they go where it goes (a leaving column's parts).
+        previewEdges = new Image[4];
+        for (var e = 0; e < 4; e++)
+        {
+            var edge = previewEdges[e] = Img("preview edge", previewKeyline.rectTransform, Vector2.zero, WithAlpha(Paper, .35f));
+            edge.sprite = FrontRoomsTouchSprites.Solid();
+            var er = edge.rectTransform;
+            var vertical = e < 2;
+            er.anchorMin = vertical ? new Vector2(e, 0f) : new Vector2(0f, e - 2);
+            er.anchorMax = vertical ? new Vector2(e, 1f) : new Vector2(1f, e - 2);
+            er.offsetMin = vertical ? new Vector2(-e, 0f) : new Vector2(1f, -(e - 2));
+            er.offsetMax = vertical ? new Vector2(1 - e, 0f) : new Vector2(-1f, 1 - (e - 2));
+            edge.enabled = false;
+        }
         preview = Node("preview", detailRoot, Vector2.zero, false).gameObject.AddComponent<RawImage>();
         preview.raycastTarget = false;
         // A RawImage with no texture draws a flat white card: clear until a frame has rendered into it (the desktop's, DV:335-336).
@@ -2161,6 +2309,16 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             previewDashes[i].sprite = FrontRoomsTouchSprites.Solid();
             Keyline(previewDashes[i], FrontRoomsHudStyle.KeylineDistance);
         }
+        // The picture's parts in their drawing order, lent whole to a group switch's leaving column and given back in that order,
+        // after LANGUAGE's preview (the desktop's columnParts).
+        columnParts = new RectTransform[6 + previewDashes.Length];
+        columnParts[0] = previewKeyline.rectTransform;
+        columnParts[1] = preview.rectTransform;
+        columnParts[2] = columnPhone;
+        columnParts[3] = previewCaption.rectTransform;
+        columnParts[4] = previewFrameWord.rectTransform;
+        columnParts[5] = previewFrameLine.rectTransform;
+        for (var i = 0; i < previewDashes.Length; i++) columnParts[6 + i] = previewDashes[i].rectTransform;
         // An open row's sentence is measured here for the list (its open height), never drawn.
         sentenceProbe = Txt("sentence probe", cardRoot, string.Empty, serif, SentenceSize, WithAlpha(Paper, 0f), TextAnchor.UpperLeft, new Vector2(300f, 40f));
         sentenceProbe.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -2453,7 +2611,12 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             if (Reduced) columnFade.Snap(1f); else columnFade.Restart(0f, 1f, .16f, Ease.OutCubic);
         }
         else if (at == null && columnFade.Target < 1f) columnFade.Snap(1f);
-        if (at == null) DropPhonePreview();
+        if (at == null)
+        {
+            // A group switch's leaving column keeps its phone while it leaves (the desktop's DrawPhone): it goes once the
+            // column's parts are home (SPEC §8.6).
+            if (!columnLent || phoneAt != columnPhone) DropPhonePreview();
+        }
         else if (at != phoneAt || at.rect != phoneRect || page != phonePage)
         {
             FrontRoomsPhoneView.Preview(at, at.rect, page);
@@ -2462,7 +2625,9 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             phonePage = page;
         }
         peekPhoneGroup.alpha = peekAlpha.Current;
-        detailGroup.alpha = columnPage.HasValue ? columnFade.Current : 1f;
+        // While a group switch deals a tablet's column in, card 0's alpha over a phone row's own arrival fade (the desktop's
+        // detailFade times the deal in AnimateSwitch; SPEC §8.6).
+        detailGroup.alpha = (columnPage.HasValue ? columnFade.Current : 1f) * columnDealAlpha;
     }
 
     // Preview(null) only on a change, as the desktop's phoneUp guard (DV:1724-1728): never every frame.
@@ -2780,7 +2945,9 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             // fades with them instead of an empty or white card; freed once they are gone.
             var fading = settingsCard.Alpha.Current > .001f && menuGroup.alpha > .001f
                 && (controls.CurrentMenuState != FrontRoomsTouchControls.MenuState.Settings || controls.SettingsPeek);
-            if (!fading) ReleasePreview();
+            // Held too while a group switch's leaving column has the picture's parts: it leaves with the last frame drawn
+            // (SPEC §8.6, the desktop's DrawDetail).
+            if (!fading && !columnLent) ReleasePreview();
             return;
         }
         // The warm pass moves the game camera itself (its startup pass, or a re-warm under the sheet): while
@@ -2878,22 +3045,53 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         if (entered)
         {
             var caught = state == FrontRoomsTouchControls.MenuState.Caught;
-            // From play into a card: freeze this frame under the frost (pause ↔ settings keeps the one it has).
-            if (washed && !Washed(lastState)) CaptureFrost();
-            washAlpha.To(washed ? 1f : 0f, Dur(washed ? (caught ? .42f : .24f) : .16f), washed ? Ease.OutCubic : Ease.InCubic);
+            // From play into a card: freeze this frame under the frost (pause ↔ settings keeps the one it has). ESC 2: a reopen
+            // while the glass is still lifting keeps the frost it has (no new capture, nothing changes under the glass); CAUGHT
+            // in that lift still freezes its own frame, as before (land_escsheet check, 12-05: not the sheet's stale one).
+            var glassUp = washAlpha.Current > .001f && (frostTexture != null || veilOpaque)
+                && state == FrontRoomsTouchControls.MenuState.Settings;
+            if (washed && !Washed(lastState) && !glassUp) CaptureFrost();
+            if (state == FrontRoomsTouchControls.MenuState.Settings && !Washed(lastState))
+            {
+                // ESC 2: the sheet from play: the glass in over 0.32 s, OutCubic, from where it stands, on the switch clock.
+                glassMode = 1;
+                glassFrom = washAlpha.Current;
+                glassAt = now - Mathf.Min(FrontRoomsTouchMotion.Delta, 1f / 60f);
+            }
+            else if (!washed && lastState == FrontRoomsTouchControls.MenuState.Settings)
+            {
+                // ESC 2: back to play: the glass holds on the press frame (the cover drops first), then lifts a0 (1 - u/0.32)^2.5.
+                glassMode = 2;
+                glassFrom = washAlpha.Current;
+                glassAt = now;
+            }
+            else
+            {
+                glassMode = 0;
+                washAlpha.To(washed ? 1f : 0f, Dur(washed ? (caught ? .42f : .24f) : .16f), washed ? Ease.OutCubic : Ease.InCubic);
+            }
         }
+        if (glassMode != 0) washAlpha.Snap(GlassAlpha(now));
         // The frost fades in over the live frame it froze, so it reads as the room frosting over.
         frostGroup.alpha = washAlpha;
         frostFrame.enabled = frostTexture != null;
         // No frame to freeze (no camera): the opaque paper wash it replaces. Settings turns the frost into black glass:
         // the paper veil and its texture crossfade to black over the frozen room, and the card dissolves into it.
         var settingsNow = state == FrontRoomsTouchControls.MenuState.Settings && !confirm;
-        if (entered || confirmChanged) settingsDark.To(settingsNow ? 1f : 0f, Dur(.24f), settingsNow ? Ease.OutCubic : Ease.InCubic);
+        // ESC 2: the sheet from play brings the black glass itself in, on the glass's 0.32 s (the approved clip's glass is the frozen
+        // frame under 86 % black, no paper: a paper veil cross-fading under a 0.32 s dissolve would read as a pale fog first); back
+        // to play the black holds while the glass lifts, and turns back to paper once the glass is gone (the pause card's, CAUGHT's).
+        var sheetToPlay = entered && !washed && lastState == FrontRoomsTouchControls.MenuState.Settings;
+        if (entered && settingsNow && !Washed(lastState)) settingsDark.Snap(1f);
+        else if ((entered || confirmChanged) && !sheetToPlay) settingsDark.To(settingsNow ? 1f : 0f, Dur(.24f), settingsNow ? Ease.OutCubic : Ease.InCubic);
+        if (!washed && washAlpha.Current <= .001f && settingsDark.Target != 0f) settingsDark.Snap(0f);
         // No frame because the warm pass had the camera at the press (veilOpaque): both ends of the crossfade opaque.
         frostVeil.color = Color.Lerp(WithAlpha(WashColor, frostTexture != null ? FrostVeil : veilOpaque ? 1f : .98f),
             WithAlpha(CardColor, veilOpaque ? 1f : SettingsVeil), settingsDark);
         frostPaper.color = WithAlpha(Color.white, 1f - settingsDark);
-        if (settingsCardImage != null) settingsCardImage.color = WithAlpha(CardColor, .88f * (1f - settingsDark));
+        // ESC 2: through the frame's fade too, so a sheet opening over the paper (from the pause card) never shows its card on the
+        // press frame before the frame has begun (1 at rest: as before).
+        if (settingsCardImage != null) settingsCardImage.color = WithAlpha(CardColor, .88f * (1f - settingsDark) * Pa(FrameSeen(now)));
         var frame = L.Frame;
         frostPaper.uvRect = new Rect(0f, 0f, frame.x / FrostTileWidth, frame.y / (FrostTileWidth * 1.5f));
         if (!washed && washAlpha.Current <= .001f && (frostTexture != null || veilOpaque)) ReleaseFrost();
@@ -2913,15 +3111,33 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             Show(confirmText, asking, .04f, 8f);
             ShowChip(FrontRoomsTouchControls.Button.Resume, paused && !confirm, .16f);
             ShowChip(FrontRoomsTouchControls.Button.Settings, paused && !confirm, .19f);
-            ShowChip(FrontRoomsTouchControls.Button.Restart, (paused || settings) && !confirm, settings ? .1f : .22f);
+            // ESC 2: the sheet's own way in and out, any of them (the pause button, a keyboard's Esc, a pad's Menu or B, RESUME, a
+            // tap on the frost): its two chips fade in place with the frame (TickSettings), no rise, no pop; the END RUN question's
+            // and the pause card's chips as before.
+            var sheetIn = settings && entered && !confirm;
+            var sheetOut = !settings && entered && lastState == FrontRoomsTouchControls.MenuState.Settings;
+            var sheetChips = sheetIn || (sheetOut && !paused && !lastConfirm);
+            if (!sheetChips) chipsByFrame = false;
+            if (sheetChips) SheetChip(FrontRoomsTouchControls.Button.Restart, sheetIn);
+            else ShowChip(FrontRoomsTouchControls.Button.Restart, (paused || settings) && !confirm, settings ? .1f : .22f);
             // QUIT TO TITLE sits under the row so it cannot be confused with RESTART.
             ShowChip(FrontRoomsTouchControls.Button.ReturnTitle, (paused && !confirm) || asking, asking ? .11f : .25f);
             ShowChip(FrontRoomsTouchControls.Button.RestartCancel, asking, .05f);
             ShowChip(FrontRoomsTouchControls.Button.RestartConfirm, asking, .08f);
 
+            // ESC 2: the sheet opening is a deal from the right with no old hand (a close's old hand still leaving finishes: the
+            // switch's ordinary case), its close that hand going back right (TickSettings). The card neither dissolves nor scales:
+            // it is there from the press frame and stays until its rows and its frame are gone. The END RUN question as before.
             if (settings && entered) settingsOpenedAt = now;
-            Show(settingsCard, settings && !confirm, 0f, 0f, settings ? .97f : 1f);
-            ShowChip(FrontRoomsTouchControls.Button.SettingsClose, settings && !confirm, .08f);
+            if (sheetIn) OpenSheet(now);
+            else if (sheetOut) CloseSheet(now, sheetChips);
+            else
+            {
+                Show(settingsCard, settings && !confirm, 0f, 0f, settings ? .97f : 1f);
+                if (settings && !confirm) frameFrom = frameTo = 1f;
+            }
+            if (sheetChips) SheetChip(FrontRoomsTouchControls.Button.SettingsClose, sheetIn);
+            else ShowChip(FrontRoomsTouchControls.Button.SettingsClose, settings && !confirm, .08f);
 
             var caughtState = state == FrontRoomsTouchControls.MenuState.Caught;
             if (caughtState && entered) StartCaught();
@@ -3134,6 +3350,36 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         // Card-local coordinates (the card's centre is 0, 0).
         Vector2 Local(Vector2 frame) => frame - cardCenter;
         var settingsOpen = controls.CurrentMenuState == FrontRoomsTouchControls.MenuState.Settings;
+        // A group switch pressed this frame (TC's SettingsGroupSwitched): the rows as the last frame drew them become the old hand,
+        // before anything here moves one or places the list's mask for the new group (SPEC §8.3). A sheet already closing takes
+        // no deal: its rows fade with the card.
+        if (dealPending)
+        {
+            dealPending = false;
+            if (settingsOpen) DealOut(L);
+        }
+        // ESC 2: an opening's deal once TC has the new list (its slots), a close's wave from the rows as the last frame drew them;
+        // the frame's alpha this frame (seen, as the eye reads it), and the sheet's two chips on it while it moves.
+        // The press frame has no slots yet (TC lists them in its own Update, at -500, before the game opens the sheet: SetMenuState
+        // lists nothing), so the deal is laid again, on its press clock, on the first frame that has them: before then no row
+        // exists, and Δ and the deal's end need the list's last slot (land_escsheet check, 12-05).
+        if (openPending)
+        {
+            if (settingsOpen) DealIn(L);
+            openPending = settingsOpen && controls.SettingsSlots.Count == 0 && now - openAt < .25f;
+        }
+        if (closePending)
+        {
+            closePending = false;
+            if (!settingsOpen) DealOut(L, true);
+        }
+        var fa = Pa(FrameSeen(now));
+        if (chipsByFrame)
+        {
+            SheetChipAlpha(FrontRoomsTouchControls.Button.Restart, fa);
+            SheetChipAlpha(FrontRoomsTouchControls.Button.SettingsClose, fa);
+            if (now >= frameAt + frameDur) chipsByFrame = false;
+        }
 
         // SETTINGS and the tabs give way together, sideways, to a camera or a rounded corner (Red, 2026-10-24: the outer
         // camera at the top left pushes them right, with a motion transition), keeping the HUD's 16 pt from a curve
@@ -3156,6 +3402,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         var headed = headingW + 28f + tabsWidth + tabGap * gaps <= room;
         if (!headed) tabGap = Mathf.Clamp((room - tabsWidth) / gaps, 6f, 18f);
         cardHeading.enabled = headed;
+        cardHeading.color = WithAlpha(Paper, fa);
         var total = (headed ? headingW + 28f : 0f) + tabsWidth + tabGap * gaps;
         var stripBase = new Rect(stripLeft, midY - 11f, total, 22f);
         var stripClear = FrontRoomsHandheld.ClearRect(stripBase, false, 12f, FrontRoomsHandheld.HudCornerGap);
@@ -3167,18 +3414,20 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             var selected = FrontRoomsSettingsMenu.Tabs[i] == controls.SettingsTab;
             tabTexts[i].rectTransform.sizeDelta = new Vector2(widths[i] + 4f, 22f);
             tabTexts[i].rectTransform.anchoredPosition = Local(new Vector2(x + widths[i] * .5f, midY));
-            tabTexts[i].color = WithAlpha(Paper, selected ? 1f : .6f);
+            tabTexts[i].color = WithAlpha(Paper, (selected ? 1f : .6f) * fa);
             tabRules[i].rectTransform.sizeDelta = new Vector2(widths[i], 2f);
             tabRules[i].rectTransform.anchoredPosition = Local(new Vector2(x + widths[i] * .5f, midY - 15f));
-            tabRules[i].color = WithAlpha(Paper, selected ? 1f : 0f);
+            tabRules[i].color = WithAlpha(Paper, (selected ? 1f : 0f) * fa);
             controls.SettingsTabRects[i] = settingsOpen ? new Rect(x, midY - 11f, widths[i], 22f) : default;
             x += widths[i] + tabGap;
         }
 
         var slots = controls.SettingsSlots;
         var viewport = controls.SettingsScrollViewport;
-        // The list's mask reaches 16 pt left of it for an open row's bar and underlay, and 8 pt right for a pressed row.
-        var mask = Rect.MinMaxRect(viewport.xMin - 16f, viewport.yMin, viewport.xMax + 8f, viewport.yMax);
+        // The list's mask reaches 16 pt left of it for an open row's bar and underlay, and 16 pt right (8 for a pressed row until
+        // 4 · RE-DEAL), so neither a card dealt in from the right (2.34 % of the list, 16 pt on 694) nor an old row leaving to the
+        // right (12 pt) is cut; still clear of a tablet's 20 pt gap to the picture column (SPEC §8.2).
+        var mask = Rect.MinMaxRect(viewport.xMin - 16f, viewport.yMin, viewport.xMax + 16f, viewport.yMax);
         // The list's foot clips it (平面视觉, 2026-11-04), a pad's or a keyboard's band's edge or the sheet's own: a row or a header it
         // cuts shows down to the edge while at least half the height of its words' caps is over it (the edge past their middle),
         // the upper half of its words saying the list goes on; with less it is clipped whole, the list ending at its top, so no
@@ -3218,31 +3467,63 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         cardViewportLeft.sizeDelta = Vector2.zero;
 
         // The prompt bar in the band at the sheet's foot while a pad or a keyboard is in use (D3); it fades with the card.
-        var barShown = settingsOpen && L.SettingsFooter > 0f;
-        if (barShown)
+        var barShown = (settingsOpen || closing) && L.SettingsFooter > 0f;
+        if (barShown && settingsOpen)
         {
             promptBar.Root.anchoredPosition = new Vector2(24f, L.SafeBottom + FrontRoomsTouchLayout.SettingsFooterBand * .5f);
             promptBar.MaxWidth = card.x - 48f;
             promptBar.Set(SheetPrompts());
             promptBar.Tick();
         }
-        promptBar.Group.alpha = barShown ? settingsCard.Alpha.Current : 0f;
+        promptBar.Group.alpha = barShown ? settingsCard.Alpha.Current * fa : 0f;
 
         previewWanted = false;
         if (!settingsOpen)
         {
             controls.SettingsPreviewRect = default;
-            // Closing: the rows fade with the card; they are cleared once it is gone.
-            if (settingsCard.Alpha.Current <= .001f && rows.Count > 0)
+            // ESC 2: the close's wave (its old hand) and, with no picture to lend, the column itself as card 0; the card is put away
+            // once they and the frame are gone (0.09 s at most), and is then cleared as before.
+            if (closing)
             {
+                TickOldHand(now);
+                // LANGUAGE's strip home before the last card has gone (its row's card ends first) stays hidden: no TickLanguageStrip
+                // runs for a closed sheet to place it (a reopen's does, and sets its alpha again; EndSwitch puts it back to 1).
+                if (stripView == null && languageStrip.Root.gameObject.activeSelf) stripGroup.alpha = 0f;
+                var t = now - handAt;
+                if (!columnLent && detailRoot.gameObject.activeSelf)
+                {
+                    detailRoot.anchoredPosition = new Vector2(CardOutX(0f, t), 0f);
+                    columnDealAlpha = CardOutAlpha(1f, t);
+                }
+                if (!handOut && t >= (handReduced ? HandOutS : DealOutS) && FrameSeen(now) <= 0f)
+                {
+                    closing = false;
+                    settingsCard.Alpha.Snap(0f);
+                }
+            }
+            // Closing: the rows fade with the card, and so does a group switch's old hand, where the close found it. Once the
+            // card is gone the rows, the old hand and the spare views are cleared, and what the old hand borrowed is home (SPEC
+            // §8.3, T14).
+            if (settingsCard.Alpha.Current <= .001f && (rows.Count > 0 || handOut || spareRows.Count > 0))
+            {
+                EndSwitch();
                 foreach (var dead in rows) if (dead != null) Destroy(dead.Rect.gameObject);
                 rows.Clear();
+                foreach (var dead in spareRows) Destroy(dead.Rect.gameObject);
+                spareRows.Clear();
             }
             return;
         }
         var m = FrontRoomsSettingsMenu.Touch;
         var motionNow = FrontRoomsTouchMotion.Now;
         SampleFrameTime();
+        // A group switch's distances are a share of this frame's list (SPEC §8.5); while its cards are dealt, each row stands where
+        // its card is, and the bar stands apart at the focused row (the deal bar, placed after the rows).
+        dealWidth = L.SettingsListRect.width;
+        var dealing = Dealing(now);
+        var barAlpha = 0f;
+        var barRect = default(Rect);
+        var barSlot = 0;
         while (rows.Count < slots.Count) rows.Add(null);
         for (var i = 0; i < slots.Count; i++)
         {
@@ -3250,8 +3531,10 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             var r = rows[i];
             if (r == null || r.Header != s.Header)
             {
-                if (r != null) Destroy(r.Rect.gameObject);
-                r = MakeRow(s.Header);
+                // A view of the other kind goes to the spare pool and the slot takes a spare of its own kind, made only when none
+                // is left (SPEC §8.3; both were destroyed and made again here before).
+                if (r != null) Spare(r);
+                r = TakeRow(s.Header);
                 rows[i] = r;
             }
             if (r.Rect.parent != cardViewportRight) r.Rect.SetParent(cardViewportRight, false);
@@ -3271,13 +3554,24 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             {
                 r.Id = s.Id;
                 r.ShownValue = null;
-                // Rows rise in, 24 ms apart, when the card opens or the tab changes.
-                var delay = Mathf.Max(0f, (fresh && now - settingsOpenedAt < .5f ? settingsOpenedAt + .06f : now) + i * .024f - now);
-                r.Alpha.Restart(0f, 1f, Dur(.2f), Ease.OutCubic, Reduced ? 0f : delay);
-                if (!Reduced) r.Rise.Restart(8f, 0f, .2f, Ease.OutCubic, delay); else r.Rise.Snap(0f);
+                // A group switch deals its cards (below). Otherwise rows rise in, 24 ms apart, when the card opens, and so does a
+                // slot that changes with no press (the list growing or shrinking).
+                if (dealing) { r.Alpha.Snap(1f); r.Rise.Snap(0f); }
+                else
+                {
+                    var delay = Mathf.Max(0f, (fresh && now - settingsOpenedAt < .5f ? settingsOpenedAt + .06f : now) + i * .024f - now);
+                    r.Alpha.Restart(0f, 1f, Dur(.2f), Ease.OutCubic, Reduced ? 0f : delay);
+                    if (!Reduced) r.Rise.Restart(8f, 0f, .2f, Ease.OutCubic, delay); else r.Rise.Snap(0f);
+                }
             }
-            r.Rect.anchoredPosition = pos + Vector2.down * r.Rise.Current;
-            r.Group.alpha = r.Alpha.Current;
+            // A dealt card (SPEC §8.2, §7.2): its x where the rise went, its alpha as written, by its slot (a leading section
+            // header shares the first row's); under Reduce Motion in place, every card at once (§7.11).
+            var u = dealing ? SinceDealt(SlotOf(i), now) : 0f;
+            var cardAlpha = dealing ? DealtAlpha(u) : r.Alpha.Current;
+            r.Rect.anchoredPosition = pos + new Vector2(dealing ? DealtX(u) : 0f, -r.Rise.Current);
+            r.Group.alpha = cardAlpha;
+            r.Top = s.Rect.yMax + controls.SettingsScroll;
+            r.IsLanguage = s.Row != null && s.Row.Kind == FrontRoomsSettingsMenu.Kind.Language;
             var width = Mathf.Max(44f, s.Rect.width - r.GiveLeft.Current - r.GiveRight.Current);
             var h = s.Rect.height;
             r.Rect.sizeDelta = new Vector2(width, h);
@@ -3295,6 +3589,10 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             r.Pressed.rectTransform.sizeDelta = new Vector2(width + 16f, h);
             r.Divider.rectTransform.sizeDelta = new Vector2(width, 1f);
             r.Divider.rectTransform.anchoredPosition = new Vector2(0f, -h * .5f + .5f);
+            // A landing card's divider ticks (SPEC §7.6, §8.4): paper at 8 %, 30 % more 0.07 s after its card starts, falling
+            // as (1 - τ/0.16)^2, through the card's alpha as the clips lay it over the card (the desktop's AnimateSwitch); 8 %
+            // at rest.
+            r.Divider.color = WithAlpha(Paper, dealing ? TickedDivider(u, cardAlpha) : DividerAlpha);
             r.ValueA.text = string.Empty;
             r.ValueB.text = string.Empty;
             r.ChevronLeft.gameObject.SetActive(false);
@@ -3324,11 +3622,24 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             // Its own bar, as tall as the row: it leads the open and folds with it, and a row in a pad's or a keyboard's focus keeps
             // it at rest (yellow = focus and choice, no bar travels). Under it all, a paper underlay at 7 % while it is open.
             var focus = controls.ExternalInput && controls.FocusChip == FrontRoomsTouchControls.Button.None && controls.ActiveSettingsRow == s.Id;
-            r.RuleAlpha.To(focus ? 1f : 0f, Dur(.12f), Ease.OutCubic);
+            // While cards are dealt the bar cuts (SPEC §7.5): its strength snaps, so the row's own bar takes over from the deal bar
+            // at the same strength.
+            if (dealing) r.RuleAlpha.Snap(focus ? 1f : 0f); else r.RuleAlpha.To(focus ? 1f : 0f, Dur(.12f), Ease.OutCubic);
             // LANGUAGE's bar stays at its head while its grid is out (its cells are the choice, as a map's callouts are).
-            r.Bar.color = WithAlpha(Accent, Mathf.Max(r.RuleAlpha.Current, Mathf.Min(1f, Mathf.Max(s.Open, s.Fold) * 4f)));
-            r.Bar.rectTransform.sizeDelta = new Vector2(4f, s.Fold > 0f ? s.Rest : h);
-            r.Bar.rectTransform.anchoredPosition = new Vector2(-width * .5f - 14f, s.Fold > 0f ? firstY : 0f);
+            var barA = Mathf.Max(r.RuleAlpha.Current, Mathf.Min(1f, Mathf.Max(s.Open, s.Fold) * 4f));
+            var rowBarH = s.Fold > 0f ? s.Rest : h;
+            var barAt = new Vector2(-width * .5f - 14f, s.Fold > 0f ? firstY : 0f);
+            // While cards are dealt every row's own bar is at 0 and one deal bar stands at the focused (or open) row, apart from
+            // the cards, where the row's bar is at rest (SPEC §8.4).
+            r.Bar.color = WithAlpha(Accent, dealing ? 0f : barA);
+            r.Bar.rectTransform.sizeDelta = new Vector2(4f, rowBarH);
+            r.Bar.rectTransform.anchoredPosition = barAt;
+            if (dealing && barA > barAlpha)
+            {
+                barAlpha = barA;
+                barRect = new Rect(pos + barAt - new Vector2(2f, rowBarH * .5f), new Vector2(4f, rowBarH));
+                barSlot = SlotOf(i);
+            }
             r.Underlay.color = WithAlpha(Paper, .07f * Mathf.Min(1f, s.Open * 1.5f));
             r.Underlay.rectTransform.sizeDelta = new Vector2(width + 16f, h);
             r.Underlay.rectTransform.anchoredPosition = new Vector2(-8f, 0f);
@@ -3338,14 +3649,44 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         }
         for (var i = slots.Count; i < rows.Count; i++)
         {
-            if (rows[i] != null) Destroy(rows[i].Rect.gameObject);
+            if (rows[i] != null) Spare(rows[i]);
         }
         if (rows.Count > slots.Count) rows.RemoveRange(slots.Count, rows.Count - slots.Count);
-
+        // The deal bar: over the rows, at the strength the row's own bar would have (a pad's or the keys' focus at full from the
+        // press frame), never moving with a card.
+        // ESC 2: an opening's bar cuts on when its row lands (its card at rest), at once if the focus moves meanwhile (the player
+        // asked for it); a switch's cuts on the press frame as before (DealOut lets it go).
+        // TC opens the sheet with no focus (-1) and gives a pad or the keys the first row on its next pass (TC FocusFirstRow): that
+        // first focus is the sheet's own, not a key moving it, so it is taken as the opening's focus.
+        if (openBarHeld && openFocusRow < 0) openFocusRow = controls.ActiveSettingsRow;
+        if (openBarHeld && (!dealing || controls.ActiveSettingsRow != openFocusRow
+            || now >= switchAt + (switchReduced ? HandIn + HandInS : DealInAt + barSlot * switchStep + DealInX))) openBarHeld = false;
+        var barOn = barAlpha > 0f && !openBarHeld;
+        if (dealBar.gameObject.activeSelf != barOn)
+        {
+            dealBar.gameObject.SetActive(barOn);
+            if (barOn) dealBar.rectTransform.SetAsLastSibling();
+        }
+        if (barOn)
+        {
+            dealBar.rectTransform.sizeDelta = barRect.size;
+            dealBar.rectTransform.anchoredPosition = barRect.center;
+            dealBar.color = WithAlpha(Accent, barAlpha);
+        }
+        // A tablet's picture column is card 0 (SPEC §8.6): dealt with the first row, its x on the column, its alpha on detailGroup
+        // (TickPhonePreview).
+        var cu = dealing ? SinceDealt(0, now) : 0f;
+        var cx = dealing ? DealtX(cu) : 0f;
+        if (detailRoot.anchoredPosition.x != cx) detailRoot.anchoredPosition = new Vector2(cx, 0f);
+        columnDealAlpha = dealing ? DealtAlpha(cu) : 1f;
+        // The old hand first, so a card that ends gives back what it held before the three ticks look (SPEC §8.4).
+        TickOldHand(now);
         TickLanguageStrip(L, card, cardCenter);
         TickPadMap(L);
         TickEdgeWords();
         TickDetailColumn(L, Local);
+        // The switch is over once its last card has landed and ticked and its old hand is gone.
+        if (switchAt > -5f && !handOut && now >= dealEnd) switchAt = dealEnd = -10f;
 
         // The list's scroll: a thin bar while it moves. The rows run on under the bottom edge (Red, 2026-10-24: no fade
         // there, full bleed), so a row cut by the edge is what says the list goes on.
@@ -3369,6 +3710,406 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             scrollBarImage.color = WithAlpha(Muted, .6f * scrollBarAlpha);
         }
         else scrollBarImage.color = WithAlpha(Muted, 0f);
+    }
+
+    // ---------------------------------------------------------------- the group switch: 4 · RE-DEAL (SPEC §8)
+
+    bool Dealing(float now) => switchAt > -5f && now < dealEnd;
+
+    // A card's slot: the list's items top to bottom, a leading section header sharing the first row's (SPEC §7.2).
+    int SlotOf(int i)
+    {
+        var slots = controls.SettingsSlots;
+        return Mathf.Max(0, slots.Count > 1 && slots[0].Header ? i - 1 : i);
+    }
+
+    // A dealt card's time since it started: 0.04 s and its slot's beats after the press; at once under Reduce Motion.
+    float SinceDealt(int slot, float now) => now - switchAt - (switchReduced ? 0f : DealInAt + slot * switchStep);
+
+    // Where a dealt card stands (SPEC §7.2, §8.2): 2.34 % of the list out on the key's side (16 pt on 694), eased in over 0.14 s
+    // (ease-out quart); under Reduce Motion in place.
+    float DealtX(float u) => switchReduced ? 0f : switchSide * DealInShare * dealWidth * (1f - FrontRoomsTouchControls.OutQuart(u / DealInX));
+
+    // Its alpha: 1 - (1 - u/0.10)^3 as written, the alpha itself (SPEC §7.2, §7.12); under Reduce Motion seen
+    // OutCubic((u - 0.02)/0.10), every card at once (§7.11).
+    float DealtAlpha(float u) => switchReduced ? Pa(FrontRoomsTouchMotion.Evaluate(Ease.OutCubic, (u - HandIn) / HandInS))
+        : FrontRoomsTouchMotion.Evaluate(Ease.OutCubic, u / DealInA);
+
+    // A picture the new group wants takes the column's parts back once its card 0 starts to show (at once with no switch): until
+    // then the leaving column keeps them (SPEC §7.8, the desktop's ColumnDue).
+    bool ColumnDue(float now) => switchAt < -5f || DealtAlpha(SinceDealt(0, now)) > 0f;
+
+    // An old card's x and alpha, u after its beat (SPEC §7.3, §8.3): 1.75 % of the list against the key (12 pt on 694) over 0.05 s,
+    // linear, at a0 (1 - u/0.05)^2.5 as written; it holds where it was until its beat. Under Reduce Motion it stays where it was,
+    // seen a0 (1 - OutCubic(u/0.06)) from the press (§7.11).
+    float CardOutX(float x0, float u) => handReduced ? x0 : x0 + handDir * DealOutShare * dealWidth * Mathf.Clamp01(u / DealOutS);
+
+    float CardOutAlpha(float a0, float u) => handReduced
+        ? Pa(Mathf.Pow(Mathf.Clamp01(a0), 1f / 2.2f) * (1f - FrontRoomsTouchMotion.Evaluate(Ease.OutCubic, u / HandOutS)))
+        : a0 * Mathf.Pow(1f - Mathf.Clamp01(u / DealOutS), 2.5f);
+
+    // What the eye reads, as an alpha: Unity blends the sheet in linear light (SPEC §2.6, §7.12).
+    static float Pa(float seen) => Mathf.Pow(Mathf.Clamp01(seen), 2.2f);
+
+    // A dealt card's divider, its alpha under the card's alpha a (SPEC §7.6): the tick laid over the 8 % divider as the clips draw
+    // it, 1 - (1 - 0.08 a)(1 - tick), seen through the card; none under Reduce Motion.
+    float TickedDivider(float u, float a)
+    {
+        var tau = u - TickAt;
+        if (switchReduced || tau < 0f || tau >= TickS) return DividerAlpha;
+        var tick = TickA * (1f - tau / TickS) * (1f - tau / TickS);
+        return Mathf.Min(1f, (1f - (1f - DividerAlpha * a) * (1f - tick)) / Mathf.Max(a, .001f));
+    }
+
+    /// <summary>
+    /// The old hand at the press, under the new one (SPEC §8.3, §7.3, §7.4): every row view as the last frame drew it, at rest or
+    /// still arriving, each a card in the old hand's viewport where the list's mask was last drawn (cardViewportRight as this
+    /// frame found it), so none jumps on the press frame or is cut by the new group's edges, its clip widened by the in-distance
+    /// up to the card's edges so a card turned round leaves whole; with a map unfolded as last drawn the whole list and the map
+    /// are one card (one still folding is cut). A card not shown yet is dropped into the spare pool; the old hand has no bar
+    /// (the deal bar stands at the new focused row) and no tick (motion.py:678). LANGUAGE's strip goes with its row's card, the
+    /// picture column's parts to a column of their own, card 0. Then the clock, the step from the new list (TC has it from the
+    /// press on: its slots and its scroll) and each old card's beat against it. Re-parented, never cloned: nothing is made here.
+    /// </summary>
+    void DealOut(FrontRoomsTouchLayout L, bool close = false)
+    {
+        DropOldHand();
+        openBarHeld = false;
+        var lead = rows.Count > 1 && rows[0] != null && rows[0].Header;
+        if (close)
+        {
+            // ESC 2's close (12-05): no new hand; the old hand goes back right (one level out, the way Q's leaves) on its own clock
+            // from the close's press, a frame early, card k from k min(0.008, 0.04/(n - 1)), n the cards shown (a leading header
+            // shares the first row's slot); its distance a share of the list as last drawn.
+            switchAt = dealEnd = -10f;
+            stripDealPending = false;
+            handAt = closeAt;
+            handDir = 1;
+            handReduced = Reduced;
+            var shown = 0;
+            for (var i = 0; i < rows.Count; i++)
+                if (rows[i] != null && rows[i].Group.alpha > .003f) shown = Mathf.Max(shown, lead ? i - 1 : i);
+            closeStep = Mathf.Min(OutStep, OutSpread / Mathf.Max(1, shown));
+        }
+        else
+        {
+            switchAt = pendingAt;
+            switchSide = pendingSide;
+            switchReduced = Reduced;
+            dealWidth = L.SettingsListRect.width;
+            var last = SlotOf(controls.SettingsSlots.Count - 1);
+            switchStep = switchReduced ? 0f : Mathf.Min(DealStep, DealSpread / Mathf.Max(1, last));
+            dealEnd = switchAt + (switchReduced ? HandIn + HandInS : DealInAt + last * switchStep + Mathf.Max(DealInX, TickAt + TickS));
+            stripDealPending = !switchReduced;
+            handAt = switchAt;
+            handDir = -switchSide;
+            handReduced = switchReduced;
+        }
+        ghostEnd = handAt;
+        if (dealBar.gameObject.activeSelf) dealBar.gameObject.SetActive(false);
+        // Its clip: the list's mask as last drawn, widened by the in-distance on each side as the desktop's ghost container (SPEC
+        // §7.3, §7.13; motion.py:661), so a card turned round toward the side it came from leaves whole; but never past the card's
+        // own edges (8 pt more: its 24 pt margin less the mask's 16), where nothing of the sheet draws; a turned-round card is
+        // under 0.3 % alpha by the time it gets there. The content keeps the mask's own rect, so nothing in it moves (the rows and
+        // the map's clip by its centre, the strip by its top-left).
+        var mask = cardViewportRight.anchoredPosition;
+        var maskSize = cardViewportRight.sizeDelta;
+        var reach = Mathf.Clamp(L.SettingsCardSize.x * .5f - Mathf.Abs(mask.x) - maskSize.x * .5f, 0f, DealInShare * dealWidth);
+        ghostViewport.anchoredPosition = mask;
+        ghostViewport.sizeDelta = maskSize + new Vector2(2f * reach, 0f);
+        ghostContent.offsetMin = new Vector2(reach, 0f);
+        ghostContent.offsetMax = new Vector2(-reach, 0f);
+        ghostGroup.alpha = 1f;
+        // Only a map unfolded as last drawn leaves as one card (padMapShown: MapUnfolded as TickPadMap last drew it, still true on
+        // the press frame though CloseAllRows has shut the map); one still folding is cut, its rows dealt out one by one, as the
+        // desktop's closingPage (SPEC §7.9, §8.3).
+        oneCard = padMapShown && padMap != null && padMap.Root.gameObject.activeInHierarchy;
+        var strip = languageStrip.Root.gameObject.activeSelf;
+        var outS = handReduced ? HandOutS : DealOutS;
+        var index = -1;
+        foreach (var r in rows)
+        {
+            index++;
+            if (r == null) continue;
+            var a = r.Group.alpha;
+            if (!oneCard && a <= .003f) { Spare(r); continue; }
+            r.Rect.SetParent(ghostContent, false);
+            if (r.Bar != null) r.Bar.color = WithAlpha(Accent, 0f);
+            if (r.Divider != null) r.Divider.color = WithAlpha(Paper, DividerAlpha);
+            r.X0 = r.Rect.anchoredPosition.x;
+            r.A0 = a;
+            r.Delay = oneCard || handReduced ? 0f : close ? closeStep * Mathf.Max(0, lead ? index - 1 : index) : switchStep * BeatAt(r.Top);
+            ghostEnd = Mathf.Max(ghostEnd, handAt + r.Delay + outS);
+            oldHand.Add(r);
+            if (oneCard || !strip || !r.IsLanguage) continue;
+            stripView = r;
+            stripX0 = languageStrip.Root.anchoredPosition.x;
+            languageStrip.Root.SetParent(ghostContent, false);
+        }
+        rows.Clear();
+        if (oneCard)
+        {
+            padClip.SetParent(ghostContent, false);
+            mapHeld = true;
+        }
+        handOut = oldHand.Count > 0;
+        if (handOut) ghostViewport.gameObject.SetActive(true);
+        // A tablet's column with its picture (card 0, beat 0): its parts lent while it leaves, the picture the last frame drawn,
+        // its phone kept (SPEC §8.6, §7.8).
+        if (detailRoot.gameObject.activeSelf && preview.gameObject.activeSelf && detailGroup.alpha > .003f)
+        {
+            columnX0 = detailRoot.anchoredPosition.x;
+            columnA0 = detailGroup.alpha;
+            ghostColumn.anchoredPosition = new Vector2(columnX0, 0f);
+            ghostColumnGroup.alpha = columnA0;
+            foreach (var part in columnParts) part.SetParent(ghostColumn, false);
+            ghostColumn.gameObject.SetActive(true);
+            columnLent = handOut = true;
+            ghostEnd = Mathf.Max(ghostEnd, handAt + outS);
+        }
+    }
+
+    // An old card's beat: the slot of the new list's lowest card whose top is at or above the old card's top (within 0.5 pt),
+    // tops on screen; 0 above the first (SPEC §7.3).
+    int BeatAt(float top)
+    {
+        var slots = controls.SettingsSlots;
+        var best = 0;
+        for (var i = 0; i < slots.Count; i++)
+            if (slots[i].Rect.yMax + controls.SettingsScroll >= top - .5f) best = Mathf.Max(best, SlotOf(i));
+        return best;
+    }
+
+    // A view out of use (left by a slot, out of the old hand, a card not shown at a press): hidden and kept, taken again by kind;
+    // destroyed only with the sheet (SPEC §8.3).
+    void Spare(RowView r)
+    {
+        r.Rect.gameObject.SetActive(false);
+        r.Id = int.MinValue;
+        spareRows.Add(r);
+    }
+
+    RowView TakeRow(bool header)
+    {
+        for (var i = spareRows.Count - 1; i >= 0; i--)
+        {
+            var r = spareRows[i];
+            if (r.Header != header) continue;
+            spareRows.RemoveAt(i);
+            r.Rect.gameObject.SetActive(true);
+            return r;
+        }
+        return MakeRow(header);
+    }
+
+    /// <summary>
+    /// Each frame while the old hand leaves (SPEC §8.3): each card from where the press found it, against the new key, from its
+    /// beat on; a card that is out goes hidden into the spare pool, LANGUAGE's strip home with its row's card (it follows that
+    /// card's x and alpha, folded, a swing it had running on), the column's parts home with the column; with an unfolded map
+    /// the whole list moves as one card. Nothing in it is laid out again: it is frozen as drawn.
+    /// </summary>
+    void TickOldHand(float now)
+    {
+        if (!handOut) return;
+        var t = now - handAt;
+        var outS = handReduced ? HandOutS : DealOutS;
+        if (oneCard)
+        {
+            ghostContent.anchoredPosition = new Vector2(CardOutX(0f, t), 0f);
+            ghostGroup.alpha = CardOutAlpha(1f, t);
+        }
+        else
+        {
+            for (var i = oldHand.Count - 1; i >= 0; i--)
+            {
+                var r = oldHand[i];
+                var u = t - r.Delay;
+                if (u >= outS)
+                {
+                    if (r == stripView) ReturnStrip();
+                    Spare(r);
+                    oldHand.RemoveAt(i);
+                    continue;
+                }
+                var x = CardOutX(r.X0, u);
+                var a = CardOutAlpha(r.A0, u);
+                r.Rect.anchoredPosition = new Vector2(x, r.Rect.anchoredPosition.y);
+                r.Group.alpha = a;
+                if (r != stripView) continue;
+                languageStrip.Root.anchoredPosition = new Vector2(stripX0 + x - r.X0, languageStrip.Root.anchoredPosition.y);
+                stripGroup.alpha = a;
+            }
+            // Its grid shut at the press (CloseAllRows' snap): drawn folded from the press frame on.
+            if (stripView != null) languageStrip.Animate();
+        }
+        if (columnLent)
+        {
+            if (t >= outS) ReturnColumn();
+            else
+            {
+                ghostColumn.anchoredPosition = new Vector2(CardOutX(columnX0, t), 0f);
+                ghostColumnGroup.alpha = CardOutAlpha(columnA0, t);
+            }
+        }
+        if (now >= ghostEnd) DropOldHand();
+    }
+
+    // The old hand gone: its last card out, a new press (a ghost of a ghost is never drawn), the sheet opening or gone. Its views
+    // hidden into the spare pool; what it borrowed home: the strip, the map's clip (the map hidden unless unfolded again), the
+    // column's parts (as the desktop's DropGhosts).
+    void DropOldHand()
+    {
+        foreach (var r in oldHand) Spare(r);
+        oldHand.Clear();
+        ReturnStrip();
+        if (mapHeld)
+        {
+            mapHeld = false;
+            padClip.SetParent(cardViewportRight, false);
+            if (!controls.MapUnfolded) { padMap.SetActive(false); padMapShown = false; }
+        }
+        ReturnColumn();
+        oneCard = handOut = false;
+        ghostContent.anchoredPosition = Vector2.zero;
+        ghostGroup.alpha = 1f;
+        if (ghostViewport.gameObject.activeSelf) ghostViewport.gameObject.SetActive(false);
+        ghostEnd = -10f;
+    }
+
+    // The strip home in the list's viewport, hidden unless the list has LANGUAGE again (TickLanguageStrip places it then).
+    void ReturnStrip()
+    {
+        if (stripView == null) return;
+        stripView = null;
+        languageStrip.Root.SetParent(cardViewportRight, false);
+        stripGroup.alpha = 1f;
+        var slots = controls.SettingsSlots;
+        for (var i = 0; i < slots.Count; i++)
+            if (slots[i].Row != null && slots[i].Row.Kind == FrontRoomsSettingsMenu.Kind.Language) return;
+        languageStrip.SetActive(false);
+    }
+
+    // The picture's parts home in the column, in their order (TickDetailColumn shows them for the group shown).
+    void ReturnColumn()
+    {
+        if (!columnLent) return;
+        columnLent = false;
+        foreach (var part in columnParts) part.SetParent(detailRoot, false);
+        ghostColumn.gameObject.SetActive(false);
+    }
+
+    // A switch cut short (the sheet opening, or gone after a close): the old hand dropped, every card at rest, as the desktop's
+    // EndSwitch from SetOpen.
+    void EndSwitch()
+    {
+        DropOldHand();
+        dealPending = stripDealPending = false;
+        switchAt = dealEnd = -10f;
+        columnDealAlpha = 1f;
+        detailRoot.anchoredPosition = Vector2.zero;
+        stripGroup.alpha = 1f;
+        if (dealBar.gameObject.activeSelf) dealBar.gameObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// ESC 2 (交互设计, 12-05): the sheet's way in, any of them. The frame fades in place from where it stands, seen
+    /// OutCubic((t - 0.03)/0.09) (Reduce Motion: (t - 0.02)/0.10), on the switch clock (t = 1/60 s on the press frame, as TC's
+    /// SettingsGroupSwitched); the card is there at once, no dissolve, no scale; the rows' deal waits for TickSettings (DealIn).
+    /// A close's old hand still leaving is kept: it finishes while the new hand is dealt (DESIGN §4.1-§4.2, mid-motion).
+    /// </summary>
+    void OpenSheet(float now)
+    {
+        var c = now - Mathf.Min(FrontRoomsTouchMotion.Delta, 1f / 60f);
+        var reduced = Reduced;
+        // From where the frame stood at the clock's zero, as the desktop's OpenSheet (DV f7013a46, FrameAt(c)).
+        frameFrom = FrameSeen(c);
+        frameTo = 1f;
+        frameAt = c + (reduced ? HandIn : FrameInAt);
+        frameDur = reduced ? HandInS : FrameIn;
+        chipsByFrame = true;
+        closing = closePending = false;
+        dealPending = false;
+        openAt = c;
+        openPending = true;
+        settingsCard.Shown = true;
+        settingsCard.Alpha.Snap(1f);
+        settingsCard.Rise.Snap(0f);
+        settingsCard.Scale.Snap(1f);
+    }
+
+    /// <summary>
+    /// ESC 2: the sheet's way out, any of them: the frame seen 1 - OutCubic(t/0.05) from where it stands (Reduce Motion 0.06 s),
+    /// the rows' wave from TickSettings (DealOut's close), the card kept until both are gone; the yellow bar off on the press
+    /// frame (the old hand has none). <paramref name="chips"/>: whether the frame takes the two chips with it.
+    /// </summary>
+    void CloseSheet(float now, bool chips)
+    {
+        var c = now - Mathf.Min(FrontRoomsTouchMotion.Delta, 1f / 60f);
+        frameFrom = FrameSeen(c);
+        frameTo = 0f;
+        frameAt = c;
+        frameDur = Reduced ? HandOutS : FrameOut;
+        chipsByFrame = chips;
+        closeAt = c;
+        closing = closePending = true;
+        openPending = openBarHeld = false;
+        settingsCard.Shown = false;
+        if (dealBar.gameObject.activeSelf) dealBar.gameObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// ESC 2: an opening is a deal from the right (E's side) with no old hand, on the re-deal's numbers (SPEC §8.2, §7.2): first
+    /// card 0.04 s after the press, Δ = min(0.014, 0.06/(slots - 1)), each 2.34 % of the list out, the column card 0, the dividers
+    /// ticking, LANGUAGE's charms swinging as their row lands; its bar held until its row lands (TickSettings).
+    /// </summary>
+    void DealIn(FrontRoomsTouchLayout L)
+    {
+        switchAt = openAt;
+        switchSide = 1;
+        switchReduced = Reduced;
+        dealWidth = L.SettingsListRect.width;
+        var last = SlotOf(controls.SettingsSlots.Count - 1);
+        switchStep = switchReduced ? 0f : Mathf.Min(DealStep, DealSpread / Mathf.Max(1, last));
+        dealEnd = switchAt + (switchReduced ? HandIn + HandInS : DealInAt + last * switchStep + Mathf.Max(DealInX, TickAt + TickS));
+        stripDealPending = !switchReduced;
+        openBarHeld = true;
+        openFocusRow = controls.ActiveSettingsRow;
+        columnDealAlpha = 0f;
+        if (dealBar.gameObject.activeSelf) dealBar.gameObject.SetActive(false);
+    }
+
+    /// <summary>ESC 2: the frame's seen value now; exactly its target once its time is up.</summary>
+    float FrameSeen(float now)
+    {
+        var u = (now - frameAt) / frameDur;
+        return u >= 1f ? frameTo : frameFrom + (frameTo - frameFrom) * FrontRoomsTouchMotion.Evaluate(Ease.OutCubic, u);
+    }
+
+    /// <summary>ESC 2: the glass's alpha while the sheet drives it: in OutCubic(t/0.32) from where it stood, exactly 1 once whole
+    /// (CoversScreen asks for exactly 1); lifting a0 (1 - u/0.32)^2.5 from the press frame (u = 0 there: it holds), then 0.</summary>
+    float GlassAlpha(float now)
+    {
+        if (glassMode == 1)
+        {
+            var u = (now - glassAt) / GlassIn;
+            return u >= 1f ? 1f : glassFrom + (1f - glassFrom) * FrontRoomsTouchMotion.Evaluate(Ease.OutCubic, u);
+        }
+        var v = (now - glassAt) / GlassOut;
+        return v >= 1f ? 0f : glassFrom * Mathf.Pow(1f - Mathf.Clamp01(v), 2.5f);
+    }
+
+    /// <summary>ESC 2: one of the sheet's chips on its way in or out: shown or not, no rise, no pop (its alpha is the frame's).</summary>
+    void SheetChip(FrontRoomsTouchControls.Button button, bool on)
+    {
+        if (!chips.TryGetValue(button, out var item)) return;
+        item.Shown = on;
+        item.Rise.Snap(0f);
+        item.Scale.Snap(1f);
+    }
+
+    void SheetChipAlpha(FrontRoomsTouchControls.Button button, float alpha)
+    {
+        if (chips.TryGetValue(button, out var item)) item.Alpha.Snap(alpha);
     }
 
     /// <summary>A section's words sit this far under its middle.</summary>
@@ -3450,7 +4191,8 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     {
         var edges = cardViewportRight.rect;
         var toList = cardViewportRight.worldToLocalMatrix;
-        EdgeWords(mapWords, ref mapWordsHeld, padMap != null && padMap.Root.gameObject.activeInHierarchy, edges, toList);
+        // A map the old hand of a group switch holds keeps its words as they were, under its own page's edges (SPEC §8.3).
+        if (!mapHeld) EdgeWords(mapWords, ref mapWordsHeld, padMap != null && padMap.Root.gameObject.activeInHierarchy, edges, toList);
         GridLines(languageStrip.Root.gameObject.activeInHierarchy, edges, toList);
     }
 
@@ -3628,9 +4370,20 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         controls.LanguageRowRect = default;
         var showing = false;
         var row = default(FrontRoomsTouchControls.SettingsSlot);
-        foreach (var s in controls.SettingsSlots)
-            if (s.Row != null && s.Row.Kind == FrontRoomsSettingsMenu.Kind.Language) { row = s; showing = true; }
-        if (!showing || controls.SettingsPeek) { languageStrip.SetActive(false); return; }
+        var at = -1;
+        var slots = controls.SettingsSlots;
+        for (var i = 0; i < slots.Count; i++)
+            if (slots[i].Row != null && slots[i].Row.Kind == FrontRoomsSettingsMenu.Kind.Language) { row = slots[i]; at = i; showing = true; }
+        if (!showing || controls.SettingsPeek)
+        {
+            // Out of ASSIST by a group switch the strip follows its old row's card out, and hides as that card ends (TickOldHand,
+            // SPEC §8.4); a swing waiting for a LANGUAGE row is dropped.
+            if (stripView == null) languageStrip.SetActive(false);
+            stripDealPending = false;
+            return;
+        }
+        // A new ASSIST takes the strip back from the old hand at once (the desktop's PlaceLanguageStrip).
+        if (stripView != null) ReturnStrip();
         var m = LanguageMetrics;
         var list = L.SettingsListRect;
         var left = row.Rect.x + FrontRoomsLanguageStrip.StartAfter(m, LanguageLabelEnd(row.Label));
@@ -3640,7 +4393,12 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         controls.LanguageStripRect = rect;
         controls.LanguageRowRect = new Rect(row.Rect.x, top - row.Rect.height, row.Rect.width, row.Rect.height);
         languageStrip.Layout(m, rect.width);
-        languageStrip.PlaceAt(rect.x - listMaskRect.xMin, listMaskRect.yMax - rect.yMax);
+        // While a group switch deals it in, the strip moves as its row's card: that card's x here, its alpha on the strip's group
+        // (SPEC §8.4); its taps stay where the row is at rest, as every row's.
+        var now = FrontRoomsTouchMotion.Now;
+        var dealing = Dealing(now);
+        var u = dealing ? SinceDealt(SlotOf(at), now) : 0f;
+        languageStrip.PlaceAt(rect.x - listMaskRect.xMin + (dealing ? DealtX(u) : 0f), listMaskRect.yMax - rect.yMax);
         // The grid's cells: 60 px at the charms' .6 scale on the desktop, so 50 pt on a phone and 55 on a tablet; two lines and the
         // gap under them make the row's unfolded height.
         var cellH = Mathf.Round(60f * m.Scale / .6f);
@@ -3648,6 +4406,15 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         languageStrip.PlaceGrid(row.Rect.x - rect.x, m.Row, row.Rect.width / FrontRoomsLanguageStrip.GridColumns, cellH);
         languageStrip.Root.SetAsLastSibling();
         languageStrip.SetActive(true);
+        stripGroup.alpha = dealing ? DealtAlpha(u) : 1f;
+        // LANGUAGE dealt in: its charms swing once as its card lands, at the card's start + 0.10 s, against the side it came from
+        // (SPEC §7.7, §8.4; FrontRoomsLanguageStrip.Deal draws it, never under Reduce Motion). After SetActive, whose Snap
+        // clears it.
+        if (stripDealPending)
+        {
+            stripDealPending = false;
+            languageStrip.Deal(switchSide, switchAt + DealInAt + SlotOf(at) * switchStep + SwingAt - now);
+        }
         languageStrip.DrawRule(list.xMax - rect.x, rect.xMax - list.xMax);
         var pressed = controls.PressedButton == FrontRoomsTouchControls.Button.LanguageRow ? controls.PressedSettingsRow : -1;
         languageStrip.Pressed = pressed >= 0 ? pressed : -1;
@@ -3670,16 +4437,23 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         var phone = row != null && row.Visual ? row.PhonePage : null;
         var picture = graphics || phone.HasValue;
         columnPage = null;
+        // A group switch's leaving column has the picture's parts for 0.05 s and nothing here touches them (SPEC §8.4, §8.6). A
+        // phone row's picture wanted meanwhile takes them back at once; GRAPHICS' waits for its card 0 to show, so the leaving
+        // card keeps its frames (the desktop's DrawDetail and ColumnDue since 设置菜单's 14:11 landing, SPEC §7.8).
+        if (columnLent && picture && rect.width > 1f && (phone.HasValue || ColumnDue(FrontRoomsTouchMotion.Now))) ReturnColumn();
         detailRoot.gameObject.SetActive(rect.width > 1f && (picture || language));
         controls.SettingsPreviewRect = default;
-        preview.gameObject.SetActive(picture);
-        previewKeyline.gameObject.SetActive(picture);
-        previewCaption.gameObject.SetActive(picture);
-        // FRAME RATE NOW is GRAPHICS' alone (the desktop's, DV:1695).
-        previewFrameWord.gameObject.SetActive(graphics);
-        previewFrameLine.gameObject.SetActive(graphics);
-        foreach (var d in previewDashes) d.gameObject.SetActive(graphics);
-        columnPhone.gameObject.SetActive(phone.HasValue);
+        if (!columnLent)
+        {
+            preview.gameObject.SetActive(picture);
+            previewKeyline.gameObject.SetActive(picture);
+            previewCaption.gameObject.SetActive(picture);
+            // FRAME RATE NOW is GRAPHICS' alone (the desktop's, DV:1695).
+            previewFrameWord.gameObject.SetActive(graphics);
+            previewFrameLine.gameObject.SetActive(graphics);
+            foreach (var d in previewDashes) d.gameObject.SetActive(graphics);
+            columnPhone.gameObject.SetActive(phone.HasValue);
+        }
         languagePreview.SetActive(language && rect.width > 1f && !controls.SettingsPeek);
         if (rect.width <= 1f) return;
         // The peek has the phone: the column keeps its page, to take it back once the peek is gone.
@@ -3706,6 +4480,9 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         var block = new Rect(rect.x, top - ph - 36f, w, ph + 36f);
         var left = rect.x + FrontRoomsHandheld.ClearRect(block, false, 12f, FrontRoomsHandheld.HudCornerGap).x - block.x;
         var pr = new Rect(left, top - ph, w, ph);
+        // GRAPHICS wanted while the leaving column still has the parts (a phone row's picture leaving straight into GRAPHICS):
+        // they stay as they are until its card 0 shows, the picture rendering on into them, at most two frames (SPEC §7.8).
+        if (columnLent) { controls.SettingsPreviewRect = pr; previewWanted = settingsCard.Alpha.Current > .5f; return; }
         if (graphics) TickPreviewFrame(pr, local);
         preview.rectTransform.sizeDelta = pr.size;
         preview.rectTransform.anchoredPosition = local(pr.center);
@@ -3715,9 +4492,11 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         previewWanted = settingsCard.Alpha.Current > .5f;
         previewCaption.rectTransform.sizeDelta = new Vector2(w, 14f);
         previewCaption.rectTransform.anchoredPosition = local(new Vector2(left + w * .5f, top - ph - 6f - 7f));
-        // The keyline is a filled card behind the picture: shown once a frame covers its middle, so a clear picture (no frame yet)
-        // never shows a grey card.
-        previewKeyline.enabled = preview.color.a > 0f;
+        // A live picture is framed by its ring alone (nothing under it to show through while it deals); the 35 % card only while
+        // there is no picture (设置菜单's FramePicture, 12-05).
+        var live = preview.color.a > 0f;
+        previewKeyline.enabled = !live;
+        foreach (var edge in previewEdges) edge.enabled = live;
         if (!phone.HasValue) return;
         // The phone's rect is the picture's, which keeps the screen's shape: the whole screen scaled into it, the phone keeps its
         // in-game share and place (PV DrawPreview).
@@ -3741,7 +4520,9 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             if (!s.Header && s.Row != null && s.Row.Key == FrontRoomsSettingsMenu.Key.PadMap) { slot = s; found = true; }
         if (!found || controls.SettingsPeek)
         {
-            if (padMap != null && padMap.Root.gameObject.activeSelf) padMap.SetActive(false);
+            // An unfolded map leaving CONTROLS by a group switch stays with the old hand, one card with its list, until that card
+            // ends (SPEC §8.3, §8.4); one still folding is cut here, on the press frame, as the desktop's (§7.9).
+            if (!mapHeld && padMap != null && padMap.Root.gameObject.activeSelf) padMap.SetActive(false);
             padMapShown = false;
             return;
         }

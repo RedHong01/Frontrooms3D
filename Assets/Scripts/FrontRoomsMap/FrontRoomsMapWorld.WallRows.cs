@@ -45,6 +45,12 @@ using UnityEngine.Rendering;
 /// a map not begun, disabled or destroyed, and on quit, both globals are 0, the cell table is cleared and the map lets go of
 /// the fill, so the title renders as before (its own room tone holds the fill there). While the map runs, the fill is off
 /// everywhere, also where room tone does not reach (the stream rooms, the stairwell, the station: their cells are not built).
+/// A prebuilt slot (Prebuilding) counts as not begun, except while the warm pass lights it (WarmLamps): with WallRowsCamera set
+/// (the pass's hidden twin) its rows and room tone reach that camera's renders only (the twin's bracket, below), and the title
+/// keeps its bindings (the textures and params bound as they were), its switches at 0 and its fill. The textures are one pair
+/// for every map, so their contents are the slot's while the twin runs: a reader that ignores the switches would see them (the
+/// air's room tone outside the stream box; Lighting guards it in the air). Without WallRowsCamera they run globally: the tools'
+/// camera tour under the curtain and the game's cover re-warm (FrontRoomsWarmPass.BeginTour).
 ///
 /// Events, not polling: TouchPassageRevision (chunk built, dropped or rebuilt, a reseed, every door crossing
 /// DoorPassableDegrees or breaking) marks the chunks and doors for the next step; the lamp tick reports every lamp whose Light
@@ -164,6 +170,113 @@ public sealed partial class FrontRoomsMapWorld
 
     WallRowsCore wallRows;
 
+    // ================================================================================================ the warm pass's camera
+
+    /// <summary>
+    /// The hidden twin of 游戏视觉's warm pass (FrontRoomsWarmPass.Twin; title_warm_twin, 2026-12-05 13:29), or null. While a
+    /// prebuilt slot lights its lamps for the pass (<see cref="Prebuilding"/> and <see cref="WarmLamps"/>) with this set, the
+    /// slot's wall rows and room tone are made as in a begun map but reach this camera's renders only: the slot's tables, their
+    /// params and both switches are bound when a render's cameras hold this camera (RenderPipelineManager.beginContextRendering
+    /// of the twin's Camera.Render, which URP raises before every camera's beginCameraRendering, FrontRoomsAir's among them, so
+    /// the air sees the rows on), and what was bound before goes back at that render's endContextRendering (and at the next
+    /// WallRowsStep, if an end never came). Every other render, the title camera's above all, finds both switches 0 and the same
+    /// bindings as before, and the map takes no hold on the scene's fill, though the slot stands one toroidal period (384 m) from
+    /// the title, so its cells alias onto the title's. The bracket keeps bindings, not contents: the shared tables hold the slot's
+    /// rows and cells meanwhile, which only a reader that ignores the switches could see (the air's room tone; Lighting's guard).
+    /// Without it, WarmLamps keeps its global meaning: the tools' camera tour under the curtain and the game's cover re-warm
+    /// (FrontRoomsWarmPass.BeginTour). Set it before WarmLamps and clear it after WarmLamps goes off (the twin's finally does
+    /// both); a camera destroyed while set lights nothing. The twin's steps run on visible title frames: its chunks are read
+    /// WallRowsTwinScanMs a step and its rows come a job a frame (no full step there). [Preserve]: the twin found it by name before it was in main.
+    /// </summary>
+    [UnityEngine.Scripting.Preserve]
+    public static Camera WallRowsCamera { get; set; }
+
+    // The bracket's state (static, as the switches are: one map writes them at a time): the camera it serves and the switch
+    // values its renders get, whether the context hooks are on, and what a render's begin put aside for its end.
+    static Camera wrCamera;
+    static bool wrCameraRows, wrCameraTone, wrCameraHooked, wrCameraInside;
+    // The twin's steps until its first scan is read, and the longest of them (one log line a twin run).
+    static int wrTwinSteps;
+    static double wrTwinMaxMs;
+    static bool wrTwinScanLogged;
+    static Texture wrSavedRows, wrSavedCells;
+    static Vector4 wrSavedParams, wrSavedTint0, wrSavedTint1;
+    static float wrSavedFloor, wrSavedRowsOn, wrSavedToneOn;
+
+    // The camera's renders get these switch values from the next one on (the step that called this made both textures).
+    static void WrCameraServe(Camera camera, bool rows, bool tone)
+    {
+        wrCamera = camera;
+        wrCameraRows = rows;
+        wrCameraTone = tone;
+        if (wrCameraHooked) return;
+        RenderPipelineManager.beginContextRendering += WrBeginContext;
+        RenderPipelineManager.endContextRendering += WrEndContext;
+        wrCameraHooked = true;
+    }
+
+    // No camera served any more: the hooks off (a render still inside gets its values back first).
+    static void WrCameraEnd()
+    {
+        WrCameraRestore();
+        wrCamera = null;
+        wrCameraRows = wrCameraTone = false;
+        if (!wrCameraHooked) return;
+        RenderPipelineManager.beginContextRendering -= WrBeginContext;
+        RenderPipelineManager.endContextRendering -= WrEndContext;
+        wrCameraHooked = false;
+    }
+
+    // A render whose cameras hold the served camera (the twin is disabled and never in the camera loop: only its own
+    // Camera.Render holds it): the slot's tables and switches for this render, what was bound before put aside.
+    static void WrBeginContext(ScriptableRenderContext context, List<Camera> cameras)
+    {
+        if (wrCameraInside || wrCamera == null || cameras == null || !cameras.Contains(wrCamera)) return;
+        if ((!wrCameraRows && !wrCameraTone) || wrRowsTex == null || wrCellsTex == null) return;
+        wrSavedRows = Shader.GetGlobalTexture(WrRowsId);
+        wrSavedCells = Shader.GetGlobalTexture(WrCellsId);
+        wrSavedParams = Shader.GetGlobalVector(WrParamsId);
+        wrSavedFloor = Shader.GetGlobalFloat(WrToneFloorId);
+        wrSavedTint0 = Shader.GetGlobalVector(WrTint0Id);
+        wrSavedTint1 = Shader.GetGlobalVector(WrTint1Id);
+        wrSavedRowsOn = Shader.GetGlobalFloat(WrRowsOnId);
+        wrSavedToneOn = Shader.GetGlobalFloat(WrToneOnId);
+        wrCameraInside = true;
+        WrBindTables();
+        Shader.SetGlobalFloat(WrRowsOnId, wrCameraRows ? 1f : 0f);
+        Shader.SetGlobalFloat(WrToneOnId, wrCameraTone ? 1f : 0f);
+    }
+
+    static void WrEndContext(ScriptableRenderContext context, List<Camera> cameras) => WrCameraRestore();
+
+    // What the render's begin put aside, back as it was (unset included): the title's switches 0 and its tables. The switch cache
+    // (wrRowsOnSet, wrToneOnSet) stays right: the values put back are the ones it holds.
+    static void WrCameraRestore()
+    {
+        if (!wrCameraInside) return;
+        wrCameraInside = false;
+        Shader.SetGlobalTexture(WrRowsId, wrSavedRows);
+        Shader.SetGlobalTexture(WrCellsId, wrSavedCells);
+        Shader.SetGlobalVector(WrParamsId, wrSavedParams);
+        Shader.SetGlobalFloat(WrToneFloorId, wrSavedFloor);
+        Shader.SetGlobalVector(WrTint0Id, wrSavedTint0);
+        Shader.SetGlobalVector(WrTint1Id, wrSavedTint1);
+        Shader.SetGlobalFloat(WrRowsOnId, wrSavedRowsOn);
+        Shader.SetGlobalFloat(WrToneOnId, wrSavedToneOn);
+        wrSavedRows = wrSavedCells = null;
+    }
+
+    // The tables and their params as globals: every step of a map that runs globally (SetGlobals), and inside the twin's renders.
+    static void WrBindTables()
+    {
+        Shader.SetGlobalTexture(WrRowsId, wrRowsTex);
+        Shader.SetGlobalTexture(WrCellsId, wrCellsTex);
+        Shader.SetGlobalVector(WrParamsId, new Vector4(WrCellSize, WrT, WrK, WrMaxRows));
+        Shader.SetGlobalFloat(WrToneFloorId, RoomToneFloor);
+        Shader.SetGlobalVector(WrTint0Id, RoomToneTint0);
+        Shader.SetGlobalVector(WrTint1Id, RoomToneTint1);
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void WallRowsResetStatics()
     {
@@ -171,6 +284,16 @@ public sealed partial class FrontRoomsMapWorld
         wrOwner = null;
         wrRowsOnSet = wrToneOnSet = -1f;
         wrRowsTex = wrCellsTex = wrStagingTex = null;
+        // The twin's bracket: no camera and no hooks (static events outlive a Play session without a domain reload).
+        RenderPipelineManager.beginContextRendering -= WrBeginContext;
+        RenderPipelineManager.endContextRendering -= WrEndContext;
+        wrCameraHooked = wrCameraInside = wrCameraRows = wrCameraTone = false;
+        wrCamera = null;
+        wrTwinSteps = 0;
+        wrTwinMaxMs = 0d;
+        wrTwinScanLogged = false;
+        wrSavedRows = wrSavedCells = null;
+        WallRowsCamera = null;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -184,6 +307,7 @@ public sealed partial class FrontRoomsMapWorld
 
     static void WallRowsQuitting()
     {
+        WrCameraEnd();
         wrRowsOnSet = wrToneOnSet = -1f;
         WallRowsWriteSwitches(false, false);
         WrDestroy(ref wrRowsTex);
@@ -252,6 +376,36 @@ public sealed partial class FrontRoomsMapWorld
         return t;
     }
 
+    /// <summary>
+    /// The wall rows' one-off costs, paid early: FrontRooms3DGame calls it under the startup curtain (技术美术's final probe, 12-05
+    /// 16:1x: the warm twin's first wall-rows step took 11-13 ms on a visible title frame). The shared row and cell textures are made
+    /// and uploaded, and on the Mono player the wall rows' methods are compiled (RuntimeHelpers.PrepareMethod; nothing under
+    /// IL2CPP). Nothing is bound and no switch is written. Not on WebGL players (no rows there).
+    /// </summary>
+    public static void WallRowsPrewarm()
+    {
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
+        try { WrEnsureTextures(); }
+        catch (Exception e) { Debug.LogException(e); }
+        try
+        {
+            const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static
+                | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
+            foreach (var m in typeof(WallRowsCore).GetMethods(all)) WrPrepare(m);
+            foreach (var m in typeof(FrontRoomsMapWorld).GetMethods(all))
+                if (m.Name.StartsWith("WallRows", StringComparison.Ordinal) || m.Name.StartsWith("Wr", StringComparison.Ordinal)) WrPrepare(m);
+        }
+        catch (Exception e) { Debug.LogException(e); }
+#endif
+    }
+
+    static void WrPrepare(System.Reflection.MethodInfo m)
+    {
+        if (m == null || m.IsAbstract || m.ContainsGenericParameters) return;
+        try { System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(m.MethodHandle); }
+        catch (Exception) { }
+    }
+
     // No dead map's cells stay bound: the table goes back to all zero (no lamp, not built).
     static void WallRowsClearCells()
     {
@@ -272,15 +426,26 @@ public sealed partial class FrontRoomsMapWorld
         // One map at a time holds the textures (the game's; a second live map waits until the first is gone).
         if (wrOwner != null && wrOwner != this && wrOwner.isActiveAndEnabled) return;
         wrOwner = this;
+        // A twin render whose endContextRendering never came (a later subscriber that threw: Unity invokes the handlers with no
+        // try/catch) would leave the slot's tables and switches bound for the title: put back here, after the frame's renders and
+        // before the next (Lighting's review 12-05, A1). A no-op whenever the bracket closed.
+        WrCameraRestore();
         var rows = WallRowsWanted;
         var tone = RoomToneWanted;
-        if (!begun || Cache == null || (Prebuilding && !WarmLamps))
+        // The warm pass's twin (WallRowsCamera), only for a slot it lights: the slot's rows and room tone reach its renders only.
+        var twin = Prebuilding && WarmLamps ? WallRowsCamera : null;
+        var perCamera = !ReferenceEquals(twin, null);
+        if (!begun || Cache == null || (Prebuilding && !WarmLamps) || (perCamera && twin == null))
         {
             // Not begun (the title, a floor between NextFloor and Begin): nothing of this map is lit yet. A prebuilt slot
             // (Prebuilding: begun round a stand-in during the title) is treated the same, so the title keeps its look and the map
-            // takes no fill hold. Only while the warm pass lights the slot (WarmLamps: the game camera inside it, under the curtain,
-            // 384 m from the title) does it run as a begun map, so the pass draws the rows, room tone and the air (FrontRoomsAir
-            // draws only while _FR_WallRowsOn is 1); the step after WarmLamps goes off writes 0 again.
+            // takes no fill hold. Only while the warm pass lights the slot (WarmLamps, 384 m from the title) does it run as a begun
+            // map, so the pass draws the rows, room tone and the air (FrontRoomsAir draws only while _FR_WallRowsOn or
+            // _FR_StreamGateOn is 1): for the hidden twin's renders only while WallRowsCamera is set (the twin's bracket), else
+            // globally (the tools' camera tour and the game's cover re-warm, FrontRoomsWarmPass.BeginTour: the game camera inside
+            // the slot under a cover). A twin destroyed while set (its scene unloaded) lights nothing. The step after WarmLamps goes
+            // off writes 0 again.
+            WrCameraEnd();
             WallRowsWriteSwitches(false, false);
             if (wallRows != null) wallRows.Suspend(false);
             return;
@@ -288,6 +453,7 @@ public sealed partial class FrontRoomsMapWorld
         if (!rows && !tone)
         {
             // Both off (tools, a quality preset, a WebGL player): no work; the next step that wants either rebuilds everything at once.
+            WrCameraEnd();
             WallRowsWriteSwitches(false, false);
             if (wallRows != null) wallRows.Suspend(true);
             return;
@@ -295,8 +461,55 @@ public sealed partial class FrontRoomsMapWorld
         if (wallRows == null) wallRows = new WallRowsCore(this);
         // A switch reads 1 only after a step that made and bound both textures: a step that failed before that (the first one
         // above all) writes 0 and lets go of the fill, so the maze renders today's look, never dark over unbound textures.
-        var bound = wallRows.Step(false);
+        var firstTwinStep = perCamera && !wrCameraHooked;
+        var stepFrom = perCamera ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
+        var bound = wallRows.Step(false, !perCamera);
+        if (perCamera)
+        {
+            // The twin: the step made both textures and bound nothing. The title keeps its bindings, its switches at 0 and its fill
+            // (the map lets go of it); the twin's next renders get the slot's tables and these switch values (WrBeginContext).
+            // Its steps are on visible title frames: the chunks are read a budget a step (WallRowsTwinScanMs), the rows follow a job a
+            // frame; one line once the slot's chunks are all read.
+            var ms = (System.Diagnostics.Stopwatch.GetTimestamp() - stepFrom) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            if (firstTwinStep)
+            {
+                wrTwinSteps = 0;
+                wrTwinMaxMs = 0d;
+                wrTwinScanLogged = false;
+            }
+            if (!wrTwinScanLogged)
+            {
+                wrTwinSteps++;
+                if (ms > wrTwinMaxMs) wrTwinMaxMs = ms;
+                if (wallRows.ScanDone)
+                {
+                    wrTwinScanLogged = true;
+                    Debug.Log("[FrontRoomsMap] wall rows: the warm twin read the slot's chunks in " + wrTwinSteps + " steps on visible title frames, the longest "
+                        + wrTwinMaxMs.ToString("0.0", CultureInfo.InvariantCulture) + " ms (" + WallRowsTwinScanMs.ToString("0.#", CultureInfo.InvariantCulture)
+                        + " ms of chunks a step; the rows follow a job a frame)");
+                }
+            }
+            WallRowsWriteSwitches(false, false);
+            WrCameraServe(twin, rows && bound, tone && bound);
+            return;
+        }
+        WrCameraEnd();
         WallRowsWriteSwitches(rows && bound, tone && bound);
+    }
+
+    /// <summary>
+    /// The warm pass's camera tour under a cover (FrontRoomsWarmPass.EndTour, 游戏视觉 12-05 15:3x): it ends inside the game camera's
+    /// beginCameraRendering when 设置菜单's cover lifts, while WallRowsStep runs only in LateUpdate, so the uncovered frame would draw
+    /// the title with the slot's switches at 1. Call it right after WarmLamps goes off: both switches 0 and the map's hold on the
+    /// fill let go at once, so that frame draws the title as before. Only a prebuilt slot (Prebuilding) that holds the textures is
+    /// touched; a begun map's rows stay as they are. The next WallRowsStep finds it already off.
+    /// </summary>
+    [UnityEngine.Scripting.Preserve]
+    public void WallRowsOffNow()
+    {
+        if (!Prebuilding || (wrOwner != null && wrOwner != this)) return;
+        WrCameraEnd();
+        WallRowsWriteSwitches(false, false);
     }
 
     // Hook (TouchPassageRevision): a chunk was built, dropped or rebuilt, the map was reseeded, or a door crossed
@@ -325,6 +538,7 @@ public sealed partial class FrontRoomsMapWorld
         if (wrOwner == this || wrOwner == null)
         {
             wrOwner = null;
+            WrCameraEnd();
             WallRowsWriteSwitches(false, false);
             WallRowsClearCells();
         }
@@ -341,7 +555,8 @@ public sealed partial class FrontRoomsMapWorld
     /// </summary>
     public float WallRowsRebuildForTools()
     {
-        if (!begun || Cache == null) return -1f;
+        // A prebuilt slot is refused: this binds globally, and the slot's cells alias onto the title's (Lighting's review 12-05, F4).
+        if (!begun || Cache == null || Prebuilding) return -1f;
         if (wrOwner != null && wrOwner != this && wrOwner.isActiveAndEnabled) return -1f;
         wrOwner = this;
         if (wallRows == null) wallRows = new WallRowsCore(this);
@@ -402,6 +617,19 @@ public sealed partial class FrontRoomsMapWorld
     }
 
     static readonly WrByDistance wrDistanceOrder = new WrByDistance();
+
+    // Chunks nearest a centre chunk first (Chebyshev), for the twin's budgeted scan.
+    sealed class WrByChunkDistance : IComparer<GridCoord>
+    {
+        public GridCoord center;
+        public int Compare(GridCoord a, GridCoord b) => D(a).CompareTo(D(b));
+        int D(GridCoord c) => Mathf.Max(Mathf.Abs(c.x - center.x), Mathf.Abs(c.y - center.y));
+    }
+
+    /// <summary>The warm twin's steps run on visible title frames: they read new chunks for this long a step at most (at least one
+    /// chunk), nearest the streaming centre first; the rest at the next step (技术美术's combined probe, 12-05: the twin's first step
+    /// read the whole slot in 13.6-15.3 ms). A map that binds globally reads every new chunk in its step, as before.</summary>
+    public static float WallRowsTwinScanMs = 1f;
 
     static readonly float[] WrFall = WrBuildFall();
 
@@ -911,6 +1139,8 @@ public sealed partial class FrontRoomsMapWorld
         readonly Dictionary<Fixture, WrLamp> lamps = new Dictionary<Fixture, WrLamp>();
         readonly Dictionary<Door, WrDoor> doors = new Dictionary<Door, WrDoor>();
         readonly List<GridCoord> tmpCoords = new List<GridCoord>();
+        readonly List<GridCoord> tmpNew = new List<GridCoord>();
+        readonly WrByChunkDistance tmpNearFirst = new WrByChunkDistance();
         readonly List<Door> tmpDoors = new List<Door>();
         readonly List<WrLamp> queue = new List<WrLamp>();
         readonly List<WrLamp> pending = new List<WrLamp>();     // lamps the tick switched since the last step
@@ -1048,8 +1278,12 @@ public sealed partial class FrontRoomsMapWorld
 
         // ------------------------------------------------------------------------------------------------ the step
 
-        // One step. True once SetGlobals has bound both textures in it: only then may the caller write a switch as 1.
-        public bool Step(bool full)
+        // One step. True once SetGlobals has bound both textures in it: only then may the caller write a switch as 1. With bind
+        // false (the warm pass's twin) nothing is bound: true once both textures exist after the step, for the twin's bracket; and
+        // a reset's full step (every due row at once on the main thread) is not taken, since the twin's steps run on visible title
+        // frames (Lighting's review 12-05, C): its rows come a job a frame, as a lamp's that lights later, and only the twin's
+        // offscreen renders could see them missing. needFull waits for the first step that binds.
+        public bool Step(bool full, bool bind = true)
         {
             var bound = false;
             using (WrStepMarker.Auto())
@@ -1063,14 +1297,19 @@ public sealed partial class FrontRoomsMapWorld
                     // Last frame's job: its rows into the texture data (nothing below writes the snapshot while it runs).
                     Collect();
                     if (!CheckIdentity()) return false;
-                    if (needFull || suspended) { full |= needFull; needFull = false; suspended = false; }
+                    if (needFull || suspended)
+                    {
+                        if (bind) { full |= needFull; needFull = false; }
+                        suspended = false;
+                    }
                     stamp++;
                     noSlotThisFrame = false;
                     // The built chunks (by reference) and the doors' light state: on a passage event, or if the count disagrees.
                     if (full || passageDirty || map.built.Count != chunks.Count)
                     {
                         passageDirty = false;
-                        ScanChunks();
+                        // The twin (bind false) reads new chunks a budget a step (WallRowsTwinScanMs); a bound map reads them all.
+                        ScanChunks(bind ? float.PositiveInfinity : WallRowsTwinScanMs);
                         PollDoors();
                     }
                     // A full step reads every lamp's Light again. Cells and edges of a chunk are read when it is added and stay as
@@ -1100,7 +1339,7 @@ public sealed partial class FrontRoomsMapWorld
                         cellsDirty = true;
                     }
                     Upload();
-                    bound = SetGlobals(full);
+                    bound = bind ? SetGlobals(full) : wrRowsTex != null && wrCellsTex != null;
                     // The next rows go to the workers last, so they run while the frame renders.
                     if (!full && UseJobs) ScheduleJob();
                 }
@@ -1203,6 +1442,7 @@ public sealed partial class FrontRoomsMapWorld
             if (misaligned)
                 Debug.LogWarning("[FrontRoomsMap] wall rows: the map root " + r + " is not on the 3 m lattice: the shader's world cells do not match the map's");
             passageDirty = true;
+            ScanDone = false;
             // The lamps lit now get their rows in this step, so a new map or floor never shows a frame of floor-level ambient
             // round lamps whose rows are still on the way (lamps that light later get theirs one frame after they light).
             needFull = true;
@@ -1225,26 +1465,48 @@ public sealed partial class FrontRoomsMapWorld
         // ------------------------------------------------------------------------------------------------ chunks, cells, edges
 
         // The built chunks by reference: a new or replaced chunk is added, a missing one dropped.
-        void ScanChunks()
+        // The built chunks against the records: new and rebuilt chunks read, gone ones dropped. With maxMs (the warm twin's steps, on
+        // visible title frames) new chunks are read nearest the streaming centre first until maxMs is spent (at least one a step);
+        // the rest wait for the next step (passageDirty stays set), and nothing is dropped from a pass that did not read every chunk.
+        void ScanChunks(float maxMs = float.PositiveInfinity)
         {
             scanStamp++;
+            tmpNew.Clear();
             foreach (var kv in map.built)
             {
                 var obj = kv.Value;
                 if (obj == null) continue;
-                var coord = kv.Key;
-                WrChunk rec;
-                if (chunks.TryGetValue(coord, out rec))
+                if (chunks.TryGetValue(kv.Key, out var known) && ReferenceEquals(known.obj, obj))
                 {
-                    if (ReferenceEquals(rec.obj, obj))
-                    {
-                        rec.seen = scanStamp;
-                        continue;
-                    }
-                    DropChunk(rec);
+                    known.seen = scanStamp;
+                    continue;
+                }
+                tmpNew.Add(kv.Key);
+            }
+            var budgeted = !float.IsPositiveInfinity(maxMs);
+            if (budgeted && tmpNew.Count > 1)
+            {
+                tmpNearFirst.center = map.ChunkOf(map.StreamCenter);
+                tmpNew.Sort(tmpNearFirst);
+            }
+            var from = System.Diagnostics.Stopwatch.GetTimestamp();
+            var limit = budgeted ? (long)(Mathf.Max(0f, maxMs) * .001 * System.Diagnostics.Stopwatch.Frequency) : long.MaxValue;
+            for (var n = 0; n < tmpNew.Count; n++)
+            {
+                if (n > 0 && System.Diagnostics.Stopwatch.GetTimestamp() - from >= limit)
+                {
+                    passageDirty = true;
+                    ScanDone = false;
+                    return;
+                }
+                var coord = tmpNew[n];
+                var obj = map.built[coord];
+                if (chunks.TryGetValue(coord, out var old))
+                {
+                    DropChunk(old);
                     chunks.Remove(coord);
                 }
-                rec = AddChunk(coord, obj);
+                var rec = AddChunk(coord, obj);
                 rec.seen = scanStamp;
                 chunks[coord] = rec;
             }
@@ -1256,7 +1518,11 @@ public sealed partial class FrontRoomsMapWorld
                 DropChunk(chunks[tmpCoords[n]]);
                 chunks.Remove(tmpCoords[n]);
             }
+            ScanDone = true;
         }
+
+        /// <summary>True once a scan has read every built chunk (false after a reset, and while a budgeted scan is part way).</summary>
+        public bool ScanDone { get; private set; }
 
         WrChunk AddChunk(GridCoord coord, BuiltChunk obj)
         {
@@ -2075,12 +2341,7 @@ public sealed partial class FrontRoomsMapWorld
         {
             if (wrRowsTex == null || wrCellsTex == null) return false;
             // Every step: cheap, and nothing else may have rebound them since (a scene load keeps globals; a texture remade does not).
-            Shader.SetGlobalTexture(WrRowsId, wrRowsTex);
-            Shader.SetGlobalTexture(WrCellsId, wrCellsTex);
-            Shader.SetGlobalVector(WrParamsId, new Vector4(WrCellSize, WrT, WrK, WrMaxRows));
-            Shader.SetGlobalFloat(WrToneFloorId, RoomToneFloor);
-            Shader.SetGlobalVector(WrTint0Id, RoomToneTint0);
-            Shader.SetGlobalVector(WrTint1Id, RoomToneTint1);
+            WrBindTables();
             if (force) wrRowsOnSet = wrToneOnSet = -1f;   // the caller writes the switches again
             return true;
         }
@@ -2113,6 +2374,7 @@ public sealed partial class FrontRoomsMapWorld
                 + " offCentre " + statOffCentre + " alias " + statAlias + " resets " + statResets + " errors " + statErrors
                 + " | switches wanted rows " + (WallRowsWanted ? 1 : 0) + " tone " + (RoomToneWanted ? 1 : 0)
                 + ", written rows " + wrRowsOnSet.ToString("0", ci) + " tone " + wrToneOnSet.ToString("0", ci)
+                + (wrCamera != null ? ", for " + wrCamera.name + "'s renders only (rows " + (wrCameraRows ? 1 : 0) + " tone " + (wrCameraTone ? 1 : 0) + ")" : "")
                 + " | fill " + WrFillText();
         }
     }

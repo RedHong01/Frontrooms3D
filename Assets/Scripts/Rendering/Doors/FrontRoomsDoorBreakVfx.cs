@@ -30,6 +30,11 @@
 // seam (D2) and gypsum crumbs from the frame anchors behind the strike (FINAL); haze at 40 % of the wood counts. The leaf
 // has no notch (the debris and grit never pass through it). P4: the frame's joints shed gypsum and settled dust on every blow
 // from M (the head casing and, from D2, the latch jamb by the strike): the "head dust".
+// RG7 A8 follow-ups (2026-12-05, door_break_followups): the leaf's own top comes in (leafTop; 2.098 on a 2.1 m leaf, the 8'0"
+// reception leaves' from their sidecar's pivot_top): every height measured from the head (the head sift, the pivot tear, the head
+// casing's joint, the edge shake's top, the leaf's and the wall's tops in the collisions, pose (b)'s top pivot, the draw bounds)
+// adds headLift, the leaf's top over 2.098, keeping its offset to the top; headLift is exactly 0 for the default, so on every
+// 2.1 m leaf every emitted position and every sum is the old one to the bit. The lock zone's emitters stay (same heights there).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -43,6 +48,12 @@ public sealed class FrontRoomsDoorBreakVfx : IDisposable
     public const float Substep = 1f / 120f;
     const float Gravity = -9.81f, WallHalf = .08f, OpenZ0 = 0f, OpenZ1 = .998f, LeafX = .022f, LeafZ = .995f, LeafTop = 2.098f;
     const float PivotZ = .036f;
+    /// <summary>A 2.1 m leaf's top (the head sift's line): the constructor's default leafTop.</summary>
+    public const float DefaultLeafTop = LeafTop;
+    // the leaf's top over LeafTop (0 for the default) and the collision tops it lifts (the shut leaf's 2.1 m, the wall slab's 2.2 m)
+    readonly float headLift, leafHitTop, wallTop;
+    /// <summary>Tools: the leaf's top over a 2.1 m leaf's (0 on every 2.1 m leaf).</summary>
+    public float HeadLift => headLift;
 
     /// <summary>Red's open choice (54 4.12 a): the drawn grain size x this beyond 3 m (1.0 = purely physical); 1.0 within 1.2 m.</summary>
     public static float GritVisualScaleFar = 1.5f;
@@ -196,8 +207,12 @@ public sealed class FrontRoomsDoorBreakVfx : IDisposable
     // ======================================================================================== set-up
 
     public FrontRoomsDoorBreakVfx(Transform doorRoot, float burstSign, uint seed, Tier tier, bool hardFloor, Material faceMaterial,
-        float[] motifYs, float[] motifZs, float[] paletteLinear, FrontRoomsDoorBreakVisual.ThrowData throwData, bool steel = false, bool woodFrame = true)
+        float[] motifYs, float[] motifZs, float[] paletteLinear, FrontRoomsDoorBreakVisual.ThrowData throwData, bool steel = false, bool woodFrame = true,
+        float leafTop = LeafTop)
     {
+        headLift = leafTop - LeafTop;
+        leafHitTop = 2.1f + headLift;
+        wallTop = 2.2f + headLift;
         this.steel = steel;
         this.woodFrame = woodFrame;
         this.burstSign = burstSign;
@@ -403,6 +418,7 @@ public sealed class FrontRoomsDoorBreakVfx : IDisposable
         var u = PoseUAt(clock);
         if (u <= 0f) return;
         FrontRoomsDoorBreakVisual.PoseAngles(Pose, out var outDeg, out var inDeg, out posePivotY);
+        if (Pose != FrontRoomsDoorBreakVisual.FinalPose.A) posePivotY += headLift;    // pose (b)'s top pivot at the leaf's own head (the visual's PoseOffset)
         var u1 = PoseUNext(clock, h);
         poseQ = Quaternion.AngleAxis(outDeg * u, Vector3.forward) * Quaternion.AngleAxis(inDeg * u, Vector3.right);
         poseQInv = Quaternion.Inverse(poseQ);
@@ -468,7 +484,7 @@ public sealed class FrontRoomsDoorBreakVfx : IDisposable
         var nG = N(500, 125);
         for (var i = 0; i < nG; i++)
         {
-            var p = new Vector3(R(Emitter.PivotTear, beat, i, 0, -.03f, .06f), R(Emitter.PivotTear, beat, i, 1, 2.08f, 2.12f), R(Emitter.PivotTear, beat, i, 2, 0f, zGrit));
+            var p = new Vector3(R(Emitter.PivotTear, beat, i, 0, -.03f, .06f), R(Emitter.PivotTear, beat, i, 1, 2.08f, 2.12f) + headLift, R(Emitter.PivotTear, beat, i, 2, 0f, zGrit));
             var v = new Vector3(R(Emitter.PivotTear, beat, i, 3, -.1f, .25f), -R(Emitter.PivotTear, beat, i, 4, .2f, 1.0f), R(Emitter.PivotTear, beat, i, 5, -.1f, .15f));
             var r = R(Emitter.PivotTear, beat, i, 6);
             AddGrain(Emitter.PivotTear, beat, i, p, v, r < .45f ? PalGypsum : r < .70f ? PalFrame : PalSettled);
@@ -476,13 +492,13 @@ public sealed class FrontRoomsDoorBreakVfx : IDisposable
         var nS = N(40, 13);
         for (var i = 0; i < nS; i++)
         {
-            var p = new Vector3(R(Emitter.PivotTear, beat, i, 10, -.02f, .05f), R(Emitter.PivotTear, beat, i, 11, 2.06f, 2.11f), R(Emitter.PivotTear, beat, i, 12, .0f, zCrumb));
+            var p = new Vector3(R(Emitter.PivotTear, beat, i, 10, -.02f, .05f), R(Emitter.PivotTear, beat, i, 11, 2.06f, 2.11f) + headLift, R(Emitter.PivotTear, beat, i, 12, .0f, zCrumb));
             var v = new Vector3(R(Emitter.PivotTear, beat, i, 13, -.2f, .5f), -R(Emitter.PivotTear, beat, i, 14, .1f, .6f), R(Emitter.PivotTear, beat, i, 15, -.2f, .3f));
             AddSolid(Emitter.PivotTear, beat, i, p, v, 0, steel || R(Emitter.PivotTear, beat, i, 16) < .5f ? MatStile : MatCore);
         }
         var nH = N(6, 2);
         for (var i = 0; i < nH; i++)
-            AddWisp(Emitter.PivotTear, beat, i, new Vector3(R(Emitter.PivotTear, beat, i, 20, -.04f, .1f), R(Emitter.PivotTear, beat, i, 21, 1.95f, 2.10f), R(Emitter.PivotTear, beat, i, 22, .0f, zWisp)),
+            AddWisp(Emitter.PivotTear, beat, i, new Vector3(R(Emitter.PivotTear, beat, i, 20, -.04f, .1f), R(Emitter.PivotTear, beat, i, 21, 1.95f, 2.10f) + headLift, R(Emitter.PivotTear, beat, i, 22, .0f, zWisp)),
                 new Vector3(R(Emitter.PivotTear, beat, i, 23, -.05f, .15f), -R(Emitter.PivotTear, beat, i, 24, .1f, .4f), 0f), .10f, .40f, .08f, 3f, 1.6f, 2.5f, 2);
         EmittedGrit[5] += nG; EmittedSolids[5] += nS; EmittedHaze[5] += nH;
         pending.Add(new Pending { at = clock + (throwData != null && throwData.@throw != null ? throwData.@throw.seconds : .12f), beat = 6, e = Emitter.EdgeShake });
@@ -496,7 +512,7 @@ public sealed class FrontRoomsDoorBreakVfx : IDisposable
         {
             var burstSide = R(Emitter.HeadSift, struckBefore, i, 0) < .65f;
             var sx = burstSide ? 1f : -1f;
-            var p = new Vector3(sx * R(Emitter.HeadSift, struckBefore, i, 1, LeafX, LeafX + .01f), R(Emitter.HeadSift, struckBefore, i, 2, LeafTop - .002f, LeafTop + .004f), R(Emitter.HeadSift, struckBefore, i, 3, .05f, .95f));
+            var p = new Vector3(sx * R(Emitter.HeadSift, struckBefore, i, 1, LeafX, LeafX + .01f), R(Emitter.HeadSift, struckBefore, i, 2, LeafTop - .002f, LeafTop + .004f) + headLift, R(Emitter.HeadSift, struckBefore, i, 3, .05f, .95f));
             var v = new Vector3(sx * R(Emitter.HeadSift, struckBefore, i, 4, .05f, .3f), R(Emitter.HeadSift, struckBefore, i, 5, -.05f, .05f), R(Emitter.HeadSift, struckBefore, i, 6, -.04f, .04f));
             var r = R(Emitter.HeadSift, struckBefore, i, 7);
             var pal = r < .70f ? PalSettled : r < .85f ? (steel ? PalSettled : PalCore) : (stage >= 2 ? PalGypsum : PalSettled);
@@ -506,7 +522,7 @@ public sealed class FrontRoomsDoorBreakVfx : IDisposable
         for (var i = 0; i < nh; i++)
         {
             var sx = R(Emitter.HeadSift, struckBefore, i, 30) < .65f ? 1f : -1f;
-            var p = new Vector3(sx * R(Emitter.HeadSift, struckBefore, i, 31, .03f, .08f), R(Emitter.HeadSift, struckBefore, i, 32, 1.92f, 2.06f), R(Emitter.HeadSift, struckBefore, i, 33, .1f, .9f));
+            var p = new Vector3(sx * R(Emitter.HeadSift, struckBefore, i, 31, .03f, .08f), R(Emitter.HeadSift, struckBefore, i, 32, 1.92f, 2.06f) + headLift, R(Emitter.HeadSift, struckBefore, i, 33, .1f, .9f));
             AddWisp(Emitter.HeadSift, struckBefore, i, OnLeaf(p), new Vector3(sx * .06f, -.18f, 0f), .06f, .25f, .05f, 3f, 1.2f, 2.2f, 1);
         }
         if (beat >= 0 && beat < EmittedGrit.Length) { EmittedGrit[beat] += n; EmittedHaze[beat] += nh; }
@@ -626,14 +642,15 @@ public sealed class FrontRoomsDoorBreakVfx : IDisposable
         for (var i = 0; i < n; i++)
         {
             var top = R(e, beat, i, 0) < .5f;
-            var p = top ? new Vector3(R(e, beat, i, 1, -LeafX, LeafX), LeafTop, R(e, beat, i, 2, .05f, .95f)) : new Vector3(R(e, beat, i, 1, -LeafX, LeafX), R(e, beat, i, 3, .2f, 2.0f), LeafZ);
+            // (the latch edge's band keeps its foot and reaches to 98 mm under the leaf's own top)
+            var p = top ? new Vector3(R(e, beat, i, 1, -LeafX, LeafX), LeafTop + headLift, R(e, beat, i, 2, .05f, .95f)) : new Vector3(R(e, beat, i, 1, -LeafX, LeafX), R(e, beat, i, 3, .2f, 2.0f + headLift), LeafZ);
             var v = LeafDir(PoseDir(new Vector3(R(e, beat, i, 4, -.5f, .5f), R(e, beat, i, 5, -.1f, .2f), top ? 0f : R(e, beat, i, 6, .1f, .5f))), deg);
             var r = R(e, beat, i, 7);
             AddGrain(e, beat, i, OnLeaf(PosePoint(p), deg), v, r < .70f ? PalSettled : r < .85f ? PalCore : PalGypsum);
         }
         var nh = N(2, 1);
         for (var i = 0; i < nh; i++)
-            AddWisp(e, beat, i, OnLeaf(PosePoint(new Vector3(.04f, R(e, beat, i, 10, 1.4f, 2.0f), .9f)), deg), Vector3.zero, .1f, .3f, .05f, 2f, 1.2f, 2.0f, 1);
+            AddWisp(e, beat, i, OnLeaf(PosePoint(new Vector3(.04f, R(e, beat, i, 10, 1.4f, 2.0f) + headLift, .9f)), deg), Vector3.zero, .1f, .3f, .05f, 2f, 1.2f, 2.0f, 1);
         EmittedGrit[5] += n; EmittedHaze[5] += nh;
     }
 
@@ -659,7 +676,7 @@ public sealed class FrontRoomsDoorBreakVfx : IDisposable
             else
             {
                 var sx = R(e, blow, i, 7) < .70f ? 1f : -1f;
-                p = new Vector3(sx * R(e, blow, i, 1, .082f, .099f), R(e, blow, i, 2, 2.10f, 2.15f), R(e, blow, i, 3, .02f, .98f));
+                p = new Vector3(sx * R(e, blow, i, 1, .082f, .099f), R(e, blow, i, 2, 2.10f, 2.15f) + headLift, R(e, blow, i, 3, .02f, .98f));
                 v = new Vector3(sx * R(e, blow, i, 4, 0f, .15f), R(e, blow, i, 5, -.05f, .02f), R(e, blow, i, 6, -.03f, .03f));
             }
             var r = R(e, blow, i, 8);
@@ -668,7 +685,7 @@ public sealed class FrontRoomsDoorBreakVfx : IDisposable
         }
         var nh = beat >= 3 ? N(1, 1) : 0;
         for (var i = 0; i < nh; i++)
-            AddWisp(e, blow, i, new Vector3(R(e, blow, i, 20, .10f, .14f), R(e, blow, i, 21, 2.02f, 2.12f), R(e, blow, i, 22, .1f, .9f)), new Vector3(.04f, -.12f, 0f), .06f, .22f, .04f, 3f, 1.2f, 2.0f, 2);
+            AddWisp(e, blow, i, new Vector3(R(e, blow, i, 20, .10f, .14f), R(e, blow, i, 21, 2.02f, 2.12f) + headLift, R(e, blow, i, 22, .1f, .9f)), new Vector3(.04f, -.12f, 0f), .06f, .22f, .04f, 3f, 1.2f, 2.0f, 2);
         if (beat < EmittedGrit.Length) { EmittedGrit[beat] += n; EmittedHaze[beat] += nh; }
     }
 
@@ -968,7 +985,7 @@ public sealed class FrontRoomsDoorBreakVfx : IDisposable
         StepWisps(h, deg, omega, gust);
     }
 
-    bool InWall(Vector3 p) => Mathf.Abs(p.x) < WallHalf && (p.z < OpenZ0 || p.z > OpenZ1) && p.y < 2.2f;
+    bool InWall(Vector3 p) => Mathf.Abs(p.x) < WallHalf && (p.z < OpenZ0 || p.z > OpenZ1) && p.y < wallTop;
 
     // the leaf: shut (|x| < 0.022 in its footprint) until FINAL; then a plane at the throw angle (the curve until the break, the
     // leaf the player sees from it: LeafDegAt), in the broken pose once it eases in (LeafHitPosed). Returns the pushed point.
@@ -976,7 +993,7 @@ public sealed class FrontRoomsDoorBreakVfx : IDisposable
     {
         if (finalAt < 0f || deg <= .01f)
         {
-            if (p.y < 0f || p.y > 2.1f || p.z < 0f || p.z > LeafZ) return false;
+            if (p.y < 0f || p.y > leafHitTop || p.z < 0f || p.z > LeafZ) return false;
             if (Mathf.Abs(p.x) >= LeafX + radius) return false;
             if (!steel && finalAt >= 0f && p.z > .90f && p.y > .70f && p.y < 1.40f) return false;      // the notch is open from FINAL (wood)
             // the notch is open after FINAL (handled below); before it the leaf is whole except the slot's few mm
@@ -989,7 +1006,7 @@ public sealed class FrontRoomsDoorBreakVfx : IDisposable
         var a = deg * Mathf.Deg2Rad;
         var n = new Vector3(Mathf.Cos(a), 0f, -Mathf.Sin(a));
         var along = (p.x * Mathf.Sin(a) + (p.z - PivotZ) * Mathf.Cos(a));
-        if (along < 0f || along > LeafZ - PivotZ || p.y < 0f || p.y > 2.1f) return false;
+        if (along < 0f || along > LeafZ - PivotZ || p.y < 0f || p.y > leafHitTop) return false;
         var across = Vector3.Dot(new Vector3(p.x, 0f, p.z - PivotZ), n);
         var acrossPrev = Vector3.Dot(new Vector3(prev.x, 0f, prev.z - PivotZ), n);
         if (!steel && along > .905f - PivotZ && p.y > .72f && p.y < 1.38f) return false;     // the notch lets it through (wood)
@@ -1011,7 +1028,7 @@ public sealed class FrontRoomsDoorBreakVfx : IDisposable
     bool LeafHitPosed(ref Vector3 p, ref Vector3 v, Vector3 prev, float deg, float radius)
     {
         var l = Unpose(ShutOf(p, deg));
-        if (l.z < PivotZ || l.z > LeafZ || l.y < 0f || l.y > 2.1f) return false;
+        if (l.z < PivotZ || l.z > LeafZ || l.y < 0f || l.y > leafHitTop) return false;
         if (!steel && l.z > .905f && l.y > .72f && l.y < 1.38f) return false;      // the notch lets it through (wood)
         var lp = Unpose(ShutOf(prev, deg));
         if (Mathf.Abs(l.x) >= LeafX + radius && Mathf.Sign(l.x) == Mathf.Sign(lp.x)) return false;
@@ -1449,7 +1466,7 @@ public sealed class FrontRoomsDoorBreakVfx : IDisposable
     {
         if (cam == null || root == null) return;
         if (cam.cameraType != CameraType.Game && cam.cameraType != CameraType.SceneView) return;
-        var bounds = new Bounds(root.position + Vector3.up * 1.1f, new Vector3(5f, 3f, 5f));
+        var bounds = new Bounds(root.position + Vector3.up * (1.1f + .5f * headLift), new Vector3(5f, 3f + headLift, 5f));
         var msaa = 1;
         if (cam.targetTexture != null) msaa = cam.targetTexture.antiAliasing;
         else if (cam.allowMSAA && GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) msaa = urp.msaaSampleCount;

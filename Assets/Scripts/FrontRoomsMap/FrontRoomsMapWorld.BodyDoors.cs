@@ -1070,6 +1070,10 @@ public sealed partial class FrontRoomsMapWorld
         DoorOpenBegan?.Invoke(door, DoorOpenSource.Unlock, latchDrawn);
         if (!latchDrawn) DoorHandleTurned?.Invoke(door, LockPoint(door, from));
         StartSwing(door, BodyDoorUnlockDegrees, false);
+        // Animator's pass: the freed leaf drifts open on a damped spring (the unlock shot's ajar beat: 10 deg in about 0.24 s,
+        // a hair past, home), instead of snapping there in 0.1 s.
+        door.approach = FrontRoomsDoorSwing.UnlockCrack;
+        door.approachSet = true;
         if (!movingDoors.Contains(door)) movingDoors.Add(door);
         // Drawing the latch only cracks the leaf. The first actual body push
         // owns the motion/noise verb and, for an alarm bar, its deliberate trip.

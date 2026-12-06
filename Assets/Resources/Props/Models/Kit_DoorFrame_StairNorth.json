@@ -69,7 +69,7 @@
   2.1700000762939453,
   1.0700000524520874
  ],
- "triangles": 516,
+ "triangles": 510,
  "slots": [
   "Stair_DoorFrameInside",
   "Stair_DoorFrame",
@@ -78,8 +78,8 @@
   "Prop_ChromeSatin",
   "Prop_PlasticBlack"
  ],
- "trianglesLod1": 516,
- "trianglesLod2": 364,
+ "trianglesLod1": 510,
+ "trianglesLod2": 358,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.005549999885261059,

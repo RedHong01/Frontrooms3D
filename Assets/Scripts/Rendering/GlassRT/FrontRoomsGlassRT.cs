@@ -101,6 +101,32 @@ public static class FrontRoomsGlassRT
 #endif
     }
 
+    /// <summary>Title-time loading: true while Glass RT's title scan of the prebuilt slot runs (the game's FrontRooms3DGame.SlotScan
+    /// hook, once the slot is built and trimmed; the prompt waits for it). False off-Mac. For logs and probes; kept in IL2CPP
+    /// builds for readers by name.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static bool SlotScanRunning
+    {
+#if UNITY_EDITOR_OSX || UNITY_STANDALONE_OSX
+        get => FrontRoomsGlassRTSystem.SlotScanRunning;
+#else
+        get => false;
+#endif
+    }
+
+    /// <summary>True once that scan finished: every chunk of the slot registered, and every BLAS built where RT's kernels were
+    /// ready and a camera traced. False when RT was off, the scan stopped early or at its cap; it stays true after Space (the
+    /// slot is the run's map) and goes false when the slot is discarded or another title scan starts. False off-Mac.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static bool SlotScanDone
+    {
+#if UNITY_EDITOR_OSX || UNITY_STANDALONE_OSX
+        get => FrontRoomsGlassRTSystem.SlotScanDone;
+#else
+        get => false;
+#endif
+    }
+
     /// <summary>The camera may trace (FrontRoomsPostStack.ConfigureCamera calls this for the game camera).</summary>
     public static void OptIn(Camera camera)
     {

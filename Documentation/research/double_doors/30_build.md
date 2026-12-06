@@ -1531,3 +1531,62 @@ The map films are an edit-mode Level 0 floor (seed 20261001, three chunks built,
 | K | Our code and docs, main 2026-11-12: FrontRoomsMapWorld.cs e734255b, FrontRoomsMapWorld.BodyDoors.cs 6e2e643a, FrontRoomsBodyDoorContact.cs 98defd53, FrontRoomsRoomStream.cs 4153e5cf, FrontRoomsRoomStream.BodyDoors.cs e0322485, FrontRoomsDoorRig.cs 36714455, FrontRoomsStairShell.cs 0b0587e2, FrontRoomsShotTimings.cs 5ca4a7f9, FrontRoomsDoorSound.cs c11d1be7; LEVEL_MODULE_SPEC.md (the leaf), MAP_GENERATION.md (A12), research/interaction/doors/10_research.md, research/door_hardware/10_research.md | (project) | K | W.3 to W.5 |
 
 **Landed.** 2026-11-12 23:11, account E (local_9cd27fc4): `door_swing_natural` (6 paths: FrontRoomsDoorSwing.cs new, RoomStream, RoomStream.BodyDoors, DoorRig, StairShell; MANIFEST OK). The owners' drafts (`kits/door_swing/theirs`: 关卡设计's map + BodyDoors, 交互设计's FrontRoomsBodyDoorContact) apply clean on main at 23:1x and were sent to them; the map and body doors swing this way once they land. Sheet `sheets/door_swing.jpg`, films `video/door_swing_*.mp4`.
+
+## Door motion, animator's pass (2026-12-05)
+
+- **Line:** 动画和动态图形模型技术 (`wallpaper`), account B, session `local_2f51f92f` (0de26902), started by 交互设计 (`local_fd71ff98`); 总控 put it on this line (PROGRESS_LOG 12-05 12:55). Work in `W/wallpaper_check/door_motion/` (model.py and the tuning scripts, the staging, the film harness and runner, the films).
+- **Red's ask** (交互设计's chat, plain user turn, 2026-12-05 12:41:39 PST, verbatim): "目前门在被解锁打开的时候，开门的旋转状态阻尼显得特别僵硬，就像是机械性的打开一样，没有任何平滑和线性加速/减速的过程，因此我需要你作为专业的动画师revise它，包括玩家开门，门被推开的状态也是"
+- **Reused, not redone:** W.1-W.7 above (the physics, the shipped games, the stop's restitution, the contracts in W.5). This section changes only the shape of the curves that Red saw as stiff.
+- **Marks:** K = our code (main 2026-12-05); E = this pass's estimate; numbers from `model.py` (the Python mirror of FrontRoomsDoorSwing, checked against the films' own angle logs).
+
+### X.1 What Red saw (main 2026-12-05, K)
+
+| Verb | The leaf today |
+|---|---|
+| Walk into a shut door (body doors, the live game) | 0.12 s lean, then the leaf jumps from 0 to 345 deg/s in one frame (or the plan's faster speed), brakes at a constant 526 deg/s^2, meets the 95 deg stop at 138 deg/s, reverses at once to 52 deg/s, a parabola 2.9 deg back, lands at 41 deg/s and stops dead in one frame |
+| Sprint barge | the same at 633 deg/s, the stop at 348 deg/s, 7 deg back, lands at about 90 deg/s, dead stop |
+| Key unlock (body doors) | the 10 deg crack: 0 to 200 deg/s in one frame, braked to zero at 10 deg in 0.10 s (a snap) |
+| The Relay's OPEN / push / settle | ease-outs: full speed in the first frame (60, 325, 130 deg/s), zero exactly at the end |
+| Title pair | a raised-cosine push (already eased), then the knock and the tap as parabolas, landing and stopping dead |
+
+Every curve has a step in speed at its start or its end, and constant-acceleration pieces between them: the eye reads that as a machine. The constant braking also puts the deceleration's corner at the push's end.
+
+### X.2 The design: ease in, carry, cushion, knock, float, land (FrontRoomsDoorSwing)
+
+1. **Push (ease-in).** A raised cosine from a start speed to the launch speed over `push` seconds: 0.12 s for a hand from rest (E, the key's release, tools; the walkable stair's far door), 0.05 s for a shoulder from rest and for the Relay's shove, 0.16 s for the title pair (unchanged). The launch is raised so the leaf meets its stop when the full-speed start did (`RestLaunch`): an E from rest launches at 388 deg/s, is at 70 deg 0.248 s after the lever (0.251 before), meets the stop at 0.363 s (0.393).
+2. **Carry (inertia, progressive braking).** w = L - (L - keep L)(tau / tc)^2: no braking where the push ends (the speed is continuous and so is the acceleration), braking that grows toward the stop like a floor pivot's backcheck. `keep` 0.27 for an EASE (0.40 before), 0.40 for a BARGE (0.55), 0.30 for the Relay's push, 0.70 for the title pair (0.85): softer arrivals.
+3. **Knock.** e = restitution / (1 + v / 1200): 0.74 for the map leaf (0.42 before, on a softer arrival), 0.86 for the title pair.
+4. **Float and soft landing.** Off the stop the leaf rides a damped spring (the hold-open cam): x(t) = v / wd e^(-z w t) sin(wd t), map 13 rad/s and z 0.65, title 8.5 rad/s and z 0.30, first float capped at 7 deg (9 on the title pair). It leaves fast, turns, and comes home at 3-5% of its leaving speed instead of stopping dead.
+5. **To an angle with no stop.** The key's crack and a leaf easing back onto its stop off a body follow a target that ramps over `ramp` seconds on a damped spring (`Approach`; crack: 15.7 rad/s, z 0.6, ramp 0.1 s: 10 deg at 0.24 s, 0.86 deg past at 0.31 s, home by 0.5 s, done at 0.76 s: the unlock shot's own beat, AjarDeg in 0.25 s with AjarOvershootDeg). The Relay's OPEN and its settle ease in and out in exactly their 1.0 s (`EaseInOut`, minimum jerk), because the hunter reads that clock.
+
+| Verb | Before | After |
+|---|---|---|
+| Walk into a shut door | 345 deg/s in one frame, stop at 138 deg/s, 2.9 deg back, dead stop at 41 deg/s | the start unchanged (see X.4), the carry brakes into the stop, 90-101 deg/s at the stop, 2.4 deg back (2.6 from rest), home 0.32 s after the contact at 2-5 deg/s |
+| Sprint barge | stop at 348 deg/s, 7 deg back, dead stop | stop at 253 deg/s, 5.7 deg back, home softly 0.32 s after the contact |
+| E from rest (body doors off), the walkable stair's far door | full speed in one frame | eases in over 0.12 s, then as the walk |
+| Key unlock crack | 10 deg snapped in 0.1 s | drifts open: 10 deg at 0.24 s, a hair past, home |
+| Relay OPEN, settle | ease-outs, full speed at once | ease in and out in the same 1.0 s |
+| Relay push | ease-out, 70 deg at 0.15 s | 0.05 s shove, 70 deg at 0.11 s, stop at about 145 deg/s, 3.5 deg back, soft landing |
+| Title pair | stop at 101-118 deg/s, knock 5.3-7.0 deg, second tap, dead stop | stop at 82-100 deg/s, float 5.2-6.3 deg, a second about 1.8, home softly by about 1.55 s; the 0.78 s contact clock and the 0.9 s door clock unchanged |
+
+### X.3 What the other systems rely on (W.5), kept
+
+- **Events and latches:** DoorMoved / DoorSwingStarted still fire as the leaf leaves the frame; no shut changed (ShutShare, slams), so every latch moment is where it was.
+- **The passage (70 deg) and "never under 88":** an E from rest is passable at 0.248 s after the lever (0.251), a walk-in sooner than before (the carry brakes less early); the Relay's push at 0.11 s (0.15). After any open the lowest angle is 88.0 deg (a barge beside the hinge, the 7 deg cap), so the passage never flips.
+- **The body plan (PlanBodySwing, BodyDoorContact.PlannedSeconds):** a body's open still leaves at its planned speed; the new carry is never behind the planner's ease-out before the contact (checked over spans 0-95 deg and launches 200-1583 deg/s: minimum lead 0.000 deg), so neither planner changed.
+- **The swing lock and BodySwingCompleted:** released at the contact as before (0.363 s for an E from rest, 0.393 before).
+- **The door sound (FrontRoomsDoorSound's detector):** one motion per swing at 30, 60 and 120 Hz on every new curve (map walk, barge, beside the hinge, from 60 deg, E from rest, Relay push, crack, Relay OPEN and settle, the title pairs of sequences 0-39); the speed it last sees falls from 13-90 deg/s to 2-16 deg/s (no impact tier fires: ImpactMin is 60).
+- **Tests:** `FrontRoomsMapInteractionTests.DoorSwing.cs` mirrors the push from rest (NaturalOpen); its bands hold (walk knock 2-4: 2.63; barge 5.5-7: 6.03; rest 0.2-0.35 s after the contact: 0.32). The Relay tests (Ajar at 0.5 s between 5 and 29.5 deg, exactly 30 at 1.1 s, passable within 0.43 s) and the key shot's crack test (10 +- 0.1 deg at 1.85 s) hold by construction.
+- **Determinism:** closed form, no Random, the same at any frame rate.
+
+### X.4 Not changed, and the one open choice
+
+- **The walk-in's first frame.** A body at the game's walk (3.2 m/s) that meets a leaf 1.5 cm past the reach needs the leaf to move at the body's own speed from the first frame (about 200-370 deg/s depending on where it hits), or the leaf would touch the player. In the player's own view the leaf therefore starts with the player's step; the ease-in shows from the second frame on in the speed it gains. A visible ease-in from rest on a walk into a shut door needs the push to start inside the 0.12 s lean (at the handle's turn, 0.10 s earlier, with the body still held), which changes 交互设计's body-door rule (a press of 0.02-0.12 s would open the door): offered to Red, not built.
+- Unchanged: the shuts, pulls, touch-close, push-shut, slams, the locked rattle, the Relay's break (A8), the body's squeeze (it follows the body).
+
+### X.5 Films, gate, package, Red's pick
+
+- Films (1920 x 1080, 60 fps, silent, FRONTROOMSSS tone mark, flash check PASS): TODAY (main) beside NEW, real time then 0.25x, the angle and the angular speed under them: walk (observer), walk (first person), barge, key unlock then push, the Relay, E from rest; plus the curves sheet from the films' own logs. Unity edit mode in the visual workstation W/proj_unlock under the slot, the clone-only harness `FrontRoomsDoorMotionFilm` (from DOOR-SWING's, plus the pipeline's 4x MSAA in the capture), the same seed, door and camera in both. Three sets in `W/wallpaper_check/door_motion/`: `renders/_noaa` (the first, without MSAA), `films/` (13:5x, MSAA), `films_clean/` (15:4x, on main after the two leaf fixes below). Sent to Red in this line's chat.
+- Red looked at the first set and asked (this line's chat, 12-05 13:3x): "我需要你检查这些区域都是怎么了，是模型出了问题吗？" Two leaf artefacts, neither the swing, diagnosed by variant renders (`sheets/door_leaf_artefacts_diagnosis.jpg`): the leaf's shadows-only proxy, 0.10 m thick round a 0.056 m leaf, shadowed the leaf (fixed by 游戏视觉 15:21:23, `door_shadow_proxy`: a leaf out of its frame gets a proxy 4 mm inside its slab); the veneer leaf's wood lite bead had faces coplanar with the slab (z-fighting; fixed by 3D建模 15:04:41 in `interact_door_lite_common.py`, Kit_DoorLeaf_Veneer_DA, Veneer_Oak_DA, LeafBreak_Veneer_DA).
+- **Red's pick** (this line's chat, 12-05 15:5x, after the clean set): "按这版落地" (version A as filmed: the walk-in's first frame stays the body's; option B, an ease-in inside the 0.12 s lean, not built).
+- Gate: Roslyn macOS + iOS 0 errors. Landing in two packages, each with its holder's OK: 游戏视觉's files (FrontRoomsDoorSwing.cs, FrontRoomsRoomStream.cs, FrontRoomsStairShell.cs, this section), which compile and behave on their own (the map's natural open and its test read the shared presets); then 关卡设计's (FrontRoomsMapWorld.cs, FrontRoomsMapWorld.BodyDoors.cs, FrontRoomsMapInteractionTests.DoorSwing.cs: the push from rest, the Relay's shove and ease-in-out, the key's crack), handed to map-b as a contract. FrontRoomsBodyDoorContact.cs (交互设计) is not edited: it moves with the shared presets.

@@ -27,7 +27,9 @@ What it makes (per stage, 50_rethink 3.3 and 3.7):
 Latch section (3D建模, 2026-12-05; opt-in, LATCH_SECTION, off by default): the veneer generator's main() turns it on and
 loads the intact leaf (load_intact_reference), so the cassettes' latch end carries the intact leaf's latch section (its
 fillets, edge-band seams and wear arris at LOD0 and LOD1) with the intact leaf's own normals and UVs there. Off, every
-generator builds what it built before.
+generator builds what it built before. At TORN (3D建模, 2026-12-05) the cracks beyond the notch lie in the hinge piece: their
+latch end leaves out the faces that lay exactly on the hinge's own latch end (latch_prism, inside), so the two no longer
+z-fight there.
 """
 
 import math
@@ -306,14 +308,47 @@ def clip_profile(prof, xa, xb):
     return out
 
 
+def _shared_runs(level, y, ring, dx):
+    """latch["inside"] (3D建模, 2026-12-05): a latch ring (this piece's rest X; drawn translated by dx) against the hinge
+    piece's latch section at the same height (latch_profile, untranslated): where both are flat at the latch end over the same
+    X they are one surface. Returns the ring with each such run's ends added where they fall inside a segment (Z on the
+    segment), and per segment of that ring whether it lies in a run. Flat: within 1 um of the latch end (the section is
+    float32: its flat points sit 0.995 +- 1e-8; the seam's floor is 0.3 mm down, the fillet's first point 0.44 mm)."""
+    zf = max(p[1] for p in ring)
+
+    def flats(prof, off):
+        return [(p[0] - off, q[0] - off) for p, q in zip(prof, prof[1:]) if abs(p[1] - zf) < 1e-6 and abs(q[1] - zf) < 1e-6]
+    hinge = flats(latch_profile(level, y), dx)  # the hinge's flats in this piece's rest frame
+    runs = [(max(a0, b0), min(a1, b1)) for a0, a1 in flats(ring, 0.0) for b0, b1 in hinge if min(a1, b1) - max(a0, b0) > 1e-9]
+    out = list(ring)
+    for x in sorted({x for r in runs for x in r}):
+        if any(abs(x - p[0]) < 1e-9 for p in out):
+            continue
+        k = next(i for i in range(len(out) - 1) if out[i][0] < x < out[i + 1][0])
+        (xa, za), (xb, zb) = out[k], out[k + 1]
+        assert abs(za - zf) < 1e-6 and abs(zb - zf) < 1e-6, "a shared run ends off the flat (x %.5f)" % x
+        out.insert(k + 1, (x, za + (zb - za) * (x - xa) / (xb - xa)))
+    go = [any(r0 - 1e-9 <= p[0] and q[0] <= r1 + 1e-9 for r0, r1 in runs) for p, q in zip(out, out[1:])]
+    return out, go
+
+
 def latch_prism(outline, x0, x1, cap_lo, cap_hi, wall, xoff, latch):
     """prism() whose latch end (outline points at Z = LATCH_Z) carries the intact section between X = x0 and x1 (in the
     piece's own frame: the piece is translated by latch["dx"] and pushed by xoff): latch edges loft over the section
     (rings at their ends and at the wear rings they cross), the end walls at a latch point close over it (Y-constant
     polygons, tessellated), each cap takes its own side's Z at the latch points (the fillet starts 1.5 / 3 mm below the
-    latch end on the faces). Every vertex records its rest position (piece frame) for the normal transfer."""
+    latch end on the faces). Every vertex records its rest position (piece frame) for the normal transfer.
+    latch["inside"] (3D建模, 2026-12-05; the TORN cracks): the piece lies in the hinge piece, whose latch end (untranslated)
+    is the same section at the same height. Where both are flat at the latch end over the same X they were two coplanar
+    same-facing faces (z-fighting): there this piece's latch faces are left out and the hinge's shows alone. They stay where
+    the hinge's latch end dips (its edge-band seam, its fillet) or has ended (past the burst face), so the drawn surface is
+    the two pieces' union as before. A ring point is added where such a run ends inside a face (_shared_runs); the end walls
+    keep their own ring (the added corners lie on their top edge, inside the hinge's latch end or on the corner that covers
+    its fillet)."""
     level, dx = latch["level"], float(latch.get("dx", 0.0))
+    inside = bool(latch.get("inside", False))
     assert level in INTACT_REF, "LATCH_SECTION needs load_intact_reference() first (the latch end's normals and UVs)"
+    assert not (inside and xoff is not None), "latch inside: a pushed piece has no shared latch end"
     g = Geo()
     g.rest = []
     g.latch_level = level
@@ -357,6 +392,15 @@ def latch_prism(outline, x0, x1, cap_lo, cap_hi, wall, xoff, latch):
     for (z, y, onl), ring, o in zip(pts, rings, offs):
         vid.append([g.vert((xp + dx + (o if onl else sh(y, zp)), y, zp), rest=(xp, y, zp) if (onl or not bent) else None)
                     for xp, zp in ring])
+    # the latch faces' rings, corners and left-out segments (inside, docstring; otherwise the rings above): added corners come
+    # after every other vertex of the piece, so those keep their order
+    lring, lvid, lgo = list(rings), list(vid), [None] * n
+    if inside:
+        for k, ((z, y, onl), o) in enumerate(zip(pts, offs)):
+            if onl:
+                lring[k], lgo[k] = _shared_runs(level, y, rings[k], dx)
+                old = {xp: i for (xp, _zp), i in zip(rings[k], vid[k])}
+                lvid[k] = [old[xp] if xp in old else g.vert((xp + dx + o, y, zp), rest=(xp, y, zp)) for xp, zp in lring[k]]
     lo = [r[0] for r in vid]
     hi = [r[-1] for r in vid]
     for ids, slot, hint in ((lo, cap_lo, (-1, 0, 0)), (hi, cap_hi, (1, 0, 0))):
@@ -371,9 +415,13 @@ def latch_prism(outline, x0, x1, cap_lo, cap_hi, wall, xoff, latch):
         slot = wall((za + zb) * .5, (ya + yb) * .5, dz, dy) if wall else CORE
         A, B = vid[k], vid[j]
         if la and lb:
+            A, B = lvid[k], lvid[j]
             assert len(A) == len(B), "latch rings differ (%d, %d) at Y %.4f-%.4f" % (len(A), len(B), ya, yb)
+            assert lgo[k] == lgo[j], "latch inside: the rings' shared runs differ at Y %.4f-%.4f" % (ya, yb)
             for q in range(len(A) - 1):
-                (xp, zp), (xq, zq) = rings[k][q], rings[k][q + 1]
+                if lgo[k] is not None and lgo[k][q]:
+                    continue                    # one surface with the hinge piece's latch end: left out (inside, docstring)
+                (xp, zp), (xq, zq) = lring[k][q], lring[k][q + 1]
                 # the section segment's outward normal (X, Z) = (-(dz), dx) for X increasing
                 g.face([A[q], B[q], B[q + 1], A[q + 1]], VENEER, "box", hint=(-(zq - zp), 0.0, xq - xp))
         elif la or lb:
@@ -690,9 +738,9 @@ def cassette(motif, name, lod, seed=0):
     torn = name == "TORN"
     petal = name in ("D2", "TORN")
 
-    def L(dx=0.0):
+    def L(dx=0.0, inside=False):
         # opt-in: the prisms that reach the latch end carry the intact section there (LOD0, LOD1; the intact LOD2 is square)
-        return dict(level=lod, dx=dx) if LATCH_SECTION and lod < 2 else None
+        return dict(level=lod, dx=dx, inside=inside) if LATCH_SECTION and lod < 2 else None
     if torn:
         st = Stage(motif, "D2", lod)
         nout = notch_outline(st, random.Random(7000 + seed))
@@ -743,10 +791,12 @@ def cassette(motif, name, lod, seed=0):
         g.extend(box((-0.0143 + fx, fy - 0.0286, LATCH_Z - 0.0012), (0.0143 + fx, fy + 0.0286, LATCH_Z + 0.0003), BRASS))
         info["strip_dx_latch"] = fx
     else:
-        # the split beyond the notch stays as open cracks, the stile there knocked 5 mm out
+        # the split beyond the notch stays as open cracks, the stile there knocked 5 mm out. They lie in the hinge piece (its
+        # TORN outline keeps the strip region beyond the notch), so their latch end leaves out what is the hinge's own latch
+        # end (latch_prism, inside; 3D建模, 2026-12-05: those faces were exactly coplanar with the hinge's, a z-fight)
         for ya, yb in ((st.y0, NOTCH[0] - 0.012), (NOTCH[1] + 0.012, st.y1)):
             if yb - ya > 0.02:
-                g.extend(prism(_strip_outline(st, ya, yb), x0 + 0.005, x1 + 0.005, wall=wall_slot, latch=L(0.005)))
+                g.extend(prism(_strip_outline(st, ya, yb), x0 + 0.005, x1 + 0.005, wall=wall_slot, latch=L(0.005, inside=True)))
         info["strip_dx_latch"] = 0.0
         info["notch"] = (LATCH_Z, NOTCH[0], NOTCH[1])
     # The lock chassis in the bore (zinc case of the bored lock), from stage M on.

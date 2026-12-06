@@ -13,6 +13,7 @@
 
 ## 0. Decisions (newest first)
 
+- **2026-12-05 16:23, this line, on 交互设计's ask: the landing tick is agreed (§6.1).** Red picked option B · 点阵版 for the phone's page switch (12-05 16:18:01 in 交互设计's chat, plain turn, checked: "B 点阵版"). The tick is the one new mark on the glass; nothing else in this spec changes.
 - **2026-12-05 00:5x, this line, on 系统设计's 00:0x ask: the green comparison variant's colours and ink check (§2.3, VL546 PENDING).** Not a decision: Red asked to compare (12-04 23:58), and A and B stay. GA, lit room: Red's measured green on the off-dot cells, dots `#102C0A`, 7.59 : 1 (A 7.96). GB, lamps off: the LED's lime `#9CC420` on olive-black, 8.64 : 1. Sent to 游戏视觉 (their preview build and videos) and the cost lines to 系统设计, who puts them to Red beside the videos.
   - §2.1's sentence on the glow ink is reworded: the terminals are VGA blue and grey; the taken colour is the glow ink's.
 - **2026-12-04 20:43, Red's A78 (12-04 20:39 in 系统设计's chat, plain turn, checked): option A, the raised phone at the far right on every handheld, its body never past the picture's middle (§3.2, §3.3).** The cap is this line's floored closed form with D21's 1.5 px margin and one size per display, as confirmed to 交互设计 at 20:2x (VL526). Red also dropped the PHONE key while the phone is up: a left-to-right swipe sets it aside. Red's "其余按推荐" (20:44, plain turn, checked) settled the rest: the desktop slides right from 125 % (1b), the LEFT-HANDED switch goes, narrow iPad windows are not capped for now.
@@ -404,6 +405,12 @@ The matrix takes rows 14 to H−1. Each dot has three values: 0 off, 1 on, 2 pat
   - the title sits at the left margin (4) and the count at the right;
   - a rule runs at the line's last row, and the content starts 2 rows below it.
 - **Scroll bar:** 3 dots at the right edge, made of a dotted track (1 on, 1 off) and a solid thumb of at least 6 dots.
+- **Landing tick** (a mark in motion only; 交互设计's page switch, option B · 点阵版, Red 12-05 16:18; this line agreed at 16:23):
+  - a one-dot dotted rule in the reader rule's own dots: every second dot from x 4 to 138 for 1/30 s, then every fourth dot from x 4 to 136 for 1/30 s (the binary fade), from 2/30 s after its item is written;
+  - on the second row of the gap under each list item that lands whole (Notes' 4-row gap; the middle row of Documents' 3-row gap), the same ink as the dots, one dot thick in double type too, whole dots (2 × 2 half-dots) on a CJK screen;
+  - never under a heading, on the Map, in the reader, under an item the list's bottom cuts off, or in the settings preview; none under Reduce Motion, REDUCE SCREEN EFFECTS or REDUCE FLASHING;
+  - checked on every list in ten languages, single and double type (plain, foreign note, low battery, selection): no tick row holds ink, and at least one clear dot row stands above and below it.
+  - The deal itself (bands, card steps, timings) is 交互设计's (`~/FrontRoomsInteractionWork/phone_motion/final/SPEC.md` §8). Its mid-switch frames clip text at the glass's edges by up to 12 dots (a heading's `1 NEW` reads `1 NE` for a frame or two) and show old rows cut by new bands for one or two frames (half a map under the first note, a lone line); Red saw them in the clips when he chose B. This line agrees to them too (16:24): they last at most about 0.1 s, in motion, and change no glyph or layout. They cannot read as PlanGarbled, which is one still wrong frame held 2 s.
 
 ### 6.2 Map
 
@@ -726,6 +733,8 @@ The full notes, with quotes and access status, are in `W/info_type/phone/researc
 
 ## 13. Log (newest first)
 
+- **2026-12-05 16:24:** §6.1: the page switch's edge clipping and cut old rows agreed too (交互设计's ask).
+- **2026-12-05 16:23:** §6.1 the landing tick (agreed for 交互设计's page switch B · 点阵版), §0.
 - **2026-12-05 00:5x:** §2.3 (new): the green comparison variant GA / GB for 游戏视觉's preview build (VL546; `W/info_type/phone/green_variant.py`, `green_sheet.py`, `out/green_variant/palette.json`; three independent palettes compared, faithful, period physics and meaning first). §2.1: the glow-ink sentence reworded.
 - **2026-12-04 20:51:** The floor alone beside the triangles (§6.2) and the CJK carry-down (§5.3) are in the port (交互设计, main 20:50: Canvas.Type 3f61dacb, Screens a05bc955, View 293ee345): the 1,800 phone strings at t 1 and 2 equal the reference (lines past their column 57 → 0), and an independent checker's 3.5 M CJK wraps equal it.
 - **2026-12-04 20:46:** The rest of A78 (Red 20:44, "其余按推荐"): the desktop slide from 125 %, no LEFT-HANDED switch, no cap for narrow iPad windows (§0, §3.3).

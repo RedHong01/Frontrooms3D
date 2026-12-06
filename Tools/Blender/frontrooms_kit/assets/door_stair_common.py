@@ -271,10 +271,11 @@ def _edge_out(poly, k):
     return n if _signed_area(poly) > 0 else (-n[0], -n[1])
 
 
-def opening_sweep(kit, section, W, slot, name, jambs_only=False):
+def opening_sweep(kit, section, W, slot, name, jambs_only=False, skip_edges=()):
     """The closed (u, x) section swept round the opening: u outward from the soffit plane (the hinge jamb at z = -u, the latch
     jamb at z = W + u, the head at y = HEAD + u), mitred at the head corners, the jambs from the floor. No caps (the feet stand
-    on the floor; the mitres close)."""
+    on the floor; the mitres close). skip_edges (3D建模, 2026-12-05): indices k of section edges (section[k] -> section[k + 1])
+    whose faces are left out on all three runs (default none: the sweep as before)."""
     keys = ("hb", "hm", "lm", "lb")
     rings = []
     for key in keys:
@@ -303,6 +304,8 @@ def opening_sweep(kit, section, W, slot, name, jambs_only=False):
                 want = (nx, nu, 0.0)
             else:
                 want = (nx, 0.0, nu)
+            if k in skip_edges:
+                continue
             _face(bm, (a[k], a[j], b[j], b[k]), want)
     return dc._part(kit, bm, slot, name)
 
@@ -560,6 +563,23 @@ def shell_frame_section(stair_sign, level):
     cv = CONVEX
     radii = [0, cv, cv, 0] if level < 2 else [0] * 4
     return sheet_section(outer, radii, 3 if level == 0 else 1)
+
+
+def shell_frame_sweep(kit, stair_sign, level, W, slot, name):
+    """shell_frame_section swept round the opening (opening_sweep) without the sheet's end on the shell's outer face (3D建模,
+    2026-12-05). The section is closed, so its edge across the 16 ga sheet where the soffit meets the outer face (u 0 .. SHEET_T,
+    both ends on x = -stair_sign * SHELL_HALF) became three faces (both jambs and the head) lying exactly on the outer face
+    strip (strip_u, u 0 .. SHELL_HOLE, the same plane, facing the same way): coplanar pairs the depth test cannot order. On the
+    north frame that end (Stair_DoorFrameInside, the stair's own lights) fought its Stair_DoorFrame corridor face (every light)
+    along the opening's arris, a dashed line; on the south frame it lay in the slot to the map wall, out of sight. The strip
+    alone covers that band now. Nothing else of the sheet changes: both ends of the edge stay on the soffit and the sheet's
+    inner side, so no vertex is left unused and every kept face, normal, UV and slot is as before."""
+    section = shell_frame_section(stair_sign, level)
+    so = -stair_sign * SHELL_HALF
+    n = len(section)
+    cap = [k for k in range(n) if abs(section[k][1] - so) < 1e-9 and abs(section[(k + 1) % n][1] - so) < 1e-9]
+    assert len(cap) == 1, "shell frame section: %d edges on the outer face plane" % len(cap)
+    return opening_sweep(kit, section, W, slot, name, skip_edges=cap)
 
 
 def soffit_strip(kit, W, x0, x1, slot, name, head=True):
