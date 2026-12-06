@@ -1285,7 +1285,7 @@ public sealed partial class FrontRooms3DGame
         var cell = map.CellOf(playerRoot.position);
         var zone = map.ZoneOf(cell);
         var label = FloorLabel(floor);
-        var text = roomText != null ? roomText.text : "";
+        var text = RoomLine();   // A88: the HUD no longer draws the room line; the check reads what it would name
         var office = zone.theme == ZoneTheme.Office;
         var token = FrontRoomsKeyHud.FloorToken(floor - 1);
         var number = HudIdentity(FrontRoomsMapWorld.FloorKeyZone).number;

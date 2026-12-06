@@ -200,7 +200,7 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsTouchHost
     /// it can appear mid-touch, when a zone is entered with its key.</summary>
     public void HudKeepOut(System.Collections.Generic.List<Rect> into)
     {
-        AddHudRect(roomPanel, into);
+        // A88 (Red 2026-12-05 19:37:53): the top-left room label is out of play, so its place no longer keeps touches out.
         AddHudRect(keyPanel, into);
         AddHudRect(threatPanel, into);
         // The caption card keeps its place while CAPTIONS is on, shown or not: a caption can appear mid-touch, and a wide one

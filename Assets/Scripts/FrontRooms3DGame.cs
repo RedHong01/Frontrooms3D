@@ -4654,6 +4654,10 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         roomText.horizontalOverflow = HorizontalWrapMode.Overflow;
         AddKeyline(roomText);
         roomText.verticalOverflow = VerticalWrapMode.Overflow;
+        // The top-left room label (LEVEL 0 / THE MAZE, with ZONE nn / height / m above it) is out of play on every floor and
+        // platform (Red 2026-12-05 19:37:53 in 系统设计's chat: "同时我需要你把这个在全项目去掉，以后不需要这个UI部分了。"; A88):
+        // the panel stays built but never shows and its words are no longer written. The checks read RoomLine().
+        roomPanel.SetActive(false);
 
         threatPanel = TypographyGroup(g.transform, "Threat typography", Vector2.one, mobileHud ? new Vector2(-78, -16) : new Vector2(-72, -72), mobileHud ? new Vector2(360, 40) : new Vector2(720, 144));
         threatHudGroup = threatPanel.AddComponent<CanvasGroup>();
@@ -4944,6 +4948,19 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     }
 
     /// <summary>
+    /// The room line the top-left label drew before A88 took it out of play (Red 2026-12-05 19:37:53): the zone's name where
+    /// the player stands (Level 0's lobby before zone 01), or LEVEL 0 / FRONT ROOMS in the front rooms. The tool routes and the
+    /// station check read it; nothing draws it.
+    /// </summary>
+    string RoomLine()
+    {
+        if (InFrontRooms) return FrontRoomsLanguage.F("{0} / FRONT ROOMS", FloorLabel(1));
+        if (inStartRooms) return ZoneName(new ZoneInfo { height = ZoneHeight.Standard, theme = ZoneTheme.Level0 });
+        if (map == null || playerRoot == null) return "";
+        return ZoneName(map.ZoneOf(map.CellOf(playerRoot.position)));
+    }
+
+    /// <summary>
     /// Where the top band and the flash line give way now: each clears what it draws (the zone and key are left-aligned,
     /// the threat right-aligned, the flash centred) of every camera and rounded corner, so a radius iOS reports a frame
     /// late, the inner camera turning on, or a longer zone name all move them. Off screen they snap.
@@ -5058,7 +5075,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             if (logoLeftImage != null) logoLeftImage.enabled = LogoShown;
             if (logoSlideImage != null) logoSlideImage.enabled = LogoShown;
         }
-        if (roomPanel != null) roomPanel.SetActive(hudPhase);
+        if (roomPanel != null) roomPanel.SetActive(false);   // A88: the room label is out of play
         if (threatPanel != null) threatPanel.SetActive(hudPhase);
         if (keyPanel != null) keyPanel.SetActive(hudPhase && keyHud == null);
         if (contextPanel != null) contextPanel.SetActive(false);
@@ -5276,8 +5293,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         var threat = !released ? "" : relay.State == HunterState.BreakDoor ? FrontRoomsLanguage.T("IT  /  BREAKING DOOR") : FrontRoomsLanguage.F("IT  /  {0}", FrontRoomsLanguage.T(relay.State.ToString().ToUpperInvariant()));
         var hudOn = play || inspecting;
         // C04 (Red, 2026-10-21, "all three"): no TIER on the HUD; the tier still runs and is logged (TierChanged).
-        roomMetaText.text = hudOn ? FrontRoomsLanguage.F("ZONE {0}", zonesVisited.Count.ToString("00")) + "  /  " + FrontRoomsLanguage.T(shown.height.ToString().ToUpperInvariant()) + "  " + FrontRoomsLanguage.F("{0} M", MapGrid.CeilingHeight(shown.height).ToString("0.0")) : "";
-        roomText.text = hudOn ? (frontRooms ? FrontRoomsLanguage.F("{0} / FRONT ROOMS", FloorLabel(1)) : ZoneName(zone)) : "";
+        // A88 (Red 2026-12-05 19:37:53): the top-left room label is gone, so its two lines (ZONE nn / height / m, and the zone's
+        // name or LEVEL 0 / FRONT ROOMS) are no longer written; RoomLine() gives the name to the checks.
         // The Relay's state and distance are an assist, off by default. C04 (Q5c; V1): the run's tier shows here only,
         // on the distance line ("IT  23 M  /  TIER 2"), never on the always-on HUD.
         var showThreat = hudOn && released && FrontRoomsSettings.RelayReadout;
@@ -5342,7 +5359,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             staminaSegments[i].enabled = tired;
             staminaSegments[i].color = stamina >= (i + .5f) * (StaminaSeconds / staminaSegments.Length) ? new Color(.957f, .875f, .231f) : new Color(1f, 1f, 1f, .25f);
         }
-        if (roomPanel != null) roomPanel.SetActive(hudOn);
+        if (roomPanel != null) roomPanel.SetActive(false);   // A88: the room label is out of play
         if (threatPanel != null) threatPanel.SetActive(showThreat);
         // A presented key's panel waits for the pocket (KeyPickup.PocketEnd), then fades in over PanelFadeIn
         // (keyPanelFade, in ApplyGameplayHudAlpha). On the instant path (no model) it is up at once, as before.
@@ -7871,8 +7888,11 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // Plan 7 K3b: out of the station at the gate, the HUD names the zone (not LEVEL 0 / FRONT ROOMS) and it counted. The
         // Explored gate comes in a cell it counted, so out of the station too.
         if (left || explored)
-            AutoStationCheck(!InFrontRooms && !roomText.text.Contains("FRONT ROOMS") && zonesVisited.Count >= 1, "the HUD at the send in " + gateCell + ": \"" + roomText.text + "\", \""
-                + roomMetaText.text + "\" (out of the front rooms, " + zonesVisited.Count + " zones counted)");
+        {
+            var roomLine = RoomLine();
+            AutoStationCheck(!InFrontRooms && !roomLine.Contains("FRONT ROOMS") && zonesVisited.Count >= 1, "the room line at the send in " + gateCell + ": \""
+                + roomLine + "\" (out of the front rooms, " + zonesVisited.Count + " zones counted)");
+        }
     }
 
     // ---------- The onboarding (Red 2026-10-30): no send on floor 1 before its gate; the run's first send is gentle ----------

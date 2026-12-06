@@ -236,6 +236,9 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         public readonly MotionValue Scale = new MotionValue(1f);
         /// <summary>How far it has given way to a camera or a rounded corner (chips).</summary>
         public readonly MotionValue GiveX = new MotionValue(), GiveY = new MotionValue();
+        /// <summary>ESC 2 on the menu cards: how far right of its place it stands while dealt; its x and alpha at the deal's press.</summary>
+        public readonly MotionValue X = new MotionValue();
+        public float X0, A0;
         public bool Shown;
     }
 
@@ -497,8 +500,9 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     // press frame and lifts a0 (1 - u/0.32)^2.5. Reduce Motion: nothing moves, content seen OutCubic((t - 0.02)/0.10), out in 0.06 s,
     // the glass as above. The warm-pass cover keeps land_warmcover's rule (CoversScreen): the slower glass claims it later.
     const float GlassIn = .32f, GlassOut = .32f, OutSpread = .04f, OutStep = .008f, FrameInAt = .03f, FrameIn = .09f, FrameOut = .05f;
-    // The glass's clock while the sheet drives it (washAlpha follows it by Snap, so every reader of washAlpha sees it): 0 none
-    // (washAlpha's own tween: the pause card's and CAUGHT's, as before), 1 coming in, 2 lifting; its value at the press, its zero.
+    // The glass's clock (washAlpha follows it by Snap, so every reader of washAlpha sees it): 0 none (washAlpha's own tween: the
+    // pause card <-> the sheet, as before), 1 coming in, 2 lifting; its value at the press, its zero. The sheet, the pause card and
+    // CAUGHT to and from play all run on it (DESIGN §11.1, §11.4).
     int glassMode;
     float glassFrom, glassAt;
     // The frame's seen value (OutCubic from frameFrom to frameTo, frameDur long from frameAt), and whether it drives the sheet's two
@@ -511,6 +515,17 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     float handAt = -10f, openAt = -10f, closeAt = -10f, closeStep;
     int handDir = -1, openFocusRow = -1;
     bool handReduced, openPending, closePending, closing, openBarHeld;
+    // ESC 2 on the menu cards (交互设计, account B, 2026-12-05; Red 18:43:46 "吧所有都改了，手机的还有其他screen得也是按照这个底层motion
+    // design 逻辑（板式照旧"; DESIGN §11): the pause card, CAUGHT and TAP TO START on the sheet's machinery, no clock of their own: the
+    // backdrop on the glass's clock (GlassAlpha), the frame on the frame's (FrameSeen), the cards on the deal's zeros (openAt in,
+    // closeAt out) with the re-deal's numbers. The screen it drives (0 none, 1 the pause card, 2 CAUGHT, 3 TAP TO START), which
+    // way, its step; each screen's frame and its cards in slot order (made once, on first use: nothing per frame).
+    int menuScreen;
+    bool menuIn;
+    float menuStep;
+    Item[] pauseFrame, caughtFrame, pauseCards, caughtCards, promptCards;
+    int[] pauseSlots, caughtSlots, promptSlots;
+    Item tryAgainChip;
 
     bool Reduced => FrontRoomsHandheld.ReduceMotion;
     float Dur(float seconds) => Reduced ? Mathf.Min(seconds, .12f) * .9f : seconds;
@@ -3046,29 +3061,31 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         {
             var caught = state == FrontRoomsTouchControls.MenuState.Caught;
             // From play into a card: freeze this frame under the frost (pause ↔ settings keeps the one it has). ESC 2: a reopen
-            // while the glass is still lifting keeps the frost it has (no new capture, nothing changes under the glass); CAUGHT
-            // in that lift still freezes its own frame, as before (land_escsheet check, 12-05: not the sheet's stale one).
-            var glassUp = washAlpha.Current > .001f && (frostTexture != null || veilOpaque)
-                && state == FrontRoomsTouchControls.MenuState.Settings;
+            // while the glass is still lifting keeps the frost it has (no new capture, nothing changes under the glass: the sheet
+            // or the pause card); CAUGHT in that lift still freezes its own frame, as before (land_escsheet check, 12-05).
+            var glassUp = washAlpha.Current > .001f && (frostTexture != null || veilOpaque) && !caught;
             if (washed && !Washed(lastState) && !glassUp) CaptureFrost();
-            if (state == FrontRoomsTouchControls.MenuState.Settings && !Washed(lastState))
+            if (washed && !Washed(lastState))
             {
-                // ESC 2: the sheet from play: the glass in over 0.32 s, OutCubic, from where it stands, on the switch clock.
+                // ESC 2: the sheet, the pause card or CAUGHT from play: the glass in over 0.32 s, OutCubic, from where it stands,
+                // on the switch clock (DESIGN §11.1; the pause card's 0.24 s and CAUGHT's 0.42 s are gone).
                 glassMode = 1;
                 glassFrom = washAlpha.Current;
                 glassAt = now - Mathf.Min(FrontRoomsTouchMotion.Delta, 1f / 60f);
             }
-            else if (!washed && lastState == FrontRoomsTouchControls.MenuState.Settings)
+            else if (!washed && Washed(lastState))
             {
-                // ESC 2: back to play: the glass holds on the press frame (the cover drops first), then lifts a0 (1 - u/0.32)^2.5.
+                // ESC 2: back to play (or the title): the glass holds on the press frame (the cover drops first), then lifts
+                // a0 (1 - u/0.32)^2.5 (DESIGN §11.4).
                 glassMode = 2;
                 glassFrom = washAlpha.Current;
                 glassAt = now;
             }
-            else
+            else if (washed)
             {
+                // One washed screen to another (the pause card ↔ the sheet): as before.
                 glassMode = 0;
-                washAlpha.To(washed ? 1f : 0f, Dur(washed ? (caught ? .42f : .24f) : .16f), washed ? Ease.OutCubic : Ease.InCubic);
+                washAlpha.To(1f, Dur(caught ? .42f : .24f), Ease.OutCubic);
             }
         }
         if (glassMode != 0) washAlpha.Snap(GlassAlpha(now));
@@ -3104,13 +3121,29 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             // over the frost: CANCEL · RESTART, QUIT TO TITLE under them.
             var settings = state == FrontRoomsTouchControls.MenuState.Settings;
             var asking = (paused || settings) && confirm;
-            Show(pauseTitle, paused || asking, .04f, 18f);
-            Show(pauseMeta, paused || asking, .07f, 12f);
-            Show(legendA, paused && !confirm, .10f, 10f);
-            Show(legendB, paused && !confirm, .13f, 10f);
+            var caughtState = state == FrontRoomsTouchControls.MenuState.Caught;
+            // ESC 2 · the menu cards (DESIGN §11, layouts unchanged): the pause card and CAUGHT to and from play are dealt: the frame
+            // (PAUSED, its meta line and legends; CAUGHT and its subtitle) fades in place, the chips and lines come from the right as
+            // cards and go back right on the way out (StartMenuMotion, TickMenuMotion), over the glass above. Any other change (the
+            // pause card ↔ the sheet, the END RUN question) takes their items as before, from where they stand (EndMenuMotion).
+            var menuIn = entered && !Washed(lastState) && ((paused && !confirm) || caughtState);
+            var menuOut = entered && !Washed(state) && ((lastState == FrontRoomsTouchControls.MenuState.Paused && !lastConfirm)
+                || lastState == FrontRoomsTouchControls.MenuState.Caught);
+            var menuMoves = menuIn || menuOut;
+            if (caughtState && entered) StartCaught();
+            if (menuMoves)
+                StartMenuMotion(menuIn ? (paused ? 1 : 2) : lastState == FrontRoomsTouchControls.MenuState.Paused ? 1 : 2, menuIn, now);
+            else if (menuScreen == 1 || menuScreen == 2) EndMenuMotion();
+            if (!menuMoves)
+            {
+                Show(pauseTitle, paused || asking, .04f, 18f);
+                Show(pauseMeta, paused || asking, .07f, 12f);
+                Show(legendA, paused && !confirm, .10f, 10f);
+                Show(legendB, paused && !confirm, .13f, 10f);
+                ShowChip(FrontRoomsTouchControls.Button.Resume, paused && !confirm, .16f);
+                ShowChip(FrontRoomsTouchControls.Button.Settings, paused && !confirm, .19f);
+            }
             Show(confirmText, asking, .04f, 8f);
-            ShowChip(FrontRoomsTouchControls.Button.Resume, paused && !confirm, .16f);
-            ShowChip(FrontRoomsTouchControls.Button.Settings, paused && !confirm, .19f);
             // ESC 2: the sheet's own way in and out, any of them (the pause button, a keyboard's Esc, a pad's Menu or B, RESUME, a
             // tap on the frost): its two chips fade in place with the frame (TickSettings), no rise, no pop; the END RUN question's
             // and the pause card's chips as before.
@@ -3119,9 +3152,9 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             var sheetChips = sheetIn || (sheetOut && !paused && !lastConfirm);
             if (!sheetChips) chipsByFrame = false;
             if (sheetChips) SheetChip(FrontRoomsTouchControls.Button.Restart, sheetIn);
-            else ShowChip(FrontRoomsTouchControls.Button.Restart, (paused || settings) && !confirm, settings ? .1f : .22f);
+            else if (!menuMoves) ShowChip(FrontRoomsTouchControls.Button.Restart, (paused || settings) && !confirm, settings ? .1f : .22f);
             // QUIT TO TITLE sits under the row so it cannot be confused with RESTART.
-            ShowChip(FrontRoomsTouchControls.Button.ReturnTitle, (paused && !confirm) || asking, asking ? .11f : .25f);
+            if (!menuMoves) ShowChip(FrontRoomsTouchControls.Button.ReturnTitle, (paused && !confirm) || asking, asking ? .11f : .25f);
             ShowChip(FrontRoomsTouchControls.Button.RestartCancel, asking, .05f);
             ShowChip(FrontRoomsTouchControls.Button.RestartConfirm, asking, .08f);
 
@@ -3139,23 +3172,29 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             if (sheetChips) SheetChip(FrontRoomsTouchControls.Button.SettingsClose, sheetIn);
             else ShowChip(FrontRoomsTouchControls.Button.SettingsClose, settings && !confirm, .08f);
 
-            var caughtState = state == FrontRoomsTouchControls.MenuState.Caught;
-            if (caughtState && entered) StartCaught();
-            Show(caughtTitle, caughtState, .08f, -12f);
-            // 80 ms after the title, with the same drop.
-            Show(caughtSubtitle, caughtState, .16f, -12f);
-            for (var i = 0; i < 4; i++)
+            if (!menuMoves)
             {
-                Show(caughtNumbers[i], caughtState, .18f + i * .04f, 8f);
-                Show(caughtLabels[i], caughtState, .2f + i * .04f, 8f);
+                Show(caughtTitle, caughtState, .08f, -12f);
+                // 80 ms after the title, with the same drop.
+                Show(caughtSubtitle, caughtState, .16f, -12f);
+                for (var i = 0; i < 4; i++)
+                {
+                    Show(caughtNumbers[i], caughtState, .18f + i * .04f, 8f);
+                    Show(caughtLabels[i], caughtState, .2f + i * .04f, 8f);
+                }
+                Show(caughtRule, caughtState, .3f, 0f);
+                Show(caughtLine, caughtState, .34f, 6f);
+                // TRY AGAIN waits: a thumb still pressed from the chase must not restart by accident.
+                ShowChip(FrontRoomsTouchControls.Button.TryAgain, caughtState, .6f);
             }
-            Show(caughtRule, caughtState, .3f, 0f);
-            Show(caughtLine, caughtState, .34f, 6f);
-            // TRY AGAIN waits: a thumb still pressed from the chase must not restart by accident.
-            ShowChip(FrontRoomsTouchControls.Button.TryAgain, caughtState, .6f);
 
             if (state == FrontRoomsTouchControls.MenuState.Title && entered) titleShownAt = now + 3f;
-            if (state != FrontRoomsTouchControls.MenuState.Title) Show(titlePrompt, false, 0f, 0f);
+            // ESC 2: TAP TO START leaves the title as one card going back right (DESIGN §11.3, §11.4).
+            if (state != FrontRoomsTouchControls.MenuState.Title && titlePrompt.Shown)
+            {
+                if (entered && lastState == FrontRoomsTouchControls.MenuState.Title) StartMenuMotion(3, false, now);
+                else Show(titlePrompt, false, 0f, 0f);
+            }
             lastState = state;
             lastConfirm = confirm;
         }
@@ -3232,6 +3271,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         settingsCard.Base = L.SettingsCardCenter;
         TickSettings(L, now);
 
+        TickMenuMotion(now, L.MenuWidth);
         TickItems();
         TickTitle(now, state, L);
     }
@@ -3287,7 +3327,9 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         item.Group.alpha = a;
         var active = a > .001f || item.Shown;
         if (item.Rect.gameObject.activeSelf != active) item.Rect.gameObject.SetActive(active);
-        item.Rect.anchoredPosition = item.Base + new Vector2(item.GiveX.Current, item.GiveY.Current) + Vector2.down * item.Rise.Current;
+        // ESC 2: a card put away goes home, so its next deal or fade starts from its place.
+        if (!active && item.X.Target != 0f) item.X.Snap(0f);
+        item.Rect.anchoredPosition = item.Base + new Vector2(item.GiveX.Current + item.X.Current, item.GiveY.Current) + Vector2.down * item.Rise.Current;
         item.Rect.localScale = Vector3.one * item.Scale.Current;
     }
 
@@ -3321,8 +3363,10 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         var loaded = FrontRoomsHandheld.StartupReady && now >= FrontRoomsHandheld.StartupReadyAt + 1f;
         if (titleShownAt > 0f && now >= titleShownAt && loaded && !titlePrompt.Shown)
         {
-            titlePrompt.Shown = true;
-            titlePrompt.Alpha.Restart(0f, 1f, Reduced ? .2f : .6f, Ease.InOutSine);
+            // ESC 2 (DESIGN §11.3): when it comes is unchanged; it comes as one card dealt from the right (0.04 s after it is due,
+            // 2.34 % of the menu's width out, OutQuart over 0.14 s, alpha OutCubic(u/0.10); Reduce Motion: in place, seen
+            // OutCubic((t - 0.02)/0.10)), no longer a 0.6 s fade. The prompt and its legend are one block: one card.
+            StartMenuMotion(3, true, now);
         }
         // Static once in: the corridor already moves. If a "waiting" signal ever returns, it is a hard on/off of a
         // solid element (a block cursor, 0.6 s / 0.6 s, off under REDUCE FLASHING), never an alpha ramp on the words.
@@ -3338,7 +3382,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         var basePoint = titlePrompt.Base;
         basePoint.y = Mathf.Max(basePoint.y, L.SafeBottom + 8f - bottom);
         titlePrompt.Base = basePoint;
-        titlePrompt.Rect.anchoredPosition = basePoint + Vector2.down * titlePrompt.Rise.Current;
+        titlePrompt.Rect.anchoredPosition = basePoint + new Vector2(titlePrompt.X.Current, -titlePrompt.Rise.Current);
     }
 
     // ---------------------------------------------------------------- settings
@@ -4110,6 +4154,191 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     void SheetChipAlpha(FrontRoomsTouchControls.Button button, float alpha)
     {
         if (chips.TryGetValue(button, out var item)) item.Alpha.Snap(alpha);
+    }
+
+    /// <summary>
+    /// ESC 2 on the menu cards (DESIGN §11): <paramref name="screen"/> (1 the pause card, 2 CAUGHT, 3 TAP TO START) dealt in or
+    /// leaving, from where everything stands, on the switch clock (t = 1/60 s on the press frame). In: the frame seen
+    /// OutCubic((t - 0.03)/0.09); card k from the right at 0.04 + k Δ, Δ = min(0.014, 0.06/(slots - 1)), 2.34 % of the menu's
+    /// width out, OutQuart over 0.14 s, alpha OutCubic(u/0.10); a card still showing at the press turns round at once from its x
+    /// and alpha. Out: the frame 1 - OutCubic(t/0.05); card k back right from k min(0.008, 0.04/(n - 1)), 1.75 % over 0.05 s at
+    /// a0 (1 - u/0.05)^2.5. Reduce Motion: no movement, no stagger, seen OutCubic((t - 0.02)/0.10) in, out in 0.06 s.
+    /// </summary>
+    void StartMenuMotion(int screen, bool dealIn, float now)
+    {
+        MenuCards();
+        if (menuScreen != 0 && menuScreen != screen) EndMenuMotion();
+        CutSheetClose();
+        var c = now - Mathf.Min(FrontRoomsTouchMotion.Delta, 1f / 60f);
+        var reduced = Reduced;
+        menuScreen = screen;
+        menuIn = dealIn;
+        var frameItems = MenuFrame(screen);
+        if (frameItems != null)
+        {
+            // From where it stands (while it moves its items' alpha is the frame's Pa); the frame's clock is the menu's until rest.
+            frameFrom = Mathf.Pow(Mathf.Clamp01(frameItems[0].Alpha.Current), 1f / 2.2f);
+            frameTo = dealIn ? 1f : 0f;
+            frameAt = c + (dealIn ? (reduced ? HandIn : FrameInAt) : 0f);
+            frameDur = dealIn ? (reduced ? HandInS : FrameIn) : (reduced ? HandOutS : FrameOut);
+            // Each item from its own alpha (an old fade's stagger may have them apart): seen from its own, on the frame's clock.
+            foreach (var item in frameItems)
+            {
+                item.A0 = item.Alpha.Current;
+                Hold(item, dealIn);
+            }
+        }
+        var cards = MenuCardsOf(screen, out var slots);
+        // The wave's last slot: in, the screen's own (TRY AGAIN keeps its own time, below); out, the highest card still showing.
+        var last = 0;
+        for (var i = 0; i < cards.Length; i++)
+        {
+            var item = cards[i];
+            item.X0 = item.X.Current;
+            item.A0 = item.Alpha.Current;
+            Hold(item, dealIn);
+            if (dealIn ? item != tryAgainChip : item.A0 > .003f) last = Mathf.Max(last, slots[i]);
+        }
+        if (dealIn) openAt = c;
+        else closeAt = c;
+        menuStep = dealIn ? Mathf.Min(DealStep, DealSpread / Mathf.Max(1, last)) : Mathf.Min(OutStep, OutSpread / Mathf.Max(1, last));
+    }
+
+    /// <summary>ESC 2 on the menu cards: this frame's frame alpha and each card's x and alpha; at rest exactly 1 (or 0, home), the
+    /// frame's clock handed back at its rest, 0 (the sheet's own: a sheet opening next starts its frame from 0, as before).</summary>
+    void TickMenuMotion(float now, float width)
+    {
+        if (menuScreen == 0) return;
+        var reduced = Reduced;
+        var moving = false;
+        var frameItems = MenuFrame(menuScreen);
+        if (frameItems != null)
+        {
+            // Each from its own seen at the press to the frame's target, on the frame's clock; exactly the target once it is up.
+            moving = now < frameAt + frameDur;
+            var e = moving ? FrontRoomsTouchMotion.Evaluate(Ease.OutCubic, (now - frameAt) / frameDur) : 1f;
+            foreach (var item in frameItems)
+            {
+                var s0 = Mathf.Pow(Mathf.Clamp01(item.A0), 1f / 2.2f);
+                item.Alpha.Snap(moving ? Pa(s0 + (frameTo - s0) * e) : Pa(frameTo));
+            }
+        }
+        var cards = MenuCardsOf(menuScreen, out var slots);
+        for (var i = 0; i < cards.Length; i++)
+        {
+            var item = cards[i];
+            float x, a;
+            if (menuIn)
+            {
+                // A card still showing turns round at once (input never waits); the others on their beats.
+                var at = openAt + (reduced || item.A0 > .003f ? 0f : DealInAt + slots[i] * menuStep);
+                // TRY AGAIN comes when it takes a press (TC's TryAgainDelay: a thumb still pressed from the chase).
+                if (item == tryAgainChip) at = Mathf.Max(at, caughtStart + FrontRoomsTouchControls.TryAgainDelay);
+                var u = now - at;
+                var s0 = Mathf.Pow(Mathf.Clamp01(item.A0), 1f / 2.2f);
+                var x0 = item.A0 > .003f ? item.X0 : DealInShare * width;
+                x = reduced ? 0f : x0 * (1f - FrontRoomsTouchControls.OutQuart(u / DealInX));
+                a = reduced ? Pa(s0 + (1f - s0) * FrontRoomsTouchMotion.Evaluate(Ease.OutCubic, (u - HandIn) / HandInS))
+                    : item.A0 + (1f - item.A0) * FrontRoomsTouchMotion.Evaluate(Ease.OutCubic, u / DealInA);
+                if (u < (reduced ? HandIn + HandInS : DealInX)) moving = true;
+                else { x = 0f; a = 1f; }
+            }
+            else
+            {
+                var u = now - closeAt - (reduced ? 0f : slots[i] * menuStep);
+                x = reduced ? item.X0 : item.X0 + DealOutShare * width * Mathf.Clamp01(u / DealOutS);
+                a = reduced ? Pa(Mathf.Pow(Mathf.Clamp01(item.A0), 1f / 2.2f) * (1f - FrontRoomsTouchMotion.Evaluate(Ease.OutCubic, u / HandOutS)))
+                    : item.A0 * Mathf.Pow(1f - Mathf.Clamp01(u / DealOutS), 2.5f);
+                if (u < (reduced ? HandOutS : DealOutS)) moving = true;
+                else { x = 0f; a = 0f; }
+            }
+            item.X.Snap(x);
+            item.Alpha.Snap(a);
+        }
+        if (moving) return;
+        if (frameItems != null)
+        {
+            frameFrom = frameTo = 0f;
+            frameAt = -10f;
+        }
+        menuScreen = 0;
+    }
+
+    /// <summary>ESC 2: the menu cards' motion handed over (the sheet, the END RUN question or another screen takes the items, as
+    /// before): each eases on from where it stands with the old fade (shown: to 1 and home; hidden: to 0 where it is), and the
+    /// frame's clock goes back to its rest, 0, so the sheet opening from the pause card starts its frame from 0 (land_escsheet).</summary>
+    void EndMenuMotion()
+    {
+        if (menuScreen == 0) return;
+        var frameItems = MenuFrame(menuScreen);
+        if (frameItems != null)
+        {
+            foreach (var item in frameItems) Settle(item);
+            frameFrom = frameTo = 0f;
+            frameAt = -10f;
+        }
+        foreach (var item in MenuCardsOf(menuScreen, out _)) Settle(item);
+        menuScreen = 0;
+    }
+
+    void Settle(Item item)
+    {
+        item.Alpha.Restart(item.Alpha.Current, item.Shown ? 1f : 0f, Dur(.14f), item.Shown ? Ease.OutCubic : Ease.InCubic);
+        if (item.Shown) item.X.Restart(item.X.Current, 0f, Dur(.14f), Ease.OutCubic);
+    }
+
+    static void Hold(Item item, bool on)
+    {
+        item.Shown = on;
+        if (!on) return;
+        item.Rise.Snap(0f);
+        item.Scale.Snap(1f);
+    }
+
+    /// <summary>ESC 2: a menu card taking the frame's clock while the sheet is still closing ends that close at once (newest wins; 0.09 s
+    /// of it at most was left): the card put away with its two chips, then cleared as after any close (TickSettings).</summary>
+    void CutSheetClose()
+    {
+        if (!closing) return;
+        closing = closePending = false;
+        settingsCard.Alpha.Snap(0f);
+        if (!chipsByFrame) return;
+        chipsByFrame = false;
+        if (chips.TryGetValue(FrontRoomsTouchControls.Button.Restart, out var restart) && !restart.Shown) restart.Alpha.Snap(0f);
+        if (chips.TryGetValue(FrontRoomsTouchControls.Button.SettingsClose, out var close) && !close.Shown) close.Alpha.Snap(0f);
+    }
+
+    /// <summary>ESC 2: each menu screen's frame and its cards in slot order, made once. The pause card: RESUME, SETTINGS, RESTART,
+    /// RETURN TITLE (reading order, the old stagger's); CAUGHT: its four numbers (each with its label, one card each), the rule
+    /// with its line (one card), TRY AGAIN; TAP TO START with its legend: one card.</summary>
+    void MenuCards()
+    {
+        if (pauseCards != null) return;
+        pauseFrame = new[] { pauseTitle, pauseMeta, legendA, legendB };
+        caughtFrame = new[] { caughtTitle, caughtSubtitle };
+        tryAgainChip = chips[FrontRoomsTouchControls.Button.TryAgain];
+        pauseCards = new[]
+        {
+            chips[FrontRoomsTouchControls.Button.Resume], chips[FrontRoomsTouchControls.Button.Settings],
+            chips[FrontRoomsTouchControls.Button.Restart], chips[FrontRoomsTouchControls.Button.ReturnTitle],
+        };
+        pauseSlots = new[] { 0, 1, 2, 3 };
+        caughtCards = new[]
+        {
+            caughtNumbers[0], caughtLabels[0], caughtNumbers[1], caughtLabels[1], caughtNumbers[2], caughtLabels[2],
+            caughtNumbers[3], caughtLabels[3], caughtRule, caughtLine, tryAgainChip,
+        };
+        caughtSlots = new[] { 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5 };
+        promptCards = new[] { titlePrompt };
+        promptSlots = new[] { 0 };
+    }
+
+    Item[] MenuFrame(int screen) => screen == 1 ? pauseFrame : screen == 2 ? caughtFrame : null;
+
+    Item[] MenuCardsOf(int screen, out int[] slots)
+    {
+        slots = screen == 1 ? pauseSlots : screen == 2 ? caughtSlots : promptSlots;
+        return screen == 1 ? pauseCards : screen == 2 ? caughtCards : promptCards;
     }
 
     /// <summary>A section's words sit this far under its middle.</summary>

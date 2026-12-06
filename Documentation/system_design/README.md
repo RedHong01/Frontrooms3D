@@ -10,6 +10,10 @@
 | `views.json` | Data for the single-question views: **encounter timeline** (4 lanes, illustrative seconds); **knowledge layers** (who knows what, plus the flows between layers); **verbs × objects** (noise and Attention per action and object); **Relay states** (9 states and 10 transitions) |
 | **Live view** | **System Atlas** (平面视觉 · 信息设计), generated from these files. **Two links, one per Claude account** (Red, 2026-10-22, in the 信息设计 chat: keep both). Account A: https://claude.ai/artifact/FEPpCB6X8syv17wWXE1P3y. Account B: https://claude.ai/artifact/ErXVG51q42vUcJ7ns9GGEJ. Each account's session republishes only its own link, and neither account can open the other's. **The link on the account Red is using is current; check the data date at the top of the page.** It is rebuilt by `~/FrontRoomsVisualWork/info_type/atlas/build.py`, which also lints the data. The A0 sheet (Figma 3239:126) is frozen, and will be kept only if Red wants a print version |
 
+**2026-12-05r (A88 detail):** with the room label gone, a touch on its old place turns the view (the keep-out freed, 交互设计 told); 关卡设计's combined test row 73. 62 systems, 83 edges, 133 decisions.
+
+**2026-12-05q (touch cards in; the room label out):** 交互设计's touch pause card, caught card and TAP TO START take the motion since 19:43 (A87; touch draws no run-end screen); the close-up's hint line leaves with it since 19:36-19:39 (关卡设计, 游戏视觉); the HUD's top-left room label is out of play on every floor and platform since 19:44 (A88, 关卡设计). Not yet run in Unity. 62 systems, 83 edges, 133 decisions.
+
 **2026-12-05p (the HUD's room label goes):** Red, 19:37 in 系统设计's chat, with a screenshot: "同时我需要你把这个在全项目去掉，以后不需要这个UI部分了。" = the top-left room label (LEVEL 0 / THE MAZE and its ZONE line) leaves every floor and platform (A88, under L1); handed to 关卡设计, not done yet. 62 systems, 83 edges, 133 decisions.
 
 **2026-12-05o (A87: the phones are the touch platforms):** Red, 19:37 in 系统设计's chat: "是，触屏版" = A87's "手机的" means the touch platforms; the in-game phone's raise and reader keep their motion (its screen change already deals, A85). 62 systems, 83 edges, 132 decisions.
