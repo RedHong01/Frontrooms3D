@@ -6,6 +6,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshSocket.h"
 #include "Engine/World.h"
+#include "FrontRoomsPhoneCardPrint.h"
 #include "FrontRoomsPlayerPhone.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInterface.h"
@@ -22,9 +23,9 @@ namespace
     constexpr float ReturnSeconds = 0.40f;
     constexpr float CardDelay = 0.12f;
 
-    UStaticMesh* FindChargerMesh(const TCHAR* Kit)
+    UStaticMesh* FindChargerMesh(const TCHAR* Kit, const TCHAR* Part = nullptr)
     {
-        const FString Object = FString::Printf(TEXT("%s_%s_LOD0"), Kit, Kit);
+        const FString Object = FString::Printf(TEXT("%s_%s_LOD0"), Kit, Part ? Part : Kit);
         const FString Path = FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Props/%s/%s.%s"), Kit, *Object, *Object);
         return ConstructorHelpers::FObjectFinderOptional<UStaticMesh>(*Path).Get();
     }
@@ -71,6 +72,7 @@ UFrontRoomsPhoneChargerShotComponent::UFrontRoomsPhoneChargerShotComponent()
 {
     PrimaryComponentTick.bCanEverTick = false;
     SetMesh = FindChargerMesh(TEXT("Kit_PhoneChargeSet"));
+    FoundCardMesh = FindChargerMesh(TEXT("Kit_PhoneChargeSet"), TEXT("card"));
     CardMesh = FindChargerMesh(TEXT("Kit_PhoneChargeCard"));
     ConstructorHelpers::FObjectFinderOptional<UMaterialInterface> Plastic(
         TEXT("/Game/FrontRooms/UnityImported/Materials/M_Prop_PhonePlastic.M_Prop_PhonePlastic"), LOAD_NoWarn);
@@ -86,8 +88,10 @@ bool UFrontRoomsPhoneChargerShotComponent::BeginShot(UFrontRoomsPlayerPhoneCompo
 
     FVector FoundFace;
     FQuat FoundBasis;
-    if (!ReadFace(SetMesh, TEXT("card"), TEXT("card_dir"), TEXT("card_up"), FoundFace, FoundBasis) ||
-        !ReadFace(CardMesh, TEXT("face"), TEXT("face_dir"), TEXT("up"), CardFace, CardBasis)) return false;
+    // Both set meshes use the kit origin. The split import stores the authored anchors on the found card.
+    const bool bFoundCardPose = ReadFace(SetMesh, TEXT("card"), TEXT("card_dir"), TEXT("card_up"), FoundFace, FoundBasis) ||
+        ReadFace(FoundCardMesh, TEXT("card"), TEXT("card_dir"), TEXT("card_up"), FoundFace, FoundBasis);
+    if (!bFoundCardPose || !ReadFace(CardMesh, TEXT("face"), TEXT("face_dir"), TEXT("up"), CardFace, CardBasis)) return false;
     const FQuat FoundRotation = FoundBasis * CardBasis.Inverse();
     FoundCard = FTransform(FoundRotation, FoundFace - FoundRotation.RotateVector(CardFace));
 
@@ -98,6 +102,7 @@ bool UFrontRoomsPhoneChargerShotComponent::BeginShot(UFrontRoomsPlayerPhoneCompo
         ShutdownShot();
         return false;
     }
+    FrontRoomsPhoneCardPrint::Follow(*CardPart, CardPrintLanguage);
     if (HeldPlastic)
     {
         const TArray<FStaticMaterial>& Slots = SetMesh->GetStaticMaterials();
@@ -141,6 +146,7 @@ void UFrontRoomsPhoneChargerShotComponent::TickShot(float RealDelta)
         return;
     }
 
+    FrontRoomsPhoneCardPrint::Follow(*CardPart, CardPrintLanguage);
     const float Step = FMath::Clamp(RealDelta, 0.0f, 0.25f);
     Time += Step;
     if (IsReading())
@@ -192,6 +198,7 @@ void UFrontRoomsPhoneChargerShotComponent::ShutdownShot()
     RemovePart(CardPart.Get());
     SetPart = nullptr;
     CardPart = nullptr;
+    CardPrintLanguage.Reset();
     SourcePhone.Reset();
     ViewCamera.Reset();
     ViewPlayer.Reset();

@@ -543,14 +543,23 @@ public sealed class FrontRoomsDoorLite : MonoBehaviour
     static readonly Dictionary<Vector4, Mesh> holedUnits = new Dictionary<Vector4, Mesh>();
 
     /// <summary>
+    /// The X thickness the holed leaf proxies are built at (X +-0.05, SPEC 1.7's box). Door shadow proxy fix (2026-12-05): the
+    /// proxy keeps this X while its leaf is latched and FrontRoomsDoorRig scales it on the transform to LeafShadowInset inside its
+    /// own leaf's slab faces (36 mm on a 44 mm map leaf) once the leaf leaves its frame; the holes run along X, so they stay exact,
+    /// and one mesh per form still serves every leaf.
+    /// </summary>
+    public const float HoledShadowThickness = .10f;
+
+    /// <summary>
     /// The D1.6 leaf's shadows-only proxy with the lite's hole (about 32 triangles, one shared mesh per form): the box of
-    /// FrontRoomsInteractableKit's cube proxy (X +-0.05, Y 0.015..2.095, Z 0.02..0.98) with a through-hole over the
-    /// visible glass, so a lamp in the room behind throws a lit rectangle through the lite. Door-root metres.
+    /// FrontRoomsInteractableKit's proxy (Y 0.015..2.095, Z 0.02..0.98; X +-HoledShadowThickness / 2 here, the kit scales it
+    /// to its leaf) with a through-hole over the visible glass, so a lamp in the room behind throws a lit rectangle through the
+    /// lite. Door-root metres.
     /// </summary>
     public static Mesh HoledShadowBox(Vector4 rect)
     {
         if (holedShadows.TryGetValue(rect, out var cached) && cached != null) return cached;
-        var m = HoledBox(new Vector3(.10f, 2.08f, .96f), new Vector3(0f, 1.055f, .5f), rect, "Leaf shadow (holed, " + Mathf.RoundToInt((rect.y - rect.x) / .0254f) + " x " + Mathf.RoundToInt((rect.w - rect.z) / .0254f) + ")");
+        var m = HoledBox(new Vector3(HoledShadowThickness, 2.08f, .96f), new Vector3(0f, 1.055f, .5f), rect, "Leaf shadow (holed, " + Mathf.RoundToInt((rect.y - rect.x) / .0254f) + " x " + Mathf.RoundToInt((rect.w - rect.z) / .0254f) + ")");
         holedShadows[rect] = m;
         return m;
     }
@@ -567,7 +576,7 @@ public sealed class FrontRoomsDoorLite : MonoBehaviour
         if (holedShadows2.TryGetValue(key, out var cached) && cached != null) return cached;
         var lo = rect.z < rect2.z ? rect : rect2;
         var hi = rect.z < rect2.z ? rect2 : rect;
-        var m = HoledStack(new Vector3(.10f, 2.08f, .96f), new Vector3(0f, 1.055f, .5f), rect.x, rect.y, lo.z, lo.w, hi.z, hi.w,
+        var m = HoledStack(new Vector3(HoledShadowThickness, 2.08f, .96f), new Vector3(0f, 1.055f, .5f), rect.x, rect.y, lo.z, lo.w, hi.z, hi.w,
             "Leaf shadow (holed, lite + louvre)");
         holedShadows2[key] = m;
         return m;
@@ -580,7 +589,7 @@ public sealed class FrontRoomsDoorLite : MonoBehaviour
     public static Mesh HoledShadowBoxRound(Vector4 rect)
     {
         if (holedRound.TryGetValue(rect, out var cached) && cached != null) return cached;
-        var m = HoledRound(new Vector3(.10f, 2.08f, .96f), new Vector3(0f, 1.055f, .5f), rect, 32, "Leaf shadow (holed, porthole)");
+        var m = HoledRound(new Vector3(HoledShadowThickness, 2.08f, .96f), new Vector3(0f, 1.055f, .5f), rect, 32, "Leaf shadow (holed, porthole)");
         holedRound[rect] = m;
         return m;
     }

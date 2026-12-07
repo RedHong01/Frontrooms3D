@@ -1,4 +1,7 @@
 #include "FrontRoomsPoolRouteWorld.h"
+#include "FrontRoomsPoolRouteGallerySession.h"
+#include "FrontRoomsStructuresGalleryTravel.h"
+#include "FrontRoomsStructuresGalleryWalkerBody.h"
 
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -17,6 +20,8 @@
 #include "FrontRoomsExitEnvironment.h"
 #include "FrontRoomsPoolRouteMaterials.h"
 #include "FrontRoomsPoolRouteWater.h"
+#include "FrontRoomsPoolReflectionBinding.h"
+#include "FrontRoomsPoolPlanarRoute.h"
 #include "FrontRoomsPoolRouteLive.h"
 #include "FrontRoomsPoolRouteStandIns.h"
 #include "FrontRoomsPoolFixtureScene.h"
@@ -24,6 +29,8 @@
 #include "FrontRoomsPoolNicheThrow.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "FrontRoomsPoolValanceScene.h"
 #include "String/LexFromString.h"
 #include "../../../UnrealCore/FrontRoomsMapArch.hpp"
@@ -201,19 +208,23 @@ namespace
     {
         FRouteMesh Surface{true};
         FRouteMesh WaterSurface{true};
+        TOptional<FRouteMesh> PlanarReceivers;
         FRouteMesh Walk{false};
         TArray<FDoorPlacement> Doors;
         TArray<FPoolFixture> Fixtures;
         std::vector<Rings::WaterBody> OpticalWater;
 
-        FPoolBuild(AActor& InOwner, TArray<UMaterialInterface*>& InMaterials, Liquids::FRingFrame* RingFrame)
+        FPoolBuild(AActor& InOwner, TArray<UMaterialInterface*>& InMaterials, Liquids::FRingFrame* RingFrame,
+            const FrontRoomsPoolPlanarRoute::FState* Planar)
             : Owner(InOwner), Materials(InMaterials)
         {
+            if (Planar) PlanarReceivers.Emplace(true);
             for (const auto Kind : {Liquids::EKind::Level, Liquids::EKind::Club, Liquids::EKind::Dark})
             {
                 const auto Index = static_cast<uint8>(Kind);
-                auto* Optical = FrontRoomsSurfaceBinding::PrepareForDraw(Liquids::LoadSurface(Kind));
-                if (Optical && RingFrame)
+                auto* Optical = Planar ? Planar->Surface(Kind) :
+                    FrontRoomsSurfaceBinding::PrepareForDraw(Liquids::LoadSurface(Kind));
+                if (!Planar && Optical && RingFrame)
                     if (auto* SurfaceInstance = RingFrame->Bind(*Optical, Owner)) Optical = SurfaceInstance;
                 WaterSlots[Index] = AddOptional(Optical, Water);
                 SheetSlots[Index] = AddOptional(Liquids::LoadSurface(Kind, true), Water);
@@ -228,15 +239,17 @@ namespace
             return bSheet ? SheetSlots[Index] : WaterSlots[Index];
         }
 
-        void AddOpticalWater(FVector Min, FVector Max)
+        FRouteMesh& HorizontalWater(FVector Min, FVector Max, int32 Material)
         {
+            if (Material == Water) return WaterSurface;
             // Source Scene 4 registers only flat, unscaled horizontal stand-in quads as real water bodies.
             const FTransform& Transform = Owner.GetActorTransform();
             if (Transform.GetRotation().AngularDistance(FQuat::Identity) > FMath::DegreesToRadians(.01) ||
-                !Transform.GetScale3D().Equals(FVector::OneVector, .001)) return;
+                !Transform.GetScale3D().Equals(FVector::OneVector, .001)) return WaterSurface;
             const auto A = WaterMetres(Transform.TransformPosition(Min));
             const auto B = WaterMetres(Transform.TransformPosition(Max));
             OpticalWater.push_back({static_cast<int32>(OpticalWater.size()) + 1, A.x, A.z, B.x, B.z, A.y});
+            return PlanarReceivers.IsSet() ? PlanarReceivers.GetValue() : WaterSurface;
         }
 
         int32 CeilingCaustics(ZoneTheme Theme) const { return CausticSlots[WaterIndex(Theme)]; }
@@ -266,7 +279,6 @@ namespace
             Walk.Box(A, B, Material);
         }
 
-    private:
         static uint8 WaterIndex(ZoneTheme Theme)
         {
             if (Theme == ZoneTheme::PoolClub) return static_cast<uint8>(Liquids::EKind::Club);
@@ -274,6 +286,7 @@ namespace
             return static_cast<uint8>(Liquids::EKind::Level);
         }
 
+    private:
         int32 AddOptional(UMaterialInterface* Material, int32 Fallback)
         {
             return Material ? Materials.AddUnique(Material) : Fallback;
@@ -452,8 +465,8 @@ namespace
             const int32 WaterMaterial = Out.SurfaceWater(Room.Theme);
             const FVector Min = AtHeight(P, Z);
             const FVector Max = AtHeight(P + X + Y, Z);
-            Out.WaterSurface.Quad(Min, AtHeight(P + X, Z), Max, AtHeight(P + Y, Z), FVector::UpVector, WaterMaterial);
-            if (WaterMaterial != Water) Out.AddOpticalWater(Min, Max);
+            Out.HorizontalWater(Min, Max, WaterMaterial).Quad(Min, AtHeight(P + X, Z), Max, AtHeight(P + Y, Z),
+                FVector::UpVector, WaterMaterial);
             const int32 Overlay = Out.CeilingCaustics(Room.Theme);
             if (Overlay != INDEX_NONE)
             {
@@ -938,8 +951,8 @@ AFrontRoomsPoolRouteWorld::AFrontRoomsPoolRouteWorld()
     CollisionMesh->SetupAttachment(RouteRoot);
     CollisionMesh->SetVisibility(false);
     CollisionMesh->SetHiddenInGame(true);
-    CollisionMesh->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
-    CollisionMesh->SetComplexAsSimpleCollisionEnabled(true, false);
+    // The saved route has no walk mesh. Build collision at runtime to keep BodySetup off the class archetype.
+    CollisionMesh->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
 }
 
 bool AFrontRoomsPoolRouteWorld::SetPlans(FString InVariantA, FString InVariantB, FString& Error)
@@ -1012,7 +1025,7 @@ bool AFrontRoomsPoolRouteWorld::PrepareNativeSeed(TOptional<int32> Requested, FS
     return true;
 }
 
-bool AFrontRoomsPoolRouteWorld::BuildVariant(int32 Variant, FString& Error)
+bool AFrontRoomsPoolRouteWorld::BuildVariant(int32 Variant, FString& Error, TOptional<int32> RequiredSeed)
 {
     if (Variant != 0 && Variant != 1)
     {
@@ -1028,6 +1041,11 @@ bool AFrontRoomsPoolRouteWorld::BuildVariant(int32 Variant, FString& Error)
     if (!Next || Next->Variant != Variant || Next->Focus.IsEmpty())
     {
         Error = TEXT("The embedded plan has the wrong variant or no authored focus.");
+        return false;
+    }
+    if (RequiredSeed.IsSet() && Next->Seed != *RequiredSeed)
+    {
+        Error = TEXT("The rebuilt Structures pool route did not preserve its accepted gallery seed.");
         return false;
     }
 
@@ -1065,7 +1083,18 @@ bool AFrontRoomsPoolRouteWorld::BuildVariant(int32 Variant, FString& Error)
 
     TSharedPtr<Liquids::FRingFrame> NewRingFrame;
     if (GetWorld()->IsGameWorld() && FApp::CanEverRender()) NewRingFrame = MakeShared<Liquids::FRingFrame>();
-    FPoolBuild Build(*this, Materials, NewRingFrame.Get());
+    TSharedPtr<FrontRoomsPoolPlanarRoute::FState> NewPlanar;
+    if (NewRingFrame && FrontRoomsPoolPlanarRoute::FState::Requested(GetWorld()))
+    {
+        NewPlanar = MakeShared<FrontRoomsPoolPlanarRoute::FState>();
+        FString PlanarError;
+        if (!NewPlanar->Prepare(*this, *NewRingFrame, PlanarError))
+        {
+            NewPlanar.Reset();
+            UE_LOG(LogTemp, Warning, TEXT("Scene4 is using stock water because of %s."), *PlanarError);
+        }
+    }
+    FPoolBuild Build(*this, Materials, NewRingFrame.Get(), NewPlanar.Get());
     for (const FCell& C : Next->Cells)
         if (const FRoom* Room = Next->FindRoom(C.Room))
             BuildCell(Build, C, *Room);
@@ -1199,7 +1228,7 @@ bool AFrontRoomsPoolRouteWorld::BuildVariant(int32 Variant, FString& Error)
         Light->SetupAttachment(RouteRoot);
         Light->SetMobility(EComponentMobility::Movable);
         Light->SetRelativeLocation(Fixture.Position);
-        Light->SetLightColor(Fixture.Color);
+        Light->SetLightColor(Fixture.Color, false);
         Light->SetCastShadows(false);
         Light->SetAttenuationRadius(Fixture.Range * Metre);
         Light->SetIntensityUnits(ELightUnits::Lumens);
@@ -1207,12 +1236,36 @@ bool AFrontRoomsPoolRouteWorld::BuildVariant(int32 Variant, FString& Error)
         Light->RegisterComponent();
         RouteLights.Add(Light);
     }
+    PlanarRoute.Reset();
     SurfaceMesh->ConfigureMaterialSet(Materials);
     SurfaceMesh->SetMesh(MoveTemp(Build.Surface.Mesh));
     WaterMesh->ConfigureMaterialSet(Materials);
     WaterMesh->SetMesh(MoveTemp(Build.WaterSurface.Mesh));
+    if (Build.PlanarReceivers.IsSet() && (PlanarReceiverMesh || Build.PlanarReceivers->Mesh.TriangleCount() > 0))
+    {
+        if (!PlanarReceiverMesh)
+        {
+            PlanarReceiverMesh = NewObject<UDynamicMeshComponent>(this, TEXT("RoutePlanarReceivers"), RF_Transient);
+            AddInstanceComponent(PlanarReceiverMesh);
+            PlanarReceiverMesh->SetupAttachment(RouteRoot);
+            PlanarReceiverMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            PlanarReceiverMesh->SetCastShadow(false);
+        }
+        PlanarReceiverMesh->ConfigureMaterialSet(Materials);
+        PlanarReceiverMesh->SetMesh(MoveTemp(Build.PlanarReceivers->Mesh));
+        if (!PlanarReceiverMesh->IsRegistered()) PlanarReceiverMesh->RegisterComponent();
+    }
+    else if (PlanarReceiverMesh)
+    {
+        RemoveInstanceComponent(PlanarReceiverMesh);
+        PlanarReceiverMesh->DestroyComponent();
+        PlanarReceiverMesh = nullptr;
+    }
+    CollisionMesh->SetComplexAsSimpleCollisionEnabled(true, false);
     CollisionMesh->SetMesh(MoveTemp(Build.Walk.Mesh));
     CollisionMesh->UpdateCollision(false);
+    if (CollisionMesh->GetCollisionProfileName() != UCollisionProfile::BlockAll_ProfileName)
+        CollisionMesh->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
     ClearWallBoxes();
     BuildWallBoxes(*Next);
     Valances = MoveTemp(NewValances);
@@ -1224,8 +1277,50 @@ bool AFrontRoomsPoolRouteWorld::BuildVariant(int32 Variant, FString& Error)
         WaterRingFrame->Update({}, {}, static_cast<float>(WaterRipples->ClockSeconds()));
     WaterRingFrame = MoveTemp(NewRingFrame);
     WaterRipples->ReplaceWater(std::move(Build.OpticalWater));
+    if (FrontRoomsPoolPlanarRoute::SupportsScene4Reflections(GetWorld()) || (NewPlanar && PlanarReceiverMesh) ||
+        (FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsPoolAuthoredProbes")) &&
+         GetWorld()->IsGameWorld() && FApp::CanEverRender()))
+    {
+        TSet<int32> WetRooms;
+        for (const FCell& CellData : Next->Cells)
+            if (CellData.Terrain.HasWater()) WetRooms.Add(CellData.Room);
+
+        TArray<FrontRoomsPoolReflection::FVolume> Volumes;
+        const FTransform Transform = GetActorTransform();
+        for (const FRoom& Room : Next->Rooms)
+        {
+            if (Room.Width * Room.Depth < 8 || !WetRooms.Contains(Room.Index) ||
+                Build.SurfaceWater(Room.Theme) == Water) continue;
+            const FVector Min = AtHeight(CellPoint(Room.Origin), Room.BaseY * Metre);
+            const FVector Max = AtHeight(CellPoint(Room.Origin + FIntPoint(Room.Width, Room.Depth)), Room.CeilingY * Metre);
+            const FBox Bounds(Min, Max);
+            const auto Kind = static_cast<Liquids::EKind>(FPoolBuild::WaterIndex(Room.Theme));
+            Volumes.Add({Bounds.TransformBy(Transform), Transform.TransformPosition(Bounds.GetCenter()), Kind});
+        }
+
+        if (!ExperimentalProbes) ExperimentalProbes = MakeShared<FrontRoomsPoolReflection::FBinding>();
+        FString ProbeError;
+        if (!ExperimentalProbes->Install(*this, Volumes, ProbeError))
+        {
+            ExperimentalProbes.Reset();
+            UE_LOG(LogTemp, Warning, TEXT("Scene4 authored reflection probes could not load (%s)."), *ProbeError);
+        }
+        else UE_LOG(LogTemp, Display, TEXT("Scene4 installed %d authored route-owned box probes."),
+            ExperimentalProbes->Num());
+    }
+    else ExperimentalProbes.Reset();
     Plan = Next;
+    if (PlanarReceiverMesh) PlanarRoute = MoveTemp(NewPlanar);
+    if (PlanarRoute && !PlanarTickHandle.IsValid())
+        PlanarTickHandle = FWorldDelegates::OnWorldTickEnd.AddUObject(this, &AFrontRoomsPoolRouteWorld::TickPlanarReflections);
+    else if (!PlanarRoute && PlanarTickHandle.IsValid())
+    {
+        FWorldDelegates::OnWorldTickEnd.Remove(PlanarTickHandle);
+        PlanarTickHandle.Reset();
+    }
     if (!Plan->Focus.IsValidIndex(CurrentFocus)) CurrentFocus = 0;
+    if (auto* Session = UFrontRoomsPoolRouteGallerySession::For(GetWorld()))
+        Session->Selection = UFrontRoomsPoolRouteGallerySession::FSelection{Plan->Seed, Plan->Variant, !NativeModuleLibrary.IsEmpty()};
 
     UE_LOG(LogTemp, Display, TEXT("Structures pool route B%d: seed %d, variant %c, hash %s, %d rooms, %d foci."),
         Plan->Floor - 1, Plan->Seed, Variant == 0 ? TEXT('A') : TEXT('B'), *Plan->PlanHash, Plan->Rooms.Num(), Plan->Focus.Num());
@@ -1317,7 +1412,10 @@ void AFrontRoomsPoolRouteWorld::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     const auto* Controller = GetWorld()->GetFirstPlayerController();
     const APawn* Pawn = Controller ? Controller->GetPawn<APawn>() : nullptr;
-    const TOptional<FVector> Listener = Pawn ? TOptional<FVector>(Pawn->GetActorLocation()) : TOptional<FVector>();
+    // Keep the listener at the same reference point when C raises the actor center above fixed feet.
+    TOptional<FVector> Listener;
+    if (Pawn)
+        Listener=Pawn->GetActorLocation()-FVector::UpVector*(Pawn->GetSimpleCollisionHalfHeight()-BodyHalfHeight);
     static const auto* Motion = IConsoleManager::Get().FindConsoleVariable(TEXT("FrontRooms.Phone.CameraMotion"));
     const bool bReduceMotion = Motion && Motion->GetFloat() <= 0.f;
     if (const auto* Walker = Cast<AFrontRoomsPoolRouteWalker>(Pawn))
@@ -1337,12 +1435,22 @@ void AFrontRoomsPoolRouteWorld::Tick(float DeltaSeconds)
         }, Listener);
 }
 
+void AFrontRoomsPoolRouteWorld::TickPlanarReflections(UWorld* World, ELevelTick TickType, float)
+{
+    if (World == GetWorld() && TickType == LEVELTICK_All && PlanarRoute && PlanarReceiverMesh && WaterRipples)
+        PlanarRoute->Update(*this, World->GetFirstPlayerController(), *WaterRipples, *PlanarReceiverMesh);
+}
+
 void AFrontRoomsPoolRouteWorld::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    FWorldDelegates::OnWorldTickEnd.Remove(PlanarTickHandle);
+    PlanarTickHandle.Reset();
+    PlanarRoute.Reset();
     Valances.Reset();
     Fixtures.Reset();
     NicheThrow.Reset();
     Niches.Reset();
+    ExperimentalProbes.Reset();
     WaterRingFrame.Reset();
     WaterRipples.Reset();
     ClearWallBoxes();
@@ -1379,7 +1487,9 @@ bool AFrontRoomsPoolRouteWorld::StandAt(APlayerController& Controller, int32 Foc
     CurrentFocus = FocusIndex;
     const FTransform Destination = FocusTransform();
     const FRotator View = Destination.Rotator();
-    if (!Pawn->TeleportTo(Destination.GetLocation(), FRotator(0., View.Yaw, 0.)))
+    // FocusTransform supplies an ordinary standing spawn. Recover the authored feet for the current capsule.
+    const FVector Center=Destination.GetLocation()+FVector::UpVector*(Pawn->GetSimpleCollisionHalfHeight()-BodyHalfHeight);
+    if (!Pawn->TeleportTo(Center, FRotator(0., View.Yaw, 0.)))
     {
         CurrentFocus = Previous;
         return false;
@@ -1423,7 +1533,7 @@ void AFrontRoomsPoolRouteWorld::UseDoor(APlayerController& Controller) const
     if (auto* Door = Cast<AFrontRoomsStreamedDoor>(Hit.GetActor()))
     {
         if (Door->GetOwner() != this) return;
-        const FVector Feet = Pawn->GetActorLocation() - FVector::UpVector * BodyHalfHeight;
+        const FVector Feet = Pawn->GetActorLocation() - FVector::UpVector * Pawn->GetSimpleCollisionHalfHeight();
         Door->TryLegacyUse(Feet, false);
     }
 }
@@ -1451,6 +1561,8 @@ AFrontRoomsPoolRouteWalker::AFrontRoomsPoolRouteWalker(const FObjectInitializer&
 void AFrontRoomsPoolRouteWalker::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
+    FrontRoomsStructuresGallery::BindTravelInput(*Input,*this);
+    FrontRoomsStructuresGalleryWalkerBody::Bind(*Input,*this);
     Input->BindAxisKey(EKeys::MouseX, this, &AFrontRoomsPoolRouteWalker::TurnRoute);
     Input->BindAxisKey(EKeys::MouseY, this, &AFrontRoomsPoolRouteWalker::LookRoute);
     for (int32 Index = Input->GetNumActionBindings() - 1; Index >= 0; --Index)
@@ -1505,6 +1617,7 @@ void AFrontRoomsPoolRouteWalker::PreviousStop()
 void AFrontRoomsPoolRouteWalker::ToggleVariant()
 {
     auto* PC = Cast<APlayerController>(GetController());
+    if (PC && FrontRoomsStructuresGallery::NumberedTravelRequested(*PC)) return;
     if (auto* Route = PlayerRoute(PC)) Route->ChangeVariant(*PC);
 }
 
@@ -1544,8 +1657,14 @@ void AFrontRoomsPoolRouteGameMode::InitGame(const FString& MapName, const FStrin
         }
         Requested = Seed;
     }
-    const int32 InitialVariant = UGameplayStatics::ParseOption(Options, TEXT("PoolVariant")).Equals(TEXT("B"), ESearchCase::IgnoreCase) ? 1 : 0;
-    if (!Route->PrepareNativeSeed(Requested, ErrorMessage) || !Route->BuildVariant(InitialVariant, ErrorMessage))
+    auto* Session = UFrontRoomsPoolRouteGallerySession::For(GetWorld());
+    const auto Saved = Session ? Session->Selection : TOptional<UFrontRoomsPoolRouteGallerySession::FSelection>{};
+    const bool bRestore = Saved.IsSet() && !Requested.IsSet() && !UGameplayStatics::HasOption(Options, TEXT("PoolVariant"));
+    if (bRestore && Saved->bUsesNativeGenerator) Requested = Saved->Seed;
+    const int32 InitialVariant = bRestore ? Saved->Variant :
+        UGameplayStatics::ParseOption(Options, TEXT("PoolVariant")).Equals(TEXT("B"), ESearchCase::IgnoreCase) ? 1 : 0;
+    const TOptional<int32> RequiredSeed = bRestore ? TOptional<int32>(Saved->Seed) : TOptional<int32>{};
+    if (!Route->PrepareNativeSeed(Requested, ErrorMessage) || !Route->BuildVariant(InitialVariant, ErrorMessage, RequiredSeed))
         UE_LOG(LogTemp, Error, TEXT("Pool route startup failed: %s"), *ErrorMessage);
 }
 
@@ -1555,6 +1674,8 @@ void AFrontRoomsPoolRouteGameMode::RestartPlayer(AController* NewPlayer)
     {
         const auto Spawn = Route->FocusTransform();
         RestartPlayerAtTransform(NewPlayer, FTransform(FRotator(0., Spawn.Rotator().Yaw, 0.), Spawn.GetLocation()));
+        if (auto* Walker=Cast<AFrontRoomsPoolRouteWalker>(NewPlayer->GetPawn()))
+            FrontRoomsStructuresGalleryWalkerBody::Restore(*Walker);
         if (auto* PC = Cast<APlayerController>(NewPlayer))
         {
             if (APlayerCameraManager* View = PC->PlayerCameraManager)

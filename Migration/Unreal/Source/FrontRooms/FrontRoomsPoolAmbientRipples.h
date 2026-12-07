@@ -12,7 +12,7 @@ namespace FrontRoomsPoolAmbientRipples
     bool Prepare();
     FString SourceFingerprint();
     UMaterialExpressionCustom* Build(UMaterial& Material, UMaterialExpression& PositionCm,
-        UMaterialExpression& RippleClock, UMaterialExpression* Rings = nullptr);
+        UMaterialExpression& RippleClock, UMaterialExpression* Rings = nullptr, bool bPlanarCovariance = false);
 
     inline UMaterialExpressionCustom* Build(UMaterial& Material, UMaterialExpression& PositionCm,
         UMaterialExpression& RippleClock, UMaterialExpression& Rings)

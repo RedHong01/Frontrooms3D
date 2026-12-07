@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "FrontRoomsCampaign.h"
+#include "FrontRoomsViewportAudit.h"
 #include "FrontRoomsPlayerPhone.h"
 #include "../../../UnrealCore/FrontRoomsPlayerMovement.hpp"
 
@@ -139,6 +140,7 @@ namespace
             const double Now = World->GetTimeSeconds();
             if (Stage == EStage::Press)
             {
+                if (!Audit.Ready(Test, *Viewport, TEXT("campaign-ordinary-shut-door"), Runtime->Seed)) return false;
                 Key(EKeys::LeftShift, IE_Pressed);
                 Key(EKeys::W, IE_Pressed);
                 bMovementPressed = true;
@@ -221,6 +223,7 @@ namespace
         TWeakObjectPtr<APlayerController> Player;
         FDoorApproach Approach;
         EStage Stage = EStage::Handoff;
+        FrontRoomsViewportAudit::FFrame Audit;
         double Deadline = 0., NextStart = 0., Started = 0., LeanElapsed = 0.;
         int32 HandoffFrames = 0;
         bool bTitlePressed = false, bMovementPressed = false, bSawSlowApproach = false, bSawLean = false;

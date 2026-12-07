@@ -4,6 +4,8 @@
 #include "Components/ActorComponent.h"
 #include "Engine/EngineTypes.h"
 #include "../../../UnrealCore/FrontRoomsRelayAcoustics.hpp"
+#include "../../../UnrealCore/FrontRoomsRelayDeviceDispatch.hpp"
+#include "../../../UnrealCore/FrontRoomsRelayEncounterTiming.hpp"
 #include "FrontRoomsRelayRuntime.generated.h"
 
 class AActor;
@@ -58,6 +60,9 @@ struct FFrontRoomsRelayMapQueries
     TFunction<bool(const FHitResult&)> IsNonPhysicalCollider;
     TFunction<bool(const FHitResult&)> IsPlayerSightLite;
     TFunction<bool(FVector, FVector)> RelaySightBlockedByLeaf;
+    TFunction<frontrooms::migration::relay::DeviceRedirect(FVector)> DeviceRedirect;
+    TFunction<bool(const frontrooms::migration::relay::Call&)> HandoffDevice;
+    TFunction<void(const frontrooms::migration::relay::Call&)> WalkToDevice;
 };
 
 struct FFrontRoomsRelaySight
@@ -79,6 +84,7 @@ struct FFrontRoomsRelayNoise
 DECLARE_MULTICAST_DELEGATE_OneParam(FFrontRoomsRelayPolicyEvent, const frontrooms::migration::relay::Event&);
 DECLARE_MULTICAST_DELEGATE_OneParam(FFrontRoomsRelayNoiseHeard, const FFrontRoomsRelayNoise&);
 DECLARE_MULTICAST_DELEGATE_OneParam(FFrontRoomsRelayRigParked, AActor*);
+DECLARE_MULTICAST_DELEGATE_OneParam(FFrontRoomsRelayRedispatched, const frontrooms::migration::relay::Call&);
 
 /** Native director and perception adapter. The map owns placement and the rig owns locomotion and spotting. */
 UCLASS()
@@ -104,22 +110,26 @@ public:
     void NotifyGaveUp();
 
     void ReportDisturbance(frontrooms::migration::relay::Disturbance Kind, FVector Point,
-        frontrooms::migration::relay::Source Source = frontrooms::migration::relay::Source::Player);
+        frontrooms::migration::relay::Source Source = frontrooms::migration::relay::Source::Player,
+        TOptional<bool> PlayerInSanctuary = {});
     bool ReportDevice(FVector Point, const FString& Id);
     bool ForceCall(FVector Point, int32 ErrorCells, frontrooms::migration::relay::Cause Cause, bool bExplicit);
     FFrontRoomsRelayNoise ReportNoise(FVector Position, frontrooms::migration::relay::NoiseKind Kind);
     FFrontRoomsRelayNoise ReportNoise(FVector Position, float LoudnessMetres);
 
     const frontrooms::migration::relay::DirectorState& ReadDirector() const { return Director.Read(); }
+    const frontrooms::migration::relay::EncounterTiming& ReadEncounterTiming() const { return EncounterTiming; }
     const FFrontRoomsRelaySight& ReadSight() const { return Sight; }
     const FFrontRoomsRelayRigFrame& ReadRigFrame() const { return RigFrame; }
     bool IsReleased() const;
     TOptional<FVector> WorldPoint(frontrooms::migration::relay::Point Estimate) const;
 
     FFrontRoomsRelayPolicyEvent OnPolicyEvent;
+    FFrontRoomsRelayRedispatched OnRedispatched;
     FFrontRoomsRelayNoiseHeard OnNoiseHeard;
     FFrontRoomsRelayNoiseHeard OnNoiseReported;
     FFrontRoomsRelayRigParked OnRigParked;
+    FSimpleMulticastDelegate OnWentAway;
 
 protected:
     void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -133,6 +143,7 @@ private:
 
     frontrooms::migration::relay::Rules Rules;
     frontrooms::migration::relay::Director Director;
+    frontrooms::migration::relay::EncounterTiming EncounterTiming;
     frontrooms::migration::relay::PathField SourceField;
     FFrontRoomsRelayMapQueries Map;
     TWeakObjectPtr<AActor> MapOrigin;
@@ -143,6 +154,7 @@ private:
     bool bBoundRig = false;
     bool bInChase = false;
     float PlayerSightTime = 0.f;
+    float QueuedRetryAge = 0.f;
 
     FIntPoint CellOf(FVector Position) const;
     frontrooms::migration::relay::Point PolicyPoint(FVector Position) const;

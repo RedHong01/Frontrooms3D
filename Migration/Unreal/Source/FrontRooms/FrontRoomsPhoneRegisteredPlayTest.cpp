@@ -75,6 +75,13 @@ namespace
                 }
                 if (ReadyAt == 0) ReadyAt = GFrameCounter + 4;
                 if (GFrameCounter < ReadyAt) return false;
+                if (!bRequestedWorldFrame)
+                {
+                    Shot(TEXT("world-before-handset"));
+                    bRequestedWorldFrame = true;
+                    return false;
+                }
+                if (!IFileManager::Get().FileExists(*ShotPath(TEXT("world-before-handset")))) return false;
                 Press(*Player, EKeys::Tab);
                 Step = 1;
                 return false;
@@ -219,8 +226,14 @@ namespace
                 return false;
             }
             if (Phone->GetLift() > 0.f || Phone->IsRaised()) return false;
-            Test.TestNull(TEXT("After lowering, no registered optical pass remains on the active camera"), Layer);
-            return true;
+            if (!bRequestedLoweredFrame)
+            {
+                Test.TestNull(TEXT("After lowering, no registered optical pass remains on the active camera"), Layer);
+                Shot(TEXT("world-after-handset"));
+                bRequestedLoweredFrame = true;
+                return false;
+            }
+            return IFileManager::Get().FileExists(*ShotPath(TEXT("world-after-handset")));
         }
 
     private:
@@ -314,6 +327,7 @@ namespace
         FTransform OriginalHandset = FTransform::Identity;
         float ReversalLift = 0.f;
         bool bSawPartialHandoff = false;
+        bool bRequestedWorldFrame = false, bRequestedLoweredFrame = false;
     };
 }
 

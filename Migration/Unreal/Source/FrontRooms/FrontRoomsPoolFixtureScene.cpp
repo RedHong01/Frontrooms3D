@@ -240,7 +240,7 @@ namespace FrontRoomsPoolFixtureScene
             Light->SetCastShadows(bShadow);
             Light->SetAttenuationRadius(Placement.Range * Metre);
             Light->SetIntensityUnits(ELightUnits::Candelas);
-            Light->SetLightColor(Placement.Tint);
+            Light->SetLightColor(Placement.Tint, false);
             Light->SetIntensity(0.f);
             Light->SetIndirectLightingIntensity(0.f);
             Light->SetVolumetricScatteringIntensity(0.f);

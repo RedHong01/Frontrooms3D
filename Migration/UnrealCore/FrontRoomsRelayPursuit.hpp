@@ -139,8 +139,8 @@ public:
 
     const PursuitState& Read() const { return state_; }
 
-    // A new on-map visit loses the re-acquisition latch. Source run statistics survive parking.
-    void ResetVisit() {
+    // A handoff begins another arrival within the same encounter, retaining its acquisition latch.
+    void ResetVisit(bool handoff = false) {
         EndLock();
         state_.warning.Clear();
         state_.warningMetres = std::numeric_limits<float>::infinity();
@@ -148,7 +148,8 @@ public:
         state_.events = {};
         state_.touching = state_.sees = state_.inChase = state_.fading = state_.cautiousUsed = false;
         state_.chaseSpeedMetres = stillSeconds_ = chaseClock_ = replanSeconds_ = 0.f;
-        acquiredThisVisit_ = hasFeet_ = movePending_ = advanceLose_ = beganFadeOnWithdrawal_ = false;
+        if (!handoff) acquiredThisVisit_ = false;
+        hasFeet_ = movePending_ = advanceLose_ = beganFadeOnWithdrawal_ = false;
     }
 
     // LoseTrack, the exit or a handoff let go without forgetting this visit's prior lock-on.

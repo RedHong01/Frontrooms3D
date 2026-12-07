@@ -6,6 +6,7 @@
 #include "FrontRoomsStreamedDoor.h"
 #include "../../../UnrealCore/FrontRoomsReadCue.hpp"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "FrontRoomsReceptionKeyPickup.h"
 #include "FrontRoomsReception.generated.h"
 
 class APlayerController;
@@ -77,6 +78,9 @@ public:
     bool IsLockedSheet() const { return bLockedSheet; }
     bool HasKey() const { return bHeldKey; }
     bool IsKeyTaken() const { return bKeyTaken; }
+    bool IsDoorKeyPresenting() const { return KeyPickup.Clock.Active(); }
+    void FinishDoorKeyPickup();
+    float StepKeyAim(float WorldSeconds, float LookDegrees) { return KeyPickup.StepAim(WorldSeconds, LookDegrees); }
     bool IsUnlocked() const { return bUnlocked; }
     bool IsCloseUpOpen() const { return bCloseUpOpen; }
     bool IsUnlockInProgress() const { return bTurningKey; }
@@ -95,6 +99,7 @@ public:
     FText GetReceptionLockHint() const;
     bool IsShowingKeyTurn() const { return IsUnlockInProgress() || bFloorExitTurning; }
     UTexture2D* GetPlanTexture() const { return bLockedSheet ? PlanTexture : PhaseZeroTexture; }
+    UTexture2D* GetCloseUpPlanTexture() const;
 
     bool HandleUse(APlayerController* Player, FVector Eye, FVector Forward, const FHitResult& Hit);
     bool HandleBack();
@@ -104,6 +109,7 @@ public:
     void TickPlayer(APlayerController* Player, FVector Eye, FVector Forward, const FHitResult& Hit,
         float GameDelta, float RealDelta);
 
+    FSimpleMulticastDelegate OnDoorKeyTaken;
     FSimpleMulticastDelegate OnUnlockCommitted;
     FSimpleMulticastDelegate OnPlanStored;
     TMulticastDelegate<void(bool)> OnPlanDocumentClosed;
@@ -120,6 +126,11 @@ private:
     TObjectPtr<UTexture2D> PhaseZeroTexture;
 
     UPROPERTY(Transient)
+    TObjectPtr<UTexture2D> CloseUpPlanTexture;
+
+    FString CloseUpPlanLanguage;
+
+    UPROPERTY(Transient)
     TObjectPtr<UFrontRoomsReceptionWidget> Overlay;
 
     FText WorldPrompt;
@@ -133,6 +144,8 @@ private:
     TWeakObjectPtr<UPrimitiveComponent> PlacardAimTarget;
     TWeakObjectPtr<UPrimitiveComponent> KeyAimTarget;
     TWeakObjectPtr<USceneComponent> KeyVisual;
+    FFrontRoomsKeyPickupPresentation KeyPickup;
+    bool bDoorKeyAnnounced = false;
     TWeakObjectPtr<APlayerController> ControlOwner;
     FTransform Placard = FTransform::Identity;
     FTransform PlacardAnchor = FTransform::Identity;
@@ -171,8 +184,11 @@ private:
 
     bool CanMutate() const;
     bool CanOpenCloseUp() const;
+    void RefreshCloseUpPlanTexture();
     bool IsFacingPlacard(FVector Eye, FVector Forward) const;
     void UpdateKeyVisual();
+    void AnnounceDoorKey();
+    void TickDoorKeyPickup(float WorldSeconds);
     void UpdateReadCue();
     void MarkRead();
     void EnsureOverlay(APlayerController* Player);

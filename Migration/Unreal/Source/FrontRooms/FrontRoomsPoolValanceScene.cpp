@@ -186,7 +186,7 @@ namespace FrontRoomsPoolValanceScene
             Light->SetOuterConeAngle(Outer * .5f);
             Light->SetInnerConeAngle(Inner * .5f);
             Light->SetAttenuationRadius(Range * Metre);
-            Light->SetLightColor(LightColor);
+            Light->SetLightColor(LightColor, false);
             Light->SetIntensityUnits(ELightUnits::Candelas);
             Light->SetUseInverseSquaredFalloff(true);
             Light->SetCastShadows(false);

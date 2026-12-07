@@ -5,6 +5,7 @@
 #include "Components/ActorComponent.h"
 #include "FrontRoomsPlayerPhone.h"
 #include "FrontRoomsPhoneMapLayout.h"
+#include "../../../UnrealCore/FrontRoomsPhoneHints.hpp"
 #include "Styling/SlateBrush.h"
 #include "FrontRoomsPhoneVisuals.generated.h"
 
@@ -17,7 +18,11 @@ class UStaticMeshComponent;
 class UTexture2D;
 class UWidgetComponent;
 namespace FrontRoomsPhoneDockedPanel { class FState; }
+namespace FrontRoomsPhoneLcdOptics { struct FScreenEffects; }
 enum class EFrontRoomsPhonePage : uint8 { Map, Notes, Documents };
+
+DECLARE_MULTICAST_DELEGATE_TwoParams(FFrontRoomsPhoneHintUsed, frontrooms::migration::phone_hints::Device,
+    frontrooms::migration::phone_hints::Hint);
 
 struct FFrontRoomsPhoneLcdFrame
 {
@@ -35,7 +40,11 @@ struct FFrontRoomsPhoneLcdFrame
     int32 ReaderLine = 0;
     int32 SelectedRow = 0;
     int32 MapZoom = 1;
-    int32 MapBearing = 0;
+    int32 TypeScale = 1;
+    int32 DotDensity = 1;
+    FString Language;
+    bool bTouchPalette = false;
+    int32 MapBearing = INDEX_NONE;
     int32 ArmedStamp = INDEX_NONE;
     TOptional<FVector2D> MapPan;
     TOptional<FIntPoint> PointerDot;
@@ -70,7 +79,12 @@ class UFrontRoomsPhoneLcdWidget : public UUserWidget
 public:
     bool Present(const FFrontRoomsPhoneLcdFrame& Frame, const FFrontRoomsPhoneRecords* Records = nullptr);
     int32 DocumentRowAt(FIntPoint Dot) const;
-    static int32 ReaderLastLine(const FFrontRoomsPhoneDocument& Document, bool bWarning, int32* VisibleLines = nullptr);
+    bool CanOpenListItem() const { return bHasListItem; }
+    bool HasListOverflow() const { return bListOverflows; }
+    static int32 PageKeyAt(int32 X, int32 TypeScale, FStringView Language);
+    static int32 TextDots(FStringView Text, int32 TypeScale, FStringView Language);
+    static int32 ReaderLastLine(const FFrontRoomsPhoneDocument& Document, bool bWarning,
+        int32* VisibleLines = nullptr, int32 TypeScale = 1, FStringView Language = {});
 
 protected:
     int32 NativePaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling,
@@ -83,6 +97,8 @@ private:
     TOptional<FFrontRoomsPhoneLcdFrame> LastFrame;
     FSlateBrush ScreenBrush;
     TArray<TPair<FIntRect, int32>> DocumentRows;
+    bool bHasListItem = false;
+    bool bListOverflows = false;
 };
 
 /** Attaches the handset to the local view and places the actual charger art at the resolved outlet. */
@@ -95,18 +111,25 @@ public:
     UFrontRoomsPhoneVisualsComponent();
 
     void RefreshPhone(UFrontRoomsPlayerPhoneComponent* Phone, UCameraComponent* Camera, APlayerController* Player,
-        bool bShowHeld, bool bRoomDark = false, int32 Floor = 1, bool bReduceEffects = false);
-    void SetPage(EFrontRoomsPhonePage Page);
-    bool HandleRecordStep(int32 Direction);
-    bool HandleRecordPageStep(int32 Direction);
-    bool HandleRecordFloorStep(int32 Direction);
-    bool HandleRecordWheel(int32 Notches);
-    bool HandleRecordUse(bool bMayOpenReader);
-    bool HandleRecordBack();
-    bool HandleMapStampCycle();
+        bool bShowHeld, bool bRoomDark = false, int32 Floor = 1, bool bReduceFlashing = false);
+    void SetPage(EFrontRoomsPhonePage Page, frontrooms::migration::phone_hints::Device Device = frontrooms::migration::phone_hints::Device::None);
+    frontrooms::migration::phone_hints::Frame GetPhoneHintFrame(frontrooms::migration::phone_hints::Device Device) const;
+    void NotifyPhoneHintUsed(frontrooms::migration::phone_hints::Device Device, frontrooms::migration::phone_hints::Hint Hint);
+    FFrontRoomsPhoneHintUsed OnPhoneHintUsed;
+    bool CanUsePhysicalRecords() const;
+#if WITH_DEV_AUTOMATION_TESTS
+    EFrontRoomsPhonePage PageForInputTest() const { return CurrentPage; }
+#endif
+    bool HandleRecordStep(int32 Direction, frontrooms::migration::phone_hints::Device Device = frontrooms::migration::phone_hints::Device::None);
+    bool HandleRecordPageStep(int32 Direction, frontrooms::migration::phone_hints::Device Device = frontrooms::migration::phone_hints::Device::None);
+    bool HandleRecordFloorStep(int32 Direction, frontrooms::migration::phone_hints::Device Device = frontrooms::migration::phone_hints::Device::None);
+    bool HandleRecordWheel(int32 Notches, frontrooms::migration::phone_hints::Device Device = frontrooms::migration::phone_hints::Device::None);
+    bool HandleRecordUse(bool bMayOpenReader, frontrooms::migration::phone_hints::Device Device = frontrooms::migration::phone_hints::Device::None);
+    bool HandleRecordBack(frontrooms::migration::phone_hints::Device Device = frontrooms::migration::phone_hints::Device::None);
+    bool HandleMapStampCycle(frontrooms::migration::phone_hints::Device Device = frontrooms::migration::phone_hints::Device::None);
     bool HandleMapStampCancel();
     void FollowCurrentMap();
-    bool CyclePage();
+    bool CyclePage(frontrooms::migration::phone_hints::Device Device = frontrooms::migration::phone_hints::Device::None);
     bool BeginPhonePointer();
     bool MovePhonePointer(FVector2D MouseDelta);
     bool EndPhonePointer();
@@ -180,6 +203,8 @@ private:
 
     TWeakObjectPtr<UFrontRoomsPlayerPhoneComponent> SourcePhone;
     TWeakObjectPtr<UCameraComponent> DrawingCamera;
+    TWeakObjectPtr<APlayerController> InputLayoutPlayer;
+    FIntPoint InputLayoutViewport = FIntPoint::ZeroValue;
     EFrontRoomsPhonePage CurrentPage = EFrontRoomsPhonePage::Map;
     FString ReaderId;
     double ReaderRefusedUntil = 0.0;
@@ -195,7 +220,7 @@ private:
     TOptional<FVector2D> MapPan;
     uint32 SeenMapRequest = 0;
 
-    enum class EPointerTarget : uint8 { None, Page, Back, FloorDown, FloorUp, Follow, Palette, Map, List, Reader };
+    enum class EPointerTarget : uint8 { None, Page, Back, FloorDown, FloorUp, Follow, Palette, Zoom, Map, List, Reader };
     struct FPointerHit
     {
         EPointerTarget Target = EPointerTarget::None;
@@ -204,6 +229,7 @@ private:
     };
 
     bool bPointerActive = false;
+    bool bPointerHintUsed = false;
     bool bScreenTouch = false;
     bool bPointerDragging = false;
     FVector2D Pointer = FVector2D::ZeroVector;
@@ -236,18 +262,23 @@ private:
     UStaticMeshComponent* MakeMesh(UStaticMesh* Mesh, USceneComponent* Parent, bool bFirstPerson) const;
     UWidgetComponent* MakeScreen(UStaticMeshComponent* Body, APlayerController* Player, bool bFirstPerson) const;
     void UpdateHeld(UFrontRoomsPlayerPhoneComponent& Phone, UCameraComponent& Camera, APlayerController& Player,
-        bool bVisible, bool bDark, int32 Floor, bool bReduceEffects,
+        bool bVisible, bool bDark, int32 Floor, const FrontRoomsPhoneLcdOptics::FScreenEffects& Effects,
         const frontrooms::migration::phoneEvents::Frame& Events);
-    void UpdateDock(const UFrontRoomsPlayerPhoneComponent& Phone, APlayerController* Player, bool bDark, bool bReduceEffects);
-    void CreateLead();
+    void UpdateDock(const UFrontRoomsPlayerPhoneComponent& Phone, APlayerController* Player, bool bDark,
+        const FrontRoomsPhoneLcdOptics::FScreenEffects& Effects);
+    void CreateLead(bool bStairLighting);
     void ClearDock();
     void ClearHeld();
     void OnLowBattery();
-    bool MoveReader(int32 Direction, bool bPage);
+    bool MoveReader(int32 Direction, bool bPage, frontrooms::migration::phone_hints::Device Device = frontrooms::migration::phone_hints::Device::None);
+    bool WasHintMapDrawn() const;
+    void MarkPointerHintUsed();
     bool CanUseRecords() const;
     int32 MapFloor() const { return ViewedFloor > 0 ? ViewedFloor : LiveFloor; }
     bool HasPhoneWarning() const;
     TOptional<FFrontRoomsPhoneMapLayout> MapLayout() const;
+    FFrontRoomsPhoneScreenLayout ScreenLayout;
+    FString ScreenLanguage;
     FPointerHit HitPhonePointer() const { return HitPhonePointer(Pointer); }
     FPointerHit HitPhonePointer(FVector2D Position) const;
     void MovePhonePointerTo(FVector2D Position);

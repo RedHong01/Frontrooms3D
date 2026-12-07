@@ -83,8 +83,9 @@ public static class FrontRoomsPhone
 
     // ------------------------------------------------------------------ state (read only)
     // [Preserve] on each member here that 游戏视觉's body binds by name (FrontRoomsPhoneBody.CoreLink: its Member, Optional, First
-    // and Hook lists; RoomDark and ScreenDark above, LowWarning below; Live too, which CoreLink does not read today): iOS strips
-    // managed code at Low, and a member only reflection reads may go (FrontRoomsMapWorld.KeepClearAtStart's convention).
+    // and Hook lists; RoomDark and ScreenDark above, LowWarning below; Live too, in its Optional list since 游戏视觉's
+    // 2026-12-05 10:03:51 landing, their held sway settling while it is false): iOS strips managed code at Low, and a
+    // member only reflection reads may go (FrontRoomsMapWorld.KeepClearAtStart's convention).
     /// <summary>A map run with the phone is on.</summary>
     public static bool Active { get; private set; }
     public static Pose Current { get; private set; }

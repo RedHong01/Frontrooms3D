@@ -10,6 +10,8 @@
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionCameraPositionWS.h"
 #include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionTextureSample.h"
+#include "Engine/Texture2D.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Misc/PackageName.h"
@@ -219,5 +221,43 @@ bool FrontRoomsTitleLightMaterial::Generate()
     const bool bGate = UPackage::SavePackage(Package, Asset, *Filename, Args);
     const bool bAmbient = FrontRoomsAmbientToneMaterial::Generate();
     return bGate && bAmbient;
+}
+#endif
+
+#if WITH_EDITOR
+bool FrontRoomsTitleWordmark::Generate()
+{
+    auto* Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Game/FrontRooms/UnityImported/Textures/FrontRoomsLogo.FrontRoomsLogo"));
+    if (!Texture) return false;
+    const FString PackageName = FPackageName::ObjectPathToPackageName(FString(Path));
+    auto* Material = LoadObject<UMaterial>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+    auto* Package = Material ? Material->GetOutermost() : CreatePackage(*PackageName);
+    Package->FullyLoad();
+    if (!Material)
+    {
+        Material = NewObject<UMaterial>(Package, TEXT("M_TitleWordmark"), RF_Public | RF_Standalone);
+        FAssetRegistryModule::AssetCreated(Material);
+    }
+    Material->PreEditChange(nullptr);
+    Material->GetExpressionCollection().Empty();
+    Material->MaterialDomain = MD_UI;
+    Material->BlendMode = BLEND_Translucent;
+    Material->SetShadingModel(MSM_Unlit);
+    auto* Mask = NewObject<UMaterialExpressionTextureSample>(Material);
+    Mask->Texture = Texture;
+    Mask->SamplerType = SAMPLERTYPE_Color;
+    Material->GetExpressionCollection().AddExpression(Mask);
+    auto* Color = NewObject<UMaterialExpressionVectorParameter>(Material);
+    Color->ParameterName = Ink;
+    Color->DefaultValue = FLinearColor::White;
+    Material->GetExpressionCollection().AddExpression(Color);
+    Material->GetEditorOnlyData()->EmissiveColor.Connect(0, Color);
+    Material->GetEditorOnlyData()->Opacity.Connect(4, Mask);
+    Material->PostEditChange();
+    Package->MarkPackageDirty();
+    const FString Filename = FPackageName::LongPackageNameToFilename(PackageName, FPackageName::GetAssetPackageExtension());
+    FSavePackageArgs Save;
+    Save.TopLevelFlags = RF_Public | RF_Standalone;
+    return UPackage::SavePackage(Package, Material, *Filename, Save);
 }
 #endif

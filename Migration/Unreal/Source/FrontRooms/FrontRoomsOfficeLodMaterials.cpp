@@ -146,6 +146,55 @@ return threshold <= 0.0 ? (Incoming > .5 ? 0.0 : SourceMask)
         Args.TopLevelFlags = RF_Public | RF_Standalone;
         return UPackage::SavePackage(Package, Material, *Filename, Args);
     }
+
+    bool BakeSurfaces(const TSet<UMaterial*>& Surfaces)
+    {
+        if (Surfaces.IsEmpty()) return false;
+        auto* Noise = LoadObject<UTexture2D>(nullptr, EngineNoise);
+        if (!Noise) return false;
+        bool bValid = true;
+        for (auto* Surface : Surfaces) bValid &= SaveFade(*Surface, *Noise);
+        return bValid;
+    }
+}
+
+bool FrontRoomsOfficeKitLod::BakeMaterialsFor(TConstArrayView<UStaticMesh*> Meshes)
+{
+    TSet<UMaterial*> Surfaces;
+    for (const auto* Mesh : Meshes)
+    {
+        if (!Mesh) return false;
+        for (const auto& Slot : Mesh->GetStaticMaterials())
+        {
+            auto* Surface = Cast<UMaterial>(Slot.MaterialInterface.Get());
+            if (!Surface) return false;
+            Surfaces.Add(Surface);
+        }
+    }
+    UE_LOG(LogTemp, Display, TEXT("Run service LOD masks: %d mesh tiers, %d source surfaces"), Meshes.Num(), Surfaces.Num());
+    return BakeSurfaces(Surfaces);
+}
+
+bool FrontRoomsOfficeKitLod::BakeMaterialInterfaces(TConstArrayView<UMaterialInterface*> Materials)
+{
+    TSet<UMaterial*> Surfaces;
+    for (auto* Surface : Materials)
+    {
+        auto* Base = Surface ? Surface->GetMaterial() : nullptr;
+        if (!Base || Base->MaterialDomain != MD_Surface)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Door leaf LOD bake has unsupported base %s."), *GetNameSafe(Surface));
+            return false;
+        }
+        const EBlendMode Blend = Base->GetBlendMode();
+        if (Blend != BLEND_Opaque && Blend != BLEND_Masked && !IsTranslucentBlendMode(Blend))
+        {
+            UE_LOG(LogTemp, Error, TEXT("Door leaf LOD bake has unsupported blend for %s."), *Base->GetName());
+            return false;
+        }
+        Surfaces.Add(Base);
+    }
+    return BakeSurfaces(Surfaces);
 }
 
 TOptional<bool> FrontRoomsOfficeKitLod::BakeAvailableMaterials()
@@ -180,13 +229,8 @@ TOptional<bool> FrontRoomsOfficeKitLod::BakeAvailableMaterials()
     }
 
     if (Groups == 0) return {};
-    if (Surfaces.IsEmpty()) return false;
-    auto* Noise = LoadObject<UTexture2D>(nullptr, EngineNoise);
-    if (!Noise) return false;
-    bool bValid = true;
-    for (auto* Surface : Surfaces) bValid &= SaveFade(*Surface, *Noise);
     UE_LOG(LogTemp, Display, TEXT("Office LOD masks: %d sibling groups, %d source surfaces"), Groups, Surfaces.Num());
-    return bValid;
+    return BakeSurfaces(Surfaces);
 }
 
 bool FrontRoomsOfficeKitLod::BakeMaterials()

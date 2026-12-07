@@ -35,9 +35,13 @@ using UnityEngine.Rendering.Universal;
 //    cookie, a child of the game camera with a 0.12 m range (just past the 0.06 m near plane), so it is in every view and
 //    adds exactly 0 to every pixel. With a cookie light present the main light's cookie reads "none" and every other light
 //    reads cookie 1: the state the reception's TV light makes today.
-// Only the game camera (FrontRooms3DGame.BackdropCamera, every render of it, any target) is pinned: the structures, level
+// Only the game camera (FrontRooms3DGame.BackdropCamera, every render of it, any target) is pinned, and, while it lives, the
+// warm pass's hidden twin (FrontRoomsWarmPass.Twin.cs: PinTwin / UnpinTwin), which draws the start level into its own target
+// on the visible title and must meet the very keyword set of play: it gets its own keyword lamp (on the twin's layer, which
+// its slices' culling mask holds: a camera culls lights by their object's layer) and the keyword pass. The structures, level
 // designer and ads scenes keep today's state. WebGL keeps today's path (RULES 5). Off with -keywordPinOff, with
-// -titleLoadingOff or FrontRooms3DGame.TitleLoadingForTools = 0 (today's start: the probe's baseline), or PinForTools = 0.
+// -titleLoadingOff or FrontRooms3DGame.TitleLoadingForTools = 0 (today's start: the probe's baseline), or PinForTools = 0
+// (the twin unpinned too, as the game camera).
 // Nothing here sounds, reads the Relay or allocates per frame (the pass data is pooled by the render graph).
 public static class FrontRoomsKeywordPin
 {
@@ -69,11 +73,31 @@ public static class FrontRoomsKeywordPin
     /// <summary>The game camera's lamp, or null (tools).</summary>
     public static Light Lamp => lamp;
 
+    /// <summary>The warm pass's hidden twin while it lives (FrontRoomsWarmPass sets it), else null.</summary>
+    internal static Camera Twin { get; private set; }
+    static Light twinLamp;
+
+    /// <summary>The warm pass's twin is made: pin it from its first render (its own lamp now, the pass at each render).</summary>
+    internal static void PinTwin(Camera twin)
+    {
+        Twin = twin;
+        if (twin != null && Allowed) EnsureTwinLamp(twin);
+    }
+
+    /// <summary>The twin ends (its run's finally): its lamp goes, nothing of the twin is pinned any more.</summary>
+    internal static void UnpinTwin()
+    {
+        DropTwinLamp();
+        Twin = null;
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
         Unhook();
         PinForTools = -1;
+        Twin = null;
+        twinLamp = null;
         lamp = null;
         known = null;
         knownData = null;
@@ -157,9 +181,16 @@ public static class FrontRoomsKeywordPin
         if (!Application.isPlaying || camera == null || camera.cameraType != CameraType.Game) return;
         try
         {
-            if (!IsGameCamera(camera)) return;
+            // The twin first: it is no game camera (IsGameCamera would remember it as rejected).
+            var isTwin = Twin != null && ReferenceEquals(camera, Twin);
+            if (!isTwin && !IsGameCamera(camera)) return;
             if (!Allowed)
             {
+                if (isTwin)
+                {
+                    DropTwinLamp();
+                    return;
+                }
                 if (lamp != null) DropLamp();
                 Holding = false;
                 if (!offAnnounced)
@@ -168,6 +199,16 @@ public static class FrontRoomsKeywordPin
                     Debug.Log("[FrontRooms] KEYWORDS - pin off (" + (PinForTools == 0 ? "PinForTools 0" : pinOffArg ? OffArgument
                         : FrontRooms3DGame.TitleLoadingForTools == 0 ? "TitleLoadingForTools 0" : "-titleLoadingOff") + "): the keywords follow the lights, as before");
                 }
+                return;
+            }
+            if (isTwin)
+            {
+                // The game camera's state stays its own (Holding, the announcement, the lamp check).
+                if (!camera.TryGetComponent(out UniversalAdditionalCameraData twinData)) return;
+                var twinRenderer = twinData.scriptableRenderer;
+                if (twinRenderer == null) return;
+                EnsureTwinLamp(camera);
+                twinRenderer.EnqueuePass(pass);
                 return;
             }
             if (knownData == null && !camera.TryGetComponent(out knownData)) return;
@@ -196,32 +237,65 @@ public static class FrontRoomsKeywordPin
         if (lamp != null && lamp.transform.parent != camera.transform) DropLamp();
         if (lamp == null)
         {
-            var go = new GameObject(LampName);
-            go.transform.SetParent(camera.transform, false);
-            go.transform.localPosition = Vector3.zero;
-            go.transform.localRotation = Quaternion.identity;
-            var l = go.AddComponent<Light>();
-            l.type = LightType.Spot;
-            l.color = Color.black;
-            l.intensity = 1f;
-            l.spotAngle = 90f;
-            l.innerSpotAngle = 60f;
-            l.shadows = LightShadows.None;
-            l.renderMode = LightRenderMode.ForcePixel;
-            l.cookie = Cookie();
-            lamp = l;
+            lamp = MakeLamp(camera.transform);
             lampChecks = 8;
         }
-        var range = Mathf.Max(LampRange, camera.nearClipPlane * 2f);
-        if (lamp.range != range) lamp.range = range;
-        if (!lamp.enabled) lamp.enabled = true;
-        if (lamp.color != Color.black) lamp.color = Color.black;
+        KeepLamp(lamp, camera);
     }
 
     static void DropLamp()
     {
         if (lamp != null) UnityEngine.Object.Destroy(lamp.gameObject);
         lamp = null;
+    }
+
+    // The twin's keyword lamp: the game camera's values on a lamp of its own under the twin. A camera culls lights by their
+    // object's layer, so the lamp stands on the twin's layer (the scratch layer, the only one its slices' mask holds) while
+    // the twin's mask holds it, else on the lowest layer the mask holds (the twin's views use the game camera's mask).
+    static void EnsureTwinLamp(Camera camera)
+    {
+        if (twinLamp != null && twinLamp.transform.parent != camera.transform) DropTwinLamp();
+        if (twinLamp == null) twinLamp = MakeLamp(camera.transform);
+        var mask = camera.cullingMask;
+        var layer = camera.gameObject.layer;
+        if ((mask & (1 << layer)) == 0)
+            for (var i = 0; i < 32; i++)
+                if ((mask & (1 << i)) != 0) { layer = i; break; }
+        if (twinLamp.gameObject.layer != layer) twinLamp.gameObject.layer = layer;
+        KeepLamp(twinLamp, camera);
+    }
+
+    static void DropTwinLamp()
+    {
+        if (twinLamp != null) UnityEngine.Object.Destroy(twinLamp.gameObject);
+        twinLamp = null;
+    }
+
+    static Light MakeLamp(Transform parent)
+    {
+        var go = new GameObject(LampName);
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = Vector3.zero;
+        go.transform.localRotation = Quaternion.identity;
+        var l = go.AddComponent<Light>();
+        l.type = LightType.Spot;
+        l.color = Color.black;
+        l.intensity = 1f;
+        l.spotAngle = 90f;
+        l.innerSpotAngle = 60f;
+        l.shadows = LightShadows.None;
+        l.renderMode = LightRenderMode.ForcePixel;
+        l.cookie = Cookie();
+        return l;
+    }
+
+    // Kept enabled and in range (just past the camera's near plane); colour 0.
+    static void KeepLamp(Light l, Camera camera)
+    {
+        var range = Mathf.Max(LampRange, camera.nearClipPlane * 2f);
+        if (l.range != range) l.range = range;
+        if (!l.enabled) l.enabled = true;
+        if (l.color != Color.black) l.color = Color.black;
     }
 
     static Texture2D Cookie()

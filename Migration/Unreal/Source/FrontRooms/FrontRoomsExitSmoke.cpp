@@ -440,6 +440,12 @@ bool TestFrontRoomsExit(const FString& PreviewLevel, FJsonObject& Report, const 
     Gate->TickPlayer(nullptr, 0.51f);
     const bool bStairKey = Gate->HandleUse(nullptr, FloorKey.Eye, FloorKey.Hit) && Gate->HasStairKey() &&
         Environment->StairKeyTarget->GetCollisionEnabled() == ECollisionEnabled::NoCollision && Reception->HasKey();
+    Reception->HandleUse(nullptr, DoorKey.Eye, DoorKey.Aim, DoorKey.Hit);
+    Gate->HandleUse(nullptr, FloorKey.Eye, FloorKey.Hit);
+    const auto FloorOneStats = Runtime->GetCaughtRunStats();
+    const bool bFloorOneKeys = FloorOneStats.Floor == 1 && FloorOneStats.KeysTaken == 2;
+    Report.SetBoolField(TEXT("runCountsBothRealFloorOneKeysOnce"), bFloorOneKeys);
+
     const bool bTurn = Gate->HandleUse(nullptr, Lock.Eye, Lock.Hit) && Gate->IsUnlockInProgress();
     Gate->TickPlayer(nullptr, 0.85f);
     const bool bStillLocked = Door->IsOpeningLocked();
@@ -482,6 +488,13 @@ bool TestFrontRoomsExit(const FString& PreviewLevel, FJsonObject& Report, const 
     Report.SetBoolField(TEXT("exitSealsAtOnePointFourMetres"), bBelowThreshold && bSealed);
     Report.SetBoolField(TEXT("waitsBeforeFloorChange"), bLatchDelay);
     Report.SetBoolField(TEXT("rebasesPawnAndStreamsUnityFloorTwoSeed"), bRebased);
+    const auto FloorTwoArrivalStats = Runtime->GetCaughtRunStats();
+    const bool bRunStatsOnArrival = FloorTwoArrivalStats.Floor == 2 &&
+        FloorTwoArrivalStats.KeysTaken == FloorOneStats.KeysTaken &&
+        FloorTwoArrivalStats.Seconds == FloorOneStats.Seconds &&
+        FloorTwoArrivalStats.ZonesVisited == FloorOneStats.ZonesVisited &&
+        FloorTwoArrivalStats.DoorsBroken == FloorOneStats.DoorsBroken;
+    Report.SetBoolField(TEXT("runAdvancesFloorImmediatelyAndRetainsTotals"), bRunStatsOnArrival);
     Report.SetNumberField(TEXT("floorTwoSeed"), Runtime->GetOpeningFloorSeed());
     if (!bRebased) return false;
     if (Oracle.Num() && !CompareFloor(*Runtime, Oracle[1], *RecordFloor()))
@@ -530,6 +543,8 @@ bool TestFrontRoomsExit(const FString& PreviewLevel, FJsonObject& Report, const 
         LowerStation->FloorKeyPose.GetRotation().GetForwardVector());
     const bool bTakeSecond = DepotKey.Hit.GetComponent() == LowerExit->StairKeyTarget.Get() &&
         Gate->HandleUse(nullptr, DepotKey.Eye, DepotKey.Hit) && Gate->HasStairKey();
+    const bool bFloorTwoKeys = Runtime->GetCaughtRunStats().KeysTaken == 3;
+    Report.SetBoolField(TEXT("runCountsTheNextFloorsOwnKey"), bFloorTwoKeys);
     const FVector AtSecondExit = Outgoing->ToWorld({0.0f, 0, 0.0f});
     Runtime->RefreshAtWorldLocation(AtSecondExit - FVector::ForwardVector * 80);
     auto* SecondDoor = Runtime->FindLoadedDoor(FloorTwoEdge);
@@ -561,7 +576,8 @@ bool TestFrontRoomsExit(const FString& PreviewLevel, FJsonObject& Report, const 
 
     bool bPassed = bRamps && bWrongKey && bStairKey && bTurn && bStillLocked && bCommit && bCrack && bPushed &&
         bBelowThreshold && bSealed && bLatchDelay && bRebased && bFarOpened && bFarLatched &&
-        bInitialPhone && bRaised && bPhoneGait && bChargerTaken && bTakeSecond && bSecondPush && bSecondSeal && bThirdFloor;
+        bInitialPhone && bRaised && bPhoneGait && bChargerTaken && bTakeSecond && bSecondPush && bSecondSeal && bThirdFloor &&
+        bFloorOneKeys && bRunStatsOnArrival && bFloorTwoKeys;
     for (int32 Index = 2; bPassed && Index < Oracle.Num(); ++Index)
     {
         auto Case = RecordFloor();

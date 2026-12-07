@@ -36,7 +36,8 @@ namespace FrontRoomsPhoneHeldLcd
 
         bool UpdateDots(UTexture2D& Texture, TArray<FMaskMip>& Mips)
         {
-            if (!Texture.GetResource() || Mips.Num() != Texture.GetNumMips()) return false;
+            if (!Texture.GetResource() || Mips.IsEmpty() || Mips.Num() != Texture.GetNumMips() ||
+                Mips[0].Size != FIntPoint(Texture.GetSizeX(), Texture.GetSizeY())) return false;
             for (int32 Level = 0; Level < Mips.Num(); ++Level)
             {
                 struct FUpload
@@ -90,7 +91,8 @@ namespace FrontRoomsPhoneHeldLcd
         Image.DarkMix = 0;
         Image.Date = Image.Segments = 0;
         Image.WrongDate.Reset();
-        const FStripKey StripKey{Frame.Date, Frame.Segments, Frame.WrongDate, !Frame.bDead && !Frame.bRecharge, Frame.bBlank};
+        const FStripKey StripKey{Frame.Date, Frame.Segments, Frame.WrongDate,
+            FrontRoomsPhoneDockedPanel::StripMarket(Frame.Language), !Frame.bDead && !Frame.bRecharge, Frame.bBlank};
 
         UTexture2D* NewStrip = nullptr;
         if (!Surface || !LastStrip || *LastStrip != StripKey)
@@ -105,7 +107,7 @@ namespace FrontRoomsPhoneHeldLcd
         auto* ExistingDots = DotTexture.Get();
         if (!Surface || !ExistingDots || !LastMask || *LastMask != Image)
         {
-            auto Mips = MaskMips({Width, Height}, 1, RenderMask());
+            auto Mips = MaskMips({Width * Frame.DotDensity, Height * Frame.DotDensity}, 1, RenderMask());
             if (Mips.IsEmpty()) return false;
             if (!Surface || !ExistingDots || !UpdateDots(*ExistingDots, Mips))
             {

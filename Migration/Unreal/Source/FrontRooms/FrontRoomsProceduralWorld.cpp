@@ -1,4 +1,5 @@
 #include "FrontRoomsProceduralWorld.h"
+#include "FrontRoomsPhoneCardPrint.h"
 #include "FrontRoomsMobileHapticsSubsystem.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "Scalability.h"
@@ -177,16 +178,18 @@ namespace
         Piece(Left, Right, 0.0, Sill);
     }
 
-    enum class EShellSkin : uint8 { Lobby, Office, Station };
+    enum class EShellSkin : uint8 { Lobby, Office, Station, Run };
 
     struct FSurfaceBatches
     {
         TArray<FTransform> Lobby;
         TArray<FTransform> Office;
         TArray<FTransform> Station;
+        TArray<FTransform> Run;
 
         TArray<FTransform>& ForSkin(EShellSkin Skin)
         {
+            if (Skin == EShellSkin::Run) return Run;
             if (Skin == EShellSkin::Station) return Station;
             return Skin == EShellSkin::Office ? Office : Lobby;
         }
@@ -241,6 +244,7 @@ AFrontRoomsProceduralWorld::AFrontRoomsProceduralWorld()
 
     Reception = CreateDefaultSubobject<UFrontRoomsReceptionComponent>(TEXT("Reception"));
     Reception->OnUnlockCommitted.AddUObject(this, &AFrontRoomsProceduralWorld::SyncReceptionDoors);
+    Reception->OnDoorKeyTaken.AddWeakLambda(this, [this] { CampaignRunStats.KeyTaken(); });
     Reception->OnPlanStored.AddUObject(this, &AFrontRoomsProceduralWorld::FileReadStationPlan);
     Reception->OnPlanDocumentClosed.AddWeakLambda(this, [this](bool bLockedSheet)
     {
@@ -251,12 +255,15 @@ AFrontRoomsProceduralWorld::AFrontRoomsProceduralWorld()
     Phone = CreateDefaultSubobject<UFrontRoomsPlayerPhoneComponent>(TEXT("Phone"));
     Phone->OnDocked.AddUObject(this, &AFrontRoomsProceduralWorld::PhoneDockedLighting);
     Phone->OnUndocked.AddUObject(this, &AFrontRoomsProceduralWorld::PhoneUndockedLighting);
+    Phone->OnDocked.AddUObject(this, &AFrontRoomsProceduralWorld::PhoneDockedRelayNoise);
+    Phone->OnLowWarning.AddUObject(this, &AFrontRoomsProceduralWorld::PhoneLowRelayNoise);
     RelayLayer = CreateDefaultSubobject<UFrontRoomsRelayRuntimeComponent>(TEXT("Relay"));
     LostHelp = CreateDefaultSubobject<UFrontRoomsLostHelpComponent>(TEXT("LostHelp"));
 
     ExitInteraction = CreateDefaultSubobject<UFrontRoomsExitInteractionComponent>(TEXT("ExitInteraction"));
     ExitInteraction->OnLockChanged.AddUObject(this, &AFrontRoomsProceduralWorld::SyncExitDoor);
     ExitInteraction->OnStairKeyTaken.AddUObject(this, &AFrontRoomsProceduralWorld::PhoneStairKeyTaken);
+    ExitInteraction->OnStairKeyAnnounced.AddWeakLambda(this, [this] { CampaignRunStats.KeyTaken(); });
     ExitInteraction->OnCrackDoor.AddUObject(this, &AFrontRoomsProceduralWorld::CrackOpeningDoor);
 
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -267,12 +274,13 @@ void AFrontRoomsProceduralWorld::BeginPlay()
 {
     Super::BeginPlay();
     BindRelay();
-    if (PrepareOpening()) RefreshAtWorldLocation(PlayerWorldLocation(GetPreviewSpawnWorldLocation()));
+    if (!bPreparingTitleSlot && PrepareOpening()) RefreshAtWorldLocation(PlayerWorldLocation(GetPreviewSpawnWorldLocation()));
 }
 
 void AFrontRoomsProceduralWorld::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (Opening) RefreshFrontRoomsStationPrints(Opening->Station);
     if (GetWorld() && GetWorld()->IsPaused())
     {
         ResetBodyDoorStep();
@@ -282,7 +290,7 @@ void AFrontRoomsProceduralWorld::Tick(float DeltaSeconds)
     if (bFollowPlayer)
     {
         const FVector Focus = PlayerWorldLocation(LastFocus);
-        RefreshStream(Focus, 1);
+        RefreshStream(WalkableStairStreamFocus(Focus), 1);
         APlayerController* Player = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
         if (Player && Player->GetPawn())
         {
@@ -307,11 +315,20 @@ void AFrontRoomsProceduralWorld::Tick(float DeltaSeconds)
                     EntranceArt.TickLockedRattles(DeltaSeconds);
                 }
             }
+            if (RuntimeRunRooms)
+            {
+                const APawn& Pawn = *Player->GetPawn();
+                if (const auto* Capsule = Pawn.FindComponentByClass<UCapsuleComponent>())
+                    TickRunRoomAlarm(Pawn.GetActorLocation() - FVector::UpVector * Capsule->GetScaledCapsuleHalfHeight());
+            }
+            TickPhoneRelayNoise(DeltaSeconds);
             TickRelay(*Player->GetPawn(), DeltaSeconds);
             TickWallpaper(Player->GetPawn()->GetActorLocation(), DeltaSeconds);
             TrackPhoneLocation(Player->GetPawn()->GetActorLocation(), DeltaSeconds);
         }
     }
+    if (auto* Card = Opening ? Opening->Station.ChargerCard.Get() : nullptr)
+        FrontRoomsPhoneCardPrint::Follow(*Card, Opening->Station.ChargerCardLanguage);
     if (bLoadedAuthoredModules)
     {
         UpdateRelayWarningLights(DeltaSeconds);
@@ -327,7 +344,8 @@ void AFrontRoomsProceduralWorld::Tick(float DeltaSeconds)
         FrontRoomsProceduralLighting::TickLights(*this, *SceneRoot, PlayerWorldLocation(LastFocus),
             MakeArrayView(LoadedLights), Air, DirectLighting, WalkableExitShadowCell(), DeltaSeconds);
         if (Opening)
-            Opening->Station.PlacardGlow.Tick([this](FIntPoint Cell) -> FrontRoomsPlacardPhosphor::FSample
+        {
+            const auto ReadLamp = [this](FIntPoint Cell) -> FrontRoomsPlacardPhosphor::FSample
             {
                 const auto Chunk = frontrooms::migration::MapGenerator::ChunkOf({Cell.X, Cell.Y});
                 const auto* Loaded = Chunks.Find(FIntPoint(Chunk.x, Chunk.y));
@@ -338,10 +356,17 @@ void AFrontRoomsProceduralWorld::Tick(float DeltaSeconds)
                 });
                 if (!Lamp) return {true, frontrooms::migration::ModuleLamp::Off, 0.f};
                 return {true, Lamp->State.mode, Lamp->State.level * Lamp->WarningGain};
-            }, FrontRoomsProceduralLighting::GetReduceFlashing(), IsRelayCaught(), DeltaSeconds);
+            };
+            const bool bCalm = FrontRoomsProceduralLighting::GetReduceFlashing();
+            const bool bCaught = IsRelayCaught();
+            Opening->Station.PlacardGlow.Tick(ReadLamp, bCalm, bCaught, DeltaSeconds);
+            Opening->Landing.Refresh(*this, [this](FIntPoint Cell) { return LoadedChunkSnapshot(Cell) != nullptr; });
+            Opening->Landing.TickGlow(ReadLamp, bCalm, bCaught, DeltaSeconds);
+        }
         RefreshWallRows();
         RefreshWallDevices(false);
     }
+    if (RuntimeRunRooms) AdvanceRunRoomAlarm(DeltaSeconds);
 }
 
 void AFrontRoomsProceduralWorld::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -362,7 +387,8 @@ FVector AFrontRoomsProceduralWorld::RelayCrossingPoint(FIntPoint A, FIntPoint B)
     {
         frontrooms::migration::MapCarveArch Span;
         const auto* Carve = Opening ? Opening->ActiveCarve() : nullptr;
-        if (Carve && Carve->TryArch({A.X, A.Y}, {B.X, B.Y}, Span)) Along = Span.center * CentimetersPerMeter;
+        if ((Carve && Carve->TryArch({A.X, A.Y}, {B.X, B.Y}, Span)) ||
+            RunRoomArch({A.X, A.Y}, {B.X, B.Y}, Span)) Along = Span.center * CentimetersPerMeter;
         else
         {
             double Width;
@@ -376,7 +402,7 @@ FVector AFrontRoomsProceduralWorld::RelayCrossingPoint(FIntPoint A, FIntPoint B)
 FVector AFrontRoomsProceduralWorld::GetPreviewSpawnWorldLocation() const
 {
     if (TitleEntrance && GetOpeningFloor() == 1)
-        return TitleEntrance->Eye - FVector::UpVector * 74.5;
+        return TitleEntrance->Eye + TitleEntrance->Parking - FVector::UpVector * 74.5;
     if (Opening)
     {
         const auto Door = Opening->Plan.layout.door;
@@ -425,7 +451,8 @@ bool AFrontRoomsProceduralWorld::RefreshStream(FVector WorldLocation, int32 Chun
     const int32 CurrentTier = FMath::Max(Tier, 0);
     const int32 CurrentFloor = GetOpeningFloor();
     const int32 CurrentSeed = GetOpeningFloorSeed();
-    const bool bSameRules = LoadedSeed == CurrentSeed && LoadedFloor == CurrentFloor &&
+    const bool bRunRooms = WantsRunRooms();
+    const bool bSameRules = bLoadedRunRooms == bRunRooms && LoadedSeed == CurrentSeed && LoadedFloor == CurrentFloor &&
         LoadedRevision == CurrentRevision && LoadedTier == CurrentTier &&
         bLoadedAuthoredModules == bUseAuthoredModules && bLoadedReceptionOpening == bUseReceptionOpening &&
         bLoadedFoil == bUseFoiledWindows && bLoadedSashPry == bSashPry;
@@ -460,7 +487,7 @@ bool AFrontRoomsProceduralWorld::RefreshStream(FVector WorldLocation, int32 Chun
     {
         ClearChunks();
         if (LoadedSeed != CurrentSeed || LoadedFloor != CurrentFloor || bLoadedAuthoredModules != bUseAuthoredModules ||
-            bLoadedReceptionOpening != bUseReceptionOpening)
+            bLoadedReceptionOpening != bUseReceptionOpening || bLoadedRunRooms != bRunRooms)
         {
             DoorRest.Reset();
             WindowRest.Reset();
@@ -475,13 +502,17 @@ bool AFrontRoomsProceduralWorld::RefreshStream(FVector WorldLocation, int32 Chun
     bLoadedReceptionOpening = bUseReceptionOpening;
     bLoadedFoil = bUseFoiledWindows;
     bLoadedSashPry = bSashPry;
+    bLoadedRunRooms = bRunRooms;
+    PrepareRunRooms(true);
     PrepareFoil();
     MapGenerator Generator = bLoadedAuthoredModules ? MapGenerator(ModuleCatalog->Settings(LoadedSeed), ModuleCatalog->Modules) : MapGenerator(LoadedSeed);
     if (const auto* Carve = Opening ? Opening->ActiveCarve() : nullptr) Carve->InstallBorders(Generator);
+    InstallRunBorders(Generator);
 
     TSet<FIntPoint> Desired;
     TArray<FIntPoint> Missing;
     const int32 Budget = !bHasActiveChunk || !bSameRules || LoadedRadius != Radius ? MAX_int32 : ChunkBudget;
+    const double TitleDeadline = bPreparingTitleSlot ? FPlatformTime::Seconds() + .003 : 0.;
     for (int32 Ring = 0; Ring <= Radius; ++Ring)
     {
         for (int32 NorthOffset = -Ring; NorthOffset <= Ring; ++NorthOffset)
@@ -503,7 +534,7 @@ bool AFrontRoomsProceduralWorld::RefreshStream(FVector WorldLocation, int32 Chun
     int32 Built = 0;
     for (const FIntPoint& Coord : Missing)
     {
-        if (Built >= Budget) break;
+        if (Built >= Budget || (bPreparingTitleSlot && Built > 0 && FPlatformTime::Seconds() >= TitleDeadline)) break;
         if (!BuildChunk(Coord, Generator))
         {
             RefreshPerimeters();
@@ -516,6 +547,7 @@ bool AFrontRoomsProceduralWorld::RefreshStream(FVector WorldLocation, int32 Chun
     RefreshPerimeters();
     RefreshDoors(&Generator);
     RefreshWindows(&Generator);
+    if (RuntimeRunRooms) SyncRunRoomArt();
     if (bLoadedAuthoredModules) RefreshLighting(WorldLocation);
 
     LoadedRadius = Radius;
@@ -536,10 +568,13 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
     const int32 ChunkRevision = bPinned || bExitChunk ? 0 : LostChunkRevision(Coord, LoadedRevision);
     const int32* OriginalTier = ChunkGenerationTiers.Find(Coord);
     const int32 GenerationTier = OriginalTier ? *OriginalTier : GetLiveTier();
+    MeetRunChunk(ChunkCoord, GenerationTier);
+    InstallRunBorders(Generator);
     ChunkSnapshot Data = Generator.Generate(ChunkCoord, ChunkRevision, GenerationTier);
     const GridCoord OriginalKeySite = Data.keySiteCell;
     RecordFoilZones(Data);
     if (Carve) Carve->Apply(Generator, Data);
+    ApplyRunChunk(Generator, Data);
 
     const GridCoord Origin{Coord.X * Cells, Coord.Y * Cells};
     FSurfaceBatches Floors, Ceilings, Walls, WestWalls, SouthWalls, CasedArchBacking;
@@ -565,6 +600,7 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
     const auto SkinAt = [&](GridCoord Cell)
     {
         if (InStation(Cell)) return EShellSkin::Station;
+        if (IsRunRoomCell(Cell)) return EShellSkin::Run;
         const bool bOffice = bLoadedAuthoredModules && !IsReservedStrip(Cell) &&
             Generator.ZoneOf(Cell).theme == ZoneTheme::Office;
         return bOffice ? EShellSkin::Office : EShellSkin::Lobby;
@@ -613,8 +649,11 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
                 const bool bFixed = (Carve && Carve->IsPinned(Owner)) || (Stairs && Stairs->IsExitChunk(Owner));
                 const int32 Revision = bFixed ? 0 : LostChunkRevision(OwnerKey, LoadedRevision);
                 const int32 Tier = ChunkGenerationTiers.FindOrAdd(OwnerKey, GetLiveTier());
+                MeetRunChunk(Owner, Tier);
+                InstallRunBorders(Generator);
                 ChunkSnapshot Neighbor = Generator.Generate(Owner, Revision, Tier);
                 if (Carve) Carve->Apply(Generator, Neighbor);
+                ApplyRunChunk(Generator, Neighbor);
                 Source = &AdjacentSnapshots.Add(OwnerKey, MoveTemp(Neighbor));
             }
         }
@@ -623,7 +662,7 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
         return EffectiveEdge(A, B, A.x == B.x ? Source->north[I] : Source->east[I]);
     };
     const auto ThemeAt = [&](GridCoord Cell) { return Generator.ZoneOf(Cell).theme; };
-    const auto SpecialAt = [&](GridCoord Cell) { return TransitionExcluded(Cell); };
+    const auto SpecialAt = [&](GridCoord Cell) { return TransitionExcluded(Cell) || IsRunRoomCell(Cell); };
     const FrontRoomsOfficeWallBase::FTopology Topology{EdgeAt, ThemeAt, SpecialAt};
     const bool bOfficeBase = bLoadedAuthoredModules && bTransitionKit;
     FrontRoomsOfficeWallBase::FBuilder WallBase(Origin, FParse::Param(FCommandLine::Get(), TEXT("transitionReduced")));
@@ -641,7 +680,8 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
         const EShellSkin SkinA = SkinAt(bStripWall ? *BorrowedEdge.outside : A);
         const EShellSkin SkinB = SkinAt(bStripWall ? *BorrowedEdge.outside : B);
         MapCarveArch Span;
-        const bool bHasArch = Carve && Kind == EdgeKind::Arch && Carve->TryArch(A, B, Span);
+        const bool bHasArch = Kind == EdgeKind::Arch &&
+            ((Carve && Carve->TryArch(A, B, Span)) || RunRoomArch(A, B, Span));
         const EdgeKind RawKind = Kind;
         Kind = EffectiveEdge(A, B, RawKind);
 
@@ -651,6 +691,11 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
             ? reception_door::OpeningTopCm(float(Ceiling(Generator.ZoneOf(A).height)), float(Ceiling(Generator.ZoneOf(B).height)))
             : DoorTop;
         const bool bCanonical = &Batches == &Walls;
+        if (bCanonical && bLoadedRunRooms)
+        {
+            MeetRunZone(Generator.ZoneOf(B).id, GetLiveTier());
+            if (Kind == EdgeKind::Window) PlanRunWindowFoil(Key);
+        }
         const bool bTransition = bOfficeBase && bCanonical && !bStripWall;
         const bool bRenovated = bTransition &&
             FrontRoomsOfficeWallBase::IsRenovatedBorder(LoadedSeed, A, B, RawKind, Topology);
@@ -806,16 +851,18 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
         return true;
     };
     const auto AddBatches = [&](const FSurfaceBatches& Batches, UMaterialInterface* Lobby, UMaterialInterface* Office,
-                                UMaterialInterface* Station, FPerimeter* Perimeter = nullptr, bool bCollides = true)
+                                UMaterialInterface* Station, const TCHAR* Run, FPerimeter* Perimeter = nullptr, bool bCollides = true)
     {
+        UMaterialInterface* RunSurface = Batches.Run.IsEmpty() ? nullptr : FindSurface(Run);
         return Add(Batches.Lobby, Lobby, Perimeter, false, bCollides) &&
             Add(Batches.Office, Office ? Office : Lobby, Perimeter, false, bCollides) &&
-            Add(Batches.Station, Station ? Station : Lobby, Perimeter, true, bCollides);
+            Add(Batches.Station, Station ? Station : Lobby, Perimeter, true, bCollides) &&
+            Add(Batches.Run, RunSurface ? RunSurface : Lobby, Perimeter, false, bCollides);
     };
     const auto AddCasedArch = [&]
     {
         if (CasedArchCollision.IsEmpty()) return true;
-        if (!AddBatches(CasedArchBacking, WallSurface, OfficeWallSurface, StationWallSurface, nullptr, false))
+        if (!AddBatches(CasedArchBacking, WallSurface, OfficeWallSurface, StationWallSurface, TEXT("Run_Wall"), nullptr, false))
             return false;
         auto* Part = AddShellPart(Offset, CasedArchCollision, nullptr);
         if (!Part) return false;
@@ -825,11 +872,11 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
         Chunk.Components.Add(Part);
         return true;
     };
-    if (!AddBatches(Floors, FloorSurface, OfficeFloorSurface, StationFloorSurface) ||
-        !AddBatches(Ceilings, CeilingSurface, OfficeCeilingSurface, StationCeilingSurface) ||
-        !AddBatches(Walls, WallSurface, OfficeWallSurface, StationWallSurface) ||
-        !AddBatches(WestWalls, WallSurface, OfficeWallSurface, StationWallSurface, &Chunk.WestPerimeter) ||
-        !AddBatches(SouthWalls, WallSurface, OfficeWallSurface, StationWallSurface, &Chunk.SouthPerimeter) ||
+    if (!AddBatches(Floors, FloorSurface, OfficeFloorSurface, StationFloorSurface, TEXT("Run_Floor")) ||
+        !AddBatches(Ceilings, CeilingSurface, OfficeCeilingSurface, StationCeilingSurface, TEXT("Run_Ceiling")) ||
+        !AddBatches(Walls, WallSurface, OfficeWallSurface, StationWallSurface, TEXT("Run_Wall")) ||
+        !AddBatches(WestWalls, WallSurface, OfficeWallSurface, StationWallSurface, TEXT("Run_Wall"), &Chunk.WestPerimeter) ||
+        !AddBatches(SouthWalls, WallSurface, OfficeWallSurface, StationWallSurface, TEXT("Run_Wall"), &Chunk.SouthPerimeter) ||
         !AddCasedArch())
     {
         for (UInstancedStaticMeshComponent* Component : Chunk.Components)
@@ -970,6 +1017,7 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
     Chunk.Snapshot = MakeShared<ChunkSnapshot>(MoveTemp(Data));
     RecordLostChunk(Coord, Chunk.Snapshot.Get());
     Chunks.Add(Coord, MoveTemp(Chunk));
+    if (RuntimeRunRooms) SyncRunRoomRig();
     return true;
 }
 
@@ -996,6 +1044,7 @@ void AFrontRoomsProceduralWorld::RemoveChunk(FIntPoint Coord)
     RecordLostChunk(Coord, nullptr);
     FFrontRoomsProceduralChunkShell Chunk;
     if (!Chunks.RemoveAndCopyValue(Coord, Chunk)) return;
+    if (RuntimeRunRooms) SyncRunRoomRig();
     Chunk.WallDevices.Reset(*this);
     for (UPrimitiveComponent* Part : Chunk.OfficeTransitionParts)
     {
@@ -1271,6 +1320,7 @@ bool AFrontRoomsProceduralWorld::TransitionExcluded(GridCoord Cell) const
 EFrontRoomsDoorFinish AFrontRoomsProceduralWorld::DoorFinishForEdge(const FFrontRoomsDoorEdgeKey& Key, MapGenerator* Generator) const
 {
     using frontrooms::migration::ZoneTheme;
+    if (IsRunGoalEdge(Key)) return EFrontRoomsDoorFinish::RunGoal;
     if (!Generator) return EFrontRoomsDoorFinish::Lobby;
     const GridCoord First{Key.Cell.X, Key.Cell.Y};
     const GridCoord Second{Key.Cell.X + (Key.bNorth ? 0 : 1), Key.Cell.Y + (Key.bNorth ? 1 : 0)};
@@ -1368,6 +1418,17 @@ void AFrontRoomsProceduralWorld::RefreshDoors(MapGenerator* Generator)
         if (bCurrentExit && bUseExitSequence && !Door->UseExitAppearance(Opening->ExitEnvironment))
             UE_LOG(LogTemp, Warning, TEXT("FrontRooms EXIT could not resolve its authored door art."));
 
+        // The plate belongs to the real maze EXIT even on a later C22 floor.
+        if (Opening && bUseExitSequence && Opening->ExitEdge == Key &&
+            (LoadedFloor == 1 || Opening->PlannedExit.has_value()))
+        {
+            const GridCoord Inside = Opening->Reservation.exit ? Opening->Reservation.exit->exit : Opening->Plan.layout.exit;
+            const FVector IntoStair = Key.bNorth
+                ? (Inside.y > Key.Cell.Y ? FVector::ForwardVector : -FVector::ForwardVector)
+                : (Inside.x > Key.Cell.X ? FVector::RightVector : -FVector::RightVector);
+            Door->AttachAuthoredExitDestinationPlate(LoadedFloor, GetActorTransform().TransformVectorNoScale(IntoStair));
+        }
+
         const bool bPlayableExit = ExitInteraction->IsExitDoor(Key);
         const bool bSealedExit = bCurrentExit && !bPlayableExit;
         Door->SetOpeningLock(bSealedExit || Reception->IsDoorLocked(Key) || ExitInteraction->IsDoorLocked(Key),
@@ -1376,6 +1437,15 @@ void AFrontRoomsProceduralWorld::RefreshDoors(MapGenerator* Generator)
         Door->OnDoorCue.AddUObject(this, &AFrontRoomsProceduralWorld::OnStreamedDoorCue);
         LoadedDoors.Add(Key, Door);
     }
+    if (RuntimeRunRooms)
+        for (const auto& Loaded : LoadedDoors)
+        {
+            auto* Door = Loaded.Value.Get();
+            if (!Door || !Door->IsRunGoal()) continue;
+            const auto& Edge = Loaded.Key;
+            const FIntPoint Other = Edge.Cell + (Edge.bNorth ? FIntPoint(0,1) : FIntPoint(1,0));
+            Door->SetRunGoalLiteReady(LoadedChunkSnapshot(Edge.Cell) && LoadedChunkSnapshot(Other));
+        }
 }
 
 AFrontRoomsStreamedDoor* AFrontRoomsProceduralWorld::TryBodyOpenDoor(FVector Feet, FVector Move, FVector ViewForward,
@@ -1435,7 +1505,10 @@ float AFrontRoomsProceduralWorld::ResolveBodyDoorStep(FFrontRoomsBodyDoorInput I
     bool bSelectedCanShut = false;
     const auto Offer = [&](AFrontRoomsStreamedDoor* Door, bool bCanShut)
     {
-        if (!IsValid(Door) || FVector::DistSquared2D(Input.Feet, Door->GetActorLocation()) > FMath::Square(240.)) return;
+        if (!IsValid(Door)) return;
+        const bool bNearActor = FVector::DistSquared2D(Input.Feet, Door->GetActorLocation()) <= FMath::Square(240.);
+        Door->RefreshLockedBodyApproach(Input, bNearActor);
+        if (!bNearActor) return;
         Input.bAllowShut = bCanShut;
         const auto Contact = Door->ProbeBodyContact(Input);
         const TOptional<float> Distance = Contact ? TOptional<float>(Contact->DistanceCm) :
@@ -1453,7 +1526,8 @@ float AFrontRoomsProceduralWorld::ResolveBodyDoorStep(FFrontRoomsBodyDoorInput I
         if (!bExit || !ExitInteraction->IsHoldingExit()) Offer(Entry.Value, !bExit);
     }
 
-    auto* Following = Best ? Selected : nullptr;
+    const bool bLockedContact = Best && Best->Action == EFrontRoomsBodyDoorAction::Locked;
+    auto* Following = Best && !bLockedContact ? Selected : nullptr;
     if (auto* Prior = ActiveBodyDoor.Get(); Prior && Prior != Following) Prior->ReleaseBodyContact();
     ActiveBodyDoor = Following;
     if (auto* Closing = BodyShutDoor.Get(); Closing && Closing != Following) Closing->UpdateBodyShutHold(Input);
@@ -1464,13 +1538,26 @@ float AFrontRoomsProceduralWorld::ResolveBodyDoorStep(FFrontRoomsBodyDoorInput I
             Input.bBarge, Input.RawTilt, BodyDoorClock);
         const bool bDeliberate = !bPressed && Input.RawTilt >= .2f && Move.SizeSquared() >= FMath::Square(100. * Input.DeltaSeconds);
         TickTitleEntranceContact(Input.Feet, Move, bDeliberate, bSlow);
+        TickRunSideDoorContact(Input.Feet, Move, bDeliberate, bSlow);
         return 1.f;
     }
 
     Input.bAllowShut = bSelectedCanShut;
     if (Best->Action == EFrontRoomsBodyDoorAction::SqueezeShut) BodyShutDoor = Selected;
     TickTitleEntranceContact(Input.Feet, Move, false, bSlow);
-    return Selected->ApplyBodyContact(Input, Best.GetValue());
+    TickRunSideDoorContact(Input.Feet, Move, false, bSlow);
+    bool bMayRattle = false;
+    if (bLockedContact && GetRelayBreakingDoor() != Selected)
+    {
+        const auto Edge = Selected->GetEdgeKey();
+        if (LoadedDoors.FindRef(Edge) == Selected)
+        {
+            bMayRattle = ExitInteraction->IsExitDoor(Edge)
+                ? ExitInteraction->IsDoorLocked(Edge) && !ExitInteraction->HasStairKey()
+                : Reception->IsDoorLocked(Edge) && !Reception->HasKey() && !Reception->IsUnlockInProgress();
+        }
+    }
+    return Selected->ApplyBodyContact(Input, Best.GetValue(), bMayRattle);
 }
 
 AFrontRoomsProceduralPreviewCharacter::AFrontRoomsProceduralPreviewCharacter()
@@ -1511,8 +1598,8 @@ void AFrontRoomsProceduralPreviewCharacter::SetupPlayerInputComponent(UInputComp
     }
     PlayerInputComponent->BindAction(TEXT("Interact"), IE_Pressed, this, &AFrontRoomsProceduralPreviewCharacter::UsePreviewDoor).bExecuteWhenPaused = true;
     PlayerInputComponent->BindAction(TEXT("Interact"), IE_Released, this, &AFrontRoomsProceduralPreviewCharacter::ReleasePreviewUse).bExecuteWhenPaused = true;
-    PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Pressed, this, &AFrontRoomsProceduralPreviewCharacter::UsePreviewDoor).bExecuteWhenPaused = true;
-    PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Released, this, &AFrontRoomsProceduralPreviewCharacter::ReleasePreviewUse).bExecuteWhenPaused = true;
+    PlayerInputComponent->BindAction(TEXT("FrontRoomsPadInteract"), IE_Pressed, this, &AFrontRoomsProceduralPreviewCharacter::UsePreviewDoor).bExecuteWhenPaused = true;
+    PlayerInputComponent->BindAction(TEXT("FrontRoomsPadInteract"), IE_Released, this, &AFrontRoomsProceduralPreviewCharacter::ReleasePreviewUse).bExecuteWhenPaused = true;
     for (const FKey& Key : {EKeys::Tab, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_Special_Left})
     {
         PlayerInputComponent->BindKey(Key, IE_Pressed, this, &AFrontRoomsProceduralPreviewCharacter::PressPhoneInput).bExecuteWhenPaused = true;
@@ -1533,15 +1620,19 @@ void AFrontRoomsProceduralPreviewCharacter::SetupPlayerInputComponent(UInputComp
         Release.bExecuteWhenPaused = true;
         Release.bConsumeInput = false;
     }
+    PlayerInputComponent->BindKey(EKeys::Gamepad_RightTrigger, IE_Pressed, this,
+        &AFrontRoomsProceduralPreviewCharacter::PressLandingFullView).bExecuteWhenPaused = true;
+    PlayerInputComponent->BindKey(EKeys::Android_Back, IE_Pressed, this,
+        &AFrontRoomsProceduralPreviewCharacter::PressAndroidLandingBack).bExecuteWhenPaused = true;
     for (const FKey& Key : {EKeys::MouseScrollUp, EKeys::MouseScrollDown, EKeys::PageUp, EKeys::PageDown,
         EKeys::Q, EKeys::LeftBracket, EKeys::RightBracket,
         EKeys::Gamepad_DPad_Left, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_FaceButton_Left, EKeys::Gamepad_FaceButton_Top})
     {
         PlayerInputComponent->BindKey(Key, IE_Pressed, this, &AFrontRoomsProceduralPreviewCharacter::HandlePhoneNavigation).bExecuteWhenPaused = true;
     }
-    PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Right, IE_Pressed, this,
+    PlayerInputComponent->BindAction(TEXT("FrontRoomsPadCloseUpBack"), IE_Pressed, this,
         &AFrontRoomsProceduralPreviewCharacter::CancelReceptionWithBack).bExecuteWhenPaused = true;
-    PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Right, IE_Released, this,
+    PlayerInputComponent->BindAction(TEXT("FrontRoomsPadCloseUpBack"), IE_Released, this,
         &AFrontRoomsProceduralPreviewCharacter::ReleaseReceptionBack).bExecuteWhenPaused = true;
     PlayerInputComponent->BindKey(EKeys::S, IE_Pressed, this, &AFrontRoomsProceduralPreviewCharacter::CancelReceptionWithBack).bExecuteWhenPaused = true;
     PlayerInputComponent->BindKey(EKeys::S, IE_Released, this, &AFrontRoomsProceduralPreviewCharacter::ReleaseReceptionBack).bExecuteWhenPaused = true;
@@ -1556,19 +1647,37 @@ AFrontRoomsStreamedDoor* AFrontRoomsProceduralPreviewCharacter::AimDoor(FVector 
         ? Cast<AFrontRoomsStreamedDoor>(Hit.GetActor()) : nullptr;
 }
 
-void AFrontRoomsProceduralPreviewCharacter::UsePreviewDoor()
+namespace
+{
+    namespace PhoneHints = frontrooms::migration::phone_hints;
+
+    PhoneHints::Device PhoneHintDevice(const FKey& Key)
+    {
+        if (!Key.IsValid()) return PhoneHints::Device::None;
+        return Key.IsGamepadKey() ? PhoneHints::Device::Pad : PhoneHints::Device::Keyboard;
+    }
+}
+
+void AFrontRoomsProceduralPreviewCharacter::UsePreviewDoor(FKey Key)
+{
+    DispatchPreviewUse(true, Key);
+}
+
+void AFrontRoomsProceduralPreviewCharacter::DispatchPreviewUse(bool bPhysicalPhoneInput, FKey Key)
 {
     const auto* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AFrontRoomsProceduralPreviewMode>() : nullptr;
     AFrontRoomsProceduralWorld* Runtime = Mode ? Mode->GetRuntimeWorld() : nullptr;
-    if (!Runtime || Runtime->IsRelayCaught() || ActiveVault) return;
+    if (!Runtime || Runtime->IsRelayCaught() || ActiveVault || WindowGlassShot.IsShattered()) return;
     if (const auto* Campaign = GetWorld()->GetAuthGameMode<AFrontRoomsCampaignMode>(); Campaign && Campaign->IsCampaignPaused()) return;
     auto* Tv = GetStationTelevision(Runtime);
     if (Tv && Tv->TryCloseWatch()) return;
     if (CloseLostSheet()) return;
-    if (ChargerShot->TryCloseShot()) return;
+    if (DoorPeek.Close() || DoorPeek.IsPresenting() || ChargerShot->TryCloseShot()) return;
     if (Runtime->GetPhone()->IsRaised())
     {
-        PhoneVisuals->HandleRecordUse(PhoneStillSeconds >= 0.15f);
+        if (!bPhysicalPhoneInput || PhoneVisuals->CanUsePhysicalRecords())
+            PhoneVisuals->HandleRecordUse(PhoneStillSeconds >= 0.15f,
+                bPhysicalPhoneInput ? PhoneHintDevice(Key) : PhoneHints::Device::None);
         return;
     }
     const FVector Eye = FrontRoomsCamera->GetComponentLocation();
@@ -1578,6 +1687,7 @@ void AFrontRoomsProceduralPreviewCharacter::UsePreviewDoor()
     APlayerController* Player = Cast<APlayerController>(GetController());
     UFrontRoomsReceptionComponent* Gate = Runtime->GetReception();
     if (Gate && (Gate->IsCloseUpOpen() || Gate->IsUnlockInProgress()) && Gate->HandleUse(Player, Eye, Forward, Hit)) return;
+    if (BeginDoorPeek(*Runtime,Eye,Forward,Hit)) return;
     if (UFrontRoomsExitInteractionComponent* Exit = Runtime->GetExitInteraction())
     {
         if (Door && Door->IsOpeningLocked() &&
@@ -1587,6 +1697,7 @@ void AFrontRoomsProceduralPreviewCharacter::UsePreviewDoor()
         if (Exit->HandleUse(Player, Eye, Hit)) return;
     }
     if (Gate && Gate->HandleUse(Player, Eye, Forward, Hit)) return;
+    if (Runtime->TryRunSideDoorUse(Hit.GetComponent())) return;
     const double Reach = Hit.bBlockingHit ? Hit.Distance : AFrontRoomsStreamedDoor::Reach;
     if (const auto Leaf = Runtime->FindTitleEntranceLeaf(Eye, Forward, Reach))
     {
@@ -1594,8 +1705,7 @@ void AFrontRoomsProceduralPreviewCharacter::UsePreviewDoor()
         return;
     }
     if (ShowLostSheet(*Runtime, Eye, Forward)) return;
-    if (Player && !AimingWindow.IsValid() && !Runtime->RelayInterruptsWatch() &&
-        Runtime->TryReadOfficeTerminal(*Player, Eye, Forward))
+    if (Player && !AimingWindow.IsValid() && Runtime->TryReadOfficeTerminal(*Player, Eye, Forward))
     {
         GetCharacterMovement()->StopMovementImmediately();
         ClearWindowUse();
@@ -1616,13 +1726,6 @@ void AFrontRoomsProceduralPreviewCharacter::UsePreviewDoor()
         if (Phone->HandleUse(this, Eye, Forward)) return;
     }
     if (Door && !Runtime->bBodyDoors) Door->TryLegacyUse(GetActorLocation(), bSprinting || SinceSprint <= 0.5f);
-}
-
-bool AFrontRoomsProceduralWorld::RelayInterruptsWatch() const
-{
-    const auto* Relay = GetRelay();
-    return Relay && Relay->IsReleased() && (Relay->ReadSight().IsPerceived() ||
-        Relay->ReadRigFrame().State == EFrontRoomsRelayRigState::Chase);
 }
 
 void AFrontRoomsProceduralWorld::NotifyPlayerDoorLocked(FVector LockPoint, bool bRattle)
@@ -1648,6 +1751,9 @@ void AFrontRoomsProceduralPreviewCharacter::CalcCamera(float DeltaSeconds, FMini
     const float Pitch = DoorCamera.PitchDegrees();
     if (!FMath::IsNearlyZero(Pitch))
         OutView.Rotation = (OutView.Rotation.Quaternion() * FRotator(Pitch, 0., 0.).Quaternion()).Rotator();
+    DoorPeek.Apply(OutView);
+    WindowGlassShot.Apply(OutView);
+    ApplyLandingReadCamera(OutView);
 }
 
 void AFrontRoomsProceduralPreviewCharacter::TickDoorCamera(float MapSeconds, float RigSeconds, bool bTickMap, bool bTickRig,
@@ -1674,6 +1780,8 @@ void AFrontRoomsProceduralPreviewCharacter::Tick(float DeltaSeconds)
     if (Runtime->IsRelayCaught())
     {
         Runtime->ResetBodyDoorStep();
+        DoorPeek.Reset();
+        WindowGlassShot.Reset();
         DoorCamera.Reset();
         UFrontRoomsEnvironmentAudioSubsystem::SetReadingMix(GetWorld(), false, false);
         if (Tv) Tv->AbortWatch();
@@ -1693,6 +1801,7 @@ void AFrontRoomsProceduralPreviewCharacter::Tick(float DeltaSeconds)
     {
         if (Tv) Tv->AbortWatch();
         Phone->UpdateSprintInput(bRawSprint, bWinded, false);
+        TickWindowGlassShot(*Runtime,DeltaSeconds);
         TickWindowVault(DeltaSeconds);
         TickDoorCamera(DeltaSeconds, DeltaSeconds, true, true, true);
         return;
@@ -1700,6 +1809,9 @@ void AFrontRoomsProceduralPreviewCharacter::Tick(float DeltaSeconds)
 
     const float Dt = FMath::Min(DeltaSeconds, 0.25f);
     const float RealDt = static_cast<float>(FApp::GetDeltaTime());
+    if (const auto* Door=DoorPeek.Target()) DoorPeek.Tick(RealDt,Runtime->CanPeekDoor(*Door));
+    else DoorPeek.Tick(RealDt,false);
+    TickWindowGlassShot(*Runtime,DeltaSeconds);
     ChargerShot->TickShot(RealDt);
     TickLostSheetRead(RealDt, *Runtime);
     const FVector Feet = GetActorLocation() - FVector::UpVector * GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
@@ -1719,7 +1831,7 @@ void AFrontRoomsProceduralPreviewCharacter::Tick(float DeltaSeconds)
     const bool bReadingPlan = Gate->IsCloseUpOpen();
     const bool bReadingCharger = IsReadingCharger();
     const bool bReadingLostSheet = LostRead.IsValid();
-    const bool bCanUsePhone = !bWatchingTv && !bReadingPlan && !bReadingCharger && !bReadingLostSheet &&
+    const bool bCanUsePhone = !DoorPeek.IsOpen() && !WindowGlassShot.IsActive() && !bWatchingTv && !bReadingPlan && !bReadingCharger && !bReadingLostSheet &&
         !Gate->IsUnlockInProgress() && !Exit->IsUnlockInProgress();
     const bool bSetAside = Phone->UpdateSprintInput(bRawSprint, bWinded, bCanUsePhone);
     if (bSetAside) PhoneVisuals->HandleRecordBack();
@@ -1728,11 +1840,11 @@ void AFrontRoomsProceduralPreviewCharacter::Tick(float DeltaSeconds)
     const bool bReading = bReadingInWorld || bPhoneReader;
     UFrontRoomsEnvironmentAudioSubsystem::SetReadingMix(GetWorld(), bReading, bReadingInWorld);
     Runtime->TickLostHelpForPlayer(Player, Feet, Eye, Forward, GetVelocity(), bReading ? 0.f : DeltaSeconds,
-        RealDt, bReading || bWatchingTv, AimingWindow.IsValid(), false);
+        RealDt, bReading || bWatchingTv, AimingWindow.IsValid() || WindowGlassShot.IsPresenting(), false);
     SyncReadingPause(Player, bReading);
     TickDoorCamera(DeltaSeconds, bReadingInWorld ? RealDt : DeltaSeconds, !bReading, !bPhoneReader, !bReading && !bWatchingTv);
     Phone->TickPhone(Feet, bReading ? 0.f : DeltaSeconds, RealDt, bCanUsePhone, bPhoneReader);
-    const bool bWorldInputHeld = Gate->IsUnlockInProgress() || Exit->IsUnlockInProgress() || Runtime->IsVestibuleMovementHeld() ||
+    const bool bWorldInputHeld = DoorPeek.IsOpen() || WindowGlassShot.MoveLocked() || Gate->IsUnlockInProgress() || Exit->IsUnlockInProgress() || Runtime->IsVestibuleMovementHeld() ||
         (GetController() && GetController()->IsMoveInputIgnored());
     const float MovementDt = bSetAside && Dt <= 0.f ? FMath::Min(RealDt, .25f) : Dt;
     AdvanceAuthoredMovement(MovementDt, Phone->ShouldSlowWorldInput(), bWorldInputHeld, bReading);
@@ -1748,20 +1860,24 @@ void AFrontRoomsProceduralPreviewCharacter::Tick(float DeltaSeconds)
     Gate->TickPlayer(Player, Eye, Forward, Hit, DeltaSeconds, RealDt);
     const bool bActiveInteraction = !bReading && !bWatchingTv && !bPhoneRaised &&
         !Gate->IsUnlockInProgress() && !Exit->IsUnlockInProgress();
-    const auto WindowPrompt = UpdateWindowUse(bActiveInteraction ? Cast<AFrontRoomsStreamedWindow>(Hit.GetActor()) : nullptr,
+    AimedPeek=bActiveInteraction && !DoorPeek.IsPresenting() ? AimDoorPeek(*Runtime,Eye,Forward,Hit) : nullptr;
+    const auto WindowPrompt = UpdateWindowUse(bActiveInteraction && !DoorPeek.IsOpen() ? Cast<AFrontRoomsStreamedWindow>(Hit.GetActor()) : nullptr,
         Hit, Eye, DeltaSeconds);
     if (Runtime->bUseReceptionOpening || !WindowPrompt.IsEmpty())
     {
         FText Prompt = Exit->DescribeAim(Eye, Hit);
+        if (DoorPeek.IsOpen()) Prompt=NSLOCTEXT("FrontRoomsDoorPeek","Back","E  ·  BACK");
+        else if (AimedPeek.IsValid()) Prompt=NSLOCTEXT("FrontRoomsDoorPeek","Peek","E  ·  PEEK");
         if (Prompt.IsEmpty()) Prompt = WindowPrompt;
         const double UseReach = Hit.bBlockingHit ? Hit.Distance : AFrontRoomsStreamedDoor::Reach;
         if (Prompt.IsEmpty() && bActiveInteraction &&
             (GetWorld()->GetTimeSeconds() < LockedNoticeEnds || Runtime->FindTitleEntranceLeaf(Eye, Forward, UseReach)))
             Prompt = NSLOCTEXT("FrontRoomsStationEntrance", "LockedDoor", "LOCKED");
         if (Prompt.IsEmpty() && bActiveInteraction && Player && !AimingWindow.IsValid() &&
-            !bRelayThreat && Runtime->AimOfficeTerminal(*Player, Eye, Forward))
+            Runtime->AimOfficeTerminal(*Player, Eye, Forward))
             Prompt = NSLOCTEXT("FrontRoomsOfficeTerminal", "ReadScreen", "E  ·  READ SCREEN");
-        if (Prompt.IsEmpty() && bActiveInteraction && Runtime->AimLostSheet(Eye, Forward))
+        if (Prompt.IsEmpty() && bActiveInteraction &&
+            (Runtime->AimLandingPrint(Eye, Forward, this) || Runtime->AimLostSheet(Eye, Forward)))
             Prompt = FText::FromString(TEXT("E  ·  READ EVACUATION PLAN"));
         const bool bEligibleTv = Tv && Player && bActiveInteraction && !AimingWindow.IsValid() && !bRelayThreat;
         if (Tv && !bEligibleTv) Tv->ResetWatchAim();
@@ -1770,16 +1886,18 @@ void AFrontRoomsProceduralPreviewCharacter::Tick(float DeltaSeconds)
         else if (Prompt.IsEmpty() && bEligibleTv && Tv->CanWatch(*FrontRoomsCamera, *Player, Runtime->GetActorLocation().Z))
             Prompt = FText::FromString(TEXT("E  ·  WATCH TV"));
         if (Prompt.IsEmpty() && !bWatchingTv) Prompt = Phone->FindAim(this, Eye, Forward).GetPrompt();
-        Gate->UpdateKeyHud(Exit->HasStairKey(), Runtime->GetOpeningFloor(), RealDt);
+        Gate->UpdateKeyHud(Exit->IsStairKeyReadyForHud(), Runtime->GetOpeningFloor(), RealDt);
         Gate->SetWorldPrompt(Player, MoveTemp(Prompt), Exit->IsUnlockInProgress(), bPhoneRaised || bReadingCharger, VisibleWindowProgress);
     }
-    if (DeltaSeconds <= 0.0f || bReading || (GetController() && GetController()->IsMoveInputIgnored())) return;
+    if (DeltaSeconds <= 0.0f || DoorPeek.IsOpen() || WindowGlassShot.MoveLocked() || bReading ||
+        (GetController() && GetController()->IsMoveInputIgnored())) return;
 
     const FVector Input = (GetActorForwardVector() * LastMoveInput.X + GetActorRightVector() * LastMoveInput.Y).GetClampedToMaxSize(1.0);
     if (auto Vault = Runtime->FindWindowVault(Feet, Input))
     {
         Runtime->ResetBodyDoorStep();
         ClearWindowUse();
+        WindowGlassShot.Climb();
         ActiveVault = MoveTemp(Vault);
         FrontRoomsAudioBridge::EmitAt(GetWorld(), TEXT("event:/Foley/Player/Cloth"), ActiveVault->CrossingPoint);
         VaultElapsed = 0.f;
@@ -1857,8 +1975,10 @@ bool AFrontRoomsProceduralPreviewCharacter::IsReadingCharger() const
 bool AFrontRoomsProceduralPreviewCharacter::PresentPickedUpCharger(const FTransform& DeskPose)
 {
     auto* Runtime = RuntimeForPlayer();
-    return Runtime && ChargerShot->BeginShot(Runtime->GetPhone(), FrontRoomsCamera,
-        Cast<APlayerController>(GetController()), DeskPose);
+    if (!Runtime || !ChargerShot->BeginShot(Runtime->GetPhone(), FrontRoomsCamera,
+        Cast<APlayerController>(GetController()), DeskPose)) return false;
+    FrontRoomsMobileHaptics::Play(GetWorld(), FrontRoomsMobileHaptics::FMoment::Inspect);
+    return true;
 }
 
 void AFrontRoomsProceduralPreviewCharacter::SyncReadingPause(APlayerController* Player, bool bNeedsPause)
@@ -1878,60 +1998,71 @@ void AFrontRoomsProceduralPreviewCharacter::EndPlay(const EEndPlayReason::Type R
 {
     if (auto* Tv = GetStationTelevision(RuntimeForPlayer())) Tv->AbortWatch();
     CloseLostSheet(true);
+    DoorPeek.Reset();
+    WindowGlassShot.Reset();
     if (ChargerShot) ChargerShot->ShutdownShot();
     UFrontRoomsEnvironmentAudioSubsystem::SetReadingMix(GetWorld(), false, false);
     SyncReadingPause(nullptr, false);
     Super::EndPlay(Reason);
 }
 
-void AFrontRoomsProceduralPreviewCharacter::PressPhoneInput()
+void AFrontRoomsProceduralPreviewCharacter::PressPhoneInput(FKey Key)
 {
+    if (DoorPeek.IsOpen() || WindowGlassShot.IsActive()) return;
     if (auto* Runtime = RuntimeForPlayer())
     {
         if (const auto* Tv = GetStationTelevision(Runtime); Tv && Tv->IsWatching()) return;
         if (TryPhoneFromLostSheet(*Runtime)) return;
         if (ChargerShot->TryCloseShot() || PhoneVisuals->HandleRecordBack()) return;
-        Runtime->GetPhone()->HandlePhoneInput(true, true);
-        RefreshPhoneGait(Runtime->GetPhone());
+        ApplyPhysicalPhoneButton(Key, true, *Runtime->GetPhone());
     }
 }
 
-void AFrontRoomsProceduralPreviewCharacter::ReleasePhoneInput()
+void AFrontRoomsProceduralPreviewCharacter::ReleasePhoneInput(FKey Key)
 {
     if (auto* Runtime = RuntimeForPlayer())
-    {
-        Runtime->GetPhone()->HandlePhoneInput(false, false);
-        RefreshPhoneGait(Runtime->GetPhone());
-    }
+        ApplyPhysicalPhoneButton(Key, false, *Runtime->GetPhone());
+}
+
+void AFrontRoomsProceduralPreviewCharacter::ApplyPhysicalPhoneButton(FKey Key, bool bPressed,
+    UFrontRoomsPlayerPhoneComponent& Phone)
+{
+    const bool bWasRaised = Phone.IsRaised();
+    Phone.HandlePhoneInput(bPressed, bPressed);
+    if (bWasRaised && !Phone.IsRaised() && (Key == EKeys::Tab || Key == EKeys::Gamepad_RightShoulder))
+        PhoneVisuals->NotifyPhoneHintUsed(PhoneHintDevice(Key), PhoneHints::Hint::Phone);
+    RefreshPhoneGait(&Phone);
 }
 
 void AFrontRoomsProceduralPreviewCharacter::PressPhonePointer(FKey Key)
 {
+    if (ToggleLandingFullView()) return;
     if (Key == EKeys::RightMouseButton) PhoneVisuals->BeginPhonePointer();
-    else PhoneVisuals->PressPhonePointer();
+    else if (PhoneVisuals->CanUsePhysicalRecords()) PhoneVisuals->PressPhonePointer();
 }
 
 void AFrontRoomsProceduralPreviewCharacter::ReleasePhonePointer(FKey Key)
 {
+    if (HasLandingRead()) return;
     if (Key == EKeys::RightMouseButton) PhoneVisuals->EndPhonePointer();
     else PhoneVisuals->ReleasePhonePointer(PhoneStillSeconds >= 0.15f);
 }
 
 void AFrontRoomsProceduralPreviewCharacter::HandlePhoneNavigation(FKey Key)
 {
-    const auto* Runtime = RuntimeForPlayer();
-    if (!Runtime || !Runtime->GetPhone()->IsRaised()) return;
+    if (!PhoneVisuals->CanUsePhysicalRecords()) return;
+    const auto Device = PhoneHintDevice(Key);
     if (Key == EKeys::MouseScrollUp || Key == EKeys::MouseScrollDown)
-        PhoneVisuals->HandleRecordWheel(Key == EKeys::MouseScrollUp ? 1 : -1);
+        PhoneVisuals->HandleRecordWheel(Key == EKeys::MouseScrollUp ? 1 : -1, Device);
     else if (Key == EKeys::Q || Key == EKeys::Gamepad_FaceButton_Left)
-        PhoneVisuals->HandleMapStampCycle();
+        PhoneVisuals->HandleMapStampCycle(Device);
     else if (Key == EKeys::Gamepad_FaceButton_Top)
-        PhoneVisuals->CyclePage();
+        PhoneVisuals->CyclePage(Device);
     else if (Key == EKeys::PageUp || Key == EKeys::PageDown)
-        PhoneVisuals->HandleRecordPageStep(Key == EKeys::PageDown ? 1 : -1);
+        PhoneVisuals->HandleRecordPageStep(Key == EKeys::PageDown ? 1 : -1, Device);
     else if (Key == EKeys::LeftBracket || Key == EKeys::RightBracket ||
         Key == EKeys::Gamepad_DPad_Left || Key == EKeys::Gamepad_DPad_Right)
-        PhoneVisuals->HandleRecordFloorStep(Key == EKeys::RightBracket || Key == EKeys::Gamepad_DPad_Right ? 1 : -1);
+        PhoneVisuals->HandleRecordFloorStep(Key == EKeys::RightBracket || Key == EKeys::Gamepad_DPad_Right ? 1 : -1, Device);
 
 }
 
@@ -1952,8 +2083,7 @@ void AFrontRoomsProceduralPreviewCharacter::ShowPhoneDocuments()
 
 void AFrontRoomsProceduralPreviewCharacter::ShowPhonePage(EFrontRoomsPhonePage Page)
 {
-    if (const auto* Runtime = RuntimeForPlayer(); Runtime && Runtime->GetPhone()->IsRaised())
-        PhoneVisuals->SetPage(Page);
+    if (PhoneVisuals->CanUsePhysicalRecords()) PhoneVisuals->SetPage(Page, PhoneHints::Device::Keyboard);
 }
 
 void AFrontRoomsProceduralPreviewCharacter::RefreshPhoneGait(const UFrontRoomsPlayerPhoneComponent* InPhone)
@@ -1964,6 +2094,7 @@ void AFrontRoomsProceduralPreviewCharacter::RefreshPhoneGait(const UFrontRoomsPl
 
 void AFrontRoomsProceduralPreviewCharacter::TurnPreview(float Value)
 {
+    if (DoorPeek.Look(FVector2D(Value*PreviewLookScale(),0.)) || WindowGlassShot.CaptureLook(Value*PreviewLookScale())) return;
     if (!PhoneVisuals->MovePhonePointer(FVector2D(Value, 0)))
         AddControllerYawInput(Value * PreviewLookScale());
 }
@@ -1977,6 +2108,8 @@ void AFrontRoomsProceduralPreviewCharacter::ApplyControlPreferences(float Scale,
 
 void AFrontRoomsProceduralPreviewCharacter::LookPreview(float Value)
 {
+    const float Pitch=(bInvertPitch ? Value : -Value)*PreviewLookScale();
+    if (DoorPeek.Look(FVector2D(0.,Pitch)) || WindowGlassShot.CaptureLook(Pitch)) return;
     if (!PhoneVisuals->MovePhonePointer(FVector2D(0, Value)))
         AddControllerPitchInput((bInvertPitch ? Value : -Value) * PreviewLookScale());
 }
@@ -1991,7 +2124,7 @@ AFrontRoomsProceduralWorld* AFrontRoomsProceduralPreviewCharacter::RuntimeForPla
 float AFrontRoomsProceduralPreviewCharacter::PreviewLookScale() const
 {
     const auto* Runtime = RuntimeForPlayer();
-    if (IsReadingCharger() || (PhoneVisuals && PhoneVisuals->IsReaderOpen())) return 0.0f;
+    if (HasLandingRead() || IsReadingCharger() || (PhoneVisuals && PhoneVisuals->IsReaderOpen())) return 0.0f;
     if (!Runtime) return 1.0f;
     const auto* Gate = Runtime->GetReception();
     const auto* Exit = Runtime->GetExitInteraction();
@@ -2010,11 +2143,14 @@ void AFrontRoomsProceduralPreviewCharacter::MoveRight(float Value)
     Super::MoveRight(ActiveVault || IsReadingCharger() || (PhoneVisuals && PhoneVisuals->IsReaderOpen()) ? 0.0f : Value);
 }
 
-void AFrontRoomsProceduralPreviewCharacter::CancelReceptionWithBack()
+void AFrontRoomsProceduralPreviewCharacter::CancelReceptionWithBack(FKey Key)
 {
+    if (const auto* Campaign = GetWorld()->GetAuthGameMode<AFrontRoomsCampaignMode>(); Campaign && Campaign->IsCampaignPaused()) return;
+    if (DoorPeek.Close()) return;
     if (auto* Tv = GetStationTelevision(RuntimeForPlayer()); Tv && Tv->IsWatching() && Tv->TryCloseWatch()) return;
     if (CloseLostSheet()) { bPhoneBackLatched = true; return; }
-    if (ChargerShot->TryCloseShot() || PhoneVisuals->HandleRecordBack() || PhoneVisuals->HandleMapStampCancel())
+    if (ChargerShot->TryCloseShot() || (PhoneVisuals->CanUsePhysicalRecords() &&
+        (PhoneVisuals->HandleRecordBack(PhoneHintDevice(Key)) || PhoneVisuals->HandleMapStampCancel())))
     {
         bPhoneBackLatched = true;
         return;
@@ -2035,6 +2171,7 @@ void AFrontRoomsProceduralPreviewCharacter::ReleaseReceptionBack()
 
 void AFrontRoomsProceduralPreviewCharacter::CloseReceptionCloseUp()
 {
+    if (DoorPeek.Close()) return;
     auto* Mode = GetWorld()->GetAuthGameMode<AFrontRoomsCampaignMode>();
     auto* Player = Cast<APlayerController>(GetController());
     if (Mode && Player && Mode->IsCampaignPaused())
@@ -2044,7 +2181,8 @@ void AFrontRoomsProceduralPreviewCharacter::CloseReceptionCloseUp()
     }
     if (auto* Tv = GetStationTelevision(RuntimeForPlayer()); Tv && Tv->IsWatching() && Tv->TryCloseWatch()) return;
     if (CloseLostSheet()) return;
-    if (ChargerShot->TryCloseShot() || PhoneVisuals->HandleRecordBack()) return;
+    if (ChargerShot->TryCloseShot() ||
+        (PhoneVisuals->CanUsePhysicalRecords() && PhoneVisuals->HandleRecordBack())) return;
     if (auto* Runtime = RuntimeForPlayer())
         if (auto* Gate = Runtime->GetReception(); Gate && Gate->HandleEscape()) return;
     if (Mode && Player) Mode->ToggleCampaignPause(*Player);
@@ -2096,6 +2234,15 @@ void AFrontRoomsProceduralPreviewMode::DiscardUnstartedRuntime()
     }
 }
 
+void AFrontRoomsProceduralPreviewMode::AdoptPreparedTitleWorld(AFrontRoomsProceduralWorld& World)
+{
+    if (!RuntimeWorld)
+    {
+        World.SetOwner(this);
+        RuntimeWorld = &World;
+    }
+}
+
 bool AFrontRoomsProceduralPreviewMode::EnsureRuntimeWorld()
 {
     if (RuntimeStart) return true;
@@ -2106,6 +2253,7 @@ bool AFrontRoomsProceduralPreviewMode::EnsureRuntimeWorld()
     {
         for (TActorIterator<AFrontRoomsProceduralWorld> It(World); It; ++It)
         {
+            if ((*It)->ActorHasTag(TEXT("FrontRooms.TitleWarmLamps"))) continue;
             RuntimeWorld = *It;
             break;
         }

@@ -1,11 +1,13 @@
 #pragma once
-
 #include "CoreMinimal.h"
 #include "FrontRoomsDoorAudio.h"
 #include "FrontRoomsDoorBreakFrame.h"
 #include "FrontRoomsDoorDebris.h"
 #include "GameFramework/Actor.h"
+#include "../../../UnrealCore/FrontRoomsLockedBodyContact.hpp"
 #include "../../../UnrealCore/FrontRoomsReceptionDoor.hpp"
+#include "../../../UnrealCore/FrontRoomsRelayDoorBodyContact.hpp"
+#include "../../../UnrealCore/FrontRoomsStairFarDoor.hpp"
 #include "FrontRoomsStreamedDoor.generated.h"
 
 class AFrontRoomsStreamedDoor;
@@ -79,14 +81,16 @@ enum class EFrontRoomsDoorFinish : uint8
     Lobby,
     Office,
     BackOfHouse,
-    Reception
+    Reception,
+    RunGoal
 };
 
 enum class EFrontRoomsBodyDoorAction : uint8
 {
     OrdinaryOpen,
     SqueezeOpen,
-    SqueezeShut
+    SqueezeShut,
+    Locked
 };
 
 /** Full proposed movement for this frame, before a door scales it. Positions are in world centimetres. */
@@ -131,15 +135,26 @@ public:
     bool PassesReceptionPlayerSight(FVector WorldPoint) const;
     bool IsVisionLiteLeaf(const UPrimitiveComponent* Hit) const;
     bool PassesPlayerVisionLite(const UPrimitiveComponent* Hit, FVector WorldPoint) const;
+    bool GetOrdinaryPeekLeaf(FTransform& Out) const;
     bool UsesSteelBreakFamily() const;
+    bool IsRunGoal() const { return DoorFinish == EFrontRoomsDoorFinish::RunGoal; }
+    void SetRunGoalLiteReady(bool bReady);
     void CrackAfterKeyTurn(FVector Feet, bool bBodyDoors);
     bool IsOpeningLocked() const { return bOpeningLocked; }
     void SealForTransition();
     void UseVestibuleNorthAudio() { bVestibuleNorthAudio = true; }
-    void ReportLockedAttempt(FVector Feet);
+    void ReportLockedAttempt(FVector Feet, bool bBodyRattle = false);
+    void ReportBrokenTouchAttempt();
+    bool IsBrokenTouchFeedbackActive() const;
     FFrontRoomsDoorCued OnDoorCue;
     bool UseExitAppearance(FFrontRoomsExitEnvironment& Art);
     bool UseFarStairAppearance(FFrontRoomsExitEnvironment& Art);
+    void AttachAuthoredStairDoorPlates(bool bWalkableStair);
+    void AttachAuthoredExitDestinationPlate(int32 DepartingFloor, FVector WorldInsideNormal);
+    void HoldWalkableStairFarDoor();
+    void OpenWalkableStairFarDoor();
+    void CloseWalkableStairFarDoor();
+    bool IsWalkableStairFarDoorLatched() const { return WalkableStairFarDoor.IsLatched(); }
 
     void InitializeDoor(const FFrontRoomsDoorEdgeKey& Key, UMaterialInterface* Material,
         const FFrontRoomsStreamedDoorRest& Rest, EFrontRoomsDoorFinish Finish = EFrontRoomsDoorFinish::Lobby,
@@ -154,6 +169,7 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "FrontRooms|Door")
     float GetDoorOpenAngle() const { return Angle; }
+    float GetLeafSwingDirection() const { return SwingDirection; }
 
     UFUNCTION(BlueprintPure, Category = "FrontRooms|Door")
     bool IsPassable() const { return Angle >= PassableDegrees; }
@@ -169,6 +185,10 @@ public:
 
     bool RelayMayOpen() const;
     bool RelayMayBreak() const { return !bRelayProtected && !bBroken; }
+    bool IsBracedAgainstRelay() const { return RelayBodyContact.IsBraced(); }
+#if WITH_DEV_AUTOMATION_TESTS
+    bool WasRelayThrowStoppedByPlayer() const { return RelayBodyContact.WasThrowStopped(); }
+#endif
     bool OpenAjarForRelay(FVector Feet);
     bool PushAjarForRelay(FVector Feet);
     bool SettleAjarForRelay();
@@ -182,8 +202,10 @@ public:
     int32 GetRelayDamageStage() const { return RelayDamage; }
 
     TOptional<FFrontRoomsBodyDoorContact> ProbeBodyContact(const FFrontRoomsBodyDoorInput& Input) const;
+    void RefreshLockedBodyApproach(const FFrontRoomsBodyDoorInput& Input, bool bNearActor);
     // Returns the scale the walker must now apply to its same proposed step.
-    float ApplyBodyContact(const FFrontRoomsBodyDoorInput& Input, const FFrontRoomsBodyDoorContact& Contact);
+    float ApplyBodyContact(const FFrontRoomsBodyDoorInput& Input, const FFrontRoomsBodyDoorContact& Contact,
+        bool bMayRattle = false);
     void ReleaseBodyContact(bool bResetEpisode = false);
     // Refresh the last body-shut leaf each input frame, even outside its touch reach.
     void UpdateBodyShutHold(const FFrontRoomsBodyDoorInput& Input);
@@ -206,6 +228,13 @@ protected:
     void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+    void AdvanceWalkableStairFarDoor(float DeltaSeconds);
+    void PoseWalkableStairFarDoor();
+
+    frontrooms::migration::StairFarDoor WalkableStairFarDoor;
+    TWeakObjectPtr<UStaticMeshComponent> StairPullLever;
+    bool bWalkableStairFarDoor = false;
+
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<USceneComponent> Hinge;
 
@@ -230,6 +259,16 @@ private:
     TObjectPtr<UStaticMeshComponent> BrokenCassette;
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UStaticMeshComponent> BrokenArmor;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMeshComponent> RunWardArmor;
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> RunGoalGlassMaterial;
+    bool bRunGoalReady = false, bRunGoalReadinessSet = false;
+    float RunGoalLive = 0.f;
+    void ApplyRunGoalGlass();
+    void AdvanceRunGoalGlass(float DeltaSeconds);
+    bool InitializeRunGoalDetails();
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UStaticMeshComponent> BrokenDoorLeak;
     UPROPERTY(Transient)
@@ -281,6 +320,7 @@ private:
     float Angle = 0.0f;
     float SwingDirection = 1.0f;
     bool bRelayAjar = false;
+    frontrooms::migration::relay_door_contact::State RelayBodyContact;
     bool bBroken = false;
     int32 RelayDamage = -1;
     int32 KeptRelayBlows = 0;
@@ -288,9 +328,13 @@ private:
     float Clock = 0.0f;
     float Duration = 0.0f;
     float SettleSpeed = 0.0f;
+    float OpenPushDuration = 0.0f;
     float OpenLeanSeconds = 0.0f;
     double LastOpenPress = -TNumericLimits<double>::Max();
     double LastLockedCue = -TNumericLimits<double>::Max();
+    frontrooms::migration::locked_body::Approach LockedBodyApproach;
+    float LockedBodyRattleAge = -1.f;
+    double LastBrokenTouchAttempt = -TNumericLimits<double>::Max();
     double SuppressHingeUntil = -TNumericLimits<double>::Max();
     FFrontRoomsDoorAudio DoorAudio;
     bool bVestibuleNorthAudio = false;
@@ -339,12 +383,14 @@ private:
     void UpdateRelayBreachLight(float DeltaSeconds);
     bool IsRelayBreachFading() const;
 
+    TOptional<float> BodyShutLeafContact(FVector Feet, FVector Move, float DeltaSeconds, bool bBarge, float RawTilt) const;
     FVector2D DoorPlan(FVector Point) const;
     void PoseLeaf();
     void InitializeAppearance(UMaterialInterface* FallbackMaterial);
     bool InitializeReceptionAppearance();
     void HideOrdinaryHardware();
-    void BeginOpen(FVector Feet, bool bFast, bool bLatchDrawn, bool bHandleAlreadySounded = false, bool bAfterKey = false);
+    void BeginOpen(FVector Feet, bool bFast, bool bLatchDrawn, bool bHandleAlreadySounded = false,
+        bool bAfterKey = false, bool bFromBody = false);
     void BeginShut(bool bFast, bool bPlayerAction = true, bool bAnnounce = true);
     FVector DoorHandleWorld(FVector Feet) const;
     FVector DoorCenterWorld() const;
@@ -355,4 +401,15 @@ private:
     float LimitByBody(float Target, FVector Feet) const;
     float SwingSeconds() const;
     bool IsRestingOnStop() const;
+
+    struct FLeafBreakLod;
+    struct FDeleteLeafBreakLod
+    {
+        void operator()(FLeafBreakLod* State) const;
+    };
+    TUniquePtr<FLeafBreakLod, FDeleteLeafBreakLod> LeafBreakLod;
+    void InstallLeafBreakLod(const TCHAR* Family, const FString& Motif, const TCHAR* Stage);
+    void UpdateLeafBreakLod(float GameSeconds);
+    bool HasRelayLeakVisual() const;
+    bool WasBreakLeafRecentlyRendered() const;
 };

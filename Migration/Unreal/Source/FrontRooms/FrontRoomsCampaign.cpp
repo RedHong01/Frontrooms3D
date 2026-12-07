@@ -1,4 +1,14 @@
 #include "FrontRoomsCampaign.h"
+#include "FrontRoomsDesktopPadBinding.h"
+#include "FrontRoomsDesktopUseBinding.h"
+#include "FrontRoomsMobileHapticsSubsystem.h"
+#include "FrontRoomsTouchDisplay.h"
+#include "FrontRoomsPhoneCjkFace.h"
+#include "FrontRoomsPhoneText.h"
+#include "FrontRoomsTouchHud.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Rendering/SlateRenderer.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "FrontRoomsAmbientToneMaterial.h"
 #include "FrontRoomsEnvironmentAudio.h"
@@ -45,6 +55,35 @@ namespace
     const FLinearColor TitleTrofferColor(1.f, .96f, .88f);
 
     using FTitleSlots = std::array<frontrooms::migration::TitleRoom, TitleStream::RoomCount>;
+
+    constexpr float TitleBaseEV = .15f;
+
+    float TitleExposureEV(const FTitleSlots& Slots, float EyeMetres)
+    {
+        using frontrooms::migration::TitleFamily;
+        float Exposure = TitleBaseEV;
+        for (const auto& Slot : Slots)
+        {
+            // The original title volumes are inset 15 cm at both ends, with a
+            // one metre squared-distance blend. Run owns both slots' volume.
+            float Length = TitleStream::Length;
+            float RoomEV;
+            switch (Slot.family)
+            {
+            case TitleFamily::Office: RoomEV = 0.f; break;
+            case TitleFamily::Run: Length *= 2.f; RoomEV = -.1f; break;
+            case TitleFamily::Dock: RoomEV = -.1f; break;
+            case TitleFamily::Pool: RoomEV = .55f; break;
+            case TitleFamily::DarkPool: RoomEV = .4f; break;
+            default: continue;
+            }
+            const float Outside = FMath::Max3(0.f, Slot.start + .15f - EyeMetres,
+                EyeMetres - (Slot.start + Length - .15f));
+            const float Weight = FMath::Clamp(1.f - FMath::Square(Outside), 0.f, 1.f);
+            Exposure = FMath::Lerp(Exposure, RoomEV, Weight);
+        }
+        return Exposure;
+    }
 
     const frontrooms::migration::TitleRoom* FindSlot(const FTitleSlots& Slots, int32 Sequence)
     {
@@ -116,7 +155,21 @@ AFrontRoomsCampaignController::AFrontRoomsCampaignController()
 void AFrontRoomsCampaignController::SetupInputComponent()
 {
     Super::SetupInputComponent();
+    FrontRoomsDesktopUseBinding::Restore(*this);
+    FrontRoomsDesktopPadBinding::Restore(*this);
     InputComponent->BindKey(EKeys::R, IE_Pressed, this, &AFrontRoomsCampaignController::RetryCampaign).bExecuteWhenPaused = true;
+    for (const FKey& Key : {EKeys::Q, EKeys::Gamepad_LeftShoulder})
+    {
+        auto& Tab = InputComponent->BindKey(Key, IE_Pressed, this, &AFrontRoomsCampaignController::PreviousSettingsTab);
+        Tab.bExecuteWhenPaused = true;
+        Tab.bConsumeInput = false;
+    }
+    for (const FKey& Key : {EKeys::E, EKeys::Gamepad_RightShoulder})
+    {
+        auto& Tab = InputComponent->BindKey(Key, IE_Pressed, this, &AFrontRoomsCampaignController::NextSettingsTab);
+        Tab.bExecuteWhenPaused = true;
+        Tab.bConsumeInput = false;
+    }
     for (const FKey& Key : {EKeys::SpaceBar, EKeys::Enter, EKeys::Gamepad_Special_Right, EKeys::Gamepad_FaceButton_Bottom})
     {
         auto& Action = InputComponent->BindKey(Key, IE_Pressed, this, &AFrontRoomsCampaignController::StartCampaign);
@@ -128,46 +181,8 @@ void AFrontRoomsCampaignController::SetupInputComponent()
 void AFrontRoomsCampaignController::StartCampaign()
 {
     if (auto* Mode = GetWorld()->GetAuthGameMode<AFrontRoomsCampaignMode>())
-        if (!Mode->TryAgain(*this, true)) Mode->StartFromTitle(*this);
-}
-
-void UFrontRoomsTitleWidget::Bind(AFrontRoomsTitleCamera& Stream)
-{
-    Title = &Stream;
-    Logo = LoadObject<UTexture2D>(nullptr, TEXT("/Game/FrontRooms/UnityImported/Textures/FrontRoomsLogo.FrontRoomsLogo"));
-    ForceVolatile(true);
-}
-
-int32 UFrontRoomsTitleWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& CullingRect,
-    FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const
-{
-    const AFrontRoomsTitleCamera* Stream = Title.Get();
-    if (!Stream) return Layer;
-    const FVector2D View = Geometry.GetLocalSize();
-    if (const float Alpha = Stream->GetCurtainOpacity(); Alpha > 0)
-    {
-        FSlateColorBrush Curtain(FLinearColor::White);
-        FSlateDrawElement::MakeBox(Out, Layer++, Geometry.ToPaintGeometry(), &Curtain,
-            ESlateDrawEffect::None, FLinearColor::Black.CopyWithNewOpacity(Alpha));
-    }
-    if (Stream->ShouldShowStartPrompt())
-    {
-        const FVector2D Pos(72.0, View.Y - 88.0);
-        FSlateDrawElement::MakeText(Out, Layer++, Geometry.ToPaintGeometry(FVector2D(380, 34), FSlateLayoutTransform(Pos)),
-            NSLOCTEXT("FrontRooms", "TitleStartPrompt", "SPACE  Start"), FCoreStyle::GetDefaultFontStyle("Regular", 18),
-            ESlateDrawEffect::None, FLinearColor(0.91f, 0.88f, 0.81f));
-    }
-    if (!Logo || Stream->GetLogoOpacity() <= 0.0f) return Layer;
-    const FVector2D Pixels(Logo->GetSizeX(), Logo->GetSizeY());
-    const double Scale = FMath::Min(View.X * 0.68 / Pixels.X, View.Y * 0.28 / Pixels.Y);
-    const FVector2D Size = Pixels * Scale;
-    const FVector2D Pos = (View - Size) * 0.5;
-    FSlateBrush Brush;
-    Brush.SetResourceObject(Logo);
-    Brush.DrawAs = ESlateBrushDrawType::Image;
-    FSlateDrawElement::MakeBox(Out, Layer, Geometry.ToPaintGeometry(Size, FSlateLayoutTransform(Pos)),
-        &Brush, ESlateDrawEffect::None, FLinearColor::White.CopyWithNewOpacity(Stream->GetLogoOpacity()));
-    return Layer + 1;
+        if (Mode->TryAgain(*this, true) || Mode->StartFromTitle(*this))
+            FrontRoomsMobileHaptics::Play(GetWorld(), FrontRoomsMobileHaptics::FMoment::Confirm);
 }
 
 AFrontRoomsTitleCamera::AFrontRoomsTitleCamera()
@@ -178,6 +193,13 @@ AFrontRoomsTitleCamera::AFrontRoomsTitleCamera()
     Camera->SetupAttachment(GetRootComponent());
     Camera->SetFieldOfView(108.5f); // Unity's 76-degree vertical field of view at 16:9.
     Camera->SetRelativeLocation(FVector(0, CenterEast, EyeHeight));
+    auto& Post = Camera->PostProcessSettings;
+    Post.bOverride_AutoExposureMethod = true;
+    Post.AutoExposureMethod = AEM_Manual;
+    Post.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+    Post.AutoExposureApplyPhysicalCameraExposure = false;
+    Post.bOverride_AutoExposureBias = true;
+    Post.AutoExposureBias = TitleBaseEV;
 }
 
 bool AFrontRoomsTitleCamera::InitializeStream()
@@ -300,10 +322,15 @@ bool AFrontRoomsTitleCamera::MakeRoom(FRoom& Room, int32 InitialSequence)
         if (Material) Piece->SetMaterial(Slot, Material);
         return Piece;
     };
+    // Unity snaps the original 256.5 m room centre in float metres. The
+    // quotient lies immediately below the grid boundary in that precision.
+    constexpr float GridEastMetres = .6f;
+    constexpr float CentreMetres = static_cast<float>(CenterEast / M);
+    const float CellEast = (FMath::FloorToFloat((CentreMetres + GridEastMetres * .5f) / GridEastMetres) + .5f) * GridEastMetres;
     for (const int32 Column : {0, -6, 6})
     for (const double Along : {170.0, 455.0, 740.0, 1025.0})
     {
-        const double East = (FMath::FloorToDouble((CenterEast + 30) / 60) + 0.5 + Column) * 60 - CenterEast;
+        const double East = static_cast<double>(CellEast + GridEastMetres * Column - CentreMetres) * M;
         const double North = (FMath::FloorToDouble(Along / 120) + 0.5) * 120;
         const FVector CeilingMount(North, East, Height);
         const FVector Hung = CeilingMount - FVector::UpVector * Hang;
@@ -328,7 +355,7 @@ bool AFrontRoomsTitleCamera::MakeRoom(FRoom& Room, int32 InitialSequence)
         Light->SetAttenuationRadius(1000.0f);
         Light->SetInnerConeAngle(48);
         Light->SetOuterConeAngle(81);
-        Light->SetLightColor(TitleTrofferColor, true);
+        Light->SetLightColor(TitleTrofferColor, false);
         Light->SetCastShadows(!GateMaterial || (Column == 0 && Stream.Programme() == frontrooms::migration::TitleProgramme::Today));
         Light->SetIndirectLightingIntensity(0.f);
         FrontRoomsTitleLightMaterial::Bind(*Light, GateMaterial);
@@ -489,7 +516,7 @@ void AFrontRoomsTitleCamera::ApplyVignette(FRoom& Room, const frontrooms::migrat
     for (auto& Entry : Room.Lights)
         if (auto* Light = Entry.Get())
         {
-            Light->SetLightColor(Room.Art.bHasVignette ? Room.Art.LampColor : TitleTrofferColor);
+            Light->SetLightColor(Room.Art.bHasVignette ? Room.Art.LampColor : TitleTrofferColor, false);
             Light->SetAttenuationRadius(Room.Art.SlotRange * M);
         }
     ApplySlotTrofferShadows(Room);
@@ -844,6 +871,7 @@ void AFrontRoomsTitleCamera::FinishTitle(AFrontRoomsProceduralWorld& World)
     const auto Handoff = Stream.BeginPlay();
     if (!Handoff) return;
     Warmup.Tick(0.f, false, false, false, false, true);
+    ApplyCurtainAudio(1.f);
     Runtime = &World;
     Terminal = Handoff->terminal;
     constexpr double FacadeHalfWidth = 762.0;
@@ -878,6 +906,7 @@ void AFrontRoomsTitleCamera::Tick(float DeltaSeconds)
     if (!Stream.InPlay())
     {
         Camera->SetRelativeLocation(FVector(Stream.Camera() * M, CenterEast, EyeHeight));
+        Camera->PostProcessSettings.AutoExposureBias = TitleExposureEV(Stream.Rooms(), Stream.Camera());
     }
     else if (auto* World = Runtime.Get())
     {
@@ -918,6 +947,7 @@ void AFrontRoomsTitleCamera::EndPlay(const EEndPlayReason::Type Reason)
     }
     TitleAir.Reset(*this);
     DiscardWarmupSlot();
+    ApplyCurtainAudio(1.f);
     UFrontRoomsEnvironmentAudioSubsystem::Forget(*this);
     if (Overlay) Overlay->RemoveFromParent();
     Overlay = nullptr;
@@ -935,6 +965,8 @@ AFrontRoomsCampaignMode::AFrontRoomsCampaignMode()
 void AFrontRoomsCampaignMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
     Super::InitGame(MapName, Options, ErrorMessage);
+    LoadCameraMotionPreference();
+    FrontRoomsTouchDisplay::LoadControlPreferences();
     int32 Parsed = 0;
     bHasFixedSeed = LexTryParseString(Parsed, *UGameplayStatics::ParseOption(Options, TEXT("Seed")));
     bRetryAfterStartup = UGameplayStatics::HasOption(Options, TEXT("Retry"));
@@ -980,6 +1012,7 @@ bool AFrontRoomsCampaignMode::StartFromTitle(APlayerController& Player)
     PendingHandoff = Title->FindHandoff();
     if (!PendingHandoff) return false;
     Title->StopWarmupForStart();
+    if (auto* Prepared = Title->TakeWarmupSlot(*PendingHandoff)) AdoptPreparedTitleWorld(*Prepared);
     if (!EnsureRuntimeWorld())
     {
         DiscardUnstartedRuntime();
@@ -1001,6 +1034,7 @@ bool AFrontRoomsCampaignMode::StartFromTitle(APlayerController& Player)
     }
     if (!Pawn->GetActorLocation().Equals(Start, 0.1))
         Pawn->SetActorLocation(Start, false, nullptr, ETeleportType::TeleportPhysics);
+    Runtime.RefreshStationPaperDateStamp(FDateTime::Now());
     Title->FinishTitle(Runtime);
     PendingHandoff.reset();
     bStarted = true;

@@ -7,49 +7,66 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.Scripting;
 
-// The warm pass (title-time loading L1: tech_art's plan Frontrooms3D/Documentation/research/tech_art/40_title_loading.md
-// sections 1-5, approach A; Red 2026-12-04 23:55:39 in the tech_art chat, all as recommended). ASCII only.
+// The warm pass (title-time loading: tech_art's plan Frontrooms3D/Documentation/research/tech_art/40_title_loading.md
+// sections 1-5; Red 2026-12-04 23:55:39 in the tech_art chat, all as recommended; the hidden twin: tech_art's probe b,
+// 2026-12-05, built to the design's section "Twin", FrontRoomsVisualWork/structures_assets/title_warm/design.md). ASCII only.
 //
 // The start door's hitch was Metal building pipeline states at first use (5,452 ms at the swing frame, 4,690 ms at the first
-// soft-shadowed lamp after Space). With the keywords pinned from the first title frame (FrontRoomsKeywordPin), what is left
-// is per material, mesh and target. So, at every title start that is not a retry, under the startup curtain (the logo on
-// black), the game builds the floor-1 start level whole in a slot 384 m east of the title (FrontRooms3DGame.PrebuildRun,
-// the level design line's) and calls this pass with the game camera (FrontRooms3DGame.WarmPass): the camera walks the
-// player's path through the slot in the gameplay render state (its own FOV, near plane, culling mask, HDR, MSAA and target,
-// so every pipeline it meets is the one play needs), with the start lamps lit (map.WarmLamps), the station TV's light, the
-// wall rows, room tone and the air, and stops at the views of the reception until the shader trace stops growing.
+// soft-shadowed lamp after Space). The keyword pin (FrontRoomsKeywordPin, from the first title frame) removed those
+// multi-second stalls; what a pass still removes is first-draw work per material, mesh and shader pass round the door
+// (tech_art's probe, 12-05: the door 105 ms without a pass, 28 ms with one; the Space frame 343 against 163 ms).
 //
-// The interface (FrontRooms3DGame.Prebuild.cs, in main): Run is called once per title start that is not a retry, under the
-// curtain at full, the title held, the camera at its title pose and the slot built and furnished; one MoveNext a frame;
-// whatever is yielded is handed to Unity's scheduler, so only null is yielded (a nested IEnumerator would run outside our
-// Dispose). When it ends the game restores the camera's position and rotation, clears WarmLamps, waits for quiet frames,
-// raises MapPrebuiltDiscarded and destroys the slot, and lifts the curtain itself. An early stop (Space before ready in the
-// Editor, the players' 60 s cap, an exception) disposes the enumerator: every restore of ours sits in ONE finally. The
-// Editor's async compile bracket and pump hold around the pass are the game's (BeginTitleFirst / EndTitleFirst): the
-// startup pass touches neither.
+// Default cold start (the level design line's FrontRooms3DGame.Prebuild.cs; Red 2026-12-05 10:29-10:30: the curtain lifts as
+// soon as the title's first room is drawn, nothing sounds under any curtain): the curtain lifts once the title's first room
+// is drawn; the slot 384 m east is planned behind the visible title and built at 3 ms a frame (PrebuildSteps); then the game
+// calls WarmPass(map, cam) with the title on screen and the prompt waiting. Run hands it to the TWIN
+// (FrontRoomsWarmPass.Twin.cs), a hidden camera of our own that draws the slot into a small target in slices: several warm
+// renders a frame within the measured budget, at most coldCap new pipeline keys a frame (the budget from the title's own
+// frame time: Register subscribes Twin.cs's endContextRendering handler; twin_rev_design.md R1-R10); the game camera is never
+// written. Its door part done, it sets TwinPromptReady (the level design line may show the prompt then; a proposal) and the
+// rest runs on. Then TrimSteps keeps the door's window and Space attaches the slot as the
+// run's map (AttachPrebuilt: StopWarmPass, TrimToWindow, WarmLamps off, Rebase). MapPrebuiltDiscarded is raised only when
+// Space cannot take the slot, its build failed, or an Editor Space came part way. Until the level design line adds that call
+// (after PrebuildSteps, before TrimSteps), a cold start calls nothing here.
+// Tools: TitleLoadingForTools 2 keeps L1's order under the curtain and our camera TOUR with the game camera (Tour below;
+// shader_prewarm collects the start route's states with it); the game then restores the camera pose, waits for quiet
+// frames, trims the slot for Space and lifts the curtain. TitleLoadingForTools 1 builds the slot in one go and calls no pass.
+// One MoveNext a frame; whatever is yielded is handed to Unity's scheduler, so only null is yielded. An early stop (an
+// Editor Space, the players' 60 s cap, an exception, a discard) disposes the enumerator: every restore sits in a finally.
 //
-// The done test (tech_art's hook, FrontRoomsShaderPrewarm.BeginWatch / EndWatch): a pose is done when the watched variant
-// and pipeline-state counts have not grown for 3 frames, after at least 4 frames, and nothing compiles in the Editor
-// (FrontRoomsShaderPrewarm.AnythingCompiling, false in players). Only frames the game camera actually rendered count. With
-// no trace (counts -1) a pose takes 8 rendered frames (logged once). Each pose has a cap (8 s, 120 s while the Editor
-// compiles, 1200 frames); a camera that renders nothing for 120 frames in a row ends the pass (logged).
+// The tour (Tour, TitleLoadingForTools 2 only): the game camera walks the player's path through the slot in the gameplay
+// render state (its own FOV, near plane, culling mask, HDR, MSAA and target), with the start lamps lit (map.WarmLamps), the
+// station TV's light, the wall rows, room tone and the air, and stops at the views of the reception until the shader trace
+// stops growing. Its done test (tech_art's hook, FrontRoomsShaderPrewarm.BeginWatch / EndWatch): a pose is done when the
+// watched variant and pipeline-state counts have not grown for 3 frames, after at least 4 frames, and nothing compiles in
+// the Editor (FrontRoomsShaderPrewarm.AnythingCompiling, false in players). Only frames the game camera actually rendered
+// count. With no trace (counts -1) a pose takes 8 rendered frames (logged once). Each pose has a cap (8 s, 120 s while the
+// Editor compiles, 1200 frames); a camera that renders nothing for 120 frames in a row ends the tour (logged). The Editor's
+// async compile bracket and pump hold around it are the game's (BeginTitleFirst / EndTitleFirst).
 //
-// Re-warm (the settings line's FrontRoomsQuality.PipelineKeyChanged): during the startup pass a key change sends the pass
-// back to the title room (at most 3 times). After it, L1 keeps no slot, so the start level is warm only for the keys the
-// pass finished (logged once per new key). The player's camera is never moved where it can be seen: a render-time-only
-// local re-warm (6 views round the camera, posed inside its own screen render and restored at its end, so nothing that
-// reads the camera in Update sees it) runs only while the owner of an opaque full-screen cover sets ScreenCovered.
+// Re-warm (the settings line's FrontRoomsQuality.PipelineKeyChanged): during a pass a key change sends it back to its start
+// (at most 3 times). After it, the start level is warm only for the keys a pass finished (logged once per new key). The
+// player's camera is never moved where it can be seen: a render-time-only local re-warm (the slot's poses while the slot is
+// still on the title, else 6 views round the camera, posed inside its own screen render and restored at its end, so nothing
+// that reads the camera in Update sees it) runs only while the owner of an opaque full-screen cover sets ScreenCovered.
 //
-// Running is true while the pass (or a re-warm) moves the game camera: the desktop settings view keeps its GRAPHICS picture
-// and takes no frost while it reads true, and the touch view does the same once its side lands.
+// The close-up's DOF prewarm (FrontRoomsInspect; the level design line's Space-frame item 3): the twin makes the Inspect
+// look's runner, profiles and volumes while it plans and draws the DOF prewarm frame in its settle, so the frame of Space makes
+// none of it and draws no forced frame (FrontRoomsInspectLook.PrewarmedFor). A covered platform (no twin) and
+// TitleLoadingForTools 1 (no pass; OnSlotPlanned at MapPrebuilt) make the look ahead and draw the frame with one render of a
+// hidden camera of their own; the tour (TitleLoadingForTools 2) still draws it at B10 under the curtain. Twin.cs has the rest.
+//
+// Running is true while the tour (or a re-warm) moves the game camera: the desktop and touch settings views keep their
+// GRAPHICS pictures and take no frost while it reads true. TwinRunning is true while the twin runs; Running stays false then
+// (the twin never touches the game camera), so those pictures stay live.
 // Nothing here sounds (no door, key, lamp group the TV Beacon follows, or sound call), reads the Relay, or allocates per
-// frame (the pose list, the hold and the report builder are made once per pass). WebGL keeps today's path (RULES 5).
+// frame (lists, plans and report builders are made once per pass). WebGL keeps today's path (RULES 5: no slot, no pass).
 // Switches: -warmPassOff on the command line (Editor and standalone) registers nothing, so the slot alone or the keyword
-// pin alone can be measured.
-public static class FrontRoomsWarmPass
+// pin alone can be measured; TwinForTools 0 keeps the curtain decision and the slot but draws no twin (Twin.cs).
+public static partial class FrontRoomsWarmPass
 {
-    /// <summary>True while the warm pass (the startup pass or a re-warm under a cover) moves the game camera. The settings
-    /// views hold their camera pictures while it reads true.</summary>
+    /// <summary>True while the warm pass's tour (TitleLoadingForTools 2) or a re-warm under a cover moves the game camera. The
+    /// settings views hold their camera pictures while it reads true. Never set by the twin (TwinRunning).</summary>
     [Preserve]
     public static bool Running { get; private set; }
 
@@ -189,6 +206,7 @@ public static class FrontRoomsWarmPass
         tourCam = null;
         tourSlot = null;
         tourPoses.Clear();
+        TwinResetStatics();
     }
 
     // Before the game's Awake (it decides from FrontRooms3DGame.WarmPass whether the title loads behind the logo).
@@ -204,28 +222,50 @@ public static class FrontRoomsWarmPass
         }
 #endif
         FrontRooms3DGame.WarmPass = Run;
+        // The map line's prompt hook (12-05 15:38:20, Prebuild.cs 18099624): the build, and so the prompt, waits only for the
+        // twin's door part (TwinPromptReady: true once the start route is warm, and at once when the twin is skipped, stopped or
+        // ends); the rest steps on behind the prompt until Space. One delegate made here, none per frame.
+        FrontRooms3DGame.WarmPassPromptReady = PromptReady;
         if (hooked) return;
         FrontRoomsQuality.PipelineKeyChanged += OnKeyChanged;
+        FrontRooms3DGame.MapPrebuilt += OnSlotPlanned;
         RenderPipelineManager.beginCameraRendering += OnBeginCamera;
         RenderPipelineManager.endCameraRendering += OnEndCamera;
+        // The twin's budget: when the frame's title rendering ended (Twin.cs, OnEndContext; it stores a double).
+        RenderPipelineManager.endContextRendering += OnEndContext;
         hooked = true;
 #endif
     }
+
+    static bool PromptReady() => TwinPromptReady;
 
     static void Unhook()
     {
         if (!hooked) return;
         FrontRoomsQuality.PipelineKeyChanged -= OnKeyChanged;
+        FrontRooms3DGame.MapPrebuilt -= OnSlotPlanned;
         RenderPipelineManager.beginCameraRendering -= OnBeginCamera;
         RenderPipelineManager.endCameraRendering -= OnEndCamera;
+        RenderPipelineManager.endContextRendering -= OnEndContext;
         hooked = false;
     }
 
-    // ---------------------------------------------------------------- the startup pass
+    // ---------------------------------------------------------------- the dispatcher
 
+    // FrontRooms3DGame.WarmPass. The mode is read at the call: the tools' L1 order (TitleLoadingForTools 2) keeps the camera
+    // tour under the curtain (shader_prewarm collects the start route's states with it); every other caller gets the hidden
+    // twin (FrontRoomsWarmPass.Twin.cs), which never writes the game camera.
     static IEnumerator Run(FrontRoomsMapWorld slot, Camera cam)
     {
+        return FrontRooms3DGame.TitleLoadingForTools == 2 ? Tour(slot, cam) : Twin(slot, cam);
+    }
+
+    // ---------------------------------------------------------------- the camera tour (TitleLoadingForTools 2)
+
+    static IEnumerator Tour(FrontRoomsMapWorld slot, Camera cam)
+    {
         if (slot == null || cam == null) yield break;
+        ClearDeadRowsCamera();   // the tour lights the slot through the global WarmLamps; a dead WallRowsCamera would block it
         var clock = Time.realtimeSinceStartup;
         var camT = cam.transform;
         var startPos = camT.position;
@@ -635,7 +675,13 @@ public static class FrontRoomsWarmPass
             restartRequested = true;
             return;
         }
-        // Before the first startup pass nothing is due: the pass draws with whatever key holds when it runs.
+        // The twin takes it at its next frame: the camera data and target again, then from its first unit (at most 3 times).
+        if (TwinRunning)
+        {
+            twinRestart = true;
+            return;
+        }
+        // Before the first pass (tour or twin) nothing is due: a pass draws with whatever key holds when it runs.
         if (!passRan) return;
         var key = FrontRoomsQuality.PipelineKey;
         if (warmedKeys.Contains(key))
@@ -647,8 +693,8 @@ public static class FrontRoomsWarmPass
         if (!loggedKeys.Contains(key))
         {
             if (loggedKeys.Count < 32) loggedKeys.Add(key);
-            Debug.Log("[FrontRooms] WARM - pipeline key " + FrontRoomsQuality.DescribePipelineKey(key) + " after the startup pass: the start level is warm for "
-                + DescribeKeys() + ", not for this key (L1 keeps no slot); a re-warm runs only under a cover (ScreenCovered)");
+            Debug.Log("[FrontRooms] WARM - pipeline key " + FrontRoomsQuality.DescribePipelineKey(key) + " after the warm pass: the start level is warm for "
+                + DescribeKeys() + ", not for this key; a re-warm runs only under a cover (ScreenCovered)");
         }
         tourPending = true;
         if (tourActive) EndTour("the key changed again");
@@ -671,7 +717,8 @@ public static class FrontRoomsWarmPass
         if (camera == null) return;
         if (passCam != null && ReferenceEquals(camera, passCam)) renders++;
         if (!tourPending && !tourActive) return;
-        if (startupRunning || !Application.isPlaying) return;
+        // No cover re-warm while a pass runs (the tour, or the twin: it warms the key that holds now and restarts on a change).
+        if (startupRunning || TwinRunning || !Application.isPlaying) return;
         if (camera.cameraType != CameraType.Game || camera.targetTexture != null) return;
         try
         {
@@ -737,6 +784,7 @@ public static class FrontRoomsWarmPass
 
     static void BeginTour(Camera camera)
     {
+        ClearDeadRowsCamera();   // a dead WallRowsCamera (a scene unload mid-twin) would make the slot light nothing here
         tourCam = camera;
         tourSlot = null;
         tourPoses.Clear();
@@ -802,7 +850,14 @@ public static class FrontRoomsWarmPass
     static void EndTour(string why)
     {
         if (tourPosed) Unpose();
-        if (tourSlot != null) tourSlot.WarmLamps = false;
+        if (tourSlot != null)
+        {
+            tourSlot.WarmLamps = false;
+            // EndTour runs inside the game camera's beginCameraRendering when the settings menu's cover lifts, but WallRowsStep writes the
+            // switches only in LateUpdate: without this the uncovered frame draws the title with the slot's switches at 1 (the
+            // map line's call, 12-05 15:38:20, WallRows.cs b31a9822; Lighting's review item 2).
+            tourSlot.WallRowsOffNow();
+        }
         if (tourActive) FrontRoomsShaderPrewarm.EndWatch();
 #if UNITY_EDITOR
         if (tourSetAsync && FrontRoomsShaderPrewarm.EditorAsyncCamera == tourCam) FrontRoomsShaderPrewarm.EditorAsyncCamera = null;

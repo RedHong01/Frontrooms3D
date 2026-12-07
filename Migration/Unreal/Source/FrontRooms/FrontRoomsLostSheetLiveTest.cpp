@@ -1,13 +1,20 @@
-#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+#if WITH_DEV_AUTOMATION_TESTS
 
 #include "FrontRoomsLostHelpComponent.h"
+#include "FrontRoomsLostSheetRender.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "HAL/PlatformProcess.h"
+#include "FrontRoomsPhonePlanText.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "Misc/App.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Misc/ScopeExit.h"
 
 namespace
@@ -64,13 +71,10 @@ namespace
     };
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsLostSheetLiveTest, "FrontRooms.LostHelp.ReadSheet",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FFrontRoomsLostSheetLiveTest::RunTest(const FString& Parameters)
+static bool RunLiveSheet(FAutomationTestBase& Test, bool bNative)
 {
     UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
-    if (!TestNotNull(TEXT("Physical sheet fixture world"), World)) return false;
+    if (!Test.TestNotNull(TEXT("Physical sheet fixture world"), World)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
     ON_SCOPE_EXIT
     {
@@ -110,6 +114,22 @@ bool FFrontRoomsLostSheetLiveTest::RunTest(const FString& Parameters)
         return &Component == Screen ? EFrontRoomsSheetBlocker::Architecture : EFrontRoomsSheetBlocker::Ignore;
     };
 
+    if (bNative)
+    {
+        Bindings.QueryPrintSide = [&Grid](GridCoord A, GridCoord B, FFrontRoomsLostHelpCallbacks::FSheetSide& Side)
+        {
+            Side.kind = Grid.Edge(A, B);
+            Side.doorBits = Side.kind == EdgeKind::Door ? 2 : 0;
+            return true;
+        };
+        Bindings.QueryPrintLamp = [](FIntPoint, ModuleLamp& Mode, float& Level)
+        {
+            Mode = ModuleLamp::Dim;
+            Level = .08f;
+            return true;
+        };
+    }
+
     FFrontRoomsLostHelpFrame Frame;
     Frame.Floor = 2;
     Frame.bLostSheet = true;
@@ -118,9 +138,10 @@ bool FFrontRoomsLostSheetLiveTest::RunTest(const FString& Parameters)
     Frame.Forward = FVector::ForwardVector;
     Frame.Velocity = FVector::ForwardVector * 100.0;
     Frame.RouteMetres = 78.f;
-    Frame.Play.goal = LostGoal{{20, 20}, false};
+    Frame.Play.goal = LostGoal{{20, 20}, true};
     Frame.Play.dt = .05f;
     Frame.bExitLocked = true;
+    Frame.bStationFloor = true;
     for (int32 Step = 0; Step < 370; ++Step)
     {
         Frame.Play.now = Step * .05f;
@@ -128,33 +149,92 @@ bool FFrontRoomsLostSheetLiveTest::RunTest(const FString& Parameters)
         Frame.Eye = Frame.Feet + FVector(0, 0, 156);
         Help->TickLostHelp(Frame, Bindings);
     }
-    TestEqual(TEXT("Lost walk reaches the physical sheet cadence"), Help->LostStage(), 2);
+    Test.TestEqual(TEXT("Lost walk reaches the physical sheet cadence"), Help->LostStage(), 2);
 
     UStaticMeshComponent* Mounted = nullptr;
     TInlineComponentArray<UStaticMeshComponent*> Meshes(Owner);
     for (UStaticMeshComponent* Mesh : Meshes)
         if (Mesh->GetName().StartsWith(TEXT("EGRESSLiveSheet")) && !Mesh->GetName().Contains(TEXT("Lens")))
             Mounted = Mesh;
-    if (!TestNotNull(TEXT("A live framed sheet was generated behind architecture"), Mounted)) return false;
+    if (!Test.TestNotNull(TEXT("A live framed sheet was generated behind architecture"), Mounted)) return false;
 
     Screen->DestroyComponent();
     Frame.Eye = Mounted->GetComponentLocation() + Mounted->GetForwardVector() * 90.f;
     Frame.Forward = -Mounted->GetForwardVector();
-    const auto Read = Help->FindReadableSheet(Frame.Eye, Frame.Forward, 160.f, Bindings);
-    if (!TestTrue(TEXT("Walking into the room exposes the physical sheet and its render target"),
+    auto Read = Help->FindReadableSheet(Frame.Eye, Frame.Forward, 160.f, Bindings);
+    if (bNative)
+    {
+        if (!Mounted->IsVisible())
+            Test.TestFalse(TEXT("A frame still waiting for its source print cannot be read"), Read.IsSet());
+
+        const double Deadline = FPlatformTime::Seconds() + 20.;
+        Frame.Play.dt = 0.f;
+        while (!Read && FPlatformTime::Seconds() < Deadline)
+        {
+            FPlatformProcess::SleepNoStats(.005f);
+            Help->TickLostHelp(Frame, Bindings);
+            Read = Help->FindReadableSheet(Frame.Eye, Frame.Forward, 160.f, Bindings);
+        }
+        const auto* NativePrint = Read ? Cast<UTexture2D>(Read->Print) : nullptr;
+        const auto Format = FrontRoomsLostSheetRender::DesktopBC1Available() ? PF_DXT1 : PF_R8G8B8A8;
+        if (!Test.TestTrue(TEXT("The same physical paper becomes visible and readable with the native print and Slate orientation"),
+            Read && Read->bBottomUp && Mounted->IsVisible() && NativePrint && NativePrint->SRGB &&
+            NativePrint->GetSizeX() == 4096 && NativePrint->GetSizeY() == 2048 && NativePrint->GetPixelFormat() == Format))
+            return false;
+    }
+    if (!Test.TestTrue(TEXT("Walking into the room exposes the physical sheet and its render target"),
         Read && Read->Print && Help->OpenSheet(Read->Id))) return false;
 
     Frame.Play.inspecting = true;
     Frame.Play.dt = 0.f;
     Frame.ReadDeltaSeconds = 5.1f;
     Help->TickLostHelp(Frame, Bindings);
-    TestTrue(TEXT("Reading for five seconds stores and offers the phone map"), Help->PhoneOffered());
-    TestTrue(TEXT("Phone action closes the paper and selects its actual floor"), Help->RaisePhoneFromSheet(*Phone, 5.1f, .2f));
-    TestEqual(TEXT("The live handset receives the sheet's floor"), Phone->GetRequestedMapFloor(), 2);
-    TestFalse(TEXT("The paper interaction closed"), Help->IsReadingSheet());
+    Test.TestTrue(TEXT("Reading for five seconds stores and offers the phone map"), Help->PhoneOffered());
+    Test.TestTrue(TEXT("Phone action closes the paper and selects its actual floor"), Help->RaisePhoneFromSheet(*Phone, 5.1f, .2f));
+    Test.TestEqual(TEXT("The live handset receives the sheet's floor"), Phone->GetRequestedMapFloor(), 2);
+    Test.TestFalse(TEXT("The paper interaction closed"), Help->IsReadingSheet());
     Frame.ReadDeltaSeconds = 0.f;
+    Frame.bExitLocked = false;
+    Frame.bStationFloor = false;
     Help->TickLostHelp(Frame, Bindings);
+    const auto& Records = Phone->GetRecords();
+    const auto* Sheet = Records.FindDocument(TEXT("plan:2:sheet:4"));
+    if (!Test.TestNotNull(TEXT("The opened paper files as the original numbered plan"), Sheet)) return false;
+    const FString Language = FrontRoomsPhoneText::Language();
+    const auto Local = [&](FStringView Line) { return FrontRoomsPhoneText::Translate(Line, Language); };
+    Test.TestTrue(TEXT("The handset files the frozen printed legend, lock instruction and actual route"),
+        Sheet->Body.Contains(Local(FrontRoomsPhonePlanText::ItemFour(true)), ESearchCase::CaseSensitive) &&
+        Sheet->Body.Contains(Local(TEXT("LEGEND: YOU ARE HERE \u00b7 STAIR (EXIT), ONE FLOOR DOWN \u00b7 SECURITY DESK (KEY) \u00b7 WALL ARROWS, POINT THE WAY OUT"))) &&
+        Sheet->Body.Contains(TEXT("SECURITY DESK: "), ESearchCase::CaseSensitive));
+    Test.TestFalse(TEXT("An unfinished route inside the paper does not claim a match line"),
+        Sheet->Body.Contains(TEXT("MATCH LINE"), ESearchCase::CaseSensitive));
+    Test.TestFalse(TEXT("An off-sheet station is not listed as a drawn desk symbol"),
+        Sheet->Body.Contains(TEXT("\n") + Local(TEXT("SECURITY DESK")) + TEXT("\n"), ESearchCase::CaseSensitive));
+    Test.TestTrue(TEXT("The note follows the live door without changing the mounted body"),
+        Sheet->Note == FrontRoomsPhonePlanText::NoteFor(TEXT("LEVEL B1"), false, Language) &&
+        Sheet->NoteUse == FName(TEXT("stairdoor:2")));
     return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsLostSheetLiveTest, "FrontRooms.LostHelp.ReadSheet",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFrontRoomsLostSheetLiveTest::RunTest(const FString&)
+{
+    return RunLiveSheet(*this, false);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsLostSheetNativeTest, "FrontRooms.LostHelp.NativeReadSheet",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FFrontRoomsLostSheetNativeTest::RunTest(const FString&)
+{
+    if (!FApp::CanEverRender() || FParse::Param(FCommandLine::Get(), TEXT("NullRHI")))
+    {
+        AddInfo(TEXT("The native lost-sheet mount requires an actual renderer."));
+        return true;
+    }
+    return RunLiveSheet(*this, true);
 }
 
 #endif

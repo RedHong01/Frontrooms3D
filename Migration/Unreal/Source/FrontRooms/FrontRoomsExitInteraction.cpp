@@ -1,4 +1,5 @@
 #include "FrontRoomsExitInteraction.h"
+#include "FrontRoomsReception.h"
 #include "FrontRoomsExitChain.h"
 
 #include "../../../UnrealCore/FrontRoomsUnlockCues.hpp"
@@ -60,6 +61,9 @@ void UFrontRoomsExitInteractionComponent::RelocateExit(FFrontRoomsDoorEdgeKey Ed
 
 void UFrontRoomsExitInteractionComponent::ResetExit()
 {
+    KeyPickup.Release();
+    KeyPickup.Clock.Reset();
+    bStairKeyAnnounced = false;
     bHasExit = bRequiresStairKey = bLocked = bKeyTaken = false;
     UnlockAudioTail = -1.f;
     NextUnlockCue = 0;
@@ -100,9 +104,46 @@ bool UFrontRoomsExitInteractionComponent::IsAimOnKey(const FHitResult& Hit) cons
 void UFrontRoomsExitInteractionComponent::UpdateKeyVisual()
 {
     const bool bCollectable = HasFloorKeyRule() && !bKeyTaken;
-    if (USceneComponent* Visual = KeyVisual.Get()) Visual->SetVisibility(bCollectable, true);
+    if (USceneComponent* Visual = KeyVisual.Get())
+        Visual->SetVisibility(bCollectable || KeyPickup.Clock.ShowsMesh(), true);
     if (UPrimitiveComponent* Target = KeyTarget.Get())
         Target->SetCollisionEnabled(bCollectable ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+}
+
+void UFrontRoomsExitInteractionComponent::AnnounceStairKey()
+{
+    if (!bKeyTaken || bStairKeyAnnounced) return;
+    bStairKeyAnnounced = true;
+    OnStairKeyAnnounced.Broadcast();
+    FrontRoomsAudioBridge::EmitEvent(GetWorld(), TEXT("event:/Foley/Player/KeyPickup"));
+}
+
+void UFrontRoomsExitInteractionComponent::FinishStairKeyPickup()
+{
+    if (!KeyPickup.Clock.Active()) return;
+    AnnounceStairKey();
+    KeyPickup.Release();
+    KeyPickup.Clock.Reset();
+    UpdateKeyVisual();
+}
+
+void UFrontRoomsExitInteractionComponent::TickStairKeyPickup(float WorldSeconds)
+{
+    if (!KeyPickup.Clock.Active()) return;
+    if (KeyPickup.Clock.ShowsMesh() && !KeyPickup.HasView())
+    {
+        FinishStairKeyPickup();
+        return;
+    }
+    const auto Beats = KeyPickup.Clock.Advance(WorldSeconds);
+    if (Beats.announce) AnnounceStairKey();
+    if (Beats.handoff)
+    {
+        UpdateKeyVisual();
+        KeyPickup.Release();
+    }
+    else if (KeyPickup.Clock.ShowsMesh() && WorldSeconds > 0.f) KeyPickup.Place();
+    if (Beats.end) FinishStairKeyPickup();
 }
 
 float UFrontRoomsExitInteractionComponent::GetLookScale() const
@@ -135,8 +176,15 @@ bool UFrontRoomsExitInteractionComponent::HandleUse(APlayerController* Player, F
     if (IsAimOnKey(Hit))
     {
         bKeyTaken = true;
-        UpdateKeyVisual();
+        KeyTarget->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        // The station, Relay and phone use the contact event. The tally and
+        // pickup cue use the distinct, once-only held-pose notification.
         OnStairKeyTaken.Broadcast(TakePoint);
+        if (auto* Reception = GetOwner()->FindComponentByClass<UFrontRoomsReceptionComponent>())
+            Reception->FinishDoorKeyPickup();
+        const bool bPresent = KeyPickup.Begin(KeyVisual.Get(), KeyTarget.Get(), Player, EFrontRoomsKeyPickupKind::Stair);
+        UpdateKeyVisual();
+        if (!bPresent) AnnounceStairKey();
         return true;
     }
 
@@ -152,6 +200,9 @@ bool UFrontRoomsExitInteractionComponent::HandleUse(APlayerController* Player, F
         return true;
     }
 
+    FinishStairKeyPickup();
+    if (auto* Reception = GetOwner()->FindComponentByClass<UFrontRoomsReceptionComponent>())
+        Reception->FinishDoorKeyPickup();
     TurningDoor = Door;
     UnlockAudioDoor = Door;
     UnlockAudioTail = -1.f;
@@ -240,6 +291,7 @@ void UFrontRoomsExitInteractionComponent::TickPlayer(APlayerController* Player, 
     if (!bHasExit || !CanMutate()) return;
     const float Delta = FMath::Max(0.0f, GameDelta);
     FloorClock += Delta;
+    if (!GetWorld()->IsPaused()) TickStairKeyPickup(Delta);
     if (!bTurningKey)
     {
         if (UnlockAudioTail >= 0.f)

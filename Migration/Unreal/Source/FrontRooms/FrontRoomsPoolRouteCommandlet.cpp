@@ -174,6 +174,10 @@ int32 UFrontRoomsPoolRouteCommandlet::Main(const FString& Params)
 #else
     if (FParse::Param(*Params, TEXT("ExitPaletteOnly"))) return BuildExitWellPalette() ? 0 : 1;
     if (FParse::Param(*Params, TEXT("NicheThrowOnly"))) return FrontRoomsPoolNicheThrow::Generate() ? 0 : 1;
+    if (FParse::Param(*Params, TEXT("PlanarMaterialsOnly")))
+        return FrontRoomsPoolRouteWater::GeneratePlanar() ? 0 : 1;
+    if (FParse::Param(*Params, TEXT("WaterAuxMaterialsOnly")))
+        return FrontRoomsPoolRouteWater::GenerateAuxiliaryMaterials() ? 0 : 1;
     if (FParse::Param(*Params, TEXT("RouteMaterialsOnly")))
         return FrontRoomsPoolRouteMaterials::Generate() && FrontRoomsPoolRouteWater::Generate() &&
             FrontRoomsPoolRouteStandIns::Generate() && FrontRoomsPoolValanceScene::GenerateMaterials() &&
@@ -250,11 +254,12 @@ int32 UFrontRoomsPoolRouteCommandlet::Main(const FString& Params)
         UE_LOG(LogTemp, Display, TEXT("Both native layouts and outside caches match the Unity fixtures at seed %d."), A.Seed);
     }
 
-    if (!FrontRoomsPoolRouteMaterials::Generate() || !FrontRoomsPoolRouteWater::Generate() ||
+    if (!FParse::Param(*Params, TEXT("MapOnly")) &&
+        (!FrontRoomsPoolRouteMaterials::Generate() || !FrontRoomsPoolRouteWater::Generate() ||
         !FrontRoomsPoolRouteStandIns::Generate() || !FrontRoomsPoolValanceScene::GenerateMaterials() ||
         !FrontRoomsPoolFixtureScene::GenerateMaterials() || !FrontRoomsTitleLensDrive::GeneratePoolNiches() ||
-        !FrontRoomsPoolNicheThrow::Generate() || !BuildExitWellPalette() ||
-        !UEditorLoadingAndSavingUtils::SaveMap(World, Level)) return 1;
+        !FrontRoomsPoolNicheThrow::Generate() || !BuildExitWellPalette())) return 1;
+    if (!UEditorLoadingAndSavingUtils::SaveMap(World, Level)) return 1;
     UE_LOG(LogTemp, Display, TEXT("Saved %s Structures pool route at %s."), bNative ? TEXT("live") : TEXT("standalone"), *Level);
     return 0;
 #endif

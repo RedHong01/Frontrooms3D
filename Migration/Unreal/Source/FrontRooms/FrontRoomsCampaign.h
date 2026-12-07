@@ -14,6 +14,8 @@
 #include "../../../UnrealCore/FrontRoomsTitleWarmup.hpp"
 #include "../../../UnrealCore/FrontRoomsTitleStartStrip.hpp"
 #include "GameFramework/PlayerController.h"
+#include "FrontRoomsTitleWordmarkOverlay.h"
+#include "FrontRoomsTitleHandheldPrompt.h"
 #include "FrontRoomsCampaign.generated.h"
 
 class UCameraComponent;
@@ -25,6 +27,7 @@ class UTexture2D;
 class AFrontRoomsTitleCamera;
 class FFrontRoomsPhoneTouchInput;
 class SFrontRoomsTouchHud;
+class SFrontRoomsPauseSettingsPages;
 
 UCLASS()
 class AFrontRoomsCampaignController : public APlayerController
@@ -39,6 +42,9 @@ public:
     void FlushPressedKeys() override;
     void SubmitGameplayTouchFrame(AFrontRoomsProceduralPreviewCharacter& ControlledCharacter);
     bool UsesTouchActionPrompt() const;
+    bool UsesHandsetTouchLayout() const;
+    EFrontRoomsTitleInput GetTitleInput() const;
+    void RecordKeyTouchLook(FVector2D Degrees) { KeyTouchLook += Degrees; }
 #if WITH_DEV_AUTOMATION_TESTS
     const SFrontRoomsTouchHud* GetTouchHudForTest() const;
 #endif
@@ -46,14 +52,20 @@ public:
 protected:
     void SetupInputComponent() override;
     void PlayerTick(float DeltaSeconds) override;
+    void UpdateRotation(float DeltaSeconds) override;
     void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
     TSharedPtr<FFrontRoomsPhoneTouchInput> PhoneTouchInput;
+    TSet<FTouchId> TitleFingers;
+    TOptional<EFrontRoomsTitleInput> TitleInput;
+    FVector2D KeyTouchLook = FVector2D::ZeroVector;
 
     UFUNCTION(Exec)
     void StartCampaign();
     void RetryCampaign();
+    void PreviousSettingsTab();
+    void NextSettingsTab();
 };
 
 UCLASS()
@@ -63,16 +75,26 @@ class UFrontRoomsTitleWidget : public UUserWidget
 
 public:
     void Bind(AFrontRoomsTitleCamera& Stream);
+    void DismissDesktopLegend() { bDesktopLegendDismissed = true; }
 
 protected:
+    void NativeTick(const FGeometry& Geometry, float DeltaSeconds) override;
     int32 NativePaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& CullingRect,
         FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const override;
 
 private:
     TWeakObjectPtr<AFrontRoomsTitleCamera> Title;
+    FrontRoomsTitleOverlay::FWordmark Wordmark;
+    FFrontRoomsTitleHandheldPrompt HandheldPrompt;
+    FrontRoomsTitleControlsLegend::FMotion DesktopLegendMotion;
+    FrontRoomsTitleControlsLegend::FComposition DesktopLegend;
+    bool bDesktopLegendDismissed = false;
 
     UPROPERTY()
     TObjectPtr<UTexture2D> Logo;
+
+    UPROPERTY()
+    TObjectPtr<UMaterialInstanceDynamic> LogoInk;
 };
 
 /** The title room pool remains in place when the player takes over. */
@@ -88,11 +110,18 @@ public:
     std::optional<frontrooms::migration::TitleHandoff> FindHandoff() const { return Stream.TryHandoff(); }
     void FinishTitle(AFrontRoomsProceduralWorld& World);
     float GetLogoOpacity() const;
-    float GetCurtainOpacity() const { return Warmup.CurtainAlpha(); }
+    float GetFirstDoorOpening() const;
+    float GetCurtainOpacity() const
+    {
+        const float Alpha = Warmup.CurtainAlpha();
+        return Alpha * Alpha * (3.f - 2.f * Alpha);
+    }
     bool ShouldShowStartPrompt() const { return Warmup.ShowPrompt(); }
+    void NotifyTitleControlPressed();
     bool CanAcceptStart() const;
     void ConfigureWarmup(int32 Seed, bool bRetry);
     void StopWarmupForStart();
+    AFrontRoomsProceduralWorld* TakeWarmupSlot(const frontrooms::migration::TitleHandoff& Handoff);
     FVector GetCrawlEye() const;
     void Tick(float DeltaSeconds) override;
 
@@ -103,7 +132,8 @@ private:
     friend class FFrontRoomsTitleTrofferFixtureTest;
     friend class FFrontRoomsTitleAirTest;
     friend class FFrontRoomsTitleWaterRippleTest;
-
+    friend class FFrontRoomsTitleAuditFrameRun;
+    friend class FFrontRoomsTitleWarmupReuseRun;
     struct FSlotTroffer
     {
         TWeakObjectPtr<UStaticMeshComponent> Housing, Lens, Soil;
@@ -141,9 +171,12 @@ private:
     TWeakObjectPtr<UMaterialInstanceDynamic> AmbientTone;
     TSharedPtr<FrontRoomsTitleVignetteArt::FCatalog> Vignettes;
     TSharedPtr<FrontRoomsTitleDoor::FCatalog> TitleDoors;
+    void ReleaseWarmupCapture();
     TWeakObjectPtr<AFrontRoomsProceduralWorld> WarmSlot;
     TWeakObjectPtr<USceneCaptureComponent2D> WarmCapture;
     bool bWarmPrebuildFinished = false;
+    TSharedPtr<struct FFrontRoomsTitleNativeWarm> NativeWarm;
+    float LastCurtainAudioGain = 1.f;
     bool bWarmAttempted = false;
     bool bWarmReadback = false;
     int32 WarmViews = 0;
@@ -173,10 +206,11 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UStaticMesh> TrofferHousingL1;
-
     void TickWarmup(float DeltaSeconds);
     void BuildWarmupSlot();
-    bool DrawWarmupSlot();
+    void AdvanceWarmupSlot();
+    void ApplyCurtainAudio(float Gain);
+    bool DrawWarmupSlot(bool bDoorOnly = false);
     void DiscardWarmupSlot();
     bool MakeRoom(FRoom& Room, int32 InitialSequence);
     void ShowRoom(FRoom& Room, bool bShow);
@@ -201,12 +235,17 @@ class AFrontRoomsCampaignMode : public AFrontRoomsExitPreviewMode
 
 public:
     AFrontRoomsCampaignMode();
+    bool IsAtTitle() const { return !bStarted && IsValid(Title); }
     bool StartFromTitle(APlayerController& Player);
     void ShowCaught(APlayerController& Player, int32 Floor, int32 Explored);
     bool TryAgain(APlayerController& Player, bool bDelayedInput);
     void ToggleCampaignPause(APlayerController& Player);
+    void StepSettingsTab(APlayerController& Player, int32 Direction);
     void EndCampaignFromPause(APlayerController& Player);
     bool IsCampaignPaused() const { return bCampaignPaused; }
+#if WITH_DEV_AUTOMATION_TESTS
+    int32 GetPauseTabForTest() const { return PauseTab; }
+#endif
     void SetSoundCaptions(bool bEnabled);
     bool AreSoundCaptionsEnabled() const { return bSoundCaptions; }
     void PostSoundCaption(const TCHAR* Text, TOptional<FVector> Source, float Seconds, float RangeCm);
@@ -232,6 +271,7 @@ private:
     double CaughtAt = 0.0;
     TSharedPtr<SWidget> CaughtOverlay;
     TSharedPtr<SWidget> PauseOverlay;
+    TSharedPtr<SFrontRoomsPauseSettingsPages> PauseSettingsPages;
     TSharedPtr<SWidget> RelayReadout;
     TSharedPtr<SWidget> CaptionOverlay;
     FrontRoomsCaptions::FQueue SoundCaptions;
@@ -240,7 +280,8 @@ private:
     int32 PauseTab = 0;
 
     void LoadPlayerPreferences();
-    void ShowPauseOverlay(APlayerController& Player, int32 Tab);
+    void LoadCameraMotionPreference();
+    void ShowPauseOverlay(APlayerController& Player, int32 Tab, int32 Direction = 0);
     void RemovePauseOverlay();
     void UpdateRelayReadout();
 };

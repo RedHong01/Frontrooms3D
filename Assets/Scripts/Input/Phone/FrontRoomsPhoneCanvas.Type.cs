@@ -215,7 +215,8 @@ internal sealed partial class FrontRoomsPhoneCanvas
 
     // ------------------------------------------------------------------ the phone-only soft hyphens (spec 3.4; 97 section 3.5)
     // language -> word in lower case (U+2019 read as ') -> the marks, each the count of the word's characters before it;
-    // null until the first wrap reads Resources/Phone/PhoneHyphens.txt (FrontRoomsPhoneAssets.HyphensText).
+    // null until the first wrap reads Resources/Phone/PhoneHyphens.txt (FrontRoomsPhoneAssets.HyphensText), or until
+    // FrontRoomsPhoneView.WarmStatics reads it during the title (EnsureHyphens; 关卡设计's ask, 2026-12-05 13:0x).
     static Dictionary<string, Dictionary<string, int[]>> hyphens;
     const char RightQuote = (char)0x2019;
 
@@ -252,11 +253,21 @@ internal sealed partial class FrontRoomsPhoneCanvas
         hyphens = null;
     }
 
+    /// <summary>The list is read (WarmStatics asks for the file only while it is not).</summary>
+    internal static bool HyphensRead => hyphens != null;
+
+    /// <summary>Reads the list once: at the first wrap, or ahead of it in FrontRoomsPhoneView.WarmStatics' step. A missing file
+    /// reads as no list (one warning), and is not looked for again.</summary>
+    internal static void EnsureHyphens()
+    {
+        if (hyphens == null) LoadHyphens(FrontRoomsPhoneAssets.HyphensText());
+    }
+
     /// <summary>The reference's mark over a line's text (Canvas.wrap): each token (split at spaces) longer than its line gets
     /// mark_word. The list is read once, at the first call.</summary>
     string MarkWords(string s, int cols)
     {
-        if (hyphens == null) LoadHyphens(FrontRoomsPhoneAssets.HyphensText());
+        EnsureHyphens();
         Dictionary<string, int[]> list;
         if (Lang == null || !hyphens.TryGetValue(Lang, out list) || list.Count == 0) return s;
         // No token longer than its line (Visible, spaces apart): nothing to mark, and no split on the common path.

@@ -1,13 +1,22 @@
 #include "FrontRoomsReception.h"
+#include "FrontRoomsMobileHapticsSubsystem.h"
 
 #include "../../../UnrealCore/FrontRoomsUnlockCues.hpp"
 #include "FrontRoomsAudioBridge.h"
 #include "FrontRoomsCampaign.h"
+#include "FrontRoomsExitInteraction.h"
+#include "FrontRoomsPhoneText.h"
 #include "FrontRoomsReadCue.h"
+#include "FrontRoomsStationPlanArt.h"
+#include "FrontRoomsTitleControlsLegend.h"
+#include "FrontRoomsTouchDisplay.h"
+#include "FrontRoomsTouchHud.h"
+#include "FrontRoomsProceduralWorld.h"
 
 #include "Components/DynamicMeshComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "Fonts/FontMeasure.h"
@@ -15,6 +24,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/InputDeviceSubsystem.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
 #include "Rendering/DrawElements.h"
@@ -30,6 +40,27 @@ namespace ReadCue = frontrooms::migration::read_cue;
 
 namespace
 {
+    bool HasInspectionThreat(const UFrontRoomsReceptionComponent& Gate)
+    {
+        const auto* Runtime = Cast<AFrontRoomsProceduralWorld>(Gate.GetOwner());
+        return Runtime && Runtime->RelayInterruptsWatch();
+    }
+
+    FrontRoomsTitleControlsLegend::EInputDevice PromptInputDevice(const APlayerController* Player)
+    {
+        using EDevice = FrontRoomsTitleControlsLegend::EInputDevice;
+        const auto* Local = Player ? Player->GetLocalPlayer() : nullptr;
+        const auto* Devices = UInputDeviceSubsystem::Get();
+        const bool bPad = Local && Devices && Devices->GetMostRecentlyUsedHardwareDevice(
+            Local->GetPlatformUserId()).PrimaryDeviceType == EHardwareDevicePrimaryType::Gamepad;
+        return bPad ? FrontRoomsTitleDevice(Player, EFrontRoomsTitleInput::Gamepad) : EDevice::KeyboardMouse;
+    }
+
+    FString CloseUpBackKey(const APlayerController* Player)
+    {
+        return FrontRoomsTitleControlsLegend::GetBackKey(PromptInputDevice(Player), Player);
+    }
+
     constexpr float Reach = 240.0f;
     constexpr float FacingFront = 30.0f;
     constexpr float FacingConeDegrees = 20.0f;
@@ -85,12 +116,20 @@ void UFrontRoomsReceptionComponent::ResetReception()
     UnlockCancelTail = -1.f;
     UnlockCancelPlug = 0.f;
     bTurningCylinder = false;
+    if (KeyPickup.Clock.Active())
+    {
+        KeyPickup.Release();
+        KeyPickup.Clock.Reset();
+    }
+    bDoorKeyAnnounced = false;
     bActive = bReadGateActive = bFaceOnly = bHasPlacardPose = bHeldKey = bKeyTaken = bUnlocked = false;
     bCloseUpOpen = bTurningKey = bCrackSent = bBackLatched = false;
     GameSeconds = TurnSeconds = 0.0f;
     Read = {};
     AppliedDrawn = 0.f;
     bLockedSheet = true;
+    CloseUpPlanLanguage.Reset();
+    CloseUpPlanTexture = nullptr;
     PlacardPrint.Reset();
     if (auto* Rule = KeyLine.Get())
     {
@@ -110,6 +149,7 @@ void UFrontRoomsReceptionComponent::ResetReception()
     if (Overlay) Overlay->RemoveFromParent();
     Overlay = nullptr;
     PlacardAimTarget.Reset();
+    UpdateKeyVisual();
     KeyAimTarget.Reset();
     UnlockAudioDoor.Reset();
     NextUnlockCue = 0;
@@ -131,7 +171,27 @@ void UFrontRoomsReceptionComponent::SetPlanArtwork(const FTransform& Anchor, UMa
 {
     PlacardAnchor = Anchor;
     PlacardPrint = Print;
+    if (bLockedSheet != bExitLocked)
+    {
+        CloseUpPlanLanguage.Reset();
+        CloseUpPlanTexture = nullptr;
+    }
     bLockedSheet = bExitLocked;
+    if (bCloseUpOpen) RefreshCloseUpPlanTexture();
+}
+
+UTexture2D* UFrontRoomsReceptionComponent::GetCloseUpPlanTexture() const
+{
+    return CloseUpPlanTexture ? CloseUpPlanTexture.Get() : GetPlanTexture();
+}
+
+void UFrontRoomsReceptionComponent::RefreshCloseUpPlanTexture()
+{
+    const FString Language = FrontRoomsPhoneText::Language();
+    if (Language == CloseUpPlanLanguage) return;
+    CloseUpPlanTexture = FrontRoomsStationPlanArt::Load(Language, bLockedSheet,
+        FrontRoomsStationPlanArt::ELayer::Albedo);
+    CloseUpPlanLanguage = Language;
 }
 
 void UFrontRoomsReceptionComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -183,9 +243,46 @@ bool UFrontRoomsReceptionComponent::IsFacingPlacard(FVector Eye, FVector Forward
 
 void UFrontRoomsReceptionComponent::UpdateKeyVisual()
 {
-    if (USceneComponent* Visual = KeyVisual.Get()) Visual->SetVisibility(bActive && !bKeyTaken, true);
+    if (USceneComponent* Visual = KeyVisual.Get())
+        Visual->SetVisibility(bActive && (!bKeyTaken || KeyPickup.Clock.ShowsMesh()), true);
     if (UPrimitiveComponent* Target = KeyAimTarget.Get())
         Target->SetCollisionEnabled(bActive && !bKeyTaken ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+}
+
+void UFrontRoomsReceptionComponent::AnnounceDoorKey()
+{
+    if (!bKeyTaken || bDoorKeyAnnounced) return;
+    bDoorKeyAnnounced = true;
+    OnDoorKeyTaken.Broadcast();
+    FrontRoomsAudioBridge::EmitEvent(GetWorld(), TEXT("event:/Foley/Player/KeyPickup"));
+}
+
+void UFrontRoomsReceptionComponent::FinishDoorKeyPickup()
+{
+    if (!KeyPickup.Clock.Active()) return;
+    AnnounceDoorKey();
+    KeyPickup.Release();
+    KeyPickup.Clock.Reset();
+    UpdateKeyVisual();
+}
+
+void UFrontRoomsReceptionComponent::TickDoorKeyPickup(float WorldSeconds)
+{
+    if (!KeyPickup.Clock.Active()) return;
+    if (KeyPickup.Clock.ShowsMesh() && !KeyPickup.HasView())
+    {
+        FinishDoorKeyPickup();
+        return;
+    }
+    const auto Beats = KeyPickup.Clock.Advance(WorldSeconds);
+    if (Beats.announce) AnnounceDoorKey();
+    if (Beats.handoff)
+    {
+        UpdateKeyVisual();
+        KeyPickup.Release();
+    }
+    else if (KeyPickup.Clock.ShowsMesh() && WorldSeconds > 0.f) KeyPickup.Place();
+    if (Beats.end) FinishDoorKeyPickup();
 }
 
 void UFrontRoomsReceptionComponent::UpdateReadCue()
@@ -243,7 +340,7 @@ void UFrontRoomsReceptionComponent::UpdatePrompt(FVector Eye, const FHitResult& 
         Prompt = bReadGateActive && !HasRead()
             ? LOCTEXT("ReadFirst", "READ THE EVACUATION PLAN") : LOCTEXT("TakeDoorKey", "E  ·  TAKE KEY");
     }
-    else if (Target && Target == PlacardAimTarget.Get() && CanOpenCloseUp())
+    else if (Target && Target == PlacardAimTarget.Get() && CanOpenCloseUp() && !HasInspectionThreat(*this))
     {
         Prompt = LOCTEXT("ReadPlan", "E  ·  READ PLAN");
     }
@@ -266,10 +363,12 @@ bool UFrontRoomsReceptionComponent::HandleUse(APlayerController* Player, FVector
     if (!IsWithinReach(Eye, Hit)) return false;
 
     const UPrimitiveComponent* Target = Hit.GetComponent();
-    if (Target && Target == PlacardAimTarget.Get() && CanOpenCloseUp())
+    if (Target && Target == PlacardAimTarget.Get() && CanOpenCloseUp() && !HasInspectionThreat(*this))
     {
         bCloseUpOpen = true;
+        RefreshCloseUpPlanTexture();
         Read.Opened();
+        FrontRoomsMobileHaptics::Play(GetWorld(), FrontRoomsMobileHaptics::FMoment::Inspect);
         UpdateReadCue();
         SetControls(Player);
     }
@@ -278,13 +377,20 @@ bool UFrontRoomsReceptionComponent::HandleUse(APlayerController* Player, FVector
         if (!bReadGateActive || HasRead())
         {
             bHeldKey = bKeyTaken = true;
+            if (auto* Exit = GetOwner()->FindComponentByClass<UFrontRoomsExitInteractionComponent>())
+                Exit->FinishStairKeyPickup();
+            const bool bPresent = KeyPickup.Begin(KeyVisual.Get(), KeyAimTarget.Get(), Player, EFrontRoomsKeyPickupKind::Reception);
             UpdateKeyVisual();
+            if (!bPresent) AnnounceDoorKey();
         }
     }
     else if (auto* Door = Cast<AFrontRoomsStreamedDoor>(Hit.GetActor()); Door && IsDoorLocked(Door->GetEdgeKey()))
     {
         if (bHeldKey)
         {
+            FinishDoorKeyPickup();
+            if (auto* Exit = GetOwner()->FindComponentByClass<UFrontRoomsExitInteractionComponent>())
+                Exit->FinishStairKeyPickup();
             TurningDoor = Door->GetEdgeKey();
             TurningFeet = Player && Player->GetPawn() ? Player->GetPawn()->GetActorLocation() : Eye;
             if (auto* Previous = UnlockAudioDoor.Get()) Previous->SetReceptionLockPose(0.f, 0.f);
@@ -357,6 +463,7 @@ void UFrontRoomsReceptionComponent::TickPlayer(APlayerController* Player, FVecto
 {
     if (!bActive || !CanMutate()) return;
     if (bCloseUpOpen && !CanOpenCloseUp()) CloseUpFinished();
+    if (bCloseUpOpen) RefreshCloseUpPlanTexture();
     if (!bCloseUpOpen) GameSeconds += FMath::Max(0.0f, GameDelta);
 
     static const auto* CameraMotion = IConsoleManager::Get().FindConsoleVariable(TEXT("FrontRooms.Phone.CameraMotion"));
@@ -370,6 +477,7 @@ void UFrontRoomsReceptionComponent::TickPlayer(APlayerController* Player, FVecto
     if (Result.storeMapNow) OnPlanStored.Broadcast();
     UpdateReadCue();
 
+    if (!bCloseUpOpen && !GetWorld()->IsPaused()) TickDoorKeyPickup(GameDelta);
     if (bTurningKey) TickUnlock(FMath::Max(0.0f, GameDelta));
     else if (UnlockCancelTail >= 0.f)
     {
@@ -500,7 +608,7 @@ int32 UFrontRoomsReceptionWidget::NativePaint(const FPaintArgs& Args, const FGeo
 
     if (Gate->IsCloseUpOpen())
     {
-        if (UTexture2D* Texture = Gate->GetPlanTexture())
+        if (UTexture2D* Texture = Gate->GetCloseUpPlanTexture())
         {
             FSlateDrawElement::MakeBox(OutElements, LayerId,
                 Geometry.ToPaintGeometry(), White, ESlateDrawEffect::None, Backdrop.CopyWithNewOpacity(0.96f));
@@ -528,7 +636,15 @@ int32 UFrontRoomsReceptionWidget::NativePaint(const FPaintArgs& Args, const FGeo
                     Geometry.ToPaintGeometry(Rule * Fit, FSlateLayoutTransform(At + Offset * Fit)),
                     &Ink, ESlateDrawEffect::None, FLinearColor::White);
             }
-            if (!bTouchPrompt) DrawText(LOCTEXT("ClosePlan", "E  /  S  ·  BACK"), Size.Y * 0.925, false);
+            if (!FrontRoomsTouchDisplay::WantsTouchControls())
+            {
+                const FString Language = FrontRoomsPhoneText::Language();
+                const FString Key = CloseUpBackKey(GetOwningPlayer());
+                const FString Back = FrontRoomsPhoneText::Translate(TEXTVIEW("BACK"), Language);
+                Font = FrontRoomsLocalizedControlFont(Language, 20.f);
+                Font.Size *= .75f;
+                DrawText(FText::FromString(Key.IsEmpty() ? Back : Key + TEXT("  ·  ") + Back), Size.Y * 0.925, false);
+            }
         }
     }
     else if (!Gate->IsShowingKeyTurn())
@@ -537,10 +653,32 @@ int32 UFrontRoomsReceptionWidget::NativePaint(const FPaintArgs& Args, const FGeo
         FSlateDrawElement::MakeBox(OutElements, LayerId + 1,
             Geometry.ToPaintGeometry(Dot, FSlateLayoutTransform((Size - Dot) * 0.5)),
             White, ESlateDrawEffect::None, TextColor.CopyWithNewOpacity(0.72f));
-        if (!Gate->GetPrompt().IsEmpty())
+        const FText Prompt = Gate->GetPrompt();
+        if (!Prompt.IsEmpty())
         {
             const auto Hint = Gate->GetReceptionLockHint();
-            if (!bTouchPrompt) DrawText(Gate->GetPrompt(), Size.Y * 0.60, Hint.IsEmpty());
+            if (!bTouchPrompt)
+            {
+                if (FrontRoomsPhoneText::IsTakeChargerPrompt(Prompt))
+                {
+                    const FString Language = FrontRoomsPhoneText::Language();
+                    const FString Words = FrontRoomsPhoneText::Translate(TEXTVIEW("TAKE CHARGER"), Language);
+                    const FString Key = FrontRoomsTitleControlsLegend::GetUseKey(PromptInputDevice(GetOwningPlayer()), GetOwningPlayer());
+                    const FSlateFontInfo DefaultFont = Font;
+                    if (Language != TEXT("en"))
+                    {
+                        Font = FrontRoomsLocalizedControlFont(Language, 20.f);
+                        Font.Size *= .75f;
+                    }
+                    DrawText(FText::FromString(Key.IsEmpty() ? Words : Key + TEXT("  ·  ") + Words),
+                        Size.Y * 0.60, Hint.IsEmpty());
+                    Font = DefaultFont;
+                }
+                else
+                {
+                    DrawText(Prompt, Size.Y * 0.60, Hint.IsEmpty());
+                }
+            }
             if (!Hint.IsEmpty()) DrawText(Hint, Size.Y * 0.60 + 22.0, false);
         }
         if (const double Progress = Gate->GetWorldHoldProgress(); !bTouchPrompt && Progress > 0.0)

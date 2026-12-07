@@ -1,14 +1,7 @@
 #include "FrontRoomsPhoneRecords.h"
+#include "FrontRoomsPhonePlanText.h"
 
 #include "Algo/Reverse.h"
-
-namespace
-{
-    FString FloorTitle(int32 Floor)
-    {
-        return Floor <= 1 ? FString(TEXT("LEVEL 0")) : FString::Printf(TEXT("LEVEL B%d"), Floor - 1);
-    }
-}
 
 void FFrontRoomsPhoneRecords::Clear()
 {
@@ -49,30 +42,25 @@ void FFrontRoomsPhoneRecords::FileStationPlan(int32 Floor, bool bExitLocked)
     const FString Id = FString::Printf(TEXT("plan:%d:station"), Floor);
     if (FindDocument(Id)) return;
 
-    // FrontRoomsInspectCatalog's station placard transcripts. Like PhoneFilePlan,
-    // the reader skips transcript markup and keeps the printed prose.
-    const TCHAR* Instruction = bExitLocked ? TEXT("STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.")
-        : TEXT("EXIT BY STAIR, ONE FLOOR DOWN.");
-    const FString Level = FloorTitle(Floor);
+    // The LOCKED and Phase 0 station transcripts both print LEVEL 0. The record
+    // floor and the condition still refer to the actual floor the player read it on.
+    using namespace FrontRoomsPhonePlanText;
+    const FString Language = FrontRoomsPhoneText::Language();
+    const FString Level = TEXT("LEVEL 0");
+
+    TArray<FString> Body;
+    for (const auto& Line : StationPrint(bExitLocked))
+        if (!Line.bHeading) Body.Add(FrontRoomsPhoneText::Translate(Line.English, Language));
     FFrontRoomsPhoneDocument Document;
     Document.Id = Id;
-    Document.Title = TEXT("EVACUATION PLAN · ") + Level;
+    Document.Title = Body[0];
+    Document.Body = FString::Join(Body, TEXT("\n"));
     Document.Floor = Floor;
     Document.bPlan = true;
-    Document.Note = Level + TEXT(" · ") + Instruction;
+    Document.Note = NoteFor(Level, bExitLocked, Language);
     Document.NoteUse = bExitLocked ? StairKeyCondition(Floor) : StairDoorCondition(Floor);
-    Document.Illustration = FSoftObjectPath(bExitLocked
-        ? TEXT("/Game/FrontRooms/UnityImported/Textures/Prop_EvacPlan_A_Room.Prop_EvacPlan_A_Room")
-        : TEXT("/Game/FrontRooms/UnityImported/Textures/Prop_EvacPlan_A_RoomPhase0.Prop_EvacPlan_A_RoomPhase0"));
-    const TCHAR* ExitLabel = bExitLocked ? TEXT("EXIT (over the stair door, padlocked)") : TEXT("EXIT (over the stair door)");
-    Document.Body = FString::Printf(
-        TEXT("%s\nYOU ARE HERE\nSECURITY DESK\nNO REENTRY (the door into this floor)\n%s\nSTAIR A\n")
-        TEXT("LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · %sWALL ARROWS, POINT THE WAY OUT\n")
-        TEXT("BEYOND BREAK: NOT TO SCALE\nTHIS FLOOR MAY DIFFER FROM PLAN\n")
-        TEXT("IN CASE OF ALARM\nON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.\n")
-        TEXT("1 WALK, DO NOT RUN.\n2 CLOSE DOORS BEHIND YOU.\n3 IF THE LIGHTS DIM, LEAVE THE AREA.\n4 %s\n")
-        TEXT("%s · SHEET A-2 OF 4 · PRINTED 11/89"),
-        *Document.Title, ExitLabel, bExitLocked ? TEXT("SECURITY DESK (KEY) · ") : TEXT(""), Instruction, *Level);
+    Document.Illustration = FSoftObjectPath(StationPrintArt(bExitLocked));
+    SetRoom(Document, Floors.Find(Floor));
     File(MoveTemp(Document));
 }
 
@@ -100,22 +88,43 @@ void FFrontRoomsPhoneRecords::StoreMapPlan(FFrontRoomsPhoneMapPlan Plan)
 
 void FFrontRoomsPhoneRecords::FileChargerCard(int32 Floor)
 {
-    // Text from the authored paper_charger_card transcript.
+    // FrontRooms3DGame.PhoneFileChargerCard files the four translated transcript lines at read time.
+    const FString Language = FrontRoomsPhoneText::Language();
+    const TCHAR* Transcript[] = {
+        TEXT("1 Charge in the cradle at any wall outlet."),
+        TEXT("2 Red lamp: fast, to about three quarters. Green lamp: slow, to full."),
+        TEXT("3 Lift the VISITOR out at any time. It cannot be used in the cradle."),
+        TEXT("4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10\u00a0ft (3\u00a0m), ")
+        TEXT("the low-battery tone about 20\u00a0ft (6\u00a0m). Nothing else on the VISITOR carries.")
+    };
+    TArray<FString> Lines;
+    Lines.Reserve(UE_ARRAY_COUNT(Transcript));
+    for (const TCHAR* Line : Transcript) Lines.Add(FrontRoomsPhoneText::Translate(Line, Language));
+
     FFrontRoomsPhoneDocument Document;
     Document.Id = TEXT("paper:charger_card");
-    Document.Title = TEXT("HALVERSON VISITOR · CHARGER");
-    Document.Body =
-        TEXT("1 Charge in the cradle at any wall outlet.\n")
-        TEXT("2 Red lamp: fast, to about three quarters. Green lamp: slow, to full.\n")
-        TEXT("3 Lift the VISITOR out at any time. It cannot be used in the cradle.\n")
-        TEXT("4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10\u00a0ft (3\u00a0m), ")
-        TEXT("the low-battery tone about 20\u00a0ft (6\u00a0m). Nothing else on the VISITOR carries.");
+    Document.Title = FrontRoomsPhoneText::Translate(TEXT("HALVERSON VISITOR · CHARGER"), Language);
+    Document.Body = FString::Join(Lines, TEXT("\n"));
     Document.Illustration = FSoftObjectPath(
         TEXT("/Game/FrontRooms/UnityImported/Textures/Print/PhoneCard/phone_card_print.phone_card_print"));
-    Document.Note = TEXT("Charge in the cradle at any wall outlet.");
+    const FString& Item = Lines[0];
+    int32 NoteStart = 0;
+    while (NoteStart < Item.Len() && FChar::IsDigit(Item[NoteStart])) ++NoteStart;
+    if (NoteStart > 0)
+        while (NoteStart < Item.Len() && FChar::IsWhitespace(Item[NoteStart])) ++NoteStart;
+    Document.Note = Item.Mid(NoteStart);
     Document.NoteUse = TEXT("dock");
-    Document.Floor = FMath::Max(1, Floor);
+    const int32 FiledFloor = FMath::Max(1, Floor);
+    Document.Floor = FiledFloor;
+    if (const auto* Record = this->Floor(FiledFloor); Record && Record->CurrentRoom)
+    {
+        Document.SourceRoom = Record->CurrentRoom;
+        if (const auto* RoomName = Record->RoomNames.Find(*Document.SourceRoom)) Document.RoomName = *RoomName;
+    }
+    const bool bFirstFiling = !FindDocument(Document.Id);
+    const auto SourceRoom = Document.SourceRoom;
     File(MoveTemp(Document));
+    if (bFirstFiling && SourceRoom) AddMapMark(FiledFloor, EFrontRoomsPhoneMapMark::DocumentSource, *SourceRoom);
 }
 
 void FFrontRoomsPhoneRecords::WalkMapCell(int32 Number, const FFrontRoomsPhoneMapCell& Cell, FString RoomName)
@@ -285,6 +294,13 @@ bool FFrontRoomsPhoneRecords::IsNoteUsed(const FFrontRoomsPhoneDocument& Documen
     {
         return Entry.Floor == Document.Floor && Entry.Note.TrimStartAndEnd() == Note && Conditions.Contains(Entry.NoteUse);
     });
+}
+
+bool FFrontRoomsPhoneRecords::HasOtherShownFloor(int32 LiveFloor) const
+{
+    for (const auto& Entry : Floors)
+        if (Entry.Key != LiveFloor && !Entry.Value.Cells.IsEmpty()) return true;
+    return false;
 }
 
 int32 FFrontRoomsPhoneRecords::StepFloor(int32 From, int32 Direction, int32 VisitedFloor) const

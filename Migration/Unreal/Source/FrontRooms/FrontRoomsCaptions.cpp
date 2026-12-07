@@ -2,16 +2,19 @@
 
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "Fonts/CompositeFont.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Framework/Text/PlainTextLayoutMarshaller.h"
+#include "Framework/Text/SlateTextLayout.h"
 #include "FrontRoomsCampaign.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsPhoneText.h"
+#include "FrontRoomsPhoneVisuals.h"
 #include "FrontRoomsReception.h"
 #include "FrontRoomsStationTv.h"
 #include "FrontRoomsStationEnvironment.h"
-#include "Misc/CommandLine.h"
-#include "Misc/ConfigCacheIni.h"
-#include "Misc/FileHelper.h"
+#include "FrontRoomsTouchDisplay.h"
 #include "Misc/Paths.h"
 #include "Rendering/DrawElements.h"
 #include "Rendering/SlateRenderer.h"
@@ -65,6 +68,73 @@ namespace FrontRoomsCaptions
         return Result;
     }
 
+    bool PhoneOverlapsCaption(FVector2D PhoneBounds, double PhoneViewportWidth, double ViewportWidth,
+        double CaptionWidth)
+    {
+        if (PhoneViewportWidth <= 0. || ViewportWidth <= 0. || CaptionWidth <= 0. || PhoneBounds.X >= PhoneBounds.Y)
+            return false;
+
+        // The phone bounds are in pixels. The caption panel is centered in Slate units.
+        const double Centre = PhoneViewportWidth * .5;
+        const double HalfWidth = Centre * CaptionWidth / ViewportWidth;
+        return PhoneBounds.X < Centre + HalfWidth && PhoneBounds.Y > Centre - HalfWidth;
+    }
+
+    namespace
+    {
+        constexpr double HandheldPanelWidth = 234.;
+        constexpr double HandheldLinePitch = 20.;
+        constexpr double HandheldVerticalPadding = 5.;
+    }
+
+    FHandheldLayout LayoutHandheld(FVector2D Frame, const FMargin& BleedInsets, int32 RowCount)
+    {
+        FVector2D Centre = Frame * .5;
+        const FVector2D SafeMin(BleedInsets.Left, BleedInsets.Top);
+        const FVector2D SafeMax(Frame.X - BleedInsets.Right, Frame.Y - BleedInsets.Bottom);
+        if (SafeMin.X < SafeMax.X && SafeMin.Y < SafeMax.Y)
+        {
+            Centre.X = FMath::Clamp(Centre.X, SafeMin.X, SafeMax.X);
+            Centre.Y = FMath::Clamp(Centre.Y, SafeMin.Y, SafeMax.Y);
+        }
+        Centre.Y += 66.;
+        return {Centre, 2. * HandheldVerticalPadding + HandheldLinePitch * FMath::Max(1, RowCount)};
+    }
+
+    double FHandheldLayout::RowCentreY(int32 Row) const
+    {
+        return TopCentre.Y + HandheldVerticalPadding + (Row + .5) * HandheldLinePitch;
+    }
+
+    double FHandheldLayout::ClearPhone(FVector2D Frame, const FBox2D& BodyPixels, FVector2D ViewportPixels,
+        double Lift) const
+    {
+        if (ViewportPixels.GetMin() <= 0. || !BodyPixels.bIsValid ||
+            BodyPixels.Min.X >= BodyPixels.Max.X || BodyPixels.Min.Y >= BodyPixels.Max.Y)
+            return 0.;
+
+        const FVector2D ToPoints = Frame / ViewportPixels;
+        const double HalfWidth = HandheldPanelWidth * .5;
+        if (BodyPixels.Min.X * ToPoints.X >= TopCentre.X + HalfWidth ||
+            BodyPixels.Max.X * ToPoints.X <= TopCentre.X - HalfWidth)
+            return 0.;
+
+        // The handset body uses bottom-left screen pixels. The caption panel hangs down from its top edge.
+        const double PhoneTop = Frame.Y - BodyPixels.Max.Y * ToPoints.Y;
+        const double Need = TopCentre.Y + PanelHeight + 12. - PhoneTop;
+        const double Room = TopCentre.Y - 24.;
+        return FMath::RoundHalfToEven(FMath::Max(0., FMath::Min(Need, Room)) * Lift);
+    }
+
+    const TCHAR* HandheldFace(FStringView Language)
+    {
+        if (Language == TEXT("zh-Hans")) return TEXT("NotoSerifSC-Regular.ttf");
+        if (Language == TEXT("zh-Hant")) return TEXT("NotoSerifTC-Regular.otf");
+        if (Language == TEXT("ja")) return TEXT("NotoSerifJP-Regular.otf");
+        if (Language == TEXT("ko")) return TEXT("NotoSerifKR-Regular.otf");
+        return TEXT("SourceSerif4-Variable.ttf");
+    }
+
     void Post(UWorld* World, const TCHAR* Text, TOptional<FVector> Source, float Seconds, float RangeCm)
     {
         if (auto* Mode = World ? World->GetAuthGameMode<AFrontRoomsCampaignMode>() : nullptr)
@@ -74,6 +144,27 @@ namespace FrontRoomsCaptions
 
 namespace
 {
+    FSlateFontInfo MobileCaptionFont(FStringView Language, double SlatePerPoint)
+    {
+        static TMap<FName, TSharedPtr<const FCompositeFont>> LoadedFaces;
+        const auto FindFace = [](const TCHAR* File) -> TSharedPtr<const FCompositeFont>
+        {
+            auto& Face = LoadedFaces.FindOrAdd(FName(File));
+            if (!Face)
+            {
+                const FString Path = FPaths::ConvertRelativePathToFull(
+                    FPaths::ProjectContentDir() / TEXT("FrontRooms/RuntimeData/Fonts") / File);
+                if (FPaths::FileExists(Path))
+                    Face = MakeShared<FCompositeFont>(NAME_None, Path, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+            }
+            return Face;
+        };
+        auto Face = FindFace(FrontRoomsCaptions::HandheldFace(Language));
+        if (!Face) Face = FindFace(FrontRoomsCaptions::HandheldFace(TEXT("en")));
+        const float Size = static_cast<float>(FrontRoomsCaptions::FHandheldLayout::FontPoints * SlatePerPoint);
+        return Face ? FSlateFontInfo(Face, Size) : FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), Size);
+    }
+
     class SSoundCaptions final : public SLeafWidget
     {
     public:
@@ -85,31 +176,9 @@ namespace
         {
             Campaign = Args._Campaign;
             SetVisibility(EVisibility::HitTestInvisible);
-            // Unity defaults to finished languages (currently English). Its explicit preview option also accepts drafts.
-            FString Language;
-            if (GConfig) GConfig->GetString(TEXT("FrontRooms"), TEXT("Language"), Language, GGameUserSettingsIni);
-            FParse::Value(FCommandLine::Get(), TEXT("frLanguage="), Language);
-            const TCHAR* Arg = FCommandLine::Get();
-            FString Token;
-            while (FParse::Token(Arg, Token, false))
-                if (Token == TEXT("-frLanguage")) { FParse::Token(Arg, Language, false); break; }
-            const TCHAR* Known[] = {TEXT("zh-Hans"), TEXT("zh-Hant"), TEXT("ru"), TEXT("es"), TEXT("pt-BR"),
-                TEXT("de"), TEXT("fr"), TEXT("ja"), TEXT("ko")};
-            for (const TCHAR* Code : Known)
-            {
-                if (!Language.Equals(Code, ESearchCase::IgnoreCase)) continue;
-                TArray<FString> Rows;
-                const FString Table = FPaths::ProjectContentDir() / TEXT("FrontRooms/RuntimeData/Language") / (FString(Code) + TEXT(".txt"));
-                if (!FFileHelper::LoadFileToStringArray(Rows, *Table)) break;
-                for (const auto& Row : Rows)
-                {
-                    FString English, Rest, Value, Note;
-                    if (Row.StartsWith(TEXT("#")) || !Row.Split(TEXT("\t"), &English, &Rest)) continue;
-                    if (!Rest.Split(TEXT("\t"), &Value, &Note)) Value = Rest;
-                    Translations.Add(English, Value);
-                }
-                break;
-            }
+            WrapLayout = FSlateTextLayout::Create(this, FTextBlockStyle());
+            WrapLayout->SetWrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping);
+            WrapMarshaller = FPlainTextLayoutMarshaller::Create();
         }
 
         FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
@@ -126,7 +195,7 @@ namespace
             const auto* Station = Runtime->GetOpeningStation();
             const auto* Tv = Station ? Station->Television.Get() : nullptr;
             if ((Phone && Phone->IsReaderOpen()) || (Tv && Tv->IsWatching()) || Runtime->GetReception()->IsCloseUpOpen()) return Layer;
-            const auto* Player = Mode->GetWorld()->GetFirstPlayerController();
+            auto* Player = Mode->GetWorld()->GetFirstPlayerController();
             if (!Player) return Layer;
             FVector Eye;
             FRotator Rotation;
@@ -134,27 +203,56 @@ namespace
 
             const FVector2D View = Geometry.GetLocalSize();
             if (View.X < 1. || View.Y < 1.) return Layer;
+            const float PhoneLift = Phone ? Phone->GetLift() : 0.f;
+            TOptional<FFrontRoomsPhoneTouchGeometry> Placement;
+            if (PhoneLift > 0.f)
+            {
+                const APawn* Pawn = Player->GetPawn();
+                const auto* Handset = Pawn ? Pawn->FindComponentByClass<UFrontRoomsPhoneVisualsComponent>() : nullptr;
+                if (Handset) Placement = Handset->QueryPhoneTouchGeometry(*Player);
+            }
+            const FString Language = FrontRoomsPhoneText::Language();
+            const auto Translate = [&Language](const FString& Key) { return FrontRoomsPhoneText::Translate(Key, Language); };
+
+            int32 ViewportWidth = 0, ViewportHeight = 0;
+            Player->GetViewportSize(ViewportWidth, ViewportHeight);
+            const auto Display = FrontRoomsTouchDisplay::Query({double(ViewportWidth), double(ViewportHeight)});
+            if (Display.bHandheld && Display.Points.GetMin() > 0.)
+            {
+                using namespace FrontRoomsCaptions;
+                const FVector2D SlateScale = View / Display.Points;
+                const auto Font = MobileCaptionFont(Language, SlateScale.Y);
+                const int32 RowCount = WrapHandheldCaptions(Lines, Eye, Rotation.Vector(), Translate, Font,
+                    static_cast<float>(FHandheldLayout::WrapPoints * SlateScale.X));
+                const auto Mobile = LayoutHandheld(Display.Points, Display.BleedInsets, RowCount);
+                double Lift = 0.;
+                if (Placement)
+                {
+                    const FBox2D Body(FVector2D(Placement->Body.left, Placement->Body.bottom),
+                        FVector2D(Placement->Body.right, Placement->Body.top));
+                    Lift = Mobile.ClearPhone(Display.Points, Body, {Placement->Frame.x, Placement->Frame.y}, PhoneLift);
+                }
+                PaintHandheldCaptions(Geometry, Elements, Layer, Lines, Mobile, SlateScale, Font, Lift);
+                return Layer;
+            }
+
             const double Scale = FMath::Sqrt(View.X / 1920. * View.Y / 1080.);
             const double PanelHeight = (20. + 28. * Lines.Num()) * Scale;
             double CentreY = 208. * Scale;
-            if (Phone && Phone->GetLift() > 0.f)
+            constexpr double CaptionPanelWidth = 920.;
+            if (Placement && Placement->Frame.y > 0.f &&
+                FrontRoomsCaptions::PhoneOverlapsCaption({Placement->Body.left, Placement->Body.right},
+                    Placement->Frame.x, View.X, CaptionPanelWidth * Scale))
             {
-                const double PixelScale = FMath::Max(.01f, Geometry.GetAccumulatedLayoutTransform().GetScale());
-                const double Dot = FMath::Max(1., FMath::Min3(View.Y * PixelScale / 540.,
-                    View.Y * PixelScale * .85 / 192., View.X * PixelScale * .92 / 144.));
-                const double Glass = FMath::RoundHalfToEven(192. * Dot) / PixelScale;
-                const double Panel = FMath::Clamp(Glass, .05 * View.Y, 1.6 * View.Y);
-                const double BodyTop = FMath::CeilToDouble(FMath::RoundHalfToEven(.026 * View.Y * PixelScale)
-                    + (Glass * .5 + Panel * .93036) * PixelScale) / PixelScale;
+                const double BodyTop = Placement->Body.top * View.Y / Placement->Frame.y;
                 const double Lift = FMath::Min(BodyTop + 12. * Scale - CentreY + PanelHeight * .5,
                     View.Y - 24. * Scale - CentreY - PanelHeight * .5);
-                CentreY += FMath::Max(0., Lift) * Phone->GetLift();
+                CentreY += FMath::Max(0., Lift) * PhoneLift;
             }
             FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), FMath::Max(1, FMath::RoundToInt(20. * Scale)));
             Font.OutlineSettings.OutlineSize = FMath::Max(1, FMath::RoundToInt(Scale));
             Font.OutlineSettings.OutlineColor = FLinearColor::Black;
             const auto& Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-            const auto Translate = [this](const FString& Key) { const FString* Value = Translations.Find(Key); return Value ? *Value : Key; };
             for (int32 I = 0; I < Lines.Num(); ++I)
             {
                 const FString Text = FrontRoomsCaptions::FQueue::Format(Lines[I], Eye, Rotation.Vector(), Translate);
@@ -169,8 +267,77 @@ namespace
         }
 
     private:
+        int32 WrapHandheldCaptions(TConstArrayView<FrontRoomsCaptions::FLine> Lines, FVector Eye, FVector Facing,
+            TFunctionRef<FString(const FString&)> Translate, const FSlateFontInfo& Font, float Width) const
+        {
+            const bool bNewMetrics = CachedFont != Font || CachedWidth != Width;
+            if (bNewMetrics)
+            {
+                CachedFont = Font;
+                CachedWidth = Width;
+                WrapLayout->SetDefaultTextStyle(FTextBlockStyle().SetFont(Font));
+                WrapLayout->SetWrappingWidth(Width);
+            }
+
+            Wrapped.SetNum(Lines.Num());
+            int32 Rows = 0;
+            for (int32 Index = 0; Index < Lines.Num(); ++Index)
+            {
+                auto& Caption = Wrapped[Index];
+                FString Text = FrontRoomsCaptions::FQueue::Format(Lines[Index], Eye, Facing, Translate);
+                if (bNewMetrics || Text != Caption.Text)
+                {
+                    Caption.Text = MoveTemp(Text);
+                    Caption.Rows.Reset();
+                    WrapLayout->ClearLines();
+                    WrapMarshaller->SetText(Caption.Text, *WrapLayout);
+                    WrapLayout->UpdateIfNeeded();
+                    const auto& Models = WrapLayout->GetLineModels();
+                    for (const auto& Row : WrapLayout->GetLineViews())
+                        Caption.Rows.Add(Models[Row.ModelIndex].Text->Mid(Row.Range.BeginIndex, Row.Range.Len()));
+                }
+                Rows += Caption.Rows.Num();
+            }
+            return Rows;
+        }
+
+        void PaintHandheldCaptions(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer,
+            TConstArrayView<FrontRoomsCaptions::FLine> Lines, const FrontRoomsCaptions::FHandheldLayout& Layout,
+            FVector2D SlateScale, FSlateFontInfo Font, double Lift) const
+        {
+            const auto& Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+            const FSlateFontInfo Unoutlined = Font;
+            Font.OutlineSettings.OutlineSize = FMath::Max(1, FMath::RoundToInt(SlateScale.Y));
+            Font.OutlineSettings.OutlineColor = FLinearColor(FColor(20, 20, 20));
+            Font.OutlineSettings.OutlineColor.A = .95f;
+            int32 RowIndex = 0;
+            for (int32 Index = 0; Index < Lines.Num(); ++Index)
+            {
+                FLinearColor Color(FColor(244, 241, 232));
+                Color.A = FMath::Clamp(Lines[Index].Remaining / .3f, 0.f, 1.f);
+                for (const FString& Text : Wrapped[Index].Rows)
+                {
+                    const FVector2D Size = Measure->Measure(Text, Unoutlined);
+                    const FVector2D Centre(Layout.TopCentre.X * SlateScale.X, (Layout.RowCentreY(RowIndex++) - Lift) * SlateScale.Y);
+                    FSlateDrawElement::MakeText(Elements, Layer,
+                        Geometry.ToPaintGeometry(FVector2f(Size), FSlateLayoutTransform(FVector2f(Centre - Size * .5))),
+                        Text, Font, ESlateDrawEffect::None, Color);
+                }
+            }
+        }
+
+        struct FWrappedCaption
+        {
+            FString Text;
+            TArray<FString, TInlineAllocator<2>> Rows;
+        };
+
         TWeakObjectPtr<AFrontRoomsCampaignMode> Campaign;
-        TMap<FString, FString> Translations;
+        TSharedPtr<FSlateTextLayout> WrapLayout;
+        TSharedPtr<FPlainTextLayoutMarshaller> WrapMarshaller;
+        mutable TArray<FWrappedCaption, TInlineAllocator<3>> Wrapped;
+        mutable FSlateFontInfo CachedFont;
+        mutable float CachedWidth = 0.f;
     };
 }
 

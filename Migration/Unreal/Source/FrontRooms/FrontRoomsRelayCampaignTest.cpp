@@ -75,6 +75,11 @@ bool FFrontRoomsRelayCampaignTest::RunTest(const FString& Parameters)
     const FVector Plan = Station->PlacardTarget->Bounds.Origin;
     const FVector PlanNormal = Station->PlacardPose.GetRotation().GetForwardVector();
     if (!Use(Plan + PlanNormal * 140, Plan)) return false;
+    const auto BeforeReading = Map->GetCaughtRunStats();
+    for (int32 Frame = 0; Frame < 8; ++Frame) Map->TickRelay(*Player, .1f);
+    TestTrue(TEXT("The real placard close-up holds both the run clock and the zone tally"),
+        Gate->IsCloseUpOpen() && Map->GetCaughtRunStats().Seconds == BeforeReading.Seconds &&
+        Map->GetCaughtRunStats().ZonesVisited == BeforeReading.ZonesVisited);
     Gate->TickPlayer(nullptr, Plan + PlanNormal * 140, -PlanNormal, Aim, 0.f, 5.f);
     if (!Use(Plan + PlanNormal * 140, Plan)) return false;
     const FVector Key = Station->KeyTarget->Bounds.Origin;
@@ -131,6 +136,34 @@ bool FFrontRoomsRelayCampaignTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The released rig searches or walks towards the estimate"),
         Rig->RigFrame().State == EFrontRoomsRelayRigState::Hunt || Rig->RigFrame().State == EFrontRoomsRelayRigState::Search);
 
+    // Enter the normal break state using a real streamed leaf. Path/license
+    // selection is outside this fixture; every blow and the commit use map ticks.
+    AFrontRoomsStreamedDoor* BreakDoor = nullptr;
+    double NearestDistance = TNumericLimits<double>::Max();
+    for (const auto& Loaded : Map->LoadedDoors)
+    {
+        auto* Candidate = Loaded.Value.Get();
+        if (!IsValid(Candidate) || !Candidate->RelayMayBreak() || Candidate->IsOpeningLocked() ||
+            Candidate->IsPassable() || Candidate->GetDoorMotion() != EFrontRoomsDoorMotion::Rest) continue;
+        const double Distance = FVector::DistSquared2D(Candidate->GetActorLocation(), Rig->GetActorLocation());
+        if (Distance >= NearestDistance) continue;
+        BreakDoor = Candidate;
+        NearestDistance = Distance;
+    }
+    if (!TestNotNull(TEXT("A real ordinary loaded leaf is eligible for Relay breakage"), BreakDoor)) return false;
+    const int32 BeforeBreaks = Map->GetCaughtRunStats().DoorsBroken;
+    Map->BeginRelayDoorBreak(*BreakDoor, BreakDoor->GetActorLocation());
+    for (int32 Frame = 0; Frame < 12; ++Frame) Map->TickRelay(*Player, .05f);
+    TestTrue(TEXT("The Relay has dealt damage without recording a door broken"),
+        !BreakDoor->IsBroken() && BreakDoor->GetKeptRelayBlows() > 0 &&
+        Map->GetCaughtRunStats().DoorsBroken == BeforeBreaks);
+    for (int32 Frame = 0; Frame < 72 && !BreakDoor->IsBroken(); ++Frame) Map->TickRelay(*Player, .05f);
+    if (!TestTrue(TEXT("The actual leaf breaks and the run adds one committed break"),
+        BreakDoor->IsBroken() && Map->GetCaughtRunStats().DoorsBroken == BeforeBreaks + 1)) return false;
+    for (int32 Frame = 0; Frame < 7; ++Frame) Map->TickRelay(*Player, .05f);
+    TestEqual(TEXT("The remaining fall frames cannot count the same broken door again"),
+        Map->GetCaughtRunStats().DoorsBroken, BeforeBreaks + 1);
+
     // In the same built cell, contact can acquire with no prior warning or sight.
     const FVector Feet = Rig->GetActorLocation();
     const float HalfHeight = Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
@@ -143,6 +176,14 @@ bool FFrontRoomsRelayCampaignTest::RunTest(const FString& Parameters)
         bLocked |= Runtime->ReadRigFrame().bLockingOn;
     }
     TestTrue(TEXT("Physical contact acquires and catches in the real streamed world"), bLocked && Map->IsRelayCaught());
+    const auto Frozen = Map->GetCaughtRunStats();
+    for (int32 Frame = 0; Frame < 12; ++Frame) Map->TickRelay(*Player, .1f);
+    const auto AfterCaught = Map->GetCaughtRunStats();
+    TestTrue(TEXT("Caught freezes the live clock, zones and both committed action tallies"),
+        Frozen.Floor == 1 && Frozen.Seconds > 0 && Frozen.ZonesVisited > 0 && Frozen.KeysTaken == 1 &&
+        Frozen.DoorsBroken == BeforeBreaks + 1 && AfterCaught.Seconds == Frozen.Seconds &&
+        AfterCaught.ZonesVisited == Frozen.ZonesVisited && AfterCaught.KeysTaken == Frozen.KeysTaken &&
+        AfterCaught.DoorsBroken == Frozen.DoorsBroken);
     Map->ResetRelay(false);
     TestTrue(TEXT("Floor transfer parks the rig and disarms its director"), !IsValid(Rig) && !Runtime->ReadDirector().armed);
     const FVector NewFocus = Map->GetPreviewSpawnWorldLocation() + Map->GetActorRightVector() * 2400.0;
@@ -150,6 +191,11 @@ bool FFrontRoomsRelayCampaignTest::RunTest(const FString& Parameters)
         Map->RefreshStream(NewFocus, 1) && Map->GetLoadedChunkCount() == 21);
     for (int32 Frame = 0; Frame < 4; ++Frame) Map->RefreshStream(NewFocus, 1);
     TestEqual(TEXT("The streamed neighbourhood finishes at 25 chunks"), Map->GetLoadedChunkCount(), 25);
+    Map->ResetRelay(true);
+    const auto NewRun = Map->GetCaughtRunStats();
+    TestTrue(TEXT("The new-run reset clears all four values and starts at floor one"),
+        NewRun.Floor == 1 && NewRun.Seconds == 0 && NewRun.ZonesVisited == 0 &&
+        NewRun.KeysTaken == 0 && NewRun.DoorsBroken == 0);
     return !HasAnyErrors();
 }
 #endif

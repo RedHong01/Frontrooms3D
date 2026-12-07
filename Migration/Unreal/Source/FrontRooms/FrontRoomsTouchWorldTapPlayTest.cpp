@@ -1,8 +1,13 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "FrontRoomsCampaign.h"
+#include "FrontRoomsTouchDisplay.h"
+#include "FrontRoomsViewportAudit.h"
 #include "FrontRoomsPlayerPhone.h"
 #include "FrontRoomsReception.h"
+#include "FrontRoomsPhoneText.h"
+#include "FrontRoomsStationPlanArt.h"
+#include "Engine/Texture2D.h"
 #include "FrontRoomsStationEnvironment.h"
 #include "FrontRoomsStreamedDoor.h"
 
@@ -13,6 +18,8 @@
 #include "GenericPlatform/GenericApplicationMessageHandler.h"
 #include "InputKeyEventArgs.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 namespace
 {
@@ -107,6 +114,16 @@ namespace
             case 3:
             {
                 if (!Gate->HasRead()) return false;
+                if (FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsTestLocalizedStation")))
+                {
+                    const FString Language = FrontRoomsPhoneText::Language();
+                    const auto Expected = FrontRoomsStationPlanArt::LocalizedPath(Language, Gate->IsLockedSheet(),
+                        FrontRoomsStationPlanArt::ELayer::Albedo);
+                    const auto* Texture = Gate->GetCloseUpPlanTexture();
+                    if (!Test.TestTrue(TEXT("Live reception close-up selected the localized plan package"),
+                        Texture && !Expected.IsNull() && Texture->GetPathName() == Expected.ToString())) return Finish();
+                    if (!Audit.Ready(Test, *Viewport, TEXT("station-plan-localized"), Runtime->Seed)) return false;
+                }
                 if (!Test.TestTrue(TEXT("The real reception read completes before its key can be taken"), Gate->HandleEscape()))
                     return Finish();
                 const FVector Key = Station->KeyTarget->Bounds.Origin;
@@ -120,14 +137,31 @@ namespace
                 if (!Test.TestTrue(TEXT("The real key projects into the right-hand world view"),
                     Project(*Player, Station->KeyTarget->Bounds.Origin, KeyPixel) &&
                     Hits(*Player, *Station->KeyTarget.Get(), KeyPixel))) return Finish();
-                const TArray<FVector2D> Offsets = {{0.,-22.},{0.,22.},{-22.,0.},{22.,0.}};
-                const auto* Offset = Offsets.FindByPredicate([&](FVector2D Candidate)
+                if (!Audit.Ready(Test, *Viewport, TEXT("campaign-reception-key"), Runtime->Seed)) return false;
+                const FVector2D Size = Middle(*Player) * 2.;
+                const double RingPixels = 22. * FrontRoomsTouchDisplay::Query(Size).PixelsPerPoint;
+                auto& KeyTarget = *Station->KeyTarget.Get();
+                TOptional<FVector2D> CandidateTap;
+                // The projected key is larger at higher pixel resolutions. Keep the 22-point
+                // test ring fixed and find a tap just beyond the live key collision silhouette.
+                for (const FVector2D Direction : {FVector2D(0.,-1.), FVector2D(0.,1.), FVector2D(-1.,0.), FVector2D(1.,0.)})
                 {
-                    return !Hits(*Player, *Station->KeyTarget.Get(), KeyPixel + Candidate);
-                });
-                if (!Test.TestNotNull(TEXT("An original 22-point ring ray reaches a key outside the centre tap"), Offset))
+                    for (double Distance = RingPixels; Distance <= RingPixels * 8.; Distance += RingPixels * .5)
+                    {
+                        const FVector2D Point = KeyPixel + Distance * Direction;
+                        if (Point.X <= 0. || Point.Y <= 0. || Point.X >= Size.X || Point.Y >= Size.Y) break;
+                        if (!Hits(*Player, KeyTarget, Point) &&
+                            Hits(*Player, KeyTarget, Point - RingPixels * Direction))
+                        {
+                            CandidateTap = Point;
+                            break;
+                        }
+                    }
+                    if (CandidateTap.IsSet()) break;
+                }
+                if (!Test.TestTrue(TEXT("An original 22-point ring ray reaches a key outside the centre tap"), CandidateTap.IsSet()))
                     return Finish();
-                TapPixel = KeyPixel + *Offset;
+                TapPixel = CandidateTap.GetValue();
 
                 auto* Blocker = World->SpawnActor<AActor>();
                 if (!Test.TestNotNull(TEXT("A solid test occluder can be placed between the camera and the authored key"), Blocker))
@@ -204,6 +238,7 @@ namespace
         FVector2D TapPixel = FVector2D::ZeroVector;
         TWeakObjectPtr<AActor> Occluder;
         int32 Step = 0, HandoffFrames = 0;
+        FrontRoomsViewportAudit::FFrame Audit;
         bool bReleaseTitle = false;
     };
 }

@@ -9,6 +9,7 @@
 
 #if WITH_EDITOR
 #include "FrontRoomsPoolAmbientRipples.h"
+#include "FrontRoomsPoolPlanarMaterialFrame.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Materials/Material.h"
@@ -39,6 +40,9 @@ namespace FrontRoomsPoolRouteWater
         constexpr TCHAR Folder[] = TEXT("/Game/FrontRooms/PoolRoute/Materials/");
         const TCHAR* SurfaceNames[] = {
             TEXT("M_RouteWaterLevel"), TEXT("M_RouteWaterClub"), TEXT("M_RouteWaterDark")
+        };
+        const TCHAR* PlanarNames[] = {
+            TEXT("M_RouteWaterPlanarLevel"), TEXT("M_RouteWaterPlanarClub"), TEXT("M_RouteWaterPlanarDark")
         };
         const TCHAR* GrayboxNames[] = {
             TEXT("M_RouteWaterGrayboxLevel"), TEXT("M_RouteWaterGrayboxClub"), TEXT("M_RouteWaterGrayboxDark")
@@ -151,6 +155,11 @@ namespace FrontRoomsPoolRouteWater
     UMaterialInterface* LoadSurface(EKind Kind, bool bGraybox)
     {
         return LoadAsset<UMaterialInterface>((bGraybox ? GrayboxNames : SurfaceNames)[ZoneIndex(Kind)]);
+    }
+
+    UMaterialInterface* LoadPlanarSurface(EKind Kind)
+    {
+        return LoadAsset<UMaterialInterface>(PlanarNames[ZoneIndex(Kind)]);
     }
 
     UMaterialInterface* LoadCeilingCaustics(EKind Kind)
@@ -445,7 +454,7 @@ namespace FrontRoomsPoolRouteWater
 
 
         UMaterialExpressionCustom* BuildRing(UMaterial& Material, UMaterialExpression& Position,
-            UMaterialExpression& Frame, UTexture2D& Lut, const FRingDispersion& Dispersion)
+            UMaterialExpression& Frame, UTexture2D& Lut, const FRingDispersion& Dispersion, bool bPlanarCovariance)
         {
             auto* Ring = Shader(Material, TEXT("Scene 4 player ring slopes and covariance"), TEXT(R"FRRING(
 struct PoolRing
@@ -568,6 +577,18 @@ return float4(slope, varianceTrace, height);
             auto& Agitation = Ring->AdditionalOutputs.AddDefaulted_GetRef();
             Agitation.OutputName = TEXT("RingAgitation");
             Agitation.OutputType = CMOT_Float1;
+            if (bPlanarCovariance)
+            {
+                auto& Covariance = Ring->AdditionalOutputs.AddDefaulted_GetRef();
+                Covariance.OutputName = TEXT("RingSlopeCovariance");
+                Covariance.OutputType = CMOT_Float3;
+                if (Ring->Code.ReplaceInline(TEXT("RingAgitation = 0.0;"),
+                    TEXT("RingAgitation = 0.0;\nRingSlopeCovariance = 0.0;")) != 1 ||
+                    Ring->Code.ReplaceInline(TEXT("varianceTrace += vr * dot(dir, dir);"), TEXT(R"FR(
+    varianceTrace += vr * dot(dir, dir);
+    RingSlopeCovariance += vr * float3(dir.x * dir.x, dir.y * dir.y, dir.x * dir.y);
+)FR")) != 1) return nullptr;
+            }
             Ring->RebuildOutputs();
             const auto Supply = [&](const TCHAR* Name, FLinearColor Color)
             {
@@ -584,7 +605,7 @@ return float4(slope, varianceTrace, height);
         }
 
         bool Surface(UMaterial& Material, float AbsorptionScale, UTexture2D& BlankFrame, UTexture2D& Lut,
-            const FRingDispersion& Dispersion)
+            const FRingDispersion& Dispersion, bool bPlanar = false)
         {
             Material.BlendMode = BLEND_Opaque;
             Material.bTangentSpaceNormal = false;
@@ -604,8 +625,9 @@ return (state.w > 0.5 ? state.z : Time) * Motion;
             Input(*Clock, TEXT("RingFrame"), Frame);
             Input(*Clock, TEXT("Time"), Node<UMaterialExpressionTime>(Material));
             Input(*Clock, TEXT("Motion"), Motion(Material, RippleMotionParameter));
-            auto* Ring = BuildRing(Material, *Position, *Frame, Lut, Dispersion);
-            auto* Ambient = FrontRoomsPoolAmbientRipples::Build(Material, *Position, *Clock, *Ring);
+            auto* Ring = BuildRing(Material, *Position, *Frame, Lut, Dispersion, bPlanar);
+            if (!Ring) return false;
+            auto* Ambient = FrontRoomsPoolAmbientRipples::Build(Material, *Position, *Clock, Ring, bPlanar);
             if (!Ambient) return false;
 
             auto& Graph = *Material.GetEditorOnlyData();
@@ -621,6 +643,7 @@ return (state.w > 0.5 ? state.z : Time) * Motion;
             Optical->ScatteringCoefficients.Connect(0, Constant(Material, FLinearColor::Black));
             Optical->PhaseG.Connect(0, Constant(Material, 0.f));
             Optical->ColorScaleBehindWater.Connect(0, Constant(Material, FLinearColor::White));
+            if (bPlanar) FrontRoomsPoolPlanarMaterial::AddWaterGraph(Material, *Position, *Ambient, BlankFrame);
             return true;
         }
 
@@ -632,7 +655,13 @@ return (state.w > 0.5 ? state.z : Time) * Motion;
             Material.bTangentSpaceNormal = true;
             Material.SetShadingModel(MSM_DefaultLit);
             auto* Normal = Shader(Material, TEXT("Structures 2 m graybox ripple"), TEXT(R"FR(
-float2 slope = (Ripple.Sample(RippleSampler, MetresUV * 0.5).rg * 2.0 - 1.0) * Bump;
+float2 uv = MetresUV * 0.5;
+#if RAYHITGROUPSHADER
+float2 ripples = Texture2DSampleLevel(Ripple, RippleSampler, uv, 0.0).rg;
+#else
+float2 ripples = Texture2DSample(Ripple, RippleSampler, uv).rg;
+#endif
+float2 slope = (ripples * 2.0 - 1.0) * Bump;
 return normalize(float3(slope, sqrt(1.0 - saturate(dot(slope, slope)))));
 )FR"));
             Input(*Normal, TEXT("Ripple"), TextureNode(Material, Ripples));
@@ -653,7 +682,11 @@ return normalize(float3(slope, sqrt(1.0 - saturate(dot(slope, slope)))));
             Material.SetShadingModel(MSM_Unlit);
             auto* Web = Shader(Material, TEXT("Structures graybox ceiling caustic net"), TEXT(R"FR(
 float2 uv = MetresUV / 2.4 + Drift.xy * (Clock * Motion);
-return Network.Sample(NetworkSampler, uv).r * Tint;
+#if RAYHITGROUPSHADER
+return Texture2DSampleLevel(Network, NetworkSampler, uv, 0.0).r * Tint;
+#else
+return Texture2DSample(Network, NetworkSampler, uv).r * Tint;
+#endif
 )FR"));
             Input(*Web, TEXT("Network"), TextureNode(Material, Network));
             Input(*Web, TEXT("MetresUV"), Node<UMaterialExpressionTextureCoordinate>(Material));
@@ -704,6 +737,57 @@ return Network.Sample(NetworkSampler, uv).r * Tint;
             UE_LOG(LogTemp, Display, TEXT("Pool water material %s: %s"), AssetName, bSaved ? TEXT("saved") : TEXT("failed"));
             return bSaved;
         }
+
+        bool BakeAuxiliaryMaterials(UTexture2D& GrayboxRipples, UTexture2D& CausticNet)
+        {
+            bool bOK = true;
+            for (uint8 Index = 0; Index < UE_ARRAY_COUNT(ZoneLooks); ++Index)
+            {
+                bOK &= GenerateMaterial(GrayboxNames[Index], [&](UMaterial& Water)
+                {
+                    GrayboxSurface(Water, ZoneLooks[Index], GrayboxRipples);
+                    return true;
+                });
+            }
+            bOK &= GenerateMaterial(CommonCausticName, [&](UMaterial& Caustic)
+            {
+                CeilingCaustics(Caustic, false, CausticNet);
+                return true;
+            });
+            bOK &= GenerateMaterial(DarkCausticName, [&](UMaterial& Caustic)
+            {
+                CeilingCaustics(Caustic, true, CausticNet);
+                return true;
+            });
+            return bOK;
+        }
+    }
+
+    bool GenerateAuxiliaryMaterials()
+    {
+        auto* GrayboxRipples = LoadAsset<UTexture2D>(TEXT("T_RouteWaterGrayboxNormal"));
+        auto* CausticNet = LoadAsset<UTexture2D>(TEXT("T_RouteWaterCausticNet"));
+        if (!GrayboxRipples || !CausticNet)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Bake the pool water source textures before generating the auxiliary materials."));
+            return false;
+        }
+        return BakeAuxiliaryMaterials(*GrayboxRipples, *CausticNet);
+    }
+
+    bool GeneratePlanar()
+    {
+        auto* Blank = LoadAsset<UTexture2D>(TEXT("T_RouteWaterRingFrame"));
+        auto* Lut = LoadAsset<UTexture2D>(TEXT("T_RouteWaterRingLut"));
+        if (!Blank || !Lut || !FrontRoomsPoolAmbientRipples::Prepare()) return false;
+        const FRingDispersion Dispersion;
+        bool bSuccess = true;
+        for (const TCHAR* AssetName : PlanarNames)
+            bSuccess &= GenerateMaterial(AssetName, [&](UMaterial& Water)
+            {
+                return Surface(Water, Scene4TurquoiseAbsorptionScale, *Blank, *Lut, Dispersion, true);
+            });
+        return bSuccess;
     }
 
     bool Generate()
@@ -730,22 +814,8 @@ return Network.Sample(NetworkSampler, uv).r * Tint;
             {
                 return Surface(Water, Scene4TurquoiseAbsorptionScale, *BlankFrame, *Lut, Dispersion);
             });
-            bOK &= GenerateMaterial(GrayboxNames[Index], [&](UMaterial& Water)
-            {
-                GrayboxSurface(Water, ZoneLooks[Index], *GrayboxRipples);
-                return true;
-            });
         }
-        bOK &= GenerateMaterial(CommonCausticName, [&](UMaterial& Caustic)
-        {
-            CeilingCaustics(Caustic, false, *CausticNet);
-            return true;
-        });
-        bOK &= GenerateMaterial(DarkCausticName, [&](UMaterial& Caustic)
-        {
-            CeilingCaustics(Caustic, true, *CausticNet);
-            return true;
-        });
+        bOK &= BakeAuxiliaryMaterials(*GrayboxRipples, *CausticNet);
         bOK &= GenerateMaterial(GutterName, [](UMaterial& Material) { Gutter(Material); return true; });
         return bOK;
     }

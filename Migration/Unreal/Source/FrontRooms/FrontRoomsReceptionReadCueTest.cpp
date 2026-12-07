@@ -3,6 +3,8 @@
 #include "FrontRoomsPlayerPhone.h"
 #include "FrontRoomsProceduralWorld.h"
 #include "FrontRoomsReception.h"
+#include "FrontRoomsPhonePlanText.h"
+#include "FrontRoomsStationPlanArt.h"
 #include "FrontRoomsStationEnvironment.h"
 #include "FrontRoomsSurfaceReadbackTest.h"
 
@@ -19,6 +21,8 @@
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Misc/ScopeExit.h"
 #include "UDynamicMesh.h"
 
@@ -194,6 +198,17 @@ bool FFrontRoomsReceptionReadCueTest::RunTest(const FString&)
     if (!TestTrue(TEXT("E opens the first close-up of the actual station plan"), UsePlan() && Gate->IsCloseUpOpen())) return false;
     if (!TestTrue(TEXT("Campaign's locked EXIT selects its actual locked station paper"), Gate->IsLockedSheet() &&
         Gate->GetPlanTexture()->GetFName() == TEXT("Prop_EvacPlan_A_Room"))) return false;
+    const FString Language = FrontRoomsPhoneText::Language();
+    const bool bCheckLocalizedStation = FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsTestLocalizedStation"));
+    const auto CheckLocalizedPaper = [&](bool bLocked)
+    {
+        const auto Expected = FrontRoomsStationPlanArt::LocalizedPath(Language, bLocked,
+            FrontRoomsStationPlanArt::ELayer::Albedo);
+        const auto* Texture = Gate->GetCloseUpPlanTexture();
+        return TestTrue(TEXT("The station chooses the requested locale and the correct locked/unlocked art"),
+            Texture && !Expected.IsNull() && Texture->GetPathName() == Expected.ToString());
+    };
+    if (bCheckLocalizedStation && !CheckLocalizedPaper(true)) return false;
     Step(0.f, .9f, Aim);
     Gate->HandleEscape();
     TestFalse(TEXT("A visit below one second files no document"), Document() != nullptr);
@@ -285,12 +300,13 @@ bool FFrontRoomsReceptionReadCueTest::RunTest(const FString&)
     if (!TestTrue(TEXT("Close-up selects the actual Phase0 sheet"), UsePlan() &&
         Gate->GetPlanTexture() && Gate->GetPlanTexture()->GetFName() == TEXT("Prop_EvacPlan_A_RoomPhase0"))) return false;
     Step(0.f, 5.f, Aim);
+    if (bCheckLocalizedStation && !CheckLocalizedPaper(false)) return false;
     TestEqual(TEXT("Reducing motion shows the full Phase0 rule the instant the read completes"), Gate->GetReadCueDrawn(), 1.f);
     CheckRule(TEXT("Instant Phase0 physical rule"), 6.676, .5325);
     Gate->HandleEscape();
     TestTrue(TEXT("Phase0 filing carries the printed unlocked EXIT instruction and its stairdoor note condition"),
         Document() && Document()->NoteUse == FFrontRoomsPhoneRecords::StairDoorCondition(1) &&
-        Document()->Note.Contains(TEXT("ONE FLOOR DOWN")));
+        Document()->Note == FrontRoomsPhonePlanText::NoteFor(TEXT("LEVEL 0"), false, Language));
 
     return !HasAnyErrors();
 }

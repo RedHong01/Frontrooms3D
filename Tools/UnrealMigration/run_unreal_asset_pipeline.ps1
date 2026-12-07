@@ -4,7 +4,9 @@ param(
     [string]$UnrealEditorCmd,
     [switch]$PlanOnly,
     [switch]$ImportOnly,
-    [string]$FinalizeFrom
+    [string]$FinalizeFrom,
+    [string]$UnitySource,
+    [string]$WindowFoilCapture
 )
 
 $ErrorActionPreference = "Stop"
@@ -90,10 +92,42 @@ function Invoke-BatchStage {
 
 $lock = $null
 try {
-    $report.sourceCommit = (git -C $Root rev-parse --verify HEAD)
-    if ($LASTEXITCODE -ne 0) { throw "Could not read the Unity source revision." }
-    git -C $Root diff --quiet HEAD -- Assets AudioSource
-    if ($LASTEXITCODE -ne 0) { throw "The Unity assets differ from HEAD, or Git could not verify them." }
+    $sourceReceipt = Join-Path $projectRoot 'Saved/RuntimeParity/current-unity-source.json'
+    if (!$UnitySource -and (Test-Path -LiteralPath $sourceReceipt -PathType Leaf) -and
+        (git -C $Root branch --show-current) -eq 'unreal-mapping') {
+        $UnitySource = (Get-Content -LiteralPath $sourceReceipt -Raw -Encoding UTF8 | ConvertFrom-Json).unitySource
+        if (!$UnitySource) { throw "The Windows Unity source receipt has no revision." }
+    }
+    if ($UnitySource) {
+        $report.sourceCommit = git -C $Root rev-parse --verify --end-of-options ($UnitySource + '^{commit}')
+        if ($LASTEXITCODE -ne 0) { throw "Could not resolve the integrated Unity source revision." }
+
+        # The material exporter also looks up .meta GUIDs outside Resources.
+        # Verify actual files against the source while keeping the mapping-only
+        # Unity editor tools and their assembly bridge in the worktree.
+        $changed = @(git -C $Root -c core.quotePath=false diff --no-renames --name-only $report.sourceCommit -- Assets AudioSource)
+        if ($LASTEXITCODE -ne 0) { throw "Could not list the Unity source differences." }
+        $untracked = @(git -C $Root -c core.quotePath=false ls-files --others --exclude-standard -- Assets AudioSource)
+        if ($LASTEXITCODE -ne 0) { throw "Could not list the Unity source files outside the index." }
+        foreach ($relative in ($changed + $untracked | Sort-Object -Unique)) {
+            if ($relative -match '^Assets/Editor/UnrealMigration(?:/|\.meta$)' -or
+                $relative -match '^Assets/Scripts/FrontRoomsEditorAssemblyAccess\.cs(?:\.meta)?$') { continue }
+            $expected = git -C $Root rev-parse --verify --quiet ($report.sourceCommit + ':' + $relative)
+            if ($LASTEXITCODE -ne 0) { $expected = $null }
+            $path = Join-Path $Root $relative
+            $actual = $null
+            if (Test-Path -LiteralPath $path -PathType Leaf) {
+                $actual = git -C $Root hash-object ('--path=' + $relative) -- $path
+                if ($LASTEXITCODE -ne 0) { throw "Could not read the Unity source file: $relative" }
+            }
+            if ($actual -ne $expected) { throw "The Unity asset input differs from the pinned revision: $relative" }
+        }
+    } else {
+        $report.sourceCommit = git -C $Root rev-parse --verify HEAD
+        if ($LASTEXITCODE -ne 0) { throw "Could not read the Unity source revision." }
+        git -C $Root diff --quiet HEAD -- Assets AudioSource
+        if ($LASTEXITCODE -ne 0) { throw "The Unity assets differ from HEAD, or Git could not verify them." }
+    }
 
     $exporters = [ordered]@{
         inventory = "export_asset_bridge.mjs"
@@ -134,6 +168,8 @@ try {
     }
 
     $lock = [IO.File]::Open((Join-Path $savedRoot "import.lock"), [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+    Invoke-BatchStage "stair-exit-content" $node @((Join-Path $PSScriptRoot "stage_unreal_stair_exit_content.mjs"), $Root, $projectRoot, $report.sourceCommit)
+    Invoke-BatchStage "landing-placards" $node @((Join-Path $PSScriptRoot "stage_unreal_landing_placards.mjs"), $Root, $projectRoot, $report.sourceCommit)
     $engine = & (Join-Path $PSScriptRoot "resolve_unreal_engine.ps1") -Root $Root -UnrealEditorCmd $UnrealEditorCmd
     $report.engineVersion = $engine.Version
     $common = @($project, "-unattended", "-nop4", "-nosourcecontrol", "-nosplash", "-nullrhi", "-NoZenStore", "-stdout", "-UTF8Output")
@@ -186,6 +222,7 @@ try {
         return
     }
 
+
     $sidecarDirectory = Join-Path $runDirectory "sidecars"
     $sidecarReport = Join-Path $runDirectory "sidecar-report.json"
     Invoke-BatchStage "sidecars" $engine.EditorCmd ($common + @(
@@ -208,6 +245,24 @@ try {
     $report.counts["materialsGenerated"] = [int]$materialOutput.surfaceBinding.passedMaterials
     $report.counts["meshSlotsBound"] = [int]$materialOutput.surfaceBinding.boundSlots
     $report.counts["meshSlotsDeferred"] = [int]$materialOutput.surfaceBinding.unmappedSlotCount
+
+    Invoke-BatchStage "sp2-f3-original-floor" $engine.EditorCmd ($common + @(
+        "-run=FrontRoomsMaterialFactory", "-SP2F3LegacyOnly"
+    ))
+
+    $defaultCapture = Join-Path $projectRoot "Saved/UnityFoilExport/window-foil-meshes.json"
+    $foilCapture = if ($WindowFoilCapture) { (Resolve-Path -LiteralPath $WindowFoilCapture).Path } else { $defaultCapture }
+    if (Test-Path -LiteralPath $foilCapture -PathType Leaf) {
+        $foil = Get-Content -LiteralPath $foilCapture -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($foil.schema -ne "frontrooms.unity.window-foil-meshes" -or $foil.sourceCommit -ne $report.sourceCommit) {
+            throw "Window foil mesh capture must come from the verified Unity source commit."
+        }
+        Invoke-BatchStage "window-foil-meshes" $engine.EditorCmd ($common + @(
+            "-run=FrontRoomsWindowFoilMesh", "-Capture=$foilCapture"
+        ))
+    }
+
+    Invoke-BatchStage "door-debris" $node @((Join-Path $PSScriptRoot "stage_unreal_door_debris.mjs"), $Root, $projectRoot)
     $hasDeferred = $report.deferred.Count -gt 0 -or $report.counts.sidecarsDeferred -gt 0 -or $report.counts.meshSlotsDeferred -gt 0
     $report.status = if ($hasDeferred) { "completed-with-deferred" } else { "passed" }
 } catch {

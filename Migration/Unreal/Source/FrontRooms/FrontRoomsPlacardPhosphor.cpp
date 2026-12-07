@@ -25,10 +25,15 @@ namespace FrontRoomsPlacardPhosphor
         }
         if (!Instance) return false;
 
-        *this = FState{};
-        Material = Instance;
-        Cell = InCell;
+        BindMaterial(*Instance, InCell);
         return true;
+    }
+
+    void FState::BindMaterial(UMaterialInstanceDynamic& Instance, FIntPoint InCell)
+    {
+        *this = FState{};
+        Material = &Instance;
+        Cell = InCell;
     }
 
     void FState::SelectStationSheet(bool bExitLocked)

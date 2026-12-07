@@ -1,0 +1,202 @@
+#include "FrontRoomsControlsBoard.hpp"
+
+namespace frontrooms::migration::controls_board
+{
+    namespace
+    {
+        constexpr Part Key(Text label, Text path, float x, float w, std::size_t row)
+        {
+            return {Shape::Keycap, {KeyX + x * KeyPitch, KeyY[row], w * KeyPitch - (KeyPitch - KeySize), KeySize},
+                path, {}, label};
+        }
+
+        const Part KeyboardParts[] = {
+            Key("ESC", "<Keyboard>/escape", 0.f, 1.f, 0),
+            Key("F1", "<Keyboard>/f1", 2.f, 1.f, 0),
+            Key("F2", "<Keyboard>/f2", 3.f, 1.f, 0),
+            Key("F3", "<Keyboard>/f3", 4.f, 1.f, 0),
+            Key("F4", "<Keyboard>/f4", 5.f, 1.f, 0),
+            Key("F5", "<Keyboard>/f5", 6.5f, 1.f, 0),
+            Key("F6", "<Keyboard>/f6", 7.5f, 1.f, 0),
+            Key("F7", "<Keyboard>/f7", 8.5f, 1.f, 0),
+            Key("F8", "<Keyboard>/f8", 9.5f, 1.f, 0),
+            Key("F9", "<Keyboard>/f9", 11.f, 1.f, 0),
+            Key("F10", "<Keyboard>/f10", 12.f, 1.f, 0),
+            Key("F11", "<Keyboard>/f11", 13.f, 1.f, 0),
+            Key("F12", "<Keyboard>/f12", 14.f, 1.f, 0),
+            Key("`", "<Keyboard>/backquote", 0.f, 1.f, 1),
+            Key("1", "<Keyboard>/1", 1.f, 1.f, 1),
+            Key("2", "<Keyboard>/2", 2.f, 1.f, 1),
+            Key("3", "<Keyboard>/3", 3.f, 1.f, 1),
+            Key("4", "<Keyboard>/4", 4.f, 1.f, 1),
+            Key("5", "<Keyboard>/5", 5.f, 1.f, 1),
+            Key("6", "<Keyboard>/6", 6.f, 1.f, 1),
+            Key("7", "<Keyboard>/7", 7.f, 1.f, 1),
+            Key("8", "<Keyboard>/8", 8.f, 1.f, 1),
+            Key("9", "<Keyboard>/9", 9.f, 1.f, 1),
+            Key("0", "<Keyboard>/0", 10.f, 1.f, 1),
+            Key("-", "<Keyboard>/minus", 11.f, 1.f, 1),
+            Key("=", "<Keyboard>/equals", 12.f, 1.f, 1),
+            Key("BACKSPACE", "<Keyboard>/backspace", 13.f, 2.f, 1),
+            Key("TAB", "<Keyboard>/tab", 0.f, 1.5f, 2),
+            Key("Q", "<Keyboard>/q", 1.5f, 1.f, 2),
+            Key("W", "<Keyboard>/w", 2.5f, 1.f, 2),
+            Key("E", "<Keyboard>/e", 3.5f, 1.f, 2),
+            Key("R", "<Keyboard>/r", 4.5f, 1.f, 2),
+            Key("T", "<Keyboard>/t", 5.5f, 1.f, 2),
+            Key("Y", "<Keyboard>/y", 6.5f, 1.f, 2),
+            Key("U", "<Keyboard>/u", 7.5f, 1.f, 2),
+            Key("I", "<Keyboard>/i", 8.5f, 1.f, 2),
+            Key("O", "<Keyboard>/o", 9.5f, 1.f, 2),
+            Key("P", "<Keyboard>/p", 10.5f, 1.f, 2),
+            Key("[", "<Keyboard>/leftBracket", 11.5f, 1.f, 2),
+            Key("]", "<Keyboard>/rightBracket", 12.5f, 1.f, 2),
+            Key("\\", "<Keyboard>/backslash", 13.5f, 1.5f, 2),
+            Key("CAPS", "<Keyboard>/capsLock", 0.f, 1.75f, 3),
+            Key("A", "<Keyboard>/a", 1.75f, 1.f, 3),
+            Key("S", "<Keyboard>/s", 2.75f, 1.f, 3),
+            Key("D", "<Keyboard>/d", 3.75f, 1.f, 3),
+            Key("F", "<Keyboard>/f", 4.75f, 1.f, 3),
+            Key("G", "<Keyboard>/g", 5.75f, 1.f, 3),
+            Key("H", "<Keyboard>/h", 6.75f, 1.f, 3),
+            Key("J", "<Keyboard>/j", 7.75f, 1.f, 3),
+            Key("K", "<Keyboard>/k", 8.75f, 1.f, 3),
+            Key("L", "<Keyboard>/l", 9.75f, 1.f, 3),
+            Key(";", "<Keyboard>/semicolon", 10.75f, 1.f, 3),
+            Key("'", "<Keyboard>/quote", 11.75f, 1.f, 3),
+            Key("ENTER", "<Keyboard>/enter", 12.75f, 2.25f, 3),
+            Key("SHIFT", "<Keyboard>/leftShift", 0.f, 2.25f, 4),
+            Key("Z", "<Keyboard>/z", 2.25f, 1.f, 4),
+            Key("X", "<Keyboard>/x", 3.25f, 1.f, 4),
+            Key("C", "<Keyboard>/c", 4.25f, 1.f, 4),
+            Key("V", "<Keyboard>/v", 5.25f, 1.f, 4),
+            Key("B", "<Keyboard>/b", 6.25f, 1.f, 4),
+            Key("N", "<Keyboard>/n", 7.25f, 1.f, 4),
+            Key("M", "<Keyboard>/m", 8.25f, 1.f, 4),
+            Key(",", "<Keyboard>/comma", 9.25f, 1.f, 4),
+            Key(".", "<Keyboard>/period", 10.25f, 1.f, 4),
+            Key("/", "<Keyboard>/slash", 11.25f, 1.f, 4),
+            Key("SHIFT", "<Keyboard>/rightShift", 12.25f, 2.75f, 4),
+            Key("CTRL", "<Keyboard>/leftCtrl", 0.f, 1.25f, 5),
+            Key("ALT", "<Keyboard>/leftAlt", 1.25f, 1.25f, 5),
+            Key("", "<Keyboard>/leftMeta", 2.5f, 1.25f, 5),
+            Key("SPACE", "<Keyboard>/space", 3.75f, 6.25f, 5),
+            Key("", "<Keyboard>/rightMeta", 10.f, 1.25f, 5),
+            Key("ALT", "<Keyboard>/rightAlt", 11.25f, 1.25f, 5),
+            Key("", "<Keyboard>/contextMenu", 12.5f, 1.25f, 5),
+            Key("CTRL", "<Keyboard>/rightCtrl", 13.75f, 1.25f, 5),
+            Key("↑", "<Keyboard>/upArrow", 16.5f, 1.f, 4),
+            Key("←", "<Keyboard>/leftArrow", 15.5f, 1.f, 5),
+            Key("↓", "<Keyboard>/downArrow", 16.5f, 1.f, 5),
+            Key("→", "<Keyboard>/rightArrow", 17.5f, 1.f, 5),
+            {Shape::Rounded, {1016.f, 192.f, 55.f, 72.f}, "<Mouse>/leftButton", {}, {}, {55.f, 0.f, 0.f, 0.f}},
+            {Shape::Rounded, {1072.f, 192.f, 55.f, 72.f}, "<Mouse>/rightButton", {}, {}, {0.f, 55.f, 0.f, 0.f}},
+            {Shape::Rounded, {1016.f, 265.f, 111.f, 103.f}, "<Mouse>/delta", {}, {}, {0.f, 0.f, 55.5f, 55.5f}, PadFace::None, true},
+            {Shape::Rounded, {1063.f, 206.f, 17.f, 34.f}, {}, {}, {}, {8.5f, 8.5f, 8.5f, 8.5f}, PadFace::None, false, Ink::Media},
+            {Shape::Rounded, {1065.f, 208.f, 13.f, 30.f}, "<Mouse>/scroll/y", {}, {}, {6.5f, 6.5f, 6.5f, 6.5f}},
+        };
+
+        constexpr std::array<float, 4> Well{35.5f, 35.5f, 35.5f, 35.5f};
+        constexpr std::array<float, 4> Trigger{16.f, 16.f, 4.f, 4.f};
+        constexpr std::array<float, 4> Shoulder{11.5f, 11.5f, 11.5f, 11.5f};
+        constexpr std::array<float, 4> Small{7.5f, 7.5f, 7.5f, 7.5f};
+        constexpr std::array<float, 4> Stick{27.5f, 27.5f, 27.5f, 27.5f};
+        constexpr std::array<float, 4> Face{17.5f, 17.5f, 17.5f, 17.5f};
+
+        const Part PadParts[] = {
+            {Shape::PadBody, {360.f, 236.f, 456.f, 364.f}, {}, {}, {}, {}, PadFace::None, true},
+            {Shape::Rounded, {438.f, 272.f, 71.f, 71.f}, {}, {}, {}, Well, PadFace::None, true},
+            {Shape::Rounded, {611.f, 384.f, 71.f, 71.f}, {}, {}, {}, Well, PadFace::None, true},
+            {Shape::Rounded, {424.f, 152.f, 71.f, 41.f}, "<Gamepad>/leftTrigger", {}, {}, Trigger, PadFace::LeftTrigger},
+            {Shape::Rounded, {681.f, 152.f, 71.f, 41.f}, "<Gamepad>/rightTrigger", {}, {}, Trigger, PadFace::RightTrigger},
+            {Shape::Rounded, {404.f, 204.f, 111.f, 23.f}, "<Gamepad>/leftShoulder", {}, {}, Shoulder, PadFace::LeftShoulder},
+            {Shape::Rounded, {661.f, 204.f, 111.f, 23.f}, "<Gamepad>/rightShoulder", {}, {}, Shoulder, PadFace::RightShoulder},
+            {Shape::Rounded, {550.f, 262.f, 25.f, 15.f}, "<Gamepad>/select", {}, {}, Small},
+            {Shape::Rounded, {601.f, 262.f, 25.f, 15.f}, "<Gamepad>/start", {}, {}, Small},
+            {Shape::Rounded, {446.f, 280.f, 55.f, 55.f}, "<Gamepad>/leftStick", "<Gamepad>/leftStickPress", {}, Stick},
+            {Shape::Rounded, {685.f, 242.f, 35.f, 35.f}, "<Gamepad>/buttonNorth", {}, {}, Face, PadFace::North},
+            {Shape::Rounded, {637.f, 290.f, 35.f, 35.f}, "<Gamepad>/buttonWest", {}, {}, Face, PadFace::West},
+            {Shape::Rounded, {733.f, 290.f, 35.f, 35.f}, "<Gamepad>/buttonEast", {}, {}, Face, PadFace::East},
+            {Shape::Rounded, {685.f, 338.f, 35.f, 35.f}, "<Gamepad>/buttonSouth", {}, {}, Face, PadFace::South},
+            {Shape::Rounded, {619.f, 392.f, 55.f, 55.f}, "<Gamepad>/rightStick", "<Gamepad>/rightStickPress", {}, Stick},
+            {Shape::Keycap, {517.f, 377.f, 25.f, 25.f}, "<Gamepad>/dpad/up", {}, "↑"},
+            {Shape::Keycap, {517.f, 437.f, 25.f, 25.f}, "<Gamepad>/dpad/down", {}, "↓"},
+            {Shape::Keycap, {487.f, 407.f, 25.f, 25.f}, "<Gamepad>/dpad/left", {}, "←"},
+            {Shape::Keycap, {547.f, 407.f, 25.f, 25.f}, "<Gamepad>/dpad/right", {}, "→"},
+        };
+
+        constexpr Text UseExplain =
+            "Keys, locks and anything you can read. At a window, hold it to break the glass; BREAK GLASS on the CONTROLS page can make that a tap.";
+        constexpr Text SprintExplain = "Hold it to run, forward only. Running is loud: it carries further than a walk.";
+        constexpr Text ZoomExplain = "In a close-up, this fills the screen with what you are looking at, and again goes back.";
+
+        const Callout KeyboardCallouts[] = {
+            {Row::Move, "MOVE", {}, "W walks forward, S back, A and D to the sides. In a close-up the BACK key also steps out of it.", {},
+                {337.f, 104.f}, false, {{345.f, 114.f}, {345.f, 272.f}}, "<Keyboard>/w",
+                {Action::Forward, Action::Left, Action::Back, Action::Right}, 4},
+            {Row::Use, "USE", "HOLD AT GLASS: BREAK IT", UseExplain, {},
+                {377.f, 40.f}, false, {{385.f, 50.f}, {385.f, 272.f}}, "<Keyboard>/e", {Action::Use}, 1},
+            {Row::EndRun, "END RUN", "STRAIGHT TO THE TITLE",
+                "In the pause, ends the run and goes straight back to the title; nothing asks first. Once you are caught, the same key is TRY AGAIN.", {},
+                {433.f, 72.f}, true, {{425.f, 82.f}, {425.f, 272.f}}, "<Keyboard>/r", {Action::Restart}, 1},
+            {Row::Settings, "SETTINGS", "PAUSE · BACK",
+                "Pauses the run and opens this page; Esc again goes back to the game. In a close-up it steps back; on a page like this one it goes back a level.",
+                "ESC ALWAYS PAUSES AND GOES BACK", {196.f, 183.f}, false, {{204.f, 193.f}, {228.f, 193.f}}, "<Keyboard>/escape",
+                {}, 0, {"<Keyboard>/escape"}},
+            {Row::Slow, "SLOW", "HOLD · UNHEARD",
+                "Hold it to walk slowly. Slow steps are not heard; a normal walk is. A door still makes a sound.", {},
+                {196.f, 359.f}, false, {{204.f, 369.f}, {228.f, 369.f}}, "<Keyboard>/leftShift", {Action::Slow}, 1,
+                {"<Keyboard>/rightShift"}},
+            {Row::Sprint, "SPRINT", "HOLD · FORWARD ONLY", SprintExplain, {},
+                {258.f, 460.f}, true, {{250.f, 427.f}, {250.f, 470.f}}, "<Keyboard>/leftCtrl", {Action::Sprint}, 1,
+                {"<Keyboard>/rightCtrl"}},
+            {Row::Start, "START", "SPACE OR ENTER · TITLE", "On the title screen, starts the run.",
+                "THE TITLE ALWAYS STARTS WITH SPACE OR ENTER",
+                {508.f, 460.f}, true, {{500.f, 427.f}, {500.f, 470.f}}, "<Keyboard>/space", {}, 0,
+                {"<Keyboard>/space", "<Keyboard>/enter"}},
+            {Row::Arrows, "MOVE", "ARROW KEYS", "The arrow keys walk too, whatever W A S D become, so the walk can never be lost.",
+                "THE ARROWS ALWAYS WALK", {913.f, 460.f}, true, {{905.f, 427.f}, {905.f, 470.f}}, "<Keyboard>/downArrow",
+                {}, 0, {"<Keyboard>/upArrow", "<Keyboard>/leftArrow", "<Keyboard>/downArrow", "<Keyboard>/rightArrow"}},
+            {Row::Zoom, "ZOOM", "CLOSE-UPS", ZoomExplain, {},
+                {1091.f, 40.f}, false, {{1099.f, 50.f}, {1099.f, 200.f}}, "<Mouse>/rightButton", {Action::Zoom}, 1,
+                {"<Mouse>/leftButton"}},
+            {Row::ZoomStep, "ZOOM STEP", "WHEEL · CLOSE-UPS", "In a close-up, each turn of the wheel zooms one step.",
+                "THE WHEEL ALWAYS STEPS THE ZOOM", {1063.f, 104.f}, false, {{1071.f, 114.f}, {1071.f, 208.f}}, "<Mouse>/scroll/y",
+                {}, 0, {"<Mouse>/scroll/y"}},
+            {Row::Look, "LOOK", "THE MOUSE", "Turn your head. The game holds the mouse while you play; Esc lets it go.",
+                "THE MOUSE ALWAYS LOOKS", {1079.f, 400.f}, true, {{1071.f, 368.f}, {1071.f, 410.f}}, "<Mouse>/delta",
+                {}, 0, {"<Mouse>/delta"}},
+        };
+
+        const Callout PadCallouts[] = {
+            {Row::Use, "USE", "HOLD AT GLASS: BREAK IT", UseExplain, {},
+                {868.f, 345.f}, true, {{860.f, 355.f}, {720.f, 355.f}}, "<Gamepad>/buttonSouth", {Action::PadUse}, 1},
+            {Row::Back, "BACK", "LEAVES A CLOSE-UP",
+                "Steps back out of a close-up. The menus keep their own buttons whatever this is: {0} chooses, {1} goes back.", {},
+                {868.f, 297.f}, true, {{860.f, 307.f}, {768.f, 307.f}}, "<Gamepad>/buttonEast", {Action::PadBack}, 1},
+            {Row::Zoom, "ZOOM", "CLOSE-UPS", ZoomExplain, {},
+                {868.f, 162.f}, true, {{860.f, 172.f}, {752.f, 172.f}}, "<Gamepad>/rightTrigger", {Action::PadZoom}, 1},
+            {Row::Look, "LOOK", "THE RIGHT STICK",
+                "Turn your head. The further you push, the faster you turn; a small push aims finely.", "THE RIGHT STICK ALWAYS LOOKS",
+                {868.f, 409.f}, true, {{860.f, 419.f}, {674.f, 419.f}}, "<Gamepad>/rightStick", {}, 0, {"<Gamepad>/rightStick"}},
+            {Row::Sprint, "SPRINT", "HOLD · FORWARD ONLY", SprintExplain, {},
+                {308.f, 205.f}, false, {{316.f, 215.f}, {404.f, 215.f}}, "<Gamepad>/leftShoulder", {Action::PadSprint}, 1,
+                {"<Gamepad>/leftStickPress"}},
+            {Row::Move, "MOVE", "HALF TILT · UNHEARD",
+                "The left stick walks. Tilted less than halfway it is the slow walk, whose steps are not heard; further, a normal walk, which is.",
+                "THE LEFT STICK ALWAYS WALKS", {308.f, 297.f}, false, {{316.f, 307.f}, {446.f, 307.f}}, "<Gamepad>/leftStick",
+                {}, 0, {"<Gamepad>/leftStick"}},
+            {Row::ZoomStep, "ZOOM STEP", "D-PAD · CLOSE-UPS",
+                "In a close-up, each press of the d-pad's up or down zooms one step. In the menus the d-pad moves the choice.",
+                "THE D-PAD ALWAYS STEPS THE ZOOM", {308.f, 379.f}, false, {{316.f, 389.f}, {517.f, 389.f}}, "<Gamepad>/dpad/up",
+                {}, 0, {"<Gamepad>/dpad/up", "<Gamepad>/dpad/down"}},
+            {Row::Settings, "SETTINGS", "PAUSE · BACK",
+                "Pauses the run and opens this page; {0} again goes back to the game. In a close-up it steps back; on a page like this one it goes back a level. On the title, it and {1} start the run.",
+                "{0} ALWAYS PAUSES AND GOES BACK", {621.f, 96.f}, true, {{613.f, 106.f}, {613.f, 262.f}}, "<Gamepad>/start",
+                {}, 0, {"<Gamepad>/start"}},
+        };
+    }
+
+    std::span<const Part> Parts(Deck deck) { return deck == Deck::KeyboardMouse ? std::span<const Part>(KeyboardParts) : std::span<const Part>(PadParts); }
+    std::span<const Callout> Callouts(Deck deck) { return deck == Deck::KeyboardMouse ? std::span<const Callout>(KeyboardCallouts) : std::span<const Callout>(PadCallouts); }
+}

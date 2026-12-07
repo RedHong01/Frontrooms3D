@@ -219,13 +219,13 @@
   2.0951499938964844,
   0.9951500296592712
  ],
- "triangles": 2950,
+ "triangles": 2918,
  "slots": [
   "Prop_WoodOak",
   "Prop_Chrome",
   "Glass_Wired"
  ],
- "trianglesLod1": 1228,
+ "trianglesLod1": 1196,
  "trianglesLod2": 188,
  "frontAxis": "+Z",
  "footprintCentre": [

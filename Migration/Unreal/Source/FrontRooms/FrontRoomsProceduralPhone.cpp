@@ -1,9 +1,19 @@
 #include "FrontRoomsProceduralWorld.h"
 
+#include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
+#include "GameFramework/PlayerController.h"
+#include "SceneView.h"
+
 #include "FrontRoomsExitInteraction.h"
+#include "FrontRoomsModuleCatalog.h"
 #include "FrontRoomsPlayerPhone.h"
 #include "FrontRoomsProceduralOpening.h"
+#include "FrontRoomsRelayRuntime.h"
+#include "Components/CapsuleComponent.h"
+#include "Engine/World.h"
 #include "../../../UnrealCore/FrontRoomsTitleStartStrip.hpp"
+#include "../../../UnrealCore/FrontRoomsPhoneLockedDoor.hpp"
 
 namespace
 {
@@ -20,6 +30,75 @@ namespace
     const FIntPoint Neighbours[] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
 
 
+}
+
+void AFrontRoomsProceduralWorld::TickPhoneRelayNoise(float WorldSeconds)
+{
+    if (Opening && Phone && Phone->IsActive()
+        && Opening->PhoneRelayHum.Tick(Opening->Floor, Phone->IsDocked(), WorldSeconds))
+        EmitPhoneRelayNoise(Phone->GetDockPose().Point, relay::NoiseKind::PhoneHum);
+}
+
+void AFrontRoomsProceduralWorld::PhoneDockedRelayNoise(const FFrontRoomsPhoneDockPose& Pose)
+{
+    if (!Opening) return;
+    EmitPhoneRelayNoise(Pose.Point, relay::NoiseKind::PhoneDock);
+    Opening->PhoneRelayHum.Reset();
+}
+
+void AFrontRoomsProceduralWorld::PhoneLowRelayNoise()
+{
+    const auto* Controller = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+    const APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
+    if (!Pawn) return;
+
+    FVector Feet = Pawn->GetActorLocation();
+    if (const auto* Capsule = Pawn->FindComponentByClass<UCapsuleComponent>())
+        Feet.Z -= Capsule->GetScaledCapsuleHalfHeight();
+    EmitPhoneRelayNoise(Feet, relay::NoiseKind::PhoneBeep);
+}
+
+void AFrontRoomsProceduralWorld::EmitPhoneRelayNoise(FVector At, relay::NoiseKind Kind)
+{
+    if (!Opening || !RelayLayer) return;
+    const auto InStairwell = [this](FVector Position)
+    {
+        const GridCoord Cell = Grid(MapCell(GetActorTransform().InverseTransformPosition(Position)));
+        const auto& Stairs = Opening->Reservation;
+        return Stairs.IsExit(Cell) || (Opening->Floor > 1 && Stairs.IsStart(Cell));
+    };
+    phone_relay::Emit(Kind, InStairwell(At),
+        [this, At](relay::NoiseKind Sound) { RelayLayer->ReportNoise(At, Sound); },
+        [this, At, &InStairwell](relay::Disturbance Disturbance)
+        {
+            const auto* Controller = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+            const APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
+            RelayLayer->ReportDisturbance(Disturbance, At, relay::Source::Player,
+                InStairwell(Pawn ? Pawn->GetActorLocation() : At));
+        });
+}
+
+EFrontRoomsCaughtVenue AFrontRoomsProceduralWorld::GetCaughtVenue(FVector WorldPosition) const
+{
+    if (!Opening) return EFrontRoomsCaughtVenue::FrontRooms;
+    const auto Cell = Grid(MapCell(GetActorTransform().InverseTransformPosition(WorldPosition)));
+    if (Opening->InFirstFloorStartStrip(Cell) ||
+        (Opening->Floor == 1 && Opening->Plan.layout.InStation(Cell)))
+        return EFrontRoomsCaughtVenue::FrontRooms;
+
+    // The Unity map inherits each reserved stair's venue from its adjacent playable cell.
+    const auto& Reservation = Opening->Reservation;
+    auto ZoneCell = Cell;
+    if (Reservation.IsStart(Cell)) ZoneCell = Reservation.startDoor;
+    else if (Reservation.IsExit(Cell)) ZoneCell = Reservation.exit->front;
+
+    MapGenerator Zones = bUseAuthoredModules && ModuleCatalog.IsValid()
+        ? MapGenerator(ModuleCatalog->Settings(Opening->FloorSeed)) : MapGenerator(Opening->FloorSeed);
+    const ZoneInfo Zone = Zones.ZoneOf(ZoneCell);
+    if (Zone.theme == ZoneTheme::Office) return EFrontRoomsCaughtVenue::Office;
+    if (Zone.height == ZoneHeight::Low) return EFrontRoomsCaughtVenue::LowRooms;
+    if (Zone.height == ZoneHeight::Tall) return EFrontRoomsCaughtVenue::TallHalls;
+    return EFrontRoomsCaughtVenue::Maze;
 }
 
 const frontrooms::migration::ChunkSnapshot* AFrontRoomsProceduralWorld::LoadedChunkSnapshot(FIntPoint Cell) const
@@ -84,6 +163,25 @@ void AFrontRoomsProceduralWorld::PhoneStairKeyTaken(FVector TakePoint)
 {
     ReportRelayStationTake(TakePoint);
     Phone->MarkStairKeyTaken(GetOpeningFloor());
+}
+
+void AFrontRoomsProceduralWorld::RecordPhoneLockedDoor(FVector At)
+{
+    if (!Opening || !Phone->IsActive() || At.ContainsNaN()) return;
+    const auto* Controller = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+    const APawn* Player = Controller ? Controller->GetPawn() : nullptr;
+    if (!Player) return;
+    const FVector PlayerPosition = Player->GetActorLocation();
+    constexpr double RangeCm = phone_lock::RangeMetres * 100.;
+    if (FVector::DistSquared2D(At, PlayerPosition) > FMath::Square(RangeCm)) return;
+
+    const auto Transform = GetActorTransform();
+    const FVector LockLocal = Transform.InverseTransformPosition(At) * .01;
+    const FVector PlayerLocal = Transform.InverseTransformPosition(PlayerPosition) * .01;
+    const auto Cell = phone_lock::PlayerSide(static_cast<float>(LockLocal.Y), static_cast<float>(LockLocal.X),
+        static_cast<float>(PlayerLocal.Y), static_cast<float>(PlayerLocal.X));
+    if (Opening->InFirstFloorStartStrip(Cell) && !Opening->Reservation.IsExit(Cell)) return;
+    Phone->AddMapMark(Opening->Floor, EFrontRoomsPhoneMapMark::LockedDoor, Point(Cell));
 }
 
 void AFrontRoomsProceduralWorld::FileReadStationPlan()
@@ -213,10 +311,51 @@ void AFrontRoomsProceduralWorld::UpdatePhoneRoomLighting(FVector HeldAt, float W
     else Phone->SetHeldRoomLamps(MakeArrayView(Lamps));
 }
 
+void AFrontRoomsProceduralWorld::TrackPhoneExitSight(float WorldSeconds)
+{
+    auto* Player = GetWorld()->GetFirstPlayerController();
+    const ULocalPlayer* Local = Player ? Player->GetLocalPlayer() : nullptr;
+    if (!Local || !Local->ViewportClient || !Local->ViewportClient->Viewport) return;
+
+    const int32 Floor = Opening->Floor;
+    if (PhoneExitSightFloor != Floor)
+    {
+        PhoneExitSightFloor = Floor;
+        PhoneExitSightSeconds = 0.f;
+    }
+    PhoneExitSightSeconds -= WorldSeconds;
+    if (PhoneExitSightSeconds > 0.f) return;
+    PhoneExitSightSeconds = .25f;
+
+    const auto& Exit = Opening->Reservation.exit;
+    if (!Exit) return;
+    const FIntPoint Front = Point(Exit->front);
+    const FFrontRoomsPhoneMapMark Mark{EFrontRoomsPhoneMapMark::Exit, Front};
+    if (const auto* Record = Phone->GetRecords().Floor(Floor); Record && Record->Marks.Contains(Mark)) return;
+
+    FSceneViewProjectionData Projection;
+    if (!Local->GetProjectionData(Local->ViewportClient->Viewport, Projection)) return;
+    const FVector At = RelayCrossingPoint(Front, Point(Exit->exit)) + FVector::UpVector * 120.;
+    const FVector Ray = At - Projection.ViewOrigin;
+    const double RangeSquared = Ray.SizeSquared();
+    if (RangeSquared < 1. || RangeSquared > FMath::Square(1800.)) return;
+
+    // Unity checks the camera viewport inclusively, without a near-plane clipping test.
+    const FVector4 Clip = Projection.ComputeViewProjectionMatrix().TransformFVector4(FVector4(At, 1.));
+    if (Clip.W <= 0. || FMath::Abs(Clip.X) > Clip.W || FMath::Abs(Clip.Y) > Clip.W) return;
+
+    // Retire the ray 35 cm early so the visible closed leaf cannot occlude itself.
+    const FCollisionQueryParams Params(SCENE_QUERY_STAT(FrontRoomsPhoneExitSight), false, Player->GetPawn());
+    const FVector BeforeDoor = At - Ray.GetSafeNormal() * 35.;
+    if (GetWorld()->LineTraceTestByChannel(Projection.ViewOrigin, BeforeDoor, ECC_Pawn, Params)) return;
+    Phone->AddMapMark(Floor, Mark.Kind, Mark.Address);
+}
+
 void AFrontRoomsProceduralWorld::TrackPhoneLocation(FVector Focus, float WorldSeconds)
 {
     UpdatePhoneRoomLighting(Focus, WorldSeconds);
     if (!Opening || !Phone->IsActive()) return;
+    TrackPhoneExitSight(WorldSeconds);
     const FIntPoint At = MapCell(GetActorTransform().InverseTransformPosition(Focus));
     const auto* Chunk = LoadedChunkSnapshot(At);
     if (!Chunk || (LastPhoneCell && *LastPhoneCell == At && LastPhoneRevision == Chunk->revision)) return;

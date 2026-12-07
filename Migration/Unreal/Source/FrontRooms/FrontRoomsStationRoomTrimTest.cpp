@@ -1,5 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
+#include "FrontRoomsPhoneText.h"
+#include "FrontRoomsStationBusinessHoursArt.h"
 #include "FrontRoomsStationEnvironment.h"
 
 #include "Components/DynamicMeshComponent.h"
@@ -7,10 +9,16 @@
 #include "DynamicMesh/DynamicMesh3.h"
 #include "DynamicMesh/DynamicMeshAttributeSet.h"
 #include "Engine/Engine.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionTextureSample.h"
+#include "Materials/MaterialExpressionUtils.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Misc/ScopeExit.h"
 #include "UDynamicMesh.h"
 
@@ -212,6 +220,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsStationEntranceDressTest, "FrontRoom
 
 bool FFrontRoomsStationEntranceDressTest::RunTest(const FString&)
 {
+    const bool bCheckBusinessHours = FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsTestBusinessHoursArt"));
+    const FString Language = bCheckBusinessHours ? FrontRoomsPhoneText::Language() : FString(TEXT("en"));
     auto* World = UWorld::CreateWorld(EWorldType::Game, false);
     if (!TestNotNull(TEXT("Station entrance test world"), World)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
@@ -242,20 +252,76 @@ bool FFrontRoomsStationEntranceDressTest::RunTest(const FString&)
     auto& Dress = Station.RoomTrim.GetEntranceDress();
     UStaticMeshComponent* StartPlate = nullptr;
     UStaticMeshComponent* DataPlate = nullptr;
+    int32 LinerPlates = 0, DataPlates = 0;
     TArray<UStaticMeshComponent*> Door;
     for (const auto& Entry : Station.Components)
         if (auto* Mesh = Cast<UStaticMeshComponent>(Entry.Get()))
         {
-            if (Mesh->ComponentHasTag(TEXT("FrontRooms.Station.BusinessHoursLiner"))) StartPlate = Mesh;
-            if (Mesh->ComponentHasTag(TEXT("FrontRooms.Station.BusinessHoursData"))) DataPlate = Mesh;
+            if (Mesh->ComponentHasTag(TEXT("FrontRooms.Station.BusinessHoursLiner")))
+            {
+                StartPlate = Mesh;
+                ++LinerPlates;
+            }
+            if (Mesh->ComponentHasTag(TEXT("FrontRooms.Station.BusinessHoursData")))
+            {
+                DataPlate = Mesh;
+                ++DataPlates;
+            }
             if (Mesh->ComponentHasTag(TEXT("FrontRooms.Station.EntranceDress"))) Door.Add(Mesh);
         }
-    if (!TestTrue(TEXT("One liner plate, one formal plate and 32 original door render meshes"), StartPlate && DataPlate && Door.Num() == 32))
+    if (!TestTrue(TEXT("One liner plate, one formal plate and 32 original door render meshes"),
+        LinerPlates == 1 && DataPlates == 1 && StartPlate && DataPlate && Door.Num() == 32))
         return false;
+    const FString ExpectedPrint = FrontRoomsStationBusinessHoursArt::MaterialPath(Language).ToString();
     TestTrue(TEXT("The original rounded 1.6 mm plate and business-hours print are shared across both mounts"),
         StartPlate->GetStaticMesh() == DataPlate->GetStaticMesh() && StartPlate->GetMaterial(0) == DataPlate->GetMaterial(0) &&
-        StartPlate->GetMaterial(0) && StartPlate->GetMaterial(0)->GetFName() == TEXT("M_Prop_PlateBusinessHours") &&
+        StartPlate->GetMaterial(0) && StartPlate->GetMaterial(0)->GetPathName() == ExpectedPrint &&
         StartPlate->Bounds.GetBox().GetSize().Equals(FVector(.16, 45.72, 15.24), .005));
+
+    const auto CheckPrint = [this](const UStaticMeshComponent& Plate, const TCHAR* Mount, FStringView Locale)
+    {
+        const auto* Interface = Plate.GetMaterial(0);
+        const auto* Material = Interface ? Interface->GetMaterial() : nullptr;
+        const FString Context = FString::Printf(TEXT("%s business-hours plate (%s)"), Mount, *FString(Locale));
+        if (!TestTrue(Context + TEXT(" is attached and draws the selected native material"),
+            Plate.IsRegistered() && Plate.GetAttachParent() && Plate.GetNumMaterials() == 1 && Material &&
+            Interface->GetPathName() == FrontRoomsStationBusinessHoursArt::MaterialPath(Locale).ToString()))
+            return false;
+
+        constexpr const TCHAR* Names[] = {
+            TEXT("Prop_PlateBusinessHours_A"), TEXT("Prop_PlateBusinessHours_N"), TEXT("Prop_PlateBusinessHours_S")
+        };
+        constexpr TextureCompressionSettings Compression[] = {TC_Default, TC_Normalmap, TC_Masks};
+        bool bMatches = true;
+        for (int32 Channel = 0; Channel < UE_ARRAY_COUNT(Names); ++Channel)
+        {
+            const FString Path = FrontRoomsStationBusinessHoursArt::TexturePath(Locale, Channel).ToString();
+            const UMaterialExpressionTextureSample* Sample = nullptr;
+            int32 Count = 0;
+            for (const UMaterialExpression* Expression : Material->GetExpressions())
+            {
+                const auto* Node = Cast<UMaterialExpressionTextureSample>(Expression);
+                if (!Node || !Node->Texture || Node->Texture->GetPathName() != Path) continue;
+                Sample = Node;
+                ++Count;
+            }
+            const auto* Texture = Sample ? Cast<UTexture2D>(Sample->Texture.Get()) : nullptr;
+            bMatches &= TestTrue(FString::Printf(TEXT("%s uses the original %s sample and sampling policy"), *Context, Names[Channel]),
+                Count == 1 && Texture && Texture->GetName() == Names[Channel] && Texture->SRGB == (Channel == 0) &&
+                Texture->CompressionSettings == Compression[Channel] && Texture->NeverStream &&
+                Texture->MipGenSettings != TMGS_NoMipmaps && !Sample->TextureObject.Expression &&
+                Sample->SamplerType == MaterialExpressionUtils::GetSamplerTypeForTexture(Texture));
+        }
+        return bMatches;
+    };
+
+    const auto CheckMountedPrints = [&](FStringView Locale)
+    {
+        const bool bLiner = CheckPrint(*StartPlate, TEXT("Liner"), Locale);
+        const bool bData = CheckPrint(*DataPlate, TEXT("Data"), Locale);
+        return bLiner && bData;
+    };
+    if (bCheckBusinessHours && !CheckMountedPrints(Language)) return false;
     TestTrue(TEXT("The original plate mounts 75 mm west of the doorway and advances exactly 56 mm to the real wall"),
         StartPlate->GetComponentLocation().Equals(FVector(-2097.6, 2099.64, 152.5), .005) &&
         DataPlate->GetComponentLocation().Equals(FVector(-2092., 2099.64, 152.5), .005));
@@ -289,6 +355,24 @@ bool FFrontRoomsStationEntranceDressTest::RunTest(const FString&)
     Dress.SelectDetail(FVector(-2040., 2250., 150.), 76.);
     TestTrue(TEXT("After handoff the authored near door and formal plate render, with one mesh per source LOD group"),
         !StartPlate->IsVisible() && DataPlate->IsVisible() && VisibleParts() == 18);
+    if (bCheckBusinessHours)
+    {
+        if (!CheckPrint(*DataPlate, TEXT("Visible Data after handoff"), Language)) return false;
+        if (Language != TEXT("en"))
+        {
+            const auto* OriginalLinerParent = StartPlate->GetAttachParent();
+            const auto* OriginalDataParent = DataPlate->GetAttachParent();
+            const auto* OriginalMesh = DataPlate->GetStaticMesh().Get();
+            Dress.RefreshBusinessHours(TEXTVIEW("en"));
+            if (!CheckMountedPrints(TEXTVIEW("en"))) return false;
+            Dress.RefreshBusinessHours(Language);
+            if (!CheckMountedPrints(Language)) return false;
+            TestTrue(TEXT("Language changes keep the same attached original meshes and the formal plane visible"),
+                StartPlate->GetAttachParent() == OriginalLinerParent && DataPlate->GetAttachParent() == OriginalDataParent &&
+                StartPlate->GetStaticMesh() == OriginalMesh && DataPlate->GetStaticMesh() == OriginalMesh &&
+                !StartPlate->IsVisible() && DataPlate->IsVisible());
+        }
+    }
     Dress.SelectDetail(FVector(8000., 2250., 150.), 76.);
     TestEqual(TEXT("At distance four LOD groups cull and the three casing groups retain one level each"), VisibleParts(), 14);
 

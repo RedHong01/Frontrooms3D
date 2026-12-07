@@ -136,7 +136,7 @@ namespace run_recede_art
         if (Owner.GetWorld() != RunRoot.GetWorld() ||
             !FMath::IsFinite(Layout.FirstLineMeters) || Layout.FirstLineMeters < 0.f ||
             !FMath::IsFinite(Layout.LengthMeters) || Layout.LengthMeters > 42.f ||
-            Layout.LengthMeters <= Layout.FirstLineMeters + .5f ||
+            (Layout.bStaticHead ? Layout.LengthMeters!=Layout.FirstLineMeters : Layout.LengthMeters<=Layout.FirstLineMeters+.5f) ||
             !FMath::IsFinite(Layout.HeightMeters) || Layout.HeightMeters <= 0.f ||
             !FMath::IsFinite(Layout.HalfWidthMeters) || Layout.HalfWidthMeters <= 0.f ||
             !FMath::IsFinite(Layout.WallHalfMeters) || Layout.WallHalfMeters < 0.f ||
@@ -150,6 +150,10 @@ namespace run_recede_art
         FLoadedKit Loaded[UE_ARRAY_COUNT(Kits)];
         for (int32 Index = 0; Index < UE_ARRAY_COUNT(Kits); ++Index)
         {
+            if (Layout.bUseSourceSweeps && (Index==static_cast<int32>(EPart::SweepSeated) ||
+                Index==static_cast<int32>(EPart::SweepMoving))) continue;
+            if ((Layout.bUseSourceRails || Layout.bStaticHead) && (Index==static_cast<int32>(EPart::Track) ||
+                Index==static_cast<int32>(EPart::TrackStop) || Index==static_cast<int32>(EPart::FloorSlot))) continue;
             FString Error;
             if (!LoadKit(Kits[Index], Loaded[Index], Error))
             {
@@ -167,7 +171,7 @@ namespace run_recede_art
         C42 = Anchor(Owner, *Head, FVector(53., 0., 220.), 0.f, TEXT("RunRecedeGoalWindowLightMount"));
 
         const auto Add = [&](EPart Kind, USceneComponent& Parent, const FVector& Location, float Yaw = 0.f,
-            float TravelScale = 1.f, int32 RevealCell = INDEX_NONE)
+            float TravelScale = 1.f, int32 RevealCell = INDEX_NONE,float MagnetLine = -1.f)
         {
             const int32 Index = static_cast<int32>(Kind);
             const FKit& Kit = Kits[Index];
@@ -184,14 +188,17 @@ namespace run_recede_art
             Mesh->SetAffectDistanceFieldLighting(Kit.bCastShadow);
             Mesh->SetVisibility(RevealCell == INDEX_NONE && Kind != EPart::SweepMoving);
             Mesh->RegisterComponent();
-            Parts.Add({Kind, Mesh, RevealCell});
+            Parts.Add({Kind,Mesh,RevealCell,MagnetLine});
         };
 
         Add(EPart::Head, *Head, FVector::ZeroVector);
         Add(EPart::WallSkin, *Head, FVector::ZeroVector);
         Add(EPart::Gear, *Head, FVector::ZeroVector);
-        Add(EPart::SweepSeated, *Head, FVector::ZeroVector);
-        Add(EPart::SweepMoving, *Head, FVector::ZeroVector);
+        if (!Layout.bUseSourceSweeps)
+        {
+            Add(EPart::SweepSeated, *Head, FVector::ZeroVector);
+            Add(EPart::SweepMoving, *Head, FVector::ZeroVector);
+        }
 
         const float NearFace = Layout.WallHalfMeters;
         const float FarFace = Layout.LengthMeters - Layout.WallHalfMeters;
@@ -204,31 +211,38 @@ namespace run_recede_art
 
         for (const float Side : {-1.f, 1.f})
         {
-            const double RailAcrossCm = Side * TrackAcross * 100.;
-            const double RailHeightCm = Layout.HeightMeters * 100.;
-            for (float Travel = NearFace; Travel < FarFace - .01f;)
+            if (!Layout.bUseSourceRails && !Layout.bStaticHead)
             {
-                const float Section = FMath::Min(CellMeters, FarFace - Travel);
-                Add(EPart::Track, RunRoot, FVector(Travel * 100., RailAcrossCm, RailHeightCm),
-                    0.f, Section < 2.999f ? Section / CellMeters : 1.f);
-                Travel += Section;
+                const double RailAcrossCm = Side * TrackAcross * 100.;
+                const double RailHeightCm = Layout.HeightMeters * 100.;
+                for (float Travel = NearFace; Travel < FarFace - .01f;)
+                {
+                    const float Section = FMath::Min(CellMeters, FarFace - Travel);
+                    Add(EPart::Track, RunRoot, FVector(Travel * 100., RailAcrossCm, RailHeightCm),
+                        0.f, Section < 2.999f ? Section / CellMeters : 1.f);
+                    Travel += Section;
+                }
+                Add(EPart::TrackStop, RunRoot, FVector(NearFace * 100., RailAcrossCm, RailHeightCm), 0.f);
+                Add(EPart::TrackStop, RunRoot, FVector(FarFace * 100., RailAcrossCm, RailHeightCm), 180.f);
+
+                for (float Travel = Layout.FirstLineMeters; Travel < Layout.LengthMeters - .01f; Travel += CellMeters)
+                    Add(EPart::FloorSlot, RunRoot, FVector(Travel * 100., Side * SlotAcross * 100., 0.),
+                        0.f, 1.f, RevealCellAt(Travel + .01f));
             }
-            Add(EPart::TrackStop, RunRoot, FVector(NearFace * 100., RailAcrossCm, RailHeightCm), 0.f);
-            Add(EPart::TrackStop, RunRoot, FVector(FarFace * 100., RailAcrossCm, RailHeightCm), 180.f);
 
-            for (float Travel = Layout.FirstLineMeters; Travel < Layout.LengthMeters - .01f; Travel += CellMeters)
-                Add(EPart::FloorSlot, RunRoot, FVector(Travel * 100., Side * SlotAcross * 100., 0.),
-                    0.f, 1.f, RevealCellAt(Travel + .01f));
-
-            for (float Travel = Layout.FirstLineMeters; Travel <= Layout.LengthMeters + .01f; Travel += CellMeters)
-                Add(EPart::MagnetHolder, RunRoot, FVector((Travel - MagnetAhead) * 100.,
-                    Side * Layout.HalfWidthMeters * 100., MagnetHeight * 100.), -Side * 90.f, 1.f,
-                    Travel <= Layout.FirstLineMeters + .01f ? INDEX_NONE : RevealCellAt(Travel - .05f));
+            if (Layout.bUseSourceRails) continue;
+            const float Ahead=Layout.bLookBackMagnets?.16f:MagnetAhead;
+            const float Across=Layout.HalfWidthMeters-(Layout.bLookBackMagnets?.025f:0.f);
+            const float Height=Layout.bLookBackMagnets?2.02f:MagnetHeight;
+            for (float Travel=Layout.FirstLineMeters;Travel<=Layout.LengthMeters+.01f;Travel+=CellMeters)
+                Add(EPart::MagnetHolder,RunRoot,FVector((Travel-Ahead)*100.,Side*Across*100.,Height*100.),
+                    -Side*90.f,1.f,Travel<=Layout.FirstLineMeters+.01f?INDEX_NONE:RevealCellAt(Travel-(Layout.bLookBackMagnets?.2f:.05f)),Travel);
         }
         return true;
     }
 
-    void FAssembly::ApplyPose(float LineMeters, float JoltMeters, bool bSweepsSeated, int32 RevealedCells, bool bShowWallSkin)
+    void FAssembly::ApplyPose(float LineMeters,float JoltMeters,bool bSweepsSeated,int32 RevealedCells,bool bShowWallSkin,
+        TConstArrayView<float> MagnetLines)
     {
         auto* Head = MovingHead.Get();
         if (!Head) return;
@@ -237,7 +251,9 @@ namespace run_recede_art
         {
             auto* Mesh = Part.Mesh.Get();
             if (!Mesh) continue;
-            const bool bVisible = (Part.RevealCell == INDEX_NONE || Part.RevealCell < RevealedCells)
+            const bool bMagnetVisible=Part.Kind!=EPart::MagnetHolder || MagnetLines.IsEmpty() ||
+                MagnetLines.ContainsByPredicate([&](float Line){return FMath::IsNearlyEqual(Line,Part.MagnetLine,.01f);});
+            const bool bVisible = bMagnetVisible && (Part.RevealCell == INDEX_NONE || Part.RevealCell < RevealedCells)
                 && (Part.Kind != EPart::SweepSeated || bSweepsSeated)
                 && (Part.Kind != EPart::SweepMoving || !bSweepsSeated)
                 && (Part.Kind != EPart::WallSkin || bShowWallSkin);

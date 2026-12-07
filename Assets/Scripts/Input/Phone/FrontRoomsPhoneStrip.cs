@@ -20,6 +20,9 @@ using UnityEngine;
 /// given, clipped to the strip.
 /// The bake is read once and shared by every strip (the held phone's and the preview's); each instance owns its texture
 /// and recomposes only when what it shows changes, so calling <see cref="Compose"/> every frame costs a few compares.
+/// The read is six bounded steps (BakeRead): the first Compose runs them at once, as before; FrontRoomsPhoneView.WarmStatics
+/// may have run them a step a frame during the title (关卡设计's ask, 2026-12-05 13:0x): the bake is then read already, or the
+/// first Compose runs the steps that read has left (land_warmstatics' check, 2026-12-05).
 /// </summary>
 internal sealed class FrontRoomsPhoneStrip
 {
@@ -214,6 +217,7 @@ internal sealed class FrontRoomsPhoneStrip
     static void ResetBake()
     {
         loaded = false;
+        stepping = null;
         frame = null;
         Array.Clear(barParts, 0, barParts.Length);
         Array.Clear(segmentParts, 0, segmentParts.Length);
@@ -236,109 +240,42 @@ internal sealed class FrontRoomsPhoneStrip
 
     /// <summary>Reads PhoneStrip.json, PhoneStrip.png and PhoneLegends.png once (the typed loads: a JSON and its PNG share
     /// a path), copies the parts' coverage out and unloads the assets (REQUIREMENTS J12-J16, J22-J26). What is missing
-    /// or wrong is warned once and left off; the strip draws the rest.</summary>
+    /// or wrong is warned once and left off; the strip draws the rest. BakeRead's steps, run at once: WarmStatics runs the
+    /// same steps a frame apart, so the bake is the same either way.</summary>
     static void Load()
     {
         if (loaded) return;
-        loaded = true;
-        bakeVersion++;
+        // A read WarmStatics stepped part way is finished here, not begun again: it unloaded what it read, so a new read would
+        // go to disk in the Space frame (land_warmstatics' check, 2026-12-05).
+        var read = stepping ?? new BakeRead();
+        try
+        {
+            while (read.Step()) { }
+        }
+        catch
+        {
+            read.Publish();   // as before: one read a launch, and what it read before the throw is kept
+            throw;
+        }
+        read.Publish();
+    }
 
-        var json = Resources.Load<TextAsset>(StripPath);
-        var root = json != null ? FrontRoomsPhoneJson.Parse(json.text) as Dictionary<string, object> : null;
-        if (json != null) Resources.UnloadAsset(json);
-        if (root == null)
-        {
-            Warn("needs Resources/" + StripPath + ".json (" + (json == null ? "missing" : "not JSON")
-                + "); the strip stays blank: no battery, date or NO SVC.");
-            return;
-        }
-        if (FrontRoomsPhoneJson.Num(root, "pxPerDot") != PxPerDot || FrontRoomsPhoneJson.Num(root, "w") != 144
-            || FrontRoomsPhoneJson.Num(root, "h") != 12)
-        {
-            Warn("Resources/" + StripPath + ".json is not a 144 x 12-dot strip at " + PxPerDot
-                + " px a dot (pxPerDot, w, h); the strip stays blank.");
-            return;
-        }
+    /// <summary>The bake to read a step a call (FrontRoomsPhoneView.WarmStatics, 关卡设计's ask 2026-12-05 13:0x): the read under
+    /// way if there is one (one at a time: two warms share it, and the next Load finishes it), or null when the bake is read
+    /// already.</summary>
+    internal static BakeRead BakeSteps() => loaded ? null : stepping ?? (stepping = new BakeRead());
 
-        // The segments each character lights ("segments": {"0": "abcdef", ..., "-": "g", " ": ""}).
-        var segs = FrontRoomsPhoneJson.Obj(root, "segments");
-        if (segs == null) Warn("PhoneStrip.json has no \"segments\"; every date segment shows ghosted.");
-        else
-            foreach (var kv in segs)
-            {
-                var on = kv.Value as string;
-                if (kv.Key.Length != 1 || kv.Key[0] >= lights.Length || on == null) continue;
-                var bits = 0;
-                foreach (var s in on)
-                {
-                    var k = SegmentNames.IndexOf(s);
-                    if (k >= 0) bits |= 1 << k;
-                }
-                lights[kv.Key[0]] = (byte)bits;
-            }
+    // The read BakeSteps handed out and still under way: the next Load finishes it (Publish clears it).
+    static BakeRead stepping;
 
-        // The parts: the battery (outline and nub) and bars 1-8 at absolute strip px, the segments from a digit's origin.
-        var parts = FrontRoomsPhoneJson.Obj(root, "parts");
-        var names = new string[1 + BarCount + 7];
-        names[0] = "frame";
-        for (var i = 0; i < BarCount; i++) names[1 + i] = "bar" + (i + 1);
-        for (var k = 0; k < 7; k++) names[1 + BarCount + k] = SegmentNames[k].ToString();
-        var rects = new int[names.Length][];
-        var ats = new int[names.Length][];
-        int boxW = 0, boxH = 0;
-        var missing = "";
-        for (var i = 0; i < names.Length; i++)
-            if (Placement(FrontRoomsPhoneJson.Obj(parts, names[i]), out rects[i], out ats[i])) Grow(rects[i], ref boxW, ref boxH);
-            else missing += " " + names[i];
-        if (missing.Length > 0) Warn("PhoneStrip.json lacks the parts" + missing + "; they are left off.");
-        if (boxW > 0)
-        {
-            var px = ReadAtlas(StripPath, boxW, boxH, "the battery and the date's segments are left off");
-            if (px != null)
-            {
-                frame = Cut(px, boxW, boxH, rects[0], ats[0]);
-                for (var i = 0; i < BarCount; i++) barParts[i] = Cut(px, boxW, boxH, rects[1 + i], ats[1 + i]);
-                for (var k = 0; k < 7; k++) segmentParts[k] = Cut(px, boxW, boxH, rects[1 + BarCount + k], ats[1 + BarCount + k]);
-            }
-        }
-
-        // The markets: each language's 8 digit origins and its legend's place in PhoneLegends.png and in the strip.
-        var languages = FrontRoomsPhoneJson.Obj(root, "languages");
-        if (languages == null)
-        {
-            Warn("PhoneStrip.json has no \"languages\"; the strip shows the battery alone.");
-            return;
-        }
-        var codes = new List<string>(languages.Count);
-        var legendRects = new List<int[]>(languages.Count);
-        var legendAts = new List<int[]>(languages.Count);
-        int lw = 0, lh = 0;
-        foreach (var kv in languages)
-        {
-            var node = kv.Value as Dictionary<string, object>;
-            var digits = FrontRoomsPhoneJson.Ints(FrontRoomsPhoneJson.Arr(node, "digits"));
-            if (digits == null || digits.Length != Places)
-            {
-                Warn("PhoneStrip.json: " + kv.Key + " has no " + Places + " digit places; its date is left off.");
-                digits = new int[0];
-            }
-            int[] rect, at;
-            if (Placement(FrontRoomsPhoneJson.Obj(node, "legend"), out rect, out at)) Grow(rect, ref lw, ref lh);
-            else
-            {
-                Warn("PhoneStrip.json: " + kv.Key + " has no legend; its NO SVC is left off.");
-                rect = null;
-            }
-            markets[kv.Key] = new Market { Digits = digits };
-            codes.Add(kv.Key);
-            legendRects.Add(rect);
-            legendAts.Add(at);
-        }
-        if (lw == 0) return;
-        var lpx = ReadAtlas(LegendsPath, lw, lh, "NO SVC is left off");
-        if (lpx == null) return;
-        for (var i = 0; i < codes.Count; i++)
-            if (legendRects[i] != null) markets[codes[i]].Legend = Cut(lpx, lw, lh, legendRects[i], legendAts[i]);
+    /// <summary>For FrontRoomsPhoneView.WarmStatics: the bake's three files asked for with Resources.LoadAsync while it is unread,
+    /// so its steps read them from memory (关卡设计's title preloads ask for the same files; both requests end together).</summary>
+    internal static void RequestFiles(List<ResourceRequest> into)
+    {
+        if (loaded) return;
+        into.Add(Resources.LoadAsync<TextAsset>(StripPath));
+        into.Add(Resources.LoadAsync<Texture2D>(StripPath));
+        into.Add(Resources.LoadAsync<Texture2D>(LegendsPath));
     }
 
     /// <summary>A part's "rect" [x, y, w, h] in its atlas and "at" [x, y] in the strip; false when either is not there.</summary>
@@ -356,42 +293,255 @@ internal sealed class FrontRoomsPhoneStrip
         h = Math.Max(h, rect[1] + rect[3]);
     }
 
-    /// <summary>An atlas's pixels (GetPixels32: the bottom row first), or null with one warning when it is missing,
-    /// unreadable, not the size its rects were packed into (the bake's atlas is exactly their box: a resize on import,
-    /// such as Non-Power of 2 scaling, would move every part) or not coverage (an import that reads it as Alpha8 gives
-    /// red 255 everywhere: REQUIREMENTS J22-J25).</summary>
-    static Color32[] ReadAtlas(string path, int w, int h, string loss)
+    /// <summary>
+    /// The bake's read in six bounded steps (关卡设计's ask, 2026-12-05 13:0x: the Space frame's last phone costs into the title,
+    /// a step a frame under its 3 ms; land_warmstatics' CHANGES.md has the estimates): PhoneStrip.json with the segments and the
+    /// parts' places; PhoneStrip.png's pixels; their coverage check, the parts cut and the languages' places; PhoneLegends.png's
+    /// pixels; their coverage check; the legends cut. Each atlas is loaded, copied out and unloaded inside one step, so no
+    /// asset is held between steps. Nothing is published before <see cref="Publish"/> sets the statics and logs the warnings in
+    /// one go: a read stopped part way (WarmStatics disposed, or Space first) leaves the bake unread, and the next Load finishes
+    /// that read (stepping), so the files its steps read and unloaded are not read again.
+    /// </summary>
+    internal sealed class BakeRead
     {
-        var tex = Resources.Load<Texture2D>(path);
-        if (tex == null)
+        const string StripLoss = "the battery and the date's segments are left off", LegendsLoss = "NO SVC is left off";
+
+        int step;
+        bool over;
+        readonly List<string> warnings = new List<string>();
+        // step 0: the JSON, its segments and the parts' places
+        Dictionary<string, object> root;
+        readonly byte[] segmentLights = new byte[128];
+        readonly string[] names = new string[1 + BarCount + 7];
+        readonly int[][] rects = new int[1 + BarCount + 7][];
+        readonly int[][] ats = new int[1 + BarCount + 7][];
+        int boxW, boxH;
+        // steps 1-2: the strip atlas and the parts cut from it
+        Color32[] px;
+        TextureFormat format;
+        Part partFrame;
+        readonly Part[] partBars = new Part[BarCount];
+        readonly Part[] partSegments = new Part[7];
+        // steps 2-5: the markets, the legends atlas and the legends cut from it
+        readonly Dictionary<string, Market> marketsRead = new Dictionary<string, Market>();
+        List<string> codes;
+        List<int[]> legendRects, legendAts;
+        int lw, lh;
+        Color32[] lpx;
+        TextureFormat lformat;
+
+        /// <summary>One step; true while more remain (Load runs them all, then publishes).</summary>
+        public bool Step()
         {
-            Warn("needs Resources/" + path + ".png; " + loss + ".");
-            return null;
-        }
-        Color32[] px = null;
-        if (!tex.isReadable || tex.width != w || tex.height != h)
-            Warn("needs a readable " + w + " x " + h + " Resources/" + path + ".png (got " + tex.width + " x " + tex.height
-                + (tex.isReadable ? "" : ", not readable") + "); " + loss
-                + ". Its import must stay Read/Write, uncompressed, Non-Power of 2 None (the payload's .meta).");
-        else
-        {
-            px = tex.GetPixels32();
-            byte lo = 255, hi = 0;
-            for (var i = 0; i < px.Length; i++)
+            switch (step++)
             {
-                var r = px[i].r;
+                case 0:
+                    return ReadJson();
+                case 1:
+                    if (boxW > 0) px = ReadPixels(StripPath, boxW, boxH, StripLoss, out format);
+                    return true;
+                case 2:
+                    px = Coverage(px, StripPath, format, StripLoss);
+                    if (px != null)
+                    {
+                        partFrame = Cut(px, boxW, boxH, rects[0], ats[0]);
+                        for (var i = 0; i < BarCount; i++) partBars[i] = Cut(px, boxW, boxH, rects[1 + i], ats[1 + i]);
+                        for (var k = 0; k < 7; k++) partSegments[k] = Cut(px, boxW, boxH, rects[1 + BarCount + k], ats[1 + BarCount + k]);
+                    }
+                    px = null;
+                    return ReadLanguages();
+                case 3:
+                    lpx = ReadPixels(LegendsPath, lw, lh, LegendsLoss, out lformat);
+                    return lpx != null;
+                case 4:
+                    lpx = Coverage(lpx, LegendsPath, lformat, LegendsLoss);
+                    return lpx != null;
+                default:
+                    for (var i = 0; i < codes.Count; i++)
+                        if (legendRects[i] != null) marketsRead[codes[i]].Legend = Cut(lpx, lw, lh, legendRects[i], legendAts[i]);
+                    lpx = null;
+                    return false;
+            }
+        }
+
+        /// <summary>WarmStatics' call: one step, publishing with the last; false when none is left (this read published, by its
+        /// last step here or by a Load meanwhile that finished it: the settings preview's or Begin's).</summary>
+        public bool Next()
+        {
+            if (over || loaded)
+            {
+                over = true;
+                return false;
+            }
+            bool more;
+            try
+            {
+                more = Step();
+            }
+            catch
+            {
+                over = true;
+                Publish();   // as Load: one read a launch
+                throw;
+            }
+            if (!more)
+            {
+                over = true;
+                Publish();
+            }
+            return true;
+        }
+
+        /// <summary>The read becomes the bake: the statics set and the warnings logged, in one go; once (a bake read meanwhile
+        /// stays).</summary>
+        public void Publish()
+        {
+            if (stepping == this) stepping = null;
+            if (loaded) return;
+            loaded = true;
+            bakeVersion++;
+            frame = partFrame;
+            Array.Copy(partBars, barParts, BarCount);
+            Array.Copy(partSegments, segmentParts, segmentParts.Length);
+            Array.Copy(segmentLights, lights, lights.Length);
+            markets.Clear();
+            foreach (var kv in marketsRead) markets[kv.Key] = kv.Value;
+            for (var i = 0; i < warnings.Count; i++) FrontRoomsPhoneStrip.Warn(warnings[i]);
+        }
+
+        // A warning, logged when the read is published (once, however the read was stepped).
+        void Note(string message) => warnings.Add(message);
+
+        bool ReadJson()
+        {
+            var json = Resources.Load<TextAsset>(StripPath);
+            root = json != null ? FrontRoomsPhoneJson.Parse(json.text) as Dictionary<string, object> : null;
+            if (json != null) Resources.UnloadAsset(json);
+            if (root == null)
+            {
+                Note("needs Resources/" + StripPath + ".json (" + (json == null ? "missing" : "not JSON")
+                    + "); the strip stays blank: no battery, date or NO SVC.");
+                return false;
+            }
+            if (FrontRoomsPhoneJson.Num(root, "pxPerDot") != PxPerDot || FrontRoomsPhoneJson.Num(root, "w") != 144
+                || FrontRoomsPhoneJson.Num(root, "h") != 12)
+            {
+                Note("Resources/" + StripPath + ".json is not a 144 x 12-dot strip at " + PxPerDot
+                    + " px a dot (pxPerDot, w, h); the strip stays blank.");
+                return false;
+            }
+
+            // The segments each character lights ("segments": {"0": "abcdef", ..., "-": "g", " ": ""}).
+            var segs = FrontRoomsPhoneJson.Obj(root, "segments");
+            if (segs == null) Note("PhoneStrip.json has no \"segments\"; every date segment shows ghosted.");
+            else
+                foreach (var kv in segs)
+                {
+                    var on = kv.Value as string;
+                    if (kv.Key.Length != 1 || kv.Key[0] >= segmentLights.Length || on == null) continue;
+                    var bits = 0;
+                    foreach (var s in on)
+                    {
+                        var k = SegmentNames.IndexOf(s);
+                        if (k >= 0) bits |= 1 << k;
+                    }
+                    segmentLights[kv.Key[0]] = (byte)bits;
+                }
+
+            // The parts: the battery (outline and nub) and bars 1-8 at absolute strip px, the segments from a digit's origin.
+            var parts = FrontRoomsPhoneJson.Obj(root, "parts");
+            names[0] = "frame";
+            for (var i = 0; i < BarCount; i++) names[1 + i] = "bar" + (i + 1);
+            for (var k = 0; k < 7; k++) names[1 + BarCount + k] = SegmentNames[k].ToString();
+            var missing = "";
+            for (var i = 0; i < names.Length; i++)
+                if (Placement(FrontRoomsPhoneJson.Obj(parts, names[i]), out rects[i], out ats[i])) Grow(rects[i], ref boxW, ref boxH);
+                else missing += " " + names[i];
+            if (missing.Length > 0) Note("PhoneStrip.json lacks the parts" + missing + "; they are left off.");
+            return true;
+        }
+
+        // The markets: each language's 8 digit origins and its legend's place in PhoneLegends.png and in the strip. False when
+        // no legend is left to read.
+        bool ReadLanguages()
+        {
+            var languages = FrontRoomsPhoneJson.Obj(root, "languages");
+            if (languages == null)
+            {
+                Note("PhoneStrip.json has no \"languages\"; the strip shows the battery alone.");
+                return false;
+            }
+            codes = new List<string>(languages.Count);
+            legendRects = new List<int[]>(languages.Count);
+            legendAts = new List<int[]>(languages.Count);
+            foreach (var kv in languages)
+            {
+                var node = kv.Value as Dictionary<string, object>;
+                var digits = FrontRoomsPhoneJson.Ints(FrontRoomsPhoneJson.Arr(node, "digits"));
+                if (digits == null || digits.Length != Places)
+                {
+                    Note("PhoneStrip.json: " + kv.Key + " has no " + Places + " digit places; its date is left off.");
+                    digits = new int[0];
+                }
+                int[] rect, at;
+                if (Placement(FrontRoomsPhoneJson.Obj(node, "legend"), out rect, out at)) Grow(rect, ref lw, ref lh);
+                else
+                {
+                    Note("PhoneStrip.json: " + kv.Key + " has no legend; its NO SVC is left off.");
+                    rect = null;
+                }
+                marketsRead[kv.Key] = new Market { Digits = digits };
+                codes.Add(kv.Key);
+                legendRects.Add(rect);
+                legendAts.Add(at);
+            }
+            return lw > 0;
+        }
+
+        /// <summary>An atlas's pixels (GetPixels32: the bottom row first), or null with one warning when it is missing,
+        /// unreadable or not the size its rects were packed into (the bake's atlas is exactly their box: a resize on import,
+        /// such as Non-Power of 2 scaling, would move every part); the asset unloaded at once. Coverage checks them, in the
+        /// next step.</summary>
+        Color32[] ReadPixels(string path, int w, int h, string loss, out TextureFormat read)
+        {
+            read = default(TextureFormat);
+            var tex = Resources.Load<Texture2D>(path);
+            if (tex == null)
+            {
+                Note("needs Resources/" + path + ".png; " + loss + ".");
+                return null;
+            }
+            Color32[] got = null;
+            if (!tex.isReadable || tex.width != w || tex.height != h)
+                Note("needs a readable " + w + " x " + h + " Resources/" + path + ".png (got " + tex.width + " x " + tex.height
+                    + (tex.isReadable ? "" : ", not readable") + "); " + loss
+                    + ". Its import must stay Read/Write, uncompressed, Non-Power of 2 None (the payload's .meta).");
+            else
+            {
+                got = tex.GetPixels32();
+                read = tex.format;
+            }
+            Resources.UnloadAsset(tex);
+            return got;
+        }
+
+        /// <summary>The pixels, or null with one warning when they are not coverage (an import that reads the atlas as Alpha8
+        /// gives red 255 everywhere: REQUIREMENTS J22-J25).</summary>
+        Color32[] Coverage(Color32[] got, string path, TextureFormat read, string loss)
+        {
+            if (got == null) return null;
+            byte lo = 255, hi = 0;
+            for (var i = 0; i < got.Length; i++)
+            {
+                var r = got[i].r;
                 if (r < lo) lo = r;
                 if (r > hi) hi = r;
             }
-            if (lo != 0 || hi == 0)
-            {
-                Warn("Resources/" + path + ".png does not read as coverage (red " + lo + " to " + hi + ", format "
-                    + tex.format + "); " + loss + ". Its import must keep the grey in red (no Alpha8, no alpha from grey).");
-                px = null;
-            }
+            if (lo == 0 && hi != 0) return got;
+            Note("Resources/" + path + ".png does not read as coverage (red " + lo + " to " + hi + ", format "
+                + read + "); " + loss + ". Its import must keep the grey in red (no Alpha8, no alpha from grey).");
+            return null;
         }
-        Resources.UnloadAsset(tex);
-        return px;
     }
 
     /// <summary>Copies a rect (top-down, as the JSON gives it) out of an atlas read bottom-up.</summary>

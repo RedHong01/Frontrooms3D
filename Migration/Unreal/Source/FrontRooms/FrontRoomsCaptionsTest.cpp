@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "FrontRoomsAudioBridge.h"
 #include "FrontRoomsCampaign.h"
+#include "Layout/Margin.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Paths.h"
@@ -39,6 +40,58 @@ bool FFrontRoomsCaptionQueueTest::RunTest(const FString&)
     TestTrue(TEXT("A fourth distinct sound evicts the oldest"), Queue.Lines.Num() == 3 && Queue.Lines[0].Text == TEXT("[A]"));
     Queue.Advance(.21f);
     TestTrue(TEXT("Expired lines leave without reordering others"), Queue.Lines.Num() == 2 && Queue.Lines.Last().Text == TEXT("[C]"));
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsCaptionPhoneClearanceTest, "FrontRooms.UI.Captions.RaisedPhoneClearance",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFrontRoomsCaptionPhoneClearanceTest::RunTest(const FString&)
+{
+    const auto Overlaps = [](FVector2D Bounds)
+    {
+        return FrontRoomsCaptions::PhoneOverlapsCaption(Bounds, 3840., 1920., 920.);
+    };
+
+    TestTrue(TEXT("A phone below the centered caption panel displaces the captions"), Overlaps({1600., 2200.}));
+    TestTrue(TEXT("Partial coverage still displaces the captions"), Overlaps({2820., 3220.}));
+    TestFalse(TEXT("A phone parked beside the panel leaves captions at their authored anchor"), Overlaps({2900., 3500.}));
+    TestFalse(TEXT("Touching the caption panel's right edge is not overlap"), Overlaps({2840., 3200.}));
+    TestFalse(TEXT("Touching the caption panel's left edge is not overlap"), Overlaps({700., 1000.}));
+    TestFalse(TEXT("An empty phone rectangle cannot displace captions"), Overlaps({1900., 1900.}));
+    TestFalse(TEXT("An uninitialized phone viewport cannot displace captions"),
+        FrontRoomsCaptions::PhoneOverlapsCaption({1600., 2200.}, 0., 1920., 920.));
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsHandheldCaptionLayoutTest, "FrontRooms.UI.Captions.HandheldLayout",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFrontRoomsHandheldCaptionLayoutTest::RunTest(const FString&)
+{
+    using namespace FrontRoomsCaptions;
+    const FVector2D Frame(874., 402.);
+    const FVector2D Pixels = Frame * 3.;
+    const auto Single = LayoutHandheld(Frame, FMargin(59.f, 0.f, 44.f, 21.f), 1);
+    const auto Multiple = LayoutHandheld(Frame, FMargin(59.f, 0.f, 44.f, 21.f), 3);
+    TestEqual(TEXT("Use the clamped screen centre with the top 66 points below the reticle"), Multiple.TopCentre, FVector2D(437., 267.));
+    TestEqual(TEXT("A wrapped or new caption never moves the first unoccluded line"), Multiple.RowCentreY(0), Single.RowCentreY(0));
+    TestEqual(TEXT("Captions and wrapped rows use the same 20-point pitch"), Multiple.RowCentreY(2) - Multiple.RowCentreY(1), 20.);
+    TestEqual(TEXT("The panel includes two 5-point vertical margins"), Multiple.PanelHeight, 70.);
+    const auto Clamped = LayoutHandheld(Frame, FMargin(500.f, 220.f, 0.f, 0.f), 1);
+    TestEqual(TEXT("An inset can place the reticle centre off the geometric centre"), Clamped.TopCentre, FVector2D(500., 286.));
+    const FBox2D Body(FVector2D(1100., 0.), FVector2D(1450., 300.));
+    TestEqual(TEXT("At 3x the phone moves the entire panel to leave a 12-point gap"), Multiple.ClearPhone(Frame, Body, Pixels, 1.), 47.);
+    TestEqual(TEXT("Half lift rounds the clearance to the original display point"), Multiple.ClearPhone(Frame, Body, Pixels, .5), 24.);
+    const FBox2D Beside(FVector2D(1700., 0.), FVector2D(1900., 300.));
+    TestEqual(TEXT("The phone outside the 234-point panel preserves the anchor"), Multiple.ClearPhone(Frame, Beside, Pixels, 1.), 0.);
+    const FBox2D Tall(FVector2D(1100., 0.), FVector2D(1450., 1200.));
+    TestEqual(TEXT("The caption panel stops 24 points below the screen top"), Multiple.ClearPhone(Frame, Tall, Pixels, 1.), 243.);
+    TestEqual(TEXT("Western languages retain the original serif face"), FString(HandheldFace(TEXT("ru"))), FString(TEXT("SourceSerif4-Variable.ttf")));
+    TestEqual(TEXT("Simplified Chinese uses its authored regional serif"), FString(HandheldFace(TEXT("zh-Hans"))), FString(TEXT("NotoSerifSC-Regular.ttf")));
+    TestEqual(TEXT("Traditional Chinese uses its authored regional serif"), FString(HandheldFace(TEXT("zh-Hant"))), FString(TEXT("NotoSerifTC-Regular.otf")));
+    TestEqual(TEXT("Japanese uses its authored regional serif"), FString(HandheldFace(TEXT("ja"))), FString(TEXT("NotoSerifJP-Regular.otf")));
+    TestEqual(TEXT("Korean uses its authored regional serif"), FString(HandheldFace(TEXT("ko"))), FString(TEXT("NotoSerifKR-Regular.otf")));
     return !HasAnyErrors();
 }
 

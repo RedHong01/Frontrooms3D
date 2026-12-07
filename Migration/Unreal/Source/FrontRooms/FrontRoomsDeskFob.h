@@ -18,15 +18,5 @@ namespace FrontRoomsDeskFob
         if (auto* Satin = LoadObject<UMaterialInterface>(nullptr, SatinPath)) Key.SetMaterial(Slot, Satin);
     }
 
-    inline void DressTag(UStaticMeshComponent& Tag)
-    {
-        int32 Slot = Tag.GetMaterialIndex(TEXT("Prop_KeyTagNo"));
-        if (Slot == INDEX_NONE) Slot = Tag.GetMaterialIndex(TEXT("Prop_Paper"));
-        if (Slot == INDEX_NONE) return;
-        auto* Print = LoadObject<UMaterialInterface>(nullptr,
-            TEXT("/Game/FrontRooms/UnityImported/Materials/M_Prop_KeyTagNo.M_Prop_KeyTagNo"));
-        if (Print)
-            if (auto* Instance = Tag.CreateDynamicMaterialInstance(Slot, Print))
-                Instance->SetVectorParameterValue(TagTransform, FLinearColor(1.f, 1.f, .9f, -.85f));
-    }
+    void DressTag(UStaticMeshComponent& Tag);
 }

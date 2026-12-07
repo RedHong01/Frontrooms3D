@@ -1,9 +1,26 @@
 #include "FrontRoomsOfficeTerminalProgram.h"
 
+#include "FrontRoomsPhoneCjkFace.h"
+#include "../../../UnrealCore/FrontRoomsTerminalMemoTokens.hpp"
+#include "Containers/StringConv.h"
+
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonSerializer.h"
+
+struct FFrontRoomsOfficeTerminalLocaleFace
+{
+    struct FBand
+    {
+        FIntPoint CellSize = FIntPoint::ZeroValue;
+        TMap<TCHAR, FIntPoint> Origins;
+    };
+
+    TArray<uint8> Pixels;
+    TMap<TCHAR, int32> Slots;
+    FBand Headline, Second;
+};
 
 namespace
 {
@@ -46,69 +63,160 @@ namespace
         return FString::Printf(TEXT("%d:%02d %s"), Hour == 0 ? 12 : Hour, Now.GetMinute(), Now.GetHour() < 12 ? TEXT("AM") : TEXT("PM"));
     }
 
+    using frontrooms::migration::terminalMemo::Tokens;
+
+    FString ExpandTokens(const Tokens& TokenValues, FString Value)
+    {
+        if (!Value.Contains(TEXT("{"), ESearchCase::CaseSensitive)) return Value;
+        const auto Expanded = TokenValues.Expand(FrontRoomsPhoneCjk::ToUtf16(Value));
+        const std::basic_string<UTF16CHAR> Utf16(Expanded.begin(), Expanded.end());
+        const auto Native = StringCast<TCHAR>(Utf16.data(), static_cast<int32>(Utf16.size()));
+        return FString(Native.Length(), Native.Get());
+    }
+
     struct FExpand
     {
-        FDateTime Now;
-        FString Program;
-        int32 Unread = 0, N = 0, M = 0;
-
-        FString operator()(FString String) const
+        FExpand(FDateTime Now, FStringView Language, FString Name, int32 Unread = 0, int32 N = 0, int32 M = 0)
+            : Program(MoveTemp(Name)), Values({Now.GetMonth(), Now.GetDay(), Now.GetHour(), Now.GetMinute()},
+                FrontRoomsPhoneCjk::ToUtf16(Language), FrontRoomsPhoneCjk::ToUtf16(Program), Unread, N, M)
         {
-            if (!String.Contains(TEXT("{"))) return String;
-            const int32 Month = Now.GetMonth();
-            const int32 Day = Month == 2 && Now.GetDay() == 29 ? 28 : Now.GetDay();
-            const FDateTime Game(1990, Month, Day);
-            const int32 PreviousMonth = (Month + 7) % 12 + 1;
-            const int32 PreviousYear = Month > 4 ? 1990 : 1989;
-            const FDateTime Back(PreviousYear, PreviousMonth, FMath::Min(Day, FDateTime::DaysInMonth(PreviousYear, PreviousMonth)));
-            const FDateTime EightDays = Game + FTimespan::FromDays(8);
-            const FDateTime Drill = EightDays + FTimespan::FromDays(
-                (static_cast<int32>(EDayOfWeek::Tuesday) - static_cast<int32>(EightDays.GetDayOfWeek()) + 7) % 7);
-            const TCHAR* Months[] = {TEXT("January"), TEXT("February"), TEXT("March"), TEXT("April"), TEXT("May"), TEXT("June"),
-                TEXT("July"), TEXT("August"), TEXT("September"), TEXT("October"), TEXT("November"), TEXT("December")};
-            const auto Date = [](FDateTime D) { return FString::Printf(TEXT("%d/%02d/%02d"), D.GetMonth(), D.GetDay(), D.GetYear() % 100); };
-            const auto MonthYear = [](FDateTime D) { return FString::Printf(TEXT("%d/%02d"), D.GetMonth(), D.GetYear() % 100); };
-            const TPair<const TCHAR*, FString> Tokens[] = {
-                {TEXT("CLOCK"), Clock(Now)}, {TEXT("DATE_NOW"), Date(Game)}, {TEXT("DATE_BACK4"), Date(Back)},
-                {TEXT("MONTH_NOW"), MonthYear(Game)}, {TEXT("MONTH_BACK4"), MonthYear(Back)},
-                {TEXT("DRILL_WEEKDAY"), TEXT("Tuesday")}, {TEXT("DRILL_MONTH"), Months[Drill.GetMonth() - 1]},
-                {TEXT("DRILL_DAY"), FString::FromInt(Drill.GetDay())}, {TEXT("UNREAD"), FString::FromInt(Unread)},
-                {TEXT("N"), FString::FromInt(N)}, {TEXT("M"), FString::FromInt(M)}, {TEXT("PROGRAM"), Program}
-            };
-            for (const auto& Token : Tokens)
-            {
-                String.ReplaceInline(*(FString(TEXT("{")) + Token.Key + TEXT("}")), *Token.Value, ESearchCase::CaseSensitive);
-                String.ReplaceInline(*(FString(TEXT("{")) + Token.Key + TEXT(":U}")), *Token.Value.ToUpper(), ESearchCase::CaseSensitive);
-            }
-            return String;
         }
+
+        FString operator()(FString Value) const { return ExpandTokens(Values, MoveTemp(Value)); }
+
+        FString Program;
+        Tokens Values;
     };
 
-    uint8 Glyph(TCHAR C)
+    FObject LoadLocaleContent(const FString& Set, FStringView Language)
     {
-        if (C >= 0x20 && C <= 0x7e) return static_cast<uint8>(C);
+        static TMap<FString, FObject> ByLanguageAndSet;
+        const FString Key = FString(Language) / Set;
+        if (const FObject* Cached = ByLanguageAndSet.Find(Key)) return *Cached;
+
+        const FString Path = FPaths::ProjectContentDir() / TEXT("FrontRooms/RuntimeData/Terminal/WorldText") / (Key + TEXT(".json"));
+        FObject Data;
+        FString Json;
+        if (!FFileHelper::LoadFileToString(Json, *Path) ||
+            !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Data) || !Data)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("FrontRooms terminal text '%s' is unavailable; using English."), *Key);
+            Data.Reset();
+        }
+        ByLanguageAndSet.Add(Key, Data);
+        return Data;
+    }
+
+    bool LoadBlockBand(const FObject& Data, int32 Height, FFrontRoomsOfficeTerminalLocaleFace::FBand& Band)
+    {
+        const FString Letters = Text(Data, TEXT("chars"));
+        int32 Width = 0, PixelsHigh = 0, Top = 0, PerRow = 0;
+        if (!Band.Origins.IsEmpty() || Letters.IsEmpty() || Text(Data, TEXT("mode")) != TEXT("halfblock") ||
+            !Data->TryGetNumberField(TEXT("w"), Width) || !Data->TryGetNumberField(TEXT("h"), PixelsHigh) ||
+            !Data->TryGetNumberField(TEXT("top"), Top) || !Data->TryGetNumberField(TEXT("perRow"), PerRow) ||
+            Width < 1 || Width > AtlasWidth || PixelsHigh < 1 || PixelsHigh > Height || Top < 0 || Top >= Height ||
+            PerRow < 1 || PerRow > AtlasWidth / Width || (Letters.Len() - 1) / PerRow + 1 > (Height - Top) / PixelsHigh)
+            return false;
+        Band.CellSize = {Width, PixelsHigh};
+        for (int32 Index = 0; Index < Letters.Len(); ++Index)
+            Band.Origins.Add(Letters[Index], {(Index % PerRow) * Width, Top + (Index / PerRow) * PixelsHigh});
+        return Band.Origins.Num() == Letters.Len();
+    }
+
+    TSharedPtr<const FFrontRoomsOfficeTerminalLocaleFace> ReadLocaleFace(FStringView Language)
+    {
+        static TMap<FString, TSharedPtr<const FFrontRoomsOfficeTerminalLocaleFace>> Cached;
+        const FString Code(Language);
+        if (const auto* Previous = Cached.Find(Code)) return *Previous;
+        const FString Stem = FPaths::ProjectContentDir() / TEXT("FrontRooms/RuntimeData/Terminal/Faces") / Code;
+        FString Json;
+        FObject Data;
+        auto Face = MakeShared<FFrontRoomsOfficeTerminalLocaleFace>();
+        const bool bLoaded = FFileHelper::LoadFileToString(Json, *(Stem + TEXT(".json"))) &&
+            FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Data) && Data &&
+            FFileHelper::LoadFileToArray(Face->Pixels, *(Stem + TEXT(".bin"))) &&
+            Face->Pixels.Num() % AtlasWidth == 0 && Face->Pixels.Num() <= AtlasWidth * 1024;
+        if (!bLoaded)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("FrontRooms terminal face '%s' is unavailable; using English."), *Code);
+            return Cached.Add(Code, nullptr);
+        }
+
+        const FString Half = Text(Data, TEXT("half"));
+        const int32 Height = Face->Pixels.Num() / AtlasWidth;
+        bool bValid = !Half.IsEmpty() && Text(Data, TEXT("wide")).IsEmpty() &&
+            FMath::DivideAndRoundUp(Half.Len(), 16) <= Height / 16;
+        for (int32 Index = 0; Index < Half.Len(); ++Index)
+            Face->Slots.Add(Half[Index], Index + 256);
+        bValid &= Face->Slots.Num() == Half.Len();
+        for (const auto& Value : Array(Data, TEXT("big")))
+        {
+            const auto Entry = Value->AsObject();
+            if (!Entry) { bValid = false; break; }
+            const FString Role = Text(Entry, TEXT("role"));
+            bValid &= Role == TEXT("headline") ? LoadBlockBand(Entry, Height, Face->Headline) :
+                Role == TEXT("second") && LoadBlockBand(Entry, Height, Face->Second);
+        }
+        bValid &= !Face->Second.Origins.IsEmpty();
+        if (!bValid)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("FrontRooms terminal face '%s' is invalid; using English."), *Code);
+            return Cached.Add(Code, nullptr);
+        }
+        return Cached.Add(Code, MoveTemp(Face));
+    }
+
+    FStringView DisplayLocale(FStringView Language)
+    {
+        static constexpr FStringView Authored[] = {
+            TEXTVIEW("de"), TEXTVIEW("es"), TEXTVIEW("fr"), TEXTVIEW("pt-BR"), TEXTVIEW("ru")
+        };
+        for (FStringView Locale : Authored)
+            if (Language.Equals(Locale, ESearchCase::CaseSensitive)) return Locale;
+        return TEXTVIEW("en");
+    }
+
+    int32 Glyph(TCHAR C, const FFrontRoomsOfficeTerminalLocaleFace* Face)
+    {
+        if (C >= 0x20 && C <= 0x7e) return C;
         switch (C)
         {
+        case 0x2500: return 0xc4; // Horizontal box edge.
+        case 0x2502: return 0xb3;
+        case 0x250c: return 0xda;
+        case 0x2510: return 0xbf;
+        case 0x2514: return 0xc0;
+        case 0x2518: return 0xd9;
+        case 0x251c: return 0xc3;
+        case 0x2524: return 0xb4;
+        case 0x2588: return 0xdb;
+        case 0x2580: return 0xdf;
+        case 0x2584: return 0xdc;
         case 0x2191: return 0x18;
         case 0x2193: return 0x19;
         case 0x2192: return 0x1a;
         case 0x2190: return 0x1b;
-        case 0xb7: return 0xfa;
-        default: return '?';
+        case 0x25a0: return 0xfe;
         }
+        if (Face)
+            if (const auto* Slot = Face->Slots.Find(C)) return *Slot;
+        return C == 0xb7 ? 0xfa : '?';
     }
 
-    struct FCell { uint8 Glyph = ' ', Attr = Field; };
+    struct FCell { int32 Glyph = ' '; uint8 Attr = Field; };
     struct FGrid
     {
+        explicit FGrid(const FFrontRoomsOfficeTerminalLocaleFace* InLocaleFace) : LocaleFace(InLocaleFace) {}
+
+        const FFrontRoomsOfficeTerminalLocaleFace* LocaleFace;
         FCell Cells[Rows][Cols];
 
-        void At(int32 Col, int32 Row, uint8 C, uint8 Attr)
+        void At(int32 Col, int32 Row, int32 C, uint8 Attr)
         {
             if (Row >= 0 && Row < Rows && Col >= 0 && Col < Cols) Cells[Row][Col] = {C, Attr};
         }
 
-        void Fill(int32 Col, int32 Row, int32 Count, uint8 C, uint8 Attr)
+        void Fill(int32 Col, int32 Row, int32 Count, int32 C, uint8 Attr)
         {
             for (int32 Index = 0; Index < Count; ++Index) At(Col + Index, Row, C, Attr);
         }
@@ -116,7 +224,7 @@ namespace
         void Put(int32 Col, int32 Row, FStringView Words, uint8 Attr, int32 Count = Cols)
         {
             for (int32 Index = 0; Index < FMath::Min(Count, Words.Len()); ++Index)
-                At(Col + Index, Row, Glyph(Words[Index]), Attr);
+                At(Col + Index, Row, Glyph(Words[Index], LocaleFace), Attr);
         }
 
         void Right(int32 Last, int32 Row, const FString& Words, uint8 Attr) { Put(Last - Words.Len() + 1, Row, Words, Attr); }
@@ -157,15 +265,54 @@ namespace
         return Result;
     }
 
-    void BlockText(FGrid& Grid, const TArray<uint8>& Face, const FBlockFace& Block, const FString& Text, int32 Row, uint8 Attr)
+    void BlockText(FGrid& Grid, const TArray<uint8>& Face, const FBlockFace& Block,
+        const FFrontRoomsOfficeTerminalLocaleFace* Local, const FFrontRoomsOfficeTerminalLocaleFace::FBand* Band,
+        const FString& Text, int32 Row, uint8 Attr)
     {
-        const int32 Width = Text.Len() * (Block.Width + 1) - 1;
-        const int32 Start = (Cols - Width) / 2;
-        for (int32 Letter = 0; Letter < Text.Len(); ++Letter)
-            for (int32 Y = 0; Y < Block.Height; ++Y)
-                for (int32 X = 0; X < Block.Width; ++X)
-                    if (BlockPixel(Face, Block.Band, Text[Letter], X, Y))
-                        Grid.At(Start + Letter * (Block.Width + 1) + X, Row + Y, 0xdb, Attr);
+        const auto FindHalf = [Band](TCHAR Character) -> const FIntPoint*
+        {
+            if (!Band) return nullptr;
+            if (const auto* Origin = Band->Origins.Find(Character)) return Origin;
+            const auto Upper = frontrooms::migration::terminalMemo::detail::Upper(static_cast<char16_t>(Character));
+            return Band->Origins.Find(static_cast<TCHAR>(Upper));
+        };
+        int32 Width = 0, Fit = 0, Gap = 0;
+        for (TCHAR Character : Text)
+        {
+            const bool bHalf = FindHalf(Character) != nullptr;
+            const int32 Next = Width + Gap + (bHalf ? Band->CellSize.X : 2 * Block.Width);
+            if (Next > Cols) break;
+            Width = Next;
+            Gap = bHalf ? 1 : 2;
+            ++Fit;
+        }
+
+        int32 Left = (Cols - Width) / 2;
+        for (int32 Index = 0; Index < Fit; ++Index)
+        {
+            const TCHAR Character = Text[Index];
+            if (const auto* Origin = FindHalf(Character))
+            {
+                for (int32 Y = 0; Y < Band->CellSize.Y; Y += 2)
+                    for (int32 X = 0; X < Band->CellSize.X; ++X)
+                    {
+                        const int32 Pixel = (Origin->Y + Y) * AtlasWidth + Origin->X + X;
+                        const bool bUpper = Local->Pixels[Pixel] != 0;
+                        const bool bLower = Y + 1 < Band->CellSize.Y && Local->Pixels[Pixel + AtlasWidth] != 0;
+                        if (bUpper || bLower)
+                            Grid.At(Left + X, Row + Y / 2, bUpper && bLower ? 0xdb : bUpper ? 0xdf : 0xdc, Attr);
+                    }
+                Left += Band->CellSize.X + 1;
+            }
+            else
+            {
+                for (int32 Y = 0; Y < Block.Height; ++Y)
+                    for (int32 X = 0; X < Block.Width; ++X)
+                        if (BlockPixel(Face, Block.Band, Character, X, Y))
+                            Grid.Fill(Left + X * 2, Row + Y, 2, 0xdb, Attr);
+                Left += Block.Width * 2 + 2;
+            }
+        }
     }
 
     enum class ELine { Rule, Blank, Label, Body };
@@ -247,8 +394,11 @@ namespace
         const int32 Top = FMath::Clamp(BodyBottom - (ItemCount - 1) * 2, BodyTop, 16);
         const int32 HeadBottom = 2 + Head.Height;
         const int32 SecondTop = FMath::Max(HeadBottom, FMath::Min(HeadBottom + 1, Top - 1 - Second.Height));
-        BlockText(Grid, Face, Head, Expand(Text(Main, TEXT("headline"))), 2, Bright);
-        BlockText(Grid, Face, Second, Expand(Text(Main, Machine.Unread() > 0 ? TEXT("second") : TEXT("secondNone"))), SecondTop, Field);
+        const auto* Local = Grid.LocaleFace;
+        BlockText(Grid, Face, Head, Local, Local ? &Local->Headline : nullptr,
+            Expand(Text(Main, TEXT("headline"))), 2, Bright);
+        BlockText(Grid, Face, Second, Local, Local ? &Local->Second : nullptr,
+            Expand(Text(Main, Machine.Unread() > 0 ? TEXT("second") : TEXT("secondNone"))), SecondTop, Field);
         for (int32 I = 0; I < ItemCount; ++I)
         {
             const int32 Row = Top + I * 2;
@@ -374,24 +524,58 @@ TSharedPtr<FFrontRoomsOfficeTerminalProgram> FFrontRoomsOfficeTerminalProgram::L
     return Program;
 }
 
+bool FFrontRoomsOfficeTerminalProgram::NeedsDisplayLanguage(FStringView Language) const
+{
+    return !DisplayLocale(Language).Equals(RequestedLanguage, ESearchCase::CaseSensitive);
+}
+
+bool FFrontRoomsOfficeTerminalProgram::SetDisplayLanguage(FStringView Language)
+{
+    if (!NeedsDisplayLanguage(Language)) return false;
+    RequestedLanguage = DisplayLocale(Language);
+    TSharedPtr<const FFrontRoomsOfficeTerminalLocaleFace> NewFace;
+    FObject NewContent;
+    if (RequestedLanguage != TEXT("en"))
+    {
+        NewFace = ReadLocaleFace(RequestedLanguage);
+        if (NewFace)
+        {
+            NewContent = LoadLocaleContent(Source, RequestedLanguage);
+            if (Text(NewContent, TEXT("program")).IsEmpty() ||
+                Array(NewContent, TEXT("memos")).Num() != Array(Content, TEXT("memos")).Num())
+            {
+                NewContent.Reset();
+                NewFace.Reset();
+            }
+        }
+    }
+    if (LocaleFace == NewFace) return false;
+    LocaleFace = MoveTemp(NewFace);
+    LocaleContent = MoveTemp(NewContent);
+    ScreenLanguage = LocaleFace ? RequestedLanguage : FString(TEXT("en"));
+    return true;
+}
+
 frontrooms::migration::terminal::Shape FFrontRoomsOfficeTerminalProgram::GetShape(FDateTime Now) const
 {
+    const auto& Words = LocaleContent ? LocaleContent : Content;
     Shape Result;
-    const FExpand Expand{Now, Text(Content, TEXT("program"))};
-    for (const auto& Memo : Array(Content, TEXT("memos")))
+    const FExpand Expand{Now, ScreenLanguage, Text(Words, TEXT("program"))};
+    for (const auto& Memo : Array(Words, TEXT("memos")))
         Result.memoMaxScroll.push_back(FMath::Max(0, MemoLines(Memo->AsObject(), Expand).Num() - State::BodyRows));
-    Result.printJobs = FMath::Min(Array(Object(Content, TEXT("list")), TEXT("jobs")).Num(), MaxJobs);
-    Result.helpRows = Array(Object(Content, TEXT("help")), TEXT("rows")).Num();
+    Result.printJobs = FMath::Min(Array(Object(Words, TEXT("list")), TEXT("jobs")).Num(), MaxJobs);
+    Result.helpRows = Array(Object(Words, TEXT("help")), TEXT("rows")).Num();
     return Result;
 }
 
 void FFrontRoomsOfficeTerminalProgram::Raster(const State& Machine, FDateTime Now, TArray<FColor>& Output) const
 {
-    const FExpand Expand{Now, Text(Content, TEXT("program")), Machine.Unread(), Machine.Memo() + 1, Machine.MemoCount()};
+    const auto& Words = LocaleContent ? LocaleContent : Content;
+    const FExpand Expand{Now, ScreenLanguage, Text(Words, TEXT("program")), Machine.Unread(), Machine.Memo() + 1, Machine.MemoCount()};
     const auto Current = Machine.CurrentPanel();
     const TCHAR* Names[] = {TEXT("main"), TEXT("doc"), TEXT("list"), TEXT("help")};
-    const FString PanelTitle = Expand(Text(Object(Content, TEXT("titles")), Names[static_cast<uint8>(Current)]));
-    FGrid Grid{};
+    const FString PanelTitle = Expand(Text(Object(Words, TEXT("titles")), Names[static_cast<uint8>(Current)]));
+    FGrid Grid(LocaleFace.Get());
     Grid.Fill(0, 0, Cols, ' ', Title);
     Grid.Put(1, 0, Expand(Expand.Program), Title);
     Grid.Put((Cols - PanelTitle.Len()) / 2, 0, PanelTitle, Title);
@@ -399,43 +583,60 @@ void FFrontRoomsOfficeTerminalProgram::Raster(const State& Machine, FDateTime No
     FString Message;
     switch (Current)
     {
-    case Panel::Main: DrawMain(Grid, Face, Content, Machine, Expand, Message); break;
-    case Panel::Doc: DrawDoc(Grid, Content, Machine, Expand); break;
-    case Panel::List: DrawList(Grid, Content, Machine, Expand, Message); break;
-    case Panel::Help: DrawHelp(Grid, Content, Machine, Expand); break;
+    case Panel::Main: DrawMain(Grid, Face, Words, Machine, Expand, Message); break;
+    case Panel::Doc: DrawDoc(Grid, Words, Machine, Expand); break;
+    case Panel::List: DrawList(Grid, Words, Machine, Expand, Message); break;
+    case Panel::Help: DrawHelp(Grid, Words, Machine, Expand); break;
     }
     if (const auto Refusal = Machine.CurrentRefusal())
     {
         const TCHAR* Keys[] = {TEXT("notAuthorized"), TEXT("topOfData"), TEXT("bottomOfData")};
-        Message = Expand(Text(Object(Content, TEXT("refusals")), Keys[static_cast<uint8>(*Refusal)]));
+        Message = Expand(Text(Object(Words, TEXT("refusals")), Keys[static_cast<uint8>(*Refusal)]));
     }
     Grid.Put(1, 23, Message, Bright, 77);
-    Footer(Grid, Current, Object(Content, TEXT("words")));
+    Footer(Grid, Current, Object(Words, TEXT("words")));
 
     Output.SetNumUninitialized(Width * Height);
     for (int32 Row = 0; Row < Rows; ++Row)
         for (int32 Col = 0; Col < Cols; ++Col)
         {
             const FCell Cell = Grid.Cells[Row][Col];
-            const int32 FaceX = (Cell.Glyph % 16) * 8, FaceY = (Cell.Glyph / 16) * 16;
+            const int32 Slot = Cell.Glyph >= 256 ? Cell.Glyph - 256 : Cell.Glyph;
+            const auto& Pixels = Cell.Glyph >= 256 ? LocaleFace->Pixels : Face;
+            const int32 FaceX = (Slot % 16) * 8, FaceY = (Slot / 16) * 16;
             const bool bRepeat = Cell.Glyph >= 0xc0 && Cell.Glyph <= 0xdf;
             for (int32 Y = 0; Y < 16; ++Y)
                 for (int32 X = 0; X < 9; ++X)
                 {
                     const bool bInk = (X < 8 || bRepeat) &&
-                        Face[(FaceY + Y) * AtlasWidth + FaceX + FMath::Min(X, 7)] != 0;
+                        Pixels[(FaceY + Y) * AtlasWidth + FaceX + FMath::Min(X, 7)] != 0;
                     Output[(Row * 16 + Y) * Width + Col * 9 + X] = Vga[bInk ? Cell.Attr & 15 : Cell.Attr >> 4];
                 }
         }
 }
 
-FFrontRoomsPhoneDocument FFrontRoomsOfficeTerminalProgram::BuildPhoneMemo(int32 Index, int32 Floor, FDateTime Now) const
+FFrontRoomsPhoneDocument FFrontRoomsOfficeTerminalProgram::BuildPhoneMemo(
+    int32 Index, int32 Floor, FDateTime Now, FStringView Language) const
 {
+    using namespace frontrooms::migration::terminalMemo;
     FFrontRoomsPhoneDocument Result;
-    const auto& Memos = Array(Content, TEXT("memos"));
+    FObject Words = Content;
+    auto EffectiveLanguage = FrontRoomsPhoneCjk::ToUtf16(Language);
+    if (HasLocalizedWords(EffectiveLanguage))
+    {
+        const auto Translated = LoadLocaleContent(Source, Language);
+        const auto& LocalizedMemos = Array(Translated, TEXT("memos"));
+        if (LocalizedMemos.IsValidIndex(Index) && LocalizedMemos[Index]->AsObject()) Words = Translated;
+    }
+    if (Words == Content) EffectiveLanguage = u"en";
+
+    const auto& Memos = Array(Words, TEXT("memos"));
     if (!Memos.IsValidIndex(Index)) return Result;
     const auto Memo = Memos[Index]->AsObject();
-    const FExpand Expand{Now, Text(Content, TEXT("program"))};
+    if (!Memo) return Result;
+    const Tokens MemoTokens({Now.GetMonth(), Now.GetDay(), Now.GetHour(), Now.GetMinute()},
+        EffectiveLanguage, FrontRoomsPhoneCjk::ToUtf16(Text(Words, TEXT("program"))));
+    const auto Expand = [&MemoTokens](FString Value) { return ExpandTokens(MemoTokens, MoveTemp(Value)); };
     const auto& Head = Array(Memo, TEXT("head"));
     const auto& Body = Array(Memo, TEXT("body"));
     const auto At = [&](int32 Line) { return Head.IsValidIndex(Line) ? Expand(Text(Head[Line]->AsObject(), TEXT("value"))) : FString(); };

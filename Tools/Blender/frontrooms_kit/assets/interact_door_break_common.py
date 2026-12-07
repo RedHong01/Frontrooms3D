@@ -23,6 +23,13 @@ What it makes (per stage, 50_rethink 3.3 and 3.7):
   leak      thin emissive cards inside the split (stages M, D1, D2);
   debris    the torn latch strip with its faceplate, splinters and crumb clusters (FINAL), each its own object
             with its origin at its centroid (the baked throw keys move these origins).
+
+Latch section (3D建模, 2026-12-05; opt-in, LATCH_SECTION, off by default): the veneer generator's main() turns it on and
+loads the intact leaf (load_intact_reference), so the cassettes' latch end carries the intact leaf's latch section (its
+fillets, edge-band seams and wear arris at LOD0 and LOD1) with the intact leaf's own normals and UVs there. Off, every
+generator builds what it built before. At TORN (3D建模, 2026-12-05) the cracks beyond the notch lie in the hinge piece: their
+latch end leaves out the faces that lay exactly on the hinge's own latch end (latch_prism, inside), so the two no longer
+z-fight there.
 """
 
 import math
@@ -60,9 +67,17 @@ class Geo:
     def __init__(self):
         self.v = []
         self.f = []
+        # opt-in (LATCH_SECTION): each vertex's undeformed position (Unity, the piece's own frame: no translation, no push),
+        # None per vertex where unknown, and the LOD whose intact reference to_blender copies the normals from
+        self.rest = None
+        self.latch_level = None
 
-    def vert(self, p):
+    def vert(self, p, rest=None):
         self.v.append((float(p[0]), float(p[1]), float(p[2])))
+        if rest is not None or self.rest is not None:
+            if self.rest is None:
+                self.rest = [None] * (len(self.v) - 1)
+            self.rest.append((float(rest[0]), float(rest[1]), float(rest[2])) if rest is not None else None)
         return len(self.v) - 1
 
     def face(self, idx, slot, uv="box", hint=None):
@@ -80,6 +95,11 @@ class Geo:
 
     def extend(self, other):
         base = len(self.v)
+        if other.rest is not None or self.rest is not None:
+            self.rest = (self.rest if self.rest is not None else [None] * base) + \
+                (other.rest if other.rest is not None else [None] * len(other.v))
+        if other.latch_level is not None:
+            self.latch_level = other.latch_level
         self.v.extend(other.v)
         for idx, slot, uv in other.f:
             self.f.append((tuple(i + base for i in idx), slot, uv))
@@ -198,10 +218,13 @@ def _earclip(poly):
 
 
 # ===================================================================== primitives
-def prism(outline, x0, x1, cap_lo=VENEER, cap_hi=VENEER, wall=None, xoff=None):
+def prism(outline, x0, x1, cap_lo=VENEER, cap_hi=VENEER, wall=None, xoff=None, latch=None):
     """A solid across X from x0 to x1 over a simple (z, y) outline. wall(z_mid, y_mid, dz, dy) -> slot.
     xoff(y, z) -> extra X shift per vertex (the strip's bend). Caps take the "box" mapping (veneer continuity),
-    walls take "core"."""
+    walls take "core". latch (opt-in, LATCH_SECTION): dict(level, dx) -> latch_prism (the outline's latch end carries the
+    intact leaf's latch section)."""
+    if latch is not None:
+        return latch_prism(outline, x0, x1, cap_lo, cap_hi, wall, xoff, latch)
     g = Geo()
     poly = clean(outline)
     if area2(poly) < 0:
@@ -220,6 +243,195 @@ def prism(outline, x0, x1, cap_lo=VENEER, cap_hi=VENEER, wall=None, xoff=None):
         slot = wall((za + zb) * .5, (ya + yb) * .5, dz, dy) if wall else CORE
         # CCW outline: the outward normal of edge (dz, dy) is (dy, -dz) in (z, y)
         g.face([lo[i], lo[j], hi[j], hi[i]], slot, "core", hint=(0, -dz, dy))
+    return g
+
+
+# ===================================================================== the intact leaf's latch section (opt-in)
+# (3D建模, 2026-12-05) The cassettes were lofted with a square latch end (one quad across the 44 mm), where the intact leaf
+# (da.slab over da.leaf_section) has 1.5 mm two-segment fillets, 0.3 mm edge-band V seams at X +-0.0185 (LOD0) and a 3 mm
+# latch arris between its wear rings Y 0.85-1.20 (LOD1: one 45 deg chamfer; LOD2: square), so the arris and its seams
+# jumped at the swap. With LATCH_SECTION on (the veneer generator's main() sets it and calls load_intact_reference), every
+# cassette prism whose outline reaches the latch end lofts that end over the intact section at the same Y (the wear rings
+# inserted where an edge crosses them), so the cassette's latch end IS the intact surface; to_blender then gives every
+# corner lying on it the intact leaf's own corner normal and UV (INTACT_REF). Off (the default) nothing here runs.
+LATCH_SECTION = False
+LATCH_SEAMS = (-0.0185, 0.0185)                                        # interact_door_leaf_veneer_da.SEAMS
+LATCH_WEAR = ((0.80, da.ARRIS), (0.85, 0.003), (1.20, 0.003), (1.25, da.ARRIS))   # da.slab's wear rings (veneer WEAR_Y)
+_PROFILES = {}
+
+
+def _profile_r(level, r):
+    """The intact section's latch run for arris radius r, X increasing: (-X face, fillet start) .. (+X face, fillet start)."""
+    key = (level, r)
+    if key not in _PROFILES:
+        sec = da.leaf_section(0.0, level, r_l=r, seams=LATCH_SEAMS)
+        zmin = LATCH_Z - (r if level < 2 else 0.0) - 1e-6          # the section is float32 (mathutils)
+        run = []
+        for x, z in sec:
+            if z >= zmin:
+                run.append((float(x), float(z)))
+            elif run:
+                break
+        run.reverse()
+        assert all(b[0] > a[0] for a, b in zip(run, run[1:])), "latch run not monotone in X"
+        assert abs(run[0][0] + LEAF_X) < 1e-6 and abs(run[-1][0] - LEAF_X) < 1e-6, run
+        _PROFILES[key] = run
+    return _PROFILES[key]
+
+
+def latch_profile(level, y):
+    """The intact latch section at height y (the slab lofts linearly between its wear rings)."""
+    (y0, r0), (y1, r1), (y2, r2), (y3, r3) = LATCH_WEAR
+    if y <= y0 or y >= y3:
+        return _profile_r(level, r0)
+    if y1 <= y <= y2:
+        return _profile_r(level, r1)
+    a, b, t = (r0, r1, (y - y0) / (y1 - y0)) if y < y1 else (r2, r3, (y - y2) / (y3 - y2))
+    pa, pb = _profile_r(level, a), _profile_r(level, b)
+    return [(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t) for p, q in zip(pa, pb)]
+
+
+def clip_profile(prof, xa, xb):
+    """The profile between X = xa and X = xb (both ends interpolated onto it)."""
+    def at(x):
+        for p in (prof[0], prof[-1]):
+            if abs(x - p[0]) < 1e-6:                 # a face (the section is float32: keep the exact X, its Z)
+                return (x, p[1])
+        for p, q in zip(prof, prof[1:]):
+            if p[0] <= x <= q[0]:
+                t = 0.0 if q[0] == p[0] else (x - p[0]) / (q[0] - p[0])
+                return (x, p[1] + (q[1] - p[1]) * t)
+        raise ValueError("x %.6f outside the latch section" % x)
+    out = [at(xa)]
+    out += [p for p in prof if xa + 1e-6 < p[0] < xb - 1e-6]
+    out.append(at(xb))
+    return out
+
+
+def _shared_runs(level, y, ring, dx):
+    """latch["inside"] (3D建模, 2026-12-05): a latch ring (this piece's rest X; drawn translated by dx) against the hinge
+    piece's latch section at the same height (latch_profile, untranslated): where both are flat at the latch end over the same
+    X they are one surface. Returns the ring with each such run's ends added where they fall inside a segment (Z on the
+    segment), and per segment of that ring whether it lies in a run. Flat: within 1 um of the latch end (the section is
+    float32: its flat points sit 0.995 +- 1e-8; the seam's floor is 0.3 mm down, the fillet's first point 0.44 mm)."""
+    zf = max(p[1] for p in ring)
+
+    def flats(prof, off):
+        return [(p[0] - off, q[0] - off) for p, q in zip(prof, prof[1:]) if abs(p[1] - zf) < 1e-6 and abs(q[1] - zf) < 1e-6]
+    hinge = flats(latch_profile(level, y), dx)  # the hinge's flats in this piece's rest frame
+    runs = [(max(a0, b0), min(a1, b1)) for a0, a1 in flats(ring, 0.0) for b0, b1 in hinge if min(a1, b1) - max(a0, b0) > 1e-9]
+    out = list(ring)
+    for x in sorted({x for r in runs for x in r}):
+        if any(abs(x - p[0]) < 1e-9 for p in out):
+            continue
+        k = next(i for i in range(len(out) - 1) if out[i][0] < x < out[i + 1][0])
+        (xa, za), (xb, zb) = out[k], out[k + 1]
+        assert abs(za - zf) < 1e-6 and abs(zb - zf) < 1e-6, "a shared run ends off the flat (x %.5f)" % x
+        out.insert(k + 1, (x, za + (zb - za) * (x - xa) / (xb - xa)))
+    go = [any(r0 - 1e-9 <= p[0] and q[0] <= r1 + 1e-9 for r0, r1 in runs) for p, q in zip(out, out[1:])]
+    return out, go
+
+
+def latch_prism(outline, x0, x1, cap_lo, cap_hi, wall, xoff, latch):
+    """prism() whose latch end (outline points at Z = LATCH_Z) carries the intact section between X = x0 and x1 (in the
+    piece's own frame: the piece is translated by latch["dx"] and pushed by xoff): latch edges loft over the section
+    (rings at their ends and at the wear rings they cross), the end walls at a latch point close over it (Y-constant
+    polygons, tessellated), each cap takes its own side's Z at the latch points (the fillet starts 1.5 / 3 mm below the
+    latch end on the faces). Every vertex records its rest position (piece frame) for the normal transfer.
+    latch["inside"] (3D建模, 2026-12-05; the TORN cracks): the piece lies in the hinge piece, whose latch end (untranslated)
+    is the same section at the same height. Where both are flat at the latch end over the same X they were two coplanar
+    same-facing faces (z-fighting): there this piece's latch faces are left out and the hinge's shows alone. They stay where
+    the hinge's latch end dips (its edge-band seam, its fillet) or has ended (past the burst face), so the drawn surface is
+    the two pieces' union as before. A ring point is added where such a run ends inside a face (_shared_runs); the end walls
+    keep their own ring (the added corners lie on their top edge, inside the hinge's latch end or on the corner that covers
+    its fillet)."""
+    level, dx = latch["level"], float(latch.get("dx", 0.0))
+    inside = bool(latch.get("inside", False))
+    assert level in INTACT_REF, "LATCH_SECTION needs load_intact_reference() first (the latch end's normals and UVs)"
+    assert not (inside and xoff is not None), "latch inside: a pushed piece has no shared latch end"
+    g = Geo()
+    g.rest = []
+    g.latch_level = level
+    poly = clean(outline)
+    if area2(poly) < 0:
+        poly = list(reversed(poly))
+    sh = xoff or (lambda y, z: 0.0)
+    # a pushed piece (xoff: the D2 strip, whose cap is a fan from its two unpushed latch corners, as landed) gets no wear
+    # rings: a point added on its latch edge would re-fan the bent cap and redraw its shading; its latch end takes the
+    # section at its two ends (Y 0.62 / 1.42: the 1.5 mm arris)
+    bent = xoff is not None
+    isl = [abs(z - LATCH_Z) < 1e-9 for z, _y in poly]
+    pts = []                                    # (z, y, on the latch end)
+    for i in range(len(poly)):
+        j = (i + 1) % len(poly)
+        pts.append((poly[i][0], poly[i][1], isl[i]))
+        if isl[i] and isl[j] and not bent:
+            ya, yb = poly[i][1], poly[j][1]
+            ins = sorted((wy for wy, _r in LATCH_WEAR if min(ya, yb) + 1e-9 < wy < max(ya, yb) - 1e-9), reverse=yb < ya)
+            pts += [(LATCH_Z, wy, True) for wy in ins]
+    n = len(pts)
+    xa, xb = x0 - dx, x1 - dx
+    rings = []
+    for z, y, onl in pts:
+        rings.append(clip_profile(latch_profile(level, y), xa, xb) if onl else [(xa, z), (xb, z)])
+    # each latch ring moves as one: by xoff at an outline point, and at an inserted wear ring by the linear interpolation of
+    # its edge's two ends (the landed latch line was that straight edge: the D2 strip's latch end stays unpushed, as landed)
+    offs = [sh(y, z) if (not onl or any(abs(y - q[1]) < 1e-12 and abs(z - q[0]) < 1e-12 for q in poly)) else None
+            for z, y, onl in pts]
+    for k in range(n):
+        if offs[k] is None:
+            a_ = next(i for i in range(k - 1, k - n, -1) if offs[i % n] is not None) % n
+            b_ = next(i for i in range(k + 1, k + n) if offs[i % n] is not None) % n
+            ya_, yb_, y_ = pts[a_][1], pts[b_][1], pts[k][1]
+            offs[k] = offs[a_] + (offs[b_] - offs[a_]) * (y_ - ya_) / (yb_ - ya_)
+    # a pushed piece keeps its own (landed) shading on its bent caps: only its latch rings, which stay where they are (its
+    # latch corners are unpushed, as landed), record a rest position and carry the intact normals
+    if bent:
+        assert all(abs(o) < 1e-12 for o, (_z, _y, onl) in zip(offs, pts) if onl), "a pushed latch ring would need a turn"
+    vid = []
+    for (z, y, onl), ring, o in zip(pts, rings, offs):
+        vid.append([g.vert((xp + dx + (o if onl else sh(y, zp)), y, zp), rest=(xp, y, zp) if (onl or not bent) else None)
+                    for xp, zp in ring])
+    # the latch faces' rings, corners and left-out segments (inside, docstring; otherwise the rings above): added corners come
+    # after every other vertex of the piece, so those keep their order
+    lring, lvid, lgo = list(rings), list(vid), [None] * n
+    if inside:
+        for k, ((z, y, onl), o) in enumerate(zip(pts, offs)):
+            if onl:
+                lring[k], lgo[k] = _shared_runs(level, y, rings[k], dx)
+                old = {xp: i for (xp, _zp), i in zip(rings[k], vid[k])}
+                lvid[k] = [old[xp] if xp in old else g.vert((xp + dx + o, y, zp), rest=(xp, y, zp)) for xp, zp in lring[k]]
+    lo = [r[0] for r in vid]
+    hi = [r[-1] for r in vid]
+    for ids, slot, hint in ((lo, cap_lo, (-1, 0, 0)), (hi, cap_hi, (1, 0, 0))):
+        side = [(g.v[i][2], g.v[i][1]) for i in ids]
+        assert abs(area2(side)) > 1e-10 and area2(side) > 0, "latch cap outline flipped"
+        for t in tessellate(side):
+            g.face([ids[i] for i in t], slot, "box", hint=hint)
+    for k in range(n):
+        j = (k + 1) % n
+        (za, ya, la), (zb, yb, lb) = pts[k], pts[j]
+        dz, dy = zb - za, yb - ya
+        slot = wall((za + zb) * .5, (ya + yb) * .5, dz, dy) if wall else CORE
+        A, B = vid[k], vid[j]
+        if la and lb:
+            A, B = lvid[k], lvid[j]
+            assert len(A) == len(B), "latch rings differ (%d, %d) at Y %.4f-%.4f" % (len(A), len(B), ya, yb)
+            assert lgo[k] == lgo[j], "latch inside: the rings' shared runs differ at Y %.4f-%.4f" % (ya, yb)
+            for q in range(len(A) - 1):
+                if lgo[k] is not None and lgo[k][q]:
+                    continue                    # one surface with the hinge piece's latch end: left out (inside, docstring)
+                (xp, zp), (xq, zq) = lring[k][q], lring[k][q + 1]
+                # the section segment's outward normal (X, Z) = (-(dz), dx) for X increasing
+                g.face([A[q], B[q], B[q + 1], A[q + 1]], VENEER, "box", hint=(-(zq - zp), 0.0, xq - xp))
+        elif la or lb:
+            assert abs(dy) < 1e-9, "a latch end wall off a constant Y (%.5f -> %.5f)" % (ya, yb)
+            loop = list(A) + list(reversed(B))
+            flat = [(g.v[i][0], g.v[i][2]) for i in loop]
+            for t in tessellate(flat):
+                g.face([loop[i] for i in t], slot, "core", hint=(0, -dz, dy))
+        else:
+            g.face([A[0], B[0], B[-1], A[-1]], slot, "core", hint=(0, -dz, dy))
     return g
 
 
@@ -525,6 +737,10 @@ def cassette(motif, name, lod, seed=0):
     x0, x1 = -LEAF_X, LEAF_X
     torn = name == "TORN"
     petal = name in ("D2", "TORN")
+
+    def L(dx=0.0, inside=False):
+        # opt-in: the prisms that reach the latch end carry the intact section there (LOD0, LOD1; the intact LOD2 is square)
+        return dict(level=lod, dx=dx, inside=inside) if LATCH_SECTION and lod < 2 else None
     if torn:
         st = Stage(motif, "D2", lod)
         nout = notch_outline(st, random.Random(7000 + seed))
@@ -537,9 +753,10 @@ def cassette(motif, name, lod, seed=0):
         lip = [(st.z_h(y), y) for y in st.ys(py0, py1)]
         foot = [(z - pw + 0.012 * math.sin(7.0 * y + 1.3), y) for z, y in lip]
         petal_poly = list(reversed(lip)) + foot     # the lip top -> bottom, then the foot line bottom -> top
-        g.extend(prism(hinge, x0, x1 - SKIN_T, cap_lo=VENEER, cap_hi=CHIP, wall=wall_slot))
+        g.extend(prism(hinge, x0, x1 - SKIN_T, cap_lo=VENEER, cap_hi=CHIP, wall=wall_slot, latch=L()))
         skin = _skin_minus(hinge, lip, foot, st)
-        g.extend(prism(skin, x1 - SKIN_T, x1, cap_lo=CHIP, cap_hi=VENEER, wall=lambda z, y, dz, dy: STILE if z > 0.86 else CORE))
+        g.extend(prism(skin, x1 - SKIN_T, x1, cap_lo=CHIP, cap_hi=VENEER, wall=lambda z, y, dz, dy: STILE if z > 0.86 else CORE,
+                       latch=L()))
         # the petal: the same skin, peeled about its foot line (the hinge-side edge) toward +X
         pg = prism(petal_poly, x1 - SKIN_T, x1, cap_lo=STILE, cap_hi=VENEER, wall=lambda *a: STILE)
         fz = sum(z for z, _y in foot) / len(foot)
@@ -556,7 +773,7 @@ def cassette(motif, name, lod, seed=0):
         g.extend(pg)
         info["petal_hinge"] = (x1, (py0 + py1) * .5, fz)
     else:
-        g.extend(prism(hinge, x0, x1, wall=wall_slot))
+        g.extend(prism(hinge, x0, x1, wall=wall_slot, latch=L()))
     # The latch strip(s).
     if not torn:
         if name == "D1":
@@ -565,19 +782,21 @@ def cassette(motif, name, lod, seed=0):
             proud = [0.0015, 0.0035, 0.0040, 0.0020]
             for k in range(4):
                 d = proud[k]
-                g.extend(prism(_strip_outline(st, cuts[k], cuts[k + 1]), x0 + d, x1 + d, wall=wall_slot))
+                g.extend(prism(_strip_outline(st, cuts[k], cuts[k + 1]), x0 + d, x1 + d, wall=wall_slot, latch=L(d)))
         else:
-            g.extend(prism(_strip_outline(st, st.y0, st.y1), x0, x1, wall=wall_slot, xoff=lambda y, z: st.push(y)))
+            g.extend(prism(_strip_outline(st, st.y0, st.y1), x0, x1, wall=wall_slot, xoff=lambda y, z: st.push(y), latch=L()))
         # the faceplate on the latch end (it rides on the strip)
         fy = 1.000
         fx = st.push(fy) if name == "D2" else (0.0035 if name == "D1" else 0.0)
         g.extend(box((-0.0143 + fx, fy - 0.0286, LATCH_Z - 0.0012), (0.0143 + fx, fy + 0.0286, LATCH_Z + 0.0003), BRASS))
         info["strip_dx_latch"] = fx
     else:
-        # the split beyond the notch stays as open cracks, the stile there knocked 5 mm out
+        # the split beyond the notch stays as open cracks, the stile there knocked 5 mm out. They lie in the hinge piece (its
+        # TORN outline keeps the strip region beyond the notch), so their latch end leaves out what is the hinge's own latch
+        # end (latch_prism, inside; 3D建模, 2026-12-05: those faces were exactly coplanar with the hinge's, a z-fight)
         for ya, yb in ((st.y0, NOTCH[0] - 0.012), (NOTCH[1] + 0.012, st.y1)):
             if yb - ya > 0.02:
-                g.extend(prism(_strip_outline(st, ya, yb), x0 + 0.005, x1 + 0.005, wall=wall_slot))
+                g.extend(prism(_strip_outline(st, ya, yb), x0 + 0.005, x1 + 0.005, wall=wall_slot, latch=L(0.005, inside=True)))
         info["strip_dx_latch"] = 0.0
         info["notch"] = (LATCH_Z, NOTCH[0], NOTCH[1])
     # The lock chassis in the bore (zinc case of the bored lock), from stage M on.
@@ -819,17 +1038,23 @@ def to_blender(geo, name, smooth_angle=35.0, origin=None):
     vs = [bm.verts.new(dc.U(p[0] - ox[0], p[1] - ox[1], p[2] - ox[2])) for p in geo.v]
     slots = []
     modes = []
+    src = []                                    # per created face: its Geo vertex ids in loop order (the normal transfer)
+    ref = INTACT_REF.get(geo.latch_level) if (geo.rest is not None and origin is None) else None
     for idx, slot, uv in geo.f:
         if len(set(idx)) < 3:
             continue
+        bidx = list(reversed(idx))              # U() is a reflection: reverse to keep outward
+        if ref is not None and len(bidx) == 4:
+            bidx = ref.match_order(bidx, geo.rest)
         try:
-            f = bm.faces.new([vs[i] for i in reversed(idx)])   # U() is a reflection: reverse to keep outward
+            f = bm.faces.new([vs[i] for i in bidx])
         except ValueError:
             continue
         if slot not in slots:
             slots.append(slot)
         f.material_index = slots.index(slot)
         modes.append((f, uv))
+        src.append(bidx)
     bm.normal_update()
     layer = bm.loops.layers.uv.verify()
     for f, uv in modes:
@@ -858,8 +1083,197 @@ def to_blender(geo, name, smooth_angle=35.0, origin=None):
         flat = abs(n.x) > 0.99                   # Blender X = -Unity X: the leaf's two faces
         for _li in poly.loop_indices:
             cn.append((n.x, n.y, n.z) if flat else (0.0, 0.0, 0.0))
+    if geo.rest is not None and origin is None and INTACT_REF.get(geo.latch_level) is not None:
+        cn = carry_intact(geo, obj, src, cn, smooth_angle)
     me.normals_split_custom_set(cn)
     return obj
+
+
+# ===================================================================== the intact leaf's normals (opt-in, with LATCH_SECTION)
+INTACT_REF = {}          # {LOD: IntactRef} of the intact leaf the cassettes stand for (load_intact_reference)
+CARRY_TOL = 2e-6         # a rest corner within 2 um of the intact surface ...
+CARRY_COS = math.cos(math.radians(5.0))   # ... whose face agrees with the intact face within 5 deg takes its normal
+
+
+def _cpt(p, a, b, c):
+    """Closest point on triangle abc to p and its barycentric weights (Ericson), Python doubles."""
+    ab, ac, ap = sub(b, a), sub(c, a), sub(p, a)
+    d1, d2 = dot(ab, ap), dot(ac, ap)
+    if d1 <= 0 and d2 <= 0:
+        return a, (1.0, 0.0, 0.0)
+    bp = sub(p, b)
+    d3, d4 = dot(ab, bp), dot(ac, bp)
+    if d3 >= 0 and d4 <= d3:
+        return b, (0.0, 1.0, 0.0)
+    vc = d1 * d4 - d3 * d2
+    if vc <= 0 and d1 >= 0 and d3 <= 0:
+        v = d1 / (d1 - d3)
+        return add(a, mul(ab, v)), (1.0 - v, v, 0.0)
+    cp = sub(p, c)
+    d5, d6 = dot(ab, cp), dot(ac, cp)
+    if d6 >= 0 and d5 <= d6:
+        return c, (0.0, 0.0, 1.0)
+    vb = d5 * d2 - d1 * d6
+    if vb <= 0 and d2 >= 0 and d6 <= 0:
+        w = d2 / (d2 - d6)
+        return add(a, mul(ac, w)), (1.0 - w, 0.0, w)
+    va = d3 * d6 - d5 * d4
+    if va <= 0 and (d4 - d3) >= 0 and (d5 - d6) >= 0:
+        w = (d4 - d3) / ((d4 - d3) + (d5 - d6))
+        return add(b, mul(sub(c, b), w)), (0.0, 1.0 - w, w)
+    den = 1.0 / (va + vb + vc)
+    v, w = vb * den, vc * den
+    return add(a, add(mul(ab, v), mul(ac, w))), (1.0 - v - w, v, w)
+
+
+class IntactRef:
+    """An intact LOD mesh (Unity frame, doubles): triangles with their corner normals, in a uniform grid of padded boxes."""
+
+    def __init__(self, verts, tris, norms, polys=None, uvs=None, cell=0.02, pad=1e-4):
+        self.v, self.t, self.n = verts, tris, norms
+        self.uv = uvs                           # per triangle: its three corner UVs (the intact's texture mapping)
+        self.polys = polys or {}                # sorted rounded corners -> the intact quad's corners in its loop order
+        # loft quads (two section lines of constant X, Z): (line pair) -> [(y low, y high, line of the first corner, first
+        # corner at the low end)]
+        self.lofts = {}
+        for P in self.polys.values():
+            lines = {}
+            for k in P:
+                lines.setdefault((k[0], k[2]), []).append(k[1])
+            if len(lines) == 2 and all(len(v) == 2 and abs(v[0] - v[1]) > 1e-6 for v in lines.values()):
+                lk = tuple(sorted(lines))
+                ys = sorted(lines[lk[0]])
+                if sorted(lines[lk[1]]) == ys:
+                    first = (P[0][0], P[0][2])
+                    self.lofts.setdefault(lk, []).append((ys[0], ys[1], first, abs(P[0][1] - ys[0]) < 1e-9))
+        self.fn = [norm(cross(sub(verts[b], verts[a]), sub(verts[c], verts[a]))) for a, b, c in tris]
+        self.cell, self.cells = cell, {}
+        for k, (a, b, c) in enumerate(tris):
+            P = (verts[a], verts[b], verts[c])
+            lo = [min(q[j] for q in P) - pad for j in range(3)]
+            hi = [max(q[j] for q in P) + pad for j in range(3)]
+            for x in range(int(lo[0] // cell), int(hi[0] // cell) + 1):
+                for y in range(int(lo[1] // cell), int(hi[1] // cell) + 1):
+                    for z in range(int(lo[2] // cell), int(hi[2] // cell) + 1):
+                        self.cells.setdefault((x, y, z), []).append(k)
+
+    def match_order(self, bidx, rest):
+        """A quad lying on an intact quad (rest corners, 10 um) starts at the intact quad's first corner: a twisted quad (the
+        wear rings' transitions) then splits along the same diagonal in every importer (Blender, Unity)."""
+        if any(rest[i] is None for i in bidx):
+            return bidx
+        keys = [tuple(round(c, 5) for c in rest[i]) for i in bidx]
+        target = self.polys.get(tuple(sorted(keys)))
+        if target is not None:
+            for r in range(4):
+                if keys[r:] + keys[:r] == target:
+                    return bidx[r:] + bidx[:r]
+            return bidx
+        # a quad inside a longer intact loft quad (the same two section lines, a shorter Y span): split it on the diagonal
+        # parallel to the intact quad's (from the same line's same end), so it interpolates the intact normals the same way
+        lines = {}
+        for k in keys:
+            lines.setdefault((k[0], k[2]), []).append(k[1])
+        if len(lines) != 2 or any(len(v) != 2 for v in lines.values()):
+            return bidx
+        lk = tuple(sorted(lines))
+        y0, y1 = sorted(lines[lk[0]])
+        if sorted(lines[lk[1]]) != [y0, y1]:
+            return bidx
+        for ya, yb, line, low in self.lofts.get(lk, ()):
+            if ya - 1e-5 <= y0 and y1 <= yb + 1e-5:
+                want = (line, y0 if low else y1)          # the cassette quad's first corner: that line's same end
+                for r in range(4):
+                    if (keys[r][0], keys[r][2]) == line and abs(keys[r][1] - want[1]) < 1e-9:
+                        return bidx[r:] + bidx[:r]
+        return bidx
+
+    def sample(self, p, face_n):
+        """(normal, uv) of the intact interpolated at p, from the coincident triangle (<= CARRY_TOL) best aligned with face_n,
+        or None (p off the surface, or no coincident face within 5 deg)."""
+        best = None
+        for k in self.cells.get(tuple(int(p[j] // self.cell) for j in range(3)), ()):
+            a, b, c = self.t[k]
+            q, w = _cpt(p, self.v[a], self.v[b], self.v[c])
+            d = sub(q, p)
+            if dot(d, d) > CARRY_TOL * CARRY_TOL:
+                continue
+            al = dot(self.fn[k], face_n)
+            if al >= CARRY_COS and (best is None or al > best[0] + 1e-12):
+                best = (al, k, w)
+        if best is None:
+            return None
+        _al, k, w = best
+        na, nb, nc = self.n[k]
+        ua, ub, uc = self.uv[k]
+        return (norm(add(add(mul(na, w[0]), mul(nb, w[1])), mul(nc, w[2]))),
+                (ua[0] * w[0] + ub[0] * w[1] + uc[0] * w[2], ua[1] * w[0] + ub[1] * w[1] + uc[1] * w[2]))
+
+
+def load_intact_reference(module):
+    """Build the intact leaf (its generator through kitlib, as kitcut.build_intact does) and keep each finished LOD's
+    triangles, corner normals and UVs (what its FBX holds) and its quads in INTACT_REF, Unity frame. Its objects stay in the
+    scene until the caller's next reset_scene()."""
+    import kitlib
+    # the latch section above is this leaf's: its seams and wear rings must be LATCH_SEAMS and LATCH_WEAR's heights
+    assert tuple(getattr(module, "SEAMS", LATCH_SEAMS)) == LATCH_SEAMS, "%s: SEAMS differ from LATCH_SEAMS" % module.NAME
+    assert tuple(getattr(module, "WEAR_Y", [y for y, _r in LATCH_WEAR])) == tuple(y for y, _r in LATCH_WEAR), \
+        "%s: WEAR_Y differs from LATCH_WEAR" % module.NAME
+    kit = kitlib.Kit(module.NAME)
+    module.build(kit)
+    kit.finish(getattr(module, "SMOOTH_ANGLE", 35.0))
+    kit.make_lods(getattr(module, "LODS", None))
+    objs = {0: kit.object}
+    objs.update({lv: o for lv, o in kit.lods.items() if o is not None})
+    for lv, o in objs.items():
+        me = o.data
+        mw = o.matrix_world
+        rot = mw.to_3x3()
+        me.calc_loop_triangles()
+        cn = me.corner_normals
+        verts = [dc.to_unity(tuple(mw @ v.co)) for v in me.vertices]
+        verts = [(float(a), float(b), float(c)) for a, b, c in verts]
+        tris, norms, uvs = [], [], []
+        uvl = me.uv_layers.active.data
+        for lt in me.loop_triangles:
+            # to_unity is a reflection: reverse each triangle so its Unity-frame winding stays outward
+            a_, b_, c_ = lt.vertices
+            la, lb, lc = lt.loops
+            tris.append((a_, c_, b_))
+            norms.append(tuple(norm(tuple(float(x) for x in dc.to_unity(tuple((rot @ cn[li].vector).normalized())))) for li in (la, lc, lb)))
+            uvs.append(tuple((float(uvl[li].uv[0]), float(uvl[li].uv[1])) for li in (la, lc, lb)))
+        polys = {}
+        for poly in me.polygons:
+            if poly.loop_total == 4:
+                P = [tuple(round(c, 5) for c in verts[me.loops[li].vertex_index]) for li in poly.loop_indices]
+                polys[tuple(sorted(P))] = P
+        INTACT_REF[lv] = IntactRef(verts, tris, norms, polys, uvs)
+    return INTACT_REF
+
+
+def carry_intact(geo, obj, src, cn, smooth_angle):
+    """Corner normals of a cassette part (opt-in): every face whose corners all have a rest position (latch_prism: the
+    hinge piece, the M / D1 / TORN strips, the D2 strip's latch end) takes, at each corner whose rest position lies on the
+    intact leaf's surface with the face (at rest) agreeing with the intact face, the intact corner normal there, outright:
+    those pieces are undeformed or only translated (D1 proud, TORN knocked out), so the turn is the identity. Such a corner
+    also takes the intact's UV there (the texture rides with the wood when a strip is translated). Every other corner keeps
+    cn and its own UV (the cut walls, the split lips, the chassis, splinters, the petal, the D2 strip's bent caps)."""
+    from mathutils import Vector
+    ref = INTACT_REF[geo.latch_level]
+    me = obj.data
+    uvl = me.uv_layers.active.data
+    out = list(cn)
+    for k, poly in enumerate(me.polygons):
+        ids = src[k]
+        if any(geo.rest[i] is None for i in ids):
+            continue
+        fn = norm(newell([geo.rest[i] for i in reversed(ids)]))   # the Geo order: outward in Unity
+        for li, vi in zip(poly.loop_indices, ids):
+            hit = ref.sample(geo.rest[vi], fn)
+            if hit is not None:
+                out[li] = tuple(Vector(dc.U(*hit[0])).normalized())
+                uvl[li].uv = hit[1]
+    return out
 
 
 def uv_of(p, n, mode):

@@ -13,6 +13,20 @@ namespace FrontRoomsPhoneLcdOptics
     inline constexpr int32 StripRows = 12;
     inline constexpr int32 StripScale = 12;
 
+    struct FScreenEffects
+    {
+        bool bEffectsOff;
+        bool bMotionOff;
+        bool bWarningSteady;
+    };
+
+    constexpr FScreenEffects ResolveScreenEffects(
+        bool bPhoneReduceEffects, bool bReduceFlashing, bool bExplicitSteadyWarning)
+    {
+        const bool bMotionOff = bPhoneReduceEffects || bReduceFlashing;
+        return {bPhoneReduceEffects, bMotionOff, bMotionOff || bExplicitSteadyWarning};
+    }
+
     // A backlight change alters the light through the mask, not what is driven on the LCD.
     struct FDockCharge
     {

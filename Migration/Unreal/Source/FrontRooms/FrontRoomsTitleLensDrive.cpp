@@ -38,6 +38,7 @@ namespace FrontRoomsTitleLensDrive
             TEXT("ZL_NICHE_Lens"),
             TEXT("ZL_NICHE_S_Lens"),
             TEXT("ZL_WALLBOX_Lens"),
+            TEXT("ZL_FLUSH_Lens"),
             TEXT("ZL_DOCKARM_Lens"),
             TEXT("ZL_WALLPACK_Lens"),
             TEXT("ZL_STRIP_Red")

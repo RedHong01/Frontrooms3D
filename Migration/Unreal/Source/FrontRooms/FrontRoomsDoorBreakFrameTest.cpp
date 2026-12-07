@@ -105,6 +105,70 @@ bool FFrontRoomsDoorBreakFrameTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The replacement keeps the authored walnut finish by slot name"),
         BreakWalnutSlot != INDEX_NONE && WoodBody->GetMaterial(BreakWalnutSlot) == Walnut);
 
+    constexpr float TanHalf76 = .78128563f;
+    const auto Aim = [](UStaticMeshComponent& Original, float CenterHeightCm, float DistanceCm)
+    {
+        return Original.GetComponentTransform().TransformPosition(FVector(50., 0., CenterHeightCm)) +
+            FVector(0., DistanceCm, 0.);
+    };
+    SteelBreak.UpdateLod(Aim(*Steel, 107.4399948f, 399.f), TanHalf76, 1.f);
+    TestTrue(TEXT("Steel keeps the desktop near body up to the 4 m boundary"),
+        PartWith(*Steel->GetOwner(), TEXT("_body_L0")) == SteelBody);
+    SteelBreak.UpdateLod(Aim(*Steel, 107.4399948f, 401.f), TanHalf76, 1.f);
+    TestTrue(TEXT("Steel changes its body and TORN insert to L1 after 4 m"),
+        PartWith(*Steel->GetOwner(), TEXT("_body_L1")) == SteelBody &&
+        PartWith(*Steel->GetOwner(), TEXT("_ins_TORN_L1")) == SteelInsert);
+    SteelBreak.UpdateLod(Aim(*Steel, 107.4399948f, 1199.f), TanHalf76, 1.f);
+    TestTrue(TEXT("Steel keeps the middle tier before 12 m"),
+        PartWith(*Steel->GetOwner(), TEXT("_body_L1")) == SteelBody);
+    SteelBreak.UpdateLod(Aim(*Steel, 107.4399948f, 1201.f), TanHalf76, 1.f);
+    TestTrue(TEXT("Steel hard switches its entire stage at 12 m"),
+        PartWith(*Steel->GetOwner(), TEXT("_body_L2")) == SteelBody &&
+        PartWith(*Steel->GetOwner(), TEXT("_ins_TORN_L2")) == SteelInsert);
+    SteelBreak.UpdateLod(Aim(*Steel, 107.4399948f, 80000.f), TanHalf76, 1.f);
+    TestTrue(TEXT("The stable L2 steel frame never culls"), SteelBody->IsVisible() && SteelInsert->IsVisible());
+    SteelBreak.UpdateLod(Aim(*Steel, 107.4399948f, 500.f), TanHalf76, 2.f);
+    TestTrue(TEXT("The real screen size applies the active quality bias"),
+        PartWith(*Steel->GetOwner(), TEXT("_body_L0")) == SteelBody);
+
+    WoodBreak.UpdateLod(Aim(*Wood, 108.f, 800.f), TanHalf76, 1.f);
+    TestTrue(TEXT("Wood SPLIT teeth have their independent L1 geometry"),
+        PartWith(*Wood->GetOwner(), TEXT("_ins_SPLIT_teeth_L1")) == WoodTeeth && WoodTeeth->IsVisible());
+    WoodBreak.UpdateLod(Aim(*Wood, 108.f, 1800.f), TanHalf76, 1.f);
+    const int32 FarWalnutSlot = WoodBody->GetMaterialIndex(WalnutSlot);
+    TestTrue(TEXT("The far Wood frame keeps the walnut override and hides absent L2 teeth"),
+        PartWith(*Wood->GetOwner(), TEXT("_body_L2")) == WoodBody &&
+        PartWith(*Wood->GetOwner(), TEXT("_ins_SPLIT_L2")) == WoodInsert &&
+        !WoodTeeth->IsVisible() && FarWalnutSlot != INDEX_NONE && WoodBody->GetMaterial(FarWalnutSlot) == Walnut);
+    WoodBreak.UpdateLod(Aim(*Wood, 108.f, 300.f), TanHalf76, 1.f);
+    TestTrue(TEXT("Returning near restores the original mirrored L0 teeth on the same component"),
+        PartWith(*Wood->GetOwner(), TEXT("_ins_SPLIT_teeth_L0")) == WoodTeeth && WoodTeeth->IsVisible() &&
+        WoodTeeth->GetRelativeScale3D().Y < 0. &&
+        WoodTeeth->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+
+    auto* Tall = SpawnFrame(*World,
+        TEXT("/Game/FrontRooms/UnityImported/Props/Kit_DoorFrame_SteelTall_DA/Kit_DoorFrame_SteelTall_DA_Kit_DoorFrame_SteelTall_DA_LOD0.Kit_DoorFrame_SteelTall_DA_Kit_DoorFrame_SteelTall_DA_LOD0"),
+        FVector(500., -30., 38.));
+    FFrontRoomsDoorBreakFrame TallBreak;
+    if (!TestNotNull(TEXT("The authored reception tall frame"), Tall) ||
+        !TestTrue(TEXT("Reception loads its own tall D2 frame"), TallBreak.Apply(*Tall, 3, 1.f))) return false;
+    TallBreak.UpdateLod(Aim(*Tall, 124.4400024f, 1210.f), TanHalf76, 1.f);
+    const auto* TallBody = PartWith(*Tall->GetOwner(), TEXT("SteelTall_DA_body_L2"));
+    TestNotNull(TEXT("Reception uses the original tall far geometry and its own group reference"), TallBody);
+
+    auto* Alu = SpawnFrame(*World,
+        TEXT("/Game/FrontRooms/UnityImported/Props/Kit_DoorFrame_Steel_Alu_DA/Kit_DoorFrame_Steel_Alu_DA_Kit_DoorFrame_Steel_DA_LOD0.Kit_DoorFrame_Steel_Alu_DA_Kit_DoorFrame_Steel_DA_LOD0"),
+        FVector(300., -500., 0.));
+    FFrontRoomsDoorBreakFrame AluBreak;
+    if (!TestNotNull(TEXT("The imported aluminium-slot steel variant"), Alu)) return false;
+    Alu->SetVisibility(false);
+    TestTrue(TEXT("Aluminium frame shares the steel damage geometry"), AluBreak.Apply(*Alu, 3, -1.f));
+    AluBreak.UpdateLod(Aim(*Alu, 107.4399948f, 1000.f), TanHalf76, 1.f);
+    const auto* AluBody = PartWith(*Alu->GetOwner(), TEXT("Steel_DA_body_L1"));
+    TestTrue(TEXT("An originally hidden frame stays hidden through visual LOD"), AluBody && !AluBody->IsVisible());
+    AluBreak.Reset();
+    TestFalse(TEXT("Reset also preserves a previously hidden intact frame"), Alu->IsVisible());
+
     WoodBreak.Reset();
     TestTrue(TEXT("Reset restores the original frame and releases replacement parts"),
         Wood->IsVisible() && !WoodBody->IsRegistered() && !WoodInsert->IsRegistered() && !WoodTeeth->IsRegistered());

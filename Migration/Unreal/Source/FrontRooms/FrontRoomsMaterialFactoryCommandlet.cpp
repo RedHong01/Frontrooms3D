@@ -1,15 +1,37 @@
 #include "FrontRoomsMaterialFactoryCommandlet.h"
+#include "FrontRoomsStationPaperDateGeometry.h"
+#include "FrontRoomsStationKeyPlateMaterialFactory.h"
+#include "FrontRoomsPhoneCardPrint.h"
+#include "FrontRoomsStationPaperDateOverlay.h"
+#include "FrontRoomsAmbientToneMaterial.h"
 #include "FrontRoomsOfficeKitLod.h"
 
 #include "Algo/AnyOf.h"
 #include "FrontRoomsLampSpecialMaterials.h"
 #include "FrontRoomsAirAnalyticMaterial.h"
 #include "FrontRoomsDoorLeakMaterial.h"
+#include "FrontRoomsWindowFoilMaterials.h"
+#include "FrontRoomsStructuresSP3Materials.h"
+#include "FrontRoomsDoorBreakLodMaterials.h"
 #include "FrontRoomsSurfaceBinding.h"
+#include "FrontRoomsRunFarShorePresentation.h"
+#include "FrontRoomsRunDreamRunOptics.h"
 #include "FrontRoomsPrintAssets.h"
+#include "FrontRoomsLostSheetPaperMaterial.h"
 #include "FrontRoomsPhoneDockedPanel.h"
 #include "FrontRoomsTitleLightMaterial.h"
 #include "FrontRoomsTitleLensDrive.h"
+#include "FrontRoomsStructuresSP6DryFixtures.h"
+#include "FrontRoomsStructuresWellF3Pavers.h"
+#include "FrontRoomsRunStudyEmergency.h"
+#include "FrontRoomsRunStudyLite.h"
+#include "FrontRoomsRunLightLeavesVisuals.h"
+#include "FrontRoomsRunLookBackHardware.h"
+#include "FrontRoomsRunGoalMaterial.h"
+#include "FrontRoomsRunSideLite.h"
+#include "FrontRoomsRunOverhead.h"
+#include "FrontRoomsRunServiceProps.h"
+#include "FrontRoomsRunEmergencyOptics.h"
 #include "FrontRoomsStationTvLightMaterial.h"
 #include "FrontRoomsFixtureDust.h"
 #include "FrontRoomsWallRows.h"
@@ -341,19 +363,189 @@ UFrontRoomsMaterialFactoryCommandlet::UFrontRoomsMaterialFactoryCommandlet()
 int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
 {
 #if WITH_EDITOR
+    if (FParse::Param(*Params, TEXT("StructuresSP3EasternOnly")))
+        return FrontRoomsStructuresSP3Materials::BakeEasternWitness() ? 0 : 3;
     if (FParse::Param(*Params, TEXT("StairLightsOnly")))
     {
         const bool bSaved = FFrontRoomsWalkableStairLighting::GenerateMaterials();
         UE_LOG(LogTemp, Display, TEXT("FrontRooms stair fixture materials saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
         return bSaved ? 0 : 3;
     }
+    if (FParse::Param(*Params, TEXT("DoorLeafLodFadeOnly")))
+        return FrontRoomsDoorBreakLodMaterials::Generate() ? 0 : 3;
+    if (FParse::Param(*Params, TEXT("WindowFoilLeadOnly")))
+        return FrontRoomsWindowFoilMaterials::Generate() ? 0 : 3;
+    if (FParse::Param(*Params, TEXT("WindowFoilHardwareOnly")))
+        return FrontRoomsWindowFoilMaterials::GenerateHardware() ? 0 : 3;
     if (FParse::Param(*Params, TEXT("DoorLeakOnly")))
     {
         const bool bSaved = FrontRoomsDoorLeakMaterial::Generate();
         UE_LOG(LogTemp, Display, TEXT("FrontRooms door leak card saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
         return bSaved ? 0 : 3;
     }
+    if (FParse::Param(*Params, TEXT("StationPaperDateGeometryOnly")))
+    {
+        FString Output, Error;
+        if (!FParse::Value(*Params, TEXT("StationPaperDateGeometryOutput="), Output) || Output.IsEmpty())
+        {
+            UE_LOG(LogTemp, Error, TEXT("StationPaperDateGeometryOnly requires -StationPaperDateGeometryOutput=<absolute JSON path>."));
+            return 3;
+        }
+        if (FrontRoomsStationPaperDateGeometry::Export(Output, Error))
+        {
+            UE_LOG(LogTemp, Display, TEXT("Verified station paper date projection on all eight original kits: %s."), *Output);
+            return 0;
+        }
+        UE_LOG(LogTemp, Error, TEXT("%s"), *Error);
+        return 3;
+    }
+    if (FParse::Param(*Params, TEXT("KeyTagNoPrintsOnly")))
+    {
+        FString Payload, Error;
+        if (!FParse::Value(*Params, TEXT("KeyTagNoMipPayload="), Payload) || Payload.IsEmpty())
+        {
+            UE_LOG(LogTemp, Error, TEXT("KeyTagNoPrintsOnly requires -KeyTagNoMipPayload."));
+            return 3;
+        }
+        if (FrontRoomsStationKeyPlateMaterialFactory::BakeKeyTagNo(Payload, Error)) return 0;
+        UE_LOG(LogTemp, Error, TEXT("%s"), *Error);
+        return 3;
+    }
+    if (FParse::Param(*Params, TEXT("ExitSignPrintsOnly")))
+    {
+        FString Payload, Error;
+        if (!FParse::Value(*Params, TEXT("ExitSignMipPayload="), Payload) || Payload.IsEmpty())
+        {
+            UE_LOG(LogTemp, Error, TEXT("ExitSignPrintsOnly requires -ExitSignMipPayload."));
+            return 3;
+        }
+        if (FrontRoomsStationKeyPlateMaterialFactory::BakeExitSign(Payload, Error)) return 0;
+        UE_LOG(LogTemp, Error, TEXT("%s"), *Error);
+        return 3;
+    }
+    if (FParse::Param(*Params, TEXT("StationPaperZhHansOnly")))
+    {
+        FString UnityRoot, MipPayload, Error;
+        if (!FParse::Value(*Params, TEXT("StationPaperUnityRoot="), UnityRoot) || UnityRoot.IsEmpty() ||
+            !FParse::Value(*Params, TEXT("StationPaperMipPayload="), MipPayload) || MipPayload.IsEmpty())
+        {
+            UE_LOG(LogTemp, Error, TEXT("StationPaperZhHansOnly requires -StationPaperUnityRoot and -StationPaperMipPayload."));
+            return 3;
+        }
+        if (FrontRoomsStationKeyPlateMaterialFactory::BakeStationPaperZhHans(UnityRoot, MipPayload, Error)) return 0;
+        UE_LOG(LogTemp, Error, TEXT("%s"), *Error);
+        return 3;
+    }
+    if (FParse::Param(*Params, TEXT("StationPaperDateMaterialOnly")))
+    {
+        FString Error;
+        if (FrontRoomsStationPaperDateOverlay::BakeMaterial(Error)) return 0;
+        UE_LOG(LogTemp, Error, TEXT("%s"), *Error);
+        return 3;
+    }
+    if (FParse::Param(*Params, TEXT("StationPaperFullSwapsOnly")))
+    {
+        FString UnityRoot, Error;
+        if (!FParse::Value(*Params, TEXT("StationPaperUnityRoot="), UnityRoot) || UnityRoot.IsEmpty())
+        {
+            UE_LOG(LogTemp, Error, TEXT("StationPaperFullSwapsOnly requires -StationPaperUnityRoot=<pinned repository root>."));
+            return 3;
+        }
+        if (FrontRoomsStationKeyPlateMaterialFactory::BakeStationPaperFullSwaps(UnityRoot, Error)) return 0;
+        UE_LOG(LogTemp, Error, TEXT("%s"), *Error);
+        return 3;
+    }
+    if (FParse::Param(*Params, TEXT("RescueAndAlarmPlacardsOnly")))
+    {
+        FString UnityRoot, Error;
+        if (!FParse::Value(*Params, TEXT("SafetyPlacardUnityRoot="), UnityRoot) || UnityRoot.IsEmpty())
+        {
+            UE_LOG(LogTemp, Error, TEXT("RescueAndAlarmPlacardsOnly requires -SafetyPlacardUnityRoot=<pinned repository root>."));
+            return 3;
+        }
+        if (FrontRoomsStationKeyPlateMaterialFactory::BakeSecondarySafetyPlacards(UnityRoot, Error)) return 0;
+        UE_LOG(LogTemp, Error, TEXT("%s"), *Error);
+        return 3;
+    }
+    if (FParse::Param(*Params, TEXT("AlarmZoneCardPrintOnly")))
+    {
+        FString UnityRoot, Error;
+        if (!FParse::Value(*Params, TEXT("AlarmZoneCardUnityRoot="), UnityRoot) || UnityRoot.IsEmpty())
+        {
+            UE_LOG(LogTemp, Error, TEXT("AlarmZoneCardPrintOnly requires -AlarmZoneCardUnityRoot=<pinned repository root>."));
+            return 3;
+        }
+        if (FrontRoomsStationKeyPlateMaterialFactory::BakeAlarmZoneCards(UnityRoot, Error)) return 0;
+        UE_LOG(LogTemp, Error, TEXT("%s"), *Error);
+        return 3;
+    }
+    if (FParse::Param(*Params, TEXT("WaitingPrintOnly")))
+    {
+        FString UnityRoot, Error;
+        if (!FParse::Value(*Params, TEXT("WaitingPrintUnityRoot="), UnityRoot) || UnityRoot.IsEmpty())
+        {
+            UE_LOG(LogTemp, Error, TEXT("WaitingPrintOnly requires -WaitingPrintUnityRoot=<pinned repository root>."));
+            return 3;
+        }
+        if (FrontRoomsStationKeyPlateMaterialFactory::BakeWaitingPrints(UnityRoot, Error)) return 0;
+        UE_LOG(LogTemp, Error, TEXT("%s"), *Error);
+        return 3;
+    }
+    if (FParse::Param(*Params, TEXT("BusinessHoursPrintOnly")))
+    {
+        FString UnityRoot, Error;
+        if (!FParse::Value(*Params, TEXT("BusinessHoursUnityRoot="), UnityRoot) || UnityRoot.IsEmpty())
+        {
+            UE_LOG(LogTemp, Error, TEXT("BusinessHoursPrintOnly requires -BusinessHoursUnityRoot=<pinned repository root>."));
+            return 3;
+        }
+        if (FrontRoomsStationKeyPlateMaterialFactory::BakeBusinessHours(UnityRoot, Error)) return 0;
+        UE_LOG(LogTemp, Error, TEXT("%s"), *Error);
+        return 3;
+    }
+    if (FParse::Param(*Params, TEXT("AnnunciatorLabelPrintOnly")))
+    {
+        FString UnityRoot, Error;
+        if (!FParse::Value(*Params, TEXT("AnnunciatorLabelUnityRoot="), UnityRoot) || UnityRoot.IsEmpty())
+        {
+            UE_LOG(LogTemp, Error, TEXT("AnnunciatorLabelPrintOnly requires -AnnunciatorLabelUnityRoot=<pinned repository root>."));
+            return 3;
+        }
+        if (FrontRoomsStationKeyPlateMaterialFactory::BakeAnnunciator(UnityRoot, Error)) return 0;
+        UE_LOG(LogTemp, Error, TEXT("%s"), *Error);
+        return 3;
+    }
+    if (FParse::Param(*Params, TEXT("StationKeyPlatePrintOnly")))
+    {
+        FString UnityRoot, Error;
+        if (!FParse::Value(*Params, TEXT("StationKeyPlateUnityRoot="), UnityRoot) || UnityRoot.IsEmpty())
+        {
+            UE_LOG(LogTemp, Error, TEXT("StationKeyPlatePrintOnly requires -StationKeyPlateUnityRoot=<pinned repository root>."));
+            return 3;
+        }
+        if (FrontRoomsStationKeyPlateMaterialFactory::Bake(UnityRoot, Error)) return 0;
+        UE_LOG(LogTemp, Error, TEXT("%s"), *Error);
+        return 3;
+    }
+    if (FParse::Param(*Params, TEXT("PhoneCardPrintOnly")))
+    {
+        FString UnityRoot, Error;
+        if (!FParse::Value(*Params, TEXT("PhoneCardUnityRoot="), UnityRoot) || UnityRoot.IsEmpty())
+        {
+            UE_LOG(LogTemp, Error, TEXT("PhoneCardPrintOnly requires -PhoneCardUnityRoot=<pinned repository root>."));
+            return 3;
+        }
+        if (FrontRoomsPhoneCardPrint::Bake(UnityRoot, Error)) return 0;
+        UE_LOG(LogTemp, Error, TEXT("%s"), *Error);
+        return 3;
+    }
     if (FParse::Param(*Params, TEXT("PrintArraysOnly"))) return FrontRoomsPrintAssets::Generate() ? 0 : 3;
+    if (FParse::Param(*Params, TEXT("LostSheetPaperOnly")))
+    {
+        const bool bSaved = FrontRoomsLostSheetPaperMaterial::Generate();
+        UE_LOG(LogTemp, Display, TEXT("FrontRooms native lost-sheet paper material saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
+        return bSaved ? 0 : 3;
+    }
     if (FParse::Param(*Params, TEXT("PhoneDockedPanelOnly"))) return FrontRoomsPhoneDockedPanel::Generate() ? 0 : 3;
     if (FParse::Param(*Params, TEXT("LampSpecialOnly")))
     {
@@ -383,11 +575,54 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
         UE_LOG(LogTemp, Display, TEXT("FrontRooms station TV light function saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
         return bSaved ? 0 : 3;
     }
+    if (FParse::Param(*Params, TEXT("RunSideLiteOnly"))) return FrontRoomsRunSideLite::Generate() ? 0 : 3;
+    if (FParse::Param(*Params, TEXT("RunLookBackHardwareOnly")))
+        return FrontRoomsRunLookBackHardware::GenerateMaterials() ? 0 : 3;
+    if (FParse::Param(*Params,TEXT("RunLightLeavesOnly")))
+        return FrontRoomsRunLightLeavesVisuals::BakeMaterials() ? 0 : 3;
+    if (FParse::Param(*Params, TEXT("RunGoalLiteOnly")))
+    {
+        const bool bSaved = FrontRoomsRunStudyLite::Generate();
+        UE_LOG(LogTemp, Display, TEXT("FrontRooms SP7 C42 goal lite materials saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
+        return bSaved ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("RunD9Only"))) return FrontRoomsAmbientToneMaterial::GenerateRunD9() ? 0 : 3;
+    if (FParse::Param(*Params, TEXT("RunOverheadOnly"))) return FrontRoomsRunOverhead::GenerateNylon() ? 0 : 3;
+    if (FParse::Param(*Params, TEXT("RunOverheadLodOnly"))) return FrontRoomsRunOverhead::BakeLodMaterials() ? 0 : 3;
+    if (FParse::Param(*Params, TEXT("RunServiceLodOnly"))) return FrontRoomsRunServiceProps::BakeLodMaterials() ? 0 : 3;
+    if (FParse::Param(*Params,TEXT("RunDreamRunOpticsOnly")))
+    {
+        const bool bSaved=FrontRoomsRunDreamRun::GenerateOptics();
+        UE_LOG(LogTemp, Display, TEXT("FrontRooms SP7 Dream Run trilight material saved: %s."), bSaved?TEXT("yes"):TEXT("no"));
+        return bSaved?0:3;
+    }
+    if (FParse::Param(*Params, TEXT("RunOrdinaryEmergencyOnly")))
+    {
+        return FrontRoomsRunStudyEmergency::GenerateMaterials() && FrontRoomsRunEmergencyOptics::Generate() ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("RunEmergencyOnly")))
+    {
+        const bool bSaved = FrontRoomsRunStudyEmergency::GenerateMaterials();
+        UE_LOG(LogTemp, Display, TEXT("FrontRooms SP7 emergency head materials saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
+        return bSaved ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("SP2F3LegacyOnly")))
+        return FrontRoomsStructuresWellF3Pavers::GenerateTodayMaterial() ? 0 : 3;
+    if (FParse::Param(*Params, TEXT("SP6DryFixtureMaterialsOnly")))
+    {
+        return FrontRoomsStructuresSP6DryFixtures::GenerateGlobeGlass() ? 0 : 3;
+    }
     if (FParse::Param(*Params, TEXT("TitleLampLensesOnly")))
     {
         const bool bSaved = FrontRoomsTitleLensDrive::Generate();
         UE_LOG(LogTemp, Display, TEXT("FrontRooms title-only lens materials saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
         return bSaved ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("TitleWordmarkOnly")))
+    {
+        const bool bSaved = FrontRoomsTitleWordmark::Generate();
+        UE_LOG(LogTemp, Display, TEXT("FrontRooms title wordmark material saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
+        return bSaved ? 0 : 1;
     }
     if (FParse::Param(*Params, TEXT("TitleLightOnly")))
     {
@@ -419,6 +654,62 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
         return 2;
     }
 #if WITH_EDITOR
+    if (FParse::Param(*Params, TEXT("PlacardLensOnly")))
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Profiles = nullptr;
+        return Root->TryGetArrayField(TEXT("materials"), Profiles) && Profiles &&
+            FrontRoomsSurfaceBinding::GeneratePlacardLens(*Profiles) ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("SP4LaylightOnly")))
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Profiles=nullptr;
+        return Root->TryGetArrayField(TEXT("materials"),Profiles) && Profiles &&
+            FrontRoomsSurfaceBinding::GenerateSP4Laylight(*Profiles) ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("ReceptionDoorDamageOnly")))
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Profiles=nullptr;
+        TArray<UMaterialInterface*> Materials;
+        return Root->TryGetArrayField(TEXT("materials"),Profiles) && Profiles &&
+            FrontRoomsSurfaceBinding::GenerateReceptionDamage(*Profiles,Materials) &&
+            FrontRoomsOfficeKitLod::BakeMaterialInterfaces(Materials) ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("RunDreamRunMaterialsOnly")))
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Styles=nullptr;
+        return Root->TryGetArrayField(TEXT("materials"),Styles) && Styles &&
+            FrontRoomsSurfaceBinding::GenerateDreamRun(*Styles) ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("RunFarShoreOpticsOnly")))
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Styles = nullptr;
+        return Root->TryGetArrayField(TEXT("materials"), Styles) && Styles &&
+            FrontRoomsSurfaceBinding::GenerateFarShore(*Styles) && FrontRoomsRunFarShore::BakeOptics() ? 0 : 3;
+    }
+    if (FParse::Param(*Params,TEXT("RunLightLeavesLivingHeadOnly")))
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Profiles=nullptr;
+        return Root->TryGetArrayField(TEXT("materials"),Profiles) && Profiles &&
+            FrontRoomsSurfaceBinding::GenerateRunLightLeavesLivingHead(*Profiles) ? 0 : 3;
+    }
+    if (FParse::Param(*Params,TEXT("RunLightLeavesLivingSideOnly")))
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Profiles=nullptr;
+        return Root->TryGetArrayField(TEXT("materials"),Profiles) && Profiles &&
+            FrontRoomsSurfaceBinding::GenerateRunLightLeavesLivingSide(*Profiles) ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("RunCorridorEmissivesOnly")))
+    {
+        const TArray<TSharedPtr<FJsonValue>>* RunProfiles = nullptr;
+        return Root->TryGetArrayField(TEXT("materials"), RunProfiles) && RunProfiles &&
+            FrontRoomsSurfaceBinding::GenerateRunEmissives(*RunProfiles) ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("RunGoalGlassOnly")))
+    {
+        const TArray<TSharedPtr<FJsonValue>>* GlassProfiles = nullptr;
+        return Root->TryGetArrayField(TEXT("materials"), GlassProfiles) && GlassProfiles &&
+            FrontRoomsRunGoalMaterial::Generate(*GlassProfiles) ? 0 : 3;
+    }
     if (FParse::Param(*Params, TEXT("PrintedSurfacesOnly")))
     {
         const TArray<TSharedPtr<FJsonValue>>* PrintedProfiles = nullptr;
@@ -486,7 +777,16 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
             SurfaceReport->SetBoolField(TEXT("lampSpecialMaterials"), bLampSpecials);
             Report.Errors += static_cast<int32>(!bLampSpecials);
             Report.Errors += static_cast<int32>(!FrontRoomsPrintAssets::Generate());
+            const bool bLostSheetPaper = FrontRoomsLostSheetPaperMaterial::Generate();
+            SurfaceReport->SetBoolField(TEXT("lostSheetPaper"), bLostSheetPaper);
+            Report.Errors += static_cast<int32>(!bLostSheetPaper);
             Report.Errors += static_cast<int32>(!FrontRoomsPhoneDockedPanel::Generate());
+            const bool bWindowFoilLead = FrontRoomsWindowFoilMaterials::Generate();
+            SurfaceReport->SetBoolField(TEXT("windowFoilLeadMaterials"), bWindowFoilLead);
+            Report.Errors += static_cast<int32>(!bWindowFoilLead);
+            const bool bWindowFoilHardware = FrontRoomsWindowFoilMaterials::GenerateHardware();
+            SurfaceReport->SetBoolField(TEXT("windowFoilHardwareMaterials"), bWindowFoilHardware);
+            Report.Errors += static_cast<int32>(!bWindowFoilHardware);
             const bool bDoorLeak = FrontRoomsDoorLeakMaterial::Generate();
             SurfaceReport->SetBoolField(TEXT("doorLeakCard"), bDoorLeak);
             Report.Errors += static_cast<int32>(!bDoorLeak);
@@ -499,6 +799,11 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
                 {
                     SurfaceReport->SetBoolField(TEXT("officeLodMaterials"), *Lod);
                     Report.Errors += static_cast<int32>(!*Lod);
+                }
+                if (const auto RunLod = FrontRoomsRunServiceProps::BakeAvailableLodMaterials())
+                {
+                    SurfaceReport->SetBoolField(TEXT("runServiceLodMaterials"), *RunLod);
+                    Report.Errors += static_cast<int32>(!*RunLod);
                 }
             }
             const bool bTitleLight = FrontRoomsTitleLightMaterial::Generate();

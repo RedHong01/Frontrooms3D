@@ -6,6 +6,8 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.RenderGraphModule;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
 /// <summary>
@@ -84,7 +86,6 @@ public static class FrontRoomsShaderPrecompile
     static readonly List<string> importAfterPlay = new List<string>();
     static string lastReport = "";
     static bool playScanned;
-    static Camera asyncCamera;
     static int playStartPending = -1;
 
     static FrontRoomsShaderPrecompile()
@@ -97,8 +98,6 @@ public static class FrontRoomsShaderPrecompile
         FrontRoomsShaderPrewarm.EditorAnythingCompiling = () => ShaderUtil.anythingCompiling;
         RenderPipelineManager.beginCameraRendering -= OnBeginCamera;
         RenderPipelineManager.beginCameraRendering += OnBeginCamera;
-        RenderPipelineManager.endCameraRendering -= OnEndCamera;
-        RenderPipelineManager.endCameraRendering += OnEndCamera;
         EditorApplication.playModeStateChanged -= OnPlayModeChanged;
         EditorApplication.playModeStateChanged += OnPlayModeChanged;
         EditorApplication.update -= Update;
@@ -345,25 +344,52 @@ public static class FrontRoomsShaderPrecompile
     // ---- title-first loading: async draws for one camera (FrontRoomsShaderPrewarm.EditorAsyncCamera) ----------------------
 
     /// <summary>Play compiles synchronously (FrontRoomsPlayModeShaderCompile); the curtain's own camera compiles asynchronously, so a
-    /// missing variant is queued behind the curtain (placeholders are hidden by it) instead of freezing the frame.</summary>
+    /// missing variant is queued behind the curtain (placeholders are hidden by it) instead of freezing the frame.
+    /// Both commands go into that camera's own submit, as two render-graph passes round everything it draws (BeforeRendering and
+    /// AfterRendering + 1, shadows and post included). Until 12-05 the Restore was issued from endCameraRendering, but URP 17.6
+    /// submits a camera before endCameraRendering (UniversalRenderPipeline.cs:1071 vs :541), so it never shared the Set's submit:
+    /// Unity logged "Calling SetAsyncCompilation without matching RestoreAsyncCompilation" and a draw could still compile
+    /// synchronously (the visual line's twin_rev analysis, tech_art runs/fill_A f1547).</summary>
+    static readonly AsyncCompilePass asyncOn = new AsyncCompilePass(true), asyncOff = new AsyncCompilePass(false);
+
     static void OnBeginCamera(ScriptableRenderContext context, Camera camera)
     {
         if (!EditorApplication.isPlaying || camera == null || camera != FrontRoomsShaderPrewarm.EditorAsyncCamera) return;
-        var cmd = new CommandBuffer { name = "FrontRooms async compile on" };
-        ShaderUtil.SetAsyncCompilation(cmd, true);
-        context.ExecuteCommandBuffer(cmd);
-        cmd.Release();
-        asyncCamera = camera;
+        var data = camera.GetUniversalAdditionalCameraData();
+        var renderer = data != null ? data.scriptableRenderer : null;
+        if (renderer == null) return;
+        renderer.EnqueuePass(asyncOn);
+        renderer.EnqueuePass(asyncOff);
     }
 
-    static void OnEndCamera(ScriptableRenderContext context, Camera camera)
+    sealed class AsyncCompilePass : ScriptableRenderPass
     {
-        if (asyncCamera == null || camera != asyncCamera) return;
-        asyncCamera = null;
-        var cmd = new CommandBuffer { name = "FrontRooms async compile restore" };
-        ShaderUtil.RestoreAsyncCompilation(cmd);
-        context.ExecuteCommandBuffer(cmd);
-        cmd.Release();
+        sealed class PassData { public bool on; }
+
+        readonly bool on;
+
+        public AsyncCompilePass(bool on)
+        {
+            this.on = on;
+            renderPassEvent = on ? RenderPassEvent.BeforeRendering : RenderPassEvent.AfterRendering + 1;
+            profilingSampler = new ProfilingSampler(on ? "FrontRooms async compile on" : "FrontRooms async compile restore");
+        }
+
+        public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
+        {
+            using (var builder = renderGraph.AddUnsafePass<PassData>(profilingSampler.name, out var data, profilingSampler))
+            {
+                data.on = on;
+                builder.AllowPassCulling(false);
+                builder.AllowGlobalStateModification(true);
+                builder.SetRenderFunc(static (PassData d, UnsafeGraphContext c) =>
+                {
+                    var cmd = CommandBufferHelpers.GetNativeCommandBuffer(c.cmd);
+                    if (d.on) ShaderUtil.SetAsyncCompilation(cmd, true);
+                    else ShaderUtil.RestoreAsyncCompilation(cmd);
+                });
+            }
+        }
     }
 
     static bool ActiveSceneHoldsPlayBehindCurtain()

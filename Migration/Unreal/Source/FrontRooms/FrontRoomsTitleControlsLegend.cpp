@@ -1,0 +1,221 @@
+#include "FrontRoomsTitleControlsLegend.h"
+
+#include "Fonts/CompositeFont.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "FrontRoomsDesktopPadBinding.h"
+#include "FrontRoomsPhoneText.h"
+#include "GameFramework/InputSettings.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
+#include "Layout/Geometry.h"
+#include "Misc/Paths.h"
+#include "Rendering/DrawElements.h"
+#include "Rendering/SlateRenderer.h"
+#include "Styling/CoreStyle.h"
+
+namespace FrontRoomsTitleControlsLegend
+{
+    namespace
+    {
+        constexpr double ReferenceWidth = 1920.;
+        constexpr double ReferenceHeight = 1080.;
+        constexpr double ControlsCenter = 168.;
+        constexpr double DoorLessonPitch = 24.;
+        constexpr float PointsPerPixel = .75f;
+        constexpr float KeylineTapAlpha = .7763932f;
+
+        FString PadLabel(EInputDevice Device, const APlayerController* Player, FrontRoomsDesktopPadBinding::EAction Action)
+        {
+            const bool bSouth = FrontRoomsDesktopPadBinding::Key(Player, Action) == EKeys::Gamepad_FaceButton_Bottom;
+            switch (Device)
+            {
+                case EInputDevice::PlayStation: return bSouth ? TEXT("CROSS") : TEXT("CIRCLE");
+                case EInputDevice::Nintendo: return bSouth ? TEXT("B") : TEXT("A");
+                default: return bSouth ? TEXT("A") : TEXT("B");
+            }
+        }
+
+        const TCHAR* PadSprint(EInputDevice Device)
+        {
+            switch (Device)
+            {
+                case EInputDevice::PlayStation: return TEXT("L1");
+                case EInputDevice::Nintendo: return TEXT("L");
+                default: return TEXT("LB");
+            }
+        }
+
+        bool IsDesktopKey(const FKey& Key)
+        {
+            return Key.IsValid() && !Key.IsGamepadKey() && !Key.IsTouch() && !Key.IsAxis1D();
+        }
+
+        FString KeyName(const FKey& Key)
+        {
+            return Key.GetDisplayName(false).ToString().ToUpper();
+        }
+
+        FString MoveKeys(const UInputSettings& Settings)
+        {
+            const FName Forward(TEXT("MoveForward"));
+            const FName Right(TEXT("MoveRight"));
+            FString Keys[4];
+            for (const FInputAxisKeyMapping& Mapping : Settings.GetAxisMappings())
+            {
+                if (!IsDesktopKey(Mapping.Key) || Mapping.Scale == 0.f) continue;
+
+                int32 Index;
+                if (Mapping.AxisName == Forward) Index = Mapping.Scale > 0.f ? 0 : 2;
+                else if (Mapping.AxisName == Right) Index = Mapping.Scale < 0.f ? 1 : 3;
+                else continue;
+                if (Keys[Index].IsEmpty()) Keys[Index] = KeyName(Mapping.Key);
+            }
+
+            TArray<FString, TInlineAllocator<4>> BoundKeys;
+            bool bAllSingle = true;
+            for (const FString& Key : Keys)
+            {
+                if (Key.IsEmpty()) continue;
+                bAllSingle &= Key.Len() == 1;
+                BoundKeys.Add(Key);
+            }
+            return FString::Join(BoundKeys, bAllSingle ? TEXT("") : TEXT(" "));
+        }
+
+        FString InteractKey(TConstArrayView<FInputActionKeyMapping> Mappings)
+        {
+            const FName Use(TEXT("Interact"));
+            for (const FInputActionKeyMapping& Mapping : Mappings)
+            {
+                if (Mapping.ActionName != Use || !IsDesktopKey(Mapping.Key)) continue;
+                FString Label;
+                if (Mapping.bCtrl) Label += TEXT("CTRL+");
+                if (Mapping.bAlt) Label += TEXT("ALT+");
+                if (Mapping.bShift) Label += TEXT("SHIFT+");
+                if (Mapping.bCmd) Label += TEXT("CMD+");
+                return Label + KeyName(Mapping.Key);
+            }
+            return {};
+        }
+
+        FSlateFontInfo LegendFont(FStringView Language)
+        {
+            const TCHAR* File = TEXT("IBMPlexMono-Regular.ttf");
+            float Size = 13.f;
+            if (Language.Equals(TEXTVIEW("zh-Hans"))) { File = TEXT("NotoSansSC-Regular.ttf"); Size = 16.f; }
+            else if (Language.Equals(TEXTVIEW("zh-Hant"))) { File = TEXT("NotoSansTC-Regular.otf"); Size = 16.f; }
+            else if (Language.Equals(TEXTVIEW("ja"))) { File = TEXT("NotoSansJP-Regular.otf"); Size = 16.f; }
+            else if (Language.Equals(TEXTVIEW("ko"))) { File = TEXT("NotoSansKR-Regular.otf"); Size = 16.f; }
+
+            static TMap<FName, TSharedPtr<const FCompositeFont>> Faces;
+            auto& Face = Faces.FindOrAdd(FName(File));
+            if (!Face)
+            {
+                const FString Path = FPaths::ConvertRelativePathToFull(
+                    FPaths::ProjectContentDir() / TEXT("FrontRooms/RuntimeData/Fonts") / File);
+                if (FPaths::FileExists(Path))
+                    Face = MakeShared<FCompositeFont>(NAME_None, Path, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+            }
+            return Face ? FSlateFontInfo(Face, Size * PointsPerPixel) :
+                FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), Size * PointsPerPixel);
+        }
+    }
+
+    FString GetUseKey(EInputDevice Device, const APlayerController* Player)
+    {
+        if (Device != EInputDevice::KeyboardMouse)
+            return PadLabel(Device, Player, FrontRoomsDesktopPadBinding::EAction::Use);
+        if (const UPlayerInput* Input = Player ? Player->PlayerInput.Get() : nullptr)
+            return InteractKey(Input->GetKeysForAction(TEXT("Interact")));
+        return InteractKey(GetDefault<UInputSettings>()->GetActionMappings());
+    }
+
+    FString GetBackKey(EInputDevice Device, const APlayerController* Player)
+    {
+        return Device == EInputDevice::KeyboardMouse ? GetUseKey(Device, Player) :
+            PadLabel(Device, Player, FrontRoomsDesktopPadBinding::EAction::Back);
+    }
+
+    std::array<FString, 5> MakePairs(FStringView Language, EInputDevice Device,
+        const APlayerController* Player)
+    {
+        const bool bPad = Device != EInputDevice::KeyboardMouse;
+        const auto Translate = [Language](FStringView Words)
+        {
+            return FrontRoomsPhoneText::Translate(Words, Language);
+        };
+        const auto Pair = [&Translate](FStringView Pattern, const FString& Key)
+        {
+            if (Key.IsEmpty()) return FString();
+            FString Words = Translate(Pattern);
+            Words.ReplaceInline(TEXT("{0}"), *Key, ESearchCase::CaseSensitive);
+            return Words;
+        };
+
+        const FString Move = bPad ? Translate(TEXTVIEW("LEFT STICK")) : MoveKeys(*GetDefault<UInputSettings>());
+        const FString Look = Translate(bPad ? TEXTVIEW("RIGHT STICK") : TEXTVIEW("MOUSE"));
+        const FString Sprint = bPad ? PadSprint(Device) : TEXT("CTRL");
+        const FString Slow = bPad ? Translate(TEXTVIEW("HALF TILT")) : TEXT("SHIFT");
+        return {
+            Pair(TEXTVIEW("{0}  MOVE"), Move),
+            Pair(TEXTVIEW("{0}  LOOK"), Look),
+            Pair(TEXTVIEW("{0}  SPRINT"), Sprint),
+            Pair(TEXTVIEW("{0}  SLOW"), Slow),
+            Pair(TEXTVIEW("{0}  USE"), GetUseKey(Device, Player))
+        };
+    }
+
+    FComposition Compose(FStringView Language, bool bDoorLesson, EInputDevice Device,
+        const APlayerController* Player)
+    {
+        FComposition Result;
+        auto Pairs = MakePairs(Language, Device, Player);
+        TArray<FString, TInlineAllocator<5>> BoundPairs;
+        for (FString& Pair : Pairs)
+            if (!Pair.IsEmpty()) BoundPairs.Add(MoveTemp(Pair));
+        Result.Words[0] = FString::Join(BoundPairs, TEXT("    "));
+        if (bDoorLesson)
+            Result.Words[1] = FrontRoomsPhoneText::Translate(TEXTVIEW("WALK INTO DOORS  \u00b7  STEP BACK TO SHUT"), Language);
+        Result.Font = LegendFont(Language);
+        const auto& Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+        for (std::size_t I = 0; I < Result.Words.size(); ++I)
+            Result.Widths[I] = float(Measure->Measure(Result.Words[I], Result.Font).X);
+        return Result;
+    }
+
+    int32 Paint(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer,
+        const FComposition& Composition, const FMotion::Frame& Pose)
+    {
+        const FVector2D View = Geometry.GetLocalSize();
+        if (View.X <= 0. || View.Y <= 0.) return Layer;
+
+        // CanvasScaler MatchWidthOrHeight (.5) uses the mean of the two log scales.
+        const float Scale = static_cast<float>(FMath::Sqrt(View.X / ReferenceWidth * View.Y / ReferenceHeight));
+        const auto& Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+        for (std::size_t I = 0; I < Composition.Words.size(); ++I)
+        {
+            const FString& Words = Composition.Words[I];
+            if (Pose[I].alpha <= 0.f || Words.IsEmpty()) continue;
+            const auto& Font = Composition.Font;
+            const float Alpha = Pose[I].alpha;
+            const float MidpointY = ControlsCenter + (I ? DoorLessonPitch : 0.f);
+            const FLinearColor Paper = FLinearColor::FromSRGBColor(FColor(244, 241, 232)).CopyWithNewOpacity(Alpha);
+            const FLinearColor Keyline = FLinearColor::FromSRGBColor(FColor(20, 20, 20)).CopyWithNewOpacity(Alpha * KeylineTapAlpha);
+            const FVector2f TextSize(Measure->Measure(Words, Font));
+            const FVector2f Origin((View - FVector2D(TextSize) * Scale) * .5 + FVector2D(Pose[I].offset, MidpointY) * Scale);
+            const auto Draw = [&](int32 DrawLayer, FVector2f Offset, FLinearColor Color)
+            {
+                FSlateDrawElement::MakeText(Elements, DrawLayer,
+                    Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(Scale, Origin + Offset * Scale)),
+                    Words, Font, ESlateDrawEffect::None, Color);
+            };
+            Draw(Layer, FVector2f(-1.f, -1.f), Keyline);
+            Draw(Layer, FVector2f(-1.f, 1.f), Keyline);
+            Draw(Layer, FVector2f(1.f, -1.f), Keyline);
+            Draw(Layer, FVector2f(1.f, 1.f), Keyline);
+            Draw(Layer + 1, FVector2f::ZeroVector, Paper);
+        }
+        return Layer + 2;
+    }
+}

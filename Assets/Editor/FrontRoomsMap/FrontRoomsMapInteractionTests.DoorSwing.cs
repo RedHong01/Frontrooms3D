@@ -35,14 +35,19 @@ public static partial class FrontRoomsMapInteractionTests
         }
     }
 
-    // The open a player's E starts from shut to the 95 deg stop, as the map builds it (FrontRoomsMapWorld's Swing case).
+    // The open a player's E starts from shut to the 95 deg stop, as the map builds it (FrontRoomsMapWorld.NaturalOpenOf): the
+    // hand's (or shoulder's) push from rest (animator's pass, 2026-12-05), meeting the stop when the full-speed start did.
     static FrontRoomsDoorSwing.Open NaturalOpen(bool barge)
     {
         var seconds = barge ? FrontRoomsShotTimings.FastSwing.SwingSeconds : FrontRoomsShotTimings.Open.SwingSeconds;
+        var keep = barge ? FrontRoomsDoorSwing.BargeKeep : FrontRoomsDoorSwing.EaseKeep;
+        var push = barge ? FrontRoomsDoorSwing.BargePush : FrontRoomsDoorSwing.EasePush;
+        var impulse = 2f * ModuleUnits.DoorSwingDegrees / seconds;
         return new FrontRoomsDoorSwing.Open
         {
-            from = 0f, stop = ModuleUnits.DoorSwingDegrees, launch = 2f * ModuleUnits.DoorSwingDegrees / seconds, push = 0f,
-            keep = barge ? FrontRoomsDoorSwing.BargeKeep : FrontRoomsDoorSwing.EaseKeep, stopping = FrontRoomsDoorSwing.MapStop
+            from = 0f, stop = ModuleUnits.DoorSwingDegrees, push = push,
+            launch = FrontRoomsDoorSwing.RestLaunch(0f, ModuleUnits.DoorSwingDegrees, impulse, push, keep),
+            keep = keep, stopping = FrontRoomsDoorSwing.MapStop
         };
     }
 
@@ -160,7 +165,7 @@ public static partial class FrontRoomsMapInteractionTests
                 + (barge ? "5.5-7" : "2-4") + ")");
             Check(Mathf.Abs(trace.restAt - restWant) <= Dt * 2.1f && trace.restAt - trace.contactAt >= .2f && trace.restAt - trace.contactAt <= .35f,
                 label + gait + ": it rests at 95 deg " + trace.restAt.ToString("0.000") + " s after the E (want " + restWant.ToString("0.000") + "), "
-                + (trace.restAt - trace.contactAt).ToString("0.000") + " s after the contact (0.25-0.3)");
+                + (trace.restAt - trace.contactAt).ToString("0.000") + " s after the contact (0.2-0.35)");
             Check(trace.passageWrong == 0 && trace.passageFlips == 0 && world.PassageBetween(door.a, door.b) == FrontRoomsMapWorld.Passage.Open && trace.maxStep <= HingeStepLimit,
                 label + gait + ": PassageBetween follows the 70 deg line and never flips back once Open (" + trace.passageWrong + " frames wrong, " + trace.passageFlips
                 + " flips); largest hinge step " + trace.maxStep.ToString("0.0") + " deg");

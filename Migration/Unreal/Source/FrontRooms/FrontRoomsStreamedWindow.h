@@ -58,6 +58,7 @@ public:
     bool HasAuthoredFrame() const;
     FVector OpeningCenterWorld() const;
     FVector GlassImpactWorld() const;
+    float PaneHoldSeconds() const { return Rest.paneHold; }
     FVector LastStrikeDirection() const { return StrikeDirection; }
 
     EFrontRoomsWindowTarget AimTarget(const UPrimitiveComponent* Hit) const;

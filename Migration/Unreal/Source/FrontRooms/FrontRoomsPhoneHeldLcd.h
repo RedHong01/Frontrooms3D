@@ -22,6 +22,7 @@ namespace FrontRoomsPhoneHeldLcd
             int32 Date = 0;
             int32 Segments = 0;
             FString WrongDate;
+            uint8 Market = 0;
             bool bDrawBattery = true;
             bool bBlank = false;
             bool operator==(const FStripKey&) const = default;

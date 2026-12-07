@@ -30,6 +30,18 @@ public:
 
     explicit State(Shape shape) : shape_(std::move(shape)), read_(shape_.memoMaxScroll.size(), false) {}
 
+    // A display language changes wrapping while the same machine retains its panel and run memory.
+    void SetDisplayShape(Shape shape) {
+        shape_ = std::move(shape);
+        read_.resize(shape_.memoMaxScroll.size(), false);
+        selected_ = std::clamp(selected_, 0, MemoCount() + 1);
+        lastOpened_ = std::clamp(lastOpened_, 0, MemoCount() + 1);
+        memo_ = std::clamp(memo_, 0, std::max(0, MemoCount() - 1));
+        scroll_ = std::clamp(scroll_, 0, std::max(0, MaxMemoScroll()));
+        listSelected_ = std::clamp(listSelected_, 0, std::max(0, shape_.printJobs - 1));
+        helpScroll_ = std::clamp(helpScroll_, 0, std::max(0, shape_.helpRows - HelpView));
+    }
+
     void Open(float lockout = OpenLockout) {
         open_ = true;
         wantsExit_ = false;

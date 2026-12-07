@@ -11,7 +11,8 @@ using UnityEngine;
 /// Each atlas is read once into managed bits (GetPixels32, red &gt; 127 = ink, rows bottom-up: index (h - 1 - y) x w + x),
 /// its size and readability checked as FrontRoomsTerminalFace checks its own, and its assets unloaded at once, so no
 /// readable CPU + GPU copy stays (FrontRoomsStairSigns' rule). The VISITOR face and the icons are loaded once; only the
-/// current language's CJK face is kept.
+/// current language's CJK face is kept. EnsureLanguage's reads may also run a bounded step a frame during the title
+/// (LanguageRead, for FrontRoomsPhoneView.WarmStatics: 关卡设计's ask, 2026-12-05 13:0x); a face is then set in one go, as here.
 /// </summary>
 internal static class FrontRoomsPhoneAssets
 {
@@ -47,6 +48,12 @@ internal static class FrontRoomsPhoneAssets
     static readonly Dictionary<string, FrontRoomsPhoneBits> icons = new Dictionary<string, FrontRoomsPhoneBits>(32);
 
     static bool lastOk;
+    // Counts the changes of the faces loaded (EnsureLanguage's, a face set), so a stepped read (LanguageRead) that another
+    // EnsureLanguage overtook between its steps (the settings preview's, Begin's) sets nothing.
+    static int languageEpoch;
+    // LanguageRead's face read under way: LoadCjk of the same code finishes it instead of reading the files again (a read
+    // stopped part way had unloaded them: land_warmstatics' check, 2026-12-05). Commit, another language and ResetStatics clear it.
+    static FaceRead stepping;
     static readonly HashSet<string> warned = new HashSet<string>();
 #if UNITY_EDITOR
     static readonly HashSet<string> logged = new HashSet<string>();
@@ -61,12 +68,14 @@ internal static class FrontRoomsPhoneAssets
     {
         if (string.IsNullOrEmpty(code)) code = "en";
         if (code == LoadedLanguage) return lastOk;
+        if (stepping != null && stepping.Code != code) stepping = null;   // another face's read under way is not wanted now
         var ok = LoadVisitor();
         ok &= LoadIcons();
         if (FrontRoomsPhoneCanvas.IsCjk(code)) ok &= LoadCjk(code);
         else DropCjk();   // keep only the current language's CJK face (grid brief, A1)
         LoadedLanguage = code;
         lastOk = ok;
+        languageEpoch++;
         return ok;
     }
 
@@ -78,6 +87,95 @@ internal static class FrontRoomsPhoneAssets
         LoadIcons();
         FrontRoomsPhoneBits bits;
         return icons.TryGetValue(name, out bits) ? bits : null;
+    }
+
+    // ------------------------------------------------------------------ the title's warm (FrontRoomsPhoneView.WarmStatics)
+    /// <summary>The files EnsureLanguage(code) and the first wrap would still read, asked for with Resources.LoadAsync, so the
+    /// stepped reads find them in memory (关卡设计's ask, 2026-12-05 13:0x; their title preloads ask for the same files, and both
+    /// requests end together): the VISITOR face and the icons until read, the soft hyphens until read, and code's 16-dot face
+    /// for ja, ko, zh-Hans and zh-Hant until it is the one loaded.</summary>
+    internal static void RequestFiles(string code, List<ResourceRequest> into)
+    {
+        if (string.IsNullOrEmpty(code)) code = "en";
+        if (!visitorTried) RequestPair(VisitorPath, into);
+        if (!iconsTried) RequestPair(IconsPath, into);
+        if (FrontRoomsPhoneCanvas.IsCjk(code) && cjkCode != code) RequestPair(FacesFolder + code, into);
+        if (!FrontRoomsPhoneCanvas.HyphensRead) into.Add(Resources.LoadAsync<TextAsset>(HyphensPath));
+    }
+
+    // A JSON and its PNG share a path: both typed requests (J13).
+    static void RequestPair(string path, List<ResourceRequest> into)
+    {
+        into.Add(Resources.LoadAsync<TextAsset>(path));
+        into.Add(Resources.LoadAsync<Texture2D>(path));
+    }
+
+    /// <summary>
+    /// EnsureLanguage in bounded steps for FrontRoomsPhoneView.WarmStatics (关卡设计's ask, 2026-12-05 13:0x: the Space frame's
+    /// last phone costs into the title, a step a frame under its 3 ms): the VISITOR face; the icons; for ja, ko, zh-Hans and
+    /// zh-Hant the face's three steps (FaceRead: its files' pixels, then the slots' bits in two bands); then EnsureLanguage(code),
+    /// which finds them read and records the language. The face is set in one go with its last step, and only while no other
+    /// EnsureLanguage changed the faces since this read began (languageEpoch): an overtaken read stops and sets nothing, and a
+    /// read dropped part way (WarmStatics disposed) has set nothing either. The face read it began is kept (stepping): the next
+    /// LoadCjk of that code finishes it instead of reading the files again (land_warmstatics' check, 2026-12-05).
+    /// </summary>
+    internal sealed class LanguageRead
+    {
+        readonly string code;
+        readonly int epoch;
+        int step;
+        bool finished;
+        FaceRead face;
+
+        public LanguageRead(string code)
+        {
+            this.code = string.IsNullOrEmpty(code) ? "en" : code;
+            epoch = languageEpoch;
+        }
+
+        /// <summary>One bounded step; false when none is left (the language loaded, by this read or by another, or this read
+        /// overtaken).</summary>
+        public bool Step()
+        {
+            if (finished) return false;
+            if (code == LoadedLanguage || languageEpoch != epoch)
+            {
+                finished = true;
+                return false;
+            }
+            switch (step++)
+            {
+                case 0:
+                    LoadVisitor();
+                    return true;
+                case 1:
+                    LoadIcons();
+                    if (FrontRoomsPhoneCanvas.IsCjk(code) && cjkCode != code)
+                    {
+                        face = stepping = new FaceRead(code);
+                        return true;
+                    }
+                    break;
+                default:
+                    bool more;
+                    try
+                    {
+                        more = face.Step();
+                    }
+                    catch
+                    {
+                        face.Commit();   // as LoadCjk: a face whose read throws is remembered, the language not recorded
+                        finished = true;
+                        throw;
+                    }
+                    if (more) return true;
+                    face.Commit();
+                    break;
+            }
+            EnsureLanguage(code);   // the faces are read: it records the language (Latin: drops a CJK face)
+            finished = true;
+            return true;
+        }
     }
 
     // ------------------------------------------------------------------ the type's reads (FrontRoomsPhoneCanvas.Type.cs)
@@ -221,52 +319,61 @@ internal static class FrontRoomsPhoneAssets
     static bool LoadCjk(string code)
     {
         if (cjkCode == code) return cjkBits != null;
-        DropCjk();
-        cjkCode = code;   // remembered on failure too: a missing face is not looked for again until the language changes
-        var path = FacesFolder + code;
-        var json = Resources.Load<TextAsset>(path);
-        var tex = Resources.Load<Texture2D>(path);
+        // FaceRead's three steps at once (LanguageRead takes them a frame apart, so the face is the same either way); a read of
+        // this code that LanguageRead stepped part way is finished, not begun again.
+        var face = stepping != null && stepping.Code == code ? stepping : new FaceRead(code);
+        stepping = null;
         try
         {
-            if (json == null || tex == null)
-            {
-                Warn(path, " is missing (.json and .png from the phone screen package): " + code + " text keeps its widths and draws no ink.");
-                return false;
-            }
-            var root = FrontRoomsPhoneJson.Parse(json.text);
-            var half = FrontRoomsPhoneJson.Str(root, "half");
-            var wide = FrontRoomsPhoneJson.Str(root, "wide");
-            var slotW = (int)FrontRoomsPhoneJson.Num(root, "slotW", -1);
-            var slotH = (int)FrontRoomsPhoneJson.Num(root, "slotH", -1);
-            var perRow = (int)FrontRoomsPhoneJson.Num(root, "perRow", -1);
-            if (root == null || half == null || wide == null || slotW != SlotW || slotH != SlotH || perRow <= 0)
-            {
-                Warn(path, ".json is not a 16-dot face (slots " + slotW + " x " + slotH + ", perRow " + perRow
-                    + (half == null || wide == null ? ", no half or wide list" : "") + "): " + code + " text draws no ink.");
-                return false;
-            }
-            // Faces/*.json note (and FrontRoomsTerminalFace's scheme, spec 10.2): the half list takes slots 0, 1, 2 ...;
-            // the wide list starts at the next even slot, two slots each, the left half on the even one.
-            var firstWide = half.Length + (half.Length & 1);
-            var slots = firstWide + 2 * wide.Length;
-            var w = perRow * SlotW;
-            var h = (slots + perRow - 1) / perRow * SlotH;
-            Color32[] px;
-            bool alpha;
-            if (!Pixels(tex, w, h, path, out px, out alpha)) return false;
-            var bits = new byte[slots * SlotH];
-            for (var k = 0; k < slots; k++)
-            {
-                var cx = k % perRow * SlotW;
-                var cy = k / perRow * SlotH;
-                for (var r = 0; r < SlotH; r++)
-                {
-                    var b = 0;
-                    for (var c = 0; c < SlotW; c++)
-                        if (Ink(px, w, h, cx + c, cy + r, alpha)) b |= 1 << c;
-                    bits[k * SlotH + r] = (byte)b;
-                }
-            }
+            while (face.Step()) { }
+        }
+        catch
+        {
+            face.Commit();   // as before: a face whose read throws is remembered and not looked for again
+            throw;
+        }
+        return face.Commit();
+    }
+
+    // A 16-dot face's read in three bounded steps (LoadCjk runs them at once, LanguageRead a frame apart): its JSON and its
+    // atlas's pixels, both assets unloaded in that step; then the slots' bits in two bands. Commit sets the face, or its
+    // failure (remembered: a missing face is not looked for again until the language changes), in one go.
+    sealed class FaceRead
+    {
+        readonly string code, path;
+        string half, wide;
+        int firstWide, slots, w, h, perRow, done, step;
+        Color32[] px;
+        bool alpha, ok;
+        byte[] bits;
+
+        internal string Code => code;
+
+        public FaceRead(string code)
+        {
+            this.code = code;
+            path = FacesFolder + code;
+        }
+
+        /// <summary>One step; true while more remain.</summary>
+        public bool Step()
+        {
+            if (step++ == 0) return Read();
+            ReadSlots(step == 2 ? slots / 2 : slots);
+            if (done < slots) return true;
+            ok = true;
+            px = null;
+            return false;
+        }
+
+        /// <summary>The face read, or its failure, becomes the loaded one. True when it can draw.</summary>
+        public bool Commit()
+        {
+            if (stepping != null && stepping.Code == code) stepping = null;   // this read, or another of the same face, is done
+            DropCjk();
+            cjkCode = code;   // remembered on failure too: a missing face is not looked for again until the language changes
+            languageEpoch++;
+            if (!ok) return false;
             for (var i = 0; i < half.Length; i++)
                 if (!cjkHalf.ContainsKey(half[i])) cjkHalf.Add(half[i], i);
             for (var i = 0; i < wide.Length; i++)
@@ -276,10 +383,69 @@ internal static class FrontRoomsPhoneAssets
             cjkBits = bits;
             return true;
         }
-        finally
+
+        bool Read()
         {
-            if (json != null) Resources.UnloadAsset(json);
-            if (tex != null) Resources.UnloadAsset(tex);
+            var json = Resources.Load<TextAsset>(path);
+            var tex = Resources.Load<Texture2D>(path);
+            try
+            {
+                if (json == null || tex == null)
+                {
+                    Warn(path, " is missing (.json and .png from the phone screen package): " + code
+                        + " text keeps its widths and draws no ink.");
+                    return false;
+                }
+                var root = FrontRoomsPhoneJson.Parse(json.text);
+                half = FrontRoomsPhoneJson.Str(root, "half");
+                wide = FrontRoomsPhoneJson.Str(root, "wide");
+                var slotW = (int)FrontRoomsPhoneJson.Num(root, "slotW", -1);
+                var slotH = (int)FrontRoomsPhoneJson.Num(root, "slotH", -1);
+                perRow = (int)FrontRoomsPhoneJson.Num(root, "perRow", -1);
+                if (root == null || half == null || wide == null || slotW != SlotW || slotH != SlotH || perRow <= 0)
+                {
+                    Warn(path, ".json is not a 16-dot face (slots " + slotW + " x " + slotH + ", perRow " + perRow
+                        + (half == null || wide == null ? ", no half or wide list" : "") + "): " + code + " text draws no ink.");
+                    return false;
+                }
+                // Faces/*.json note (and FrontRoomsTerminalFace's scheme, spec 10.2): the half list takes slots 0, 1, 2 ...;
+                // the wide list starts at the next even slot, two slots each, the left half on the even one.
+                firstWide = half.Length + (half.Length & 1);
+                slots = firstWide + 2 * wide.Length;
+                w = perRow * SlotW;
+                h = (slots + perRow - 1) / perRow * SlotH;
+                if (!Pixels(tex, w, h, path, out px, out alpha)) return false;
+                bits = new byte[slots * SlotH];
+                return true;
+            }
+            finally
+            {
+                if (json != null) Resources.UnloadAsset(json);
+                if (tex != null) Resources.UnloadAsset(tex);
+            }
+        }
+
+        // The slots from the last band's end up to (not including) slot `to`: per slot 16 rows, bit c = column c. Locals in the
+        // loop, as LoadCjk's were (fields read again at every byte stored cost several times the loop).
+        void ReadSlots(int to)
+        {
+            Color32[] p = px;
+            byte[] into = bits;
+            int aw = w, ah = h, row = perRow;
+            var a = alpha;
+            for (var k = done; k < to; k++)
+            {
+                var cx = k % row * SlotW;
+                var cy = k / row * SlotH;
+                for (var r = 0; r < SlotH; r++)
+                {
+                    var b = 0;
+                    for (var c = 0; c < SlotW; c++)
+                        if (Ink(p, aw, ah, cx + c, cy + r, a)) b |= 1 << c;
+                    into[k * SlotH + r] = (byte)b;
+                }
+            }
+            if (to > done) done = to;
         }
     }
 
@@ -392,6 +558,8 @@ internal static class FrontRoomsPhoneAssets
     {
         LoadedLanguage = "";
         lastOk = false;
+        languageEpoch++;
+        stepping = null;
         visitorTried = false;
         visitorBits = null;
         visitorSlots.Clear();

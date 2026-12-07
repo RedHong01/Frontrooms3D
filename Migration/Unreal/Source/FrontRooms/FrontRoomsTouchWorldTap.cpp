@@ -103,13 +103,15 @@ bool AFrontRoomsProceduralPreviewCharacter::TryTouchWorld(FVector2D Viewport, FV
         return Gate && Gate->HandleUse(Player, Ray.Start, Ray.Direction, Hit);
     };
 
+    if (DoorPeek.Close() || DoorPeek.IsPresenting()) return true;
     const auto Solid = TraceSolid(*CentreRay);
+    if (BeginDoorPeek(*Runtime,Eye,Forward,Solid)) return true;
     FHitResult Inspect;
     if (Gate && Gate->IsActive() && Gate->GetPlanTexture() && Station &&
         TraceTouchTarget(Station->PlacardTarget.Get(), *CentreRay, Inspect) &&
         (!Solid.bBlockingHit || Inspect.GetComponent() == Solid.GetComponent() || Inspect.Distance < Solid.Distance))
         return Gate->HandleUse(Player, Eye, Forward, Inspect);
-    if (Runtime->AimLostSheet(Eye, Forward)) return ShowLostSheet(*Runtime, Eye, Forward);
+    if (ShowLostSheet(*Runtime, Eye, Forward)) return true;
     if (Runtime->AimOfficeTerminal(*Player, Eye, Forward))
     {
         if (!Runtime->TryReadOfficeTerminal(*Player, Eye, Forward)) return false;
@@ -126,6 +128,7 @@ bool AFrontRoomsProceduralPreviewCharacter::TryTouchWorld(FVector2D Viewport, FV
         return true;
     }
     if (const auto Hit = TraceKey(*CentreRay, Solid)) return UseKey(*CentreRay, *Hit);
+    if (Runtime->TryRunSideDoorUse(Solid.GetComponent())) return true;
 
     const double Reach = Solid.bBlockingHit ? Solid.Distance : AFrontRoomsStreamedDoor::Reach;
     if (const auto Leaf = Runtime->FindTitleEntranceLeaf(Eye, Forward, Reach))
@@ -135,8 +138,12 @@ bool AFrontRoomsProceduralPreviewCharacter::TryTouchWorld(FVector2D Viewport, FV
     }
 
     auto* Door = Cast<AFrontRoomsStreamedDoor>(Solid.GetActor());
-    const bool bBroken = Door && Door->IsBroken();
-    const bool bDoorUse = Door && !bBroken && (Door->IsOpeningLocked() || !Runtime->bBodyDoors);
+    if (Door && Door->IsBroken())
+    {
+        Door->ReportBrokenTouchAttempt();
+        return true;
+    }
+    const bool bDoorUse = Door && (Door->IsOpeningLocked() || !Runtime->bBodyDoors);
     const bool bPhoneUse = !Phone->FindAim(this, Eye, Forward).GetPrompt().IsEmpty();
     if (tap::DirectAction({false, false, false, bDoorUse || bPhoneUse, false}) == tap::Action::TryNearbyKey)
     {

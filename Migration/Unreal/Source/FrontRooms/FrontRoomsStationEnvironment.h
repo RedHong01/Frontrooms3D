@@ -9,6 +9,7 @@ class AActor;
 class FJsonObject;
 class UPrimitiveComponent;
 class USceneComponent;
+class UStaticMeshComponent;
 class UFrontRoomsStationTvComponent;
 
 namespace frontrooms::migration
@@ -55,6 +56,15 @@ struct FFrontRoomsStationEnvironment
     TWeakObjectPtr<UPrimitiveComponent> KeyTarget;
     TWeakObjectPtr<USceneComponent> KeyPresentation;
     TWeakObjectPtr<USceneComponent> ChargerPresentation;
+    TWeakObjectPtr<UStaticMeshComponent> ChargerCard;
+    FString ChargerCardLanguage;
+    TArray<TWeakObjectPtr<UStaticMeshComponent>, TInlineAllocator<2>> KeyPlates;
+    TArray<TWeakObjectPtr<UStaticMeshComponent>, TInlineAllocator<2>> Annunciators;
+    TArray<TWeakObjectPtr<UStaticMeshComponent>, TInlineAllocator<2>> WaitingPrints;
+    TArray<TWeakObjectPtr<UStaticMeshComponent>, TInlineAllocator<8>> PaperPrints;
+    FString PrintLanguage;
+    FString PaperDateStamp;
+    TArray<TWeakObjectPtr<USceneComponent>, TInlineAllocator<3>> PaperDateOverlays;
     TWeakObjectPtr<UFrontRoomsStationTvComponent> Television;
     FVector ChargerAimPoint = FVector::ZeroVector;
     int32 AuthoredPropsBuilt = 0;
@@ -69,4 +79,5 @@ bool BuildFrontRoomsStationEnvironment(AActor& Owner, USceneComponent& Root, con
 bool BuildFrontRoomsLowerStationEnvironment(AActor& Owner, USceneComponent& Root, const FFrontRoomsStationEnvironmentData& Data,
     const frontrooms::migration::FloorStationPlan& Plan, FFrontRoomsStationEnvironment& State);
 
+void RefreshFrontRoomsStationPrints(FFrontRoomsStationEnvironment& State);
 void DestroyFrontRoomsStationEnvironment(AActor& Owner, FFrontRoomsStationEnvironment& State);

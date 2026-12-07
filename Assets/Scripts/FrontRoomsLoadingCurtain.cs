@@ -21,8 +21,10 @@ using UnityEngine.UIElements;
 ///
 /// Use: put one on any GameObject of a scene (its owner's call). It implements IFrontRoomsShaderCurtain, so the Editor's Play gate
 /// enters Play at once for that scene and compiles its shaders in the background (FrontRoomsShaderPrecompile). In players, and in
-/// the Editor when the scene's shaders are already compiled, it does nothing. FrontRooms3D keeps its own curtain, which also waits
-/// on its prebuild and warm pass. Nothing here makes sound.
+/// the Editor when the scene's shaders are already compiled, it does nothing. FrontRooms3D keeps its own curtain (the same wait and
+/// the same silence). While it is up nothing of the scene sounds (Red, 2026-12-05 10:30:30 in 交互设计's chat: no sound under the
+/// black and the yellow wordmark, only once the rooms appear): FrontRoomsCurtainSilence follows its ease, so the sound comes in with
+/// the picture. Nothing here makes sound.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class FrontRoomsLoadingCurtain : MonoBehaviour, IFrontRoomsShaderCurtain
@@ -110,7 +112,7 @@ public sealed class FrontRoomsLoadingCurtain : MonoBehaviour, IFrontRoomsShaderC
         return true;
     }
 
-    // The black's opacity and the wordmark's yellow, on one ease (1 = up, yellow; 0 = gone, white).
+    // The black's opacity, the wordmark's yellow and the silence, on one ease (1 = up, yellow, silent; 0 = gone, white, heard).
     void Apply(float eased)
     {
         if (black != null) black.style.opacity = eased;
@@ -119,6 +121,7 @@ public sealed class FrontRoomsLoadingCurtain : MonoBehaviour, IFrontRoomsShaderC
             wordmark.tintColor = Color.Lerp(Color.white, WordmarkYellow, eased);
             wordmark.style.opacity = eased > 0f ? 1f : 0f;
         }
+        FrontRoomsCurtainSilence.Set(this, eased);
     }
 
     // The hold on the Editor's pump and its async camera, let go once (players ignore both).
@@ -219,6 +222,7 @@ public sealed class FrontRoomsLoadingCurtain : MonoBehaviour, IFrontRoomsShaderC
     {
         Release();
         RestoreCameras();
+        FrontRoomsCurtainSilence.Set(this, 0f);
         if (host != null) Destroy(host);
         host = null;
         if (panelSettings != null)

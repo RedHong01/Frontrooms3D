@@ -10,6 +10,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsPhoneText.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -212,6 +213,9 @@ bool UFrontRoomsOfficeTerminalComponent::LoadContent(FString& Error)
         return false;
     }
     Program = MoveTemp(Loaded);
+    // A streamed office can remount a saved terminal at the language selected while it was absent.
+    Program->SetDisplayLanguage(FrontRoomsPhoneText::Language());
+    State->SetDisplayShape(Program->GetShape(FDateTime::Now()));
     return true;
 }
 
@@ -420,15 +424,23 @@ void UFrontRoomsOfficeTerminalComponent::FileOpenedMemo()
     const auto Opened = State->TakeOpenedMemo();
     auto* Phone = ReaderPhone.Get();
     if (!Opened || !Phone || !Phone->IsActive()) return;
-    auto Document = Program->BuildPhoneMemo(*Opened, ReaderFloor, FDateTime::Now());
+    auto Document = Program->BuildPhoneMemo(*Opened, ReaderFloor, FDateTime::Now(), FrontRoomsPhoneText::Language());
+    if (Document.Id.IsEmpty()) return;
     if (const auto* Old = Phone->GetRecords().FindDocument(Document.Id))
     {
-        if (Old->Title == Document.Title && Old->Body == Document.Body && Old->Note == Document.Note) return;
+        if (Old->Title.Equals(Document.Title, ESearchCase::CaseSensitive) &&
+            Old->Body.Equals(Document.Body, ESearchCase::CaseSensitive) &&
+            Old->Note.Equals(Document.Note, ESearchCase::CaseSensitive))
+            return;
         Document.Floor = Old->Floor;
+        Document.SourceRoom = Old->SourceRoom;
+        Document.RoomName = Old->RoomName;
     }
     else if (const auto* Floor = Phone->GetRecords().Floor(ReaderFloor); Floor && Floor->CurrentRoom)
     {
-        Phone->AddMapMark(ReaderFloor, EFrontRoomsPhoneMapMark::DocumentSource, *Floor->CurrentRoom);
+        Document.SourceRoom = Floor->CurrentRoom;
+        if (const auto* Name = Floor->RoomNames.Find(*Document.SourceRoom)) Document.RoomName = *Name;
+        Phone->AddMapMark(ReaderFloor, EFrontRoomsPhoneMapMark::DocumentSource, *Document.SourceRoom);
     }
     Phone->FilePhoneDocument(MoveTemp(Document));
 }
@@ -454,7 +466,10 @@ void UFrontRoomsOfficeTerminalComponent::RefreshScreen()
 {
     auto* Widget = Screen ? Cast<UFrontRoomsTerminalFaceWidget>(Screen->GetUserWidgetObject()) : nullptr;
     if (!bDisplayActive || !Widget || !Program || !State) return;
-    Program->Raster(*State, FDateTime::Now(), RasterPixels);
+    const FDateTime Now = FDateTime::Now();
+    if (Program->SetDisplayLanguage(FrontRoomsPhoneText::Language()))
+        State->SetDisplayShape(Program->GetShape(Now));
+    Program->Raster(*State, Now, RasterPixels);
     Widget->Present(RasterPixels);
     Screen->RequestRedraw();
 }
@@ -476,7 +491,7 @@ void UFrontRoomsOfficeTerminalComponent::TickComponent(float DeltaSeconds, ELeve
     {
         const auto Now = FDateTime::Now();
         const int32 Minute = Now.GetHour() * 60 + Now.GetMinute();
-        if (Minute != LastShownMinute)
+        if (Minute != LastShownMinute || (Program && Program->NeedsDisplayLanguage(FrontRoomsPhoneText::Language())))
         {
             LastShownMinute = Minute;
             RefreshScreen();

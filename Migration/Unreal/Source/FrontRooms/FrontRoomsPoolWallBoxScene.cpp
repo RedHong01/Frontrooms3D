@@ -33,14 +33,8 @@ namespace FrontRoomsPoolWallBoxScene
             return FLinearColor(Color[0], Color[1], Color[2]);
         }
 
-        float CandelaPerUnityIntensity()
-        {
-            // The native map calibrates Unity intensity 5 to 1750 lm in an 81 degree UE half cone.
-            // Preserve that on-axis intensity for both authored apertures.
-            static const float Scale = (1750.f / 5.f) * ULocalLightComponent::GetUnitsConversionFactor(
-                ELightUnits::Lumens, ELightUnits::Candelas, FMath::Cos(FMath::DegreesToRadians(81.f)));
-            return Scale;
-        }
+        // Measured on the same neutral receiver in Unity URP and UE DX12. One fit preserves both 7:3 source lobes.
+        constexpr float CandelaPerUnityIntensity = 2.984f;
 
         UStaticMesh* LoadMesh(const TCHAR* Name)
         {
@@ -129,8 +123,9 @@ namespace FrontRoomsPoolWallBoxScene
             {
                 const float Fade = Held * Gain(Drive.LightFade) * ListenerFade(*Light, Listener);
                 const bool bOn = Fade > 0.f && Fixture.Output.level > .01f;
-                Light->SetIntensity(bOn ? CandelaPerUnityIntensity() * Spot.intensity * Fixture.Output.level * Fade : 0.f);
-                Light->SetLightColor(ColorOf(Source::LightColor) * Tint);
+                Light->SetIntensity(bOn ? CandelaPerUnityIntensity * Spot.intensity * Fixture.Output.level * Fade : 0.f);
+                // Preserve the authored sRGB value; UE decodes it when submitting the direct light.
+                Light->SetLightColor(ColorOf(Source::LightColor) * Tint, false);
                 Light->SetVisibility(bOn);
             }
             const FLinearColor DriveColor = ColorOf(Source::EmissionColor) * Tint * FMath::Max(.04f, Fixture.Output.level * Held);

@@ -29,10 +29,18 @@ TOptional<FFrontRoomsBodyDoorContact> AFrontRoomsStreamedDoor::ProbeBodyContact(
     const FFrontRoomsBodyDoorInput& Input) const
 {
     const FVector Move = BodyStep(Input);
-    if (bBroken || bOpeningLocked || Input.Gait == PlayerGait::Still || Input.Feet.ContainsNaN() ||
+    if (bWalkableStairFarDoor || bBroken || Input.Gait == PlayerGait::Still || Input.Feet.ContainsNaN() ||
         Move.ContainsNaN() || !FMath::IsFinite(Input.ClockSeconds) || !FMath::IsFinite(Input.RawTilt) ||
         !FMath::IsFinite(Input.DeltaSeconds) || Input.DeltaSeconds <= 0.f || Input.RawTilt < .2f ||
         Move.SizeSquared() < FMath::Square(100. * Input.DeltaSeconds)) return {};
+
+    if (bOpeningLocked)
+    {
+        if (Angle > LatchDegrees || Motion != EFrontRoomsDoorMotion::Rest) return {};
+        const auto Distance = BodyShutLeafContact(Input.Feet, Move, Input.DeltaSeconds, false, Input.RawTilt);
+        if (!Distance) return {};
+        return FFrontRoomsBodyDoorContact{Distance.GetValue(), EFrontRoomsBodyDoorAction::Locked};
+    }
 
     const bool bSlow = Input.Gait == PlayerGait::Slow;
     const bool bFollowing = IsFollowingBody();
@@ -55,11 +63,32 @@ TOptional<FFrontRoomsBodyDoorContact> AFrontRoomsStreamedDoor::ProbeBodyContact(
     return FFrontRoomsBodyDoorContact{Contact->distance * 100.f, Action};
 }
 
+void AFrontRoomsStreamedDoor::RefreshLockedBodyApproach(const FFrontRoomsBodyDoorInput& Input, bool bNearActor)
+{
+    if (!bOpeningLocked || !LockedBodyApproach.HasBumped()) return;
+    bool bNearLeaf = false;
+    if (bNearActor)
+    {
+        const auto Point = BodyPoint(DoorPlan(Input.Feet));
+        const float Radians = FMath::DegreesToRadians(Angle);
+        const Body::PlanPoint Leaf{FMath::Cos(Radians), FMath::Sin(Radians)};
+        const float Along = FMath::Clamp(Point.x * Leaf.x + Point.y * Leaf.y, 0.f, Body::Leaf);
+        bNearLeaf = FMath::Square(Point.x - Leaf.x * Along) + FMath::Square(Point.y - Leaf.y * Along) <= .25f;
+    }
+    LockedBodyApproach.Refresh(Input.ClockSeconds, bNearLeaf);
+}
+
 float AFrontRoomsStreamedDoor::ApplyBodyContact(
-    const FFrontRoomsBodyDoorInput& Input, const FFrontRoomsBodyDoorContact& Contact)
+    const FFrontRoomsBodyDoorInput& Input, const FFrontRoomsBodyDoorContact& Contact, bool bMayRattle)
 {
     const TOptional<FFrontRoomsBodyDoorContact> Current = ProbeBodyContact(Input);
     if (!Current.IsSet() || Current->Action != Contact.Action) return 1.f;
+    if (Contact.Action == EFrontRoomsBodyDoorAction::Locked)
+    {
+        if (LockedBodyApproach.Bump(Input.ClockSeconds, bMayRattle && Input.Gait != PlayerGait::Slow))
+            ReportLockedAttempt(Input.Feet, true);
+        return 0.f;
+    }
 
     const FVector Move = BodyStep(Input);
     const double SincePress = Input.ClockSeconds - LastOpenPress;
@@ -80,7 +109,7 @@ float AFrontRoomsStreamedDoor::ApplyBodyContact(
         }
         else if (bFollowing || bBodyRest || bSlow)
         {
-            BeginOpen(Input.Feet, Input.bBarge, true, bSameAct);
+            BeginOpen(Input.Feet, Input.bBarge, true, bSameAct, false, true);
             if (bSameAct) bPendingOpenCue = bPendingUnlatchCue = false;
         }
         else PressBodyOpen(Input.Feet, Move, Input.ViewForward, Input.DeltaSeconds, Input.bBarge, Input.RawTilt, Input.ClockSeconds);

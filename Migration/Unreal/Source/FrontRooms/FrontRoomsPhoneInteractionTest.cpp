@@ -30,7 +30,13 @@ bool FFrontRoomsPhoneChargerEvidenceTest::RunTest(const FString& Parameters)
 
     Phone->StartPhoneRun();
     Phone->TickPhone({}, 0.0f, 0.0f, true);
+    const FIntPoint PickupRoom(12, 23), ReadRoom(13, 23), OtherFloorRoom(6, 7);
+    const auto SourceMark = [](FIntPoint Room)
+    {
+        return FFrontRoomsPhoneMapMark{EFrontRoomsPhoneMapMark::DocumentSource, Room};
+    };
     Phone->SetRecordFloor(2);
+    Phone->EnterMapRoom(2, PickupRoom, PickupRoom, {}, TEXT("PICKUP ROOM"));
     Phone->SetChargerPickup(Target, ShelfPosition);
     int32 Offers = 0;
     Phone->TryPresentCharger.BindLambda([&](const FTransform& Pose)
@@ -43,10 +49,20 @@ bool FFrontRoomsPhoneChargerEvidenceTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Taking the set is a real USE action"), Phone->HandleUse(nullptr, FVector::ZeroVector, FVector::ForwardVector));
     TestEqual(TEXT("A single successful presenter hand-off"), Offers, 1);
     TestNull(TEXT("Reading card is not filed until this close-up closes"), Phone->GetRecords().FindDocument(TEXT("paper:charger_card")));
+    TestTrue(TEXT("The map has no document source while the card is still being read"),
+        Phone->GetRecords().Floor(2)->Marks.IsEmpty());
+    Phone->EnterMapRoom(2, ReadRoom, ReadRoom, {}, TEXT("READ ROOM"));
     Phone->SetRecordFloor(3);
+    Phone->EnterMapRoom(3, OtherFloorRoom, OtherFloorRoom, {}, TEXT("OTHER FLOOR"));
     Phone->FinalizeChargerCard();
     if (const auto* Card = Phone->GetRecords().FindDocument(TEXT("paper:charger_card")))
+    {
         TestEqual(TEXT("Card is filed for the floor of the original take"), Card->Floor, 2);
+        TestTrue(TEXT("The original floor's room at filing supplies metadata and one document mark"),
+            Card->SourceRoom == ReadRoom && Card->RoomName == TEXT("READ ROOM") &&
+            Phone->GetRecords().Floor(2)->Marks == TArray<FFrontRoomsPhoneMapMark>{SourceMark(ReadRoom)} &&
+            Phone->GetRecords().Floor(3)->Marks.IsEmpty());
+    }
     else AddError(TEXT("Closing the charger shot did not file the card"));
     const uint32 FiledRevision = Phone->GetRecords().GetRevision();
     Phone->FinalizeChargerCard();
@@ -56,9 +72,22 @@ bool FFrontRoomsPhoneChargerEvidenceTest::RunTest(const FString& Parameters)
     Phone->StartPhoneRun();
     Phone->TickPhone({}, 0.0f, 0.0f, true);
     Phone->SetChargerPickup(Target, ShelfPosition);
+    Phone->EnterMapRoom(1, PickupRoom, PickupRoom, {}, TEXT("STATION"));
     TestTrue(TEXT("Taking the set works with no presenter"), Phone->HandleUse(nullptr, FVector::ZeroVector, FVector::ForwardVector));
     TestNotNull(TEXT("A plain take files the card immediately"), Phone->GetRecords().FindDocument(TEXT("paper:charger_card")));
-    return true;
+    TestTrue(TEXT("A plain take also marks the known room immediately"),
+        Phone->GetRecords().Floor(1)->Marks == TArray<FFrontRoomsPhoneMapMark>{SourceMark(PickupRoom)});
+
+    FFrontRoomsPhoneRecords NoRoom;
+    NoRoom.FileChargerCard(4);
+    const auto* UnlocatedCard = NoRoom.FindDocument(TEXT("paper:charger_card"));
+    TestTrue(TEXT("A filed card outside a known room does not invent a map room"),
+        UnlocatedCard && !UnlocatedCard->SourceRoom && UnlocatedCard->RoomName.IsEmpty() && !NoRoom.Floor(4));
+    NoRoom.EnterMapRoom(4, PickupRoom, PickupRoom, {}, TEXT("STATION"));
+    NoRoom.FileChargerCard(4);
+    TestTrue(TEXT("Updating an already filed card does not fire another document source event"),
+        NoRoom.Floor(4)->Marks.IsEmpty());
+    return !HasAnyErrors();
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsPhoneWarningTest, "FrontRooms.Phone.Interaction.Warning",

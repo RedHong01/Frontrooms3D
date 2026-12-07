@@ -3,6 +3,9 @@
 #include "FrontRoomsTitleDoorMaterials.h"
 #include "FrontRoomsDeskFob.h"
 #include "FrontRoomsExitEnvironment.h"
+#include "FrontRoomsRunArtMaterials.h"
+#include "FrontRoomsRunFarShorePresentation.h"
+#include "FrontRoomsRunDreamRunMaterials.h"
 
 #if WITH_EDITOR
 #include "Engine/StaticMesh.h"
@@ -197,6 +200,7 @@ namespace
         bool bFixtureLens = false;
         bool bRelayLens = false;
         bool bPlacard = false;
+        bool bPlacardLens = false;
         bool bGlass = false;
         TSharedPtr<FJsonObject> ReceptionGlassProfile;
         bool bMasked = false;
@@ -204,6 +208,9 @@ namespace
         bool bPackedMetallic = false;
         bool bPrintedPaper = false;
         bool bMeshUv = false;
+        bool bDreamRunDatum = false;
+        bool bFarShoreProjection = false;
+        bool bFarShoreDrive = false;
         bool bPlanarSnap = false;
         UTexture2DArray* PrintFrames = nullptr;
         UTexture2DArray* CueFrames = nullptr;
@@ -306,6 +313,16 @@ namespace
         Wear.StainColor = LinearSurfaceColor(RawStain);
     }
 
+    constexpr const TCHAR* ReceptionDamageProfiles[]={TEXT("Prop_SteelBrown_Damage_M"),
+        TEXT("Prop_SteelBrown_Damage_D1"),TEXT("Prop_SteelBrown_Damage_D2"),TEXT("Prop_SteelBrown_Damage_TORN")};
+
+    int32 ReceptionDamageIndex(const FString& Name)
+    {
+        for (int32 Index=0;Index<UE_ARRAY_COUNT(ReceptionDamageProfiles);++Index)
+            if (Name==ReceptionDamageProfiles[Index]) return Index;
+        return INDEX_NONE;
+    }
+
     bool ReadInputs(const TSharedRef<FJsonObject>& Value, FProfileInputs& Profile, FString& Error)
     {
         if (!Value->TryGetStringField(TEXT("name"), Profile.Name) || Profile.Name.IsEmpty() ||
@@ -326,6 +343,15 @@ namespace
         const TSharedPtr<FJsonObject> Scalars = ObjectField(*Value, TEXT("scalarParameters"));
         const TSharedPtr<FJsonObject> Colors = ObjectField(*Value, TEXT("colorParameters"));
         const TSharedPtr<FJsonObject> Parameters = ObjectField(*Value, TEXT("ueParameters"));
+        Profile.bPlacardLens = Profile.Name == TEXT("Prop_LensNonGlare");
+        if (Profile.bPlacardLens &&
+            (SourceShader != TEXT("933532a4fcc9baf4fa0491de14d08ed7") ||
+                Number(Scalars, TEXT("_Surface"), 0.f) != 1.f || Number(Scalars, TEXT("_ZWrite"), 1.f) != 0.f ||
+                Number(Scalars, TEXT("_SrcBlend"), 0.f) != 1.f || Number(Scalars, TEXT("_DstBlend"), 0.f) != 10.f))
+        {
+            Error = TEXT("Prop_LensNonGlare requires the original one-sided premultiplied lens surface");
+            return false;
+        }
         Profile.BaseColor = Color(Parameters, TEXT("BaseColor"), Color(Colors, TEXT("_Color"), FLinearColor::White));
         Profile.Emission = Color(Parameters, TEXT("EmissiveColor"), Color(Colors, TEXT("_EmissionColor"), FLinearColor::Black));
         Profile.Metallic = FMath::Clamp(Number(Parameters, TEXT("Metallic"), 0.0f), 0.0f, 1.0f);
@@ -374,8 +400,9 @@ namespace
             {
                 Damage.Stage = Number(Scalars, TEXT("_FR_DamageStage"), 0.f);
                 Damage.Rect = Color(Colors, TEXT("_FR_DamageRect"), Damage.Rect);
-                // The stage authoring definitions supply fines in linear RGB.
                 Damage.Fines = Color(Colors, TEXT("_FR_DamageFines"), Damage.Fines);
+                // RG7 A8 records its shop-primer swatch in sRGB before ShaderLab uploads it.
+                if (ReceptionDamageIndex(Profile.Name)!=INDEX_NONE) Damage.Fines=LinearSurfaceColor(Damage.Fines);
             }
             Profile.bPlanarSnap = Number(Scalars, TEXT("_FR_PlanarSnap"), 0.0f) > 0.5f;
             if (Number(Scalars, TEXT("_UseDetail"), 0.f) > .5f)
@@ -438,7 +465,7 @@ namespace
                 else if (Property == TEXT("_BumpMap") || Property == TEXT("_NormalMap") || (Profile.bGlass && Property == TEXT("_SmearNormal"))) Input = &Profile.Normal;
                 else if ((Profile.bPackedCavity && Property == TEXT("_MaskMap")) || (Property == TEXT("_SmoothnessMap") && Channel == TEXT("S"))) Input = &Profile.SmoothnessMap;
                 else if (Property == TEXT("_EmissionMap") && (Profile.bFixtureLens || Profile.bRelayLens || Profile.bPlacard ||
-                    !Profile.Emission.Equals(FLinearColor::Black))) Input = &Profile.Emissive;
+                    FrontRoomsRunArt::HasFixtureEmissionDrive(Profile.Name) || !Profile.Emission.Equals(FLinearColor::Black))) Input = &Profile.Emissive;
                 else if (Profile.bPrintedPaper && Property == TEXT("_PrintTex") && Channel == TEXT("P")) Input = &Profile.Print;
 
                 if (Input == nullptr || Input->bSupplied)
@@ -555,17 +582,29 @@ namespace
         // Include bindings in the fingerprint as well as the Unity source material.
         // A changed asset path must refresh the graph even for an unchanged .mat.
         FString Serialized = TEXT("FrontRooms native PBR graph version 1\n");
+        if (Profile.Name == TEXT("Prop_WireMesh") &&
+            SourceShader == TEXT("933532a4fcc9baf4fa0491de14d08ed7") &&
+            Profile.Albedo.Texture && Profile.Normal.Texture)
+        {
+            // URP Lit passes BaseMap UVs to SampleNormal. The serialized BumpMap ST is unused there.
+            Profile.Normal.Scale = Profile.Albedo.Scale;
+            Profile.Normal.Offset = Profile.Albedo.Offset;
+            Serialized += TEXT("Wire mesh shared URP Lit base-map UVs version 1\n");
+        }
         if (Profile.Name == TEXT("Prop_KeyTagNo")) Serialized += TEXT("Key tag atlas transform version 1\n");
         if (Profile.ReceptionGlassProfile) Serialized += TEXT("Reception wired glass projection version 1\n");
         if (Profile.bFixtureLens) Serialized += TEXT("Fixture lens instance RGB version 1\n");
         if (Profile.bRelayLens) Serialized += TEXT("Relay lens material parameter version 1\n");
+        if (FrontRoomsRunArt::HasFixtureEmissionDrive(Profile.Name)) Serialized += TEXT("Run corridor per-fixture emission version 1\n");
         if (Profile.bPlacard) Serialized += TEXT("Evacuation room sheet and phosphor sampler settings version 2\n");
         if (Profile.bPackedCavity) Serialized += TEXT("Shared metre UV, surface normal and macro wear version 2\n");
         if (Profile.UsesWallMatchParameters()) Serialized += TEXT("Per-plate wall match projection and bump version 1\n");
         if (Profile.PoolTile.bEnabled) Serialized += TEXT("Authored pool ceramic DishDeep and moulded trim version 1\n");
         if (Profile.LeafWear.bEnabled) Serialized += TEXT("Authored door leaf wear version 1\n");
         if (Profile.Damage.bEnabled) Serialized += TEXT("Authored door damage onset version 1\n");
+        if (ReceptionDamageIndex(Profile.Name)!=INDEX_NONE) Serialized += TEXT("RG7 A8 linear bronze primer version 1\n");
         if (Profile.bLampField) Serialized += TEXT("Exit sign two mains lamps and battery transmission version 2\n");
+        if (Profile.bPlacardLens) Serialized += TEXT("Non-glare placard lens premultiplied transmission version 1\n");
         if (Profile.bPackedMetallic) Serialized += TEXT("Authored masked metallic version 1\n");
         if (Profile.DryDetail.IsPaintedBlock()) Serialized += TEXT("Painted concrete block detail version 1\n");
         if (Profile.DryDetail.IsDrywallOrVct()) Serialized += TEXT("Drywall and VCT detail version 1\n");
@@ -751,11 +790,28 @@ float3 faceT = abs(face.y) > 0.5 ? float3(1, 0, 0) : normalize(cross(float3(0, 1
 WearMetres = float2(dot(p, faceT), dot(p, cross(face, faceT)));
 float2 metres = UseMeshUV > 0.5 ? float2(MeshUV.x, 1.0 - MeshUV.y) : WearMetres;
 )");
+        if (Profile.Name.EndsWith(TEXT("_LivingHead")) || Profile.Name.EndsWith(TEXT("_LivingCavity")))
+        {
+            // Scene 4's translated Unreal preview retains the source site's world-space macro wear phase.
+            ConnectCustom(*Uv,TEXT("LivingSourceSite"),Constant(Material,FLinearColor(1921.5f,0.f,-768.f),-2440,-1010));
+            Uv->Code.ReplaceInline(TEXT("LWCToFloat(WorldCm).yzx * 0.01;"),
+                TEXT("LWCToFloat(WorldCm).yzx * 0.01 + LivingSourceSite;"));
+        }
         if (Profile.DryDetail.IsEnabled()) Uv->Code += TEXT("DetailMetres = metres;\n");
         if (Profile.Name == TEXT("Prop_KeyTagNo"))
             Uv->Code += TEXT("float2 uv = metres / max(TileSize.xy, 0.001) * KeyTagST.xy + KeyTagST.zw;\n");
         else
             Uv->Code += TEXT("float2 uv = metres / max(TileSize.xy, 0.001) * BaseScale + BaseOffset;\n");
+        if (Profile.bFarShoreProjection || Profile.bDreamRunDatum)
+        {
+            auto* Datum = Node<UMaterialExpressionVectorParameter>(Material, -2500, -350);
+            Datum->ParameterName = Profile.bDreamRunDatum ? FrontRoomsRunDreamRun::ProjectionDatum
+                                                        : FrontRoomsRunFarShore::ProjectOffset;
+            Datum->DefaultValue = FLinearColor::Transparent;
+            ConnectCustom(*Uv, TEXT("FarShoreDatumCm"), Datum, 5);
+            Uv->Code.ReplaceInline(TEXT("LWCToFloat(WorldCm).yzx * 0.01"),
+                TEXT("(LWCToFloat(WorldCm).yzx * 0.01 + FarShoreDatumCm.yzx * 0.01)"));
+        }
         Uv->Code += TEXT("return float2(uv.x, 1.0 - uv.y);\n");
         Uv->RebuildOutputs();
         return Uv;
@@ -1210,6 +1266,26 @@ color *= 1.0 - wall * (WallAmounts.x * 0.35 * floorBand * (0.6 + 0.4 * m1.g));
 color = lerp(color, color * StainColor * 1.5, wall * saturate(WallAmounts.y * (streak * 0.8 + ceilBand * 0.15)));
 return color;
 )FRMACRO");
+        if (Profile.bFarShoreProjection && bDry)
+        {
+            auto* Datum = Node<UMaterialExpressionVectorParameter>(Material, -620, -360);
+            Datum->ParameterName = FrontRoomsRunFarShore::ProjectOffset;
+            Datum->DefaultValue = FLinearColor::Transparent;
+            ConnectCustom(*Graph, TEXT("FarShoreDryDatumCm"), Datum, 5);
+            Graph->Code.ReplaceInline(TEXT("LWCToFloat(DryWorldCm).yzx * 0.01"),
+                TEXT("(LWCToFloat(DryWorldCm).yzx * 0.01 + FarShoreDryDatumCm.yzx * 0.01)"));
+            Graph->Code.ReplaceInline(TEXT("LWCToFloat(DryCameraCm).yzx * 0.01"),
+                TEXT("(LWCToFloat(DryCameraCm).yzx * 0.01 + FarShoreDryDatumCm.yzx * 0.01)"));
+        }
+        if (Profile.bFarShoreDrive)
+        {
+            auto* Scale = Node<UMaterialExpressionScalarParameter>(Material, -620, -500);
+            Scale->ParameterName = FrontRoomsRunFarShore::MacroScale;
+            Scale->DefaultValue = 1.f;
+            ConnectCustom(*Graph, TEXT("FarShoreMacroScale"), Scale);
+            Graph->Code.ReplaceInline(TEXT("MacroAmounts.x);"), TEXT("MacroAmounts.x * FarShoreMacroScale);"));
+            Graph->Code.ReplaceInline(TEXT("MacroAmounts.y * smoothstep"), TEXT("MacroAmounts.y * FarShoreMacroScale * smoothstep"));
+        }
         Graph->RebuildOutputs();
         return Graph;
     }
@@ -1361,6 +1437,12 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
         Material.TranslucencyLightingMode = TLM_SurfacePerPixelLighting;
         Material.OpacityMaskClipValue = Profile.Cutoff;
         Material.TwoSided = Profile.bGlass;
+        if (Profile.bPlacardLens)
+        {
+            // Prop_LensNonGlare.mat: One / OneMinusSrcAlpha, depth test on and no depth write.
+            Material.BlendMode = BLEND_AlphaComposite;
+            Material.bDisableDepthTest = false;
+        }
         if (Profile.ReceptionGlassProfile)
         {
             FrontRoomsTitleDoorMaterials::BuildReceptionWiredGlass(Material, Profile.ReceptionGlassProfile);
@@ -1541,7 +1623,8 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
             Metallic = Multiply(Material, Mask, Metallic, -350, 1230, 3);
         Data->Metallic.Connect(0, Metallic);
 
-        if (Profile.bFixtureLens || Profile.bRelayLens || Profile.bPlacard || !Profile.Emission.Equals(FLinearColor::Black))
+        if (Profile.bFixtureLens || Profile.bRelayLens || Profile.bPlacard ||
+            FrontRoomsRunArt::HasFixtureEmissionDrive(Profile.Name) || !Profile.Emission.Equals(FLinearColor::Black))
         {
             UMaterialExpression* Emission = nullptr;
             if (Profile.bPlacard)
@@ -1555,6 +1638,13 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
             {
                 auto* Parameter = Node<UMaterialExpressionVectorParameter>(Material, -1020, 1350);
                 Parameter->ParameterName = TEXT("RelayLensEmission");
+                Parameter->DefaultValue = Profile.Emission;
+                Emission = Parameter;
+            }
+            else if (FrontRoomsRunArt::HasFixtureEmissionDrive(Profile.Name))
+            {
+                auto* Parameter = Node<UMaterialExpressionVectorParameter>(Material, -1020, 1350);
+                Parameter->ParameterName = FrontRoomsRunArt::EmissionParameter;
                 Parameter->DefaultValue = Profile.Emission;
                 Emission = Parameter;
             }
@@ -1591,7 +1681,14 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
             }
             Data->EmissiveColor.Connect(0, Emission);
         }
-        if (Profile.bGlass || Profile.bMasked)
+        if (Profile.bPlacardLens)
+        {
+            auto* LensOpacity = Node<UMaterialExpressionScalarParameter>(Material, -680, 1590);
+            LensOpacity->ParameterName = TEXT("FrontRoomsPlacardLensOpacity");
+            LensOpacity->DefaultValue = Profile.Opacity;
+            Data->Opacity.Connect(0, LensOpacity);
+        }
+        else if (Profile.bGlass || Profile.bMasked)
         {
             UMaterialExpression* Opacity = Constant(Material, Profile.Opacity, -680, 1590);
             if (Profile.bMasked && Albedo)
@@ -1605,10 +1702,11 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
         Material.MarkPackageDirty();
     }
 
-    UMaterial* CreateMaterial(const FProfileInputs& Profile, bool& bChanged, FString& Error)
+    UMaterial* CreateMaterial(const FProfileInputs& Profile, bool& bChanged, FString& Error,
+        const TCHAR* Destination = MaterialRoot)
     {
         const FString Name = FString(TEXT("M_")) + Profile.Name;
-        const FString PackageName = FString(MaterialRoot) + TEXT("/") + Name;
+        const FString PackageName = FString(Destination) / Name;
         const FString ObjectPath = PackageName + TEXT(".") + Name;
         if (!FPackageName::IsValidObjectPath(ObjectPath))
         {
@@ -1631,12 +1729,16 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
             Error = TEXT("existing asset is not managed by this surface profile");
             return nullptr;
         }
+        const bool bNeedsChargerSpline = FCString::Strcmp(Destination, MaterialRoot) == 0 &&
+            (Profile.Name == TEXT("Prop_PlasticBlack") || Profile.Name == TEXT("Prop_PlasticBlack_StairInside"));
         const bool bSameProfile = Material && Metadata.GetValue(Material, FingerprintTag) == Profile.Fingerprint;
-        if (bSameProfile && Material->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes)) return Material;
+        if (bSameProfile && Material->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes) &&
+            (!bNeedsChargerSpline || Material->GetUsageByFlag(MATUSAGE_SplineMesh))) return Material;
 
         const bool bNew = Material == nullptr;
         if (bNew) Material = NewObject<UMaterial>(Package, FName(*Name), RF_Public | RF_Standalone);
         Material->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes, true);
+        if (bNeedsChargerSpline) Material->SetUsageByFlag(MATUSAGE_SplineMesh, true);
         if (bSameProfile)
         {
             Material->PostEditChange();
@@ -1662,6 +1764,126 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
     }
 }
 
+bool GeneratePlacardLens(const TArray<TSharedPtr<FJsonValue>>& Profiles)
+{
+    TSharedPtr<FJsonObject> Selected;
+    for (const auto& Value : Profiles)
+    {
+        const TSharedPtr<FJsonObject>* Object = nullptr;
+        FString Name;
+        if (!Value || !Value->TryGetObject(Object) || !Object || !Object->IsValid() ||
+            !(*Object)->TryGetStringField(TEXT("name"), Name) || Name != TEXT("Prop_LensNonGlare")) continue;
+        if (Selected)
+        {
+            UE_LOG(LogTemp, Error, TEXT("The material manifest contains more than one Prop_LensNonGlare."));
+            return false;
+        }
+        Selected = *Object;
+    }
+    FProfileInputs Profile;
+    FString Error;
+    if (!Selected || !ReadInputs(Selected.ToSharedRef(), Profile, Error) || !Profile.bPlacardLens ||
+        !FMath::IsNearlyEqual(Profile.Opacity, .04f))
+    {
+        UE_LOG(LogTemp, Error, TEXT("The authored Prop_LensNonGlare .04 alpha profile is required: %s"), *Error);
+        return false;
+    }
+
+    bool bChanged = false;
+    const auto* Material = CreateMaterial(Profile, bChanged, Error);
+    if (!Material || Material->GetBlendMode() != BLEND_AlphaComposite)
+    {
+        UE_LOG(LogTemp, Error, TEXT("Prop_LensNonGlare premultiplied material was not saved: %s"), *Error);
+        return false;
+    }
+    UE_LOG(LogTemp, Display, TEXT("Prop_LensNonGlare premultiplied material validated at %s (updated=%s)."),
+        *Material->GetPathName(), bChanged ? TEXT("yes") : TEXT("no"));
+    return true;
+}
+
+bool GenerateSP4Laylight(const TArray<TSharedPtr<FJsonValue>>& Profiles)
+{
+    const TSharedPtr<FJsonObject>* Selected=nullptr;
+    for (const auto& Value:Profiles)
+    {
+        const TSharedPtr<FJsonObject>* Entry=nullptr;
+        FString Name;
+        if (!Value || !Value->TryGetObject(Entry) || !Entry || !Entry->IsValid() ||
+            !(*Entry)->TryGetStringField(TEXT("name"),Name) || Name!=TEXT("Prop_LaylightDiffuser")) continue;
+        if (Selected)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Multiple source Prop_LaylightDiffuser profiles in the SP4 laylight bake."));
+            return false;
+        }
+        Selected=Entry;
+    }
+    FProfileInputs Profile;
+    FString Error;
+    if (!Selected || !ReadInputs(Selected->ToSharedRef(),Profile,Error) || !Profile.bMeshUv || !Profile.Emissive.Texture)
+    {
+        UE_LOG(LogTemp, Error, TEXT("SP4 laylight requires the original mesh-UV prismatic diffuser and emission atlas: %s"),*Error);
+        return false;
+    }
+    Profile.Name+=TEXT("_SP4Live");
+    Profile.Identity+=TEXT("_SP4Live");
+    Profile.Fingerprint+=TEXT("_SP4Live_RGB_v1");
+    Profile.bFixtureLens=true;
+    bool bChanged=false;
+    if (!CreateMaterial(Profile,bChanged,Error))
+    {
+        UE_LOG(LogTemp, Error, TEXT("SP4 live laylight diffuser could not be saved: %s"),*Error);
+        return false;
+    }
+    UE_LOG(LogTemp, Display, TEXT("SP4 live laylight diffuser material validated (updated=%s)."),bChanged?TEXT("yes"):TEXT("no"));
+    return true;
+}
+
+bool GenerateReceptionDamage(const TArray<TSharedPtr<FJsonValue>>& Profiles, TArray<UMaterialInterface*>& Out)
+{
+    FProfileInputs Selected[UE_ARRAY_COUNT(ReceptionDamageProfiles)];
+    TBitArray<> Seen(false,UE_ARRAY_COUNT(ReceptionDamageProfiles));
+    for (const auto& Value:Profiles)
+    {
+        if (!Value || Value->Type!=EJson::Object) continue;
+        const auto Object=Value->AsObject();
+        FString Name;
+        if (!Object || !Object->TryGetStringField(TEXT("name"),Name)) continue;
+        const int32 Index=ReceptionDamageIndex(Name);
+        if (Index==INDEX_NONE) continue;
+        auto& Profile=Selected[Index];
+        FString Error;
+        if (Seen[Index] || !ReadInputs(Object.ToSharedRef(),Profile,Error) || !Profile.Damage.bEnabled ||
+            !Profile.bMeshUv || !FMath::IsNearlyEqual(Profile.Damage.Stage,.25f*(Index+1)))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Invalid 8-foot reception bronze damage material %s: %s"),*Name,*Error);
+            return false;
+        }
+        Seen[Index]=true;
+    }
+    if (Seen.CountSetBits()!=UE_ARRAY_COUNT(ReceptionDamageProfiles))
+    {
+        UE_LOG(LogTemp,Error,TEXT("Reception bronze damage needs four distinct original stage materials."));
+        return false;
+    }
+    TArray<UMaterialInterface*> Ready;
+    for (const auto& Profile:Selected)
+    {
+        bool bChanged=false;
+        FString Error;
+        auto* Asset=CreateMaterial(Profile,bChanged,Error);
+        if (!Asset)
+        {
+            UE_LOG(LogTemp,Error,TEXT("Could not bake reception bronze damage %s: %s"),*Profile.Name,*Error);
+            return false;
+        }
+        Ready.Add(Asset);
+        UE_LOG(LogTemp,Display,TEXT("Validated reception bronze damage stage %s (updated=%s)."),
+            *Profile.Name,bChanged?TEXT("yes"):TEXT("no"));
+    }
+    Out=MoveTemp(Ready);
+    return true;
+}
+
 bool GeneratePrinted(const TArray<TSharedPtr<FJsonValue>>& Profiles)
 {
     int32 Count = 0;
@@ -1684,6 +1906,249 @@ bool GeneratePrinted(const TArray<TSharedPtr<FJsonValue>>& Profiles)
         ++Count;
     }
     return Count > 0;
+}
+
+bool GenerateRunEmissives(const TArray<TSharedPtr<FJsonValue>>& Profiles)
+{
+    TSet<FString> Found;
+    for (const auto& Value : Profiles)
+    {
+        if (!Value.IsValid() || Value->Type != EJson::Object) continue;
+        const auto Object = Value->AsObject();
+        FString Name;
+        if (!Object || !Object->TryGetStringField(TEXT("name"), Name) || !FrontRoomsRunArt::HasFixtureEmissionDrive(Name)) continue;
+        FProfileInputs Profile;
+        FString Error;
+        bool bChanged = false;
+        if (Found.Contains(Name) || !ReadInputs(Object.ToSharedRef(), Profile, Error) || !CreateMaterial(Profile, bChanged, Error))
+        {
+            UE_LOG(LogTemp, Error, TEXT("Could not build Run! emission material %s: %s"), *Name, *Error);
+            return false;
+        }
+        Found.Add(Name);
+        UE_LOG(LogTemp, Display, TEXT("Validated native Run! emission %s (updated=%s)."),
+            *Name, bChanged ? TEXT("yes") : TEXT("no"));
+    }
+    if (Found.Num() == 3) return true;
+    UE_LOG(LogTemp, Error, TEXT("Run! emission requires ZL_STRIP_Lens, ZL_STRIP_Red and Alarm_LED profiles, found %d."), Found.Num());
+    return false;
+}
+
+bool GenerateFarShore(const TArray<TSharedPtr<FJsonValue>>& Profiles)
+{
+    static const TSet<FString> Lining = {TEXT("RunB_Floor"), TEXT("RunB_FloorLane"), TEXT("RunB_FloorAccent"),
+        TEXT("RunB_BlockLower"), TEXT("RunB_BlockUpper"), TEXT("RunB_Soffit")};
+    const auto Write = [](FProfileInputs Variant, const TCHAR* Role, bool bMoving)
+    {
+        const FString Tail = FString(TEXT("_FarShore")) + Role;
+        Variant.Name += Tail;
+        Variant.Identity += Tail;
+        Variant.Fingerprint += Tail + TEXT("_58356626_v1");
+        Variant.bFarShoreProjection = true;
+        Variant.bFarShoreDrive = bMoving;
+        if (bMoving) Variant.bMeshUv = true;
+        FString Error;
+        bool bChanged = false;
+        if (CreateMaterial(Variant, bChanged, Error, FrontRoomsRunFarShore::MaterialRoot)) return true;
+        UE_LOG(LogTemp, Error, TEXT("Far Shore material %s could not be saved: %s"), *Variant.Name, *Error);
+        return false;
+    };
+    TSet<FString> Found;
+    for (const auto& Value : Profiles)
+    {
+        if (!Value || Value->Type!=EJson::Object) continue;
+        const auto Object=Value->AsObject();
+        FString Name;
+        if (!Object || !Object->TryGetStringField(TEXT("name"),Name)) continue;
+        const bool bLining=Lining.Contains(Name);
+        if (!bLining && Name!=TEXT("RunB_BlockCore") && Name!=TEXT("RunB_BlockMortar") && Name!=TEXT("Stair_Slab")) continue;
+        FProfileInputs Profile;
+        FString Error;
+        if (Found.Contains(Name) || !ReadInputs(Object.ToSharedRef(),Profile,Error) || !Profile.bPackedCavity)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Far Shore source profile %s invalid: %s"),*Name,*Error);
+            return false;
+        }
+        Found.Add(Name);
+        if (bLining)
+        {
+            if (Profile.bMeshUv || !Write(Profile,TEXT("Fixed"),false) || !Write(Profile,TEXT("Moving"),true)) return false;
+        }
+        else if (Name==TEXT("RunB_BlockCore"))
+        {
+            const FLinearColor Tones[]={FLinearColor(.97f,.96f,.93f),FLinearColor(.90f,.89f,.86f),FLinearColor(1.f,.99f,.95f)};
+            const TCHAR* Roles[]={TEXT("Block0"),TEXT("Block1"),TEXT("Block2")};
+            for (int32 I=0; I<3; ++I)
+            {
+                const float Size=.71f+.13f*I;
+                Profile.TileSize=FLinearColor(Size,Size,0.f);
+                Profile.BaseColor=LinearSurfaceColor(Tones[I]);
+                Profile.Smoothness=.55f;
+                Profile.MacroWear.Tone=.30f;
+                Profile.MacroWear.Dirt=.28f;
+                Profile.MacroWear.FloorGrime=.55f;
+                Profile.MacroWear.FloorGrimeHeight=.45f;
+                if (!Write(Profile,Roles[I],false)) return false;
+            }
+            // Slab clones the original block profile, so its floor-grime terms
+            // must come from that asset rather than the block-face overrides.
+            FProfileInputs Slab;
+            if (!ReadInputs(Object.ToSharedRef(),Slab,Error)) return false;
+            Slab.TileSize=FLinearColor(1.1f,1.1f,0.f);
+            Slab.BaseColor=LinearSurfaceColor(FLinearColor(.85f,.83f,.79f));
+            Slab.Smoothness=.7f;
+            Slab.MacroWear.Tone=.35f;
+            Slab.MacroWear.Dirt=.40f;
+            if (!Write(Slab,TEXT("Slab"),false)) return false;
+        }
+        else if (Name==TEXT("RunB_BlockMortar"))
+        {
+            Profile.BaseColor=LinearSurfaceColor(FLinearColor(.86f,.84f,.80f));
+            Profile.Smoothness=.4f;
+            if (!Write(Profile,TEXT("Raw"),false)) return false;
+        }
+        else
+        {
+            Profile.BaseColor=LinearSurfaceColor(FLinearColor(.82f,.81f,.78f));
+            Profile.MacroWear.Dirt=.30f;
+            if (!Write(Profile,TEXT("Deck"),false)) return false;
+        }
+    }
+    return Found.Num()==Lining.Num()+3;
+}
+
+bool GenerateRunLightLeavesLivingHead(const TArray<TSharedPtr<FJsonValue>>& Profiles)
+{
+    TSet<FString> Found;
+    for (const auto& Value : Profiles)
+    {
+        if (!Value.IsValid() || Value->Type!=EJson::Object) continue;
+        const auto Object=Value->AsObject();
+        FString Name;
+        if (!Object || !Object->TryGetStringField(TEXT("name"),Name)) continue;
+        const bool bCore=Name==TEXT("RunB_BlockCore");
+        if (!bCore && Name!=TEXT("RunB_BlockLower") && Name!=TEXT("RunB_BlockUpper")) continue;
+        FProfileInputs Profile;
+        FString Error;
+        if (Found.Contains(Name) || !ReadInputs(Object.ToSharedRef(),Profile,Error))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Could not read the original Living Head material %s: %s"),*Name,*Error);
+            return false;
+        }
+        Profile.Name+=TEXT("_LivingHead");
+        Profile.Identity+=TEXT("#Scene4LivingHead");
+        Profile.Fingerprint+=TEXT("-Scene4LivingHead-2");
+        Profile.bMeshUv=true;
+        if (bCore)
+        {
+            Profile.BaseColor=LinearSurfaceColor(FLinearColor(.92f,.91f,.88f));
+            Profile.TileSize=FLinearColor(.71f,.71f,0.f,0.f);
+        }
+        bool bChanged=false;
+        if (!CreateMaterial(Profile,bChanged,Error))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Could not build the native Living Head material %s: %s"),*Profile.Name,*Error);
+            return false;
+        }
+        Found.Add(Name);
+        UE_LOG(LogTemp,Display,TEXT("Validated native Living Head %s (updated=%s)."),*Profile.Name,bChanged?TEXT("yes"):TEXT("no"));
+    }
+    if (Found.Num()==3) return true;
+    UE_LOG(LogTemp,Error,TEXT("Living Head requires original RunB block lower, upper and core materials, found %d."),Found.Num());
+    return false;
+}
+
+bool GenerateRunLightLeavesLivingSide(const TArray<TSharedPtr<FJsonValue>>& Profiles)
+{
+    for (const auto& Value : Profiles)
+    {
+        if (!Value.IsValid() || Value->Type!=EJson::Object) continue;
+        const auto Object=Value->AsObject();
+        FString Name;
+        if (!Object || !Object->TryGetStringField(TEXT("name"),Name) || Name!=TEXT("RunB_BlockCore")) continue;
+        FProfileInputs Profile;
+        FString Error;
+        if (!ReadInputs(Object.ToSharedRef(),Profile,Error))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Could not read the original RunB block core for Living Side cavity: %s"),*Error);
+            return false;
+        }
+        Profile.Name+=TEXT("_LivingCavity");
+        Profile.Identity+=TEXT("#Scene4LivingSideCavity");
+        Profile.Fingerprint+=TEXT("-Scene4LivingSideCavity-1");
+        Profile.bMeshUv=true;
+        Profile.BaseColor=LinearSurfaceColor(FLinearColor(.30f,.29f,.28f));
+        Profile.Smoothness=.20f;
+        bool bChanged=false;
+        if (!CreateMaterial(Profile,bChanged,Error))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Could not bake SP7 Living Side cavity: %s"),*Error);
+            return false;
+        }
+        UE_LOG(LogTemp,Display,TEXT("SP7 Living Side cavity: original RunB_BlockCore maps, RGB .30/.29/.28, smoothness .20, tile %.3fx%.3f (updated=%s)."),
+            Profile.TileSize.R,Profile.TileSize.G,bChanged?TEXT("yes"):TEXT("no"));
+        return true;
+    }
+    UE_LOG(LogTemp,Error,TEXT("SP7 Living Side cavity requires the original RunB_BlockCore material profile."));
+    return false;
+}
+
+bool GenerateDreamRun(const TArray<TSharedPtr<FJsonValue>>& Profiles)
+{
+    static const TSet<FString> Required={TEXT("RunB_Floor"),TEXT("RunB_FloorLane"),
+        TEXT("RunB_FloorAccent"),TEXT("RunB_FloorWax")};
+    const auto Save=[](FProfileInputs Candidate,bool bTravelling)
+    {
+        const TCHAR* Suffix=bTravelling?TEXT("_DreamRunMoving"):TEXT("_DreamRunFixed");
+        Candidate.Name+=Suffix;
+        Candidate.Identity+=Suffix;
+        Candidate.Fingerprint+=FString(Suffix)+TEXT("_58356626_v1");
+        Candidate.bDreamRunDatum=true;
+        if (bTravelling)
+        {
+            Candidate.bMeshUv=true;
+            Candidate.MacroWear.Dirt=0.f;
+        }
+        bool bChanged=false;
+        FString Error;
+        if (!CreateMaterial(Candidate,bChanged,Error,FrontRoomsRunDreamRun::MaterialRoot))
+        {
+            UE_LOG(LogTemp,Error,TEXT("SP7 Dream Run material %s failed: %s"),*Candidate.Name,*Error);
+            return false;
+        }
+        UE_LOG(LogTemp,Display,TEXT("SP7 Dream Run exact VCT material %s (MeshUV=%d, MacroDirt=%.5f, updated=%d)."),
+            *Candidate.Name,Candidate.bMeshUv,Candidate.MacroWear.Dirt,bChanged);
+        return true;
+    };
+
+    TMap<FString,FProfileInputs> Inputs;
+    for (const auto& Value : Profiles)
+    {
+        if (!Value || Value->Type!=EJson::Object) continue;
+        const auto Object=Value->AsObject();
+        FString Name;
+        if (!Object || !Object->TryGetStringField(TEXT("name"),Name) || !Required.Contains(Name)) continue;
+        FProfileInputs Profile;
+        FString Error;
+        if (Inputs.Contains(Name) || !ReadInputs(Object.ToSharedRef(),Profile,Error) ||
+            !Profile.bPackedCavity || Profile.bMeshUv || !Profile.Albedo.Texture)
+        {
+            UE_LOG(LogTemp,Error,TEXT("SP7 Dream Run source VCT %s is invalid: %s"),*Name,*Error);
+            return false;
+        }
+        Inputs.Add(Name,MoveTemp(Profile));
+    }
+    if (Inputs.Num()!=Required.Num())
+    {
+        UE_LOG(LogTemp,Error,TEXT("SP7 Dream Run requires all four source VCT materials, found %d."),Inputs.Num());
+        return false;
+    }
+    for (const TCHAR* Name : {TEXT("RunB_Floor"),TEXT("RunB_FloorLane"),TEXT("RunB_FloorAccent"),TEXT("RunB_FloorWax")})
+    {
+        const auto& Profile=Inputs.FindChecked(Name);
+        if (!Save(Profile,false) || (Profile.Name!=TEXT("RunB_FloorWax") && !Save(Profile,true))) return false;
+    }
+    return true;
 }
 
 int32 GenerateAndBind(const TArray<TSharedPtr<FJsonValue>>& Profiles, const FString& MeshRoot, bool bRequireAllSlots,

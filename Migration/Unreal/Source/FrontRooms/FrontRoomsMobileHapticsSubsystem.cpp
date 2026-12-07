@@ -4,6 +4,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/ConfigCacheIni.h"
 
 #if PLATFORM_ANDROID
 #include "Android/AndroidJavaEnv.h"
@@ -14,6 +15,7 @@ namespace Haptics = frontrooms::migration::mobile_haptics;
 
 #if PLATFORM_IOS
 extern "C" void FrontRoomsPlayIOSHaptic(int32 Style, float Intensity);
+extern "C" bool FrontRoomsIOSHapticsSupported();
 #endif
 
 namespace
@@ -24,6 +26,17 @@ namespace
         TEXT("Enable handheld controls haptics."), ECVF_Default);
     TAutoConsoleVariable<int32> PreviewHaptics(TEXT("FrontRooms.Touch.HapticsPreview"), 0,
         TEXT("Emit handheld haptic events for tests, without using Windows force feedback."), ECVF_Default);
+
+    constexpr const TCHAR* HapticPreferences = TEXT("FrontRooms.Controls");
+    constexpr const TCHAR* HapticPreferenceName(bool bGameplay)
+    {
+        return bGameplay ? TEXT("TouchHaptics") : TEXT("TouchHapticsControls");
+    }
+
+    TAutoConsoleVariable<int32>& Preference(bool bGameplay)
+    {
+        return bGameplay ? GameplayHaptics : ControlHaptics;
+    }
 
     Haptics::Settings Settings()
     {
@@ -102,9 +115,73 @@ void FrontRoomsMobileHaptics::PlayNear(UWorld* World, FVector Source, FMoment Mo
 {
     if (!Settings().handheld) return;
     const auto* Local = World ? World->GetFirstPlayerController() : nullptr;
-    const auto* Pawn = Local && Local->IsLocalController() ? Local->GetPawn() : nullptr;
+    const auto* Pawn = Local && Local->IsLocalController() ? Local->GetPawn().Get() : nullptr;
     if (Pawn && FVector::DistSquared2D(Pawn->GetActorLocation(), Source) <= FMath::Square(360.))
         Play(World, Moment, Value);
+}
+
+void FrontRoomsMobileHaptics::UpdateWindowProgress(UWorld* World, bool bGlass, float Progress)
+{
+    if (auto* Feedback = World ? World->GetSubsystem<UFrontRoomsMobileHapticsSubsystem>() : nullptr)
+        Feedback->UpdateWindowProgress(bGlass, Progress);
+}
+
+void FrontRoomsMobileHaptics::ResetWindowProgress(UWorld* World, bool bGlass)
+{
+    if (auto* Feedback = World ? World->GetSubsystem<UFrontRoomsMobileHapticsSubsystem>() : nullptr)
+        Feedback->ResetWindowProgress(bGlass);
+}
+
+bool FrontRoomsMobileHaptics::PreferencesAvailable()
+{
+#if PLATFORM_IOS
+    return FrontRoomsIOSHapticsSupported();
+#else
+    return Settings().handheld;
+#endif
+}
+
+bool FrontRoomsMobileHaptics::IsEnabled(bool bGameplay)
+{
+    return Preference(bGameplay).GetValueOnGameThread() != 0;
+}
+
+void FrontRoomsMobileHaptics::SetEnabled(bool bGameplay, bool bEnabled)
+{
+    Preference(bGameplay).AsVariable()->Set(bEnabled ? 1 : 0, ECVF_SetByGameSetting);
+    if (GConfig)
+    {
+        GConfig->SetBool(HapticPreferences, HapticPreferenceName(bGameplay), bEnabled, GGameUserSettingsIni);
+        GConfig->Flush(false, GGameUserSettingsIni);
+    }
+}
+
+void UFrontRoomsMobileHapticsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+    Super::Initialize(Collection);
+    if (!GConfig || !FrontRoomsMobileHaptics::PreferencesAvailable()) return;
+    for (const bool bGameplay : {true, false})
+    {
+        bool bEnabled = true;
+        GConfig->GetBool(HapticPreferences, HapticPreferenceName(bGameplay), bEnabled, GGameUserSettingsIni);
+        Preference(bGameplay).AsVariable()->Set(bEnabled ? 1 : 0, ECVF_SetByGameSetting);
+    }
+}
+
+void UFrontRoomsMobileHapticsSubsystem::UpdateWindowProgress(bool bGlass, float Progress)
+{
+    if (!Settings().handheld) return;
+    Progress = FMath::Clamp(Progress, 0.f, 1.f);
+    float& Last = bGlass ? GlassBeat : PryBeat;
+    if (!bGlass && Progress < Last) Last = 0.f;
+    if (Progress <= 0.f || Progress - Last < .2f) return;
+    Last = Progress;
+    Play(FMoment::GlassBeat, Progress);
+}
+
+void UFrontRoomsMobileHapticsSubsystem::ResetWindowProgress(bool bGlass)
+{
+    (bGlass ? GlassBeat : PryBeat) = 0.f;
 }
 
 bool UFrontRoomsMobileHapticsSubsystem::DoesSupportWorldType(EWorldType::Type Type) const

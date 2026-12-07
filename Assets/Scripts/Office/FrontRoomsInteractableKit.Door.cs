@@ -21,7 +21,7 @@ using Object = UnityEngine.Object;
 /// What it builds (all FrontRoomsKitLibrary.Spawn(colliders: false), render-only: no collider, no light):
 ///   "Door frame (kit)"  under the chunk root at the hinge's local pose (the door root);
 ///   "Leaf rig"          (FrontRoomsDoorRig) under "Door hinge {a}-{b}", identity in DA;
-///   "Leaf (kit)", "Leaf shadow" (shadows-only cube), the lock parts of both faces, signs and number plates under the rig;
+///   "Leaf (kit)", "Leaf shadow" (a shadows-only box: SPEC's 0.10 m while latched, just inside the leaf's slab once open), the lock parts of both faces, signs and number plates under the rig;
 ///   "Lock strike"       under the frame.
 /// The "Door leaf" cube keeps its collider, name and transform; only its MeshRenderer is disabled.
 /// All or nothing: if anything throws, what this call built is destroyed, the cube renderer is restored, and the
@@ -30,6 +30,19 @@ using Object = UnityEngine.Object;
 public static partial class FrontRoomsInteractableKit
 {
     public const string DoorFrameLabel = "Door frame (kit)", LeafRigLabel = "Leaf rig", LeafLabel = "Leaf (kit)", LeafShadowLabel = "Leaf shadow";
+
+    /// <summary>
+    /// Door shadow proxy fix (2026-12-05, W/structures_assets/door_shadow_proxy/notes.md): out of its frame, every "Leaf shadow"
+    /// proxy's faces sit this far inside its own leaf's slab faces, so no face of the proxy can stand between a lamp and a face of
+    /// its leaf (36 mm thick on every 44 mm map leaf; the slab from the leaf kit's face anchors, DoorParts.SlabHalf).
+    /// </summary>
+    public const float LeafShadowInset = .004f;
+
+    /// <summary>
+    /// Door shadow proxy fix: the proxy's X while its leaf is latched (FrontRoomsDoorRig.LeafShadowShutDegrees): SPEC 1.7's 0.10 m
+    /// box, as before the fix, so the map lamps' caster bias (more than the 44 mm slab) lets no light through a shut door.
+    /// </summary>
+    public const float LeafShadowShutThickness = .10f;
 
     /// <summary>How map doors are hung. Double (A12/A19) for D1.6; Single is the dormant stop-frame mode.</summary>
     public static DoorActing Acting = DoorActing.Double;
@@ -448,9 +461,22 @@ public static partial class FrontRoomsInteractableKit
         // Leaf face anchors (10_design §2.2) and the escutcheon / rose offsets of today's lock kits (sidecars).
         static readonly Vector3 EscKeyhole = new Vector3(0f, .032f, .0095f), EscKnobPivot = new Vector3(0f, -.0315f, .002f), RoseSpindle = new Vector3(0f, 0f, .01f);
         static readonly Quaternion FaceS = Quaternion.Euler(0f, 90f, 0f), FaceP = Quaternion.Euler(0f, -90f, 0f), StrikeTurn = Quaternion.Euler(0f, 180f, 0f);
-        static readonly Vector3 ShadowCentre = new Vector3(0f, 1.055f, .500f), ShadowSize = new Vector3(.10f, 2.08f, .96f);
-        // The proxy box's Y span (ShadowCentre / ShadowSize; FrontRoomsDoorLite.HoledShadowBox builds the same 0.015-2.095 m box).
+        // The leaf's shadows-only proxy (SPEC 1.7): Y 0.015-2.095 m and Z 0.02-0.98 m about ShadowCentre; its X is SPEC's 0.10 m
+        // while the leaf is latched and its own leaf's, LeafShadowInset inside the slab faces, out of the frame (ShadowHalf; the door
+        // shadow proxy fix, 2026-12-05; FrontRoomsDoorRig.SetLeafShadow switches it).
+        static readonly Vector3 ShadowCentre = new Vector3(0f, 1.055f, .500f);
+        const float ShadowSizeY = 2.08f, ShadowSizeZ = .96f;
+        // The proxy box's Y span (ShadowCentre / ShadowSizeY; FrontRoomsDoorLite.HoledShadowBox builds the same 0.015-2.095 m box).
         const float ShadowBottom = .015f, ShadowTop = 2.095f;
+        // The leaf kits' slab-face seats: the generators anchor the lock, sign and plate parts on the slab faces at +-LEAF_X, and the
+        // stair leaves name their face centres. An anchor nearer the centre plane than SlabFaceMin is no face. SlabHalfFallback: the
+        // D1.6 leaves' 44 mm slab (10_design 2.2), for a kit with none of these anchors (none today).
+        static readonly string[] SlabFaceAnchors =
+        {
+            "rose_s", "rose_p", "escutcheon_s", "escutcheon_p", "cylinder_s", "cylinder_p", "tagplate_s", "tagplate_p", "sign_s", "sign_p",
+            "face_s_centre", "face_p_centre",
+        };
+        const float SlabFaceMin = .006f, SlabHalfFallback = .022f;
         internal const string KeyTagNoSlot = "Prop_KeyTagNo", KeyTagNoFallback = "Prop_Paper", SignSlot = "Prop_SignEngraved";
         // The sign atlas's colourways (W/info_type/stair_signs/SPEC.md two-ply plate rules, atlas v2): cells 0, 1, 3 are
         // pale plates (black letters on a white cap), cell 2 a dark plate (white on black). The kit is modelled dark (cap
@@ -718,7 +744,7 @@ public static partial class FrontRoomsInteractableKit
             if (row.trim != null) SwapSurface(leafGo, HardwareChromeTo, row.trim);
             MirrorLeafWear(leafGo);
             var leafInfo = FrontRoomsKitLibrary.GetInfo(leafKit);
-            ShadowProxy(t, cube, leafInfo, row);
+            ShadowProxy(rig, cube, leafInfo, row);
             // Door vision (research/door_vision/30_design.md 2.3, 4.2): the leaf's lite (LIVE / DARK, the player-side sight
             // rule) and the peek's Available on the EXAMINE target the kit's sidecar block attached at spawn.
             if (leafInfo != null && leafInfo.HasLite)
@@ -887,12 +913,22 @@ public static partial class FrontRoomsInteractableKit
         // mesh per form, about 32 triangles), so a shadowed lamp behind the door throws a lit rectangle through the lite.
         // Map stage (zone doors, 2026-11-06): the porthole's proxy has a round hole (a 32-gon over the clear 16 in), and a louvre
         // leaf's proxy a second hole over the louvre (light passes its blades, never a view), so the shadows match the leaf.
-        static void ShadowProxy(Transform rig, MeshRenderer cube, FrontRoomsKitLibrary.Info leafInfo, DoorRow row)
+        // Door shadow proxy fix (2026-12-05; the door motion pass's diagnosis, Red's question 13:3x): out of its frame the box is
+        // LeafShadowInset inside its own leaf's slab faces (ShadowHalf: 36 mm on every 44 mm map leaf), not 0.10 m round it. 28 mm
+        // proud, its top, ends and hole reveals stood out of the leaf's faces as ledges and shaded the opening leaf (a dark wedge
+        // from the hinge-side top, a saw-tooth edge): URP's caster bias moves each face along its own normal, so no bias takes a
+        // ledge away. Inside the slab no proxy face can come between a lamp and a face of its leaf. While the leaf is latched the
+        // box keeps SPEC's 0.10 m (LeafShadowShutThickness; the frame hides its ledges there): against the map lamps' caster bias
+        // (5.5-6.7 cm at a 1024 slice) the shut leaf's own 44 mm slab let light through onto the far side's saddle, jambs and
+        // hardware (the one own look, notes.md part b). The rig switches the X (FrontRoomsDoorRig.SetLeafShadow). Y and Z, the
+        // holes, the A8 stretch, the material and receiveShadows are as before; the holed meshes stay one per form at
+        // FrontRoomsDoorLite.HoledShadowThickness and the transform scales their X (the holes run along X, so they stay exact).
+        static void ShadowProxy(FrontRoomsDoorRig rig, MeshRenderer cube, FrontRoomsKitLibrary.Info leafInfo, DoorRow row)
         {
             var filter = cube != null ? cube.GetComponent<MeshFilter>() : null;
             if (filter == null || filter.sharedMesh == null) return;
             var go = new GameObject(LeafShadowLabel);
-            go.transform.SetParent(rig, false);
+            go.transform.SetParent(rig.transform, false);
             var holed = leafInfo != null && leafInfo.HasLite;
             // RG7 A8: a lited leaf taller than the proxy box (the 8'0" reception leaf tops at 2.435 m): the holed box (0.015-2.095 m)
             // is stretched in Y to the leaf's top and its hole given in the unstretched frame, so the hole lands on the lite
@@ -906,8 +942,12 @@ public static partial class FrontRoomsInteractableKit
                 lite.z = ShadowBottom + (lite.z - ShadowBottom) / stretch;
                 lite.w = ShadowBottom + (lite.w - ShadowBottom) / stretch;
             }
+            // X: open (inside the slab) and shut (SPEC's box); the holed meshes are built HoledShadowThickness thick.
+            var half = ShadowHalf(leafInfo);
+            var openX = holed ? 2f * half / FrontRoomsDoorLite.HoledShadowThickness : 2f * half;
+            var shutX = holed ? LeafShadowShutThickness / FrontRoomsDoorLite.HoledShadowThickness : LeafShadowShutThickness;
             go.transform.localPosition = holed ? new Vector3(0f, ShadowBottom * (1f - stretch), 0f) : ShadowCentre;
-            go.transform.localScale = holed ? new Vector3(1f, stretch, 1f) : ShadowSize;
+            go.transform.localScale = holed ? new Vector3(shutX, stretch, 1f) : new Vector3(shutX, ShadowSizeY, ShadowSizeZ);
             go.AddComponent<MeshFilter>().sharedMesh = !holed ? filter.sharedMesh
                 : row.liteRound ? FrontRoomsDoorLite.HoledShadowBoxRound(lite)
                 : row.louvre != null ? FrontRoomsDoorLite.HoledShadowBox(lite, LouvreHole)
@@ -916,6 +956,23 @@ public static partial class FrontRoomsInteractableKit
             r.sharedMaterial = cube.sharedMaterial;
             r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             r.receiveShadows = false;
+            rig.SetLeafShadow(go.transform, openX, shutX);
+        }
+
+        /// <summary>The half-thickness (X) of a leaf's shadow proxy: its slab's (SlabHalf) less LeafShadowInset, so every face of the
+        /// proxy lies inside its leaf (0.018 m on every map leaf today).</summary>
+        internal static float ShadowHalf(FrontRoomsKitLibrary.Info leafInfo) => SlabHalf(leafInfo) - LeafShadowInset;
+
+        /// <summary>A leaf kit's slab half-thickness from its sidecar: the least |X| of its slab-face anchors (SlabFaceAnchors), else
+        /// SlabHalfFallback. Never the kit's bounds: they take in what stands proud of the slab (the veneer leaf's lite bead at +-0.028,
+        /// the steel lite frames at +-0.0245, the leaves' own plates at +-0.0233).</summary>
+        internal static float SlabHalf(FrontRoomsKitLibrary.Info leafInfo)
+        {
+            var half = float.MaxValue;
+            if (leafInfo != null)
+                for (var i = 0; i < SlabFaceAnchors.Length; i++)
+                    if (leafInfo.TryAnchor(SlabFaceAnchors[i], out var p) && Mathf.Abs(p.x) >= SlabFaceMin) half = Mathf.Min(half, Mathf.Abs(p.x));
+            return half < float.MaxValue ? half : SlabHalfFallback;
         }
 
         // The key identity a face's plate shows: the zone on that face's side (the key rule's stand-in until M6).

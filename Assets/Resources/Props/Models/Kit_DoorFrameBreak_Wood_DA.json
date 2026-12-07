@@ -35,7 +35,7 @@
   },
   {
    "name": "body_L2",
-   "tris": 420
+   "tris": 1224
   },
   {
    "name": "ins_INTACT_L0",
@@ -47,7 +47,7 @@
   },
   {
    "name": "ins_INTACT_L2",
-   "tris": 40
+   "tris": 76
   },
   {
    "name": "ins_SPLIT_L0",
@@ -59,7 +59,7 @@
   },
   {
    "name": "ins_SPLIT_L2",
-   "tris": 124
+   "tris": 250
   },
   {
    "name": "ins_SPLIT_teeth_L0",
@@ -102,7 +102,7 @@
  "intactTris": [
   2098,
   1300,
-  460
+  1300
  ],
  "notes": [
   "L0 crack edges ripped 43",

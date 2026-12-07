@@ -112,6 +112,42 @@ internal sealed class FrontRoomsPhoneScreens
     /// <summary>N30: how far the reader's text runs past the screen (ScrollDrawn's units); PAGE does something while above 0.</summary>
     public float ReaderMaxScroll;
 
+    // ------------------------------------------------------------------ the page switch's cards (4 · 重新发牌, option B)
+    // 交互设计, 2026-12-05 (Red 16:18:01 "B 点阵版"; phone_motion/final/SPEC.md section 9.2, the renderer
+    // tools/native/pages.py build): what the view's page switch reads of the page as drawn, in dots, recorded by the same
+    // Draw that records Targets (decision 9: one layout read by draw, hit and deal), in fixed arrays (no allocation).
+    /// <summary>A card's kind (pages.py Card.kind): the list's heading or the reader's head, a list item (the ForeignNote line
+    /// too), the map's switcher row, the map's area, its name line, its palette, a reader line, an empty list's words.</summary>
+    public const int CardHead = 0, CardItem = 1, CardSwitch = 2, CardMap = 3, CardName = 4, CardPalette = 5, CardLine = 6,
+        CardEmpty = 7;
+    /// <summary>More cards than any page draws (a list of one-line items: 13 with its heading; the reader: 12).</summary>
+    public const int CardMax = 48;
+    /// <summary>Per card: its rows CardTop to CardBot - 1, its slot in the deal's wave (the heading and the first item share
+    /// slot 0; each further item, line or map part its own), its kind, and its tick row (the gap row under a whole list
+    /// item, pages.py's tick: its end + 1 while above the list's bottom - 1), -1 for none.</summary>
+    public readonly int[] CardTop = new int[CardMax], CardBot = new int[CardMax], CardSlot = new int[CardMax],
+        CardKind = new int[CardMax], CardTick = new int[CardMax];
+    public int CardCount;
+    /// <summary>The content's first row (under the warn bar while it shows) and the soft keys' rule row (H - Sk).</summary>
+    public int ContentTop, SoftKeysTop;
+    /// <summary>The warn bar's rows (WarnTop to WarnEnd - 1), the scroll column's (x 141-143) and the inverse selection
+    /// block's (x 0-139, drawn only with key or pad navigation); -1 when not drawn.</summary>
+    public int WarnTop = -1, WarnEnd = -1, BarTop = -1, BarEnd = -1, BlockTop = -1, BlockEnd = -1;
+    /// <summary>The list's first item drawn (null for the ForeignNote line or none): a filing deals only when it is the new
+    /// document.</summary>
+    public FrontRoomsPhoneDocument FirstDoc;
+
+    void AddCard(int top, int bot, int slot, int kind, int tick)
+    {
+        if (CardCount >= CardMax || bot <= top) return;
+        CardTop[CardCount] = top;
+        CardBot[CardCount] = bot;
+        CardSlot[CardCount] = slot;
+        CardKind[CardCount] = kind;
+        CardTick[CardCount] = tick;
+        CardCount++;
+    }
+
     // The item USE acts on (State.Selected) on Notes or Documents, as drawn, rows selTop to selEnd - 1 (from the row above
     // its first line over its drawn lines): the toast's rows (E62; 12-04, VL523). -1 when none is drawn.
     int selTop = -1, selEnd = -1;
@@ -149,6 +185,13 @@ internal sealed class FrontRoomsPhoneScreens
         bandTop = bandEnd = -1;
         listTop = -1;
         itemRows.Clear();
+        CardCount = 0;
+        ContentTop = MTop + (s.Warn != null ? c.Lp : 0);
+        SoftKeysTop = H - c.Sk;
+        WarnTop = s.Warn != null ? MTop : -1;
+        WarnEnd = s.Warn != null ? MTop + c.Lp : -1;
+        BarTop = BarEnd = BlockTop = BlockEnd = -1;
+        FirstDoc = null;
         if (s.ReaderDoc != null) ScreenReader(c, s);
         else if (s.Page == FrontRoomsPhonePage.Map) ScreenMap(c, s);
         else if (s.Page == FrontRoomsPhonePage.Notes) ScreenNotes(c, s);
@@ -386,11 +429,16 @@ internal sealed class FrontRoomsPhoneScreens
         AddTarget(TFloorLeft, -1, 0, 0, endL - 1, y + c.Lp - 1);
         AddTarget(TFloorRight, -1, endR, 0, W - 1, y + c.Lp - 1);
         AddTarget(TFloorLabel, -1, endL, 0, endR - 1, y + c.Lp - 1);
+        AddCard(y, y + c.Lp, 0, CardSwitch, -1);
         y += c.Lp;
         var box = t == 1 ? 11 : 18;
         var palY = H - c.Sk - box - 3;
         var shortScreen = H < 150 || t > 1;
         var nameY = shortScreen ? palY : palY - c.Lp;
+        // the deal's cards (pages.py build, map): the switcher and the map's area one rigid card in slot 0, the name line
+        // (when drawn) slot 1, the palette the next
+        AddCard(y, nameY - 1, 0, CardMap, -1);
+        var nameDrawn = false;
         // the palette's and zoom keys' touch rows (N14): from the name line's ink to the row above the soft keys' rule; with
         // no name line (double type) from the blank row over the boxes, so the plan keeps its last row (palY - 2)
         var keyY0 = shortScreen ? palY - 1 : nameY + 3;
@@ -435,8 +483,11 @@ internal sealed class FrontRoomsPhoneScreens
                     var ws = c.Wrap(name, W - 2 * M);
                     if (ws.Count > 0) c.Text(M, nameY + TOff, ws[0]);
                 }
+                nameDrawn = true;
             }
         }
+        if (nameDrawn) AddCard(nameY, nameY + c.Lp, 1, CardName, -1);
+        AddCard(palY, palY + box, nameDrawn ? 2 : 1, CardPalette, -1);
         // the stamp palette (every platform: Q cycles, E places; the armed one solid) and, on touch, the zoom keys framed as
         // an unarmed stamp. Touch (N14): the six keys one to each 24-dot column of the glass (the soft keys' equal shares
         // halved), each box centred in its column (floor: 6 + 24k single, 3 + 24k double), the column its target: a
@@ -487,6 +538,7 @@ internal sealed class FrontRoomsPhoneScreens
         var foreign = s.Foreign != null ? 1 : 0;
         var count = foreign + (s.Items != null ? s.Items.Count : 0);
         // NOTES n: the ForeignNote line counts while it shows (the reference; N36)
+        AddCard(y, y + c.Lp, 0, CardHead, -1);
         y = Heading(c, y, FrontRoomsLanguage.T("NOTES"), count > 0 ? count : -1, 0, null);
         var top = y;
         listTop = top;
@@ -494,6 +546,8 @@ internal sealed class FrontRoomsPhoneScreens
         if (count == 0)
         {
             EmptyList(c, FrontRoomsLanguage.T("NO NOTES"), top, bottom);
+            // the deal: the words are a card of slot 0, so the old ones stay until their band is written
+            AddCard(top, bottom, 0, CardEmpty, -1);
             PageKeys(c, 1);
             return;
         }
@@ -527,6 +581,7 @@ internal sealed class FrontRoomsPhoneScreens
         }
         var shown = 0;
         var bullet = Icon("bullet");
+        var dealt = 0;
         for (var i = 0; i < count; i++)
         {
             int a = noteStart[i], b = noteStart[i + 1];
@@ -539,6 +594,11 @@ internal sealed class FrontRoomsPhoneScreens
                 // the selection: an inverse block x 0-139 over the item's drawn lines (Documents' rect, decision 10; N32)
                 var on = i == sel;
                 if (on) c.Rect(0, y - 1, W - 4, n * lp, 1);
+                if (on)
+                {
+                    BlockTop = y - 1;
+                    BlockEnd = y - 1 + n * lp;
+                }
                 if (i == acted)
                 {
                     selTop = y - 1;
@@ -546,6 +606,12 @@ internal sealed class FrontRoomsPhoneScreens
                 }
                 itemRows.Add(y - 1);
                 itemRows.Add(y - 1 + n * lp);
+                // the deal's card: slot = its place among the items drawn (the first shares slot 0 with the heading); a
+                // tick in the gap under it, but none under the note the list's bottom cuts (fewer lines than it wraps to)
+                var end = y - 1 + n * lp;
+                AddCard(y - 1, end, dealt, CardItem, k0 + n < b || end + 1 >= bottom - 1 ? -1 : end + 1);
+                if (dealt == 0) FirstDoc = i < foreign ? null : s.Items[i - foreign];
+                dealt++;
                 var v = on ? 0 : 1;
                 var itemTop = y;
                 for (var q = 0; q < n; q++)
@@ -563,6 +629,8 @@ internal sealed class FrontRoomsPhoneScreens
         }
         ScrollDrawn = scroll;
         ScrollBar(c, top, bottom, (double)shown / Math.Max(1, total), (double)(first) / Math.Max(1, total - shown));
+        BarTop = top;
+        BarEnd = bottom;
         AddArea(TList, ListRoom, 0, top, W - 1, bottom);
         PageKeys(c, 1);
     }
@@ -653,6 +721,7 @@ internal sealed class FrontRoomsPhoneScreens
         var y = MTop;
         if (s.Warn != null) y = WarnBar(c, y, s.Warn);
         var unread = s.Records != null ? s.Records.UnreadCount : 0;   // E47: {0} NEW = UnreadCount
+        AddCard(y, y + c.Lp, 0, CardHead, -1);
         y = Heading(c, y, FrontRoomsLanguage.T("DOCUMENTS"), -1, unread, FrontRoomsLanguage.T("DOCS"));
         var top = y;
         listTop = top;
@@ -661,6 +730,7 @@ internal sealed class FrontRoomsPhoneScreens
         if (n == 0)
         {
             EmptyList(c, FrontRoomsLanguage.T("NO DOCUMENTS"), top, bottom);
+            AddCard(top, bottom, 0, CardEmpty, -1);
             PageKeys(c, 2);
             return;
         }
@@ -707,6 +777,11 @@ internal sealed class FrontRoomsPhoneScreens
             var hgt = vis * lp;
             var on = show && i == sel;
             if (on) c.Rect(0, y - 1, W - 4, hgt, 1);   // x 0-139, rows top - 1 to top + 14n - 2 (E45)
+            if (on)
+            {
+                BlockTop = y - 1;
+                BlockEnd = y - 1 + hgt;
+            }
             if (i == sel)
             {
                 selTop = y - 1;
@@ -714,6 +789,9 @@ internal sealed class FrontRoomsPhoneScreens
             }
             itemRows.Add(y - 1);
             itemRows.Add(y - 1 + hgt);
+            // the deal's card (as Notes'): no tick under the item the bottom cuts (double type)
+            AddCard(y - 1, y - 1 + hgt, i - first, CardItem, vis < len || y + hgt >= bottom - 1 ? -1 : y + hgt);
+            if (i == first) FirstDoc = s.Items[i];
             var v = on ? 0 : 1;
             if (docUnread[i]) c.IBlit(dot, M, y + c.Toff + 3 * t, v);
             for (var k = 0; k < vis; k++) c.Text(tx, y + k * lp + c.Toff, docLines[docStart[i] + k], v);
@@ -725,6 +803,8 @@ internal sealed class FrontRoomsPhoneScreens
         ScrollDrawn = scroll;
         // the position as the reference's double-type list has it: first / (items - shown), a cut item counting its part
         ScrollBar(c, top, bottom, shown / n, first / Math.Max(1.0, n - shown));
+        BarTop = top;
+        BarEnd = bottom;
         AddArea(TList, ListRoom, 0, top, W - 1, bottom);
         PageKeys(c, 2);
     }
@@ -805,6 +885,7 @@ internal sealed class FrontRoomsPhoneScreens
         // with the memo, one run of rows from under the strip (or the warn bar), the scroll counting rows (the reference's
         // t > 1), up to the last full page.
         var nHead = 0;
+        var headTop = y;
         if (t == 1)
         {
             for (var k = 0; k < headKind.Count; k++)
@@ -812,6 +893,10 @@ internal sealed class FrontRoomsPhoneScreens
         }
         else nHead = headKind.Count;
         var top = y;
+        // the deal's cards (pages.py build, reader): the head (title bars, place, dotted rule) shares slot 0 with the first
+        // memo line drawn; each further line with words its own slot
+        var headEnd = y;
+        var lines = 0;
         var total = nHead + memoText.Count;
         int maxScroll;
         if (t == 1)
@@ -826,13 +911,23 @@ internal sealed class FrontRoomsPhoneScreens
         var yy = top;
         for (var j = scroll; j < total; j++)
         {
+            var rowTop = yy;
             var drawn = j < nHead ? ReaderRow(c, headKind[j], 0, headText[j], ref yy, bottom)
                 : ReaderRow(c, RowTxt, memoInd[j - nHead], memoText[j - nHead], ref yy, bottom);
             if (!drawn) break;
             vis++;
+            // double type: the head's rows drawn (it scrolls with the memo) are the head card
+            if (j < nHead) headEnd = yy;
+            else if (HasInk(memoText[j - nHead])) AddCard(rowTop, rowTop + lp, lines++, CardLine, -1);
         }
+        AddCard(headTop, headEnd, 0, CardHead, -1);
         // (a head taller than the screen leaves no room: no bar then, where the reference would draw one out of it)
         if (bottom > top) ScrollBar(c, top, bottom, (double)vis / Math.Max(1, total), (double)scroll / Math.Max(1, total - vis));
+        if (bottom > top)
+        {
+            BarTop = top;
+            BarEnd = bottom;
+        }
         ScrollDrawn = Mathf.Clamp(s.ReaderScroll, 0f, maxScroll * lp);
         ReaderMaxScroll = maxScroll * lp;
         ReaderRoom = Math.Max(0, bottom - top);
@@ -957,6 +1052,14 @@ internal sealed class FrontRoomsPhoneScreens
     {
         memoInd.Add(ind);
         memoText.Add(text);
+    }
+
+    // A memo line with something to read (pages.py's s.strip()): a blank line is no card. No allocation (no Trim).
+    static bool HasInk(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return false;
+        for (var i = 0; i < text.Length; i++) if (!char.IsWhiteSpace(text[i])) return true;
+        return false;
     }
 
     /// <summary>re.match(r'^(\S{1,6}:\s?)(.*)$', para): 1 to 6 characters that are not white space then ':' (the longest

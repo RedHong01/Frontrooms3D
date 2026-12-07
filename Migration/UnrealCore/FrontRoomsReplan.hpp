@@ -117,7 +117,7 @@ inline ReplanProposal ReplanExitStep(const MapGenerator& generator, const Replan
         ask.cone = cone;
         const auto chooser = floor.planWalkableStair ? ChooseStairExit : ChooseVestibuleExit;
         auto candidate = chooser(generator, startArea, player, floor.tier, StairExitBand::ForFloor(floor.floor),
-                                 standingCarve, &ask, &records);
+                                 standingCarve, &ask, &records, nullptr);
         if (!candidate) continue;
         proposal.exitCone = cone;
         proposal.exit = std::move(candidate);

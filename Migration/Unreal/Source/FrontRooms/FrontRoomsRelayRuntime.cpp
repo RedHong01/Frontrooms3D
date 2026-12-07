@@ -19,6 +19,7 @@ namespace
     constexpr double RelayLitDistanceCm = 1600.0;
     constexpr float RelayLitLevel = .15f;
     constexpr float PlayerSightPeriod = .1f;
+    constexpr float QueuedRetrySeconds = 10.f;
     constexpr int32 MaxPassedLites = 3;
     const FIntPoint Neighbors[] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
@@ -52,7 +53,11 @@ UFrontRoomsRelayRuntimeComponent::UFrontRoomsRelayRuntimeComponent()
 {
     // The world calls Advance after its current streamed geometry and rig pose are ready.
     PrimaryComponentTick.bCanEverTick = false;
-    Director.SetEventSink([this](const Relay::Event& Event) { OnPolicyEvent.Broadcast(Event); });
+    Director.SetEventSink([this](const Relay::Event& Event)
+    {
+        if (Event.kind == Relay::EventKind::PendingDropped) QueuedRetryAge = 0.f;
+        OnPolicyEvent.Broadcast(Event);
+    });
 }
 
 void UFrontRoomsRelayRuntimeComponent::BindMap(AActor* Origin, FFrontRoomsRelayMapQueries Queries)
@@ -79,6 +84,7 @@ void UFrontRoomsRelayRuntimeComponent::Park()
 {
     Director.Disarm();
     ReleaseRig();
+    QueuedRetryAge = 0.f;
     PlayerFrame = {};
 }
 
@@ -95,7 +101,8 @@ void UFrontRoomsRelayRuntimeComponent::Advance(float GameDelta, int32 Tier, cons
     if (bBoundRig && !Rig.IsValid()) NotifyAway(Relay::AwayReason::UnbuiltCell);
     Director.SetTier(Tier);
     Director.SetSanctuary(PlayerFrame.bInSanctuary);
-    Director.SetOnMap(Rig.IsValid() && (Released(RigFrame.State) || RigFrame.State == EFrontRoomsRelayRigState::Arrive));
+    const bool bPresent = Rig.IsValid() && (Released(RigFrame.State) || RigFrame.State == EFrontRoomsRelayRigState::Arrive);
+    Director.SetOnMap(bPresent);
     Sight.bRelaySeesPlayer = RelaySeesPlayer();
 
     PlayerSightTime -= GameDelta;
@@ -122,6 +129,14 @@ void UFrontRoomsRelayRuntimeComponent::Advance(float GameDelta, int32 Tier, cons
     if (bChasingNow && !bInChase) Director.NotifyChaseStarted();
     else if (!bChasingNow && bInChase) Director.NotifyChaseEnded();
     bInChase = bChasingNow;
+    EncounterTiming.Advance(GameDelta, bPresent, bChasingNow, Rules.At(Director.Read().tier));
+    const auto& State = Director.Read();
+    if (!bPresent && State.hasQueuedDevice && !State.firstCallHeld &&
+        (State.phase == Relay::Phase::Relax || State.phase == Relay::Phase::BuildUp))
+    {
+        QueuedRetryAge += GameDelta;
+        if (QueuedRetryAge >= QueuedRetrySeconds && Director.ReleaseQueued()) QueuedRetryAge = 0.f;
+    }
     Director.Tick(GameDelta);
 }
 
@@ -160,8 +175,10 @@ bool UFrontRoomsRelayRuntimeComponent::UpdateRig(const FFrontRoomsRelayRigFrame&
 
 void UFrontRoomsRelayRuntimeComponent::NotifyAway(Relay::AwayReason Reason)
 {
+    const bool bHadHunter = bBoundRig;
     ReleaseRig();
     Director.NotifyAway(Reason);
+    if (bHadHunter) OnWentAway.Broadcast();
 }
 
 void UFrontRoomsRelayRuntimeComponent::NotifyTargetAcquired()
@@ -179,16 +196,36 @@ void UFrontRoomsRelayRuntimeComponent::NotifyGaveUp()
     if (IsReleased()) Director.NotifyGaveUp();
 }
 
-void UFrontRoomsRelayRuntimeComponent::ReportDisturbance(Relay::Disturbance Kind, FVector Position, Relay::Source Source)
+void UFrontRoomsRelayRuntimeComponent::ReportDisturbance(Relay::Disturbance Kind, FVector Position, Relay::Source Source,
+    TOptional<bool> PlayerInSanctuary)
 {
     if (!MapOrigin.IsValid() || Position.ContainsNaN()) return;
-    Director.Disturb(Kind, PolicyPoint(Position), Source, PlayerFrame.bInSanctuary);
+    Director.Disturb(Kind, PolicyPoint(Position), Source, PlayerInSanctuary.Get(PlayerFrame.bInSanctuary));
 }
 
 bool UFrontRoomsRelayRuntimeComponent::ReportDevice(FVector Position, const FString& Id)
 {
-    return MapOrigin.IsValid() && !Position.ContainsNaN() &&
-        Director.DeviceTrigger(PolicyPoint(Position), TCHAR_TO_UTF8(*Id));
+    if (!MapOrigin.IsValid() || Position.ContainsNaN()) return false;
+    const Relay::Point Point = PolicyPoint(Position);
+    const auto& State = Director.Read();
+    if (State.armed && !State.firstCallHeld && IsReleased() && Map.DeviceRedirect)
+    {
+        const auto Kind = Map.DeviceRedirect(Position);
+        if ((Kind == Relay::DeviceRedirect::Walk || Kind == Relay::DeviceRedirect::Handoff) &&
+            Director.CanRedispatch())
+        {
+            // The new placement is tried before the call reports its actual cause. Failure redirects on foot.
+            const bool bHandoff = Kind == Relay::DeviceRedirect::Handoff && Map.HandoffDevice &&
+                Map.HandoffDevice({Point, 0, Relay::Cause::Handoff, true, false, State.attention});
+            if (const auto Call = Director.RedispatchDevice(Point, bHandoff))
+            {
+                if (!bHandoff && Map.WalkToDevice) Map.WalkToDevice(*Call);
+                OnRedispatched.Broadcast(*Call);
+                return true;
+            }
+        }
+    }
+    return Director.DeviceTrigger(Point, TCHAR_TO_UTF8(*Id));
 }
 
 bool UFrontRoomsRelayRuntimeComponent::ForceCall(FVector Position, int32 ErrorCells, Relay::Cause Cause, bool bExplicit)
@@ -309,6 +346,7 @@ void UFrontRoomsRelayRuntimeComponent::ReleaseRig()
     Rig.Reset();
     RigFrame = {};
     bBoundRig = bInChase = false;
+    EncounterTiming = {};
     Sight = {};
     PlayerSightTime = 0.f;
     if (Actor)

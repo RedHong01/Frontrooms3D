@@ -199,7 +199,7 @@ bool FFrontRoomsWalkableStairLighting::MountWrap(AActor& Owner, USceneComponent&
         Spot->SetAttenuationRadius(Mount.RangeCm);
         Spot->SetOuterConeAngle(85);
         Spot->SetInnerConeAngle(60);
-        Spot->SetLightColor(SpotColor);
+        Spot->SetLightColor(SpotColor, false);
         Spot->SetCastShadows(true);
         Spot->SetLightingChannels(false, true, false);
         Spot->RegisterComponent();

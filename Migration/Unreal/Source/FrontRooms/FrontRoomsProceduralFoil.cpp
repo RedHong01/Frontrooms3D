@@ -28,15 +28,17 @@ namespace
 struct AFrontRoomsProceduralWorld::FRuntimeFoil
 {
     MapGenerator Generator;
-    TriggerDeviceBudget Budget;
+    TSharedPtr<TriggerDeviceBudget> Budget;
     FoilAllocator Allocator;
     TMap<FIntPoint, int32> ZoneTiers;
 
     int32 Floor;
+    bool bRunBudget;
 
-    FRuntimeFoil(MapGenerator&& InGenerator, int32 InFloor, FoilQueries Queries)
-        : Generator(MoveTemp(InGenerator)), Budget(Generator.Seed()), Allocator(Generator, Budget, {}, MoveTemp(Queries)),
-          Floor(InFloor)
+    FRuntimeFoil(MapGenerator&& InGenerator, int32 InFloor, FoilQueries Queries, TSharedPtr<TriggerDeviceBudget> InBudget)
+        : Generator(MoveTemp(InGenerator)), Budget(InBudget ? InBudget :
+            TSharedPtr<TriggerDeviceBudget>(MakeShared<TriggerDeviceBudget>(Generator.Seed()))),
+          Allocator(Generator, *Budget, {}, MoveTemp(Queries)), Floor(InFloor), bRunBudget(InBudget.IsValid())
     {
     }
 
@@ -55,19 +57,22 @@ void AFrontRoomsProceduralWorld::PrepareFoil()
         return;
     }
 
-    if (!FoilRun || FoilRun->Floor != LoadedFloor || FoilRun->Generator.Seed() != LoadedSeed)
+    const auto SharedBudget = RunRoomBudget();
+    if (!FoilRun || FoilRun->Floor != LoadedFloor || FoilRun->Generator.Seed() != LoadedSeed ||
+        FoilRun->bRunBudget != SharedBudget.IsValid() || (SharedBudget && FoilRun->Budget != SharedBudget))
     {
         FoilQueries Queries;
         Queries.walled = [this](GridCoord Cell) { return FoilWalled(Cell); };
         Queries.blocked = [this](GridCoord Cell) { return FoilBlocked(Cell); };
         Queries.zoneTier = [this](GridCoord Zone)
         {
-            FoilRun->Meet(Zone, GetLiveTier());
+            FoilRun->Meet(Zone, MeetRunZone(Zone, GetLiveTier()));
             return FoilRun->ZoneTiers.FindChecked(FIntPoint(Zone.x, Zone.y));
         };
         MapGenerator Generator = bLoadedAuthoredModules ? MapGenerator(ModuleCatalog->Settings(LoadedSeed), ModuleCatalog->Modules)
             : MapGenerator(LoadedSeed);
-        FoilRun = MakeShared<FRuntimeFoil>(MoveTemp(Generator), LoadedFloor, MoveTemp(Queries));
+        if (SharedBudget) Queries.calmTouches = [this](GridCoord A, GridCoord B) { return RunRoomCalmTouches(A, B); };
+        FoilRun = MakeShared<FRuntimeFoil>(MoveTemp(Generator), LoadedFloor, MoveTemp(Queries), SharedBudget);
         if (Opening) FoilRun->Allocator.SetStart(LoadedFloor == 1 ? Opening->Plan.layout.door : Opening->Reservation.startDoor);
         FoilRun->Allocator.SetReady(true);
     }
@@ -75,6 +80,7 @@ void AFrontRoomsProceduralWorld::PrepareFoil()
     if (const auto* Carve = Opening ? Opening->ActiveCarve() : nullptr)
         Carve->InstallBorders(FoilRun->Generator);
     else FoilRun->Generator.SetBorderOverrides({});
+    InstallRunBorders(FoilRun->Generator);
 }
 
 void AFrontRoomsProceduralWorld::RecordFoilZones(const ChunkSnapshot& Chunk)
@@ -110,9 +116,35 @@ bool AFrontRoomsProceduralWorld::FoilBlocked(GridCoord Cell) const
         Station.layout.InStrip(Cell) || std::find(Station.walk.begin(), Station.walk.end(), Cell) != Station.walk.end();
 }
 
+bool AFrontRoomsProceduralWorld::DecidedFoilTouches(GridCoord Zone) const
+{
+    return FoilRun && FoilRun->Budget == RunRoomBudget() && FoilRun->Allocator.Touches(Zone);
+}
+
+void AFrontRoomsProceduralWorld::PlanRunWindowFoil(const FFrontRoomsDoorEdgeKey& Key)
+{
+    if (!FoilRun) return;
+    InstallRunBorders(FoilRun->Generator);
+    const GridCoord A = ToGrid(Key.Cell);
+    if (FoilRun->Allocator.IsActiveFoil(A, OtherCell(Key)))
+    {
+        // A west/south perimeter actor can predate the canonical edge's decision.
+        // A window the player has already changed keeps its existing state.
+        if (auto* Window = LoadedWindows.FindRef(Key).Get(); IsValid(Window) &&
+            !Window->ActorHasTag(TEXT("FrontRooms.FoiledWindow")) && !Window->HasRestChange())
+        {
+            Window->Destroy();
+            LoadedWindows.Remove(Key);
+        }
+    }
+}
+
 bool AFrontRoomsProceduralWorld::IsFoiledWindow(const FFrontRoomsDoorEdgeKey& Key)
 {
-    return FoilRun && FoilRun->Allocator.IsActiveFoil(ToGrid(Key.Cell), OtherCell(Key));
+    if (!FoilRun) return false;
+    const GridCoord A = ToGrid(Key.Cell), B = OtherCell(Key);
+    if (!FoilRun->bRunBudget) return FoilRun->Allocator.IsActiveFoil(A, B);
+    return FoilRun->Allocator.FoiledZone(MapGenerator::EdgeId(A, !Key.bNorth)).has_value() && !RunRoomCalmTouches(A, B);
 }
 
 void AFrontRoomsProceduralWorld::ReportWindowEvents(const AFrontRoomsStreamedWindow& Window,

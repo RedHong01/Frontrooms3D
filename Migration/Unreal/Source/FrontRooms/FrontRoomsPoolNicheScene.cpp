@@ -221,7 +221,7 @@ namespace FrontRoomsPoolNicheScene
             Light->SetInnerConeAngle(20.f);
             Light->SetOuterConeAngle(55.f);
             Light->SetAttenuationRadius(Placement.Range * Metre);
-            Light->SetLightColor(Placement.Tint);
+            Light->SetLightColor(Placement.Tint, false);
             Light->SetCastShadows(false); // Unity's niches have nonzero salts and do not spend the fixture shadow budget.
             Light->SetIndirectLightingIntensity(0.f);
             Light->SetVolumetricScatteringIntensity(0.f);

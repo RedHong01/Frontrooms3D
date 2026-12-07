@@ -104,6 +104,25 @@ public static class FrontRoomsInspect
     static float hintAlpha;
     // After the full view (HintWaits) the line comes back on its own fade-in: 0 while it waits, 1 again one fade later.
     static float hintReturn = 1f;
+    // ESC 2 (LabelIn): the open's first hint comes up on the label curve; the press frame's step is 1/60 s at most; Reduce Motion
+    // is read at the press.
+    static bool hintOpening, hintPressFrame, hintReduced;
+    // ESC 2's label exit (rule 2): the hint seen at the close's press goes out over HintExitS on 1 - OutCubic(t / HintExitS), t from
+    // min(dt, 1/60 s) on the press frame: about 30 % that frame, 4 % the next, then 0. The game's prompt row keeps the last words at
+    // the close-up position while HintAlpha > 0 (map line 12-05 19:36:53, FrontRooms3DGame.cs 9e8f56e2).
+    public const float HintExitS = .05f;
+    static float hintExitA0, hintExitT;
+    /// <summary>
+    /// ESC 2 (Red 2026-12-05 18:43:46, "吧所有都改了，手机的还有其他screen得也是按照这个底层motion design 逻辑（板式照旧";
+    /// settings_motion/esc/design/DESIGN.md section 11 rule 2, the inspect row's "its labels"): the hint line is the close-up's
+    /// label, so the open's first hint fades up in place on the frame curve of 设置菜单's desktop sheet (FrontRoomsDesktopSettingsView
+    /// f7013a46: FrameInAt .03 / FrameInS .09; under Reduce Motion HandIn .02 / HandInS .10): seen OutCubic((t - at) / s), written as
+    /// seen^2.2 (a HUD canvas blends in linear light, the sheet's Pa), whole by 0.12 s either way. Its slot keeps its length (fade +
+    /// hold + fade), so the hints' cadence and the PHONE chip's wait stay as they were; later hints keep their own fades, and under
+    /// Reduce Flashing the first keeps its calm 0.60 s fade. The line's exit is the game's (its HUD stops reading the hint on the
+    /// close's press frame).
+    /// </summary>
+    public const float LabelInAt = .03f, LabelInS = .09f, LabelInAtReduced = .02f, LabelInSReduced = .10f;
     // world
     static FrontRoomsMapWorld map;
     // A43: the run's Relay (MapRunStarted), for a live close-up's threat gate (WantsEnd).
@@ -154,7 +173,15 @@ public static class FrontRoomsInspect
     public static FrontRoomsInspectable Current => current;
     public static string HintText => active && !closing && !HintWaits ? hintText : "";
     // RG4: while the read cue's HUD part draws the exit line on the gated placard (options A and C), the game's own hint hides.
-    public static float HintAlpha => active && !closing && !HintWaits && !FrontRoomsInspectReadCue.HudOwnsHint ? hintAlpha : 0f;
+    public static float HintAlpha => !active ? 0f : closing ? HintExitAlpha()
+        : !HintWaits && !FrontRoomsInspectReadCue.HudOwnsHint ? hintAlpha : 0f;
+
+    static float HintExitAlpha()
+    {
+        if (hintExitA0 <= 0f) return 0f;
+        var u = 1f - Mathf.Clamp01(hintExitT / HintExitS);
+        return hintExitA0 * u * u * u;   // 1 - OutCubic(t / s)
+    }
     /// <summary>
     /// The full view is the content alone (Red 2026-10-30: "然后如果再点一次，用户可以直接看到full bleed的只有显示内容的版本，而不是带有四周环境";
     /// on BACK there: "Keep it hidden"), so the hint line waits while the full view or its bands show: both read-outs are off on
@@ -1080,6 +1107,8 @@ public static class FrontRoomsInspect
     {
         endRequested = false;   // the game heard WantsEnd (or the close-up is gone already)
         if (!active || closing) return;
+        hintExitA0 = HintAlpha;   // what the row showed, read before closing flips it
+        hintExitT = Mathf.Min(Dt, 1f / 60f);
         closing = true;
         fullView = false;
         FrontRoomsInspectLook.Release();
@@ -1132,6 +1161,7 @@ public static class FrontRoomsInspect
         age = 0f;
         hintText = "";
         hintAlpha = 0f;
+        hintExitA0 = 0f;
         hintQueueLength = 0;
         DevTargets = false;
         showTranscript = false;   // the full reset: no reframe (C24 lifetime)
@@ -1163,7 +1193,9 @@ public static class FrontRoomsInspect
         FrontRoomsInspectReadCue.Reset();   // RG4: a new run asks the read again (or not: the map's progress says)
         EnsureRunner();
         // desktop: one zero-CoC Bokeh frame (design section 3.7), unless the title's warm pass already drew it for this key
-        // (title-time loading L1): a retry, -titleLoadingOff or a pipeline key changed since the pass still get it here.
+        // (title-time loading: its twin or a hidden camera of its own while the title ran, or the tools' tour under the
+        // curtain): a retry, -titleLoadingOff, TwinForTools 0 or a pipeline key changed since then still get it here. The warm
+        // pass also made the runner and the look's volumes ahead (PrepareLookStep), so this frame makes none of them then.
         if (!FrontRoomsInspectLook.PrewarmedFor(FrontRoomsQuality.PipelineKey))
             FrontRoomsInspectLook.Prewarm(runner != null ? runner.transform : null);
     }
@@ -1177,6 +1209,23 @@ public static class FrontRoomsInspect
     {
         EnsureRunner();
         FrontRoomsInspectLook.Prewarm(runner != null ? runner.transform : null);
+    }
+
+    /// <summary>
+    /// Title-time loading (FrontRoomsWarmPass, while the title runs): the close-up's look made ahead, one piece a call (the
+    /// runner, then FrontRoomsInspectLook's profiles and volumes, as Ensure makes and registers them), so the frame of Space
+    /// makes none of it. True while pieces remain. Every volume is made at weight 0 and the runner's LateUpdate finds nothing
+    /// open, so nothing on screen changes. These are the close-up's own objects, kept for the run as MapRunStarted made them.
+    /// </summary>
+    public static bool PrepareLookStep()
+    {
+        if (!Application.isPlaying) return false;
+        if (runner == null)
+        {
+            EnsureRunner();
+            return true;
+        }
+        return FrontRoomsInspectLook.PrepareStep(runner.transform);
     }
 
     static void OnMapRunEnded()
@@ -1193,7 +1242,11 @@ public static class FrontRoomsInspect
         hintClock = 0f;
         hintText = "";
         hintAlpha = 0f;
+        hintExitA0 = 0f;
         hintReturn = 1f;
+        hintOpening = !FrontRoomsSettings.ReduceFlashing;
+        hintPressFrame = true;
+        hintReduced = FrontRoomsHandheld.ReduceMotion;
         if (hintCounts[0] < FrontRoomsInspectCatalog.HintShowings) hintQueue[hintQueueLength++] = 0;
         if (ZoomInputWired && (zoomStep.offered || (FrontRoomsHandheld.Active && kind == InspectKind.Flat)) && kind != InspectKind.Object && kind != InspectKind.Peek && !FrontRoomsInspectTerminal.Owns && hintCounts[1] < FrontRoomsInspectCatalog.HintShowings) hintQueue[hintQueueLength++] = 1;
         if (kind == InspectKind.Object && !def.noTurn && hintCounts[2] < FrontRoomsInspectCatalog.HintShowings) hintQueue[hintQueueLength++] = 2;   // no TURN where look does not turn (D11)
@@ -1224,17 +1277,28 @@ public static class FrontRoomsInspect
         if (hintQueueIndex >= hintQueueLength) { hintText = ""; hintAlpha = 0f; return; }
         var fade = FrontRoomsSettings.ReduceFlashing ? FrontRoomsInspectCatalog.HintFadeCalm : FrontRoomsInspectCatalog.HintFadeIn;
         var length = fade + FrontRoomsInspectCatalog.HintHold + fade;
-        hintClock += dt;
+        // The switch clock (SPEC 7.1): the press frame is t = 1/60 s at most, so a long first frame never skips the label's rise.
+        hintClock += hintPressFrame ? Mathf.Min(dt, 1f / 60f) : dt;
+        hintPressFrame = false;
         hintText = HintString(hintQueue[hintQueueIndex]);
-        hintAlpha = hintClock < fade ? hintClock / fade : hintClock < fade + FrontRoomsInspectCatalog.HintHold ? 1f : Mathf.Clamp01((length - hintClock) / fade);
+        hintAlpha = hintClock < fade ? (hintOpening ? LabelIn(hintClock) : hintClock / fade) : hintClock < fade + FrontRoomsInspectCatalog.HintHold ? 1f : Mathf.Clamp01((length - hintClock) / fade);
         hintReturn = Mathf.Min(1f, hintReturn + dt / fade);
         hintAlpha = Mathf.Min(hintAlpha, hintReturn);
         if (hintClock >= length)
         {
             hintClock = 0f;
             hintQueueIndex++;
+            hintOpening = false;
             if (hintQueueIndex < hintQueueLength) hintCounts[hintQueue[hintQueueIndex]]++;
         }
+    }
+
+    /// <summary>The open's label as an alpha at t seconds on the switch clock (<see cref="LabelInAt"/>): seen^2.2.</summary>
+    static float LabelIn(float t)
+    {
+        var k = hintReduced ? (t - LabelInAtReduced) / LabelInSReduced : (t - LabelInAt) / LabelInS;
+        var u = 1f - Mathf.Clamp01(k);
+        return Mathf.Pow(1f - u * u * u, 2.2f);
     }
 
     // ---------------------------------------------------------------- runner
@@ -1252,6 +1316,7 @@ public static class FrontRoomsInspect
         var dt = Dt;
         var weight = 0f;
         FrontRoomsInspectFullView.Tick(dt);
+        if (closing) hintExitT += dt;
         if (active)
         {
             if (shot == null || shot.Ended)

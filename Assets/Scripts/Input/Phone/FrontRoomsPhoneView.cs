@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using FrontRooms.Map;
 using UnityEngine;
@@ -561,7 +562,9 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         // level load), not in the first frame of the 0.35 s raise: the strip's bake (two Read/Write atlases read and cut)
         // and its texture, the language's faces, this run's mask. The bake and the faces are static, so later runs pay
         // nothing; the first DrawFrame composes the strip through the same call, so it returns at once. Only a run with
-        // the phone gets here (FrontRoomsPhoneHost), once.
+        // the phone gets here (FrontRoomsPhoneHost), once. Since 关卡设计's ask (2026-12-05 13:0x) WarmStatics may have done the
+        // static part during the title (the faces, the bake, the held strip's first compose): these calls then find it done
+        // and return at once, and do what is left when it did not run, or not to the end, as before.
         try
         {
             var code = LanguageCode();
@@ -578,11 +581,16 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         }
         // PhoneDots' shader variant and pipeline state too, at the first frame the phone is down (WarmDots).
         warmStep = ownMaterial != null ? 1 : 0;
+        // 4 · 重新发牌: a document filed while its list shows deals its card in (SPEC section 9.1, PC.Filed)
+        FrontRoomsPhone.Filed -= DealFiled;
+        FrontRoomsPhone.Filed += DealFiled;
     }
 
     internal void Finish()
     {
         if (live == this) live = null;
+        FrontRoomsPhone.Filed -= DealFiled;
+        dealOn = false;
         fingers.Clear();
         if (canvas != null) Destroy(canvas.gameObject);
         canvas = null;
@@ -593,6 +601,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     {
         if (live == this) live = null;
         if (preview == this) preview = null;
+        FrontRoomsPhone.Filed -= DealFiled;
         Release();
     }
 
@@ -646,6 +655,224 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         v.mapFloor = floor;
         v.follow = true;
         v.stampArmed = -1;
+    }
+
+    // =================================================================== the title's warm (关卡设计, 2026-12-05 13:0x)
+
+    /// <summary>
+    /// The phone's once-a-launch work, done during the title instead of in the Space frame (关卡设计's ask, their L2 session,
+    /// 2026-12-05 13:0x: the phone's first-run warm-up was one of the last costs there; Red 2026-12-05 10:29 / 10:30, the curtain
+    /// covers only the title's first Level 0 room and the rest loads behind the running title, and 03:28 / 03:29, the player is
+    /// not held while it loads). What Begin's warm and the run's first Layout would read and make at Space and keep for every
+    /// later run: FrontRooms/PhoneDots looked up (Build keeps it) and the plain sprite; the current language's faces (VISITOR,
+    /// the icons, and the 16-dot face of ja, ko, zh-Hans or zh-Hant); the soft hyphens; the strip's bake; the placeholder's
+    /// rounded plates for the view of now; the held strip's texture and first compose, as the next run's Begin composes it.
+    /// Begin and Build then find it done; without it, or after part of it, they do what is left at Space, as before, with the
+    /// same results.
+    /// The contract (land_warmstatics' CHANGES.md, section 3): call it on the title once the slot is built; one MoveNext a frame,
+    /// main thread only. It yields only null (FrontRoomsWarmPass' convention), and each MoveNext is one bounded step (under 3 ms
+    /// on an A14 / A15-class iPhone by the estimates, CHANGES 1.2; the legends' pixels and the held strip's compose come nearest).
+    /// Its first step asks for the files it will read with Resources.LoadAsync (only those not read yet: the files the title's
+    /// run preloads ask for), and it yields until they are in (at most FilesCapSeconds), so no step reads from disk on the main
+    /// thread. Idempotent: a step that finds its work done goes on to the next in the same MoveNext, so a second run, or Begin
+    /// after it, redoes nothing; a run started while a run's view is up (Begin has run) does nothing, and a run under way ends
+    /// when Begin comes. A language changed before its last step (the compose) has its own faces read too, its files asked for
+    /// first (three languages at the most). Safe to stop anywhere (Dispose, or no more MoveNext): a face and the bake are set in
+    /// one go with their last step, so a part read sets nothing, and Begin finishes it rather than read its files again. It
+    /// never throws (an exception is logged and ends it). Nothing here shows, sounds or touches the run.
+    /// </summary>
+    public static IEnumerator WarmStatics()
+    {
+        var warm = new StaticsWarm();
+        while (warm.Next()) yield return null;
+    }
+
+    /// <summary>The longest WarmStatics waits for the files it asked for (the title's own preloads wait as long:
+    /// FrontRooms3DGame.PreloadWaitCapSeconds); past it the steps load what is left as Begin would, once logged.</summary>
+    const float FilesCapSeconds = 20f;
+
+    /// <summary>WarmStatics' state: the stage reached, the files asked for, the language and the bake being read, the plates.</summary>
+    sealed class StaticsWarm
+    {
+        int stage, languages, plate = -1;
+        float filesFrom;
+        bool capLogged;
+        string filesFor, languageFor;
+        Metrics plateMetrics;
+        FrontRoomsPhoneAssets.LanguageRead language;
+        FrontRoomsPhoneStrip.BakeRead bake;
+        readonly List<ResourceRequest> files = new List<ResourceRequest>(12);
+
+        /// <summary>One bounded step; false when nothing is left (all done, a run's view up, the phone off, or an exception).</summary>
+        public bool Next()
+        {
+            // A run's view is up: Begin has read and composed what was left, and the held strip is that view's from now on. A
+            // launch without the phone (FrontRoomsPhone.Enabled false: 关卡设计's binding sets it before the scene) warms nothing.
+            if (live != null || !FrontRoomsPhone.Enabled) return false;
+            try
+            {
+                return Step();
+            }
+            catch (Exception e)
+            {
+                // As Begin's warm: a failure stops nothing else, and Begin reads what is left at Space and says why.
+                Debug.LogException(e);
+                return false;
+            }
+        }
+
+        // The stages in order: each does one bounded step and returns, or finds its work done and goes on at once.
+        bool Step()
+        {
+            if (stage == 0)
+            {
+                // Every file the steps will read, asked for at once (those not read yet), so their loads run together.
+                stage = 1;
+                filesFor = LanguageCode();
+                FrontRoomsPhoneAssets.RequestFiles(filesFor, files);
+                FrontRoomsPhoneStrip.RequestFiles(files);
+                filesFrom = Time.realtimeSinceStartup;
+                if (files.Count > 0) return true;
+            }
+            if (stage == 1)
+            {
+                if (FilesPending()) return true;
+                stage = 2;
+            }
+            if (stage == 2)
+            {
+                // The dots' shader, looked up once a launch (Build keeps it), and the plain sprite Build's plates take.
+                stage = 3;
+                if (dotsShader == null)
+                {
+                    DotsShader();
+                    _ = FrontRoomsPhoneSprites.Solid;
+                    return true;
+                }
+            }
+            if (stage == 3)
+            {
+                if (LanguageStep()) return true;
+                stage = 4;
+            }
+            if (stage == 4)
+            {
+                stage = 5;
+                if (!FrontRoomsPhoneCanvas.HyphensRead)
+                {
+                    FrontRoomsPhoneCanvas.EnsureHyphens();
+                    return true;
+                }
+            }
+            if (stage == 5)
+            {
+                if (bake == null) bake = FrontRoomsPhoneStrip.BakeSteps();   // null: read already
+                if (bake != null && bake.Next()) return true;
+                bake = null;
+                stage = 6;
+            }
+            if (stage == 6)
+            {
+                if (PlateStep()) return true;
+                stage = 7;
+            }
+            if (stage == 7)
+            {
+                // A language chosen since the faces' stage: its faces too (its files asked for first), then the compose.
+                if (LanguageStep()) return true;
+                stage = 8;
+                if (ComposeStartStrip()) return true;
+            }
+            return false;
+        }
+
+        // One step of the current language's faces; false once they are the loaded ones (or after the third language). A
+        // language chosen meanwhile drops the read under way (it has set nothing) and has its own files asked for first, and
+        // waited for.
+        bool LanguageStep()
+        {
+            while (true)
+            {
+                var code = LanguageCode();
+                if (language != null)
+                {
+                    if (code == languageFor && language.Step()) return true;
+                    language = null;
+                }
+                if (FrontRoomsPhoneAssets.LoadedLanguage == code || languages >= 3) return false;
+                if (code != filesFor)
+                {
+                    filesFor = code;
+                    FrontRoomsPhoneAssets.RequestFiles(code, files);
+                    filesFrom = Time.realtimeSinceStartup;
+                }
+                if (FilesPending()) return true;
+                languages++;
+                languageFor = code;
+                language = new FrontRoomsPhoneAssets.LanguageRead(code);
+            }
+        }
+
+        // True while a file asked for is still loading, up to FilesCapSeconds from the last ask (one null a frame meanwhile).
+        // The files then stay in memory until a step reads them: nothing unloads them meanwhile (a request holds only its path
+        // and type, so the list pins nothing; land_warmstatics' check, 2026-12-05).
+        bool FilesPending()
+        {
+            var pending = false;
+            for (var i = 0; i < files.Count && !pending; i++)
+                pending = files[i] != null && !files[i].isDone;
+            if (!pending || Time.realtimeSinceStartup - filesFrom < FilesCapSeconds) return pending;
+            if (!capLogged)
+            {
+                capLogged = true;
+                Debug.Log("[FrontRoomsPhoneView] WarmStatics: its files were still loading after " + FilesCapSeconds.ToString("0")
+                    + " s; the steps go on and load what is left, as Begin would.");
+            }
+            return false;
+        }
+
+        // The placeholder's rounded plates (Layout's Round; FrontRoomsPhoneSprites.Rounded keeps one sprite a radius) for the view,
+        // safe area, PHONE TEXT SIZE and language of now, as the run's first Layout measures them (Measure), four a step. A view
+        // or a setting changed by Space has Layout make the others it asks for then, as before.
+        bool PlateStep()
+        {
+            if (plate < 0)
+            {
+                Vector2 view;
+                Rect safe;
+                bool cjk;
+                StepScreen(out view, out safe, out cjk);
+                plateMetrics = Measure(view, safe, cjk);
+                plate = 0;
+            }
+            if (plate >= Plates) return false;
+            for (var end = Mathf.Min(Plates, plate + 4); plate < end; plate++)
+                FrontRoomsPhoneSprites.Rounded(PlateTexels(PlateRadius(plateMetrics, plate)));
+            return true;
+        }
+    }
+
+    /// <summary>WarmStatics' last step: the held strip as the next run's Begin composes it, ComposeHeldStrip(FrontRoomsPhone.Dead)
+    /// right after FrontRoomsPhone.BeginRun (the charge StartCharge01, so dead only at 0, and the segments it lights; not raised,
+    /// so no RECHARGE; today's date, no event yet), so Begin's compose and the first frame's find it composed: its texture made,
+    /// its texels filled, its mips built and uploaded here. True when it composed (Compose's own test: a strip already showing
+    /// that returns at once). A start charge or a day that changes by Space composes again in Begin, as before.</summary>
+    static bool ComposeStartStrip()
+    {
+        var start = Mathf.Clamp01(FrontRoomsPhone.StartCharge01);
+        return HeldStrip().Compose(LanguageCode(), start > 0f, FrontRoomsPhone.SegmentsOf(start), Today8());
+    }
+
+    // FrontRooms/PhoneDots, looked up once a launch (WarmStatics during the title, or the first Build) and kept for every Build
+    // after it (关卡设计 12-05 13:0x: the lookup was one of the Space frame's costs); looked up again while it is missing (the
+    // warning stays once) and in the next play (ReleaseStatics).
+    const string DotsShaderName = "FrontRooms/PhoneDots";
+    static Shader dotsShader;
+
+    static Shader DotsShader()
+    {
+        if (dotsShader == null) dotsShader = Shader.Find(DotsShaderName);
+        return dotsShader;
     }
 
     // =================================================================== the preview (设置菜单, CONTRACT section 4)
@@ -829,9 +1056,33 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
 
     static void Place(Graphic g, Rect r) => Place(g.rectTransform, r);
 
+    /// <summary>The placeholder's rounded plates, in Layout's order: shadow, body rim, body, antenna rim, antenna, earpiece,
+    /// screen well. PlateRadius gives the corner each takes in px, the one place for those numbers, so WarmStatics makes the
+    /// sprites Layout will ask for (关卡设计's ask, 2026-12-05 13:0x: a sprite made is one fewer at Space).</summary>
+    const int Plates = 7;
+
+    static float PlateRadius(Metrics mm, int plate)
+    {
+        var radius = mm.side * 1.35f;
+        var edge = Mathf.Max(1f, Mathf.Round(mm.side * .12f));
+        switch (plate)
+        {
+            case 0: return radius + Mathf.Round(mm.side * .7f);
+            case 1: return radius;
+            case 2: return Mathf.Max(1f, radius - edge);
+            case 3: return mm.antenna.width * .5f;
+            case 4: return Mathf.Max(1f, mm.antenna.width * .5f - edge);
+            case 5: return Mathf.Max(2f, Mathf.Round(mm.side * .32f)) * .5f;
+            default: return Mathf.Max(2f, mm.side * .45f);
+        }
+    }
+
+    /// <summary>A plate's sprite corner in texels (FrontRoomsPhoneSprites.Rounded's radius) for a corner of radiusPx px.</summary>
+    static int PlateTexels(float radiusPx) => Mathf.Clamp(Mathf.RoundToInt(Mathf.Max(2f, radiusPx)), 2, 32);
+
     static void Round(Image img, float radiusPx)
     {
-        var tex = Mathf.Clamp(Mathf.RoundToInt(Mathf.Max(2f, radiusPx)), 2, 32);
+        var tex = PlateTexels(radiusPx);
         img.sprite = FrontRoomsPhoneSprites.Rounded(tex);
         img.type = Image.Type.Sliced;
         img.pixelsPerUnitMultiplier = tex / Mathf.Max(.5f, radiusPx);
@@ -861,7 +1112,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         dots.raycastTarget = false;
         dots.uvRect = new Rect(0f, 0f, 1f, 1f);
         dots.color = Color.white;
-        var shader = Shader.Find("FrontRooms/PhoneDots");
+        var shader = DotsShader();
         if (shader != null)
         {
             // Under 游戏视觉's body the layer reads their global _FR_PhoneScreen (backlight, look, dead), which nothing here
@@ -911,26 +1162,26 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         var drawBody = DrawBezel || (isPreview && !overBody);
         laidBezel = DrawBezel;
         shadow.enabled = rim.enabled = body.enabled = slot.enabled = antennaRim.enabled = antennaBody.enabled = well.enabled = drawBody;
-        var radius = m.side * 1.35f;
+        // The plates' corners are PlateRadius's (the same numbers as before, kept in one place for WarmStatics).
         var shadowGrow = Mathf.Round(m.side * .7f);
         Place(shadow, m.body.x - shadowGrow + m.side * .25f, m.body.y - shadowGrow - m.side * .35f, m.body.width + 2f * shadowGrow, m.body.height + 2f * shadowGrow);
-        Round(shadow, radius + shadowGrow);
+        Round(shadow, PlateRadius(m, 0));
         Place(rim, m.body);
-        Round(rim, radius);
+        Round(rim, PlateRadius(m, 1));
         var edge = Mathf.Max(1f, Mathf.Round(m.side * .12f));
         Place(body, m.body.x + edge, m.body.y, m.body.width - 2f * edge, m.body.height - edge);
-        Round(body, Mathf.Max(1f, radius - edge));
+        Round(body, PlateRadius(m, 2));
         Place(antennaRim, m.antenna);
-        Round(antennaRim, m.antenna.width * .5f);
+        Round(antennaRim, PlateRadius(m, 3));
         Place(antennaBody, m.antenna.x + edge, m.antenna.y, m.antenna.width - 2f * edge, m.antenna.height - edge);
-        Round(antennaBody, Mathf.Max(1f, m.antenna.width * .5f - edge));
+        Round(antennaBody, PlateRadius(m, 4));
         var slotW = Mathf.Round(m.screen.width * .22f);
         var slotH = Mathf.Max(2f, Mathf.Round(m.side * .32f));
         Place(slot, m.screen.center.x - slotW * .5f, m.screen.yMax + (m.top - slotH) * .5f, slotW, slotH);
-        Round(slot, slotH * .5f);
+        Round(slot, PlateRadius(m, 5));
         var wellGrow = Mathf.Max(2f, Mathf.Round(m.side * .28f));
         Place(well, m.screen.x - wellGrow, m.screen.y - wellGrow, m.screen.width + 2f * wellGrow, m.screen.height + 2f * wellGrow);
-        Round(well, Mathf.Max(2f, m.side * .45f));
+        Round(well, PlateRadius(m, 6));
 
         // The glass: 144 P x 192 P whole px (Measure); the dots stretch over it, the field under them.
         Place(screen, m.screen);
@@ -1011,7 +1262,8 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         else if (Pressed(KeyPage3)) Show(FrontRoomsPhonePage.Documents);
         if (page != pageWas) FrontRoomsPhoneHints.Used(FrontRoomsPhoneHints.Hint.Screens, false);
         pageWas = page;
-        if (Pressed(PadPage)) Show((FrontRoomsPhonePage)(((int)page + 1) % 3));
+        // the pad's Y always deals from the right, Documents to Map too (SPEC section 6: the key decides, read before the wrap)
+        if (Pressed(PadPage)) Show((FrontRoomsPhonePage)(((int)page + 1) % 3), 1);
         if (page != pageWas) FrontRoomsPhoneHints.Used(FrontRoomsPhoneHints.Hint.Screens, true);
 
         var wheelStep = WheelStep(mouse, touchMode);
@@ -1323,11 +1575,18 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
 
     // =================================================================== actions
 
-    void Show(FrontRoomsPhonePage s)
+    // A key or a soft key: the deal's side is the key's place against the page shown (SPEC section 9.1: sign(new - old)).
+    void Show(FrontRoomsPhonePage s) => Show(s, Math.Sign((int)s - (int)page));
+
+    /// <summary>The page <paramref name="s"/>; a change deals the new page in from <paramref name="side"/> (+1 the right, -1
+    /// the left: 4 · 重新发牌, option B, DealBegin), or cuts to it with 0 (RaiseOnMap's, in the dark raise).</summary>
+    void Show(FrontRoomsPhonePage s, int side)
     {
         if (s != FrontRoomsPhonePage.Map) stampArmed = -1;
         if (page == s) return;
         page = s;
+        if (side != 0) DealBegin(side, DealPage);
+        else if (dealOn) EndDeal();
         if (!isPreview) FrontRoomsPhone.SetShowing(s);
     }
 
@@ -1346,6 +1605,8 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         mapFloor = floorsShown[j];
         follow = true;
         stampArmed = -1;
+        // the map deals from the triangle's side, the floor word cut (SPEC section 6, A3; section 8)
+        DealBegin(Math.Sign(step), DealFloor);
     }
 
     // True when a stamp went on (or came off) the player's room: what PLACE's key hint counts (N30).
@@ -1384,7 +1645,8 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             records.MarkOpened(d);
             mapFloor = d.floor;
             follow = true;
-            Show(FrontRoomsPhonePage.Map);
+            // one deal from the left (Map is the leftmost key), the floor change folded in (SPEC section 6, A4)
+            Show(FrontRoomsPhonePage.Map, -1);
             return true;
         }
         if (!ReaderMayOpenNow(FrontRoomsInput.RawFrame()))
@@ -1396,6 +1658,8 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         records.MarkOpened(d);
         readerDoc = d;
         readerScroll = 0f;
+        // the reader deals in from the right (SPEC section 6, A2); its pause does not stop the deal (unscaled time)
+        DealBegin(1, DealPage);
         FrontRoomsPhone.SetReader(true);
         return true;
     }
@@ -1420,7 +1684,8 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         live.mapFloor = floor;
         live.follow = true;
         live.stampArmed = -1;
-        live.Show(FrontRoomsPhonePage.Map);
+        // a cut: it comes in the dark raise, where nothing is readable (SPEC sections 6 and 9.1)
+        live.Show(FrontRoomsPhonePage.Map, 0);
     }
 
     /// <summary>BACK (the touch button in USE's place, the pad's B, E or S in the reader, a right click): closes the reader,
@@ -1434,6 +1699,8 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     {
         if (FrontRoomsPhone.ReaderOpen)
         {
+            // BACK: the list deals in from the left, its selection and scroll as they were (SPEC section 6, A2)
+            DealBegin(-1, DealPage);
             FrontRoomsPhone.SetReader(false);
             readerDoc = null;
             return;
@@ -1964,6 +2231,9 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         if (canvas != null && canvas.enabled != shown) canvas.enabled = shown;
         EnsureMetrics();
         PublishRects();
+        // 4 · 重新发牌: a deal ends at once, the settled page uploaded, when the phone leaves the state it runs in (SPEC 7.13),
+        // drawn or not this frame
+        if (dealOn && !DealMayRun()) EndDeal();
         // A78, the docked route (MS 7.2): while the phone moves on the aside axis the held strip and RaisedScreen are composed every
         // frame with the canvas off, before 游戏视觉's body reads them at beginCameraRendering. No gate in DrawFrame, which the
         // settings preview shares (review F11): the preview returned above and never takes the axis. γ: also while their body
@@ -2195,6 +2465,8 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         lastGlassCap = HandheldGlassCap;
         var wasType = TypeScale;
         Layout(Measure(view, safe, density == 2));
+        // 4 · 重新发牌: a new layout ends a deal (SPEC 7.13: a view, safe-area, PHONE TEXT SIZE, type or density change)
+        metricsStamp++;
         // D21: a new type scale wraps every page anew (11 columns or 22, at twice the pitch or half), so a scroll in dots
         // would land on another line: the lists and the reader start from their tops (the selection stays; a key brings it
         // into view). A new view can flip it with the settings unchanged (a window, Split View, the Duo's other display).
@@ -2462,11 +2734,18 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     void DrawMask()
     {
         var key = MakeKey();
-        if (drawnValid && key.Same(ref drawnKey)) return;
+        if (drawnValid && key.Same(ref drawnKey))
+        {
+            // 4 · 重新发牌: a deal composes once a frame after the key check, never through the key (SPEC 9.4, 9.6)
+            if (dealOn) DealCompose(false);
+            return;
+        }
         Rasterise();
         // What the draw settled (a clamped scroll or pan, a floor no longer offered) is the state now: the key after it.
         drawnKey = MakeKey();
         drawnValid = true;
+        // a new destination mid-deal (the press frame's page, a selection step, a records bump): the deal goes on with it
+        if (dealOn) DealCompose(true);
     }
 
     /// <summary>The screen into the dot mask in the reference's order (render: the screen with its warn bar and soft keys,
@@ -2519,6 +2798,8 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         }
         screens.Draw(dotCanvas, s);
         dotCanvas.Finish();
+        // 4 · 重新发牌: the page as drawn, before the pointer (SPEC 9.4), kept for the deal and its end
+        if (!isPreview) DealKeep();
         int col, row;
         if (PointerDot(out col, out row)) FrontRoomsPhoneScreens.Pointer(dotCanvas, col, row);
         // What the screens settled is the state from here: a pan goes on from the clamped centre, a scroll from its clamped
@@ -2530,10 +2811,525 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         }
         else if (page == FrontRoomsPhonePage.Notes) scrollNotes = screens.ScrollDrawn;
         else scrollDocs = screens.ScrollDrawn;
+        // mid-deal the composite that DrawMask makes next is this frame's one upload (SPEC 9.4 step 9; T24)
+        if (dealOn) return;
         if (maskTex != null) dotCanvas.Upload(maskTex);
         else CopyLookA();
         // A78: RaisedScreen uploads this mask again when it shows it (DrawRaisedScreen)
         maskVersion++;
+    }
+
+    // ------------------------------------------------------------------ the page switch: 4 · 重新发牌 on the dot screen, option B
+    // 交互设计, 2026-12-05. Red: 12:21:23 "选4redeal" (the settings sheet), 12:23:50 "手机的我也需要你构思相同的motion语言", 16:18:01
+    // "B 点阵版": the dot-native deal (phone_motion/final/SPEC.md section 8, section 7 where 8 says nothing, section 9's build
+    // notes; the renderer tools/native/deal.py, which drew the clips Red chose, is the ground truth: "deal.py" below). The
+    // glass is rewritten band by band, top first: a band not yet written still shows the old screen, so no frame is blank; the
+    // old rows let go a beat ahead, one cell then two away from the key; each new card is written two cells out on the key's
+    // side and steps home (12, 6, 0 dots: the Latin face's advance, so letters keep their cells and the walked rooms their
+    // 3-dot lattice); a landing list item draws its divider for a moment (1 on 1 off, then 1 on 3 off). Only bytes move: the
+    // destination is rasterised once, on the press frame, so targets, scroll, pan, the settle-back and the hints are the
+    // destination's from that frame (input never waits), and the composite lives in dotCanvas.A, so the mask texture and
+    // RaisedScreen take it as they take a still page (游戏视觉's panel shows the same frames). Reduce Motion (CAMERA MOTION 0 %,
+    // iOS Reduce Motion) or the phone's MotionOff (REDUCE SCREEN EFFECTS, REDUCE FLASHING): no travel, no tick, the bands
+    // rewritten in place top first from the press frame, done within 0.06 s (SPEC 8 Calm).
+
+    /// <summary>信息设计's ask (SPEC 9.8): the landing tick behind one switch, on by default; false takes it out (the deal then
+    /// ends as its last card lands).</summary>
+    internal static bool DealTick = true;
+
+    // deal.py Deal.kind ('page', the reader too; 'floor'; 'filing') and Deal.mode ('native'; 'calm')
+    const int DealPage = 0, DealFloor = 1, DealFiling = 2;
+    const int DealNative = 0, DealCalm = 1;
+    // SPEC 7.1: the switch clock one frame early, switchAt = now - min(unscaledDeltaTime, 1/60 s): the press frame draws 1/60
+    const double DealEarly = 1.0 / 60;
+    // deal.py Spec: IN_AT, the first card written 0.04 s after t 0; SPREAD and STEP, step = min(0.014, 0.06 / (slots - 1))
+    const double DealInAt = .04, DealSpread = .06, DealStepMax = .014;
+    // Spec.IN_STEP and IN_CELLS: a new card 12 dots out on the key's side for 1/30 s, 6 for 1/30 s, then home
+    const double DealInStep = 1.0 / 30;
+    const int DealInFar = 12, DealInNear = 6;
+    // Spec.OUT_STEP and OUT_CELLS: an old row 6 dots away from the key for 1/60 s, then 12, held until its band is written
+    const double DealOutStep = 1.0 / 60;
+    const int DealOutNear = 6, DealOutFar = 12;
+    // Spec.TICK and M: the tick 1 on 1 off for 1/30 s, then 1 on 3 off for 1/30 s, dots x 4 to 139 (to 138, to 136)
+    const double DealTickPhase = 1.0 / 30;
+    const int DealTickFrom = 4, DealTickTo = FrontRoomsPhoneCanvas.W - 4;
+    // the selection block x 0-139 (PS: Rect(0, y - 1, W - 4, ...)) and the scroll column x 141-143 (PS ScrollBar)
+    const int DealBlockW = FrontRoomsPhoneCanvas.W - 4, DealBarX = FrontRoomsPhoneCanvas.W - 3;
+    // deal.py EPS (1e-6): a step holds (start, end], so a frame on a boundary keeps the earlier state. The game's frame times
+    // jitter, so 0.2 ms: the renderer's other boundaries come no nearer a frame than 0.24 ms (8 slots at 120 Hz), so every
+    // frame at 30, 60 and 120 Hz draws as the renderer's (1-12 slots, both sides, native, calm, filing: CHANGES.md 2).
+    const double DealEps = .0002;
+    const int DealUnwritten = int.MinValue;
+
+    bool dealOn;
+    int dealKind, dealMode, dealSide;
+    double dealAt;
+    bool dealTicks;
+    int dealBeganFrame = -1, dealComposedFrame = -1;
+    // what the deal began under: a change ends it (SPEC 7.13); EnsureMetrics counts its layouts
+    int dealDensity, dealType, dealMetrics, metricsStamp;
+    string dealLang, dealWarn;
+    FrontRoomsPhoneDocument dealFiled;
+    // SPEC 9.7's three buffers, made with the first rasterise and again when the density changes: the destination as drawn
+    // (before the pointer), the old hand's plain bytes (its scroll column kept in x 141-143), the content last composed (for
+    // a press mid-deal); and the rows that stay, per mask row
+    byte[] destBytes, oldBytes, contentBytes;
+    bool[] dealStatic;
+    int destVersion, dealBeginDest, dealDestSeen = -1;
+    // the old hand's cards (rows in dots), each one's slot k' in the destination's wave, whether it is a map
+    readonly int[] oldTop = new int[FrontRoomsPhoneScreens.CardMax], oldBot = new int[FrontRoomsPhoneScreens.CardMax],
+        oldK = new int[FrontRoomsPhoneScreens.CardMax];
+    readonly bool[] oldMap = new bool[FrontRoomsPhoneScreens.CardMax];
+    int oldCount, oldBarTop = -1, oldBarEnd = -1;
+    // the destination's bands (deal.py bands(): per slot, from its first card's top to the next slot's, tiling the content
+    // from its top to the soft keys' rule), the last slot, the wave's step
+    readonly int[] bandSlot = new int[FrontRoomsPhoneScreens.CardMax], bandTop = new int[FrontRoomsPhoneScreens.CardMax],
+        bandBot = new int[FrontRoomsPhoneScreens.CardMax], slotTop = new int[FrontRoomsPhoneScreens.CardMax];
+    int bandCount, dealLast;
+    double dealStep;
+    // the last composed frame showed the destination's scroll column (band 0 written)
+    bool dealBarNew;
+
+    // Rasterise, after Finish and before the pointer (SPEC 9.4): the page as drawn, for the deal and its end.
+    void DealKeep()
+    {
+        var a = dotCanvas.A;
+        var n = a.Length;
+        if (destBytes == null || destBytes.Length != n)
+        {
+            destBytes = new byte[n];
+            oldBytes = new byte[n];
+            contentBytes = new byte[n];
+            dealStatic = new bool[dotCanvas.Mh];
+            // a deal cannot go on in buffers of another density (its end condition says so too)
+            dealOn = false;
+        }
+        Buffer.BlockCopy(a, 0, destBytes, 0, n);
+        destVersion++;
+    }
+
+    static double DealClock() => Time.unscaledTimeAsDouble - Math.Min(Time.unscaledDeltaTime, DealEarly);
+
+    // SPEC 7.13: a deal starts only from the phone's own input with the phone live, raised past the readable lift, alive, not
+    // docked, its content awake, the metrics valid, the page shown the one last drawn, no toast and no garble showing.
+    bool DealMayStart() =>
+        !isPreview && FrontRoomsPhone.Live && FrontRoomsPhone.Raised && !FrontRoomsPhone.Dead && !FrontRoomsPhone.Docked
+        && FrontRoomsPhone.RaiseProgress >= FrontRoomsPhone.ReadableLift && ContentAwake && metricsValid && drawnValid
+        && dotCanvas != null && destBytes != null && destBytes.Length == dotCanvas.A.Length && ToastWord() == null
+        && !GarbleNow();
+
+    // SPEC 7.13: it ends at once on a lower (the rules leaving raised), the content rule, death, the dock, a new layout,
+    // language or density, the warn bar's word changing, a toast appearing or PlanGarbled starting.
+    bool DealMayRun() =>
+        FrontRoomsPhone.Live && FrontRoomsPhone.Raised && !FrontRoomsPhone.Dead && !FrontRoomsPhone.Docked && ContentAwake
+        && metricsValid && metricsStamp == dealMetrics && dotCanvas != null && destBytes != null
+        && destBytes.Length == dotCanvas.A.Length && dotCanvas.Density == dealDensity && dotCanvas.T == dealType
+        && string.Equals(LanguageCode(), dealLang, StringComparison.Ordinal)
+        && string.Equals(WarnWord(), dealWarn, StringComparison.Ordinal) && ToastWord() == null && !GarbleNow();
+
+    /// <summary>A switch on the press frame, in its action, before LateUpdate rasterises the destination (SPEC 9.3): the old
+    /// hand taken from the page shown (or, mid-deal, from the content last composed), the clock started. <paramref name="side"/>
+    /// +1: the new cards from the right, the old rows away to the left; -1 the other way.</summary>
+    void DealBegin(int side, int kind)
+    {
+        if (side == 0) return;
+        if (!DealMayStart())
+        {
+            // a press the deal may not take is a cut (SPEC 7.13), and the deal it finds ends with it
+            if (dealOn) EndDeal();
+            return;
+        }
+        var frame = Time.frameCount;
+        if (dealOn && (dealBeganFrame == frame || dealComposedFrame < dealBeganFrame))
+        {
+            // a second press before the first drew a frame (1 and Y in one frame, or a frame not drawn): the same old hand,
+            // the newest key's side and clock (SPEC 7.11), a page switch over a floor step
+            if (dealKind == DealPage) kind = DealPage;
+            dealKind = kind;
+            dealSide = side;
+            if (dealBeganFrame != frame) dealAt = DealClock();
+            dealBeganFrame = frame;
+            dealDestSeen = -1;
+            return;
+        }
+        if (dealOn)
+        {
+            // a press mid-deal (SPEC 8 Retarget): the content layer as drawn on the last frame freezes as the old screen, with
+            // the scroll column that frame showed; its rows go as the bands of the page that was arriving, each letting go the
+            // new key's way in the new deal's wave; running ticks stop (they are not in the content). At most one old hand.
+            if (dealBarNew)
+            {
+                DealCopyBar(destBytes, contentBytes, screens.BarTop, screens.BarEnd);
+                oldBarTop = screens.BarTop;
+                oldBarEnd = screens.BarEnd;
+            }
+            else DealCopyBar(oldBytes, contentBytes, oldBarTop, oldBarEnd);
+            var b = oldBytes;
+            oldBytes = contentBytes;
+            contentBytes = b;
+            oldCount = bandCount;
+            for (var i = 0; i < bandCount; i++)
+            {
+                oldTop[i] = bandTop[i];
+                oldBot[i] = bandBot[i];
+                oldMap[i] = false;
+            }
+        }
+        else
+        {
+            // the page shown as plain content: its focus block XOR'd back to text, so the old focus goes on the press frame
+            // (SPEC 8 The old hand); its cards as the screens recorded them while they drew it
+            Buffer.BlockCopy(destBytes, 0, oldBytes, 0, destBytes.Length);
+            if (screens.BlockTop >= 0) DealInvert(oldBytes, screens.BlockTop, screens.BlockEnd);
+            oldCount = screens.CardCount;
+            for (var i = 0; i < oldCount; i++)
+            {
+                oldTop[i] = screens.CardTop[i];
+                oldBot[i] = screens.CardBot[i];
+                oldMap[i] = screens.CardKind[i] == FrontRoomsPhoneScreens.CardMap;
+            }
+            oldBarTop = screens.BarTop;
+            oldBarEnd = screens.BarEnd;
+        }
+        dealOn = true;
+        dealBeganFrame = frame;
+        dealAt = DealClock();
+        dealKind = kind;
+        dealSide = side;
+        dealMode = FrontRoomsHandheld.ReduceMotion || FrontRoomsPhoneSettings.MotionOff ? DealCalm : DealNative;
+        dealTicks = DealTick;
+        dealBeginDest = destVersion;
+        dealDestSeen = -1;
+        dealBarNew = false;
+        dealDensity = dotCanvas.Density;
+        dealType = dotCanvas.T;
+        dealLang = LanguageCode();
+        dealWarn = WarnWord();
+        dealMetrics = metricsStamp;
+        dealFiled = null;
+    }
+
+    // PC.Filed (SPEC 6 B9, 8 Filing): a document filed while Notes or Documents shows it at the list's top deals its card alone
+    // from the right, on the switch clock; the rows below step down at once, the count cuts. A deal already running goes on
+    // with the new list (a records bump, SPEC 7.13); elsewhere (the phone away, a close-up) the list is right next time.
+    void DealFiled(string id)
+    {
+        if (isPreview || dealOn || FrontRoomsPhone.ReaderOpen || page == FrontRoomsPhonePage.Map || ForeignNow() != null) return;
+        if (!DealMayStart()) return;
+        BuildItems();
+        if (items.Count == 0 || items[0].id != id) return;
+        // the list stood at its top: its first card was the document now second, or it was empty
+        if (items.Count > 1 ? !ReferenceEquals(screens.FirstDoc, items[1]) : screens.FirstDoc != null) return;
+        DealBegin(1, DealFiling);
+        if (dealOn) dealFiled = items[0];
+    }
+
+    // SPEC 9.5: the settled destination, bit for bit today's page, the pointer over it, one upload.
+    void EndDeal()
+    {
+        dealOn = false;
+        if (dotCanvas == null || destBytes == null || destBytes.Length != dotCanvas.A.Length) return;
+        Buffer.BlockCopy(destBytes, 0, dotCanvas.A, 0, destBytes.Length);
+        int col, row;
+        if (PointerDot(out col, out row)) FrontRoomsPhoneScreens.Pointer(dotCanvas, col, row);
+        if (maskTex != null) dotCanvas.Upload(maskTex);
+        else CopyLookA();
+        maskVersion++;
+    }
+
+    // deal.py Deal.written_at: when slot's band is written (a filing's slot 0 at 0, the rest at once; calm at step x slot)
+    double DealWrittenAt(int slot)
+    {
+        if (dealKind == DealFiling) return slot == 0 ? 0.0 : -1.0;
+        if (dealMode == DealCalm) return dealStep * slot;
+        return DealInAt + dealStep * slot;
+    }
+
+    static int DealStepIndex(double u, double step) => Math.Max(0, (int)Math.Floor((u - DealEps) / step));
+
+    // deal.py Deal.card_dx: DealUnwritten before its band is written; else its offset in dots, + toward the key's side
+    int DealCardDx(int slot, double t)
+    {
+        var w = DealWrittenAt(slot);
+        if (t < w - DealEps) return DealUnwritten;
+        if (dealMode != DealNative || (dealKind == DealFiling && slot != 0)) return 0;
+        var k = DealStepIndex(Math.Max(t - w, 0.0), DealInStep);
+        return dealSide * (k == 0 ? DealInFar : k == 1 ? DealInNear : 0);
+    }
+
+    // deal.py Deal.old_dx and out_offset: old card i lets go at step x k', away from the key (6 dots, then 12, held)
+    int DealOldDx(int i, double t)
+    {
+        if (dealMode != DealNative || dealKind == DealFiling) return 0;
+        var u = t - dealStep * oldK[i];
+        int off;
+        if (u <= DealEps) off = u < -DealEps ? 0 : DealOutNear;
+        else off = DealStepIndex(u, DealOutStep) == 0 ? DealOutNear : DealOutFar;
+        return -dealSide * off;
+    }
+
+    // deal.py Deal.end_time: the last card home (written + 2/30 s), and its tick (2/30 s more); calm: the last band written
+    double DealEndTime()
+    {
+        var last = DealWrittenAt(dealKind == DealFiling ? 0 : dealLast);
+        if (dealMode == DealCalm) return last;
+        return last + 2 * DealInStep + (dealTicks ? 2 * DealTickPhase : 0.0);
+    }
+
+    int DealNewLim(int y) => y >= screens.BarTop && y < screens.BarEnd ? DealBarX : FrontRoomsPhoneCanvas.W;
+
+    bool DealInBlock(int y) => y >= screens.BlockTop && y < screens.BlockEnd;
+
+    // The destination as drawn (SPEC 9.2), once per new destination: its bands, the wave's step, each old card's k' (deal.py
+    // slot_at: the destination's lowest card whose top is at or above the old card's top, 0 above the first) and the rows that
+    // stay (deal.py: rows equal in both pages, outside either page's map card). False: a filing whose document is not the
+    // list's first card as drawn after all (the selection kept in view scrolled it): a cut.
+    bool DealLayout()
+    {
+        dealDestSeen = destVersion;
+        var sc = screens;
+        if (dealKind == DealFiling && (dealFiled == null || !ReferenceEquals(sc.FirstDoc, dealFiled))) return false;
+        var max = FrontRoomsPhoneScreens.CardMax;
+        for (var s = 0; s < max; s++) slotTop[s] = int.MaxValue;
+        var maxSlot = -1;
+        for (var i = 0; i < sc.CardCount; i++)
+        {
+            var s = Mathf.Clamp(sc.CardSlot[i], 0, max - 1);
+            if (sc.CardTop[i] < slotTop[s]) slotTop[s] = sc.CardTop[i];
+            if (s > maxSlot) maxSlot = s;
+        }
+        bandCount = 0;
+        for (var s = 0; s <= maxSlot; s++)
+        {
+            if (slotTop[s] == int.MaxValue) continue;
+            bandSlot[bandCount] = s;
+            bandTop[bandCount] = bandCount == 0 ? sc.ContentTop : slotTop[s];
+            bandCount++;
+        }
+        if (bandCount == 0)
+        {
+            bandSlot[0] = 0;
+            bandTop[0] = sc.ContentTop;
+            bandCount = 1;
+        }
+        for (var b = 0; b < bandCount; b++) bandBot[b] = b + 1 < bandCount ? bandTop[b + 1] : sc.SoftKeysTop;
+        dealLast = bandSlot[bandCount - 1];
+        dealStep = Math.Min(DealStepMax, DealSpread / Math.Max(1, bandCount - 1));
+        for (var i = 0; i < oldCount; i++)
+        {
+            var k = 0;
+            for (var j = 0; j < sc.CardCount; j++)
+                if (sc.CardTop[j] <= oldTop[i] && sc.CardSlot[j] > k) k = sc.CardSlot[j];
+            oldK[i] = Math.Min(k, dealLast);
+        }
+        int d = dotCanvas.Density, c0 = sc.ContentTop * d, c1 = Math.Min(sc.SoftKeysTop * d, dealStatic.Length);
+        Array.Clear(dealStatic, 0, dealStatic.Length);
+        for (var r = c0; r < c1; r++)
+        {
+            var y = r / d;
+            var map = false;
+            for (var i = 0; i < oldCount && !map; i++) map = oldMap[i] && y >= oldTop[i] && y < oldBot[i];
+            for (var j = 0; j < sc.CardCount && !map; j++)
+                map = sc.CardKind[j] == FrontRoomsPhoneScreens.CardMap && y >= sc.CardTop[j] && y < sc.CardBot[j];
+            if (!map) dealStatic[r] = DealRowsEqual(r, y);
+        }
+        return true;
+    }
+
+    // Mask row r of the old hand and of the destination, both as plain content (deal.py Page.plain: the scroll column off, the
+    // focus block un-inverted), value for value.
+    bool DealRowsEqual(int r, int y)
+    {
+        int d = dotCanvas.Density, mw = dotCanvas.Mw, o = r * mw, bx = DealBarX * d, ix = DealBlockW * d;
+        bool oldBar = y >= oldBarTop && y < oldBarEnd, newBar = y >= screens.BarTop && y < screens.BarEnd, inv = DealInBlock(y);
+        for (var x = 0; x < mw; x++)
+        {
+            int a = oldBar && x >= bx ? 0 : oldBytes[o + x];
+            int b = newBar && x >= bx ? 0 : destBytes[o + x];
+            if (inv && x < ix) b = b > 0 ? 0 : 1;
+            if (a != b) return false;
+        }
+        return true;
+    }
+
+    // One mask row r of src into dst moved dx dots right (deal.py shift_rows): dst x 0 to dstLim - 1 (dots) written from src x
+    // 0 to srcLim - 1 (past it reads as off: a scroll column never moves), the rest off. invert: the row runs through the
+    // destination's focus block, un-inverted on its way (src x 0-139), so its words move and the block stands.
+    void DealShiftRow(byte[] src, byte[] dst, int r, int dx, int dstLim, int srcLim, bool invert)
+    {
+        int d = dotCanvas.Density, o = r * dotCanvas.Mw, s = dx * d, dl = dstLim * d, sl = srcLim * d;
+        int x0 = Math.Max(0, s), x1 = Math.Min(dl, sl + s);
+        if (x1 <= x0)
+        {
+            Array.Clear(dst, o, dl);
+            return;
+        }
+        if (x0 > 0) Array.Clear(dst, o, x0);
+        Buffer.BlockCopy(src, o + x0 - s, dst, o + x0, x1 - x0);
+        if (dl > x1) Array.Clear(dst, o + x1, dl - x1);
+        if (!invert) return;
+        var i1 = Math.Min(x1, DealBlockW * d + s);
+        for (var x = x0; x < i1; x++) dst[o + x] = dst[o + x] > 0 ? (byte)0 : (byte)1;
+    }
+
+    // The focus block's rows (dots), x 0-139, inverted in place (deal.py Page.finish and compose).
+    void DealInvert(byte[] buf, int top, int end)
+    {
+        int d = dotCanvas.Density, mw = dotCanvas.Mw, w = DealBlockW * d;
+        for (var r = top * d; r < end * d; r++)
+        {
+            var o = r * mw;
+            for (var x = 0; x < w; x++) buf[o + x] = buf[o + x] > 0 ? (byte)0 : (byte)1;
+        }
+    }
+
+    // A scroll column's box (x 141-143 over its rows) from src into dst, unshifted.
+    void DealCopyBar(byte[] src, byte[] dst, int top, int end)
+    {
+        if (top < 0) return;
+        int d = dotCanvas.Density, mw = dotCanvas.Mw, bx = DealBarX * d, w = (FrontRoomsPhoneCanvas.W - DealBarX) * d;
+        for (var r = top * d; r < end * d; r++) Buffer.BlockCopy(src, r * mw + bx, dst, r * mw + bx, w);
+    }
+
+    // deal.py Deal.ticks: under each landing list item (not headings, the map or reader lines; none under an item the bottom
+    // cuts; a filing's new card alone), from its landing (written + 2/30 s): every 2nd dot of x 4-139 for 1/30 s, then every
+    // 4th for 1/30 s, each phase holding (start, end]; only on dots the frame leaves off.
+    void DealTicks(byte[] a, double t)
+    {
+        var sc = screens;
+        int d = dotCanvas.Density, mw = dotCanvas.Mw;
+        for (var i = 0; i < sc.CardCount; i++)
+        {
+            if (sc.CardKind[i] != FrontRoomsPhoneScreens.CardItem || sc.CardTick[i] < 0) continue;
+            if (dealKind == DealFiling && sc.CardSlot[i] != 0) continue;
+            var w = DealWrittenAt(sc.CardSlot[i]);
+            if (t < w - DealEps) continue;
+            var tau = t - w - 2 * DealInStep;
+            if (tau <= DealEps) continue;
+            var per = tau <= DealTickPhase + DealEps ? 2 : tau <= 2 * DealTickPhase + DealEps ? 4 : 0;
+            if (per == 0) continue;
+            var r0 = sc.CardTick[i] * d;
+            for (var x = DealTickFrom; x < DealTickTo; x += per)
+            {
+                if (a[r0 * mw + x * d] != 0) continue;
+                for (var yy = 0; yy < d; yy++)
+                    for (var xx = 0; xx < d; xx++) a[(r0 + yy) * mw + x * d + xx] = 1;
+            }
+        }
+    }
+
+    // deal.py Deal.sel_shown: the focus block stands, whole and still, from the frame the band holding its top row is written,
+    // never before (no empty inverse slab over the old screen).
+    bool DealBlockShown(double t)
+    {
+        var y = screens.BlockTop;
+        for (var b = 0; b < bandCount; b++)
+            if (y >= bandTop[b] && y < bandBot[b]) return DealCardDx(bandSlot[b], t) != DealUnwritten;
+        return true;
+    }
+
+    /// <summary>One frame of the deal (SPEC 9.4), after DrawMask's key check, once a frame (and again after a rasterise in the
+    /// same frame): deal.py Timeline.mask_at and compose into dotCanvas.A, then the upload as Rasterise uploads, so
+    /// DrawRaisedScreen hands the same frame to RaisedScreen. Past its end it ends (SPEC 9.5). No allocation.</summary>
+    void DealCompose(bool drawn)
+    {
+        if (!drawn && dealComposedFrame == Time.frameCount) return;
+        // a press undone in its own frame (3 then Y on the Map) leaves nothing to deal; and the end conditions (SPEC 7.13)
+        if (destVersion == dealBeginDest || !DealMayRun())
+        {
+            EndDeal();
+            return;
+        }
+        if (dealDestSeen != destVersion && !DealLayout())
+        {
+            EndDeal();
+            return;
+        }
+        var t = Time.unscaledTimeAsDouble - dealAt;
+        if (t > DealEndTime() + DealEps)
+        {
+            EndDeal();
+            return;
+        }
+        dealComposedFrame = Time.frameCount;
+        var sc = screens;
+        int d = dotCanvas.Density, mw = dotCanvas.Mw, mh = dotCanvas.Mh, w = FrontRoomsPhoneCanvas.W;
+        var a = dotCanvas.A;
+        int c0 = sc.ContentTop * d, c1 = Math.Min(sc.SoftKeysTop * d, mh);
+        // deal.py bar_new: the destination's scroll column from the frame band 0 is written, the old page's before (D9)
+        var barNew = t >= DealWrittenAt(bandSlot[0]) - DealEps;
+        Array.Clear(a, 0, a.Length);
+        // the old hand (deal.py content): every card's rows where they stand, until the band over them is written
+        for (var i = 0; i < oldCount; i++)
+        {
+            var dx = DealOldDx(i, t);
+            int r0 = Math.Max(oldTop[i] * d, c0), r1 = Math.Min(oldBot[i] * d, c1);
+            for (var r = r0; r < r1; r++)
+            {
+                var y = r / d;
+                var oldLim = y >= oldBarTop && y < oldBarEnd ? DealBarX : w;
+                var dstLim = barNew ? DealNewLim(y) : oldLim;
+                // deal.py shift_rows reads the source only as far as it writes: once band 0 is written, as far as the
+                // destination's scroll column (x 141), so a Map's ink at x 141-143 does not slide into x 135-137 or 129-131
+                // on its way out; the min, as old.plain has its own column off (land_phonedeal's check, 交互设计, 2026-12-05)
+                DealShiftRow(oldBytes, a, r, dx, dstLim, Math.Min(oldLim, dstLim), false);
+            }
+        }
+        // the bands written so far, each whole, its card stepping home
+        for (var b = 0; b < bandCount; b++)
+        {
+            var dx = DealCardDx(bandSlot[b], t);
+            if (dx == DealUnwritten) continue;
+            int r0 = Math.Max(bandTop[b] * d, c0), r1 = Math.Min(bandBot[b] * d, c1);
+            for (var r = r0; r < r1; r++)
+            {
+                var lim = DealNewLim(r / d);
+                DealShiftRow(destBytes, a, r, dx, lim, lim, DealInBlock(r / d));
+            }
+        }
+        // rows equal in both pages stand (the shared heading rule)
+        for (var r = c0; r < c1; r++)
+            if (dealStatic[r]) DealShiftRow(destBytes, a, r, 0, w, DealNewLim(r / d), DealInBlock(r / d));
+        // a floor step: the switcher row, the floor word with the triangles, is the new floor's from the press frame
+        if (dealKind == DealFloor)
+        {
+            var r1 = Math.Min((sc.ContentTop + dotCanvas.Lp) * d, c1);
+            for (var r = c0; r < r1; r++) DealShiftRow(destBytes, a, r, 0, w, w, false);
+        }
+        // a filing: all but the new card is the new list at once (the LCD's line insert), its heading too
+        if (dealKind == DealFiling)
+        {
+            for (var b = 0; b < bandCount; b++)
+            {
+                if (bandSlot[b] == 0) continue;
+                for (var r = bandTop[b] * d; r < bandBot[b] * d; r++)
+                    DealShiftRow(destBytes, a, r, 0, w, DealNewLim(r / d), DealInBlock(r / d));
+            }
+            for (var i = 0; i < sc.CardCount; i++)
+            {
+                if (sc.CardKind[i] != FrontRoomsPhoneScreens.CardHead) continue;
+                for (var r = sc.CardTop[i] * d; r < sc.CardBot[i] * d; r++)
+                    DealShiftRow(destBytes, a, r, 0, w, DealNewLim(r / d), DealInBlock(r / d));
+            }
+        }
+        // the content as it stands, for a press mid-deal (no focus block, no ticks, no chrome)
+        Buffer.BlockCopy(a, 0, contentBytes, 0, a.Length);
+        if (sc.BlockTop >= 0 && DealBlockShown(t)) DealInvert(a, sc.BlockTop, sc.BlockEnd);
+        if (dealMode == DealNative && dealTicks) DealTicks(a, t);
+        // the chrome, the destination's from the press frame (SPEC 8 Chrome): the soft keys (rule, block or BACK, words), the
+        // warn bar; the scroll column the old page's until band 0 is written
+        var sk = sc.SoftKeysTop * d;
+        if (sk < mh) Buffer.BlockCopy(destBytes, sk * mw, a, sk * mw, (mh - sk) * mw);
+        if (barNew) DealCopyBar(destBytes, a, sc.BarTop, sc.BarEnd);
+        else DealCopyBar(oldBytes, a, oldBarTop, oldBarEnd);
+        if (sc.WarnTop >= 0) Buffer.BlockCopy(destBytes, sc.WarnTop * d * mw, a, sc.WarnTop * d * mw, (sc.WarnEnd - sc.WarnTop) * d * mw);
+        // last, the desktop pointer: drawn at full strength on every frame, never part of a hand
+        int col, row;
+        if (PointerDot(out col, out row)) FrontRoomsPhoneScreens.Pointer(dotCanvas, col, row);
+        if (maskTex != null) dotCanvas.Upload(maskTex);
+        else CopyLookA();
+        maskVersion++;
+        dealBarNew = barNew;
     }
 
     /// <summary>The mask texture at the language's density (R8, 144 x 192, or 288 x 384 half-dots on a CJK screen), or
@@ -2937,6 +3733,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         if (dockedScreen != null) DestroyImmediate(dockedScreen);
         dockedScreen = null;
         dockedKey = -1;
+        dotsShader = null;   // looked up again in the next play (WarmStatics or the first Build)
     }
 
     /// <summary>The annunciator strip, RG (R lit, G ghost), 1728 x 144 (12 px a dot), for 游戏视觉's cradle: kept current while

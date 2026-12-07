@@ -199,6 +199,22 @@ public static class FrontRoomsWorldText
         return Resources.Load<TextAsset>(path);
     }
 
+    /// <summary>The Resources path Texture() loads first for <paramref name="path"/> in the language on screen (its own copy when the
+    /// language lists one, else the base), without loading: for code that loads it asynchronously (FrontRoomsStairSigns) or preloads it.
+    /// A copy listed but missing falls back to the base there as here.</summary>
+    public static string OwnPath(string path)
+    {
+        var k = For(AppliedCode);
+        return k != null && k.own.Contains(path) ? Root + k.language.code + "/" + path : path;
+    }
+
+    /// <summary>The Resources path Text() loads first for <paramref name="path"/> in the language on screen, without loading.</summary>
+    public static string TextPath(string path)
+    {
+        var k = For(AppliedCode);
+        return k != null && k.texts.Contains(path) ? Root + k.language.code + "/" + path : path;
+    }
+
     /// <summary>A language-only piece (its Resources path inside the language's folder, e.g.
     /// Surfaces/Textures/Prop_EvacPlan_A_Landing_B10plus_Title0~piece0) in the language on screen (AppliedCode); null in
     /// English or when it is missing. The caller owns what it loaded, as with Resources.Load.</summary>

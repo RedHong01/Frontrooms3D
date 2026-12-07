@@ -179,6 +179,23 @@ public sealed class FrontRoomsLanguageStrip
     /// <summary>Back to the current language.</summary>
     public void Reset() => Highlight = CurrentIndex;
 
+    // The settings sheet's group switch (4 · RE-DEAL, Red 2026-12-05 12:21: "选4redeal"): as LANGUAGE's row is dealt in, every
+    // charm, the one on the key too, swings once against the side the row came from, 4° · e^(-τ/0.30) · sin(2πτ/0.52) for 1.2 s,
+    // each 12 % either way of the others (交互设计's SPEC.md §4 · 4; settings_motion/fix/tools/motion.py and render.py drew the
+    // clips with it). Never under Reduce Motion. A place's print does not swing. It keeps the deals' clock,
+    // FrontRoomsTouchMotion.Now (which the touch playtest steps), not the strip's own unscaled time.
+    const float DealDegrees = 4f, DealDecay = .30f, DealPeriod = .52f, DealSeconds = 1.2f;
+    float dealAt = -10f;
+    int dealSide = 1;
+
+    /// <summary>The strip's row is dealt in from <paramref name="side"/> (+1 from the right, -1 from the left): its charms swing
+    /// once from <paramref name="after"/> seconds on (the desktop sheet's and the touch sheet's group switch).</summary>
+    public void Deal(int side, float after)
+    {
+        dealSide = side < 0 ? -1 : 1;
+        dealAt = FrontRoomsTouchMotion.Now + Mathf.Max(0f, after);
+    }
+
     /// <summary>Everything where it belongs, with no motion: the strip as it appears.</summary>
     public void Snap()
     {
@@ -186,6 +203,7 @@ public sealed class FrontRoomsLanguageStrip
         Pressed = -1;
         flying = -1;
         pickedAt = keyKickAt = -10f;
+        dealAt = -10f;
         nameAlpha = 1f;
         key.localRotation = Quaternion.identity;
         foreach (var s in slots)
@@ -469,6 +487,14 @@ public sealed class FrontRoomsLanguageStrip
             flying = -1;
         }
         nameAlpha = flying >= 0 ? 0f : Mathf.MoveTowards(nameAlpha, 1f, reduced ? 1f : Time.unscaledDeltaTime / FillSeconds);
+        // The deal's swing (Deal), on top of any kick.
+        var dealt = 0f;
+        if (dealAt > -5f && !reduced)
+        {
+            var tau = FrontRoomsTouchMotion.Now - dealAt;
+            if (tau > DealSeconds) dealAt = -10f;
+            else if (tau >= 0f) dealt = -dealSide * DealDegrees * Mathf.Exp(-tau / DealDecay) * Mathf.Sin(2f * Mathf.PI * tau / DealPeriod);
+        }
 
         for (var i = 0; i < slots.Count; i++)
         {
@@ -504,7 +530,7 @@ public sealed class FrontRoomsLanguageStrip
                 else if (t >= 0f) swing = -FrontRoomsKeyHudMotion.SwingKick(t, s.SwingAmp);
             }
             s.Charm.anchoredPosition = new Vector2(s.Pos.x, -s.Pos.y);
-            s.Charm.localRotation = Quaternion.Euler(0f, 0f, reduced ? 0f : tilt + swing);
+            s.Charm.localRotation = Quaternion.Euler(0f, 0f, reduced ? 0f : tilt + swing + dealt * (1f + .06f * ((i * 37) % 5 - 2)));
 
             // A charm's name shows while a pointer or a keyboard is on it, at the current name's size, right-aligned to the rail
             // (Red, 2026-11-01: under the charm it was too small, met the row's rule and overlapped the last name): a new name

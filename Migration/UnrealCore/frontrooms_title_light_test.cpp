@@ -208,6 +208,28 @@ void TestWarmup(Checks& test) {
     test.Near("editor releases temporary map", skip.discardPrebuilt, true);
 
     opts.editor = false;
+    opts.behindTitle = true;
+    warm.Begin(opts, 2554);
+    tick(.1f, true);
+    tick(.1f, false);
+    tick(.1f, true);
+    tick(.1f, true);
+    test.Near("interrupted shader frames leave the title covered", warm.CurtainAlpha(), 1);
+    test.Near("three quiet title frames reveal before prebuild", tick(.1f, true).prebuild, false);
+    test.Near("background fade does not move the title", warm.TitleRunning(), false);
+    test.Near("curtain half fade before the slot", (tick(.3f), warm.CurtainAlpha()), .5f);
+    test.Near("slot starts only once the curtain settles", tick(.36f).prebuild, true);
+    test.Near("the title moves while the slot builds", warm.TitleRunning(), true);
+    test.Near("the curtain stays off during the build", warm.CurtainAlpha(), 0);
+    test.Near("the prompt waits during the build", warm.ShowPrompt(), false);
+    test.Near("players cannot start while the slot builds", tick(0, false, false, false, true).start, false);
+    const auto built = tick(0, false, true);
+    test.Near("background completion opens the prompt gate", built.becameReady, true);
+    test.Near("background default skips capture under the curtain", built.beginRender, false);
+    test.Near("background completion retains the slot", built.discardPrebuilt, false);
+    test.Near("prompt delay starts once the slot is ready", (tick(.9f), warm.ShowPrompt()), false);
+    test.Near("player can start after background preparation", tick(.2f, false, true, false, true).start, true);
+
     opts.retry = true;
     opts.profileRunSeed = 0;
     warm.Begin(opts, 2554);

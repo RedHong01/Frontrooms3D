@@ -3,7 +3,10 @@
 #include "FrontRoomsPoolWallBoxScene.h"
 #include "FrontRoomsPoolRouteWorld.h"
 #include "FrontRoomsLampSpecialMaterials.h"
+#include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialExpressionConstant.h"
+#include "Materials/MaterialExpressionScalarParameter.h"
 #include "FrontRoomsSurfaceReadbackTest.h"
 
 #include "Components/SceneCaptureComponent2D.h"
@@ -29,6 +32,38 @@ namespace
 {
     using namespace FrontRoomsPoolWallBoxScene;
     constexpr int32 Resolution = 128;
+    const FName ReferenceLevel(TEXT("ReferenceLevel"));
+
+    UMaterial* NeutralProbe(bool bUnlit)
+    {
+        auto* Material = NewObject<UMaterial>(GetTransientPackage());
+        Material->SetShadingModel(bUnlit ? MSM_Unlit : MSM_DefaultLit);
+        auto& Graph = *Material->GetEditorOnlyData();
+        if (bUnlit)
+        {
+            auto* Value = NewObject<UMaterialExpressionScalarParameter>(Material);
+            Value->ParameterName = ReferenceLevel;
+            Value->DefaultValue = .5f;
+            Material->GetExpressionCollection().AddExpression(Value);
+            Graph.EmissiveColor.Connect(0, Value);
+        }
+        else
+        {
+            const auto Scalar = [Material](float Magnitude)
+            {
+                auto* Value = NewObject<UMaterialExpressionConstant>(Material);
+                Value->R = Magnitude;
+                Material->GetExpressionCollection().AddExpression(Value);
+                return Value;
+            };
+            Graph.BaseColor.Connect(0, Scalar(.5f));
+            Graph.Roughness.Connect(0, Scalar(1.f));
+            Graph.Metallic.Connect(0, Scalar(0.f));
+            Graph.Specular.Connect(0, Scalar(0.f));
+        }
+        Material->PostEditChange();
+        return Material;
+    }
 
     float MaxDifference(FLinearColor A, FLinearColor B)
     {
@@ -67,9 +102,11 @@ namespace
     {
     public:
         FWallBoxReadback(FAutomationTestBase& InTest, UWorld& InWorld, USceneCaptureComponent2D& InCapture,
-            UStaticMeshComponent& InReceiver, FVector InHotSpot, FVector InOutside, TUniquePtr<FState> InState)
+            UStaticMeshComponent& InReceiver, FVector InHotSpot, FVector InOutside, TUniquePtr<FState> InState,
+            UMaterial* Neutral = nullptr, UMaterialInstanceDynamic* Ramp = nullptr)
             : Test(InTest), World(InWorld), Capture(InCapture), Receiver(InReceiver), HotSpot(InHotSpot), Outside(InOutside),
-              State(MoveTemp(InState)) {}
+              State(MoveTemp(InState)), NeutralProbeMaterial(Neutral), LinearRamp(Ramp), Pass(Ramp ? ProofQuarter : GlowHidden)
+        {}
 
         ~FWallBoxReadback() override
         {
@@ -104,25 +141,115 @@ namespace
             Signal /= 24.f * 24.f;
 
             Warmup = 0;
-            if (++Pass < Count) return false;
-            Verify();
+            if (++Pass < (LinearRamp ? Count : NativeCount)) return false;
+            if (LinearRamp) VerifyCalibration();
+            else Verify();
             return true;
         }
 
     private:
-        enum EPass { GlowHidden, GlowUnit, GlowLit, GlowQuartz, OutsideHidden, OutsideActive, CeilingOff, CeilingUp, DeckOff, DeckBounce, Count };
+        enum EPass
+        {
+            GlowHidden, GlowUnit, GlowLit, GlowQuartz, OutsideHidden, OutsideActive, CeilingOff, CeilingUp, DeckOff, DeckBounce, NativeCount,
+            ProofQuarter = NativeCount, ProofHalf, ProofOne, UpBefore, UpOn, UpAfter, DownBefore, DownOn, DownAfter, Count
+        };
         FAutomationTestBase& Test;
         UWorld& World;
         USceneCaptureComponent2D& Capture;
         UStaticMeshComponent& Receiver;
         FVector HotSpot, Outside;
         TUniquePtr<FState> State;
+        TStrongObjectPtr<UMaterial> NeutralProbeMaterial;
+        TStrongObjectPtr<UMaterialInstanceDynamic> LinearRamp;
         FLinearColor Signals[Count];
         uint64 ReadyAt = GFrameCounter + 2;
         int32 Warmup = 0;
-        int32 Pass = GlowHidden;
+        int32 Pass;
+
+        void SetupCalibration()
+        {
+            const auto& First = State->GetFixtures()[0];
+            auto& Up = *First.Up.Light.Get();
+            auto& Bounce = *First.Bounce.Light.Get();
+            if (Pass == ProofQuarter)
+            {
+                State->Tick(31.f, [](GridCoord)
+                {
+                    FDrive Drive;
+                    Drive.ModeOverride = ModuleLamp::Steady;
+                    return Drive;
+                });
+                for (const auto& Fixture : State->GetFixtures())
+                {
+                    Fixture.Up.Light->SetVisibility(false);
+                    Fixture.Bounce.Light->SetVisibility(false);
+                }
+                Test.AddInfo(FString::Printf(TEXT("WallBox calibration committed cd up=%.6f down=%.6f; tint %s; range (%.3f, %.3f) cm."),
+                    Up.Intensity, Bounce.Intensity, *Up.GetLightColor().ToString(), Up.AttenuationRadius, Bounce.AttenuationRadius));
+            }
+            Up.SetVisibility(Pass == UpOn);
+            Bounce.SetVisibility(Pass == DownOn);
+            if (Pass <= ProofOne)
+            {
+                constexpr float Proof[] = {.25f, .5f, 1.f};
+                LinearRamp->SetScalarParameterValue(ReferenceLevel, Proof[Pass - ProofQuarter]);
+                Receiver.SetMaterial(0, LinearRamp.Get());
+            }
+            else Receiver.SetMaterial(0, NeutralProbeMaterial.Get());
+
+            const bool bCeiling = Pass < DownBefore;
+            const auto Axis = Up.GetForwardVector();
+            const auto LampPosition = Up.GetComponentLocation();
+            const double Ceiling = First.Glow->GetComponentLocation().Z + .2;
+            const FVector Target = bCeiling ? LampPosition + Axis * ((Ceiling - LampPosition.Z) / Axis.Z)
+                : FVector(Bounce.GetComponentLocation().X, Bounce.GetComponentLocation().Y, 0.);
+            Receiver.SetWorldLocationAndRotation(Target, bCeiling ? FRotator(0., 0., 180.) : FRotator::ZeroRotator);
+            Capture.OrthoWidth = 75.;
+            Capture.SetWorldLocationAndRotation(Target + FVector::UpVector * (bCeiling ? -110. : 110.),
+                FRotator(bCeiling ? 90. : -90., 0., 0.));
+            Capture.ClearShowOnlyComponents();
+            Capture.ShowOnlyComponent(&Receiver);
+            FlushRenderingCommands();
+        }
+
+        void VerifyCalibration()
+        {
+            const auto RGB = [](const FLinearColor& V)
+            {
+                return FString::Printf(TEXT("%.7f %.7f %.7f"), V.R, V.G, V.B);
+            };
+            const auto Up = Signals[UpOn] - (Signals[UpBefore] + Signals[UpAfter]) * .5f;
+            const auto Down = Signals[DownOn] - (Signals[DownBefore] + Signals[DownAfter]) * .5f;
+            Test.AddInfo(FString::Printf(TEXT("WallBox calibration linear ramp [.25 %.7f] [.50 %.7f] [1 %.7f], ceiling RGB %s, deck RGB %s."),
+                Signals[ProofQuarter].R, Signals[ProofHalf].R, Signals[ProofOne].R, *RGB(Up), *RGB(Down)));
+            for (int32 Index = ProofQuarter; Index <= ProofOne; ++Index)
+            {
+                const float Expected = .25f * float(1 << (Index - ProofQuarter));
+                Test.TestTrue(TEXT("The neutral receiver readback is a linear-unity HDR domain"),
+                    MaxDifference(Signals[Index], FLinearColor(Expected, Expected, Expected, 1.f)) < .015f);
+            }
+            Test.TestTrue(TEXT("The isolated off samples agree before and after each beam"),
+                MaxDifference(Signals[UpBefore], Signals[UpAfter]) < .001f &&
+                MaxDifference(Signals[DownBefore], Signals[DownAfter]) < .001f);
+            const FLinearColor UnityUp(.51699233f, .64062667f, .66070390f);
+            const FLinearColor UnityDown(.02423117f, .03002686f, .03096845f);
+            const auto MatchesSource = [](const FLinearColor& Measured, const FLinearColor& Reference)
+            {
+                return MaxDifference(Measured / Reference, FLinearColor::White) <= .015f;
+            };
+            Test.TestTrue(TEXT("The white WallBox beam matches the original ceiling illumination on the same neutral receiver"),
+                MatchesSource(Up, UnityUp));
+            Test.TestTrue(TEXT("The separate bounce also matches the original deck illumination"),
+                MatchesSource(Down, UnityDown));
+        }
 
         void Setup()
+        {
+            if (LinearRamp) SetupCalibration();
+            else SetupAuthoredReadback();
+        }
+
+        void SetupAuthoredReadback()
         {
             const auto& First = State->GetFixtures()[0];
             auto* Uplight = First.Up.Light.Get();
@@ -286,6 +413,23 @@ bool FFrontRoomsPoolWallBoxRenderTest::RunTest(const FString&)
     Output->UpdateResourceImmediate(true);
     Capture->TextureTarget = Output;
     Capture->RegisterComponent();
+
+    if (FParse::Param(FCommandLine::Get(), TEXT("WallBoxNeutralCalibration")))
+    {
+        auto* Neutral = NeutralProbe(false);
+        auto* RampParent = NeutralProbe(true);
+        auto* Ramp = UMaterialInstanceDynamic::Create(RampParent, Receiver);
+        if (!FrontRoomsSurfaceReadbackTest::Prepare(*this, *Neutral) ||
+            !FrontRoomsSurfaceReadbackTest::Prepare(*this, *RampParent)) return false;
+        Capture->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
+        Capture->ShowFlags.SetPostProcessing(false);
+        Capture->ShowFlags.SetScreenSpaceReflections(false);
+        FAutomationTestFramework::Get().EnqueueLatentCommand(
+            MakeShared<FWallBoxReadback>(*this, *World, *Capture, *Receiver, FVector::ZeroVector, FVector::ZeroVector,
+                MoveTemp(State), Neutral, Ramp));
+        bHandedOff = true;
+        return true;
+    }
 
     const auto HotSpot = WorldPointAtUv(*First.Glow.Get(), FVector2f(.5f, .7f));
     if (!TestTrue(TEXT("Find the source glow peak via the imported quad's flipped mesh UV"), HotSpot.IsSet())) return false;

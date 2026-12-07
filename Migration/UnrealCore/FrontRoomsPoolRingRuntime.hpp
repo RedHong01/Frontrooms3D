@@ -23,6 +23,7 @@ public:
     void ReplaceWater(std::vector<WaterBody> candidates) {
         available = std::move(candidates);
         selected.clear();
+        ++selectionVersion;
         activeCount = 0;
         slotCount = 0;
         contact.ClearContact();
@@ -59,6 +60,7 @@ public:
     }
 
     std::span<const WaterBody> SelectedBodies() const { return selected; }
+    std::uint64_t WaterSelectionVersion() const { return selectionVersion; }
     std::span<const Slot> Slots() const { return {slots.data(), slotCount}; }
     double ClockSeconds() const { return clock; }
 
@@ -104,6 +106,7 @@ private:
         selected.reserve(count);
         for (std::size_t index = 0; index < count; ++index) selected.push_back(available[nearby[index].index]);
         selectedAt = feet;
+        ++selectionVersion;
     }
 
     float RingClock() const { return static_cast<float>(std::fmod(clock, 86400.)); }
@@ -182,6 +185,7 @@ private:
     Position selectedAt{};
     std::vector<WaterBody> available;
     std::vector<WaterBody> selected;
+    std::uint64_t selectionVersion = 0;
     std::array<LiveRing, LiveLimit> live{};
     std::size_t activeCount{};
     std::array<ScoredSlot, LiveLimit * 9> ranked{};

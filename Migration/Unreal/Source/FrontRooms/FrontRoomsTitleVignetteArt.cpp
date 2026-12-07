@@ -1,4 +1,10 @@
 #include "FrontRoomsTitleVignetteArt.h"
+#include "FrontRoomsPhoneText.h"
+#include "FrontRoomsStationAnnunciatorArt.h"
+#include "FrontRoomsStationKeyPlateArt.h"
+#include "FrontRoomsStationPaperArt.h"
+#include "FrontRoomsWaitingPrintArt.h"
+#include "FrontRoomsAlarmZoneCardArt.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "FrontRoomsTitleLightMaterial.h"
 
@@ -173,7 +179,8 @@ namespace FrontRoomsTitleVignetteArt
             Light->SetAttenuationRadius(Number(Source, TEXT("range")) * CmPerMetre);
             // The base title troffer uses Unreal's Unitless scale. Preserve authored lamp ratios on that same basis.
             Light->SetIntensityUnits(ELightUnits::Unitless);
-            Light->SetLightColor(Color(Source, TEXT("color")));
+            // The title manifest stores Unity's sRGB Light.color values.
+            Light->SetLightColor(Color(Source, TEXT("color")), false);
             Light->SetCastShadows(Text(Source, TEXT("shadows")) != TEXT("None"));
             Light->SetIndirectLightingIntensity(0.f);
             Light->SetIntensity(0.f);
@@ -295,8 +302,28 @@ namespace FrontRoomsTitleVignetteArt
         *this = {};
     }
 
+    void FInstance::RefreshPrintLanguage()
+    {
+        if (KeyPlates.IsEmpty() && Annunciators.IsEmpty() && WaitingPrints.IsEmpty() &&
+            AlarmCards.IsEmpty() && PaperPrints.IsEmpty()) return;
+        FString Language = FrontRoomsPhoneText::Language();
+        if (PrintLanguage == Language) return;
+        for (const auto& Entry : KeyPlates)
+            if (auto* Plate = Entry.Get()) FrontRoomsStationKeyPlateArt::Apply(*Plate, Language);
+        for (const auto& Entry : Annunciators)
+            if (auto* Panel = Entry.Get()) FrontRoomsStationAnnunciatorArt::Apply(*Panel, Language);
+        for (const auto& Entry : WaitingPrints)
+            if (auto* Part = Entry.Get()) FrontRoomsWaitingPrintArt::Apply(*Part, Language);
+        for (const auto& Entry : AlarmCards)
+            if (auto* Card = Entry.Get()) FrontRoomsAlarmZoneCardArt::Apply(*Card, Language);
+        for (const auto& Entry : PaperPrints)
+            if (auto* Paper = Entry.Get()) FrontRoomsStationPaperArt::Apply(*Paper, Language);
+        PrintLanguage = MoveTemp(Language);
+    }
+
     void FInstance::SelectDetail(const FVector& Eye, float VerticalFovDegrees)
     {
+        RefreshPrintLanguage();
         const double Projection = 2.0 * FMath::Tan(FMath::DegreesToRadians(VerticalFovDegrees) * .5);
         for (auto& Group : Lods)
         {
@@ -412,6 +439,15 @@ namespace FrontRoomsTitleVignetteArt
                         Render->SetMaterial(Slot, FrontRoomsSurfaceBinding::PrepareForDraw(Material));
                     else ++Unresolved;
                 }
+                if (Render->GetMaterialIndex(FrontRoomsStationKeyPlateArt::SlotName) != INDEX_NONE)
+                    Result.KeyPlates.Add(Render);
+                if (Render->GetMaterialIndex(FrontRoomsStationAnnunciatorArt::SlotName) != INDEX_NONE)
+                    Result.Annunciators.Add(Render);
+                if (FrontRoomsWaitingPrintArt::HasPrintedSlot(*Render)) Result.WaitingPrints.Add(Render);
+                if (Render->GetMaterialIndex(FrontRoomsAlarmZoneCardArt::SlotName) != INDEX_NONE)
+                    Result.AlarmCards.Add(Render);
+                if (Render->GetMaterialIndex(FrontRoomsStationPaperArt::SlotName) != INDEX_NONE)
+                    Result.PaperPrints.Add(Render);
                 // Special shader families remain deferred until their Unreal materials are baked.
                 Result.DeferredMaterials += Unresolved;
                 if (Unresolved > 0 && Unresolved == SourceMaterials.Num()) Render->SetVisibility(false);
@@ -493,6 +529,7 @@ namespace FrontRoomsTitleVignetteArt
                 }
             }
         }
+        Result.RefreshPrintLanguage();
         return true;
     }
 }

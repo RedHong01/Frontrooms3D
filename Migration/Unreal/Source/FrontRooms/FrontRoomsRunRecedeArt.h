@@ -17,6 +17,10 @@ namespace run_recede_art
         float WallHalfMeters = .08f;
         float GoalXMeters = 0.f;
         float GoalHalfMeters = .50f;
+        bool bLookBackMagnets = false;
+        bool bUseSourceSweeps = false;
+        bool bUseSourceRails = false;
+        bool bStaticHead = false;
     };
 
     enum class EPart : uint8
@@ -29,6 +33,7 @@ namespace run_recede_art
         EPart Kind;
         TWeakObjectPtr<UStaticMeshComponent> Mesh;
         int32 RevealCell = INDEX_NONE;
+        float MagnetLine = -1.f;
     };
 
     // Render assembly from FrontRoomsRunRecede.cs and its authored Kit_RunRecede sidecars.
@@ -43,7 +48,8 @@ namespace run_recede_art
         FAssembly& operator=(const FAssembly&) = delete;
 
         bool Build(AActor& Owner, USceneComponent& RunRoot, const FLayout& Layout = {}, FString* OutError = nullptr);
-        void ApplyPose(float LineMeters, float JoltMeters, bool bSweepsSeated, int32 RevealedCells, bool bShowWallSkin);
+        void ApplyPose(float LineMeters,float JoltMeters,bool bSweepsSeated,int32 RevealedCells,bool bShowWallSkin,
+            TConstArrayView<float> MagnetLines = {});
         void Reset();
 
         bool IsReady() const { return MovingHead.IsValid(); }

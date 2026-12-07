@@ -12,6 +12,8 @@ class USceneComponent;
 
 namespace frontrooms::migration::pool_rings { class RouteState; }
 namespace FrontRoomsPoolRouteWater { class FRingFrame; }
+namespace FrontRoomsPoolReflection { class FBinding; }
+namespace FrontRoomsPoolPlanarRoute { class FState; }
 namespace FrontRoomsPoolFixtureScene { class FState; }
 namespace FrontRoomsPoolNicheScene { class FState; }
 namespace FrontRoomsPoolNicheThrow { class FState; }
@@ -31,7 +33,7 @@ public:
     bool SetNativeSources(FString InLibrary, FString InCatalog, int32 Requested, FString& Error);
     bool VerifyNativeFixtures(const FrontRoomsPoolRoute::FPlan& A, const FrontRoomsPoolRoute::FPlan& B, FString& Error) const;
     bool PrepareNativeSeed(TOptional<int32> Requested, FString& Error);
-    bool BuildVariant(int32 Variant, FString& Error);
+    bool BuildVariant(int32 Variant, FString& Error, TOptional<int32> RequiredSeed = {});
     bool StandAt(APlayerController& Controller, int32 FocusIndex);
     void ChangeStop(APlayerController& Controller, int32 Delta);
     void ChangeVariant(APlayerController& Controller);
@@ -42,6 +44,9 @@ public:
     const FrontRoomsPoolFixtureScene::FState* CurrentFixtures() const { return Fixtures.Get(); }
     const FrontRoomsPoolNicheScene::FState* CurrentNiches() const { return Niches.Get(); }
     const frontrooms::migration::pool_rings::RouteState* CurrentWaterRipples() const { return WaterRipples.Get(); }
+#if WITH_DEV_AUTOMATION_TESTS
+    const FrontRoomsPoolPlanarRoute::FState* CurrentPlanarReflection() const { return PlanarRoute.Get(); }
+#endif
 
 protected:
     void Tick(float DeltaSeconds) override;
@@ -51,6 +56,7 @@ private:
     void ClearWallBoxes();
     void BuildWallBoxes(const FrontRoomsPoolRoute::FPlan& Next);
     void TickWaterRipples(const APlayerController& Controller, const ACharacter& Character, float DeltaSeconds, bool bReduceMotion);
+    void TickPlanarReflections(UWorld* World, ELevelTick TickType, float DeltaSeconds);
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<USceneComponent> RouteRoot;
 
@@ -59,6 +65,9 @@ private:
 
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UDynamicMeshComponent> WaterMesh;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UDynamicMeshComponent> PlanarReceiverMesh;
 
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UDynamicMeshComponent> CollisionMesh;
@@ -91,6 +100,9 @@ private:
     TSharedPtr<FrontRoomsPoolNicheThrow::FState> NicheThrow;
     TSharedPtr<frontrooms::migration::pool_rings::RouteState> WaterRipples;
     TSharedPtr<FrontRoomsPoolRouteWater::FRingFrame> WaterRingFrame;
+    TSharedPtr<FrontRoomsPoolReflection::FBinding> ExperimentalProbes;
+    TSharedPtr<FrontRoomsPoolPlanarRoute::FState> PlanarRoute;
+    FDelegateHandle PlanarTickHandle;
     int32 CurrentFocus = INDEX_NONE;
 };
 

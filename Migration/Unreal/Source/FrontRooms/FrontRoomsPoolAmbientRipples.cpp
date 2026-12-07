@@ -234,7 +234,7 @@ namespace FrontRoomsPoolAmbientRipples
     }
 
     UMaterialExpressionCustom* Build(UMaterial& Material, UMaterialExpression& PositionCm,
-        UMaterialExpression& RippleClock, UMaterialExpression* Rings)
+        UMaterialExpression& RippleClock, UMaterialExpression* Rings, bool bPlanarCovariance)
     {
         FCascade Fine{}, Long{};
         auto* FineArray = Load<UTexture2DArray>(FString(Folder) + TEXT("T_RouteRippleFine"));
@@ -249,6 +249,14 @@ namespace FrontRoomsPoolAmbientRipples
         auto& Roughness = Shader->AdditionalOutputs.AddDefaulted_GetRef();
         Roughness.OutputName = TEXT("WaterRoughness");
         Roughness.OutputType = CMOT_Float1;
+        if (bPlanarCovariance)
+        {
+            if (!Rings) return nullptr;
+            auto& Covariance = Shader->AdditionalOutputs.AddDefaulted_GetRef();
+            Covariance.OutputName = TEXT("WaterSlopeCovariance");
+            Covariance.OutputType = CMOT_Float3;
+            Input(*Shader, TEXT("RingCovariance"), Rings, 2);
+        }
         Shader->RebuildOutputs();
         Input(*Shader, TEXT("PositionCm"), &PositionCm);
         Input(*Shader, TEXT("Clock"), &RippleClock);
@@ -349,6 +357,27 @@ float alphaSquared = .012 * .012 + max(0, variance.x + variance.y + Rings.z);
 WaterRoughness = sqrt(sqrt(saturate(alphaSquared)));
 return normalize(float3(-slope.y, -slope.x, 1));
 )FR");
+        if (bPlanarCovariance)
+        {
+            // Rotate the two unresolved variances through the footprint eigenbasis used by Unity.
+            if (Shader->Code.ReplaceInline(TEXT("float2 Footprint(float2 p)"),
+                TEXT("float2 Footprint(float2 p, out float2 Axis)")) != 1 ||
+                Shader->Code.ReplaceInline(TEXT("return sqrt(max(float2(halfTrace + disc, halfTrace - disc), 0));"), TEXT(R"FR(
+        float major = halfTrace + disc;
+        float2 e = abs(crossTerm) > 1e-14 ? float2(crossTerm, major - diag.x) : (diag.x >= diag.y ? float2(1,0) : float2(0,1));
+        Axis = e * rsqrt(max(dot(e,e), 1e-30));
+        return sqrt(max(float2(major, halfTrace - disc), 0));
+)FR")) != 1 ||
+                Shader->Code.ReplaceInline(TEXT("float2 footprint = wave.Footprint(p);"),
+                    TEXT("float2 MajorAxis;\nfloat2 footprint = wave.Footprint(p, MajorAxis);")) != 1 ||
+                Shader->Code.ReplaceInline(TEXT("return normalize(float3(-slope.y, -slope.x, 1));"), TEXT(R"FR(
+float2 square = MajorAxis * MajorAxis;
+float mixed = MajorAxis.x * MajorAxis.y;
+WaterSlopeCovariance = RingCovariance + variance.x * float3(square.x, square.y, mixed) +
+    variance.y * float3(square.y, square.x, -mixed);
+return normalize(float3(-slope.y, -slope.x, 1));
+)FR")) != 1) return nullptr;
+        }
         return Shader;
     }
 }

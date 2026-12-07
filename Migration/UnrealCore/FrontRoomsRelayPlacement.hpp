@@ -36,6 +36,7 @@ struct PlacementRequest final {
     std::optional<GridCoord> flowAnchor;
     bool useDynamicFlowRoute = false;
     bool keepRoute = false;
+    std::function<bool(GridCoord)> sweepRegion;
 };
 
 struct Arrival final {
@@ -279,13 +280,14 @@ inline std::optional<Arrival> ChooseArrival(const PlacementQueries& world, Place
     const auto towardEstimate = Subtract(request.estimate, request.playerFeet);
     for (const auto& visit : walk.Visits()) {
         if (visit.steps < (request.relaxed ? 2 : 6) || world.nearStation(visit.cell) || world.sanctuary(visit.cell)) continue;
+        if (request.sweepRegion && !request.sweepRegion(visit.cell)) continue;
         const auto entry = entries.find(visit.cell);
         const auto feet = entry == entries.end() ? world.center(visit.cell) : entry->second;
         const auto warning = WarningAt(player, visit.cell, feet, request.playerFeet);
         if (warning < (request.relaxed ? 36.f : 42.f)) continue;
         unsigned flags = 0;
         if (entry != entries.end()) flags |= EntryBit;
-        if (RouteKeepsOff(walk, visit, player, world, request.playerFeet, warningAtEstimate)) flags |= Route;
+        if (request.sweepRegion || RouteKeepsOff(walk, visit, player, world, request.playerFeet, warningAtEstimate)) flags |= Route;
         if (Inside(world, visit.cell)) flags |= Deep;
         if (FlatDot(towardEstimate, towardEstimate) < 1e-4f ||
             FlatDot(Subtract(feet, request.estimate), towardEstimate) > 0.f) flags |= Far;

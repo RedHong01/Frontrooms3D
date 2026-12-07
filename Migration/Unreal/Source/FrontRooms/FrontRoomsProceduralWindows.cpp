@@ -1,10 +1,14 @@
 #include "FrontRoomsProceduralWorld.h"
+#include "FrontRoomsMobileHapticsSubsystem.h"
 #include "FrontRoomsEnvironmentAudio.h"
+#include "FrontRoomsRelayRuntime.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "../../../UnrealCore/FrontRoomsMapGenerator.hpp"
 
 namespace
@@ -118,8 +122,10 @@ void AFrontRoomsProceduralWorld::RefreshWindows(MapGenerator* Generator)
         const bool bRoomIsB = Generator->HeightOf(A) == ZoneHeight::Tall;
         const bool bOffice = Generator->ZoneOf(bRoomIsB ? B : A).theme == ZoneTheme::Office;
         const auto* Saved = WindowRest.Find(Key);
+        const bool bFoiled = IsFoiledWindow(Key);
         Window->InitializeWindow(Key, Saved ? *Saved : AFrontRoomsStreamedWindow::InitialRest(LoadedSeed, Key),
-            bRoomIsB, bOffice, bSashPry, IsFoiledWindow(Key));
+            bRoomIsB, bOffice, bSashPry, bFoiled);
+        if (bLoadedRunRooms && bFoiled) Window->Tags.AddUnique(TEXT("FrontRooms.FoiledWindow"));
         Window->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform);
         LoadedWindows.Add(Key, Window);
     }
@@ -134,9 +140,12 @@ bool AFrontRoomsProceduralPreviewCharacter::BeginWindowUse(AFrontRoomsStreamedWi
     {
         ClearWindowUse();
         if (!Window.BeginInteraction(Target, Hit.ImpactPoint, Eye, Forward)) return false;
+        if (Target == EFrontRoomsWindowTarget::Pane)
+            FrontRoomsMobileHaptics::ResetWindowProgress(GetWorld(), true);
         AimingWindow = &Window;
         HeldWindowTarget = Target;
     }
+    if (Target==EFrontRoomsWindowTarget::Pane && !WindowGlassShot.IsActive()) BeginPaneGlassShot(Window,Eye);
     bUseWindowHeld = true;
     bUseWindowPressed = true;
     return true;
@@ -151,6 +160,7 @@ void AFrontRoomsProceduralPreviewCharacter::ReleasePreviewUse()
 void AFrontRoomsProceduralPreviewCharacter::ClearWindowUse()
 {
     UFrontRoomsEnvironmentAudioSubsystem::StopWindowHold(*this);
+    WindowGlassShot.Release();
     WindowInput.Release();
     bUseWindowHeld = false;
     bUseWindowPressed = false;
@@ -177,22 +187,71 @@ FText AFrontRoomsProceduralPreviewCharacter::UpdateWindowUse(AFrontRoomsStreamed
         const auto Work = Aimed->AdvanceInteraction(Target, Effort);
         VisibleWindowProgress = Work.progress;
         const bool bGlass = Target == EFrontRoomsWindowTarget::Pane;
+        if (bGlass)
+        {
+            WindowGlassShot.Hold(Work.progress);
+            if (Aimed->IsOpen()) WindowGlassShot.Shatter();
+        }
         const FVector At = !bGlass && Hit.GetComponent() ? Hit.GetComponent()->Bounds.Origin : Aimed->OpeningCenterWorld();
         UFrontRoomsEnvironmentAudioSubsystem::UpdateWindowHold(*this, *Aimed, bGlass, At, Work.progress);
+        if (!bGlass) FrontRoomsMobileHaptics::UpdateWindowProgress(GetWorld(), false, Work.progress);
         if (Work.eventCount > 0)
             if (auto* Runtime = RuntimeForPlayer()) Runtime->ReportWindowEvents(*Aimed, Work);
+        if (bGlass)
+            FrontRoomsMobileHaptics::UpdateWindowProgress(GetWorld(), true, Work.progress);
+        else if (Aimed->IsOpen())
+            FrontRoomsMobileHaptics::ResetWindowProgress(GetWorld(), false);
         if (Aimed->IsOpen())
         {
             ClearWindowUse();
             return FText::GetEmpty();
         }
     }
-    else UFrontRoomsEnvironmentAudioSubsystem::StopWindowHold(*this);
+    else
+    {
+        UFrontRoomsEnvironmentAudioSubsystem::StopWindowHold(*this);
+        if (bTapWindows && Target==EFrontRoomsWindowTarget::Pane && GetPlayerMoveIntent().SizeSquared()>.01)
+            WindowGlassShot.Release();
+    }
     if (Target == EFrontRoomsWindowTarget::Pane)
         return FText::FromString(bTapWindows ? TEXT("TAP E  ·  BREAK GLASS") : TEXT("HOLD E  ·  BREAK GLASS"));
     if (Target == EFrontRoomsWindowTarget::FoiledLatch)
         return FText::FromString(bTapWindows ? TEXT("TAP E  ·  PRY SASH  ·  ALARMED") : TEXT("HOLD E  ·  PRY SASH  ·  ALARMED"));
     return FText::FromString(bTapWindows ? TEXT("TAP E  ·  PRY SASH") : TEXT("HOLD E  ·  PRY SASH"));
+}
+
+void AFrontRoomsProceduralPreviewCharacter::BeginPaneGlassShot(AFrontRoomsStreamedWindow& Window,FVector Eye)
+{
+    const FVector At=Window.GlassImpactWorld();
+    const FVector Normal=Window.GetActorForwardVector();
+    const FVector Inward=Normal*FMath::Sign(FVector::DotProduct(Normal,At-GetActorLocation()));
+    const auto* Setting=IConsoleManager::Get().FindConsoleVariable(TEXT("FrontRooms.Phone.CameraMotion"));
+    WindowGlassShot.Begin(GetActorLocation(),Eye,FrontRoomsCamera->GetComponentRotation(),At,Inward,
+        Window.PaneHoldSeconds(),Setting ? Setting->GetFloat() : 1.f,!PullDoor.IsValid());
+    GetCharacterMovement()->StopMovementImmediately();
+}
+
+void AFrontRoomsProceduralPreviewCharacter::TickWindowGlassShot(AFrontRoomsProceduralWorld& Runtime,float Seconds)
+{
+    if (!WindowGlassShot.IsPresenting()) return;
+    auto* Movement=GetCharacterMovement();
+    auto* Player=Cast<APlayerController>(GetController());
+    if (!Player || !Movement || !Movement->UpdatedComponent) { WindowGlassShot.Reset(); return; }
+
+    const auto* Relay=Runtime.GetRelay();
+    bool bThreat=false,bDirectSight=false;
+    if (Relay && Relay->IsReleased())
+    {
+        const auto& Frame=Relay->ReadRigFrame();
+        // The camera uses V4b Threat.Any. The swept step still cancels on actual sight or Chase, as in UpdateMapPlay.
+        bThreat=Frame.bLockedOn || Frame.Spotting>=.5f;
+        bDirectSight=Relay->ReadSight().bRelaySeesPlayer || Frame.State==EFrontRoomsRelayRigState::Chase;
+    }
+    const FRotator Old=Player->GetControlRotation();
+    FRotator Facing=Old;
+    WindowGlassShot.Tick(FMath::Clamp(Seconds,0.f,.10f),bThreat,bDirectSight,GetPlayerMoveIntent().SizeSquared()>.01,
+        GetActorLocation(),FrontRoomsCamera->GetComponentLocation(),Facing,*Movement);
+    if (!Old.Equals(Facing,.0001)) Player->SetControlRotation(Facing);
 }
 
 void AFrontRoomsProceduralPreviewCharacter::TickWindowVault(float Seconds)

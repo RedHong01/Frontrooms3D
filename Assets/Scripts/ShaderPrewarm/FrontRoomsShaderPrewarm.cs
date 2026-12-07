@@ -384,6 +384,10 @@ public static class FrontRoomsShaderPrewarm
         get { return Tracing && trace != null ? trace : watchTrace; }
     }
 
+    /// <summary>The watched trace itself (this run's trace or the watch-only one), read-only for tools such as the warm twin's
+    /// pipeline pre-check (visual line, 12-05 15:32); null when none runs. Callers must not end, clear or save it.</summary>
+    public static GraphicsStateCollection WatchedCollection { get { return Watched; } }
+
     /// <summary>Variants met so far by the watched trace (this run's trace or the watch-only one); -1 when none runs.</summary>
     public static int WatchedVariantCount
     {

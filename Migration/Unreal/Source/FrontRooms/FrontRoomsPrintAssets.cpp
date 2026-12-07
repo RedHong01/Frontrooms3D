@@ -4,12 +4,16 @@
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "EditorFramework/AssetImportData.h"
+#include "Engine/Texture2D.h"
 #include "Engine/Texture2DArray.h"
+#include "HAL/FileManager.h"
 #include "ImageUtils.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Misc/SecureHash.h"
+#include "UObject/MetaData.h"
 #include "UObject/Package.h"
+#include "UObject/SoftObjectPath.h"
 #include "UObject/SavePackage.h"
 
 namespace FrontRoomsPrintAssets
@@ -82,6 +86,20 @@ namespace FrontRoomsPrintAssets
             }
         }
 
+        bool SavePrintTexture(UTexture& Asset, bool bNew)
+        {
+            UPackage* Package = Asset.GetOutermost();
+            if (bNew) FAssetRegistryModule::AssetCreated(&Asset);
+            Package->MarkPackageDirty();
+            FString Filename;
+            if (!FPackageName::TryConvertLongPackageNameToFilename(Package->GetName(), Filename,
+                FPackageName::GetAssetPackageExtension()) ||
+                !IFileManager::Get().MakeDirectory(*FPaths::GetPath(Filename), true)) return false;
+            FSavePackageArgs Args;
+            Args.TopLevelFlags = RF_Public | RF_Standalone;
+            return UPackage::SavePackage(Package, &Asset, *Filename, Args);
+        }
+
         bool BuildArray(const TCHAR* Name, int32 Slices)
         {
             FString Source = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(),
@@ -144,19 +162,88 @@ namespace FrontRoomsPrintAssets
                 Asset->AssetImportData = NewObject<UAssetImportData>(Asset, TEXT("AssetImportData"));
             Asset->AssetImportData->Update(Source, Hash);
             Asset->PostEditChange();
-            if (bNew) FAssetRegistryModule::AssetCreated(Asset);
-            Package->MarkPackageDirty();
-
-            FString Filename;
-            if (!FPackageName::TryConvertLongPackageNameToFilename(PackageName,
-                Filename, FPackageName::GetAssetPackageExtension())) return false;
-            FSavePackageArgs Args;
-            Args.TopLevelFlags = RF_Public | RF_Standalone;
-            if (!UPackage::SavePackage(Package, Asset, *Filename, Args)) return false;
+            if (!SavePrintTexture(*Asset, bNew)) return false;
             UE_LOG(LogTemp, Display, TEXT("Saved %s: %d authored slices, %d pigment-weighted mip levels."),
                 *PackageName, Slices, MipCount);
             return true;
         }
+    }
+
+    UTexture2D* CommitAuthored2DMips(const UTexture2D& Stock, const FSoftObjectPath& Destination,
+        const TArray64<uint8>& BgraMips, int32 NumMips, const FString& Identity, FString& Error)
+    {
+        const int32 Width = Stock.Source.GetSizeX(), Height = Stock.Source.GetSizeY();
+        const FString PackageName = Destination.GetLongPackageName();
+        if (Width < 1 || Height < 1 || NumMips < 1 ||
+            NumMips != (1 + static_cast<int32>(FMath::FloorLog2(static_cast<uint32>(FMath::Max(Width, Height))))) ||
+            Stock.Source.GetNumSlices() != 1 || Stock.Source.GetFormat() != TSF_BGRA8 ||
+            Identity.IsEmpty() || !PackageName.StartsWith(PackageFolder, ESearchCase::CaseSensitive))
+        {
+            Error = TEXT("Invalid authored 2D print mip payload, stock texture or package destination.");
+            return nullptr;
+        }
+
+        int64 ExpectedBytes = 0;
+        for (int32 Mip = 0; Mip < NumMips; ++Mip)
+            ExpectedBytes += int64(FMath::Max(Width >> Mip, 1)) * FMath::Max(Height >> Mip, 1) * sizeof(FColor);
+        if (ExpectedBytes != BgraMips.Num())
+        {
+            Error = TEXT("The authored 2D print byte count does not match its stock texture dimensions and mip count.");
+            return nullptr;
+        }
+
+        static const FName SourceTag(TEXT("FrontRoomsAuthoredMipSource"));
+        if (FPackageName::DoesPackageExist(PackageName))
+        {
+            auto* Existing = Cast<UTexture2D>(Destination.TryLoad());
+            if (Existing && Existing->GetPathName() == Destination.ToString() &&
+                Existing->GetOutermost()->GetMetaData().GetValue(Existing, SourceTag) == Identity &&
+                Existing->Source.GetSizeX() == Width && Existing->Source.GetSizeY() == Height &&
+                Existing->Source.GetNumSlices() == 1 && Existing->Source.GetNumMips() == NumMips &&
+                Existing->Source.GetFormat() == TSF_BGRA8 && Existing->MipGenSettings == TMGS_LeaveExistingMips &&
+                Existing->NeverStream && Existing->SRGB == Stock.SRGB &&
+                Existing->CompressionSettings == Stock.CompressionSettings)
+            {
+                int64 Offset = 0;
+                for (int32 Mip = 0; Mip < NumMips; ++Mip)
+                {
+                    TArray64<uint8> Pixels;
+                    const int64 SizeInBytes = Existing->Source.CalcMipSize(Mip);
+                    if (!Existing->Source.GetMipData(Pixels, Mip) || Pixels.Num() != SizeInBytes ||
+                        SizeInBytes > BgraMips.Num() - Offset ||
+                        FMemory::Memcmp(Pixels.GetData(), BgraMips.GetData() + Offset, SizeInBytes) != 0) break;
+                    Offset += SizeInBytes;
+                }
+                if (Offset == BgraMips.Num()) return Existing;
+            }
+            Error = FString::Printf(TEXT("Existing authored 2D print differs from its source: %s"), *Destination.ToString());
+            return nullptr;
+        }
+        if (Destination.ResolveObject())
+        {
+            Error = FString::Printf(TEXT("Unexpected unsaved 2D print at %s"), *Destination.ToString());
+            return nullptr;
+        }
+
+        auto* Package = CreatePackage(*PackageName);
+        auto* Asset = DuplicateObject<UTexture2D>(&Stock, Package, FName(*Destination.GetAssetName()));
+        if (!Asset)
+        {
+            Error = FString::Printf(TEXT("Could not create native 2D print %s"), *Destination.ToString());
+            return nullptr;
+        }
+        Asset->SetFlags(RF_Public | RF_Standalone);
+        Asset->PreEditChange(nullptr);
+        Asset->NeverStream = true;
+        Asset->MipGenSettings = TMGS_LeaveExistingMips;
+        Asset->Source.Init(Width, Height, 1, NumMips, TSF_BGRA8, BgraMips.GetData());
+        // The immutable identity is portable; do not inherit the English asset's source-file path.
+        Asset->AssetImportData = nullptr;
+        Package->GetMetaData().SetValue(Asset, SourceTag, *Identity);
+        Asset->PostEditChange();
+        if (SavePrintTexture(*Asset, true)) return Asset;
+        Error = FString::Printf(TEXT("Could not save authored 2D print %s"), *Destination.ToString());
+        return nullptr;
     }
 
     bool Generate()

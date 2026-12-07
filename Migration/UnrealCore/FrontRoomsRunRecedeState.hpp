@@ -81,6 +81,12 @@ namespace frontrooms::migration::run_recede
             return IsRestacking() ? &schedule_.Steps()[pose_.step] : nullptr;
         }
 
+        const Step* StudyTravelStep() const
+        {
+            return !IsGliding() && pose_.step>=0 && pose_.phase==Phase::Travel ?
+                &schedule_.Steps()[pose_.step] : nullptr;
+        }
+
         void Trip()
         {
             if (clock_ >= 0.f || pose_.phase == Phase::Seated) return;
@@ -89,7 +95,8 @@ namespace frontrooms::migration::run_recede
         }
 
         template <class Emit>
-        void Tick(float delta, const std::optional<Viewer>& viewer, Emit&& emit, bool gritActive = false)
+        void Tick(float delta, const std::optional<Viewer>& viewer, Emit&& emit, bool gritActive = false,
+            const std::optional<bool>& studyGate = {})
         {
             if (clock_ < 0.f) return;
             if (pose_.phase == Phase::Seated)
@@ -100,9 +107,9 @@ namespace frontrooms::migration::run_recede
             clock_ += std::clamp(delta, 0.f, .1f);
             if (gateTime_ < 0.f)
             {
-                if (!OpensGate(viewer)) return;
+                if (!(studyGate ? *studyGate : OpensGate(viewer))) return;
                 gateTime_ = clock_;
-                if (WithinKeepAway(viewer)) BeginGlide(0.f, layout_.firstLine, -1);
+                if (!studyGate && WithinKeepAway(viewer)) BeginGlide(0.f, layout_.firstLine, -1);
             }
             const float time = clock_ - gateTime_;
             Pose next;

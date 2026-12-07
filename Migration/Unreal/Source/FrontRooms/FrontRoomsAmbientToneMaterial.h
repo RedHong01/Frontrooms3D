@@ -27,16 +27,18 @@ private:
 
 namespace FrontRoomsAmbientToneMaterial
 {
-    enum class ERegion : uint8 { Title, Map };
+    enum class ERegion : uint8 { Title, Map, MapRun };
 
     UMaterialInstanceDynamic* Bind(UPostProcessComponent& Volume, ERegion Region);
     void UpdateTitle(UMaterialInstanceDynamic& Material, const frontrooms::migration::TitleLightGate& Gate, bool bMaskOnly = false);
     void UpdateMap(UMaterialInstanceDynamic& Material, UTexture2D* Cells, FVector2D WorldOriginCm,
         FVector2D WorldCmToCellX, FVector2D WorldCmToCellY);
+    void UpdateRun(UMaterialInstanceDynamic& Material, FLinearColor Weights);
     void UpdateProbe(UMaterialInstanceDynamic& Material, FLinearColor Constant,
         FLinearColor Vertical, FLinearColor Quadratic);
 
 #if WITH_EDITOR
     bool Generate();
+    bool GenerateRunD9();
 #endif
 }

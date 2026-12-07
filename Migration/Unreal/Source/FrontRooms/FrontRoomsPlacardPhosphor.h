@@ -23,6 +23,7 @@ namespace FrontRoomsPlacardPhosphor
     {
     public:
         bool Bind(UStaticMeshComponent& Frame, FIntPoint InCell);
+        void BindMaterial(UMaterialInstanceDynamic& Instance, FIntPoint InCell);
         void SelectStationSheet(bool bExitLocked);
         void Tick(TFunctionRef<FSample(FIntPoint)> Query, bool bCalm, bool bCaught, float Seconds);
         UMaterialInstanceDynamic* GetMaterial() const { return Material.Get(); }

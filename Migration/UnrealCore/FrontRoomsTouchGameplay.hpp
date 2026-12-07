@@ -10,6 +10,34 @@ namespace frontrooms::migration::touchGameplay
     using phoneTouch::Point;
     using phoneTouch::Rect;
 
+    enum class GyroMode { Off, WhileTouching, Always };
+    enum class ScreenRotation { Natural, CounterClockwise, UpsideDown, Clockwise };
+
+    // Unity Input System's CompensateDirection rotates the raw sensor vector into the current display axes.
+    constexpr Point ScreenAngularVelocity(Point rate, ScreenRotation rotation)
+    {
+        switch (rotation)
+        {
+            case ScreenRotation::CounterClockwise: return {-rate.y, rate.x};
+            case ScreenRotation::Clockwise: return {rate.y, -rate.x};
+            case ScreenRotation::UpsideDown: return {-rate.x, -rate.y};
+            default: return rate;
+        }
+    }
+
+    constexpr bool AppliesGyro(GyroMode mode, bool playing, bool lookHeld, bool useHeld, bool moveHeld)
+    {
+        return playing && (mode == GyroMode::Always ||
+            (mode == GyroMode::WhileTouching && (lookHeld || useHeld || moveHeld)));
+    }
+
+    constexpr Point GyroLookDegrees(Point screenRate, float realDeltaSeconds, bool invertPitch)
+    {
+        constexpr float DegreesPerRadian = 57.29577951308232f;
+        const float scale = DegreesPerRadian * realDeltaSeconds;
+        return {-screenRate.y * scale, (invertPitch ? -screenRate.x : screenRate.x) * scale};
+    }
+
     inline float LengthSquared(Point p) { return p.x * p.x + p.y * p.y; }
 
     inline Point ToTouchPoints(Point topLeftPixels, float pixelHeight, float pointScale)
@@ -101,6 +129,7 @@ namespace frontrooms::migration::touchGameplay
 
         Point Frame() const { return Shape.frame; }
         float BottomInset() const { return SafeBottom; }
+        float RightInset() const { return SafeRight; }
         float TopBandBottom() const { return Shape.frame.y - SafeTop - 64.f; }
         float StickRadius() const { return 60.f * Scale; }
         float StickDeadZone() const { return .12f * StickRadius(); }
@@ -247,6 +276,8 @@ namespace frontrooms::migration::touchGameplay
             Position = position;
             ShotBackArmed = false;
         }
+
+        Point ContactOrigin() const { return Origin; }
 
         void Move(Point position) { Position = position; }
 

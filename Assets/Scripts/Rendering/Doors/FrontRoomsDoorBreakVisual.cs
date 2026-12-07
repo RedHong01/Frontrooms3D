@@ -48,6 +48,10 @@
 // intact frame's renderers are switched off and the frame's body + insert are shown: the wood jamb splits at FINAL (the
 // strip and its casing pried toward the burst side, splinter teeth); the steel sleeve dents and its brush fin bends (D2,
 // FINAL). The strike (the rig's part) tilts toward the burst side at D1/D2 and falls at the break (DetachStrike) as today.
+// RG7 A8 follow-ups (2026-12-05, door_break_followups): a steel leaf's lever trim (rose and lever: BH-F, PL-F, ST-F, the
+// reception rows) rides the bow with the rest of its face hardware (SteelFaceParts); the VFX's head dust starts at the leaf's
+// own top (HeadLift: the family sidecar's pivot_top over a 2.1 m leaf's, exactly 0 on every 2.1 m leaf); the reception
+// leaves' Prop_SteelBrown has its own stage materials (FrontRoomsRenderSetup.DoorBreakDefs).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -321,10 +325,31 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
         rowFrameTo = row != null ? row.frameTo : null;
         frameFam = FrameFamilyFor(frameKitName);
         woodFrame = frameKitName != null && frameKitName.IndexOf("Wood", StringComparison.Ordinal) >= 0;
+        headLift = HeadLiftOf(fam);
     }
     string frameKitName, rowFrameFrom, rowFrameTo;
     FrameFamily frameFam;
     bool woodFrame = true;
+    float headLift;
+
+    /// <summary>RG7 A8 follow-ups: how far this leaf's head stands over a 2.1 m leaf's (0.340 on the 8'0" reception leaves, 0 on
+    /// every other): the VFX's head dust and pose (b)'s top pivot move up by it.</summary>
+    public float HeadLift => headLift;
+
+    // The family sidecar's pivot_top anchor (Y 2.435 on the 8'0" reception bases) over PoseBPivotY. Every 2.1 m base says 2.095,
+    // which is snapped to exactly 0 (within 1 mm, whatever the JSON parse rounds to), so their dust and pose are the old ones to
+    // the bit; a sidecar without the anchor reads 0 too.
+    static float HeadLiftOf(Family f)
+    {
+        if (f == null || f.anchors == null) return 0f;
+        foreach (var a in f.anchors)
+        {
+            if (a == null || a.name != "pivot_top" || a.pos == null || a.pos.Length < 2) continue;
+            var d = a.pos[1] - PoseBPivotY;
+            return Mathf.Abs(d) < .001f ? 0f : d;
+        }
+        return 0f;
+    }
 
     float StripDx(string stage)
     {
@@ -565,8 +590,9 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
         if (vfx != null || Rig == null || Rig.Frame == null || motif == null) return;
         hardFloor = ProbeFloor(out _);
         var seed = FrontRoomsDoorBreakRecords.Hash(door.edge, 3) ^ (uint)(map != null ? map.Seed : 0);
+        // RG7 A8 follow-ups: the leaf's own top (2.098 + 0 on every 2.1 m leaf: the VFX's default, to the bit)
         vfx = new FrontRoomsDoorBreakVfx(Rig.Frame, BurstSign, seed, Phone ? FrontRoomsDoorBreakVfx.Tier.Phone : FrontRoomsDoorBreakVfx.Tier.Desktop, hardFloor,
-            faceMat, motif.ys, motif.zs, PaletteArray(), throwData, Steel, woodFrame);
+            faceMat, motif.ys, motif.zs, PaletteArray(), throwData, Steel, woodFrame, FrontRoomsDoorBreakVfx.DefaultLeafTop + headLift);
         // Map stage: a family's own core (the FRP leaves' foam) in the VFX's core solids too
         var core = FamilySwap(Steel ? "Door_CoreSteel" : "Door_CoreWood");
         if (core != null) vfx.OverrideSolid(FrontRoomsDoorBreakVfx.MatCore, core);
@@ -1222,8 +1248,9 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
         }
         else
         {
-            // pose (b): the bottom arm tore; the leaf hangs from the top pivot, latch corner down, twisted out of plane
-            var t = new Vector3(0f, PoseBPivotY, pivotZ);
+            // pose (b): the bottom arm tore; the leaf hangs from the top pivot, latch corner down, twisted out of plane (the
+            // pivot at the leaf's own head: + HeadLift, as the VFX's leaf plane)
+            var t = new Vector3(0f, PoseBPivotY + headLift, pivotZ);
             q = Quaternion.AngleAxis(BurstSign * PoseBTwistDeg * u, Vector3.forward) * Quaternion.AngleAxis(PoseBTurnDeg * u, Vector3.right);
             p = t - q * t;
         }
@@ -1325,7 +1352,10 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
 
     float SteelCrush(StageInfo si, float y) => si == null ? 0f : si.crush * Bump(y, .72f, 1.20f, motif.crushPk > 0f ? motif.crushPk : .97f);
 
-    static readonly string[] SteelFaceParts = { "Lock escutcheon", "Lock cylinder", "Lock plug", "Lock knob", "Door plate", "Door sign" };
+    // RG7 A8 follow-ups: + the lever trim (DressDoor's "Lock rose" / "Lock lever" + " s" / " p"; the lever stands on the rose's
+    // spindle, the same Y and Z, so both take the skin's move there; the rig only turns the lever about its spindle, never moves
+    // it). Only steel families read this list: every other family's rose and lever keep PosePart, as before.
+    static readonly string[] SteelFaceParts = { "Lock escutcheon", "Lock cylinder", "Lock plug", "Lock knob", "Door plate", "Door sign", "Lock rose", "Lock lever" };
     readonly List<Transform> steelParts = new List<Transform>();
     readonly List<Vector3> steelRest = new List<Vector3>();
     Transform deadbolt;

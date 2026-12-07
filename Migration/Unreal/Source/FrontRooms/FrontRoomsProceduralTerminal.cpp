@@ -1,4 +1,5 @@
 #include "FrontRoomsProceduralWorld.h"
+#include "FrontRoomsMobileHapticsSubsystem.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "ConvexVolume.h"
@@ -95,7 +96,7 @@ void AFrontRoomsProceduralWorld::TickOfficeTerminals(APlayerController& Player)
 UFrontRoomsOfficeTerminalComponent* AFrontRoomsProceduralWorld::AimOfficeTerminal(
     APlayerController& Player, FVector Eye, FVector Forward) const
 {
-    if (!OfficeTerminalDeck) return nullptr;
+    if (!OfficeTerminalDeck || RelayInterruptsWatch()) return nullptr;
     const auto Context = ReadContext(Player);
     UFrontRoomsOfficeTerminalComponent* Closest = nullptr;
     double Distance = TNumericLimits<double>::Max();
@@ -116,7 +117,9 @@ bool AFrontRoomsProceduralWorld::TryReadOfficeTerminal(APlayerController& Player
     auto* Terminal = AimOfficeTerminal(Player, Eye, Forward);
     if (!Terminal || !Phone) return false;
     const auto Context = ReadContext(Player);
-    return Terminal->TryRead(*Phone, GetOpeningFloor(), Eye, Forward, &Player, &Context);
+    if (!Terminal->TryRead(*Phone, GetOpeningFloor(), Eye, Forward, &Player, &Context)) return false;
+    FrontRoomsMobileHaptics::Play(GetWorld(), FrontRoomsMobileHaptics::FMoment::Inspect);
+    return true;
 }
 
 #if WITH_DEV_AUTOMATION_TESTS

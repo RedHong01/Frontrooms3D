@@ -33,12 +33,49 @@ bool FFrontRoomsPhoneDockedPanelTest::RunTest(const FString&)
     TestTrue(TEXT("A zero's middle segment is ghost and the same segment in the dash is lit"),
         Pixel(569, 71, 1) == 255 && Pixel(569, 71, 0) == 0 && Pixel(737, 71, 0) == 255);
     TestEqual(TEXT("The original English NO SVC plate composes in its authored place"), Pixel(1361, 52, 0), uint8(255));
+    Frame.Language = TEXT("zh-Hans");
+    const auto Simplified = DockedStrip(Frame);
+    Frame.Language = TEXT("fr");
+    const auto French = DockedStrip(Frame);
+    Frame.Language = TEXT("de");
+    const auto German = DockedStrip(Frame);
+    if (!TestTrue(TEXT("All representative markets compose the full two-channel strip"),
+            Simplified.Num() == Strip.Num() && French.Num() == Strip.Num() && German.Num() == Strip.Num())) return false;
+    const auto At = [](const TArray<uint8>& Data, int32 X, int32 Y, int32 Channel = 0)
+    {
+        return Data[(Y * StripWidth + X) * 2 + Channel];
+    };
+    TestTrue(TEXT("Simplified Chinese uses its original legend crop and placement"),
+        At(Simplified, 1612, 22) == 255 && At(Simplified, 1402, 72) == 255 &&
+        Pixel(1612, 22, 0) == 0 && Pixel(1402, 72, 0) == 0);
+    TestTrue(TEXT("French uses its original upper and lower legend rows"),
+        At(French, 1479, 17) == 255 && At(French, 1479, 83) == 255 &&
+        Pixel(1479, 17, 0) == 0 && Pixel(1479, 83, 0) == 0);
+    TestTrue(TEXT("German shifts the first date digit by 61 texels and keeps ghost coverage"),
+        At(German, 508, 71, 1) == 255 && At(German, 508, 71) == 0 && Pixel(508, 71, 1) == 0 &&
+        At(German, 86, 69) == Pixel(86, 69, 0));
+    Frame.Language = TEXT("unknown");
+    TestTrue(TEXT("Unknown locale restores the exact English strip"), DockedStrip(Frame) == Strip);
+    Frame.Language.Reset();
     Frame.bDead = true;
     const auto DeadStrip = DockedStrip(Frame);
     if (!TestEqual(TEXT("Dead-panel strip retains physical print mask dimensions"), DeadStrip.Num(), Strip.Num())) return false;
     TestTrue(TEXT("A dead battery does not drive either battery channel"),
         DeadStrip[(69 * StripWidth + 86) * 2] == 0 && DeadStrip[(68 * StripWidth + 121) * 2 + 1] == 0);
     Frame.bDead = false;
+
+    constexpr auto Default = ResolveScreenEffects(false, false, false);
+    constexpr auto GlobalOnly = ResolveScreenEffects(false, true, false);
+    constexpr auto PhoneOnly = ResolveScreenEffects(true, false, false);
+    constexpr auto WarningOnly = ResolveScreenEffects(false, false, true);
+    TestTrue(TEXT("The default LCD preserves effects, charging motion, and the short warning"),
+        !Default.bEffectsOff && !Default.bMotionOff && !Default.bWarningSteady);
+    TestTrue(TEXT("Global Reduce Flashing steadies charging and warnings while preserving LCD effects"),
+        !GlobalOnly.bEffectsOff && GlobalOnly.bMotionOff && GlobalOnly.bWarningSteady);
+    TestTrue(TEXT("Phone Reduce Effects reduces LCD effects and steadies both animations"),
+        PhoneOnly.bEffectsOff && PhoneOnly.bMotionOff && PhoneOnly.bWarningSteady);
+    TestTrue(TEXT("An explicit steady warning changes only the warning"),
+        !WarningOnly.bEffectsOff && !WarningOnly.bMotionOff && WarningOnly.bWarningSteady);
 
     if (!FApp::CanEverRender()) return true;
     const TCHAR* NativeKit = TEXT("/Game/FrontRooms/UnityImported/Props/Kit_Phone_Handset/"
@@ -48,7 +85,7 @@ bool FFrontRoomsPhoneDockedPanelTest::RunTest(const FString&)
     auto* Body = NewObject<UStaticMeshComponent>();
     Body->SetStaticMesh(Kit);
     FState NativePanel;
-    if (!TestTrue(TEXT("Install the native display on the handset's actual LCD face"), NativePanel.Present(*Body, Frame)))
+    if (!TestTrue(TEXT("Install the native display on the handset's actual LCD face"), NativePanel.Present(*Body, Frame, false)))
         return false;
 
     UMaterialInstanceDynamic* Surface = nullptr;
@@ -71,15 +108,35 @@ bool FFrontRoomsPhoneDockedPanelTest::RunTest(const FString&)
     Frame.DarkMix = 255;
     Frame.Backlight = 32;
     TestTrue(TEXT("The visual state can change without recreating either texture"),
-        NativePanel.Present(*Body, Frame) && Texture(DotsKey) == DotsBefore && Texture(StripKey) == StripBefore);
+        NativePanel.Present(*Body, Frame, false) && Texture(DotsKey) == DotsBefore && Texture(StripKey) == StripBefore);
     float Backlight = 0.f;
     TestTrue(TEXT("The actual optical surface receives the independent backlight fade"),
         Surface->GetScalarParameterValue(FMaterialParameterInfo(TEXT("PhoneBacklight")), Backlight) &&
         FMath::IsNearlyEqual(Backlight, 32.f / 255.f));
+    Frame.Language = TEXT("zh-Hans");
+    TestTrue(TEXT("Changing the market replaces only the printed strip"), NativePanel.Present(*Body, Frame, false) &&
+        Texture(DotsKey) == DotsBefore && Texture(StripKey) && Texture(StripKey) != StripBefore);
+    const auto* LocalizedStrip = Texture(StripKey);
     Frame.ChargePhase = 1;
     TestTrue(TEXT("A charging beat replaces the matrix but does not recompose the original printed strip"),
-        NativePanel.Present(*Body, Frame) && Texture(DotsKey) && Texture(DotsKey) != DotsBefore &&
-        Texture(StripKey) == StripBefore);
+        NativePanel.Present(*Body, Frame, false) && Texture(DotsKey) && Texture(DotsKey) != DotsBefore &&
+        Texture(StripKey) == LocalizedStrip);
+
+    Frame.bSteady = GlobalOnly.bMotionOff;
+    const auto Charge = FDockCharge::FromFrame(Frame);
+    TestTrue(TEXT("Global Reduce Flashing selects a stationary charge outline"), Charge.bSteady && Charge.Phase == 0);
+    const auto HasReducedGlass = [Surface](float Expected)
+    {
+        float Value = 0.f;
+        return Surface->GetScalarParameterValue(FMaterialParameterInfo(TEXT("PhoneReduceScreenEffects")), Value) &&
+            FMath::IsNearlyEqual(Value, Expected);
+    };
+    TestTrue(TEXT("Global Reduce Flashing preserves the docked LCD's authored glass effects"),
+        NativePanel.Present(*Body, Frame, GlobalOnly.bEffectsOff) && HasReducedGlass(0.f));
+    const auto* OutlinedDots = Texture(DotsKey);
+    TestTrue(TEXT("Phone Reduce Effects changes the glass while retaining the stationary charge outline"),
+        NativePanel.Present(*Body, Frame, PhoneOnly.bEffectsOff) && HasReducedGlass(1.f) &&
+        OutlinedDots && Texture(DotsKey) == OutlinedDots && Texture(StripKey) == LocalizedStrip);
     return true;
 }
 

@@ -4,6 +4,7 @@
 #include "../../../UnrealCore/FrontRoomsWalkableStair.hpp"
 #include "FrontRoomsExitEnvironment.h"
 #include "FrontRoomsWalkableStairLighting.h"
+#include "FrontRoomsStairReceptacle.h"
 
 class AActor;
 class AFrontRoomsStreamedDoor;
@@ -14,11 +15,12 @@ class UStaticMeshComponent;
 
 struct FFrontRoomsWalkableStairScene
 {
-    bool Build(AActor& Owner, USceneComponent& Parent, UStaticMesh& Cube, const FTransform& Threshold, float FarCeiling);
+    bool Build(AActor& Owner, USceneComponent& Parent, UStaticMesh& Cube, const FTransform& Threshold, float FarCeiling, int32 DepartingFloor = 1);
     void Destroy(AActor& Owner);
     void SealUpperExit(AActor& Owner);
     FVector Rebase();
-    void OpenFarDoor(FVector Feet);
+    void HoldFarDoor();
+    void OpenFarDoor();
     void CloseFarDoor();
     bool FarDoorLatched() const;
     bool FarDoorPassable() const;
@@ -32,7 +34,9 @@ private:
     TWeakObjectPtr<UBoxComponent> ReentryBlocker;
     TWeakObjectPtr<AFrontRoomsStreamedDoor> FarDoor;
     TWeakObjectPtr<UStaticMeshComponent> UpperSealedLeaf;
+    TWeakObjectPtr<UStaticMeshComponent> UpperExitPlate;
     FFrontRoomsExitEnvironment PortArt;
     FFrontRoomsWalkableStairLighting Lighting;
+    FFrontRoomsStairReceptacle Receptacle;
     TArray<TWeakObjectPtr<USceneComponent>> Parts;
 };

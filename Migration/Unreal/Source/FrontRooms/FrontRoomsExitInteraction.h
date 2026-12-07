@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "FrontRoomsStreamedDoor.h"
+#include "FrontRoomsReceptionKeyPickup.h"
 #include "FrontRoomsExitInteraction.generated.h"
 
 class APlayerController;
@@ -33,6 +34,10 @@ public:
     bool HasFloorKeyRule() const { return bHasExit && bRequiresStairKey; }
     bool HasStairKey() const { return HasFloorKeyRule() && bKeyTaken; }
     bool IsStairKeyTaken() const { return HasStairKey(); }
+    bool IsStairKeyPresenting() const { return KeyPickup.Clock.Active(); }
+    bool IsStairKeyReadyForHud() const { return HasStairKey() && !KeyPickup.Clock.ShowsMesh(); }
+    void FinishStairKeyPickup();
+    float StepKeyAim(float WorldSeconds, float LookDegrees) { return KeyPickup.StepAim(WorldSeconds, LookDegrees); }
     bool IsUnlocked() const { return bHasExit && !bLocked; }
     bool IsUnlockInProgress() const { return bTurningKey; }
     bool IsHoldingExit() const { return bTurningKey && !bReleasedDoor; }
@@ -47,6 +52,7 @@ public:
 
     FFrontRoomsExitLockChanged OnLockChanged;
     FFrontRoomsStairKeyTaken OnStairKeyTaken;
+    FSimpleMulticastDelegate OnStairKeyAnnounced;
     FFrontRoomsExitDoorCrack OnCrackDoor;
     FFrontRoomsExitLockedTry OnLockedTry;
 
@@ -56,6 +62,8 @@ protected:
 private:
     TWeakObjectPtr<UPrimitiveComponent> KeyTarget;
     TWeakObjectPtr<USceneComponent> KeyVisual;
+    FFrontRoomsKeyPickupPresentation KeyPickup;
+    bool bStairKeyAnnounced = false;
     TWeakObjectPtr<AFrontRoomsStreamedDoor> TurningDoor;
     TWeakObjectPtr<AFrontRoomsStreamedDoor> UnlockAudioDoor;
     TWeakObjectPtr<APlayerController> ControlOwner;
@@ -80,6 +88,8 @@ private:
     bool CanMutate() const;
     bool IsAimOnKey(const FHitResult& Hit) const;
     void UpdateKeyVisual();
+    void AnnounceStairKey();
+    void TickStairKeyPickup(float WorldSeconds);
     void EmitUnlockAudio(float Clock, bool bShotActive);
     void CancelTurn(bool bFromUse);
     void FinishTurn();

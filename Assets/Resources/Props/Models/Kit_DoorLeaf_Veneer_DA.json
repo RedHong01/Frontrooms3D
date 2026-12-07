@@ -218,13 +218,13 @@
   2.0951499938964844,
   0.9951500296592712
  ],
- "triangles": 2944,
+ "triangles": 2912,
  "slots": [
   "Door_Veneer",
   "Prop_Brass",
   "Glass_Wired"
  ],
- "trianglesLod1": 1228,
+ "trianglesLod1": 1196,
  "trianglesLod2": 188,
  "frontAxis": "+Z",
  "footprintCentre": [

@@ -11,6 +11,7 @@ class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UPrimitiveComponent;
 class USceneComponent;
+class UStaticMeshComponent;
 
 namespace FrontRoomsTitleVignetteArt
 {
@@ -66,6 +67,17 @@ namespace FrontRoomsTitleVignetteArt
         void SetWaterVisible(bool bVisible);
         bool HasVisibleWater() const;
         void SetWaterRippleClock(float Seconds) const;
+
+    private:
+        friend class FCatalog;
+        void RefreshPrintLanguage();
+
+        TArray<TWeakObjectPtr<UStaticMeshComponent>, TInlineAllocator<3>> KeyPlates;
+        TArray<TWeakObjectPtr<UStaticMeshComponent>, TInlineAllocator<2>> Annunciators;
+        TArray<TWeakObjectPtr<UStaticMeshComponent>, TInlineAllocator<6>> WaitingPrints;
+        TArray<TWeakObjectPtr<UStaticMeshComponent>, TInlineAllocator<3>> AlarmCards;
+        TArray<TWeakObjectPtr<UStaticMeshComponent>, TInlineAllocator<6>> PaperPrints;
+        FString PrintLanguage;
     };
 
     class FCatalog final

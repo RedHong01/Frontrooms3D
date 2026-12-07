@@ -1,4 +1,6 @@
 #include "FrontRoomsStationEntranceArt.h"
+#include "FrontRoomsPhoneText.h"
+#include "FrontRoomsStationBusinessHoursArt.h"
 #include "FrontRoomsSurfaceBinding.h"
 
 #include "Components/StaticMeshComponent.h"
@@ -237,7 +239,14 @@ namespace FrontRoomsStationEntranceArt
         }
         if (!IsMounted() || DoorDraws.IsEmpty() || LockedLeaves.Num() != 2) return Fail();
         Owned.Append(Created);
+        RefreshBusinessHours(FrontRoomsPhoneText::Language());
         return true;
+    }
+
+    void FState::RefreshBusinessHours(FStringView Language)
+    {
+        if (auto* Plate = StartPlate.Get()) FrontRoomsStationBusinessHoursArt::Apply(*Plate, Language);
+        if (auto* Plate = DataPlate.Get()) FrontRoomsStationBusinessHoursArt::Apply(*Plate, Language);
     }
 
     void FState::ReturnToDataWall()

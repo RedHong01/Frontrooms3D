@@ -48,6 +48,9 @@ private:
     TObjectPtr<UStaticMesh> SetMesh;
 
     UPROPERTY()
+    TObjectPtr<UStaticMesh> FoundCardMesh;
+
+    UPROPERTY()
     TObjectPtr<UStaticMesh> CardMesh;
 
     UPROPERTY()
@@ -58,6 +61,8 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UStaticMeshComponent> CardPart;
+
+    FString CardPrintLanguage;
 
     TWeakObjectPtr<UFrontRoomsPlayerPhoneComponent> SourcePhone;
     TWeakObjectPtr<UCameraComponent> ViewCamera;

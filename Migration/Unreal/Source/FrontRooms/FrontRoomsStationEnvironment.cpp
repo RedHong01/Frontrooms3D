@@ -1,5 +1,12 @@
 #include "FrontRoomsStationEnvironment.h"
+#include "FrontRoomsPhoneText.h"
+#include "FrontRoomsStationAnnunciatorArt.h"
+#include "FrontRoomsStationKeyPlateArt.h"
+#include "FrontRoomsStationPaperArt.h"
+#include "FrontRoomsStationPaperDateOverlay.h"
+#include "FrontRoomsWaitingPrintArt.h"
 #include "FrontRoomsDeskFob.h"
+#include "FrontRoomsPhoneCardPrint.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "FrontRoomsStationTv.h"
 #include "Engine/StaticMeshSocket.h"
@@ -296,6 +303,12 @@ namespace
                 ++State.PropsMissing;
                 continue;
             }
+            if (Prop.Kit == TEXT("Kit_KeySwitchPlate")) State.KeyPlates.Add(Mesh);
+            if (Prop.Kit == TEXT("Kit_FireAnnunciator") &&
+                Mesh->GetMaterialIndex(FrontRoomsStationAnnunciatorArt::SlotName) != INDEX_NONE)
+                State.Annunciators.Add(Mesh);
+            if (FrontRoomsWaitingPrintArt::HasPrintedSlot(*Mesh)) State.WaitingPrints.Add(Mesh);
+            if (Mesh->GetMaterialIndex(FrontRoomsStationPaperArt::SlotName) != INDEX_NONE) State.PaperPrints.Add(Mesh);
             // Unity kits add only their authored box colliders, and skip them for NoCollider props.
             if (!Authored.noCollider) AddAuthoredBoxes(Owner, *Mesh, Prop.Record, State);
             RegisterFrontRoomsPhoneOutlet(Phone, FName(*Prop.Kit), *Mesh);
@@ -309,11 +322,16 @@ namespace
                     TEXT("/Game/FrontRooms/UnityImported/Props/Kit_PhoneChargeSet/Kit_PhoneChargeSet_card_LOD0.Kit_PhoneChargeSet_card_LOD0"),
                     nullptr, LOAD_NoWarn);
                 if (auto* CardPart = MountMesh(Owner, *Mesh, State, Card, FTransform::Identity))
+                {
+                    State.ChargerCard = CardPart;
+                    FrontRoomsPhoneCardPrint::Follow(*CardPart, State.ChargerCardLanguage);
                     Bounds += CardPart->Bounds.GetBox();
+                }
                 State.ChargerAimPoint = Bounds.GetCenter();
             }
             ++State.AuthoredPropsBuilt;
         }
+        RefreshFrontRoomsStationPrints(State);
         if (Television)
         {
             if (Bracket && Bracket->GetStaticMesh())
@@ -578,6 +596,31 @@ bool BuildFrontRoomsLowerStationEnvironment(AActor& Owner, USceneComponent& Root
     if (BuildStationKey(Owner, Root, Data, Pose, State, true)) return true;
     DestroyFrontRoomsStationEnvironment(Owner, State);
     return false;
+}
+
+void RefreshFrontRoomsStationPrints(FFrontRoomsStationEnvironment& State)
+{
+    FrontRoomsStationPaperDateOverlay::RefreshVisibility(State);
+    auto& Entrance = State.RoomTrim.GetEntranceDress();
+    if (State.KeyPlates.IsEmpty() && State.Annunciators.IsEmpty() && State.WaitingPrints.IsEmpty() &&
+        State.PaperPrints.IsEmpty() && !Entrance.IsMounted()) return;
+    FString Language = FrontRoomsPhoneText::Language();
+    if (State.PrintLanguage == Language) return;
+
+    Entrance.RefreshBusinessHours(Language);
+
+    for (const auto& Entry : State.KeyPlates)
+        if (auto* Plate = Entry.Get()) FrontRoomsStationKeyPlateArt::Apply(*Plate, Language);
+    for (const auto& Entry : State.Annunciators)
+        if (auto* Panel = Entry.Get()) FrontRoomsStationAnnunciatorArt::Apply(*Panel, Language);
+
+    for (const auto& Entry : State.WaitingPrints)
+        if (auto* Part = Entry.Get()) FrontRoomsWaitingPrintArt::Apply(*Part, Language);
+
+    for (const auto& Entry : State.PaperPrints)
+        if (auto* Paper = Entry.Get()) FrontRoomsStationPaperArt::Apply(*Paper, Language);
+
+    State.PrintLanguage = MoveTemp(Language);
 }
 
 void DestroyFrontRoomsStationEnvironment(AActor& Owner, FFrontRoomsStationEnvironment& State)

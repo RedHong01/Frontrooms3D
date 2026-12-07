@@ -16,6 +16,7 @@
 namespace frontrooms::migration::way_cue {
 
 inline constexpr float CrossFade = .07f;
+inline constexpr float WallSettleCapSeconds = 2.f;
 inline constexpr std::array<float, 3> StageTurnAt{.20f, .50f, .80f};
 inline constexpr float TurnBackStep = .15f;
 inline constexpr float WaveSpeed = 8.f;
@@ -69,6 +70,7 @@ struct WarningView final {
     std::function<void(GridCoord, GridCoord)> buildPressure;
     bool turnOnly = false;
     bool usePressureRoute = true;
+    bool wallOnK00 = true;
 };
 
 // FrontRoomsWayCueDriver's warning and chase timing; route topology and rendering are external.
@@ -80,6 +82,8 @@ public:
     bool WaveActive() const { return wave_; }
     int WaveId() const { return waveId_; }
     bool Paused() const { return paused_; }
+    bool WaitingForK00() const { return waitingForK00_; }
+    bool ReachedK00Cap() const { return reachedK00Cap_; }
     bool Enabled() const { return !tooWide_; }
     bool HoldPrint() const { return activeCount_ > 0 && Enabled(); }
     int ActiveCells() const { return activeCount_; }
@@ -117,6 +121,7 @@ public:
         relayAt_ = -1.f;
         paused_ = false;
         tooWide_ = false;
+        reachedK00Cap_ = false;
         ResetForFloor(view, stage);
     }
 
@@ -221,7 +226,7 @@ public:
     }
 
     void Step(float dt, const WarningView& view) {
-        clock_ += std::max(0.f, dt);
+        if (!WaitForK00(dt, view)) clock_ += std::max(0.f, dt);
         tooWide_ = view.buildRadius > wayfinding::MaxBuildRadius;
         if (view.fieldRebuilt) FieldRebuilt(view);
         if (!frozen_) {
@@ -271,6 +276,28 @@ private:
     std::optional<GridCoord> roomFor_;
     RelaySample relay_;
     bool frozen_ = false, paused_ = false, tooWide_ = false, wave_ = false;
+    float k00Wait_ = 0.f;
+    bool waitingForK00_ = false, reachedK00Cap_ = false;
+
+    bool WaitForK00(float dt, const WarningView& view) {
+        waitingForK00_ = false;
+        bool atRest = activeCount_ > 0 && !tooWide_ && !frozen_ && !view.wallOnK00;
+        for (int i = 0; atRest && i < activeCount_; ++i) {
+            const auto& cell = cells_[active_[i]];
+            atRest = cell.from == 0 && cell.to == 0;
+        }
+        if (!atRest) {
+            k00Wait_ = 0.f;
+            return false;
+        }
+        if (k00Wait_ >= WallSettleCapSeconds) {
+            reachedK00Cap_ = true;
+            return false;
+        }
+        k00Wait_ += std::max(0.f, dt);
+        waitingForK00_ = true;
+        return true;
+    }
 
     static int Slot(GridCoord c) { return wayfinding::CalmRoute::Slot(c); }
     static int Route(const WarningView& view, GridCoord c) { return view.route ? view.route(c) : -1; }
@@ -299,6 +326,8 @@ private:
     }
 
     void ResetCells(const WarningView& view) {
+        k00Wait_ = 0.f;
+        waitingForK00_ = false;
         for (int slot = 0; slot < Slots; ++slot) {
             cells_[slot] = {};
             cells_[slot].cell = FieldCell(view, slot);

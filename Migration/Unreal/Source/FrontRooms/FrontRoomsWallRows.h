@@ -72,6 +72,7 @@ namespace FrontRoomsWallRows
         void Refresh(const USceneComponent& Root, TConstArrayView<FCell> Cells, TConstArrayView<FLamp> Lamps);
         void Reset();
         int32 BoundLamps() const { return NumBound; }
+        void SetRunAmbient(FLinearColor Weights);
         void SetTitleRoomToneMask(const frontrooms::migration::TitleLightGate& Gate);
         TOptional<FLinearColor> GetRoomTone(FIntPoint Cell) const;
         UTexture2D* AirWallRows() const { return Texture.Get(); }

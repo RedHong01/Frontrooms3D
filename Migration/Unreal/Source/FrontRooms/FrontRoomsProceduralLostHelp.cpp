@@ -1,32 +1,60 @@
 #include "FrontRoomsProceduralWorld.h"
+#include "FrontRoomsMobileHapticsSubsystem.h"
 
 #include "Camera/CameraComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "HAL/IConsoleManager.h"
+#include "UnrealClient.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/Texture.h"
+#include "Engine/Texture2D.h"
 #include "Framework/Application/SlateApplication.h"
 #include "FrontRoomsEnvironmentAudio.h"
 #include "FrontRoomsExitInteraction.h"
 #include "FrontRoomsLostHelpComponent.h"
+#include "FrontRoomsLandingReadCamera.h"
+#include "FrontRoomsLandingTranscript.h"
+#include "FrontRoomsModuleCatalog.h"
+#include "FrontRoomsPhoneHintOverlaySubsystem.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsPhonePlanText.h"
+#include "FrontRoomsProceduralLighting.h"
 #include "FrontRoomsProceduralOpening.h"
 #include "FrontRoomsReception.h"
 #include "FrontRoomsRelayRuntime.h"
 #include "FrontRoomsStationTv.h"
+#include "Styling/CoreStyle.h"
 #include "Styling/SlateBrush.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/SOverlay.h"
-#include "Widgets/Text/STextBlock.h"
+#include "UObject/StrongObjectPtr.h"
+#include "../../../UnrealCore/FrontRoomsLostSheetPrintGeometry.hpp"
 
 #include <cmath>
 #include <limits>
 
+#if WITH_EDITOR
+#include "TextureCompiler.h"
+#endif
+
+DEFINE_LOG_CATEGORY_STATIC(LogFrontRoomsLandingRead, Log, All);
+
 namespace
 {
     using namespace frontrooms::migration;
+
+    UFrontRoomsPhoneHintOverlaySubsystem* StoredPlanPromptOwner(const APawn& Reader)
+    {
+        const auto* Controller = Cast<APlayerController>(Reader.GetController());
+        const auto* Local = Controller ? Controller->GetLocalPlayer() : nullptr;
+        return Local ? Local->GetSubsystem<UFrontRoomsPhoneHintOverlaySubsystem>() : nullptr;
+    }
+
     constexpr float CellCm = MapConstants::CellSizeMeters * 100.f;
     constexpr float Infinity = std::numeric_limits<float>::infinity();
     constexpr float Diagonal = MapConstants::CellSizeMeters * 1.41421356237f;
@@ -230,6 +258,83 @@ struct AFrontRoomsProceduralWorld::FRuntimeLostHelp final : LostSheetMap
         const auto Key = EdgeKey(At(A), At(B));
         const bool bOdd = ((Key.Cell.X + Key.Cell.Y) & 1) != 0;
         return Key.bNorth ? !bOdd : bOdd;
+    }
+
+    bool PrintSide(GridCoord A, GridCoord B, lost_sheet_print::Side& Out, TSharedPtr<MapGenerator>& Frontier) const
+    {
+        Out = {};
+        const FIntPoint PA = At(A), PB = At(B);
+        if (FMath::Abs(PA.X - PB.X) + FMath::Abs(PA.Y - PB.Y) != 1) return false;
+        if (!World.LoadedChunkSnapshot(PA)) return true;
+        const auto Key = EdgeKey(PA, PB);
+        const GridCoord Low = At(Key.Cell);
+        if (World.LoadedChunkSnapshot(PB))
+        {
+            const auto Kind = World.TryRuntimeEdge(PA, PB);
+            if (!Kind) return false;
+            Out.kind = *Kind;
+        }
+        else
+        {
+            if (!Frontier)
+            {
+                if (World.bLoadedAuthoredModules)
+                {
+                    if (!World.ModuleCatalog) return false;
+                    Frontier = MakeShared<MapGenerator>(World.ModuleCatalog->Settings(World.LoadedSeed), World.ModuleCatalog->Modules);
+                }
+                else Frontier = MakeShared<MapGenerator>(World.LoadedSeed);
+                if (const auto* Carve = World.Opening ? World.Opening->ActiveCarve() : nullptr)
+                    Carve->InstallBorders(*Frontier);
+                World.InstallRunBorders(*Frontier);
+            }
+            Out.kind = Frontier->BorderEdge(Low, !Key.bNorth);
+        }
+        if (Out.kind == EdgeKind::Arch)
+        {
+            MapCarveArch Span;
+            const auto* Carve = World.Opening ? World.Opening->ActiveCarve() : nullptr;
+            if (!(Carve && Carve->TryArch(A, B, Span)) && !World.RunRoomArch(A, B, Span))
+            {
+                const uint32 Hash = MapHash::Hash(World.LoadedSeed, Low.x * 2 + int32(Key.bNorth), Low.y, 97);
+                Span.width = 1.1f + .7f * MapHash::Unit(Hash);
+                const float Margin = .2f + Span.width * .5f;
+                const float Along = MapHash::Unit(MapHash::Hash(std::bit_cast<int32>(Hash), 3, 7, 11));
+                Span.center = Margin + (MapConstants::CellSizeMeters - Margin - Margin) * Along;
+            }
+            if (!FMath::IsFinite(Span.center) || !FMath::IsFinite(Span.width) || Span.width <= 0.f) return false;
+            Out.centre = Span.center;
+            Out.span = Span.width;
+        }
+        else if (Out.kind == EdgeKind::Door)
+        {
+            const bool bExit = World.Opening && (World.LoadedFloor == 1 || World.Opening->StairExit) &&
+                Key == World.Opening->ExitEdge;
+            const bool bHighHinge = !bExit && HingeHigh(A, B);
+            bool bIntoHigh;
+            if (const auto* Door = World.FindLoadedDoor(Key))
+            {
+                const FVector High = World.GetActorTransform().TransformVectorNoScale(
+                    Key.bNorth ? FVector::ForwardVector : FVector::RightVector);
+                const double Sign = FVector::DotProduct(Door->GetActorRightVector(), High) * Door->GetLeafSwingDirection();
+                if (!FMath::IsFinite(Sign) || FMath::Abs(Sign) < .5) return false;
+                bIntoHigh = Sign > 0.;
+            }
+            else if (const auto* Rest = World.DoorRest.Find(Key))
+            {
+                const float Swing = Rest->SwingDirection;
+                if (!FMath::IsFinite(Swing) || FMath::Abs(Swing) < .5f) return false;
+                const bool bPositiveTowardHigh = Key.bNorth == bHighHinge;
+                bIntoHigh = (Swing > 0.f) == bPositiveTowardHigh;
+            }
+            else
+            {
+                const uint32 Hash = MapHash::Hash(World.LoadedSeed, Low.x * 2 + int32(Key.bNorth), Low.y, 89);
+                bIntoHigh = bExit ? Key.bNorth : MapHash::Unit(Hash) < .5f;
+            }
+            Out.doorBits = (bHighHinge ? 1u : 0u) | (bIntoHigh ? 2u : 0u);
+        }
+        return true;
     }
 
     bool Routed(GridCoord Cell) const override
@@ -516,6 +621,23 @@ FFrontRoomsLostHelpCallbacks AFrontRoomsProceduralWorld::LostBindings()
             return EFrontRoomsSheetBlocker::Architecture;
         return EFrontRoomsSheetBlocker::Furnishing;
     };
+    Bindings.QueryPrintSide = [this, Frontier = TSharedPtr<MapGenerator>{}](GridCoord A, GridCoord B,
+        FFrontRoomsLostHelpCallbacks::FSheetSide& Side) mutable
+    {
+        return LostState && LostState->PrintSide(A, B, Side, Frontier);
+    };
+    Bindings.QueryPrintLamp = [this](FIntPoint Cell, ModuleLamp& Mode, float& Level)
+    {
+        const auto* Loaded = Chunks.Find(At(MapGenerator::ChunkOf(At(Cell))));
+        if (!Loaded) return false;
+        const auto* Lamp = Loaded->Lighting.Fixtures.FindByPredicate([Cell](const auto& Fixture)
+        {
+            return Fixture.Cell == Cell;
+        });
+        Mode = Lamp ? Lamp->State.mode : ModuleLamp::Off;
+        Level = Lamp ? Lamp->State.level * Lamp->WarningGain : 0.f;
+        return true;
+    };
     Bindings.PrepareReplan = [this](GridCoord Player, int32 Count, float OldMetres)
     {
         return PrepareLostReplan(Player, Count, OldMetres);
@@ -617,6 +739,9 @@ void AFrontRoomsProceduralWorld::TickLostHelpForPlayer(APlayerController* Player
     Frame.bExitStair = Exit.has_value();
     Frame.bExitLocked = bHasExit && !ExitInteraction->IsUnlocked();
     Frame.bStationFloor = bHasLiveStation && Frame.bExitLocked;
+    Frame.bPrintHandheld = PLATFORM_IOS || PLATFORM_ANDROID;
+    Frame.bPrintReduceFlashing = FrontRoomsProceduralLighting::GetReduceFlashing();
+    Frame.bPrintCaught = IsRelayCaught();
     if (bHasLiveStation)
     {
         const auto& Layout = State.Floor == 1 ? State.Plan.layout : State.FloorStation->layout;
@@ -627,34 +752,281 @@ void AFrontRoomsProceduralWorld::TickLostHelpForPlayer(APlayerController* Player
 
 TOptional<FFrontRoomsReadableSheet> AFrontRoomsProceduralWorld::AimLostSheet(FVector Eye, FVector Forward)
 {
-    if (!LostHelp || !LostState || !bLostSheet) return {};
+    if (!LostHelp || !LostState || !bLostSheet || RelayInterruptsWatch()) return {};
     constexpr float InspectReachCm = 160.f;
     return LostHelp->FindReadableSheet(Eye, Forward, InspectReachCm, LostBindings());
+}
+
+UTexture* AFrontRoomsProceduralWorld::AimLandingPrint(FVector Eye, FVector Forward, const AActor* Reader, FTransform* Mount) const
+{
+    if (!Opening || !Opening->Landing.GetPrint() || RelayInterruptsWatch()) return nullptr;
+    FHitResult Hit;
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(FrontRoomsLandingRead), false, Reader);
+    const bool bVisible = GetWorld()->LineTraceSingleByChannel(Hit, Eye,
+        Eye + Forward * AFrontRoomsStreamedDoor::Reach, ECC_Visibility, Query);
+    if (!bVisible || !Opening->Landing.IsAimTarget(Hit.GetComponent())) return nullptr;
+    const auto* Frame = Hit.GetComponent()->GetAttachParent();
+    if (Mount)
+    {
+        if (!Frame) return nullptr;
+        *Mount = Frame->GetComponentTransform();
+    }
+    return Opening->Landing.GetPrint();
+}
+
+TSharedPtr<const FFrontRoomsLandingTranscript> AFrontRoomsProceduralWorld::LandingTranscript(FVector Probe) const
+{
+    using namespace frontrooms::migration;
+    if (!Opening || Opening->Floor != 2) return {};
+    const auto* Print = Opening->Landing.GetPrintData();
+    if (!Print || Print->Lines.IsEmpty()) return {};
+
+    const auto Cell = CellOf(GetActorTransform().InverseTransformPosition(Probe));
+    const auto Chunk = MapGenerator::ChunkOf({Cell.X, Cell.Y});
+    const auto* Loaded = Chunks.Find(FIntPoint(Chunk.x, Chunk.y));
+    const auto* Lamp = Loaded ? Loaded->Lighting.Fixtures.FindByPredicate(
+        [Cell](const auto& Fixture) { return Fixture.Cell == Cell; }) : nullptr;
+    const auto& Reservation = Opening->Reservation;
+    const bool bStart = Reservation.IsStart({Cell.X, Cell.Y});
+    const bool bGlow = landingTranscript::ShowsPhosphor(Lamp ? Lamp->Level() : -1.f, bStart);
+    auto Result = MakeShared<FFrontRoomsLandingTranscript>();
+    Result->Language = FrontRoomsPhoneText::Language();
+    TArray<std::basic_string_view<TCHAR>, TInlineAllocator<24>> Lines;
+    for (const FString& Line : Print->Lines) Lines.Emplace(*Line, static_cast<size_t>(Line.Len()));
+    landingTranscript::VisitLines<TCHAR>(Lines, bGlow,
+        [&Result](FFrontRoomsLandingTranscript::EKind Kind, std::basic_string_view<TCHAR> Line)
+        {
+            const FString Text = FrontRoomsPhoneText::Translate(FStringView(Line.data(), int32(Line.size())), Result->Language);
+            Result->Lines.Add({Text, Kind});
+        });
+    if (Result->Lines.IsEmpty()) return {};
+    return Result;
+}
+
+void AFrontRoomsProceduralWorld::ReadLandingPlacard(float Seconds, FVector Reader)
+{
+    if (!Opening || !Phone || !Phone->IsActive() || !Opening->Landing.AddReadTime(Seconds)) return;
+    FFrontRoomsPhoneMapPlan Plan;
+    Plan.Floor = Opening->Floor;
+    Plan.YouAreHere = CellOf(GetActorTransform().InverseTransformPosition(Reader));
+    const auto Area = Opening->Reservation.startArea;
+    if (!Opening->Reservation.startAreaCleared && Area.w > 0 && Area.h > 0)
+        Plan.Stairs.Emplace(Area.x, Area.y);
+    // The original landing diagram is schematic. Physical cells, routes and station marks come from the map and station.
+    Phone->StoreMapPlan(MoveTemp(Plan));
+}
+
+void AFrontRoomsProceduralWorld::FileLandingPlacard()
+{
+    if (!Opening || !Phone || !Phone->IsActive()) return;
+    const auto* Print = Opening->Landing.GetPrintData();
+    if (!Print || Print->Lines.IsEmpty()) return;
+    const FString Language = FrontRoomsPhoneText::Language();
+    const auto Translate = [&Language](FStringView Line) { return FrontRoomsPhoneText::Translate(Line, Language); };
+    TArray<FString> Body;
+    for (const FString& Line : Print->Lines)
+        if (Line.IsEmpty() || Line[0] != TCHAR(2))
+            Body.Add(Translate(Line.Replace(TEXT("\x01"), TEXT(""))));
+
+    const int32 Floor = Opening->Floor;
+    const bool bLocked = Opening->Landing.IsLockedSheet();
+    FFrontRoomsPhoneDocument Document;
+    Document.Id = FString::Printf(TEXT("plan:%d:landing"), Floor);
+    Document.Floor = Floor;
+    Document.bPlan = true;
+    Document.Title = Translate(Print->Lines[0]);
+    Document.Body = FString::Join(Body, TEXT("\n"));
+    Document.Note = FrontRoomsPhonePlanText::NoteFor(TEXT("LEVEL ") + Print->Level, bLocked, Language);
+    Document.NoteUse = bLocked ? FFrontRoomsPhoneRecords::StairKeyCondition(Floor) : FFrontRoomsPhoneRecords::StairDoorCondition(Floor);
+    FrontRoomsPhonePlanText::SetRoom(Document, Phone->GetRecords().Floor(Floor));
+    Phone->FilePhoneDocument(MoveTemp(Document));
+}
+
+bool AFrontRoomsProceduralWorld::MayRaiseLandingPlan() const
+{
+    return Opening && Phone && Phone->IsActive() && !Phone->IsDead() && Opening->Landing.HasStoredPlan();
 }
 
 struct AFrontRoomsProceduralPreviewCharacter::FLostReadView
 {
     FSlateBrush Paper;
+    TStrongObjectPtr<UTexture> Print;
     TSharedPtr<SWidget> Widget;
     float Age = 0.f;
+    int32 LandingFloor = 0;
+    TOptional<FrontRoomsLandingReadCamera::FShot> Shot;
+    FrontRoomsLandingReadCamera::FView Framed;
+    TOptional<FrontRoomsLandingReadCamera::FView> Full;
+    bool bFullView = false;
+    double ReturnRotationSeconds = 0.;
+    TSharedPtr<const FFrontRoomsLandingTranscript> Transcript;
+    TOptional<FrontRoomsLandingReadCamera::FView> TranscriptFrame;
+    bool bShowTranscript = false;
+    uint64 LastToggleFrame = TNumericLimits<uint64>::Max();
+
+    void ShowFullView(bool bShow)
+    {
+        if (Widget) Widget->SetVisibility(bShow ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
+    }
+
+    void PrepareLandingPrint()
+    {
+        auto* Texture = Cast<UTexture2D>(Print.Get());
+        if (!Texture || Texture->NeverStream || Texture->IsCurrentlyVirtualTextured()) return;
+#if WITH_EDITOR
+        if (Texture->IsCompiling()) FTextureCompilingManager::Get().FinishCompilation({Texture});
+#endif
+        Texture->WaitForPendingInitOrStreaming();
+        if (!Texture->IsStreamable()) return;
+
+        // Slate does not provide the world-mesh streaming bounds of a full-screen reader.
+        // Use this original texture at full available resolution while any reader holds it.
+        FPin& Pin = ActivePins().FindOrAdd(Texture);
+        if (Pin.Readers++ == 0)
+        {
+            Pin.bWasForced = Texture->bForceMiplevelsToBeResident;
+            Texture->bForceMiplevelsToBeResident = true;
+        }
+        PinnedTexture = Texture;
+
+        const int32 Before = Texture->GetNumResidentMips();
+        Texture->WaitForStreaming();
+        UE_LOG(LogFrontRoomsLandingRead, Verbose, TEXT("%s: resident mips %d -> %d, %dx%d, format %d"),
+            *Texture->GetName(), Before, Texture->GetNumResidentMips(),
+            Texture->GetSizeX(), Texture->GetSizeY(), static_cast<int32>(Texture->GetPixelFormat()));
+    }
+
+    void AllowPausedCamera(UWorld& World)
+    {
+        CameraWorld = &World;
+        bWasCameraMoveableWhenPaused = World.bIsCameraMoveableWhenPaused;
+        // UE otherwise freezes the temporal view matrices at the pre-read camera while gameplay is paused.
+        World.bIsCameraMoveableWhenPaused = true;
+    }
+
+    ~FLostReadView()
+    {
+        if (UWorld* World = CameraWorld.Get())
+            World->bIsCameraMoveableWhenPaused = bWasCameraMoveableWhenPaused;
+        if (!PinnedTexture) return;
+        FPin& Pin = ActivePins().FindChecked(PinnedTexture);
+        if (--Pin.Readers != 0) return;
+        PinnedTexture->bForceMiplevelsToBeResident = Pin.bWasForced;
+        ActivePins().Remove(PinnedTexture);
+    }
+
+private:
+    struct FPin
+    {
+        int32 Readers = 0;
+        bool bWasForced = false;
+    };
+
+    static TMap<UTexture2D*, FPin>& ActivePins()
+    {
+        static TMap<UTexture2D*, FPin> Pins;
+        return Pins;
+    }
+
+    UTexture2D* PinnedTexture = nullptr; // Held by Print for this view's lifetime.
+    TWeakObjectPtr<UWorld> CameraWorld;
+    bool bWasCameraMoveableWhenPaused = false;
+};
+
+struct AFrontRoomsProceduralPreviewCharacter::FLandingReadReturn
+{
+    FrontRoomsLandingReadCamera::FReturn Camera;
+    int32 Floor;
+
+    FLandingReadReturn(const FLostReadView& Read, double Motion)
+        : Camera(Read.Shot->At(), Read.ReturnRotationSeconds, Motion), Floor(Read.LandingFloor) {}
 };
 
 bool AFrontRoomsProceduralPreviewCharacter::ShowLostSheet(AFrontRoomsProceduralWorld& Runtime,
     FVector Eye, FVector Forward)
 {
-    const auto Aim = Runtime.AimLostSheet(Eye, Forward);
     UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr;
+    if (!Viewport) return false;
     auto* Help = Runtime.GetLostHelp();
-    if (!Aim || !Aim->Print || !Viewport || !Help || !Help->OpenSheet(Aim->Id)) return false;
-    LostRead = MakeShared<FLostReadView>();
+    FTransform Mount;
+    auto* Paper = Runtime.AimLandingPrint(Eye, Forward, this, &Mount);
+    const bool bLanding = Paper != nullptr;
+    bool bBottomUp = false;
+    const bool bFrameLanding = bLanding && Runtime.GetOpeningFloor() == 2;
+    if (bFrameLanding)
+    {
+        if (LandingReadReturn || LandingReadCooldown > 0.) return true;
+        const FIntPoint Size = Viewport->Viewport ? Viewport->Viewport->GetSizeXY() : FIntPoint::ZeroValue;
+        const double Aspect = Size.Y > 0 ? static_cast<double>(Size.X) / Size.Y : 16. / 9.;
+        const FrontRoomsLandingReadCamera::FView Home{Eye, FrontRoomsCamera->GetComponentQuat(),
+            FrontRoomsCamera->FieldOfView};
+        const FCollisionQueryParams Query(SCENE_QUERY_STAT(FrontRoomsLandingReadCamera), false, this);
+        const auto PathBlocked = [this, &Query](FVector From, FVector To, double Radius)
+        {
+            FHitResult Hit;
+            return GetWorld()->SweepSingleByChannel(Hit, From, To, FQuat::Identity, ECC_Pawn,
+                FCollisionShape::MakeSphere(Radius), Query) && Hit.Distance + .1 < FVector::Distance(From, To);
+        };
+        const auto SurfaceBlocked = [this, &Query](FVector At, double Radius)
+        {
+            return GetWorld()->OverlapBlockingTestByChannel(At, FQuat::Identity, ECC_Pawn,
+                FCollisionShape::MakeSphere(Radius), Query);
+        };
+        const bool bHandheld = FrontRoomsTouchDisplay::WantsTouchControls() && Size.X > 0 && Size.Y > 0;
+        const auto Display = bHandheld ? FrontRoomsTouchDisplay::Query(FVector2D(Size)) : FrontRoomsTouchDisplay::FViewport{};
+        const auto& Safe = Display.Insets;
+        FVector2D SafeMin = FVector2D::ZeroVector, SafeMax(1., 1.);
+        if (bHandheld)
+        {
+            SafeMin = FVector2D(Safe.Left / Display.Points.X, Safe.Bottom / Display.Points.Y);
+            SafeMax = FVector2D(1. - Safe.Right / Display.Points.X, 1. - Safe.Top / Display.Points.Y);
+        }
+        const auto Framed = FrontRoomsLandingReadCamera::Solve(Mount, Home, Aspect, false,
+            PathBlocked, SurfaceBlocked, SafeMin, SafeMax, bHandheld);
+        if (!Framed) return false;
+        const auto Full = FrontRoomsLandingReadCamera::Solve(Mount, Home, Aspect, true,
+            PathBlocked, SurfaceBlocked, SafeMin, SafeMax, bHandheld);
+        LostRead = MakeShared<FLostReadView>();
+        LostRead->Shot.Emplace(Home);
+        LostRead->Framed = Framed.GetValue();
+        LostRead->ReturnRotationSeconds = FrontRoomsLandingReadCamera::RotationReturnSeconds(Home, LostRead->Framed);
+        LostRead->Full = Full;
+        if (bHandheld)
+        {
+            const auto& Bleed = Display.BleedInsets;
+            const double PanelLeft = (Bleed.Left + (Display.Points.X - Bleed.Left - Bleed.Right) *
+                (1. - frontrooms::migration::landingTranscript::PanelShare)) / Display.Points.X;
+            const FVector2D BoundsMax(FMath::Min(SafeMax.X, PanelLeft), SafeMax.Y);
+            LostRead->TranscriptFrame = FrontRoomsLandingReadCamera::Solve(Mount, Home, Aspect, false,
+                PathBlocked, SurfaceBlocked, SafeMin, BoundsMax, bHandheld);
+            const FVector Probe = Mount.TransformPosition(FVector(30.455, 0., 0.));
+            LostRead->Transcript = Runtime.LandingTranscript(Probe);
+        }
+        const auto* Motion = IConsoleManager::Get().FindConsoleVariable(TEXT("FrontRooms.Phone.CameraMotion"));
+        LostRead->Shot->Reframe(LostRead->Framed, Motion ? Motion->GetFloat() : 1.f);
+        GetCharacterMovement()->StopMovementImmediately();
+        ClearWindowUse();
+    }
+    if (!bLanding)
+    {
+        const auto Aim = Runtime.AimLostSheet(Eye, Forward);
+        if (!Aim || !Aim->Print || !Help || !Help->OpenSheet(Aim->Id)) return false;
+        Paper = Aim->Print;
+        bBottomUp = Aim->bBottomUp;
+    }
+    if (!LostRead) LostRead = MakeShared<FLostReadView>();
+    LostRead->LandingFloor = bLanding ? Runtime.GetOpeningFloor() : 0;
+    LostRead->Print.Reset(Paper);
+    if (bLanding) LostRead->PrepareLandingPrint();
     LostRead->Paper.DrawAs = ESlateBrushDrawType::Image;
-    LostRead->Paper.SetResourceObject(Aim->Print);
-    LostRead->Paper.ImageSize = FVector2f(1600.f, 900.f);
-    const TWeakObjectPtr<UFrontRoomsLostHelpComponent> Reader(Help);
+    LostRead->Paper.Mirroring = bBottomUp ? ESlateBrushMirrorType::Vertical : ESlateBrushMirrorType::NoMirror;
+    LostRead->Paper.SetResourceObject(LostRead->Print.Get());
+    LostRead->Paper.ImageSize = bLanding ? FVector2f(1600.f, 800.f) : FVector2f(1600.f, 900.f);
     LostRead->Widget = SNew(SOverlay)
         + SOverlay::Slot()
         [
-            SNew(SBorder).BorderBackgroundColor(FLinearColor(.004f, .004f, .004f, .94f))
+            SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+                .BorderBackgroundColor(FLinearColor(.004f, .004f, .004f, .94f))
         ]
         + SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Fill).Padding(32.f, 24.f, 32.f, 66.f)
         [
@@ -662,28 +1034,115 @@ bool AFrontRoomsProceduralPreviewCharacter::ShowLostSheet(AFrontRoomsProceduralW
             [
                 SNew(SImage).Image(&LostRead->Paper)
             ]
-        ]
-        + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(24.f)
-        [
-            SNew(STextBlock).Text_Lambda([Reader]
-            {
-                const auto* Help = Reader.Get();
-                return FText::FromString(Help && Help->PhoneOffered()
-                    ? TEXT("E  ·  CLOSE       PHONE  ·  MAP") : TEXT("E  ·  CLOSE"));
-            })
         ];
+    if (bFrameLanding)
+    {
+        LostRead->ShowFullView(false);
+        LostRead->AllowPausedCamera(*GetWorld());
+    }
     Viewport->AddViewportWidgetContent(LostRead->Widget.ToSharedRef(), 180);
+    FrontRoomsMobileHaptics::Play(GetWorld(), FrontRoomsMobileHaptics::FMoment::Inspect);
     return true;
+}
+
+bool AFrontRoomsProceduralPreviewCharacter::HasLandingRead() const
+{
+    return LostRead && LostRead->Shot.IsSet();
+}
+
+bool AFrontRoomsProceduralPreviewCharacter::IsLandingFullView() const
+{
+    return HasLandingRead() && LostRead->bFullView;
+}
+
+bool AFrontRoomsProceduralPreviewCharacter::ToggleLandingFullView()
+{
+    if (!HasLandingRead()) return false;
+    if (LostRead->Age < FrontRoomsLandingReadCamera::SettleGate || !LostRead->Full ||
+        LostRead->LastToggleFrame == GFrameCounter) return true;
+    LostRead->LastToggleFrame = GFrameCounter;
+    LostRead->bFullView = !LostRead->bFullView;
+    const auto* Motion = IConsoleManager::Get().FindConsoleVariable(TEXT("FrontRooms.Phone.CameraMotion"));
+    const auto& Framed = LostRead->bShowTranscript ? LostRead->TranscriptFrame.Get(LostRead->Framed) : LostRead->Framed;
+    LostRead->Shot->Reframe(LostRead->bFullView ? LostRead->Full.GetValue() : Framed, Motion ? Motion->GetFloat() : 1.f);
+    LostRead->ShowFullView(LostRead->bFullView);
+    return true;
+}
+
+bool AFrontRoomsProceduralPreviewCharacter::OffersLandingTranscript() const
+{
+    return FrontRoomsTouchDisplay::WantsTouchControls() && HasLandingRead() &&
+        !LostRead->bFullView && LostRead->Transcript.IsValid();
+}
+
+bool AFrontRoomsProceduralPreviewCharacter::ToggleLandingTranscript()
+{
+    if (!OffersLandingTranscript()) return false;
+    LostRead->bShowTranscript = !LostRead->bShowTranscript;
+    if (LostRead->TranscriptFrame)
+    {
+        const auto* Motion = IConsoleManager::Get().FindConsoleVariable(TEXT("FrontRooms.Phone.CameraMotion"));
+        LostRead->Shot->Reframe(LostRead->bShowTranscript ? LostRead->TranscriptFrame.GetValue() : LostRead->Framed,
+            Motion ? Motion->GetFloat() : 1.f);
+    }
+    return true;
+}
+
+TSharedPtr<const FFrontRoomsLandingTranscript> AFrontRoomsProceduralPreviewCharacter::VisibleLandingTranscript() const
+{
+    return OffersLandingTranscript() && LostRead->bShowTranscript ? LostRead->Transcript : nullptr;
+}
+
+void AFrontRoomsProceduralPreviewCharacter::PressLandingFullView()
+{
+    ToggleLandingFullView();
+}
+
+void AFrontRoomsProceduralPreviewCharacter::PressAndroidLandingBack()
+{
+    if (IsLandingFullView()) ToggleLandingFullView();
+    else if (HasLandingRead()) CloseLostSheet();
+}
+
+void AFrontRoomsProceduralPreviewCharacter::ApplyLandingReadCamera(FMinimalViewInfo& OutView) const
+{
+    if (!HasLandingRead() && (!LandingReadReturn || DoorPeek.IsOpen() || WindowGlassShot.IsActive() || IsReadingCharger()))
+        return;
+    if (!HasLandingRead())
+    {
+        const auto* Runtime = RuntimeForPlayer();
+        if (!Runtime || Runtime->IsRelayCaught() || Runtime->GetOpeningFloor() != LandingReadReturn->Floor) return;
+    }
+    const auto Pose = HasLandingRead() ? LostRead->Shot->At() :
+        LandingReadReturn->Camera.At({OutView.Location, OutView.Rotation.Quaternion(), OutView.FOV});
+    OutView.Location = Pose.Position;
+    OutView.Rotation = Pose.Rotation.Rotator();
+    OutView.FOV = Pose.Fov;
 }
 
 bool AFrontRoomsProceduralPreviewCharacter::CloseLostSheet(bool bForce)
 {
     if (!LostRead) return false;
     if (!bForce && LostRead->Age < .2f) return true;
+    if (!bForce && HasLandingRead())
+    {
+        const auto* Motion = IConsoleManager::Get().FindConsoleVariable(TEXT("FrontRooms.Phone.CameraMotion"));
+        const double Scale = Motion ? Motion->GetFloat() : 1.;
+        LandingReadCooldown = FrontRoomsLandingReadCamera::Cooldown;
+        if (Scale > 0.) LandingReadReturn = MakeShared<FLandingReadReturn>(*LostRead, Scale);
+    }
     if (auto* Runtime = RuntimeForPlayer())
-        if (Runtime->GetLostHelp()) Runtime->GetLostHelp()->CloseSheet();
+    {
+        if (LostRead->LandingFloor)
+        {
+            if (LostRead->Age >= 1.f && Runtime->GetOpeningFloor() == LostRead->LandingFloor)
+                Runtime->FileLandingPlacard();
+        }
+        else if (Runtime->GetLostHelp()) Runtime->GetLostHelp()->CloseSheet();
+    }
     if (UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
         Viewport->RemoveViewportWidgetContent(LostRead->Widget.ToSharedRef());
+    if (auto* PromptOwner = StoredPlanPromptOwner(*this)) PromptOwner->SetStoredPlanRead(false);
     LostRead.Reset();
     SyncReadingPause(Cast<APlayerController>(GetController()), false);
     return true;
@@ -691,16 +1150,58 @@ bool AFrontRoomsProceduralPreviewCharacter::CloseLostSheet(bool bForce)
 
 bool AFrontRoomsProceduralPreviewCharacter::TryPhoneFromLostSheet(AFrontRoomsProceduralWorld& Runtime)
 {
-    if (!LostRead || !Runtime.GetLostHelp() || !Runtime.GetPhone()) return false;
+    if (!LostRead || !Runtime.GetPhone()) return false;
+    if (LostRead->LandingFloor)
+    {
+        if (LostRead->Age >= .2f && Runtime.MayRaiseLandingPlan() && Runtime.GetPhone()->RaiseOnMap(LostRead->LandingFloor))
+            CloseLostSheet();
+        return true;
+    }
+    if (!Runtime.GetLostHelp()) return false;
     if (Runtime.GetLostHelp()->RaisePhoneFromSheet(*Runtime.GetPhone(), LostRead->Age, .2f)) CloseLostSheet(true);
     return true;
 }
 
 void AFrontRoomsProceduralPreviewCharacter::TickLostSheetRead(float RealSeconds, AFrontRoomsProceduralWorld& Runtime)
 {
+    LandingReadCooldown = FMath::Max(0., LandingReadCooldown - RealSeconds);
+    if (LandingReadReturn)
+    {
+        LandingReadReturn->Camera.Elapsed += RealSeconds;
+        if (!LandingReadReturn->Camera.Active() || LandingReadReturn->Floor != Runtime.GetOpeningFloor())
+            LandingReadReturn.Reset();
+    }
     if (!LostRead) return;
-    if (!Runtime.GetLostHelp() || !Runtime.GetLostHelp()->IsReadingSheet()) CloseLostSheet(true);
-    else LostRead->Age += RealSeconds;
+    if (LostRead->LandingFloor)
+    {
+        if (Runtime.GetOpeningFloor() != LostRead->LandingFloor)
+        {
+            CloseLostSheet(true);
+            return;
+        }
+        LostRead->Age += RealSeconds;
+        if (LostRead->Shot) LostRead->Shot->Tick(RealSeconds);
+        Runtime.ReadLandingPlacard(RealSeconds, GetActorLocation());
+    }
+    else
+    {
+        const auto* Help = Runtime.GetLostHelp();
+        if (!Help || !Help->IsReadingSheet())
+        {
+            CloseLostSheet(true);
+            return;
+        }
+        LostRead->Age += RealSeconds;
+    }
+
+    if (auto* PromptOwner = StoredPlanPromptOwner(*this))
+    {
+        const auto* Phone = Runtime.GetPhone();
+        const auto* Help = Runtime.GetLostHelp();
+        const bool bStored = LostRead->LandingFloor ? Runtime.MayRaiseLandingPlan() : Help && Help->PhoneOffered();
+        const bool bPhoneOffered = bStored && Phone && Phone->IsActive() && !Phone->IsDead();
+        PromptOwner->SetStoredPlanRead(true, LostRead->bFullView, LostRead->Full.IsSet(), bPhoneOffered);
+    }
 }
 
 namespace

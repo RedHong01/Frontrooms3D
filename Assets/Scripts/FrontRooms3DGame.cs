@@ -97,6 +97,13 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     Vector2 promptHome;
     bool promptHomeSet;
     const float InspectHintBottom = 83f;
+    // ESC 2's exit for the close-up hint (游戏视觉, 12-05 19:3x; DESIGN.md §11 rule 2, out 1 - OutCubic(t / 0.05)): the close-up
+    // owns the line's exit, FrontRoomsInspect.HintAlpha carrying it for the frames after the close (30 % on the press frame, 4 %
+    // on the next). The row keeps the last words it drew in the close-up at the close-up's place while that alpha runs, for
+    // HintExitCap seconds at most, so a stuck read-out never strands it.
+    string hintExitWords;
+    float hintExitUntil = -1f;
+    const float HintExitCap = .1f;
 
     [SerializeField, Tooltip("The Level 0 maze's numbers: generation, run seed, streaming, light budget, dressing (Assets/Levels/FrontRoomsLevel0.asset). Empty: the code defaults.")]
     FrontRoomsLevelProfile levelProfile;
@@ -195,10 +202,13 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     // line of that text each row is on.
     readonly List<Image> settingsHits = new List<Image>();
     readonly List<int> settingsRowLines = new List<int>();
-    // T5 on the title: steady at 100 % from the title's first frame (no fade-in), dismissed by the first key or mouse
-    // button, then gone with the wordmark over LogoExitSeconds.
-    float titleLegendAlpha;
+    // T5 on the title, the desktop's title prompt: dealt in as its cards once it is due, dismissed by the first key or mouse
+    // button, then lifted (ESC 2's motion, UpdateTitlePrompt). Up or lifting, since when (its clock), and each card's x and
+    // alpha now and at the last switch (a lift starts from where the cards stand).
     bool titleLegendDismissed;
+    bool titlePromptUp, titlePromptReduced;
+    float titlePromptAt = -10f;
+    readonly float[] titlePromptX = new float[2], titlePromptA = new float[2], titlePromptX0 = new float[2], titlePromptA0 = new float[2];
     // Lays out the menus' text off screen, as the Text components will (slots, ink bands, widths). Made on first use:
     // a TextGenerator is a native object, which a MonoBehaviour's field initializer may not create.
     TextGenerator menuGeneratorCache;
@@ -225,6 +235,15 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     // The caught card's first moment (unscaled), for a pad's TRY AGAIN (交互设计 2026-11-01): A counts after
     // FrontRoomsTouchControls.TryAgainDelay, as on a phone, so a USE press in the moment of the catch never retries.
     float caughtShownAt;
+    // ESC 2 on the desktop pause and caught cards (UpdateDesktopCard): the card dealt (Title for none), whether it lifts for
+    // the reload, Reduce Motion at its switch, at rest, the marker on; its clock; the frame's and the paper's strength now and
+    // at the lift; the mouse's line when it dealt; the hand's x and alpha now and at the lift; the retry chip's group.
+    Phase cardShown = Phase.Title;
+    bool cardLifting, cardReduced, cardAtRest, cardMarkerOn;
+    float cardAt = -10f, cardFrame, cardFrame0, cardGlass, cardGlass0;
+    int cardHoverAtDeal = -1;
+    readonly float[] cardX = new float[3], cardA = new float[3], cardX0 = new float[3], cardA0 = new float[3];
+    CanvasGroup retryGroup;
     Font monoFont, bayonFont, serifFont;
     GameObject overlay, roomPanel, threatPanel, contextPanel, displaySettingsPanel;
     // The desktop settings sheet (tabs, a control per row, explanation, live preview); 设置菜单与画质预设, 2026-10-24.
@@ -268,6 +287,10 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     Vector3 startDoorPoint;
     Light[] streamLights;
     float[] streamLightLevels;
+    // Title-time loading L2 (技术美术, 12-05 10:15): the faded stream lights go a few a frame (StepStreamLightTeardown), at the room
+    // stream's own teardown pace (FrontRoomsRoomStream.ReleaseLightDataPerStep), not all in the fade's last frame; how many are gone.
+    const int StreamLightsGonePerFrame = 4;
+    int streamLightsGone;
     float streamFade = -1f, startRearZ, startDoorHeldFor;
     // The door opens once the map in sight through it is built and
     // furnished, and never later than this after Space.
@@ -657,6 +680,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (deferLoads || behindLogo)
         {
             startupReady = false;
+            promptReady = false;
             logoHeldOn = true;
             startupCurtainAlpha = startupCurtainTarget = startupCurtain != null ? 1f : 0f;
             FrontRoomsHandheld.StartupReady = false;
@@ -686,6 +710,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         FrontRoomsMapWorld.Prewarm();
         var prewarm = watch.ElapsedMilliseconds;
         startupReady = true;
+        promptReady = true;
         FrontRoomsHandheld.StartupReadyAt = FrontRoomsTouchMotion.Now;
         FrontRoomsHandheld.StartupReady = true;
         Log("READY · handheld start · room shown at " + roomAt.ToString("0.00") + " s · map prewarm " + prewarm + " ms · title from "
@@ -708,6 +733,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         var eased = startupCurtainAlpha * startupCurtainAlpha * (3f - 2f * startupCurtainAlpha);
         if (shown) startupCurtain.style.opacity = eased;
         SetLogoTint(Color.Lerp(Color.white, LoadingWordmarkYellow, shown ? eased : 0f));
+        // Red 2026-12-05 10:30:30 (交互设计's chat): no sound while the black and the yellow wordmark are up; it comes in with the
+        // rooms on the same ease (FrontRoomsCurtainSilence), and the curtain lets go of it once gone.
+        FrontRoomsCurtainSilence.Set(this, shown ? eased : 0f);
     }
 
     /// <summary>The brand yellow (RULES 9, #F4DF3B; the HUD's accent): the wordmark's colour on the startup curtain.</summary>
@@ -787,6 +815,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     void UpdateTitleSequence(float dt)
     {
         if (roomStream == null || cam == null) return;
+        // The title prompt shows once the title runs, its slot is built and (players) the shader warm-up is done (FrontRooms3DGame.Prebuild.cs).
+        UpdatePromptReady();
         if (!startupReady)
         {
             // Cold start on a handheld: the room and the logo hold until everything is loaded.
@@ -794,7 +824,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             UpdateLogoMotion();
             return;
         }
+        TraceBegin();
         roomStream.Tick(dt);
+        TraceEnd(ref traceStreamMs, ref traceStreamBytes);
         // Historical title clock: the complete wordmark stays present while
         // the first streamed door drives the two trailing-S relays. After a
         // handheld cold start it has been on since the launch screen.
@@ -931,7 +963,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     void RequestTitleStart()
     {
         if (mapPlay || roomStream == null || cam == null) return;
-        if (!startupReady && !StartBeforeReady()) return;
+        // The prompt's own gate (FrontRooms3DGame.Prebuild.cs): the title runs and no slot is being built behind it; the Editor may start early.
+        if (!TitlePromptReady && !StartBeforeReady()) return;
         FrontRoomsMobileInteractionEvents.MenuConfirmed();
         StartRunInPlace();
     }
@@ -957,6 +990,10 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     /// left out of it as its start area. The map fills in at the normal
     /// streaming budget, round the door first, and the door stays shut until
     /// it is built and furnished, so nothing is ever built in view.
+    /// Title-time loading L2 (FrontRooms3DGame.Prebuild.cs): where the title
+    /// was loaded behind the logo, the start level the warm pass drew is that
+    /// map, moved behind the door (AttachPrebuilt): built and furnished
+    /// already, so the door opens on the first push and nothing is built here.
     /// </summary>
     void StartRunInPlace()
     {
@@ -966,46 +1003,63 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             Log("START · no shut stream door is loaded yet");
             return;
         }
-        // Title-time loading L1 (FrontRooms3DGame.Prebuild.cs): the slot has been drawn under the curtain; the run builds its own map.
-        DiscardPrebuilt();
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var profile = levelProfile != null ? levelProfile : FrontRoomsLevelProfile.Default;
-        // The slot's seed, drawn at prebuild, so the run plays the maze the warm pass drew.
-        runSeed = prebuiltSeed != 0 ? prebuiltSeed : profile.runSeed != 0 ? profile.runSeed : UnityEngine.Random.Range(1, int.MaxValue);
-        prebuiltSeed = 0;
-#if UNITY_EDITOR
-        if (autopilot && autopilotSeed != 0) runSeed = autopilotSeed;
-#endif
-        map = FrontRoomsMapWorld.CreateEmbedded(transform, profile, runSeed);
-        ConfigureBodyDoors(profile);
-        // C14 (Red, 2026-10-21): every key is taken by looking at it and pressing E ("E · TAKE KEY"). Phones too
-        // (交互设计, 2026-10-22): USE says TAKE on a key under the crosshair, and a tap on a key takes it (HandleMobileLookTap).
-        map.KeyPickupNeedsE = true;
-        var createMs = watch.Elapsed.TotalMilliseconds;
-
         // The door line is a map cell line and the stream centreline a cell
         // centre (BuildTitleCorridor, TitleCenterX), so the door opens onto
         // one cell; the stream rooms take the 5-cell strip behind it.
         var centerX = roomStream.CenterX;
         var doorZ = roomStream.RoomStartZ(terminal) + FrontRoomsRoomStream.RoomLength;
         var rearZ = roomStream.RoomStartZ(roomStream.OldestSequence);
-        var rows = Mathf.RoundToInt((doorZ - rearZ) / MapGrid.CellSize);
-        // A26: with a station module the start group's planner places the map and carves the station into its data;
-        // without one, or with no plan, MapRootFor as before (G1, the placard's P1 west, then ChooseExit in PlanExit).
-        stationPlan = PlanStation(profile, centerX, doorZ);
-        map.transform.SetPositionAndRotation(stationPlan != null ? StationRoot(stationPlan) : MapRootFor(map, centerX, doorZ, rows), Quaternion.identity);
-        var placeMs = watch.Elapsed.TotalMilliseconds - createMs;
-        startDoorCell = map.CellOf(new Vector3(centerX, 0f, doorZ + MapGrid.CellSize * .5f));
+        // L2: the prebuilt slot becomes this run's map, with its seed, plan, station, reception gate, stair and EXIT as the
+        // prebuild set them; else (no slot: a retry, WebGL, title loading off; or one that cannot stand here, logged) it is
+        // discarded and the map is built here as before, with the slot's seed when there was one.
+        var attached = AttachPrebuilt(new Vector3(centerX, 0f, doorZ), out var moved);
+        double createMs, placeMs;
+        if (attached)
+        {
+            runSeed = prebuiltSeed;
+            prebuiltSeed = 0;
+            createMs = 0d;
+            placeMs = watch.Elapsed.TotalMilliseconds;
+        }
+        else
+        {
+            DiscardPrebuilt();
+            // The slot's seed, drawn at prebuild, so the run plays the maze the warm pass drew.
+            runSeed = prebuiltSeed != 0 ? prebuiltSeed : profile.runSeed != 0 ? profile.runSeed : UnityEngine.Random.Range(1, int.MaxValue);
+            prebuiltSeed = 0;
+#if UNITY_EDITOR
+            if (autopilot && autopilotSeed != 0) runSeed = autopilotSeed;
+#endif
+            map = FrontRoomsMapWorld.CreateEmbedded(transform, profile, runSeed);
+            ConfigureBodyDoors(profile);
+            // C14 (Red, 2026-10-21): every key is taken by looking at it and pressing E ("E · TAKE KEY"). Phones too
+            // (交互设计, 2026-10-22): USE says TAKE on a key under the crosshair, and a tap on a key takes it (HandleMobileLookTap).
+            map.KeyPickupNeedsE = true;
+            createMs = watch.Elapsed.TotalMilliseconds;
+            var rows = Mathf.RoundToInt((doorZ - rearZ) / MapGrid.CellSize);
+            // A26: with a station module the start group's planner places the map and carves the station into its data;
+            // without one, or with no plan, MapRootFor as before (G1, the placard's P1 west, then ChooseExit in PlanExit).
+            stationPlan = PlanStation(profile, centerX, doorZ);
+            map.transform.SetPositionAndRotation(stationPlan != null ? StationRoot(stationPlan) : MapRootFor(map, centerX, doorZ, rows), Quaternion.identity);
+            placeMs = watch.Elapsed.TotalMilliseconds - createMs;
+            startDoorCell = map.CellOf(new Vector3(centerX, 0f, doorZ + MapGrid.CellSize * .5f));
+        }
         startDoorPoint = new Vector3(centerX, 0f, doorZ);
         startRearZ = rearZ;
         startDoorHeldFor = 0f;
-        var rearCell = map.CellOf(new Vector3(centerX, 0f, rearZ + MapGrid.CellSize * .5f));
-        var startArea = new RectInt(startDoorCell.x - StartAreaHalfCells, rearCell.y, StartAreaHalfCells * 2 + 1, startDoorCell.y - rearCell.y);
-        map.SetStartArea(startArea, startDoorCell);
-        // A26: the station's room, before Begin (FloorHasStation is read at MapRunStarted).
-        if (stationPlan != null) HoldStation();
-        // The reception gate (FrontRooms3DGame.Reception.cs): floor 1's reception doors and the door key, before Begin.
-        ReceptionRunBegin(profile);
+        var startArea = default(RectInt);
+        if (!attached)
+        {
+            var rearCell = map.CellOf(new Vector3(centerX, 0f, rearZ + MapGrid.CellSize * .5f));
+            startArea = new RectInt(startDoorCell.x - StartAreaHalfCells, rearCell.y, StartAreaHalfCells * 2 + 1, startDoorCell.y - rearCell.y);
+            map.SetStartArea(startArea, startDoorCell);
+            // A26: the station's room, before Begin (FloorHasStation is read at MapRunStarted).
+            if (stationPlan != null) HoldStation();
+            // The reception gate (FrontRooms3DGame.Reception.cs): floor 1's reception doors and the door key, before Begin.
+            ReceptionRunBegin(profile);
+        }
         // Q1 B: HoldStation clears the plan when the map refuses it, so this is "floor 1 holds the station".
         stationRun = stationPlan != null;
         floorStationsRead = false;
@@ -1071,6 +1125,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         startDoorOpened = false;
         streamFade = -1f;
         streamLights = null;
+        streamLightsGone = 0;
         map.DoorMoved += OnDoorMoved;
         map.GlassBroken += OnGlassBroken;
         map.SashPried += OnSashPried;
@@ -1110,14 +1165,19 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         floorSwap = FloorSwap.None;
         floorStartShut = floorDoorOpened = floorLeftStart = false;
         floorClock = floorHeldFor = floorSwapMs = 0f;
-        // The walkable stair (FrontRooms3DGame.WalkableStair.cs): on only with the profile's switch and a shell factory.
-        StairRunBegin(profile);
-        PlanExit(new CellRect(startArea.x, startArea.y, startArea.width, startArea.height), startDoorCell);
+        if (!attached)
+        {
+            // The walkable stair (FrontRooms3DGame.WalkableStair.cs): on only with the profile's switch and a shell factory.
+            StairRunBegin(profile);
+            PlanExit(new CellRect(startArea.x, startArea.y, startArea.width, startArea.height), startDoorCell);
+        }
         map.ExitDoorSealed += OnExitDoorSealed;
         map.StreamFocus = map.CellCenter(startDoorCell);
         map.StartLampsNorth = 0f;
         map.StartLampsSouth = 0f;
-        map.Begin(playerRoot, false);
+        // L2: the slot was begun at prebuild (its planners armed, the door's window built and furnished): it takes the player.
+        if (attached) HandSlotPlayer();
+        else map.Begin(playerRoot, false);
         // The start rooms take Level 0's reflection at once (no blend from the title's).
         reflectionSet = false;
         UpdateReflectionZone(true);
@@ -1187,7 +1247,10 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         startRunMs = (float)watch.Elapsed.TotalMilliseconds;
 #endif
         Log("START · in place in stream room " + terminal + " · maze seed " + runSeed + " behind its door, map root " + map.transform.position + ", door cell " + startDoorCell
-            + " · " + watch.Elapsed.TotalMilliseconds.ToString("0.0", CultureInfo.InvariantCulture) + " ms (map " + createMs.ToString("0.0", CultureInfo.InvariantCulture) + ", placing " + placeMs.ToString("0.0", CultureInfo.InvariantCulture) + ")");
+            + (attached ? " · attached the prebuilt level, moved (" + moved.x.ToString("0", CultureInfo.InvariantCulture) + ", " + moved.z.ToString("0", CultureInfo.InvariantCulture)
+                + ") m, " + map.BuiltChunkCount + " chunks built, nothing built here" : "")
+            + " · " + watch.Elapsed.TotalMilliseconds.ToString("0.0", CultureInfo.InvariantCulture) + " ms (map " + createMs.ToString("0.0", CultureInfo.InvariantCulture)
+            + (attached ? ", attach " : ", placing ") + placeMs.ToString("0.0", CultureInfo.InvariantCulture) + ")");
         LogStation();
         LogExit();
     }
@@ -1907,6 +1970,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         StopTitleCorridor();
         streamLights = null;
         streamLightLevels = null;
+        streamLightsGone = 0;
         streamFade = -1f;
         inStartRooms = false;
         if (cam != null && map != null) cam.farClipPlane = map.SightDistance;
@@ -2291,6 +2355,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             // gently, for their light on the map's side and the hum that reads them.
             streamFade = 0f;
             streamLights = titleWorld.GetComponentsInChildren<Light>();
+            streamLightsGone = 0;
             streamLightLevels = new float[streamLights.Length];
             for (var i = 0; i < streamLights.Length; i++) streamLightLevels[i] = streamLights[i].enabled ? streamLights[i].intensity : 0f;
             startDoorShutAt = elapsed;
@@ -2302,20 +2367,11 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             streamFade = Mathf.Min(1f, streamFade + dt / StreamFadeSeconds);
             map.StartLampsNorth = 1f;
             for (var i = 0; i < streamLights.Length; i++)
-            {
-                if (streamLights[i] == null) continue;
-                streamLights[i].intensity = streamLightLevels[i] * (1f - streamFade);
-                if (streamFade >= 1f)
-                {
-                    // URP's per-light data requires its Light (RequireComponent): it goes first, or Unity refuses to
-                    // remove the Light ("Can't remove Light because UniversalAdditionalLightData depends on it").
-                    var urpData = streamLights[i].GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>();
-                    if (urpData != null) DestroyImmediate(urpData);
-                    Destroy(streamLights[i]);
-                }
-            }
+                if (streamLights[i] != null) streamLights[i].intensity = streamLightLevels[i] * (1f - streamFade);
             return;
         }
+        // The faded lights go a few a frame, then the rooms.
+        if (StepStreamLightTeardown()) return;
         // One room a frame, behind the shut door; the last one keeps facing the maze.
         if (roomStream.DisposeOneRoom() || map.StartAreaBuilt) return;
         // Every chunk round the rooms is gone, far out of sight: so is the last of them.
@@ -2323,6 +2379,32 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         map.ClearStartArea();
         inStartRooms = false;
         Event("start rooms", "removed");
+    }
+
+    /// <summary>
+    /// Title-time loading L2 (技术美术, 12-05 10:15): the stream's lights, faded to 0, go StreamLightsGonePerFrame a frame (each
+    /// light's URP data first, then the Light), where the fade's last frame used to take them all at once. True while this frame
+    /// had any to take; the rooms go only after the last.
+    /// </summary>
+    bool StepStreamLightTeardown()
+    {
+        if (streamLights == null || streamLightsGone >= streamLights.Length) return false;
+        var budget = StreamLightsGonePerFrame;
+        while (budget > 0 && streamLightsGone < streamLights.Length)
+        {
+            var light = streamLights[streamLightsGone];
+            streamLights[streamLightsGone] = null;
+            streamLightsGone++;
+            // Gone already (with its object): passed over without using up the step.
+            if (light == null) continue;
+            // URP's per-light data requires its Light (RequireComponent): it goes first, or Unity refuses to remove the Light
+            // ("Can't remove Light because UniversalAdditionalLightData depends on it").
+            var urpData = light.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalLightData>();
+            if (urpData != null) DestroyImmediate(urpData);
+            Destroy(light);
+            budget--;
+        }
+        return true;
     }
 
     void OnDoorMoved(Vector3 p)
@@ -4136,17 +4218,310 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         else ToggleDisplaySettings();
     }
 
-    // A new run: the scene reloads and starts in the title's first room (StartCanonicalStreamedRestart).
+    // A new run: the scene reloads and starts in the title's first room (StartCanonicalStreamedRestart). On the desktop caught
+    // card the card lifts first (ESC 2, UpdateDesktopCard) and the reload follows it, about 0.06 s on; a press while it lifts
+    // changes nothing.
     void RestartRun()
+    {
+        if (!FrontRoomsHandheld.Active && cardShown == Phase.Caught && phase == Phase.Caught && overlay != null && overlay.activeInHierarchy)
+        {
+            if (!cardLifting) LiftDesktopCard();
+            return;
+        }
+        ReloadForRetry();
+    }
+
+    void ReloadForRetry()
     {
         restart = true;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
+    // ---------- ESC 2's motion on the desktop screens (Red 2026-12-05 18:43:46, "吧所有都改了，手机的还有其他screen得也是按照
+    // 这个底层motion design 逻辑（板式照旧"; 交互设计's settings_motion/esc/design/DESIGN.md §11 with the re-deal's numbers, as
+    // 设置菜单's desktop sheet, FrontRoomsDesktopSettingsView DV f7013a46) ----------
+    // A screen's content deals in from the right: card k starts 0.04 s + k x min(0.014, 0.06 / (n - 1)) after its clock, which
+    // starts a frame early (1/60 s at most) so the frame that shows it already draws its first step; it moves in from 2.34 % of
+    // its width (24 px of the sheet's 1026 px list), (1 - OutQuart(u / 0.14)), seen OutCubic(u / 0.10) as plain alpha. It
+    // leaves right in a quicker wave from where it stands, card k at k x min(0.008, 0.04 / (n - 1)), 1.75 % of its width
+    // (18 px) over 0.05 s, linear, alpha a0 (1 - u / 0.05)^2.5. Reduce Motion (CAMERA MOTION 0 %): no move, no stagger, in
+    // Pa(OutCubic((u - 0.02) / 0.10)), out Pa(a0^(1/2.2) (1 - OutCubic(u / 0.06))). Layouts never change.
+    const float CardInShare = 24f / 1026f, CardOutShare = 18f / 1026f, CardInAt = .04f, CardInX = .14f, CardInA = .10f,
+        CardInStep = .014f, CardInSpread = .06f, CardOutS = .05f, CardOutStep = .008f, CardOutSpread = .04f,
+        CardReducedInAt = .02f, CardReducedInS = .10f, CardReducedOutS = .06f;
+
+    static float CardOutCubic(float t) { t = Mathf.Clamp01(t); var u = 1f - t; return 1f - u * u * u; }
+
+    static float CardOutQuart(float t) { t = Mathf.Clamp01(t); var u = 1f - t; return 1f - u * u * u * u; }
+
+    // What the eye reads, as an alpha: the canvas blends in linear light (the desktop sheet's Pa, SPEC §2.6).
+    static float CardPa(float seen) => Mathf.Pow(Mathf.Clamp01(seen), 2.2f);
+
+    // The beat between two cards of an n-card hand, arriving and leaving (none under Reduce Motion).
+    static float CardInStepFor(int n, bool reduced) => reduced ? 0f : Mathf.Min(CardInStep, CardInSpread / Mathf.Max(1, n - 1));
+
+    static float CardOutStepFor(int n, bool reduced) => reduced ? 0f : Mathf.Min(CardOutStep, CardOutSpread / Mathf.Max(1, n - 1));
+
+    // A card arriving, u seconds after its own start (negative before it): its x from rest and its alpha.
+    static void CardIn(float u, float width, bool reduced, out float x, out float alpha)
+    {
+        x = reduced ? 0f : width * CardInShare * (1f - CardOutQuart(u / CardInX));
+        alpha = reduced ? CardPa(CardOutCubic((u - CardReducedInAt) / CardReducedInS)) : u <= 0f ? 0f : CardOutCubic(u / CardInA);
+    }
+
+    // A card leaving right from x0 and alpha a0, u seconds after its own start.
+    static void CardOut(float u, float width, bool reduced, float x0, float a0, out float x, out float alpha)
+    {
+        var t = Mathf.Clamp01(u / CardOutS);
+        x = reduced ? x0 : x0 + width * CardOutShare * t;
+        alpha = reduced ? CardPa(Mathf.Pow(Mathf.Clamp01(a0), 1f / 2.2f) * (1f - CardOutCubic(u / CardReducedOutS)))
+            : a0 * Mathf.Pow(1f - t, 2.5f);
+    }
+
+    // The title prompt (T5's legend, and the door lesson's row under it) is a one-line prompt: each row is a card, nothing stands
+    // behind it, so it has no backdrop. Due (everything loaded, 1 s on), its cards deal in; the first key or mouse button, or the
+    // run starting, lifts them from where they stand; a pause or a catch in the first moments of play drops them at once.
+    void UpdateTitlePrompt(bool shown)
+    {
+        var now = FrontRoomsTouchMotion.Now;
+        var door = titleDoorLegend != null && DoorLessonShown;
+        var n = door ? 2 : 1;
+        if (shown != titlePromptUp)
+        {
+            titlePromptUp = shown;
+            titlePromptAt = now - Mathf.Min(FrontRoomsTouchMotion.Delta, 1f / 60f);
+            titlePromptReduced = FrontRoomsHandheld.ReduceMotion;
+            for (var k = 0; k < 2; k++)
+            {
+                titlePromptX0[k] = titlePromptX[k];
+                titlePromptA0[k] = titlePromptA[k];
+            }
+        }
+        var drop = phase != Phase.Title && phase != Phase.Playing;
+        for (var k = 0; k < 2; k++)
+        {
+            var text = k == 0 ? titleLegend : titleDoorLegend;
+            if (text == null) continue;
+            float x = 0f, a = 0f;
+            if (!drop && (k == 0 || door) && titlePromptAt > -5f)
+            {
+                // A row is measured only while it moves: landed or gone, its width changes nothing (a text layout a frame saved).
+                var since = now - titlePromptAt;
+                if (titlePromptUp)
+                {
+                    var u = since - (titlePromptReduced ? 0f : CardInAt + k * CardInStepFor(n, false));
+                    CardIn(u, u >= CardInX ? 0f : text.preferredWidth, titlePromptReduced, out x, out a);
+                }
+                else
+                {
+                    var u = since - k * CardOutStepFor(n, titlePromptReduced);
+                    CardOut(u, u >= CardOutS ? 0f : text.preferredWidth, titlePromptReduced, titlePromptX0[k], titlePromptA0[k], out x, out a);
+                }
+            }
+            titlePromptX[k] = x;
+            titlePromptA[k] = a;
+            var visible = a > 0f;
+            if (text.gameObject.activeSelf != visible) text.gameObject.SetActive(visible);
+            if (!visible) continue;
+            var rt = text.rectTransform;
+            rt.anchoredPosition = new Vector2(x, rt.anchoredPosition.y);
+            var c = text.color;
+            c.a = a;
+            text.color = c;
+        }
+    }
+
+    // ESC 2 on the desktop pause and caught cards (交互设计 draws the touch ones; the same mapping). The paper wash is the
+    // backdrop: it fades in place, OutCubic(t / 0.32), to its own .98. The frame fades in place, seen OutCubic((t - 0.03) / 0.09),
+    // drawn Pa(seen): the title, CAUGHT's subtitle, the pause card's legend rows. The content deals as cards: caught, the stats
+    // line, then TRY AGAIN with its retry chip; pause, its three action lines. The marker cuts on as its line lands (its start
+    // + 0.14 s), at once if the mouse moves it first, and goes with its line's card. TRY AGAIN reloads the scene, so the caught
+    // card lifts before it: the cards leave right in their wave, the frame fades in 0.05 s, the paper is held as it stands (the
+    // reload replaces it), then the scene reloads (RestartRun). The pause card shows only with no settings sheet
+    // (DesktopPauseIsSettings) and goes with its phase, as before.
+    const float CardBackdropS = .32f, CardFrameInAt = .03f, CardFrameInS = .09f, CardFrameOutS = .05f, CardWashAlpha = .98f;
+
+    bool CardsDealt => cardShown == Phase.Caught || cardShown == Phase.Paused;
+
+    int CardCount => cardShown == Phase.Caught ? 2 : cardShown == Phase.Paused ? 3 : 0;
+
+    Text CardText(int k) => cardShown == Phase.Caught ? (k == 0 ? menuStats : menuLines[0]) : k < menuLines.Length ? menuLines[k] : null;
+
+    // The card whose line carries the marker: TRY AGAIN, or the pause line under the mouse (else the first).
+    int MarkedCard => cardShown == Phase.Caught ? 1 : Mathf.Clamp(menuHover, 0, 2);
+
+    // A card's width, for its share of a move: its words, and on the caught card's TRY AGAIN the retry chip before them.
+    float CardWidth(int k, Text text) => text.preferredWidth + (cardShown == Phase.Caught && k == 1 ? RetryChipSpan(0) : 0f);
+
+    static void SetAlpha(Graphic g, float a)
+    {
+        if (g == null) return;
+        var c = g.color;
+        if (c.a == a) return;
+        c.a = a;
+        g.color = c;
+    }
+
+    // SetPhase's last step: a new card deals (its first step drawn on this frame); any other phase puts the old card's parts
+    // back at rest (it went with its phase).
+    void DealDesktopCard(Phase p)
+    {
+        if (FrontRoomsHandheld.Active || overlayText == null) return;
+        var card = p == Phase.Caught || (p == Phase.Paused && !displaySettingsOpen && !DesktopPauseIsSettings) ? p : Phase.Title;
+        if (card == cardShown && !cardLifting) return;
+        RestDesktopCard();
+        cardShown = card;
+        cardLifting = false;
+        if (card == Phase.Title) return;
+        cardAt = FrontRoomsTouchMotion.Now - Mathf.Min(FrontRoomsTouchMotion.Delta, 1f / 60f);
+        cardReduced = FrontRoomsHandheld.ReduceMotion;
+        cardAtRest = cardMarkerOn = false;
+        cardHoverAtDeal = menuHover;
+        for (var k = 0; k < 3; k++) cardX[k] = cardA[k] = 0f;
+        cardFrame = cardGlass = 0f;
+        UpdateDesktopCard();
+    }
+
+    // TRY AGAIN on the desktop caught card: the hand leaves from where it stands, the frame fades, the paper holds.
+    void LiftDesktopCard()
+    {
+        for (var k = 0; k < 3; k++)
+        {
+            cardX0[k] = cardX[k];
+            cardA0[k] = cardA[k];
+        }
+        cardFrame0 = cardFrame;
+        cardGlass0 = cardGlass;
+        cardLifting = true;
+        cardAtRest = false;
+        cardReduced = FrontRoomsHandheld.ReduceMotion;
+        cardAt = FrontRoomsTouchMotion.Now - Mathf.Min(FrontRoomsTouchMotion.Delta, 1f / 60f);
+        UpdateDesktopCard();
+    }
+
+    // The card's parts at rest: full strength, at the layout's x, the marker on (the paper is SetPhase's).
+    void RestDesktopCard()
+    {
+        if (overlayText == null) return;
+        var origin = overlayText.rectTransform.anchoredPosition.x;
+        SetAlpha(overlayText, 1f);
+        SetAlpha(menuSubtitle, 1f);
+        SetAlpha(menuLegend, 1f);
+        SetAlpha(menuDoorLegend, 1f);
+        SetAlpha(menuStats, 1f);
+        if (menuStats != null) menuStats.rectTransform.anchoredPosition = new Vector2(origin, menuStats.rectTransform.anchoredPosition.y);
+        foreach (var line in menuLines)
+        {
+            if (line == null) continue;
+            SetAlpha(line, 1f);
+            line.rectTransform.anchoredPosition = new Vector2(origin, line.rectTransform.anchoredPosition.y);
+        }
+        if (menuMarker != null)
+        {
+            menuMarker.enabled = true;
+            SetAlpha(menuMarker, 1f);
+        }
+        if (retryGroup != null) retryGroup.alpha = 1f;
+    }
+
+    // Each frame a card deals or lifts (UpdateDesktopMenu, before the retry chip and the marker follow their line); at rest it
+    // costs nothing.
+    void UpdateDesktopCard()
+    {
+        if (!CardsDealt || cardAtRest || overlayText == null) return;
+        if (phase != cardShown)
+        {
+            RestDesktopCard();
+            cardShown = Phase.Title;
+            cardLifting = false;
+            return;
+        }
+        var t = FrontRoomsTouchMotion.Now - cardAt;
+        var n = CardCount;
+        // The backdrop, the paper wash: rising, or held as it stood while the card lifts for the reload.
+        cardGlass = cardLifting ? cardGlass0 : CardOutCubic(t / CardBackdropS);
+        if (overlayImage != null)
+        {
+            var w = overlayImage.color;
+            overlayImage.color = new Color(w.r, w.g, w.b, CardWashAlpha * cardGlass);
+        }
+        // The frame, in place (under Reduce Motion on the content's curves).
+        cardFrame = cardLifting ? cardFrame0 * (1f - CardOutCubic(t / (cardReduced ? CardReducedOutS : CardFrameOutS)))
+            : cardReduced ? CardOutCubic((t - CardReducedInAt) / CardReducedInS) : CardOutCubic((t - CardFrameInAt) / CardFrameInS);
+        var frame = CardPa(cardFrame);
+        SetAlpha(overlayText, frame);
+        if (cardShown == Phase.Caught) SetAlpha(menuSubtitle, frame);
+        else
+        {
+            SetAlpha(menuLegend, frame);
+            SetAlpha(menuDoorLegend, frame);
+        }
+        // The content, as cards; a card is measured only while it moves.
+        var origin = overlayText.rectTransform.anchoredPosition.x;
+        var inStep = CardInStepFor(n, cardReduced);
+        var moving = false;
+        for (var k = 0; k < n; k++)
+        {
+            var text = CardText(k);
+            if (text == null) continue;
+            float x, a;
+            if (cardLifting)
+            {
+                var u = t - k * CardOutStepFor(n, cardReduced);
+                var going = u < (cardReduced ? CardReducedOutS : CardOutS);
+                CardOut(u, going ? CardWidth(k, text) : 0f, cardReduced, cardX0[k], cardA0[k], out x, out a);
+                moving |= going;
+            }
+            else
+            {
+                var u = t - (cardReduced ? 0f : CardInAt + k * inStep);
+                var coming = u < (cardReduced ? CardReducedInAt + CardReducedInS : CardInX);
+                CardIn(u, coming ? CardWidth(k, text) : 0f, cardReduced, out x, out a);
+                moving |= coming;
+            }
+            cardX[k] = x;
+            cardA[k] = a;
+            var rt = text.rectTransform;
+            rt.anchoredPosition = new Vector2(origin + x, rt.anchoredPosition.y);
+            SetAlpha(text, a);
+        }
+        // The marker: on as its line lands, or at once if the mouse moves it first; it goes with its line's card.
+        var marked = MarkedCard;
+        if (!cardMarkerOn && !cardLifting)
+            cardMarkerOn = menuHover != cardHoverAtDeal
+                || t >= (cardReduced ? CardReducedInAt + CardReducedInS : CardInAt + marked * inStep + CardInX);
+        if (menuMarker != null)
+        {
+            menuMarker.enabled = cardMarkerOn;
+            SetAlpha(menuMarker, marked < n ? cardA[marked] : 1f);
+        }
+        if (cardShown == Phase.Caught && retryBar != null)
+        {
+            if (retryGroup == null)
+            {
+                retryGroup = retryBar.Root.GetComponent<CanvasGroup>();
+                if (retryGroup == null) retryGroup = retryBar.Root.gameObject.AddComponent<CanvasGroup>();
+            }
+            retryGroup.alpha = cardA[1];
+        }
+        if (cardLifting)
+        {
+            // Lifted: the press's own act, the reload, goes ahead.
+            if (moving || cardFrame > 0f) return;
+            cardShown = Phase.Title;
+            cardLifting = false;
+            ReloadForRetry();
+            return;
+        }
+        if (moving || cardGlass < 1f || cardFrame < 1f || !cardMarkerOn) return;
+        cardAtRest = true;
+        RestDesktopCard();
+    }
+
     /// <summary>
-    /// The desktop menus' per-frame part: the T5 title legend (100 % from the title's first frame, dismissed by the
-    /// first key or mouse button, then out over LogoExitSeconds, as the wordmark leaves), the restart question's
-    /// time-out, and a new layout when the screen size or the HUD's scale changes.
+    /// The desktop menus' per-frame part: the T5 title legend (dealt in once it is due, lifted by the first key or mouse
+    /// button or the run starting: UpdateTitlePrompt), the pause and caught cards' deal and lift (UpdateDesktopCard), the
+    /// restart question's time-out, and a new layout when the screen size or the HUD's scale changes.
     /// </summary>
     void UpdateDesktopMenu()
     {
@@ -4157,35 +4532,14 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (titleLegend != null && titleLegend.text != legend) titleLegend.text = legend;
         if (menuLegend != null && menuLegend.text != legend) { menuLegend.text = legend; if (phase == Phase.Paused) LayoutDesktopMenu(); }
         if (phase == Phase.Caught && menuLines[0] != null && menuLines[0].text != CaughtLine()) LayoutDesktopMenu();
+        UpdateDesktopCard();
         UpdateRetryChip();
         if (titleLegend != null)
         {
             // Title-time loading: the legend, which carries the start prompt, shows 1 s after everything is ready, as TAP TO START.
-            var loaded = startupReady && Time.unscaledTime >= startupReadyAt + 1f;
+            var loaded = TitlePromptReady && Time.unscaledTime >= startupReadyAt + 1f;
             if (phase == Phase.Title && loaded && !titleLegendDismissed && Input.anyKeyDown) titleLegendDismissed = true;
-            var shown = phase == Phase.Title && loaded && !titleLegendDismissed;
-            titleLegendAlpha = shown ? 1f : Mathf.MoveTowards(titleLegendAlpha, 0f, Time.unscaledDeltaTime / LogoExitSeconds);
-            // Never over a card: a pause in the first moments of play drops it at once.
-            if (phase != Phase.Title && phase != Phase.Playing) titleLegendAlpha = 0f;
-            var visible = titleLegendAlpha > 0f;
-            if (titleLegend.gameObject.activeSelf != visible) titleLegend.gameObject.SetActive(visible);
-            if (visible)
-            {
-                var c = titleLegend.color;
-                c.a = titleLegendAlpha;
-                titleLegend.color = c;
-            }
-            if (titleDoorLegend != null)
-            {
-                var door = visible && DoorLessonShown;
-                if (titleDoorLegend.gameObject.activeSelf != door) titleDoorLegend.gameObject.SetActive(door);
-                if (door)
-                {
-                    var d = titleDoorLegend.color;
-                    d.a = titleLegendAlpha;
-                    titleDoorLegend.color = d;
-                }
-            }
+            UpdateTitlePrompt(phase == Phase.Title && loaded && !titleLegendDismissed);
         }
         var screen = new Vector2Int(Screen.width, Screen.height);
         var scale = hudCanvas != null ? hudCanvas.scaleFactor : 1f;
@@ -4760,6 +5114,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         UpdateMobileTouchMenu();
         // A pause opens the settings sheet straight away, desktop and phones (Red, 2026-10-24: no PAUSED card in between).
         if (p == Phase.Paused && !wasPaused && PauseIsSettings && !displaySettingsOpen) ToggleDisplaySettings();
+        // ESC 2: a desktop card deals in (UpdateDesktopCard); any other phase puts the last one's parts back at rest.
+        DealDesktopCard(p);
     }
     void OnApplicationFocus(bool focused)
     {
@@ -4795,6 +5151,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     void Update()
     {
         if (!Application.isPlaying) return;
+        TraceTitleStartFrame();   // title-time loading: the first frames the title runs, measured (FrontRooms3DGame.Prebuild.cs)
         ApplyMobileSafeAreaLayout();
         var input = FrontRoomsInput.ReadFrame();
         UpdateDesktopMenu();
@@ -4950,15 +5307,25 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             // PH3 (教程设计 40 beat 1.1): a stored plan's close-up offers the phone's input in this row once its own hints are done
             // (FrontRooms3DGame.Phone.cs).
             var phoneChip = PhoneChipLine(inspecting, out var phoneChipText, out var phoneChipFade);
+            // ESC 2: the close-up hint's exit frames (hintExitWords): its last words, at its place, on the close-up's alpha.
+            var hintExit = false;
+            if (inspecting)
+            {
+                hintExitWords = phoneChip ? null : DisplayPrompt(FrontRoomsInspect.HintText);
+                hintExitUntil = Time.unscaledTime + HintExitCap;
+            }
+            else if (!string.IsNullOrEmpty(hintExitWords) && Time.unscaledTime <= hintExitUntil && FrontRoomsInspect.HintAlpha > 0f) hintExit = true;
+            else hintExitWords = null;
             if (phoneChip) promptText.text = phoneChipText;
             else if (inspecting) promptText.text = DisplayPrompt(FrontRoomsInspect.HintText);
+            else if (hintExit) promptText.text = hintExitWords;
             else promptText.text = play && prompt != null && (keyHud == null || !keyHud.OwnsPrompt) ? DisplayPrompt(prompt) : "";
             var c = promptText.color;
-            c.a = phoneChip ? phoneChipFade : inspecting ? FrontRoomsInspect.HintAlpha : 1f;   // the hint's own alpha, not the HUD fade
+            c.a = phoneChip ? phoneChipFade : inspecting || hintExit ? FrontRoomsInspect.HintAlpha : 1f;   // the hint's own alpha, not the HUD fade
             promptText.color = c;
             if (!promptHomeSet) { promptHome = promptText.rectTransform.anchoredPosition; promptHomeSet = true; }
             var canvasHeight = hudCanvas != null ? ((RectTransform)hudCanvas.transform).rect.height : 1080f;
-            promptText.rectTransform.anchoredPosition = inspecting ? new Vector2(promptHome.x, -(canvasHeight * .5f - InspectHintBottom)) : promptHome;
+            promptText.rectTransform.anchoredPosition = inspecting || hintExit ? new Vector2(promptHome.x, -(canvasHeight * .5f - InspectHintBottom)) : promptHome;
         }
         if (holdBar != null)
         {
@@ -5196,6 +5563,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     void OnDestroy()
     {
         EndTitleFirst();   // title-time loading L3: never leave the Editor's pump held or its async camera pointing at this camera
+        FrontRoomsCurtainSilence.Set(this, 0f);   // and never leave the sound held down by a curtain that is gone
+        EndTitlePreloads();   // nor the async loading priority held for the title's preloads
         SaveEvents();
         FrontRoomsWayCueDriver.ArrowsTurned -= OnArrowsTurned;
 #if UNITY_EDITOR

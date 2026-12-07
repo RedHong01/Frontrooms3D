@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root xmlns:android="http://schemas.android.com/apk/res/android">
+    <gameActivityClassAdditions>
+        <insert><![CDATA[
+    private android.hardware.SensorManager frontRoomsSensorManager;
+    private android.hardware.Sensor frontRoomsGyro;
+    private boolean frontRoomsGyroChecked;
+    private boolean frontRoomsGyroTracking;
+    private long frontRoomsGyroStartedAt;
+    private long frontRoomsGyroSampleAt;
+    private float frontRoomsGyroX;
+    private float frontRoomsGyroY;
+    private final android.hardware.SensorEventListener frontRoomsGyroListener =
+        new android.hardware.SensorEventListener()
+        {
+            public void onSensorChanged(android.hardware.SensorEvent event)
+            {
+                synchronized (GameActivity.this)
+                {
+                    if (!frontRoomsGyroTracking || event.timestamp < frontRoomsGyroStartedAt) return;
+                    frontRoomsGyroX = event.values[0];
+                    frontRoomsGyroY = event.values[1];
+                    frontRoomsGyroSampleAt = event.timestamp;
+                }
+            }
+
+            public void onAccuracyChanged(android.hardware.Sensor sensor, int accuracy) {}
+        };
+
+    public synchronized boolean AndroidThunkJava_FrontRoomsHasGyro()
+    {
+        if (!frontRoomsGyroChecked)
+        {
+            frontRoomsGyroChecked = true;
+            frontRoomsSensorManager = (android.hardware.SensorManager) getSystemService(SENSOR_SERVICE);
+            if (frontRoomsSensorManager != null)
+                frontRoomsGyro = frontRoomsSensorManager.getDefaultSensor(android.hardware.Sensor.TYPE_GYROSCOPE);
+        }
+        return frontRoomsGyro != null;
+    }
+
+    @SuppressWarnings("deprecation")
+    public synchronized float[] AndroidThunkJava_FrontRoomsGyroRate(boolean tracking)
+    {
+        if (!AndroidThunkJava_FrontRoomsHasGyro()) return null;
+        if (tracking != frontRoomsGyroTracking)
+        {
+            frontRoomsGyroSampleAt = 0;
+            if (tracking)
+            {
+                frontRoomsGyroStartedAt = android.os.SystemClock.elapsedRealtimeNanos();
+                frontRoomsGyroTracking = frontRoomsSensorManager.registerListener(frontRoomsGyroListener,
+                    frontRoomsGyro, android.hardware.SensorManager.SENSOR_DELAY_GAME,
+                    new android.os.Handler(android.os.Looper.getMainLooper()));
+            }
+            else
+            {
+                frontRoomsGyroTracking = false;
+                frontRoomsSensorManager.unregisterListener(frontRoomsGyroListener);
+            }
+        }
+        if (!frontRoomsGyroTracking || frontRoomsGyroSampleAt == 0 ||
+            android.os.SystemClock.elapsedRealtimeNanos() - frontRoomsGyroSampleAt > 250_000_000L) return null;
+        final int rotation = getWindowManager().getDefaultDisplay().getRotation();
+        return new float[] {frontRoomsGyroX, frontRoomsGyroY, rotation};
+    }
+
+    public boolean AndroidThunkJava_FrontRoomsReduceMotion()
+    {
+        try
+        {
+            return android.provider.Settings.Global.getFloat(getContentResolver(),
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1.0f) <= 0.0f;
+        }
+        catch (RuntimeException e)
+        {
+            return false;
+        }
+    }
+
+    public void AndroidThunkJava_FrontRoomsClaimRightEdge(final int left, final int top, final int right, final int bottom)
+    {
+        if (android.os.Build.VERSION.SDK_INT < 29) return;
+        runOnUiThread(() -> {
+            java.util.ArrayList<android.graphics.Rect> rects = new java.util.ArrayList<>();
+            if (right > left && bottom > top)
+                rects.add(new android.graphics.Rect(left, top, right, bottom));
+            getWindow().setSystemGestureExclusionRects(rects);
+        });
+    }
+        ]]></insert>
+    </gameActivityClassAdditions>
+    <gameActivityOnPauseAdditions>
+        <insert><![CDATA[
+        AndroidThunkJava_FrontRoomsGyroRate(false);
+        ]]></insert>
+    </gameActivityOnPauseAdditions>
+</root>

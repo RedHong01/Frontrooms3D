@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "FrontRoomsWalkableStairLighting.h"
+#include "FrontRoomsStairReceptacle.h"
 
 class AActor;
 class AFrontRoomsStreamedDoor;
@@ -13,7 +14,7 @@ class UMaterialInterface;
 
 struct FFrontRoomsVestibuleScene
 {
-    bool Build(AActor& Owner, USceneComponent& Parent, UStaticMesh& Cube, const FTransform& SouthThreshold);
+    bool Build(AActor& Owner, USceneComponent& Parent, UStaticMesh& Cube, const FTransform& SouthThreshold, int32 DepartingFloor = 1);
     void JoinNextFloor(AActor& Owner, UStaticMesh& Cube, float CeilingMetres, UMaterialInterface* Paper);
     void Destroy(AActor& Owner);
     void SealSouth();
@@ -26,7 +27,9 @@ private:
     TWeakObjectPtr<USceneComponent> Root;
     TWeakObjectPtr<AFrontRoomsStreamedDoor> Door;
     TWeakObjectPtr<UStaticMeshComponent> SouthLeaf;
+    TWeakObjectPtr<UStaticMeshComponent> SouthExitPlate;
     TWeakObjectPtr<UBoxComponent> SouthCollision;
     FFrontRoomsWalkableStairLighting Lighting;
+    FFrontRoomsStairReceptacle Receptacle;
     TArray<TWeakObjectPtr<USceneComponent>> Parts;
 };

@@ -11,6 +11,8 @@ family's method), so the lite (cut-out, bead or kit, glass) stays through every 
   Kit_DoorLeafBreak_SteelRun_DA  new, SteelRun_DA F5 minus the same window; shares the steel family's
 
 Each sidecar keeps the landed family's motifs, throws, palettes and anchors (read from the landed base's .json); parts body_L0..L2.
+Kit_DoorLeafBreak_Steel_DA is written only here (interact_door_leaf_steel_da_break.py writes the cassettes and checks its family
+fields against this sidecar, 3D建模 2026-12-05). A re-run gives the same sidecars (the "door_vision" tag is added once).
 
 Run (one Blender, headless; after the leaf kits):
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup \
@@ -88,7 +90,12 @@ def main(argv):
                     intactTris=[intact_tris.get(lv, 0) for lv in (0, 1, 2)])
         if src != name:
             meta["note"] = "base only: its cassettes, debris and throws are %s's (the window stays clear of the lite)" % src
-        tags = [t for t in meta.pop("tags", []) if t not in ("door", "door_break")] + ["door_vision"]
+        tags = [t for t in meta.pop("tags", []) if t not in ("door", "door_break")]
+        if "door_vision" not in tags:
+            # once (3D建模, 2026-12-05): a re-run reads the sidecars this wrote (Veneer and Steel their own, Ward and SteelRun
+            # those two) and appended one more each time. The landed sidecars hold it twice (the 10-30 run read sidecars an
+            # earlier run had tagged): kept, so they and door_break_map_bases.py's copies of Steel_DA's tags stay as landed.
+            tags.append("door_vision")
         tris = kc.export(models, name, {"body_L%d" % lv: p for lv, p in bodies.items()}, geos, meta=meta, tags=tags)
         print("[lite bases] %s body tris %s (intact %s)" % (name, [tris.get("body_L%d" % lv) for lv in (0, 1, 2)], meta["intactTris"]))
     print("[lite bases] OK")

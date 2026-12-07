@@ -238,9 +238,13 @@ bool FFrontRoomsRunRestack::Build(AActor& Owner, USceneComponent& Head, bool bPh
 
 bool FFrontRoomsRunRestack::Sample(const Run::Motion& Motion, FVector Eye, FCueSink Sink)
 {
+    return Sample(Motion.RestackStep(),Motion.Current(),Eye,Sink);
+}
+
+bool FFrontRoomsRunRestack::Sample(const Run::Step* Step,const Run::Pose& Pose,FVector Eye,FCueSink Sink)
+{
     if (!Runtime || !Runtime->Head.IsValid()) return false;
     auto& State = *Runtime;
-    const auto* Step = Motion.RestackStep();
     if (!Step)
     {
         if (State.Current)
@@ -252,7 +256,6 @@ bool FFrontRoomsRunRestack::Sample(const Run::Motion& Motion, FVector Eye, FCueS
         return false;
     }
 
-    const auto& Pose = Motion.Current();
     if (!State.Current || State.ActiveStep != Pose.step)
     {
         if (State.Current) State.Fire(State.Current->Duration, Sink);

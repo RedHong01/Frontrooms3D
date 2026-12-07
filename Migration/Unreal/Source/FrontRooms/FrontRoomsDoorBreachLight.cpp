@@ -55,7 +55,7 @@ namespace FrontRoomsDoorBreachLight
         Light->SetOuterConeAngle(OuterHalfAngleDegrees);
         Light->SetInnerConeAngle(InnerHalfAngleDegrees);
         Light->SetAttenuationRadius(RangeCm);
-        Light->SetLightColor(FLinearColor(1.f, .93f, .80f));
+        Light->SetLightColor(FLinearColor(1.f, .93f, .80f), false);
         Light->SetCastShadows(true);
         Light->SetVolumetricScatteringIntensity(0.f);
         Apply(*Light, 0.f);

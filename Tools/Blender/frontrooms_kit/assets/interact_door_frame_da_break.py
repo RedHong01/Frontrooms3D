@@ -60,6 +60,9 @@ FLARE_Z, FLARE_SPAN = 1.0, 0.998 + da.STEEL_FACE - 0.003 - 1.0
 # The soffit stands 2 mm off the wall's end (Z 1.0), so a dent stays under 2 mm: past it the wall's end shows through the frame as a
 # lens of wallpaper (F4's door trim no longer hides it; a deeper dent never showed anyway, the old trim's face clipped it at 2 mm).
 STEEL_AMP = {"D2": dict(dent=0.0012, flare=0.002, fin=35.0), "TORN": dict(dent=0.0018, flare=0.005, fin=70.0)}
+# The strike box is the only part deeper than the soffit sheet's back (Z 0.9995): its front Z 0.9996, its back 1.0026 (L0 only).
+# It stops BOX_GAP behind the furthest the soffit's front reaches in a stage (steel_field; 3D建模, 2026-12-05).
+BOX_Z, BOX_GAP = 0.99955, 0.0001
 
 
 def s3(t):
@@ -159,6 +162,11 @@ def steel_field(st):
     a = STEEL_AMP[st]
     import math
     th = math.radians(a["fin"])
+    # 3D建模, 2026-12-05: TORN's dent takes the soffit's front to the clamp (Z 0.9997), where it lay exactly on the strike box's
+    # front (clamped there too): the box's rim beside the strike cutout (X 0.016-0.0175) z-fought with the soffit in view, and the
+    # crushed fin's fold met the box under the fin. The box now stops BOX_GAP behind the soffit's furthest reach in the stage;
+    # D2's dent stops short of the clamp, so D2 keeps 0.9997.
+    box_top = max(0.9997, min(LINING_Z + a["dent"], 0.9997) + BOX_GAP)
 
     def fld(p, _v):
         X, Y, Z = p
@@ -175,7 +183,7 @@ def steel_field(st):
             nz = LINING_Z - (-X * math.sin(t) + d * math.cos(t))
         if Z < 1.0035 and ax < 0.075:
             nz += a["dent"] * w * (1.0 - s3((ax - 0.025) / 0.045))
-            nz = max(Z, min(nz, 0.9997))  # the strike box starts at Z 0.9996: the dent must stop short of the wall's end at Z 1.0
+            nz = max(Z, min(nz, box_top if Z > BOX_Z else 0.9997))  # the strike box starts at Z 0.9996: the dent must stop short of the wall's end at Z 1.0
         if X > FLARE_X:
             nx += a["flare"] * w * (1.0 - s3((Z - FLARE_Z) / FLARE_SPAN))
         return (nx, Y, nz)
@@ -194,6 +202,17 @@ def steel_stage(zone, st, lod):
     for z in ((1.008, 1.018, 1.033) if lod == 0 else (1.016,) if lod == 1 else ()):
         kc.cut(pc, "Z", z, band())
     kc.deform(pc, steel_field(st))
+    # The dent's clamp (Z 0.9997) meets the soffit sheet's front (Z 0.998) and back (Z 0.9995) where TORN peaks: the strike
+    # cutout's edge faces between them (X +-0.016, L0 planes Y 0.946..0.970) collapse to zero area. They draw nothing and have no
+    # normal (the FBX held (0, 0, 0) on their 8 corners since 10-30, W/modeling/break_normals 2026-12-05): drop them, only faces
+    # whose every edge keeps another face (no vertex, edge or opening is lost). kc.to_object's triangulation of the cuts' n-gons
+    # runs first, as it would, so the triangles do not take the deleted faces' slots and every other face keeps its order.
+    def flat():
+        return [f for f in pc.bm.faces if f.calc_area() == 0.0 and all(len(e.link_faces) == 2 for e in f.edges)]
+    if flat():
+        import bmesh
+        bmesh.ops.triangulate(pc.bm, faces=[f for f in pc.bm.faces if len(f.verts) > 4], quad_method="BEAUTY", ngon_method="BEAUTY")
+        bmesh.ops.delete(pc.bm, geom=flat(), context="FACES_ONLY")
     return pc
 
 

@@ -36,10 +36,9 @@ struct FFrontRoomsCampaignWallpaper
     bool bStarted = false;
     EFrontRoomsRelayRigState LastRelayState = EFrontRoomsRelayRigState::Dormant;
 
-    void Publish(FVector Origin, float DeltaSeconds, bool bPaused)
+    void Publish(FVector Origin)
     {
-        Ink.SetPaused(bPaused);
-        const auto& Clock = Ink.Tick(DeltaSeconds, ReduceWallpaperMotion()).printClock;
+        const auto& Clock = Ink.Output().printClock;
         Materials.Update(Origin, Pixels, FLinearColor(Clock[0], Clock[1], Clock[2], Clock[3]));
     }
 };
@@ -146,7 +145,14 @@ void AFrontRoomsProceduralWorld::TickWallpaper(FVector PlayerFeet, float DeltaSe
         for (const auto Next : Transitions) ApplyRelayState(Next);
         ApplyRelayState(Frame->RelayState);
     }
+    State.Ink.SetPaused(false);
+    State.Ink.SetHold(Print::HoldReason::Cue, State.Cues.HoldPrint());
+    State.Ink.Tick(DeltaSeconds, View.turnOnly);
+    View.wallOnK00 = State.Ink.State().frame == 0.0;
+    const bool bCapWasReached = State.Cues.ReachedK00Cap();
     State.Cues.Tick(DeltaSeconds, View);
+    if (!bCapWasReached && State.Cues.ReachedK00Cap())
+        UE_LOG(LogFrontRoomsWallpaper, Warning, TEXT("The waypoint cue reached its 2-second wait for wallpaper K00."));
 
     State.Pixels.Reset();
     if (State.Cues.HoldPrint())
@@ -157,11 +163,15 @@ void AFrontRoomsProceduralWorld::TickWallpaper(FVector PlayerFeet, float DeltaSe
             State.Pixels.Emplace(Pixel.from, Pixel.to, Pixel.blend, Pixel.alpha);
     }
     State.Ink.SetHold(Print::HoldReason::Cue, State.Cues.HoldPrint());
-    State.Publish(GetActorLocation(), DeltaSeconds, false);
+    State.Publish(GetActorLocation());
 }
 
 void AFrontRoomsProceduralWorld::UpdatePausedWallpaper()
 {
     if (Wallpaper && Wallpaper->bStarted)
-        Wallpaper->Publish(GetActorLocation(), static_cast<float>(FApp::GetDeltaTime()), true);
+    {
+        Wallpaper->Ink.SetPaused(true);
+        Wallpaper->Ink.Tick(static_cast<float>(FApp::GetDeltaTime()), ReduceWallpaperMotion());
+        Wallpaper->Publish(GetActorLocation());
+    }
 }

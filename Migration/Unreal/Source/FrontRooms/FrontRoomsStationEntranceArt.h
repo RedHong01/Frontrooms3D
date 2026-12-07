@@ -23,6 +23,7 @@ namespace FrontRoomsStationEntranceArt
         bool Mount(AActor& Owner, USceneComponent& Root, FVector DoorLine,
             TArray<TWeakObjectPtr<USceneComponent>>& Owned);
         void ReturnToDataWall();
+        void RefreshBusinessHours(FStringView Language);
         void SelectDetail(FVector Eye, double VerticalFovDegrees);
         bool StartLockedRattle(int32 LeafIndex, FVector From);
         void TickLockedRattles(float DeltaSeconds);

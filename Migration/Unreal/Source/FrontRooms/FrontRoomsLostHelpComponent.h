@@ -17,6 +17,7 @@ class UStaticMesh;
 struct FHitResult;
 struct FFrontRoomsLostHelpState;
 struct FFrontRoomsLostSheetPrint;
+namespace frontrooms::migration::lost_sheet_print { struct Side; }
 
 struct FFrontRoomsLostHelpChunk
 {
@@ -49,6 +50,9 @@ struct FFrontRoomsLostHelpFrame
     bool bExitLocked = false;
     bool bStationFloor = false;
     TOptional<FIntPoint> StationRoom;
+    bool bPrintHandheld = false;
+    bool bPrintReduceFlashing = false;
+    bool bPrintCaught = false;
 };
 
 struct FFrontRoomsLostHelpCallbacks
@@ -61,6 +65,9 @@ struct FFrontRoomsLostHelpCallbacks
     TFunction<TArray<FIntPoint>(frontrooms::migration::GridCoord)> RouteFrom;
     TFunction<EFrontRoomsSheetBlocker(const UPrimitiveComponent&)> ClassifyBlocker;
     TFunction<bool(const frontrooms::migration::SheetSpot&)> WallFixturesClear;
+    using FSheetSide = frontrooms::migration::lost_sheet_print::Side;
+    TFunction<bool(frontrooms::migration::GridCoord, frontrooms::migration::GridCoord, FSheetSide&)> QueryPrintSide;
+    TFunction<bool(FIntPoint, frontrooms::migration::ModuleLamp&, float&)> QueryPrintLamp;
 
     // Frame A may pre-shift expired unbuilt records. Frame B verifies fresh
     // records, prepares hidden scene replacements and commits all-or-none.
@@ -73,6 +80,7 @@ struct FFrontRoomsReadableSheet
     uint64 Id = 0;
     FVector Face = FVector::ZeroVector;
     UTexture* Print = nullptr;
+    bool bBottomUp = false;
 };
 
 UCLASS()

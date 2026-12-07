@@ -1,0 +1,182 @@
+#include "/Engine/Public/Platform.ush"
+#include "/Engine/Private/Common.ush"
+
+struct FRunGritGrain
+{
+    float3 P0;
+    float StartTime;
+    float3 V0;
+    uint Packed;
+};
+
+StructuredBuffer<FRunGritGrain> Ring;
+float4x4 SourceMetresToClip;
+float3 SourceEyeMetres;
+float2 HalfViewSize;
+float ProjectionY;
+float2 FogDepthProjection;
+float Clock;
+float FloorMetres;
+uint NumLights;
+float4 AmbientPolynomial[9];
+float4 LightPosition[64];
+float4 LightDirection[64];
+float4 LightColor[64];
+float SourceFarMetres;
+
+Texture2D<float4> GrainAtlas;
+SamplerState GrainSampler;
+float3 FogLinearColor;
+float2 FogParameters;
+uint FogMode;
+
+struct FGrainRaster
+{
+    float4 Position : SV_Position;
+    float2 UV : TEXCOORD0;
+    nointerpolation float3 Lit : TEXCOORD1;
+    nointerpolation float4 Coverage : TEXCOORD2; // atlas frame, reserved, aspect, opacity
+    nointerpolation float FogDepth : TEXCOORD3;
+};
+
+uint GrainHash(uint X)
+{
+    X ^= X >> 16u;
+    X *= 0x7feb352du;
+    X ^= X >> 15u;
+    X *= 0x846ca68bu;
+    return X ^ (X >> 16u);
+}
+
+void Fall(FRunGritGrain G, float Drag, float Terminal, float Age, out float3 P, out float3 V)
+{
+    const float3 EndVelocity = float3(0, -Terminal, 0);
+    const float Decay = exp(-Drag * Age);
+    P = G.P0 + EndVelocity * Age + (G.V0 - EndVelocity) * ((1 - Decay) / Drag);
+    V = EndVelocity + (G.V0 - EndVelocity) * Decay;
+}
+
+float WrapDiffuse(float3 N, float3 L)
+{
+    return saturate((dot(N, L) + .3) / 1.3);
+}
+
+float3 Ambient(float3 N)
+{
+    const float3 A = AmbientPolynomial[0].rgb;
+    const float3 B = AmbientPolynomial[1].rgb*N.x + AmbientPolynomial[2].rgb*N.y + AmbientPolynomial[3].rgb*N.z;
+    const float3 C = AmbientPolynomial[4].rgb*(N.x*N.y) + AmbientPolynomial[5].rgb*(N.y*N.z) +
+                     AmbientPolynomial[6].rgb*(N.z*N.z) + AmbientPolynomial[7].rgb*(N.z*N.x) +
+                     AmbientPolynomial[8].rgb*(N.x*N.x - N.y*N.y);
+    return max(A + B + C, 0);
+}
+
+float3 Lighting(float3 P, float3 N)
+{
+    float3 Result = Ambient(N);
+    uint Selected = 0;
+    [loop] for (uint Index = 0; Index < NumLights && Selected < 8u; ++Index)
+    {
+        const float3 Offset = LightPosition[Index].xyz - P;
+        const float D2 = max(dot(Offset, Offset), 6.103515625e-5);
+        const float3 L = Offset * rsqrt(D2);
+        const float Factor = D2 * LightPosition[Index].w;
+        const float RangeFade = saturate(1 - Factor * Factor);
+        const float Cone = saturate(dot(-LightDirection[Index].xyz, L) * LightDirection[Index].w + LightColor[Index].w);
+        if (RangeFade <= 0 || Cone <= 0) continue;
+        ++Selected;
+        Result += LightColor[Index].rgb * ((RangeFade*RangeFade*Cone*Cone) / D2) * WrapDiffuse(N, L);
+    }
+    return Result;
+}
+
+float GRITSrgbToLinear(float X)
+{
+    return X <= .04045 ? X / 12.92 : pow((X + .055) / 1.055, 2.4);
+}
+
+FGrainRaster RunGritVS(uint Vertex : SV_VertexID)
+{
+    FGrainRaster Out = (FGrainRaster)0;
+    Out.Position = float4(0, 0, -1, 1);
+    const uint Index = Vertex / 6u;
+    const uint CornerIndex = Vertex % 6u;
+    const FRunGritGrain G = Ring[Index];
+    const float Age = Clock - G.StartTime;
+    if (Age < 0 || Age >= 2.6) return Out;
+
+    const float Diameter = .0001 * exp((float)(G.Packed >> 24u) / 255.0 * 2.9957);
+    const float Terminal = min(.7 * pow(Diameter / .0001, .83), 9);
+    const float Drag = 9.81 / Terminal;
+    float3 P, V;
+    Fall(G, Drag, Terminal, Age, P, V);
+    const float Rest = FloorMetres + Diameter * .5;
+    if (P.y < Rest)
+    {
+        float T = Age;
+        [unroll] for (uint Step = 0; Step < 4; ++Step)
+        {
+            Fall(G, Drag, Terminal, T, P, V);
+            T = max(0, T - (P.y - Rest) / min(V.y, -.05));
+        }
+        Fall(G, Drag, Terminal, T, P, V);
+        P.y = Rest;
+        V = 0;
+    }
+    const float4 Clip = mul(float4(P - SourceEyeMetres, 1), SourceMetresToClip);
+    if (Clip.w <= FogDepthProjection.x * 100 || Clip.w > SourceFarMetres * 100) return Out;
+    const float4 Previous = mul(float4(P - V / 120.0 - SourceEyeMetres, 1), SourceMetresToClip);
+    const float2 Centre = Clip.xy / Clip.w * HalfViewSize;
+    const float2 Earlier = Previous.w > .01 ? Previous.xy / Previous.w * HalfViewSize : Centre;
+    const float2 Motion = Centre - Earlier;
+    const float Length = length(Motion);
+    const float2 Along = Length > .001 ? Motion / Length : float2(0, 1);
+    const float2 Across = float2(-Along.y, Along.x);
+    const float Streak = min(Length, 24.0);
+    const float DepthMetres = Clip.w * .01;
+    const float Gain = lerp(1.0, 1.5, saturate((DepthMetres - 1.2) / 1.8));
+    const float DiameterPixels = Diameter * Gain * HalfViewSize.y * ProjectionY / DepthMetres;
+    const float Width = max(DiameterPixels, 1.0);
+    const float Opacity = saturate(DiameterPixels) * (1 - smoothstep(1.7, 2.6, Age));
+    const float2 Corner = float2(CornerIndex == 1 || CornerIndex == 2 || CornerIndex == 4,
+                                 CornerIndex == 2 || CornerIndex == 4 || CornerIndex == 5);
+    const float2 Screen = Centre + Along * ((Corner.y - .5) * (Streak + Width) - .5 * Streak) +
+                          Across * ((Corner.x - .5) * Width);
+    Out.Position = float4(Screen / HalfViewSize * Clip.w, Clip.z, Clip.w);
+    Out.UV = Corner;
+
+    const uint Seed = GrainHash(Index * 2654435761u + 977u);
+    const float Tumble = Clock * (2.0 + (float)(Seed & 7u)) + (float)((Seed >> 8u) & 255u) * .0245;
+    const float Azimuth = (float)((Seed >> 16u) & 255u) * 2.39996;
+    float3 N = float3(sin(Tumble) * cos(Azimuth), cos(Tumble), sin(Tumble) * sin(Azimuth));
+    if (dot(N, SourceEyeMetres - P) < 0) N = -N;
+    const float3 RGB = (float3)uint3(G.Packed & 255u, (G.Packed >> 8u) & 255u, (G.Packed >> 16u) & 255u) / 255.0;
+    const float3 Albedo = float3(GRITSrgbToLinear(RGB.r), GRITSrgbToLinear(RGB.g), GRITSrgbToLinear(RGB.b));
+    Out.Lit = Albedo * Lighting(P, N);
+    Out.Coverage = float4((float)(Seed & 7u), 0,
+                          (Streak + Width) / Width, Opacity);
+    Out.FogDepth = max((DepthMetres - FogDepthProjection.x) * FogDepthProjection.y, 0);
+    return Out;
+}
+
+float4 RunGritPS(FGrainRaster In) : SV_Target0
+{
+    const float Aspect = max(In.Coverage.z, 1.0);
+    const float U = In.UV.y * Aspect;
+    const float V = U < .5 ? U : (Aspect - U < .5 ? 1 - (Aspect - U) : .5);
+    const float Alpha = GrainAtlas.Sample(GrainSampler, float2((In.Coverage.x + In.UV.x) / 8.0, V)).r;
+    // Unity resolves the authored four-sample alpha-to-coverage into scene color.
+    // Blend its expected coverage on the native single-sample deferred target.
+    const float Coverage = In.Coverage.w * Alpha;
+    if (Coverage < 1.0 / 255.0) discard;
+
+    float FogTransmission = 1;
+    if (FogMode == 1u) FogTransmission = saturate(In.FogDepth * FogParameters.x + FogParameters.y);
+    if (FogMode == 2u) FogTransmission = exp2(-FogParameters.x * In.FogDepth);
+    if (FogMode == 3u)
+    {
+        const float F = FogParameters.x * In.FogDepth;
+        FogTransmission = exp2(-F*F);
+    }
+    return float4(lerp(FogLinearColor, In.Lit, FogTransmission) * View.PreExposure, Coverage);
+}

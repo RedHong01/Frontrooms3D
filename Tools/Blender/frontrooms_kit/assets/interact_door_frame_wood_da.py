@@ -42,7 +42,14 @@ import interact_door_da_common as da
 NAME = "Kit_DoorFrame_Wood_DA"
 # KIT-LOD1 (2026-11-13, Red 11-13 00:31): the lower levels changed what a player reads at the switch (audit in
 # W/structures_assets/kits/kit_lod1/audit). LOD2 rebuilt.
-LOD_LEVELS = {1: "keep", 2: "q"}
+# 3D建模, 2026-12-05 (W/modeling/break_generators, NOTES.md section 5), agreed by 游戏视觉 12-05 12:0x on two conditions:
+# LOD2 is a copy of the hand-built LOD1 ("old1", 892 tris: LOD0's casing, head, saddle and seals, no strike pocket, 32-segment
+# caps) instead of the "q" rebuild, which came out equal to LOD0 (1676 tris). The 12 m switch (24 m on Ultra) now swaps
+# identical meshes, an intact wood frame past it draws 784 tris less, and Kit_DoorFrameBreak_Wood_DA cuts its L2 from this
+# level. Gates (Cycles, lit room, vertical FOV 76 deg, eye 1.62 m, 1920 x 1440, seed 7): G1 LOD1 vs this LOD2 at 12 / 24 m:
+# 0 / 0 px over 8 sRGB levels (the frame's pixels equal); G2 the 11-13 LOD2 vs this LOD2 at 12 / 20 / 24 / 30 m: 0 / 0 / 0 / 0 px
+# over 8, max 1 level (seed 7 vs 8 alone: 26 / 24 / 18 / 30), and no lost profile, edge or reveal at 4x (casings, head, saddle).
+LOD_LEVELS = {1: "keep", 2: "old1"}
 LOD1_RATIO = 0.40
 LOD2_RATIO = 0.09
 LOD_DISTANCES = (4.0, 12.0, None)

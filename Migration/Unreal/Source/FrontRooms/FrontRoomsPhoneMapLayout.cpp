@@ -179,10 +179,10 @@ TOptional<FVector2D> FFrontRoomsPhoneMapLayout::RoomCentre(const FFrontRoomsPhon
 }
 
 FFrontRoomsPhoneMapLayout FFrontRoomsPhoneMapLayout::Make(const FFrontRoomsPhoneFloorRecord& Record, int32 Top,
-    int32 Zoom, bool bLiveFloor, TOptional<FVector2D> Pan)
+    int32 Zoom, bool bLiveFloor, TOptional<FVector2D> Pan, int32 Bottom)
 {
     FFrontRoomsPhoneMapLayout Layout;
-    Layout.Area = FIntRect(0, Top, Width, NameY - 1);
+    Layout.Area = FIntRect(0, Top, Width, Bottom - 1);
     static constexpr int32 ZoomDots[] = { 5, 8, 12 };
     Layout.CellDots = ZoomDots[FMath::Clamp(Zoom, 0, UE_ARRAY_COUNT(ZoomDots) - 1)];
     if (Record.Cells.IsEmpty()) return Layout;
@@ -219,6 +219,58 @@ FFrontRoomsPhoneMapLayout FFrontRoomsPhoneMapLayout::Make(const FFrontRoomsPhone
     const int32 CentreY = static_cast<int32>(FMath::RoundHalfToEven(Layout.Centre.Y * Layout.CellDots));
     Layout.Origin = FIntPoint(Layout.Area.Width() / 2 - CentreX, Top + Layout.Area.Height() / 2 + CentreY);
     return Layout;
+}
+
+TArray<FFrontRoomsPhoneSpotMarkTile> FFrontRoomsPhoneMapLayout::SpotMarkTiles(
+    const FFrontRoomsPhoneFloorRecord& Record, TConstArrayView<FIntPoint> IconSizes) const
+{
+    const auto Beside = [](const TArray<FIntPoint>& PlanCells, FIntPoint Cell)
+    {
+        return PlanCells.ContainsByPredicate([Cell](FIntPoint At)
+        {
+            return FMath::Abs(int64(At.X) - Cell.X) <= 1 && FMath::Abs(int64(At.Y) - Cell.Y) <= 1;
+        });
+    };
+    struct FRow
+    {
+        FIntPoint Cell;
+        TArray<EFrontRoomsPhoneMapMark, TInlineAllocator<3>> Marks;
+    };
+    TArray<FRow> Rows;
+    TMap<FIntPoint, int32> RowByCell;
+    for (const auto& Mark : Record.Marks)
+    {
+        const int32 Index = static_cast<int32>(Mark.Kind);
+        if (IsRoomMark(Mark.Kind) || !IconSizes.IsValidIndex(Index) ||
+            IconSizes[Index].X <= 0 || IconSizes[Index].Y <= 0) continue;
+        if ((Mark.Kind == EFrontRoomsPhoneMapMark::Exit && Beside(Record.Exits, Mark.Address)) ||
+            (Mark.Kind == EFrontRoomsPhoneMapMark::StairDoor && Beside(Record.Stairs, Mark.Address))) continue;
+        int32* Row = RowByCell.Find(Mark.Address);
+        if (!Row) Row = &RowByCell.Add(Mark.Address, Rows.Add({Mark.Address, {}}));
+        Rows[*Row].Marks.AddUnique(Mark.Kind);
+    }
+
+    TArray<FFrontRoomsPhoneSpotMarkTile> Result;
+    for (const auto& Row : Rows)
+    {
+        const FVector2D CentreOfCell = CellCentre(Row.Cell);
+        const FIntPoint RowInk = At(CentreOfCell);
+        const double CentreX = Origin.X + CentreOfCell.X * CellDots;
+        const double CentreY = Origin.Y - CentreOfCell.Y * CellDots;
+        // FrontRoomsPhoneMapDots.LayOut: centre the whole row and leave three dots between glyphs.
+        constexpr int32 MarkGap = 3;
+        int32 RowWidth = MarkGap * (Row.Marks.Num() - 1);
+        for (const auto Kind : Row.Marks) RowWidth += IconSizes[static_cast<int32>(Kind)].X;
+        int32 X = FMath::FloorToInt(CentreX - RowWidth * .5);
+        for (const auto Kind : Row.Marks)
+        {
+            const FIntPoint Size = IconSizes[static_cast<int32>(Kind)];
+            const FIntPoint TopLeft(X, FMath::FloorToInt(CentreY - Size.Y * .5));
+            Result.Add({Kind, Row.Cell, FIntRect(TopLeft, TopLeft + Size), RowInk});
+            X += Size.X + MarkGap;
+        }
+    }
+    return Result;
 }
 
 FVector2D FFrontRoomsPhoneMapLayout::CellCentre(FIntPoint Cell) const

@@ -1,6 +1,6 @@
 #include "FrontRoomsExitEnvironment.h"
 #include "FrontRoomsDeskFob.h"
-#include "FrontRoomsSurfaceBinding.h"
+#include "FrontRoomsExitSignComponent.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/SceneComponent.h"
@@ -8,7 +8,6 @@
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Math/RotationMatrix.h"
 
 namespace
@@ -134,23 +133,20 @@ bool BuildFrontRoomsExitEnvironment(AActor& Owner, USceneComponent& Root, const 
 
     // FrontRoomsMapWorld.MountExitSign uses the steel frame exit_sign_p socket.
     // The flat sign and the side-readable blade share the same wall-facing origin.
-    UStaticMesh* Mesh = ExitKit(bCorridorPastExit ? TEXT("Kit_ExitSign_End") : TEXT("Kit_ExitSign"));
+    const TCHAR* Kit = bCorridorPastExit ? TEXT("Kit_ExitSign_End") : TEXT("Kit_ExitSign");
+    UStaticMesh* Mesh = ExitKit(Kit);
     if (!Mesh || (FloorKeyPose && !BuildStairKey(Owner, Root, *FloorKeyPose, State))) return false;
 
     const FTransform SignAtThreshold(Yaw(180.0), FVector(-8.0, 0.0, 218.0));
     const FTransform SignWorld = SignAtThreshold * ExitThresholdPose;
-    auto* Sign = MountMesh(Owner, Root, *FrontRoomsSurfaceBinding::PrepareMeshForDraw(Mesh),
-        SignWorld.GetRelativeTransform(Root.GetComponentTransform()), State, false);
+    auto* Sign = AddPart<UFrontRoomsExitSignComponent>(Owner, Root,
+        SignWorld.GetRelativeTransform(Root.GetComponentTransform()), State);
+    Sign->SetAuthoredKit(FName(Kit), *Mesh);
+    Sign->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Sign->SetCanEverAffectNavigation(false);
+    Sign->SetCastShadow(false);
+    Sign->RegisterComponent();
     State.ExitSign = Sign;
-    // The true floor EXIT has its own locked mains circuit and twice the default diffuser gain.
-    for (int32 Slot = 0; Slot < Sign->GetNumMaterials(); ++Slot)
-    {
-        auto* Material = Sign->GetMaterial(Slot);
-        FLinearColor Weights;
-        if (Material && Material->GetVectorParameterValue(FMaterialParameterInfo(FrontRoomsExitSign::LampWeights), Weights))
-            if (auto* Instance = Sign->CreateDynamicMaterialInstance(Slot, Material))
-                Instance->SetVectorParameterValue(FrontRoomsExitSign::LampWeights, FLinearColor(2.f, 2.f, 0.f, 0.f));
-    }
     return true;
 }
 
@@ -252,7 +248,8 @@ bool DressFrontRoomsWalkableStairDoor(UStaticMeshComponent& FrameMesh, UStaticMe
             UStaticMeshComponent* LeverRose = MountMesh(*Owner, LeafMesh, *Rose, RosePose, *ExtraArt, true);
             LeverRose->ComponentTags.Add(DetailTag);
             const FTransform LeverOnRose(FQuat::Identity, FVector(1.0, 0.0, 0.0));
-            MountMesh(*Owner, *LeverRose, *Lever, LeverOnRose, *ExtraArt, true);
+            UStaticMeshComponent* LeverPart = MountMesh(*Owner, *LeverRose, *Lever, LeverOnRose, *ExtraArt, true);
+            if (Side > 0) ExtraArt->StairPullLever = LeverPart;
         }
     }
     return true;

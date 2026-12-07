@@ -64,3 +64,11 @@ private:
     TArray<FEntry> Entries;
     static bool Draw(FEntry& Entry, int32 DrawIndex, int32 Level, bool bFade, bool bIncoming, float Progress);
 };
+
+#if WITH_EDITOR
+namespace FrontRoomsOfficeKitLod
+{
+    bool BakeMaterialsFor(TConstArrayView<UStaticMesh*> Meshes);
+    bool BakeMaterialInterfaces(TConstArrayView<UMaterialInterface*> Materials);
+}
+#endif

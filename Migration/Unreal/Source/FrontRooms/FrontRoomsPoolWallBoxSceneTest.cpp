@@ -92,8 +92,8 @@ bool FFrontRoomsPoolWallBoxSceneTest::RunTest(const FString& Parameters)
         First.LensDrive.IsValid() && First.GlowDrive.IsValid())) return false;
     const float SteadyIntensity = Up->Intensity;
     const float SteadyBounce = Bounce->Intensity;
-    TestTrue(TEXT("Owner-chunk Off is a steady wall box and the real lights preserve 7:3 center intensity"),
-        Up->IsVisible() && Bounce->IsVisible() && SteadyIntensity > 400.f &&
+    TestTrue(TEXT("Owner-chunk Off is a steady wall box and both real lights use the source-calibrated 7:3 intensity"),
+        Up->IsVisible() && Bounce->IsVisible() && FMath::IsNearlyEqual(SteadyIntensity, 20.888f, .005f) &&
         FMath::IsNearlyEqual(SteadyIntensity * 3.f / 7.f, Bounce->Intensity, .0001f));
 
     const auto Steady = [](GridCoord) { return FDrive{}; };

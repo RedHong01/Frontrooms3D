@@ -70,6 +70,8 @@ struct FFrontRoomsPhoneDocument
     int32 Floor = 1;
     bool bOpened = false;
     bool bPlan = false;
+    TOptional<FIntPoint> SourceRoom;
+    FString RoomName;
 };
 
 /** Actual evidence filed by the gameplay host. Reading a plan never overwrites a cell already walked. */
@@ -92,9 +94,16 @@ public:
 
     uint32 GetRevision() const { return Revision; }
     const FFrontRoomsPhoneFloorRecord* Floor(int32 Number) const { return Floors.Find(Number); }
+    bool HasStoredPlan() const
+    {
+        for (const auto& Entry : Floors)
+            if (Entry.Value.bHasPlan) return true;
+        return false;
+    }
     const FFrontRoomsPhoneDocument* FindDocument(FStringView Id) const;
     TArray<const FFrontRoomsPhoneDocument*> List(bool bNotes) const;
     bool IsNoteUsed(const FFrontRoomsPhoneDocument& Document) const;
+    bool HasOtherShownFloor(int32 LiveFloor) const;
     int32 StepFloor(int32 From, int32 Direction, int32 VisitedFloor) const;
 
     static FName StairKeyCondition(int32 Floor);

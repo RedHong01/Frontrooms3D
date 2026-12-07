@@ -1,4 +1,5 @@
 #include "FrontRoomsVestibuleScene.h"
+#include "FrontRoomsStairExitPlateVisual.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -107,7 +108,7 @@ namespace
 }
 
 bool FFrontRoomsVestibuleScene::Build(AActor& Owner, USceneComponent& Parent, UStaticMesh& Cube,
-    const FTransform& SouthThreshold)
+    const FTransform& SouthThreshold, int32 DepartingFloor)
 {
     Destroy(Owner);
     auto* Origin = Add<USceneComponent>(Owner, Parent, Parts);
@@ -133,6 +134,15 @@ bool FFrontRoomsVestibuleScene::Build(AActor& Owner, USceneComponent& Parent, US
         SourceSurface(TEXT("Door_Veneer")), false);
     Leaf->SetVisibility(false);
     SouthLeaf = Leaf;
+    // C22's west hinge is on the south wall centre line. The native leaf is a scaled mesh.
+    const FTransform SouthHinge(FRotator(0., 90., 0.), FVector(-NorthLeaf, -SouthWidth * .5, 0.));
+    const FTransform ExitPlatePose(FRotator(0., -90., 0.), FVector(50., -2.5, 152.4));
+    if (auto* Plate = FrontRoomsStairExitPlateVisual::Mount(Owner, *Origin, ExitPlatePose * SouthHinge,
+        DepartingFloor, false))
+    {
+        SouthExitPlate = Plate;
+        Parts.Add(Plate);
+    }
     auto* SealedLeaf = AddPart.Collider({-NorthLeaf, 0, (Head - 2) * .5}, {5, SouthWidth - 2, Head - 2});
     SealedLeaf->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     SouthCollision = SealedLeaf;
@@ -155,8 +165,10 @@ bool FFrontRoomsVestibuleScene::Build(AActor& Owner, USceneComponent& Parent, US
     Gate->UseVestibuleNorthAudio();
     TInlineComponentArray<UStaticMeshComponent*> GateMeshes(Gate);
     for (auto* Mesh : GateMeshes) Mesh->SetLightingChannels(false, true, false);
+    Gate->AttachAuthoredStairDoorPlates(false);
     Gate->AttachToComponent(Origin, FAttachmentTransformRules::KeepWorldTransform);
     Door = Gate;
+    Receptacle.Build(Owner, *Origin, {0., Inner, FFrontRoomsStairReceptacle::CentreHeightCm}, Ceiling, true, Parts);
     return true;
 }
 
@@ -175,6 +187,8 @@ void FFrontRoomsVestibuleScene::JoinNextFloor(AActor& Owner, UStaticMesh& Cube, 
 
 void FFrontRoomsVestibuleScene::Destroy(AActor& Owner)
 {
+    Receptacle.SetDocking(false);
+    Receptacle = {};
     if (auto* Gate = Door.Get()) Gate->Destroy();
     Door.Reset();
     for (int32 Index = Parts.Num() - 1; Index >= 0; --Index)
@@ -188,6 +202,7 @@ void FFrontRoomsVestibuleScene::Destroy(AActor& Owner)
     Parts.Reset();
     Root.Reset();
     SouthLeaf.Reset();
+    SouthExitPlate.Reset();
     SouthCollision.Reset();
     Lighting.Reset();
 }
@@ -195,6 +210,7 @@ void FFrontRoomsVestibuleScene::Destroy(AActor& Owner)
 void FFrontRoomsVestibuleScene::SealSouth()
 {
     if (auto* Leaf = SouthLeaf.Get()) Leaf->SetVisibility(true);
+    FrontRoomsStairExitPlateVisual::SetShown(SouthExitPlate.Get(), true);
     if (auto* Collision = SouthCollision.Get()) Collision->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 }
 

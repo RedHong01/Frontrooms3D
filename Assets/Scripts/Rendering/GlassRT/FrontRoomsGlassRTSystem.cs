@@ -4,7 +4,8 @@
 //     texture table, one instance record per renderer (flags + mask per instance, R15);
 //   - registration without MapWorld edits (P0): the map is found once, then a cheap per-frame diff of its chunk
 //     roots and their child counts; new or changed chunks are rescanned, registration is sliced to 0.2 ms/frame
-//     (2 ms, nearest chunk first, while a chunk near the camera is unregistered; fix round 32);
+//     (2 ms, nearest chunk first, while a chunk near the camera is unregistered; fix round 32; the prebuilt slot is
+//     scanned behind the title at the slot build's 3 ms before the prompt shows, FrontRoomsGlassRTSlotScan.cs);
 //   - per traced camera: same-frame liveness of receivers / dynamic instances, a TLAS candidate list around the
 //     camera (priority: receivers, glass, dynamic, Relay; then nearest, cap 2,048 High / 4,096 Ultra), the lamps
 //     that are on this frame, ambient SH, fog, the zone cube, and one frame packet pushed to the plugin.
@@ -1776,6 +1777,12 @@ static partial class FrontRoomsGlassRTSystem
             {
                 nextMapSearch = now + 1f;
                 map = Object.FindAnyObjectByType<FrontRoomsMapWorld>();
+                // The prebuilt slot (Prebuilding: the map line builds it while the title runs) is taken only when SlotTakeable
+                // says so (FrontRoomsGlassRTSlotScan.cs): by default when the game's SlotScan hook calls our title scan, once
+                // the slot is built and trimmed (the scan takes it itself, the prompt waiting); from MapPrebuilt on, alongside
+                // its build, in the tools' orders (TitleLoadingForTools 1 and 2) and while the game has no SlotScan hook (as
+                // before 12-05 13:32, whose defer to the attach cost the reception about 4 ms a frame, tech_art 13:4x).
+                if (map != null && map.Prebuilding && !SlotTakeable(map)) map = null;
                 if (map != null) OnMapFound();
             }
         }
@@ -1795,6 +1802,9 @@ static partial class FrontRoomsGlassRTSystem
             nearBacklog = CountNearBacklog();
             burstNow = nearBacklog > 0;
             sliceBudgetMs = burstNow ? Mathf.Max(RegisterBudgetMs, BurstBudgetMs) : RegisterBudgetMs;
+            // the title scan's budget while the slot it took is still behind the title (FrontRoomsGlassRTSlotScan.cs): its
+            // chunks are 384 m from the title camera, so the burst never applies there
+            if (SlotOnTitle) sliceBudgetMs = Mathf.Max(sliceBudgetMs, SlotScanBudgetMs);
             if (burstNow) BurstFrames++;
             var budget = Stopwatch.StartNew();
             DrainStageQueue(budget);
@@ -1862,11 +1872,14 @@ static partial class FrontRoomsGlassRTSystem
         map = null;
     }
 
-    // Title-time loading L1 (tech_art plan 40_title_loading.md section 4; Red 2026-12-04 23:55, all as recommended): the
-    // prebuilt slot is the map the warm pass draws under the title's curtain. At MapPrebuilt the next UpdateScene searches
-    // at once (no 1 s wait), so the slot's chunks register in bursts while the pass looks at them. At MapPrebuiltDiscarded
-    // (right after the pass; the slot is switched off and destroyed next) everything of the slot goes now, still under the
-    // curtain, and the next search, a second later, finds only the run's map (FindAnyObjectByType skips inactive objects).
+    // Title-time loading (tech_art plan 40_title_loading.md section 4; Red 2026-12-04 23:55, all as recommended). By default
+    // (L2) the slot is built while the title runs and our title scan takes it once it is built and trimmed, through the
+    // game's SlotScan hook, the prompt waiting (FrontRoomsGlassRTSlotScan.cs); Space then attaches it as the run's map and it
+    // stays registered (the root move is followed by Rebase). Where the slot may be taken from MapPrebuilt on (SlotTakeable:
+    // the tools' orders, TitleLoadingForTools 1 and 2, and a game without the hook), the next UpdateScene searches at once (no
+    // 1 s wait), so its chunks register alongside the build. At MapPrebuiltDiscarded (Space could not take the slot, its build
+    // failed, or an Editor Space came part way; it is switched off and destroyed next) everything of the slot goes now, and
+    // the next search, a second later, finds only the run's map (FindAnyObjectByType skips inactive objects).
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
     static void HookPrebuilt()
     {
@@ -1878,7 +1891,7 @@ static partial class FrontRoomsGlassRTSystem
 
     static void OnSlotPrebuilt(FrontRoomsMapWorld slot)
     {
-        if (map == null) nextMapSearch = 0f;
+        if (map == null && SlotTakeable(slot)) nextMapSearch = 0f;
     }
 
     static void OnSlotDiscarded(FrontRoomsMapWorld slot)
@@ -1889,12 +1902,16 @@ static partial class FrontRoomsGlassRTSystem
             map.LiveApplied -= OnMapLiveApplied;
             OnMapLost();
         }
+        SlotScanLetGo(slot);
         nextMapSearch = Time.realtimeSinceStartup + 1f;
     }
 
     /// <summary>Title-time loading: true while GlassRT traces this map (the warm pass waits on the gate only then).</summary>
     internal static bool TracesMap(FrontRoomsMapWorld m) => m != null && map == m;
 
+    // The map root moved (a stream rebase; the slot's attach at Space, FrontRoomsMapWorld.Rebase / RootMoved): every
+    // instance of a chunk moved with it. Dynamic ones too: a far one is re-read only every 8th frame, so it would keep its old
+    // place (the slot's: 384 m east) for up to 7 traced frames after the attach.
     static void Rebase(Vector3 delta)
     {
         registryVersion++;
@@ -1902,7 +1919,7 @@ static partial class FrontRoomsGlassRTSystem
         mapRootPos = mapRoot.position;
         foreach (var i in insts)
         {
-            if (i == null || i.dynamic || i.chunk == null) continue;
+            if (i == null || i.chunk == null) continue;
             i.r0.w += delta.x; i.r1.w += delta.y; i.r2.w += delta.z;
             i.bounds.center += delta;
         }
@@ -2490,6 +2507,7 @@ static partial class FrontRoomsGlassRTSystem
         if (!nativeOk || quality == FrontRoomsGlassRTQuality.Off || WebGLTargetInEditor || PermanentlyOff) { HideBodyProxy(); Finish(); return result; }
         sceneCamPos = cam.transform.position;   // fix round 32: nearest-first registration and the stream-in backlog
         haveSceneCam = true;
+        lastTracedCamFrame = Time.frameCount;   // this frame's plugin event follows (the title scan's BLAS wait counts on it)
         UpdateScene(forceScene);   // also while the kernel compiles, so the scene is warm when RT turns on
         Mark(0);
         if (!Supported) { HideBodyProxy(); Finish(); return result; }
@@ -3208,6 +3226,7 @@ static partial class FrontRoomsGlassRTSystem
         if (blasBurst && nativeOk) Native.FRGlassRT_SetBuildBudget(0, 0);
         blasBurst = false;
         ResetBodyProxy();   // D2 (b): forget the proxy's registration (the registry above was cleared); its objects are re-made
+        ResetSlotScan();    // the title scan's state (FrontRoomsGlassRTSlotScan.cs); the hook is set again at BeforeSceneLoad
     }
 }
 #endif

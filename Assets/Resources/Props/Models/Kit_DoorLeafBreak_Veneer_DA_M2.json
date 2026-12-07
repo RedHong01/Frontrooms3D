@@ -72,11 +72,11 @@
   },
   {
    "name": "cas_D1_L0",
-   "tris": 728
+   "tris": 1064
   },
   {
    "name": "cas_D1_L1",
-   "tris": 412
+   "tris": 492
   },
   {
    "name": "cas_D1_L2",
@@ -84,11 +84,11 @@
   },
   {
    "name": "cas_D2_L0",
-   "tris": 1960
+   "tris": 2080
   },
   {
    "name": "cas_D2_L1",
-   "tris": 900
+   "tris": 924
   },
   {
    "name": "cas_D2_L2",
@@ -96,11 +96,11 @@
   },
   {
    "name": "cas_M_L0",
-   "tris": 504
+   "tris": 696
   },
   {
    "name": "cas_M_L1",
-   "tris": 280
+   "tris": 328
   },
   {
    "name": "cas_M_L2",
@@ -108,11 +108,11 @@
   },
   {
    "name": "cas_TORN_L0",
-   "tris": 1536
+   "tris": 1696
   },
   {
    "name": "cas_TORN_L1",
-   "tris": 800
+   "tris": 832
   },
   {
    "name": "cas_TORN_L2",

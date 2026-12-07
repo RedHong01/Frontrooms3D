@@ -19,7 +19,7 @@ bool AFrontRoomsStreamedDoor::IsVisionLiteLeaf(const UPrimitiveComponent* Hit) c
                 Mesh->GetStaticMesh()->GetFName() == TEXT("Kit_DoorLite_Exit_Kit_DoorLite_Exit_LOD0");
         });
     }
-    if (DoorFinish == EFrontRoomsDoorFinish::Reception) return bHasAuthoredAppearance;
+    if (DoorFinish == EFrontRoomsDoorFinish::Reception || IsRunGoal()) return bHasAuthoredAppearance;
 
     const UStaticMesh* Mesh = LeafMesh->GetStaticMesh();
     return Mesh == VeneerLeafAsset.Get() || Mesh == BackOfHouseLeafAsset.Get();
@@ -31,9 +31,18 @@ bool AFrontRoomsStreamedDoor::PassesPlayerVisionLite(const UPrimitiveComponent* 
     if (!IsVisionLiteLeaf(Hit)) return false;
     if (DoorFinish == EFrontRoomsDoorFinish::Reception && !bSteelDoorAudio)
         return PassesReceptionPlayerSight(WorldPoint);
+    if (IsRunGoal() && (!bRunGoalReady || RunGoalLive < 1.f)) return false;
 
     const auto* Surface = BrokenBody->IsVisible() && BrokenBody->GetStaticMesh() ? BrokenBody.Get() : LeafMesh.Get();
     const FVector Local = Surface->GetComponentTransform().InverseTransformPosition(WorldPoint);
-    const auto Rect = bSteelDoorAudio ? Vision::Exit : Vision::Ordinary;
+    const auto Rect = bSteelDoorAudio ? Vision::Exit : IsRunGoal() ? Vision::RunGoal : Vision::Ordinary;
     return Rect.PassesPlayerSight(Local.X, Local.Z);
+}
+
+bool AFrontRoomsStreamedDoor::GetOrdinaryPeekLeaf(FTransform& Out) const
+{
+    if (bSteelDoorAudio || IsRunGoal() || DoorFinish==EFrontRoomsDoorFinish::Reception || !LeafMesh ||
+        !IsVisionLiteLeaf(LeafCollision.Get()) || !LeafMesh->IsVisible()) return false;
+    Out=LeafMesh->GetComponentTransform();
+    return true;
 }

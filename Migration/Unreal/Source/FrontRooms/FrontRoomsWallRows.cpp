@@ -1,6 +1,7 @@
 #include "FrontRoomsWallRows.h"
 #include "../../../UnrealCore/FrontRoomsDesktopAirRows.hpp"
 #include "FrontRoomsAmbientToneMaterial.h"
+#include "FrontRoomsRunD9.h"
 #include "../../../UnrealCore/FrontRoomsMapRoomTone.hpp"
 
 #include "Components/LightComponent.h"
@@ -228,6 +229,9 @@ namespace FrontRoomsWallRows
                 });
         }
 
+        bool bRunVariant = false;
+        FLinearColor RunWeights = FLinearColor::Transparent;
+
         void BindPresentation(const USceneComponent& Root)
         {
             AActor* Owner = Root.GetOwner();
@@ -235,7 +239,12 @@ namespace FrontRoomsWallRows
             if (!Volume.IsValid())
             {
                 auto* Post = NewObject<UPostProcessComponent>(Owner, NAME_None, RF_Transient);
-                auto* Material = FrontRoomsAmbientToneMaterial::Bind(*Post, FrontRoomsAmbientToneMaterial::ERegion::Map);
+                using FrontRoomsAmbientToneMaterial::ERegion;
+                UMaterialInstanceDynamic* Material = nullptr;
+                if (FrontRoomsRunD9::PrototypeEnabled())
+                    Material = FrontRoomsAmbientToneMaterial::Bind(*Post,ERegion::MapRun);
+                bRunVariant = Material != nullptr;
+                if (!Material) Material = FrontRoomsAmbientToneMaterial::Bind(*Post,ERegion::Map);
                 if (!Material) return;
                 Post->bUnbound = true;
                 Owner->AddInstanceComponent(Post);
@@ -264,6 +273,16 @@ namespace FrontRoomsWallRows
             }
         }
     };
+
+    void FState::SetRunAmbient(FLinearColor Weights)
+    {
+        if (!RoomTone || !RoomTone->bRunVariant || Weights == RoomTone->RunWeights) return;
+        if (auto* Material = RoomTone->Blendable.Get())
+        {
+            FrontRoomsAmbientToneMaterial::UpdateRun(*Material,Weights);
+            RoomTone->RunWeights = Weights;
+        }
+    }
 
     void FState::SetTitleRoomToneMask(const frontrooms::migration::TitleLightGate& Gate)
     {

@@ -196,6 +196,7 @@ public:
     // Install a value copy before generating any chunk affected by a carve.
     // Clearing it does not change zone caches or the seed's native rolls.
     void SetBorderOverrides(BorderOverrides overrides) { borderOverrides_ = std::move(overrides); }
+    void SetRunBorderOverrides(BorderOverrides overrides) { runBorderOverrides_ = std::move(overrides); }
 
     void SetPoolOverrides(std::shared_ptr<const PoolOverrides> overrides) {
         if (pool_ || overrides) tallExits_.clear();
@@ -220,6 +221,8 @@ public:
         if (const auto forced = borderOverrides_.find(key); forced != borderOverrides_.end()) {
             return forced->second;
         }
+        if (const auto forced = runBorderOverrides_.find(key); forced != runBorderOverrides_.end())
+            return forced->second;
         if (pool_) {
             const auto forced = pool_->borders.find(key);
             if (forced != pool_->borders.end()) return forced->second;
@@ -411,7 +414,7 @@ private:
     std::unordered_map<GridCoord, ZoneInfo, CoordHash> zones_;
     std::unordered_map<GridCoord, GridCoord, CoordHash> cellZones_;
     std::unordered_map<GridCoord, ExitEdge, CoordHash> tallExits_;
-    BorderOverrides borderOverrides_;
+    BorderOverrides borderOverrides_, runBorderOverrides_;
     std::shared_ptr<const PoolOverrides> pool_;
 
     static constexpr std::int32_t FloorDiv(std::int32_t value) noexcept {

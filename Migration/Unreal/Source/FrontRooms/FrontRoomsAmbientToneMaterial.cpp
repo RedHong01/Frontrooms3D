@@ -28,6 +28,8 @@ namespace
     const FName TitleCoefficients[] = {
         TEXT("TitleTone0"), TEXT("TitleTone1"), TEXT("TitleTone2"), TEXT("TitleTone3"), TEXT("TitleTone4")
     };
+    constexpr TCHAR RunMapAsset[] = TEXT("M_FrontRoomsRunAmbientTone");
+    const FName RunAmbient(TEXT("RunAmbient"));
     const FName MapGrid(TEXT("MapGrid"));
     const FName MapAxes(TEXT("MapAxes"));
     const FName RoomCells(TEXT("RoomCells"));
@@ -37,7 +39,8 @@ namespace
 
     FString AssetPackage(FrontRoomsAmbientToneMaterial::ERegion Region)
     {
-        return FString(Root) + (Region == FrontRoomsAmbientToneMaterial::ERegion::Title ? TitleAsset : MapAsset);
+        using FrontRoomsAmbientToneMaterial::ERegion;
+        return FString(Root) + (Region == ERegion::Title ? TitleAsset : Region == ERegion::MapRun ? RunMapAsset : MapAsset);
     }
 
     FString AssetObject(const FString& Package)
@@ -100,6 +103,11 @@ void FrontRoomsAmbientToneMaterial::UpdateMap(UMaterialInstanceDynamic& Material
         WorldCmToCellY.X, WorldCmToCellY.Y));
 }
 
+void FrontRoomsAmbientToneMaterial::UpdateRun(UMaterialInstanceDynamic& Material, FLinearColor Weights)
+{
+    Material.SetVectorParameterValue(RunAmbient,Weights);
+}
+
 void FrontRoomsAmbientToneMaterial::UpdateProbe(UMaterialInstanceDynamic& Material,
     FLinearColor Constant, FLinearColor Vertical, FLinearColor Quadratic)
 {
@@ -135,8 +143,32 @@ float3 tones[5] = {TitleTone0.rgb, TitleTone1.rgb, TitleTone2.rgb, TitleTone3.rg
 roomTone = tones[clamp((int)floor(u), 0, 4)];
 )FR");
 
+    constexpr TCHAR RunShader[] = TEXT(R"FR(
+float stencil = floor(RunStencil.r + 0.5);
+float receiver = stencil - 200.0;
+if (RunAmbient.w > 0.5 && receiver >= 1.0 && receiver <= 3.0 &&
+    abs(RunSceneDepth.r - RunCustomDepth.r) <= max(0.05, RunSceneDepth.r * 0.00001))
+{
+    float z = normal.z;
+    float3 armed = (0.25 - 0.17*z - 0.02*z*z) * float3(0.93,0.97,1.0);
+    float3 settled = (0.05 - 0.0225*z - 0.0025*z*z);
+    if (receiver == 2.0)
+        settled = 0.06 - 0.0475*z + 0.0125*z*z;
+    if (RunAmbient.z > 0.5)
+    {
+        if (receiver == 1.0)
+            settled = 0.06 - 0.015*z + 0.005*z*z;
+        settled *= float3(1.0,0.30,0.24);
+    }
+    if (receiver == 3.0)
+        settled = (0.12 - 0.065*z + 0.015*z*z) * float3(1.0,0.90,0.78);
+
+    float3 radiance = max(0.0, armed*RunAmbient.x + settled*RunAmbient.y);
+    return SceneColor.rgb + DiffuseColor.rgb * saturate(MaterialOcclusion.r) * radiance;
+}
+)FR");
+
     constexpr TCHAR MapShader[] = TEXT(R"FR(
-if (inTitle) return SceneColor.rgb;
 float2 offset = p.xy - MapGrid.xy;
 float2 cell = floor(float2(dot(offset, MapAxes.xy), dot(offset, MapAxes.zw)));
 if (any(cell < 0.0) || any(cell >= MapGrid.zw)) return SceneColor.rgb;
@@ -189,6 +221,7 @@ return SceneColor.rgb + ambientDiffuse;
     bool SaveAmbient(FrontRoomsAmbientToneMaterial::ERegion Region)
     {
         const bool bTitle = Region == FrontRoomsAmbientToneMaterial::ERegion::Title;
+        const bool bRun = Region == FrontRoomsAmbientToneMaterial::ERegion::MapRun;
         const FString PackagePath = AssetPackage(Region);
         auto* Package = CreatePackage(*PackagePath);
         auto* Material = LoadObject<UMaterial>(nullptr, *AssetObject(PackagePath), nullptr, LOAD_NoWarn);
@@ -206,7 +239,15 @@ return SceneColor.rgb + ambientDiffuse;
 
         auto* Node = Add<UMaterialExpressionCustom>(*Material, 0, 0);
         Node->Description = TEXT("Unity trilight diffuse contribution");
-        Node->Code = FString(SharedShader) + (bTitle ? TitleShader : MapShader) + AmbientShader;
+        Node->Code = SharedShader;
+        if (bTitle) Node->Code += TitleShader;
+        else
+        {
+            Node->Code += TEXT("\nif (inTitle) return SceneColor.rgb;\n");
+            if (bRun) Node->Code += RunShader;
+            Node->Code += MapShader;
+        }
+        Node->Code += AmbientShader;
         Node->OutputType = CMOT_Float3;
 
         SceneTexture(*Material, *Node, TEXT("SceneColor"), PPI_PostProcessInput0, -360);
@@ -238,6 +279,14 @@ return SceneColor.rgb + ambientDiffuse;
             Connect(*Node, RoomCells, *Cells);
         }
 
+        if (bRun)
+        {
+            SceneTexture(*Material,*Node,TEXT("RunStencil"),PPI_CustomStencil,1460);
+            SceneTexture(*Material,*Node,TEXT("RunCustomDepth"),PPI_CustomDepth,1590);
+            SceneTexture(*Material,*Node,TEXT("RunSceneDepth"),PPI_SceneDepth,1720);
+            Parameter(*Material,*Node,RunAmbient,FLinearColor::Transparent,1850);
+        }
+
         Material->GetEditorOnlyData()->EmissiveColor.Connect(0, Node);
         Material->PostEditChange();
         if (bNew) FAssetRegistryModule::AssetCreated(Material);
@@ -254,5 +303,10 @@ bool FrontRoomsAmbientToneMaterial::Generate()
     const bool bTitle = SaveAmbient(ERegion::Title);
     const bool bMap = SaveAmbient(ERegion::Map);
     return bTitle && bMap;
+}
+
+bool FrontRoomsAmbientToneMaterial::GenerateRunD9()
+{
+    return SaveAmbient(ERegion::MapRun);
 }
 #endif

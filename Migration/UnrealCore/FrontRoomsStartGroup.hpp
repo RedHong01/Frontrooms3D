@@ -1,6 +1,7 @@
 #pragma once
 
 #include "FrontRoomsMapCarve.hpp"
+#include "FrontRoomsPlanningZoneVisits.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -181,9 +182,9 @@ void EachCell(CellRect rect, Visit visit) {
     }
 }
 
-inline bool ZoneFits(MapGenerator& generator, const StartGroupLayout& layout) {
-    const auto standard = [&generator](GridCoord cell) {
-        const auto zone = generator.ZoneOf(cell);
+inline bool ZoneFits(MapGenerator& generator, const StartGroupLayout& layout, PlanningZoneVisits* visits) {
+    const auto standard = [&](GridCoord cell) {
+        const auto zone = PlanningZoneOf(generator, cell, 1, visits);
         return zone.height == ZoneHeight::Standard && zone.theme == ZoneTheme::Level0;
     };
     for (auto i = -2; i <= 2; ++i) {
@@ -191,7 +192,7 @@ inline bool ZoneFits(MapGenerator& generator, const StartGroupLayout& layout) {
     }
     bool stationFits = true;
     EachCell(layout.station, [&](GridCoord cell) { stationFits = stationFits && standard(cell); });
-    if (!stationFits || generator.HeightOf(layout.e2Out) != ZoneHeight::Standard) return false;
+    if (!stationFits || PlanningZoneOf(generator, layout.e2Out, 1, visits).height != ZoneHeight::Standard) return false;
     for (auto i = 1; i <= layout.corridor; ++i) {
         if (!standard(layout.Corridor(i))) return false;
     }
@@ -208,10 +209,14 @@ struct ChunkCache final {
     MapGenerator& generator;
     const MapCarve* carve = nullptr;
     std::map<GridCoord, ChunkSnapshot, CoordLess> chunks;
+    PlanningZoneVisits* visits = nullptr;
+
+    ZoneInfo ZoneOf(GridCoord cell) { return PlanningZoneOf(generator, cell, 1, visits); }
 
     const ChunkSnapshot& Get(GridCoord coord) {
         const auto found = chunks.find(coord);
         if (found != chunks.end()) return found->second;
+        if (visits) visits->ReadChunk(generator, coord, 1);
         auto chunk = generator.Generate(coord);
         if (carve) carve->Apply(generator, chunk);
         return chunks.emplace(coord, std::move(chunk)).first->second;
@@ -398,9 +403,30 @@ void RepairGeometric(ChunkCache& raw, Candidate& candidate, const std::vector<Gr
     }
 }
 
+// Unity's window-only repair diagnostic still meets zones in the adopted raw
+// cache before the candidate is rejected. Its result never changes the repair.
+inline void ObserveRawLeadsOn(ChunkCache& raw, GridCoord start, const CellRect* reserved) {
+    if (!raw.visits) return;
+    std::set<GridCoord, CoordLess> seen{start};
+    std::queue<GridCoord> queue;
+    queue.push(start);
+    while (!queue.empty()) {
+        const auto cell = queue.front();
+        queue.pop();
+        for (const auto step : Steps) {
+            const auto next = Add(cell, step);
+            if (seen.count(next) || (reserved && reserved->Contains(next.x, next.y))
+                || !Walkable(raw.Edge(cell, next))) continue;
+            seen.insert(next);
+            if (seen.size() >= LeadsOnCells) return;
+            queue.push(next);
+        }
+    }
+}
+
 template <class Excluded>
 void RepairJoin(ChunkCache& raw, Candidate& candidate, const std::vector<GridCoord>& cells,
-                Excluded excluded, std::int32_t& count) {
+                Excluded excluded, std::int32_t& count, const CellRect* rawReserved = nullptr) {
     const auto index = Index(cells, excluded);
     auto& generator = raw.generator;
     const auto outNode = cells.size();
@@ -457,6 +483,7 @@ void RepairJoin(ChunkCache& raw, Candidate& candidate, const std::vector<GridCoo
             found->second.Force(candidate, count);
         } else if (lower && (glass.Find(piece) == glass.Find(outNode) || found != best.end())) {
             ++candidate.plan.windowJoins;
+            ObserveRawLeadsOn(raw, cells[piece], rawReserved);
         } else {
             ++candidate.plan.repairFailures;
         }
@@ -467,7 +494,7 @@ inline void DropRoomsAndMoveKeys(ChunkCache& raw, Candidate& candidate) {
     const auto& layout = candidate.plan.layout;
     auto& carve = candidate.plan.carve;
     auto& generator = raw.generator;
-    ChunkCache trimmed{generator, &carve, {}};
+    ChunkCache trimmed{generator, &carve, {}, raw.visits};
     for (const auto coord : carve.Pins()) {
         const auto& chunk = raw.Get(coord);
         for (const auto room : chunk.rooms) {
@@ -485,7 +512,7 @@ inline void DropRoomsAndMoveKeys(ChunkCache& raw, Candidate& candidate) {
 
     std::vector<GridCoord> zones;
     const auto addZone = [&](GridCoord cell) {
-        const auto id = generator.ZoneOf(cell).id;
+        const auto id = raw.ZoneOf(cell).id;
         if (std::find(zones.begin(), zones.end(), id) == zones.end()) zones.push_back(id);
     };
     EachCell(layout.station, addZone);
@@ -554,7 +581,7 @@ inline Candidate BuildCarve(ChunkCache& raw, const StartGroupTemplate& station, 
     const auto excludedC = [&](GridCoord cell) { return layout.InStation(cell) || cell == layout.exit; };
     const auto excludedAB = [&](GridCoord cell) { return excludedC(cell) || layout.InStrip(cell); };
     RepairGeometric(raw, result, regionCells, excludedAB);
-    RepairJoin(raw, result, regionCells, excludedAB, result.plan.repairB);
+    RepairJoin(raw, result, regionCells, excludedAB, result.plan.repairB, &layout.strip);
     RepairJoin(raw, result, regionCells, excludedC, result.plan.repairC);
     return result;
 }
@@ -641,7 +668,7 @@ inline bool ExitFits(ChunkCache& final, const StartGroupLayout& layout) {
     constexpr auto C = N + 1;
     if (chunk.pillar[i + j * C] || chunk.pillar[(i + 1) + j * C]
         || chunk.pillar[i + (j + 1) * C] || chunk.pillar[(i + 1) + (j + 1) * C]) return false;
-    const auto& home = final.Get(final.generator.ZoneOf(cell).id);
+    const auto& home = final.Get(final.ZoneOf(cell).id);
     return !home.hasKey || (home.keyCell != cell && home.keySiteCell != cell);
 }
 
@@ -670,6 +697,7 @@ inline bool KeepsChunkWhole(ChunkCache& final, const StartGroupLayout& layout) {
 
 inline bool ClearSightline(ChunkCache& final, const StartGroupLayout& layout) {
     const auto exitChunk = MapGenerator::ChunkOf(layout.exit);
+    bool mayGetWindow = false;
     for (auto k = 0; k < SightlineCells; ++k) {
         const auto cell = Add(layout.front, {0, -k});
         const auto coord = MapGenerator::ChunkOf(cell);
@@ -677,13 +705,18 @@ inline bool ClearSightline(ChunkCache& final, const StartGroupLayout& layout) {
             const auto next = Add(cell, step);
             if (next == layout.exit) continue;
             if (final.Edge(cell, next) == EdgeKind::Window) return false;
-            if (coord != exitChunk && coord == MapGenerator::ChunkOf(next) && !final.carve->IsPinned(coord)
-                && (final.generator.HeightOf(cell) == ZoneHeight::Tall) != (final.generator.HeightOf(next) == ZoneHeight::Tall)) {
-                return false;
+            if (mayGetWindow) continue;
+            if (!final.visits && (coord == exitChunk || coord != MapGenerator::ChunkOf(next) || final.carve->IsPinned(coord))) continue;
+            const auto cellHeight = final.ZoneOf(cell).height;
+            const auto nextHeight = final.ZoneOf(next).height;
+            if (cellHeight != nextHeight && (cellHeight == ZoneHeight::Tall || nextHeight == ZoneHeight::Tall)
+                && coord != exitChunk && coord == MapGenerator::ChunkOf(next) && !final.carve->IsPinned(coord)) {
+                if (!final.visits) return false;
+                mayGetWindow = true;
             }
         }
     }
-    return true;
+    return !mayGetWindow;
 }
 
 inline std::int32_t ExitDistance(ChunkCache& final, const StartGroupLayout& layout) {
@@ -694,7 +727,7 @@ inline std::int32_t ExitDistance(ChunkCache& final, const StartGroupLayout& layo
         const auto cell = queue.front();
         queue.pop();
         const auto distance = seen.at(cell);
-        if (cell == layout.front) return distance + 1;
+        if (cell == layout.front && !final.visits) return distance + 1;
         if (distance >= MaxExitDistance) continue;
         for (const auto step : Steps) {
             const auto next = Add(cell, step);
@@ -703,18 +736,19 @@ inline std::int32_t ExitDistance(ChunkCache& final, const StartGroupLayout& layo
             queue.push(next);
         }
     }
-    return -1;
+    const auto front = seen.find(layout.front);
+    return front == seen.end() ? -1 : front->second + 1;
 }
 
-inline bool ValidateFinal(MapGenerator& generator, StartGroupPlan& plan) {
+inline bool ValidateFinal(MapGenerator& generator, StartGroupPlan& plan, PlanningZoneVisits* visits) {
     plan.carve.InstallBorders(generator);
-    ChunkCache final{generator, &plan.carve, {}};
+    ChunkCache final{generator, &plan.carve, {}, visits};
     const auto& layout = plan.layout;
     const auto edge = [&](GridCoord a, GridCoord b) { return final.Edge(a, b); };
     if (LeadsOn(layout, layout.e2Out, edge) != plan.leadsOnE2 || LeadsOn(layout, layout.e1Out, edge) != plan.leadsOnC1
         || edge(layout.door, Add(layout.door, {-1, 0})) != EdgeKind::Open
         || !ExitFits(final, layout) || !KeepsChunkWhole(final, layout) || !ClearSightline(final, layout)
-        || generator.HeightOf(layout.front) != ZoneHeight::Standard) return false;
+        || final.ZoneOf(layout.front).height != ZoneHeight::Standard) return false;
     const auto west = Add(layout.front, {-1, 0}), east = Add(layout.front, {1, 0});
     if (!layout.InStrip(west) && !layout.InStrip(east) && Walkable(edge(layout.front, west)) && Walkable(edge(layout.front, east))) {
         return false;
@@ -728,7 +762,8 @@ inline bool ValidateFinal(MapGenerator& generator, StartGroupPlan& plan) {
 // Recreate the Unity floor-1 plan from an untouched revision-zero map. The
 // caller can install the returned carve into its own generator and cache.
 inline std::optional<StartGroupPlan> PlanStartGroup(MapGenerator& generator, const StartGroupTemplate& station,
-                                                   GridCoord doorWorldCell, std::int32_t stripRows = 20) {
+                                                   GridCoord doorWorldCell, std::int32_t stripRows = 20,
+                                                   PlanningZoneVisits* visits = nullptr) {
     using namespace start_group_detail;
     if (!station.Valid() || stripRows < 0) return {};
     constexpr auto Margin = (RootRings + 8) * PeriodCells;
@@ -739,7 +774,7 @@ inline std::optional<StartGroupPlan> PlanStartGroup(MapGenerator& generator, con
 
     auto planningGenerator = generator;
     planningGenerator.SetBorderOverrides({});
-    ChunkCache raw{planningGenerator, nullptr, {}};
+    ChunkCache raw{planningGenerator, nullptr, {}, visits};
     std::optional<Candidate> first, chosen;
     std::int32_t rootIndex = 0, tried = 0;
     for (auto ring = 0; ring <= RootRings && !chosen && tried <= MaxLeadsOnRetries; ++ring) {
@@ -751,7 +786,7 @@ inline std::optional<StartGroupPlan> PlanStartGroup(MapGenerator& generator, con
                 plan.rootIndex = rootIndex++;
                 plan.ring = ring;
                 plan.layout = MakeLayout(station, {doorWorldCell.x - plan.root.x, doorWorldCell.y - plan.root.y}, stripRows);
-                if (!ZoneFits(planningGenerator, plan.layout)) continue;
+                if (!ZoneFits(planningGenerator, plan.layout, visits)) continue;
 
                 ++tried;
                 auto candidate = BuildCarve(raw, station, std::move(plan));
@@ -770,7 +805,7 @@ inline std::optional<StartGroupPlan> PlanStartGroup(MapGenerator& generator, con
     auto& plan = chosen->plan;
     plan.zoneRoots = tried;
     plan.leadsOnRetries = tried - 1;
-    if (!ValidateFinal(planningGenerator, plan)) return {};
+    if (!ValidateFinal(planningGenerator, plan, visits)) return {};
     return std::move(plan);
 }
 

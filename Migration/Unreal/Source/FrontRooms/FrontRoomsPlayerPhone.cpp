@@ -437,10 +437,18 @@ void UFrontRoomsPlayerPhoneComponent::UpdateChargerPickup() const
 }
 
 void UFrontRoomsPlayerPhoneComponent::RegisterOutlet(FName Key, EFrontRoomsPhoneOutletKind Kind, FTransform KitPose,
-    TOptional<FTransform> PlugPose, USceneComponent* Lifetime)
+    TOptional<FTransform> PlugPose, USceneComponent* Lifetime, bool bStairLighting)
 {
     if (Key.IsNone()) return;
-    FOutlet Outlet{Key, Kind, KitPose, MoveTemp(PlugPose), Lifetime, Lifetime != nullptr};
+    // Registered mounts follow the live component through a whole-map relocation.
+    // Fixtures with no component keep their supplied world-space poses.
+    if (Lifetime)
+    {
+        const FTransform& Mount = Lifetime->GetComponentTransform();
+        KitPose = KitPose.GetRelativeTransform(Mount);
+        if (PlugPose) PlugPose = PlugPose->GetRelativeTransform(Mount);
+    }
+    FOutlet Outlet{Key, Kind, KitPose, MoveTemp(PlugPose), Lifetime, Lifetime != nullptr, bStairLighting};
     if (FOutlet* Previous = Outlets.FindByPredicate([Key](const FOutlet& Entry) { return Entry.Key == Key; }))
         *Previous = MoveTemp(Outlet);
     else
@@ -641,9 +649,14 @@ FFrontRoomsPhoneAim UFrontRoomsPlayerPhoneComponent::FindAim(const APawn* Player
     double Best = AimTolerance;
     for (const FOutlet& Outlet : Outlets)
     {
-        if (Outlet.bTracksLifetime && !Outlet.Lifetime.IsValid()) continue;
+        const USceneComponent* Lifetime = Outlet.Lifetime.Get();
+        if (Outlet.bTracksLifetime && !Lifetime) continue;
+        const auto ToWorld = [Lifetime](const FTransform& Pose)
+        {
+            return Lifetime ? Pose * Lifetime->GetComponentTransform() : Pose;
+        };
         FVector Normal;
-        const FVector Point = FacePoint(Outlet.KitPose, Outlet.Kind, Normal);
+        const FVector Point = FacePoint(ToWorld(Outlet.KitPose), Outlet.Kind, Normal);
         if (!IsNearAim(Eye, Forward, Point, Normal, Best, Offset) ||
             !HasClearAim(Player, Eye, Point + Normal * WallVisibilityOffset)) continue;
         Best = Offset;
@@ -651,7 +664,8 @@ FFrontRoomsPhoneAim UFrontRoomsPlayerPhoneComponent::FindAim(const APawn* Player
         Aim.Point = Point;
         Aim.Normal = Normal;
         Aim.OutletKey = Outlet.Key;
-        Aim.PlugPose = Outlet.PlugPose.IsSet() ? Outlet.PlugPose.GetValue() : DefaultPlugPose(Point, Normal);
+        Aim.bStairLighting = Outlet.bStairLighting;
+        Aim.PlugPose = Outlet.PlugPose ? ToWorld(*Outlet.PlugPose) : DefaultPlugPose(Point, Normal);
     }
     return Aim;
 }
@@ -706,6 +720,7 @@ FFrontRoomsPhoneDockPose UFrontRoomsPlayerPhoneComponent::ResolveDockPose(const 
     Placement.Point = Aim.Point;
     Placement.Normal = Aim.Normal;
     Placement.Transformer = Aim.PlugPose;
+    Placement.bStairLighting = Aim.bStairLighting;
 
     const FVector Forward = Aim.PlugPose.GetUnitAxis(EAxis::X).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
     const FQuat Stand = FRotationMatrix::MakeFromXZ(Forward, FVector::UpVector).ToQuat();

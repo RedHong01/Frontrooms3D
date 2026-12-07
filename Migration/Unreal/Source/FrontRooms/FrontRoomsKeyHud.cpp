@@ -1,7 +1,12 @@
 #include "FrontRoomsReception.h"
 
+#include "FrontRoomsPhoneText.h"
+#include "FrontRoomsTouchDisplay.h"
+#include "FrontRoomsTouchHud.h"
+
 #include "Engine/Texture2D.h"
 #include "Fonts/CompositeFont.h"
+#include "GameFramework/PlayerController.h"
 #include "Misc/Paths.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
@@ -22,6 +27,23 @@ namespace
         return MakeShared<FCompositeFont>(NAME_None, Path, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
     }
 
+    TSharedPtr<const FCompositeFont> StairKeyCjkDetailFace(FStringView Language)
+    {
+        static const struct
+        {
+            FStringView Language;
+            TSharedPtr<const FCompositeFont> Face;
+        } Faces[] = {
+            {TEXTVIEW("zh-Hans"), LoadFont(TEXT("NotoSansSC-Regular.ttf"))},
+            {TEXTVIEW("zh-Hant"), LoadFont(TEXT("NotoSansTC-Regular.otf"))},
+            {TEXTVIEW("ja"), LoadFont(TEXT("NotoSansJP-Regular.otf"))},
+            {TEXTVIEW("ko"), LoadFont(TEXT("NotoSansKR-Regular.otf"))}
+        };
+        for (const auto& Entry : Faces)
+            if (Language == Entry.Language) return Entry.Face;
+        return nullptr;
+    }
+
     FSlateFontInfo KeyFont(const TSharedPtr<const FCompositeFont>& Face, float Size, const TCHAR* Fallback)
     {
         auto Font = Face ? FSlateFontInfo(Face, Size) : FCoreStyle::GetDefaultFontStyle(Fallback, Size);
@@ -35,7 +57,8 @@ void UFrontRoomsReceptionComponent::UpdateKeyHud(bool bHasStairKey, int32 Curren
 {
     bShowStairKey = bHasStairKey;
     KeyHudFloor = FMath::Clamp(CurrentFloor, 1, 100);
-    DoorKeyOpacity = FMath::FInterpConstantTo(DoorKeyOpacity, HasKey() ? 1.f : 0.f, FMath::Max(0.f, RealDelta), 1.f / DoorFadeSeconds);
+    const float TargetOpacity = HasKey() && !KeyPickup.Clock.ShowsMesh() ? 1.f : 0.f;
+    DoorKeyOpacity = FMath::FInterpConstantTo(DoorKeyOpacity, TargetOpacity, FMath::Max(0.f, RealDelta), 1.f / DoorFadeSeconds);
 }
 
 FText UFrontRoomsReceptionComponent::GetReceptionLockHint() const
@@ -107,13 +130,34 @@ int32 UFrontRoomsReceptionWidget::PaintKeyPanels(const FGeometry& Geometry, FSla
         const FVector2D UpperLeft(bReception ? 35.0 : 34.0, bReception ? 29.0 : 23.5);
         Glyph(Shape + 2, FLinearColor::White, 4, UpperLeft, {bReception ? 20.5 : 22.5, 10.5}, UV);
 
-        const auto Title = bReception ? LOCTEXT("DoorKey", "DOOR KEY") : LOCTEXT("StairKey", "STAIR KEY");
-        const auto Detail = bReception ? LOCTEXT("OpensLobby", "OPENS THE LOBBY DOORS")
-            : LOCTEXT("OpensStairs", "OPENS THE STAIR DOOR");
+        FText Title = LOCTEXT("DoorKey", "DOOR KEY");
+        FText Detail = LOCTEXT("OpensLobby", "OPENS THE LOBBY DOORS");
+        FSlateFontInfo PanelLabelFont = LabelFont;
+        FSlateFontInfo PanelDetailFont = DetailFont;
+        if (!bReception)
+        {
+            const FString Language = FrontRoomsPhoneText::Language();
+            Title = FText::FromString(FrontRoomsPhoneText::Translate(TEXTVIEW("STAIR KEY"), Language));
+            Detail = FText::FromString(FrontRoomsPhoneText::Translate(TEXTVIEW("OPENS THE STAIR DOOR"), Language));
+
+            int32 Width = 0, Height = 0;
+            if (const auto* Player = GetOwningPlayer()) Player->GetViewportSize(Width, Height);
+            const auto Display = FrontRoomsTouchDisplay::Query(FVector2D(Width, Height));
+            const bool bHandheld = Display.bHandheld || FrontRoomsTouchDisplay::WantsTouchControls();
+            PanelLabelFont = FrontRoomsLocalizedControlFont(Language, bHandheld ? 17.f : 20.f);
+            PanelLabelFont.Size *= Scale;
+            PanelLabelFont.OutlineSettings = LabelFont.OutlineSettings;
+
+            const auto CjkFace = StairKeyCjkDetailFace(Language);
+            const float DetailPoints = CjkFace ? (bHandheld ? (Display.IsLarge() ? 13.f : 12.f) : 16.f)
+                : (bHandheld ? 11.f : 13.f);
+            PanelDetailFont = KeyFont(CjkFace ? CjkFace : DetailFace, DetailPoints * Scale, TEXT("Normal"));
+        }
+
         FSlateDrawElement::MakeText(OutElements, LayerId + 4, Geometry.ToOffsetPaintGeometry(Offset({104., 0.})),
-            Title, LabelFont, ESlateDrawEffect::None, Paper.CopyWithNewOpacity(Opacity));
+            Title, PanelLabelFont, ESlateDrawEffect::None, Paper.CopyWithNewOpacity(Opacity));
         FSlateDrawElement::MakeText(OutElements, LayerId + 4, Geometry.ToOffsetPaintGeometry(Offset({104., 25.})),
-            Detail, DetailFont, ESlateDrawEffect::None, Paper.CopyWithNewOpacity(Opacity));
+            Detail, PanelDetailFont, ESlateDrawEffect::None, Paper.CopyWithNewOpacity(Opacity));
     };
 
     if (Gate->IsStairKeyShown()) PaintPanel(false, Home, 1.f);

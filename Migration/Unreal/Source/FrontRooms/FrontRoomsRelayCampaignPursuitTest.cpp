@@ -1,6 +1,11 @@
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
 #include "FrontRoomsCampaign.h"
+#include "FrontRoomsCampaignFloorTestAccess.h"
+#include "FrontRoomsPhoneText.h"
+#include "FrontRoomsThreatReadout.h"
+#include "FrontRoomsViewportAudit.h"
+#include "Engine/GameViewportClient.h"
 
 #include "Algo/AnyOf.h"
 #include "Components/CapsuleComponent.h"
@@ -9,6 +14,8 @@
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Layout/Children.h"
 #include "EngineUtils.h"
 #include "CoreGlobals.h"
 #include "InputKeyEventArgs.h"
@@ -24,9 +31,18 @@
 #include "Misc/App.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/Paths.h"
 #include "Misc/PackageName.h"
 #include "Misc/Parse.h"
 #include "Misc/ScopeExit.h"
+#include "Widgets/Input/SCheckBox.h"
+#include "Widgets/SWindow.h"
+
+struct FFrontRoomsRelayBraceTestAccess
+{
+    static const AFrontRoomsStreamedDoor* BreakingDoor(const AFrontRoomsProceduralWorld& Map) { return Map.GetRelayBreakingDoor(); }
+};
 
 namespace
 {
@@ -184,18 +200,210 @@ namespace
         return false;
     }
 
+    class FThreatViewportProof
+    {
+    public:
+        explicit FThreatViewportProof(FAutomationTestBase& InTest) : Test(InTest) {}
+
+        TOptional<bool> Advance(AFrontRoomsCampaignMode& Mode, AFrontRoomsCampaignController& Player,
+            const AFrontRoomsProceduralWorld& Map, const AFrontRoomsProceduralPreviewCharacter& Pawn)
+        {
+            const auto* Relay = Map.GetRelay();
+            if (Phase == EPhase::Done) return true;
+            if (Phase == EPhase::WaitRelease && Relay && !Relay->IsReleased()) return true;
+            if (Phase == EPhase::WaitRelease && !bObservingRelease)
+            {
+                bObservingRelease = true;
+                Deadline = FPlatformTime::Seconds() + 8.;
+            }
+            auto* Viewport = Mode.GetWorld()->GetGameViewport();
+            const auto Window = Viewport ? Viewport->GetWindow() : nullptr;
+            if (!Relay || !Window || !FSlateApplication::IsInitialized()) return {};
+            if (FPlatformTime::Seconds() > Deadline)
+            {
+                Test.AddError(FString::Printf(TEXT("Threat readout live proof timed out in phase %d"), int32(Phase)));
+                return false;
+            }
+            const auto Find = [&](const TCHAR* Tag) { return FindTag(Window->GetContent(), FName(Tag)); };
+            const auto Widget = Find(TEXT("FrontRooms.Hud.ThreatReadout"));
+            const auto* Paint = Widget ? FrontRoomsThreatReadout::ReadPaintSample(*Widget) : nullptr;
+            switch (Phase)
+            {
+            case EPhase::OpenSettings:
+                if (!Test.TestTrue(TEXT("A fresh profile starts with no threat widget before release"),
+                        !Widget && !Relay->IsReleased()))
+                    return false;
+                Escape(Player, *Viewport);
+                Enter(EPhase::WaitSettings);
+                return {};
+
+            case EPhase::WaitSettings:
+                if (!Mode.IsCampaignPaused()) return {};
+                Mode.StepSettingsTab(Player, 3 - Mode.GetPauseTabForTest());
+                Enter(EPhase::EnableReadout);
+                return {};
+
+            case EPhase::EnableReadout:
+            {
+                const auto Row = Find(TEXT("FrontRooms.Pause.ThreatReadout"));
+                auto& Slate = FSlateApplication::Get();
+                if (!Row || Row->GetCachedGeometry().GetLocalSize().GetMin() <= 0. ||
+                    (!Row->HasKeyboardFocus() && !Slate.SetKeyboardFocus(Row, EFocusCause::Navigation)))
+                    return {};
+                const auto CheckBox = StaticCastSharedPtr<SCheckBox>(Row);
+                if (!Test.TestFalse(TEXT("The authored THREAT READOUT switch is initially off"), CheckBox->IsChecked()))
+                    return false;
+                const FKeyEvent Accept(EKeys::Enter, FModifierKeysState(), 0, false, 0, 0);
+                Slate.ProcessKeyDownEvent(Accept);
+                Slate.ProcessKeyUpEvent(Accept);
+                Enter(EPhase::ReadoutEnabled);
+                return {};
+            }
+
+            case EPhase::ReadoutEnabled:
+            {
+                const auto Row = Find(TEXT("FrontRooms.Pause.ThreatReadout"));
+                bool bPreference = false;
+                if (!Test.TestTrue(TEXT("Actual checkbox input enables the HUD and saved assist setting"),
+                        Row && StaticCastSharedPtr<SCheckBox>(Row)->IsChecked() && GConfig &&
+                        GConfig->GetBool(TEXT("FrontRooms.Assist"), TEXT("RelayReadout"), bPreference, GGameUserSettingsIni) &&
+                        bPreference))
+                    return false;
+                const auto Enabled = Find(TEXT("FrontRooms.Hud.ThreatReadout"));
+                const auto* LastPaint = Enabled ? FrontRoomsThreatReadout::ReadPaintSample(*Enabled) : nullptr;
+                ObservedPaint = LastPaint ? LastPaint->Paint : 0;
+                Escape(Player, *Viewport);
+                Enter(EPhase::BeforeRelease);
+                return {};
+            }
+
+            case EPhase::BeforeRelease:
+                if (!Paint || Paint->Paint <= ObservedPaint || Mode.IsCampaignPaused()) return {};
+                if (!Frame.Ready(Test, *Viewport, TEXT("threat-readout-before-release"), Map.Seed)) return {};
+                if (!Test.TestTrue(TEXT("An enabled readout paints neither line in play before Relay release"),
+                        !Relay->IsReleased() && !Paint->IsDrawn()))
+                    return false;
+                ObservedPaint = Paint->Paint;
+                Enter(EPhase::WaitRelease);
+                return true;
+
+            case EPhase::WaitRelease:
+                if (!Paint || Paint->Paint <= ObservedPaint || !Paint->IsDrawn()) return {};
+                if (Paint->State != Relay->ReadRigFrame().State) return {};
+                if (!Frame.Ready(Test, *Viewport, TEXT("threat-readout-released"), Map.Seed)) return {};
+                if (!VerifyLive(*Paint, Map, Pawn)) return false;
+                Test.AddInfo(FString::Printf(TEXT("Real release painted %s | %s"), *Paint->StateText, *Paint->DistanceText));
+                ObservedPaint = Paint->Paint;
+                Escape(Player, *Viewport);
+                Enter(EPhase::Paused);
+                return {};
+
+            case EPhase::Paused:
+                if (!Mode.IsCampaignPaused() || !Paint || Paint->Paint <= ObservedPaint) return {};
+                if (!Frame.Ready(Test, *Viewport, TEXT("threat-readout-paused"), Map.Seed)) return {};
+                if (!Test.TestTrue(TEXT("A still-released Relay has no painted readout while the campaign is paused"),
+                        Relay->IsReleased() && !Paint->IsDrawn()))
+                    return false;
+                ObservedPaint = Paint->Paint;
+                Escape(Player, *Viewport);
+                Enter(EPhase::Resumed);
+                return {};
+
+            case EPhase::Resumed:
+                if (Mode.IsCampaignPaused() || !Paint || Paint->Paint <= ObservedPaint || !Paint->IsDrawn()) return {};
+                if (!Frame.Ready(Test, *Viewport, TEXT("threat-readout-resumed"), Map.Seed)) return {};
+                if (!VerifyLive(*Paint, Map, Pawn)) return false;
+                Enter(EPhase::Done);
+                return true;
+
+            case EPhase::Done:
+                return true;
+            }
+            return false;
+        }
+
+    private:
+        static TSharedPtr<SWidget> FindTag(const TSharedRef<SWidget>& Widget, FName Tag)
+        {
+            if (!Widget->GetVisibility().IsVisible()) return nullptr;
+            if (Widget->GetTag() == Tag) return Widget;
+            if (auto* Children = Widget->GetChildren())
+                for (int32 I = 0; I < Children->Num(); ++I)
+                    if (auto Found = FindTag(Children->GetChildAt(I), Tag)) return Found;
+            return nullptr;
+        }
+
+        static void Escape(AFrontRoomsCampaignController& Player, UGameViewportClient& Viewport)
+        {
+            const auto Device = FInputDeviceId::CreateFromInternalId(0);
+            for (const auto Action : {IE_Pressed, IE_Released})
+                Player.InputKey(FInputKeyEventArgs(Viewport.Viewport, Device, EKeys::Escape, Action, FPlatformTime::Cycles64()));
+        }
+
+        bool VerifyLive(const FrontRoomsThreatReadout::FPaintSample& Paint, const AFrontRoomsProceduralWorld& Map,
+            const AFrontRoomsProceduralPreviewCharacter& Pawn)
+        {
+            const bool bChinese = FrontRoomsPhoneText::Language() == TEXT("zh-Hans");
+            const TCHAR* English[] = {TEXT("DORMANT"), TEXT("LISTEN"), TEXT("HUNT"), TEXT("SEARCH"), TEXT("CHASE"),
+                TEXT("BREAKING DOOR"), TEXT("WANDER"), TEXT("AWAY"), TEXT("ARRIVE"), TEXT("WITHDRAW")};
+            const TCHAR* Chinese[] = {TEXT("休眠"), TEXT("倾听"), TEXT("猎杀"), TEXT("搜寻"), TEXT("追逐"),
+                TEXT("正在破门"), TEXT("游荡"), TEXT("离开"), TEXT("到来"), TEXT("撤离")};
+            const auto Index = static_cast<uint8>(Paint.State);
+            if (!Test.TestTrue(TEXT("The drawn row belongs to a released campaign Relay state"),
+                    Index < UE_ARRAY_COUNT(English) && Paint.State != EFrontRoomsRelayRigState::Dormant &&
+                    Paint.State != EFrontRoomsRelayRigState::Away && Paint.State != EFrontRoomsRelayRigState::Arrive))
+                return false;
+            const FString State = bChinese ? FString::Printf(TEXT("它  /  %s"), Chinese[Index]) :
+                FString::Printf(TEXT("IT  /  %s"), English[Index]);
+            const FVector Delta = Paint.Relay - Paint.Player;
+            const int32 Metres = int32(FMath::RoundHalfToEven(FMath::Sqrt(Delta.X * Delta.X + Delta.Y * Delta.Y) / 100.));
+            const int32 Tier = Map.GetLiveTier();
+            const FString Distance = bChinese ? FString::Printf(TEXT("它  %d 米  /  等级 %d"), Metres, Tier) :
+                FString::Printf(TEXT("IT  %d M  /  TIER %d"), Metres, Tier);
+            return Test.TestEqual(TEXT("The actual state line matches the chosen source language"), Paint.StateText, State) &&
+                Test.TestTrue(TEXT("The paint sampled the real local pawn, moving Relay and live campaign Tier"),
+                    Paint.Tier == Tier && Paint.Player.Equals(Pawn.GetActorLocation(), 2.) &&
+                    FVector::Dist2D(Paint.Relay, Map.GetRelay()->ReadRigFrame().Feet) < 100.) &&
+                Test.TestEqual(TEXT("The actual second line has rounded planar metres and live Tier"), Paint.DistanceText, Distance);
+        }
+
+        enum class EPhase { OpenSettings, WaitSettings, EnableReadout, ReadoutEnabled, BeforeRelease, WaitRelease, Paused, Resumed, Done };
+
+        void Enter(EPhase NextPhase)
+        {
+            Phase = NextPhase;
+            Deadline = FPlatformTime::Seconds() + 8.;
+        }
+
+        FAutomationTestBase& Test;
+        FrontRoomsViewportAudit::FFrame Frame;
+        EPhase Phase = EPhase::OpenSettings;
+        double Deadline = FPlatformTime::Seconds() + 65.;
+        uint32 ObservedPaint = 0;
+        bool bObservingRelease = false;
+    };
+
     class FCampaignPursuitRun final : public IAutomationLatentCommand
     {
     public:
-        explicit FCampaignPursuitRun(FAutomationTestBase& InTest, bool bSafeExit = false) : Test(InTest),
-            bVerifyRetryTravel(!bSafeExit && FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsVerifyRetryTravel"))),
-            bVerifySafeExit(bSafeExit) {}
+        explicit FCampaignPursuitRun(FAutomationTestBase& InTest, bool bSafeExit = false, bool bRealViewport = false,
+            bool bBrace = false, bool bThreatReadout = false) : Test(InTest),
+            bVerifyRetryTravel(!bRealViewport && !bSafeExit && FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsVerifyRetryTravel"))),
+            bVerifySafeExit(bSafeExit), bRealViewport(bRealViewport), bVerifyBrace(bBrace),
+            bLeaveBeforeThrow(bBrace && FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsBraceStepAside"))),
+            ViewDeadline(FPlatformTime::Seconds() + 65.)
+        {
+            if (bThreatReadout) Threat = MakeUnique<FThreatViewportProof>(Test);
+        }
 
         ~FCampaignPursuitRun() override
         {
             if (!World) return;
             if (Runtime && PolicyListener.IsValid()) Runtime->OnPolicyEvent.Remove(PolicyListener);
             StopWatchingBarge();
+            if (bBraceWalkHeld) SendBraceWalk(IE_Released);
+            if (Threat && Mode && Player && Mode->IsCampaignPaused()) Mode->ToggleCampaignPause(*Player);
+            if (bRealViewport) return;
             if (World->HasBegunPlay())
             {
                 World->BeginTearingDown();
@@ -209,15 +417,27 @@ namespace
 
         bool Update() override
         {
-            if (!World) return !Start();
+            if (!World)
+            {
+                if (!bRealViewport) return !Start();
+                if (!bVerifyBrace && !Threat && !Audit.IsEnabled()) return true;
+                const auto Started = StartViewport();
+                return Started.IsSet() && !*Started;
+            }
             // FTickFunction queues each actor once for the engine's GFrameCounter. A loop of
             // UWorld::Tick calls in RunTest advances time without ticking the actors again.
             if (LastWorldFrame == GFrameCounter) return false;
             LastWorldFrame = GFrameCounter;
+            if (Threat && (Stage == EStage::Arming || Stage == EStage::Arrival))
+            {
+                const auto Result = Threat->Advance(*Mode, *Player, *Map, *Pawn);
+                if (!Result) return false;
+                if (!*Result) return true;
+            }
             if (Stage == EStage::Reload) return !LoadRetry();
             if (Stage == EStage::Crossing) Pawn->AddMovementInput(Approach.Forward, 1.f);
-            World->Tick(LEVELTICK_All, Step);
-            StageElapsed += Step;
+            if (!bRealViewport) World->Tick(LEVELTICK_All, Step);
+            StageElapsed += bRealViewport ? World->GetDeltaSeconds() : Step;
 
             switch (Stage)
             {
@@ -226,6 +446,7 @@ namespace
                 case EStage::Crossing: return CrossDoor();
                 case EStage::Pursuit: return WaitForCatch();
                 case EStage::SafeExit: return VerifySafeExit();
+                case EStage::BraceDoor: return VerifyBrace();
                 case EStage::Restart: return WaitForRestart();
                 case EStage::RetryInput: return VerifyRetryInput();
                 case EStage::Reload: break;
@@ -234,11 +455,20 @@ namespace
         }
 
     private:
-        enum class EStage { Arming, Arrival, Crossing, Pursuit, SafeExit, Reload, Restart, RetryInput };
+        enum class EStage { Arming, Arrival, Crossing, Pursuit, SafeExit, BraceDoor, Reload, Restart, RetryInput };
 
         FAutomationTestBase& Test;
         const bool bVerifyRetryTravel;
         const bool bVerifySafeExit;
+        const bool bRealViewport;
+        const bool bVerifyBrace;
+        const bool bLeaveBeforeThrow;
+        FrontRoomsViewportAudit::FFrame Audit;
+        TUniquePtr<FThreatViewportProof> Threat;
+        const double ViewDeadline;
+        double NextTitleStart = 0.;
+        bool bReleaseTitle = false;
+        uint32 WarmFrames = 0;
         UWorld* World = nullptr;
         UGameInstance* Game = nullptr;
         AFrontRoomsCampaignMode* Mode = nullptr;
@@ -262,6 +492,11 @@ namespace
         bool bSaw = false;
         bool bChase = false;
         bool bStoppedAtExit = false;
+        bool bBraceWalkHeld = false;
+        bool bBraceBegan = false;
+        double BraceSide = 0.;
+        float SawBreakAt = -1.f;
+        int32 DoorCountBeforeBrace = 0;
         TWeakObjectPtr<AFrontRoomsStreamedDoor> SafeExitDoor;
         FVector SafeExitStand = FVector::ZeroVector;
         FVector SafeExitFacing = FVector::ForwardVector;
@@ -294,6 +529,53 @@ namespace
                     return false;
                 }
             return Test.TestTrue(TEXT("Exact saved campaign package is present"), FPackageName::DoesPackageExist(CampaignMap));
+        }
+
+        TOptional<bool> StartViewport()
+        {
+            if (FPlatformTime::Seconds() > ViewDeadline)
+            {
+                Test.AddError(TEXT("The real Relay capture did not acquire the active campaign viewport."));
+                return false;
+            }
+            auto* Viewport = GEngine ? GEngine->GameViewport.Get() : nullptr;
+            auto* Active = Viewport ? Viewport->GetWorld() : nullptr;
+            auto* ActiveMode = Active ? Active->GetAuthGameMode<AFrontRoomsCampaignMode>() : nullptr;
+            auto* ActivePlayer = Active ? Cast<AFrontRoomsCampaignController>(Active->GetFirstPlayerController()) : nullptr;
+            if (!ActiveMode || !ActivePlayer || !Viewport->Viewport) return {};
+            if (!Active->URL.HasOption(TEXT("Retry")))
+            {
+                Test.AddError(TEXT("Launch Relay capture with the fixed campaign seed and ?Retry to pin the first title handoff."));
+                return false;
+            }
+
+            const auto Key = [&](EInputEvent Action) {
+                ActivePlayer->InputKey(FInputKeyEventArgs(Viewport->Viewport, FInputDeviceId::CreateFromInternalId(0),
+                    EKeys::SpaceBar, Action, FPlatformTime::Cycles64()));
+            };
+            if (bReleaseTitle) { Key(IE_Released); bReleaseTitle = false; }
+            auto* ActiveMap = ActiveMode->GetRuntimeWorld();
+            auto* ActivePawn = Cast<AFrontRoomsProceduralPreviewCharacter>(ActivePlayer->GetPawn());
+            if (!ActiveMap || !ActivePawn || ActivePlayer->GetViewTarget() != ActivePawn)
+            {
+                if (ActiveMode->IsAtTitle() && FPlatformTime::Seconds() >= NextTitleStart)
+                {
+                    Key(IE_Pressed);
+                    bReleaseTitle = true;
+                    NextTitleStart = FPlatformTime::Seconds() + .75;
+                }
+                return {};
+            }
+            if (++WarmFrames < 5) return {};
+            const FVector JustInside = ActiveMap->GetEntranceWorldLocation() + ActiveMap->GetActorForwardVector() * 2.;
+            if (!Test.TestEqual(TEXT("The production retry uses the same opening cell as the pinned pursuit"),
+                CellAt(*ActiveMap, JustInside), FIntPoint(149, 66))) return false;
+            World = Active;
+            Player = ActivePlayer;
+            Mode = ActiveMode;
+            Map = ActiveMap;
+            Pawn = ActivePawn;
+            return PrepareEntrance();
         }
 
         bool Start()
@@ -339,7 +621,12 @@ namespace
             Pawn = Cast<AFrontRoomsProceduralPreviewCharacter>(Player->GetPawn());
             if (!Test.TestNotNull(TEXT("Campaign procedural world"), Map) ||
                 !Test.TestNotNull(TEXT("Possessed campaign walker"), Pawn)) return false;
-            Test.TestEqual(TEXT("Pinned campaign fixture seed"), Map->Seed, CampaignSeed);
+            return PrepareEntrance();
+        }
+
+        bool PrepareEntrance()
+        {
+            if (!Test.TestEqual(TEXT("Pinned campaign fixture seed"), Map->Seed, CampaignSeed)) return false;
             Test.TestFalse(TEXT("Retry is unavailable during live play"), Mode->TryAgain(*Player, false));
 
             const FVector Entrance = Map->GetEntranceWorldLocation();
@@ -394,6 +681,7 @@ namespace
             if (!Test.TestTrue(TEXT("Generated topology places a free door near the live hunter"), Available.IsSet()))
                 return true;
             Approach = Available.GetValue();
+            if (bVerifyBrace) return !PrepareBrace();
             PlacePlayer(*Pawn, *Player, Approach.Feet, Approach.Forward);
             auto* Door = Approach.Door.Get();
             if (!Test.TestNotNull(TEXT("Barge target is still loaded"), Door)) return true;
@@ -403,6 +691,81 @@ namespace
                 return true;
             Enter(EStage::Crossing);
             return false;
+        }
+
+        void SendBraceWalk(EInputEvent Event) const
+        {
+            const auto* View = GEngine ? GEngine->GameViewport.Get() : nullptr;
+            if (View && View->Viewport && Player)
+                Player->InputKey(FInputKeyEventArgs(View->Viewport, FInputDeviceId::CreateFromInternalId(0),
+                    EKeys::W, Event, FPlatformTime::Cycles64()));
+        }
+
+        bool PrepareBrace()
+        {
+            auto* Door = Approach.Door.Get();
+            if (!Door || !Test.TestTrue(TEXT("Actual game uses Body Doors"), Map->bBodyDoors && Runtime->IsReleased())) return false;
+            const FTransform Frame = Door->GetActorTransform();
+            // Pin the real hunter's opening stance. The test calls the ordinary OPEN entry once;
+            // the world's native ticks alone own the leaf sweep, timed escalation, blows and capture.
+            const FVector RelayFeet = Frame.TransformPosition(FVector(50., Approach.Side * 110., 0.));
+            Rig->SetActorLocationAndRotation(RelayFeet, (Approach.Forward).Rotation(), false, nullptr, ETeleportType::TeleportPhysics);
+            BraceSide = -Approach.Side;
+            const auto Pose = FrontRoomsCampaignFloorTestAccess::GroundAt(*Pawn,
+                Frame.TransformPosition(FVector(61., BraceSide * 105., 0.)));
+            if (!Test.TestTrue(TEXT("The authentic doorway has grounded room on the leaf side"), Pose.IsSet())) return false;
+            const FVector LookAt = Pose->Eye + Frame.TransformVectorNoScale(FVector(0., -BraceSide, 0.));
+            if (!FrontRoomsCampaignFloorTestAccess::Place(*Pawn, *Player, *Pose, LookAt)) return false;
+            if (!Test.TestTrue(TEXT("The real Relay can initiate a free leaf's normal OPEN"), Door->OpenAjarForRelay(RelayFeet))) return false;
+            DoorCountBeforeBrace = Map->GetCaughtRunStats().DoorsBroken;
+            bBraceWalkHeld = true;
+            SendBraceWalk(IE_Pressed);
+            Enter(EStage::BraceDoor);
+            return true;
+        }
+
+        bool VerifyBrace()
+        {
+            auto* Door = Approach.Door.Get();
+            if (!Test.TestNotNull(TEXT("The braced original edge remains streamed"), Door)) return true;
+            const FTransform Frame = Door->GetActorTransform();
+            const auto Local = Frame.InverseTransformPosition(Pawn->GetActorLocation());
+            if (bBraceWalkHeld && Local.Y * BraceSide <= 67.)
+            {
+                bBraceWalkHeld = false;
+                SendBraceWalk(IE_Released);
+                Pawn->GetCharacterMovement()->StopMovementImmediately();
+                bBraceBegan = true;
+            }
+            if (FFrontRoomsRelayBraceTestAccess::BreakingDoor(*Map) == Door && SawBreakAt < 0.f)
+            {
+                SawBreakAt = StageElapsed;
+                if (!Test.TestTrue(TEXT("The body blocks this non-passable leaf before the .6-second escalation"),
+                    bBraceBegan && Door->IsBracedAgainstRelay() && SawBreakAt >= .6f && !Door->IsPassable())) return true;
+                if (bLeaveBeforeThrow)
+                {
+                    const auto Clear = FrontRoomsCampaignFloorTestAccess::GroundAt(*Pawn,
+                        Frame.TransformPosition(FVector(60., BraceSide * 220., 0.)));
+                    if (!Test.TestTrue(TEXT("A grounded test pose clears the same leaf before its throw"), Clear.IsSet())) return true;
+                    if (!FrontRoomsCampaignFloorTestAccess::Place(*Pawn, *Player, *Clear, Clear->Eye - Approach.Forward)) return true;
+                }
+            }
+            if (Map->IsRelayCaught() || (bLeaveBeforeThrow && Door->IsBroken() && Door->GetDoorMotion() != EFrontRoomsDoorMotion::BreakThrow))
+            {
+                Test.TestTrue(TEXT("The active player brace started the real damage cycle exactly once"), SawBreakAt >= .6f &&
+                    Door->IsBroken() && Map->GetCaughtRunStats().DoorsBroken == DoorCountBeforeBrace + 1);
+                Test.TestEqual(TEXT("Only a player's real obstruction in the throw catches"),
+                    Door->WasRelayThrowStoppedByPlayer(), !bLeaveBeforeThrow);
+                Test.TestEqual(TEXT("Only the player who stays against the throw is caught"), Map->IsRelayCaught(), !bLeaveBeforeThrow);
+                Test.AddInfo(FString::Printf(TEXT("Relay brace at %.3f s, stop=%d, caught=%d, door angle %.2f deg."),
+                    SawBreakAt, Door->WasRelayThrowStoppedByPlayer(), Map->IsRelayCaught(), Door->GetDoorOpenAngle()));
+                return true;
+            }
+            if (StageElapsed < 8.f) return false;
+            Test.AddError(FString::Printf(TEXT("Relay brace timed out: walk=%d location=%s angle=%.2f motion=%d braced=%d brokeAt=%.3f."),
+                bBraceBegan, *Local.ToCompactString(), Door->GetDoorOpenAngle(), int32(Door->GetDoorMotion()),
+                Door->IsBracedAgainstRelay(), SawBreakAt));
+            return true;
         }
 
         void WatchBarge(AFrontRoomsStreamedDoor& Door)
@@ -543,13 +906,22 @@ namespace
         bool WaitForCatch()
         {
             ObservePursuit();
+            if (bRealViewport && bChase)
+            {
+                const auto* View = GEngine->GameViewport.Get();
+                if (View && !Audit.Ready(Test, *View, TEXT("campaign-relay-pursuit"), Map->Seed, 0)) return false;
+            }
             if (bVerifySafeExit && Runtime->ReadRigFrame().State == EFrontRoomsRelayRigState::Chase)
                 return !OpenSafeExit();
             if (!Map->IsRelayCaught() && StageElapsed < 6.f) return false;
             if (!Test.TestTrue(TEXT("Real sight leads to chase and capture under production ticks"),
                 bSaw && bChase && Map->IsRelayCaught())) return true;
+            const auto Run=Map->GetCaughtRunStats();
+            Test.TestTrue(TEXT("The live caught snapshot records the active floor, elapsed time and visited zones"),
+                Run.Floor==1 && Run.Seconds>0 && Run.ZonesVisited>0);
             Test.TestTrue(TEXT("Caught state freezes the player and world through campaign mode"),
                 Player->IsMoveInputIgnored() && Player->IsLookInputIgnored() && Player->IsPaused());
+            if (bRealViewport) return true;
             if (!Test.TestTrue(TEXT("Real campaign retry is accepted after capture"), Mode->TryAgain(*Player, false))) return true;
             const auto* Context = GEngine->GetWorldContextFromWorld(World);
             if (!Test.TestNotNull(TEXT("Real campaign travel world context"), Context)) return true;
@@ -563,6 +935,7 @@ namespace
             Test.TestTrue(TEXT("The old run actually took both keys, unlocked reception and filed its phone plan"),
                 Map->GetReception()->IsKeyTaken() && Map->GetReception()->IsUnlocked() &&
                 Map->GetExitInteraction()->HasStairKey() && Map->GetPhone()->GetRecords().FindDocument(StationPlanId));
+            Test.TestEqual(TEXT("The frozen run records both actually picked-up keys"),Map->GetCaughtRunStats().KeysTaken,2);
             PreviousPlan = Map->GetOpeningPlanHash();
             Enter(EStage::Reload);
             return false;
@@ -650,6 +1023,8 @@ namespace
             Test.TestTrue(TEXT("New run has both keys uncollected and both authored locks closed"),
                 Reception && !Reception->IsKeyTaken() && !Reception->HasKey() && !Reception->IsUnlocked() &&
                 Exit && Exit->HasFloorKeyRule() && !Exit->HasStairKey() && !Exit->IsUnlocked());
+            const auto FreshStats=Map->GetCaughtRunStats();
+            Test.TestTrue(TEXT("Retry clears both run-long key and break counters"),FreshStats.KeysTaken==0 && FreshStats.DoorsBroken==0);
             Test.TestTrue(TEXT("Phone has its original charge, is away and has no old run records"),
                 Phone && Phone->IsActive() && Phone->GetPose() == EFrontRoomsPhonePose::Away &&
                 !Phone->HasCharger() && !Phone->IsReaderOpen() && Phone->GetRecords().List(false).IsEmpty() &&
@@ -704,5 +1079,44 @@ bool FFrontRoomsRelayCampaignSafeExitTest::RunTest(const FString&)
     return true;
 }
 
-#endif
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsRelayViewportAuditTest, "FrontRooms.Visual.Play.RelayPursuit",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
 
+bool FFrontRoomsRelayViewportAuditTest::RunTest(const FString&)
+{
+    const bool bThreat = FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsTestThreatReadout"));
+    if (bThreat)
+    {
+        const auto Language = FrontRoomsPhoneText::Language();
+        const auto* Branch = GConfig ? GConfig->FindBranch(FName(*GGameUserSettingsIni), GGameUserSettingsIni) : nullptr;
+        const FString Settings = Branch ? FPaths::ConvertRelativePathToFull(Branch->IniPath) : FString();
+        const FString Name = FPaths::GetCleanFilename(Settings);
+        FString Requested;
+        FParse::Value(FCommandLine::Get(), TEXT("GameUserSettingsINI="), Requested);
+        if (!Branch || Requested.IsEmpty() || !FPaths::IsSamePath(Settings, FPaths::ConvertRelativePathToFull(Requested)) ||
+            !FPaths::IsUnderDirectory(Settings, FPaths::ConvertRelativePathToFull(FPaths::ProjectUserDir())) ||
+            !Name.StartsWith(TEXT("FrontRoomsThreat-")) || !Name.EndsWith(TEXT(".ini")))
+        {
+            AddError(TEXT("Threat proof requires a fresh FrontRoomsThreat-<id>.ini supplied by -GameUserSettingsINI under -UserDir."));
+            return false;
+        }
+        if (Language != TEXT("en") && Language != TEXT("zh-Hans"))
+        {
+            AddError(TEXT("Threat proof requires -frLanguage=en or -frLanguage=zh-Hans."));
+            return false;
+        }
+    }
+    ADD_LATENT_AUTOMATION_COMMAND(FCampaignPursuitRun(*this, false, true, false, bThreat));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsRelayBracePlay, "FrontRooms.Relay.BodyBrace.Play",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FFrontRoomsRelayBracePlay::RunTest(const FString&)
+{
+    ADD_LATENT_AUTOMATION_COMMAND(FCampaignPursuitRun(*this, false, true, true));
+    return true;
+}
+
+#endif

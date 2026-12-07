@@ -11,15 +11,39 @@
 #include "Engine/HitResult.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "FrontRoomsLostSheetPaperMaterial.h"
+#include "FrontRoomsLostSheetRender.h"
+#include "FrontRoomsPhonePlanText.h"
+#include "FrontRoomsPlacardPhosphor.h"
+#include "FrontRoomsSurfaceBinding.h"
 #include "FrontRoomsPlayerPhone.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Math/RotationMatrix.h"
 #include "UObject/ConstructorHelpers.h"
+#include "../../../UnrealCore/FrontRoomsLostSheetBody.hpp"
 
 namespace Fr = frontrooms::migration;
+namespace SheetBody = Fr::lost_sheet_body;
+namespace Paint = FrontRoomsLostSheetRender;
+
+struct FNativeEgressDossier
+{
+    Paint::Paper::Plan Plan;
+    std::vector<Paint::Paper::Cell> Cells;
+    std::vector<Fr::GridCoord> Route;
+
+    Paint::Paper::Plan View() const
+    {
+        auto View = Plan;
+        View.cells = Cells;
+        View.route = Route;
+        return View;
+    }
+};
 
 struct FFrontRoomsLostSheetPrint
 {
@@ -30,8 +54,17 @@ struct FFrontRoomsLostSheetPrint
     FIntPoint WindowSize;
     FIntPoint Cell;
     FIntPoint Goal;
+    FIntPoint ExitCell;
+    TSet<FIntPoint> DrawnCells;
+    TArray<FString> Transcript;
+    int32 MatchSheet = 0;
     bool bGoalIsStation = false;
     bool bExitLocked = false;
+    bool bStationFloor = false;
+    bool bExitDoorDrawn = false;
+    bool bDeskDrawn = false;
+    bool bEndsAtMatchLine = false;
+    TOptional<FNativeEgressDossier> Native;
 };
 
 namespace
@@ -55,8 +88,11 @@ namespace
         TWeakObjectPtr<USceneComponent> Parent;
         TWeakObjectPtr<UStaticMeshComponent> Mesh;
         TWeakObjectPtr<UStaticMeshComponent> Lens;
-        TWeakObjectPtr<UCanvasRenderTarget2D> Texture;
+        TWeakObjectPtr<UTexture> Texture;
+        FrontRoomsPlacardPhosphor::FState Phosphor;
         TSet<FIntPoint> Room;
+        bool bPainting = false;
+        bool bNative = false;
         int32 Moves = 0;
         float LastMoveAt = 0.f;
         bool bWithdrawing = false;
@@ -70,7 +106,11 @@ namespace
             Mesh.Reset();
             Texture.Reset();
             Parent.Reset();
+            Phosphor = {};
+            bPainting = bNative = false;
         }
+
+        Paint::FSheetKey Key() const { return {Print->Document.target, {Chunk.x, Chunk.y}, Revision}; }
     };
 
     FIntPoint Point(Fr::GridCoord Cell) { return {Cell.x, Cell.y}; }
@@ -206,8 +246,10 @@ namespace
         Print->Wall = Spot.wall;
         Print->Cell = Point(Spot.cell);
         Print->Goal = Point(Frame.Play.goal->cell);
+        Print->ExitCell = Frame.ExitCell;
         Print->bGoalIsStation = Frame.Play.goal->station;
         Print->bExitLocked = Frame.bExitLocked;
+        Print->bStationFloor = Frame.bStationFloor;
 
         const bool bAcrossX = Spot.wall == Fr::SheetWall::North || Spot.wall == Fr::SheetWall::South;
         Print->WindowSize = bAcrossX ? FIntPoint(15, 9) : FIntPoint(9, 15);
@@ -223,6 +265,11 @@ namespace
             {
                 const FIntPoint P = Print->WindowMin + FIntPoint(X, Y);
                 const Fr::GridCoord Key{P.X, P.Y};
+                const bool bBuilt = Bindings.Grid->IsBuilt(Key);
+                const bool bExitArea = Frame.Eligibility.hasExit &&
+                    (P == Print->ExitCell || (Frame.bExitStair && P == Print->ExitCell + FIntPoint(0, 1)));
+                if (bBuilt || (bExitArea && Bindings.FindChunk(Fr::MapGenerator::ChunkOf(Key)).IsSet()))
+                    Print->DrawnCells.Add(P);
                 if (Bindings.QueryPlanCell)
                 {
                     if (const auto Cell = Bindings.QueryPlanCell(Key))
@@ -231,7 +278,7 @@ namespace
                         Record.Cell = Record.Room = P;
                     }
                 }
-                else if (Bindings.Grid->IsBuilt(Key)) Plan.Cells.Add(CellFromGrid(*Bindings.Grid, Key));
+                else if (bBuilt) Plan.Cells.Add(CellFromGrid(*Bindings.Grid, Key));
             }
         }
         const TArray<FIntPoint> Route = Bindings.RouteFrom(Spot.cell);
@@ -247,7 +294,89 @@ namespace
             Plan.Route.Add(Cell);
             if (!InsideWindow(*Print, Cell) || Cell == Print->Goal) break;
         }
-        Plan.bRouteContinues = !Plan.Route.IsEmpty() && Plan.Route.Last() != Print->Goal;
+        Plan.bRouteContinues = Plan.Route.Last() != Print->Goal;
+        Print->bEndsAtMatchLine = !InsideWindow(*Print, Plan.Route.Last());
+        Print->MatchSheet = Sheet >= 99 ? FirstSheet : Sheet + 1;
+        // The plan draws the EXIT doorway once if either adjacent cell is shown.
+        // The authored layout has a station icon; the canvas marks that target only inside the window.
+        Print->bExitDoorDrawn = Frame.Eligibility.hasExit && !Print->bGoalIsStation &&
+            (Print->DrawnCells.Contains(Print->ExitCell) || Print->DrawnCells.Contains(Print->ExitCell - FIntPoint(0, 1)));
+        Print->bDeskDrawn = Print->bGoalIsStation && InsideWindow(*Print, Print->Goal);
+
+        if (Bindings.QueryPrintSide && Bindings.QueryPrintLamp)
+        {
+            FNativeEgressDossier Native;
+            auto& Raw = Native.Plan;
+            Raw.window = {Print->WindowMin.X, Print->WindowMin.Y, Print->WindowSize.X, Print->WindowSize.Y};
+            Raw.reader = Spot.cell;
+            Raw.target = Frame.Play.goal->cell;
+            Raw.exit = {Frame.ExitCell.X, Frame.ExitCell.Y};
+            Raw.wall = static_cast<unsigned>(Spot.wall);
+            Raw.along = Spot.along;
+            Raw.goal = Print->bGoalIsStation ? Paint::Paper::Goal::Station : Paint::Paper::Goal::Exit;
+            Raw.floor = Frame.Floor;
+            Raw.sheet = Sheet;
+            Raw.matchSheet = Print->MatchSheet;
+            Raw.exitStair = Frame.bExitStair;
+            Raw.exitLocked = Frame.bExitLocked;
+            Raw.stationFloor = Frame.bStationFloor;
+            constexpr Fr::GridCoord Neighbors[]{{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+            bool bComplete = true;
+            for (int32 Y = 0; Y < Raw.window.h; ++Y)
+            {
+                for (int32 X = 0; X < Raw.window.w; ++X)
+                {
+                    const Fr::GridCoord Cell{Raw.window.x + X, Raw.window.y + Y};
+                    auto& Ink = Native.Cells.emplace_back();
+                    Ink.shown = Print->DrawnCells.Contains(Point(Cell));
+                    if (!Bindings.FindChunk(Fr::MapGenerator::ChunkOf(Cell))) continue;
+                    for (int32 Direction = 0; Direction < UE_ARRAY_COUNT(Neighbors); ++Direction)
+                    {
+                        const auto Delta = Neighbors[Direction];
+                        if (!Bindings.QueryPrintSide(Cell, {Cell.x + Delta.x, Cell.y + Delta.y}, Ink.sides[Direction]))
+                            bComplete = false;
+                    }
+                }
+            }
+            for (const FIntPoint Cell : Plan.Route) Native.Route.emplace_back(Fr::GridCoord{Cell.X, Cell.Y});
+            if (bComplete) Print->Native = MoveTemp(Native);
+        }
+
+        TArray<Fr::GridCoord, TInlineAllocator<32>> ArtRoute;
+        TArray<Fr::EdgeKind, TInlineAllocator<32>> Crossings;
+        for (const FIntPoint Position : Plan.Route)
+        {
+            const Fr::GridCoord Cell{Position.X, Position.Y};
+            if (!ArtRoute.IsEmpty())
+            {
+                const auto Previous = ArtRoute.Last();
+                // Unity counts the typed boundary at the step's origin,
+                // including a route through a cell that is withheld from the ink.
+                Crossings.Add(Bindings.FindChunk(Fr::MapGenerator::ChunkOf(Previous)).IsSet()
+                    ? Bindings.Grid->Edge(Previous, Cell) : Fr::EdgeKind::Wall);
+            }
+            ArtRoute.Add(Cell);
+        }
+        SheetBody::Print Text;
+        Text.floor = Frame.Floor;
+        Text.sheet = Sheet;
+        Text.matchSheet = Print->MatchSheet;
+        Text.wall = Print->Wall;
+        Text.goal = Print->bGoalIsStation ? SheetBody::Goal::Station : SheetBody::Goal::Exit;
+        // The original 15 by 9 cell layout fits at 1/16" with any match margin.
+        Text.paperScale = SheetBody::PaperScale::Sixteenth;
+        Text.exitLocked = Print->bExitLocked;
+        Text.stationFloor = Print->bStationFloor;
+        Text.exitDoorDrawn = Print->bExitDoorDrawn;
+        Text.deskDrawn = Print->bDeskDrawn;
+        Text.endsAtMatchLine = Print->bEndsAtMatchLine;
+        Text.route = {ArtRoute.GetData(), static_cast<size_t>(ArtRoute.Num())};
+        Text.crossings = {Crossings.GetData(), static_cast<size_t>(Crossings.Num())};
+
+        const auto Lines = SheetBody::Lines(Text);
+        if (!Lines) return {};
+        Print->Transcript.Reserve(static_cast<int32>(Lines->size()));
+        for (const auto& Line : *Lines) Print->Transcript.Emplace(UTF8_TO_TCHAR(Line.c_str()));
         return Print;
     }
 
@@ -257,19 +386,23 @@ namespace
         return Floor > 10 ? TEXT("LEVEL B10+") : FString::Printf(TEXT("LEVEL B%d"), Floor - 1);
     }
 
-    FFrontRoomsPhoneDocument MakeDocument(const FFrontRoomsLostSheetPrint& Print, bool bExitLocked)
+    FFrontRoomsPhoneDocument MakeDocument(const FFrontRoomsLostSheetPrint& Print, bool bExitLocked,
+        const FFrontRoomsPhoneRecords& Records)
     {
+        const FString Language = FrontRoomsPhoneText::Language();
+        const FString Level = FloorLabel(Print.Document.floor);
         FFrontRoomsPhoneDocument Document;
         Document.Id = UTF8_TO_TCHAR(Print.Document.Id().c_str());
-        Document.Title = FString::Printf(TEXT("EGRESS PLAN  /  SHEET A-%d"), Print.Document.sheet);
-        Document.Body = bExitLocked
-            ? TEXT("YOU ARE HERE. FOLLOW THE ROUTE TO SECURITY. STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.")
-            : TEXT("YOU ARE HERE. FOLLOW THE ROUTE TO THE EXIT. EXIT BY STAIR, ONE FLOOR DOWN.");
-        Document.Note = FloorLabel(Print.Document.floor) + (bExitLocked
-            ? TEXT(" · STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.") : TEXT(" · EXIT BY STAIR, ONE FLOOR DOWN."));
+        TArray<FString> Body;
+        Body.Reserve(Print.Transcript.Num());
+        for (const FString& Line : Print.Transcript) Body.Add(FrontRoomsPhoneText::Translate(Line, Language));
+        Document.Title = Body[0];
+        Document.Body = FString::Join(Body, TEXT("\n"));
+        Document.Note = FrontRoomsPhonePlanText::NoteFor(Level, bExitLocked, Language);
         Document.NoteUse = FName(UTF8_TO_TCHAR(Print.Document.NoteUse(bExitLocked).c_str()));
         Document.Floor = Print.Document.floor;
         Document.bPlan = true;
+        FrontRoomsPhonePlanText::SetRoom(Document, Records.Floor(Document.Floor));
         return Document;
     }
 }
@@ -284,6 +417,11 @@ struct FFrontRoomsLostHelpState
     Fr::LostSheetPhoneReader PhoneReader;
     TOptional<FMountedLostSheet> Live;
     TArray<FMountedLostSheet> Seen;
+    Paint::FPrintJob PrintJob;
+    TOptional<Paint::FSheetKey> Printing;
+    TSharedPtr<const Paint::FAtlasData, ESPMode::ThreadSafe> Atlas;
+    TStrongObjectPtr<UMaterialInterface> NativePaper;
+    bool bCheckedNativePaper = false;
     TSharedPtr<const FFrontRoomsLostSheetPrint> Reading;
     TSharedPtr<const FFrontRoomsLostSheetPrint> PreviousPhoneReading;
     int32 Floor = 0;
@@ -315,6 +453,10 @@ namespace
     void PrintEdge(UCanvas& Canvas, const FFrontRoomsLostSheetPrint& Print, FIntPoint Cell,
         Fr::SheetWall Side, EFrontRoomsPhoneMapEdge Edge, FLinearColor Ink)
     {
+        const bool bExitDoor = Print.bExitDoorDrawn &&
+            ((Side == Fr::SheetWall::North && Cell + FIntPoint(0, 1) == Print.ExitCell) ||
+             (Side == Fr::SheetWall::South && Cell == Print.ExitCell));
+        if (bExitDoor) Edge = EFrontRoomsPhoneMapEdge::Door;
         if (Edge == EFrontRoomsPhoneMapEdge::Open) return;
         const auto D = Fr::lost_sheet_detail::Into(Side);
         const FVector2D Center(Cell.X + .5 + .5 * D.x, Cell.Y + .5 + .5 * D.z);
@@ -331,10 +473,10 @@ namespace
         const FVector2D E = PlotPosition(Print, Center + Along * HalfGap);
         Canvas.K2_DrawLine(A, C, 3.6f, Ink);
         Canvas.K2_DrawLine(E, B, 3.6f, Ink);
-        if (Edge == EFrontRoomsPhoneMapEdge::Window)
-        {
+        if (bExitDoor)
+            Canvas.K2_DrawLine(C, E, 4.f, Ink);
+        else if (Edge == EFrontRoomsPhoneMapEdge::Window)
             Canvas.K2_DrawLine(C, E, 1.5f, Ink);
-        }
         else if (Edge == EFrontRoomsPhoneMapEdge::Door)
         {
             const auto Leaf = E + (PlotPosition(Print, Center + FVector2D(-D.x, -D.z) * (2 * HalfGap))
@@ -344,7 +486,7 @@ namespace
     }
 
     UStaticMeshComponent* MakeFrame(AActor& Actor, UStaticMesh& Mesh, USceneComponent& Parent,
-        const FTransform& Pose, const TCHAR* Name)
+        const FTransform& Pose, const TCHAR* Name, bool bInitiallyVisible = true)
     {
         UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(&Actor, MakeUniqueObjectName(&Actor,
             UStaticMeshComponent::StaticClass(), FName(Name)));
@@ -353,6 +495,7 @@ namespace
         Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Component->SetGenerateOverlapEvents(false);
         Component->SetCastShadow(false);
+        Component->SetVisibility(bInitiallyVisible);
         Component->ComponentTags.Add(LostSheetTag);
         Component->SetupAttachment(&Parent);
         Actor.AddInstanceComponent(Component);
@@ -376,7 +519,7 @@ namespace
     {
         const auto Owner = OwnerOf(Bindings, Sheet.Chunk);
         return Owner && Owner->Revision == Sheet.Revision && IsValid(Owner->Parent) && Owner->Parent == Sheet.Parent.Get()
-            && Sheet.Mesh.IsValid() && Sheet.Texture.IsValid();
+            && Sheet.Mesh.IsValid() && (Sheet.bPainting || Sheet.Texture.IsValid());
     }
 }
 
@@ -417,6 +560,8 @@ void UFrontRoomsLostHelpComponent::ResetRun()
 
 void UFrontRoomsLostHelpComponent::ResetFloor(int32 Floor)
 {
+    State->PrintJob.Invalidate();
+    State->Printing.Reset();
     if (State->Live) State->Live->Unmount();
     State->Live.Reset();
     for (auto& Sheet : State->Seen) Sheet.Unmount();
@@ -449,7 +594,7 @@ void UFrontRoomsLostHelpComponent::DrawSheet(UCanvas* Canvas, int32 Width, int32
         if (Font) Canvas->K2_DrawText(Font, Words, At, FVector2D(Scale, Scale), Colour, 0, FLinearColor::Transparent, FVector2D::ZeroVector);
     };
 
-    Text(TEXT("EGRESS PLAN"), FVector2D(70, 54), 3.2f, Ink);
+    Text(TEXT("EVACUATION PLAN"), FVector2D(70, 54), 3.2f, Ink);
     Text(FloorLabel(Print.Document.floor), FVector2D(795, 66), 2.1f, Ink);
     Text(FString::Printf(TEXT("SHEET A-%d"), Print.Document.sheet), FVector2D(1170, 66), 2.1f, Ink);
     Canvas->K2_DrawLine(FVector2D(70, 132), FVector2D(1465, 132), 4.f, Ink);
@@ -457,13 +602,12 @@ void UFrontRoomsLostHelpComponent::DrawSheet(UCanvas* Canvas, int32 Width, int32
     Text(TEXT("LEGEND"), FVector2D(1153, 190), 2.1f, Ink);
     Text(TEXT("YOU ARE HERE"), FVector2D(1153, 265), 1.65f, Ink);
     Text(TEXT("EGRESS ROUTE"), FVector2D(1153, 324), 1.65f, RouteColour);
-    if (Print.bGoalIsStation) Text(TEXT("SECURITY DESK"), FVector2D(1153, 383), 1.65f, Ink);
+    if (Print.bStationFloor) Text(TEXT("SECURITY DESK (KEY)"), FVector2D(1153, 383), 1.65f, Ink);
     Text(TEXT("EXIT / STAIR A"), FVector2D(1153, 443), 1.65f, Ink);
 
-    TMap<FIntPoint, const FFrontRoomsPhoneMapCell*> Shown;
     for (const FFrontRoomsPhoneMapCell& Cell : Print.Plan.Cells)
     {
-        Shown.Add(Cell.Cell, &Cell);
+        if (!Print.DrawnCells.Contains(Cell.Cell)) continue;
         const FVector2D A = PlotPosition(Print, FVector2D(Cell.Cell.X, Cell.Cell.Y));
         const FVector2D B = PlotPosition(Print, FVector2D(Cell.Cell.X + 1, Cell.Cell.Y + 1));
         const FVector2D Low(FMath::Min(A.X, B.X), FMath::Min(A.Y, B.Y));
@@ -473,10 +617,13 @@ void UFrontRoomsLostHelpComponent::DrawSheet(UCanvas* Canvas, int32 Width, int32
     }
     for (const FFrontRoomsPhoneMapCell& Cell : Print.Plan.Cells)
     {
+        if (!Print.DrawnCells.Contains(Cell.Cell)) continue;
         PrintEdge(*Canvas, Print, Cell.Cell, Fr::SheetWall::East, Cell.East, Ink);
         PrintEdge(*Canvas, Print, Cell.Cell, Fr::SheetWall::North, Cell.North, Ink);
-        if (!Shown.Contains(Cell.Cell - FIntPoint(1, 0))) PrintEdge(*Canvas, Print, Cell.Cell, Fr::SheetWall::West, Cell.West, Ink);
-        if (!Shown.Contains(Cell.Cell - FIntPoint(0, 1))) PrintEdge(*Canvas, Print, Cell.Cell, Fr::SheetWall::South, Cell.South, Ink);
+        if (!Print.DrawnCells.Contains(Cell.Cell - FIntPoint(1, 0)))
+            PrintEdge(*Canvas, Print, Cell.Cell, Fr::SheetWall::West, Cell.West, Ink);
+        if (!Print.DrawnCells.Contains(Cell.Cell - FIntPoint(0, 1)))
+            PrintEdge(*Canvas, Print, Cell.Cell, Fr::SheetWall::South, Cell.South, Ink);
     }
     const auto PlotCell = [&](FIntPoint Cell) { return PlotPosition(Print, FVector2D(Cell.X + .5, Cell.Y + .5)); };
     FVector2D End = PlotCell(Print.Cell);
@@ -487,20 +634,25 @@ void UFrontRoomsLostHelpComponent::DrawSheet(UCanvas* Canvas, int32 Width, int32
         End = InsideWindow(Print, Print.Plan.Route[I]) ? B : (A + B) * .5;
         Canvas->K2_DrawLine(A, End, 4.f, RouteColour);
     }
-    if (Print.Plan.bRouteContinues)
-        Text(TEXT("MATCH LINE"), End + FVector2D(6, -25), 1.25f, RouteColour);
-    if (Shown.Contains(Print.Goal))
-        Text(Print.bGoalIsStation ? TEXT("SECURITY") : TEXT("EXIT"), PlotCell(Print.Goal) + FVector2D(-22, -23), 1.35f, Ink);
-    for (const auto Exit : Print.Plan.Exits)
-        Text(TEXT("A"), PlotCell(Exit) + FVector2D(-8, -9), 1.5f, Ink);
+    if (Print.bEndsAtMatchLine)
+        Text(FString::Printf(TEXT("MATCH LINE \u2014 SEE SHEET A-%d"), Print.MatchSheet),
+            End + FVector2D(6, -25), 1.25f, RouteColour);
+    if (Print.bDeskDrawn)
+        Text(TEXT("SECURITY DESK"), PlotCell(Print.Goal) + FVector2D(-22, -23), 1.35f, Ink);
+    if (Print.bExitDoorDrawn)
+    {
+        const FVector2D Door(Print.ExitCell.X + .5, Print.ExitCell.Y);
+        Text(TEXT("EXIT"), PlotPosition(Print, Door) + FVector2D(-22, -23), 1.35f, Ink);
+        if (Print.DrawnCells.Contains(Print.ExitCell))
+            Text(TEXT("A"), PlotCell(Print.ExitCell) + FVector2D(-8, -9), 1.5f, Ink);
+    }
     const FVector2D Here = PlotCell(Print.Cell);
     auto HereDot = Tile(Here - FVector2D(6, 6), FVector2D(12, 12), Ink);
     Canvas->DrawItem(HereDot);
     Text(TEXT("YOU ARE HERE"), Here + FVector2D(9, 6), 1.33f, Ink);
 
     Canvas->K2_DrawLine(FVector2D(70, 926), FVector2D(1465, 926), 2.f, Grid);
-    Text(Print.bExitLocked ? TEXT("4  STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.")
-        : TEXT("4  EXIT BY STAIR, ONE FLOOR DOWN."), FVector2D(70, 949), 1.65f, Ink);
+    Text(FrontRoomsPhonePlanText::ItemFour(Print.bStationFloor), FVector2D(70, 949), 1.65f, Ink);
 }
 
 void UFrontRoomsLostHelpComponent::TickLostHelp(const FFrontRoomsLostHelpFrame& Frame, const FFrontRoomsLostHelpCallbacks& Bindings)
@@ -509,6 +661,20 @@ void UFrontRoomsLostHelpComponent::TickLostHelp(const FFrontRoomsLostHelpFrame& 
     if (State->Floor != Frame.Floor) ResetFloor(Frame.Floor);
 
     auto& S = *State;
+    if (!Frame.bLostSheet && S.Printing)
+    {
+        S.PrintJob.Invalidate();
+        S.Printing.Reset();
+        if (S.Live && S.Live->bPainting) S.Live->Unmount();
+        for (auto& Seen : S.Seen)
+            if (Seen.bPainting) Seen.Unmount();
+    }
+    bool bWorkerBusy = S.Printing.IsSet();
+    if (!bWorkerBusy)
+    {
+        Paint::FTextures Discard;
+        bWorkerBusy = S.PrintJob.Consume({}, Discard) == Paint::ECompletion::Painting;
+    }
     Fr::ReplanFrame Play = Frame.Play;
     Play.inspecting |= S.Reading.IsValid();
     const FVector LocalFeet = Frame.MapTransform.InverseTransformPosition(Frame.Feet);
@@ -531,7 +697,8 @@ void UFrontRoomsLostHelpComponent::TickLostHelp(const FFrontRoomsLostHelpFrame& 
     const auto Phone = S.PhoneReader.Tick(true, bPhone, bPhone && Frame.Phone->IsDead(), Reading, Frame.ReadDeltaSeconds);
     if (bPhone && Phone.file && S.PreviousPhoneReading)
         Frame.Phone->FilePhoneDocument(MakeDocument(*S.PreviousPhoneReading,
-            S.PreviousPhoneReading->Document.floor == Frame.Floor ? Frame.bExitLocked : S.PreviousPhoneReading->bExitLocked));
+            S.PreviousPhoneReading->Document.floor == Frame.Floor ? Frame.bExitLocked : S.PreviousPhoneReading->bExitLocked,
+            Frame.Phone->GetRecords()));
     if (bPhone && Phone.store && S.Reading)
         Frame.Phone->StoreMapPlan(S.Reading->Plan);
     S.PreviousPhoneReading = S.Reading;
@@ -550,6 +717,80 @@ void UFrontRoomsLostHelpComponent::TickLostHelp(const FFrontRoomsLostHelpFrame& 
             const auto Visible = Fr::LostSheetPlacement::AnyVisible(Samples, ProjectPoint, SightBlocked);
             return Sheet.Latch.MayRemove(Visible, Sheet.Latch.Glimpsed() && Hidden(World, Frame, Bindings, Sheet.Spot));
         };
+
+        const auto SetCanvas = [&](FMountedLostSheet& Sheet) {
+            auto* Mesh = Sheet.Mesh.Get();
+            if (!Mesh) return false;
+            const auto Slot = FindPrintSlot(*FrameMesh);
+            auto* Material = UMaterialInstanceDynamic::Create(PrintMaterial, Mesh);
+            if (Slot == INDEX_NONE || !Material) return false;
+            auto* Target = UCanvasRenderTarget2D::CreateCanvasRenderTarget2D(this,
+                UCanvasRenderTarget2D::StaticClass(), SheetWidth, SheetHeight);
+            if (!IsValid(Target)) return false;
+            Target->OnCanvasRenderTargetUpdate.AddDynamic(this, &UFrontRoomsLostHelpComponent::DrawSheet);
+            Drawing = Sheet.Print.Get();
+            Target->FastUpdateResource();
+            Drawing = nullptr;
+            Target->OnCanvasRenderTargetUpdate.RemoveDynamic(this, &UFrontRoomsLostHelpComponent::DrawSheet);
+            Material->SetTextureParameterValue(TEXT("SlateUI"), Target);
+            Material->SetVectorParameterValue(TEXT("TintColorAndOpacity"), FLinearColor::White);
+            Mesh->SetMaterial(Slot, Material);
+            Mesh->SetVisibility(true, true);
+            Sheet.Texture = Target;
+            Sheet.bNative = false;
+            return true;
+        };
+
+        const auto TickPhosphor = [&](FMountedLostSheet& Sheet) {
+            if (!Sheet.bNative || !Bindings.QueryPrintLamp) return;
+            Sheet.Phosphor.Tick([&](FIntPoint Cell) -> FrontRoomsPlacardPhosphor::FSample
+            {
+                FrontRoomsPlacardPhosphor::FSample Sample;
+                Sample.bBuilt = Bindings.QueryPrintLamp(Cell, Sample.Mode, Sample.LogicalLevel);
+                return Sample;
+            }, Frame.bPrintReduceFlashing, Frame.bPrintCaught, Play.dt);
+        };
+
+        if (S.Printing)
+        {
+            FMountedLostSheet* Pending = S.Live && S.Live->Key() == *S.Printing ? &*S.Live
+                : S.Seen.FindByPredicate([&](const auto& Sheet) { return Sheet.Key() == *S.Printing; });
+            if (!Pending || !Pending->bPainting || !IsCurrentMount(*Pending, Bindings))
+                S.PrintJob.Invalidate();
+            Paint::FTextures TextureData;
+            const auto Status = S.PrintJob.Consume(*S.Printing, TextureData);
+            if (Status != Paint::ECompletion::Painting)
+            {
+                S.Printing.Reset();
+                bWorkerBusy = false;
+                if (Pending)
+                {
+                    Pending->bPainting = false;
+                    if (Status == Paint::ECompletion::Ready || Status == Paint::ECompletion::Failed)
+                    {
+                        auto* Mesh = Pending->Mesh.Get();
+                        const int32 Slot = FindPrintSlot(*FrameMesh);
+                        Paint::FUploaded Uploaded;
+                        if (Status == Paint::ECompletion::Ready && Mesh && Slot != INDEX_NONE &&
+                            Paint::Upload(TextureData, Uploaded))
+                        {
+                            auto* Material = UMaterialInstanceDynamic::Create(S.NativePaper.Get(), Mesh);
+                            if (Material && FrontRoomsLostSheetPaperMaterial::Bind(*Material, *Uploaded.Print, *Uploaded.Glow))
+                            {
+                                Mesh->SetMaterial(Slot, Material);
+                                Pending->Texture = Uploaded.Print.Get();
+                                Pending->bNative = true;
+                                Pending->Phosphor.BindMaterial(*Material, Point(Pending->Spot.cell));
+                                Mesh->SetVisibility(true, true);
+                            }
+                        }
+                        if (!Pending->bNative && !SetCanvas(*Pending)) Pending->Unmount();
+                    }
+                }
+            }
+        }
+        if (S.Live) TickPhosphor(*S.Live);
+        for (auto& Seen : S.Seen) TickPhosphor(Seen);
 
         if (S.Live && !IsCurrentMount(*S.Live, Bindings))
         {
@@ -597,36 +838,48 @@ void UFrontRoomsLostHelpComponent::TickLostHelp(const FFrontRoomsLostHelpFrame& 
 
             const auto Mount = [&](FMountedLostSheet& Sheet, const FFrontRoomsLostHelpChunk& Chunk) {
                 if (!IsValid(Chunk.Parent) || !Sheet.Print) return false;
-                const auto Slot = FindPrintSlot(*FrameMesh);
-                if (Slot == INDEX_NONE) return false;
-                auto* Target = UCanvasRenderTarget2D::CreateCanvasRenderTarget2D(this,
-                    UCanvasRenderTarget2D::StaticClass(), SheetWidth, SheetHeight);
-                if (!IsValid(Target)) return false;
-                Target->OnCanvasRenderTargetUpdate.AddDynamic(this, &UFrontRoomsLostHelpComponent::DrawSheet);
-                Drawing = Sheet.Print.Get();
-                Target->FastUpdateResource();
-                Drawing = nullptr;
-                Target->OnCanvasRenderTargetUpdate.RemoveDynamic(this, &UFrontRoomsLostHelpComponent::DrawSheet);
+                if (FindPrintSlot(*FrameMesh) == INDEX_NONE) return false;
+                if (Sheet.Print->Native && !S.bCheckedNativePaper)
+                {
+                    S.bCheckedNativePaper = true;
+                    S.Atlas = Paint::LoadAtlas();
+                    if (S.Atlas)
+                    {
+                        S.NativePaper.Reset(FrontRoomsLostSheetPaperMaterial::Load());
+                        FrontRoomsSurfaceBinding::PrepareForDraw(S.NativePaper.Get());
+                    }
+                }
+                const bool bTryNative = Sheet.Print->Native.IsSet() && S.Atlas.IsValid() && S.NativePaper.IsValid();
+                if (bTryNative && bWorkerBusy) return false;
 
                 const auto Pose = WorldPose(Frame.MapTransform, Sheet.Spot);
-                auto* Mesh = MakeFrame(*GetOwner(), *FrameMesh, *Chunk.Parent, Pose, TEXT("EGRESSLiveSheet"));
-                if (Mesh)
+                auto* Mesh = MakeFrame(*GetOwner(), *FrameMesh, *Chunk.Parent, Pose, TEXT("EGRESSLiveSheet"), false);
+                Sheet.Mesh = Mesh;
+                Sheet.Parent = Chunk.Parent;
+                if (LensMesh)
                 {
-                    auto* Material = UMaterialInstanceDynamic::Create(PrintMaterial, Mesh);
-                    Material->SetTextureParameterValue(TEXT("SlateUI"), Target);
-                    Material->SetVectorParameterValue(TEXT("TintColorAndOpacity"), FLinearColor::White);
-                    Mesh->SetMaterial(Slot, Material);
-                    if (LensMesh)
-                    {
-                        auto* Lens = MakeFrame(*GetOwner(), *LensMesh, *Mesh, Pose, TEXT("EGRESSLiveSheetLens"));
-                        Lens->SetCullDistance(600.f);
-                        Sheet.Lens = Lens;
-                    }
-                    Sheet.Mesh = Mesh;
-                    Sheet.Texture = Target;
-                    Sheet.Parent = Chunk.Parent;
+                    auto* Lens = MakeFrame(*GetOwner(), *LensMesh, *Mesh, Pose, TEXT("EGRESSLiveSheetLens"), false);
+                    Lens->SetCullDistance(600.f);
+                    Sheet.Lens = Lens;
                 }
-                return Mesh != nullptr;
+
+                if (bTryNative)
+                {
+                    const bool bBC1 = Paint::DesktopBC1Available();
+                    const int32 Tier = !bBC1 && Frame.bPrintHandheld ? 1 : 0;
+                    if (S.PrintJob.Begin(Sheet.Key(), Sheet.Print->Native->View(), S.Atlas.ToSharedRef(), Tier, bBC1))
+                    {
+                        S.Printing = Sheet.Key();
+                        bWorkerBusy = true;
+                        Sheet.bPainting = true;
+                        return true;
+                    }
+                    Sheet.Unmount();
+                    return false;
+                }
+                if (SetCanvas(Sheet)) return true;
+                Sheet.Unmount();
+                return false;
             };
 
             for (int32 I = S.Seen.Num() - 1; I >= 0; --I)
@@ -635,7 +888,11 @@ void UFrontRoomsLostHelpComponent::TickLostHelp(const FFrontRoomsLostHelpFrame& 
                 if (IsCurrentMount(Seen, Bindings)) continue;
                 Seen.Unmount();
                 const auto Chunk = OwnerOf(Bindings, Seen.Chunk);
-                if (!Seen.bRemember || (Chunk && Chunk->Revision != Seen.Revision))
+                const auto Other = Fr::lost_sheet_detail::Step(Seen.Spot.cell, Seen.Spot.wall);
+                Paint::Paper::Side Wall;
+                const bool bChangedWall = Chunk && Bindings.QueryPrintSide &&
+                    Bindings.QueryPrintSide(Seen.Spot.cell, Other, Wall) && Wall.kind != Fr::EdgeKind::Wall;
+                if (!Seen.bRemember || (Chunk && Chunk->Revision != Seen.Revision) || bChangedWall)
                 {
                     S.Seen.RemoveAt(I);
                     continue;
@@ -769,7 +1026,7 @@ TOptional<FFrontRoomsReadableSheet> UFrontRoomsLostHelpComponent::FindReadableSh
         const APlayerController* Player = GetWorld()->GetFirstPlayerController();
         if (Blocked(*GetWorld(), Eye, At, Player ? Player->GetPawn() : nullptr, Bindings, false)) return;
         Nearest = Distance;
-        Target = FFrontRoomsReadableSheet{Sheet.Print->Document.target, Pose.GetLocation(), Sheet.Texture.Get()};
+        Target = FFrontRoomsReadableSheet{Sheet.Print->Document.target, Pose.GetLocation(), Sheet.Texture.Get(), Sheet.bNative};
     };
     if (State->Live) TryRead(*State->Live);
     for (const auto& Sheet : State->Seen) TryRead(Sheet);

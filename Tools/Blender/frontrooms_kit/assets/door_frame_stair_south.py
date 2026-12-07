@@ -30,7 +30,8 @@ def build(kit):
     W = sc.SOUTH_W
     sheets = {}
     for level in (0, 1, 2):
-        o = sc.opening_sweep(kit, sc.shell_frame_section(1, level), W, sc.FRAME_IN, "frame" if level == 0 else "frame lod%d" % level)
+        # 3D建模, 2026-12-05: without the sheet's end that lay on the outer face below (door_stair_common.shell_frame_sweep)
+        o = sc.shell_frame_sweep(kit, 1, level, W, sc.FRAME_IN, "frame" if level == 0 else "frame lod%d" % level)
         sheets[level] = sc.tag(o, str(level))
     outer = sc.tag(sc.strip_u(kit, W, 0.0, sc.SHELL_HOLE, -sc.SHELL_HALF, -1, sc.FRAME_IN, "outer face"), "012")
     infill = sc.tag(sc.strip_u(kit, W, sc.FACE, sc.SHELL_HOLE, sc.SHELL_HALF, 1, sc.BLOCK, "block infill"), "012")

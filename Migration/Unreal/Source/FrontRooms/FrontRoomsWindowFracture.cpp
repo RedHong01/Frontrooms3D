@@ -40,8 +40,11 @@ namespace
     {
 #if PLATFORM_WINDOWS
         const FString Installed = FPaths::Combine(FPlatformProcess::BaseDir(), TEXT("FrontRoomsGlassNative.dll"));
-        const FString LocalBuild = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(),
-            TEXT("GlassNative/win-x64/FrontRoomsGlassNative.dll")));
+        const TCHAR* BuiltLibrary = TEXT("GlassNative/win-x64/FrontRoomsGlassNative.dll");
+        const FString UserBuild = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / BuiltLibrary);
+        // A per-run -UserDir moves ProjectSavedDir, while UBT still stages the library below the project.
+        const FString ProjectBuild = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Saved") / BuiltLibrary);
+        const FString& LocalBuild = IFileManager::Get().FileExists(*UserBuild) ? UserBuild : ProjectBuild;
 #if WITH_EDITOR
         const FString& Candidate = IFileManager::Get().FileExists(*LocalBuild) ? LocalBuild : Installed;
 #else

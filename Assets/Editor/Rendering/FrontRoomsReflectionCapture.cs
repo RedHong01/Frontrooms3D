@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Security.Cryptography;
@@ -18,23 +19,41 @@ using UnityEngine.Rendering;
 /// build the map's own captures use, FrontRoomsMapWorld.BuildForCapture), picks one
 /// representative cell per zone type, lights the lamps exactly as the game does with
 /// the player standing there (the map's own fixture tick: temperaments, the 16 m
-/// light radius, the 9 m shadow set), and bakes a 256 px HDR cube at eye height with
+/// light radius, the nearest-lamps shadow pick), and bakes a 256 px HDR cube at eye height with
 /// a Custom ReflectionProbe that also renders dynamic objects (Lightmapping.BakeReflectionProbe;
 /// URP renders the faces, Unity writes an EXR and convolves its mips for roughness).
-///   Refl_Level0   a lit Level 0 room (standard ceiling, steady lamp, lit neighbours)
-///   Refl_Office   a lit Office room
-///   Refl_Tall     a lit tall hall
-///   Refl_DeadLamp a Level 0 cell whose own lamp is dead, with lit lamps around it
+///   Refl_Level0   a lit Level 0 room (standard ceiling, steady lamp, lit neighbours): L03 troffers
+///   Refl_Office   a lit Office room of standard height: the pendants it hangs since O-C (zone lamps, 2026-10-31)
+///   Refl_Tall     a lit tall hall: L03 troffers
+///   Refl_DeadLamp a Level 0 cell whose own lamp is dead, with lit lamps around it: L03 troffers
+/// The pool family's three (Refl_Pool, Refl_PoolDead, Refl_PoolLevel) come from the pool family's own rooms and tool and
+/// are never touched here (not baked, importers left alone).
+///
+/// The capture holds the room as a player standing at the pick sees it on desktop, iPhone and iPad (WR-2, 2026-12-05):
+///  - the chunk window round the pick is built as the game builds it round a player there (PrebuildWindow), so a pick near
+///    the edge of the spawn window shows rooms, not the clear colour;
+///  - its lamps come on fresh (one dark tick, no lamp time passing), so every lamp's shadow share is the settled one at once;
+///  - the map's wall rows and room tone are on (WallRowsRebuildForTools after the lamps are lit: walls stop lamp light, each
+///    cell's ambient follows its lamps), as in play on those three; WebGL players run neither and share these cubes;
+///  - no directional fill (the capture scene has no light of its own; in play the map holds the scene's fill off), no air
+///    (FrontRoomsAir draws for game cameras only), no post (URP renders none into a probe);
+///  - the lenses lit, as the game drives them: the light plan keeps lamps in the capture until LW7's rectangle light lands
+///    (research/light_design/10_research.md, LW4).
+/// Afterwards the wall rows and room tone switches are written back to 0, so nothing rendered after the tool sees the
+/// capture map's rows (edit mode never calls the map's OnDestroy).
+///
 /// Output: Assets/Resources/Rendering/Reflections/Refl_*.exr, capture_manifest.txt (what the
-/// cubes were captured from) and a pick log in Verification/glass. Reflections inside the
-/// capture are off (first bounce only); the RT glass input is forced off; every built window
-/// pane is drawn as the game will draw it (Glass_Window, 6 mm, no shadow) instead of the map's
-/// placeholder TransparentGlass. Nothing is saved to any scene.
-/// RECAPTURE after: FrontRoomsLook ambient changes; the map switching panes to Glass_Window;
-/// the Level 0 lens change to Troffer_Lens (audit 1.5 / F10); any wallpaper print change.
+/// cubes were captured from: per cube its cell, the lamps and lenses lit round it and the light state) and a pick log in
+/// Verification/glass. Reflections inside the capture are off (first bounce only); the RT glass input is forced off; every
+/// built window pane is drawn as the game will draw it (Glass_Window, 6 mm, no shadow) instead of the map's placeholder
+/// TransparentGlass. Nothing is saved to any scene.
+/// RECAPTURE after: any change WarnIfStale reports (FrontRoomsSurface.shader, the ambient, the fog, the level profile, the
+/// wallpaper print, the room tone constants, the wall rows / room tone switches); a lens drive change (LW3); the Office
+/// pendant's light (S8, research/light_design/20_light_leaks.md); the map switching lamp families.
 /// WarnIfStale() (called by FrontRoomsGlassSetup) compares the manifest with the project.
-/// Menu: FrontRooms → Rendering → Capture zone reflection cubemaps
+/// Menu: FrontRooms > Rendering > Capture zone reflection cubemaps
 /// Batch: -executeMethod FrontRoomsReflectionCapture.RunBatch
+/// ASCII only.
 /// </summary>
 public static class FrontRoomsReflectionCapture
 {
@@ -43,10 +62,14 @@ public static class FrontRoomsReflectionCapture
     const float PaneThickness = .006f;
     public const int Resolution = 256;
     public const int WebResolution = 128;
+    /// <summary>The map's light radius (the level profile's lightRadius): lamps past it are dark.</summary>
+    const float LampReach = 16f;
+    const string LightingKey = "lighting";
     const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
     const BindingFlags Public = BindingFlags.Instance | BindingFlags.Public;
+    static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    public struct Lamp { public Light light; public int mode; }
+    public struct Lamp { public Light light; public int mode; public Renderer panel; public Renderer glow; }
 
     /// <summary>The built map, its lamps by cell and the chunks that have geometry.</summary>
     public sealed class MapCapture
@@ -86,10 +109,15 @@ public static class FrontRoomsReflectionCapture
         var previous = EditorSceneManager.GetActiveScene();
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, Application.isBatchMode ? NewSceneMode.Single : NewSceneMode.Additive);
         EditorSceneManager.SetActiveScene(scene);
+        var rowsToolsWas = FrontRoomsMapWorld.WallRowsForTools;
+        var toneToolsWas = FrontRoomsMapWorld.RoomToneForTools;
+        FrontRoomsMapWorld world = null;
+        paneCopy = null;
+        panesSwapped = 0;
         try
         {
             var map = BuildMap();
-            var world = map.world;
+            world = map.world;
             log.AppendLine("seed " + world.Profile.generation.seed + ", built chunks " + world.BuiltChunkCount + ", lamps " + map.lamps.Count);
             var panes = SwapPanes(world, log);
             // First bounce only: no default sky cube inside the capture, no RT glass input.
@@ -99,6 +127,7 @@ public static class FrontRoomsReflectionCapture
             rtWeightWas = Shader.GetGlobalFloat(RTWeightId);
             Shader.SetGlobalFloat(RTWeightId, 0f);
             Shader.SetGlobalFloat(NominalId, 0f);
+            // Every pick first, on the spawn window as built (a later window round one pick never moves another's choice).
             var picks = new List<Pick>();
             foreach (FrontRoomsLook.ReflectionZone zone in Enum.GetValues(typeof(FrontRoomsLook.ReflectionZone)))
             {
@@ -110,16 +139,29 @@ public static class FrontRoomsReflectionCapture
                 }
                 var pick = PickCell(map, zone);
                 log.AppendLine(zone + ": " + (pick.found ? "cell " + pick.cell + " at " + pick.point.ToString("F2") + " - " + pick.note : "NO CELL FOUND"));
-                if (!pick.found) continue;
-                picks.Add(pick);
-                LightLampsFor(world, pick.point);
-                var path = OutDir + "/" + FrontRoomsZoneReflection.CubeNames[(int)zone] + ".exr";
-                var ok = Bake(pick.point, world.SightDistance, path);
-                log.AppendLine("  bake " + (ok ? "ok " : "FAILED ") + path + LampSummary(map.lamps, pick.point));
+                if (pick.found) picks.Add(pick);
             }
-            WriteManifest(world, picks, panes, log);
+            var bakes = new List<string>();
+            var baked = new List<string>();
+            var states = new List<string>();
+            foreach (var pick in picks)
+            {
+                var extra = BuildWindowAround(map, pick.cell);
+                if (extra > 0) panes = SwapPanes(world, log);
+                LightLampsFor(world, pick.point);
+                var state = LightAsInPlay(world);
+                states.Add(state.text);
+                var path = OutDir + "/" + FrontRoomsZoneReflection.CubeNames[(int)pick.zone] + ".exr";
+                var ok = Bake(pick.point, world.SightDistance, path);
+                log.AppendLine("  " + pick.zone + " bake " + (ok ? "ok " : "FAILED ") + path + LampSummary(map.lamps, pick.point)
+                    + "; chunks built round the pick " + extra + "; " + state.detail);
+                bakes.Add("bake." + pick.zone + " = " + (ok ? "" : "FAILED; ") + OwnLamp(map, pick.cell) + "; " + state.detail + "; chunks built round the pick " + extra);
+                bakes.Add("lens." + pick.zone + " = " + LensNote(map, pick.point));
+                if (ok) baked.Add(FrontRoomsZoneReflection.CubeNames[(int)pick.zone]);
+            }
+            WriteManifest(world, picks, bakes, panes, Common(states), log);
             AssetDatabase.Refresh();
-            foreach (var name in FrontRoomsZoneReflection.CubeNames) ConfigureImporter(OutDir + "/" + name + ".exr", log);
+            foreach (var name in baked) ConfigureImporter(OutDir + "/" + name + ".exr", log);
             Shader.SetGlobalFloat(RTWeightId, rtWeightWas);
         }
         catch (Exception e)
@@ -129,6 +171,9 @@ public static class FrontRoomsReflectionCapture
         }
         finally
         {
+            RowsOff(world, rowsToolsWas, toneToolsWas, log);
+            if (paneCopy != null) UnityEngine.Object.DestroyImmediate(paneCopy);
+            paneCopy = null;
             var report = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Verification", "glass");
             Directory.CreateDirectory(report);
             File.WriteAllText(Path.Combine(report, "reflection_capture.txt"), log.ToString());
@@ -143,11 +188,16 @@ public static class FrontRoomsReflectionCapture
 
     static readonly int RTWeightId = Shader.PropertyToID("_FR_GlassRTWeight");
     static readonly int NominalId = Shader.PropertyToID("_FR_ZoneReflNominal");
+    static readonly int RowsOnId = Shader.PropertyToID("_FR_WallRowsOn");
+    static readonly int ToneOnId = Shader.PropertyToID("_FR_RoomToneOn");
     static float rtWeightWas;
+    static Material paneCopy;
+    static int panesSwapped;
 
     /// <summary>
     /// Draw every built window pane as the game will (map contract): Glass_Window, 6 mm, no shadow.
     /// A temporary copy without the reflection floor (the capture has no environment to reflect).
+    /// Panes already drawn so are left as they are (a window built round a later pick adds its own).
     /// Returns "material name, count" for the manifest.
     /// </summary>
     static string SwapPanes(FrontRoomsMapWorld world, StringBuilder log)
@@ -155,8 +205,11 @@ public static class FrontRoomsReflectionCapture
         var src = AssetDatabase.LoadAssetAtPath<Material>(FrontRoomsGlassSetup.SurfaceDir + "/Glass_Window.mat");
         var built = typeof(FrontRoomsMapWorld).GetField("built", Private)?.GetValue(world) as IDictionary;
         if (src == null || built == null) { log.AppendLine("panes: NOT swapped (" + (src == null ? "Glass_Window missing" : "map.built not found") + ")"); return "map default (not swapped)"; }
-        var m = new Material(src) { name = "Glass_Window (capture copy)", hideFlags = HideFlags.DontSave };
-        m.SetFloat("_ReflectionMin", 0f);
+        if (paneCopy == null)
+        {
+            paneCopy = new Material(src) { name = "Glass_Window (capture copy)", hideFlags = HideFlags.DontSave };
+            paneCopy.SetFloat("_ReflectionMin", 0f);
+        }
         var n = 0;
         foreach (DictionaryEntry e in built)
         {
@@ -166,8 +219,8 @@ public static class FrontRoomsReflectionCapture
             {
                 var pane = w.GetType().GetField("pane", Public)?.GetValue(w) as GameObject;
                 var r = pane != null ? pane.GetComponent<Renderer>() : null;
-                if (r == null) continue;
-                r.sharedMaterial = m;
+                if (r == null || r.sharedMaterial == paneCopy) continue;
+                r.sharedMaterial = paneCopy;
                 r.shadowCastingMode = ShadowCastingMode.Off;
                 var sc = pane.transform.localScale;
                 var a = new Vector3(Mathf.Abs(sc.x), Mathf.Abs(sc.y), Mathf.Abs(sc.z));
@@ -177,8 +230,67 @@ public static class FrontRoomsReflectionCapture
                 n++;
             }
         }
-        log.AppendLine("panes: " + n + " built panes drawn with Glass_Window (6 mm, shadows off)");
-        return "Glass_Window x" + n;
+        panesSwapped += n;
+        log.AppendLine("panes: " + n + " built panes drawn with Glass_Window (6 mm, shadows off), " + panesSwapped + " in all");
+        return "Glass_Window x" + panesSwapped;
+    }
+
+    // ---------------- the light as in play ----------------
+    struct LightState { public string text, detail; }
+
+    static string RowsToneText(bool rows, bool tone) => "wall rows " + (rows ? "on" : "off") + ", room tone " + (tone ? "on" : "off");
+
+    /// <summary>
+    /// The map's wall rows and room tone for the lamps as lit now (the game's switches: on in the editor, as on desktop, iPhone
+    /// and iPad, unless a tool set WallRowsForTools / RoomToneForTools), read back from the globals the shader uses.
+    /// </summary>
+    static LightState LightAsInPlay(FrontRoomsMapWorld world)
+    {
+        var ms = world.WallRowsRebuildForTools();
+        var rows = Shader.GetGlobalFloat(RowsOnId) > .5f;
+        var tone = Shader.GetGlobalFloat(ToneOnId) > .5f;
+        var s = new LightState { text = RowsToneText(rows, tone) };
+        s.detail = s.text + (ms < 0f ? " (the map is not begun: no rows were made)" : " (" + world.WallRowCount + " lamp rows, " + ms.ToString("0.0", Inv) + " ms)");
+        return s;
+    }
+
+    static string Common(List<string> states)
+    {
+        if (states.Count == 0) return "none baked";
+        for (var i = 1; i < states.Count; i++) if (states[i] != states[0]) return "mixed: " + string.Join(" | ", states.ToArray());
+        return states[0];
+    }
+
+    /// <summary>
+    /// The map's own release of its rows, which edit mode never runs (no OnDisable / OnDestroy there): the rows' job memory
+    /// freed, both switches 0 and the cell table cleared, so nothing rendered after the tool sees the capture map's rows; then
+    /// its meshes and materials (FrontRoomsMapWorld.Release, the edit-mode contract). Without the release method (map code
+    /// changed) the switches still go to 0 through the tools' path. The tools' values end as the caller left them.
+    /// </summary>
+    static void RowsOff(FrontRoomsMapWorld world, int rowsWas, int toneWas, StringBuilder log)
+    {
+        if (world == null) return;
+        try
+        {
+            var release = typeof(FrontRoomsMapWorld).GetMethod("WallRowsRelease", Private);
+            if (release != null) release.Invoke(world, null);
+            else
+            {
+                FrontRoomsMapWorld.WallRowsForTools = 0;
+                FrontRoomsMapWorld.RoomToneForTools = 0;
+                world.WallRowsRebuildForTools();
+                log.AppendLine("wall rows off through the tools' path (FrontRoomsMapWorld.WallRowsRelease not found)");
+            }
+        }
+        catch (Exception e) { log.AppendLine("wall rows off: " + e.Message); }
+        finally
+        {
+            FrontRoomsMapWorld.WallRowsForTools = rowsWas;
+            FrontRoomsMapWorld.RoomToneForTools = toneWas;
+        }
+        log.AppendLine("after the bakes: _FR_WallRowsOn " + Shader.GetGlobalFloat(RowsOnId).ToString("0", Inv) + ", _FR_RoomToneOn " + Shader.GetGlobalFloat(ToneOnId).ToString("0", Inv));
+        try { world.Release(); }
+        catch (Exception e) { log.AppendLine("map release: " + e.Message); }
     }
 
     // ---------------- manifest: what the cubes hold ----------------
@@ -189,46 +301,68 @@ public static class FrontRoomsReflectionCapture
         using (var md5 = MD5.Create()) return BitConverter.ToString(md5.ComputeHash(File.ReadAllBytes(full))).Replace("-", "").ToLowerInvariant().Substring(0, 12);
     }
 
-    static string C(Color c) => c.r.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "/" + c.g.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "/" + c.b.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+    static string F(float v) => v.ToString("0.###", Inv);
 
-    /// <summary>The inputs a recapture depends on, as key = value lines (the same keys WarnIfStale checks).</summary>
+    static string C(Color c) => F(c.r) + "/" + F(c.g) + "/" + F(c.b);
+
+    static string RoomToneText()
+    {
+        var t0 = FrontRoomsMapWorld.RoomToneTint0;
+        var t1 = FrontRoomsMapWorld.RoomToneTint1;
+        return "floor " + F(FrontRoomsMapWorld.RoomToneFloor) + "; Level 0 x " + F(t0.x) + "/" + F(t0.y) + "/" + F(t0.z) + "; Office x " + F(t1.x) + "/" + F(t1.y) + "/" + F(t1.z);
+    }
+
+    /// <summary>The inputs a recapture depends on, as key = value lines (the same keys WarnIfStale checks).
+    /// "lighting" is the game's choice now; the manifest stores the state the bakes actually ran with.</summary>
     public static Dictionary<string, string> CurrentInputs()
     {
         return new Dictionary<string, string>
         {
             { "ambient", C(FrontRoomsLook.AmbientSky) + " " + C(FrontRoomsLook.AmbientEquator) + " " + C(FrontRoomsLook.AmbientGround) },
-            { "fog", C(FrontRoomsLook.FogColor) + " " + FrontRoomsLook.FogDensity.ToString(System.Globalization.CultureInfo.InvariantCulture) },
+            { "fog", C(FrontRoomsLook.FogColor) + " " + FrontRoomsLook.FogDensity.ToString(Inv) },
             { "FrontRoomsSurface.shader", Md5("Assets/Resources/Rendering/FrontRoomsSurface.shader") },
             { "level profile", FrontRoomsLevelProfiles.Resolve() != null ? FrontRoomsLevelProfiles.Resolve().name : "none" },
+            { LightingKey, RowsToneText(FrontRoomsMapWorld.WallRowsWanted, FrontRoomsMapWorld.RoomToneWanted) },
+            { "room tone", RoomToneText() },
         };
     }
 
-    static string FindScript(string className)
+    /// <summary>The asset path of a script by its file name (a partial's too: "FrontRoomsMapWorld.WallRows").</summary>
+    static string FindScript(string fileName)
     {
-        foreach (var guid in AssetDatabase.FindAssets(className + " t:MonoScript"))
+        var dot = fileName.IndexOf('.');
+        var search = dot > 0 ? fileName.Substring(0, dot) : fileName;
+        foreach (var guid in AssetDatabase.FindAssets(search + " t:MonoScript"))
         {
             var path = AssetDatabase.GUIDToAssetPath(guid);
-            if (Path.GetFileNameWithoutExtension(path) == className) return path;
+            if (Path.GetFileNameWithoutExtension(path) == fileName) return path;
         }
         return "missing";
     }
 
-    static void WriteManifest(FrontRoomsMapWorld world, List<Pick> picks, string panes, StringBuilder log)
+    static void WriteManifest(FrontRoomsMapWorld world, List<Pick> picks, List<string> bakes, string panes, string lighting, StringBuilder log)
     {
         var sb = new StringBuilder();
         sb.AppendLine("# Zone reflection cubes: what they were captured from (FrontRoomsReflectionCapture). Recapture when any line below changes.");
-        sb.AppendLine("captured = " + DateTime.Now.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+        sb.AppendLine("captured = " + DateTime.Now.ToString("yyyy-MM-dd HH:mm", Inv));
         sb.AppendLine("seed = " + world.Profile.generation.seed + "; chunks " + world.BuiltChunkCount);
         foreach (var p in picks) sb.AppendLine("cell." + p.zone + " = " + p.cell + " (" + p.note + ")");
+        foreach (var b in bakes) sb.AppendLine(b);
+        sb.AppendLine("kept = Refl_Pool, Refl_PoolDead, Refl_PoolLevel (the pool family's own rooms and tool; not captured here)");
         sb.AppendLine("panes = " + panes);
         sb.AppendLine("lens materials = " + LensMaterials(world));
         sb.AppendLine("wallpaper print = " + PrintVersion());
-        foreach (var kv in CurrentInputs()) sb.AppendLine(kv.Key + " = " + kv.Value);
+        foreach (var kv in CurrentInputs())
+            sb.AppendLine(kv.Key + " = " + (kv.Key == LightingKey ? lighting : kv.Value));
+        sb.AppendLine("not in the cubes = directional fill (the map holds it off), the air (game cameras only), post (none in a probe), reflections (first bounce)");
         // Information only (the map script changes daily; WarnIfStale does not compare it).
         sb.AppendLine("info.FrontRoomsMapWorld.cs = " + Md5(FindScript("FrontRoomsMapWorld")));
+        sb.AppendLine("info.FrontRoomsMapWorld.WallRows.cs = " + Md5(FindScript("FrontRoomsMapWorld.WallRows")));
+        sb.AppendLine("info.FrontRoomsLampKit.cs = " + Md5(FindScript("FrontRoomsLampKit")));
+        sb.AppendLine("info.ZL_PEND_Lens.mat = " + Md5("Assets/Resources/" + FrontRoomsLampKit.ResourceRoot + "Pendant/Materials/ZL_PEND_Lens.mat"));
         sb.AppendLine("info.FrontRoomsGlass.shader = " + Md5("Assets/Resources/Rendering/FrontRoomsGlass.shader"));
         sb.AppendLine("info.Glass_Window.mat = " + Md5(FrontRoomsGlassSetup.SurfaceDir + "/Glass_Window.mat"));
-        File.WriteAllText(Path.Combine(Directory.GetParent(Application.dataPath).FullName, ManifestPath), sb.ToString());
+        File.WriteAllText(Path.Combine(Directory.GetParent(Application.dataPath).FullName, ManifestPath), sb.ToString().Replace("\r\n", "\n"));
         log.AppendLine("manifest written: " + ManifestPath);
     }
 
@@ -238,6 +372,36 @@ public static class FrontRoomsReflectionCapture
         foreach (var r in world.GetComponentsInChildren<Renderer>(true))
             if (r.sharedMaterial != null && r.sharedMaterial.name.IndexOf("lens", StringComparison.OrdinalIgnoreCase) >= 0) names.Add(r.sharedMaterial.name);
         return names.Count > 0 ? string.Join(", ", names) : "none found by name";
+    }
+
+    /// <summary>The lenses of the lamps lit round a capture point, by material (the lens, + its ceiling glow where it has one).</summary>
+    static string LensNote(MapCapture map, Vector3 point)
+    {
+        var counts = new SortedDictionary<string, int>();
+        int near = 0, on = 0;
+        foreach (var l in map.lamps.Values)
+        {
+            if (l.light == null) continue;
+            var lp = l.light.transform.position;
+            if (new Vector2(lp.x - point.x, lp.z - point.z).magnitude > LampReach) continue;
+            near++;
+            if (!l.light.enabled) continue;
+            on++;
+            var key = (l.panel != null && l.panel.sharedMaterial != null ? l.panel.sharedMaterial.name : "no lens")
+                + (l.glow != null && l.glow.sharedMaterial != null ? " + " + l.glow.sharedMaterial.name : "");
+            int c;
+            counts[key] = counts.TryGetValue(key, out c) ? c + 1 : 1;
+        }
+        var parts = new List<string>();
+        foreach (var kv in counts) parts.Add(kv.Key + " x" + kv.Value);
+        return (parts.Count > 0 ? string.Join(", ", parts.ToArray()) : "no lamp lit") + " (lit lamps within " + F(LampReach) + " m: " + on + " of " + near + ")";
+    }
+
+    static string OwnLamp(MapCapture map, GridCoord cell)
+    {
+        Lamp own;
+        if (!map.lamps.TryGetValue(cell, out own) || own.light == null) return "own lamp: none";
+        return "own lamp mode " + own.mode + ", at the bake " + (own.light.enabled ? "lit " + F(own.light.intensity) : "dark");
     }
 
     static string PrintVersion()
@@ -277,9 +441,19 @@ public static class FrontRoomsReflectionCapture
         world.BuildForCapture();
         Physics.SyncTransforms();
         var map = new MapCapture { world = world };
+        CollectLamps(map);
+        return map;
+    }
+
+    /// <summary>The built chunks and every lamp by cell, read again (after a window was built round a pick).</summary>
+    static void CollectLamps(MapCapture map)
+    {
+        var world = map.world;
         var lamps = map.lamps;
+        lamps.Clear();
+        map.builtChunks.Clear();
         var built = typeof(FrontRoomsMapWorld).GetField("built", Private)?.GetValue(world) as IDictionary;
-        if (built == null) { Debug.LogError("[ReflectionCapture] FrontRoomsMapWorld.built not found (map code changed?)"); return map; }
+        if (built == null) { Debug.LogError("[ReflectionCapture] FrontRoomsMapWorld.built not found (map code changed?)"); return; }
         foreach (DictionaryEntry entry in built)
         {
             if (entry.Key is GridCoord chunkCoord) map.builtChunks.Add(chunkCoord);
@@ -291,20 +465,40 @@ public static class FrontRoomsReflectionCapture
                 var light = t.GetField("light", Public)?.GetValue(f) as Light;
                 if (light == null) continue;
                 var mode = (int)t.GetField("mode", Public).GetValue(f);
-                lamps[world.CellOf(light.transform.position)] = new Lamp { light = light, mode = mode };
+                var panel = t.GetField("panel", Public)?.GetValue(f) as Renderer;
+                var glow = t.GetField("glow", Public)?.GetValue(f) as Renderer;
+                lamps[world.CellOf(light.transform.position)] = new Lamp { light = light, mode = mode, panel = panel, glow = glow };
             }
         }
-        return map;
+    }
+
+    /// <summary>Every chunk within the build radius of the pick's chunk, built and furnished now (as the game builds round a
+    /// player standing there). Returns how many chunks that added.</summary>
+    static int BuildWindowAround(MapCapture map, GridCoord cell)
+    {
+        var made = map.world.PrebuildWindow(new[] { MapGrid.ChunkOf(cell) });
+        if (made > 0)
+        {
+            Physics.SyncTransforms();
+            CollectLamps(map);
+        }
+        return made;
     }
 
     /// <summary>Light the map's lamps as the game does with the player standing at <paramref name="eye"/>.</summary>
     public static void LightLampsFor(FrontRoomsMapWorld world, Vector3 eye)
     {
         var player = world.Player;
-        if (player != null) player.position = new Vector3(eye.x, world.transform.position.y, eye.z);
-        var tick = typeof(FrontRoomsMapWorld).GetMethod("TickFixtures", Private);
-        if (tick == null) { Debug.LogError("[ReflectionCapture] FrontRoomsMapWorld.TickFixtures not found (map code changed?)"); return; }
-        for (var i = 0; i < 3; i++) tick.Invoke(world, new object[] { .02f });
+        if (player != null)
+        {
+            // Every lamp dark first (the player far off, no lamp time passing): the lamps round the eye then come on fresh in
+            // the next tick and take their settled shadow share at once (the map's nearest-lamps pick fades a share over 0.5 s
+            // only for a lamp that stays lit), as for a player who has stood there; no lamp clock moves, so no stutter starts.
+            player.position = new Vector3(eye.x + 100000f, world.transform.position.y, eye.z + 100000f);
+            world.TickFixturesForTools(0f);
+            player.position = new Vector3(eye.x, world.transform.position.y, eye.z);
+        }
+        for (var i = 0; i < 3; i++) world.TickFixturesForTools(.02f);
     }
 
     static bool Lit(int mode) => mode == 0;
@@ -356,7 +550,8 @@ public static class FrontRoomsReflectionCapture
         switch (kind)
         {
             case FrontRoomsLook.ReflectionZone.Level0: return zone.theme == ZoneTheme.Level0 && zone.height == ZoneHeight.Standard;
-            case FrontRoomsLook.ReflectionZone.Office: return zone.theme == ZoneTheme.Office && zone.height != ZoneHeight.Tall;
+            // Standard height: the rooms that hang O-C's pendant (FrontRoomsLampKit.ForCell), most of the Office.
+            case FrontRoomsLook.ReflectionZone.Office: return zone.theme == ZoneTheme.Office && zone.height == ZoneHeight.Standard;
             case FrontRoomsLook.ReflectionZone.Tall: return zone.height == ZoneHeight.Tall;
             default: return zone.theme == ZoneTheme.Level0 && zone.height == ZoneHeight.Standard;
         }
@@ -382,7 +577,7 @@ public static class FrontRoomsReflectionCapture
         foreach (var l in lamps.Values)
         {
             if (l.light == null || !l.light.enabled) continue;
-            if (Vector3.Distance(l.light.transform.position, point) > 16f) continue;
+            if (Vector3.Distance(l.light.transform.position, point) > LampReach) continue;
             on++;
             if (l.light.shadows != LightShadows.None) shadowed++;
         }

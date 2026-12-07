@@ -299,8 +299,12 @@ public static class FrontRoomsRenderSetup
     // so the SRP batcher holds); the break's mirror lives in the object matrix, so one set serves both burst sides.
     // P3 (2026-10-30): + Door_Enamel, the hollow-metal leaf's face, with its own onset map (crazing, chips to the red-oxide-grey
     // primer: the fines colour) over the steel window. 12 shared materials.
-    static readonly string[] DoorBreakFaces = { "Door_Veneer", "Prop_WoodLaminate", "Door_Enamel" };
-    static string DoorBreakOnset(string face) => face == "Door_Enamel" ? "Door_Damage_Enamel" : "Door_Damage_Veneer";
+    // RG7 A8 follow-ups (2026-12-05): + Prop_SteelBrown, the 8'0" reception leaves' dark bronze (their break base's face slot takes
+    // the intact leaf's surface: FrontRoomsDoorBreakVisual.IsMapMemberFace), with the steel onset map over the same window (the A8
+    // base shares the steel cassettes at their heights: Kit_DoorLeafBreak_ReceptionTall_DA.json window Z 0.60-0.995, Y 0.50-1.22;
+    // its lite's frame starts 69 mm above) and its chips to a grey shop primer. 16 shared materials.
+    static readonly string[] DoorBreakFaces = { "Door_Veneer", "Prop_WoodLaminate", "Door_Enamel", "Prop_SteelBrown" };
+    static string DoorBreakOnset(string face) => face == "Door_Enamel" || face == "Prop_SteelBrown" ? "Door_Damage_Enamel" : "Door_Damage_Veneer";
     static readonly string[] DoorBreakStages = { "M", "D1", "D2", "TORN" };
     public static string DoorBreakStageMaterial(string face, int stage) => face + "_Damage_" + DoorBreakStages[Mathf.Clamp(stage, 0, 3)];
 
@@ -321,7 +325,18 @@ public static class FrontRoomsRenderSetup
                 c.damageStage = .25f * (k + 1);
                 if (face == "Door_Enamel")
                 {
-                    c.damageFines = new Color(.270f, .181f, .117f);              // primer, sRGB 142 118 96 (linear)
+                    // Stored as is in an sRGB colour, so the GPU gets (.059, .028, .013) = sRGB 69 46 30, blended at most 55 % into the
+                    // paint: chips read as darker taupe paint. Red kept this look 12-05 (option A, keep) over the
+                    // intended warm primer sRGB 142 118 96, which faded into the almond / grey paints (door_break_followups look 2).
+                    c.damageFines = new Color(.270f, .181f, .117f);
+                    c.damageRect = new Vector4(.595f, .50f, 1f / .40f, 1f / .72f);
+                }
+                else if (face == "Prop_SteelBrown")
+                {
+                    // a dark field coat goes on over a grey shop primer (a red-oxide or white one would ghost through it): linear
+                    // 0.150 0.150 0.145, the A8 base's own Prop_SteelBrown palette primer entry (its grit and flakes) and the zone
+                    // doors' leaf-wear chip; stored sRGB-encoded (sRGB 108 108 106: a Color is linearised on upload in this project)
+                    c.damageFines = new Color(.4236f, .4236f, .4169f);
                     c.damageRect = new Vector4(.595f, .50f, 1f / .40f, 1f / .72f);
                 }
                 list.Add(c);
@@ -331,7 +346,7 @@ public static class FrontRoomsRenderSetup
     }
 
     /// <summary>Door break (production P2, P3): write only the door break's surfaces (the cut faces Door_CoreWood /
-    /// Door_CoreStile / Door_CoreSteel / Door_CoreGypsum and the 12 stage materials), leaving every other material untouched. Tools and the
+    /// Door_CoreStile / Door_CoreSteel / Door_CoreGypsum and the 16 stage materials), leaving every other material untouched. Tools and the
     /// break's film harness call it; SetUp writes them with the rest.</summary>
     public static void EnsureDoorBreakSurfaces()
     {

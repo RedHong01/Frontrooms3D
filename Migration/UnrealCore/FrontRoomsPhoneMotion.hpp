@@ -1,7 +1,9 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <span>
 
 namespace frontrooms::migration::phoneMotion
 {
@@ -11,6 +13,161 @@ namespace frontrooms::migration::phoneMotion
     inline constexpr float WakeFromAside = .15f, RedarkAside = .04f;
 
     inline float Unit(float value) { return std::clamp(value, 0.f, 1.f); }
+
+    struct GlassCutout final { float left, bottom, right, top; }; // Display points.
+
+    struct GlassViewport final
+    {
+        double width = 0., height = 0.;
+        double safeLeft = 0., safeBottom = 0., safeRight = 0., safeTop = 0.;
+        double handsetPixelsPerInch = 0.;
+        bool handheld = false, capBodyToHalf = false;
+        float pixelsPerPoint = 1.f;
+        float bottomRightCornerPoints = 0.f;
+        std::span<const GlassCutout> cutouts;
+        std::array<GlassCutout, 9> ownedCutouts{};
+        int ownedCutoutCount = 0;
+    };
+
+    struct GlassPlacement final { double left, bottom, width, height; };
+
+    struct GlassMetrics final
+    {
+        GlassPlacement glass{};
+        float requestedDotPixels = 0.f, fitDotPixels = 0.f, dotPixels = 0.f;
+        int typeScale = 1;
+    };
+
+    inline constexpr std::array TextPercents{100, 125, 150, 175, 200};
+    inline constexpr float TextStepGrowth = 1.02f;
+
+    // FrontRoomsPhoneView.Measure, HandheldLift and BodyPanel. The display is measured in pixels
+    // before rounding the glass; lettering scale and physical glass pitch are separate.
+    inline GlassMetrics MeasureGlass(const GlassViewport& view, int textPercent = 100, bool cjk = false)
+    {
+        constexpr float WidthDots = 144.f, HeightDots = 192.f;
+        constexpr float BelowGlass = 2.104f, EdgeGap = .0625f, BodyLeft = .60893f, BodyRight = .58929f;
+        const auto Pixel = [](double value)
+        {
+            const double base = std::floor(value);
+            const double fraction = value - base;
+            return static_cast<float>(base + (fraction > .5 || (fraction == .5 && std::fmod(base, 2.) != 0.) ? 1. : 0.));
+        };
+
+        const float width = static_cast<float>(view.width), height = static_cast<float>(view.height);
+        const float safeLeft = static_cast<float>(view.safeLeft), safeBottom = static_cast<float>(view.safeBottom);
+        const float safeWidth = width - static_cast<float>(view.safeRight) - safeLeft;
+        const float safeHeight = height - static_cast<float>(view.safeTop) - safeBottom;
+        const float right = safeLeft + safeWidth;
+        const float gap = Pixel(.026 * height);
+        const float pointScale = std::max(.01f, view.pixelsPerPoint);
+        const float pointsPerInch = static_cast<float>(view.handsetPixelsPerInch) / pointScale;
+        const float baseText = view.handheld ? .18f * pointsPerInch * pointScale : 18.f * height / 1080.f;
+        const float requested = baseText * std::clamp(textPercent, 100, 200) / 100.f / 9.f;
+        float fit = std::min({.85f * height / HeightDots, (safeHeight - gap) / HeightDots, .92f * safeWidth / WidthDots});
+        if (!view.handheld)
+        {
+            const float unit = std::sqrt(width / 1920.f * (height / 1080.f));
+            const float tall = (safeHeight - gap - 3.f) / (HeightDots * (1.f + BelowGlass / 3.f));
+            const float room = right - std::ceil(width * .5f + 20.f * unit) - 3.f;
+            const float wide = room / (HeightDots * (EdgeGap + BodyRight + BodyLeft));
+            fit = std::min({fit, tall, wide});
+        }
+        else if (view.capBodyToHalf)
+        {
+            const float room = right - width * .5f - 1.5f;
+            const float dots = WidthDots * .5f + HeightDots * BodyLeft;
+            fit = std::min(fit, std::floor(HeightDots * room / dots) / HeightDots);
+        }
+
+        const int typeScale = textPercent > 100 && requested > TextStepGrowth * fit ? 2 : 1;
+        float dot = std::max(1.f, std::min(requested, fit));
+        if (cjk && !view.handheld) dot = std::max(dot, std::min(2.f, fit));
+        const float glassWidth = Pixel(WidthDots * static_cast<double>(dot));
+        const float glassHeight = Pixel(HeightDots * static_cast<double>(dot));
+        float left, bottom = Pixel(safeBottom + gap);
+        if (view.handheld)
+        {
+            left = Pixel(right - glassWidth);
+            const float glassLeft = left / pointScale, glassRight = (left + glassWidth) / pointScale;
+            const float corner = view.bottomRightCornerPoints;
+            float lift = 0.f;
+            if (corner > 16.f)
+            {
+                const float dx = glassRight - (width / pointScale - corner);
+                const float dy = corner - bottom / pointScale;
+                const float room = corner - 16.f;
+                if (dx > 0.f && dy > 0.f && dx * dx + dy * dy > room * room) lift = corner;
+            }
+            // Live platform data travels with this value; portable callers may borrow stable fixtures.
+            const auto cutouts = view.ownedCutoutCount > 0
+                ? std::span<const GlassCutout>(view.ownedCutouts).first(
+                    std::min(static_cast<std::size_t>(view.ownedCutoutCount), view.ownedCutouts.size()))
+                : view.cutouts;
+            for (const auto& cutout : cutouts)
+            {
+                const float top = cutout.top + 12.f;
+                if (cutout.right + 12.f > glassLeft && cutout.left - 12.f < glassRight &&
+                    top <= height / pointScale * .5f)
+                    lift = std::max(lift, top);
+            }
+            if (lift > 0.f) bottom = std::max(bottom, std::ceil(lift * pointScale));
+        }
+        else
+        {
+            const float ratio = glassWidth / std::max(1.f, glassHeight) / .75f;
+            const float stretch = std::clamp(ratio, 1.f / 1.12f, 1.12f);
+            const float viewHeight = std::max(1.f, height);
+            const float panelHeight = std::clamp(std::max(glassHeight, glassWidth / (.75f * stretch)),
+                .05f * viewHeight, 1.6f * viewHeight);
+            left = Pixel(right - EdgeGap * glassHeight - BodyRight * panelHeight * stretch - glassWidth * .5);
+            bottom = Pixel(safeBottom + BelowGlass * glassHeight / 3.);
+        }
+        return {{left, bottom, glassWidth, glassHeight}, requested, fit, dot, typeScale};
+    }
+
+    inline GlassPlacement PlaceGlass(const GlassViewport& view)
+    {
+        return MeasureGlass(view).glass;
+    }
+
+    struct GlassTextSteps final
+    {
+        std::array<int, TextPercents.size()> values{};
+        int count = 0, doubleTypeFrom = 0;
+
+        // The menu lists LARGE once, stored as 200 regardless of this display's first doubled step.
+        int IndexFor(int textPercent) const
+        {
+            if (doubleTypeFrom > 0 && textPercent >= doubleTypeFrom) return count - 1;
+            const int singles = count - (doubleTypeFrom > 0 ? 1 : 0);
+            int index = 0;
+            for (int i = 1; i < singles && values[i] <= textPercent; ++i) index = i;
+            return index;
+        }
+    };
+
+    // FrontRoomsPhoneView.TextSteps and FrontRoomsSettingsMenu.ReadPhoneSteps.
+    inline GlassTextSteps TextSizeSteps(const GlassViewport& view, bool cjk = false)
+    {
+        GlassTextSteps steps;
+        float last = -1.f;
+        for (const int percent : TextPercents)
+        {
+            const auto metrics = MeasureGlass(view, percent, cjk);
+            if (metrics.typeScale == 2)
+            {
+                steps.doubleTypeFrom = percent;
+                steps.values[steps.count++] = TextPercents.back();
+                break;
+            }
+            if (last > 0.f && metrics.dotPixels < last * TextStepGrowth) continue;
+            steps.values[steps.count++] = percent;
+            last = metrics.dotPixels;
+        }
+        return steps;
+    }
+
     inline float Jerk(float x) { x = Unit(x); return x * x * x * (10.f + x * (6.f * x - 15.f)); }
 
     inline float KeyAside(float time)

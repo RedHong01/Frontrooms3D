@@ -461,6 +461,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsPoolRouteCollisionTest, "FrontRooms.
 
 bool FFrontRoomsPoolRouteCollisionTest::RunTest(const FString&)
 {
+    const auto* DefaultWalkMesh = FindObjectFast<UDynamicMeshComponent>(GetMutableDefault<AFrontRoomsPoolRouteWorld>(),
+        TEXT("RouteWalkableCollision"));
+    if (!TestTrue(TEXT("The empty route archetype has no serialized walk collision BodySetup"),
+        DefaultWalkMesh && DefaultWalkMesh->GetCollisionEnabled() == ECollisionEnabled::NoCollision &&
+        !DefaultWalkMesh->GetBodySetup())) return false;
+
     const bool bValidateWater = FParse::Param(FCommandLine::Get(), TEXT("ValidatePoolWaterGeometry"));
     const bool bValidateNosing = FParse::Param(FCommandLine::Get(), TEXT("ValidatePoolNosing"));
     const bool bValidateValances = FParse::Param(FCommandLine::Get(), TEXT("ValidatePoolValances"));
@@ -509,6 +515,14 @@ bool FFrontRoomsPoolRouteCollisionTest::RunTest(const FString&)
     if (!TestNotNull(TEXT("The standalone Pool mode owns startup"), Mode)) return false;
     World->InitializeActorsForPlay(URL);
     if (!TestNotNull(TEXT("Variant A is built through normal initialization"), Route->CurrentPlan())) return false;
+    const auto* WalkMesh = FindObjectFast<UDynamicMeshComponent>(Route, TEXT("RouteWalkableCollision"));
+    const auto WalkCollisionReady = [&]
+    {
+        return WalkMesh && WalkMesh->IsRegistered() && WalkMesh->IsPhysicsStateCreated() &&
+            WalkMesh->GetCollisionResponseToChannel(ECC_Visibility) == ECR_Block &&
+            WalkMesh->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block;
+    };
+    if (!TestTrue(TEXT("A's physical walk and sensor collision exists before spawning the pawn"), WalkCollisionReady())) return false;
     World->BeginPlay();
     auto* Controller = World->SpawnActor<APlayerController>();
     if (!TestNotNull(TEXT("The pool player controller is spawned"), Controller)) return false;
@@ -560,6 +574,7 @@ bool FFrontRoomsPoolRouteCollisionTest::RunTest(const FString&)
     Route->ChangeVariant(*Controller);
     if (!Route->CurrentPlan() || !TestEqual(TEXT("The real variant switch builds B"), Route->CurrentPlan()->Variant, 1))
         return false;
+    if (!TestTrue(TEXT("B republishes physical walk and sensor collision during the variant switch"), WalkCollisionReady())) return false;
     CheckFloorProbes(*this, *Route, *World);
     if (bValidateWater) CheckWaterGeometry(*this, *Route);
     if (bValidateNosing) CheckNosing(*this, *Route);

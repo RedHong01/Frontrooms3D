@@ -1,4 +1,5 @@
 #include "FrontRoomsWayCueTiming.hpp"
+#include "FrontRoomsPrintTiming.hpp"
 
 #include <array>
 #include <bit>
@@ -13,6 +14,48 @@
 
 using namespace frontrooms::migration;
 using namespace frontrooms::migration::way_cue;
+
+static void FirstClickWaitsForK00()
+{
+    const GridCoord start{0, 0};
+    const std::array room{start};
+    WarningView view;
+    view.player = start;
+    view.room = room;
+    view.route = [start](GridCoord cell) { return cell == start ? 1 : -1; };
+
+    print_timing::Driver print;
+    print.Bind(8);
+    print.StartRun(true);
+    print.CutTo(3);
+    print.WarnStage(1);
+    WarningState cue;
+    cue.StartRun(view);
+    cue.SetStage(1, view);
+    const auto step = [&](float dt) {
+        print.Tick(dt, false);
+        view.wallOnK00 = print.State().frame == 0.0;
+        cue.Step(dt, view);
+    };
+    for (int i = 0; i < 11; ++i) {
+        step(.1f);
+        assert(cue.WaitingForK00() && cue.Clock() == 0.f);
+        const auto pixel = cue.TexelOf(start);
+        assert(pixel.from == 0 && pixel.to == 0);
+    }
+    while (cue.WaitingForK00()) step(.1f);
+    assert(print.State().frame == 0.0 && cue.Clock() <= .10f && cue.StateOf(start) == 0);
+    step(.101f);
+    assert(cue.StateOf(start) == 1);
+
+    cue.StartRun(view);
+    cue.SetStage(1, view);
+    view.wallOnK00 = false;
+    cue.Step(2.f, view);
+    assert(cue.WaitingForK00() && !cue.ReachedK00Cap() && cue.Clock() == 0.f);
+    cue.Step(.201f, view);
+    assert(!cue.WaitingForK00() && cue.ReachedK00Cap() && cue.StateOf(start) == 1);
+}
 
 static void ChaseTrace()
 {
@@ -244,4 +287,5 @@ int main()
     step("noRetryAfterRelayLeaves",.5f);
     assert(cue.StateOf(f) == 0 && cue.StateOf(nextWindow) == 3);
     ChaseTrace();
+    FirstClickWaitsForK00();
 }

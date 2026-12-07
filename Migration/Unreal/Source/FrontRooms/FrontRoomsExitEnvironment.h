@@ -18,6 +18,7 @@ struct FFrontRoomsExitEnvironment
     TWeakObjectPtr<USceneComponent> StairKeyPresentation;
     TWeakObjectPtr<UPrimitiveComponent> StairKeyTarget;
     TWeakObjectPtr<UStaticMeshComponent> ExitSign;
+    TWeakObjectPtr<UStaticMeshComponent> StairPullLever;
 };
 
 /** Poses are in world space. The threshold is at floor level, with +X pointing into the stairs. */

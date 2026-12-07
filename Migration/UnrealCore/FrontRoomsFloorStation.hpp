@@ -262,10 +262,10 @@ inline void StationKeyMoves(Chunks& raw, start_group_detail::Candidate& candidat
     auto& generator = raw.generator;
     const auto& layout = candidate.plan.layout;
     const auto& carve = candidate.plan.carve;
-    Chunks trimmed{generator, &carve, raw.tier, {}, raw.records};
+    Chunks trimmed{generator, &carve, raw.tier, {}, raw.records, raw.visits};
     std::vector<GridCoord> zones;
     const auto addZone = [&](GridCoord cell) {
-        const auto id = generator.ZoneOf(cell).id;
+        const auto id = raw.ZoneOf(cell).id;
         if (std::find(zones.begin(), zones.end(), id) == zones.end()) zones.push_back(id);
     };
     EachCell(layout.station, addZone);
@@ -496,17 +496,17 @@ inline bool ArrivalPlacard(Chunks& chunks, CellRect area, GridCoord door) {
 
 inline bool ReadBack(MapGenerator generator, std::int32_t tier, const start_group_detail::Candidate& candidate,
                      EdgeKind e2, GridCoord door, const WalkableStairExit& exit, bool placard,
-                     const PlanningChunkRecords* records) {
+                     const PlanningChunkRecords* records, PlanningZoneVisits* visits) {
     const auto& plan = candidate.plan;
     const auto& l = plan.layout;
     plan.carve.InstallBorders(generator);
-    Chunks finished{generator, &plan.carve, tier, {}, records};
+    Chunks finished{generator, &plan.carve, tier, {}, records, visits};
     const auto edge = [&](GridCoord a, GridCoord b) { return finished.Edge(a, b); };
     return edge(l.e1In, l.e1Out) == EdgeKind::Arch && edge(l.e2In, l.e2Out) == e2
         && start_group_detail::LeadsOn(l, l.e1Out, edge) && start_group_detail::LeadsOn(l, l.e2Out, edge)
         && stair_floor_detail::ExitCellsFit(finished, l.strip, exit.exit, exit.area.h)
         && stair_floor_detail::KeepsChunkWhole(finished, l.strip, exit)
-        && generator.HeightOf(exit.front) == ZoneHeight::Standard
+        && finished.ZoneOf(exit.front).height == ZoneHeight::Standard
         && stair_exit_detail::Sightline(finished, exit) == stair_exit_detail::SightlineView::Clear
         && ArrivalPlacard(finished, l.strip, door) == placard;
 }
@@ -533,7 +533,7 @@ inline FloorStationResult PlanFloorStation(const MapGenerator& generator, const 
                                            const FloorStationTemplate* desk, CellRect startArea, GridCoord startDoor,
                                            const StairExitPlan& exitPlan, std::int32_t tier = 1,
                                            bool bands = true, bool stationAway = true, const ReplanAsk* ask = nullptr,
-                                           const PlanningChunkRecords* records = nullptr) {
+                                           const PlanningChunkRecords* records = nullptr, PlanningZoneVisits* visits = nullptr) {
     using namespace floor_station_detail;
     FloorStationResult result;
     auto& report = result.report;
@@ -548,7 +548,7 @@ inline FloorStationResult PlanFloorStation(const MapGenerator& generator, const 
 
     auto probe = generator;
     probe.SetBorderOverrides({});
-    Chunks raw{probe, nullptr, std::max(1, tier), {}, records};
+    Chunks raw{probe, nullptr, std::max(1, tier), {}, records, visits};
     const auto rawEdge = [&](GridCoord a, GridCoord b) { return raw.Edge(a, b); };
     const auto& exit = exitPlan.stair;
     const auto walkMin = ask ? ask->stationBandMin : WalkMin;
@@ -626,7 +626,7 @@ inline FloorStationResult PlanFloorStation(const MapGenerator& generator, const 
             ++report.replanRejects;
             continue;
         }
-        if (!ReadBack(raw.generator, raw.tier, candidate, pick.e2, startDoor, exit, placard, records)) {
+        if (!ReadBack(raw.generator, raw.tier, candidate, pick.e2, startDoor, exit, placard, records, visits)) {
             reject(FloorStationMiss::Carved);
             continue;
         }

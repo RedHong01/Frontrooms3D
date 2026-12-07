@@ -1,10 +1,14 @@
 #include "FrontRoomsStreamedWindow.h"
+#include "FrontRoomsSurfaceBinding.h"
+#include "FrontRoomsWindowFoilMaterials.h"
+#include "FrontRoomsWindowFoilMeshes.h"
 
 #include "Components/DynamicMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DynamicMesh/DynamicMesh3.h"
 #include "DynamicMesh/DynamicMeshAttributeSet.h"
+#include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "../../../UnrealCore/FrontRoomsGlassDebris.hpp"
 
@@ -190,6 +194,7 @@ struct AFrontRoomsStreamedWindow::FFoilHardware
     TWeakObjectPtr<USceneComponent> Magnet;
     TWeakObjectPtr<UMaterialInterface> Pvc, Copper;
     double Side = 1.0;
+    double MagnetFaceDownDepth = MagnetHeight;
     FVector MagnetStart, MagnetEnd;
     TOptional<FVector> MagnetCueAt;
     FQuat MagnetTurn;
@@ -277,9 +282,10 @@ struct AFrontRoomsStreamedWindow::FFoilHardware
             FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Face));
         MagnetEnd = FVector(Side * FMath::Lerp(.60f, .66f, HardwareRoll(Key, 59)), .3505, .062);
         double Low = 0.0;
+        const double Depth = Face > 0.0 ? MagnetFaceDownDepth : MagnetHeight;
         for (const double X : {-.5 * Width, .5 * Width})
             for (const double Y : {-.5 * MagnetBody - MagnetEar, .5 * MagnetBody + MagnetEar})
-                for (const double Z : {0.0, MagnetHeight})
+                for (const double Z : {0.0, Depth})
                     Low = FMath::Min(Low, MagnetTurn.RotateVector(FVector(X, Y, Z)).Y);
         MagnetEnd.Y -= Low;
         if (!bAnimate) Part->SetRelativeLocationAndRotation(Axes(MagnetEnd) * Cm, Axes(MagnetTurn));
@@ -298,9 +304,10 @@ void AFrontRoomsStreamedWindow::BuildFoilHardware(float Side, UMaterialInterface
     FoilHardware = MakeShared<FFoilHardware>();
     auto& Hardware = *FoilHardware;
     Hardware.Side = Side;
-    Hardware.Pvc = Plastic;
-    Hardware.Copper = LoadObject<UMaterialInterface>(nullptr,
-        TEXT("/Game/FrontRooms/UnityImported/Materials/M_Prop_Copper.M_Prop_Copper"), nullptr, LOAD_NoWarn);
+    using namespace FrontRoomsWindowFoilMaterials;
+    Hardware.Pvc = Load(ELeadFinish::Pvc);
+    Hardware.Copper = Load(ELeadFinish::Copper);
+    if (!Hardware.Pvc.IsValid()) Hardware.Pvc = Plastic;
     if (!Hardware.Copper.IsValid()) Hardware.Copper = Metal;
     const auto NewNode = [this](USceneComponent& Parent, FName Name, FVector Position)
     {
@@ -315,6 +322,42 @@ void AFrontRoomsStreamedWindow::BuildFoilHardware(float Side, UMaterialInterface
     {
         return AddSashPiece(Parent, Axes(A) * Cm, Axes(B) * Cm, Material);
     };
+    using FrontRoomsWindowFoilMeshes::EPart;
+    const auto AttachSourcePart = [this](USceneComponent& Parent, EPart Part, const TCHAR* Tag, bool bClip = false)
+        -> UStaticMeshComponent*
+    {
+        UStaticMesh* Mesh = FrontRoomsWindowFoilMeshes::Load(Part);
+        if (!Mesh) return nullptr;
+        auto* Draw = NewObject<UStaticMeshComponent>(this,
+            MakeUniqueObjectName(this, UStaticMeshComponent::StaticClass(), TEXT("WindowFoilSourceMesh")), RF_Transient);
+        Draw->SetupAttachment(&Parent);
+        Draw->SetStaticMesh(FrontRoomsSurfaceBinding::PrepareMeshForDraw(Mesh));
+        Draw->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Draw->SetGenerateOverlapEvents(false);
+        Draw->SetCanEverAffectNavigation(false);
+        Draw->SetCastShadow(!bClip);
+        if (bClip) Draw->SetCullDistance(400.f);
+        Draw->ComponentTags.Add(TEXT("FrontRoomsFoilSource"));
+        Draw->ComponentTags.Add(FName(Tag));
+        AddInstanceComponent(Draw);
+        Draw->RegisterComponent();
+        return Draw;
+    };
+
+    // Both frame parts start at the stop face. The fixed window mounts a terminal
+    // in place of the switch and has no magnet or separate clip meshes.
+    const FVector FrameAt(Side * StopMiddle, Contact, StopFace);
+    const EPart FramePart = bSashPryEnabled ? EPart::ContactSwitch : EPart::Terminal;
+    auto* FrameUnit = NewNode(*FoilPivot, bSashPryEnabled ? TEXT("FoilContactSwitch") : TEXT("FoilTerminal"), FrameAt);
+    if (!AttachSourcePart(*FrameUnit, FramePart, bSashPryEnabled ? TEXT("FoilSource_ContactSwitch") : TEXT("FoilSource_Terminal")))
+    {
+        const double BodyLength = bSashPryEnabled ? .044 : .026;
+        const double BodyDepth = bSashPryEnabled ? .011 : .008;
+        Box(*FrameUnit, {-.5 * Width, -.5 * BodyLength, 0}, {.5 * Width, .5 * BodyLength, BodyDepth}, Plastic);
+        for (const double End : {-.0065, .0065})
+            Box(*FrameUnit, {-.0017, End - .0017, .01025}, {.0017, End + .0017, .01175}, Metal);
+    }
+
     const double BlockX = Side * ((bSashPryEnabled ? Rail : StopX) - .0254 - .0047625);
     const auto AddLead = [&](double Height, double Surface) -> FFoilHardware::FLead&
     {
@@ -326,9 +369,12 @@ void AFrontRoomsStreamedWindow::BuildFoilHardware(float Side, UMaterialInterface
         // the glass disappears, and explicitly carry it on the rising sash.
         Lead.Block = NewNode(*FoilPivot, TEXT("FoilBlock"), Lead.Home);
         Lead.Pose(Lead.Home, Lead.HomeFacing);
-        Box(*Lead.Block.Get(), {-.5 * BlockDepth, -.5 * BlockLength, 0}, {.5 * BlockDepth, .5 * BlockLength, BlockHeight}, Plastic);
-        for (const double Y : {-ClampOffset, ClampOffset})
-            Box(*Lead.Block.Get(), {-.0052, Y - .005, BlockHeight}, {.0052, Y + .005, ClampHeight}, Metal);
+        if (!AttachSourcePart(*Lead.Block.Get(), EPart::Block, TEXT("FoilSource_Block")))
+        {
+            Box(*Lead.Block.Get(), {-.5 * BlockDepth, -.5 * BlockLength, 0}, {.5 * BlockDepth, .5 * BlockLength, BlockHeight}, Plastic);
+            for (const double Y : {-ClampOffset, ClampOffset})
+                Box(*Lead.Block.Get(), {-.0052, Y - .005, BlockHeight}, {.0052, Y + .005, ClampHeight}, Metal);
+        }
         Lead.Mesh = Hardware.CreateLead(*this, *FoilPivot, TEXT("FoilTwinLead"));
         return Lead;
     };
@@ -352,20 +398,29 @@ void AFrontRoomsStreamedWindow::BuildFoilHardware(float Side, UMaterialInterface
 
     auto* Magnet = NewNode(*FoilPivot, TEXT("FoilReedMagnet"), {Side * MagnetX, Contact, Room});
     Hardware.Magnet = Magnet;
-    Box(*Magnet, {-.5 * Width, -.5 * MagnetBody, 0}, {.5 * Width, .5 * MagnetBody, MagnetHeight}, Plastic);
-    for (const double Sign : {-1.0, 1.0})
+    if (const auto* Draw = AttachSourcePart(*Magnet, EPart::Magnet, TEXT("FoilSource_Magnet")))
     {
-        const double A = Sign * (.5 * MagnetBody - .0005);
-        const double B = Sign * (.5 * MagnetBody + MagnetEar);
-        const double Screw = Sign * (.5 * MagnetBody + .5 * MagnetEar);
-        Box(*Magnet, {-.004, FMath::Min(A, B), 0}, {.004, FMath::Max(A, B), .0028}, Plastic);
-        Box(*Magnet, {-.0024, Screw - .0024, .0028}, {.0024, Screw + .0024, .003}, Metal);
+        // The hero bound contains both authored LODs. Mesh X is the original depth from the mounting face.
+        Hardware.MagnetFaceDownDepth = Draw->GetStaticMesh()->GetBoundingBox().Max.X / Cm;
+    }
+    else
+    {
+        Box(*Magnet, {-.5 * Width, -.5 * MagnetBody, 0}, {.5 * Width, .5 * MagnetBody, MagnetHeight}, Plastic);
+        for (const double Sign : {-1.0, 1.0})
+        {
+            const double A = Sign * (.5 * MagnetBody - .0005);
+            const double B = Sign * (.5 * MagnetBody + MagnetEar);
+            const double Screw = Sign * (.5 * MagnetBody + .5 * MagnetEar);
+            Box(*Magnet, {-.004, FMath::Min(A, B), 0}, {.004, FMath::Max(A, B), .0028}, Plastic);
+            Box(*Magnet, {-.0024, Screw - .0024, .0028}, {.0024, Screw + .0024, .003}, Metal);
+        }
     }
 
     const auto Clip = [&](USceneComponent& Parent, FVector At, bool bAlongUp)
     {
         auto* ClipRoot = NewNode(Parent, TEXT("FoilLeadClip"), At - FVector(0, 0, Radius));
         if (bAlongUp) ClipRoot->SetRelativeRotation(Axes(Roll(90.f)));
+        if (AttachSourcePart(*ClipRoot, EPart::Clip, TEXT("FoilSource_Clip"), true)) return;
         Box(*ClipRoot, {-.0016, -.003, .0011}, {.0016, .003, .0019}, Plastic)->SetCullDistance(400.f);
         Box(*ClipRoot, {-.0016, .0021, 0}, {.0016, .003, .0019}, Plastic)->SetCullDistance(400.f);
         Box(*ClipRoot, {-.0016, -.003, 0}, {.0016, -.0021, .0019}, Plastic)->SetCullDistance(400.f);

@@ -252,7 +252,9 @@ namespace FrontRoomsProceduralLighting
             Fixture.Cell = FIntPoint(Cell.x, Cell.y);
             Fixture.State = lamps::Roll(Generator.Seed(), Cell, Chunk.tier, Chunk.lamp[Index]);
             Fixture.RelativeLightLocation = CeilingCenter - FVector(0.0, 0.0, LightDrop);
-            Fixture.Color = bOfficeLook ? FLinearColor(.90f, .96f, 1.f) : FLinearColor(1.f, .96f, .88f);
+            const FLinearColor AuthoredTint = bOfficeLook ? FLinearColor(.90f, .96f, 1.f) : FLinearColor(1.f, .96f, .88f);
+            // Unity light colors are authored in sRGB. Direct lighting, dust and transported air share the linear tint.
+            Fixture.Color = FrontRoomsLampLens::LinearPropertyBlockEmission(AuthoredTint);
             Fixture.Lumens = BaseLumens * (bOfficeLook ? 1.2f : 1.f) * (Height == ZoneHeight::Tall ? 1.6f : 1.f);
             Fixture.Range = Height == ZoneHeight::Tall ? 1200.f : 1000.f;
 

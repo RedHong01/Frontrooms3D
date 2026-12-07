@@ -1,9 +1,12 @@
 #pragma once
 
 #include "../../../UnrealCore/FrontRoomsFloorStation.hpp"
+#include "../../../UnrealCore/FrontRoomsPhoneRelayNoise.hpp"
 #include "FrontRoomsOpeningEntrance.h"
+#include "FrontRoomsLandingPlacard.h"
 #include "FrontRoomsExitEnvironment.h"
 #include "FrontRoomsStationEnvironment.h"
+#include "FrontRoomsStationPaperDates.h"
 #include "FrontRoomsStreamedDoor.h"
 #include "FrontRoomsWalkableStairScene.h"
 #include "FrontRoomsVestibuleScene.h"
@@ -27,6 +30,8 @@ struct FFrontRoomsOpeningState
     int32 Seed = 0;
     int32 FloorSeed = 0;
     int32 Floor = 1;
+    FrontRoomsStationPaperDates::FRunPrint StationPaperDates;
+    frontrooms::migration::phone_relay::HumClock PhoneRelayHum;
     std::optional<FFrontRoomsIncomingStair> Incoming;
     std::optional<FFrontRoomsVestibule> IncomingVestibule;
     std::optional<FFrontRoomsVestibule> OutgoingVestibule;
@@ -130,6 +135,7 @@ struct FFrontRoomsOpeningState
     FFrontRoomsExitEnvironment ExitEnvironment;
     FFrontRoomsStationEnvironment Station;
     FFrontRoomsOpeningEntrance Entrance;
+    FFrontRoomsLandingPlacard Landing;
     FrontRoomsAudioBridge::FVoice ExitAirLeak;
     FRandomStream ExitAudioRandom;
     TOptional<frontrooms::migration::GridCoord> LastSlamCell;

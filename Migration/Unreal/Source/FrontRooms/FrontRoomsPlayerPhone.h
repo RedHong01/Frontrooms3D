@@ -55,6 +55,7 @@ struct FFrontRoomsPhoneAim
     FVector Point = FVector::ZeroVector;
     FVector Normal = FVector::ZeroVector;
     FName OutletKey;
+    bool bStairLighting = false;
     FTransform PlugPose = FTransform::Identity;
 
     FText GetPrompt() const;
@@ -67,6 +68,7 @@ struct FFrontRoomsPhoneDockPose
     FTransform Transformer = FTransform::Identity;
     FTransform Cradle = FTransform::Identity;
     TOptional<FTransform> Handset;
+    bool bStairLighting = false;
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FFrontRoomsPhoneDocked, const FFrontRoomsPhoneDockPose&);
@@ -109,13 +111,25 @@ public:
     void SetChargerPickup(USceneComponent* Presentation, FVector AimPoint, UPrimitiveComponent* AimProxy = nullptr);
     void FinalizeChargerCard();
     void RegisterOutlet(FName Key, EFrontRoomsPhoneOutletKind Kind, FTransform KitPose,
-        TOptional<FTransform> PlugPose = {}, USceneComponent* Lifetime = nullptr);
+        TOptional<FTransform> PlugPose = {}, USceneComponent* Lifetime = nullptr,
+        bool bStairLighting = false);
     void UnregisterOutlet(FName Key);
     static TOptional<EFrontRoomsPhoneOutletKind> OutletKindForKit(FName Kit);
 
     void SetHeldRoomLamps(TConstArrayView<EFrontRoomsPhoneRoomLamp> Lamps);
     void SetDockRoomLamps(TConstArrayView<EFrontRoomsPhoneRoomLamp> Lamps);
     void SetScreenTone(EFrontRoomsPhoneScreenTone Tone) { ScreenTone = Tone; }
+    void SetScreenPreferences(bool bReduceEffects, bool bMapArrow)
+    {
+        bReduceScreenEffects = bReduceEffects;
+        bShowMapArrow = bMapArrow;
+    }
+    bool WantsReducedScreenEffects() const { return bReduceScreenEffects; }
+    bool ShowsMapArrow() const { return bShowMapArrow; }
+    void SetPhoneByTap(bool bEnabled) { bPhoneByTap = bEnabled; }
+    bool UsesPhoneByTap() const { return bPhoneByTap; }
+    void SetTextPercent(int32 Percent) { TextPercent = FMath::Clamp(Percent, 100, 200); }
+    int32 GetTextPercent() const { return TextPercent; }
     bool IsScreenDark(bool bDocked, bool bFallback = false) const;
 
     void SetRecordFloor(int32 Floor);
@@ -153,6 +167,7 @@ public:
     bool UsesAsideLift() const { return bAsideLift; }
     void SetAsideBodyReady(bool bReady) { bAsideBodyReady = bReady; }
     bool UsesHoldToRaise() const { return bHoldToRaise; }
+    bool OffersPutAwayHint() const { return !bHoldToRaise || bRaisedByMapCall; }
     bool IsLiveForPhone() const { return bActive && bLive; }
     bool HasHeldPhoneTouch() const { return bTouchDrives && bTouchHeld; }
     uint32 GetPhonePoseRevision() const { return PhonePoseRevision; }
@@ -193,6 +208,7 @@ private:
         TOptional<FTransform> PlugPose;
         TWeakObjectPtr<USceneComponent> Lifetime;
         bool bTracksLifetime = false;
+        bool bStairLighting = false;
     };
 
     UPROPERTY()
@@ -212,6 +228,10 @@ private:
     TOptional<bool> HeldRoomDark;
     TOptional<bool> DockRoomDark;
     EFrontRoomsPhoneScreenTone ScreenTone = EFrontRoomsPhoneScreenTone::Auto;
+    bool bReduceScreenEffects = false;
+    bool bShowMapArrow = false;
+    bool bPhoneByTap = false;
+    int32 TextPercent = 100;
     int32 RequestedMapFloor = 0;
     uint32 MapRequestRevision = 0;
     EFrontRoomsPhonePose Pose = EFrontRoomsPhonePose::Away;

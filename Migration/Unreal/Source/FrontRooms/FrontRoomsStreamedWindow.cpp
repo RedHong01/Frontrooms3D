@@ -434,7 +434,6 @@ void AFrontRoomsStreamedWindow::BuildFoilLook(bool bRoomOnPositiveSide)
     // FrontRoomsWindowFoil: a 3/8-inch tape loop, one inch inside each lite,
     // on the room-side face, with the alarm terminal on the surrounding frame.
     constexpr double Width = .9525, Margin = 2.54, TapeDepth = .02;
-    constexpr double ContactY = 112.5, StopMid = 69.15, StopFace = 2.2;
     const uint64 Edge = (uint64(uint32(EdgeKey.Cell.X)) << 33) |
         (uint64(uint32(EdgeKey.Cell.Y) & 0x7fffffffu) << 1) | uint64(!EdgeKey.bNorth);
     uint64 Mix = Edge * 0x9E3779B97F4A7C15ull + 31ull * 0xBF58476D1CE4E5B9ull;
@@ -457,26 +456,18 @@ void AFrontRoomsStreamedWindow::BuildFoilLook(bool bRoomOnPositiveSide)
         Box(*FoilTape, FVector(Depth, 0.0, Head - Width * .5), FVector(TapeDepth, 2.0 * (HalfWidth - Width), Width), Tape);
     };
 
-    if (bSashPryEnabled)
+    if (!Rest.IsOpen())
     {
-        if (!Rest.IsOpen())
+        if (bSashPryEnabled)
         {
             Loop(.31, 63.85 - Margin, 43.65 + Margin, 116.0 - Margin);
             Loop(.31, 63.85 - Margin, 119.55 + Margin, 193.85 - Margin);
         }
-        Box(*FoilPivot, FVector(StopFace + .55, Side * StopMid, ContactY), FVector(1.1, 1.27, 4.4), Plastic);
-    }
-    else
-    {
-        if (!Rest.IsOpen())
+        else
         {
             Loop(.31, 68.35 - Margin, 36.65 + Margin, 198.35 - Margin);
         }
-        Box(*FoilPivot, FVector(StopFace + .4, Side * StopMid, ContactY), FVector(.8, 1.27, 2.6), Plastic);
     }
-    for (const double TerminalSide : {-1.0, 1.0})
-        Box(*FoilPivot, FVector(StopFace + 1.1, Side * StopMid, ContactY + TerminalSide * .65),
-            FVector(.15, .34, .34), Terminal);
     BuildFoilHardware(static_cast<float>(Side), Plastic, Terminal);
 }
 

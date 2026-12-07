@@ -49,10 +49,13 @@ namespace FrontRoomsPoolRouteWater
     // Invalid zone values take the source's PoolLevel default.
     const FLook& Look(EKind Kind);
     UMaterialInterface* LoadSurface(EKind Kind, bool bGraybox = false);
+    UMaterialInterface* LoadPlanarSurface(EKind Kind);
     UMaterialInterface* LoadCeilingCaustics(EKind Kind);
     UMaterialInterface* LoadGutter();
 
 #if WITH_EDITOR
     bool Generate();
+    bool GeneratePlanar();
+    bool GenerateAuxiliaryMaterials();
 #endif
 }

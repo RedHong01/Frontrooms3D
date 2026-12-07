@@ -1,0 +1,151 @@
+// Scene 4 replacement lobe, source FrontRoomsWater.shader and FrontRoomsWaterRipples.hlsl.
+// Positions and room bounds here use Unity XYZ metres. The capture columns use native UE centimetres.
+struct FrontRoomsPlanarState
+{
+    float3 RoomMin, RoomMax;
+    float4 ClipX, ClipY, ClipW;
+    float2 Pixels;
+    float MaxMip;
+};
+
+float3 FrontRoomsRingCovariance(float Variance, float2 Direction)
+{
+    return Variance * float3(Direction.x * Direction.x, Direction.y * Direction.y, Direction.x * Direction.y);
+}
+
+float3 FrontRoomsAmbientCovariance(float2 Axis, float2 PrincipalVariance)
+{
+    float2 Square = Axis * Axis;
+    float Mixed = Axis.x * Axis.y;
+    return PrincipalVariance.x * float3(Square.x, Square.y, Mixed) +
+        PrincipalVariance.y * float3(Square.y, Square.x, -Mixed);
+}
+
+float3 FrontRoomsSlopeNormal(float2 Slope)
+{
+    return normalize(float3(-Slope.x, 1.0, -Slope.y));
+}
+
+float2 FrontRoomsPlanarUV(FrontRoomsPlanarState State, float3 Unity)
+{
+    float4 World = float4(Unity.zxy * 100.0, 1.0);
+    float2 XY = float2(dot(State.ClipX, World), -dot(State.ClipY, World));
+    return XY / max(dot(State.ClipW, World), 1e-5) * 0.5 + 0.5;
+}
+
+float FrontRoomsRoomExit(FrontRoomsPlanarState State, float3 P, float3 Direction)
+{
+    float3 Sign = step(0.0, Direction);
+    float3 Denominator = Sign * max(Direction, 1e-5) + (1.0 - Sign) * min(Direction, -1e-5);
+    float3 T = (lerp(State.RoomMin, State.RoomMax, Sign) - P) / Denominator;
+    return clamp(min(T.x, min(T.y, T.z)), 0.05, 200.0);
+}
+
+float FrontRoomsWaterFresnel(float VDotN)
+{
+    const float Ior = 1.333;
+    float C = saturate(VDotN);
+    float G = sqrt(Ior * Ior - 1.0 + C * C);
+    float A = (G - C) / (G + C);
+    float B = (C * (G + C) - 1.0) / (C * (G - C) + 1.0);
+    return saturate(0.5 * (A * A + B * B));
+}
+
+float4 FrontRoomsSamplePlanar(Texture2D Capture, SamplerState CaptureSampler, FrontRoomsPlanarState State,
+    float3 P, float3 V, float2 Slope, float3 Covariance, float Alpha0, float WaterDepthCm)
+{
+    if (State.Pixels.x < 1.0 || State.Pixels.y < 1.0 || V.y <= 0.0) return 0.0;
+    float SV = dot(Slope, V.xz);
+    if (SV > V.y - 0.02) Slope *= saturate((V.y - 0.02) / max(SV, 1e-5));
+
+    float3 N = FrontRoomsSlopeNormal(Slope);
+    float3 C = Covariance + float3(0.5, 0.5, 0.0) * Alpha0 * Alpha0;
+    float H = 0.5 * (C.x + C.y);
+    float Disc = sqrt(max(0.25 * (C.x - C.y) * (C.x - C.y) + C.z * C.z, 0.0));
+    float L1 = H + Disc;
+    float L2 = max(H - Disc, 0.0);
+    float2 E = abs(C.z) > 1e-12 ? float2(C.z, L1 - C.x) : (C.x >= C.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
+    float2 Axis = E * rsqrt(max(dot(E, E), 1e-30));
+    float2 SD = sqrt(max(float2(L1, L2), 0.0));
+
+    float3 R = reflect(-V, N);
+    float T = FrontRoomsRoomExit(State, P, R);
+    float2 UV = FrontRoomsPlanarUV(State, P + R * T);
+    float3 RA = reflect(-V, FrontRoomsSlopeNormal(Slope + Axis * SD.x));
+    float3 RB = reflect(-V, FrontRoomsSlopeNormal(Slope + float2(-Axis.y, Axis.x) * SD.y));
+    float A = length((FrontRoomsPlanarUV(State, P + RA * T) - UV) * State.Pixels);
+    float B = length((FrontRoomsPlanarUV(State, P + RB * T) - UV) * State.Pixels);
+    float3 DR = (A >= B ? RA : RB) - R;
+    float Major = max(A, B), Minor = min(A, B);
+    int Count = (int)clamp(ceil(2.0 * Major / max(Minor, 1.0)), 1.0, 12.0);
+    float Spacing = Count > 1 ? 4.0 / (Count - 1) : 0.0;
+    float LOD = clamp(log2(max(max(2.5 * Minor, Spacing * Major), 1.0)), 0.0, State.MaxMip);
+
+    float3 Radiance = 0.0;
+    float InsideWeight = 0.0, TotalWeight = 0.0;
+    [loop] for (int I = 0; I < Count; ++I)
+    {
+        float Offset = Count > 1 ? -2.0 + Spacing * I : 0.0;
+        float3 Ray = normalize(R + DR * Offset);
+        if (Ray.y <= 0.002) continue;
+        float2 Tap = FrontRoomsPlanarUV(State, P + Ray * T);
+        float W = exp(-0.5 * Offset * Offset);
+        float Inside = step(0.0, Tap.x) * step(Tap.x, 1.0) * step(0.0, Tap.y) * step(Tap.y, 1.0);
+        Radiance += Capture.SampleLevel(CaptureSampler, saturate(Tap), LOD).rgb * (W * Inside);
+        InsideWeight += W * Inside;
+        TotalWeight += W;
+    }
+
+    float Edge = saturate(min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y)) * 40.0);
+    float Cover = TotalWeight > 0.0 ? InsideWeight / TotalWeight * Edge : 0.0;
+    // Keep the native shore ramp and IOR without adding a second stock reflection.
+    // RGB is the emissive contribution; A is the complementary Metallic weight in the opt-in SLW material.
+    float Fresnel = FrontRoomsWaterFresnel(max(dot(N, V), 1e-3));
+    float Shore = saturate(WaterDepthCm * 0.02);
+    float3 Emission = Radiance / max(InsideWeight, 1e-5) * (Fresnel * Cover * Shore);
+    return float4(Emission, Cover);
+}
+
+FrontRoomsPlanarState FrontRoomsReadPlane(Texture2D Frame, int Index, float4 Header, float3 RoomMin, float3 RoomMax)
+{
+    FrontRoomsPlanarState State;
+    State.RoomMin = RoomMin;
+    State.RoomMax = RoomMax;
+    State.ClipX = Frame.Load(int3(Index, 2, 0));
+    State.ClipY = Frame.Load(int3(Index, 3, 0));
+    State.ClipW = Frame.Load(int3(Index, 4, 0));
+    State.Pixels = Header.yz;
+    State.MaxMip = Header.w;
+    return State;
+}
+
+// RGBA32F: count row 0; plane headers row 1 and reprojection columns rows 2–4;
+// registered sheet bounds row 5 and projection room min/height and max rows 6–7.
+float4 FrontRoomsSampleRegisteredPlanar(Texture2D Frame,
+    Texture2D Capture0, SamplerState Capture0Sampler, Texture2D Capture1, SamplerState Capture1Sampler,
+    float3 P, float3 V, float2 Slope, float3 Covariance, float Alpha0, float WaterDepthCm)
+{
+    float4 Counts = Frame.Load(int3(0, 0, 0));
+    if (Counts.x < 1.0 || V.y <= 0.0) return 0.0;
+
+    [loop] for (int Sheet = 0; Sheet < min((int)Counts.y, 12); ++Sheet)
+    {
+        float4 Rect = Frame.Load(int3(Sheet, 5, 0));
+        float4 RoomMinHeight = Frame.Load(int3(Sheet, 6, 0));
+        if (abs(P.y - RoomMinHeight.w) > 0.005 || any(P.xz < Rect.xy) || any(P.xz > Rect.zw)) continue;
+        float Height = round(RoomMinHeight.w * 1000.0);
+        float3 RoomMax = Frame.Load(int3(Sheet, 7, 0)).xyz;
+        float4 Header0 = Frame.Load(int3(0, 1, 0));
+        if (Height == Header0.x)
+            return FrontRoomsSamplePlanar(Capture0, Capture0Sampler, FrontRoomsReadPlane(Frame, 0, Header0, RoomMinHeight.xyz, RoomMax),
+                P, V, Slope, Covariance, Alpha0, WaterDepthCm);
+        if (Counts.x >= 2.0)
+        {
+            float4 Header1 = Frame.Load(int3(1, 1, 0));
+            if (Height == Header1.x)
+                return FrontRoomsSamplePlanar(Capture1, Capture1Sampler,
+                    FrontRoomsReadPlane(Frame, 1, Header1, RoomMinHeight.xyz, RoomMax), P, V, Slope, Covariance, Alpha0, WaterDepthCm);
+        }
+    }
+    return 0.0;
+}

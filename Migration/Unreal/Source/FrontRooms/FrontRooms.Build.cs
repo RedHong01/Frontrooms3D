@@ -21,11 +21,21 @@ public class FrontRooms : ModuleRules
             "JsonUtilities"
         });
 
-        PrivateDependencyModuleNames.AddRange(new[] { "MeshDescription", "StaticMeshDescription", "PhysicsCore", "GeometryCore", "GeometryFramework", "MediaAssets", "RenderCore", "RHI", "FrontRoomsAirRenderer" });
+        PrivateDependencyModuleNames.AddRange(new[] { "MeshDescription", "StaticMeshDescription", "PhysicsCore", "GeometryCore", "GeometryFramework", "MediaAssets", "ImageCore", "RenderCore", "Renderer", "RHI", "FrontRoomsAirRenderer" });
 
         if (Target.bBuildEditor)
         {
             PrivateDependencyModuleNames.AddRange(new[] { "AssetRegistry", "UnrealEd" });
+        }
+
+        if (Target.Platform == UnrealTargetPlatform.Android)
+        {
+            AdditionalPropertiesForReceipt.Add("AndroidPlugin", Path.Combine(ModuleDirectory, "Android", "FrontRoomsTouch_UPL.xml"));
+        }
+
+        if (Target.Platform == UnrealTargetPlatform.IOS)
+        {
+            PublicFrameworks.Add("CoreMotion");
         }
 
         // The Win64 FMOD DLL is staged from the Unity FMOD package so the
@@ -59,11 +69,75 @@ public class FrontRooms : ModuleRules
                     table, StagedFileType.NonUFS);
         }
 
-        foreach (string font in new[] { "Bayon-Regular.ttf", "IBMPlexMono-Regular.ttf" })
+        foreach (string language in new[] { "zh-Hans", "zh-Hant", "ja", "ko" })
+        {
+            foreach (string extension in new[] { ".json", ".png" })
+            {
+                string file = language + extension;
+                string source = Path.Combine(repositoryRoot, "Assets", "Resources", "Phone", "Faces", file);
+                if (File.Exists(source))
+                    RuntimeDependencies.Add("$(ProjectDir)/Content/FrontRooms/RuntimeData/Phone/Faces/" + file,
+                        source, StagedFileType.NonUFS);
+            }
+        }
+
+        foreach (string file in new[] { "VisitorFace.json", "VisitorFace.png", "PhoneHyphens.txt" })
+        {
+            string source = Path.Combine(repositoryRoot, "Assets", "Resources", "Phone", file);
+            if (File.Exists(source))
+                RuntimeDependencies.Add("$(ProjectDir)/Content/FrontRooms/RuntimeData/Phone/" + file,
+                    source, StagedFileType.NonUFS);
+        }
+
+        string liveSheetAtlas = Path.Combine(repositoryRoot, "Assets", "Resources", "Surfaces", "Textures");
+        foreach (string part in new[] { "Layout.json", "Words.png", "Swatch.png" })
+        {
+            string file = "Prop_EvacPlan_Live_" + part;
+            string source = Path.Combine(liveSheetAtlas, file);
+            if (File.Exists(source))
+                RuntimeDependencies.Add("$(ProjectDir)/Content/FrontRooms/RuntimeData/LostPrint/" + file,
+                    source, StagedFileType.NonUFS);
+        }
+
+        // Keep the three original title SVG layers available to Slate in a cooked build.
+        foreach (string file in new[] { "FrontRoomsLogo_Left.svg", "FrontRoomsLogo_S1.svg", "FrontRoomsLogo_S2.svg" })
+        {
+            string source = Path.Combine(repositoryRoot, "Assets", "Resources", "Brand", file);
+            if (File.Exists(source))
+                RuntimeDependencies.Add("$(ProjectDir)/Content/FrontRooms/RuntimeData/Brand/" + file, source, StagedFileType.NonUFS);
+        }
+
+        foreach (string font in new[] {
+            "Bayon-Regular.ttf", "IBMPlexMono-Regular.ttf", "IBMPlexMono-Bold.otf", "SourceSerif4-Variable.ttf",
+            "Oswald-Bold.ttf", "NotoSansSC-Bold.ttf", "NotoSansTC-Bold.otf",
+            "NotoSansJP-Bold.otf", "NotoSansKR-Bold.otf",
+            "NotoSansSC-Regular.ttf", "NotoSerifSC-Regular.ttf",
+            "NotoSansJP-Regular.otf", "NotoSerifJP-Regular.otf",
+            "NotoSansKR-Regular.otf", "NotoSerifKR-Regular.otf",
+            "NotoSansTC-Regular.otf", "NotoSerifTC-Regular.otf",
+            "LanguageName-zh-Hans.ttf", "LanguageName-zh-Hant.otf", "LanguageName-ja.otf", "LanguageName-ko.otf"
+        })
         {
             string source = Path.Combine(repositoryRoot, "Assets", "Resources", "Fonts", font);
             if (File.Exists(source))
                 RuntimeDependencies.Add("$(ProjectDir)/Content/FrontRooms/RuntimeData/Fonts/" + font, source, StagedFileType.NonUFS);
+        }
+
+        RuntimeDependencies.Add("$(ProjectDir)/Content/FrontRooms/RuntimeData/Fonts/FrontRoomsKitRowGlyphs-Regular.ttf",
+            StagedFileType.NonUFS);
+        RuntimeDependencies.Add("$(ProjectDir)/Content/FrontRooms/RuntimeData/Fonts/FrontRoomsKitRowGlyphs-OFL.txt",
+            StagedFileType.NonUFS);
+
+        foreach (string language in new[] { "zh-Hans", "zh-Hant", "ja", "ko", "de", "fr", "es", "pt-BR", "ru" })
+        {
+            foreach (string set in new[] { "interoffice", "terminal_1", "terminal_2", "terminal_3" })
+            {
+                string file = set + ".json";
+                string source = Path.Combine(repositoryRoot, "Assets", "Resources", "WorldText", language, "Terminal", "Content", file);
+                if (File.Exists(source))
+                    RuntimeDependencies.Add("$(ProjectDir)/Content/FrontRooms/RuntimeData/Terminal/WorldText/" + language + "/" + file,
+                        source, StagedFileType.NonUFS);
+            }
         }
 
         string video = Path.Combine(repositoryRoot, "Assets", "StreamingAssets", "FrontRooms_Ad_01.mp4");

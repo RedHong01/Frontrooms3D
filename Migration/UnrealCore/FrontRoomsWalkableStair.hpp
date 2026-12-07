@@ -238,6 +238,9 @@ struct Chunks final {
     std::int32_t tier;
     std::map<GridCoord, ChunkSnapshot, CoordLess> chunks;
     const PlanningChunkRecords* records = nullptr;
+    PlanningZoneVisits* visits = nullptr;
+
+    ZoneInfo ZoneOf(GridCoord cell) { return PlanningZoneOf(generator, cell, tier, visits); }
 
     const ChunkSnapshot& Get(GridCoord coord) {
         const auto found = chunks.find(coord);
@@ -250,6 +253,7 @@ struct Chunks final {
                 if (previous->second.tier > 0) generationTier = previous->second.tier;
             }
         }
+        if (visits) visits->ReadChunk(generator, coord, generationTier);
         auto chunk = generator.Generate(coord, revision, generationTier);
         if (carve) carve->Apply(generator, chunk);
         return chunks.emplace(coord, std::move(chunk)).first->second;
@@ -265,7 +269,7 @@ struct Chunks final {
     }
 
     bool KeyCell(GridCoord cell) {
-        const auto& home = Get(generator.ZoneOf(cell).id);
+        const auto& home = Get(ZoneOf(cell).id);
         return home.hasKey && (home.keyCell == cell || home.keySiteCell == cell);
     }
 };
@@ -358,7 +362,8 @@ inline bool LeadsIntoMaze(Chunks& chunks, GridCoord door, CellRect area) {
 // FrontRoomsExitPlanner.StairFromStartGroup evaluates the actual carved map.
 // An unusable pair keeps the authored single-cell vestibule at the same EXIT.
 inline std::optional<WalkableStairExit> PlanWalkableStairExit(const MapGenerator& generator, const StartGroupPlan& plan,
-                                                            StairExitFailure* failure = nullptr) {
+                                                            StairExitFailure* failure = nullptr,
+                                                            PlanningZoneVisits* visits = nullptr) {
     using namespace stair_floor_detail;
     if (failure) *failure = StairExitFailure::None;
     const auto x = plan.layout.exit;
@@ -369,7 +374,7 @@ inline std::optional<WalkableStairExit> PlanWalkableStairExit(const MapGenerator
     WalkableStairExit result{plan.layout.front, x, Add(x, {0, 1}), {x.x, x.y, 1, 2}, false};
     auto probe = generator;
     plan.carve.InstallBorders(probe);
-    Chunks chunks{probe, &plan.carve, 1, {}};
+    Chunks chunks{probe, &plan.carve, 1, {}, nullptr, visits};
     if (!ExitCellsFit(chunks, plan.layout.strip, result.exit, result.area.h)) {
         if (failure) *failure = StairExitFailure::CellsFit;
         return {};

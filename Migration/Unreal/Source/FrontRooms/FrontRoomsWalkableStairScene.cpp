@@ -1,4 +1,5 @@
 #include "FrontRoomsWalkableStairScene.h"
+#include "FrontRoomsStairExitPlateVisual.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -88,10 +89,111 @@ namespace
         const FString Path = FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Materials/M_Stair_%s.M_Stair_%s"), Name, Name);
         return LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn);
     }
+
+    void AddAuthoredWallRails(AActor& Owner, USceneComponent& Root, TArray<TWeakObjectPtr<USceneComponent>>& Parts)
+    {
+        UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/FrontRooms/UnityImported/Props/Kit_StairRail_Wall/"
+            "Kit_StairRail_Wall_Kit_StairRail_Wall_LOD0.Kit_StairRail_Wall_Kit_StairRail_Wall_LOD0"), nullptr, LOAD_NoWarn);
+        if (!Mesh) return;
+
+        UMaterialInterface* Worn = FindStairMaterial(TEXT("RailWorn"));
+        UMaterialInterface* Enamel = FindStairMaterial(TEXT("RailEnamel"));
+        for (const StairFlight& Flight : Geometry::Flights)
+        {
+            auto* Rail = Attach<UStaticMeshComponent>(Owner, Root, Parts);
+            Rail->ComponentTags.Add(FName(TEXT("FrontRooms.Stair.WallRail")));
+            Rail->SetStaticMesh(Mesh);
+            Rail->SetRelativeLocation(Centimetres(Flight.top));
+            Rail->SetRelativeRotation(FRotator(0., Flight.direction > 0.f ? 0. : 180., 0.));
+            Rail->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+            Rail->SetCanEverAffectNavigation(false);
+            Rail->SetLightingChannels(false, true, false);
+            const auto& Slots = Mesh->GetStaticMaterials();
+            for (int32 Index = 0; Index < Slots.Num(); ++Index)
+            {
+                FName Slot = Slots[Index].MaterialSlotName;
+#if WITH_EDITORONLY_DATA
+                if (!Slots[Index].ImportedMaterialSlotName.IsNone()) Slot = Slots[Index].ImportedMaterialSlotName;
+#endif
+                if (Worn && Slot == TEXT("Stair_RailWorn")) Rail->SetMaterial(Index, Worn);
+                if (Enamel && Slot == TEXT("Stair_RailEnamel")) Rail->SetMaterial(Index, Enamel);
+            }
+            Rail->RegisterComponent();
+        }
+    }
+    struct FStairSafetyKits
+    {
+        UStaticMesh* Flight = nullptr;
+        UStaticMesh* ExitLanding = nullptr;
+        UStaticMesh* TurnWell = nullptr;
+        UStaticMesh* Headroom = nullptr;
+
+        bool HasGuards() const { return Flight && ExitLanding && TurnWell; }
+    };
+
+    UStaticMesh* FindSafetyKit(const TCHAR* Name)
+    {
+        const FString Path = FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Props/%s/%s_%s_LOD0.%s_%s_LOD0"),
+            Name, Name, Name, Name, Name);
+        return LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn);
+    }
+
+    void AddSafetyKits(AActor& Owner, USceneComponent& Root, const FStairSafetyKits& Kits,
+        TArray<TWeakObjectPtr<USceneComponent>>& Parts)
+    {
+        struct FFinish
+        {
+            FName Slot;
+            UMaterialInterface* Material;
+        };
+        const FFinish Finishes[] = {
+            {TEXT("Stair_SteelEnamel"), FindStairMaterial(TEXT("SteelEnamel"))},
+            {TEXT("Stair_RailWorn"), FindStairMaterial(TEXT("RailWorn"))},
+            {TEXT("Stair_RailEnamel"), FindStairMaterial(TEXT("RailEnamel"))},
+        };
+        const auto Mount = [&](UStaticMesh& Mesh, const TCHAR* Label, StairPoint Point, double Yaw)
+        {
+            auto* Part = Attach<UStaticMeshComponent>(Owner, Root, Parts);
+            Part->ComponentTags.Add(FName(TEXT("FrontRooms.Stair.SafetyKit")));
+            Part->ComponentTags.Add(FName(Label));
+            Part->SetStaticMesh(&Mesh);
+            Part->SetRelativeLocation(Centimetres(Point));
+            Part->SetRelativeRotation(FRotator(0., Yaw, 0.));
+            Part->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+            Part->SetCanEverAffectNavigation(false);
+            Part->SetLightingChannels(false, true, false);
+            const auto& Slots = Mesh.GetStaticMaterials();
+            for (int32 Index = 0; Index < Slots.Num(); ++Index)
+            {
+                FName Name = Slots[Index].MaterialSlotName;
+#if WITH_EDITORONLY_DATA
+                if (!Slots[Index].ImportedMaterialSlotName.IsNone()) Name = Slots[Index].ImportedMaterialSlotName;
+#endif
+                for (const FFinish& Finish : Finishes)
+                    if (Finish.Material && Name == Finish.Slot) Part->SetMaterial(Index, Finish.Material);
+            }
+            Part->RegisterComponent();
+        };
+
+        if (Kits.HasGuards())
+        {
+            Mount(*Kits.Flight, TEXT("FrontRooms.Stair.Guard.Flight1"), Geometry::Flights[0].top, 0.);
+            Mount(*Kits.Flight, TEXT("FrontRooms.Stair.Guard.Flight2"), Geometry::Flights[1].top, 180.);
+            constexpr float LandingGuardX = -(Geometry::InnerX - (Geometry::FlightX - Geometry::FlightHalf)) * .5f;
+            Mount(*Kits.ExitLanding, TEXT("FrontRooms.Stair.Guard.ExitLanding"),
+                {LandingGuardX, 0.f, Geometry::ExitEdgeZ - .035f}, 0.);
+            Mount(*Kits.TurnWell, TEXT("FrontRooms.Stair.Guard.TurnWell"),
+                {0.f, Geometry::TurnY, Geometry::TurnEdgeZ + .035f}, 0.);
+        }
+        if (Kits.Headroom)
+            Mount(*Kits.Headroom, TEXT("FrontRooms.Stair.Guard.Headroom"), {0.f, Geometry::FarY, 3.72f}, 0.);
+    }
+
+
 }
 
 bool FFrontRoomsWalkableStairScene::Build(AActor& Owner, USceneComponent& Parent, UStaticMesh& Cube,
-    const FTransform& Threshold, float FarCeiling)
+    const FTransform& Threshold, float FarCeiling, int32 DepartingFloor)
 {
     Destroy(Owner);
     USceneComponent* Root = Attach<USceneComponent>(Owner, Parent, Parts);
@@ -104,6 +206,10 @@ bool FFrontRoomsWalkableStairScene::Build(AActor& Owner, USceneComponent& Parent
     UMaterialInterface* Concrete = FindStairMaterial(TEXT("Fill"));
     UMaterialInterface* Rails = FindStairMaterial(TEXT("SteelEnamel"));
     UStaticMesh* UpperPan = FindUpperLandingPan();
+    const FStairSafetyKits Safety{
+        FindSafetyKit(TEXT("Kit_StairGuard_Flight")), FindSafetyKit(TEXT("Kit_StairGuard_Landing_1540")),
+        FindSafetyKit(TEXT("Kit_StairGuard_Landing_420")), FindSafetyKit(TEXT("Kit_StairBarrier_2660")),
+    };
     for (const StairBox& Box : Geometry::Colliders(FarCeiling))
     {
         AddCollider(Owner, *Root, Box, Parts);
@@ -115,6 +221,7 @@ bool FFrontRoomsWalkableStairScene::Build(AActor& Owner, USceneComponent& Parent
             break;
         case StairColliderKind::Guard:
         {
+            if (Safety.HasGuards()) break;
             // The thin collision sheet remains invisible. Display rails along its upper and lower edges.
             StairBox Rail = Box;
             Rail.size.y = 0.04f;
@@ -147,7 +254,7 @@ bool FFrontRoomsWalkableStairScene::Build(AActor& Owner, USceneComponent& Parent
             else AddVisibleBox(Owner, *Root, Cube, Concrete, Box, Parts);
             break;
         case StairColliderKind::Headroom:
-            AddVisibleBox(Owner, *Root, Cube, Rails, Box, Parts);
+            if (!Safety.Headroom) AddVisibleBox(Owner, *Root, Cube, Rails, Box, Parts);
             break;
         default:
             AddVisibleBox(Owner, *Root, Cube, Walls, Box, Parts);
@@ -158,6 +265,8 @@ bool FFrontRoomsWalkableStairScene::Build(AActor& Owner, USceneComponent& Parent
         for (int32 Tread = 1; Tread <= Geometry::Treads; ++Tread)
             AddVisibleBox(Owner, *Root, Cube, Concrete, Geometry::VisualTread(Flight, Tread), Parts);
 
+    AddAuthoredWallRails(Owner, *Root, Parts);
+    AddSafetyKits(Owner, *Root, Safety, Parts);
     Lighting.Build(Owner, *Root, Parts);
     AddStairRoomMarkers(Owner, *Root, UpperPan != nullptr, Parts);
 
@@ -181,6 +290,12 @@ bool FFrontRoomsWalkableStairScene::Build(AActor& Owner, USceneComponent& Parent
     }
     UpperLeafMesh->SetVisibility(false, true);
     UpperSealedLeaf = UpperLeafMesh;
+    const FTransform ExitPlatePose(FRotator(0., -90., 0.), FVector(50., -2.6, 152.4));
+    if (auto* Plate = FrontRoomsStairExitPlateVisual::Mount(Owner, *UpperPivot, ExitPlatePose, DepartingFloor, false))
+    {
+        UpperExitPlate = Plate;
+        Parts.Add(Plate);
+    }
 
     const FVector FarHinge = Centimetres({Geometry::FarOpeningWidth * 0.5f, Geometry::FarY, DoorAxisZ});
     const FTransform LeafPose(FRotator(0, -90, 0), FarHinge);
@@ -196,7 +311,6 @@ bool FFrontRoomsWalkableStairScene::Build(AActor& Owner, USceneComponent& Parent
         return false;
     }
     Door->InitializeDoor({}, nullptr, {});
-    Door->SetOpeningLock(true);
     Door->AttachToComponent(Root, FAttachmentTransformRules::KeepWorldTransform);
     FarDoor = Door;
     if (!Door->UseFarStairAppearance(PortArt))
@@ -206,11 +320,17 @@ bool FFrontRoomsWalkableStairScene::Build(AActor& Owner, USceneComponent& Parent
     }
     TInlineComponentArray<UStaticMeshComponent*> DoorMeshes(Door);
     for (auto* Mesh : DoorMeshes) Mesh->SetLightingChannels(false, true, false);
+    Door->AttachAuthoredStairDoorPlates(true);
+    const FVector OutletAt = Centimetres({Geometry::InnerX, Geometry::FarY, 1.35f}) +
+        FVector(0., 0., FFrontRoomsStairReceptacle::CentreHeightCm);
+    Receptacle.Build(Owner, *Root, OutletAt, -5.3, false, Parts);
     return true;
 }
 
 void FFrontRoomsWalkableStairScene::Destroy(AActor& Owner)
 {
+    Receptacle.SetDocking(false);
+    Receptacle = {};
     DestroyFrontRoomsExitEnvironment(Owner, PortArt);
     if (AFrontRoomsStreamedDoor* Door = FarDoor.Get()) Door->Destroy();
     FarDoor.Reset();
@@ -227,6 +347,7 @@ void FFrontRoomsWalkableStairScene::Destroy(AActor& Owner)
     Shell.Reset();
     ReentryBlocker.Reset();
     UpperSealedLeaf.Reset();
+    UpperExitPlate.Reset();
 }
 
 void FFrontRoomsWalkableStairScene::SealUpperExit(AActor& Owner)
@@ -239,32 +360,35 @@ FVector FFrontRoomsWalkableStairScene::Rebase()
 {
     if (USceneComponent* Root = Shell.Get())
     {
-            if (UStaticMeshComponent* Leaf = UpperSealedLeaf.Get()) Leaf->SetVisibility(true, true);
+        if (UStaticMeshComponent* Leaf = UpperSealedLeaf.Get()) Leaf->SetVisibility(true, true);
+        FrontRoomsStairExitPlateVisual::SetShown(UpperExitPlate.Get(), true);
         const FVector Delta = Root->GetComponentTransform().TransformVectorNoScale(Centimetres(Geometry::RebaseDelta));
         Root->AddWorldOffset(Delta, false, nullptr, ETeleportType::TeleportPhysics);
+        Receptacle.SetDocking(true);
         return Delta;
     }
     return FVector::ZeroVector;
 }
 
-void FFrontRoomsWalkableStairScene::OpenFarDoor(FVector Feet)
+void FFrontRoomsWalkableStairScene::HoldFarDoor()
 {
-    if (AFrontRoomsStreamedDoor* Door = FarDoor.Get())
-    {
-        Door->SetOpeningLock(false);
-        Door->CrackAfterKeyTurn(Feet, false);
-    }
+    if (AFrontRoomsStreamedDoor* Door = FarDoor.Get()) Door->HoldWalkableStairFarDoor();
+}
+
+void FFrontRoomsWalkableStairScene::OpenFarDoor()
+{
+    if (AFrontRoomsStreamedDoor* Door = FarDoor.Get()) Door->OpenWalkableStairFarDoor();
 }
 
 void FFrontRoomsWalkableStairScene::CloseFarDoor()
 {
-    if (AFrontRoomsStreamedDoor* Door = FarDoor.Get()) Door->SealForTransition();
+    if (AFrontRoomsStreamedDoor* Door = FarDoor.Get()) Door->CloseWalkableStairFarDoor();
 }
 
 bool FFrontRoomsWalkableStairScene::FarDoorLatched() const
 {
     const AFrontRoomsStreamedDoor* Door = FarDoor.Get();
-    return Door && Door->GetDoorMotion() == EFrontRoomsDoorMotion::Rest && Door->GetDoorOpenAngle() < 0.5f;
+    return Door && Door->IsWalkableStairFarDoorLatched();
 }
 
 bool FFrontRoomsWalkableStairScene::FarDoorPassable() const

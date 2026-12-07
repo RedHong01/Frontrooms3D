@@ -1,6 +1,18 @@
 #import <UIKit/UIKit.h>
 #import <dispatch/dispatch.h>
 
+#import <sys/utsname.h>
+#include <cstring>
+
+extern "C" bool FrontRoomsIOSHapticsSupported()
+{
+    static const bool Supported = [] {
+        struct utsname Hardware = {};
+        return uname(&Hardware) == 0 && std::strncmp(Hardware.machine, "iPhone", 6) == 0;
+    }();
+    return Supported;
+}
+
 extern "C" void FrontRoomsPlayIOSHaptic(int Style, float Intensity)
 {
     dispatch_async(dispatch_get_main_queue(), ^{

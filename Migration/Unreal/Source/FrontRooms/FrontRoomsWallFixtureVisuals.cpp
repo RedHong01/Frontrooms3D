@@ -1,4 +1,5 @@
 #include "FrontRoomsWallFixtureVisuals.h"
+#include "Misc/PackageName.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -114,8 +115,13 @@ namespace FrontRoomsWallFixtureVisuals
         {
             static TMap<FName, TStrongObjectPtr<UMaterialInterface>> MaterialByName;
             if (auto* Saved = MaterialByName.Find(FName(Name))) return Saved->Get();
-            const FString Path = FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Materials/M_%s.M_%s"), Name, Name);
-            auto* Loaded = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+            const FString Package = FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Materials/M_%s"), Name);
+            UMaterialInterface* Loaded = nullptr;
+            if (FPackageName::DoesPackageExist(Package))
+            {
+                const FString Path = FString::Printf(TEXT("%s.M_%s"), *Package, Name);
+                Loaded = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+            }
             if (!Loaded && Fallback) Loaded = Material(Fallback);
             MaterialByName.Add(FName(Name), TStrongObjectPtr<UMaterialInterface>(FrontRoomsSurfaceBinding::PrepareForDraw(Loaded)));
             return Loaded;

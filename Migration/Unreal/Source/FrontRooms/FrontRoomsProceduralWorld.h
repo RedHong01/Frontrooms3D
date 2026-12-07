@@ -12,10 +12,14 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/GameModeBase.h"
 #include "../../../UnrealCore/FrontRoomsLockedDoorCamera.hpp"
+#include "../../../UnrealCore/FrontRoomsCampaignRunStats.hpp"
+#include "FrontRoomsDoorPeek.h"
+#include "FrontRoomsWindowGlassShot.h"
 #include "FrontRoomsProceduralWorld.generated.h"
 
 class APlayerStart;
 class UStaticMeshComponent;
+class UTexture;
 struct FFrontRoomsModuleCatalog;
 struct FFrontRoomsOpeningState;
 struct FFrontRoomsStationEnvironment;
@@ -27,6 +31,7 @@ struct FFrontRoomsPhoneDockPose;
 class UFrontRoomsOfficeTerminalComponent;
 struct FFrontRoomsPhoneMapCell;
 namespace frontrooms::migration::terminal { class Deck; }
+namespace frontrooms::migration { class TriggerDeviceBudget; struct MapCarveArch; }
 class UFrontRoomsPhoneVisualsComponent;
 class UFrontRoomsPhoneChargerShotComponent;
 class UFrontRoomsRelayRuntimeComponent;
@@ -34,11 +39,18 @@ class UFrontRoomsLostHelpComponent;
 struct FFrontRoomsLostHelpCallbacks;
 struct FFrontRoomsReadableSheet;
 struct FFrontRoomsTouchUsePresentation;
+struct FFrontRoomsLandingTranscript;
 namespace frontrooms::migration::relay
 {
+    enum class WithdrawSelection;
     struct AcousticPassage;
     struct PerceptionFrame;
     struct PerceptionMap;
+    struct Call;
+    struct PlacementQueries;
+    struct SweepMap;
+    enum class DeviceRedirect;
+    enum class NoiseKind : std::uint8_t;
 }
 struct FFrontRoomsRelayNoise;
 enum class EFrontRoomsPhonePage : uint8;
@@ -51,6 +63,15 @@ class UMaterialInterface;
 class USceneComponent;
 class USpotLightComponent;
 class UStaticMesh;
+
+enum class EFrontRoomsCaughtVenue : uint8
+{
+    FrontRooms,
+    Maze,
+    LowRooms,
+    TallHalls,
+    Office
+};
 
 namespace frontrooms::migration
 {
@@ -158,13 +179,22 @@ public:
     int32 GetOpeningFloor() const;
     int32 GetOpeningFloorSeed() const;
     void UpdateWalkableStair(APawn& Player, float DeltaSeconds);
-
-    void ConfigureTitleHandoff(FVector Eye, float DoorNorth, float RearNorth);
+    bool AreTitleWarmDoorsReady() const;
+    void ConfigureTitleHandoff(FVector Eye, float DoorNorth, float RearNorth, FVector Parking = FVector::ZeroVector);
+    bool AdvanceTitlePrebuild();
+    bool ActivateTitlePrebuild(FVector Eye, float DoorNorth, float RearNorth);
     bool PrepareOpening();
     UFrontRoomsReceptionComponent* GetReception() const { return Reception; }
     UFrontRoomsPlayerPhoneComponent* GetPhone() const { return Phone; }
+    UTexture* AimLandingPrint(FVector Eye, FVector Forward, const AActor* Reader, FTransform* Mount = nullptr) const;
+    void ReadLandingPlacard(float Seconds, FVector Reader);
+    TSharedPtr<const FFrontRoomsLandingTranscript> LandingTranscript(FVector Probe) const;
+    void FileLandingPlacard();
+    bool MayRaiseLandingPlan() const;
     UFrontRoomsRelayRuntimeComponent* GetRelay() const { return RelayLayer; }
     bool IsRelayCaught() const;
+    frontrooms::migration::campaign_stats::Summary GetCaughtRunStats() const { return CampaignRunStats.Read(); }
+    EFrontRoomsCaughtVenue GetCaughtVenue(FVector WorldPosition) const;
     bool RelayInterruptsWatch() const;
     bool ShouldDeferExitSeal() const;
     int32 GetLiveTier() const;
@@ -178,10 +208,13 @@ public:
     void ReturnTitleStartArea();
     TOptional<int32> FindTitleEntranceLeaf(FVector Eye, FVector Forward, double Reach) const;
     bool RattleTitleEntranceLeaf(int32 Leaf, FVector From);
+    bool IsRunSideDoorHit(const UPrimitiveComponent* Hit) const;
+    bool TryRunSideDoorUse(const UPrimitiveComponent* Hit);
     void TickTitleEntranceContact(FVector Feet, FVector Move, bool bPress, bool bSlow);
     float ResolveBodyDoorStep(FFrontRoomsBodyDoorInput Input);
     void ResetBodyDoorStep();
     const FFrontRoomsStationEnvironment* GetOpeningStation() const;
+    void RefreshStationPaperDateStamp(FDateTime Clock);
     uint64 GetOpeningPlanHash() const;
 
     /** Match the checked-in Level 0 profile's body-contact free doors. Disable for the legacy E path. */
@@ -193,6 +226,9 @@ public:
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Procedural|Windows")
     bool bUseFoiledWindows = false;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Procedural")
+    bool bUseRunRooms = false;
 
     void ReportWindowEvents(const AFrontRoomsStreamedWindow& Window, const FFrontRoomsWindowAdvance& Work);
 
@@ -258,6 +294,10 @@ public:
     UFUNCTION(BlueprintPure, Category = "FrontRooms|Procedural|Doors")
     AFrontRoomsStreamedDoor* FindLoadedDoor(FFrontRoomsDoorEdgeKey Key) const;
 
+    bool CanPeekDoor(const AFrontRoomsStreamedDoor& Door) const;
+    AFrontRoomsStreamedDoor* FindDoorPeek(FVector Eye,FVector Forward,double MaxDistance,
+        const AFrontRoomsStreamedDoor* StickyDoor,FrontRoomsDoorPeek::FFrame* OutFrame=nullptr) const;
+
     AFrontRoomsStreamedDoor* TryBodyOpenDoor(FVector Feet, FVector Move, FVector ViewForward, float DeltaSeconds,
         bool bBarge, float RawTilt);
 
@@ -287,11 +327,14 @@ private:
 
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UFrontRoomsRelayRuntimeComponent> RelayLayer;
-
+    friend struct FFrontRoomsLandingLightTestAccess;
     friend class FFrontRoomsRelayCampaignTest;
+    friend class FFrontRoomsRelayWithdrawTest;
     friend struct FFrontRoomsExitSmokeAccess;
+    friend class FFrontRoomsRunRoomsGenerationTest;
     friend class FFrontRoomsLostReplanLiveTest;
     friend class FFrontRoomsPhoneCampaignLightingTest;
+    friend class FFrontRoomsPhoneRelayNoiseTest;
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UFrontRoomsLostHelpComponent> LostHelp;
 
@@ -307,6 +350,7 @@ private:
 
     struct FRuntimeRelay;
     TSharedPtr<FRuntimeRelay> RelayRun;
+    frontrooms::migration::campaign_stats::Run CampaignRunStats;
     void BindRelay();
     void ResetRelay(bool bNewRun);
     void TickRelay(APawn& Pawn, float DeltaSeconds);
@@ -319,10 +363,11 @@ private:
     void OnRelayNoiseReported(const FFrontRoomsRelayNoise& Noise);
     void OnStreamedDoorCue(const AFrontRoomsStreamedDoor& Door, const FFrontRoomsDoorCue& Cue);
     void NotifyPlayerDoorLocked(FVector LockPoint, bool bRattle);
+    void RecordPhoneLockedDoor(FVector At);
     void ApplyRelaySense(FIntPoint At);
     frontrooms::migration::relay::PerceptionFrame ReadRelaySenseFrame() const;
     frontrooms::migration::relay::PerceptionMap MakeRelaySenseMap();
-    int32 RelayAudioZone(FVector Feet) const;
+    int32 RelayAudioZone(FVector Feet, bool bIncludeRun = true) const;
     void UpdateRelayWarningLights(float DeltaSeconds);
     TArray<EFrontRoomsRelayRigState, TInlineAllocator<4>> PendingWallpaperRelayStates;
     TArray<EFrontRoomsRelayRigState, TInlineAllocator<4>> TakeWallpaperRelayStates();
@@ -330,7 +375,11 @@ private:
     FVector RelayCrossingPoint(FIntPoint A, FIntPoint B) const;
     bool PlanRelayRoute(FVector Goal, bool bUseLicenses);
     bool FollowRelayRoute(float SpeedCm, float Seconds);
-    void BeginRelayDoorBreak(AFrontRoomsStreamedDoor& Door, FVector Crossing);
+    friend class AFrontRoomsStreamedDoor;
+    bool IsRelayStairSanctuary(FVector PlayerFeet) const;
+    void ReportRelayDoorBodyContact(AFrontRoomsStreamedDoor& Door, FVector PlayerFeet, bool bThrowStopped);
+    bool CommitRelayCatch();
+    void BeginRelayDoorBreak(AFrontRoomsStreamedDoor& Door, FVector Crossing, bool bBraced = false);
     void AdvanceRelayDoorBreak();
     void EndRelayDoorBreak();
     void SettleRelayDoor();
@@ -338,8 +387,16 @@ private:
     void LicenseRelayArrival();
     void BeginRelaySearch(FIntPoint Around, bool bCautious);
     void BeginRelayWithdraw();
+    bool SelectRelayWithdrawRoute(frontrooms::migration::relay::WithdrawSelection Selection);
+    void TickRelayWithdraw(float Seconds, float SpeedCm);
     void BeginRelayPatrol();
-    bool TryRelayArrival(bool bRelaxed, bool bRepick);
+    bool TryRelayArrival(bool bRelaxed, bool bRepick, const frontrooms::migration::relay::Call* Handoff = nullptr);
+    frontrooms::migration::relay::DeviceRedirect ClassifyRelayDevice(FVector Position) const;
+    void RedirectRelayToDevice(const frontrooms::migration::relay::Call& Call);
+    frontrooms::migration::relay::PlacementQueries RelayDeviceGraph() const;
+    frontrooms::migration::relay::SweepMap RelaySweepGraph(const frontrooms::migration::relay::PlacementQueries& Graph) const;
+    bool PlanRelaySweepLeg(FIntPoint Goal, bool bOpenLicenses, bool bStartLeg);
+    bool NextRelaySweepLeg(bool bFirst);
     bool RelayCellLoaded(FIntPoint Cell) const;
     float RelayLampLevel(FIntPoint Cell) const;
     bool RelaySanctuary(FIntPoint Cell) const;
@@ -361,8 +418,10 @@ private:
         FVector Eye;
         float DoorNorth;
         float RearNorth;
+        FVector Parking;
     };
     TOptional<FTitleEntrance> TitleEntrance;
+    bool bPreparingTitleSlot = false;
     TSharedPtr<FFrontRoomsOpeningState> Opening;
     TSharedPtr<frontrooms::migration::terminal::Deck> OfficeTerminalDeck;
     uint64 OfficeTerminalSequence = 0;
@@ -395,6 +454,35 @@ private:
     TMap<FFrontRoomsDoorEdgeKey, FFrontRoomsWindowRest> WindowRest;
     struct FRuntimeFoil;
     TSharedPtr<FRuntimeFoil> FoilRun;
+    TSharedPtr<struct FFrontRoomsProceduralRun> RuntimeRunRooms;
+    bool bLoadedRunRooms = false;
+    bool WantsRunRooms() const;
+    void PrepareRunRooms(bool bReady);
+    bool RunRoomBlocked(frontrooms::migration::GridCoord Cell) const;
+    TSharedPtr<frontrooms::migration::TriggerDeviceBudget> RunRoomBudget() const;
+    void MeetRunChunk(frontrooms::migration::GridCoord Coord, int32 TierValue);
+    int32 MeetRunZone(frontrooms::migration::GridCoord Zone, int32 TierValue);
+    void InstallRunBorders(frontrooms::migration::MapGenerator& Generator) const;
+    void ApplyRunChunk(frontrooms::migration::MapGenerator& Generator, frontrooms::migration::ChunkSnapshot& Chunk) const;
+    bool RunRoomArch(frontrooms::migration::GridCoord A, frontrooms::migration::GridCoord B,
+        frontrooms::migration::MapCarveArch& Span) const;
+    bool RunRoomCalmTouches(frontrooms::migration::GridCoord A, frontrooms::migration::GridCoord B) const;
+    bool RunRoomExcludesRelayEntry(frontrooms::migration::GridCoord Cell) const;
+    void LatchRunRoomFirstSend(bool bSent);
+    void MarkRunRoomMet(frontrooms::migration::GridCoord Cell);
+    bool IsRunRoomBuilt() const;
+    bool IsRunRoomCell(frontrooms::migration::GridCoord Cell) const;
+    bool IsRunGoalEdge(const FFrontRoomsDoorEdgeKey& Edge) const;
+    void SyncRunRoomRig();
+    void SyncRunRoomArt();
+    void WarnRunRoom(frontrooms::migration::GridCoord Player, int32 Stage, bool bReduceFlashing);
+    void TickRunSideDoorContact(FVector Feet, FVector Step, bool bDeliberate, bool bSlow);
+    void RattleRunSideDoor(struct FFrontRoomsRunSideLock& Door);
+    void TickRunRoomAlarm(FVector PlayerFeet);
+    void AdvanceRunRoomAlarm(float DeltaSeconds);
+    void ResetRunRoomAlarm();
+    bool DecidedFoilTouches(frontrooms::migration::GridCoord Zone) const;
+    void PlanRunWindowFoil(const FFrontRoomsDoorEdgeKey& Key);
     bool bLoadedFoil = false;
     bool bLoadedSashPry = false;
     void PrepareFoil();
@@ -432,6 +520,9 @@ private:
     UMaterialInterface* ResolveWallpaper(UMaterialInterface* Surface, bool bWallPlate = false);
     void TickWallpaper(FVector PlayerFeet, float DeltaSeconds);
     void UpdatePausedWallpaper();
+#if WITH_DEV_AUTOMATION_TESTS
+    friend struct FFrontRoomsRelayBraceTestAccess;
+#endif
     const AFrontRoomsStreamedDoor* GetRelayBreakingDoor() const;
     bool EnsureModuleCatalog();
     bool RefreshStream(FVector WorldLocation, int32 ChunkBudget);
@@ -441,6 +532,7 @@ private:
     void ChangeFloorFromStair(APawn& Player);
     void ChangeFloorFromVestibule(APawn& Player);
     void BeginNextFloor(APawn& Player, int32 FloorSeed, int32 SeedTries, FVector Rebase);
+    FVector WalkableStairStreamFocus(FVector PlayerLocation) const;
     void UpdateVestibules(APawn& Player, FVector Feet, float DeltaSeconds);
     void UpdateStairwellAudio(const APlayerController& Player);
     bool BuildOutgoingVestibule(FFrontRoomsOpeningState& State, frontrooms::migration::GridCoord ExitCell, const FTransform& Threshold);
@@ -448,7 +540,15 @@ private:
     void PhoneStairKeyTaken(FVector);
     void FileReadStationPlan();
     void TrackPhoneLocation(FVector Focus, float WorldSeconds);
+    // Poll the physical EXIT from the player's view while the handset is present.
+    void TrackPhoneExitSight(float WorldSeconds);
+    int32 PhoneExitSightFloor = INDEX_NONE;
+    float PhoneExitSightSeconds = 0.f;
     void UpdatePhoneRoomLighting(FVector HeldAt, float WorldSeconds, bool bForce = false);
+    void TickPhoneRelayNoise(float WorldSeconds);
+    void PhoneDockedRelayNoise(const FFrontRoomsPhoneDockPose&);
+    void PhoneLowRelayNoise();
+    void EmitPhoneRelayNoise(FVector At, frontrooms::migration::relay::NoiseKind Kind);
     void PhoneDockedLighting(const FFrontRoomsPhoneDockPose&);
     void PhoneUndockedLighting(bool);
     frontrooms::migration::ModuleLamp PhoneLampModeAt(FIntPoint Cell) const;
@@ -494,6 +594,12 @@ public:
     AFrontRoomsProceduralPreviewCharacter();
     void ApplyControlPreferences(float Scale, bool bInvert, bool bTapToBreak);
     bool CanRecallPhoneFromTouchCloseUp() const;
+    bool HasLandingRead() const;
+    bool IsLandingFullView() const;
+    bool ToggleLandingFullView();
+    bool OffersLandingTranscript() const;
+    bool ToggleLandingTranscript();
+    TSharedPtr<const FFrontRoomsLandingTranscript> VisibleLandingTranscript() const;
     void SendPhoneTouchButton(bool bPressed);
     bool CanPressUseWithTouch() const;
     void SendUseTouch(bool bPressed);
@@ -501,10 +607,13 @@ public:
     bool TryTouchWorld(FVector2D Viewport, FVector2D ScreenPoints);
     FFrontRoomsTouchUsePresentation QueryTouchHudUse() const;
     void NotifyDoorLocked(FVector LockPoint, bool bRattle);
+    TOptional<FVector> GetDoorPeekEye() const;
+    float GetDoorPeekWeight() const { return DoorPeek.Weight(); }
+    float GetWindowGlassWeight() const { return WindowGlassShot.Weight(); }
     void CalcCamera(float DeltaSeconds, FMinimalViewInfo& OutView) override;
     void MoveForward(float Value) override;
     void MoveRight(float Value) override;
-
+    bool IsLookPitchInverted() const { return bInvertPitch; }
 protected:
     void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
     void Tick(float DeltaSeconds) override;
@@ -514,27 +623,40 @@ protected:
 private:
     void TurnPreview(float Value);
     void LookPreview(float Value);
-    void UsePreviewDoor();
+    void UsePreviewDoor(FKey Key);
+    void DispatchPreviewUse(bool bPhysicalPhoneInput, FKey Key = {});
+    bool BeginDoorPeek(AFrontRoomsProceduralWorld& Runtime,FVector AimOrigin,FVector AimForward,const FHitResult& Solid);
+    AFrontRoomsStreamedDoor* AimDoorPeek(const AFrontRoomsProceduralWorld& Runtime,FVector Eye,FVector Forward,
+        const FHitResult& Solid,FrontRoomsDoorPeek::FFrame* OutFrame=nullptr) const;
     void ReleasePreviewUse();
     void ClearWindowUse();
     FText UpdateWindowUse(AFrontRoomsStreamedWindow* Aimed, const FHitResult& Hit, FVector Eye, float Seconds);
     bool BeginWindowUse(AFrontRoomsStreamedWindow& Window, const FHitResult& Hit, FVector Eye, FVector Forward);
     void TickWindowVault(float Seconds);
+    void TickWindowGlassShot(AFrontRoomsProceduralWorld& Runtime,float Seconds);
+    void BeginPaneGlassShot(AFrontRoomsStreamedWindow& Window,FVector Eye);
     struct FLostReadView;
     TSharedPtr<FLostReadView> LostRead;
+    struct FLandingReadReturn;
+    TSharedPtr<FLandingReadReturn> LandingReadReturn;
+    double LandingReadCooldown = 0.;
     bool ShowLostSheet(AFrontRoomsProceduralWorld& Runtime, FVector Eye, FVector Forward);
     bool CloseLostSheet(bool bForce = false);
+    void ApplyLandingReadCamera(FMinimalViewInfo& OutView) const;
+    void PressLandingFullView();
+    void PressAndroidLandingBack();
     bool TryPhoneFromLostSheet(AFrontRoomsProceduralWorld& Runtime);
     void TickLostSheetRead(float RealSeconds, AFrontRoomsProceduralWorld& Runtime);
-    void CancelReceptionWithBack();
+    void CancelReceptionWithBack(FKey Key);
     void ReleaseReceptionBack();
     void CloseReceptionCloseUp();
     bool PresentPickedUpCharger(const FTransform& DeskPose);
     void SyncReadingPause(APlayerController* Player, bool bNeedsPause);
     void TickDoorCamera(float MapSeconds, float RigSeconds, bool bTickMap, bool bTickRig, bool bPlaying);
     bool IsReadingCharger() const;
-    void PressPhoneInput();
-    void ReleasePhoneInput();
+    void PressPhoneInput(FKey Key);
+    void ReleasePhoneInput(FKey Key);
+    void ApplyPhysicalPhoneButton(FKey Key, bool bPressed, UFrontRoomsPlayerPhoneComponent& Phone);
     void ShowPhoneMap();
     void ShowPhoneNotes();
     void ShowPhoneDocuments();
@@ -547,6 +669,8 @@ private:
     float PreviewLookScale() const;
     AFrontRoomsStreamedDoor* AimDoor(FVector Eye, FVector Forward, FHitResult& Hit) const;
 
+    FrontRoomsDoorPeek::FShot DoorPeek;
+    TWeakObjectPtr<AFrontRoomsStreamedDoor> AimedPeek;
     TWeakObjectPtr<AFrontRoomsStreamedDoor> PullDoor;
     float PullLookSeconds = 0.0f;
     float PullBackSeconds = 0.0f;
@@ -559,6 +683,7 @@ private:
     TWeakObjectPtr<AFrontRoomsStreamedWindow> AimingWindow;
     EFrontRoomsWindowTarget HeldWindowTarget = EFrontRoomsWindowTarget::None;
     frontrooms::migration::WindowInput WindowInput;
+    FFrontRoomsWindowGlassShot WindowGlassShot;
     TOptional<FFrontRoomsWindowVault> ActiveVault;
     FVector CameraBeforeVault = FVector::ZeroVector;
     float VaultElapsed = 0.f;
@@ -600,6 +725,7 @@ protected:
     virtual bool CanCreateRuntimeWorld() const { return true; }
     virtual void ConfigureRuntimeWorld(AFrontRoomsProceduralWorld& Runtime) {}
     bool EnsureRuntimeWorld();
+    void AdoptPreparedTitleWorld(AFrontRoomsProceduralWorld& World);
     void DiscardUnstartedRuntime();
     void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
     void StartPlay() override;

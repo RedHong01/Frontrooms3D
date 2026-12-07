@@ -1,4 +1,8 @@
 #include "FrontRoomsStreamedDoor.h"
+#include "FrontRoomsStairExitPlateVisual.h"
+#include "FrontRoomsStairDoorPlates.h"
+#include "../../../UnrealCore/FrontRoomsDoorSwing.hpp"
+#include "FrontRoomsMobileHapticsSubsystem.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/SceneComponent.h"
@@ -13,6 +17,7 @@
 #include "FrontRoomsExitChain.h"
 #include "FrontRoomsExitEnvironment.h"
 #include "FrontRoomsSurfaceBinding.h"
+#include "FrontRoomsProceduralWorld.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -35,6 +40,7 @@ namespace
     constexpr float BodyReach = 35.5f;
     constexpr float LatchAngle = 0.5f;
     constexpr float MaxAngleStep = 40.0f;
+    namespace DoorSwing = frontrooms::migration::door_swing;
     constexpr float LeverSeconds = 0.10f;
     constexpr float MinSwingSeconds = 0.10f;
     constexpr float EaseSeconds = 0.55f;
@@ -91,36 +97,7 @@ namespace
         return (Low + High) * 0.5f;
     }
 
-    float Restitution(float Speed)
-    {
-        return 0.42f / (1.0f + FMath::Max(0.0f, Speed) / 1200.0f);
-    }
 
-    float MapBounce(float ImpactSpeed, float Seconds, bool& bRest)
-    {
-        // FrontRoomsDoorSwing.MapStop and Bounce, in degrees and seconds.
-        bRest = ImpactSpeed <= 0.0f;
-        if (bRest || Seconds <= 0.0f) return 0.0f;
-        float Speed = Restitution(ImpactSpeed) * ImpactSpeed;
-        for (int32 Bounce = 0; Bounce < 8 && Speed >= 40.0f; ++Bounce)
-        {
-            const float Limit = FMath::Max(1.0f, Speed * Speed / (2.0f * 470.0f * 7.0f));
-            const float Up = 470.0f * Limit, Down = 290.0f * Limit;
-            const float Rise = Speed / Up;
-            const float Height = Speed * Speed / (2.0f * Up);
-            const float Fall = FMath::Sqrt(2.0f * Height / Down);
-            if (Seconds < Rise) return Speed * Seconds - 0.5f * Up * Seconds * Seconds;
-            if (Seconds < Rise + Fall)
-            {
-                const float Falling = Seconds - Rise;
-                return Height - 0.5f * Down * Falling * Falling;
-            }
-            Seconds -= Rise + Fall;
-            Speed = Restitution(Down * Fall) * Down * Fall;
-        }
-        bRest = true;
-        return 0.0f;
-    }
 }
 
 AFrontRoomsStreamedDoor::AFrontRoomsStreamedDoor()
@@ -224,14 +201,43 @@ void AFrontRoomsStreamedDoor::InitializeDoor(const FFrontRoomsDoorEdgeKey& Key, 
     Angle = FMath::Clamp(Rest.Angle, 0.0f, StopDegrees);
     SwingDirection = Rest.SwingDirection >= 0.0f ? 1.0f : -1.0f;
     bRelayAjar = Rest.bRelayAjar;
+    RelayBodyContact = {};
     bBroken = Rest.bBroken;
     RelayDamage = Rest.RelayDamage;
     KeptRelayBlows = Rest.KeptRelayBlows;
     FarLampLevel = Rest.FarLampLevel;
     DamageSourceSide = Rest.DamageSourceSide;
+    LeafBreakLod.Reset();
+    if (BrokenBody->GetStaticMesh())
+    {
+        // A previously damaged leaf can leave both the stock draw and
+        // ordinary hardware hidden after the streamed state changes.
+        LeafMesh->SetVisibility(true);
+        for (UStaticMeshComponent* Part : {BrokenBody.Get(), BrokenCassette.Get(),
+            BrokenArmor.Get(), BrokenDoorLeak.Get()})
+        {
+            Part->SetVisibility(false);
+            Part->SetStaticMesh(nullptr);
+            Part->EmptyOverrideMaterials();
+        }
+        BrokenDoorLeakMaterial = nullptr;
+        if (RunWardArmor)
+        {
+            RunWardArmor->SetVisibility(false);
+            RunWardArmor->SetStaticMesh(nullptr);
+        }
+        if (DoorFinish != EFrontRoomsDoorFinish::Reception && !IsRunGoal())
+        {
+            for (UStaticMeshComponent* Part : RoseMeshes) Part->SetVisibility(true);
+            for (UStaticMeshComponent* Part : LeverMeshes) Part->SetVisibility(true);
+            for (UStaticMeshComponent* Part : KickPlateMeshes) Part->SetVisibility(true);
+        }
+    }
     BreakFrame.Reset();
     DoorDebris.Reset();
     RelayJoltClock = -1.f;
+    LockedBodyApproach = {};
+    LockedBodyRattleAge = -1.f;
     DoorLeakPulse = 0.f;
     RelayBreachAge.Reset();
     RelayBreachClosedStage = 0;
@@ -273,8 +279,14 @@ void AFrontRoomsStreamedDoor::InitializeAppearance(UMaterialInterface* FallbackM
     }
     const bool bOffice = DoorFinish == EFrontRoomsDoorFinish::Office;
     const bool bBackOfHouse = DoorFinish == EFrontRoomsDoorFinish::BackOfHouse;
-    UStaticMesh* FrameAsset = bOffice || bBackOfHouse ? SteelFrameAsset.Get() : WoodFrameAsset.Get();
+    const bool bRunGoal = IsRunGoal();
+    UStaticMesh* FrameAsset = bOffice || bBackOfHouse || bRunGoal ? SteelFrameAsset.Get() : WoodFrameAsset.Get();
     UStaticMesh* LeafAsset = bBackOfHouse ? BackOfHouseLeafAsset.Get() : VeneerLeafAsset.Get();
+    if (bRunGoal)
+    {
+        LeafAsset = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/FrontRooms/UnityImported/Props/Kit_DoorLeaf_Ward_DA/")
+            TEXT("Kit_DoorLeaf_Ward_DA_Kit_DoorLeaf_Ward_DA_LOD0.Kit_DoorLeaf_Ward_DA_Kit_DoorLeaf_Ward_DA_LOD0"));
+    }
     if (!LeafAsset || !FrameAsset)
     {
         if (FallbackMaterial) LeafMesh->SetMaterial(0, FrontRoomsSurfaceBinding::PrepareForDraw(FallbackMaterial));
@@ -295,7 +307,7 @@ void AFrontRoomsStreamedDoor::InitializeAppearance(UMaterialInterface* FallbackM
         OverrideDoorSlot(*LeafMesh, TEXT("Prop_Brass"), SatinChromeFinish);
         OverrideDoorSlot(*LeafMesh, TEXT("Door_Veneer"), OfficeVeneerFinish);
     }
-    else
+    else if (!bRunGoal)
     {
         OverrideDoorSlot(*FrameMesh, TEXT("Prop_WoodWalnut"), DoorFrameFinish);
     }
@@ -310,7 +322,7 @@ void AFrontRoomsStreamedDoor::InitializeAppearance(UMaterialInterface* FallbackM
         OverrideDoorSlot(*LouvreMesh, TEXT("Painted_Metal"), LouvreFinish);
     }
     LouvreMesh->SetVisibility(bBackOfHouse && LouvreAsset);
-    const int32 Row = bOffice || bBackOfHouse ? 2 : 0;
+    const int32 Row = bOffice || bBackOfHouse || bRunGoal ? 2 : 0;
     for (int32 Side = 0; Side < 2; ++Side)
     {
         const float Sign = Side == 0 ? 1.0f : -1.0f;
@@ -332,6 +344,7 @@ void AFrontRoomsStreamedDoor::InitializeAppearance(UMaterialInterface* FallbackM
     }
     bHasAuthoredAppearance = FreeDoorHardware[Row] && FreeDoorHardware[Row + 1] &&
         (!bOffice || (FreeDoorHardware[4] && FreeDoorHardware[5])) && (!bBackOfHouse || LouvreAsset);
+    if (bRunGoal) bHasAuthoredAppearance = bHasAuthoredAppearance && InitializeRunGoalDetails();
 }
 
 FVector AFrontRoomsStreamedDoor::GetVisualPivotWorldLocation() const
@@ -367,7 +380,10 @@ void AFrontRoomsStreamedDoor::PoseLeaf()
     const float Shift = SwingDirection * RelayJoltCentimeters * Jolt;
     const FVector Offset(0.f, Shift, 0.f);
     const FQuat JoltRotation(FVector::UpVector, FMath::DegreesToRadians(1.5f * Shift));
-    VisualLeafMotion->SetRelativeTransform(FTransform(JoltRotation, Offset));
+    const float Rattle = frontrooms::migration::locked_body::RattleShape(LockedBodyRattleAge) * SwingDirection;
+    const FQuat RattleTurn(FVector::UpVector, FMath::DegreesToRadians(.3f * Rattle));
+    VisualLeafMotion->SetRelativeTransform(FTransform(RattleTurn * JoltRotation,
+        RattleTurn.RotateVector(Offset) + FVector(0.f, .2f * Rattle, 0.f)));
 
     const auto Lean = [this](float Degrees)
     {
@@ -391,6 +407,11 @@ void AFrontRoomsStreamedDoor::PoseLeaf()
         {
             Part->SetRelativeRotation(VisualPose);
             Part->SetRelativeLocation(Pivot + VisualPose.RotateVector(Home - Pivot));
+        }
+        if (RunWardArmor)
+        {
+            RunWardArmor->SetRelativeRotation(VisualPose);
+            RunWardArmor->SetRelativeLocation(Pivot + VisualPose.RotateVector(Home - Pivot));
         }
     }
 }
@@ -444,15 +465,37 @@ void AFrontRoomsStreamedDoor::QuietDoor()
     if (DoorAudio.IsMoving()) EmitDoorCue(EFrontRoomsDoorCue::Quiet, GetVisualPivotWorldLocation());
 }
 
-void AFrontRoomsStreamedDoor::ReportLockedAttempt(FVector Feet)
+void AFrontRoomsStreamedDoor::ReportLockedAttempt(FVector Feet, bool bBodyRattle)
 {
     UWorld* World = GetWorld();
-    if (!World || !bOpeningLocked || bBroken) return;
+    if (!World || !bOpeningLocked || bBroken || bWalkableStairFarDoor) return;
     const double Now = World->GetTimeSeconds();
-    constexpr double RattleSeconds = .50;
-    if (Now - LastLockedCue < RattleSeconds) return;
+    if (Now - LastLockedCue < frontrooms::migration::locked_body::RattleDuration) return;
     LastLockedCue = Now;
+    if (bBodyRattle)
+    {
+        if (DoorPlan(Feet).Y > 0.)
+        {
+            SwingDirection = -SwingDirection;
+            PoseLeaf();
+        }
+        LockedBodyRattleAge = 0.f;
+        SetActorTickEnabled(true);
+    }
     EmitDoorCue(EFrontRoomsDoorCue::Locked, DoorHandleWorld(Feet));
+}
+
+bool AFrontRoomsStreamedDoor::IsBrokenTouchFeedbackActive() const
+{
+    constexpr double BrokenAttemptSeconds = .55;
+    return bBroken && GetWorld() && GetWorld()->GetTimeSeconds() - LastBrokenTouchAttempt < BrokenAttemptSeconds;
+}
+
+void AFrontRoomsStreamedDoor::ReportBrokenTouchAttempt()
+{
+    if (!bBroken || !GetWorld() || IsBrokenTouchFeedbackActive()) return;
+    LastBrokenTouchAttempt = GetWorld()->GetTimeSeconds();
+    FrontRoomsMobileHaptics::PlayNear(GetWorld(), GetVisualPivotWorldLocation(), FrontRoomsMobileHaptics::FMoment::BrokenDoor);
 }
 
 void AFrontRoomsStreamedDoor::SampleDoorMotion(EFrontRoomsDoorMotion PreviousMotion, float PreviousAngle, float DeltaSeconds)
@@ -479,7 +522,8 @@ void AFrontRoomsStreamedDoor::SampleDoorMotion(EFrontRoomsDoorMotion PreviousMot
     EmitDoorCue(EFrontRoomsDoorCue::Motion, Pivot, Speed, DeltaSeconds);
 }
 
-void AFrontRoomsStreamedDoor::BeginOpen(FVector Feet, bool bFast, bool bLatchDrawn, bool bHandleAlreadySounded, bool bAfterKey)
+void AFrontRoomsStreamedDoor::BeginOpen(FVector Feet, bool bFast, bool bLatchDrawn, bool bHandleAlreadySounded,
+    bool bAfterKey, bool bFromBody)
 {
     const FVector2D Plan = DoorPlan(Feet);
     const bool bLatched = Angle <= LatchAngle;
@@ -488,6 +532,7 @@ void AFrontRoomsStreamedDoor::BeginOpen(FVector Feet, bool bFast, bool bLatchDra
     BodyShutStarted = BodyShutPressed = -TNumericLimits<double>::Max();
     bMoved = bTargetOpen = bSwingLocked = true;
     bFastSwing = bFast;
+    OpenPushDuration = bFromBody ? 0.f : bFast ? DoorSwing::BargePush : DoorSwing::EasePush;
     bPlayerDoorAction = !bAfterKey;
     bPendingOpenCue = true;
     bPendingUnlatchCue = Angle < 1.5f && !(bAfterKey && bSteelDoorAudio);
@@ -532,6 +577,7 @@ void AFrontRoomsStreamedDoor::BeginShut(bool bFast, bool bPlayerAction, bool bAn
 
 void AFrontRoomsStreamedDoor::SetOpeningLock(bool bLocked, bool bReceptionDoor)
 {
+    if (bOpeningLocked != bLocked) LockedBodyApproach = {};
     bOpeningLocked = bLocked;
     bCanPushCracked = bReceptionDoor;
     if (bReceptionDoor) bRelayProtected = true;
@@ -596,7 +642,26 @@ bool AFrontRoomsStreamedDoor::UseFarStairAppearance(FFrontRoomsExitEnvironment& 
     bRelayProtected = true;
     if (!DressFrontRoomsWalkableStairDoor(*FrameMesh, *LeafMesh, EFrontRoomsWalkableStairDoor::Far, &Art)) return false;
     HideOrdinaryHardware();
+    bWalkableStairFarDoor = true;
+    StairPullLever = Art.StairPullLever;
+    PoseWalkableStairFarDoor();
     return true;
+}
+
+void AFrontRoomsStreamedDoor::AttachAuthoredStairDoorPlates(bool bWalkableStair)
+{
+    if (Hinge) FrontRoomsStairDoorPlates::Mount(*this, *Hinge, bWalkableStair);
+}
+
+void AFrontRoomsStreamedDoor::AttachAuthoredExitDestinationPlate(int32 DepartingFloor, FVector WorldInsideNormal)
+{
+    if (!Hinge) return;
+    const FVector ClosedNormal = GetActorTransform().TransformVectorNoScale(FVector::RightVector);
+    const double Side = FVector::DotProduct(ClosedNormal, WorldInsideNormal);
+    if (FMath::IsNearlyZero(Side)) return;
+    const double Sign = Side > 0. ? 1. : -1.;
+    const FTransform Pose(FRotator(0., 90. * Sign, 0.), FVector(50., 2.6 * Sign, 152.4));
+    FrontRoomsStairExitPlateVisual::Mount(*this, *Hinge, Pose, DepartingFloor, true);
 }
 
 bool AFrontRoomsStreamedDoor::RelayMayOpen() const
@@ -635,7 +700,7 @@ bool AFrontRoomsStreamedDoor::PushAjarForRelay(FVector Feet)
     if (!bRelayAjar || bBroken || Motion == EFrontRoomsDoorMotion::Lever) return false;
     if (Motion == EFrontRoomsDoorMotion::RelayPush || Angle >= StopDegrees) return true;
     if (Angle <= LatchAngle && DoorPlan(Feet).Y > 0.f) SwingDirection = -SwingDirection;
-    BeginRelayMotion(EFrontRoomsDoorMotion::RelayPush, .4f);
+    BeginRelayMotion(EFrontRoomsDoorMotion::RelayPush, DoorSwing::RelayContact);
     return true;
 }
 
@@ -732,10 +797,11 @@ void AFrontRoomsStreamedDoor::ApplyRelayDamage(bool bRestoring)
 
     const bool bBackOfHouse = DoorFinish == EFrontRoomsDoorFinish::BackOfHouse;
     const bool bSteel = UsesSteelBreakFamily();
+    const bool bRunGoal = IsRunGoal();
     const TCHAR* ReceptionBody = frontrooms::migration::reception_door::BreakHandP(ReceptionFace, BurstDirection)
         ? TEXT("Kit_DoorLeafBreak_ReceptionTallP_DA") : TEXT("Kit_DoorLeafBreak_ReceptionTall_DA");
     const TCHAR* Family = bReception ? ReceptionBody : bBackOfHouse ? TEXT("Kit_DoorLeafBreak_SteelLouvre_DA") :
-        TEXT("Kit_DoorLeafBreak_Veneer_DA");
+        bRunGoal ? TEXT("Kit_DoorLeafBreak_Ward_DA") : TEXT("Kit_DoorLeafBreak_Veneer_DA");
     const TCHAR* MotifFamily = bSteel ? TEXT("Kit_DoorLeafBreak_Steel_DA") : TEXT("Kit_DoorLeafBreak_Veneer_DA");
     const int32 MotifIndex = Hash % 3u;
     const FString Motif = FString::Printf(TEXT("%s_M%d"), MotifFamily, MotifIndex);
@@ -759,7 +825,7 @@ void AFrontRoomsStreamedDoor::ApplyRelayDamage(bool bRestoring)
     };
     const bool bOffice = DoorFinish == EFrontRoomsDoorFinish::Office;
     const TCHAR* FaceProfile = bReception ? TEXT("Prop_SteelBrown") : bBackOfHouse ? TEXT("Door_BackOfHouse_Map") :
-        bOffice ? TEXT("Door_Veneer_OfficeMap") : TEXT("Door_Veneer");
+        bRunGoal ? TEXT("Prop_WoodLaminate") : bOffice ? TEXT("Door_Veneer_OfficeMap") : TEXT("Door_Veneer");
     const FName FaceSlot(bSteel ? TEXT("Door_Enamel") : TEXT("Door_Veneer"));
     UMaterialInterface* IntactFace = bOffice ? OfficeVeneerFinish.Get() : LoadFace(FaceProfile);
     UMaterialInterface* StageFace = LoadFace(FString::Printf(TEXT("%s_Damage_%s"), FaceProfile, Stage));
@@ -767,13 +833,28 @@ void AFrontRoomsStreamedDoor::ApplyRelayDamage(bool bRestoring)
 
     // Unity keeps the body on the intact leaf finish. Only the stage's cassette
     // and armor have an onset material, and the stage survives a streamed reload.
+    LeafBreakLod.Reset();
     BrokenBody->EmptyOverrideMaterials();
     BrokenCassette->EmptyOverrideMaterials();
     BrokenArmor->EmptyOverrideMaterials();
     BrokenBody->SetStaticMesh(PrepareMeshForDraw(Body));
     BrokenCassette->SetStaticMesh(PrepareMeshForDraw(Cassette));
-    BrokenArmor->SetStaticMesh(PrepareMeshForDraw(LoadPart(Motif, FString::Printf(TEXT("armor_%s_L0"), Stage))));
+    UStaticMesh* Armor = bRunGoal ? LoadPart(Motif, FString::Printf(TEXT("armor_%s_L0"), Stage)) : nullptr;
+    BrokenArmor->SetStaticMesh(PrepareMeshForDraw(Armor));
     OverrideDoorSlot(*BrokenBody, FaceSlot, IntactFace);
+    if (bRunGoal)
+    {
+        OverrideDoorSlot(*BrokenBody, TEXT("Prop_WoodLaminate"), IntactFace);
+        OverrideDoorSlot(*BrokenBody, TEXT("Prop_Chrome"), SatinChromeFinish);
+        OverrideDoorSlot(*BrokenBody, TEXT("Prop_Aluminium"), LoadFace(TEXT("Prop_StainlessSatin")));
+        if (RunWardArmor)
+        {
+            RunWardArmor->SetStaticMesh(PrepareMeshForDraw(LoadPart(Family, TEXT("armor_win_L2"))));
+            RunWardArmor->SetRelativeLocation(LeafMesh->GetRelativeLocation());
+            RunWardArmor->SetVisibility(RunWardArmor->GetStaticMesh() != nullptr);
+        }
+        ApplyRunGoalGlass();
+    }
     if (bReception)
     {
         OverrideDoorSlot(*BrokenBody, TEXT("Glass_WiredBalanced"), LoadFace(TEXT("Glass_WiredBalanced")));
@@ -782,6 +863,12 @@ void AFrontRoomsStreamedDoor::ApplyRelayDamage(bool bRestoring)
     }
     OverrideDoorSlot(*BrokenCassette, FaceSlot, StageFace);
     OverrideDoorSlot(*BrokenArmor, FaceSlot, StageFace);
+    if (bRunGoal)
+    {
+        auto* Steel = LoadFace(TEXT("Prop_StainlessSatin"));
+        OverrideDoorSlot(*BrokenArmor, TEXT("Prop_Aluminium"), Steel);
+        OverrideDoorSlot(*BrokenCassette, TEXT("Prop_WoodLaminate"), StageFace);
+    }
     if (bBackOfHouse)
         LouvreMesh->AttachToComponent(BrokenBody, FAttachmentTransformRules::KeepRelativeTransform);
     BrokenDoorLeak->SetStaticMesh(PrepareMeshForDraw(LoadPart(Motif, FString::Printf(TEXT("leak_%s"), Stage))));
@@ -801,7 +888,8 @@ void AFrontRoomsStreamedDoor::ApplyRelayDamage(bool bRestoring)
     BrokenDoorLeak->SetVisibility(BrokenDoorLeak->GetStaticMesh() && BrokenDoorLeakMaterial);
     UpdateDoorLeak(0.f);
     LeafMesh->SetVisibility(false);
-    if (!bReception) HideOrdinaryHardware();
+    if (!bReception && !bRunGoal) HideOrdinaryHardware();
+    InstallLeafBreakLod(Family, Motif, Stage);
     if (RelayDamage == 4 && (!bRestoring || bBroken))
     {
         const auto DebrisFamily = bSteel ? EFrontRoomsDoorDebrisFamily::Steel : EFrontRoomsDoorDebrisFamily::Veneer;
@@ -812,7 +900,7 @@ void AFrontRoomsStreamedDoor::ApplyRelayDamage(bool bRestoring)
 
 void AFrontRoomsStreamedDoor::UpdateDoorLeak(float DeltaSeconds)
 {
-    if (!BrokenDoorLeak->IsVisible()) return;
+    if (!HasRelayLeakVisual()) return;
     constexpr float BreachLeakBase[] = {0.f, 0.f, .15f, .40f, 1.f};
     DoorLeakPulse = FMath::Max(0.f, DoorLeakPulse - DeltaSeconds / .12f);
     const float Emission = FMath::Max(BreachLeakBase[RelayDamage], DoorLeakPulse) * FarLampLevel * 2.4f;
@@ -828,8 +916,8 @@ void AFrontRoomsStreamedDoor::EnsureRelayBreachLight()
 
 bool AFrontRoomsStreamedDoor::HasRelayVisualMotion() const
 {
-    return RelayJoltClock >= 0.f || IsRelayBreachFading() || DoorDebris.IsPlaying() ||
-        (BrokenDoorLeak->IsVisible() && DoorLeakPulse > 0.f);
+    return RelayJoltClock >= 0.f || LockedBodyRattleAge >= 0.f || IsRelayBreachFading() || DoorDebris.IsPlaying() ||
+        (HasRelayLeakVisual() && DoorLeakPulse > 0.f);
 }
 
 bool AFrontRoomsStreamedDoor::IsRelayBreachFading() const
@@ -848,6 +936,7 @@ void AFrontRoomsStreamedDoor::UpdateRelayBreachLight(float DeltaSeconds)
 
 bool AFrontRoomsStreamedDoor::TryLegacyUse(FVector Feet, bool bFast)
 {
+    if (bWalkableStairFarDoor) return false;
     if (bOpeningLocked)
     {
         ReportLockedAttempt(Feet);
@@ -864,8 +953,14 @@ TOptional<float> AFrontRoomsStreamedDoor::BodyOpenContact(FVector Feet, FVector 
 {
     // Reception's key turn leaves a deliberately pushable 10-degree gap.
     const float MaxRestAngle = bCanPushCracked ? UnlockDegrees + 0.1f : LatchAngle;
-    if (bBroken || bOpeningLocked || Motion != EFrontRoomsDoorMotion::Rest || Angle > MaxRestAngle ||
-        DeltaSeconds <= 0.0f || RawTilt < 0.2f) return {};
+    if (bBroken || bOpeningLocked || Motion != EFrontRoomsDoorMotion::Rest || Angle > MaxRestAngle) return {};
+    return BodyShutLeafContact(Feet, Move, DeltaSeconds, bBarge, RawTilt);
+}
+
+TOptional<float> AFrontRoomsStreamedDoor::BodyShutLeafContact(FVector Feet, FVector Move, float DeltaSeconds,
+    bool bBarge, float RawTilt) const
+{
+    if (DeltaSeconds <= 0.0f || RawTilt < 0.2f) return {};
     Move.Z = 0.0f;
     const float Speed = Move.Size() / DeltaSeconds;
     if (Speed < 100.0f) return {};
@@ -902,7 +997,7 @@ TOptional<float> AFrontRoomsStreamedDoor::BodyOpenContact(FVector Feet, FVector 
 bool AFrontRoomsStreamedDoor::TryBodyOpen(FVector Feet, FVector Move, float DeltaSeconds, bool bBarge, float RawTilt)
 {
     if (!BodyOpenContact(Feet, Move, DeltaSeconds, bBarge, RawTilt).IsSet()) return false;
-    BeginOpen(Feet, bBarge, true);
+    BeginOpen(Feet, bBarge, true, false, false, true);
     return true;
 }
 
@@ -935,7 +1030,7 @@ bool AFrontRoomsStreamedDoor::PressBodyOpen(FVector Feet, FVector Move, FVector 
     }
 
     OpenLeanSeconds = 0.f;
-    BeginOpen(Feet, bBarge, true, !bBarge && bLeanHandleCue);
+    BeginOpen(Feet, bBarge, true, !bBarge && bLeanHandleCue, false, true);
     bLeanHandleCue = false;
     return true;
 }
@@ -985,6 +1080,11 @@ float AFrontRoomsStreamedDoor::LimitByBody(float Target, FVector Feet) const
 void AFrontRoomsStreamedDoor::AdvanceMotion(float DeltaSeconds, TOptional<FVector> BlockingFeet)
 {
     const float Dt = FMath::Max(0.0f, DeltaSeconds);
+    if (bWalkableStairFarDoor)
+    {
+        AdvanceWalkableStairFarDoor(Dt);
+        return;
+    }
     UpdateDoorLeak(Dt);
     if (IsRelayBreachFading()) UpdateRelayBreachLight(Dt);
     DoorDebris.Tick(Dt);
@@ -994,7 +1094,17 @@ void AFrontRoomsStreamedDoor::AdvanceMotion(float DeltaSeconds, TOptional<FVecto
         if (RelayJoltClock >= RelayJoltSeconds) RelayJoltClock = -1.f;
         PoseLeaf();
     }
-    if (IsFollowingBody()) return;
+    if (LockedBodyRattleAge >= 0.f)
+    {
+        LockedBodyRattleAge += Dt;
+        if (LockedBodyRattleAge >= frontrooms::migration::locked_body::RattleEnd) LockedBodyRattleAge = -1.f;
+        PoseLeaf();
+    }
+    if (IsFollowingBody())
+    {
+        RelayBodyContact.ClearBrace();
+        return;
+    }
     if (Motion == EFrontRoomsDoorMotion::Lever)
     {
         Clock += Dt;
@@ -1012,52 +1122,57 @@ void AFrontRoomsStreamedDoor::AdvanceMotion(float DeltaSeconds, TOptional<FVecto
     switch (Motion)
     {
     case EFrontRoomsDoorMotion::Swing:
+    case EFrontRoomsDoorMotion::RelayPush:
     {
         Clock += Dt;
-        const float Span = FMath::Max(1.e-4f, StopDegrees - From);
-        const float Launch = FMath::Max(1.0f, 2.0f * Span / Duration);
-        const float Keep = bFastSwing ? 0.55f : 0.40f;
-        const float Contact = 2.0f * Span / (Launch * (1.0f + Keep));
-        if (Clock < Contact)
+        const auto Open = Motion == EFrontRoomsDoorMotion::RelayPush ? DoorSwing::RelayOpen(From, StopDegrees) :
+            DoorSwing::PlayerOpen(From, StopDegrees, Duration, OpenPushDuration, bFastSwing);
+        const auto Contact = DoorSwing::ContactTime(Open);
+        if (Clock < Contact.time)
         {
-            const float Brake = Launch * Launch * (1.0f - Keep * Keep) / (2.0f * Span);
-            Target = From + Launch * Clock - Brake * Clock * Clock * 0.5f;
+            Target = DoorSwing::OpenAngle(Open, Clock).angle;
         }
         else
         {
-            SettleSpeed = Keep * Launch;
+            SettleSpeed = Contact.speed;
             bHitOpenStop = true;
-            Clock -= Contact;
+            Clock -= Contact.time;
             Motion = EFrontRoomsDoorMotion::Settle;
             bSwingLocked = false;
-            Target = StopDegrees - MapBounce(SettleSpeed, Clock, bDone);
+            const auto Bounce = DoorSwing::Bounce(SettleSpeed, Clock);
+            Target = StopDegrees - Bounce.angle;
+            bDone = Bounce.atRest;
         }
         break;
     }
     case EFrontRoomsDoorMotion::Settle:
-        Clock += Dt;
-        Target = StopDegrees - MapBounce(SettleSpeed, Clock, bDone);
-        break;
-    case EFrontRoomsDoorMotion::ReturnToStop:
     {
         Clock += Dt;
-        const float Left = 1.0f - FMath::Clamp(Clock / Duration, 0.0f, 1.0f);
-        Target = From + (StopDegrees - From) * (1.0f - Left * Left);
-        bDone = Left <= 0.0f;
+        const auto Bounce = DoorSwing::Bounce(SettleSpeed, Clock);
+        Target = StopDegrees - Bounce.angle;
+        bDone = Bounce.atRest;
         break;
     }
+    case EFrontRoomsDoorMotion::ReturnToStop:
+        Clock += Dt;
+        Target = DoorSwing::Approach(From, StopDegrees, Clock, DoorSwing::SettleOver(Duration), bDone);
+        break;
     case EFrontRoomsDoorMotion::RelayAjar:
-    case EFrontRoomsDoorMotion::RelayPush:
     case EFrontRoomsDoorMotion::RelaySettle:
+    {
+        Clock += Dt;
+        const float UnitTime = FMath::Clamp(Clock / Duration, 0.f, 1.f);
+        Target = FMath::Lerp(From, 30.f, DoorSwing::EaseInOut(UnitTime));
+        bDone = UnitTime >= 1.f;
+        break;
+    }
     case EFrontRoomsDoorMotion::BreakBounce:
     {
         Clock += Dt;
         const float U = FMath::Clamp(Clock / Duration, 0.f, 1.f);
         const float Left = 1.f - U;
-        const float End = Motion == EFrontRoomsDoorMotion::RelayPush ? StopDegrees :
-            Motion == EFrontRoomsDoorMotion::BreakBounce ? 80.f : 30.f;
-        Target = FMath::Lerp(From, End, 1.f - Left * Left);
-        if (Motion == EFrontRoomsDoorMotion::BreakBounce) Crooked = 3.f * U;
+        Target = FMath::Lerp(From, 80.f, 1.f - Left * Left);
+        Crooked = 3.f * U;
         bDone = U >= 1.f;
         break;
     }
@@ -1086,6 +1201,7 @@ void AFrontRoomsStreamedDoor::AdvanceMotion(float DeltaSeconds, TOptional<FVecto
         bDone = Target <= 0.0f;
         break;
     default:
+        RelayBodyContact.ClearBrace();
         if (DoorAudio.IsMoving()) SampleDoorMotion(PreviousMotion, PreviousAngle, Dt);
         if (!DoorAudio.IsMoving() && !HasRelayVisualMotion()) SetActorTickEnabled(false);
         return;
@@ -1096,14 +1212,31 @@ void AFrontRoomsStreamedDoor::AdvanceMotion(float DeltaSeconds, TOptional<FVecto
     Angle = FMath::Clamp(Allowed, Angle - MaxAngleStep, Angle + MaxAngleStep);
     PoseLeaf();
     SampleDoorMotion(PreviousMotion, PreviousAngle, Dt);
-    if (!FMath::IsNearlyEqual(Allowed, Target, 0.001f))
+    const bool bBlockedByPlayer = !FMath::IsNearlyEqual(Allowed, Target, 0.001f);
+    // Ajar ownership survives the Relay push, settle and stop rebound. Player motions clear it.
+    const auto Contact = RelayBodyContact.Advance(FMath::Min(Dt, .1f), bBlockedByPlayer, bRelayAjar && !bBroken,
+        bBroken && Motion == EFrontRoomsDoorMotion::BreakThrow);
+    using EContact = frontrooms::migration::relay_door_contact::Event;
+    if (Contact != EContact::None)
+        if (auto* Map = Cast<AFrontRoomsProceduralWorld>(GetOwner()))
+            Map->ReportRelayDoorBodyContact(*this, BlockingFeet.GetValue(), Contact == EContact::ThrowStopped);
+    if (bBlockedByPlayer)
     {
         bSwingLocked = false;
         if (Motion == EFrontRoomsDoorMotion::Shut) Clock = ShutPhase(Angle, bFastSwing);
         else if (Motion == EFrontRoomsDoorMotion::Through) { From = Angle; Clock = 0.0f; }
-        else if (Motion == EFrontRoomsDoorMotion::RelayAjar || Motion == EFrontRoomsDoorMotion::RelayPush ||
-            Motion == EFrontRoomsDoorMotion::RelaySettle || Motion == EFrontRoomsDoorMotion::BreakThrow ||
-            Motion == EFrontRoomsDoorMotion::BreakBounce)
+        else if (Motion == EFrontRoomsDoorMotion::RelayPush)
+        {
+            From = Angle;
+            Clock = 0.f;
+        }
+        else if (Motion == EFrontRoomsDoorMotion::RelayAjar || Motion == EFrontRoomsDoorMotion::RelaySettle)
+        {
+            From = Angle;
+            Clock = 0.f;
+            Duration = FMath::Max(MinSwingSeconds, SwingSeconds() * FMath::Abs(30.f - Angle) / StopDegrees);
+        }
+        else if (Motion == EFrontRoomsDoorMotion::BreakThrow || Motion == EFrontRoomsDoorMotion::BreakBounce)
         {
             if (bBroken)
             {
@@ -1122,6 +1255,7 @@ void AFrontRoomsStreamedDoor::AdvanceMotion(float DeltaSeconds, TOptional<FVecto
     if (Motion == EFrontRoomsDoorMotion::Through)
     {
         SwingDirection = -SwingDirection;
+        OpenPushDuration = 0.f;
         StartSwing();
         return;
     }
@@ -1136,6 +1270,8 @@ void AFrontRoomsStreamedDoor::AdvanceMotion(float DeltaSeconds, TOptional<FVecto
 
 void AFrontRoomsStreamedDoor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    LeafBreakLod.Reset();
+    BreakFrame.Reset();
     QuietDoor();
     Super::EndPlay(EndPlayReason);
 }
@@ -1145,5 +1281,7 @@ void AFrontRoomsStreamedDoor::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     const APlayerController* Controller = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
     const ACharacter* Player = Controller ? Cast<ACharacter>(Controller->GetPawn()) : nullptr;
-    AdvanceMotion(DeltaSeconds, Player ? TOptional<FVector>(Player->GetActorLocation()) : TOptional<FVector>());
+    AdvanceMotion(DeltaSeconds, Player ? TOptional<FVector>(Player->GetActorLocation() -
+        FVector::UpVector * Player->GetSimpleCollisionHalfHeight()) : TOptional<FVector>());
+    if (IsRunGoal()) AdvanceRunGoalGlass(DeltaSeconds);
 }
