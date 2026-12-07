@@ -3,6 +3,7 @@
 #include "FrontRoomsCampaign.h"
 #include "FrontRoomsDesktopPadBinding.h"
 #include "FrontRoomsDesktopUseBinding.h"
+#include "FrontRoomsKeyboardMovementBinding.h"
 #include "FrontRoomsPhoneHintSlate.h"
 #include "FrontRoomsPhoneText.h"
 #include "FrontRoomsPhoneVisuals.h"
@@ -49,6 +50,13 @@ namespace
         return Key.IsValid() ? Key : FrontRoomsDesktopUseBinding::ProjectDefault();
     }
 
+    FKey KeyboardBack(const APlayerController& Player)
+    {
+        using namespace FrontRoomsKeyboardMovementBinding;
+        const auto Key = Current(Player, EDirection::Back);
+        return Key.IsValid() ? Key : Default(EDirection::Back);
+    }
+
     TArray<FKey, TInlineAllocator<3>> KeysFor(Hints::Hint Hint, Hints::Device Device, const APlayerController& Player)
     {
         using EHint = Hints::Hint;
@@ -67,7 +75,7 @@ namespace
         case EHint::Open: return {bPad ? FrontRoomsDesktopPadBinding::Key(&Player, FrontRoomsDesktopPadBinding::EAction::Use) : KeyboardUse(Player)};
         case EHint::Back:
             if (bPad) return {FrontRoomsDesktopPadBinding::Key(&Player, FrontRoomsDesktopPadBinding::EAction::Back)};
-            return {KeyboardUse(Player), EKeys::S};
+            return {KeyboardUse(Player), KeyboardBack(Player)};
         case EHint::Page:
             if (bPad) return {EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down};
             return {EKeys::PageUp, EKeys::PageDown};
@@ -359,7 +367,7 @@ Hints::Device UFrontRoomsPhoneHintOverlaySubsystem::PollDevice(const AFrontRooms
 
     // A recognized raw phone key can select a virtual device even when it has no native hardware identifier.
     const FKey Keyboard[] = {EKeys::Tab, EKeys::One, EKeys::Two, EKeys::Three, EKeys::LeftBracket, EKeys::RightBracket,
-        KeyboardUse(Player), EKeys::S, EKeys::Q, EKeys::MouseScrollUp, EKeys::MouseScrollDown, EKeys::LeftMouseButton,
+        KeyboardUse(Player), KeyboardBack(Player), EKeys::Q, EKeys::MouseScrollUp, EKeys::MouseScrollDown, EKeys::LeftMouseButton,
         EKeys::RightMouseButton, EKeys::PageUp, EKeys::PageDown};
     const FKey Pad[] = {EKeys::Gamepad_RightShoulder, EKeys::Gamepad_RightTrigger, EKeys::Gamepad_Special_Left,
         EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_FaceButton_Bottom,

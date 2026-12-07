@@ -59,6 +59,7 @@ struct FFrontRoomsPhoneLcdFrame
     bool bLow = false;
     bool bRecharge = false;
     bool bBlank = false;
+    bool bPreviewVignette = false;
 
     bool operator==(const FFrontRoomsPhoneLcdFrame& Other) const = default;
 };
@@ -78,6 +79,7 @@ class UFrontRoomsPhoneLcdWidget : public UUserWidget
 
 public:
     bool Present(const FFrontRoomsPhoneLcdFrame& Frame, const FFrontRoomsPhoneRecords* Records = nullptr);
+    const FSlateBrush* PresentedBrush() const { return Texture ? &ScreenBrush : nullptr; }
     int32 DocumentRowAt(FIntPoint Dot) const;
     bool CanOpenListItem() const { return bHasListItem; }
     bool HasListOverflow() const { return bListOverflows; }

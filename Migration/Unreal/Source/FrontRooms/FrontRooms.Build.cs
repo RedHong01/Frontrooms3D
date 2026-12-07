@@ -12,6 +12,7 @@ public class FrontRooms : ModuleRules
             "CoreUObject",
             "Engine",
             "InputCore",
+            "ApplicationCore",
             "EnhancedInput",
             "AIModule",
             "UMG",
@@ -21,7 +22,7 @@ public class FrontRooms : ModuleRules
             "JsonUtilities"
         });
 
-        PrivateDependencyModuleNames.AddRange(new[] { "MeshDescription", "StaticMeshDescription", "PhysicsCore", "GeometryCore", "GeometryFramework", "MediaAssets", "ImageCore", "RenderCore", "Renderer", "RHI", "FrontRoomsAirRenderer" });
+        PrivateDependencyModuleNames.AddRange(new[] { "MeshDescription", "StaticMeshDescription", "PhysicsCore", "GeometryCore", "GeometryFramework", "MediaAssets", "ImageCore", "RenderCore", "Renderer", "RHI", "FrontRoomsAirRenderer", "FrontRoomsUICapture" });
 
         if (Target.bBuildEditor)
         {

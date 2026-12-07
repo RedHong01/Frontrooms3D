@@ -641,7 +641,7 @@ int32 UFrontRoomsReceptionWidget::NativePaint(const FPaintArgs& Args, const FGeo
                 const FString Language = FrontRoomsPhoneText::Language();
                 const FString Key = CloseUpBackKey(GetOwningPlayer());
                 const FString Back = FrontRoomsPhoneText::Translate(TEXTVIEW("BACK"), Language);
-                Font = FrontRoomsLocalizedControlFont(Language, 20.f);
+                Font = FrontRoomsLocalizedControlFontWithMiddleDot(Language, 20.f);
                 Font.Size *= .75f;
                 DrawText(FText::FromString(Key.IsEmpty() ? Back : Key + TEXT("  ·  ") + Back), Size.Y * 0.925, false);
             }

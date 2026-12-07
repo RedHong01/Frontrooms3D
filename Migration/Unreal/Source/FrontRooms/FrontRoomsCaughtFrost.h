@@ -13,6 +13,7 @@ class FFrontRoomsCaughtFrost final
 {
 public:
     static TSharedPtr<FFrontRoomsCaughtFrost> Arm(UGameViewportClient& Client, UWorld& World);
+    static TSharedPtr<FFrontRoomsCaughtFrost> ArmSettingsPreview(UGameViewportClient& Client, UWorld& World, FIntPoint Picture);
     ~FFrontRoomsCaughtFrost();
 
     TSharedPtr<const FSlateBrush> BrushIfReady() const;
@@ -22,6 +23,7 @@ private:
     struct FRequest;
     class FCaptureView;
 
+    static TSharedPtr<FFrontRoomsCaughtFrost> ArmCapture(UGameViewportClient& Client, UWorld& World, FIntPoint PreviewSize);
     FFrontRoomsCaughtFrost() = default;
 
     TStrongObjectPtr<UTextureRenderTarget2D> Target;

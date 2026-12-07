@@ -83,6 +83,8 @@ namespace
             const auto Keys = StaticCastSharedPtr<FBoardWidget>(Find(TEXT("FrontRooms.Pause.Controls.KeyboardBoard")));
             const auto Pad = StaticCastSharedPtr<FBoardWidget>(Find(TEXT("FrontRooms.Pause.Controls.ControllerBoard")));
             const bool bPaused = Mode->IsCampaignPaused() && World->IsPaused() && Player->IsMoveInputIgnored();
+            const auto Footer = Find(TEXT("FrontRooms.Pause.Frame.FooterContents"));
+            const float FooterOpacity = Footer ? Footer->GetRenderOpacity() : 1.f;
 
             switch (Phase)
             {
@@ -109,7 +111,9 @@ namespace
                     }
                     return false;
                 case EPhase::Keyboard:
+                    LowestOpenFooter = FMath::Min(LowestOpenFooter, FooterOpacity);
                     if (!Arranged(Keys) || Now - OpenedAt < .65) return false;
+                    CheckFooter(Footer, LowestOpenFooter, TEXT("opening the keyboard board"));
                     if (!Capture.Ready(Test, *Viewport, TEXT("settings-keyboard-board"), ViewSeed)) return false;
                     Test.TestTrue(TEXT("Both Settings rows open individually while the campaign stays paused"), bPaused && !Pad);
                     Test.TestTrue(TEXT("The live keyboard board is measured in Slate"),
@@ -124,10 +128,13 @@ namespace
                     if (Now - SentRestartAt < .22) return false;
                     Test.TestTrue(TEXT("R leaves the open board and current run alone"), bPaused && Keys && !Mode->IsAtTitle());
                     Tap(*Player, *Viewport, EKeys::Escape);
+                    FoldedAt = Now;
                     Phase = EPhase::FoldKeys;
                     return false;
                 case EPhase::FoldKeys:
-                    if (Keys) return false;
+                    LowestFoldFooter = FMath::Min(LowestFoldFooter, FooterOpacity);
+                    if (Keys || Now - FoldedAt < .36) return false;
+                    CheckFooter(Footer, LowestFoldFooter, TEXT("folding the keyboard board"));
                     if (!Test.TestTrue(TEXT("Physical Escape folds only the keyboard board"), bPaused && Arranged(Controller)))
                         return true;
                     if (!Activate(Controller)) return false;
@@ -168,8 +175,20 @@ namespace
         FAutomationTestBase& Test;
         EPhase Phase = EPhase::Start;
         double Deadline, StartedAt = -1., NextStartKey = 0., NextTabKey = 0., EnteredTabAt = -1., SentRestartAt = 0., OpenedAt = 0.;
+        double FoldedAt = 0.;
+        float LowestOpenFooter = 1.f, LowestFoldFooter = 1.f;
         int32 ViewSeed = 0;
         FrontRoomsViewportAudit::FFrame Capture;
+
+        void CheckFooter(const TSharedPtr<SWidget>& Footer, float Lowest, const TCHAR* Transition)
+        {
+            const bool bReduced = FrontRoomsTouchDisplay::PrefersReducedMotion();
+            Test.TestTrue(FString::Printf(TEXT("The bottom buttons settle after %s"), Transition),
+                Footer && Footer->GetRenderOpacity() > .995f);
+            Test.TestTrue(FString::Printf(TEXT("The bottom buttons %s when %s (minimum opacity %.3f)"),
+                bReduced ? TEXT("stay visible") : TEXT("fade up"), Transition, Lowest),
+                bReduced ? Lowest > .995f : Lowest < .15f);
+        }
 
         static bool Arranged(const TSharedPtr<SWidget>& Widget)
         {

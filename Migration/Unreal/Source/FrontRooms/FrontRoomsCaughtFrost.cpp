@@ -1,6 +1,8 @@
 #include "FrontRoomsCaughtFrost.h"
+#include "FrontRoomsUICapture.h"
 
 #include "CoreGlobals.h"
+#include "DataDrivenShaderPlatformInfo.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -23,6 +25,7 @@
 namespace
 {
     enum class ECapture { Pending, Recording, Ready, Closed };
+    enum class ECaptureTransfer { Unsupported, SDR, ScRGB, PQRec2020 };
 
     struct FScaleChain
     {
@@ -39,10 +42,48 @@ namespace
         }
     };
 
-    bool HasDefaultSdrTransfer(const FRenderTarget& Target)
+    ECaptureTransfer CaptureTransfer(const FRenderTarget& Target)
     {
-        const auto* Gamma = IConsoleManager::Get().FindConsoleVariable(TEXT("r.TonemapperGamma"));
-        return Target.GetDisplayOutputFormat() == EDisplayOutputFormat::SDR_sRGB && (!Gamma || Gamma->GetFloat() <= 0.f);
+        const EDisplayOutputFormat Format = Target.GetDisplayOutputFormat();
+        static const auto* Gamma = IConsoleManager::Get().FindConsoleVariable(TEXT("r.TonemapperGamma"));
+        if (Format == EDisplayOutputFormat::SDR_sRGB && (!Gamma || Gamma->GetFloat() <= 0.f))
+            return ECaptureTransfer::SDR;
+#if PLATFORM_WINDOWS
+        const float PaperWhite = Target.GetHDRPaperWhiteInNits();
+        if (Target.GetSceneHDREnabled() && FMath::IsFinite(PaperWhite) && PaperWhite > 0.f)
+        {
+            const EDisplayColorGamut Gamut = Target.GetDisplayColorGamut();
+            if (Gamut == EDisplayColorGamut::sRGB_D65 &&
+                (Format == EDisplayOutputFormat::HDR_ACES_1000nit_ScRGB ||
+                 Format == EDisplayOutputFormat::HDR_ACES_2000nit_ScRGB))
+                return ECaptureTransfer::ScRGB;
+            if (Gamut == EDisplayColorGamut::Rec2020_D65 &&
+                (Format == EDisplayOutputFormat::HDR_ACES_1000nit_ST2084 ||
+                 Format == EDisplayOutputFormat::HDR_ACES_2000nit_ST2084))
+                return ECaptureTransfer::PQRec2020;
+        }
+#endif
+        return ECaptureTransfer::Unsupported;
+    }
+
+    bool HasPQOutputPass(const FEngineShowFlags& Show)
+    {
+        // The normal desktop tonemapper writes the device-encoded LUT result. The
+        // debug/gamma-only tonemapper does not, even on an HDR viewport.
+        return Show.PostProcessing && Show.Tonemapper && !Show.VisualizeDistanceFieldAO &&
+            !Show.VisualizeShadingModels && !Show.VisualizeVolumetricCloudConservativeDensity &&
+            !Show.VisualizeVolumetricCloudEmptySpaceSkipping && !Show.ShaderComplexity && !Show.VisualizeBuffer;
+    }
+
+    FIntRect MatchAspect(FIntRect Rect, FIntPoint Extent)
+    {
+        const auto Size = Rect.Size();
+        const double Aspect = double(Extent.X) / Extent.Y;
+        const int32 Width = FMath::Min(Size.X, FMath::Max(1, FMath::RoundToInt(Size.Y * Aspect)));
+        const int32 Height = FMath::Min(Size.Y, FMath::Max(1, FMath::RoundToInt(Size.X / Aspect)));
+        Rect.Min += FIntPoint(Size.X - Width, Size.Y - Height) / 2;
+        Rect.Max = Rect.Min + FIntPoint(Width, Height);
+        return Rect;
     }
 
     FRDGTextureDesc ColorTarget(FIntPoint Extent, bool bSrgb = true)
@@ -78,9 +119,9 @@ class FFrontRoomsCaughtFrost::FCaptureView final : public FSceneViewExtensionBas
 {
 public:
     FCaptureView(const FAutoRegister& Register, const TSharedRef<FRequest, ESPMode::ThreadSafe>& InRequest,
-        FViewport& InViewport, UWorld& InWorld, FIntPoint InFrame, const FScaleChain& InSizes)
+        FViewport& InViewport, UWorld& InWorld, FIntPoint InFrame, const FScaleChain& InSizes, FIntPoint InPreview)
         : FSceneViewExtensionBase(Register), Request(InRequest), Viewport(&InViewport), World(&InWorld)
-        , Scene(InWorld.Scene), Frame(InFrame), Sizes(InSizes), ArmedFrame(GFrameCounter)
+        , Scene(InWorld.Scene), Frame(InFrame), Sizes(InSizes), Preview(InPreview), ArmedFrame(GFrameCounter)
     {}
 
     int32 GetPriority() const override { return -100; }
@@ -90,9 +131,11 @@ public:
     {
         if (!bEnabled || !View.Family || View.Family->RenderTarget != Viewport || View.Family->Scene != Scene ||
             !View.Family->bIsMainViewFamily || View.Family->FrameCounter < ArmedFrame ||
-            View.Family->FrameCounter > ArmedFrame + 1 || View.Family->Views.Num() != 1 ||
+            (Preview == FIntPoint::ZeroValue && View.Family->FrameCounter > ArmedFrame + 1) ||
+            View.Family->Views.Num() != 1 ||
             View.bIsSceneCapture || View.bIsReflectionCapture || View.bIsPlanarReflection ||
-            IStereoRendering::IsStereoEyeView(View) || !HasDefaultSdrTransfer(*View.Family->RenderTarget)) return;
+            IStereoRendering::IsStereoEyeView(View) ||
+            CaptureTransfer(*View.Family->RenderTarget) == ECaptureTransfer::Unsupported) return;
 
         EPostProcessingPass Selected = EPostProcessingPass::Tonemap;
         if (View.AntiAliasingMethod == AAM_FXAA) Selected = EPostProcessingPass::FXAA;
@@ -104,8 +147,11 @@ public:
 protected:
     bool IsActiveThisFrame_Internal(const FSceneViewExtensionContext& Context) const override
     {
-        return Request->Status.Load() == ECapture::Pending && GFrameCounter <= ArmedFrame + 1 &&
-            Context.Viewport == Viewport && World.IsValid() && World.Get() == Context.GetWorld();
+        const auto Status = Request->Status.Load();
+        const bool bCapture = Preview == FIntPoint::ZeroValue
+            ? Status == ECapture::Pending && GFrameCounter <= ArmedFrame + 1
+            : Status != ECapture::Closed;
+        return bCapture && Context.Viewport == Viewport && World.IsValid() && World.Get() == Context.GetWorld();
     }
 
 private:
@@ -115,6 +161,7 @@ private:
     const FSceneInterface* const Scene;
     const FIntPoint Frame;
     const FScaleChain Sizes;
+    const FIntPoint Preview;
     const uint64 ArmedFrame;
 
     FScreenPassTexture CopyCamera(FRDGBuilder& Graph, const FSceneView& View,
@@ -122,22 +169,73 @@ private:
     {
         const auto& Destination = Request->Destination;
         const auto Slice = Inputs.GetInput(EPostProcessMaterialInput::SceneColor);
+        const auto& ViewOutput = *View.Family->RenderTarget;
+        const ECaptureTransfer Transfer = CaptureTransfer(ViewOutput);
+        const bool bPQ = Transfer == ECaptureTransfer::PQRec2020;
+        const bool bConvertHDR = bPQ || Transfer == ECaptureTransfer::ScRGB;
+        if (Transfer == ECaptureTransfer::Unsupported || !Slice.IsValid())
+            return Inputs.ReturnUntouchedSceneColorForPostProcessing(Graph);
+        if (bConvertHDR)
+        {
+            const auto& Desc = Slice.TextureSRV->Desc.Texture->Desc;
+            const bool bSupportedFormat = Desc.Format == PF_FloatRGBA || (bPQ && Desc.Format == PF_A2B10G10R10);
+            if (!IsD3DPlatform(View.GetShaderPlatform()) || View.GetFeatureLevel() < ERHIFeatureLevel::SM5 ||
+                !bSupportedFormat || EnumHasAnyFlags(Desc.Flags, TexCreate_SRGB) ||
+                (bPQ && !HasPQOutputPass(View.Family->EngineShowFlags)))
+                return Inputs.ReturnUntouchedSceneColorForPostProcessing(Graph);
+        }
+
+        const auto ReadCamera = [&]
+        {
+            auto Camera = FScreenPassTexture::CopyFromSlice(Graph, Slice);
+            return bConvertHDR ? Camera : AsLinearSampleSource(Graph, View, Camera);
+        };
+        const auto Encoding = bPQ ? FrontRoomsUICapture::ETransfer::PQRec2020 : FrontRoomsUICapture::ETransfer::ScRGB;
+        if (Preview != FIntPoint::ZeroValue)
+        {
+            if (Request->Status.Load() != ECapture::Closed && Destination.IsValid() &&
+                Destination->GetSizeXY() == Preview && View.UnscaledViewRect == FIntRect(FIntPoint::ZeroValue, Frame))
+            {
+                const auto Camera = ReadCamera();
+                const auto Input = MatchAspect(Camera.ViewRect, Preview);
+                auto* Picture = RegisterExternalTexture(Graph, Destination.GetReference(), TEXT("FrontRooms.Settings.LivePicture"));
+                if (bConvertHDR)
+                    FrontRoomsUICapture::AddHDRToSlatePass(Graph, View, FScreenPassTexture(Camera.Texture, Input),
+                        FScreenPassRenderTarget(Picture, ERenderTargetLoadAction::ENoAction),
+                        ViewOutput.GetHDRPaperWhiteInNits(), Encoding);
+                else
+                    AddDrawTexturePass(Graph, View, Camera.Texture, Picture, Input.Min, Input.Size(),
+                        FIntPoint::ZeroValue, Preview, TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp>::GetRHI());
+                Graph.SetTextureAccessFinal(Picture, ERHIAccess::SRVMask);
+                Graph.AddPostExecuteCallback([State = Request]
+                {
+                    auto Pending = ECapture::Pending;
+                    State->Status.CompareExchange(Pending, ECapture::Ready);
+                });
+            }
+            return Inputs.ReturnUntouchedSceneColorForPostProcessing(Graph);
+        }
         auto Expected = ECapture::Pending;
         // A constrained or resized viewport needs a different aperture; use paper for this capture.
-        if (Slice.IsValid() && View.UnscaledViewRect == FIntRect(FIntPoint::ZeroValue, Frame) &&
+        if (View.UnscaledViewRect == FIntRect(FIntPoint::ZeroValue, Frame) &&
             Destination.IsValid() && Destination->GetSizeXY() == Sizes.Extents[5] &&
             EnumHasAllFlags(Destination->GetDesc().Flags, TexCreate_ShaderResource | TexCreate_SRGB) &&
             Request->Status.CompareExchange(Expected, ECapture::Recording))
         {
-            FScreenPassTexture Previous = AsLinearSampleSource(Graph, View, FScreenPassTexture::CopyFromSlice(Graph, Slice));
+            FScreenPassTexture Previous = ReadCamera();
             FRDGTextureRef Frozen = RegisterExternalTexture(Graph, Destination.GetReference(), TEXT("FrontRooms.Caught.Frozen"));
             for (int32 I = 0; I < UE_ARRAY_COUNT(Sizes.Extents); ++I)
             {
                 const auto Extent = Sizes.Extents[I];
                 const bool bFinal = I == UE_ARRAY_COUNT(Sizes.Extents) - 1;
                 FRDGTextureRef Output = bFinal ? Frozen : Graph.CreateTexture(ColorTarget(Extent), TEXT("FrontRooms.Caught.Scale"));
-                AddDrawTexturePass(Graph, View, Previous.Texture, Output, Previous.ViewRect.Min, Previous.ViewRect.Size(),
-                    FIntPoint::ZeroValue, Extent, TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp>::GetRHI());
+                if (bConvertHDR && I == 0)
+                    FrontRoomsUICapture::AddHDRToSlatePass(Graph, View, Previous,
+                        FScreenPassRenderTarget(Output, ERenderTargetLoadAction::ENoAction),
+                        ViewOutput.GetHDRPaperWhiteInNits(), Encoding);
+                else
+                    AddDrawTexturePass(Graph, View, Previous.Texture, Output, Previous.ViewRect.Min, Previous.ViewRect.Size(),
+                        FIntPoint::ZeroValue, Extent, TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp>::GetRHI());
                 Previous = FScreenPassTexture(Output);
             }
             Graph.SetTextureAccessFinal(Frozen, ERHIAccess::SRVMask);
@@ -153,16 +251,30 @@ private:
 
 TSharedPtr<FFrontRoomsCaughtFrost> FFrontRoomsCaughtFrost::Arm(UGameViewportClient& Client, UWorld& World)
 {
+    return ArmCapture(Client, World, FIntPoint::ZeroValue);
+}
+
+TSharedPtr<FFrontRoomsCaughtFrost> FFrontRoomsCaughtFrost::ArmSettingsPreview(
+    UGameViewportClient& Client, UWorld& World, FIntPoint Picture)
+{
+    if (Picture.X <= 0 || Picture.Y <= 0) return nullptr;
+    return ArmCapture(Client, World, Picture);
+}
+
+TSharedPtr<FFrontRoomsCaughtFrost> FFrontRoomsCaughtFrost::ArmCapture(
+    UGameViewportClient& Client, UWorld& World, FIntPoint PreviewSize)
+{
     check(IsInGameThread());
     FViewport* Viewport = Client.Viewport;
     const UGameInstance* Instance = Client.GetGameInstance();
     if (!Viewport || !World.Scene || Client.GetWorld() != &World || !Instance || Instance->GetLocalPlayers().Num() != 1 ||
-        !FApp::CanEverRender() || !HasDefaultSdrTransfer(*Viewport) || !GPixelFormats[PF_B8G8R8A8].Supported) return {};
+        !FApp::CanEverRender() || CaptureTransfer(*Viewport) == ECaptureTransfer::Unsupported ||
+        !GPixelFormats[PF_B8G8R8A8].Supported) return {};
 
     const FIntPoint Frame = Viewport->GetSizeXY();
     if (Frame.X <= 0 || Frame.Y <= 0) return {};
     const FScaleChain Sizes(Frame);
-    const FIntPoint Extent = Sizes.Extents[5];
+    const FIntPoint Extent = PreviewSize == FIntPoint::ZeroValue ? Sizes.Extents[5] : PreviewSize;
 
     TSharedPtr<FFrontRoomsCaughtFrost> Frost = MakeShareable(new FFrontRoomsCaughtFrost);
     Frost->Request = MakeShared<FRequest, ESPMode::ThreadSafe>();
@@ -186,7 +298,7 @@ TSharedPtr<FFrontRoomsCaughtFrost> FFrontRoomsCaughtFrost::Arm(UGameViewportClie
     Frost->Brush->SetResourceObject(Frost->Target.Get());
     Frost->Brush->SetImageSize(FVector2D(Extent.X, Extent.Y));
     Frost->CaptureView = FSceneViewExtensions::NewExtension<FCaptureView>(Frost->Request.ToSharedRef(),
-        *Viewport, World, Frame, Sizes);
+        *Viewport, World, Frame, Sizes, PreviewSize);
     return Frost;
 }
 

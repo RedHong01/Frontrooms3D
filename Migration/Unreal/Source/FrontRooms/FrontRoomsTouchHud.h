@@ -14,6 +14,7 @@ class UFrontRoomsPhoneHintOverlaySubsystem;
 
 FSlateFontInfo FrontRoomsTouchControlFont();
 FSlateFontInfo FrontRoomsLocalizedControlFont(FStringView Language, float Points = 17.f);
+FSlateFontInfo FrontRoomsLocalizedControlFontWithMiddleDot(FStringView Language, float Points = 17.f);
 UTexture2D* FrontRoomsTouchMaskTexture(const frontrooms::migration::touchHud::Sprite& Raster);
 
 struct FFrontRoomsTouchUsePresentation

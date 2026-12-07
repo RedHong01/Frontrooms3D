@@ -1219,6 +1219,23 @@ bool UFrontRoomsPhoneLcdWidget::Present(const FFrontRoomsPhoneLcdFrame& Frame, c
     // Native BGRA texture on the handset's screen surface, point sampled at its dot or half-dot grid.
     const FIntPoint Size = Screen.PixelSize();
     auto Colors = Screen.Finish();
+    if (Frame.bPreviewVignette)
+    {
+        const double Strength = FMath::Lerp(.07, .10, Frame.DarkMix / 255.);
+        for (int32 Y = 0; Y < Size.Y; ++Y)
+        {
+            const double Dy = (Y + .5) * 2. / Size.Y - 1.;
+            for (int32 X = 0; X < Size.X; ++X)
+            {
+                const double Dx = (X + .5) * 2. / Size.X - 1.;
+                const double Light = 1. - Strength * .5 * (Dx * Dx + Dy * Dy);
+                auto& Color = Colors[Y * Size.X + X];
+                Color.R = uint8(FMath::RoundToInt(Color.R * Light));
+                Color.G = uint8(FMath::RoundToInt(Color.G * Light));
+                Color.B = uint8(FMath::RoundToInt(Color.B * Light));
+            }
+        }
+    }
     if (!Texture || Texture->GetSizeX() != Size.X || Texture->GetSizeY() != Size.Y)
     {
         const TConstArrayView64<uint8> Bytes(reinterpret_cast<const uint8*>(Colors.GetData()), Colors.Num() * sizeof(FColor));

@@ -144,7 +144,7 @@ namespace FrontRoomsCaptions
 
 namespace
 {
-    FSlateFontInfo MobileCaptionFont(FStringView Language, double SlatePerPoint)
+    FSlateFontInfo CaptionFont(FStringView Language, double CanvasPixels)
     {
         static TMap<FName, TSharedPtr<const FCompositeFont>> LoadedFaces;
         const auto FindFace = [](const TCHAR* File) -> TSharedPtr<const FCompositeFont>
@@ -161,8 +161,29 @@ namespace
         };
         auto Face = FindFace(FrontRoomsCaptions::HandheldFace(Language));
         if (!Face) Face = FindFace(FrontRoomsCaptions::HandheldFace(TEXT("en")));
-        const float Size = static_cast<float>(FrontRoomsCaptions::FHandheldLayout::FontPoints * SlatePerPoint);
+        const float Size = static_cast<float>(CanvasPixels * (72. / 96.));
         return Face ? FSlateFontInfo(Face, Size) : FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), Size);
+    }
+
+    void PaintCaptionRow(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer,
+        const FString& Text, const FSlateFontInfo& Font, FVector2D Centre, FVector2D PixelScale, float Remaining)
+    {
+        const auto& Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+        const FVector2D Size = Measure->Measure(Text, Font);
+        const FVector2D TopLeft = Centre - Size * .5;
+        const float Alpha = FMath::RoundHalfToEven(FMath::Clamp(Remaining / .3f, 0.f, 1.f) * 255.f) / 255.f;
+        const auto Draw = [&](int32 DrawLayer, FVector2D At, FLinearColor Color)
+        {
+            FSlateDrawElement::MakeText(Elements, DrawLayer,
+                Geometry.ToPaintGeometry(FVector2f(Size), FSlateLayoutTransform(FVector2f(At))),
+                Text, Font, ESlateDrawEffect::None, Color);
+        };
+        // The original uGUI keyline uses four diagonal one-unit copies of the same glyphs.
+        const auto Ink = FLinearColor(FColor(20, 20, 20)).CopyWithNewOpacity(.7763932f * Alpha);
+        for (const double X : {-PixelScale.X, PixelScale.X})
+            for (const double Y : {-PixelScale.Y, PixelScale.Y})
+                Draw(Layer, TopLeft + FVector2D(X, Y), Ink);
+        Draw(Layer + 1, TopLeft, FLinearColor(FColor(244, 241, 232)).CopyWithNewOpacity(Alpha));
     }
 
     class SSoundCaptions final : public SLeafWidget
@@ -221,7 +242,7 @@ namespace
             {
                 using namespace FrontRoomsCaptions;
                 const FVector2D SlateScale = View / Display.Points;
-                const auto Font = MobileCaptionFont(Language, SlateScale.Y);
+                const auto Font = CaptionFont(Language, FHandheldLayout::FontPoints * SlateScale.Y);
                 const int32 RowCount = WrapHandheldCaptions(Lines, Eye, Rotation.Vector(), Translate, Font,
                     static_cast<float>(FHandheldLayout::WrapPoints * SlateScale.X));
                 const auto Mobile = LayoutHandheld(Display.Points, Display.BleedInsets, RowCount);
@@ -233,7 +254,7 @@ namespace
                     Lift = Mobile.ClearPhone(Display.Points, Body, {Placement->Frame.x, Placement->Frame.y}, PhoneLift);
                 }
                 PaintHandheldCaptions(Geometry, Elements, Layer, Lines, Mobile, SlateScale, Font, Lift);
-                return Layer;
+                return Layer + 1;
             }
 
             const double Scale = FMath::Sqrt(View.X / 1920. * View.Y / 1080.);
@@ -247,23 +268,16 @@ namespace
                 const double BodyTop = Placement->Body.top * View.Y / Placement->Frame.y;
                 const double Lift = FMath::Min(BodyTop + 12. * Scale - CentreY + PanelHeight * .5,
                     View.Y - 24. * Scale - CentreY - PanelHeight * .5);
-                CentreY += FMath::Max(0., Lift) * PhoneLift;
+                CentreY += FMath::RoundHalfToEven(FMath::Max(0., Lift) * PhoneLift / Scale) * Scale;
             }
-            FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), FMath::Max(1, FMath::RoundToInt(20. * Scale)));
-            Font.OutlineSettings.OutlineSize = FMath::Max(1, FMath::RoundToInt(Scale));
-            Font.OutlineSettings.OutlineColor = FLinearColor::Black;
-            const auto& Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+            const auto Font = CaptionFont(Language, 20. * Scale);
             for (int32 I = 0; I < Lines.Num(); ++I)
             {
                 const FString Text = FrontRoomsCaptions::FQueue::Format(Lines[I], Eye, Rotation.Vector(), Translate);
-                const FVector2D Size = Measure->Measure(Text, Font);
-                const FVector2D Pos((View.X - Size.X) * .5, View.Y - CentreY + (I - (Lines.Num() - 1) * .5) * 28. * Scale - Size.Y * .5);
-                FLinearColor Color(FColor(244, 241, 232));
-                Color.A = FMath::Clamp(Lines[I].Remaining / .3f, 0.f, 1.f);
-                FSlateDrawElement::MakeText(Elements, Layer, Geometry.ToPaintGeometry(FVector2f(Size), FSlateLayoutTransform(FVector2f(Pos))),
-                    Text, Font, ESlateDrawEffect::None, Color);
+                const FVector2D Centre(View.X * .5, View.Y - CentreY + (I - (Lines.Num() - 1) * .5) * 28. * Scale);
+                PaintCaptionRow(Geometry, Elements, Layer, Text, Font, Centre, FVector2D(Scale), Lines[I].Remaining);
             }
-            return Layer;
+            return Layer + 1;
         }
 
     private:
@@ -303,25 +317,15 @@ namespace
 
         void PaintHandheldCaptions(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer,
             TConstArrayView<FrontRoomsCaptions::FLine> Lines, const FrontRoomsCaptions::FHandheldLayout& Layout,
-            FVector2D SlateScale, FSlateFontInfo Font, double Lift) const
+            FVector2D SlateScale, const FSlateFontInfo& Font, double Lift) const
         {
-            const auto& Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-            const FSlateFontInfo Unoutlined = Font;
-            Font.OutlineSettings.OutlineSize = FMath::Max(1, FMath::RoundToInt(SlateScale.Y));
-            Font.OutlineSettings.OutlineColor = FLinearColor(FColor(20, 20, 20));
-            Font.OutlineSettings.OutlineColor.A = .95f;
             int32 RowIndex = 0;
             for (int32 Index = 0; Index < Lines.Num(); ++Index)
             {
-                FLinearColor Color(FColor(244, 241, 232));
-                Color.A = FMath::Clamp(Lines[Index].Remaining / .3f, 0.f, 1.f);
                 for (const FString& Text : Wrapped[Index].Rows)
                 {
-                    const FVector2D Size = Measure->Measure(Text, Unoutlined);
                     const FVector2D Centre(Layout.TopCentre.X * SlateScale.X, (Layout.RowCentreY(RowIndex++) - Lift) * SlateScale.Y);
-                    FSlateDrawElement::MakeText(Elements, Layer,
-                        Geometry.ToPaintGeometry(FVector2f(Size), FSlateLayoutTransform(FVector2f(Centre - Size * .5))),
-                        Text, Font, ESlateDrawEffect::None, Color);
+                    PaintCaptionRow(Geometry, Elements, Layer, Text, Font, Centre, SlateScale, Lines[Index].Remaining);
                 }
             }
         }

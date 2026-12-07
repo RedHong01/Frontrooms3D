@@ -1,4 +1,5 @@
 #include "FrontRoomsCampaign.h"
+#include "FrontRoomsDesktopKeyboardActionBinding.h"
 
 #include "../../../UnrealCore/FrontRoomsCaughtCardMotion.hpp"
 #include "Engine/Engine.h"
@@ -137,7 +138,7 @@ namespace
         return Format(bEnglish ? TEXTVIEW("{0} / The maze") : TEXTVIEW("{0} / THE MAZE"), Level, Language);
     }
 
-    TSharedRef<SWidget> CaughtCard(const FCaughtSummary& Summary, FOnClicked Retry)
+    TSharedRef<SWidget> CaughtCard(const FCaughtSummary& Summary, FOnClicked Retry, const APlayerController* Player = nullptr)
     {
         const FString Language = FrontRoomsPhoneText::Language();
         const auto& Type = CaughtType(Language);
@@ -156,6 +157,10 @@ namespace
         const FSlateFontInfo SubtitleFont = DisplayFont(28.f);
         const auto FontMeasure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
         const float TitleHeight = FontMeasure->GetMaxCharacterHeight(TitleFont);
+        using namespace FrontRoomsDesktopKeyboardActionBinding;
+        const FText RetryKeyLabel = FText::FromString(Label(Key(Player, EAction::EndRun)));
+        const auto RetryFont = CaughtFont(TEXT("IBMPlexMono-Regular.ttf"), 13.f * PointsPerPixel, TEXT("Normal"));
+        const float RetryKeyWidth = FMath::Max(22.f, FMath::CeilToFloat(FontMeasure->Measure(RetryKeyLabel, RetryFont).X) + 12.f);
         // The 1080p Latin and Chinese readbacks put the opaque ink 3–5 px inside the raster metrics.
         constexpr float GlyphRasterInset = 4.f;
         const double AfterTitle = SubtitleInkGap - GlyphRasterInset - TitleHeight +
@@ -219,14 +224,13 @@ namespace
                                 SNew(SBorder).Tag(TEXT("FrontRooms.Caught.RetryKey"))
                                 .BorderImage(White).BorderBackgroundColor(CaughtInk).Padding(1.f)
                                 [
-                                    SNew(SBox).WidthOverride(22.f).HeightOverride(17.f)
+                                    SNew(SBox).WidthOverride(RetryKeyWidth).HeightOverride(17.f)
                                     [
                                         SNew(SBorder).BorderImage(White).BorderBackgroundColor(CaughtPaper).Padding(0.f)
                                         .HAlign(HAlign_Center).VAlign(VAlign_Center)
                                         [
                                             SNew(STextBlock)
-                                            .Text(EKeys::R.GetDisplayName())
-                                            .Font(CaughtFont(TEXT("IBMPlexMono-Regular.ttf"), 13.f * PointsPerPixel, TEXT("Normal")))
+                                            .Text(RetryKeyLabel).Font(RetryFont)
                                             .ColorAndOpacity(CaughtInk)
                                         ]
                                     ]
@@ -321,7 +325,8 @@ namespace
                 BuildHandheld(Arguments);
                 return;
             }
-            const auto Card = CaughtCard(Arguments._Summary, FOnClicked::CreateSP(this, &SFrontRoomsCaughtOverlay::OnClicked));
+            const auto Card = CaughtCard(Arguments._Summary,
+                FOnClicked::CreateSP(this, &SFrontRoomsCaughtOverlay::OnClicked), Arguments._Player.Get());
             ChildSlot[Card];
 
             Paper = FindCaughtElement(Card, TEXT("FrontRooms.Caught.Paper"));

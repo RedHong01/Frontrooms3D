@@ -30,6 +30,9 @@ namespace
     TAutoConsoleVariable<int32> TouchOpacity(TEXT("FrontRooms.Touch.Opacity"), 34,
         TEXT("Handheld touch control opacity percentage."));
 
+    TAutoConsoleVariable<int32> TouchLookSpeed(TEXT("FrontRooms.Touch.LookSpeed"), 100,
+        TEXT("Scale the handheld camera angle per point of touch drag."));
+
     constexpr TCHAR ControlsSection[] = TEXT("FrontRooms.Touch");
 
     TAutoConsoleVariable<int32> TouchGyroLook(TEXT("FrontRooms.Touch.GyroLook"), 0,
@@ -105,7 +108,8 @@ namespace
         {TouchFloatingStick, TEXT("FloatingStick"), 1, {}},
         {TouchRunWithStick, TEXT("SprintSocket"), 1, {}},
         {TouchScale, TEXT("Scale"), 100, FrontRoomsTouchDisplay::SizeStops},
-        {TouchOpacity, TEXT("Opacity"), 34, FrontRoomsTouchDisplay::OpacityStops}
+        {TouchOpacity, TEXT("Opacity"), 34, FrontRoomsTouchDisplay::OpacityStops},
+        {TouchLookSpeed, TEXT("LookSpeed"), 100, FrontRoomsTouchDisplay::LookSpeedStops}
     };
 
 #if PLATFORM_IOS || (WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS)
@@ -476,6 +480,15 @@ FrontRoomsTouchDisplay::FViewport FrontRoomsTouchDisplay::Query(FVector2D Pixels
 #endif
 
     Viewport.Points = Pixels / Viewport.PixelsPerPoint;
+#if WITH_DEV_AUTOMATION_TESTS && PLATFORM_WINDOWS
+    // Match the insets of the landscape iPhone 16 Pro source reference for the Windows audit.
+    if (Viewport.bHandheld && Viewport.Points.X > Viewport.Points.Y &&
+        FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsTestIPhone16ProSafeArea")))
+    {
+        Viewport.Insets = Viewport.BleedInsets = FMargin(62.f, 0.f, 62.f, 21.f);
+        return Viewport;
+    }
+#endif
 #if PLATFORM_IOS
     if (Native.bInsetsValid && Viewport.Points.GetMin() > 0.)
     {

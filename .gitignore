@@ -105,6 +105,66 @@ Migration/Unreal/Plugins/*/Binaries/
 Migration/Unreal/Plugins/*/Intermediate/
 Migration/UnrealGlass/bin/
 Migration/UnrealGlass/obj/
+# The authored Windows launcher icon is a build input. Other Build products stay ignored.
+!/Migration/Unreal/Build/
+/Migration/Unreal/Build/*
+!/Migration/Unreal/Build/Windows/
+/Migration/Unreal/Build/Windows/*
+!/Migration/Unreal/Build/Windows/Application.ico
+# Native UE 5.8 iOS and Android icon inputs
+!/Migration/Unreal/Build/IOS/
+/Migration/Unreal/Build/IOS/*
+!/Migration/Unreal/Build/IOS/Resources/
+/Migration/Unreal/Build/IOS/Resources/*
+!/Migration/Unreal/Build/IOS/Resources/Graphics/
+/Migration/Unreal/Build/IOS/Resources/Graphics/*
+!/Migration/Unreal/Build/IOS/Resources/Graphics/Icon1024.png
+!/Migration/Unreal/Build/IOS/Resources/Graphics/Icon20@2x.png
+!/Migration/Unreal/Build/IOS/Resources/Graphics/Icon20@3x.png
+!/Migration/Unreal/Build/IOS/Resources/Graphics/Icon29@2x.png
+!/Migration/Unreal/Build/IOS/Resources/Graphics/Icon29@3x.png
+!/Migration/Unreal/Build/IOS/Resources/Graphics/Icon40@2x.png
+!/Migration/Unreal/Build/IOS/Resources/Graphics/Icon40@3x.png
+!/Migration/Unreal/Build/IOS/Resources/Graphics/Icon60@2x.png
+!/Migration/Unreal/Build/IOS/Resources/Graphics/Icon60@3x.png
+!/Migration/Unreal/Build/IOS/Resources/Graphics/Icon76@2x.png
+!/Migration/Unreal/Build/IOS/Resources/Graphics/Icon83.5@2x.png
+!/Migration/Unreal/Build/IOS/Resources/Assets.xcassets/
+/Migration/Unreal/Build/IOS/Resources/Assets.xcassets/*
+!/Migration/Unreal/Build/IOS/Resources/Assets.xcassets/Contents.json
+!/Migration/Unreal/Build/IOS/Resources/Assets.xcassets/AppIcon.appiconset/
+/Migration/Unreal/Build/IOS/Resources/Assets.xcassets/AppIcon.appiconset/*
+!/Migration/Unreal/Build/IOS/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json
+!/Migration/Unreal/Build/IOS/Resources/Assets.xcassets/AppIcon.appiconset/Icon1024.png
+!/Migration/Unreal/Build/IOS/Resources/Assets.xcassets/AppIcon.appiconset/Icon20@2x.png
+!/Migration/Unreal/Build/IOS/Resources/Assets.xcassets/AppIcon.appiconset/Icon20@3x.png
+!/Migration/Unreal/Build/IOS/Resources/Assets.xcassets/AppIcon.appiconset/Icon29@2x.png
+!/Migration/Unreal/Build/IOS/Resources/Assets.xcassets/AppIcon.appiconset/Icon29@3x.png
+!/Migration/Unreal/Build/IOS/Resources/Assets.xcassets/AppIcon.appiconset/Icon40@2x.png
+!/Migration/Unreal/Build/IOS/Resources/Assets.xcassets/AppIcon.appiconset/Icon40@3x.png
+!/Migration/Unreal/Build/IOS/Resources/Assets.xcassets/AppIcon.appiconset/Icon60@2x.png
+!/Migration/Unreal/Build/IOS/Resources/Assets.xcassets/AppIcon.appiconset/Icon60@3x.png
+!/Migration/Unreal/Build/IOS/Resources/Assets.xcassets/AppIcon.appiconset/Icon76@2x.png
+!/Migration/Unreal/Build/IOS/Resources/Assets.xcassets/AppIcon.appiconset/Icon83.5@2x.png
+!/Migration/Unreal/Build/Android/
+/Migration/Unreal/Build/Android/*
+!/Migration/Unreal/Build/Android/res/
+/Migration/Unreal/Build/Android/res/*
+!/Migration/Unreal/Build/Android/res/drawable/
+/Migration/Unreal/Build/Android/res/drawable/*
+!/Migration/Unreal/Build/Android/res/drawable/icon.png
+!/Migration/Unreal/Build/Android/res/drawable-ldpi/
+/Migration/Unreal/Build/Android/res/drawable-ldpi/*
+!/Migration/Unreal/Build/Android/res/drawable-ldpi/icon.png
+!/Migration/Unreal/Build/Android/res/drawable-mdpi/
+/Migration/Unreal/Build/Android/res/drawable-mdpi/*
+!/Migration/Unreal/Build/Android/res/drawable-mdpi/icon.png
+!/Migration/Unreal/Build/Android/res/drawable-hdpi/
+/Migration/Unreal/Build/Android/res/drawable-hdpi/*
+!/Migration/Unreal/Build/Android/res/drawable-hdpi/icon.png
+!/Migration/Unreal/Build/Android/res/drawable-xhdpi/
+/Migration/Unreal/Build/Android/res/drawable-xhdpi/*
+!/Migration/Unreal/Build/Android/res/drawable-xhdpi/icon.png
 # Imported Unity .uassets remain reproducible and ignored. Keep the small
 # generated runtime map versioned so a fresh Windows checkout opens the same
 # inspectable scene.

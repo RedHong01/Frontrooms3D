@@ -89,26 +89,23 @@ FSlateFontInfo FrontRoomsLocalizedControlFont(FStringView Language, float Points
     return ControlFont(TEXT("Oswald-Bold.ttf"), FMath::RoundHalfToEven(Points * .85f));
 }
 
-namespace
+FSlateFontInfo FrontRoomsLocalizedControlFontWithMiddleDot(FStringView Language, float Points)
 {
-    FSlateFontInfo StickWordFont(FStringView Language)
+    auto Font = FrontRoomsLocalizedControlFont(Language, Points);
+    if ((!Language.IsEmpty() && Language != TEXTVIEW("en")) || !Font.CompositeFont) return Font;
+    static const TSharedPtr<const FCompositeFont> BayonWithDot = [Base = Font.CompositeFont]() -> TSharedPtr<const FCompositeFont>
     {
-        auto Font = FrontRoomsLocalizedControlFont(Language);
-        if ((!Language.IsEmpty() && Language != TEXTVIEW("en")) || !Font.CompositeFont) return Font;
-        static const TSharedPtr<const FCompositeFont> BayonWithDot = [Base = Font.CompositeFont]() -> TSharedPtr<const FCompositeFont>
-        {
-            const FString Mono = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() /
-                TEXT("FrontRooms/RuntimeData/Fonts/IBMPlexMono-Regular.ttf"));
-            if (!FPaths::FileExists(Mono)) return {};
-            auto Combined = MakeShared<FCompositeFont>(*Base);
-            auto& Dot = Combined->SubTypefaces.AddDefaulted_GetRef();
-            Dot.Typeface.AppendFont(NAME_None, Mono, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
-            Dot.CharacterRanges.Emplace(0x00b7); // Bayon has no middle dot in SLOW's authored phrase.
-            return Combined;
-        }();
-        if (BayonWithDot) Font.CompositeFont = BayonWithDot;
-        return Font;
-    }
+        const FString Mono = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() /
+            TEXT("FrontRooms/RuntimeData/Fonts/IBMPlexMono-Regular.ttf"));
+        if (!FPaths::FileExists(Mono)) return {};
+        auto Combined = MakeShared<FCompositeFont>(*Base);
+        auto& Dot = Combined->SubTypefaces.AddDefaulted_GetRef();
+        Dot.Typeface.AppendFont(NAME_None, Mono, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+        Dot.CharacterRanges.Emplace(0x00b7); // Match the Unity Bayon importer's IBM Plex Mono fallback.
+        return Combined;
+    }();
+    if (BayonWithDot) Font.CompositeFont = BayonWithDot;
+    return Font;
 }
 
 void SFrontRoomsTouchHud::Construct(const FArguments& Args)
@@ -193,7 +190,7 @@ void SFrontRoomsTouchHud::PresentStickHint(const controls::Layout& Layout, const
             ? TEXTVIEW("SLOW · QUIET STEPS") : TEXTVIEW("SLOW · UNHEARD"));
         StickHintWords[x2::Index(x2::Word::Run)] = StickHintWords[x2::Index(x2::Word::Preview)] = Translate(TEXTVIEW("RUN"));
         StickHintWords[x2::Index(x2::Word::Winded)] = Translate(TEXTVIEW("WINDED"));
-        StickHintFont = StickWordFont(Language);
+        StickHintFont = FrontRoomsLocalizedControlFontWithMiddleDot(Language);
         StickHintFont.Size *= .75f; // Design text pixels per point, converted to Slate font points.
     }
 

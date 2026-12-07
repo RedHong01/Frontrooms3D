@@ -80,6 +80,12 @@ struct FFrontRoomsTitleNativeWarm
 
 float AFrontRoomsTitleCamera::GetLogoOpacity() const
 {
+    // The title can lift while a newly started campaign is paused in Settings.
+    if (LogoExitAt >= 0.)
+    {
+        const float Age = float(FPlatformTime::Seconds() - LogoExitAt);
+        return FMath::Max(0.f, LogoAtHandoff - Age / frontrooms::migration::TitleStream::LogoExit);
+    }
     return Warmup.TitleRunning() ? Stream.LogoOpacity() : 1.0f;
 }
 

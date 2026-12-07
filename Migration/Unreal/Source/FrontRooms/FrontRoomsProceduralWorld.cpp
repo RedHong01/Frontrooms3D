@@ -1620,8 +1620,12 @@ void AFrontRoomsProceduralPreviewCharacter::SetupPlayerInputComponent(UInputComp
         Release.bExecuteWhenPaused = true;
         Release.bConsumeInput = false;
     }
-    PlayerInputComponent->BindKey(EKeys::Gamepad_RightTrigger, IE_Pressed, this,
+    PlayerInputComponent->BindAction(TEXT("FrontRoomsPadZoom"), IE_Pressed, this,
         &AFrontRoomsProceduralPreviewCharacter::PressLandingFullView).bExecuteWhenPaused = true;
+    auto& KeyboardZoom = PlayerInputComponent->BindAction(TEXT("FrontRoomsKeyboardZoom"), IE_Pressed, this,
+        &AFrontRoomsProceduralPreviewCharacter::PressKeyboardCloseUpZoom);
+    KeyboardZoom.bExecuteWhenPaused = true;
+    KeyboardZoom.bConsumeInput = false;
     PlayerInputComponent->BindKey(EKeys::Android_Back, IE_Pressed, this,
         &AFrontRoomsProceduralPreviewCharacter::PressAndroidLandingBack).bExecuteWhenPaused = true;
     for (const FKey& Key : {EKeys::MouseScrollUp, EKeys::MouseScrollDown, EKeys::PageUp, EKeys::PageDown,
@@ -1634,8 +1638,10 @@ void AFrontRoomsProceduralPreviewCharacter::SetupPlayerInputComponent(UInputComp
         &AFrontRoomsProceduralPreviewCharacter::CancelReceptionWithBack).bExecuteWhenPaused = true;
     PlayerInputComponent->BindAction(TEXT("FrontRoomsPadCloseUpBack"), IE_Released, this,
         &AFrontRoomsProceduralPreviewCharacter::ReleaseReceptionBack).bExecuteWhenPaused = true;
-    PlayerInputComponent->BindKey(EKeys::S, IE_Pressed, this, &AFrontRoomsProceduralPreviewCharacter::CancelReceptionWithBack).bExecuteWhenPaused = true;
-    PlayerInputComponent->BindKey(EKeys::S, IE_Released, this, &AFrontRoomsProceduralPreviewCharacter::ReleaseReceptionBack).bExecuteWhenPaused = true;
+    PlayerInputComponent->BindAction(TEXT("FrontRoomsKeyboardCloseUpBack"), IE_Pressed, this,
+        &AFrontRoomsProceduralPreviewCharacter::CancelReceptionWithBack).bExecuteWhenPaused = true;
+    PlayerInputComponent->BindAction(TEXT("FrontRoomsKeyboardCloseUpBack"), IE_Released, this,
+        &AFrontRoomsProceduralPreviewCharacter::ReleaseReceptionBack).bExecuteWhenPaused = true;
     PlayerInputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AFrontRoomsProceduralPreviewCharacter::CloseReceptionCloseUp).bExecuteWhenPaused = true;
 }
 
@@ -2034,11 +2040,21 @@ void AFrontRoomsProceduralPreviewCharacter::ApplyPhysicalPhoneButton(FKey Key, b
     RefreshPhoneGait(&Phone);
 }
 
+void AFrontRoomsProceduralPreviewCharacter::PressKeyboardCloseUpZoom(FKey Key)
+{
+    // The left mouse button still zooms through the original pointer path.
+    if (Key != EKeys::LeftMouseButton) ToggleLandingFullView();
+}
+
 void AFrontRoomsProceduralPreviewCharacter::PressPhonePointer(FKey Key)
 {
+    if (Key == EKeys::RightMouseButton)
+    {
+        if (!HasLandingRead()) PhoneVisuals->BeginPhonePointer();
+        return;
+    }
     if (ToggleLandingFullView()) return;
-    if (Key == EKeys::RightMouseButton) PhoneVisuals->BeginPhonePointer();
-    else if (PhoneVisuals->CanUsePhysicalRecords()) PhoneVisuals->PressPhonePointer();
+    if (PhoneVisuals->CanUsePhysicalRecords()) PhoneVisuals->PressPhonePointer();
 }
 
 void AFrontRoomsProceduralPreviewCharacter::ReleasePhonePointer(FKey Key)

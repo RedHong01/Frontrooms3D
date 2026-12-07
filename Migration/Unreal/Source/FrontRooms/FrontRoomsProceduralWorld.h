@@ -644,6 +644,7 @@ private:
     bool CloseLostSheet(bool bForce = false);
     void ApplyLandingReadCamera(FMinimalViewInfo& OutView) const;
     void PressLandingFullView();
+    void PressKeyboardCloseUpZoom(FKey Key);
     void PressAndroidLandingBack();
     bool TryPhoneFromLostSheet(AFrontRoomsProceduralWorld& Runtime);
     void TickLostSheetRead(float RealSeconds, AFrontRoomsProceduralWorld& Runtime);

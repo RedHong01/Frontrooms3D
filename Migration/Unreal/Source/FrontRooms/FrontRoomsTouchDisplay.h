@@ -61,8 +61,9 @@ namespace FrontRoomsTouchDisplay
     }
 #endif
 
-    enum class EControlPreference : uint8 { FloatingStick, RunWithStick, Scale, Opacity };
+    enum class EControlPreference : uint8 { FloatingStick, RunWithStick, Scale, Opacity, LookSpeed };
     using EGyroLookMode = frontrooms::migration::touchGameplay::GyroMode;
+    inline constexpr int32 LookSpeedStops[] = {60, 80, 100, 120, 150};
     inline constexpr int32 SizeStops[] = {80, 100, 120, 140};
     inline constexpr int32 OpacityStops[] = {20, 34, 50, 65};
 

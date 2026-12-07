@@ -18,6 +18,8 @@
 
 namespace
 {
+    const FName MotionTestTag(TEXT("FrontRooms.DesktopSettingsEntryTest"));
+
     TSharedPtr<SWidget> FindSettingsWidget(const TSharedRef<SWidget>& Widget, FName Tag)
     {
         if (!Widget->GetVisibility().IsVisible()) return nullptr;
@@ -111,9 +113,7 @@ namespace
                     Mode->StepSettingsTab(*Player, 1 - Mode->GetPauseTabForTest());
                     return false;
                 }
-                const auto Focus = Find(TEXT("FrontRooms.Motion.50"));
-                const auto Other = Find(TEXT("FrontRooms.Motion.100"));
-                const auto Target = Focus && Focus->IsEnabled() ? Focus : Other;
+                const auto Target = Find(TEXT("FrontRooms.Pause.CameraMotion"));
                 if (!Target || Target->GetCachedGeometry().GetLocalSize().GetMin() <= 0. ||
                     (!Target->HasKeyboardFocus() && !FSlateApplication::Get().SetKeyboardFocus(Target, EFocusCause::Navigation)))
                     return false;
@@ -182,14 +182,15 @@ namespace
     public:
         FFrontRoomsDesktopSettingsEntryRun(FAutomationTestBase& InTest, IConsoleVariable& Motion, bool bInCheckReopen = false)
             : Test(InTest), CameraMotion(Motion), bCheckReopen(bInCheckReopen),
-              bReduced(FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsTestSettingsReducedMotion"))),
+              bDisableCameraMotion(FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsTestSettingsReducedMotion"))),
+              bReduced(bDisableCameraMotion || FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsPreviewOSReduceMotion"))),
               Deadline(FPlatformTime::Seconds() + 120.)
         {
         }
 
         ~FFrontRoomsDesktopSettingsEntryRun() override
         {
-            if (bSetMotion) CameraMotion.SetWithCurrentPriority(PreviousMotion);
+            if (bSetMotion) CameraMotion.Unset(ECVF_SetByTemp, MotionTestTag);
         }
 
         bool Update() override
@@ -230,11 +231,17 @@ namespace
                 if (Now - PossessedAt < .4) return false;
                 if (!Test.TestEqual(TEXT("The fresh campaign opens its Graphics settings tab"), Mode->GetPauseTabForTest(), 0))
                     return true;
-                PreviousMotion = CameraMotion.GetFloat();
-                bSetMotion = true;
-                CameraMotion.SetWithCurrentPriority(bReduced ? 0.f : 1.f);
-                if (!Test.TestEqual(TEXT("The requested Camera Motion mode is active"),
-                    CameraMotion.GetFloat(), bReduced ? 0.f : 1.f))
+                // Keep the camera on for the OS preference case so it exercises that input independently.
+                const float RequestedMotion = bDisableCameraMotion ? 0.f : 1.f;
+                if (CameraMotion.GetFloat() != RequestedMotion)
+                {
+                    CameraMotion.Set(RequestedMotion, ECVF_SetByTemp, MotionTestTag);
+                    bSetMotion = true;
+                }
+                if (!Test.TestEqual(TEXT("The requested Camera Motion mode is active"), CameraMotion.GetFloat(), RequestedMotion))
+                    return true;
+                if (!Test.TestEqual(TEXT("The live settings uses the requested reduced motion mode"),
+                    FrontRoomsTouchDisplay::PrefersReducedMotion(), bReduced))
                     return true;
                 EscapeAt = Now;
                 Tap(*Player, *Viewport, EKeys::Escape);
@@ -490,13 +497,12 @@ namespace
         enum class EPhase { Start, Entry, Dismiss, Reopen, Close };
         FAutomationTestBase& Test;
         IConsoleVariable& CameraMotion;
-        const bool bCheckReopen, bReduced;
+        const bool bCheckReopen, bDisableCameraMotion, bReduced;
         const double Deadline;
         EPhase Phase = EPhase::Start;
         double NextSpace = 0., PossessedAt = -1., EscapeAt = -1., SettingsAt = -1., CloseAt = -1.;
         uint64 LastSampleFrame = MAX_uint64;
         int32 Samples = 0;
-        float PreviousMotion = 1.f;
         bool bSetMotion = false, bPartial = false, bStaggered = false, bSettled = false;
         bool bHeaderInStep = true, bReducedAligned = true, bLoggedSettled = false;
         TWeakPtr<SWidget> OriginalVeil, OriginalScroll, OriginalFrost;

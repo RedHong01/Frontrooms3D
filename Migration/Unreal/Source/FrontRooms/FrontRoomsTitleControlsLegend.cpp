@@ -4,6 +4,8 @@
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "FrontRoomsDesktopPadBinding.h"
+#include "FrontRoomsDesktopKeyboardProfile.h"
+#include "FrontRoomsKeyboardMovementBinding.h"
 #include "FrontRoomsPhoneText.h"
 #include "GameFramework/InputSettings.h"
 #include "GameFramework/PlayerController.h"
@@ -27,23 +29,10 @@ namespace FrontRoomsTitleControlsLegend
 
         FString PadLabel(EInputDevice Device, const APlayerController* Player, FrontRoomsDesktopPadBinding::EAction Action)
         {
-            const bool bSouth = FrontRoomsDesktopPadBinding::Key(Player, Action) == EKeys::Gamepad_FaceButton_Bottom;
-            switch (Device)
-            {
-                case EInputDevice::PlayStation: return bSouth ? TEXT("CROSS") : TEXT("CIRCLE");
-                case EInputDevice::Nintendo: return bSouth ? TEXT("B") : TEXT("A");
-                default: return bSouth ? TEXT("A") : TEXT("B");
-            }
-        }
-
-        const TCHAR* PadSprint(EInputDevice Device)
-        {
-            switch (Device)
-            {
-                case EInputDevice::PlayStation: return TEXT("L1");
-                case EInputDevice::Nintendo: return TEXT("L");
-                default: return TEXT("LB");
-            }
+            using namespace FrontRoomsDesktopPadBinding;
+            const EFamily Family = Device == EInputDevice::PlayStation ? EFamily::PlayStation :
+                Device == EInputDevice::Nintendo ? EFamily::Nintendo : EFamily::Xbox;
+            return Label(Key(Player, Action), Family);
         }
 
         bool IsDesktopKey(const FKey& Key)
@@ -56,7 +45,7 @@ namespace FrontRoomsTitleControlsLegend
             return Key.GetDisplayName(false).ToString().ToUpper();
         }
 
-        FString MoveKeys(const UInputSettings& Settings)
+        FString MoveKeys(const UInputSettings& Settings, const APlayerController* Player)
         {
             const FName Forward(TEXT("MoveForward"));
             const FName Right(TEXT("MoveRight"));
@@ -70,6 +59,16 @@ namespace FrontRoomsTitleControlsLegend
                 else if (Mapping.AxisName == Right) Index = Mapping.Scale < 0.f ? 1 : 3;
                 else continue;
                 if (Keys[Index].IsEmpty()) Keys[Index] = KeyName(Mapping.Key);
+            }
+            if (Player)
+            {
+                using EDirection = FrontRoomsKeyboardMovementBinding::EDirection;
+                constexpr EDirection Order[] = {EDirection::Forward, EDirection::Left, EDirection::Back, EDirection::Right};
+                for (int32 I = 0; I < UE_ARRAY_COUNT(Order); ++I)
+                {
+                    const auto Key = FrontRoomsKeyboardMovementBinding::Current(*Player, Order[I]);
+                    if (Key.IsValid()) Keys[I] = KeyName(Key);
+                }
             }
 
             TArray<FString, TInlineAllocator<4>> BoundKeys;
@@ -153,10 +152,13 @@ namespace FrontRoomsTitleControlsLegend
             return Words;
         };
 
-        const FString Move = bPad ? Translate(TEXTVIEW("LEFT STICK")) : MoveKeys(*GetDefault<UInputSettings>());
+        const FString Move = bPad ? Translate(TEXTVIEW("LEFT STICK")) : MoveKeys(*GetDefault<UInputSettings>(), Player);
         const FString Look = Translate(bPad ? TEXTVIEW("RIGHT STICK") : TEXTVIEW("MOUSE"));
-        const FString Sprint = bPad ? PadSprint(Device) : TEXT("CTRL");
-        const FString Slow = bPad ? Translate(TEXTVIEW("HALF TILT")) : TEXT("SHIFT");
+        namespace Keyboard = FrontRoomsDesktopKeyboardProfile;
+        const FString Sprint = bPad ? PadLabel(Device, Player, FrontRoomsDesktopPadBinding::EAction::Sprint) :
+            Keyboard::Label(Keyboard::Key(Player, Keyboard::EAction::Sprint));
+        const FString Slow = bPad ? Translate(TEXTVIEW("HALF TILT")) :
+            Keyboard::Label(Keyboard::Key(Player, Keyboard::EAction::Slow));
         return {
             Pair(TEXTVIEW("{0}  MOVE"), Move),
             Pair(TEXTVIEW("{0}  LOOK"), Look),

@@ -5,8 +5,11 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
 #include "FrontRoomsPhoneText.h"
+#include "GameFramework/PlayerState.h"
+#include "GameFramework/WorldSettings.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/AutomationTest.h"
@@ -74,8 +77,13 @@ bool FFrontRoomsExitSignWorldTextTest::RunTest(const FString&)
         World->DestroyWorld(false);
         GEngine->DestroyWorldContext(World);
     };
+    auto* SettingsActor = World->GetWorldSettings();
+    if (!TestNotNull(TEXT("The isolated world has gameplay settings"), SettingsActor)) return false;
+    World->InitializeActorsForPlay(FURL());
+    SettingsActor->NotifyBeginPlay();
+
     auto* Owner = World->SpawnActor<AActor>();
-    if (!TestNotNull(TEXT("Created actual mount owner"), Owner)) return false;
+    if (!TestTrue(TEXT("The sign mount owner has entered gameplay"), Owner && Owner->HasActorBegunPlay())) return false;
     auto* Root = NewObject<USceneComponent>(Owner);
     Owner->SetRootComponent(Root);
     Root->RegisterComponent();
@@ -89,12 +97,20 @@ bool FFrontRoomsExitSignWorldTextTest::RunTest(const FString&)
         if (!TestTrue(TEXT("The production exit environment mounts the actual sign"),
             BuildFrontRoomsExitEnvironment(*Owner, *Root, {}, Threshold, Variant != 0, Mount.Art))) return false;
         auto* Sign = Mount.Art.ExitSign.Get();
-        if (!TestTrue(TEXT("Sign refresh remains registered and eligible while the campaign is paused"),
-            Sign && Sign->IsRegistered() && Sign->IsComponentTickEnabled() && Sign->PrimaryComponentTick.bTickEvenWhenPaused)) return false;
+        if (!TestTrue(TEXT("Sign refresh is registered by gameplay and eligible to run while the world is paused"),
+            Sign && Sign->IsRegistered() && Sign->HasBegunPlay() && Sign->IsComponentTickEnabled() &&
+            Sign->PrimaryComponentTick.IsTickFunctionRegistered() && Sign->PrimaryComponentTick.bTickEvenWhenPaused)) return false;
         Mount.Pose = Sign->GetRelativeTransform();
         Mount.Housing = SignSlot(*Sign, TEXT("M_ExitSign_Housing"));
         if (!TestNotNull(TEXT("Original authored housing material is present"), Mount.Housing)) return false;
     }
+
+    auto* Pauser = World->SpawnActor<APlayerState>();
+    if (!TestNotNull(TEXT("Created isolated pause owner"), Pauser)) return false;
+    SettingsActor->SetPauserPlayerState(Pauser);
+    ON_SCOPE_EXIT { SettingsActor->SetPauserPlayerState(nullptr); };
+    if (!TestTrue(TEXT("The engine recognizes the fixture world as paused"), World->IsPaused())) return false;
+    const double FrozenWorldTime = World->GetTimeSeconds();
 
     const TCHAR* Codes[] = {
         TEXT("en"), TEXT("de"), TEXT("es"), TEXT("fr"), TEXT("ja"), TEXT("ko"),
@@ -108,10 +124,12 @@ bool FFrontRoomsExitSignWorldTextTest::RunTest(const FString&)
             return false;
         const FString Locale = ExpectedLanguage.Replace(TEXT("-"), TEXT("_"));
         const FString MaterialRoot = FString::Printf(TEXT("/Game/FrontRooms/RuntimeMaterials/Print/ExitSign/%s/"), *Locale);
+        World->Tick(LEVELTICK_All, 1.f / 60.f);
+        if (!TestTrue(TEXT("The real world pause phase leaves simulation time frozen"), World->GetTimeSeconds() == FrozenWorldTime))
+            return false;
         for (auto& Mount : Mounts)
         {
             auto* Sign = Mount.Art.ExitSign.Get();
-            Sign->TickComponent(0.f, LEVELTICK_PauseTick, &Sign->PrimaryComponentTick);
             const FString MeshRoot = Locale == TEXT("en")
                 ? TEXT("/Game/FrontRooms/UnityImported/Props/")
                 : FString::Printf(TEXT("/Game/FrontRooms/UnityImported/WorldText/%s/Props/Models/"), *Locale);

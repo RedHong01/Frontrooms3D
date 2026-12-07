@@ -275,7 +275,23 @@ public:
             if (Now < ClosingAt) return false;
             if (!Test.TestTrue(TEXT("The production close-up suspends ordinary phone use and keeps the card unfiled"),
                 Floor && Shot->IsReading() && !Phone->IsLiveForPhone() && !Card && CountMarks(*Floor) == 0)) return true;
-            if (Evidence == EChargerEvidence::Card && !Audit.Ready(Test, *Viewport, TEXT("charger-card-closeup"), Map->Seed)) return false;
+            if (Evidence == EChargerEvidence::Card && Audit.IsEnabled())
+            {
+                const auto* Camera = Pawn->FindComponentByClass<UCameraComponent>();
+                const FIntPoint Size = Viewport->Viewport->GetSizeXY();
+                if (!Test.TestTrue(TEXT("The live charger close-up has a valid camera and viewport"),
+                    Camera && Size.GetMin() > 0)) return true;
+                const double ExpectedFov = FMath::RadiansToDegrees(2. * FMath::Atan(
+                    double(Size.X) / Size.Y * FMath::Tan(FMath::DegreesToRadians(18.))));
+                // A wall-clock delay may end during the zoom in a slow DX12 test.
+                // Wait at the source reading lens for the temporal image to settle.
+                if (!FMath::IsNearlyEqual(double(Camera->FieldOfView), ExpectedFov, .02))
+                {
+                    StableReadFrames = 0;
+                    return false;
+                }
+                if (++StableReadFrames < 24 || !Audit.Ready(Test, *Viewport, TEXT("charger-card-closeup"), Map->Seed)) return false;
+            }
             Key(EKeys::E, IE_Pressed);
             bUseDown = true;
             Stage = EStage::Filed;
@@ -614,6 +630,7 @@ private:
     EStage Stage = EStage::Handoff;
     double NextTitlePress = 0.;
     double ClosingAt = 0.;
+    int32 StableReadFrames = 0;
     double UsedAt = 0.;
     FrontRoomsCampaignFloorTestAccess::FFirstLowerFloor LowerFloor;
     int32 HandoffFrames = 0;

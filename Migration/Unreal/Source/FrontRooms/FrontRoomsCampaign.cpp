@@ -1,6 +1,6 @@
 #include "FrontRoomsCampaign.h"
+#include "FrontRoomsDesktopKeyboardProfile.h"
 #include "FrontRoomsDesktopPadBinding.h"
-#include "FrontRoomsDesktopUseBinding.h"
 #include "FrontRoomsMobileHapticsSubsystem.h"
 #include "FrontRoomsTouchDisplay.h"
 #include "FrontRoomsPhoneCjkFace.h"
@@ -155,16 +155,17 @@ AFrontRoomsCampaignController::AFrontRoomsCampaignController()
 void AFrontRoomsCampaignController::SetupInputComponent()
 {
     Super::SetupInputComponent();
-    FrontRoomsDesktopUseBinding::Restore(*this);
+    FrontRoomsDesktopKeyboardProfile::Restore(*this);
     FrontRoomsDesktopPadBinding::Restore(*this);
-    InputComponent->BindKey(EKeys::R, IE_Pressed, this, &AFrontRoomsCampaignController::RetryCampaign).bExecuteWhenPaused = true;
+    InputComponent->BindAction(TEXT("FrontRoomsKeyboardEndRun"), IE_Pressed, this,
+        &AFrontRoomsCampaignController::RetryCampaign).bExecuteWhenPaused = true;
     for (const FKey& Key : {EKeys::Q, EKeys::Gamepad_LeftShoulder})
     {
         auto& Tab = InputComponent->BindKey(Key, IE_Pressed, this, &AFrontRoomsCampaignController::PreviousSettingsTab);
         Tab.bExecuteWhenPaused = true;
         Tab.bConsumeInput = false;
     }
-    for (const FKey& Key : {EKeys::E, EKeys::Gamepad_RightShoulder})
+    for (const FKey& Key : {EKeys::E, EKeys::Tab, EKeys::Gamepad_RightShoulder})
     {
         auto& Tab = InputComponent->BindKey(Key, IE_Pressed, this, &AFrontRoomsCampaignController::NextSettingsTab);
         Tab.bExecuteWhenPaused = true;
@@ -870,6 +871,8 @@ void AFrontRoomsTitleCamera::FinishTitle(AFrontRoomsProceduralWorld& World)
 {
     const auto Handoff = Stream.BeginPlay();
     if (!Handoff) return;
+    LogoAtHandoff = Stream.LogoOpacity();
+    LogoExitAt = FPlatformTime::Seconds();
     Warmup.Tick(0.f, false, false, false, false, true);
     ApplyCurtainAudio(1.f);
     Runtime = &World;
@@ -928,7 +931,7 @@ void AFrontRoomsTitleCamera::Tick(float DeltaSeconds)
             Destroy();
             return;
         }
-        if (Stream.LogoOpacity() <= 0.0f && Overlay)
+        if (GetLogoOpacity() <= 0.0f && Overlay)
         {
             Overlay->RemoveFromParent();
             Overlay = nullptr;

@@ -1,0 +1,17 @@
+#include "/Engine/Public/Platform.ush"
+
+Texture2D CameraColor;
+SamplerState CameraSampler;
+float2 SampleMin;
+float2 SampleMax;
+float PaperWhiteNits;
+
+float4 MainPS(noperspective float4 UVAndScreenPos : TEXCOORD0) : SV_Target0
+{
+    float2 UV = clamp(UVAndScreenPos.xy, SampleMin, SampleMax);
+    float3 ScRGB = CameraColor.SampleLevel(CameraSampler, UV, 0).rgb;
+
+    // scRGB encodes 80 cd/m^2 as 1.0. The sRGB render target encodes the
+    // linear UI result. The main view keeps its original HDR signal.
+    return float4(saturate(ScRGB * (80.0 / PaperWhiteNits)), 1.0);
+}

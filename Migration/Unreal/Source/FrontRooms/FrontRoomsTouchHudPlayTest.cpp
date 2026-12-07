@@ -22,6 +22,7 @@
 #include "Misc/Parse.h"
 #include "Framework/Application/SlateApplication.h"
 #include "UnrealClient.h"
+#include "Widgets/Input/SSlider.h"
 #include "Widgets/Layout/SExpandableArea.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SViewport.h"
@@ -132,23 +133,39 @@ namespace
             constexpr int32 Stops[] = {50, 0, 100};
             if (MotionStep <= UE_ARRAY_COUNT(Stops))
             {
-                const int32 Percent = Stops[MotionStep - 1];
                 const auto Window = Viewport.GetWindow();
                 if (!Window) return EMenuResult::Wait;
-                const auto Target = FindTaggedWidget(Window.ToSharedRef(),
-                    FName(*FString::Printf(TEXT("FrontRooms.Motion.%d"), Percent)));
+                const auto Target = FindTaggedWidget(Window.ToSharedRef(), TEXT("FrontRooms.Motion.Slider"));
                 auto& Slate = FSlateApplication::Get();
-                if (!Target || !Slate.SetKeyboardFocus(Target, EFocusCause::Navigation)) return EMenuResult::Wait;
-                ConfirmMenuChoice(Slate);
+                if (!Target || (GFrameCounter < MotionReadyFrame) ||
+                    (!Target->HasKeyboardFocus() && !Slate.SetKeyboardFocus(Target, EFocusCause::Navigation)))
+                    return EMenuResult::Wait;
+                const auto Slider = StaticCastSharedPtr<SSlider>(Target);
+                if (!bMotionCaptured)
+                {
+                    ConfirmMenuChoice(Slate);
+                    bMotionCaptured = true;
+                }
+                const int32 Percent = Stops[MotionStep - 1];
+                const int32 Displayed = FMath::RoundToInt(Slider->GetValue() * 100.f);
+                if (Displayed != Percent)
+                {
+                    const FKeyEvent Direction(Displayed > Percent ? EKeys::Left : EKeys::Right, FModifierKeysState(), 0, false, 0, 0);
+                    Slate.ProcessKeyDownEvent(Direction);
+                    Slate.ProcessKeyUpEvent(Direction);
+                    MotionReadyFrame = GFrameCounter + 2;
+                    return EMenuResult::Wait;
+                }
 
                 const auto* Value = IConsoleManager::Get().FindConsoleVariable(TEXT("FrontRooms.Phone.CameraMotion"));
                 int32 Stored = -1;
-                if (!Test.TestTrue(FString::Printf(TEXT("Choosing %d changes active motion and the saved preference"), Percent),
+                if (!Test.TestTrue(FString::Printf(TEXT("The handheld slider at %d changes active motion and the saved preference"), Percent),
                     Value && FMath::IsNearlyEqual(Value->GetFloat(), Percent * .01f) && GConfig &&
                     GConfig->GetInt(TEXT("FrontRooms.Comfort"), TEXT("CameraMotion"), Stored, GGameUserSettingsIni) && Stored == Percent))
                     return EMenuResult::Failed;
                 ++MotionStep;
                 if (MotionStep <= UE_ARRAY_COUNT(Stops)) return EMenuResult::Wait;
+                ConfirmMenuChoice(Slate);
                 Mode.StepSettingsTab(Player, OriginalTab - 1);
                 if (!Test.TestEqual(TEXT("Comfort returns to the original settings tab"), Mode.GetPauseTabForTest(), OriginalTab))
                     return EMenuResult::Failed;
@@ -185,27 +202,18 @@ namespace
                 return Target && Slate.SetKeyboardFocus(Target, EFocusCause::Navigation);
             };
 
-            const auto FindPreviewTitle = [&Find](const TCHAR* Code)
-            {
-                return StaticCastSharedPtr<STextBlock>(Find(FName(*FString::Printf(TEXT("FrontRooms.Language.Preview.%s"), Code))));
-            };
-
             if (LanguageStep == 2)
             {
-                if (!FindPreviewTitle(TEXT("en")) || !Focus(TEXT("ja"))) return EMenuResult::Wait;
+                if (!Focus(TEXT("ja"))) return EMenuResult::Wait;
                 ++LanguageStep;
                 return EMenuResult::Wait;
             }
             if (LanguageStep == 3)
             {
-                const auto Japanese = FindPreviewTitle(TEXT("ja"));
-                if (!Japanese) return EMenuResult::Wait;
-                const double Now = FPlatformTime::Seconds();
-                if (JapanesePreviewAt < 0.) JapanesePreviewAt = Now;
-                if (Now - JapanesePreviewAt < .18) return EMenuResult::Wait;
-                if (!Test.TestTrue(TEXT("Focusing a real charm shows the original localized evacuation print before choosing"),
-                    FrontRoomsPhoneText::Language() == TEXT("en") &&
-                    Japanese->GetText().ToString() == FrontRoomsPhoneText::Translate(TEXT("EVACUATION PLAN \u00b7 LEVEL 0"), TEXT("ja"))))
+                const auto Japanese = Find(TEXT("FrontRooms.Language.Grid.ja"));
+                if (!Japanese || !Japanese->HasKeyboardFocus()) return EMenuResult::Wait;
+                if (!Test.TestTrue(TEXT("The handheld grid shows the actual Japanese choice without changing language on focus"),
+                    FrontRoomsPhoneText::Language() == TEXT("en")))
                     return EMenuResult::Failed;
                 FString FramePath;
                 if (FParse::Value(FCommandLine::Get(), TEXT("FrontRoomsLanguageScreenshot="), FramePath))
@@ -509,11 +517,12 @@ namespace
         TWeakObjectPtr<AFrontRoomsProceduralWorld> WarmSlot;
         double Deadline, NextStart = 0.;
         int32 Step = 0, HandoffFrames = 0, TabCheck = 0, OriginalTab = 0, LanguageStep = 0;
-        double JapanesePreviewAt = -1.;
 #if PLATFORM_WINDOWS
         int32 GraphicsStep = 0;
 #endif
         int32 MotionStep = 0;
+        uint64 MotionReadyFrame = 0;
+        bool bMotionCaptured = false;
         bool bReleaseTitle = false;
     };
 }

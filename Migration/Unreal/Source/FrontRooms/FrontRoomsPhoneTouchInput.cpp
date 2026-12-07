@@ -1,4 +1,5 @@
 #include "FrontRoomsCampaign.h"
+#include "FrontRoomsDesktopPadBinding.h"
 #include "FrontRoomsMobileHapticsSubsystem.h"
 #include "FrontRoomsTouchDisplay.h"
 #include "FrontRoomsLandingTranscript.h"
@@ -784,7 +785,8 @@ private:
         if (Player.IsLookInputIgnored() || (Player.GetWorld() && Player.GetWorld()->IsPaused())) return;
         if (auto* Pawn = Cast<AFrontRoomsProceduralPreviewCharacter>(Player.GetPawn()))
         {
-            const auto Degrees = touch::LookDegrees(Delta, 100.f, false);
+            const auto Speed = FrontRoomsTouchDisplay::ControlPreference(FrontRoomsTouchDisplay::EControlPreference::LookSpeed);
+            const auto Degrees = touch::LookDegrees(Delta, float(Speed), Pawn->IsLookPitchInverted());
             Pawn->AddTouchLook({Degrees.x, Degrees.y});
         }
     }
@@ -1214,6 +1216,9 @@ void AFrontRoomsCampaignController::PlayerTick(float DeltaSeconds)
 
 bool AFrontRoomsCampaignController::InputKey(const FInputKeyEventArgs& Params)
 {
+    if (IsLocalController() && Params.Event == IE_Pressed && !Params.bIsTouchEvent)
+        if (auto* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AFrontRoomsCampaignMode>() : nullptr;
+            Mode && Mode->HandleDesktopSettingsPreviewKey(Params.Key)) return true;
     if (IsLocalController() && WantsTouchControls())
     {
         if (!PhoneTouchInput) PhoneTouchInput = MakeShared<FFrontRoomsPhoneTouchInput>();
@@ -1226,6 +1231,19 @@ bool AFrontRoomsCampaignController::InputKey(const FInputKeyEventArgs& Params)
     }
     if (IsLocalController() && !Params.bIsTouchEvent)
     {
+        if (SettingsPadRelease.IsValid() && Params.Key == SettingsPadRelease)
+        {
+            if (Params.Event == IE_Repeat) return true;
+            SettingsPadRelease = FKey();
+            if (Params.Event == IE_Released) return true;
+        }
+        const auto* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AFrontRoomsCampaignMode>() : nullptr;
+        if (Mode && Mode->IsCampaignPaused() && Params.IsGamepad())
+        {
+            using namespace FrontRoomsDesktopPadBinding;
+            // Slate owns these buttons during Settings, including the release after a board folds.
+            if (Params.Key == Key(this, EAction::Use) || Params.Key == Key(this, EAction::Back)) return true;
+        }
         if (auto* Camera = Cast<AFrontRoomsTitleCamera>(GetViewTarget()))
         {
             if (Params.Event == IE_Pressed && !Params.Key.IsAnalog())

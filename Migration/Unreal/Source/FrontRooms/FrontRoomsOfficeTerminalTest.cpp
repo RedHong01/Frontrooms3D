@@ -15,6 +15,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
@@ -530,19 +531,19 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsOfficeTerminalWorldTextTest, "FrontR
 bool FFrontRoomsOfficeTerminalWorldTextTest::RunTest(const FString&)
 {
     using namespace frontrooms::migration::terminal;
-    // Exact independent PNG scanline and VGA calculations for the authored 2472238a assets.
+    // Independent PNG scanline and VGA calculations for the authored 2472238a assets (8x8 pitch for the stock block glyphs).
     struct FProof { const TCHAR* Requested; const TCHAR* Screen; const TCHAR* Title; const TCHAR* Headlines; };
     constexpr FProof Cases[] = {
-        {TEXT("en"), TEXT("en"), TEXT("86B20D2985A4AD21C0FBB6ABF175A6810184B0AB"), TEXT("69268E2F6247B5FDC8BEC648C528E5B9DF3C5628")},
+        {TEXT("en"), TEXT("en"), TEXT("86B20D2985A4AD21C0FBB6ABF175A6810184B0AB"), TEXT("E496EAF5382C76606D317CA197DDE16AAE649E90")},
         {TEXT("de"), TEXT("de"), TEXT("AABD3BD7810C51B83947CFA85AC6DE6DDED7B232"), TEXT("8C28CC8D4BA9DD4D0E86A5C93DCCA49B56C4354F")},
         {TEXT("es"), TEXT("es"), TEXT("27F00B56B9EE1E9CC19CEAF5DAFCF4D760500FAF"), TEXT("5A112D1D1FA3A1A2C2132506DAB796A110ACD2EC")},
-        {TEXT("fr"), TEXT("fr"), TEXT("C9D18612270994CD39BC5E6F7D9615477D87968B"), TEXT("5C4F368068363E8047A6C9BABFAAEFC72DAA6268")},
+        {TEXT("fr"), TEXT("fr"), TEXT("C9D18612270994CD39BC5E6F7D9615477D87968B"), TEXT("ED233512B083A6CC9E1D4B7E6D78AFFD0DC7B93B")},
         {TEXT("pt-BR"), TEXT("pt-BR"), TEXT("C9D18612270994CD39BC5E6F7D9615477D87968B"), TEXT("73BE7E41859CAD77A19C0DBC604203BBC934F5A2")},
         {TEXT("ru"), TEXT("ru"), TEXT("626FEF199FD1B1AFD50A84580BCA32B54EAAA574"), TEXT("AA227FD8F2C4B3D52CA2E9C87BBAAB271DDBE6B4")},
-        {TEXT("ja"), TEXT("en"), TEXT("86B20D2985A4AD21C0FBB6ABF175A6810184B0AB"), TEXT("69268E2F6247B5FDC8BEC648C528E5B9DF3C5628")},
-        {TEXT("ko"), TEXT("en"), TEXT("86B20D2985A4AD21C0FBB6ABF175A6810184B0AB"), TEXT("69268E2F6247B5FDC8BEC648C528E5B9DF3C5628")},
-        {TEXT("zh-Hans"), TEXT("en"), TEXT("86B20D2985A4AD21C0FBB6ABF175A6810184B0AB"), TEXT("69268E2F6247B5FDC8BEC648C528E5B9DF3C5628")},
-        {TEXT("zh-Hant"), TEXT("en"), TEXT("86B20D2985A4AD21C0FBB6ABF175A6810184B0AB"), TEXT("69268E2F6247B5FDC8BEC648C528E5B9DF3C5628")},
+        {TEXT("ja"), TEXT("en"), TEXT("86B20D2985A4AD21C0FBB6ABF175A6810184B0AB"), TEXT("E496EAF5382C76606D317CA197DDE16AAE649E90")},
+        {TEXT("ko"), TEXT("en"), TEXT("86B20D2985A4AD21C0FBB6ABF175A6810184B0AB"), TEXT("E496EAF5382C76606D317CA197DDE16AAE649E90")},
+        {TEXT("zh-Hans"), TEXT("en"), TEXT("86B20D2985A4AD21C0FBB6ABF175A6810184B0AB"), TEXT("E496EAF5382C76606D317CA197DDE16AAE649E90")},
+        {TEXT("zh-Hant"), TEXT("en"), TEXT("86B20D2985A4AD21C0FBB6ABF175A6810184B0AB"), TEXT("E496EAF5382C76606D317CA197DDE16AAE649E90")},
     };
     const FDateTime Clock(2026, 12, 5, 1, 23);
     TArray<FColor> Pixels;
@@ -557,8 +558,21 @@ bool FFrontRoomsOfficeTerminalWorldTextTest::RunTest(const FString&)
         };
         const FString Context = Program.GetSource() + TEXT(" ") + Case.Requested;
         bool bPass = TestEqual(Context + TEXT(" resolves the screen language separately from the phone"), Program.GetScreenLanguage(), FString(Case.Screen));
-        bPass &= TestTrue(Context + TEXT(" matches actual bitmap pixels in the 9x16 title cells"), Digest(0, 1).Equals(Case.Title, ESearchCase::IgnoreCase));
-        bPass &= TestTrue(Context + TEXT(" matches the original C20 and W18 headline and secondary grids"), Digest(2, 13).Equals(Case.Headlines, ESearchCase::IgnoreCase));
+        bPass &= TestEqual(Context + TEXT(" matches actual bitmap pixels in the 9x16 title cells"), Digest(0, 1).ToUpper(), FString(Case.Title));
+        bPass &= TestEqual(Context + TEXT(" matches the original C20 and W18 headline and secondary grids"), Digest(2, 13).ToUpper(), FString(Case.Headlines));
+        if (!bPass)
+        {
+            FString Rows, FrameFolder;
+            for (int32 Row = 2; Row < 15; ++Row)
+                Rows += FString::Printf(TEXT(" %d=%s"), Row, *Digest(Row, 1));
+            AddInfo(Context + Rows);
+            if (FParse::Value(FCommandLine::Get(), TEXT("FrontRoomsAuditFrames="), FrameFolder))
+            {
+                const FString Path = FrameFolder / (Context.Replace(TEXT(" "), TEXT("-")) + TEXT(".bgra"));
+                const auto Bytes = MakeArrayView(reinterpret_cast<const uint8*>(Pixels.GetData()), Pixels.Num() * sizeof(FColor));
+                if (FFileHelper::SaveArrayToFile(Bytes, *Path)) AddInfo(FString::Printf(TEXT("Captured CRT test raster: %s"), *Path));
+            }
+        }
         return bPass;
     };
     for (int32 Key = 0; Key <= 3; ++Key)

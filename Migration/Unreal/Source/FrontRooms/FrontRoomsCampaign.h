@@ -40,6 +40,7 @@ public:
     bool InputTouch(const FTouchId Id, const ETouchType::Type Type, const FVector2D& Location,
         const float Force, const uint64 Timestamp) override;
     void FlushPressedKeys() override;
+    void SuppressSettingsPadRelease(FKey Key) { SettingsPadRelease = Key; }
     void SubmitGameplayTouchFrame(AFrontRoomsProceduralPreviewCharacter& ControlledCharacter);
     bool UsesTouchActionPrompt() const;
     bool UsesHandsetTouchLayout() const;
@@ -58,6 +59,7 @@ protected:
 private:
     TSharedPtr<FFrontRoomsPhoneTouchInput> PhoneTouchInput;
     TSet<FTouchId> TitleFingers;
+    FKey SettingsPadRelease;
     TOptional<EFrontRoomsTitleInput> TitleInput;
     FVector2D KeyTouchLook = FVector2D::ZeroVector;
 
@@ -186,6 +188,8 @@ private:
     TWeakObjectPtr<APlayerController> Viewer;
     int32 Terminal = INDEX_NONE;
     double TitleWaterSeconds = 0.;
+    double LogoExitAt = -1.;
+    float LogoAtHandoff = 0.f;
     frontrooms::title_start_strip::Retirement StartStripRetirement;
     bool bRetiringLights = false;
     TMap<TWeakObjectPtr<ULocalLightComponent>, float> RetiringLights;
@@ -241,6 +245,7 @@ public:
     bool TryAgain(APlayerController& Player, bool bDelayedInput);
     void ToggleCampaignPause(APlayerController& Player);
     void StepSettingsTab(APlayerController& Player, int32 Direction);
+    bool HandleDesktopSettingsPreviewKey(FKey Key);
     void EndCampaignFromPause(APlayerController& Player);
     bool IsCampaignPaused() const { return bCampaignPaused; }
 #if WITH_DEV_AUTOMATION_TESTS

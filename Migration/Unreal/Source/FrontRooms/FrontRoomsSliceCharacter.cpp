@@ -3,6 +3,8 @@
 #include "FrontRoomsSliceGameMode.h"
 #include "FrontRoomsPlayerRunMeter.h"
 #include "FrontRoomsPlayerAudio.h"
+#include "FrontRoomsDesktopPadBinding.h"
+#include "FrontRoomsDesktopKeyboardProfile.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -206,16 +208,22 @@ frontrooms::migration::PlayerGait AFrontRoomsSliceCharacter::GetPlayerGait() con
 bool AFrontRoomsSliceCharacter::IsSprintInputHeld() const
 {
     if (bSprintRequested || bTouchSprintHeld) return true;
-    const APlayerController* Player = Cast<APlayerController>(GetController());
-    return Player && (Player->IsInputKeyDown(EKeys::LeftControl) ||
-        Player->IsInputKeyDown(EKeys::RightControl) || Player->IsInputKeyDown(EKeys::Gamepad_LeftShoulder));
+    const auto* Player = Cast<APlayerController>(GetController());
+    namespace Keyboard = FrontRoomsDesktopKeyboardProfile;
+    namespace Pad = FrontRoomsDesktopPadBinding;
+    const FKey& FixedKeyboardSprint = (PLATFORM_MAC || PLATFORM_IOS) ? EKeys::RightAlt : EKeys::RightControl;
+    return Player && (Player->IsInputKeyDown(Keyboard::Key(Player, Keyboard::EAction::Sprint)) ||
+        Player->IsInputKeyDown(FixedKeyboardSprint) || Player->IsInputKeyDown(EKeys::Gamepad_LeftThumbstick) ||
+        Player->IsInputKeyDown(Pad::Key(Player, Pad::EAction::Sprint)));
 }
 
 void AFrontRoomsSliceCharacter::AdvanceAuthoredMovement(float DeltaSeconds, bool bPhoneSlow, bool bBlockMovement, bool bFreezeClock)
 {
     if (!bUseAuthoredMovement) return;
     const APlayerController* Player = Cast<APlayerController>(GetController());
-    const bool bSlowInput = Player && (Player->IsInputKeyDown(EKeys::LeftShift) || Player->IsInputKeyDown(EKeys::RightShift));
+    namespace Keyboard = FrontRoomsDesktopKeyboardProfile;
+    const bool bSlowInput = Player && (Player->IsInputKeyDown(Keyboard::Key(Player, Keyboard::EAction::Slow)) ||
+        Player->IsInputKeyDown(EKeys::RightShift));
     LastMoveInput = GetPlayerMoveIntent();
     const frontrooms::migration::PlayerMoveInput Input{ static_cast<float>(LastMoveInput.X), static_cast<float>(LastMoveInput.Y),
         IsSprintInputHeld(), bSlowInput, bPhoneSlow, bBlockMovement, bFreezeClock };

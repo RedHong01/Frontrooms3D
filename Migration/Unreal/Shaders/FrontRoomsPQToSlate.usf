@@ -1,0 +1,40 @@
+#include "/Engine/Public/Platform.ush"
+
+Texture2D CameraColor;
+int2 CameraExtent;
+int2 ViewMin;
+int2 ViewMax;
+float PaperWhiteNits;
+float3 ToRed;
+float3 ToGreen;
+float3 ToBlue;
+
+float3 ST2084ToNits(float3 PQ)
+{
+    const float M1 = 2610.0 / 16384.0;
+    const float M2 = 2523.0 / 32.0;
+    const float C1 = 3424.0 / 4096.0;
+    const float C2 = 2413.0 / 128.0;
+    const float C3 = 2392.0 / 128.0;
+    const float3 Root = pow(saturate(PQ), 1.0 / M2);
+    return 10000.0 * pow(max(Root - C1, 0.0) / (C2 - C3 * Root), 1.0 / M1);
+}
+
+float3 ReadNits(int2 Pixel)
+{
+    return ST2084ToNits(CameraColor.Load(int3(clamp(Pixel, ViewMin, ViewMax), 0)).rgb);
+}
+
+float4 MainPS(noperspective float4 UVAndScreenPos : TEXCOORD0) : SV_Target0
+{
+    const float2 Position = UVAndScreenPos.xy * CameraExtent - 0.5;
+    const int2 Lower = int2(floor(Position));
+    const float2 Blend = frac(Position);
+
+    // PQ is nonlinear. Filter in linear light before converting the primaries.
+    const float3 UpperRow = lerp(ReadNits(Lower), ReadNits(Lower + int2(1, 0)), Blend.x);
+    const float3 LowerRow = lerp(ReadNits(Lower + int2(0, 1)), ReadNits(Lower + int2(1, 1)), Blend.x);
+    const float3 Rec2020 = lerp(UpperRow, LowerRow, Blend.y);
+    const float3 SRGB = float3(dot(ToRed, Rec2020), dot(ToGreen, Rec2020), dot(ToBlue, Rec2020)) / PaperWhiteNits;
+    return float4(saturate(SRGB), 1.0);
+}

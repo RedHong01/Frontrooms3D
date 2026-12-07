@@ -11,6 +11,11 @@
       "Name": "FrontRooms",
       "Type": "Runtime",
       "LoadingPhase": "Default"
+    },
+    {
+      "Name": "FrontRoomsUICapture",
+      "Type": "Runtime",
+      "LoadingPhase": "PostConfigInit"
     }
   ],
   "Plugins": [

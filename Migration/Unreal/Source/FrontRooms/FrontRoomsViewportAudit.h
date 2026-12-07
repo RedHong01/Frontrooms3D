@@ -17,7 +17,10 @@ namespace FrontRoomsViewportAudit
     class FFrame
     {
     public:
-        FFrame() { FParse::Value(FCommandLine::Get(), TEXT("FrontRoomsAuditFrames="), Directory); }
+        explicit FFrame(FIntPoint InSize = FIntPoint(1920, 1080)) : Size(InSize)
+        {
+            FParse::Value(FCommandLine::Get(), TEXT("FrontRoomsAuditFrames="), Directory);
+        }
         bool IsEnabled() const { return !Directory.IsEmpty(); }
 
         bool Ready(FAutomationTestBase& Test, const UGameViewportClient& Client,
@@ -40,8 +43,8 @@ namespace FrontRoomsViewportAudit
             auto& Files = IFileManager::Get();
             if (!bRequested)
             {
-                if (Client.Viewport->GetSizeXY() != FIntPoint(1920, 1080))
-                    return Finish(Test, TEXT("requires an actual 1920 by 1080 game viewport"));
+                if (Client.Viewport->GetSizeXY() != Size)
+                    return Finish(Test, *FString::Printf(TEXT("requires an actual %d by %d game viewport"), Size.X, Size.Y));
                 if (Files.FileExists(*Path))
                     return Finish(Test, TEXT("is already present in the supplied output directory"));
                 if (!Files.MakeDirectory(*FPaths::GetPath(Path), true))
@@ -62,10 +65,10 @@ namespace FrontRoomsViewportAudit
                 return (uint32(Header[I]) << 24) | (uint32(Header[I + 1]) << 16)
                     | (uint32(Header[I + 2]) << 8) | uint32(Header[I + 3]);
             };
-            if (FMemory::Memcmp(Header, Png, sizeof(Png)) != 0 || Word(16) != 1920 || Word(20) != 1080)
+            if (FMemory::Memcmp(Header, Png, sizeof(Png)) != 0 || Word(16) != uint32(Size.X) || Word(20) != uint32(Size.Y))
                 return Finish(Test, TEXT("has a non-matching PNG header or dimensions"));
             bFinished = true;
-            Test.AddInfo(FString::Printf(TEXT("Captured 1920x1080 %s, seed %d, live viewport, %s"), *Stage, Seed, *Path));
+            Test.AddInfo(FString::Printf(TEXT("Captured %dx%d %s, seed %d, live viewport, %s"), Size.X, Size.Y, *Stage, Seed, *Path));
             return true;
         }
 
@@ -77,6 +80,7 @@ namespace FrontRoomsViewportAudit
             return true;
         }
 
+        const FIntPoint Size;
         FString Directory, Stage, Path;
         uint64 Earliest = 0;
         double Deadline = 0.0;
