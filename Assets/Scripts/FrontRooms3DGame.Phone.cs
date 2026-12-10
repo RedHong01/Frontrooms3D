@@ -128,6 +128,7 @@ public sealed partial class FrontRooms3DGame
         PhoneFloorReset();
         Event("phone", FrontRoomsPhoneLink.Present
             ? "run: the phone is here, " + Pct(FrontRoomsPhoneLink.Charge01) + " charge, no charger"
+            : FrontRoomsPhoneLink.IssueHeld ? "run: the guard's phone lies on the reception's guard desk; no phone until it is taken"
             : "run: no phone in this build (the map side waits for FrontRoomsPhoneLink.Phone)");
     }
 
@@ -548,6 +549,9 @@ public sealed partial class FrontRooms3DGame
             phoneReadKind = PlanOf(id);
             phoneReadKey = phoneReadKind != null && phoneReadKind != "q16" ? PlanKey(phoneReadKind, id, target) : null;
         }
+        // N5 (FrontRooms3DGame.OfficeTerminals.cs): a terminal's close-up counts here alone; its FLOOR PLAN page by the same count
+        // (教程设计's PH2, 12-09: every plan is stored at PlanReadSeconds of it open, never at the opening).
+        if (TerminalPlanCounts(target)) return;
         if (id == null || !FrontRoomsPhoneLink.Present) return;
         var dt = FrontRoomsInspect.Dt;
         phoneReadAge += dt;
@@ -679,6 +683,10 @@ public sealed partial class FrontRooms3DGame
                 var sheet = sheetDirector != null && target != null ? sheetDirector.SheetOf(target.gameObject) : null;
                 if (sheet != null) plan = FrontRoomsMapWorld.PhoneSheetPlan(floor, sheet.input, key);
                 break;
+            case "terminal":
+                // N5: the FLOOR PLAN page as it shows (FrontRooms3DGame.OfficeTerminals.cs).
+                plan = TerminalPhonePlan(target, key);
+                break;
         }
         if (plan == null)
         {
@@ -688,6 +696,8 @@ public sealed partial class FrontRooms3DGame
         FrontRoomsPhoneLink.StorePlan(plan);
         if (plan.stationShown && !plan.schematic) PhoneStationMark();
         phoneStoredOnce = true;
+        // 教程设计's RT (12-09): a note may wait for this floor's first plan on the phone (the VISITOR card's item 2: noteUse plan:n).
+        FrontRoomsPhoneLink.Happen("plan:" + floor.ToString(CultureInfo.InvariantCulture));
         Event("phone", "plan stored on floor " + floor + ": " + plan.source);
     }
 

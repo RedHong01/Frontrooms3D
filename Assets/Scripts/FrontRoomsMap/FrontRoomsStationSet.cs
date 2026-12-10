@@ -255,10 +255,21 @@ public sealed class FrontRoomsStationSet : MonoBehaviour
         if (spawned == null) return;
         PropsPlaced++;
         map.PhoneSetProp(p.kit, spawned, layout.floorStation);
-        // Only the renderers the kit shows: SetVisible turns them off and on again, and leaves the others as the kit made them.
-        foreach (var r in spawned.GetComponentsInChildren<Renderer>(true))
+        Adopt(spawned);
+        // Red 2026-12-09 (FrontRoomsMapWorld.ReceptionDesk.cs): the shut key cabinet, opened in place when the keys are out.
+        map.StationPropPlaced(p.kit, spawned);
+    }
+
+    /// <summary>
+    /// An object of the set's room shows and hides with it (the props; the map's open key cabinet, the reception's terminal and the
+    /// guard's phone): only the renderers the kit shows, so SetVisible turns them off and on again and leaves the others as made.
+    /// </summary>
+    public void Adopt(GameObject go)
+    {
+        if (go == null) return;
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
         {
-            if (!r.enabled) continue;
+            if (!r.enabled || renderers.Contains(r)) continue;
             r.enabled = visible;
             renderers.Add(r);
         }

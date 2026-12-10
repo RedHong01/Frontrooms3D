@@ -52,6 +52,12 @@ static partial class FrontRoomsGlassRTSystem
     static readonly int CeilingHeightId = Shader.PropertyToID("_CeilingHeight");
     static readonly int RTReceiveId = Shader.PropertyToID("_RTReceive");
     static readonly int LampFieldId = Shader.PropertyToID("_LampField");
+    // V1, the lamp lens dims with its lamp (FrontRoomsSurface.shader FRLampDip; research/relay_pursuit/50_lamp_territory.md
+    // section 3.1): the map's per-lens dip in the lens's property block, the global k a tool may set, and the shader's own k
+    // (FR_LAMP_DIP_K there; keep the two in step) while no tool holds one.
+    static readonly int LampDipId = Shader.PropertyToID("_FR_LampDip");
+    static readonly int LampDipKId = Shader.PropertyToID("_FR_LampDipK");
+    const float LampDipK = 1.0f;   // Red's pick, 2026-12-09 15:10 (FR_LAMP_DIP_K in FrontRoomsSurface.shader: keep the two in step)
 
     // ------------------------------------------------------------------ settings (internal knobs for the harness)
     /// <summary>Main-thread budget per frame for the sliced chunk work: the hierarchy walk, the registrations and the
@@ -1438,10 +1444,13 @@ static partial class FrontRoomsGlassRTSystem
     {
         if (i.r == null) return;
         Color c;
+        var dip = 1f;
         if (i.r.HasPropertyBlock())
         {
             i.r.GetPropertyBlock(block);
             c = block.GetColor(EmissionColorId);   // the value as passed: the GPU sees its sRGB->linear conversion
+            // V1: the lens's own dip, as FrontRoomsSurface draws the lens itself (exactly 1 with no dip in the block)
+            if (block.HasFloat(LampDipId)) dip = LensDip(block.GetFloat(LampDipId));
         }
         else
         {
@@ -1449,7 +1458,19 @@ static partial class FrontRoomsGlassRTSystem
             c = m != null && m.HasProperty(EmissionColorId) ? m.GetColor(EmissionColorId) : Color.black;
         }
         var l = c.linear;
-        i.emission.x = l.r; i.emission.y = l.g; i.emission.z = l.b;
+        i.emission.x = l.r * dip; i.emission.y = l.g * dip; i.emission.z = l.b * dip;
+    }
+
+    /// <summary>
+    /// V1 (research/relay_pursuit/50_lamp_territory.md section 3.1; FrontRoomsSurface.shader FRLampDip): the factor a lamp lens
+    /// with the map's dip <paramref name="dip"/> takes on top of its linear glow, pow(dip, k), so a lens reflected in glass dims
+    /// with the lens the player sees. Exactly 1 at a dip of 1 (every lens outside an override): the record is unchanged there.
+    /// </summary>
+    static float LensDip(float dip)
+    {
+        if (dip >= 1f) return 1f;
+        var k = Shader.GetGlobalFloat(LampDipKId);
+        return Mathf.Pow(Mathf.Max(dip, 1e-4f), k > 0f ? k : LampDipK);
     }
 
     /// <summary>Lens emission read for a frame: keeps the cached static record in step, and counts a change near the

@@ -777,6 +777,12 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
     public float DoorWeight => doorW;
     public float ListenWeight => listenW;
     public float DoorPhaseS => doorS;
+    /// <summary>BreakDoor's leaf guard (tools): how far the body stands back (m), the leaf found ahead of the feet (m, -1 none) and
+    /// the body's front lead over its feet before the guard (m).</summary>
+    public float BreakBack => breakBack;
+    public float BreakLeaf => breakLeaf;
+    public float BreakFront => breakFront;
+    public float BreakArm => breakArm;
     public float Top { get; private set; }
     public float PinOffset { get; private set; }
     public float Speed => speed;
@@ -1111,7 +1117,7 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
 #endif
 
         // ---- door phase
-        UpdateDoor(dt, doorSqueeze, playing, moving);
+        UpdateDoor(dt, doorSqueeze, playing, moving, state == FrontRoomsRelayRig.MotionState.BreakDoor);
         if (stepU >= 0f) StepDoor(dt);   // V6: a window's frame step
 
         // ---- blend
@@ -1201,6 +1207,8 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
 
         // ---- gait: foot locking and leg IK
         Legs(dt, walking, stepLen, run);
+        // ---- BreakDoor: the leaf guard (the whole body stands back from the shut leaf it hammers)
+        BreakGuard(dt, state, playing);
 
         // ---- write the bones
         var rootRot = transform.rotation;
@@ -1305,9 +1313,181 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
         return top;
     }
 
-    // ------------------------------------------------------------------ door
-    void UpdateDoor(float dt, float d, bool playing, bool moving)
+    // ------------------------------------------------------------------ the leaf guard (never through a door's leaf)
+    // Red 2026-12-06 13:47:20 (the store's door_break_00): the Relay's arm, hood and torso pass through the still-shut leaf it
+    // hammers. The hunter stands 0.45 m off the door line to break a door (FrontRoomsMapHunter, the level line's) while this body's
+    // room pose leads its feet by about a metre (the stoop, the hood, the last stride's boot). So:
+    //  - a probe looks ahead along the facing (10 Hz, dead-reckoned between probes): at 1.2 and 1.8 m up for a door's leaf (the
+    //    map's "Door leaf" collider), in any state; while breaking also at 2.6 m for the wall above the door (its face is the leaf's
+    //    plane within a few cm), and any collider counts;
+    //  - the whole body stands back until its front (every joint with the flesh round it, the hood's front points and lens with
+    //    its shell) keeps LeafClear in front of the leaf: it eases back as it walks up to a shut leaf (StandBackSpeed follows a run)
+    //    and in again at StandInSpeed once the leaf is gone (broken, open, swung aside), so it walks through as before;
+    //  - while breaking, the front is the most it reached in this break without the hammering arm (it stands back once, not with
+    //    each blow), and the hammering arm (the right, 02 section 2.6) swings as before but stops at the leaf: past it, the arm
+    //    turns back about the shoulder until the fist's knuckles meet the leaf's face, so each blow lands on the leaf.
+    const float LeafClear = .04f, HoodShell = .04f, FistReach = .10f, StandBackMax = 1.4f, StandBackSpeed = 5f, StandInSpeed = 1.2f;
+    const string LeafName = "Door leaf";
+    float breakBack, breakLeaf = -1f, breakFront, breakArm, breakReach, breakProbe;
+    bool[] inArmR;
+    bool wasBreaking;
+    // Whether a collider is a door's leaf, asked once a collider (its name read once: no allocation per probe after that).
+    readonly Dictionary<Collider, bool> leafKnown = new Dictionary<Collider, bool>(16);
+
+    void BreakGuard(float dt, FrontRoomsRelayRig.MotionState state, bool playing)
     {
+        var breaking = state == FrontRoomsRelayRig.MotionState.BreakDoor && playing;
+        var want = 0f;
+        var fwdW = transform.forward;
+        fwdW.y = 0f;
+        if (playing && fwdW.sqrMagnitude > 1e-6f)
+        {
+            fwdW.Normalize();
+            breakProbe -= dt;
+            // the break's end (the leaf bursts open or apart) is probed in its own frame, not up to 0.1 s later
+            if (wasBreaking != breaking) breakProbe = 0f;
+            wasBreaking = breaking;
+            if (breakLeaf > 0f) breakLeaf = Mathf.Max(.01f, breakLeaf - Mathf.Max(speed, 0f) * dt);
+            if (breakProbe <= 0f)
+            {
+                breakProbe = .1f;
+                var o = transform.position;
+                breakLeaf = -1f;
+                for (var k = 0; k < (breaking ? 3 : 2); k++)
+                {
+                    var hit = NearestLeaf(o + Vector3.up * (k == 0 ? 1.2f : k == 1 ? 1.8f : 2.6f), fwdW, 1.8f, !breaking);
+                    if (hit > 0f && (breakLeaf < 0f || hit < breakLeaf)) breakLeaf = hit;
+                }
+            }
+            if (breakLeaf > 0f)
+            {
+                if (inArmR == null)
+                {
+                    inArmR = new bool[boneCount];
+                    if (subArmR != null) for (var i = 0; i < subArmR.Length; i++) inArmR[subArmR[i]] = true;
+                }
+                // the body's front over its feet, in metres along the facing (before any stand-back of this frame)
+                var front = Mathf.Max(Lead(LocatorModel(locHoodTop), fwdW), Lead(LocatorModel(locHoodLow), fwdW)) + HoodShell;
+                front = Mathf.Max(front, Lead(LocatorModel(locLens), fwdW) + HoodShell);
+                var arm = float.MinValue;
+                for (var i = 0; i < boneCount; i++)
+                {
+                    var f = Lead(P[i], fwdW) + FistReach;
+                    if (inArmR[i]) arm = Mathf.Max(arm, f); else front = Mathf.Max(front, f);
+                }
+                breakFront = front;
+                if (breaking) breakReach = Mathf.Max(breakReach, front);   // the hammering arm stops at the leaf instead
+                else
+                {
+                    breakReach = 0f;
+                    front = Mathf.Max(front, arm);
+                }
+                want = Mathf.Clamp((breaking ? breakReach : front) - (breakLeaf - LeafClear), 0f, StandBackMax);
+            }
+            else breakReach = 0f;
+        }
+        else
+        {
+            breakLeaf = -1f;
+            breakReach = 0f;
+            breakProbe = 0f;
+            wasBreaking = false;
+        }
+        if (!breaking || breakLeaf <= 0f) breakArm = 0f;
+        breakBack = dt > 0f ? Mathf.MoveTowards(breakBack, want, dt * (want > breakBack ? StandBackSpeed : StandInSpeed)) : want;
+        if (breakBack > 0f)
+        {
+            var shift = transform.InverseTransformVector(-fwdW * breakBack);
+            for (var i = 0; i < boneCount; i++) P[i] += shift;
+        }
+        if (breaking && breakLeaf > 0f && subArmR != null && subArmR.Length > 0 && bArmR >= 0) StopArmAtLeaf(fwdW);
+    }
+
+    // The nearest hit ahead: only a door's leaf (leafOnly), or anything but this body (Nearest's rule).
+    float NearestLeaf(Vector3 from, Vector3 dir, float length, bool leafOnly)
+    {
+        if (!leafOnly) return Nearest(from, dir, length);
+        var n = Physics.RaycastNonAlloc(from, dir, rayHits, length, ~0, QueryTriggerInteraction.Ignore);
+        var best = -1f;
+        for (var i = 0; i < n; i++)
+        {
+            var c = rayHits[i].collider;
+            if (c == null) continue;
+            if (!leafKnown.TryGetValue(c, out var isLeaf))
+            {
+                if (leafKnown.Count > 96) leafKnown.Clear();
+                isLeaf = c.gameObject.name.StartsWith(LeafName, System.StringComparison.Ordinal);
+                leafKnown[c] = isLeaf;
+            }
+            if (!isLeaf) continue;
+            if (best < 0f || rayHits[i].distance < best) best = rayHits[i].distance;
+        }
+        return best;
+    }
+
+    // The hammering arm stops at the leaf: if its front (a joint with the glove round it) is past the leaf's face, the arm turns back
+    // about the shoulder (about the body's left axis, the hammer's own) until the front meets the face. Bisection over 0-100 degrees,
+    // in the direction that brings the front back (14 steps, about 0.01 degree).
+    void StopArmAtLeaf(Vector3 fwdW)
+    {
+        var limit = breakLeaf - LeafClear;
+        var armFront = ArmFront(fwdW);
+        breakArm = armFront;
+        if (armFront <= limit) return;
+        var pivot = P[bArmR];
+        var sign = ArmFrontTurned(fwdW, pivot, 5f) < armFront ? 1f : -1f;
+        float lo = 0f, hi = 100f;
+        if (ArmFrontTurned(fwdW, pivot, sign * hi) > limit) lo = hi;   // cannot reach the face: the full turn
+        else
+            for (var it = 0; it < 14; it++)
+            {
+                var mid = .5f * (lo + hi);
+                if (ArmFrontTurned(fwdW, pivot, sign * mid) > limit) lo = mid; else hi = mid;
+            }
+        var q = Quaternion.AngleAxis(sign * (lo == 100f ? lo : hi), left);
+        for (var i = 0; i < subArmR.Length; i++)
+        {
+            var b = subArmR[i];
+            P[b] = pivot + q * (P[b] - pivot);
+            D[b] = q * D[b];
+            R[b] = D[b] * bindRot[b];
+        }
+        breakArm = ArmFront(fwdW);
+    }
+
+    float ArmFront(Vector3 fwdW)
+    {
+        var f = float.MinValue;
+        for (var i = 0; i < subArmR.Length; i++) f = Mathf.Max(f, Lead(P[subArmR[i]], fwdW) + FistReach);
+        return f;
+    }
+
+    float ArmFrontTurned(Vector3 fwdW, Vector3 pivot, float degrees)
+    {
+        var q = Quaternion.AngleAxis(degrees, left);
+        var f = float.MinValue;
+        for (var i = 0; i < subArmR.Length; i++) f = Mathf.Max(f, Lead(pivot + q * (P[subArmR[i]] - pivot), fwdW) + FistReach);
+        return f;
+    }
+
+    // A model-space point's lead over the feet (the body's origin) along the facing, in world metres.
+    float Lead(Vector3 model, Vector3 fwdW) => Vector3.Dot(transform.TransformVector(model), fwdW);
+
+    // ------------------------------------------------------------------ door
+    void UpdateDoor(float dt, float d, bool playing, bool moving, bool breaking)
+    {
+        // BreakDoor: the leaf is shut in front of it, so no squeeze into the doorway (the squeeze leads the hood ~0.9 m into the
+        // opening: through the leaf it hammers, Red 12-06 13:47:20); the crossing starts over from the door's own squeeze after.
+        if (breaking)
+        {
+            probeDist = -1f;
+            crossing = false;
+            crossingSign = 0;
+            doorS = -10f;
+            doorW = dt > 0f ? Mathf.MoveTowards(doorW, 0f, dt / .12f) : 0f;
+            lastSqueeze = d;
+            return;
+        }
         // The header probe (rig-only). The std hood leads the nav axis by ~0.9 m and the body is 2.86 m tall, so it must be
         // squeezing before the map's DoorSqueeze rises (0.6 m reach), and under every low header, not only doors: the map's
         // doorless arches (1.1-1.8 m wide, top 2.2 m) never raise DoorSqueeze at all. A header is a wall band at 2.3 m that

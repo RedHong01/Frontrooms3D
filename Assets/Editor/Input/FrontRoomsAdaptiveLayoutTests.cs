@@ -129,8 +129,9 @@ public static class FrontRoomsAdaptiveLayoutTests
                 name + ": USE, inspect BACK and sprint hit targets stay in safe area");
             var pauseBounds = new Rect(0f, safe.yMin, frame.x, safe.height);
             Check(Inside(pauseBounds, Box(l.PauseCenter, Vector2.one * l.PauseHitSize)) &&
-                Mathf.Abs(l.PauseCenterBase.x - (frame.x - 28f)) < Epsilon && Vector2.Distance(l.PauseCenter, l.PauseCenterBase) < 24f,
-                name + ": pause target retains 44 pt at right screen bleed with vertical safe bounds, moving only for a camera or corner");
+                Mathf.Abs(l.PauseCenterBase.x - 28f) < Epsilon && (Vector2.Distance(l.PauseCenter, l.PauseCenterBase) < 24f ||
+                CameraAt(shape, l.PauseCenterBase, l.PauseHitSize * .5f + 12f) && l.PauseCenter.x > l.PauseCenterBase.x && Mathf.Abs(l.PauseCenter.y - l.PauseCenterBase.y) < 24f),
+                name + ": pause target retains 44 pt at the left screen bleed (A91) with vertical safe bounds, moving only for a corner or, along its line, for a camera");
             Check(CornerGap(shape, l.PauseCenter, l.PauseHitSize * .5f) >= FrontRoomsHandheld.HudCornerGap - .01f,
                 name + ": pause keeps the HUD's 16 pt from a rounded corner (gap " + CornerGap(shape, l.PauseCenter, l.PauseHitSize * .5f).ToString("0.0") + ")");
             Check(CircleClear(shape, l.PauseCenter, l.PauseHitSize * .5f) && CircleClear(shape, l.UseCenter, Mathf.Max(l.UseHitRadius, l.HoldRingRadius)) &&
@@ -392,6 +393,15 @@ public static class FrontRoomsAdaptiveLayoutTests
     }
 
     /// <summary>Whether a circle at its authored place already meets no cutout and no corner.</summary>
+    // A camera within <paramref name="reach"/> of <paramref name="c"/> on both axes (the give-way's keep rect).
+    static bool CameraAt(FrontRoomsHandheld.DisplayShape s, Vector2 c, float reach)
+    {
+        if (s.Cutouts == null) return false;
+        foreach (var cut in s.Cutouts)
+            if (c.x > cut.xMin - reach && c.x < cut.xMax + reach && c.y > cut.yMin - reach && c.y < cut.yMax + reach) return true;
+        return false;
+    }
+
     static bool Untouched(FrontRoomsHandheld.DisplayShape s, Vector2 c, float radius) =>
         FrontRoomsHandheld.ClearCircle(s, c, radius, 12f, 4f) == c;
 
@@ -400,8 +410,8 @@ public static class FrontRoomsAdaptiveLayoutTests
         var l = new FrontRoomsTouchLayout(new Vector2(874, 402), new Rect(62, 21, 750, 381), 1f, false, false, 0f);
         Check(Vector2.Distance(l.StickRest, new Vector2(150, 112)) < Epsilon &&
             Vector2.Distance(l.UseCenter, new Vector2(740, 140)) < Epsilon &&
-            Vector2.Distance(l.PauseCenter, new Vector2(846, 368)) < Epsilon,
-            "Standard iPhone: stick/USE positions preserved and pause follows user-requested right bleed");
+            Vector2.Distance(l.PauseCenter, new Vector2(28, 368)) < Epsilon,
+            "Standard iPhone: stick/USE positions preserved and pause at the left bleed (A91; the right bleed of 2026-10-24 until then)");
         Check(!l.SettingsSingleColumn && Mathf.Abs(l.SettingsColumn(0).width - 337f) < Epsilon,
             "Standard iPhone: existing two-column settings width preserved");
     }

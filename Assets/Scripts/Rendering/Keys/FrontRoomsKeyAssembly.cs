@@ -19,6 +19,11 @@ public enum KeyPose { Hung, Flat, OverEdge, Held, InLock }
 ///   (desktop + iOS; never on WebGL), so a wall never clips the held key.
 /// - The desk fob (FrontRoomsKeyIdentity.deskFob, 30L S11): its tag rests at DeskFobScale and eases to its own size over the
 ///   same travel, so the KP-1 swap matches the HUD glyph as measured; PoseInLock (the unlock shot) takes it at its own size.
+/// - A door-face fob (门脸, 2026-12-09; FrontRoomsInteractableKit.IsDoorFaceFob: the stair key's square, the door key's bronze disc,
+///   3D建模's kits, once in the build): on a hook it hangs face-on to the room IN FRONT of its key (the ring's two contacts
+///   swapped, the key behind it with its flats square to the fob), so its window reads from the room; in the hand it takes the
+///   round tag's swap offset (the same 38 mm footprint and centre) until its own is measured at the KP-1 swap. Every other tag is
+///   posed exactly as before.
 /// - PoseInLock: the key's shoulder at the pose (+Z insertion, +Y cuts up), the ring hanging from the key's hole in the
 ///   plane of the key's flat and down, the tag hanging from the ring. Over a LOCKED door's knob (fix 1, verify r1 L3) the
 ///   tag cannot hang through it: it tilts out about its hole until it rests on the knob's top (or, if it is long enough to
@@ -64,6 +69,9 @@ public sealed class FrontRoomsKeyAssembly : MonoBehaviour, IFrontRoomsKeyRig
     /// <summary>TWO-KEYS (option C, C-S 2): the desk fob hangs face square to the room from the key-switch plate (the plate's recipe:
     /// "face to the room"); every other hung tag keeps the hook boards' 150 deg twist.</summary>
     public const float DeskFobTagTwistDeg = 0f, HungTagTwistDeg = 150f;
+    /// <summary>The hung key's twist about its own length (hungPose v2: -30 deg); a door-face fob's key hangs behind it untwisted, its
+    /// flats square to the fob, so its bow stays clear of the fob's back.</summary>
+    public const float HungKeyTwistDeg = -30f, DoorFaceKeyTwistDeg = 0f;
     internal static readonly Vector3 RingKeyContact = new Vector3(-.004f, -.0215f, 0f), RingTagContact = new Vector3(.004f, -.0213f, 0f);
     // The ring's centre (Kit_KeyRing sidecar "centre"), ring frame.
     internal static readonly Vector3 RingCentre = new Vector3(0f, -.0109f, 0f);
@@ -99,10 +107,20 @@ public sealed class FrontRoomsKeyAssembly : MonoBehaviour, IFrontRoomsKeyRig
     float heldClock = -1f, lastHeldTime = -1f;
     bool onHeldLayer;
     float swayDeg, swayHz, swayDecay, swayClock = -1f;
+    // The tag kit the facade hung (FrontRoomsInteractableKit.TagKitFor; null: Init without one, the identity's own tag) and whether
+    // it is a door-face fob.
+    string tagKit;
+    bool doorFace;
 
     public FrontRoomsKeyIdentity Identity { get; private set; }
     public KeyPose Pose { get; private set; }
-    public string TagKit => Identity.TagKit;
+    /// <summary>The tag kit this key carries (the door-face fob once its kit is in the build, else the identity's tag).</summary>
+    public string TagKit => tagKit ?? Identity.TagKit;
+    /// <summary>This key's tag is a door-face fob (FrontRoomsInteractableKit.IsDoorFaceFob).</summary>
+    public bool DoorFaceFob => doorFace;
+    /// <summary>The tag shape whose swap offset the held key takes: a door-face fob takes the round tag's (the same 38 mm footprint
+    /// about the same centre) until its own is measured; every other tag its identity's shape.</summary>
+    public FrontRoomsKeyIdentity.Shape HeldShape => doorFace ? FrontRoomsKeyIdentity.Shape.Round : Identity.shape;
     public BoxCollider Trigger { get; private set; }
     public Bounds LocalBounds { get; private set; }
     public Transform Root => transform;
@@ -113,9 +131,11 @@ public sealed class FrontRoomsKeyAssembly : MonoBehaviour, IFrontRoomsKeyRig
 
     // ---------------------------------------------------------------- set-up (the facade)
 
-    internal void Init(FrontRoomsKeyIdentity id, Transform keyPart, Transform ringPart, Transform tagPart)
+    internal void Init(FrontRoomsKeyIdentity id, Transform keyPart, Transform ringPart, Transform tagPart, string tagKitHung = null)
     {
         Identity = id;
+        tagKit = tagKitHung;
+        doorFace = FrontRoomsInteractableKit.IsDoorFaceFob(tagKitHung);
         key = keyPart;
         ring = ringPart;
         tagT = tagPart;
@@ -172,17 +192,23 @@ public sealed class FrontRoomsKeyAssembly : MonoBehaviour, IFrontRoomsKeyRig
 
     // Hung from a hook at the root (sidecar hungPose v2): ring yawed 120 deg and lifted, the key tip down with its flats to
     // the room and twisted -30 deg, the tag (on the wall side) facing the room twisted 150 deg. Host frame: +Z = room.
+    // Door face (2026-12-09): the ring at 120 deg puts its key contact 3.5 mm to the room and its tag contact 3.5 mm to the wall, so
+    // a key hangs in front of its tag and its blade would cover a fob's window. A door-face fob takes the room-side contact and its
+    // key the wall-side one, untwisted (DoorFaceKeyTwistDeg), and the fob faces the room (twist 0), as in the 12-09 preview Red
+    // chose from (40_door_face R6: every hung fob faces the room). Every other tag hangs exactly as before.
     void LayHung(Quaternion host)
     {
         var ringRot = host * Quaternion.Euler(0f, 120f, 0f);
         ring.localRotation = ringRot;
         ring.localPosition = new Vector3(0f, .0012f, 0f);
-        var keyRot = host * Quaternion.Euler(0f, -30f, 0f) * Quaternion.LookRotation(Vector3.down, Vector3.left);
+        var keyAt = doorFace ? RingTagContact : RingKeyContact;
+        var tagAt = doorFace ? RingKeyContact : RingTagContact;
+        var keyRot = host * Quaternion.Euler(0f, doorFace ? DoorFaceKeyTwistDeg : HungKeyTwistDeg, 0f) * Quaternion.LookRotation(Vector3.down, Vector3.left);
         key.localRotation = keyRot;
-        key.localPosition = ring.localPosition + ringRot * RingKeyContact - keyRot * KeyRingHole;
-        var tagRot = host * Quaternion.Euler(0f, Identity.deskFob ? DeskFobTagTwistDeg : HungTagTwistDeg, 0f);
+        key.localPosition = ring.localPosition + ringRot * keyAt - keyRot * KeyRingHole;
+        var tagRot = host * Quaternion.Euler(0f, Identity.deskFob || doorFace ? DeskFobTagTwistDeg : HungTagTwistDeg, 0f);
         tagT.localRotation = tagRot;
-        tagT.localPosition = ring.localPosition + ringRot * RingTagContact;
+        tagT.localPosition = ring.localPosition + ringRot * tagAt;
     }
 
     // Lying on a surface at the root (y = 0 is the surface): the key's flats down, the ring flat through its hole, the tag
@@ -342,7 +368,7 @@ public sealed class FrontRoomsKeyAssembly : MonoBehaviour, IFrontRoomsKeyRig
         }
         transform.SetPositionAndRotation(lensFacing.position, lensFacing.rotation);
         var k = EaseOut(heldClock / FrontRoomsShotTimings.KeyPickup.TravelToHeld);
-        var shift = HeldShapeOffset(Identity.shape);
+        var shift = HeldShapeOffset(HeldShape);
         // TWO-KEYS: a blank whose ring hole sits elsewhere (the door key's O bow) hangs from the same ring point.
         var holeShift = HeldKeyRot * (KeyRingHole - RingHoleOf(Identity));
         key.localPosition = Vector3.Lerp(restKeyPos, HeldKeyPos + shift + holeShift, k);

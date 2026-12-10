@@ -237,6 +237,14 @@ public sealed class FrontRoomsTouchPlaytestDriver : MonoBehaviour
             yield break;
         }
 
+        // -touchFocus station: only the station's walk and key, with A91's key card beside pause, for quick rounds.
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-touchFocus") >= 0 && Array.IndexOf(Environment.GetCommandLineArgs(), "station") >= 0)
+        {
+            Note("focus", "the station only (-touchFocus station)");
+            yield return StationChecks(L);
+            yield break;
+        }
+
         // -touchFocus phone: only A78's strokes (the phone set aside and brought back on touch), for quick rounds.
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-touchFocus") >= 0 && Array.IndexOf(Environment.GetCommandLineArgs(), "phone") >= 0)
         {
@@ -1096,7 +1104,9 @@ public sealed class FrontRoomsTouchPlaytestDriver : MonoBehaviour
         Note("A78", "start: pose " + FrontRoomsPhone.Current + ", the aside body " + (FrontRoomsPhoneView.AsideBodyReady ? "ready" : "not landed (strokes drive nothing yet)"));
         var w = controls.Layout.Frame.x;
         var band = controls.BandRect;
-        Check("A78: the band is live with the phone down (the view's right 30 pt)", controls.BandLive && Mathf.Abs(band.width - 30f) < .5f,
+        var bandWidth = FrontRoomsPhoneGesture.BandWidthFor(controls.Layout.Frame);
+        Check("A78: the band is live with the phone down (the view's right " + F(bandWidth) + " pt; 48 on a large view, A94)",
+            controls.BandLive && Mathf.Abs(band.width - bandWidth) < .5f,
             "band x " + F(band.xMin) + "-" + F(band.xMax) + " y " + F(band.yMin) + "-" + F(band.yMax));
         var by = band.center.y;
 
@@ -1676,6 +1686,19 @@ public sealed class FrontRoomsTouchPlaytestDriver : MonoBehaviour
                 "prompt " + prompt.Kind + " '" + prompt.Label + "', gone " + KeyGone(key) + ", StationKeyIsTaken " + map.StationKeyIsTaken);
         }
         yield return Capture("26_station_key");
+
+        // A91 (Red 2026-12-06 20:28:21: "可以，A + 方案 1"): pause stands at the left bleed and the key panel, the key card's slot, gives
+        // way to its hit by 12 pt; once the card has flown in, both show side by side on every display.
+        if (map.StationKeyIsTaken)
+        {
+            yield return Frames(2.5f);
+            var keyRect = HudRect("HUD / Key");
+            var pause = controls.Layout.PauseCenter;
+            var keyLeft = keyRect.HasValue ? keyRect.Value.xMin * L.Frame.x : -1f;
+            Check("A91: the key card's slot starts 12 pt right of pause's hit", keyRect.HasValue && keyLeft >= pause.x + L.PauseHitSize * .5f + 12f - .5f,
+                "key panel from x " + F(keyLeft) + ", pause " + V(pause) + " (hit to x " + F(pause.x + L.PauseHitSize * .5f) + ")");
+            yield return Capture("26b_key_beside_pause");
+        }
     }
 
     sealed class StationRun { public bool Arrived; public float Seconds; public FrontRoomsGait Gait; }
@@ -2472,9 +2495,9 @@ public sealed class FrontRoomsTouchPlaytestDriver : MonoBehaviour
         table[id] = new[]
         {
             "\u0002PLAN", "EVACUATION PLAN · LEVEL 0", "NO REENTRY (the door into this floor)", "YOU ARE HERE", "\u0001EXIT (over the stair door)", "STAIR A",
-            "\u0002LEGEND", "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT", "TYPICAL FLOOR · NOT TO SCALE", "THIS FLOOR MAY DIFFER FROM PLAN",
-            "\u0002IN CASE OF ALARM", "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.", "1 WALK, DO NOT RUN.", "2 CLOSE DOORS BEHIND YOU.",
-            "3 IF THE LIGHTS DIM, LEAVE THE AREA.", "4 EXIT BY STAIR, ONE FLOOR DOWN.",
+            "\u0002LEGEND", "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM", "TYPICAL FLOOR · NOT TO SCALE", "THIS FLOOR MAY DIFFER FROM PLAN",
+            "\u0002IN CASE OF ALARM", "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.", "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.", "2 CLOSE DOORS BEHIND YOU.",
+            "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.", "4 EXIT BY STAIR, ONE FLOOR DOWN.",
             "\u0002TITLE BLOCK", "LEVEL 0 · SHEET A-2 OF 4 · PRINTED 11/89",
         };
         yield return StandAtInspectableSeen(12f, target);

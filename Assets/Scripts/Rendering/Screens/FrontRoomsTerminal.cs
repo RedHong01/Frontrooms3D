@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 
-/// <summary>The four panels of OFFICE MEMO (41 section 3.3).</summary>
-public enum TerminalPanel { Main, Doc, List, Help }
+/// <summary>The four panels of OFFICE MEMO (41 section 3.3), and N5's FLOOR PLAN page (Plan, 2026-12-09; FrontRoomsTerminalPlan).</summary>
+public enum TerminalPanel { Main, Doc, List, Help, Plan }
 
 /// <summary>The actions row 25 and HELP name (41 section 5.2). The input stage names each one for the player's device.</summary>
 public enum TerminalAction { Move, Side, Select, Page, Cancel, Exit, Help }
@@ -48,6 +48,22 @@ public delegate string TerminalNamer(TerminalAction action);
 /// line, one opened with HELP's key from its own middle; going back implodes onto where it came from; a page turn paints in
 /// from the top; everything else cuts. <see cref="TakeMotion"/> hands it to the screen, which plays it
 /// (<see cref="FrontRoomsTerminalMotion"/>); the panels, their keys and their timing are unchanged.
+/// N5, 2026-12-09 (Red, chat 墙纸箭头引导机制, "目前办公室的引路逻辑只有电脑" and "开始让对应对话推进这两个"; research/interaction/
+/// wayfinding/20_design.md section 11 item 2): MAIN offers FLOOR PLAN after the memos when the map's hook is set
+/// (<see cref="PlanOffered"/>, FrontRoomsTerminalPlan.Source; Help stays last, CUA's rule). SELECT opens the PLAN panel: the plan
+/// the map gives at that moment (<see cref="PlanSource"/>), drawn in the program's own text mode as a snapshot
+/// (FrontRoomsTerminalPlan.DrawPage: the reader's forward up, YOU ARE HERE, the route's arrows, the goal's word or the edge's
+/// arrow and word), the legend on the message line. CANCEL goes back to MAIN, HELP and EXIT as everywhere. The lost hook's wake
+/// shows it on the glance (<see cref="GlancePlan"/>), and E then opens on it (41 section 4.4: what the glance shows is what E
+/// opens). With five items MAIN's lines sit one row apart, as for any set of three memos.
+/// The same day (research/localization/README.md section 10.2): on touch HELP names the gestures in the set's own words
+/// (<see cref="TouchWord"/>), and <see cref="TranscriptIn"/> writes the current panel's lines from another language's copy of
+/// the set (the iPad's TEXT panel in the player's language while the tube shows another).
+/// The power-on, the same day (research/power_on/20_design.md section 1 T4, 教程设计's condition "E is never dead during the
+/// boot"): while the PC under the program boots or wakes (<see cref="Booting"/>, FrontRoomsTerminalScreen.StartBoot) the tube shows
+/// that, not a page. Leaving works as everywhere; "Any terminal key (SELECT, a tap) jumps to the ready MAIN": any other key, tap,
+/// swipe or wheel step is not acted on, raises <see cref="BootKey"/> once and counts as a screen change (the next key waits out
+/// the 0.34 s window). The open's lockout and its latch of held keys apply as always.
 /// </summary>
 public sealed class FrontRoomsTerminal
 {
@@ -74,6 +90,7 @@ public sealed class FrontRoomsTerminal
         new[] { TerminalAction.Help, TerminalAction.Cancel, TerminalAction.Exit, TerminalAction.Page },
         new[] { TerminalAction.Help, TerminalAction.Select, TerminalAction.Cancel, TerminalAction.Exit },
         new[] { TerminalAction.Cancel, TerminalAction.Exit },
+        new[] { TerminalAction.Help, TerminalAction.Cancel, TerminalAction.Exit },
     };
     static readonly TerminalAction[][] SoftRow =
     {
@@ -81,7 +98,11 @@ public sealed class FrontRoomsTerminal
         new[] { TerminalAction.Cancel, TerminalAction.Help },
         new[] { TerminalAction.Select, TerminalAction.Cancel, TerminalAction.Help },
         new[] { TerminalAction.Cancel },
+        new[] { TerminalAction.Cancel, TerminalAction.Help },
     };
+    /// <summary>The lost hook's wake on a lit screen: the page written in from the top over the whole screen, two rows a tick
+    /// (13 ticks, 0.22 s: power_on 20_design section 3.4c's BLANK wake, the program's own start paint).</summary>
+    static readonly TerminalBox WholeScreen = new TerminalBox(0, 0, FrontRoomsTerminalGrid.Cols - 1, FrontRoomsTerminalGrid.Rows - 1);
 
     struct Channel { public int level; public bool latched; public float next; }
     struct SoftKey { public int from, to; public TerminalVerb verb; }
@@ -126,6 +147,17 @@ public sealed class FrontRoomsTerminal
     int layoutExtra;
     TerminalBox laidBox = TerminalBox.None, helpOrigin = TerminalBox.None;
     TerminalMotion motion;
+    // N5: the item, where its plan comes from, the snapshot on the page, the glance's wake, the page's message and its legs
+    bool planOffered, glancePlan;
+    Func<FrontRoomsTerminalPlan> planSource;
+    FrontRoomsTerminalPlan plan;
+    string planMessage;
+    readonly List<int> planLegs = new List<int>(8);
+    // the TEXT panel's twin (TranscriptIn), and whether this machine is one (its grid is never on a tube)
+    FrontRoomsTerminal twin;
+    readonly bool textOnly;
+    // the power-on: the PC boots or wakes under the program (keys skip it, Fire)
+    bool booting;
 
     /// <summary>Raised for each refused request (41 section 4.3).</summary>
     public event Action<TerminalRefusal> Refused;
@@ -137,6 +169,28 @@ public sealed class FrontRoomsTerminal
     /// before or after it. Raised once per opening, after its page is built (I7: the terminal screen files it into the player
     /// phone; research/narrative/97_player_phone.md sec. 4.3).</summary>
     public event Action<int> MemoOpened;
+    /// <summary>N5: the FLOOR PLAN page opened in the close-up (from MAIN's line, or E on a woken glance), with its plan (null when
+    /// the map had none). The level line stores a page open 1 s or more into the phone (20_design section 11 item 3).</summary>
+    public event Action<FrontRoomsTerminalPlan> PlanOpened;
+    /// <summary>The power-on: a key, tap, swipe or wheel step while <see cref="Booting"/> (leaving aside). Raised once: Booting is
+    /// false after it; the screen jumps to the ready page (FrontRoomsTerminalScreen).</summary>
+    public event Action BootKey;
+
+    /// <summary>
+    /// The power-on (power_on 20_design section 1 T4): the PC under this program boots or wakes and the tube shows that, not a page
+    /// (FrontRoomsTerminalScreen sets it for the boot's length). EXIT, and CANCEL on MAIN, still leave; every other key, tap, swipe
+    /// or wheel step raises <see cref="BootKey"/> instead of acting, once, and counts as the screen change it makes (the jump to
+    /// the ready page), so the next key waits out <see cref="MinInterval"/>. Setting it drops a press held back.
+    /// </summary>
+    public bool Booting
+    {
+        get => booting;
+        set
+        {
+            booting = value;
+            if (value) hasPending = false;
+        }
+    }
 
     public FrontRoomsTerminal(FrontRoomsTerminalContent content, FrontRoomsTerminalGrid grid, int contentKey)
     {
@@ -153,17 +207,55 @@ public sealed class FrontRoomsTerminal
         Layout();
     }
 
+    // The TEXT panel's twin of a machine (TranscriptIn): the same run memory, no face (nothing it lays out reaches a tube), its
+    // words from a copy of the set. It raises nothing and registers no run memory of its own.
+    FrontRoomsTerminal(FrontRoomsTerminal main)
+    {
+        content = main.content;
+        grid = new FrontRoomsTerminalGrid(null);
+        scratch = new FrontRoomsTerminalGrid(null);
+        memory = main.memory;
+        textOnly = true;
+    }
+
     // ---------------------------------------------------------------- state (read-only)
 
     public TerminalPanel Panel => panel;
-    /// <summary>The highlighted MAIN item (memos first, then the print queue, then Help).</summary>
+    /// <summary>The highlighted MAIN item (memos first, then FLOOR PLAN when offered, then the print queue, then Help).</summary>
     public int Bar => bar;
     public int ListBar => listBar;
     public int Memo => memo;
     public int Scroll => scroll;
     public int MaxScroll => Mathf.Max(0, doc.Count - BodyRows);
     public int HelpScroll => helpScroll;
-    public int ItemCount => content.memos.Length + 2;
+    public int ItemCount => content.memos.Length + 2 + (planOffered ? 1 : 0);
+    /// <summary>MAIN: FLOOR PLAN's item (right after the memos), or -1 when it is not offered.</summary>
+    public int PlanItem => planOffered ? content.memos.Length : -1;
+    int ListItem => content.memos.Length + (planOffered ? 1 : 0);
+
+    /// <summary>
+    /// N5: MAIN offers FLOOR PLAN (the screen keeps it in step with the map's hook, FrontRoomsTerminalPlan.Source, and the
+    /// terminal's own OffersFloorPlan). Re-lays the panel when it changes; the bar stays on its index, clamped.
+    /// </summary>
+    public bool PlanOffered
+    {
+        get => planOffered;
+        set
+        {
+            if (planOffered == value) return;
+            planOffered = value;
+            bar = ClampItem(bar);
+            Layout();
+        }
+    }
+
+    /// <summary>N5: asked once as the FLOOR PLAN page opens from MAIN (the screen asks the map's hook); null or no answer = the
+    /// page says there is no plan on file.</summary>
+    public Func<FrontRoomsTerminalPlan> PlanSource { get => planSource; set => planSource = value; }
+    /// <summary>The plan the FLOOR PLAN page shows: the snapshot taken as it opened (or woke); null when the map had none.</summary>
+    public FrontRoomsTerminalPlan Plan => plan;
+    /// <summary>The glance shows the FLOOR PLAN page (the lost hook's wake) until a close-up on it ends (<see cref="GlancePlan"/>).</summary>
+    public bool GlancesPlan => glancePlan;
     /// <summary>MAIN: the row of item i (0-based). The items sit on ItemsTop, two rows apart (one touch hit = two rows), and move
     /// up as a block when the last one would pass BodyBottom; the second line moves up with them (LayoutMain).</summary>
     public int ItemRow(int i) => ItemsTopRow + i * ItemSpacing;
@@ -226,27 +318,78 @@ public sealed class FrontRoomsTerminal
         }
     }
 
-    string Name(TerminalAction a) => namer != null ? namer(a) : PeriodKeys(a);
+    /// <summary>
+    /// Touch's name for an action in a set's words (41 section 5.2: on touch HELP names the gestures "Tap an item", "Tap it
+    /// again", "Swipe", CANCEL and HELP by their soft keys, EXIT by BACK); null for SIDE, which has no gesture (its row is left
+    /// out). The localization audit found these hard-coded in English (research/localization/README.md section 10.2, latent);
+    /// they are the set's now (FrontRoomsTerminalContent.Words), so they follow its language and narrative design's text.
+    /// </summary>
+    public static string TouchWord(TerminalAction a, FrontRoomsTerminalContent.Words w)
+    {
+        if (w == null) return null;
+        switch (a)
+        {
+            case TerminalAction.Move: return w.tapItem;
+            case TerminalAction.Select: return w.tapAgain;
+            case TerminalAction.Page: return w.swipe;
+            case TerminalAction.Cancel: return w.softCancel;
+            case TerminalAction.Help: return w.softHelp;
+            case TerminalAction.Exit: return w.back;
+            default: return null;
+        }
+    }
+
+    // Row 25's and HELP's name for an action. Touch (soft keys): the gestures in this set's own words (TouchWord); EXIT is the touch
+    // HUD's BACK button as the namer names it (FrontRoomsLanguage's word for the button), or the set's own word for it when this
+    // face cannot draw that (a CJK word on a face without it would show '?'); SIDE asks the namer (none on touch: left out).
+    string Name(TerminalAction a)
+    {
+        if (!softKeyMode) return namer != null ? namer(a) : PeriodKeys(a);
+        if (a == TerminalAction.Side) return namer != null ? namer(a) : null;
+        if (a != TerminalAction.Exit) return TouchWord(a, content.words);
+        var n = namer != null ? namer(a) : null;
+        return Draws(n) ? n : content.words.back;
+    }
+
+    // The face draws every character of s (the TEXT panel's twin draws on no tube: always).
+    bool Draws(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return false;
+        if (textOnly) return true;
+        var face = grid.Face;
+        if (face == null) return false;
+        for (var i = 0; i < s.Length; i++)
+        {
+            int slot;
+            bool wide;
+            if (!face.Lookup(s[i], out slot, out wide)) return false;
+        }
+        return true;
+    }
 
     // ---------------------------------------------------------------- open / close
 
-    /// <summary>The close-up opens: MAIN, the bar on the last item opened this run (41 section 4.4); nothing acts for lockout seconds.</summary>
+    /// <summary>The close-up opens: MAIN, the bar on the last item opened this run (41 section 4.4); nothing acts for lockout seconds.
+    /// A glance woken on FLOOR PLAN (<see cref="GlancePlan"/>) opens on that page instead: what the glance shows is what E opens.</summary>
     public void Open(float lockout = OpenLockout)
     {
         open = true;
         wantsExit = false;
         hasPending = false;
         hasRefusal = false;
-        SetPanel(TerminalPanel.Main);
+        var onPlan = glancePlan;
+        SetPanel(onPlan ? TerminalPanel.Plan : TerminalPanel.Main);
         bar = ClampItem(memory.lastItem);
         scroll = 0;
         lockUntil = now + Mathf.Max(0f, lockout);
         baseline = true;
         Layout();
         motion = default;
+        if (onPlan) PlanOpened?.Invoke(plan);
     }
 
-    /// <summary>The close-up ended: back to MAIN, which the glance shows (an open panel implodes onto its line as the camera pulls back).</summary>
+    /// <summary>The close-up ended: back to MAIN, which the glance shows (an open panel implodes onto its line as the camera pulls back).
+    /// A woken FLOOR PLAN glance has been read: it ends too.</summary>
     public void Close()
     {
         var fromPanel = panel;
@@ -255,11 +398,46 @@ public sealed class FrontRoomsTerminal
         wantsExit = false;
         hasPending = false;
         hasRefusal = false;
+        glancePlan = false;
         SetPanel(TerminalPanel.Main);
         bar = ClampItem(memory.lastItem);
         Layout();
         motion = fromPanel == TerminalPanel.Main ? default
             : TerminalMotion.Implode(fromBox, fromPanel == TerminalPanel.Help && helpFrom == TerminalPanel.Main ? helpOrigin : ItemBox(bar));
+    }
+
+    /// <summary>
+    /// N5's lost hook (FrontRoomsTerminalScreen.WakeOnFloorPlan; 20_design section 11 item 4): the glance shows the FLOOR PLAN page
+    /// with this plan, taken now, until a close-up on it ends (E opens on it) or <see cref="EndGlance"/>; MAIN's bar goes to its
+    /// line. paint: the page is written in from the top over the whole screen, two rows a tick (a lit screen: the program's own
+    /// paint); else it cuts (the tube's own power-on reveals it: power_on 20_design section 3.4c's MONITOR WAKE, "the program's
+    /// current page as it is"). False while a close-up is open or when the item is not offered.
+    /// </summary>
+    public bool GlancePlan(FrontRoomsTerminalPlan p, bool paint)
+    {
+        if (open || !planOffered) return false;
+        plan = p;
+        glancePlan = true;
+        memory.lastItem = PlanItem;
+        bar = ClampItem(memory.lastItem);
+        hasRefusal = false;
+        SetPanel(TerminalPanel.Plan);
+        Layout();
+        motion = paint ? TerminalMotion.Paint(WholeScreen) : default;
+        return true;
+    }
+
+    /// <summary>The wake is over unread (the lost hook moved on): the glance cuts back to MAIN. Nothing while a close-up is open
+    /// (closing it ends the wake as well).</summary>
+    public void EndGlance()
+    {
+        if (!glancePlan) return;
+        glancePlan = false;
+        if (open) return;
+        SetPanel(TerminalPanel.Main);
+        bar = ClampItem(memory.lastItem);
+        Layout();
+        motion = default;
     }
 
     // ---------------------------------------------------------------- input
@@ -348,6 +526,16 @@ public sealed class FrontRoomsTerminal
             // leaving is never held back: it is not a screen change
             wantsExit = true;
             KeyAccepted?.Invoke();
+            return;
+        }
+        if (booting)
+        {
+            // the power-on: the key jumps to the ready page and does nothing else (section 1 T4); that jump is this key's screen change
+            booting = false;
+            hasPending = false;
+            lastChange = now;
+            KeyAccepted?.Invoke();
+            BootKey?.Invoke();
             return;
         }
         if (hasPending) return;                       // one press is held; further presses are dropped
@@ -445,6 +633,14 @@ public sealed class FrontRoomsTerminal
                     case TerminalVerb.First: changed = SetHelpScroll(0); break;
                     case TerminalVerb.Last: changed = SetHelpScroll(int.MaxValue / 2); break;
                     case TerminalVerb.Cancel: SetPanel(helpFrom); changed = true; break;
+                }
+                break;
+            case TerminalPanel.Plan:
+                // one page, nothing to move or choose: CANCEL back to MAIN, HELP; EXIT leaves as everywhere (Fire)
+                switch (v)
+                {
+                    case TerminalVerb.Cancel: ToMain(); changed = true; break;
+                    case TerminalVerb.Help: OpenHelp(); changed = true; break;
                 }
                 break;
         }
@@ -569,8 +765,23 @@ public sealed class FrontRoomsTerminal
         memory.lastItem = i;
         var memos = content.memos.Length;
         if (i < memos) OpenMemo(i, false);
-        else if (i == memos) { listBar = 0; SetPanel(TerminalPanel.List); }
+        else if (i == PlanItem) OpenPlan();
+        else if (i == ListItem) { listBar = 0; SetPanel(TerminalPanel.List); }
         else OpenHelp();
+    }
+
+    // N5: the plan as the page opens (a snapshot; the map's hook through the screen). The hook is another line's code and this
+    // runs inside the key handling, so a throw is logged and the page says there is no plan.
+    void OpenPlan()
+    {
+        plan = null;
+        if (planSource != null)
+        {
+            try { plan = planSource(); }
+            catch (Exception e) { Debug.LogException(e); plan = null; }
+        }
+        SetPanel(TerminalPanel.Plan);
+        PlanOpened?.Invoke(plan);
     }
 
     void OpenMemo(int m, bool atEnd)
@@ -626,6 +837,51 @@ public sealed class FrontRoomsTerminal
         motion = default;
     }
 
+    /// <summary>
+    /// The current panel's lines (<see cref="PanelTranscript"/>) as this machine would write them from another copy of its set,
+    /// without touching what the tube shows (research/localization/README.md section 10.2 row 1: the iPad's TEXT panel in the
+    /// player's language while the terminal shows another, e.g. English for want of a copy or a face; FrontRoomsInspectTerminal).
+    /// A twin machine with the same run memory takes this one's panel, bar, memo, lists, help, refusal, names and plan, and lays
+    /// them out with the copy's words; DOC's scroll is carried in proportion (the top stays the top, the end the end), since the
+    /// copy wraps its lines its own way. A copy of another shape (memos, jobs or help rows) is not used: the screen's own lines.
+    /// </summary>
+    public string TranscriptIn(FrontRoomsTerminalContent copy)
+    {
+        if (copy == null || copy == content || textOnly) return PanelTranscript;
+        if (copy.memos.Length != content.memos.Length || copy.list.jobs.Length != content.list.jobs.Length
+            || copy.help.rows.Length != content.help.rows.Length) return PanelTranscript;
+        if (twin == null) twin = new FrontRoomsTerminal(this);
+        twin.Mirror(this, copy);
+        return twin.PanelTranscript;
+    }
+
+    void Mirror(FrontRoomsTerminal from, FrontRoomsTerminalContent words)
+    {
+        content = words;
+        panel = from.panel;                           // set directly: a twin raises nothing
+        bar = from.bar;
+        listBar = from.listBar;
+        memo = from.memo;
+        helpScroll = from.helpScroll;
+        helpFrom = from.helpFrom;
+        hasRefusal = from.hasRefusal;
+        refusal = from.refusal;
+        namer = from.namer;
+        softKeyMode = from.softKeyMode;
+        planOffered = from.planOffered;
+        plan = from.plan;
+        open = from.open;
+        scroll = from.scroll;
+        if (panel == TerminalPanel.Doc)
+        {
+            BuildDoc();
+            var max = MaxScroll;
+            var fromMax = from.MaxScroll;
+            scroll = from.scroll <= 0 || fromMax <= 0 ? 0 : from.scroll >= fromMax ? max : Mathf.RoundToInt((float)from.scroll * max / fromMax);
+        }
+        Layout();
+    }
+
     void Layout()
     {
         var g = scratch;
@@ -643,6 +899,7 @@ public sealed class FrontRoomsTerminal
             case TerminalPanel.Doc: LayoutDoc(g); break;
             case TerminalPanel.List: LayoutList(g); break;
             case TerminalPanel.Help: LayoutHelp(g); break;
+            case TerminalPanel.Plan: LayoutPlan(g); break;
         }
         var message = hasRefusal ? RefusalText(refusal) : PanelMessage();
         if (!string.IsNullOrEmpty(message))
@@ -670,6 +927,7 @@ public sealed class FrontRoomsTerminal
             case TerminalPanel.Doc: return content.titles.doc;
             case TerminalPanel.List: return content.titles.list;
             case TerminalPanel.Help: return content.titles.help;
+            case TerminalPanel.Plan: return content.plan.title;
             default: return content.titles.main;
         }
     }
@@ -698,8 +956,9 @@ public sealed class FrontRoomsTerminal
             // the second line keeps one blank row above the first item; it gives up its gap under the headline first
             var headBottom = HeadingRow + Mathf.Max(face.Headline.Height, 1);
             var secondTop = Mathf.Max(headBottom, Mathf.Min(headBottom + 1, ItemsTopRow - 1 - Mathf.Max(face.Second.Height, 1)));
-            g.BlockText(headline, face.Headline, HeadingRow, FrontRoomsTerminalPalette.Bright);
-            g.BlockText(second, face.Second, secondTop, FrontRoomsTerminalPalette.Field);
+            // BlockTextFit: words too long for the block type are written whole in plain type, never cut
+            g.BlockTextFit(headline, face.Headline, HeadingRow, FrontRoomsTerminalPalette.Bright);
+            g.BlockTextFit(second, face.Second, secondTop, FrontRoomsTerminalPalette.Field);
         }
         T(headline);
         T(second);
@@ -716,7 +975,8 @@ public sealed class FrontRoomsTerminal
                 right = X(m.date);
                 mark = !memory.read[i];
             }
-            else if (i == content.memos.Length) label = X(content.main.listItem);
+            else if (i == PlanItem) label = X(content.plan.item);
+            else if (i == ListItem) label = X(content.main.listItem);
             else label = X(content.main.helpItem);
             var a = i == bar ? FrontRoomsTerminalPalette.Bar : FrontRoomsTerminalPalette.Field;
             if (i == bar) g.Fill(BarLeft, row, BarWidth, 1, ' ', a);
@@ -904,15 +1164,69 @@ public sealed class FrontRoomsTerminal
         }
     }
 
+    /// <summary>
+    /// N5's FLOOR PLAN page (FrontRoomsTerminalPlan; 20_design section 11 item 2): the heading on row 3, the plan as the page opened
+    /// it (a snapshot: the clock's minute, a face swap or another language lay it out again from the same plan), the legend on the
+    /// message line (the full square, here; the arrow, the way to the goal). The transcript adds what the picture says in words:
+    /// the goal's word, or the edge's label, and the route's turns (wayOn / wayOff), for the TEXT panel.
+    /// </summary>
+    void LayoutPlan(FrontRoomsTerminalGrid g)
+    {
+        laidBox = PageBox;
+        var w = content.plan;
+        var heading = X(w.heading);
+        g.Put(TextCol, HeadingRow, heading, FrontRoomsTerminalPalette.Bright, RuleWidth);
+        T(heading);
+        if (plan == null)
+        {
+            planMessage = X(w.none);
+            return;
+        }
+        var goalWord = X(plan.goal == FrontRoomsTerminalPlan.GoalKind.Station ? w.station : w.exit);
+        var facts = plan.DrawPage(g, goalWord, FrontRoomsTerminalPalette.Field, FrontRoomsTerminalPalette.Bright, planLegs);
+        var here = "\u25A0 " + X(w.here);
+        if (plan.goal == FrontRoomsTerminalPlan.GoalKind.None)
+        {
+            planMessage = here + "   " + X(w.noWay);
+            return;
+        }
+        planMessage = here + "   \u2192 " + X(w.way).Replace("{GOAL}", goalWord);
+        if (facts.goalOnPage) T(goalWord);
+        else if (facts.label != null) T(facts.label);
+        if (facts.routed && planLegs.Count > 0)
+            T(X(facts.goalOnPage ? w.wayOn : w.wayOff).Replace("{LEGS}", Legs(w)).Replace("{GOAL}", goalWord));
+    }
+
+    // The route's turns from here in the reader's words: ahead, right, back, left, joined by then.
+    string Legs(FrontRoomsTerminalContent.PlanPage w)
+    {
+        var sb = new StringBuilder();
+        for (var k = 0; k < planLegs.Count; k++)
+        {
+            if (k > 0) sb.Append(X(w.then));
+            switch (planLegs[k])
+            {
+                case FrontRoomsTerminalPlan.Up: sb.Append(X(w.ahead)); break;
+                case FrontRoomsTerminalPlan.Right: sb.Append(X(w.right)); break;
+                case FrontRoomsTerminalPlan.Down: sb.Append(X(w.back)); break;
+                default: sb.Append(X(w.left)); break;
+            }
+        }
+        return sb.ToString();
+    }
+
     string PanelMessage()
     {
         switch (panel)
         {
             case TerminalPanel.Main:
                 if (bar < content.memos.Length) return X(content.memos[bar].message);
-                return bar == content.memos.Length ? X(content.main.listMessage) : X(content.main.helpMessage);
+                if (bar == PlanItem) return X(content.plan.message);
+                return bar == ListItem ? X(content.main.listMessage) : X(content.main.helpMessage);
             case TerminalPanel.List:
                 return listBar < content.list.jobs.Length ? X(content.list.jobs[listBar].message) : "";
+            case TerminalPanel.Plan:
+                return planMessage ?? "";
             default:
                 return "";
         }

@@ -39,7 +39,8 @@
                 "Surfaces/Textures/Prop_SignNoSmoking_N",
                 "Surfaces/Textures/Prop_SignNoSmoking_S",
                 "Surfaces/Textures/Prop_StationKeyPlate_A",
-                "Surfaces/Textures/Prop_StationPaper_A"
+                "Surfaces/Textures/Prop_StationPaper_A",
+                "Surfaces/Textures/Run_StencilNotExit_A"
             ],
             "own": [
                 "Print/Stair/exit_door_to_glyphs",
@@ -59,7 +60,8 @@
                 "Print/Stair/rt_id_mask",
                 "Print/Stair/stair_letter_A_albedo",
                 "Print/Stair/stair_letter_A_height",
-                "Print/Stair/stair_letter_A_mask"
+                "Print/Stair/stair_letter_A_mask",
+                "Surfaces/Textures/Prop_EvacPlan_Live_Words"
             ],
             "texts": [
                 "Print/Stair/exit_door_to_glyphs",
@@ -70,6 +72,7 @@
                 "Props/Models/Kit_ExitSign_Hanging",
                 "Props/Models/Kit_ExitSign_HangingFlush",
                 "Surfaces/Textures/Prop_EvacPlan_A_Landing_rects",
+                "Surfaces/Textures/Prop_EvacPlan_Live_Layout",
                 "Terminal/Content/interoffice",
                 "Terminal/Content/terminal_1",
                 "Terminal/Content/terminal_2",
@@ -91,7 +94,13 @@
                 "Surfaces/Textures/Prop_EvacPlan_E_RoomPhase0",
                 "Surfaces/Textures/Prop_EvacPlan_E_Room",
                 "Surfaces/Textures/Prop_EvacPlan_E",
-                "Surfaces/Textures/Prop_EvacPlan_Locked_E"
+                "Surfaces/Textures/Prop_EvacPlan_Locked_E",
+                "Surfaces/Textures/Prop_KeyTagNo_A",
+                "Surfaces/Textures/Prop_KeyTagNo_S",
+                "Surfaces/Textures/Prop_Label_A",
+                "Surfaces/Textures/Prop_SignEngraved_A",
+                "Surfaces/Textures/Prop_SignEngraved_N",
+                "Surfaces/Textures/Prop_SignEngraved_S"
             ],
             "models": [
                 "Props/Models/Kit_ExitSign",
@@ -138,7 +147,8 @@
                 "Surfaces/Textures/Prop_SignNoSmoking_N",
                 "Surfaces/Textures/Prop_SignNoSmoking_S",
                 "Surfaces/Textures/Prop_StationKeyPlate_A",
-                "Surfaces/Textures/Prop_StationPaper_A"
+                "Surfaces/Textures/Prop_StationPaper_A",
+                "Surfaces/Textures/Run_StencilNotExit_A"
             ],
             "own": [
                 "Print/Stair/exit_door_to_glyphs",
@@ -158,7 +168,8 @@
                 "Print/Stair/rt_id_mask",
                 "Print/Stair/stair_letter_A_albedo",
                 "Print/Stair/stair_letter_A_height",
-                "Print/Stair/stair_letter_A_mask"
+                "Print/Stair/stair_letter_A_mask",
+                "Surfaces/Textures/Prop_EvacPlan_Live_Words"
             ],
             "texts": [
                 "Print/Stair/exit_door_to_glyphs",
@@ -168,6 +179,7 @@
                 "Props/Models/Kit_ExitSign_End",
                 "Props/Models/Kit_ExitSign_Hanging",
                 "Props/Models/Kit_ExitSign_HangingFlush",
+                "Surfaces/Textures/Prop_EvacPlan_Live_Layout",
                 "Terminal/Content/interoffice",
                 "Terminal/Content/terminal_1",
                 "Terminal/Content/terminal_2",
@@ -189,7 +201,13 @@
                 "Surfaces/Textures/Prop_EvacPlan_E_RoomPhase0",
                 "Surfaces/Textures/Prop_EvacPlan_E_Room",
                 "Surfaces/Textures/Prop_EvacPlan_E",
-                "Surfaces/Textures/Prop_EvacPlan_Locked_E"
+                "Surfaces/Textures/Prop_EvacPlan_Locked_E",
+                "Surfaces/Textures/Prop_KeyTagNo_A",
+                "Surfaces/Textures/Prop_KeyTagNo_S",
+                "Surfaces/Textures/Prop_Label_A",
+                "Surfaces/Textures/Prop_SignEngraved_A",
+                "Surfaces/Textures/Prop_SignEngraved_N",
+                "Surfaces/Textures/Prop_SignEngraved_S"
             ],
             "models": [
                 "Props/Models/Kit_ExitSign",
@@ -236,7 +254,8 @@
                 "Surfaces/Textures/Prop_SignNoSmoking_N",
                 "Surfaces/Textures/Prop_SignNoSmoking_S",
                 "Surfaces/Textures/Prop_StationKeyPlate_A",
-                "Surfaces/Textures/Prop_StationPaper_A"
+                "Surfaces/Textures/Prop_StationPaper_A",
+                "Surfaces/Textures/Run_StencilNotExit_A"
             ],
             "own": [
                 "Print/Stair/exit_door_to_glyphs",
@@ -256,7 +275,8 @@
                 "Print/Stair/rt_id_mask",
                 "Print/Stair/stair_letter_A_albedo",
                 "Print/Stair/stair_letter_A_height",
-                "Print/Stair/stair_letter_A_mask"
+                "Print/Stair/stair_letter_A_mask",
+                "Surfaces/Textures/Prop_EvacPlan_Live_Words"
             ],
             "texts": [
                 "Print/Stair/exit_door_to_glyphs",
@@ -267,6 +287,7 @@
                 "Props/Models/Kit_ExitSign_Hanging",
                 "Props/Models/Kit_ExitSign_HangingFlush",
                 "Surfaces/Textures/Prop_EvacPlan_A_Landing_rects",
+                "Surfaces/Textures/Prop_EvacPlan_Live_Layout",
                 "Terminal/Content/interoffice",
                 "Terminal/Content/terminal_1",
                 "Terminal/Content/terminal_2",
@@ -288,7 +309,13 @@
                 "Surfaces/Textures/Prop_EvacPlan_E_RoomPhase0",
                 "Surfaces/Textures/Prop_EvacPlan_E_Room",
                 "Surfaces/Textures/Prop_EvacPlan_E",
-                "Surfaces/Textures/Prop_EvacPlan_Locked_E"
+                "Surfaces/Textures/Prop_EvacPlan_Locked_E",
+                "Surfaces/Textures/Prop_KeyTagNo_A",
+                "Surfaces/Textures/Prop_KeyTagNo_S",
+                "Surfaces/Textures/Prop_Label_A",
+                "Surfaces/Textures/Prop_SignEngraved_A",
+                "Surfaces/Textures/Prop_SignEngraved_N",
+                "Surfaces/Textures/Prop_SignEngraved_S"
             ],
             "models": [
                 "Props/Models/Kit_ExitSign",
@@ -334,7 +361,8 @@
                 "Surfaces/Textures/Prop_SignNoSmoking_A",
                 "Surfaces/Textures/Prop_SignNoSmoking_N",
                 "Surfaces/Textures/Prop_SignNoSmoking_S",
-                "Surfaces/Textures/Prop_StationKeyPlate_A"
+                "Surfaces/Textures/Prop_StationKeyPlate_A",
+                "Surfaces/Textures/Run_StencilNotExit_A"
             ],
             "own": [
                 "Print/Stair/exit_door_to_glyphs",
@@ -354,7 +382,8 @@
                 "Print/Stair/rt_id_mask",
                 "Print/Stair/stair_letter_A_albedo",
                 "Print/Stair/stair_letter_A_height",
-                "Print/Stair/stair_letter_A_mask"
+                "Print/Stair/stair_letter_A_mask",
+                "Surfaces/Textures/Prop_EvacPlan_Live_Words"
             ],
             "texts": [
                 "Print/Stair/exit_door_to_glyphs",
@@ -365,6 +394,7 @@
                 "Props/Models/Kit_ExitSign_Hanging",
                 "Props/Models/Kit_ExitSign_HangingFlush",
                 "Surfaces/Textures/Prop_EvacPlan_A_Landing_rects",
+                "Surfaces/Textures/Prop_EvacPlan_Live_Layout",
                 "Terminal/Content/interoffice",
                 "Terminal/Content/terminal_1",
                 "Terminal/Content/terminal_2",
@@ -386,7 +416,14 @@
                 "Surfaces/Textures/Prop_EvacPlan_E_RoomPhase0",
                 "Surfaces/Textures/Prop_EvacPlan_E_Room",
                 "Surfaces/Textures/Prop_EvacPlan_E",
-                "Surfaces/Textures/Prop_EvacPlan_Locked_E"
+                "Surfaces/Textures/Prop_EvacPlan_Locked_E",
+                "Surfaces/Textures/Prop_KeyTagNo_A",
+                "Surfaces/Textures/Prop_KeyTagNo_S",
+                "Surfaces/Textures/Prop_Label_A",
+                "Surfaces/Textures/Prop_SignEngraved_A",
+                "Surfaces/Textures/Prop_SignEngraved_N",
+                "Surfaces/Textures/Prop_SignEngraved_S",
+                "Surfaces/Textures/Prop_StationPaper_A"
             ],
             "models": [
                 "Props/Models/Kit_ExitSign",
@@ -432,7 +469,8 @@
                 "Surfaces/Textures/Prop_SignNoSmoking_A",
                 "Surfaces/Textures/Prop_SignNoSmoking_N",
                 "Surfaces/Textures/Prop_SignNoSmoking_S",
-                "Surfaces/Textures/Prop_StationKeyPlate_A"
+                "Surfaces/Textures/Prop_StationKeyPlate_A",
+                "Surfaces/Textures/Run_StencilNotExit_A"
             ],
             "own": [
                 "Print/Stair/exit_door_to_glyphs",
@@ -452,7 +490,8 @@
                 "Print/Stair/rt_id_mask",
                 "Print/Stair/stair_letter_A_albedo",
                 "Print/Stair/stair_letter_A_height",
-                "Print/Stair/stair_letter_A_mask"
+                "Print/Stair/stair_letter_A_mask",
+                "Surfaces/Textures/Prop_EvacPlan_Live_Words"
             ],
             "texts": [
                 "Print/Stair/exit_door_to_glyphs",
@@ -463,6 +502,7 @@
                 "Props/Models/Kit_ExitSign_Hanging",
                 "Props/Models/Kit_ExitSign_HangingFlush",
                 "Surfaces/Textures/Prop_EvacPlan_A_Landing_rects",
+                "Surfaces/Textures/Prop_EvacPlan_Live_Layout",
                 "Terminal/Content/interoffice",
                 "Terminal/Content/terminal_1",
                 "Terminal/Content/terminal_2",
@@ -484,7 +524,14 @@
                 "Surfaces/Textures/Prop_EvacPlan_E_RoomPhase0",
                 "Surfaces/Textures/Prop_EvacPlan_E_Room",
                 "Surfaces/Textures/Prop_EvacPlan_E",
-                "Surfaces/Textures/Prop_EvacPlan_Locked_E"
+                "Surfaces/Textures/Prop_EvacPlan_Locked_E",
+                "Surfaces/Textures/Prop_KeyTagNo_A",
+                "Surfaces/Textures/Prop_KeyTagNo_S",
+                "Surfaces/Textures/Prop_Label_A",
+                "Surfaces/Textures/Prop_SignEngraved_A",
+                "Surfaces/Textures/Prop_SignEngraved_N",
+                "Surfaces/Textures/Prop_SignEngraved_S",
+                "Surfaces/Textures/Prop_StationPaper_A"
             ],
             "models": [
                 "Props/Models/Kit_ExitSign",
@@ -531,7 +578,8 @@
                 "Surfaces/Textures/Prop_SignNoSmoking_N",
                 "Surfaces/Textures/Prop_SignNoSmoking_S",
                 "Surfaces/Textures/Prop_StationKeyPlate_A",
-                "Surfaces/Textures/Prop_StationPaper_A"
+                "Surfaces/Textures/Prop_StationPaper_A",
+                "Surfaces/Textures/Run_StencilNotExit_A"
             ],
             "own": [
                 "Print/Stair/exit_door_to_glyphs",
@@ -551,7 +599,8 @@
                 "Print/Stair/rt_id_mask",
                 "Print/Stair/stair_letter_A_albedo",
                 "Print/Stair/stair_letter_A_height",
-                "Print/Stair/stair_letter_A_mask"
+                "Print/Stair/stair_letter_A_mask",
+                "Surfaces/Textures/Prop_EvacPlan_Live_Words"
             ],
             "texts": [
                 "Print/Stair/exit_door_to_glyphs",
@@ -561,6 +610,7 @@
                 "Props/Models/Kit_ExitSign_End",
                 "Props/Models/Kit_ExitSign_Hanging",
                 "Props/Models/Kit_ExitSign_HangingFlush",
+                "Surfaces/Textures/Prop_EvacPlan_Live_Layout",
                 "Terminal/Content/interoffice",
                 "Terminal/Content/terminal_1",
                 "Terminal/Content/terminal_2",
@@ -582,7 +632,13 @@
                 "Surfaces/Textures/Prop_EvacPlan_E_RoomPhase0",
                 "Surfaces/Textures/Prop_EvacPlan_E_Room",
                 "Surfaces/Textures/Prop_EvacPlan_E",
-                "Surfaces/Textures/Prop_EvacPlan_Locked_E"
+                "Surfaces/Textures/Prop_EvacPlan_Locked_E",
+                "Surfaces/Textures/Prop_KeyTagNo_A",
+                "Surfaces/Textures/Prop_KeyTagNo_S",
+                "Surfaces/Textures/Prop_Label_A",
+                "Surfaces/Textures/Prop_SignEngraved_A",
+                "Surfaces/Textures/Prop_SignEngraved_N",
+                "Surfaces/Textures/Prop_SignEngraved_S"
             ],
             "models": [
                 "Props/Models/Kit_ExitSign",
@@ -628,7 +684,8 @@
                 "Surfaces/Textures/Prop_SignNoSmoking_A",
                 "Surfaces/Textures/Prop_SignNoSmoking_N",
                 "Surfaces/Textures/Prop_SignNoSmoking_S",
-                "Surfaces/Textures/Prop_StationKeyPlate_A"
+                "Surfaces/Textures/Prop_StationKeyPlate_A",
+                "Surfaces/Textures/Run_StencilNotExit_A"
             ],
             "own": [
                 "Print/Stair/exit_door_to_glyphs",
@@ -648,7 +705,8 @@
                 "Print/Stair/rt_id_mask",
                 "Print/Stair/stair_letter_A_albedo",
                 "Print/Stair/stair_letter_A_height",
-                "Print/Stair/stair_letter_A_mask"
+                "Print/Stair/stair_letter_A_mask",
+                "Surfaces/Textures/Prop_EvacPlan_Live_Words"
             ],
             "texts": [
                 "Print/Stair/exit_door_to_glyphs",
@@ -658,6 +716,7 @@
                 "Props/Models/Kit_ExitSign_End",
                 "Props/Models/Kit_ExitSign_Hanging",
                 "Props/Models/Kit_ExitSign_HangingFlush",
+                "Surfaces/Textures/Prop_EvacPlan_Live_Layout",
                 "Terminal/Content/interoffice",
                 "Terminal/Content/terminal_1",
                 "Terminal/Content/terminal_2",
@@ -679,7 +738,14 @@
                 "Surfaces/Textures/Prop_EvacPlan_E_RoomPhase0",
                 "Surfaces/Textures/Prop_EvacPlan_E_Room",
                 "Surfaces/Textures/Prop_EvacPlan_E",
-                "Surfaces/Textures/Prop_EvacPlan_Locked_E"
+                "Surfaces/Textures/Prop_EvacPlan_Locked_E",
+                "Surfaces/Textures/Prop_KeyTagNo_A",
+                "Surfaces/Textures/Prop_KeyTagNo_S",
+                "Surfaces/Textures/Prop_Label_A",
+                "Surfaces/Textures/Prop_SignEngraved_A",
+                "Surfaces/Textures/Prop_SignEngraved_N",
+                "Surfaces/Textures/Prop_SignEngraved_S",
+                "Surfaces/Textures/Prop_StationPaper_A"
             ],
             "models": [
                 "Props/Models/Kit_ExitSign",
@@ -723,7 +789,8 @@
                 "Surfaces/Textures/Prop_PlateBusinessHours_S",
                 "Surfaces/Textures/Prop_SignNoSmoking_A",
                 "Surfaces/Textures/Prop_SignNoSmoking_N",
-                "Surfaces/Textures/Prop_SignNoSmoking_S"
+                "Surfaces/Textures/Prop_SignNoSmoking_S",
+                "Surfaces/Textures/Run_StencilNotExit_A"
             ],
             "own": [
                 "Print/Stair/exit_door_to_glyphs",
@@ -743,7 +810,8 @@
                 "Print/Stair/rt_id_mask",
                 "Print/Stair/stair_letter_A_albedo",
                 "Print/Stair/stair_letter_A_height",
-                "Print/Stair/stair_letter_A_mask"
+                "Print/Stair/stair_letter_A_mask",
+                "Surfaces/Textures/Prop_EvacPlan_Live_Words"
             ],
             "texts": [
                 "Print/Stair/exit_door_to_glyphs",
@@ -754,6 +822,7 @@
                 "Props/Models/Kit_ExitSign_Hanging",
                 "Props/Models/Kit_ExitSign_HangingFlush",
                 "Surfaces/Textures/Prop_EvacPlan_A_Landing_rects",
+                "Surfaces/Textures/Prop_EvacPlan_Live_Layout",
                 "Terminal/Content/interoffice",
                 "Terminal/Content/terminal_1",
                 "Terminal/Content/terminal_2",
@@ -833,7 +902,8 @@
                 "Surfaces/Textures/Prop_SignNoSmoking_A",
                 "Surfaces/Textures/Prop_SignNoSmoking_N",
                 "Surfaces/Textures/Prop_SignNoSmoking_S",
-                "Surfaces/Textures/Prop_StationKeyPlate_A"
+                "Surfaces/Textures/Prop_StationKeyPlate_A",
+                "Surfaces/Textures/Run_StencilNotExit_A"
             ],
             "own": [
                 "Print/Stair/exit_door_to_glyphs",
@@ -853,7 +923,8 @@
                 "Print/Stair/rt_id_mask",
                 "Print/Stair/stair_letter_A_albedo",
                 "Print/Stair/stair_letter_A_height",
-                "Print/Stair/stair_letter_A_mask"
+                "Print/Stair/stair_letter_A_mask",
+                "Surfaces/Textures/Prop_EvacPlan_Live_Words"
             ],
             "texts": [
                 "Print/Stair/exit_door_to_glyphs",
@@ -864,6 +935,7 @@
                 "Props/Models/Kit_ExitSign_Hanging",
                 "Props/Models/Kit_ExitSign_HangingFlush",
                 "Surfaces/Textures/Prop_EvacPlan_A_Landing_rects",
+                "Surfaces/Textures/Prop_EvacPlan_Live_Layout",
                 "Terminal/Content/interoffice",
                 "Terminal/Content/terminal_1",
                 "Terminal/Content/terminal_2",
@@ -885,7 +957,14 @@
                 "Surfaces/Textures/Prop_EvacPlan_E_RoomPhase0",
                 "Surfaces/Textures/Prop_EvacPlan_E_Room",
                 "Surfaces/Textures/Prop_EvacPlan_E",
-                "Surfaces/Textures/Prop_EvacPlan_Locked_E"
+                "Surfaces/Textures/Prop_EvacPlan_Locked_E",
+                "Surfaces/Textures/Prop_KeyTagNo_A",
+                "Surfaces/Textures/Prop_KeyTagNo_S",
+                "Surfaces/Textures/Prop_Label_A",
+                "Surfaces/Textures/Prop_SignEngraved_A",
+                "Surfaces/Textures/Prop_SignEngraved_N",
+                "Surfaces/Textures/Prop_SignEngraved_S",
+                "Surfaces/Textures/Prop_StationPaper_A"
             ],
             "models": [
                 "Props/Models/Kit_ExitSign",

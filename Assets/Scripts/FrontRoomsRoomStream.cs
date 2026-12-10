@@ -1530,7 +1530,10 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         if (stream != null) stream.heldStationFace = null;
         try
         {
-            if (stream == null || !stream.frozen || map == null || !map.HasStation || FrontRoomsDoubleDoorKit.Today) return;
+            if (stream == null || !stream.frozen || map == null || !map.HasStation) return;
+            // station_walls (Red 2026-12-09): the station side of the terminal door in the station's wall skin, whatever the door's look.
+            stream.FaceTerminalToStation(map);
+            if (FrontRoomsDoubleDoorKit.Today) return;
             var terminal = stream.FindSequence(stream.terminalSequence);
             if (terminal?.door == null) return;
             FrontRoomsDoubleDoorKit.SetStationFace(terminal.door, true, held);
@@ -1541,6 +1544,105 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         {
             FrontRoomsDoubleDoorKit.Release(held);
         }
+    }
+
+    // ------------------------------------------------------------------ station_walls (game visual, Red 2026-12-09)
+    // Red 2026-12-09, on the guard desk render: floor 1's station is the security wall finish all round, not half Level 0 paper.
+    // Two parts of this stream stood on the station's side of the start door (D) in Level 0 paper:
+    // - the terminal seal (the next room's "opaque rear boundary seal", kept standing behind the shut terminal door by EndStreamAt):
+    //   RoomWidth x RoomHeight x 0.18 at RearSealOffset, i.e. 0.15-0.33 m INSIDE the station over station x 1.75-13.25 (through
+    //   the east wall), in front of the south liner, the plate and the south trim, until the door first moves (TickNearbyDoors,
+    //   TickBodyDoors). Whoever stood in the room before the door had moved (a teleport, a render harness) saw a Level 0 wall
+    //   there. It is drawn toward the stream only now: its -Z face, the face the shut door's slits look onto from the stream room,
+    //   stays as it was (the room's paper); its collider is the same box, and it still goes at the door's first move;
+    // - the door's far-side reveals: the header's (over D between the liner's two panels, y 2.68-2.90, under the station's
+    //   ceiling) showed; the jambs' lie 2 mm behind the liner. They take the station's wall skin, the liner's own material.
+    // Only with floor 1's start group (the map's station on the door's far side); the stream rooms' own side is unchanged.
+    void FaceTerminalToStation(FrontRoomsMapWorld map)
+    {
+        if (map == null || !map.HasStation || map.StationLayout.floorStation) return;
+        if (terminalSeal != null) SealTowardStream(terminalSeal);
+        var terminal = FindSequence(terminalSequence);
+        var skin = StationWallSkin(map);
+        if (terminal != null && skin != null) SetFarSideReveals(terminal, skin);
+    }
+
+    // The station's wall skin as the map passed it to the set (its south liner's panels), else the Surface the map reads.
+    static Material StationWallSkin(FrontRoomsMapWorld map)
+    {
+        var liner = map.Station != null ? map.Station.Liner : null;
+        if (liner != null)
+            foreach (Transform panel in liner.transform)
+            {
+                if (!panel.name.StartsWith("South liner", StringComparison.Ordinal)) continue;
+                var r = panel.GetComponent<Renderer>();
+                if (r != null && r.sharedMaterial != null) return r.sharedMaterial;
+            }
+        return FrontRoomsSurfaces.TryGet(FrontRoomsMapWorld.StationWallSurface);
+    }
+
+    // The seal's mesh is the shared planar box (FrontRoomsFilmMesh.GetPlanarBox): its stream face is made once and kept, as that cache is.
+    static Mesh sealStreamFace, sealStreamFaceSource;
+
+    static void SealTowardStream(GameObject seal)
+    {
+        var filter = seal.GetComponent<MeshFilter>();
+        var source = filter != null ? filter.sharedMesh : null;
+        if (source == null || (sealStreamFace != null && source == sealStreamFace)) return;
+        if (sealStreamFace == null || sealStreamFaceSource != source)
+        {
+            var face = StreamFaceOf(source);
+            if (face == null) return;
+            sealStreamFace = face;
+            sealStreamFaceSource = source;
+        }
+        filter.sharedMesh = sealStreamFace;
+    }
+
+    // The triangles of a mesh that face -Z (toward the terminal room, the stream side), with their normals, UVs and tangents.
+    static Mesh StreamFaceOf(Mesh source)
+    {
+        if (!source.isReadable) return null;
+        var vertices = source.vertices;
+        var normals = source.normals;
+        var uvs = source.uv;
+        var tangents = source.tangents;
+        var triangles = source.triangles;
+        var remap = new System.Collections.Generic.Dictionary<int, int>();
+        var v = new System.Collections.Generic.List<Vector3>();
+        var n = new System.Collections.Generic.List<Vector3>();
+        var uv = new System.Collections.Generic.List<Vector2>();
+        var t = new System.Collections.Generic.List<Vector4>();
+        var kept = new System.Collections.Generic.List<int>();
+        for (var i = 0; i + 2 < triangles.Length; i += 3)
+        {
+            Vector3 a = vertices[triangles[i]], b = vertices[triangles[i + 1]], c = vertices[triangles[i + 2]];
+            // Unity's front face winds clockwise: Cross(b - a, c - a) is its outward normal.
+            if (Vector3.Cross(b - a, c - a).z > -1e-6f) continue;
+            for (var k = 0; k < 3; k++)
+            {
+                var src = triangles[i + k];
+                if (!remap.TryGetValue(src, out var to))
+                {
+                    to = v.Count;
+                    remap[src] = to;
+                    v.Add(vertices[src]);
+                    if (normals.Length == vertices.Length) n.Add(normals[src]);
+                    if (uvs.Length == vertices.Length) uv.Add(uvs[src]);
+                    if (tangents.Length == vertices.Length) t.Add(tangents[src]);
+                }
+                kept.Add(to);
+            }
+        }
+        if (kept.Count == 0) return null;
+        var mesh = new Mesh { name = source.name + " (stream face)", hideFlags = HideFlags.DontSave };
+        mesh.SetVertices(v);
+        if (n.Count == v.Count) mesh.SetNormals(n);
+        if (uv.Count == v.Count) mesh.SetUVs(0, uv);
+        if (t.Count == v.Count) mesh.SetTangents(t);
+        mesh.SetTriangles(kept, 0);
+        mesh.RecalculateBounds();
+        return mesh;
     }
 
     /// <summary>The look of the stream door whose pivot this is ("double door left / right hinge"), Level0 for any other

@@ -4,8 +4,15 @@
 
 ## 0. The short version
 
-- **Four beats.** (1) The map wakes at the forced plan read in floor 1's reception. (2) The first low-battery warning, usually on B1. (3) The charging set. (4) The first dock.
-- **Floor 1 after the reception lasts seconds.** The EXIT stands 4 cells (12 m) north of the reception's north door, about 4 s at walking speed (3.2 m/s, `FrontRooms3DGame.cs:409`). The stair key hangs in the reception, and the stair door locks behind the player (C22). A first-timer raises the phone for perhaps 10–30 s on floor 1 (ESTIMATE). From a half charge the first warning (at 90 s of raised time) therefore comes on B1, not on floor 1.
+- **2026-12-09: beat 1 moves to the hand-over (`10_proposal.md` §3b).** Red's words, which bind this file:
+  - side chat 钥匙箱逻辑设计: "目前我希望从关卡设计的角度来说，把所有钥匙都放在钥匙箱子里。因为现在的钥匙逻辑不是特别合理，之前我也说过可以在最开始的security放一个我们之前做的电脑，然后让电脑作为告诉玩家钥匙在哪里，以及最开始获得手机的station，否则玩家从流程航压根不知道手机是从哪来的。"
+  - same chat: "不应该有充电座，这个手机本质上是之前一个security留下来的，如果要是有充电座但是没办法拿走的话会导致玩家觉得很奇怪，因此只要一个手机即可。"
+  - this line's chat, answering Q1: "Q1应该是去操作电脑之后，电视机就关掉声音，以及钥匙箱子最开始是上锁的，操作电脑（在电脑里需要玩家进行交互并且操作"解锁"相关的流程之后钥匙箱子解锁玩家获得钥匙箱子，手机就在桌子上随时都可以拿"
+  
+  The last guard's phone lies on the guard's desk behind the counter, by the terminal's keyboard (Red 12-09: "放电脑旁边"), takeable at any time. In the build once 关卡设计's guard desk lands (verified, waiting on Red's word); on the counter until then. Until it is taken the run has no phone (built by 关卡设计 at 09:56). The terminal's sign-in needs the phone in hand, and the sign-in and an unlock procedure open the key cabinet. The phone's first take opens a hand-off close-up (`LoosePhonePresenter`; the close-up itself is asked of 游戏视觉) whose row names the raise (`TAB  ·  PHONE`, `Y  ·  PHONE`, the touch pill) and whose card says what it is for. Until it exists, the take raises the phone at once on desktop and pad (R2–R2.2). The first raise shows only the reception; the read then copies the floor and the route (R7), which is beat 1.1–1.2's payoff. The phone carried from the first frame is replaced. Rows: `20_requests.md` RT1–RT9.
+- **Corrections from the code audit of 12-09** (read only; notes `~/FrontRoomsVisualWork/tutorial/whole_game_review/phone_built.md`). A pad raises with Y, not RB (A90, 12-06). The touch phone button is gone (A78): the bring-back is a swipe in from the right edge, marked by a groove, a chevron and `PHONE` for 4 s from the run's first stored plan or first raise. Neither the title and pause legend nor the key map names the phone, so P1's fallbacks below are not built. From the 105 s start the first warning comes after 75 s raised, not 90 s. Stairwell receptacles are built and dock (PH9). `NO CHARGER` is on, and shows even in the reception. Whole-game review: `10_proposal.md` §14.
+- **Four beats.** (1) The map wakes at the forced plan read in floor 1's reception (since 12-09: the first raise comes at the hand-over, the map's payoff at the read). (2) The first low-battery warning, usually on B1. (3) The charging set. (4) The first dock.
+- **Floor 1 after the reception lasts seconds.** The EXIT stands 4 cells (12 m) north of the reception's north door, about 4 s at walking speed (3.2 m/s, `FrontRooms3DGame.cs:409`). The stair key hangs in the reception, and the stair door locks behind the player (C22). A first-timer raises the phone for perhaps 10–30 s on floor 1 (ESTIMATE). From a half charge the first warning (75 s of raised time from the 105 s start, by the code; this line first wrote 90 s) therefore comes on B1, not on floor 1.
 - **So A75's floor-1 office does not teach the order it was chosen for.** The few players who explore floor 1 find the set before any need. The rest walk to the lit EXIT, never see the set, and lose it for the run, because floor 1 cannot be re-entered.
 - **A75, settled by 关卡设计 on 12-03 with these numbers** (`../outlets/10_spec.md` §10.1). Red can overrule. 系统设计 recorded it as answered in systems.json on 12-04 (55e54bb4):
   - **The set lies at the first station below LEVEL 0** (B1's, where a station fits): on an office station's desk beside its empty radio charger, or on a waiting room's counter top (关卡设计's two spots). It is the empty cradle, the transformer and the lead coiled (游戏视觉 D7). Any later station holds one while the player has none. The reception keeps only its empty radio charger, which shows the cradle's look before it matters.
@@ -143,6 +150,8 @@ Its honest costs:
 
 ## 4. The four beats, step by step
 
+**Since 2026-12-09, beat 1 is `10_proposal.md` §3b R2–R7:** the VISITOR is lent at the terminal, and its hand-off close-up carries the first raise, before the read. Rows 1.0–1.3 below still describe what each raise shows. In the new order 1.0 is the first raise (R2.2), 1.1–1.2 come at the read (R7), and 1.3 comes at the cabinet's keys (R4).
+
 | # | When | What the player sees and hears | What it teaches | Who builds it |
 |---|---|---|---|---|
 | 1.0 | Reception, any raise before the read | The map shows only the reception: the cells walked so far, lit as the current room, with no plan's outlines and no route. `NO PLAN STORED` shows only on a floor nothing is known of, such as the next floor down on the switcher (交互设计 D8: "before anything is known"; the reception is walked before any raise) | The phone knows only what you read or walk (P2) | 交互设计 · built 23:05 |
@@ -183,7 +192,7 @@ Its honest costs:
 - **Why this order and size:** PHONE first, because the input that frees the hands is what a hunted player needs, and the first walk to the door key with the phone up meets it (beat 1.3). SCREENS and FLOOR next, because Notes, Documents and the next floor are otherwise found by chance. Three at most, so the first raise stays about the map (beat 1.2).
 
 **If the player does otherwise.**
-- Never presses the phone input in the close-up: nothing is lost. The touch button's word, every later plan's close-up and, once it has the phone, the controls legend offer it again.
+- Never presses the phone input in the close-up: nothing is lost. The touch button's word, every later plan's close-up and, once it has the phone, the controls legend offer it again. (12-09 audit: of these only the later plans' close-ups exist. The touch button is gone, and the legend does not name the phone. `10_proposal.md` §3b and §14 replace this line.)
 - Takes the set before any warning: fine. The warning later only says when; the card already said how.
 - Reaches zero before the set: the map goes dark; outlets answer `NO CHARGER`; the station's set brings it back.
 - Skips the set on B1: the next station holds one.

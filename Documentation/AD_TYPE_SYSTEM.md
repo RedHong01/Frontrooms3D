@@ -84,42 +84,50 @@ Cap heights per em, measured from the shipped files:
 | Courier Prime Bold | 0.580 |
 | VT323 | 0.560 |
 
-### 1.3 The spot in the player's language (world text W19, 2026-11-03)
+### 1.3 The spot in the player's language (world text W19, 2026-11-03; re-set 2026-12-09)
 Red, 2026-11-03, 叙事设计 chat: "目前切换成不同的语言，应该游戏里比如说对应的广告，平面视觉的type应该也需要做对应的改变，也就是所有的diegetic narratives 需要adapt 语言的变化。" Then "全部按推荐" (`research/narrative/95_world_text_localization.md` §6): frame A, a dubbed film. The same American spot plays and only its words change. The voice stays English.
+Red, 2026-12-09 10:37, localization chat (transcript aab41128, a plain human turn): "全部按推荐" to L1-L4 of `research/localization/README.md` §10.7. L1 lifts the graphic hold for the localization list; this spot is its row E10 (English in all nine languages in the game today, because the game still plays the one English file).
 
-- **What changes.** The supers of cards 1–4, and the CG lines of the station states: STAY TUNED., the stand-by card, Thought For Today and the dealer tag's hours.
-  - Strings come from the game's own tables (`Assets/Resources/Language/<lang>.txt`, 95 §5.4).
+- **What changes.** The supers of cards 1–4, and the CG lines of the station states: STAY TUNED., the stand-by card, Thought For Today and the dealer tag's hours. Only cards 1–4 and the station ID are in the game's loop; the states are not in a normal run.
+  - Strings come from the game's own tables (`Assets/Resources/Language/<lang>.txt`, 95 §5.4); on 12-09 they were unchanged since 11-03.
   - The store's logotype, the prices, the phone number, the proper names and the whole station ID card stay.
   - The sign-off pages have no translated strings yet; they are not on screen.
-- **Generator.** `Tools/screens/ad_lang.py` writes `out/FrontRooms_Ad_03/<lang>/` (the loop mp4, cards, states), plus `lang_sheet.png` and `lang_fit.txt`.
+- **Generator.** `Tools/screens/ad_lang.py` writes `out/FrontRooms_Ad_03/<lang>/` (the loop mp4, cards, states), plus `lang_sheet.png` and `lang_fit.txt`. With `--stream DIR` it also writes each loop under the game's name, `FrontRooms_Ad_01_<code>.mp4` (below).
   - Same 16 s and cuts at 3/7/10/14 s, so 声音设计's S1 loop lines up.
-  - Every face comes from the repo (Period1990 and `Resources/Fonts`); nothing was downloaded.
+  - Faces come from the repo (Period1990 and `Resources/Fonts`), except PT Sans for the Russian CG: `~/FrontRoomsVisualWork/iconography/fonts_world/ptsans/` (OFL, downloaded 11-10 by 平面视觉 for the signs; `FR_WORLD_FONTS` points elsewhere). The renders ship as pixels; no font enters the build.
+  - A glyph a face lacks is reported as MISSING in `lang_fit.txt`; none on 12-09.
 - **Faces per script.** Each word keeps its English role, place, colour and shadow.
 
 | Role (English face) | Latin: de, fr, es, pt-BR | Cyrillic: ru | CJK: zh-Hans, zh-Hant, ja, ko |
 |---|---|---|---|
-| Headline (Anton) | Anton | Oswald Bold, emboldened 1.8 % | Noto Sans CJK Bold, condensed to 86 % (長体), emboldened 3.2 % |
-| Supers (Archivo Black Italic) | Archivo Black Italic | Libre Franklin Black Italic | Noto Sans CJK Bold, slanted 10° (斜体), emboldened 3 %, ideographs 1.2 × the English cap |
-| Flag (Archivo Black) | Archivo Black | Libre Franklin Black | Noto Sans CJK Bold, emboldened 3 %, 1.15 × the cap |
-| CG Bold / Regular (Heros) | Heros | Roboto Condensed Bold / Regular | Noto Sans CJK Bold / Regular, set solid |
+| Headline (Anton) | Anton | Oswald Bold, emboldened 1.8 % | Noto Sans CJK Bold, 长体 85 %, emboldened 1.5 % |
+| Supers (Archivo Black Italic) | Archivo Black Italic; Condensed Black Italic to fit | Libre Franklin Black Italic | Noto Sans CJK Bold, slanted 10° (斜体), emboldened 1.5 % |
+| Flag (Archivo Black) | Archivo Black; Condensed Black to fit | Libre Franklin Black | Noto Sans CJK Bold, emboldened 1.5 % |
+| CG Bold / Regular (Heros) | Heros; Heros Cn to fit | PT Sans Bold / Regular; PT Sans Narrow Bold to fit | Noto Sans CJK Bold / Regular, set solid |
 
 - **Why these faces.**
   - A 1990 dub studio set local supers on a phototypesetter, whose lenses made condensed (長体) and slanted (斜体) settings of gothic.
   - CJK, Hangul and Cyrillic signage of the period used gothic (sans) faces (95 §4).
   - Libre Franklin is a period American grotesque (Franklin Gothic), and Oswald takes Anton's condensed role.
-  - Franklin set too wide for the CG's slots, so the CG takes Roboto Condensed, a neo-grotesque pair like Heros's two weights.
+  - The CG is the station's Helvetica role, which on the signs is Heros; for Cyrillic the signs took PT Sans on 11-10 (`research/localization/WORLD_TYPE.md` §2), so the CG follows it (Roboto Condensed stood in until 12-09).
   - The CG lines go through the CG renderer in every script: no smoothing, scan-line steps, the 2-line edge and the 4-line shadow.
-- **Sizes.** Each face matches the English cap height: Cyrillic by its H; CJK by its ideograph face (0.86 em), a little taller, as CJK needs to be to read at these sizes.
-- **Fit.** A word wider than its slot steps down to 75 % of its size; on the CG it steps down the ladder (36, 30, 24). The card-4 line may break in two.
-  - Results are in `lang_fit.txt`: 153 lines, 7 stepped down, none over.
-  - The steps: STAY TUNED. to CG 30 in fr and ru; PLEASE STAND BY to CG 30 in ja and fr; the fr WAS line, the pt-BR card-4 line and the ru headline by under 7 %.
+- **Weight of the CJK stand-ins (12-09).** Bold emboldened 3 % (11-03) closed the counters of dense characters (請 電 賣 倉 點 總) at 640 × 480: they read as white blots, worse through the tube. At 1.5 % the counters stay open and the supers keep their heavy telop colour. The 斜体 supers and the emboldening stay, as 平面视觉 asked on 11-03 (the ad's own voice).
+- **Sizes and setting (`research/localization/WORLD_TYPE.md` §3, shared with the signs, 12-09).**
+  - Latin and Cyrillic faces match the English cap height by their H.
+  - A CJK em is the English cap ÷ 0.70 (the ideograph stands about 1.25 × the cap), set solid, with no tracking. On the CG too: `broadcast.CG_EM` sizes a CJK line by rule and places its ink's centre where the cap's centre would be.
+  - A Latin token in a CJK line (90, 9, 3, $899) keeps the English slot's face and size on its baseline: Archivo Black Italic in the supers, Anton in the headline. Where the table puts a space between the CJK and the token, the gap is a quarter of the CJK em; where it puts none (ja 朝9時, ko 90일) the two meet.
+- **Fit (§3 order).** A line wider than its slot first takes the narrower cut (Latin, Cyrillic CG), then 长体 down to 85 % (in a mixed line only the CJK runs), then a smaller size down to 75 %; never a cut. The card-4 line stays on one line while that fits at full size (English sets it on one line), else it breaks where the table does. A CG line takes the narrower cut before the next CG step (36, 30, 24); the three lines of the thought share one face and size.
+  - Results are in `lang_fit.txt` (12-09): 153 lines, 6 narrowed, 2 shrunk, none over, no missing glyph.
+  - Narrowed: the fr WAS line and the pt-BR card-4 line (Archivo Condensed Black Italic), the ru headline (长体 96.7 %), fr STAY TUNED. and PLEASE STAND BY (Heros Cn), ru STAY TUNED. (PT Sans Narrow Bold). Shrunk: ja STAY TUNED. and PLEASE STAND BY to CG 30 (states only; no CJK narrow cut on the CG).
   - The pink flag grows with its word but never past title safe (ru).
+  - de and es loops are byte-identical to 11-03's: nothing in them needed a change.
 - **Layout notes.** French has no NOW word (`$499 AU LIEU DE $899`), so its price stands alone. A WAS line too long to start where English did ends at title safe, and its strike follows the line.
+- **The game's files (proposed to 游戏视觉 12-09, `briefs/visual.md`).** `Assets/StreamingAssets/FrontRooms_Ad_01_<code>.mp4`, `<code>` exactly `FrontRoomsLanguage.Language.Code`; English keeps `FrontRooms_Ad_01.mp4`. Each is a drop-in for Ad_01: 640 × 480, 30 fps, 480 frames, 16.000 s, H.264 Main yuv420p, tv range, tagged smpte170m / bt709 / bt709, no audio track. A staging folder for `fr land` (the nine files and fresh-GUID metas) is `~/FrontRoomsVisualWork/ad_system/ad_by_language/stream/`; 游戏视觉 lands it with its picker.
 - **Why one video per language, not an overlay layer.** The supers are burned into the mp4: every card is a PNG, and `broadcast.py` cuts the loop from them.
-  - **One video per language (chosen, landed 2026-11-03 17:16).** Our side is done; a changed string means re-running `ad_lang.py` (about a minute for all nine) and landing again. It adds 9 files of 131–151 KB, about 1.25 MB, to the desktop and iOS builds; WebGL can leave them out. 游戏视觉 picks the file by language and falls back to English, which is a small change to the screen bank (one file name) plus its test. There is still one decoder, the picture matches the approved Ad_03 pipeline exactly (scan-line steps, edges, slants), and 声音设计's loop keeps its cuts.
+  - **One video per language (chosen, landed 2026-11-03 17:16).** Our side is done; a changed string means re-running `ad_lang.py` (about half a minute for all nine) and landing again. It adds 9 files of 133–151 KB, about 1.28 MB, to the desktop and iOS builds; WebGL can leave them out. 游戏视觉 picks the file by language and falls back to English, which is a small change to the screen bank (one file name) plus its test. There is still one decoder, the picture matches the approved Ad_03 pipeline exactly (scan-line steps, edges, slants), and 声音设计's loop keeps its cuts.
   - **An overlay layer (not chosen).** We would ship a text-free loop plus a per-card layout spec for ten languages, and every script's face would have to reach the TV path. 游戏视觉 would have to build a runtime text compositor on the set: synced to the loop's clock at 3/7/10/14 s, drawing the CG's unsmoothed steps, edges and shadows, slanting and condensing CJK, and compositing in sRGB. That is days of work and risk, plus a texture update on every playing set.
   - **What the overlay buys.** Edits without a re-render, but these strings change rarely and a re-render takes a minute. An overlay pays only for text that changes while the game runs, which is why the off-air clock uses one (§3.6).
-- **The runtime** (the current language only; WebGL stays English) is 游戏视觉's: `briefs/visual.md`, 2026-11-03.
+- **The runtime** (the current language only; WebGL stays English) is 游戏视觉's: `briefs/visual.md`, 2026-11-03 and 2026-12-09 (the file name above, picked by `FrontRoomsWorldText.AppliedCode` with English as fallback, as localization's E10 proposes).
 
 ## 2. Programme: the agency layer
 

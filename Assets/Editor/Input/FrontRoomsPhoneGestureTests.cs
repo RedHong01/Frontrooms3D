@@ -11,7 +11,7 @@
 //   - every scenario of lifecycle_sim.out through a fake host and the view's own TickLift logic (FrontRoomsPhoneGesture.Tick):
 //     each ends consistent, exactly at the rules' rest, and the invariant never has to repair Lift;
 //   - Band and MarkRect per device profile against final_numbers.out F2 and fix_numbers.out X3 (PHONE's box at least 4 pt clear
-//     of USE's disc: T28), and pause's give-way to the raised glass against F2's "pause up" column;
+//     of USE's disc: T28), and pause at the left bleed (A91), the same with the phone up or down and never on the raised phone;
 //   - the glass at the right edge, as the view measures it, clear of the display's corners and cameras at every PHONE TEXT SIZE
 //     step on every profile (build_now B1.4's top limit, an assert and this test in place of a branch; B1.3's lift);
 //   - the touch layer's own parts: the three phone intents are one frame long (review F6), ClearTouchState lets HOLD's thumb go,
@@ -104,9 +104,17 @@ public static class FrontRoomsPhoneGestureTests
             && Near(FrontRoomsPhoneGesture.ListConeDeg, 30, 1e-5) && Near(FrontRoomsPhoneGesture.PlasticSlop, 8, 1e-5)
             && Near(FrontRoomsPhoneGesture.DeliberateSpeed, 90, 1e-5) && Near(FrontRoomsPhoneGesture.DeliberateWindow, .06, 1e-5),
             "constants: push window 0.25 s, cone 40 (30 on a list), plastic slop 8 pt, deliberate 90 pt/s over 60 ms");
-        Check(Near(FrontRoomsPhoneGesture.BandWidth, 30, 1e-5) && Near(FrontRoomsPhoneGesture.BandSlop, 8, 1e-5)
-            && Near(FrontRoomsPhoneGesture.BandWindow, .25, 1e-5) && Near(FrontRoomsPhoneGesture.RatchetSeconds, .4, 1e-5)
-            && Near(FrontRoomsPhoneGesture.RatchetSpeed, -100, 1e-5), "constants: band 30 pt, 8 pt in 0.25 s, ratchet guard 0.4 s at -100 pt/s");
+        Check(Near(FrontRoomsPhoneGesture.BandWidth, 30, 1e-5) && Near(FrontRoomsPhoneGesture.BandWidthLarge, 48, 1e-5)
+            && Near(FrontRoomsPhoneGesture.LargeViewSide, 600, 1e-5) && Near(FrontRoomsPhoneGesture.BandSlop, 8, 1e-5)
+            && Near(FrontRoomsPhoneGesture.BandWindow, .5, 1e-5) && Near(FrontRoomsPhoneGesture.BandConeDeg, 45, 1e-5)
+            && Near(FrontRoomsPhoneGesture.RatchetSeconds, .4, 1e-5) && Near(FrontRoomsPhoneGesture.RatchetSpeed, -100, 1e-5),
+            "constants (A94): band 30 pt, 48 on a large view (short side 600 pt), 8 pt in 0.5 s within 45 deg, ratchet guard 0.4 s at -100 pt/s");
+        Check(Near(FrontRoomsPhoneGesture.BandWidthFor(new Vector2(874f, 402f)), 30, 1e-5)
+            && Near(FrontRoomsPhoneGesture.BandWidthFor(new Vector2(678f, 466f)), 30, 1e-5)
+            && Near(FrontRoomsPhoneGesture.BandWidthFor(new Vector2(951f, 669f)), 48, 1e-5)
+            && Near(FrontRoomsPhoneGesture.BandWidthFor(new Vector2(1180f, 820f)), 48, 1e-5)
+            && Near(FrontRoomsPhoneGesture.BandWidthFor(new Vector2(507f, 820f)), 30, 1e-5),
+            "A94: the band's width per view: 16 Pro 30, Duo outer 30, Duo inner 48, iPad Air 11 48, an iPad's narrow Split View 30");
         Check(Near(FrontRoomsPhoneGesture.CommitPoints, 110, 1e-5) && Near(FrontRoomsPhoneGesture.CommitShare, .35, 1e-5)
             && Near(FrontRoomsPhoneGesture.FlickPoints, 300, 1e-5) && Near(FrontRoomsPhoneGesture.FlickShare, .8, 1e-5)
             && Near(FrontRoomsPhoneGesture.EdgeCommitPoints, 8, 1e-5) && Near(FrontRoomsPhoneGesture.EdgeCommitMinTravel, 24, 1e-5)
@@ -422,13 +430,19 @@ public static class FrontRoomsPhoneGestureTests
         DownRow("A31 slow edge swipe, 60 pt at 100 pt/s", MinJerk(866, 200, -60, 0, .6), g, Spot.Band, Want.BringBack, 167, Release.Spring);
         DownRow("A32 edge swipe let go mid-stroke at speed", CutAtSpeed(MinJerk(866, 200, -260, 0, .25)), g, Spot.Band, Want.BringBack, 50, Release.Commit);
         DownRow("A33 look drag near the edge, up-left (60 deg)", MinJerk(860, 150, -60, 104, .30), g, Spot.Band, Want.Look, 67, Release.None);
-        DownRow("A34 look drag from the band, slow (40 pt/s)", MinJerk(860, 200, -80, 0, 2.0), g, Spot.Band, Want.Look, 500, Release.None);
+        // A34 was 40 pt/s, whose 8 pt came at 0.50 s: a look under the old 0.25 s window, a bring-back under A94's 0.5 s (the slow
+        // start the ruling means to catch). At 30 pt/s the 8 pt come at 0.57 s: still a look.
+        DownRow("A34 look drag from the band, slow (30 pt/s)", MinJerk(860, 200, -60, 0, 2.0), g, Spot.Band, Want.Look, 567, Release.None);
         DownRow("A35 thumb resting in the band 1 s, then a fast left turn", MinJerk(860, 200, -150, 0, .2, 1.0), g, Spot.Band, Want.Look, 1050, Release.None);
         DownRow("A36 quick left turn flicked from the band (a misread)", MinJerk(860, 200, -150, 0, .12), g, Spot.Band, Want.BringBack, 33, Release.Commit);
         DownRow("A37 tap in the band", MinJerk(865, 200, 1, 1, .10), g, Spot.Band, Want.Tap, -1, Release.None);
         DownRow("A38 edge swipe above the band (y 335, under pause)", MinJerk(866, 335, -200, 0, .25), g, Spot.Look, Want.Routing, -1, Release.None);
         DownRow("A39 edge swipe in the home band (y 20)", MinJerk(866, 20, -200, 0, .25), g, Spot.Look, Want.Routing, -1, Release.None);
         DownRow("A+ a band touch while another finger holds the look", MinJerk(860, 200, -150, 0, .25), g, Spot.Band, Want.LookAtOnce, -1, Release.None, -1, 0, true);
+        // A94 (2026-12-06): a thumb that rests 0.3 s before it swipes (a look under the old 0.25 s window), and a swipe 42 deg off
+        // the edge's normal (a look under the old 40 deg cone): both bring the phone now.
+        DownRow("A94a thumb resting 0.3 s in the band, then an edge swipe", MinJerk(866, 200, -200, 0, .30, .30), g, Spot.Band, Want.BringBack, 367, Release.Commit);
+        DownRow("A94b edge swipe 42 deg up and in", MinJerk(866, 150, -150, 135, .30), g, Spot.Band, Want.BringBack, 67, Release.Commit);
     }
 
     // =================================================================== B. the reviews' traces (review/sim_extra.py), FIXED
@@ -871,34 +885,36 @@ public static class FrontRoomsPhoneGestureTests
         public string Name;
         public FrontRoomsHandheld.Profile Profile;
         public Rect Glass;
-        public Vector2 PauseUp;
+        public Vector2 Pause;
         public float BandFoot, BandTop, MarkY;
     }
 
     static Device Dev(string name, FrontRoomsHandheld.Profile profile, float g0, float g1, float g2, float g3, float pauseX, float pauseY, float foot, float top, float markY) =>
-        new Device { Name = name, Profile = profile, Glass = Rect.MinMaxRect(g0, g1, g2, g3), PauseUp = new Vector2(pauseX, pauseY), BandFoot = foot, BandTop = top, MarkY = markY };
+        new Device { Name = name, Profile = profile, Glass = Rect.MinMaxRect(g0, g1, g2, g3), Pause = new Vector2(pauseX, pauseY), BandFoot = foot, BandTop = top, MarkY = markY };
 
     static FrontRoomsHandheld.Profile Phone(string name, int w, int h, float scale, float side, float bottom, float corner, bool tablet = false, int orientation = 0) =>
         new FrontRoomsHandheld.Profile(name, w, h, scale, side, side, 0f, bottom, tablet, new Rect[0], orientation, new Vector4(corner, corner, corner, corner));
 
     /// <summary>The design's devices as its harness models them (runs/handplace/footprint: pixels, points, insets; the corner radii the
-    /// code reads on iOS 26, the guided model's MOCK_CORNERS); the Duo's outer display from the code's own profiles.</summary>
+    /// code reads on iOS 26, the guided model's MOCK_CORNERS); the Duo's outer display from the code's own profiles. Since A91
+    /// (2026-12-06) the glass columns are the view's own Measure at 100 % (checked in Layouts; the Duo inner and the iPad mini had
+    /// drifted from it), and the pause column is pause at the left bleed, the same with the phone up or down.</summary>
     static Device[] Devices() => new[]
     {
-        Dev("iPhone SE", Phone("iPhone SE", 1334, 750, 2f, 0f, 0f, 0f), 428f, 10f, 667f, 329f, 639f, 359f, 28f, 311f, 193f),
-        Dev("iPhone 13 mini", Phone("iPhone 13 mini", 2340, 1080, 1080f / 375f, 50f, 21f, 44f), 523.611f, 30.556f, 762.5f, 349.306f, 792.5f, 331f, 29f, 304.18f, 90.5f),
-        Dev("iPhone 15 Pro", Phone("iPhone 15 Pro", 2556, 1179, 3f, 59f, 21f, 55f), 542.333f, 31.333f, 793f, 365.333f, 824f, 338f, 29f, 318.437f, 99.5f),
-        Dev("iPhone 16e", Phone("iPhone 16e", 2532, 1170, 3f, 47f, 21f, 47.33f), 548.333f, 31f, 797f, 362.333f, 827f, 342.67f, 29f, 317.967f, 98f),
-        Dev("iPhone 16 Pro", Phone("iPhone 16 Pro", 2622, 1206, 3f, 62f, 21f, 62f), 555.667f, 31.333f, 812f, 373f, 846f, 340f, 29f, 325.257f, 104f),
-        Dev("iPhone 16 Pro Max", Phone("iPhone 16 Pro Max", 2868, 1320, 3f, 62f, 21f, 62f), 613.333f, 32.333f, 894f, 406.333f, 928f, 378f, 29f, 363.257f, 123f),
-        Dev("iPhone Duo outer, turn 3", FrontRoomsHandheld.IPhoneDuoOuterFlipped, 420f, 46f, 678f, 390f, 635.347f, 420.183f, 42f, 390.183f, 227f),
-        Dev("iPhone Duo outer, turn 4", FrontRoomsHandheld.IPhoneDuoOuter, 420f, 78.333f, 678f, 422.333f, 650f, 452.333f, 78.33f, 402f, 227f),
-        Dev("iPhone Duo inner", Phone("iPhone Duo inner", 2670, 1878, 1878f / 669f, 0f, 34f, 55f, false, 4), 638.008f, 55.216f, 951.134f, 472.361f, 909.553f, 624.437f, 42f, 594.437f, 262.2f),
-        Dev("iPad mini 6", Phone("iPad mini 6", 2266, 1488, 2f, 0f, 20f, 21.5f, true), 702f, 39.5f, 1133f, 614f, 1105f, 710f, 28f, 680f, 248.2f),
-        Dev("iPad Air 11", Phone("iPad Air 11", 2360, 1640, 2f, 0f, 20f, 18f, true), 800f, 41.5f, 1180f, 548.5f, 1152f, 786f, 28f, 756f, 248.2f),
-        Dev("iPad Pro 11", Phone("iPad Pro 11", 2420, 1668, 2f, 0f, 20f, 18f, true), 830f, 41.5f, 1210f, 548.5f, 1182f, 800f, 28f, 770f, 248.2f),
-        Dev("iPad Air 13", Phone("iPad Air 13", 2732, 2048, 2f, 0f, 20f, 18f, true), 986f, 46.5f, 1366f, 553.5f, 1338f, 990f, 28f, 960f, 248.2f),
-        Dev("iPad Pro 13", Phone("iPad Pro 13", 2752, 2064, 2f, 0f, 20f, 18f, true), 996f, 47f, 1376f, 554f, 1348f, 998f, 28f, 968f, 248.2f),
+        Dev("iPhone SE", Phone("iPhone SE", 1334, 750, 2f, 0f, 0f, 0f), 397.5f, 10f, 601f, 281f, 28f, 341.0f, 28f, 311f, 193f),
+        Dev("iPhone 13 mini", Phone("iPhone 13 mini", 2340, 1080, 1080f / 375f, 50f, 21f, 44f), 497.222f, 30.556f, 736.111f, 349.306f, 38.9f, 334.2f, 29f, 311f, 90.5f),
+        Dev("iPhone 15 Pro", Phone("iPhone 15 Pro", 2556, 1179, 3f, 59f, 21f, 55f), 521.667f, 31.333f, 772.333f, 365.333f, 41.6f, 348.4f, 29f, 329f, 99.5f),
+        Dev("iPhone 16e", Phone("iPhone 16e", 2532, 1170, 3f, 47f, 21f, 47.33f), 516.333f, 31f, 765f, 362.333f, 39.6f, 348.0f, 29f, 326f, 98f),
+        Dev("iPhone 16 Pro", Phone("iPhone 16 Pro", 2622, 1206, 3f, 62f, 21f, 62f), 536.333f, 31.333f, 792.667f, 373f, 43.5f, 355.3f, 29f, 338f, 104f),
+        Dev("iPhone 16 Pro Max", Phone("iPhone 16 Pro Max", 2868, 1320, 3f, 62f, 21f, 62f), 587f, 32.333f, 867.667f, 406.333f, 43.5f, 393.3f, 29f, 376f, 123f),
+        Dev("iPhone Duo outer, turn 3", FrontRoomsHandheld.IPhoneDuoOuterFlipped, 404.333f, 46f, 611f, 321.667f, 100.3f, 432.0f, 42f, 402f, 227f),
+        Dev("iPhone Duo outer, turn 4", FrontRoomsHandheld.IPhoneDuoOuter, 404.333f, 78.333f, 611f, 354f, 28f, 432.0f, 78.33f, 402f, 227f),
+        Dev("iPhone Duo inner", Phone("iPhone Duo inner", 2670, 1878, 1878f / 669f, 0f, 34f, 55f, false, 4), 567.474f, 51.297f, 859.583f, 441.013f, 41.6f, 624.4f, 42f, 605f, 262.2f),
+        Dev("iPad mini 6", Phone("iPad mini 6", 2266, 1488, 2f, 0f, 20f, 21.5f, true), 676.5f, 39.5f, 1025.5f, 504.5f, 28f, 710.0f, 28f, 680f, 248.2f),
+        Dev("iPad Air 11", Phone("iPad Air 11", 2360, 1640, 2f, 0f, 20f, 18f, true), 704f, 41.5f, 1068f, 526.5f, 28f, 786.0f, 28f, 756f, 248.2f),
+        Dev("iPad Pro 11", Phone("iPad Pro 11", 2420, 1668, 2f, 0f, 20f, 18f, true), 722.5f, 41.5f, 1095.5f, 539f, 28f, 800.0f, 28f, 770f, 248.2f),
+        Dev("iPad Air 13", Phone("iPad Air 13", 2732, 2048, 2f, 0f, 20f, 18f, true), 869.5f, 46.5f, 1249.5f, 553.5f, 28f, 990.0f, 28f, 960f, 248.2f),
+        Dev("iPad Pro 13", Phone("iPad Pro 13", 2752, 2064, 2f, 0f, 20f, 18f, true), 879.5f, 47f, 1259.5f, 554f, 28f, 998.0f, 28f, 968f, 248.2f),
     };
 
     static float DiscGap(Vector2 centre, float radius, Rect box)
@@ -916,27 +932,46 @@ public static class FrontRoomsPhoneGestureTests
             var frame = FrontRoomsHandheld.ScreenPoints;
             var shape = FrontRoomsHandheld.Shape;
             var scale = FrontRoomsHandheld.DeviceControlsScale;
+            // A91 (2026-12-06): the table's glass is the view's own at 100 % (Measure), and the whole body round it stays on the
+            // display, its right edge 8 pt inside the view's, its left in the right half (A78's cap).
+            var measured = MeasuredGlass(100);
+            Check(Near(measured.xMin, d.Glass.xMin, .5) && Near(measured.yMin, d.Glass.yMin, .5) && Near(measured.xMax, d.Glass.xMax, .5)
+                && Near(measured.yMax, d.Glass.yMax, .5), d.Name + ": the raised glass at 100 % " + F(d.Glass.xMin) + "-" + F(d.Glass.xMax) + " x "
+                + F(d.Glass.yMin) + "-" + F(d.Glass.yMax) + " (" + F(measured.xMin) + "-" + F(measured.xMax) + " x " + F(measured.yMin) + "-" + F(measured.yMax) + ")");
+            var body = KitBody(d.Glass);
+            Check(body.xMax <= frame.x - 8f + .5f && body.xMin >= frame.x * .5f - .5f, d.Name + ": A91, the whole body on the display, 8 pt in, in the right half ("
+                + F(body.xMin) + "-" + F(body.xMax) + " of " + F(frame.x) + ")");
             var down = new FrontRoomsTouchLayout(frame, shape.BleedSafe, scale, false, FrontRoomsHandheld.IsTablet, 0f);
-            var up = new FrontRoomsTouchLayout(frame, shape.BleedSafe, scale, false, FrontRoomsHandheld.IsTablet, 0f, false, d.Glass);
+            var up = new FrontRoomsTouchLayout(frame, shape.BleedSafe, scale, false, FrontRoomsHandheld.IsTablet, 0f, false, body);
 
-            // Pause's give-way to the raised glass + 8 pt (BUILD_BRIEF B7, HP 3.4): F2's "pause up" column; with the phone down, today's.
+            // Pause (A91, 2026-12-06): at the left bleed, the same with the phone up or down (the "pause" column), its 44 pt hit never
+            // on the raised phone + 8 (T20) under either glass cap (BodyHalf, the default, and GlassHalf), its keycap on the screen.
             var pause = up.PauseCenter;
-            Check(Near(pause.x, d.PauseUp.x, .15) && Near(pause.y, d.PauseUp.y, .15), d.Name + ": pause with the phone up at (" + F(d.PauseUp.x) + ", " + F(d.PauseUp.y)
+            Check(Near(pause.x, d.Pause.x, .15) && Near(pause.y, d.Pause.y, .15), d.Name + ": pause at (" + F(d.Pause.x) + ", " + F(d.Pause.y)
                 + ") (" + F(pause.x) + ", " + F(pause.y) + ")");
-            var keep = Rect.MinMaxRect(d.Glass.xMin - 8f, d.Glass.yMin - 8f, d.Glass.xMax + 8f, d.Glass.yMax + 8f);
+            Check((pause - down.PauseCenter).sqrMagnitude < 1e-6f, d.Name + ": pause does not move when the phone rises (A91)");
             var square = new Rect(pause.x - 22f, pause.y - 22f, 44f, 44f);
-            var ox = Mathf.Min(square.xMax, keep.xMax) - Mathf.Max(square.xMin, keep.xMin);
-            var oy = Mathf.Min(square.yMax, keep.yMax) - Mathf.Max(square.yMin, keep.yMin);
-            Check(ox <= .01f || oy <= .01f, d.Name + ": pause's 44 pt hit never on the raised glass + 8 (T20)");
-            Check((down.PauseCenter - FrontRoomsHandheld.ClearCircle(down.PauseCenterBase, 22f, 12f, FrontRoomsHandheld.HudCornerGap)).sqrMagnitude < 1e-6f,
-                d.Name + ": with the phone down pause stands where it stood");
+            var savedCap = FrontRoomsPhoneView.HandheldGlassCap;
+            FrontRoomsPhoneView.HandheldGlassCap = FrontRoomsPhoneView.GlassCapReading.GlassHalf;
+            var wideBody = KitBody(MeasuredGlass(100));
+            FrontRoomsPhoneView.HandheldGlassCap = savedCap;
+            foreach (var b in new[] { body, wideBody })
+            {
+                var keep = Rect.MinMaxRect(b.xMin - 8f, b.yMin - 8f, b.xMax + 8f, b.yMax + 8f);
+                var ox = Mathf.Min(square.xMax, keep.xMax) - Mathf.Max(square.xMin, keep.xMin);
+                var oy = Mathf.Min(square.yMax, keep.yMax) - Mathf.Max(square.yMin, keep.yMin);
+                Check(ox <= .01f || oy <= .01f, d.Name + ": pause's 44 pt hit never on the raised phone + 8 (T20, A91; body " + F(b.xMin) + "-" + F(b.xMax) + ")");
+            }
+            Check(pause.x - 16f >= -.01f && pause.y + 16f <= frame.y + .01f, d.Name + ": pause's keycap stays on the screen");
             Check(up.MeetsRaisedGlass(up.UseCenter, up.UseRadius) && !down.MeetsRaisedGlass(down.UseCenter, down.UseRadius),
-                d.Name + ": USE's disc is under the raised glass + 8, so BACK there is not shown (B8)");
+                d.Name + ": USE's disc is under the raised phone + 8, so BACK there is not shown (B8)");
 
-            // The band (GESTURE_SPEC 4.1): the view's right 30 pt; its foot and top as F2 has them.
+            // The band (GESTURE_SPEC 4.1): the view's right 30 pt, 48 on a large view (A94: the iPads, the Duo inner); its foot and
+            // top as F2 has them, the top since A91 under the top band only (pause left the right edge).
             var band = FrontRoomsPhoneGesture.Band(down, shape);
-            Check(Near(band.xMin, frame.x - 30f, .5) && Near(band.xMax, frame.x, .5) && Near(band.yMin, d.BandFoot, .2) && Near(band.yMax, d.BandTop, .2),
-                d.Name + ": the band x " + F(frame.x - 30f) + "-" + F(frame.x) + ", y " + F(d.BandFoot) + "-" + F(d.BandTop) + " (" + F(band.xMin) + "-" + F(band.xMax)
+            var bw = Mathf.Min(frame.x, frame.y) >= 600f ? 48f : 30f;
+            Check(Near(band.xMin, frame.x - bw, .5) && Near(band.xMax, frame.x, .5) && Near(band.yMin, d.BandFoot, .2) && Near(band.yMax, d.BandTop, .2),
+                d.Name + ": the band x " + F(frame.x - bw) + "-" + F(frame.x) + ", y " + F(d.BandFoot) + "-" + F(d.BandTop) + " (" + F(band.xMin) + "-" + F(band.xMax)
                 + ", " + F(band.yMin) + "-" + F(band.yMax) + ")");
 
             // The edge mark (L2): X3's row, and PHONE's box (Bayon 17 with its keyline, 39 x 22 pt, right edge 23.5 pt in) at least
@@ -1001,6 +1036,10 @@ public static class FrontRoomsPhoneGestureTests
                 var glass = new Rect(px.x / scale, px.y / scale, px.width / scale, px.height / scale);
                 top = Mathf.Max(top, glass.yMax);
                 var why = GlassMeets(glass, shape);
+                // A91: the whole body on the display, 8 pt inside its right edge, its left in the right half
+                var body = KitBody(glass);
+                if (why == null && (body.xMax > shape.Frame.x - 8f + .5f || body.xMin < shape.Frame.x * .5f - .5f))
+                    why = "A91: the body " + F(body.xMin) + "-" + F(body.xMax) + " is not whole on the display's right half";
                 if (why != null && fault == null)
                     fault = step + " %: the glass " + F(glass.xMin) + "-" + F(glass.xMax) + " x " + F(glass.yMin) + "-" + F(glass.yMax) + " " + why;
             }
@@ -1008,6 +1047,25 @@ public static class FrontRoomsPhoneGestureTests
                 + F(top) + " of " + F(shape.Frame.y) + " pt)" + (fault == null ? string.Empty : "; " + fault));
         }
         FrontRoomsHandheld.ClearForce();
+    }
+
+    // A91: the visual line's body round a glass in points, as FrontRoomsPhoneView.BodyBox has it (the kit's ratios; a 3 : 4 glass neither
+    // stretches nor grows): 0.60893 h left of the glass's centre, 0.58929 h right, from the frame's bottom to 0.43036 h over its top.
+    static Rect KitBody(Rect g) =>
+        Rect.MinMaxRect(g.center.x - .60893f * g.height, 0f, g.center.x + .58929f * g.height, g.yMax + .43036f * g.height);
+
+    // The view's own glass in points at PHONE TEXT SIZE <paramref name="step"/> on the forced profile (Measure, by reflection).
+    static Rect MeasuredGlass(int step)
+    {
+        var measure = typeof(FrontRoomsPhoneView).GetMethod("Measure", BindingFlags.NonPublic | BindingFlags.Static, null,
+            new[] { typeof(Vector2), typeof(Rect), typeof(int), typeof(bool) }, null);
+        if (measure == null) return new Rect();
+        var scale = Mathf.Max(.01f, FrontRoomsHandheld.PointScale);
+        var safe = FrontRoomsHandheld.BleedSafeAreaPixels;
+        if (safe.width <= 0f || safe.height <= 0f) safe = FrontRoomsHandheld.SafeAreaPixels;
+        var m = measure.Invoke(null, new object[] { FrontRoomsHandheld.ScreenPixels, safe, step, false });
+        var px = (Rect)m.GetType().GetField("screen", BindingFlags.Public | BindingFlags.Instance).GetValue(m);
+        return new Rect(px.x / scale, px.y / scale, px.width / scale, px.height / scale);
     }
 
     // What a glass in points meets of the display's shape, or null.

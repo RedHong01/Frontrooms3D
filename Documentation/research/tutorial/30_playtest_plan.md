@@ -41,6 +41,9 @@ The teacher's note asks to hear "how players respond to your guidance system". F
 4. **Keep playing** until caught or 15 min. A second run is fine if the first ended before 5 min.
 5. **Form + interview (10 min).** FR-PT 05 ratings first, then the interview questions out loud, then the two warning questions (§4).
 6. **Save data** (§8) before the next player.
+7. **Reset for the next player (added 2026-12-09, `10_proposal.md` §14 F10).** First-time hints are saved on the machine and never come back by themselves: the stick words, the phone's edge mark and `PUT AWAY`, and the phone's key hints. In the settings set STICK HINTS and PHONE HINTS to ON. Then quit and relaunch the game, so the reception's read is asked again (D3: once per launch). A second player who skips this sees none of the first-time teaching.
+
+**Added 2026-12-09: what to watch in the new reception** (once `10_proposal.md` §3b is built): how long from the start door to the first raise; whether the player raises the phone from the VISITOR's close-up or closes it first; whether anyone stands at the cabinet with the phone up pressing E; whether the player can say, after the read, what the phone's map shows; on touch, whether the player finds the edge swipe without the close-up's pill.
 
 ## 4. Moderator script
 
@@ -114,6 +117,19 @@ These replace `10_proposal.md` §10. SP = a starting value.
 | **Q5** Hears the TV before seeing it on a B floor | ≥ 5 of 9 (≥ 4 of 6); not measured if the snapshot has no B-floor stations | — | Sheet |
 | Reaches a B-floor station with no nudge | ≥ 60 % (SP); same condition | — | CSV + sheet |
 | Nudges per player | ≤ 1 on average | — | Sheet |
+
+
+**Round 1 of the lamp build (added 2026-12-09, for 系统设计's A97–A99; spec `../relay_pursuit/50_lamp_territory.md` §7).** This runs after step 1 lands: Classic and Brownout in one build, alternating players. Round 0 is the Dec 10 kit in `Documentation/Course/DIARY12.md` (no hints on lights, sounds or arrows; Q5, Q5b, Q5c; captions on for every second player). Round 1 keeps that kit and its no-hint rule, and adds the questions below. They are asked after the form, in this order. Never name the lights, the Relay or the arrows before Q5.
+- **Q5** (as the kit): "Tell me what was going on in the building." Unprompted naming of the lights; target at least 50 %.
+- **Q5b** (as the kit): "Did the lights ever do something that meant something to you? What did it mean?" Target at least 70 % "near / coming".
+- **Q5c** (as the kit): "Did you notice lights flickering on their own? Did that mean anything?" Target at most 20 % read it as a warning.
+- **Q5d** (new): "Did you see an area where all the lights were out and only emergency lights were on? What did that mean?" Target at least 6 of 9 "it was there / its area".
+- **Q5e** (new, the show stop): "The first time you saw it, what was it doing, and what did the lights do, there and around you?" Target: both halves named (its area dark; my lights dipped).
+- **Q5f** (new, the misread): "Would you walk into a dark area with only emergency lights? Why?" Target at most 1 in 9 who would go in to hide. Darkness is never cover.
+- **Q6** (the goal, 12-06): "On each floor, what are you trying to do?" Target at least 7 of 9 who name the stair, the EXIT, or going down.
+- **Q7** (the phone, 12-06): "What is the phone for? How do you take it out?" Target at least 7 of 9 who say both a map of what they read and the input.
+- **Observe** (video against the events CSV, with no hints, as round 0): where the player looked during the show stop's 4 s; a reaction within 3 s of a burst (turn, leave, stop) against control moments; any step into a shed circuit; whether each catch came after a burst.
+- **Between players:** STICK HINTS and PHONE HINTS ON, and a relaunch (§3 step 7).
 
 ## 7. Form changes (FR-PT 05 + FR-PT 04)
 

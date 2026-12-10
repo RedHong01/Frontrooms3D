@@ -23,7 +23,7 @@
 #              thrown light on ceilings 0.2-5.4 m up)
 # Encoding: linear, I / 6 in 8 bits (box mips stay energy-true); the share of energy above 6 is reported (clipped).
 # Formats: Standalone BC7, iOS / Android ASTC 4x4, WebGL RGBA32 (FinePhone, Long at 64 px); other tiers' sheets
-# are 32 px stubs, as the ripple loops.
+# are stubs, as the ripple loops (32 px on desktop, 64 px on iOS / Android / WebGL: R.STUB_HANDHELD).
 #
 #   python3 Tools/lookdev/pool_water/gen_pool_caustics.py [--out Assets/Resources/Rendering/Water] [--qa <dir>]
 import argparse
@@ -43,7 +43,7 @@ ENC_MAX = 6.0
 UPSAMPLE = 8
 CAUSTICS = [
     dict(name="Fine", src="Fine", weight=0.70710678, out=256, D=(0.01, 0.03, 0.1, 0.32), cols=8,
-         sizes={"Standalone": 256, "iOS": R.STUB, "Android": R.STUB, "WebGL": R.STUB},
+         sizes={"Standalone": 256, "iOS": R.STUB_HANDHELD, "Android": R.STUB_HANDHELD, "WebGL": R.STUB_HANDHELD},
          tiers="desktop (Standalone: Mac, Windows, the editor)"),
     dict(name="FinePhone", src="FinePhone", weight=1.0, out=128, D=(0.01, 0.03, 0.1, 0.32), cols=8,
          sizes={"Standalone": R.STUB, "iOS": 128, "Android": 128, "WebGL": 128},

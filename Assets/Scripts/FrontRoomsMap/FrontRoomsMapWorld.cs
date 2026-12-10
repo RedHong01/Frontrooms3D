@@ -1736,6 +1736,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         hasStation = true;
         station = plan.layout;
         stationModule = module;
+        // Red 2026-12-09: the station's key cabinet, shut on floor 1 while the game holds it, else open (before any key is hung below).
+        CabinetBegin();
         FloorHasStation = true;
         // D: a new station on the map (a floor's, or a re-plan's on the same floor): the cue driver takes it up again (SyncMapStation).
         StationRevision = StationRevision == int.MaxValue ? 1 : StationRevision + 1;
@@ -1782,6 +1784,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         stationKeyTaken = false;
         // The reception gate (FrontRoomsMapWorld.Reception.cs): its doors, the door key and the read go with the station.
         ForgetReception();
+        // The station's key cabinet (FrontRoomsMapWorld.ReceptionDesk.cs) goes with it too.
+        CabinetForget();
         // M3: the floor key's rule goes with the station, and so does a floor key held (no zone ever holds its identity).
         floorKey = noInteriorLocks = false;
         keysHeld.Remove(FloorKeyZone);
@@ -2782,6 +2786,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     {
         // Run! (M8): the kit's member hook goes with the map that set it.
         if (runMemberHook != null && FrontRoomsInteractableKit.DoorMemberFromMap == runMemberHook) FrontRoomsInteractableKit.DoorMemberFromMap = null;
+        // The reception terminal's static MemoRead hook goes with the map (FrontRoomsMapWorld.ReceptionDesk.cs).
+        ReceptionDeskUnhook();
         WallRowsRelease();
         Release();
     }
@@ -3411,7 +3417,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         yield return null;
         // M3: the floor key at the station's KeySpot, in the chunk holding that cell (c or c', both pinned), until taken: a
         // drop or a rebuild brings it back once, never twice.
-        if (floorKey && !keysHeld.Contains(FloorKeyZone) && StationAnchor(ModuleMarkerKind.KeySpot, out var floorKeyAt, out var floorKeyTurn, out var floorKeyCell)
+        // Red 2026-12-09: a shut key cabinet holds no key (floor 1's until the sign-in; FrontRoomsMapWorld.ReceptionDesk.cs).
+        if (floorKey && !CabinetShutNow && !keysHeld.Contains(FloorKeyZone) && StationAnchor(ModuleMarkerKind.KeySpot, out var floorKeyAt, out var floorKeyTurn, out var floorKeyCell)
             && MapGrid.ChunkOf(floorKeyCell) == coord)
             SpawnFloorKey(chunk, floorKeyAt, floorKeyTurn);
         // The reception gate (FrontRoomsMapWorld.Reception.cs): the door key on the SECURITY counter, until taken.
@@ -5567,6 +5574,9 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                 // The clear floor between wall faces; keep-clear strips and columns are in the same chunk-local metres.
                 var floor = new Rect(room.x * cs + ModuleUnits.WallHalf, room.y * cs + ModuleUnits.WallHalf,
                     room.w * cs - ModuleUnits.WallThickness, room.h * cs - ModuleUnits.WallThickness);
+                // I3 / N5 (FrontRoomsMapWorld.OfficeTerminals.cs): the zone's office terminal stands first; the fill gets its desk as an
+                // obstacle and its reading stand as kept clear.
+                if (DressOfficeTerminal(chunk, data, r, clear, obstacles)) worked = true;
                 var args = new object[] { chunk.root.transform, floor, height, roomSeed, clear.ToArray(), obstacles.ToArray() };
                 var children = chunk.root.transform.childCount;
                 // OFFICE-PORT: the records stage on or off for this room (the kit reads MapRecords as the room's dressing starts).
@@ -5965,6 +5975,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         if (c == null) return null;
         // The player phone's targets (an outlet, the docked phone, the charging set: FrontRoomsMapWorld.Phone.cs).
         if (IsPhoneTarget(c)) return PhoneDescribe();
+        // The reception's desk: the guard's phone on the guard's desk, the shut key cabinet (FrontRoomsMapWorld.ReceptionDesk.cs).
+        if (IsDeskTarget(c)) return DeskDescribe();
         // A look+E key's trigger (KeyPickupNeedsE). The reception gate: the door key says READ THE EVACUATION PLAN until the read.
         if (keyByCollider.TryGetValue(c, out var takeZone)) return takeZone == DoorKeyZone && ReceptionReadPending ? ReceptionReadPrompt : "E  ·  TAKE KEY";
         // A registered locked door (a door that does not open by default): LOCKED, with no key to name (no key opens it).
@@ -6011,6 +6023,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         haveKey = false;
         if (c == null) return AimKind.None;
         if (IsPhoneTarget(c)) return PhoneKind();
+        if (IsDeskTarget(c)) return DeskKind();
         if (keyByCollider.ContainsKey(c)) return AimKind.TakeKey;
         // A registered locked door: the padlock, as a keyless locked door (no key zone, no key held).
         if (IsLockedDoor(c)) return AimKind.Locked;
@@ -6061,6 +6074,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     {
         // The player phone's targets: the map makes the phone's call (Dock, Grab, GiveCharger) and answers None.
         if (IsPhoneTarget(c)) return PhoneUse();
+        // The reception's desk: the guard's phone is taken (TakeLoosePhone); the shut cabinet refuses (CabinetTried).
+        if (IsDeskTarget(c)) return DeskUse();
         if (c != null && keyByCollider.TryGetValue(c, out var takeZone))
         {
             // The reception gate (RG3): the door key refuses before the read; nothing is taken and nothing is heard.

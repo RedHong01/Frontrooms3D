@@ -16,6 +16,15 @@
 //   _Look       0 A .. 1 B (a crossfade only under REDUCE SCREEN EFFECTS; otherwise 0 or 1).
 //   _Dead       1: nothing driven, no backlight. The window then shows the unlit panel (_UnlitAlbedo) in the room's light:
 //               grey-green in a lit room, dark in a dark one.
+//   _Driven     1: FrontRoomsPhoneLcd drives this panel (it sets 1 on its own material as it makes it, before the first
+//               draw: the phone in hand and the docked phone, unchanged). 0, the default: no phone drives the panel (a
+//               handset in the world with the kit's shared material, Prop_PhoneLCD: the last guard's phone lying on the
+//               reception's counter until the take), so its backlight is off whatever _Backlight holds: the glass shows the
+//               look's unlit colour (spec 2.1, A (20, 25, 24)) and the room's glare, as the held glass does before a wake.
+//               The graphic line's finding of 2026-12-09: on the counter the shared material's lit field glowed a flat
+//               cyan-green at every distance (nothing drives it there, so _Backlight stayed 1), where the tutorial line's
+//               RT3 reads the handset by its silhouette, its glass dark until the take, and the phone's cold boot at the
+//               first raise powers up from that dark glass (spec 6.8).
 //   _ContentMode 0: the field only. The held phone with the interaction line's layer: FrontRooms/PhoneDots draws the dots
 //               at native resolution over this panel, which draws the same field, backlight and vignette under them.
 //               1: the field and the matrix's off-dot tint, at the panel's own resolution, while the view's layer does
@@ -73,6 +82,7 @@ Shader "FrontRooms/PhoneLCD"
         _Backlight ("Backlight 0..1 (C#)", Range(0, 1)) = 1
         _Look ("Look: 0 A, 1 B (C#)", Range(0, 1)) = 0
         _Dead ("Nothing driven (C#)", Range(0, 1)) = 0
+        _Driven ("Driven by FrontRoomsPhoneLcd (C#); 0: no phone drives it, the backlight off", Range(0, 1)) = 0
         _UnlitAlbedo ("The panel unlit (dead), in the room's light", Color) = (0.30, 0.35, 0.33, 1)
         _Grain ("The unlit panel's grain (+-)", Range(0, 0.1)) = 0.039
         _PolarizerSmooth ("Front polarizer smoothness (anti-glare)", Range(0, 1)) = 0.42
@@ -105,6 +115,7 @@ Shader "FrontRooms/PhoneLCD"
             half _Backlight;
             half _Look;
             half _Dead;
+            half _Driven;
             half _Grain;
             half _PolarizerSmooth;
             half _Coat;
@@ -437,7 +448,9 @@ Shader "FrontRooms/PhoneLCD"
                 // The screen in its look(s), display colour, and the light that puts it on screen through the post.
                 FRPDLook A = FRPD_LookA();
                 FRPDLook B = FRPD_LookB();
-                float b = saturate(_Backlight);
+                // no phone drives the panel (_Driven 0, see the header): the backlight off, so it shows the look's unlit
+                // colour; driven (1) this is _Backlight exactly, as before
+                float b = saturate(_Backlight) * saturate((float)_Driven);
                 float vA = FRPD_Vignette(A, ua);
                 float vB = FRPD_Vignette(B, ua);
                 float3 shownA = FRPD_Backlit(A, FRPD_Shade(A, cov.x, cov.y, strip.r, strip.g, g, vA), b);

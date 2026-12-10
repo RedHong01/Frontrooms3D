@@ -59,6 +59,12 @@ func wrap(_ s: String, maxw: Double, cap: Double, face: Face, track: Double) -> 
     var best: Int? = nil
     for i in 1..<units.count where "。、，：；".contains(units[i - 1]) {
       if measure(units[..<i].joined(), cap: cap, face: face, track: track) <= maxw && measure(units[i...].joined(), cap: cap, face: face, track: track) <= maxw { best = i } }
+    // None at full width: the most even such break that fits at 85 % (长体; rowFit narrows both lines alike), as the Latin
+    // rows take their phrase break (12-09, ja line 3: …暗くなったら、/ その場を…, never …暗くなった / ら、その場を…).
+    if best == nil { var m = maxw / 0.85
+      for i in 1..<units.count where "。、，：；".contains(units[i - 1]) {
+        let w = max(measure(units[..<i].joined(), cap: cap, face: face, track: track), measure(units[i...].joined(), cap: cap, face: face, track: track))
+        if w <= m { m = w; best = i } } }
     if let i = best { lines = [units[..<i].joined(), units[i...].joined()] } }
   for l in lines { TRANSLATED.insert(l) }
   return lines }
@@ -135,10 +141,13 @@ func blockFace(_ rows: [(String, Bool, Bool)], maxw: Double, cap: Double, track:
 func rowFit(_ lines: [String], cap: Double, face: Face, track: Double, maxw: Double) -> (Double, Double) {   // (cap, sx)
   func widest(_ c: Double) -> Double { lines.map { measure($0, cap: c, face: face, track: track) }.max() ?? 0 }
   let m = widest(cap)
-  if LANG == "en" || m <= maxw { return (cap, 1) }
+  if m <= maxw { return (cap, 1) }   // English too since 12-09: its new line 3 is the first English row wider than its measure
   if m * 0.85 <= maxw { return (cap, maxw / m) }
   var c = max(cap * 0.7, cap * maxw / (m * 0.85))
   for _ in 0..<4 { let wc = widest(c) * 0.85; if wc <= maxw || c <= cap * 0.7 { break }; c = max(cap * 0.7, c * maxw / wc) }
+  // A row the rule cannot fit (85 % width and 70 % of the size, its floor) is reported, never cut, and drawn as before (TR4,
+  // 12-09; it found the legend's new half in fr, es and pt-BR on one line, which now takes two lines: arrowsHalf).
+  if widest(c) * 0.85 > maxw + 0.01 { FileHandle.standardError.write(String(format: "FIT (%@): %@ is %.2f mm at the floor (cap %.2f mm, 85 %%) on %.0f mm\n", LANG, lines.map { T($0) }.joined(separator: " / "), widest(c) * 0.85, c, maxw).data(using: .utf8)!) }
   return (c, 0.85) }
 // Two lines at most. CJK (not ko): wrap(). Else one line while it fits; a row English sets on one line (preferOne) stays
 // on one line while 85 % width fits it. Two lines break at a space, in this order: at a phrase mark (after . , ; : or
@@ -323,6 +332,19 @@ func sheet(level: String, tb: [String]) {
 // nothing that says darkness hides you, never "relay" (RELAY §9.4; tutorial 10_proposal §5.2).
 var LEVEL = "LEVEL 0"     // the floor on the header and the title block; CLI "level=B1" (C28: LEVEL 0, then B1, B2 …)
 let WARDEN = "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM."
+// Line 3 (Red 2026-12-09; was IF THE LIGHTS DIM, / LEAVE THE AREA.): the sentence now says ALL and AT ONCE. zh-Hans as Red
+// approved it; the other eight rows are in the tables as unsigned drafts. English keeps its break after the comma (AT ONCE
+// at the head of the second line would read as "leave at once"); its first line is 115.6 mm on the 112 mm measure, so the
+// row is set 96.9 % wide, as the row rule sets any long row.
+let LINE3 = ["IF ALL THE LIGHTS DIM AT ONCE,", "LEAVE THE AREA."]
+// Line 1 (TR4, Red 12-09 in 教程设计's chat, "改"; was WALK, DO NOT RUN.): only the slow walk is silent (A36). English breaks at
+// the phrase mark after QUIETLY. (101.6 and 46.3 mm on the 112 mm measure, at full width), where breakLines breaks it for a
+// language. zh-Hans as 教程设计 drafted it on Red's approval; the other eight rows are unsigned drafts in the tables.
+let LINE1 = ["WALK SLOWLY AND QUIETLY.", "DO NOT RUN."]
+// The legend's wall-arrow item (TR4, the same approval; was WALL ARROWS, / POINT THE WAY OUT): its halves at the signed comma,
+// the head on one line, the second half on one or two (arrowsHalf). Its words come from the two LEGEND rows by key (legendWords()).
+let ARROWS = ["WALL ARROWS", "POINT THE WAY WHEN THE LIGHTS DIM"]
+var FITLOG = false        // CLI "fit": one stdout line for each alarm line (FIT) and legend line (LEG) as set; the art is the same
 func alarmBlock(line4: [String] = ["STAIR DOORS ARE LOCKED.", "KEY AT SECURITY DESK."]) {
   rect(20, 208, 268, 51, ink: .red)
   text("IN CASE OF ALARM", 26, 216.4, cap: 4.4, track: 0.5, ink: .white)
@@ -332,19 +354,25 @@ func alarmBlock(line4: [String] = ["STAIR DOORS ARE LOCKED.", "KEY AT SECURITY D
   // Another language: the table's numbered row, its number dropped (the number is drawn apart), broken by breakLines;
   // the panel's one face is decided by the rows of every sheet (both line 4s), so the sheets of a language match.
   func one(_ n: Int, _ en: [String]) -> String { let row = T("\(n) " + en.joined(separator: " ")); return row.hasPrefix("\(n) ") ? String(row.dropFirst("\(n) ".count)) : row }
-  let rows: [(Int, [String])] = [(1, ["WALK, DO NOT RUN."]), (2, ["CLOSE DOORS BEHIND YOU."]), (3, ["IF THE LIGHTS DIM,", "LEAVE THE AREA."]),
+  let rows: [(Int, [String])] = [(1, LINE1), (2, ["CLOSE DOORS BEHIND YOU."]), (3, LINE3),
                                  (4, ["STAIR DOORS ARE LOCKED.", "KEY AT SECURITY DESK."]), (4, ["EXIT BY STAIR,", "ONE FLOOR DOWN."])]
+  // One face for the block from all four rows (WORLD_TYPE.md §3), since TR4 (12-09) changed line 1: line 3's filter of the
+  // same day is gone. Russian: line 3 (114.8 mm in PT Sans Bold) turns all four lines to PT Sans Narrow Bold (the holder's
+  // call, 12-09). Every other language keeps its face. English keeps Heros Bold for the whole block (it has no condensed
+  // step; the master's look) and fits a long row by the row rule (line 3 at 96.9 %).
   let face = LANG == "en" ? Face.bold : blockFace(rows.map { (one($0.0, $0.1), true, $0.1.count == 1) }, maxw: 112, cap: 5.0, track: 0.1)
   func item(_ n: Int, _ x: Double, _ base: Double, _ lines: [String]) {
     let (c, k) = rowFit(lines, cap: 5.0, face: face, track: 0.1, maxw: 112)
     text("\(n)", x, base, cap: c, face: face, track: 0, ink: .white)
-    for (i, l) in lines.enumerated() { text(l, x + 7, base + Double(i) * lp(7.6), cap: c, face: face, track: 0.1, ink: .white, sx: k) } }
+    for (i, l) in lines.enumerated() { let w = text(l, x + 7, base + Double(i) * lp(7.6), cap: c, face: face, track: 0.1, ink: .white, sx: k)
+      // fit: language, line, face, cap mm, width factor, natural width mm, width as set mm (measure 112), the words
+      if FITLOG { print(String(format: "FIT\t%@\t%d\t%@\t%.3f\t%.4f\t%.2f\t%.2f\t%@", LANG, n, faceOf(face).2, c, k, measure(l, cap: c, face: face, track: 0.1), w, T(l))) } } }
   tr("IN CASE OF ALARM"); tr(WARDEN)
-  for (n, l) in [(1, ["WALK, DO NOT RUN."]), (2, ["CLOSE DOORS BEHIND YOU."]), (3, ["IF THE LIGHTS DIM,", "LEAVE THE AREA."]), (4, line4)] { tr("\(n) " + l.joined(separator: " ")) }
+  for (n, l) in [(1, LINE1), (2, ["CLOSE DOORS BEHIND YOU."]), (3, LINE3), (4, line4)] { tr("\(n) " + l.joined(separator: " ")) }
   func L(_ n: Int, _ en: [String]) -> [String] { LANG == "en" ? en : breakLines(one(n, en), maxw: 112, cap: 5.0, face: face, track: 0.1, preferOne: en.count == 1) }
-  item(1, 26, 228, L(1, ["WALK, DO NOT RUN."]))
+  item(1, 26, 228, L(1, LINE1))
   item(2, 26, 246, L(2, ["CLOSE DOORS BEHIND YOU."]))
-  item(3, 156, 228, L(3, ["IF THE LIGHTS DIM,", "LEAVE THE AREA."]))
+  item(3, 156, 228, L(3, LINE3))
   item(4, 156, 246, L(4, line4))
   call(10, "L4", 33, 226, "walk: sprint steps are a 26 m noise")
   call(11, "L5", 33, 244, "shut doors add 9 m to its hearing path")
@@ -404,23 +432,81 @@ func swatch(_ x: Double, _ y: Double, _ w: Double, _ h: Double) {
     c.draw(SWATCH, in: CGRect(x: 0, y: 0, width: w, height: h)); c.restoreGState()
     if PAINTMODE == "dark" { c.setFillColor(red: 0.035, green: 0.04, blue: 0.035, alpha: 0.88); c.fill(CGRect(x: x, y: y, width: w, height: h)) } }
   frameRect(x, y, w, h, 0.35) }
-// A legend row of one or two lines (English as before): the legend's one face, one width for its lines.
+// A legend row of one or two lines (the wall-arrow item: up to three): the legend's one face, one width for its lines.
 var LEGEND_FACE: Face? = nil
 func legendFace() -> Face {
-  if LEGEND_FACE == nil { LEGEND_FACE = blockFace(["YOU ARE HERE", "STAIR (EXIT)", "ONE FLOOR DOWN", "WALL ARROWS", "POINT THE WAY OUT", "BEYOND BREAK:", "NOT TO SCALE"].map { (T($0), false, false) } + [(T("SECURITY DESK (KEY)"), true, false)], maxw: 85, cap: 5.0, track: 0.1) }
+  // Decided by every row as it is set (WORLD_TYPE.md §3, one face per block): the wall-arrow item's second half as
+  // arrowsHalf() sets it in the bold face (one line, or two where one line does not fit at 85 %), each line tested as any
+  // other row's line. So a language keeps its bold face when the half's two lines fit (12-09: ru back to PT Sans Bold).
+  if LEGEND_FACE == nil {
+    let f = blockFace(["YOU ARE HERE", "STAIR (EXIT)", "ONE FLOOR DOWN", ARROWS[0], "BEYOND BREAK:", "NOT TO SCALE"].map { (T($0), false, false) } + [(T("SECURITY DESK (KEY)"), true, false)], maxw: 85, cap: 5.0, track: 0.1)
+    LEGEND_FACE = f == .bold ? blockFace(arrowsHalf(.bold).map { ($0, false, false) }, maxw: 85, cap: 5.0, track: 0.1) : f }
   return LEGEND_FACE! }
+// The wall-arrow item's second half (平面视觉's rule, 12-09): one line while it fits the 85 mm measure at the legend cap
+// (5.0 mm) at 85 % width or more, as before; else two lines, so the item stands on three. The break: at the phrase boundary
+// before the clause word (CLAUSE: WHEN, or its equivalent as the row is written: de BEI, ru ПРИ), unless a word would stand
+// alone on a line; else by length, the longest first line that fits (else the most even), with no word alone on a line and
+// no short word (two letters or less, Korean one syllable, or a clause word) at a line end. The item's lines then take the
+// row rule together (one width, to 85 %, then one smaller size) at cap 5.0, and stand centred on the swatch (legend()).
+let CLAUSE: [String: Set<String>] = ["en": ["WHEN"], "fr": ["QUAND"], "es": ["CUANDO"], "pt-BR": ["QUANDO"], "de": ["WENN", "BEI"], "ru": ["КОГДА", "ПРИ"]]
+func arrowsHalf(_ face: Face) -> [String] {
+  let s = T(ARROWS[1])
+  if measure(s, cap: 5.0, face: face, track: 0.1) * 0.85 <= 85 { return [s] }
+  if CJK.contains(LANG) && LANG != "ko" { return breakLines(s, maxw: 85, cap: 5.0, face: face, track: 0.1) }
+  func w(_ x: String) -> Double { measureRaw(x, cap: 5.0, face: face, track: 0.1) }
+  let ws = s.components(separatedBy: " "), n = ws.count, clause = CLAUSE[LANG] ?? []
+  if n < 2 { return [s] }
+  typealias Split = (a: String, b: String, m: Double, phrase: Bool, ok: Bool)
+  let splits: [Split] = (1..<n).map { i in
+    let a = ws[..<i].joined(separator: " "), b = ws[i...].joined(separator: " "), last = ws[i - 1]
+    let short = last.filter { $0.isLetter }.count <= (LANG == "ko" ? 1 : 2) || clause.contains(last)
+    return (a, b, max(w(a), w(b)), clause.contains(ws[i]), i > 1 && i < n - 1 && !short) }
+  let ok = splits.filter { $0.ok }, phrase = ok.filter { $0.phrase }
+  let pick = phrase.filter { $0.m <= 85 }.min(by: { $0.m < $1.m }) ?? phrase.filter { $0.m * 0.85 <= 85 }.min(by: { $0.m < $1.m })
+    ?? ok.last(where: { $0.m <= 85 }) ?? ok.min(by: { $0.m < $1.m }) ?? splits.min(by: { $0.m < $1.m })!
+  TRANSLATED.insert(pick.a); TRANSLATED.insert(pick.b)
+  return [pick.a, pick.b] }
+// English is fitted too since TR4 (12-09), in Heros Bold (it has no condensed step): POINT THE WAY WHEN THE LIGHTS DIM
+// (136.8 mm at cap 5) is its first legend line wider than the 85 mm measure, and takes two lines at cap 5 (arrowsHalf).
+// A row that still does not fit takes the row rule (one width, to 85 %, then one smaller size for all its lines).
 func legendRow(_ lines: [String], _ x: Double, _ y: Double) {
-  if LANG == "en" { for (i, l) in lines.enumerated() { text(l, x, y + Double(i) * 7.6, cap: 5.0, track: 0.1) }; return }
   let ls = lines.map { T($0) }, f = legendFace(), (c, k) = rowFit(ls, cap: 5.0, face: f, track: 0.1, maxw: 85)
-  for (i, l) in ls.enumerated() { text(l, x, y + Double(i) * lp(7.6), cap: c, face: f, track: 0.1, sx: k) } }
+  for (i, l) in ls.enumerated() { let w = text(l, x, y + Double(i) * lp(7.6), cap: c, face: f, track: 0.1, sx: k)
+    // fit: language, the row's first English line, face, cap mm, width factor, natural width mm, width as set mm (measure 85), the words
+    if FITLOG { print(String(format: "LEG\t%@\t%@\t%@\t%.3f\t%.4f\t%.2f\t%.2f\t%@", LANG, lines[0], faceOf(f).2, c, k, measure(l, cap: c, face: f, track: 0.1), w, l)) } } }
+// The legend's words (TR4, 12-09) are asked of the tables by the keys of the two LEGEND rows, the full sheet's (with the desk)
+// and Phase 0's, never left to loadTable's derivation, which keeps whichever row Swift's per-process dictionary order meets
+// first (the old rows, ... POINT THE WAY OUT, stay in the tables until the code asks for the new ones). Each " · " part after
+// the first, and its halves at the signed comma (split as loadTable splits), set the words the legend draws: STAIR (EXIT),
+// ONE FLOOR DOWN, SECURITY DESK (KEY), WALL ARROWS and the new half. LEGEND and YOU ARE HERE keep their own rows. A missing
+// row is UNTRANSLATED; a row that splits otherwise than its key, or two rows that disagree on a word, go to stderr.
+func legendKey(desk: Bool) -> String { "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN" + (desk ? " · SECURITY DESK (KEY)" : "") + " · " + ARROWS.joined(separator: ", ") }
+func legendWords() {
+  func warn(_ s: String) { FileHandle.standardError.write("LEGEND (\(LANG)): \(s)\n".data(using: .utf8)!) }
+  var got: [String: String] = [:]
+  for key in [legendKey(desk: true), legendKey(desk: false)] {
+    guard let row = TABLE[key] else { MISSING.insert(key); continue }
+    let ep = key.components(separatedBy: " · "), tp = row.components(separatedBy: " · ")
+    if ep.count != tp.count { warn("the row has \(tp.count) parts, its key \(ep.count)"); continue }
+    for (a, b) in zip(ep, tp).dropFirst() {
+      let zs0 = b.contains("、") ? "、" : "，", zs = b.contains(zs0) ? zs0 : ", "
+      let e2 = a.components(separatedBy: ", "), t2 = b.components(separatedBy: zs)
+      var words = [(a, b)]
+      if e2.count == 2 { if t2.count == 2 { words += [(e2[0], t2[0]), (e2[1], t2[1])] } else { warn("\(a) has no halves in \(b)") } }
+      for (e, t) in words {
+        if let g = got[e], g != t { warn("the two rows disagree on \(e): \(g) / \(t)") }
+        got[e] = t; OVR[e] = t } } } }
 func legend(lock: Bool, phase0: Bool = false, arrows: Bool = false, arrowsY: Double? = nil) {
   let lx = 300.0, tx = 326.0
   text("LEGEND", lx, 56, cap: 3.6, track: 0.4)
-  tr("LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN" + (phase0 ? "" : " · SECURITY DESK (KEY)") + (lock ? " · LOCKED DOOR" : "") + (arrows ? " · WALL ARROWS, POINT THE WAY OUT" : ""))
+  tr("LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN" + (phase0 ? "" : " · SECURITY DESK (KEY)") + (lock ? " · LOCKED DOOR" : "") + (arrows ? " · " + ARROWS.joined(separator: ", ") : ""))
   if arrows {                                                                     // the next free row: after the desk, or the stair in Phase 0
     let ty = arrowsY ?? (phase0 ? 125.0 : 154.0)
     swatch(lx + 2.5, ty - 6.3, 15, 15)
-    legendRow(["WALL ARROWS", "POINT THE WAY OUT"], 326, ty)   // CJK: halves at the signed comma
+    // halves at the signed comma, from the LEGEND rows (legendWords); a second half on two lines (arrowsHalf) puts the item
+    // on three lines, half a pitch higher, so they stand centred on the swatch as the two-line items stand on their symbols
+    let half = arrowsHalf(legendFace())
+    legendRow([ARROWS[0]] + half, 326, ty - Double(half.count - 1) * lp(7.6) / 2)
     call(5, "L9", lx + 10, ty, "the wall arrows point the way out; the lamps mean near") }
   stroke([(lx, 58.5), (412, 58.5)], 0.35)
   yah(lx + 10, 72); legendRow(["YOU ARE HERE"], tx, 74.5)
@@ -846,7 +932,7 @@ func render(_ path: String, pxPerMM: Double, mode: String) {
 
 let out = CommandLine.arguments[1], opt = CommandLine.arguments[2], handoff = CommandLine.arguments.dropFirst(3).contains("handoff")
 for a in CommandLine.arguments.dropFirst(3) where a.hasPrefix("lang=") {
-  LANG = String(a.dropFirst(5)); loadTable(LANG)
+  LANG = String(a.dropFirst(5)); loadTable(LANG); legendWords()
   if LANG == "zh-Hans" { CJK_BOLD = varFont(SC_SANS, 700); CJK_REG = varFont(SC_SANS, 400) }
   let cjkFiles = ["zh-Hant": "TC", "ja": "JP", "ko": "KR"]
   if let k = cjkFiles[LANG] { CJK_BOLD = (CTFontManagerCreateFontDescriptorsFromURL(URL(fileURLWithPath: CJK_SRC + "NotoSans\(k)-Bold.otf") as CFURL) as! [CTFontDescriptor])[0]; CJK_REG = (CTFontManagerCreateFontDescriptorsFromURL(URL(fileURLWithPath: CJK_SRC + "NotoSans\(k)-Regular.otf") as CFURL) as! [CTFontDescriptor])[0] }
@@ -863,6 +949,7 @@ for a in CommandLine.arguments.dropFirst(3) where a.hasPrefix("level=") { LEVEL 
 for a in CommandLine.arguments.dropFirst(3) where a.hasPrefix("geom=") {
   GEOM = try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: String(a.dropFirst(5))))) as! [String: Any] }
 if CommandLine.arguments.dropFirst(3).contains("draft") { DRAFT = true }
+if CommandLine.arguments.dropFirst(3).contains("fit") { FITLOG = true }
 for a in CommandLine.arguments.dropFirst(3) where a.hasPrefix("halo=") { HALO_MM = Double(a.dropFirst(5))! }
 for a in CommandLine.arguments.dropFirst(3) where a.hasPrefix("phos=") {
   let t = String(a.dropFirst(5))                                                  // RRGGBB, or r,g,b in 0-1 (rev 1 = 0.839,0.871,0.741)

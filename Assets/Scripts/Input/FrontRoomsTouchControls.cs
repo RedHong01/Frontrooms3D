@@ -214,7 +214,8 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     /// plan's close-up while PH3's chip is offered and the full view is not up.</summary>
     public bool BandLive => FrontRoomsPhone.Active && (menuState == MenuState.Playing ? FrontRoomsPhone.Live && !FrontRoomsPhone.Raised
         : menuState == MenuState.Inspect && FrontRooms3DGame.PhoneChipOffered && !FrontRoomsInspect.FullView && !FrontRoomsInspectFullView.Showing);
-    /// <summary>The band in points: the view's right 30 pt, from its foot to its top (FrontRoomsPhoneGesture.Band; GESTURE_SPEC 4.1).</summary>
+    /// <summary>The band in points: the view's right 30 pt (48 on a large view, A94), from its foot to its top (FrontRoomsPhoneGesture.Band;
+    /// GESTURE_SPEC 4.1).</summary>
     public Rect BandRect => FrontRoomsPhoneGesture.Band(Layout, FrontRoomsHandheld.Shape);
     /// <summary>L2's place in points (FrontRoomsPhoneGesture.MarkRect; GESTURE_SPEC section 16): its centre is the edge mark's row, on
     /// USE's row, under a centred island where the side inset is 44 pt or more, above USE's hit where PHONE would meet USE's disc,
@@ -1085,9 +1086,14 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         edgeGuard = 24f;
 #endif
         // A pad or a keyboard in use keeps the sheet's foot for the prompt bar (D3): the list ends above it. No LEFT-HANDED since
-        // 2026-12-04 (Red, 20:45): the stick is always on the left. A78: pause and USE's BACK give way to the raised glass, the
-        // phone's ScreenRect in points while the rules say raised (BUILD_BRIEF B7, B8).
+        // 2026-12-04 (Red, 20:45): the stick is always on the left. A78: USE's BACK gives way to the raised glass, the phone's
+        // ScreenRect in points while the rules say raised (BUILD_BRIEF B8); A91 (2026-12-06): to the whole raised phone, its body's
+        // box (BodyRect) with the glass. Pause gave way too until A91 moved it to the left bleed, where the phone never reaches.
         var glassPx = FrontRoomsPhone.Raised ? FrontRoomsPhone.ScreenRect : Rect.zero;
+        var bodyPx = FrontRoomsPhone.BodyRect;
+        if (glassPx.width > 0f && glassPx.height > 0f && bodyPx.width > 0f && bodyPx.height > 0f)
+            glassPx = Rect.MinMaxRect(Mathf.Min(glassPx.xMin, bodyPx.xMin), Mathf.Min(glassPx.yMin, bodyPx.yMin),
+                Mathf.Max(glassPx.xMax, bodyPx.xMax), Mathf.Max(glassPx.yMax, bodyPx.yMax));
         var raisedGlass = new Rect(glassPx.x / scale, glassPx.y / scale, glassPx.width / scale, glassPx.height / scale);
         Layout = new FrontRoomsTouchLayout(FrontRoomsHandheld.ScreenPoints, safe, controlsScale * FrontRoomsHandheld.DeviceControlsScale, false, FrontRoomsHandheld.IsTablet, edgeGuard, ExternalInput,
             raisedGlass);
@@ -2088,10 +2094,10 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 var px = PhonePixels(p);
                 var company = phoneUp && PhoneHasFinger();
                 var markHit = EdgeMarkShown && EdgeMarkRect.Contains(p);
-                // The band is the view's right 30 pt (GESTURE_SPEC 4.1). The edge mark's rect reaches past it (PHONE's word, about
-                // 66 pt in) and is held as a band touch only so its tap is the mark's (review m3): a bring-back, or PHONE BY TAP's
-                // hold in HOLD, starts only in the band itself (check D2, 12-05), so the band's cost to the look (review C2) stays
-                // the 30 pt GESTURE_SPEC 6.1 and rows T1/T2 measure.
+                // The band is the view's right 30 pt, 48 on a large view (GESTURE_SPEC 4.1; A94, 2026-12-06). The edge mark's rect
+                // reaches past it (PHONE's word, about 66 pt in) and is held as a band touch only so its tap is the mark's (review
+                // m3): a bring-back, or PHONE BY TAP's hold in HOLD, starts only in the band itself (check D2, 12-05), so the band's
+                // cost to the look (review C2) stays the band's width that GESTURE_SPEC 6.1 and rows T1/T2 measure.
                 var inBand = BandRect.Contains(p);
                 var bandTouch = BandLive && (inBand || markHit);
                 if (FrontRoomsTouchLayout.Contains(L.PauseCenter, new Vector2(L.PauseHitSize, L.PauseHitSize), p))
@@ -2106,7 +2112,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                     // and it decides a finger still held there (review C4). Anything else is held for its verdict, the cone
                     // narrowed to ±30° on a list or the reader, whose own drag reads y only (review C11).
                     FrontRoomsPhoneView.TouchBegan(id, px);
-                    if (company || FrontRoomsPhoneView.TouchOnPlan(id))
+                    if (company || (!WalkLooks && FrontRoomsPhoneView.TouchOnPlan(id)))
                     {
                         f.Role = Role.PhoneScreen;
                         if (company) CompanyArrived();
@@ -2123,7 +2129,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                     // The glass's 8 pt margin: a finger whose nearest ink is the plan is the plan (it pans, review C3); the rest
                     // is held as on the glass.
                     FrontRoomsPhoneView.TouchBegan(id, px);
-                    if (company || FrontRoomsPhoneView.TouchOnPlan(id))
+                    if (company || (!WalkLooks && FrontRoomsPhoneView.TouchOnPlan(id)))
                     {
                         f.Role = Role.PhoneScreen;
                         if (company) CompanyArrived();
@@ -2655,7 +2661,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         strokeTrace.Add(f.StartTime, f.Start.x);
     }
 
-    /// <summary>Holds a finger in the band as a look (GESTURE_SPEC 4.3): 8 pt inward within 0.25 s, ±40°, makes it a bring-back when
+    /// <summary>Holds a finger in the band as a look (GESTURE_SPEC 4.3): 8 pt inward within 0.5 s, ±45° (A94), makes it a bring-back when
     /// it landed in the band itself (InBand); one that landed in the edge mark's rect beyond the band is held only for the mark's tap
     /// and looks on any verdict (check D2).</summary>
     void HoldInBand(ref Finger f, BandKind kind, bool mark)
@@ -2665,7 +2671,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         f.Mark = mark;
         f.InBand = BandRect.Contains(f.Start);
         f.Slop = FrontRoomsPhoneGesture.BandSlop;
-        f.Cone = FrontRoomsPhoneGesture.PushConeDeg;
+        f.Cone = FrontRoomsPhoneGesture.BandConeDeg;
         strokeTrace.Clear();
         strokeTrace.Add(f.StartTime, f.Start.x);
     }
@@ -2742,11 +2748,23 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         Decide(id, f, p, v);
     }
 
+    // A92 (Red 2026-12-06 13:41:23, 系统设计's chat; brief briefs/interaction.md 13:4x): while the stick walks, a touch that begins on the
+    // raised phone is held to its slop even on the plan, and a drag past it is the look (the push-aside and the map's pan give way;
+    // RUN still sets the phone aside, A79); a tap stays the phone's (the pending touch's release is the view's tap, as before).
+    bool WalkLooks => moveId >= 0;
+
     /// <summary>Acts on a verdict: a push or a bring-back starts the drive; the view's gets this move (its own slop starts its pan or
     /// scroll); a look applies the held displacement this frame and looks on. A bring-back starts only from the band itself: a touch
-    /// held in the edge mark's rect beyond it looks (check D2).</summary>
+    /// held in the edge mark's rect beyond it looks (check D2). While the stick walks a held phone touch past its slop is the look
+    /// (A92); under the slop it stays held, so a tap that wobbles a point or two is still the phone's.</summary>
     void Decide(int id, Finger f, Vector2 p, FrontRoomsPhoneGesture.Verdict v)
     {
+        if (v != FrontRoomsPhoneGesture.Verdict.Pending && f.Role == Role.PhonePending && WalkLooks && moveId != id)
+        {
+            FrontRoomsPhoneView.TouchStolen(id);
+            ToLook(id, f, p);
+            return;
+        }
         switch (v)
         {
             case FrontRoomsPhoneGesture.Verdict.Push:

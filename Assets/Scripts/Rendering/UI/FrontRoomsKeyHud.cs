@@ -509,6 +509,11 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
     /// Bayon's translucent stems a keyline faded with the word read as a dark ghost on bright walls in the first P4 frames.</summary>
     public const float LabelKeylineFrom = .6f;
     Text labelKey, meta; FrontRoomsUITextLayout labelKeyL, metaL;
+    /// <summary>The panel's two lines in English: the label in Bayon at this size, the meta in IBM Plex Mono at this one (desktop
+    /// 20 / 13 px, a handheld 17 / 11 pt). A language swaps the face and scales it from these (FrontRoomsLanguage.Style); slot 2's
+    /// copy starts from them too (BuildSlot2).</summary>
+    int PanelLabelSize => handheld ? 17 : 20;
+    int PanelMetaSize => handheld ? 11 : 13;
     RectTransform glyph, swing, keyFold, swingKL, keyFoldKL; RawImage ringTag, keyImg, numImg, ringTagKL, keyKL;
     Font bayon, plex;
     Texture2D lockAtlas; int lockAtlasShape = -1, lockAtlasDensity = -1;
@@ -594,7 +599,7 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         labelRect = NewRect("Label", content, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
         labelGroup = labelRect.gameObject.AddComponent<CanvasGroup>();
         // "STAIR KEY" (#29): the floor token is on the tag, so the label carries no number (the Courier label number is gone)
-        labelKey = NewText("Key label", labelRect, bayon, handheld ? 17 : 20, Paper, -22f * pS, 0f, false, out labelKeyL, Strings.PanelKey);
+        labelKey = NewText("Key label", labelRect, bayon, PanelLabelSize, Paper, -22f * pS, 0f, false, out labelKeyL, Strings.PanelKey);
         labelKey.rectTransform.anchoredPosition = new Vector2(104f * pS, -22f * pS);
         // #41 (O-39): the label on the shared 1 unit keyline, as line 2; it comes in after the word (O-42 (b), LabelKeylineFrom)
         labelOutline = AddOutline(labelKey, FrontRoomsHudStyle.KeylineDistance);
@@ -602,7 +607,7 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         metaGroup = metaRect.gameObject.AddComponent<CanvasGroup>();
         // #39 (1), O-35 (a): line 2 in the HUD's text paper on the shared 1 unit keyline, as the crosshair's line 2; it is
         // quieter only by its face and size (Plex Mono 13 / 11), never by a dimmer ink (T5)
-        meta = NewText("Key meta", metaRect, plex, handheld ? 11 : 13, FrontRoomsHudStyle.TextPaper, -41f * pS, .2f * pS, false, out metaL, Strings.PanelMeta);
+        meta = NewText("Key meta", metaRect, plex, PanelMetaSize, FrontRoomsHudStyle.TextPaper, -41f * pS, .2f * pS, false, out metaL, Strings.PanelMeta);
         meta.rectTransform.anchoredPosition = new Vector2(104f * pS, -41f * pS);
         AddOutline(meta, FrontRoomsHudStyle.KeylineDistance);
         labelKey.text = FrontRoomsLanguage.T(Strings.PanelKey);
@@ -2128,15 +2133,25 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         if (met != null) { var g = met.GetComponent<CanvasGroup>(); if (g != null) g.alpha = 1f; }
         label2 = Part<Text>(content2, "Label/Key label");
         meta2 = Part<Text>(content2, "Meta/Key meta");
+        // The clone's two Texts carry the home panel's as they are dressed NOW: in a language other than English, its face at
+        // its scale (Noto Sans SC Bold at 18 px for zh-Hans). FrontRoomsLanguage.Style records whatever face and size it is
+        // handed as the Text's English look, and Dress swaps only an English face (Bayon, Plex Mono), so a slot 2 built in
+        // zh-Hans kept Noto Sans SC 18 through every later change of language, English included (localization audit
+        // 2026-12-09, research/localization/README.md sec. 10.2 row 12, routed to this line in sec. 10.6; Red, 2026-12-09 in the
+        // localization chat: "全部按推荐", sec. 10.7, then "三条美术线都开工"). Each goes back to the English face at the
+        // English size first (PanelLabelSize, PanelMetaSize, as Build makes the home panel's), so slot 2 starts from English in
+        // every language and follows each change as the home panel does.
         if (label2 != null)
         {
             var o = label2.GetComponent<Outline>();
             if (o != null) { var c = o.effectColor; c.a = FrontRoomsHudStyle.OutlineTapAlpha; o.effectColor = c; }
+            label2.font = bayon; label2.fontSize = PanelLabelSize;
             FrontRoomsLanguage.Style(label2, Strings.DoorPanelKey);
             label2.text = FrontRoomsLanguage.T(Strings.DoorPanelKey);
         }
         if (meta2 != null)
         {
+            meta2.font = plex; meta2.fontSize = PanelMetaSize;
             FrontRoomsLanguage.Style(meta2, Strings.DoorPanelMeta);
             meta2.text = FrontRoomsLanguage.T(Strings.DoorPanelMeta);
         }

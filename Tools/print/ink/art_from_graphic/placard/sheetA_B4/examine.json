@@ -20,7 +20,7 @@
         118,
         158
       ],
-      "texts" : 11
+      "texts" : 12
     },
     {
       "capMm" : 3.6000000000000001,
@@ -31,7 +31,7 @@
         268,
         51
       ],
-      "texts" : 12
+      "texts" : 13
     },
     {
       "capMm" : 3.6000000000000001,
@@ -57,14 +57,14 @@
     "SECURITY DESK",
     "\u0001EXIT (over the stair door, padlocked)",
     "STAIR A",
-    "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT",
+    "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
     "TYPICAL FLOOR · NOT TO SCALE",
     "THIS FLOOR MAY DIFFER FROM PLAN",
     "IN CASE OF ALARM",
     "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-    "1 WALK, DO NOT RUN.",
+    "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
     "2 CLOSE DOORS BEHIND YOU.",
-    "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+    "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
     "4 STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.",
     "LEVEL B4 · SHEET A-2 OF 4 · PRINTED 11\/89"
   ]

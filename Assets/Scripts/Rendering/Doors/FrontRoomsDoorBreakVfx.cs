@@ -35,6 +35,10 @@
 // casing's joint, the edge shake's top, the leaf's and the wall's tops in the collisions, pose (b)'s top pivot, the draw bounds)
 // adds headLift, the leaf's top over 2.098, keeping its offset to the top; headLift is exactly 0 for the default, so on every
 // 2.1 m leaf every emitted position and every sum is the old one to the bit. The lock zone's emitters stay (same heights there).
+// Small fixes (2026-12-05, door_break_small_fixes): a grain's drag is semi-implicit where the explicit step overshoots (StepGrains,
+// k |v| h > 1, i.e. |v| > 12 vt^2). From 24 vt^2 (the 0.1 mm fines at 0.2-0.8 m/s) the old step grew the speed every substep:
+// those grains went to 1e9-1e13 m and vanished. A grain the explicit step only damps (the coarse grit as thrown, the fines once
+// slowed) keeps the old sums, to the bit.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -1061,10 +1065,15 @@ public sealed class FrontRoomsDoorBreakVfx : IDisposable
             else
             {
                 var prev = g.p;
-                // drag set by the terminal speed (quadratic), gravity, flutter for flakes
+                // drag set by the terminal speed (quadratic), gravity, flutter for flakes. c = k |v| h is the share of the speed
+                // the explicit step takes off: up to 1 it only damps (the old sums); past 1 it reverses the grain, past 2 the
+                // speed grows each substep, so there the drag is semi-implicit, (v + g h) / (1 + c): the same terminal speed,
+                // never past zero (door_break_small_fixes)
                 var sp = g.v.magnitude;
                 var k = 9.81f / (g.vt * g.vt);
-                g.v += new Vector3(0f, Gravity, 0f) * h - g.v * (k * sp * h);
+                var c = k * sp * h;
+                if (c <= 1f) g.v += new Vector3(0f, Gravity, 0f) * h - g.v * c;
+                else g.v = (g.v + new Vector3(0f, Gravity, 0f) * h) / (1f + c);
                 if (g.flutterA > 0f)
                 {
                     var f = g.flutterA * Mathf.Sin(g.age * g.flutterF * 6.283f + g.flutterPh);

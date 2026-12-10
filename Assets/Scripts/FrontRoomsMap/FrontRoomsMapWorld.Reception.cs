@@ -28,6 +28,10 @@ public enum FrontRoomsKeyKind { Stair, Door }
 ///   ReceptionReadPrompt where "E  ·  TAKE KEY" would be, and E (or a walk-over) does nothing but raise DoorKeyRefused;
 /// - the read itself is the game's to measure (FrontRooms3DGame.Reception.cs: the placard's close-up open 5 s in all, Red's D1);
 ///   it calls MarkReceptionPlanRead.
+/// Since Red's 2026-12-09 (FrontRoomsMapWorld.ReceptionDesk.cs): a station whose KeySpot is on the wall key cabinet (Station_FrontDesk_4x4
+/// since then) keeps BOTH keys in the cabinet instead: the door key hangs on CabinetDoorHook (DoorKeySpot), the stair key on the KeySpot;
+/// the cabinet is shut until it is unlocked at the reception's terminal, with the guard's phone in the hand. The read gate below
+/// works on the hung door key as it did on the counter's (教程设计's R6, 12-09): READ THE EVACUATION PLAN until the read.
 /// Off (SetReception(false, ...), the profile's receptionDoors off, or -receptionDoorsOff): E1 and E2 are today's arches and
 /// nothing here exists. Floor stations below floor 1 never have it. Everything resets with ForgetStation (a new floor, ClearStation).
 /// </summary>
@@ -77,10 +81,10 @@ public sealed partial class FrontRoomsMapWorld
     public bool ReceptionReadGate => receptionDoors && receptionReadGate;
     /// <summary>The evacuation plan was read on this floor (MarkReceptionPlanRead). False when the gate does not apply (nothing is counted then).</summary>
     public bool ReceptionPlanRead => receptionDoors && receptionReadDone;
-    /// <summary>The door key refuses: the gate applies, the plan is not read yet and the key still lies on the counter.</summary>
+    /// <summary>The door key refuses: the gate applies, the plan is not read yet and the key is still on the counter or its hook.</summary>
     public bool ReceptionReadPending => receptionDoors && receptionReadGate && !receptionReadDone && !doorKeyTaken;
-    /// <summary>The door key lies on the counter and Look + E takes it now.</summary>
-    public bool DoorKeyTakeable => receptionDoors && !doorKeyTaken && !ReceptionReadPending;
+    /// <summary>The door key is out (on the counter, or on its hook in the open cabinet) and Look + E takes it now.</summary>
+    public bool DoorKeyTakeable => receptionDoors && !doorKeyTaken && !CabinetShutNow && !ReceptionReadPending;
     /// <summary>The door key is in the player's hand (taken, not yet turned in a reception door).</summary>
     public bool DoorKeyHeld => receptionDoors && keysHeld.Contains(DoorKeyZone);
     /// <summary>The door key was taken on this floor (it stays true once the key is in the lock).</summary>
@@ -96,7 +100,15 @@ public sealed partial class FrontRoomsMapWorld
     /// The chunks holding the two edges are dropped from the cache and rebuilt if built. False, with today's arches and a warning
     /// when it was asked, with no floor-1 station or no carve holding E1 and E2; false (nothing asked) for doors off.
     /// </summary>
-    public bool SetReception(bool doors, bool readGate)
+    public bool SetReception(bool doors, bool readGate) => SetReception(doors, readGate, false, false);
+
+    /// <summary>
+    /// SetReception with the desk (Red 2026-12-09, FrontRoomsMapWorld.ReceptionDesk.cs; the game's ReceptionRunBegin): with the keys in the
+    /// station's cabinet, <paramref name="signIn"/> keeps the cabinet shut until the sign-in at the terminal (the terminal stands either
+    /// way), and <paramref name="loosePhone"/> lays the last guard's phone on the guard's desk behind the counter. A station whose keys are not in a cabinet
+    /// ignores both. Call ReceptionCabinetHeld (before HoldStation) with the same signIn, so no key is hung before this call.
+    /// </summary>
+    public bool SetReception(bool doors, bool readGate, bool signIn, bool loosePhone)
     {
         var carve = Cache != null ? Cache.Carve : null;
         var wasDoors = carve != null && carve.ReceptionDoors;
@@ -117,6 +129,7 @@ public sealed partial class FrontRoomsMapWorld
         receptionE1Edge = EdgeId(station.e1In, station.e1Out);
         receptionE2Edge = EdgeId(station.e2In, station.e2Out);
         RebuildReceptionChunks();
+        ReceptionDeskBegin(signIn, loosePhone);
         return true;
     }
 
@@ -139,6 +152,7 @@ public sealed partial class FrontRoomsMapWorld
     // ForgetStation's part: every reception state of the floor goes (the carve dies with the cache, or SetReception sets it again).
     void ForgetReception()
     {
+        ReceptionDeskForget();
         receptionDoors = receptionReadGate = receptionReadDone = receptionUnlocked = doorKeyTaken = false;
         receptionE1Edge = receptionE2Edge = 0;
         doorKeyRefusedAt = float.NegativeInfinity;
@@ -189,6 +203,8 @@ public sealed partial class FrontRoomsMapWorld
         rotation = Quaternion.identity;
         cell = default;
         if (!receptionDoors || !hasStation) return false;
+        // Red 2026-12-09: with the keys in the cabinet the door key hangs on its hook there (the host's turn, +Z the room).
+        if (KeysInCabinet) return CabinetHook(CabinetDoorHook, out position, out rotation, out cell);
         var local = new Vector3(station.station.x * MapGrid.CellSize + DoorKeySpotLocal.x, DoorKeySpotLocal.y, station.station.y * MapGrid.CellSize + DoorKeySpotLocal.z);
         position = transform.TransformPoint(local);
         rotation = transform.rotation * Quaternion.Euler(0f, DoorKeySpotYaw, 0f);
@@ -234,6 +250,15 @@ public sealed partial class FrontRoomsMapWorld
     void SpawnDoorKeyIn(BuiltChunk chunk, GridCoord coord)
     {
         if (!receptionDoors || doorKeyTaken || keysHeld.Contains(DoorKeyZone) || !DoorKeySpot(out var at, out var turn, out var cell) || MapGrid.ChunkOf(cell) != coord) return;
+        // Red 2026-12-09: in the cabinet the door key hangs on its hook once the cabinet is open (as the stair key: SpawnFloorKey).
+        if (KeysInCabinet)
+        {
+            if (CabinetShutNow) return;
+            var hung = NewKey(chunk, DoorKeyZone, DoorKeyName, out var dressedHung, true);
+            hung.transform.SetPositionAndRotation(dressedHung ? at : at + Vector3.up * .06f, turn);
+            chunk.keys.Add((hung, DoorKeyZone, false));
+            return;
+        }
         // PLACEHOLDER look: NewKey's key (the kit's dressed key with DoorKeyZone's stub identity lying flat, its root on the surface
         // point; else the glowing cube 6 cm up), never hung, never spinning. 游戏视觉's two-key design replaces it (wf_8cf0eef1-82f).
         var key = NewKey(chunk, DoorKeyZone, DoorKeyName, out var dressed, false);

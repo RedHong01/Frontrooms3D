@@ -951,6 +951,15 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
     /// <summary>The far leaf's middle along its width (hinge z). Both door axes stand on the door wall's centre line (DoorAxisZ), as C22's.</summary>
     const float FarLeafCentreZ = (FarOpeningWidth - ModuleUnits.DoorLeafGap) * .5f;
     public const float DoorAxisZ = (Inset + DoorWallZ) * .5f;
+    /// <summary>
+    /// The far frame kit (FarFrameKit, hung unmirrored: its -X side, the 7/16 in proud face, toward the corridor) keeps its flat soffit
+    /// FarFrameSoffitReach from the door axis on that side (the face at 41.1 mm less its 3 mm bend), 8.1 mm past the shell's outer face,
+    /// on the corridor frame's opening planes and facing the same way. So with the door kits the corridor frame's faces on the opening
+    /// stop at FarFrameSoffitZ, where the kit's soffit begins (every visible edge as before), and behind that band a backer stands
+    /// FarFrameBackerRecess back from the opening (no shared plane; a seam pixel seen from the corridor meets the trim, not the stair).
+    /// </summary>
+    public const float FarFrameSoffitReach = .0381f, FarFrameBackerRecess = .0005f;
+    public const float FarFrameSoffitZ = DoorAxisZ - FarFrameSoffitReach;
 
     void Build()
     {
@@ -1343,17 +1352,26 @@ public sealed class FrontRoomsStairShell : MonoBehaviour, IFrontRoomsStairShell,
             KitUnder(at, FarFrameKit, -1f, "stair frame (kit) far");
         }
         else ShellFrame(t, "far", FarOpeningWidth, FarY);
-        // the corridor side's frame through the thickening (flush on the stair side, 2 cm proud on the corridor side, the map's trim)
+        // the corridor side's frame through the thickening (flush on the stair side, 2 cm proud on the corridor side, the map's trim);
+        // with the door kits it stops where the frame kit's soffit begins, and its backer runs on 0.5 mm back to the shell (FarFrameSoffitZ)
         var trim = FrontRoomsSurfaces.CoveBase;
         var half = FarOpeningWidth * .5f;
         var frame = ModuleUnits.TrimFace;
         var z0 = CorridorFaceZ - ModuleUnits.TrimProud;
-        var depth = Inset - z0;
-        var zc = (Inset + z0) * .5f;
+        var z1 = doorKits ? FarFrameSoffitZ : Inset;
+        var depth = z1 - z0;
+        var zc = (z1 + z0) * .5f;
         var headBottom = OpeningHeight + frame;
         Box(t, "far door corridor frame -x", trim, new Vector3(-(half + frame * .5f), FarY + headBottom * .5f, zc), new Vector3(frame, headBottom, depth), false);
         Box(t, "far door corridor frame +x", trim, new Vector3(half + frame * .5f, FarY + headBottom * .5f, zc), new Vector3(frame, headBottom, depth), false);
         Box(t, "far door corridor frame head", trim, new Vector3(0f, FarY + OpeningHeight + frame * .5f, zc), new Vector3(2f * half, frame, depth), false);
+        if (!doorKits) return;
+        var back = Inset - z1;
+        var bz = (Inset + z1) * .5f;
+        var bw = frame - FarFrameBackerRecess;
+        Box(t, "far door corridor frame backer -x", trim, new Vector3(-(half + FarFrameBackerRecess + bw * .5f), FarY + headBottom * .5f, bz), new Vector3(bw, headBottom, back), false);
+        Box(t, "far door corridor frame backer +x", trim, new Vector3(half + FarFrameBackerRecess + bw * .5f, FarY + headBottom * .5f, bz), new Vector3(bw, headBottom, back), false);
+        Box(t, "far door corridor frame backer head", trim, new Vector3(0f, FarY + OpeningHeight + FarFrameBackerRecess + bw * .5f, bz), new Vector3(2f * half, bw, back), false);
     }
 
     /// <summary>Where the map's EXIT carries no lite (lites off: WebGL), the leaf kit's own F13 cut-out (the lite kit's rect and its 9.5 mm

@@ -22,6 +22,22 @@ using UnityEngine;
 /// close-up to the panel machine: it calls BeginReading / Apply / Press / Tap / EndReading and names the player's controls
 /// with <see cref="SetControlNames"/>.
 /// Each memo opened in Read Memo is filed into the player phone (FrontRoomsTerminalPhoneFiling, I7).
+/// N5 (2026-12-09; Red, chat 墙纸箭头引导机制: "目前办公室的引路逻辑只有电脑", "开始让对应对话推进这两个"; research/interaction/wayfinding/
+/// 20_design.md section 11): MAIN offers FLOOR PLAN while the map's hook is set (FrontRoomsTerminalPlan.Source) and this terminal
+/// does not keep it off (<see cref="OffersFloorPlan"/>); the page asks the hook as it opens. <see cref="WakeOnFloorPlan"/> is the
+/// lost hook's wake (交互设计 calls it): the glance on the FLOOR PLAN page, ACTIVE wherever the camera is, the monitor coming on
+/// with the tube's own power-on when it was off (power_on 20_design section 3.4c, MONITOR WAKE). <see cref="FloorPlanOpened"/>
+/// tells the level line a page opened in the close-up (its phone storing, section 11 item 3).
+/// The power-on (2026-12-09; Red 10:28: "让平面视觉做一个手机最开始开机的界面和电脑开机的界面（界面指的不只是一个静帧，也是开机的motion
+/// transition）"; 平面视觉's research/power_on/20_design.md section 3 and its build data, Resources/Terminal/Boot/script.json):
+/// BOOT is a state before the panel machine. <see cref="StartBoot(TerminalBootKind)"/> plays the full boot (the tube's own
+/// power-on, the BIOS, DOS 4.01, the program painting MAIN in) or one of the two short wakes into the tube's cells on the tube's
+/// clock (FrontRoomsTerminalBoot), then hands over to the machine's page; <see cref="BootDone"/> says when, <see cref="BootSound"/>
+/// passes the script's sound events on (nothing plays here). READ is offered from 0.6 s, the picture open; the close-up opened
+/// mid-boot shows the rest of it on the close-up's own clock (FrontRoomsInspect.Dt), the tube's warm-up included
+/// (FrontRoomsScreenVideo's tube tick); any terminal key jumps to the ready MAIN (FrontRoomsTerminal.BootKey); leaving and coming
+/// back resumes. The raster draws the PC's one cursor under the BIOS and DOS lines (TerminalCursor). INERT: nothing in the game
+/// calls StartBoot until Red has settled the triggers (section 1 T1, T2) and seen the motion; nothing changes until then.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class FrontRoomsTerminalScreen : MonoBehaviour
@@ -48,6 +64,43 @@ public sealed class FrontRoomsTerminalScreen : MonoBehaviour
     /// <summary>A memo opened in Read Memo on this terminal (I7), with its index in the terminal's content set. The player
     /// phone has filed it by then (FrontRoomsTerminalPhoneFiling.File); sound, tutorial or level code may listen.</summary>
     public static event Action<FrontRoomsTerminalScreen, int> MemoRead;
+    /// <summary>N5: a FLOOR PLAN page opened in this terminal's close-up (from MAIN's line, or E on a woken glance), with the plan it
+    /// shows (null when the map had none). The level line stores a page that stays open 1 s or more into the phone (20_design
+    /// section 11 item 3: while Reading and Machine.Panel is Plan); nothing here files it.</summary>
+    public static event Action<FrontRoomsTerminalScreen, FrontRoomsTerminalPlan> FloorPlanOpened;
+    /// <summary>The power-on: a boot or a wake on this terminal reached its ready page, with its kind and whether a terminal key
+    /// skipped to it (true). Raised after the frame's terminals are ticked; a listener's failure is logged.</summary>
+    public static event Action<FrontRoomsTerminalScreen, TerminalBootKind, bool> BootDone;
+    /// <summary>The power-on's sound events by name, as the boot plays them (power_on 20_design section 4: TerminalPowerOn at the
+    /// switch, TerminalPostBeep at 2.45 s, TerminalDiskSeek at 2.55 s): 声音设计 decides what each sounds like; nothing here plays.
+    /// Raised after the frame's terminals are ticked, in the script's order.</summary>
+    public static event Action<FrontRoomsTerminalScreen, string> BootSound;
+
+    // N5: the one terminal woken on its FLOOR PLAN page (the lost hook's, at most one at a time)
+    static FrontRoomsTerminalScreen woken;
+
+    // the power-on's events of this frame, raised once every terminal is ticked (no listener ever runs inside the tick's loop)
+    struct BootNote
+    {
+        public FrontRoomsTerminalScreen terminal;
+        public string sound;
+        public TerminalBootKind done;
+        public bool skipped;
+    }
+    static readonly List<BootNote> bootNotes = new List<BootNote>(8);
+    // the last frame whose cameras began rendering: the tube ticks there (FrontRoomsScreenVideo), so a boot started after it in the
+    // same frame takes its first step with the tube's, next frame
+    static int renderFrame = -1;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void HookRender()
+    {
+        renderFrame = -1;
+        UnityEngine.Rendering.RenderPipelineManager.beginContextRendering -= OnBeginRendering;
+        UnityEngine.Rendering.RenderPipelineManager.beginContextRendering += OnBeginRendering;
+    }
+
+    static void OnBeginRendering(UnityEngine.Rendering.ScriptableRenderContext context, List<Camera> cameras) => renderFrame = Time.frameCount;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
@@ -65,6 +118,11 @@ public sealed class FrontRoomsTerminalScreen : MonoBehaviour
         TerminalRefused = null;
         TerminalKey = null;
         MemoRead = null;
+        FloorPlanOpened = null;
+        BootDone = null;
+        BootSound = null;
+        bootNotes.Clear();
+        woken = null;
     }
 
     public static IReadOnlyList<FrontRoomsTerminalScreen> All => all;
@@ -155,9 +213,13 @@ public sealed class FrontRoomsTerminalScreen : MonoBehaviour
     public int NamesApplied { get; set; } = -1;
     /// <summary>
     /// The eye and E . READ SCREEN show on it (Q3 / A38: readable terminals only; dark or still desk screens never): a terminal
-    /// whose CRT is enabled, powered and showing the terminal's picture.
+    /// whose CRT is enabled, powered and showing the terminal's picture. A woken terminal (N5) is readable once the tube's own
+    /// power-on is over (MONITOR WAKE: "READ from 1.8 s", power_on 20_design section 3.4c; FrontRoomsScreenVideo.TubeAnimating,
+    /// 1.5 s at screen effects Off). A booting one from 0.6 s, the picture open (section 1 T4: "E is never dead during the boot"),
+    /// a monitor wake from its ready time (FrontRoomsTerminalBoot.Readable).
     /// </summary>
-    public bool Readable => initialised && screen != null && screen.isActiveAndEnabled && screen.ShowsTerminal && screen.IsPoweredOn && !screen.IsOffForGood;
+    public bool Readable => initialised && screen != null && screen.isActiveAndEnabled && screen.ShowsTerminal && screen.IsPoweredOn && !screen.IsOffForGood
+        && !(woken == this && screen.TubeAnimating) && (boot == null || boot.Readable);
 
     /// <summary>The terminal whose READ target this is (null for any other target).</summary>
     public static FrontRoomsTerminalScreen Of(FrontRoomsInspectable target)
@@ -211,10 +273,19 @@ public sealed class FrontRoomsTerminalScreen : MonoBehaviour
         motion = new FrontRoomsTerminalMotion(grid.Face);
         composedVersion = -1;
         if (machine != null) Unhook();
+        if (woken == this) woken = null;             // a new machine (another set): a wake on the old one is over
         machine = new FrontRoomsTerminal(FrontRoomsTerminalContent.Load(contentKey), grid, contentKey);
         machine.Refused += OnRefused;
         machine.KeyAccepted += OnKey;
         machine.MemoOpened += OnMemoOpened;
+        machine.PlanOpened += OnPlanOpened;
+        machine.BootKey += OnBootKey;
+        // the power-on: an Attach while it plays (the reception's 20 -> 21 swap at the phone take) neither restarts nor skips it; the
+        // new machine's page is the one it hands over to
+        machine.Booting = Booting;
+        if (takePlan == null) takePlan = TakePlan;
+        machine.PlanSource = takePlan;
+        machine.PlanOffered = OffersPlanNow;
         var group = s.GetComponent<LODGroup>();
         if (group != null)
         {
@@ -306,15 +377,36 @@ public sealed class FrontRoomsTerminalScreen : MonoBehaviour
     }
 
     /// <summary>
+    /// The READ is found up to 70 degrees off the screen's normal, not the default 60 (关卡设计's review of the reception move,
+    /// 2026-12-09 13:0x, confirmed by two checks). On the counter's work top (Red 2026-12-09: "应该摆在security的桌子上") the glass sat
+    /// 0.632 m under the eye, and a player pressed against the set (0.31-0.34 m in front of the glass) stood 61.7-63.9 degrees off
+    /// its normal: no E · SIGN IN until they stepped back 3-6 cm. Since the guard desk (Red 2026-12-09 13:52: "这里应该换一张新桌子，
+    /// 然后把键盘和鼠标等都fit到上面") the glass is still 0.632 m under the eye (the desk's top is 0.74 m, as the work top was), but the
+    /// desk's front edge (0.293 m in front of the glass) and the body's 0.3 m radius keep the eye at least about 0.59 m off the glass,
+    /// about 47 degrees off its normal at most; 70 stays as the margin (it is reached only 0.23 m off the glass, nearer than any body).
+    /// </summary>
+    public const float ReadApproachAngle = 70f;
+
+    /// <summary>
+    /// The READ close-up may drop the camera 0.75 m under the eye (the default Inspect.MaxDrop is 0.55), so it faces a text screen
+    /// square on wherever it stands: on the guard's desk (top 0.74 m) the picture's centre is about 0.988 m high, 0.63 m under a standing
+    /// eye, and with 0.55 the camera stopped at 1.10 m and looked down 26 degrees, the picture keystoned to 72 % (平面视觉's
+    /// measure of our 12-09 capture; 关卡设计 agreed to keep the close-up square to the glass with no tilt). A text page is read
+    /// square on, as on the visitor ledge before the move (976 vs 968 px).
+    /// </summary>
+    public const float ReadMaxDrop = .75f;
+
+    /// <summary>
     /// The terminal's READ block (a fresh one per terminal; RefreshRead sets its distance per device). A43: explicitly a pause
     /// (InspectDef.PauseAlways): terminal pages are careful reading (系统设计, 2026-10-30), and its transcript is written only
-    /// while it is read (and never on a phone), so the derived rule could not tell.
+    /// while it is read (and never on a phone), so the derived rule could not tell. Found up to ReadApproachAngle; framed square
+    /// on down to ReadMaxDrop under the eye.
     /// </summary>
     public static InspectDef ReadDef() => new InspectDef
     {
         kind = "flat", verb = "read", ship = true, sound = "plastic", size = new[] { ReadSize.x, ReadSize.y },
         dist = new[] { DesktopReadDistance, DesktopReadDistance }, transcript = FrontRoomsInspectCatalog.TerminalTranscript,
-        pause = InspectDef.PauseAlways,
+        pause = InspectDef.PauseAlways, approachAngle = ReadApproachAngle, maxDrop = ReadMaxDrop,
     };
 
     void Unhook()
@@ -322,10 +414,101 @@ public sealed class FrontRoomsTerminalScreen : MonoBehaviour
         machine.Refused -= OnRefused;
         machine.KeyAccepted -= OnKey;
         machine.MemoOpened -= OnMemoOpened;
+        machine.PlanOpened -= OnPlanOpened;
+        machine.BootKey -= OnBootKey;
     }
 
     void OnRefused(TerminalRefusal kind) => TerminalRefused?.Invoke(this, kind);
     void OnKey() => TerminalKey?.Invoke(this);
+
+    // ---------------------------------------------------------------- N5: the FLOOR PLAN page and the lost hook's wake
+
+    Func<FrontRoomsTerminalPlan> takePlan;
+
+    /// <summary>
+    /// This terminal offers FLOOR PLAN on MAIN while the map's hook is set (FrontRoomsTerminalPlan.Source); the map can keep it off
+    /// here (false: e.g. the reception's VISITOR REGISTER, whose MAIN would go to seven items). Default true.
+    /// </summary>
+    public bool OffersFloorPlan { get; set; } = true;
+
+    bool OffersPlanNow => FrontRoomsTerminalPlan.Source != null && OffersFloorPlan;
+
+    // The map's plan for this terminal now: its hook is another line's code, so a throw is logged and there is no plan.
+    FrontRoomsTerminalPlan TakePlan()
+    {
+        var source = FrontRoomsTerminalPlan.Source;
+        if (source == null) return null;
+        try { return source(this); }
+        catch (Exception e) { Debug.LogException(e); return null; }
+    }
+
+    // The machine raises it from inside its key handling (or the close-up's open): a listener's failure is logged, never thrown into it.
+    void OnPlanOpened(FrontRoomsTerminalPlan plan)
+    {
+        try { FloorPlanOpened?.Invoke(this, plan); } catch (Exception e) { Debug.LogException(e); }
+    }
+
+    /// <summary>The terminal woken on its FLOOR PLAN page now (N5's lost hook), or null.</summary>
+    public static FrontRoomsTerminalScreen Woken => woken;
+
+    /// <summary>
+    /// N5's lost hook (交互设计's timing, 游戏视觉's screen; 20_design section 11 item 4: "At lost stage 1 or more, the terminal in the
+    /// player's room set or the room ahead wakes (ACTIVE) on the FLOOR PLAN page. At most one at a time; never while the Relay
+    /// warns, chases or breaks a door": the caller's rules). The form is 平面视觉's MONITOR WAKE (power_on 20_design section 3.4c,
+    /// W/iconography/power_on/out/build/term_boot/script.json "wakes.monitor": the PC never stopped, the monitor was off; at 0 s
+    /// the tube's own power-on over the program's current page as it is, READ from 1.8 s):
+    ///   - the map's plan is taken now (a snapshot, never redrawn while it waits; a second call on the same terminal keeps it) and
+    ///     the glance shows the FLOOR PLAN page; E opens on it (FrontRoomsTerminal.GlancePlan); MAIN's bar goes to its line;
+    ///   - the terminal is ACTIVE wherever the camera is: it wants its live picture and is ranked right after a terminal being read
+    ///     (one picture on handheld and WebGL: it waits while another is read);
+    ///   - a monitor that is off comes on through FrontRoomsScreenVideo.ShowTerminal, which powers it with SetPower(true): the tube's
+    ///     own power-on (dot, line, picture, the 1.8 s warm-up; EvaluateTube) plays when seen, the page cut in under it; READ waits
+    ///     until it is over (Readable);
+    ///   - a monitor that is already on cannot take the tube's power-on from here (SetPower is private to FrontRoomsScreenVideo and
+    ///     a set that is on has no off that is not for good; a member is asked of its owner): its page is written in from the top
+    ///     as the program does (two rows a tick, 0.22 s, the BLANK wake's paint), or cuts in when the terminal was not live yet.
+    /// One woken terminal at a time: a wake on another ends this one first (EndWake). A close-up opened and closed on it ends the
+    /// wake (read). False, nothing changed: no terminal, not attached, being read, off for good, FLOOR PLAN not offered on it, the
+    /// map has no plan for it now, or its PC is booting or waking (StartBoot; the page comes after). A blanked screen wakes into it
+    /// (the page paints in over the blanker's black).
+    /// One whole-screen change (photosafe: the tube's attack is 1.5 s or more; the paint is the program's page motion).
+    /// </summary>
+    public static bool WakeOnFloorPlan(FrontRoomsTerminalScreen terminal)
+    {
+        var t = terminal;
+        if (t == null || !t.initialised || t.machine == null || t.screen == null || t.reading) return false;
+        if (t.screen.IsOffForGood || !t.OffersPlanNow || t.Booting) return false;
+        if (woken == t) return true;
+        if (woken != null) EndWake();
+        var plan = t.TakePlan();
+        if (plan == null) return false;              // nothing to show: no wake (the map has no plan for it now)
+        var wasOff = !t.screen.IsPoweredOn;
+        var wasLive = t.raster != null;
+        t.machine.PlanOffered = true;
+        if (!t.machine.GlancePlan(plan, !wasOff && wasLive)) return false;
+        woken = t;
+        if (t.boot != null) t.boot.Blanked = false;  // the blanker gives way: the page paints in over its black
+        t.EnsureLive();
+        t.Flush();
+        if (wasOff)
+        {
+            // MONITOR WAKE: ShowTerminal powers the set on through FrontRoomsScreenVideo.SetPower (the tube's own power-on)
+            t.bound = null;
+            t.Bind();
+        }
+        return true;
+    }
+
+    /// <summary>The wake ends unread (the lost hook's call: a new leg, the Relay, a terminal it prefers): the glance cuts back to
+    /// MAIN and the terminal follows the usual ACTIVE rules again. The monitor stays on.</summary>
+    public static void EndWake()
+    {
+        var t = woken;
+        woken = null;
+        if (t == null || t.machine == null) return;
+        t.machine.EndGlance();
+        t.Flush();
+    }
 
     // I7: the phone files the memo first, then anyone listening hears it. The machine raises it from inside its key
     // handling (the page is built, not yet laid out), so neither may throw into it: a failure is logged, the terminal goes on.
@@ -348,12 +531,14 @@ public sealed class FrontRoomsTerminalScreen : MonoBehaviour
     void OnDisable()
     {
         all.Remove(this);
+        if (woken == this) woken = null;
         ReleaseRaster();
         if (all.Count == 0) DisposePool();
     }
 
     void OnDestroy()
     {
+        if (woken == this) woken = null;
         ReleaseRaster();
         if (machine != null) Unhook();
         if (screen != null) screen.ClearTerminal();
@@ -393,13 +578,15 @@ public sealed class FrontRoomsTerminalScreen : MonoBehaviour
 
     // ---------------------------------------------------------------- reading (the EXAMINE terminal extension, next stage)
 
-    /// <summary>The close-up opened on this terminal: it goes live at once and the machine opens on MAIN.</summary>
+    /// <summary>The close-up opened on this terminal: it goes live at once and the machine opens on MAIN. A boot or wake on its way
+    /// goes on inside the close-up, on its clock; a blanked screen wakes (the player at the keyboard: BLANK WAKE).</summary>
     public void BeginReading(float lockout = FrontRoomsTerminal.OpenLockout)
     {
         if (!initialised) return;
         reading = true;
         EnsureLive();
         machine.Open(lockout);
+        if (Blanked) BeginBoot(TerminalBootKind.BlankWake, false);
         Flush();
     }
 
@@ -408,6 +595,7 @@ public sealed class FrontRoomsTerminalScreen : MonoBehaviour
     {
         if (!initialised) return;
         reading = false;
+        if (woken == this) woken = null;             // a woken FLOOR PLAN has been read (the machine's Close ends its glance)
         machine.Close();
         Flush();
     }
@@ -437,6 +625,22 @@ public sealed class FrontRoomsTerminalScreen : MonoBehaviour
     public string Footer => machine != null ? machine.Footer : "";
     public string PanelTranscript => machine != null ? machine.PanelTranscript : "";
 
+    /// <summary>
+    /// The current panel's lines in language <paramref name="code"/> (the iPad's TEXT panel, FrontRoomsInspectTerminal; research/
+    /// localization/README.md section 10.2 row 1): the screen's own when it shows that language, else the same set's copy in it
+    /// (FrontRoomsTerminalContent.LoadSet) laid out by the machine's twin (FrontRoomsTerminal.TranscriptIn), else (no copy in that
+    /// language yet: the reception's sets 20 and 21 today) the screen's own.
+    /// </summary>
+    public string PanelTranscriptIn(string code)
+    {
+        if (machine == null) return "";
+        var shown = machine.Content;
+        if (string.IsNullOrEmpty(code) || shown == null || code == shown.Language) return machine.PanelTranscript;
+        var copy = FrontRoomsTerminalContent.LoadSet(code, shown.Source);
+        if (copy == null || copy.Language != code) return machine.PanelTranscript;
+        return machine.TranscriptIn(copy);
+    }
+
     /// <summary>Row 25 and HELP name the player's real controls (41 section 5.2): namer per action, soft keys on touch.</summary>
     public void SetControlNames(TerminalNamer namer, bool softKeys)
     {
@@ -446,27 +650,224 @@ public sealed class FrontRoomsTerminalScreen : MonoBehaviour
         Flush();
     }
 
+    // ---------------------------------------------------------------- the power-on (power_on 20_design section 3, 2026-12-09)
+
+    FrontRoomsTerminalBoot boot;
+    Action<string> bootSound;
+    TerminalCursor renderedCursor;
+    int bootFrame = -1;
+    float blankAge;
+
+    /// <summary>What the PC plays now before the program's page (None: the page is on the tube, or the blanker's black).</summary>
+    public TerminalBootKind Boot => boot != null ? boot.Kind : TerminalBootKind.None;
+    /// <summary>A boot or a wake is on its way (the tube shows it; keys skip it).</summary>
+    public bool Booting => boot != null && boot.Running;
+    /// <summary>Seconds since the boot's switch or the wake (0 when none plays; below 0 while a blank wake waits out 0.34 s).</summary>
+    public float BootClock => boot != null && boot.Running ? (float)boot.Clock : 0f;
+    /// <summary>The program's blanker has the screen black (<see cref="Blank"/>) and no wake plays yet.</summary>
+    public bool Blanked => boot != null && boot.Blanked && !boot.Running;
+    /// <summary>A full boot has started on this terminal (the flag lives on the terminal, never in a static: section 1 T1 (2), the
+    /// run's terminal is the one that boots). Its trigger's caller reads it for "once per run".</summary>
+    public bool HasBooted { get; private set; }
+    /// <summary>The picture's one cursor now (lit only under the BIOS and DOS lines of a full boot).</summary>
+    public TerminalCursor PictureCursor => boot != null ? boot.Cursor : TerminalCursor.Off;
+
+    /// <summary>The static form of <see cref="StartBoot(TerminalBootKind)"/> (false for no terminal).</summary>
+    public static bool StartBoot(FrontRoomsTerminalScreen terminal, TerminalBootKind kind) => terminal != null && terminal.StartBoot(kind);
+
+    /// <summary>
+    /// The power-on (power_on 20_design section 3; W/iconography/power_on/out/build/term_boot/script.json as
+    /// Resources/Terminal/Boot/script.json, played by FrontRoomsTerminalBoot):
+    ///   Full         the PC switched on: the tube's own power-on (dot, line, picture; the warm-up's 1.8 s; FrontRoomsScreenVideo
+    ///                EvaluateTube, unchanged) with the script under it: black, text mode at 0.45 s, the BIOS, DOS 4.01, AUTOEXEC's nine
+    ///                lines, the program's field at 5.40 s and MAIN painted top first, ready at 5.62 s. The machine goes back to
+    ///                MAIN (the bar on the run's last item) under it. On a monitor that is on (there is no other power-off than for
+    ///                good today) the script plays from black on the lit tube, without the tube's power-on.
+    ///   MonitorWake  the monitor was off, the PC never stopped: the tube's own power-on over the page as it is; READ and the ready
+    ///                page at 1.8 s. Refused when the monitor is on (nothing to wake).
+    ///   BlankWake    the program's blanker had the screen black (<see cref="Blank"/>), the tube on: the page repaints top first,
+    ///                two rows a tick, ready at 0.22 s; within 0.34 s of the blanking it waits black until then (one whole-screen
+    ///                change per 0.34 s). Refused when the monitor is off.
+    /// READ from 0.6 s (a full boot), the close-up's clock while read, any terminal key to the ready page, BootDone when it is
+    /// there. False, nothing changed: not attached, being read, off for good, a boot or wake already playing (never restarted),
+    /// the kind refused as above, or a full boot with no script (Resources missing). Nothing in the game calls it yet.
+    /// </summary>
+    public bool StartBoot(TerminalBootKind kind)
+    {
+        if (!initialised || machine == null || screen == null || reading || screen.IsOffForGood) return false;
+        if (kind == TerminalBootKind.None || Booting) return false;
+        var off = !screen.IsPoweredOn;
+        if (kind == TerminalBootKind.MonitorWake && !off) return false;
+        if (kind == TerminalBootKind.BlankWake && off) return false;
+        if (kind == TerminalBootKind.Full && !FrontRoomsTerminalBoot.HasScript) return false;
+        return BeginBoot(kind, off);
+    }
+
+    /// <summary>
+    /// The program's own screen blanker (1990's answer to burn-in; power_on 20_design section 3.4c): the screen goes black (attribute
+    /// 0x00), the tube stays on, until <see cref="StartBoot(TerminalBootKind)"/> with BlankWake or the close-up opens on it (the
+    /// player at the keyboard). One whole-screen change. False: not attached, being read, off or off for good, or a boot or wake
+    /// playing. True when it is blanked already.
+    /// </summary>
+    public bool Blank()
+    {
+        if (!initialised || machine == null || screen == null || reading || !screen.IsPoweredOn || screen.IsOffForGood || Booting) return false;
+        EnsureBoot();
+        if (boot.Blanked) return true;
+        if (woken == this) EndWake();
+        boot.Blanked = true;
+        blankAge = 0f;
+        motion.Stop();
+        Flush();
+        return true;
+    }
+
+    /// <summary>The ready page now, as a terminal key gets it (tools and harnesses; in the close-up the key goes through the machine,
+    /// FrontRoomsTerminal.BootKey). BootDone says skipped. Nothing when no boot or wake plays.</summary>
+    public void SkipBoot()
+    {
+        if (!Booting) return;
+        FinishBoot(true);
+        Flush();
+    }
+
+    void EnsureBoot()
+    {
+        if (boot != null) return;
+        boot = new FrontRoomsTerminalBoot();
+        bootSound = OnBootSound;
+        boot.Sound = bootSound;
+    }
+
+    bool BeginBoot(TerminalBootKind kind, bool powerOn)
+    {
+        EnsureBoot();
+        if (woken == this) EndWake();                 // a boot or a wake takes the tube from the FLOOR PLAN glance
+        // a blank wake right after the blanking waits out the photosafe window, black (FrontRoomsTerminalBoot.Begin below 0)
+        var start = kind == TerminalBootKind.BlankWake && boot.Blanked ? -Mathf.Max(0f, FrontRoomsTerminal.MinInterval - blankAge) : 0f;
+        if (!boot.Begin(kind, start)) return false;
+        // the program starts again on MAIN, the bar on the run's last item (unseen until the hand-over: it cuts)
+        if (kind == TerminalBootKind.Full) machine.Close();
+        machine.Booting = true;
+        if (kind == TerminalBootKind.Full) HasBooted = true;
+        motion.Stop();
+        EnsureLive();
+        // One clock for the tube and the script: the tube's first tick after the switch already draws its first step
+        // (FrontRoomsScreenVideo.TickTube adds that frame's dt at once, as the cameras begin rendering), so a boot that switches the
+        // tube on takes its first step in the same frame: this one when its cameras have not rendered yet (now, if this frame's
+        // TickAll has already run), else the next. One that does not switch the tube on shows its own start first, as the machine's
+        // moves do.
+        bootFrame = Time.frameCount;
+        if (powerOn && renderFrame != Time.frameCount)
+        {
+            bootFrame = -1;
+            if (tickFrame == Time.frameCount) AdvanceBoot(BootDt);
+        }
+        Flush();
+        if (powerOn)
+        {
+            // ShowTerminal switches the set on (FrontRoomsScreenVideo.SetPower): the tube's own power-on, when it is seen
+            bound = null;
+            Bind();
+        }
+        return true;
+    }
+
+    // The boot's clock is the tube's: game time, held while the world is held (FrontRoomsScreenVideo's tube tick), and the
+    // close-up's own while this terminal is read (the tube's tick gives the read terminal's screen the same).
+    float BootDt => reading ? FrontRoomsInspect.Dt : (FrontRoomsScreenVideo.WorldHeld ? 0f : Time.deltaTime);
+
+    // The program's page paints in on the GPU raster with Camera motion on; else it cuts (FrontRoomsTerminalMotion's own rule).
+    bool PaintsBoot => raster != null && raster.Gpu && FrontRoomsTerminalMotion.Enabled;
+
+    // Once a frame from TickAll: the boot's clock, or the blanker's age (the blank wake's wait).
+    void TickBoot()
+    {
+        if (boot == null) return;
+        if (boot.Running)
+        {
+            if (bootFrame != Time.frameCount) AdvanceBoot(BootDt);
+        }
+        else if (boot.Blanked) blankAge += BootDt;
+    }
+
+    void AdvanceBoot(float dt)
+    {
+        bootFrame = Time.frameCount;
+        boot.Paint = PaintsBoot;
+        if (boot.Advance(dt)) FinishBoot(false);
+    }
+
+    // The ready page: the machine's own, composed as it is (a cut; the paint, if any, is over or skipped). BootDone after the tick.
+    void FinishBoot(bool skipped)
+    {
+        if (boot == null || !boot.Running) return;
+        var kind = boot.Kind;
+        boot.Stop();
+        if (machine != null) machine.Booting = false;
+        motion.Stop();
+        composedVersion = -1;
+        bootNotes.Add(new BootNote { terminal = this, done = kind, skipped = skipped });
+    }
+
+    // A terminal key during the boot (the machine raises it from its key handling; Apply / Press / Tap flush after it).
+    void OnBootKey() => FinishBoot(true);
+
+    void OnBootSound(string name) => bootNotes.Add(new BootNote { terminal = this, sound = name });
+
+    // The frame's power-on events, after every terminal is ticked; a listener's failure is logged, never thrown into the tick.
+    static void RaiseBootNotes()
+    {
+        for (var i = 0; i < bootNotes.Count; i++)
+        {
+            var n = bootNotes[i];
+            if (n.terminal == null) continue;
+            try
+            {
+                if (n.sound != null) BootSound?.Invoke(n.terminal, n.sound);
+                else BootDone?.Invoke(n.terminal, n.done, n.skipped);
+            }
+            catch (Exception e) { Debug.LogException(e); }
+        }
+        bootNotes.Clear();
+    }
+
     // ---------------------------------------------------------------- live pictures
 
     void Flush()
     {
         // a change that moves starts from what the tube shows now; on the CPU raster or with Camera motion Off it cuts
         var m = machine != null ? machine.TakeMotion() : default;
-        if (m.kind != TerminalMotionKind.Cut)
+        if (boot != null && (boot.Running || boot.Blanked))
         {
-            if (raster != null && raster.Gpu && FrontRoomsTerminalMotion.Enabled) motion.Begin(shown, m);
-            else motion.Stop();
+            // the power-on (or the blanker) owns the tube's cells; the machine's moves in the meantime are dropped, and the page is
+            // composed as it is when it ends (a cut)
+            motion.Stop();
+            boot.Paint = PaintsBoot;
+            boot.Compose(grid, shown);
+            composedVersion = -1;
         }
-        if (motion.Running || grid.Version != composedVersion || shown.Face != grid.Face)
+        else
         {
-            motion.Compose(grid, shown);
-            composedVersion = motion.Running ? -1 : grid.Version;
+            if (m.kind != TerminalMotionKind.Cut)
+            {
+                if (raster != null && raster.Gpu && FrontRoomsTerminalMotion.Enabled) motion.Begin(shown, m);
+                else motion.Stop();
+            }
+            if (motion.Running || grid.Version != composedVersion || shown.Face != grid.Face)
+            {
+                motion.Compose(grid, shown);
+                composedVersion = motion.Running ? -1 : grid.Version;
+            }
         }
         if (raster == null) return;
-        if (raster.Lost || shown.Version != renderedVersion)
+        // the picture's one cursor is a render's input too: its blink is one render a state
+        var cursor = PictureCursor;
+        if (raster.Lost || shown.Version != renderedVersion || !cursor.Same(renderedCursor))
         {
-            raster.Render(shown, shown.Face);
+            raster.Render(shown, shown.Face, cursor);
             renderedVersion = shown.Version;
+            renderedCursor = cursor;
         }
         Bind();
     }
@@ -545,7 +946,7 @@ public sealed class FrontRoomsTerminalScreen : MonoBehaviour
 
     bool Wants(Camera cam)
     {
-        if (reading) return true;
+        if (reading || woken == this) return true;  // N5: a woken FLOOR PLAN is ACTIVE wherever the camera is
         if (cam == null || screen == null || !screen.isActiveAndEnabled) return false;
         var centre = screen.PictureCentre;
         var eye = cam.transform.position;
@@ -595,11 +996,14 @@ public sealed class FrontRoomsTerminalScreen : MonoBehaviour
         foreach (var t in all)
         {
             if (!t.initialised) continue;
+            t.machine.PlanOffered = t.OffersPlanNow;      // N5: the item follows the map's hook (re-laid only on a change)
             t.RefreshRead();
             t.StepFaceReflection(Time.unscaledDeltaTime);
             t.motion.Advance(FrontRoomsInspect.Dt);         // the close-up's unscaled clock (a capture's fixed step too)
+            t.TickBoot();                                   // the power-on: the tube's clock (the close-up's while read)
             t.Flush();
         }
+        RaiseBootNotes();
         // the EXAMINE terminal extension: an aborted close-up ends the reading; the phone's surround follows the picture
         FrontRoomsInspectTerminal.Watch(Time.unscaledDeltaTime);
     }
@@ -625,6 +1029,8 @@ public sealed class FrontRoomsTerminalScreen : MonoBehaviour
     static bool Before(FrontRoomsTerminalScreen a, FrontRoomsTerminalScreen b)
     {
         if (a.reading != b.reading) return a.reading;
+        if ((a == woken) != (b == woken)) return a == woken;
+        if (a.Booting != b.Booting) return a.Booting;     // a boot or wake on its way: the moving picture keeps its slot first
         return a.distance <= b.distance;
     }
 }

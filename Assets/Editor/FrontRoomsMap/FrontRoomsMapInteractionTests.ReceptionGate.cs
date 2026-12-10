@@ -67,8 +67,11 @@ public static partial class FrontRoomsMapInteractionTests
             var local = Quaternion.Inverse(turn) * new Vector3(s.x - p.x, 0f, s.z - p.z);
             if (p.kit == "Kit_StationCounter_Run120")
             {
-                // The key's half size on the ledge (0.16 x 0.06 m, the cube; the kit key is smaller), kept inside it.
-                onLedge = Mathf.Abs(local.x) <= .59f - .16f && local.z >= .004f + .06f && local.z <= .304f - .06f && Mathf.Abs(s.y - (p.y + 1.07f)) < .005f;
+                // The key's half size on the ledge, kept inside it: 0.16 m along the edge (the cube's), 0.04 m across. Since the
+                // two-key spot (12-05, 51 mm in from the visitor edge) the dressed key lies in one line along the edge, narrower
+                // than the cube's 0.06 (map line, 12-09; the shipped Front Desk hangs the door key in its cabinet since then, so
+                // this spot serves the stand-in station and older modules).
+                onLedge = Mathf.Abs(local.x) <= .59f - .16f && local.z >= .004f + .04f && local.z <= .304f - .04f && Mathf.Abs(s.y - (p.y + 1.07f)) < .005f;
                 counter = "counter at (" + p.x + ", " + p.z + ") yaw " + p.yaw + ": the key at (" + local.x.ToString("0.000") + ", " + local.z.ToString("0.000") + ") in its frame";
             }
             else if (p.kit == "Kit_RegisterBook")

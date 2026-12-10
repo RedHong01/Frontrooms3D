@@ -1,0 +1,229 @@
+{
+ "items": [
+  {
+   "name": "Period: colour = area, number = lock, and the same tab on the lock (key-keeper board, 1979)",
+   "where": "Google Patents US 4,133,195, 'Device for managing keys and locks' (M. J. McLaren; filed 19 Jan 1978, granted 9 Jan 1979)",
+   "opensWith": "Each key hangs on a block with a coloured, numbered tab. The patent says 'Block color indicates the specific area where a particular lock exists', and the number names the lock. Its example of a master key is a red block numbered 50. Keys hang in the order an operator walks the locks. A code book and a log with coloured sections link each colour and number to the location, the duplicates and the holder.",
+   "look": "The lock itself can carry a duplicate self-adhering tab with the same colour and number as its key, so the key and the lock show one code. The stated aim is quick lookup (you ask for a key by its colour and number), not secrecy.",
+   "sources": "https://patents.google.com/patent/US4133195 (read)"
+  },
+  {
+   "name": "Period lineage: two-tag key cabinets where tag shape and colour mark the key's role (whether this was sold in 1985–93 is unverified)",
+   "where": "MMF Industries STEELMASTER Dupli-Key two-tag cabinet listings; Lund key cabinet catalogues; Lucky Line company history",
+   "opensWith": "MMF Dupli-Key: the cabinet's original key is fixed to a red, octagonal, self-locking tag and never leaves. The loaner goes out on a white oval snap-hook tag. A receipt slip goes in a brass holder on the hook, backed by a loan register and a cross-reference index. Label-window tags come in red, blue, black and yellow. Lund has made key panels with hooks and labels since 1940 and sells 2-tag, 1-tag or no-tag systems. An older Lund catalogue lists plastic colour tags for colour-coding floors, rooms, apartments and buildings. Lucky Line dates from 1948; its first product was the No. 101 key tag with ball chain, sold to car dealerships. It now sells window ID tags with paper inserts in several colours.",
+   "look": "The door shows nothing; the hook number and the index link tag to door. What carries over: the key's role is coded twice, by shape (octagon vs oval) and by colour (red vs white), and floors or buildings are coded by tag colour. These are modern listings. Whether the red-octagon / white-oval pairing was on sale in 1985–93 is unverified.",
+   "sources": "https://www.mmfind.com/dupli-key-cabinet-30-keys.html (search summary); https://www.mmfind.com/dupli-keyr-two-tag-cabinets.html (search summary); https://www.aceofficemachines.com/steelmaster-by-mmf-industries-dupli-key-two-tag-cabinet-30-key-welded-steel-sand-8-x-2-1-2-x-12-1-8-.html (search summary); https://www.mmfind.com/key-tags-6-pack.html (search summary); https://s3.amazonaws.com/s3-absupply-net/pdf/Lund-Catalog.pdf (search summary; the fetch returned only binary); https://www.kmthomas.ca/pdf/kmthomas-lund-key-cabinets-2014.pdf (search summary); https://lundkey.com/ (read); https://luckyline.com/pages/about-us (read); https://www.tactrading.co.jp/pdf/luckyline2009.pdf (search summary)"
+  },
+  {
+   "name": "Period: numbered hooks, numbered tags and index cards (TelKee key control)",
+   "where": "P. O. Moore, Inc. (Glen Riddle, PA) TelKee catalogues of 1938 and 1961 (dealer listings); USPTO 'MOORE KEY CONTROL' trademark for key filing cabinets (filed 1950, registered 1951); Telkee Australia (since 1960)",
+   "opensWith": "A numbered tag: a permanent tag on the copy that stays in the cabinet, and a temporary tag on the copy that is issued.",
+   "look": "The door shows nothing. A perforated number slotted behind each hook matches the tag. Alphabetical or numerical index cards (or a visible-index binder) link the number to the door. A signed strip takes the place of a key that is out. The 1938 range had drawer-file, receding-door, high-table and wall cabinets; today's cabinets hold 35–550 keys.",
+   "sources": "https://vintageadsandbooks.com/p-o-moore-inc-1938-telkee-key-system-control-cabinets-vintage-catalog-z471.html (search summary); https://vintageadsandbooks.com/p-o-moore-inc-1961-vintage-hardware-catalog-telkee-zp973 (read); https://trademarks.justia.com/715/94/moore-key-control-71594980.html (search summary); https://telkee.com.au/ (search summary); https://telkee.com.au/how-to-organise-your-key-management-tasks/ (search summary; 403 on fetch)"
+  },
+  {
+   "name": "Period: security manuals put a code on the key and the door's name only in the record",
+   "where": "L. J. Fennelly (ed.), Handbook of Loss Prevention and Crime Prevention (Butterworths; Open Library has a 1989 record), section 'Key Control' in the security-survey chapter; US Army FM 19-30 Physical Security (1 March 1979)",
+   "opensWith": "Fennelly (paraphrased): each key's identity is coded on the key. A locked cabinet must be big enough for the original of every lock. Codes and holders go in a ledger or card file. Key codes stamped on older lock cases should go, because anyone can look them up. FM 19-30: a key depository, and a key control register that records signature, date and hour, key serial number, the issuer's initials and the return.",
+   "look": "By design, neither the door nor the tag names the other; the match lives in the record. This is the period reason a facility tag carried only a number, as ours do today.",
+   "sources": "https://openlibrary.org/books/OL3320862M/Handbook_of_Loss_Prevention_and_Crime_Prevention (read); https://books.google.com/books/about/Handbook_of_Loss_Prevention_and_Crime_Pr.html?id=rxPCDwAAQBAJ (search summary); https://dokumen.pub/physical-security-1979-fm-19-30.html (search summary); https://archive.org/stream/FM3-19-30PhysicalSecurity/FM_3-19_30_Physical_Security_djvu.txt (search summary; FM 3-19.30 (2001) supersedes the 1979 FM 19-30)"
+  },
+  {
+   "name": "Period: hotel keys carried the room number on the key or on a tag (1979)",
+   "where": "Google Patents US 4,305,267, 'Key covers and a related system and method' (T. E. Nish and D. J. Jones; filed 7 Nov 1979, granted 15 Dec 1981)",
+   "opensWith": "The room number was die-stamped into the key head, or put on a separate tag joined to it. The patent complains that the tag made a bulky, heavy key-and-tag combination. Its cover shows the number (example 1107), the hotel name and a mail-return line, and moves to the new key when the locks are rotated.",
+   "look": "The door's own room number: number matches number. This only works when the door shows the same number where the eye lands.",
+   "sources": "https://patents.google.com/patent/US4305267A/en (read)"
+  },
+  {
+   "name": "Period: coloured key-head covers (bow caps), 1930s to 1990",
+   "where": "Google Patents US 1,868,563 'Key cover' (filed 1930, granted 1932); US 4,102,166 'Key bow cover' (D. R. Hughes, 1978); US 4,403,487 'One piece key identification cover' (F. C. Marty; filed 1981, granted 1983); USD293,549 'Key bow cover' (Amerock; filed 1986, granted 1988); Lucky Line key identifiers (current catalogue)",
+   "opensWith": "A coloured cap over the bow. 1932: covers in various colours, plus a circular row of projections so the covers also differ by touch. 1978: a cover in any colour. 1983: added colour, an oversized body so the key can be told 'by sight or feel', and a printed or written label. Lucky Line's current identifiers and caps come in solid and neon colours. Coloured anodised aluminium key blanks were sold in the late 1970s and early 1980s (one forum recollection; weak).",
+   "look": "Nothing on the door; the owner remembers which colour fits which lock. This shows colour on the key head was an ordinary code in the period, and that inventors added touch and labels from the start.",
+   "sources": "https://patents.google.com/patent/US1868563A/en (read); https://patents.google.com/patent/US4102166A/en (read); https://patents.google.com/patent/US4403487A/en (read); https://patents.google.com/patent/USD293549 (read); https://luckyline.com/collections/key-identifiers (search summary); https://luckyline.com/products/key-identifiers-medium/ (search summary); https://en.wikipedia.org/wiki/Anodizing (search summary); https://www.keypicking.com/viewtopic.php?f=12&t=2048 (search summary; 404 on fetch)"
+  },
+  {
+   "name": "Period: why colour alone failed on keys, and shaped rings read by feel (1985)",
+   "where": "Google Patents US 4,601,185, 'Key identifier' (R. F. Sheldon; filed 19 Feb 1985, granted 22 Jul 1986)",
+   "opensWith": "A tab on each key that ends in a distinct shape (a D-ring, a triangular ring or a bead chain). It can be read by feel or by eye, in the dark, even with gloves on.",
+   "look": "The patent's background describes the usual method of the time: colour-coded covers matched to the lock. It names the flaw: you have to see the colour, so the method fails in the dark. This is a 1985 case for shape plus colour.",
+   "sources": "https://patents.google.com/patent/US4601185A/en (read); https://patents.justia.com/patent/4601185 (403 on fetch)"
+  },
+  {
+   "name": "Period: master-key symbols stamped on keys and cylinders (standard key coding)",
+   "where": "DHI, Keying Systems and Nomenclature (Door and Hardware Institute Handbook vol. 8, 1989); Canton Lock, 'Master Keying System Chart'; ASSA ABLOY Master Key System Design Guide; Medeco Key Control Policy Guide",
+   "opensWith": "A stamped key symbol. The grand master has one letter (A), masters have two (AA, AB), and change keys add a number (AA1). A great grand master sits above them, and an X prefix marks a cross-keyed cylinder. Manufacturers stamp the symbol, a registry number or the bitting on keys and cylinders.",
+   "look": "The cylinder carries the same symbol for the installers; nothing a visitor would read. Later key-control guides reverse this: keys should carry only a blind code that says nothing about their use or level.",
+   "sources": "https://books.google.com/books/about/Keying_Systems_and_Nomenclature.html?id=-10nMwEACAAJ (search summary); https://standards.globalspec.com/std/14469016/ksn (search summary); https://www.arcat.com/sdspecs/htm/08710hco.htm (search summary); https://cantonlock.com/news/master-key-chart-how-to-read-and-draw-one/ (read); https://lsamichigan.org/Tech/Master_Key_System_Design_Guide_ASSA-ABLOY.pdf (search summary); http://www.medeco.com/Other/Medeco/support/Medeco_Key_Control_Policy_Guide.pdf (search summary)"
+  },
+  {
+   "name": "Edge of the era: shape-matched key release (1986) and the first computer key cabinet (1993)",
+   "where": "Google Patents US 4,616,111, 'Remote controlled key dispensing apparatus' (T. Vasquez; filed 30 Mar 1984, granted 7 Oct 1986); Morse Watchmans KeyWatcher (USPTO KEYWATCHER mark, first use in commerce October 1993)",
+   "opensWith": "1986: each key's handle is shaped so it fits only its own numbered slot. An operator keys in a release code; after a delay a solenoid frees the key, and a second local key opens the lower compartment. 1993: KeyWatcher, an electronic cabinet that releases keys to authorised users. The company calls it the first of its kind.",
+   "look": "The slot mirrors the shape of the key head. On the era: a cabinet released from a terminal is late-1993 technology, so a 1990 reception that unlocks its key cabinet from a computer is ahead of the market. Bank-style key dispensers like the 1986 one existed earlier.",
+   "sources": "https://patents.google.com/patent/US4616111A/en (read); https://www.morsewatchmans.com/blog/an-all-american-company (search summary; 404 on fetch); https://trademarks.justia.com/756/87/keywatcher-75687229.html (search summary; 403 on fetch); https://www.securityindustry.org/2019/04/22/sia-new-member-profile-morse-watchmans-incorporated/ (search summary)"
+  },
+  {
+   "name": "Period: stairs named by a letter, with the floor number on the stair side of the door",
+   "where": "NYC Administrative Code §§27-392 to 27-394, stair and elevator signs (from Local Law 5 of 1973; existing buildings had to comply by 1 Oct 1985); text of Local Law 5/1973; NFPA 101 7.2.2.5.4 (current edition)",
+   "opensWith": "(Door-side practice. A stair key would be logged under the same letter.)",
+   "look": "Each stair is identified by an alphabetic letter at least 3 in high, bold, in a colour that contrasts with its background. A floor-number sign with numerals at least 3 in high is fixed to the stair side of the door. Re-entry signs (no re-entry; re-entry on this floor; the nearest re-entry floors) go about 5 ft up. The 1973 text asked for red letters on white (search summary). Today's NFPA 101 wants the floor, the stair's top and bottom, the stair's name and the exit level, about 5 ft up inside the stair. The 1985–91 NFPA wording was not verified.",
+   "sources": "https://nycadmincode.readthedocs.io/t27/c01/sch06/art09/ (read); https://www.nyc.gov/assets/buildings/local_laws/ll_0573.pdf (search summary); https://hpdsigns.nyc/stair-re-entry-signs-in-office-buildings-27-394/ (search summary); https://www.seton.com/resource-center/properly-marking-stairwells-nfpa-life-safety-code-72255/ (search summary); https://up.codes/s/stairway-identification-and-floor-level-signs (search summary)"
+  },
+  {
+   "name": "Period: room signs beside the latch, at eye height",
+   "where": "1991 ADA Standards (ADAAG) 4.30.6; UFAS (1982) 4.30.6",
+   "opensWith": "(Door-side practice.)",
+   "look": "Permanent room signs go on the wall at the latch side of the door, with the sign's centreline 60 in above the floor (UFAS: 54–66 in), and carry raised characters and Braille. A period player matching a tag number would look at the wall beside the handle, not at the door leaf.",
+   "sources": "https://www.corada.com/documents/1991ADAStandards/4-30-6 (read); https://www.corada.com/documents/ufas/4-30-6-mounting-location-and-height (search summary)"
+  },
+  {
+   "name": "Period: fire-door labels, and no colour code for fire or stair doors",
+   "where": "SDI 118 (basic fire door and frame requirements); CDF Distributors and U Fire Doors guides to fire-door labels; iDigHardware on painting fire doors (2019) and on painted labels (2023)",
+   "opensWith": "(Door-side practice.)",
+   "look": "The rating label sits on the door's hinge edge between the top and middle hinges, and on the frame rabbet. Older doors had stamped metal plates riveted or screwed on. Labels must stay legible, so painters mask them. No US rule makes fire or stair doors red, and repainting counts as routine maintenance. A player can't tell a fire door by its colour or its label; what shows is the closer, the narrow wired-glass window and the signs.",
+   "sources": "https://steeldoor.org/wp-content/uploads/2020/02/SDI_118.pdf (search summary); https://www.cdfdistributors.com/blog/post/nfpa-80-fire-door-requirements (search summary); https://ufiredoors.com/blog/how-to-read-a-fire-door-label/ (search summary); https://idighardware.com/2019/04/qq-painting-refinishing-fire-doors/ (search summary); https://idighardware.com/2023/03/wwyd-painted-fire-door-assembly-labels/ (search summary)"
+  },
+  {
+   "name": "Period: the window's shape already tells the door type (c. 1990)",
+   "where": "FrontRooms research Documentation/research/door_vision/10_period.md (sections 1.4 and 2), citing the Steelcraft Tech Data Manual door-type codes, iDigHardware, CDF Distributors and SAFTI FIRST",
+   "opensWith": "(Door-side practice; a ready-made glyph for a fob.)",
+   "look": "Hollow-metal door types are catalogue codes: F flush, N narrow light, V vision light, G half glass, FG full glass. On stair and corridor fire doors rated 90 minutes, wired glass is capped at 100 sq in (4×25, 5×20 or 10×10 in). Doors rated 20–45 minutes allow up to 1,296 sq in per pane. Double-acting traffic doors use tall 200–300 sq in panes. Office doors are often flush or half glass.",
+   "sources": "/Volumes/Mac2026/Projects/ArtCenter/Fall26T7/EGAM-401A-01 Individual Game Project/Frontrooms3D/Documentation/research/door_vision/10_period.md (project file, read); https://allegion.ca/content/dam/allegion-us-2/web-files/steelcraft/technical-documents/Tech_Data_Manual_Section__1__General_Information_110552.pdf (via that file); https://idighardware.com/?p=13365 (via that file); https://www.cdfdistributors.com/blog/post/vision-panel-fire-rating-requirements-commercial-doors (via that file); https://safti.com/articles/vision-panels-and-the-codes/ (via that file)"
+  },
+  {
+   "name": "Period constraint: red and yellow already meant danger and caution",
+   "where": "OSHA 29 CFR 1910.144, Safety color code for marking physical hazards (39 FR 23502, 27 June 1974; amended 1978, 1984, 1996, 2007)",
+   "opensWith": "(Constraint on fob colours.)",
+   "look": "Red means danger and emergency stop. The paragraph for fire protection equipment is marked reserved in today's text; its status in 1985–93 is unverified. Yellow means caution and trip or strike hazards. In a 1990 building a red or yellow fob reads as a hazard mark. MMF's red tag likewise meant 'never loaned'.",
+   "sources": "https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.144 (read); https://www.ecfr.gov/current/title-29/subtitle-B/chapter-XVII/part-1910/subpart-J/section-1910.144 (search summary)"
+  },
+  {
+   "name": "Period research: colour coding helped wayfinding in an office building, as one cue among others (1980)",
+   "where": "G. W. Evans, J. Fellows, M. Zorn and K. Doty, 'Cognitive mapping and architecture', Journal of Applied Psychology 65(4):474–478 (1980); P. Arthur and R. Passini, Wayfinding: People, Signs, and Architecture (McGraw-Hill, 1992)",
+   "opensWith": "(Building-side practice.)",
+   "look": "Students new to a large university office building made significantly fewer route errors, and recalled its floor plan better, when its interior was colour coded (two groups of 7). Arthur and Passini treat colour coding as one wayfinding tool among several (their passage was not read).",
+   "sources": "https://doi.apa.org/doi/10.1037/0021-9010.65.4.474 (search summary); https://www.researchgate.net/publication/232519055_Cognitive_mapping_and_architecture (search summary; 403 on fetch); https://books.google.com/books/about/Wayfinding.html?id=lmpQAAAAMAAJ (search summary)"
+  },
+  {
+   "name": "Game: Resident Evil (1996), its 2002 remake and the 2015 HD version, emblem keys",
+   "where": "Evil Resource, 'Sword Key'; Alex Fung's Resident Evil walkthrough; Resident Evil Wiki pages 'Entrance hall', 'Sword Key' and 'Helmet Key'; Steam (RE HD) threads 'Two questions about doors and the map' and 'Map door colors'",
+   "opensWith": "Sword, armor, shield and helmet keys, each with one emblem carved on it (the wikis describe a large gold sword key and a large silver helmet key). In 1996 all four are picked up under the same generic 'mansion key' name, and you examine the pattern on the back to tell them apart.",
+   "look": "The lock carries the same emblem: the examine text describes a helmet or a sword emblem carved into the lock. In 1996 the locked message only sometimes hints at the key. Each key opens several doors (HD counts: armor 7, sword 4, helmet 4, shield 1), and once all of a key's doors are open the game offers to discard it. What confused players: the HD map paints every locked door red, visited or not, but never shows the emblem, so players say you have to remember or try every door. One player had forgotten what red, blue and grey meant on the map.",
+   "sources": "https://www.evilresource.com/resident-evil/items/sword-key (read); https://alexfung.info/favorite/game/Resevil.htm (read); https://residentevil.fandom.com/wiki/Spencer_Mansion/Entrance_hall (search summary; 402 on fetch); https://residentevil.fandom.com/wiki/Sword_Key (search summary; 402 on fetch); https://residentevil.fandom.com/wiki/Helmet_Key (search summary); https://steamcommunity.com/app/304240/discussions/0/3552805589773327058/ (read); https://steamcommunity.com/app/304240/discussions/0/3315110799613022159/ (read)"
+  },
+  {
+   "name": "Game: Resident Evil 2 (1998) and Resident Evil 2 (2019), suit keys",
+   "where": "Evil Resource, 'Spade Key'; Neoseeker RE2 forum thread; PCGamesN, 'Resident Evil 2 remake sets the bar for videogame maps' (S. Desatoff, 23 Apr 2019); Steam RE2 thread 'Checkmark on a key means it's useless now?' (Jan 2019); GameWatcher guide to discarding items",
+   "opensWith": "The suit is the key's handle. The spade key is a large silver key with a spade-shaped handle, and the club, heart and diamond keys follow the same pattern.",
+   "look": "1998: a player quotes the locked door's text, which describes a spade etched under the keyhole. 2019: each suit door is marked, and once seen the map labels it by lock type (for example, spade door). A key gets a red tick when it has no doors left. What worked: PCGamesN praised the map for telling you what kind of lock a door has. What confused: players skipped the one-time explanation of the red tick and had to ask about it on Steam.",
+   "sources": "https://www.evilresource.com/resident-evil-2/items/spade-key (read); https://forums.neoseeker.com/19/t2035-resident-evil-2-question/ (search summary); https://www.pcgamesn.com/resident-evil-2/resident-evil-2-remake-capcom-map (read); https://steamcommunity.com/app/883710/discussions/0/1743358239838264074/?l=english (read); https://www.gamewatcher.com/guides/resident-evil-2-remake-discard-items-when-can-you-safely-discard-items (search summary); https://attackofthefanboy.com/guides/resident-evil-2-remake-how-to-open-locked-doors/ (search summary; 403 on fetch)"
+  },
+  {
+   "name": "Game: Resident Evil 7 (2017), animal emblem keys",
+   "where": "residentinevil.com, RE7 items; GosuNoob, 'RE7 Scorpion, Crow, Snake Key Locations' (Jan 2017); Resident Evil Wiki, 'Crow Key'",
+   "opensWith": "Scorpion, snake and crow keys. The animal forms the key's bow, and the item text names both the door and the house (the scorpion doors in the main house, the crow doors in the old house).",
+   "look": "The same animal is fixed to the door: GosuNoob says the animals are nailed to the doors, as they are on the keys. The crow doors also carry an upside-down triangle like the one on the key's bow (wiki, search summary). The door is matched by an emblem plus a place name, so by both shape and words.",
+   "sources": "https://www.residentinevil.com/en/re7-items (read); https://www.gosunoob.com/resident-evil-7/re7-scorpion-crow-snake-key-locations/ (read); https://residentevil.fandom.com/wiki/Crow_Key (search summary; 402 on fetch)"
+  },
+  {
+   "name": "Game: Silent Hill (1999), engraved words and a key map beside the door",
+   "where": "Silent Hill Memories: SH1 item list; walkthroughs 'Nowhere' and 'Old Silent Hill'",
+   "opensWith": "Keys engraved with a word (Ophiel, Hagith, Phaleg, Bethor, Aratron); a classroom key with a tag; and the Lion, Woodman and Scarecrow keys for a garden door.",
+   "look": "In Nowhere each door carries the same word as its key. That area has no map, so the player has to remember the word. The Levin Street back door is held by three locks, and a map beside it ('Keys for Eclipse') marks where the three keys are; the player copies it onto Harry's map.",
+   "sources": "https://www.silenthillmemories.net/sh1/items_en.htm (read); https://www.silenthillmemories.net/sh1/walkthrough_15_nowhere_en.htm (read); https://www.silenthillmemories.net/sh1/walkthrough_01_old_silent_hill_en.htm (read)"
+  },
+  {
+   "name": "Game: Silent Hill 2 (2001), tags, numbers and shaped holders",
+   "where": "Silent Hill Memories: SH2 item list and 'Playing Silent Hill 2'; Game8, Silent Hill 2 Remake 'Key to Hotel Room 312'",
+   "opensWith": "Room keys with the number on the key (202, 204, 312). Tags with a name (Lyne) or a place (Employee elevator). A fish-shaped key holder, on the key to a briefcase. A small clock on the end of the key that opens a clock. Room 312's key lies behind the hotel's reception counter (in the 2024 remake, in the key boxes behind the desk).",
+   "look": "Numbered keys match numbered doors. Name tags give an owner or a place that the player has to connect to a door. The clock key mirrors the thing it opens; the fish holder is simply distinctive. James marks his map in red after he checks a door: a solid line means locked (with an arrow for the locked side), a squiggle means a broken lock.",
+   "sources": "https://www.silenthillmemories.net/sh2/items_en.htm (read); https://www.silenthillmemories.net/sh2/playing_the_game_en.htm (read); https://game8.co/games/Silent-Hill-2-Remake/archives/478830 (search summary)"
+  },
+  {
+   "name": "Game: Dead Space (2008), Dead Space 2 (2011) and Dead Space (2023), colour shows the door's state, not its key",
+   "where": "Gamepressure, 'Dead Space Remake: How to get security clearances?'; Sportskeeda guide to 'Locked' room doors in the remake; GameFAQs Dead Space 2 Q&A on orange locked doors; NastyRodent article on diegetic vs non-diegetic UI; iABDI, 'The diegetic UI of Dead Space' (2022)",
+   "opensWith": "Mostly no key item. Doors need either a RIG clearance level (2023: levels 1–3 from recovered RIGs, and a Master Override once all seven are found) or a power source.",
+   "look": "The door's in-world hologram shows its state. In the remake, doors locked for power show a red 'Locked' sign, and the purple-glowing power source to break is visible nearby. Locked containers show an orange lamp, the clearance needed appears when you interact, and discovered locked doors go on the map. In Dead Space 2, players had to ask what the orange doors needed. Critique: the pale-blue holograms on dark corridors are hard for low-vision players.",
+   "sources": "https://www.gamepressure.com/dead-space-4/how-to-get-security-clearances/ze107e1 (read); https://www.sportskeeda.com/esports/how-unlock-locked-room-doors-dead-space-remake (search summary; 405 on fetch); https://gamefaqs.gamespot.com/xbox360/975303-dead-space-2/answers/259685-how-do-i-unlock-the-orange-locked-doors (search summary); https://nastyrodent.com/diegetic-and-non-diegetic-ui/ (search summary; 429 on fetch); https://www.iabdi.com/designblog/2022/3/18/h04cs7ub04vkmyfcs3t2krmfey5mc3 (read)"
+  },
+  {
+   "name": "Game: System Shock (1994), named access cards",
+   "where": "TTLG, The System Shock Walkthrough; GameFAQs System Shock guide (MAigner); System Shock Wiki, 'Access card'; GGRecon guide to the 2023 remake; Steam thread on the 2023 remake",
+   "opensWith": "Cards named for a department, a group or a person: Standard, Medical, Science, Engineering, Group-1, Group-3, PER-1 (D'Arcy's own card) and Admin. Security ID modules found in cyberspace count as cards.",
+   "look": "The doors don't look any different; the requirement is given in words when you try one. The remake shows a notice that a card is needed, and players quote doors that name the Admin or Group-B card. Words only: no shape or colour echo was found.",
+   "sources": "https://www.ttlg.com/ss1/walkthrough/ (search summary; 403 on fetch); https://gamefaqs.gamespot.com/pc/562684-system-shock-1994/faqs/2072 (search summary); https://systemshock-archive.fandom.com/wiki/Access_card (search summary); https://emmiejacob.com/system-shock-access-card-locations/ (search summary); https://www.ggrecon.com/guides/system-shock-science-access-keycard/ (search summary); https://steamcommunity.com/app/482400/discussions/0/5590708606429948907/ (search summary)"
+  },
+  {
+   "name": "Game: Doom (1993), coloured keycards and skull keys",
+   "where": "id Software DOOM source, linuxdoom-1.10/d_englsh.h; W. D. Johnson, 'Level design patterns for Doom' (2009–10); Doom Wiki and Doom Fandom pages 'Key'; GameFAQs 'Doom Basics'; Doomworld thread 'Colourblindness simulator'; D. Craddock, 'Stairway to Badass', Shacknews (16 Mar 2020); Eevee, 'You should make a Doom level, part 2' (30 Dec 2015)",
+   "opensWith": "A blue, yellow or red keycard, or a skull key of the same colour. Either form opens the same doors.",
+   "look": "Key doors are flanked by narrow coloured light strips, or by wider strips with skulls. Trying a locked door prints a line naming the colour you need. The strips are only a convention, and a mapper can put up the wrong colour. Two shapes carry one meaning. In a Doomworld thread on a colour-blindness simulator, one poster found two key colours hard to tell apart, while another called red, yellow and blue about the best possible trio. John Romero on the series: 'It always comes down to keys and locks' (Shacknews 2020). Eevee notes that a red key in a red volcano area is harder to spot.",
+   "sources": "https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/d_englsh.h (read); https://doomlegacy.sourceforge.net/hosted/level_design_r3.txt (read); https://doom.fandom.com/wiki/Key (search summary); https://www.doomwiki.org/wiki/Key (search summary; 403 on fetch); https://gamefaqs.gamespot.com/ps4/270132-doom-1993/faqs/80222/doom-basics (search summary); https://www.doomworld.com/forum/topic/57271-colourblindness-simulator/ (search summary; 403 on fetch); https://www.shacknews.com/article/99662/stairway-to-badass-the-making-and-remaking-of-doom?page=6 (read); https://eev.ee/blog/2015/12/30/you-should-make-a-doom-level-part-2/ (read)"
+  },
+  {
+   "name": "Game: Quake (1996), gold and silver keys whose form follows the level's world",
+   "where": "id Software Quake source, QW/progs/doors.qc; Quake Wiki pages 'Key' and 'Door'",
+   "opensWith": "A gold or silver key: a keycard in base levels, a key in medieval levels, a runekey in runic levels.",
+   "look": "Signs on the wall either side of the door show the colour of the key needed. The locked message names both the metal and the form, and its wording changes with the level's world type (doors.qc). Key doors stay open once unlocked.",
+   "sources": "https://raw.githubusercontent.com/id-Software/Quake/master/QW/progs/doors.qc (read); https://github.com/id-Software/Quake/blob/master/QW/progs/doors.qc (search summary); https://quake.fandom.com/wiki/Key (search summary); https://quake.fandom.com/wiki/Door (search summary)"
+  },
+  {
+   "name": "Game: Duke Nukem 3D (1996), access-card panels",
+   "where": "Duke Nukem Wiki, 'Access Card'",
+   "opensWith": "A single-use blue, red or yellow access card. You can carry only one card of each colour.",
+   "look": "A separate access-card panel of the same colour sits beside the door, so the panel carries the colour, not the door. A card can also drop forcefields or set off other events.",
+   "sources": "https://dukenukem.fandom.com/wiki/Access_Card (search summary)"
+  },
+  {
+   "name": "Game: Half-Life (1998), the key is a person",
+   "where": "Combine OverWiki, 'Retinal scanner' and 'Security card'",
+   "opensWith": "No key item; Gordon can't use the scanners himself.",
+   "look": "A retinal scanner sits beside the door, and a guard or scientist steps up to scan in. Security cards and card readers were in the alpha builds and were cut late (a September 1998 screenshot still shows a card).",
+   "sources": "https://combineoverwiki.net/wiki/Retinal_scanner (read); https://combineoverwiki.net/wiki/Security_card (read)"
+  },
+  {
+   "name": "Game: Alien: Isolation (2014), tools instead of keys",
+   "where": "Steam thread 'Locked Doors?'; Steam guide 'How to get around Sevastopol'; TrueAchievements Mission 10 walkthrough; Gamepressure, 'Explore the Anesidora'",
+   "opensWith": "A tool or a code: the maintenance jack, the access tuner (levels 1–3), the gas, plasma or ion torch, a keycode or a keycard.",
+   "look": "Working doors have a red or green indicator light and a prompt (restore power, door locked, keycode). Prop doors have no light and no message. Doors that do give a prompt get a red X on the map. Players weren't sure which tool a given door wanted, and went back to check doors after each upgrade.",
+   "sources": "https://steamcommunity.com/app/214490/discussions/0/1697175413676709618/ (read); https://steamcommunity.com/sharedfiles/filedetails/?id=402866213 (search summary; 429 on fetch); https://www.trueachievements.com/game/Alien-Isolation/walkthrough/13 (search summary); https://www.gamepressure.com/alien/explore-the-anesidora/ze6a2e (search summary)"
+  },
+  {
+   "name": "Game: Prey (2017), named keycards and numbered hacking panels",
+   "where": "Mic, 'Prey keycard locations'; The Escapist, 'Prey [2017]: Keycard Locations & Keycodes List'; Fenix Bazaar Prey keycodes guide; Shamus Young, Twenty Sided, 'Prey 2017 Part 5'",
+   "opensWith": "Keycards named for a room or a person (Trauma Center, Morgan Yu's Suite, Crew Quarters, Simulation Lab), usually found in or near that person's office. Keycodes are the other kind of lock.",
+   "look": "A keycard opens only its own door, and keycard doors can't be hacked. Keypad panels show the hacking level needed as a number next to the hack icon. Alternate routes exist. Identity is in words and numbers; there is no visual family.",
+   "sources": "https://www.mic.com/articles/176172/prey-keycard-locations-where-to-find-the-items-needed-to-unlock-doors (read); https://v1.escapistmagazine.com/articles/view/video-games/walkthroughs/17671-Prey-2017-Keycard-Locations-Keycodes-List-How-to-Unlock-Every-Do (search summary; host no longer resolves); https://fenixbazaar.com/2017/05/08/prey-keycodes-passwords-and-keycards-guide/ (search summary); https://www.shamusyoung.com/twentysidedtale/?p=52678 (search summary)"
+  },
+  {
+   "name": "Game: Metroid series, door colour = weapon or security level",
+   "where": "StrategyWiki, 'Super Metroid/Objects'; Metroid Recon, Super Metroid obstacles guide; Wikitroid, 'Security Room'; R. Cocker, 'As A Colour Blind Gamer, I Can Now Finally Beat Metroid Prime', Nintendo Life (17 Feb 2023); Game Accessibility Guidelines, 'no essential information by a colour alone'",
+   "opensWith": "Whatever Samus carries. Super Metroid (1994): blue = any beam, red/pink = missiles, green = super missile, yellow = power bomb, grey = opens only after an event. Metroid Fusion (2002): security levels grey, blue, green, yellow and red, unlocked at Security Rooms.",
+   "look": "The door's colour is the whole code; the door shape stays the same. A colour-blind writer couldn't beat Metroid Prime's colour-to-beam boss cue until the 2023 Remastered version added colour-blind options. The accessibility guidelines put red-green difficulty at about 8–10% of males.",
+   "sources": "https://strategywiki.org/wiki/Super_Metroid/Objects (search summary; 403 on fetch); https://metroid.retropixel.net/games/metroid3/obstacles.php (search summary); https://metroid.fandom.com/wiki/Security_Room (search summary); https://www.nintendolife.com/features/soapbox-as-a-colour-blind-gamer-i-can-now-finally-beat-metroid-prime (read); https://gameaccessibilityguidelines.com/ensure-no-essential-information-is-conveyed-by-a-colour-alone/ (read)"
+  },
+  {
+   "name": "Game: The Legend of Zelda series, generic small keys vs one boss key",
+   "where": "Zelda Wiki, 'Locked Door' and 'Big Key'; Zelda Archive, 'Door'; Zelda Dungeon Wiki, 'Small Key'; Mark Brown, 'How my Boss Key dungeon graphs work' (Patreon)",
+   "opensWith": "Small keys are interchangeable and used up: each opens any one locked door in its dungeon. Each dungeon has one big key or boss key, drawn large and ornate.",
+   "look": "Small keys open plain locked doors. The boss door is the large version, wrapped in golden chains. In Skyward Sword the boss key has to be turned until it fits the shape of its keyhole. Mark Brown's graphs give small keys and locks a different colour and symbol from the boss key and door.",
+   "sources": "https://zelda.fandom.com/wiki/Locked_Door (search summary); https://zeldawiki.wiki/wiki/Big_Key (search summary; 403 on fetch); https://zelda-archive.fandom.com/wiki/Door (search summary); https://www.zeldadungeon.net/wiki/Small_Key (search summary); https://www.patreon.com/posts/how-my-boss-key-13801754 (search summary)"
+  },
+  {
+   "name": "Game: Metal Gear Solid (1998), numbered card levels",
+   "where": "Metal Gear Wiki, 'Card key'; Metal Gear Solid PlayStation manual; StrategyWiki, Metal Gear Solid items",
+   "opensWith": "Card keys LV1 to LV7, which must be equipped to work. A card opens doors at its own level and every level below.",
+   "look": "Each security door has a level, which the manual says to check in first-person view, so it is marked on the door itself. Numbers with nesting: one card opens many doors.",
+   "sources": "https://metalgear.fandom.com/wiki/Card_key (search summary); https://secure.cdn.us.playstation.com/manuals/classic/games/metal-gear-solid-manual-en.pdf (search summary); https://strategywiki.org/wiki/Metal_Gear_Solid/Items (search summary; 403 on fetch)"
+  },
+  {
+   "name": "Physical game design: escape-room lock mapping by colour and symbol",
+   "where": "D. Spira, 'Lock Mapping & Why It's Essential in Escape Rooms', Room Escape Artist (2 May 2026); Attractions Magazine review of 'Escape Artists' Dream'",
+   "opensWith": "A clue or key marked with a colour, a symbol, or both.",
+   "look": "The lock carries the same mark. The article recommends colour plus symbol for accessibility, and says the pairing should be visually obvious; otherwise players try every lock. A review of a dark room under coloured light reports trouble reading which locks were which colour, worst for the team's colour-blind player.",
+   "sources": "https://roomescapeartist.com/2026/05/02/lock-mapping-essential-in-escape-rooms/ (read); https://attractionsmagazine.com/escape-room-review-artists-dream/ (search summary)"
+  }
+ ],
+ "notes": "What carries over to FrontRooms:\n1. The games that work put one sign on both the key and the door, in a form that survives low light and colour blindness:\n   - An emblem shaped into the bow or the holder: RE2's spade handle, RE7's crow bow, SH2's clock key, Zelda's boss key. The door echoes it: etched under the keyhole, nailed to the door, a chained boss door.\n   - Words or a number as backup, read in the close-up: RE7 and SH1/SH2 item text, Prey and System Shock card names, the NYC stair letter.\n   - Colour comes last and is never alone. Colour-only systems (Doom, Metroid, Quake, Duke) needed frame strips, wall signs or text, and still drew colour-blind complaints.\n   - A 'used up' state: RE's discard prompt, RE2's red tick.\n2. Being honest to 1985–93:\n   - Facilities kept the door's name off the key (Fennelly; FM 19-30; TelKee hooks with index cards).\n   - Colour coded groups (area, floor, role). The 1979 patent US 4,133,195 even puts the same colour-and-number tab on the lock. MMF's two-tag cabinet codes role by shape and colour together: red octagon vs white oval.\n   - US doors had no colour code: nothing makes fire doors red, and their labels sit on the hinge edge. Doors were named by signs (stair letter, floor number on the stair side, a room sign by the latch at 60 in) and by window type: narrow wired glass of 100 sq in or less on stair and fire doors.\n   - So the most period-true echo is: tag shape and colour = door family; tag text = the door's own sign text; the cabinet's hook number and index card = the record.\n   - Red and yellow already meant danger and caution (OSHA 1910.144), and red meant 'never loaned' on MMF tags.\n3. Rule check:\n   - The map notes in RE2 (2019), SH2 and Alien: Isolation are memory aids. RE2's objective '!' marker and Dead Space's locator line would count as radar.\n   - Doom's keycard and skull key are two shapes with one meaning.\n   - Dead Space's red means both 'locked' and 'danger'.\n   - Typed words only read in the close-up; emblem silhouettes read at HUD size.\n4. In our code (read only): the shape and tint of a zone key's tag come from a placeholder hash of its grid coordinates, in FrontRoomsKeyHud.StubIdentity at Assets/Scripts/Rendering/UI/FrontRoomsKeyHud.cs:315-316. FrontRoomsKeyIdentity.cs:13-15 says this holds 'until the map's key rule lands (contract M6)'. That is why round vs square looks unpredictable. Only two keys are fixed: the reception door key is a round white disc, and the stair key is a long white tag typed STAIR A. See the staging copy's FrontRoomsMapWorld.ReceptionDesk.cs:42-46. The tints now in use are Red, Blue and White.\n5. Era: KeyWatcher's first commercial use (October 1993) sits right on the era limit. The MMF Dupli-Key and Lucky Line items are modern listings, and their 1985–93 forms are unverified. NFPA 101's 1985–91 stair-sign wording and the period status of OSHA's fire-equipment red line were not verified.\n6. Reliability: '(read)' means I fetched and read the page. '(search summary)' means the page blocked fetching (Fandom 402; Doom Wiki, Doomworld, StrategyWiki and GameFAQs 403; Steam 429), so the claim rests on the search tool's reading; check it before quoting. The Fennelly passages surfaced through a third-party copy of the book; I have not linked it, so check them against the publisher's edition. In-game and article text is paraphrased; the only direct quote from a copyrighted source is Romero's. Public-domain patent and code text is quoted briefly.\n7. Process: I wrote nothing in the project. I did not run progress.py, because the brief was read-only and the parent's workflow job covers this run. Fetching the Lund catalogue PDF made the fetch tool cache it at /Users/redwang/.claude/projects/-Volumes-Mac2026-Projects-FrontRooms/8d144557-f0be-4516-8ee0-c2d166604ec7/tool-results/webfetch-1796840750860-6p8zfn.pdf; I fetched no PDFs after that. The permission system refused a curl read of the Doom Wiki, and I did not try to get around it. tcrf.net was not used. This complements research/ui_key_icon/01_research.md §5 (motel fobs, AIGA key) and research/door_vision/10_period.md; neither is repeated here."
+}

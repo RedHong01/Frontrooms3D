@@ -1,0 +1,430 @@
+{
+ "about": "Office terminal power-on (平面视觉, 2026-12-09). Spec: Frontrooms3D/Documentation/research/power_on/20_design.md §3. VGA text mode 80 x 25, CP437 slots of the C20 face, 16-colour VGA palette. Times in seconds from the power switch. Every string is a PLACEHOLDER for 叙事设计 (invented names, rule 1).",
+ "rules": {
+  "line": "print at the cursor row from column 0, then newline; a newline on row 25 scrolls the whole screen up one row (DOS), the new row blank 0x07",
+  "countline": "a blank line whose row the count overwrites in place",
+  "count": "overwrite the count row with the text (the BIOS rewrites its figures in place)",
+  "cursor": "VGA underline on scan lines 13-14 of the cell, the cell's foreground, at the start of the next print row from cls until the program; blink 0.34 s on / 0.34 s off from cls (the terminals' photosafe step, 41 §3.5, not VGA's 0.23 s); off once the program starts",
+  "before_cls": "the raster is black (attribute 0x00) from power_on to cls",
+  "sound": "an event for 声音设计 (game code posts it; nothing here makes a sound)"
+ },
+ "events": [
+  {
+   "t": 0.0,
+   "op": "power_on",
+   "note": "the tube's own power-on (FrontRoomsScreenVideo.EvaluateTube, unchanged)"
+  },
+  {
+   "t": 0.45,
+   "op": "cls",
+   "motion": "cut",
+   "attr": "0x07",
+   "note": "text mode set: grey on black, cursor on at (0, 0)"
+  },
+  {
+   "t": 0.7,
+   "op": "line",
+   "motion": "cut",
+   "text": "",
+   "attr": "0x07"
+  },
+  {
+   "t": 0.7,
+   "op": "line",
+   "motion": "cut",
+   "text": "HALVERSON  Security Workstation  SW-20",
+   "attr": "0x0F"
+  },
+  {
+   "t": 0.7,
+   "op": "line",
+   "motion": "cut",
+   "text": "BIOS Version 1.10   (C) Copyright 1985-1989 Halverson Electronics",
+   "attr": "0x07"
+  },
+  {
+   "t": 0.7,
+   "op": "line",
+   "motion": "cut",
+   "text": "",
+   "attr": "0x07"
+  },
+  {
+   "t": 0.85,
+   "op": "line",
+   "motion": "cut",
+   "text": "80386 CPU at 20 MHz",
+   "attr": "0x07"
+  },
+  {
+   "t": 0.95,
+   "op": "countline",
+   "motion": "cut",
+   "text": "",
+   "attr": "0x07"
+  },
+  {
+   "t": 0.95,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 0,
+   "ext_k": 0,
+   "text": "00000K Base Memory    00000K Extended"
+  },
+  {
+   "t": 0.97,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 64,
+   "ext_k": 0,
+   "text": "00064K Base Memory    00000K Extended"
+  },
+  {
+   "t": 0.99,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 128,
+   "ext_k": 0,
+   "text": "00128K Base Memory    00000K Extended"
+  },
+  {
+   "t": 1.01,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 192,
+   "ext_k": 0,
+   "text": "00192K Base Memory    00000K Extended"
+  },
+  {
+   "t": 1.03,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 256,
+   "ext_k": 0,
+   "text": "00256K Base Memory    00000K Extended"
+  },
+  {
+   "t": 1.05,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 320,
+   "ext_k": 0,
+   "text": "00320K Base Memory    00000K Extended"
+  },
+  {
+   "t": 1.07,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 384,
+   "ext_k": 0,
+   "text": "00384K Base Memory    00000K Extended"
+  },
+  {
+   "t": 1.09,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 448,
+   "ext_k": 0,
+   "text": "00448K Base Memory    00000K Extended"
+  },
+  {
+   "t": 1.11,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 512,
+   "ext_k": 0,
+   "text": "00512K Base Memory    00000K Extended"
+  },
+  {
+   "t": 1.13,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 576,
+   "ext_k": 0,
+   "text": "00576K Base Memory    00000K Extended"
+  },
+  {
+   "t": 1.15,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 640,
+   "ext_k": 0,
+   "text": "00640K Base Memory    00000K Extended"
+  },
+  {
+   "t": 1.15,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 640,
+   "ext_k": 0,
+   "text": "00640K Base Memory    00000K Extended"
+  },
+  {
+   "t": 1.2136,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 640,
+   "ext_k": 128,
+   "text": "00640K Base Memory    00128K Extended"
+  },
+  {
+   "t": 1.2773,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 640,
+   "ext_k": 256,
+   "text": "00640K Base Memory    00256K Extended"
+  },
+  {
+   "t": 1.3409,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 640,
+   "ext_k": 384,
+   "text": "00640K Base Memory    00384K Extended"
+  },
+  {
+   "t": 1.4045,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 640,
+   "ext_k": 512,
+   "text": "00640K Base Memory    00512K Extended"
+  },
+  {
+   "t": 1.4682,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 640,
+   "ext_k": 640,
+   "text": "00640K Base Memory    00640K Extended"
+  },
+  {
+   "t": 1.5318,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 640,
+   "ext_k": 768,
+   "text": "00640K Base Memory    00768K Extended"
+  },
+  {
+   "t": 1.5955,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 640,
+   "ext_k": 896,
+   "text": "00640K Base Memory    00896K Extended"
+  },
+  {
+   "t": 1.6591,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 640,
+   "ext_k": 1024,
+   "text": "00640K Base Memory    01024K Extended"
+  },
+  {
+   "t": 1.7227,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 640,
+   "ext_k": 1152,
+   "text": "00640K Base Memory    01152K Extended"
+  },
+  {
+   "t": 1.7864,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 640,
+   "ext_k": 1280,
+   "text": "00640K Base Memory    01280K Extended"
+  },
+  {
+   "t": 1.85,
+   "op": "count",
+   "motion": "cut",
+   "base_k": 640,
+   "ext_k": 1408,
+   "text": "00640K Base Memory    01408K Extended"
+  },
+  {
+   "t": 1.85,
+   "op": "line",
+   "motion": "cut",
+   "text": "",
+   "attr": "0x07"
+  },
+  {
+   "t": 1.97,
+   "op": "line",
+   "motion": "cut",
+   "text": "Keyboard .............. OK",
+   "attr": "0x07"
+  },
+  {
+   "t": 2.09,
+   "op": "line",
+   "motion": "cut",
+   "text": "Fixed disk C: ......... OK",
+   "attr": "0x07"
+  },
+  {
+   "t": 2.21,
+   "op": "line",
+   "motion": "cut",
+   "text": "Diskette A: ........... OK",
+   "attr": "0x07"
+  },
+  {
+   "t": 2.33,
+   "op": "line",
+   "motion": "cut",
+   "text": "Network adapter ....... OK",
+   "attr": "0x07"
+  },
+  {
+   "t": 2.45,
+   "op": "sound",
+   "motion": "cut",
+   "event": "TerminalPostBeep"
+  },
+  {
+   "t": 2.55,
+   "op": "sound",
+   "motion": "cut",
+   "event": "TerminalDiskSeek"
+  },
+  {
+   "t": 2.95,
+   "op": "line",
+   "motion": "cut",
+   "text": "",
+   "attr": "0x07"
+  },
+  {
+   "t": 2.95,
+   "op": "line",
+   "motion": "cut",
+   "text": "Disk Operating System  Version 4.01",
+   "attr": "0x07"
+  },
+  {
+   "t": 2.95,
+   "op": "line",
+   "motion": "cut",
+   "text": "(C) Copyright 1981-1988",
+   "attr": "0x07"
+  },
+  {
+   "t": 2.95,
+   "op": "line",
+   "motion": "cut",
+   "text": "",
+   "attr": "0x07"
+  },
+  {
+   "t": 3.2,
+   "op": "line",
+   "motion": "cut",
+   "text": "C>PROMPT $P$G",
+   "attr": "0x07"
+  },
+  {
+   "t": 3.3,
+   "op": "line",
+   "motion": "cut",
+   "text": "C:\\>PATH C:\\DOS;C:\\NET;C:\\VISITOR",
+   "attr": "0x07"
+  },
+  {
+   "t": 3.42,
+   "op": "line",
+   "motion": "cut",
+   "text": "C:\\>NET",
+   "attr": "0x07"
+  },
+  {
+   "t": 3.92,
+   "op": "line",
+   "motion": "cut",
+   "text": "Network shell 2.15 loaded.",
+   "attr": "0x07"
+  },
+  {
+   "t": 4.04,
+   "op": "line",
+   "motion": "cut",
+   "text": "Attached to server DESK-1.",
+   "attr": "0x07"
+  },
+  {
+   "t": 4.18,
+   "op": "line",
+   "motion": "cut",
+   "text": "C:\\>F:",
+   "attr": "0x07"
+  },
+  {
+   "t": 4.28,
+   "op": "line",
+   "motion": "cut",
+   "text": "F:\\LOGIN>LOGIN DESK",
+   "attr": "0x07"
+  },
+  {
+   "t": 4.8,
+   "op": "line",
+   "motion": "cut",
+   "text": "Logged in to DESK-1 as DESK.",
+   "attr": "0x07"
+  },
+  {
+   "t": 4.96,
+   "op": "line",
+   "motion": "cut",
+   "text": "F:\\LOGIN>VREG",
+   "attr": "0x07"
+  },
+  {
+   "t": 5.4,
+   "op": "program",
+   "motion": "paint 2 rows a tick (1/60 s), top first",
+   "note": "hand over to the panel machine: clear to FIELD 0x17, then MAIN painted top first, two rows a tick (1/60 s), 13 ticks; a cut when Camera motion is 0"
+  }
+ ],
+ "program_t": 5.4,
+ "main_ready_t": 5.6167,
+ "trigger": "the reception terminal is dark until the player first steps behind the counter; it boots the first time the eye is within 2.0 m of the glass and in front of its plane (the screen faces north since 12-09 12:1x, so only behind the counter), once per run, the flag on the terminal (never a static); an Attach while dark or booting (the 20 to 21 swap at the phone take) neither restarts nor skips it; the title's prebuilt reception never boots (agreed 12-09 by 教程设计 and 关卡设计; Red decides). Any terminal the player switches on plays the same boot",
+ "read_during_boot": "E is never dead (教程设计): READ is offered from 0.6 s (the picture open); the close-up shows the rest of the boot on its own clock, FrontRoomsInspect.Dt (script and tube warm-up); any terminal key jumps to the ready MAIN; leaving and coming back resumes. Built this way by 游戏视觉 (12-09); fallback, only on a platform that cannot run it: the open jumps to the ready MAIN, tube steady",
+ "wakes": {
+  "monitor": {
+   "about": "the PC never stopped, the monitor was off: the tube's own power-on (1.8 s) reveals the program's current screen as it is; no POST or DOS; READ from 1.8 s. For 交互设计's lost-help N5 (a FLOOR PLAN page) and Office terminals that are off",
+   "events": [
+    {
+     "t": 0.0,
+     "op": "power_on",
+     "motion": "the tube (EvaluateTube)"
+    },
+    {
+     "t": 0.0,
+     "op": "show",
+     "screen": "the program's current page",
+     "motion": "cut"
+    }
+   ],
+   "ready_t": 1.8
+  },
+  "blank": {
+   "about": "the program's own screen blanker: the tube stays on, the screen black (attribute 0x00); on wake the page repaints top first two rows a tick (the program's start paint)",
+   "events": [
+    {
+     "t": 0.0,
+     "op": "paint",
+     "screen": "the program's current page",
+     "motion": "paint 2 rows a tick (1/60 s)"
+    }
+   ],
+   "ready_t": 0.2167
+  }
+ }
+}

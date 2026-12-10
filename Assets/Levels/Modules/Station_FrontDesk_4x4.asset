@@ -67,13 +67,13 @@ MonoBehaviour:
       y: 0
       noCollider: 1
     - kit: Kit_Clipboard_Wall
-      x: 10.72
+      x: 10.55
       z: 9.9
       yaw: 180
       y: 0
       noCollider: 1
     - kit: Kit_HookHeavy
-      x: 10.42
+      x: 10.36
       z: 9.9
       yaw: 180
       y: 0
@@ -109,16 +109,34 @@ MonoBehaviour:
       y: 0.75
       noCollider: 1
     - kit: Kit_TaskChair_Charcoal
-      x: 9.9
-      z: 8.8
-      yaw: 349
+      x: 9.56
+      z: 8.85
+      yaw: 190
       y: 0
       noCollider: 0
     - kit: Kit_JacketDraped
-      x: 9.9
-      z: 8.8
-      yaw: 349
+      x: 9.56
+      z: 8.85
+      yaw: 190
       y: 0
+      noCollider: 1
+    - kit: Kit_OfficeDesk
+      x: 10.06
+      z: 8.182
+      yaw: 0
+      y: 0
+      noCollider: 0
+    - kit: Kit_Keyboard
+      x: 10.44
+      z: 8.418
+      yaw: 0
+      y: 0.74
+      noCollider: 1
+    - kit: Kit_Mouse
+      x: 10.075
+      z: 8.418
+      yaw: 0
+      y: 0.74
       noCollider: 1
     - kit: Kit_RegisterBook
       x: 9.55
@@ -127,7 +145,7 @@ MonoBehaviour:
       y: 1.07
       noCollider: 1
     - kit: Kit_TentCard
-      x: 10.2
+      x: 10
       z: 7.35
       yaw: 180
       y: 1.07
@@ -145,33 +163,27 @@ MonoBehaviour:
       y: 0.74
       noCollider: 1
     - kit: Kit_DeskBlotter
-      x: 9.8
-      z: 7.52
+      x: 9.655
+      z: 8.346
       yaw: 0
       y: 0.74
       noCollider: 1
     - kit: Kit_CoffeeCup
-      x: 10
-      z: 7.68
-      yaw: 0
-      y: 0.7505
+      x: 9.48
+      z: 7.975
+      yaw: 283
+      y: 0.74
       noCollider: 1
     - kit: Kit_Ashtray
-      x: 10.22
-      z: 7.66
+      x: 9.8
+      z: 7.93
       yaw: 0
       y: 0.74
       noCollider: 1
     - kit: Kit_DeskPhone_Corded
-      x: 10.48
-      z: 7.6
-      yaw: 20
-      y: 0.74
-      noCollider: 1
-    - kit: Kit_RadioCharger
-      x: 10.72
-      z: 7.62
-      yaw: 0
+      x: 10.085
+      z: 8.02
+      yaw: 345
       y: 0.74
       noCollider: 1
     - kit: Kit_NoticeBoard
@@ -206,12 +218,12 @@ MonoBehaviour:
       noCollider: 1
     markers:
     - kind: 0
-      x: 10.232
-      z: 10.4
-      y: 1.4215
-      yaw: 270
+      x: 11.328
+      z: 9.8772
+      y: 1.535
+      yaw: 180
       tag: 
-      host: Kit_KeySwitchPlate
+      host: Kit_KeyCabinet
     - kind: 2
       x: 9.35
       z: 11.316

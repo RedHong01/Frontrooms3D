@@ -594,6 +594,8 @@ public static partial class FrontRoomsWarmPass
         readonly List<Renderer> flips = new List<Renderer>(1024);
         readonly List<TwinUnit> units = new List<TwinUnit>(4096);
         bool[] planned;
+        // The slot's textures asked ahead of the plan's FamilyOf (Editor only; null otherwise and after End).
+        FrontRoomsFirstDrawTextures planTextures;
         int[] order;
         int orderCount, doorEnd, maxFlips = 1, leftOut, keysMat, keysPso, keysMesh, keysCovered, keptFraming, keptCompletion, keptRungs, keptCovered, droppedBeyond;
         HashSet<UseKey> keys, farKeys;
@@ -1462,6 +1464,19 @@ public static partial class FrontRoomsWarmPass
                 AddGroup(foundGroups[i], gameMask);
             }
             planned = new bool[levels.Count * 2];
+            // 2b. (Editor) The slot's textures ahead of step 3. FamilyOf there touches every slot material's properties
+            //     (enabledKeywords, renderQueue, HasFloat), and the Editor reads a material's textures from their files the
+            //     first time its properties are touched: synchronously, inside the plan's slices (tech_art's final_1 / final_2
+            //     of 12-05: frames 325-339 and 351-361, 275 / 150 ms in all, up to 65 ms a frame). So they are asked for here
+            //     asynchronously (FrontRoomsFirstDrawTextures, as the title's first draws), and the plan waits, a slice that
+            //     spends nothing a frame, until they are read or a second has passed. Players read a resource's textures with
+            //     it: Requested is 0 there and nothing waits.
+#if UNITY_EDITOR
+            planTextures = new FrontRoomsFirstDrawTextures();
+            planTextures.Add(slot.gameObject);
+            var texturesBy = Time.realtimeSinceStartup + 1f;
+            while (planTextures.CountDone() < planTextures.Requested && Time.realtimeSinceStartup < texturesBy) yield return null;
+#endif
             // 3. Each pose's frustum (the game camera's FOV and aspect), then the renderers and groups over the poses in order.
             MakePlanes();
             for (var c = 0; c < cands.Count; c++)
@@ -3065,6 +3080,8 @@ public static partial class FrontRoomsWarmPass
             FrontRooms3DGame.TitleBudget.Idle(FrontRooms3DGame.TitleBudget.Work.TwinRest);
             if (fadeLods != null) RestoreFades();
             if (flipGos != null) RestoreFlips();
+            // the plan's textures (Editor): the requests go; the textures stay loaded as the slot's own materials use them
+            if (planTextures != null) { planTextures.Release(); planTextures = null; }
             if (spot != null) spot.enabled = false;
 #if UNITY_EDITOR
             if (twin != null && FrontRoomsShaderPrewarm.EditorAsyncCamera == twin) FrontRoomsShaderPrewarm.EditorAsyncCamera = null;

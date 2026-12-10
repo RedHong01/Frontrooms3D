@@ -384,7 +384,7 @@ public sealed class FrontRoomsStationPaper : MonoBehaviour
         pr.probeAnchor = r.probeAnchor;
         pr.motionVectorGenerationMode = r.motionVectorGenerationMode;
         pr.allowOcclusionWhenDynamic = r.allowOcclusionWhenDynamic;
-        pr.renderingLayerMask = r.renderingLayerMask;
+        pr.renderingLayerMask = r.renderingLayerMask & ~FrontRoomsInteractCue.Bits;   // never the aim cue's bits (the source may be aimed now)
         pr.enabled = r.enabled;
         return new Overlay { source = r, renderer = pr, mesh = mesh };
     }

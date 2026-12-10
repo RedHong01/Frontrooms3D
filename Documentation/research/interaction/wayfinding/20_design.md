@@ -1,6 +1,6 @@
 # Help for a lost player: options (交互设计, 2026-11-12)
 
-Status: **Red picked C + D (11-12 21:26:16 PST, this chat: "C+D").** A and B are not built. The shared lost watch is LANDED (`Assets/Scripts/Input/FrontRoomsLostWatch.cs` 5bfebaec, 21:33, inert: it judges and logs). C and D are build contracts for their owners in §8 and §9. Red's page in Chinese: `30_for_red_zh.md`. Sources: `SOURCES.md` (W1-W8). Picture: `images/a_wallpaper_lean_states.jpg`.
+Status: **v2 after the 12-06 playtest (§10): Red 12-09, chat 墙纸箭头引导机制, "全部按推荐": A is built after all (the wall leans at lost stage 1 and 2), the watch counts lost metres with credit (90/180/600 m), C and the phone map get fixed.** Before that: **Red picked C + D (11-12 21:26:16 PST, this chat: "C+D").** A and B are not built. The shared lost watch is LANDED (`Assets/Scripts/Input/FrontRoomsLostWatch.cs` 5bfebaec, 21:33, inert: it judges and logs). C and D are build contracts for their owners in §8 and §9. Red's page in Chinese: `30_for_red_zh.md`. Sources: `SOURCES.md` (W1-W8). Picture: `images/a_wallpaper_lean_states.jpg`.
 
 ## 0. Red's words
 
@@ -139,3 +139,85 @@ What the player meets:
 8. The same on every platform.
 
 Build: large, in the core planning (PlanExit, the station planner, the pins, X and the walkable stair, the floor bands, the Relay director, the route target, the beacon, autopilot X10, X11, X16). Behind a profile switch, on for Level 0 once its autopilot rows pass, so a playtest can compare. Combined-test rows (rule 25): an autopilot walk away from the goal for 600 m and more: exactly one ReplanWanted and one re-plan; the new goal reachable; the arrows and the TV lead to it; nothing changed inside the kept chunks; the floor change still works from the new EXIT.
+
+## 10. v2 after the 12-06 playtest (Red 12-09 "全部按推荐")
+
+Evidence: QA/Playtest review's analysis of the 12-06 videos (`/Volumes/Mac2026/Projects/FrontRooms/Work/FrontRoomsPlaytestWork/2026-12-06/REPORT_zh.md`, §二 ③④⑤).
+- **Subject 1** (iPad with a pad, floor 1 only):
+  - took the stair key in the reception, then looked for the EXIT from 5:54 to 23:14 (17 min 20 s) and never found it;
+  - at 13:50 faced the EXIT about 10 m away and turned away;
+  - said "已经迷路了，找不着北" at 10:14;
+  - stage 2 sheets came at 12:30, 18:42 and about 23:00, the first 6 min 36 s after the reception, and were unusable;
+  - no wall arrows in 16 minutes, until the Relay came at 21:54.
+- **Subject 2** (iPhone) read the arrows as "难道只有被追的时候才能跑出去？", and twice could not find themself on the phone map.
+
+Reading against the code (交互设计, 12-09):
+- The floor key is taken in the reception, so the stale-field read fixed today (land_lostwatch_stale) very likely set Best to about 0 there. That made every metre count, and the first sheet came at exactly 360 m.
+- At 13:50 the 12 m goal-near rule dropped the stage to 0. The next sheet came 360 m later (18:42).
+- With the fix alone, a lucky 6 m best restarts the count again, so on the same play the help would have come later still.
+
+Red's pick, 12-09, verbatim: "全部按推荐", to the four proposals:
+
+1. **A, the wall leans, LANDED 12-09 10:24** as `land_walllean` (FrontRoomsWayCueDriver f296b355 -> df56f0f2; 关卡设计's file, landed by 交互设计 on their "land it", 10:2x).
+   - While the Relay is at warning stage 0 with no wave, the lost stage leans the room set on the calm route and holds it: stage 1 one click (30 degrees), stage 2 and 3 two clicks (60 degrees).
+   - A rise sweeps out from the player: the first click 0.20 s on, then 0.12 s per cell of Manhattan distance, the second click 0.30 s after the first. So the first turn reads as a change, not as the print.
+   - The full arrow and the stepping stay the Relay's. A warning raises the leaning cells to 3 from where they stand; its end lowers them back to the lean. A wave steps them, and its retract lands them on the lean.
+   - A new leg (lost stage 0) turns them back. Turn only, so the same on every platform.
+   - The ambient print holds on K00 while any cell leans (the driver's "cue" hold).
+2. **The watch, v2** (FrontRoomsLostWatch, LANDED 12-09 as `land_lostwatch_v2`, 73a2d0c6).
+   - LostMetres adds every metre walked while counting; every new best pays back 1.5 times its gain.
+   - Stages come at 90, 180 and 600 lost metres; v1's were 180, 360 and 600 metres without a 6 m best.
+   - Within 12 m of the goal by route nothing counts and the stage holds; v1 dropped it to 0. A new leg is still the only way back to 0.
+   - `WalkedSinceProgress` keeps v1's meaning for the sheet's cadence. `GoalNear` is new: D's cancel in `FrontRooms3DGame.LostHelp.cs` should read it (asked of 关卡设计).
+   - Simulated (`~/FrontRoomsInteractionWork/lost/sim_stage2.py`, a grid maze of 3 m cells, clueless wanderers): stage 1 after a median of about 105 m walked (p90 about 160 m) and stage 2 after about 205 m (p90 about 270 m). v1 needed about 450 m (p90 about 800 m) for stage 2.
+   - In play, at the 12-06 subject's pace (about 0.9 counted metres a second), that is about 2 minutes to the lean and 3.5-4 minutes to the sheet.
+3. **C, the sheet** (changes to §8; asks to 关卡设计, 游戏视觉, 叙事设计, 信息设计):
+   - the sheet's words follow the game's language, as A62 asks of world text (it was English under the Chinese UI);
+   - the reader's forward is up, as §8 item 3 already says (it was drawn north-up);
+   - YOU ARE HERE and the goal sit inside the window. If the goal cannot, the route stops at the next key door on it and the sheet marks that door, never ending at a MATCH LINE alone (18:42's did);
+   - a sheet is stored into the phone's records once it is seen (§8 item 2's seen test), not only after its close-up has been open 5 s. The phone then shows its route.
+4. **The phone map**, LANDED 12-09 10:22 as `land_phonemap_lost` (FrontRoomsPhoneView 07a938c2 -> fa4cf241, FrontRoomsPhoneMapDots aea1f85e -> 15ea0cfa). It is 交互设计's view; the look is 信息设计's (paused), so it reuses the map's own glyphs until they review it.
+   - **A clear "you":** while the player is lost (stage 1 and up), the facing arrow shows even with PHONE MAP ARROW off, where the map language puts it (the current room's row). It blinks at 1 Hz, steady under REDUCE SCREEN EFFECTS or REDUCE FLASHING.
+   - **Centred on raise:** the map is centred on the player at every raise; a pan lasts until the phone goes down.
+   - **The EXIT pinned:** a known EXIT (a plan's glyph, or a seen EXIT) that lies outside the view is pinned at the view's edge, on the line from the view's centre toward it.
+   - **信息设计's review (12-09 11:0x, PHONE_SCREEN_SPEC 7.4), LANDED 11:09 as `land_phonemap_review`** (PhoneView 5ca5ff62, MapDots 48fc254b, Screens 752d57ae):
+     - the arrow keeps its slot in the row while it blinks off (laid out in both halves, only not drawn), so nothing else in the row moves;
+     - the pinned EXIT carries the route's arrowhead (6 / 4 / 2 dots; diagonals a 4 x 4 corner wedge) on its outer side, pointing along the centre-to-EXIT line snapped to 8 directions;
+     - the glyph sits 5 dots further in, and the glyph and the arrowhead share one 1-dot clear box.
+   - **Still to build: one backlight pulse** when the lost stage reaches 1, at most once a floor. It needs 游戏视觉's phone body, which can listen to `FrontRoomsLostWatch.StageChanged` (asked in briefs/visual.md). Where the phone is set aside on a touch device, the right-edge groove (the touch layer) could pulse with it.
+
+QA/Playtest review's second pass (12-09 10:2x, same report), for tuning:
+- **P1's timeline:** the floor key from the reception's key box at about 5:10, the door key at 5:46, out by the far lobby door at 5:54. Back in the reception at 13:18, out by the other door at 13:42. The EXIT was in view about 10 m off at 13:50-13:58, and P1 turned away at 14:00. Caught at 23:14.
+- **Counting speed:** with Best poisoned, the 360 m came within about 7:20, so P1 counted about 0.8 m a second (a slow walk most of the run).
+- **v2's thresholds at that pace:** about 1:50 to the lean and 3:45 to the sheet.
+- **The gap the lean cannot cover:** 21 % of P1's wandering frames were in Office rooms with no wallpaper print (6:26-6:50, 9:08-9:28, 10:48-11:18, 19:32-20:02). Neither the Relay's arrows nor the lean show there. Option B (sound, §3) is the one that covers it; it was not picked.
+- **The Relay:** no turned arrows before 21:52, so the watch had about 16 minutes of Relay-free time.
+
+
+## 11. Office guidance: the terminals and their floor plan (Red 12-09, build contract)
+
+Red, 12-09 in chat 墙纸箭头引导机制, verbatim: "目前办公室的引路逻辑只有电脑". Then, on two of 交互设计's findings ("办公区域的电脑……程序已经写好了，但还没有放进地图" and "电脑上的楼层平面图页……还停留在设计阶段"): "开始让对应对话推进这两个".
+
+Why: QA's second pass found 21 % of P1's lost frames in Office rooms. Those rooms have no wallpaper print, so neither the Relay's arrows nor the lean (§10) show there. The office computers are the office's guidance. In map runs today the only placed one is floor 1's reception terminal (FrontRoomsMapWorld.ReceptionDesk.cs). The Office zones' readable terminals (I3, 游戏视觉's FrontRoomsTerminalScreen, built 10-30) are never placed, and their floor-plan page (N5) is a design line only.
+
+What the player meets:
+1. **A readable computer in every Office zone** (关卡设计, I3's placement, their parked L2 "host desks").
+   - One per Office zone: a desk CRT (`Kit_CRTMonitor`) in a room of the zone, nearest the zone's site, with `FrontRoomsTerminalScreen.Attach` as the reception does.
+   - Its pages stay as built: OFFICE MEMO with MAIN, DOC, LIST and HELP, the memo sets, and filing into the phone.
+   - Reachable without glass or a locked door from the zone's other rooms; never in the station, X, the start area or a Run! room.
+   - Rebuilt with its chunk like other props; a revisit shift may move it inside its zone.
+2. **A FLOOR PLAN page** (N5; 游戏视觉's terminal program, drawn from 关卡设计's input).
+   - A new item on MAIN, FLOOR PLAN, in the program's lightbar menu (C19, `research/computer_ui/41_c19_period_interaction.md`).
+   - Drawn in the terminal's own text mode (80 x 25, the C20 face) at the moment it opens, as a snapshot.
+   - The map: the lost sheet's input (§8, FrontRoomsLostSheet's builder) from the terminal's cell: cells, edges, doors, arches, and the route by the field's own steps. The goal is the station's TV before the floor key, else the EXIT.
+   - Oriented with the reader's forward up (the reader faces the monitor). YOU ARE HERE at the terminal's cell; the goal's glyph when it lies on the page.
+   - When the goal is off the page, the route ends at the page's edge with an arrow and the goal's word (EXIT ->), never at a MATCH LINE alone.
+   - The words (the item, the title, the legend) are 叙事设计's in the nine languages. The CJK terminal face is under Red's 11-10 hold on graphic work ("目前先别做平面视觉相关的工作"), so English text mode comes first unless Red lifts it.
+3. **Into the phone** (关卡设计's FrontRoomsPhoneLink, as for a placard): a FLOOR PLAN page open 1 s or more is stored in the phone's records (StorePlan: the cells shown, the route, YOU ARE HERE). The phone map then shows that route.
+4. **The lost hook** (交互设计's timing, 游戏视觉's screen).
+   - At lost stage 1 or more, the terminal in the player's room set or the room ahead wakes (ACTIVE) on the FLOOR PLAN page.
+   - At most one at a time; never while the Relay warns, chases or breaks a door.
+   - It is seen from the doorway as the only lit screen showing a plan. The crosshair on it reads READ as for any terminal.
+5. **Look:** 平面视觉 · 信息设计 (paused) reviews the text-mode legend when back; until then the C19 / C20 conventions stand.
+
+Order: 1 first (nothing shows without it), then 2 with 3, then 4. Combined-test rows come from each landing.

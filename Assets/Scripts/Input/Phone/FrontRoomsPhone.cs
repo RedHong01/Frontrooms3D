@@ -79,7 +79,7 @@ public static class FrontRoomsPhone
     /// <summary>The raise key's name for RAISE PHONE's words.</summary>
     public static string KeyName => FrontRoomsInput.KeyName("<Keyboard>/tab");
     /// <summary>The pad's raise button's name, in the pad's family.</summary>
-    public static string PadName => FrontRoomsInput.PadName(FrontRoomsInput.PadButton.RightShoulder);
+    public static string PadName => FrontRoomsInput.PadName(FrontRoomsInput.PadButton.North);   // A90: Y (was RB)
 
     // ------------------------------------------------------------------ state (read only)
     // [Preserve] on each member here that 游戏视觉's body binds by name (FrontRoomsPhoneBody.CoreLink: its Member, Optional, First

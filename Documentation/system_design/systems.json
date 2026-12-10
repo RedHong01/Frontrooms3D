@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated": "2026-12-05r",
+ "updated": "2026-12-09e",
  "owner_data": "系统设计 (system design)",
  "owner_visuals": "平面视觉 · 信息设计 (information design)",
  "groups": [
@@ -83,7 +83,7 @@
    "name": "Director (alarm panel)",
    "status": "BUILT_OFF",
    "status_class": "built",
-   "summary": "Scoring core in main, not wired; Relay v2 step V0 (10-29 19:03, inert) brought it up to the 10-07 to 10-14 rules (phone walk, unlock, the rattle, the player-sees-it notice, no rehang) and added the floor-1 first-call hold and a full per-floor disarm. Since 10-30 11:35 (V3a) the director and the v2 loop are built behind FRONTROOMS_RELAY_V2, off until the bots pass and Red says yes (C02). Since 10-30 15:15 (V3c) a device tripped in a chase or a door break is heard and queued; it goes out at the next Away. Since 10-31 21:01 FRONTROOMS_RELAY_V2 is in the Standalone, WebGL and iPhone defines (交互设计, to switch body doors on, which are honoured only with it), so this loop is compiled into the 10-31 builds; C02 said v1 stays until the bots pass and Red says yes. Red decided it as C44 on 11-02: \"用 v2，测试过了才用\" (v2 ships only if the combined test's P0 chase and body-door rows pass). The playtest build 20261103-1434 (11-03 14:47, Mac and Windows) ships with v2 on; the combined test's P0 chase and body-door rows passed, G1 to G8 are not graded.",
+   "summary": "Scoring core in main, not wired; Relay v2 step V0 (10-29 19:03, inert) brought it up to the 10-07 to 10-14 rules (phone walk, unlock, the rattle, the player-sees-it notice, no rehang) and added the floor-1 first-call hold and a full per-floor disarm. Since 10-30 11:35 (V3a) the director and the v2 loop are built behind FRONTROOMS_RELAY_V2, off until the bots pass and Red says yes (C02). Since 10-30 15:15 (V3c) a device tripped in a chase or a door break is heard and queued; it goes out at the next Away. Since 10-31 21:01 FRONTROOMS_RELAY_V2 is in the Standalone, WebGL and iPhone defines (交互设计, to switch body doors on, which are honoured only with it), so this loop is compiled into the 10-31 builds; C02 said v1 stays until the bots pass and Red says yes. Red decided it as C44 on 11-02: \"用 v2，测试过了才用\" (v2 ships only if the combined test's P0 chase and body-door rows pass). The playtest build 20261103-1434 (11-03 14:47, Mac and Windows) ships with v2 on; the combined test's P0 chase and body-door rows passed, G1 to G8 are not graded. Decided 12-09 (A99): a learning window after the first send (dry spell 120 s at T1, sweeps to W 16-20 m, no lock-on beyond 9 m); not built yet.",
    "owner": "Level design",
    "needs": [
     "B3",
@@ -99,7 +99,7 @@
    "name": "Away, arrive, withdraw",
    "status": "BUILT_OFF",
    "status_class": "built",
-   "summary": "It leaves, stays away, and returns at least 42 m from you. Built behind FRONTROOMS_RELAY_V2 since 10-30 11:35 (V3a): arrive, step-in, the give-up beat, patrol from T3, withdraw and away; off until the flip (C02). Since 10-30 V3b adds its door licences (OPEN, BREAK only with a perception licence, WALL), Withdraw's one OPEN and the handoff, all behind the define. Since V4b it keeps one clock through its one look, so a look never buys time (G6).",
+   "summary": "It leaves, stays away, and returns at least 42 m from you. Built behind FRONTROOMS_RELAY_V2 since 10-30 11:35 (V3a): arrive, step-in, the give-up beat, patrol from T3, withdraw and away; off until the flip (C02). Since 10-30 V3b adds its door licences (OPEN, BREAK only with a perception licence, WALL), Withdraw's one OPEN and the handoff, all behind the define. Since V4b it keeps one clock through its one look, so a look never buys time (G6). Decided 12-09 (A99): the run's first encounter opens with a staged sighting of it standing in a shed circuit 15-30 m away; not built yet.",
    "owner": "Level design",
    "needs": [
     "B2"
@@ -244,7 +244,7 @@
    "name": "Stage 1: your lamps",
    "status": "LIVE",
    "status_class": "in_game",
-   "summary": "Your room's lamps dip together, never near it (on v1 since 10-22); flickering and failing lamps are held steady (or dim) for the warning and dip with it (M1 + M3, 10-22 20:47). Each burst sags the room-tone hum with them (the ballast groan, since 10-22 15:23).",
+   "summary": "Your room's lamps dip together, never near it (on v1 since 10-22); flickering and failing lamps are held steady (or dim) for the warning and dip with it (M1 + M3, 10-22 20:47). Each burst sags the room-tone hum with them (the ballast groan, since 10-22 15:23). Decided 12-09 (A97, A98): it becomes a whole-room brown-out (one sag to x0.30-0.40 for 1.0-1.5 s, all or none, never off), the lenses dim with it (V1), and ambient flicker stops copying it; lamps fully off belong to the Relay's ground (W9). Not built yet, except A98 (d): placard line 3 \"IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.\" is in the game since 12-09 16:59.",
    "owner": "Level design, Game visuals",
    "needs": [
     "S6"
@@ -286,7 +286,7 @@
    "name": "Extra cues",
    "status": "DESIGN",
    "status_class": "not_built",
-   "summary": "Device sounds, a panel tick, the hum returning, an edge marker.",
+   "summary": "Device sounds, a panel tick, the hum returning, an edge marker. Decided 12-09 (A100): after a catch the card names, in the alarm-log voice, why it came, how it found you and what happens next; not built yet.",
    "owner": "Sound",
    "needs": [
     "B2"
@@ -314,7 +314,7 @@
    "name": "Wallpaper arrows",
    "status": "PARTLY_LIVE",
    "status_class": "in_game",
-   "summary": "The print's arrows turn toward the station TV, then the EXIT (C24 = A + A20), and run with a chase; they never lie (C29) and never glow (A24). Motion: A + M4 + V1 (C31, 10-22). The ambient print motion they sit on is in main since 10-22. Live on desktop since 10-22 21:48, when the route driver landed; phones have turn-only arrows in main since 10-30 23:14 (C34), not yet run on a device, and full arrows wait for a device measure; WebGL shows no cue, and turn-only there is a team call. The station phase is live on Floor 1 since 10-29 19:17 (wired 17:33, M5); floors below LEVEL 0 wait for M4.",
+   "summary": "The print's arrows turn toward the station TV, then the EXIT (C24 = A + A20), and run with a chase; they never lie (C29) and never glow (A24). Motion: A + M4 + V1 (C31, 10-22). The ambient print motion they sit on is in main since 10-22. Live on desktop since 10-22 21:48, when the route driver landed; phones have turn-only arrows in main since 10-30 23:14 (C34), not yet run on a device, and full arrows wait for a device measure; WebGL shows no cue, and turn-only there is a team call. The station phase is live on Floor 1 since 10-29 19:17 (wired 17:33, M5); floors below LEVEL 0 wait for M4. Since 12-09 10:24 the print also leans for a lost player at warning stage 0 (A96): one click at lost stage 1, two at stages 2-3, sweeping out from the player; the full arrow and the stepping stay the Relay's. At a warning's stage 0 -> 1 entry the turn is to wait for the first burst, so the lamps come first (A97); not built yet.",
    "owner": "Graphic, Level design",
    "needs": [
     "N1",
@@ -635,7 +635,7 @@
    "name": "Office terminals",
    "status": "BUILT_OFF",
    "status_class": "built",
-   "summary": "One readable computer per Office zone; E to read its pages. Decided 10-30: the era's own interaction, a DOS text-mode in-house program with CUA keys and a lightbar menu (C19; spec research/computer_ui/41_c19_period_interaction.md); our own 8 × 16 bitmap face (C20; FR816 C20, in main since 14:48); on phones the close-up is full bleed with no TEXT chip or transcript (A39); readable terminals show E·1 (A38). Built in main since 10-30 13:49 (游戏视觉's terminal_a: the 80 × 25 char-grid terminal, MAIN / DOC / LIST / HELP, the READ close-up at 70 % with TEXT on desktop and iPad, 95 % without on phones), inert until a desk calls it (关卡设计's L2; the close-up's input branch landed 10-30 15:22, touch tap and swipe 15:42). The strings are in since 14:57, three more memo sets since 15:24, and the program is named OFFICE MEMO (INTEROFFICE was a real Oracle product).",
+   "summary": "One readable computer per Office zone; E to read its pages. Decided 10-30: the era's own interaction, a DOS text-mode in-house program with CUA keys and a lightbar menu (C19; spec research/computer_ui/41_c19_period_interaction.md); our own 8 × 16 bitmap face (C20; FR816 C20, in main since 14:48); on phones the close-up is full bleed with no TEXT chip or transcript (A39); readable terminals show E·1 (A38). Built in main since 10-30 13:49 (游戏视觉's terminal_a: the 80 × 25 char-grid terminal, MAIN / DOC / LIST / HELP, the READ close-up at 70 % with TEXT on desktop and iPad, 95 % without on phones), inert until a desk calls it (关卡设计's L2; the close-up's input branch landed 10-30 15:22, touch tap and swipe 15:42). The strings are in since 14:57, three more memo sets since 15:24, and the program is named OFFICE MEMO (INTEROFFICE was a real Oracle product). Placement decided 12-09 (A95): one in every Office zone, placed by 关卡设计 (its L2), with a FLOOR PLAN page (N5) and a wake on that page for a lost player; not placed yet.",
    "owner": "Game visuals, Graphic, Level design",
    "needs": [
     "I2",
@@ -664,7 +664,7 @@
    "name": "Key and lock HUD motion",
    "status": "LIVE",
    "status_class": "in_game",
-   "summary": "HUD key B is live since 10-29 14:49: the key slides in (on the instant pickup the glyph plays P4 alone, KP-1b), and the padlock opens at the crosshair; the unlock shot keeps the panel, C27 (d). Its sounds are live since 15:31 (flight, land, lock tug, unlock drop, broken door).",
+   "summary": "HUD key B is live since 10-29 14:49: the key slides in (on the instant pickup the glyph plays P4 alone, KP-1b), and the padlock opens at the crosshair; the unlock shot keeps the panel, C27 (d). Its sounds are live since 15:31 (flight, land, lock tug, unlock drop, broken door). Red 12-06 13:44: with the room label gone the key panel moves up into its band on iPhone, iPad and the Duo; the desktop's stays bottom left (A93, not built yet).",
    "owner": "Graphic, Game visuals",
    "needs": [
     "I4"
@@ -751,14 +751,14 @@
    "name": "Plan and alarm pages",
    "status": "DESIGN",
    "status_class": "not_built",
-   "summary": "A floor plan and alarm history on terminals, later.",
+   "summary": "A FLOOR PLAN page on the Office terminals (A95, 12-09): the map drawn in the terminal's text mode when it opens, the reader's forward up, the route to the station or the EXIT; stored in the phone; it wakes for a lost player. Alarm history later.",
    "owner": "System, Narrative",
    "needs": [
     "N1",
     "B2",
     "I3"
    ],
-   "closed_note": "Later",
+   "closed_note": "Decided 2026-12-09: A95 (the floor plan; alarm history later)",
    "open_decisions": []
   },
   {
@@ -767,7 +767,7 @@
    "name": "Touch controls",
    "status": "LIVE",
    "status_class": "in_game",
-   "summary": "USE button (it shows broken doors), tap to open, three gaits on every platform since 10-30 (A36): on desktop hold Shift for the slow gait and Ctrl to run, the run goes ahead only (±70°), a normal walk is heard (9 m a step) and the slow gait is silent; pads and keyboards work on phones and iPads, and the stick hides when one is used (10-29); keys by USE or tap since 10-22; the caught card counts KEYS TAKEN. Phone control hints since 10-22 20:2x (X2): the stick teaches SLOW · UNHEARD until it is learned, and the legend shows on the title and, since 10-24, as CONTROLS › GESTURES in the pause sheet, which is now the settings menu. Since 10-24 the layout fits the iPhone Duo's outer and inner screens and keeps the HUD 16 pt clear of rounded corners.",
+   "summary": "USE button (it shows broken doors), tap to open, three gaits on every platform since 10-30 (A36): on desktop hold Shift for the slow gait and Ctrl to run, the run goes ahead only (±70°), a normal walk is heard (9 m a step) and the slow gait is silent; pads and keyboards work on phones and iPads, and the stick hides when one is used (10-29; Red 12-06: they keep hiding on the pad's first use but leave and return with a transition, in main since 13:24, and a motion icon will show the pad is connected: A89); keys by USE or tap since 10-22; the caught card counts KEYS TAKEN. Phone control hints since 10-22 20:2x (X2): the stick teaches SLOW · UNHEARD until it is learned, and the legend shows on the title and, since 10-24, as CONTROLS › GESTURES in the pause sheet, which is now the settings menu. Since 10-24 the layout fits the iPhone Duo's outer and inner screens and keeps the HUD 16 pt clear of rounded corners.",
    "owner": "Touch",
    "needs": [],
    "closed_note": null,
@@ -781,7 +781,7 @@
    "name": "Reduce flashing, captions",
    "status": "LIVE",
    "status_class": "in_game",
-   "summary": "Lamp changes ramp slower; sounds get captions.",
+   "summary": "Lamp changes ramp slower; sounds get captions. Captions stay off by default and only the player turns them on (A101, 12-09).",
    "owner": "Level design, Sound",
    "needs": [],
    "closed_note": null,
@@ -850,7 +850,7 @@
    "name": "Station and TV beacon",
    "status": "LIVE",
    "status_class": "in_game",
-   "summary": "One station per floor (on Floor 1 it is the first room, A26): the only TV playing, heard through the building. Its rack holds the floor key; taking it kills the TV, turns the route to the EXIT and calls the hunter to the station, unless the run's first send has not happened yet (A40). Live on Floor 1 since 10-29 19:17 (the joint switch-on): the station code (15:08), the floor key and its take (M3, M6, 16:58), the playing TV and its READ close-up (R3, 16:41), the beacon's sound near and far (17:24), and the route and beacon target (M5, 17:33). 游戏视觉's station look (19:11) dresses the room and makes the TV the beacon. Floors below LEVEL 0 have theirs since 10-31 11:58 (R5, A49: 关卡设计 BS1 to BS3 plus 游戏视觉's BS4 modules switched on in Level 0): B1 and below start at their own station (a Waiting room in Level 0 zones, a Desk in Office zones) with a floor key and a locked EXIT; a floor where no station fits plays as A35.",
+   "summary": "One station per floor (on Floor 1 it is the first room, A26): the only TV playing, heard through the building. Its rack holds the floor key; taking it kills the TV, turns the route to the EXIT and calls the hunter to the station, unless the run's first send has not happened yet (A40). Live on Floor 1 since 10-29 19:17 (the joint switch-on): the station code (15:08), the floor key and its take (M3, M6, 16:58), the playing TV and its READ close-up (R3, 16:41), the beacon's sound near and far (17:24), and the route and beacon target (M5, 17:33). 游戏视觉's station look (19:11) dresses the room and makes the TV the beacon. Floors below LEVEL 0 have theirs since 10-31 11:58 (R5, A49: 关卡设计 BS1 to BS3 plus 游戏视觉's BS4 modules switched on in Level 0): B1 and below start at their own station (a Waiting room in Level 0 zones, a Desk in Office zones) with a floor key and a locked EXIT; a floor where no station fits plays as A35. Decided 12-09 (A98): the take must not read as the room's lights going down, and the run's first send waits until the player is 2 cells out of the station or 12 s after the take; not built yet.",
    "owner": "Level design, Game visuals, Sound",
    "needs": [
     "L1",
@@ -887,7 +887,7 @@
    "name": "Pocket phone",
    "status": "PARTLY_LIVE",
    "status_class": "in_game",
-   "summary": "A carried retro-futurist handheld: raised any time, slow walk while up, drains only while raised, dead at zero until docked; never senses the Relay. In main since 2026-12-03, on in every map run from 23:22 on desktop, iPad and iPhone; not yet played. Since 2026-12-04 08:30 the screen is 信息设计's look on 交互设计's fixed 144 x 192 dot grid, looks A and B by PHONE SCREEN (游戏视觉 checked it in game, 13:53). Since 14:54 its settings rows are in main (设置菜单与画质预设: PHONE TEXT SIZE, PHONE SCREEN, REDUCE SCREEN EFFECTS, RAISE PHONE, PHONE MAP ARROW). Since 17:18, with a keyboard or a pad, up to three key hints sit beside the raised phone (N30, 交互设计), and since 18:01 the PHONE HINTS row under CONTROLS turns them on or off (设置菜单与画质预设); their words are drafts until 叙事设计 signs them. Since 18:54 PHONE TEXT SIZE doubles the type past the fit (A77 C, 交互设计, with 叙事设计's soft hyphens): STANDARD · LARGE on every iPhone, the iPad mini and the Duo's outer display, 100 · 125 · LARGE on an iPad 11 and the Duo's inner display, 100 to 175 % and LARGE on a 13-inch iPad. Since 12-05 04:35 the handheld phone's far-right place is in main (A78 option A as Red picked it on 12-04 20:39-20:45, 交互设计): no PHONE key, a push on the phone sets it aside, a swipe in from the right edge brings it back, and the desktop slides right from 125 %; its motion since 02:29 (游戏视觉). The LEFT-HANDED switch is gone since 20:52 (设置菜单与画质预设): every player's stick is on the left. Decided 23:43-23:55 (A79), RUN's rule in main since 12-05 01:36 (交互设计: RUN lowers the raised phone and runs, nothing brings it back), the sway and the put-away motion not yet: the held phone sways with the walk and leans with the turn; putting it away darkens the screen first, then the phone retracts; RUN with the phone raised puts it away and it stays away until the player brings it back (交互设计 the drive, 游戏视觉 the motion). Decided 12-05 00:39, not built yet (A78's last three questions and A79's bring-back): on the map a swipe pans; the phone is pushed away by its plastic, top row or keys (a quick swipe right on Notes, Documents and the reader); first-time cues »» PUT AWAY and a ‹ groove at the right edge, which PHONE HINTS brings back; a TOUCH row PHONE BY TAP, off by default; the phone returns dark and lights as it settles; the off phase is 0.10 s. Since 00:47-00:50 the TOUCH row PHONE BY TAP (off by default) and the touch rows' words in nine languages are in main (设置菜单与画质预设); they act once 交互设计's A78 build lands. Since 02:29 the phone's motion is in main (游戏视觉, A79 path A): dark first on every lower (live now), the swing aside to the body side, the dark bring-back, and the held bob and sway by direction of travel (Red 02:19), which shows once 交互设计's A78 build lands. Since 06:13 (交互设计, land_held) a winded RUN lowers the phone too, and the raised screen is handed to 游戏视觉's panel for the held sway. Since 12-05 10:00 the desktop phone sits at the right as well and sets aside sideways (A1 + D2, Red 08:07; 交互设计's land_deskright, 游戏视觉's body 10:03). Since 17:23 a screen change deals the new rows in from the key's side in two character steps, and the old rows jump aside in a wave (A85 B · dot-matrix, Red 16:18; 交互设计).",
+   "summary": "A carried retro-futurist handheld: raised any time, slow walk while up, drains only while raised, dead at zero until docked; never senses the Relay. In main since 2026-12-03, on in every map run from 23:22 on desktop, iPad and iPhone; not yet played. Since 2026-12-04 08:30 the screen is 信息设计's look on 交互设计's fixed 144 x 192 dot grid, looks A and B by PHONE SCREEN (游戏视觉 checked it in game, 13:53). Since 14:54 its settings rows are in main (设置菜单与画质预设: PHONE TEXT SIZE, PHONE SCREEN, REDUCE SCREEN EFFECTS, RAISE PHONE, PHONE MAP ARROW). Since 17:18, with a keyboard or a pad, up to three key hints sit beside the raised phone (N30, 交互设计), and since 18:01 the PHONE HINTS row under CONTROLS turns them on or off (设置菜单与画质预设); their words are drafts until 叙事设计 signs them. Since 18:54 PHONE TEXT SIZE doubles the type past the fit (A77 C, 交互设计, with 叙事设计's soft hyphens): STANDARD · LARGE on every iPhone, the iPad mini and the Duo's outer display, 100 · 125 · LARGE on an iPad 11 and the Duo's inner display, 100 to 175 % and LARGE on a 13-inch iPad. Since 12-05 04:35 the handheld phone's far-right place is in main (A78 option A as Red picked it on 12-04 20:39-20:45, 交互设计): no PHONE key, a push on the phone sets it aside, a swipe in from the right edge brings it back, and the desktop slides right from 125 %; its motion since 02:29 (游戏视觉). The LEFT-HANDED switch is gone since 20:52 (设置菜单与画质预设): every player's stick is on the left. Decided 23:43-23:55 (A79), RUN's rule in main since 12-05 01:36 (交互设计: RUN lowers the raised phone and runs, nothing brings it back), the sway and the put-away motion not yet: the held phone sways with the walk and leans with the turn; putting it away darkens the screen first, then the phone retracts; RUN with the phone raised puts it away and it stays away until the player brings it back (交互设计 the drive, 游戏视觉 the motion). Decided 12-05 00:39, not built yet (A78's last three questions and A79's bring-back): on the map a swipe pans; the phone is pushed away by its plastic, top row or keys (a quick swipe right on Notes, Documents and the reader); first-time cues »» PUT AWAY and a ‹ groove at the right edge, which PHONE HINTS brings back; a TOUCH row PHONE BY TAP, off by default; the phone returns dark and lights as it settles; the off phase is 0.10 s. Since 00:47-00:50 the TOUCH row PHONE BY TAP (off by default) and the touch rows' words in nine languages are in main (设置菜单与画质预设); they act once 交互设计's A78 build lands. Since 02:29 the phone's motion is in main (游戏视觉, A79 path A): dark first on every lower (live now), the swing aside to the body side, the dark bring-back, and the held bob and sway by direction of travel (Red 02:19), which shows once 交互设计's A78 build lands. Since 06:13 (交互设计, land_held) a winded RUN lowers the phone too, and the raised screen is handed to 游戏视觉's panel for the held sway. Since 12-05 10:00 the desktop phone sits at the right as well and sets aside sideways (A1 + D2, Red 08:07; 交互设计's land_deskright, 游戏视觉's body 10:03). Since 17:23 a screen change deals the new rows in from the key's side in two character steps, and the old rows jump aside in a wave (A85 B · dot-matrix, Red 16:18; 交互设计). Red 12-06 13:25: a pad's Y raises and lowers the phone, and RB pages while it is up (A90, in main since 13:32). Red 12-06 13:41: on a handheld the whole raised phone stays in view, slightly smaller on the iPhone Duo (A91), and while the stick walks a drag that starts on the phone turns the view while a tap still works the phone (A92); neither built yet. Red 12-06 13:44: the iPad's right-edge bring-back swipe is too strict: ruled after research 15:1x, a 48 pt band, a 0.5 s start, ±45° and edge protect on the right edge in play (A94, not built yet); the phone drawn as dots without its body on every platform is a fault for 游戏视觉 to fix.",
    "owner": "Interaction, Game visuals, Graphic",
    "needs": [
     "P1",
@@ -902,7 +902,7 @@
    "name": "Phone map",
    "status": "LIVE",
    "status_class": "in_game",
-   "summary": "Plans read at evacuation plans plus rooms walked; the current room lit at room level, a walked trail, player stamps; nothing unseen, never the Relay. In main since 2026-12-03 (关卡设计's map data 21:47-23:29, 交互设计's view 23:05, the map fix 12-04 02:31); the ceiling room markers are modelled but not yet placed.",
+   "summary": "Plans read at evacuation plans plus rooms walked; the current room lit at room level, a walked trail, player stamps; nothing unseen, never the Relay. In main since 2026-12-03 (关卡设计's map data 21:47-23:29, 交互设计's view 23:05, the map fix 12-04 02:31); the ceiling room markers are modelled but not yet placed. Since 12-09 10:22 (A96) the map is centred on every raise; while the player is lost the facing arrow shows and blinks, and a known EXIT outside the view is pinned at its edge.",
    "owner": "Level design, Graphic",
    "needs": [
     "N8",
@@ -942,6 +942,21 @@
     "N6"
    ],
    "closed_note": "Decided 2026-12-03: A68; A75 settled by 关卡设计 (Red can overrule); PH6 (NO CHARGER at an outlet before the set, no sound) ruled by 系统设计 on 2026-12-04, on in main since 14:24 (Red can overrule)",
+   "open_decisions": []
+  },
+  {
+   "id": "W9",
+   "group": 3,
+   "name": "Its ground: dark circuits",
+   "status": "DESIGN",
+   "status_class": "not_built",
+   "summary": "Lamp circuits go dark where the Relay lingers: a 4 x 4-cell block, a room or a Tall hall sheds together with a relay clack, its hum gone and battery twin-head emergency lights on, and relights 45-90 s after it leaves (A97, 12-09). Coarse and lagged and seen only in line of sight: its ground, not its position. Step 2 adds far pools so a dark block reads from 20-30 m. Not built yet.",
+   "owner": "Level design, Game visuals, Lighting",
+   "needs": [
+    "L1",
+    "B1"
+   ],
+   "closed_note": "Decided 2026-12-09: A97 (variant B, two steps)",
    "open_decisions": []
   }
  ],
@@ -1441,6 +1456,18 @@
   {
    "source": "D10",
    "target": "N7",
+   "meaning": "target needs source",
+   "cross_group": true
+  },
+  {
+   "source": "L1",
+   "target": "W9",
+   "meaning": "target needs source",
+   "cross_group": true
+  },
+  {
+   "source": "B1",
+   "target": "W9",
    "meaning": "target needs source",
    "cross_group": true
   }
@@ -2802,6 +2829,143 @@
    "status": "answered",
    "date": "2026-12-05",
    "answer": "Red, 2026-12-05 19:37:53, in 系统设计's chat (transcript d5d0997f, mid-turn, origin human, verified), with a screenshot of the Editor's Game view on Level 0 with LEVEL 0 / THE MAZE circled at the top left: \"同时我需要你把这个在全项目去掉，以后不需要这个UI部分了。\" = the HUD's top-left room label goes from the whole project, on every floor and platform: the room line (LEVEL 0 / THE MAZE, … / LOW ROOMS, … / TALL HALLS, LEVEL 4 / OFFICE, … / FRONT ROOMS) and the small ZONE line in the same panel (系统设计's reading: one block). Not part of it: the floor named in the caught card's sentence and in the phones' pause-card line (other screens). Out of play since 19:44 (关卡设计, hud_room_label_off: FrontRooms3DGame.cs, .Mobile.cs and .AutoRoutes.cs): the panel stays built but never shows and its words are no longer written; the checks read the line directly (RoomLine). On touch the HUD keep-out no longer reserves the label's old place, so a touch there turns the view (交互设计's handheld block, told). 交互设计's playtest driver is unaffected; its showcase row text still names the label (flagged to it). Not yet run in Unity: 关卡设计's combined test row 73 (no room label on any floor or in the front rooms, desktop, iPhone and iPad)."
+  },
+  {
+   "id": "A89",
+   "system": "P1",
+   "ref": "Scripts/Input/FrontRoomsTouchControls.cs (InputMode), FrontRoomsInput.cs (DeviceChange, ChangeLine), FrontRooms3DGame.cs (UpdateDeviceChange)",
+   "question": "What do the touch controls do when a pad connects on a phone or iPad?",
+   "recommendation": "None put to Red: his own instruction (10-29, sharpened 12-06)",
+   "status": "answered",
+   "date": "2026-12-06",
+   "answer": "Red, 2026-10-29 18:51:46 (transcript 3ba61a5c, mid-turn, origin human, verified): \"然后我希望在手机/ipad上都可以用手柄/键盘游玩，如果玩家用手机玩的话虚拟摇杆就不会显示。\"; then 2026-12-06 13:16:07 in 系统设计's chat (transcript d5d0997f, a plain user turn, verified): \"之前我有让你做过，如果玩家连接上了手柄，所有虚拟摇杆将会直接消失（也要做motion transition）并且提示玩家现在是用手柄在进行游戏。\" = when a pad connects, every on-screen touch control leaves at once, with a motion transition in the new language (A84-A87), and the player is told the game is now played with the controller. As built since 10-29 (交互设计): the stick, USE, RUN and pause hide once a pad or keyboard is used (the mode follows the device last used), a touch on the move side brings them back, and a pad connecting in play flashes \"<PAD> CONNECTED\" for 2.5 s. Red then narrowed it, 12-06 13:20:45 in 系统设计's chat (a plain user turn, verified): \"在这个部分我需要有一个赌赢的motion 图标达标玩家已经连接上手柄了。\" … \"这边这个部分保留手机、iPad 连上手柄后，摇杆和 USE、RUN、暂停按钮要等你真的按了手柄才藏起来，刚连上时还在屏幕上。但是需要增加过渡动效。\" = a motion icon that shows the pad is connected (系统设计 reads 赌赢 / 达标 as 对应 / 代表), in place of the bare text flash; the controls keep hiding only on the pad's first use, as today, but leave and come back with a transition. Red 13:21:19 (same chat, mid-turn, origin human, verified): \"直接开始做就可以\" = start now on B. The transition is in main since 13:24 (交互设计, land_padswitch): the switch as before, the controls leaving right as one card in 0.05 s and coming back dealt from the right, turning round if caught mid-exit; Reduce Motion fades only; a live stick stays under the finger; not yet checked independently or run in Unity. Still to build: the motion icon in place of the CONNECTED flash (drawn by 游戏视觉, KeyHud's family, since 信息设计 runs for the phone only; the flash's line is 关卡设计's to agree; words drafts for 叙事设计)."
+  },
+  {
+   "id": "A90",
+   "system": "N8",
+   "ref": "Scripts/Input/FrontRoomsInput.cs (PhonePadPath RB, PhonePadSecondPath View); Input/Phone/FrontRoomsPhoneView.cs (ShortcutHome: PadPage Y, PadCycle X, floor D-pad left / right)",
+   "question": "Which pad key raises and lowers the phone?",
+   "recommendation": "交互设计: Y toggles the phone (held under HOLD), and the page cycle moves to RB while it is up",
+   "status": "answered",
+   "date": "2026-12-06",
+   "answer": "Red, 2026-12-06 13:25:07, in 交互设计's chat (transcript d0f9dbc3, mid-turn, origin human, verified): \"然后目前从手柄键位上，没有拿出手机和放下手机的对应按键，可以都是Y键\" = a pad's Y raises and lowers the phone (today RB, with View as a second key). 系统设计's ruling (13:3x; Red can overrule), with 交互设计's proposal: Y raises and lowers it, held under RAISE PHONE · HOLD; while it is up, RB cycles the screens forward (dealt from the right, as Y did under A85) and no longer raises the phone, so each key does one thing; View stays a second phone key, unnamed in the hints; LB stays RUN, which sets the phone aside (A79); X, the D-pad and the close-up's Y (TEXT) are unchanged. The key map, the N30 hints, the prompt glyphs and the docs follow (changed words are drafts until 叙事设计 signs). Red 13:30:12 in 系统设计's chat (a plain user turn, the button answer): \"现在就做\". In main since 13:32 (交互设计, land_padphoney): Y raises and lowers the phone (held under HOLD, which follows the binding), RB pages while it is up and does nothing while it is down, View stays a second key; the hints name Y and RB; Tab, Y and View are PHONE's locked keys. Not yet run in Unity. Still to do: the pad key map's labels and the docs."
+  },
+  {
+   "id": "A91",
+   "system": "N8",
+   "ref": "Input/Phone/FrontRoomsPhoneView.cs (Measure: PFit, GlassCapDot, the glass at the right edge); Rendering/Phone/FrontRoomsPhoneBody.cs; research/interaction/phone/handheld_place.md",
+   "question": "On a handheld, may the raised phone's bezel run off the screen's right edge?",
+   "recommendation": "None put to Red: his own instruction",
+   "status": "answered",
+   "date": "2026-12-06",
+   "answer": "Red, 2026-12-06 13:41:23, in 系统设计's chat (transcript d5d0997f, a plain user turn, verified; five screenshots, saved ~/FrontRoomsVisualWork/system_catchup/red_requests/handheld_issue_1-5): \"图1的 iPhone Duo的屏幕比例下我认为手机的位置比较奇怪，我希望能够稍微缩小一点点然后保证能够让玩家看到一整个完整的手机，而不是把手机的右边边框给出画。\" = no: the whole phone, bezel included, stays in view; on the iPhone Duo it gets slightly smaller to fit. Today (A78 as built) the glass's right edge sits on the safe area's right edge and the body's right side (about 5 % of the glass's width) runs off the screen; GlassCapDot keeps only the body's left half off the screen's middle. 系统设计's reading: the rule holds on every handheld, the glass moving left by the body's side where there is room (the iPhones) and shrinking where the cap binds (the Duo, the iPads); the pause button must not sit on the phone (his screenshot 3). To build: 交互设计 (the place and the cap), 游戏视觉 (the body's measure). Not built yet."
+  },
+  {
+   "id": "A92",
+   "system": "N8",
+   "ref": "Input/FrontRoomsTouchControls.cs (a touch beginning on the raised phone: Role.PhoneScreen / PhonePending, TouchesPhone, TouchOnPlan)",
+   "question": "While the left stick walks, does a drag that starts on the raised phone turn the view?",
+   "recommendation": "None put to Red: his own instruction",
+   "status": "answered",
+   "date": "2026-12-06",
+   "answer": "Red, 2026-12-06 13:41:23, in 系统设计's chat (transcript d5d0997f, a plain user turn, verified; five screenshots, saved ~/FrontRoomsVisualWork/system_catchup/red_requests/handheld_issue_1-5): \"第二点，如果触屏游戏的玩家当前左边的虚拟摇杆正在走路，玩家在此时应该是正在赶路或者想要转动视角，此时就算玩家转动视角时的开始点位是在手机屏幕内，也可以正常转动视角。来提升玩家在紧张时刻如果想要逃命等的控制体验，然后等玩家单点手机上的内容的时候，触控优先级又回回到手机，因为此刻玩家正在和手机交互。\" = yes: while the stick is walking, a drag that begins on the phone (glass or margin) turns the view; a single tap on the phone's content still works the phone. Today a touch beginning on the raised phone always goes to it (the map pans at once, elsewhere it is held as a phone touch until its slop). Consequences to settle in the build: while walking, the map's drag-pan and the push-aside swipe give way to the look (RUN still sets the phone aside, A79). To build: 交互设计. Not built yet."
+  },
+  {
+   "id": "A93",
+   "system": "I5",
+   "ref": "FrontRooms3D/Assets/Scripts/FrontRooms3DGame.cs (keyPanel 4722; touch keyTop = topInset + 72 at 4854, mobileKeyAt 4904-4913, 5009)",
+   "question": "Where does the key panel sit now that the room label is gone (A88)?",
+   "recommendation": "None put to Red: his own instruction",
+   "status": "answered",
+   "date": "2026-12-06",
+   "answer": "Red, 2026-12-06 13:44:50, in 系统设计's chat (transcript d5d0997f, a plain user turn, verified; screenshots ~/FrontRoomsVisualWork/system_catchup/red_requests/handheld_issue_6_keyhud.webp and _7_no_body.webp): \"在这张图1里，我需要你检查ipad，iPhone等所有平台的版式，应该把钥匙的储物区域推到上面，因为之前的楼层信息被删除了。\" = the key panel moves up into the band the room label left, checked on every platform. On touch it still sits 72 pt below the top inset, where the label was; on desktop it sits at the bottom left, and there it stays: Red, 14:54:28 (same chat, a plain user turn, the button answer to \"电脑版左下角的钥匙栏也要挪到左上角吗？\"): \"电脑版不动\". So only iPhone, iPad and the Duo move up. Red 13:46:02 (same chat, mid-turn, origin human): \"做好对应的md文件然后让下一个账号接力来做\" = written up for the next login. To build: 关卡设计 (the HUD layout), with 游戏视觉 for the key panel. Not built yet."
+  },
+  {
+   "id": "A94",
+   "system": "N8",
+   "ref": "Input/Phone (FrontRoomsPhoneGesture: the right-edge bring-back zone); Unity iOS player settings (deferred system gestures); Documentation/Takeover_2026-10-18/briefs/system.md 13:4x (the research brief)",
+   "question": "How should the swipe in from the right edge that brings the phone back be detected, so it does not fail on an iPad?",
+   "recommendation": "系统设计 researched Apple's edge-gesture practice and our thresholds, then ruled",
+   "status": "answered",
+   "date": "2026-12-06",
+   "rationale": "Red, 2026-12-06 13:44:50, in 系统设计's chat (transcript d5d0997f, a plain user turn, verified; screenshots ~/FrontRoomsVisualWork/system_catchup/red_requests/handheld_issue_6_keyhud.webp and _7_no_body.webp): \"目前在ipad端的时候，召唤出手机也就是从屏幕右侧往中间滑动的 区域判定有一些严格，以至于玩家很多时候容易滑动不出来手机，我需要你research专业的苹果触碰交互，去判断这种问题屏幕侧滑应该怎么做和优化。\" Handed to the next login (Red 13:46:02).",
+   "answer": "系统设计's ruling 12-06 15:1x after research (Red 15:0x in 系统设计's chat, a plain user turn, verified: \"先开始，在额度完全用完之前能做多少做多少\"; findings and sources in research/research_notes/游戏内 随身智能设备 界面调研/device_shell_handling.md; Red can overrule): on the iPad and the Duo's inner display the bring-back band is 48 pt from the safe area's right edge (iPhones and the Duo's outer display keep 30 pt); the 8 pt inward start may come within 0.5 s (was 0.25 s) and inside ±45° (was ±40°); the look-protection rules stay; while a run is in play with the phone aside, the iPad defers the right edge's system gestures (Apple's edge protect, set at run time, cleared in menus and on the title), so the first swipe brings the phone and a second reaches Slide Over (back in iPadOS 26.1). Why: the 30 pt band is under Apple's 44 pt target and a landscape thumb lands outside it; a resting thumb misses 0.25 s; a parked Slide Over window takes the swipe. To build: 交互设计, with a device test. Not built yet."
+  },
+  {
+   "id": "A95",
+   "system": "N5",
+   "ref": "research/interaction/wayfinding/20_design.md §11 (build contract); I3 (FrontRoomsTerminalScreen, built 10-30); FrontRoomsMapWorld.ReceptionDesk.cs (the one terminal placed today); FrontRoomsLostSheet's builder (the plan input)",
+   "question": "Office rooms have no wallpaper print: what guides a lost player there?",
+   "recommendation": "The office computers: one readable terminal per Office zone, with a FLOOR PLAN page",
+   "status": "answered",
+   "date": "2026-12-09",
+   "rationale": "QA/Playtest review's second pass of the 12-06 videos: 21 % of the lost player's frames were in Office rooms, which have no wallpaper print, so neither the Relay's arrows nor the lean (A96) show there. The Office zones' terminals (I3) were built 10-30 and never placed; their floor-plan page (N5) was a design line only.",
+   "answer": "Red, 2026-12-09, in 交互设计's chat 墙纸箭头引导机制 (relayed by 墙纸箭头引导机制 (交互设计, local_30945478) and quoted in research/interaction/wayfinding/20_design.md §11; a design decision, so not re-checked, rule 26): \"目前办公室的引路逻辑只有电脑\", then, on 交互设计's two findings (the Office terminals built but never placed; the floor-plan page still a design): \"开始让对应对话推进这两个\" = build both. (1) I3 placed: one readable computer per Office zone, a desk CRT in the room nearest the zone's site, reachable without glass or a locked door, never in the station, X, the start area or a Run! room; its pages as built (OFFICE MEMO). (2) N5 = a FLOOR PLAN item on the terminal's MAIN menu: the map drawn in the terminal's text mode when it opens, the reader's forward up, YOU ARE HERE, the route to the station TV before the floor key, else the EXIT, ending at the page's edge with an arrow and the goal's word, never at a MATCH LINE alone; English text mode first (the CJK face is under Red's 11-10 graphic hold). (3) A FLOOR PLAN page open 1 s or more is stored in the phone, whose map then shows that route. (4) At lost stage 1 or more the terminal in the player's room set or the room ahead wakes on that page, one at a time, never while the Relay warns, chases or breaks a door. To build in that order: 关卡设计 (placement and plan input; asked 12-09 10:3x), 游戏视觉 (the page), 叙事设计 (the words; both offline, in their inboxes), 交互设计 (the lost wake). Not built yet."
+  },
+  {
+   "id": "A96",
+   "system": "W6",
+   "ref": "research/interaction/wayfinding/20_design.md §10; FrontRoomsWayCueDriver.cs df56f0f2 (land_walllean); Input/FrontRoomsLostWatch.cs 73a2d0c6 (land_lostwatch_v2); Input/Phone/FrontRoomsPhoneView.cs fa4cf241 + FrontRoomsPhoneMapDots.cs 15ea0cfa (land_phonemap_lost); MAP_GENERATION.md lost-player help C and D",
+   "question": "After the 12-06 playtest, how does help reach a lost player sooner and more visibly?",
+   "recommendation": "Four fixes: the wall leans, lost watch v2, the sheet's fixes, a clear 'you' on the phone map; sound lead later",
+   "status": "answered",
+   "date": "2026-12-09",
+   "rationale": "The 12-06 playtest (QA/Playtest review's report): one player was lost on floor 1 for about 17 minutes and saw no wall arrow until the Relay came at 21:54, and the lost sheets came late and were unusable; the other read the arrows as the chase's (\"难道只有被追的时候才能跑出去？\") and could not find themself on the phone map.",
+   "answer": "Red, 2026-12-09, in 交互设计's chat 墙纸箭头引导机制 (relayed by 墙纸箭头引导机制 (交互设计, local_30945478) and quoted in research/interaction/wayfinding/20_design.md §10; a design decision, so not re-checked, rule 26): \"全部按推荐\" to four items. (1) The wall leans: at warning stage 0 with no wave, lost stage 1 turns the player's room set one click (30 degrees) toward the calm route and stages 2-3 two clicks (60 degrees), sweeping out from the player; the full arrow and the stepping stay the Relay's (a warning raises leaning cells to the full turn, its end lowers them back); turn only, every platform. In main 12-09 10:24 (land_walllean, FrontRoomsWayCueDriver f296b355 -> df56f0f2). (2) The lost watch v2: every metre walked while counting adds up, each new best pays back 1.5 times its gain, stages at 90, 180 and 600 lost metres (were 180, 360 and 600 m without a 6 m best), and the stage holds within 12 m of the goal (v1 dropped it to 0). In main (land_lostwatch_v2, 73a2d0c6). (3) The phone map: centred on every raise; from lost stage 1 the facing arrow shows and blinks at 1 Hz (steady under REDUCE SCREEN EFFECTS or REDUCE FLASHING); a known EXIT outside the view is pinned at its edge. In main 12-09 10:22 (land_phonemap_lost); a one-time backlight pulse at lost stage 1 is still to build (游戏视觉's phone body). (4) The lost sheet (C): words in the game's language, the reader's forward up, YOU ARE HERE and the goal inside the window (else the route stops at the next key door, never at a MATCH LINE alone), stored into the phone once seen; queued with 关卡设计 and 游戏视觉. Option B (a sound leading toward the goal while lost): \"先不做\". This amends RELAY §9.6's \"never because the player seems lost\": the lean belongs to the lost player, the full arrow and the stepping stay the Relay's."
+  },
+  {
+   "id": "A97",
+   "system": "W9",
+   "ref": "research/relay_pursuit/50_lamp_territory.md (the build spec); RELAY_PURSUIT_REDESIGN.md §9.7 and its 2026-12-09 decisions; notes ~/FrontRoomsVisualWork/system_catchup/lamp_territory/ 10-80",
+   "question": "Players do not read lamp dips as the Relay closing in: should darkness become the sign of where it is working?",
+   "recommendation": "Yes, variant B in two steps: lamp circuits go dark where it lingers; 'near' stays a room brown-out",
+   "status": "answered",
+   "date": "2026-12-09",
+   "rationale": "Red, 12-09 in this line's chat: \"当前的灯光indicate怪物在哪里的逻辑没有明确的被玩家感知到\", with his diagnosis that lit coverage is not bound to danger (\"人走到哪，等就会亮到哪\") and lamp density is uncontrolled (\"恒定照明\"). Research (8 agents, notes 10-80): one lamp per 3 m cell and lights only within 16 m of the player, so darkness carries no information; W1's dips are shallow, brief and copy ambient Stutter's 0.55 s rhythm; lamps near the Relay are excluded, so the light change never appears with the monster; warnings are rare and rarely followed by a sighting; every readable precedent puts the light change at the monster (Amnesia: The Bunker, Escape the Backrooms, Phasmophobia, Minecraft's Warden, DbD's Nightfall). No game was found showing a roaming monster's ground as distant dark ceiling lights, so that part is new and needs its own playtest. In the 12-06 playtest neither player read the lamps until told.",
+   "answer": "Red, 2026-12-09, in 系统设计's chat 灯光怪物指示逻辑 (a plain user turn, this session): \"全部按推荐\" to L1-L4 of the lamp-warning ask. L1 = variant B in two steps. The lamps are grouped into lighting circuits (4 x 4-cell blocks; a room of at most 16 cells, or a whole Tall hall, is one). Where the Relay lingers (presence 3.0: about 3 s standing or 5 s of slow work; passing through or chasing adds nothing) its circuit sheds at once: every lamp off together with a relay clack, the hum gone, battery twin-head emergency lights on. It relights 45-90 s after the last presence; at most 6 shed circuits a floor; the EXIT's 5 x 5, the start area, X, the pool and an armed Run! room never shed. The Relay counts as lit in its own circuit and must read there (>= 3 : 1 against the nearest pool). 'Near' stays W1, rebuilt as a whole-room brown-out to x0.30-0.40 for 1.0-1.5 s that never goes out, all or none (audio only while the Relay stands in the player's room set); the lenses dim with it (V1); at a stage 0 -> 1 entry the arrows wait for the first burst. Step 1: circuits and sheds, the emergency look, the first safe sighting (A99), the clean baseline (A98), W1's brown-out, V1, the arrow order and telemetry. Step 2, decided after step 1's playtest: far pools, so far lit cells look lit and a dark block reads at 20-30 m (and the light stops following the player). This reverses Red's 10-03 follow-up \"The lights do not dim where the monster is\" for the ground (kept for W1's bursts), RELAY §3.1, \"lamps mean only near\" and, for lamps, §9.6's \"never marks the Relay's position\" (the walls keep it). Rule 11 on Red's word: a coarse, lagged ground seen only in line of sight is not a radar (RULES 11 amended). Not built yet. To build: 关卡设计 (circuits, the shed driver, RelayLit, W1's brown-out, the arrow order, telemetry), 游戏视觉 (the emergency look, V1, the Relay's glow in its dark), Lighting (captures; step 2's far pools), 声音设计 (paused: the clack, the hum loss), 关卡设计调研 (bots, the 'not a radar' test)."
+  },
+  {
+   "id": "A98",
+   "system": "W1",
+   "ref": "research/relay_pursuit/50_lamp_territory.md §3; FrontRoomsLevel0.asset tiers; FrontRoomsMapWorld.cs (Stutter, BandLampMode); FrontRoomsStationDress / FrontRoomsStationTvLight; Assets/Resources/Language/*.txt line 4 (placard line 3)",
+   "question": "How do 'lamps going out' and 'all lamps dimming at once' come to belong to the Relay alone?",
+   "recommendation": "Thin ambient flicker, new form; EXIT band Dim, no Off; the take dims nothing; placard: 'all at once'",
+   "status": "answered",
+   "date": "2026-12-09",
+   "rationale": "The warning's look is today the ambient Stutter's (deeper, the same 0.55 s rhythm), 35-49 % of lamps misbehave on their own by tier, and the bands' Off quarter, the take's dim and the pillar hall's dead columns give darkness other meanings, so neither 'dim' nor 'off' can be learned as the Relay's (latent inhibition, learned irrelevance; Phasmophobia fixed flicker outside hunts as a bug).",
+   "answer": "Red, 2026-12-09, in 系统设计's chat 灯光怪物指示逻辑 (a plain user turn, this session): \"全部按推荐\" to L1-L4 of the lamp-warning ask (L2). (a) Ambient lamp trouble thinned, tier rows steady / stutter / failing / dead (dim the rest): T1 .84/.05/.04/.03, T2 .80/.06/.05/.04, T3 .75/.08/.06/.06, T4 .70/.10/.08/.07, T5 .64/.12/.10/.09 (non-steady at T1 from 38 % to 16 %); a Stutter episode becomes one dip to x0.65-0.80, never W1's 2-3 dips on 0.55 s slots; Reduce Flashing's ambient sag x0.85 (the warning's stays deeper); no two Dead or Off lamps side by side outside a module or station; the pillar hall's dead lamp columns become Dim. (b) Floor bands: the Pressure band near the EXIT stays darker but Dim only, no lamp Off (amends Red's 11-12 Strong pick; lighting still points the way to the EXIT). (c) The station key take: the set still dies for good, but the room must not read as its lights going down (游戏视觉's look; SP: frame drop <= 10 % at the take); 系统设计's reading of the same intent: the run's first send steps in only once the player is 2 cells out of the station or 12 s after the take. (d) Placard line 3 becomes \"IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.\" (zh \"所有灯同时变暗时，离开该区域。\"); 叙事设计 owns the other languages; the printed placard: Red, 12-09 in the same chat, asked whether the running 平面视觉 session should update it: \"Yes, update it\" (his OK for this item despite the 11-10 hold; sent to 平面视觉 graphic-a). Built 2026-12-09, (d) only: the reprinted placard is in the game (游戏视觉 16:57 code, 16:59 art: every W1 placard and the lost-player EGRESS sheet, all ten languages, the TEXT panel on the new keys; art by 平面视觉, VL572/VL573; strings by localization 11:31, the other eight languages UNSIGNED until 叙事设计 signs), with TR4's line 1 \"1 WALK SLOWLY AND QUIETLY. DO NOT RUN.\" and the wall-arrow legend item \"WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM\" (Red \"改\" in 教程设计's chat). (a)-(c) not built yet. To build: 关卡设计 (tiers, Stutter, the validator, bands, first-send timing), 游戏视觉 (the take's light, the pillar hall), 叙事设计 (the words)."
+  },
+  {
+   "id": "A99",
+   "system": "B3",
+   "ref": "research/relay_pursuit/50_lamp_territory.md §4; FrontRoomsMapHunter (the first-send ladder: C32, A40), FrontRoomsMapHunter.V4b (the spotting meter), FrontRoomsRelayDirectorPolicy and FrontRoomsTierV2 (dry spell, sweep)",
+   "question": "How does the player first learn what the lamps mean, and how often is it repeated early on?",
+   "recommendation": "A staged safe sighting in the run's first encounter, then a 10-minute learning window with real pairings",
+   "status": "answered",
+   "date": "2026-12-09",
+   "rationale": "In the 12-06 playtest one player met the Relay once in 23 minutes and never saw it; bots show about 1.5 warning episodes per 10 minutes after the first send, almost never followed by a sighting; the floor-1 demonstration the tutorial planned was dropped with A40. Valve: let the player first see a new monster in a safe place.",
+   "answer": "Red, 2026-12-09, in 系统设计's chat 灯光怪物指示逻辑 (a plain user turn, this session): \"全部按推荐\" to L1-L4 of the lamp-warning ask (L3). (1) The show stop: in the run's first encounter (floor 1 after A40's 150 cells or 3 min for an explorer, else B1 after the floor-key take), after the unseen step-in (C32 kept), the Relay's first destination is a circuit the player can see from their cell or the next 2-4 cells of their route, 15-30 m away (beyond its 12 m calm sight), off the FLOW route, with lit cells between. It stands there 4 s with a head canvass, the circuit sheds, then it goes about its real call; meanwhile the player's room sags (stage 1). Its clack carries about 30 m this once. No such circuit within 10 s: today's ladder, logged, tried again at the next encounter (at most 3). (2) The learning window, from the first send until 3 warning episodes or 10 min: dry spell 120 s at T1 (240 today), the sweep's nearest waypoint at W 16-20 m (21-30 today), no lock-on beyond 9 m (the spotting meter held under 0.9 unless within 9 m). Target: >= 3 episodes, >= 2 followed within 10 s by steps, a sighting, an 'almost' or a chase; afterwards today's numbers. A40 stands (a sighting, not a chase); a floor-1 glimpse behind a vision panel is not for now. Not built yet. To build: 关卡设计 (the show rung, the director numbers, the meter cap), 教程设计 (the beat), 关卡设计调研 (bots: episodes, pairings, RelaySeenInTerritory)."
+  },
+  {
+   "id": "A100",
+   "system": "W4",
+   "ref": "research/tutorial/20_requests.md TR5; FrontRooms3DGame.cs (the desktop CAUGHT card), Input/FrontRoomsTouchControlsView.cs (the touch card); research/relay_pursuit/50_lamp_territory.md §9",
+   "question": "Should the CAUGHT card say why the Relay came and how it found the player?",
+   "recommendation": "Yes: three lines in the building's alarm-log voice (why it came, how it found you, what next), after the run only",
+   "status": "answered",
+   "date": "2026-12-09",
+   "rationale": "Cause and effect (G2: at least 8 of 10 playtesters name the cause after a chase); the 12-06 player was caught without seeing it and learned nothing from it; a death that teaches.",
+   "answer": "Red, 2026-12-09, in 教程设计's chat (relayed by 教程设计 (local_50a0c71f, transcript f5f861e6; briefs/system.md 10:26 and 10:28) and quoted in research/tutorial/20_requests.md; a design decision, so not re-checked (rule 26)): \"Q2 加，用报警记录的口吻\" = yes, in the alarm-log voice. Under the stats line, three lines true for that run only (words are 叙事设计's): why it came, the cause of the send that began the visit ending in the catch (e.g. ALARM: RUNNING HEARD, DOOR SLAMMED, DOOR FORCED, GLASS BROKEN, STAIR KEY REMOVED, LOW-BATTERY TONE, CHARGER HEARD, or ROUTINE PATROL when no call sent it); how it found you (LOCATED: BY SIGHT, BY CONTACT, DOOR THROWN); what next (NEXT: LEVEL 0 · NEW BUILDING). Same on desktop and touch. The card comes after the run, not on the play HUD, so rule 11 holds. To build: 关卡设计 (the cause, the desktop card), 交互设计 (the touch card), 叙事设计 (the words, nine tables), 平面视觉 (layout). Not built yet."
+  },
+  {
+   "id": "A101",
+   "system": "P2",
+   "ref": "research/tutorial/20_requests.md TR6; FrontRoomsSettings (captions row, off by default)",
+   "question": "May the game ever turn captions on by itself (for example to teach the warning cues)?",
+   "recommendation": "No: captions stay off by default and only the player turns them on, in ASSIST",
+   "status": "answered",
+   "date": "2026-12-09",
+   "answer": "Red, 2026-12-09, in 教程设计's chat (relayed by 教程设计 (local_50a0c71f, transcript f5f861e6; briefs/system.md 10:26 and 10:28) and quoted in research/tutorial/20_requests.md; a design decision, so not re-checked (rule 26)): \"字母由assit 选项里开，永远不要自动开\" (字母 = 字幕) = captions stay off by default on every platform, the player turns them on in ASSIST, and nothing ever turns them on by itself. Closes TR6 with no change. A playtest facilitator switching them on by hand for half the players (the Dec 10 kit) is a test condition, not the game turning them on."
   }
  ],
  "landing_order_proposed": [

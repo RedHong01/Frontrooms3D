@@ -15,10 +15,21 @@ using UnityEngine.Rendering;
 /// Q16 kit (Kit_EvacPlacard + its lens, not on WebGL) with FrontRoomsPlacardGlow on the given cell, and gives it a READ
 /// transcript made with it (DRAFT direction words, the narrative line's to replace: FrontRoomsEgressSheetDraw.Draft*).
 ///
-/// Inert unless called: nothing here subscribes to anything. The caller parents the returned root where it should live
-/// (the wall's chunk root: it goes with its chunk, as the landing copies do) and destroys it when the chunk drops, a
-/// rebuild loses the wall, or the sheet moves (YOU ARE HERE is the sheet's own spot, so a move draws it again). A snapshot:
-/// never redrawn while it hangs (a later revisit shift may make it wrong; it stays as drawn).
+/// Inert unless called: a hung sheet listens to one thing only, FrontRoomsWorldText.Applied (below). The caller parents the
+/// returned root where it should live (the wall's chunk root: it goes with its chunk, as the landing copies do) and destroys
+/// it when the chunk drops, a rebuild loses the wall, or the sheet moves (YOU ARE HERE is the sheet's own spot, so a move
+/// draws it again). A snapshot of the map: never redrawn for it while it hangs (a later revisit shift may make it wrong; it
+/// stays as drawn).
+///
+/// v2 after the 12-06 playtest (20_design.md section 10 item 3; Red 2026-12-09, chat 墙纸箭头引导机制: "全部按推荐"):
+/// - The words follow the game's language, as A62 asks of world text (12-06: English under the 简体中文 UI). The print takes
+///   the language's copy of the word atlas when FrontRoomsWorldText lists one (LoadAtlas; 平面视觉 draws the nine copies, A.12),
+///   else English; the READ text's composed lines take the language's rows for their whole-clause templates (Say), else
+///   English whole. When the language changes while it hangs, the sheet draws itself again from the same Input in the new
+///   one (OnLanguage), as the landing copies follow it; the old print stays up until the new one is uploaded, so Ready never
+///   drops. Desktop and handhelds: WebGL is English only (its own track), so it never redraws there.
+/// - The reader's forward is up (section 8 item 3): the drawing turns the plan to wallDir, the reader's facing, as it always did.
+/// - Input.endsAtKeyDoor: the level line ends the route at a key door, which the sheet marks in place of a lone MATCH LINE.
 ///
 /// The print, per platform (one code path, sized per tier): desktop (and any device that samples BC1) 4096 x 2048 BC1 sRGB,
 /// the landing print's texel grid, about 5.3 MiB with mips, plus the glow at 2048 x 1024 BC1 (1.3 MiB); a handheld without
@@ -86,9 +97,19 @@ public sealed class FrontRoomsEgressSheet : MonoBehaviour
         /// <summary>The cell whose lamp gates the glow (normally sheetCell).</summary>
         public GridCoord glowCell;
         /// <summary>sheetCell first, then each next cell of the CALM route (4-neighbours) up to the goal cell, or up to and
-        /// including the first cell outside the window (the MATCH LINE goes there).</summary>
+        /// including the first cell outside the window (the MATCH LINE goes there), or up to and including the cell beyond a
+        /// key door (endsAtKeyDoor).</summary>
         public GridCoord[] route;
         public int routeCount;
+        /// <summary>
+        /// 20_design.md section 10 item 3 (Red 2026-12-09 "全部按推荐"): YOU ARE HERE and the goal sit inside the window; when the
+        /// goal cannot, the level line stops the route at the next key door on it and sets this. The route's last step
+        /// (route[routeCount - 2] to route[routeCount - 1]) crosses that door, every cell before it inside the window (the
+        /// cell beyond may be outside it). The sheet draws the door in safety red with its swing, glowing, stops the route short
+        /// of it and draws no MATCH LINE; the READ text says "DOOR MARKED IN RED". A last step that is not a door (or is the EXIT
+        /// door) is drawn as if this were false, and logged. False: the route ends at the goal or at a MATCH LINE, as before.
+        /// </summary>
+        public bool endsAtKeyDoor;
         /// <summary>Exit: N (FrontRoomsExitPlanner.FrontOf(exit)); Station: the route target (the TV cell).</summary>
         public GoalKind goal;
         public GridCoord goalCell;
@@ -156,14 +177,26 @@ public sealed class FrontRoomsEgressSheet : MonoBehaviour
     // ================================================================ state
     static int serial;
     FrontRoomsMapWorld map;
-    FrontRoomsEgressSheetDraw.Result made;
-    volatile bool done;
-    volatile string failed;
+    // One drawing, made on a worker (or in WebGL's steps) into its own job and taken by Update. A newer drawing (the language
+    // changed) replaces the job; an older one still running finishes into its own and is dropped with it.
+    sealed class Job
+    {
+        public FrontRoomsEgressSheetDraw.Result made;
+        public volatile string failed;
+        public volatile bool done;
+    }
+    Job job;
     bool cancelled;
     float startedAt;
     Texture2D printTex, glow;
     FrontRoomsEgressSheetDraw slices;   // WebGL: the drawing, run in steps from Update
     FrontRoomsEgressSheetDraw lease;    // WebGL: the same drawing until its arrays go back to the pool (ReleaseArrays)
+    // The call, kept to draw the sheet again in another language (OnLanguage): its input, tier and format, the language drawn in
+    bool hung;
+    Input input;
+    int tier;
+    bool bc1;
+    string drawnIn;
 
     /// <summary>The kit (inactive until Ready), its lens (not on WebGL), its glow driver.</summary>
     public GameObject Frame { get; private set; }
@@ -232,36 +265,101 @@ public sealed class FrontRoomsEgressSheet : MonoBehaviour
         else tier = FrontRoomsHandheld.Active ? 1 : 0;
         if (ForceTier >= 0) tier = Mathf.Min(2, ForceTier);
         if (ForceBc1 >= 0) bc1 = ForceBc1 == 1 && !WebGLTrack && SystemInfo.SupportsTextureFormat(TextureFormat.DXT1);
+        sheet.input = input;
+        sheet.tier = tier;
+        sheet.bc1 = bc1;
+        sheet.drawnIn = LanguageNow();
+        sheet.hung = true;
         sheet.startedAt = Time.realtimeSinceStartup;
-        if (WebGLTrack)
-        {
-            // no threads: the drawing runs from Update in steps (Slice), into the pool's arrays or ones its first step makes
-            try { sheet.slices = sheet.lease = FrontRoomsEgressSheetDraw.Begin(plan, atlas, tier, bc1); }
-            catch (System.Exception e) { sheet.failed = e.GetType().Name + ": " + e.Message; sheet.done = true; }
-        }
-        else
-        {
-            System.Threading.ThreadPool.QueueUserWorkItem(_ => sheet.Run(plan, atlas, tier, bc1));
-        }
+        sheet.Draw(plan, atlas);
         return root;
     }
 
-    // Worker: plain C# only.
-    void Run(FrontRoomsEgressSheetDraw.Plan plan, FrontRoomsEgressSheetDraw.Atlas atlas, int tier, bool bc1)
+    // A drawing of the plan with the atlas into a new job: on a worker, or on WebGL (no threads) from Update in steps (Slice),
+    // into the pool's arrays or ones its first step makes.
+    void Draw(FrontRoomsEgressSheetDraw.Plan plan, FrontRoomsEgressSheetDraw.Atlas atlas)
     {
-        try { made = FrontRoomsEgressSheetDraw.Build(plan, atlas, tier, bc1); }
-        catch (System.Exception e) { failed = e.GetType().Name + ": " + e.Message; }
-        finally { done = true; }
+        var j = job = new Job();
+        if (WebGLTrack)
+        {
+            try { slices = lease = FrontRoomsEgressSheetDraw.Begin(plan, atlas, tier, bc1); }
+            catch (System.Exception e) { j.failed = e.GetType().Name + ": " + e.Message; j.done = true; }
+        }
+        else
+        {
+            var t = tier;
+            var b = bc1;
+            System.Threading.ThreadPool.QueueUserWorkItem(_ => Run(j, plan, atlas, t, b));
+        }
+    }
+
+    // Worker: plain C# only, into its own job.
+    static void Run(Job j, FrontRoomsEgressSheetDraw.Plan plan, FrontRoomsEgressSheetDraw.Atlas atlas, int tier, bool bc1)
+    {
+        try { j.made = FrontRoomsEgressSheetDraw.Build(plan, atlas, tier, bc1); }
+        catch (System.Exception e) { j.failed = e.GetType().Name + ": " + e.Message; }
+        finally { j.done = true; }
     }
 
     void Update()
     {
         if (slices != null) { Slice(); return; }
-        if (Ready || !done || cancelled) return;
+        var j = job;
+        if (cancelled || j == null || !j.done) return;
+        job = null;
         // WebGL: once uploaded (or failed) the drawing's arrays go back to the pool, whatever Upload did
-        try { Upload(); }
+        try { Upload(j); }
         finally { ReleaseArrays(); }
     }
+
+    // ================================================================ the language (A62; 20_design.md section 10 item 3)
+    // A hung sheet follows the game's language as the landing copies do (FrontRoomsLandingPlacard.OnWorldTextApplied): desktop
+    // and handhelds only, since WebGL is English only (its own track) and never subscribes.
+    void OnEnable()
+    {
+        if (WebGLTrack) return;
+        FrontRoomsWorldText.Applied += OnLanguage;
+        // back from inactive: the language may have changed meanwhile
+        if (hung) OnLanguage();
+    }
+
+    void OnDisable()
+    {
+        if (!WebGLTrack) FrontRoomsWorldText.Applied -= OnLanguage;
+    }
+
+    // FrontRoomsWorldText.Applied: the world text has followed a new language. Draw this sheet again from its Input in it (the
+    // language's atlas and rows), the old print up until the new one is uploaded, so Ready never drops and the level line's
+    // seen test never sees it go; nothing when it was drawn in the language on screen. One drawing per change of language, a
+    // prop's texture swapped once: nothing flashes. A redraw that cannot be made leaves the sheet as drawn.
+    void OnLanguage()
+    {
+        try
+        {
+            if (!hung || cancelled) return;
+            var now = LanguageNow();
+            if (now == drawnIn) return;
+            string why;
+            var plan = ToPlan(input, out why);
+            var atlas = plan != null ? CachedAtlas(out why) : null;
+            if (atlas == null)
+            {
+                Debug.LogWarning("[Placard] live sheet A-" + Sheet + ": not drawn again in " + now + " (" + why + "); it stays as drawn");
+                return;
+            }
+            drawnIn = now;
+            startedAt = Time.realtimeSinceStartup;
+            Draw(plan, atlas);
+        }
+        catch (System.Exception e)
+        {
+            // never break the other listeners of Applied
+            Debug.LogException(e);
+        }
+    }
+
+    // The language the words follow: the world text's (the atlas: its copy, or English with none) and the game's (the rows).
+    static string LanguageNow() => FrontRoomsWorldText.AppliedCode + "/" + FrontRoomsWorldText.CurrentCode;
 
     void ReleaseArrays()
     {
@@ -274,7 +372,8 @@ public sealed class FrontRoomsEgressSheet : MonoBehaviour
     // the print the next frame (a frame of its own). Nothing is allocated here but the one log line at the end.
     void Slice()
     {
-        if (cancelled) { slices = null; return; }
+        var j = job;
+        if (cancelled || j == null) { slices = null; return; }
         var clock = System.Diagnostics.Stopwatch.GetTimestamp();
         var budget = (long)(SliceBudgetMs * 0.001 * System.Diagnostics.Stopwatch.Frequency);
         var complete = false;
@@ -289,54 +388,64 @@ public sealed class FrontRoomsEgressSheet : MonoBehaviour
         }
         catch (System.Exception e)
         {
-            failed = e.GetType().Name + ": " + e.Message;
+            j.failed = e.GetType().Name + ": " + e.Message;
             complete = true;
         }
         var ms = (float)((System.Diagnostics.Stopwatch.GetTimestamp() - clock) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
         SliceFrames++;
         if (ms > SliceMaxMs) SliceMaxMs = ms;
         if (!complete) return;
-        if (failed == null)
+        if (j.failed == null)
         {
-            made = slices.Built;
+            j.made = slices.Built;
             Debug.Log("[Placard] live sheet (webgl): drawn in " + SliceSteps + " steps over " + SliceFrames + " frames, at most "
                       + SliceMaxMs.ToString("F1") + " ms a frame (budget " + SliceBudgetMs.ToString("F1") + " ms); the upload next frame");
         }
         slices = null;
-        done = true;
+        j.done = true;
     }
 
-    // Main thread: the textures from the drawing, bound to the kit's material instance; the READ entry; the frame shown.
-    void Upload()
+    // Main thread: the textures from a drawing, bound to the kit's material instance; the READ entry; the frame shown. A redraw
+    // (OnLanguage, after Ready) swaps in its print and glow, then lets the old ones go, and gives the same READ entry its new
+    // lines; one that fails leaves the sheet as it was drawn.
+    void Upload(Job j)
     {
-        done = false;
-        if (failed != null || made == null)
+        var redraw = Ready;
+        if (j.failed != null || j.made == null)
         {
-            Debug.LogWarning("[Placard] live sheet: drawing failed (" + failed + "); the frame stays hidden");
+            if (redraw) { Debug.LogWarning("[Placard] live sheet A-" + Sheet + ": drawing it again failed (" + j.failed + "); it stays as drawn"); return; }
+            Debug.LogWarning("[Placard] live sheet: drawing failed (" + j.failed + "); the frame stays hidden");
             cancelled = true;
             return;
         }
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var r = made;
-        made = null;
+        var r = j.made;
+        j.made = null;
         var printFormat = r.bc1 ? GraphicsFormat.RGBA_DXT1_SRGB : GraphicsFormat.R8G8B8A8_SRGB;
         var glowFormat = r.bc1 ? GraphicsFormat.RGBA_DXT1_UNorm : GraphicsFormat.R8G8B8A8_UNorm;
-        printTex = MakeTexture(r.print, r.printOffsets, r.width, r.height, r.mips, printFormat, "EGRESS live print A-" + r.sheet);
-        glow = MakeTexture(r.glow, r.glowOffsets, r.glowWidth, r.glowHeight, r.glowMips, glowFormat, "EGRESS live glow A-" + r.sheet);
-        if (printTex == null || glow == null)
+        var newPrint = MakeTexture(r.print, r.printOffsets, r.width, r.height, r.mips, printFormat, "EGRESS live print A-" + r.sheet);
+        var newGlow = MakeTexture(r.glow, r.glowOffsets, r.glowWidth, r.glowHeight, r.glowMips, glowFormat, "EGRESS live glow A-" + r.sheet);
+        if (newPrint == null || newGlow == null)
         {
+            DestroyTexture(newPrint);
+            DestroyTexture(newGlow);
+            if (redraw) { Debug.LogWarning("[Placard] live sheet A-" + Sheet + ": no " + printFormat + " texture to draw it again; it stays as drawn"); return; }
             Debug.LogWarning("[Placard] live sheet: no " + printFormat + " texture; the frame stays hidden");
-            DestroyTexture(printTex);
-            DestroyTexture(glow);
-            printTex = glow = null;
             cancelled = true;
             return;
         }
+        var oldPrint = printTex;
+        var oldGlow = glow;
+        printTex = newPrint;
+        glow = newGlow;
         if (Glow != null && Glow.Instance != null)
         {
             Glow.Instance.SetTexture("_BaseMap", printTex);
             Glow.Instance.SetTexture("_EmissionMap", glow);
         }
+        // a redraw's old print and glow, now bound nowhere (none before the first upload)
+        DestroyTexture(oldPrint);
+        DestroyTexture(oldGlow);
         Sheet = r.sheet;
         MatchSheet = r.matchSheet;
         Transcript = r.transcript;
@@ -345,22 +454,30 @@ public sealed class FrontRoomsEgressSheet : MonoBehaviour
         GlowBytes = r.glow.Length;
         DrawMs = (float)(r.msRaster + r.msMips + r.msEncode);
         PrintMode = (r.bc1 ? "bc1 " : "rgba ") + r.width + (WebGLTrack ? " (webgl)" : "");
-        // READ: this sheet's transcript and regions (the landing's: plan, legend, alarm, title block)
-        TranscriptId = "placard_live_" + (++serial);
-        FrontRoomsInspectCatalog.SetTranscript(TranscriptId, r.transcript);
-        var inspectable = Frame != null ? Frame.GetComponent<FrontRoomsInspectable>() : null;
-        if (inspectable != null && inspectable.Def != null)
+        if (redraw)
         {
-            var def = inspectable.Def.Clone();
-            def.transcript = TranscriptId;
-            def.regions = Regions(r.regions);
-            inspectable.Configure(inspectable.Kit, def, FrontRoomsKitLibrary.GetInfo(FrontRoomsPlacard.KitName));
+            // the same READ entry, its lines in the new language (the regions do not change with the language)
+            FrontRoomsInspectCatalog.SetTranscript(TranscriptId, r.transcript);
         }
-        if (Frame != null) Frame.SetActive(true);
-        if (Lens != null) Lens.SetActive(true);
-        Ready = true;
+        else
+        {
+            // READ: this sheet's transcript and regions (the landing's: plan, legend, alarm, title block)
+            TranscriptId = "placard_live_" + (++serial);
+            FrontRoomsInspectCatalog.SetTranscript(TranscriptId, r.transcript);
+            var inspectable = Frame != null ? Frame.GetComponent<FrontRoomsInspectable>() : null;
+            if (inspectable != null && inspectable.Def != null)
+            {
+                var def = inspectable.Def.Clone();
+                def.transcript = TranscriptId;
+                def.regions = Regions(r.regions);
+                inspectable.Configure(inspectable.Kit, def, FrontRoomsKitLibrary.GetInfo(FrontRoomsPlacard.KitName));
+            }
+            if (Frame != null) Frame.SetActive(true);
+            if (Lens != null) Lens.SetActive(true);
+            Ready = true;
+        }
         UploadMs = (float)watch.Elapsed.TotalMilliseconds;
-        Debug.Log("[Placard] live sheet A-" + r.sheet + " hung: " + PrintMode + ", print " + (PrintBytes / 1048576f).ToString("F2") + " MiB, glow "
+        Debug.Log("[Placard] live sheet A-" + r.sheet + (redraw ? " drawn again in " + drawnIn + ": " : " hung: ") + PrintMode + ", print " + (PrintBytes / 1048576f).ToString("F2") + " MiB, glow "
                   + (GlowBytes / 1048576f).ToString("F2") + " MiB, drawn in " + DrawMs.ToString("F0") + " ms, uploaded in " + UploadMs.ToString("F1")
                   + " ms, ready " + ((Time.realtimeSinceStartup - startedAt) * 1000f).ToString("F0") + " ms after the call; " + r.scaleNote
                   + ", match " + r.matchSide);
@@ -435,10 +552,12 @@ public sealed class FrontRoomsEgressSheet : MonoBehaviour
 
     void OnDestroy()
     {
-        // the worker, if still drawing, finishes into nothing; WebGL's steps stop where they are (their arrays go back to the
-        // pool for the next sheet)
+        // the worker, if still drawing, finishes into its own job, which nothing holds now; WebGL's steps stop where they are
+        // (their arrays go back to the pool for the next sheet)
         cancelled = true;
+        hung = false;
         slices = null;
+        job = null;
         ReleaseArrays();
         if (!string.IsNullOrEmpty(TranscriptId)) FrontRoomsInspectCatalog.SetTranscript(TranscriptId, null);
         if (Glow != null && Glow.Instance != null)
@@ -449,7 +568,6 @@ public sealed class FrontRoomsEgressSheet : MonoBehaviour
         DestroyTexture(printTex);
         DestroyTexture(glow);
         printTex = glow = null;
-        made = null;
     }
 
     static void DestroyTexture(Texture t)
@@ -476,7 +594,7 @@ public sealed class FrontRoomsEgressSheet : MonoBehaviour
             routeX = new int[count], routeY = new int[count], routeCount = count,
             goal = (int)input.goal, goalX = input.goalCell.x, goalY = input.goalCell.y, exitX = input.exitCell.x, exitY = input.exitCell.y,
             exitStair = input.exitStair, exitLocked = input.exitLocked, floor = Mathf.Max(1, input.floor), stationFloor = input.stationFloor,
-            sheet = input.sheet, matchSheet = input.matchSheet,
+            sheet = input.sheet, matchSheet = input.matchSheet, keyDoorEnd = input.endsAtKeyDoor, say = Say(),
         };
         for (var i = 0; i < n; i++)
         {
@@ -495,6 +613,23 @@ public sealed class FrontRoomsEgressSheet : MonoBehaviour
         return plan;
     }
 
+    // The READ text's rows in the language on screen: each whole-clause template of the drawing's that the language's table
+    // has (FrontRoomsEgressSheetDraw.Templates; localization README section 10.2 row 6: 叙事设计's whole sentences with {0}),
+    // looked up here on the main thread, since the drawing runs on a worker and reads only this. Null in English (WebGL is
+    // English only), so nothing is looked up there. A template without a row is left out and the drawing makes that line in
+    // English whole; the Editor and development builds list each such template once (FrontRoomsLanguage.Misses).
+    static Dictionary<string, string> Say()
+    {
+        if (FrontRoomsLanguage.IsEnglish) return null;
+        var say = new Dictionary<string, string>(System.StringComparer.Ordinal);
+        foreach (var english in FrontRoomsEgressSheetDraw.Templates())
+        {
+            var row = FrontRoomsLanguage.T(english);
+            if (!string.IsNullOrEmpty(row) && !string.Equals(row, english, System.StringComparison.Ordinal)) say[english] = row;
+        }
+        return say;
+    }
+
     static void SideTo(FrontRoomsEgressSheetDraw.Plan plan, int s, Side side)
     {
         plan.kind[s] = (byte)side.kind;
@@ -504,13 +639,15 @@ public sealed class FrontRoomsEgressSheet : MonoBehaviour
     }
 
     // ================================================================ the words: A.12's generator's atlas and its layout
-    [System.Serializable] sealed class LayoutWord { public string key = null, style = null; public int[] rect = null; public float[] origin = null; public float adv = 0f, cap = 0f, rot = 0f; }
+    // inkMm: on a language's match line label heads only (mm of ink over and under the baseline; MatchLine places by it)
+    [System.Serializable] sealed class LayoutWord { public string key = null, style = null; public int[] rect = null; public float[] origin = null, inkMm = null; public float adv = 0f, cap = 0f, rot = 0f; }
     [System.Serializable] sealed class LayoutBand { public string block = null, ink = null; public int[] rect = null, texel = null; }
     [System.Serializable] sealed class Layout { public int[] wordsAtlas = null, swatchAtlas = null; public LayoutWord[] words = null; public LayoutBand[] bands = null, swatches = null; }
 
     // The atlas of the language on screen (FrontRoomsWorldText.AppliedCode, the key its loader reads by), loaded on the main
     // thread at the first Hang in that language and kept: read-only once made, so the workers drawing at once all read the
-    // one copy (3.5 MB). Another language loads its own; the old one goes with the last drawing that holds it.
+    // one copy (3.7 MB: the 2048 x 1756 words and the swatch). Another language loads its own; the old one goes with the last
+    // drawing that holds it.
     static FrontRoomsEgressSheetDraw.Atlas atlasCache;
     static string atlasCode;
 
@@ -563,7 +700,8 @@ public sealed class FrontRoomsEgressSheet : MonoBehaviour
             FrontRoomsEgressSheetDraw.FlipRows(atlas.swatch, 0, atlas.swatchW, atlas.swatchH, 4);
             foreach (var w in layout.words)
                 if (w != null && w.rect != null && w.rect.Length == 4 && w.origin != null && w.origin.Length == 2)
-                    atlas.AddWord(w.key, w.style, w.rect[0], w.rect[1], w.rect[2], w.rect[3], w.origin[0], w.origin[1], w.adv, w.cap, w.rot);
+                    atlas.AddWord(w.key, w.style, w.rect[0], w.rect[1], w.rect[2], w.rect[3], w.origin[0], w.origin[1], w.adv, w.cap, w.rot,
+                        w.inkMm != null && w.inkMm.Length == 2 ? new double[] { w.inkMm[0], w.inkMm[1] } : null);
             if (layout.bands != null)
                 foreach (var b in layout.bands)
                     if (b != null && b.rect != null && b.rect.Length == 4 && b.texel != null && b.texel.Length == 2)

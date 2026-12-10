@@ -4,8 +4,39 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
+/// The picture's one hardware cursor (game visual, 2026-12-09; power_on 20_design section 3.3: "VGA's underline cursor: scan lines
+/// 13-14 of the 16-line cell, columns 0-7, the cell's foreground"; "The raster has no cursor today (FrontRoomsTerminalRaster.shader);
+/// [game visual] adds it as the picture's one cursor (column, row, on)"). Only the PC's boot lights it, under the BIOS and DOS lines
+/// (FrontRoomsTerminalBoot.Cursor); the program switches it off (41 section 3.5 holds: a machine's own prompt is where one types).
+/// Its blink is the boot's clock (0.34 s a state): each state is one render of the picture, never a shader time.
+/// </summary>
+public struct TerminalCursor
+{
+    public int col, row;
+    public bool on;
+
+    public TerminalCursor(int col, int row, bool on)
+    {
+        this.col = col;
+        this.row = row;
+        this.on = on;
+    }
+
+    /// <summary>No cursor (every program's state).</summary>
+    public static readonly TerminalCursor Off = default;
+
+    /// <summary>Lit, and on a cell of the 80 x 25 grid.</summary>
+    public bool Shows => on && col >= 0 && row >= 0 && col < FrontRoomsTerminalGrid.Cols && row < FrontRoomsTerminalGrid.Rows;
+
+    /// <summary>The same picture: both unlit, or both lit on the same cell.</summary>
+    public bool Same(in TerminalCursor other) => Shows == other.Shows && (!Shows || (col == other.col && row == other.row));
+}
+
+/// <summary>
 /// The terminal's picture (41 section 3.1): the 80 x 25 grid as VGA text mode, 720 x 400 at 2x = 1440 x 800, whole
 /// pixels, with mips. Rendered only when the grid changes (a key, the clock's minute, a face swap): never per frame.
+/// The power-on (2026-12-09) adds the picture's one cursor (<see cref="TerminalCursor"/>): a render's third input, in both paths;
+/// with no cursor every pixel is as before.
 ///   GPU (default): the cells (80 x 25 RGBA8, 8 KB) are uploaded and one offscreen procedural draw of
 ///     Hidden/FrontRooms/TerminalRaster fills a 1440 x 800 sRGB RenderTexture, then its mips are generated on the GPU.
 ///     5.9 MiB per picture, GPU only (no CPU copy).
@@ -27,6 +58,9 @@ public sealed class FrontRoomsTerminalRaster : IDisposable
     static readonly int CellsId = Shader.PropertyToID("_TermCells");
     static readonly int FontId = Shader.PropertyToID("_TermFont");
     static readonly int PaletteId = Shader.PropertyToID("_TermPalette");
+    static readonly int CursorId = Shader.PropertyToID("_TermCursor");
+    /// <summary>The cursor's scan lines in the 16-line cell (VGA's default underline) and its dots (0-7; the 9th column stays blank).</summary>
+    public const int CursorTop = 13, CursorBottom = 14, CursorDots = 8;
 
     readonly bool gpu;
     RenderTexture rt;
@@ -130,7 +164,10 @@ public sealed class FrontRoomsTerminalRaster : IDisposable
     /// <summary>The GPU picture's content was lost (a device reset on some platforms): the owner renders it again.</summary>
     public bool Lost => gpu && rt != null && !rt.IsCreated();
 
-    public void Render(FrontRoomsTerminalGrid grid, FrontRoomsTerminalFace face)
+    public void Render(FrontRoomsTerminalGrid grid, FrontRoomsTerminalFace face) => Render(grid, face, TerminalCursor.Off);
+
+    /// <summary>The grid as the picture, with the picture's one cursor (<see cref="TerminalCursor"/>; Off: no cursor).</summary>
+    public void Render(FrontRoomsTerminalGrid grid, FrontRoomsTerminalFace face, TerminalCursor cursor)
     {
         if (grid == null || face == null) return;
         var sw = Stopwatch.StartNew();
@@ -149,6 +186,8 @@ public sealed class FrontRoomsTerminalRaster : IDisposable
             props.SetTexture(CellsId, cells);
             props.SetTexture(FontId, face.GlyphTexture);
             props.SetVectorArray(PaletteId, palette);
+            // a uniform, no keyword: (column, row, lit) of the one cursor; z 0 draws none
+            props.SetVector(CursorId, cursor.Shows ? new Vector4(cursor.col, cursor.row, 1f, 0f) : Vector4.zero);
             cmd.Clear();
             cmd.SetRenderTarget(rt, 0);
             cmd.DrawProcedural(Matrix4x4.identity, material, 0, MeshTopology.Triangles, 3, 1, props);
@@ -158,7 +197,7 @@ public sealed class FrontRoomsTerminalRaster : IDisposable
         else
         {
             if (cpuTexture == null) return;
-            RasterCpu(grid, face, cpuPixels);
+            RasterCpu(grid, face, cpuPixels, cursor);
             cpuTexture.SetPixelData(cpuPixels, 0);
             cpuTexture.Apply(true, false);
         }
@@ -173,13 +212,19 @@ public sealed class FrontRoomsTerminalRaster : IDisposable
     /// glyph (W18) is 16 dots in its two 9-dot cells with one blank dot each side: its left half on dots 1-8 of the left
     /// cell, its right half on dots 0-7 of the right cell.
     /// </summary>
-    public static void RasterCpu(FrontRoomsTerminalGrid grid, FrontRoomsTerminalFace face, Color32[] dst)
+    public static void RasterCpu(FrontRoomsTerminalGrid grid, FrontRoomsTerminalFace face, Color32[] dst) => RasterCpu(grid, face, dst, TerminalCursor.Off);
+
+    /// <summary>The CPU raster with the picture's one cursor: its cell's dots 0-7 on scan lines 13-14 in the cell's foreground
+    /// (the shader's rule, whatever the glyph or the cell's kind).</summary>
+    public static void RasterCpu(FrontRoomsTerminalGrid grid, FrontRoomsTerminalFace face, Color32[] dst, TerminalCursor cursor)
     {
         var line = new Color32[Width];
+        var lit = cursor.Shows;
         for (var row = 0; row < FrontRoomsTerminalGrid.Rows; row++)
         {
             for (var fy = 0; fy < DotH; fy++)
             {
+                var cursorLine = lit && row == cursor.row && fy >= CursorTop && fy <= CursorBottom;
                 for (var col = 0; col < FrontRoomsTerminalGrid.Cols; col++)
                 {
                     var code = grid.Glyph(col, row);
@@ -189,6 +234,7 @@ public sealed class FrontRoomsTerminalRaster : IDisposable
                     var bg = FrontRoomsTerminalPalette.Bg(a);
                     var bits = face.Row(code, fy);
                     var nine = FrontRoomsTerminalFace.NinthColumn(code) && (bits & 1) != 0;
+                    var under = cursorLine && col == cursor.col;
                     var x0 = col * DotW * Scale;
                     for (var x = 0; x < DotW; x++)
                     {
@@ -196,6 +242,7 @@ public sealed class FrontRoomsTerminalRaster : IDisposable
                         if (kind == FrontRoomsTerminalGrid.WideLeft) on = x >= 1 && (bits >> (8 - x) & 1) != 0;
                         else if (kind == FrontRoomsTerminalGrid.WideRight) on = x < 8 && (bits >> (7 - x) & 1) != 0;
                         else on = x < 8 ? (bits >> (7 - x) & 1) != 0 : nine;
+                        if (under && x < CursorDots) on = true;
                         var c = on ? fg : bg;
                         line[x0 + x * 2] = c;
                         line[x0 + x * 2 + 1] = c;

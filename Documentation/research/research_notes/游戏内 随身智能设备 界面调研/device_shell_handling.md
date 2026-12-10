@@ -350,3 +350,19 @@ Evidence is thinner here. What exists says: give the device its own large, centr
 - Not researched because the shared search budget ran out: Mystic Messenger (real-time chat rooms; only a fan-engine document was seen), Lifeline (real-time notifications), Duskwood, Sara Is Missing, Dead Space mobile (2011), Firewatch's held map.
 - No study found on landscape grips in mobile 3D games or on raise/lower gestures for in-game devices on touch screens.
 - Apple's exact minimum target and text sizes not page-confirmed in this session.
+
+## The iPad's right-edge bring-back swipe (A94, 系统设计, 2026-12-06)
+
+Red, 12-06 13:44:50: "目前在ipad端的时候，召唤出手机也就是从屏幕右侧往中间滑动的 区域判定有一些严格，以至于玩家很多时候容易滑动不出来手机，我需要你research专业的苹果触碰交互，去判断这种问题屏幕侧滑应该怎么做和优化。"
+
+**What main does (FrontRoomsPhoneGesture.ClassifyBand, measured 12-06):** a touch must begin in a 30 pt band at the right edge (BandWidth); it waits until it has moved 8 pt (BandSlop); it brings the phone back only if those 8 pt came within 0.25 s of touch-down (BandWindow) and point inward within ±40° (PushConeDeg); otherwise it is a look. A second finger already looking, or a fast leftward look lifted under 0.4 s ago, makes it a look at once. The Unity iOS build defers no system edge gestures (ProjectSettings deferSystemGesturesMode: 0).
+
+**What Apple and Unity say:**
+- The HIG asks apps not to interfere with system screen-edge gestures, with one exception: an immersive app such as a game may use edge protect, where the first swipe goes to the app and a second swipe to the system, used sparingly ([HIG, Gestures](https://developer.apple.com/design/human-interface-guidelines/gestures)).
+- UIKit's `preferredScreenEdgesDeferringSystemGestures` (iPadOS 11+) is that switch: system edge gestures win unless the app names the edges ([UIKit](https://developer.apple.com/documentation/uikit/uiviewcontroller/preferredscreenedgesdeferringsystemgestures)). Unity exposes it as PlayerSettings.iOS.deferSystemGesturesMode, per edge, and as iOS.Device.deferSystemGesturesMode at run time ([Unity](https://docs.unity3d.com/ScriptReference/PlayerSettings.iOS-deferSystemGesturesMode.html)). A developer report shows deferral is not always honoured at the bottom edge (Reachability), so it must be tested on a device ([Apple forums](https://developer.apple.com/forums/thread/797889)).
+- iPadOS 26.1 brought Slide Over back: a parked Slide Over window is restored by a swipe in from the right edge, the very swipe our phone uses ([MacRumors](https://www.macrumors.com/2025/11/03/apple-releases-ipados-26-1/)).
+- Apple documents no edge-band width for its own edge-pan recogniser; the HIG's minimum touch target is 44 pt.
+
+**Why it fails on an iPad:** the 30 pt band is under the 44 pt target, and a thumb on a landscape iPad (bezel, case) often lands outside it, so the start reads as a look; a thumb that rests before it moves misses the 0.25 s window; with a parked Slide Over window the system can take the swipe.
+
+**Ruling (系统设计, A94; Red can overrule):** on the iPad and the Duo's inner display the band is 48 pt from the safe area's right edge (iPhones and the Duo's outer display keep 30 pt, where the look area is narrow); the 8 pt inward start may come within 0.5 s and inside ±45°; the look-protection rules stay; while a run is in play with the phone aside, the iPad defers the right edge's system gestures (edge protect, set at run time and cleared in menus and on the title), so the first swipe brings the phone and a second reaches Slide Over. The groove cue and PHONE BY TAP stay as A78 has them. Device test: 20 tries each, resting thumb and quick flick, at least 19 bring the phone; fast looks begun near the edge still look; with Slide Over parked, the first swipe brings the phone and the second shows Slide Over.

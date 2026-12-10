@@ -205,8 +205,36 @@ public sealed class FrontRoomsTerminalGrid
         return width;
     }
 
-    // A big glyph's own width in cells and the gap after it (one block column, or one column for a half-block glyph).
-    static int Advance(char c, FrontRoomsTerminalFace.BlockAlphabet abc, int cellsPerPixel) => abc.IsHalf(c) ? abc.HalfWidth : abc.Width * cellsPerPixel;
+    /// <summary>The width in cells <see cref="BlockText"/> needs for the whole string, unclipped (0 for no string or no alphabet).</summary>
+    public static int BlockCells(string s, FrontRoomsTerminalFace.BlockAlphabet abc, int cellsPerPixel = 2)
+    {
+        if (string.IsNullOrEmpty(s) || abc == null || (abc.Width == 0 && abc.HalfWidth == 0)) return 0;
+        var width = 0;
+        for (var k = 0; k < s.Length; k++) width += (k > 0 ? Gap(s[k - 1], abc, cellsPerPixel) : 0) + Advance(s[k], abc, cellsPerPixel);
+        return width;
+    }
+
+    /// <summary>
+    /// Big type that never cuts a word: <see cref="BlockText"/> when the whole string fits the 80 columns; a longer one is written
+    /// whole as one plain row, centred, on the middle row of the block's height (2026-12-09: the reception's placeholder headline
+    /// SECURITY DESK needed 154 cells and showed as SECURI). It still counts as clipped, so the content check (41 AT-C7) goes on
+    /// flagging words too long for their block type. Returns the width written, in cells.
+    /// </summary>
+    public int BlockTextFit(string s, FrontRoomsTerminalFace.BlockAlphabet abc, int top, byte a, int cellsPerPixel = 2)
+    {
+        if (BlockCells(s, abc, cellsPerPixel) <= Cols) return BlockText(s, abc, top, a, cellsPerPixel);
+        Clipped++;
+        var h = Mathf.Max(1, abc.Height > 0 ? abc.Height : (abc.HalfHeight + 1) / 2);
+        return PutCentred(top + (h - 1) / 2, s, a);
+    }
+
+    // A big glyph's own width in cells and the gap after it (one block column, or one column for a half-block glyph). A space in
+    // half-block type advances half its cell, (HalfWidth + 1) / 2 columns, and keeps the one-column gaps either side (the line's
+    // letter spacing): a half-em word space, as WORLD_TYPE section 3b sets it (平面视觉, 2026-12-09, after our tube check of the
+    // CJK faces: with a whole 10-column cell "2 未读", "未読 2" and "2건 안읽음" read as two words that do not belong together;
+    // 43 of 80 columns become 38, 65 become 60). Block type (English) keeps its whole-glyph space.
+    static int Advance(char c, FrontRoomsTerminalFace.BlockAlphabet abc, int cellsPerPixel) =>
+        abc.IsHalf(c) ? (c == ' ' ? (abc.HalfWidth + 1) / 2 : abc.HalfWidth) : abc.Width * cellsPerPixel;
     static int Gap(char c, FrontRoomsTerminalFace.BlockAlphabet abc, int cellsPerPixel) => abc.IsHalf(c) ? 1 : cellsPerPixel;
 
     /// <summary>Copy another grid's cells (only real changes move <see cref="Version"/>).</summary>

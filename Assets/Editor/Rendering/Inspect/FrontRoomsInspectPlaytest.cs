@@ -394,7 +394,7 @@ public static class FrontRoomsInspectPlaytest
         "glow_dot", 106f, 71.7f, 6.7f, 6.7f,   // the YOU ARE HERE dot (glow ink)
         "glow_exit", 259f, 112.5f, 17f, 5.5f,  // EXIT over the stair door (glow ink, 5 mm)
         "glow_paper", 259f, 105f, 17f, 6f,     // blank paper just above it
-        "line1", 26f, 222.5f, 79f, 6.5f,       // 1 WALK, DO NOT RUN. (5.0 mm, white on red)
+        "line1", 26f, 222.5f, 109f, 6.5f,      // 1 WALK SLOWLY AND QUIETLY. (the first of its two lines since 12-09 W1; 5.0 mm, white on red)
         "fineprint", 140.5f, 212f, 142f, 5f,   // ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM. (3.6 mm)
         "legend", 296f, 46f, 118f, 158f,       // the legend region (examine.json)
         "plan", 20f, 46f, 268f, 158f,          // the plan region (examine.json)

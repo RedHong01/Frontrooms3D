@@ -35,6 +35,12 @@ Shader "FrontRooms/Surface"
         [Toggle(_EMISSION)] _UseEmission ("Emission", Float) = 0
         _EmissionMap ("Emission", 2D) = "white" {}
         [HDR] _EmissionColor ("Emission colour", Color) = (0, 0, 0, 1)
+        // V1, the lamp lens dims with its lamp (research/relay_pursuit/50_lamp_territory.md section 3.1 "V1, the lenses dim";
+        // research/lamp_warn/10_lamp_look_check.md "V1: make the lens dip"): the map writes each lamp lens's override dip
+        // here in the lens's own property block (FrontRoomsMapWorld.WriteEmission: the override layer's multiplier, exactly 1
+        // with no override), and ForwardLit multiplies the emission by pow(dip, k) on top of the linear dip _EmissionColor
+        // already carries (FRLampDip below). Every renderer whose block never carries it reads this default, 1: unchanged.
+        [HideInInspector] _FR_LampDip ("Lamp lens dip (the map's per-lens block; 1 = none)", Float) = 1
 
         // EXIT sign diffusers (research/exit_sign/10_spec.md §7.2): with this on, emission =
         // dot(field.rgb, _LampField.rgb) * field.a * _EmissionColor (field: R lamp A, G lamp B,
@@ -243,6 +249,10 @@ Shader "FrontRooms/Surface"
             // Thin translucent laminate (_FR_TRANSLUCENT): in every pass, so the SRP batcher layout never changes.
             half4 _TransTint;
             float4 _TransParams;
+            // V1, the lamp lens dip (the map's per-lens block; 1 everywhere else): in every pass, so the SRP batcher layout
+            // never changes. A renderer with a property block is drawn outside the SRP batcher anyway (every map lens already
+            // carries one for _EmissionColor), and the block's value replaces the material's here, as _EmissionColor's does.
+            half _FR_LampDip;
         CBUFFER_END
 
         // _BaseMap, _BumpMap and _EmissionMap come from URP's SurfaceInput,
@@ -3148,6 +3158,36 @@ Shader "FrontRooms/Surface"
         #endif
         #endif
 
+        #if defined(_EMISSION) && !defined(SHADER_API_GLES3) && !defined(SHADER_API_WEBGPU)
+            // ---------------------------------------------------------------- V1, the lamp lens dims with its lamp
+            // The W1 warning sags every live lamp of the player's room set (research/relay_pursuit/50_lamp_territory.md section 3.1,
+            // A97 / A98, decided by Red 2026-12-09 in the system line's lamp-warning chat: all as recommended). The map already writes
+            // a sagging lamp's lens its LINEAR dip (_EmissionColor = the lamp's glow x max(0.04, level)), but a lit lens sits on the
+            // tonemapper's shoulder: measured 10-22, the rendered lens lost 0.7-6.6 % (linear) while its lamp fell 39-45 %
+            // (research/lamp_warn/10_lamp_look_check.md section 3, VL330), so the source stayed white while the room dimmed and the
+            // dip read as "the picture pumped". V1 multiplies the emission by pow(dip, k) on top of that, so the rendered lens
+            // follows its lamp. The spec's bar: the lens loses at least 0.8 x (1 - dip) of its display-linear luminance (at least
+            // 50 % linear in the hold of the brown-out's x0.30-0.40 sag); k swept 1.0-4 on a clone capture, and Red picked k 1.0
+            // (2026-12-09 15:10, 游戏视觉's chat, sheet lamp_dip_k_for_red.jpg): the lens dims with the room and still reads as lit.
+            // k is the global _FR_LampDipK while a tool holds it above 0 (the clone's sweep: Shader.SetGlobalFloat), else
+            // FR_LAMP_DIP_K. Not a material property: one number holds for every lens material (the L03 troffer, O-C's pendant,
+            // Lo-C's wrap, P1-A's wall box, the flat zone lenses), no saved material can keep an old value, and a global is no
+            // per-material property, so the SRP batcher layout is untouched. No keyword (the variants are at the Windows build's
+            // compile limit). A lens with no dip (the default 1, or the map's exact 1 outside an override) takes exactly 1, so its
+            // emission is bit-identical; max(dip, 0.0001) keeps pow's log2 finite at a dip of 0 (a full Shed, multiplier 0, the
+            // spec's item 6: the lens then goes to about 0). WebGL compiles it out (the spec: "desktop first, handhelds with it, WebGL decided
+            // apart (RULES 5)"): WebGL's lenses are as before; iPhone and iPad (Metal) take it with the desktop. GlassRT's reflected
+            // lenses take the same factor (FrontRoomsGlassRTSystem.LensDip), so a lens and its reflection in glass dim together.
+            half _FR_LampDipK;
+            #define FR_LAMP_DIP_K 1.0h
+
+            half FRLampDip()
+            {
+                half k = _FR_LampDipK > 0.0h ? _FR_LampDipK : FR_LAMP_DIP_K;
+                return _FR_LampDip < 1.0h ? (half)pow(max(_FR_LampDip, 0.0001h), k) : 1.0h;
+            }
+        #endif
+
             void Frag(Varyings input, out half4 outColor : SV_Target0
             #ifdef _WRITE_RENDERING_LAYERS
                 , out uint outRenderingLayers : SV_Target1
@@ -3449,6 +3489,10 @@ Shader "FrontRooms/Surface"
                 s.emission = dot(lampField.rgb, (half3)_LampField.rgb) * lampField.a * _EmissionColor.rgb;
             #else
                 s.emission = SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, uv).rgb * _EmissionColor.rgb;
+            #endif
+            #if !defined(SHADER_API_GLES3) && !defined(SHADER_API_WEBGPU)
+                // V1: the lamp lens's own dip on top of its linear one (FRLampDip; exactly 1 on every renderer without one)
+                s.emission *= FRLampDip();
             #endif
             #endif
 

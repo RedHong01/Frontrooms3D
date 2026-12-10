@@ -296,7 +296,10 @@ PLATFORM = """  - serializedVersion: 4
 # iOS and Android: two 11-bit channels, 1 byte a texel), RG16 62 (WebGL: R8G8 is core in WebGL2, BC5 needs an
 # extension mobile browsers lack; the precedent is FrontRoomsPrintArray). A stub (32 px per slice) keeps a tier's
 # sheet out of another tier's memory: the shader takes the tier's own sheet, so the stub is never sampled.
+# On iOS, Android and WebGL the stub is 64 px (STUB_HANDHELD): at 32 px Unity 6000.6.3f1 segfaults importing the
+# 64-slice Fine sheets for those targets (reproduced 2026-12-09; 64 px imports cleanly on iOS and WebGL).
 STUB = 32
+STUB_HANDHELD = 64
 FORMATS = {"Standalone": 27, "iOS": 43, "Android": 43, "WebGL": 62}
 
 
@@ -306,7 +309,7 @@ def slice_sizes(name, n):
             "Long": ("Standalone", "iOS", "Android", "WebGL")}[name]
     out = {}
     for t in ("Standalone", "iOS", "Android", "WebGL"):
-        out[t] = n if t in full else STUB
+        out[t] = n if t in full else (STUB if t == "Standalone" else STUB_HANDHELD)
     if name == "Long":
         out["WebGL"] = 64          # WebGL keeps its whole data file in memory: the long cascade at 64 px (3.75 cm)
     return out

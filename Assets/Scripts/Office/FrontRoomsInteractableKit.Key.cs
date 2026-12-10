@@ -20,6 +20,54 @@ public static partial class FrontRoomsInteractableKit
     /// (Prop_ChromeSatin), the building's original against the door key's satin brass.</summary>
     public const string KeyNickelFrom = "Prop_Aluminium", KeyNickelTo = "Prop_ChromeSatin";
 
+    /// <summary>
+    /// Door face (门脸; research/ui_key_icon/two_keys/40_door_face.md; Red 2026-12-09 14:00:21 in 关卡设计's chat: "这个可以，并且HUD上可以
+    /// 也把staira给做出来，如果太小可以只显示一个白色的横杠，同时前面警卫室的门的锁的钥匙扣可以直接上面写一个Security字样"): a key's fob is a piece of
+    /// the door it opens. 3D建模's kits (requested 2026-12-09: W/structures_assets/key_fobs/world/request_3d_fob_kits.txt):
+    /// - StairFobKit, the stair key (GO): the putty SQUARE 38 x 38 R 3 in Stair_DoorSteel, a 1.5 mm Stair_DoorFrame edge and a
+    ///   24 x 24 window holding the EXIT's own STAIR A plate (FrontRoomsKeyFobPlate on the plate slot, StairFobPlateSlot);
+    /// - DoorFobKit, the door key (E1 / E2): the bronze disc (38 mm) in Prop_SteelBrown with a satin chrome edge. Its SECURITY face
+    ///   waits for Red (printed on the disc, or a small black plate in a window), so it stays off (DoorFaceDoorFobShipped) even
+    ///   when the kit is in the build.
+    /// Until its kit is in the build (and on) a key keeps today's tag: Kit_KeyTag_Long_White with STAIR A at DeskFobScale, or
+    /// Kit_KeyTag_Round_White with the floor token at DoorFobScale, exactly as before (TagKitFor).
+    /// </summary>
+    public const string StairFobKit = "Kit_KeyTag_Square_Putty", DoorFobKit = "Kit_KeyTag_Round_Bronze";
+
+    /// <summary>Door face: the stair fob's window slot, the STAIR A plate's own (Stair_Plate; its UVs in the plate's metres).</summary>
+    public const string StairFobPlateSlot = FrontRoomsStairKit.PlateName;
+
+    /// <summary>Door face: the stair fob is shipped on (Red's GO, 12-09): it hangs as soon as StairFobKit is in the build. Tools
+    /// and captures may turn it off (the stair key's long tag again).</summary>
+    public const bool DoorFaceStairFobShipped = true;
+    public static bool DoorFaceStairFobOn = DoorFaceStairFobShipped;
+
+    /// <summary>Door face: the door fob is shipped OFF until Red has picked its SECURITY face and it is in DoorFobKit (pending,
+    /// 12-09). Tools and the clone-only preview may turn it on.</summary>
+    public const bool DoorFaceDoorFobShipped = false;
+    public static bool DoorFaceDoorFobOn = DoorFaceDoorFobShipped;
+
+    /// <summary>Door face: a door-face fob's scale at rest (a hook, a surface): 40_door_face Q5 (a), recommended, the stair fob's
+    /// today (FrontRoomsKeyIdentity.DeskFobScale); Red's answer is still open. In the hand and in a lock the fob's own size, as
+    /// every tag (FrontRoomsKeyAssembly).</summary>
+    public const float DoorFaceRestScale = 1.5f;
+
+    /// <summary>
+    /// The tag kit DressKey hangs on an identity's key: the door-face fob when its kit is in the build and it is on (StairFobKit
+    /// for the stair key's desk fob, DoorFobKit for the door key), else the identity's own tag (FrontRoomsKeyIdentity.TagKit).
+    /// The kits are looked for quietly: no missing-model warning while they are not in the build.
+    /// </summary>
+    public static string TagKitFor(FrontRoomsKeyIdentity id)
+    {
+        if (id.deskFob && DoorFaceStairFobOn && FrontRoomsKitLibrary.Has(StairFobKit, true)) return StairFobKit;
+        if (id.doorFob && DoorFaceDoorFobOn && FrontRoomsKitLibrary.Has(DoorFobKit, true)) return DoorFobKit;
+        return id.TagKit;
+    }
+
+    /// <summary>Door face: a door-face fob kit (StairFobKit, DoorFobKit): no floor token, DoorFaceRestScale at rest, hung face-on
+    /// to the room in front of its key (FrontRoomsKeyAssembly).</summary>
+    public static bool IsDoorFaceFob(string tagKit) => tagKit == StairFobKit || tagKit == DoorFobKit;
+
     // The blank for an identity (FrontRoomsKeyIdentity.KeyKit), or the zone blank when that kit is not in the build.
     static string BlankFor(FrontRoomsKeyIdentity id)
     {
@@ -40,7 +88,7 @@ public static partial class FrontRoomsInteractableKit
     public static FrontRoomsKeyAssembly DressKey(Transform root, FrontRoomsKeyIdentity id, KeyPlacement placement, bool trigger)
     {
         if (DisableKeyDressForTools || !DressAllowed || root == null) return null;
-        var tagKit = id.TagKit;
+        var tagKit = TagKitFor(id);
         var keyKit = BlankFor(id);
         if (!FrontRoomsKitLibrary.Has(keyKit) || !FrontRoomsKitLibrary.Has(KeyRingKit) || !FrontRoomsKitLibrary.Has(tagKit)) return null;
         GameObject keyGo = null, ringGo = null, tagGo = null;
@@ -50,14 +98,20 @@ public static partial class FrontRoomsInteractableKit
             keyGo = KeyParts.Spawn(keyKit, root, KeyPartLabel);
             ringGo = KeyParts.Spawn(KeyRingKit, root, KeyRingLabel);
             tagGo = KeyParts.Spawn(tagKit, root, KeyTagLabel);
+            var doorFace = IsDoorFaceFob(tagKit);
+            // Door face (12-09): a door-face fob at DoorFaceRestScale at rest, its own size in the hand and in a lock.
+            if (doorFace) tagGo.transform.localScale = Vector3.one * DoorFaceRestScale;
             // The station's desk fob (30L S11): the white long tag at 1.5x at rest; the assembly brings it to its own size in
             // the hand and in a lock (KP-1 swap, unlock shot). Its hole is its origin, so it still hangs from the ring.
-            if (id.deskFob) tagGo.transform.localScale = Vector3.one * FrontRoomsKeyIdentity.DeskFobScale;
+            else if (id.deskFob) tagGo.transform.localScale = Vector3.one * FrontRoomsKeyIdentity.DeskFobScale;
             // TWO-KEYS (option C): the door fob, a 76 mm disc at rest, its own size in the hand and in a lock (as the desk fob).
             else if (id.doorFob) tagGo.transform.localScale = Vector3.one * FrontRoomsKeyIdentity.DoorFobScale;
-            SetTagToken(tagGo, id);
+            // Door face: a door-face fob prints no floor token (Q2 a; it has no Prop_KeyTagNo slot); the stair fob's window takes
+            // the EXIT's own STAIR A plate.
+            if (doorFace) DressDoorFace(tagGo, tagKit);
+            else SetTagToken(tagGo, id);
             assembly = root.gameObject.AddComponent<FrontRoomsKeyAssembly>();
-            assembly.Init(id, keyGo.transform, ringGo.transform, tagGo.transform);
+            assembly.Init(id, keyGo.transform, ringGo.transform, tagGo.transform, tagKit);
             HookFloorToken();
             var pose = placement == KeyPlacement.HostHung ? KeyPose.Hung : placement == KeyPlacement.SurfaceOverEdge ? KeyPose.OverEdge : KeyPose.Flat;
             assembly.PoseRest(pose, Quaternion.identity);
@@ -92,6 +146,18 @@ public static partial class FrontRoomsInteractableKit
         if (info != null && !info.TryAnchor("key_hook", out hook)) hook = new Vector3(0f, 1.476f, .018f);
         keyHook = new Pose(host.transform.TransformPoint(hook), host.transform.rotation);
         return host.transform;
+    }
+
+    static bool plateSlotWarned;
+
+    // Door face: the stair fob's window takes the EXIT's own STAIR A plate (FrontRoomsKeyFobPlate holds the set and lets it go with
+    // the tag). The door fob's face stays as modelled (blank) until Red's SECURITY is in its kit.
+    static void DressDoorFace(GameObject tag, string tagKit)
+    {
+        if (tagKit != StairFobKit) return;
+        if (FrontRoomsKeyFobPlate.Attach(tag, StairFobPlateSlot, FrontRoomsStairSigns.Plate.LetterA) != null || plateSlotWarned) return;
+        plateSlotWarned = true;
+        Debug.LogWarning("[FrontRooms] " + tagKit + ": no STAIR A plate on its window (no " + StairFobPlateSlot + " slot, or the plate set is missing)");
     }
 
     /// <summary>The unlock shot's key (contract M4): a transient assembly with no trigger, on the Default layer.</summary>

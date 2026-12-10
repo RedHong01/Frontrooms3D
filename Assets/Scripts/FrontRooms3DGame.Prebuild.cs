@@ -1470,6 +1470,8 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
             var rearCell = slot.CellOf(doorPoint + new Vector3(0f, 0f, half - rows * MapGrid.CellSize));
             var startArea = new RectInt(startDoorCell.x - StartAreaHalfCells, rearCell.y, StartAreaHalfCells * 2 + 1, startDoorCell.y - rearCell.y);
             slot.SetStartArea(startArea, startDoorCell);
+            // Red 2026-12-09: floor 1's key cabinet held shut from its first build until the sign-in (FrontRooms3DGame.Reception.cs).
+            ReceptionHoldCabinet(profile);
             if (stationPlan != null) HoldStation();
             ReceptionRunBegin(profile);
             floor = 1;

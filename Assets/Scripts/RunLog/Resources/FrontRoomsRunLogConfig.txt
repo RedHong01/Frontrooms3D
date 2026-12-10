@@ -1,0 +1,13 @@
+# FrontRooms run log (line telemetry). One key=value per line; '#' starts a comment.
+# endpoint: the line's Cloudflare Worker (Tools/runlog/worker). Empty = record on the device only, never send.
+endpoint=
+# privacy: the privacy notice the consent card links to (the same Worker serves it at /privacy).
+privacy=
+# rotating: this build's rotating post-run question (research/player_data/10_design.md section 4.2).
+rotating=red_10min
+# playtest=1 only in a Mac TestFlight build clone (the App Store build line); never in main and never in a build
+# that goes to App Review. iOS needs nothing here: a TestFlight install is told by its sandbox receipt.
+playtest=0
+# build_number and sha: optional, filled in a build clone (iOS reads CFBundleVersion itself).
+build_number=
+sha=

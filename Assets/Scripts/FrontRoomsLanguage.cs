@@ -9,8 +9,9 @@ using UnityEngine.UI;
 /// checks it. The English string is the key, so a missing row shows English, and while the game is in English nothing is
 /// looked up at all: every string stays exactly what it was.
 ///
-/// The world stays English (signs, printed sheets, the CRT, the logo). Only what the player reads to play goes through
-/// T(). A language's own name never does: it is a constant here, in its own script, whatever language the game is in.
+/// What the player reads on screen goes through T(). The world follows the language too (Red, 2026-11-03): printed and
+/// lettered textures are swapped by FrontRoomsWorldText. A language's own name never goes through T(): it is a constant
+/// here, in its own script, whatever language the game is in.
 ///
 /// Bayon has Basic Latin only, so any other language swaps the whole face, never a glyph: a view calls Style(text) once
 /// after setting a Text's font and size, and the Text follows the language from then on (LANGUAGE_MARKS.md, type by script).
@@ -24,7 +25,8 @@ public static class FrontRoomsLanguage
         public readonly string OwnName;
         /// <summary>The short name on its key tag (LANGUAGE_MARKS.md): as constant as OwnName.</summary>
         public readonly string Token;
-        /// <summary>The table, fonts and width check are done. Only these reach a public build's list (D5).</summary>
+        /// <summary>Reviewed (D4): the LANGUAGE strip dims a language that is not. Every language is listed and can open a
+        /// first launch (Red 2026-12-09, research/localization/README.md §10.7 L2).</summary>
         public readonly bool Finished;
         /// <summary>Resources path of the face that replaces Bayon, and its size against Bayon's; null keeps Bayon (English).</summary>
         public readonly string LabelFace;
@@ -93,7 +95,7 @@ public static class FrontRoomsLanguage
     /// <summary>Whether the list shows this language: every one of them, in a release build too (Red, 2026-10-31 17:17, L5:
     /// "B. 简体中文先不审，直接上线，以后再审 / C. 10 种语言都用 AI 初稿直接上线": all ten are listed and pickable as AI
     /// drafts, and Finished stays the review status the strip dims by, so 简体中文 still reads as unreviewed until Red signs
-    /// it off). FromDevice still never lands a player in a half-done table. WebGL lists English alone (its own track).</summary>
+    /// it off). FromDevice follows the device into any listed language (12-09, L2). WebGL lists English alone (its own track).</summary>
     public static bool Listed(Language language)
     {
         if (Application.platform == RuntimePlatform.WebGLPlayer) return language == All[0];
@@ -119,8 +121,48 @@ public static class FrontRoomsLanguage
     public static string T(string english)
     {
         if (table == null || string.IsNullOrEmpty(english)) return english;
-        return table.TryGetValue(english, out var translated) ? translated : english;
+        if (table.TryGetValue(english, out var translated)) return translated;
+        Missed(english);
+        return english;
     }
+
+    static readonly HashSet<string> missed = new HashSet<string>();
+    static readonly List<string> missedOrder = new List<string>();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    static bool quitHooked;
+#endif
+
+    /// <summary>Editor and development builds: each English string T() found no row for in the current language, once each
+    /// (research/localization/README.md §10.5: the table checker sees only literals written inside T(...), so a string passed
+    /// through a constant could stay English unseen, as the reception's did until 12-09). Written to
+    /// persistentDataPath/language_misses_&lt;code&gt;.txt when the language changes or the player quits. Empty in a release build.</summary>
+    public static IReadOnlyList<string> Misses => missedOrder;
+
+    [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+    static void Missed(string english)
+    {
+        // A cap: a line built around a changing value (a timer, a distance) would otherwise add a string a frame.
+        if (missedOrder.Count < 2000 && missed.Add(english)) missedOrder.Add(english);
+    }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    static void WriteMisses()
+    {
+        if (missedOrder.Count == 0) return;
+        try
+        {
+            var path = System.IO.Path.Combine(Application.persistentDataPath, "language_misses_" + Current.Code + ".txt");
+            System.IO.File.WriteAllText(path, string.Join("\n", missedOrder) + "\n");
+            Debug.Log("[Language] " + missedOrder.Count + " strings had no row in " + Current.Code + ": " + path);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[Language] the misses were not written: " + e.Message);
+        }
+        missed.Clear();
+        missedOrder.Clear();
+    }
+#endif
 
     /// <summary>T() for a line built around a value: the table moves {0} to where its language wants it.</summary>
     public static string F(string english, string value) => T(english).Replace("{0}", value);
@@ -220,6 +262,15 @@ public static class FrontRoomsLanguage
     /// <summary>Called once at start, with the settings. Until the player picks, the game follows the device at each launch.</summary>
     public static void Load()
     {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        missed.Clear();
+        missedOrder.Clear();
+        if (!quitHooked)
+        {
+            quitHooked = true;
+            Application.quitting += WriteMisses;
+        }
+#endif
         // A pick saved in a test build, where unfinished languages are listed, must not open a public build in a language it
         // lists no row to leave: it starts as a first launch does (2026-10-31).
         var saved = Find(PlayerPrefs.GetString(PreferenceKey, string.Empty));
@@ -248,12 +299,13 @@ public static class FrontRoomsLanguage
         return null;
     }
 
-    /// <summary>The device's language if it is finished and listed (WebGL: English), else English: a player never lands in a
-    /// half-done table.</summary>
+    /// <summary>The device's language when the list has it (WebGL lists English alone), else English. Every language ships as
+    /// an AI draft (Red 2026-10-31, D4 and D5), so the first launch follows the device whether or not its table is reviewed
+    /// (Red 2026-12-09, research/localization/README.md §10.7 L2).</summary>
     public static Language FromDevice(SystemLanguage device)
     {
         var language = Find(CodeOf(device));
-        return language != null && language.Finished && Listed(language) ? language : All[0];
+        return language != null && Listed(language) ? language : All[0];
     }
 
     static string CodeOf(SystemLanguage device)
@@ -276,6 +328,9 @@ public static class FrontRoomsLanguage
 
     static void Apply(Language language)
     {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        WriteMisses();
+#endif
         Current = language;
         table = language == All[0] ? null : Parse(Resources.Load<TextAsset>("Language/" + language.Code)?.text);
         labelFont = language.LabelFace != null ? Resources.Load<Font>(language.LabelFace) : null;

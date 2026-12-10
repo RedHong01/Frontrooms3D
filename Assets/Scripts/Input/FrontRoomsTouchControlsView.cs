@@ -66,6 +66,12 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     CanvasScaler scaler;
     RectTransform root;
     CanvasGroup controlsGroup;
+    RectTransform controlsRoot;
+    // A89 (Red 2026-12-06 13:16:07 / 13:20:45, 系统设计): the pad's switch keeps today's rule (hide on the pad's first use, back on a
+    // touch) and moves as the every-screen rule says (esc/design/DESIGN.md section 11): the layer leaves right as one card, comes
+    // back dealt from the right; Reduce Motion fades only. The live stick is counter-shifted so it stays under the finger.
+    bool controlsShownWas;
+    float controlsSwitchAt = -1f, controlsA0, controlsX0, controlsX;
     RectTransform menuLayer;
     Font bayon, plex, serif;
     // The prompt bar (D3, research/interaction/device_prompts/10_research.md §3; Red 2026-11-01 18:5x: the iconography follows the
@@ -688,6 +694,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         root = go.GetComponent<RectTransform>();
 
         var controlsLayer = Layer("Controls");
+        controlsRoot = controlsLayer;
         controlsGroup = controlsLayer.gameObject.AddComponent<CanvasGroup>();
         controlsGroup.alpha = 0f;
         controlsGroup.blocksRaycasts = false;
@@ -1184,8 +1191,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         var inspect = controls.CurrentMenuState == FrontRoomsTouchControls.MenuState.Inspect;
         // A pad or a keyboard in use hides the stick, USE, RUN and pause (Red, 2026-10-29); a touch brings them back.
         var shown = (playing || inspect) && !controls.ExternalInput;
-        controlsAlpha.To(shown ? 1f : 0f, Dur(shown ? .18f : .12f), shown ? Ease.OutCubic : Ease.InCubic);
-        controlsGroup.alpha = controlsAlpha;
+        TickControlsSwitch(L, shown);
         outsideInspect.To(inspect ? 0f : 1f, Dur(inspect ? .12f : .18f), inspect ? Ease.InCubic : Ease.OutCubic);
         // The phone up: RUN stays, since its tap puts the phone away (A79; it stepped away under A72 until then).
         pauseGroup.alpha = outsideInspect;
@@ -1195,9 +1201,9 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         TickStick(L, opacity);
         TickUse(L, opacity);
 
-        // Pause keycap: at the right bleed, giving way to a camera or a rounded corner with a motion transition, and while the
-        // phone is up to the raised glass and its 8 pt (A78, BUILD_BRIEF B7: the give-way is in L.PauseCenter, so the drawing eases
-        // to where the hit already is; on the aside axis the moving glass passes under it for the motion's length, GESTURE_SPEC 8).
+        // Pause keycap: at the left bleed since A91 (2026-12-06), giving way to a camera or a rounded corner with a motion
+        // transition (the give-way is in L.PauseCenter, so the drawing eases to where the hit already is). The raised phone stands
+        // at the right and never reaches it, so it no longer moves when the phone rises (until A91 it stepped round the glass).
         var pauseGive = L.PauseCenter - L.PauseCenterBase;
         var controlsOff = controlsGroup.alpha < .01f;
         GiveWay(pauseGiveX, pauseGive.x, controlsOff);
@@ -1349,6 +1355,59 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         controls.AsideCueRect = new Rect(centre - hit * .5f, hit);
     }
 
+    // A89: one card for the whole layer. In: from hidden it starts at 0.04 s, x = 2.34 % of the frame x (1 - OutQuart(u / 0.14)),
+    // alpha OutCubic(u / 0.10); caught mid-exit it turns round from where it is. Out: x0 + 1.75 % of the frame over 0.05 s, alpha
+    // a0 (1 - u / 0.05)^2.5. Reduce Motion: no movement, in OutCubic((t - 0.02) / 0.10), out over 0.06 s. Switch clock: the press
+    // frame draws t = min(dt, 1/60 s), as the settings sheets do. Hit tests read the layout, never this layer, so input is unaffected.
+    void TickControlsSwitch(FrontRoomsTouchLayout L, bool shown)
+    {
+        var now = FrontRoomsTouchMotion.Now;
+        if (shown != controlsShownWas)
+        {
+            controlsShownWas = shown;
+            controlsSwitchAt = now - Mathf.Min(Time.unscaledDeltaTime, 1f / 60f);
+            controlsA0 = controlsGroup.alpha;
+            controlsX0 = controlsX;
+        }
+        float a, x;
+        if (controlsSwitchAt < 0f) { a = shown ? 1f : 0f; x = 0f; }
+        else
+        {
+            var t = now - controlsSwitchAt;
+            var w = Mathf.Max(1f, L.Frame.x);
+            if (Reduced)
+            {
+                x = 0f;
+                a = shown ? controlsA0 + (1f - controlsA0) * OutCubic01((t - .02f) / .10f) : controlsA0 * (1f - Mathf.Clamp01(t / .06f));
+            }
+            else if (shown)
+            {
+                var fresh = controlsA0 <= .003f;
+                var delay = fresh ? .04f : 0f;
+                var xs = fresh ? .0234f * w : controlsX0;
+                var p = Mathf.Clamp01((t - delay) / .14f);
+                x = xs * Mathf.Pow(1f - p, 4f);
+                a = controlsA0 + (1f - controlsA0) * OutCubic01((t - delay) / .10f);
+            }
+            else
+            {
+                var u = Mathf.Clamp01(t / .05f);
+                x = controlsX0 + .0175f * w * u;
+                a = controlsA0 * Mathf.Pow(1f - u, 2.5f);
+            }
+        }
+        controlsX = x;
+        controlsGroup.alpha = a;
+        if (controlsRoot != null) controlsRoot.anchoredPosition = new Vector2(x, 0f);
+    }
+
+    static float OutCubic01(float p)
+    {
+        p = Mathf.Clamp01(p);
+        var q = 1f - p;
+        return 1f - q * q * q;
+    }
+
     void TickStick(FrontRoomsTouchLayout L, float opacity)
     {
         var touched = controls.StickTouched;
@@ -1412,7 +1471,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
 
         // The live stick under the thumb.
         if (touched) lastOrigin = controls.StickOrigin;
-        live.Root.anchoredPosition = lastOrigin;
+        live.Root.anchoredPosition = lastOrigin - new Vector2(controlsX, 0f);
         live.Root.localScale = Vector3.one * liveScale;
         live.Group.alpha = liveAlpha * outsideInspect;
         var thumb = touched ? controls.StickThumb - controls.StickOrigin : Vector2.LerpUnclamped(releasedThumb, Vector2.zero, thumbReturn);

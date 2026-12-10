@@ -934,8 +934,12 @@ namespace FrontRooms.Map
                 }
                 var relay = mk.kind == ModuleMarkerKind.RelayEntry;
                 var label = "Marker " + (k + 1) + " (" + (relay ? "Relay entry" : "key spot") + ")";
+                // A key spot with a host hangs on that host's hook (Red 2026-12-09: the station keys in the wall key cabinet, whose
+                // hooks stand 23 mm off the wall inside the shut cabinet's box): the host is the wall's, so only 1 cm off it, and the
+                // host's own models (Kit_KeyCabinet, Kit_KeyCabinet_Putty) never count as a prop the key is inside.
+                var hosted = !relay && !string.IsNullOrEmpty(mk.host);
                 // The Relay's body must fit there; a key only has to be off the wall.
-                var margin = relay ? ModuleUnits.RelayRadius : .05f;
+                var margin = relay ? ModuleUnits.RelayRadius : hosted ? .01f : .05f;
                 var lo = ModuleUnits.WallHalf + margin;
                 if (mk.x < lo - .001f || mk.z < lo - .001f || mk.x > WidthMetres - lo + .001f || mk.z > DepthMetres - lo + .001f)
                 {
@@ -956,6 +960,7 @@ namespace FrontRooms.Map
                 for (var q = 0; q < props.Length; q++)
                 {
                     var pr = props[q];
+                    if (hosted && !string.IsNullOrEmpty(pr.kit) && pr.kit.StartsWith(mk.host, StringComparison.Ordinal)) continue;
                     var f = string.IsNullOrEmpty(pr.kit) ? null : footprint?.Invoke(pr.kit);
                     if (f == null) continue;
                     Bounds(pr, f, out var x0, out var z0, out var x1, out var z1);

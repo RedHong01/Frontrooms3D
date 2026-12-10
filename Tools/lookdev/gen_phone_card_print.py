@@ -1206,7 +1206,8 @@ def main(argv):
         path = os.path.join(out_root, rel) if code == "en" else os.path.join(out_root, "WorldText", code, rel)
         save_png(img, path)
     if not only or "en" in only:
-        save_png(make_back(), os.path.join(out_root, "Print", "PhoneCard", "phone_card_back.png"))
+        # The card's back is 平面视觉's art since 2026-12-09 (Red 17:15, 平面视觉's chat: "下载日韩手写体，然后按照推荐A"; VL570:
+        # W/iconography/localization/phone_card/phone_card_back.png); make_back() is the old stand-in and is no longer written.
         plate, cap, width = make_plate()
         print("plate: HALVERSON VISITOR at %.2f mm caps, %.2f mm wide" % (cap, width))
         save_png(plate, os.path.join(out_root, "Print", "PhoneCard", "phone_cradle_plate.png"))

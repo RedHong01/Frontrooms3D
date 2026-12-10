@@ -18,6 +18,17 @@ using System.Collections.Generic;
 /// A.12's phosphor underprint (HALO 1.5 mm of #DDE5C3 multiplied under every ink) and the glow mask is where that ink stays
 /// visible (tutorial_placard.swift render()). Mips are box-filtered in linear light. Desktop may take BC1 (sRGB print,
 /// linear glow), encoded here.
+///
+/// v2 after the 12-06 playtest (20_design.md section 10 item 3; Red 2026-12-09, chat 墙纸箭头引导机制: "全部按推荐"):
+/// - The words follow the game's language, as A62 asks of world text. The print takes the language's copy of the atlas
+///   (FrontRoomsWorldText, loaded by FrontRoomsEgressSheet) with the same keys; a composed token (LEVEL B + digits, SHEET A-,
+///   the MATCH LINE) may end in a piece of the language's own after its digits (Composed, "/after"), so 第 B3 层 and B3階
+///   can be printed. The READ text's composed lines come from whole clauses with {0} looked up in the language's table
+///   (Plan.say; Transcript), English whole where a row is missing.
+/// - The reader's forward is up, as section 8 item 3 asks: Layout turns the plan to the reader's facing (wallDir), which it
+///   always did (the 12-06 sheet at 18:42 hung on a north wall, so north was up there too).
+/// - A route the level line ends at a key door (Plan.keyDoorEnd) stops short of that door, which is drawn in safety red with
+///   its swing and glows, in place of a MATCH LINE (KeyDoorOf).
 /// </summary>
 public sealed class FrontRoomsEgressSheetDraw
 {
@@ -46,6 +57,9 @@ public sealed class FrontRoomsEgressSheetDraw
     const double WallT = 1.1, LeafW = 0.5, ArcW = 0.3, GlassW = 0.25, GridW = 0.25, BubR = 3.4, BubW = 0.35;
     const double MatchW = 1.0, RouteW = 0.9, RouteDash = 3.5, RouteGap = 2.0, HeadLen = 4.5, HeadHalf = 2.6, HeadBack = 3.0;
     const double YahR = 3.4, YahRing = 5.3, YahRingW = 0.6, DoorM = 1.0, WindowM = 1.4, ArchDefaultM = 1.4;
+    // The key door's leaf and arc, in safety red: A.12's door weights made heavier by about half (0.5 -> 0.7, 0.3 -> 0.45), so
+    // the door the route stops at reads as marked beside every other door, in the route's own ink.
+    const double KeyLeafW = 0.7, KeyArcW = 0.45;
 
     // ---------------------------------------------------------------- input, atlas, output
     /// <summary>The call's data, plain (FrontRoomsEgressSheet.ToPlan fills it from its Input).</summary>
@@ -66,13 +80,21 @@ public sealed class FrontRoomsEgressSheetDraw
         public int floor;
         public bool stationFloor;
         public int sheet, matchSheet;
+        /// <summary>The level line ended the route at a key door (FrontRoomsEgressSheet.Input.endsAtKeyDoor): the route's last
+        /// step crosses it. Drawn marked, the route stopping short of it, with no MATCH LINE (KeyDoorOf).</summary>
+        public bool keyDoorEnd;
+        /// <summary>The READ text's templates (Templates()) that have a row in the language on screen: English key to its row,
+        /// read on the main thread (FrontRoomsEgressSheet.ToPlan), read-only here. Null in English: every line English.</summary>
+        public Dictionary<string, string> say;
     }
 
     /// <summary>The words atlas (R8 coverage, Prop_EvacPlan_Live_Words) and its manifest, and the swatch (RGBA); rows top-down
     /// as in the PNGs and the layout's rects (a texture's data is bottom-up: FrontRoomsEgressSheet flips it on load).</summary>
     public sealed class Atlas
     {
-        public sealed class Word { public int x, y, w, h; public double ox, oy, adv, cap, rot; }
+        /// <summary>A word's patch. inkMm: the match line label's ink, mm over and under its baseline (head and digits, as
+        /// placed), on a language's label head (MatchLine places the label by it); null where the layout has none (English).</summary>
+        public sealed class Word { public int x, y, w, h; public double ox, oy, adv, cap, rot; public double[] inkMm; }
         public sealed class Band { public string block, ink; public int x, y, w, h, tx, ty; }
         public int width, height;
         public byte[] cov;
@@ -82,9 +104,9 @@ public sealed class FrontRoomsEgressSheetDraw
         public readonly List<Band> bands = new List<Band>();
         public readonly List<Band> swatches = new List<Band>();
 
-        public void AddWord(string key, string style, int x, int y, int w, int h, double ox, double oy, double adv, double cap, double rot)
+        public void AddWord(string key, string style, int x, int y, int w, int h, double ox, double oy, double adv, double cap, double rot, double[] inkMm = null)
         {
-            words[key + "|" + style] = new Word { x = x, y = y, w = w, h = h, ox = ox, oy = oy, adv = adv, cap = cap, rot = rot };
+            words[key + "|" + style] = new Word { x = x, y = y, w = w, h = h, ox = ox, oy = oy, adv = adv, cap = cap, rot = rot, inkMm = inkMm };
         }
 
         public void AddBand(string block, string ink, int x, int y, int w, int h, int tx, int ty)
@@ -220,12 +242,12 @@ public sealed class FrontRoomsEgressSheetDraw
     double pcx, pcy, px0, py0, px1, py1;   // plan centre and box, sheet mm
     int matchSide = -1;               // 0 up, 1 right, 2 down, 3 left (sheet), -1 none
     bool bubTop, bubLeft;
-    string scaleNote;
+    string scaleNote, scaleRatio;
     int sheetNo, matchNo;
     float titleCap = 3.6f;
     double yahX, yahY;                // YOU ARE HERE, sheet mm
     readonly List<double[]> route = new List<double[]>();   // the route polyline, sheet mm
-    int routeEnd;                     // 0 none, 1 EXIT, 2 station, 3 match line, 4 open end
+    int routeEnd;                     // 0 none, 1 EXIT, 2 station, 3 match line, 4 open end, 5 the key door
     // A small integer hash (no random, no time): the sheet number of an unnumbered sheet.
     static int SheetHash(int floor, int x, int y)
     {
@@ -243,6 +265,8 @@ public sealed class FrontRoomsEgressSheetDraw
     // Scales (mm on paper per metre) with their A.12 note: 1/8", 3/32", 1/16", 1/32" = 1'-0".
     static readonly double[] Scales = { 1000.0 / 96.0, 1000.0 / 128.0, 1000.0 / 192.0, 1000.0 / 384.0 };
     static readonly string[] ScaleNotes = { "SCALE: 1/8\" = 1'-0\"", "SCALE: 3/32\" = 1'-0\"", "SCALE: 1/16\" = 1'-0\"", "SCALE: 1/32\" = 1'-0\"" };
+    // The same notes' inch scale alone, for the READ text's line through DraftScale ("SCALE: " + ratio is the note, byte for byte).
+    static readonly string[] ScaleRatios = { "1/8\" = 1'-0\"", "3/32\" = 1'-0\"", "1/16\" = 1'-0\"", "1/32\" = 1'-0\"" };
     // Margins round the plan box, mm: a bubble side, a match line side (horizontal / vertical label).
     const double BubMargin = 10.8, BubCentre = 7.2, MatchMargin = 8.0, MatchLineOff = 3.0;
     const double BandTop = 45.2, BandBottom = 207.2, BandLeft = 20.0, BandRight = 292.0;
@@ -258,8 +282,10 @@ public sealed class FrontRoomsEgressSheetDraw
         deep = fx == 0 ? plan.height : plan.width;
         cxm = (plan.minX + plan.width * 0.5) * 3.0;
         cym = (plan.minY + plan.height * 0.5) * 3.0;
+        // a route the level line ends at a key door stops there, even where the door is on the window's edge: no match line
+        KeyDoorOf();
         // the side of the plan the route leaves by (its last cell outside the window)
-        if (plan.routeCount >= 2)
+        if (plan.routeCount >= 2 && !keyDoor)
         {
             var lx = plan.routeX[plan.routeCount - 1];
             var ly = plan.routeY[plan.routeCount - 1];
@@ -285,6 +311,7 @@ public sealed class FrontRoomsEgressSheetDraw
         }
         mmPerM = Scales[pick];
         scaleNote = ScaleNotes[pick];
+        scaleRatio = ScaleRatios[pick];
         var pw = across * 3.0 * mmPerM;
         var ph = deep * 3.0 * mmPerM;
         px0 = BandLeft + left + (BandRight - BandLeft - left - right - pw) * 0.5;
@@ -304,6 +331,48 @@ public sealed class FrontRoomsEgressSheetDraw
         log.Append("layout: facing " + d + ", window " + plan.width + " x " + plan.height + " (across " + across + ", deep " + deep + "), " + scaleNote
                    + ", plan box " + F(px0) + ".." + F(px1) + " x " + F(py0) + ".." + F(py1) + " mm, match " + (matchSide < 0 ? "none" : SideNames[matchSide])
                    + ", sheet A-" + sheetNo + "\n");
+    }
+
+    // ---------------------------------------------------------------- the key door (20_design.md section 10 item 3)
+    // Red 2026-12-09 "全部按推荐": YOU ARE HERE and the goal sit inside the window; when the goal cannot, the route stops at the
+    // next key door on it and the sheet marks that door, never ending at a MATCH LINE alone (the 12-06 sheet at 18:42 did). The
+    // level line chooses the door and says so (Plan.keyDoorEnd: the route's last step crosses it). Here it is checked: every
+    // step a 4-neighbour one, every cell before the door inside the window, the edge a door (not the EXIT door, which has its
+    // own marks). Anything else draws the route's end as it would be drawn without the flag, logged.
+    bool keyDoor;
+    int keyAx, keyAy;                 // the key door's edge: its west / south cell (as EdgeBetween takes them)
+    bool keyEast;                     // and whether it is that cell's east edge (else its north edge)
+    bool keyDoorDrawn, keyOpensNear;  // Edges drew it; its leaf opens into the cell the route comes from (the reader's side)
+
+    void KeyDoorOf()
+    {
+        keyDoor = false;
+        if (!plan.keyDoorEnd) return;
+        var n = plan.routeCount;
+        string why = null;
+        if (n < 2) why = "the route has no step";
+        for (var k = 0; k + 1 < n && why == null; k++)
+        {
+            if (StepDir(k) < 0) why = "cells " + k + " and " + (k + 1) + " are not neighbours";
+            else if (!InWindow(plan.routeX[k], plan.routeY[k])) why = "cell " + k + " is outside the window";
+        }
+        if (why == null)
+        {
+            int ax = plan.routeX[n - 2], ay = plan.routeY[n - 2], bx = plan.routeX[n - 1], by = plan.routeY[n - 1];
+            var kind = plan.kind[CellIndex(ax, ay) * 4 + StepDir(n - 2)];
+            var exitEdge = plan.goal == GoalExit && ax == plan.exitX && bx == plan.exitX && Math.Min(ay, by) == plan.exitY - 1 && Math.Max(ay, by) == plan.exitY;
+            if (kind != Door) why = "its last step crosses edge kind " + kind + ", not a door";
+            else if (exitEdge) why = "its last step is the EXIT door";
+            else
+            {
+                keyDoor = true;
+                keyEast = ay == by;
+                keyAx = Math.Min(ax, bx);
+                keyAy = Math.Min(ay, by);
+            }
+        }
+        log.Append(keyDoor ? "key door: the edge " + (keyEast ? "east" : "north") + " of " + keyAx + "," + keyAy + "\n"
+                           : "key door asked, none drawn: " + why + "\n");
     }
 
     bool InWindow(int x, int y) => x >= plan.minX && y >= plan.minY && x < plan.minX + plan.width && y < plan.minY + plan.height;
@@ -335,15 +404,14 @@ public sealed class FrontRoomsEgressSheetDraw
         StrokeRectOutline(12, 12, 420, 267, 0.7, Ink.Print);
         // header: EVACUATION PLAN at 20, the floor token right-aligned at 412, baseline 37; rule at 44
         DrawWords("head", new[] { "EVACUATION PLAN" }, 0.6, 20, 37, 0, Ink.Print);
-        DrawWords("head", LevelKeys(), 0.6, 412, 37, 2, Ink.Print);
+        DrawWords("head", LevelKeys("head"), 0.6, 412, 37, 2, Ink.Print);
         FillRect(20, 44 - 0.3, 412, 44 + 0.3, Ink.Print);
         // title block (sheet()): LEVEL n | SHEET A-x | PRINTED 11/89 in cells sized by their words, scaled to 112 mm
-        var level = LevelKeys();
         var longToken = plan.floor > 10;   // "LEVEL B10+" is longer than 8 characters: every cell at 3.2
         var style = longToken ? "tb32" : "tb36";
         titleCap = longToken ? 3.2f : 3.6f;
         var cap = (double)titleCap;
-        var cells = new[] { level, SheetKeys(sheetNo), new[] { "PRINTED 11/89" } };
+        var cells = new[] { LevelKeys(style), SheetKeys(style, sheetNo), new[] { "PRINTED 11/89" } };
         var widths = new double[3];
         var sum = 0.0;
         for (var i = 0; i < 3; i++)
@@ -364,22 +432,37 @@ public sealed class FrontRoomsEgressSheetDraw
         }
     }
 
-    string[] LevelKeys()
+    // The floor token in a style: LEVEL 0 whole, else LEVEL B and its digits (B10+ for ten and deeper), as Composed sets them.
+    string[] LevelKeys(string style)
     {
         if (plan.floor <= 1) return new[] { "LEVEL 0" };
         var depth = plan.floor - 1;
-        if (depth >= 10) return new[] { "LEVEL B", "1", "0", "+" };
-        return new[] { "LEVEL B", depth.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+        return Composed(style, "LEVEL B", depth >= 10 ? "10+" : Num(depth));
     }
 
-    static string[] SheetKeys(int n)
+    string[] SheetKeys(string style, int n) => Composed(style, "SHEET A-", Num(n));
+
+    /// <summary>The key of a composed token's closing piece: "&lt;prefix&gt;/after" in the prefix's style (平面视觉's layouts).</summary>
+    public const string AfterSuffix = "/after";
+
+    // A composed token: its prefix word, a word per character of its digits (no kerning between these pieces in Heros, checked
+    // by the generator), then the prefix's closing piece when the atlas has one. The tables set every floor token, sheet number
+    // and match line as prefix + digits (+ a closing piece): 第 B{0} 层, B{0}階, B{0}층, EBENE B{0}; so a language's copy of the
+    // layout (FrontRoomsWorldText) keeps the English keys, draws its own glyphs under them and adds "LEVEL B/after" (层, 層, 階,
+    // 층) where its word goes on after the number: the zh-Hans, zh-Hant, ja and ko layouts carry it in head, tb36 and tb32
+    // (平面视觉 12-09, egress_words README section 4), after the digits and after B10+'s "+". English has no closing pieces:
+    // its keys, and its print, are as before.
+    string[] Composed(string style, string prefix, string digits)
     {
-        var s = n.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var keys = new string[1 + s.Length];
-        keys[0] = "SHEET A-";
-        for (var i = 0; i < s.Length; i++) keys[1 + i] = s.Substring(i, 1);
+        var after = Word(prefix + AfterSuffix, style) != null;
+        var keys = new string[1 + digits.Length + (after ? 1 : 0)];
+        keys[0] = prefix;
+        for (var i = 0; i < digits.Length; i++) keys[1 + i] = digits.Substring(i, 1);
+        if (after) keys[keys.Length - 1] = prefix + AfterSuffix;
         return keys;
     }
+
+    static string Num(int n) => n.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     string LevelText() => plan.floor <= 1 ? "LEVEL 0" : plan.floor - 1 >= 10 ? "LEVEL B10+" : "LEVEL B" + (plan.floor - 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
@@ -603,16 +686,53 @@ public sealed class FrontRoomsEgressSheetDraw
                 ToSheet(sxm + ux * hingeAt, sym + uy * hingeAt, out hx, out hy);
                 ToSheet(sxm + ux * hingeAt + nxm * DoorM, sym + uy * hingeAt + nym * DoorM, out lx, out ly);
                 ToSheet(sxm + ux * otherAt, sym + uy * otherAt, out ox, out oy2);
+                // the level line's key door (KeyDoorOf): the same door in safety red, heavier, glowing, a mark no label covers
+                var key = keyDoor && east == keyEast && ax == keyAx && ay == keyAy;
                 // planDoor(): the leaf open at 90 degrees (0.5 mm) and the quarter arc of its swing (0.3 mm)
-                StrokeAxis(hx, hy, lx, ly, LeafW, Ink.Print);
+                StrokeAxis(hx, hy, lx, ly, key ? KeyLeafW : LeafW, key ? Ink.Red : Ink.Print);
                 var a0 = Math.Atan2(ly - hy, lx - hx) * 180.0 / Math.PI;
                 var a1 = Math.Atan2(oy2 - hy, ox - hx) * 180.0 / Math.PI;
                 var r = DoorM * mmPerM;
-                ArcBetween(hx, hy, r, a0, a1, ArcW, Ink.Print);
-                Occupy(Math.Min(hx, Math.Min(lx, ox)) - 0.3, Math.Min(hy, Math.Min(ly, oy2)) - 0.3, Math.Max(hx, Math.Max(lx, ox)) + 0.3, Math.Max(hy, Math.Max(ly, oy2)) + 0.3);
+                ArcBetween(hx, hy, r, a0, a1, key ? KeyArcW : ArcW, key ? Ink.Red : Ink.Print);
+                Occupy(Math.Min(hx, Math.Min(lx, ox)) - 0.3, Math.Min(hy, Math.Min(ly, oy2)) - 0.3, Math.Max(hx, Math.Max(lx, ox)) + 0.3, Math.Max(hy, Math.Max(ly, oy2)) + 0.3, key);
+                if (key)
+                {
+                    KeyDoorGlow(hx, hy, lx, ly, r, a0, a1);
+                    // the route's last cell before the door is this edge's east / north cell, or its west / south one
+                    var n = plan.routeCount;
+                    var fromHigh = plan.routeX[n - 2] != keyAx || plan.routeY[n - 2] != keyAy;
+                    keyOpensNear = (into == 1) == fromHigh;
+                    keyDoorDrawn = true;
+                }
                 return;
             }
         }
+    }
+
+    // The key door's glow: the phosphor underprint (HaloMm round it, as round the route) under its leaf and under the arc of
+    // its swing, a thin band polygon the short way from a0 to a1 as ArcBetween draws it; so in the dark the route's dashes run
+    // to a door that glows too.
+    void KeyDoorGlow(double hx, double hy, double lx, double ly, double r, double a0, double a1)
+    {
+        var h = KeyLeafW * 0.5;
+        glowRects.Add(new[] { Math.Min(hx, lx) - h, Math.Min(hy, ly) - h, Math.Max(hx, lx) + h, Math.Max(hy, ly) + h });
+        var sweep = a1 - a0;
+        while (sweep > 180) sweep -= 360;
+        while (sweep < -180) sweep += 360;
+        const int steps = 12;
+        var outer = r + KeyArcW * 0.5;
+        var inner = Math.Max(0.0, r - KeyArcW * 0.5);
+        var pts = new double[(steps + 1) * 4];
+        for (var i = 0; i <= steps; i++)
+        {
+            var a = (a0 + sweep * i / steps) * Math.PI / 180.0;
+            pts[i * 2] = hx + outer * Math.Cos(a);
+            pts[i * 2 + 1] = hy + outer * Math.Sin(a);
+            var back = (steps + 1) * 2 + (steps - i) * 2;
+            pts[back] = hx + inner * Math.Cos(a);
+            pts[back + 1] = hy + inner * Math.Sin(a);
+        }
+        glowPolys.Add(pts);
     }
 
     // A poche piece of wall on an edge from along f to t (m), WallT thick; ends at the cell corners run on half the wall's
@@ -796,11 +916,20 @@ public sealed class FrontRoomsEgressSheetDraw
             entryVertical = exitVertical;
             last = k + 1;
         }
-        // the end: the EXIT door, the desk, the match line, or the last cell reached
+        // the end: the key door, the EXIT door, the desk, the match line, or the last cell reached
         var endX = plan.routeX[last];
         var endY = plan.routeY[last];
         double tipBack = 0.8;
-        if (!InWindow(endX, endY))
+        if (keyDoor && last == n - 1)
+        {
+            // the level line's key door, even on the window's edge: the route ends at the door's middle (its last crossing),
+            // short of it as at the EXIT door; when the leaf opens toward the reader, short of the whole swing (the head clear
+            // of the leaf), as far as its last leg allows (below)
+            routeEnd = 5;
+            tipBack = keyDoorDrawn && keyOpensNear ? DoorM * mmPerM + 0.8 : WallT * 0.5 + 1.0;
+            log.Append("route: ends at the key door" + (keyOpensNear ? ", its leaf on the reader's side" : "") + "\n");
+        }
+        else if (!InWindow(endX, endY))
         {
             routeEnd = 3;
         }
@@ -855,6 +984,9 @@ public sealed class FrontRoomsEgressSheetDraw
         }
         else
         {
+            // the key door's swing may ask more than its last leg holds: keep 0.5 mm of stroke behind the head
+            if (routeEnd == 5)
+                tipBack = Math.Min(tipBack, Math.Max(WallT * 0.5 + 1.0, Math.Abs(lastP[0] - prevP[0]) + Math.Abs(lastP[1] - prevP[1]) - HeadBack - 0.5));
             lastP[0] -= ldx * tipBack;
             lastP[1] -= ldy * tipBack;
         }
@@ -1106,36 +1238,74 @@ public sealed class FrontRoomsEgressSheetDraw
     }
 
     // ---------------------------------------------------------------- the match line (v3: 1.0 mm dash-dot 9 2.5 2 2.5)
+    // The label's baseline sits 1.2 mm from the line's centre where its descent faces the line (above a top line, left of a
+    // left one) and 1.2 + 3.0 mm where its ascent does (below a bottom line, right of a right one): English's caps (ink ml
+    // 3.14 mm over the baseline and 0.14 under, mlv 3.06 / 0.11) keep about 0.56 mm of paper to the line. A language's label
+    // head carries its own ink (the layout's inkMm; 平面视觉 12-09, egress_words README section 10.5): CJK, accents and Щ
+    // reach further, so the label moves off its line by the ink beyond English's on the side facing the line, and every
+    // language keeps English's paper. No inkMm (English), or ink no taller than English's: the label stays where it was.
+    const double MlInkOver = 3.14, MlInkUnder = 0.14, MlvInkOver = 3.06, MlvInkUnder = 0.11;
+    // An inkMm outside this (mm, either value) is not a label's ink at cap 3.0: logged, and the label placed as English's.
+    const double MatchInkMax = 6.0;
+
     void MatchLine()
     {
         if (matchSide < 0 || routeEnd != 3) return;
         var pat = new[] { 9.0, 2.5, 2.0, 2.5 };
-        var keys = new List<string> { "MATCH LINE \u2014 SEE SHEET A-" };
-        var num = matchNo.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        for (var i = 0; i < num.Length; i++) keys.Add(num.Substring(i, 1));
+        const string prefix = "MATCH LINE \u2014 SEE SHEET A-";
+        var num = Num(matchNo);
         var tip = route.Count > 0 ? route[route.Count - 1] : new[] { pcx, pcy };
+        double over, under;
         if (matchSide == 0 || matchSide == 2)
         {
             var y = matchSide == 0 ? py0 - MatchLineOff : py1 + MatchLineOff;
             DashLine(px0 - 3, y, px1 + 3, y, MatchW, pat, Ink.Print);
             // the label beyond the line, at the end away from where the route crosses
-            var w = WordsWidth("ml", keys.ToArray(), 0.3);
+            var keys = Composed("ml", prefix, num);
+            var w = WordsWidth("ml", keys, 0.3);
             var leftEnd = tip[0] > pcx;
             var x = leftEnd ? px0 : px1 - w;
-            var baseY = matchSide == 0 ? y - 1.2 : y + 1.2 + 3.0;
-            DrawWords("ml", keys.ToArray(), 0.3, x, baseY, 0, Ink.Print);
+            InkBeyond("ml", Word(prefix, "ml"), MlInkOver, MlInkUnder, out over, out under);
+            var baseY = matchSide == 0 ? y - 1.2 - under : y + 1.2 + 3.0 + over;
+            DrawWords("ml", keys, 0.3, x, baseY, 0, Ink.Print);
         }
         else
         {
             var x = matchSide == 3 ? px0 - MatchLineOff : px1 + MatchLineOff;
             DashLine(x, py0 - 3, x, py1 + 3, MatchW, pat, Ink.Print);
-            // v3: the label turned -90 degrees, reading upward along the line, at the end away from the route
-            var w = WordsWidth("mlv", keys.ToArray(), 0.3);
+            // v3: the label turned -90 degrees, reading upward along the line, at the end away from the route (its ascent
+            // to the left: "over" faces a right line, "under" a left one)
+            var keys = Composed("mlv", prefix, num);
+            var w = WordsWidth("mlv", keys, 0.3);
             var bottomEnd = tip[1] < pcy;
             var startY = bottomEnd ? py1 : py0 + w;
-            var baseX = matchSide == 3 ? x - 1.2 : x + 1.2 + 3.0;
-            DrawWordsVertical("mlv", keys.ToArray(), 0.3, baseX, startY);
+            InkBeyond("mlv", Word(prefix, "mlv"), MlvInkOver, MlvInkUnder, out over, out under);
+            var baseX = matchSide == 3 ? x - 1.2 - under : x + 1.2 + 3.0 + over;
+            DrawWordsVertical("mlv", keys, 0.3, baseX, startY);
         }
+    }
+
+    // The label's ink beyond English's caps, mm over and under its baseline, from its head's inkMm; 0 and 0 where the head has
+    // none (English) or no more ink than English's on that side, so the label keeps English's place exactly.
+    void InkBeyond(string style, Atlas.Word head, double englishOver, double englishUnder, out double over, out double under)
+    {
+        over = 0.0;
+        under = 0.0;
+        if (head == null || head.inkMm == null || head.inkMm.Length != 2) return;
+        var a = head.inkMm[0];
+        var b = head.inkMm[1];
+        if (!(a >= 0.0 && a <= MatchInkMax && b >= 0.0 && b <= MatchInkMax))
+        {
+            log.Append("match line " + style + ": inkMm " + a.ToString(System.Globalization.CultureInfo.InvariantCulture) + ", "
+                       + b.ToString(System.Globalization.CultureInfo.InvariantCulture) + " is not a label's ink; placed as English's\n");
+            return;
+        }
+        over = Math.Max(0.0, a - englishOver);
+        under = Math.Max(0.0, b - englishUnder);
+        if (over > 0.0 || under > 0.0)
+            log.Append("match line " + style + ": ink " + a.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " over, "
+                       + b.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " under its baseline: off its line by "
+                       + (matchSide == 0 || matchSide == 3 ? under : over).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " mm more than English's\n");
     }
 
     // ---------------------------------------------------------------- the phosphor underprint and the glow mask
@@ -1238,16 +1408,54 @@ public sealed class FrontRoomsEgressSheetDraw
     }
 
     // ---------------------------------------------------------------- the transcript (READ; FrontRoomsInspectCatalog format)
-    // DRAFT (the narrative line owns the words): the way as the reader's first move, then the legs by compass with the rooms
-    // crossed (a door or an opening; a leg crossing none is a jog and is left out), at most three, then "as shown". Replace the
-    // strings below, nothing else: the Draft* words are the only ones new to the game; every other line is A.12's, signed.
-    // Indexed by the turn from the reader's facing: 0 ahead, 1 left, 2 behind, 3 right.
-    public static readonly string[] DraftSide = { "AHEAD", "ON YOUR LEFT", "BEHIND YOU", "ON YOUR RIGHT" };
+    // DRAFT (the narrative line owns the words: 叙事设计 signs or replaces them, the localization line keeps the nine rows): the
+    // way as the reader's first move, then the legs by compass with the rooms crossed (a door or an opening; a leg crossing none
+    // is a jog and is left out), at most three, then "as shown". Every line the drawing composes is made of whole clauses with
+    // {0} / {1} for its numbers, so each language words a clause in its own order (research/localization/README.md section 10.2
+    // row 6 and 10.6 step 1: "whole sentences with {0}, not pieces"): the first move with its side, a leg with its room count
+    // and compass word, the joint between clauses, the goal round them, the MATCH LINE line, the title block's line. Each
+    // English template is the key of its row and gives exactly the English line the sheet gave before. A composed line is made
+    // in the reader's language only when every template it uses has a row there (Plan.say, read on the main thread), else it is
+    // made in English whole, never half and half. The fixed lines (YOU ARE HERE, the legend, the alarm block, the key door's
+    // line) stay English keys: the TEXT panel translates each where it draws it, as for every placard (FrontRoomsInspectCatalog).
+    // Indexed by the turn from the reader's facing: 0 ahead, 1 left, 2 behind, 3 right; the legs by the compass: 0 E, 1 N, 2 W, 3 S.
+    public static readonly string[] DraftThroughDoor = { "THROUGH THE DOOR AHEAD", "THROUGH THE DOOR ON YOUR LEFT", "THROUGH THE DOOR BEHIND YOU", "THROUGH THE DOOR ON YOUR RIGHT" };
+    public static readonly string[] DraftThroughOpening = { "THROUGH THE OPENING AHEAD", "THROUGH THE OPENING ON YOUR LEFT", "THROUGH THE OPENING BEHIND YOU", "THROUGH THE OPENING ON YOUR RIGHT" };
     public static readonly string[] DraftGo = { "GO AHEAD", "GO LEFT", "TURN AROUND", "GO RIGHT" };
-    public static string DraftDoor = "THROUGH THE DOOR {0}", DraftOpening = "THROUGH THE OPENING {0}";
-    public static string DraftLeg = "THEN {0} {1}", DraftRoom = "1 ROOM", DraftRooms = "{0} ROOMS", DraftAsShown = "THEN AS SHOWN";
+    public static readonly string[] DraftOneRoom = { "THEN 1 ROOM EAST", "THEN 1 ROOM NORTH", "THEN 1 ROOM WEST", "THEN 1 ROOM SOUTH" };
+    public static readonly string[] DraftRooms = { "THEN {0} ROOMS EAST", "THEN {0} ROOMS NORTH", "THEN {0} ROOMS WEST", "THEN {0} ROOMS SOUTH" };
+    public static string DraftAsShown = "THEN AS SHOWN", DraftJoin = ", ";
     public static string DraftToExit = "EXIT: {0}.", DraftToDesk = "SECURITY DESK: {0}.", DraftToMatch = "THE WAY GOES ON: {0}; SEE SHEET A-{1}.";
-    public static readonly string[] DraftCompass = { "EAST", "NORTH", "WEST", "SOUTH" };
+    /// <summary>The way to the level line's key door ({0} the clauses), and the PLAN line naming the door (a fixed line).</summary>
+    public static string DraftToKeyDoor = "DOOR MARKED IN RED: {0}.", DraftKeyDoor = "DOOR MARKED IN RED (the way goes on through it)";
+    public static string DraftMatchLine = "MATCH LINE \u2014 SEE SHEET A-{0}";
+    /// <summary>The legend's scale note in the READ text ({0} the inch scale as printed, 1/16" = 1'-0"; the tables' row
+    /// "SCALE: {0}", localization 12-09), so the line reads in the language like the MATCH LINE; English is the note as before.</summary>
+    public static string DraftScale = "SCALE: {0}";
+    /// <summary>The title block's line: LEVEL 0 ({0} the sheet), LEVEL B1 to B9 ({0} the depth, {1} the sheet), LEVEL B10+ ({0} the sheet).</summary>
+    public static readonly string[] DraftTitle = { "LEVEL 0 \u00B7 SHEET A-{0} \u00B7 PRINTED 11/89", "LEVEL B{0} \u00B7 SHEET A-{1} \u00B7 PRINTED 11/89", "LEVEL B10+ \u00B7 SHEET A-{0} \u00B7 PRINTED 11/89" };
+
+    /// <summary>Every template the composed lines use, as its row's English key (FrontRoomsEgressSheet.ToPlan looks each up in the
+    /// language on screen; the localization line adds the rows). DraftKeyDoor is not one: a fixed line, translated where drawn.</summary>
+    public static List<string> Templates()
+    {
+        var all = new List<string>(32);
+        all.AddRange(DraftThroughDoor);
+        all.AddRange(DraftThroughOpening);
+        all.AddRange(DraftGo);
+        all.AddRange(DraftOneRoom);
+        all.AddRange(DraftRooms);
+        all.Add(DraftAsShown);
+        all.Add(DraftJoin);
+        all.Add(DraftToExit);
+        all.Add(DraftToDesk);
+        all.Add(DraftToMatch);
+        all.Add(DraftToKeyDoor);
+        all.Add(DraftMatchLine);
+        all.Add(DraftScale);
+        all.AddRange(DraftTitle);
+        return all;
+    }
 
     string[] Transcript()
     {
@@ -1260,21 +1468,32 @@ public sealed class FrontRoomsEgressSheetDraw
         if (way != null) lines.Add(way);
         if (exitShown) lines.Add("\u0001EXIT (over the stair door" + (plan.exitLocked ? ", padlocked)" : ")"));
         if (deskShown) lines.Add("SECURITY DESK");
-        if (routeEnd == 3) lines.Add("MATCH LINE \u2014 SEE SHEET A-" + matchNo.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if (routeEnd == 5) lines.Add(DraftKeyDoor);
+        if (routeEnd == 3) lines.Add(Line(DraftMatchLine, Num(matchNo), null));
         lines.Add("\u0002LEGEND");
-        lines.Add("LEGEND: YOU ARE HERE \u00B7 STAIR (EXIT), ONE FLOOR DOWN" + (plan.stationFloor ? " \u00B7 SECURITY DESK (KEY)" : "") + " \u00B7 WALL ARROWS, POINT THE WAY OUT");
-        lines.Add(scaleNote);
+        // the legend, items 1 and 3: the Red-approved wording (localization 12-09 11:4x, 教程设计's TR4), rows in all nine tables
+        lines.Add("LEGEND: YOU ARE HERE \u00B7 STAIR (EXIT), ONE FLOOR DOWN" + (plan.stationFloor ? " \u00B7 SECURITY DESK (KEY)" : "") + " \u00B7 WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM");
+        lines.Add(Line(DraftScale, scaleRatio, null));
         lines.Add("THIS FLOOR MAY DIFFER FROM PLAN");
         lines.Add("\u0002IN CASE OF ALARM");
         lines.Add("IN CASE OF ALARM");
         lines.Add("ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.");
-        lines.Add("1 WALK, DO NOT RUN.");
+        lines.Add("1 WALK SLOWLY AND QUIETLY. DO NOT RUN.");
         lines.Add("2 CLOSE DOORS BEHIND YOU.");
-        lines.Add("3 IF THE LIGHTS DIM, LEAVE THE AREA.");
+        lines.Add("3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.");
         lines.Add(plan.stationFloor ? "4 STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK." : "4 EXIT BY STAIR, ONE FLOOR DOWN.");
         lines.Add("\u0002TITLE BLOCK");
-        lines.Add(level + " \u00B7 SHEET A-" + sheetNo.ToString(System.Globalization.CultureInfo.InvariantCulture) + " \u00B7 PRINTED 11/89");
+        lines.Add(TitleLine());
         return lines.ToArray();
+    }
+
+    // The title block's line: LEVEL n, SHEET A-x, PRINTED 11/89, as one line of the language's when it has the row.
+    string TitleLine()
+    {
+        var sheet = Num(sheetNo);
+        if (plan.floor <= 1) return Line(DraftTitle[0], sheet, null);
+        var depth = plan.floor - 1;
+        return depth >= 10 ? Line(DraftTitle[2], sheet, null) : Line(DraftTitle[1], Num(depth), sheet);
     }
 
     string WayLine()
@@ -1308,10 +1527,13 @@ public sealed class FrontRoomsEgressSheetDraw
             if (k < n && !InWindow(plan.routeX[k], plan.routeY[k])) break;
         }
         if (dirs.Count == 0) return null;
-        var parts = new List<string>();
+        // the clauses: each a template and its number (none for the first move, a single room and "as shown")
+        var clauses = new List<string>();
+        var numbers = new List<string>();
         var rel = ((dirs[0] - d) % 4 + 4) % 4;
         var through = firsts[0] == Door || firsts[0] == Arch;
-        parts.Add(firsts[0] == Door ? string.Format(DraftDoor, DraftSide[rel]) : firsts[0] == Arch ? string.Format(DraftOpening, DraftSide[rel]) : DraftGo[rel]);
+        clauses.Add(firsts[0] == Door ? DraftThroughDoor[rel] : firsts[0] == Arch ? DraftThroughOpening[rel] : DraftGo[rel]);
+        numbers.Add(null);
         var lastDir = -1;
         var pending = 0;
         var pendingDir = -1;
@@ -1320,23 +1542,67 @@ public sealed class FrontRoomsEgressSheetDraw
             var r = i == 0 && through ? rooms[i] - 1 : rooms[i];
             if (r <= 0) continue;
             if (dirs[i] == pendingDir) { pending += r; continue; }
-            if (pendingDir >= 0) { parts.Add(string.Format(DraftLeg, RoomsText(pending), DraftCompass[pendingDir])); lastDir = pendingDir; }
+            if (pendingDir >= 0) { Leg(clauses, numbers, pending, pendingDir); lastDir = pendingDir; }
             pendingDir = dirs[i];
             pending = r;
         }
-        if (pendingDir >= 0 && pendingDir != lastDir) parts.Add(string.Format(DraftLeg, RoomsText(pending), DraftCompass[pendingDir]));
-        if (parts.Count > 4)
+        if (pendingDir >= 0 && pendingDir != lastDir) Leg(clauses, numbers, pending, pendingDir);
+        if (clauses.Count > 4)
         {
-            parts.RemoveRange(4, parts.Count - 4);
-            parts.Add(DraftAsShown);
+            clauses.RemoveRange(4, clauses.Count - 4);
+            numbers.RemoveRange(4, numbers.Count - 4);
+            clauses.Add(DraftAsShown);
+            numbers.Add(null);
         }
-        var way = string.Join(", ", parts.ToArray());
-        if (routeEnd == 3) return string.Format(DraftToMatch, way, matchNo);
-        if (plan.goal == GoalStation) return string.Format(DraftToDesk, way);
-        return string.Format(DraftToExit, way);
+        string goal;
+        string sheet = null;
+        if (routeEnd == 5) goal = DraftToKeyDoor;
+        else if (routeEnd == 3) { goal = DraftToMatch; sheet = Num(matchNo); }
+        else if (plan.goal == GoalStation) goal = DraftToDesk;
+        else goal = DraftToExit;
+        return Way(clauses, numbers, goal, sheet, true) ?? Way(clauses, numbers, goal, sheet, false);
     }
 
-    static string RoomsText(int n) => n == 1 ? DraftRoom : string.Format(DraftRooms, n);
+    static void Leg(List<string> clauses, List<string> numbers, int rooms, int dir)
+    {
+        clauses.Add(rooms == 1 ? DraftOneRoom[dir] : DraftRooms[dir]);
+        numbers.Add(rooms == 1 ? null : Num(rooms));
+    }
+
+    // The way line from its clauses: in the language on screen (null when any template it uses has no row there), or in English.
+    string Way(List<string> clauses, List<string> numbers, string goal, string sheet, bool language)
+    {
+        var join = language ? Said(DraftJoin) : DraftJoin;
+        var round = language ? Said(goal) : goal;
+        if (join == null || round == null) return null;
+        var sb = new System.Text.StringBuilder();
+        for (var i = 0; i < clauses.Count; i++)
+        {
+            var clause = language ? Said(clauses[i]) : clauses[i];
+            if (clause == null) return null;
+            if (i > 0) sb.Append(join);
+            sb.Append(Fill(clause, numbers[i], null));
+        }
+        return Fill(round, sb.ToString(), sheet);
+    }
+
+    // One composed line from one template: the language's row when it has one, else the English template.
+    string Line(string template, string a, string b) => Fill(Said(template) ?? template, a, b);
+
+    // The row the language on screen has for an English template; null when it has none, and always in English (Plan.say null).
+    string Said(string english)
+    {
+        string row;
+        return plan.say != null && plan.say.TryGetValue(english, out row) ? row : null;
+    }
+
+    // A template filled: {0} with a, {1} with b, by replacing them (not string.Format), so a row whose braces are not a format
+    // string never throws here on the worker.
+    static string Fill(string template, string a, string b)
+    {
+        var s = a != null ? template.Replace("{0}", a) : template;
+        return b != null ? s.Replace("{1}", b) : s;
+    }
 
     int StepDir(int k)
     {

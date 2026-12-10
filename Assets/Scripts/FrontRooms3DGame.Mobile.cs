@@ -196,6 +196,20 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsTouchHost
 
     public bool CreepCounts => mobileCreepCounts;
 
+    /// <summary>A91 (Red 2026-12-06 20:28:21, 交互设计's chat: "可以，A + 方案 1"): where the touch top band may start, in HUD units
+    /// (one is a point, as the touch layer's): 12 pt right of pause's 44 pt hit, which stands at the left bleed
+    /// (FrontRoomsTouchLayout.PauseCenter, after a corner or a camera moved it). Pause's place reads only the view, its safe area
+    /// and its shape, so a fresh layout gives it whatever the order of updates. The key panel gives way to it sideways, as to a
+    /// camera (UpdateMobileGiveWay): 46 pt on a display with no side inset (the iPads, the SE, the Duo), none on Face ID iPhones.</summary>
+    float MobilePauseClearX()
+    {
+        var l = new FrontRoomsTouchLayout(FrontRoomsHandheld.ScreenPoints, FrontRoomsHandheld.Shape.BleedSafe, 1f, false, FrontRoomsHandheld.IsTablet, 0f);
+        return l.PauseCenter.x + l.PauseHitSize * .5f + MobilePauseKeyGap;
+    }
+
+    /// <summary>The key panel's gap right of pause's hit, points (A91).</summary>
+    const float MobilePauseKeyGap = 12f;
+
     /// <summary>The HUD's top band and captions in touch points. The key panel's place counts whether or not it shows:
     /// it can appear mid-touch, when a zone is entered with its key.</summary>
     public void HudKeepOut(System.Collections.Generic.List<Rect> into)

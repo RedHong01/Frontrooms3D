@@ -88,7 +88,7 @@ public static class FrontRoomsInspectCatalog
     static readonly Dictionary<string, string[]> Transcripts = new Dictionary<string, string[]>
     {
         // The tutorial placard, sheet A, Phase 0 (no station, no padlock): 平面视觉's tutorial_placard.swift transcript
-        // (Tools/print/ink/art_from_graphic/placard/sheetA_phase0/examine.json md5 7f0a3169; strings signed by 叙事,
+        // (Tools/print/ink/art_from_graphic/placard/sheetA_phase0/examine.json md5 eb5f80d1; strings signed by 叙事,
         // research/narrative/40_floors_exit_tutorial_strings.md §3, region heads §4). It ships with the same packed
         // sheet (Prop_EvacPlan_A/E); regenerate both together (Tools/lookdev/inspect_transcript.py), never type the lines here.
         {
@@ -101,22 +101,22 @@ public static class FrontRoomsInspectCatalog
                 "\u0001EXIT (over the stair door)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 EXIT BY STAIR, ONE FLOOR DOWN.",
                 "\u0002TITLE BLOCK",
                 "LEVEL 0 · SHEET A-2 OF 4 · PRINTED 11/89",
             }
         },
         // station-look-v1 (A26): the Floor 1 first room's sheet with the stair lock and the station live (平面视觉's sheetA_room,
-        // examine.json md5 513f180f, Tools/lookdev/inspect_transcript.py --print; strings signed by 叙事 40 §3, §9). Packed as
+        // examine.json md5 a1a499b8, Tools/lookdev/inspect_transcript.py --print; strings signed by 叙事 40 §3, §9). Packed as
         // Prop_EvacPlan_A_Room / _E_Room; the station placard (FrontRoomsPlacardMount station branch) reads it.
         {
             "placard_station_room", new[]
@@ -129,21 +129,21 @@ public static class FrontRoomsInspectCatalog
                 "\u0001EXIT (over the stair door, padlocked)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "BEYOND BREAK: NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.",
                 "\u0002TITLE BLOCK",
                 "LEVEL 0 · SHEET A-2 OF 4 · PRINTED 11/89",
             }
         },
-        // station-look-v1 (A26): the same room before the stair locks (sheetA_room_phase0, examine.json md5 b39cd67f;
+        // station-look-v1 (A26): the same room before the stair locks (sheetA_room_phase0, examine.json md5 49491550;
         // Prop_EvacPlan_A_RoomPhase0 / _E_RoomPhase0).
         {
             "placard_station_room_phase0", new[]
@@ -156,15 +156,15 @@ public static class FrontRoomsInspectCatalog
                 "\u0001EXIT (over the stair door)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "BEYOND BREAK: NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 EXIT BY STAIR, ONE FLOOR DOWN.",
                 "\u0002TITLE BLOCK",
                 "LEVEL 0 · SHEET A-2 OF 4 · PRINTED 11/89",

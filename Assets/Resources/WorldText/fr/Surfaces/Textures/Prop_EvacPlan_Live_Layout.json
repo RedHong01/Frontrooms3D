@@ -1,0 +1,2926 @@
+{
+  "bands" : [
+    {
+      "block" : "legend_full",
+      "ink" : "print",
+      "rect" : [
+        814,
+        1706,
+        245,
+        35
+      ],
+      "texel" : [
+        2847,
+        378
+      ]
+    },
+    {
+      "block" : "legend_full",
+      "ink" : "print",
+      "rect" : [
+        0,
+        1750,
+        1063,
+        4
+      ],
+      "texel" : [
+        2844,
+        428
+      ]
+    },
+    {
+      "block" : "legend_full",
+      "ink" : "print",
+      "rect" : [
+        1604,
+        1379,
+        400,
+        48
+      ],
+      "texel" : [
+        3091,
+        501
+      ]
+    },
+    {
+      "block" : "legend_full",
+      "ink" : "print",
+      "rect" : [
+        622,
+        0,
+        120,
+        197
+      ],
+      "texel" : [
+        2879,
+        599
+      ]
+    },
+    {
+      "block" : "legend_full",
+      "ink" : "print",
+      "rect" : [
+        48,
+        0,
+        572,
+        197
+      ],
+      "texel" : [
+        3093,
+        599
+      ]
+    },
+    {
+      "block" : "legend_full",
+      "ink" : "print",
+      "rect" : [
+        1704,
+        976,
+        210,
+        102
+      ],
+      "texel" : [
+        2844,
+        866
+      ]
+    },
+    {
+      "block" : "legend_full",
+      "ink" : "print",
+      "rect" : [
+        711,
+        1215,
+        738,
+        102
+      ],
+      "texel" : [
+        3094,
+        866
+      ]
+    },
+    {
+      "block" : "legend_full",
+      "ink" : "print",
+      "rect" : [
+        1589,
+        0,
+        147,
+        161
+      ],
+      "texel" : [
+        2866,
+        1056
+      ]
+    },
+    {
+      "block" : "legend_full",
+      "ink" : "print",
+      "rect" : [
+        778,
+        684,
+        776,
+        161
+      ],
+      "texel" : [
+        3092,
+        1056
+      ]
+    },
+    {
+      "block" : "legend_full",
+      "ink" : "red",
+      "rect" : [
+        1584,
+        1099,
+        107,
+        83
+      ],
+      "texel" : [
+        2886,
+        488
+      ]
+    },
+    {
+      "block" : "legend_full",
+      "ink" : "white",
+      "rect" : [
+        2033,
+        848,
+        13,
+        17
+      ],
+      "texel" : [
+        2933,
+        633
+      ]
+    },
+    {
+      "block" : "legend_full",
+      "ink" : "white",
+      "rect" : [
+        1948,
+        1480,
+        69,
+        39
+      ],
+      "texel" : [
+        2866,
+        872
+      ]
+    },
+    {
+      "block" : "legend_full",
+      "ink" : "white",
+      "rect" : [
+        2000,
+        1430,
+        42,
+        39
+      ],
+      "texel" : [
+        2970,
+        872
+      ]
+    },
+    {
+      "block" : "legend_full",
+      "ink" : "white",
+      "rect" : [
+        1819,
+        1706,
+        51,
+        2
+      ],
+      "texel" : [
+        2987,
+        948
+      ]
+    },
+    {
+      "block" : "legend_phase0",
+      "ink" : "print",
+      "rect" : [
+        814,
+        1706,
+        245,
+        35
+      ],
+      "texel" : [
+        2847,
+        378
+      ]
+    },
+    {
+      "block" : "legend_phase0",
+      "ink" : "print",
+      "rect" : [
+        0,
+        1750,
+        1063,
+        4
+      ],
+      "texel" : [
+        2844,
+        428
+      ]
+    },
+    {
+      "block" : "legend_phase0",
+      "ink" : "print",
+      "rect" : [
+        1604,
+        1379,
+        400,
+        48
+      ],
+      "texel" : [
+        3091,
+        501
+      ]
+    },
+    {
+      "block" : "legend_phase0",
+      "ink" : "print",
+      "rect" : [
+        1318,
+        0,
+        120,
+        167
+      ],
+      "texel" : [
+        2879,
+        629
+      ]
+    },
+    {
+      "block" : "legend_phase0",
+      "ink" : "print",
+      "rect" : [
+        744,
+        0,
+        572,
+        167
+      ],
+      "texel" : [
+        3093,
+        629
+      ]
+    },
+    {
+      "block" : "legend_phase0",
+      "ink" : "print",
+      "rect" : [
+        1440,
+        0,
+        147,
+        162
+      ],
+      "texel" : [
+        2866,
+        843
+      ]
+    },
+    {
+      "block" : "legend_phase0",
+      "ink" : "print",
+      "rect" : [
+        0,
+        684,
+        776,
+        162
+      ],
+      "texel" : [
+        3092,
+        843
+      ]
+    },
+    {
+      "block" : "legend_phase0",
+      "ink" : "red",
+      "rect" : [
+        1584,
+        1099,
+        107,
+        83
+      ],
+      "texel" : [
+        2886,
+        488
+      ]
+    },
+    {
+      "block" : "alarm_full",
+      "ink" : "white",
+      "rect" : [
+        0,
+        1622,
+        591,
+        41
+      ],
+      "texel" : [
+        250,
+        1554
+      ]
+    },
+    {
+      "block" : "alarm_full",
+      "ink" : "white",
+      "rect" : [
+        0,
+        1579,
+        1515,
+        41
+      ],
+      "texel" : [
+        1156,
+        1554
+      ]
+    },
+    {
+      "block" : "alarm_full",
+      "ink" : "white",
+      "rect" : [
+        0,
+        1744,
+        2000,
+        4
+      ],
+      "texel" : [
+        246,
+        1608
+      ]
+    },
+    {
+      "block" : "alarm_full",
+      "ink" : "white",
+      "rect" : [
+        1065,
+        1750,
+        428,
+        4
+      ],
+      "texel" : [
+        2246,
+        1608
+      ]
+    },
+    {
+      "block" : "alarm_full",
+      "ink" : "white",
+      "rect" : [
+        2025,
+        976,
+        18,
+        48
+      ],
+      "texel" : [
+        249,
+        1626
+      ]
+    },
+    {
+      "block" : "alarm_full",
+      "ink" : "white",
+      "rect" : [
+        545,
+        1379,
+        1057,
+        48
+      ],
+      "texel" : [
+        315,
+        1626
+      ]
+    },
+    {
+      "block" : "alarm_full",
+      "ink" : "white",
+      "rect" : [
+        1828,
+        1099,
+        27,
+        48
+      ],
+      "texel" : [
+        1480,
+        1626
+      ]
+    },
+    {
+      "block" : "alarm_full",
+      "ink" : "white",
+      "rect" : [
+        0,
+        1480,
+        1014,
+        48
+      ],
+      "texel" : [
+        1547,
+        1626
+      ]
+    },
+    {
+      "block" : "alarm_full",
+      "ink" : "white",
+      "rect" : [
+        1008,
+        1321,
+        454,
+        56
+      ],
+      "texel" : [
+        315,
+        1682
+      ]
+    },
+    {
+      "block" : "alarm_full",
+      "ink" : "white",
+      "rect" : [
+        0,
+        1321,
+        1006,
+        56
+      ],
+      "texel" : [
+        1549,
+        1682
+      ]
+    },
+    {
+      "block" : "alarm_full",
+      "ink" : "white",
+      "rect" : [
+        1857,
+        1099,
+        27,
+        48
+      ],
+      "texel" : [
+        247,
+        1758
+      ]
+    },
+    {
+      "block" : "alarm_full",
+      "ink" : "white",
+      "rect" : [
+        0,
+        1430,
+        1056,
+        48
+      ],
+      "texel" : [
+        316,
+        1758
+      ]
+    },
+    {
+      "block" : "alarm_full",
+      "ink" : "white",
+      "rect" : [
+        1886,
+        1099,
+        27,
+        48
+      ],
+      "texel" : [
+        1480,
+        1758
+      ]
+    },
+    {
+      "block" : "alarm_full",
+      "ink" : "white",
+      "rect" : [
+        1058,
+        1430,
+        796,
+        48
+      ],
+      "texel" : [
+        1548,
+        1758
+      ]
+    },
+    {
+      "block" : "alarm_full",
+      "ink" : "white",
+      "rect" : [
+        0,
+        1530,
+        1065,
+        47
+      ],
+      "texel" : [
+        1545,
+        1815
+      ]
+    },
+    {
+      "block" : "alarm_phase0",
+      "ink" : "white",
+      "rect" : [
+        0,
+        1622,
+        591,
+        41
+      ],
+      "texel" : [
+        250,
+        1554
+      ]
+    },
+    {
+      "block" : "alarm_phase0",
+      "ink" : "white",
+      "rect" : [
+        0,
+        1579,
+        1515,
+        41
+      ],
+      "texel" : [
+        1156,
+        1554
+      ]
+    },
+    {
+      "block" : "alarm_phase0",
+      "ink" : "white",
+      "rect" : [
+        0,
+        1744,
+        2000,
+        4
+      ],
+      "texel" : [
+        246,
+        1608
+      ]
+    },
+    {
+      "block" : "alarm_phase0",
+      "ink" : "white",
+      "rect" : [
+        1065,
+        1750,
+        428,
+        4
+      ],
+      "texel" : [
+        2246,
+        1608
+      ]
+    },
+    {
+      "block" : "alarm_phase0",
+      "ink" : "white",
+      "rect" : [
+        2025,
+        976,
+        18,
+        48
+      ],
+      "texel" : [
+        249,
+        1626
+      ]
+    },
+    {
+      "block" : "alarm_phase0",
+      "ink" : "white",
+      "rect" : [
+        545,
+        1379,
+        1057,
+        48
+      ],
+      "texel" : [
+        315,
+        1626
+      ]
+    },
+    {
+      "block" : "alarm_phase0",
+      "ink" : "white",
+      "rect" : [
+        1828,
+        1099,
+        27,
+        48
+      ],
+      "texel" : [
+        1480,
+        1626
+      ]
+    },
+    {
+      "block" : "alarm_phase0",
+      "ink" : "white",
+      "rect" : [
+        0,
+        1480,
+        1014,
+        48
+      ],
+      "texel" : [
+        1547,
+        1626
+      ]
+    },
+    {
+      "block" : "alarm_phase0",
+      "ink" : "white",
+      "rect" : [
+        1008,
+        1321,
+        454,
+        56
+      ],
+      "texel" : [
+        315,
+        1682
+      ]
+    },
+    {
+      "block" : "alarm_phase0",
+      "ink" : "white",
+      "rect" : [
+        0,
+        1321,
+        1006,
+        56
+      ],
+      "texel" : [
+        1549,
+        1682
+      ]
+    },
+    {
+      "block" : "alarm_phase0",
+      "ink" : "white",
+      "rect" : [
+        2004,
+        848,
+        27,
+        104
+      ],
+      "texel" : [
+        247,
+        1758
+      ]
+    },
+    {
+      "block" : "alarm_phase0",
+      "ink" : "white",
+      "rect" : [
+        526,
+        1099,
+        1056,
+        104
+      ],
+      "texel" : [
+        316,
+        1758
+      ]
+    },
+    {
+      "block" : "alarm_phase0",
+      "ink" : "white",
+      "rect" : [
+        2011,
+        684,
+        28,
+        104
+      ],
+      "texel" : [
+        1480,
+        1758
+      ]
+    },
+    {
+      "block" : "alarm_phase0",
+      "ink" : "white",
+      "rect" : [
+        0,
+        1215,
+        709,
+        104
+      ],
+      "texel" : [
+        1547,
+        1758
+      ]
+    },
+    {
+      "block" : "station_icon",
+      "ink" : "print",
+      "rect" : [
+        1693,
+        1099,
+        133,
+        65
+      ],
+      "texel" : [
+        0,
+        1
+      ]
+    },
+    {
+      "block" : "station_icon",
+      "ink" : "white",
+      "rect" : [
+        1628,
+        1706,
+        93,
+        25
+      ],
+      "texel" : [
+        14,
+        5
+      ]
+    },
+    {
+      "block" : "station_icon",
+      "ink" : "white",
+      "rect" : [
+        1872,
+        1706,
+        32,
+        2
+      ],
+      "texel" : [
+        91,
+        53
+      ]
+    },
+    {
+      "block" : "padlock",
+      "ink" : "print",
+      "rect" : [
+        1654,
+        1665,
+        54,
+        36
+      ],
+      "texel" : [
+        -27,
+        -22
+      ]
+    },
+    {
+      "block" : "padlock",
+      "ink" : "white",
+      "rect" : [
+        2029,
+        1099,
+        8,
+        12
+      ],
+      "texel" : [
+        -4,
+        2
+      ]
+    },
+    {
+      "block" : "legend_full",
+      "ink" : "print",
+      "rect" : [
+        1769,
+        1706,
+        48,
+        21
+      ],
+      "texel" : [
+        1059,
+        134
+      ]
+    },
+    {
+      "block" : "legend_full",
+      "ink" : "print",
+      "rect" : [
+        0,
+        1099,
+        524,
+        114
+      ],
+      "texel" : [
+        203,
+        161
+      ]
+    },
+    {
+      "block" : "legend_full",
+      "ink" : "print",
+      "rect" : [
+        232,
+        976,
+        1470,
+        114
+      ],
+      "texel" : [
+        820,
+        161
+      ]
+    },
+    {
+      "block" : "legend_phase0",
+      "ink" : "print",
+      "rect" : [
+        1769,
+        1706,
+        48,
+        21
+      ],
+      "texel" : [
+        1059,
+        134
+      ]
+    },
+    {
+      "block" : "legend_phase0",
+      "ink" : "print",
+      "rect" : [
+        0,
+        1099,
+        524,
+        114
+      ],
+      "texel" : [
+        203,
+        161
+      ]
+    },
+    {
+      "block" : "legend_phase0",
+      "ink" : "print",
+      "rect" : [
+        232,
+        976,
+        1470,
+        114
+      ],
+      "texel" : [
+        820,
+        161
+      ]
+    }
+  ],
+  "kern" : [
+
+  ],
+  "language" : "fr",
+  "notes" : [
+    "keys, styles and block names are the English layout's; text is what each patch says",
+    "a piece another piece follows carries the advance the game's own tracking completes; cap is the cap the patch is set at",
+    "MATCH LINE — SEE SHEET A-|ml, |mlv and the four SCALE notes: the rows MATCH LINE — SEE SHEET A-{0} and SCALE: {0} cut at {0}; the token A- with the game's digit pieces after it, and the scale's figure, set as English sets them (Heros)",
+    "EVACUATION PLAN|head is a blank patch: the title is wider than the atlas and is drawn by 3 print bands listed under legend_full and legend_phase0, at its place (x 20 mm, baseline 37 mm)"
+  ],
+  "printSize" : [
+    4096,
+    2048
+  ],
+  "sheetMm" : [
+    432,
+    279
+  ],
+  "source" : "FrontRoomsVisualWork\/iconography\/localization\/egress_words\/build.sh: tutorial_placard.swift 4fd49c28 (A.12, graphic line) + egress_live_words.swift 20185a57 (game visual line) + egress_words_lang.swift (graphic line), lang=fr",
+  "swatchAtlas" : [
+    143,
+    224
+  ],
+  "swatches" : [
+    {
+      "block" : "legend_full",
+      "rect" : [
+        0,
+        0,
+        143,
+        111
+      ],
+      "texel" : [
+        2868,
+        1084
+      ]
+    },
+    {
+      "block" : "legend_phase0",
+      "rect" : [
+        0,
+        113,
+        143,
+        111
+      ],
+      "texel" : [
+        2868,
+        871
+      ]
+    }
+  ],
+  "texelsPerMm" : [
+    9.4815000000000005,
+    7.3316999999999997
+  ],
+  "topRows" : 1.222,
+  "untranslated" : [
+
+  ],
+  "version" : 1,
+  "words" : [
+    {
+      "adv" : 222.7893,
+      "cap" : 15,
+      "key" : "EVACUATION PLAN",
+      "origin" : [
+        0,
+        0
+      ],
+      "rect" : [
+        2039,
+        1099,
+        8,
+        8
+      ],
+      "rot" : 0,
+      "style" : "head",
+      "text" : "PLAN D'ÉVACUATION"
+    },
+    {
+      "adv" : 98.479799999999997,
+      "cap" : 15,
+      "key" : "LEVEL 0",
+      "origin" : [
+        -5,
+        117
+      ],
+      "rect" : [
+        960,
+        848,
+        929,
+        126
+      ],
+      "rot" : 0,
+      "style" : "head",
+      "text" : "NIVEAU 0"
+    },
+    {
+      "adv" : 101.8955,
+      "cap" : 15,
+      "key" : "LEVEL B",
+      "origin" : [
+        -5,
+        117
+      ],
+      "rect" : [
+        0,
+        848,
+        958,
+        126
+      ],
+      "rot" : 0,
+      "style" : "head",
+      "text" : "NIVEAU B"
+    },
+    {
+      "adv" : 11.440300000000001,
+      "cap" : 15,
+      "key" : "0",
+      "origin" : [
+        3,
+        116
+      ],
+      "rect" : [
+        1855,
+        0,
+        112,
+        125
+      ],
+      "rot" : 0,
+      "style" : "head",
+      "text" : "0"
+    },
+    {
+      "adv" : 11.440300000000001,
+      "cap" : 15,
+      "key" : "1",
+      "origin" : [
+        -5,
+        114
+      ],
+      "rect" : [
+        1969,
+        0,
+        77,
+        121
+      ],
+      "rot" : 0,
+      "style" : "head",
+      "text" : "1"
+    },
+    {
+      "adv" : 11.440300000000001,
+      "cap" : 15,
+      "key" : "2",
+      "origin" : [
+        2,
+        116
+      ],
+      "rect" : [
+        1891,
+        848,
+        111,
+        123
+      ],
+      "rot" : 0,
+      "style" : "head",
+      "text" : "2"
+    },
+    {
+      "adv" : 11.440300000000001,
+      "cap" : 15,
+      "key" : "3",
+      "origin" : [
+        3,
+        116
+      ],
+      "rect" : [
+        1556,
+        684,
+        112,
+        125
+      ],
+      "rot" : 0,
+      "style" : "head",
+      "text" : "3"
+    },
+    {
+      "adv" : 11.440300000000001,
+      "cap" : 15,
+      "key" : "4",
+      "origin" : [
+        4,
+        114
+      ],
+      "rect" : [
+        0,
+        976,
+        114,
+        121
+      ],
+      "rot" : 0,
+      "style" : "head",
+      "text" : "4"
+    },
+    {
+      "adv" : 11.440300000000001,
+      "cap" : 15,
+      "key" : "5",
+      "origin" : [
+        3,
+        114
+      ],
+      "rect" : [
+        1897,
+        684,
+        112,
+        123
+      ],
+      "rot" : 0,
+      "style" : "head",
+      "text" : "5"
+    },
+    {
+      "adv" : 11.440300000000001,
+      "cap" : 15,
+      "key" : "6",
+      "origin" : [
+        2,
+        116
+      ],
+      "rect" : [
+        1784,
+        684,
+        111,
+        125
+      ],
+      "rot" : 0,
+      "style" : "head",
+      "text" : "6"
+    },
+    {
+      "adv" : 11.440300000000001,
+      "cap" : 15,
+      "key" : "7",
+      "origin" : [
+        3,
+        114
+      ],
+      "rect" : [
+        116,
+        976,
+        114,
+        121
+      ],
+      "rot" : 0,
+      "style" : "head",
+      "text" : "7"
+    },
+    {
+      "adv" : 11.440300000000001,
+      "cap" : 15,
+      "key" : "8",
+      "origin" : [
+        4,
+        116
+      ],
+      "rect" : [
+        1738,
+        0,
+        115,
+        125
+      ],
+      "rot" : 0,
+      "style" : "head",
+      "text" : "8"
+    },
+    {
+      "adv" : 11.440300000000001,
+      "cap" : 15,
+      "key" : "9",
+      "origin" : [
+        3,
+        116
+      ],
+      "rect" : [
+        1670,
+        684,
+        112,
+        125
+      ],
+      "rot" : 0,
+      "style" : "head",
+      "text" : "9"
+    },
+    {
+      "adv" : 12.016500000000001,
+      "cap" : 15,
+      "key" : "+",
+      "origin" : [
+        -3,
+        80
+      ],
+      "rect" : [
+        1916,
+        976,
+        107,
+        84
+      ],
+      "rot" : 0,
+      "style" : "head",
+      "text" : "+"
+    },
+    {
+      "adv" : 19.8873,
+      "cap" : 3.6000000000000001,
+      "key" : "LEVEL 0",
+      "origin" : [
+        6,
+        34
+      ],
+      "rect" : [
+        1744,
+        1480,
+        202,
+        42
+      ],
+      "rot" : 0,
+      "style" : "tb36",
+      "text" : "NIVEAU 0"
+    },
+    {
+      "adv" : 20.569199999999999,
+      "cap" : 3.6000000000000001,
+      "key" : "LEVEL B",
+      "origin" : [
+        6,
+        34
+      ],
+      "rect" : [
+        1535,
+        1480,
+        207,
+        42
+      ],
+      "rot" : 0,
+      "style" : "tb36",
+      "text" : "NIVEAU B"
+    },
+    {
+      "adv" : 2.4016999999999999,
+      "cap" : 3.6000000000000001,
+      "key" : "+",
+      "origin" : [
+        6,
+        23
+      ],
+      "rect" : [
+        1558,
+        1706,
+        34,
+        28
+      ],
+      "rot" : 0,
+      "style" : "tb36",
+      "text" : "+"
+    },
+    {
+      "adv" : 23.9879,
+      "cap" : 3.6000000000000001,
+      "key" : "SHEET A-",
+      "origin" : [
+        5,
+        34
+      ],
+      "rect" : [
+        1293,
+        1480,
+        240,
+        42
+      ],
+      "rot" : 0,
+      "style" : "tb36",
+      "text" : "FEUILLE A-"
+    },
+    {
+      "adv" : 30.820599999999999,
+      "cap" : 3.6000000000000001,
+      "key" : "PRINTED 11\/89",
+      "origin" : [
+        6,
+        41
+      ],
+      "rect" : [
+        1739,
+        1321,
+        305,
+        49
+      ],
+      "rot" : 0,
+      "style" : "tb36",
+      "text" : "IMPRIMÉ 11\/89"
+    },
+    {
+      "adv" : 2.2864,
+      "cap" : 3.6000000000000001,
+      "key" : "0",
+      "origin" : [
+        7,
+        33
+      ],
+      "rect" : [
+        1915,
+        1099,
+        36,
+        41
+      ],
+      "rot" : 0,
+      "style" : "tb36",
+      "text" : "0"
+    },
+    {
+      "adv" : 2.2864,
+      "cap" : 3.6000000000000001,
+      "key" : "1",
+      "origin" : [
+        6,
+        33
+      ],
+      "rect" : [
+        1969,
+        1430,
+        29,
+        40
+      ],
+      "rot" : 0,
+      "style" : "tb36",
+      "text" : "1"
+    },
+    {
+      "adv" : 2.2864,
+      "cap" : 3.6000000000000001,
+      "key" : "2",
+      "origin" : [
+        7,
+        33
+      ],
+      "rect" : [
+        1932,
+        1430,
+        35,
+        40
+      ],
+      "rot" : 0,
+      "style" : "tb36",
+      "text" : "2"
+    },
+    {
+      "adv" : 2.2864,
+      "cap" : 3.6000000000000001,
+      "key" : "3",
+      "origin" : [
+        7,
+        33
+      ],
+      "rect" : [
+        1958,
+        1215,
+        35,
+        41
+      ],
+      "rot" : 0,
+      "style" : "tb36",
+      "text" : "3"
+    },
+    {
+      "adv" : 2.2864,
+      "cap" : 3.6000000000000001,
+      "key" : "4",
+      "origin" : [
+        7,
+        33
+      ],
+      "rect" : [
+        1856,
+        1430,
+        36,
+        40
+      ],
+      "rot" : 0,
+      "style" : "tb36",
+      "text" : "4"
+    },
+    {
+      "adv" : 2.2864,
+      "cap" : 3.6000000000000001,
+      "key" : "5",
+      "origin" : [
+        7,
+        33
+      ],
+      "rect" : [
+        1995,
+        1215,
+        35,
+        41
+      ],
+      "rot" : 0,
+      "style" : "tb36",
+      "text" : "5"
+    },
+    {
+      "adv" : 2.2864,
+      "cap" : 3.6000000000000001,
+      "key" : "6",
+      "origin" : [
+        7,
+        33
+      ],
+      "rect" : [
+        2006,
+        1379,
+        35,
+        41
+      ],
+      "rot" : 0,
+      "style" : "tb36",
+      "text" : "6"
+    },
+    {
+      "adv" : 2.2864,
+      "cap" : 3.6000000000000001,
+      "key" : "7",
+      "origin" : [
+        7,
+        33
+      ],
+      "rect" : [
+        1894,
+        1430,
+        36,
+        40
+      ],
+      "rot" : 0,
+      "style" : "tb36",
+      "text" : "7"
+    },
+    {
+      "adv" : 2.2864,
+      "cap" : 3.6000000000000001,
+      "key" : "8",
+      "origin" : [
+        7,
+        33
+      ],
+      "rect" : [
+        1953,
+        1099,
+        36,
+        41
+      ],
+      "rot" : 0,
+      "style" : "tb36",
+      "text" : "8"
+    },
+    {
+      "adv" : 2.2864,
+      "cap" : 3.6000000000000001,
+      "key" : "9",
+      "origin" : [
+        7,
+        33
+      ],
+      "rect" : [
+        1991,
+        1099,
+        36,
+        41
+      ],
+      "rot" : 0,
+      "style" : "tb36",
+      "text" : "9"
+    },
+    {
+      "adv" : 17.7943,
+      "cap" : 3.2000000000000002,
+      "key" : "LEVEL 0",
+      "origin" : [
+        6,
+        31
+      ],
+      "rect" : [
+        189,
+        1665,
+        182,
+        39
+      ],
+      "rot" : 0,
+      "style" : "tb32",
+      "text" : "NIVEAU 0"
+    },
+    {
+      "adv" : 18.400400000000001,
+      "cap" : 3.2000000000000002,
+      "key" : "LEVEL B",
+      "origin" : [
+        6,
+        31
+      ],
+      "rect" : [
+        0,
+        1665,
+        187,
+        39
+      ],
+      "rot" : 0,
+      "style" : "tb32",
+      "text" : "NIVEAU B"
+    },
+    {
+      "adv" : 2.1347999999999998,
+      "cap" : 3.2000000000000002,
+      "key" : "+",
+      "origin" : [
+        6,
+        21
+      ],
+      "rect" : [
+        1594,
+        1706,
+        32,
+        26
+      ],
+      "rot" : 0,
+      "style" : "tb32",
+      "text" : "+"
+    },
+    {
+      "adv" : 21.4726,
+      "cap" : 3.2000000000000002,
+      "key" : "SHEET A-",
+      "origin" : [
+        6,
+        31
+      ],
+      "rect" : [
+        1807,
+        1530,
+        217,
+        39
+      ],
+      "rot" : 0,
+      "style" : "tb32",
+      "text" : "FEUILLE A-"
+    },
+    {
+      "adv" : 27.5961,
+      "cap" : 3.2000000000000002,
+      "key" : "PRINTED 11\/89",
+      "origin" : [
+        6,
+        37
+      ],
+      "rect" : [
+        1016,
+        1480,
+        275,
+        45
+      ],
+      "rot" : 0,
+      "style" : "tb32",
+      "text" : "IMPRIMÉ 11\/89"
+    },
+    {
+      "adv" : 2.0323000000000002,
+      "cap" : 3.2000000000000002,
+      "key" : "0",
+      "origin" : [
+        7,
+        30
+      ],
+      "rect" : [
+        2012,
+        1579,
+        33,
+        38
+      ],
+      "rot" : 0,
+      "style" : "tb32",
+      "text" : "0"
+    },
+    {
+      "adv" : 2.0323000000000002,
+      "cap" : 3.2000000000000002,
+      "key" : "1",
+      "origin" : [
+        6,
+        30
+      ],
+      "rect" : [
+        2019,
+        1480,
+        27,
+        37
+      ],
+      "rot" : 0,
+      "style" : "tb32",
+      "text" : "1"
+    },
+    {
+      "adv" : 2.0323000000000002,
+      "cap" : 3.2000000000000002,
+      "key" : "2",
+      "origin" : [
+        7,
+        30
+      ],
+      "rect" : [
+        1584,
+        1665,
+        33,
+        37
+      ],
+      "rot" : 0,
+      "style" : "tb32",
+      "text" : "2"
+    },
+    {
+      "adv" : 2.0323000000000002,
+      "cap" : 3.2000000000000002,
+      "key" : "3",
+      "origin" : [
+        7,
+        30
+      ],
+      "rect" : [
+        1296,
+        1665,
+        33,
+        38
+      ],
+      "rot" : 0,
+      "style" : "tb32",
+      "text" : "3"
+    },
+    {
+      "adv" : 2.0323000000000002,
+      "cap" : 3.2000000000000002,
+      "key" : "4",
+      "origin" : [
+        7,
+        30
+      ],
+      "rect" : [
+        1619,
+        1665,
+        33,
+        37
+      ],
+      "rot" : 0,
+      "style" : "tb32",
+      "text" : "4"
+    },
+    {
+      "adv" : 2.0323000000000002,
+      "cap" : 3.2000000000000002,
+      "key" : "5",
+      "origin" : [
+        7,
+        30
+      ],
+      "rect" : [
+        1331,
+        1665,
+        33,
+        38
+      ],
+      "rot" : 0,
+      "style" : "tb32",
+      "text" : "5"
+    },
+    {
+      "adv" : 2.0323000000000002,
+      "cap" : 3.2000000000000002,
+      "key" : "6",
+      "origin" : [
+        7,
+        30
+      ],
+      "rect" : [
+        1366,
+        1665,
+        33,
+        38
+      ],
+      "rot" : 0,
+      "style" : "tb32",
+      "text" : "6"
+    },
+    {
+      "adv" : 2.0323000000000002,
+      "cap" : 3.2000000000000002,
+      "key" : "7",
+      "origin" : [
+        7,
+        30
+      ],
+      "rect" : [
+        1512,
+        1665,
+        34,
+        37
+      ],
+      "rot" : 0,
+      "style" : "tb32",
+      "text" : "7"
+    },
+    {
+      "adv" : 2.0323000000000002,
+      "cap" : 3.2000000000000002,
+      "key" : "8",
+      "origin" : [
+        7,
+        30
+      ],
+      "rect" : [
+        1401,
+        1665,
+        33,
+        38
+      ],
+      "rot" : 0,
+      "style" : "tb32",
+      "text" : "8"
+    },
+    {
+      "adv" : 2.0323000000000002,
+      "cap" : 3.2000000000000002,
+      "key" : "9",
+      "origin" : [
+        7,
+        30
+      ],
+      "rect" : [
+        1436,
+        1665,
+        33,
+        38
+      ],
+      "rot" : 0,
+      "style" : "tb32",
+      "text" : "9"
+    },
+    {
+      "adv" : 52.0914,
+      "cap" : 5,
+      "key" : "YOU ARE HERE",
+      "origin" : [
+        7,
+        54
+      ],
+      "rect" : [
+        1451,
+        1215,
+        505,
+        62
+      ],
+      "rot" : 0,
+      "style" : "yah",
+      "text" : "VOUS ÊTES ICI"
+    },
+    {
+      "adv" : 27.535,
+      "cap" : 5,
+      "key" : "EXIT",
+      "origin" : [
+        6,
+        44
+      ],
+      "rect" : [
+        1464,
+        1321,
+        273,
+        52
+      ],
+      "rot" : 0,
+      "style" : "exit",
+      "text" : "SORTIE"
+    },
+    {
+      "adv" : 56.088900000000002,
+      "cap" : 3.6000000000000001,
+      "key" : "SECURITY DESK",
+      "origin" : [
+        5,
+        41
+      ],
+      "rect" : [
+        0,
+        1379,
+        543,
+        49
+      ],
+      "rot" : 0,
+      "style" : "desk",
+      "text" : "POSTE DE SÉCURITÉ"
+    },
+    {
+      "adv" : 6.4000000000000004,
+      "cap" : 2.1573000000000002,
+      "key" : "DN",
+      "origin" : [
+        7,
+        23
+      ],
+      "rect" : [
+        1061,
+        1706,
+        75,
+        31
+      ],
+      "rot" : 0,
+      "style" : "dn",
+      "text" : "DESC."
+    },
+    {
+      "adv" : 2.9712000000000001,
+      "cap" : 3,
+      "key" : "A",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        1812,
+        1665,
+        43,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "A"
+    },
+    {
+      "adv" : 2.9712000000000001,
+      "cap" : 3,
+      "key" : "B",
+      "origin" : [
+        5,
+        29
+      ],
+      "rect" : [
+        210,
+        1706,
+        39,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "B"
+    },
+    {
+      "adv" : 2.9712000000000001,
+      "cap" : 3,
+      "key" : "C",
+      "origin" : [
+        7,
+        30
+      ],
+      "rect" : [
+        1963,
+        1622,
+        42,
+        38
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "C"
+    },
+    {
+      "adv" : 2.9712000000000001,
+      "cap" : 3,
+      "key" : "D",
+      "origin" : [
+        5,
+        29
+      ],
+      "rect" : [
+        1986,
+        1665,
+        40,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "D"
+    },
+    {
+      "adv" : 2.7448999999999999,
+      "cap" : 3,
+      "key" : "E",
+      "origin" : [
+        5,
+        29
+      ],
+      "rect" : [
+        251,
+        1706,
+        38,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "E"
+    },
+    {
+      "adv" : 2.5144000000000002,
+      "cap" : 3,
+      "key" : "F",
+      "origin" : [
+        5,
+        29
+      ],
+      "rect" : [
+        371,
+        1706,
+        36,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "F"
+    },
+    {
+      "adv" : 3.2016,
+      "cap" : 3,
+      "key" : "G",
+      "origin" : [
+        7,
+        30
+      ],
+      "rect" : [
+        1918,
+        1622,
+        43,
+        38
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "G"
+    },
+    {
+      "adv" : 2.9712000000000001,
+      "cap" : 3,
+      "key" : "H",
+      "origin" : [
+        6,
+        29
+      ],
+      "rect" : [
+        0,
+        1706,
+        40,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "H"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "J",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        1548,
+        1665,
+        34,
+        37
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "J"
+    },
+    {
+      "adv" : 2.9712000000000001,
+      "cap" : 3,
+      "key" : "K",
+      "origin" : [
+        5,
+        29
+      ],
+      "rect" : [
+        1857,
+        1665,
+        41,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "K"
+    },
+    {
+      "adv" : 2.5144000000000002,
+      "cap" : 3,
+      "key" : "L",
+      "origin" : [
+        5,
+        29
+      ],
+      "rect" : [
+        409,
+        1706,
+        36,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "L"
+    },
+    {
+      "adv" : 3.4279999999999999,
+      "cap" : 3,
+      "key" : "M",
+      "origin" : [
+        6,
+        29
+      ],
+      "rect" : [
+        1765,
+        1665,
+        45,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "M"
+    },
+    {
+      "adv" : 2.9712000000000001,
+      "cap" : 3,
+      "key" : "N",
+      "origin" : [
+        6,
+        29
+      ],
+      "rect" : [
+        42,
+        1706,
+        40,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "N"
+    },
+    {
+      "adv" : 2.7448999999999999,
+      "cap" : 3,
+      "key" : "P",
+      "origin" : [
+        5,
+        29
+      ],
+      "rect" : [
+        291,
+        1706,
+        38,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "P"
+    },
+    {
+      "adv" : 3.2016,
+      "cap" : 3,
+      "key" : "Q",
+      "origin" : [
+        7,
+        30
+      ],
+      "rect" : [
+        1966,
+        1579,
+        44,
+        38
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "Q"
+    },
+    {
+      "adv" : 2.9712000000000001,
+      "cap" : 3,
+      "key" : "R",
+      "origin" : [
+        5,
+        29
+      ],
+      "rect" : [
+        84,
+        1706,
+        40,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "R"
+    },
+    {
+      "adv" : 2.7448999999999999,
+      "cap" : 3,
+      "key" : "S",
+      "origin" : [
+        7,
+        30
+      ],
+      "rect" : [
+        1254,
+        1665,
+        40,
+        38
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "S"
+    },
+    {
+      "adv" : 2.5144000000000002,
+      "cap" : 3,
+      "key" : "T",
+      "origin" : [
+        8,
+        29
+      ],
+      "rect" : [
+        126,
+        1706,
+        40,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "T"
+    },
+    {
+      "adv" : 2.9712000000000001,
+      "cap" : 3,
+      "key" : "U",
+      "origin" : [
+        5,
+        29
+      ],
+      "rect" : [
+        1471,
+        1665,
+        39,
+        37
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "U"
+    },
+    {
+      "adv" : 2.7448999999999999,
+      "cap" : 3,
+      "key" : "V",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        168,
+        1706,
+        40,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "V"
+    },
+    {
+      "adv" : 3.8847999999999998,
+      "cap" : 3,
+      "key" : "W",
+      "origin" : [
+        8,
+        29
+      ],
+      "rect" : [
+        1710,
+        1665,
+        53,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "W"
+    },
+    {
+      "adv" : 2.7448999999999999,
+      "cap" : 3,
+      "key" : "X",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        1900,
+        1665,
+        41,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "X"
+    },
+    {
+      "adv" : 2.7448999999999999,
+      "cap" : 3,
+      "key" : "Y",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        1943,
+        1665,
+        41,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "Y"
+    },
+    {
+      "adv" : 2.5144000000000002,
+      "cap" : 3,
+      "key" : "Z",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        331,
+        1706,
+        38,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "Z"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "0",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        561,
+        1706,
+        35,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "0"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "1",
+      "origin" : [
+        6,
+        29
+      ],
+      "rect" : [
+        783,
+        1706,
+        29,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "1"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "2",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        598,
+        1706,
+        35,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "2"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "3",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        635,
+        1706,
+        35,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "3"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "4",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        447,
+        1706,
+        36,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "4"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "5",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        672,
+        1706,
+        35,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "5"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "6",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        709,
+        1706,
+        35,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "6"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "7",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        485,
+        1706,
+        36,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "7"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "8",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        523,
+        1706,
+        36,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "8"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "9",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        746,
+        1706,
+        35,
+        36
+      ],
+      "rot" : 0,
+      "style" : "bub",
+      "text" : "9"
+    },
+    {
+      "adv" : 91.463800000000006,
+      "cap" : 3,
+      "inkMm" : [
+        3.137,
+        0.13639999999999999
+      ],
+      "key" : "MATCH LINE — SEE SHEET A-",
+      "origin" : [
+        5,
+        30
+      ],
+      "rect" : [
+        373,
+        1665,
+        879,
+        38
+      ],
+      "rot" : 0,
+      "style" : "ml",
+      "text" : "LIGNE DE RACCORD — VOIR FEUILLE A-"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "0",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        561,
+        1706,
+        35,
+        36
+      ],
+      "rot" : 0,
+      "style" : "ml",
+      "text" : "0"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "1",
+      "origin" : [
+        6,
+        29
+      ],
+      "rect" : [
+        783,
+        1706,
+        29,
+        36
+      ],
+      "rot" : 0,
+      "style" : "ml",
+      "text" : "1"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "2",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        598,
+        1706,
+        35,
+        36
+      ],
+      "rot" : 0,
+      "style" : "ml",
+      "text" : "2"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "3",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        635,
+        1706,
+        35,
+        36
+      ],
+      "rot" : 0,
+      "style" : "ml",
+      "text" : "3"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "4",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        447,
+        1706,
+        36,
+        36
+      ],
+      "rot" : 0,
+      "style" : "ml",
+      "text" : "4"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "5",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        672,
+        1706,
+        35,
+        36
+      ],
+      "rot" : 0,
+      "style" : "ml",
+      "text" : "5"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "6",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        709,
+        1706,
+        35,
+        36
+      ],
+      "rot" : 0,
+      "style" : "ml",
+      "text" : "6"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "7",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        485,
+        1706,
+        36,
+        36
+      ],
+      "rot" : 0,
+      "style" : "ml",
+      "text" : "7"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "8",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        523,
+        1706,
+        36,
+        36
+      ],
+      "rot" : 0,
+      "style" : "ml",
+      "text" : "8"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "9",
+      "origin" : [
+        7,
+        29
+      ],
+      "rect" : [
+        746,
+        1706,
+        35,
+        36
+      ],
+      "rot" : 0,
+      "style" : "ml",
+      "text" : "9"
+    },
+    {
+      "adv" : 91.463800000000006,
+      "cap" : 3,
+      "inkMm" : [
+        3.0586000000000002,
+        0.1055
+      ],
+      "key" : "MATCH LINE — SEE SHEET A-",
+      "origin" : [
+        37,
+        677
+      ],
+      "rect" : [
+        0,
+        0,
+        46,
+        682
+      ],
+      "rot" : -90,
+      "style" : "mlv",
+      "text" : "LIGNE DE RACCORD — VOIR FEUILLE A-"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "0",
+      "origin" : [
+        36,
+        23
+      ],
+      "rect" : [
+        1185,
+        1706,
+        45,
+        29
+      ],
+      "rot" : -90,
+      "style" : "mlv",
+      "text" : "0"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "1",
+      "origin" : [
+        36,
+        19
+      ],
+      "rect" : [
+        1723,
+        1706,
+        44,
+        24
+      ],
+      "rot" : -90,
+      "style" : "mlv",
+      "text" : "1"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "2",
+      "origin" : [
+        36,
+        23
+      ],
+      "rect" : [
+        1420,
+        1706,
+        44,
+        29
+      ],
+      "rot" : -90,
+      "style" : "mlv",
+      "text" : "2"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "3",
+      "origin" : [
+        36,
+        23
+      ],
+      "rect" : [
+        1232,
+        1706,
+        45,
+        29
+      ],
+      "rot" : -90,
+      "style" : "mlv",
+      "text" : "3"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "4",
+      "origin" : [
+        36,
+        23
+      ],
+      "rect" : [
+        1466,
+        1706,
+        44,
+        29
+      ],
+      "rot" : -90,
+      "style" : "mlv",
+      "text" : "4"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "5",
+      "origin" : [
+        36,
+        23
+      ],
+      "rect" : [
+        1279,
+        1706,
+        45,
+        29
+      ],
+      "rot" : -90,
+      "style" : "mlv",
+      "text" : "5"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "6",
+      "origin" : [
+        36,
+        23
+      ],
+      "rect" : [
+        1326,
+        1706,
+        45,
+        29
+      ],
+      "rot" : -90,
+      "style" : "mlv",
+      "text" : "6"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "7",
+      "origin" : [
+        36,
+        23
+      ],
+      "rect" : [
+        1512,
+        1706,
+        44,
+        29
+      ],
+      "rot" : -90,
+      "style" : "mlv",
+      "text" : "7"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "8",
+      "origin" : [
+        36,
+        23
+      ],
+      "rect" : [
+        1138,
+        1706,
+        45,
+        30
+      ],
+      "rot" : -90,
+      "style" : "mlv",
+      "text" : "8"
+    },
+    {
+      "adv" : 2.2881,
+      "cap" : 3,
+      "key" : "9",
+      "origin" : [
+        36,
+        23
+      ],
+      "rect" : [
+        1373,
+        1706,
+        45,
+        29
+      ],
+      "rot" : -90,
+      "style" : "mlv",
+      "text" : "9"
+    },
+    {
+      "adv" : 43.5959,
+      "cap" : 2.7999999999999998,
+      "key" : "SCALE: 1\/8\" = 1'-0\"",
+      "origin" : [
+        5,
+        33
+      ],
+      "rect" : [
+        1491,
+        1622,
+        425,
+        41
+      ],
+      "rot" : 0,
+      "style" : "note",
+      "text" : "ÉCHELLE : 1\/8\" = 1'-0\""
+    },
+    {
+      "adv" : 45.931399999999996,
+      "cap" : 2.7999999999999998,
+      "key" : "SCALE: 3\/32\" = 1'-0\"",
+      "origin" : [
+        5,
+        33
+      ],
+      "rect" : [
+        1517,
+        1579,
+        447,
+        41
+      ],
+      "rot" : 0,
+      "style" : "note",
+      "text" : "ÉCHELLE : 3\/32\" = 1'-0\""
+    },
+    {
+      "adv" : 45.931399999999996,
+      "cap" : 2.7999999999999998,
+      "key" : "SCALE: 1\/16\" = 1'-0\"",
+      "origin" : [
+        5,
+        33
+      ],
+      "rect" : [
+        593,
+        1622,
+        447,
+        41
+      ],
+      "rot" : 0,
+      "style" : "note",
+      "text" : "ÉCHELLE : 1\/16\" = 1'-0\""
+    },
+    {
+      "adv" : 45.931399999999996,
+      "cap" : 2.7999999999999998,
+      "key" : "SCALE: 1\/32\" = 1'-0\"",
+      "origin" : [
+        5,
+        33
+      ],
+      "rect" : [
+        1042,
+        1622,
+        447,
+        41
+      ],
+      "rot" : 0,
+      "style" : "note",
+      "text" : "ÉCHELLE : 1\/32\" = 1'-0\""
+    },
+    {
+      "adv" : 76.626099999999994,
+      "cap" : 2.7999999999999998,
+      "key" : "THIS FLOOR MAY DIFFER FROM PLAN",
+      "origin" : [
+        6,
+        33
+      ],
+      "rect" : [
+        1067,
+        1530,
+        738,
+        41
+      ],
+      "rot" : 0,
+      "style" : "note",
+      "text" : "CET ÉTAGE PEUT DIFFÉRER DU PLAN"
+    },
+    {
+      "adv" : 3.1692999999999998,
+      "cap" : 3.2000000000000002,
+      "key" : "N",
+      "origin" : [
+        5,
+        31
+      ],
+      "rect" : [
+        2007,
+        1622,
+        41,
+        38
+      ],
+      "rot" : 0,
+      "style" : "north",
+      "text" : "N"
+    }
+  ],
+  "wordsAtlas" : [
+    2048,
+    1756
+  ]
+}

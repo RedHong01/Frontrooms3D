@@ -299,7 +299,7 @@ public static partial class FrontRoomsInspectReadCue
         ruleRenderer.receiveShadows = print.receiveShadows;
         ruleRenderer.lightProbeUsage = print.lightProbeUsage;
         ruleRenderer.reflectionProbeUsage = print.reflectionProbeUsage;
-        ruleRenderer.renderingLayerMask = print.renderingLayerMask;
+        ruleRenderer.renderingLayerMask = print.renderingLayerMask & ~FrontRoomsInteractCue.Bits;   // built at the read, while the print is aimed: never the aim cue's bits
         ruleRenderer.motionVectorGenerationMode = print.motionVectorGenerationMode;
         ruleRenderer.enabled = false;
         ruleDrawn = -1f;

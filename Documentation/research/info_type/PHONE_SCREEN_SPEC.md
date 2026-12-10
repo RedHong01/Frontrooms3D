@@ -13,6 +13,8 @@
 
 ## 0. Decisions (newest first)
 
+- **2026-12-09 16:46 (the reach 16:53), Red's picks in 平面视觉's chat (plain user turns, checked in transcript e9db336e): the panel's response at this line's rates, on the whole phone screen (§2.4, §6.8).** 16:37:17, "选择这个", with one image: the right half of 平面视觉's `research/power_on/video/phone_boot_panel_response.mp4` at the boot's HALVERSON / VISITOR card, with its trails, captioned "STN 反应约 200 ms（模型，占位）". A dot that inks moves 0.30 of the way a 60 Hz frame, one that clears 0.18 (time constants 46.7 and 84.0 ms), now the spec's values, no longer placeholders. 16:43:35, "整个手机屏幕", answering 平面视觉's "the whole phone screen, or only the boot?": every screen, and the whole glass, the strip's segments with the matrix's dots. REDUCE SCREEN EFFECTS turns it off (§9's "no smear"). 游戏视觉 wires `FrontRoomsPhoneLCDResponse`.
+- **2026-12-09 11:17, this line with 平面视觉 and 交互设计: the phone's boot is 平面视觉's storyboard (§6.8, §8).** Red asked 平面视觉 for the phone's and the terminal's power-on as motion (12-09 10:28) and opened this line with it (10:40). 平面视觉 drew cold, warm and calm on this grid; this line withdrew its own draft (10:5x) and adopted theirs. On this line's VL557 the full-matrix checker gave way to the lamp test and the 1-dot edge frame. 交互设计 set the skip, the calm gate (the first screen cut in after the backlight) and who plays it. When it plays is 系统设计's or Red's question (proposed: cold at each run's first raise, warm after a dead pack).
 - **2026-12-05 16:23, this line, on 交互设计's ask: the landing tick is agreed (§6.1).** Red picked option B · 点阵版 for the phone's page switch (12-05 16:18:01 in 交互设计's chat, plain turn, checked: "B 点阵版"). The tick is the one new mark on the glass; nothing else in this spec changes.
 - **2026-12-05 00:5x, this line, on 系统设计's 00:0x ask: the green comparison variant's colours and ink check (§2.3, VL546 PENDING).** Not a decision: Red asked to compare (12-04 23:58), and A and B stay. GA, lit room: Red's measured green on the off-dot cells, dots `#102C0A`, 7.59 : 1 (A 7.96). GB, lamps off: the LED's lime `#9CC420` on olive-black, 8.64 : 1. Sent to 游戏视觉 (their preview build and videos) and the cost lines to 系统设计, who puts them to Red beside the videos.
   - §2.1's sentence on the glow ink is reworded: the terminals are VGA blue and grey; the taken colour is the glow ink's.
@@ -169,7 +171,7 @@
   - whenever 关卡设计 changes a mode (`SetLampMode`).
   - The docked phone follows the dock room in the same way.
 - **The swap:**
-  - It is a single inversion in one frame: an LCD inverts at once, with no fade.
+  - It is a single inversion in one frame, with no fade. The dots' response (§2.4) acts on their ink under the look's colours, so it does not slow the swap.
   - At most one swap per second. A second change waits, so it can never become a flash pattern (WCAG 2.3.1 allows at most three a second).
   - A raise (wake) starts in the current room's look from its first frame.
   - REDUCE SCREEN EFFECTS: a 0.4 s crossfade instead of the instant inversion.
@@ -197,6 +199,40 @@
   - In a lit room it is small: the placard's glow ink does not glow there, and GA reads as a lit LCD, dE2000 11.7 from the ink's tint on its cells (9.2 on the strip band's field).
   - With the lamps off the green phone lights the glow ink's family of colour in the player's hand, where the evacuation plan's legend glows in the same darkness.
   - Red's own green lit on black would be the ink's chromaticity (Δu'v' 0.007). GB's saturated lime is five times further (dE2000 14.2, and 17.3 from TROUBLE yellow), but still a yellow-green. Only a dark look that gives up the green would separate them.
+
+### 2.4 The panel's response (Red's pick, 2026-12-09 16:37)
+
+*Red, 2026-12-09 16:37:17 PST, 平面视觉's chat (account A, local_0cd8e297, transcript e9db336e, plain user turn): "选择这个", with one image: the right half of `research/power_on/video/phone_boot_panel_response.mp4` at the HALVERSON / VISITOR card, captioned "STN 反应约 200 ms（模型，占位）". The left half was the game as it is today, every dot switching in one frame. 平面视觉 re-rendered the clip 12-09 17:3x with the final captions; its strip still switches in one frame, where the game's eases.*
+
+*16:43:35, same chat (a plain user turn, the reply button): "整个手机屏幕", answering 平面视觉's "Apply the slow response to the whole phone screen, or only the boot?" (the other answer offered: "只在开机时"). 平面视觉 had put it to Red as the LCD panel's own property ("液晶面板本身的特性").*
+
+- **The rule** (this line's model, `W/info_type/phone/power_on.py`: `RATE`, `respond()`): each frame, every dot's shown ink moves toward the content's ink. A dot that inks moves 0.30 of the way a 60 Hz frame, one that clears 0.18. It never passes its target.
+- **Frame-rate independent:** time constants τ = 46.7 ms inking and 84.0 ms clearing. A frame of Δt seconds moves a = 1 − exp(−Δt / τ) of the way: 0.30 / 0.18 at 60 Hz, 0.51 / 0.33 at 30 Hz, 0.16 / 0.09 at 120 Hz. 10–90 % takes 0.10 s inking and 0.18 s clearing; 99 %, 0.22 s and 0.39 s.
+- **Where: the whole phone screen** (Red, 16:43). Every screen the LCD shows, the boot one of them, and the whole glass: every driven dot of the matrix and every segment of the strip (§4.1: the battery's outline and bars, the date's cells, the legend), each one's lit amount easing at the same rates. This line reads 整个 as the whole glass: the strip is part of that screen, and the response was put to Red as the panel's own. The preview switched the strip at once; it changes seldom (the battery, the date, the legend, the boot's lamp test, the docked bar), so the difference is small.
+- **What it leaves alone:**
+  - the look: it acts on the dots' ink, under the look's colours, so the A/B swap stays one frame (§2.2) and REDUCE's crossfade stays 0.4 s;
+  - the backlight (the wake's ramp, the low warning's flicker) and the ghosted segments (7.5 %, never driven);
+  - every screen's layout, state, trigger and timer (§6, §8). It only slows each dot's change and never carries it past the content, so it adds no change of its own: the boot's flash count passed through these rates (VL560).
+- **What it changes in motion** (at 60 Hz):
+  - 交互设计's deal: a card held 1/30 s at each step reaches 51 % ink before it moves on, so the steps leave trails, as in Red's frame. A page has settled (old ink under 10 %, new over 90 %) about 0.18 s after its last card lands.
+  - The landing tick (§6.1) becomes a soft dotted pulse: its every-fourth dots peak at 76 %, the others at 51 %, and it fades over about 0.2 s instead of going after 4 frames. There is still no tick under the reduce settings.
+  - The lost arrow's 1 Hz blink (§7.4) keeps its contrast: 100 % at the end of the on half, 0.3 % at the end of the off half.
+  - A line scroll or a moved selection shows both places for about 0.1–0.2 s, and a held scroll smears. A still screen is as crisp as before.
+- **REDUCE SCREEN EFFECTS: off** (§9's "no smear"; 设置菜单's IA §8.2 already has it: the ON state "drops … the panel's response"): every dot switches in one frame, as before. REDUCE FLASHING alone keeps it (IA §8.2 gives that row only the steady warning and the still docked bar), since it only slows changes.
+- **Wiring** (游戏视觉's: `FrontRoomsPhoneLCDResponse` in main, `_FR_LCDRate` = this frame's a for inking and clearing; this line's reading of main at 16:4x, for them to confirm):
+  - the content's codes become ink first: the view's mask holds 1 or 2 for an inked dot, so the target is 1 for any texel that is not 0, not the texel's value;
+  - the shown texture keeps fractions (16-bit float): at 8 bits, with rounding, a clearing dot sticks at 2/255;
+  - both readers take the shown ink as it is. Today `FrontRoomsPhoneDots.shader`'s `FRPD_DOT` (`step(1e-4, …)`) and `FrontRoomsPhoneLCD.shader`'s `FRPhoneMaskDot` (`step(0.5 / 255, …)`) round it to on or off, which would ink a dot at once and hold a clearing one full for about 0.3 s, then drop it. The dots' maths (`FrontRoomsPhoneDots.hlsl`) already mixes a fractional ink as the preview did (display values, weighted by coverage);
+  - under REDUCE SCREEN EFFECTS, a = 1: the content as it is.
+- **The strip** (in since 16:43's whole screen). 游戏视觉 picks the way on cost: a pass on `_StripTex` that rebuilds its mips, or a per-part ease in 交互设计's `FrontRoomsPhoneStrip.Compose`. Either is right for the glass if:
+  - only the lit coverage (R) eases, toward each part's target, at the dots' rates; the ghost coverage (G) composes as it is and never eases;
+  - what the glass reads is eased at every size it is read at (the mips PhoneDots samples), so near and far agree;
+  - a part going from ghost to lit shows 30 % on its first 60 Hz frame, never under its ghost, and one going from lit to ghost fades from full to 7.5 %.
+- **History** (this line's rule for the look; asked by 游戏视觉's wiring, 17:23):
+  - the response eases only changes in what the glass shows. Where a texture is rebuilt or swapped (each dock's set, A78's hand-over between the layer and the raised panel), the history carries over or starts from the picture already shown, so nothing eases in or out because of how it is drawn;
+  - where the content itself changes (a page, a blank, a set-aside), it eases like any change;
+  - Dead: the drive stops, so the dots clear at the clearing rate while the backlight goes out at once (§8). In a dark room none of it shows; if it costs more than it shows, at once is acceptable;
+  - the settings preview may take it or not: it shows sizes and looks, not motion.
 
 ## 3. The dot grid
 
@@ -291,7 +327,7 @@
 
 ### 4.1 The annunciator strip
 
-The strip takes rows 0–11, with 2 clear rows below it, so the matrix starts at row 14. It is drawn as vector shapes or sprites, outside the matrix.
+The strip takes rows 0–11, with 2 clear rows below it, so the matrix starts at row 14. It is drawn as vector shapes or sprites, outside the matrix. Each segment lights and clears through the panel's response (§2.4), as the matrix's dots do; the ghosted ones stay at 7.5 %.
 
 - **Battery:**
   - outline 27 × 9 dots, 1-dot stroke, corner radius 0.8;
@@ -406,11 +442,11 @@ The matrix takes rows 14 to H−1. Each dot has three values: 0 off, 1 on, 2 pat
   - a rule runs at the line's last row, and the content starts 2 rows below it.
 - **Scroll bar:** 3 dots at the right edge, made of a dotted track (1 on, 1 off) and a solid thumb of at least 6 dots.
 - **Landing tick** (a mark in motion only; 交互设计's page switch, option B · 点阵版, Red 12-05 16:18; this line agreed at 16:23):
-  - a one-dot dotted rule in the reader rule's own dots: every second dot from x 4 to 138 for 1/30 s, then every fourth dot from x 4 to 136 for 1/30 s (the binary fade), from 2/30 s after its item is written;
+  - a one-dot dotted rule in the reader rule's own dots: every second dot from x 4 to 138 for 1/30 s, then every fourth dot from x 4 to 136 for 1/30 s (the binary fade), from 2/30 s after its item is written (on the glass the panel's response softens it into a dotted pulse, §2.4);
   - on the second row of the gap under each list item that lands whole (Notes' 4-row gap; the middle row of Documents' 3-row gap), the same ink as the dots, one dot thick in double type too, whole dots (2 × 2 half-dots) on a CJK screen;
   - never under a heading, on the Map, in the reader, under an item the list's bottom cuts off, or in the settings preview; none under Reduce Motion, REDUCE SCREEN EFFECTS or REDUCE FLASHING;
   - checked on every list in ten languages, single and double type (plain, foreign note, low battery, selection): no tick row holds ink, and at least one clear dot row stands above and below it.
-  - The deal itself (bands, card steps, timings) is 交互设计's (`~/FrontRoomsInteractionWork/phone_motion/final/SPEC.md` §8). Its mid-switch frames clip text at the glass's edges by up to 12 dots (a heading's `1 NEW` reads `1 NE` for a frame or two) and show old rows cut by new bands for one or two frames (half a map under the first note, a lone line); Red saw them in the clips when he chose B. This line agrees to them too (16:24): they last at most about 0.1 s, in motion, and change no glyph or layout. They cannot read as PlanGarbled, which is one still wrong frame held 2 s.
+  - The deal itself (bands, card steps, timings) is 交互设计's (`~/FrontRoomsInteractionWork/phone_motion/final/SPEC.md` §8). Its mid-switch frames clip text at the glass's edges by up to 12 dots (a heading's `1 NEW` reads `1 NE` for a frame or two) and show old rows cut by new bands for one or two frames (half a map under the first note, a lone line); Red saw them in the clips when he chose B. This line agrees to them too (16:24): they last at most about 0.1 s in the mask, in motion, and change no glyph or layout. On the glass the panel's response (§2.4) leaves the cut rows fading for about 0.18 s more, with trails behind each card step. They cannot read as PlanGarbled, which is one still wrong frame held 2 s.
 
 ### 6.2 Map
 
@@ -481,6 +517,38 @@ The head stays put and the memo scrolls under it.
 - Under REDUCE SCREEN EFFECTS that bar is drawn as an outline, steady: an outline means charging, solid means charged.
 - When full, all 8 bars are solid and steady.
 
+### 6.8 Boot (the power-on; 平面视觉's storyboard, agreed 2026-12-09)
+
+*Red, 2026-12-09 10:28 PST, chat 游戏视觉和平面视觉开机界面 (account A, local_6e14c9d0, transcript 68d5fcf6, plain user turn): "同时我希望你打开游戏视觉和平面视觉两个对话，让平面视觉做一个手机最开始开机的界面和电脑开机的界面（界面指的不只是一个静帧，也是开机的motion transition）。" At about 10:40, same chat: "信息设计也一起打开". 平面视觉 leads the storyboard and its timings, drawn on this grid through this line's renderer and 交互设计's deal (both imported read only): `W/iconography/power_on/tools/phone_boot.py` (it imports this line's `power_on.py` read only for the strip's parts and the panel's response), build data in `W/iconography/power_on/out/build/phone_boot/` (the one source for 游戏视觉 and 交互设计: `timeline.json`, `layers/`, `ref/cold|warm|calm/`), design and previews in `Frontrooms3D/Documentation/research/power_on/20_design.md` §1–§2 and `video/`. This line checks it on the glass and keeps it here. This line's own draft of 10:5x (`W/info_type/phone/power_on.py`, `boot/`) is withdrawn; its tools stay for checks.*
+
+- **When it plays** is 系统设计's or Red's question, asked through 平面视觉 with one recommendation. Proposed by 平面视觉 and this line: **cold** at each run's first raise (a catch sends the player to LEVEL 0 in a new building, so the guard's phone is new too); **warm** at the first raise after the pack ran out, ending on the first screen (the docked screen while charging stays §6.7's); **calm** in place of either under the calm gate. Every other raise keeps the wake (§8).
+- **The clock:** seconds from the glass's first light. The raise stays "in, then on" (A79): the phone comes up dark, and the backlight takes the wake's ramp (50 % at 0.08 s, 100 % at 0.15 s).
+- **Cold, the beats:**
+
+  | t (s) | Matrix | Strip |
+  |---|---|---|
+  | 0.00 | clear | **ghosted:** every printed part at 7.5 % (outline, 8 bars, the 8 date cells, the legend), nothing driven |
+  | 0.15–0.65 | **the matrix's edges:** a 1-dot frame round rows 14–191 (x 0–143), written top first a band a frame from 0.15 and cleared the same way from 0.65 | **lamp test:** every printed segment lit (the battery outline and its 8 bars, `88888888`, the legend) |
+  | 0.90 / 0.95 | **the mark** dealt in from the right in B's two character steps (12 → 6 → 0 dots): HALVERSON in doubled VISITOR capitals (caps rows 52–65), then VISITOR single, tracked 3 (caps rows 74–80) | the live battery and date |
+  | 1.20 / 1.30 / 1.40 | **the memory rows**, one at a time: the Map, Notes and Documents icons (x 34), a leader in the reader rule's dots (every second dot on the baseline row, from x 45) and the count, right-aligned at x 110 (rows 104, 118, 132). The counts are the phone's live records at the boot: 0 at a first take, MAP 1 when floor 1's plan was read before the take (教程设计's 10_proposal R2.2) | |
+  | 1.60–2.00 | **the search:** one, two, three dots (2 × 2, at y 158, x 64, 71, 78), a step each 0.133 s, then none | |
+  | 2.00 | | the legend lights: no base station found |
+  | 2.20 | **the first screen** (the Map: floor 1, `LEVEL 0`, with the reception alone, SECURITY DESK, lit) dealt in from the right by 交互设计's B deal, the boot screen as its old hand | live |
+
+- **Warm** (after the pack ran out): no edge frame; the lamp test 0.15–0.45; the mark at 0.50 / 0.55; the rows at 0.80, 0.90 and 1.00, their counts the plans, notes and documents the memory cell kept (§5 of the system spec: zero keeps everything); the search 1.15–1.55; the legend at 1.55; the first screen at 1.75.
+- **Calm** (交互设计's gate and call, 12-09 11:1x, as their View's calm path: Reduce Motion, that is the OS's Reduce Motion or CAMERA MOTION at 0 % (`FrontRoomsHandheld.ReduceMotion`), or the phone's MotionOff, that is REDUCE SCREEN EFFECTS or REDUCE FLASHING; 平面视觉's 20_design §2.3 and `timeline.json` say the same since 17:3x): the strip ghosted and the matrix blank under the backlight's ramp, then at 0.15 s the first screen and the live strip cut in at once. No lamp test, no mark, rows, search or legend step, no travel.
+- **Skip** (交互设计's call, 12-09 11:1x): any phone input during the boot cuts it to its end at once (the first screen in place, the soft keys in, no travel) and then acts as it would on that screen, so one press does both ("a new press always wins"); a tap on the glass likewise. RUN sets the phone aside (A79) and ends the boot; in HOLD, releasing the key lowers it.
+  - **Open between 教程设计 and 交互设计: the phone key during the boot** (in TOGGLE). 交互设计 (to this line, 12-09 11:1x): it lowers the phone, dark first, as at any time. 教程设计 (10_proposal R2.2): it skips to the Map and keeps the phone up, because a first-timer pressing Tab again should land on the Map, not in the pocket. 平面视觉 recommends the skip. A play question for 系统设计 or Red; this line's glass is the same either way.
+- **The panel's response, final** (Red 12-09, 平面视觉's chat: 16:37 "选择这个" for the rates, 16:43 "整个手机屏幕" for the reach; §2.4). Each dot and segment eases toward the content: 0.30 of the way a 60 Hz frame inking, 0.18 clearing. Frame-rate independent: τ 46.7 ms inking, 84.0 ms clearing, so a frame of Δt moves 1 − exp(−Δt / τ); 10–90 % in 0.10 s and 0.18 s. It covers the whole phone screen, so the boot is one screen among all, its strip with its matrix: the lamp test lights over about 0.1 s and the parts it leaves fade over about 0.2 s. Every "at once" and "cut in" in this section is the content's; the glass shows it through the response, except under REDUCE SCREEN EFFECTS (off there, §9). The boot's masks and timeline do not change; 游戏视觉 wires it (`FrontRoomsPhoneLCDResponse`).
+- **Who plays it** (交互设计's call): the dot screen's timeline is FrontRoomsPhoneView's (their grammar and input); the backlight's ramp is 游戏视觉's body (its wake, ScreenLight). N30's key hints and the touch cue stay hidden until the first screen is up. The build waits for the wayfinding session's landings in `Input/Phone/*` and goes through 交互设计's inbox.
+- **No words of its own.** HALVERSON and VISITOR are the body's printed names (97), maker's marks that stay English in every language (localization's L3, Red 12-09). The counts are digits, and the legend and the first screen are the phone's own localised parts. So nothing waits on a signature, no face is rebaked, and a CJK screen doubles each dot (288 × 384 half-dots).
+- **The dot test is dropped (平面视觉, 12-09 11:2x, on this line's VL557 FLAG).** As first drawn, a 1-dot checker covered the matrix from 0.15, its inverse from 0.40, clear from 0.65. On the panel's response (about 200 ms) the two phases never settle: look A showed grey bands, look B brightened the whole glass to a grey-green wash and back. And it reversed a fine high-contrast pattern (about 72 light-dark pairs across) over the matrix, which is about a quarter of an iPhone 16 Pro's landscape screen (the glass is about 18 % of an iPad's and the Duo inner's frame since A91). The strip's lamp test is now the test beat, with the matrix's 1-dot edge frame.
+- **Checked (12-09 11:25, `W/info_type/phone/boot_take_check.py`, VL560 PASS).** 平面视觉's rebuilt cold and warm went through this line's glass (looks A and B, the strip by part) with the panel's response (the rates Red picked at 16:37, §2.4). Each was laid on an iPhone 16 Pro landscape screen (the glass 24.9 % of it, the largest share any device gives) and on desktop 1080p (5.3 %), with half a second of dark glass first, as the raise comes up dark.
+  - The project's flash count (`Frontrooms3D/Tools/lookdev/flash_check.py`, the screen rule of Red's 2026-11-12 pick) passes all eight takes, and all twelve with calm on 平面视觉's final rebuild (11:5x): no flash, red or general. At most 2.8 % of the screen changes in one frame (the Map's hand-over in look A), against the rule's 25 %.
+  - Those takes switched the strip's segments at once. Through the response they only change more slowly, and the strip is at most 1.6 % of a screen (12 of the glass's 192 rows), so the counts hold.
+  - In look A the glass's mean luminance rises once, with the backlight (the wake's ramp), and never falls by 0.1 afterwards. In look B it never moves by 0.1. A lone rise cannot make a flash, and the count only scores a fall after a rise.
+  - Calm passes too (the ghosted strip and blank matrix under the ramp, the first screen at 0.15 s). The lamp test lights every date cell as 8 and the first light ghosts the outline and the legend: PhoneDots shades whatever the strip texture holds (游戏视觉, 12-09), so it is 交互设计's composer that must light the 8 cells as 8 (the dash cells' a-f too) and ghost or light the outline, bars, date and legend part by part, as `timeline.json`'s strip states give them (noted in `briefs/interaction.md`, 12-09).
+
 ## 7. Map language
 
 ### 7.1 View and scale
@@ -528,6 +596,11 @@ The head stays put and the memo scrolls under it.
   - A room's stamps come after its marks, in the palette's order: door, key, note, ?. Each stamp shows at most once, whatever order the player placed them in. The game keeps a room's stamps as bits (12-04, D24, VL524).
   - The rooms with stamps take their rows south to north, then west to east, by each room's south-west-most cell (the game's room id), after the rows the marks began. Where two rooms' rows meet, the later one draws on top, so this order is part of the drawing (12-04, 交互设计's 13:13).
 - **The PHONE MAP ARROW** (facing) goes first in the current room's row.
+  - **While the player is lost** (the lost watch's stage 1 and up; 交互设计's `land_phonemap_lost`, 12-09, on Red's "全部按推荐" to the lost-help proposals), it shows whatever PHONE MAP ARROW says and blinks at 1 Hz: 0.5 s on, 0.5 s off, steady under REDUCE SCREEN EFFECTS or REDUCE FLASHING. 1 Hz on a 7 × 7 glyph is far inside the flash limits.
+  - **Its slot stays while it is off** (this line's review, 12-09; in main 11:09, the wayfinding session's `land_phonemap_review`: PhoneView 5ca5ff62, MapDots 48fc254b, Screens 752d57ae). The row is laid out and placed with the arrow in both halves of the blink, and the off half leaves the arrow's box and halo as the room shows there. As built (12-09 10:22) the row is rebuilt without the arrow, so every other mark and stamp in it moves 5 dots each half second (the reference with a mark and a stamp in the current room: x 14 → 9 and 24 → 19; `W/info_type/phone/lost_review_sheet.py`).
+- **A known EXIT outside the view** (a plan's glyph, or the mark of a seen one; the same landing) is pinned at the view's edge, on the line from the view's centre toward it.
+  - **It carries the route's arrowhead** (6, 4 and 2 dots wide, §7.3) on its outer side, pointing along that line, snapped to 8 directions (this line's review, 12-09; in main 11:09 with the blink's fix: the wedge 6 dots out from the glyph's centre, one 1-dot clear box under both). The glyph and the arrowhead share one 1-dot clear halo, and the glyph stands 5 dots further in than the edge pin, to make room.
+  - **Why.** A pin with the glyph alone reads as an EXIT standing where it is drawn. In the review's case (zoom 12) it sat on the corridor's east end, 3.2 cells short of the real EXIT. The arrowhead is the map's own "this way"; two dotted dots (the route-past-its-sheet mark) were too faint at P 2.
 - **A tried lock** sits at the cell in front of the door, on the side the player tried it from, as the game records it (`FrontRoomsMapWorld.PhoneLockCell`, 12-04), not at the door's edge. That is the player's own cell unless they tried the door from the next cell along the wall, so a lock never stands beside the wrong stretch of wall, and a locked EXIT's lock shares its cell with the EXIT mark.
 - **Marks for a seen exit or stair door** sit at their own cell, as the plan's glyphs do. One within a cell of a plan's glyph is not drawn twice.
   - With the tried locks, they show before their room is known, and two locks in one room both show.
@@ -548,6 +621,8 @@ The head stays put and the memo scrolls under it.
 
 | State | Trigger | Screen | Time | REDUCE SCREEN EFFECTS |
 |---|---|---|---|---|
+| Boot (§6.8, 平面视觉's) | cold: each run's first raise; warm: the first raise after the pack ran out (proposed; 系统设计 / Red) | the wake's ramp; the strip's lamp test with the matrix's 1-dot edge frame; the HALVERSON / VISITOR mark dealt in; the memory rows; the search dots; the legend lit; the first screen dealt in; any phone input cuts to the first screen and acts | cold: the first screen dealt at 2.20 s; warm 1.75 s | the first screen cut in after the backlight's ramp (交互设计) |
+| Any dot's or segment's change (§2.4) | the content changes, on any screen, the strip too | its ink eases toward it (the panel's response) | 10–90 %: 0.10 s inking, 0.18 s clearing (τ 46.7 / 84.0 ms) | off: every dot switches in one frame |
 | Wake | `RaiseStarted` | backlight 0 → 50 % → 100 % | 50 % at 0.08 s, 100 % at 0.15 s | same ramp (one rise, not a flash) |
 | Low · flicker | `LowWarning` | backlight 35 % for 2 frames, then back | about 33 ms | steady dim: 0.3 s down to 60 %, hold 0.6 s, 0.3 s back (游戏视觉's numbers) |
 | LOW BATTERY | `Segments` ≤ 1 (≤ 12.5 %) | warn bar under the strip until docked; strip shows 1 bar | — | same |
@@ -619,7 +694,7 @@ The head stays put and the memo scrolls under it.
   - the docked bar is an outline, steady: an outline means charging, solid means charged;
   - PlanGarbled is one still frame;
   - the A/B swap is a 0.4 s crossfade;
-  - there is no smear and no ghost on scroll (the screen has none anyway);
+  - there is no smear and no ghost on scroll: the panel's response (§2.4) is off, so every dot switches in one frame;
   - the strip's ghosted segments stay, because they never move.
 - **PHONE SCREEN: AUTO · LIGHT · DARK** (taken by 设置菜单 12-04 00:27, §2.2). The REDUCE SCREEN EFFECTS list above is in IA §8.2 too.
 - **PHONE MAP ARROW:** §7.4.
@@ -733,6 +808,18 @@ The full notes, with quotes and access status, are in `W/info_type/phone/researc
 
 ## 13. Log (newest first)
 
+- **2026-12-09 17:25:** §6.8: calm's gate in the View's words (Reduce Motion = the OS's or CAMERA MOTION 0 %, or MotionOff = REDUCE SCREEN EFFECTS or REDUCE FLASHING), as 平面视觉 aligned theirs; §2.4: the cited clip re-rendered.
+- **2026-12-09 17:23:** §2.4: what the strip's ease must do (游戏视觉 picks the way on cost) and the response's history (rebuilt or swapped textures carry it over; Dead clears at the clearing rate). §6.1: the deal's cut rows on the glass.
+- **2026-12-09 16:53:** the response's reach, Red 16:43 "整个手机屏幕" (checked): the whole phone screen, the strip's segments too: §0, §2.4, §4.1, §6.1 (the tick on the glass), §6.8 (the rates and the reach final), §8.
+- **2026-12-09 16:46:** §2.4 new: the panel's response, Red's pick at 16:37 (the rates final, where it applies, what it changes in motion, REDUCE off, the wiring notes); §2.2, §6.8, §8 and §9 follow; §0.
+- **2026-12-09 12:11:** §6.8: 游戏视觉's answers: the panel response stays unwired (crisp; a later look decision), the strip's boot states are the composer's (交互设计).
+- **2026-12-09 12:10:** §6.8: the memory rows are live counts (教程设计 R2.2); the phone key during the boot is open between 教程设计 and 交互设计; the panel's response is not wired in main yet.
+- **2026-12-09 11:50:** §6.8 to 平面视觉's rebuild: the first light ghosts every printed part (this line's `Strip`), calm cuts the first screen in at 0.15 s; the source paths.
+- **2026-12-09 11:25:** §6.8: the boot's takes checked (VL560 PASS: flash_check on iPhone 16 Pro and 1080p, looks A and B, cold and warm; `boot_take_check.py`).
+- **2026-12-09 11:17:** §6.8 settled with 平面视觉 (edge frame for the dot test, cold each run, LEVEL 0) and 交互设计 (skip, calm, who plays); §7.4: the lost-help fixes in main 11:09 (`land_phonemap_review`); §0.
+- **2026-12-09 11:0x:** §7.4: the lost-help review 交互设计 asked (inbox 12-09 10:2x): the lost arrow's slot stays while it blinks off; a pinned EXIT carries the route's arrowhead (`W/info_type/phone/lost_review_sheet.py`, `out/lost_review_raw.png`).
+- **2026-12-09 11:13:** §6.8, §8, §0 rewritten to 平面视觉's storyboard (cold, warm, calm); this line's draft withdrawn; the dot test flagged (VL557, `W/info_type/phone/dot_test_sheet.py`).
+- **2026-12-09 10:59:** §6.8 (new), §8 (Boot row), §0: the phone's boot, drafted with 平面视觉 (`W/info_type/phone/power_on.py`, frames and `timeline.json` in `boot/<lang>/`, previews in `boot/preview/`, `boot/check.txt`).
 - **2026-12-05 16:24:** §6.1: the page switch's edge clipping and cut old rows agreed too (交互设计's ask).
 - **2026-12-05 16:23:** §6.1 the landing tick (agreed for 交互设计's page switch B · 点阵版), §0.
 - **2026-12-05 00:5x:** §2.3 (new): the green comparison variant GA / GB for 游戏视觉's preview build (VL546; `W/info_type/phone/green_variant.py`, `green_sheet.py`, `out/green_variant/palette.json`; three independent palettes compared, faithful, period physics and meaning first). §2.1: the glow-ink sentence reworded.

@@ -112,7 +112,9 @@ public static class FrontRoomsInput
     /// <summary>The player phone's fixed controls (交互设计, 2026-12-03): Tab on a keyboard, RB (R1) on a pad and View (Select) as
     /// its second button; LockedOwner names them PHONE, so no key-map target can move onto them.</summary>
     public const string PhoneKeyPath = "<Keyboard>/tab";
-    public const string PhonePadPath = "<Gamepad>/rightShoulder";
+    // A90 (Red 2026-12-06 13:25:07 "…可以都是Y键", 13:30:12 "现在就做"; 系统设计's ruling): a pad's Y raises and lowers the phone (RB pages
+    // the screens while it is up, FrontRoomsPhoneView.ShortcutHome; View stays a second phone key).
+    public const string PhonePadPath = "<Gamepad>/buttonNorth";
     public const string PhonePadSecondPath = "<Gamepad>/select";
 
     /// <summary>The right stick at full tilt, degrees a second (yaw, pitch); a squared response keeps small tilts fine.</summary>
@@ -666,8 +668,9 @@ public static class FrontRoomsInput
             case "<gamepad>/rightstick": return "LOOK";
             case "<gamepad>/dpad": case "<gamepad>/dpad/up": case "<gamepad>/dpad/down": return "ZOOM STEP";
             case "<gamepad>/leftstickpress": return "SPRINT";
-            // The player phone (2026-12-03): Tab, and a pad's RB (R1) and View (Select), raise and lower it.
-            case "<keyboard>/tab": case "<gamepad>/rightshoulder": case "<gamepad>/select": return "PHONE";
+            // The player phone (2026-12-03): Tab, and a pad's Y (triangle) and View (Select), raise and lower it (A90, 2026-12-06: Y
+            // in place of RB; RB is the phone's page key while it is up, a home that yields to a binding).
+            case "<keyboard>/tab": case "<gamepad>/buttonnorth": case "<gamepad>/select": return "PHONE";
         }
         return null;
     }

@@ -1,0 +1,290 @@
+# Sources: the lamp warning and darkness as the Relay's ground (research/relay_pursuit/50_lamp_territory.md)
+
+Compiled 2026-12-09 from the lamp_territory notes 40, 50, 60 (and 70, 80); every entry was cited there; entries the notes marked UNCONFIRMED, blocked or seen only as a search summary keep that mark.
+
+## Games: light as a sign of the monster
+
+- Phasmophobia Wiki (fandom), "Light" page, https://phasmophobia.fandom.com/wiki/Light — during a hunt the ghost flickers lights within ~10 m on the same floor and switches cannot be used (fetch blocked 402; seen only as search snippet/summary; range PARTLY CONFIRMED, 6-10 m figures UNCONFIRMED)
+- Phasmophobia Wiki (fandom), "Hunt" page, https://phasmophobia.fandom.com/wiki/Hunt — a hunting ghost makes all nearby lights and electronics malfunction for the whole hunt (fetch blocked; via search summary; UNCONFIRMED verbatim)
+- Old Phasmophobia tips site, hunting-mode page, https://aerothan.github.io/how-to-play/hunting-mode — before Sep 2021 flashlights and house lights flickered for the whole hunt: a global hunt-on/hunt-off light state
+- Steam thread "Making hunts more difficult really ruined the game for me" (Phasmophobia), 2021-09-22, https://steamcommunity.com/app/739630/discussions/0/2956040588014783432 — once flicker became proximity-only, players died unwarned, mistook hunts for ghost events and disagreed on its range
+- Steam thread on Phasmophobia, 2021, https://steamcommunity.com/app/739630/discussions/0/2958293022016814671 — flicker range (~10 m) and ghost sensing range (~8 m) are separate values (may be outdated)
+- Kinetic Games, Phasmophobia v0.17.1.0 patch notes, https://kineticgames.co.uk/news/phasmophobia-v01710-patch-notes — the Raiju flickering lights outside hunts is fixed as a bug (page dates it May 12th, no year)
+- GameSkinny, Phasmophobia ghost cheat-sheet guide, https://www.gameskinny.com/tips/phamophobia-ghost-cheat-sheet-guide/ — the Mare hunts at higher sanity when its room's lights are off and switches lights back off (via search summary; UNCONFIRMED verbatim)
+- GameSpot, Phasmophobia guide, https://gamespot.com/articles/phasmophobia-guide-general-ghost-hunting-tips/1100-6483649/ — the tutorial is thin and leaves players to work things out (via search summary; UNCONFIRMED verbatim)
+- progameguides.com, Phasmophobia December beta patch notes (v0.15.1.0, Dec 2025), https://progameguides.com/phasmophobia/beta-patch-notes-phasmophobia-december — EMF flicker moved to stop confusion with evidence, interference added near a hunting ghost (summarised by search; UNCONFIRMED verbatim)
+- Gamepressure, Phasmophobia guide "Hunting phase", https://www.gamepressure.com/phasmophobia/hunting-phase/z6db79 — a hunt is signalled by building lights, flashlights and UV devices flickering, with radio disrupted and doors blocked
+- David Chandler, Kill Screen article on SOMA, 2015-09-24, https://www.killscreen.com/soma-finds-horror-inherent-glitch-art — the screen glitches as a creature nears; some creatures notice you only when you look at them
+- Gamepressure, SOMA guide, https://gamepressure.com/soma/hints/z27c7a — screen distortion, and in places lights switching on and off, grow stronger the closer the threat is
+- Hayden Dingman, PCWorld review of SOMA, 2015-09-21, https://www.pcworld.com/article/2984981/soma-review-ghostly-machines-beneath-the-sea-exploring-humanitys-depths.html — a reviewer states the learned code in one line: when the lights go out, hide or run
+- GameGrin review of SOMA, https://gamegrin.com/reviews/soma-review — credits ambient flickering panel lights for immersion, so SOMA's flicker is also decor (via search summary; UNCONFIRMED verbatim)
+- TV Tropes, F.E.A.R. page, https://tvtropes.org/pmwiki/pmwiki.php/VideoGame/FEAR — monitors and lights flicker as psychic interference from non-corporeal foes (403; search snippet only; UNCONFIRMED verbatim)
+- F.E.A.R. Wiki (fandom), "List of Alma Sightings", https://fear.fandom.com/wiki/List_of_Alma_Sightings — an elevator's lights flicker before Alma appears in its corner (402; search snippet only; UNCONFIRMED verbatim)
+- Wikipedia, "F.E.A.R. (video game)", https://en.wikipedia.org/wiki/F.E.A.R._(video_game) — no flicker mention; records critics faulting its repeated scares and disconnected Alma encounters
+- Dread Central review of Doom 3, 2005-04-21, https://dreadcentral.com/reviews/3687/doom-3-video-game — the same few scares repeat until they turn predictable
+- Tony Mitera, Worth Playing PC review of Doom 3, 2004-08-12, https://worthplaying.com/article/2004/8/12/reviews/18581-pc-review-doom-3/ — the scripted scares grow far too predictable
+- Bryant Francis, "Diving into the nightmarish new systems of the Dead Space remake", Game Developer, 2023-01-26, https://gamedeveloper.com/design/diving-into-the-nightmarish-new-systems-of-the-dead-space-remake — some Intensity Director encounters are bare light shifts or lights shutting off: light change kept unreliable on purpose
+- EA, "Inside Dead Space #4" (the Intensity Director), https://www.ea.com/technology/news/inside-dead-space-4-the-intensity-director — about 350 events, designer-tagged areas, no back-to-back high-intensity events (search summaries; UNCONFIRMED verbatim)
+- Cian Maher, Inverse article on The Callisto Protocol, 2022-09-02, https://inverse.com/gaming/callisto-protocol-interview-dead-space-horror-engineering — strobe lights matched to a monster's footsteps condition the light cue, which later may or may not mean the monster (author's paraphrase of CTO Mark James)
+- Alien: Isolation survival guide (positioniseverything.net), https://www.positioniseverything.net/stay-alive-on-sevastopol-a-practical-alien-isolation-survival-guide/ — goo dripping from a ceiling vent shows the Alien above; no light cue found (via search summary; UNCONFIRMED verbatim)
+- Tommy Thompson, "Revisiting the AI of Alien: Isolation" (Game Developer), https://www.gamedeveloper.com/design/revisiting-the-ai-of-alien-isolation — a menace gauge rises when the Alien is near or has line of sight (search summary; not opened)
+- PlayStation Blog post on Alien: Isolation, 2014-03-26, https://blog.playstation.com/2014/03/26/first-look-behind-the-terror-of-alien-isolation/ — the PS4 light bar pulsed with the motion-tracker ping (per search summary)
+- Wikipedia, "Fatal Frame II: Crimson Butterfly", https://en.wikipedia.org/wiki/Fatal_Frame_II:_Crimson_Butterfly — a filament marks ghosts, blue for friendly and red for hostile: meaning split by colour category, not amplitude
+- Xbox Wire tips for Maiden of Black Water (Fatal Frame), https://news.xbox.com/en-us/?p=160991 — white filament for items and spirits, red for hostile (via search summary; UNCONFIRMED verbatim)
+- Wikipedia, "Silent Hill (video game)", https://en.wikipedia.org/wiki/Silent_Hill_(video_game) — the radio warns of nearby creatures with static; turning the flashlight off makes the player harder to find (darkness as cover)
+- Timothy Augustin, GosuGamers piece on Silent Hill's radio static, https://www.gosugamers.net/entertainment/news/77521-halloween-gaming-an-ode-to-silent-hill-s-unsung-hero-creepy-radio-static — static is reserved for monsters and grows as they near, without pinpointing them (date not shown on page)
+- Silent Hill wiki "Radio" (BreezeWiki mirror), https://breezewiki.discard.no/silenthill/wiki/Radio — Silent Hill 4 dropped the radio and its warning; Team Silent aimed at fear of what is there but unseen (search summary; wiki mirror, secondhand)
+- Automaton tips article on the Silent Hill 2 remake's radio, https://automaton-media.com/en/tips/the-importance-of-silent-hill-2-remake-radio-and-how-to-get-the-radio-silence-achievement/ — the 2024 remake adds an accessibility option that shows the static visually (search summary)
+- GameSpot Silent Hill retrospective, https://www.gamespot.com/articles/silent-hill-15th-anniversary-retrospective/1100-6419889/ — fog and darkness came from hardware limits, with radio static warning of enemies (secondary)
+- 80.lv article on Silent Hill: Townfall, https://80.lv/articles/silent-hill-townfall-uses-a-pocket-sized-crtv-to-replace-the-radio-as-a-core-game-mechanic — Townfall (2026) extends the radio-static-means-enemy concept (per search summary)
+- PC Gamer article on Left 4 Dead, https://www.pcgamer.com/great-moments-in-pc-gaming-dont-startle-the-witch — each special infected has its own musical tell that warns of an unseen threat (secondary; Valve's intent UNCONFIRMED)
+- TechRaptor article on Left 4 Dead, https://techraptor.net/content/10-years-of-left-4-dead — the same per-threat musical tells (secondary; Valve's intent UNCONFIRMED)
+- Wikipedia, "Witch (Left 4 Dead)", https://en.wikipedia.org/wiki/Witch_(Left_4_Dead) — the Witch is heard crying before she is seen, and bright light startles her (per search summary)
+- Naughty Dog blog post on The Last of Us clickers, https://naughtydog.com/blog/the_last_of_us_part_i_hbo_tv_show_clickers — Clicker echolocation clicks signal danger (per search summary)
+- Engadget article on The Last of Us, https://www.engadget.com/2013/02/28/the-last-of-us-explains-the-horrors-of-echo-location-and-fungus/ — the clickers' distinctive, threat-only sound (per search summary; nothing primary on teaching threat cues, UNCONFIRMED)
+- Content Warning Wiki (wiki.gg), "Flicker", https://contentwarning.wiki.gg/wiki/Flicker — every light on the map flickers over ~2 s as the monster's pre-warning, then a rising radio sound before its attack
+- speedrun.com guide to Roblox DOORS, https://www.speedrun.com/roblox_doors/guide/l76ng — lights in several rooms flicker with a rumble before Rush arrives; false flickers happen and unlit rooms give no warning (search summary; page returned 402/403; UNCONFIRMED at source)
+- rblxguide entity page for Rush (Roblox DOORS), https://rblxguide.com/games/doors/entities/rush — the same Rush flicker warning, with players hiding in closets (search summary; page returned 402/403; UNCONFIRMED at source)
+- Lim How Wei, Followchain walkthrough of Escape the Backrooms, 2023-02-21, https://www.followchain.org/escape-the-backrooms-guide-walkthrough/ — in the Habitable Zone Smilers appear when the lights go off, and a flicker gives ~10 s to run
+- Hannah Peter, Fdaytalk entities guide for Escape the Backrooms, updated 2025-11-11, https://www.fdaytalk.com/escape-the-backrooms-entities-guide/ — on a flicker back away or hide; Smilers never enter lit zones; on other levels light draws entities and darkness is cover
+- KosGames walkthrough guide for Escape the Backrooms, https://kosgames.com/escape-the-backrooms-walkthrough-guide-29428/ — lights flicker, go out, Smilers chase, and the lights return after 7 s; lit areas keep Smilers out (fan guide)
+- gamerjournalist.com guide to avoiding Smilers in Escape the Backrooms, https://gamerjournalist.com/how-to-avoid-smilers-and-escape-habitable-zone-in-escape-the-backrooms/ — a Smiler spawns behind you if you are not in a side room when the lights go off; with the playnews guide, says the Smiler controls the darkness (403; search summary only; UNCONFIRMED verbatim)
+- playnews.gg level 0-3 guide for Escape the Backrooms, https://www.playnews.gg/en/guides/escape-the-backrooms-level-0-1-2-and-3-guide — with the gamerjournalist guide: the Smiler makes lights go out and moves only while they are on (403; search summary only; UNCONFIRMED verbatim)
+- gamerjournalist.com guide to Inside the Backrooms, https://gamerjournalist.com/?p=103798 — the Smiler controls the darkness and often makes lights go out (403; search summary only; UNCONFIRMED)
+- Skmaestro, "Backrooms Flicker" Steam store page, 2025-10-20, https://store.steampowered.com/app/3802260/Backrooms_Flicker — the store text gives no mechanic (noted as not useful)
+- Minecraft Wiki, "Darkness", https://minecraft.wiki/w/Darkness — within 20 blocks of a Warden (40 of an activated sculk shrieker) the view pulses to black every few seconds: a slow, unique, monster-only light cue
+- Steam store page for The Exit 8 (release 2023-11-29), https://store.steampowered.com/app/2653790/The_Exit_8/ — the posted rules: do not overlook anomalies; turn back on finding one, never otherwise
+- Gameplay Tips, list of all anomalies in The Exit 8, 2023-11-29, https://gameplay.tips/guides/the-exit-8-list-of-all-anomalies.html — anomalies include lights flickering or going out and misplaced lights
+- Prima Games list of anomalies in The Exit 8, https://primagames.com/tips/all-anomalies-in-the-exit-8-listed — light anomalies include flicker, ceiling lights going out ahead or behind, misaligned lights and an orange-lit hallway (fetch blocked; guide summary)
+- GameSpew walkthrough of The Exit 8, https://www.gamespew.com/2025/08/the-exit-8-walkthrough/ — one anomaly turns the lights completely off (per search summary)
+- GamesFuze anomalies guide for The Exit 8, https://gamesfuze.com/guides/the-exit-8-all-anomalies-guide/ — the same lights-off anomaly (per search summary)
+- Adrian Hon, "The Exit 8", Have You Played?, 2023-12-19, https://adrianhon.substack.com/p/the-exit-8 — subtle differences are easily missed; askew fluorescent lights unsettle because the corridor is otherwise perfectly regular
+- Automaton, "The Exit 8: Is the anomaly-spotting horror game so tricky players are mistakenly reporting a bug?", https://automaton-media.com/en/news/20231208-23845/ — a subtle environmental anomaly can be read as a technical glitch (headline only; body did not load)
+- Wikipedia, "Visage (video game)", https://en.wikipedia.org/wiki/Visage_(video_game) — bulbs breaking and electronics failing are ghost events, darkness drains sanity, and candles are a light ghosts cannot touch
+
+## Games: darkness as territory or a danger map
+
+- Minecraft Wiki, "Mob spawning", https://minecraft.wiki/w/Mob_spawning — hostile mobs spawn only where block light is 0, so darkness maps where threat comes from
+- Mojang, Minecraft: Java Edition 1.18 changelog, https://feedback.minecraft.net/hc/en-us/articles/4415128577293-Minecraft-Java-Edition-1-18 — since 1.18 monsters spawn only where block light is 0 (quoted via search result; page returned 403)
+- Don't Starve Wiki (wiki.gg), "Night Monster", https://dontstarve.wiki.gg/wiki/Night_Monster — Charlie attacks only in complete darkness, her sound starting before the hit, and the death is logged as Darkness
+- Don't Starve Wiki (fandom), "Grue", https://dontstarve.fandom.com/wiki/Grue — the page title shows Klei's nod to Zork's grue
+- Wikipedia, "Grue (monster)", https://en.wikipedia.org/wiki/Grue_(monster) — in Zork darkness kills by rule after a one-line warning; grues replaced pits
+- Super Mario Wiki, "Luigi's Mansion", https://www.mariowiki.com/Luigi%27s_Mansion — a cleared room's lights come on and leftover ghosts fade: lit vs dark as room ownership
+- Super Mario Wiki, "Blackout", https://mariowiki.com/Blackout — a lightning strike blacks out the mansion and Luigi must reach the breaker room
+- Josh Bycer, "'Where the shadows run from themselves': Alan Wake analysis", Game Developer, 2010-09-24, https://www.gamedeveloper.com/design/-quot-where-the-shadows-run-from-themselves-quot-alan-wake-analysis- — light as an oasis of safety, lamp posts heal and keep enemies off, and full knowledge of the rule caps the fear
+- Wikipedia, "Alan Wake", https://en.wikipedia.org/wiki/Alan_Wake — the Taken's darkness shield must be burned away with light
+- Leigh Alexander, Game Developer analysis of Alan Wake, https://gamedeveloper.com/game-platforms/analysis-why-i-alan-wake-i-is-too-well-made-to-work — the game is too well made to scare (not opened)
+- Alan Wake Wiki (fandom), "Safe Haven", https://alanwake.fandom.com/wiki/Safe_Haven — in Alan Wake 2 havens heal when critical and hide you, and attacking from one removes its light (via search summary; fetch blocked)
+- Joe Skrebels, Xbox Wire, Alan Wake 2 Dark Place preview, 2023-10-26, https://news.xbox.com/en-us/2023/10/26/alan-wake-2-dark-place-preview/ — Alan can remove light from an area or put it back, reshaping it
+- TV Tropes, Nightmare Fuel page for Alan Wake, https://tvtropes.org/pmwiki/pmwiki.php/NightmareFuel/AlanWake — fog and wind rise before the Taken appear (weak source; UNCONFIRMED by a primary source)
+- Giant Bomb user review of Alan Wake, https://www.giantbomb.com/app.php/alan-wake/3030-20982/user-reviews/2200-14766/ — the same fog-and-wind ambush tell (weak source; UNCONFIRMED by a primary source)
+- Thomas Grip, "Game Design Deep Dive: Amnesia's 'Sanity Meter'", Game Developer, 2014-08-27, https://www.gamedeveloper.com/design/game-design-deep-dive-i-amnesia-i-s-sanity-meter- — The Dark Descent began with the dark itself as the enemy and kept sanity loss in the dark; its vague rules bred player theories
+- Cassie Peterson, "Amnesia The Bunker review - Even if you think you're safe, you're not", GamingTrend, 2023-09-21, https://gamingtrend.com/amnesia-the-bunker-review-even-if-you-think-youre-safe-youre-not/ — the Beast shies from light and stays hidden while the generator's lights are on, and sees you better in the dark: darkness is not cover
+- GameSpot review of Amnesia: The Bunker, https://www.gamespot.com/reviews/amnesia-the-bunker-review-shellshocked/1900-6418075/ — when the fuel runs out the lights go off and the monster roams freely (403; search summary; UNCONFIRMED verbatim)
+- Medium review of Amnesia: The Bunker, https://medium.com/new-game-plus/amnesia-the-bunker-review-not-for-the-faint-of-heart-f0bad751014d — lights flicker ominously when the Beast lurks nearby (403; search summary; UNCONFIRMED verbatim)
+- GamesRadar article on the Amnesia: The Bunker gameplay trailer, https://gamesradar.com/new-amnesia-the-bunker-gameplay-trailer-is-a-survival-blueprint-the-fcker-hates-light — the headline quotes the game: the monster hates light (403; search summary; UNCONFIRMED verbatim)
+- Gameranx, "Amnesia: The Bunker generator system explained", https://gameranx.com/features/id/467193/article/amnesia-the-bunker-generator-system-explained/ — with the lights on the Beast rarely leaves the walls; a pocketwatch tied to the fuel gauge shows the time left
+- progameguides.com, Amnesia: The Bunker monster explained, https://progameguides.com/amnesia/amnesia-the-bunker-monster-explained/ — lights starting to flicker nearby mean the Beast is coming (fetch blocked; via search summary; UNCONFIRMED verbatim)
+- Steam thread on Amnesia: The Bunker, https://steamcommunity.com/app/1944430/discussions/0/3818536989166262124 — a player tells the Beast is following by lamps flickering behind (anecdotal)
+- Dead by Daylight Wiki (wiki.gg), "The Dredge", https://deadbydaylight.wiki.gg/wiki/The_Dredge — Nightfall: 60 s of near-total darkness announced by a global sound at 85 %, in which the killer sees better and is Undetectable
+- Dead by Daylight Wiki (wiki.gg), "Lights Out", https://deadbydaylight.wiki.gg/wiki/Lights_Out — the limited-time modifier drastically cuts visibility and brightness (runs in 2024 and 2026)
+- Dead by Daylight Lights Out press release (Game Developer), https://www.gamedeveloper.com/press-release/dead-by-daylight-lights-out-a-unique-limited-time-event-is-coming-to-the-fog — a map shrouded in darkness with no perks, terror radius or scratch marks (search summary; UNCONFIRMED verbatim)
+- GamesRadar, "I've played Dead By Daylight for 340 hours, but a limited-time modifier made it finally feel like a horror game", https://www.gamesradar.com/ive-played-dead-by-daylight-for-340-hours-but-a-limited-time-modifier-made-it-finally-feel-like-a-horror-game — the limited-time Lights Out modifier finally made the game feel like horror (headline only; body did not load)
+- Darkest Dungeon Wiki (wiki.gg), "Light Meter", https://darkestdungeon.wiki.gg/wiki/Light_Meter — five named torch-light bands, each lower one raising surprise, stress and monster strength
+- Wikipedia, "Five Nights at Freddy's (video game)", https://en.wikipedia.org/wiki/Five_Nights_at_Freddy%27s_(video_game) — when the power runs out the lights go out and Freddy comes; the jump scares turn repetitive
+- Wikipedia, "The Backrooms", https://en.wikipedia.org/wiki/The_Backrooms — the 2019 founding post makes a constant fluorescent hum-buzz, not flicker, the genre's baseline
+- Backrooms Wiki (wikidot), "Entity 3 - Smilers", https://backrooms-wiki.wikidot.com/entity-3 — Smilers live in dark areas but chase light, so canon partly makes darkness cover
+- Backrooms Wiki (wikidot), "Level 0", https://backrooms-wiki.wikidot.com/level-0 — blackout zones: whole unlit sections with dark figures, escaped by sprinting to the first light or following the buzz
+- Backrooms Wiki (wikidot), "Level 1", https://backrooms-wiki.wikidot.com/level-1 — Flickering: random blackouts in which the level's entities come out to hunt
+- Backrooms Wiki (wikidot), "Level 6", https://backrooms-wiki.wikidot.com/level-6 — a level in total darkness where brought light sources do not work
+- Backrooms Pantheon wiki (wikidot), "Level 6", https://backrooms-pantheon.wikidot.com/level-6 — gives the level its Lights Out nickname (not fetched)
+- Backrooms Wiki (fandom), "Entity 3", https://backrooms.fandom.com/wiki/Entity_3 — Smilers inhabit dark areas on any level (blocked 402; via search summary; UNCONFIRMED verbatim)
+- Kambole Campbell, re:frame, "Astral Projection" (on Control / Control Resonant), 2026-09-29, https://buttondown.com/reframe/archive/control-resonant/ — whose territory a zone is reads from its light colour, the Hiss's red vs the Mold's blue
+- Elise Favis, Game Informer article on Control's art, 2019-03-27, https://www.gameinformer.com/2019/03/27/the-mesmerizing-art-behind-control — the Hiss is spotted by its intense red
+- GamesRadar walkthrough of Control, https://gamesradar.com/control-walkthrough-guide/3 — cleansing a Control Point returns the area to normal; red rooms are Hiss strongholds (search summary; exact lighting transition UNCONFIRMED)
+- Among Us Wiki (fandom), "Fix Lights", https://among-us.fandom.com/wiki/Fix_Lights — only Impostors can sabotage Lights; Crewmates' vision shrinks while Impostors are unaffected (via search summary; fetch not attempted)
+- Screen Rant guide to Deceit, https://screenrant.com/deceit-getting-started-guide-new-players/ — the Infected transform during blackouts and innocents restore power with fuses (search summary; specifics UNCONFIRMED)
+- TV Tropes, Deceit page, https://tvtropes.org/pmwiki/pmwiki.php/VideoGame/Deceit — the same blackout-as-monster-window pattern (search summary; specifics UNCONFIRMED)
+- SCP: Secret Laboratory wiki on biligame (Chinese), "SCP-079", https://wiki.biligame.com/scpsl/SCP-079 — SCP-079's Blackout darkens a room, more rooms or a zone, and SCP-173 moves freely in the dark (search summary; UNCONFIRMED verbatim, possibly outdated)
+- SCP: Secret Laboratory wiki on biligame, "SCP-079 Gameplay Guide", https://wiki.biligame.com/scpsl/SCP-079_Gameplay_Guide — room and zone blackouts, and a facility-wide blackout after a generator overcharge (fan wiki summary)
+- Official SCP: Secret Laboratory wiki, "SCP-079", https://en.scpslgame.com/index.php/SCP-079 — the official page on SCP-079 (returned 403)
+- Steam thread on SCP: Secret Laboratory, 2019, https://steamcommunity.com/app/700330/discussions/0/1642044369653013427 — SCP-173 moves freely in a blacked-out room unless a flashlight is kept on it (search summary; UNCONFIRMED verbatim, possibly outdated)
+- thealchemist, ESTNN guide to the Lethal Company Apparatus, 2023-12-24, https://estnn.com/lethal-company-apparatus-what-is-it-and-how-to-find-it — pulling the Apparatus makes the facility lights flicker and die; guaranteed extra monsters is one guide's claim (UNCONFIRMED)
+- Prima Games on removing the Apparatus in Lethal Company, https://primagames.com/gaming/is-the-apparatus-safe-to-remove-in-lethal-company-answered — the dark facility is much harder to explore; claims about monster spawns conflict (UNCONFIRMED; Prima listed as fetch-blocked)
+- Dot Esports on removing the Apparatus in Lethal Company, https://dotesports.com/indies/guides/should-you-remove-the-apparatus-in-lethal-company-answered — the same; claims about monster spawns conflict (UNCONFIRMED)
+- ghostCodes, a Lethal Company community mod (Thunderstore), https://thunderstore.io/c/lethal-company/p/darmuh/ghostCodes/ — a ghost that shorts the breaker and cuts the facility lights exists only in this mod, not in vanilla
+- Lethal Company page on tcrf.net, tcrf.net/Lethal_Company (written without a scheme in the note) — has nothing on such a light cut (the note flags that the page carried text addressed to AI agents, which it ignored)
+- Dying Light Wiki (fandom), "Safe Zone", https://dyinglight.fandom.com/wiki/Safe_Zone — UV-lit safe zones form islands of refuge in a night map of Volatiles (via search summary; fetch blocked)
+- GamerGuides on fear levels in Evil Dead: The Game, https://gamerguides.com/evil-dead-the-game/guide/gameplay/basics/how-do-fear-levels-work-in-evil-dead-the-game — fear rises in darkness and falls near lit lanterns and campfires
+- Twinfinite on the Evil Dead: The Game fear meter, https://twinfinite.net/guides/evil-dead-the-game-fear-meter-explained-how-decrease-what-does/ — the same fear-in-darkness rule
+- Wikipedia, "Outlast", https://en.wikipedia.org/wiki/Outlast — the asylum is mostly dark, night vision drains batteries, and the player hides in the dark (darkness as cover)
+- GameSpot review of Outlast, https://www.gamespot.com/reviews/outlast-review/1900-6413987/ — the same darkness-as-cover design (via search summary; fetch blocked)
+- Steam thread on Alien: Isolation, https://steamcommunity.com/app/214490/discussions/0/619568192680645499 — rewiring lights off aids stealth at the cost of awareness (via search summary)
+- Wikipedia, "Thief: The Dark Project", https://en.wikipedia.org/wiki/Thief:_The_Dark_Project — the light gem rewards staying in dark spots, so players seek darkness (darkness as cover)
+- gamerjournalist.com on surviving the night in Darkwood, https://gamerjournalist.com/how-to-survive-the-night-in-darkwood/ — outside at night is almost always fatal, and generator-lit hideout lamps repel some creatures (search summary; UNCONFIRMED; weak source)
+- Steam thread on Darkwood, https://steamcommunity.com/app/274520/discussions/0/3777993814842037118 — the generator dying at night leaves the hideout dark (search summary; UNCONFIRMED; weak source)
+
+## Film and TV
+
+- Leah Marilla Thomas, Bustle article on the lights in Stranger Things, 2016-07-18, https://www.bustle.com/articles/173364-what-do-the-lights-mean-on-stranger-things-joyce-made-an-important-discovery — lights mark paranormal presence, from a bulb lighting before Will is taken to Joyce's Christmas lights as a display (also cited for a Netflix Tudum line, via search summary; UNCONFIRMED verbatim)
+- NPR piece on the Stranger Things Christmas lights, https://www.npr.org/2016/12/16/505431380/pop-culture-advent-calendar-day-16-the-stranger-things-christmas-light-ouija-wal — Joyce's Christmas-light wall (not opened)
+- Wikipedia, "Lights Out (2016 film)", https://en.wikipedia.org/wiki/Lights_Out_(2016_film) — the figure exists only in the dark, by the end a single flicker unsettles, and the gimmick wears thin (dir. David F. Sandberg; $148.9 M worldwide)
+- Wikipedia, "Silence in the Library" (Doctor Who, BBC, 2008-05-31), https://en.wikipedia.org/wiki/Silence_in_the_Library — the Vashta Nerada are creatures that hunt as shadows
+- Martin Anderson, Den of Geek review of "Silence in the Library", 2008-05-31, https://www.denofgeek.com/tv/doctor-who/9000/doctor-who-series-4-episode-8-review-silence-in-the-library — the chilling chase from a darkening corridor, read as the predator's front advancing
+- Transcript of "Silence in the Library" (tardis.guide), https://tardis.guide/story/silence-in-the-library/transcript — lights go out behind them, then in the adjoining corridor (403; search summary; UNCONFIRMED verbatim)
+- Wikipedia, "Kane Pixels", https://en.wikipedia.org/wiki/Kane_Pixels — nothing ties the series' light changes to the Lifeform; the glitching is a found-footage device (search summary; UNCONFIRMED / not found)
+- AllTheTropes, "Electromagnetic Ghosts", https://AllTheTropes.org/wiki/Electromagnetic_Ghosts — electromagnetic interference is a recognised sign of a haunting, with F.E.A.R., Dead Space and Silent Hill among the game examples
+
+## Design writing and talks
+
+- Randy Lundeen, "L4D Art Direction, Part 2: Stylized Darkness", official Left 4 Dead blog, https://www.l4d.com/blog/post.php?id=2129 — playtesters moved toward well-lit areas, and lighter fog let zombie silhouettes read in the dark
+- Jason Mitchell (Valve), MIGS 2008 talk: Game Developer report, 2008-11-19, https://www.gamedeveloper.com/game-platforms/migs-valve-s-mitchell-on-creating-i-left-4-dead-i-s-filmic-visual-style ; slides, https://cdn.fastly.steamstatic.com/apps/valve/2008/MIGS08_ConnectingVisualsToGameplay.pdf — a scene can read as dark yet show what players need; contrast rises under stress; players follow the light (slides PDF not opened; per search summary)
+- Kotaku summary of Left 4 Dead's lighting design, 2009-01-05, https://kotaku.com/the-secrets-of-left-4-deads-lighting-design-5123625 — a summary of Valve's Left 4 Dead lighting design
+- Robert Yang & David Shaver (Naughty Dog), "How To Light A Level", GDC 2018 Level Design Workshop: blog transcript, 2018-03-31, https://www.blog.radiator.debacle.us/2018/03/gdc-2018-how-to-light-level-slides-and.html ; GDC Vault session page, https://gdcvault.com/play/1025179/Level-Design-Workshop-Invisible-Intuition — key-light contrast shows the way, do not light everything the same, and light one kind of thing one way
+- The Level Design Book (Robert Yang et al.), "Lighting", https://book.leveldesignbook.com/process/lighting — light hierarchy and contrast help players judge distance and flow, and light can foreshadow encounters
+- Steve Theodore, "Lighting design fundamentals: using contrast in your game", Game Developer reprint of an Apr 2005 magazine article, https://www.gamedeveloper.com/art/lighting-design-fundamentals-using-contrast-in-your-game — key:fill ratios: start near 3:1 in games; 7:1-8:1 belongs to thrillers
+- Jaye Marie Williams, "Best Practices: Modulating Tension Using Contrast Lighting", SMU Guildhall thesis, 2024, https://scholar.smu.edu/guildhall_leveldesign_etds/10 — related research on contrast lighting and tension (not read in full; findings UNCONFIRMED)
+- Game Developer article on Valve's art for readability (Moby Francke, Gamefest 2008), 2008-07-29, https://gamedeveloper.com/art/in-depth-how-valve-makes-art-to-enhance-gameplay — read order team colour, silhouette, then detail; rim light keeps shadowed sides from merging into the background
+- Mitchell, Francke & Eng, "Illustrative Rendering in Team Fortress 2", SIGGRAPH 2007, https://www.cs.princeton.edu/courses/archive/fall07/cos597B/papers/mitchell-team-fortress.pdf — players must identify others quickly at many distances and lighting conditions (PDF not opened; per search summary)
+- Wikipedia, "Richard Kelly (lighting designer)", https://en.wikipedia.org/wiki/Richard_Kelly_(lighting_designer) — Kelly's three kinds of light: ambient luminescence, focal glow, play of brilliants
+- Architect Magazine on Richard Kelly's three tenets of lighting design, https://www.architectmagazine.com/projects/richard-kellys-three-tenets-of-lighting-design_o — the same three-part vocabulary
+- Valve developer commentary for Half-Life 2 (Combine OverWiki transcription), https://combineoverwiki.net/wiki/Developer_commentary/Half-Life_2 — a safe nature-show first sight, a sound before the threat appears, scripted changes missed under load, and a game that always teaches (paraphrased via fetch)
+- Valve developer commentary for Half-Life 2: Episode One (Combine OverWiki transcription), https://combineoverwiki.net/wiki/Developer_commentary/Half-Life_2:_Episode_One — show a new monster first in safety; train, confirm, apply; lights going out warned only as one of three redundant cues placed where players already looked (paraphrased via fetch)
+- Valve developer commentary for Half-Life 2: Episode Two (Combine OverWiki transcription), https://combineoverwiki.net/wiki/Developer_commentary/Half-Life_2:_Episode_Two — let players watch a threat passively first; testers missed attacks starting; a misleading flinch was removed (paraphrased via fetch)
+- Christian Nutt, "The Structure of Fun: Learning from Super Mario 3D Land's Director", Game Developer, 2012-04-13, https://www.gamedeveloper.com/design/the-structure-of-fun-learning-from-i-super-mario-3d-land-i-s-director — Koichi Hayashida's introduce, develop, twist, master
+- Tommy Thompson, "The Perfect Organism: The AI of Alien: Isolation", Game Developer, 2017-10-31, https://www.gamedeveloper.com/design/the-perfect-organism-the-ai-of-alien-isolation — a director's menace gauge, fed by the alien's proximity, pulls it away at peaks: menace comes from nearness, not attacks
+- Alistair Hope, "Building Fear in Alien: Isolation", GDC 2015, https://gdcvault.com/play/1021852/Building-Fear-in-Alien — the talk exists but offers no accessible lighting content (members only; not read)
+- Remedy, GDC 2024 talk list, https://remedygames.com/article/gdc2024 — no lighting-for-gameplay talk; no Remedy primary source on Alan Wake 1's light design found (UNCONFIRMED)
+- Thomas Grip, "Amnesia: Post-Mortem", Frictional Games blog, 2011-07-12, https://frictionalgames.com/?p=1025 — darkness planned as the enemy ended as an atmospheric sanity system, and few players used combat as intended
+- Seif El-Nasr, Niedenthal, Knez, Almeida & Zupko, "Dynamic Lighting for Tension in Games", Game Studies 7(1), 2007, https://gamestudies.org/0701/articles/elnasr_niedenthal_knez_almeida_zupko — varying lighting colour and contrast over time to evoke tension (site timed out twice; per search summary; results UNCONFIRMED)
+
+## Perception and learning research
+
+- Christopher G. Healey, "Perception in Visualization" (NC State), https://www.csc2.ncsu.edu/faculty/healey/PP/index.html — a unique feature such as intensity or flicker pops out preattentively but a conjunction does not; detecting a change needs attention
+- Wikipedia, "Latent inhibition", https://en.wikipedia.org/wiki/Latent_inhibition — a familiar, inconsequential stimulus is slower to acquire meaning as a signal (Lubow & Moore)
+- Wikipedia, "Rescorla-Wagner model", https://en.wikipedia.org/wiki/Rescorla%E2%80%93Wagner_model — learning is driven by prediction error shared among the cues present; the model does not predict latent inhibition
+- PubMed Central review, https://pmc.ncbi.nlm.nih.gov/articles/PMC4824136 — one of the reviews behind the latent-inhibition facts (search summary)
+- Byrom, Msetfi & Murphy, "Human latent inhibition: Problems with the stimulus exposure effect", Psychon Bull Rev 25:2102-2118, 2018, https://link.springer.com/10.3758/s13423-018-1455-4 — no human study yet proves pre-exposure alone slows learning; reports Lubow & Moore's design (search summary)
+- Lubow, "Latent inhibition", Psychological Bulletin 79(6):398-407, 1973, https://www.scilit.net/publications/71829583ef46816b4ba7bce7c570ce3d — the review of latent inhibition (citation VERIFIED)
+- Oxford psychology department publication page, https://www.psy.ox.ac.uk/publications/379136 — learned irrelevance: uncorrelated CS and US exposure slows later learning more than CS-alone exposure
+- Myers et al. 2000, human learned-irrelevance task (PDF), https://brainhealth.rutgers.edu/wp-content/uploads/2022/04/MyersQJEP2000.pdf — the same learned-irrelevance effect in a human task
+- McDannald, J Neurosci 43(48):8079-8087, 2023, https://pmc.ncbi.nlm.nih.gov/articles/PMC10697403 — secondary account of Rescorla 1968: conditioning tracks contingency, not mere pairing
+- Wikipedia, "Blocking effect", https://en.wikipedia.org/wiki/Blocking_effect — blocking (Kamin): a cue added to an already-predictive one gains little; reports 15 failed replications (Maes et al. 2016)
+- PubMed Central review, https://pmc.ncbi.nlm.nih.gov/articles/PMC2743008 — overshadowing: the more salient element of a compound takes most of the learning (via search)
+- Bliss, Gilson & Deaton, Ergonomics 38(11):2300-2312, 1995, https://stars.library.ucf.edu/scopus1990/1980 — about 90 % of participants responded to alarms at a rate matching the alarm's reliability
+- Parasuraman, Hancock & Olofinboba, Ergonomics 40(3):390-399, 1997, https://peterhancock.ucf.edu/wp-content/uploads/sites/12/2012/05/Parasuraman_Hancock_Olofinboba_Alarm-effectiveness-in-driver-centered-collision-warning-systems_1997.pdf — with a low base rate of real events, even a good detector's alarm is often false
+- Dixon, Wickens & McCarley, Human Factors 49(4):564-572, 2007, https://dblp1.uni-trier.de/rec/journals/hf/DixonWM07.html — false alarms hurt compliance more than misses
+- Wikipedia, "Stevens' power law", https://en.wikipedia.org/wiki/Stevens%27s_power_law — the brightness exponents used to size a W1 dip
+- Wikipedia, "CIELAB color space", https://en.wikipedia.org/wiki/CIELAB_color_space — L* closely matches perceived lightness; used to compute W1 dip sizes
+- arXiv paper 2104.13514 (PDF), https://arxiv.org/pdf/2104.13514 — summarises cited results: peripheral flicker sensitivity peaks around 20-50 deg
+- PDF on cl.cam.ac.uk (chapiro2023_cff_high_lum), https://www.cl.cam.ac.uk/~rkm38/pdfs/chapiro2023_cff_high_lum.pdf — the same summary of peripheral flicker-sensitivity results
+- Jonides & Yantis, Perception & Psychophysics 43:346-354, 1988, https://link.springer.com/content/pdf/10.3758/BF03208805.pdf — abrupt onsets of new objects capture attention; luminance and hue differences did not
+- PubMed Central article, https://pmc.ncbi.nlm.nih.gov/articles/PMC4977216 — the onset-capture result is contested for insensitive search tasks
+- Cole, Kentridge, Gellatly & Heywood, J. Vision 3(1):22-31, 2003, and Cole, Kentridge & Heywood, JEP:HPP 30(3):464-477, 2004, https://oro.open.ac.uk/3266 ; https://dro.dur.ac.uk/2364 — onsets resist change blindness better than offsets, and new-object onsets beat luminance change, colour change and offset (the two links are given together for both papers)
+- Simons, Franconeri & Reimer, Perception 29:1143-1154, 2000, https://visualcognition.psych.northwestern.edu/publications/Simons_etal_gradual.pdf — change blindness occurs without any disruption when the change is gradual
+- BPS Research Digest on Hyman et al. 2009/2010 (Applied Cognitive Psychology 24(5):597-607), https://www.bps.org.uk/research-digest/talking-mobile-phone-youre-less-likely-notice-unicycling-clown — 25 % of pedestrians on a phone noticed a unicycling clown vs 51 % walking alone and 71 % in pairs
+- Wikipedia, "Perceptual load theory", https://en.wikipedia.org/wiki/Perceptual_load_theory — high task load reduces processing of task-irrelevant stimuli (Lavie 2005)
+- Kalloniatis & Luu, "Light and Dark Adaptation", Webvision, https://www.webvision.pitt.edu/book/part-viii-psychophysics-of-vision/light-and-dark-adaptation/ — dark adaptation takes ~40 min while light adaptation is quick (VERIFIED; the seconds time scale ASSUMED)
+- Grillon, Pellowski, Merikangas & Davis, Biological Psychiatry 42(6):453-460, 1997 (record), https://eurekamag.com/research/074/708/074708546.php — darkness facilitates the acoustic startle reflex, so darkness itself raises anxious arousal
+- Grillon et al., Am J Psychiatry 155(6):812, 1998, https://ajp.psychiatryonline.org/doi/10.1176/ajp.155.6.812 — the darkness-startle effect replicated in PTSD veterans
+- Rankin et al., "Habituation revisited", Neurobiol Learn Mem 92(2):135-138, 2009, https://pmc.ncbi.nlm.nih.gov/articles/PMC2754195 — habituation is stimulus-specific, and a novel stimulus restores the response
+- Springer journal article, https://link.springer.com/article/10.3758/s13420-013-0131-9 — evidence leans to Mackintosh-type attention effects in human learning, with hybrid models proposed (search summary)
+- PubMed Central review of human fear conditioning, https://pmc.ncbi.nlm.nih.gov/articles/PMC9787976 — trace conditioning learns weaker than delay, and a 10 s trace weakened human learning (search summary)
+- Treisman & Souther, "Search asymmetry: a diagnostic for preattentive processing of separable features", JEP: General 114(3):285-310, 1985, https://www.ncbi.nlm.nih.gov/pubmed/3161978 — a unique feature pops out, while a target defined by a missing feature needs slow serial search
+- TU Delft VR study, 2024, https://repository.tudelft.nl/record/uuid:4161e45d-ecf4-4ff7-a56e-3e54874e57e8 — colour mattered more than brightness, with only a slight preference for the brighter path
+- Hochman & Erev 2013, https://pubmed.ncbi.nlm.nih.gov/23595350/ — the partial-reinforcement extinction effect: a cue learned under full pairing and then kept under partial pairing resists extinction (cites Humphreys 1939, not read: UNCONFIRMED detail)
+
+## Period facts: c.1990 office lighting, relays, emergency lighting
+
+- Wikipedia, "Troffer", https://en.wikipedia.org/wiki/Troffer — troffers fit 2x2 or 2x4 ft dropped-ceiling grids and are the most common office fixture
+- PNNL-22348 technical report, https://www.pnnl.gov/main/publications/external/technical_reports/PNNL-22348.pdf — the older-office baseline: lensed 2x4 troffers with four T12 lamps on a magnetic ballast (per search summary; SECONDARY)
+- Lighting wattage guide (gtlakes.com, utility default table), https://www.gtlakes.com/lighting-wattage-guide/ — F40T12 fixtures on energy-saving magnetic ballasts draw 87 W, 141 W and 172 W for 2, 3 and 4 lamps (per search summary; SECONDARY)
+- Lighting Design Lab private-office 2x4 troffer guide (PDF), https://www.lightingdesignlab.com/sites/default/files/pdf/Private%20Office%20LED%202x4%20Troffer_6_Rev.102015.pdf — modern guides put 2x4 troffers on 8x10 ft centres for ~36-38 fc (fetch failed on certificate; per search summary)
+- R. N. Caferro, US Patent 5,008,791, filed 1990-07-19, granted 1991-04-16, https://patents.google.com/patent/US5008791 — late-1980s louver grids cut VDT screen reflections but created cave effects (VERIFIED)
+- Kahn, "Prismatic Versus Parabolic Fixtures", FacilitiesNet, 2009, https://www.facilitiesnet.com/lighting/article/Prismatic-Versus-Parabolic-Fixtures--10712 — parabolic fixtures made dark holes in the ceiling and cave-like rooms (VERIFIED; no dates in the article)
+- Inspectapedia on low-voltage lighting relays, https://inspectapedia.com/electric/Low-Voltage-Lighting-Relays.php — GE RR-series latching relays switch lighting from momentary 24 VAC pulses, installed from the 1950s on and grouped in panels (VERIFIED)
+- Spec sheet for the GE RR-series relays (PDF on Inspectapedia), https://inspectapedia.com/electric/GE-RR7-RR9-Relay-Specifications.pdf — the relays' specifications
+- Mike Holt forum thread on GE RR7 relays, https://forums.mikeholt.com/threads/ge-rr7-relays-gar.129122/ — an electrician recalls RR7 relays for office lighting control in the early 1980s, and their audible click (SECONDARY, practitioner memory)
+- W. Pierpoint & D. M. Weeks (US Navy), US Patent 4,461,977 "Single zone lighting controller", filed 1982-12-01, granted 1984-07-24, https://patents.google.com/patent/US4461977 — the zone's lights blink for a fraction of a second as a warning before the zone goes dark (VERIFIED)
+- Lighting Research Center NLPIP, Specifier Reports: Occupancy Sensors, Vol 5 No 1, May 1997 rev. Oct 1998, https://www.lrc.rpi.edu/programs/NLPIP/pdf/print/SROS2.pdf — NLPIP's first occupancy-sensor report came out in October 1992 and US use rose sharply over the following decade (per search summary; direct fetch 404)
+- Wikipedia, "Occupancy sensor", https://en.wikipedia.org/wiki/Occupancy_sensor — early units were ultrasonic (Fraser's Embarcadero Center prototype; date UNCONFIRMED)
+- p2infohouse.org PDF on EPA Green Lights, https://p2infohouse.org/ref/32/31899.pdf — EPA Green Lights began 1991-01-16 and drove T8/electronic-ballast retrofits through the 1990s (per search summary)
+- Wikipedia, "Fluorescent lamp", https://en.wikipedia.org/wiki/Fluorescent_lamp — with glow starters a failing tube cycles repeatedly, while rapid-start windings keep the cathodes warm
+- Wikipedia, "Emergency light", https://en.wikipedia.org/wiki/Emergency_light — US code asks ~1 fc average along the egress path for at least 90 min; heads are sealed beams or wedge-base lamps; battery ballasts sit in or beside fixtures
+- Bodine (signify.com), https://www.signify.com/bodine — founded 1962; its emergency ballasts run the lamp load at reduced output for at least 90 min (search summary only; UNCONFIRMED verbatim; c.1990 product line UNCONFIRMED)
+- Bug-eye emergency lights spec sheet (tcpi.com), https://www.tcpi.com/tcp-distributor-hub/spec-sheets/bug-eye-emergency-lights-spec-sheet/ — modern twin-head units give 90 min (the form's 1970s-80s origin UNCONFIRMED)
+- NLPIP report on exit signs, 1994, https://www.lrc.rpi.edu/programs/NLPIP/pdf/print/SRExit.pdf — many existing exit signs were incandescent, with fluorescent, LED, tritium and electroluminescent options available (per search summary)
+- Green Building Advisor article on exit-sign energy, https://www.greenbuildingadvisor.com/article/saving-a-little-more-energy-with-exit-signs — LED exit signs at 5-7 W emerged by the early 1990s (per search summary)
+- Mike Holt forum thread on night-light fixtures, https://forums.mikeholt.com/threads/nl-fixture.2575380 — unswitched night-light fixtures stay on 24 h, sometimes on the emergency circuit (SECONDARY)
+- Emergency lighting training deck (leducation.org), https://leducation.org/wp-content/uploads/2023/06/LED2023_Emergency_Lighting.pdf — every fourth fixture as an example of dedicated always-on emergency fixtures (per search summary)
+- Patent text (USPTO PDF 7486029), https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/7486029 — a dying fluorescent lamp blackens, cycles on and off, then stays off (per search summary)
+- Inspectapedia on fluorescent light bulb diagnosis, https://inspectapedia.com/electric/Fluorescent-light-bulb-diagnosis.php — the same single-lamp end-of-life cycling
+- ecmweb.com article on HID lighting downtime, https://www.ecmweb.com/content/minimize-hid-lighting-system-downtime — a sag of a few cycles drops fluorescent lamps that restrike at once, while HID lamps need ~8-15 min to return (per search summary; VERIFIED-SECONDARY)
+
+## Standards and accessibility
+
+- W3C, WCAG 2.1, Understanding SC 2.3.1, https://www.w3.org/WAI/WCAG21/Understanding/three-flashes-or-below-threshold.html — a flash is a pair of opposing luminance changes, at most three in a second; one drop to a held dark state is not a flash (the last point is note 60's inference)
+- Schonour, CSE magazine article on emergency illumination, 2017, https://www.csemag.com/articles/ten-things-to-know-about-emergency-illumination/ — NFPA 101 emergency lighting: >= 1 fc average and 0.1 fc minimum along the egress path, max:min <= 40:1, 1.5 h (VERIFIED for current editions; period editions UNCONFIRMED)
+- IAEI Magazine article on NEC Article 700, https://iaeimagazine.org/electrical-fundamentals/dont-get-caught-in-the-dark-understand-and-applying-nec-sections-700-12-and-700-17/ — fixtures are alternated across circuits so one failure does not leave a space dark (period NEC wording UNCONFIRMED)
+- California code acceptance-test document (energycodeace.com), https://energycodeace.com/site/custom/public/reference-ace-2016/Documents/1323na7624andna7625automatictimeswitchlightingcontrolsacceptance.htm — acceptance tests cap after-hours lighting overrides at 2 h
+- energycodes.gov lighting training PDF (UNT web archive), https://webarchive.library.unt.edu/eot2008/20090118093032/http://www.energycodes.gov/training/pdfs/lighting2004.pdf — 90.1-1989 became the US federal baseline; automatic-shutoff wording is documented in 90.1-1999 addenda (SECONDARY; a 90.1-1989 shutoff mandate UNCONFIRMED)
+- LBNL report on bi-level switching, 1998, https://buildings.lbl.gov/publications/usefulness-bi-level-switching ; https://www.osti.gov/biblio/764348 — California Title 24 requires bi-level control in individual offices (1980s start date UNCONFIRMED)
+
+## Named without a URL
+
+- Alien: Isolation (MCV/Develop) — already among the design doc's §9 sources, so not repeated in the notes
+- DBD Terror Radius — the heartbeat grows as the killer approaches: proximity without direction (already among the design doc's §9 sources; details not fetched, UNCONFIRMED)
+- GameSkinny/Destructoid/GameSpot pages on Phasmophobia's Raiju — the Raiju flickers electronics from ~15 m instead of ~10 m (several guides via search summary; pages returned 403; UNCONFIRMED verbatim)
+- Computer Gaming World (Shawn Elliott), on F.E.A.R. — faulted its treadmill scare tactics (cited via the Wikipedia F.E.A.R. page)
+- The NYT (Charles Herold), on F.E.A.R. — found the Alma encounters disconnected from the rest of the game (cited via the Wikipedia F.E.A.R. page)
+- A F.E.A.R. review (search snippet, source not identified) — F.E.A.R.'s ambient flickering lights were set dressing too (UNCONFIRMED)
+- portforward.com Doom 3 walkthrough pages (UAC Administration / Alpha Labs / Mars City Underground) — lights cut out right before Imp ambushes (seen only as search summaries; pages did not render; UNCONFIRMED verbatim)
+- Minecraft Bedrock 1.18 notes — monsters spawn only in complete darkness, so light spawn-proofs dark areas (quoted by search summary; UNCONFIRMED verbatim)
+- Steam/press player reports on Amnesia: The Bunker — with the generator off the Beast patrols more often and longer, and some saw it roam lit halls (via search summary, UNCONFIRMED)
+- Fan wiki on Five Nights at Freddy's — after the power-out Freddy's face lights up in the left doorway with a music-box jingle
+- Control Wiki — fetch blocked; no claim taken from it
+- Amnesia fandom wiki — fetch blocked; no claim taken from it
+- 4chan /x/ post of 2019-05-12/13 (the Backrooms' founding text) — fluorescent hum-buzz as the baseline (quoted via the Wikipedia "The Backrooms" page)
+- Rex Reed, on Lights Out (2016) — the film's gotcha factor wears out fast (cited via the Wikipedia Lights Out page)
+- Netflix Tudum behind-the-scenes video on Stranger Things — the proximity of evil motivates the flicker (via search summary, with the Bustle link; UNCONFIRMED verbatim)
+- Lynch's districts — a district reads through common identifying characteristics (cited for giving one look one meaning)
+- Knez & Niedenthal — warm vs cool simulated light changed players' affect and performance in a Half-Life 2 maze (via Seif El-Nasr et al. 2007; search summary)
+- Lubow & Moore 1959, J. Comp. Physiol. Psychol. 52 — non-reinforced pre-exposure slowed later conditioning (latent inhibition), 26 vs 19 trials to criterion (pages and species UNCONFIRMED; via reviews incl. Byrom et al. 2018, search summary)
+- Mackintosh 1973 — first report of learned irrelevance
+- Baker & Mackintosh 1977 — learned irrelevance
+- Bennett, Maldonado & Mackintosh 1995 — learned irrelevance
+- Matzel, Schachtman & Miller 1988 — debate on whether learned irrelevance is more than latent inhibition plus US pre-exposure
+- Bonardi & Hall 1996 — the same debate
+- Rescorla 1968, J. Comp. Physiol. Psychol. 66:1-5 — conditioning tracks contingency, not mere pairing (via McDannald 2023)
+- Kamin 1968/1969, "Predictability, surprise, attention and conditioning" — blocking; Kamin 1969 also cited for overshadowing (via the Wikipedia "Blocking effect" page)
+- Pavlov 1927 — overshadowing
+- Mackintosh 1976 — overshadowing
+- Maes et al. 2016 — 15 failed replications of blocking (via the Wikipedia "Blocking effect" page)
+- Hartmann, Lachenmayr & Brettel 1979, Vision Research 19:1019-1023 — peripheral flicker sensitivity peaks around 20-50 deg (via the arXiv and cl.cam.ac.uk summaries)
+- Tyler 1987 — the same peripheral flicker result
+- Rovamo & Raninen 1984 — the same peripheral flicker result
+- Simons & Chabris 1999, Perception 28:1059-1074, "Gorillas in our midst" — unexpected, task-irrelevant events go unseen under an attention-demanding task
+- Mack & Rock 1998, Inattentional Blindness, MIT Press — the same inattentional blindness
+- Lavie 2005, TICS 9(2):75-82 — high perceptual load reduces processing of task-irrelevant stimuli (via the Wikipedia "Perceptual load theory" page)
+- Cartwright-Finch & Lavie 2007, Cognition — links load to inattentional blindness (contents UNCONFIRMED)
+- Grillon et al. 2007 — darkness-facilitated startle replicated after stress
+- Thompson & Spencer 1966 — habituation
+- Guttman & Kalish 1956 — generalization gradients (ASSUMED from textbook, not re-sourced)
+- Mackintosh 1975 — attention rises for cues that predict outcomes better than others
+- Pearce & Hall 1980 — attention rises for cues whose outcomes are uncertain
+- Le Pelley 2004 — evidence leaning to Mackintosh-type effects in human learning, with hybrid models (search summary)
+- Esber & Haselgrove 2011 — the same (search summary)
+- Bouton 2007 — trace vs delay conditioning (cited in the PMC9787976 review; search summary)
+- Kamin 1965 — trace fear weakens as the CS-US interval grows
+- Seligman 1970/1971 — preparedness: some stimulus-threat pairings are learned faster and resist extinction
+- Öhman & Mineka 2001, Psychological Review 108(3):483-522, doi 10.1037/0033-295x.108.3.483 — preparedness: prepared fear learning needs no awareness
+- Taylor & Socov 1974 — people tend to choose brighter paths at junctions (seen only through a 2024 secondary citation; UNCONFIRMED at the primary)
+- Vilar et al. 2013 — virtual-reality studies of the same brighter-path preference (seen only through a 2024 secondary citation; UNCONFIRMED at the primary)
+- IESNA Lighting Handbook, 9th edition — 40 fc for open and private offices, 75-100 fc for paper tasks; a 2000 edition, so not a period figure (quoted by an unpinned search result; edition year ASSUMED)
+- Lutron/Hubbell/Acuity docs — vendors call the zone blink before an after-hours sweep "blink warn" (per search summary)
+- ANSI/ASHRAE/IESNA 90.1-1989 — the US federal baseline for commercial buildings (via the energycodes.gov PDF; a shutoff mandate UNCONFIRMED)
+- 90.1-1999 addenda — explicit automatic-shutoff wording for buildings over 5,000 sq ft (via the energycodes.gov PDF; SECONDARY)
+- California Title 24 — bi-level control required in individual offices (via the 1998 LBNL report; 1980s start date UNCONFIRMED)
+- NEC Art. 700 — emergency circuits (via the IAEI article; period wording UNCONFIRMED)
+- NFPA 101 (Life Safety Code) — emergency illumination values (via Schonour 2017; values in the 1985/1988/1991 editions UNCONFIRMED)
+- Shareef et al. 2009 — a ~60 % sag for 2 cycles starts switching fluorescent lamps off; ballast type matters (secondary research summary)

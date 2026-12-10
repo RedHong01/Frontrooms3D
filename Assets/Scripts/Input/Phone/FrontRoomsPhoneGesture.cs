@@ -29,12 +29,26 @@ public static class FrontRoomsPhoneGesture
     public const float DeliberateSpeed = 90f;
     /// <summary>The deliberate push's speed window (GESTURE_SPEC 4.1: "over the last 60 ms").</summary>
     public const float DeliberateWindow = .06f;
-    /// <summary>The bring-back band: this far in from the view's right edge (Android's 30 dp back inset).</summary>
+    /// <summary>The bring-back band: this far in from the view's right edge (Android's 30 dp back inset) on a compact view (the
+    /// iPhones, the Duo's outer display), where the look's side is narrow.</summary>
     public const float BandWidth = 30f;
-    /// <summary>A band touch brings the phone when it goes this far inward within BandWindow, inside the push cone about -x; else
-    /// the held look (at most this far, 1.6 degrees at LOOK SPEED 100 %) is released into the look.</summary>
+    /// <summary>A94 (系统设计's ruling, 2026-12-06, on Red's 13:44:50 "召唤出手机…区域判定有一些严格"; research_notes/游戏内 随身智能设备
+    /// 界面调研/device_shell_handling.md, last section): on a large view (the iPads, the Duo's inner display) the band is 48 pt, over
+    /// the HIG's 44 pt target, so a thumb that lands on the bezel side of a landscape iPad still starts in it. A large view is
+    /// FrontRoomsHandheld.IsTablet's rule (the shortest side at least LargeViewSide points), read from the layout's own frame so
+    /// the Editor's profiles and a Split View window answer as the device does.</summary>
+    public const float BandWidthLarge = 48f;
+    public const float LargeViewSide = 600f;
+    /// <summary>The band's width for a view of <paramref name="framePoints"/> (points): BandWidthLarge on a large view, else BandWidth.</summary>
+    public static float BandWidthFor(Vector2 framePoints) =>
+        Mathf.Min(framePoints.x, framePoints.y) >= LargeViewSide ? BandWidthLarge : BandWidth;
+    /// <summary>A band touch brings the phone when it goes this far inward within BandWindow, inside BandConeDeg about -x; else
+    /// the held look (at most this far, 1.6 degrees at LOOK SPEED 100 %) is released into the look. A94: the window 0.25 -> 0.5 s
+    /// (a thumb that rests before it moves no longer misses it) and the band's own cone 40 -> 45 degrees (the push cone on the
+    /// raised phone stays PushConeDeg); the look's guards (lookHeld, the ratchet) are unchanged.</summary>
     public const float BandSlop = 8f;
-    public const float BandWindow = .25f;
+    public const float BandWindow = .5f;
+    public const float BandConeDeg = 45f;
     /// <summary>The ratchet guard (review C2, R2): a band touch this soon after a look finger lifted moving left at least this
     /// fast (pt/s, over its last 80 ms) is a look at once.</summary>
     public const float RatchetSeconds = .4f;
@@ -111,13 +125,13 @@ public static class FrontRoomsPhoneGesture
     /// <summary>A touch in the bring-back band (GESTURE_SPEC 4.3; sim/classifier_fix.py classify_down): a look at once while
     /// another finger holds the look (<paramref name="lookHeld"/>) or within RatchetSeconds of a look's lift at RatchetSpeed or
     /// faster (<paramref name="sinceLeftLookLift"/>, seconds; <paramref name="leftLookSpeedX"/>, pt/s; review C2); else held until
-    /// BandSlop, then BringBack when that came inward within BandWindow inside the cone, else Look.</summary>
+    /// BandSlop, then BringBack when that came inward within BandWindow inside BandConeDeg, else Look.</summary>
     public static Verdict ClassifyBand(Vector2 d, float age, float sinceLeftLookLift, float leftLookSpeedX, bool lookHeld)
     {
         if (lookHeld) return Verdict.Look;
         if (sinceLeftLookLift >= 0f && sinceLeftLookLift <= RatchetSeconds && leftLookSpeedX <= RatchetSpeed) return Verdict.Look;
         if (d.magnitude < BandSlop) return Verdict.Pending;
-        return age <= BandWindow && InCone(d, -1f, PushConeDeg) ? Verdict.BringBack : Verdict.Look;
+        return age <= BandWindow && InCone(d, -1f, BandConeDeg) ? Verdict.BringBack : Verdict.Look;
     }
 
     /// <summary>The first slop's direction lies within <paramref name="coneDeg"/> of +x (<paramref name="sign"/> 1) or -x (-1).</summary>
@@ -439,25 +453,26 @@ public static class FrontRoomsPhoneGesture
 
     // =================================================================== the band and the edge mark (GESTURE_SPEC 4.1, 16)
 
-    /// <summary>The bring-back band's foot: max(the safe bottom, 20) + this; the band's gap under pause's hit and round a cutout.</summary>
-    public const float BandFootRise = 8f, BandPauseGap = 8f, BandCutoutGap = 12f;
+    /// <summary>The bring-back band's foot: max(the safe bottom, 20) + this; the band's gap round a cutout. (BandPauseGap, its gap
+    /// under pause's hit, went with A91: pause stands at the left bleed, so nothing above the band but the read-only top band.)</summary>
+    public const float BandFootRise = 8f, BandCutoutGap = 12f;
 
-    /// <summary>The bring-back band, points, bottom-left origin (GESTURE_SPEC 4.1; sim/final_numbers.py final_state, F2): BandWidth
-    /// in from the view's right edge (not the safe area's: on Face ID iPhones it lies in the side inset, where no control lives);
+    /// <summary>The bring-back band, points, bottom-left origin (GESTURE_SPEC 4.1; sim/final_numbers.py final_state, F2): BandWidthFor
+    /// the view (30 pt, 48 on a large view: A94) in from the view's right edge (not the safe area's: on Face ID iPhones it lies in the side inset, where no control lives);
     /// its foot max(the safe bottom, 20) + 8, raised past the bottom-right corner's 45 degree point and past a cutout iOS reports
     /// (+ 12) that lies wholly below the view's middle and reaches the band (the Duo outer in turn 4: 78.3); its top under TL's
-    /// top band, 8 under pause's hit (where pause stands with the phone down) and under the top-right corner's 45 degree point.
-    /// 16 Pro 844-874 x 29-325.3, SE 637-667 x 28-311, iPad 11 1150-1180 x 28-756.</summary>
+    /// top band and under the top-right corner's 45 degree point. Until A91 (2026-12-06) it also stopped 8 under pause's hit,
+    /// when pause stood at the right bleed above it (16 Pro 325.3, now 338). 16 Pro 844-874 x 29-338, SE 637-667 x 28-311,
+    /// iPad Air 11 1132-1180 x 28-756.</summary>
     public static Rect Band(FrontRoomsTouchLayout L, FrontRoomsHandheld.DisplayShape s)
     {
-        var x0 = L.Frame.x - BandWidth;
+        var x0 = L.Frame.x - BandWidthFor(L.Frame);
         var foot = Mathf.Max(Mathf.Max(L.SafeBottom, 20f) + BandFootRise, CornerKeep(s.Corners.y));
         var middle = L.Frame.y * .5f;
         if (s.Cutouts != null)
             foreach (var c in s.Cutouts)
                 if (c.xMax + BandCutoutGap > x0 && c.yMax + BandCutoutGap <= middle) foot = Mathf.Max(foot, c.yMax + BandCutoutGap);
-        var pause = L.PauseCenter.y - L.PauseHitSize * .5f - BandPauseGap;
-        var top = Mathf.Min(L.TopBandBottom, Mathf.Min(pause, L.Frame.y - CornerKeep(s.Corners.w)));
+        var top = Mathf.Min(L.TopBandBottom, L.Frame.y - CornerKeep(s.Corners.w));
         return Rect.MinMaxRect(x0, foot, L.Frame.x, Mathf.Max(foot, top));
     }
 

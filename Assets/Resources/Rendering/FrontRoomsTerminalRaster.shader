@@ -9,10 +9,13 @@
 //   _TermFont    128 x (16 x slot rows) R8: the 8 x 16 slots, 16 a row (CP437 order, then the language's); memory row = glyph
 //                row (top first)
 //   _TermPalette the 16 text colours, linear (the target is sRGB: the store encodes them back to the exact bytes)
+//   _TermCursor  the picture's one cursor (2026-12-09, power_on 20_design section 3.3): (column, row, lit, 0); z 0 = none.
+//                VGA's underline: scan lines 13-14 of its 16-line cell, dots 0-7, in the cell's foreground. Only the PC's
+//                boot lights it, under the BIOS and DOS lines (FrontRoomsTerminalBoot); programs switch it off.
 // A cell is 9 x 16: the 9th column is blank except for CP437 0xC0-0xDF, which repeat their 8th column (VGA). A full-width
 // glyph is 16 dots across its two cells with a blank dot each side (left half on dots 1-8, right half on dots 0-7).
-// No keywords, no time, no blink. FrontRoomsTerminalRaster.RasterCpu is the same function on the CPU (the fallback and
-// the harness's pixel check).
+// No keywords, no time, no blink: the cursor's blink (0.34 s a state) is the boot's clock, one render per state.
+// FrontRoomsTerminalRaster.RasterCpu is the same function on the CPU (the fallback and the harness's pixel check).
 Shader "Hidden/FrontRooms/TerminalRaster"
 {
     SubShader
@@ -31,6 +34,7 @@ Shader "Hidden/FrontRooms/TerminalRaster"
             TEXTURE2D(_TermCells);
             TEXTURE2D(_TermFont);
             float4 _TermPalette[16];
+            float4 _TermCursor;
 
             struct Attributes { uint vertexID : SV_VertexID; };
             struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
@@ -80,7 +84,10 @@ Shader "Hidden/FrontRooms/TerminalRaster"
                 float ink = LOAD_TEXTURE2D(_TermFont, uint2((uint)(gcol * 8.0 + gx), (uint)(grow * 16.0 + cy))).r;
                 float fgI = attr - 16.0 * floor(attr / 16.0);
                 float bgI = floor(attr / 16.0);
-                float on = step(0.5, ink) * use;
+                // the one cursor: its cell's dots 0-7 on scan lines 13-14, whatever the glyph or the cell's kind
+                float under = (_TermCursor.z > 0.5 && abs(col - _TermCursor.x) < 0.5 && abs(row - _TermCursor.y) < 0.5
+                    && cy > 12.5 && cy < 14.5 && cx < 7.5) ? 1.0 : 0.0;
+                float on = max(step(0.5, ink) * use, under);
                 float3 c = on > 0.5 ? _TermPalette[(int)fgI].rgb : _TermPalette[(int)bgI].rgb;
                 return float4(c, 1.0);
             }

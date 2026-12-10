@@ -6,6 +6,7 @@ Red, in 总控 B, 2026-10-30: "目前本地化上，我需要你research正常�
 
 ## 0. Answer in short
 
+- **Today's state is §10 (audit of 2026-12-09, line localization):** what each language sees, the mixed places worst first, the exceptions kept on purpose, the plan and who fixes what. The bullets below are the 10-30 research.
 - **FrontRooms has no localization today.** No language setting, no string table, no Unity Localization package. Every string is hard-coded English. The "existing languages" are We're Car's six (English, Simplified Chinese, Japanese, Korean, Spanish, French), not ours. A language row does nothing until strings and fonts exist.
 - **A normal indie game ships about 10 languages.** The median of 12 comparable horror titles on Steam is 10. Ten of the 12 are localized; two big hits (Lethal Company, Iron Lung) are English only.
 - **Recommended target: 9 languages,** which cover 91.5 % of Steam's language share: English, 简体中文, Русский, Español, Português (Brasil), Deutsch, Français, 日本語, 한국어. Five more can follow on evidence: Polski, 繁體中文, Türkçe, Українська, Italiano (96.6 %).
@@ -276,3 +277,91 @@ Small packages, each landed on its own (rule 23). Status 2026-10-30 23:51:
 | D5 | Languages not finished yet | **Changed 2026-10-31 17:17:** every build lists all ten as AI drafts (WebGL: English alone); `Finished` is only the review status the strip dims by. Was: public builds list only finished languages, test builds show the rest dimmed | the page |
 
 **AI translation:** Steam's disclosure form covers AI-generated content players consume, and press coverage says translation shipped to players is included [28]. I could not open Valve's own text, so read the form when filling it in.
+
+## 10. Audit 2026-12-09: what a player sees in each language (line localization)
+
+Line localization (ledger key `localization`, account A, `local_f02519a1`), 2026-12-09. **Red, 2026-12-09, 教程设计's chat:** "首先第一条告诉平面视觉，现在很多内容没有被翻译成对应语言，很多部分还是保持多语言混用而不是纯粹就是对应的语言，我需要你专门开启一个新的对话叫做localization". Main read only (code, the ten tables, `Resources/WorldText/manifest.json`, the textures and the ad video's frames); nothing run, no Unity. Player evidence: the 12-06 playtest (`/Volumes/Mac2026/Projects/FrontRooms/Work/FrontRoomsPlaytestWork/2026-12-06/REPORT_zh.md` item 9, figs f2 and f6: iPad, 简体中文, TestFlight build 23). Every row below has file:line detail in `~/FrontRoomsVisualWork/localization/audit/` (A title/HUD/CAUGHT/captions, B close-ups/terminals, C phone, D settings/key maps/touch/language choice, E world text, F faces). This section supersedes the status lines of §8 where they differ.
+
+### 10.1 In short
+- **Clean in all nine (checked):** every fixed word of the settings sheets (desktop and touch), the door prompts a normal run meets, the pause and CAUGHT cards, toasts, the threat readout, 22 of 23 captions, the phone's own screens, the plan transcripts, the charger card; in the world the W1 plans, EXIT, NOT AN EXIT in the stair, the stair signs, key plate, business-hours plate, annunciator, ALARM ZONE card, alarm door placard, NO SMOKING plate and magazine covers. Every copy the manifest lists exists and matches its base (0 of 317 import mismatches). Latin and Cyrillic have no face problem anywhere.
+- **The mixing has five sources:** (1) new player words that landed in English before 叙事设计 signed them (the reception of 12-09, RG5 of 11-22, the lost-player sheet of 11-12): no table row, or no world copy; (2) world-text art that stopped at zh-Hans (or at five languages) when graphic work was paused on 11-10, and world items added after 11-03 that never got copies; (3) English built into the thing itself: key and button names, lines composed in code, a 3D letter kit, a video with burned-in titles; (4) the first launch is English on every device; (5) two face bugs on the desktop sheet in CJK.
+- **Why the checker did not see it:** `Tools/localization/language_tables.py check` reports one missing row (`AS HIGH`), because it finds only literals written inside a `T(...)` call. Five HUD strings that reach `T` through constants (`FrontRoomsKeyHud.cs:131-137`, `FrontRoomsMapWorld.Reception.cs:62-63`, `ReceptionDesk.cs:56`) had no row in any table, and nothing flagged them.
+
+### 10.2 Worst first: what a non-English player meets, in order
+
+| # | Where | What the player sees | Languages | Cause | Owner of the fix |
+|---|---|---|---|---|---|
+| 1 | Reception terminal, VISITOR REGISTER (sets 20 and 21, 22 in flight): the sign-in that opens the key cabinet, every run | The whole screen is English (`SECURITY DESK`, `VISITORS SIGN IN HERE`, `Sign in`, `Visitor rules`); the prompt `E · 阅读屏幕` and the hint row around it are translated; on iPad the TEXT panel is English but one stray 保安台; its memos go into the phone's DOCS in English. The nine-language sets that exist (interoffice, terminal_1..3) are on no screen in a normal run | all nine | PLACEHOLDER + SWAP (no copies, not in the manifest); FONT in ja, ko, zh-Hans, zh-Hant (no terminal face, `FrontRoomsTerminalFace.cs:136-157`) | 叙事设计 signs and writes nine copies (`build_terminal_langs.py`); 游戏视觉 copies into `WorldText/<code>/Terminal/Content/` + manifest, builds the TEXT panel from the language copy (`FrontRoomsInspectTerminal.cs:458-467`); 平面视觉 the four CJK faces |
+| 2 | Reception HUD lines, first minutes of every run | `已上锁` over `KEY AT SECURITY DESK` (lobby doors); `已上锁 · SIGN IN AT THE TERMINAL` (key cabinet); `READ THE EVACUATION PLAN` beside `E · 阅读平面图`; the key panel `DOOR KEY / OPENS THE LOBBY DOORS` beside `楼梯钥匙 / 打开楼梯门`; `DOOR KEY` under `E · 解锁`. Seen by the 12-06 players | all nine | ROW + PLACEHOLDER: every one already passes through `T` (`FrontRoomsKeyHud.cs:131-137, 1616-1619, 1974-1975, 2135-2141`; `FrontRoomsMapWorld.Reception.cs:62-63`; `ReceptionDesk.cs:56`) | 叙事设计 signs five lines; rows in all ten tables; CJK subsets re-cut. No code |
+| 3 | Reception objects | The counter's cut-out `SECURITY` letters; the station TV ad's burned-in supers under translated `[电视]` captions; the station paper (tent card PLEASE SIGN IN, register, key sign-out, log, PHONE LIST, POST ORDERS, the KEY CONTROL card on the cabinet the player tries first) | letters and TV: all nine; paper: zh-Hant, ja, ko, ru | BAKED (`Kit_SecurityLetters` geometry, no `Model()` taker; `StreamingAssets/FrontRooms_Ad_01.mp4`, one file); SWAP (paper) | 信息设计 letters + 游戏视觉 kit copies and a follower like `FrontRoomsExitSign`; 广告 nine renders + 游戏视觉 picks the file by language; 平面视觉 paper |
+| 4 | First launch, and finding LANGUAGE | Every device starts in English (`FrontRoomsLanguage.cs:253-257`: `FromDevice` takes only a `Finished` language, and only English is; contradicts §6 and §7.2). LANGUAGE is reached only from the pause (`FrontRooms3DGame.cs:2910-2914`), on the last tab, first row, through English screens. iOS declares English only (`CFBundleDevelopmentRegion = en`, no `CFBundleLocalizations`): the App Store lists English and iOS offers no per-app language. 12-06: player 2 started in English | all | FIRSTRUN, PLATFORM | 设置菜单 (`FromDevice`); iOS post-build step (§6 planned it beside `FrontRoomsLaunchScreen.cs`): 设置菜单 with App Store · 构建 |
+| 5 | Keys and locked doors on floor 1 | The stair key's tag `STAIR A` (close-up, while the HUD names it in the player's language); `EMPLOYEES ONLY` on every keyed locked door of Level 0 | 8 (all but zh-Hans) | SWAP | 平面视觉 art; 游戏视觉 packs |
+| 6 | Lost-player EGRESS sheet (on in the shipped profile, `Levels/FrontRoomsLevel0.asset` lostSheet 1) | The whole sheet English (title, legend, IN CASE OF ALARM, MATCH LINE, footer); the touch TEXT panel half translated, its directions English draft text; `"LEVEL B" + digits` cannot say 第 B3 层. 12-06: seen three times on a 简体中文 iPad, "看这种图就感觉跟没看一样" | all nine | SWAP (`Prop_EvacPlan_Live_Words`, `_Live_Layout` have no copies; `FrontRoomsEgressSheet.cs:538-550` already loads them) + COMPOSE + PLACEHOLDER (`FrontRoomsEgressSheetDraw.cs:1245-1339` Draft*) | 平面视觉 nine word atlases (A.12); 叙事设计 whole sentences with `{0}`; 游戏视觉 code |
+| 7 | Title stream, the Run! corridor (desktop and touch, before play) | `NOT AN EXIT` stencil English while the stair's NOT AN EXIT is translated (one door word read two ways); `ELECTRICAL ROOM`, `STAFF ONLY` plates; `FIRE / PULL DOWN`, `FIRE EXTINGUISHER`; the emergency-light legend, which also hangs in every stairwell | stencil, fire gear, legend: all nine; plates: 8 | SWAP / BAKED; fire gear and legend words unsigned | 信息设计 (stencil, fire gear, proposed), 游戏视觉 (plates, legend, proposed); 叙事设计 words |
+| 8 | Key and button names | `ENTER`, `ESC`, `SPACE`, `BACKSPACE` beside translated verbs on every sheet's prompt bar (`Input/FrontRoomsPromptBar.cs:733-747`), while the picture caption on the same screen translates the key; the tables disagree (zh 空格或回车 but ESC; zh-Hant 空白鍵或 Enter; ja SPACE か ENTER); PlayStation `CROSS`, `CIRCLE`, `TRIANGLE`, `OPTIONS` inside translated sentences (`按 CROSS 开始`; `Input/FrontRoomsInput.cs:1298-1314`); `LEFT CLICK`, `WHEEL`, `UNBOUND`, `RIGHT STICK` in the key map's messages and the touch keyboard list; key-map caps in US legends | all | NAME rule (§3: "key names stay as printed on the keyboard", which German, French and Spanish keyboards do not print) and NOWRAP | Red (exception L3 b); then 交互设计 wraps the names, 叙事设计 one rule and rows |
+| 9 | Desktop settings in ja, ko, zh-Hans, zh-Hant | LANGUAGE strip: Русский and ñ ê ç drawn from an OS face, the Latin names in the CJK serif; the keyboard map's ~80 key caps switch to the CJK gothic at the 16 px floor (BACKSPACE about 95 px in a 75 px cap) | 4 CJK | FONT: the sweep `FrontRooms3DGame.cs:4807` restyles the sheet's own Texts | 关卡设计 (skip the desktop sheet in the sweep) with 设置菜单 |
+| 10 | Settings values | `AS HIGH` under ULTRA (no row); `60 FPS · 16.7 MS · 目标 60` and no one unit rule (33 MS, +0.35 S Latin; 25 米, {0} 秒 translated); touch QUALITY default line in English word order (`默认  均衡 本设备`); the LANGUAGE preview's picture in the current language under the hovered language's words | all | ROW, COMPOSE, SWAP | 叙事设计 (rows, one unit rule); 设置菜单 (desktop, preview); 交互设计 (touch) |
+| 11 | Phone after a mid-run language change | Filed titles, notes, the card and memo pages stay in the language they were filed in; across scripts they draw as `???` | any switch (and every first launch is English, so a switch is likely) | COMPOSE: translated once at filing (`FrontRooms3DGame.Phone.cs:733-795`, `FrontRoomsTerminalPhoneFiling.cs:86-90`) | 关卡设计 + 交互设计 (keep English keys, translate when drawn, as `MetaOf` does); 游戏视觉 (terminal filer) |
+| 12 | Smaller | File tabs and labels (8); vending `PUSH` (9); the charger card's back shows "STAND-IN PRINT · GAME VISUAL" (9); caption `[ALARM CHIME: YOU ARE SEEN]` has no row (captions are off by default); touch CAUGHT keeps `FRONT ROOMS` in capitals inside a sentence; fr `0 CLÉS` (zero takes the singular in French); the HUD's DOOR KEY slot keeps an old face after a language change (`FrontRoomsKeyHud.cs:2112-2141`); the read cue's red line uses mm positions of the English print (`FrontRoomsInspectReadCue.cs:169-186`, inferred) | as stated | SWAP, ROW, COMPOSE, FONT | 平面视觉, 叙事设计, 交互设计, 游戏视觉 |
+
+Latent (nothing shows today): the phone's CJK dot faces miss 10-25 characters per CJK language from the 12-05 settings rows (the phone does not draw them); the terminal's touch HELP words are hard-coded; a set that falls back to English is still labelled with the player's language (`FrontRoomsTerminalContent.cs:97`); the LegacyRuntime fallbacks (`FrontRooms3DGame.cs:528`, `FrontRoomsTouchControlsView.cs:641`) would never be restyled; the four `LanguageToken-*` faces are loaded by nothing.
+
+### 10.3 Platforms
+- **Desktop (Mac, Windows):** there is no TEXT panel; only the touch layer draws one (`FrontRoomsTouchControlsView.cs:818-1037`). §3 and 95 §1 assume one, so on desktop an English world text has no translated fallback. The fix is the world itself (rows 1, 3, 6), not a new panel.
+- **iPhone:** no TEXT chip on a terminal close-up (Red 10-30); the §3 proposal (TEXT on phones only outside English) is still open with 交互设计.
+- **iPad:** the TEXT panel shows the terminal's English lines (row 1).
+- **WebGL:** English only, by decision (95 §6 Q5). Nothing mixes there.
+- **iOS:** no languages declared (row 4).
+
+### 10.4 Exceptions kept on purpose (each put to Red, 2026-12-09, decision L3)
+
+| # | Exception | Examples | Rule today |
+|---|---|---|---|
+| X1 | Proper names in the fiction | FRONT ROOMS, HALVERSON, VISITOR, WTCZ-TV 61, FAIRVIEW, TRI-COUNTY, OFFICE MEMO, LASER 2, magazine mastheads, initials D.K. | 95 §1, 97 §3 (frame A) |
+| X2 | Codes and tokens | B1, LEVEL 0's 0, A-2, stair letter A, sheet, key, room and job numbers | 95 §1, WORLD_TYPE §3 |
+| X3 | US conventions | 555-01xx, $499, MM-DD-YY dates, 0200 log times, inches and feet, 911 | 95 §1, 97 §3 |
+| X4 | Key and button names | E, Q, TAB, SHIFT, CTRL, ESC, SPACE, ENTER, LEFT CLICK, WHEEL; LB, RB; CROSS, CIRCLE | §3 "as printed on the keyboard" |
+| X5 | Hardware and maker's marks | MODEL 4417-B, MADE IN U.S.A., 120V~ 60Hz, CLASS 2 TRANSFORMER, copier READY / DARKER / LIGHTER, phone keys HOLD / XFER / OPER | 95 §5.2 |
+| X6 | The logo and the game's name | FRONTROOMSSS | 95 §1 |
+| X7 | Each language's name in its own script | English, 简体中文, Русский … on the LANGUAGE row | §7.3 |
+| X8 | The TV ad's voice | English voice, translated captions and supers | 95 §6 Q3, Red 11-03 |
+| X9 | WebGL | English only | 95 §6 Q5, Red 11-03 |
+| X10 | Technical abbreviations | FPS, MS, Hz, HDR, STP, SSAO | none written |
+| X11 | Unreviewed AI drafts | all nine tables | D4, Red 10-31 |
+
+### 10.5 Why it keeps happening, and the guard (proposals)
+- **New words land before they are signed.** Proposal: a landing that adds a player string adds its row to all ten tables in the same package; while 叙事设计 has not signed it, the row is an AI draft with `UNSIGNED` in the note column (Red 10-31: AI drafts ship). An English line on screen is worse than an unsigned translation.
+- **The checker is blind to constants.** Proposal: `FrontRoomsLanguage.T` records every English key it finds no row for, once each, in the Editor and development builds (a file the combined test reads); `language_tables.py check` adds the KeyHud and map constants to `passed_keys.txt`; and the pseudo-language of §5 (+35 %, marked) is listed in the Editor so any English left on screen shows in a capture.
+- **World items get no copies.** Proposal: the manifest gains the list of bases that carry words; `fr land` warns when a base with words lands with fewer than nine copies.
+- Owners: 设置菜单 (or this line, by Red's decision L4) for `T` and the checker; 总控 for the landing rule.
+
+### 10.6 Plan and routing (sent 2026-12-09 to each owner's inbox, `Documentation/Takeover_2026-10-18/briefs/<line>.md`)
+**Step 1, no art, can start now:** row 2's five lines + `[ALARM CHIME: YOU ARE SEEN]` + `AS HIGH` (叙事设计 signs; rows; re-cut the CJK subsets); terminal sets 20-22 signed and copied for de, es, fr, pt-BR, ru (faces exist), ja, ko and both Chinese when their faces land; the first launch follows the device + the iOS languages (L2); the sweep skips the desktop sheet (row 9); the phone keeps English keys (row 11); EGRESS directions as whole sentences; the guard of 10.5. **Step 2, art (needs Red to lift the 11-10 hold on graphic work, L1):** 121 pieces, item × language: 平面视觉 51, 信息设计 36, 广告 9, 游戏视觉 25 (list in `briefs/graphic_uiux.md` 12-09 10:3x and `audit/E_world_text.md` §2), reception first.
+
+| Owner | Rows | Inbox |
+|---|---|---|
+| 叙事设计 | 1, 2, 6, 7 (words), 8, 10, 12 (caption, fr zero) | `briefs/narrative.md` |
+| 设置菜单与画质预设 | 2 (rows, re-cut), 4, 9, 10, 10.5 | `briefs/settings_quality.md` |
+| 平面视觉 (+ 信息设计, 广告) | 1 (CJK faces), 3, 5, 6, 7, 12 | `briefs/graphic_uiux.md`, `graphic_info.md`, `graphic_ad.md` |
+| 游戏视觉 | 1, 3, 6, 7, 12 (KeyHud slot, read cue), latent terminal items | `briefs/visual.md` |
+| 关卡设计 | 9 (sweep line), 11 | `briefs/map.md` |
+| 交互设计 | 8, 10 (touch), 11, 12 (touch CAUGHT) | `briefs/interaction.md` |
+| App Store · 构建 | 4 (iOS languages in the plist and on the store) | `briefs/store.md` |
+
+### 10.7 Decisions for Red (asked 2026-12-09 in the localization chat)
+
+**DECIDED 2026-12-09 10:3x: Red, in the localization chat (transcript aab41128, a plain turn): "全部按推荐". L1-L4 as recommended below.**
+
+| | Question | Recommendation | Blocks |
+|---|---|---|---|
+| L1 | Lift the 11-10 hold on graphic work ("目前先别做平面视觉相关的工作，把额度用在所有3d视觉相关的") for this list only? With it, the font batch 平面视觉 asked for on 11-10: PT Mono (ParaType, OFL, 186 KB) and Caveat (OFL, 404 KB) from github.com/google/fonts, for the Russian paper | Lift for the 121 pieces only, reception first; allow the 590 KB batch | rows 1 (CJK faces), 3, 5, 6, 7, 12 |
+| L2 | The first launch | Follow the device language (any of the ten, AI drafts as D4 allows), else English; iOS declares the ten languages | row 4 |
+| L3 | Which English stays on purpose (§10.4, X1-X11) | Keep X1 names, X2 tokens, X3 US formats, X5 maker's marks, X6 logo, X7 own names, X8-X9 and X11 as decided; X4: letter keys stay (E, Q, TAB), named keys and buttons follow each language (空格键, 回车键, 鼠标左键, Leertaste, Strg; PlayStation ✕ ○ △ □); X10: FPS, MS, Hz, HDR stay, seconds and metres follow the language | rows 8, 10 |
+| L4 | Who changes the language code and the tables | This line takes the plumbing (`FrontRoomsLanguage.cs`, `Tools/localization`, adding rows, re-cutting faces, the 10.5 guard); 设置菜单 keeps the sheet; 叙事设计 keeps the words; while 叙事设计 is away, missing rows land as AI drafts marked UNSIGNED and are signed later | step 1 of 10.6 without waking two lines |
+
+### 10.8 Landed 2026-12-09 10:46 (this line, on L2 and L4; LANDINGS 10:46 ×2, backups `W/backup/fr_land_step1_{rows,code}_20261209-104602`)
+- **Rows (row 2 and parts of 10, 12):** `KEY AT SECURITY DESK`, `SIGN IN AT THE TERMINAL`, `DOOR KEY`, `OPENS THE LOBBY DOORS`, `READ THE EVACUATION PLAN`, `[ALARM CHIME: YOU ARE SEEN]`, `AS HIGH` in all nine tables (624 rows each), each an AI draft marked `UNSIGNED (localization 12-09, Red L4)` until 叙事设计 signs it; terms reuse the tables' own (保安台 / 警衛台 / 警備デスク …, 已上锁, the plan's line 4). The seven are in `Tools/localization/passed_keys.txt`, so the checker now sees them. `language_tables.py check`: 0 missing, no character without a face, in all nine.
+- **Faces:** `subset_fonts.py` re-cut; only NotoSansKR-Bold / -Regular and NotoSerifKR-Regular (+말) and NotoSansTC-Bold / -Regular and NotoSerifTC-Regular (+端) changed and landed; the other fourteen kept main's files.
+- **First launch (row 4, L2):** `FrontRoomsLanguage.FromDevice` follows the device into any listed language (WebGL still English); `Finished` stays only the review mark the strip dims by. Stale comments fixed. **iOS:** new `Assets/Editor/FrontRoomsLanguagesIOS.cs` (PostProcessBuild 70) writes `CFBundleLocalizations` from `FrontRoomsLanguage.All` and keeps `CFBundleDevelopmentRegion` en. Not yet seen on a device or in App Store Connect.
+- **The guard (10.5):** in the Editor and development builds `T` records each English string it finds no row for, once each (cap 2,000), and writes `persistentDataPath/language_misses_<code>.txt` when the language changes or the player quits. Nothing in a release build.
+- Gate: Roslyn macOS + iOS 0 errors (code: 2 overrides). Not run in Unity (rule 25): the combined test checks it.

@@ -38,7 +38,7 @@ Files:
 |---|---|
 | Text | `SECURITY` (one name for one thing: the placard says SECURITY DESK; never LOBBY or STATION) |
 | Choice | Individual flat-cut letters, not a plate. Pin-mounted metal letters in a Helvetica-family face were the 1980s–90s lobby and reception look, and they read better under the set's light |
-| Type | TeX Gyre Heros Bold, caps 4 in (101.6 mm), tracking +0.06 em. Ink 758.4 × 104.9 mm (under the 900 × 120 mm limit). The baseline is 1.67 mm above the ink bottom, because S, C and U overshoot |
+| Type | TeX Gyre Heros Bold, caps 4 in (101.6 mm), tracking +0.06 em. Ink 758.4 × 104.9 mm. The baseline is 1.67 mm above the ink bottom, because S, C and U overshoot. (The "900 × 120 mm limit" once written here had no source on file; since 2026-12-09 the copy area is 70 % of the 1.90 m fascia between the gables, 1.33 m: the nine-language section below.) |
 | Material | Aluminium 1/4 in (6.35 mm) thick, satin brushed finish with a horizontal grain, square cut edges |
 | Mount | Pin-mounted 1/2 in (12.7 mm) off the fascia, so each letter casts its own small shadow. Centred on the counter's front fascia, facing the entry door, baseline about 750 mm above the floor (cap top about 852 mm on a 1.07 m fascia) |
 
@@ -80,3 +80,26 @@ I check legibility and the metal-on-fascia contrast. If a mount number changes, 
   - ru: Roboto Condensed Bold until PT Sans is allowed.
 - **Textures:** A is the plate's albedo. _N and _S follow 游戏视觉's `make_station_surfaces.py` derivation (height to normal by central differences; smoothness 0.45 on the face, 0.25 in the letters). `W/info_type/stair_signs/world_bh.py` replays it, and on English it reproduces main's three textures exactly.
 - **Record:** VL496 (`images/vl496_w10_business_hours_9_languages.jpg`).
+
+## W11 desk letters in nine languages (2026-12-09, audit E01)
+
+*Red, 2026-12-09 in the localization chat (transcript aab41128, plain user turns): 10:37:36 "全部按推荐" to L1 (the graphic hold lifted for the localization list, reception first), 11:18:01 "三条美术线都开工". The words are 叙事设计's, 95 §5 desk row; the faces and sizes WORLD_TYPE §2–§3.*
+
+| Code | Word | Face | Ink (mm) | Baseline above the ink bottom (mm) | Pieces | Studs |
+|---|---|---|---|---|---|---|
+| zh-Hans | 保安 | Noto Sans SC Bold | 279.6 × 137.2 | 0.44 | 4 | 7 |
+| zh-Hant | 警衛 | Noto Sans TC Bold | 282.9 × 136.7 | 0.29 | 10 | 13 |
+| ja | 警備 | Noto Sans JP Bold | 282.6 × 137.2 | 0.73 | 9 | 12 |
+| ko | 경비 | Noto Sans KR Bold | 244.0 × 134.8 | 0.29 | 4 | 8 |
+| de | SICHERHEITSDIENST | Heros Cn Bold at 99.5 % | 1329.4 × 107.0 | 2.69 | 17 | 34 |
+| fr | SÉCURITÉ | Heros Bold | 752.7 × 130.0 | 1.67 | 10 | 18 |
+| es | SEGURIDAD | Heros Bold | 888.1 × 104.9 | 1.67 | 9 | 18 |
+| pt-BR | SEGURANÇA | Heros Bold | 955.1 × 135.2 | 31.92 (the Ç's cedilla) | 9 | 18 |
+| ru | ОХРАНА | PT Sans Bold | 567.1 × 105.7 | 2.03 | 6 | 12 |
+
+- **Size.** Latin and Cyrillic keep the English letters' 4 in cap and +0.06 em. CJK and Hangul: em = cap ÷ 0.70 (the ideograph about 1.29 × the cap), no tracking, the reference ideograph's ink bottom (国, 回 …) on the baseline, as the plates set it.
+- **Fit.** The counter front is 1.90 m between its gables (survey `W/info_type/localization/survey/A_fascia.md` §1c). The copy may take 70 % of it, 1.33 m, centred where SECURITY is (x 9.875, baseline 0.75 m). Only German runs past it in Heros Bold (1576 mm); by WORLD_TYPE §3 it takes Heros Cn Bold (1336 mm), then the widest 0.1 % narrowing that fits, 99.5 %: 1329.4 mm, 285 mm clear of each gable. No shorter word or smaller size was needed.
+- **Pieces and studs.** Each character is cut as its separate aluminium parts (an outline with its counters, an accent, each part of a CJK character). Each part is held by Ø 3 mm pins behind metal, at least 3 mm from every edge: two on a part 40 mm or taller (one in each half), one on an accent; none needed a thinner pin. The English kit's hard-coded studs suit SECURITY only (11 of its 16 sit in open counters, LOD0).
+- **Files** (one folder per language, `W/info_type/localization/security_letters/<code>/`): `security_letters.svg` (absolute M L C Z, overlaps removed, quadratics raised to cubic, the English format), `layout.json` (the baseline, every letter's box, its pieces and studs), `mask.png`. Generator: `build.sh` (`letters.swift`, which reproduces the English SVG exactly, then `studs.py`).
+- **Hand-off:** 游戏视觉 builds `WorldText/<code>/Props/Models/Kit_SecurityLetters` copies and a follower; their kit script reads the baseline and studs from `layout.json` under the contract `W/apply/security_letters_world_contract/` (inert for English).
+- **Sheet:** VL562 (`images/vl562_reception_letters_nine_languages.jpg`): the counter front to scale in each language, and the word as a 1080p player reads it from the start door (7.6 m) and 4 m in.

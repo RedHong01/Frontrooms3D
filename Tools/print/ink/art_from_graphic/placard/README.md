@@ -256,3 +256,35 @@ Red, 11-03 16:43, 叙事设计 chat: "目前切换成不同的语言，应该游
 - **`zh-Hans/<variant>/`** holds print, glow and examine.json for all 24 sheetA* variants (the room ones with their `geometry.json`). 游戏视觉 packs them with `Tools/lookdev/pack_evac_plan.py` and swaps them by language; the file names in Assets are 游戏视觉's. Re-rendered 11-03 20:2x: byte-identical but for the two room prints, whose BEYOND BREAK row now takes the CJK pitch of the other two-line legend rows (9.0 mm, not 7.6; the generator change of 17:55): `sheetA_room/` print 2bb419a3 → 15d4b294, `sheetA_room_phase0/` e178ed58 → 5cdd04b4 (sha1); glow and examine.json unchanged. Both are in game, so 游戏视觉 repacks them. Re-rendered 11-04 08:4x for Red's EXIT C (his pick 08:07 in 游戏视觉's chat; 叙事 signed 出口 08:09, zh-Hans.txt rows 66-67, 130-131, 408): the stair door's red word and the legend's 楼梯（出口） now say the sign's word, 出口, on every sheet (`EXIT_SHORT` and `EXIT_SHORT_EVERYWHERE` gain zh-Hans, one word for one door). All 24 prints and glows changed (and sheetA's two previews), examine.json none; English 72/72 and German 72/72 re-rendered byte-identical. zh-Hant the same way at 08:5x (叙事 signed its 出口 08:16): 緊急出口 → 出口 on the stair door and in the legend, all 24 prints, glows and previews in `W/placard_tutorial/world/langs/zh-Hant/` (the eight languages' art lives there), examine.json none; zh-Hans, English and German byte-identical to that point. ja 出口 and ko 출구 the same way at 09:0x (叙事 signed both 08:52), and de re-printed for 叙事's 08:58 legend row TREPPE (AUSGANG): their art in `W/placard_tutorial/world/langs/{ja,ko,de}/`.
 - **de, es, fr, pt-BR, ru, ja, ko, zh-Hant (final 11-03 20:2x):** `~/FrontRoomsVisualWork/iconography/placard_tutorial/world/langs/<code>/<variant>/` holds all 24 variants of each (print, glow, both previews, examine.json, an empty err.txt). They stay outside the repo (about 75 MB, and the generator remakes them byte for byte); 游戏视觉 packs them as patches into `Assets/Resources/WorldText/<code>/`. ru re-baked in PT Sans 11-10 (all 24 prints and glows changed, examine.json not; new per-floor digit rects in `langs/README.txt`; VL511); English, zh-Hans and de regenerate byte-identical.
 - **Words to sign with 叙事设计:** the stair's run arrow `DN` is lettered `下`, as Chinese plans letter it. For `YOU ARE HERE` the table has 您所在位置 and the LEGEND row has 你在这里; the sheet uses 您所在位置 (the usual wording on a Chinese evacuation plan) in both places.
+
+### Line 3 and TR4 (2026-12-09; line 3: Red, relayed by 系统设计; TR4: Red's "改" in 教程设计's chat; the legend item rule: 平面视觉)
+
+Line 1 reads `1 WALK SLOWLY AND QUIETLY. DO NOT RUN.` (was `1 WALK, DO NOT RUN.`), line 3 `3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.` (was `3 IF THE LIGHTS DIM, LEAVE THE AREA.`), and the legend's wall arrows `WALL ARROWS` / `POINT THE WAY WHEN THE LIGHTS DIM` (was `POINT THE WAY OUT`), in both legend rows. zh-Hans as Red approved it (line 1 and the legend in 教程设计's wording); the other rows are unsigned drafts in the tables, baked as they stand.
+- **Generator:** the sentences are constants (`LINE1`, `LINE3`, `ARROWS`); the alarm block's face is decided by all four rows; the legend's words come from the two LEGEND rows asked for by key (`legendWords()`), not from whichever row the table derivation meets first; English alarm and legend rows are fitted by the row rule (Heros Bold, no condensed step); a legend item's second half that does not fit one line at cap 5.0 and 85 % takes two lines (`arrowsHalf()`: before the clause word, else by length), and the legend's face is decided with the half as it is set; `rowFit` reports a row it cannot fit on stderr; `tp_gen … fit` prints FIT (alarm) and LEG (legend) records.
+- **The legend:** the wall-arrow item stands on three lines at cap 5.0 and full width, centred on its swatch, in English, German, French, Spanish, Portuguese and Russian (English: WALL ARROWS / POINT THE WAY / WHEN THE LIGHTS DIM); zh-Hans, zh-Hant, ja and ko keep two lines. Russian sets the legend in PT Sans Bold and the alarm block in PT Sans Narrow Bold (line 3 decides it); es and pt-BR set the legend in Heros Cn Bold. On sheet A the legend ends by y 166.0 mm, inside the live sheet's legend band (46–168).
+- **What changes:** the print inside line 1's and line 3's slots of the red block and the legend's arrow item (Russian: the alarm lines; es and pt-BR: the legend rows), and the transcript lines of `examine.json` (with the alarm and legend regions' text counts where a row gained a line). The glow masks are byte-identical. Proof for all sheets, fit per language and hand-off: `~/FrontRoomsVisualWork/iconography/placard_tutorial/README.md`, section TR4.
+- **English md5s** (they supersede the tables above; every glow mask as before):
+
+| Folder | Print | examine.json |
+|---|---|---|
+| `sheetA/` | df5de25f… | 380b3078… |
+| `sheetA_phase0/` | 784ee7af… | eb5f80d1… |
+| `sheetA_room/` | 9489e8e9… | a1a499b8… |
+| `sheetA_room_phase0/` | 5beafb0e… | 49491550… |
+| `sheetA_B1/` | 2db0a9d6… | b3698c9e… |
+| `sheetA_phase0_B1/` | 902e0c4b… | 9614a341… |
+
+| Floor | Full: print | Full: examine | Phase 0: print | Phase 0: examine |
+|---|---|---|---|---|
+| B2 | e1c3c6a6… | 6a54bf20… | 1e5193d3… | d65527e7… |
+| B3 | e58b157b… | eebe05d0… | 87ab5d39… | a61f4a2e… |
+| B4 | 46567d20… | 7eae4b54… | a7c68b7c… | 499ff333… |
+| B5 | 243046bf… | c8c1928d… | 70903cda… | b8bfe39a… |
+| B6 | 81864559… | db324137… | 8c8c60be… | 6bf89481… |
+| B7 | cb174597… | 8886a05d… | 8feba651… | f87fa3b4… |
+| B8 | 649b8d21… | c003139c… | d2452434… | f4473510… |
+| B9 | 28f6a516… | 77538b63… | af6fd2f3… | 9e6e7402… |
+| B10+ | 9e5cab85… | 799a826b… | d0265dba… | f30204a9… |
+
+- **zh-Hans** (`zh-Hans/<variant>/`): all 24 prints and `examine.json` re-baked, sheetA's two previews too. The other eight languages are in `~/FrontRoomsVisualWork/iconography/placard_tutorial/world/langs/<code>/` (line 3 and TR4).
+- **游戏视觉 re-packs** the five print textures in English and their five patch paths in every language, runs `egress_live_words.sh` for the live sheet, and switches the transcript keys; the tables keep the old rows until the code asks for the new ones.

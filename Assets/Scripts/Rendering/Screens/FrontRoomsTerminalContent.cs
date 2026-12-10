@@ -19,6 +19,16 @@ using UnityEngine;
 /// the world text's when it has a terminal face, else English). The drill's weekday and month are in that language: CJK and
 /// Hangul a month number and 星期二 / 火曜日 / 화요일, de / fr / es / pt-BR / ru the names as each writes them (ru's month in the
 /// genitive); dates otherwise keep the US M/DD/YY (95 5.5).
+/// A set is labelled with the language it is really in (<see cref="Language"/>): a language whose copy of the set is missing
+/// shows the English base and says so (2026-12-09, research/localization/README.md section 10.2, latent: the reception's sets
+/// 20 and 21 have no copies yet and were labelled with the player's language), so the drill's words, the phone's filing and
+/// the iPad's TEXT panel (FrontRoomsInspectTerminal, from the player's own copy) read it right.
+/// Words added in code (2026-12-09; placeholders for 叙事设计, English first while the CJK terminal face is held): N5's FLOOR
+/// PLAN page (<see cref="PlanPage"/>; research/interaction/wayfinding/20_design.md section 11) and the touch HELP's gesture
+/// words (<see cref="Words"/>: tapItem, tapAgain, swipe, back; they were hard-coded in FrontRoomsInspectTerminal). They are
+/// defaults here, not in the JSON files (narrative design's): JsonUtility does not run field initializers for what a file
+/// leaves out, so <see cref="Parse"/> fills every one of these words a file leaves out or empty from a fresh instance. A file
+/// that has its own (a "plan" object, or the four words in "words") wins.
 /// </summary>
 [Serializable]
 public sealed class FrontRoomsTerminalContent
@@ -49,8 +59,50 @@ public sealed class FrontRoomsTerminalContent
         public string help = "Help", select = "Select", cancel = "Cancel", exit = "Exit", page = "Page";
         public string softSelect = "Enter", softCancel = "Cancel", softHelp = "Help";
         public string more = "More:", memoOf = "{N} of {M}";
+        /// <summary>Touch: HELP's key column names the gestures (41 section 3.3 and 5.2: "Tap an item", "Tap it again", "Swipe";
+        /// CANCEL and HELP are the soft keys' own words) and EXIT by the touch HUD's BACK button; back is that button's name
+        /// when the terminal's face cannot draw the HUD's own word (FrontRoomsTerminal.Name).</summary>
+        public string tapItem = "Tap an item", tapAgain = "Tap it again", swipe = "Swipe", back = "BACK";
     }
     [Serializable] public sealed class Refusals { public string notAuthorized = "", topOfData = "", bottomOfData = ""; }
+    /// <summary>
+    /// N5's FLOOR PLAN page (FrontRoomsTerminalPlan; 20_design section 11 item 2: "The words (the item, the title, the legend)
+    /// are 叙事设计's in the nine languages"). Plain ASCII as the rest of a set (the face's own glyphs, the full square and the
+    /// arrows, are drawn by code). Tokens as everywhere, plus {GOAL} (the goal's word: exit, or station before the floor key)
+    /// and {LEGS} (the route's turns from here, the leg words joined by then).
+    ///   item, message      MAIN's line (sentence case) and its message-line description
+    ///   title, heading     row 1's panel title (Title Case) and row 3's heading
+    ///   here, way          the legend on the message line, after the full square and after the arrow
+    ///   exit, station      the goal's word on its cell or at the page's edge (four cells fit a cell; nine the edge)
+    ///   none, noWay        the message line when the map has no plan for this terminal, or no way is marked on it
+    ///   wayOn, wayOff      TEXT only (the transcript): the route in words, to the goal on the page or to the page's edge
+    ///   ahead, right, back, left, then    the legs' words, in the reader's frame (ahead is up on the page)
+    /// </summary>
+    [Serializable] public sealed class PlanPage
+    {
+        public string item = "Floor plan", message = "See this floor and the way out from this desk.";
+        public string title = "Floor Plan", heading = "This floor from this desk. Ahead of you is up.";
+        public string here = "You are here", way = "The way to the {GOAL}";
+        public string exit = "EXIT", station = "DESK";
+        public string none = "No plan of this floor is on file.", noWay = "No way out is marked from here.";
+        public string wayOn = "The way: {LEGS}, to the {GOAL}.", wayOff = "The way: {LEGS}, to the edge of the plan. The {GOAL} is past it.";
+        public string ahead = "ahead", right = "right", back = "back", left = "left", then = ", then ";
+
+        /// <summary>Every word a file left out or empty takes this class's default (JsonUtility runs no field initializer).</summary>
+        internal void FillFrom(PlanPage d)
+        {
+            item = Or(item, d.item); message = Or(message, d.message);
+            title = Or(title, d.title); heading = Or(heading, d.heading);
+            here = Or(here, d.here); way = Or(way, d.way);
+            exit = Or(exit, d.exit); station = Or(station, d.station);
+            none = Or(none, d.none); noWay = Or(noWay, d.noWay);
+            wayOn = Or(wayOn, d.wayOn); wayOff = Or(wayOff, d.wayOff);
+            ahead = Or(ahead, d.ahead); right = Or(right, d.right); back = Or(back, d.back); left = Or(left, d.left);
+            then = Or(then, d.then);
+        }
+    }
+
+    static string Or(string s, string fallback) => string.IsNullOrEmpty(s) ? fallback : s;
 
     public string program = "";
     public Titles titles = new Titles();
@@ -60,6 +112,7 @@ public sealed class FrontRoomsTerminalContent
     public HelpPage help = new HelpPage();
     public Words words = new Words();
     public Refusals refusals = new Refusals();
+    public PlanPage plan = new PlanPage();
 
     /// <summary>Where this set came from (the resource name): for logs, and the player phone's memo ids (I7: memo:&lt;Source&gt;:&lt;k&gt;,
     /// FrontRoomsTerminalPhoneFiling).</summary>
@@ -85,8 +138,8 @@ public sealed class FrontRoomsTerminalContent
         var key = code + "/" + contentKey.ToString(CultureInfo.InvariantCulture);
         if (cache.TryGetValue(key, out var hit) && hit != null) return hit;
         var name = "terminal_" + contentKey.ToString(CultureInfo.InvariantCulture);
-        var asset = TextIn(code, Folder + name);
-        if (asset == null) { name = DefaultSet; asset = TextIn(code, Folder + name); }
+        var asset = TextIn(code, Folder + name, out var language);
+        if (asset == null) { name = DefaultSet; asset = TextIn(code, Folder + name, out language); }
         var content = asset != null ? Parse(asset.text) : null;
         if (content == null)
         {
@@ -94,7 +147,8 @@ public sealed class FrontRoomsTerminalContent
             content = new FrontRoomsTerminalContent();
         }
         content.Source = name;
-        content.Language = code;
+        // the language the set is in: the copy's, or English for the base a missing copy falls back to (README 10.2, latent)
+        content.Language = language;
         cache[key] = content;
         return content;
     }
@@ -133,8 +187,25 @@ public sealed class FrontRoomsTerminalContent
         return content;
     }
 
-    // English: the set itself; another language: its WorldText copy (the world text is in that language when the terminals are).
-    static TextAsset TextIn(string code, string path) => code == FrontRoomsWorldText.English ? Resources.Load<TextAsset>(path) : FrontRoomsWorldText.Text(path);
+    // English: the set itself; another language: its WorldText copy (the world text is in that language when the terminals are)
+    // when the manifest lists one and it loads, else the base through FrontRoomsWorldText.Text as before (its warning for a copy
+    // listed but missing included). language says which came back: the copy's code, or English for the base.
+    static TextAsset TextIn(string code, string path, out string language)
+    {
+        language = FrontRoomsWorldText.English;
+        if (code == FrontRoomsWorldText.English) return Resources.Load<TextAsset>(path);
+        var own = FrontRoomsWorldText.TextPath(path);
+        if (own != path)
+        {
+            var copy = Resources.Load<TextAsset>(own);
+            if (copy != null)
+            {
+                language = code;
+                return copy;
+            }
+        }
+        return FrontRoomsWorldText.Text(path);
+    }
 
     public static FrontRoomsTerminalContent Parse(string json)
     {
@@ -152,6 +223,14 @@ public sealed class FrontRoomsTerminalContent
             if (c.help.rows == null) c.help.rows = new HelpRow[0];
             if (c.words == null) c.words = new Words();
             if (c.refusals == null) c.refusals = new Refusals();
+            // the words added in code (2026-12-09): a file that leaves them out gets the defaults (no initializer ran for them)
+            var w = new Words();
+            c.words.tapItem = Or(c.words.tapItem, w.tapItem);
+            c.words.tapAgain = Or(c.words.tapAgain, w.tapAgain);
+            c.words.swipe = Or(c.words.swipe, w.swipe);
+            c.words.back = Or(c.words.back, w.back);
+            if (c.plan == null) c.plan = new PlanPage();
+            else c.plan.FillFrom(new PlanPage());
             foreach (var m in c.memos)
             {
                 if (m.head == null) m.head = new Field[0];

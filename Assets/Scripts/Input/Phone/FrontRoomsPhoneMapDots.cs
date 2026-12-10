@@ -36,6 +36,9 @@ internal static class FrontRoomsPhoneMapDots
         public bool Garble;
         /// <summary>PHONE MAP ARROW: -1 none, else 0 n, 1 ne, 2 e, 3 se, 4 s, 5 sw, 6 w, 7 nw.</summary>
         public int Arrow;
+        /// <summary>The lost blink's off half (spec 7.4, 信息设计's review 12-09): the arrow is laid out and placed as when on,
+        /// and not drawn, so the room shows in its box and halo and nothing else in its row moves.</summary>
+        public bool ArrowOff;
     }
 
     /// <summary>A stamp tile as drawn: its box in dots (x, y from the glass's top-left), its room and stamp.</summary>
@@ -231,6 +234,7 @@ internal static class FrontRoomsPhoneMapDots
     {
         if (result == null) result = scratch;
         result.Tags.Clear();
+        arrowOff = input.ArrowOff;
         var cell = Math.Max(1, input.Cell);
         result.Cell = cell;
         result.Drawn = false;
@@ -379,6 +383,11 @@ internal static class FrontRoomsPhoneMapDots
             if (rows[r].AtCell && !rows[r].Gone) DrawRow(c, r, ax0, ay0, ax1, ay1, result);
         for (var r = 0; r < rowCount; r++)
             if (!rows[r].AtCell && rows[r].Known) DrawRow(c, r, ax0, ay0, ax1, ay1, result);
+
+        // An EXIT the record holds (a plan's glyph, or the mark of a seen one) that lies outside the view stands pinned at the
+        // view's edge, on the line from the view's centre toward it (Red 2026-12-09, all as recommended; QA 12-06: a lost
+        // player never found the EXIT, and once known it should always show). Its own glyph and halo; only what is known.
+        PinExits(c, f, ox, oy, cell, ax0, ay0, ax1, ay1);
 
         // PlanGarbled: after the whole map, one still wrong picture (spec 7.5; F28-F30).
         if (input.Garble) Garble(c, h, cell, ax0, ay0, ax1, ay1);
@@ -1139,6 +1148,71 @@ internal static class FrontRoomsPhoneMapDots
         things.Add(bits.H);
     }
 
+    // The EXITs to pin this draw (the plan's and the seen ones, one per spot), reused; and this draw's lost blink.
+    static readonly List<GridCoord> pins = new List<GridCoord>(4);
+    static bool arrowOff;
+    // The route's arrowhead (spec 7.3: 6, 4 and 2 dots wide) in the 8 directions a pin points, E, NE, N, NW, W, SW, S, SE
+    // (信息设计's review 12-09, W/info_type/phone/lost_review_sheet.py: WEDGE_E turned by quarters; the diagonals a 4 x 4
+    // corner wedge), with each direction's step in dots (y down the glass).
+    static readonly FrontRoomsPhoneBits[] PinHeads =
+    {
+        FrontRoomsPhoneBits.FromRows("#..|##.|###|###|##.|#.."),
+        FrontRoomsPhoneBits.FromRows("####|.###|..##|...#"),
+        FrontRoomsPhoneBits.FromRows("..##..|.####.|######"),
+        FrontRoomsPhoneBits.FromRows("####|###.|##..|#..."),
+        FrontRoomsPhoneBits.FromRows("..#|.##|###|###|.##|..#"),
+        FrontRoomsPhoneBits.FromRows("#...|##..|###.|####"),
+        FrontRoomsPhoneBits.FromRows("######|.####.|..##.."),
+        FrontRoomsPhoneBits.FromRows("...#|..##|.###|####"),
+    };
+    static readonly int[] PinStepX = { 1, 1, 0, -1, -1, -1, 0, 1 }, PinStepY = { 0, -1, -1, -1, 0, 1, 1, 1 };
+    // The arrowhead's centre this many dots out from the glyph's, and the glyph this many dots further in than the edge.
+    const int PinHeadOut = 6, PinInset = 5;
+
+    /// <summary>Every known EXIT outside the view (its glyph not whole inside ax0..ax1, ay0..ay1) pinned at the view's edge
+    /// (spec 7.4, 信息设计's review 12-09): on the line from the view's centre toward it, the glyph PinInset dots further in
+    /// than the edge less its half and a dot, and the route's arrowhead on its outer side, pointing along that line snapped to
+    /// 8 directions; the two share one 1-dot clear box. The arrowhead says "this way": the glyph alone read as an EXIT
+    /// standing where it was drawn. A seen EXIT beside a plan's glyph (within a cell) counts once, as the marks do.</summary>
+    static void PinExits(FrontRoomsPhoneCanvas c, FrontRoomsPhoneFloorRecord f, int ox, int oy, int cell, int ax0, int ay0, int ax1, int ay1)
+    {
+        var bits = FrontRoomsPhoneAssets.Icon("m_exit");
+        if (bits == null) return;
+        int hw = bits.W / 2, hh = bits.H / 2;
+        double mx = (ax0 + ax1) / 2.0, my = (ay0 + ay1) / 2.0;
+        double ex = (ax1 - ax0) / 2.0 - hw - 1 - PinInset, ey = (ay1 - ay0) / 2.0 - hh - 1 - PinInset;
+        if (ex <= 0 || ey <= 0) return;
+        pins.Clear();
+        for (var i = 0; i < f.Exits.Count; i++) pins.Add(f.Exits[i]);
+        for (var i = 0; i < f.Marks.Count; i++)
+        {
+            var m = f.Marks[i];
+            if (m.kind == FrontRoomsPhoneMark.Exit && !Beside(pins, m.cell)) pins.Add(m.cell);
+        }
+        for (var i = 0; i < pins.Count; i++)
+        {
+            var k = pins[i];
+            var x = (int)Math.Floor(ox + (k.x + .5) * cell);
+            var y = (int)Math.Floor(oy - (k.y + .5) * cell);
+            if (x - hw >= ax0 && x - hw + bits.W <= ax1 && y - hh >= ay0 && y - hh + bits.H <= ay1) continue;
+            double dx = x - mx, dy = y - my;
+            var s = Math.Min(Math.Abs(dx) > 1e-6 ? ex / Math.Abs(dx) : 1e9, Math.Abs(dy) > 1e-6 ? ey / Math.Abs(dy) : 1e9);
+            if (s > 1.0) s = 1.0;
+            var px = (int)Math.Floor(mx + dx * s);
+            var py = (int)Math.Floor(my + dy * s);
+            // The direction: up is +, 0 E, 1 NE, 2 N ... (Python's round, as the prototype).
+            var o = FrontRoomsPhoneCanvas.Mod(FrontRoomsPhoneCanvas.PyRound(Math.Atan2(-dy, dx) / (Math.PI / 4)), 8);
+            var head = PinHeads[o];
+            int gx = px - hw, gy = py - hh;
+            int wx = px + PinStepX[o] * PinHeadOut - head.W / 2, wy = py + PinStepY[o] * PinHeadOut - head.H / 2;
+            int bx0 = Math.Min(gx, wx), by0 = Math.Min(gy, wy);
+            int bx1 = Math.Max(gx + bits.W, wx + head.W), by1 = Math.Max(gy + bits.H, wy + head.H);
+            c.Rect(bx0 - 1, by0 - 1, bx1 - bx0 + 2, by1 - by0 + 2, 0);
+            c.Blit(bits, gx, gy, 1);
+            c.Blit(head, wx, wy, 1);
+        }
+    }
+
     static string MarkIcon(FrontRoomsPhoneMark kind)
     {
         switch (kind)
@@ -1724,6 +1798,8 @@ internal static class FrontRoomsPhoneMapDots
         {
             var bits = items[e].Bits;
             if (bits == null) continue;
+            // The lost blink's off half: the arrow's slot stays, empty (spec 7.4).
+            if (items[e].Kind == ItemArrow && arrowOff) continue;
             int x = items[e].X, y = items[e].Y, wd = items[e].W, bh = items[e].H;
             if (x + wd + 1 <= ax0 || x - 1 >= ax1 || y + bh + 1 <= ay0 || y - 1 >= ay1) continue;
             var v = InkAt(x + wd / 2, y + bh / 2);

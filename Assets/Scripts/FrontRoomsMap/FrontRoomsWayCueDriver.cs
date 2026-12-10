@@ -30,8 +30,16 @@ using UnityEngine;
 ///   turns back (0.15 s clicks), except the room set while the stage is 1 or 2, which lands
 ///   turned on the calm route (turning back first when the pressure dir differs; a wave turn waiting on a turn-back
 ///   starts one back-click after it, so the last fade to the print finishes). Cells the wave had not reached stay put.
-/// - Precedence: Caught (freeze: no new clicks, a cross-fade under way finishes) over the wave over the stage; the
-///   stage seen during a wave is applied as the retract lands.
+/// - Precedence: Caught (freeze: no new clicks, a cross-fade under way finishes) over the wave over the stage over the
+///   lean; the stage seen during a wave is applied as the retract lands.
+/// - Lean (Red 2026-12-09 in 交互设计's chat 墙纸箭头引导机制, all as recommended, after the 12-06 playtest; 20_design.md
+///   section 3 A): while the Relay is at stage 0 with no wave, the lost watch's stage (FrontRoomsLostWatch.Stage, read each
+///   step) leans the room set's cells on the calm route and holds them there: stage 1 one click (30 degrees, state 1), stage
+///   2 and 3 two clicks (60 degrees, state 2). The full arrow and the stepping stay the Relay's: a warning raises the leaning
+///   cells to 3 from where they stand, its end lowers them back to the lean (not to the print), a wave's retract lands them
+///   on it. A rise sweeps out from the player (LeanFirstAt plus LeanRipple per cell of distance), so the first turn reads as a
+///   change, not as the print. The lean follows the player as the stage turn does; a new leg (stage 0) turns it back.
+///   Turn only everywhere, so the same on desktop, phones and WebGL. ArrowsTurned says "lean 1" or "lean 2".
 /// - Reduce Motion (CAMERA MOTION off, FrontRoomsPrintDriver's switch), the WebGL tier and phones (C34): turn only, no flow clicks,
 ///   the wave a one-time turn as it passes. Same states, same timing.
 /// - Reset to all 0 on a run start, a floor change (FloorChanged: the new floor's EXIT, its station only if one was
@@ -65,9 +73,12 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     public const float UnreachedWaveFactor = 1.4f;
     /// <summary>Stage turns keep this far (cells, Chebyshev) from the Relay, as the warning lamps do.</summary>
     public const int RelayClearCells = 2;
+    /// <summary>The lean (Red 2026-12-09): its first click after a rise, the delay per cell of Manhattan distance from the
+    /// player (the sweep that makes the first turn read as a change), and the gap to its second click.</summary>
+    public const float LeanFirstAt = .20f, LeanRipple = .12f, LeanClickGap = .30f;
 
     const byte Idle = 0, Up = 1, Held = 2, Flow = 3, Back = 4;
-    const byte StageTurn = 0, WaveTurn = 1;
+    const byte StageTurn = 0, WaveTurn = 1, LeanTurn = 2;
     const byte RetractNone = 0, RetractBack = 1, RetractStage = 2;
     const float Never = float.PositiveInfinity;
 
@@ -80,6 +91,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     public static bool? ReduceMotionForTools { get; set; }
     /// <summary>The chase's pressure route (on); off, a chase keeps the calm route.</summary>
     public static bool UsePressureRoute { get; set; } = true;
+    /// <summary>Tools: the lost stage the lean answers (null: the lost watch's own, FrontRoomsLostWatch.Current).</summary>
+    public static int? LostStageForTools { get; set; }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     static bool WebGLTier => true;
@@ -122,6 +135,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     Vector3 origin;
     float clock, nextLog;
     int stage, waveId;
+    // The lean: 0 none, 1 or 2 the state the room set holds at the Relay's stage 0 (SyncLean).
+    int lean;
     bool wave, frozen, paused;
     // The EXIT the station was set under (M4 may set it from a FloorChanged handler that runs before the driver's).
     GridCoord? stationExit;
@@ -135,6 +150,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     readonly bool[] used = new bool[Slots], isActive = new bool[Slots], flowAfter = new bool[Slots], pending = new bool[Slots], pflow = new bool[Slots];
     readonly byte[] from = new byte[Slots], to = new byte[Slots], mode = new byte[Slots], kind = new byte[Slots], cdir = new byte[Slots];
     readonly byte[] clicks = new byte[Slots], retractMode = new byte[Slots], pdir = new byte[Slots], pkind = new byte[Slots];
+    // Per slot: the state an Up stops at (TurnStates, or the lean), and the state a Back stops at (0, or the lean).
+    readonly byte[] top = new byte[Slots], bottom = new byte[Slots];
     readonly float[] fadeAt = new float[Slots], baseAt = new float[Slots], next = new float[Slots], arrive = new float[Slots], retractAt = new float[Slots];
     readonly int[] flowClicks = new int[Slots], waveTag = new int[Slots], waveDist = new int[Slots];
     readonly int[] active = new int[Slots];
@@ -170,6 +187,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     public FrontRoomsWayfinding Way { get; private set; }
     public FrontRoomsMapWorld World => world;
     public int Stage => stage;
+    /// <summary>The lean the room set holds at the Relay's stage 0: 0 none, 1 (30 degrees), 2 (60 degrees).</summary>
+    public int Lean => lean;
     public bool WaveActive => wave;
     public bool Frozen => frozen;
     public float Clock => clock;
@@ -508,6 +527,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         {
             UpdateRoom();
             if (wave) UpdatePressure(false);
+            SyncLean();
         }
         Advance();
         Flush();
@@ -538,8 +558,67 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         {
             System.Array.Clear(excluded, 0, Slots);
             BackAll();
+            // The lean outlasts the warning: the room set comes back down to it, not to the print.
+            if (lean >= 1) LeanRoom(false);
         }
     }
+
+    // ---------- The lean (Red 2026-12-09) ----------
+
+    // Each step: the lost watch's stage as a lean (0, 1, 2). A rise turns the room set with the sweep, a fall lowers it; under
+    // the Relay's stage or a wave nothing turns now (their end lands on the lean as it stands then).
+    void SyncLean()
+    {
+        var w = FrontRoomsLostWatch.Current;
+        var want = LostStageForTools ?? (w != null && w.HasGoal ? w.Stage : 0);
+        want = Mathf.Clamp(want, 0, FrontRoomsCueTiming.TurnStates - 1);
+        if (want == lean) return;
+        var was = lean;
+        lean = want;
+        if (frozen || wave || stage >= 1) return;
+        if (want > was)
+        {
+            if (was == 0) System.Array.Clear(excluded, 0, Slots);
+            LeanRoom(true);
+            if (FrontRoomsCueInk.Ready) ArrowsTurned?.Invoke("lean " + want);
+        }
+        else if (want == 0) BackAll();
+        else LeanRoom(false);
+    }
+
+    // The room set to the lean as it stands: cells at rest turn, turned ones go up or down to it from where they stand.
+    void LeanRoom(bool sweep)
+    {
+        UpdateRoom();
+        for (var i = 0; i < room.Count; i++) TryLean(room[i], false, sweep);
+    }
+
+    // A lean turn of one room-set cell (TryTurn's rules: on a route, never near the Relay, tested as it starts).
+    void TryLean(GridCoord c, bool retry, bool sweep)
+    {
+        if (lean < 1) return;
+        var e = FrontRoomsWayfinding.Slot(c);
+        if (retry && excluded[e] && excludedCell[e] == c) return;
+        if (!Way.Route(c, out var dir)) return;
+        if (NearRelay(c))
+        {
+            excluded[e] = true;
+            excludedCell[e] = c;
+            return;
+        }
+        var s = Claim(c);
+        if (s < 0 || retractAt[s] < Never) return;
+        var t = clock + LeanFirstAt;
+        if (sweep && world.Player != null)
+        {
+            var p = world.CellOf(world.Player.position);
+            t += (Mathf.Abs(c.x - p.x) + Mathf.Abs(c.y - p.y)) * LeanRipple;
+        }
+        Order(s, dir, LeanTurn, t, false);
+    }
+
+    // The room set's turn now: the stage's full turn, else the lean.
+    byte RoomTurn => stage >= 1 ? StageTurn : LeanTurn;
 
     void SetHunterState(HunterState s)
     {
@@ -549,6 +628,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         {
             ResetCells();
             stage = 0;
+            // ResetCells dropped the lean's cells: the next step leans the room set again (with the sweep).
             return;
         }
         if (s == HunterState.Chase) StartWave();
@@ -573,6 +653,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         activeCount = 0;
         System.Array.Clear(excluded, 0, Slots);
         wave = false;
+        // Every cell is back on the print: the lean is taken up again from the watch on the next step.
+        lean = 0;
         roomValid = false;
         room.Clear();
         oldRoom.Clear();
@@ -609,6 +691,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         from[s] = to[s] = 0;
         mode[s] = Idle;
         clicks[s] = 0;
+        top[s] = FrontRoomsCueTiming.TurnStates;
+        bottom[s] = 0;
         flowClicks[s] = 0;
         flowAfter[s] = pending[s] = false;
         arrive[s] = retractAt[s] = Never;
@@ -650,9 +734,15 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         return k == 0 ? FrontRoomsCueTiming.TurnStates : FrontRoomsCueTiming.TurnStates + k;
     }
 
+    // A lean turn's clicks: its first at baseAt (LeanFirstAt and the sweep already in it), then LeanClickGap apart.
     float UpTime(int s, int i) => kind[s] == StageTurn
-        ? baseAt[s] + FrontRoomsCueTiming.StageTurnAt[i]
-        : baseAt[s] + i * FrontRoomsCueTiming.WaveTurnStep;
+        ? baseAt[s] + FrontRoomsCueTiming.StageTurnAt[Mathf.Min(i, FrontRoomsCueTiming.TurnStates - 1)]
+        : kind[s] == LeanTurn
+            ? baseAt[s] + i * LeanClickGap
+            : baseAt[s] + i * FrontRoomsCueTiming.WaveTurnStep;
+
+    // The state a turn of this kind goes to: the full arrow, or the lean.
+    byte TurnTop(byte turn) => turn == LeanTurn ? (byte)Mathf.Max(1, lean) : (byte)FrontRoomsCueTiming.TurnStates;
 
     void StartUp(int s, int dir, byte turn, float t, bool flow)
     {
@@ -661,6 +751,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         kind[s] = turn;
         baseAt[s] = t;
         clicks[s] = 0;
+        top[s] = TurnTop(turn);
+        bottom[s] = 0;
         flowAfter[s] = flow;
         Activate(s);
     }
@@ -669,6 +761,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     void StartBack(int s, float t)
     {
         pending[s] = false;
+        bottom[s] = 0;
         switch (mode[s])
         {
             case Idle:
@@ -688,7 +781,51 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         }
     }
 
-    // Turn the cell to a dir: from rest at once; turned another way, back first; turning back, after it.
+    // A cell turned on its dir goes to another state of the same turn from where it stands: up to the full arrow (a warning
+    // or a wave over the lean), up from 30 to 60 degrees, or down to the lean (the warning's end, a wave's retract). Only
+    // for the lean's moves; before the lean the stage and the wave never met a cell turned short of the full arrow.
+    void Retarget(int s, byte turn, float t)
+    {
+        var want = TurnTop(turn);
+        pending[s] = false;
+        if (to[s] == want)
+        {
+            if (mode[s] == Up || mode[s] == Back)
+            {
+                mode[s] = Held;
+                next[s] = t;
+            }
+            top[s] = want;
+            bottom[s] = 0;
+            return;
+        }
+        if (to[s] < want)
+        {
+            var c = to[s];
+            mode[s] = Up;
+            kind[s] = turn;
+            top[s] = want;
+            bottom[s] = 0;
+            clicks[s] = c;
+            // The next click at t (a stage turn's at t + its first beat), the rest at the turn's own spacing.
+            baseAt[s] = turn == StageTurn ? t + FrontRoomsCueTiming.StageTurnAt[0] - FrontRoomsCueTiming.StageTurnAt[c]
+                : turn == LeanTurn ? t - c * LeanClickGap
+                : t - c * FrontRoomsCueTiming.WaveTurnStep;
+        }
+        else
+        {
+            // Already on its way down to it: keep its clicks' times.
+            if (mode[s] == Back && bottom[s] == want) return;
+            flowAfter[s] = false;
+            mode[s] = Back;
+            bottom[s] = want;
+            next[s] = t;
+        }
+        Activate(s);
+    }
+
+    // Turn the cell to a dir: from rest at once; turned another way, back first; turning back, after it. The same dir and
+    // another state (the lean met by the stage or the wave, or the other way) goes there from where it stands (Retarget).
     void Order(int s, int dir, byte turn, float t, bool flow)
     {
         if (mode[s] != Idle && mode[s] != Back)
@@ -696,9 +833,18 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             if (cdir[s] == dir)
             {
                 if (flow) flowAfter[s] = true;
+                // Bound for another state (the lean met by the stage or the wave, or the other way): there from where it
+                // stands. Bound for the same one it keeps its clicks' times (a recomputed room set asks every cell again).
+                if (mode[s] != Flow && top[s] != TurnTop(turn)) Retarget(s, turn, t);
                 return;
             }
             StartBack(s, t);
+        }
+        else if (mode[s] == Back && cdir[s] == dir && to[s] > 0 && !pending[s] && (bottom[s] > 0 || turn == LeanTurn))
+        {
+            // On its way down to the lean (or, for a lean, down to the print) on the same dir: from where it stands.
+            Retarget(s, turn, t);
+            return;
         }
         if (mode[s] == Idle)
         {
@@ -778,9 +924,10 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
                     if (t > clock) return;
                     clicks[s]++;
                     Click(s, clicks[s], t);
-                    if (clicks[s] < FrontRoomsCueTiming.TurnStates) continue;
-                    // Stepping starts only inside the wave (a turn finishing during the retract just holds).
-                    if (flowAfter[s] && wave && StepOk(s))
+                    if (clicks[s] < top[s]) continue;
+                    // Stepping starts only inside the wave (a turn finishing during the retract just holds), and only from
+                    // the full arrow (a lean holds short of it).
+                    if (top[s] >= FrontRoomsCueTiming.TurnStates && flowAfter[s] && wave && StepOk(s))
                     {
                         mode[s] = Flow;
                         flowClicks[s] = 0;
@@ -822,15 +969,18 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
                 case Back:
                     t = next[s];
                     if (t > clock) return;
-                    if (to[s] == 0)
+                    if (to[s] <= bottom[s])
                     {
+                        // Down to the lean it holds there; down to the print it rests.
+                        if (bottom[s] > 0) { mode[s] = Held; top[s] = to[s]; bottom[s] = 0; next[s] = t; continue; }
                         mode[s] = Idle;
                         if (pending[s]) StartPending(s, t);
                         continue;
                     }
                     Click(s, to[s] - 1, t);
                     next[s] = t + FrontRoomsCueTiming.TurnBackStep;
-                    if (to[s] > 0) continue;
+                    if (to[s] > bottom[s]) continue;
+                    if (bottom[s] > 0) { mode[s] = Held; top[s] = to[s]; bottom[s] = 0; next[s] = t; continue; }
                     // A wave turn waiting on this turn-back starts one back-click later, so the last cross-fade to the
                     // print finishes under the old dir first (review m2; a stage turn's first click is 0.20 s on already).
                     if (pending[s] && pkind[s] == WaveTurn) continue;
@@ -848,16 +998,18 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     void StartPending(int s, float t)
     {
         pending[s] = false;
-        if (pkind[s] == StageTurn)
+        if (pkind[s] == StageTurn || pkind[s] == LeanTurn)
         {
-            if (stage == 0 || wave || !Way.Route(cell[s], out var dir)) return;
+            // The room set's turn as it stands now: the stage's full turn, else the lean, else none.
+            if ((stage == 0 && lean == 0) || wave || !Way.Route(cell[s], out var dir)) return;
             if (NearRelay(cell[s]))
             {
                 excluded[s] = true;
                 excludedCell[s] = cell[s];
                 return;
             }
-            StartUp(s, dir, StageTurn, t, false);
+            if (stage >= 1) StartUp(s, dir, StageTurn, t, false);
+            else StartUp(s, dir, LeanTurn, t + LeanFirstAt, false);
         }
         else if (wave) StartUp(s, pdir[s], WaveTurn, t, pflow[s]);
     }
@@ -868,6 +1020,13 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         if (!WaveDir(cell[s], out var dir)) return;
         // Rows step only where 9.6 allows it (StepOk is asked again at every click).
         var flow = !TurnOnly && Way.StepAllowed(cell[s], dir);
+        // A leaning cell on this dir goes up to the full arrow from where it stands first; it steps from there.
+        if ((mode[s] == Held || mode[s] == Up) && cdir[s] == dir && top[s] < FrontRoomsCueTiming.TurnStates)
+        {
+            Retarget(s, WaveTurn, ta);
+            flowAfter[s] = flow;
+            return;
+        }
         switch (mode[s])
         {
             case Idle:
@@ -908,18 +1067,31 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         retractAt[s] = Never;
         flowAfter[s] = false;
         flowClicks[s] = 0;
-        if (how == RetractStage && stage >= 1 && !wave && InRoom(cell[s]) && Way.Route(cell[s], out var dir))
+        bottom[s] = 0;
+        if (how == RetractStage && (stage >= 1 || lean >= 1) && !wave && InRoom(cell[s]) && Way.Route(cell[s], out var dir))
         {
+            var turn = RoomTurn;
             if (dir == cdir[s])
             {
-                mode[s] = Held;
+                // The stage holds the full arrow; the lean comes down to its state from where the loop ended.
+                var want = TurnTop(turn);
+                top[s] = want;
+                if (to[s] <= want)
+                {
+                    mode[s] = Held;
+                    next[s] = t;
+                    return;
+                }
+                mode[s] = Back;
+                bottom[s] = want;
                 next[s] = t;
+                pending[s] = false;
                 return;
             }
             mode[s] = Back;
             next[s] = t;
             pending[s] = true;
-            pkind[s] = StageTurn;
+            pkind[s] = turn;
             pdir[s] = (byte)dir;
             pflow[s] = false;
             return;
@@ -967,16 +1139,17 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             if (!isActive[s]) WriteTexel(s);
         }
         roomValid = false;
-        if (wave || stage == 0 || frozen) return;
-        // At stage 1-2 the room set follows the route: a turned cell whose dir changed turns back and turns again
-        // (R5: within one rebuild); one that lost its route turns back.
+        if (wave || (stage == 0 && lean == 0) || frozen) return;
+        // At stage 1-2 (or under the lean) the room set follows the route: a turned cell whose dir changed turns back and
+        // turns again (R5: within one rebuild); one that lost its route turns back.
+        var turn = RoomTurn;
         for (var i = 0; i < room.Count; i++)
         {
             var c = room[i];
             var s = FrontRoomsWayfinding.Slot(c);
             if (!used[s] || cell[s] != c || retractAt[s] < Never || (mode[s] != Up && mode[s] != Held)) continue;
             if (!Way.Route(c, out var dir)) StartBack(s, clock);
-            else if (dir != cdir[s]) Order(s, dir, StageTurn, clock, false);
+            else if (dir != cdir[s]) Order(s, dir, turn, turn == LeanTurn ? clock + LeanFirstAt : clock, false);
         }
     }
 
@@ -1015,8 +1188,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             var e = FrontRoomsWayfinding.Slot(c);
             if (!InRoom(c) && excludedCell[e] == c) excluded[e] = false;
         }
-        if (frozen || wave || stage == 0) return;
-        // At stage 1-2 the set follows the player: cells left behind turn back, cells gained turn.
+        if (frozen || wave || (stage == 0 && lean == 0)) return;
+        // At stage 1-2 (or under the lean) the set follows the player: cells left behind turn back, cells gained turn.
         for (var i = 0; i < oldRoom.Count; i++)
         {
             var c = oldRoom[i];
@@ -1024,7 +1197,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             var s = FrontRoomsWayfinding.Slot(c);
             if (used[s] && cell[s] == c && retractAt[s] == Never) StartBack(s, clock);
         }
-        for (var i = 0; i < room.Count; i++) TryTurn(room[i], true);
+        if (stage >= 1) for (var i = 0; i < room.Count; i++) TryTurn(room[i], true);
+        else for (var i = 0; i < room.Count; i++) TryLean(room[i], true, false);
     }
 
     // ---------- The Relay (stage turns' exclusion; the pressure route) ----------
@@ -1176,12 +1350,12 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             retractAt[s] = t + (1f - waveDist[s] / (float)dmax) * FrontRoomsCueTiming.RetractWindow;
             retractMode[s] = RetractStage;
         }
-        // A cell the wave never took (its route went during the chase) answers to the stage as it stands now.
+        // A cell the wave never took (its route went during the chase) answers to the stage (or the lean) as it stands now.
         for (var i = 0; i < activeCount; i++)
         {
             var s = active[i];
             if (waveTag[s] == waveId || retractAt[s] < Never) continue;
-            if (stage == 0 || !InRoom(cell[s])) StartBack(s, t);
+            if ((stage == 0 && lean == 0) || !InRoom(cell[s])) StartBack(s, t);
         }
         // A stage that began during the wave: the room set's cells at rest make the stage turn now (a new turn start).
         if (stage >= 1)
@@ -1189,6 +1363,12 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             System.Array.Clear(excluded, 0, Slots);
             UpdateRoom();
             for (var i = 0; i < room.Count; i++) TryTurn(room[i], false);
+        }
+        // Else the lean: the cells the wave took land on it as their retract ends (Resolve); the rest of the set leans now.
+        else if (lean >= 1)
+        {
+            System.Array.Clear(excluded, 0, Slots);
+            LeanRoom(false);
         }
     }
 

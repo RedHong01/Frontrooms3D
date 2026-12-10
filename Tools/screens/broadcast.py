@@ -125,6 +125,9 @@ class Canvas:
 CG_X = 1510 / W
 F["herosR"] = "TeXGyre/texgyreheros-regular.otf"
 F["herosB"] = "TeXGyre/texgyreheros-bold.otf"
+# Faces whose CG size is set by rule, not by their H: face key -> em per scan line of the line's cap. A CJK face takes
+# em = cap / 0.70 (research/localization/WORLD_TYPE.md §3) and is placed by its ink's centre. Empty for English.
+CG_EM = {}
 
 
 def q3(col):
@@ -141,7 +144,8 @@ def _cg_line_mask(s, face, lines, track):
     probe = ImageFont.truetype(path, 1000)
     hb = probe.getbbox("H")
     cap = (hb[3] - hb[1]) / 1000
-    px = max(4, int(round(lines / cap * CG_X)))           # em in CG positions, isotropic at CG_X x the line pitch
+    rule = CG_EM.get(face)
+    px = max(4, int(round((lines * rule if rule else lines / cap) * CG_X)))   # em in CG positions, isotropic
     f = ImageFont.truetype(path, px)
     widths = [f.getlength(ch) for ch in s]
     gap = track * px
@@ -159,6 +163,10 @@ def _cg_line_mask(s, face, lines, track):
     rows = int(math.ceil(th / CG_X))
     centres = (np.arange(rows) + .5) * CG_X               # point-sample one row per scan line
     a = (np.asarray(img) > 127)[np.clip(centres.astype(int), 0, th - 1)]
+    if rule:                                              # the ink's centre sits where the cap's centre would
+        r = np.where(a.any(1))[0]
+        if len(r):
+            return a, (r[0] + r[-1] + 1) / 2 - lines / 2
     return a, cap_top / CG_X
 
 

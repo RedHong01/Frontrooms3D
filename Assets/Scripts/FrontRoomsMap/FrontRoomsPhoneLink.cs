@@ -58,6 +58,39 @@ public static class FrontRoomsPhoneLink
     /// <summary>The phone: set by the binding before the first scene loads; <see cref="Present"/> says whether it runs now.</summary>
     public static IPhone Phone;
 
+    // ---------- The issue (Red 2026-12-09: the phone is handed out at the reception's terminal, never carried in) ----------
+
+    /// <summary>
+    /// The run's phone waits in the reception's cradle (Red 2026-12-09, chat 钥匙箱逻辑设计: the terminal at the security desk is
+    /// "最开始获得手机的station"; MAP_GENERATION.md "Reception gate"). Set by the game before MapRunStarted (HoldIssue) when
+    /// floor 1's reception issues the phone; while it is set the phone's host is not made at MapRunStarted (FrontRoomsPhoneHost
+    /// waits for <see cref="IssueReleased"/>), so <see cref="Present"/> stays false and every call here does nothing, as in a
+    /// build without the phone. The take from the cradle (FrontRoomsMapWorld.TakeIssuedPhone) releases it.
+    /// </summary>
+    public static bool IssueHeld { get; private set; }
+
+    /// <summary>The phone was taken from the reception's cradle: the host is made now (FrontRoomsPhoneHost), so Present is true from here on.</summary>
+    public static event Action IssueReleased;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetIssue()
+    {
+        IssueHeld = false;
+        IssueReleased = null;
+    }
+
+    /// <summary>The game, at each run's start before MapRunStarted: true when the reception will hand the phone out (floor 1 with
+    /// the reception doors and the sign-in), false for every other run. Held, a new run never inherits an old release.</summary>
+    public static void HoldIssue(bool held) => IssueHeld = held;
+
+    /// <summary>The phone leaves its cradle: the hold ends and IssueReleased is raised once (nothing when it was not held).</summary>
+    public static void ReleaseIssue()
+    {
+        if (!IssueHeld) return;
+        IssueHeld = false;
+        IssueReleased?.Invoke();
+    }
+
     /// <summary>The phone is in this build and runs in this map run.</summary>
     public static bool Present => Phone != null && Phone.Active;
     public static bool Raised => Present && Phone.Raised;
@@ -129,8 +162,8 @@ public static class FrontRoomsPhoneLink
     /// <summary>CONTRACT sec. 4's marks. Only for things the player saw.</summary>
     public enum Mark { LockedDoor, Exit, StairDoor, Station, DocumentSource }
 
-    /// <summary>Which plan was read.</summary>
-    public enum PlanKind { Reception, Station, LostSheet, Landing }
+    /// <summary>Which plan was read (Terminal: an office terminal's FLOOR PLAN page, N5; FrontRoomsMapWorld.PhoneTerminalPlan).</summary>
+    public enum PlanKind { Reception, Station, LostSheet, Landing, Terminal }
 
     /// <summary>An evacuation plan as read (CONTRACT's FrontRoomsPhonePlan, plus what the binding may use).</summary>
     public sealed class Plan

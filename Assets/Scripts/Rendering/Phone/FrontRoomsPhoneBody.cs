@@ -422,6 +422,7 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     void Enter()
     {
         Current = this;
+        lastLive = this;
         if (CoreDriven)
         {
             CoreLink.SetDrawBezel(false);
@@ -475,6 +476,10 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     {
         RenderPipelineManager.beginCameraRendering += OnBeginCamera;
         RenderPipelineManager.endCameraRendering += OnEndCamera;
+        // A built, live body switched back on is the phone in hand again (OnDisable let Current go; nothing else gave it back, so
+        // the view drew its dots with no body: Red 12-06 13:44:50). Not the title's put-away body (live false) nor one mid-Make (no
+        // model yet); GoLive's Enter after this is the same writes again.
+        if (live && model != null && Current == null) Enter();
     }
 
     void OnDisable()
@@ -511,6 +516,11 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     /// <summary>The hand's clock step this frame: a tool's, else the unscaled step (the reader's hold stops the world's
     /// time, not the hand's).</summary>
     static float HandStep() => ClockStepOverride >= 0f ? ClockStepOverride : Time.unscaledDeltaTime;
+
+    /// <summary>The longest frame the held sway integrates; a longer one starts it over from the view.</summary>
+    const float SwayStepMax = .1f;
+
+    static bool IsFinite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
     /// <summary>The axis of the move now: a tool's, else the core's (read at a press, before the phone is drawn).</summary>
     static bool AxisAsideNow() => LiftAxisOverride >= 0 ? LiftAxisOverride == 1 : CoreDriven && CoreLink.LiftAside;
@@ -610,6 +620,7 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         }
         RegisteredWeight = handover;
         wasDrawn = raise > 0f;
+        if (core && Current == this) CheckDrawn();
         if (core) UpdateDock();
     }
 
@@ -1121,7 +1132,9 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         var step = !first ? 0f : ClockStepOverride >= 0f ? ClockStepOverride : Time.unscaledDeltaTime;
         var yawC = e.y;
         var pitchC = Wrap(e.x);
-        if (!swayInit || amount <= 0f)
+        // a frame longer than SwayStepMax (a hitch, a pause of the app, the first raise's compile) is not a turn the hand follows: the
+        // springs (16 rad/s) integrate stably only to about 1/10 s a step, and a long one could overflow them into a body drawn nowhere
+        if (!swayInit || amount <= 0f || step > SwayStepMax)
         {
             SwayReset(yawC, pitchC, camT.position, amount > 0f);
             return;
@@ -1174,6 +1187,11 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             // past the slow gait (RUN's first steps, as the phone swings away): longer strides and a bigger bounce
             runShare = Mathf.Lerp(runShare, Mathf.Clamp01((speed - SwayWalkSpeed) / (3.2f - SwayWalkSpeed)), 1f - Mathf.Exp(-step / .1f));
             swayPhase = Mathf.Repeat(swayPhase + dist / Mathf.Lerp(.62f, 1.1f, runShare) * Mathf.PI * 2f, Mathf.PI * 4f);
+        }
+        if (!IsFinite(yawP) || !IsFinite(yawV) || !IsFinite(pitchP) || !IsFinite(pitchV))
+        {
+            SwayReset(yawC, pitchC, camT.position, true);
+            return;
         }
         viewYaw = yawC;
         viewPitch = pitchC;
@@ -1488,10 +1506,17 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         }
         // no game camera ever draws the phone's layer itself
         if ((camera.cullingMask & LayerBit) != 0) camera.cullingMask &= ~LayerBit;
-        if (body == null || !body.isActiveAndEnabled) return;
+        if (body == null && lastLive != null && lastLive.live && lastLive.isActiveAndEnabled)
+        {
+            // the live body lost Current without being destroyed (see OnEnable): it is still the phone in hand
+            Current = body = lastLive;
+            Debug.LogWarning("[FrontRoomsPhoneBody] the phone in hand had lost Current while live; taken back");
+        }
+        if (body == null || !body.isActiveAndEnabled) { missWhy = body == null ? "no phone body" : "the phone body is switched off"; return; }
         var held = body.raise > 0f;
         if (!held && body.Charger == null) return;
-        if (camera != ViewCamera()) return;
+        if (camera != ViewCamera()) { missWhy = "the camera drawing is not the phone's view camera"; return; }
+        if (held) { viewFrame = Time.frameCount; missWhy = "the phone pass was not set up"; }
         if (held)
         {
             // once per frame; again in the same frame (motion held) only for another camera or size, as a capture renders
@@ -1560,6 +1585,35 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
 
     // WebGL: the texture render the held phone is hidden for (OnBeginCamera), shown again at its end.
     static Camera hiddenForCamera;
+
+    // ---------------------------------------------------------------- the body never silently missing (Red 12-06 13:44:50)
+    // The last body that went live (Enter); the frames the view camera rendered the raised phone and the phone pass recorded it;
+    // why the pass did not (constant strings only); the frames in a row the raised phone went undrawn and whether that was told.
+    static FrontRoomsPhoneBody lastLive;
+    static int viewFrame = -1, passFrame = -1, missFrames;
+    static string missWhy = "";
+    static bool missTold;
+    /// <summary>A raised phone left undrawn this many frames in a row is reported once (the log and the run log's row).</summary>
+    const int MissReportFrames = 20;
+
+    // In Update, for the frame before: the view camera rendered the raised phone, and did the phone pass record it? An episode of
+    // MissReportFrames frames in a row is written once to the log and to the run log (FrontRoomsRunLog.Row, line telemetry), so a
+    // device run says why; the next drawn frame ends the episode. Nothing is allocated unless an episode is reported.
+    void CheckDrawn()
+    {
+        // WebGL (Supported false) draws the held phone with the camera itself and compiles the phone pass out, so there is no
+        // pass to miss: without this every WebGL session would report "phone body missing" once (the lost-pulse work's finding).
+        if (!Supported) return;
+        var last = Time.frameCount - 1;
+        if (viewFrame != last) return;   // the view camera did not render the raised phone last frame (down, docked, covered)
+        if (passFrame == last) { missFrames = 0; missTold = false; return; }
+        missFrames++;
+        if (missTold || missFrames < MissReportFrames) return;
+        missTold = true;
+        var why = string.IsNullOrEmpty(missWhy) ? "unknown" : missWhy;
+        Debug.LogWarning("[FrontRoomsPhoneBody] the raised phone was not drawn for " + missFrames + " frames: " + why);
+        try { FrontRoomsRunLog.Row("phone body missing", why); } catch (Exception) { }
+    }
 
     // ---------------------------------------------------------------- the run
 
@@ -2155,8 +2209,9 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             var cameraData = frameData.Get<UniversalCameraData>();
             var renderingData = frameData.Get<UniversalRenderingData>();
             var lightData = frameData.Get<UniversalLightData>();
-            if (body == null || body.cullCamera != cameraData.camera || body.cullFrame != Time.frameCount || !body.poseValid) return;
-            if (!resources.activeColorTexture.IsValid() || !resources.activeDepthTexture.IsValid()) return;
+            if (body == null || body.cullCamera != cameraData.camera || body.cullFrame != Time.frameCount || !body.poseValid) { missWhy = "the phone pass saw no pose for this camera and frame"; return; }
+            if (!resources.activeColorTexture.IsValid() || !resources.activeDepthTexture.IsValid()) { missWhy = "the camera had no colour or depth target for the phone pass"; return; }
+            passFrame = Time.frameCount;
             using (var builder = renderGraph.AddRasterRenderPass<PassData>("FR Phone", out var data, profilingSampler))
             {
                 builder.SetRenderAttachment(resources.activeColorTexture, 0, AccessFlags.ReadWrite);

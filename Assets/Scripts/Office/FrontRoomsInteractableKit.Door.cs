@@ -834,6 +834,11 @@ public static partial class FrontRoomsInteractableKit
             rig.SetBolts(latch, deadbolt);
             var frameInfo = FrontRoomsKitLibrary.GetInfo(Kit(row.frame, acting));
             var strikeAt = Anchor(frameInfo, row.boredStrike ? "strike_bored" : "strike", new Vector3(0f, row.boredStrike ? 1.000f : .968f, .998f));
+            // A bored strike takes its one latchbolt, so it stands level with the latch the leaf carries. Every free leaf but one has its
+            // latchbolt at the frames' strike_bored height (1.000); ST-F's locked-type steel leaf (Kit_DoorLeaf_Steel_PaintedMetal_DA) has
+            // its mortise latchbolt anchor at 0.9365 and takes its lever there (see the rose above), so its bored strike stood 63.5 mm
+            // over its latch (the door-break follow-ups' finding). Leaf and frame share the hinge's floor as zero, unscaled in y.
+            if (row.boredStrike) strikeAt.y = latchAt.y;
             var strike = Trimmed(Spawn(Kit(row.strike, acting), frame, strikeAt, StrikeTurn, Vector3.one, "Lock strike"), row).transform;
             rig.SetStrike(strike);
         }

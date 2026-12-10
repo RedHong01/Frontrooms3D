@@ -118,6 +118,21 @@ public static class FrontRoomsKitLibrary
 
     public static bool Has(string assetName) => Model(assetName) != null;
 
+    /// <summary>
+    /// Has, and with <paramref name="quiet"/> without the missing-model warning: for a kit that code asks for before it is in the
+    /// build (the door-face key fobs, 2026-12-09: FrontRoomsInteractableKit.TagKitFor), so that code adds no console line until
+    /// the kit lands. The answer is cached as Has's is (ClearCache, which the editor calls on a kit reimport, forgets it).
+    /// </summary>
+    public static bool Has(string assetName, bool quiet)
+    {
+        if (!quiet) return Has(assetName);
+        if (string.IsNullOrEmpty(assetName)) return false;
+        if (Models.TryGetValue(assetName, out var model)) return model != null;
+        model = Resources.Load<GameObject>(ModelFolder + assetName);
+        Models[assetName] = model;
+        return model != null;
+    }
+
     static List<string> allNames;
 
     /// <summary>
@@ -238,6 +253,14 @@ public static class FrontRoomsKitLibrary
         var info = GetInfo(assetName);
         if (info != null && info.HasTag("exit_sign") && instance.GetComponent<FrontRoomsExitSign>() == null)
             instance.AddComponent<FrontRoomsExitSign>();
+        // The reception counter's SECURITY letters follow the language as an EXIT sign's legend does (FrontRoomsSecurityLetters;
+        // research/localization/README.md §10.2 row 3): the station module's prop is spawned here (FrontRoomsStationSet ->
+        // FrontRoomsMapWorld.PlaceProp), so letters built in any language are born in it. Play Mode only, as EXAMINE below, so
+        // editor tools and Level Designer saves never carry the component; WebGL players are English only (95 §6) and never get it.
+#if !UNITY_WEBGL || UNITY_EDITOR
+        if (Application.isPlaying && assetName == FrontRoomsSecurityLetters.Kit && instance.GetComponent<FrontRoomsSecurityLetters>() == null)
+            instance.AddComponent<FrontRoomsSecurityLetters>();
+#endif
         // EXAMINE: Play Mode only, so editor tools and Level Designer saves never carry the component.
         if (inspectable && Application.isPlaying) AttachInspect(assetName, instance);
         return instance;

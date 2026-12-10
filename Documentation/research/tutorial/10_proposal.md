@@ -11,13 +11,15 @@ Written 2026-10-22 by 教程设计.
 
 **State on 2026-10-30 (audit by 教程设计, checked in main). Where this overrides a section below, this block wins:**
 - **The first send (§3 rows 8–9, §6, §7):** replaced by **A40** (Red 10-30, 关卡设计 chat). The take no longer triggers the first send; the TV still dies, and a Relay already out is still called to the station (§4.7: a hunt on v1, a device call on v2). Floor 1 sends nothing until 150 explored cells outside the station, or 3 min after the start door shut. The run's first send keeps C32's gentle arrival wherever it happens, so usually on B1. An arrow-follower reaches the EXIT 16.6 s after Space.
-- **Gaits (L4):** **A36.** Hold Shift to go slow, Ctrl to run, otherwise walk, on the same noise rule on every platform; walking is heard at short range. "WALK, DO NOT RUN." stays true as a comparison, but "walking is silent" is not.
+- **Gaits (L4):** **A36.** Hold Shift to go slow, Ctrl to run, otherwise walk, on the same noise rule on every platform; walking is heard at short range. "WALK, DO NOT RUN." stays true as a comparison, but "walking is silent" is not. Since 12-09 (TR4, in the game) the plan's line 1 reads "WALK SLOWLY AND QUIETLY. DO NOT RUN.", true under A36.
 - **Beacon:** built, but with the station as the first room and no stations below LEVEL 0 (A35), the far muffled band is rarely heard in normal play: see `20_requests.md`, "Open after the 10-30 audit". **B-floor stations are scheduled** (Red 10-30, "排进下一批"; `20_requests.md` BS1–BS13), which is where the far band gets played.
 - **Arrows (L10):** they turn only at warning stage ≥ 1 or in a chase. With A40 a prompt player sees none on Floor 1.
 - **EXIT:** 4 cells straight north of the room's opening E1 (7–8 cells from the start).
 - **Arrows stay honest:** Red, 2026-10-30, 教程设计 chat: "维持说实话" (C29 stands, after the teacher's note). The playtest measures trust; it does not test a lie.
 
 **2026-11-22: the reception gate (§3a).** Red asked for a forced, unskippable read of the evacuation plan in the first room before play, and for two keys: the reception doors' key on the security desk, the stair key on its hook as before. §3a is the design. **D1 decided:** the close-up open 5 s in all (Red, 11-22 about 15:00 in 总控's chat, relayed by 总控: "特写累计 5 秒"). **D3 decided:** once per launch (Red, 11-22, 教程设计 chat: "每次启动一次"). Asks RG1–RG9 are in `20_requests.md`, "Reception gate".
+
+**2026-12-09: the reception becomes the introduction (§3b), and a whole-game teaching review (§14).** Red (12-06, 12-09): the terminal in the reception signs the player in, says where the keys are, and is where the phone is first got; every key is in the wall key cabinet, which the terminal opens. Red also asked for a review of everything the game does not teach. §3b is the reception's order of beats. §14 is the review: every lesson, where it is taught today in the build's code, on which platforms, and the gaps ranked. Asks RT1–RT9 and the review's rows are in `20_requests.md`.
 
 **Inputs.**
 - Red's request (10-22, after the class): no text pop-ups; Idea A is the TV beacon; Idea B is the evacuation plan as the tutorial; plus a survey of AAA horror tutorials.
@@ -144,6 +146,8 @@ Times are for a first-time player who walks. Owner and status are at the end of 
 
 ## 3a. The reception gate: read the plan, then the door key (Red, 2026-11-22)
 
+*Since 2026-12-09 the key spots below (door key on the counter, stair key on the plate) are replaced by §3b: both keys hang in the wall key cabinet, which the terminal opens, and the terminal lends the phone. The read gate, the doors, D1, D3 and A40's anchor stand.*
+
 **Red's request.**
 - Relayed by 关卡设计调研 (account E) on 11-22, a paraphrase, not Red's own words: in the first room (the reception, 接待室) the player must read the evacuation plan, besides taking the key, before play starts; it is forced and never skippable. Then: come close to the placard, open the full reading view, and 5 s of reading opens the door. Then: two keys at the start, one for the reception's door, one for the stair door.
 - In the 教程设计 chat, 11-22: the button "Yes, look gate" (the answer to my look-gate question, asked before the full-view relay arrived), then in Red's words: "用来开这个接待室的门的钥匙是放在security的台子上，然后用来开逃生梯的门的钥匙是像是之前那样放在挂钥匙的位置不变。"
@@ -210,6 +214,76 @@ Times are for a first-time player who walks. Owner and status are at the end of 
 **Owners** (asks RG1–RG9 in `20_requests.md`, "Reception gate"): 关卡设计 (the doors, the door key's spot, the gate, A40's anchor, the flag, the events), the close-up's owner (`Scripts/Rendering/Inspect`, 游戏视觉 by rule 3) with 交互设计 (open time, the read cue), 交互设计 (the touch driver), 游戏视觉 (the key, the doors and panels, the two-key panel in `FrontRoomsKeyHud.cs`), 叙事设计 (strings), 平面视觉 (the tent card), 系统设计 (record), 关卡设计调研 (baselines).
 
 **The phone (2026-12-03).** The player's phone stores floor 1's plan at this read, and the close-up then offers the phone's input: `40_phone_teaching.md` beat 1 (PH2, PH3). The rest of the phone's teaching (warning, charger, first dock) falls on B1: same file, §3–§4.
+
+## 3b. The reception, 2026-12-09: the terminal, the guard's phone, the key cabinet
+
+**Status, 2026-12-09 at about 10:10.** 关卡设计 landed the room at 09:56 (LANDINGS; `FrontRoomsMap/FrontRoomsMapWorld.ReceptionDesk.cs`) and at about 10:05 sent the version it is building now, which takes this section's order without a cradle (Red: no cradle). Red answered Q1 in this line's chat, and 关卡设计 built the answer into its v2 staging (message of about 10:13: gate OK, landing after a code review). The beats below are that version; the Status column says what is built, being built, or asked. The first version of this section (a cradle that unlatched at sign-in, a cabinet that opened at the phone's lift) is replaced.
+
+**Red's words.**
+- 2026-12-09, this line's chat (transcript f5f861e6), answering Q1: "Q1应该是去操作电脑之后，电视机就关掉声音，以及钥匙箱子最开始是上锁的，操作电脑（在电脑里需要玩家进行交互并且操作"解锁"相关的流程之后钥匙箱子解锁玩家获得钥匙箱子，手机就在桌子上随时都可以拿"
+- 2026-12-09, side chat 钥匙箱逻辑设计 (checked in its transcript 8d144557): "不应该有充电座，这个手机本质上是之前一个security留下来的，如果要是有充电座但是没办法拿走的话会导致玩家觉得很奇怪，因此只要一个手机即可。"
+- 2026-12-06, side chat 交互式小电脑的游戏时机 (local_db0b8579): "这个应该和关卡设计结合，并且它应该放在接待室，作为用来登记并且offer信息的 introducing material" and "应该把所有钥匙都放在一旁的锁着钥匙的墙壁上的铁盒子里，然后操作电脑来解锁钥匙。"
+- 2026-12-09, side chat 钥匙箱逻辑设计 (local_6d3db2ae): "目前我希望从关卡设计的角度来说，把所有钥匙都放在钥匙箱子里。因为现在的钥匙逻辑不是特别合理，之前我也说过可以在最开始的security放一个我们之前做的电脑，然后让电脑作为告诉玩家钥匙在哪里，以及最开始获得手机的station，否则玩家从流程航压根不知道手机是从哪来的。"
+- 2026-12-09, same chat, asking for this review: "现在在游戏最开始的时候，没有一个introducing的过程，以至于玩家知道如何拿出手机，以及手机是做什么的。我的游戏需要教程设计…" (Red means the player does NOT know how to take the phone out or what it is for.)
+
+**What it replaces.** Decision 11 of 11-22 (the door key on the counter, the stair key on the key-switch plate): both keys now hang in the wall key cabinet (`Kit_KeyCabinet_Putty`, x 11.25, z 9.9), and the terminal opens it. Also replaced: the phone carried from the first frame (`FrontRoomsPhoneBinding`; spec §1; `../narrative/97_player_phone.md` §1.8): until the guard's phone is taken the run has no phone (`FrontRoomsPhoneLink.IssueHeld`). Moved by the build: the forced read (D1, 5 s in all) now gates the terminal's sign-in instead of the door key. Unchanged: once per launch (D3), the two reception doors on one lock, A40's clock from their unlock, the events. The room, the terminal's place, the cabinet and the code are 关卡设计's, in the chat 钥匙箱逻辑设计. This section says what the room teaches, and in what order. The beats were sent to that chat on 12-09.
+
+**What the room must teach, one thing at a time.**
+1. Look + E on a thing does it (the terminal is the first verb).
+2. Where the phone comes from: the last guard left it on this desk (Red).
+3. How to bring the phone up and put it away, in the player's own device words.
+4. What the phone is for: it copies the plans you read, and it lights the room you are in.
+5. Phone up, hands full: a slow walk, and nothing opened or taken.
+6. The keys are in the cabinet, each named for what it opens.
+7. Read the plan (D1).
+8. Doors: unlock, walk in.
+
+**Order, as 关卡设计 is building it (message of about 10:05) with Red's Q1 answer on top.** The sign-in needs the phone in hand, so the player takes the guard's phone at the terminal first. The first raise shows only the reception. The terminal then signs them in, and Red's unlock procedure opens the cabinet. The door key refuses until the plan is read, so the read comes last, with the phone in hand: the plan and the route fill the map just before the player leaves. That is a promise and then its payoff, in the one room where nothing can come (`40` §2.1–§2.2: maps that arrive from a fixed object; devices handed over at the start). It is also this section's first order: phone, cabinet, plan, door key, door.
+
+**The beats.** A player may do things in any order. The gates only make sure nothing is missed.
+
+| # | The player does or meets | What the build shows (words are PLACEHOLDERS for 叙事设计) | Teaches | Status |
+|---|---|---|---|---|
+| R0 | Through the start door, which shuts (`NO REENTRY`). In view: the SECURITY counter facing the door, its top in the room's light, with the tent card on its ledge; the wall TV above the back door, lit and playing; the plan on the north wall; E1, with the lit EXIT through its panel. The terminal, the guard's phone and the key cabinet are all behind the counter (Red 12-09: the terminal faces the guard's seat; the phone "放电脑旁边") | The tent card points the way: `AFTER HOURS · SIGN IN AT THE TERMINAL BEHIND THE DESK →`, the arrow toward the counter's open east end (done, VL571). The locked doors' `KEY AT SECURITY DESK` points the same way | Where to go first: the counter, by its letters, its light and its card; the TV marks the north wall | Room built; the card done; the desk asked (游戏视觉). **The card reads in play** (游戏视觉, 12-09 about 15:3x): the dark frames were a harness artifact that held the reception's lamps at 0. With the lamps up, the card's face is about 0.2 linear Y and its words read plainly at 0.7 and 1.2 m, so no plate and no lamp byte are needed. The desk lamp (warm pool behind the counter, light on the desk) is Red's mood and cue choice from the v2 sheet |
+| R1 | The terminal before the phone is taken (behind the counter) | 平面视觉's power-on: the terminal stays dark until the player first steps behind the counter, then boots in front of them (5.6 s to MAIN, seen at 0.75-1.5 m); E is never dead (READ from 0.6 s, then the rest of the boot in the close-up, or any terminal key jumps to MAIN). Then `E  ·  SIGN IN`. The close-up opens and the world pauses; row 25 names the player's own keys (PC, Mac, pad, touch). Set 20: the sign-in page, and its `Unlock key cabinet` page, say to pick up the handset beside the terminal. Red: the first time the close-up opens on floor 1 the TV's sound fades out (0.4 s) and stays off; the picture plays on (`FrontRoomsScreenSound.BeaconMuted`, event `tv muted`; never on other floors) | Look + E; how the terminal works; where the phone is | Being built (v2 staging) |
+| R2 | The guard's phone beside the terminal, on the guard's desk, at any time (Red 12-09: "放电脑旁边") | `E  ·  TAKE PHONE`, never refused (Red: a thing lying there that cannot be taken reads as wrong). Until it is taken the run has no phone: no raise, no hint, no `NO CHARGER` | Where the phone came from (Red: the last guard's) | Built on the counter (09:56); by the keyboard once 关卡设计's guard desk lands (verified 12-09, waiting on Red's word) |
+| R2.1 | The first take of the launch | The hand-off close-up through `FrontRoomsMapWorld.LoosePhonePresenter` (the charging set's grammar): the phone, its card (below), and the raise row, `TAB  ·  PHONE`, a pad's `Y  ·  PHONE` (A90), the touch pill. Until 游戏视觉 builds it: the take raises the phone on the map at once, on desktop and pad, with the N30 hints. Asked: the same on touch, so `»» PUT AWAY` and then the edge mark teach the swipe | The raise input on this device; what the phone is for | Hook built; the close-up asked (RT3); touch asked (RT1) |
+| R2.2 | The first raise | The phone on floor 1's map: only the reception, lit; 4 segments, `NO SVC` and the 1990 date. The key hints, PHONE first; on touch `»» PUT AWAY` on its left side Before the Map, each run's first raise plays the phone's cold boot (2.38 s: lamp test, HALVERSON / VISITOR, memory rows, search, NO SVC; 平面视觉's power-on). During the boot, in TOGGLE, a second press of the phone key skips to the Map and never lowers the phone; so does any other phone key (交互设计's rule, 12-09: a first-timer pressing Tab again lands on the Map, not in the pocket). RUN still puts the phone away (A79), and so does a touch push. In HOLD, releasing the key lowers it, as that mode's contract says. The boot plays only at the run's first raise. The hints and `»» PUT AWAY` wait until the Map is up. The memory rows are the phone's live counts (1 plan if it was read before the take). Under REDUCE SCREEN EFFECTS, REDUCE FLASHING or iOS Reduce Motion there is no lamp test at all: the wake, then the first screen | P1, P2 (it knows only this room for now), P4 (segments); a period device waking up, with nothing in it yet | Built; the cold boot asked (平面视觉) |
+| R3 | The terminal with the phone in hand | Set 21 (the terminal registers the handset by its infrared window, 97 §1.4). MAIN: `Your pass` (memo 0) and `Unlock key cabinet` (memo 1). The pass page: `VISITOR`, `DATE`, `TIME IN`, `Next: Unlock key cabinet`, and the goal line `Evacuation: on every floor find Stair A and go down.`; opening it signs in. Opening `Unlock key cabinet` is Red's unlock step: it unlocks the cabinet (and signs in). No confirm page: the memo reader has no SELECT, and a true yes/no would need 游戏视觉's panel machine (optional, RT3). If the player spends 30 s on set 21 without it, the cabinet unlocks anyway, so no one is shut in. Since the terminal faces the guard's seat, the cabinet is behind the reader. So (关卡设计's review, 12-09) the unlatch sounds at once from the cabinet as the close-up shuts, and the door swings ajar the first time its face is in view (or 8 s later). The sound says something changed behind you; the swing shows what (built 12-09 13:46, `reception_cabinet_unlatch`: the autopilot was behind the counter at 5.3 s, unlocked at 6.4 s, saw the swing 0.3 s later; the sound waits on 声音设计). Set 21's line "Its door opens when you leave the terminal" stays | The computer unlocks the keys (Red 12-06, 12-09); the goal in one line (the 12-06 playtest, §14.5) | Being built (v2 staging) |
+| R3.1 | The terminal after the unlock | Set 22: `Your pass`, `Key cabinet 1` (open, hooks 8 and 11), the two building memos (D.K. After hours, R.M. Fire alarm procedure), the key register (with the row saying that on lower floors the stair keys hang at each floor's security post). Asked: keep the night shift note (09:56's memo 2: what the handset is for, and the charger at the security post downstairs) until the phone's card exists | The building's rules and the floors below, for players who read; nothing gated on them | Being built. Not offered here: 游戏视觉's FLOOR PLAN page (N5, 12-09 14:20, for the office terminals). D1 is the placard's rule panel, which that page lacks; R7's payoff stays at the placard; and seven items would bury the unlock. Office terminals store their plan at the same 5 s count as every plan (PH2) |
+| R4 | The cabinet | Shut: `LOCKED  ·  UNLOCK AT TERMINAL` (words alone, E swallowed). Open: STAIR A on hook 11, LOBBY DOORS on hook 8; `E  ·  TAKE KEY`; the key panel's `STAIR KEY` / `OPENS THE STAIR DOOR` and `DOOR KEY` / `OPENS THE LOBBY DOORS`. With the phone up no prompt shows until it is put away; the PHONE hint or `»» PUT AWAY` says how | Keys are named for their doors; P3, hands full, a metre from where it matters | Built; hook labels asked (平面视觉, RT7) |
+| R5 | STAIR A's take | The TV powers off, and its power-off still sounds; the Relay is sent (M6), held on floor 1 by A40 | The stair key's consequence, rehearsed safely, as at every B-floor station | Built |
+| R6 | LOBBY DOORS before the read | `READ THE EVACUATION PLAN`, then `E  ·  TAKE KEY` once read (D1, back on the door key) | Reading is part of getting out | Building |
+| R7 | The plan on the north wall | `E  ·  READ PLAN`, 5 s in all. With the phone held, the plan copies at the count and the row offers the raise: floor 1's plan, the red route to STAIR A, the reception lit; the first note is struck. A read before the take is copied at the take itself, with no second read | The goal; what the phone is for, paid off | Building |
+| R8 | E1 with the door key | `E  ·  UNLOCK`; the leaf springs 10 degrees open; walk in, and it opens (body doors). Asked: `WALK INTO DOOR` on the ajar leaf, and no `STEP BACK TO SHUT` there (TR8) | Doors; A40 starts | Built; TR8 asked |
+
+**Decided by Red on 12-09: the guard's phone lies beside the terminal** ("放电脑旁边", answering "保安的手机放到柜台后面电脑旁边吗？"). It goes in the clear spot by the keyboard on 游戏视觉's new guard desk (Red, the same afternoon: "这里应该换一张新桌子，然后把键盘和鼠标等都fit到上面"), away from the corded desk phone. One spot for the phone, the sign-in and the unlock, with the cabinet behind; set 20's place word "on the security desk" stays true. R0 no longer shows the phone from the entrance: the counter, its tent card, the lock chain and the TV lead behind the desk.
+
+**The phone's card** (PLACEHOLDER words; 叙事设计 writes them, as it wrote the charger card, A70, and chooses its form: the handset's own label, or a note the last guard left with it). Four items at most (R6). Chosen for what a player cannot learn safely by feel (code audit 12-09: none of these is said anywhere today):
+- Title: `HALVERSON VISITOR` (the model's name; 叙事设计 may keep it for the guard's handset).
+- 1: Hold it up to read. It runs only while held up. (Drain only while raised; the fiction's tilt switch, 97 §1.5.)
+- 2: Read a posted floor plan with it in hand: the plan copies to MAP. (This is the note, struck at floor 1's copy. That needs a new `noteUse`, for example `plan:1`, posted by 关卡设计.)
+- 3: Held up, it fills your hands: put it away to open, take or use anything. (Today nothing says why E does nothing with the phone up.)
+- 4: Its low-battery tone carries about 20 ft (6 m). (Today only the charger card says so, and it comes after the first warning for most players.)
+- Left to feel: that MAP lights the room you are in (the first raise shows it, and walking moves it), the slow walk, and RUN putting the phone away.
+- The card names no keys. The prompt row under it names the player's own input.
+
+**The read and the copy.** The read counts for the gate with or without the phone in hand (D1). With it in hand, the plan copies at the count and the prompt row offers the raise. A read before the take is copied at the take itself (关卡设计's version), with no second read.
+
+**Never missable.** The phone is free at any time (Red), and the sign-in needs it in hand: the terminal registers the handset. The sign-in opens the cabinet, the keys open the doors, so nobody leaves floor 1 without the phone (C22; T98; FNaF: Security Breach had to patch the same risk, T90). No refusal is put on the phone itself.
+
+**Precedents** (`40` §2.1–§2.2, sources there). FNaF: Security Breach hands Gregory his flashlight from a wall charger at a security desk (T73), and had to patch players who left that area without it (T90). Alien: Isolation hands over its motion tracker while the player is still safe, one step before the first threat (T91). Firewatch updates the player's own map from a map printed in the world, with no card and no cutscene (T86). The reception does all three: a device lent at a desk, in safety, whose map fills from a plan on the wall.
+
+**Later runs in the same launch (D3).** The read and the sign-in are remembered for the launch: taking the phone signs in at once, the cabinet opens, and the terminal shows set 22 (关卡设计's version). The phone's close-up does not repeat. A run after a catch starts again in this reception.
+
+**The first raise, per platform** (what tells the player the input before the phone has ever been up):
+- Desktop: `TAB  ·  PHONE` in the phone's close-up and again in the plan's close-up after the read. Then the hint beside the raised phone until Tab has put it away once. The pause legend should list the phone too (`20_requests.md` RT8).
+- Pad: the same with `Y  ·  PHONE`.
+- iPhone and iPad: the PHONE chip in both close-ups. Since A78 there is no phone button, and the bring-back is a swipe in from the right edge. So the edge groove `‹ PHONE` should show from the take until the first raise, not only after the first set-aside (交互设计, RT2).
+
+**Fiction.** The phone is the last guard's, left on the desk (Red, above). `../narrative/97_player_phone.md` §1.8 ("The player starts at the desk with one in hand", a handset lent to visitors) is replaced. The terminal (`VISITOR REGISTER`) and the cabinet can still carry the Halverson name, so the player links the three (97 §1.1 makes Halverson a maker of building systems) (叙事设计, RT4).
+
+**Asks:** RT1–RT9 in `20_requests.md`, "Reception, 2026-12-09" (rewritten at about 10:10 to 关卡设计's current version and Red's answer). Red's answer was sent to 钥匙箱逻辑设计 at about 10:00, and its two open parts again at about 10:10.
 
 ---
 
@@ -369,7 +443,7 @@ All values are SP. 声音设计 sets the absolute level against the room tone; t
 | Match line, `SEE SHEET A-3` | The rest is not on this sheet | True: the floor is generated, and the walls' stamp is A-3 | Keep: it honestly explains a partial plan |
 | Column grid, north arrow, scale | Period detail | — | Keep |
 | Glow legend `IN POWER FAILURE`: `WAY ON` / `EXIT` / `NO EXIT` | The wallpaper points the way in the dark | The wall arrows (W6) are CLONE_ONLY, not in main (N4) | A promise the game cannot keep yet. **Keep it only in a build that ships W6;** until then print it without the glow, or drop it (D17 kill switch) |
-| Footer `WALK, DO NOT RUN.` / `CLOSE DOORS BEHIND YOU.` | Walk; shut doors | Sprint steps are a 26 m noise and walking is silent at T1. A shut door adds 9 m to its hearing path and stops a wander. On v1, shutting a door is itself a 14 m noise | True enough, and v2's lesson. Keep, merged into the instructions |
+| Footer `WALK, DO NOT RUN.` / `CLOSE DOORS BEHIND YOU.` | Walk; shut doors | Sprint steps are a 26 m noise and walking is silent at T1. A shut door adds 9 m to its hearing path and stops a wander. On v1, shutting a door is itself a 14 m noise | True enough, and v2's lesson. Keep, merged into the instructions. Line 1 reworded on 12-09 for A36: `WALK SLOWLY AND QUIETLY. DO NOT RUN.` (TR4) |
 | Title block `LEVEL 0` · `SHEET A-2 OF 4` · `PRINTED 11/89` | Which floor | Floors exist after C22 | **Make it the floor**: `LEVEL 0`, then `B1`, `B2`, … (C28, decided 10-22); each stairwell copy carries its own. Date `PRINTED 11/89` since 10-22 (叙事 `40` §3, live-clock rule: printed dates ≤ 1989; the shipped v3 placard keeps 03/90 until replaced) |
 | (missing) the key, the station, the lamps | — | W1 is live; keys are about to matter | **Add** |
 
@@ -442,6 +516,31 @@ Until the EXIT is locked, line 4 must read without the key (for example `EXIT BY
 ---
 
 ## 6. The first encounter with the hunter
+
+**Update 2026-12-09: the show stop (A99) replaces this section's E1–E3 as the first lesson.** Red decided the lamp redesign in 系统设计's chat 灯光怪物指示逻辑: "全部按推荐" (A97–A99; spec `../relay_pursuit/50_lamp_territory.md`, by 系统设计). In that redesign, your room's lamps sagging together means it is near; a block whose lamps are all out, with two warm emergency beams, is its ground; a single bad tube is only an old tube. The run's first encounter opens with a show stop (spec §4.1): the Relay stands 4 s, in a circuit the player can see 15–30 m away, while that circuit clacks off to emergency light and the player's own room sags. A 10-minute learning window follows (§4.2). A40 stands: a sighting, not a chase. Below, this line's part, asked by 系统设计 on 12-09 for 关卡设计.
+
+**What the player must take from it** (the beat's intent):
+1. **"That is it, over there."** Its shape, its lit lens, and its stance are seen whole, at a distance where it cannot see the player (beyond its 12 m calm sight). No camera move, no cutscene, no words (R8): the clack draws the eye, and it comes from where it stands.
+2. **"Where it works, the lights go out."** The block goes dark while the player watches it stand there. Cause and effect have to be seen together, so the dark block is learned as its ground, not as a failure. Lit cells between the player and the block let the hole read.
+3. **"When my own lights sag, it is near."** The player's room sags in the same few seconds, paired with a Relay they can see. The placard's new line 3 names the act: `IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.`
+4. **"I can leave."** The route away stays open: the show circuit lies off the FLOW route, on its far side (C32). Nothing chases, and no lock-on happens beyond 9 m in the window.
+
+What the player should be able to say afterwards: "It was over there; the lights went out where it stood; my lights dipped while it was near." The round-1 questions (`30_playtest_plan.md` §6, "Round 1 of the lamp build") check exactly this.
+
+What it must never teach:
+- that darkness hides you or it (the shed block is its ground: keep out);
+- that one flickering tube means it (single tubes are decay);
+- that it is safe because it is far away (after the 4 s it goes about its real call).
+
+If the player misses the show stop (looking away, a menu), the window's further pairings teach the same lesson again, and the next encounter tries the show again (at most 3; spec §4.1).
+
+**The legend line for its ground** (on the evacuation plan's legend, beside `YOU ARE HERE`, `STAIR (EXIT)`, `SECURITY DESK (KEY)`; words are 叙事设计's, print 平面视觉's after Red lifts the 11-10 hold):
+- Proposed: `EMERGENCY LIGHTS ONLY: AREA BEING CHECKED. KEEP OUT.` (zh-Hans draft: `只亮应急灯：正在检查的区域，请勿进入。`)
+- It ties to the placard's own fiction, `ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.`, and to 系统设计's proposal that the panel puts the compartment being checked on emergency power. It never says or implies that darkness hides anyone.
+- With a glyph: the two emergency beams, drawn as the map's other legend glyphs are.
+- The arrow legend (TR4, Red yes on 12-09) fits the same set: `WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM`. Line 3, the ground and the arrows then make one system on one sheet: dim means leave; the arrows show where; emergency light means its area. TR4's two lines went in line 3's reprint (in the game 12-09: 16:57 code, 16:59 art). The ground's line waits until the shed circuits are built, so the sheet never promises what the game does not do.
+
+**Older text of this section (superseded by A40 on 10-30, and by A99 on 12-09), kept for reference:**
 
 | | **E1 · Sent by the key (recommended)** | E2 · Seen on a monitor first (later) | E3 · Today's timing |
 |---|---|---|---|
@@ -573,3 +672,102 @@ On Floor 1 the EXIT is in view from the station's doorway (amended 10-22), so th
 - **Phones.** Speaker bass loss; mitigated in §4.5.
 - **The key take feels like a punishment.** It is the floor's one decision point, and it is fair: warnings first (E1), and the EXIT is close on Floor 1.
 - **Scope.** Phase 1 was about 7–9 line-days across five lines (ESTIMATE, before the 10-22 first room). The Front Desk module and wall skin, the forced start stamp and the light-layer fix are not in it yet; 关卡设计 and 游戏视觉 re-estimate M4/V1. Phase 0 (the Phase 0 sheet with G1) removes the v3 sheet's wrong EXIT, now that C22 is in main.
+
+## 14. Whole-game teaching review (2026-12-09)
+
+**Red's request** (2026-12-09, side chat 钥匙箱逻辑设计): "现在在游戏最开始的时候，没有一个introducing的过程，以至于玩家知道如何拿出手机，以及手机是做什么的。我的游戏需要教程设计，我需要你让总控呼唤出教程设计对话对我的这个游戏进行review，思考那些部分的内容是没有被教学的" (Red means: the player does not know how to take the phone out or what it is for).
+
+**How it was checked.** Five read-only reads of the build's code (main as of 12-09), one per area: controls; world verbs and prompts; the threat, its cues and death; the run from launch to B1; the phone. The design docs were used only to find code; nothing was run. The notes, with file and line for every claim, are in `~/FrontRoomsVisualWork/tutorial/whole_game_review/` (`controls.md`, `world_verbs.md`, `threat_sound.md`, `run_structure.md`, `phone_built.md`), in the line's work folder, outside the repo.
+- **T, taught:** a normal first run shows it, in words or on a named control, before it is needed.
+- **H, half:** it is shown late (after the player already did it), only in a menu, only on some platforms, without words, or in words that are wrong.
+- **U, untaught:** nothing shows it.
+- D is the desktop with keyboard and mouse (Mac, Windows, WebGL). P is a pad. Touch is iPhone and iPad.
+
+### 14.1 What a first-time player must know, and where the build teaches it
+
+| # | Lesson | D | P | Touch | Today (evidence in the notes) |
+|---|---|---|---|---|---|
+| 1 | How to start the run | U | U | T | Touch shows `TAP TO START`. The desktop title has no start line, and a click does not start but removes the legend |
+| 2 | Move, look, slow, run, use | H | H | T | One title line on desktop, gone at the first key or click. Pad names show only after the pad is used. Touch has a legend and stick words |
+| 3 | Pause, and where to read the controls again | U | U | H | The pause is the settings sheet, opening on GRAPHICS. The PAUSED card with its legend is never shown |
+| 4 | Captions and the threat readout exist | U | U | U | ASSIST tab, both off by default. There is no volume row |
+| 5 | Who you are, where you are, why you leave, what is here | U | U | U | Nothing, until the plan's fine print `ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.` |
+| 6 | The goal: the EXIT stair; locked; its key at the desk | T | T | T | The forced read, the lit EXIT, `NEEDS STAIR KEY`, the key panel |
+| 7 | The run has no end, and a catch sends you back to LEVEL 0 in a new building | U | U | U | Every sign says "one floor down"; the caught card says `TRY AGAIN` |
+| 8 | The start door locks behind you | H | H | H | `LOCKED` after; `NO REENTRY` is printed on the plan only |
+| 9 | Two keys: which is which, and where | H | H | H | The key on the counter is the door key; both lines say `SECURITY DESK`; the stair key hangs behind the counter. §3b fixes this |
+| 10 | Read the plan for 5 s | H | H | H | The refusal names the plan, not where it hangs or how long. No progress; a rule draws at 5 s, inside the close-up only |
+| 11 | You have a phone, and where it came from | U | U | U | Carried from the first frame; nothing says so. §3b |
+| 12 | How to raise the phone | H | H | H | Named only by `TAB  ·  PHONE` / `Y  ·  PHONE` / a pill in a stored plan's close-up, 5.0–7.5 s in. Touch: no button; the edge swipe works from the first frame with no mark |
+| 13 | What the phone is for: plans you read, the room you are in; Notes; Documents | U | U | U | §3b's card and the transfer at the read |
+| 14 | Phone up: hands full (no E), slow walk; RUN puts it away | U | U | U | Felt only. §3b's card item 3 and beat R4 |
+| 15 | The phone drains only while up, and starts under half | U | U | U | §3b's card item 1 |
+| 16 | Doors open by walking into them | T | T | T | `WALK INTO DOOR` and the title legend |
+| 17 | After an unlock, walk into the ajar door | U | U | U | The leaf stands 10 degrees open with no words, and a second E shows `STEP BACK TO SHUT` |
+| 18 | Shutting a door: look at its free half from close, step back | H | H | H | The legend says "step back". The prompt waits for a hidden condition (the latch half, within 1.4 m, 0.3 s). On touch the 1 s hint can never show |
+| 19 | Why shut doors; which ones it breaks; never brace one | U | U | U | Plan line 2 says to shut them, not why |
+| 20 | A barge and a slam are loud | U | U | U | Different sounds, no words |
+| 21 | Slow is silent, a walk is heard, a run is loud | H | H | H | Desktop and pad: the keys are named, the reasons only on the key-map page. Touch: `SLOW · QUIET STEPS` only. Plan line 1 `WALK, DO NOT RUN.` was half wrong from A36 (a walk is heard at 9 m); **since 12-09** (TR4, in the game) it reads `WALK SLOWLY AND QUIETLY. DO NOT RUN.` |
+| 22 | Noise calls it from afar (one full sprint is enough); glass and the stair key call it at once | U | U | U | No cue when a call goes out. C07's panel tick (decided 10-21) is not built |
+| 23 | It comes anyway: on LEVEL 0 after 150 cells or 180 s, later every few quiet minutes | U | U | U | Hidden by design; nothing says that silence is not safety |
+| 24 | The warnings: your room's lamps dip together, then steps and hum, then the lock-on chime | H | H | H | Plan line 3. The chime is explained only by a caption, off by default. Muted, only the lamps and arrows warn |
+| 25 | In a chase: run 5 s, break its sight, shut a door; the arrows lead to a door | U | U | U | Arrows flow on desktop, turn only on phones, none on WebGL |
+| 26 | The stairwell is safe | H | H | H | Shown by the world, only to a player chased there |
+| 27 | Below LEVEL 0 the station is off the route, and the TV's sound leads to it | U | U | U | Nothing prepares it; LEVEL 0 shows the TV and the key in one room |
+| 28 | Below LEVEL 0 it is out from the start, and the key take calls it at once | U | U | U | LEVEL 0 never shows a warning or a call to a prompt player |
+| 29 | The plan copy on each floor below | H | H | H | It hangs outside the stair, facing away, behind the player walking out; some floors have none |
+| 30 | The wall arrows | H | H | H | The plan's legend said `WALL ARROWS, POINT THE WAY OUT`; **since 12-09** (TR4, in the game) it says `WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM`. They turn only in a warning or chase, and lead to the station before the key |
+| 31 | The charging set, outlets, docking | T | T | T | `NO CHARGER`, `TAKE CHARGER` and its card, `CHARGE PHONE`. On touch the USE disc reads `TAKE` there |
+| 32 | The low-battery tone carries | H | H | H | The charger card only, read after the first warning by most players |
+| 33 | What caught you, and what to do next time | U | U | U | The card shows numbers, no cause |
+| 34 | END RUN in the pause does not ask | U | U | U | The key map's note only |
+| 35 | First-time hints are saved per machine | — | — | — | Stick words, phone cues and key hints never come back on that machine: a second playtester sees none |
+
+### 14.2 The gaps, worst first (how much each hurts the first run)
+
+1. **The opening explains nothing, and the phone has no origin and no lesson** (rows 5, 11–15). The map is the player's main help below LEVEL 0, and 8 of 9 first testers got lost. On touch there is not even a button. → F1.
+2. **B1 changes the rules without a word, and LEVEL 0 never shows the threat** (rows 22–23, 27–29). A prompt player meets the first call, the first warning and the first chase on B1, with nothing rehearsed. → F2, F3, and since 12-09 the show stop (A99, §6): the run's first encounter is a staged sighting, followed by a 10-minute learning window.
+3. **The noise rules, the core lesson, are never said in play on desktop or pad, and plan line 1 is now wrong** (rows 21–22). Deaths feel random because calls give no feedback. → F2, F4.
+4. **A catch teaches nothing, and the stakes are unstated** (rows 7, 33). → F5.
+5. **Muted or deaf play loses half the warnings** (rows 4, 24). Captions are off by default, and phones are often played muted. Red decided on 12-09 that captions stay opt-in in ASSIST and never turn on by themselves (F6), so this gap stays open by design.
+6. **On desktop the first screen and the pause hide the controls** (rows 1–3, 34): no start line, a legend that vanishes at the first key, a pause that opens on GRAPHICS, and END RUN with no question. Red decided on 12-09 not to change these (F7).
+7. **Doors after an unlock, and the hidden pull** (rows 17–20). → F8.
+8. **Two keys, and the stair key's consequence** (rows 9, 22). → §3b, F2.
+9. **The read's 5 s** (row 10). → F9.
+10. **The wall-arrow legend promises more than the arrows do** (row 30), against Red's 10-30 "维持说实话". → F4, decided yes by Red on 12-09.
+11. **The phone's other rules** (rows 14, 15, 32). → §3b's card.
+12. **Playtests: a second tester sees no first-time hints** (row 35). → F10.
+
+### 14.3 Fixes, as tutorial design
+
+Rows TR1–TR11 in `20_requests.md`, "Whole-game review". Red's decisions are marked "Red" and asked in the 12-09 reply.
+- **F1. The reception (§3b).** The last guard's phone lies on the desk; its first take opens a close-up whose card says what it is for and whose row names the raise input; the plan read fills its map; the terminal's sign-in and unlock procedure open the key cabinet (Red's Q1 answer, 12-09). RT1–RT9.
+- **F2. Make the call heard: build C07** (decided 10-21: "device sounds, panel tick, hum returning"; the director raises its Called and Restore events, and nothing listens). When a call goes out: a dry tick from the ceiling of the player's room, caption `[ALARM PANEL CLICKS]`. When it leaves after a felt warning: the hum returns, caption `[HUM RETURNS]`. On LEVEL 0 the stair key's take ticks the reception's own annunciator at once, though A40 holds the send. So the first call is heard in safety, and every later call speaks the same way. TR1.
+- **F3. The plan copy below LEVEL 0 faces the player stepping out** (or hangs inside the safe landing), on every floor below. Its 5 s read stores the floor's plan, with the station, on the phone, so the phone becomes the guide to B1's station (P2 again). The terminal's key register says that on lower floors the stair key hangs at each floor's security post (RT4). TR2.
+- **F4. True words where the keys are named, and on the plan.** The gait words in the legends carry the reason (desktop `SHIFT  SLOW · QUIET`, `CTRL  SPRINT · LOUD`; pad likewise; touch `PAST THE RING · RUN · LOUD`) (TR3). The plan's line 1 becomes `1 WALK SLOWLY AND QUIETLY. DO NOT RUN.` and its arrow legend `WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM`, in the same reprint as line 3: **Red decided yes on 12-09 ("改")**. Words 叙事设计, the re-bake 平面视觉. TR4: **in the game 12-09** (16:57 code, 16:59 art); the gait words (TR3) are not.
+- **F5. The caught card says why it came and how it found you,** in the building's alarm-log voice: why (`ALARM: RUNNING HEARD`, `DOOR SLAMMED`, `GLASS BROKEN`, `STAIR KEY REMOVED`, `ROUTINE PATROL`...), how (`LOCATED: BY SIGHT`, `BY CONTACT`), and what next (`NEXT: LEVEL 0 · NEW BUILDING`). The hunter knows why it came. The card is after the run, not the HUD, so rule 11 holds. **Red decided yes on 12-09: "加，用报警记录的口吻".** TR5.
+- **F6. Captions: not changed.** Red decided on 12-09: "字母由assit 选项里开，永远不要自动开" (captions are turned on in ASSIST, never automatically). Captions stay off by default on every platform and never follow the device's own setting. TR6.
+- **F7. The desktop title and pause: not done.** Red decided on 12-09, "不做": no start line on the desktop title, the pause still opens on GRAPHICS, END RUN still acts at once. TR7.
+- **F8. Doors.** `WALK INTO DOOR` on an unlocked, ajar leaf. No `STEP BACK TO SHUT` where a step back shuts nothing (the EXIT, a leaf just unlocked). The pull prompt shows for any open leaf aimed within 1.4 m, not only its latch half. E1, the first door the player passes, is where the pull is first offered. TR8.
+- **F9. The read's progress.** The read cue grows over the 5 s, as RG4 first asked: the underline under `KEY AT SECURITY DESK.` draws while the close-up stays open, and is whole at 5 s. A player who leaves early sees how far it got. No countdown and no chime. TR9.
+- **F10. Playtests.** The moderator sets STICK HINTS and PHONE HINTS to ON and relaunches between testers (`30_playtest_plan.md`, this line). A RESET HINTS row, or a `-freshPlayer` switch, would make that one step. TR10.
+- **Small, for their owners:** the close-up's TEXT key exists only on a handheld (desktop and pad cannot read the plan as text); the desk monitors' hidden E toggle (keyboard only, no prompt); on touch the USE disc reads `TAKE` on the refused door key and on `CHARGE PHONE`. TR11.
+
+### 14.4 Where this line's own docs promised more than the build
+
+- §3 row 0: the title TV that teaches the tune was removed on 11-12.
+- §3 rows 8–9, §6–§7: the first send no longer follows the key (A40). §3 row 11: no floor number is painted on the landing (`StencilPainter` is never set), and the plan copy hangs outside the stair, facing away.
+- §1 L4 ("walking is silent"): A36 made a walk heard. §1 L10 and the plan's arrow legend: the arrows turn only in a warning or chase.
+- §3a: the tent card prints `PLEASE SIGN IN` (which now fits §3b); the door key's tag words exist only on the HUD panel; there is no tag close-up; "T shows the text" works on a handheld only.
+- `40_phone_teaching.md`: corrected in its §0 on 12-09 (Y not RB; no touch button since A78; no legend or key-map entry for the phone; the first warning after 75 s raised, not 90 s; stairwell receptacles built).
+
+### 14.5 Playtest evidence, 2026-12-06 (two players; QA/Playtest review's report)
+
+Source: `/Volumes/Mac2026/Projects/FrontRooms/Work/FrontRoomsPlaytestWork/2026-12-06/REPORT_zh.md` (QA/Playtest review, local_668298d8, sent to this line on 12-09). Player 1 used an iPad with a pad and the Chinese interface, on site. Player 2 used an iPhone by touch and the English interface, remotely. Times are recording times. The report is evidence, and Red decides the changes. Against §14.2:
+- **Gap 1 (the phone).** Player 1 never noticed `RB  ·  PHONE` in the plan's close-up. Red taught it aloud at 8:18–8:52 ("这个是有说的，你忽略他了"), and the phone was never used again. Player 2 twice could not find themselves on the phone's map. Red, 12:36: "用了一次手机之后就不用了，没什么存在感". §3b's first-take raise and TR12 answer this.
+- **Goal (row 6 is less "taught" than the code suggests).** Player 2 learned from Red at 9:01 that the goal is each floor's stair. Asked at 11:00, they gave something like "listen to the music for clues" (an uncertain transcript). Player 1, 9:19: "感觉就是无垠的空间，但是又什么都没法做". At 13:50 player 1 stood about 10 m from the red EXIT door with the stair key in hand, and walked away. The key says STAIR, the door says EXIT. → TR13, and the pass's destination line (RT4).
+- **Gap 3 (noise).** Player 1 broke two windows at 22:48 and was caught about 20 s later; only afterwards did Red tell them that sound draws it. Red explained the lamps and sounds aloud at 6:39. → TR1, TR3.
+- **Gap 7 (doors).** Red taught the door pull aloud at 20:40. → TR8.
+- **Outlets on LEVEL 0.** Player 1 at 1:30: "插座是干什么呢？为什么要插电？" The charger only comes on B1. Since 12-09 `NO CHARGER` is inert until the phone is taken. After that, the night shift note says the charger is at the security post downstairs (RT1).
+- **Controls.** Red explained the pad's buttons aloud at the start. At 4:28 player 1 needed to be told to aim the crosshair at the TV. → TR7; and §3b's terminal is now the first, brightest thing to aim at.
+- **Language.** In Chinese mode, `KEY AT SECURITY DESK`, `DOOR KEY` / `OPENS THE LOBBY DOORS` and the lost-player sheets were English, and player 1 said at 4:10 that part of the plan "还没翻译成中文". Passed to the session localization.

@@ -42,6 +42,9 @@ public class InspectDef
     public float maxAngle, maxYawOff, fovDelta;
     /// <summary>How far over the eye the camera may rise (m); 0 = high enough to face the target square on (Inspect.SquareRise).</summary>
     public float maxRise;
+    /// <summary>How far under the eye the camera may drop (m); 0 = Inspect.MaxDrop. A face lower than that under a standing eye
+    /// (the reception terminal on the guard's desk, 0.63 m under it) sets more, so its close-up still faces it square on.</summary>
+    public float maxDrop;
     /// <summary>
     /// What the full view shows (tap again, Red 2026-10-30), metres on the face, centred: [width, height] of the content alone,
     /// so a frame around it goes with the room. Empty = the framed size.
@@ -143,6 +146,7 @@ public class InspectDef
     public float MaxAngleFor(float faceY) => maxAngle > 0f ? maxAngle : faceY > HighFaceY ? DefaultMaxAngleHigh : DefaultMaxAngle;
     public float MaxYawOff => maxYawOff > 0f ? maxYawOff : DefaultMaxYawOff;
     public float MaxRise => maxRise > 0f ? maxRise : FrontRoomsShotTimings.Inspect.SquareRise;
+    public float MaxDrop => maxDrop > 0f ? maxDrop : FrontRoomsShotTimings.Inspect.MaxDrop;
     public bool HasContent => content != null && content.Length >= 2 && content[0] > 0f && content[1] > 0f;
     public float FovDelta => fovDelta != 0f ? fovDelta : Kind == InspectKind.Object ? DefaultFovObject : Kind == InspectKind.Peek ? 0f : DefaultFovFlat;
     public float Reach => reach > 0f ? reach : DefaultReach;

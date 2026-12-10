@@ -35,6 +35,14 @@ namespace FrontRooms.Audio
         /// −6 dB under a W1 groan or W2 steps and hum, −12 dB in a chase.</summary>
         public static float DuckDb;
 
+        /// <summary>
+        /// Red 2026-12-09 (relayed by 教程设计, set by 关卡设计's reception desk, FrontRooms3DGame.Reception.cs): "去操作电脑之后，电视机就关掉
+        /// 声音". While true every Beacon fades to silence as it does out of sight (0.4 s) and stays silent, its picture playing on;
+        /// the game sets it from the player's first use of floor 1's terminal and clears it at a new run and off floor 1. The key
+        /// take's power-off still sounds. TitleTV is never muted.
+        /// </summary>
+        public static bool BeaconMuted;
+
         public FrontRoomsScreenVideo screen;
         public Transform listener;
         public FrontRoomsMapWorld map;
@@ -57,7 +65,7 @@ namespace FrontRooms.Audio
 
         // Statics survive a play session when domain reload is off: start each one clean.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { active.Clear(); holding = false; holdExempt = null; DuckDb = 0f; }
+        static void ResetStatics() { active.Clear(); holding = false; holdExempt = null; DuckDb = 0f; BeaconMuted = false; }
 
         /// <summary>Seconds 0-16 into the playing WTCZ loop (its FMOD timeline), or -1 while no sounding screen plays.
         /// A screen held by EXAMINE stops its timeline, so the clock is read from one still playing (the inspected set)
@@ -188,7 +196,7 @@ namespace FrontRooms.Audio
             // Where the sound comes from and how much of it: the set in sight (or any TitleTV), else the doorway.
             var wantFar = beacon && !inSight && farRoute;
             var handheld = FrontRoomsHandheld.Active;
-            var targetLevel = !beacon || inSight || farRoute ? 1f : 0f;
+            var targetLevel = (!beacon || inSight || farRoute) && !(beacon && BeaconMuted) ? 1f : 0f;
             var targetGain = wantFar ? PathGainDb(farMetres, farDoors, handheld) : 0f;
             var targetCutoff = wantFar ? PathCutoffHz(farMetres, farDoors, handheld) : 22000f;
             var targetPos = wantFar ? portal + Vector3.up * EarHeight : p;

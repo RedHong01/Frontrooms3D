@@ -32,6 +32,11 @@ using UnityEngine;
 ///   end shows the same picture.
 /// - ReduceEffects (REDUCE SCREEN EFFECTS, FrontRoomsPhoneSettings.EffectsOff): no glare while the screen is lit (the
 ///   window's reflection and the front polarizer's sheen of the room's lamps), so it reads as the spec's colours alone.
+/// - Driven: the panel's own material is marked driven (_Driven 1) as it is made, before the first draw, so everything above
+///   shows as before. A handset no screen drives keeps the kit's shared Prop_PhoneLCD, whose _Driven is the shader's 0: its
+///   backlight is off, the glass showing the look's unlit colour and the room's glare, as the held glass before a wake (the
+///   last guard's phone on the reception's counter until the take: 平面视觉's finding of 2026-12-09, its glass lit a flat
+///   cyan-green in every capture; 教程设计's RT3, the handset reads by its silhouette and its glass is dark until the take).
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class FrontRoomsPhoneLcd : MonoBehaviour
@@ -83,6 +88,7 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
     static readonly int BacklightId = Shader.PropertyToID("_Backlight");
     static readonly int LookId = Shader.PropertyToID("_Look");
     static readonly int DeadId = Shader.PropertyToID("_Dead");
+    static readonly int DrivenId = Shader.PropertyToID("_Driven");
     static readonly int ReduceId = Shader.PropertyToID("_Reduce");
     static readonly int RaisedTurnId = Shader.PropertyToID("_RaisedTurn");
     static readonly int RaisedWeightId = Shader.PropertyToID("_RaisedWeight");
@@ -120,6 +126,9 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
                         material = new Material(shader);
                     }
                     material.name = LcdSlot + " (screen)";
+                    // this panel is driven from here on (the shader's _Driven; the shared material's 0 keeps an undriven
+                    // handset's backlight off): set before the material reaches a renderer, so no frame draws it undriven
+                    material.SetFloat(DrivenId, 1f);
                 }
                 mats[i] = material;
                 r.sharedMaterials = mats;

@@ -17,7 +17,11 @@ using UnityEngine.UI;
 ///     keyboard, a Mac keyboard, WebGL and a keyboard on a handheld, a pad (Xbox or PlayStation words), touch soft keys;
 ///   - touch is a hook for interaction design (TOUCH_NOTES): <see cref="TapViewport"/>, <see cref="Swipe"/>, <see cref="Back"/>;
 ///   - the phone close-up (Red 10-30 11:00 / 11:1x, mock EC03 v3): the picture at 95 % of the full height, centred, the dark
-///     tube surround filling the sides (two plain bands under every HUD element), no TEXT chip, BACK the only control.
+///     tube surround filling the sides (two plain bands under every HUD element), no TEXT chip, BACK the only control;
+///   - the iPad's TEXT panel reads in the player's language (2026-12-09, research/localization/README.md section 10.2 row 1: it
+///     showed the terminal's English lines, which the panel's table lookup could not match, with one stray 保安台): on a handheld
+///     the transcript is the current panel laid out from the player's own copy of the set (FrontRoomsTerminalScreen.
+///     PanelTranscriptIn), the screen's own lines when it already shows that language or no copy exists. Desktop as before.
 /// INERT until a desk is a terminal (FrontRoomsTerminalScreen.Attach; level design picks the desks): with no terminal the
 /// hooks never find one and nothing else changes. No sound here (rule 24; sound design listens to the terminal's events).
 /// Allocation-free per frame while reading (strings only when the screen changes).
@@ -51,6 +55,7 @@ public static class FrontRoomsInspectTerminal
     static string useKeyPath;
     static ButtonControl useKeyControl;
     static int transcriptVersion = -1;
+    static string transcriptCode;
     static float bandAlpha;
     static Canvas bandCanvas;
     static RectTransform bandLeft, bandRight;
@@ -72,6 +77,7 @@ public static class FrontRoomsInspectTerminal
         useKeyPath = null;
         useKeyControl = null;
         transcriptVersion = -1;
+        transcriptCode = null;
         bandAlpha = 0f;
         bandCanvas = null;
         bandLeft = bandRight = null;
@@ -151,6 +157,7 @@ public static class FrontRoomsInspectTerminal
         reading = t;
         refused = ThreatPerceivable;
         transcriptVersion = -1;
+        transcriptCode = null;
         ApplyNames(t, true);
         t.BeginReading();
         PushTranscript();
@@ -169,6 +176,7 @@ public static class FrontRoomsInspectTerminal
         refused = false;
         FrontRoomsInspectCatalog.SetTranscript(FrontRoomsInspectCatalog.TerminalTranscript, null);
         transcriptVersion = -1;
+        transcriptCode = null;
         if (t != null) t.EndReading();
     }
 
@@ -438,31 +446,45 @@ public static class FrontRoomsInspectTerminal
         }
     }
 
-    /// <summary>Touch: HELP names the gestures; row 25 is CUA's short form (soft keys, the machine's words).</summary>
+    /// <summary>
+    /// Touch: HELP names the gestures; row 25 is CUA's short form (soft keys, the machine's words). The gesture words were
+    /// hard-coded here (localization README 10.2, latent); they are the set's own now (FrontRoomsTerminalContent.Words: tapItem,
+    /// tapAgain, swipe, the soft keys' softCancel and softHelp), which the machine reads on touch itself (FrontRoomsTerminal.Name),
+    /// so they follow the set's language; this namer answers with their defaults for anyone else. EXIT is the touch HUD's BACK
+    /// button as the HUD prints it (FrontRoomsLanguage.T("BACK"), FrontRoomsTouchControlsView.UseVerb); the machine takes the set's
+    /// own word for it where the terminal's face cannot draw the HUD's. SIDE has no gesture (left out).
+    /// </summary>
     static string TouchNames(TerminalAction a)
     {
         switch (a)
         {
-            case TerminalAction.Move: return "Tap an item";
-            case TerminalAction.Select: return "Tap it again";
-            case TerminalAction.Page: return "Swipe";
-            case TerminalAction.Cancel: return "Cancel";
-            case TerminalAction.Exit: return "BACK";
-            case TerminalAction.Help: return "Help";
-            default: return null;
+            case TerminalAction.Side: return null;
+            case TerminalAction.Exit: return FrontRoomsLanguage.T("BACK");
+            default: return FrontRoomsTerminal.TouchWord(a, DefaultWords);
         }
     }
 
+    static readonly FrontRoomsTerminalContent.Words DefaultWords = new FrontRoomsTerminalContent.Words();
+
     // ---------------------------------------------------------------- the transcript (desktop and iPad TEXT, C24)
+
+    /// <summary>
+    /// The language the TEXT panel reads in: on a handheld (the iPad: no TEXT on a phone terminal) the player's
+    /// (FrontRoomsLanguage.Current), so the panel is built from that language's copy of the set even while the tube shows another
+    /// (localization README 10.2 row 1); null elsewhere: the screen's own lines, as before.
+    /// </summary>
+    static string TextLanguage => FrontRoomsHandheld.Active && FrontRoomsLanguage.Current != null ? FrontRoomsLanguage.Current.Code : null;
 
     static void PushTranscript()
     {
         if (reading == null || reading.Grid == null) return;
         if (reading.ReadClassNow == FrontRoomsTerminalScreen.ReadClass.Phone) return;   // no TEXT on a phone terminal (Red 11:00)
         var v = reading.Grid.Version;
-        if (v == transcriptVersion) return;
+        var code = TextLanguage;
+        if (v == transcriptVersion && code == transcriptCode) return;
         transcriptVersion = v;
-        var text = reading.PanelTranscript;
+        transcriptCode = code;
+        var text = code != null ? reading.PanelTranscriptIn(code) : reading.PanelTranscript;
         FrontRoomsInspectCatalog.SetTranscript(FrontRoomsInspectCatalog.TerminalTranscript, string.IsNullOrEmpty(text) ? null : text.Split('\n'));
     }
 

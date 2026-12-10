@@ -469,7 +469,7 @@ public static class FrontRoomsInspect
             maxAngle = d.MaxAngleFor(f.position.y),
             maxYawOff = d.MaxYawOff,
             distMaxA = d.DistMaxA,
-            minY = eye.position.y - FrontRoomsShotTimings.Inspect.MaxDrop,
+            minY = eye.position.y - d.MaxDrop,   // Inspect.MaxDrop unless the def sets its own (InspectDef.maxDrop)
             maxY = eye.position.y + d.MaxRise,
             dist = d.dist,
             sweep = withWorld ? SweepDelegate : null,

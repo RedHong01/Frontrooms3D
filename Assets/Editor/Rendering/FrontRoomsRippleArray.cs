@@ -16,7 +16,8 @@ using UnityEngine;
 /// texels under it: the footprint table in FR_Ripple_Stats.json assumes exactly that), trilinear, aniso 16, repeat,
 /// no global mip limit. Formats per slice: Standalone BC5 (1 byte a texel), iOS and Android EAC_RG (two 11-bit
 /// channels, 1 byte a texel), WebGL RG16 (R8G8 is core in WebGL2; BC5 needs an extension mobile browsers lack). A sheet
-/// another tier uses is a 32 px stub on that platform, so no tier carries another tier's loop: desktop 21.3 MiB (Fine)
+/// another tier uses is a stub on that platform (32 px a slice on desktop; 64 px on iOS, Android and WebGL, where Unity
+/// 6000.6.3f1 crashes importing the 64-slice Fine sheets at 32: StubHandheld), so no tier carries another tier's loop: desktop 21.3 MiB (Fine)
 /// + 2.7 (Long); phones 2.7 (FinePhone) + 2.7 (Long); WebGL 5.3 (FinePhone, RG16) + 1.3 (Long at 64 px).
 ///
 /// The generator writes these rules into each sheet's .meta, so an import needs nothing else. This is not an
@@ -29,6 +30,10 @@ public static class FrontRoomsRippleArray
 {
     public const string Folder = "Assets/Resources/Rendering/Water";
     public const int Stub = 32;
+    /// <summary>The stub of a desktop sheet on iOS, Android and WebGL: 64 px a slice. At 32 px Unity 6000.6.3f1 segfaults importing the
+    /// 64-slice Fine sheets for those targets (TextureData::FeedHash under ComputeTextureCompressionKey; the store line's iOS 23
+    /// build, 12-05; reproduced and 64 px verified for iOS and WebGL in a scratch project, 12-09). 0.26 MiB a sheet, never sampled.</summary>
+    public const int StubHandheld = 64;
 
     sealed class Rule
     {
@@ -38,7 +43,7 @@ public static class FrontRoomsRippleArray
 
     static readonly Rule[] Rules =
     {
-        new Rule { name = "FR_Ripple_Fine", slice = 512, cols = 8, standalone = 512, phone = Stub, webgl = Stub },
+        new Rule { name = "FR_Ripple_Fine", slice = 512, cols = 8, standalone = 512, phone = StubHandheld, webgl = StubHandheld },
         new Rule { name = "FR_Ripple_FinePhone", slice = 256, cols = 8, standalone = Stub, phone = 256, webgl = 256 },
         new Rule { name = "FR_Ripple_Long", slice = 128, cols = 16, standalone = 128, phone = 128, webgl = 64 },
     };

@@ -1,7 +1,5 @@
 # 한국어. AI draft 2026-10-30, needs a native check before a public release (D4). English, tab, translation, tab, note. research/localization/README.md
-1 WALK, DO NOT RUN.	1 걸으십시오. 뛰지 마십시오.	TEXT panel
 2 CLOSE DOORS BEHIND YOU.	2 지나온 문을 닫으십시오.	TEXT panel
-3 IF THE LIGHTS DIM, LEAVE THE AREA.	3 조명이 어두워지면 그 구역을 떠나십시오.	TEXT panel
 30 FPS saves battery and heat; 60 FPS moves more smoothly.	30 FPS는 배터리와 발열을 줄이고, 60 FPS는 더 부드럽게 움직입니다.
 4 EXIT BY STAIR, ONE FLOOR DOWN.	4 계단으로 한 층 아래로 대피하십시오.	TEXT panel
 4 STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.	4 계단 문은 잠겨 있습니다. 열쇠는 경비 데스크에 있습니다.	TEXT panel
@@ -126,8 +124,6 @@ Keep the stick inside its ring: you walk slowly, and slow steps are not heard.	�
 LANGUAGE	언어
 LAYOUT	배치
 LEGEND	범례	TEXT panel, region head
-LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT	범례: 현재 위치 · 계단 (출구), 한 층 아래 · 경비 데스크 (열쇠) · 벽 화살표, 나가는 길 표시	TEXT panel
-LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT	범례: 현재 위치 · 계단 (출구), 한 층 아래 · 벽 화살표, 나가는 길 표시	TEXT panel
 LEVEL 0	0층
 LEVEL 0 · SHEET A-2 OF 4 · PRINTED 11/89	0층 · 도면 A-2 (총 4장) · 인쇄 11/89	TEXT panel
 LEVEL 4 / OFFICE	4층 / 사무실
@@ -413,7 +409,6 @@ REENTRY ON THIS FLOOR	이 층으로 재진입 가능	world text, 95 §5 (叙事�
 SILENT ALARM: REMOVAL SIGNALS PANEL	무음 경보: 제거 시 패널에 신호	world text, 95 §5 (叙事设计 2026-11-03); AI draft
 THIS DOOR TO REMAIN UNLOCKED DURING BUSINESS HOURS	영업시간 중 이 문을 잠그지 마십시오	world text, 95 §5 (叙事设计 2026-11-03); AI draft
 SECURITY	경비	world text, 95 §5 (叙事设计 2026-11-03); AI draft
-PLEASE SIGN IN	방문 기록을 남겨 주십시오	world text, 95 §5 (叙事设计 2026-11-03); AI draft
 ALARM\nZONE	경보\n구역	world text, 95 §5 (叙事设计 2026-11-03); AI draft
 ALARM WILL SOUND	열면 경보 울림	world text, 95 §5 (叙事设计 2026-11-03); AI draft
 TROUBLE	고장	world text, 95 §5 (叙事设计 2026-11-03); AI draft
@@ -617,3 +612,18 @@ Words beside the raised phone that name its keys, when you play with a keyboard 
 PHONE BY TAP	탭으로 전화기	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
 A tap on the groove at the right edge brings the phone; a tap on its plastic puts it away.	오른쪽 가장자리의 홈을 탭하면 전화기가 나오고, 전화기의 플라스틱 테두리를 탭하면 치웁니다.	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
 PUT AWAY	치우기	phone first-time cue L3, A78 on touch: three chevrons over the word on the raised phone's left plastic, at its first raises until the first push aside (交互设计's GESTURE_SPEC sections 16-17; Red 2026-12-05 00:39, question 2); must fit 59-70 pt in Bayon 17, else the chevrons show alone; AI draft 2026-12-05, 叙事设计 to sign
+# localization 2026-12-09 (README §10.2 rows 2, 10, 12): strings that reach T through constants and had no row. UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it.
+KEY AT SECURITY DESK	열쇠는 경비 데스크에	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; RG5 placeholder: line 2 on a locked reception door without the door key, and the reception doors' prompt after LOCKED; words as plan line 4
+SIGN IN AT THE TERMINAL	단말기에 방문 기록을 남기십시오	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; 12-09 placeholder: the shut reception key cabinet's prompt after LOCKED (FrontRoomsMapWorld.ReceptionDesk.cs)
+DOOR KEY	문 열쇠	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; RG5/RG7 placeholder: the door key's HUD panel label, and line 2 on a reception door with the key
+OPENS THE LOBBY DOORS	로비 문을 연다	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; RG5 placeholder: the door key's HUD panel meta, as OPENS THE STAIR DOOR
+READ THE EVACUATION PLAN	대피도를 읽으십시오	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; RG5 placeholder: the door key's prompt before the plan is read (where TAKE KEY would be)
+[ALARM CHIME: YOU ARE SEEN]	[경보음: 발각됨]	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; caption (声音设计, FrontRoomsSoundDirector.cs relay lock-on)
+AS HIGH	높음 동급	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; settings note under ULTRA, desktop QUALITY (ULTRA sets what HIGH sets); 叙事设计's item 8 asks whether it stays; width not measured
+3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.	3 모든 조명이 한꺼번에 어두워지면 그 구역을 떠나십시오.	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; W1 placard line 3 (Red-approved English, relayed by 平面视觉 from 系统设计 12-09) and the TEXT panel; the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
+1 WALK SLOWLY AND QUIETLY. DO NOT RUN.	1 천천히 조용히 걸으십시오. 뛰지 마십시오.	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; W1 placard and TEXT panel (Red-approved English, relayed by 教程设计, TR4); the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM	범례: 현재 위치 · 계단 (출구), 한 층 아래 · 경비 데스크 (열쇠) · 벽 화살표, 조명이 어두워지면 길 표시	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; W1 placard and TEXT panel (Red-approved English, relayed by 教程设计, TR4); the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM	범례: 현재 위치 · 계단 (출구), 한 층 아래 · 벽 화살표, 조명이 어두워지면 길 표시	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; W1 placard and TEXT panel (Red-approved English, relayed by 教程设计, TR4); the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
+AFTER HOURS · SIGN IN AT THE TERMINAL BEHIND THE DESK →	업무 시간 외 · 데스크 뒤 단말기에 방문 기록을 남기십시오 →	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; English is 教程设计's placeholder (research/tutorial/20_requests.md RT4); the tent card in the station paper atlas (W11), → points to the visitor's right; re-baked by 平面视觉 (VL571), in the game 12-09 13:52 (station_paper_1209), PLEASE SIGN IN retired
+MATCH LINE — SEE SHEET A-{0}	매치라인 — 연결 도면 A-{0}	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; EGRESS live sheet (lost-player sheet), the match line's label; 平面视觉's egress_words generator cuts the head at {0} as it cuts SHEET A- (keep {0} last: the game sets only digits after it); the sheet word as in LEVEL 0 · SHEET A-2 OF 4; the TEXT panel once 游戏视觉 composes it (README §10.2 row 6)
+SCALE: {0}	축척: {0}	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; EGRESS live sheet's first note; {0} = the inch scale (1/16" = 1'-0"), a US format that stays (L3); the word as in NOT TO SCALE; the TEXT panel once 游戏视觉 composes it (README §10.2 row 6)

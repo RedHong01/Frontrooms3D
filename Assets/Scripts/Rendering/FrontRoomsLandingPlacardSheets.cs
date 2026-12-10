@@ -49,7 +49,7 @@ public static class FrontRoomsLandingPlacardSheets
 
     static readonly Sheet[] Full =
     {
-        // sheetA_B1: print md5 4a2fea23, glow md5 9d3a9480, examine.json md5 cbcfbf91; packed print sha1 e3973cbe = the base
+        // sheetA_B1: print md5 2db0a9d6, glow md5 9d3a9480, examine.json md5 b3698c9e; packed print sha1 1c42b036 = the base
         new Sheet
         {
             level = "B1", full = true, folder = "sheetA_B1",
@@ -66,15 +66,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door, padlocked)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B1 · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -87,7 +87,7 @@ public static class FrontRoomsLandingPlacardSheets
                 296f, 241f, 118f, 20f, 3.6f,   // titleblock
             },
         },
-        // sheetA_B2: print md5 93417be1, glow md5 9d3a9480, examine.json md5 183bfe13; packed print sha1 f538326b = the base + 2 patches
+        // sheetA_B2: print md5 e1c3c6a6, glow md5 9d3a9480, examine.json md5 6a54bf20; packed print sha1 dd5bade7 = the base + 2 patches
         new Sheet
         {
             level = "B2", full = true, folder = "sheetA_B2",
@@ -113,15 +113,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door, padlocked)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B2 · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -134,7 +134,7 @@ public static class FrontRoomsLandingPlacardSheets
                 296f, 241f, 118f, 20f, 3.6f,   // titleblock
             },
         },
-        // sheetA_B3: print md5 8a571b03, glow md5 9d3a9480, examine.json md5 8b7b739b; packed print sha1 52af0089 = the base + 2 patches
+        // sheetA_B3: print md5 e58b157b, glow md5 9d3a9480, examine.json md5 eebe05d0; packed print sha1 e287b85b = the base + 2 patches
         new Sheet
         {
             level = "B3", full = true, folder = "sheetA_B3",
@@ -160,15 +160,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door, padlocked)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B3 · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -181,7 +181,7 @@ public static class FrontRoomsLandingPlacardSheets
                 296f, 241f, 118f, 20f, 3.6f,   // titleblock
             },
         },
-        // sheetA_B4: print md5 d08fcf20, glow md5 9d3a9480, examine.json md5 57f8d1b4; packed print sha1 ffbf09b0 = the base + 2 patches
+        // sheetA_B4: print md5 46567d20, glow md5 9d3a9480, examine.json md5 7eae4b54; packed print sha1 89150ce8 = the base + 2 patches
         new Sheet
         {
             level = "B4", full = true, folder = "sheetA_B4",
@@ -207,15 +207,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door, padlocked)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B4 · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -228,7 +228,7 @@ public static class FrontRoomsLandingPlacardSheets
                 296f, 241f, 118f, 20f, 3.6f,   // titleblock
             },
         },
-        // sheetA_B5: print md5 cd9c62d1, glow md5 9d3a9480, examine.json md5 936d32b0; packed print sha1 dab3ab85 = the base + 2 patches
+        // sheetA_B5: print md5 243046bf, glow md5 9d3a9480, examine.json md5 c8c1928d; packed print sha1 993a6ade = the base + 2 patches
         new Sheet
         {
             level = "B5", full = true, folder = "sheetA_B5",
@@ -254,15 +254,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door, padlocked)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B5 · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -275,7 +275,7 @@ public static class FrontRoomsLandingPlacardSheets
                 296f, 241f, 118f, 20f, 3.6f,   // titleblock
             },
         },
-        // sheetA_B6: print md5 05a25f1b, glow md5 9d3a9480, examine.json md5 f23f5cd4; packed print sha1 68f5c716 = the base + 2 patches
+        // sheetA_B6: print md5 81864559, glow md5 9d3a9480, examine.json md5 db324137; packed print sha1 b7e6e2a1 = the base + 2 patches
         new Sheet
         {
             level = "B6", full = true, folder = "sheetA_B6",
@@ -301,15 +301,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door, padlocked)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B6 · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -322,7 +322,7 @@ public static class FrontRoomsLandingPlacardSheets
                 296f, 241f, 118f, 20f, 3.6f,   // titleblock
             },
         },
-        // sheetA_B7: print md5 e1ae76cf, glow md5 9d3a9480, examine.json md5 bbd661fb; packed print sha1 ee72c7fe = the base + 2 patches
+        // sheetA_B7: print md5 cb174597, glow md5 9d3a9480, examine.json md5 8886a05d; packed print sha1 41040de3 = the base + 2 patches
         new Sheet
         {
             level = "B7", full = true, folder = "sheetA_B7",
@@ -348,15 +348,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door, padlocked)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B7 · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -369,7 +369,7 @@ public static class FrontRoomsLandingPlacardSheets
                 296f, 241f, 118f, 20f, 3.6f,   // titleblock
             },
         },
-        // sheetA_B8: print md5 28fa7079, glow md5 9d3a9480, examine.json md5 7c87548f; packed print sha1 ec77bd3b = the base + 2 patches
+        // sheetA_B8: print md5 649b8d21, glow md5 9d3a9480, examine.json md5 c003139c; packed print sha1 008443e9 = the base + 2 patches
         new Sheet
         {
             level = "B8", full = true, folder = "sheetA_B8",
@@ -395,15 +395,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door, padlocked)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B8 · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -416,7 +416,7 @@ public static class FrontRoomsLandingPlacardSheets
                 296f, 241f, 118f, 20f, 3.6f,   // titleblock
             },
         },
-        // sheetA_B9: print md5 e0792794, glow md5 9d3a9480, examine.json md5 3036bee7; packed print sha1 84511286 = the base + 2 patches
+        // sheetA_B9: print md5 28f6a516, glow md5 9d3a9480, examine.json md5 77538b63; packed print sha1 fa4123b0 = the base + 2 patches
         new Sheet
         {
             level = "B9", full = true, folder = "sheetA_B9",
@@ -442,15 +442,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door, padlocked)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B9 · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -463,7 +463,7 @@ public static class FrontRoomsLandingPlacardSheets
                 296f, 241f, 118f, 20f, 3.6f,   // titleblock
             },
         },
-        // sheetA_B10plus: print md5 a56c81fc, glow md5 9d3a9480, examine.json md5 cd777876; packed print sha1 1cc62d59 = the base + 4 patches
+        // sheetA_B10plus: print md5 9e5cab85, glow md5 9d3a9480, examine.json md5 799a826b; packed print sha1 ac156439 = the base + 4 patches
         new Sheet
         {
             level = "B10+", full = true, folder = "sheetA_B10plus",
@@ -493,15 +493,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door, padlocked)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B10+ · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -518,7 +518,7 @@ public static class FrontRoomsLandingPlacardSheets
 
     static readonly Sheet[] Phase0 =
     {
-        // sheetA_phase0_B1: print md5 de71fb94, glow md5 ed18539e, examine.json md5 d1f18872; packed print sha1 753b1985 = the base
+        // sheetA_phase0_B1: print md5 902e0c4b, glow md5 ed18539e, examine.json md5 9614a341; packed print sha1 cfd1db57 = the base
         new Sheet
         {
             level = "B1", full = false, folder = "sheetA_phase0_B1",
@@ -534,15 +534,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 EXIT BY STAIR, ONE FLOOR DOWN.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B1 · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -555,7 +555,7 @@ public static class FrontRoomsLandingPlacardSheets
                 296f, 241f, 118f, 20f, 3.6f,   // titleblock
             },
         },
-        // sheetA_phase0_B2: print md5 c6232115, glow md5 ed18539e, examine.json md5 1126d56e; packed print sha1 5ae7e3f5 = the base + 2 patches
+        // sheetA_phase0_B2: print md5 1e5193d3, glow md5 ed18539e, examine.json md5 d65527e7; packed print sha1 64ded930 = the base + 2 patches
         new Sheet
         {
             level = "B2", full = false, folder = "sheetA_phase0_B2",
@@ -580,15 +580,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 EXIT BY STAIR, ONE FLOOR DOWN.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B2 · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -601,7 +601,7 @@ public static class FrontRoomsLandingPlacardSheets
                 296f, 241f, 118f, 20f, 3.6f,   // titleblock
             },
         },
-        // sheetA_phase0_B3: print md5 6c65e24c, glow md5 ed18539e, examine.json md5 9b4cea0f; packed print sha1 d56dc1ec = the base + 2 patches
+        // sheetA_phase0_B3: print md5 87ab5d39, glow md5 ed18539e, examine.json md5 a61f4a2e; packed print sha1 4d722ef9 = the base + 2 patches
         new Sheet
         {
             level = "B3", full = false, folder = "sheetA_phase0_B3",
@@ -626,15 +626,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 EXIT BY STAIR, ONE FLOOR DOWN.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B3 · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -647,7 +647,7 @@ public static class FrontRoomsLandingPlacardSheets
                 296f, 241f, 118f, 20f, 3.6f,   // titleblock
             },
         },
-        // sheetA_phase0_B4: print md5 2766e195, glow md5 ed18539e, examine.json md5 2b5c026a; packed print sha1 665abac9 = the base + 2 patches
+        // sheetA_phase0_B4: print md5 a7c68b7c, glow md5 ed18539e, examine.json md5 499ff333; packed print sha1 8d5ecbf9 = the base + 2 patches
         new Sheet
         {
             level = "B4", full = false, folder = "sheetA_phase0_B4",
@@ -672,15 +672,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 EXIT BY STAIR, ONE FLOOR DOWN.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B4 · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -693,7 +693,7 @@ public static class FrontRoomsLandingPlacardSheets
                 296f, 241f, 118f, 20f, 3.6f,   // titleblock
             },
         },
-        // sheetA_phase0_B5: print md5 8f279860, glow md5 ed18539e, examine.json md5 0390fca7; packed print sha1 8a0666bf = the base + 2 patches
+        // sheetA_phase0_B5: print md5 70903cda, glow md5 ed18539e, examine.json md5 b8bfe39a; packed print sha1 85d1fc67 = the base + 2 patches
         new Sheet
         {
             level = "B5", full = false, folder = "sheetA_phase0_B5",
@@ -718,15 +718,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 EXIT BY STAIR, ONE FLOOR DOWN.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B5 · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -739,7 +739,7 @@ public static class FrontRoomsLandingPlacardSheets
                 296f, 241f, 118f, 20f, 3.6f,   // titleblock
             },
         },
-        // sheetA_phase0_B6: print md5 12e1f48e, glow md5 ed18539e, examine.json md5 5e06d204; packed print sha1 53252d72 = the base + 2 patches
+        // sheetA_phase0_B6: print md5 8c8c60be, glow md5 ed18539e, examine.json md5 6bf89481; packed print sha1 2774406a = the base + 2 patches
         new Sheet
         {
             level = "B6", full = false, folder = "sheetA_phase0_B6",
@@ -764,15 +764,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 EXIT BY STAIR, ONE FLOOR DOWN.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B6 · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -785,7 +785,7 @@ public static class FrontRoomsLandingPlacardSheets
                 296f, 241f, 118f, 20f, 3.6f,   // titleblock
             },
         },
-        // sheetA_phase0_B7: print md5 9c81fed7, glow md5 ed18539e, examine.json md5 9bd1ab7f; packed print sha1 5b219fa9 = the base + 2 patches
+        // sheetA_phase0_B7: print md5 8feba651, glow md5 ed18539e, examine.json md5 f87fa3b4; packed print sha1 63b52f00 = the base + 2 patches
         new Sheet
         {
             level = "B7", full = false, folder = "sheetA_phase0_B7",
@@ -810,15 +810,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 EXIT BY STAIR, ONE FLOOR DOWN.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B7 · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -831,7 +831,7 @@ public static class FrontRoomsLandingPlacardSheets
                 296f, 241f, 118f, 20f, 3.6f,   // titleblock
             },
         },
-        // sheetA_phase0_B8: print md5 ee7224b2, glow md5 ed18539e, examine.json md5 8547174d; packed print sha1 eb215e6d = the base + 2 patches
+        // sheetA_phase0_B8: print md5 d2452434, glow md5 ed18539e, examine.json md5 f4473510; packed print sha1 1c8977b2 = the base + 2 patches
         new Sheet
         {
             level = "B8", full = false, folder = "sheetA_phase0_B8",
@@ -856,15 +856,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 EXIT BY STAIR, ONE FLOOR DOWN.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B8 · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -877,7 +877,7 @@ public static class FrontRoomsLandingPlacardSheets
                 296f, 241f, 118f, 20f, 3.6f,   // titleblock
             },
         },
-        // sheetA_phase0_B9: print md5 3eb86942, glow md5 ed18539e, examine.json md5 62e0cc18; packed print sha1 ceebd19e = the base + 2 patches
+        // sheetA_phase0_B9: print md5 af6fd2f3, glow md5 ed18539e, examine.json md5 9e6e7402; packed print sha1 30dcf0fe = the base + 2 patches
         new Sheet
         {
             level = "B9", full = false, folder = "sheetA_phase0_B9",
@@ -902,15 +902,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 EXIT BY STAIR, ONE FLOOR DOWN.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B9 · SHEET A-2 OF 4 · PRINTED 11/89",
@@ -923,7 +923,7 @@ public static class FrontRoomsLandingPlacardSheets
                 296f, 241f, 118f, 20f, 3.6f,   // titleblock
             },
         },
-        // sheetA_phase0_B10plus: print md5 3cb05b83, glow md5 ed18539e, examine.json md5 66a95eb5; packed print sha1 148cb92a = the base + 4 patches
+        // sheetA_phase0_B10plus: print md5 d0265dba, glow md5 ed18539e, examine.json md5 f30204a9; packed print sha1 e4a80a5c = the base + 4 patches
         new Sheet
         {
             level = "B10+", full = false, folder = "sheetA_phase0_B10plus",
@@ -952,15 +952,15 @@ public static class FrontRoomsLandingPlacardSheets
                 "\u0001EXIT (over the stair door)",
                 "STAIR A",
                 "\u0002LEGEND",
-                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT",
+                "LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM",
                 "TYPICAL FLOOR · NOT TO SCALE",
                 "THIS FLOOR MAY DIFFER FROM PLAN",
                 "\u0002IN CASE OF ALARM",
                 "IN CASE OF ALARM",
                 "ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.",
-                "1 WALK, DO NOT RUN.",
+                "1 WALK SLOWLY AND QUIETLY. DO NOT RUN.",
                 "2 CLOSE DOORS BEHIND YOU.",
-                "3 IF THE LIGHTS DIM, LEAVE THE AREA.",
+                "3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.",
                 "4 EXIT BY STAIR, ONE FLOOR DOWN.",
                 "\u0002TITLE BLOCK",
                 "LEVEL B10+ · SHEET A-2 OF 4 · PRINTED 11/89",

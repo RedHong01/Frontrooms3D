@@ -14,6 +14,15 @@ using UnityEngine.Video;
 [DisallowMultipleComponent]
 public sealed class FrontRoomsScreenVideo : MonoBehaviour
 {
+    /// <summary>
+    /// The shared ad's source: the file every screen and bank names it by, and the English file. ad_by_language (the
+    /// localization audit, research/localization/README.md section 10.2 row 3: "the station TV ad's burned-in supers"; Red
+    /// 2026-12-09 in the localization chat, "全部按推荐"): each language's copy sits beside it in StreamingAssets as
+    /// FrontRooms_Ad_01_&lt;code&gt;.mp4, &lt;code&gt; exactly FrontRoomsLanguage.Language.Code (zh-Hans zh-Hant ja ko de fr es pt-BR
+    /// ru; 平面视觉 · 广告's drop-ins of 2026-12-09: 640 x 480, 30 fps, 16.000 s, cuts at 3 / 7 / 10 / 14 s, as this file), and
+    /// the bank plays the copy of the language on screen when it exists (<see cref="StreamFileFor"/>). English and WebGL
+    /// play this file.
+    /// </summary>
     public const string DefaultStreamFile = "FrontRooms_Ad_01.mp4";
     public const float DefaultVisibleDistance = 18f;
     public const float DefaultInteractionDistance = 2.4f;
@@ -1067,9 +1076,19 @@ public sealed class FrontRoomsScreenVideo : MonoBehaviour
         tubeTickFrame = Time.frameCount;
         // game time: a held world (C26) and a paused clock freeze a power change; a fixed-step capture records it at speed
         var dt = WorldHeld ? 0f : Time.deltaTime;
+        // The terminal being read (FrontRoomsInspectTerminal.Current) takes the close-up's own clock instead (2026-12-09, power_on
+        // 20_design section 1 T4: "Opening the close-up mid-boot shows the rest of the boot inside the close-up, on the close-up's
+        // own clock (FrontRoomsInspect.Dt) for the script and for the tube's warm-up, because the world is held there and the tube's
+        // power-on runs on game time"; FrontRoomsTerminalScreen runs the boot's script on the same clock). Only that one screen:
+        // every other set keeps the hold. A tube that is not changing power does nothing with its clock.
+        var read = FrontRoomsInspectTerminal.Current;
+        var readScreen = read != null ? read.Screen : null;
         var camera = ActiveScreens.Count > 0 ? ResolveCamera() : null;
         for (var i = 0; i < ActiveScreens.Count; i++)
-            if (ActiveScreens[i] != null) ActiveScreens[i].TickTube(dt, camera);
+        {
+            var s = ActiveScreens[i];
+            if (s != null) s.TickTube(s == readScreen ? FrontRoomsInspect.Dt : dt, camera);
+        }
     }
 
     /// <summary>Total length of a power change: on 1.8 s, off 1.9 s, a plain 1.5 s fade at Off.</summary>
@@ -1238,6 +1257,64 @@ public sealed class FrontRoomsScreenVideo : MonoBehaviour
     }
     // [TERMINAL-END]
 
+    // ---------------------------------------------------------------- ad_by_language (localization, 2026-12-09)
+    // The shared ad follows the game's language (README section 10.2 row 3; Red 2026-12-09 "全部按推荐"). The language is
+    // FrontRoomsWorldText.AppliedCode, the one the world text is in (平面视觉 · 广告's proposal, 2026-12-09 11:2x: "Pick by
+    // FrontRoomsWorldText.AppliedCode, English when the file is missing"), so the ad and the signs around it always agree.
+    // The language picks the FILE, never the bank: banks stay keyed by their source (FrontRoomsScreenAdBank.Acquire), every
+    // screen of a source still shares one decoder, and a language change re-points that decoder (the bank's FollowLanguage,
+    // which also says when). A copy is played only when it is in this build (File.Exists under StreamingAssets, a plain folder
+    // in the Editor and on macOS, Windows and iOS; asked once per file and play session) and only until it fails to prepare
+    // once (ForgetStreamFile: its bank goes back to the source).
+    static readonly Dictionary<string, bool> StreamFiles = new Dictionary<string, bool>();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStreamFiles() => StreamFiles.Clear();
+
+    /// <summary>
+    /// ad_by_language: the StreamingAssets file a bank plays for <paramref name="source"/> in the language
+    /// <paramref name="code"/>: &lt;stem&gt;_&lt;code&gt;&lt;extension&gt; beside the source (FrontRooms_Ad_01_ja.mp4 for
+    /// FrontRooms_Ad_01.mp4 in 日本語) when that file is in this build, else the source itself. English, no code, a URL source
+    /// and WebGL keep the source (WebGL: one file, its one download; WebGL is English only, research/localization/README.md
+    /// section 10.3, Red 2026-11-03).
+    /// </summary>
+    public static string StreamFileFor(string source, string code)
+    {
+        if (string.IsNullOrEmpty(source)) source = DefaultStreamFile;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        return source;
+#else
+        if (string.IsNullOrEmpty(code) || code == FrontRoomsWorldText.English || source.Contains("://")) return source;
+        var extension = Path.GetExtension(source);
+        var copy = source.Substring(0, source.Length - extension.Length) + "_" + code + extension;
+        return StreamFileExists(copy) ? copy : source;
+#endif
+    }
+
+    static bool StreamFileExists(string file)
+    {
+        if (StreamFiles.TryGetValue(file, out var known)) return known;
+        var exists = false;
+        try { exists = File.Exists(Path.Combine(Application.streamingAssetsPath, file)); }
+        catch (System.Exception) { exists = false; }
+        StreamFiles[file] = exists;
+        return exists;
+    }
+
+    /// <summary>ad_by_language: a language copy that failed to prepare is not played again this play session.</summary>
+    internal static void ForgetStreamFile(string file)
+    {
+        if (!string.IsNullOrEmpty(file)) StreamFiles[file] = false;
+    }
+
+    /// <summary>
+    /// ad_by_language: this screen shows its bank's picture now: powered, neither a V4 still nor a terminal, and its picture
+    /// surface drawn by a camera last frame (Renderer.isVisible), at any distance (past visibleDistance it holds the bank's
+    /// paused frame, which a re-pointed decoder would change). A bank re-points at once only while none of its screens does.
+    /// </summary>
+    internal bool ShowsBankPicture => poweredOn && !stillMode && terminalPicture == null && surfaceRenderer != null &&
+        surfaceRenderer.enabled && surfaceRenderer.isVisible;
+
     // ---------------------------------------------------------------- V5 (agreed with 声音设计, 2026-10-22 15:2x)
 
     /// <summary>V5: which sound this screen carries (声音设计's FrontRoomsScreenSound reads it). Set at Attach; None = silent.</summary>
@@ -1249,6 +1326,10 @@ public sealed class FrontRoomsScreenVideo : MonoBehaviour
 /// keyed by source so different channels do not retarget each other.
 /// WebGL uses a StreamingAssets URL; desktop can use the same URL or a
 /// VideoClip supplied by a prefab/scene author.
+/// ad_by_language (2026-12-09): a URL source's decoder plays the source's copy
+/// in the language on screen when this build has one
+/// (FrontRoomsScreenVideo.StreamFileFor), and follows a language change
+/// (FollowLanguage), still one bank per source.
 /// </summary>
 public sealed class FrontRoomsScreenAdBank : MonoBehaviour
 {
@@ -1279,6 +1360,13 @@ public sealed class FrontRoomsScreenAdBank : MonoBehaviour
     bool copyByTexture, copyAgain, copiedPicture;
     long copiedFrame = long.MinValue;
     double copiedTime = -1d;
+    // ad_by_language: the file the player is bound to (the source, or its copy in the language on screen), the language the
+    // bank last looked up and the file that language wants; a switch in flight (the player re-prepares on another file while
+    // the screens keep the frame they hold, until the new file's first frame is copied and copied again, as VL245's latch)
+    // and when its player was first seen playing (CopyNewFrame's fallback for a platform that never reports frameReady).
+    string playingFile, wantFile, followedCode;
+    bool switching, switchSeen;
+    float switchPlaying = -1f;
 
     /// <summary>R3: the clock the close-up's bank plays on; it runs at timeScale 0.</summary>
     public const VideoTimeUpdateMode CloseUpClock = VideoTimeUpdateMode.UnscaledGameTime;
@@ -1294,15 +1382,24 @@ public sealed class FrontRoomsScreenAdBank : MonoBehaviour
     public bool OnCloseUpClock => onCloseUpClock;
     /// <summary>The shared player (tests and the close-up proof read it).</summary>
     public VideoPlayer Player => player;
+    /// <summary>ad_by_language: the source this bank is keyed by (a screen's stream file, FrontRoomsScreenVideo.DefaultStreamFile).</summary>
+    public string SourceFile => streamFile;
+    /// <summary>ad_by_language: the file the player is bound to: the source, or its copy in the language on screen.</summary>
+    public string PlayingFile => playingFile;
+    /// <summary>ad_by_language: the player is re-preparing on another file; the screens keep the frame they hold.</summary>
+    public bool Switching => switching;
 
     /// <summary>
     /// R3: the ad is on the screen: the player is prepared and has shown its first frame (frame index set, or the playhead
-    /// has moved). Latched until the next error, so a pause, the hold or a screen out of view keeps it.
+    /// has moved). Latched until the next error, so a pause, the hold or a screen out of view keeps it. ad_by_language: so
+    /// does a language switch, while the player re-prepares on the new file and the screens keep the frame they hold (the
+    /// station TV's READ eye never blinks at the switch).
     /// </summary>
     public bool HasPicture
     {
         get
         {
+            if (switching && player != null && !player.isPrepared) return pictured;
             if (player == null || !player.isPrepared) return false;
             if (!pictured && (player.frame >= 0 || (player.isPlaying && player.time > 0d))) pictured = true;
             return pictured;
@@ -1378,8 +1475,26 @@ public sealed class FrontRoomsScreenAdBank : MonoBehaviour
             player.targetTexture = decodeTexture;
         }
 
+        // ad_by_language: a URL source plays its copy in the language on screen when this build has one; a scene author's
+        // clip has no copies and keeps itself.
+        followedCode = FrontRoomsWorldText.AppliedCode;
+        wantFile = desktopClip == null ? FrontRoomsScreenVideo.StreamFileFor(streamFile, followedCode) : streamFile;
+        BindSource(wantFile);
+        if (playingFile != streamFile)
+            Debug.Log("[FrontRoomsScreenVideo] " + streamFile + " plays its " + followedCode + " copy " + playingFile);
+        if (visibleScreens.Count > 0) PrepareIfNeeded();
+    }
+
+    /// <summary>
+    /// Points the player at <paramref name="file"/> (the source, or its language copy): its StreamingAssets URL, or on the
+    /// desktop the scene author's clip, or a Resources/Videos clip of the same name when there is one (as before
+    /// ad_by_language, now per file). A prepared player is unprepared by a new source; the caller prepares it again.
+    /// </summary>
+    void BindSource(string file)
+    {
+        playingFile = file;
         player.source = VideoSource.Url;
-        player.url = ResolveStreamUrl(streamFile);
+        player.url = ResolveStreamUrl(file);
 #if !UNITY_WEBGL || UNITY_EDITOR
         if (desktopClip != null)
         {
@@ -1388,7 +1503,7 @@ public sealed class FrontRoomsScreenAdBank : MonoBehaviour
         }
         else
         {
-            var resourceClip = Resources.Load<VideoClip>("Videos/" + Path.GetFileNameWithoutExtension(streamFile));
+            var resourceClip = Resources.Load<VideoClip>("Videos/" + Path.GetFileNameWithoutExtension(file));
             if (resourceClip != null)
             {
                 player.source = VideoSource.VideoClip;
@@ -1396,7 +1511,6 @@ public sealed class FrontRoomsScreenAdBank : MonoBehaviour
             }
         }
 #endif
-        if (visibleScreens.Count > 0) PrepareIfNeeded();
     }
 
     static string ResolveStreamUrl(string file)
@@ -1456,6 +1570,9 @@ public sealed class FrontRoomsScreenAdBank : MonoBehaviour
         var f = player.frame;
         var t = player.time;
         if (f < 0 && t <= 0d && !frameArrived) return;   // nothing decoded yet
+        // ad_by_language: a switch copies only the new file's own frames, once it reports one (frameReady, re-armed for the
+        // switch), never a decode RT the new file has not drawn into yet; the screens keep the frame they hold until then.
+        if (switching && !frameArrived && !SwitchFrameDue()) return;
         var changed = f != copiedFrame || t != copiedTime;
         if (!changed && !copyAgain) return;
         copyAgain = changed;
@@ -1533,17 +1650,29 @@ public sealed class FrontRoomsScreenAdBank : MonoBehaviour
     {
         preparing = false;
         warming = false;   // VL245: Update warms again after the 2 s retry
+        // ad_by_language: a language copy this player cannot prepare is dropped for the play session, and the next Update
+        // (FollowLanguage) points the bank back at its source at once: no 2 s wait and no failed state, and the screens keep
+        // the frame they hold, as in any switch.
+        if (playingFile != streamFile && (player == null || !player.isPrepared))
+        {
+            FrontRoomsScreenVideo.ForgetStreamFile(playingFile);
+            followedCode = null;
+            Debug.LogWarning("[FrontRoomsScreenVideo] Could not prepare '" + playingFile + "': " + message + "; back to '" + streamFile + "'");
+            return;
+        }
         // R3: an error while the player is still prepared (it plays on) changes nothing; one that leaves it unprepared
         // means no ad on the screen until a retry prepares it again.
         if (player == null || !player.isPrepared) { failed = true; pictured = false; }
         retryAt = Time.unscaledTime + 2f;
-        Debug.LogWarning("[FrontRoomsScreenVideo] Could not prepare '" + streamFile + "': " + message);
+        Debug.LogWarning("[FrontRoomsScreenVideo] Could not prepare '" + playingFile + "': " + message);
     }
 
     void Update()
     {
         if (player == null) return;
         SyncCloseUpClock();
+        // ad_by_language: a language change re-points the player (at once only while no screen shows its picture).
+        FollowLanguage();
         // The decoded frame -> the screens' RT (only on a new frame).
         CopyNewFrame();
         // VL245: a decoded frame (frameReady, a frame index or a presentation time: a platform may report only one of them)
@@ -1558,7 +1687,18 @@ public sealed class FrontRoomsScreenAdBank : MonoBehaviour
             }
             frameSeen = true;
         }
-        if (warming && hasFrame)
+        // ad_by_language: the switched file's first frame copied and copied again on the next Update = the switch is done
+        // (its warm-up below then ends as VL245's does)
+        if (switching && copiedPicture)
+        {
+            if (switchSeen)
+            {
+                switching = false;
+                if (player.sendFrameReadyEvents) player.sendFrameReadyEvents = false;
+            }
+            switchSeen = true;
+        }
+        if (warming && hasFrame && !switching)
         {
             warming = false;
             if (visibleScreens.Count == 0 && player.isPlaying) player.Pause();
@@ -1572,6 +1712,99 @@ public sealed class FrontRoomsScreenAdBank : MonoBehaviour
         // VL245: a warm-up the hold or a decoder error interrupted starts again
         if (!hasFrame && !warming && screens.Count > 0) Warm();
         ServeSoundSeek();   // V5: a request still waiting (player not prepared, world held, no broadcast yet)
+    }
+
+    // ---------------------------------------------------------------- ad_by_language: a language change re-points the player
+    // A bank plays its source's copy in the language on screen (FrontRoomsScreenVideo.StreamFileFor). When that language
+    // changes (Settings on the title or under the pause card, or the world text's first apply after start-up), the bank's
+    // one shared player follows it, and not only banks made later: a bank lives as long as its scene, the station TV's is
+    // built and warmed on the title's prebuilt slot, so a language picked on the title would otherwise miss the run's
+    // station TV, and a bank made before the world text applied the saved language would stay English all run.
+    // When, so that nothing pops:
+    // - never with a prepare in flight, under the world hold (C26), or for the close-up's own bank (R3: it plays on from
+    //   where it is; the switch waits for the close-up to end);
+    // - at once while nothing of the old file is on a screen (not prepared, failed, or VL245's first frame not in yet: the
+    //   tube draws its raster glow), or while none of its screens shows the picture (ShowsBankPicture: powered and drawn
+    //   last frame, at any distance). The switch is a warm-up (VL245): the new file plays to its first frame unseen and
+    //   holds it, so the next first sight is already in the language;
+    // - else at the loop's end while it plays in view: when the next frame would wrap 16 s to 0 s, the ad's own cut. The
+    //   screens keep the frame they hold while the player re-prepares (CopyNewFrame copies nothing until the new file
+    //   reports a frame; HasPicture stays latched, so the station TV's READ eye stays), then the new file starts on the cut;
+    //   a sounding screen in view seeks it onto the broadcast's clock first (V5), so 声音设计's loop still hits the cuts
+    //   (the copies are drop-ins: 16.000 s, cuts at 3 / 7 / 10 / 14 s);
+    // - a screen that shows the bank's paused frame (past visibleDistance, the bank paused) waits for the player to look
+    //   away or for the bank to play to its loop's end.
+
+    /// <summary>A switch on a platform that never reports frameReady copies the new file's frames once its player has played
+    /// this long (s): its own frames are in the decode RT by then.</summary>
+    const float SwitchFrameWait = .5f;
+
+    void FollowLanguage()
+    {
+        if (desktopClip != null) return;   // a scene author's clip has no language copies
+        var code = FrontRoomsWorldText.AppliedCode;
+        if (code != followedCode)
+        {
+            followedCode = code;
+            wantFile = FrontRoomsScreenVideo.StreamFileFor(streamFile, code);
+        }
+        if (wantFile == playingFile || !SwitchNow()) return;
+        Debug.Log("[FrontRoomsScreenVideo] " + streamFile + ": " + playingFile + " -> " + wantFile + " (" + code + ")");
+        SwitchTo(wantFile);
+    }
+
+    bool SwitchNow()
+    {
+        if (preparing || FrontRoomsScreenVideo.HeldFor(this) || FrontRoomsScreenVideo.IsCloseUpBank(this)) return false;
+        if (!player.isPrepared || !hasFrame || !AnyScreenShowsPicture()) return true;
+        if (!player.isPlaying) return false;
+        var length = player.length;
+        var frame = player.frameRate > 0f ? 1d / player.frameRate : 1d / 30d;
+        return length > 0d && length - player.time <= Mathf.Max(Time.deltaTime, Time.unscaledDeltaTime) + frame;
+    }
+
+    bool AnyScreenShowsPicture()
+    {
+        foreach (var s in screens)
+            if (s != null && s.ShowsBankPicture) return true;
+        return false;
+    }
+
+    void SwitchTo(string file)
+    {
+        BindSource(file);   // unprepares the player
+        preparing = false;
+        frameArrived = false;
+        copyAgain = false;
+        copiedFrame = long.MinValue;
+        copiedTime = -1d;
+        copiedPicture = false;
+        if (!hasFrame)
+        {
+            // Nothing of the old file on a screen: VL245's own warm-up starts over on the new file (Update -> Warm).
+            warming = false;
+            frameSeen = false;
+            return;
+        }
+        switching = true;
+        switchSeen = false;
+        switchPlaying = -1f;
+        if (frameHooked) player.sendFrameReadyEvents = true;
+        else HookFirstFrame();
+        soundSeekFor = null;
+        foreach (var s in visibleScreens)
+            if (s != null && s.SoundRole != FrontRoomsScreenSoundRole.None) { soundSeekFor = s; break; }
+        warming = true;
+        preparing = true;
+        player.Prepare();
+    }
+
+    /// <summary>CopyNewFrame's fallback during a switch: true once the switched player has played <see cref="SwitchFrameWait"/> s.</summary>
+    bool SwitchFrameDue()
+    {
+        if (!player.isPlaying) return false;
+        if (switchPlaying < 0f) switchPlaying = Time.unscaledTime;
+        return Time.unscaledTime >= switchPlaying + SwitchFrameWait;
     }
 
     // Quit: Unity 6.6's video shutdown (VideoManager::CleanupClass) crashed in AVFoundation's PixelBufferBlitter when it

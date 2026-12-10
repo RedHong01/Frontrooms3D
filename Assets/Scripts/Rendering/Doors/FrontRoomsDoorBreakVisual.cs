@@ -52,6 +52,9 @@
 // reception rows) rides the bow with the rest of its face hardware (SteelFaceParts); the VFX's head dust starts at the leaf's
 // own top (HeadLift: the family sidecar's pivot_top over a 2.1 m leaf's, exactly 0 on every 2.1 m leaf); the reception
 // leaves' Prop_SteelBrown has its own stage materials (FrontRoomsRenderSetup.DoorBreakDefs).
+// Small fixes (2026-12-05, door_break_small_fixes): the breach light is made at the break and lit only by its flare. Its D1 / D2
+// levels (0.18 / 0.35 from the blow frame, no ramp) lit only the Relay's side: a hard spot disc on the push face over the dent
+// (+20-87 %), +0.0-0.5 % on the player's side (door_break_followups look round 2). The flare's timings are kept.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -267,7 +270,6 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
     bool rockHolding;
     float leakPulse;
     float brokenClock = -1f, finalClock = -1f;
-    float breachLevel;
     int envCheckIn = -1;
 
     // ---- throw
@@ -699,8 +701,6 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
         rockHolding = false;
         rockClock = 0f;
         leakPulse = 1f;
-        if (stage >= 2 && breach == null) EnsureBreach();
-        breachLevel = stage >= 3 ? .35f : stage >= 2 ? .18f : 0f;
         ApplyParts();
         UpdateFrame();
         WriteRecord();
@@ -976,8 +976,15 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
             var end = 99f;
             for (var i = 0; i < debrisPieces.Count; i++)
             {
+                if (debrisKeys[i].name == "deb_strip" && latch != null && latch.parent == latchParent)
+                {
+                    // the latchbolt rides the strip as Final makes it: at D2's place, taken into the strip in the throw's first
+                    // pose with its world place kept, then the strip goes to its end (a local copy put it about 1 m off the strip)
+                    latch.localPosition = latchRestP + new Vector3(BurstSign * StripDx("D2"), 0f, 0f);
+                    PlayDebris(i, 0f);
+                    latch.SetParent(debrisPieces[i], true);
+                }
                 PlayDebris(i, end);
-                if (debrisKeys[i].name == "deb_strip" && latch != null) latch.SetParent(debrisPieces[i], false);
             }
             if (Phone) UpdateCombinedDebris();
             finalClock = -1f;
@@ -1041,7 +1048,7 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
         MergeState = 0;
         for (var i = 0; i < SwapFrame.Length; i++) { SwapFrame[i] = -1; HeldFrames[i] = 0; }
         rockClock = brokenClock = finalClock = -1f;
-        leakPulse = breachLevel = 0f;
+        leakPulse = 0f;
         if (map != null && door != null) FrontRoomsDoorBreakRecords.Forget(map, door.edge);
         LastNote = "reset";
     }
@@ -1110,14 +1117,15 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
         var s = Mathf.Clamp(Stage, 0, 4);
         var leakK = Mathf.Max(LeakBase[s], leakPulse) * FarLampLevel;
         if (leakMat != null) leakMat.SetColor("_BaseColor", LampColour * (leakK * LeakHdr));
-        // the breach light: low from D1, a flare at the break, then a 1 s fade (desktop only; one at a time)
+        // the breach light (desktop only; one at a time): made at the break, dark before it; the flare rises from 0 to full in
+        // 0.05 s, holds to BreachFlare, then fades over BreachFade (door_break_small_fixes: the ramp's start, the D1 / D2 level, is 0)
         if (breach != null)
         {
-            var level = breachLevel;
+            var level = 0f;
             if (IsBroken)
             {
                 var b = brokenClock;
-                level = b < .05f ? Mathf.Lerp(breachLevel, 1f, b / .05f) : b < BreachFlare ? 1f : Mathf.Max(0f, 1f - (b - BreachFlare) / BreachFade);
+                level = b < .05f ? b / .05f : b < BreachFlare ? 1f : Mathf.Max(0f, 1f - (b - BreachFlare) / BreachFade);
             }
             // The far room's lamp to zero: a dead room sends no light through the cracks (Lighting's V4 / S6, 20_light_leaks.md 4.3).
             var lit = level * FarLampLevel;
@@ -1286,7 +1294,9 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
         var s = Stage;
         float tip = 0f, shiftZ = 0f, droop = 0f, pushIn = 0f, droopPush = 0f, crookPush = 0f;
         if (s >= 1) tip = 3f;
-        if (s >= 2) { droop = 6f; pushIn = .003f; }
+        // D1 pushes the rose in 2 mm with the caved push face: its 3 mm ring stays 1 mm proud of the cassette's face (3 mm put the
+        // ring in the face's plane: a z-fight on the veneer family to ~10 m, the modelling line's cross-object scan 12-05, finding A)
+        if (s >= 2) { droop = 6f; pushIn = .002f; }
         if (s >= 3) { tip = 8f; shiftZ = -.008f; droop = 12f; crookPush = 8f; }
         if (s >= 4) { droop = 32f; droopPush = 26f; }
         PosePart(0, tip, shiftZ, 0f, droop);
@@ -1604,6 +1614,7 @@ public sealed class FrontRoomsDoorBreakVisual : MonoBehaviour
         return lvl < 0f ? 0f : Mathf.Clamp01(lvl);
     }
 
+    // the break's breach light, made by Broken (its only caller): nothing lights or holds a shadow slice before the break
     void EnsureBreach()
     {
         if (Rig == null || Rig.Frame == null || Phone) return;

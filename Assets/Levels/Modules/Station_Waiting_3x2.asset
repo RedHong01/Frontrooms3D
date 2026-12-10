@@ -91,13 +91,13 @@ MonoBehaviour:
       noCollider: 1
     - kit: Kit_Clipboard_Wall
       x: 8.92
-      z: 2.13
+      z: 2.3
       yaw: 270
       y: 0
       noCollider: 1
     - kit: Kit_HookHeavy
       x: 8.92
-      z: 2.43
+      z: 2.6
       yaw: 270
       y: 0
       noCollider: 1
@@ -254,12 +254,12 @@ MonoBehaviour:
       tag: 
       host: 
     - kind: 0
-      x: 7.13
-      z: 5.852
-      y: 1.4215
-      yaw: 180
+      x: 8.8972
+      z: 1.522
+      y: 1.535
+      yaw: 270
       tag: 
-      host: Kit_KeySwitchPlate
+      host: Kit_KeyCabinet
     - kind: 3
       x: 5
       z: 5.92

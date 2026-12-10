@@ -76,6 +76,8 @@ internal sealed class FrontRoomsPhoneScreens
         public int Cell;
         public bool Garble;
         public int Arrow;
+        /// <summary>The lost blink's off half: the arrow keeps its slot and is not drawn (spec 7.4).</summary>
+        public bool ArrowOff;
         /// <summary>Touch mode: the zoom keys show (spec 7.1, E29).</summary>
         public bool Touch;
         public int StampArmed;
@@ -462,6 +464,7 @@ internal sealed class FrontRoomsPhoneScreens
             mi.Centre = s.Centre;
             mi.Garble = s.Garble;
             mi.Arrow = mi.ShowCurrent ? s.Arrow : -1;
+            mi.ArrowOff = mi.Arrow >= 0 && s.ArrowOff;
             var mh = nameY - y - 1;
             FrontRoomsPhoneMapDots.Draw(c, 0, y, W, mh, mi, Map);
             c.ResetClip();

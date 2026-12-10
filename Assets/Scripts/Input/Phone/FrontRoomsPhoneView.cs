@@ -59,8 +59,10 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     /// leaves at least half of it clear; 20:44 "其余按推荐"): BodyHalf, 信息设计's reading (a), the body's box keeps to the
     /// picture's right half, with D21's 1.5 px margin (GlassCapDot). On every handheld but a narrow iPad window (GlassCapApplies:
     /// a large view, the Duo's two displays, every phone), Measure holds P_fit to the reading's dot, so the double-type rule,
-    /// TextSteps and DoubleTypeStep follow by themselves; it binds on the Duo and the iPads, never on a listed iPhone; desktops
-    /// and a narrower iPad window (Slide Over, a narrow Split View) never read it. The held glass measures again on a change.</summary>
+    /// TextSteps and DoubleTypeStep follow by themselves; desktops and a narrower iPad window (Slide Over, a narrow Split View)
+    /// never read it. The held glass measures again on a change. A91 (2026-12-06): where the body's right edge places the glass
+    /// (BodyEdgeGap), the whole body, its right reach too, keeps to the right half: it then binds on the SE, the Duo and the
+    /// small iPads.</summary>
     public static GlassCapReading HandheldGlassCap = GlassCapReading.BodyHalf;
 
     // =================================================================== A78: the aside axis's screen (GESTURE_SPEC 5.4, 5.5)
@@ -256,6 +258,8 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         // before the double-type rule reads P_fit
         if (HandheldGlassCap != GlassCapReading.None && GlassCapApplies())
             m.PFit = Mathf.Min(m.PFit, GlassCapDot(view, safe));
+        // A91: on every handheld the whole body fits on the display (it binds only where the cap does not: a narrow iPad window)
+        if (FrontRoomsHandheld.Active) m.PFit = Mathf.Min(m.PFit, BodyFitDot(view, safe));
         // The desktop at the right (Red 12-05 08:07:22 "右边 + D2"): the glass grows only while its place holds (DesktopFitDot);
         // past it the type doubles at that dot, as D21 does wherever the glass stops growing
         if (!FrontRoomsHandheld.Active) m.PFit = Mathf.Min(m.PFit, DesktopFitDot(view, safe, bottomGap));
@@ -270,8 +274,12 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         if (FrontRoomsHandheld.Active)
         {
             // A78, option A (Red 2026-12-04 20:35, 20:39; BUILD_BRIEF B1): the glass's right edge on the safe area's right edge,
-            // then lifted out of the bottom-right corner or over a camera below the middle.
-            x = FrontRoomsPhoneCanvas.PyRound(safe.xMax - w);
+            // then lifted out of the bottom-right corner or over a camera below the middle. A91 (Red 2026-12-06 13:41:23, 系统设计's
+            // chat: "保证能够让玩家看到一整个完整的手机，而不是把手机的右边边框给出画"): no further right than keeps the body's right
+            // edge BodyEdgeGap inside the view's (on the SE, the Duo and the iPads, whose glass stood on the screen's edge, and by a
+            // few points on Face ID iPhones, whose side inset held most of the body's reach).
+            var right = Mathf.Min(safe.xMax, FrameRight(view) - BodyEdgeGap * Mathf.Max(.01f, FrontRoomsHandheld.PointScale) - BodyReachRight(w, h, view.y));
+            x = FrontRoomsPhoneCanvas.PyRound(right - w);
             y = HandheldLift(x, y, w, h);
         }
         else
@@ -314,15 +322,54 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     /// the safe area's right edge, the px from the picture's middle to that edge, less D21's 1.5 px margin (without it the floored
     /// form crosses the middle on 738 of 2,201 view widths, by up to 1.5 px; HP 2.1), over the dots that must fit there (the
     /// glass's half and the body's left reach, W / 2 + H x BodyLeftOfHeight, about 188.9, for BodyHalf; the glass's width,
-    /// W, for GlassHalf), the glass's height then floored to whole px, since Measure rounds the glass to whole px. The Duo
-    /// outer measures 344.0 pt in both turns (sim/final_numbers.out F5).</summary>
+    /// W, for GlassHalf), the glass's height then floored to whole px, since Measure rounds the glass to whole px. A91: where
+    /// the body's right edge places the glass (BodyEdgeGap in from the view's edge, Measure), the room runs from the middle to
+    /// that edge and the dots take the body's right reach past the glass too (H x BodyRightOfHeight - W / 2, about 41.1), the
+    /// lesser of the two dots holding. Before A91 the Duo outer measured 344.0 pt in both turns (sim/final_numbers.out F5). The
+    /// middle is the middle of the frame the safe area belongs to (FrameRight: the screen's on a device).</summary>
     static float GlassCapDot(Vector2 view, Rect safe)
     {
-        var room = safe.xMax - view.x * .5f - 1.5f;
+        var middle = FrameRight(view) * .5f;
+        var room = safe.xMax - middle - 1.5f;
         var dots = HandheldGlassCap == GlassCapReading.BodyHalf
             ? FrontRoomsPhoneCanvas.W * .5f + FrontRoomsPhoneCanvas.H * BodyLeftOfHeight
             : FrontRoomsPhoneCanvas.W;
-        return Mathf.Floor(FrontRoomsPhoneCanvas.H * room / dots) / FrontRoomsPhoneCanvas.H;
+        var edgeRoom = middle - BodyEdgeGap * Mathf.Max(.01f, FrontRoomsHandheld.PointScale) - 1.5f;
+        var edgeDots = dots + FrontRoomsPhoneCanvas.H * BodyRightOfHeight - FrontRoomsPhoneCanvas.W * .5f;
+        return Mathf.Floor(FrontRoomsPhoneCanvas.H * Mathf.Min(room / dots, edgeRoom / edgeDots)) / FrontRoomsPhoneCanvas.H;
+    }
+
+    /// <summary>A91: the raised body's right edge stays this far in from the view's right edge on a handheld, points (the 8 pt
+    /// USE's BACK keeps from the raised phone, FrontRoomsTouchLayout.RaisedGlassMargin).</summary>
+    const float BodyEdgeGap = 8f;
+
+    /// <summary>A91: the right edge, px, of the frame the safe area belongs to: on a device the screen's (Screen.width, the view's
+    /// own <paramref name="view"/>); in the Editor under a forced profile (FrontRoomsHandheld.Force: the touch playtest, the
+    /// tests) that profile's, so the body's place and fit agree with the safe area and with the touch layer's points (a batch
+    /// run keeps Screen at 640 x 480, where view.x had put the phone left of the touch layer's middle).</summary>
+    static float FrameRight(Vector2 view) => FrontRoomsHandheld.Active ? FrontRoomsHandheld.ScreenPixels.x : view.x;
+
+    /// <summary>A91: how far the raised body reaches right of a glass <paramref name="w"/> x <paramref name="h"/> px, px: 游戏视觉's
+    /// body (BodyRightOfHeight x its panel's height and stretch, less the glass's half: about 0.214 glass heights), as BodyBox draws
+    /// it, whether or not it is drawn yet (DrawBezel flips when their body arrives and the glass is not measured again for it; the
+    /// placeholder's side, 5 % of the width, is less).</summary>
+    static float BodyReachRight(float w, float h, float viewH)
+    {
+        float panelH, stretch;
+        BodyPanel(new Rect(0f, 0f, w, h), viewH, out panelH, out stretch);
+        return Mathf.Max(0f, BodyRightOfHeight * panelH * stretch - w * .5f);
+    }
+
+    /// <summary>A91: the largest dot whose whole body (游戏视觉's: H x (BodyLeftOfHeight + BodyRightOfHeight), about 230 dots
+    /// across) fits between the safe area's left edge and BodyEdgeGap inside the view's right edge, and whose body left of the
+    /// glass's right edge fits the safe width; floored as GlassCapDot is. Every handheld; it binds only where the cap does not
+    /// (a narrow iPad window: Slide Over, a narrow Split View).</summary>
+    static float BodyFitDot(Vector2 view, Rect safe)
+    {
+        var across = FrontRoomsPhoneCanvas.H * (BodyLeftOfHeight + BodyRightOfHeight);
+        var room = FrameRight(view) - BodyEdgeGap * Mathf.Max(.01f, FrontRoomsHandheld.PointScale) - Mathf.Max(0f, safe.xMin);
+        var leftOfRight = FrontRoomsPhoneCanvas.W * .5f + FrontRoomsPhoneCanvas.H * BodyLeftOfHeight;
+        return Mathf.Floor(FrontRoomsPhoneCanvas.H * Mathf.Min(room / across, safe.width / leftOfRight)) / FrontRoomsPhoneCanvas.H;
     }
 
     /// <summary>A78 (BUILD_BRIEF B1.3; HP 2.3), the glass at the right edge, px: its bottom <paramref name="y"/>, or higher out of a
@@ -644,15 +691,14 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     }
 
     /// <summary>A raise begins (FrontRoomsPhone.Raise): the map opens on the floor the player is on (spec: "The map opens on
-    /// the current floor"; review 12-03: it reopened on the last floor browsed). The pan stays while the floor does.
-    /// RaiseOnMap's own floor follows in the same call and wins.</summary>
+    /// the current floor"; review 12-03: it reopened on the last floor browsed), centred on the player: a pan lasts until the
+    /// phone goes down (Red 2026-12-09, all as recommended, after the 12-06 playtest's "这个手机你打开，我不知道我在哪"; until then
+    /// the pan stayed while the floor did). RaiseOnMap's own floor follows in the same call and wins.</summary>
     internal static void RaiseBegins()
     {
         var v = live;
         if (v == null || v.records == null) return;
-        var floor = v.records.CurrentFloor;
-        if (v.mapFloor == floor) return;
-        v.mapFloor = floor;
+        v.mapFloor = v.records.CurrentFloor;
         v.follow = true;
         v.stampArmed = -1;
     }
@@ -1363,7 +1409,8 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     internal const int KeyPage1 = 0, KeyPage2 = 1, KeyPage3 = 2, KeyCycle = 3, KeyFloorDown = 4, KeyFloorUp = 5, PadPage = 6, PadCycle = 7,
         PadFloorDown = 8, PadFloorUp = 9, ShortcutCount = 10;
     static readonly string[] ShortcutHome = { "<keyboard>/1", "<keyboard>/2", "<keyboard>/3", "<keyboard>/q", "<keyboard>/leftbracket",
-        "<keyboard>/rightbracket", "<gamepad>/buttonnorth", "<gamepad>/buttonwest", "<gamepad>/dpad/left", "<gamepad>/dpad/right" };
+        "<keyboard>/rightbracket", "<gamepad>/rightshoulder", "<gamepad>/buttonwest", "<gamepad>/dpad/left", "<gamepad>/dpad/right" };
+    // A90 (2026-12-06): the pad's page key is RB (was Y, which now raises and lowers the phone).
     // What the world reads with the phone up (FrontRoomsInput.PhoneLocked passes the walk and END RUN; the phone reads USE
     // and BACK raw; the host reads SPRINT's press, the set-aside, A79). SLOW and ZOOM are zeroed or held while it is up, so a
     // phone key on one of them does one thing.
@@ -2662,7 +2709,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         public FrontRoomsPhoneRecords Records;
         public FrontRoomsPhoneDocument Reader;
         public int Version, Settings, Type, CurrentFloor, Page, MapFloor, Cell, Stamp, Arrow, Selected, PointerCol, PointerRow;
-        public bool Follow, Garble, Touch, ShowSelection;
+        public bool Follow, Garble, Touch, ShowSelection, ArrowOff;
         public float CentreX, CentreY, Scroll;
 
         public bool Same(ref DrawKey o) =>
@@ -2671,7 +2718,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             && ReferenceEquals(Records, o.Records) && ReferenceEquals(Reader, o.Reader) && Version == o.Version
             && Settings == o.Settings && Type == o.Type && CurrentFloor == o.CurrentFloor && Page == o.Page && MapFloor == o.MapFloor
             && Cell == o.Cell && Stamp == o.Stamp && Arrow == o.Arrow && Selected == o.Selected && PointerCol == o.PointerCol
-            && PointerRow == o.PointerRow && Follow == o.Follow && Garble == o.Garble && Touch == o.Touch
+            && PointerRow == o.PointerRow && Follow == o.Follow && Garble == o.Garble && Touch == o.Touch && ArrowOff == o.ArrowOff
             && ShowSelection == o.ShowSelection && CentreX == o.CentreX && CentreY == o.CentreY && Scroll == o.Scroll;
     }
 
@@ -2708,6 +2755,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             k.Cell = CellDots();
             k.Stamp = stampArmed;
             k.Arrow = ArrowNow();
+            k.ArrowOff = ArrowOffNow();
             k.Follow = follow;
             k.Garble = GarbleNow();
             k.Touch = TouchMode();
@@ -2780,6 +2828,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             s.Cell = CellDots();
             s.Garble = GarbleNow();
             s.Arrow = ArrowNow();
+            s.ArrowOff = ArrowOffNow();
             s.Touch = TouchMode();
             s.StampArmed = stampArmed;
         }
@@ -3406,16 +3455,35 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         !isPreview && page == FrontRoomsPhonePage.Notes && eventOn && eventKind == FrontRoomsPhoneEvent.ForeignNote
         && !string.IsNullOrEmpty(eventText) ? eventText : null;
 
+    /// <summary>The facing arrow's half blink while the player is lost, in seconds (on for one, off for one: 1 Hz).</summary>
+    const float LostArrowBlink = .5f;
+
     /// <summary>The facing arrow's octant (PHONE MAP ARROW, decision 11): on the player's floor with a current room, the yaw
-    /// (0 north, clockwise) to the nearest 45 degrees, Python's round (halves to even); -1 for none. The preview faces 30.</summary>
+    /// (0 north, clockwise) to the nearest 45 degrees, Python's round (halves to even); -1 for none. The preview faces 30.
+    /// While the lost watch says lost (stage 1 and up) it shows whatever the setting (Red 2026-12-09, all as recommended;
+    /// QA 12-06: twice "地图我在哪儿呢"), and blinks: ArrowOffNow.</summary>
     int ArrowNow()
     {
-        if (!FrontRoomsPhoneSettings.MapArrow || records == null) return -1;
+        var lost = !isPreview && LostNow();
+        if ((!FrontRoomsPhoneSettings.MapArrow && !lost) || records == null) return -1;
         var f = records.Floor(mapFloor);
         if (f == null || !f.HasCurrent) return -1;
         if (!isPreview && (mapFloor != records.CurrentFloor || !FrontRoomsPhoneHost.HasPlayer)) return -1;
         var yaw = isPreview ? 30.0 : (double)FrontRoomsPhoneHost.PlayerYaw;
         return FrontRoomsPhoneCanvas.Mod(FrontRoomsPhoneCanvas.PyRound(yaw / 45.0), 8);
+    }
+
+    /// <summary>The lost blink's off half (on and off each LostArrowBlink; steady under REDUCE SCREEN EFFECTS or REDUCE
+    /// FLASHING). The arrow keeps its slot in the current room's row and is only not drawn, so nothing else in the row moves
+    /// (信息设计's review 12-09, PHONE_SCREEN_SPEC 7.4).</summary>
+    bool ArrowOffNow() =>
+        !isPreview && LostNow() && !FrontRoomsPhoneSettings.MotionOff && ((int)(Time.unscaledTime / LostArrowBlink) & 1) == 1;
+
+    /// <summary>The lost watch's stage is 1 or more on this leg.</summary>
+    static bool LostNow()
+    {
+        var w = FrontRoomsLostWatch.Current;
+        return w != null && w.HasGoal && w.Stage >= 1;
     }
 
     /// <summary>Touch mode: the map's zoom keys show (spec 7.1, E29). The preview on a handheld shows them as touch play does.</summary>

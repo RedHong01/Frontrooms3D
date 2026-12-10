@@ -1055,7 +1055,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             var rearCell = map.CellOf(new Vector3(centerX, 0f, rearZ + MapGrid.CellSize * .5f));
             startArea = new RectInt(startDoorCell.x - StartAreaHalfCells, rearCell.y, StartAreaHalfCells * 2 + 1, startDoorCell.y - rearCell.y);
             map.SetStartArea(startArea, startDoorCell);
-            // A26: the station's room, before Begin (FloorHasStation is read at MapRunStarted).
+            // A26: the station's room, before Begin (FloorHasStation is read at MapRunStarted). Red 2026-12-09: floor 1's key
+            // cabinet is held shut from its first build until the sign-in (FrontRooms3DGame.Reception.cs).
+            ReceptionHoldCabinet(profile);
             if (stationPlan != null) HoldStation();
             // The reception gate (FrontRooms3DGame.Reception.cs): floor 1's reception doors and the door key, before Begin.
             ReceptionRunBegin(profile);
@@ -1237,6 +1239,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         MapRunStarted?.Invoke(map, relay);
         // The player phone's map side (FrontRooms3DGame.Phone.cs): after MapRunStarted, so the phone is made by then.
         PhoneRunBegin();
+        // N5: the office terminals' FLOOR PLAN hook, set with the run (FrontRooms3DGame.OfficeTerminals.cs; cleared in OnDestroy).
+        OfficeTerminalsRunBegin();
         map.GenerationTier = tier;
         TierChanged?.Invoke(tier);
 #if UNITY_EDITOR
@@ -3252,6 +3256,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         {
             inspectAimed = inspectTarget;
             prompt = inspectTarget.Prompt;
+            // Red 2026-12-09: the reception's terminal says E . SIGN IN until the sign-in (FrontRooms3DGame.Reception.cs).
+            var signInPrompt = ReceptionTerminalPrompt(inspectTarget);
+            if (signInPrompt != null) prompt = signInPrompt;
             // HK (grammar H1): the aim registry supplies Read / Examine (an object close-up = Examine, a face = Read).
             aimKind = inspectTarget.Kind == InspectKind.Object || inspectTarget.Kind == InspectKind.Peek ? FrontRoomsMapWorld.AimKind.Examine : FrontRoomsMapWorld.AimKind.Read;
         }
@@ -3297,9 +3304,17 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             }
         }
         if (map.BodyDoors && prompt == null && bodyBumpUntil > elapsed) prompt = FrontRoomsLanguage.T(bodyBumpPrompt);
+        // Red 2026-12-09: the guard's phone on the reception's guard desk and the shut key cabinet (FrontRooms3DGame.Reception.cs).
+        DeskAim(ray);
         // The player phone (CONTRACT sec. 4): raised, nothing is aimed and no prompt shows; lowered, the docked phone, the
         // charging set or an outlet takes the aim when nothing else has it.
         PhoneAim(ray);
+        // 交互设计 (Red 2026-12-09, H1 with a 0.5 s rise): what the crosshair is on lifts gradually (Input/Cue/FrontRoomsInteractCue.cs);
+        // never a pane or latch being held (rule 11). No aim, no lift: a pause, a close-up or a caught frame draws none.
+        // The reception's desk targets are aimed through a trigger proxy with no renderer: the cue lifts the guard's phone or the
+        // shut cabinet itself (map.DeskAimObject; 关卡设计, 12-09, with 交互设计's OK).
+        FrontRoomsInteractCue.Aim(inspectAimed != null ? (UnityEngine.Object)inspectAimed : aimedHold ? null
+            : map != null && aimed != null && map.IsDeskTarget(aimed) ? (UnityEngine.Object)map.DeskAimObject : aimed, map);
         if (previous != null && previous != aimed)
         {
             map.ReleaseHold(previous);
@@ -4719,7 +4734,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         }
 
         // Desktop keeps the key row bottom-left (72, 118 up from the corner); the phone HUD puts it top-left under the zone.
-        keyPanel = TypographyGroup(g.transform, "HUD / Key", mobileHud ? new Vector2(0, 1) : new Vector2(0, 0), mobileHud ? new Vector2(78, -72) : new Vector2(72, 118), mobileHud ? new Vector2(150, 22) : new Vector2(147, 22));
+        keyPanel = TypographyGroup(g.transform, "HUD / Key", mobileHud ? new Vector2(0, 1) : new Vector2(0, 0), mobileHud ? new Vector2(78, -16) : new Vector2(72, 118), mobileHud ? new Vector2(150, 22) : new Vector2(147, 22));
         keyHudGroup = keyPanel.AddComponent<CanvasGroup>();
         keyImage = Panel(keyPanel.transform, "Key glyph", new Vector2(0, 0), Vector2.zero, new Vector2(40, 22), Color.white).GetComponent<Image>();
         keyImage.sprite = LoadHudSprite("UI/HUD_KeyGlyph");
@@ -4851,7 +4866,10 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         var safeWidth = Mathf.Max(1f, safeMaxX - safeMinX);
         var topInset = Mathf.Max(0f, frameHeight - safeMaxY);
         var leftX = safeMinX + 16f;
-        var keyTop = topInset + 72f;
+        // A93 (Red 2026-12-06 13:44:50: "应该把钥匙的储物区域推到上面，因为之前的楼层信息被删除了。"; 14:54:28 "电脑版不动"): on
+        // iPhone, iPad and the Duo the key panel takes the band the room label left (A88), its top where the label's top was
+        // (16 below the safe top, was 72); FrontRoomsKeyHud hangs its panel from this one. The desktop panel stays bottom-left.
+        var keyTop = topInset + 16f;
         var rightEdge = safeMaxX - 16f;
         var bottomHint = safeMinY + 8f;
         var centerX = Mathf.Clamp(frameWidth * .5f, safeMinX, safeMaxX);
@@ -4967,7 +4985,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     /// </summary>
     void UpdateMobileGiveWay(bool snapAll)
     {
-        var offScreen = snapAll || roomPanel == null || !roomPanel.activeInHierarchy;
+        // On screen = the HUD shows: the threat panel's, since the room panel never shows (A88) and would snap every give-way.
+        var offScreen = snapAll || threatPanel == null || !threatPanel.activeInHierarchy;
         var zone = mobileZoneBox;
         zone.width = Mathf.Min(zone.width, 13f + Mathf.Max(PreferredWidth(roomText), PreferredWidth(roomMetaText)));
         var key = mobileKeyBox;
@@ -4979,14 +4998,17 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         var flashText = Mathf.Min(flash.width, PreferredWidth(contextText));
         flash = new Rect(flash.center.x - flashText * .5f, flash.y, flashText, flash.height);
         // The zone and the threat are corner blocks: a rounded top corner moves them down and in, 16 pt from the curve
-        // (Red, 2026-10-24); a camera still pushes them sideways. The key line keeps its place under the zone.
+        // (Red, 2026-10-24); a camera still pushes them sideways. The key panel, in the zone's band since A93, drops with it.
         var zoneClear = FrontRoomsHandheld.ClearCornerBlock(zone);
         var zoneDrop = zoneClear.y - zone.y;
         MobileGiveWay(mobileZoneGive, zoneClear.x - zone.x, offScreen);
         MobileGiveWay(mobileZoneDrop, zoneDrop, offScreen);
         key.y += zoneDrop;
         var keyOff = offScreen || keyPanel == null || !keyPanel.activeInHierarchy;
-        MobileGiveWay(mobileKeyGive, Mathf.Max(FrontRoomsHandheld.ClearRect(key).x - key.x, zoneClear.x - zone.x), keyOff);
+        // A91 (Red 2026-12-06 20:28:21, in 交互设计's chat: "可以，A + 方案 1"): on touch, pause stands at the left bleed, so the key
+        // panel (and 游戏视觉's key card hung from it) also gives way to pause's hit, 12 pt clear, sideways, as to a camera
+        // (MobilePauseClearX, 交互设计's handheld block; written by 交互设计 for this line, RULES rule 3).
+        MobileGiveWay(mobileKeyGive, Mathf.Max(Mathf.Max(FrontRoomsHandheld.ClearRect(key).x - key.x, zoneClear.x - zone.x), MobilePauseClearX() - key.x), keyOff);
         var threatClear = FrontRoomsHandheld.ClearCornerBlock(threat);
         MobileGiveWay(mobileThreatGive, threatClear.x - threat.x, offScreen);
         MobileGiveWay(mobileThreatDrop, threatClear.y - threat.y, offScreen);
@@ -5193,6 +5215,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
                     EndInspect(false);
                     moveLatch = input.Move.sqrMagnitude > .01f;
                 }
+                // PH3 on an office terminal's stored FLOOR PLAN page (N5), as in a placard's close-up: the phone's keys (Tab, a pad's Y or
+                // View, the touch layer's PHONE chip) are no terminal keys.
+                else if (input.PhoneDown) PhoneChipPressed();
             }
             // C6: E, S or Esc leaves the close-up once CancelAfter has passed (Esc exits: no pause-card loop).
             else if ((input.UseDown || input.ShotBackDown || input.PauseDown) && FrontRoomsInspect.Age >= FrontRoomsShotTimings.Inspect.CancelAfter)
@@ -5263,6 +5288,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (mapPlay) UpdateStairwells();
         // The reception gate: the read is counted in play and in the placard's close-up alike (FrontRooms3DGame.Reception.cs).
         if (mapPlay) UpdateReception();
+        // N5: the office terminals' deal at their first ACTIVE frame (FrontRooms3DGame.OfficeTerminals.cs).
+        if (mapPlay) UpdateOfficeTerminals();
         // The player phone: a plan close-up's read count (stored at 5 s) and its filing when it shuts, in every phase of a run.
         if (mapPlay) UpdatePhonePlans();
         UpdateHud();
@@ -5612,6 +5639,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         LostHelpOff();
         PhoneRunOff();
         HandOffOff();
+        OfficeTerminalsOff();
         if (map != null) MapRunEnded?.Invoke();
         OnDestroyMobile();
         BodyDoorsActive = false;
@@ -5894,6 +5922,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (this == null) { FrontRoomsCameraRig.ShotStarted -= AutoShotStarted; return; }
         if (kind == ShotKind.Unlock) autoUnlockShots++;
         if (kind == ShotKind.Unlock && autoExitWanted && !autoExitDone && autoExitStep == ExitUnlock) autoStationUnlockShots++;
+        // The reception gate's walk turns the door key in E1 (one Unlock shot, floor 1, before the stair key's).
+        if (kind == ShotKind.Unlock && AutoReceptionActive) autoReceptionUnlockShots++;
     }
 
     void AutopilotLog(string condition, string stack, LogType type)
@@ -7669,6 +7699,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     int autoStationTake;
     Transform autoStationKeyGo;
     Vector3 autoStationStand;
+    // A waypoint on the walk to the stand when the straight line runs into furniture (AutoStationTakeVia), and whether it is still ahead.
+    Vector3 autoStationVia;
+    bool autoStationViaOn, autoStationViaUsed;
     float autoStationTakeStartedAt, autoStationFacingSince, autoStationTakePressAt;
     int autoStationTakeFrame = -1, autoStationTakeHeard, autoStationTakeHeardFrame = -1;
     Vector3 autoStationTakeHeardAt;
@@ -7964,6 +7997,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     {
         autoStationTakeStartedAt = autoPlayClock;
         autoStationTake = 1;
+        autoStationViaOn = autoStationViaUsed = false;
         var key = map.NearestKeyForTools(keyAt, out var zone, out _);
         if (key == null || zone != FrontRoomsMapWorld.FloorKeyZone || key.name != FrontRoomsMapWorld.FloorKeyName || (key.position - keyAt).magnitude > .1f)
         {
@@ -7984,6 +8018,56 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             stand = flatKey + (toward.sqrMagnitude > 1e-4f ? toward.normalized : Vector3.back) * AutoStationTakeStand;
         }
         autoStationStand = stand;
+        AutoStationTakeVia(feet, flatKey);
+    }
+
+    // The waypoints tried beside the stand, along the key's wall (m, either way) and back from it into the room.
+    static readonly float[] AutoViaSides = { .6f, -.6f, .9f, -.9f, 1.2f, -1.2f, 1.5f, -1.5f, 2f, -2f };
+    static readonly float[] AutoViaBacks = { 0f, .5f, 1f };
+
+    /// <summary>
+    /// Since the keys hang in the wall key cabinets (12-09) a stand can lie behind a desk or a chair from where the walk comes in
+    /// (Station_Desk_3x3: the task chair and the desk between E1 and the cabinet; the steer walks straight and stalls on them, so
+    /// the aim never reached the key). When the straight walk to the stand is not clear (AutoWalkClear), one waypoint beside it
+    /// with both legs clear, the shortest such; none found: the straight walk as before.
+    /// </summary>
+    void AutoStationTakeVia(Vector3 feet, Vector3 flatKey)
+    {
+        autoStationViaOn = autoStationViaUsed = false;
+        var stand = autoStationStand;
+        var o = stand - flatKey;
+        o.y = 0f;
+        if (o.sqrMagnitude < 1e-4f || AutoWalkClear(feet, stand)) return;
+        o.Normalize();
+        var side = new Vector3(o.z, 0f, -o.x);
+        var best = float.MaxValue;
+        foreach (var back in AutoViaBacks)
+            foreach (var k in AutoViaSides)
+            {
+                var via = stand + side * k + o * back;
+                via.y = feet.y;
+                if (!AutoBodyClear(via) || !AutoWalkClear(feet, via) || !AutoWalkClear(via, stand)) continue;
+                var length = Flat(via - feet).magnitude + Flat(stand - via).magnitude;
+                if (length >= best) continue;
+                best = length;
+                autoStationVia = via;
+                autoStationViaOn = autoStationViaUsed = true;
+            }
+    }
+
+    // The take rows' note on the walk: round furniture by a waypoint, or nothing.
+    string AutoStationViaText => autoStationViaUsed ? " (walked round furniture by a waypoint " + autoStationVia.ToString("F2") + ")" : "";
+
+    // The player's capsule walks the straight line from a to b touching no wall, door or furniture (AutoBodyClear's world; a
+    // collider the capsule already overlaps at a, such as the player's own, is not counted).
+    bool AutoWalkClear(Vector3 a, Vector3 b)
+    {
+        var r = ModuleUnits.PlayerRadius;
+        var to = b - a;
+        to.y = 0f;
+        var length = to.magnitude;
+        if (length < 1e-3f) return true;
+        return !Physics.CapsuleCast(a + Vector3.up * (r + .2f), a + Vector3.up * (ModuleUnits.PlayerHeight - r), r, to / length, length, ~0, QueryTriggerInteraction.Ignore);
     }
 
     // The take's walk (from AutopilotSteer): to the stand, then standing, facing the key from the base eye.
@@ -7993,9 +8077,10 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         var feet = playerRoot.position;
         if (autoStationTake == 1)
         {
+            if (autoStationViaOn && Flat(autoStationVia - feet).magnitude <= .3f) autoStationViaOn = false;
             if (Flat(autoStationStand - feet).magnitude > .12f && autoPlayClock - autoStationTakeStartedAt < 6f)
             {
-                AutoSteerAt(dt, autoStationStand, true, out local);
+                AutoSteerAt(dt, autoStationViaOn ? autoStationVia : autoStationStand, !autoStationViaOn, out local);
                 return;
             }
             autoStationTake = 2;
@@ -8044,7 +8129,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
                 autoStationTake = 3;
             }
             else if (autoPlayClock - autoStationFacingSince > 3f)
-                AutoStationTakeFail("facing the key for 3 s, the aim never read TakeKey on it (aim " + aimKind + " on " + (aimed != null ? aimed.name : "nothing") + ")");
+                AutoStationTakeFail("facing the key for 3 s, the aim never read TakeKey on it (aim " + aimKind + " on " + (aimed != null ? aimed.name : "nothing") + ") from "
+                    + (autoStationKeyGo != null ? AutoF(Vector3.Distance(autoStationKeyGo.position, rig != null ? rig.BaseEye.position : cam.transform.position)) + " m (eye to key)" : "a key gone")
+                    + ", the stand " + AutoF(Flat(autoStationStand - playerRoot.position).magnitude) + " m away" + AutoStationViaText);
             return;
         }
         // 3: E was pressed the frame before; UpdateAim answered it (UseDoor -> Use -> TakeKey). D1.6 (contract v9 sec. 4): a
@@ -8074,7 +8161,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             var floorOk = startedInPress && heardOk && keyGone && map.FloorKeyHeld && map.StationKeyIsTaken && map.FloorHasStation && phase == Phase.Playing
                 && zoneKeysHere == 0 && floorKeysHere == 0 && map.ExitLocked && row != null && row.takeAt >= 0f;
             AutoStationCheck(floorOk, "floor " + floor + " (" + FloorLabel(floor) + "): its own station's floor key taken by E (BS2) from the stand " + AutoF(Flat(autoStationStand - onFloor).magnitude)
-                + " m off it; KeyPickupStarted in the press frame " + startedInPress + ", KeyTaken " + AutoF(autoKeyLastLag) + " s after it, StationKeyTaken " + autoStationTakeHeard
+                + " m off it" + AutoStationViaText + "; KeyPickupStarted in the press frame " + startedInPress + ", KeyTaken " + AutoF(autoKeyLastLag) + " s after it, StationKeyTaken " + autoStationTakeHeard
                 + "x in it at the take spot; FloorKeyHeld " + map.FloorKeyHeld + ", StationKeyIsTaken " + map.StationKeyIsTaken + ", FloorHasStation " + map.FloorHasStation + "; the key gone " + keyGone
                 + "; phase " + phase + "; the Relay " + (relay != null ? relay.State.ToString() : "none") + "; built on this floor: " + zoneKeysHere + " zone keys, " + floorKeysHere
                 + " floor keys left; ExitLocked " + map.ExitLocked + "; the row's take " + (row != null ? AutoF(row.takeAt, "0.0") + " s after Space" : "none"));
@@ -8093,7 +8180,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         var ok = startedInPress && announced && heardOk && keyGone && map.FloorKeyHeld && map.StationKeyIsTaken && map.FloorHasStation
             && phase == Phase.Playing && !FrontRoomsInspect.Active && dormant && zoneKeys == 0 && floorKeys == 0 && map.ExitLocked && stationTakeAt >= 0f;
         AutoStationCheck(ok, "the floor key taken by E (M3, M6): the aim read TakeKey on \"" + FrontRoomsMapWorld.FloorKeyName + "\" from the stand "
-            + AutoF(Flat(autoStationStand - onFloor).magnitude) + " m off it; KeyPickupStarted in the press frame " + startedInPress + ", KeyTaken (the floor key) " + AutoF(autoKeyLastLag)
+            + AutoF(Flat(autoStationStand - onFloor).magnitude) + " m off it" + AutoStationViaText + "; KeyPickupStarted in the press frame " + startedInPress + ", KeyTaken (the floor key) " + AutoF(autoKeyLastLag)
             + " s after it (at most " + AutoF(FrontRoomsShotTimings.KeyPickup.HoldUntil) + ") " + announced + ", StationKeyTaken " + autoStationTakeHeard + "x in it at the take spot 0.5 m in front of the key, on the floor (" + AutoF(take.x) + ", " + AutoF(take.z) + ") m in the room; FloorKeyHeld " + map.FloorKeyHeld
             + ", StationKeyIsTaken " + map.StationKeyIsTaken + ", FloorHasStation " + map.FloorHasStation + "; the key gone " + keyGone + "; phase " + phase + " (no close-up); the Relay " + autoStationTakeRelay + " -> "
             + (relay != null ? relay.State.ToString() : "none") + "; built on floor 1: " + zoneKeys + " zone keys, " + floorKeys + " floor keys left; ExitLocked " + map.ExitLocked + " since the start");
@@ -8568,10 +8655,12 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // Keys off (shipped play): a key turn never happens, so no Unlock shot may have started. The door scenario turns keys on for its cases.
         if (map != null && !autoDoorWanted && !map.DoorsNeedKeysForTools)
         {
-            // M3: a station run's floor key turns the floor-1 EXIT (ExitUnlock): those Unlock shots, and no other.
+            // M3: a station run's floor key turns the floor-1 EXIT (ExitUnlock): those Unlock shots, and the reception gate's door
+            // key in E1 (its walk), and no other.
             if (autoStationPlanned)
-                report.doorChecks.Add((autoUnlockShots == autoStationUnlockShots ? "ok   " : "FAIL ") + "keys off: no Unlock shot started but the floor key's at the EXIT (" + autoUnlockShots + ", "
-                    + autoStationUnlockShots + " of them the floor key's)");
+                report.doorChecks.Add((autoUnlockShots == autoStationUnlockShots + autoReceptionUnlockShots ? "ok   " : "FAIL ")
+                    + "keys off: no Unlock shot started but the floor key's at the EXIT and the door key's at the reception (" + autoUnlockShots + ", "
+                    + autoStationUnlockShots + " of them the floor key's, " + autoReceptionUnlockShots + " the door key's)");
             else report.doorChecks.Add((autoUnlockShots == 0 ? "ok   " : "FAIL ") + "keys off: no Unlock shot started (" + autoUnlockShots + ")");
         }
         // Every pickup, the door scenario's key cases too: KeyTaken in its contact frame unless presented (§5.4).

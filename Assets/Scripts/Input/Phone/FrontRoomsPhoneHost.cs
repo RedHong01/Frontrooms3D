@@ -67,10 +67,44 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
         return false;
     }
 
+    /// <summary>Map runs get the phone: FrontRoomsPhone.Enabled and no -phoneOff (what OnRunStarted asks). The game lays the
+    /// reception's guard's phone only when this is true (关卡设计, 2026-12-09).</summary>
+    public static bool WillRun => FrontRoomsPhone.Enabled && !CommandLineOff();
+
     static void OnRunStarted(FrontRoomsMapWorld map, FrontRoomsMapHunter hunter)
     {
         OnRunEnded();
-        if (!FrontRoomsPhone.Enabled || CommandLineOff()) return;
+        if (!WillRun) return;
+        // Red 2026-12-09 (关卡设计, MAP_GENERATION.md "Reception gate"): floor 1's reception hands the phone out at its terminal.
+        // While the game holds the issue the run has no phone (FrontRoomsPhone.Active false, as with -phoneOff); the take from the
+        // cradle releases it and the host is made then, with this run's map and Relay.
+        if (FrontRoomsPhoneLink.IssueHeld)
+        {
+            waitingMap = map;
+            waitingHunter = hunter;
+            FrontRoomsPhoneLink.IssueReleased -= OnIssueReleased;
+            FrontRoomsPhoneLink.IssueReleased += OnIssueReleased;
+            return;
+        }
+        MakeHost(map, hunter);
+    }
+
+    static FrontRoomsMapWorld waitingMap;
+    static FrontRoomsMapHunter waitingHunter;
+
+    static void OnIssueReleased()
+    {
+        FrontRoomsPhoneLink.IssueReleased -= OnIssueReleased;
+        var map = waitingMap;
+        var hunter = waitingHunter;
+        waitingMap = null;
+        waitingHunter = null;
+        if (map == null || current != null) return;
+        MakeHost(map, hunter);
+    }
+
+    static void MakeHost(FrontRoomsMapWorld map, FrontRoomsMapHunter hunter)
+    {
         var go = new GameObject("FrontRooms Phone");
         current = go.AddComponent<FrontRoomsPhoneHost>();
         current.Begin(map, hunter);
@@ -78,6 +112,10 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
 
     static void OnRunEnded()
     {
+        // A run that ends with the phone still in its cradle: nothing waits for the issue any more.
+        FrontRoomsPhoneLink.IssueReleased -= OnIssueReleased;
+        waitingMap = null;
+        waitingHunter = null;
         if (current == null)
         {
             FrontRoomsPhone.EndRun();
@@ -115,7 +153,12 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
         map = world;
         hunter = relay;
         floor = 1;
-        paused = inspecting = caught = physHeldWas = runHeldWas = sprintHeldWas = false;
+        paused = inspecting = caught = physHeldWas = false;
+        // A79 for a host made mid-run (the reception's take, OnIssueReleased): a RUN already held in this frame is not a press, so a
+        // raise in the same frame (the first take's RaiseOnMap) waits for RUN's next press, as with a host made at the run's start.
+        var held = FrontRoomsInput.RawFrame();
+        sprintHeldWas = held.SprintHeld;
+        runHeldWas = held.SprintHeld && !FrontRooms3DGame.PlayerWinded;
         FrontRoomsPhone.BeginRun();
         FrontRoomsPhone.Records.CurrentFloor = floor;
         // Only to put the phone down at the end (rule 11).

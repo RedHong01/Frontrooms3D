@@ -38,6 +38,8 @@ public static partial class FrontRoomsMapInteractionTests
         ReplanWorld(roots, profile, modules, floors, waiting, desk);
         // C, the live evacuation sheet (FrontRoomsMapInteractionTests.LostSheet.cs).
         LostSheetRows(roots, profile, floors, waiting, desk);
+        // I3 / N5, the office terminals and their FLOOR PLAN page (FrontRoomsMapInteractionTests.OfficeTerminals.cs).
+        OfficeTerminalRows(roots, profiles, profile, floors, waiting, desk);
     }
 
     // The switch: off in a new profile and in the shipped one (D waits for the visual line's GoalReplanned line in the station dress).

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>钥匙扣预览 · 门脸方案</title>
+<meta name="claude:search" content="A preview sheet of key fob options for a game's doors: each option is rendered beside the door it opens, hung in a wall key cabinet at the player's distance, and drawn as its HUD icon. The reader compares the options and picks one per question. Dark grey sheet of renders with short Chinese captions, like a material board or a product options sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet design-review board; the renders do the talking, captions are short and factual.
+   IDEA: the wall key cabinet's hook strip: every option hangs on its own hook, numbered by question.
+   PICTURE: the two doors beside their fobs at the top; each question a row of option cards with fob, cabinet and HUD icon.
+   COLOUR: graphite ground like the renders; the doors' own bronze #3A2E25 and putty #B7B09E as the two fields; EXIT red only on the pick marks.
+   TYPE: Noto Sans SC 800 titles, 400 text; four sizes. LAYOUT: one 1240px column, cards in an auto-fit grid, stacking on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#e9e7e1,#1d1e1d);--card:light-dark(#f6f5f1,#262726);--ink:light-dark(#1b1a18,#eceae4);--mute:light-dark(#5d5a52,#a9a69d);--line:light-dark(#cfccc3,#3a3b39);--bronze:#3A2E25;--putty:#B7B09E;--frame:#5F5A50;--red:#d8392b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans SC",system-ui,-apple-system,"PingFang SC",sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.6vw,48px);line-height:1.08;font-weight:800;margin:0 0 12px;text-wrap:balance}
+h2{font-size:clamp(22px,2.6vw,30px);line-height:1.15;font-weight:800;margin:0 0 6px;text-wrap:balance}
+h3{font-size:17px;margin:0 0 4px;font-weight:600}
+p{margin:0 0 10px;max-width:70ch}
+.lead{color:var(--mute);font-size:17px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:22px}
+.pair{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;grid-template-columns:minmax(0,0.9fr) minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}
+.pair figure{margin:0}
+.pair img,.card img{width:100%;display:block;border-radius:6px;background:#3d3e3d}
+figcaption{font-size:13px;color:var(--mute);margin-top:5px;line-height:1.4}
+.swatch{height:10px;border-radius:5px;margin:0 0 10px}
+.q{border-top:1px solid var(--line)}
+.qhead{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin-bottom:16px}
+.qhead .ask{color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;position:relative}
+.card.rec{outline:2px solid var(--red);outline-offset:-2px}
+.tagline{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
+.pick{font-weight:800;font-size:15px;color:var(--ink)}
+.rec .badge{background:var(--red);color:#fff;font-size:12px;padding:1px 8px;border-radius:9px}
+.today .badge{border:1px solid var(--line);font-size:12px;padding:0 8px;border-radius:9px}
+.twin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.hud{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:#141414;border-radius:6px;padding:10px 12px;color:#bdbab2;font-size:12px}
+.hud svg{flex:none;max-width:100%;height:auto}
+.hud span{flex:1 0 100%}
+.pros{font-size:14px;margin:0;padding-left:1.1em;color:var(--ink)}
+.pros li{margin:2px 0}
+.pros li.minus{color:var(--mute)}
+.note{font-size:13px;color:var(--mute)}
+.game{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:center}
+.game img{width:100%;border-radius:8px;display:block}
+.reply{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+code{font-size:14px;overflow-wrap:anywhere}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}.game{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pair figure:first-child{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>钥匙扣预览：每个选项挂在钥匙箱里的样子</h1>
+  <p class="lead">按你说的，先看图再选。门、钥匙箱、钥匙和钥匙扣都是用游戏自己的模型和贴图在 Blender 里渲染的（不是游戏截图），灯光是中性的。新钥匙扣是用游戏现有的钥匙牌生成代码按方案尺寸做的，还没有进游戏。</p>
+  <div class="top">
+    <div class="pair">
+      <figure><img src="img/door_E1_zoom.jpg" alt="接待室门 E1：深铜色钢门，中间一条窄竖窗，右下角圆锁芯和门把手"><figcaption>接待室门 E1/E2（不改）：深铜色，一条窄竖窗，圆锁芯</figcaption></figure>
+      <figure><img src="img/fob_door_today.jpg" alt="今天的门钥匙：白色圆牌，印 00"><figcaption>今天：白色圆牌，印 00</figcaption></figure>
+      <figure><img src="img/fob_door_rec.jpg" alt="推荐的门钥匙：深铜色圆牌，镀铬细边，正中一条浅色竖缝"><figcaption>推荐：深铜色圆牌 + 门窗那条竖缝</figcaption></figure>
+    </div>
+    <div class="pair">
+      <figure><img src="img/door_EXIT_zoom.jpg" alt="楼梯门 EXIT：米色钢门，深色门框，窄竖窗，黑色 STAIR A 方牌，横推杆上挂锁"><figcaption>楼梯门 EXIT（不改）：米色，深色框，黑色 STAIR A 方牌，方挂锁</figcaption></figure>
+      <figure><img src="img/fob_stair_today.jpg" alt="今天的楼梯钥匙：白色长条牌，打字 STAIR A"><figcaption>今天：白色长条牌，打字 STAIR A</figcaption></figure>
+      <figure><img src="img/fob_stair_rec.jpg" alt="推荐的楼梯钥匙：米色方牌，深色细边，嵌黑底 STAIR A 小牌"><figcaption>推荐：米色方牌 + 门上那块 STAIR A</figcaption></figure>
+    </div>
+  </div>
+</div></header>
+
+<section class="band q" id="picks"><div class="wrap">
+  <div class="qhead"><h2>你的选择（12-09），请确认</h2><span class="ask">你说："这个可以，并且HUD上可以也把staira给做出来，如果太小可以只显示一个白色的横杠，同时前面警卫室的门的锁的钥匙扣可以直接上面写一个Security字样"</span></div>
+  <p class="note">楼梯钥匙按方案 a（米色方牌 + STAIR A 小牌），EXIT 门不改。你截的图说明写着“方窗形”，那是方案 c 卡片上的同一个牌子；如果你要的是 c（给 EXIT 门开方窗），告诉我。接待室门（警卫室的门）的钥匙扣写 SECURITY，有两种写法，请选一种。</p>
+  <div class="grid" id="gp"></div>
+</div></section>
+
+<section class="band q" id="q1"><div class="wrap">
+  <div class="qhead"><h2>1 · 楼梯钥匙扣的外形</h2><span class="ask">开每层 EXIT（STAIR A）的那把</span></div>
+  <div class="grid" id="g1"></div>
+</div></section>
+
+<section class="band q" id="q2"><div class="wrap">
+  <div class="qhead"><h2>2 · 钥匙牌上要不要印楼层号</h2><span class="ask">今天每把钥匙都印 00（地下层印 Bn）</span></div>
+  <div class="grid" id="g2"></div>
+</div></section>
+
+<section class="band q" id="q3"><div class="wrap">
+  <div class="qhead"><h2>3 · 挂在钥匙箱里时多大</h2><span class="ask">拿在手里和插在锁里永远是 1 倍</span></div>
+  <p class="note">每张卡下面那张小图，是站在 1.5 米外、游戏的 76° 视角、1600×900 画面里截出来的原始像素（没有放大）：玩家在游戏里真正看到的大小。</p>
+  <div class="grid" id="g3"></div>
+</div></section>
+
+<section class="band q"><div class="wrap game">
+  <img src="img/game_E1_lock_today.jpg" alt="游戏截图：今天的门钥匙（白色 00 圆牌）插在 E1 的锁里">
+  <div>
+    <h2>对照：游戏里今天的样子</h2>
+    <p>12-09 自动驾驶跑游戏时的截图：开 E1 那一刻，今天的门钥匙（白色圆牌，印 00）插在圆锁芯里。深色门上一个白圆，看不出它和这扇门有什么关系。推荐方案里，这个位置挂的是深铜色圆牌，和门一个颜色，中间一条竖缝对着门上的窄窗。</p>
+  </div>
+</div></section>
+
+<section class="band q"><div class="wrap reply">
+  <h2>怎么回复</h2>
+  <p>最上面"你的选择"：门钥匙按你截图看的写法 1（直接印在圆牌上），HUD 上改成模糊的 SECURITY 字。其余每题写一个字母就行，例如 <b>2a 3a</b>，或者"其余全部按推荐"。第 4 题的四项（接待室门的竖缝、材质用门板本身、以后的房间门、钥匙那行字）在文档里逐项写了：<code>Documentation/research/ui_key_icon/two_keys/40_door_face.md</code>。</p>
+  <p class="note">图里的 HUD 图标是按方案尺寸画的示意，不是游戏截图；真正的图标、九种语言的 STAIR A、游戏里的光，都要游戏视觉做出来以后再拍一次。EXIT 门和接待室门的模型、贴图、钥匙箱、钥匙都是项目里现有的；方案 c 里 EXIT 的方窗是贴上去的示意。</p>
+</div></section>
+
+<script>
+{
+let softN = 0;
+const P = {paper:'#ECEAE3', key:'#141414', bronze:'#3A2E25', putty:'#B7B09E', frame:'#5F5A50', chrome:'#C9C9C6', black:'#1C1C1C'};
+// HUD panel glyphs at the HUD's 0.69 px/mm (a 38 mm tag = 26.2 px), drawn with a paper rim and a keyline.
+function shape(s, w, h, r, fill, inset){
+  const x = -w/2 + inset, y = -h/2 + inset, ww = w - 2*inset, hh = h - 2*inset;
+  return s === 'round' ? `<circle r="${ww/2}" fill="${fill}"/>` : `<rect x="${x}" y="${y}" width="${ww}" height="${hh}" rx="${Math.max(0, r - inset)}" fill="${fill}"/>`;
+}
+function glyph(g){
+  const w = g.w, h = g.h, s = g.s;
+  let out = shape(s, w, h, g.r, P.key, 0) + shape(s, w, h, g.r, P.paper, 0.6) + shape(s, w, h, g.r, g.band || g.body, 1.6);
+  if (g.band) out += shape(s, w, h, g.r, g.body, 2.6);
+  const ins = g.ins;
+  if (ins) {
+    out += ins.round ? `<circle r="${ins.w/2}" fill="${ins.fill}"/>` : `<rect x="${-ins.w/2}" y="${-ins.h/2}" width="${ins.w}" height="${ins.h}" rx="${ins.r||0.7}" fill="${ins.fill}"/>`;
+    if (ins.text) out += `<text y="${ins.ty||0}" text-anchor="middle" dominant-baseline="central" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="${ins.fs}" fill="${ins.ink}">${ins.text}</text>`;
+  }
+  // Red 12-09: a word too small for the HUD becomes a white bar (STAIR over the A).
+  if (g.bar) out += `<rect x="${-g.bar.w/2}" y="${g.bar.y - g.bar.h/2}" width="${g.bar.w}" height="${g.bar.h}" rx="${g.bar.h/2}" fill="${g.bar.fill}"/>`;
+  // Red 12-09, later: the door's SECURITY is not a bar (it read as something else) but the word itself, small and soft.
+  if (g.soft) {
+    const id = 'soft' + (++softN);
+    out += `<filter id="${id}" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="${g.soft.blur}"/></filter>`
+      + `<text y="${g.soft.y}" text-anchor="middle" dominant-baseline="central" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="${g.soft.fs}" letter-spacing="${g.soft.ls||0}" fill="${g.soft.fill}" filter="url(#${id})">${g.soft.text}</text>`;
+  }
+  return out;
+}
+function hud(g){
+  const pad = 3, vw = g.w + 2*pad, vh = g.h + 2*pad, vb = `${-vw/2} ${-vh/2} ${vw} ${vh}`;
+  const svg = k => `<svg width="${vw*k}" height="${vh*k}" viewBox="${vb}" role="img" aria-label="HUD 图标示意">${glyph(g)}</svg>`;
+  return `<div class="hud">${svg(1)}${svg(3)}<span>HUD 图标：实际大小 / 放大 3 倍（示意）</span></div>`;
+}
+const G = {
+  door_today: {s:'round', w:26.2, h:26.2, body:'#E4E2DA', ins:{round:true, w:18, fill:P.paper, text:'00', fs:7.5, ink:'#222'}},
+  door_rec:   {s:'round', w:26.2, h:26.2, body:P.bronze, ins:{w:3.1, h:17.3, fill:P.paper}},
+  door_token: {s:'round', w:26.2, h:26.2, body:P.bronze, band:P.chrome, ins:{round:true, w:17.9, fill:P.paper, text:'00', fs:7.5, ink:'#222'}},
+  door_B:     {s:'rect', w:8.8, h:43.8, r:1.4, body:P.bronze, ins:{w:2.8, h:34.5, fill:P.paper}},
+  stair_today:{s:'rect', w:52.4, h:15.2, r:3.4, body:'#E4E2DA', ins:{w:34.5, h:9.7, fill:P.paper, text:'STAIR A', fs:6.6, ink:'#222'}},
+  stair_rec:  {s:'rect', w:26.2, h:26.2, r:2.1, body:P.putty, band:P.frame, ins:{w:16.6, h:16.6, fill:P.black, text:'A', fs:13, ty:1.6, ink:P.paper}},
+  stair_long: {s:'rect', w:52.4, h:15.2, r:3.4, body:P.putty, band:P.frame, ins:{w:34.5, h:9.7, fill:P.black, text:'STAIR A', fs:6.6, ink:P.paper}},
+  stair_token:{s:'rect', w:26.2, h:26.2, r:2.1, body:P.putty, band:P.frame, ins:{w:16.6, h:16.6, fill:P.paper, text:'00', fs:8, ink:'#222'}},
+  stair_pick: {s:'rect', w:26.2, h:26.2, r:2.1, body:P.putty, band:P.frame, ins:{w:16.6, h:16.6, fill:P.black, text:'A', fs:11, ty:2.6, ink:P.paper}, bar:{w:8, h:1.6, y:-4.6, fill:P.paper}},
+  door_sec:   {s:'round', w:26.2, h:26.2, body:P.bronze, band:P.chrome, bar:{w:13, h:2.2, y:0, fill:P.paper}},
+  door_sec_soft: {s:'round', w:26.2, h:26.2, body:P.bronze, band:P.chrome, soft:{text:'SECURITY', fs:3.6, y:0.3, ls:0.05, blur:0.28, fill:P.paper}},
+  door_sec_plate: {s:'round', w:26.2, h:26.2, body:P.bronze, band:P.chrome, ins:{w:17, h:6.4, fill:P.black}, bar:{w:11, h:1.8, y:0, fill:P.paper}},
+};
+const img = (src, alt, cap) => `<figure style="margin:0"><img src="img/${src}.jpg" alt="${alt}" loading="lazy">${cap ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
+function card(c){
+  const cls = c.rec ? 'card rec' : c.today ? 'card today' : 'card';
+  const badge = c.badge ? `<span class="badge">${c.badge}</span>` : c.rec ? '<span class="badge">推荐</span>' : c.today ? '<span class="badge">今天</span>' : '';
+  const list = (c.plus||[]).map(t => `<li>${t}</li>`).join('') + (c.minus||[]).map(t => `<li class="minus">${t}</li>`).join('');
+  return `<article class="${cls}"><div class="tagline"><span class="pick">${c.id}</span>${badge}<span>${c.title}</span></div>`
+    + (c.fobs ? `<div class="twin">${c.fobs.map(f => img('fob_' + f, f, c.fobCaps && c.fobCaps[f])).join('')}</div>` : '')
+    + (c.extra || '')
+    + img(c.cab, '钥匙箱里的样子', c.cabCap)
+    + (c.game ? img(c.game, '游戏里 1.5 米外的实际大小', '1.5 米外，游戏里的实际像素') : '')
+    + (c.huds ? c.huds.map(h => hud(G[h])).join('') : '')
+    + (list ? `<ul class="pros">${list}</ul>` : '') + `</article>`;
+}
+const Q1 = [
+  {id:'a', rec:true, title:'米色方牌，嵌 STAIR A 小牌', fobs:['stair_rec','door_rec'], fobCaps:{stair_rec:'楼梯钥匙', door_rec:'门钥匙（配对）'}, cab:'cab_rec15_zoom', cabCap:'挂在 11 号钩（楼梯）和 8 号钩（门），1.5 倍', huds:['stair_rec'],
+   plus:['方形 = 门上的方挂锁和 STAIR A 方牌', 'HUD 上的 A 约 10 像素', '和圆牌一样大，HUD 面板不用动'], minus:['圆对方的外形差别比圆对长条小，更靠明暗和小牌']},
+  {id:'b', title:'保留长条牌，贴黑色 STAIR A 条', fobs:['stair_long','door_rec'], fobCaps:{stair_long:'楼梯钥匙', door_rec:'门钥匙（配对）'}, cab:'cab_long15_zoom', cabCap:'1.5 倍', huds:['stair_long'],
+   plus:['和圆牌外形差别最大', '便宜约 1.5 天'], minus:['HUD 上的 A 只有约 7 像素', '长条和门上任何东西都不对应']},
+  {id:'c', title:'方案 B：每层 EXIT 开一个方窗，钥匙扣按窗户的形状', fobs:['stair_rec','door_B'], fobCaps:{stair_rec:'楼梯钥匙（方窗形）', door_B:'门钥匙（窄条形）'},
+   extra: img('door_EXIT_B', 'EXIT 门开 10×10 英寸方窗的示意', 'EXIT 改成 10×10 英寸方窗（示意，贴上去的）'), cab:'cab_B10_zoom', cabCap:'方案 B 都是 1 倍', huds:['stair_rec','door_B'],
+   plus:['唯一一个直接用"窗户形状"的方案'], minus:['要推翻你 10-30 定的 A 组（按区域四种窗）', '每层的门、标牌、疏散图都要改', '门钥匙的窄条在 HUD 上只有约 9 像素宽']},
+  {id:'今天', today:true, title:'白色长条牌，打字 STAIR A，1.5 倍', fobs:['stair_today','door_today'], fobCaps:{stair_today:'楼梯钥匙', door_today:'门钥匙（2 倍，背面朝外）'}, cab:'cab_today_zoom', cabCap:'今天：门钥匙圆牌背面朝房间', huds:['stair_today','door_today']},
+];
+const Q2 = [
+  {id:'a', rec:true, title:'不印：牌子的小窗留给门的标志', fobs:['door_rec','stair_rec'], cab:'cab_rec15_zoom', huds:['door_rec','stair_rec'],
+   plus:['门钥匙：竖缝 = 门窗；楼梯钥匙：STAIR A = 门牌', '楼层号还在关卡卡片和 HUD 那行小字里'], minus:['推翻 DECISIONS #28/#33']},
+  {id:'b', title:'继续印 00（地下层 Bn）', fobs:['door_token','stair_token'], cab:'cab_token15_zoom', huds:['door_token','stair_token'],
+   plus:['和你以前的选择一致'], minus:['两把钥匙印的数字一样，分不出哪把开哪扇门', '门钥匙的 HUD 图标还是一个白圆']},
+];
+const PICKS = [
+  {id:'楼梯', rec:true, badge:'你选的', title:'米色方牌 + STAIR A', fobs:['stair_rec'], fobCaps:{stair_rec:'楼梯钥匙'}, cab:'cab_red_print_zoom', cabCap:'挂在 11 号钩，1.5 倍（左边是门钥匙的写法 1）', huds:['stair_pick'],
+   plus:['HUD：STAIR 太小，显示成一条白横杠，下面是 A（按你说的）', '拿到钥匙时的特写里看得到完整的 STAIR A']},
+  {id:'门 1', badge:'你在看的', title:'SECURITY 直接印在深铜色圆牌上', fobs:['door_security_print'], fobCaps:{door_security_print:'门钥匙（开接待室 E1/E2）'}, cab:'cab_red_print_zoom', game:'cab_red_print_game', huds:['door_sec_soft','door_sec'],
+   plus:['和柜台正面的 SECURITY 字对应', '新：HUD 上不再是横杠，而是一行小而模糊的 SECURITY（第一个图标，按你说的）；看得出是字，不像别的标志'], minus:['白字直接印在深色上，远看是一条亮线', '旧的横杠版本放在下面对比：像"禁止通行"']},
+  {id:'门 2', title:'SECURITY 印在一块黑色小牌上（和楼梯钥匙的 STAIR A 小牌同一种做法）', fobs:['door_security_plate'], fobCaps:{door_security_plate:'门钥匙（开接待室 E1/E2）'}, cab:'cab_red_plate_zoom', game:'cab_red_plate_game', huds:['door_sec_plate'],
+   plus:['两把钥匙的“字牌”是一个做法：一看就知道是同一套'], minus:['小牌在 1.5 米外几乎看不出来', 'HUD 上也有一点像"禁止通行"，但有黑牌框住，好一些']},
+];
+const Q3 = [
+  {id:'a', rec:true, title:'挂着 1.5 倍，手里 1 倍', cab:'cab_rec15_zoom', game:'cab_rec15_game', plus:['1.5 米外正好是 HUD 上的 26 像素', '2 倍的圆牌不会再穿出钥匙箱']},
+  {id:'b', title:'到处都是 1 倍', cab:'cab_rec10_zoom', game:'cab_rec10_game', plus:['最写实'], minus:['1.5 米外约 17 像素，更难看清']},
+  {id:'今天', today:true, title:'门钥匙 2 倍，楼梯钥匙 1.5 倍', cab:'cab_today_zoom', game:'cab_today_game'},
+];
+document.getElementById('gp').innerHTML = PICKS.map(card).join('');
+document.getElementById('g1').innerHTML = Q1.map(card).join('');
+document.getElementById('g2').innerHTML = Q2.map(card).join('');
+document.getElementById('g3').innerHTML = Q3.map(card).join('');
+}
+</script>
+</body>
+</html>

@@ -1,7 +1,5 @@
 # Español. AI draft 2026-10-30, needs a native check before a public release (D4). English, tab, translation, tab, note. research/localization/README.md
-1 WALK, DO NOT RUN.	1 CAMINE, NO CORRA.	TEXT panel
 2 CLOSE DOORS BEHIND YOU.	2 CIERRE LAS PUERTAS AL PASAR.	TEXT panel
-3 IF THE LIGHTS DIM, LEAVE THE AREA.	3 SI LAS LUCES BAJAN, ABANDONE LA ZONA.	TEXT panel
 30 FPS saves battery and heat; 60 FPS moves more smoothly.	30 FPS ahorra batería y calienta menos; 60 FPS se mueve con más fluidez.
 4 EXIT BY STAIR, ONE FLOOR DOWN.	4 SALGA POR LA ESCALERA, UN PISO ABAJO.	TEXT panel
 4 STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.	4 PUERTAS DE ESCALERA CERRADAS. LLAVE EN EL PUESTO DE SEGURIDAD.	TEXT panel
@@ -126,8 +124,6 @@ Keep the stick inside its ring: you walk slowly, and slow steps are not heard.	M
 LANGUAGE	IDIOMA
 LAYOUT	DISPOSICIÓN
 LEGEND	LEYENDA	TEXT panel, region head
-LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT	LEYENDA: USTED ESTÁ AQUÍ · ESCALERA (SALIDA), UN PISO ABAJO · PUESTO DE SEGURIDAD (LLAVE) · FLECHAS EN LA PARED, SEÑALAN LA SALIDA	TEXT panel
-LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT	LEYENDA: USTED ESTÁ AQUÍ · ESCALERA (SALIDA), UN PISO ABAJO · FLECHAS EN LA PARED, SEÑALAN LA SALIDA	TEXT panel
 LEVEL 0	NIVEL 0
 LEVEL 0 · SHEET A-2 OF 4 · PRINTED 11/89	NIVEL 0 · HOJA A-2 DE 4 · IMPRESO 11/89	TEXT panel
 LEVEL 4 / OFFICE	NIVEL 4 / OFICINA
@@ -413,7 +409,6 @@ REENTRY ON THIS FLOOR	REINGRESO EN ESTE PISO	world text, 95 §5 (叙事设计 20
 SILENT ALARM: REMOVAL SIGNALS PANEL	ALARMA SILENCIOSA: RETIRARLA AVISA AL PANEL	world text, 95 §5 (叙事设计 2026-11-03); AI draft
 THIS DOOR TO REMAIN UNLOCKED DURING BUSINESS HOURS	ESTA PUERTA DEBE PERMANECER SIN LLAVE EN HORARIO COMERCIAL	world text, 95 §5 (叙事设计 2026-11-03); AI draft
 SECURITY	SEGURIDAD	world text, 95 §5 (叙事设计 2026-11-03); AI draft
-PLEASE SIGN IN	FIRME AL ENTRAR	world text, 95 §5 (叙事设计 2026-11-03); AI draft
 ALARM\nZONE	ZONA DE\nALARMA	world text, 95 §5 (叙事设计 2026-11-03); AI draft
 ALARM WILL SOUND	SONARÁ LA ALARMA	world text, 95 §5 (叙事设计 2026-11-03); AI draft
 TROUBLE	AVERÍA	world text, 95 §5 (叙事设计 2026-11-03); AI draft
@@ -617,3 +612,18 @@ Words beside the raised phone that name its keys, when you play with a keyboard 
 PHONE BY TAP	TELÉFONO CON TOQUE	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
 A tap on the groove at the right edge brings the phone; a tap on its plastic puts it away.	Un toque en la ranura del borde derecho trae el teléfono; un toque en su plástico lo aparta.	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
 PUT AWAY	APARTAR	phone first-time cue L3, A78 on touch: three chevrons over the word on the raised phone's left plastic, at its first raises until the first push aside (交互设计's GESTURE_SPEC sections 16-17; Red 2026-12-05 00:39, question 2); must fit 59-70 pt in Bayon 17, else the chevrons show alone; AI draft 2026-12-05, 叙事设计 to sign
+# localization 2026-12-09 (README §10.2 rows 2, 10, 12): strings that reach T through constants and had no row. UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it.
+KEY AT SECURITY DESK	LLAVE EN EL PUESTO DE SEGURIDAD	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; RG5 placeholder: line 2 on a locked reception door without the door key, and the reception doors' prompt after LOCKED; words as plan line 4
+SIGN IN AT THE TERMINAL	REGÍSTRESE EN LA TERMINAL	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; 12-09 placeholder: the shut reception key cabinet's prompt after LOCKED (FrontRoomsMapWorld.ReceptionDesk.cs)
+DOOR KEY	LLAVE DE PUERTA	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; RG5/RG7 placeholder: the door key's HUD panel label, and line 2 on a reception door with the key
+OPENS THE LOBBY DOORS	ABRE LAS PUERTAS DEL VESTÍBULO	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; RG5 placeholder: the door key's HUD panel meta, as OPENS THE STAIR DOOR
+READ THE EVACUATION PLAN	LEA EL PLANO DE EVACUACIÓN	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; RG5 placeholder: the door key's prompt before the plan is read (where TAKE KEY would be)
+[ALARM CHIME: YOU ARE SEEN]	[TIMBRE DE ALARMA: TE VEN]	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; caption (声音设计, FrontRoomsSoundDirector.cs relay lock-on)
+AS HIGH	COMO ALTO	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; settings note under ULTRA, desktop QUALITY (ULTRA sets what HIGH sets); 叙事设计's item 8 asks whether it stays; width not measured
+3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.	3 SI TODAS LAS LUCES BAJAN A LA VEZ, ABANDONE LA ZONA.	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; W1 placard line 3 (Red-approved English, relayed by 平面视觉 from 系统设计 12-09) and the TEXT panel; the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
+1 WALK SLOWLY AND QUIETLY. DO NOT RUN.	1 CAMINE DESPACIO Y EN SILENCIO. NO CORRA.	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; W1 placard and TEXT panel (Red-approved English, relayed by 教程设计, TR4); the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM	LEYENDA: USTED ESTÁ AQUÍ · ESCALERA (SALIDA), UN PISO ABAJO · PUESTO DE SEGURIDAD (LLAVE) · FLECHAS EN LA PARED, SEÑALAN EL CAMINO CUANDO BAJAN LAS LUCES	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; W1 placard and TEXT panel (Red-approved English, relayed by 教程设计, TR4); the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM	LEYENDA: USTED ESTÁ AQUÍ · ESCALERA (SALIDA), UN PISO ABAJO · FLECHAS EN LA PARED, SEÑALAN EL CAMINO CUANDO BAJAN LAS LUCES	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; W1 placard and TEXT panel (Red-approved English, relayed by 教程设计, TR4); the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
+AFTER HOURS · SIGN IN AT THE TERMINAL BEHIND THE DESK →	FUERA DE HORARIO · REGÍSTRESE EN LA TERMINAL DETRÁS DEL MOSTRADOR →	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; English is 教程设计's placeholder (research/tutorial/20_requests.md RT4); the tent card in the station paper atlas (W11), → points to the visitor's right; re-baked by 平面视觉 (VL571), in the game 12-09 13:52 (station_paper_1209), PLEASE SIGN IN retired
+MATCH LINE — SEE SHEET A-{0}	LÍNEA DE UNIÓN — VER HOJA A-{0}	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; EGRESS live sheet (lost-player sheet), the match line's label; 平面视觉's egress_words generator cuts the head at {0} as it cuts SHEET A- (keep {0} last: the game sets only digits after it); the sheet word as in LEVEL 0 · SHEET A-2 OF 4; the TEXT panel once 游戏视觉 composes it (README §10.2 row 6)
+SCALE: {0}	ESCALA: {0}	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; EGRESS live sheet's first note; {0} = the inch scale (1/16" = 1'-0"), a US format that stays (L3); the word as in NOT TO SCALE; the TEXT panel once 游戏视觉 composes it (README §10.2 row 6)

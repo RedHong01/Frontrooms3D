@@ -180,11 +180,12 @@ public sealed partial class FrontRooms3DGame
         UpdateLostSheet(dt);
         if (!replanPending || map == null || playerRoot == null) return;
         var w = FrontRoomsLostWatch.Current;
-        if (w == null || !w.HasGoal || w.Stage < 3 || w.Goal != replanGoal || w.GoalIsStation != replanGoalIsStation)
+        // The watch v2 (交互设计, 12-09) holds its stage near the goal, so the goal near is its own reason (GoalNear).
+        if (w == null || !w.HasGoal || w.Stage < 3 || w.GoalNear || w.Goal != replanGoal || w.GoalIsStation != replanGoalIsStation)
         {
             replanPending = replanFrameB = false;
             replanProposal = null;
-            Log("REPLAN · " + FloorLabel(floor) + " (floor " + floor + ") · cancelled: " + (w == null || !w.HasGoal ? "no goal" : w.Stage < 3 ? "the goal is near (the leg is won)" : "a new goal (the key, a floor)"));
+            Log("REPLAN · " + FloorLabel(floor) + " (floor " + floor + ") · cancelled: " + (w == null || !w.HasGoal ? "no goal" : w.Stage < 3 || w.GoalNear ? "the goal is near (the leg is won)" : "a new goal (the key, a floor)"));
             return;
         }
         if (replanFrameB)
