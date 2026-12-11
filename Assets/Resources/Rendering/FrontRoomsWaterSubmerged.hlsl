@@ -197,7 +197,11 @@ float FRRingLens(float2 xz, float D, float blurM)
         float vf = max((gr + 3.0 * sr * kc * kc) / (2.0 * sqrt(gr * kc + sr * kc * kc * kc)),
                        (gr + 3.0 * sr * kg * kg) / (2.0 * sqrt(gr * kg + sr * kg * kg * kg)));
         if (r0.w <= 0.0 || r > min(vf, vmax) * t + 3.0 * r1.x + 0.05) continue;
-        float sc = pow(2.0 / (t * om3), 1.0 / 3.0);
+        // the Airy scale (2 / (t om3))^(1/3): t >= 1e-3 s here and om3 = _FR_RingConst0.w, the third derivative of omega(k) that
+        // FrontRoomsWaterRings.EnsureLut writes for the group velocity's minimum (k 144.2 rad/m: 5.41e-6, > 0 as at any minimum),
+        // so the base lies in (0, 3.7e8]; abs() (SRP's PositivePow) only tells FXC so (X3571 "pow(f, e) will not work for
+        // negative f"): the same bits for every positive base
+        float sc = pow(abs(2.0 / (t * om3)), 1.0 / 3.0);
         float X = -(r - cg * t) * sc;
         if (X > 6.0) continue;
         float vol = r0.w / (2.0 * FR_RIPPLE_PI);

@@ -13,6 +13,7 @@
 
 ## 0. Decisions (newest first)
 
+- **2026-12-10 14:28, this line, on 平面视觉's and 游戏视觉's finding: a lit room's light on the glass is accepted (§2.1).** At the reception, lamps up, the cells read dE2000 2.6 warmer than A's, the dots unchanged, the text 8.2–8.3 : 1 (table 7.96). The table stays the panel's own colours, checked on a REDUCE SCREEN EFFECTS frame.
 - **2026-12-09 16:46 (the reach 16:53), Red's picks in 平面视觉's chat (plain user turns, checked in transcript e9db336e): the panel's response at this line's rates, on the whole phone screen (§2.4, §6.8).** 16:37:17, "选择这个", with one image: the right half of 平面视觉's `research/power_on/video/phone_boot_panel_response.mp4` at the boot's HALVERSON / VISITOR card, with its trails, captioned "STN 反应约 200 ms（模型，占位）". A dot that inks moves 0.30 of the way a 60 Hz frame, one that clears 0.18 (time constants 46.7 and 84.0 ms), now the spec's values, no longer placeholders. 16:43:35, "整个手机屏幕", answering 平面视觉's "the whole phone screen, or only the boot?": every screen, and the whole glass, the strip's segments with the matrix's dots. REDUCE SCREEN EFFECTS turns it off (§9's "no smear"). 游戏视觉 wires `FrontRoomsPhoneLCDResponse`.
 - **2026-12-09 11:17, this line with 平面视觉 and 交互设计: the phone's boot is 平面视觉's storyboard (§6.8, §8).** Red asked 平面视觉 for the phone's and the terminal's power-on as motion (12-09 10:28) and opened this line with it (10:40). 平面视觉 drew cold, warm and calm on this grid; this line withdrew its own draft (10:5x) and adopted theirs. On this line's VL557 the full-matrix checker gave way to the lamp test and the 1-dot edge frame. 交互设计 set the skip, the calm gate (the first screen cut in after the backlight) and who plays it. When it plays is 系统设计's or Red's question (proposed: cold at each run's first raise, warm after a dead pack).
 - **2026-12-05 16:23, this line, on 交互设计's ask: the landing tick is agreed (§6.1).** Red picked option B · 点阵版 for the phone's page switch (12-05 16:18:01 in 交互设计's chat, plain turn, checked: "B 点阵版"). The tick is the one new mark on the glass; nothing else in this spec changes.
@@ -145,6 +146,10 @@
 - **Backlight scaling** (wake, low battery):
   - A mixes toward `#141918` (20, 25, 24).
   - B mixes toward `#050808` (5, 8, 8).
+- **In game, a lit room's light lands on the glass** (12-10: 游戏视觉's raised plates at the reception's take stand, lamps up, the phone seen about 53° down; 平面视觉's sheets `W/iconography/power_on/out/phone_frames_desk/compare_raised_desk1080.png` and `_iphone16pro.png`).
+  - The cells read (136, 197, 180) against A's (120, 196, 181), the field −5 %: dE2000 2.6, the hue 175° against 180°, the chroma 23 against 27. The dots stay (14, 35, 39), dE2000 0.9, so the light lands where the cells are clear, as on a transflective panel, and the text reads 8.2–8.3 : 1 against the table's 7.96 on its cells.
+  - **Accepted (this line, 12-10 14:28).** It is the room's light, which a player there sees on everything; it raises the contrast rather than lowering it; and the glass stays the phone's blue-green, dE2000 22 from the glow ink and 16 from GA's cells. Glare that lands on the dots too (smudges, §2.3) is what lowers contrast, and that stays the measure.
+  - The table stays the panel's own colours. Check them on a REDUCE SCREEN EFFECTS frame, which has no glare and only the bloom (+2 to +5 R by 游戏视觉's estimate).
 - **The phone's colours mean only the phone.** Its blue-green is not the glow ink's pale yellow-green, not alarm red and not decision yellow.
   - The glow ink means the building's guidance in the dark: the evacuation placard's legend glows in it when its room's lamps fail (`FrontRoomsPhosphor`, ZnS:Cu, sRGB (199, 242, 148)).
   - The terminals keep out of the same colours: they are VGA blue and grey (`research/computer_ui/20_design.md` §8.7). (Until 12-05 this line said "the terminal's glow-ink yellow-green", which read as if the terminals were green.)
@@ -808,6 +813,7 @@ The full notes, with quotes and access status, are in `W/info_type/phone/researc
 
 ## 13. Log (newest first)
 
+- **2026-12-10 14:28:** §2.1: a lit room's light on the glass, measured on 游戏视觉's raised plates and accepted; §0.
 - **2026-12-09 17:25:** §6.8: calm's gate in the View's words (Reduce Motion = the OS's or CAMERA MOTION 0 %, or MotionOff = REDUCE SCREEN EFFECTS or REDUCE FLASHING), as 平面视觉 aligned theirs; §2.4: the cited clip re-rendered.
 - **2026-12-09 17:23:** §2.4: what the strip's ease must do (游戏视觉 picks the way on cost) and the response's history (rebuilt or swapped textures carry it over; Dead clears at the clearing rate). §6.1: the deal's cut rows on the glass.
 - **2026-12-09 16:53:** the response's reach, Red 16:43 "整个手机屏幕" (checked): the whole phone screen, the strip's segments too: §0, §2.4, §4.1, §6.1 (the tick on the glass), §6.8 (the rates and the reach final), §8.

@@ -9,10 +9,16 @@
 // nothing, so the panel's glass, recess and reflection show; a dark dot covers it; a lit dot adds to it.
 // - _MainTex (the RawImage's texture): the mask, R8, 144 x 192 dots (288 x 384 half-dots on a CJK screen), Unity's
 //   orientation (the glass's bottom row first); 0 off, any other value on (1 ink, 2 pattern ink). uvRect (0, 0, 1, 1).
+//   Under the held phone's body the panel's response stands in for it (PHONE_SCREEN_SPEC 2.4, Red 12-09 16:37;
+//   FrontRoomsPhoneLcd.HeldScreen): a float texture of the same size whose G is 1 and whose R is each dot's ink as
+//   it stands, a fraction while the dot changes, mixed by coverage like any partial ink. A mask's G is 0, so a mask still
+//   reads 0 off, else on, exactly as before (REDUCE SCREEN EFFECTS, the settings preview, the placeholder).
 // - _StripTex: the annunciator strip over rows 0-11, R = lit, G = ghost, upright, composed at 12 px a dot (the view
 //   composes it from PhoneStrip on a change of battery, date or language), read as stored: linear, mipmapped, clamped.
 //   Sampled as a 4 x 4 box of taps over each output pixel, at the mip whose texels are a quarter of the pixel (spec
-//   10.2, VL522). Black (none) when unset.
+//   10.2, VL522). Black (none) when unset. Under the held phone's body, while a change of the strip settles, the panel's
+//   response stands in for it (spec 2.4; FrontRoomsPhoneLcd.HeldStrip): a float texture of its size, mips and
+//   sampler, R the lit as it stands, G the ghost as composed, read the same way; the strip itself again at rest.
 // - The global _FR_PhoneScreen (FrontRoomsPhoneBody, every frame): x = 1 - backlight, y = the A/B mix (0 A, 1 B), z = 1
 //   while nothing is driven (dead: the layer draws nothing). All zero (no body) is lit A.
 // - _FR_ScreenOverride 1 (a material's own, default 0): the material's _FR_ScreenValue (the same x, y, z) instead of the
@@ -81,8 +87,15 @@ Shader "FrontRooms/PhoneDots"
             float _FR_ScreenOverride;
             float4 _FR_ScreenValue;
 
-            // the mask's dot (kx, ky), y down from the glass's top, at its texel's centre (any filter mode reads it exact)
-            #define FRPD_DOT(kx, ky) step(1e-4, tex2Dlod(_MainTex, float4(((kx) + 0.5) * _MainTex_TexelSize.x, 1.0 - ((ky) + 0.5) * _MainTex_TexelSize.y, 0.0, 0.0)).r)
+            // the mask's dot (kx, ky), y down from the glass's top, at its texel's centre (any filter mode reads it exact): a
+            // mask's 0 off, any other value on; the panel's response's shown ink (G 1, see the header) as it stands, a
+            // fraction while the dot changes, which FrontRoomsPhoneDots.hlsl mixes by coverage like any partial ink
+            float FRPDMaskDot(float kx, float ky)
+            {
+                float2 m = tex2Dlod(_MainTex, float4((kx + 0.5) * _MainTex_TexelSize.x, 1.0 - (ky + 0.5) * _MainTex_TexelSize.y, 0.0, 0.0)).rg;
+                return m.y > 0.5 ? saturate(m.x) : step(1e-4, m.x);
+            }
+            #define FRPD_DOT(kx, ky) FRPDMaskDot(kx, ky)
             #include "FrontRoomsPhoneDots.hlsl"
 
             v2f vert(appdata_t v)

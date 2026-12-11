@@ -434,26 +434,35 @@ Shader "FrontRooms/Surface"
 
             // What UniversalFragmentPBR gave, with the wall rows while _FR_WallRowsOn is on; off (and on WebGL), URP's own, bit for bit.
             // The stream gate takes the same copy while _FR_StreamGateOn is on (at the title the rows' switch is 0).
+            // No return inside the UNITY_BRANCH (FXC X4000 "potentially uninitialized variable (FRLitPBR)": FXC turns a return inside
+            // a kept branch into a flagged result its check cannot follow): the same test chooses between the same two calls.
             half4 FRLitPBR(InputData inputData, SurfaceData surfaceData)
             {
             #if FR_WALL_ROWS
+                half4 litColor;
                 UNITY_BRANCH
                 if (_FR_WallRowsOn > 0.5 || _FR_StreamGateOn > 0.5)
-                    return FRWallRowsPBR(inputData, surfaceData);
-            #endif
+                    litColor = FRWallRowsPBR(inputData, surfaceData);
+                else
+                    litColor = UniversalFragmentPBR(inputData, surfaceData);
+                return litColor;
+            #else
                 return UniversalFragmentPBR(inputData, surfaceData);
+            #endif
             }
 
             // URP's VertexLighting (Lighting.hlsl:141-170) with the wall row (per vertex) while the switch is on. Only the variant with
             // _ADDITIONAL_LIGHTS_VERTEX lights per vertex: no FrontRooms URP asset selects it (both per pixel, FrontRoomsRenderSetup.cs:95)
             // and Forward+ removes it (Core.hlsl:19-21). Every other variant returns URP's own (0), as before.
+            // No return inside the UNITY_BRANCH (the FXC X4000 shape of FRLitPBR; latent here, as no variant with
+            // _ADDITIONAL_LIGHTS_VERTEX is drawn): the same test, the loop's sum or URP's own.
             half3 FRVertexLighting(float3 positionWS, half3 normalWS)
             {
             #if FR_WALL_ROWS && defined(_ADDITIONAL_LIGHTS_VERTEX)
+                half3 vertexLightColor = half3(0.0, 0.0, 0.0);
                 UNITY_BRANCH
                 if (_FR_WallRowsOn > 0.5 || _FR_StreamGateOn > 0.5)
                 {
-                    half3 vertexLightColor = half3(0.0, 0.0, 0.0);
                     uint lightsCount = GetAdditionalLightsCount();
                     uint meshRenderingLayers = GetMeshRenderingLayer();
                     LIGHT_LOOP_BEGIN(lightsCount)
@@ -467,10 +476,13 @@ Shader "FrontRooms/Surface"
                             vertexLightColor += LightingLambert(lightColor, light.direction, normalWS);
                         }
                     LIGHT_LOOP_END
-                    return vertexLightColor;
                 }
-            #endif
+                else
+                    vertexLightColor = VertexLighting(positionWS, normalWS);
+                return vertexLightColor;
+            #else
                 return VertexLighting(positionWS, normalWS);
+            #endif
             }
 
             // Submerged (research/bathroom_rooms/70_look_build.md, "Submerged"): under a registered body of water the colour
@@ -485,21 +497,27 @@ Shader "FrontRooms/Surface"
             float4 _FR_HeightFog;
             float4 _FR_HeightFogColor;
 
+            // No return inside the UNITY_BRANCH (FXC X4000, as FRLitPBR): the same test, the colour untouched or fogged.
             half3 FRHeightFog(half3 color, float3 positionWS)
             {
+                half3 fogged;
                 UNITY_BRANCH
                 if (_FR_HeightFog.x <= 0.0)
-                    return color;
-                float3 cam = _WorldSpaceCameraPos.xyz;
-                float len = length(positionWS - cam);
-                float k = _FR_HeightFog.z;
-                // density(y) = x * exp(-k * max(y - water, 0)), integrated analytically along the view ray
-                float ya = max(cam.y - _FR_HeightFog.y, 0.0);
-                float yb = max(positionWS.y - _FR_HeightFog.y, 0.0);
-                float t = k * (yb - ya);
-                float f = abs(t) > 1e-3 ? (1.0 - exp(-t)) / t : 1.0 - 0.5 * t;
-                float tau = _FR_HeightFog.x * len * exp(-k * ya) * f;
-                return lerp(color, (half3)_FR_HeightFogColor.rgb, (half)saturate(1.0 - exp(-tau)));
+                    fogged = color;
+                else
+                {
+                    float3 cam = _WorldSpaceCameraPos.xyz;
+                    float len = length(positionWS - cam);
+                    float k = _FR_HeightFog.z;
+                    // density(y) = x * exp(-k * max(y - water, 0)), integrated analytically along the view ray
+                    float ya = max(cam.y - _FR_HeightFog.y, 0.0);
+                    float yb = max(positionWS.y - _FR_HeightFog.y, 0.0);
+                    float t = k * (yb - ya);
+                    float f = abs(t) > 1e-3 ? (1.0 - exp(-t)) / t : 1.0 - 0.5 * t;
+                    float tau = _FR_HeightFog.x * len * exp(-k * ya) * f;
+                    fogged = lerp(color, (half3)_FR_HeightFogColor.rgb, (half)saturate(1.0 - exp(-tau)));
+                }
+                return fogged;
             }
 
             // Wet band (research/bathroom_rooms/70_look_build.md, "Tile"; see _WaterY): Lagarde's porous and film model. Porous
@@ -1402,8 +1420,10 @@ Shader "FrontRooms/Surface"
                 uint axis = a.x >= a.z ? 0u : 1u;
                 uint pos = (a.x >= a.z ? n.x : n.z) >= 0.0 ? 1u : 0u;
                 int plane = (int)round(dot(p, n) * 4.0);
-                plane = ((plane % 768) + 768) % 768;
-                return (uint)plane * 4u + axis * 2u + pos;
+                // plane mod 768 in 0..767 in uints (FXC X3556 flags a signed int %): exactly what ((plane % 768) + 768) % 768 gave
+                uint planeMod = (uint)abs(plane) % 768u;
+                planeMod = plane < 0 ? (768u - planeMod) % 768u : planeMod;
+                return planeMod * 4u + axis * 2u + pos;
             }
 
             // A line of width w (metres) centred at distance 0, faded to its area mean once it is under a pixel (px metres).
@@ -2231,12 +2251,16 @@ Shader "FrontRooms/Surface"
             }
 
             // the lighting for this pixel: the detail kinds' while the switch is on, URP's own otherwise (today, bit for bit)
+            // (no return inside the UNITY_BRANCH: FXC X4000, as FRLitPBR)
             half4 FRDetailLit(InputData inputData, SurfaceData surfaceData, FRDetailOut o)
             {
+                half4 litColor;
                 UNITY_BRANCH
                 if (_FR_Detail.x < 0.5)
-                    return FRDetailPBR(inputData, surfaceData, o);
-                return FRLitPBR(inputData, surfaceData);
+                    litColor = FRDetailPBR(inputData, surfaceData, o);
+                else
+                    litColor = FRLitPBR(inputData, surfaceData);
+                return litColor;
             }
             #define FR_DETAIL_LIT(i, s, d) FRDetailLit(i, s, d)
         #else
@@ -2365,8 +2389,10 @@ Shader "FrontRooms/Surface"
                 uint axis = a.x >= a.z ? 0u : 1u;
                 uint pos = (a.x >= a.z ? nFace.x : nFace.z) >= 0.0 ? 1u : 0u;
                 int plane = (int)round(dot(positionWS, nFace) * 4.0);
-                plane = ((plane % 768) + 768) % 768;
-                return (uint)plane * 4u + axis * 2u + pos;
+                // plane mod 768 in 0..767 in uints (FXC X3556 flags a signed int %): exactly what ((plane % 768) + 768) % 768 gave
+                uint planeMod = (uint)abs(plane) % 768u;
+                planeMod = plane < 0 ? (768u - planeMod) % 768u : planeMod;
+                return planeMod * 4u + axis * 2u + pos;
             }
 
             FRHung HungPaper(float2 uv, float3 positionWS, float3 nFace)
@@ -2867,12 +2893,16 @@ Shader "FrontRooms/Surface"
             #endif
             }
 
+            // (no return inside the UNITY_BRANCH: FXC X4000, as FRLitPBR)
             half4 FRDetailOwnLit(InputData inputData, SurfaceData surfaceData, FRDetailOut o)
             {
+                half4 litColor;
                 UNITY_BRANCH
                 if (_FR_Detail.x < 0.5)
-                    return FRDetailOwnPBR(inputData, surfaceData, o);
-                return FROwnLightsPBR(inputData, surfaceData);
+                    litColor = FRDetailOwnPBR(inputData, surfaceData, o);
+                else
+                    litColor = FROwnLightsPBR(inputData, surfaceData);
+                return litColor;
             }
             #define FR_DETAIL_OWN_LIT(i, s, d) FRDetailOwnLit(i, s, d)
         #else

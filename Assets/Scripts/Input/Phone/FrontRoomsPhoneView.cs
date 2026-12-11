@@ -2661,13 +2661,19 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             ownLookDark = dark;
             ownLookLight = light;
         }
+        // 游戏视觉's strip response (spec 2.4, the whole glass): their eased strip while a change settles, the strip itself at rest
+        if (mat == dotsMaterial) stripTex = FrontRoomsPhoneLcd.HeldStrip(stripTex, FrontRoomsPhoneSettings.EffectsOff);
         if (stripBound != stripTex)
         {
             stripBound = stripTex;
             if (dotsMaterial != null) dotsMaterial.SetTexture(StripId, stripTex);
             if (ownMaterial != null) ownMaterial.SetTexture(StripId, stripTex);
         }
-        var mask = blank ? BlankLayerMask() : maskTex;
+        Texture mask = blank ? BlankLayerMask() : maskTex;
+        // 游戏视觉's panel response (PHONE_SCREEN_SPEC 2.4, Red 2026-12-09 16:37): under their body PhoneDots shades the held
+        // panel's shown ink, one texture of the mask's size stepped once a frame, in place of the mask; the mask itself under
+        // REDUCE SCREEN EFFECTS, and with no body (FrontRoomsPhoneLcd.HeldScreen)
+        if (mat == dotsMaterial) mask = FrontRoomsPhoneLcd.HeldScreen(mask, FrontRoomsPhoneSettings.EffectsOff);
         if (maskBound != mask)
         {
             // The RawImage hands the mask to the shader as _MainTex; the materials hold it too, so its texel size (which

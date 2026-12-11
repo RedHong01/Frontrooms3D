@@ -44,6 +44,14 @@
 //               which the layer, drawn after post at native resolution, does not get. Mode 3 also carries the held phone
 //               while it sways off its registered pose (walking, a turn; the A78 revision of 12-05), its dots weighted by
 //               _RaisedWeight against the bare field for the three-frame hand-over with the layer.
+//               The panel's response (PHONE_SCREEN_SPEC 2.4, Red 12-09 16:37; FrontRoomsPhoneLcd.Response): in modes 2
+//               and 3 _ContentTex is then the response's shown ink, a float texture whose G is 1 and whose R is
+//               the ink as it stands (a fraction while a dot changes); FRPhoneMaskDot reads it as it is, and a mask
+//               (G 0: R8, Alpha8, black) as before, 0 off and any other value on. And while a change of the strip settles,
+//               _StripTex is the response's eased strip (FrontRoomsPhoneLcd.StripResponse: a float texture of the
+//               strip's size and mips, R the lit as it stands, G the ghost as composed), read as the strip is; the strip
+//               itself again at rest. Under REDUCE SCREEN EFFECTS the mask and the strip themselves are bound, so the panel
+//               draws today's pixels exactly.
 //
 // Colour: the spec's colours are what the player sees, so the panel's light is solved per pixel through the camera's own
 // grade (FrontRoomsPhoneBody binds URP's colour-grading LUT, its post exposure and its vignette): Newton steps through
@@ -167,12 +175,14 @@ Shader "FrontRooms/PhoneLCD"
             TEXTURE2D(_StripTex);
 
             // The mask's dot (kx, ky), y down from the glass's top (modes 2 and 3): 0 off, any other value on (the view's
-            // mask holds 1 or 2 as bytes; the charger's and the held body's copies 255). The far coverage reads the
-            // copy's mips (0 or 1 a dot).
+            // mask holds 1 or 2 as bytes; the charger's and the held body's copies 255). The panel's response's shown ink
+            // (G 1, see the header) is read as it stands, a fraction while the dot changes. The far coverage reads the
+            // mips (the copy's 0 or 1 a dot, the shown ink's fractions).
             float FRPhoneMaskDot(float kx, float ky)
             {
                 float2 t = float2((kx + 0.5) * _ContentTex_TexelSize.x, 1.0 - (ky + 0.5) * _ContentTex_TexelSize.y);
-                return step(0.5 / 255.0, SAMPLE_TEXTURE2D_LOD(_ContentTex, sampler_PointClamp, t, 0).r);
+                float2 m = SAMPLE_TEXTURE2D_LOD(_ContentTex, sampler_PointClamp, t, 0).rg;
+                return m.y > 0.5 ? saturate(m.x) : step(0.5 / 255.0, m.x);
             }
             #define FRPD_DOT(kx, ky) (_ContentMode > 1.5 ? FRPhoneMaskDot(kx, ky) : 0.0)
             #include "FrontRoomsPhoneDots.hlsl"
@@ -197,18 +207,24 @@ Shader "FrontRooms/PhoneLCD"
 
             half3 FRPhoneHeightFog(half3 color, float3 positionWS)
             {
+                // no return inside the UNITY_BRANCH (FXC X4000): the colour untouched or fogged, returned once
+                half3 fogged;
                 UNITY_BRANCH
                 if (_FR_HeightFog.x <= 0.0)
-                    return color;
-                float3 cam = _WorldSpaceCameraPos.xyz;
-                float len = length(positionWS - cam);
-                float k = _FR_HeightFog.z;
-                float ya = max(cam.y - _FR_HeightFog.y, 0.0);
-                float yb = max(positionWS.y - _FR_HeightFog.y, 0.0);
-                float t = k * (yb - ya);
-                float f = abs(t) > 1e-3 ? (1.0 - exp(-t)) / t : 1.0 - 0.5 * t;
-                float tau = _FR_HeightFog.x * len * exp(-k * ya) * f;
-                return lerp(color, (half3)_FR_HeightFogColor.rgb, (half)saturate(1.0 - exp(-tau)));
+                    fogged = color;
+                else
+                {
+                    float3 cam = _WorldSpaceCameraPos.xyz;
+                    float len = length(positionWS - cam);
+                    float k = _FR_HeightFog.z;
+                    float ya = max(cam.y - _FR_HeightFog.y, 0.0);
+                    float yb = max(positionWS.y - _FR_HeightFog.y, 0.0);
+                    float t = k * (yb - ya);
+                    float f = abs(t) > 1e-3 ? (1.0 - exp(-t)) / t : 1.0 - 0.5 * t;
+                    float tau = _FR_HeightFog.x * len * exp(-k * ya) * f;
+                    fogged = lerp(color, (half3)_FR_HeightFogColor.rgb, (half)saturate(1.0 - exp(-tau)));
+                }
+                return fogged;
             }
 
             struct Attributes
@@ -332,13 +348,19 @@ Shader "FrontRooms/PhoneLCD"
             // pass samples, which is the pixel's own place in the target): the panel's light is divided by it.
             float3 FRPhoneCameraVignette(float2 uv)
             {
+                // no return inside the UNITY_BRANCH (FXC X4000): 1 with no vignette, else its factor, returned once
+                float3 factor;
                 UNITY_BRANCH
                 if (_FR_PhoneVignette2.z <= 0.0)
-                    return float3(1, 1, 1);
-                float2 dist = abs(uv - _FR_PhoneVignette2.xy) * _FR_PhoneVignette2.z;
-                dist.x *= _FR_PhoneVignette1.w;
-                float vf = pow(saturate(1.0 - dot(dist, dist)), _FR_PhoneVignette2.w);
-                return max(lerp(_FR_PhoneVignette1.rgb, float3(1, 1, 1), vf), 0.05);
+                    factor = float3(1, 1, 1);
+                else
+                {
+                    float2 dist = abs(uv - _FR_PhoneVignette2.xy) * _FR_PhoneVignette2.z;
+                    dist.x *= _FR_PhoneVignette1.w;
+                    float vf = pow(saturate(1.0 - dot(dist, dist)), _FR_PhoneVignette2.w);
+                    factor = max(lerp(_FR_PhoneVignette1.rgb, float3(1, 1, 1), vf), 0.05);
+                }
+                return factor;
             }
 
             void Frag(Varyings input, out half4 outColor : SV_Target0
