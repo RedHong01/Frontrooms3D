@@ -404,6 +404,10 @@ namespace FrontRoomsDesktopControlsSettings
             bool IsOpen() const { return bOpen; }
             bool HasCapture() const { return IsCapturing(); }
             bool SupportsKeyboardFocus() const override { return true; }
+            const FSlateBrush* GetFocusBrush() const override
+            {
+                return HandheldPoints.IsSet() ? SCompoundWidget::GetFocusBrush() : nullptr;
+            }
 
             void HoldForDeparture()
             {

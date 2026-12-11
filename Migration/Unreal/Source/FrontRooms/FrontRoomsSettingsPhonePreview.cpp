@@ -1,14 +1,19 @@
 #include "FrontRoomsSettingsPhonePreview.h"
 
+#include "FrontRoomsPhoneDockedPanel.h"
+#include "FrontRoomsPhoneHeldLcd.h"
 #include "FrontRoomsPhoneText.h"
 #include "FrontRoomsPhoneVisuals.h"
 #include "FrontRoomsTouchDisplay.h"
 #include "../../../UnrealCore/FrontRoomsPhoneMotion.hpp"
 
 #include "Brushes/SlateRoundedBoxBrush.h"
+#include "Engine/Texture2D.h"
 #include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/DateTime.h"
 #include "Rendering/DrawElements.h"
+#include "SlateMaterialBrush.h"
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Widgets/SLeafWidget.h"
@@ -198,11 +203,6 @@ namespace
             const auto Language = FrontRoomsPhoneText::Language();
             const bool bCjk = IsCjk(Language);
             Glass = frontrooms::migration::phoneMotion::MeasureGlass(Display, Now->TextPercent, bCjk);
-            if (!Lcd.IsValid())
-            {
-                Lcd.Reset(NewObject<UFrontRoomsPhoneLcdWidget>(GetTransientPackage()));
-                Lcd->SetVisibility(ESlateVisibility::Visible);
-            }
             if (!LastLanguage.IsSet() || LastLanguage.GetValue() != Language)
             {
                 Records = SampleRecords(Language);
@@ -221,6 +221,13 @@ namespace
             Frame.bTouchPalette = Display.handheld;
             Frame.MapBearing = Now->bMapArrow ? 1 : INDEX_NONE;
             Frame.DarkMix = Now->bDark ? 255 : 0;
+            if (PresentOptics(Frame)) return;
+
+            if (!Lcd.IsValid())
+            {
+                Lcd.Reset(NewObject<UFrontRoomsPhoneLcdWidget>(GetTransientPackage()));
+                Lcd->SetVisibility(ESlateVisibility::Visible);
+            }
             Frame.bPreviewVignette = true;
             Lcd->Present(Frame, &Records);
         }
@@ -228,8 +235,8 @@ namespace
         int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&, FSlateWindowElementList& Out,
             int32 Layer, const FWidgetStyle& Style, bool) const override
         {
-            if (!State.Get(TOptional<FState>{}).IsSet() || Viewport.GetMin() <= 0 || !Lcd.IsValid()) return Layer;
-            const auto* Screen = Lcd->PresentedBrush();
+            if (!State.Get(TOptional<FState>{}).IsSet() || Viewport.GetMin() <= 0) return Layer;
+            const auto* Screen = bOpticsPresented ? &OpticsBrush : Lcd.IsValid() ? Lcd->PresentedBrush() : nullptr;
             if (!Screen) return Layer;
             const auto Requested = Aperture.Get(FVector2D::ZeroVector);
             const auto Size = Requested.GetMin() > 0. ? Requested : Geometry.GetLocalSize();
@@ -259,10 +266,64 @@ namespace
         }
 
     private:
+        bool PresentOptics(const FFrontRoomsPhoneLcdFrame& Frame)
+        {
+            using namespace FrontRoomsPhoneLcdOptics;
+            bOpticsPresented = false;
+            if (!Optics.IsValid() && !bTriedOptics)
+            {
+                bTriedOptics = true;
+                if (auto* Material = FrontRoomsPhoneDockedPanel::LoadSettingsPreview())
+                    Optics.Reset(UMaterialInstanceDynamic::Create(Material, GetTransientPackage()));
+                if (Optics.IsValid()) OpticsBrush.SetMaterial(Optics.Get());
+            }
+            if (!Optics.IsValid()) return false;
+
+            FFrontRoomsPhoneLcdFrame Matrix = Frame;
+            Matrix.Date = 0;
+            Matrix.DarkMix = 0;
+            if (!LastMatrix || *LastMatrix != Matrix)
+            {
+                auto Mask = FrontRoomsPhoneHeldLcd::DrawMask(Matrix, &Records);
+                // The original glass drives both the regular and walked-room mask values fully on.
+                for (uint8& Dot : Mask) Dot = Dot ? 255 : 0;
+                auto* Texture = MakeMaskTexture(MaskMips({Width * Matrix.DotDensity, Height * Matrix.DotDensity},
+                    1, MoveTemp(Mask)), 1);
+                if (!Texture) return false;
+                Optics->SetTextureParameterValue(TEXT("PhoneDots"), Texture);
+                LastMatrix = MoveTemp(Matrix);
+            }
+
+            const auto StripKey = TPair<int32, uint8>(Frame.Date, FrontRoomsPhoneDockedPanel::StripMarket(Frame.Language));
+            if (!LastStrip || *LastStrip != StripKey)
+            {
+                auto Coverage = FrontRoomsPhoneDockedPanel::DockedStrip(Frame);
+                auto* Texture = MakeMaskTexture(MaskMips({Width * StripScale, StripRows * StripScale},
+                    2, MoveTemp(Coverage)), 2);
+                if (!Texture) return false;
+                Optics->SetTextureParameterValue(TEXT("PhoneStrip"), Texture);
+                LastStrip = StripKey;
+            }
+            if (LastDarkMix != Frame.DarkMix)
+            {
+                Optics->SetScalarParameterValue(TEXT("PhoneLook"), Frame.DarkMix / 255.f);
+                LastDarkMix = Frame.DarkMix;
+            }
+            bOpticsPresented = true;
+            return true;
+        }
+
         TWeakObjectPtr<APlayerController> Player;
         TAttribute<TOptional<FState>> State;
         TAttribute<FVector2D> Aperture;
         TStrongObjectPtr<UFrontRoomsPhoneLcdWidget> Lcd;
+        TStrongObjectPtr<UMaterialInstanceDynamic> Optics;
+        FSlateMaterialBrush OpticsBrush{FVector2D(144., 192.)};
+        TOptional<FFrontRoomsPhoneLcdFrame> LastMatrix;
+        TOptional<TPair<int32, uint8>> LastStrip;
+        int32 LastDarkMix = INDEX_NONE;
+        bool bTriedOptics = false;
+        bool bOpticsPresented = false;
         FFrontRoomsPhoneRecords Records;
         TOptional<FString> LastLanguage;
         FGlass Glass;

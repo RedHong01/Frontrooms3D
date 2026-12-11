@@ -2,6 +2,9 @@
 #include "FrontRoomsWalkableStairScene.h"
 
 #include "Components/BoxComponent.h"
+#include "Components/DynamicMeshComponent.h"
+#include "FrontRoomsPhoneText.h"
+#include "FrontRoomsSafetyPlacardArt.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
@@ -97,7 +100,28 @@ bool FFrontRoomsWalkableStairSafetyKitsTest::RunTest(const FString& Parameters)
     }
     TestEqual(TEXT("Five independent physical obstructions"), SafetyShapes, 5);
 
+    const TInlineComponentArray<UDynamicMeshComponent*> DynamicParts(Owner);
+    const auto RescueFaces = DynamicParts.FilterByPredicate([](const UDynamicMeshComponent* Part)
+        { return Part->ComponentHasTag(TEXT("FrontRooms.Stair.RescueFace")); });
+    TestEqual(TEXT("Both landings mount the authored rescue sign"), RescueFaces.Num(), 2);
+    const auto* ExpectedPrint = FrontRoomsSafetyPlacardArt::StairRescue::Load(FrontRoomsPhoneText::Language());
+    TestNotNull(TEXT("The original rescue face material loads"), ExpectedPrint);
+    const FVector RescuePositions[]{{22.595, 88., 184.785}, {22.595, -88., -165.215}};
+    for (const FVector& Position : RescuePositions)
+    {
+        const auto Match = RescueFaces.FindByPredicate([&](const auto* Face)
+            { return Face->GetRelativeLocation().Equals(Position, .01); });
+        if (!TestNotNull(TEXT("The rescue print is mounted above the original landing ID position"), Match ? *Match : nullptr)) continue;
+        const auto* Face = *Match;
+        TestTrue(TEXT("Sign uses original text, size and non-colliding face"),
+            Face->GetMaterial(0) == ExpectedPrint && Face->GetCollisionEnabled() == ECollisionEnabled::NoCollision &&
+            !Face->CastShadow && Face->Bounds.GetBox().GetSize().Equals(FVector(0., 46.99, 16.51), .01));
+    }
+
     const FVector Delta = Stair.Rebase();
+    for (const auto* Face : RescueFaces)
+        TestTrue(TEXT("The rescue sign rebases with its landing"),
+            Face->GetComponentLocation().Equals(Face->GetRelativeLocation() + Delta, .01));
     if (MountedPositions.Num() == ExpectedCount)
         for (int32 Index = 0; Index < ExpectedCount; ++Index)
         {
@@ -107,6 +131,8 @@ bool FFrontRoomsWalkableStairSafetyKitsTest::RunTest(const FString& Parameters)
                 (*Part)->GetComponentLocation().Equals(MountedPositions[Index] + Delta, .01));
         }
     Stair.Destroy(*Owner);
+    for (const auto* Face : RescueFaces)
+        TestFalse(TEXT("Retiring the stair unregisters its rescue signs"), Face->IsRegistered());
     Meshes.Reset();
     Owner->GetComponents(Meshes);
     TestFalse(TEXT("Retiring the shell removes its safety dressing"), Meshes.ContainsByPredicate([](const UStaticMeshComponent* Part)

@@ -1,5 +1,6 @@
 #include "FrontRoomsWalkableStairScene.h"
 #include "FrontRoomsStairExitPlateVisual.h"
+#include "FrontRoomsStairRescueSign.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -267,6 +268,9 @@ bool FFrontRoomsWalkableStairScene::Build(AActor& Owner, USceneComponent& Parent
 
     AddAuthoredWallRails(Owner, *Root, Parts);
     AddSafetyKits(Owner, *Root, Safety, Parts);
+    const FVector RescueWallBases[]{Centimetres({.88f, 0.f, Geometry::DoorWallZ}),
+                                   Centimetres({-.88f, Geometry::FarY, Geometry::DoorWallZ})};
+    FrontRoomsStairRescueSign::Mount(Owner, *Root, Cube, RescueWallBases, Parts);
     Lighting.Build(Owner, *Root, Parts);
     AddStairRoomMarkers(Owner, *Root, UpperPan != nullptr, Parts);
 

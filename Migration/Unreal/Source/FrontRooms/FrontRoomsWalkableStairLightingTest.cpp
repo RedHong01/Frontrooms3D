@@ -159,6 +159,15 @@ bool FFrontRoomsVestibuleLightingTest::RunTest(const FString& Parameters)
     if (!TestTrue(TEXT("Actual C22 fallback builds"), Scene.Build(*Owner, *Root, *Cube, FTransform::Identity))) return false;
     ON_SCOPE_EXIT { Scene.Destroy(*Owner); };
 
+    const TInlineComponentArray<UDynamicMeshComponent*> DynamicParts(Owner);
+    const auto RescueFaces = DynamicParts.FilterByPredicate([](const UDynamicMeshComponent* Part)
+        { return Part->ComponentHasTag(TEXT("FrontRooms.Stair.RescueFace")); });
+    TestEqual(TEXT("C22 mounts a single rescue sign at its south door"), RescueFaces.Num(), 1);
+    if (RescueFaces.Num() == 1)
+        TestTrue(TEXT("C22 rescue sign is on the authored south wall above its ID plate"),
+            RescueFaces[0]->GetRelativeLocation().Equals(FVector(-127.405, 88., 184.785), .01) &&
+            RescueFaces[0]->GetMaterial(0) != nullptr);
+
     const FName Tag(TEXT("FrontRooms.Vestibule.Wrap"));
     TInlineComponentArray<UStaticMeshComponent*> Meshes(Owner);
     const auto* Wrap = Meshes.FindByPredicate([Tag](const auto* Part) { return Part->ComponentHasTag(Tag); });

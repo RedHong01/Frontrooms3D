@@ -10,6 +10,7 @@ namespace FrontRoomsPhoneDockedPanel
 {
     UMaterialInterface* Load();
     UMaterialInterface* LoadRegisteredLayer();
+    UMaterialInterface* LoadSettingsPreview();
     uint8 StripMarket(FStringView Language);
     TArray<uint8> DockedStrip(const FFrontRoomsPhoneLcdFrame& Frame);
 
@@ -30,5 +31,6 @@ namespace FrontRoomsPhoneDockedPanel
 
 #if WITH_EDITOR
     bool Generate();
+    bool GenerateSettingsPreview();
 #endif
 }

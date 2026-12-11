@@ -41,6 +41,17 @@ namespace FrontRoomsDesktopSettingsRows
         const FSlateRoundedBoxBrush Keyline(FLinearColor::Transparent, 0.f, Paper.CopyWithNewOpacity(.50f), 1.f);
         constexpr float RowHeight = 48.f;
         constexpr float SegmentHeight = 32.f;
+        constexpr float SliderTrackWidth = 240.f;
+        constexpr float SliderThumbWidth = 6.f;
+        constexpr float SliderThumbHeight = 24.f;
+        constexpr float SliderTrackGap = 16.f;
+        constexpr float SliderValueWidth = 72.f;
+        constexpr float SliderPointerSlop = 12.f;
+
+        float SliderStopX(float Position)
+        {
+            return FMath::RoundHalfToEven(SliderTrackWidth * Position);
+        }
 
         FText Local(FText Text)
         {
@@ -288,6 +299,8 @@ namespace FrontRoomsDesktopSettingsRows
                 Highlight();
                 if (Focus) Focus->bArmed = false;
                 SetOpen(!bOpen || !bLabel);
+                if (!StopPositions.IsEmpty())
+                    FSlateApplication::Get().SetUserFocus(Event.GetUserIndex(), SharedThis(this), EFocusCause::Mouse);
             }
             return FReply::Unhandled();
         }
@@ -299,6 +312,7 @@ namespace FrontRoomsDesktopSettingsRows
         }
 
         bool SupportsKeyboardFocus() const override { return true; }
+        const FSlateBrush* GetFocusBrush() const override { return nullptr; }
 
         void OnFocusChanging(const FWeakWidgetPath& Before, const FWidgetPath& After, const FFocusEvent& Event) override
         {
@@ -546,7 +560,10 @@ namespace FrontRoomsDesktopSettingsRows
             return Block <= RowHeight + .5f ? 2.f * RowHeight : RowHeight + FMath::CeilToFloat(Block) + 14.f;
         }
 
-        float StopCenter(int32 Index) const { return -328.f + FMath::RoundToFloat(240.f * StopPositions[Index]); }
+        float StopCenter(int32 Index) const
+        {
+            return -(SliderTrackWidth + SliderTrackGap + SliderValueWidth) + SliderStopX(StopPositions[Index]);
+        }
 
         TSharedRef<SWidget> MakeValueNotes()
         {
@@ -719,67 +736,66 @@ namespace FrontRoomsDesktopSettingsRows
     static TSharedRef<SWidget> MakeSlider(FName Tag, TConstArrayView<float> Stops, int32 Default, TAttribute<float> Value,
         TAttribute<FText> Text, FOnFloatValueChanged Changed)
     {
-        static const FSliderStyle Style = []
+        static const FSliderStyle Invisible = []
         {
-            FSlateColorBrush Track(FLinearColor::Transparent);
-            FSlateColorBrush Thumb(Paper);
-            Track.ImageSize = FVector2D(1., 1.);
-            Thumb.ImageSize = FVector2D(6., 24.);
-            return FSliderStyle().SetNormalBarImage(Track).SetHoveredBarImage(Track).SetDisabledBarImage(Track)
-                .SetNormalThumbImage(Thumb).SetHoveredThumbImage(Thumb).SetDisabledThumbImage(Thumb).SetBarThickness(1.f);
+            FSlateColorBrush Brush(FLinearColor::Transparent);
+            // Match Slate's half-thumb hit offset to the extension on both sides of the track.
+            Brush.ImageSize = FVector2D(SliderPointerSlop * 2.f, SliderThumbHeight);
+            return FSliderStyle().SetNormalBarImage(Brush).SetHoveredBarImage(Brush).SetDisabledBarImage(Brush)
+                .SetNormalThumbImage(Brush).SetHoveredThumbImage(Brush).SetDisabledThumbImage(Brush).SetBarThickness(0.f);
         }();
-        auto Marks = SNew(SConstraintCanvas).Visibility(EVisibility::HitTestInvisible)
-            + SConstraintCanvas::Slot().Alignment(FVector2D::ZeroVector).Offset(FMargin(0.f, 12.f, 240.f, 1.f))
+        const auto PartTag = [Tag](const TCHAR* Part) { return FName(*(Tag.ToString() + Part)); };
+        const auto Marks = SNew(SConstraintCanvas).Visibility(EVisibility::HitTestInvisible)
+            + SConstraintCanvas::Slot().Alignment(FVector2D::ZeroVector)
+                .Offset(FMargin(0.f, RowHeight * .5f, SliderTrackWidth, 1.f))
             [
                 SNew(SImage).Image(White()).ColorAndOpacity(Paper.CopyWithNewOpacity(.35f))
-            ]
-            + SConstraintCanvas::Slot().Alignment(FVector2D::ZeroVector).Offset_Lambda([Value]
-            {
-                return FMargin(0.f, 11.f, FMath::RoundToFloat(240.f * Value.Get()), 3.f);
-            })
-            [
-                SNew(SImage).Image(White()).ColorAndOpacity(Paper)
             ];
-        for (int32 I = 0; I < Stops.Num(); ++I)
+        for (int32 Index = 0; Index < Stops.Num(); ++Index)
         {
-            const float Tick = I == Default ? 12.f : 6.f;
-            const float X = FMath::RoundToFloat(240.f * Stops[I]);
-            Marks->AddSlot().Alignment(FVector2D::ZeroVector).Offset(FMargin(X, 12.f - Tick * .5f, 1.f, Tick))
+            const float Height = Index == Default ? 12.f : 6.f;
+            Marks->AddSlot().Alignment(FVector2D::ZeroVector)
+                .Offset(FMargin(SliderStopX(Stops[Index]), (RowHeight - Height) * .5f, 1.f, Height))
             [
                 SNew(SImage).Image(White()).ColorAndOpacity(Paper.CopyWithNewOpacity(.35f))
             ];
         }
+        Marks->AddSlot().Alignment(FVector2D::ZeroVector).ZOrder(1).Offset_Lambda([Value]
+        {
+            return FMargin(0.f, RowHeight * .5f - 1.f, SliderStopX(Value.Get()), 3.f);
+        })
+        [
+            SNew(SImage).Tag(PartTag(TEXT(".Fill"))).Image(White()).ColorAndOpacity(Paper)
+        ];
+        Marks->AddSlot().Alignment(FVector2D::ZeroVector).ZOrder(2).Offset_Lambda([Value]
+        {
+            const float X = FMath::Clamp(SliderStopX(Value.Get()) - SliderThumbWidth * .5f, 0.f, SliderTrackWidth - SliderThumbWidth);
+            return FMargin(X, (RowHeight - SliderThumbHeight) * .5f, SliderThumbWidth, SliderThumbHeight);
+        })
+        [
+            SNew(SImage).Tag(PartTag(TEXT(".Thumb"))).Image(White()).ColorAndOpacity(Paper)
+        ];
         return SNew(SHorizontalBox)
             + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
             [
-                SNew(SBox).WidthOverride(240.f).HeightOverride(24.f)
+                SNew(SBox).WidthOverride(SliderTrackWidth).HeightOverride(RowHeight)
                 [
                     SNew(SOverlay)
                     + SOverlay::Slot()[Marks]
-                    + SOverlay::Slot().Padding(-3.f, 0.f)
+                    + SOverlay::Slot().Padding(-SliderPointerSlop, 0.f)
                     [
-                        SNew(SSlider).Tag(Tag).Style(&Style).StepSize(1.f / FMath::Max(1, Stops.Num() - 1))
+                        SNew(SSlider).Tag(Tag).Style(&Invisible).IndentHandle(false).IsFocusable(false)
                             .MouseUsesStep(false).RequiresControllerLock(false).Value(Value).OnValueChanged(Changed)
                     ]
                 ]
             ]
-            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16.f, 0.f, 0.f, 0.f)
+            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(SliderTrackGap, 0.f, 0.f, 0.f)
             [
-                SNew(SBox).WidthOverride(72.f).HAlign(HAlign_Right)
+                SNew(SBox).WidthOverride(SliderValueWidth).HAlign(HAlign_Right)
                 [
                     SNew(STextBlock).Text(Text).Font_Lambda([] { return Font(20.f, true); }).ColorAndOpacity(Paper)
                 ]
             ];
-    }
-
-    TSharedRef<SWidget> Slider(FName Tag, int32 Intervals, TAttribute<float> Value, TAttribute<FText> Text, FOnFloatValueChanged Changed)
-    {
-        TArray<float, TInlineAllocator<16>> Stops;
-        for (int32 Index = 0; Index <= Intervals; ++Index) Stops.Add(float(Index) / Intervals);
-        return MakeSlider(Tag, Stops, Intervals, Value, Text, FOnFloatValueChanged::CreateLambda([Intervals, Changed](float At)
-        {
-            Changed.ExecuteIfBound(float(FMath::RoundToInt(At * Intervals)) / Intervals);
-        }));
     }
 
     static TSharedRef<SWidget> MakeSwitch(FName Tag, TAttribute<bool> Value, FOnCheckStateChanged Changed)
@@ -855,7 +871,7 @@ namespace FrontRoomsDesktopSettingsRows
     }
 
     TSharedRef<SWidget> SliderRow(TSharedRef<FFocus> Focus, FText Word, FText Sentence,
-        FName SliderTag, TArray<FChoice> Stops, TArray<float> Positions, int32 Default)
+        FName SliderTag, TArray<FChoice> Stops, TArray<float> Positions, int32 Default, TAttribute<EVisibility> Visibility, int32 Cost)
     {
         check(Stops.Num() > 1 && Stops.Num() == Positions.Num());
         auto Selected = [Stops]
@@ -874,7 +890,7 @@ namespace FrontRoomsDesktopSettingsRows
                 if (Closest != Selected() && Stops[Closest].Click.IsBound()) Stops[Closest].Click.Execute();
             }));
         return SNew(SSettingRow).Focus(Focus).Word(Word).Sentence(Sentence).Choices(MoveTemp(Stops))
-            .Default(Default).StopPositions(MoveTemp(Positions)).Control(Body);
+            .Default(Default).StopPositions(MoveTemp(Positions)).Control(Body).Visibility(Visibility).Cost(Cost);
     }
 
     bool SetExpandedAtCorner(SWidget& Widget, bool bReturnToRow)

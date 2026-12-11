@@ -36,14 +36,13 @@ namespace FrontRoomsDesktopSettingsRows
         int32 Default, bool bMono = false, TAttribute<EVisibility> Visibility = EVisibility::Visible, int32 Cost = 0);
     TSharedRef<SWidget> Control(TSharedRef<FFocus> Focus, FText Word, FText Sentence,
         TSharedRef<SWidget> Body, TAttribute<EVisibility> Visibility = EVisibility::Visible, int32 Cost = 0);
-    TSharedRef<SWidget> Slider(FName Tag, int32 Intervals, TAttribute<float> Value, TAttribute<FText> Text,
-        FOnFloatValueChanged Changed);
     TSharedRef<SWidget> Switch(FName Tag, TAttribute<bool> Value, FOnClicked Click);
     TSharedRef<SWidget> SwitchRow(TSharedRef<FFocus> Focus, FText Word, FText Sentence,
         FName ButtonTag, TAttribute<bool> Value, TFunction<void(bool)> Set, bool bDefault = false,
         FText OffNote = {}, FText OnNote = {}, int32 Cost = 0);
     TSharedRef<SWidget> SliderRow(TSharedRef<FFocus> Focus, FText Word, FText Sentence,
-        FName SliderTag, TArray<FChoice> Stops, TArray<float> Positions, int32 Default);
+        FName SliderTag, TArray<FChoice> Stops, TArray<float> Positions, int32 Default,
+        TAttribute<EVisibility> Visibility = EVisibility::Visible, int32 Cost = 0);
     float TargetHeight(const SWidget& Widget);
     void CloseCurrent(FFocus& Focus);
     bool SetExpandedAtCorner(SWidget& Widget, bool bReturnToRow);

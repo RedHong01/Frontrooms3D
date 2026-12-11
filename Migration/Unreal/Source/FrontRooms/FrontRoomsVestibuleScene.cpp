@@ -1,5 +1,6 @@
 #include "FrontRoomsVestibuleScene.h"
 #include "FrontRoomsStairExitPlateVisual.h"
+#include "FrontRoomsStairRescueSign.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -129,6 +130,8 @@ bool FFrontRoomsVestibuleScene::Build(AActor& Owner, USceneComponent& Parent, US
     const double FrameAxis = Outer - (VestibuleWallCm + TrimProud) * .5;
     AddPart.Opening(-NorthLeaf, Inner, SouthWidth, Ceiling, VestibuleWallCm, -FrameAxis, Wall, Trim);
     AddPart.Opening(NorthLeaf, Inner, NorthWidth, Ceiling, VestibuleWallCm, FrameAxis, Wall, Trim);
+    const FVector RescueWallBases[]{{-Inner, 88., 0.}};
+    FrontRoomsStairRescueSign::Mount(Owner, *Origin, Cube, RescueWallBases, Parts);
 
     auto* Leaf = AddPart.Box({-NorthLeaf, 0, (Head - 2) * .5}, {5, SouthWidth - 2, Head - 2},
         SourceSurface(TEXT("Door_Veneer")), false);

@@ -29,6 +29,21 @@ namespace frontrooms::migration::settings_sheet
         return std::clamp(width, 640., 1026.) / 1026.;
     }
 
+    struct CornerWords
+    {
+        float board;
+        float sheet;
+        bool finished;
+    };
+
+    inline CornerWords LeavingMapCorner(double age)
+    {
+        const float t = static_cast<float>(age);
+        const auto cubic = [](float value) { return touchHud::Curve(touchHud::Ease::CubicOut, value); };
+        return {std::pow(1.f - cubic(t / .05f), 2.2f),
+            std::pow(cubic((t - .03f) / .09f), 2.2f), age >= .12};
+    }
+
     struct CardPose
     {
         float offset;

@@ -1,7 +1,6 @@
 #include "FrontRoomsDesktopSettingsFrame.h"
 #include "FrontRoomsDesktopSettingsPrompt.h"
 
-#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Fonts/FontMeasure.h"
@@ -13,7 +12,6 @@
 #include "Styling/CoreStyle.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
-#include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SConstraintCanvas.h"
 #include "Widgets/Layout/SDPIScaler.h"
@@ -33,7 +31,7 @@ namespace FrontRoomsDesktopSettingsFrame
         constexpr float DetailWidth = 576.f;
         constexpr float DetailHeight = 324.f;
         const FLinearColor Paper(FColor(244, 241, 232));
-        const FSlateRoundedBoxBrush Hairline(FLinearColor::Transparent, 0.f, Paper.CopyWithNewOpacity(.50f), 1.f);
+
 
         FVector2D ViewportSize(const APlayerController* Player)
         {
@@ -173,9 +171,14 @@ namespace FrontRoomsDesktopSettingsFrame
         return Bar;
     }
 
+    float KeylineWidth(const FText& WidthText)
+    {
+        return FMath::Max(64.f, WordWidth(WidthText, 20.f) + 26.f);
+    }
+
     TSharedRef<SWidget> KeylineButton(TAttribute<FText> Text, FOnClicked Click,
         TAttribute<FText> WidthText, TAttribute<float> WordOpacity, bool bFocusable,
-        TSharedPtr<SButton>* CornerButton, FName ButtonTag)
+        TSharedPtr<SButton>* CornerButton, FName ButtonTag, TAttribute<float> EdgeOpacity)
     {
         const auto Button = SNew(SButton).Tag(ButtonTag).ButtonStyle(&PlainButton()).ContentPadding(0.f)
             .IsFocusable(bFocusable).OnClicked(MoveTemp(Click)).HAlign(HAlign_Fill).VAlign(VAlign_Fill);
@@ -185,6 +188,14 @@ namespace FrontRoomsDesktopSettingsFrame
             const auto Current = Target.Pin();
             return Current && Current->HasAnyUserFocus().IsSet();
         };
+        const auto Edge = [EdgeOpacity]()
+        {
+            return SNew(SImage).Image(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"))).Visibility(EVisibility::HitTestInvisible)
+                .ColorAndOpacity_Lambda([EdgeOpacity]
+                {
+                    return Paper.CopyWithNewOpacity(SlatePaperOpacity(.5f * EdgeOpacity.Get()));
+                });
+        };
         Button->SetContent(
             SNew(SOverlay)
             + SOverlay::Slot()
@@ -193,21 +204,22 @@ namespace FrontRoomsDesktopSettingsFrame
                     .ColorAndOpacity(FLinearColor(FColor(244, 223, 59)))
                     .Visibility_Lambda([IsCornerFocused] { return IsCornerFocused() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
             ]
-            + SOverlay::Slot()
+            + SOverlay::Slot().VAlign(VAlign_Top)[SNew(SBox).HeightOverride(1.f)[Edge()]]
+            + SOverlay::Slot().VAlign(VAlign_Bottom)[SNew(SBox).HeightOverride(1.f)[Edge()]]
+            + SOverlay::Slot().HAlign(HAlign_Left)[SNew(SBox).WidthOverride(1.f)[Edge()]]
+            + SOverlay::Slot().HAlign(HAlign_Right)[SNew(SBox).WidthOverride(1.f)[Edge()]]
+            + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
             [
-                SNew(SBorder).BorderImage(&Hairline).Padding(0.f).HAlign(HAlign_Center).VAlign(VAlign_Center)
-                [
-                    SNew(STextBlock).Text(Text).Font_Lambda([] { return DisplayFont(20.f); })
-                        .ColorAndOpacity_Lambda([WordOpacity, IsCornerFocused]
-                        {
-                            return IsCornerFocused() ? FLinearColor(FColor(17, 17, 17)) :
-                                Paper.CopyWithNewOpacity(SlatePaperOpacity(WordOpacity.Get()));
-                        })
-                ]
+                SNew(STextBlock).Text(Text).Font_Lambda([] { return DisplayFont(20.f); })
+                    .ColorAndOpacity_Lambda([WordOpacity, IsCornerFocused]
+                    {
+                        return IsCornerFocused() ? FLinearColor(FColor(17, 17, 17)) :
+                            Paper.CopyWithNewOpacity(SlatePaperOpacity(WordOpacity.Get()));
+                    })
             ]);
         return SNew(SBox).WidthOverride_Lambda([Text, WidthText]
         {
-            return FMath::Max(64.f, WordWidth(WidthText.Get(Text.Get()), 20.f) + 26.f);
+            return KeylineWidth(WidthText.Get(Text.Get()));
         }).HeightOverride(38.f)[Button];
     }
 

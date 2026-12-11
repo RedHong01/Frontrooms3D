@@ -235,20 +235,33 @@ namespace
 
             if (Tab == 3)
             {
-                if (!Capture.Ready(Test, Viewport, TEXT("settings-assist-from-controller-board-press"), 20656951, 0))
-                    return false;
+                if (!bDepartureCaptured)
+                {
+                    if (!Capture.Ready(Test, Viewport, TEXT("settings-assist-from-controller-board-press"), 20656951, 0))
+                        return false;
+                    bDepartureCaptured = true;
+                }
                 if (!bMeasuredDeparture && GFrameCounter > BoardExitFrame)
                 {
                     bMeasuredDeparture = true;
-                    const auto Departing = DepartingBoardList.Pin();
-                    if (!Test.TestTrue(TEXT("The outgoing graph keeps its Controls viewport size after Assist is laid out"),
-                        Departing && Departing->GetCachedGeometry().GetLocalSize().Equals(BoardExitExtent, .5))) return true;
+                    const auto& Bounds = DepartingBoardList->GetCachedGeometry();
+                    const FVector2D Extent = Bounds.GetLocalSize();
+                    const FVector2D Motion = Bounds.LocalToAbsolute(FVector2D::ZeroVector) - BoardExitOrigin;
+                    if (!Test.TestTrue(FString::Printf(TEXT("The outgoing graph keeps its Controls viewport size (%s, before %s)"),
+                        *Extent.ToString(), *BoardExitExtent.ToString()), Extent.Equals(BoardExitExtent, .5))) return true;
+                    if (!Test.TestTrue(FString::Printf(TEXT("The outgoing graph stays on its authored path (%s)"), *Motion.ToString()),
+                        Motion.X <= .5 && Motion.X >= -19. && FMath::Abs(Motion.Y) <= .5)) return true;
                 }
                 if (Now - OpenedAt < .40) return false;
-                const auto Departing = DepartingBoardList.Pin();
-                const auto Clip = Departing ? Departing->GetParentWidget() : nullptr;
+                const auto Clip = DepartingBoardList->GetParentWidget();
                 if (!Test.TestTrue(TEXT("The whole outgoing Controls list has been removed from Slate"),
                     !Clip || !Clip->GetParentWidget())) return true;
+                const auto Corner = FindDesktopSettingsPart(Window.GetContent(), TEXT("FrontRooms.Pause.Frame.BoardFooter"));
+                if (!Test.TestTrue(TEXT("The old Back and Defaults buttons disappear when the corner swap ends"),
+                    Corner && Corner->GetVisibility() == EVisibility::Collapsed)) return true;
+                if (!Capture.Ready(Test, Viewport, TEXT("settings-assist-from-controller-board-settled"), 20656951))
+                    return false;
+                DepartingBoardList.Reset();
                 Tap(Player, Viewport, EKeys::Escape);
                 bBoardExitResuming = true;
                 return false;
@@ -285,10 +298,17 @@ namespace
                 Board && Board->GetVisibility().IsVisible() && Board->GetCachedGeometry().GetLocalSize().GetMin() > 0.)) return true;
             DepartingBoardList = List;
             BoardExitExtent = List->GetCachedGeometry().GetLocalSize();
+            BoardExitOrigin = List->GetCachedGeometry().LocalToAbsolute(FVector2D::ZeroVector);
             BoardExitFrame = GFrameCounter;
             // Read the first pose at the campaign input callback, before another Slate tick advances it.
             Mode.StepSettingsTab(Player, 1);
             if (!Test.TestEqual(TEXT("Advancing from the open Controller graph selects Assist"), Mode.GetPauseTabForTest(), 3)) return true;
+
+            const auto Corner = FindDesktopSettingsPart(Root, TEXT("FrontRooms.Pause.Frame.BoardFooter"));
+            const auto Footer = FindDesktopSettingsPart(Root, TEXT("FrontRooms.Pause.Frame.FooterContents"));
+            if (!Test.TestTrue(TEXT("The old corner words are visible but cannot take input on the switch press"),
+                Corner && Corner->GetVisibility() == EVisibility::HitTestInvisible && Footer && Footer->GetRenderOpacity() == 1.f))
+                return true;
 
             const float Alpha = List->GetRenderOpacity();
             const auto& Transform = List->GetRenderTransform();
@@ -468,10 +488,10 @@ namespace
         bool bRedealRailPending = false;
         const ECase RunCase;
         bool bControllerBoardOpened = false, bBoardExitResuming = false;
-        TWeakPtr<SWidget> DepartingBoardList;
-        FVector2D BoardExitExtent = FVector2D::ZeroVector;
+        TSharedPtr<SWidget> DepartingBoardList;
+        FVector2D BoardExitExtent = FVector2D::ZeroVector, BoardExitOrigin = FVector2D::ZeroVector;
         uint64 BoardExitFrame = 0;
-        bool bMeasuredDeparture = false;
+        bool bMeasuredDeparture = false, bDepartureCaptured = false;
         const bool bTestGamepadGlyphs = FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsSettingsTestGamepadGlyphs"));
         FInputDeviceId TestGamepad = INPUTDEVICEID_NONE;
         FVector2D PressedGlyphAt = FVector2D::ZeroVector;

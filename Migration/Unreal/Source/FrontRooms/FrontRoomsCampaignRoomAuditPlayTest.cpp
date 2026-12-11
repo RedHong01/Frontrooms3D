@@ -768,7 +768,7 @@ namespace
                 const StairPoint P{Lower.top.x, FloorY, Z};
                 if (Geometry::OnFarLanding(P) || Geometry::PathProgress(P) >= WalkableStairTransition::FarArrivalProgress) continue;
                 // The lower flight is 1:1.6. Its source ramp normal has Up = .848.
-                if (Aim(Pawn, Player, Stair.ToWorld(P), ArtCentre, Door, nullptr, nullptr, 0., .80))
+                if (Aim(Pawn, Player, Stair.ToWorld(P), ArtCentre, Door, nullptr, &Test, 0., .80))
                 {
                     Part = Mesh;
                     Arrival = Door;

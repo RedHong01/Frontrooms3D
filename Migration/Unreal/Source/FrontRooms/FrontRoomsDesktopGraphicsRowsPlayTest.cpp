@@ -5,12 +5,14 @@
 #include "FrontRoomsViewportAudit.h"
 
 #include "Engine/Engine.h"
+#include "GameFramework/GameUserSettings.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "InputKeyEventArgs.h"
 #include "Layout/Children.h"
 #include "Misc/AutomationTest.h"
+#include "Widgets/Input/SSlider.h"
 #include "Widgets/SWindow.h"
 
 namespace
@@ -115,10 +117,68 @@ namespace
                     if (!Test.TestTrue(TEXT("Down opens the next real Graphics row and folds the previous one"),
                         HasHeight(Quality, 48.) && HasHeight(Resolution, 96.) && Resolution->HasKeyboardFocus())) return true;
                     if (!Capture.Ready(Test, *Viewport, TEXT("desktop-graphics-resolution-open"), Seed)) return false;
+                    bInitiallyFixed = Find(TEXT("FrontRooms.Graphics.Resolution.Scale")).IsValid();
+                    if (!bInitiallyFixed) SlateTap(EKeys::Right);
+                    Phase = EPhase::SelectScale;
+                    return false;
+                case EPhase::SelectScale:
+                {
+                    const auto Slider = StaticCastSharedPtr<SSlider>(Find(TEXT("FrontRooms.Graphics.Resolution.Scale")));
+                    if (!bPaused || !Slider) return false;
+                    OriginalScaleStop = FMath::RoundToInt(Slider->GetValue() * 10.f);
+                    SlateTap(EKeys::Down);
+                    ChangedAt = Now;
+                    Phase = EPhase::Scale;
+                    return false;
+                }
+                case EPhase::Scale:
+                {
+                    const auto Slider = StaticCastSharedPtr<SSlider>(Find(TEXT("FrontRooms.Graphics.Resolution.Scale")));
+                    const auto ScaleRow = LogicalRow(Slider);
+                    if (!bPaused || !ScaleRow || !ScaleRow->HasKeyboardFocus() || Now - ChangedAt < .4) return false;
+                    const auto* Settings = UGameUserSettings::GetGameUserSettings();
+                    if (!Test.TestNotNull(TEXT("The running Graphics sheet uses the native user settings"), Settings)) return true;
+                    const auto Percent = [Settings] { return FMath::RoundToInt(Settings->ScalabilityQuality.ResolutionQuality); };
+                    // A bound Slate slider updates its paint attributes on the next frame. Read the committed setting here.
+                    SlateTap(EKeys::BackSpace);
+                    SlateTap(EKeys::Left);
+                    Test.TestEqual(TEXT("Keyboard Left selects the 95% stop"), Percent(), 95);
+                    SlateTap(EKeys::Gamepad_DPad_Left);
+                    Test.TestEqual(TEXT("Controller Left selects the 90% stop on the same row"), Percent(), 90);
+                    SlateTap(EKeys::BackSpace);
+                    Test.TestEqual(TEXT("Backspace restores the actual RENDER SCALE row's source default"), Percent(), 100);
+                    ClickSlider(*Window, *Slider, 4.);
+                    Test.TestEqual(TEXT("Pointer input eight pixels left of the track selects 50%"), Percent(), 50);
+                    ClickSlider(*Window, *Slider, 156.);
+                    Test.TestEqual(TEXT("Pointer input on the measured 80% tick selects exactly that stop"), Percent(), 80);
+                    Test.TestTrue(TEXT("Pointer input leaves keyboard focus on the same settings row"), ScaleRow->HasKeyboardFocus());
+                    ScaleSelectionFrame = GFrameCounter;
+                    Phase = EPhase::ScaleFrame;
+                    return false;
+                }
+                case EPhase::ScaleFrame:
+                {
+                    const auto Slider = StaticCastSharedPtr<SSlider>(Find(TEXT("FrontRooms.Graphics.Resolution.Scale")));
+                    const auto Fill = Find(TEXT("FrontRooms.Graphics.Resolution.Scale.Fill"));
+                    const auto Thumb = Find(TEXT("FrontRooms.Graphics.Resolution.Scale.Thumb"));
+                    if (!bPaused || !Slider || !Fill || !Thumb || GFrameCounter < ScaleSelectionFrame + 2) return false;
+                    if (!Capture.Ready(Test, *Viewport, TEXT("desktop-graphics-render-scale-80"), Seed)) return false;
+                    Test.TestEqual(TEXT("The painted slider shows the selected 80% stop"), Slider->GetValue(), .6f);
+                    const auto FillGeometry = Fill->GetCachedGeometry();
+                    const auto ThumbGeometry = Thumb->GetCachedGeometry();
+                    const auto InFill = FillGeometry.AbsoluteToLocal(ThumbGeometry.LocalToAbsolute(FVector2D(3., 12.)));
+                    Test.TestTrue(TEXT("The measured 80% stop paints a 144px fill and centers the 6x24px thumb there"),
+                        FMath::IsNearlyEqual(FillGeometry.GetLocalSize().X, 144., .1) &&
+                        ThumbGeometry.GetLocalSize().Equals(FVector2D(6., 24.), .1) &&
+                        FMath::IsNearlyEqual(InFill.X, 144., .1));
+                    ClickSlider(*Window, *Slider, 12. + 24. * OriginalScaleStop);
+                    SlateTap(EKeys::Up);
+                    if (!bInitiallyFixed) SlateTap(EKeys::Left);
                     SlateTap(EKeys::Escape);
                     ChangedAt = Now;
                     Phase = EPhase::Fold;
                     return false;
+                }
                 case EPhase::Fold:
                     if (Now - ChangedAt < .35) return false;
                     if (!Test.TestTrue(TEXT("First Escape folds the open row and leaves the actual pause active"),
@@ -134,13 +194,16 @@ namespace
         }
 
     private:
-        enum class EPhase { Start, Closed, Open, Move, Fold, Resume };
+        enum class EPhase { Start, Closed, Open, Move, SelectScale, Scale, ScaleFrame, Fold, Resume };
         EPhase Phase = EPhase::Start;
         FAutomationTestBase& Test;
         FrontRoomsViewportAudit::FFrame Capture;
         const double Deadline;
         double NextStart = 0., ChangedAt = 0.;
         bool bSampledMotion = false;
+        bool bInitiallyFixed = false;
+        int32 OriginalScaleStop = 0;
+        uint64 ScaleSelectionFrame = 0;
 
         static bool HasHeight(const TSharedPtr<SWidget>& Widget, double Height)
         {
@@ -152,6 +215,16 @@ namespace
             const auto Device = FInputDeviceId::CreateFromInternalId(0);
             for (const EInputEvent Event : {IE_Pressed, IE_Released})
                 Player.InputKey(FInputKeyEventArgs(Viewport.Viewport, Device, Key, Event, FPlatformTime::Cycles64()));
+        }
+
+        static void ClickSlider(SWindow& Window, const SWidget& Slider, double X)
+        {
+            const auto& Geometry = Slider.GetCachedGeometry();
+            const FVector2D Point = Geometry.LocalToAbsolute(FVector2D(X, Geometry.GetLocalSize().Y * .5));
+            auto& Slate = FSlateApplication::Get();
+            Slate.ProcessMouseButtonDownEvent(Window.GetNativeWindow(), FPointerEvent(0, Point, Point,
+                {EKeys::LeftMouseButton}, EKeys::LeftMouseButton, 0.f, FModifierKeysState()));
+            Slate.ProcessMouseButtonUpEvent(FPointerEvent(0, Point, Point, {}, EKeys::LeftMouseButton, 0.f, FModifierKeysState()));
         }
 
         static void SlateTap(FKey Key)

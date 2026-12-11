@@ -17,6 +17,10 @@
 #include "Styling/CoreStyle.h"
 #include "Widgets/SLeafWidget.h"
 
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+#endif
+
 namespace
 {
     using namespace FrontRoomsHandheldSettingsPhoneCard;
@@ -30,6 +34,16 @@ namespace
     const FLinearColor Ink = FLinearColor::FromSRGBColor(FColor(10, 10, 10));
     const FLinearColor CardInk = FLinearColor::FromSRGBColor(FColor(14, 14, 13));
     const FLinearColor Accent = FLinearColor::FromSRGBColor(FColor(244, 223, 59));
+
+    FLinearColor CardBackground(float Opacity)
+    {
+        // Merge the two Unity canvas layers in linear light before Slate encodes the tint for the viewport.
+        // Box applies the group opacity afterwards, so keep the shared factor out of the weights here.
+        constexpr float BodyOpacity = .88f, WashOpacity = .07f;
+        const float BodyWeight = BodyOpacity * (1.f - WashOpacity * Opacity);
+        const float Coverage = BodyWeight + WashOpacity;
+        return ((CardInk * BodyWeight + Paper * WashOpacity) / Coverage).CopyWithNewOpacity(Coverage);
+    }
 
     FString Local(FStringView Text, FStringView Language)
     {
@@ -406,8 +420,7 @@ namespace
             const float X = Column.bRight ? Column.Left + Column.Width - Width : Column.Left;
             const auto Area = Layout::ClearHeader(Shape, {X, Top, Width, Total});
             Card.Emplace(Area.x, Area.y, Area.x + Area.w, Area.y + Area.h);
-            Paint.Box(1, {Area.x, Area.y}, {Width, Total}, CardInk.CopyWithNewOpacity(.88f));
-            Paint.Box(2, {Area.x, Area.y}, {Width, Total}, Paper.CopyWithNewOpacity(.07f));
+            Paint.Box(1, {Area.x, Area.y}, {Width, Total}, CardBackground(Paint.Alpha));
             Paint.Box(2, {Area.x, Area.y}, {4.f, Total}, Accent);
             const float Left = Area.x + LeftPad;
             float NameY = Area.y + VerticalPad + (NameHeight - Name.Lines.Num() * Name.Pitch) * .5f;
@@ -531,6 +544,40 @@ TSharedRef<SWidget> FrontRoomsHandheldSettingsPhoneCard::Create(APlayerControlle
 }
 
 #if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsPhoneCardBlendTest, "FrontRooms.Settings.Handheld.PhoneCardBlend",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FFrontRoomsPhoneCardBlendTest::RunTest(const FString&)
+{
+    // Scene and canvas pixels from the source iPhone's PHONE SCREEN, PHONE TEXT SIZE and PHONE MAP ARROW peeks.
+    const FColor SceneSamples[] = {FColor(57, 50, 22), FColor(43, 37, 17), FColor(53, 45, 21)};
+    const FColor SourcePixels[] = {FColor(75, 74, 70), FColor(74, 73, 69), FColor(75, 74, 69)};
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(SceneSamples); ++Index)
+    {
+        const auto Scene = FLinearColor::FromSRGBColor(SceneSamples[Index]);
+        for (const float Opacity : {0.f, .25f, .5f, .75f, 1.f})
+        {
+            const auto Tint = CardBackground(Opacity);
+            const float Coverage = Tint.A * Opacity;
+            const auto Expected = FMath::Lerp(FMath::Lerp(Scene, CardInk, .88f * Opacity), Paper, .07f * Opacity);
+            const auto Output = FMath::Lerp(Scene, Tint, Coverage);
+            TestTrue(TEXT("Card tint reproduces both authored canvas layers across the peek fade"),
+                Output.CopyWithNewOpacity(1.f).Equals(Expected.CopyWithNewOpacity(1.f), .00001f));
+            TestTrue(TEXT("The composite retains the scene transmission of both author layers"),
+                FMath::IsNearlyEqual(1.f - Coverage, (1.f - .88f * Opacity) * (1.f - .07f * Opacity), .00001f));
+            if (Opacity == 1.f)
+            {
+                const FColor Actual = Output.ToFColorSRGB();
+                const FColor Reference = SourcePixels[Index];
+                TestTrue(TEXT("Card color agrees with a captured source pixel within one 8-bit level"),
+                    FMath::Abs(int32(Actual.R) - Reference.R) <= 1 && FMath::Abs(int32(Actual.G) - Reference.G) <= 1 &&
+                    FMath::Abs(int32(Actual.B) - Reference.B) <= 1);
+            }
+        }
+    }
+    return true;
+}
+
 TOptional<FVector2D> FrontRoomsHandheldSettingsPhoneCard::ChoiceCenterForTest(const SWidget& Widget, int32 Value)
 {
     if (Widget.GetTag() != TEXT("FrontRooms.Pause.HandheldPhonePeek.RowCard")) return {};

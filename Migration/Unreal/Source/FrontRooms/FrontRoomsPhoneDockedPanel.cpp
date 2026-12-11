@@ -34,6 +34,7 @@ namespace FrontRoomsPhoneDockedPanel
         constexpr TCHAR Folder[] = TEXT("/Game/FrontRooms/Phone/Materials/");
         constexpr TCHAR PanelName[] = TEXT("M_PhoneDockedOptics");
         constexpr TCHAR LayerName[] = TEXT("M_PhoneRegisteredOptics");
+        constexpr TCHAR PreviewName[] = TEXT("M_PhonePreviewOptics");
         constexpr TCHAR StripName[] = TEXT("T_PhoneStripCpu");
         constexpr TCHAR LegendsName[] = TEXT("T_PhoneLegendsCpu");
         constexpr int32 StripWidth = Width * StripScale;
@@ -346,6 +347,47 @@ return Linear * (1.0 - Dead);
 )FR");
 
 #if WITH_EDITOR
+        constexpr TCHAR PreviewShader[] = TEXT(R"FR(
+LCD Phone;
+uint DotWidth, DotHeight;
+DotMask.GetDimensions(DotWidth, DotHeight);
+int2 Size = int2(DotWidth, DotHeight);
+float2 N = float2(Size);
+float Density = max(1.0, floor(N.x / 144.0 + .5));
+float MatrixTop = 14.0 * Density;
+float StripRows = 12.0 * Density;
+float2 P = UV * N;
+float2 W = max(fwidth(P), 1e-4);
+float PD = max(floor(256.0 / max(W.x, W.y) + .5), 1.0) / 256.0;
+float Gap = PD < 4.0 ? 0.0 : (PD < 8.0 ? 1.0 / PD : .12);
+float2 Cov = Phone.Near(DotMask, P, W, Gap, Size, MatrixTop);
+
+float2 Strip = 0.0;
+[branch] if (P.y - .5 * W.y < StripRows)
+{
+    float2 DU = W / float2(N.x, StripRows);
+    float2 StripUV = UV * float2(1.0, 16.0);
+    uint StripWidth, StripHeight;
+    StripMask.GetDimensions(StripWidth, StripHeight);
+    float2 Texels = DU * float2(StripWidth, StripHeight);
+    float Mip = max(0.0, log2(max(Texels.x, Texels.y) * .25));
+    [unroll] for (int Y = 0; Y < 4; ++Y)
+    [unroll] for (int X = 0; X < 4; ++X)
+        Strip += StripMask.SampleLevel(StripMaskSampler,
+            saturate(StripUV + (float2(X,Y) - 1.5) * .25 * DU), Mip).rg;
+    Strip *= (1.0 / 16.0) * saturate((StripRows - (P.y - .5 * W.y)) / W.y);
+}
+
+float2 Radius = UV * 2.0 - 1.0;
+float Radius2 = .5 * dot(Radius, Radius);
+float Grain = Phone.DisplayGrain(floor(P / W));
+float3 Bright = Phone.Shade(float3(126,206,190), float3(11,36,40), float3(20,25,24),
+    -.05, 0.0, 1.0 - .07 * Radius2, Cov, Strip, 2.0 * Grain, 1.0);
+float3 Dim = Phone.Shade(float3(6,16,15), float3(112,226,202), float3(5,8,8),
+    0.0, .06, 1.0 - .10 * Radius2, Cov, Strip, 1.5 * Grain, 1.0);
+return Phone.ToLinear(lerp(Bright, Dim, Look));
+)FR");
+
         constexpr TCHAR RegisteredShader[] = TEXT(R"FR(
 LCD Phone;
 float2 A = (ScreenUV - Rect.xy) / max(Rect.zw, 1e-6);
@@ -581,6 +623,51 @@ return InputLinear > .5 ? Composed : lerp(1.055 * pow(Composed, 1.0 / 2.4) - .05
             return Save(*Package, *Material, PackageName, bNew);
         }
 
+        bool SaveSettingsPreview()
+        {
+            auto* Black = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/Black.Black"));
+            if (!Black) return false;
+            const FString PackageName = FString(Folder) + PreviewName;
+            auto* Package = CreatePackage(*PackageName);
+            auto* Material = Cast<UMaterial>(LoadSettingsPreview());
+            const bool bNew = !Material;
+            if (bNew) Material = NewObject<UMaterial>(Package, FName(PreviewName), RF_Public | RF_Standalone | RF_Transactional);
+            Material->PreEditChange(nullptr);
+            Material->GetExpressionCollection().Empty();
+            Material->MaterialDomain = MD_UI;
+            Material->BlendMode = BLEND_Translucent;
+            Material->SetShadingModel(MSM_Unlit);
+
+            auto* Filter = Node<UMaterialExpressionCustom>(*Material);
+            Filter->Description = TEXT("Settings phone preview glass, dot matrix and annunciator strip");
+            Filter->Code = FString(LcdMethods) + PreviewShader;
+            Filter->OutputType = CMOT_Float3;
+            const auto Input = [&](const TCHAR* Variable, UMaterialExpression* Value)
+            {
+                auto& Entry = Filter->Inputs.AddDefaulted_GetRef();
+                Entry.InputName = FName(Variable);
+                Entry.Input.Connect(0, Value);
+            };
+            Input(TEXT("UV"), Node<UMaterialExpressionTextureCoordinate>(*Material));
+            Input(TEXT("DotMask"), TextureParameter(*Material, DotParameter, *Black));
+            Input(TEXT("StripMask"), TextureParameter(*Material, StripParameter, *Black));
+            Input(TEXT("Look"), Scalar(*Material, LookParameter, 0.f));
+            Material->GetEditorOnlyData()->EmissiveColor.Connect(0, Filter);
+            Material->PostEditChange();
+            if (FApp::CanEverRender())
+                if (auto* Resource = Material->GetMaterialResource(SP_PCD3D_SM6))
+                {
+                    Resource->FinishCompilation();
+                    if (!Resource->GetCompileErrors().IsEmpty())
+                    {
+                        UE_LOG(LogTemp, Error, TEXT("Settings phone preview material: %s"),
+                            *FString::Join(Resource->GetCompileErrors(), TEXT(" | ")));
+                        return false;
+                    }
+                }
+            return Save(*Package, *Material, PackageName, bNew);
+        }
+
         bool SaveRegisteredLayer()
         {
             auto* Black = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/Black.Black"));
@@ -649,6 +736,11 @@ return InputLinear > .5 ? Composed : lerp(1.055 * pow(Composed, 1.0 / 2.4) - .05
     UMaterialInterface* LoadRegisteredLayer()
     {
         return Asset<UMaterialInterface>(LayerName);
+    }
+
+    UMaterialInterface* LoadSettingsPreview()
+    {
+        return Asset<UMaterialInterface>(PreviewName);
     }
 
     uint8 StripMarket(FStringView Language)
@@ -721,7 +813,13 @@ return InputLinear > .5 ? Composed : lerp(1.055 * pow(Composed, 1.0 / 2.4) - .05
 #if WITH_EDITOR
     bool Generate()
     {
-        return SaveCpuAtlas(TEXT("PhoneStrip"), StripName) && SaveCpuAtlas(TEXT("PhoneLegends"), LegendsName) && SavePanel() && SaveRegisteredLayer();
+        return SaveCpuAtlas(TEXT("PhoneStrip"), StripName) && SaveCpuAtlas(TEXT("PhoneLegends"), LegendsName) &&
+            SavePanel() && SaveRegisteredLayer();
+    }
+
+    bool GenerateSettingsPreview()
+    {
+        return SaveSettingsPreview();
     }
 #endif
 }

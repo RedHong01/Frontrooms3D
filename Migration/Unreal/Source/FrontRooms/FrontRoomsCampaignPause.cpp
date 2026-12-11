@@ -162,9 +162,17 @@ public:
         PlaceDesktopPicture(PicturePose, Incoming.bGraphicsPicture);
     }
 
-    void AttachDesktopCorner(const TSharedRef<SWidget>& Widget) { DesktopCorner = Widget; }
+    void AttachDesktopCorner(const TSharedRef<SWidget>& Corner,
+        const TSharedRef<SWidget>& SheetFooter, const TSharedRef<SWidget>& BoardFooter)
+    {
+        DesktopCorner = Corner;
+        DesktopSheetFooter = SheetFooter;
+        DesktopBoardFooter = BoardFooter;
+        AnimateDesktopDetail(FPlatformTime::Seconds());
+    }
     void AttachDesktopPhone(const TSharedRef<SWidget>& Widget) { DesktopPhone = Widget; }
     float DesktopCornerOpacity() const { return CornerOpacity; }
+    const auto& DesktopCornerSwap() const { return CornerSwap; }
 
     bool HasDesktopControlBoard(bool bFold = false)
     {
@@ -183,7 +191,7 @@ public:
     {
         using namespace FrontRoomsDesktopControlsSettings;
         const auto Board = ActiveControlBoard();
-        return Board ? Defaults(*Board) : FDefaultsState{};
+        return Board ? Defaults(*Board) : CornerSwap.IsSet() ? LeavingDefaults : FDefaultsState{};
     }
 
     using ECorner = FrontRoomsDesktopSettingsPrompt::ECorner;
@@ -350,7 +358,13 @@ public:
         APlayerController* Player = nullptr, bool bGraphicsPicture = false)
     {
         const double Now = FPlatformTime::Seconds();
+        const float Delta = FSlateApplication::IsInitialized() ? FSlateApplication::Get().GetDeltaTime() : 0.f;
         if (Incoming.Panel) Apply(Now);
+        if (Incoming.bFollowFocus && ActiveControlBoard())
+        {
+            LeavingDefaults = ControlDefaults();
+            CornerSwapAt = frontrooms::migration::settings_sheet::PressTime(Now, Delta);
+        }
         PrepareDesktopDeparture();
         if (Outgoing.Panel) Layers->RemoveSlot(Outgoing.Layer.ToSharedRef());
         Outgoing = MoveTemp(Incoming);
@@ -430,7 +444,7 @@ public:
         {
             Incoming.Layer = SNew(SConstraintCanvas)
                 + SConstraintCanvas::Slot().Expose(Incoming.Bounds).Anchors(FAnchors(0.f, 0.f, 1.f, 1.f))
-                .Offset(FMargin(0.f))[Incoming.Panel.ToSharedRef()];
+                .Alignment(FVector2D::ZeroVector).Offset(FMargin(0.f))[Incoming.Panel.ToSharedRef()];
         }
         else Incoming.Layer = Incoming.Panel;
         Layers->AddSlot()[Incoming.Layer.ToSharedRef()];
@@ -448,16 +462,18 @@ public:
         if (Outgoing.Panel && !Outgoing.bLeavesAsDesktopBoard && !bReduced &&
             (bDesktopDeal || (Incoming.bHandheld && Player)))
             AssignExitBeats(*Items, Player);
-        const float Delta = FSlateApplication::IsInitialized() ? FSlateApplication::Get().GetDeltaTime() : 0.f;
         Start = bDesktopDeal || Incoming.bHandheld ? frontrooms::migration::settings_sheet::PressTime(Now, Delta)
             : Outgoing.Panel ? Now : -1.;
         Apply(Now);
+        if (bDesktopDeal) AnimateDesktopDetail(Now);
         EnsureTimer();
     }
 
     void Close(double Now, float Delta, bool bReduceMotion)
     {
         Apply(Now);
+        CornerSwapAt = -1.;
+        CornerSwap.Reset();
         RemovePage(Outgoing);
         RemovePage(ClosingRows);
         PrepareDesktopDeparture();
@@ -617,8 +633,11 @@ private:
     TSharedPtr<SOverlay> Layers;
     FPage Incoming, Outgoing, ClosingRows;
     TWeakPtr<SWidget> DesktopPicture, DesktopCorner, DesktopPhone;
+    TWeakPtr<SWidget> DesktopSheetFooter, DesktopBoardFooter;
     bool bShowingControlBoard = false, bShowingDesktopPhone = false;
-    double CornerFadeAt = -1., PhoneFadeAt = -1.;
+    double CornerFadeAt = -1., PhoneFadeAt = -1., CornerSwapAt = -1.;
+    TOptional<frontrooms::migration::settings_sheet::CornerWords> CornerSwap;
+    FrontRoomsDesktopControlsSettings::FDefaultsState LeavingDefaults;
     float CornerOpacity = 1.f;
     TFunction<FName()> HandheldActiveRow;
     TFunction<FString()> HandheldPreviewLanguage;
@@ -649,9 +668,22 @@ private:
             if (bHasBoard != bShowingControlBoard)
             {
                 bShowingControlBoard = bHasBoard;
-                CornerFadeAt = Now + (bHasBoard ? .08 : .10);
+                if (bHasBoard) CornerSwapAt = -1.;
+                CornerFadeAt = CornerSwapAt >= 0. ? -1. : Now + (bHasBoard ? .08 : .10);
             }
         }
+        if (CornerSwapAt >= 0.)
+        {
+            const auto Words = frontrooms::migration::settings_sheet::LeavingMapCorner(Now - CornerSwapAt);
+            if (Words.finished) CornerSwapAt = -1.;
+            else CornerSwap = Words;
+        }
+        if (CornerSwapAt < 0.) CornerSwap.Reset();
+        if (const auto SheetFooter = DesktopSheetFooter.Pin())
+            SheetFooter->SetVisibility(bShowingControlBoard ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible);
+        if (const auto BoardFooter = DesktopBoardFooter.Pin())
+            BoardFooter->SetVisibility(bShowingControlBoard ? EVisibility::SelfHitTestInvisible :
+                CornerSwap.IsSet() ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
         if (const auto Corner = DesktopCorner.Pin())
         {
             CornerOpacity = Fade(CornerFadeAt, .20);
@@ -2722,47 +2754,61 @@ void AFrontRoomsCampaignMode::ShowPauseOverlay(APlayerController& Player, int32 
         }
         return FReply::Handled();
     });
-    const auto FooterButton = [bDesktop](TAttribute<FText> Text, FOnClicked Click,
-        TSharedPtr<SButton>& Target, FName ButtonTag) -> TSharedRef<SWidget>
+    const auto ReadDefaults = [this]
+    {
+        return PauseSettingsPages ? PauseSettingsPages->ControlDefaults() : FrontRoomsDesktopControlsSettings::FDefaultsState{};
+    };
+    const auto BackText = TAttribute<FText>::CreateLambda([] { return SettingsText(FText::FromString(TEXT("BACK"))); });
+    const auto DefaultsWidth = TAttribute<FText>::CreateLambda([] { return SettingsText(FText::FromString(TEXT("DEFAULTS?"))); });
+    const auto CornerFade = [this, ReadDefaults, EndText, ResumeText, BackText, DefaultsWidth](bool bBoard, bool bLeft, bool bEdge)
+    {
+        return TAttribute<float>::CreateLambda([this, ReadDefaults, EndText, ResumeText, BackText, DefaultsWidth, bBoard, bLeft, bEdge]
+        {
+            using FrontRoomsDesktopSettingsFrame::KeylineWidth;
+            const float Word = bBoard && bLeft && !ReadDefaults().bEnabled ? .4f : 1.f;
+            const auto Swap = PauseSettingsPages ? PauseSettingsPages->DesktopCornerSwap() :
+                TOptional<frontrooms::migration::settings_sheet::CornerWords>{};
+            if (!Swap) return bEdge ? 1.f : Word;
+
+            const float BackWidth = KeylineWidth(BackText.Get());
+            const float ResumeWidth = KeylineWidth(ResumeText.Get());
+            const bool bSameRight = FMath::Abs(BackWidth - ResumeWidth) < .5f;
+            const bool bSharedEdge = bSameRight && (!bLeft ||
+                FMath::Abs(KeylineWidth(DefaultsWidth.Get()) - KeylineWidth(EndText.Get())) < .5f);
+            if (bEdge && bSharedEdge) return bBoard ? 0.f : 1.f;
+            const float Alpha = bBoard ? Swap->board : Swap->sheet;
+            return bEdge ? Alpha : Word * Alpha;
+        });
+    };
+    const auto FooterButton = [bDesktop, CornerFade](TAttribute<FText> Text, FOnClicked Click,
+        TSharedPtr<SButton>& Target, FName ButtonTag, bool bLeft) -> TSharedRef<SWidget>
     {
         if (bDesktop)
-            return FrontRoomsDesktopSettingsFrame::KeylineButton(MoveTemp(Text), MoveTemp(Click), {}, 1.f, true, &Target, ButtonTag);
+            return FrontRoomsDesktopSettingsFrame::KeylineButton(MoveTemp(Text), MoveTemp(Click), {},
+                CornerFade(false, bLeft, false), true, &Target, ButtonTag, CornerFade(false, bLeft, true));
         return SNew(SButton).Text(MoveTemp(Text)).OnClicked(MoveTemp(Click));
     };
     TSharedPtr<SButton> CornerEndButton, CornerResumeButton;
     const auto MainFooter = SNew(SHorizontalBox)
         + SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, bDesktop ? 12.f : 10.f, 0.f)
         [
-            FooterButton(EndText, End, CornerEndButton, TEXT("FrontRooms.Pause.Frame.EndRun"))
+            FooterButton(EndText, End, CornerEndButton, TEXT("FrontRooms.Pause.Frame.EndRun"), true)
         ]
         + SHorizontalBox::Slot().AutoWidth()
         [
-            FooterButton(ResumeText, Resume, CornerResumeButton, TEXT("FrontRooms.Pause.Frame.Resume"))
+            FooterButton(ResumeText, Resume, CornerResumeButton, TEXT("FrontRooms.Pause.Frame.Resume"), false)
         ];
     if (bDesktop) PauseSettingsPages->SetDesktopCornerButtons(CornerEndButton, CornerResumeButton);
+    const auto SheetFooter = SNew(SBox).Visibility(EVisibility::SelfHitTestInvisible)[MainFooter];
     const auto FooterContents = SNew(SOverlay).Tag(TEXT("FrontRooms.Pause.Frame.FooterContents"))
-        + SOverlay::Slot().HAlign(HAlign_Right)
-        [
-            SNew(SBox).Visibility_Lambda([this]
-            {
-                return PauseSettingsPages && PauseSettingsPages->ActiveControlBoard() ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible;
-            })[MainFooter]
-        ];
+        + SOverlay::Slot().HAlign(HAlign_Right)[SheetFooter];
     if (bDesktop)
     {
-        const auto ReadDefaults = [this]
-        {
-            return PauseSettingsPages ? PauseSettingsPages->ControlDefaults() : FrontRoomsDesktopControlsSettings::FDefaultsState{};
-        };
         const auto DefaultsText = TAttribute<FText>::CreateLambda([ReadDefaults]
         {
             return SettingsText(FText::FromString(ReadDefaults().bConfirming ? TEXT("DEFAULTS?") : TEXT("DEFAULTS")));
         });
-        const auto DefaultsWidth = TAttribute<FText>::CreateLambda([]
-        {
-            return SettingsText(FText::FromString(TEXT("DEFAULTS?")));
-        });
-        const auto DefaultsOpacity = TAttribute<float>::CreateLambda([ReadDefaults] { return ReadDefaults().bEnabled ? 1.f : .4f; });
+
         const auto DefaultsClick = FOnClicked::CreateLambda([this]
         {
             if (PauseSettingsPages)
@@ -2777,28 +2823,26 @@ void AFrontRoomsCampaignMode::ShowPauseOverlay(APlayerController& Player, int32 
                     PauseSettingsPages->HasDesktopControlBoard(true);
             return FReply::Handled();
         });
-        const auto BackText = TAttribute<FText>::CreateLambda([] { return SettingsText(FText::FromString(TEXT("BACK"))); });
-        FooterContents->AddSlot().HAlign(HAlign_Right)
-        [
-            SNew(SHorizontalBox).Visibility_Lambda([this]
-            {
-                return PauseSettingsPages && PauseSettingsPages->ActiveControlBoard() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
-            })
+
+        const auto BoardFooter = SNew(SHorizontalBox).Tag(TEXT("FrontRooms.Pause.Frame.BoardFooter"))
+            .Visibility(EVisibility::Collapsed)
             + SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 12.f, 0.f)
             [
                 SNew(SBox).Tag(TEXT("FrontRooms.Pause.Frame.BoardDefaults"))
-                [FrontRoomsDesktopSettingsFrame::KeylineButton(DefaultsText, DefaultsClick, DefaultsWidth, DefaultsOpacity, false)]
+                [FrontRoomsDesktopSettingsFrame::KeylineButton(DefaultsText, DefaultsClick, DefaultsWidth,
+                    CornerFade(true, true, false), false, nullptr, NAME_None, CornerFade(true, true, true))]
             ]
             + SHorizontalBox::Slot().AutoWidth()
             [
                 SNew(SBox).Tag(TEXT("FrontRooms.Pause.Frame.BoardBack"))
-                [FrontRoomsDesktopSettingsFrame::KeylineButton(BackText, Back, {}, 1.f, false)]
-            ]
-        ];
+                [FrontRoomsDesktopSettingsFrame::KeylineButton(BackText, Back, {},
+                    CornerFade(true, false, false), false, nullptr, NAME_None, CornerFade(true, false, true))]
+            ];
+        FooterContents->AddSlot().HAlign(HAlign_Right)[BoardFooter];
+        PauseSettingsPages->AttachDesktopCorner(FooterContents, SheetFooter, BoardFooter);
     }
 
     const auto Footer = SNew(SBox).Tag(TEXT("FrontRooms.Pause.Frame.Footer"))[FooterContents];
-    if (bDesktop) PauseSettingsPages->AttachDesktopCorner(FooterContents);
 
     const auto Body = [&]() -> TSharedRef<SWidget>
     {

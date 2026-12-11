@@ -366,6 +366,7 @@ namespace
         }
 
         bool SupportsKeyboardFocus() const override { return bDesktop; }
+        const FSlateBrush* GetFocusBrush() const override { return nullptr; }
         bool DesktopExpanded() const { return bDesktop && bExpanded; }
         bool DesktopHighlightsOtherLanguage() const { return DesktopHighlight != SelectedLanguage(); }
         float TargetHeight() const { return DesktopHeader + (bExpanded ? DesktopGrid : 0.f); }

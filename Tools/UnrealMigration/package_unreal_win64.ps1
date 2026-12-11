@@ -111,6 +111,10 @@ $uatArguments = @('BuildCookRun', "-project=$project", '-target=FrontRooms', '-p
 if ($LASTEXITCODE -ne 0) { throw "Unreal BuildCookRun exited $LASTEXITCODE." }
 
 $windowsArchive = Join-Path $archive 'Windows'
+if (-not (Test-Path -LiteralPath (Join-Path $windowsArchive 'FrontRooms.exe') -PathType Leaf) -and
+    (Test-Path -LiteralPath (Join-Path $archive 'FrontRooms.exe') -PathType Leaf)) {
+    $windowsArchive = $archive
+}
 $launcher = Join-Path $windowsArchive 'FrontRooms.exe'
 $packageBin = Join-Path $windowsArchive 'FrontRoomsss/Binaries/Win64'
 $innerExe = Join-Path $packageBin 'FrontRooms.exe'

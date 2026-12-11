@@ -940,24 +940,26 @@ namespace FrontRoomsDesktopGraphics
         }
         Add(TEXT("RESOLUTION"), TEXT("AUTO draws at the window's full size. FIXED lets you draw at a share of it."), MoveTemp(Resolution), 0, false, EVisibility::Visible, 3);
 
-        Rows.Add(UI::Control(Focus, Word(TEXT("RENDER SCALE")),
-            Word(TEXT("Draws the picture at this share of the screen, then scales it up. Lower is smoother and softer; text and the HUD stay sharp.")),
-            UI::Slider(TEXT("FrontRooms.Graphics.Resolution.Scale"), ScaleIntervals,
-                TAttribute<float>::CreateLambda([&Settings]
+        TArray<UI::FChoice> ScaleStops;
+        TArray<float> ScalePositions;
+        for (int32 Index = 0; Index <= ScaleIntervals; ++Index)
+        {
+            const int32 Percent = ScaleMin + Index * ScaleStep;
+            const FText Note = Index == 0 ? Word(TEXT("SOFTEST")) : Index == ScaleIntervals ? Word(TEXT("SHARPEST")) : FText::GetEmpty();
+            ScaleStops.Add({
+                FText::FromString(FString::Printf(TEXT("%d%%"), Percent)), Note, NAME_None,
+                TAttribute<bool>::CreateLambda([&Settings, Percent] { return ReadScale(Settings).Remembered == Percent; }),
+                FOnClicked::CreateLambda([&Settings, Percent]
                 {
-                    return FMath::Clamp((Settings.ScalabilityQuality.ResolutionQuality - ScaleMin) / (ScaleMax - ScaleMin), 0.f, 1.f);
-                }),
-                TAttribute<FText>::CreateLambda([&Settings]
-                {
-                    return FText::Format(NSLOCTEXT("FrontRooms", "GraphicsRenderScalePercent", "{0}%"),
-                        FText::AsNumber(FMath::RoundToInt(Settings.ScalabilityQuality.ResolutionQuality)));
-                }),
-                FOnFloatValueChanged::CreateLambda([&Settings](float Value)
-                {
-                    const int32 Percent = SnapPercent(FMath::Lerp(float(ScaleMin), float(ScaleMax), Value));
                     if (Settings.ScalabilityQuality.ResolutionQuality != Percent || Settings.IsDynamicResolutionEnabled())
                         SetScaleOnly(Settings, {true, Percent});
-                })),
+                    return FReply::Handled();
+                })});
+            ScalePositions.Add(float(Index) / ScaleIntervals);
+        }
+        Rows.Add(UI::SliderRow(Focus, Word(TEXT("RENDER SCALE")),
+            Word(TEXT("Draws the picture at this share of the screen, then scales it up. Lower is smoother and softer; text and the HUD stay sharp.")),
+            TEXT("FrontRooms.Graphics.Resolution.Scale"), MoveTemp(ScaleStops), MoveTemp(ScalePositions), ScaleIntervals,
             TAttribute<EVisibility>::CreateLambda([&Settings]
             {
                 return ReadScale(Settings).bFixed ? EVisibility::Visible : EVisibility::Collapsed;

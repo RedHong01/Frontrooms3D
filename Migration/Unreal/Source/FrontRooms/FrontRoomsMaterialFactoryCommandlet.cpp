@@ -547,6 +547,12 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
         return bSaved ? 0 : 3;
     }
     if (FParse::Param(*Params, TEXT("PhoneDockedPanelOnly"))) return FrontRoomsPhoneDockedPanel::Generate() ? 0 : 3;
+    if (FParse::Param(*Params, TEXT("PhoneSettingsPreviewOnly")))
+    {
+        const bool bSaved = FrontRoomsPhoneDockedPanel::GenerateSettingsPreview();
+        UE_LOG(LogTemp, Display, TEXT("FrontRooms native settings phone preview material saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
+        return bSaved ? 0 : 3;
+    }
     if (FParse::Param(*Params, TEXT("LampSpecialOnly")))
     {
         return FrontRoomsLampSpecialMaterials::Generate() ? 0 : 3;
@@ -781,6 +787,9 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
             SurfaceReport->SetBoolField(TEXT("lostSheetPaper"), bLostSheetPaper);
             Report.Errors += static_cast<int32>(!bLostSheetPaper);
             Report.Errors += static_cast<int32>(!FrontRoomsPhoneDockedPanel::Generate());
+            const bool bPhoneSettingsPreview = FrontRoomsPhoneDockedPanel::GenerateSettingsPreview();
+            SurfaceReport->SetBoolField(TEXT("phoneSettingsPreviewMaterial"), bPhoneSettingsPreview);
+            Report.Errors += static_cast<int32>(!bPhoneSettingsPreview);
             const bool bWindowFoilLead = FrontRoomsWindowFoilMaterials::Generate();
             SurfaceReport->SetBoolField(TEXT("windowFoilLeadMaterials"), bWindowFoilLead);
             Report.Errors += static_cast<int32>(!bWindowFoilLead);
