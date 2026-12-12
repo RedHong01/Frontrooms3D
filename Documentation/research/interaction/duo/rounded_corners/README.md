@@ -108,3 +108,23 @@ Today, a HUD part that meets a rounded corner moves just until it is 4–6 pt in
 - **Android.** Read `WindowInsets.getRoundedCorner()` (API 31+) so rounded Android phones get the same rule. Today `FrontRoomsHandheld` reads no corners on Android, so they count as square. This is a JNI read cached per configuration, with a fallback of 0.
 - **Harness.** Give the iPhone 16 Pro profile its real corners (62 pt; iOS 26 reports 62 for the 17 Pro) and the iPad and Android profiles theirs, so the touch runs test what devices actually draw.
 - **Tests.** Every corner-anchored part must keep at least 16 pt from the arc on every profile, and nothing may move on square screens.
+
+## 6. 2026-12-11: the safe-area audit (every screen, 14 devices)
+
+**Ask.** Red, 2026-12-11 22:4x-23:1x in 交互设计's chat: check every screen against the safe area, the layout margins and the content area ("当前在ipad上setting UI看起来有一些内容过于靠近边缘了"), every device and not only the iPad ("除了iPad以外其他的也需要你优化一下"), and show mockups of each fix before choosing ("我希望你先每一个优化版本的部分都给我出了mock up优化版本，然后我自行选择"). He chose 23:2x: "按推荐：1B、2、3B". Landed 23:35:48 (`land_safe_area`: `FrontRoomsTouchLayout` f528ccfa, `FrontRoomsAdaptiveLayoutTests` e1aca4d3, `FrontRoomsPhoneGestureTests` 43ef995c).
+
+**What Apple gives.** The current HIG pages (Layout, Designing for games, Game controls, iPhone Duo, iPadOS; read 12-11) give no point values for iPhone or iPad margins. They ask that controls and important content keep clear of the safe area's hardware and system parts, that frequent controls be 44 pt and menu controls at least 28 pt, that text be at least 11 pt, and that menus stay legible at 16:10, 19.5:9 and 4:3. UIKit's system minimum layout margins are 16 pt on a compact width and 20 pt on a regular one (Apple's 2018 iPad Pro tech talk; the Developer News design Q&A). §2's probe measured the same on device.
+
+**Method.** A clone-only harness (`~/FrontRoomsInteractionWork/safe_area/harness/FrontRoomsSafeAreaAudit.cs`) plays the real game on the design's 14 devices (FrontRoomsPhoneGestureTests.Devices plus the Duo's own profiles: SE, 13 mini, 15 Pro, 16e, 16 Pro, 16 Pro Max, the Duo outer in both turns and its inner display, the iPad mini 6, Air 11, Pro 11, Air 13 and Pro 13). It shoots the HUD and every settings tab at its top and its end. An overlay script (`safe_area/overlay.py`) draws each device's rounded corners, its safe area, the 16 or 20 pt margin inside it, the HUD's 16 pt corner clearance and each camera's 12 pt keep-out, and marks every bright UI pixel past them.
+
+**Findings.**
+
+| # | Where | Before | Fix (Red's pick) | After |
+|---|---|---|---|---|
+| 1 | Settings on a tablet (iPads, the Duo inner) | The heading 18 pt under the top edge, the sides 32-162 pt (the card's top 10 pt under the safe top) | 1B: one frame on every side, 6 % of the height, 32-64 pt (`SettingsTabletFrame`) | Air 11: top 57, sides 73; mini 6: 53 / 69; Pro 13: 70 / 162; Duo inner: 48 / 64 |
+| 2 | Settings on a phone | The 742 pt card wider than the 13 mini's safe area: words 9-10 pt from its edge (15 Pro 20) | The card never past the safe area: at most the view less twice the larger side inset less 8 pt | 28 pt inside the safe edge on the 13 mini and the 15 Pro, as on the 16 Pro |
+| 3 | Pause on a tablet | Keycap 12 pt from the right edge, 18 from the top | 3B: 44 pt in from the right and the top, the keycap 28 pt from both, as far in as the stick's ring (`PauseBleed`) | 28 / 28 pt; the band's top follows, 10 pt lower |
+
+**Checked and kept.** The iPhones' pause stays in the right bleed, outside the side inset (Red 10-24, and 23:0x: "还是让设置按钮留在右上角吧。避免玩家confused"), clear of the corners by 16 pt and of cameras by 12. Lists scroll under the home indicator and rest on the margin at their end. On the Duo's outer display turned over, SETTINGS keeps the rule's 12 pt off the camera's keep-out. The title screen is not drawn by the canvases the harness converts and is still to check.
+
+**Pictures** (Shot format; the cyan line is the safe area's edge, red outside it, the dashed yellow the layout margin): `images/sa01_ipad_sheet_frame.jpg`, `images/sa02_iphone_card.jpg`, `images/sa03_ipad_pause.jpg` (before and after, the clone's renders on main after the landing).

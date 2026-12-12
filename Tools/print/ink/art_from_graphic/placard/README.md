@@ -288,3 +288,10 @@ Line 1 reads `1 WALK SLOWLY AND QUIETLY. DO NOT RUN.` (was `1 WALK, DO NOT RUN.`
 
 - **zh-Hans** (`zh-Hans/<variant>/`): all 24 prints and `examine.json` re-baked, sheetA's two previews too. The other eight languages are in `~/FrontRoomsVisualWork/iconography/placard_tutorial/world/langs/<code>/` (line 3 and TR4).
 - **游戏视觉 re-packs** the five print textures in English and their five patch paths in every language, runs `egress_live_words.sh` for the live sheet, and switches the transcript keys; the tables keep the old rows until the code asks for the new ones.
+
+### Signed words (2026-12-11; 叙事设计's sign-off, research/narrative/50 §7)
+
+After localization's step16_final (22:48:44) the tables carry 叙事设计's signed rows: German line 4 in both variants (`4 TREPPENTÜREN VERSCHLOSSEN. SCHLÜSSEL AM SICHERHEITSPOSTEN.`, `4 AUSGANG ÜBER DIE TREPPE, EIN STOCKWERK TIEFER.`), the Russian legend's `УКАЗЫВАЮЩИЕ ПУТЬ` in both rows, and the Portuguese `NÃO REENTRE` on the door into the floor.
+- **Re-baked** with this generator (4fd49c28, unchanged): de, ru and pt-BR, all 24 prints and both previews; glows and `examine.json` unchanged; es, fr, ja, ko and zh-Hant byte-identical; every `err.txt` empty.
+- **Fit:** de line 4 sets at 99 % (full) and 100 % (phase 0) at cap 5.0 in Heros Cn Bold; the ru legend line at 100 % in PT Sans Bold (VL593).
+- **游戏视觉 re-packs** the de, ru and pt-BR patches from `~/FrontRoomsVisualWork/iconography/placard_tutorial/world/langs/` and the live sheet's words; English and zh-Hans are untouched.

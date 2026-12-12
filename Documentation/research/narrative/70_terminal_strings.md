@@ -202,3 +202,22 @@ All keys must be signed out.
 Security tours the building once an hour, 2300 to 0700.
 ```
 - **Menu lines:** writer plus subject (§2), landed 2026-10-30. The row-24 messages still read `Read the memo from R.M., Facilities.`
+
+## 8. The reception's VISITOR REGISTER (sets 20, 21), signed 2026-12-11
+
+On 总控's 12-11 ask before the App Review build. 关卡设计 A wrote both sets on 12-09 as placeholders (09:56; revised 10:5x, and 13:46 after Red moved the terminal behind the counter). This line owns them and replaces them whole.
+- **English signed** (`terminal_20.json` 1a099aa8 → 25d76ee0, `terminal_21.json` 4b114ffb → 943ae684). The player text stands as written: it is true to the 12-09 build (the phone named by its print, the VISITOR, on the security desk; the sign-in with it in hand; the cabinet behind the desk; hooks 8 and 11), fits the C20 block (DESK / SIGN IN) and is plain ASCII. Three changes:
+  - set 21's STATE reads `Unlocked {CLOCK}`, like set 20's `Locked`;
+  - the key register's floor is `Level` / `Level 0`, the plans', HUD's and title blocks' name for this floor. It said `Floor 1`, which half the translations rendered as the ground floor and half as a floor above LEVEL 0;
+  - `_about` says signed.
+- **Nine languages** (`Assets/Resources/WorldText/<code>/Terminal/Content/terminal_20.json`, `terminal_21.json`, new, each with a new .meta). Built by `~/FrontRoomsVisualWork/narrative_terminal/build_reception_langs.py` from three sources: the signed English, `terminal_strings.py` (the office sets' words: D.K.'s and R.M.'s memos, help, footer) and `terminal_strings_reception.py` (this set's 68 strings). 0 problems: cells against FrontRoomsTerminal.cs's slots, each language's 1990 character set, tokens kept, and the reception's MAIN limits (6 and 8 letters; CJK 6 and 7 glyphs).
+  - MAIN: de POSTEN / ANMELDEN · fr POSTE / ARRIVÉE · es PUESTO / REGISTRO · pt-BR POSTO / REGISTRO · ru ПОСТ / ОТМЕТКА · zh-Hans 保安台 / 访客登记 · zh-Hant 警衛台 / 訪客登記 · ja 警備デスク / 入館記帳 · ko 데스크 / 방문 기록.
+  - Choices:
+    - head labels are mixed case, like the shipped `Datum:` / `Date:`;
+    - `Stair A` keeps its no-break space;
+    - the Hook column is N° / N.º / Nº (Latin) and 番号 (ja);
+    - fr keeps the terminal's `word:` colon, as the office sets do;
+    - "the security post downstairs" uses each language's security-desk word;
+    - VISITOR, D.K., R.M. and the hook numbers stay.
+  - Who sees what: de, es, fr, pt-BR and ru show on the terminal now (their faces exist). zh-Hans, zh-Hant, ja and ko are what the phone files in the player's language; they show on the terminal once 平面视觉's CJK terminal faces land.
+- Found while building: the office builder keeps the print queue's owner / pages / sign fields in English. In this register those fields are words (Level, Round, Long, Security), so the reception builder translates them.

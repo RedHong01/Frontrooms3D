@@ -78,10 +78,18 @@ Hidden until built (rule 1). Captions stay in ASSIST.
 
 | Row | Component | Desktop | Touch | Phase |
 |---|---|---|---|---|
-| MOUSE SENSITIVITY (new) | Slider 25–200 % | ● | — | P2 |
-| INVERT LOOK (new on desktop) | Switch | ● | ● | P2 / exists |
+| MOUSE SENSITIVITY | Slider 25 · 50 · 75 · 100 · 125 · 150 · 200 % | ● | — | built 12-11 (Red's pick, LOOK group after the maps) |
+| INVERT MOUSE | Switch | ● | — | built 12-11 |
+| CONTROLLER LOOK SPEED | Slider 50 · 75 · 100 · 125 · 150 % (160°/s at 100) | ● | ● (CONTROLLER list) | built 12-11 |
+| INVERT CONTROLLER | Switch | ● | ● (CONTROLLER list) | built 12-11 |
+| CONTROLLER RESPONSE | Segmented LINEAR · CURVED · PRECISE (the right stick's curve; CURVED = squared, as before) | ● | ● (CONTROLLER list) | built 12-11 |
+| CONTROLLER DEAD ZONE | Slider 4 · 8 · 12 · 16 · 20 · 25 % (both sticks' inner dead zone) | ● | ● (CONTROLLER list) | built 12-11 |
+| VERTICAL LOOK | Slider 50 · 75 · 100 · 125 · 150 % (up and down against left and right; mouse, pad, drag) | ● (LOOK, last) | ● (LOOK, after INVERT LOOK) | built 12-11 |
+| CONTROLLER TYPE | Segmented AUTO · XBOX · PLAYSTATION · NINTENDO (names; NINTENDO also swaps the menus' confirm and back) | ● (KEYS, under the maps) | ● (CONTROLLER list) | built 12-11 |
+| INVERT LOOK | Switch (the touch drag; a mouse on a handheld) | — | ● | exists |
 | LOOK SPEED | Slider, five stops 60 · 80 · 100 · 120 · 150 % | — | ● | built |
 | GYRO LOOK | Segmented OFF · WHILE TOUCHING · ALWAYS | — | ● | exists → segmented |
+| GYRO SPEED | Slider 50 · 75 · 100 · 150 · 200 % (1:1 at 100) | — | ● | built 12-11 |
 | STICK | Segmented FLOATING · FIXED | — | ● | exists → segmented |
 | RUN | Segmented STICK · BUTTON | — | ● | exists → segmented |
 | STICK HINTS | Switch | — | ● | exists |
@@ -90,6 +98,8 @@ Hidden until built (rule 1). Captions stay in ASSIST.
 | ~~LEFT-HANDED~~ | — | — | — | removed 2026-12-04 20:52 (Red, 20:45 in 系统设计's chat: the stick always on the left, the raised phone always at the right; A78, §8) |
 | HAPTICS · GAMEPLAY | Switch | — | ● (not iPad) | exists |
 | HAPTICS · CONTROLS | Switch | — | ● (not iPad) | exists |
+| SPRINT | Segmented HOLD · TOGGLE (keys and a pad; TOGGLE ends on a stop, turning back, breath out, the phone up) | ● (KEYS, after the maps) | ● (the pad's or keyboard's list) | built 12-11 |
+| SLOW | Segmented HOLD · TOGGLE (keys and a pad; a run ends TOGGLE; the pad's own button LT) | ● (KEYS) | ● (the pad's or keyboard's list) | built 12-11 |
 | BREAK GLASS | Segmented HOLD · TAP | ● (E) | ● (USE) | exists → segmented, moves from INPUT |
 | RAISE PHONE | Segmented TOGGLE · HOLD (§8) | ● | ● (A78's swipes, §8.2) | built (§8) |
 

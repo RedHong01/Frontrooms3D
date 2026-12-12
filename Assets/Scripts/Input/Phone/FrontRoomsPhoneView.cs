@@ -292,9 +292,10 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             // the place keeps its look at every PHONE TEXT SIZE step (1080p at 100 %: (1526, 269, 288 x 384), the glass's size as
             // before). It replaces B15's slide from the bottom centre at 125 % (Red 12-04 20:44) and the bottom centre itself; the
             // glass stands there with or without their body (DrawBezel), as it does on a handheld. WebGL takes the same place.
+            // The frame's right edge is the 16:9 frame's on a wider view (DeskRight; Red 12-11 22:29, VL591: "留在16:9框内").
             float panelH, stretch;
             BodyPanel(new Rect(0f, 0f, w, h), view.y, out panelH, out stretch);
-            x = FrontRoomsPhoneCanvas.PyRound(safe.xMax - DeskEdgeOfHeight * h - BodyRightOfHeight * panelH * stretch - w * .5);
+            x = FrontRoomsPhoneCanvas.PyRound(DeskRight(view, safe) - DeskEdgeOfHeight * h - BodyRightOfHeight * panelH * stretch - w * .5);
             y = FrontRoomsPhoneCanvas.PyRound(safe.yMin + BodyBelowOfHeight * h / 3.0);
             m.slid = true;
         }
@@ -424,10 +425,19 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     {
         var tall = (safe.height - gap - DeskRoundingPx) / (FrontRoomsPhoneCanvas.H * (1f + BodyBelowOfHeight / 3f));
         var u = Mathf.Sqrt(view.x / 1920f * (view.y / 1080f));
-        var room = safe.xMax - Mathf.Ceil(view.x * .5f + 20f * u) - DeskRoundingPx;
+        var room = DeskRight(view, safe) - Mathf.Ceil(view.x * .5f + 20f * u) - DeskRoundingPx;
         var wide = room / (FrontRoomsPhoneCanvas.H * (DeskEdgeOfHeight + BodyRightOfHeight + BodyLeftOfHeight));
         return Mathf.Min(tall, wide);
     }
+
+    /// <summary>The desktop place's right edge (Red 12-11 22:29 in 信息设计's chat, his answer to VL591's question of where the
+    /// raised phone goes on 21:9 and 32:9: "留在16:9框内"): the safe area's right edge, but on a view wider than 16:9 the right
+    /// edge of the centred 16:9 frame of the view's height, half its width (8 / 9 of the height) right of the middle, floored. The
+    /// glass then stands as near the crosshair as at 16:9 (at 32:9 the view's own edge put it 1.55 view heights out, against 0.66
+    /// at 16:9). 16:9 and 16:10 come out unchanged; handhelds keep A78. PHONE_SCREEN_SPEC §0, §3.3 (Wide displays). Summed over
+    /// 18 so whole-pixel views stay exact (x / 2 + 8 y / 9 = (9 x + 16 y) / 18): 8f / 9f times the height could floor a 16:9 view
+    /// one pixel short.</summary>
+    static float DeskRight(Vector2 view, Rect safe) => Mathf.Min(safe.xMax, Mathf.Floor((9f * view.x + 16f * view.y) / 18f));
 
     // =================================================================== state
 
@@ -1414,11 +1424,12 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     // What the world reads with the phone up (FrontRoomsInput.PhoneLocked passes the walk and END RUN; the phone reads USE
     // and BACK raw; the host reads SPRINT's press, the set-aside, A79). SLOW and ZOOM are zeroed or held while it is up, so a
     // phone key on one of them does one thing.
+    // PHONE itself since it became rebindable (12-11): with the phone up its key lowers it, so a phone key it takes moves on.
     static readonly FrontRoomsInput.Bind[] LiveKeyBinds = { FrontRoomsInput.Bind.Forward, FrontRoomsInput.Bind.Back,
         FrontRoomsInput.Bind.Left, FrontRoomsInput.Bind.Right, FrontRoomsInput.Bind.Use, FrontRoomsInput.Bind.Restart,
-        FrontRoomsInput.Bind.Sprint };
+        FrontRoomsInput.Bind.Sprint, FrontRoomsInput.Bind.Phone };
     static readonly FrontRoomsInput.Bind[] LivePadBinds = { FrontRoomsInput.Bind.PadUse, FrontRoomsInput.Bind.PadBack,
-        FrontRoomsInput.Bind.PadSprint };
+        FrontRoomsInput.Bind.PadSprint, FrontRoomsInput.Bind.PadPhone };
     static readonly string[] shortcutPath = new string[ShortcutCount];
     static readonly UnityEngine.InputSystem.Controls.ButtonControl[] shortcutControl =
         new UnityEngine.InputSystem.Controls.ButtonControl[ShortcutCount];

@@ -91,7 +91,7 @@ public static class FrontRoomsLiteInterior
     // A unit quad in the kit's YZ plane facing +X (the S face), from (y 0, z 0) to (y 1, z 1); scaled per lite.
     static Mesh PaneMesh()
     {
-        if (paneMesh != null) return paneMesh;
+        if (FrontRoomsMemoryRelease.Usable(paneMesh)) return paneMesh;
         paneMesh = new Mesh { name = "FrontRoomsLiteInterior pane" };
         paneMesh.vertices = new[] { new Vector3(0f, 0f, 0f), new Vector3(0f, 1f, 0f), new Vector3(0f, 1f, 1f), new Vector3(0f, 0f, 1f) };
         paneMesh.normals = new[] { Vector3.right, Vector3.right, Vector3.right, Vector3.right };
@@ -100,7 +100,7 @@ public static class FrontRoomsLiteInterior
         paneMesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
         paneMesh.RecalculateBounds();
         paneMesh.hideFlags = HideFlags.DontSave;
-        return paneMesh;
+        return FrontRoomsMemoryRelease.Seal(paneMesh);   // H17: no CPU copy on handhelds (nothing reads it back)
     }
 
     static bool FrontPane(GameObject leafKit, Transform kitRoot, Material material, Vector4 liteRect, float paneX)

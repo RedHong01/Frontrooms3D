@@ -1,0 +1,254 @@
+{
+  "_about": "VISITOR REGISTER, pt-BR (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand.",
+  "program": "VISITOR REGISTER",
+  "titles": {
+    "main": "Menu principal",
+    "doc": "Ler página",
+    "list": "Registro de chaves",
+    "help": "Ajuda"
+  },
+  "main": {
+    "headline": "POSTO",
+    "second": "REGISTRO",
+    "secondNone": "REGISTRO",
+    "listItem": "Registro de chaves",
+    "listMessage": "Ver onde fica cada chave.",
+    "helpItem": "Ajuda",
+    "helpMessage": "Ver o que cada tecla faz."
+  },
+  "memos": [
+    {
+      "index": "Registrar entrada",
+      "date": "{DATE_NOW}",
+      "message": "Registrar a entrada com seu VISITOR.",
+      "head": [
+        {
+          "label": "Passe:",
+          "value": "Visitante nº 0412"
+        },
+        {
+          "label": "Data:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "Entr.:",
+          "value": "{CLOCK}"
+        }
+      ],
+      "body": [
+        "Sua entrada foi registrada. O telefone VISITOR agora está em seu nome.",
+        "",
+        "Próximo passo: Destrancar armário de chaves, no menu principal.",
+        "",
+        "Evacuação: em cada andar, encontre a escada A e desça.",
+        "A escada A é o caminho para descer.",
+        "Leia a planta de evacuação afixada com o VISITOR na mão:",
+        "a planta é copiada para ele."
+      ],
+      "sign": "Segurança"
+    },
+    {
+      "index": "Destrancar armário de chaves",
+      "date": "{DATE_NOW}",
+      "message": "Destrancar o armário de chaves atrás deste posto.",
+      "head": [
+        {
+          "label": "Arm.:",
+          "value": "Armário de chaves 1, parede atrás do posto"
+        },
+        {
+          "label": "Est.:",
+          "value": "Destrancado {CLOCK}"
+        }
+      ],
+      "body": [
+        "O armário de chaves 1 está destrancado. A porta se abre quando você sair do terminal.",
+        "",
+        "Pegue suas chaves:",
+        "  Gancho 8   Portas do hall, etiqueta redonda.",
+        "  Gancho 11  Escada A, etiqueta longa.",
+        "",
+        "As portas do hall dão para o andar. A escada A é o caminho para descer."
+      ],
+      "sign": "Segurança"
+    },
+    {
+      "index": "Recado do turno da noite",
+      "date": "{DATE_NOW}",
+      "message": "Ler o recado que o vigia noturno deixou.",
+      "head": [
+        {
+          "label": "De:",
+          "value": "Turno da noite"
+        },
+        {
+          "label": "Para:",
+          "value": "Turno do dia"
+        },
+        {
+          "label": "Ref.:",
+          "value": "Meu telefone"
+        }
+      ],
+      "body": [
+        "Deixei meu telefone VISITOR no posto de segurança.",
+        "Ele guarda a planta de cada andar que eu li.",
+        "",
+        "Levante-o para ver a planta. Guarde-o para ficar com as mãos livres.",
+        "",
+        "A bateria está fraca. Tem um carregador no posto de segurança lá de baixo."
+      ],
+      "sign": "Turno da noite"
+    },
+    {
+      "index": "D.K., Segurança   Fora do expediente",
+      "date": "{DATE_BACK4}",
+      "message": "Ler o memorando de D.K., Segurança.",
+      "head": [
+        {
+          "label": "De:",
+          "value": "D.K., Segurança"
+        },
+        {
+          "label": "Para:",
+          "value": "Todos os inquilinos"
+        },
+        {
+          "label": "Data:",
+          "value": "{DATE_BACK4}"
+        },
+        {
+          "label": "Ref.:",
+          "value": "Fora do expediente"
+        }
+      ],
+      "body": [
+        "Fora do expediente, a entrada principal fica trancada.",
+        "Registre a entrada e a saída no posto de segurança.",
+        "",
+        "Toda retirada de chave deve ser assinada.",
+        "",
+        "A segurança faz uma ronda por hora no prédio, das 2300 às 0700."
+      ],
+      "sign": "D.K."
+    },
+    {
+      "index": "R.M., Manutenção  Procedimento de alarme",
+      "date": "{DATE_NOW}",
+      "message": "Ler o memorando de R.M., Manutenção.",
+      "head": [
+        {
+          "label": "De:",
+          "value": "R.M., Manutenção"
+        },
+        {
+          "label": "Para:",
+          "value": "Todos os inquilinos"
+        },
+        {
+          "label": "Data:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "Ref.:",
+          "value": "Procedimento de alarme"
+        }
+      ],
+      "body": [
+        "Em alarme de incêndio, ande; não corra. Siga a planta afixada até a escada A.",
+        "Em alarme, um fiscal de andar verifica cada sala.",
+        "",
+        "Quebrar uma janela dispara o alarme.",
+        "",
+        "Próximo simulado: {DRILL_WEEKDAY}, {DRILL_DAY} de {DRILL_MONTH}, às 10h."
+      ],
+      "sign": "R.M."
+    }
+  ],
+  "list": {
+    "heading": "Registro de chaves      Posto: ENTRADA PRINCIPAL      Data: {DATE_NOW}",
+    "columns": [
+      "Nº",
+      "Chave",
+      "Nível",
+      "Etiq.",
+      "Estado"
+    ],
+    "jobs": [
+      {
+        "job": "08",
+        "document": "Portas do hall (abre a recepção)",
+        "owner": "Nível 0",
+        "pages": "Redonda",
+        "status": "Trancado",
+        "message": "Pendurada no gancho 8 do armário de chaves atrás deste posto."
+      },
+      {
+        "job": "11",
+        "document": "Escada A (para descer)",
+        "owner": "Nível 0",
+        "pages": "Longa",
+        "status": "Trancado",
+        "message": "Pendurada no gancho 11 do armário de chaves atrás deste posto."
+      },
+      {
+        "job": "--",
+        "document": "Chaves de escada, andares abaixo",
+        "owner": "Cada um",
+        "pages": "Longa",
+        "status": "Em cada posto",
+        "message": "A chave de escada de cada andar fica no posto de segurança do andar."
+      }
+    ]
+  },
+  "help": {
+    "heading": "Teclas",
+    "rows": [
+      {
+        "action": "Move",
+        "text": "Escolher um item"
+      },
+      {
+        "action": "Side",
+        "text": "Anterior ou próximo"
+      },
+      {
+        "action": "Select",
+        "text": "Abrir o item escolhido"
+      },
+      {
+        "action": "Page",
+        "text": "Página anterior ou próxima"
+      },
+      {
+        "action": "Cancel",
+        "text": "Voltar um passo"
+      },
+      {
+        "action": "Exit",
+        "text": "Sair do {PROGRAM}"
+      },
+      {
+        "action": "Help",
+        "text": "Esta ajuda"
+      }
+    ]
+  },
+  "words": {
+    "help": "Ajuda",
+    "select": "Escolher",
+    "cancel": "Cancelar",
+    "exit": "Sair",
+    "page": "Página",
+    "softSelect": "Enter",
+    "softCancel": "Cancelar",
+    "softHelp": "Ajuda",
+    "more": "Mais:",
+    "memoOf": "Página {N} de {M}"
+  },
+  "refusals": {
+    "notAuthorized": "Sem autorização: só a segurança pode alterar o registro de chaves.",
+    "topOfData": "Início da lista: nada antes desta página.",
+    "bottomOfData": "Fim da lista: nada depois desta página."
+  }
+}

@@ -1071,7 +1071,7 @@ public static partial class FrontRoomsDoubleDoorKit
             mesh.SetTriangles(t, 0);
             mesh.RecalculateBounds();
             try { mesh.RecalculateTangents(); } catch (System.Exception) { }
-            return mesh;
+            return FrontRoomsMemoryRelease.Seal(mesh);
         }
     }
 }
@@ -1328,7 +1328,7 @@ public static partial class FrontRoomsDoubleDoorKit
             mesh.SetTriangles(t, 0);
             mesh.RecalculateBounds();
             try { mesh.RecalculateTangents(); } catch (System.Exception) { }
-            return mesh;
+            return FrontRoomsMemoryRelease.Seal(mesh);
         }
     }
 }

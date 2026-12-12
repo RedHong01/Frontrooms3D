@@ -51,5 +51,6 @@ public sealed partial class FrontRooms3DGame
         pendingHandOffAnswer = null;
         answer?.Invoke(false);
         if (FrontRoomsInspectHandOff.Queue != null && FrontRoomsInspectHandOff.Queue.Target == (object)this) FrontRoomsInspectHandOff.Queue = null;
+        if (FrontRoomsRigSlot.Rig == rig) FrontRoomsRigSlot.Rig = null;
     }
 }

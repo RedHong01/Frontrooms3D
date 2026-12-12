@@ -189,7 +189,7 @@ public sealed class FrontRoomsRunDoorGap
     /// profile (the slot's line at the leaf, the flat, the brighter bevel, the floor's short tail) times the soft ends at the jambs.</summary>
     static Mesh Strip()
     {
-        if (mesh != null) return mesh;
+        if (FrontRoomsMemoryRelease.Usable(mesh)) return mesh;
         var rows = RowZ.Length;
         var cols = ColX.Length;
         var v = new Vector3[rows * cols];
@@ -235,6 +235,6 @@ public sealed class FrontRoomsRunDoorGap
         mesh.triangles = t;
         mesh.RecalculateBounds();
         mesh.hideFlags = HideFlags.DontSave;
-        return mesh;
+        return FrontRoomsMemoryRelease.Seal(mesh);   // H17: no CPU copy on handhelds (nothing reads it back at run time)
     }
 }

@@ -75,12 +75,35 @@ public static class FrontRoomsQuality
     public static bool SharpIsTemporal { get; private set; }
     /// <summary>STP draws the picture now (SharpIsTemporal and SHARP picked); MSAA is off, since STP does not run with it.</summary>
     public static bool TemporalUpscaling { get; private set; }
+    // For the run log (技术美术's H1, 50_handheld.md; 遥测 reads them): what draws now, not the picks.
+    /// <summary>FRAME RATE as picked, in frames per second (FrameRate is the index into FrameRates): 30, 40, 60 or 120 on a
+    /// handheld; on a desktop 0 follows the display and -1 is MAX. The rate in effect is TargetFps (Low Power Mode holds 30).</summary>
+    public static int FrameRateFps => FrameRates[Mathf.Clamp(FrameRate, 0, FrameRates.Length - 1)];
+    /// <summary>The upscaling filter Apply wrote to the URP asset (Auto until the first Apply).</summary>
+    public static UpscalingFilterSelection EffectiveUpscaling { get; private set; }
+    /// <summary>The upscaler drawing the picture now, for logs (no allocation): "STP", "FSR" or "bilinear"; "none" at 100 %,
+    /// where URP runs no scaling pass for Auto or bilinear (it runs STP and FSR even at 100 %).</summary>
+    public static string UpscalerName => EffectiveUpscaling == UpscalingFilterSelection.STP || EffectiveUpscaling == UpscalingFilterSelection.FSR
+        || EffectiveRenderScale < .999f ? FilterNames[(int)EffectiveUpscaling] : "none";
+    /// <summary>MSAA samples of the game camera's targets as Apply wrote them (1 = off); 0 until the first Apply. The iOS
+    /// drawable's own count is H8's (SingleSampleDrawable).</summary>
+    public static int MsaaSamples { get; private set; }
+    /// <summary>iOS Low Power Mode is on (the OS switch, polled on iPhone and iPad; false elsewhere), whether or not FOLLOW
+    /// acts on it (LowPowerActive).</summary>
+    public static bool LowPowerModeOn { get; private set; }
+    /// <summary>CPU main-thread, CPU render-thread and GPU time per frame in ms, from Unity's FrameTimingManager, smoothed over
+    /// about half a second like MeasuredFps. -1 when nothing is measured: on desktop and WebGL (the recorders start only on a
+    /// handheld), before the first frames report, and GPU where the platform gives no GPU time.</summary>
+    public static float CpuMainMs { get; private set; } = -1f;
+    public static float CpuRenderMs { get; private set; } = -1f;
+    public static float GpuMs { get; private set; } = -1f;
 
     public static event Action Changed;
 
     /// <summary>
     /// What the game camera's shader variants and Metal pipeline states depend on, among the settings: MSAA samples, HDR,
-    /// the upscaling filter and whether the picture is scaled, the shadow cascades, bloom's filtering and the air's method
+    /// the upscaling filter and whether the picture is scaled, the shadow cascades (desktop and WebGL only: a handheld has no
+    /// shadowed directional light and keys none, H15), bloom's filtering and the air's method
     /// (VOLUMETRIC LIGHT: the air's shader draws a different pass for each). URP keys a
     /// pipeline by its target's sample count and colour format and by the keywords these switch, so a new key pays
     /// first-time pipeline work on its first frames. Metal keeps the states for the app session, so equal keys draw with
@@ -91,7 +114,8 @@ public static class FrontRoomsQuality
 
     /// <summary>
     /// Raised each time PipelineKey changes, on the title and in play, once the new values are written: a preset,
-    /// ANTI-ALIASING, SHADOWS, BLOOM, VOLUMETRIC LIGHT, RESOLUTION or UPSCALING, HDR RENDER (the menu, or the game's H key),
+    /// ANTI-ALIASING, SHADOWS (desktop and WebGL), BLOOM, VOLUMETRIC LIGHT, RESOLUTION or UPSCALING, HDR RENDER (the menu,
+    /// or the game's H key),
     /// Low Power Mode, or a handheld fold or rotation that takes AUTO across 100 %. Not raised for the first key.
     /// 游戏视觉's FrontRoomsWarmPass runs again on it, since a preset change would otherwise bring the start door's hitch back
     /// once (技术美术's title loading, Documentation/research/tech_art/40_title_loading.md §4; Red, 2026-12-04 23:5x:
@@ -254,12 +278,32 @@ public static class FrontRoomsQuality
     static RenderPipelineAsset bootPipeline;
     static bool pipelineSwapped;
 
+#if UNITY_EDITOR
+    /// <summary>Tools (游戏视觉 B 12-11, its STP check): the Editor's handheld preview draws as an iPad does. The Standalone target leaves
+    /// the Handheld quality level out, so ChooseRenderer found no handheld asset and the preview upscaled with FSR 1; and STP waited
+    /// for FrontRooms/Surface to have drawn once before it trusted the shader's MotionVectors pass. Set this from the harness's own
+    /// SubsystemRegistration hook (or start the Editor with -frHandheldRenderer) and a forced handheld preview loads the handheld
+    /// asset from Assets/Settings and lets STP run at once. Editor only: a build never sees it.</summary>
+    public static bool HandheldRendererForTools;
+
+    static bool HandheldRendererWanted
+    {
+        get
+        {
+            if (HandheldRendererForTools) return true;
+            foreach (var arg in System.Environment.GetCommandLineArgs()) if (arg == "-frHandheldRenderer") return true;
+            return false;
+        }
+    }
+#endif
+
     /// <summary>Picks the handheld URP asset before the first scene loads. A device already boots on it (the iPhone's
     /// quality level); the Editor's handheld preview swaps it into the current level and RestoreRenderer swaps back.</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void ChooseRenderer()
     {
         if (!Handheld) return;
+        StartFrameTimings();
         var current = QualitySettings.renderPipeline;
         if (current == null || current.name != HandheldPipelineName)
         {
@@ -274,6 +318,22 @@ public static class FrontRoomsQuality
                 Application.quitting += RestoreRenderer;
                 break;
             }
+#if UNITY_EDITOR
+            // No quality level carries it on this target (Standalone): the tools hook takes it from the project (游戏视觉 12-11).
+            if (!pipelineSwapped && HandheldRendererWanted)
+            {
+                var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>("Assets/Settings/" + HandheldPipelineName + ".asset");
+                if (asset != null)
+                {
+                    bootPipeline = current;
+                    QualitySettings.renderPipeline = asset;
+                    pipelineSwapped = true;
+                    Application.quitting -= RestoreRenderer;
+                    Application.quitting += RestoreRenderer;
+                    Debug.Log("[FrontRooms] QUALITY - tools: the handheld renderer from Assets/Settings (this target has no Handheld quality level)");
+                }
+            }
+#endif
         }
         // Its STP is there for the build only: until Apply runs, full resolution draws without an upscaling pass.
         var urp = Asset;
@@ -289,6 +349,70 @@ public static class FrontRoomsQuality
         QualitySettings.renderPipeline = bootPipeline;
     }
 
+    // ------------------------------------------------------------- the screen's samples (技术美术's H8)
+
+    // One sample on an iPhone or iPad screen (research/tech_art/50_handheld.md §3 H8 and §4; Red, 2026-12-10: "全部按推荐").
+    // URP asks for the asset's MSAA on the screen each time it makes its pipeline (UniversalRenderPipeline.cs:370-377), from the
+    // asset's count at that moment (4 on a QUALITY or ULTRA launch); FrontRoomsQuality's later writes never reach the screen.
+    // The game camera draws through its intermediates (HDR and post) and only copies its resolved picture there, so those
+    // samples are memory and stores for nothing (about 45-92 MB, ESTIMATE). The intermediates keep the asset's MSAA, so
+    // ANTI-ALIASING is untouched. Not through the asset's m_MSAA: Sync would copy the desktop's 4 back and orig.Msaa would read 1.
+    // iOS players only: the Editor's Game view has one sample already (UniversalRenderer.cs:792-796), and desktop, WebGL and
+    // Android compile none of it. The overlay UI is drawn into the screen after the copy, so a UI shape whose edge is its quad's
+    // own loses the 4x smoothing it had: 交互设计 feathered those strokes first (技术美术 12-11, option a), so nothing shows.
+
+    /// <summary>Tools and 技术美术's H2 A/B (50_handheld.md §6): the iOS screen's samples, 1 (H8); 4 gives the screen a QUALITY
+    /// launch had before H8. Takes effect at the next Apply (and the runner's next 2 s poll).</summary>
+    public static int ScreenSamplesForTools = 1;
+
+#if UNITY_IOS && !UNITY_EDITOR
+    static float screenAskedAt = -10f;
+    static bool screenBackLogged;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void HookScreenSamples()
+    {
+        RenderPipelineManager.activeRenderPipelineCreated -= OnPipelineCreated;
+        RenderPipelineManager.activeRenderPipelineCreated += OnPipelineCreated;
+        if (RenderPipelineManager.currentPipeline != null) OnPipelineCreated();
+    }
+
+    // Raised right after a pipeline is made, so after URP's constructor asked for the asset's samples and before that
+    // pipeline draws a frame.
+    static void OnPipelineCreated()
+    {
+        var urp = Asset;
+        if (!Handheld || urp == null || urp.name != HandheldPipelineName) return;
+        var want = Mathf.Clamp(ScreenSamplesForTools, 1, 8);
+        Debug.Log("[FrontRooms] QUALITY - screen MSAA " + Mathf.Max(1, Screen.currentBackbufferMSAASamples) + " -> " + want
+            + " (H8); intermediates MSAA " + urp.msaaSampleCount);
+        screenAskedAt = Time.realtimeSinceStartup;
+        Screen.SetMSAASamples(want);
+    }
+#endif
+
+    /// <summary>Keeps an iOS screen at ScreenSamplesForTools (1, H8): asks again when a surface rebuilt on a rotation, a fold or
+    /// a resume, or a pipeline made outside the event, came back with another count. Apply and the runner call it; in the
+    /// Editor, on desktop, WebGL and Android it does nothing.</summary>
+    internal static void ApplyScreenSamples()
+    {
+#if UNITY_IOS && !UNITY_EDITOR
+        var urp = Asset;
+        if (!Handheld || urp == null || urp.name != HandheldPipelineName || RenderPipelineManager.currentPipeline == null) return;
+        var want = Mathf.Clamp(ScreenSamplesForTools, 1, 8);
+        var now = Mathf.Max(1, Screen.currentBackbufferMSAASamples);
+        if (now == want) return;
+        // A request from under a second ago may not have reached the screen yet; later than that, the screen came back.
+        if (want == 1 && !screenBackLogged && Time.realtimeSinceStartup - screenAskedAt > 1f)
+        {
+            screenBackLogged = true;
+            Debug.Log("[FrontRooms] QUALITY - screen MSAA back at " + now + ", asking for 1 again (H8)");
+        }
+        screenAskedAt = Time.realtimeSinceStartup;
+        Screen.SetMSAASamples(want);
+#endif
+    }
+
     static UniversalRenderPipelineAsset Asset => GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
 
     // SHADOWS HIGH on a desktop: a 8192 atlas holds 64 lamps at tier High (1024), so a room with 17-23 shadowed lamps keeps every
@@ -299,19 +423,25 @@ public static class FrontRoomsQuality
     // SHADOWS LOW and Low Power Mode keep MEDIUM's lamp atlas (Lighting, 2026-12-04, research/light_design/20_light_leaks.md W6).
     // At 1024 a room's shadowed lamps get 128-256 px slices, and URP's bias grows with the texel and the soft kernel
     // (ShadowUtils.GetShadowBias) until it passes the 0.16 m walls: lines of light along wall bases. LOW still saves its
-    // shorter distance, its one cascade and the smaller main-light map.
+    // shorter distance, its one cascade (desktop and WebGL; a handheld keeps the asset's cascades, H15) and the smaller
+    // main-light map.
     const int LeastAdditionalShadowAtlas = 2048;
 
     /// <summary>Additional-light shadow slices URP draws per camera on this device (Lighting, 2026-12-04, 20_light_leaks.md
     /// W5): URP 17.6 keeps light data in uniform buffers (RenderingUtils.useStructuredBuffer is false), so the slices stop at
-    /// its visible-light cap: 32 on iPhone, iPad and WebGL2 (16 on GLES 3.0), 256 on desktop. A spot lamp takes one slice, a
+    /// its visible-light cap: 128 on iPhone and iPad (Packages/com.unity.render-pipelines.universal-config, embedded 2026-12-11;
+    /// 32 before), 32 on WebGL2 and Android (16 on GLES 3.0), 256 on desktop. A spot lamp takes one slice, a
     /// point light six. Past the cap URP drops the farthest soft shadows at once, with no fade, and those lamps light through
     /// walls until the view changes.</summary>
     public static int ShadowSliceCap => UniversalRenderPipeline.maxVisibleAdditionalLights;
 
     // How many map lamps cast at once is the map's (关卡设计's M2 tick, agreed 2026-12-04): FrontRoomsMapWorld.ShadowLampsDesktop
-    // and ShadowLampsHandheld, N + 4 while fades run; WebGL keeps its hash. The presets leave ShadowLampsForQuality at -1,
-    // so the count is the same at every SHADOWS level until per-lamp wall rows (Lighting's D1) stop the leaks.
+    // and ShadowLampsHandheld, N + 4 while fades run; WebGL keeps its hash. On a handheld the presets set it through
+    // ShadowLampsForQuality since D1's wall rows (12-04) stop the leaks the full count hid (技术美术's H30, Red's decision E,
+    // 2026-12-10 "全部按推荐"; research/tech_art/50_handheld.md §3, §5.1): by the effective SHADOWS, LOW 2 (BATTERY and Low
+    // Power Mode), MEDIUM 4 (BALANCED), HIGH 8 (QUALITY, ULTRA), so a CUSTOM sheet follows its SHADOWS row. The desktop and
+    // WebGL leave it at -1 and keep the map's own count.
+    static int HandheldShadowLamps(int shadows) => shadows == 0 ? 2 : shadows == 1 ? 4 : 8;
 
     /// <summary>Applies the effective settings (call after Load, and whenever the screen or Low Power Mode changes).</summary>
     public static void Apply()
@@ -332,24 +462,32 @@ public static class FrontRoomsQuality
         EffectiveRenderScale = ResolveScale(useLow);
         Write(urp.renderScale, EffectiveRenderScale, v => urp.renderScale = v);
         // URP runs STP (and FSR) even at 100 %, so the handheld asset's STP becomes Auto there: full resolution keeps MSAA.
-        SharpIsTemporal = Handheld && !useLow && Resolution == 0 && EffectiveRenderScale < .999f && orig.StpBuilt && SurfaceWritesMotionVectors();
+        SharpIsTemporal = Handheld && !useLow && Resolution == 0 && EffectiveRenderScale < .999f && orig.StpBuilt && MotionVectorsKnown();
         TemporalUpscaling = SharpIsTemporal && Upscaling == 0;
         var filter = TemporalUpscaling ? UpscalingFilterSelection.STP
             : EffectiveRenderScale < .999f ? (Upscaling == 0 ? UpscalingFilterSelection.FSR : UpscalingFilterSelection.Linear)
             : orig.Upscaling == UpscalingFilterSelection.STP ? UpscalingFilterSelection.Auto : orig.Upscaling;
         if (urp.upscalingFilter != filter) urp.upscalingFilter = filter;
+        EffectiveUpscaling = filter;
 
         var msaa = TemporalUpscaling || aa == 0 ? 1 : aa == 1 ? 2 : orig.Msaa;
         if (urp.msaaSampleCount != msaa) urp.msaaSampleCount = msaa;
+        MsaaSamples = msaa;
+        // That count is the intermediates' only; an iOS screen stays at one sample (H8), also after a rotation or a fold.
+        ApplyScreenSamples();
 
         var distance = sh == 0 ? 25f : orig.ShadowDistance;
-        var cascades = sh == 0 ? 1 : orig.Cascades;
+        // A handheld keeps the asset's cascades at every SHADOWS level (技术美术's H15, 50_handheld.md; P10, L10): no directional
+        // light casts there (the fill's shadows are None), so URP takes its empty main-light path and the flip drew nothing
+        // differently; it only moved PipelineKey and cost a re-warm. Desktop and WebGL keep LOW's one cascade.
+        var cascades = sh == 0 && !Handheld ? 1 : orig.Cascades;
         var mainRes = sh == 0 ? Mathf.Min(1024, orig.MainShadowRes) : orig.MainShadowRes;
         var addRes = sh == 2 ? HighAdditionalShadowAtlas : Mathf.Min(LeastAdditionalShadowAtlas, orig.AddShadowRes);
         Write(urp.shadowDistance, distance, v => urp.shadowDistance = v);
         if (urp.shadowCascadeCount != cascades) urp.shadowCascadeCount = cascades;
         if (urp.mainLightShadowmapResolution != mainRes) urp.mainLightShadowmapResolution = mainRes;
         if (urp.additionalLightsShadowmapResolution != addRes) urp.additionalLightsShadowmapResolution = addRes;
+        FrontRoomsMapWorld.ShadowLampsForQuality = Handheld && !WebPlayer ? HandheldShadowLamps(sh) : -1;
 
         SetSsaoDownsample(ao == 0 ? true : orig.SsaoDownsample);
         SetBloomOverride(bl == 0, Handheld);
@@ -361,14 +499,15 @@ public static class FrontRoomsQuality
         FrontRoomsAir.AirForQuality = (int)(air == 1 ? FrontRoomsAirMethod.March : FrontRoomsAirMethod.Analytic);
         if (WebPlayer) FrontRoomsMapWorld.WallRowsForQuality = 1;
 
-        appliedKey = (msaa & 15) | ((int)filter & 15) << 4 | (EffectiveRenderScale < .999f ? 1 << 8 : 0) | (cascades & 7) << 9
-            | (bl == 0 ? 1 << 12 : 0) | (air == 1 ? 1 << 13 : 0);
+        appliedKey = (msaa & 15) | ((int)filter & 15) << 4 | (EffectiveRenderScale < .999f ? 1 << 8 : 0)
+            | (Handheld ? 0 : (cascades & 7) << 9) | (bl == 0 ? 1 << 12 : 0) | (air == 1 ? 1 << 13 : 0);
         keyApplied = true;
         NotePipelineKey();
     }
 
-    // PipelineKey's bits: what Apply writes (MSAA 0-3, upscaling filter 4-7, scaled 8, cascades 9-11, bloom LOW 12, air march
-    // 13) and HDR (15), the game camera's own switch (FrontRooms3DGame.ApplyHdrMode).
+    // PipelineKey's bits: what Apply writes (MSAA 0-3, upscaling filter 4-7, scaled 8, cascades 9-11 on desktop and WebGL
+    // only (0 on a handheld, which has no shadowed directional light: H15), bloom LOW 12, air march 13) and HDR (15), the
+    // game camera's own switch (FrontRooms3DGame.ApplyHdrMode).
     const int HdrKeyBit = 1 << 15;
     static readonly string[] FilterNames = { "auto", "bilinear", "point", "FSR", "STP" };
     static int appliedKey;
@@ -398,32 +537,81 @@ public static class FrontRoomsQuality
         var filter = key >> 4 & 15;
         return "MSAA " + (key & 15) + ((key & HdrKeyBit) != 0 ? ", HDR, " : ", SDR, ")
             + (filter < FilterNames.Length ? FilterNames[filter] : filter.ToString()) + ((key & 1 << 8) != 0 ? " scaled, " : ", ")
-            + (key >> 9 & 7) + " cascades, bloom " + ((key & 1 << 12) != 0 ? "low" : "high")
+            + ((key >> 9 & 7) == 0 ? "cascades not keyed" : (key >> 9 & 7) + " cascades") + ", bloom " + ((key & 1 << 12) != 0 ? "low" : "high")
             + ((key & 1 << 13) != 0 ? ", air march" : ", air analytic");
     }
 
-    static float ResolveScale(bool useLow)
+    static float ResolveScale(bool useLow) => ResolveScale(useLow, Resolution);
+
+    static float ResolveScale(bool useLow, int resolution)
     {
         // The drawable in pixels (on a device the screen; under a harness the profile it forces).
         var pixels = FrontRoomsHandheld.ScreenPixels;
         var px = Mathf.Max(1f, pixels.x * pixels.y);
         if (Handheld)
         {
-            if (Resolution == 1 && !useLow) return RenderScalePercent / 100f;
-            var budget = useLow || CurrentPreset == Preset.Low && !IsCustom ? AutoBudgetLow : AutoBudget;
+            if (resolution == 1 && !useLow) return RenderScalePercent / 100f;
+            // Heat's 2.0 Mpx step comes with H28's AUTO frame rate (FrontRoomsCadence, dark until switched on).
+            var budget = useLow || FrontRoomsCadence.HeatBudget || CurrentPreset == Preset.Low && !IsCustom ? AutoBudgetLow : AutoBudget;
             // Quantised to 5 % so a small resize does not reallocate every target: the Duo's inner panel (5.0 Mpx)
             // renders at 80 %, an iPad 11" at 90 %, the outer display and phones at 100 %.
             return Mathf.Clamp(Mathf.Round(Mathf.Sqrt(budget / px) * 20f) / 20f, .5f, 1f);
         }
-        return Resolution == 1 ? RenderScalePercent / 100f : orig != null ? orig.RenderScale : 1f;
+        return resolution == 1 ? RenderScalePercent / 100f : orig != null ? orig.RenderScale : 1f;
     }
+
+    // RESOLUTION's and RENDER SCALE's notes are the pixels drawn, on every platform (display group 12-11, research/display_group.md):
+    // the output (the window, or the handheld's screen) times the scale, rounded, "2560×1600" without spaces so it fits a cell.
+    // One note each, under the current choice: two 9-character notes overlapped under the touch sheet's AUTO and FIXED (59 pt
+    // notes on centres 55.5 pt apart) and touched on the desktop in shorter languages (12-11 review). A sheet asks for its rows
+    // every frame, so the strings are made only when the screen, the scale, the choice or the stop moved.
+    static readonly string[] resolutionNotes = { string.Empty, string.Empty };
+    static Vector2 resolutionNotesScreen;
+    static float resolutionNotesScale = -1f;
+    static int resolutionNotesFor = -1;
+    static string[] scaleNotes = new string[0];
+    static Vector2 scaleNotesScreen;
+    static int scaleNotesStop = -1;
+
+    /// <summary>RESOLUTION's notes: one, under the current choice, the pixels the game draws now (AUTO's; FIXED's at RENDER
+    /// SCALE; Low Power Mode's while FOLLOW holds it), "" under the other.</summary>
+    public static string[] ResolutionPixelNotes
+    {
+        get
+        {
+            var screen = FrontRoomsHandheld.ScreenPixels;
+            var scale = ResolveScale(LowPowerActive, Resolution);
+            if (screen == resolutionNotesScreen && Mathf.Approximately(scale, resolutionNotesScale) && Resolution == resolutionNotesFor) return resolutionNotes;
+            resolutionNotesScreen = screen;
+            resolutionNotesScale = scale;
+            resolutionNotesFor = Resolution;
+            for (var i = 0; i < resolutionNotes.Length; i++) resolutionNotes[i] = i == Resolution ? DrawnPixels(screen, scale) : string.Empty;
+            return resolutionNotes;
+        }
+    }
+
+    /// <summary>RENDER SCALE's notes: one, the pixels drawn at the current stop (<paramref name="index"/>), "" under the others.</summary>
+    public static string[] ScalePixelNotes(int[] stops, int index)
+    {
+        var screen = FrontRoomsHandheld.ScreenPixels;
+        if (scaleNotes.Length != stops.Length) { scaleNotes = new string[stops.Length]; scaleNotesStop = -1; }
+        if (index == scaleNotesStop && screen == scaleNotesScreen) return scaleNotes;
+        scaleNotesStop = index;
+        scaleNotesScreen = screen;
+        for (var i = 0; i < stops.Length; i++) scaleNotes[i] = i == index ? DrawnPixels(screen, stops[i] / 100f) : string.Empty;
+        return scaleNotes;
+    }
+
+    static string DrawnPixels(Vector2 screen, float scale) => Mathf.RoundToInt(screen.x * scale) + "×" + Mathf.RoundToInt(screen.y * scale);
 
     static void ApplyFrameRate(bool useLow)
     {
         if (Handheld)
         {
             var rates = FrameRates;
-            var fps = useLow ? 30 : rates[Mathf.Clamp(FrameRate, 0, rates.Length - 1)];
+            // H28: AUTO's rung only while FrontRoomsCadence runs and FRAME RATE reads AUTO (dark: the player's rate as before);
+            // Low Power Mode FOLLOW keeps its 30 ahead of it.
+            var fps = useLow ? 30 : FrontRoomsCadence.Govern(rates[Mathf.Clamp(FrameRate, 0, rates.Length - 1)]);
             if (Application.targetFrameRate != fps) Application.targetFrameRate = fps;
             TargetFps = fps;
             return;
@@ -543,6 +731,16 @@ public static class FrontRoomsQuality
         return false;
     }
 
+    // The surface shader's motion vectors, known: asked of the shader, or taken as written under the tools hook, whose harness has
+    // the shader drawing from the first frame (游戏视觉 12-11).
+    static bool MotionVectorsKnown()
+    {
+#if UNITY_EDITOR
+        if (HandheldRendererWanted) return true;
+#endif
+        return SurfaceWritesMotionVectors();
+    }
+
     // Runner: a handheld whose asset carries STP asks again until the surface shader shows its MotionVectors pass, then
     // applies once, so SHARP turns into STP a moment after the first frames instead of never.
     internal static void RecheckMotionVectors()
@@ -591,14 +789,80 @@ public static class FrontRoomsQuality
         {
             var fps = 1f / unscaledDelta;
             MeasuredFps = Mathf.Lerp(MeasuredFps, fps, 1f - Mathf.Exp(-unscaledDelta / .5f));
+            if (timingsOn) SampleFrameTimings(unscaledDelta);
+            // H28's AUTO frame rate (dark until switched on): each frame's shown time and work; a moved rung or heat budget
+            // re-applies.
+            if (FrontRoomsCadence.Enabled && Handheld && FrontRoomsCadence.Sample(unscaledDelta * 1000f, timingsOn ? lastWorkMs : -1f)) Apply();
         }
     }
 
+    // Frame timings (技术美术's H1, 50_handheld.md; P5): recorders on Unity's FrameTimingManager counters. A recorder on one of
+    // them switches the manager on in a release player too, where Frame Timing Stats (ProjectSettings enableFrameTimingStats)
+    // is off; the Editor and development players run it anyway. ChooseRenderer starts them behind the handheld gate, so a
+    // desktop or WebGL player never does; Tick reads them once a frame, with no allocation.
+    static Unity.Profiling.ProfilerRecorder cpuMainRecorder, cpuRenderRecorder, gpuRecorder;
+    static bool timingsOn, renderTimingOn, gpuTimingOn;
+    static double timingMsPerUnit = 1e-6;
+    // The last frame's work in ms, the slowest of the three counters (H28's governor reads it); -1 when unknown.
+    static float lastWorkMs = -1f;
+
+    static void StartFrameTimings()
+    {
+        StopFrameTimings();
+        const Unity.Profiling.ProfilerRecorderOptions options =
+            Unity.Profiling.ProfilerRecorderOptions.Default | Unity.Profiling.ProfilerRecorderOptions.StartImmediately;
+        cpuMainRecorder = new Unity.Profiling.ProfilerRecorder("CPU Main Thread Frame Time", 1, options);
+        cpuRenderRecorder = new Unity.Profiling.ProfilerRecorder("CPU Render Thread Frame Time", 1, options);
+        gpuRecorder = new Unity.Profiling.ProfilerRecorder("GPU Frame Time", 1, options);
+        timingsOn = cpuMainRecorder.Valid;
+        renderTimingOn = cpuRenderRecorder.Valid;
+        gpuTimingOn = gpuRecorder.Valid;
+        if (timingsOn) timingMsPerUnit = cpuMainRecorder.UnitType == Unity.Profiling.ProfilerMarkerDataUnit.TimeNanoseconds ? 1e-6 : 1.0;
+        Application.quitting -= StopFrameTimings;
+        Application.quitting += StopFrameTimings;
+        Debug.Log("[FrontRooms] QUALITY - frame timings " + (timingsOn ? "on (" + cpuMainRecorder.UnitType + ")" : "off")
+            + ", render thread " + (renderTimingOn ? "on" : "off") + ", GPU " + (gpuTimingOn ? "on" : "off"));
+    }
+
+    static void StopFrameTimings()
+    {
+        timingsOn = renderTimingOn = gpuTimingOn = false;
+        if (cpuMainRecorder.Valid) cpuMainRecorder.Dispose();
+        if (cpuRenderRecorder.Valid) cpuRenderRecorder.Dispose();
+        if (gpuRecorder.Valid) gpuRecorder.Dispose();
+        CpuMainMs = CpuRenderMs = GpuMs = -1f;
+    }
+
+    // The counters' last values in ms, smoothed like MeasuredFps. A zero is a frame the manager has not finished (the first
+    // frames; GPU time arrives a few frames late) and is skipped.
+    static void SampleFrameTimings(float unscaledDelta)
+    {
+        var main = (float)(cpuMainRecorder.LastValueAsDouble * timingMsPerUnit);
+        if (main <= 0f) { lastWorkMs = -1f; return; }
+        var k = 1f - Mathf.Exp(-unscaledDelta / .5f);
+        CpuMainMs = Smoothed(CpuMainMs, main, k);
+        var render = renderTimingOn ? (float)(cpuRenderRecorder.LastValueAsDouble * timingMsPerUnit) : 0f;
+        if (renderTimingOn) CpuRenderMs = Smoothed(CpuRenderMs, render, k);
+        var gpu = gpuTimingOn ? (float)(gpuRecorder.LastValueAsDouble * timingMsPerUnit) : 0f;
+        if (gpu > 0f) GpuMs = Smoothed(GpuMs, gpu, k);
+        lastWorkMs = Mathf.Max(main, Mathf.Max(render, gpu));
+    }
+
+    static float Smoothed(float current, float sample, float k) => current < 0f ? sample : current + (sample - current) * k;
+
     // Only a handheld's AUTO resolution depends on the screen (a fold, an unfold, a rotation); the desktop keeps its writes.
-    internal static void ScreenChanged() { if (Handheld) Apply(); }
+    // A move of the AUTO scale is announced, so the run log's settings snapshot holds the scale drawn now (H1).
+    internal static void ScreenChanged()
+    {
+        if (!Handheld) return;
+        var scale = EffectiveRenderScale;
+        Apply();
+        if (EffectiveRenderScale != scale) Changed?.Invoke();
+    }
 
     internal static void LowPowerChanged(bool on)
     {
+        LowPowerModeOn = on;
         var active = on && LowPower == 0;
         if (active == LowPowerActive) return;
         LowPowerActive = active;
@@ -607,7 +871,8 @@ public static class FrontRoomsQuality
     }
 }
 
-/// <summary>Keeps FrontRoomsQuality current: the screen size (fold, unfold, rotation), Low Power Mode and the measured frame rate.</summary>
+/// <summary>Keeps FrontRoomsQuality current: the screen size (fold, unfold, rotation), Low Power Mode, the measured frame rate
+/// and, on a handheld, the frame timings.</summary>
 public sealed class FrontRoomsQualityRunner : MonoBehaviour
 {
     static FrontRoomsQualityRunner instance;
@@ -646,7 +911,134 @@ public sealed class FrontRoomsQualityRunner : MonoBehaviour
             nextPowerPoll = Time.unscaledTime + 2f;
 #if UNITY_IOS && !UNITY_EDITOR
             FrontRoomsQuality.LowPowerChanged(UnityEngine.iOS.Device.lowPowerModeEnabled);
+            FrontRoomsQuality.ApplyScreenSamples();
 #endif
         }
+    }
+}
+
+// ------------------------------------------------------------- AUTO frame rate (H28), dark until switched on
+
+/// <summary>
+/// H28's AUTO frame rate for iPhone and iPad (技术美术 research/tech_art/50_handheld.md §3 H28, §4, §5.2; decision B, Red
+/// 2026-12-10 "全部按推荐"). DARK: Enabled is false and nothing sets it, so Sample and Heat return at once and Govern hands
+/// back the player's rate: the game paces exactly as before. 技术美术 (12-11 06:1x): no soak (Red's 12-11 short-test rule);
+/// switch it on once the device walk shows H1's ms values on the device, starting at the top rung and stepping down from the
+/// measured work (fast down, slow up). The switch-on also brings FRAME RATE's AUTO segment, the presets' AUTO, a PlayerPrefs
+/// step, the thermal feed (Heat, from the native read) and Unity's own thermal clamp off in the same landing (one heat
+/// controller). The ladder follows the panel as the FRAME RATE menu does: 60 / 40 / 30 on ProMotion (40 is three refreshes of
+/// 120 Hz), 60 / 30 elsewhere. The highest rung whose period the measured work holds: down fast (more than 10 % of frames
+/// late for 3 s), up slowly (p95 work under 0.8 of the higher rung's period for 10 s), never below the real cost, so while
+/// no rung holds it keeps the 60 request (a 30 lock turns 41.7 ms frames into 66.7 ms ones). Heat: Serious one rung down,
+/// then AUTO's 2.0 Mpx budget if frames still miss; Critical 30 and 2.0 Mpx; back one step at a time after a cool hold at
+/// Fair or Nominal. Low Power Mode FOLLOW (30) and the player's own FRAME RATE pick come first (ApplyFrameRate). The frame
+/// rate is not part of PipelineKey, so a rung never re-warms; the heat budget can (a phone at 100 % turns to STP).
+/// </summary>
+static class FrontRoomsCadence
+{
+    /// <summary>The switch: false until the device walk shows H1's frame times. Nothing sets it yet.</summary>
+    internal static bool Enabled { get; set; }
+    /// <summary>FRAME RATE reads AUTO (its segment, the presets' AUTO and the saved value come with the switch).</summary>
+    internal static bool AutoPicked { get; set; }
+    /// <summary>Heat asks for AUTO's 2.0 Mpx budget (FrontRoomsQuality.ResolveScale reads it).</summary>
+    internal static bool HeatBudget { get; private set; }
+    /// <summary>The current rung's frame rate.</summary>
+    internal static int Rate => ladder[rung];
+
+    static readonly int[] ProMotionLadder = { 60, 40, 30 }, PanelLadder = { 60, 30 };
+    // C3's windows: a frame is late past 1.2 x its rung's period (the next refresh on a 120 Hz or a 60 Hz panel is later than
+    // that); a 0.5 s bucket is late when more than 10 % of its frames are. A frame over 250 ms is a stall (a resume, a load):
+    // it resets the bucket and the late run instead of counting. CoolSeconds is a placeholder until the device walk.
+    const float LateFactor = 1.2f, LateShare = .10f, DownSeconds = 3f, UpShare = .8f, UpSeconds = 10f, CoolSeconds = 30f,
+        BucketSeconds = .5f, StallMs = 250f;
+
+    static int[] ladder = PanelLadder;
+    static int rung, top, thermal = -1;
+    static int frames, lateFrames, workFrames;
+    static float bucket, lateRun, upRun, coolRun;
+    static readonly float[] work = new float[256];
+
+    /// <summary>The rate to ask for: the rung while AUTO runs, else the player's own.</summary>
+    internal static int Govern(int playerFps) => Enabled && AutoPicked ? Rate : playerFps;
+
+    /// <summary>(Re)starts on this panel's ladder at its top rung, 60 (技术美术 12-11: step down from the measured work).</summary>
+    internal static void Begin(bool proMotion)
+    {
+        ladder = proMotion ? ProMotionLadder : PanelLadder;
+        rung = top = 0; thermal = -1; HeatBudget = false;
+        frames = lateFrames = workFrames = 0;
+        bucket = lateRun = upRun = coolRun = 0f;
+    }
+
+    /// <summary>One frame: how long it showed and its work (the slowest of main thread, render thread and GPU, from H1's
+    /// FrameTimingManager read; below 0 when unknown), in ms. True when the rung or the heat budget moved.</summary>
+    internal static bool Sample(float shownMs, float workMs)
+    {
+        if (!Enabled || !AutoPicked) return false;
+        if (shownMs > StallMs)
+        {
+            bucket = lateRun = 0f;
+            frames = lateFrames = workFrames = 0;
+            return false;
+        }
+        frames++;
+        if (shownMs > LateFactor * 1000f / Rate) lateFrames++;
+        if (workMs >= 0f && workFrames < work.Length) work[workFrames++] = workMs;
+        bucket += shownMs * .001f;
+        if (bucket < BucketSeconds) return false;
+        var span = bucket;
+        var late = lateFrames > LateShare * frames;
+        var p95 = -1f;
+        if (workFrames > 0)
+        {
+            System.Array.Sort(work, 0, workFrames);
+            p95 = work[Mathf.Min(workFrames - 1, (int)(.95f * workFrames))];
+        }
+        bucket = 0f; frames = lateFrames = workFrames = 0;
+        return Step(span, late, p95);
+    }
+
+    /// <summary>NSProcessInfoThermalState: 0 nominal, 1 fair, 2 serious, 3 critical. True when the rung or the budget moved.</summary>
+    internal static bool Heat(int state)
+    {
+        if (!Enabled || !AutoPicked || state < 0 || state == thermal) return false;
+        var was = rung; var budget = HeatBudget;
+        if (state >= 3) { top = ladder.Length - 1; HeatBudget = true; }
+        else if (state == 2 && thermal < 2) top = Mathf.Min(Mathf.Max(top, rung + 1), ladder.Length - 1);
+        thermal = state;
+        coolRun = 0f;
+        if (rung < top) rung = top;
+        return rung != was || HeatBudget != budget;
+    }
+
+    static bool Step(float span, bool late, float p95)
+    {
+        var was = rung; var budget = HeatBudget;
+        var last = ladder.Length - 1;
+        // Down fast. Under Serious, still late at its rung: the 2.0 Mpx budget first. Otherwise the highest lower rung the
+        // work fits; when none fits, back to the top request heat allows. Work unknown: one rung down, never back up.
+        lateRun = late ? lateRun + span : 0f;
+        if (lateRun >= DownSeconds)
+        {
+            lateRun = upRun = 0f;
+            if (thermal >= 2 && !HeatBudget) HeatBudget = true;
+            else
+            {
+                var next = rung + 1;
+                if (p95 < 0f) { if (next <= last) rung = next; }
+                else
+                {
+                    while (next <= last && p95 > 1000f / ladder[next]) next++;
+                    rung = next <= last ? next : top;
+                }
+            }
+        }
+        // Up slowly, never above heat's top.
+        if (rung > top && p95 >= 0f && p95 < UpShare * 1000f / ladder[rung - 1]) upRun += span; else upRun = 0f;
+        if (upRun >= UpSeconds) { upRun = 0f; rung--; }
+        // Cool: one step back after each hold at Fair or Nominal, the budget first, then a rung of headroom.
+        if (thermal >= 0 && thermal < 2 && (HeatBudget || top > 0)) coolRun += span; else coolRun = 0f;
+        if (coolRun >= CoolSeconds) { coolRun = 0f; if (HeatBudget) HeatBudget = false; else top--; }
+        return rung != was || HeatBudget != budget;
     }
 }

@@ -716,9 +716,11 @@ public static class FrontRoomsExitChainKit
     /// <summary>UNLOCKED's chain (shut frame), one mesh per level of detail: the fall's rest, placed as the cut's last frame places it.</summary>
     public static Mesh Unlocked(int lod) => Cached("A13 R1 unlocked lod" + lod, lod, false);
 
+    // The cached states and the stand-ins keep no CPU copy on handhelds (H17, FrontRoomsMemoryRelease: nothing reads them back).
+    // Sealed here, never in ChainMesher: the cut's live mesh (FrontRoomsExitUnlockCut) is written again every frame.
     static Mesh Cached(string key, int lod, bool locked)
     {
-        if (meshes.TryGetValue(key, out var m) && m != null) return m;
+        if (meshes.TryGetValue(key, out var m) && FrontRoomsMemoryRelease.Usable(m)) return m;
         Buffers();
         var count = locked ? LockedPins(pinBuffer) : UnlockedPins(pinBuffer);
         if (locked) Place(LockedPath, pinBuffer, null, count, 1f, sc, st, su);
@@ -727,6 +729,7 @@ public static class FrontRoomsExitChainKit
         mesher.Write(sc, st, su);
         m = mesher.mesh;
         m.RecalculateTangents();
+        FrontRoomsMemoryRelease.Seal(m);
         meshes[key] = m;
         return m;
     }
@@ -737,7 +740,7 @@ public static class FrontRoomsExitChainKit
     public static Mesh StandIn(string kit)
     {
         var key = "A13 stand-in " + kit;
-        if (meshes.TryGetValue(key, out var m) && m != null) return m;
+        if (meshes.TryGetValue(key, out var m) && FrontRoomsMemoryRelease.Usable(m)) return m;
         var mb = new MB();
         if (kit == BodyKit)
         {
@@ -776,7 +779,7 @@ public static class FrontRoomsExitChainKit
             u.Add(new Vector3(0f, .01885f, .0045f));
             mb.Tube(u, .00635f, 10, false);
         }
-        m = mb.ToMesh(key);
+        m = FrontRoomsMemoryRelease.Seal(mb.ToMesh(key));
         meshes[key] = m;
         return m;
     }

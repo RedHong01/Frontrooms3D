@@ -77,6 +77,26 @@ public sealed class FrontRoomsRelayRig : MonoBehaviour
     static void OnMapRunEnded() => mapRelay = null;
 #endif
 
+    // ------------------------------------------------------------------ A97 item 7: the lens's standby in its own shed
+    // The shed look (structures_assets/lamp_territory/shed_look/design.md 6): in a shed lamp circuit the production body's lens
+    // stands by at FrontRoomsRelayLens.ShedStandbyLevel. The run's map from the game's run events by a static hook (no game-file
+    // edit), always kept (as the frame step's, without its flag); TickAnimation reads only the Relay's own cell (IsShed: one
+    // dictionary lookup, no allocation). Without a run (edit mode, the tests' rigs) nothing is shed.
+    static FrontRoomsMapWorld shedMap;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void HookShedStandby()
+    {
+        FrontRooms3DGame.MapRunStarted -= OnShedRunStarted;
+        FrontRooms3DGame.MapRunStarted += OnShedRunStarted;
+        FrontRooms3DGame.MapRunEnded -= OnShedRunEnded;
+        FrontRooms3DGame.MapRunEnded += OnShedRunEnded;
+        shedMap = null;
+    }
+
+    static void OnShedRunStarted(FrontRoomsMapWorld map, FrontRoomsMapHunter relay) => shedMap = map;
+    static void OnShedRunEnded() => shedMap = null;
+
     // ------------------------------------------------------------------ V6 (C12): the frame step over a window sill
     // The hunter's frame step (FrontRoomsMapHunter.WindowStepping / WindowStepProgress / WindowStepped: RELAY 5, C12) drives the
     // body over the sill. Read from the run's hunter by a static hook on the game's run events (no game-file edit), and kept only
@@ -331,6 +351,8 @@ public sealed class FrontRoomsRelayRig : MonoBehaviour
                 stepShown = WindowStepNow(out var stepProgress, out var stepAt, out var stepAxis);
                 productionBody.SetWindowStep(stepShown ? stepProgress : -1f, stepAt, stepAxis);
             }
+            // A97 item 7: the lens's standby in its own shed circuit (its own cell only)
+            productionBody.Lens.InShed = shedMap != null && shedMap.Cache != null && shedMap.IsShed(shedMap.CellOf(transform.position));
             // cadence from the body's measured ground speed (speedScale is not used); hooks raised by the body
             productionBody.Tick(deltaTime, state, moving, CeilingHeight, DoorSqueeze, listenTarget, faceLift, FrontRoomsSettings.ReduceFlashing);
             PressesCeiling = productionBody.PressesCeiling;

@@ -237,7 +237,7 @@ public sealed class FrontRoomsTouchPlaytestDriver : MonoBehaviour
             yield break;
         }
 
-        // -touchFocus station: only the station's walk and key, with A91's key card beside pause, for quick rounds.
+        // -touchFocus station: only the station's walk and key, with the key card and pause, for quick rounds.
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-touchFocus") >= 0 && Array.IndexOf(Environment.GetCommandLineArgs(), "station") >= 0)
         {
             Note("focus", "the station only (-touchFocus station)");
@@ -1104,8 +1104,8 @@ public sealed class FrontRoomsTouchPlaytestDriver : MonoBehaviour
         Note("A78", "start: pose " + FrontRoomsPhone.Current + ", the aside body " + (FrontRoomsPhoneView.AsideBodyReady ? "ready" : "not landed (strokes drive nothing yet)"));
         var w = controls.Layout.Frame.x;
         var band = controls.BandRect;
-        var bandWidth = FrontRoomsPhoneGesture.BandWidthFor(controls.Layout.Frame);
-        Check("A78: the band is live with the phone down (the view's right " + F(bandWidth) + " pt; 48 on a large view, A94)",
+        var bandWidth = FrontRoomsPhoneGesture.BandWidthFor(controls.Layout.SafeRight);
+        Check("A78: the band is live with the phone down (the view's right " + F(bandWidth) + " pt: the side inset, 48 to 72, 12-11)",
             controls.BandLive && Mathf.Abs(band.width - bandWidth) < .5f,
             "band x " + F(band.xMin) + "-" + F(band.xMax) + " y " + F(band.yMin) + "-" + F(band.yMax));
         var by = band.center.y;
@@ -1145,11 +1145,15 @@ public sealed class FrontRoomsTouchPlaytestDriver : MonoBehaviour
         var bodyLeft = Mathf.Max(0f, b.xMin / scale);
         Note("A78", "glass " + F(glass.xMin) + "-" + F(glass.xMax) + " x " + F(glass.yMin) + "-" + F(glass.yMax) + ", body from x " + F(bodyLeft)
             + ", pause " + V(controls.Layout.PauseCenter));
-        // Pause gives way to the raised glass and its 8 pt (BUILD_BRIEF B7): its 44 pt hit is never on it.
+        // Pause at the right bleed (2026-12-11) hides where the phone's box (glass and body) and its 8 pt meet its 44 pt hit, as on
+        // every iPhone; where it shows (the 11 and 13 inch iPads at 100 %), its hit stands off that box + 8 (T20).
         var pause = controls.Layout.PauseCenter;
-        var pauseClear = pause.x - 22f >= glass.xMax + 8f - .01f || pause.y - 22f >= glass.yMax + 8f - .01f || pause.y + 22f <= glass.yMin - 8f + .01f
-            || pause.x + 22f <= glass.xMin - 8f + .01f;
-        Check("A78: pause's hit stands off the raised glass + 8 (T20)", pauseClear, V(pause));
+        var box = controls.PhoneBox;
+        var pauseClear = pause.x - 22f >= box.xMax + 8f - .01f || pause.y - 22f >= box.yMax + 8f - .01f || pause.y + 22f <= box.yMin - 8f + .01f
+            || pause.x + 22f <= box.xMin - 8f + .01f;
+        Check("12-11: with the phone up pause hides where the phone's box meets its hit, and stands off it where it shows (T20)",
+            controls.PauseHidden ? !pauseClear : pauseClear, V(pause) + (controls.PauseHidden ? " hidden" : " shown") + ", box "
+            + F(box.xMin) + "-" + F(box.xMax) + " x " + F(box.yMin) + "-" + F(box.yMax));
 
         // The map's plan keeps its pan in every direction, and so does its margin (Red's question 1, option 1; review C3).
         var cx = glass.center.x;
@@ -1687,16 +1691,19 @@ public sealed class FrontRoomsTouchPlaytestDriver : MonoBehaviour
         }
         yield return Capture("26_station_key");
 
-        // A91 (Red 2026-12-06 20:28:21: "可以，A + 方案 1"): pause stands at the left bleed and the key panel, the key card's slot, gives
-        // way to its hit by 12 pt; once the card has flown in, both show side by side on every display.
+        // 2026-12-11 (Red, 交互设计's chat: "同时把这个给我移动到右边就像是之前一样"): pause stands at the right bleed again and the key
+        // panel, the key card's slot, at the top left with no give-way to it (A91's 12 pt step right of a left pause went with that
+        // place); once the card has flown in, both show, the card well clear of pause's hit.
         if (map.StationKeyIsTaken)
         {
             yield return Frames(2.5f);
             var keyRect = HudRect("HUD / Key");
             var pause = controls.Layout.PauseCenter;
             var keyLeft = keyRect.HasValue ? keyRect.Value.xMin * L.Frame.x : -1f;
-            Check("A91: the key card's slot starts 12 pt right of pause's hit", keyRect.HasValue && keyLeft >= pause.x + L.PauseHitSize * .5f + 12f - .5f,
-                "key panel from x " + F(keyLeft) + ", pause " + V(pause) + " (hit to x " + F(pause.x + L.PauseHitSize * .5f) + ")");
+            var keyRight = keyRect.HasValue ? keyRect.Value.xMax * L.Frame.x : float.MaxValue;
+            Check("12-11: pause back at the right bleed; the key card's slot keeps 12 pt clear of its hit",
+                keyRect.HasValue && pause.x > L.Frame.x * .5f && keyRight <= pause.x - L.PauseHitSize * .5f - 12f + .5f,
+                "key panel x " + F(keyLeft) + "-" + F(keyRight) + ", pause " + V(pause) + " (hit from x " + F(pause.x - L.PauseHitSize * .5f) + ")");
             yield return Capture("26b_key_beside_pause");
         }
     }

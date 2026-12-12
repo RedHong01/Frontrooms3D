@@ -1,0 +1,254 @@
+{
+  "_about": "VISITOR REGISTER, ja (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand.",
+  "program": "VISITOR REGISTER",
+  "titles": {
+    "main": "メインメニュー",
+    "doc": "ページを読む",
+    "list": "鍵管理台帳",
+    "help": "ヘルプ"
+  },
+  "main": {
+    "headline": "警備デスク",
+    "second": "入館記帳",
+    "secondNone": "入館記帳",
+    "listItem": "鍵管理台帳",
+    "listMessage": "各鍵の保管場所を見ます。",
+    "helpItem": "ヘルプ",
+    "helpMessage": "キーの使い方を見ます。"
+  },
+  "memos": [
+    {
+      "index": "入館記帳",
+      "date": "{DATE_NOW}",
+      "message": "お持ちの VISITOR で記帳します。",
+      "head": [
+        {
+          "label": "パス:",
+          "value": "来訪者 No. 0412"
+        },
+        {
+          "label": "日付:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "入館:",
+          "value": "{CLOCK}"
+        }
+      ],
+      "body": [
+        "記帳が完了しました。携帯 VISITOR はあなたの名前で登録されました。",
+        "",
+        "次は、メインメニューの「キーボックス解錠」を選んでください。",
+        "",
+        "避難：各階で階段 A を見つけ、下へ降りてください。",
+        "下の階へは階段 A で降ります。",
+        "掲示の避難経路図は、VISITOR を手に持って読んでください。",
+        "図が携帯に取り込まれます。"
+      ],
+      "sign": "警備"
+    },
+    {
+      "index": "キーボックス解錠",
+      "date": "{DATE_NOW}",
+      "message": "このデスクの後ろのキーボックスを解錠します。",
+      "head": [
+        {
+          "label": "対象:",
+          "value": "キーボックス 1、デスク後ろの壁"
+        },
+        {
+          "label": "状態:",
+          "value": "{CLOCK} 解錠済み"
+        }
+      ],
+      "body": [
+        "キーボックス 1 を解錠しました。端末を離れると扉が開きます。",
+        "",
+        "以下の鍵をお取りください。",
+        "  8 番フック   ロビーのドア、丸いタグ。",
+        "  11 番フック  階段 A、長いタグ。",
+        "",
+        "ロビーのドアからフロアへ出られます。下の階へは階段 A で降ります。"
+      ],
+      "sign": "警備"
+    },
+    {
+      "index": "夜勤の申し送り",
+      "date": "{DATE_NOW}",
+      "message": "夜勤の警備員が残した申し送りを読みます。",
+      "head": [
+        {
+          "label": "差出:",
+          "value": "夜勤"
+        },
+        {
+          "label": "宛先:",
+          "value": "日勤"
+        },
+        {
+          "label": "件名:",
+          "value": "私の携帯について"
+        }
+      ],
+      "body": [
+        "私の携帯 VISITOR を警備デスクに置いておきました。",
+        "私が読んだ階の図は、全部この中に残っています。",
+        "",
+        "持ち上げれば図が見られます。しまえば両手が使えます。",
+        "",
+        "電池が残り少ないです。下の階の警備デスクに充電器があります。"
+      ],
+      "sign": "夜勤"
+    },
+    {
+      "index": "D.K., 警備        時間外",
+      "date": "{DATE_BACK4}",
+      "message": "警備 D.K. の回覧を読みます。",
+      "head": [
+        {
+          "label": "差出:",
+          "value": "D.K., 警備"
+        },
+        {
+          "label": "宛先:",
+          "value": "入居者各位"
+        },
+        {
+          "label": "日付:",
+          "value": "{DATE_BACK4}"
+        },
+        {
+          "label": "件名:",
+          "value": "時間外"
+        }
+      ],
+      "body": [
+        "時間外は正面玄関を施錠します。",
+        "入退館は警備デスクで記帳してください。",
+        "",
+        "鍵の持出しは必ず記入してください。",
+        "",
+        "警備員が 2300 から 0700 まで毎時 1 回巡回します。"
+      ],
+      "sign": "D.K."
+    },
+    {
+      "index": "R.M., 総務部      火災警報時の手順",
+      "date": "{DATE_NOW}",
+      "message": "総務部 R.M. の回覧を読みます。",
+      "head": [
+        {
+          "label": "差出:",
+          "value": "R.M., 総務部"
+        },
+        {
+          "label": "宛先:",
+          "value": "入居者各位"
+        },
+        {
+          "label": "日付:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "件名:",
+          "value": "火災警報時の手順"
+        }
+      ],
+      "body": [
+        "火災警報時は歩き、走らないこと。掲示の図に従い階段 A へ。",
+        "警報時には、フロア監視員が全室を確認します。",
+        "",
+        "窓を割ると警報が鳴ります。",
+        "",
+        "次回訓練：{DRILL_MONTH}月{DRILL_DAY}日（{DRILL_WEEKDAY}）午前 10:00。"
+      ],
+      "sign": "R.M."
+    }
+  ],
+  "list": {
+    "heading": "鍵管理台帳      場所: 正面玄関      日付: {DATE_NOW}",
+    "columns": [
+      "番号",
+      "鍵",
+      "階",
+      "タグ",
+      "状態"
+    ],
+    "jobs": [
+      {
+        "job": "08",
+        "document": "ロビーのドア（受付を開放）",
+        "owner": "0階",
+        "pages": "丸形",
+        "status": "施錠中",
+        "message": "デスク後ろのキーボックスの 8 番フックに掛かっています。"
+      },
+      {
+        "job": "11",
+        "document": "階段 A（下の階へ）",
+        "owner": "0階",
+        "pages": "長形",
+        "status": "施錠中",
+        "message": "デスク後ろのキーボックスの 11 番フックに掛かっています。"
+      },
+      {
+        "job": "--",
+        "document": "下の各階の階段の鍵",
+        "owner": "各階",
+        "pages": "長形",
+        "status": "各警備デスク",
+        "message": "各階の階段の鍵は、その階の警備デスクに掛かっています。"
+      }
+    ]
+  },
+  "help": {
+    "heading": "キー",
+    "rows": [
+      {
+        "action": "Move",
+        "text": "項目を選ぶ"
+      },
+      {
+        "action": "Side",
+        "text": "前または次"
+      },
+      {
+        "action": "Select",
+        "text": "選んだ項目を開く"
+      },
+      {
+        "action": "Page",
+        "text": "前または次のページ"
+      },
+      {
+        "action": "Cancel",
+        "text": "一つ戻る"
+      },
+      {
+        "action": "Exit",
+        "text": "{PROGRAM} を終了"
+      },
+      {
+        "action": "Help",
+        "text": "このヘルプ"
+      }
+    ]
+  },
+  "words": {
+    "help": "ヘルプ",
+    "select": "選択",
+    "cancel": "取消",
+    "exit": "終了",
+    "page": "ページ",
+    "softSelect": "Enter",
+    "softCancel": "取消",
+    "softHelp": "ヘルプ",
+    "more": "続き:",
+    "memoOf": "ページ {N}/{M}"
+  },
+  "refusals": {
+    "notAuthorized": "権限がありません：鍵管理台帳を変更できるのは警備だけです。",
+    "topOfData": "一覧の先頭です：このページより前はありません。",
+    "bottomOfData": "一覧の末尾です：このページより後はありません。"
+  }
+}

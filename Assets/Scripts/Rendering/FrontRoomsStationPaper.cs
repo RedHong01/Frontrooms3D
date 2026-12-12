@@ -453,28 +453,44 @@ public sealed class FrontRoomsStationPaper : MonoBehaviour
         for (var s = 0; s < slots.Length; s++)
         {
             var sl = slots[s];
-            textures[s] = new Texture2D(sl.tw, sl.th, TextureFormat.RGBA32, true, false)
-            {
-                name = "Station paper date " + sl.d.id,
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Trilinear,
-                anisoLevel = 16,
-            };
+            textures[s] = PatchTexture(sl);
             materials[s] = new Material(paper) { name = PaperMaterial + " (date " + sl.d.id + ")" };
             materials[s].SetTexture("_BaseMap", textures[s]);
         }
         BuildTextures();
     }
 
+    static Texture2D PatchTexture(Slot sl) => new Texture2D(sl.tw, sl.th, TextureFormat.RGBA32, true, false)
+    {
+        name = "Station paper date " + sl.d.id,
+        wrapMode = TextureWrapMode.Clamp,
+        filterMode = FilterMode.Trilinear,
+        anisoLevel = 16,
+    };
+
+    // H17 (50_handheld, memory hygiene): on handhelds (FrontRoomsMemoryRelease.On) a patch keeps no CPU copy once composed
+    // (Apply(true, true): the same mips reach the GPU). A texture that let its copy go cannot take pixels again, so the next
+    // build (a new RunStamp) composes into a fresh one of the same kind, gives it to the slot's material and lets the old go.
+    // Desktop and WebGL keep today's path: one readable texture per slot, recomposed in place.
     void BuildTextures()
     {
         builtStamp = RunStamp;
+        var release = FrontRoomsMemoryRelease.On;
         for (var s = 0; s < slots.Length; s++)
         {
             if (textures[s] == null) continue;
+            if (!textures[s].isReadable) Renew(s);
             textures[s].SetPixels32(Compose(slots[s], builtStamp));
-            textures[s].Apply(true, false);
+            textures[s].Apply(true, release);
         }
+    }
+
+    void Renew(int s)
+    {
+        var old = textures[s];
+        textures[s] = PatchTexture(slots[s]);
+        if (materials != null && materials[s] != null) materials[s].SetTexture("_BaseMap", textures[s]);
+        Kill(old);
     }
 
     // ------------------------------------------------------------------ composing (build_atlas.py's text, then its LANCZOS)

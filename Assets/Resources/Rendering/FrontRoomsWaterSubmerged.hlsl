@@ -407,10 +407,23 @@ half3 FRSubmergedPBR(InputData inputData, SurfaceData s, FRSub sub)
     half3 ambT = half3(lr.x, lg.x, lb.x);
     half3 trapP = half3(lr.y, lg.y, lb.y);
 
+#if FR_HANDHELD
+    // H14 (handhelds, FrontRoomsSurface.shader): the main light only while URP has one (black, it added exactly 0)
+    bool frMain = any(_MainLightColor.rgb != 0.0h);
+    Light mainLight = (Light)0;
+    UNITY_BRANCH
+    if (frMain)
+        mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+#else
     Light mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+#endif
     MixRealtimeAndBakedGI(mainLight, inputData.normalWS, inputData.bakedGI);
     half3 col = GlobalIllumination(brdf, noCoat, 0.0h, inputData.bakedGI, aoFactor.indirectAmbientOcclusion, inputData.positionWS,
                                    inputData.normalWS, Vw, inputData.normalizedScreenSpaceUV) * ambT;
+#if FR_HANDHELD
+    UNITY_BRANCH
+    if (frMain)
+#endif
 #ifdef _LIGHT_LAYERS
     if (IsMatchingLightLayer(mainLight.layerMask, meshRenderingLayers))
 #endif
@@ -430,6 +443,11 @@ half3 FRSubmergedPBR(InputData inputData, SurfaceData s, FRSub sub)
     }
 #endif
     LIGHT_LOOP_BEGIN(pixelLightCount)
+#if FR_HANDHELD
+        // H4 (handhelds, FrontRoomsSurface.shader): URP's own attenuation first; at 0 the light added exactly 0 (no wall row here)
+        if (GetAdditionalPerObjectLight(FRPerObjectLightIndex(lightIndex), inputData.positionWS).distanceAttenuation <= 0.0)
+            continue;
+#endif
         Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
 #ifdef _LIGHT_LAYERS
         if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))

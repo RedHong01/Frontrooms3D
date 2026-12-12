@@ -31,6 +31,14 @@ using UnityEngine;
 ///   on the room the player stands in, moved with them; released at stage 0 and on Reset). Dead lamps need nothing
 ///   more for M1: dark, they have no level to crossfade or dip, and their strike timer runs on, so letting go at
 ///   stage 0 shows no strike on that frame.
+/// - W1-B, the room brown-out (A97 / A98, Red 2026-12-09 "全部按推荐"; research/relay_pursuit/50_lamp_territory.md §3.1): since
+///   2026-12-11 the default form (WarnForm Brownout) replaces the bursts' dips above with one sag per burst, all or none: every live
+///   lamp of the set sags together (attack 0.08 s, held 1.0-1.5 s at 0.30-0.40 of its level, released over 0.5 s with the same
+///   exponential tail, ±40 ms as before), and while the Relay stands in the set (the room, or the widened set) the burst is audio
+///   only. No lamp is left out for being near the Relay any more, so no lit patch beside a wall points at it; never below x0.30,
+///   so fully off stays the ground's. Reduce flashing: one slow sag to 0.5 (0.6 s down, 1.0 s held, 0.6 s back). Gaps, the first
+///   burst, stage 2's re-arm, the lock-on stop, M1 and M2 are the same in both forms. Classic keeps the dips for the A/B (the
+///   level profile's warnForm, or -warnClassic in the Editor and a desktop player).
 /// Built on the map's lamp overrides (LampFx.Warn); one instance per map, ticked by the game after the Relay.
 /// </summary>
 public sealed class FrontRoomsWarnLamps
@@ -45,6 +53,15 @@ public sealed class FrontRoomsWarnLamps
     public const float Gap1Min = 3f, Gap1Max = 6.5f, Gap2Min = 2.5f, Gap2Max = 4f;
     public const float ReducedDepth = .7f, ReducedSeconds = .6f;
     const int RelayClearCells = 2, WideDepth = 3, WideCells = 12;
+
+    /// <summary>W1's form (A97 §3.1): Brownout, one sag of the whole set, all or none (the default since 2026-12-11); Classic, the 2-3 dips.</summary>
+    public enum Form { Brownout, Classic }
+    /// <summary>This warning's form; the game sets it from the level profile and the -warnClassic flag at the run's start.</summary>
+    public Form WarnForm { get; set; } = Form.Brownout;
+    /// <summary>W1-B's sag (§3.1): attack, the hold's range, the depth's range (of the lamp's level), the release (the exponential
+    /// tail is DipTail's); Reduce flashing's slow sag: its depth, down, hold and back.</summary>
+    public const float SagAttack = .08f, SagHoldMin = 1f, SagHoldMax = 1.5f, SagDepthMin = .30f, SagDepthMax = .40f, SagRelease = .5f;
+    public const float ReducedSagDepth = .5f, ReducedSagDown = .6f, ReducedSagHold = 1f, ReducedSagUp = .6f;
 
     readonly FrontRoomsMapWorld world;
     uint rng;
@@ -90,6 +107,10 @@ public sealed class FrontRoomsWarnLamps
     public IReadOnlyList<GridCoord> LiveLamps => live;
     /// <summary>True while a burst plays (its last dip has not finished).</summary>
     public bool Bursting => clock < burstEnd;
+    /// <summary>Seconds until the burst playing ends (0 when none plays); an audio-only burst runs its nominal length too.</summary>
+    public float BurstEndsIn => Mathf.Max(0f, burstEnd - clock);
+    /// <summary>Bursts begun since the last stage 0 -> 1 entry (A97 §3.1: the wallpaper cue's turn there waits for the first one to end).</summary>
+    public int EpisodeBursts { get; private set; }
 
     public FrontRoomsWarnLamps(FrontRoomsMapWorld world, int seed)
     {
@@ -175,7 +196,11 @@ public sealed class FrontRoomsWarnLamps
             burstEnd = Mathf.Min(burstEnd, clock + DipRelease);
             return;
         }
-        if (from == 0) nextBurst = clock + Range(FirstBurstMin, FirstBurstMax);
+        if (from == 0)
+        {
+            EpisodeBursts = 0;
+            nextBurst = clock + Range(FirstBurstMin, FirstBurstMax);
+        }
         else if (next == 2 && from == 1 && !Bursting && clock - lastBurstEnd >= Stage2Rearm) nextBurst = clock;
     }
 
@@ -193,9 +218,29 @@ public sealed class FrontRoomsWarnLamps
             nextBurst = ready;
             return;
         }
-        var dips = stage == 1 ? (Next() % 2 == 0 ? 2 : 3) : 2;
         var reduced = FrontRoomsSettings.ReduceFlashing;
         var last = clock;
+        if (WarnForm == Form.Brownout)
+        {
+            // W1-B: one sag of every live lamp (none when the Relay stands in the set: LiveLampsOf); its length counts either way.
+            if (reduced)
+            {
+                foreach (var c in live)
+                    pending.Add(new Pending { at = clock + Jit(c), cell = c, multiplier = ReducedSagDepth, hold = ReducedSagHold, attack = ReducedSagDown, release = ReducedSagUp });
+                last = clock + 2f * Jitter + ReducedSagDown + ReducedSagHold + ReducedSagUp;
+            }
+            else
+            {
+                var depth = Range(SagDepthMin, SagDepthMax);
+                var hold = Range(SagHoldMin, SagHoldMax);
+                foreach (var c in live)
+                    pending.Add(new Pending { at = clock + Jit(c), cell = c, multiplier = depth, hold = hold, attack = SagAttack, release = SagRelease, tail = DipTail });
+                last = clock + 2f * Jitter + SagAttack + hold + SagRelease;
+            }
+            EndBurstPlan(last);
+            return;
+        }
+        var dips = stage == 1 ? (Next() % 2 == 0 ? 2 : 3) : 2;
         if (reduced)
         {
             foreach (var c in live)
@@ -214,10 +259,17 @@ public sealed class FrontRoomsWarnLamps
                 last = start + 2f * Jitter + DipAttack + hold + DipRelease;
             }
         }
+        EndBurstPlan(last);
+    }
+
+    // A burst planned to end at `last`: the gap after it, the counts, the sound layer's onset, and its first due dips.
+    void EndBurstPlan(float last)
+    {
         burstEnd = last;
         lastBurstEnd = last;
         nextBurst = last + (stage == 1 ? Range(Gap1Min, Gap1Max) : Range(Gap2Min, Gap2Max));
         BurstCount++;
+        EpisodeBursts++;
         WarnBurst?.Invoke(Centre(), live.Count);
         PlayDue();
     }
@@ -315,28 +367,35 @@ public sealed class FrontRoomsWarnLamps
     // The one shared room set (RELAY 9.2), which the wallpaper cue's turns read too: FrontRoomsWayfinding.RoomSet.
     void RoomOf(GridCoord p, List<GridCoord> into) => FrontRoomsWayfinding.RoomSet(world, p, into);
 
-    // The room's lit lamps within lightRadius, never near the Relay; widened inside the zone when fewer than 2.
+    // The room's lit lamps within lightRadius, widened inside the zone when fewer than 2. Classic leaves out the lamps near the
+    // Relay; Brownout (W1-B) is all or none: the Relay standing in the set used (the room, or the widened set) empties it.
     // Stutter and Failing lamps are live only while held (M1: the keys of `holds`).
     void LiveLampsOf(GridCoord player, GridCoord relay, Dictionary<GridCoord, float> holds)
     {
         live.Clear();
+        var classic = WarnForm == Form.Classic;
         var relayRoom = RelayRoom(relay);
-        Collect(room, player, relay, relayRoom, holds);
-        if (live.Count >= 2) return;
-        var wide = new List<GridCoord>();
-        Walk(player, WideDepth, WideCells, true, wide);
-        live.Clear();
-        Collect(wide, player, relay, relayRoom, holds);
+        Collect(room, player, relay, relayRoom, holds, classic);
+        var set = room;
+        if (live.Count < 2)
+        {
+            var wide = new List<GridCoord>();
+            Walk(player, WideDepth, WideCells, true, wide);
+            live.Clear();
+            Collect(wide, player, relay, relayRoom, holds, classic);
+            set = wide;
+        }
+        if (!classic && set.Contains(relay)) live.Clear();
     }
 
-    void Collect(List<GridCoord> cells, GridCoord player, GridCoord relay, CellRectInWorld relayRoom, Dictionary<GridCoord, float> holds)
+    void Collect(List<GridCoord> cells, GridCoord player, GridCoord relay, CellRectInWorld relayRoom, Dictionary<GridCoord, float> holds, bool clearOfRelay)
     {
         var radius = world.Profile != null ? world.Profile.lightRadius : 16f;
         var r2 = radius * radius;
         var centre = world.CellCenter(player);
         foreach (var c in cells)
         {
-            if (Mathf.Max(Mathf.Abs(c.x - relay.x), Mathf.Abs(c.y - relay.y)) <= RelayClearCells || relayRoom.Contains(c)) continue;
+            if (clearOfRelay && (Mathf.Max(Mathf.Abs(c.x - relay.x), Mathf.Abs(c.y - relay.y)) <= RelayClearCells || relayRoom.Contains(c))) continue;
             var level = world.LampLevel(c);
             if (level == FrontRoomsMapWorld.NoLamp) continue;
             // Dark lamps have nothing to dip; stuttering ones take part only while held (M1), else they would flicker through.

@@ -730,11 +730,11 @@ public sealed class FrontRoomsPromptBar
         {
             switch (role)
             {
-                case Role.Confirm: list.Add(Keycap("ENTER", EnterKeys)); break;
-                case Role.Back: case Role.Menu: list.Add(Keycap("ESC", Key.Escape)); break;
-                case Role.Reset: list.Add(Keycap("BACKSPACE", Key.Backspace)); break;
-                case Role.Extra: list.Add(Keycap("SPACE", Key.Space)); break;
-                case Role.Defaults: list.Add(Keycap("DELETE", Key.Delete)); break;
+                case Role.Confirm: list.Add(Keycap(FrontRoomsLanguage.T("ENTER"), EnterKeys)); break;
+                case Role.Back: case Role.Menu: list.Add(Keycap(FrontRoomsLanguage.T("ESC"), Key.Escape)); break;
+                case Role.Reset: list.Add(Keycap(FrontRoomsLanguage.T("BACKSPACE"), Key.Backspace)); break;
+                case Role.Extra: list.Add(Keycap(FrontRoomsLanguage.T("SPACE"), Key.Space)); break;
+                case Role.Defaults: list.Add(Keycap(FrontRoomsLanguage.T("DELETE"), Key.Delete)); break;
                 case Role.Tabs: list.Add(Keycap("Q", Key.Q)); list.Add(Keycap("E", Key.E)); break;
                 case Role.TabPrev: list.Add(Keycap("Q", Key.Q)); break;
                 case Role.TabNext: list.Add(Keycap("E", Key.E)); break;
@@ -770,6 +770,8 @@ public sealed class FrontRoomsPromptBar
         return list;
     }
 
+    // K6 (localization 12-11): the named keys read their rows (ENTER, ESC, BACKSPACE, SPACE, DELETE: KeyName's rows), so the
+    // bar names them as the prompts and the settings do; the chip grows with its word.
     static GlyphSpec Keycap(string legend, params Key[] keys) => new GlyphSpec { Shape = Shape.Keycap, Legend = legend, Keys = keys };
 
     // An arrow key: the kit's keycap with its arrow drawn at the type's stroke (Plex Mono's ← → are 8 x 5 px of ink at 13 px,

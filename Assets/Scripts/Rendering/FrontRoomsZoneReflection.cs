@@ -19,7 +19,9 @@ using UnityEngine.SceneManagement;
 ///  - Blend (desktop): one HDR cube render texture is the custom reflection; a
 ///    zone change redraws it every frame as lerp(from, to) per face and per mip
 ///    (Hidden/FrontRooms/ReflectionBlend; 6 faces x 9 mips = 54 tiny draws per
-///    frame, only while a fade runs). The intensity is lerped with it.
+///    frame, only while a fade runs). The intensity is lerped with it. On
+///    handhelds the same 54 draws go into one command buffer, executed once
+///    (DrawRecorded; 50_handheld H16); the desktop keeps the immediate draws.
 ///  - Dip (WebGL, or when the HDR render texture is unsupported): the intensity
 ///    fades to 0, the cube asset is swapped at the midpoint, and it fades back.
 ///    Uses only RenderSettings, so nothing depends on render-to-cube support.
@@ -343,6 +345,12 @@ public static class FrontRoomsZoneReflection
         material.SetFloat(FlipId, FlipY ? 1f : 0f);
         var mesh = Quad();
         var sourceMips = Mathf.Min(a.mipmapCount, b.mipmapCount);
+        if (FrontRoomsHandheld.Active)
+        {
+            DrawRecorded(dst, material, mesh, sourceMips);
+            RenderTexture.active = previous;
+            return;
+        }
         for (var mip = 0; mip < dst.mipmapCount; mip++)
         {
             var size = Mathf.Max(1, dst.width >> mip);
@@ -357,6 +365,52 @@ public static class FrontRoomsZoneReflection
             }
         }
         RenderTexture.active = previous;
+    }
+
+    // Handhelds only (50_handheld H16, R10): Draw's 6 faces x 9 mips recorded into one reused command
+    // buffer and executed once, instead of 54 SetRenderTarget + SetPass + DrawMeshNow on the main thread.
+    // Same shader, pass and values per draw: _CubeA, _CubeB, _Blend and _FlipY stay on the material (Draw
+    // sets them once per call), and each draw's _Size, _Mip and _Face come from its own cached block (a
+    // MaterialPropertyBlock value overrides the material's; the shader's parameters are plain uniforms).
+    // The blocks are rebuilt only when the target's size or mip count, or the sources' mip count, changes.
+    // The vertex shader ignores matrices, so DrawMesh's identity matrix draws the same full-face quad.
+    static CommandBuffer recorded;
+    static MaterialPropertyBlock[] recordedBlocks;
+    static int recordedSize, recordedMips, recordedSourceMips;
+
+    static void DrawRecorded(RenderTexture dst, Material material, Mesh mesh, int sourceMips)
+    {
+        var mips = dst.mipmapCount;
+        if (recordedBlocks == null || recordedSize != dst.width || recordedMips != mips || recordedSourceMips != sourceMips)
+        {
+            recordedBlocks = new MaterialPropertyBlock[mips * 6];
+            for (var mip = 0; mip < mips; mip++)
+            {
+                var size = Mathf.Max(1, dst.width >> mip);
+                for (var face = 0; face < 6; face++)
+                {
+                    var block = new MaterialPropertyBlock();
+                    block.SetFloat(SizeId, size);
+                    block.SetFloat(MipId, Mathf.Min(mip, sourceMips - 1));
+                    block.SetFloat(FaceId, face);
+                    recordedBlocks[mip * 6 + face] = block;
+                }
+            }
+            recordedSize = dst.width;
+            recordedMips = mips;
+            recordedSourceMips = sourceMips;
+        }
+        if (recorded == null) recorded = new CommandBuffer { name = "FrontRooms zone reflection blend" };
+        recorded.Clear();
+        for (var mip = 0; mip < mips; mip++)
+        {
+            for (var face = 0; face < 6; face++)
+            {
+                recorded.SetRenderTarget(dst, mip, (CubemapFace)face);
+                recorded.DrawMesh(mesh, Matrix4x4.identity, material, 0, 0, recordedBlocks[mip * 6 + face]);
+            }
+        }
+        Graphics.ExecuteCommandBuffer(recorded);
     }
 
     static void EnsureDriver()

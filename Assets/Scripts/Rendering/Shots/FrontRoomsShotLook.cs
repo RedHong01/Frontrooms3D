@@ -14,6 +14,9 @@ using UnityEngine.Rendering.Universal;
 /// - LOD0 forced on the unlock shot's door from FrontRoomsCameraRig.ShotStarted to ShotEnded (all platforms).
 /// - V5: one unshadowed point light on the view camera, Unlock.ShotLightIntensity (0.6) x DoorShot.Weight, range 1.2 m,
 ///   neutral warm white, only while an unlock shot lives. Compiled out on WebGL (its 32-light cap).
+/// - "Post / shot Take" (priority 2), weight = FrontRoomsPhoneTakeShot.Weight (the guard's phone's take; phone_take_shot design
+///   section 3): vignette +TakeVignette (0.08), postExposure +TakeExposure (0.10). No far blur (from the commit the phone in hand is
+///   drawn at the far plane, which a blur would blur; iOS has none) and no shot light (it would light the phone in hand, then leave it).
 /// Profiles are runtime instances (DontSave); values are base + delta, the base read from the resolved stack when a shot
 /// starts with these volumes at weight 0. No per-frame allocation.
 /// </summary>
@@ -21,16 +24,18 @@ public static class FrontRoomsShotLook
 {
     public const float UnlockVignette = .10f, UnlockExposure = .15f, UnlockBlurBeyondLock = .12f, UnlockBlurDepth = 2.5f, UnlockBlurRadius = 1f;
     public const float LockDepthDefault = .58f;
+    /// <summary>The take shot's look (starting values, tuned on the capture).</summary>
+    public const float TakeVignette = .08f, TakeExposure = .10f;
     public const float ShotLightRange = 1.2f;
     public static readonly Color ShotLightColor = new Color(1f, .94f, .86f);
     /// <summary>Within this of the shot's focus a dressed door is the shot's door (LOD0 force).</summary>
     public const float ShotDoorReach = 1.6f;
 
     static GameObject root;
-    static Volume unlockVolume, glassVolume;
-    static VolumeProfile unlockProfile, glassProfile;
-    static Vignette unlockVignette, glassVignette;
-    static ColorAdjustments unlockColor;
+    static Volume unlockVolume, glassVolume, takeVolume;
+    static VolumeProfile unlockProfile, glassProfile, takeProfile;
+    static Vignette unlockVignette, glassVignette, takeVignette;
+    static ColorAdjustments unlockColor, takeColor;
     static DepthOfField unlockDof;
     static ChromaticAberration glassChroma;
     static float baseVignette, baseExposure, baseChroma;
@@ -43,6 +48,7 @@ public static class FrontRoomsShotLook
 
     public static float UnlockWeight => unlockVolume != null ? unlockVolume.weight : 0f;
     public static float GlassWeight => glassVolume != null ? glassVolume.weight : 0f;
+    public static float TakeWeight => takeVolume != null ? takeVolume.weight : 0f;
     public static float ShotLightIntensityNow
     {
         get
@@ -78,8 +84,13 @@ public static class FrontRoomsShotLook
         glassProfile.hideFlags = HideFlags.DontSave;
         glassVignette = glassProfile.Add<Vignette>(false);
         glassChroma = glassProfile.Add<ChromaticAberration>(false);
+        takeProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+        takeProfile.hideFlags = HideFlags.DontSave;
+        takeVignette = takeProfile.Add<Vignette>(false);
+        takeColor = takeProfile.Add<ColorAdjustments>(false);
         unlockVolume = MakeVolume("Post / shot Unlock", unlockProfile);
         glassVolume = MakeVolume("Post / shot Glass", glassProfile);
+        takeVolume = MakeVolume("Post / shot Take", takeProfile);
         FrontRoomsCameraRig.ShotStarted += OnShotStarted;
         FrontRoomsCameraRig.ShotEnded += OnShotEnded;
         FrontRoomsGlassShot.Beat += OnGlassBeat;
@@ -94,6 +105,7 @@ public static class FrontRoomsShotLook
         Application.quitting -= Shutdown;
         if (unlockVolume != null) unlockVolume.weight = 0f;
         if (glassVolume != null) glassVolume.weight = 0f;
+        if (takeVolume != null) takeVolume.weight = 0f;
 #if !(UNITY_WEBGL && !UNITY_EDITOR)
         if (shotLight != null) Object.Destroy(shotLight.gameObject);
         shotLight = null;
@@ -103,8 +115,9 @@ public static class FrontRoomsShotLook
         if (r != null) Object.Destroy(r);
         if (unlockProfile != null) Object.Destroy(unlockProfile);
         if (glassProfile != null) Object.Destroy(glassProfile);
-        unlockVolume = glassVolume = null;
-        unlockProfile = glassProfile = null;
+        if (takeProfile != null) Object.Destroy(takeProfile);
+        unlockVolume = glassVolume = takeVolume = null;
+        unlockProfile = glassProfile = takeProfile = null;
     }
 
     internal static void Uninstall()
@@ -142,8 +155,16 @@ public static class FrontRoomsShotLook
 
     static void OnShotStarted(ShotKind kind, Vector3 focus)
     {
+        // The guard's phone's take (its kind is KeyPickup until the level line appends PhoneTake; no other rig shot uses either).
+        if (kind == FrontRoomsPhoneTakeShot.TakeKind && FrontRoomsPhoneTakeShot.Running)
+        {
+            if (UnlockWeight <= 0f && GlassWeight <= 0f && TakeWeight <= 0f) Snapshot();
+            if (takeVignette != null) takeVignette.intensity.Override(Mathf.Clamp01(baseVignette + TakeVignette));
+            if (takeColor != null) takeColor.postExposure.Override(baseExposure + TakeExposure);
+            return;
+        }
         if (kind != ShotKind.Unlock && kind != ShotKind.Glass) return;
-        if (UnlockWeight <= 0f && GlassWeight <= 0f) Snapshot();
+        if (UnlockWeight <= 0f && GlassWeight <= 0f && TakeWeight <= 0f) Snapshot();
         if (kind == ShotKind.Glass)
         {
             glassVignette.intensity.Override(Mathf.Clamp01(baseVignette + FrontRoomsShotTimings.GlassBreak.Vignette));
@@ -194,6 +215,7 @@ public static class FrontRoomsShotLook
         unlockVolume.weight = w;
         var g = Mathf.Clamp01(FrontRoomsGlassShot.Weight);
         glassVolume.weight = g;
+        if (takeVolume != null) takeVolume.weight = Mathf.Clamp01(FrontRoomsPhoneTakeShot.Weight);
         if (caClock >= 0f)
         {
             caClock += dt;

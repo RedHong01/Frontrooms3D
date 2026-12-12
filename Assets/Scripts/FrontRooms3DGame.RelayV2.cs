@@ -34,6 +34,10 @@ using UnityEngine;
 //   map's own as an ease) and adds its Attention with its source (ease +1, barge +8, slam +12; the unlock's +1 came at the
 //   key's turn; the map's and the Relay's never count). A locked door's rattle: 6 m, +1. Steps: stepTime restarts with a
 //   sprint, and a step is heard (noise, Attention) only HeardStepMetres or more from the last heard one.
+// - A97 item 8 (50_lamp_territory.md 4.1, 4.2): the learning window is the director's, on unless the level profile's
+//   learningWindow is off or -learningWindowOff says so (LearningWindowNow); the director is ticked every frame of map play,
+//   armed or not, so its clock is game time; its open and its close are logged. The show stop is the hunter's (it needs the
+//   territory lamps on): one RELAY line a try.
 public sealed partial class FrontRooms3DGame
 {
     FrontRoomsRelayDirector director;
@@ -114,6 +118,47 @@ public sealed partial class FrontRooms3DGame
         };
         relay.AlmostSeen += p => Event("almost", Flat(p).ToString());
         map.DoorUnlocked += OnRelayDoorUnlocked;
+        // A97 item 8 (50_lamp_territory.md 4.1, 4.2): the learning window (its open and close logged), and the show stop's one
+        // line a try (the show itself runs only with the territory lamps on).
+        director.LearningWindowEnabled = LearningWindowNow();
+        director.LearningWindowChanged += OnLearningWindowChanged;
+        relay.ShowStopLogged += line =>
+        {
+            Event("show", line);
+            Log("RELAY - " + line);
+        };
+    }
+
+    // A97 item 8's switch (50_lamp_territory.md 4.2): the level profile's learningWindow (on by default), or -learningWindowOff /
+    // -learningWindowOn in the Editor and in a desktop player (off wins). iPhone and iPad read the profile.
+    bool LearningWindowNow()
+    {
+        var on = map.Profile == null || map.Profile.learningWindow;
+#if UNITY_EDITOR || UNITY_STANDALONE
+        var args = System.Environment.GetCommandLineArgs();
+        if (System.Array.IndexOf(args, "-learningWindowOff") >= 0) on = false;
+        else if (System.Array.IndexOf(args, "-learningWindowOn") >= 0) on = true;
+#endif
+        return on;
+    }
+
+    // A97 item 8: the learning window opened (the run's first placement: the first send in a station run; the director has set
+    // LastCall and LastPlacement to it) or closed (its 3rd warning episode, or 600 s): one RELAY line.
+    void OnLearningWindowChanged(FrontRoomsLearningWindow w)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        Event("learning window", w.IsOpen ? "open" : "closed (" + w.ClosedBy + ")");
+        if (w.IsOpen)
+            Log("RELAY - the learning window opens at the run's first placement (" + (director.LastPlacement == FrontRoomsRelayPlacement.FirstSend ? "the first send"
+                : director.LastCall != null && director.LastCall.Cause == FrontRoomsRelayCallCause.Sweep ? "a sweep" : director.LastPlacement + " dispatch")
+                + (director.LastCall != null ? ", " + director.LastCall.Cause : "") + "; floor " + floor + ", " + elapsed.ToString("0.0", inv) + " s): the dry spell "
+                + director.Policy.DrySpellLimit.ToString("0", inv) + " s at tier " + tier + ", the sweep's waypoint 1 at W " + FrontRoomsLearningWindow.SweepNearMinW.ToString("0", inv) + "-"
+                + FrontRoomsLearningWindow.SweepNearMaxW.ToString("0", inv) + " m, no lock-on beyond " + FrontRoomsMapHunter.CloseLockOnMetres.ToString("0", inv) + " m - until warning episode "
+                + FrontRoomsLearningWindow.CloseEpisodes + " begins or " + FrontRoomsLearningWindow.CloseSeconds.ToString("0", inv) + " s");
+        else
+            Log("RELAY - the learning window closes (" + (w.ClosedBy == FrontRoomsLearningWindow.CloseReason.Episodes ? "warning episode " + w.Episodes + " began"
+                : FrontRoomsLearningWindow.CloseSeconds.ToString("0", inv) + " s") + ") after " + w.SecondsOpen.ToString("0.0", inv) + " s, " + w.Episodes + " episodes - floor " + floor
+                + ", " + elapsed.ToString("0.0", inv) + " s; today's numbers from here");
     }
 
     void OnRelayTargetAcquired(Vector3 at)
@@ -143,8 +188,11 @@ public sealed partial class FrontRooms3DGame
         if (director.Armed)
         {
             if (director.FirstCallHeld && floor == 1 && stationPlan != null) UpdateStationGateV2(feet);
-            director.Tick(dt, tier, map.InStairwell(map.CellOf(feet)), feet, eye, forward);
+            if (takeCallWaiting) UpdateFirstSendWait(feet);
         }
+        // Ticked armed or not (A97 item 8): disarmed (before the first shut, a floor change) it only runs the learning window's
+        // clock, so that clock is game time.
+        director.Tick(dt, tier, map.InStairwell(map.CellOf(feet)), feet, eye, forward);
         // Armed by the director, or placed on the map by tools (DebugPlace).
         if (!relay.Armed) return;
         // The Relay sees the player's base eye, never a shot or shake pose (RELAY 8, V2).
@@ -182,12 +230,46 @@ public sealed partial class FrontRooms3DGame
         var cell = map.CellOf(feet);
         var why = StationGateNow(cell);
         if (why == FrontRoomsMapHunter.StationGate.Waiting) return;
+        // A97 item 4: the first send also waits for FirstSendMayStep; the gate's reason is read again each frame meanwhile.
+        if (director.FirstSendNext && !FirstSendMayStep(cell)) return;
         LatchStationGate(why, feet, cell);
         var estimate = map.StationKeyIsTaken ? map.StationTakePoint : map.StationTakeSpot(out var spot) ? spot : feet;
         var released = director.ReleaseFirstCall(estimate);
         Log("RELAY - floor 1's gate (onboarding) - " + StationGateName(why) + " at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s, " + stationSendExplored
             + " cells explored, the player " + stationSendPath + " path cells out, key " + (map.StationKeyIsTaken ? "taken" : "not taken") + " - first call "
             + (released ? director.Phase.ToString() : "NOT released"));
+    }
+
+    // A97 item 4 (Red 2026-12-09 "全部按推荐"; 50_lamp_territory.md §3.4, 系统设计's reading): the run's first send steps in only once
+    // the player stands FirstSendCellsOut walking cells out of the station room (A26's N = 2), or FirstSendTakeWaitSeconds after
+    // the station take, whichever comes first, so the first warning is never inside the dim station and never within about 8 s of
+    // the player's own take. Floor 1's onboarding gate (150 cells / 180 s) is unchanged: only its release waits as well.
+    const float FirstSendTakeWaitSeconds = 12f;
+    const int FirstSendCellsOut = 2;
+    float firstSendTakeClock = -1f;
+    bool takeCallWaiting;
+    Vector3 takeCallPoint;
+    int takeCallFloor;
+
+    bool FirstSendMayStep(GridCoord cell) =>
+        map.StationPathDistance(cell, FirstSendCellsOut + 1) >= FirstSendCellsOut
+        || (firstSendTakeClock >= 0f && map.StationKeyIsTaken && elapsed - firstSendTakeClock >= FirstSendTakeWaitSeconds);
+
+    // The station take's call held back for the first send's rule: it goes out once the rule is met, or at once if the first send
+    // came another way meanwhile (then it is an ordinary device call); a floor change drops it.
+    void UpdateFirstSendWait(Vector3 feet)
+    {
+        if (takeCallFloor != floor)
+        {
+            takeCallWaiting = false;
+            return;
+        }
+        var first = director.FirstSendNext;
+        if (first && !FirstSendMayStep(map.CellOf(feet))) return;
+        takeCallWaiting = false;
+        Log("RELAY - the station take's call goes out (" + (first ? "the first send's rule met" : "the first send came another way") + ", "
+            + (elapsed - firstSendTakeClock).ToString("0.0", CultureInfo.InvariantCulture) + " s after the take)");
+        director.DeviceTrigger(takeCallPoint, "station");
     }
 
     void OnRelayDispatched(FrontRoomsRelayCall call, FrontRoomsRelayPlacement placement)

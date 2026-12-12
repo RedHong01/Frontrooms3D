@@ -196,6 +196,7 @@ public static class FrontRoomsStationTrim
             Quad(a, b, c, d);
         }
 
+        // On handhelds the trim keeps no CPU copy (H17, FrontRoomsMemoryRelease: nothing reads it back).
         public Mesh Build(string name)
         {
             var m = new Mesh { name = name };
@@ -206,7 +207,7 @@ public static class FrontRoomsStationTrim
             m.SetTriangles(t, 0);
             m.RecalculateBounds();
             m.RecalculateTangents();
-            return m;
+            return FrontRoomsMemoryRelease.Seal(m);
         }
     }
 

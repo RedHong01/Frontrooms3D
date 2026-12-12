@@ -92,8 +92,20 @@ public sealed class FrontRoomsLevelProfile : ScriptableObject
     public bool floorBands = false;
     [Tooltip("R4: the floor station tries rooms outside the arrival zone first, then rooms outside Pressure, each group in the planner's own order (the carve budget unchanged). Off: today's order.")]
     public bool floorBandStation = false;
-    [Tooltip("R2's strength over Pressure, read only with Floor Bands on: Off none; Light one lamp in four Dim or Off (what landed first, 11-12); Medium one in two; Strong every lamp Dim, one in four Off (Red's pick, 11-12, the default). Calm, the fork and the EXIT's 5 x 5 are the same at every strength, and none adds a lamp that blinks.")]
+    [Tooltip("R2's strength over Pressure, read only with Floor Bands on: Off none; Light one lamp in four Dim or Off (what landed first, 11-12); Medium one in two; Strong every lamp Dim, none Off (A97, 12-09: an older, dimmer wing, so dark lenses near the EXIT never read as the Relay's; Red's pick of Strong, 11-12, the default). Calm, the fork and the EXIT's 5 x 5 are the same at every strength, and none adds a lamp that blinks.")]
     public FloorBandStrength floorBandStrength = FloorBandStrength.Strong;
+
+    [Header("The Relay warning's form (A97 W1-B, 50_lamp_territory.md §3.1; Red 2026-12-09 \"全部按推荐\")")]
+    [Tooltip("Brownout (the default since 2026-12-11): each W1 burst is one sag of every live lamp of the player's room set, x0.30-0.40 for 1.0-1.5 s, all or none (audio only while the Relay stands in the set). Classic: the 2-3 dips that came before, for A/B captures. -warnClassic / -warnBrownout on the command line win in the Editor and a desktop player.")]
+    public FrontRoomsWarnLamps.Form warnForm = FrontRoomsWarnLamps.Form.Brownout;
+
+    [Header("The Relay's ground (A97 item 6, 50_lamp_territory.md 2.2-2.5; off until its look lands)")]
+    [Tooltip("A97 item 6, 50_lamp_territory.md 2.2-2.5: the lamp circuits (4 x 4-cell blocks, a room of at most 16 cells, a Tall hall, the station) go fully dark where the Relay lingers (presence 3.0: about 3 s standing or 5 s of slow work), stay dark until its last presence + 45-90 s (at least 20 s after the drop), at most 6 a floor, and relight lamp by lamp; RelayLit holds in its own shed circuit within 16 m. Never the start area, X, the EXIT's 5 x 5, a pool or a Run! room. Off (the default) until the game visual line's shed look (item 7) and Lighting's captures land: then nothing sheds and play is as before. -territoryOn / -territoryOff on the command line win in the Editor and a desktop player.")]
+    public bool territoryShed = false;
+
+    [Header("The first lesson (A97 item 8, A99; 50_lamp_territory.md 4.2)")]
+    [Tooltip("The learning window: from the run's first send until the start of its 3rd warning episode or 10 minutes, whichever comes first, once a run. Inside it the dry spell is 120 s at T1 (125 / 130 / 135 s at T2-T4, T5's 140 s unchanged, never longer than the tier's own), the quiet-player sweep's nearest waypoint stands at W 16-20 m (21-30 m after it) so it brushes stage 2, and no lock-on comes beyond 9 m (the spotting meter held under 0.9 unless the player is within 9 m; the almost scuff-and-turn still plays). On by default. Off: today's numbers throughout. -learningWindowOff / -learningWindowOn on the command line win in the Editor and a desktop player (off wins). The show stop (the run's first encounter shows its dark) needs the Relay's ground above and has no switch of its own.")]
+    public bool learningWindow = true;
 
     [Header("Lost-player help (20_design.md sections 8, 9; Red 2026-11-12: C+D)")]
     [Tooltip("D, the way out comes to you (MAP_GENERATION.md, Lost-player help): when the lost watch says the player is very lost (600 m walked without getting nearer, the goal over 90 m away and not built), floors 2+ plan the goal again round them: the station with its key before the floor key (the EXIT with X too when X's chunks are long gone), only the EXIT after it. Nothing in view changes: every old and new piece lies in chunks not built and left at least 30 s ago, the new ones at least 3 chunk rings away, in a direction seeded by the floor, never the player's heading; the new goal at least 30 m nearer by walk. The floor bands go off for the rest of a re-planned floor. Floor 1 never re-plans. Off: today's game, byte for byte. Takes effect on the next run.")]
@@ -458,16 +470,16 @@ public sealed class FrontRoomsTierRules
         return r;
     }
 
-    // The lamp odds are the capped rows (P6, FrontRoomsTier.MaxStutter / MaxFailing): T2-T5 were .57/.21/.12/.06,
-    // .52/.22/.14/.08, .46/.24/.16/.10 and .40/.25/.18/.12 (steady/stutter/failing/dead) before V1. Dim, the rest,
-    // stays .03/.04/.04/.04/.05.
+    // The lamp odds (steady/stutter/failing/dead; dim the rest) are A97's thinned rows (50_lamp_territory.md §3.2, Red 12-09):
+    // the non-steady share 16/20/25/30/36 % at T1-T5 (it was 38-49 %), so the deeper tiers still decay more and a dark or
+    // stuttering lamp stays rare enough to mean something. Before: the capped V1 rows .62/.20/.10/.05 ... .51/.20/.12/.12.
     public static FrontRoomsTier[] Defaults() => new[]
     {
-        new FrontRoomsTier(1f, 1f, 1f, 1f, .62f, .20f, .10f, .05f),
-        new FrontRoomsTier(1.07f, 1.15f, .88f, 1.15f, .58f, .20f, .12f, .06f),
-        new FrontRoomsTier(1.14f, 1.3f, .76f, 1.3f, .56f, .20f, .12f, .08f),
-        new FrontRoomsTier(1.21f, 1.45f, .64f, 1.45f, .54f, .20f, .12f, .10f),
-        new FrontRoomsTier(1.29f, 1.6f, .52f, 1.6f, .51f, .20f, .12f, .12f),
+        new FrontRoomsTier(1f, 1f, 1f, 1f, .84f, .05f, .04f, .03f),
+        new FrontRoomsTier(1.07f, 1.15f, .88f, 1.15f, .80f, .06f, .05f, .04f),
+        new FrontRoomsTier(1.14f, 1.3f, .76f, 1.3f, .75f, .08f, .06f, .06f),
+        new FrontRoomsTier(1.21f, 1.45f, .64f, 1.45f, .70f, .10f, .08f, .07f),
+        new FrontRoomsTier(1.29f, 1.6f, .52f, 1.6f, .64f, .12f, .10f, .09f),
     };
 
     public int MaxTier => tiers == null || tiers.Length == 0 ? 1 : tiers.Length;

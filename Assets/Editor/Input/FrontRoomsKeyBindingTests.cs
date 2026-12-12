@@ -59,6 +59,10 @@ public static class FrontRoomsKeyBindingTests
             LeftClickAndLegends();
             LockedSwaps();
             DeviceState();
+            Gait();
+            LookTuning();
+            PadType();
+            PhoneKey();
         }
         catch (Exception e)
         {
@@ -135,9 +139,9 @@ public static class FrontRoomsKeyBindingTests
         Check(FrontRoomsInput.CheckBind(Bind.Use, "<Keyboard>/r", out owner, out locked) == BindCheck.Taken && owner == Bind.Restart, "R is taken by RESTART");
         Check(FrontRoomsInput.CheckBind(Bind.Use, "<Keyboard>/f", out owner, out locked) == BindCheck.Ok, "F is free");
         Check(FrontRoomsInput.CheckBind(Bind.Use, "<Keyboard>/space", out owner, out locked) == BindCheck.Ok, "Space is free in play (START only reads it on the title)");
-        // The player phone (2026-12-03): Tab raises and lowers it, fixed, as Esc is PAUSE's.
-        Check(FrontRoomsInput.LockedOwner("<Keyboard>/tab") == "PHONE" && FrontRoomsInput.DesktopBoundPaths().Contains("<keyboard>/tab"), "Tab is PHONE's, in use");
-        Check(FrontRoomsInput.CheckBind(Bind.Use, "<Keyboard>/tab", out owner, out locked) == BindCheck.Locked && locked == "PHONE", "Tab is PHONE's locked key (" + locked + ")");
+        // The player phone (2026-12-03): Tab raises and lowers it; a target of its own since 2026-12-11 (PHONE, rebindable).
+        Check(FrontRoomsInput.LockedOwner("<Keyboard>/tab") == null && FrontRoomsInput.DesktopBoundPaths().Contains("<keyboard>/tab"), "Tab is PHONE's key, in use, not locked");
+        Check(FrontRoomsInput.CheckBind(Bind.Use, "<Keyboard>/tab", out owner, out locked) == BindCheck.Taken && owner == Bind.Phone, "Tab is taken by PHONE (" + owner + ")");
     }
 
     static void AssignAndPrompts()
@@ -243,25 +247,27 @@ public static class FrontRoomsKeyBindingTests
         FrontRoomsInput.Shutdown();
     }
 
-    // The pad's buttons on CONTROLS / CONTROLLER (2026-10-31): four targets of their own, saved after the keys under their own
+    // The pad's buttons on CONTROLS / CONTROLLER (2026-10-31): five targets of their own (SLOW on LT since 2026-12-11), saved after the keys under their own
     // names; MENU, the right stick and the d-pad's up and down are never bound, L3 is SPRINT's locked button, RB and VIEW are
     // the phone's (2026-12-03), and a map binds its own device only. Names are an Xbox pad's (Run pins them).
     static void Pads()
     {
         Bind owner; string locked;
         Check(Eq(FrontRoomsInput.PathOf(Bind.PadUse), "<Gamepad>/buttonSouth") && Eq(FrontRoomsInput.PathOf(Bind.PadSprint), "<Gamepad>/leftShoulder")
-            && Eq(FrontRoomsInput.PathOf(Bind.PadBack), "<Gamepad>/buttonEast") && Eq(FrontRoomsInput.PathOf(Bind.PadZoom), "<Gamepad>/rightTrigger"),
-            "the pad starts on A, LB, B and RT");
-        var apart = FrontRoomsInput.PadBinds.Length == 4 && FrontRoomsInput.PadAllDefault;
+            && Eq(FrontRoomsInput.PathOf(Bind.PadBack), "<Gamepad>/buttonEast") && Eq(FrontRoomsInput.PathOf(Bind.PadZoom), "<Gamepad>/rightTrigger")
+            && Eq(FrontRoomsInput.PathOf(Bind.PadSlow), "<Gamepad>/leftTrigger") && Eq(FrontRoomsInput.PathOf(Bind.PadPhone), "<Gamepad>/buttonNorth"),
+            "the pad starts on A, LB, B, RT, LT and Y");
+        var apart = FrontRoomsInput.PadBinds.Length == 6 && FrontRoomsInput.PadAllDefault;
         foreach (var b in FrontRoomsInput.PadBinds) apart = apart && FrontRoomsInput.IsPad(b);
         foreach (var b in FrontRoomsInput.Binds) apart = apart && !FrontRoomsInput.IsPad(b);
-        Check(apart, "four pad targets, apart from the keys");
+        Check(apart, "six pad targets, apart from the keys");
         var bound = FrontRoomsInput.PadBoundPaths();
         var inUse = new[] { "<gamepad>/buttonsouth", "<gamepad>/buttoneast", "<gamepad>/leftshoulder", "<gamepad>/leftstickpress", "<gamepad>/righttrigger",
             "<gamepad>/start", "<gamepad>/leftstick", "<gamepad>/rightstick", "<gamepad>/dpad/down", "<gamepad>/dpad/up",
-            "<gamepad>/buttonnorth", "<gamepad>/select" };
-        // A90 (2026-12-06): Y is PHONE's; RB is free for a binding (the phone pages on it while up, a home that yields).
-        var free = new[] { "<gamepad>/buttonwest", "<gamepad>/rightshoulder", "<gamepad>/lefttrigger" };
+            "<gamepad>/buttonnorth", "<gamepad>/select", "<gamepad>/lefttrigger" };
+        // A90 (2026-12-06): Y is PHONE's; RB is free for a binding (the phone pages on it while up, a home that yields). LT is
+        // SLOW's since 2026-12-11.
+        var free = new[] { "<gamepad>/buttonwest", "<gamepad>/rightshoulder" };
         var wrongUse = new List<string>();
         foreach (var path in inUse) if (!bound.Contains(path)) wrongUse.Add(path + " free");
         foreach (var path in free) if (bound.Contains(path)) wrongUse.Add(path + " in use");
@@ -283,9 +289,10 @@ public static class FrontRoomsKeyBindingTests
             "the right stick and the d-pad's up and down are never bound");
         Check(FrontRoomsInput.CheckBind(Bind.PadUse, "<Gamepad>/leftStickPress", out owner, out locked) == BindCheck.Locked && locked == "SPRINT", "L3 is SPRINT's locked button (" + locked + ")");
         Check(FrontRoomsInput.CheckBind(Bind.PadSprint, "<Gamepad>/leftStickPress", out owner, out locked) == BindCheck.Ok, "SPRINT may take L3");
-        Check(FrontRoomsInput.CheckBind(Bind.PadUse, "<Gamepad>/buttonNorth", out owner, out locked) == BindCheck.Locked && locked == "PHONE"
-            && FrontRoomsInput.CheckBind(Bind.PadSprint, "<Gamepad>/select", out owner, out locked) == BindCheck.Locked && locked == "PHONE",
-            "Y and VIEW are PHONE's locked buttons (" + locked + ")");
+        Check(FrontRoomsInput.CheckBind(Bind.PadUse, "<Gamepad>/buttonNorth", out owner, out locked) == BindCheck.Taken && owner == Bind.PadPhone
+            && FrontRoomsInput.CheckBind(Bind.PadSprint, "<Gamepad>/select", out owner, out locked) == BindCheck.Locked && locked == "PHONE"
+            && FrontRoomsInput.CheckBind(Bind.PadPhone, "<Gamepad>/select", out owner, out locked) == BindCheck.Ok,
+            "Y is PHONE's (taken), VIEW its locked second button, which PHONE may take");
         Check(FrontRoomsInput.CheckBind(Bind.PadUse, "<Gamepad>/leftShoulder", out owner, out locked) == BindCheck.Taken && owner == Bind.PadSprint, "LB is taken by SPRINT (" + owner + ")");
         Check(FrontRoomsInput.CheckBind(Bind.PadUse, "<Gamepad>/buttonWest", out owner, out locked) == BindCheck.Ok
             && FrontRoomsInput.CheckBind(Bind.PadUse, "<Gamepad>/dpad/left", out owner, out locked) == BindCheck.Ok, "X and the d-pad's left are free");
@@ -310,9 +317,9 @@ public static class FrontRoomsKeyBindingTests
         Check(Eq(FrontRoomsInput.PathOf(Bind.PadUse), "<Gamepad>/buttonSouth") && Eq(FrontRoomsInput.PathOf(Bind.PadBack), "<Gamepad>/buttonWest"), "USE back to A; BACK keeps X");
         FrontRoomsInput.ResetAllPadBinds();
         Check(FrontRoomsInput.PadAllDefault && Eq(FrontRoomsInput.PathOf(Bind.Use), "<Keyboard>/f"), "the pad's DEFAULTS leaves the keys");
-        FrontRoomsInput.Assign(Bind.PadZoom, "<Gamepad>/leftTrigger");
+        FrontRoomsInput.Assign(Bind.PadZoom, "<Gamepad>/rightShoulder");
         FrontRoomsInput.ResetAllBinds();
-        Check(FrontRoomsInput.AllDefault && Eq(FrontRoomsInput.PathOf(Bind.PadZoom), "<Gamepad>/leftTrigger"), "the keys' DEFAULTS leaves the pad");
+        Check(FrontRoomsInput.AllDefault && Eq(FrontRoomsInput.PathOf(Bind.PadZoom), "<Gamepad>/rightShoulder"), "the keys' DEFAULTS leaves the pad");
         FrontRoomsInput.ResetAllPadBinds();
         Check(FrontRoomsInput.PadAllDefault && !PlayerPrefs.HasKey(TestPrefKey), "nothing saved once the pad is default too");
 
@@ -399,6 +406,181 @@ public static class FrontRoomsKeyBindingTests
     // a pad's family by the names' override; a pad coming and going (a virtual pad: the first look only learns the pads in,
     // and an idle pad going is no loss); the cached legend; the touch sheet's capture (a pad row with no pad does not listen,
     // a key row listens and the game reads nothing meanwhile); the pad in hand going away, where the batch can move a pad.
+    // SPRINT and SLOW: HOLD or TOGGLE (2026-12-11, research/interaction/controls_settings/10_research.md section 5 items 7 and 4): the
+    // latch's rules, the pad's SLOW target, the two CONTROLS rows and the maps' notes.
+    static void Gait()
+    {
+        bool L(bool on, bool toggle, bool held, bool pressed, bool end, bool refuse) => FrontRoomsInput.GaitLatch(on, toggle, held, pressed, end, refuse);
+        Check(L(false, false, true, false, false, false) && !L(true, false, false, true, true, false), "HOLD passes the hold, whatever the latch");
+        Check(L(false, true, true, true, false, false) && L(true, true, false, false, false, false), "TOGGLE: a press turns it on and it stays on, let go");
+        Check(!L(true, true, true, true, false, false), "TOGGLE: the next press turns it off");
+        Check(!L(true, true, false, false, true, false), "TOGGLE: an end (a stop, a winded beat, the phone, SLOW's press) lets go");
+        Check(!L(false, true, true, true, false, true) && !L(true, true, true, true, false, true), "TOGGLE: a refused press (winded) starts nothing; it still turns a latch off");
+        Check(L(true, true, true, true, true, false), "TOGGLE: a press in an end's frame starts it again (RUN with the phone up, A79)");
+
+        FrontRoomsInput.ResetAllPadBinds();
+        Check(FrontRoomsKeyMapView.ActionOf(Bind.PadSlow) == "SLOW" && FrontRoomsInput.ControlName(Bind.PadSlow) == "LT", "the pad's SLOW reads SLOW, on LT");
+        FrontRoomsInput.SwapInto(Bind.PadSlow, "<Gamepad>/leftShoulder");
+        Check(Eq(FrontRoomsInput.PathOf(Bind.PadSlow), "<Gamepad>/leftShoulder") && Eq(FrontRoomsInput.PathOf(Bind.PadSprint), "<Gamepad>/leftTrigger")
+            && Eq(FrontRoomsInput.PathOf(Bind.Slow), "<Keyboard>/leftShift"), "swap: SLOW takes LB, SPRINT takes LT, the key's SLOW stays on Left Shift");
+        FrontRoomsInput.ResetAllPadBinds();
+        FrontRoomsInput.Assign(Bind.PadSlow, "<Gamepad>/buttonWest");
+        Check(PlayerPrefs.GetString(TestPrefKey) == "PadSlow=<Gamepad>/buttonWest", "saved under its own name (" + PlayerPrefs.GetString(TestPrefKey) + ")");
+        FrontRoomsInput.Shutdown();
+        Check(Eq(FrontRoomsInput.PathOf(Bind.PadSlow), "<Gamepad>/buttonWest"), "the pad's SLOW on X after a restart");
+        FrontRoomsInput.ResetAllPadBinds();
+        Check(FrontRoomsInput.PadAllDefault && Eq(FrontRoomsInput.PathOf(Bind.PadSlow), "<Gamepad>/leftTrigger"), "DEFAULTS puts SLOW back on LT");
+
+        var sprintWas = FrontRoomsSettings.SprintToggle;
+        var slowWas = FrontRoomsSettings.SlowToggle;
+        try
+        {
+            FrontRoomsSettings.SetSprintToggle(false);
+            FrontRoomsSettings.SetSlowToggle(false);
+            var rows = FrontRoomsSettingsMenu.Rows(FrontRoomsSettingsMenu.Tab.Controls);
+            int At(FrontRoomsSettingsMenu.Key k) => rows.FindIndex(r => r.Key == k);
+            var sprint = At(FrontRoomsSettingsMenu.Key.SprintMode);
+            var slow = At(FrontRoomsSettingsMenu.Key.SlowMode);
+            var maps = System.Math.Max(At(FrontRoomsSettingsMenu.Key.KeyMap), At(FrontRoomsSettingsMenu.Key.PadMap));
+            var glass = At(FrontRoomsSettingsMenu.Key.BreakGlass);
+            var padType = At(FrontRoomsSettingsMenu.Key.PadType);
+            Check(padType == maps + 1 && sprint == padType + 1 && slow == sprint + 1 && glass == slow + 1,
+                "desktop CONTROLS: CONTROLLER TYPE, then SPRINT and SLOW after the two maps, before BREAK GLASS ("
+                + maps + " " + padType + " " + sprint + " " + slow + " " + glass + ")");
+            var rs = sprint >= 0 ? rows[sprint] : null;
+            var rl = slow >= 0 ? rows[slow] : null;
+            Check(rs != null && rl != null && rs.Index == 0 && rs.DefaultIndex == 0 && rl.Index == 0 && rl.DefaultIndex == 0
+                && rs.Options.Length == 2 && rs.Options[0] == "HOLD" && rs.Options[1] == "TOGGLE" && rl.Label == "SLOW",
+                "both rows start at HOLD, HOLD . TOGGLE");
+            Check(rs != null && rs.Explain.Contains("CTRL") && rl != null && rl.Explain.Contains("SHIFT"), "their words name the keys (" + (rs != null ? rs.Explain : "") + ")");
+            if (rs != null) FrontRoomsSettingsMenu.Set(rs, 1);
+            if (rl != null) FrontRoomsSettingsMenu.Set(rl, 1);
+            Check(FrontRoomsSettings.SprintToggle && FrontRoomsSettings.SlowToggle, "TOGGLE sets both");
+            Check(FrontRoomsKeyMapView.SprintNote == "TOGGLE \u00B7 FORWARD ONLY" && (FrontRoomsKeyMapView.SlowNote == "TOGGLE \u00B7 UNHEARD" || FrontRoomsKeyMapView.SlowNote == "TOGGLE \u00B7 QUIET STEPS"),
+                "the maps' notes say TOGGLE (" + FrontRoomsKeyMapView.SprintNote + ", " + FrontRoomsKeyMapView.SlowNote + ")");
+            rows = FrontRoomsSettingsMenu.Rows(FrontRoomsSettingsMenu.Tab.Controls);
+            rs = rows.Find(r => r.Key == FrontRoomsSettingsMenu.Key.SprintMode);
+            if (rs != null) FrontRoomsSettingsMenu.Set(rs, 0);
+            Check(!FrontRoomsSettings.SprintToggle && FrontRoomsKeyMapView.SprintNote == "HOLD \u00B7 FORWARD ONLY", "HOLD again, and the note follows");
+        }
+        finally
+        {
+            FrontRoomsSettings.SetSprintToggle(sprintWas);
+            FrontRoomsSettings.SetSlowToggle(slowWas);
+        }
+    }
+
+    // The look's fine tuning (2026-12-11, research section 5 items 8, 9 and 16): the response curves, the dead zone's reach into the
+    // Input System, and the rows at the game's own feel by default.
+    static void LookTuning()
+    {
+        var half = new Vector2(.5f, 0f);
+        Check(Mathf.Approximately(FrontRoomsInput.Respond(half, 0).x, .5f) && Mathf.Approximately(FrontRoomsInput.Respond(half, 1).x, .25f)
+            && Mathf.Approximately(FrontRoomsInput.Respond(half, 2).x, .125f), "CONTROLLER RESPONSE: half a push turns at 1/2, 1/4 (CURVED, as before), 1/8 of full speed");
+        var full = new Vector2(.6f, .8f);
+        Check(Mathf.Approximately(FrontRoomsInput.Respond(full, 2).magnitude, 1f) && Mathf.Approximately(FrontRoomsInput.Respond(full, 0).magnitude, 1f),
+            "CONTROLLER RESPONSE: a full push turns at full speed whatever the curve");
+        var dzWas = InputSystem.settings.defaultDeadzoneMin;
+        var zoneWas = FrontRoomsSettings.PadDeadZonePercent;
+        var responseWas = FrontRoomsSettings.PadResponse;
+        var verticalWas = FrontRoomsSettings.VerticalLookPercent;
+        var gyroWas = FrontRoomsSettings.TouchGyroSpeedPercent;
+        try
+        {
+            FrontRoomsInput.ApplyDeadZone(20);
+            Check(Mathf.Approximately(InputSystem.settings.defaultDeadzoneMin, .2f), "CONTROLLER DEAD ZONE 20 % sets the sticks' inner dead zone to 0.2");
+            FrontRoomsSettings.SetPadDeadZone(12);
+            FrontRoomsSettings.SetPadResponse(1);
+            FrontRoomsSettings.SetVerticalLook(100);
+            FrontRoomsSettings.SetTouchGyroSpeed(100);
+            var rows = FrontRoomsSettingsMenu.Rows(FrontRoomsSettingsMenu.Tab.Controls);
+            FrontRoomsSettingsMenu.Row Find(FrontRoomsSettingsMenu.Key k) => rows.Find(r => r.Key == k);
+            var zone = Find(FrontRoomsSettingsMenu.Key.PadDeadZone);
+            var response = Find(FrontRoomsSettingsMenu.Key.PadResponse);
+            var vertical = Find(FrontRoomsSettingsMenu.Key.VerticalLook);
+            Check(zone != null && response != null && vertical != null && Find(FrontRoomsSettingsMenu.Key.GyroSpeed) == null,
+                "desktop LOOK: CONTROLLER RESPONSE, CONTROLLER DEAD ZONE and VERTICAL LOOK; no GYRO SPEED");
+            Check(zone != null && zone.Index == zone.DefaultIndex && response != null && response.Index == 1 && response.DefaultIndex == 1
+                && vertical != null && vertical.Index == vertical.DefaultIndex, "each starts at the game's own feel (12 %, CURVED, 100 %)");
+            var afterVertical = vertical != null ? rows.IndexOf(vertical) + 1 : -1;
+            Check(vertical != null && (afterVertical == rows.Count || rows[afterVertical].Kind == FrontRoomsSettingsMenu.Kind.Header),
+                "VERTICAL LOOK closes the LOOK group");
+            var rumble = Find(FrontRoomsSettingsMenu.Key.PadRumble);
+            var strength = Find(FrontRoomsSettingsMenu.Key.PadRumbleStrength);
+            Check(rumble != null && rumble.DefaultIndex == 1 && strength != null && strength.Options[strength.DefaultIndex] == "100%"
+                && rows.IndexOf(strength) == rows.IndexOf(rumble) + 1, "HAPTICS: CONTROLLER VIBRATION on by default, VIBRATION STRENGTH 100 % under it");
+            if (zone != null) FrontRoomsSettingsMenu.Set(zone, zone.Options.Length - 1);
+            if (response != null) FrontRoomsSettingsMenu.Set(response, 2);
+            if (vertical != null) FrontRoomsSettingsMenu.Set(vertical, 0);
+            Check(FrontRoomsSettings.PadDeadZonePercent == 25 && FrontRoomsSettings.PadResponse == 2 && FrontRoomsSettings.VerticalLookPercent == 50,
+                "the rows set 25 %, PRECISE and 50 %");
+        }
+        finally
+        {
+            FrontRoomsSettings.SetPadDeadZone(zoneWas);
+            FrontRoomsSettings.SetPadResponse(responseWas);
+            FrontRoomsSettings.SetVerticalLook(verticalWas);
+            FrontRoomsSettings.SetTouchGyroSpeed(gyroWas);
+            InputSystem.settings.defaultDeadzoneMin = dzWas;
+        }
+    }
+
+    // CONTROLLER TYPE (2026-12-11, research section 5 item 17): a pick names the pad's buttons as that family prints them and, for
+    // NINTENDO, moves the menus' confirm and back; AUTO leaves the pad's own report; the tests' overrides beat a pick.
+    static void PadType()
+    {
+        var pickWas = FrontRoomsSettings.PadFamilyPick;
+        var psWas = FrontRoomsInput.PlayStationPadOverride;
+        var nintendoWas = FrontRoomsInput.NintendoPadOverride;
+        try
+        {
+            FrontRoomsInput.PlayStationPadOverride = null;
+            FrontRoomsInput.NintendoPadOverride = null;
+            FrontRoomsSettings.SetPadFamilyPick(2);
+            Check(FrontRoomsInput.PlayStationPad && !FrontRoomsInput.NintendoPad && FrontRoomsInput.PadNames == 1, "PLAYSTATION: shape names (PadNames " + FrontRoomsInput.PadNames + ")");
+            FrontRoomsSettings.SetPadFamilyPick(3);
+            Check(FrontRoomsInput.NintendoPad && !FrontRoomsInput.PlayStationPad && FrontRoomsInput.ConfirmButton == FrontRoomsInput.PadButton.East
+                && FrontRoomsInput.BackButton == FrontRoomsInput.PadButton.South, "NINTENDO: A confirms on the right, B goes back at the bottom");
+            FrontRoomsSettings.SetPadFamilyPick(1);
+            Check(!FrontRoomsInput.PlayStationPad && !FrontRoomsInput.NintendoPad && FrontRoomsInput.ConfirmButton == FrontRoomsInput.PadButton.South, "XBOX: A B X Y, A confirms at the bottom");
+            FrontRoomsInput.PlayStationPadOverride = false;
+            FrontRoomsSettings.SetPadFamilyPick(2);
+            Check(!FrontRoomsInput.PlayStationPad, "a test's override beats the pick");
+            var rows = FrontRoomsSettingsMenu.Rows(FrontRoomsSettingsMenu.Tab.Controls);
+            var row = rows.Find(r => r.Key == FrontRoomsSettingsMenu.Key.PadType);
+            Check(row != null && row.Options.Length == 4 && row.Options[0] == "AUTO" && row.DefaultIndex == 0, "the CONTROLLER TYPE row: AUTO . XBOX . PLAYSTATION . NINTENDO, AUTO by default");
+            if (row != null) FrontRoomsSettingsMenu.Set(row, 0);
+            Check(FrontRoomsSettings.PadFamilyPick == 0, "AUTO again from the row");
+        }
+        finally
+        {
+            FrontRoomsSettings.SetPadFamilyPick(pickWas);
+            FrontRoomsInput.PlayStationPadOverride = psWas;
+            FrontRoomsInput.NintendoPadOverride = nintendoWas;
+        }
+    }
+
+    // PHONE rebindable (2026-12-11, research section 5 item 14): Tab and Y are targets, the phone's own names and its key hint
+    // follow them, and a swap trades keys as for any action.
+    static void PhoneKey()
+    {
+        FrontRoomsInput.ResetAllBinds();
+        FrontRoomsInput.ResetAllPadBinds();
+        Check(FrontRoomsKeyMapView.ActionOf(Bind.Phone) == "PHONE" && !FrontRoomsInput.IsPad(Bind.Phone) && FrontRoomsInput.IsPad(Bind.PadPhone)
+            && Array.IndexOf(FrontRoomsInput.Binds, Bind.Phone) >= 0, "PHONE: a key target and a pad target, named PHONE");
+        FrontRoomsInput.Assign(Bind.Phone, "<Keyboard>/p");
+        Check(Eq(FrontRoomsInput.PathOf(Bind.Phone), "<Keyboard>/p") && FrontRoomsPhone.KeyName == "P" && PlayerPrefs.GetString(TestPrefKey) == "Phone=<Keyboard>/p",
+            "PHONE on P: the phone's own name says P, saved under its name (" + PlayerPrefs.GetString(TestPrefKey) + ")");
+        FrontRoomsInput.SwapInto(Bind.Use, "<Keyboard>/p");
+        Check(Eq(FrontRoomsInput.PathOf(Bind.Use), "<Keyboard>/p") && Eq(FrontRoomsInput.PathOf(Bind.Phone), "<Keyboard>/e"), "swap: USE takes P, PHONE takes E");
+        FrontRoomsInput.ResetAllBinds();
+        Check(Eq(FrontRoomsInput.PathOf(Bind.Phone), "<Keyboard>/tab") && FrontRoomsPhone.KeyName == "TAB" && FrontRoomsInput.AllDefault, "DEFAULTS puts PHONE back on Tab");
+        FrontRoomsInput.Assign(Bind.PadPhone, "<Gamepad>/buttonWest");
+        Check(Eq(FrontRoomsInput.PathOf(Bind.PadPhone), "<Gamepad>/buttonWest") && FrontRoomsPhone.PadName == "X", "the pad's PHONE on X, and the phone says X");
+        FrontRoomsInput.ResetAllPadBinds();
+        Check(FrontRoomsInput.PadAllDefault && FrontRoomsPhone.PadName == "Y", "the pad's DEFAULTS puts PHONE back on Y");
+    }
+
     static void DeviceState()
     {
         var pad = InputSystem.AddDevice<Gamepad>("KeyBindingTests Gamepad");

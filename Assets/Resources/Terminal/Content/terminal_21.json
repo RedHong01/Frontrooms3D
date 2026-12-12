@@ -1,5 +1,5 @@
 {
- "_about": "PLACEHOLDER words by level design (account A, local_6d3db2ae, 2026-12-09) for Red's reception desk, on tutorial design's beats (research/tutorial/10_proposal.md section 3b) without the cradle Red ruled out, and Red's answer relayed by tutorial design: the cabinet locked at first and unlocked by an unlock step inside the computer (MAP_GENERATION.md 'Reception gate'; FrontRoomsMapWorld.ReceptionDesk.cs). Narrative design owns this file and replaces it whole; plain ASCII; the shape is interoffice.json's. Set 20 shows while the last guard's phone (the VISITOR) still lies on the guard's desk behind the counter; set 21 with it in the hand, where opening memo 0 (the visitor's pass) signs in and opening memo 1 (Unlock key cabinet) unlocks the cabinet, so those two stay first and in that order in set 21; it stays after the unlock (one set with the phone in the hand, so the phone files each memo once). The two building memos are interoffice.json's, word for word. Layout limits (the C20 block type, 80 cells): MAIN headline at most 6 characters, its second line at most 8.",
+ "_about": "Signed by narrative design (叙事设计, account B, local_12e8bc8c, 2026-12-11) from level design's 12-09 placeholders (account A, local_6d3db2ae) for Red's reception desk, on tutorial design's beats (research/tutorial/10_proposal.md section 3b), and Red's answer relayed by tutorial design: the cabinet locked at first and unlocked by an unlock step inside the computer (MAP_GENERATION.md 'Reception gate'; FrontRoomsMapWorld.ReceptionDesk.cs). Narrative design owns this file and replaces it whole; plain ASCII; the shape is interoffice.json's. Set 20 shows while the last guard's phone (the VISITOR) still lies on the guard's desk behind the counter; set 21 with it in the hand, where opening memo 0 (the visitor's pass) signs in and opening memo 1 (Unlock key cabinet) unlocks the cabinet, so those two stay first and in that order in set 21; it stays after the unlock (one set with the phone in the hand, so the phone files each memo once). The two building memos are interoffice.json's, word for word. Layout limits (the C20 block type, 80 cells): MAIN headline at most 6 characters, its second line at most 8. Languages: WorldText/<code>/Terminal/Content/ copies built by narrative's build_terminal_langs.py.",
  "program": "VISITOR REGISTER",
  "titles": {
   "main": "Main Menu",
@@ -58,7 +58,7 @@
     },
     {
      "label": "STATE:",
-     "value": "UNLOCKED {CLOCK}"
+     "value": "Unlocked {CLOCK}"
     }
    ],
    "body": [
@@ -170,7 +170,7 @@
   "columns": [
    "Hook",
    "Key",
-   "Floor",
+   "Level",
    "Tag",
    "Status"
   ],
@@ -178,7 +178,7 @@
    {
     "job": "08",
     "document": "Lobby doors (opens the reception)",
-    "owner": "Floor 1",
+    "owner": "Level 0",
     "pages": "Round",
     "status": "Locked",
     "message": "Hangs on hook 8 of the key cabinet behind this desk."
@@ -186,7 +186,7 @@
    {
     "job": "11",
     "document": "Stair A (the way down)",
-    "owner": "Floor 1",
+    "owner": "Level 0",
     "pages": "Long",
     "status": "Locked",
     "message": "Hangs on hook 11 of the key cabinet behind this desk."

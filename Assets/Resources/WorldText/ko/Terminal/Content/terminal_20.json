@@ -1,0 +1,217 @@
+{
+  "_about": "VISITOR REGISTER, ko (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand.",
+  "program": "VISITOR REGISTER",
+  "titles": {
+    "main": "주 메뉴",
+    "doc": "쪽 읽기",
+    "list": "열쇠 대장",
+    "help": "도움말"
+  },
+  "main": {
+    "headline": "데스크",
+    "second": "방문 기록",
+    "secondNone": "방문 기록",
+    "listItem": "열쇠 대장",
+    "listMessage": "각 열쇠의 보관 위치를 봅니다.",
+    "helpItem": "도움말",
+    "helpMessage": "각 키의 기능을 봅니다."
+  },
+  "memos": [
+    {
+      "index": "방문 기록",
+      "date": "{DATE_NOW}",
+      "message": "방문객으로 명부에 기록합니다.",
+      "head": [
+        {
+          "label": "위치:",
+          "value": "정문 경비 데스크"
+        },
+        {
+          "label": "날짜:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "시각:",
+          "value": "{CLOCK}"
+        }
+      ],
+      "body": [
+        "경비원의 VISITOR 전화기가 경비 데스크 위에 놓여 있습니다.",
+        "먼저 전화기를 집으십시오. 손에 들고 있어야 단말기가 작동합니다.",
+        "",
+        "그다음 방문 기록을 하고, 이 데스크 뒤쪽 벽의 열쇠함 잠금을 해제하십시오."
+      ],
+      "sign": "경비부"
+    },
+    {
+      "index": "열쇠함 잠금 해제",
+      "date": "{DATE_NOW}",
+      "message": "이 데스크 뒤 열쇠함의 잠금을 해제합니다.",
+      "head": [
+        {
+          "label": "장치:",
+          "value": "1번 열쇠함, 데스크 뒤쪽 벽"
+        },
+        {
+          "label": "상태:",
+          "value": "잠김"
+        }
+      ],
+      "body": [
+        "먼저 경비 데스크에서 경비원의 VISITOR 전화기를 집으십시오.",
+        "VISITOR 전화기를 손에 들고 여기에서 열쇠함 잠금을 해제합니다."
+      ],
+      "sign": "경비부"
+    },
+    {
+      "index": "D.K., 경비부      업무시간 외",
+      "date": "{DATE_BACK4}",
+      "message": "경비부 D.K.의 메모를 읽습니다.",
+      "head": [
+        {
+          "label": "발신:",
+          "value": "D.K., 경비부"
+        },
+        {
+          "label": "수신:",
+          "value": "입주자 전원"
+        },
+        {
+          "label": "날짜:",
+          "value": "{DATE_BACK4}"
+        },
+        {
+          "label": "제목:",
+          "value": "업무시간 외"
+        }
+      ],
+      "body": [
+        "업무시간 외에는 정문을 잠급니다.",
+        "경비 데스크에서 출입을 기록해 주십시오.",
+        "",
+        "모든 열쇠는 반출 기록이 필요합니다.",
+        "",
+        "경비원이 2300부터 0700까지 매시간 순찰합니다."
+      ],
+      "sign": "D.K."
+    },
+    {
+      "index": "R.M., 시설관리부  화재 경보 절차",
+      "date": "{DATE_NOW}",
+      "message": "시설관리부 R.M.의 메모를 읽습니다.",
+      "head": [
+        {
+          "label": "발신:",
+          "value": "R.M., 시설관리부"
+        },
+        {
+          "label": "수신:",
+          "value": "입주자 전원"
+        },
+        {
+          "label": "날짜:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "제목:",
+          "value": "화재 경보 절차"
+        }
+      ],
+      "body": [
+        "화재 경보 시 걸으십시오. 뛰지 마십시오. 게시된 도면을 따라 계단 A로.",
+        "경보가 울리면 층 감시원이 모든 방을 확인합니다.",
+        "",
+        "창문을 깨면 경보가 울립니다.",
+        "",
+        "다음 훈련: {DRILL_MONTH}월 {DRILL_DAY}일 ({DRILL_WEEKDAY}) 오전 10:00."
+      ],
+      "sign": "R.M."
+    }
+  ],
+  "list": {
+    "heading": "열쇠 대장      데스크: 정문      날짜: {DATE_NOW}",
+    "columns": [
+      "고리",
+      "열쇠",
+      "층",
+      "꼬리표",
+      "상태"
+    ],
+    "jobs": [
+      {
+        "job": "08",
+        "document": "로비 문 (이 층으로 나가는 길)",
+        "owner": "0층",
+        "pages": "원형",
+        "status": "잠김",
+        "message": "이 데스크 뒤 열쇠함의 8번 고리에 걸려 있습니다."
+      },
+      {
+        "job": "11",
+        "document": "계단 A (내려가는 길)",
+        "owner": "0층",
+        "pages": "막대형",
+        "status": "잠김",
+        "message": "이 데스크 뒤 열쇠함의 11번 고리에 걸려 있습니다."
+      },
+      {
+        "job": "--",
+        "document": "계단 열쇠, 아래층",
+        "owner": "각 층",
+        "pages": "막대형",
+        "status": "각 경비 데스크",
+        "message": "각 층의 계단 열쇠는 그 층의 경비 데스크에 걸려 있습니다."
+      }
+    ]
+  },
+  "help": {
+    "heading": "키",
+    "rows": [
+      {
+        "action": "Move",
+        "text": "항목 선택"
+      },
+      {
+        "action": "Side",
+        "text": "이전 또는 다음"
+      },
+      {
+        "action": "Select",
+        "text": "선택한 항목 열기"
+      },
+      {
+        "action": "Page",
+        "text": "이전 또는 다음 쪽"
+      },
+      {
+        "action": "Cancel",
+        "text": "한 단계 뒤로"
+      },
+      {
+        "action": "Exit",
+        "text": "{PROGRAM} 종료"
+      },
+      {
+        "action": "Help",
+        "text": "이 도움말"
+      }
+    ]
+  },
+  "words": {
+    "help": "도움말",
+    "select": "선택",
+    "cancel": "취소",
+    "exit": "종료",
+    "page": "쪽",
+    "softSelect": "Enter",
+    "softCancel": "취소",
+    "softHelp": "도움말",
+    "more": "더 보기:",
+    "memoOf": "{M}쪽 중 {N}쪽"
+  },
+  "refusals": {
+    "notAuthorized": "권한 없음: 열쇠 대장은 경비부만 변경할 수 있습니다.",
+    "topOfData": "목록의 처음: 이전 쪽이 없습니다.",
+    "bottomOfData": "목록의 끝: 다음 쪽이 없습니다."
+  }
+}

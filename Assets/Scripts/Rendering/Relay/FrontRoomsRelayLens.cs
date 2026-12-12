@@ -5,10 +5,14 @@ using UnityEngine;
 /// glass, set deep in the hood; one hot core that falls away, never a lit panel.
 /// The level is driven ONLY by the rig's MotionState, the time in it, latched Search snaps and door blows. It never
 /// reads the distance to the player, the warning stage, a path length or the light around it: a state light, never
-/// a radar (the EditMode test runs the same script with the camera at 2 m and at 30 m and compares the series).
+/// a radar (the EditMode test runs the same script with the camera at 2 m and at 30 m and compares the series). One
+/// exception (A97 item 7, the shed look; structures_assets/lamp_territory/shed_look/design.md 6): InShed, whether the cell
+/// under the Relay is in a shed lamp circuit (the dark the player already sees, its own cell only, never distance, stage or
+/// path), lifts the standby from 0.06 to ShedStandbyLevel 0.15 over 0.8 s, back over 1.0 s, in Listen and Search only: in
+/// the dark it leaves, its one lamp eye still reads, far under a troffer lens (2.2 % of one) and under the 0.10 transition.
 ///
-///   IdleListen  0.06 standby; from a lit state a 1.0 s phosphor decay
-///   Search      0.06 base; up to 3 starter attempts in its first 2.5 s, one per latched head snap (to 0.35)
+///   IdleListen  0.06 standby (0.15 in its own shed); from a lit state a 1.0 s phosphor decay
+///   Search      0.06 base (0.15 in its own shed); up to 3 starter attempts in its first 2.5 s, one per latched head snap (to 0.35)
 ///   Walk        0.25 steady, a 1.0 m self-light (none on WebGL)
 ///   Run         strike 0.9 / 0.4 / 1.0 (3 transitions), then steady, a 3 m light
 ///   BreakDoor   1.0; each blow a -8 % shudder (below the 10 % flash threshold); the final blow dips to 0.2
@@ -23,6 +27,8 @@ using UnityEngine;
 public sealed class FrontRoomsRelayLens
 {
     public const float StandbyLevel = .06f, WalkLevel = .25f, FullLevel = 1f;
+    /// <summary>A97 item 7: the standby in the Relay's own shed circuit (InShed), reached over ShedRiseSeconds, left over ShedFallSeconds.</summary>
+    public const float ShedStandbyLevel = .15f, ShedRiseSeconds = .8f, ShedFallSeconds = 1f;
     public const float TransitionThreshold = .10f, WindowSeconds = 1f, ReducedEnvelopeSeconds = .5f;
     public const int MaxTransitionsPerWindow = 3;
     /// <summary>Full, as a material colour would be set (gamma): 0.36 x Troffer_Lens (2.2, 2.1, 1.8) per channel, about 0.11 of
@@ -59,6 +65,14 @@ public sealed class FrontRoomsRelayLens
     int searchPulses;
     bool reducedSearchSwell;
 
+    // the standby now: 0.06, or toward ShedStandbyLevel while InShed (Listen and Search take it as their base every Tick)
+    float standby = StandbyLevel;
+
+    /// <summary>A97 item 7: the cell under the Relay is in a shed lamp circuit (FrontRoomsRelayRig sets it from the map's IsShed). Set before Tick.</summary>
+    public bool InShed { get; set; }
+    /// <summary>The standby level now (0.06 .. ShedStandbyLevel).</summary>
+    public float Standby => standby;
+
     readonly Limiter lensOut = new Limiter(StandbyLevel);
     readonly Limiter lightOut = new Limiter(0f);
     float clock;
@@ -79,6 +93,7 @@ public sealed class FrontRoomsRelayLens
         queueHead = queueCount = 0; segActive = false;
         state = FrontRoomsRelayRig.MotionState.IdleListen; hasState = true; stateTime = 0f;
         baseLevel = StandbyLevel; approachSeconds = 1f; envelope = StandbyLevel;
+        standby = StandbyLevel;
         lensOut.Reset(StandbyLevel);
         lightOut.Reset(0f);
         searchPulses = 0; reducedSearchSwell = false;
@@ -139,7 +154,7 @@ public sealed class FrontRoomsRelayLens
         {
             case FrontRoomsRelayRig.MotionState.IdleListen:
             case FrontRoomsRelayRig.MotionState.Search:
-                baseLevel = StandbyLevel; approachSeconds = 1f;        // the phosphor decay
+                baseLevel = standby; approachSeconds = 1f;        // the phosphor decay
                 break;
             case FrontRoomsRelayRig.MotionState.Walk:
                 baseLevel = WalkLevel; approachSeconds = .3f;
@@ -172,6 +187,16 @@ public sealed class FrontRoomsRelayLens
         if (!hasState) { hasState = true; state = next; EnterState(next, reduceFlashing); }
         else if (next != state) EnterState(next, reduceFlashing);
         stateTime += dt;
+
+        // ---- the shed standby (A97 item 7): 0.06 <-> 0.15 at 0.09 per 0.8 s up, per 1.0 s down; Listen and Search follow it
+        var standbyTo = InShed ? ShedStandbyLevel : StandbyLevel;
+        if (standby != standbyTo)
+        {
+            var seconds = standbyTo > standby ? ShedRiseSeconds : ShedFallSeconds;
+            standby = Mathf.MoveTowards(standby, standbyTo, (ShedStandbyLevel - StandbyLevel) * dt / seconds);
+        }
+        if (state == FrontRoomsRelayRig.MotionState.IdleListen || (state == FrontRoomsRelayRig.MotionState.Search && !reducedSearchSwell))
+            baseLevel = standby;
 
         // ---- envelope: queued segments, then the state's base level
         var left = dt;

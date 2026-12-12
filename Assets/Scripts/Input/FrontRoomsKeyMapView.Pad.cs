@@ -174,7 +174,7 @@ public sealed partial class FrontRoomsKeyMapView
     /// The pad's callouts, in reading order: the right column from USE (the focus when the page opens), then the left
     /// column, then SETTINGS over the pad. Every leader is one straight segment to its control's edge on the control's middle
     /// row or column and crosses no control; it starts inside the label's bar, so the chosen one meets it. Free by default, with
-    /// no label: X, Y, RB, LT, VIEW, R3 and the d-pad's left and right.
+    /// no label: X, Y, RB, VIEW, R3 and the d-pad's left and right.
     /// </summary>
     void BuildPadCallouts()
     {
@@ -188,11 +188,25 @@ public sealed partial class FrontRoomsKeyMapView
             new[] { Bind.PadBack });
         Add("ZOOM", true, 868f, 162f, new Vector2(860f, 172f), new Vector2(752f, 172f), PadPath("rightTrigger"),
             "In a close-up, this fills the screen with what you are looking at, and again goes back.", null, new[] { Bind.PadZoom });
+        // PHONE on Y (2026-12-11, research §5 item 14: rebindable; A90 put it on Y), between ZOOM and BACK in the right column, its
+        // leader on Y's middle row (259.5) to its edge (720); View stays its locked second button. Only with the phone in the build.
+        if (FrontRoomsPhone.Exists)
+            Add("PHONE", true, 868f, 236f, new Vector2(860f, 259f), new Vector2(720f, 259f), PadPath("buttonNorth"),
+                "Raises the phone and puts it away again; VIEW does too. RAISE PHONE on the CONTROLS page can make it a hold.", null,
+                new[] { Bind.PadPhone }, PadPath("select"));
         Add("LOOK", true, 868f, 409f, new Vector2(860f, 419f), new Vector2(674f, 419f), PadPath("rightStick"),
             "Turn your head. The further you push, the faster you turn; a small push aims finely.", "THE RIGHT STICK ALWAYS LOOKS", new Bind[0],
             PadPath("rightStick"));
-        // SPRINT keeps L3 as its locked second button (the stick pressed while walking runs too).
-        Add("SPRINT", false, 308f, 205f, new Vector2(316f, 215f), new Vector2(404f, 215f), PadPath("leftShoulder"),
+        // SLOW on LT (2026-12-11, research §5 item 4): level with ZOOM, the pair's other label (平面视觉 VL584: every label hangs
+        // from its leader at its title's cap top), its leader on the trigger's middle row as ZOOM's meets RT.
+        Add("SLOW", false, 308f, 162f, new Vector2(316f, 172f), new Vector2(424f, 172f), PadPath("leftTrigger"),
+            "Hold it to walk slowly at any tilt. Slow steps are not heard; a normal walk is. A door still makes a sound.", null,
+            new[] { Bind.PadSlow });
+        // SPRINT keeps L3 as its locked second button (the stick pressed while walking runs too). Under SLOW (VL584) its desktop
+        // words sit 10 units lower, so its bar clears SLOW's, and its leader meets LB lower in the pill: at row 225 the pill's
+        // round left end is at x 409. Touch keeps LB's middle row: there the stacking puts SPRINT under SLOW on an elbow.
+        var sprintRow = ts < 1f ? 215f : 225f;
+        Add("SPRINT", false, 308f, sprintRow - 10f, new Vector2(316f, sprintRow), new Vector2(ts < 1f ? 404f : 409f, sprintRow), PadPath("leftShoulder"),
             "Hold it to run, forward only. Running is loud: it carries further than a walk.", null,
             new[] { Bind.PadSprint }, FrontRoomsInput.PadLockPath);
         Add("MOVE", false, 308f, 297f, new Vector2(316f, 307f), new Vector2(446f, 307f), PadPath("leftStick"),
@@ -307,10 +321,12 @@ public sealed partial class FrontRoomsKeyMapView
             case "BACK": return FrontRoomsLanguage.T("LEAVES A CLOSE-UP");
             case "ZOOM": return FrontRoomsLanguage.T("CLOSE-UPS");
             case "LOOK": return FrontRoomsLanguage.T("THE RIGHT STICK");
-            case "SPRINT": return FrontRoomsLanguage.T("HOLD · FORWARD ONLY");
+            case "SPRINT": return SprintNote;
+            case "SLOW": return SlowNote;
             case "MOVE": return FrontRoomsLanguage.T(FrontRooms3DGame.BodyDoorsActive ? "HALF TILT · QUIET STEPS" : "HALF TILT · UNHEARD");
             case "ZOOM STEP": return FrontRoomsLanguage.T("D-PAD · CLOSE-UPS");
             case "SETTINGS": return FrontRoomsLanguage.T("PAUSE · BACK");
+            case "PHONE": return PhoneNote;
         }
         return "";
     }
@@ -329,7 +345,7 @@ public sealed partial class FrontRoomsKeyMapView
         // own confirm and back (D6: a Nintendo pad's A and B).
         if (c.Action == "SETTINGS") return FrontRoomsLanguage.F(c.Explain, FrontRoomsInput.PadName(PadButton.Menu)).Replace("{1}", FrontRoomsInput.PadName(PadButton.South));
         if (c.Action == "BACK") return FrontRoomsLanguage.F(c.Explain, FrontRoomsInput.PadName(FrontRoomsInput.ConfirmButton)).Replace("{1}", FrontRoomsInput.PadName(FrontRoomsInput.BackButton));
-        return FrontRoomsLanguage.T(c.Explain);
+        return FrontRoomsLanguage.T(GaitExplain(c) ?? c.Explain);
     }
 
     string PadMeta()

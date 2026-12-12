@@ -17,7 +17,7 @@ using UnityEngine;
 ///   lowered, the docked phone, the charging set or an outlet takes the aim when nothing else has it (FrontRoomsMapWorld.Phone.cs);
 /// - the phone's map: the room the player is in at room level (EnterRoom, with its cells on the first entry and again when its
 ///   layout changed), marks for things seen (the station, stepped into or shown by a plan drawn to scale, the EXIT, the stair
-///   door the floor began at, locked doors tried, the rooms memos were read in), plans stored at the read count (5 s of close-up in all, or the reception gate's read) and filed
+///   door the floor began at, locked doors tried, the rooms memos were read in), plans stored at the read count (5 s of close-up in all, or the reception gate's read; a lost sheet already once it is seen, PhoneStoreSeenSheet) and filed
 ///   with their notes when the close-up shuts, the charger card filed once it is read (the set's close-up shut, or the plain take),
 ///   the conditions that strike notes (a stair key taken, a stair door gone through, a dock), and whether the phone's room is
 ///   dark by its lamps' modes (信息设计's A/B look);
@@ -647,14 +647,45 @@ public sealed partial class FrontRooms3DGame
         return null;
     }
 
-    /// <summary>97 sec. 4.3's document id: plan:n:station, plan:n:landing, plan:n:q16, plan:n:sheet:k (its SHEET A-k).</summary>
+    /// <summary>97 sec. 4.3's document id: plan:n:station, plan:n:landing, plan:n:q16, plan:n:sheet:k (a lost sheet: SheetPlanKey).</summary>
     string PlanKey(string kind, string transcript, FrontRoomsInspectable target)
     {
         var n = floor.ToString(CultureInfo.InvariantCulture);
         if (kind != "sheet") return "plan:" + n + ":" + kind;
         var sheet = sheetDirector != null && target != null ? sheetDirector.SheetOf(target.gameObject) : null;
-        var k = sheet != null ? sheet.input.sheet.ToString(CultureInfo.InvariantCulture) : transcript.Substring("placard_live_".Length);
-        return "plan:" + n + ":sheet:" + k;
+        if (sheet != null) return SheetPlanKey(sheet);
+        // A print the director no longer holds (SheetOf finds every lost sheet still on a wall): its print serial, marked t so it can
+        // never be another sheet's number key (both count from 1).
+        return "plan:" + n + ":sheet:t" + transcript.Substring("placard_live_".Length);
+    }
+
+    /// <summary>
+    /// A lost sheet's document id, plan:n:sheet:k with k the director's number for it (the SHEET lines' #k, never another sheet's in
+    /// the run): the same for its close-up (PlanKey), its store on sight (PhoneStoreSeenSheet) and every re-hang of it (the same
+    /// Sheet). Its Input.sheet, read here before, is 0 for every lost sheet (the drawing numbers the print itself), so all the sheets
+    /// of a floor shared plan:n:sheet:0 and only the first was ever stored.
+    /// </summary>
+    string SheetPlanKey(FrontRoomsLostSheetDirector.Sheet sheet) =>
+        "plan:" + floor.ToString(CultureInfo.InvariantCulture) + ":sheet:" + sheet.number.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// 20_design.md section 10 item 3 (Red 2026-12-09, all as recommended): a lost sheet goes into the phone's records once the
+    /// director's seen latch holds it (Ready, in view, within 6 m for 3 frames: FrontRoomsLostSheetDirector.SheetSeen), not only after
+    /// PlanReadSeconds of its close-up; PH2's count stays for every other plan. The close-up's own store (PhoneStorePlan "sheet" under
+    /// SheetPlanKey), so a later close-up finds it stored and offers PH3's chip at once, and nothing is stored twice; only in a run
+    /// with the phone here (UpdatePhonePlans' rules); once a sheet (a re-hung snapshot is the same sheet under the same key and never
+    /// latches again). One SHEET line (the director's Log) and the store's Event row when it stores.
+    /// </summary>
+    void PhoneStoreSeenSheet(FrontRoomsLostSheetDirector.Sheet sheet)
+    {
+        if (!phoneRun || !FrontRoomsPhoneLink.Present || map == null || sheet == null) return;
+        var key = SheetPlanKey(sheet);
+        if (phonePlanStored.Contains(key)) return;
+        PhoneStorePlan("sheet", null, key, sheet);
+        // the director's own SHEET line (FrontRooms3DGame.LostSheet.cs sets its Log)
+        if (phonePlanStored.Contains(key) && sheetDirector != null && sheetDirector.Log != null)
+            sheetDirector.Log("#" + sheet.number + " stored into the phone on sight as " + key + ", route " + sheet.input.routeCount + " cells"
+                + (sheet.input.endsAtKeyDoor ? " to a key door" : ""));
     }
 
     /// <summary>The reception gate's read (5 s of its close-up, or its look fallback): the station plan is stored, and filed.</summary>
@@ -666,7 +697,8 @@ public sealed partial class FrontRooms3DGame
         if (!phonePlanFiled.Contains(key)) PhoneFilePlan(FrontRoomsInspectCatalog.StationPlacardTranscript(map.ExitLocked), null);
     }
 
-    void PhoneStorePlan(string kind, FrontRoomsInspectable target, string key)
+    // seen: a lost sheet stored on sight (PhoneStoreSeenSheet), which has no close-up target.
+    void PhoneStorePlan(string kind, FrontRoomsInspectable target, string key, FrontRoomsLostSheetDirector.Sheet seen = null)
     {
         if (map == null || !phonePlanStored.Add(key)) return;
         FrontRoomsPhoneLink.Plan plan = null;
@@ -680,7 +712,7 @@ public sealed partial class FrontRooms3DGame
                     plan = map.PhoneLandingPlan(floor, map.CellOf(playerRoot != null ? playerRoot.position : target.transform.position), key);
                 break;
             case "sheet":
-                var sheet = sheetDirector != null && target != null ? sheetDirector.SheetOf(target.gameObject) : null;
+                var sheet = seen ?? (sheetDirector != null && target != null ? sheetDirector.SheetOf(target.gameObject) : null);
                 if (sheet != null) plan = FrontRoomsMapWorld.PhoneSheetPlan(floor, sheet.input, key);
                 break;
             case "terminal":
@@ -698,7 +730,7 @@ public sealed partial class FrontRooms3DGame
         phoneStoredOnce = true;
         // 教程设计's RT (12-09): a note may wait for this floor's first plan on the phone (the VISITOR card's item 2: noteUse plan:n).
         FrontRoomsPhoneLink.Happen("plan:" + floor.ToString(CultureInfo.InvariantCulture));
-        Event("phone", "plan stored on floor " + floor + ": " + plan.source);
+        Event("phone", "plan stored on floor " + floor + ": " + plan.source + (seen != null ? ", on sight" : ""));
     }
 
     /// <summary>

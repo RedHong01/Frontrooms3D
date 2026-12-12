@@ -226,7 +226,8 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
         var sprintHeld = raw.SprintHeld;
         var windedPressed = sprintHeld && !sprintHeldWas && FrontRooms3DGame.PlayerWinded && FrontRoomsPhone.Raised;
         sprintHeldWas = sprintHeld;
-        if (live) RaiseInput(raw, runPressed || windedPressed);
+        // I1: 游戏视觉's hold on the raise input (their take shot of the guard's phone), asked before the input acts.
+        if (live) RaiseInput(raw, runPressed || windedPressed, FrontRoomsPhone.RaiseInputHeld);
         FrontRoomsPhone.TickPose();
         // The drawn lift for this frame, before 游戏视觉's body reads it in its own Update (review 12-04: it read the last frame's).
         if (view != null) view.TickLift();
@@ -238,7 +239,7 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
         if (live) TrackRooms();
     }
 
-    void RaiseInput(FrontRoomsInput.FrameSnapshot raw, bool runPressed)
+    void RaiseInput(FrontRoomsInput.FrameSnapshot raw, bool runPressed, bool inputHeld)
     {
         // N30 from the physical frame only (A78, review F7; GESTURE_SPEC 7; 08:52 "Never in touch mode"): the input mode is no
         // proof (a finger on the phone or in the band keeps a pad's mode) and the frame's hold is merged (the touch thumb OR-ed
@@ -260,6 +261,11 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
             FrontRoomsPhone.Lower();
             return;
         }
+        // I1 (游戏视觉's ask, 2026-12-11 04:4x): while FrontRoomsPhone.RaiseInputHold says so (their take shot of the guard's phone,
+        // from E-down to the landing), every press and touch commit of the raise input is dropped, never queued: TOGGLE and HOLD act
+        // on presses only, so a press held through it waits for its next press. RUN's set-aside above and a raise or lower from code
+        // are not affected; the touch layer starts no bring-back meanwhile (FrontRoomsTouchControls.BandLive).
+        if (inputHeld) return;
         if (FrontRoomsPhoneSettings.HoldToRaise)
         {
             // HOLD: up while held; release lowers at once (also mid-raise), but never closes an open reader: BACK does, then

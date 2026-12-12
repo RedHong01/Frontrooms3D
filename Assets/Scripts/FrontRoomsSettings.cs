@@ -18,10 +18,32 @@ public static class FrontRoomsSettings
     const string TouchOpacityKey = "FrontRooms.Touch.Opacity";
     const string TouchLookSpeedKey = "FrontRooms.Touch.LookSpeed";
     const string TouchInvertLookKey = "FrontRooms.Touch.InvertLook";
+    // The desktop's look (Red 12-11, research/interaction/controls_settings/10_research.md §5 items 1-3): Mac, Windows, WebGL.
+    const string MouseSensitivityKey = "FrontRooms.Desktop.MouseSensitivity";
+    const string InvertMouseKey = "FrontRooms.Desktop.InvertMouse";
+    const string PadLookSpeedKey = "FrontRooms.Desktop.PadLookSpeed";
+    const string InvertPadKey = "FrontRooms.Desktop.InvertPad";
+    // SPRINT and SLOW: HOLD or TOGGLE for a keyboard's and a pad's run and slow walk, on every platform (10_research.md §5 items
+    // 4 and 7). Touch keeps its own RUN row.
+    const string SprintToggleKey = "FrontRooms.Input.SprintToggle";
+    const string SlowToggleKey = "FrontRooms.Input.SlowToggle";
+    // The look's fine tuning (10_research.md §5 items 8, 9 and 16): a pad's dead zone and response, the vertical speed against
+    // the horizontal for every look, and the gyro's speed on a handheld.
+    const string PadDeadZoneKey = "FrontRooms.Input.PadDeadZone";
+    const string PadResponseKey = "FrontRooms.Input.PadResponse";
+    const string VerticalLookKey = "FrontRooms.Input.VerticalLook";
+    const string TouchGyroSpeedKey = "FrontRooms.Touch.GyroSpeed";
+    // CONTROLLER TYPE (10_research.md §5 item 17): the pad family the player picked, for one a browser or Steam reports as generic.
+    const string PadFamilyKey = "FrontRooms.Input.PadFamily";
+    // CONTROLLER VIBRATION (10_research.md §5 item 15): a pad's rumble on the world's moments, and its strength.
+    const string PadRumbleKey = "FrontRooms.Input.PadRumble";
+    const string PadRumbleStrengthKey = "FrontRooms.Input.PadRumbleStrength";
     const string TouchFloatingStickKey = "FrontRooms.Touch.FloatingStick";
     const string TouchSprintSocketKey = "FrontRooms.Touch.SprintSocket";
     const string TouchHapticsKey = "FrontRooms.Touch.Haptics";
     const string TouchHapticsControlsKey = "FrontRooms.Touch.HapticsControls";
+    // HAPTICS › STRENGTH (10_research.md §5 item 15: touch haptics had on and off only).
+    const string TouchHapticsStrengthKey = "FrontRooms.Touch.HapticsStrength";
     const string TouchGyroKey = "FrontRooms.Touch.Gyro";
     const string TouchPhoneByTapKey = "FrontRooms.Touch.PhoneByTap";
     const string PhoneTextKey = "FrontRooms.Phone.TextPercent";
@@ -47,6 +69,36 @@ public static class FrontRoomsSettings
     public static int TouchOpacityPercent { get; private set; } = 34;
     public static int TouchLookSpeedPercent { get; private set; } = 100;
     public static bool TouchInvertLook { get; private set; }
+    /// <summary>Desktop MOUSE SENSITIVITY (%): the mouse's turn per count against the game's own (100). Handhelds keep LOOK SPEED.</summary>
+    public static int MouseSensitivityPercent { get; private set; } = 100;
+    /// <summary>Desktop INVERT MOUSE: moving the mouse up looks down.</summary>
+    public static bool InvertMouse { get; private set; }
+    /// <summary>Desktop CONTROLLER LOOK SPEED (%): the right stick's turn rate against FrontRoomsInput.StickLookRate (160°/s at full tilt).</summary>
+    public static int PadLookSpeedPercent { get; private set; } = 100;
+    /// <summary>Desktop INVERT CONTROLLER: pushing the right stick up looks down.</summary>
+    public static bool InvertPad { get; private set; }
+    /// <summary>SPRINT · TOGGLE: a keyboard's or a pad's SPRINT press starts a run and the next ends it (FrontRoomsInput.GaitLatch).
+    /// Off (HOLD) by default.</summary>
+    public static bool SprintToggle { get; private set; }
+    /// <summary>SLOW · TOGGLE: a keyboard's or a pad's SLOW press starts the slow walk and the next ends it. Off (HOLD) by default.</summary>
+    public static bool SlowToggle { get; private set; }
+    /// <summary>CONTROLLER DEAD ZONE (%): how far both sticks move before they count (the inner dead zone; Unity's own is 12.5).</summary>
+    public static int PadDeadZonePercent { get; private set; } = 12;
+    /// <summary>CONTROLLER RESPONSE: the right stick's tilt to turn rate, 0 LINEAR, 1 CURVED (the squared curve, default), 2 PRECISE.</summary>
+    public static int PadResponse { get; private set; } = 1;
+    /// <summary>VERTICAL LOOK (%): the up and down turn against the left and right one, for the mouse, a pad and the touch drag.</summary>
+    public static int VerticalLookPercent { get; private set; } = 100;
+    /// <summary>GYRO SPEED (%): the gyro's turn against the phone's own (100 = 1:1).</summary>
+    public static int TouchGyroSpeedPercent { get; private set; } = 100;
+    /// <summary>CONTROLLER TYPE: 0 AUTO (the pad's own report, default), 1 XBOX, 2 PLAYSTATION, 3 NINTENDO (FrontRoomsInput.PickedFamily).</summary>
+    public static int PadFamilyPick { get; private set; }
+    /// <summary>CONTROLLER VIBRATION: a pad in use rumbles on the world's moments (FrontRoomsMobileHaptics.PadPulse). On by default,
+    /// as the touch sheet's GAMEPLAY haptics.</summary>
+    public static bool PadRumble { get; private set; } = true;
+    /// <summary>VIBRATION STRENGTH (%): 25 · 50 · 75 · 100, 100 by default.</summary>
+    public static int PadRumblePercent { get; private set; } = 100;
+    /// <summary>The touch sheet's HAPTICS › STRENGTH (%): 25 · 50 · 75 · 100 of each pulse's own intensity, 100 by default.</summary>
+    public static int TouchHapticsPercent { get; private set; } = 100;
     public static bool TouchFloatingStick { get; private set; } = true;
     public static bool TouchSprintSocket { get; private set; } = true;
     /// <summary>Gameplay haptics (doors, glass, the Relay's lock-on, caught).</summary>
@@ -93,6 +145,20 @@ public static class FrontRoomsSettings
         TouchOpacityPercent = SnapTouchOpacity(PlayerPrefs.GetInt(TouchOpacityKey, 34));
         TouchLookSpeedPercent = SnapTouchLookSpeed(PlayerPrefs.GetInt(TouchLookSpeedKey, 100));
         TouchInvertLook = PlayerPrefs.GetInt(TouchInvertLookKey, 0) != 0;
+        MouseSensitivityPercent = SnapMouseSensitivity(PlayerPrefs.GetInt(MouseSensitivityKey, 100));
+        InvertMouse = PlayerPrefs.GetInt(InvertMouseKey, 0) != 0;
+        PadLookSpeedPercent = SnapPadLookSpeed(PlayerPrefs.GetInt(PadLookSpeedKey, 100));
+        InvertPad = PlayerPrefs.GetInt(InvertPadKey, 0) != 0;
+        SprintToggle = PlayerPrefs.GetInt(SprintToggleKey, 0) != 0;
+        SlowToggle = PlayerPrefs.GetInt(SlowToggleKey, 0) != 0;
+        PadDeadZonePercent = SnapTo(PlayerPrefs.GetInt(PadDeadZoneKey, 12), PadDeadZoneStops);
+        PadResponse = Mathf.Clamp(PlayerPrefs.GetInt(PadResponseKey, 1), 0, 2);
+        VerticalLookPercent = SnapTo(PlayerPrefs.GetInt(VerticalLookKey, 100), VerticalLookStops);
+        TouchGyroSpeedPercent = SnapTo(PlayerPrefs.GetInt(TouchGyroSpeedKey, 100), GyroSpeedStops);
+        PadFamilyPick = Mathf.Clamp(PlayerPrefs.GetInt(PadFamilyKey, 0), 0, 3);
+        PadRumble = PlayerPrefs.GetInt(PadRumbleKey, 1) != 0;
+        PadRumblePercent = SnapTo(PlayerPrefs.GetInt(PadRumbleStrengthKey, 100), PadRumbleStops);
+        TouchHapticsPercent = SnapTo(PlayerPrefs.GetInt(TouchHapticsStrengthKey, 100), PadRumbleStops);
         TouchFloatingStick = PlayerPrefs.GetInt(TouchFloatingStickKey, 1) != 0;
         TouchSprintSocket = PlayerPrefs.GetInt(TouchSprintSocketKey, 1) != 0;
         TouchHaptics = PlayerPrefs.GetInt(TouchHapticsKey, 1) != 0;
@@ -157,6 +223,20 @@ public static class FrontRoomsSettings
     }
 
     public static void SetTouchInvertLook(bool on) { TouchInvertLook = on; Save(TouchInvertLookKey, on ? 1 : 0); }
+    public static void SetMouseSensitivity(int percent) { MouseSensitivityPercent = SnapMouseSensitivity(percent); Save(MouseSensitivityKey, MouseSensitivityPercent); }
+    public static void SetInvertMouse(bool on) { InvertMouse = on; Save(InvertMouseKey, on ? 1 : 0); }
+    public static void SetPadLookSpeed(int percent) { PadLookSpeedPercent = SnapPadLookSpeed(percent); Save(PadLookSpeedKey, PadLookSpeedPercent); }
+    public static void SetInvertPad(bool on) { InvertPad = on; Save(InvertPadKey, on ? 1 : 0); }
+    public static void SetSprintToggle(bool on) { SprintToggle = on; Save(SprintToggleKey, on ? 1 : 0); }
+    public static void SetSlowToggle(bool on) { SlowToggle = on; Save(SlowToggleKey, on ? 1 : 0); }
+    public static void SetPadDeadZone(int percent) { PadDeadZonePercent = SnapTo(percent, PadDeadZoneStops); Save(PadDeadZoneKey, PadDeadZonePercent); }
+    public static void SetPadResponse(int response) { PadResponse = Mathf.Clamp(response, 0, 2); Save(PadResponseKey, PadResponse); }
+    public static void SetVerticalLook(int percent) { VerticalLookPercent = SnapTo(percent, VerticalLookStops); Save(VerticalLookKey, VerticalLookPercent); }
+    public static void SetTouchGyroSpeed(int percent) { TouchGyroSpeedPercent = SnapTo(percent, GyroSpeedStops); Save(TouchGyroSpeedKey, TouchGyroSpeedPercent); }
+    public static void SetPadFamilyPick(int family) { PadFamilyPick = Mathf.Clamp(family, 0, 3); Save(PadFamilyKey, PadFamilyPick); }
+    public static void SetPadRumble(bool on) { PadRumble = on; Save(PadRumbleKey, on ? 1 : 0); }
+    public static void SetPadRumbleStrength(int percent) { PadRumblePercent = SnapTo(percent, PadRumbleStops); Save(PadRumbleStrengthKey, PadRumblePercent); }
+    public static void SetTouchHapticsStrength(int percent) { TouchHapticsPercent = SnapTo(percent, PadRumbleStops); Save(TouchHapticsStrengthKey, TouchHapticsPercent); }
     public static void SetTouchFloatingStick(bool on) { TouchFloatingStick = on; Save(TouchFloatingStickKey, on ? 1 : 0); }
     public static void SetTouchSprintSocket(bool on) { TouchSprintSocket = on; Save(TouchSprintSocketKey, on ? 1 : 0); }
     public static void SetTouchPhoneByTap(bool on) { TouchPhoneByTap = on; Save(TouchPhoneByTapKey, on ? 1 : 0); }
@@ -185,6 +265,20 @@ public static class FrontRoomsSettings
     static int SnapTouchScale(int percent) => SnapTo(percent, 80, 100, 120, 140);
     static int SnapTouchOpacity(int percent) => SnapTo(percent, 20, 34, 50, 65);
     static int SnapTouchLookSpeed(int percent) => SnapTo(percent, 60, 80, 100, 120, 150);
+    /// <summary>MOUSE SENSITIVITY's stops (IA.md: 25-200 %; XAG 107 asks at least half and one and a half times).</summary>
+    public static readonly int[] MouseSensitivityStops = { 25, 50, 75, 100, 125, 150, 200 };
+    /// <summary>CONTROLLER LOOK SPEED's stops (half to one and a half times 160°/s).</summary>
+    public static readonly int[] PadLookSpeedStops = { 50, 75, 100, 125, 150 };
+    /// <summary>CONTROLLER DEAD ZONE's stops: 4 % for a tight new pad to 25 % for a worn one that drifts.</summary>
+    public static readonly int[] PadDeadZoneStops = { 4, 8, 12, 16, 20, 25 };
+    /// <summary>VERTICAL LOOK's stops (half to one and a half times the horizontal turn).</summary>
+    public static readonly int[] VerticalLookStops = { 50, 75, 100, 125, 150 };
+    /// <summary>VIBRATION STRENGTH's stops.</summary>
+    public static readonly int[] PadRumbleStops = { 25, 50, 75, 100 };
+    /// <summary>GYRO SPEED's stops (half to twice the phone's own turn).</summary>
+    public static readonly int[] GyroSpeedStops = { 50, 75, 100, 150, 200 };
+    static int SnapMouseSensitivity(int percent) => SnapTo(percent, MouseSensitivityStops);
+    static int SnapPadLookSpeed(int percent) => SnapTo(percent, PadLookSpeedStops);
 
     static int SnapTo(int value, params int[] steps)
     {

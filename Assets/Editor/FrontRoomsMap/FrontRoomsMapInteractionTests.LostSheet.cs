@@ -15,7 +15,19 @@ using UnityEngine;
 // the plain wall, the pose, the distance and cone from the crossing, the keep-clear box, the built doors' leaves, the fixtures, out of
 // sight from the eye and in sight from its own cell; the input against the map and the field; the parent and a seen sheet hung again
 // after its chunk is rebuilt, forgotten after a shift; the director's own hang at stage 2, held by the Relay, one at a time, withdrawn
-// at the leg's end; the visual line's Hang on the input when their package is in the project). Editor script: ASCII only, no tuples.
+// at the leg's end; the visual line's Hang on the input when their package is in the project),
+// SheetKeyDoorRows (v2, 20_design.md section 10 item 3, Red 2026-12-09: on the held floor's every plain-walled cell side the lost
+// sheet's input keeps a route that reaches the goal on the sheet, ends any other at the last door it crosses before it leaves the
+// window, flagged as the drawer reads it, and leaves one with no such door to its MATCH LINE; EgressInput, the office terminals' page,
+// unchanged; each kind seen on the run seed's floors; the drawer's own notes on key-door inputs; v3, the window moved: WindowFor's
+// size and turn, YOU ARE HERE at least the game visual line's N = 2 cells in from every edge (SheetReaderInset pinned to it), the
+// offset checked by brute force over every offset on the route without the field's dead end, a moved window that would end the route
+// short with no door giving way to the centred one, a short end only where the centred window has one, its cells EgressInput's
+// reading of the map; each end tallied under the moved window and under the centred one, the key doors on the reader's own cell
+// counted),
+// SheetSeenStore (v2: the run's own SheetSeen wiring; a seen sheet is in the phone's records under its close-up's key before any
+// close-up, in a phone run with the phone present only, once, and still keyed so past MaxSnapshots). Editor script: ASCII only, no
+// tuples.
 public static partial class FrontRoomsMapInteractionTests
 {
     static void LostSheetRows(List<GameObject> roots, FrontRoomsLevelProfile profile, List<BsFloor> floors, FloorStationTemplate waiting, FloorStationTemplate desk)
@@ -406,6 +418,8 @@ public static partial class FrontRoomsMapInteractionTests
             driver.Bind(world, null);
             driver.TickForTools(Dt);
             var way = driver.Way;
+            // v2's key door first, on the map as held (the rows below rebuild and shift its chunks)
+            SheetKeyDoorRows(roots, profile, floors, waiting, desk, world, f, way);
             var director = new FrontRoomsLostSheetDirector(world, () => way, () => f.floor, null) { Hang = SheetStandIn, Ready = r => r != null };
             try { SheetWorldRows(world, f, way, director, label1); }
             finally { director.Dispose(); }
@@ -621,6 +635,9 @@ public static partial class FrontRoomsMapInteractionTests
             label1 + "from " + eyeCell + ": nothing at stage 1, held by the Relay, then sheet #" + (live != null ? live.number.ToString() : "-") + " at " + (live != null ? live.spot.ToString() : "-") + " hung out of sight at stage 2 ("
             + director.LastHangMs.ToString("0.0") + " ms), no second while it was live, withdrawn unseen at the leg's end" + (timeBad.Count > 0 ? ": " + string.Join("; ", timeBad.ToArray()) : ""));
 
+        // 6. v2: a sheet seen goes into the phone's records on sight (away from the chunk row 3 shifted).
+        SheetSeenStore(world, f, way, found, owner, label1);
+
         // 5. The visual line's own Hang takes the input (when their package is in this project).
         if (Resources.Load<TextAsset>(FrontRoomsEgressSheet.LayoutPath) == null)
         {
@@ -649,4 +666,734 @@ public static partial class FrontRoomsMapInteractionTests
 
     static bool SameSide(FrontRoomsEgressSheet.Side a, FrontRoomsEgressSheet.Side b) =>
         a.kind == b.kind && a.door == b.door && Mathf.Abs(a.at - b.at) < 1e-4f && Mathf.Abs(a.width - b.width) < 1e-4f;
+
+    // ---------- v2 (20_design.md section 10 item 3; Red 2026-12-09, all as recommended): the key door, the store on sight ----------
+
+    // A lost sheet's route: to the goal inside the window, to a key door, to the first cell outside the window (the MATCH LINE), or
+    // short of the window's edge where the field stops, with no door to end at.
+    const int SheetToGoal = 0, SheetKeyDoor = 1, SheetMatchLine = 2, SheetShort = 3;
+    static readonly string[] SheetRouteKinds = { "to the goal", "to a key door", "to the match line", "short of the edge, no door" };
+
+    // v3 (the window moved): the tallies over the sampled spots. Each end under the lost sheet's own window (kinds) and, from the same
+    // spots, under the centred one (kindsCentred: the 19:01 sheet, EgressInput's window and walk, then its last door); the key doors on
+    // an edge of the reader's own cell under each; how A's rule chose (byGoal: rule 1, the route held to the goal; byRun: rule 2, the
+    // longest leading run); the windows moved and the most they moved across and deep (the reader's frame); the readers exactly
+    // SheetAgreedInset from an edge; the spots where the brute force's fixed tie-break had to choose; the spots where A's window would
+    // have ended the route short with no door (the field's dead end on the sheet) and the centred one was kept (keptCentred).
+    sealed class SheetWindowTally
+    {
+        public readonly int[] kinds = new int[4], kindsCentred = new int[4];
+        public int byGoal, byRun, ties, windowsMoved, maxAcross, maxDeep, atInset, adjacent, adjacentCentred, keptCentred;
+    }
+
+    // The game visual line's N (2026-12-11): YOU ARE HERE at least this many cells in from every edge of the lost sheet's window (ring,
+    // halo and label keep-off). The checks read it, not FrontRoomsMapWorld.SheetReaderInset, and the row fails when the two differ, so
+    // the map's constant is what is tested.
+    const int SheetAgreedInset = 2;
+
+    // The held floor first, on the map as held; then, while a kind is still missing, the same run seed's other floors (each held as
+    // SheetWorld holds its floor, dropped after). Then the drawer's own notes on some of the key-door inputs.
+    static void SheetKeyDoorRows(List<GameObject> roots, FrontRoomsLevelProfile profile, List<BsFloor> floors, FloorStationTemplate waiting, FloorStationTemplate desk,
+        FrontRoomsMapWorld world, BsFloor f, FrontRoomsWayfinding way)
+    {
+        const string label = "sheet key door (v2): ";
+        try { SheetKeyDoorSampled(roots, profile, floors, waiting, desk, world, f, way, label); }
+        catch (Exception e) { Check(false, label + "exception: " + e.GetType().Name + " " + e.Message + "\n" + e.StackTrace); }
+    }
+
+    static void SheetKeyDoorSampled(List<GameObject> roots, FrontRoomsLevelProfile profile, List<BsFloor> floors, FloorStationTemplate waiting, FloorStationTemplate desk,
+        FrontRoomsMapWorld world, BsFloor f, FrontRoomsWayfinding way, string label)
+    {
+        const int radius = 24;
+        var tally = new SheetWindowTally();
+        var counts = tally.kinds;
+        var bad = new List<string>();
+        var keyInputs = new List<FrontRoomsEgressSheet.Input>();
+        var sampled = new List<string>();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        // the map's N against the agreed one (read into a local: two constants compared would make a constant condition)
+        var mapInset = FrontRoomsMapWorld.SheetReaderInset;
+        if (mapInset != SheetAgreedInset) bad.Add("FrontRoomsMapWorld.SheetReaderInset is " + mapInset + ", the game visual line's N is " + SheetAgreedInset + " (2026-12-11)");
+        sampled.Add(f.Tag + ": " + SheetKeyDoorSamples(world, f.floor, way, f.door, radius, f.Tag, tally, bad, keyInputs));
+        var period = 761f;
+        foreach (var other in floors)
+        {
+            if (counts[SheetToGoal] > 0 && counts[SheetKeyDoor] > 0 && counts[SheetMatchLine] > 0) break;
+            if (other.runSeed != f.runSeed || other.floor == f.floor || period > 766f) continue;
+            var w = BsWorld(roots, profile, other, waiting, desk, period, "sheet key door " + other.Tag, out _, out _, out _, out _);
+            period += 2f;
+            var driver = w.gameObject.AddComponent<FrontRoomsWayCueDriver>();
+            try
+            {
+                driver.Bind(w, null);
+                driver.TickForTools(Dt);
+                sampled.Add(other.Tag + ": " + SheetKeyDoorSamples(w, other.floor, driver.Way, other.door, radius, other.Tag, tally, bad, keyInputs));
+            }
+            finally
+            {
+                driver.Unbind();
+                DropWorld(roots, w);
+            }
+        }
+        var each = counts[SheetToGoal] > 0 && counts[SheetKeyDoor] > 0 && counts[SheetMatchLine] > 0;
+        // the moved window shows the goal at least wherever the centred one did, and the fixed tie-break never has to choose
+        if (counts[SheetToGoal] < tally.kindsCentred[SheetToGoal]) bad.Add("the goal on the sheet " + counts[SheetToGoal] + " times, the centred window " + tally.kindsCentred[SheetToGoal]);
+        if (tally.ties > 0) bad.Add("the brute force's tie-break chose at " + tally.ties + " spots (the map's clamp is unique: never)");
+        var seed = f.runSeed == profile.generation.seed ? "the shipped seed " + f.runSeed : "run seed " + f.runSeed + " (the profile's is " + profile.generation.seed + ")";
+        var moved = new List<string>();
+        var centred = new List<string>();
+        for (var k = 0; k < counts.Length; k++)
+        {
+            moved.Add(SheetRouteKinds[k] + " " + counts[k]);
+            centred.Add(SheetRouteKinds[k] + " " + tally.kindsCentred[k]);
+        }
+        var beyondOnSheet = keyInputs.Count(ki => SheetInWindow(ki, ki.route[ki.routeCount - 1]));
+        var inset = SheetAgreedInset;
+        Check(bad.Count == 0 && each,
+            label + seed + ", every plain-walled side of the built cells within " + radius + " of the door (" + string.Join(", ", sampled.ToArray()) + " samples, "
+            + watch.Elapsed.TotalSeconds.ToString("0.0") + " s). v3, the window moved: WindowFor's size and turn, YOU ARE HERE at least " + inset + " cells in from every edge "
+            + "(SheetReaderInset " + mapInset + ", the game visual line's N " + SheetAgreedInset + "), "
+            + "at the offset A's rule gives by brute force over every offset on the calm route up to its last routed cell, the field's dead end left out (rule 1, the route held to the goal, at "
+            + tally.byGoal + " spots, exactly those with the goal on the moved sheet; rule 2, the longest leading run, at "
+            + tally.byRun + "; the fixed tie-break chose at " + tally.ties + "), the centred window kept where that one would end the route short with no door (the dead end on the sheet) at "
+            + tally.keptCentred + "; moved at " + tally.windowsMoved + " (at most " + tally.maxAcross + " cells across, " + tally.maxDeep
+            + " deep), YOU ARE HERE exactly " + inset + " from an edge at " + tally.atInset + ". Under the moved window: " + string.Join(", ", moved.ToArray()) + " ("
+            + tally.adjacent + " of the key doors on an edge of the reader's own cell, " + beyondOnSheet + " with the cell beyond on the sheet); under the centred one, the same spots: "
+            + string.Join(", ", centred.ToArray()) + " (" + tally.adjacentCentred + " on the reader's own cell). "
+            + "Its cells are EgressInput's reading of the map over that window, its goal, pose and EXIT EgressInput's. A route that reaches the goal on the sheet is kept, flag false; "
+            + "one that does not ends just past the last door (not the EXIT's) it crosses while its cells are on the sheet, flagged, every earlier cell inside the window, "
+            + "the drawer's KeyDoorOf passing, no door after it before the edge, KeyDoorAtReader exactly when that door is the route's step 0, the phone's copy stopping at that door "
+            + "when the cell beyond it is on the sheet and running on past the paper only from a door on the window's edge; one with no such door keeps its MATCH LINE (or "
+            + "its short end), flag false, a short end only under the centred window where the centred sheet has one too (no centred MATCH LINE turned short); "
+            + "whatever the centred window held to the goal the moved one holds, and a key door on the reader's cell only where the centred window had one; "
+            + "EgressInput (the office terminals' FLOOR PLAN page) is WindowFor's centred window with the field's own walk and the flag false at every sample"
+            + (each ? "" : "; a kind is MISSING: widen the sample") + (bad.Count > 0 ? ": " + string.Join("; ", bad.Take(6).ToArray()) : ""));
+        SheetKeyDoorDrawn(keyInputs, label);
+    }
+
+    // Every plain-walled side of every built cell within `radius` of `around` (a sheet hangs on a plain wall), each checked by
+    // SheetKeyDoorSample. Returns how many.
+    static int SheetKeyDoorSamples(FrontRoomsMapWorld world, int floor, FrontRoomsWayfinding way, GridCoord around, int radius, string tag, SheetWindowTally tally, List<string> bad,
+        List<FrontRoomsEgressSheet.Input> keyInputs)
+    {
+        GridCoord target = default;
+        var hasTarget = way != null && way.TryGetTarget(out target, out _);
+        var n = 0;
+        for (var y = around.y - radius; y <= around.y + radius; y++)
+        for (var x = around.x - radius; x <= around.x + radius; x++)
+        {
+            var cell = new GridCoord(x, y);
+            if (!world.IsBuilt(cell)) continue;
+            for (var dir = 0; dir < 4; dir++)
+            {
+                if (world.SheetEdge(cell, FrontRoomsLostSheet.Step(cell, dir)) != EdgeKind.Wall) continue;
+                n++;
+                var why = SheetKeyDoorSample(world, floor, way, cell, dir, hasTarget, target, tally, keyInputs);
+                if (why != null && bad.Count < 12) bad.Add(tag + " " + cell + " " + "ENWS"[dir] + ": " + why);
+            }
+        }
+        return n;
+    }
+
+    // One sheet cell and wall side, by its own reading of the map. EgressInput (the office terminals' page): WindowFor's centred window,
+    // the field's own walk over it (to the goal, to the first cell outside the window, or as far as the field leads), the flag false.
+    // LostSheetInput (v3): WindowFor's size, YOU ARE HERE at least SheetAgreedInset cells in from each edge, at the offset A's rule gives
+    // by brute force (SheetWindowBrute, on the route without the field's dead end), unless the route over that window would end short
+    // of its edge with no door (SheetRectEndKind, off the map alone), when it is the centred window; its cells EgressInput's reading of
+    // the map over that window (SheetCellsWrong); over it, it keeps a route that reaches the goal, ends any other just past the LAST door
+    // (by the map's SheetEdge, which the input's cells must carry for the drawer; not the EXIT door) it crosses while its cells are still
+    // inside the window, flagged, and keeps one with no such door, short of the edge only under the centred window where the centred
+    // sheet is short too. Each spot's end is tallied under the moved window and, for comparison, under the centred one. Null when right;
+    // a key-door input goes into keyInputs.
+    static string SheetKeyDoorSample(FrontRoomsMapWorld world, int floor, FrontRoomsWayfinding way, GridCoord cell, int dir, bool hasTarget, GridCoord target,
+        SheetWindowTally tally, List<FrontRoomsEgressSheet.Input> keyInputs)
+    {
+        var centred = FrontRoomsEgressSheet.WindowFor(cell, dir);
+        var plain = world.EgressInput(cell, dir, 0f, way, floor);
+        var lost = world.LostSheetInput(cell, dir, 0f, way, floor);
+        var plainWalk = SheetFieldWalk(way, cell, centred, hasTarget, target);
+        if (plain.min != new GridCoord(centred.xMin, centred.yMin) || plain.width != centred.width || plain.height != centred.height || plain.endsAtKeyDoor
+            || !SheetSameRoute(plain, plainWalk, plainWalk.Count))
+            return "EgressInput is not WindowFor's centred window with the field's own walk (" + plain.routeCount + " cells for " + plainWalk.Count + "), or flagged";
+        // A: the window, by brute force over every offset, on the calm route walked past any window up to its last routed cell
+        bool reaches;
+        var full = SheetFullWalk(way, cell, hasTarget, target, out reaches);
+        bool byGoal, tie;
+        var want = SheetWindowBrute(centred, cell, full, reaches, out byGoal, out tie);
+        if (byGoal) tally.byGoal++;
+        else tally.byRun++;
+        if (tie) tally.ties++;
+        // the dead-end guard: a moved window whose route would end short of its edge with no door (the field's dead end on the sheet, no
+        // MATCH LINE) gives way to the centred one
+        var keptCentred = false;
+        if ((want.xMin != centred.xMin || want.yMin != centred.yMin)
+            && SheetRectEndKind(world, want, plain.exitCell, SheetFieldWalk(way, cell, want, hasTarget, target), hasTarget, target) == SheetShort)
+        {
+            keptCentred = true;
+            tally.keptCentred++;
+            want = centred;
+        }
+        var inset = SheetAgreedInset;
+        if (lost.width != centred.width || lost.height != centred.height)
+            return "LostSheetInput's window is " + lost.width + " x " + lost.height + ", not WindowFor's " + centred.width + " x " + centred.height;
+        var ix = cell.x - lost.min.x;
+        var iy = cell.y - lost.min.y;
+        var near = Mathf.Min(Mathf.Min(ix, lost.width - 1 - ix), Mathf.Min(iy, lost.height - 1 - iy));
+        if (near < inset) return "YOU ARE HERE sits " + near + " cells from an edge of the window at " + lost.min + " (at least " + inset + " wanted)";
+        if (lost.min.x != want.xMin || lost.min.y != want.yMin)
+            return "the window is at " + lost.min + ", A's rule by brute force puts it at (" + want.xMin + ", " + want.yMin + ") (rule " + (byGoal ? "1, the route held to the goal" : "2, the longest leading run")
+                + (keptCentred ? ", the centred window kept: the moved one would end the route short with no door" : "")
+                + "; the centred min (" + centred.xMin + ", " + centred.yMin + "), the route " + full.Count + " cells" + (reaches ? " to the goal" : "") + ")";
+        var dx = Mathf.Abs(lost.min.x - centred.xMin);
+        var dy = Mathf.Abs(lost.min.y - centred.yMin);
+        if (dx + dy > 0) tally.windowsMoved++;
+        var acrossIsX = dir == 1 || dir == 3;
+        tally.maxAcross = Mathf.Max(tally.maxAcross, acrossIsX ? dx : dy);
+        tally.maxDeep = Mathf.Max(tally.maxDeep, acrossIsX ? dy : dx);
+        if (near == inset) tally.atInset++;
+        var cellsWrong = SheetCellsWrong(world, lost, plain);
+        if (cellsWrong != null) return "LostSheetInput's " + cellsWrong;
+        if (lost.goal != plain.goal || lost.goalCell != plain.goalCell || lost.sheetCell != cell || lost.wallDir != dir || lost.along != plain.along || lost.glowCell != plain.glowCell
+            || lost.position != plain.position || lost.rotation != plain.rotation || lost.exitCell != plain.exitCell || lost.exitStair != plain.exitStair
+            || lost.exitLocked != plain.exitLocked || lost.floor != plain.floor || lost.stationFloor != plain.stationFloor || lost.sheet != 0 || lost.matchSheet != 0)
+            return "LostSheetInput's goal, reader, pose or EXIT are not EgressInput's";
+        // the centred window, for comparison: EgressInput's own cells and walk, then its last door
+        int doorCentred;
+        string wrong;
+        var kindCentred = SheetEndKind(world, plain, plainWalk, hasTarget, target, out doorCentred, out wrong);
+        if (wrong != null) return "EgressInput: " + wrong;
+        tally.kindsCentred[kindCentred]++;
+        var adjacentCentred = kindCentred == SheetKeyDoor && doorCentred == 0;
+        if (adjacentCentred) tally.adjacentCentred++;
+        // the lost sheet's own window: the field's own walk over it, and its end
+        var rect = new RectInt(lost.min.x, lost.min.y, lost.width, lost.height);
+        var walk = SheetFieldWalk(way, cell, rect, hasTarget, target);
+        var n = walk.Count;
+        int door;
+        var kind = SheetEndKind(world, lost, walk, hasTarget, target, out door, out wrong);
+        if (wrong != null) return "LostSheetInput: " + wrong;
+        tally.kinds[kind]++;
+        // rule 1 applies exactly when the goal is on the moved sheet with the route reaching it
+        if (byGoal != (kind == SheetToGoal)) return "rule 1 " + (byGoal ? "held the route to the goal" : "had no offset") + ", yet the moved window's route ends " + SheetRouteKinds[kind];
+        if (kindCentred == SheetToGoal && kind != SheetToGoal) return "the centred window holds the route to the goal, the moved one does not";
+        // a short end (the route stops in a cell on the sheet, the field's dead end, with no door and no MATCH LINE) only under the centred
+        // window itself, where the centred sheet is short too: a centred MATCH LINE never becomes one
+        if (kind == SheetShort && (kindCentred != SheetShort || lost.min.x != centred.xMin || lost.min.y != centred.yMin))
+            return "the route ends short of the edge with no door under the window at " + lost.min + ", where the centred window's ends " + SheetRouteKinds[kindCentred];
+        if (kind != SheetKeyDoor && FrontRoomsMapWorld.KeyDoorAtReader(lost)) return "KeyDoorAtReader with no key door";
+        if (kind == SheetToGoal) return lost.endsAtKeyDoor || !SheetSameRoute(lost, walk, n) ? "the route reaches the goal on the sheet, yet it is cut or flagged" : null;
+        if (kind != SheetKeyDoor) return lost.endsAtKeyDoor || !SheetSameRoute(lost, walk, n) ? "no door before the window's edge, yet the route is cut or flagged" : null;
+        if (door == 0) tally.adjacent++;
+        if (!lost.endsAtKeyDoor) return "the flag is false with the door " + walk[door] + "-" + walk[door + 1] + " on the route";
+        if (!SheetSameRoute(lost, walk, door + 2)) return "the route is " + lost.routeCount + " cells, not the field's walk to just past the door (" + (door + 2) + ")";
+        if (FrontRoomsMapWorld.KeyDoorAtReader(lost) != (door == 0)) return "KeyDoorAtReader is " + FrontRoomsMapWorld.KeyDoorAtReader(lost) + " for the door at step " + door;
+        if (door == 0 && !adjacentCentred) return "a key door on the reader's own cell where the centred window had a later one or none";
+        var drawer = SheetDrawerRefuses(lost);
+        if (drawer != null) return "the drawer would refuse it: " + drawer;
+        for (var k = lost.routeCount - 1; k + 1 < n && rect.Contains(new Vector2Int(walk[k].x, walk[k].y)); k++)
+            if (world.SheetEdge(walk[k], walk[k + 1]) == EdgeKind.Door && !SheetExitStep(plain, walk[k], walk[k + 1])) return "a later door " + walk[k] + "-" + walk[k + 1] + " before the window's edge";
+        // The phone's copy carries the cut route. It runs on (past the paper) only when the cell beyond the door is off the sheet (a
+        // door on the window's edge) and not the goal's; with that cell on the sheet it stops at the door, as the paper does.
+        var phone = FrontRoomsMapWorld.PhoneSheetPlan(floor, lost, "plan:" + floor + ":sheet:test");
+        var end = lost.route[lost.routeCount - 1];
+        var runsOn = end != lost.goalCell && !SheetInWindow(lost, end);
+        if (phone.route == null || phone.route.Length != lost.routeCount || phone.route[phone.route.Length - 1] != end || phone.routeContinues != runsOn)
+            return "the phone's copy of the cut route (runs on " + phone.routeContinues + ", wanted " + runsOn + ")";
+        keyInputs.Add(lost);
+        return null;
+    }
+
+    // The end of a lost sheet's route over its input's own window: to the goal on the sheet; to the last door (not the EXIT's) it
+    // crosses while its cells are on the sheet (door: that step, 0 = on an edge of the reader's own cell), read off the map's SheetEdge,
+    // which the input's cells must carry for the drawer; to the MATCH LINE; or short of the edge with no door. walk: the field's own walk
+    // over that window (SheetFieldWalk). wrong: an input side that is not SheetEdge's (the kind is then -1).
+    static int SheetEndKind(FrontRoomsMapWorld world, FrontRoomsEgressSheet.Input input, List<GridCoord> walk, bool hasTarget, GridCoord target, out int door, out string wrong)
+    {
+        door = -1;
+        wrong = null;
+        var n = walk.Count;
+        var last = walk[n - 1];
+        if (hasTarget && last == target && SheetInWindow(input, target)) return SheetToGoal;
+        for (var k = 0; k + 1 < n && SheetInWindow(input, walk[k]); k++)
+        {
+            var kind = world.SheetEdge(walk[k], walk[k + 1]);
+            if (kind != SheetSideKind(input, walk[k], walk[k + 1]))
+            {
+                wrong = "the input's side " + walk[k] + "-" + walk[k + 1] + " is not SheetEdge's " + kind;
+                return -1;
+            }
+            if (kind == EdgeKind.Door && !SheetExitStep(input, walk[k], walk[k + 1])) door = k;
+        }
+        if (door >= 0) return SheetKeyDoor;
+        return SheetInWindow(input, last) ? SheetShort : SheetMatchLine;
+    }
+
+    // The field's own calm route from a cell, as EgressInput walks it (before v2 and still): the cell, then each next cell up to the
+    // goal, or up to and including the first cell outside the window, or as far as the field leads.
+    static List<GridCoord> SheetFieldWalk(FrontRoomsWayfinding way, GridCoord from, RectInt rect, bool hasTarget, GridCoord target)
+    {
+        var path = new List<GridCoord> { from };
+        if (!hasTarget) return path;
+        var at = from;
+        while (path.Count < FrontRoomsLostSheet.RouteMax && at != target && way.Route(at, out var d))
+        {
+            at = FrontRoomsLostSheet.Step(at, d);
+            path.Add(at);
+            if (!rect.Contains(new Vector2Int(at.x, at.y))) break;
+        }
+        return path;
+    }
+
+    // v3: the same calm route walked past any window, as the lost sheet's window is chosen by it: the field's own steps to the goal,
+    // RouteMax cells, or as far as the field leads, up to its last cell with a route of its own or the goal (the field's dead end, the
+    // unbuilt cell a frontier seed steps out into, is left out). reaches: it ends at the goal.
+    static List<GridCoord> SheetFullWalk(FrontRoomsWayfinding way, GridCoord from, bool hasTarget, GridCoord target, out bool reaches)
+    {
+        var path = new List<GridCoord> { from };
+        reaches = false;
+        if (!hasTarget) return path;
+        var at = from;
+        while (path.Count < FrontRoomsLostSheet.RouteMax && at != target && way.Route(at, out var d))
+        {
+            var next = FrontRoomsLostSheet.Step(at, d);
+            if (next != target && !way.Route(next, out _)) break;
+            at = next;
+            path.Add(at);
+        }
+        reaches = at == target;
+        return path;
+    }
+
+    // v3, the dead-end guard: the end the field's own walk over a window gives, read off the map alone (SheetEdge; the EXIT door as the
+    // drawer tells it), before any input is built over it: to the goal on the sheet; to a key door (a door, not the EXIT's, on a step
+    // taken while its cells are on the sheet); to the MATCH LINE; or short of the edge with no door. walk: SheetFieldWalk over rect.
+    static int SheetRectEndKind(FrontRoomsMapWorld world, RectInt rect, GridCoord exitCell, List<GridCoord> walk, bool hasTarget, GridCoord target)
+    {
+        var n = walk.Count;
+        var last = walk[n - 1];
+        if (hasTarget && last == target && rect.Contains(new Vector2Int(target.x, target.y))) return SheetToGoal;
+        for (var k = 0; k + 1 < n && rect.Contains(new Vector2Int(walk[k].x, walk[k].y)); k++)
+        {
+            var a = walk[k];
+            var b = walk[k + 1];
+            var exitStep = a.x == exitCell.x && b.x == exitCell.x && Mathf.Min(a.y, b.y) == exitCell.y - 1 && Mathf.Max(a.y, b.y) == exitCell.y;
+            if (world.SheetEdge(a, b) == EdgeKind.Door && !exitStep) return SheetKeyDoor;
+        }
+        return rect.Contains(new Vector2Int(last.x, last.y)) ? SheetShort : SheetMatchLine;
+    }
+
+    // v3, A's rule by brute force on the full calm route (SheetFullWalk; reaches: it ends at the goal): every offset of WindowFor's size
+    // that keeps the reader's cell SheetAgreedInset cells in from each edge, each offset's leading run of route cells counted cell by
+    // cell. Rule 1 on its own: the offsets whose run is the whole route to the goal, the least shift from the centred min (dx^2 + dy^2).
+    // Rule 2 on its own: the offsets with the longest run, the least shift. Rule 1 when it has an offset (byGoal), else rule 2. The
+    // offsets run min.y then min.x upward and a later one replaces the best only when strictly better, so the fixed tie-break is the
+    // smaller min.y, then the smaller min.x; tie: the chosen rule's best was shared before that order (the map's clamp is unique: never).
+    static RectInt SheetWindowBrute(RectInt centred, GridCoord reader, List<GridCoord> full, bool reaches, out bool byGoal, out bool tie)
+    {
+        var inset = SheetAgreedInset;
+        int w = centred.width, h = centred.height;
+        RectInt best1 = centred, best2 = centred;
+        int shift1 = int.MaxValue, shift2 = int.MaxValue, run2 = -1;
+        bool tie1 = false, tie2 = false;
+        for (var my = reader.y - (h - 1 - inset); my <= reader.y - inset; my++)
+        for (var mx = reader.x - (w - 1 - inset); mx <= reader.x - inset; mx++)
+        {
+            var r = new RectInt(mx, my, w, h);
+            var run = 0;
+            while (run < full.Count && r.Contains(new Vector2Int(full[run].x, full[run].y))) run++;
+            var shift = (mx - centred.xMin) * (mx - centred.xMin) + (my - centred.yMin) * (my - centred.yMin);
+            // rule 1: the whole route, to the goal
+            if (reaches && run == full.Count)
+            {
+                if (shift < shift1)
+                {
+                    best1 = r;
+                    shift1 = shift;
+                    tie1 = false;
+                }
+                else if (shift == shift1) tie1 = true;
+            }
+            // rule 2: the longest leading run
+            if (run > run2 || (run == run2 && shift < shift2))
+            {
+                best2 = r;
+                run2 = run;
+                shift2 = shift;
+                tie2 = false;
+            }
+            else if (run == run2 && shift == shift2) tie2 = true;
+        }
+        byGoal = shift1 != int.MaxValue;
+        tie = byGoal ? tie1 : tie2;
+        return byGoal ? best1 : best2;
+    }
+
+    // v3: the input's cells over its own window as EgressInput reads the map: a cell inside the centred input's window is that input's
+    // own (the same cell of the same map), any other the map's own reading (shown = built, or X with its chunk; each side SheetEdge where
+    // the cell's chunk stands, else Wall; a door's bits EgressDoorBits; an arch's span ArchSpan). Null when right.
+    static string SheetCellsWrong(FrontRoomsMapWorld world, FrontRoomsEgressSheet.Input input, FrontRoomsEgressSheet.Input centred)
+    {
+        if (input.cells == null || input.cells.Length != input.width * input.height) return "cells: " + (input.cells == null ? "none" : input.cells.Length + " for " + input.width * input.height);
+        for (var j = 0; j < input.height; j++)
+        for (var i = 0; i < input.width; i++)
+        {
+            var c = new GridCoord(input.min.x + i, input.min.y + j);
+            var cell = input.cells[i + j * input.width];
+            if (SheetInWindow(centred, c))
+            {
+                var o = centred.cells[(c.x - centred.min.x) + (c.y - centred.min.y) * centred.width];
+                if (cell.flags != o.flags || !SameSide(cell.east, o.east) || !SameSide(cell.north, o.north) || !SameSide(cell.west, o.west) || !SameSide(cell.south, o.south))
+                    return "cell " + c + " is not EgressInput's";
+                continue;
+            }
+            var shown = world.IsBuilt(c) || (world.InExitArea(c) && world.IsChunkBuiltAt(c));
+            if (cell.flags != (shown ? FrontRoomsEgressSheet.CellShown : (byte)0)) return "cell " + c + " shown " + cell.flags + ", the map's " + shown;
+            var built = world.IsChunkBuiltAt(c);
+            for (var k = 0; k < 4; k++)
+            {
+                var nb = FrontRoomsLostSheet.Step(c, k);
+                var side = k == 0 ? cell.east : k == 1 ? cell.north : k == 2 ? cell.west : cell.south;
+                var want = new FrontRoomsEgressSheet.Side { kind = built ? world.SheetEdge(c, nb) : EdgeKind.Wall };
+                if (built && want.kind == EdgeKind.Door) want.door = world.EgressDoorBits(c, nb);
+                else if (built && want.kind == EdgeKind.Arch && world.ArchSpan(c, nb, out var at, out var width))
+                {
+                    want.at = at;
+                    want.width = width;
+                }
+                if (!SameSide(side, want)) return "cell " + c + " side " + "ENWS"[k] + " " + side.kind + " (door " + side.door + "), the map's " + want.kind + " (door " + want.door + ")";
+            }
+        }
+        return null;
+    }
+
+    // The input's route is exactly the walk's first `count` cells.
+    static bool SheetSameRoute(FrontRoomsEgressSheet.Input input, List<GridCoord> walk, int count)
+    {
+        if (input.route == null || input.routeCount != count || input.route.Length < count || walk.Count < count) return false;
+        for (var i = 0; i < count; i++) if (input.route[i] != walk[i]) return false;
+        return true;
+    }
+
+    static bool SheetInWindow(FrontRoomsEgressSheet.Input input, GridCoord c) =>
+        c.x >= input.min.x && c.y >= input.min.y && c.x < input.min.x + input.width && c.y < input.min.y + input.height;
+
+    // The side of cell a toward its neighbour b as the input's cells hold it, what the drawer reads (Wall outside the window).
+    static EdgeKind SheetSideKind(FrontRoomsEgressSheet.Input input, GridCoord a, GridCoord b)
+    {
+        if (!SheetInWindow(input, a)) return EdgeKind.Wall;
+        var cell = input.cells[(a.x - input.min.x) + (a.y - input.min.y) * input.width];
+        return b.x > a.x ? cell.east.kind : b.y > a.y ? cell.north.kind : b.x < a.x ? cell.west.kind : cell.south.kind;
+    }
+
+    // The EXIT door as the drawer tells it: N's north edge into X.
+    static bool SheetExitStep(FrontRoomsEgressSheet.Input input, GridCoord a, GridCoord b) =>
+        a.x == input.exitCell.x && b.x == input.exitCell.x && Mathf.Min(a.y, b.y) == input.exitCell.y - 1 && Mathf.Max(a.y, b.y) == input.exitCell.y;
+
+    // The drawer's own check of the flag (FrontRoomsEgressSheetDraw.KeyDoorOf), read off the input: a step at least, every step a
+    // 4-neighbour one, every cell before the last inside the window, the last step's edge a door by its first cell's side, not the
+    // EXIT door when the goal is the EXIT. Null when it would draw the key door.
+    static string SheetDrawerRefuses(FrontRoomsEgressSheet.Input input)
+    {
+        var n = input.route != null ? Mathf.Clamp(input.routeCount, 0, input.route.Length) : 0;
+        if (n < 2) return "the route has no step";
+        for (var k = 0; k + 1 < n; k++)
+        {
+            var a = input.route[k];
+            var b = input.route[k + 1];
+            if (Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y) != 1) return "cells " + k + " and " + (k + 1) + " are not neighbours";
+            if (!SheetInWindow(input, a)) return "cell " + k + " is outside the window";
+        }
+        var p = input.route[n - 2];
+        var q = input.route[n - 1];
+        var kind = SheetSideKind(input, p, q);
+        if (kind != EdgeKind.Door) return "its last step crosses " + kind + ", not a door";
+        if (input.goal == FrontRoomsEgressSheet.GoalKind.Exit && SheetExitStep(input, p, q)) return "its last step is the EXIT door";
+        return null;
+    }
+
+    // The visual line's drawer on up to three key-door inputs (when their package is in this project), drawn as Hang has it drawn: the
+    // plan and the word atlas through FrontRoomsEgressSheet's own ToPlan and CachedAtlas, FrontRoomsEgressSheetDraw.Build at the 1024
+    // tier (CPU only, so with or without a GPU). Its notes must say it drew that door ("key door: the edge ..."), ended the route there
+    // and drew no match line; never "key door asked, none drawn".
+    static void SheetKeyDoorDrawn(List<FrontRoomsEgressSheet.Input> keyInputs, string label)
+    {
+        if (keyInputs.Count == 0) return;
+        if (Resources.Load<TextAsset>(FrontRoomsEgressSheet.LayoutPath) == null) { Check(true, label + "the drawer not tried: the visual line's words and layout are not in this project"); return; }
+        const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+        var toPlan = typeof(FrontRoomsEgressSheet).GetMethod("ToPlan", Hidden);
+        var cached = typeof(FrontRoomsEgressSheet).GetMethod("CachedAtlas", Hidden);
+        if (toPlan == null || cached == null) { Check(false, label + "FrontRoomsEgressSheet's ToPlan or CachedAtlas is gone: this row reads the drawer through them"); return; }
+        var atlasArgs = new object[] { null };
+        var atlas = cached.Invoke(null, atlasArgs) as FrontRoomsEgressSheetDraw.Atlas;
+        if (atlas == null) { Check(false, label + "the drawer not tried: no word atlas (" + atlasArgs[0] + ")"); return; }
+        var bad = new List<string>();
+        var drawn = new List<string>();
+        var step = Mathf.Max(1, keyInputs.Count / 3);
+        for (var i = 0; i < keyInputs.Count && drawn.Count + bad.Count < 3; i += step)
+        {
+            var input = keyInputs[i];
+            var tag = input.sheetCell + " " + "ENWS"[input.wallDir];
+            var planArgs = new object[] { input, null };
+            string log;
+            try
+            {
+                var plan = toPlan.Invoke(null, planArgs) as FrontRoomsEgressSheetDraw.Plan;
+                if (plan == null) { bad.Add(tag + ": ToPlan refused it (" + planArgs[1] + ")"); continue; }
+                var made = FrontRoomsEgressSheetDraw.Build(plan, atlas, 2, false);
+                log = made != null && made.log != null ? made.log : "";
+            }
+            catch (Exception e)
+            {
+                var inner = e.InnerException ?? e;
+                bad.Add(tag + ": the drawing threw " + inner.GetType().Name + " " + inner.Message);
+                continue;
+            }
+            var a = input.route[input.routeCount - 2];
+            var b = input.route[input.routeCount - 1];
+            var edge = "key door: the edge " + (a.y == b.y ? "east" : "north") + " of " + Mathf.Min(a.x, b.x) + "," + Mathf.Min(a.y, b.y);
+            if (!log.Contains(edge) || !log.Contains("route: ends at the key door") || !log.Contains("match none") || log.Contains("key door asked"))
+                bad.Add(tag + ": wanted \"" + edge + "\"; the notes: " + SheetDrawerNotes(log));
+            else drawn.Add(tag + " (" + edge.Substring("key door: ".Length) + ", route " + input.routeCount + " cells)");
+        }
+        Check(bad.Count == 0 && drawn.Count > 0,
+            label + "the visual line's drawer (FrontRoomsEgressSheetDraw.Build, 1024 tier) drew the door marked, the route ending at it and no match line for " + drawn.Count
+            + " key-door inputs: " + string.Join("; ", drawn.ToArray()) + (bad.Count > 0 ? "; WRONG: " + string.Join("; ", bad.ToArray()) : ""));
+    }
+
+    // The drawer's notes on the layout and the route's end, on one line.
+    static string SheetDrawerNotes(string log)
+    {
+        var lines = new List<string>();
+        foreach (var line in log.Split('\n'))
+            if (line.StartsWith("key door", StringComparison.Ordinal) || line.StartsWith("route:", StringComparison.Ordinal) || line.StartsWith("layout:", StringComparison.Ordinal))
+                lines.Add(line.Trim());
+        return lines.Count > 0 ? string.Join(" | ", lines.ToArray()) : "(none)";
+    }
+
+    // A stand-in phone for the store on sight (FrontRoomsPhoneLink.Phone): present, it keeps the plans it is handed, nothing else.
+    sealed class SheetPhone : FrontRoomsPhoneLink.IPhone
+    {
+        public readonly List<FrontRoomsPhoneLink.Plan> plans = new List<FrontRoomsPhoneLink.Plan>();
+        public bool Active => true;
+        public bool Raised => false;
+        public bool Up => false;
+        public bool Docked => false;
+        public bool HasCharger => false;
+        public bool CanDock => false;
+        public bool Dead => false;
+        public bool ReaderOpen => false;
+        public float Charge01 => 1f;
+        public Vector3 DockPoint => Vector3.zero;
+        public Vector3 DockNormal => Vector3.forward;
+        public float Lift => 0f;
+        public Rect BodyRect => default(Rect);
+        public string KeyName => "TAB";
+        public string PadName => "RB";
+        public void GiveCharger() { }
+        public void Dock(Vector3 point, Vector3 normal) { }
+        public void Grab() { }
+        public void StorePlan(FrontRoomsPhoneLink.Plan p) { plans.Add(p); }
+        public void EnterRoom(int floor, GridCoord room, string name, FrontRoomsPhoneLink.Cell[] cells) { }
+        public void AddMark(int floor, FrontRoomsPhoneLink.Mark kind, GridCoord cell) { }
+        public void FileDocument(FrontRoomsPhoneLink.Document d) { }
+        public void Happened(string condition) { }
+        public void PlayEvent(FrontRoomsPhoneLink.PhoneEvent e, float seconds, string text) { }
+        public void SetRoomDark(bool dark) { }
+        public void RaiseOnMap(int floor) { }
+    }
+
+    // A frame for the seen latch from 0.9 m in front of a hung sheet at its centre's height: the viewport puts it mid-screen, the
+    // player stands in its cell, and the hold keeps the director from hanging or moving anything (the seen test runs whatever holds).
+    static FrontRoomsLostSheetDirector.Frame SheetSeenFrame(FrontRoomsLostSheetDirector.Sheet s, float now)
+    {
+        return new FrontRoomsLostSheetDirector.Frame
+        {
+            now = now, stage = 2, walked = 0f, hold = "the test", player = s.spot.cell,
+            eye = s.input.position + s.input.rotation * Vector3.forward * .9f,
+            heading = s.input.rotation * Vector3.back,
+            viewport = p => new Vector3(.5f, .5f, 1f),
+        };
+    }
+
+    // A READ target under a hung sheet, as the close-up's FrontRoomsInspect.Current is under the real frame (PlanKey finds its sheet by it).
+    static FrontRoomsInspectable SheetProbe(GameObject root)
+    {
+        if (root == null) return null;
+        var go = new GameObject("LOST SHEET probe") { hideFlags = HideFlags.DontSave };
+        go.transform.SetParent(root.transform, false);
+        return go.AddComponent<FrontRoomsInspectable>();
+    }
+
+    // The store on sight (FrontRooms3DGame.Phone.cs, PhoneStoreSeenSheet) on a game that never woke (inactive before its component: no
+    // Awake, no run, no OnDestroy; its map, floor, phone run and director set as a run sets them). The play wiring first: the game's
+    // own LostSheetRunBegin (with C on) must hand its director the game's PhoneStoreSeenSheet as SheetSeen, and this row's director
+    // takes that very listener, so a run that drops or miswires it stores nothing here. Then the director's real latch, run from in
+    // front of a sheet hung at a found spot: with no phone present a seen sheet stores nothing; with the phone present but no phone run
+    // (UpdatePhonePlans' rule) nothing either; in a phone run the next one is in the phone's records under the key its close-up would
+    // use (PlanKey on a READ target under it) before any close-up, one plan and one Event row; a second latch and a re-hang of the chunk
+    // store nothing more and keep that key; seen past MaxSnapshots, its close-up still keys as stored, and a print the director does
+    // not hold never takes a sheet's number key.
+    static void SheetSeenStore(FrontRoomsMapWorld world, BsFloor f, FrontRoomsWayfinding way, List<FrontRoomsLostSheet.Spot> found, GridCoord avoid, string label1)
+    {
+        const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        var type = typeof(FrontRooms3DGame);
+        var sessionField = type.GetField("eventsSession", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        var session = sessionField != null ? (int)sessionField.GetValue(null) : 1;
+        var keepPhone = FrontRoomsPhoneLink.Phone;
+        var phone = new SheetPhone();
+        var bad = new List<string>();
+        var gameRoot = new GameObject("MAP INTERACTION TEST / sheet seen store game") { hideFlags = HideFlags.DontSave };
+        gameRoot.SetActive(false);
+        var director = new FrontRoomsLostSheetDirector(world, () => way, () => f.floor, null)
+        {
+            Hang = SheetStandIn,
+            Ready = r => r != null,
+            Ignore = c => world.Player != null && c.transform.IsChildOf(world.Player),
+        };
+        // C on for the run's own wiring (LostSheetRunBegin reads the profile's switch only).
+        var switchOn = ScriptableObject.CreateInstance<FrontRoomsLevelProfile>();
+        switchOn.lostSheet = true;
+        FrontRoomsLostSheetDirector runDirector = null;
+        var sheets = new List<FrontRoomsLostSheetDirector.Sheet>();
+        string key = null;
+        var number = 0;
+        var rehung = 0;
+        var spot = default(FrontRoomsLostSheet.Spot);
+        try
+        {
+            var game = gameRoot.AddComponent<FrontRooms3DGame>();
+            Action<string, object> set = (name, value) => type.GetField(name, Hidden).SetValue(game, value);
+            // The rows' session number is set here, so Event never reads or writes PlayerPrefs (put back below).
+            if (sessionField != null && session <= 0) sessionField.SetValue(null, 1);
+            set("map", world);
+            set("floor", f.floor);
+            // The play wiring: LostSheetRunBegin (LostHelpRunBegin at a run's start) builds the run's director; its SheetSeen must be the
+            // game's own PhoneStoreSeenSheet. That director is read and disposed; this row's director takes its listener.
+            type.GetMethod("LostSheetRunBegin", Hidden).Invoke(game, new object[] { switchOn });
+            runDirector = (FrontRoomsLostSheetDirector)type.GetField("sheetDirector", Hidden).GetValue(game);
+            var wired = runDirector != null ? runDirector.SheetSeen : null;
+            if (runDirector != null) runDirector.Dispose();
+            if (wired == null || !ReferenceEquals(wired.Target, game) || wired.Method.Name != "PhoneStoreSeenSheet")
+            {
+                bad.Add("LostSheetRunBegin's director does not tell the game's PhoneStoreSeenSheet ("
+                    + (runDirector == null ? "no director; -lostSheetOff given?" : wired == null ? "SheetSeen unset" : "it tells " + wired.Method.Name) + ")");
+                return;
+            }
+            set("phoneRun", true);
+            set("sheetDirector", director);
+            director.SheetSeen = wired;
+            var store = type.GetMethod("PhoneStoreSeenSheet", Hidden);
+            var planKey = type.GetMethod("PlanKey", Hidden);
+            var stored = (HashSet<string>)type.GetField("phonePlanStored", Hidden).GetValue(game);
+            var events = (List<string>)type.GetField("events", Hidden).GetValue(game);
+            Physics.SyncTransforms();
+            foreach (var s in found)
+            {
+                var wall = FrontRoomsLostSheet.Step(s.cell, s.dir);
+                var o = FrontRoomsMapWorld.WallOwnerChunk(s.cell, wall);
+                if (o == avoid || MapGrid.ChunkOf(s.cell) == avoid || world.ChunkRoot(o) == null) continue;
+                if (world.SheetEdge(s.cell, wall) != EdgeKind.Wall || director.Physical(s) != null) continue;
+                spot = s;
+                break;
+            }
+            if (!spot.valid) { bad.Add("no found spot off chunk " + avoid + " still on its wall with its box empty"); return; }
+            // No phone: the latch holds, nothing is stored.
+            FrontRoomsPhoneLink.Phone = null;
+            var first = director.HangAt(spot, 0f);
+            if (first == null) { bad.Add("no hang: " + director.LastRefusals); return; }
+            sheets.Add(first);
+            var seen0 = director.SeenCount;
+            for (var i = 0; i < FrontRoomsLostSheet.SeenFrames; i++) director.Tick(SheetSeenFrame(first, 300f + i * Dt));
+            if (director.SeenCount != seen0 + 1 || director.Live != null) bad.Add("the latch never held the first sheet (" + director.SeenCount + " seen)");
+            if (stored.Count != 0 || phone.plans.Count != 0) bad.Add("stored with no phone present");
+            // The phone present but no phone run (UpdatePhonePlans' rule): the latch holds, nothing is stored.
+            FrontRoomsPhoneLink.Phone = phone;
+            set("phoneRun", false);
+            var offRun = director.HangAt(spot, 0f);
+            if (offRun == null) { bad.Add("no hang off the phone run: " + director.LastRefusals); return; }
+            sheets.Add(offRun);
+            for (var i = 0; i < FrontRoomsLostSheet.SeenFrames; i++) director.Tick(SheetSeenFrame(offRun, 305f + i * Dt));
+            if (director.SeenCount != seen0 + 2 || director.Live != null) bad.Add("the latch never held the sheet off the phone run");
+            if (stored.Count != 0 || phone.plans.Count != 0) bad.Add("stored outside a phone run");
+            set("phoneRun", true);
+            // A phone run with the phone present: the next sheet seen is stored once, under its close-up's key, before any close-up.
+            var second = director.HangAt(spot, 0f);
+            if (second == null) { bad.Add("no second hang: " + director.LastRefusals); return; }
+            sheets.Add(second);
+            number = second.number;
+            key = "plan:" + f.floor + ":sheet:" + second.number;
+            var eventsBefore = events.Count;
+            for (var i = 0; i < FrontRoomsLostSheet.SeenFrames; i++) director.Tick(SheetSeenFrame(second, 310f + i * Dt));
+            if (director.SeenCount != seen0 + 3) bad.Add("the latch never held the second sheet");
+            var closeUpKey = (string)planKey.Invoke(game, new object[] { "sheet", "placard_live_0", SheetProbe(second.root) });
+            if (phone.plans.Count != 1) bad.Add(phone.plans.Count + " plans stored on sight");
+            else
+            {
+                var p = phone.plans[0];
+                if (p.id != key || closeUpKey != key) bad.Add("keys: stored " + p.id + ", the close-up's " + closeUpKey + ", wanted " + key);
+                if (p.kind != FrontRoomsPhoneLink.PlanKind.LostSheet || p.floor != f.floor || !p.hasYouAreHere || p.youAreHere != spot.cell) bad.Add("the plan's kind, floor or YOU ARE HERE");
+                if (p.route == null || p.route.Length != second.input.routeCount || (second.input.routeCount > 0 && p.route[0] != spot.cell)) bad.Add("the plan's route is not the sheet's");
+            }
+            if (stored.Count != 1 || !stored.Contains(key)) bad.Add("phonePlanStored holds " + string.Join(", ", stored.ToArray()));
+            var rows = events.Skip(eventsBefore).Count(e => e.Contains("plan stored on floor") && e.Contains(key) && e.Contains("on sight"));
+            if (rows != 1) bad.Add(rows + " Event rows for the store");
+            // A second latch (the listener told again) and more frames: nothing more.
+            store.Invoke(game, new object[] { second });
+            for (var i = 0; i < 3; i++) director.Tick(SheetSeenFrame(second, 320f + i * Dt));
+            if (phone.plans.Count != 1 || stored.Count != 1) bad.Add("stored again on a second latch");
+            // Its chunk built again: the three sheets hang again (snapshots), nothing more is stored, the key stays.
+            var owner = FrontRoomsMapWorld.WallOwnerChunk(spot.cell, FrontRoomsLostSheet.Step(spot.cell, spot.dir));
+            var rehungBefore = director.Rehung;
+            world.RebuildChunk(owner);
+            rehung = director.Rehung - rehungBefore;
+            var probe = SheetProbe(second.root);
+            var rehungKey = probe != null ? (string)planKey.Invoke(game, new object[] { "sheet", "placard_live_1", probe }) : null;
+            if (rehung != 3 || second.root == null || second.root.transform.parent != world.ChunkRoot(owner).transform) bad.Add(rehung + " re-hung");
+            if (phone.plans.Count != 1 || stored.Count != 1) bad.Add("a re-hang stored");
+            if (rehungKey != key) bad.Add("the re-hung sheet's key is " + rehungKey);
+            // Seen past MaxSnapshots (no phone now): the three are no longer hung again, yet their frames stand, so the stored one's
+            // close-up still keys as stored (SheetOf finds it); a print the director does not hold keys apart from every sheet number.
+            FrontRoomsPhoneLink.Phone = null;
+            for (var i = 0; i < FrontRoomsLostSheet.MaxSnapshots; i++)
+            {
+                var more = director.HangAt(spot, 0f);
+                if (more == null) { bad.Add("no hang past the snapshots: " + director.LastRefusals); break; }
+                sheets.Add(more);
+                director.MarkSeenForTools(0f);
+            }
+            var droppedProbe = SheetProbe(second.root);
+            var droppedKey = droppedProbe != null ? (string)planKey.Invoke(game, new object[] { "sheet", "placard_live_0", droppedProbe }) : null;
+            if (director.SnapshotCount != FrontRoomsLostSheet.MaxSnapshots || droppedKey != key)
+                bad.Add("past MaxSnapshots (" + director.SnapshotCount + " snapshots) the stored sheet's close-up keys " + droppedKey);
+            var orphanKey = (string)planKey.Invoke(game, new object[] { "sheet", "placard_live_" + number, null });
+            if (orphanKey == key) bad.Add("a print the director does not hold keys as sheet #" + number + ": " + orphanKey);
+            if (phone.plans.Count != 1 || stored.Count != 1) bad.Add("stored with no phone present past the snapshots");
+        }
+        catch (Exception e)
+        {
+            // A reflected call wraps its exception: report the cause.
+            var cause = e is System.Reflection.TargetInvocationException && e.InnerException != null ? e.InnerException : e;
+            bad.Add(cause.GetType().Name + " " + cause.Message);
+        }
+        finally
+        {
+            FrontRoomsPhoneLink.Phone = keepPhone;
+            if (sessionField != null && session <= 0) sessionField.SetValue(null, session);
+            if (runDirector != null) runDirector.Dispose();
+            var hung = new List<GameObject>();
+            director.SnapshotRoots(hung);
+            director.Dispose();
+            foreach (var s in sheets) if (s != null && s.root != null) hung.Add(s.root);
+            foreach (var h in hung) if (h != null) UnityEngine.Object.DestroyImmediate(h);
+            UnityEngine.Object.DestroyImmediate(gameRoot);
+            UnityEngine.Object.DestroyImmediate(switchOn);
+            Check(bad.Count == 0,
+                label1 + "stored on sight (v2) at " + spot + ": LostSheetRunBegin hands its director the game's PhoneStoreSeenSheet; a sheet seen (the director's latch) with no "
+                + "phone present stores nothing, nor with the phone present outside a phone run; in a phone run the next one seen (#"
+                + number + ") is in the phone's records as " + key + ", the key its close-up uses (PlanKey), before any close-up (PH3 then offers the phone at once): one plan, "
+                + "its route the sheet's, one Event row; a second latch and its chunk's rebuild (" + rehung + " sheets re-hung) store nothing more and keep the key; seen past "
+                + FrontRoomsLostSheet.MaxSnapshots + " snapshots its close-up still keys as stored, and a print the director does not hold keys apart"
+                + (bad.Count > 0 ? ": " + string.Join("; ", bad.ToArray()) : ""));
+        }
+    }
 }

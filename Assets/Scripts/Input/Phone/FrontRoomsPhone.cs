@@ -60,6 +60,28 @@ public static class FrontRoomsPhone
     /// 0.25 m/s for 0.15 s). Null: the phone's own check (no move input, under 0.35 m/s). Asked when a memo or page opens;
     /// false shows STAND STILL TO READ.</summary>
     public static Func<bool> ReaderMayOpen;
+    /// <summary>I1 (游戏视觉's ask, 2026-12-11 04:4x; their take shot of the guard's phone, Red 12-11 01:2x "比如说当前拿取手机就没有，
+    /// 我需要你添加上"): while it returns true the raise input is dropped on every device, never queued: the phone key's and the pad's
+    /// presses in TOGGLE and HOLD, the touch commits, and the touch band (FrontRoomsTouchControls.BandLive is false: no bring-back
+    /// starts, and one under way ends with no decision). A press held into the frame it turns false waits for its next press. RUN's
+    /// set-aside (A79) and a raise or lower from code are not affected. Null or false: today's input. 游戏视觉 sets it at
+    /// MapRunStarted (their shot holds it from E-down to the landing, or to the pocket's end) and gives it back at MapRunEnded;
+    /// nothing here clears it. An exception in it is logged and reads false. [Preserve]: their shot binds it by name.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static Func<bool> RaiseInputHold;
+
+    /// <summary>RaiseInputHold asked now: the host before its raise input, the touch layer's BandLive.</summary>
+    internal static bool RaiseInputHeld
+    {
+        get
+        {
+            var hold = RaiseInputHold;
+            if (hold == null) return false;
+            try { return hold(); }
+            catch (Exception e) { Debug.LogException(e); }
+            return false;
+        }
+    }
     /// <summary>关卡设计's bridge (SetRoomDark, 12-03): the room the phone is in is dark by its lamps' modes (the player's room,
     /// or the dock's while docked). Sent at every room entry, dock and undock, and within a second of a mode change. One value
     /// for the phone, for 平面视觉 · 信息设计's looks A and B (PHONE_SCREEN_SPEC.md section 2.2): PHONE SCREEN's AUTO follows it
@@ -77,9 +99,9 @@ public static class FrontRoomsPhone
     /// <summary>This build has the phone (设置菜单 hides its rows when false).</summary>
     public static bool Exists => true;
     /// <summary>The raise key's name for RAISE PHONE's words.</summary>
-    public static string KeyName => FrontRoomsInput.KeyName("<Keyboard>/tab");
+    public static string KeyName => FrontRoomsInput.ControlName(FrontRoomsInput.Bind.Phone);   // Tab unless rebound (12-11)
     /// <summary>The pad's raise button's name, in the pad's family.</summary>
-    public static string PadName => FrontRoomsInput.PadName(FrontRoomsInput.PadButton.North);   // A90: Y (was RB)
+    public static string PadName => FrontRoomsInput.ControlName(FrontRoomsInput.Bind.PadPhone);   // A90: Y (was RB), unless rebound (12-11)
 
     // ------------------------------------------------------------------ state (read only)
     // [Preserve] on each member here that 游戏视觉's body binds by name (FrontRoomsPhoneBody.CoreLink: its Member, Optional, First
@@ -330,6 +352,27 @@ public static class FrontRoomsPhone
         else if (was == FrontRoomsPhonePage.Map && ScreenChanged != null) ScreenChanged(FrontRoomsPhonePage.Map);
     }
 
+    /// <summary>I2 (游戏视觉's ask, 2026-12-11 04:4x): the guard's phone's take shot (their FrontRoomsPhoneTakeShot; Red 12-11 01:2x
+    /// "比如说当前拿取手机就没有，我需要你添加上", the close-up audit's gap #1) has brought the phone to the hand, and this is the raise from
+    /// code that starts there. As RaiseOnMap: RaisedByCall (HOLD keeps it up until the raise input's next press), the Map on
+    /// <paramref name="floor"/> with ScreenChanged(Map), RaiseStarted posted in this call (游戏视觉's body runs a run's first raise's
+    /// cold boot on it, as on any first raise). Except the drawn pose: the rules are Up and Lift 1.0 with LiftVelocity 0 is published
+    /// in this call, before RaiseStarted, on either axis (RaiseProgress 1: no rise and no IN; the view's next TickLift finds the phone
+    /// at rest). Only while Active, not raised and not docked; else nothing. Their shot calls it once, from its LateUpdate, in the
+    /// frame the flight lands. [Preserve]: they bind it by name.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static void RaiseOnMapInHand(int floor)
+    {
+        if (!Active || Raised || Docked) return;
+        BeginRaise(1f, true);
+        RaisedByCall = true;
+        var was = Showing;
+        // The view's page change posts ScreenChanged itself; the Map already showing is posted here (as RaiseOnMap).
+        FrontRoomsPhoneView.ShowMapFloor(floor);
+        if (Showing != FrontRoomsPhonePage.Map) SetShowing(FrontRoomsPhonePage.Map);
+        else if (was == FrontRoomsPhonePage.Map && ScreenChanged != null) ScreenChanged(FrontRoomsPhonePage.Map);
+    }
+
     /// <summary>叙事设计's phone event (A73, 97 section 6): DateWrong while the phone is up, PlanGarbled while the Map shows,
     /// ForeignNote while Notes shows; never with a document open or the screen dead. Waits up to 20 s, then lapses; a run's
     /// end drops it. Only while a run has the phone. DateWrong's <paramref name="text"/> is the date as MM-DD-YY (the station
@@ -408,15 +451,21 @@ public static class FrontRoomsPhone
     /// view runs 游戏视觉's IN from the release's a and speed; on the vertical axis (the interim) the raise is today's, from 0.</summary>
     internal static void RaiseFrom(float lift) => BeginRaise(Mathf.Clamp01(lift));
 
-    static void BeginRaise(float fromLift)
+    static void BeginRaise(float fromLift, bool inHand = false)
     {
         if (!Active || Raised) return;
         if (Docked) Undock(false);
-        Current = Pose.Raising;
+        // I2 (RaiseOnMapInHand): in the hand the rules are Up at once and the pose is published at rest, before the listeners hear it.
+        Current = inHand ? Pose.Up : Pose.Raising;
         raiseStartedAt = Time.unscaledTime;
         RaiseStartLift = fromLift;
         ScreenAwake = true;
         driveNudge = false;
+        if (inHand)
+        {
+            Lift = 1f;
+            LiftVelocity = 0f;
+        }
         FrontRoomsPhoneView.RaiseBegins();
         if (RaiseStarted != null) RaiseStarted();
     }

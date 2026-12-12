@@ -242,11 +242,33 @@ public sealed partial class FrontRoomsKeyMapView
         }
     }
 
-    /// <summary>A letter key as this keyboard prints it (the map shows physical keys: an AZERTY board reads A on Q's key).</summary>
+    /// <summary>A key's legend: a letter as this keyboard prints it (the map shows physical keys: an AZERTY board reads A on Q's
+    /// key). Outside English (K6, Red L3 12-09: named keys follow the language) a named key reads KeyName's row (LEERTASTE,
+    /// RÜCKTASTE, 回车) and a symbol key the character the board prints (de ß on the minus key; its row without a keyboard);
+    /// the arrows keep their drawn marks, the digits and F-keys their own, and ALT / OPT / CMD stay as the cap prints them.</summary>
     static string LegendFor(KeyDef k)
     {
         if (k.Label.Length == 1 && char.IsLetter(k.Label[0])) return FrontRoomsInput.KeyName(k.Path);
-        return k.Label;
+        if (FrontRoomsLanguage.IsEnglish) return k.Label;
+        switch (k.Label)
+        {
+            case "ESC": case "TAB": case "CAPS": case "SHIFT": case "CTRL": case "ENTER": case "BACKSPACE": case "SPACE":
+                return FrontRoomsInput.KeyName(k.Path);
+        }
+        return k.Label.Length == 1 && "`-=[]\\;',./".IndexOf(k.Label[0]) >= 0 ? FrontRoomsInput.KeyName(k.Path) : k.Label;
+    }
+
+    // K6: the language the legends were last written in (null until the first Refresh writes and fits them).
+    FrontRoomsLanguage.Language legendLanguage;
+
+    // The legends in the language now (LegendFor; a pad's names through UpdatePadLegends), then one size that every cap holds
+    // (FitLegends): on the desktop too, where an English legend always holds 13 and a longer word lowers the board's size together.
+    void RelabelLegends()
+    {
+        legendLanguage = FrontRoomsLanguage.Current;
+        foreach (var v in keys) if (v.Legend != null && v.Def.Label.Length > 0) v.Legend.text = LegendFor(v.Def);
+        if (padBoard) UpdatePadLegends();
+        FitLegends();
     }
 
     void PlaceKey(KeyView v, Rect r, float scale)
@@ -356,6 +378,11 @@ public sealed partial class FrontRoomsKeyMapView
             "ESC ALWAYS PAUSES AND GOES BACK", new Bind[0], "<Keyboard>/escape");
         // Red, 2026-10-30: Shift walks slowly (the phone's SLOW · UNHEARD) and takes SPRINT's old place; Ctrl runs, labelled
         // under the board like START, so the left column keeps its rhythm. SPRINT's locked key is Right Option on Apple keyboards.
+        // PHONE on Tab (2026-12-11, research §5 item 14: rebindable, as every action but Esc), between SETTINGS and SLOW in the left
+        // column, its leader on Tab's middle row (RowY[2] + 17.5 = 289) to the board's edge. Only with the phone in the build.
+        if (FrontRoomsPhone.Exists)
+            Add("PHONE", false, 196f, 279f, new Vector2(204f, 289f), new Vector2(KX, 289f), "<Keyboard>/tab",
+                "Raises the phone and puts it away again. RAISE PHONE on the CONTROLS page can make it a hold.", null, new[] { Bind.Phone });
         Add("SLOW", false, 196f, 359f, new Vector2(204f, 369f), new Vector2(KX, 369f), "<Keyboard>/leftShift",
             "Hold it to walk slowly. Slow steps are not heard; a normal walk is. A door still makes a sound.", null,
             new[] { Bind.Slow }, "<Keyboard>/rightShift");
@@ -486,7 +513,7 @@ public sealed partial class FrontRoomsKeyMapView
         // A flash shows in every state (2026-10-31: one made while Idle, FIXED or CONNECT A CONTROLLER, used to be lost).
         if (c == Chosen && message != null && FrontRoomsTouchMotion.Now < messageUntil) return message;
         if (c == Chosen && State == CaptureState.Listening)
-            return c.Binds.Length > 1 ? FrontRoomsLanguage.T("PRESS A KEY") + " · " + FrontRoomsLanguage.T(Part(c.Binds[step])) + " " + (step + 1) + "/" + c.Binds.Length : FrontRoomsLanguage.T(padBoard ? "PRESS A BUTTON" : "PRESS A KEY");
+            return c.Binds.Length > 1 ? FrontRoomsLanguage.T("PRESS A KEY") + " · " + PartWord(c.Binds[step]) + " " + (step + 1) + "/" + c.Binds.Length : FrontRoomsLanguage.T(padBoard ? "PRESS A BUTTON" : "PRESS A KEY");
         if (c == Chosen && State == CaptureState.Asking) return FrontRoomsLanguage.F("SWAP WITH {0}?", FrontRoomsLanguage.T(ActionOf(askOwner)));
         if (padBoard) return PadNote(c);
         if (c.Action == "MOVE" && !c.IsFixed)
@@ -500,8 +527,9 @@ public sealed partial class FrontRoomsKeyMapView
             case "USE": return FrontRoomsLanguage.T(FrontRoomsSettings.TapToBreak ? "TAP AT GLASS: BREAK IT" : "HOLD AT GLASS: BREAK IT");
             case "END RUN": return FrontRoomsLanguage.T("STRAIGHT TO THE TITLE");
             case "SETTINGS": return FrontRoomsLanguage.T("PAUSE · BACK");
-            case "SPRINT": return FrontRoomsLanguage.T("HOLD · FORWARD ONLY");
-            case "SLOW": return FrontRoomsLanguage.T(FrontRooms3DGame.BodyDoorsActive ? "HOLD · QUIET STEPS" : "HOLD · UNHEARD");
+            case "PHONE": return PhoneNote;
+            case "SPRINT": return SprintNote;
+            case "SLOW": return SlowNote;
             case "START": return FrontRoomsLanguage.T("SPACE OR ENTER · TITLE");
             case "MOVE": return FrontRoomsLanguage.T("ARROW KEYS");
             case "ZOOM": return FrontRoomsLanguage.T("CLOSE-UPS");
@@ -512,6 +540,11 @@ public sealed partial class FrontRoomsKeyMapView
     }
 
     static string Part(Bind b) => b == Bind.Forward ? "FORWARD" : b == Bind.Back ? "BACK" : b == Bind.Left ? "LEFT" : b == Bind.Right ? "RIGHT" : b.ToString().ToUpperInvariant();
+
+    // The direction a capture step asks for, in the player's language. The walk back reads from a row of its own, BACKWARD
+    // (localization's N8, 12-11): every table translates BACK as go back / return (RETOUR, 戻る, 返回), never as the step
+    // back. English keeps BACK, as the step's help line says it ("then LEFT, BACK and RIGHT").
+    static string PartWord(Bind b) => b == Bind.Back && !FrontRoomsLanguage.IsEnglish ? FrontRoomsLanguage.T("BACKWARD") : FrontRoomsLanguage.T(Part(b));
 
     /// <summary>The map's name for a target's action (the label players read).</summary>
     public static string ActionOf(Bind b)
@@ -528,6 +561,8 @@ public sealed partial class FrontRoomsKeyMapView
             case Bind.PadUse: return "USE";
             case Bind.PadBack: return "BACK";
             case Bind.PadZoom: return "ZOOM";
+            case Bind.PadSlow: return "SLOW";
+            case Bind.Phone: case Bind.PadPhone: return "PHONE";
             default: return "MOVE " + Part(b);
         }
     }
@@ -557,6 +592,9 @@ public sealed partial class FrontRoomsKeyMapView
         // Touch: where the smaller drawing makes labels meet they go down, and their leaders are routed again (Declutter); the
         // legends take the size their caps hold (FitLegends).
         if (ts < 1f) { FitLegends(); Refresh(false); return; }
+        // The desktop's legends too: RelabelLegends fits them at the scale of that moment, and a smaller drawing later (a short
+        // list: 32:9 before the HUD scaler's match 1, 12-11) left BACKSPACE's word over its cap.
+        FitLegends();
         Animate();
     }
 
@@ -673,6 +711,7 @@ public sealed partial class FrontRoomsKeyMapView
 
     public void Refresh(bool reread = false)
     {
+        if (legendLanguage != FrontRoomsLanguage.Current) RelabelLegends();
         bound = padBoard ? FrontRoomsInput.PadBoundPaths() : FrontRoomsInput.DesktopBoundPaths();
         var chosen = new HashSet<string>();
         foreach (var p in PathsOf(Chosen)) chosen.Add(FrontRoomsInput.Normalise(p));
@@ -984,19 +1023,23 @@ public sealed partial class FrontRoomsKeyMapView
             if (part.Legend != null && LegendShown(part)) { var fit = LegendFit(part.Legend.text, Snap(part.Home, part.Axis), part.Radius); if (Legible(fit)) size = Mathf.Min(size, fit); }
             if (part.Glyph != null && legendsPlayStation) { var fit = GlyphFit(Snap(part.Home, part.Axis)); if (Legible(fit)) size = Mathf.Min(size, fit); }
         }
+        // VL582 (平面视觉 12-11): a CJK board keeps the language's token floor in its own gothic (CjkLegendFloor), whatever the
+        // fit; a cap that cannot hold it drops out, as one under a legible size does.
+        var floor = CjkLegendFloor;
+        size = Mathf.Max(size, floor);
         legendSize = size;
         foreach (var v in keys)
         {
             if (v.Legend == null) continue;
             v.Legend.fontSize = size;
-            v.Legend.enabled = Legible(LegendFit(v.Legend.text, Snap(v.Home, v.Axis), 0f));
+            v.Legend.enabled = Holds(LegendFit(v.Legend.text, Snap(v.Home, v.Axis), 0f, size), size, floor);
         }
         foreach (var part in padParts)
         {
             if (part.Legend != null)
             {
                 part.Legend.fontSize = size;
-                part.Legend.enabled = LegendShown(part) && Legible(LegendFit(part.Legend.text, Snap(part.Home, part.Axis), part.Radius));
+                part.Legend.enabled = LegendShown(part) && Holds(LegendFit(part.Legend.text, Snap(part.Home, part.Axis), part.Radius, size), size, floor);
             }
             if (part.Glyph != null) part.Glyph.enabled = legendsPlayStation && Legible(GlyphFit(Snap(part.Home, part.Axis)));
         }
@@ -1033,15 +1076,32 @@ public sealed partial class FrontRoomsKeyMapView
     /// tall, the caps' 0.698 and the round letters' and arrows' 0.012 overshoot) sits centred in the cap drawn at <paramref name="px"/>
     /// (whole px, with corners of <paramref name="radius"/> map units) 1 px inside its edge and clear of its rounded corners (a
     /// keyline lies in that px); 0 when none does. Rounded down: never a size that would not fit.</summary>
-    int LegendFit(string text, Rect px, float radius)
+    // VL582: the CJK token floor (LANGUAGE_MARKS.md: 14 px on the desktop at 1080p, 13 pt on a tablet, 12 pt on a phone); 0 outside
+    // CJK, whose language swaps Plex Mono for its own gothic (Noto Sans Regular).
+    static int CjkLegendFloor => FrontRoomsLanguage.Current == null || FrontRoomsLanguage.Current.MetaFace == null ? 0
+        : !FrontRoomsHandheld.Active ? 14 : FrontRoomsHandheld.IsTablet ? 13 : 12;
+
+    // A legend is drawn when its cap holds a legible size, and on a CJK board the board's size itself.
+    static bool Holds(int fit, int size, int floor) => Legible(fit) && (floor == 0 || fit >= size);
+
+    // A legend's width in ems: Plex Mono's .6 a character; a CJK, kana or Hangul character, in the language's gothic, a whole em.
+    static float Ems(string text)
+    {
+        var ems = 0f;
+        foreach (var c in text) ems += c >= '\u1100' ? 1f : .6f;
+        return ems;
+    }
+
+    int LegendFit(string text, Rect px, float radius, int max = 13)
     {
         var w = px.width - 2f;
         var h = px.height - 2f;
         var r = Mathf.Clamp(radius * k - 1f, 0f, Mathf.Max(0f, Mathf.Min(w, h) * .5f));
-        for (var size = 13; size > 0; size--)
+        var ems = Ems(text);
+        for (var size = max; size > 0; size--)
         {
             // Half the glyph box, and how far it reaches into a corner's square.
-            var bw = text.Length * .6f * size * .5f;
+            var bw = ems * size * .5f;
             var bh = .71f * size * .5f;
             var ex = bw - (w * .5f - r);
             var ey = bh - (h * .5f - r);
@@ -1280,10 +1340,30 @@ public sealed partial class FrontRoomsKeyMapView
                     .Replace("{3}", FrontRoomsInput.KeyName(FrontRoomsInput.PathOf(c.Binds[step])));
             if (State == CaptureState.Listening)
                 return c.Binds.Length > 1
-                    ? FrontRoomsLanguage.F(step == 0 ? "Press the key for {0}, then LEFT, BACK and RIGHT. Esc stops; the keys already set stay." : "Press the key for {0}. Esc stops; the keys already set stay.", FrontRoomsLanguage.T(Part(c.Binds[step])))
+                    ? FrontRoomsLanguage.F(step == 0 ? "Press the key for {0}, then LEFT, BACK and RIGHT. Esc stops; the keys already set stay." : "Press the key for {0}. Esc stops; the keys already set stay.", PartWord(c.Binds[step]))
                     : FrontRoomsLanguage.F("Press the key or mouse button you want for {0}. Esc cancels; it keeps {1}.", FrontRoomsLanguage.T(c.Action)).Replace("{1}", FrontRoomsInput.KeyName(FrontRoomsInput.PathOf(c.Binds[0])));
-            return FrontRoomsLanguage.T(c.Explain);
+            return FrontRoomsLanguage.T(GaitExplain(c) ?? c.Explain);
         }
+    }
+
+    // SPRINT and SLOW as their CONTROLS rows set them (HOLD or TOGGLE, 2026-12-11), on both boards.
+    public static string SprintNote => FrontRoomsLanguage.T(FrontRoomsSettings.SprintToggle ? "TOGGLE · FORWARD ONLY" : "HOLD · FORWARD ONLY");
+    /// <summary>PHONE's note on both boards, as RAISE PHONE sets it (its own notes: STAYS UP, IF HELD).</summary>
+    public static string PhoneNote => FrontRoomsLanguage.T(FrontRoomsSettings.PhoneHoldToRaise ? "HOLD · UP IF HELD" : "TOGGLE · STAYS UP");
+    public static string SlowNote => FrontRoomsLanguage.T(FrontRooms3DGame.BodyDoorsActive
+        ? (FrontRoomsSettings.SlowToggle ? "TOGGLE · QUIET STEPS" : "HOLD · QUIET STEPS")
+        : (FrontRoomsSettings.SlowToggle ? "TOGGLE · UNHEARD" : "HOLD · UNHEARD"));
+
+    /// <summary>TOGGLE's sentence for SPRINT or SLOW in place of HOLD's (null: the callout's own).</summary>
+    string GaitExplain(Callout c)
+    {
+        if (c.Action == "SPRINT" && FrontRoomsSettings.SprintToggle)
+            return "Press it to run, forward only, and again to walk; stopping walks too. Running is loud: it carries further than a walk.";
+        if (c.Action == "SLOW" && FrontRoomsSettings.SlowToggle)
+            return padBoard
+                ? "Press it to walk slowly at any tilt, and again to walk; a run ends it too. Slow steps are not heard; a normal walk is. A door still makes a sound."
+                : "Press it to walk slowly, and again to walk; a run ends it too. Slow steps are not heard; a normal walk is. A door still makes a sound.";
+        return null;
     }
 
     /// <summary>A row of the detail column's monospaced table: the label through the table, the value's column kept (a CJK
@@ -1292,9 +1372,9 @@ public sealed partial class FrontRoomsKeyMapView
 
     // The detail column's key words for the device in use (a pad's buttons while one is in use, 2026-10-31).
     // The menus' own buttons (D6: a Nintendo pad confirms on its A, east, and goes back on its B, south).
-    static string ConfirmName => FrontRoomsInput.PadInUse ? FrontRoomsInput.PadName(FrontRoomsInput.ConfirmButton) : "ENTER";
-    static string CancelName => FrontRoomsInput.PadInUse ? FrontRoomsInput.PadName(FrontRoomsInput.BackButton) : "ESC";
-    static string ResetName => FrontRoomsInput.PadInUse ? FrontRoomsInput.PadName(FrontRoomsInput.ResetButton) : "BACKSPACE";
+    static string ConfirmName => FrontRoomsInput.PadInUse ? FrontRoomsInput.PadName(FrontRoomsInput.ConfirmButton) : FrontRoomsLanguage.T("ENTER");
+    static string CancelName => FrontRoomsInput.PadInUse ? FrontRoomsInput.PadName(FrontRoomsInput.BackButton) : FrontRoomsLanguage.T("ESC");
+    static string ResetName => FrontRoomsInput.PadInUse ? FrontRoomsInput.PadName(FrontRoomsInput.ResetButton) : FrontRoomsLanguage.T("BACKSPACE");
     static string Col(string control) => FrontRoomsLanguage.MetaColumn(control);
 
     public string Meta

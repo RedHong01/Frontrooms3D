@@ -1,0 +1,217 @@
+{
+  "_about": "VISITOR REGISTER, fr (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand.",
+  "program": "VISITOR REGISTER",
+  "titles": {
+    "main": "Menu principal",
+    "doc": "Lire la page",
+    "list": "Registre des clés",
+    "help": "Aide"
+  },
+  "main": {
+    "headline": "POSTE",
+    "second": "ARRIVÉE",
+    "secondNone": "ARRIVÉE",
+    "listItem": "Registre des clés",
+    "listMessage": "Voir où est rangée chaque clé.",
+    "helpItem": "Aide",
+    "helpMessage": "Voir le rôle de chaque touche."
+  },
+  "memos": [
+    {
+      "index": "Enregistrer l'arrivée",
+      "date": "{DATE_NOW}",
+      "message": "Enregistrer votre arrivée en tant que visiteur.",
+      "head": [
+        {
+          "label": "Poste:",
+          "value": "Sécurité, entrée principale"
+        },
+        {
+          "label": "Date:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "Heure:",
+          "value": "{CLOCK}"
+        }
+      ],
+      "body": [
+        "Le téléphone VISITOR du gardien est resté au poste de sécurité.",
+        "Prenez-le d'abord: le terminal fonctionne quand vous l'avez en main.",
+        "",
+        "Enregistrez ensuite votre arrivée et déverrouillez l'armoire à clés, au mur derrière ce poste."
+      ],
+      "sign": "Sécurité"
+    },
+    {
+      "index": "Déverrouiller l'armoire à clés",
+      "date": "{DATE_NOW}",
+      "message": "Déverrouiller l'armoire à clés derrière ce poste.",
+      "head": [
+        {
+          "label": "Arm.:",
+          "value": "Armoire à clés 1, mur derrière le poste"
+        },
+        {
+          "label": "État:",
+          "value": "Verrouillée"
+        }
+      ],
+      "body": [
+        "Prenez d'abord le téléphone VISITOR du gardien, au poste de sécurité.",
+        "L'armoire se déverrouille d'ici, avec le téléphone VISITOR en main."
+      ],
+      "sign": "Sécurité"
+    },
+    {
+      "index": "D.K., Sécurité    Hors des heures",
+      "date": "{DATE_BACK4}",
+      "message": "Lire la note de D.K., Sécurité.",
+      "head": [
+        {
+          "label": "De:",
+          "value": "D.K., Sécurité"
+        },
+        {
+          "label": "À:",
+          "value": "Tous les locataires"
+        },
+        {
+          "label": "Date:",
+          "value": "{DATE_BACK4}"
+        },
+        {
+          "label": "Objet:",
+          "value": "Hors des heures"
+        }
+      ],
+      "body": [
+        "Hors des heures, l'entrée principale est fermée à clé.",
+        "Merci de signer à l'arrivée et au départ au poste de sécurité.",
+        "",
+        "Toute clé sortie doit être signée.",
+        "",
+        "La sécurité fait une ronde par heure, de 2300 à 0700."
+      ],
+      "sign": "D.K."
+    },
+    {
+      "index": "R.M., Intendance  Alarme incendie: consignes",
+      "date": "{DATE_NOW}",
+      "message": "Lire la note de R.M., Intendance.",
+      "head": [
+        {
+          "label": "De:",
+          "value": "R.M., Intendance"
+        },
+        {
+          "label": "À:",
+          "value": "Tous les locataires"
+        },
+        {
+          "label": "Date:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "Objet:",
+          "value": "Alarme incendie: consignes"
+        }
+      ],
+      "body": [
+        "En cas d'alarme incendie, marchez, ne courez pas. Suivez le plan affiché jusqu'à l'escalier A.",
+        "En cas d'alarme, un responsable d'étage vérifie chaque pièce.",
+        "",
+        "Briser une fenêtre déclenche l'alarme.",
+        "",
+        "Prochain exercice: {DRILL_WEEKDAY} {DRILL_DAY} {DRILL_MONTH}, à 10 h 00."
+      ],
+      "sign": "R.M."
+    }
+  ],
+  "list": {
+    "heading": "Registre des clés      Poste: ENTRÉE PRINCIPALE      Date: {DATE_NOW}",
+    "columns": [
+      "N°",
+      "Clé",
+      "Niveau",
+      "Étiq.",
+      "État"
+    ],
+    "jobs": [
+      {
+        "job": "08",
+        "document": "Portes du hall (ouvre l'accueil)",
+        "owner": "Niveau 0",
+        "pages": "Ronde",
+        "status": "Verrouillée",
+        "message": "Accrochée au crochet 8 de l'armoire à clés, derrière ce poste."
+      },
+      {
+        "job": "11",
+        "document": "Escalier A (pour descendre)",
+        "owner": "Niveau 0",
+        "pages": "Longue",
+        "status": "Verrouillée",
+        "message": "Accrochée au crochet 11 de l'armoire à clés, derrière ce poste."
+      },
+      {
+        "job": "--",
+        "document": "Clés d'escalier, étages du bas",
+        "owner": "Chacun",
+        "pages": "Longue",
+        "status": "À chaque poste",
+        "message": "Chaque étage a sa clé d'escalier, accrochée à son poste de sécurité."
+      }
+    ]
+  },
+  "help": {
+    "heading": "Touches",
+    "rows": [
+      {
+        "action": "Move",
+        "text": "Choisir un élément"
+      },
+      {
+        "action": "Side",
+        "text": "Précédent ou suivant"
+      },
+      {
+        "action": "Select",
+        "text": "Ouvrir l'élément choisi"
+      },
+      {
+        "action": "Page",
+        "text": "Page précédente ou suivante"
+      },
+      {
+        "action": "Cancel",
+        "text": "Revenir en arrière"
+      },
+      {
+        "action": "Exit",
+        "text": "Quitter {PROGRAM}"
+      },
+      {
+        "action": "Help",
+        "text": "Cette aide"
+      }
+    ]
+  },
+  "words": {
+    "help": "Aide",
+    "select": "Choisir",
+    "cancel": "Annuler",
+    "exit": "Quitter",
+    "page": "Page",
+    "softSelect": "Enter",
+    "softCancel": "Annuler",
+    "softHelp": "Aide",
+    "more": "Suite:",
+    "memoOf": "Page {N} sur {M}"
+  },
+  "refusals": {
+    "notAuthorized": "Non autorisé: seule la sécurité peut modifier le registre des clés.",
+    "topOfData": "Début de la liste: rien avant cette page.",
+    "bottomOfData": "Fin de la liste: rien après cette page."
+  }
+}

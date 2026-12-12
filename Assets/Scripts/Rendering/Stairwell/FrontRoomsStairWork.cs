@@ -17,6 +17,13 @@ using Debug = UnityEngine.Debug;
 /// <item><description>Outside the title the pieces run inline as before and Acquire finishes its set before it returns (today's
 /// contract: complete when attached); only plates nobody draws yet (a floor change's pre-bakes, the walkable shell's, hung when
 /// ready) are spread here.</description></item>
+/// <item><description>H6 (tech_art's handheld rows, 50_handheld.md section 3; Red 2026-12-10 16:00:40), handhelds in play: while
+/// the map line steps its chunk builds (<see cref="PlayDeferral"/>, theirs to set; <see cref="PlayDeferring"/>), the EXIT pieces
+/// built in play are queued too and the queue runs under the map's play-time budget (<see cref="PlayAllow"/>,
+/// <see cref="PlaySpend"/>, <see cref="PlayIdle"/>); the map finishes the EXIT's pieces at once (<see cref="FinishAttachedNow"/>,
+/// or <see cref="DrainNow"/>) when the EXIT is needed in sight.
+/// Acquire keeps its play contract (Deferring stays title-only). With the hooks null (the desktop, WebGL, until the map sets them)
+/// play is exactly as before.</description></item>
 /// <item><description>A frame spends at most <see cref="SliceMs"/> (4 ms desktop, 2.5 ms handhelds, a Stopwatch) plus one
 /// unit's overrun; every unit is a row of a plate or one piece, under ~2 ms. Behind the title (while Deferring) the frame first
 /// asks the shared title budget (FrontRooms3DGame.TitleBudget, the map line's, 12-05 15:49: StairQueue, level 1, SliceMs wanted,
@@ -132,6 +139,63 @@ public static class FrontRoomsStairWork
     static double titleSpentMs, titleWorstMs;
     static float titleFrom;
 
+    // H6, the map's play-time budget (PlayAllow / PlaySpend / PlayIdle): whether the queue asked it since it last went idle there, the
+    // counts since then for the idle line (asks, refusals, the slices' ms summed and the largest), and since when; whether the last
+    // frame was the title's deferral (the frame it ends runs today's path whole); a throwing hook is logged once.
+    static bool playAsking, titleDeferred, playHookLogged;
+    static int playAsks, playRefused;
+    static double playSpentMs, playWorstMs;
+    static float playFrom;
+
+    /// <summary>
+    /// H6, the map line's to set (not reset at SubsystemRegistration; set once, as FrontRooms3DGame.WarmPassPromptReady): true while
+    /// the map's stepped play build is in effect on a handheld (the whole time, not only inside one chunk's steps). Then
+    /// <see cref="Run"/> queues a build's EXIT pieces and the frame runs the queue under the map's play-time budget, finishing nothing
+    /// at once (the map calls <see cref="FinishAttachedNow"/> or <see cref="DrainNow"/> when the EXIT is needed in sight); once it
+    /// reads false again, what hangs on a renderer is finished before that frame renders, as today. Null (the default): play as
+    /// before. Read only through <see cref="PlayDeferring"/>.
+    /// </summary>
+    [UnityEngine.Scripting.Preserve]
+    public static Func<bool> PlayDeferral;
+
+    /// <summary>H6, the map's: how long the queue may run this play frame (ms), given what it wants (<see cref="SliceMs"/>) and its
+    /// smallest unit (2 ms); 0 or less = refused, nothing runs this frame. Null: the queue's own SliceMs. Asked once a frame, only
+    /// while a unit can run.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static Func<float, float, float> PlayAllow;
+
+    /// <summary>H6, the map's: what the slice it allowed took (ms), once a slice.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static Action<float> PlaySpend;
+
+    /// <summary>H6, the map's: the queue has nothing left for the play budget (empty, or the map stopped stepping): once, after it
+    /// asked; no reservation for it from then on.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static Action PlayIdle;
+
+    /// <summary>
+    /// H6: a handheld in play while the map steps its chunk builds (<see cref="PlayDeferral"/> true): Run queues the EXIT pieces and
+    /// the queue runs under the map's play-time budget. False on the desktop and in WebGL players (FrontRoomsHandheld.Active), out of
+    /// Play, while the hook is null, and when it throws (logged once).
+    /// </summary>
+    public static bool PlayDeferring
+    {
+        get
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return false;
+#else
+            if (!FrontRoomsHandheld.Active || PlayDeferral == null || !Application.isPlaying) return false;
+            try { return PlayDeferral(); }
+            catch (Exception e)
+            {
+                PlayHookFailed(e);
+                return false;
+            }
+#endif
+        }
+    }
+
     /// <summary>
     /// Items not complete: plate bakes (queued, waiting for their sources, or part way), EXIT dress pieces not run, and the plate kinds
     /// live walkable shells still wait to hang (FrontRoomsStairShell.PendingPlates). 0 = every plate and every piece of the stairwell,
@@ -163,7 +227,8 @@ public static class FrontRoomsStairWork
     }
 
     /// <summary>The time a frame spends here: 4 ms on desktop, 2.5 ms on handhelds (tunable; a value of 0 or less restores the default).
-    /// Behind the title it is what the queue wants of the shared title budget, which may allow less.</summary>
+    /// Behind the title it is what the queue wants of the shared title budget, which may allow less; in play while the map steps
+    /// (H6), of the map's play-time budget.</summary>
     public static float SliceMs
     {
         get => sliceMs > 0f ? sliceMs : FrontRoomsHandheld.Active ? 2.5f : 4f;
@@ -174,11 +239,57 @@ public static class FrontRoomsStairWork
     public static double LastFrameMs { get; private set; }
 
     /// <summary>
+    /// H6: units not run yet of the queued items that hang on a renderer (in play while the map steps: the EXIT step's dress pieces;
+    /// behind the title also the slot's attached plates). 0 = the EXIT, its stairwell, chain and padlocks are dressed whole.
+    /// <see cref="Pending"/> counts these and the plates nobody draws yet. The map's check when the EXIT is needed in sight (with
+    /// <see cref="FinishAttachedNow"/>).
+    /// </summary>
+    public static int AttachedPending
+    {
+        get
+        {
+            var n = 0;
+            for (var i = 0; i < queue.Count; i++)
+                if (queue[i].Attached) n += queue[i].Remaining;
+            return n;
+        }
+    }
+
+    /// <summary>
+    /// H6: finish now, in queue order and without a budget, every queued item that hangs on a renderer (in play while the map steps:
+    /// the EXIT step's dress pieces), leaving the plates nobody draws yet to the budget: the map's immediate path when the EXIT is
+    /// needed in sight, a narrower <see cref="DrainNow"/>. An item that throws is logged and dropped, as in the frame.
+    /// </summary>
+    public static void FinishAttachedNow()
+    {
+        if (queue.Count == 0) return;
+        var logPlay = PlayStepping;
+        var before = logPlay ? AttachedPending : 0;
+        var t0 = logPlay ? Stopwatch.GetTimestamp() : 0L;
+        FinishAttached();
+        if (logPlay) LogPlayDrain("FinishAttachedNow", before, AttachedPending, t0);
+    }
+
+    // H6: in play while the map steps (or the queue still asks its budget): the map's drains are logged, once a call.
+    static bool PlayStepping => !Deferring && (playAsking || PlayDeferring);
+
+    static void LogPlayDrain(string what, int before, int after, long t0)
+    {
+        var ms = (Stopwatch.GetTimestamp() - t0) * 1000d / Stopwatch.Frequency;
+        Debug.Log("[StairWork] " + what + " in play while the map steps: " + before + " units pending before, " + after + " after, "
+            + ms.ToString("0.0") + " ms");
+    }
+
+    /// <summary>
     /// Finish everything now, in queue order, without a budget (tools, the one-go slot build, the wait's fail-safe), and let every live
     /// walkable shell hang its ready plates. Sources still loading are loaded synchronously.
     /// </summary>
     public static void DrainNow()
     {
+        // H6: in play while the map steps (its immediate path when the EXIT is needed in sight) the drain is logged.
+        var logPlay = queue.Count > 0 && PlayStepping;
+        var before = logPlay ? Pending : 0;
+        var t0 = logPlay ? Stopwatch.GetTimestamp() : 0L;
         var guard = 0;
         while (queue.Count > 0 && guard++ < 100000)
         {
@@ -193,6 +304,7 @@ public static class FrontRoomsStairWork
         }
         FrontRoomsStairShell.HangReadyPlatesNow();
         FrontRoomsStairSigns.SourcesIdle();
+        if (logPlay) LogPlayDrain("DrainNow", before, Pending, t0);
     }
 
     /// <summary>
@@ -217,12 +329,12 @@ public static class FrontRoomsStairWork
         "Prop_Brass_StairInside", "Prop_PlasticBlack_StairInside",
     };
 
-    /// <summary>A build's pieces: queued while Deferring (the slot behind the title), else run now, in order (today's inline dress;
-    /// an exception goes to the caller as before).</summary>
+    /// <summary>A build's pieces: queued while Deferring (the slot behind the title) or PlayDeferring (H6: a handheld while the map
+    /// steps its chunk builds), else run now, in order (today's inline dress; an exception goes to the caller as before).</summary>
     public static void Run(Steps steps)
     {
         if (steps == null) return;
-        if (Deferring) Enqueue(steps);
+        if (Deferring || PlayDeferring) Enqueue(steps);
         else steps.Finish();
     }
 
@@ -266,14 +378,21 @@ public static class FrontRoomsStairWork
 
     static void Frame()
     {
+        // H6: the frame the title's deferral ends runs today's path whole (the slot's work that hangs on a renderer is finished before
+        // it renders), whatever the map's play budget says; from the next frame on a handheld the play budget may size the slices.
+        var deferring = Deferring;
+        var titleEnded = titleDeferred && !deferring;
+        titleDeferred = deferring;
         if (queue.Count == 0)
         {
             LastFrameMs = 0d;
             FrontRoomsStairSigns.SourcesIdle();
             TitleIdle(null);
+            PlayIdleOnce(null);
             return;
         }
-        var deferring = Deferring;
+        var playing = !deferring && !titleEnded && PlayDeferring;
+        if (!playing) PlayIdleOnce(deferring ? "the title began" : "the map stopped stepping");
         var budget = SliceMs;
         if (deferring)
         {
@@ -292,10 +411,26 @@ public static class FrontRoomsStairWork
             }
         }
         else TitleIdle("the title ended");
+        if (playing)
+        {
+            // H6: while the map steps its chunk builds the map's play-time budget sizes the slice, asked only while a unit can run;
+            // a frame it refuses runs nothing, and nothing is finished at once (the map does that when the EXIT is needed in sight).
+            if (NextRunnable() == null)
+            {
+                LastFrameMs = 0d;
+                return;
+            }
+            budget = PlayAsk(budget);
+            if (budget <= 0f)
+            {
+                LastFrameMs = 0d;
+                return;
+            }
+        }
         watch.Restart();
-        // The deferral ended with work of the slot left (Space took it before the map line's wait saw Pending reach 0): whatever hangs
-        // on a renderer is finished before this frame renders.
-        if (!deferring) FinishAttached();
+        // The deferral ended with work of the slot left (Space took it before the map line's wait saw Pending reach 0), or (H6) the
+        // map stopped stepping with play work left: whatever hangs on a renderer is finished before this frame renders.
+        if (!deferring && !playing) FinishAttached();
         var first = true;
         var guard = 0;
         while (queue.Count > 0 && guard++ < 100000)
@@ -317,11 +452,80 @@ public static class FrontRoomsStairWork
         }
         LastFrameMs = watch.Elapsed.TotalMilliseconds;
         if (deferring) TitleSpend(LastFrameMs);
+        else if (playing) PlaySpendNow(LastFrameMs);
         if (queue.Count == 0)
         {
             FrontRoomsStairSigns.SourcesIdle();
             TitleIdle(null);
+            PlayIdleOnce(null);
         }
+    }
+
+    // H6: how long this play frame's slice may run (ms; 0 = refused, nothing this frame): the map's PlayAllow given SliceMs wanted and
+    // TitleUnitMs the smallest unit; without it, or when it throws (logged once), the queue's own SliceMs.
+    static float PlayAsk(float wantMs)
+    {
+        if (!playAsking)
+        {
+            playAsking = true;
+            playAsks = 0;
+            playRefused = 0;
+            playSpentMs = 0d;
+            playWorstMs = 0d;
+            playFrom = Time.realtimeSinceStartup;
+        }
+        playAsks++;
+        var allow = wantMs;
+        var hook = PlayAllow;
+        if (hook != null)
+        {
+            try { allow = hook(wantMs, TitleUnitMs); }
+            catch (Exception e)
+            {
+                PlayHookFailed(e);
+                allow = wantMs;
+            }
+        }
+        if (allow > 0f) return allow;
+        playRefused++;
+        return 0f;
+    }
+
+    // H6: what the slice took, told to the map once a slice (PlaySpend); summed for the idle line.
+    static void PlaySpendNow(double ms)
+    {
+        playSpentMs += ms;
+        if (ms > playWorstMs) playWorstMs = ms;
+        var hook = PlaySpend;
+        if (hook == null) return;
+        try { hook((float)ms); }
+        catch (Exception e) { PlayHookFailed(e); }
+    }
+
+    // H6: the queue has nothing left for the map's play budget (empty, the map stopped stepping, or the title began): the map's PlayIdle
+    // once, and one line with the counts since the queue began asking. Nothing when it never asked.
+    static void PlayIdleOnce(string why)
+    {
+        if (!playAsking) return;
+        playAsking = false;
+        var hook = PlayIdle;
+        if (hook != null)
+        {
+            try { hook(); }
+            catch (Exception e) { PlayHookFailed(e); }
+        }
+        Debug.Log("[StairWork] play queue idle" + (why != null ? " (" + why + ", " + Pending + " units pending)" : "") + " after "
+            + (Time.realtimeSinceStartup - playFrom).ToString("0.00") + " s: the map's play budget asked " + playAsks + " frames, refused "
+            + playRefused + ", the slices took " + playSpentMs.ToString("0.0") + " ms in all (largest frame " + playWorstMs.ToString("0.0")
+            + " ms, slice " + SliceMs.ToString("0.0") + " ms wanted" + (PlayAllow == null ? ", no PlayAllow: the queue's own" : "") + ")");
+    }
+
+    // H6: a map hook threw; logged once a session (the hook reads as unset for that call).
+    static void PlayHookFailed(Exception e)
+    {
+        if (playHookLogged) return;
+        playHookLogged = true;
+        Debug.LogException(e);
     }
 
     // How long this title frame's slice may run (ms; 0 = refused, nothing this frame): SliceMs wanted, TitleUnitMs the smallest unit
@@ -438,6 +642,15 @@ public static class FrontRoomsStairWork
         titleSpentMs = 0d;
         titleWorstMs = 0d;
         titleFrom = 0f;
+        // H6: the play budget's state; the map's hooks (PlayDeferral, PlayAllow, PlaySpend, PlayIdle) are kept (set once).
+        playAsking = false;
+        titleDeferred = false;
+        playHookLogged = false;
+        playAsks = 0;
+        playRefused = 0;
+        playSpentMs = 0d;
+        playWorstMs = 0d;
+        playFrom = 0f;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]

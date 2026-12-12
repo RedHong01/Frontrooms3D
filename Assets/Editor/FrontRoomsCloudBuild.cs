@@ -165,7 +165,8 @@ public static class FrontRoomsCloudBuild
         PlayerSettings.companyName = "Red Wang";
         PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone, "com.redwang.frontroomsss");
         PlayerSettings.bundleVersion = Version;
-        PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+        // First launch full screen at native resolution (Red 12-11 22:41); saved choices win after it (FrontRoomsDisplay).
+        PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
         PlayerSettings.defaultScreenWidth = 1920;
         PlayerSettings.defaultScreenHeight = 1080;
         PlayerSettings.resizableWindow = true;

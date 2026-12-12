@@ -169,3 +169,68 @@ After E1–E3 land: one desktop capture of pause and caught for my check, then I
 - **E2:** no `<b>`; the stroke ends are clean at 88 px.
 - **E3:** the ink block runs 375–678, centre 13 px above the screen centre (the card's 15).
 - **Pause:** Esc opens the settings sheet, so PAUSED is not drawn in play, and master D15 stays SUPERSEDED. Only D17 changed: `MENU·D / Caught screen` `2913:6598` matches the capture within 2 px.
+
+## F. TR5: the alarm log on the caught card (平面视觉, 2026-12-11)
+
+Red, 12-09, 教程设计 chat (transcript f5f861e6): "Q2 加，用报警记录的口吻". Row TR5 in `research/tutorial/20_requests.md`. 关卡设计 owns the record (`FrontRoomsCaughtCause.Lines()`) and the desktop card; 交互设计 owns the touch card. 叙事设计 writes the words: these are placeholders until the nine tables. This section sets the layout and type. Images: VL577 (`images/vl577_caught_log_desktop.jpg`, `images/vl577_caught_log_touch.jpg`). They are mocks on the game's own fonts and the code's layout math (tool `W/iconography/caught_log/tools/caught_log.py`).
+
+**F1. Where, on both cards.**
+- The log goes between the stats and TRY AGAIN, as the row asks. The card then reads in order: the title, the run's record, then its one action. The NEXT line sits right above the line it explains.
+- The provisional build (main 11:22) put the log under TRY AGAIN so that every slot stayed put. There it reads as a footnote after the action, and it drops the card's block 69 px below the screen centre.
+
+**F2. Type, on both cards.**
+- IBM Plex Mono Regular caps, ink. The lines come in order (why, how, next), and each line the run cannot know is left out, as `Lines()` gives them.
+- **The colons in one column.** Each line is led with spaces up to the longest label: `  ALARM: …`, `LOCATED: …`, `   NEXT: …`. Plex Mono is monospaced, so the colons line up.
+  - Only when every line has a colon (`:` or `：`) and the lines are drawn in a monospaced face. A CJK language (its own face), a line with no colon, or a single line stays as it is.
+  - One helper serves both cards, beside `Lines()` (for example `FrontRoomsCaughtCause.AlignedLines`).
+- **The lines left-aligned in one block,** centred on the card by its widest line: each line's Text as wide as the block, centred, left-aligned inside.
+- A line wider than the card's text block (a long translation, or a window narrower than any listed in F4) wraps inside it and takes the room it needs.
+  - **Its next rows hang under the value** (12-11, 交互设计's question): they start one space after the colon column, so the labels stay one clean column. In a monospaced face this is done with spaces; with no colon column (CJK, a line with no colon), they start at the block's left edge.
+  - Break after the last middle dot that fits, so the dot ends the row and each item stays whole (`LEVEL 0 ·` / `NEW BUILDING`). If no dot fits, break at the last space that fits. A row never starts with a middle dot.
+  - No English line wraps on any device checked. The longest after padding is `   NEXT: LEVEL 0 · NEW BUILDING`, 31 characters: 279 pt in Plex Mono 15, against a 288 pt block in a 320 pt Slide Over. On the desktop nothing wraps (the block is at least 1248 units wide), so no build is needed there.
+
+**F3. Desktop** (`FrontRooms3DGame.cs`, 1080 canvas). Plex Mono 20, the stats line's face and size. Gaps are caps foot to caps top, in pixels:
+
+| Gap | Today | TR5 |
+|---|---|---|
+| CAUGHT → subtitle | 23 (E1) | unchanged |
+| subtitle → stats | 110 | **88** |
+| stats → first log line | — | **34** |
+| log line to log line | — | pitch **30.7** (caps gap 17) |
+| last log line (or the stats) → TRY AGAIN | 59 | **58** |
+
+- The block, from CAUGHT's caps top to TRY AGAIN's caps foot, stays 13 px above the screen centre (E3) with 0, 1, 2 or 3 lines.
+- **The simple build is on overlayText's own slots.** A Bayon line box is 1.807 × its size, and overlayText is MiddleCenter, so the block re-centres by itself.
+  - The string: `<size=88>CAUGHT</size>\n<size=28> </size>\n<size=8> </size>\n<size=24> </size>\n`, then for n lines `<size=6> </size>\n` + n × `<size=17> </size>\n` + `<size=22> </size>\n`, or with no line `<size=18> </size>\n`, then `<size=20> </size>`.
+  - Slots: the stats on 3, the log on 5 to 4 + n, TRY AGAIN on the last (5 with no line, 6 + n with n lines).
+  - Unity's line model gives 92 / 34 / 30.7 / 58 there, which is 89 / 34 / 31 / 58 px of ink with E1's 3 px. Check them once in the capture.
+- **Motion (ESC 2):** the cards deal top to bottom: the stats, the log lines, then TRY AGAIN with its chip. The marker comes on as TRY AGAIN lands. `CardText` and `MarkedCard` follow that order; the lift is unchanged.
+- **uGUI's floor** (found by 关卡设计 in the build): uGUI lays a row whose size tags are all below the Text's own fontSize at the Text's own line height. So overlayText's fontSize is its smallest row's size (6, `CaughtTextSize`) while the caught card shows, and its own size again for every other text it shows. The string above is unchanged. Any slot string with rows below its Text's size needs the same.
+- **Built:** desktop, 12-11 13:41:11 (关卡设计, tr5_card_layout), with `FrontRoomsCaughtCause.AlignedLines()` for both cards and a capture tool, `FrontRoomsCaughtCardCapture.RunBatch`.
+
+**F4. Touch** (`FrontRoomsTouchControlsView.cs`, phone master 874 × 402 pt, y down). Plex Mono 15 on phones and tablets alike, ink, a 21 pt pitch. The block is as wide as the sentence above it and centred like it.
+- **Places (master y):**
+  - The rule stays at 196.
+  - The sentence moves from 235 to **222**.
+  - The log's first line is at **251**, then one every 21 pt.
+  - TRY AGAIN's chip sits **43 under the last line**: 336 with three lines, 315 with two, 294 with one. With no line, today's places (sentence 235, chip 300).
+- **The log is one block.** Its pitch never squeezes; only its place follows `FromMaster`.
+- **Phones keep one row of four stats while MenuWidth ≥ 600** (iPhone SE 651, iPhone mini 696).
+  - The widest label today, de `SCHLÜSSEL GENOMMEN`, is 136 pt in Bayon 17; the SE's column is 155 pt.
+  - The two-row layout stays only under 600 (narrow iPad windows): the rule at 256, the sentence at 288, the log from 328, the chip 43 under the last line.
+  - MenuVerticalScale's span for the caught card is 446 with two rows and 344 with four (today's non-compact span).
+- **Checked in the mock (chip foot against the safe foot):**
+  - iPhone 17 Pro: 356 of 381.
+  - iPhone SE: 343 of 375.
+  - iPhone mini: squeeze 0.96, 337 of 354.
+  - iPad Air 11: the master centred.
+  - A 580 pt iPad window: two rows, 642 of 800.
+- **Motion:** the log deals after the sentence and before TRY AGAIN, on the same mapping as the card's other lines.
+
+- **Short windows** (交互设计's addition, 12-11, accepted). Below every device above, the card keeps at least 2 pt between the sentence and the log, and 8 pt between the log and the chip. It rises so TRY AGAIN clears the safe bottom by 8 pt, with CAUGHT staying 10 pt under the safe top. Only then does the scale press.
+- **Built:** touch, 12-11 12:01:55 (交互设计, land_caught_log), on its own copy of the F2 colon rule until 13:47:26, when it took `AlignedLines()` (land_caught_aligned). The hanging rows landed 12:14:05 (land_caught_hang), 21 pt apart inside a wrapped line as well; the break after the dot landed 12:20:11 (land_caught_dot; `CheckHangRows` in the layout tests).
+
+**F5. Check.** After both builds land: one capture of each card with a forced catch (the record is `FrontRooms3DGame.CaughtCause`), on desktop 1080p, an iPhone and an iPad. 平面视觉 checks the gaps, the colon column and the centring once. Then the masters D17 and TS 8 take the log.
+- **Desktop: PASS** (VL578), checked once 12-11 13:5x by 平面视觉 on 关卡设计's capture (13:42, main with tr5_card_layout; five cases at 1920 × 1080, render scale 1; sheet `images/tr5_caught_desktop_capture_1080p.jpg`). Read from the pixels, caps foot to caps top: CAUGHT to subtitle 23, subtitle to stats 89, stats to the log 34, pitch 31, the log to TRY AGAIN 58 (57 with no line). The colons sit at x 863.5 on every line, the log block is centred on 960, and the block sits 12.5–13.0 px above the centre for 0–3 lines.
+- **Touch: PASS** (VL579), checked once 12-11 14:0x by 平面视觉 on 交互设计's forced-catch captures (iPhone 16 Pro, iPad 11; main 13:47:58 with land_caught_aligned). The sentence, the log (from 251, every 21 pt) and TRY AGAIN (336) sit where the mock puts them, and the colons are in one column. The block sits 0.5 pt left, because its Text box is one point wider than the widest row.
+- **Masters:** D17 (`SCR / Desktop / D17 · Caught`, and the older `MENU·D / Caught screen`) and TS 8 (`SCR / Phone / Caught`) took the log on 12-11 14:1x. Each layer sits on the captures' ink within 1 px (0.2 pt on TS 8). D17's retry row now matches the game, with the marker, the R keycap and TRY AGAIN. The flows' instances follow.

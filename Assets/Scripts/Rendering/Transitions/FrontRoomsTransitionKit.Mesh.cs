@@ -61,7 +61,8 @@ public static partial class FrontRoomsTransitionKit
         /// <summary>tangents: only mesh-UV materials (_FR_MESH_UV) read them; world-projected ones build their own frame. Without
         /// them the mesh still carries a TANGENT channel, a constant (1, 0, 0, 1) from one shared array (tech_art 12-05 14:4x, the
         /// map line's tangent fill: FrontRooms/Surface's ForwardLit declares tangentOS in every variant, so a mesh without the
-        /// channel made Unity bind a default tangent stream on each draw, about 10 us a draw; the values reach no fragment there).</summary>
+        /// channel made Unity bind a default tangent stream on each draw, about 10 us a draw; the values reach no fragment there).
+        /// On handhelds the finished mesh keeps no CPU copy (H17, FrontRoomsMemoryRelease: the chunk's renderers only draw it).</summary>
         public Mesh ToMesh(string name, bool tangents = true)
         {
             var mesh = new Mesh { name = name };
@@ -73,7 +74,7 @@ public static partial class FrontRoomsTransitionKit
             if (tangents) mesh.RecalculateTangents();
             else mesh.SetTangents(FlatTangents(vertices.Count), 0, vertices.Count);
             mesh.RecalculateBounds();
-            return mesh;
+            return FrontRoomsMemoryRelease.Seal(mesh);
         }
 
         static Vector4[] flatTangents = new Vector4[0];

@@ -70,6 +70,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     bool doorsNeedKeys, dressOffices, sashPry;
     // The profile's tier table itself (not a copy): edits to it reach chunks built afterwards.
     FrontRoomsTierRules tierRules;
+    // A world never configured from a profile (edit-mode tool worlds) reads these defaults; one instance, not one a lamp.
+    static readonly FrontRoomsTierRules DefaultTierRules = new FrontRoomsTierRules();
 
     public FrontRoomsMapCache Cache { get; private set; }
 
@@ -87,6 +89,13 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     }
     public Transform Player => player;
     public int ShiftedChunks { get; private set; }
+    /// <summary>
+    /// A chunk's revisit shift: raised right after the cache shifted it (Cache.RevisionOf moved on) and the map's own bookkeeping
+    /// for it, at both sites (Stream, before the chunk is built again; ShiftDueChunks, unbuilt). A97 item 6's territory lamps
+    /// release that chunk's circuits on it (50_lamp_territory.md 2.5). Handlers are called one at a time; one that throws is
+    /// logged (Debug.LogException) and never breaks the stream, the shift's bookkeeping or the other handlers.
+    /// </summary>
+    public event Action<GridCoord> ChunkShifted;
     public int KeysHeld => keysHeld.Count;
     /// <summary>The assigned profile, or the code defaults.</summary>
     public FrontRoomsLevelProfile Profile
@@ -402,6 +411,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         public bool lightOn = true;
         public LightShadows shadowMode = LightShadows.None;
         public float emissionWritten = -1f;
+        // H5's C6 (handhelds): the dip written with that factor (-1: none yet), so an unchanged lens value is not written again.
+        public float dipWritten = -1f;
         // The light budget (LightBudget > 0: handheld and WebGL): this tick's distance, rank score and distance fade,
         // whether the cap chose it, its light's share (0..1, fading over BudgetFadeSeconds; -1 = place at once) and
         // the tick it was last a candidate.
@@ -777,6 +788,9 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     // Lamp modes set at run time (SetLampMode): kept by cell like brokenDoors, so a dropped,
     // rebuilt or shifted chunk comes back with them. Never in MapChunk.lamp (Shift regenerates it).
     readonly Dictionary<GridCoord, ModuleLamp> lampModes = new Dictionary<GridCoord, ModuleLamp>();
+    // A97, decay is single (50_lamp_territory.md §3.2): each Auto lamp's Dead, decided once a floor and kept by cell for the
+    // same reason (true: Dead; false: a Dead roll that yielded to a Dead neighbour and burns Steady). NextFloor forgets it.
+    readonly Dictionary<GridCoord, bool> decayDead = new Dictionary<GridCoord, bool>();
     // Project 2's floor bands (SetFloorBands; MAP_GENERATION.md "Floor bands"): null on a floor without them. Kept for the floor
     // like the lamp modes, so a dropped, rebuilt or shifted chunk is dressed by the same bands; NextFloor forgets them.
     FloorBands floorBands;
@@ -1021,6 +1035,9 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// <summary>Throw a built chunk away and build it again now (furnished), without counting it as dropped: no revisit shift.</summary>
     public void RebuildChunk(GridCoord coord)
     {
+        // H6 (FrontRoomsMapWorld.PlaySteps.cs): a handheld's chunk in flight part way through its build goes first (the build
+        // state is shared), and one waiting only for its announcements goes when it is this chunk.
+        PlayStepsBeforeRebuild(coord);
         if (built.TryGetValue(coord, out var old))
         {
             // Its colliders go this frame (a deferred Destroy would leave them for the walker to hit).
@@ -1033,6 +1050,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         failedChunks.Remove(coord);
         Build(coord);
         while (DressNext(all: true)) { }
+        // H6: rebuilt now, so on a handheld that steps its play X's EXIT is dressed whole now too.
+        PlayStepsAfterRebuild(coord);
     }
 
     void Awake()
@@ -1123,6 +1142,9 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// </summary>
     public void Begin(Transform playerTransform, bool buildAllNow = true)
     {
+        // H6 (FrontRoomsMapWorld.PlaySteps.cs): a chunk still in flight goes, and nothing steps until the next Update (Begin's
+        // build-all builds whole, with the stair queue's play deferral off).
+        PlayStepsBegin();
         player = playerTransform;
         begun = true;
         keyTurns.Clear();
@@ -1364,6 +1386,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     public void Rebase(Vector3 delta)
     {
         if (delta == Vector3.zero) return;
+        // H6 (FrontRoomsMapWorld.PlaySteps.cs): a chunk in flight goes (its doors and windows are not in built to be moved).
+        LetGoPlayChunk("the root moves");
         transform.position += delta;
         if (StreamFocus.HasValue) StreamFocus = StreamFocus.Value + delta;
         foreach (var chunk in built.Values)
@@ -1502,6 +1526,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// </summary>
     public void ClearStartArea()
     {
+        // H6 (FrontRoomsMapWorld.PlaySteps.cs): a chunk in flight goes (it may have begun round the area's hole).
+        LetGoPlayChunk("the start area is given back");
         var givenBack = startArea;
         var hold = hasStartArea && hasExitArea;
         hasStartArea = false;
@@ -2263,6 +2289,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         var mesh = AddRenderer(go, trim, trims, chunk.root.transform.position.y + HeightOfClass(HeightClass(height)));
         if (mesh == null) return go.transform;
         chunk.meshes.Add(mesh);
+        // H17 (handhelds, FrontRoomsMemoryRelease.On): AddRenderer was its last write and nothing reads it back: no CPU copy.
+        FrontRoomsMemoryRelease.Seal(mesh);
         foreach (var r in go.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
         return go.transform;
     }
@@ -2678,6 +2706,9 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// </summary>
     public void NextFloor(int seed, int tier, RectInt startArea, GridCoord startDoorCell, bool stair)
     {
+        // H6 (FrontRoomsMapWorld.PlaySteps.cs): the chunk in flight goes, and a floor that stepped has the stair queue's EXIT pieces
+        // finished now, before the next floor's first frame.
+        PlayStepsFloorEnds();
         // Run! (71 s.9, card 2): one floor deeper for the deck's floor gates and history (the deck itself is the run's).
         runFloor++;
         ForgetBodyDoors();
@@ -2728,6 +2759,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         trippedAlarmDoors.Clear();
         toolAlarmDoors.Clear();
         lampModes.Clear();
+        decayDead.Clear();
         floorBands = null;
         floorBandsStation = default;
         // D: the retired bands' held lamps and piles go with the floor.
@@ -2799,6 +2831,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// </summary>
     public void Release()
     {
+        // H6 (FrontRoomsMapWorld.PlaySteps.cs): a chunk in flight is undone first (its collision job completed, its meshes freed).
+        LetGoPlayChunk("the map is released");
         foreach (var chunk in built.Values) FreeMeshes(chunk);
         foreach (var material in ownedMaterials) Kill(material);
         ownedMaterials.Clear();
@@ -3021,7 +3055,11 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         // moves, so there is nothing else to build or furnish.
         if (!Prebuilding)
         {
+            // H6 (FrontRoomsMapWorld.PlaySteps.cs): on a handheld in play the frame's budget, the chunk in flight and the prefetch
+            // row round Stream; elsewhere PlayFrameBegin finds nothing to do and Stream builds as before.
+            PlayFrameBegin(Time.deltaTime);
             Stream(ChunkOf(StreamCenter), chunksPerFrame);
+            PlayFrameEnd();
             // While the game streams round a focus (the player still in the
             // title's stream room, watching), a heavy chunk build and a room's
             // furniture never share a frame. A26: the station's props, which the start door waits for, come first.
@@ -3060,21 +3098,27 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     {
         scratch.Clear();
         // A prebuilt slot (Prebuilding) keeps every chunk PrebuildWindow built round its still stand-in.
-        if (!Prebuilding)
+        // H6 (FrontRoomsMapWorld.PlaySteps.cs): a handheld's play drops one chunk a frame instead, farthest first (PlayDrop).
+        if (!Prebuilding && !playStepping)
         {
             foreach (var coord in built.Keys)
                 if (Mathf.Abs(coord.x - center.x) > buildRadius || Mathf.Abs(coord.y - center.y) > buildRadius) scratch.Add(coord);
             foreach (var coord in scratch) Drop(coord);
             failedChunks.RemoveWhere(c => Mathf.Abs(c.x - center.x) > buildRadius || Mathf.Abs(c.y - center.y) > buildRadius);
         }
+        if (playStepping) PlayDrop();
         // Nearest ring first, so the chunk the player walks into is never the one still waiting.
-        for (var ring = 0; ring <= buildRadius && budget > 0; ring++)
+        // H6: a handheld's play also reaches the prefetch row one ring out (playPrefetchRing is 0 everywhere else).
+        for (var ring = 0; ring <= buildRadius + playPrefetchRing && budget > 0; ring++)
         for (var dy = -ring; dy <= ring && budget > 0; dy++)
         for (var dx = -ring; dx <= ring && budget > 0; dx++)
         {
             if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != ring) continue;
             var coord = new GridCoord(center.x + dx, center.y + dy);
             if (built.ContainsKey(coord) || failedChunks.Contains(coord)) continue;
+            // H6: on a handheld in play a chunk not needed now waits for the chunk in flight, or becomes it (PlayStepFor).
+            var play = playStepping ? PlayStepFor(coord, ring) : 0;
+            if (play < 0) continue;
             // Decision 2: a chunk the player left long enough ago comes back
             // rearranged. It is always at least one chunk (24 m) away when it
             // is rebuilt, so the change is never seen. C22 (D5): X's chunk
@@ -3082,18 +3126,38 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             // room, key or column there, and its chunk whole without it) for
             // as long as the floor lasts. A26: nor do the carve's pins (the
             // station's chunk and X's), which keep the revision it was planned on.
+            var shifted = false;
             if (droppedAt.TryGetValue(coord, out var left) && Time.time - left >= shiftAfterSeconds && !IsExitChunk(coord) && !Cache.IsPinned(coord))
             {
                 Cache.Shift(coord);
                 ShiftedChunks++;
                 // D: a retired band's lamps and piles held for this chunk end with its old interior.
                 RetiredBandsShifted(coord);
+                shifted = true;
             }
             droppedAt.Remove(coord);
+            // A97 item 6: the territory lamps release this chunk's circuits and work its partition out again (after the map's
+            // own bookkeeping for the shift; a handler that throws is logged).
+            if (shifted) RaiseChunkShifted(coord);
             stepWatch.Restart();
+            if (play > 0) { PlayBegin(coord); continue; }
             Build(coord);
             NoteWork("chunk " + coord);
+            // H6: a chunk built at once while a handheld steps: its time counts against the frame's budget; X's EXIT dressed whole.
+            if (playStepping) PlayBuiltAtOnce(coord);
             budget--;
+        }
+    }
+
+    // ChunkShifted one handler at a time (as RaiseExitDoorBuilt): a handler that throws is logged and never breaks the stream,
+    // the shift's bookkeeping or the other handlers.
+    void RaiseChunkShifted(GridCoord chunk)
+    {
+        if (ChunkShifted == null) return;
+        foreach (Action<GridCoord> handler in ChunkShifted.GetInvocationList())
+        {
+            try { handler(chunk); }
+            catch (Exception e) { Debug.LogException(e); }
         }
     }
 
@@ -3379,7 +3443,10 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                 {
                     chunk.meshes.Add(mesh);
                     // The slot's build: the vertex buffers reach the GPU now, not at the first draw after Space (the CPU copy stays).
-                    if (stepped) mesh.UploadMeshData(false);
+                    // H17 (handhelds, FrontRoomsMemoryRelease.On), both paths: sealed after its last write, uploaded now with no CPU
+                    // copy kept (nothing reads a block's vertices back; the collision below keeps its own readable mesh).
+                    if (FrontRoomsMemoryRelease.On) FrontRoomsMemoryRelease.Seal(mesh);
+                    else if (stepped) mesh.UploadMeshData(false);
                 }
                 yield return null;
             }
@@ -3463,10 +3530,18 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         var snap = (builder.planarSnap || bevelChunk) && material.HasProperty(PlanarSnapId);
         if (material.HasProperty(CeilingHeightId) || snap)
         {
-            var props = new MaterialPropertyBlock();
-            if (material.HasProperty(CeilingHeightId)) props.SetFloat(CeilingHeightId, ceilingWorldY);
-            if (snap) props.SetFloat(PlanarSnapId, 1f);
-            r.SetPropertyBlock(props);
+            // H5 (handhelds): the ceiling and the snap in the renderer's user value (FrontRoomsUserValue), so every shell of a
+            // material stays in the SRP batcher; else (desktop, WebGL, the Editor, a ceiling outside the value's +-32.767 m, a
+            // material with the snap and no _CeilingHeight) the block as before.
+            if (FrontRoomsUserValue.Enabled && material.HasProperty(CeilingHeightId) && FrontRoomsUserValue.ShellFits(ceilingWorldY))
+                FrontRoomsUserValue.Write(r, FrontRoomsUserValue.Shell(ceilingWorldY, snap));
+            else
+            {
+                var props = new MaterialPropertyBlock();
+                if (material.HasProperty(CeilingHeightId)) props.SetFloat(CeilingHeightId, ceilingWorldY);
+                if (snap) props.SetFloat(PlanarSnapId, 1f);
+                r.SetPropertyBlock(props);
+            }
         }
         return mesh;
     }
@@ -4113,6 +4188,21 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     }
 
     /// <summary>
+    /// The built span (metres) of the arch between two side-by-side cells, as CrossingPoint and the build read it (ArchOpening: the
+    /// carve's override, else the edge's hash), or 0 when that edge is not an arch as built (EffectiveEdge). Read only: A97 item 7's
+    /// main-opening query (FrontRoomsLampCircuits.MainOpening).
+    /// </summary>
+    public float ArchWidthBetween(GridCoord a, GridCoord b)
+    {
+        if (Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y) != 1 || EffectiveEdge(a, b) != EdgeKind.Arch) return 0f;
+        var lo = a;
+        var hi = b;
+        if (hi.x < lo.x || hi.y < lo.y) { lo = b; hi = a; }
+        ArchOpening(lo, hi.y > lo.y, out var width, out _);
+        return width;
+    }
+
+    /// <summary>
     /// Width and position (metres from the edge's start) of a doorless
     /// doorway, from the edge's hash. <paramref name="a"/> is the west or
     /// south cell; <paramref name="alongX"/> is true for its north edge.
@@ -4561,8 +4651,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         // Lamp temperament, rolled once per lamp from the seed and its cell:
         // 0 steady, 1 stutters now and then, 2 failing, 3 dead with rare blinks, 4 dim.
         var roll = Rand(ref fixture.rng);
-        // The odds come from the tier the chunk was generated at (tier 1: 62 % steady, 20 stutter, 10 failing, 5 dead, 3 dim).
-        fixture.mode = (tierRules ?? new FrontRoomsTierRules()).At(tier).LampMode(roll);
+        // The odds come from the tier the chunk was generated at (A97's tier 1: 84 % steady, 5 stutter, 4 failing, 3 dead, 4 dim).
+        fixture.mode = (tierRules ?? DefaultTierRules).At(tier).LampMode(roll);
         if (lamp == ModuleLamp.Auto && FrontRoomsTransitionLightLead.On && FrontRoomsTransitionLightLead.Borders)
         {
             var rolled = fixture.mode;
@@ -4570,6 +4660,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             fixture.mode = FrontRoomsTransitionLightLead.BorderMode(rolled, self, BorderThemes(cell, borderKinds), borderKinds);
             FrontRoomsTransitionLightLead.Record(cell, self, rolled, fixture.mode);
         }
+        // A97: decay is single (SingleDecay).
+        if (lamp == ModuleLamp.Auto) fixture.mode = SingleDecay(cell, fixture.mode);
         // A module's lamp: Steady..Dim map onto modes 0..4.
         if (lamp != ModuleLamp.Auto) fixture.mode = (int)lamp - 1;
         // A mode set at run time wins over both (the rolls above are still drawn, so the rest stay put).
@@ -4777,8 +4869,9 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// its light stays on fades its strength over ShadowFadeSeconds, so no wall pops lit or dark in a walk; a light that has just
     /// come on takes its share at once (its shadow comes with it, never after). A lamp dark for less than ShadowKeepSeconds (a
     /// stutter's dropout) keeps its place. At most ShadowLamps + ShadowFadeSlack lamps hold a share (the worst cut at once past
-    /// that), which keeps handhelds' shadowed lights well under URP's 32 a camera (设置菜单's Q1). The walkable stair's forced exit
-    /// lamps keep their own rule (RefreshForcedShadows) outside the count. WebGL keeps the hash (its own track, rule 5).
+    /// that), which keeps handhelds' shadowed lights well under URP's cap a camera (32 on WebGL and Android, 128 on iOS;
+    /// 设置菜单's Q1). The walkable stair's forced exit lamps keep their own rule (RefreshForcedShadows) outside the count.
+    /// WebGL keeps the hash (its own track, rule 5).
     /// </summary>
     public const float ShadowStrength = 1f;
     public const int ShadowLampsDesktop = 16, ShadowLampsHandheld = 8;
@@ -4786,8 +4879,9 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     const float ShadowFadeSeconds = .5f, ShadowHoldMetres = 1.5f, ShadowKeepSeconds = .75f;
 
     /// <summary>The count, read every frame; this file is its one place (设置菜单, 12-04 18:1x): ShadowLampsDesktop on desktop,
-    /// ShadowLampsHandheld on iPhone and iPad, the same at every SHADOWS level and in Low Power Mode until D1's wall rows stop the
-    /// leaks. Overrides, when 0 or more: ShadowLampsForTools, then ShadowLampsForQuality (the presets leave it at -1).</summary>
+    /// ShadowLampsHandheld on iPhone and iPad unless a preset sets ShadowLampsForQuality. Overrides, when 0 or more:
+    /// ShadowLampsForTools, then ShadowLampsForQuality (H30, 设置菜单 12-11 05:33, FrontRoomsQuality.Apply: the handheld presets set it
+    /// from the effective SHADOWS level, LOW 2 (BATTERY, Low Power Mode) / MEDIUM 4 / HIGH 8; the desktop and WebGL leave it at -1).</summary>
     public static int ShadowLampsForQuality { get; set; } = -1;
     public static int ShadowLampsForTools { get; set; } = -1;
     static int ShadowLamps => ShadowLampsForTools >= 0 ? ShadowLampsForTools : ShadowLampsForQuality >= 0 ? ShadowLampsForQuality
@@ -4891,16 +4985,47 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     public static float ShadowHoldForTools => ShadowHoldMetres;
 
     /// <summary>
-    /// 技术美术调研 row 12 (Red 2026-11-04): iPhone, iPad and WebGL shade at most 32 additional lights a camera, taken in
-    /// culling order, so overhead lamps could drop out and reshuffle as the player turned. On those tiers the map picks
-    /// its own: of the lamps within lightRadius, the LightBudgetHandheld nearest lit ones keep their light (a lens on
-    /// screen counts BudgetSeenMetres nearer, a lamp already chosen BudgetHoldMetres, so the set holds at its edge); the
-    /// rest fade out over BudgetFadeSeconds and stay glowing lenses, as lamps past lightRadius always are. The rest of the
-    /// 32 is left for the Relay's, the held item's, the doors' and the stairwells' lights. 0 (desktop): no budget, the
-    /// tick as before. Tools set LightBudgetForTools (-1: from the platform).
+    /// 技术美术调研 row 12 (Red 2026-11-04): iPhone, iPad and WebGL shade at most URP's visible additional lights a camera
+    /// (UniversalRenderPipeline.maxVisibleAdditionalLights: 32 on WebGL and Android, 128 on iOS since 2026-12-11 through the
+    /// embedded universal-config package), taken in culling order, so overhead lamps could drop out and reshuffle as the
+    /// player turned. On those tiers the map picks its own: of the lamps within lightRadius, the LightBudgetHandheld nearest
+    /// lit ones keep their light (a lens on screen counts BudgetSeenMetres nearer, a lamp already chosen BudgetHoldMetres, so
+    /// the set holds at its edge); the rest fade out over BudgetFadeSeconds and stay glowing lenses, as lamps past lightRadius
+    /// always are. BudgetOtherLights of URP's cap are left for the Relay's, the held item's, the doors' and the stairwells'
+    /// lights (fewer of those exist on WebGL, which leaves the main light its slot there), and BudgetFadeSlack for lamps
+    /// still fading out. 0 (desktop): no budget, the tick as before. Tools set LightBudgetForTools (-1: from the platform).
     /// </summary>
     public static int LightBudgetForTools { get; set; } = -1;
-    public const int LightBudgetHandheld = 22;
+    /// <summary>
+    /// The budget on a handheld or WebGL, from URP's cap (Red 2026-12-11 in the technical-art chat: the lamps should switch on
+    /// at the same distance on both, the phone's came on later): the cap less BudgetOtherLights less BudgetFadeSlack, never
+    /// under LightBudgetHandheldMin. 22 where the cap is 32 (WebGL, Android), 118 on iOS (128), 246 in the Editor on a
+    /// desktop target: the Editor's cap follows the build target, not the handheld preview, so a harness standing in for
+    /// WebGL or Android sets LightBudgetForTools = 22. With no more lamps than that within lightRadius it never binds and the
+    /// lit set is the desktop's: one lamp per 3 m cell puts at most 93-94 within 16 m (PC_Lockers, the strip-lit pool locker
+    /// room, adds up to 8: a second strip lens in each of its 6 cells and its 2 globes). Read once (the platform's cap cannot
+    /// change while the game runs), and logged once with the cap it read.
+    /// </summary>
+    public static int LightBudgetHandheld
+    {
+        get
+        {
+            if (lightBudgetHandheld >= 0) return lightBudgetHandheld;
+            var cap = UnityEngine.Rendering.Universal.UniversalRenderPipeline.maxVisibleAdditionalLights;
+            lightBudgetHandheld = Mathf.Max(LightBudgetHandheldMin, cap - BudgetOtherLights - BudgetFadeSlack);
+            Debug.Log("[FrontRoomsMap] LIGHTS - handheld light budget " + lightBudgetHandheld + " lamps (URP shades " + cap
+                + " additional lights a camera; " + BudgetOtherLights + " kept for others, " + BudgetFadeSlack + " for fades)");
+            return lightBudgetHandheld;
+        }
+    }
+    static int lightBudgetHandheld = -1;
+    /// <summary>
+    /// The fixed budget before 2026-12-11 (a cap of 32 less 10), now the floor: a lower cap URP reports (GLES 3.0's 16)
+    /// never cuts it.
+    /// </summary>
+    public const int LightBudgetHandheldMin = 22;
+    // The Relay's, the held item's, the doors' and the stairwells' lights, kept out of the budget under URP's cap.
+    const int BudgetOtherLights = 6;
     // Lamps past the budget still fading out; one more is cut at once (the list's worst first).
     const int BudgetFadeSlack = 4;
     const float BudgetFadeSeconds = .5f, BudgetSeenMetres = 2f, BudgetHoldMetres = 1.5f;
@@ -4947,7 +5072,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                     f.budgetDistance = d;
                     f.budgetFade = fade;
                     budgetLit.Add(f);
-                    WriteEmission(f, factor);
+                    if (LensDue(f, factor)) WriteEmission(f, factor);
                     continue;
                 }
                 var on = fade > 0f && f.level > .01f;
@@ -4959,7 +5084,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                     f.light.intensity = f.baseIntensity * f.level * fade;
                     if (!NearestShadows) SetShadow(f, (f.castsShadow && d < shadowRadius) || f.forceShadow ? LightShadows.Soft : LightShadows.None, ShadowStrength);
                     else if (f.forceShadow) SetShadow(f, LightShadows.Soft, ShadowStrength);
-                    WriteEmission(f, factor);
+                    if (LensDue(f, factor)) WriteEmission(f, factor);
                     continue;
                 }
                 // Off: only a real change of glow reaches the renderer, or a lens on screen.
@@ -5003,14 +5128,45 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         }
     }
 
+    // H5's C6 (handhelds, FrontRoomsUserValue.Enabled): the near path's two calls write a lens only when a camera drew it (or its
+    // glow) last frame or its value moved (Q0: an unchanged value is not written again, a changed one always is). With Enabled
+    // false (desktop, WebGL, the Editor) every call writes, as before. A metal-halide lamp (hid) writes every call as before: it
+    // keeps its block, and HidLevel retints its drive (f.emission) each tick, which the factor and the dip do not carry.
+    bool LensDue(Fixture f, float factor) =>
+        !FrontRoomsUserValue.Enabled || f.hid || f.panel.isVisible || (f.glow != null && f.glow.isVisible) || factor != f.emissionWritten || f.dip != f.dipWritten;
+
     void WriteEmission(Fixture f, float factor)
     {
+        // H5 (handhelds, FrontRoomsUserValue): a non-HID lens on its zone's shared material (the drive f.emission, set as the
+        // block set it), its level and dip in the user value; the glow keeps its block until FrontRooms/LampGlow reads the value.
+        // The factor is Max(0.04, level x Held) = 0.04 .. 1 (Level, HeldLevel and HidLevel peak at 1, an override only lowers it,
+        // Held is 0 .. 1), inside the value's 0 .. 1.99994: no clamp (FrontRoomsUserValue.Lens would saturate past it anyway).
+        if (FrontRoomsUserValue.Enabled && !f.hid && FrontRoomsUserValue.CanWrite(f.panel))
+        {
+            var shared = FrontRoomsUserValue.LensMaterial(f.panel.sharedMaterial, f.emission);
+            if (FrontRoomsUserValue.IsLens(shared))
+            {
+                if (f.panel.sharedMaterial != shared) f.panel.sharedMaterial = shared;
+                FrontRoomsUserValue.Write(f.panel, FrontRoomsUserValue.Lens(factor, f.dip));
+                if (f.glow != null)
+                {
+                    f.glow.GetPropertyBlock(block);
+                    block.SetColor(EmissionColorId, f.emission * factor);
+                    block.SetFloat(LampDipId, f.dip);
+                    f.glow.SetPropertyBlock(block);
+                }
+                f.emissionWritten = factor;
+                f.dipWritten = f.dip;
+                return;
+            }
+        }
         f.panel.GetPropertyBlock(block);
         block.SetColor(EmissionColorId, f.emission * factor);
         block.SetFloat(LampDipId, f.dip);
         f.panel.SetPropertyBlock(block);
         if (f.glow != null) f.glow.SetPropertyBlock(block);
         f.emissionWritten = factor;
+        f.dipWritten = f.dip;
     }
 
     public void TickFixturesForTools(float dt) => TickFixtures(dt);
@@ -5128,19 +5284,21 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     public const float FlashWindow = 1f;
     public const int FlashMaxTransitions = 6;
     /// <summary>
-    /// Stutter (mode 1): an episode of 2 dips (the old stutter's draw under 0.5 s) or 3, one per StutterSlot
-    /// (the 0.5 s slot plus W1's 0.05 s guard, so the first and third dips' edges are never 1 s apart), each down
-    /// to StutterFloor..StutterFloor + StutterFloorSpread of the lamp's level over a 60-80 ms ramp, held
-    /// 0.05-0.15 s, back over 60-80 ms: at most 1.41 s, then at least 3.7 s steady (the old 5-20 s gap).
+    /// Stutter (mode 1): since A97 (Red 2026-12-09 "全部按推荐" in 系统设计's chat 灯光怪物指示逻辑; research/relay_pursuit/50_lamp_territory.md §3.2) an episode is ONE dip, down to
+    /// StutterFloor..StutterFloor + StutterFloorSpread (x0.65-0.80) of the lamp's level over a 60-80 ms ramp, held 0.05-0.15 s,
+    /// back over 60-80 ms, then at least 3.7 s steady (the old 5-20 s gap). No ambient event has W1's 2-3 dips 0.55 s apart any
+    /// more, so those mean the Relay and nothing else. The episode's length is still drawn, so every later event keeps its time.
+    /// StutterSlot (the 0.5 s slot plus W1's 0.05 s guard) still spaces dips in the episode's shape code.
     /// </summary>
     public const float StutterSlot = .55f, StutterRampMin = .06f, StutterRampMax = .08f, StutterHoldMin = .05f, StutterHoldMax = .15f;
-    public const float StutterFloor = .5f, StutterFloorSpread = .1f;
+    public const float StutterFloor = .65f, StutterFloorSpread = .15f;
     /// <summary>Failing (mode 2): a dropout is held at least FailingHoldMin, and the next starts at least FailingGap after one ends.</summary>
     public const float FailingHoldMin = .34f, FailingGap = 1.1f;
     /// <summary>Dead (mode 3): one strike, at most one per DeadStrikeGap seconds.</summary>
     public const float DeadStrikeGap = 4f;
-    /// <summary>Reduce flashing: an ambient dip is one sag to this share of the lamp's level, in and out over ReducedFlashingEnvelopeSeconds.</summary>
-    public const float ReducedAmbientDepth = .7f;
+    /// <summary>Reduce flashing: an ambient dip is one sag to this share of the lamp's level, in and out over ReducedFlashingEnvelopeSeconds
+    /// (A97, 12-09: x0.85, shallower than the warning's own x0.7, so the warning stays the deeper sign; it was x0.7 too).</summary>
+    public const float ReducedAmbientDepth = .85f;
 
     static float Level(Fixture f)
     {
@@ -5196,6 +5354,22 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     // M1: a lamp's own mode between its events (where a hold may hand it back without a step).
     static bool OwnCalm(Fixture f) => f.mode == 1 ? f.episodeDips == 0 : f.mode != 2 || (!f.dropping && f.gain == 1f);
 
+    // A97, decay is single (Red 2026-12-09 "全部按推荐"; 50_lamp_territory.md §3.2): outside a module or station a Dead lamp never
+    // sits orthogonally next to another, so two dark lenses side by side mean the Relay and nothing else. An Auto lamp's Dead is
+    // decided once a floor (decayDead): a Dead roll beside a cell already decided Dead burns Steady instead, and the decision holds
+    // through chunk drops, rebuilds and the pool, whatever tier a rebuild rolls at. Modules and stations keep their own lamps.
+    int SingleDecay(GridCoord cell, int mode)
+    {
+        if (decayDead.TryGetValue(cell, out var dead)) return dead ? 3 : mode == 3 ? 0 : mode;
+        if (mode != 3) return mode;
+        var alone = !DecidedDead(new GridCoord(cell.x + 1, cell.y)) && !DecidedDead(new GridCoord(cell.x - 1, cell.y))
+            && !DecidedDead(new GridCoord(cell.x, cell.y + 1)) && !DecidedDead(new GridCoord(cell.x, cell.y - 1));
+        decayDead[cell] = alone;
+        return alone ? 3 : 0;
+    }
+
+    bool DecidedDead(GridCoord cell) => decayDead.TryGetValue(cell, out var dead) && dead;
+
     // Steady, then a stutter at its own random interval: the old timers and draws, now an episode of dips.
     static float Stutter(Fixture f, float t, bool calm)
     {
@@ -5206,7 +5380,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             // The episode's shape comes from the RNG's state here without drawing from it, so every later
             // event keeps its old time.
             f.episodeStart = f.clock;
-            f.episodeDips = (byte)(f.eventEnd - f.clock < .5f ? 2 : 3);
+            f.episodeDips = 1;   // A97: one dip (the length above is still drawn, so the next events keep their times)
             f.episodeSeed = f.rng;
         }
         if (f.episodeDips == 0) return .97f + .03f * Mathf.Sin(t * 120f);
@@ -7619,7 +7793,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         if (lamp != ModuleLamp.Auto) return lamp;
         var rng = MapHash.Hash(Cache.Generator.Seed, cell.x, cell.y, 211) | 1u;
         // Modes 0..4 (steady, stutter, failing, dead, dim) are ModuleLamp.Steady..Dim.
-        var rolled = (tierRules ?? new FrontRoomsTierRules()).At(tier).LampMode(Rand(ref rng));
+        var rolled = (tierRules ?? DefaultTierRules).At(tier).LampMode(Rand(ref rng));
         if (FrontRoomsTransitionLightLead.On && FrontRoomsTransitionLightLead.Borders)
             rolled = FrontRoomsTransitionLightLead.BorderMode(rolled, Cache.ZoneOf(cell).theme, BorderThemes(cell, borderKinds), borderKinds);
         return (ModuleLamp)(rolled + 1);
@@ -7632,8 +7806,12 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     // light, the lens, the hum and the tools all follow. With no override
     // active, both tick paths are bit-identical to before.
 
-    /// <summary>What an override is for: Dip (first-dark dips, the chase wave), Sag (a power sag), Warn (the Relay warning's stage-1 bursts).</summary>
-    public enum LampFx { Dip, Sag, Warn }
+    /// <summary>
+    /// What an override is for: Dip (first-dark dips, the chase wave), Sag (a power sag), Warn (the Relay warning's stage-1 bursts),
+    /// Shed (A97 item 6, 50_lamp_territory.md 2.3: a lamp circuit the Relay has lingered in, fully off until its relight;
+    /// FrontRoomsTerritoryLamps, multiplier 0, held until removed). Append only.
+    /// </summary>
+    public enum LampFx { Dip, Sag, Warn, Shed }
 
     /// <summary>
     /// How an override comes and goes: seconds to reach its multiplier, and to come back to 1. With a tail (M3,
@@ -7647,11 +7825,12 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         public LampEnvelope(float attack, float release, float tail) { this.attack = attack; this.release = release; this.tail = tail; }
     }
 
-    /// <summary>Each kind's envelope when the caller passes none: Dip 0.3 / 1.2 s, Sag 0.6 / 1.5 s, Warn 0.08 / 0.2 s.</summary>
+    /// <summary>Each kind's envelope when the caller passes none: Dip 0.3 / 1.2 s, Sag 0.6 / 1.5 s, Warn 0.08 / 0.2 s, Shed 0.25 / 0.8 s (A97 2.3, 2.5: the drop and the relight's ramp).</summary>
     public static LampEnvelope DefaultEnvelope(LampFx kind) => kind switch
     {
         LampFx.Sag => new LampEnvelope(.6f, 1.5f),
         LampFx.Warn => new LampEnvelope(.08f, .2f),
+        LampFx.Shed => new LampEnvelope(.25f, .8f),
         _ => new LampEnvelope(.3f, 1.2f),
     };
 
@@ -7700,6 +7879,19 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
 
     /// <summary>The overrides active now (tools and tests).</summary>
     public int LampOverrideCount => lampOverrides.Count;
+
+    /// <summary>
+    /// A97 item 6 (50_lamp_territory.md 2.3, 2.6): the cell holds a Shed override that is not releasing yet (FrontRoomsTerritoryLamps
+    /// sets one on every cell of a shed circuit that may shed and removes them at its relight). Built or not; false with none.
+    /// No allocation: the Relay's RelayLit reads it at 10 Hz.
+    /// </summary>
+    public bool IsShed(GridCoord cell)
+    {
+        if (overridesByCell.Count == 0 || !overridesByCell.TryGetValue(cell, out var list)) return false;
+        for (var i = 0; i < list.Count; i++)
+            if (list[i].kind == LampFx.Shed && !list[i].releasing) return true;
+        return false;
+    }
 
     /// <summary>
     /// Set a lamp's temperament for good (Auto goes back to the map's own):
@@ -7781,15 +7973,16 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// <summary>
     /// R2's mode for one band cell (pure; SetFloorBands and the tests): Steady for Calm; for Pressure by <paramref name="strength"/>,
     /// with a hash of <paramref name="seed"/> (the floor's map seed) and the cell picking the cells: Light, one in four Dim or Off (a
-    /// second hash); Medium, one in two Dim or Off; Strong, every cell Dim and the Light quarter Off; Off, none. Auto (left as it is)
-    /// for the rest. No strength gives a mode that blinks. The default is the profile's (Strong, Red 11-12).
+    /// second hash); Medium, one in two Dim or Off; Strong, every cell Dim and none Off (A97, 50_lamp_territory.md §3.3: until 12-09
+    /// the Light quarter was Off); Off, none. Auto (left as it is) for the rest. No strength gives a mode that blinks. The default is
+    /// the profile's (Strong, Red 11-12).
     /// </summary>
     public static ModuleLamp BandLampMode(int seed, GridCoord cell, FloorBand band, FloorBandStrength strength = FloorBandStrength.Strong)
     {
         if (band == FloorBand.Calm) return ModuleLamp.Steady;
         if (band != FloorBand.Pressure || strength == FloorBandStrength.Off) return ModuleLamp.Auto;
         var pick = MapHash.Hash(seed, cell.x, cell.y, SaltBandLamp);
-        if (strength == FloorBandStrength.Strong) return pick % 4u == 0u ? ModuleLamp.Off : ModuleLamp.Dim;
+        if (strength == FloorBandStrength.Strong) return ModuleLamp.Dim;
         if (pick % (strength == FloorBandStrength.Medium ? 2u : 4u) != 0u) return ModuleLamp.Auto;
         return (MapHash.Hash(seed, cell.x, cell.y, SaltBandKind) & 1u) == 0u ? ModuleLamp.Dim : ModuleLamp.Off;
     }
@@ -8052,6 +8245,27 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         {
             if (o.id != handle) continue;
             if (!o.releasing) { o.releasing = true; o.releaseFrom = o.weight; o.releaseAge = 0f; }
+            return;
+        }
+    }
+
+    /// <summary>
+    /// RemoveLampOverride with the release chosen now rather than at SetLampOverride (A97 item 6, 50_lamp_territory.md 2.5: a shed
+    /// circuit's relight reads its ramp and Reduce flashing as the relight comes, not at the drop): it releases from where it is
+    /// over <paramref name="release"/> seconds, with Reduce flashing on at least ReducedFlashingEnvelopeSeconds and linear, as
+    /// SetLampOverride's. One already releasing keeps its own; unknown or finished handles do nothing.
+    /// </summary>
+    public void RemoveLampOverride(int handle, float release)
+    {
+        foreach (var o in lampOverrides)
+        {
+            if (o.id != handle) continue;
+            if (o.releasing) return;
+            o.release = Mathf.Max(release, FrontRoomsSettings.ReduceFlashing ? ReducedFlashingEnvelopeSeconds : 1e-3f);
+            if (FrontRoomsSettings.ReduceFlashing) o.tail = 0f;
+            o.releasing = true;
+            o.releaseFrom = o.weight;
+            o.releaseAge = 0f;
             return;
         }
     }

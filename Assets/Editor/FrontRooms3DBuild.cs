@@ -61,7 +61,7 @@ public static class FrontRooms3DBuild
         // Preserve the authored URP pipeline in the direct macOS build.
         PlayerSettings.productName = "FRONTROOMSSS"; PlayerSettings.companyName = "Red Wang";
         PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone, "com.redwang.frontroomsss");
-        PlayerSettings.bundleVersion = "0.1.0"; PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+        PlayerSettings.bundleVersion = "0.1.0"; PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; // first launch full screen, native (Red 12-11 22:41)
         // Match the Canvas reference resolution so the title and HUD are not downsampled on launch.
         PlayerSettings.defaultScreenWidth = 1920; PlayerSettings.defaultScreenHeight = 1080;
         PlayerSettings.resizableWindow = true; PlayerSettings.runInBackground = true;

@@ -14,7 +14,9 @@ using UnityEngine;
 /// - the frame: the lost watch's stage and walk, what holds the sheet back (not playing, the seal or the change, a close-up, a shot,
 ///   the Relay's warning, chase or door break, the player off the built map), the eye (BaseEye), the heading (the body's flat
 ///   velocity when walking, else the look), the player camera's viewport;
-/// - SHEET lines and Event("sheet", ...) for every hang, move, seen, withdraw and re-hang.
+/// - SHEET lines and Event("sheet", ...) for every hang, move, seen, withdraw and re-hang;
+/// - v2 (20_design.md section 10 item 3; Red 2026-12-09, all as recommended): a seen sheet goes into the phone's records on sight
+///   (the director's SheetSeen, stored through the plan store path: FrontRooms3DGame.Phone.cs, PhoneStoreSeenSheet).
 /// The same on desktop, iPhone, iPad and WebGL.
 /// </summary>
 public sealed partial class FrontRooms3DGame
@@ -57,6 +59,7 @@ public sealed partial class FrontRooms3DGame
                 Ignore = SheetIgnores,
                 Log = what => Log("SHEET · " + FloorLabel(floor) + " (floor " + floor + ") · " + what),
                 Event = what => Event("sheet", what),
+                SheetSeen = PhoneStoreSeenSheet,
             };
         }
         Log("LOST · C (an evacuation plan of where you are) " + (lostSheetOn ? "on: a lost player finds a live plan on the wall of the room ahead, hung out of sight" : "off")

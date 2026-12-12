@@ -117,6 +117,11 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
     /// <summary>The longest a player waits for the warm pass behind the logo before the title starts anyway (logged). The Editor has
     /// no cap: right after a shader landing its compiles can take minutes, and Space is allowed early there.</summary>
     public const float WarmPassCapSeconds = 60f;
+    /// <summary>H7 (技术美术's handheld rows, 50_handheld.md; Red 2026-12-10 16:00:40 "全部按推荐"): how long a player's prompt waits for
+    /// the twin's door part. On a handheld with no IOS_Metal collection (every variant compiles cold there) HandheldColdCapSeconds,
+    /// else WarmPassCapSeconds; the rest of the twin runs behind the prompt either way, as TwinRest does.</summary>
+    public const float HandheldColdCapSeconds = 15f;
+    static float DoorPartCapSeconds => FrontRoomsHandheld.Active && !FrontRoomsShaderPrewarm.HasCollection ? HandheldColdCapSeconds : WarmPassCapSeconds;
 
     // The slot's door: the title's second door (k0 = 1, z = 6 + 12 k0 = 18 m), the cell StationWarmUp already plans on; its strip is
     // the canonical 20 rows (the stream keeps at most 5 rooms of 4 cells). Two world periods east of the plan's root: 384 m, past the
@@ -439,7 +444,7 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
                     {
                         if (mapPlay || prebuiltMap != map || !slotBuilding) yield break;
 #if !UNITY_EDITOR
-                        if (doorPart && Time.realtimeSinceStartup - warmFrom > WarmPassCapSeconds)
+                        if (doorPart && Time.realtimeSinceStartup - warmFrom > DoorPartCapSeconds)
                         {
                             capped = true;
                             break;
@@ -453,7 +458,7 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
                     {
                         warmBehindPrompt = true;
                         warmBehindFrom = Time.realtimeSinceStartup;
-                        warmReport = (capped ? "the prompt stopped waiting for its door part at the " + WarmPassCapSeconds.ToString("0") + " s cap"
+                        warmReport = (capped ? "the prompt stopped waiting for its door part at the " + DoorPartCapSeconds.ToString("0") + " s cap"
                             : "door part ready in " + ms + " ms") + ", the rest runs behind the prompt";
                         Log("SLOT · warm pass " + warmReport);
                     }
@@ -573,6 +578,18 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
         static readonly float[] frameTimes = new float[SmoothFrames];
         static int frameTimeCount, frameTimeNext, halvedFrame = int.MinValue, halvings, tallyFrames;
         static float tallyMs, tallyMinMs = float.MaxValue, tallyMaxMs;
+        // H7 (技术美术's handheld rows; Red 2026-12-10 16:00:40 "全部按推荐"): a handheld is judged against its own title frame, not
+        // 1000 / targetFrameRate. A phone that cannot hold the target rate with the budget at its floor (P2: the budget sat at FloorMs
+        // and the prompt waited >= 84 s) records those floor frames (1 ms of work at most); once DeviceFrames are in, their median is
+        // the period the AIMD judges (+ OverMs), so the budget grows in the slack of the frame the device really keeps, up to
+        // HandheldBudgetMs. A device that holds the target rate records none and keeps the target's period; HandheldFastFrames frames
+        // in a row inside it clear the device frame again.
+        public const int DeviceFrames = 30, HandheldFastFrames = 120;
+        static readonly float[] deviceRing = new float[DeviceFrames], deviceScratch = new float[DeviceFrames];
+        static int deviceCount, deviceNext, fastRun;
+        static float deviceFrameMs = -1f;
+        /// <summary>H7: the handheld's own title frame the AIMD judges (ms; -1: none yet, the target's period is judged).</summary>
+        public static float DeviceFrameMs => deviceFrameMs;
         // Diagnostics (OwnMs): when this frame's scripts began (FrontRoomsTitleClock) and the span to the game camera's render's end,
         // less what the pieces spent (-1: not yet).
         static long frameStartTicks;
@@ -607,7 +624,8 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
                 if (tallyFrames == 0) return rule + ", not used yet";
                 return rule + " " + (tallyMs / tallyFrames).ToString("0.0") + " ms a frame on average (" + tallyMinMs.ToString("0.0") + "-"
                     + tallyMaxMs.ToString("0.0") + ") over " + tallyFrames + " frames, " + halvings + " halvings"
-                    + (plateauMs > 0f ? ", the last plateau " + plateauMs.ToString("0.0") + " ms" : "");
+                    + (plateauMs > 0f ? ", the last plateau " + plateauMs.ToString("0.0") + " ms" : "")
+                    + (deviceFrameMs > 0f ? ", judged on the device's own " + deviceFrameMs.ToString("0.0") + " ms frame" : "");
             }
         }
 
@@ -657,10 +675,13 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
             if (!consecutive) frameTimeCount = frameTimeNext = 0;
             else
             {
-                frameTimes[frameTimeNext] = Time.unscaledDeltaTime * 1000f;
+                var frameMs = Time.unscaledDeltaTime * 1000f;
+                frameTimes[frameTimeNext] = frameMs;
                 frameTimeNext = (frameTimeNext + 1) % SmoothFrames;
                 if (frameTimeCount < SmoothFrames) frameTimeCount++;
-                var limit = Mathf.Max(FramePeriodMs, ShortestPeriodMs) + OverMs;
+                var period = Mathf.Max(FramePeriodMs, ShortestPeriodMs);
+                if (FrontRoomsHandheld.Active) NoteDeviceFrame(frameMs, period, lastBudget);
+                var limit = Mathf.Max(period, deviceFrameMs) + OverMs;
                 var sum = 0f;
                 var overs = 0;
                 for (var i = 0; i < frameTimeCount; i++)
@@ -687,6 +708,29 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
                 }
             }
             return aimd = Mathf.Clamp(aimd, FloorMs, cap);
+        }
+
+        // H7: a handheld's frame with the budget at its floor and over the target's period tells the device's own title frame.
+        static void NoteDeviceFrame(float frameMs, float period, float lastBudget)
+        {
+            if (frameMs <= period + OverMs)
+            {
+                if (++fastRun >= HandheldFastFrames)
+                {
+                    deviceFrameMs = -1f;
+                    deviceCount = deviceNext = 0;
+                }
+                return;
+            }
+            fastRun = 0;
+            if (lastBudget > FloorMs + .01f) return;
+            deviceRing[deviceNext] = frameMs;
+            deviceNext = (deviceNext + 1) % DeviceFrames;
+            if (deviceCount < DeviceFrames) deviceCount++;
+            if (deviceCount < DeviceFrames) return;
+            Array.Copy(deviceRing, deviceScratch, DeviceFrames);
+            Array.Sort(deviceScratch);
+            deviceFrameMs = .5f * (deviceScratch[DeviceFrames / 2 - 1] + deviceScratch[DeviceFrames / 2]);
         }
 
         // The title never aims faster than 60 Hz (see the summary).
@@ -803,6 +847,8 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
             ownMs = lastOwnMs = -1f;
             aimd = meanFrameMs = -1f;
             plateauMs = 0f;
+            deviceFrameMs = -1f;
+            deviceCount = deviceNext = fastRun = 0;
             frameTimeCount = frameTimeNext = halvings = tallyFrames = 0;
             halvedFrame = int.MinValue;
             tallyMs = tallyMaxMs = 0f;

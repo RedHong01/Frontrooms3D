@@ -88,7 +88,8 @@ using UnityEngine.Scripting;
 //  - Two parts (R10): the door part (P0, the plan, the units and views of every start-route pose up to X, then a settle with
 //    the Inspect DOF frame) sets TwinPromptReady; the rest (W2, B17 and its view, framing, completion, rungs, a final settle)
 //    runs on. The level design line may show the prompt then (twin_rev_design.md section 4, a proposal); until it does, the
-//    prompt waits for the whole twin as before.
+//    prompt waits for the whole twin as before. H7 (12-11): on a handheld player with no shader collection the door part holds
+//    TwinPromptReady at most HandheldDoorCapSeconds (DoorCapForTools for tools); its rest then runs behind the prompt as TwinRest.
 //  - Door-open lighting through FrontRoomsMapWorld.WallRowsCamera (the level design line's per-camera switch for the wall
 //    rows, in main since 12-05 14:55:33, a direct reference): a dead one left by a scene unload is cleared first (Lighting's
 //    F3 / RC5), then WallRowsCamera = twin, then map.WarmLamps; in the finally WarmLamps off first, then WallRowsCamera.
@@ -130,7 +131,8 @@ public static partial class FrontRoomsWarmPass
     /// <summary>
     /// False from the twin's first step until its door part is warm (P0, the plan, every start-route pose's units and views: B1,
     /// the walk in to N, the reception B4-B12, E2, X; then a settle with the Inspect DOF frame); true once it is, and at once
-    /// when the twin is skipped, stopped or ends. The level design line may show the prompt on it while the twin's rest runs
+    /// when the twin is skipped, stopped or ends, or (H7) when <see cref="HandheldDoorCapSeconds"/> passes first on a handheld
+    /// player with no shader collection. The level design line may show the prompt on it while the twin's rest runs
     /// (twin_rev_design.md section 4, a proposal); until BuildSlotBehindTitle reads it, the prompt waits for the whole twin.
     /// </summary>
     [Preserve]
@@ -150,6 +152,25 @@ public static partial class FrontRoomsWarmPass
     /// -warmPassOff cannot give; the close-up's look and DOF frame stay in the frame of Space as before), 1 the twin
     /// everywhere.</summary>
     public static int TwinForTools = -1;
+
+    /// <summary>
+    /// H7 (tech_art's handheld rows, Frontrooms3D/Documentation/research/tech_art/50_handheld.md section 3; Red 2026-12-10
+    /// 16:00:40): the longest the twin's door part holds <see cref="TwinPromptReady"/> on a handheld player with no shader
+    /// collection for its platform (IOS_Metal: there every first draw compiles cold). Past it TwinPromptReady turns true, logged
+    /// once, and the door part's rest runs on behind the prompt as TwinRest (level 4) asks, so it no longer goes before the work
+    /// the prompt waits on (the stair queue, the glass scan, the phone statics). The map line's own prompt wait stops at the same
+    /// 15 s there (FrontRooms3DGame.HandheldColdCapSeconds); its WarmPassCapSeconds (60) stays the outer bound. Desktop players and
+    /// the Editor: no cap (DoorCapForTools aside).
+    /// </summary>
+    public const float HandheldDoorCapSeconds = 15f;
+
+    /// <summary>Tools and probes: -1 as built (the cap only on a handheld player with no shader collection); above 0 caps the
+    /// twin's door part at that many seconds everywhere, the Editor included.</summary>
+    public static float DoorCapForTools = -1f;
+
+    // H7: whether this run's door part is capped (see HandheldDoorCapSeconds), and after how long.
+    static bool DoorCapOn => DoorCapForTools > 0f || (FrontRoomsHandheld.Active && !Application.isEditor && !FrontRoomsShaderPrewarm.HasCollection);
+    static float DoorCapSeconds => DoorCapForTools > 0f ? DoorCapForTools : HandheldDoorCapSeconds;
 
     public const string TwinName = "FrontRooms warm twin";
     public const string TwinSpotName = "FrontRooms warm twin spot";
@@ -183,6 +204,7 @@ public static partial class FrontRoomsWarmPass
     static void TwinResetStatics()
     {
         TwinForTools = -1;
+        DoorCapForTools = -1f;
         TwinPromptReady = true;
         twinActive = false;
         twinRestart = false;
@@ -674,6 +696,10 @@ public static partial class FrontRoomsWarmPass
         bool redoAll, redoAllDone, settleCompiling;
         float settleFrom, doorReadyMs = -1f;
         string doorNote = "";
+        // H7: the door part capped (TwinPromptReady set by the cap, doorReadyMs then), the cap in seconds, and when the door part
+        // itself finished behind the prompt (-1: not yet).
+        bool doorCapped;
+        float doorCapS, doorDoneMs = -1f;
         readonly int[] lastFirst = new int[LastSlices], lastEnd = new int[LastSlices];
         int lastAt, lastCount;
 
@@ -982,7 +1008,30 @@ public static partial class FrontRoomsWarmPass
                 twinRestart = false;
                 Restart();
             }
+            // H7: the door part's hold on the prompt capped (a handheld player with no shader collection, or DoorCapForTools).
+            if (part == 0 && !TwinPromptReady && DoorCapOn && Time.realtimeSinceStartup - clock > DoorCapSeconds) CapDoor();
             allowedNow = false;
+        }
+
+        // H7: the door part held the prompt for DoorCapSeconds: TwinPromptReady now, so the prompt may show; the door part's rest
+        // runs on behind it, asking as TwinRest (Ask keys on TwinPromptReady), and TwinDoor keeps no reservation from this frame
+        // (as Spent idles it for a finished door part). DoorReady logs when the door part itself finishes, then the rest begins.
+        void CapDoor()
+        {
+            TwinPromptReady = true;
+            doorCapped = true;
+            doorCapS = DoorCapSeconds;
+            doorReadyMs = (Time.realtimeSinceStartup - clock) * 1000f;
+            FrontRooms3DGame.TitleBudget.Idle(FrontRooms3DGame.TitleBudget.Work.TwinDoor);
+            var name = FrontRoomsShaderPrewarm.CollectionName;
+            var budget = new StringBuilder(160);
+            AppendBudget(budget, 0);
+            Debug.Log("[FrontRooms] WARM - door part capped at " + doorCapS.ToString("0.#") + " s ("
+                + (DoorCapForTools > 0f ? "DoorCapForTools" : "handheld, no " + (string.IsNullOrEmpty(name) ? "shader" : name) + " collection")
+                + "): the prompt may show; the door part's rest runs on behind it (TwinRest). So far " + doorReadyMs.ToString("0")
+                + " ms, the door part at its " + (!planDone ? "plan" : phase == PSlices ? "slices" : phase == PViews ? "views" : "settle")
+                + " (" + unitsDrawn + " units, " + tilesDrawn + " tiles, " + renderCount + " renders); the shared title budget so far (TwinDoor, "
+                + FrontRooms3DGame.TitleBudget.FrameMs.ToString("0.0") + " ms a frame): " + budget);
         }
 
         // The shared title budget, once a frame before the twin works (FrontRooms3DGame.TitleBudget.Allow): TwinDoor until the
@@ -3066,6 +3115,18 @@ public static partial class FrontRoomsWarmPass
                     + "): the rest (W2, B17, framing, completion, rungs) runs on; the shared title budget so far (TwinDoor, "
                     + FrontRooms3DGame.TitleBudget.FrameMs.ToString("0.0") + " ms a frame): " + budget);
             }
+            else if (doorCapped && doorDoneMs < 0f)
+            {
+                // H7: the capped door part finished behind the prompt (TwinRest asks since the cap); once a run.
+                doorDoneMs = (Time.realtimeSinceStartup - clock) * 1000f;
+                var budget = new StringBuilder(160);
+                AppendBudget(budget, 1);
+                Debug.Log("[FrontRooms] WARM - twin door part finished behind the prompt in " + doorDoneMs.ToString("0") + " ms (capped at "
+                    + doorCapS.ToString("0.#") + " s, the prompt free at " + doorReadyMs.ToString("0") + " ms; " + doorEnd + " units, "
+                    + doorViews + " views, " + tilesDrawn + " tiles, " + renderCount + " renders" + (why != null ? "; " + why : "")
+                    + "): the rest (W2, B17, framing, completion, rungs) runs on; the shared title budget since the cap (TwinRest, "
+                    + FrontRooms3DGame.TitleBudget.FrameMs.ToString("0.0") + " ms a frame): " + budget);
+            }
             EnterPart(1);
         }
 
@@ -3136,7 +3197,11 @@ public static partial class FrontRoomsWarmPass
             if (allowHigh > 0f) report.Append(allowLow.ToString("0.0")).Append('-').Append(allowHigh.ToString("0.0")).Append(" ms");
             else report.Append("never");
             report.Append(", door part ");
-            if (doorReadyMs >= 0f) report.Append("ready in ").Append(doorReadyMs.ToString("0")).Append(" ms").Append(doorNote.Length > 0 ? " (" + doorNote + ")" : "");
+            // H7: a capped door part (the prompt free at the cap, the part itself finished behind it, or not).
+            if (doorCapped)
+                report.Append("capped at ").Append(doorCapS.ToString("0.#")).Append(" s (the prompt free at ").Append(doorReadyMs.ToString("0"))
+                    .Append(" ms), ").Append(doorDoneMs >= 0f ? "finished behind the prompt in " + doorDoneMs.ToString("0") + " ms" : "not finished behind the prompt");
+            else if (doorReadyMs >= 0f) report.Append("ready in ").Append(doorReadyMs.ToString("0")).Append(" ms").Append(doorNote.Length > 0 ? " (" + doorNote + ")" : "");
             else report.Append("not ready");
             report.Append(", keys mat/pso/mesh ").Append(keysMat).Append('/').Append(keysPso).Append('/').Append(keysMesh)
                 .Append(" (pipeline keys covered ").Append(keysCovered).Append(", collection ").Append(cNote).Append("; units kept only for covered keys ")

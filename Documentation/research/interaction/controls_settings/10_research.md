@@ -1,5 +1,15 @@
 # CONTROLS settings: what is standard, what FrontRooms has, what is missing
 
+**Status 2026-12-11 (Red's pick in 交互设计's chat, "先做前三项"):** §5 items 1-3 are built (land_desktop_look): MOUSE SENSITIVITY
+and INVERT MOUSE in the desktop CONTROLS tab's LOOK group; CONTROLLER LOOK SPEED and INVERT CONTROLLER there and in the handheld
+CONTROLLER list (the pad turns alike on every platform). Red's "继续做调研里剩下的设置项" (12-11): items 4 and 7 are built
+(land_gait_toggles): SPRINT and SLOW, HOLD · TOGGLE, for keys and pads (desktop KEYS group; the handheld's pad or keyboard
+list), and the pad's own SLOW button, LT by default (rebindable on the CONTROLLER map). Items 8, 9, 16 and 17 are built
+(land_pad_type): CONTROLLER DEAD ZONE (4-25 %, 12 by default), VERTICAL LOOK (50-150 %, every look but the gyro), CONTROLLER
+RESPONSE (LINEAR · CURVED · PRECISE) and GYRO SPEED (touch), CONTROLLER TYPE (AUTO · XBOX · PLAYSTATION · NINTENDO). Item 5 is
+Red's own 12-09 ask (an ASSIST row, on by default, that snaps onto small interactables for a pad and a fast mouse): its
+prototype (controls_settings/proto, filmed 12-09) waits on his word on the feel. The rest of §5 is open or asked of Red.
+
 Research notes, 2026-12-09. Read-only on the project: nothing in the course folder was changed. Code read at the course folder's
 `Frontrooms3D` working tree as of today (no build or Unity run). Web sources were opened with the fetch tool unless marked
 **[search summary]** (only a search engine's summary was seen) or **[community]** (forum or fan source). Source IDs `[Sn]` are

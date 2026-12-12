@@ -30,6 +30,12 @@ using UnityEngine;
 ///   turns back (0.15 s clicks), except the room set while the stage is 1 or 2, which lands
 ///   turned on the calm route (turning back first when the pressure dir differs; a wave turn waiting on a turn-back
 ///   starts one back-click after it, so the last fade to the print finishes). Cells the wave had not reached stay put.
+/// - Lamps first, arrows second (A97 / A98, Red 2026-12-09 "全部按推荐"; 50_lamp_territory.md §3.1): with the run's W1 lamps
+///   handed over (RunWarnLamps), an entry from stage 0 waits until the episode's first burst has ended (its sag, or the
+///   length of an audio-only one, so after the sound), at most FirstBurstWaitCap s when no burst comes; meanwhile the driver's
+///   stage stays 0, so nothing of the stage turns. 0 cancels the wait, 1 <-> 2 is kept, a chase ends it at once (the wave over
+///   the stage). Room-set changes inside an episode, stage 2, the wave and the lean are as before. Tools and tests (no lamps
+///   handed over) turn at once.
 /// - Precedence: Caught (freeze: no new clicks, a cross-fade under way finishes) over the wave over the stage over the
 ///   lean; the stage seen during a wave is applied as the retract lands.
 /// - Lean (Red 2026-12-09 in 交互设计's chat 墙纸箭头引导机制, all as recommended, after the 12-06 playtest; 20_design.md
@@ -117,6 +123,41 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         FrontRooms3DGame.MapRunStarted -= OnMapRunStarted;
         FrontRooms3DGame.MapRunStarted += OnMapRunStarted;
         Current = null;
+        RunWarnLamps = null;
+    }
+
+    /// <summary>A97 §3.1: the run's W1 lamps, handed over by the game when it makes them; the bound driver's turn at an entry from
+    /// stage 0 waits for their first burst of the episode. Null (tools, tests, no lamps): it turns at once, as before.</summary>
+    public static FrontRoomsWarnLamps RunWarnLamps
+    {
+        get => runWarnLamps;
+        set
+        {
+            if (runWarnLamps != null) runWarnLamps.WarnBurst -= OnRunWarnBurst;
+            runWarnLamps = value;
+            if (runWarnLamps != null) runWarnLamps.WarnBurst += OnRunWarnBurst;
+        }
+    }
+    static FrontRoomsWarnLamps runWarnLamps;
+
+    static void OnRunWarnBurst(Vector3 centre, int lamps) => Current?.HeardBurst();
+
+    /// <summary>A97 §3.1: the longest an entry from stage 0 waits for its first burst (the first comes 0.3-1.0 s into the stage, M1's
+    /// held lamps may put it off by their settle), so a stage with no burst (a lock-on at once) still turns.</summary>
+    public const float FirstBurstWaitCap = 2.5f;
+    // The wait: on, the stage it will enter, until when (the driver's clock: the cap, then the burst's end once it began), heard.
+    bool burstWait, burstWaitHeard;
+    int burstWaitStage;
+    float burstWaitUntil;
+
+    /// <summary>A97 §3.1, tools and tests: true while an entry from stage 0 waits for the episode's first burst.</summary>
+    public bool WaitingForFirstBurst => burstWait;
+
+    void HeardBurst()
+    {
+        if (!burstWait || burstWaitHeard || runWarnLamps == null) return;
+        burstWaitHeard = true;
+        burstWaitUntil = clock + runWarnLamps.BurstEndsIn;
     }
 
     static void OnMapRunStarted(FrontRoomsMapWorld map, FrontRoomsMapHunter relay)
@@ -525,6 +566,12 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         if (Way.Refresh()) FieldRebuilt();
         if (!frozen)
         {
+            // A97: the entry from stage 0 lands once the episode's first burst has ended (or at the cap).
+            if (burstWait && !wave && clock >= burstWaitUntil)
+            {
+                burstWait = false;
+                EnterStage(burstWaitStage);
+            }
             UpdateRoom();
             if (wave) UpdatePressure(false);
             SyncLean();
@@ -543,17 +590,26 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     void SetStage(int value)
     {
         value = Mathf.Clamp(value, 0, 2);
+        // A97: while an entry from stage 0 waits for its first burst the driver's stage stays 0; 0 cancels it (nothing has turned).
+        if (burstWait)
+        {
+            if (value >= 1) burstWaitStage = value;
+            else burstWait = false;
+            return;
+        }
+        if (stage == 0 && value >= 1 && runWarnLamps != null && bound && !frozen && !wave)
+        {
+            burstWait = true;
+            burstWaitHeard = false;
+            burstWaitStage = value;
+            burstWaitUntil = clock + FirstBurstWaitCap;
+            return;
+        }
         var was = stage;
         stage = value;
         // Caught over the wave over the stage: a stage seen during a wave is applied as the retract lands.
         if (!bound || frozen || wave) return;
-        if (was == 0 && value >= 1)
-        {
-            System.Array.Clear(excluded, 0, Slots);
-            UpdateRoom();
-            for (var i = 0; i < room.Count; i++) TryTurn(room[i], false);
-            if (FrontRoomsCueInk.Ready) ArrowsTurned?.Invoke("stage " + value);
-        }
+        if (was == 0 && value >= 1) EnterStage(value);
         else if (was >= 1 && value == 0)
         {
             System.Array.Clear(excluded, 0, Slots);
@@ -561,6 +617,16 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             // The lean outlasts the warning: the room set comes back down to it, not to the print.
             if (lean >= 1) LeanRoom(false);
         }
+    }
+
+    // The room set's stage turn from stage 0 (at once, or once A97's wait for the first burst ends).
+    void EnterStage(int value)
+    {
+        stage = value;
+        System.Array.Clear(excluded, 0, Slots);
+        UpdateRoom();
+        for (var i = 0; i < room.Count; i++) TryTurn(room[i], false);
+        if (FrontRoomsCueInk.Ready) ArrowsTurned?.Invoke("stage " + value);
     }
 
     // ---------- The lean (Red 2026-12-09) ----------
@@ -653,6 +719,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         activeCount = 0;
         System.Array.Clear(excluded, 0, Slots);
         wave = false;
+        burstWait = false;
         // Every cell is back on the print: the lean is taken up again from the watch on the next step.
         lean = 0;
         roomValid = false;
@@ -1263,6 +1330,12 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     void StartWave()
     {
         if (wave) return;
+        // A97: a chase ends the first-burst wait at once (the wave over the stage): its retract lands on the stage as it stands.
+        if (burstWait)
+        {
+            burstWait = false;
+            stage = burstWaitStage;
+        }
         wave = true;
         waveId++;
         if (FrontRoomsCueInk.Ready) ArrowsTurned?.Invoke("chase");

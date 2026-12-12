@@ -348,6 +348,138 @@ Shader "FrontRooms/Surface"
             // FRVertexLighting and every loop below), each additional light's attenuation x FRWallRowVis(...) x FRStreamGateVis(...).
             #include "Assets/Resources/Lighting/FrontRoomsLightVis.hlsl"
 
+            // ---------------------------------------------------------------- handhelds (rows H4, H5, H14; game visual line)
+            // research/tech_art/50_handheld.md (Red 2026-12-10 16:00:40, all as recommended). FR_HANDHELD (FrontRoomsUserValue.hlsl)
+            // is 1 only in a mobile compile (iOS / Android Metal or Vulkan), 0 on the desktop and on WebGL: no keyword, no variant, and
+            // every line a desktop compile sees is the line as it was (#if FR_HANDHELD ... #else <the old line> #endif, or a macro that
+            // expands to the old name). On a handheld: H4 skips an additional light whose own attenuation (range, cone) or wall-row x
+            // stream-gate visibility is 0 before its shadow, cookie and BRDF (it added exactly 0); H14 drops the vertex SH (Frag samples
+            // SH per pixel), compiles FR_SCALE out (scene 4 only) and skips the main-light block while URP has no main light (black: it
+            // added exactly 0, but sampled the empty shadow map); H5 reads a shell's ceiling and planar snap and a lens's drive and dip
+            // from the renderer's user value instead of a MaterialPropertyBlock (kind 0, no user value: the material and its block).
+            #include "Assets/Resources/Rendering/FrontRoomsUserValue.hlsl"
+        #if FR_HANDHELD
+            // H4: the light a loop shades as lightIndex reaches this point at all. URP's own distance and spot attenuation first
+            // (GetAdditionalPerObjectLight, RealtimeLights.hlsl:156: no shadow, cookie or BRDF), then the wall row and the stream
+            // gate (exactly 0 past a row or a shut door, exactly 1 with their switches off); vis is what the loop multiplies in.
+            bool FRLightLive(uint lightIndex, float3 positionWS, half3 normalWS, out half vis)
+            {
+                vis = 0.0h;
+                if (GetAdditionalPerObjectLight(FRPerObjectLightIndex(lightIndex), positionWS).distanceAttenuation <= 0.0)
+                    return false;
+                vis = FRWallRowVis(lightIndex, positionWS, normalWS) * FRStreamGateVis(lightIndex, positionWS, normalWS);
+                return vis > 0.0h;
+            }
+
+            // H5: a shell's (kind 1) and a lens's (kind 2) per-renderer values; any other renderer reads its material and block.
+            float FRCeilingHeight()
+            {
+                float y;
+                half snap;
+                return FRUVShell(y, snap) ? y : _CeilingHeight;
+            }
+
+            half FRPlanarSnap()
+            {
+                float y;
+                half snap;
+                return FRUVShell(y, snap) ? snap : _FR_PlanarSnap;
+            }
+
+            half FRLampDipValue()
+            {
+                float factor;
+                half dip;
+                return FRUVLens(factor, dip) ? dip : _FR_LampDip;
+            }
+
+            #define FR_CEILING_HEIGHT FRCeilingHeight()
+            #define FR_PLANAR_SNAP FRPlanarSnap()
+            #define FR_LAMP_DIP FRLampDipValue()
+            #define FR_EMISSION_COLOR FRUVLensColor(_EmissionColor.rgb)
+        #else
+            #define FR_CEILING_HEIGHT _CeilingHeight
+            #define FR_PLANAR_SNAP _FR_PlanarSnap
+            #define FR_LAMP_DIP _FR_LampDip
+            #define FR_EMISSION_COLOR _EmissionColor.rgb
+        #endif
+
+            // ---------------------------------------------------------------- the shed look's heads (A97 item 7; game visual line)
+            // structures_assets/lamp_territory/shed_look/design.md 2 (research/relay_pursuit/50_lamp_territory.md 2.4): where the Relay
+            // shed a lamp circuit, its twin-head emergency unit lays two warm pools down the circuit's walks. The desktop lights them
+            // with real spots (FrontRoomsShedLook); handhelds and WebGL have no light to spare (the 22-lamp budget), so their programs
+            // add the same heads here, as URP lights a spot: 1/d^2 x its range window x the cone's squared ramp, Cookie_SealedBeamCore_S
+            // as its fitted function (FrontRoomsShedPlacement.Cookie, the C# twin), then URP's BRDF with that light. The globals sit
+            // outside UnityPerMaterial (the SRP batcher's layout is unchanged), written by FrontRoomsShedLook: _FR_ShedHeadCount and 3
+            // float4 a head (position, 1/range^2; forward, cos outer; linear colour x intensity x level x fade, 1/(cos inner - cos
+            // outer)). One call before the fog in Frag's main branch; a desktop compile sees none of it (FR_SHED_HEADS 0).
+        #if FR_HANDHELD || defined(SHADER_API_GLES3) || defined(SHADER_API_WEBGPU)
+            #define FR_SHED_HEADS 1
+        #else
+            #define FR_SHED_HEADS 0
+        #endif
+        #if FR_SHED_HEADS
+            #define FR_SHED_MAX_HEADS 12
+            float4 _FR_ShedHeads[FR_SHED_MAX_HEADS * 3];
+            float _FR_ShedHeadCount;
+
+            // u across, v along the light, each -1..1 at the outer cone: a 0.98 core over a 0.78 plateau, off between 0.72 and 1.0
+            // of an ellipse 0.9 along.
+            half FRShedCookie(float u, float v)
+            {
+                float vv = v * (1.0 / 0.9);
+                float re = sqrt(u * u + vv * vv);
+                float core = 0.78 + 0.20 * exp(-(u * u + v * v) * (1.0 / (0.22 * 0.22)));
+                float t = saturate((re - 0.72) * (1.0 / 0.28));
+                return (half)(core * (1.0 - t * t * (3.0 - 2.0 * t)));
+            }
+
+            half3 FRShedHeads(InputData inputData, SurfaceData s)
+            {
+                half3 sum = half3(0, 0, 0);
+                int count = (int)_FR_ShedHeadCount;
+                UNITY_BRANCH
+                if (count <= 0)
+                    return sum;
+                BRDFData brdf;
+                half alpha = s.alpha;
+                InitializeBRDFData(s.albedo, s.metallic, s.specular, s.smoothness, alpha, brdf);
+                UNITY_LOOP
+                for (int i = 0; i < FR_SHED_MAX_HEADS; i++)
+                {
+                    if (i >= count)
+                        break;
+                    float4 p = _FR_ShedHeads[i * 3];
+                    float4 f = _FR_ShedHeads[i * 3 + 1];
+                    float4 c = _FR_ShedHeads[i * 3 + 2];
+                    float3 toLight = p.xyz - inputData.positionWS;
+                    float d2 = max(dot(toLight, toLight), 1e-4);
+                    float3 L = toLight * rsqrt(d2);
+                    float cosA = dot(-L, f.xyz);
+                    float ramp = saturate((cosA - f.w) * c.w);
+                    UNITY_BRANCH
+                    if (ramp <= 0.0)
+                        continue;
+                    float fr = d2 * p.w;
+                    float window = saturate(1.0 - fr * fr);
+                    // the light's own frame, as a Light turned by LookRotation(forward, up): right = up x forward, up = forward x right
+                    float3 right = float3(f.z, 0.0, -f.x) * rsqrt(max(f.x * f.x + f.z * f.z, 1e-8));
+                    float3 upL = cross(f.xyz, right);
+                    float tanA = sqrt(max(1.0 - f.w * f.w, 1e-6)) / max(f.w, 1e-4);
+                    float k = 1.0 / max(cosA * tanA, 1e-4);
+                    half cookie = FRShedCookie(dot(-L, right) * k, dot(-L, upL) * k);
+                    Light light = (Light)0;
+                    light.direction = (half3)L;
+                    light.color = (half3)c.rgb;
+                    light.distanceAttenuation = (ramp * ramp) * (window * window) / d2 * cookie;
+                    light.shadowAttenuation = 1.0h;
+                    light.layerMask = 0xFFFFFFFFu;
+                    sum += LightingPhysicallyBased(brdf, light, inputData.normalWS, inputData.viewDirectionWS);
+                }
+                return sum;
+            }
+        #endif
+
         #if FR_WALL_ROWS
             // URP 17.6's UniversalFragmentPBR (Lighting.hlsl:302-392) line for line, with the wall row on both additional-light loops.
             // URP loops inside its own function, so this copy is what FRLitPBR runs while _FR_WallRowsOn is on.
@@ -373,12 +505,24 @@ Shader "FrontRooms/Surface"
                 if (dot(GetMainLight().direction, inputData.normalWS) <= 0.0)
                     inputData.shadowCoord.z = -1;
             #endif
+            #if FR_HANDHELD
+                bool frMain = any(_MainLightColor.rgb != 0.0h);
+                Light mainLight = (Light)0;
+                UNITY_BRANCH
+                if (frMain)
+                    mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+            #else
                 Light mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+            #endif
                 MixRealtimeAndBakedGI(mainLight, inputData.normalWS, inputData.bakedGI);
                 LightingData lightingData = CreateLightingData(inputData, surfaceData);
                 lightingData.giColor = GlobalIllumination(brdfData, brdfDataClearCoat, surfaceData.clearCoatMask,
                                                           inputData.bakedGI, aoFactor.indirectAmbientOcclusion, inputData.positionWS,
                                                           inputData.normalWS, inputData.viewDirectionWS, inputData.normalizedScreenSpaceUV);
+            #if FR_HANDHELD
+                UNITY_BRANCH
+                if (frMain)
+            #endif
             #ifdef _LIGHT_LAYERS
                 if (IsMatchingLightLayer(mainLight.layerMask, meshRenderingLayers))
             #endif
@@ -406,8 +550,16 @@ Shader "FrontRooms/Surface"
                 }
             #endif
                 LIGHT_LOOP_BEGIN(pixelLightCount)
+            #if FR_HANDHELD
+                    half frVis;
+                    if (!FRLightLive(lightIndex, inputData.positionWS, inputData.normalWS, frVis))
+                        continue;
+                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= frVis;
+            #else
                     Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                     light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS) * FRStreamGateVis(lightIndex, inputData.positionWS, inputData.normalWS);
+            #endif
             #ifdef _LIGHT_LAYERS
                     if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -438,7 +590,11 @@ Shader "FrontRooms/Surface"
             // a kept branch into a flagged result its check cannot follow): the same test chooses between the same two calls.
             half4 FRLitPBR(InputData inputData, SurfaceData surfaceData)
             {
-            #if FR_WALL_ROWS
+            #if FR_HANDHELD
+                // H4 / H14: the copy with the early-out and the main-light test also while both switches are off (it is URP 17.6's
+                // UniversalFragmentPBR line for line, and FRWallRowVis x FRStreamGateVis is then exactly 1: x * 1 = x)
+                return FRWallRowsPBR(inputData, surfaceData);
+            #elif FR_WALL_ROWS
                 half4 litColor;
                 UNITY_BRANCH
                 if (_FR_WallRowsOn > 0.5 || _FR_StreamGateOn > 0.5)
@@ -1088,12 +1244,24 @@ Shader "FrontRooms/Surface"
                 }
             #endif
                 uint meshRenderingLayers = GetMeshRenderingLayer();
+            #if FR_HANDHELD
+                bool frMain = any(_MainLightColor.rgb != 0.0h);
+                Light mainLight = (Light)0;
+                UNITY_BRANCH
+                if (frMain)
+                    mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+            #else
                 Light mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+            #endif
                 MixRealtimeAndBakedGI(mainLight, inputData.normalWS, inputData.bakedGI);
                 LightingData lightingData = CreateLightingData(inputData, surfaceData);
                 lightingData.giColor = FRTileGI(brdfData, core, halo, haloW, inputData.bakedGI, aoFactor.indirectAmbientOcclusion,
                                                 inputData.positionWS, inputData.normalWS, inputData.viewDirectionWS, inputData.normalizedScreenSpaceUV);
                 half ao = surfaceData.occlusion;
+            #if FR_HANDHELD
+                UNITY_BRANCH
+                if (frMain)
+            #endif
             #ifdef _LIGHT_LAYERS
                 if (IsMatchingLightLayer(mainLight.layerMask, meshRenderingLayers))
             #endif
@@ -1119,8 +1287,16 @@ Shader "FrontRooms/Surface"
                 }
             #endif
                 LIGHT_LOOP_BEGIN(pixelLightCount)
+            #if FR_HANDHELD
+                    half frVis;
+                    if (!FRLightLive(lightIndex, inputData.positionWS, inputData.normalWS, frVis))
+                        continue;
+                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= frVis;
+            #else
                     Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                     light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS) * FRStreamGateVis(lightIndex, inputData.positionWS, inputData.normalWS);
+            #endif
             #ifdef _LIGHT_LAYERS
                     if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -1180,12 +1356,24 @@ Shader "FrontRooms/Surface"
                 }
             #endif
                 uint meshRenderingLayers = GetMeshRenderingLayer();
+            #if FR_HANDHELD
+                bool frMain = any(_MainLightColor.rgb != 0.0h);
+                Light mainLight = (Light)0;
+                UNITY_BRANCH
+                if (frMain)
+                    mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+            #else
                 Light mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+            #endif
                 MixRealtimeAndBakedGI(mainLight, inputData.normalWS, inputData.bakedGI);
                 LightingData lightingData = CreateLightingData(inputData, surfaceData);
                 lightingData.giColor = FRTileGI(brdfData, core, halo, haloW, inputData.bakedGI, aoFactor.indirectAmbientOcclusion,
                                                 inputData.positionWS, inputData.normalWS, inputData.viewDirectionWS, inputData.normalizedScreenSpaceUV);
                 half ao = surfaceData.occlusion;
+            #if FR_HANDHELD
+                UNITY_BRANCH
+                if (frMain)
+            #endif
             #ifdef _LIGHT_LAYERS
                 if (IsMatchingLightLayer(mainLight.layerMask, meshRenderingLayers))
             #endif
@@ -1211,8 +1399,16 @@ Shader "FrontRooms/Surface"
                 }
             #endif
                 LIGHT_LOOP_BEGIN(pixelLightCount)
+            #if FR_HANDHELD
+                    half frVis;
+                    if (!FRLightLive(lightIndex, inputData.positionWS, inputData.normalWS, frVis))
+                        continue;
+                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= frVis;
+            #else
                     Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                     light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS) * FRStreamGateVis(lightIndex, inputData.positionWS, inputData.normalWS);
+            #endif
             #ifdef _LIGHT_LAYERS
                     if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -1234,8 +1430,9 @@ Shader "FrontRooms/Surface"
         #endif
         #endif
 
-        #if !defined(SHADER_API_GLES3) && !defined(SHADER_API_WEBGPU)
+        #if !defined(SHADER_API_GLES3) && !defined(SHADER_API_WEBGPU) && !FR_HANDHELD
             // structures_scale_terms (the game visual line's structures_assets P18; 30_plan rows S3-06, S4-08, ask 4): WebGL compiles it out
+            // (and handhelds, H14: every term is behind _FR_ScaleTerms, written in scene 4 only, which no build lists)
             #define FR_SCALE 1
         #else
             #define FR_SCALE 0
@@ -1312,7 +1509,9 @@ Shader "FrontRooms/Surface"
             #if FR_SCALE
                 float2 wall       : TEXCOORD6;
             #endif
+            #if !FR_HANDHELD
                 DECLARE_LIGHTMAP_OR_SH(staticLightmapUV, vertexSH, 5);
+            #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -1335,7 +1534,10 @@ Shader "FrontRooms/Surface"
             #endif
                 half fog = ComputeFogFactor(p.positionCS.z);
                 o.fogAndVertexLight = half4(fog, FRVertexLighting(p.positionWS, n.normalWS));
+            #if !FR_HANDHELD
+                // (H14: Frag samples SH per pixel, below; on a handheld the vertex SH and its interpolator go)
                 OUTPUT_SH(o.normalWS, o.vertexSH);
+            #endif
                 return o;
             }
 
@@ -1511,7 +1713,7 @@ Shader "FrontRooms/Surface"
                 float r = length(d2);
                 float spotR = 0.016 + 0.01 * frac(hs.x * 7.0);
                 float vis = (hs.y < 0.55 ? 0.0 : (hs.y < 0.9 ? 0.3 : 0.8)) * _DetailA.z;
-                vis *= step(0.05, y0 + 0.3 * ri) * step(y0 + 0.3 * ri, _CeilingHeight - 0.05);
+                vis *= step(0.05, y0 + 0.3 * ri) * step(y0 + 0.3 * ri, FR_CEILING_HEIGHT - 0.05);
                 float spot = (1.0 - smoothstep(spotR * 0.45, spotR + 0.5 * px, r)) * vis;
                 smoothness -= (half)(0.03 * spot);
                 albedo *= 1.0h + (half)(0.004 * spot);
@@ -1533,7 +1735,7 @@ Shader "FrontRooms/Surface"
                 float dl = min(fp, pw - fp);
                 float4 hp = FRDetailH8(uint3(wall, FRDetailWrap(pIdx, 1024.0), 4u), 35u);
                 float lap = (1.0 - smoothstep(0.012, 0.05, dl)) * hp.x * hp.x * 1.5;
-                float runOut = smoothstep(0.25, 0.7, y) * (1.0 - smoothstep(_CeilingHeight - 0.5, _CeilingHeight - 0.1, y));
+                float runOut = smoothstep(0.25, 0.7, y) * (1.0 - smoothstep(FR_CEILING_HEIGHT - 0.5, FR_CEILING_HEIGHT - 0.1, y));
                 smoothness += (half)(_DetailB.x * ((hp.y - 0.5) * 0.6 + lap * runOut));
 
                 // touch-ups: a patch rolled over a repair or a mark, from another can (mostly glossier, now and then flatter;
@@ -1553,7 +1755,7 @@ Shader "FrontRooms/Surface"
 
                 // cut in by brush under the ceiling: a band 50-90 mm deep, its own sheen, brush ridges along it
                 float cutD = _DetailB.w * (0.75 + 0.5 * FRDetailNoise1(m.x * 2.3 + hw.y * 9.0, wall + 77u));
-                float cut = smoothstep(_CeilingHeight - cutD - 0.01, _CeilingHeight - cutD + 0.01, y);
+                float cut = smoothstep(FR_CEILING_HEIGHT - cutD - 0.01, FR_CEILING_HEIGHT - cutD + 0.01, y);
                 smoothness += (half)(cut * (hw.z < 0.5 ? 0.025 : -0.02));
                 float brush = FRDetailNoise1(y * 700.0 + FRDetailNoise1(m.x * 3.0, wall + 5u) * 9.0, wall + 9u) - 0.5;
                 nTS.y += (half)(cut * brush * 0.03 * saturate(0.0025 / px - 0.3));
@@ -2180,7 +2382,15 @@ Shader "FrontRooms/Surface"
                 half4 shadowMask = CalculateShadowMask(inputData);
                 AmbientOcclusionFactor aoFactor = CreateAmbientOcclusionFactor(inputData, surfaceData);
                 uint meshRenderingLayers = GetMeshRenderingLayer();
+            #if FR_HANDHELD
+                bool frMain = any(_MainLightColor.rgb != 0.0h);
+                Light mainLight = (Light)0;
+                UNITY_BRANCH
+                if (frMain)
+                    mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+            #else
                 Light mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+            #endif
                 MixRealtimeAndBakedGI(mainLight, inputData.normalWS, inputData.bakedGI);
                 LightingData lightingData = CreateLightingData(inputData, surfaceData);
                 lightingData.giColor = GlobalIllumination(brdfData, brdfDataClearCoat, surfaceData.clearCoatMask,
@@ -2191,6 +2401,10 @@ Shader "FrontRooms/Surface"
                 half3 sheenK = o.sheenColor * (o.sheen * nv * nv * nv);
                 half3 sheen = sheenK * inputData.bakedGI * aoFactor.indirectAmbientOcclusion * 0.6h;
                 half NdotL = 0.0h;
+            #if FR_HANDHELD
+                UNITY_BRANCH
+                if (frMain)
+            #endif
             #ifdef _LIGHT_LAYERS
                 if (IsMatchingLightLayer(mainLight.layerMask, meshRenderingLayers))
             #endif
@@ -2224,8 +2438,16 @@ Shader "FrontRooms/Surface"
                 }
             #endif
                 LIGHT_LOOP_BEGIN(pixelLightCount)
+            #if FR_HANDHELD
+                    half frVis;
+                    if (!FRLightLive(lightIndex, inputData.positionWS, inputData.normalWS, frVis))
+                        continue;
+                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= frVis;
+            #else
                     Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                     light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS) * FRStreamGateVis(lightIndex, inputData.positionWS, inputData.normalWS);
+            #endif
             #ifdef _LIGHT_LAYERS
                     if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -2598,12 +2820,24 @@ Shader "FrontRooms/Surface"
                 half4 shadowMask = CalculateShadowMask(inputData);
                 AmbientOcclusionFactor aoFactor = CreateAmbientOcclusionFactor(inputData, surfaceData);
                 uint meshRenderingLayers = GetMeshRenderingLayer();
+            #if FR_HANDHELD
+                bool frMain = any(_MainLightColor.rgb != 0.0h);
+                Light mainLight = (Light)0;
+                UNITY_BRANCH
+                if (frMain)
+                    mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+            #else
                 Light mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+            #endif
                 MixRealtimeAndBakedGI(mainLight, inputData.normalWS, inputData.bakedGI);
                 LightingData lightingData = CreateLightingData(inputData, surfaceData);
                 lightingData.giColor = GlobalIllumination(brdfData, brdfDataClearCoat, surfaceData.clearCoatMask,
                                                           inputData.bakedGI, aoFactor.indirectAmbientOcclusion, inputData.positionWS,
                                                           inputData.normalWS, inputData.viewDirectionWS, inputData.normalizedScreenSpaceUV);
+            #if FR_HANDHELD
+                UNITY_BRANCH
+                if (frMain)
+            #endif
             #ifdef _LIGHT_LAYERS
                 if (IsMatchingLightLayer(mainLight.layerMask, meshRenderingLayers))
             #endif
@@ -2627,8 +2861,16 @@ Shader "FrontRooms/Surface"
                 }
             #endif
                 LIGHT_LOOP_BEGIN(pixelLightCount)
+            #if FR_HANDHELD
+                    half frVis;
+                    if (!FRLightLive(lightIndex, inputData.positionWS, inputData.normalWS, frVis))
+                        continue;
+                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= frVis;
+            #else
                     Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                     light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS) * FRStreamGateVis(lightIndex, inputData.positionWS, inputData.normalWS);
+            #endif
             #ifdef _LIGHT_LAYERS
                     if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -2767,12 +3009,24 @@ Shader "FrontRooms/Surface"
                 half4 shadowMask = CalculateShadowMask(inputData);
                 AmbientOcclusionFactor aoFactor = CreateAmbientOcclusionFactor(inputData, surfaceData);
                 uint meshRenderingLayers = GetMeshRenderingLayer();
+            #if FR_HANDHELD
+                bool frMain = any(_MainLightColor.rgb != 0.0h);
+                Light mainLight = (Light)0;
+                UNITY_BRANCH
+                if (frMain)
+                    mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+            #else
                 Light mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+            #endif
                 MixRealtimeAndBakedGI(mainLight, inputData.normalWS, inputData.bakedGI);
                 LightingData lightingData = CreateLightingData(inputData, surfaceData);
                 lightingData.giColor = GlobalIllumination(brdfData, brdfDataClearCoat, surfaceData.clearCoatMask,
                                                           inputData.bakedGI, aoFactor.indirectAmbientOcclusion, inputData.positionWS,
                                                           inputData.normalWS, inputData.viewDirectionWS, inputData.normalizedScreenSpaceUV);
+            #if FR_HANDHELD
+                UNITY_BRANCH
+                if (frMain)
+            #endif
             #ifdef _LIGHT_LAYERS
                 if (IsMatchingLightLayer(mainLight.layerMask, meshRenderingLayers))
             #endif
@@ -2798,8 +3052,16 @@ Shader "FrontRooms/Surface"
                 LIGHT_LOOP_BEGIN(pixelLightCount)
                     if (FROwnLight(lightIndex, inputData.positionWS))
                     {
+            #if FR_HANDHELD
+                        half frVis;
+                        if (!FRLightLive(lightIndex, inputData.positionWS, inputData.normalWS, frVis))
+                            continue;
+                        Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                        light.distanceAttenuation *= frVis;
+            #else
                         Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                         light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS) * FRStreamGateVis(lightIndex, inputData.positionWS, inputData.normalWS);
+            #endif
             #ifdef _LIGHT_LAYERS
                         if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -2837,13 +3099,25 @@ Shader "FrontRooms/Surface"
                 half4 shadowMask = CalculateShadowMask(inputData);
                 AmbientOcclusionFactor aoFactor = CreateAmbientOcclusionFactor(inputData, surfaceData);
                 uint meshRenderingLayers = GetMeshRenderingLayer();
+            #if FR_HANDHELD
+                bool frMain = any(_MainLightColor.rgb != 0.0h);
+                Light mainLight = (Light)0;
+                UNITY_BRANCH
+                if (frMain)
+                    mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+            #else
                 Light mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+            #endif
                 MixRealtimeAndBakedGI(mainLight, inputData.normalWS, inputData.bakedGI);
                 LightingData lightingData = CreateLightingData(inputData, surfaceData);
                 lightingData.giColor = GlobalIllumination(brdfData, brdfDataClearCoat, surfaceData.clearCoatMask,
                                                           inputData.bakedGI, aoFactor.indirectAmbientOcclusion, inputData.positionWS,
                                                           inputData.normalWS, inputData.viewDirectionWS, inputData.normalizedScreenSpaceUV);
                 half ao = surfaceData.occlusion;
+            #if FR_HANDHELD
+                UNITY_BRANCH
+                if (frMain)
+            #endif
             #ifdef _LIGHT_LAYERS
                 if (IsMatchingLightLayer(mainLight.layerMask, meshRenderingLayers))
             #endif
@@ -2871,8 +3145,16 @@ Shader "FrontRooms/Surface"
                 LIGHT_LOOP_BEGIN(pixelLightCount)
                     if (FROwnLight(lightIndex, inputData.positionWS))
                     {
+            #if FR_HANDHELD
+                        half frVis;
+                        if (!FRLightLive(lightIndex, inputData.positionWS, inputData.normalWS, frVis))
+                            continue;
+                        Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                        light.distanceAttenuation *= frVis;
+            #else
                         Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                         light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS) * FRStreamGateVis(lightIndex, inputData.positionWS, inputData.normalWS);
+            #endif
             #ifdef _LIGHT_LAYERS
                         if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -2959,7 +3241,19 @@ Shader "FrontRooms/Surface"
                 aoFactor.directAmbientOcclusion = 1.0h;
                 uint meshRenderingLayers = GetMeshRenderingLayer();
                 half3 sum = FRRoomTone(SampleSH(nb), inputData.positionWS, nb) * occlusion;
+            #if FR_HANDHELD
+                bool frMain = any(_MainLightColor.rgb != 0.0h);
+                Light mainLight = (Light)0;
+                UNITY_BRANCH
+                if (frMain)
+                    mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+            #else
                 Light mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+            #endif
+            #if FR_HANDHELD
+                UNITY_BRANCH
+                if (frMain)
+            #endif
             #ifdef _LIGHT_LAYERS
                 if (IsMatchingLightLayer(mainLight.layerMask, meshRenderingLayers))
             #endif
@@ -2979,8 +3273,16 @@ Shader "FrontRooms/Surface"
                 }
             #endif
                 LIGHT_LOOP_BEGIN(pixelLightCount)
+            #if FR_HANDHELD
+                    half frVis;
+                    if (!FRLightLive(lightIndex, inputData.positionWS, nb, frVis))
+                        continue;
+                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    light.distanceAttenuation *= frVis;
+            #else
                     Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                     light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, nb) * FRStreamGateVis(lightIndex, inputData.positionWS, nb);
+            #endif
             #ifdef _LIGHT_LAYERS
                     if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
             #endif
@@ -3214,7 +3516,7 @@ Shader "FrontRooms/Surface"
             half FRLampDip()
             {
                 half k = _FR_LampDipK > 0.0h ? _FR_LampDipK : FR_LAMP_DIP_K;
-                return _FR_LampDip < 1.0h ? (half)pow(max(_FR_LampDip, 0.0001h), k) : 1.0h;
+                return FR_LAMP_DIP < 1.0h ? (half)pow(max(FR_LAMP_DIP, 0.0001h), k) : 1.0h;
             }
         #endif
 
@@ -3240,7 +3542,7 @@ Shader "FrontRooms/Surface"
                 b = input.tangentWS.w * cross(nGeo, t);
             #else
                 PlanarFrame(input.positionWS, nGeo, metres, t, b);
-                if (_FR_PlanarSnap > 0.5)
+                if (FR_PLANAR_SNAP > 0.5)
                 {
                     // UVs from the snapped frame; the TBN (t, b, nGeo) keeps the real normal's frame for lighting.
                     float3 st, sb;
@@ -3259,7 +3561,7 @@ Shader "FrontRooms/Surface"
             #if defined(_FR_PRINT)
                 // Paper x print. Everything below (wear, stains, grime) sits over the ink. The cue
                 // takes the face from the same frame as the UVs (snapped on wall-match outlet plates).
-                float3 nFace = _FR_PlanarSnap > 0.5 ? SnapToAxis(nGeo) : nGeo;
+                float3 nFace = FR_PLANAR_SNAP > 0.5 ? SnapToAxis(nGeo) : nGeo;
                 FRHung hung = HungPaper(uv, input.positionWS, nFace);
                 half4 albedo = half4(PrintAlbedo(uv, input.positionWS, nFace, hung), 1.0h) * _BaseColor;
                 half4 mask = SAMPLE_TEXTURE2D_GRAD(_MaskMap, sampler_MaskMap, hung.paperUV, hung.dx, hung.dy);
@@ -3328,7 +3630,7 @@ Shader "FrontRooms/Surface"
                 // 90 degrees). Both periods divide 192 m.
                 float2 wearUV;
                 float3 wt, wb;
-                PlanarFrame(input.positionWS, _FR_PlanarSnap > 0.5 ? SnapToAxis(nGeo) : nGeo, wearUV, wt, wb);
+                PlanarFrame(input.positionWS, FR_PLANAR_SNAP > 0.5 ? SnapToAxis(nGeo) : nGeo, wearUV, wt, wb);
                 half4 m1 = SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, wearUV / 8.0);
                 half4 m2 = SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, float2(wearUV.y, -wearUV.x) / 12.8);
                 half tone = lerp(1.0h, 0.84h + 0.30h * m1.r * m2.r, _MacroTone);
@@ -3369,7 +3671,7 @@ Shader "FrontRooms/Surface"
                 y += (half)((hung.hStrip - 0.5) * 2.0 * _WearSheen.w);       // each sheet took the floor's dirt its own way
             #endif
                 half floorBand = 1.0h - smoothstep(0.0h, (half)_FloorGrimeHeight, y);
-                half ceilBand = smoothstep((half)_CeilingHeight - 1.6h, (half)_CeilingHeight, y);
+                half ceilBand = smoothstep((half)FR_CEILING_HEIGHT - 1.6h, (half)FR_CEILING_HEIGHT, y);
                 half streak = m1.a * ceilBand;
                 albedo.rgb *= 1.0h - wall * (_FloorGrime * 0.35h * floorBand * (0.6h + 0.4h * m1.g));
                 albedo.rgb = lerp(albedo.rgb, albedo.rgb * _StainColor.rgb * 1.5h, wall * saturate(_CeilingGrime * (streak * 0.8h + ceilBand * 0.15h)));
@@ -3516,9 +3818,9 @@ Shader "FrontRooms/Surface"
             #if defined(_EMISSION)
             #if defined(_FR_LAMP_FIELD)
                 half4 lampField = SAMPLE_TEXTURE2D(_LampFieldMap, sampler_LampFieldMap, uv);
-                s.emission = dot(lampField.rgb, (half3)_LampField.rgb) * lampField.a * _EmissionColor.rgb;
+                s.emission = dot(lampField.rgb, (half3)_LampField.rgb) * lampField.a * FR_EMISSION_COLOR;
             #else
-                s.emission = SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, uv).rgb * _EmissionColor.rgb;
+                s.emission = SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, uv).rgb * FR_EMISSION_COLOR;
             #endif
             #if !defined(SHADER_API_GLES3) && !defined(SHADER_API_WEBGPU)
                 // V1: the lamp lens's own dip on top of its linear one (FRLampDip; exactly 1 on every renderer without one)
@@ -3584,6 +3886,12 @@ Shader "FrontRooms/Surface"
                 #endif
                     color.rgb = max(color.rgb + s.albedo * (0.96h * wlOcc) * FRSubWaterLight(inputData, sub), 0.0h);
                 }
+            #if FR_SHED_HEADS
+                // the shed look's heads (FRShedHeads above), never under the water
+                UNITY_BRANCH
+                if (!sub.under)
+                    color.rgb += FRShedHeads(inputData, s);
+            #endif
                 color.rgb = MixFog(color.rgb, inputData.fogCoord);
                 color.rgb = FRHeightFog(color.rgb, input.positionWS);
             #endif

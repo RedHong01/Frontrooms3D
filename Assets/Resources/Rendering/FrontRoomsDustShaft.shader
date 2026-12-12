@@ -13,10 +13,13 @@
 // One material for every shaft, no MaterialPropertyBlock: the lamp's colour (RGB565), level (8 bit) and a per-shaft seed
 // (8 bit) ride in unity_RendererUserValue (MeshRenderer.SetShaderUserValue), so the shafts stay in the SRP Batcher. The
 // box sizes ride in the mesh (TEXCOORD0/1), so lamps of any size share the material.
+// Handhelds (row H13): a camera outside the box draws its near faces, ZTest LEqual (FrontRoomsDustShaft.cs, Outside); same dust.
 Shader "FrontRooms/DustShaft"
 {
     Properties
     {
+        [HideInInspector] _FR_DustCull ("Cull: 1 front (today), 2 back", Float) = 1
+        [HideInInspector] _FR_DustZTest ("ZTest: 8 always (today), 4 less-equal", Float) = 8
         _Density ("Density (added radiance per metre of fully lit dust at dust 1)", Float) = 0.1
         _Anisotropy ("Forward scattering g (Henyey-Greenstein)", Range(0, 0.9)) = 0.35
         _Steps ("March steps per pixel", Range(2, 16)) = 8
@@ -37,9 +40,9 @@ Shader "FrontRooms/DustShaft"
             Tags { "LightMode" = "UniversalForward" }
             // Dust only adds light it scatters toward the eye.
             Blend One One
-            Cull Front
+            Cull [_FR_DustCull]
             ZWrite Off
-            ZTest Always
+            ZTest [_FR_DustZTest]
 
             HLSLPROGRAM
             #pragma vertex vert

@@ -47,6 +47,8 @@ public sealed partial class FrontRoomsMapWorld
     public bool ChunkGone(GridCoord chunk)
     {
         if (built.ContainsKey(chunk) || failedChunks.Contains(chunk)) return false;
+        // H6: a handheld's chunk in flight (FrontRoomsMapWorld.PlaySteps.cs) is being built from the cache as it stands: not gone.
+        if (PlayChunkInFlight(chunk)) return false;
         return !droppedAt.TryGetValue(chunk, out var left) || Time.time - left >= shiftAfterSeconds;
     }
 
@@ -95,6 +97,9 @@ public sealed partial class FrontRoomsMapWorld
             droppedAt.Remove(c);
             ShiftedChunks++;
             RetiredBandsShifted(c);
+            // A97 item 6: the territory lamps release this chunk's circuits and work its partition out again (one handler at a
+            // time, after the shift's bookkeeping; a handler that throws is logged).
+            RaiseChunkShifted(c);
         }
         return due.Count;
     }
@@ -110,6 +115,13 @@ public sealed partial class FrontRoomsMapWorld
 
     bool InExitHold(GridCoord cell) =>
         hasExitArea && Mathf.Max(Mathf.Abs(cell.x - exitFront.x), Mathf.Abs(cell.y - exitFront.y)) <= ExitLampHoldCells;
+
+    /// <summary>
+    /// The EXIT's 5 x 5 Approach: the cell lies within ExitLampHoldCells (Chebyshev) of N, the exit lamp hold's square, while the
+    /// floor has an exit area. A97 item 6 never sheds it, so the way out and a Relay at the EXIT door stay readable
+    /// (50_lamp_territory.md 2.2). False without an exit area.
+    /// </summary>
+    public bool InExitApproach(GridCoord cell) => InExitHold(cell);
 
     /// <summary>
     /// D: the floor bands off for the rest of a re-planned floor (design 1.8: a re-planned floor plays like a floor with no bands,
@@ -130,6 +142,8 @@ public sealed partial class FrontRoomsMapWorld
         foreach (var c in failedChunks) retiredBandChunks.Add(c);
         foreach (var pair in droppedAt)
             if (!ChunkGone(pair.Key)) retiredBandChunks.Add(pair.Key);
+        // H6: a handheld's chunk in flight the player left less than shiftAfterSeconds ago (FrontRoomsMapWorld.PlaySteps.cs).
+        PlayStepsBandHolds(retiredBandChunks);
         foreach (var cell in floorBandModeCells)
         {
             if (InExitHold(cell)) continue;

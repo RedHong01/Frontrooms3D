@@ -157,6 +157,42 @@ public static class FrontRoomsInput
     // remains available when a caller needs several values in one frame.
     public static Vector2 Move => ReadFrame().Move;
     public static Vector2 Look => ReadFrame().Look;
+
+    /// <summary>The right stick's share of the physical frame's look, its own rows applied (CONTROLLER LOOK SPEED, INVERT
+    /// CONTROLLER): a handheld's touch layer gives the rest (a mouse) LOOK SPEED and INVERT LOOK, never this share again.</summary>
+    public static Vector2 PhysicalPadLook { get; private set; }
+
+    /// <summary>
+    /// A look this frame (degrees) from the mouse's and the right stick's own, with the CONTROLS tab's LOOK rows applied (Red 12-11;
+    /// research/interaction/controls_settings/10_research.md §5 items 1-3): each scaled by its percent (MOUSE SENSITIVITY,
+    /// CONTROLLER LOOK SPEED) and its vertical flipped when inverted (INVERT MOUSE, INVERT CONTROLLER).
+    /// </summary>
+    public static Vector2 ScaleLook(Vector2 mouse, Vector2 pad, int mousePercent, bool invertMouse, int padPercent, bool invertPad)
+    {
+        mouse *= mousePercent / 100f;
+        pad *= padPercent / 100f;
+        if (invertMouse) mouse.y = -mouse.y;
+        if (invertPad) pad.y = -pad.y;
+        return mouse + pad;
+    }
+
+    /// <summary>CONTROLLER RESPONSE (12-11, research §5 item 16): the right stick's tilt as a share of its full turn rate. 0 LINEAR
+    /// keeps the tilt, 1 CURVED (the default, as before) squares it, so a small push aims finely, 2 PRECISE cubes it.</summary>
+    public static Vector2 Respond(Vector2 stick, int response)
+    {
+        var m = stick.magnitude;
+        return response <= 0 ? stick : response == 1 ? stick * m : stick * (m * m);
+    }
+
+    /// <summary>CONTROLLER DEAD ZONE (12-11, research §5 item 8): both sticks' inner dead zone in percent of their travel. The
+    /// outer one stays the Input System's 0.925. The pad's slow gait (FrontRooms3DGame.SlowTilt) reads the processed tilt, so it
+    /// stays under half of what is left.</summary>
+    public static void ApplyDeadZone(int percent)
+    {
+        var settings = InputSystem.settings;
+        var min = Mathf.Clamp(percent, 0, 50) / 100f;
+        if (settings != null && !Mathf.Approximately(settings.defaultDeadzoneMin, min)) settings.defaultDeadzoneMin = min;
+    }
     public static bool SprintHeld => ReadFrame().SprintHeld;
     public static bool SlowHeld => ReadFrame().SlowHeld;
     public static bool Use => ReadFrame().UseDown;
@@ -519,21 +555,23 @@ public static class FrontRoomsInput
     /// Slow is last of the keys in the enum so saved names keep their values; <see cref="Binds"/> lists it after Sprint.
     /// The pad targets come after it (CONTROLS / CONTROLLER, 2026-10-31; Red 16:39 "键盘/手柄映射页…做完"): the pad's USE (A),
     /// SPRINT (LB), BACK (B: out of a close-up) and ZOOM (RT), saved under their own names. MENU and both sticks stay
-    /// fixed, the d-pad's up and down step the zoom, and L3 stays SPRINT's locked second button.
+    /// fixed, the d-pad's up and down step the zoom, and L3 stays SPRINT's locked second button. The pad's SLOW (LT) came last
+    /// (2026-12-11, 10_research.md §5 item 4: a button for the slow walk besides the stick's small tilt). PHONE came after it,
+    /// the key's (Tab) and the pad's (Y): rebindable since 2026-12-11 (§5 item 14); View stays the pad's locked second PHONE.
     /// </summary>
-    public enum Bind { Forward, Back, Left, Right, Sprint, Use, Restart, Zoom, Slow, PadUse, PadSprint, PadBack, PadZoom }
+    public enum Bind { Forward, Back, Left, Right, Sprint, Use, Restart, Zoom, Slow, PadUse, PadSprint, PadBack, PadZoom, PadSlow, Phone, PadPhone }
 
     /// <summary>What binding a key to a target would do (<see cref="CheckBind"/>).</summary>
     public enum BindCheck { Ok, Same, Taken, Locked, Reserved }
 
     /// <summary>The keyboard and mouse targets (CONTROLS / KEYBOARD &amp; MOUSE), in the page's order.</summary>
-    public static readonly Bind[] Binds = { Bind.Forward, Bind.Back, Bind.Left, Bind.Right, Bind.Sprint, Bind.Slow, Bind.Use, Bind.Restart, Bind.Zoom };
+    public static readonly Bind[] Binds = { Bind.Forward, Bind.Back, Bind.Left, Bind.Right, Bind.Sprint, Bind.Slow, Bind.Use, Bind.Restart, Bind.Zoom, Bind.Phone };
 
-    /// <summary>The pad targets (CONTROLS / CONTROLLER, 2026-10-31), in the order of the row's preview: A, LB, B, RT.</summary>
-    public static readonly Bind[] PadBinds = { Bind.PadUse, Bind.PadSprint, Bind.PadBack, Bind.PadZoom };
+    /// <summary>The pad targets (CONTROLS / CONTROLLER, 2026-10-31), in the order of the row's preview: A, LB, B, RT, then LT and Y.</summary>
+    public static readonly Bind[] PadBinds = { Bind.PadUse, Bind.PadSprint, Bind.PadBack, Bind.PadZoom, Bind.PadSlow, Bind.PadPhone };
 
-    /// <summary>A pad target (bound to a pad button; a key never binds it).</summary>
-    public static bool IsPad(Bind b) => b >= Bind.PadUse;
+    /// <summary>A pad target (bound to a pad button; a key never binds it). PHONE (the key's) came after the pad's: not one.</summary>
+    public static bool IsPad(Bind b) => b >= Bind.PadUse && b != Bind.Phone;
 
     /// <summary>A pad control ("&lt;Gamepad&gt;/buttonSouth", any spelling).</summary>
     public static bool IsPadPath(string path) => Normalise(path).StartsWith("<gamepad>/", System.StringComparison.Ordinal);
@@ -600,14 +638,18 @@ public static class FrontRoomsInput
             case Bind.PadSprint: return sprintAction;
             case Bind.PadBack: return shotBackAction;
             case Bind.PadZoom: return zoomToggleAction;
+            case Bind.PadSlow: return slowAction;
+            case Bind.Phone: case Bind.PadPhone: return phoneAction;
             default: return moveAction;
         }
     }
 
     // The W A S D composite's parts are Move's bindings 1–4 (0 is the composite; the arrows' composite is 5–9). A pad
-    // target is its action's pad binding, added after the keys (AddGamepadBindings): 1, and 2 for SPRINT (3 is its L3).
+    // target is its action's pad binding, added after the keys (AddGamepadBindings): 1, and 2 for SPRINT (3 is its L3) and for
+    // SLOW (after Left and Right Shift).
+    // PHONE's are its own action's bindings 0 (Tab) and 1 (Y); 2, View, is its locked second (AddBinding order, Initialize).
     static int IndexOf(Bind b) => b == Bind.Forward ? 1 : b == Bind.Back ? 2 : b == Bind.Left ? 3 : b == Bind.Right ? 4
-        : b == Bind.PadSprint ? 2 : IsPad(b) ? 1 : 0;
+        : b == Bind.PadSprint || b == Bind.PadSlow ? 2 : IsPad(b) ? 1 : 0;
 
     /// <summary>A control path in one spelling, for comparisons ("&lt;keyboard&gt;/leftshift").</summary>
     public static string Normalise(string path) => string.IsNullOrEmpty(path) ? "" : path.Trim().ToLowerInvariant();
@@ -668,9 +710,10 @@ public static class FrontRoomsInput
             case "<gamepad>/rightstick": return "LOOK";
             case "<gamepad>/dpad": case "<gamepad>/dpad/up": case "<gamepad>/dpad/down": return "ZOOM STEP";
             case "<gamepad>/leftstickpress": return "SPRINT";
-            // The player phone (2026-12-03): Tab, and a pad's Y (triangle) and View (Select), raise and lower it (A90, 2026-12-06: Y
-            // in place of RB; RB is the phone's page key while it is up, a home that yields to a binding).
-            case "<keyboard>/tab": case "<gamepad>/buttonnorth": case "<gamepad>/select": return "PHONE";
+            // The player phone (2026-12-03): Tab and a pad's Y raise and lower it, rebindable since 2026-12-11 (Bind.Phone,
+            // Bind.PadPhone); a pad's View (Select) stays PHONE's locked second button (A90, 2026-12-06: Y in place of RB; RB is the
+            // phone's page key while it is up, a home that yields to a binding).
+            case "<gamepad>/select": return "PHONE";
         }
         return null;
     }
@@ -703,7 +746,7 @@ public static class FrontRoomsInput
     // SPRINT may take its own locked key (Right Ctrl, Right Option on Apple) as its main key too, and the pad's SPRINT its
     // L3; SLOW its own (Right Shift); ZOOM LEFT CLICK.
     static bool OwnsLocked(Bind b, string lockedName) => (lockedName == "SPRINT" && (b == Bind.Sprint || b == Bind.PadSprint))
-        || (b == Bind.Slow && lockedName == "SLOW") || (b == Bind.Zoom && lockedName == "ZOOM");
+        || (b == Bind.Slow && lockedName == "SLOW") || (b == Bind.Zoom && lockedName == "ZOOM") || (b == Bind.PadPhone && lockedName == "PHONE");
 
     /// <summary>Binds <paramref name="b"/> to <paramref name="path"/> as it is (the caller checked it), and saves.</summary>
     public static void Assign(Bind b, string path)
@@ -863,23 +906,27 @@ public static class FrontRoomsInput
     /// A control path as the prompts and the settings name it: a letter as the player's keyboard prints it ("Z" for the
     /// W key on an AZERTY board: the bindings are physical keys), words where Bayon has no glyph ("UP", "COMMA"),
     /// "LEFT CLICK" for mouse buttons, and a pad's controls as the pad in hand prints them (A or CROSS, LB or L1, LS or L3,
-    /// D-PAD UP, LEFT STICK: CONTROLLER, 2026-10-31).
+    /// D-PAD UP, LEFT STICK: CONTROLLER, 2026-10-31). K6 (Red L3, 12-09: named keys and buttons follow the language;
+    /// localization 12-11): every word name goes through the tables (SPACE, LEFT CLICK, UNBOUND, CROSS, D-PAD UP; the arrows
+    /// from rows of their own, UP ARROW and the rest, shown as UP and the rest in English; NUM {0}); letters, digits and a pad's
+    /// printed marks (A, LB, L1, LS, ZR, +) stay as printed. The prompts, the key HUD and the settings all read their names
+    /// here, so they agree with each other in every language.
     /// </summary>
     public static string KeyName(string path)
     {
         var p = Normalise(path);
-        if (p.Length == 0) return "UNBOUND";
+        if (p.Length == 0) return FrontRoomsLanguage.T("UNBOUND");
         if (p.StartsWith("<mouse>/"))
         {
             switch (p.Substring(8))
             {
-                case "leftbutton": return "LEFT CLICK";
-                case "rightbutton": return "RIGHT CLICK";
-                case "middlebutton": return "MIDDLE CLICK";
-                case "backbutton": return "MOUSE 4";
-                case "forwardbutton": return "MOUSE 5";
-                case "scroll": case "scroll/y": return "WHEEL";
-                case "delta": return "MOUSE";
+                case "leftbutton": return FrontRoomsLanguage.T("LEFT CLICK");
+                case "rightbutton": return FrontRoomsLanguage.T("RIGHT CLICK");
+                case "middlebutton": return FrontRoomsLanguage.T("MIDDLE CLICK");
+                case "backbutton": return FrontRoomsLanguage.T("MOUSE 4");
+                case "forwardbutton": return FrontRoomsLanguage.T("MOUSE 5");
+                case "scroll": case "scroll/y": return FrontRoomsLanguage.T("WHEEL");
+                case "delta": return FrontRoomsLanguage.T("MOUSE");
             }
             return p.Substring(8).ToUpperInvariant();
         }
@@ -888,41 +935,41 @@ public static class FrontRoomsInput
         var k = p.Substring(11);
         switch (k)
         {
-            case "leftshift": case "rightshift": return "SHIFT";
-            case "leftctrl": case "rightctrl": return "CTRL";
-            case "leftalt": case "rightalt": return AppleKeys ? "OPTION" : "ALT";
-            case "leftmeta": case "rightmeta": return AppleKeys ? "CMD" : "WIN";
-            case "contextmenu": return "MENU";
-            case "space": return "SPACE";
-            case "enter": return "ENTER";
-            case "numpadenter": return "NUM ENTER";
-            case "tab": return "TAB";
-            case "backspace": return "BACKSPACE";
-            case "capslock": return "CAPS";
-            case "escape": return "ESC";
-            case "uparrow": return "UP";
-            case "downarrow": return "DOWN";
-            case "leftarrow": return "LEFT";
-            case "rightarrow": return "RIGHT";
-            case "backquote": return "BACKQUOTE";
-            case "minus": return "MINUS";
-            case "equals": return "EQUALS";
-            case "leftbracket": return "LEFT BRACKET";
-            case "rightbracket": return "RIGHT BRACKET";
-            case "backslash": return "BACKSLASH";
-            case "semicolon": return "SEMICOLON";
-            case "quote": return "QUOTE";
-            case "comma": return "COMMA";
-            case "period": return "PERIOD";
-            case "slash": return "SLASH";
-            case "delete": return "DELETE";
-            case "insert": return "INSERT";
-            case "home": return "HOME";
-            case "end": return "END";
-            case "pageup": return "PAGE UP";
-            case "pagedown": return "PAGE DOWN";
+            case "leftshift": case "rightshift": return FrontRoomsLanguage.T("SHIFT");
+            case "leftctrl": case "rightctrl": return FrontRoomsLanguage.T("CTRL");
+            case "leftalt": case "rightalt": return AppleKeys ? FrontRoomsLanguage.T("OPTION") : FrontRoomsLanguage.T("ALT");
+            case "leftmeta": case "rightmeta": return AppleKeys ? FrontRoomsLanguage.T("CMD") : FrontRoomsLanguage.T("WIN");
+            case "contextmenu": return FrontRoomsLanguage.T("MENU");
+            case "space": return FrontRoomsLanguage.T("SPACE");
+            case "enter": return FrontRoomsLanguage.T("ENTER");
+            case "numpadenter": return FrontRoomsLanguage.T("NUM ENTER");
+            case "tab": return FrontRoomsLanguage.T("TAB");
+            case "backspace": return FrontRoomsLanguage.T("BACKSPACE");
+            case "capslock": return FrontRoomsLanguage.T("CAPS");
+            case "escape": return FrontRoomsLanguage.T("ESC");
+            case "uparrow": return OwnRow("UP", "UP ARROW", FrontRoomsLanguage.T("UP ARROW"));
+            case "downarrow": return OwnRow("DOWN", "DOWN ARROW", FrontRoomsLanguage.T("DOWN ARROW"));
+            case "leftarrow": return OwnRow("LEFT", "LEFT ARROW", FrontRoomsLanguage.T("LEFT ARROW"));
+            case "rightarrow": return OwnRow("RIGHT", "RIGHT ARROW", FrontRoomsLanguage.T("RIGHT ARROW"));
+            case "backquote": return Printed(Key.Backquote, FrontRoomsLanguage.T("BACKQUOTE"));
+            case "minus": return Printed(Key.Minus, FrontRoomsLanguage.T("MINUS"));
+            case "equals": return Printed(Key.Equals, FrontRoomsLanguage.T("EQUALS"));
+            case "leftbracket": return Printed(Key.LeftBracket, FrontRoomsLanguage.T("LEFT BRACKET"));
+            case "rightbracket": return Printed(Key.RightBracket, FrontRoomsLanguage.T("RIGHT BRACKET"));
+            case "backslash": return Printed(Key.Backslash, FrontRoomsLanguage.T("BACKSLASH"));
+            case "semicolon": return Printed(Key.Semicolon, FrontRoomsLanguage.T("SEMICOLON"));
+            case "quote": return Printed(Key.Quote, FrontRoomsLanguage.T("QUOTE"));
+            case "comma": return Printed(Key.Comma, FrontRoomsLanguage.T("COMMA"));
+            case "period": return Printed(Key.Period, FrontRoomsLanguage.T("PERIOD"));
+            case "slash": return Printed(Key.Slash, FrontRoomsLanguage.T("SLASH"));
+            case "delete": return FrontRoomsLanguage.T("DELETE");
+            case "insert": return FrontRoomsLanguage.T("INSERT");
+            case "home": return FrontRoomsLanguage.T("HOME");
+            case "end": return FrontRoomsLanguage.T("END");
+            case "pageup": return FrontRoomsLanguage.T("PAGE UP");
+            case "pagedown": return FrontRoomsLanguage.T("PAGE DOWN");
         }
-        if (k.StartsWith("numpad")) return "NUM " + k.Substring(6).ToUpperInvariant();
+        if (k.StartsWith("numpad")) return FrontRoomsLanguage.F("NUM {0}", k.Substring(6).ToUpperInvariant());
         if (k.Length == 1 && char.IsLetter(k[0]) && Keyboard.current != null && System.Enum.TryParse<Key>(k, true, out var key))
         {
             var shown = Keyboard.current[key].displayName;
@@ -943,20 +990,20 @@ public static class FrontRoomsInput
             case "buttonwest": return PadName(PadButton.West);
             case "buttonnorth": return PadName(PadButton.North);
             case "start": return PadName(PadButton.Menu);
-            case "select": return PlayStationPad ? (DualSensePad ? "CREATE" : "SHARE") : NintendoPad ? "-" : "VIEW";
+            case "select": return PlayStationPad ? (DualSensePad ? FrontRoomsLanguage.T("CREATE") : FrontRoomsLanguage.T("SHARE")) : NintendoPad ? "-" : FrontRoomsLanguage.T("VIEW");
             case "leftshoulder": return PadName(PadButton.LeftShoulder);
             case "rightshoulder": return PadName(PadButton.RightShoulder);
             case "lefttrigger": return PadName(PadButton.LeftTrigger);
             case "righttrigger": return PadName(PadButton.RightTrigger);
             case "leftstickpress": return PlayStationPad ? "L3" : "LS";
             case "rightstickpress": return PlayStationPad ? "R3" : "RS";
-            case "leftstick": return "LEFT STICK";
-            case "rightstick": return "RIGHT STICK";
-            case "dpad": return "D-PAD";
-            case "dpad/up": return "D-PAD UP";
-            case "dpad/down": return "D-PAD DOWN";
-            case "dpad/left": return "D-PAD LEFT";
-            case "dpad/right": return "D-PAD RIGHT";
+            case "leftstick": return FrontRoomsLanguage.T("LEFT STICK");
+            case "rightstick": return FrontRoomsLanguage.T("RIGHT STICK");
+            case "dpad": return FrontRoomsLanguage.T("D-PAD");
+            case "dpad/up": return FrontRoomsLanguage.T("D-PAD UP");
+            case "dpad/down": return FrontRoomsLanguage.T("D-PAD DOWN");
+            case "dpad/left": return FrontRoomsLanguage.T("D-PAD LEFT");
+            case "dpad/right": return FrontRoomsLanguage.T("D-PAD RIGHT");
         }
         return control.ToUpperInvariant();
     }
@@ -965,7 +1012,35 @@ public static class FrontRoomsInput
     public static string ControlName(Bind b) => KeyName(PathOf(b));
 
     /// <summary>The USE key's name (E unless the player changed it).</summary>
-    public static string UseKey => useKeyName ?? (useKeyName = KeyName(PathOf(Bind.Use)));
+    public static string UseKey
+    {
+        get
+        {
+            // K6: the name follows the language too, so a change of language reads it again.
+            if (useKeyName == null || useKeyLanguage != FrontRoomsLanguage.Current)
+            {
+                useKeyName = KeyName(PathOf(Bind.Use));
+                useKeyLanguage = FrontRoomsLanguage.Current;
+            }
+            return useKeyName;
+        }
+    }
+
+    static FrontRoomsLanguage.Language useKeyLanguage;
+
+    // K6: a key whose English name is also a word with its own rows elsewhere (LEFT, the direction) reads from a row of its own
+    // (LEFT ARROW); English, or a table without that row, shows the English name.
+    static string OwnRow(string english, string key, string translated) => translated == key ? english : translated;
+
+    // K6 (localization 12-11): a symbol key as the player's board prints it, as the letters are (de ß on the minus key, fr Ù on
+    // the quote key, JIS @ on the left bracket's), outside English: Bayon has none of these glyphs, so English keeps the word.
+    // Without a keyboard, or a printed name longer than one character, the table's row (the US legend in nine languages).
+    static string Printed(Key key, string row)
+    {
+        if (FrontRoomsLanguage.IsEnglish || Keyboard.current == null) return row;
+        var shown = Keyboard.current[key].displayName;
+        return !string.IsNullOrEmpty(shown) && shown.Length == 1 && !char.IsWhiteSpace(shown[0]) ? shown.ToUpperInvariant() : row;
+    }
 
     /// <summary>
     /// A desktop prompt with the USE key the player chose: "E  ·  OPEN DOOR" reads "F  ·  OPEN DOOR"; also "HOLD E  ·  …",
@@ -1049,10 +1124,10 @@ public static class FrontRoomsInput
     /// <summary>
     /// A controller (Red, 2026-10-29: phones and iPads play with a pad or a keyboard too; Mac and Windows get it as well).
     /// Each pad binding comes after the action's own, so the keyboard bindings keep their indices. The left stick's tilt
-    /// is the gait on handhelds (under 0.7: the slow, unheard walk); LB or a held L3 runs; A uses (held: breaks glass);
+    /// is the gait (under 0.5, FrontRooms3DGame.SlowTilt: the slow, unheard walk; LT too); LB or a held L3 runs; A uses (held: breaks glass);
     /// MENU pauses; B steps back out of a close-up; Y is its TEXT; RT toggles its zoom and the d-pad steps it.
-    /// Use's, Shot Back's and Zoom Toggle's binding 1 and Sprint's binding 2 are the pad targets the player can rebind
-    /// (CONTROLLER, 2026-10-31: IndexOf): do not reorder or insert bindings here.
+    /// Use's, Shot Back's and Zoom Toggle's binding 1 and Sprint's and Slow's binding 2 are the pad targets the player can rebind
+    /// (CONTROLLER, 2026-10-31: IndexOf): do not reorder or insert bindings here. LT walks slowly at any tilt (2026-12-11).
     /// </summary>
     static void AddGamepadBindings()
     {
@@ -1062,6 +1137,9 @@ public static class FrontRoomsInput
         lookStickAction.AddBinding("<Gamepad>/rightStick");
         sprintAction.AddBinding("<Gamepad>/leftShoulder");
         sprintAction.AddBinding(PadLockPath);
+        // SLOW on LT (2026-12-11): free in play, in a close-up (LB and RB page a terminal) and on the raised phone (RB pages it,
+        // X cycles its stamps), and under the same finger as SPRINT's LB.
+        slowAction.AddBinding("<Gamepad>/leftTrigger");
         useAction.AddBinding("<Gamepad>/buttonSouth");
         pauseAction.AddBinding("<Gamepad>/start");
         startAction.AddBinding("<Gamepad>/buttonSouth");
@@ -1226,6 +1304,7 @@ public static class FrontRoomsInput
         if (pad == null) return PadFamily.None;
         if (NintendoPadOverride == true) return PadFamily.Nintendo;
         if (PlayStationPadOverride != null) return PlayStationPadOverride.Value ? PadFamily.PlayStation : PadFamily.Xbox;
+        if (PickedFamily != 0) return PickedFamily == 1 ? PadFamily.Xbox : PickedFamily == 2 ? PadFamily.PlayStation : PadFamily.Nintendo;
         if (pad is UnityEngine.InputSystem.DualShock.DualShockGamepad) return PadFamily.PlayStation;
         if (pad is UnityEngine.InputSystem.Switch.SwitchProController) return PadFamily.Nintendo;
         return pad is UnityEngine.InputSystem.XInput.XInputController ? PadFamily.Xbox : PadFamily.Generic;
@@ -1279,14 +1358,22 @@ public static class FrontRoomsInput
     /// <summary>A pad's buttons by place, named as the pad in hand prints them.</summary>
     public enum PadButton { South, East, West, North, Menu, LeftShoulder, RightShoulder, LeftTrigger, RightTrigger }
 
+    /// <summary>CONTROLLER TYPE (12-11, research/interaction/controls_settings/10_research.md §5 item 17): the family the player
+    /// picked, 1 Xbox, 2 PlayStation, 3 Nintendo, or 0 (AUTO) for the pad's own report. A browser or Steam Input can report a
+    /// PlayStation or a Nintendo pad as a generic one, named A B X Y. The tests' overrides beat it.</summary>
+    static int PickedFamily => PlayStationPadOverride != null || NintendoPadOverride != null ? 0 : FrontRoomsSettings.PadFamilyPick;
+
     /// <summary>A PlayStation pad (its buttons are named by shape).</summary>
-    public static bool PlayStationPad => PlayStationPadOverride ?? (Gamepad.current is UnityEngine.InputSystem.DualShock.DualShockGamepad);
+    public static bool PlayStationPad => PlayStationPadOverride ?? (PickedFamily != 0 ? PickedFamily == 2 : Gamepad.current is UnityEngine.InputSystem.DualShock.DualShockGamepad);
 
     // A DualSense by its layout name (DualSenseGamepadHID on a Mac or a PC, DualSenseGampadiOS on iOS): a string test, so it compiles everywhere.
-    static bool DualSensePad => PlayStationPadOverride == null && Gamepad.current != null && Gamepad.current.layout.IndexOf("DualSense", System.StringComparison.Ordinal) >= 0;
+    static bool DualSensePad => PlayStationPadOverride == null && (PickedFamily == 0 || PickedFamily == 2) && Gamepad.current != null
+        && Gamepad.current.layout.IndexOf("DualSense", System.StringComparison.Ordinal) >= 0;
 
     /// <summary>A Nintendo pad in hand (D6): a Switch Pro controller, whose A is east and B south, X north and Y west.</summary>
-    public static bool NintendoPad => NintendoPadOverride ?? (PlayStationPadOverride == null && Gamepad.current is UnityEngine.InputSystem.Switch.SwitchProController);
+    /// A picked NINTENDO (CONTROLLER TYPE) is one too: its menus confirm on A and go back on B where that pad prints them.
+    public static bool NintendoPad => NintendoPadOverride ?? (PlayStationPadOverride == null
+        && (PickedFamily != 0 ? PickedFamily == 3 : Gamepad.current is UnityEngine.InputSystem.Switch.SwitchProController));
 
     /// <summary>Which names the pad in hand prints: 0 Xbox (and MFi, generic), 1 PlayStation, 2 Nintendo. Views that cache
     /// their words compare it.</summary>
@@ -1301,11 +1388,11 @@ public static class FrontRoomsInput
         if (!ps && NintendoPad) return NintendoName(button);
         switch (button)
         {
-            case PadButton.South: return ps ? "CROSS" : "A";
-            case PadButton.East: return ps ? "CIRCLE" : "B";
-            case PadButton.West: return ps ? "SQUARE" : "X";
-            case PadButton.North: return ps ? "TRIANGLE" : "Y";
-            case PadButton.Menu: return ps ? "OPTIONS" : "MENU";
+            case PadButton.South: return ps ? FrontRoomsLanguage.T("CROSS") : "A";
+            case PadButton.East: return ps ? FrontRoomsLanguage.T("CIRCLE") : "B";
+            case PadButton.West: return ps ? FrontRoomsLanguage.T("SQUARE") : "X";
+            case PadButton.North: return ps ? FrontRoomsLanguage.T("TRIANGLE") : "Y";
+            case PadButton.Menu: return ps ? FrontRoomsLanguage.T("OPTIONS") : FrontRoomsLanguage.T("MENU");
             case PadButton.LeftShoulder: return ps ? "L1" : "LB";
             case PadButton.RightShoulder: return ps ? "R1" : "RB";
             case PadButton.LeftTrigger: return ps ? "L2" : "LT";
@@ -1467,14 +1554,34 @@ public static class FrontRoomsInput
         }
         else if (!scrollArmed && now - lastScrollTime >= ScrollRearmSeconds) scrollArmed = true;
 
-        // The mouse is a distance, the right stick a rate (squared, so small tilts aim finely): both are degrees this frame.
+        // CONTROLLER DEAD ZONE (12-11): both sticks' inner dead zone, the Input System's own default (the project keeps no input
+        // settings asset, so this is the runtime's settings object), set as the row changes.
+        ApplyDeadZone(FrontRoomsSettings.PadDeadZonePercent);
+
+        // The mouse is a distance, the right stick a rate (CONTROLLER RESPONSE: squared by default, so small tilts aim finely):
+        // both are degrees this frame. VERTICAL LOOK scales their up and down (a handheld's mouse gets it from the touch layer).
         var stick = lookStickAction.ReadValue<Vector2>();
-        var look = lookAction.ReadValue<Vector2>() * DesktopLookScale + Vector2.Scale(stick * stick.magnitude, StickLookRate) * Time.unscaledDeltaTime;
+        var mouseLook = lookAction.ReadValue<Vector2>() * DesktopLookScale;
+        var padLook = Vector2.Scale(Respond(stick, FrontRoomsSettings.PadResponse), StickLookRate) * Time.unscaledDeltaTime;
+        var vertical = FrontRoomsSettings.VerticalLookPercent / 100f;
+        padLook.y *= vertical;
+        if (!FrontRoomsHandheld.Active) mouseLook.y *= vertical;
+        // The LOOK rows (Red 12-11). The right stick follows CONTROLLER LOOK SPEED and INVERT CONTROLLER on every platform
+        // (three-platform parity, Red 10-30: the handheld sheet's CONTROLLER list has the same two rows); the mouse follows MOUSE
+        // SENSITIVITY and INVERT MOUSE on the desktop, and on a handheld the touch layer gives it LOOK SPEED and INVERT LOOK
+        // (MergePhysical), as before: the touch sheet has no mouse rows.
+        var handheld = FrontRoomsHandheld.Active;
+        var pad = ScaleLook(Vector2.zero, padLook, 100, false, FrontRoomsSettings.PadLookSpeedPercent, FrontRoomsSettings.InvertPad);
+        var mouse = handheld ? mouseLook : ScaleLook(mouseLook, Vector2.zero, FrontRoomsSettings.MouseSensitivityPercent, FrontRoomsSettings.InvertMouse, 100, false);
+        PhysicalPadLook = pad;
+        var look = mouse + pad;
+
+        ReadGait(move, out var sprint, out var slow);
 
         return new FrameSnapshot(
             move,
             look,
-            sprintAction.IsPressed(),
+            sprint,
             useAction.WasPressedThisFrame(),
             useAction.IsPressed(),
             pauseAction.WasPressedThisFrame(),
@@ -1487,8 +1594,62 @@ public static class FrontRoomsInput
             // A close-up's left click is a tap on it: the second tap (Red 2026-10-30), read only in a close-up.
             zoomToggleAction.WasPressedThisFrame() || (!FrontRoomsHandheld.Active && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame),
             textToggleAction.WasPressedThisFrame(),
-            slowAction.IsPressed(),
+            slow,
             phoneAction.WasPressedThisFrame(),
             phoneAction.IsPressed());
+    }
+
+    // ---------------------------------------------------------------- SPRINT and SLOW: HOLD or TOGGLE (2026-12-11)
+
+    static bool sprintLatched, slowLatched, gaitMoved, gaitPaused, gaitHooked;
+
+    /// <summary>
+    /// One frame of a gait control (10_research.md §5 items 4 and 7). HOLD passes the control's own hold. TOGGLE: first
+    /// <paramref name="end"/> lets go of it, then a press turns it off if on, or on unless <paramref name="refuse"/>.
+    /// </summary>
+    public static bool GaitLatch(bool on, bool toggle, bool held, bool pressed, bool end, bool refuse)
+    {
+        if (!toggle) return held;
+        if (end) on = false;
+        if (pressed) on = !on && !refuse;
+        return on;
+    }
+
+    /// <summary>
+    /// SPRINT and SLOW as the frame reports them (SprintHeld, SlowHeld): their holds, or with TOGGLE their latches. A toggled
+    /// run ends as the touch RUN button's does (FrontRoomsTouchControls): the move let go after moving, a move that is not
+    /// ahead (sideways or back), breath running out (a winded press starts no run, but is RUN's press for its frame, which puts
+    /// a raised phone away: 系统设计 2026-12-05c), the phone coming up (A72; a press with it up is the set-aside, A79, and
+    /// starts the run as the host lowers it), a close-up, and SLOW's press. A toggled slow walk ends on SPRINT's press and keeps
+    /// through stops, close-ups and the phone. Presses count only in play: not under the pause sheet (LB and RB change its
+    /// tabs), in a close-up (LB and RB page a terminal) or, for SLOW, with the phone up (RB pages it). A new run starts both off.
+    /// </summary>
+    static void ReadGait(Vector2 move, out bool sprint, out bool slow)
+    {
+        if (!gaitHooked)
+        {
+            gaitHooked = true;
+            FrontRooms3DGame.Paused += p => gaitPaused = p;
+            FrontRooms3DGame.MapRunStarted += (w, h) => { sprintLatched = slowLatched = gaitMoved = gaitPaused = false; };
+        }
+        var moving = move.sqrMagnitude > 1e-4f;
+        var stopped = gaitMoved && !moving;
+        gaitMoved = moving;
+        var inPlay = !gaitPaused && !FrontRooms3DGame.InspectingNow;
+        var phoneUp = FrontRoomsPhone.Raised;
+        var winded = FrontRooms3DGame.PlayerWinded;
+        var sprintPressed = inPlay && sprintAction.WasPressedThisFrame();
+        var slowPressed = inPlay && !phoneUp && slowAction.WasPressedThisFrame();
+
+        var sprintToggle = FrontRoomsSettings.SprintToggle;
+        var endRun = stopped || (moving && move.y <= 0f) || winded || phoneUp || FrontRooms3DGame.InspectingNow || slowPressed;
+        sprint = GaitLatch(sprintLatched, sprintToggle, sprintAction.IsPressed(), sprintPressed, endRun, winded);
+        sprintLatched = sprintToggle && sprint;
+        // Winded, TOGGLE's press is RUN's press for this frame alone, as HOLD's would be (the game refuses the run).
+        if (sprintToggle && sprintPressed && winded) sprint = true;
+
+        var slowToggle = FrontRoomsSettings.SlowToggle;
+        slow = GaitLatch(slowLatched, slowToggle, slowAction.IsPressed(), slowPressed, sprintPressed, false);
+        slowLatched = slowToggle && slow;
     }
 }

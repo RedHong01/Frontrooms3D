@@ -967,7 +967,7 @@ public static class FrontRoomsRunDress
     /// <summary>A quarter torus: centreline radius EmtBend from +X to +Z about the origin, tube radius EmtRadius; uv in metres.</summary>
     static Mesh BendMesh()
     {
-        if (bendMesh != null) return bendMesh;
+        if (FrontRoomsMemoryRelease.Usable(bendMesh)) return bendMesh;
         const int along = 12, round = 12;
         var verts = new Vector3[(along + 1) * (round + 1)];
         var normals = new Vector3[verts.Length];
@@ -1005,7 +1005,7 @@ public static class FrontRoomsRunDress
         bendMesh.triangles = tris;
         bendMesh.RecalculateTangents();
         bendMesh.RecalculateBounds();
-        return bendMesh;
+        return FrontRoomsMemoryRelease.Seal(bendMesh);   // H17: no CPU copy on handhelds (nothing reads it back)
     }
 
     // ------------------------------------------------------------------ locked side doors (props)

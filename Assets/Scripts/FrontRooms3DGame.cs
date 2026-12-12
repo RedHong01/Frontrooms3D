@@ -112,6 +112,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     FrontRoomsMapHunter relay;
     // W1 (RELAY §9.2, C10): the warning's lamp bursts in the player's room, read from relay.WarnStage.
     FrontRoomsWarnLamps warnLamps;
+    // A97 item 6 (50_lamp_territory.md 2.2-2.5): the Relay's ground, its lamp circuits shed where it lingers (inert unless switched on).
+    FrontRoomsTerritoryLamps territoryLamps;
     Transform playerRoot;
     CharacterController playerBody;
     Vector2 playerPos;
@@ -194,6 +196,19 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     FrontRoomsPromptBar retryBar;
     const float RetryGap = 10f;
     int menuLineCount, menuHover = -1;
+    // TR5: the caught card's alarm log (why it came, how it found you, what next), each line its own Text in the stats line's
+    // face, size and ink, as many as the run knows (menuCauseCount, in that order; SetCaughtCauseLines), the colons in one
+    // column (FrontRoomsCaughtCause.AlignedLines). The graphic line's layout (FIX_CARD_VL217 section F3): between the stats and
+    // TRY AGAIN, on overlayText's own slots, left-aligned in one block centred on the card (LayoutCaughtCauseLines).
+    readonly Text[] menuCauseLines = new Text[3];
+    int menuCauseCount;
+    // TR5: the block's width (its widest line, capped by CauseLineWidth), the slots each line takes (one, or one a row when a
+    // line too long for the card wraps: the safety net) and the slots of the whole log (MeasureCaughtLog).
+    float caughtLogWidth;
+    readonly int[] caughtLogRows = new int[3];
+    int caughtLogSlots;
+    // TR5: the log's lines wrap inside the card's text block, and inside the screen by at least this much a side (4:3 too).
+    const float CauseLineMargin = 96f;
     // The screen size the menus were last laid out for (UpdateDesktopMenu lays them out again on a change) and the HUD
     // canvas's scale factor then (CanvasScaler applies a new size's scale after Update, in preWillRenderCanvases).
     Vector2Int menuLayoutScreen;
@@ -214,8 +229,28 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     TextGenerator menuGeneratorCache;
     TextGenerator MenuGenerator => menuGeneratorCache ?? (menuGeneratorCache = new TextGenerator());
     readonly List<Vector2> menuSlots = new List<Vector2>();
-    // overlayText's line numbers of the desktop cards' own lines (PauseText; the caught text in SetPhase).
-    const int PauseLegendLine = 2, CaughtStatsLine = 3, CaughtActionLine = 5;
+    // overlayText's line numbers of the desktop cards' own lines (PauseText; the caught text, CaughtText): the pause legend; the
+    // caught stats, TR5's alarm log from line 5 (one line a slot) and TRY AGAIN last (CaughtActionLine).
+    const int PauseLegendLine = 2, CaughtStatsLine = 3, CaughtLogFirstLine = 5;
+    // TR5 (FIX_CARD_VL217 section F3): the caught card's overlayText, Bayon (a line box is 1.807 x its size) and MiddleCenter, so
+    // the block re-centres by itself: CAUGHT 88, the subtitle's slot 28 (FIX_CARD section E1 draws it), a blank 8, the stats'
+    // slot 24, then with n log slots a blank 6, n slots of 17 (a 30.7 pitch) and a blank 22, or with none a blank 18, then TRY
+    // AGAIN's slot 20. Unity's line model: subtitle to stats 92, stats to the log 34, the log's pitch 30.7, the log (or the
+    // stats) to TRY AGAIN 58, caps foot to caps top; the block 12.8 px above the screen centre for any n.
+    const int CaughtTitleSize = 88, CaughtSubtitleSlot = 28, CaughtStatsLead = 8, CaughtStatsSlot = 24, CaughtLogLead = 6,
+        CaughtLogSlot = 17, CaughtLogTail = 22, CaughtNoLogTail = 18, CaughtActionSlot = 20;
+    // TR5: that model holds only while every row is laid at its own size. Unity lays a row no shorter than the Text's own size
+    // (the s16 capture: the pause card's 13-size legend slot is 36 tall, overlayText's 20), which at 20 would keep subtitle to
+    // stats at today's 110 and lay the log 36 apart. So overlayText's own size, while it holds the caught text, is the text's
+    // smallest row (CaughtText, every row sized); SetCaughtCardText lowers it and SetOverlayText puts back the size
+    // FrontRoomsLanguage dressed it to (overlayOwnSize).
+    const int CaughtTextSize = CaughtLogLead;
+    // overlayText's own size (20 on desktop, the language's face scaled: Oswald 17, CJK 18) while the caught card holds it at
+    // CaughtTextSize; 0 while overlayText is at its own size.
+    int overlayOwnSize;
+    // TRY AGAIN's line: 5 with no log, after the log's slots and its blank otherwise (6 + n).
+    int CaughtActionLine => CaughtActionLineFor(caughtLogSlots);
+    static int CaughtActionLineFor(int logSlots) => logSlots > 0 ? CaughtLogFirstLine + logSlots + 1 : CaughtLogFirstLine;
     // DL1: with the door lesson the pause card's line 3 is its row and the action lines start at 5; without it, at 4.
     static int PauseFirstActionLine => DoorLessonShown ? 5 : 4;
     // FIX_CARD §E1: CAUGHT's caps foot to the subtitle's caps top: 0.3 × the title's 64 px caps, as on touch.
@@ -242,13 +277,17 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     bool cardLifting, cardReduced, cardAtRest, cardMarkerOn;
     float cardAt = -10f, cardFrame, cardFrame0, cardGlass, cardGlass0;
     int cardHoverAtDeal = -1;
-    readonly float[] cardX = new float[3], cardA = new float[3], cardX0 = new float[3], cardA0 = new float[3];
+    // Up to five cards: caught, the stats, TR5's three alarm-log lines and TRY AGAIN; pause, three action lines.
+    readonly float[] cardX = new float[5], cardA = new float[5], cardX0 = new float[5], cardA0 = new float[5];
     CanvasGroup retryGroup;
     Font monoFont, bayonFont, serifFont;
     GameObject overlay, roomPanel, threatPanel, contextPanel, displaySettingsPanel;
     // The desktop settings sheet (tabs, a control per row, explanation, live preview); 设置菜单与画质预设, 2026-10-24.
     FrontRoomsDesktopSettingsView desktopSettings;
     Canvas hudCanvas;
+    // UpdateHudMatch: the desktop HUD canvas's scaler and the screen size its match was last worked out for.
+    CanvasScaler hudScaler;
+    int hudMatchWidth, hudMatchHeight;
     Rect lastMobileHudSafeArea;
     // The phone HUD's top band (zone, key, threat): where each is laid out, and how far it has given way to a camera or a
     // rounded corner, eased (Red, 2026-10-24).
@@ -605,6 +644,11 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (!Application.isPlaying) return;
 
         Application.targetFrameRate = 60;
+        // H16: on handhelds one long frame (a hitch, a chunk build) is followed by at most 0.1 s of physics catch-up (6 steps at
+        // 60 Hz), not the project's 0.333 s (up to 16 steps in that one frame). The desktop keeps the project setting.
+        if (FrontRoomsHandheld.Active) Time.maximumDeltaTime = .1f;
+        // H17 (handhelds): the low-memory warning's handler, once (FrontRooms3DGame.MemoryRelease.cs; removed in OnDestroy).
+        MemoryReleaseOn();
         // C12c: a close-up's target went away (chunk unload, Level Designer rebuild): end it at once.
         FrontRoomsInspect.AbortRequested -= OnInspectAbortRequested;
         FrontRoomsInspect.AbortRequested += OnInspectAbortRequested;
@@ -1093,6 +1137,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // It also presents picked-up keys, only when there is a model to show (none in shipped play: pickups stay instant).
         map.KeyPresenter = doorShot.BeginKeyPickup;
         FrontRoomsInspectHandOff.Queue = QueueHandOff;   // 游戏视觉's hand-off close-up (the charging set's take)
+        FrontRoomsRigSlot.Rig = rig;   // 游戏视觉's take shot runs on the game's rig (the guard's phone's take)
         // HK M-5 (KP-1): with the key HUD attached the pickup hands over to it at HoldUntil (its P4 flight).
         FrontRoomsDoorShot.KeyHandoff -= OnKeyHandoff;
         if (keyHud != null) FrontRoomsDoorShot.KeyHandoff += OnKeyHandoff;
@@ -1188,8 +1233,13 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         tierCells.Clear();
         UpdateRelayTuning();
         relay = new FrontRoomsMapHunter(map, relayTuning, playerBody, hunter, runSeed);
-        warnLamps = new FrontRoomsWarnLamps(map, runSeed);
+        warnLamps = new FrontRoomsWarnLamps(map, runSeed) { WarnForm = WarnFormNow() };
+        // A97 §3.1, lamps first, arrows second: the wallpaper cue's turn at an entry from stage 0 waits for these lamps' first burst.
+        FrontRoomsWayCueDriver.RunWarnLamps = warnLamps;
         warnLamps.WarnBurst += (centre, lamps) => { WarnBurst?.Invoke(centre, lamps); Event("w1 burst", lamps + " lamps"); };
+        // A97 item 6: the Relay's ground (FrontRoomsTerritoryLamps), off unless the profile's territoryShed or -territoryOn says so.
+        territoryLamps = new FrontRoomsTerritoryLamps(map) { Enabled = TerritoryShedNow() };
+        if (territoryLamps.Enabled) Log("TERRITORY \u00b7 lamp circuits shed on (A97 item 6)");
         FrontRoomsWayCueDriver.ArrowsTurned -= OnArrowsTurned;
         FrontRoomsWayCueDriver.ArrowsTurned += OnArrowsTurned;
         relay.StateChanged += state => Event("hunter", state.ToString());
@@ -1210,6 +1260,11 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
 #if FRONTROOMS_RELAY_V2
         // Relay v2 (V3a): the pacing director, ticked before the hunter (FrontRooms3DGame.RelayV2.cs).
         StartRelayDirector();
+        // TR5: the run's caught-card record is the director's: it files each visit's cause; End files the catch.
+        caughtCause = director.CaughtCause;
+#else
+        // TR5: v1 has no director, so its record knows only the catch (no WHY line).
+        caughtCause = new FrontRoomsCaughtCause();
 #endif
         // Run! rooms (L7): the map's alarm and reset events, only while the map holds Run! rooms (FrontRooms3DGame.RunRooms.cs).
         WireRunRooms();
@@ -1456,6 +1511,32 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (Array.IndexOf(args, flag) >= 0 || Array.IndexOf(args, toolFlag) >= 0) return true;
 #endif
         return profileOn;
+    }
+
+    // A97 W1-B's switch (50_lamp_territory.md §3.1): the level profile's warnForm, or -warnClassic / -warnBrownout in the Editor and
+    // in a desktop player (the A/B from one build). iPhone and iPad read the profile.
+    FrontRoomsWarnLamps.Form WarnFormNow()
+    {
+        var form = map.Profile != null ? map.Profile.warnForm : FrontRoomsWarnLamps.Form.Brownout;
+#if UNITY_EDITOR || UNITY_STANDALONE
+        var args = Environment.GetCommandLineArgs();
+        if (Array.IndexOf(args, "-warnClassic") >= 0) form = FrontRoomsWarnLamps.Form.Classic;
+        else if (Array.IndexOf(args, "-warnBrownout") >= 0) form = FrontRoomsWarnLamps.Form.Brownout;
+#endif
+        return form;
+    }
+
+    // A97 item 6's switch (50_lamp_territory.md 2.2-2.5): the level profile's territoryShed, or -territoryOn / -territoryOff in the
+    // Editor and in a desktop player (off wins). iPhone and iPad read the profile.
+    bool TerritoryShedNow()
+    {
+        var on = map.Profile != null && map.Profile.territoryShed;
+#if UNITY_EDITOR || UNITY_STANDALONE
+        var args = Environment.GetCommandLineArgs();
+        if (Array.IndexOf(args, "-territoryOff") >= 0) on = false;
+        else if (Array.IndexOf(args, "-territoryOn") >= 0) on = true;
+#endif
+        return on;
     }
 
     // R2's strength (FloorBandStrength): the level profile's, or -floorBandStrength off|light|medium|strong in the Editor and in a
@@ -1737,7 +1818,19 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // in a chase or a break heard and queued), so v1's HuntStation is not called as well. V4a (RELAY 7): the device is
         // a noise too, as glass is: that is how a chase without sight hears it.
         RelayNoise(RelayNoiseKind.Device, at);
-        director?.DeviceTrigger(at, "station");
+        // A97 item 4 (50_lamp_territory.md §3.4): while the run's first send is still to come and no first call is held, the
+        // take's call waits until the player is FirstSendCellsOut cells out of the station or FirstSendTakeWaitSeconds on
+        // (UpdateFirstSendWait). A held call (floor 1's onboarding) is only queued here, and its release waits the same way.
+        firstSendTakeClock = elapsed;
+        if (director != null && director.Armed && director.FirstSendNext && !director.FirstCallHeld && !FirstSendMayStep(map.CellOf(playerRoot.position)))
+        {
+            takeCallWaiting = true;
+            takeCallPoint = at;
+            takeCallFloor = floor;
+            Log("RELAY - the station take's call waits for the first send's rule (" + FirstSendCellsOut + " cells out of the station or "
+                + FirstSendTakeWaitSeconds.ToString("0", CultureInfo.InvariantCulture) + " s after the take)");
+        }
+        else director?.DeviceTrigger(at, "station");
 #else
         relay?.HuntStation(at);
 #endif
@@ -2018,6 +2111,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         relay.Park();
 #endif
         warnLamps?.Reset();
+        // A97 item 6: NextFloor clears every shed (the change already runs in the dark); the circuits are the old floor's.
+        territoryLamps?.Reset();
         // What the player aimed at, held or was about to open belongs to the old floor.
         aimed = null;
         prompt = null;
@@ -2102,6 +2197,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         FloorChanged?.Invoke(map, relay, floor);
         // The player phone: the last floor's stair door gone through; the new floor's rooms, marks and plans.
         PhoneFloorBegin();
+        // H17 (handhelds): the old floor is gone; its materials and textures are let go next frame, under the change's cover.
+        MemoryReleaseAfterFloorChange();
 #if UNITY_EDITOR
         AutopilotFloorStarted();
 #endif
@@ -2808,6 +2905,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
 #else
         warnLamps?.Tick(dt, relay.Released ? relay.WarnStage : 0, relay.State == HunterState.Chase, playerRoot.position, relay.Position);
 #endif
+        // A97 item 6: the Relay's ground, after the warning's lamps (does nothing unless switched on).
+        territoryLamps?.Tick(dt, relay != null && relay.OnMap, relay != null ? relay.Position : Vector3.zero, cam);
         WarnBursting = warnLamps != null && warnLamps.Bursting;
         // Run! rooms (L7): the first send opens them; v1's reset bridge (nothing while the map holds none).
         if (map.RunRoomsOn) UpdateRunRooms(dt);
@@ -3144,7 +3243,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         var normal = FrontRoomsMapWorld.LockNormal(door, feet);
         // A12: the map turned the shut leaf away from the key's side (Use's key turn), so this is a push from either face.
         var pull = FrontRoomsMapWorld.OnSwingSide(door, feet);
-        var inPlace = !map.Settled || climbTime >= 0f;
+        // SettledForShots (技术美术 12-11, parity): a handheld's stepped build of chunks not needed now never makes the shot in place.
+        var inPlace = !map.SettledForShots || climbTime >= 0f;
         doorShot.BeginUnlock(door, face, lockPose, normal, pull, inPlace);
         Event("unlock", door.a + "-" + door.b + (pull ? " pull" : " push") + (inPlace ? " in place" : ""));
         if (map.BodyDoors || inPlace || FrontRoomsSettings.CameraMotionScale <= 0f) return;
@@ -3882,13 +3982,18 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         }
     }
 
-    /// <summary>The settings panel's keys: ↑ ↓ (W S) choose a row, ← → (A D), Enter or Space change it; H and T stay as shortcuts.</summary>
+    /// <summary>The settings panel's keys: ↑ ↓ (W S) choose a row, ← → (A D), Enter or Space change it; H and T stay as shortcuts
+    /// (on desktop not while a display change is under way: KEEP THIS DISPLAY? up, or the screen still switching, FrontRoomsDisplay.Phase).</summary>
     void HandleSettingsKeys()
     {
         if (desktopSettings != null && !FrontRoomsHandheld.Active)
         {
-            if (Input.GetKeyDown(KeyCode.H)) { ApplyHdrMode(!hdrEnabled, true); return; }
-            if (Input.GetKeyDown(KeyCode.T)) { FrontRoomsSettings.SetRelayReadout(!FrontRoomsSettings.RelayReadout); desktopSettings.Refresh(); return; }
+            // The settings menu line's question (KEEP THIS DISPLAY?) and the switch before it take the keys alone (their note, 2026-12-11).
+            if (FrontRoomsDisplay.Phase == FrontRoomsDisplay.State.Idle)
+            {
+                if (Input.GetKeyDown(KeyCode.H)) { ApplyHdrMode(!hdrEnabled, true); return; }
+                if (Input.GetKeyDown(KeyCode.T)) { FrontRoomsSettings.SetRelayReadout(!FrontRoomsSettings.RelayReadout); desktopSettings.Refresh(); return; }
+            }
             desktopSettings.HandleKeys();
             return;
         }
@@ -3926,8 +4031,41 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             + MenuSlot(20) + "\n" + MenuSlot(20) + "\n" + MenuSlot(20);
     }
 
-    // A blank line of a menu card at this size: the slot one of the card's own lines is laid on.
+    // A blank line of a menu card at this size: the slot one of the card's own lines is laid on (never shorter than the Text's
+    // own size: CaughtTextSize).
     static string MenuSlot(int size) => "<size=" + size + "> </size>";
+
+    /// <summary>
+    /// The desktop caught card's overlayText (FIX_CARD_VL217 section F3; the sizes and Unity's line model at CaughtTitleSize):
+    /// the title, then slots for the subtitle, the stats, <paramref name="logSlots"/> alarm-log lines and TRY AGAIN, each laid
+    /// with its own Text by LayoutDesktopMenu. With no log line, TRY AGAIN follows the stats after a blank of 18. Every row
+    /// carries its size, so overlayText lays it at CaughtTextSize, its smallest row (SetCaughtCardText).
+    /// </summary>
+    static string CaughtText(string title, int logSlots)
+    {
+        var text = "<size=" + CaughtTitleSize + ">" + title + "</size>\n" + MenuSlot(CaughtSubtitleSlot) + "\n" + MenuSlot(CaughtStatsLead) + "\n"
+            + MenuSlot(CaughtStatsSlot) + "\n";
+        if (logSlots > 0)
+        {
+            text += MenuSlot(CaughtLogLead) + "\n";
+            for (var i = 0; i < logSlots; i++) text += MenuSlot(CaughtLogSlot) + "\n";
+            text += MenuSlot(CaughtLogTail) + "\n";
+        }
+        else text += MenuSlot(CaughtNoLogTail) + "\n";
+        return text + MenuSlot(CaughtActionSlot);
+    }
+
+    // overlayText's text for every card but the caught one (the pause card's, the title's none), at overlayText's own size: the
+    // size the caught card lowered (CaughtTextSize) goes back first, unless FrontRoomsLanguage dressed it again meanwhile.
+    void SetOverlayText(string text)
+    {
+        if (overlayOwnSize > 0)
+        {
+            if (overlayText.fontSize == CaughtTextSize) overlayText.fontSize = overlayOwnSize;
+            overlayOwnSize = 0;
+        }
+        overlayText.text = text;
+    }
 
     void ToggleDisplaySettings()
     {
@@ -3941,7 +4079,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (overlayText != null)
         {
             overlayText.enabled = !FrontRoomsHandheld.Active && !displaySettingsOpen;
-            if (!displaySettingsOpen) overlayText.text = PauseText();
+            if (!displaySettingsOpen) SetOverlayText(PauseText());
         }
         menuHover = -1;
         LayoutDesktopMenu();
@@ -3977,6 +4115,13 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         FrontRoomsLanguage.Style(menuDoorLegend, DoorLessonLine);
         // A7: the stats out of Bayon (it draws 1 and 0 as I and O), in IBM Plex Mono 20 caps.
         menuStats = MenuText("Menu stats", monoFont, 20, ink);
+        // TR5: the alarm log's lines in the stats line's face, size and ink, left-aligned in one block (FIX_CARD_VL217 section F2);
+        // a translation too long for the card wraps (MeasureCaughtLog switches it on).
+        for (var i = 0; i < menuCauseLines.Length; i++)
+        {
+            menuCauseLines[i] = MenuText("Menu cause " + (i + 1), monoFont, 20, ink);
+            menuCauseLines[i].alignment = TextAnchor.MiddleLeft;
+        }
         // FIX_CARD §E1: the subtitle is its own Text, so it sits with the title; the probe only measures CAUGHT's caps.
         menuSubtitle = MenuText("Menu subtitle", bayonFont, 28, ink);
         menuSubtitle.text = FrontRoomsLanguage.T("OCCUPANT ACCOUNTED FOR");
@@ -4073,7 +4218,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
 
     /// <summary>
     /// Lays the desktop card's own lines on overlayText's slots for the phase: pause, the legend and three action lines;
-    /// caught, the stats and TRY AGAIN; otherwise none. Each action line's hit Image is its line's width plus 8 each side
+    /// caught, the stats, TR5's alarm log and TRY AGAIN (the log's slots measured first: SetCaughtCardText, LayoutCaughtCauseLines);
+    /// otherwise none. Each action line's hit Image is its line's width plus 8 each side
     /// and the line's full pitch, so the hits tile, and the marker goes to the marked line. Called when the card, a line's
     /// words, the screen size or the HUD's scale change.
     /// </summary>
@@ -4088,6 +4234,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (menuDoorLegend != null) menuDoorLegend.gameObject.SetActive(doorRow);
         menuStats.gameObject.SetActive(caught);
         menuSubtitle.gameObject.SetActive(caught);
+        // TR5: the alarm log only on the caught card, as many lines as the run knows (SetCaughtCauseLines).
+        for (var i = 0; i < menuCauseLines.Length; i++)
+            if (menuCauseLines[i] != null) menuCauseLines[i].gameObject.SetActive(caught && i < menuCauseCount);
         for (var i = 0; i < menuLines.Length; i++)
         {
             menuLines[i].gameObject.SetActive(i < menuLineCount);
@@ -4104,6 +4253,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // The END RUN key as bound, or with a pad in use its A, which retries since 2026-11-01 (Update): the retry chip draws
         // that button; the line is the word alone (交互设计 device prompts §3). With no chip it names the button in words.
         else menuLines[0].text = CaughtLine();
+        // TR5: the caught card's slots follow its alarm log, measured again here: a new screen width can make a long line wrap or fit.
+        if (caught) SetCaughtCardText();
         MenuLineSlots(overlayText, overlayText.text, menuSlots);
         var origin = overlayText.rectTransform.anchoredPosition;
         PlaceOnSlot(pause ? menuLegend : menuStats, origin, pause ? PauseLegendLine : CaughtStatsLine);
@@ -4116,6 +4267,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             var subtitleCaps = InkBand(menuSubtitle);
             var capsFoot = menuTitleProbe.rectTransform.anchoredPosition.y + titleCaps.x - titleCaps.y * .5f;
             menuSubtitle.rectTransform.anchoredPosition = new Vector2(origin.x, capsFoot - CaughtSubtitleGap - subtitleCaps.x - subtitleCaps.y * .5f);
+            LayoutCaughtCauseLines(origin);
         }
         var first = pause ? PauseFirstActionLine : CaughtActionLine;
         // The hits tile: each spans its line's whole pitch (no dead band between lines, where the marker would drop to RESUME).
@@ -4133,6 +4285,90 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             menuHits[i].rectTransform.sizeDelta = new Vector2(menuLineWidth[i] + 16f, pitch);
         }
         MarkMenuLine();
+    }
+
+    // TR5: the caught card's alarm log for this catch, in order (why it came, how it found you, what next), each line this run
+    // cannot know left out (FrontRoomsCaughtCause: the words come through FrontRoomsLanguage.T there), the colons in one column
+    // while the face is monospaced (AlignedLines; MonospacedLogFace: Plex Mono keeps its role, false for a CJK face).
+    void SetCaughtCauseLines()
+    {
+        menuCauseCount = 0;
+        if (caughtCause == null || menuCauseLines[0] == null) return;
+        var lines = caughtCause.AlignedLines(FrontRoomsCaughtCause.MonospacedLogFace);
+        for (var i = 0; i < lines.Length && i < menuCauseLines.Length; i++)
+        {
+            menuCauseLines[i].text = lines[i];
+            menuCauseCount++;
+        }
+    }
+
+    // TR5: the caught card's overlayText for this catch (CaughtText): its alarm log measured, then a slot for each of its rows,
+    // laid at CaughtTextSize so each row takes its own size (the size FrontRoomsLanguage dressed overlayText to kept for
+    // SetOverlayText; a re-dress meanwhile is kept instead).
+    void SetCaughtCardText()
+    {
+        MeasureCaughtLog();
+        if (overlayText.fontSize != CaughtTextSize) overlayOwnSize = overlayText.fontSize;
+        overlayText.fontSize = CaughtTextSize;
+        overlayText.text = CaughtText(FrontRoomsLanguage.T("CAUGHT"), caughtLogSlots);
+    }
+
+    // TR5 (FIX_CARD_VL217 section F2): the alarm log's block is as wide as its widest line, capped by CauseLineWidth, and every
+    // line's Text as wide as the block, one slot a line. A line wider than the cap (a long translation) wraps inside it, the
+    // safety net, and takes a slot for each of its rows, so the card makes the room it needs; short of that nothing wraps.
+    void MeasureCaughtLog()
+    {
+        caughtLogSlots = 0;
+        caughtLogWidth = 0f;
+        if (menuCauseCount == 0) return;
+        var widest = 0f;
+        for (var i = 0; i < menuCauseCount; i++) widest = Mathf.Max(widest, menuCauseLines[i].preferredWidth);
+        var cap = CauseLineWidth();
+        var wrap = widest > cap;
+        caughtLogWidth = wrap ? cap : widest;
+        for (var i = 0; i < menuCauseCount; i++)
+        {
+            var line = menuCauseLines[i];
+            line.horizontalOverflow = wrap ? HorizontalWrapMode.Wrap : HorizontalWrapMode.Overflow;
+            caughtLogRows[i] = wrap ? CauseRows(line, caughtLogWidth) : 1;
+            caughtLogSlots += caughtLogRows[i];
+        }
+    }
+
+    // The rows a log line takes wrapped at <paramref name="width"/>, in the game's own text layout.
+    int CauseRows(Text line, float width)
+    {
+        MenuGenerator.Populate(line.text, line.GetGenerationSettings(new Vector2(width, 0f)));
+        return Mathf.Max(1, MenuGenerator.lineCount);
+    }
+
+    // TR5 (FIX_CARD_VL217 section F3): the alarm log on its slots of overlayText (lines 5 to 4 + n), between the stats and TRY
+    // AGAIN: each line's Text as wide as the block and centred on the card's x, MiddleLeft, so the lines start in one column
+    // and the block is centred by its widest line; its middle on its slot's, as tall as the slot (a wrapped line spans its rows'
+    // slots). The pitch is the slots' 30.7.
+    void LayoutCaughtCauseLines(Vector2 origin)
+    {
+        var slot = CaughtLogFirstLine;
+        for (var i = 0; i < menuCauseCount; i++)
+        {
+            var last = slot + caughtLogRows[i] - 1;
+            if (last >= menuSlots.Count) return;
+            var top = menuSlots[slot].x + menuSlots[slot].y * .5f;
+            var bottom = menuSlots[last].x - menuSlots[last].y * .5f;
+            var rt = menuCauseLines[i].rectTransform;
+            rt.sizeDelta = new Vector2(caughtLogWidth, top - bottom);
+            rt.anchoredPosition = origin + new Vector2(0f, (top + bottom) * .5f);
+            slot = last + 1;
+        }
+    }
+
+    // TR5: the alarm log's widest line: the card's text block (overlayText's width), and inside the screen by CauseLineMargin a
+    // side (1280 x 720 is 1920 units wide, 4:3 about 1660).
+    float CauseLineWidth()
+    {
+        var block = overlayText.rectTransform.rect.width;
+        var screen = overlay != null && overlay.transform is RectTransform frame ? frame.rect.width : block;
+        return Mathf.Max(240f, Mathf.Min(block, screen - 2f * CauseLineMargin));
     }
 
     // A1 + A3: the marker is on the line under the mouse (hover always wins, A3), else on the restart question while it
@@ -4234,8 +4470,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     }
 
     // A new run: the scene reloads and starts in the title's first room (StartCanonicalStreamedRestart). On the desktop caught
-    // card the card lifts first (ESC 2, UpdateDesktopCard) and the reload follows it, about 0.06 s on; a press while it lifts
-    // changes nothing.
+    // card the card lifts first (ESC 2, UpdateDesktopCard) and the reload follows it, about 0.06 s on (about 0.08 s with TR5's
+    // three alarm-log lines dealt as cards 1-3; Reduce Motion 0.06 s); a press while it lifts changes nothing.
     void RestartRun()
     {
         if (!FrontRoomsHandheld.Active && cardShown == Phase.Caught && phase == Phase.Caught && overlay != null && overlay.activeInHierarchy)
@@ -4348,8 +4584,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
 
     // ESC 2 on the desktop pause and caught cards (交互设计 draws the touch ones; the same mapping). The paper wash is the
     // backdrop: it fades in place, OutCubic(t / 0.32), to its own .98. The frame fades in place, seen OutCubic((t - 0.03) / 0.09),
-    // drawn Pa(seen): the title, CAUGHT's subtitle, the pause card's legend rows. The content deals as cards: caught, the stats
-    // line, then TRY AGAIN with its retry chip; pause, its three action lines. The marker cuts on as its line lands (its start
+    // drawn Pa(seen): the title, CAUGHT's subtitle, the pause card's legend rows. The content deals as cards, top to bottom:
+    // caught, the stats line, then TR5's alarm-log lines (as many as the run knows), then TRY AGAIN with its retry chip, the
+    // card's last (FIX_CARD_VL217 section F3); pause, its three action lines. The marker cuts on as its line lands (its start
     // + 0.14 s), at once if the mouse moves it first, and goes with its line's card. TRY AGAIN reloads the scene, so the caught
     // card lifts before it: the cards leave right in their wave, the frame fades in 0.05 s, the paper is held as it stands (the
     // reload replaces it), then the scene reloads (RestartRun). The pause card shows only with no settings sheet
@@ -4358,15 +4595,24 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
 
     bool CardsDealt => cardShown == Phase.Caught || cardShown == Phase.Paused;
 
-    int CardCount => cardShown == Phase.Caught ? 2 : cardShown == Phase.Paused ? 3 : 0;
+    int CardCount => cardShown == Phase.Caught ? 2 + menuCauseCount : cardShown == Phase.Paused ? 3 : 0;
 
-    Text CardText(int k) => cardShown == Phase.Caught ? (k == 0 ? menuStats : menuLines[0]) : k < menuLines.Length ? menuLines[k] : null;
+    // Caught, top to bottom: the stats (0), TR5's alarm-log lines (1 to n), TRY AGAIN with its chip (n + 1, CaughtRetryCard).
+    Text CardText(int k) => cardShown == Phase.Caught
+        ? (k == 0 ? menuStats : k <= menuCauseCount ? menuCauseLines[k - 1] : k == CaughtRetryCard ? menuLines[0] : null)
+        : k < menuLines.Length ? menuLines[k] : null;
+
+    // The caught card's TRY AGAIN, its last card: it carries the marker and the retry chip.
+    int CaughtRetryCard => menuCauseCount + 1;
 
     // The card whose line carries the marker: TRY AGAIN, or the pause line under the mouse (else the first).
-    int MarkedCard => cardShown == Phase.Caught ? 1 : Mathf.Clamp(menuHover, 0, 2);
+    int MarkedCard => cardShown == Phase.Caught ? CaughtRetryCard : Mathf.Clamp(menuHover, 0, 2);
 
-    // A card's width, for its share of a move: its words, and on the caught card's TRY AGAIN the retry chip before them.
-    float CardWidth(int k, Text text) => text.preferredWidth + (cardShown == Phase.Caught && k == 1 ? RetryChipSpan(0) : 0f);
+    // A card's width, for its share of a move: its words, and on the caught card's TRY AGAIN the retry chip before them; an
+    // alarm-log line moves by the block's width (caughtLogWidth, its Text's), so every line of the block travels the same way.
+    float CardWidth(int k, Text text) => cardShown != Phase.Caught ? text.preferredWidth
+        : k == CaughtRetryCard ? text.preferredWidth + RetryChipSpan(0)
+        : k >= 1 && k <= menuCauseCount ? caughtLogWidth : text.preferredWidth;
 
     static void SetAlpha(Graphic g, float a)
     {
@@ -4392,7 +4638,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         cardReduced = FrontRoomsHandheld.ReduceMotion;
         cardAtRest = cardMarkerOn = false;
         cardHoverAtDeal = menuHover;
-        for (var k = 0; k < 3; k++) cardX[k] = cardA[k] = 0f;
+        for (var k = 0; k < cardX.Length; k++) cardX[k] = cardA[k] = 0f;
         cardFrame = cardGlass = 0f;
         UpdateDesktopCard();
     }
@@ -4400,7 +4646,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     // TRY AGAIN on the desktop caught card: the hand leaves from where it stands, the frame fades, the paper holds.
     void LiftDesktopCard()
     {
-        for (var k = 0; k < 3; k++)
+        for (var k = 0; k < cardX.Length; k++)
         {
             cardX0[k] = cardX[k];
             cardA0[k] = cardA[k];
@@ -4426,6 +4672,13 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         SetAlpha(menuStats, 1f);
         if (menuStats != null) menuStats.rectTransform.anchoredPosition = new Vector2(origin, menuStats.rectTransform.anchoredPosition.y);
         foreach (var line in menuLines)
+        {
+            if (line == null) continue;
+            SetAlpha(line, 1f);
+            line.rectTransform.anchoredPosition = new Vector2(origin, line.rectTransform.anchoredPosition.y);
+        }
+        // TR5: the alarm log's lines too.
+        foreach (var line in menuCauseLines)
         {
             if (line == null) continue;
             SetAlpha(line, 1f);
@@ -4517,7 +4770,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
                 retryGroup = retryBar.Root.GetComponent<CanvasGroup>();
                 if (retryGroup == null) retryGroup = retryBar.Root.gameObject.AddComponent<CanvasGroup>();
             }
-            retryGroup.alpha = cardA[1];
+            // The chip goes with TRY AGAIN's card, the hand's last (after TR5's alarm-log lines).
+            retryGroup.alpha = cardA[CaughtRetryCard];
         }
         if (cardLifting)
         {
@@ -4648,6 +4902,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         scale.referenceResolution = new Vector2(1920, 1080);
         scale.matchWidthOrHeight = .5f;
         if (mobileHud) scale.scaleFactor = FrontRoomsHandheld.PointScale;
+        hudScaler = scale;
+        hudMatchWidth = hudMatchHeight = 0;
+        UpdateHudMatch();
         var media = new Color(.078f, .078f, .078f, .9f);
         var paper = C("F4F1E8");
         var accent = C("F4DF3B");
@@ -5005,9 +5262,10 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         MobileGiveWay(mobileZoneDrop, zoneDrop, offScreen);
         key.y += zoneDrop;
         var keyOff = offScreen || keyPanel == null || !keyPanel.activeInHierarchy;
-        // A91 (Red 2026-12-06 20:28:21, in 交互设计's chat: "可以，A + 方案 1"): on touch, pause stands at the left bleed, so the key
-        // panel (and 游戏视觉's key card hung from it) also gives way to pause's hit, 12 pt clear, sideways, as to a camera
-        // (MobilePauseClearX, 交互设计's handheld block; written by 交互设计 for this line, RULES rule 3).
+        // A91 (Red 2026-12-06 20:28:21, in 交互设计's chat: "可以，A + 方案 1"): while pause stood at the left bleed on touch, the key
+        // panel (and 游戏视觉's key card hung from it) also gave way to pause's hit, 12 pt clear, sideways, as to a camera
+        // (MobilePauseClearX, 交互设计's handheld block; written by 交互设计 for this line, RULES rule 3). Pause is back at the top right
+        // since 2026-12-11 19:07 (Red 18:14:49 in their chat), where MobilePauseClearX gives negative infinity: the term no longer moves it.
         MobileGiveWay(mobileKeyGive, Mathf.Max(Mathf.Max(FrontRoomsHandheld.ClearRect(key).x - key.x, zoneClear.x - zone.x), MobilePauseClearX() - key.x), keyOff);
         var threatClear = FrontRoomsHandheld.ClearCornerBlock(threat);
         MobileGiveWay(mobileThreatGive, threatClear.x - threat.x, offScreen);
@@ -5106,8 +5364,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (overlayText != null)
         {
             overlayText.enabled = !FrontRoomsHandheld.Active && p != Phase.Title && !displaySettingsOpen;
-            if (p == Phase.Title) overlayText.text = "";
-            else if (p == Phase.Paused) overlayText.text = PauseText();
+            if (p == Phase.Title) SetOverlayText("");
+            else if (p == Phase.Paused) SetOverlayText(PauseText());
         }
         if (FrontRoomsHandheld.Active)
         {
@@ -5141,10 +5399,12 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             }
             else if (overlayText != null)
             {
-                // A7 + A1: the stats line (IBM Plex Mono 20) and R  TRY AGAIN (ink, with the marker) are their own
-                // Texts, laid on this text's slots by LayoutDesktopMenu.
-                overlayText.text = "<size=88>" + FrontRoomsLanguage.T("CAUGHT") + "</size>\n" + MenuSlot(28) + "\n\n" + MenuSlot(24) + "\n\n" + MenuSlot(20);
+                // A7 + A1 + TR5: the stats line (IBM Plex Mono 20), the alarm log and R  TRY AGAIN (ink, with the marker) are
+                // their own Texts, laid on this text's slots by LayoutDesktopMenu (CaughtText, FIX_CARD_VL217 section F3).
                 if (menuStats != null) menuStats.text = caughtStats;
+                // TR5: the alarm log's lines this run knows (End filed the catch), then the card's text with a slot for each.
+                SetCaughtCauseLines();
+                SetCaughtCardText();
             }
         }
         // The desktop card's own lines (A1–A3, A7): a new card starts with the first line marked.
@@ -5292,10 +5552,34 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (mapPlay) UpdateOfficeTerminals();
         // The player phone: a plan close-up's read count (stored at 5 s) and its filing when it shuts, in every phase of a run.
         if (mapPlay) UpdatePhonePlans();
+        // H17 (handhelds): a release the floor change or a low-memory warning asked for, at its moment (FrontRooms3DGame.MemoryRelease.cs).
+        UpdateMemoryRelease();
         UpdateHud();
     }
+    // Desktop and WebGL (ScaleWithScreenSize): a view wider than 16:9 matches the HUD canvas, and the title logo's panel, to the
+    // height, so every wide shape gets a 1080-unit-tall canvas sized as at 16:9 and the HUD and the settings sheet stop growing
+    // against the height (the settings menu line's ASPECT RATIO, 2026-12-11: at 32:9 match 0.5 left 2715 x 764 units, about 41 %
+    // larger, and cut the sheet's KEYBOARD & MOUSE map); 16:9 and narrower keep match 0.5. Handhelds draw at ConstantPixelSize
+    // and never read it. Worked out again only when the screen's size changes (the ratio can change in the pause sheet).
+    void UpdateHudMatch()
+    {
+        if (hudScaler == null || hudScaler.uiScaleMode != CanvasScaler.ScaleMode.ScaleWithScreenSize) return;
+        var w = Screen.width;
+        var h = Screen.height;
+        if (w != hudMatchWidth || h != hudMatchHeight)
+        {
+            hudMatchWidth = w;
+            hudMatchHeight = h;
+            hudScaler.matchWidthOrHeight = h > 0 && (long)w * 9 > (long)h * 16 ? 1f : .5f;
+        }
+        // The logo's panel may be made after the HUD: it takes the HUD's match whenever it differs.
+        var logo = vectorLogoDocument != null ? vectorLogoDocument.panelSettings : null;
+        if (logo != null && logo.scaleMode == UiPanelScaleMode.ScaleWithScreenSize && logo.match != hudScaler.matchWidthOrHeight) logo.match = hudScaler.matchWidthOrHeight;
+    }
+
     void UpdateHud()
     {
+        UpdateHudMatch();
         bool play = phase == Phase.Playing;
         var inspecting = phase == Phase.Inspect;
         // C11: Inspect keeps the gameplay HUD alpha (rig.HudFade fades the panels); the prompt slot carries the hint.
@@ -5314,10 +5598,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         var zone = inStartRooms ? new ZoneInfo { height = ZoneHeight.Standard, theme = ZoneTheme.Level0 } : map.ZoneOf(map.CellOf(playerRoot.position));
         // A26: floor 1's station reads as the front rooms too (InFrontRooms). The key panel below shows the key that opens
         // locked doors where the player stands: that zone's key, or on a floor-key floor the floor key (M3).
-        var frontRooms = InFrontRooms;
-        var shown = frontRooms ? new ZoneInfo { height = ZoneHeight.Standard, theme = ZoneTheme.Level0 } : zone;
         var released = relay != null && relay.Released;
-        var threat = !released ? "" : relay.State == HunterState.BreakDoor ? FrontRoomsLanguage.T("IT  /  BREAKING DOOR") : FrontRoomsLanguage.F("IT  /  {0}", FrontRoomsLanguage.T(relay.State.ToString().ToUpperInvariant()));
         var hudOn = play || inspecting;
         // C04 (Red, 2026-10-21, "all three"): no TIER on the HUD; the tier still runs and is logged (TierChanged).
         // A88 (Red 2026-12-05 19:37:53): the top-left room label is gone, so its two lines (ZONE nn / height / m, and the zone's
@@ -5325,7 +5606,11 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // The Relay's state and distance are an assist, off by default. C04 (Q5c; V1): the run's tier shows here only,
         // on the distance line ("IT  23 M  /  TIER 2"), never on the always-on HUD.
         var showThreat = hudOn && released && FrontRoomsSettings.RelayReadout;
-        threatStateText.text = showThreat ? threat : "";
+        // H16 (技术美术's handheld rows, 50_handheld.md; Red 2026-12-10 16:00:40 "全部按推荐"): the state's words are built only
+        // while the readout shows (off by default), the same words then; no string a frame for nothing. Since A88 the front rooms'
+        // zone (shown) feeds no label either, so it is no longer worked out here.
+        threatStateText.text = !showThreat ? "" : relay.State == HunterState.BreakDoor ? FrontRoomsLanguage.T("IT  /  BREAKING DOOR")
+            : FrontRoomsLanguage.F("IT  /  {0}", FrontRoomsLanguage.T(relay.State.ToString().ToUpperInvariant()));
         distanceText.text = showThreat ? FrontRoomsLanguage.F("IT  {0} M", Mathf.RoundToInt(RelayDistance()).ToString()) + "  /  " + FrontRoomsLanguage.F("TIER {0}", tier.ToString()) : "";
         if (crosshairImage != null) crosshairImage.enabled = play && (keyHud == null || !keyHud.OwnsDot);
         // The hint line shows flashes only. M1 (Red's T5, 2026-10-22): the first-run CalmHint card is gone; the
@@ -5505,8 +5790,10 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     }
     void Flash(string message, float duration = 3f) { flash = message; flashTime = duration; }
 
-    // A count and its unit, the unit in the singular for one ("1 KEY", "0 KEYS"; 叙事设计's CAUGHT line, C22 D13).
-    static string Counted(int n, string one, string many) => FrontRoomsLanguage.F(n == 1 ? one : many, n.ToString());
+    // A count and its unit, the unit in the singular for one ("1 KEY", "0 KEYS"; 叙事设计's CAUGHT line, C22 D13). French takes the
+    // singular for zero too ("0 CLE" with its accent; the narrative line's note of 2026-12-11, localization's audit item 6).
+    static string Counted(int n, string one, string many) =>
+        FrontRoomsLanguage.F(n == 1 || (n == 0 && FrontRoomsLanguage.Current != null && FrontRoomsLanguage.Current.Code == "fr") ? one : many, n.ToString());
 
     /// <summary>A camera shake (picture only) when something happens within <paramref name="range"/> metres of the player.</summary>
     void Jolt(Vector3 at, float range, float degrees, float decaySeconds)
@@ -5640,9 +5927,51 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         PhoneRunOff();
         HandOffOff();
         OfficeTerminalsOff();
+        MemoryReleaseOff();
         if (map != null) MapRunEnded?.Invoke();
         OnDestroyMobile();
         BodyDoorsActive = false;
+    }
+
+    // ---------- TR5: the caught card's alarm log (research/tutorial/20_requests.md TR5; FrontRoomsCaughtCause) ----------
+    // The run's record: the director's under Relay v2 (it files each visit's cause), the game's own without it (no WHY then).
+    // Made with the run (StartRunInPlace); TRY AGAIN reloads the scene, so a retry starts with a new one.
+    FrontRoomsCaughtCause caughtCause;
+
+    /// <summary>
+    /// TR5: this run's caught-card record (null before a map run). Once the caught card opens (Phase.Caught) it holds the three
+    /// lines through FrontRoomsLanguage.T (WhyText, HowText, NextText, each null when this run cannot know it; Lines() the known
+    /// ones in order) and the raw causes (Why, How, NextNewBuilding; the visit's VisitCause, VisitLoudest, VisitDeviceId, each
+    /// null when no visit was filed): the desktop card shows them between its stats and TRY AGAIN, the colons in one column
+    /// (AlignedLines(FrontRoomsCaughtCause.MonospacedLogFace)). The touch card can carry the same lines, aligned the same way,
+    /// through IFrontRoomsTouchHost.CaughtStats (FrontRoomsTouchCaught, filled in FrontRooms3DGame.Mobile.cs); a member added to
+    /// IFrontRoomsTouchHost instead also needs FrontRoomsAdaptiveLayoutTests.HostStub (Editor/Input) to implement it.
+    /// </summary>
+    public FrontRoomsCaughtCause CaughtCause => caughtCause;
+
+    // TR5's NEXT line: TRY AGAIN reloads the scene and the run starts on floor 1 (LEVEL 0) with a map seed drawn afresh (a retry
+    // has no prebuilt slot: StartRunInPlace), unless the level profile sets Map Seed ("any other value replays that maze") or, in
+    // the Editor, the autopilot fixes its seed: then the maze is the same and the line is left out.
+    bool RetryIsNewBuilding()
+    {
+        var profile = levelProfile != null ? levelProfile : FrontRoomsLevelProfile.Default;
+        if (profile != null && profile.runSeed != 0) return false;
+#if UNITY_EDITOR
+        if (autopilot && autopilotSeed != 0) return false;
+#endif
+        return true;
+    }
+
+    // TR5: files the catch in the run's record (once: the record freezes): how the hunter found the player, the visit's cause as
+    // filed, and whether TRY AGAIN starts LEVEL 0 in a new building. End calls it before SetPhase(Phase.Caught) lays the card.
+    void FileCaughtCause() => caughtCause?.Catch(relay != null ? relay.CaughtHow : FrontRoomsCaughtHow.Unknown, RetryIsNewBuilding());
+
+    // The catch's rows in the events CSV (End writes them once, before its SaveEvents): the outcome, then (TR5, PT1) the filed
+    // catch's two causes as machine tokens, never the card's words.
+    void EventCatch()
+    {
+        Event("outcome", "caught");
+        if (caughtCause != null && caughtCause.Caught) Event("caught", caughtCause.EventDetail);
     }
 
     void End()
@@ -5655,7 +5984,11 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // C12b: caught during a close-up's return: nothing freezes mid-blend (other shots behave as before).
         if (FrontRoomsInspect.Active) { FrontRoomsInspect.Abort(); rig?.ResetLayers(); }
         WarnBursting = false;
-        SetPhase(Phase.Caught); FrontRoomsMobileInteractionEvents.Caught(); Sound(caughtClip, playerPos); Event("outcome", "caught");
+        // TR5: the catch is filed before the card is laid (SetPhase reads it).
+        FileCaughtCause();
+        SetPhase(Phase.Caught); FrontRoomsMobileInteractionEvents.Caught(); Sound(caughtClip, playerPos);
+        // The outcome row, then TR5's caught row (PT1), before the save.
+        EventCatch();
         SaveEvents();
         Log(phase + " · " + elapsed.ToString("0.0") + " s");
     }
@@ -6080,6 +6413,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             AutoStationTakeSteer(dt, out local);
             return;
         }
+        // After a lattice walk's take, out the way it came before the route goes on (AutoStationBackPlan).
+        if (AutoStationBackSteer(dt, out local)) return;
         // The reception gate (FrontRooms3DGame.Reception.cs): the door key, the read and E1's unlock come first, for every autopilot.
         if (AutoReceptionSteer(dt, out local)) return;
         // The tools' routes (FrontRooms3DGame.AutoRoutes.cs) steer once floor 1's station rows are in; until then the walk below.
@@ -7699,9 +8034,18 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     int autoStationTake;
     Transform autoStationKeyGo;
     Vector3 autoStationStand;
-    // A waypoint on the walk to the stand when the straight line runs into furniture (AutoStationTakeVia), and whether it is still ahead.
-    Vector3 autoStationVia;
-    bool autoStationViaOn, autoStationViaUsed;
+    // The waypoints on the walk to the stand when the straight line runs into furniture (AutoStationTakeVia: one beside the
+    // stand, else a lattice walk, AutoStationTakePath), the next one ahead, and the walk's time (s).
+    readonly List<Vector3> autoStationVias = new List<Vector3>();
+    int autoStationViaNext;
+    bool autoStationViaLattice;
+    float autoStationWalkCap = AutoStationWalkSeconds;
+    const float AutoStationWalkSeconds = 6f;
+    // After a lattice walk's take, the way back out: its waypoints reversed, then where the take began (AutoStationBackSteer).
+    readonly List<Vector3> autoStationBack = new List<Vector3>();
+    int autoStationBackNext;
+    float autoStationBackStartedAt;
+    Vector3 autoStationTakeFrom;
     float autoStationTakeStartedAt, autoStationFacingSince, autoStationTakePressAt;
     int autoStationTakeFrame = -1, autoStationTakeHeard, autoStationTakeHeardFrame = -1;
     Vector3 autoStationTakeHeardAt;
@@ -7997,7 +8341,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     {
         autoStationTakeStartedAt = autoPlayClock;
         autoStationTake = 1;
-        autoStationViaOn = autoStationViaUsed = false;
+        AutoStationViasReset();
+        autoStationBack.Clear();
+        autoStationBackNext = 0;
         var key = map.NearestKeyForTools(keyAt, out var zone, out _);
         if (key == null || zone != FrontRoomsMapWorld.FloorKeyZone || key.name != FrontRoomsMapWorld.FloorKeyName || (key.position - keyAt).magnitude > .1f)
         {
@@ -8007,6 +8353,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         }
         autoStationKeyGo = key;
         var feet = playerRoot.position;
+        autoStationTakeFrom = feet;
         var flatKey = new Vector3(key.position.x, feet.y, key.position.z);
         var outward = keyTurn * Vector3.forward;
         outward.y = 0f;
@@ -8029,11 +8376,12 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     /// Since the keys hang in the wall key cabinets (12-09) a stand can lie behind a desk or a chair from where the walk comes in
     /// (Station_Desk_3x3: the task chair and the desk between E1 and the cabinet; the steer walks straight and stalls on them, so
     /// the aim never reached the key). When the straight walk to the stand is not clear (AutoWalkClear), one waypoint beside it
-    /// with both legs clear, the shortest such; none found: the straight walk as before.
+    /// with both legs clear, the shortest such; none found: a lattice walk across the station (AutoStationTakePath); none
+    /// either: the straight walk as before.
     /// </summary>
     void AutoStationTakeVia(Vector3 feet, Vector3 flatKey)
     {
-        autoStationViaOn = autoStationViaUsed = false;
+        AutoStationViasReset();
         var stand = autoStationStand;
         var o = stand - flatKey;
         o.y = 0f;
@@ -8041,6 +8389,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         o.Normalize();
         var side = new Vector3(o.z, 0f, -o.x);
         var best = float.MaxValue;
+        var found = Vector3.zero;
         foreach (var back in AutoViaBacks)
             foreach (var k in AutoViaSides)
             {
@@ -8050,13 +8399,145 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
                 var length = Flat(via - feet).magnitude + Flat(stand - via).magnitude;
                 if (length >= best) continue;
                 best = length;
-                autoStationVia = via;
-                autoStationViaOn = autoStationViaUsed = true;
+                found = via;
             }
+        if (best < float.MaxValue) autoStationVias.Add(found);
+        else AutoStationTakePath(feet, stand);
     }
 
-    // The take rows' note on the walk: round furniture by a waypoint, or nothing.
-    string AutoStationViaText => autoStationViaUsed ? " (walked round furniture by a waypoint " + autoStationVia.ToString("F2") + ")" : "";
+    void AutoStationViasReset()
+    {
+        autoStationVias.Clear();
+        autoStationViaNext = 0;
+        autoStationViaLattice = false;
+        autoStationWalkCap = AutoStationWalkSeconds;
+    }
+
+    // The lattice walk's spacing (m): ten nodes a cell each way.
+    const float AutoPathStep = .3f;
+
+    /// <summary>
+    /// No single waypoint walks round it (Station · Waiting: the key cabinet hangs behind the counter, and the way in runs round
+    /// the counter's north end past the task chair; 12-11 combined test, LEVEL B1): the shortest walk over a lattice of
+    /// AutoPathStep across the station's cells, its nodes where the body fits (the player's own capsule not counted), eight
+    /// ways with no corner cut, from the node nearest the feet to the node nearest the stand and on to the stand, pulled tight
+    /// (AutoWalkClear) into waypoints. The walk's time grows with its length. No walk found: nothing (the straight walk).
+    /// </summary>
+    void AutoStationTakePath(Vector3 feet, Vector3 stand)
+    {
+        var rect = map.StationLayout.station;
+        var per = Mathf.RoundToInt(MapGrid.CellSize / AutoPathStep);
+        int w = rect.w * per, h = rect.h * per, n = w * h;
+        if (n <= 0) return;
+        var clear = new bool[n];
+        var from = new int[n];
+        int start = -1, goal = -1;
+        float startD = float.MaxValue, goalD = float.MaxValue;
+        for (var i = 0; i < n; i++)
+        {
+            from[i] = -1;
+            var p = AutoPathNode(rect, i % w, i / w, feet.y);
+            clear[i] = AutoBodyClearOfOthers(p);
+            if (!clear[i]) continue;
+            var ds = Flat(p - feet).sqrMagnitude;
+            if (ds < startD) { startD = ds; start = i; }
+            var dg = Flat(p - stand).sqrMagnitude;
+            if (dg < goalD) { goalD = dg; goal = i; }
+        }
+        if (start < 0 || goal < 0) return;
+        // Breadth first, eight ways; a diagonal only where both nodes beside it are clear.
+        var queue = new Queue<int>();
+        from[start] = start;
+        queue.Enqueue(start);
+        while (queue.Count > 0 && from[goal] < 0)
+        {
+            var i = queue.Dequeue();
+            int x = i % w, z = i / w;
+            for (var dz = -1; dz <= 1; dz++)
+                for (var dx = -1; dx <= 1; dx++)
+                {
+                    int nx = x + dx, nz = z + dz;
+                    if ((dx == 0 && dz == 0) || nx < 0 || nz < 0 || nx >= w || nz >= h) continue;
+                    var j = nz * w + nx;
+                    if (!clear[j] || from[j] >= 0 || (dx != 0 && dz != 0 && (!clear[z * w + nx] || !clear[nz * w + x]))) continue;
+                    from[j] = i;
+                    queue.Enqueue(j);
+                }
+        }
+        if (from[goal] < 0) return;
+        var path = new List<Vector3> { stand };
+        for (var i = goal; ; i = from[i])
+        {
+            path.Add(AutoPathNode(rect, i % w, i / w, feet.y));
+            if (i == start) break;
+        }
+        path.Reverse();
+        // Pulled tight: from each point the farthest one ahead the body walks straight to (the next one at least).
+        var at = feet;
+        var length = 0f;
+        for (var k = 0; k < path.Count - 1;)
+        {
+            var next = k + 1;
+            for (var j = path.Count - 1; j > k + 1; j--)
+                if (AutoWalkClear(at, path[j])) { next = j; break; }
+            length += Flat(path[next] - at).magnitude;
+            at = path[next];
+            k = next;
+            if (k < path.Count - 1) autoStationVias.Add(at);
+        }
+        autoStationViaLattice = true;
+        // At walking pace, with room for the turns at the waypoints.
+        autoStationWalkCap = Mathf.Max(AutoStationWalkSeconds, 2f + 2f * length / Walk);
+    }
+
+    // A node of AutoStationTakePath's lattice in world space, at the feet's height.
+    Vector3 AutoPathNode(CellRect rect, int gx, int gz, float y)
+    {
+        var p = map.transform.TransformPoint(new Vector3(rect.x * MapGrid.CellSize + (gx + .5f) * AutoPathStep, 0f, rect.y * MapGrid.CellSize + (gz + .5f) * AutoPathStep));
+        p.y = y;
+        return p;
+    }
+
+    // AutoBodyClear with the player's own capsule (and anything under the player) not counted: the lattice's nodes by the feet.
+    bool AutoBodyClearOfOthers(Vector3 feet)
+    {
+        var r = ModuleUnits.PlayerRadius;
+        foreach (var c in Physics.OverlapCapsule(feet + Vector3.up * (r + .2f), feet + Vector3.up * (ModuleUnits.PlayerHeight - r), r, ~0, QueryTriggerInteraction.Ignore))
+            if (c != null && !c.transform.IsChildOf(playerRoot)) return false;
+        return true;
+    }
+
+    // After a lattice walk's take (or its FAIL), the way back out (AutoStationBackSteer): the waypoints passed, reversed, then
+    // where the take began, so the route goes on from the way in (behind a counter the cell walk stalls on it).
+    void AutoStationBackPlan()
+    {
+        autoStationBack.Clear();
+        autoStationBackNext = 0;
+        if (!autoStationViaLattice) return;
+        for (var i = Mathf.Min(autoStationViaNext, autoStationVias.Count) - 1; i >= 0; i--) autoStationBack.Add(autoStationVias[i]);
+        autoStationBack.Add(autoStationTakeFrom);
+        autoStationBackStartedAt = autoPlayClock;
+    }
+
+    // The way back out, one waypoint at a time; given up after the walk's time.
+    bool AutoStationBackSteer(float dt, out Vector2 local)
+    {
+        local = Vector2.zero;
+        if (autoStationBackNext >= autoStationBack.Count) return false;
+        if (Flat(autoStationBack[autoStationBackNext] - playerRoot.position).magnitude <= .3f) autoStationBackNext++;
+        if (autoStationBackNext >= autoStationBack.Count || autoPlayClock - autoStationBackStartedAt > autoStationWalkCap)
+        {
+            autoStationBackNext = autoStationBack.Count;
+            return false;
+        }
+        AutoSteerAt(dt, autoStationBack[autoStationBackNext], false, out local);
+        return true;
+    }
+
+    // The take rows' note on the walk: round furniture by a waypoint, or by the lattice's waypoints, or nothing.
+    string AutoStationViaText => autoStationVias.Count == 0 ? "" : autoStationViaLattice
+        ? " (walked round furniture by " + autoStationVias.Count + " lattice waypoint" + (autoStationVias.Count == 1 ? "" : "s") + ", the first " + autoStationVias[0].ToString("F2") + ")"
+        : " (walked round furniture by a waypoint " + autoStationVias[0].ToString("F2") + ")";
 
     // The player's capsule walks the straight line from a to b touching no wall, door or furniture (AutoBodyClear's world; a
     // collider the capsule already overlaps at a, such as the player's own, is not counted).
@@ -8077,10 +8558,11 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         var feet = playerRoot.position;
         if (autoStationTake == 1)
         {
-            if (autoStationViaOn && Flat(autoStationVia - feet).magnitude <= .3f) autoStationViaOn = false;
-            if (Flat(autoStationStand - feet).magnitude > .12f && autoPlayClock - autoStationTakeStartedAt < 6f)
+            if (autoStationViaNext < autoStationVias.Count && Flat(autoStationVias[autoStationViaNext] - feet).magnitude <= .3f) autoStationViaNext++;
+            var viaOn = autoStationViaNext < autoStationVias.Count;
+            if (Flat(autoStationStand - feet).magnitude > .12f && autoPlayClock - autoStationTakeStartedAt < autoStationWalkCap)
             {
-                AutoSteerAt(dt, autoStationViaOn ? autoStationVia : autoStationStand, !autoStationViaOn, out local);
+                AutoSteerAt(dt, viaOn ? autoStationVias[autoStationViaNext] : autoStationStand, !viaOn, out local);
                 return;
             }
             autoStationTake = 2;
@@ -8106,7 +8588,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     {
         if (autoStationTake == 1)
         {
-            if (autoPlayClock - autoStationTakeStartedAt > 8f) AutoStationTakeFail("the walk never reached the stand " + autoStationStand.ToString("F2"));
+            if (autoPlayClock - autoStationTakeStartedAt > autoStationWalkCap + 2f) AutoStationTakeFail("the walk never reached the stand " + autoStationStand.ToString("F2"));
             return;
         }
         if (autoStationTake == 2)
@@ -8143,6 +8625,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if ((!autoKeyAnnounced.Contains(fk) || !goneNow) && autoPlayClock - autoStationTakePressAt <= FrontRoomsShotTimings.KeyPickup.HoldUntil + .25f) return;
         map.StationKeyTaken -= AutoStationKeyHeard;
         autoStationTake = 4;
+        AutoStationBackPlan();
         var startedInPress = autoKeyStartFrame.TryGetValue(fk, out var startFrame) && startFrame == autoStationTakeFrame;
         var announced = autoKeyAnnounced.Contains(fk) && autoKeyLastLag >= 0f && autoKeyLastLag <= FrontRoomsShotTimings.KeyPickup.HoldUntil;
         map.StationAnchor(ModuleMarkerKind.KeySpot, out var keyAt, out _, out var keyCell);
@@ -8203,6 +8686,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         map.GiveKeyForTools(FrontRoomsMapWorld.FloorKeyZone);
         map.TakeStationKey();
         autoStationTake = 4;
+        AutoStationBackPlan();
         autoStationPanelRow = true;
     }
 
@@ -8404,7 +8888,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
 
     /// <summary>
     /// BS2, in the EXIT scenario's route step (AutopilotExit): on a floor with its own station the walk goes there first
-    /// (AutoExitSteer plans to E1's inside) and, once in the station or within AutoStationKeyReach of the KeySpot, takes the
+    /// (AutoExitSteer plans to E1's inside) and, once in the station, takes the
     /// floor key by E as on floor 1 (AutoStationTakeBegin; AutopilotSteer walks the take; AutoStationTakeStep each frame from
     /// here, its row the floor-station branch there). True while the key comes first (the route step waits); false with
     /// nothing to fetch, so N and the locked EXIT's unlock follow as on floor 1. Never runs on a floor without a station.
@@ -8419,7 +8903,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (!AutoFloorKeyWanted) return false;
         if (autoStationTake >= 1 && autoStationTake <= 3) return true;
         if (!map.StationAnchor(ModuleMarkerKind.KeySpot, out var keyAt, out var keyTurn, out _)) return false;
-        if (!map.InStation(here) && Vector2.Distance(Flat(playerRoot.position), Flat(keyAt)) > AutoStationKeyReach) return true;
+        // In the station only: its KeySpot hangs on a wall, and within AutoStationKeyReach of it through that wall (a route past
+        // the station's back) the walk stood outside and faced the key through the wall (12-11 combined test, LEVEL B2).
+        if (!map.InStation(here)) return true;
         autoFloorTake = true;
         // The route to the station ends here; after the take a new plan leads to N.
         autoRouteIndex = autoRoute.Count;

@@ -39,6 +39,9 @@ public struct FrontRoomsTouchCaught
 {
     public int Seconds, Zones, Tier, Keys, DoorsBroken;
     public string Where;
+    /// <summary>TR5, the alarm log (FrontRooms3DGame.CaughtCause.Lines()): why it came, how it found the player, what next, the
+    /// known ones in that order and already through FrontRoomsLanguage.T; null or empty when none is known.</summary>
+    public string[] Alarm;
 }
 
 /// <summary>
@@ -183,6 +186,11 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     public float TranscriptScrollMax { get; set; }
     /// <summary>The close-up on screen runs live (A43: only careful reading pauses). The game sets it as a close-up opens.</summary>
     public bool CloseUpRunsLive { get; set; }
+    /// <summary>TR5, set by the view each frame: the caught card's sentence as drawn (pt) and its alarm log in rows (0 when there is
+    /// none; a wrapped line counts its rows). TRY AGAIN sits under the log (FrontRoomsTouchLayout.Caught), here for its touch and in
+    /// the view for its drawing.</summary>
+    public float CaughtSentenceHeight { get; set; }
+    public int CaughtLogRows { get; set; }
 
     // ------------------------------------------------------- state for the view
     public FrontRoomsTouchLayout Layout { get; private set; }
@@ -211,12 +219,62 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     public bool PhoneHeld => holdId >= 0;
     /// <summary>The right-edge band brings the phone (A78: no PHONE key, Red 2026-12-04 20:39-20:40; GESTURE_SPEC sections 4.3, 14,
     /// 15): in play with the phone on and not raised (away, docked, or a set-aside's tail), either scheme in hand; and in a stored
-    /// plan's close-up while PH3's chip is offered and the full view is not up.</summary>
-    public bool BandLive => FrontRoomsPhone.Active && (menuState == MenuState.Playing ? FrontRoomsPhone.Live && !FrontRoomsPhone.Raised
+    /// plan's close-up while PH3's chip is offered and the full view is not up. Never while FrontRoomsPhone.RaiseInputHold holds the
+    /// raise input (I1, 游戏视觉's take shot of the guard's phone, 2026-12-11).</summary>
+    public bool BandLive => FrontRoomsPhone.Active && !FrontRoomsPhone.RaiseInputHeld && (menuState == MenuState.Playing ? FrontRoomsPhone.Live && !FrontRoomsPhone.Raised
         : menuState == MenuState.Inspect && FrontRooms3DGame.PhoneChipOffered && !FrontRoomsInspect.FullView && !FrontRoomsInspectFullView.Showing);
-    /// <summary>The band in points: the view's right 30 pt (48 on a large view, A94), from its foot to its top (FrontRoomsPhoneGesture.Band;
-    /// GESTURE_SPEC 4.1).</summary>
+    /// <summary>The band in points: the view's right side inset, 48 to 72 pt (2026-12-11; 30 pt, 48 on a large view, from A94 to
+    /// then), from its foot to under pause (FrontRoomsPhoneGesture.Band; GESTURE_SPEC 4.1).</summary>
     public Rect BandRect => FrontRoomsPhoneGesture.Band(Layout, FrontRoomsHandheld.Shape);
+    /// <summary>The phone's box in points, its glass and body at Lift 1 whatever its pose (Rect.zero with no phone drawn yet).</summary>
+    public Rect PhoneBox { get; private set; }
+#if UNITY_EDITOR
+    /// <summary>Editor tools only (a clone-only film harness): in batch mode the Screen is 640 x 480 while a forced profile draws at
+    /// its own size, so the core's ScreenRect and BodyRect and the body's ShellRect and PanelRect are measured for the wrong screen; a
+    /// harness that renders at the profile's size hands the touch layer its own, in screen px of that size. Null in the game.</summary>
+    public static System.Func<Rect> ToolGlassPx, ToolBodyPx, ToolShellPx, ToolPanelPx;
+#endif
+
+    /// <summary>The raised phone's glass, body, shell and lit panel at Lift 1, screen px (FrontRoomsPhone.ScreenRect and BodyRect,
+    /// FrontRoomsPhoneBody.ShellRect and PanelRect; a tool's own in the Editor).</summary>
+    public static Rect PhoneGlassPx()
+    {
+#if UNITY_EDITOR
+        if (ToolGlassPx != null) return ToolGlassPx();
+#endif
+        return FrontRoomsPhone.ScreenRect;
+    }
+
+    public static Rect PhoneBodyPx()
+    {
+#if UNITY_EDITOR
+        if (ToolBodyPx != null) return ToolBodyPx();
+#endif
+        return FrontRoomsPhone.BodyRect;
+    }
+
+    public static Rect PhoneShellPx()
+    {
+#if UNITY_EDITOR
+        if (ToolShellPx != null) return ToolShellPx();
+#endif
+        return FrontRoomsPhoneBody.ShellRect;
+    }
+
+    public static Rect PhonePanelPx()
+    {
+#if UNITY_EDITOR
+        if (ToolPanelPx != null) return ToolPanelPx();
+#endif
+        return FrontRoomsPhoneBody.PanelRect;
+    }
+    /// <summary>Pause hides and takes no touch (2026-12-11, pause back at the right bleed): the phone is not away (raised, rising,
+    /// going, or under the thumb on the aside axis), or 游戏视觉's take is flying it from the desk into the hand
+    /// (FrontRoomsPhoneTakeShot.Running: its Lift stays 0 until the landing, and the 12-11 film showed pause over the flying body
+    /// for 0.3 s), and its box at Lift 1 with 8 pt meets pause's 44 pt square, as on every iPhone. The view fades it with the
+    /// phone (FrontRoomsTouchControlsView); it is back once the phone is gone (Lift 0). It never moves (Red 12-11 23:0x, this
+    /// chat: "还是让设置按钮留在右上角吧。避免玩家confused", after the left bleed was built and landed 23:02).</summary>
+    public bool PauseHidden => (FrontRoomsPhone.Raised || FrontRoomsPhone.Lift > .001f || FrontRoomsPhoneTakeShot.Running) && Layout.PauseMeetsPhone(PhoneBox);
     /// <summary>L2's place in points (FrontRoomsPhoneGesture.MarkRect; GESTURE_SPEC section 16): its centre is the edge mark's row, on
     /// USE's row, under a centred island where the side inset is 44 pt or more, above USE's hit where PHONE would meet USE's disc,
     /// judged on PHONE as drawn (EdgeMarkWordWidth), so a longer word in another language keeps its 4 pt too (reviews C8, F12).</summary>
@@ -490,7 +548,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         // A78: a pending stroke's region, slop (pt) and cone (degrees); a band touch's kind; the touch landed in the edge mark (its tap
         // is the mark's, review m3); a look or band touch that landed on the departing phone (its tap is dropped, review m4); no role
         // until it lifts (a key mid-stroke, an edge commit, a held look with no look to give); a held band touch that landed in the
-        // band itself, the view's right 30 pt, where alone a bring-back starts (the edge mark's wider rect takes only taps: check
+        // band itself, the view's right side inset (48 to 72 pt), where alone a bring-back starts (the edge mark's wider rect takes only taps: check
         // D2, 12-05; GESTURE_SPEC 4.1, 4.3).
         public FrontRoomsPhoneGesture.Region Region;
         public float Slop, Cone;
@@ -672,8 +730,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     }
 
     /// <summary>
-    /// The pad's or keyboard's frame over the touch frame: the larger move (a pad's tilt is the gait: under 0.7 the slow,
-    /// unheard walk), both looks (the pad's at LOOK SPEED and INVERT LOOK), either button. In END RUN's question, B or Esc
+    /// The pad's or keyboard's frame over the touch frame: the larger move (a pad's tilt is the gait: under 0.5 the slow,
+    /// unheard walk), both looks (the pad's at CONTROLLER LOOK SPEED and INVERT CONTROLLER, a mouse's at LOOK SPEED and INVERT LOOK),
+    /// either button. In END RUN's question, B or Esc
     /// answers CANCEL instead of leaving the sheet; on Android, Esc is Back and FrontRoomsMobileBackBridge owns it.
     /// </summary>
     FrontRoomsInput.FrameSnapshot MergePhysical(FrontRoomsInput.FrameSnapshot t)
@@ -682,8 +741,13 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         // press being bound, or the Esc or MENU that cancelled, must not also pause, use or go back.
         if (FrontRoomsInput.SuspendGameplay || captureFrame == Time.frameCount) return t;
         var p = FrontRoomsInput.PhysicalFrame();
-        var look = p.Look * (lookDegreesPerPoint / BaseLookDegreesPerPoint);
+        // The right stick's share comes with its own rows applied (CONTROLLER LOOK SPEED, INVERT CONTROLLER: FrontRoomsInput, every
+        // platform alike, Red 12-11); the rest, a mouse, takes LOOK SPEED and INVERT LOOK as the touch drag does.
+        var pad = FrontRoomsInput.PhysicalPadLook;
+        var look = (p.Look - pad) * (lookDegreesPerPoint / BaseLookDegreesPerPoint);
+        look.y *= FrontRoomsSettings.VerticalLookPercent / 100f;   // VERTICAL LOOK (12-11), as the drag and the pad have it
         if (invertLook) look.y = -look.y;
+        look += pad;
         var keyboard = UnityEngine.InputSystem.Keyboard.current;
         var escape = keyboard != null && keyboard.escapeKey.wasPressedThisFrame;
         var pause = p.PauseDown;
@@ -717,7 +781,8 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             t.Zoom + p.Zoom,
             t.ZoomToggleDown || p.ZoomToggleDown,
             text,
-            // SLOW on a phone's keyboard (hold Shift): the game sizes the move to the slow gait, as on a Mac.
+            // SLOW on a phone's keyboard or pad (Shift or LT held, or latched by SLOW · TOGGLE, FrontRoomsInput.ReadGait): the game
+            // sizes the move to the slow gait, as on a Mac.
             p.SlowHeld,
             t.PhoneDown || p.PhoneDown,
             t.PhoneHeld || p.PhoneHeld,
@@ -1088,13 +1153,16 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         // A pad or a keyboard in use keeps the sheet's foot for the prompt bar (D3): the list ends above it. No LEFT-HANDED since
         // 2026-12-04 (Red, 20:45): the stick is always on the left. A78: USE's BACK gives way to the raised glass, the phone's
         // ScreenRect in points while the rules say raised (BUILD_BRIEF B8); A91 (2026-12-06): to the whole raised phone, its body's
-        // box (BodyRect) with the glass. Pause gave way too until A91 moved it to the left bleed, where the phone never reaches.
-        var glassPx = FrontRoomsPhone.Raised ? FrontRoomsPhone.ScreenRect : Rect.zero;
-        var bodyPx = FrontRoomsPhone.BodyRect;
+        // box (BodyRect) with the glass. Pause (at the right bleed again since 2026-12-11) hides where that box meets it, whatever
+        // the phone's pose until it is away (PauseHidden), so the box is kept every frame.
+        var glassPx = PhoneGlassPx();
+        var bodyPx = PhoneBodyPx();
         if (glassPx.width > 0f && glassPx.height > 0f && bodyPx.width > 0f && bodyPx.height > 0f)
             glassPx = Rect.MinMaxRect(Mathf.Min(glassPx.xMin, bodyPx.xMin), Mathf.Min(glassPx.yMin, bodyPx.yMin),
                 Mathf.Max(glassPx.xMax, bodyPx.xMax), Mathf.Max(glassPx.yMax, bodyPx.yMax));
-        var raisedGlass = new Rect(glassPx.x / scale, glassPx.y / scale, glassPx.width / scale, glassPx.height / scale);
+        PhoneBox = glassPx.width > 0f && glassPx.height > 0f
+            ? new Rect(glassPx.x / scale, glassPx.y / scale, glassPx.width / scale, glassPx.height / scale) : Rect.zero;
+        var raisedGlass = FrontRoomsPhone.Raised ? PhoneBox : Rect.zero;
         Layout = new FrontRoomsTouchLayout(FrontRoomsHandheld.ScreenPoints, safe, controlsScale * FrontRoomsHandheld.DeviceControlsScale, false, FrontRoomsHandheld.IsTablet, edgeGuard, ExternalInput,
             raisedGlass);
     }
@@ -1819,8 +1887,15 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 }
                 return false;
             case MenuState.Caught:
-                // 10 pt lower than before: the caught card's subtitle pushed its block down (FIX_CARD_VL217 A7).
-                if (button == Button.TryAgain) { center = L.FromMaster(437f, L.CompactMenus ? 338f : 300f); size = new Vector2(ChipWidth(Button.TryAgain, 91f), h); return true; }
+                // 10 pt lower than before: the caught card's subtitle pushed its block down (FIX_CARD_VL217 A7). With TR5's alarm log
+                // it sits 43 under the log's last line (§F4; FrontRoomsTouchLayout.Caught).
+                if (button == Button.TryAgain)
+                {
+                    var card = L.Caught(CaughtSentenceHeight, CaughtLogRows);
+                    center = new Vector2(card.X, card.Action);
+                    size = new Vector2(ChipWidth(Button.TryAgain, 91f), h);
+                    return true;
+                }
                 return false;
         }
         return false;
@@ -2094,13 +2169,13 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 var px = PhonePixels(p);
                 var company = phoneUp && PhoneHasFinger();
                 var markHit = EdgeMarkShown && EdgeMarkRect.Contains(p);
-                // The band is the view's right 30 pt, 48 on a large view (GESTURE_SPEC 4.1; A94, 2026-12-06). The edge mark's rect
+                // The band is the view's right side inset, 48 to 72 pt (GESTURE_SPEC 4.1; 2026-12-11, after A94's 30 / 48). The edge mark's rect
                 // reaches past it (PHONE's word, about 66 pt in) and is held as a band touch only so its tap is the mark's (review
                 // m3): a bring-back, or PHONE BY TAP's hold in HOLD, starts only in the band itself (check D2, 12-05), so the band's
                 // cost to the look (review C2) stays the band's width that GESTURE_SPEC 6.1 and rows T1/T2 measure.
                 var inBand = BandRect.Contains(p);
                 var bandTouch = BandLive && (inBand || markHit);
-                if (FrontRoomsTouchLayout.Contains(L.PauseCenter, new Vector2(L.PauseHitSize, L.PauseHitSize), p))
+                if (!PauseHidden && FrontRoomsTouchLayout.Contains(L.PauseCenter, new Vector2(L.PauseHitSize, L.PauseHitSize), p))
                 {
                     f.Role = Role.Button;
                     f.Button = Button.Pause;
@@ -2514,7 +2589,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         if (f.Scrim) return !SettingsCardRect.Contains(p) && (p - f.Start).sqrMagnitude <= TapSlop * TapSlop * 4f;
         switch (f.Button)
         {
-            case Button.Pause: return FrontRoomsTouchLayout.Contains(L.PauseCenter, new Vector2(L.PauseHitSize + ButtonCancelSlop, L.PauseHitSize + ButtonCancelSlop), p);
+            case Button.Pause: return !PauseHidden && FrontRoomsTouchLayout.Contains(L.PauseCenter, new Vector2(L.PauseHitSize + ButtonCancelSlop, L.PauseHitSize + ButtonCancelSlop), p);
             case Button.TextChip: return FrontRoomsTouchLayout.Contains(L.TextChipCenter, new Vector2(L.TextChipHitSize + ButtonCancelSlop, L.TextChipHitSize + ButtonCancelSlop), p);
             case Button.SprintToggle: return FrontRoomsTouchLayout.Contains(L.SprintButtonCenter, L.SprintButtonHitRadius + ButtonCancelSlop, p);
             case Button.PhoneBack: return FrontRoomsTouchLayout.Contains(UseCenterNow, L.UseHitRadius + ButtonCancelSlop, p);
@@ -2990,11 +3065,13 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     }
 
     /// <summary>The rules moved under a stroke without it: a set-aside's phone no longer raised, a bring-back's raised, a held finger
-    /// on the phone with the phone gone, a held band touch with the band gone.</summary>
+    /// on the phone with the phone gone, a held band touch with the band gone, a bring-back under the raise input's hold (I1).</summary>
     bool RulesTurnedUnderStroke()
     {
         var raised = FrontRoomsPhone.Raised;
         if (driveId >= 0 && (driveSetAside ? !raised : raised)) return true;
+        // I1 (游戏视觉's take shot of the guard's phone): a bring-back under way when the hold comes ends with no decision.
+        if (driveId >= 0 && !driveSetAside && FrontRoomsPhone.RaiseInputHeld) return true;
         var bandLive = BandLive;
         foreach (var pair in fingers)
         {
@@ -3213,7 +3290,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     Vector2 LookDegrees(Vector2 deltaPoints)
     {
         var d = deltaPoints * lookDegreesPerPoint;
-        // Drag up looks up (the game takes +y as up, as with the mouse); invert flips it.
+        // Drag up looks up (the game takes +y as up, as with the mouse); invert flips it. VERTICAL LOOK (12-11) scales the up and
+        // down against the left and right, as it does a pad's and a mouse's.
+        d.y *= FrontRoomsSettings.VerticalLookPercent / 100f;
         return new Vector2(d.x, invertLook ? -d.y : d.y);
     }
 
@@ -3225,7 +3304,8 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         if (gyro == null || !gyro.enabled) return;
         var w = gyro.angularVelocity.ReadValue();
         // rad/s about the device axes, landscape: turning the phone left/right is the y axis, tilting it is x.
-        var degrees = new Vector2(-w.y, invertLook ? -w.x : w.x) * Mathf.Rad2Deg * FrontRoomsTouchMotion.Delta;
+        // GYRO SPEED (12-11, research §5 item 16): the phone's own turn, 1:1 at 100 %, scaled.
+        var degrees = new Vector2(-w.y, invertLook ? -w.x : w.x) * Mathf.Rad2Deg * FrontRoomsTouchMotion.Delta * (FrontRoomsSettings.TouchGyroSpeedPercent / 100f);
         frameLook += degrees;
     }
 

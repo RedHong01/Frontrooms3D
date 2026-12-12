@@ -188,7 +188,20 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
         public bool Words, Wrapped, Dimmed;
         public string HeadWords, DotWords, TailWords;
         public float LineW, WrapW, BarW, LaidBarW = -1f;
+        // The first-take guide's beat A on the PHONE line (FrontRoomsPhoneGuide; design 17.4-17.6 and 17.12): three right
+        // chevrons after PUT AWAY in a clip that ends at the shell's edge, so their run goes under the phone. TrioX: the clip's left
+        // in the slot; Trio: laid out with the line (its room counted in LineW).
+        public RectTransform TrioClip;
+        public readonly RectTransform[] TrioNodes = new RectTransform[3];
+        public readonly Image[] TrioArms = new Image[6];
+        public bool Trio;
+        public float TrioX, TrioSize = 1f;
     }
+
+    /// <summary>The trio's gap after the verb and its span at rest (1.25 x A78's chevron at Bayon 17; times verb size / 17).</summary>
+    const float TrioGap = 12f;
+    static float TrioSpan(float size) => 2f * FrontRoomsPhoneGuide.PitchRest * size / FrontRoomsPhoneGuide.Size + 2f * FrontRoomsPhoneGuide.HalfWidth * size / FrontRoomsPhoneGuide.Size;
+    readonly FrontRoomsPhoneGuide.Mark[] guideMarks = new FrontRoomsPhoneGuide.Mark[3];
 
     readonly Slot[] slots = new Slot[3];
     readonly List<int> floors = new List<int>();
@@ -214,6 +227,7 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
     Rect laidBody, laidGlass, laidSafe;
     FrontRoomsLanguage.Language laidLanguage;
     Kind laidKind;
+    bool laidGuide;
 
     void Awake()
     {
@@ -266,7 +280,7 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
         // The gate (08:52 "only while the phone is raised, alive and the run live"): Up excludes Docked; Live folds pause, a
         // close-up, caught and key capture; the run's view is never the settings preview.
         var open = up && FrontRoomsPhone.Live && !FrontRoomsPhone.Dead && kind != Kind.None && view != null
-            && FrontRoomsPhone.ScreenRect.width > 0f && FrontRoomsPhone.BodyRect.width > 0f;
+            && FrontRoomsTouchControls.PhoneGlassPx().width > 0f && FrontRoomsTouchControls.PhoneBodyPx().width > 0f;
         if (!open)
         {
             if (!gated) HideAll();
@@ -363,10 +377,117 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
                 if (!Mathf.Approximately(s.Bar.Width, s.LaidBarW)) layoutDirty = true;
             }
             SetAlpha(s, s.Alpha * (s.Dimmed ? DimAlpha : 1f));
+            if (s.Trio) TickTrio(s, padSet);
             any = true;
         }
         canvas.enabled = any;
     }
+
+#if UNITY_EDITOR
+    /// <summary>Editor tools only (a clone-only film harness): the view's size in px when batch mode's 640 x 480 Screen is not the
+    /// film's; the phone's rects come through FrontRoomsTouchControls' own tool hooks. Null in the game.</summary>
+    public static Func<Vector2> ToolViewPx;
+#endif
+
+    /// <summary>The view in px: the Screen (a tool's own in the Editor).</summary>
+    static Vector2 ViewPx()
+    {
+#if UNITY_EDITOR
+        if (ToolViewPx != null) return ToolViewPx();
+#endif
+        return new Vector2(Screen.width, Screen.height);
+    }
+
+    // =================================================================== the first-take guide's beat A (FrontRoomsPhoneGuide)
+
+    /// <summary>The guide's beat A teaches this device now: dealt by the take, not halted, PHONE not yet learned on it.</summary>
+    static bool GuideTeaches(bool pad) =>
+        FrontRoomsPhoneGuide.Current == FrontRoomsPhoneGuide.Beat.PutAway && !FrontRoomsPhoneGuide.Halted && !Taught(Hint.Phone, pad);
+
+    // The trio's run on the PHONE line (design 17.6, keys and pads): as on touch, its left clip at its rest pose and its right clip
+    // at the shell's edge, so it goes under the phone and does not come out; no accent (on a desktop the accent is the chip's
+    // press), no nudge; a pressed or leaving line takes its trio with it (the slot's alpha).
+    void TickTrio(Slot sl, bool pad)
+    {
+        FrontRoomsPhoneGuide.Tick(FrontRoomsSettings.PhoneHoldToRaise);
+        var on = GuideTeaches(pad) && FrontRoomsPhoneGuide.Clock >= 0f;
+        if (sl.TrioClip.gameObject.activeSelf != on) sl.TrioClip.gameObject.SetActive(on);
+        if (!on) return;
+        FrontRoomsPhoneGuide.Draws(pad ? 2 : 1);
+        var shell = FrontRoomsTouchControls.PhoneShellPx();
+        if (shell.width <= 0f) shell = FrontRoomsTouchControls.PhoneBodyPx();
+        var edge = shell.xMin / k - sl.Rect.anchoredPosition.x - sl.TrioX;
+        var unit = sl.TrioSize / FrontRoomsPhoneGuide.Size;
+        var width = Mathf.Max(TrioSpan(sl.TrioSize), edge);
+        sl.TrioClip.sizeDelta = new Vector2(width, Band * chip * scale + 8f);
+        // The track in the clip, in the chevron's own units (the guide's numbers are for 1 pt = 1 u at 1.25 x): the shell's edge is
+        // the panel's left edge; nothing comes out on the right.
+        var track = new FrontRoomsPhoneGuide.TrackA { TrioLeft = 0f, PanelLeft = width / unit, PanelRight = width / unit + 1000f, ScreenRight = width / unit + 1000f };
+        FrontRoomsPhoneGuide.PoseA(FrontRoomsPhoneGuide.Clock, track, FrontRoomsHandheld.ReduceMotion, true, out _, out _, guideMarks);
+        for (var j = 0; j < 3; j++)
+        {
+            var m = guideMarks[j];
+            sl.TrioNodes[j].anchoredPosition = new Vector2(m.X * unit, 0f);
+            var c = FrontRoomsHudStyle.TextPaper;
+            c.a *= m.Behind ? 0f : m.Alpha;
+            sl.TrioArms[j * 2].color = sl.TrioArms[j * 2 + 1].color = c;
+        }
+    }
+
+    // The trio's clip and its three right chevrons in a slot, made once: A78's arms (2 pt round strokes at 50 degrees, keylined)
+    // at the line's size.
+    void EnsureTrio(Slot sl)
+    {
+        if (sl.TrioClip == null)
+        {
+            var go = new GameObject("Guide trio", typeof(RectTransform));
+            sl.TrioClip = (RectTransform)go.transform;
+            sl.TrioClip.SetParent(sl.Rect, false);
+            sl.TrioClip.anchorMin = sl.TrioClip.anchorMax = Vector2.zero;
+            sl.TrioClip.pivot = new Vector2(0f, .5f);
+            go.AddComponent<RectMask2D>();
+            var stroke = FrontRoomsTouchSprites.Stroke(2f, true);
+            var quad = FrontRoomsTouchSprites.StrokeQuad(stroke, ChevronArm + 2f);
+            for (var j = 0; j < 3; j++)
+            {
+                var node = new GameObject("chevron", typeof(RectTransform)).GetComponent<RectTransform>();
+                node.SetParent(sl.TrioClip, false);
+                node.anchorMin = node.anchorMax = new Vector2(0f, .5f);
+                node.sizeDelta = Vector2.zero;
+                for (var i = 0; i < 2; i++)
+                {
+                    var arm = new GameObject("arm", typeof(RectTransform)).AddComponent<Image>();
+                    arm.rectTransform.SetParent(node, false);
+                    arm.sprite = stroke;
+                    arm.type = Image.Type.Sliced;
+                    arm.raycastTarget = false;
+                    arm.rectTransform.sizeDelta = quad;
+                    arm.rectTransform.anchoredPosition = new Vector2(0f, i == 0 ? 2.5f : -2.5f);
+                    arm.rectTransform.localEulerAngles = new Vector3(0f, 0f, i == 0 ? -ChevronTurn : ChevronTurn);
+                    var line = arm.gameObject.AddComponent<Outline>();
+                    var ink = FrontRoomsHudStyle.KeylineColor;
+                    line.effectColor = new Color(ink.r, ink.g, ink.b, FrontRoomsHudStyle.OutlineTapAlpha);
+                    line.useGraphicAlpha = true;
+                    sl.TrioArms[j * 2 + i] = arm;
+                }
+                sl.TrioNodes[j] = node;
+            }
+        }
+        var size = sl.TrioSize;
+        for (var j = 0; j < 3; j++)
+        {
+            sl.TrioNodes[j].localScale = Vector3.one * size;
+            for (var i = 0; i < 2; i++)
+            {
+                var line = sl.TrioArms[j * 2 + i].GetComponent<Outline>();
+                var d = FrontRoomsHudStyle.PromptKeyline(handheld) / size;
+                line.effectDistance = new Vector2(d, -d);
+            }
+        }
+    }
+
+    /// <summary>A78's chevron: its arms 6.53 pt long at 50 degrees from the tip (FrontRoomsTouchControlsView's own).</summary>
+    const float ChevronArm = 6.53f, ChevronTurn = 50f;
 
     static Sheet SheetNow()
     {
@@ -523,7 +644,7 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
         var n = 1;
         switch (h)
         {
-            case Hint.Phone: a = pad ? FrontRoomsInput.PhonePadPath : FrontRoomsInput.PhoneKeyPath; break;
+            case Hint.Phone: a = FrontRoomsInput.PathOf(pad ? FrontRoomsInput.Bind.PadPhone : FrontRoomsInput.Bind.Phone); break;   // as bound (12-11)
             case Hint.Screens:
                 if (pad) a = Shortcut(FrontRoomsPhoneView.PadPage);
                 else { a = Shortcut(FrontRoomsPhoneView.KeyPage1); b = Shortcut(FrontRoomsPhoneView.KeyPage2); c = Shortcut(FrontRoomsPhoneView.KeyPage3); n = 3; }
@@ -572,7 +693,9 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
     {
         switch (h)
         {
-            case Hint.Phone: return FrontRoomsLanguage.T("PHONE");
+            // While the phone is up (the only time N30 shows) the phone's key puts it away: PUT AWAY, L3's word on touch
+            // (游戏视觉's design 17.8 ask (2), with the first-take guide's trio after it: FrontRoomsPhoneGuide).
+            case Hint.Phone: return FrontRoomsLanguage.T("PUT AWAY");
             case Hint.Screens: return FrontRoomsLanguage.T("SCREENS");
             case Hint.Floor: return FrontRoomsLanguage.T("LEVEL");
             case Hint.Zoom: return FrontRoomsLanguage.T("ZOOM");
@@ -612,8 +735,11 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
     bool NeedsLayout()
     {
         if (layoutDirty) return true;
-        if (Screen.width != laidW || Screen.height != laidH || FrontRoomsLanguage.Current != laidLanguage || setKind != laidKind) return true;
-        if (FrontRoomsPhone.BodyRect != laidBody || FrontRoomsPhone.ScreenRect != laidGlass) return true;
+        var view = ViewPx();
+        if ((int)view.x != laidW || (int)view.y != laidH || FrontRoomsLanguage.Current != laidLanguage || setKind != laidKind) return true;
+        if (FrontRoomsTouchControls.PhoneBodyPx() != laidBody || FrontRoomsTouchControls.PhoneGlassPx() != laidGlass) return true;
+        // The guide's trio comes and goes with beat A: the PHONE line makes room for it, or gives it back.
+        if (GuideTeaches(setKind == Kind.Pad) != laidGuide) return true;
         // A78 (B10): keyed on the bleed safe area, where the column now stands
         if (FrontRoomsHandheld.Active && HandheldSafe() != laidSafe) return true;
         return false;
@@ -724,16 +850,18 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
     void Layout()
     {
         layoutDirty = false;
-        laidW = Screen.width;
-        laidH = Screen.height;
+        var view = ViewPx();
+        laidW = (int)view.x;
+        laidH = (int)view.y;
         laidLanguage = FrontRoomsLanguage.Current;
         laidKind = setKind;
-        laidBody = FrontRoomsPhone.BodyRect;
-        laidGlass = FrontRoomsPhone.ScreenRect;
+        laidGuide = GuideTeaches(setKind == Kind.Pad);
+        laidBody = FrontRoomsTouchControls.PhoneBodyPx();
+        laidGlass = FrontRoomsTouchControls.PhoneGlassPx();
         handheld = FrontRoomsHandheld.Active;
-        laidSafe = handheld ? HandheldSafe() : new Rect(0f, 0f, Screen.width, Screen.height);
+        laidSafe = handheld ? HandheldSafe() : new Rect(0f, 0f, view.x, view.y);
         chip = handheld ? FrontRoomsKeyHud.ChipScaleHandheld : 1f;
-        k = handheld ? FrontRoomsHandheld.PointScale : Mathf.Sqrt(Screen.width / 1920f * (Screen.height / 1080f));
+        k = handheld ? FrontRoomsHandheld.PointScale : Mathf.Sqrt(view.x / 1920f * (view.y / 1080f));
         if (!(k > .01f)) k = 1f;
         canvas.scaleFactor = k;   // the HUD's: ScaleWithScreenSize 1920 x 1080 at match .5, or ConstantPixelSize x PointScale
         canvas.enabled = true;    // a Graphic measures at its canvas's scale only while that canvas is enabled
@@ -742,7 +870,7 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
         var safe = Units(laidSafe);
         // A78 (B10): the side, the far limit and the foot by view (PlaceColumn, the per-view Editor checks' seam)
         var runView = FrontRoomsPhoneView.RunView;
-        var place = PlaceColumn(glass, safe, Screen.width / k, handheld, FrontRoomsHandheld.IsTablet, runView != null && runView.PhoneSlid);
+        var place = PlaceColumn(glass, safe, view.x / k, handheld, FrontRoomsHandheld.IsTablet, runView != null && runView.PhoneSlid);
         var y0 = place.Foot;
         var tol = .5f / k;
         EnsureFaces();
@@ -850,6 +978,10 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
             var wv = Width(sl.Verb, sl.Verb.text);
             sl.LineW = sl.BarW + FrontRoomsKeyHud.ChipVerbGap * chip * s + wv;
             sl.WrapW = Mathf.Max(sl.BarW, wv);
+            // Beat A's trio after PUT AWAY: 1.25 x the chevron at the verb's size (design 17.6: 1.25 x 20 / 17 on a desktop).
+            sl.Trio = sl.Hint == Hint.Phone && GuideTeaches(setKind == Kind.Pad);
+            sl.TrioSize = FrontRoomsPhoneGuide.Size * verbSize / 17f;
+            if (sl.Trio) sl.LineW += TrioGap * s + TrioSpan(sl.TrioSize);
         }
     }
 
@@ -882,6 +1014,14 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
         var verbMid = sl.Wrapped ? band * .5f : glyphFoot + band * .5f;
         var x = sl.Wrapped ? 0f : Snap(sl.BarW + FrontRoomsKeyHud.ChipVerbGap * chip * scale);
         Place(sl.Verb, x, Snap(verbMid - InkMiddle(sl.Verb)));
+        if (sl.Wrapped) sl.Trio = false;
+        EnsureTrio(sl);
+        sl.TrioClip.gameObject.SetActive(sl.Trio);
+        if (sl.Trio)
+        {
+            sl.TrioX = Snap(x + Width(sl.Verb, sl.Verb.text) + TrioGap * scale);
+            sl.TrioClip.anchoredPosition = new Vector2(sl.TrioX, band * .5f);
+        }
     }
 
     static void Place(Text t, float x, float baseline) => t.rectTransform.anchoredPosition = new Vector2(x, baseline);

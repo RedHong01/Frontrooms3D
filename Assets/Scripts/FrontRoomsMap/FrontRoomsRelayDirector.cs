@@ -100,6 +100,18 @@ public interface IFrontRoomsRelayHunterTools
 }
 
 /// <summary>
+/// A97 item 8's half of the hunter contract (research/relay_pursuit/50_lamp_territory.md 4.2, the learning window), apart from
+/// IFrontRoomsRelayHunter so a hunter without it (the director tests' fakes) keeps today's numbers. The director sets it as the
+/// run's learning window opens and closes. FrontRoomsMapHunter implements it under FRONTROOMS_RELAY_V2
+/// (FrontRoomsMapHunter.FirstLesson.cs).
+/// </summary>
+public interface IFrontRoomsRelayHunterLearning
+{
+    /// <summary>The run's learning window is open: the quiet-player sweep's waypoint 1 at W 16-20 m, no lock-on beyond 9 m.</summary>
+    bool LearningWindow { get; set; }
+}
+
+/// <summary>
 /// Relay v2's pacing director (RELAY_PURSUIT_REDESIGN section 4; step V3a), the adapter that owns
 /// FrontRoomsRelayDirectorPolicy and drives the hunter through IFrontRoomsRelayHunter. Pure C#, ticked by
 /// FrontRooms3DGame before the hunter, testable in EditMode with a fake hunter.
@@ -132,6 +144,15 @@ public interface IFrontRoomsRelayHunterTools
 ///   lockOnCap once its chase has lasted 5 s, and FADE then comes after that chase; the look on the way out counts too. A
 ///   hunter without it keeps the stand-in: a chase's start is the lock-on (the +15), counted the same way.
 /// - Floor 1's hold (A40) is kept: a trip while the first call is held always queues until the gate.
+/// - A97 item 8 (50_lamp_territory.md 4.2), the learning window (FrontRoomsLearningWindow, run-level like FirstSendDone): with
+///   LearningWindowEnabled (the game's switch; off here) it opens at the run's first placement and closes at the start of its 3rd
+///   warning episode (the hunter's WarnStage 0 to 1 or more while the Relay is out) or 600 s of game time after it (Tick runs its
+///   clock armed or not); the policy reads it for the dry spell, a hunter that implements IFrontRoomsRelayHunterLearning for the
+///   sweep's waypoint 1 and the lock-on beyond 9 m. LearningWindowChanged as it opens and as it closes.
+/// - TR5 (the caught card's WHY), the run's FrontRoomsCaughtCause (CaughtCause, run-level like the learning window): a visit
+///   begins with each placement (TryPlace, the tools' DebugPlaceOnMap) and with a handoff (a new Arrive placement for its
+///   device), from the call's cause, loudest kind and device id; a walk re-dispatch is the same visit, now for its device
+///   (Redirect); an Away or Disarm ends it. The game files the catch.
 /// Nothing calls this without FRONTROOMS_RELAY_V2.
 /// </summary>
 public sealed class FrontRoomsRelayDirector
@@ -169,11 +190,17 @@ public sealed class FrontRoomsRelayDirector
     readonly Vector3[] headingRing = new Vector3[HeadingSamples];
     int headingCount, headingNext;
     float headingClock;
+    // A97 item 8: the run's learning window, and the hunter's half of it (or null: today's numbers there).
+    readonly FrontRoomsLearningWindow learningWindow = new FrontRoomsLearningWindow();
+    readonly IFrontRoomsRelayHunterLearning hunterLearning;
+    // TR5: the run's caught-card record (the visit now on the map).
+    readonly FrontRoomsCaughtCause caughtCause = new FrontRoomsCaughtCause();
 
     public FrontRoomsRelayDirector(IFrontRoomsRelayHunter hunter, FrontRoomsRelayDirectorRules rules = null, int initialTier = 1)
     {
         this.hunter = hunter ?? throw new ArgumentNullException(nameof(hunter));
         hunterV3b = hunter as IFrontRoomsRelayHunterV3b;
+        hunterLearning = hunter as IFrontRoomsRelayHunterLearning;
 #if FRONTROOMS_RELAY_V2
         hunterV4b = hunter as IFrontRoomsRelayHunterV4b;
         if (hunterV4b != null)
@@ -236,6 +263,31 @@ public sealed class FrontRoomsRelayDirector
     public bool UsesV3b => hunterV3b != null;
 
     /// <summary>
+    /// A97 item 8 (50_lamp_territory.md 4.2): the run's learning window, read-only for telemetry and bots (IsOpen, Episodes,
+    /// ClosedBy, OpenedAt and Clock: its clock is every Tick's dt, so game time from this director's first tick). Run-level: Disarm
+    /// keeps it, a new run makes a new director.
+    /// </summary>
+    public FrontRoomsLearningWindow LearningWindow => learningWindow;
+
+    /// <summary>
+    /// TR5: the run's caught-card record (FrontRoomsCaughtCause): the visit now on the map and why it came, filed here at each
+    /// placement and handoff and ended at each Away and Disarm; the game files the catch (Catch) and reads the lines. Run-level:
+    /// Disarm keeps it, a new run makes a new director.
+    /// </summary>
+    public FrontRoomsCaughtCause CaughtCause => caughtCause;
+
+    /// <summary>
+    /// A97 item 8: the learning window may open (the game sets it at the run's start: the level profile's learningWindow, on, and
+    /// -learningWindowOff / -learningWindowOn). Off (the default here, so tools and tests that make a director keep today's numbers):
+    /// it never opens.
+    /// </summary>
+    public bool LearningWindowEnabled
+    {
+        get => learningWindow.Enabled;
+        set => learningWindow.Enabled = value;
+    }
+
+    /// <summary>
     /// V3b (Q2: "chosen along the player's recent heading, so walking forward doesn't dodge it"): the flat direction of the
     /// player's walk over the last HeadingSamples seconds when it covers at least HeadingMinMetres, else their flat look
     /// (+Z with neither).
@@ -278,6 +330,8 @@ public sealed class FrontRoomsRelayDirector
     /// With the device's point.
     /// </summary>
     public event Action<Vector3> QueuedCallOut;
+    /// <summary>A97 item 8: the learning window opened (at the run's first placement) or closed (its 3rd warning episode, or 600 s).</summary>
+    public event Action<FrontRoomsLearningWindow> LearningWindowChanged;
 
     /// <summary>
     /// The floor's start door has fully shut (RELAY 4, systems design P2): Armed and Away, 60 s RELAX. <paramref name="holdFirstCall"/>:
@@ -317,6 +371,8 @@ public sealed class FrontRoomsRelayDirector
         ResetEncounter();
         retry = 0f;
         sinceDrop = 0f;
+        // TR5: the floor's visit is over (the Relay is parked).
+        caughtCause.EndVisit();
     }
 
     /// <summary>
@@ -370,11 +426,13 @@ public sealed class FrontRoomsRelayDirector
         if (policy.FirstCallHeld) policy.HoldFirstCall(false);
         if (!policy.HasPendingCall && !policy.ForceCall(feet, 0, FrontRoomsRelayCallCause.Summon, false)) return false;
         var pending = policy.PendingCall;
-        var call = new FrontRoomsRelayCall(feet, 0, pending.Cause, pending.Explicit, pending.Queued, pending.AttentionAtCall);
+        var call = pending.At(feet, 0);
         if (!tools.PlaceOnMapForTools(call, feet, facing)) return false;
         retry = RetrySeconds;
         LastCall = call;
         LastPlacement = FrontRoomsRelayPlacement.Normal;
+        // TR5: a visit begins with this call (Summon's: a routine patrol).
+        caughtCause.BeginVisit(call);
         ResetEncounter();
         policy.SetOnMap(true);
         policy.ResolvePending(true, feet, 0);
@@ -401,7 +459,7 @@ public sealed class FrontRoomsRelayDirector
             {
                 // The handoff is placed first, so the call reports what really happened; a handoff with no Arrive walks.
                 var handoff = kind == FrontRoomsRelayRedispatchKind.Handoff
-                    && hunterV3b.Handoff(new FrontRoomsRelayCall(point, 0, FrontRoomsRelayCallCause.Handoff, true, false, policy.Attention), feet, eye, forward);
+                    && hunterV3b.Handoff(new FrontRoomsRelayCall(point, 0, FrontRoomsRelayCallCause.Handoff, true, false, policy.Attention, null, deviceId), feet, eye, forward);
                 var call = policy.RedispatchDevice(point, deviceId, handoff);
                 if (call != null)
                 {
@@ -410,6 +468,11 @@ public sealed class FrontRoomsRelayDirector
                     if (handoff) Handoffs++;
                     LastCall = call;
                     LastPlacement = FrontRoomsRelayPlacement.Normal;
+                    // TR5: a handoff is a new arrival (backstage, then a new Arrive placement for this device), so its visit is
+                    // the device's; the walk is the visit already on the map, now sent walking by this device, which is then why
+                    // it came (a sweep walked to broken glass reads GLASS BROKEN).
+                    if (handoff) caughtCause.BeginVisit(call);
+                    else caughtCause.Redirect(call);
                     Redispatched?.Invoke(call, handoff);
                     return true;
                 }
@@ -421,13 +484,16 @@ public sealed class FrontRoomsRelayDirector
 
     /// <summary>
     /// Once a frame, before the hunter's Tick: the run's tier, whether the player is in a sanctuary (InStairwell: gains 0,
-    /// the dry clock paused), and the player's feet, eye and look (only for Dispatch's "away and unseen").
+    /// the dry clock paused), and the player's feet, eye and look (only for Dispatch's "away and unseen"). Not armed (A97 item 8:
+    /// the game ticks it every frame of map play), it only runs the learning window's clock.
     /// </summary>
     public void Tick(float dt, int runTier, bool sanctuary, Vector3 playerFeet, Vector3 playerEye, Vector3 playerForward)
     {
         feet = playerFeet;
         eye = playerEye;
         forward = playerForward;
+        // A97 item 8: the learning window's clock is game time, armed or not; its episodes are the hunter's stage while it is out.
+        if (learningWindow.Tick(dt, learningWindow.IsOpen && policy.Armed && hunter.OnMap ? hunter.WarnStage : 0)) ApplyLearningWindow();
         if (!policy.Armed || dt <= 0f) return;
         SampleHeading(dt);
         tier = rules.ClampTier(runTier);
@@ -513,11 +579,25 @@ public sealed class FrontRoomsRelayDirector
         firstSendNext = false;
         LastCall = call;
         LastPlacement = placement;
+        // TR5: a visit begins with this placement: its call's cause, loudest kind and device id.
+        caughtCause.BeginVisit(call);
         ResetEncounter();
         policy.SetOnMap(true);
         policy.ResolvePending(true, call.Estimate, call.ErrorCells);
+        // A97 item 8: the learning window opens at the run's first placement (the run's first send in a station run), once; its
+        // handlers read this placement (LastCall, LastPlacement, Calls), before Dispatched.
+        if (learningWindow.Open()) ApplyLearningWindow();
         Dispatched?.Invoke(call, placement);
         return true;
+    }
+
+    // A97 item 8: the learning window opened or closed: the policy's dry spell and the hunter's half follow it.
+    void ApplyLearningWindow()
+    {
+        var open = learningWindow.IsOpen;
+        policy.SetLearningWindow(open);
+        if (hunterLearning != null) hunterLearning.LearningWindow = open;
+        LearningWindowChanged?.Invoke(learningWindow);
     }
 
     // V3a's stand-in for the quiet-player sweep (a hunter without V3b): along the player's look, never at the player.
@@ -612,6 +692,8 @@ public sealed class FrontRoomsRelayDirector
     void OnWentAway(FrontRoomsRelayAwayReason reason)
     {
         LastAwayReason = reason;
+        // TR5: the visit is over; the next placement begins the next.
+        caughtCause.EndVisit();
         ResetEncounter();
         // A Relay put on the map by tools while a call was pending was never this call's: the call stays pending.
         if (policy.Phase != FrontRoomsRelayDirectorPhase.Pending) policy.NotifyAway(reason);

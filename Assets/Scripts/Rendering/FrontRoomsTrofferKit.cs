@@ -96,6 +96,8 @@ public static class FrontRoomsTrofferKit
         PoolGridLensLevel = PoolGridLensDefault;
         live.Clear();
         pending.Clear();
+        pendingFrom.Clear();
+        spareLists.Clear();
         liveCount = 0;
         queryStamp = 0;
     }
@@ -280,7 +282,11 @@ public static class FrontRoomsTrofferKit
     static readonly System.Collections.Generic.Dictionary<long, System.Collections.Generic.List<LiveEntry>> live =
         new System.Collections.Generic.Dictionary<long, System.Collections.Generic.List<LiveEntry>>();
     static int liveCount, queryStamp;
-    static readonly System.Collections.Generic.List<LiveEntry> pending = new System.Collections.Generic.List<LiveEntry>(2);
+    // the lamps a query found moved, with the outer rectangle each was listed under (re-hashed after the walk), and the cell lists
+    // a moved lamp's old cells gave up (used again before a new one is made)
+    static readonly System.Collections.Generic.List<LiveEntry> pending = new System.Collections.Generic.List<LiveEntry>(32);
+    static readonly System.Collections.Generic.List<Rect> pendingFrom = new System.Collections.Generic.List<Rect>(32);
+    static readonly System.Collections.Generic.Stack<System.Collections.Generic.List<LiveEntry>> spareLists = new System.Collections.Generic.Stack<System.Collections.Generic.List<LiveEntry>>(64);
 
     /// <summary>Lamps registered and not yet seen gone (tools, tests).</summary>
     public static int LiveCount => liveCount;
@@ -333,9 +339,37 @@ public static class FrontRoomsTrofferKit
         for (var z = z0; z <= z1; z++)
         {
             var key = CellKey(x, z);
-            if (!live.TryGetValue(key, out var list)) { list = new System.Collections.Generic.List<LiveEntry>(2); live[key] = list; }
+            if (!live.TryGetValue(key, out var list))
+            {
+                list = spareLists.Count > 0 ? spareLists.Pop() : new System.Collections.Generic.List<LiveEntry>(2);
+                live[key] = list;
+            }
             Purge(list);
             list.Add(e);
+        }
+    }
+
+    // A moved lamp out of the lists of the cells its old outer rectangle covered (Insert listed it in each of them); a list it leaves
+    // empty leaves the hash and is kept for the next cell that needs one.
+    static void Unlist(LiveEntry e, Rect was)
+    {
+        int x0 = Mathf.FloorToInt(was.xMin / LiveCell), x1 = Mathf.FloorToInt(was.xMax / LiveCell);
+        int z0 = Mathf.FloorToInt(was.yMin / LiveCell), z1 = Mathf.FloorToInt(was.yMax / LiveCell);
+        for (var x = x0; x <= x1; x++)
+        for (var z = z0; z <= z1; z++)
+        {
+            var key = CellKey(x, z);
+            if (!live.TryGetValue(key, out var list)) continue;
+            // by reference, as List.Remove finds it (no equality comparer made for the first one)
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (!ReferenceEquals(list[i], e)) continue;
+                list.RemoveAt(i);
+                break;
+            }
+            if (list.Count > 0) continue;
+            live.Remove(key);
+            spareLists.Push(list);
         }
     }
 
@@ -398,8 +432,14 @@ public static class FrontRoomsTrofferKit
 
     /// <summary>
     /// The live lamps whose fixture comes within <paramref name="radius"/> of <paramref name="world"/> (XZ), written into
-    /// <paramref name="into"/> (no allocation); returns how many. A lamp its builder switched off (inactive) is skipped, a
+    /// <paramref name="into"/>; returns how many. No allocation, but where a moved lamp lands in a hash cell no lamp holds: that
+    /// cell's list (one a moved lamp's old cell gave up is used again first). A lamp its builder switched off (inactive) is skipped, a
     /// destroyed one leaves the hash, a moved one is measured again and re-hashed where it is.
+    /// The shed look's settle step (12-11, capture run 5: 88 bytes a lamp a call, in the plans' slices): the distance test's two
+    /// three-argument Mathf.Max calls bound to Max(params float[]), a new float[3] each, and are written out (the same result, bit
+    /// for bit, NaN included); a moved lamp keeps its entry (no new one, nor a new pending list) and leaves its old cells' lists for
+    /// the end of its new cells' lists, as the fresh entry that took its place did: every query returns the same lamps in the same
+    /// order as before.
     /// </summary>
     public static int LampsNear(Vector3 world, float radius, LiveLamp[] into)
     {
@@ -421,21 +461,26 @@ public static class FrontRoomsTrofferKit
                 if (!e.lens.gameObject.activeInHierarchy) continue;
                 if ((e.lens.transform.position - e.at).sqrMagnitude > 1e-4f)
                 {
-                    // moved (a chunk rebuilt or shifted): a fresh entry where it is now, this one retired
-                    var moved = new LiveEntry { lens = e.lens, root = e.root, parts = e.parts, plane = e.plane, stamp = queryStamp };
-                    moved.lamp.shape = e.lamp.shape;
-                    if (e.lightGiven)
+                    // moved (a chunk rebuilt or shifted, the map root's move): measured again where it is now, its Light sought
+                    // again unless its builder handed it over, and re-hashed after the walk (the lists are being read)
+                    pendingFrom.Add(e.lamp.outer);
+                    if (!e.lightGiven)
                     {
-                        moved.lamp.light = e.lamp.light;
-                        moved.lightSought = moved.lightGiven = true;
+                        e.lightSought = false;
+                        e.lamp.light = null;
                     }
-                    e.retired = true;
-                    Measure(moved);
-                    pending.Add(moved);   // hashed after the walk (the lists are being read)
-                    e = moved;
+                    Measure(e);
+                    pending.Add(e);
                 }
-                var dx = Mathf.Max(e.lamp.outer.xMin - world.x, 0f, world.x - e.lamp.outer.xMax);
-                var dz = Mathf.Max(e.lamp.outer.yMin - world.z, 0f, world.z - e.lamp.outer.yMax);
+                // max(a, 0, b) as Mathf.Max(params) takes it (the first, then each later one only if greater): no array
+                var dx = e.lamp.outer.xMin - world.x;
+                if (0f > dx) dx = 0f;
+                var dxFar = world.x - e.lamp.outer.xMax;
+                if (dxFar > dx) dx = dxFar;
+                var dz = e.lamp.outer.yMin - world.z;
+                if (0f > dz) dz = 0f;
+                var dzFar = world.z - e.lamp.outer.yMax;
+                if (dzFar > dz) dz = dzFar;
                 if (dx * dx + dz * dz > radius * radius) continue;
                 if (!e.lightSought)
                 {
@@ -451,10 +496,16 @@ public static class FrontRoomsTrofferKit
         return n;
     }
 
+    // The moved lamps re-hashed: each leaves the lists it was in and joins its new cells' lists at their end (Insert purges them first).
     static void FlushPending()
     {
-        for (var i = 0; i < pending.Count; i++) Insert(pending[i]);
+        for (var i = 0; i < pending.Count; i++)
+        {
+            Unlist(pending[i], pendingFrom[i]);
+            Insert(pending[i]);
+        }
         pending.Clear();
+        pendingFrom.Clear();
     }
 
     /// <summary>True for a renderer that carries the kit's lens or phone mesh (a lens this kit built).</summary>

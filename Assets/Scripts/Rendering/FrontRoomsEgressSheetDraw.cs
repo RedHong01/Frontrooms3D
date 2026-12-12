@@ -29,6 +29,12 @@ using System.Collections.Generic;
 ///   always did (the 12-06 sheet at 18:42 hung on a north wall, so north was up there too).
 /// - A route the level line ends at a key door (Plan.keyDoorEnd) stops short of that door, which is drawn in safety red with
 ///   its swing and glows, in place of a MATCH LINE (KeyDoorOf).
+/// - Labels and the way (关卡设计 12-11, the lost sheet's capture: YOU ARE HERE read as crossing the route, a key door merged into
+///   YOU ARE HERE): the route, its phosphor halo and each leg's reach past its turn are one mark for the labels, dashes and gaps
+///   alike (DrawRouteLine), so a label steps off the way; a key door on the reader's own cell, a way of one step that dashes cannot
+///   show, is reached by a leader, the route's line unbroken from YOU ARE HERE's ring through the door to its head just past the
+///   door (Leader). Nothing here takes the reader to be in the window's middle: the level line moves the lost sheet's window round
+///   them (LostSheetWindow, 15 x 9 and its turn kept, the reader 2 cells in from every edge).
 /// </summary>
 public sealed class FrontRoomsEgressSheetDraw
 {
@@ -60,6 +66,15 @@ public sealed class FrontRoomsEgressSheetDraw
     // The key door's leaf and arc, in safety red: A.12's door weights made heavier by about half (0.5 -> 0.7, 0.3 -> 0.45), so
     // the door the route stops at reads as marked beside every other door, in the route's own ink.
     const double KeyLeafW = 0.7, KeyArcW = 0.45;
+    // The leader through a key door on the reader's own cell (Leader): the route's weight and head, the line solid. Its head's
+    // broad end clears the wall's far face by LeaderClear when it goes wholly past the door (the leaf opens toward the reader:
+    // nothing stands beyond the door); with the leaf beyond the door, the head's tip passes that face by LeaderTip and its broad
+    // end stays on the reader's side, clear of the leaf.
+    const double LeaderClear = 0.6, LeaderTip = 1.0;
+    // A leg's reach past its turn, for the labels: the eye carries a dashed leg on by about a dash and a gap, so a label standing in
+    // line with a leg just past its corner reads as sitting on the way (关卡设计's capture 12-11, sheet A-31: YOU ARE HERE 1.6 mm off
+    // the ink, clear of the halo, read as crossing the route). That reach is a mark as the line is (DrawRouteLine).
+    const double RouteReach = RouteDash + RouteGap;
 
     // ---------------------------------------------------------------- input, atlas, output
     /// <summary>The call's data, plain (FrontRoomsEgressSheet.ToPlan fills it from its Input).</summary>
@@ -968,6 +983,13 @@ public sealed class FrontRoomsEgressSheetDraw
         var prevP = route[route.Count - 2];
         var ldx = Math.Sign(lastP[0] - prevP[0]);
         var ldy = Math.Sign(lastP[1] - prevP[1]);
+        // a key door on the reader's own cell (a route of two cells): a way of one step, which the dashes cannot show (stopped
+        // short of the door they end inside YOU ARE HERE's ring): a leader through the door instead
+        if (routeEnd == 5 && (n <= 2 || KeyDoorOnReaderCell()))
+        {
+            Leader(ldx, ldy);
+            return;
+        }
         if (routeEnd == 3)
         {
             lastP[0] += ldx * MatchLineOff;
@@ -993,7 +1015,49 @@ public sealed class FrontRoomsEgressSheetDraw
         // the start: out of YOU ARE HERE's ring (sheet A starts the route 5.5 mm from the dot)
         ClipStart(route, yahX, yahY, YahRing + 0.6);
         if (route.Count < 2) return;
-        DrawRouteDashed();
+        DrawRouteLine(false);
+    }
+
+    // The key door is a side of the reader's own cell (the edge north / east of keyAx, keyAy: that cell or the one beyond it).
+    bool KeyDoorOnReaderCell()
+    {
+        int x = plan.sheetX, y = plan.sheetY;
+        if (keyAx == x && keyAy == y) return true;
+        return keyEast ? keyAx + 1 == x && keyAy == y : keyAx == x && keyAy + 1 == y;
+    }
+
+    // The leader (关卡设计 12-11: the key door beside the reader merged into YOU ARE HERE and nothing read as a way): the route's
+    // own line, solid, from YOU ARE HERE's ring (joined to its stroke) through the key door's middle, ending just past the door in
+    // the route's head, red over the route's phosphor underprint: a way of one step reads "out by this door", lit or dark. The
+    // head goes wholly past the door when the leaf opens toward the reader; with the leaf beyond, its tip just passes the wall's
+    // far face (LeaderClear, LeaderTip); a head that would leave the plan box (a door on the window's edge) takes the second
+    // place; it never starts inside the ring. The route's points run to the door's middle (Route); the line keeps its legs.
+    void Leader(int ldx, int ldy)
+    {
+        var mid = route[route.Count - 1];
+        var wholly = keyOpensNear;
+        var past = WallT * 0.5 + (wholly ? LeaderClear + HeadLen : LeaderTip);
+        double tx = mid[0] + ldx * past, ty = mid[1] + ldy * past;
+        if (wholly && (tx < px0 || tx > px1 || ty < py0 || ty > py1))
+        {
+            wholly = false;
+            past = WallT * 0.5 + LeaderTip;
+            tx = mid[0] + ldx * past;
+            ty = mid[1] + ldy * past;
+        }
+        // the head's broad end outside the ring (a door the ring reaches): the tip moved on along the last leg
+        var ring = YahRing + YahRingW * 0.5;
+        var reach = (tx - yahX) * ldx + (ty - yahY) * ldy - HeadLen;
+        if (reach < ring)
+        {
+            tx += ldx * (ring - reach);
+            ty += ldy * (ring - reach);
+        }
+        route[route.Count - 1] = new[] { tx, ty };
+        ClipStart(route, yahX, yahY, YahRing);
+        log.Append("route: a leader through the key door on the reader's cell, its head " + (wholly ? "wholly past the door" : "just through the door") + "\n");
+        if (route.Count < 2) return;
+        DrawRouteLine(true);
     }
 
     // From an entry point to an edge crossing inside one cell, at right angles: a free start or an entry on the other kind of
@@ -1053,8 +1117,12 @@ public sealed class FrontRoomsEgressSheetDraw
         pts.Clear();
     }
 
-    // The dashed red route as one item (one coverage, no double blending at the corners), the head at its tip.
-    void DrawRouteDashed()
+    // The red route as one item (one coverage, no double blending at the corners), the head at its tip: dashed 3.5 / 2, or solid
+    // for the leader (Leader). The line and its phosphor halo (HaloMm round the ink) are one mark for the labels, dashes and gaps
+    // alike, and so is each leg's reach past its turn (RouteReach), so a label placed after it (EXIT, SECURITY DESK, YOU ARE HERE:
+    // PlaceNear, at a mark's weight) steps off the way instead of sitting in its gaps, on its halo or in line with a leg just past
+    // its corner; where nothing is in the way, every label keeps the place it had.
+    void DrawRouteLine(bool solid)
     {
         var tip = route[route.Count - 1];
         var prev = route[route.Count - 2];
@@ -1067,6 +1135,7 @@ public sealed class FrontRoomsEgressSheetDraw
         var phase = 0.0;
         var period = RouteDash + RouteGap;
         var h = RouteW * 0.5;
+        var lit = h + HaloMm;
         for (var i = 0; i + 1 < pts.Count; i++)
         {
             var a = pts[i]; var b = pts[i + 1];
@@ -1074,8 +1143,20 @@ public sealed class FrontRoomsEgressSheetDraw
             if (len < 1e-9) continue;
             var ux = Math.Sign(b[0] - a[0]);
             var uy = Math.Sign(b[1] - a[1]);
+            Occupy(Math.Min(a[0], b[0]) - lit, Math.Min(a[1], b[1]) - lit, Math.Max(a[0], b[0]) + lit, Math.Max(a[1], b[1]) + lit, true);
+            // the leg's reach on past a turn at either end (b before the stroke's last point, a after its first)
+            if (i + 2 < pts.Count)
+            {
+                double ex = b[0] + ux * RouteReach, ey = b[1] + uy * RouteReach;
+                Occupy(Math.Min(b[0], ex) - lit, Math.Min(b[1], ey) - lit, Math.Max(b[0], ex) + lit, Math.Max(b[1], ey) + lit, true);
+            }
+            if (i > 0)
+            {
+                double ex = a[0] - ux * RouteReach, ey = a[1] - uy * RouteReach;
+                Occupy(Math.Min(a[0], ex) - lit, Math.Min(a[1], ey) - lit, Math.Max(a[0], ex) + lit, Math.Max(a[1], ey) + lit, true);
+            }
             // the corner at a, when the dash runs through it (a miter join)
-            if (i > 0 && (phase % period) < RouteDash)
+            if (i > 0 && (solid || (phase % period) < RouteDash))
             {
                 acc.Rect(a[0] - h, a[1] - h, a[0] + h, a[1] + h);
                 glowRects.Add(new[] { a[0] - h, a[1] - h, a[0] + h, a[1] + h });
@@ -1083,17 +1164,16 @@ public sealed class FrontRoomsEgressSheetDraw
             var t = 0.0;
             while (t < len - 1e-9)
             {
-                var inPeriod = phase % period;
+                var inPeriod = solid ? 0.0 : phase % period;
                 double step;
                 if (inPeriod < RouteDash)
                 {
-                    step = Math.Min(RouteDash - inPeriod, len - t);
+                    step = solid ? len - t : Math.Min(RouteDash - inPeriod, len - t);
                     double qx0 = a[0] + ux * t, qy0 = a[1] + uy * t, qx1 = a[0] + ux * (t + step), qy1 = a[1] + uy * (t + step);
                     double rx0 = Math.Min(qx0, qx1) - (ux == 0 ? h : 0), rx1 = Math.Max(qx0, qx1) + (ux == 0 ? h : 0);
                     double ry0 = Math.Min(qy0, qy1) - (uy == 0 ? h : 0), ry1 = Math.Max(qy0, qy1) + (uy == 0 ? h : 0);
                     acc.Rect(rx0, ry0, rx1, ry1);
                     glowRects.Add(new[] { rx0, ry0, rx1, ry1 });
-                    Occupy(rx0 - 0.6, ry0 - 0.6, rx1 + 0.6, ry1 + 0.6, true);
                 }
                 else step = Math.Min(period - inPeriod, len - t);
                 t += step;
@@ -1130,7 +1210,9 @@ public sealed class FrontRoomsEgressSheetDraw
     // ---------------------------------------------------------------- labels: placed where they cover the least of the plan
     // Each label is tried at every position on a 1 mm grid within 10 mm of its mark (the box never on the mark itself) and goes
     // where covering the plan's walls, doors, symbols and route and standing off its mark cost least together; ties keep A.12's side
-    // (YOU ARE HERE right of the dot, sheet A). A 0.35 mm paper halo keeps a grid line under it from reading through.
+    // (YOU ARE HERE right of the dot, sheet A). A 0.35 mm paper halo keeps a grid line under it from reading through. The route
+    // (or the leader) is in the grids before the first label: its whole line out to its halo's edge and each leg's reach past its
+    // turn, a mark (DrawRouteLine).
     int[] sat, satMark;
     const double LabelHaloMm = 0.35;
     const int LabelCount = 3;
@@ -1572,7 +1654,9 @@ public sealed class FrontRoomsEgressSheetDraw
     // The way line from its clauses: in the language on screen (null when any template it uses has no row there), or in English.
     string Way(List<string> clauses, List<string> numbers, string goal, string sheet, bool language)
     {
-        var join = language ? Said(DraftJoin) : DraftJoin;
+        // The separator keeps English's ", " where the language's row equals it (de, es, fr, pt-BR, ru, ko: Say() leaves out a row that
+        // equals its English, since a missing row reads the same; 叙事设计 12-11), so those languages' way lines are not English whole.
+        var join = language ? (Said(DraftJoin) ?? DraftJoin) : DraftJoin;
         var round = language ? Said(goal) : goal;
         if (join == null || round == null) return null;
         var sb = new System.Text.StringBuilder();

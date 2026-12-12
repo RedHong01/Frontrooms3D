@@ -256,10 +256,11 @@ public static partial class FrontRoomsDoubleDoorKit
     }
 
     // ------------------------------------------------------------------ meshes (door space)
-    // Built once and shared by every door. UVs in metres, along the grain for the wood.
+    // Built once and shared by every door. UVs in metres, along the grain for the wood. On handhelds every mesh made here (the
+    // three builders' ToMesh) keeps no CPU copy (H17, FrontRoomsMemoryRelease: nothing reads them back).
     static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
 
-    static bool Cached(string key, out Mesh mesh) => meshes.TryGetValue(key, out mesh) && mesh != null;
+    static bool Cached(string key, out Mesh mesh) => meshes.TryGetValue(key, out mesh) && FrontRoomsMemoryRelease.Usable(mesh);
 
     /// <summary>The hinge centres (Bommer's DA spring hinge layout): a pair low, 60 mm over the leaf's bottom and 60 mm apart, one 150 mm under its top.</summary>
     public static float[] HingeCentres()
@@ -770,7 +771,7 @@ public static partial class FrontRoomsDoubleDoorKit
             mesh.SetTriangles(t, 0);
             mesh.RecalculateBounds();
             try { mesh.RecalculateTangents(); } catch (Exception) { }
-            return mesh;
+            return FrontRoomsMemoryRelease.Seal(mesh);
         }
     }
 }

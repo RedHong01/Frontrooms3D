@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 #if UNITY_IOS && !UNITY_EDITOR
 using System.Runtime.InteropServices;
 #endif
@@ -55,6 +56,7 @@ public static class FrontRoomsMobileHaptics
 
     public static void Play(Channel channel, Style style, float intensity = 1f)
     {
+        if (channel == Channel.Gameplay && PadRumbles) PadPulse(style, intensity);
         if (!FrontRoomsHandheld.Active) return;
         if (channel == Channel.Gameplay ? !GameplayEnabled : !ControlsEnabled) return;
         var now = FrontRoomsTouchMotion.Now;
@@ -64,14 +66,59 @@ public static class FrontRoomsMobileHaptics
         intensity = Mathf.Clamp01(intensity);
         Played?.Invoke(channel, style, intensity);
         if (!FrontRoomsHandheld.HapticsSupported) return;
-        Native(style, intensity);
+        // HAPTICS › STRENGTH (12-11): the pulse's own intensity scaled; a selection tick has no intensity and plays as it is.
+        Native(style, Mathf.Clamp01(intensity * FrontRoomsSettings.TouchHapticsPercent / 100f));
     }
 
     /// <summary>Plays beats at their delays (unscaled time: a pause does not stretch a pattern already started).</summary>
     public static void Pattern(Channel channel, params Beat[] beats)
     {
-        if (!FrontRoomsHandheld.Active || beats == null || beats.Length == 0) return;
+        if (beats == null || beats.Length == 0) return;
+        if (!FrontRoomsHandheld.Active && !(channel == Channel.Gameplay && PadRumbles)) return;
         Runner.Queue(channel, beats);
+    }
+
+    // ------------------------------------------------------------- a pad's rumble
+
+    /// <summary>
+    /// CONTROLLER VIBRATION (12-11, research/interaction/controls_settings/10_research.md §5 item 15): the world's moments (the
+    /// Gameplay channel: doors, glass, being seen, caught) also rumble a pad in use on a desktop, as the row and VIBRATION STRENGTH
+    /// set them. Never the Controls channel (a menu press, the run click), never while the keyboard and mouse are in use (the
+    /// checklist's rule), never on a handheld (Unity drives no pad's motors on iOS; the phone has its own haptics there). Some
+    /// pads take no rumble at all: Unity lists it for PlayStation pads on a Mac and Xbox pads on Windows.
+    /// </summary>
+    public static bool PadRumbles => !FrontRoomsHandheld.Active && FrontRoomsSettings.PadRumble
+        && FrontRoomsInput.DeviceInUse == FrontRoomsInput.Device.Gamepad && Gamepad.current != null;
+
+    static float padStopAt = -1f;
+
+    // A short pulse per style on the two motors (low: the heavy one; high: the light one), its length the style's.
+    static void PadPulse(Style style, float intensity)
+    {
+        var pad = Gamepad.current;
+        if (pad == null) return;
+        float low, high, seconds;
+        switch (style)
+        {
+            case Style.Heavy: low = .75f; high = .85f; seconds = .16f; break;
+            case Style.Medium: low = .4f; high = .5f; seconds = .1f; break;
+            case Style.Rigid: low = .15f; high = .6f; seconds = .05f; break;
+            case Style.Soft: low = .35f; high = .1f; seconds = .12f; break;
+            case Style.Selection: low = 0f; high = .2f; seconds = .03f; break;
+            default: low = .12f; high = .3f; seconds = .06f; break;
+        }
+        var k = Mathf.Clamp01(intensity) * FrontRoomsSettings.PadRumblePercent / 100f;
+        try { pad.SetMotorSpeeds(low * k, high * k); }
+        catch (Exception) { return; }
+        padStopAt = Mathf.Max(padStopAt, FrontRoomsTouchMotion.Now + seconds);
+        Runner.Ensure();
+    }
+
+    static void StopPad()
+    {
+        padStopAt = -1f;
+        try { Gamepad.current?.ResetHaptics(); }
+        catch (Exception) { }
     }
 
     // ------------------------------------------------------------- moments
@@ -115,6 +162,7 @@ public static class FrontRoomsMobileHaptics
     {
         lastPulse[0] = lastPulse[1] = -10f;
         Runner.Clear();
+        if (padStopAt > 0f) StopPad();
     }
 
     // -------------------------------------------------------------- native
@@ -188,14 +236,17 @@ public static class FrontRoomsMobileHaptics
         static Runner instance;
         readonly List<(float at, Channel channel, Beat beat)> queue = new List<(float, Channel, Beat)>();
 
+        public static void Ensure()
+        {
+            if (instance != null) return;
+            var go = new GameObject("FrontRooms haptics") { hideFlags = HideFlags.HideAndDontSave };
+            DontDestroyOnLoad(go);
+            instance = go.AddComponent<Runner>();
+        }
+
         public static void Queue(Channel channel, Beat[] beats)
         {
-            if (instance == null)
-            {
-                var go = new GameObject("FrontRooms haptics") { hideFlags = HideFlags.HideAndDontSave };
-                DontDestroyOnLoad(go);
-                instance = go.AddComponent<Runner>();
-            }
+            Ensure();
             var now = FrontRoomsTouchMotion.Now;
             foreach (var b in beats) instance.queue.Add((now + Mathf.Max(0f, b.Delay), channel, b));
         }
@@ -205,9 +256,13 @@ public static class FrontRoomsMobileHaptics
             if (instance != null) instance.queue.Clear();
         }
 
+        // A pad's pulse ends on time, and at once when the window loses focus (no motor left running behind another app).
+        void OnApplicationFocus(bool focused) { if (!focused && padStopAt > 0f) StopPad(); }
+
         void Update()
         {
             var now = FrontRoomsTouchMotion.Now;
+            if (padStopAt > 0f && now >= padStopAt) StopPad();
             for (var i = queue.Count - 1; i >= 0; i--)
             {
                 if (queue[i].at > now) continue;

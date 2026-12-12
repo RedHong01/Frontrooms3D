@@ -255,7 +255,7 @@ public static partial class FrontRoomsInteractableKit
         {
             // Run and Exit have no map windows yet; until their meshes exist they borrow the steel member.
             var buildAs = member == WindowMember.Lobby ? WindowMember.Lobby : WindowMember.Office;
-            if (!PlaceholderMeshes.TryGetValue(buildAs, out var mesh) || mesh == null)
+            if (!PlaceholderMeshes.TryGetValue(buildAs, out var mesh) || !FrontRoomsMemoryRelease.Usable(mesh))
                 PlaceholderMeshes[buildAs] = mesh = buildAs == WindowMember.Lobby ? BuildWood() : BuildSteel();
             if (!PlaceholderMaterials.TryGetValue(member, out var mats) || mats == null || mats[0] == null)
             {
@@ -581,7 +581,7 @@ public static partial class FrontRoomsInteractableKit
                 for (var i = 0; i < tris.Length; i++) mesh.SetTriangles(tris[i], i);
                 mesh.RecalculateTangents();
                 mesh.RecalculateBounds();
-                return mesh;
+                return FrontRoomsMemoryRelease.Seal(mesh);   // H17: no CPU copy on handhelds (nothing reads it back)
             }
         }
     }

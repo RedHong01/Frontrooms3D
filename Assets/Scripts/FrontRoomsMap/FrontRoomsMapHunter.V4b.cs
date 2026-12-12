@@ -35,7 +35,9 @@ public interface IFrontRoomsRelayHunterV4b
 ///   from the G3 gate, off at sightRange 0.
 /// - G3 gate, per lock-on: the meter stays at 0.9 or less until stage 1 or more has run 3 s and stage 2 has run 1 s, both
 ///   unbroken. Held over 1.5 s it drops the stare and takes a cautious look at the glimpse point. Every hold is logged
-///   (GateHolds, GateHoldLogged).
+///   (GateHolds, GateHoldLogged). A97 item 8: inside the run's learning window the meter is also held at 0.9 while the player is
+///   beyond CloseLockOnMetres (LearningCapsV2): no gate hold is logged, held over 1.5 s it only drops the stare; a gate hold under
+///   way ends ("gate met") as the gate is met, whatever cap still holds the meter.
 /// - "Almost" (meter 0.5): it stops (AlmostSeen), the head tracks; a meter that starts to drain from 0.5 or more ends in a
 ///   cautious look at the glimpse point.
 /// - Lock-on: TargetAcquired, then a committed hold (0.7 s; 1.7 s on the first lock-on of a visit within 9 m, C37, Red
@@ -399,8 +401,9 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV4b
         if (InChase) return;
         var rate = FillRateV2(playerEye);
         // The gate is per lock-on and touch is exempt; under FADE and in Withdraw lock-on is only within 6 m, past the hard end never.
+        // A97 item 8: inside the run's learning window only within C37's 9 m (LearningCapsV2, FrontRoomsMapHunter.FirstLesson.cs).
         var gated = !touchV2 && !GateOpenV2;
-        var capped = gated || !ChaseAllowedV2(playerFeet);
+        var capped = gated || !ChaseAllowedV2(playerFeet) || LearningCapsV2(playerFeet);
         var cap = capped ? GateLevel : 1f;
         if (rate > 0f)
         {
@@ -431,6 +434,9 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV4b
                 gateHoldAtV2 = clock;
                 GateHolds++;
             }
+            // A97 item 8: the gate met while another cap still holds the meter (the learning window beyond 9 m, FADE's 6 m): the G3
+            // hold ends now, so its seconds are the gate's own.
+            else if (!gated && gateHoldingV2) EndGateHoldV2("gate met");
             if (capHeldV2 > GateHoldSeconds && !stareDroppedV2)
             {
                 stareDroppedV2 = true;

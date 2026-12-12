@@ -941,6 +941,8 @@ public sealed class FrontRoomsWindowFoil : MonoBehaviour
     static Material Copper => FrontRoomsSurfaces.Lit("Window foil / copper", new Color(.78f, .48f, .30f), .55f, 1f);
 
     // =========================================================================================== meshes (once per tier)
+    // On handhelds each part mesh keeps no CPU copy (H17, FrontRoomsMemoryRelease: only their bounds are read here). The leads
+    // (NewMesh) never: Tube writes them again at every state change.
     sealed class Parts
     {
         public bool phone;
@@ -950,7 +952,7 @@ public sealed class FrontRoomsWindowFoil : MonoBehaviour
         public static Parts For(bool phone)
         {
             var i = phone ? 1 : 0;
-            if (cache[i] != null && cache[i].block != null) return cache[i];
+            if (cache[i] != null && FrontRoomsMemoryRelease.Usable(cache[i].block)) return cache[i];
             var p = new Parts { phone = phone };
             p.block = BuildBlock(phone);
             p.contactSwitch = BuildSwitch(phone);
@@ -1304,7 +1306,7 @@ public sealed class FrontRoomsWindowFoil : MonoBehaviour
             for (var i = 0; i < tris.Length; i++) mesh.SetTriangles(tris[i], i);
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
-            return mesh;
+            return FrontRoomsMemoryRelease.Seal(mesh);
         }
     }
 }

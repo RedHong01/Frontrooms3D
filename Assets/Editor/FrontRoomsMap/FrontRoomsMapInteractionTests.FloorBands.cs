@@ -348,9 +348,9 @@ public static partial class FrontRoomsMapInteractionTests
             if (s == ModuleLamp.Off) strongOff++;
             if (l != ModuleLamp.Auto && md == ModuleLamp.Auto) bad.Add("Medium leaves Light's " + cell);
             if (s == ModuleLamp.Auto) bad.Add("Strong leaves " + cell);
-            if ((s == ModuleLamp.Off) != (l != ModuleLamp.Auto)) bad.Add("Strong's Off is not Light's set at " + cell);
+            if (s != ModuleLamp.Dim) bad.Add("Strong gives " + s + " at " + cell + " (A97: every Pressure lamp Dim, none Off)");
         }
-        var shares = Math.Abs(light / (double)total - .25) < .03 && Math.Abs(medium / (double)total - .5) < .03 && strong == total && Math.Abs(strongOff / (double)total - .25) < .03;
+        var shares = Math.Abs(light / (double)total - .25) < .03 && Math.Abs(medium / (double)total - .5) < .03 && strong == total && strongOff == 0;
         Check(bad.Count == 0 && shares,
             label + total + " Pressure cells: Light darkens " + light + ", Medium " + medium + ", Strong " + strong + " (" + strongOff + " Off); Calm Steady and Approach / Mid left alone at every strength"
             + (bad.Count > 0 ? ": " + string.Join("; ", bad.Take(4).ToArray()) : ""));

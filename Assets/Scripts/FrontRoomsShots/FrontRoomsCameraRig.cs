@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>What a shot is, for listeners (the sound chat's snapshots, the visual chat's post).</summary>
-public enum ShotKind { KeyPickup, Unlock, Open, Rattle, Glass, Climb, DoorBreak, Caught, Inspect }   // append-only (sound and touch read it by name)
+public enum ShotKind { KeyPickup, Unlock, Open, Rattle, Glass, Climb, DoorBreak, Caught, Inspect, PhoneTake }   // append-only (sound and touch read it by name)
 
 /// <summary>How a shot may end early.</summary>
 [Flags]

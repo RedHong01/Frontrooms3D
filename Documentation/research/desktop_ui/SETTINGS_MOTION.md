@@ -81,3 +81,13 @@ Desktop E1–E3 at 1080p: VL487 FLAG (`images/vl487_settings_motion_desktop.jpg`
 - 交互设计: `FrontRoomsDesktopSettingsView.cs`, `FrontRoomsTouchControlsView.cs`, `FrontRoomsKeyMapView.cs` (+ `.Pad.cs`), `FrontRoomsLanguageStrip.cs`: row heights, the second line, the unfold, the graph inside the row, the callout bar.
 - 设置菜单与画质预设: `FrontRoomsSettingsMenu.cs`: the note strings per choice, the preview column, the strings for the language preview.
 - 叙事设计: every new note and sentence. 平面视觉: type, sizes and this spec; the per-language TV graphic and sheets if Red wants them.
+
+## Device switch: now vs A7.4 (平面视觉, 2026-12-11)
+
+Red asked on 12-10 at 17:39 to see what the controller glyphs and the device switch look like today. 交互设计 filmed main b79643ab on the desktop path at 1080p60, with the real macOS pad layouts (Xbox, PlayStation, Nintendo; frames and timing in `~/FrontRoomsInteractionWork/glyph_film/`). `images/vl576_device_switch_preview.mp4` (94 s, silent) shows all 18 switches, each in real time and then slowed. Beside each one is the same moment under appendix A7.4 of the settings motion spec: a part that stays keeps full strength, and whatever changes, comes, goes or moves fades through in place (old seen 1 − OutCubic(t/0.05), new seen OutCubic((t − 0.03)/0.09), done by 0.12 s, alpha = seen^2.2). The A7.4 side is a mock built from the recorded frames, not the game (`W/iconography/device_switch/tools/switch_preview.py`). Sheets: `images/vl576_device_switch_{terminal,phone,settings}.jpg`.
+
+- **Terminal prompt (E · SIGN IN), all six switches:** the keycap turns into a line of plain text showing the old key (`E · SIGN IN`) and fades over 4–6 frames. The prompt is then blank for 7–9 frames, and the new keycap fades in over 16: 29 frames (0.48 s) in all. Meanwhile the crosshair eye shuts, turns into a dot, and opens again.
+- **Phone hints, all six:** all three rows vanish for 18 frames (0.30 s), then fade in over 16 (0.27 s).
+- **Settings key map, all six:** the tabs, the ACTIVE tag and the hint bar cut on the press frame, one frame before the device log. The tab words jump 14 px because the LB / RB chips are wider than Q / E.
+- **Found by 交互设计 while filming:** a new CONNECTED notice is swallowed while the previous one is still up.
+- **Open (Red decides, then 交互设计 builds):** A7.4's in-place switch for all three surfaces. The tab words could also get fixed slots, so that a switch changes only the two end chips.

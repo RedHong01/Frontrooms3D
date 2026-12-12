@@ -1,0 +1,217 @@
+{
+  "_about": "VISITOR REGISTER, de (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand.",
+  "program": "VISITOR REGISTER",
+  "titles": {
+    "main": "Hauptmenü",
+    "doc": "Seite lesen",
+    "list": "Schlüsselliste",
+    "help": "Hilfe"
+  },
+  "main": {
+    "headline": "POSTEN",
+    "second": "ANMELDEN",
+    "secondNone": "ANMELDEN",
+    "listItem": "Schlüsselliste",
+    "listMessage": "Sehen, wo welcher Schlüssel hängt.",
+    "helpItem": "Hilfe",
+    "helpMessage": "Sehen, welche Taste was tut."
+  },
+  "memos": [
+    {
+      "index": "Anmelden",
+      "date": "{DATE_NOW}",
+      "message": "Als Besucher anmelden.",
+      "head": [
+        {
+          "label": "Ort:",
+          "value": "Sicherheitsposten, Haupteingang"
+        },
+        {
+          "label": "Datum:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "Zeit:",
+          "value": "{CLOCK}"
+        }
+      ],
+      "body": [
+        "Das VISITOR-Telefon des Nachtwächters liegt am Sicherheitsposten.",
+        "Zuerst an sich nehmen: Mit dem Telefon in der Hand funktioniert das Terminal.",
+        "",
+        "Dann anmelden und den Schlüsselschrank an der Wand hinter diesem Posten entsperren."
+      ],
+      "sign": "Sicherheitsdienst"
+    },
+    {
+      "index": "Schlüsselschrank entsperren",
+      "date": "{DATE_NOW}",
+      "message": "Den Schlüsselschrank hinter diesem Posten entsperren.",
+      "head": [
+        {
+          "label": "Schr.:",
+          "value": "Schlüsselschrank 1, Wand hinter dem Posten"
+        },
+        {
+          "label": "Stand:",
+          "value": "Gesperrt"
+        }
+      ],
+      "body": [
+        "Zuerst das VISITOR-Telefon des Nachtwächters vom Sicherheitsposten nehmen.",
+        "Der Schrank wird von hier aus entsperrt, mit dem VISITOR-Telefon in der Hand."
+      ],
+      "sign": "Sicherheitsdienst"
+    },
+    {
+      "index": "D.K., Sicherheit  Nach Dienstschluss",
+      "date": "{DATE_BACK4}",
+      "message": "Mitteilung von D.K., Sicherheit, lesen.",
+      "head": [
+        {
+          "label": "Von:",
+          "value": "D.K., Sicherheit"
+        },
+        {
+          "label": "An:",
+          "value": "Alle Mieter"
+        },
+        {
+          "label": "Datum:",
+          "value": "{DATE_BACK4}"
+        },
+        {
+          "label": "Betr.:",
+          "value": "Nach Dienstschluss"
+        }
+      ],
+      "body": [
+        "Nach Dienstschluss ist der Haupteingang verschlossen.",
+        "Bitte am Sicherheitsposten ein- und austragen.",
+        "",
+        "Alle Schlüssel müssen ausgetragen werden.",
+        "",
+        "Der Sicherheitsdienst geht von 2300 bis 0700 stündlich Streife."
+      ],
+      "sign": "D.K."
+    },
+    {
+      "index": "R.M., Haustechnik  Verhalten bei Feueralarm",
+      "date": "{DATE_NOW}",
+      "message": "Mitteilung von R.M., Haustechnik, lesen.",
+      "head": [
+        {
+          "label": "Von:",
+          "value": "R.M., Haustechnik"
+        },
+        {
+          "label": "An:",
+          "value": "Alle Mieter"
+        },
+        {
+          "label": "Datum:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "Betr.:",
+          "value": "Verhalten bei Feueralarm"
+        }
+      ],
+      "body": [
+        "Bei Feueralarm gehen, nicht rennen. Dem ausgehängten Plan zu Treppe A folgen.",
+        "Bei Alarm prüft ein Etagenwart jeden Raum.",
+        "",
+        "Wer ein Fenster einschlägt, löst den Alarm aus.",
+        "",
+        "Nächste Übung: {DRILL_WEEKDAY}, {DRILL_DAY}. {DRILL_MONTH}, um 10:00 Uhr."
+      ],
+      "sign": "R.M."
+    }
+  ],
+  "list": {
+    "heading": "Schlüsselliste      Posten: HAUPTEINGANG      Datum: {DATE_NOW}",
+    "columns": [
+      "Haken",
+      "Schlüssel",
+      "Ebene",
+      "Form",
+      "Status"
+    ],
+    "jobs": [
+      {
+        "job": "08",
+        "document": "Foyertüren (öffnet den Empfang)",
+        "owner": "Ebene 0",
+        "pages": "Rund",
+        "status": "Gesperrt",
+        "message": "Hängt an Haken 8 des Schlüsselschranks hinter diesem Posten."
+      },
+      {
+        "job": "11",
+        "document": "Treppe A (der Weg nach unten)",
+        "owner": "Ebene 0",
+        "pages": "Lang",
+        "status": "Gesperrt",
+        "message": "Hängt an Haken 11 des Schlüsselschranks hinter diesem Posten."
+      },
+      {
+        "job": "--",
+        "document": "Treppenschlüssel, untere Etagen",
+        "owner": "Jede",
+        "pages": "Lang",
+        "status": "An jedem Posten",
+        "message": "Jede Etage hat ihren Treppenschlüssel am eigenen Sicherheitsposten."
+      }
+    ]
+  },
+  "help": {
+    "heading": "Tasten",
+    "rows": [
+      {
+        "action": "Move",
+        "text": "Eintrag wählen"
+      },
+      {
+        "action": "Side",
+        "text": "Vorheriger oder nächster"
+      },
+      {
+        "action": "Select",
+        "text": "Gewählten Eintrag öffnen"
+      },
+      {
+        "action": "Page",
+        "text": "Vorherige oder nächste Seite"
+      },
+      {
+        "action": "Cancel",
+        "text": "Einen Schritt zurück"
+      },
+      {
+        "action": "Exit",
+        "text": "{PROGRAM} verlassen"
+      },
+      {
+        "action": "Help",
+        "text": "Diese Hilfe"
+      }
+    ]
+  },
+  "words": {
+    "help": "Hilfe",
+    "select": "Wählen",
+    "cancel": "Abbruch",
+    "exit": "Ende",
+    "page": "Seite",
+    "softSelect": "Enter",
+    "softCancel": "Abbruch",
+    "softHelp": "Hilfe",
+    "more": "Mehr:",
+    "memoOf": "Seite {N} von {M}"
+  },
+  "refusals": {
+    "notAuthorized": "Nicht berechtigt: Nur der Sicherheitsdienst kann die Schlüsselliste ändern.",
+    "topOfData": "Anfang der Liste: nichts vor dieser Seite.",
+    "bottomOfData": "Ende der Liste: nichts nach dieser Seite."
+  }
+}

@@ -91,6 +91,7 @@ The language's own name is always written. A mark never stands alone. Colour nev
 | 한국어 | Noto Sans KR Bold 18 | Noto Serif KR | Noto Sans KR Bold |
 
 - **Bayon's stand-in is Oswald Bold at 0.85 × the size.** At 17 px its caps are 13.8 px against Bayon 20's 13.9, and `RESOLUTION` is 2 % wider. Roboto Condensed Bold 20 is 25 % wider. Oswald is already in `Fonts/Period1990`.
+- **Floors follow the caps too** (12-11, the touch USE verb, VL581). Where a Bayon label has a size floor, Oswald Bold's floor is 0.85 × it, rounded down to a whole size: Bayon 11 pt (7.65 pt of caps, iOS's 11 pt minimum by cap height) gives Oswald Bold 9 pt (7.3 pt of caps). At Bayon's own floor, Oswald would carry 16 % more caps than English. CJK keeps its own floor (phone 12 pt).
 - **Noto Serif CJK is the same design as Source Han Serif**, Source Serif's family. Figma has it under the Noto name.
 - **Files, not sprites.** One name subset and one token subset per CJK language, each in its own region's forms, always loaded. CID CFF fonts do not merge, so the tokens cannot share one file.
 - **Sources:** Noto Sans SC and Noto Serif SC are on this Mac and have no Hangul (read from their cmaps). Needed for the first 9 languages: Noto Sans JP, Noto Serif JP, Noto Sans KR and Noto Serif KR. Needed with 繁體中文: Noto Serif TC and Noto Sans TC. A SC face cannot stand in for 繁體中文 or 日本語, because each name keeps its own region's forms. Downloads need Red's OK. Real text stays sharp at every render size; a sprite does not.

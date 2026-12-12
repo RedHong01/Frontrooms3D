@@ -49,6 +49,12 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     RectTransform root, listMask, listContent, detail, peekLayer, tabsRoot;
     CanvasGroup overlayGroup;
     Image sheet, preview2Frame, veil;
+    // The centred content frame (Red 12-11 22:59): the HUD's frame when the game passes it, the backing that carries the root's
+    // opaque Ink out to the screen's edges, the layers that stay full screen, and the inset last applied.
+    RectTransform contentFrame;
+    Image backing;
+    readonly List<RectTransform> fullScreen = new List<RectTransform>(3);
+    float frameInset = -1f;
     Image[] frameEdges; // the picture frame's 1 px ring, drawn alone under a live picture (FramePicture)
     // ESC's open and close (OpenSheet, CloseSheet): the glass, the frame fading in place, the rows dealt as E deals them.
     const float GlassS = .32f, FrameInAt = .03f, FrameInS = .09f, FrameOutS = .05f, CloseSpread = .04f, CloseStep = .008f;
@@ -114,6 +120,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         if (bar == null) return;
         prompts.Clear();
         if (pageOpen) PagePrompts();
+        else if (DisplayHolds) DisplayPrompts();
         else if (LanguageGridHasKeys)
         {
             // LANGUAGE's grid (VL487 D-7): its own CHOOSE (← → and ↑ ↓ through its 5 x 2) and SET, and the way out of it.
@@ -152,7 +159,8 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         prompts.Add(new Prompt(PromptRole.Choose, "{0}  CHOOSE"));
         prompts.Add(new Prompt(PromptRole.Change, "{0}  CHANGE", row != null && Steps(row)));
         prompts.Add(new Prompt(PromptRole.Tabs, "{0}  GROUP"));
-        prompts.Add(new Prompt(PromptRole.Reset, "{0}  DEFAULT", row != null && Steps(row) && row.Kind != Kind.Language));
+        // DISPLAY's rows have no default (12-11): their DEFAULT chip stays at 40 %.
+        prompts.Add(new Prompt(PromptRole.Reset, "{0}  DEFAULT", row != null && Steps(row) && row.Kind != Kind.Language && !IsDisplayRow(row)));
         if (PictureShown && confirm != "{0}  PREVIEW") prompts.Add(new Prompt(PromptRole.Extra, "{0}  PREVIEW"));
         prompts.Add(new Prompt(PromptRole.Restart, "{0}  END RUN"));
     }
@@ -167,6 +175,8 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         if (row.Kind == Kind.Language) return languageStrip.HighlightedLanguage != FrontRoomsLanguage.Current ? "{0}  SET" : "{0}  OPEN";
         if (pad && row.Visual && row.Kind != Kind.Switch) return "{0}  PREVIEW";
         if (Opens(row) && openRow != Focus) return "{0}  OPEN";
+        // APPLY DISPLAY works while the draft differs from the screen (12-11).
+        if (row.Key == FrontRoomsSettingsMenu.Key.ApplyDisplay) { live = FrontRoomsDisplay.DraftDiffers; return "{0}  APPLY"; }
         if (row.Kind == Kind.Switch || row.Target != null) return "{0}  CHANGE";
         if (row.Key == FrontRoomsSettingsMenu.Key.PadDefaults || row.Key == FrontRoomsSettingsMenu.Key.KeyDefaults
             || (row.Kind == Kind.Action && row.Key == FrontRoomsSettingsMenu.Key.ResetGraphics)) return "{0}  ALL DEFAULTS";
@@ -174,8 +184,8 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         return "{0}  CHANGE";
     }
 
-    // ← → change this row: a switch, segments, a slider, LANGUAGE's rail.
-    static bool Steps(Row r) => r.Kind == Kind.Switch || r.Kind == Kind.Segments || r.Kind == Kind.Slider || r.Kind == Kind.Language;
+    // ← → change this row: a switch, segments, a slider, a picker, LANGUAGE's rail.
+    static bool Steps(Row r) => r.Kind == Kind.Switch || r.Kind == Kind.Segments || r.Kind == Kind.Slider || r.Kind == Kind.Picker || r.Kind == Kind.Language;
 
     // A map has the keys: listening (any button binds, so only the way out), asking (SWAP or CANCEL), or choosing its actions.
     void PagePrompts()
@@ -238,6 +248,12 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     readonly List<RowView> views = new List<RowView>();
     List<Row> rows;
     string signature;
+    // FrontRoomsDisplay.Revision as last drawn: a phase, the countdown's second or a change made outside the menu redraws (12-11).
+    int displayRevision = -1;
+    // The list width the rows were built for, the width laid out last and since when (12-11 review): a window edge dragged with
+    // the sheet open rebuilds the rows once the width has rested 0.1 s, not every frame of the drag.
+    int builtWidth = -1, laidWidth = -1;
+    float laidSince;
     float scroll, contentH;
     int dragRow = -1;
     bool open;
@@ -288,7 +304,10 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
 
     // ------------------------------------------------------------- build
 
-    public static FrontRoomsDesktopSettingsView Create(Transform overlay, Transform canvasRoot, Font bayon, Font mono, Font serif, Camera cam)
+    /// <param name="contentFrame">The HUD's centred content frame (FrontRooms3DGame.HudContentFrame, 关卡设计 12-11): on a view wider than
+    /// 16:9 the sheet's content stands inside its width. Optional: without it the sheet computes the same rule.</param>
+    public static FrontRoomsDesktopSettingsView Create(Transform overlay, Transform canvasRoot, Font bayon, Font mono, Font serif, Camera cam,
+        RectTransform contentFrame = null)
     {
         var go = new GameObject("Settings sheet (desktop)", typeof(RectTransform));
         // Beside the game's 'Menu' overlay, not in it (ESC 2): the game switches 'Menu' off on the close's press frame and the
@@ -298,6 +317,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         var v = go.AddComponent<FrontRoomsDesktopSettingsView>();
         v.menu = overlay;
         v.bayon = bayon; v.mono = mono; v.serif = serif; v.cam = cam;
+        v.contentFrame = contentFrame;
         // (Not ??: a missing component is Unity's fake null.)
         v.overlayGroup = overlay.GetComponent<CanvasGroup>();
         if (v.overlayGroup == null) v.overlayGroup = overlay.gameObject.AddComponent<CanvasGroup>();
@@ -318,6 +338,12 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         sheet.color = Ink;
         // Its own group: the peek hides the sheet with it (it no longer sits in 'Menu'), and a close lifts with no raycasts.
         sheetGroup = gameObject.AddComponent<CanvasGroup>();
+        // The root's opaque Ink carried to the screen's edges, behind the frost, for when the content stands in its centred frame
+        // (12-11 22:59): the margins take the pointer and hide the game camera's screen as the frame does.
+        backing = Img(root, Ink, 1f);
+        backing.raycastTarget = true;
+        backing.rectTransform.anchorMin = Vector2.zero; backing.rectTransform.anchorMax = Vector2.one; backing.rectTransform.offsetMin = backing.rectTransform.offsetMax = Vector2.zero;
+        fullScreen.Add(backing.rectTransform);
         frost = new GameObject("Paused frame (frosted)", typeof(RectTransform)).AddComponent<RawImage>();
         frost.transform.SetParent(root, false);
         frost.raycastTarget = false;
@@ -325,6 +351,9 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         frost.rectTransform.anchorMin = Vector2.zero; frost.rectTransform.anchorMax = Vector2.one; frost.rectTransform.offsetMin = frost.rectTransform.offsetMax = Vector2.zero;
         veil = Img(root, Ink, .86f);
         veil.rectTransform.anchorMin = Vector2.zero; veil.rectTransform.anchorMax = Vector2.one; veil.rectTransform.offsetMin = veil.rectTransform.offsetMax = Vector2.zero;
+        fullScreen.Add(frost.rectTransform);
+        fullScreen.Add(veil.rectTransform);
+        FitContentFrame();
         title = Txt(root, "SETTINGS", bayon, 88, Paper, TextAnchor.UpperLeft);
         Place(title.rectTransform, M, 56f, 900f, 96f);
         titleGroup = title.gameObject.AddComponent<CanvasGroup>();
@@ -413,9 +442,9 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         hints = Txt(root, "", mono, 13, new Color(Paper.r, Paper.g, Paper.b, .75f), TextAnchor.LowerLeft);
         hints.rectTransform.anchorMin = hints.rectTransform.anchorMax = Vector2.zero; hints.rectTransform.pivot = Vector2.zero;
         hints.rectTransform.anchoredPosition = new Vector2(M, M - 8f); hints.rectTransform.sizeDelta = new Vector2(1200f, 20f);
-        // RESUME (the old BACK) and END RUN: keyline buttons, paper word, no fill (yellow means focus only on a settings page;
-        // 平面视觉 fix 2). The desktop pause is this page (Red, 2026-10-24), so they carry the PAUSED card's two actions; END RUN
-        // (the phone's word) goes to the title at once (Red, 2026-10-30).
+        // RESUME (the old BACK) and END RUN: keyline buttons, paper word, no fill (on a settings page yellow means the focus, and
+        // since 2026-12-11 the open tab; 平面视觉 fix 2). The desktop pause is this page (Red, 2026-10-24), so they carry the
+        // PAUSED card's two actions; END RUN (the phone's word) goes to the title at once (Red, 2026-10-30).
         back = KeylineButton("RESUME", 0f, out backText);
         restart = KeylineButton("END RUN", back.rectTransform.sizeDelta.x + 12f, out restartText);
         cornerGroups.Add(hints.gameObject.AddComponent<CanvasGroup>());
@@ -437,8 +466,8 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         pageBack.gameObject.SetActive(false);
         // DEFAULTS asks first (DEFAULTS?): a second press within 3 s puts every key back.
         pageDefaults = KeylineButton("DEFAULTS?", pageBack.rectTransform.sizeDelta.x + 12f, out pageDefaultsText);
-        pageDefaultsText.text = FrontRoomsLanguage.T("DEFAULTS");
         pageDefaults.gameObject.SetActive(false);
+        FitCorner();
         cornerGroups.Add(pageBack.gameObject.AddComponent<CanvasGroup>());
         cornerGroups.Add(pageDefaults.gameObject.AddComponent<CanvasGroup>());
         languageStrip = FrontRoomsLanguageStrip.Create(listContent, serif);
@@ -518,8 +547,12 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         if (padMap != null) padMap.SetActive(false);
         page = keyMap;
         corner = Corner.None;
+        if (FrontRoomsLanguage.Current != wordsIn) Reword();
         signature = null;
         ResetOpen();
+        // DISPLAY reads the displays and the screen again and starts a new draft (12-11).
+        FrontRoomsDisplay.SheetOpened();
+        displayRevision = FrontRoomsDisplay.Revision;
         // CONTROLS puts the scheme in hand first as the sheet opens (Red, 2026-11-01), so it has the focus there.
         FrontRoomsSettingsMenu.LatchControlsOrder();
         rows = ListRows();
@@ -564,6 +597,8 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         var c = now - Mathf.Min(FrontRoomsTouchMotion.Delta, 1f / 60f);
         var glassNow = GlassAt(now);
         var frameNow = FrameAt(c);
+        // Closed by any route, DISPLAY's unanswered question goes back and its draft is dropped (12-11).
+        FrontRoomsDisplay.SheetClosed();
         open = false;
         if (Peeking) SetPeek(false);
         // 'Menu' back as it was: the game switches it off in this same call (SetPhase), so its wash is never drawn.
@@ -633,6 +668,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         frameSeen = FrameAt(now);
         var whole = glass >= 1f;
         sheet.color = new Color(Ink.r, Ink.g, Ink.b, whole ? 1f : 0f);
+        backing.color = sheet.color;
         if (frost.enabled)
         {
             frost.color = new Color(1f, 1f, 1f, whole ? 1f : .14f * glass / (1f - .86f * glass));
@@ -752,6 +788,9 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     Image dealBar;
     // Out of a map: BACK · DEFAULTS hand the corner back to RESUME · END RUN (SwapCorner), their words' alphas at the press.
     float cornerSwapAt = -10f, pageBackWord = 1f, pageDefaultsWord = 1f;
+    // The language the corner's buttons were last fitted in (FitCorner): another one in force came without
+    // FrontRoomsLanguage.Changed.
+    FrontRoomsLanguage.Language wordsIn;
     readonly Dictionary<Image, List<Image>> keylineEdges = new Dictionary<Image, List<Image>>();
 
     static float OutCubic(float t) { t = Mathf.Clamp01(t); var u = 1f - t; return 1f - u * u * u; }
@@ -1079,6 +1118,8 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         // B goes back as Esc does: the sheet's top level resumes the run. The press is swallowed for the rest of the frame, so
         // the game, which reads this frame after the sheet, does not take it for the pad's BACK out of a shot (2026-10-31).
         if (pad.Back) { if (!ConsumeEscape()) { FrontRoomsInput.ConsumeFrame(); FrontRoomsDesktopSettingsHost.RequestClose?.Invoke(); } return; }
+        // DISPLAY's APPLYING and KEEP THIS DISPLAY? hold the keys until they are done (12-11).
+        if (DisplayHolds) { HandleDisplayKeys(pad); return; }
         var tab = Input.GetKeyDown(KeyCode.Q) ? -1 : Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Tab) ? 1 : pad.Tab;
         if (tab != 0) { SetTab((int)CurrentTab + tab, tab); return; }
         var move = Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W) ? -1 : Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S) ? 1
@@ -1155,6 +1196,15 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     /// <summary>ESC: out of the preview, a second-level page or an open row first, then the game closes the sheet.</summary>
     public bool ConsumeEscape()
     {
+        // Esc (B) on DISPLAY's question goes back at once and keeps the sheet (12-11); while it lands, once it has. A revert in
+        // flight, or one already asked for, cannot be asked for again: Esc closes the sheet then (12-11 review), and it lands.
+        if (DisplayHolds)
+        {
+            if (!FrontRoomsDisplay.CanRevert) return false;
+            FrontRoomsDisplay.Revert();
+            Refresh();
+            return true;
+        }
         if (pageOpen && page.Capturing) { page.CancelCapture(); DrawPageDetail(); return true; }
         if (pageOpen) { ClosePage(); return true; }
         if (Peeking) { SetPeek(false); return true; }
@@ -1331,16 +1381,36 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     // (FrontRoomsLanguage.Style); the buttons follow their words' widths.
     void OnLanguageChanged()
     {
-        FitKeyline(back, backText, 0f);
-        FitKeyline(restart, restartText, back.rectTransform.sizeDelta.x + 12f);
-        FitKeyline(pageBack, pageBackText, 0f);
-        pageDefaultsText.text = FrontRoomsLanguage.T("DEFAULTS?");
-        FitKeyline(pageDefaults, pageDefaultsText, pageBack.rectTransform.sizeDelta.x + 12f);
-        pageDefaultsText.text = FrontRoomsLanguage.T("DEFAULTS");
+        Reword();
+        Refresh();
+    }
+
+    // What the words size, sized again: the corner now; the rows, the picture and an open map at the next Refresh. Also for a
+    // language that came in without FrontRoomsLanguage.Changed (FrontRoomsLanguage.PreviewForTest, as the K6 captures do):
+    // OpenSheet and Update find wordsIn behind and come here, so such a capture shows what a player's pick shows (VL582).
+    void Reword()
+    {
+        FitCorner();
         signature = null;
         pictureH = -1f;
         mapFitPage = null;
-        Refresh();
+    }
+
+    // The corner's two pairs, RESUME · END RUN and BACK · DEFAULTS, fitted to this language's words (VL582, 平面视觉 2026-12-11):
+    // each keyline button as wide as its word plus English's side padding (13 px a side, 64 px at least), the pair right-aligned
+    // with its 12 px gap. DEFAULTS takes the wider of its two words, so the press that arms it (DEFAULTS?) leaves it in place.
+    void FitCorner()
+    {
+        wordsIn = FrontRoomsLanguage.Current;
+        FitKeyline(back, backText, 0f);
+        FitKeyline(restart, restartText, back.rectTransform.sizeDelta.x + 12f);
+        FitKeyline(pageBack, pageBackText, 0f);
+        pageDefaultsText.text = FrontRoomsLanguage.T("DEFAULTS");
+        var idle = pageDefaultsText.preferredWidth;
+        pageDefaultsText.text = FrontRoomsLanguage.T("DEFAULTS?");
+        if (pageDefaultsText.preferredWidth < idle) pageDefaultsText.text = FrontRoomsLanguage.T("DEFAULTS");
+        FitKeyline(pageDefaults, pageDefaultsText, pageBack.rectTransform.sizeDelta.x + 12f);
+        pageDefaultsText.text = FrontRoomsLanguage.T(Time.unscaledTime < defaultsArmedUntil ? "DEFAULTS?" : "DEFAULTS");
     }
 
     // The tab's rows without FRAME RATE NOW: on the desktop its reading sits in the GRAPHICS picture (Red, 2026-11-01).
@@ -1367,7 +1437,10 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     bool LanguageGridHasKeys => langOpen && corner == Corner.None && rows != null && Focus >= 0 && Focus < rows.Count && rows[Focus].Kind == Kind.Language;
 
     /// <summary>The open map's size: at most 1.45x (the spec's 58 px pitch), as large as the list's height under its row and columns
-    /// 1–12 allow (again whenever the window or the words change).</summary>
+    /// 1–12 allow (again whenever the window or the words change). The drawing as laid out, labels included (Bounds), is what
+    /// must fit, both ways: UnitsTall is only the first guess. At 32:9 the canvas is 764 units tall and the callouts under the
+    /// keyboard (SPRINT, START, MOVE) fell past the list's edge (交互设计 12-11, the settings line's aspect check). A few passes,
+    /// since a label's words keep their size in px while the drawing scales; never under MapMinScale.</summary>
     void FitMap()
     {
         var view = listMask.rect.height;
@@ -1376,10 +1449,17 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         mapFitPage = page;
         mapFitView = view;
         mapFitW = wide;
-        var k = Mathf.Clamp((view - Mx.Row - 2f * MapPad) / page.UnitsTall, MapMinScale, MapMaxScale);
+        var room = view - Mx.Row - 2f * MapPad;
+        var k = Mathf.Clamp(room / page.UnitsTall, MapMinScale, MapMaxScale);
         page.SetScale(k);
-        var over = page.Bounds.width - wide;
-        if (over > 0f) page.SetScale(Mathf.Max(MapMinScale, k * wide / (wide + over)));
+        for (var pass = 0; pass < 4 && k > MapMinScale; pass++)
+        {
+            var drawn = page.Bounds;
+            var fit = Mathf.Min(drawn.height > room ? room / drawn.height : 1f, drawn.width > wide ? wide / drawn.width : 1f);
+            if (fit >= .995f) break;
+            k = Mathf.Max(MapMinScale, k * fit);
+            page.SetScale(k);
+        }
         for (var i = 0; i < views.Count && i < rows.Count; i++)
             if (views[i] != null && views[i].Unfolds && IsRowOf(rows[i], page)) views[i].FoldH = Mathf.Ceil(page.Bounds.height + 2f * MapPad);
     }
@@ -1418,7 +1498,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     static float InOutCubic(float t) => FrontRoomsTouchMotion.Evaluate(FrontRoomsTouchMotion.Ease.InOutCubic, t);
 
     /// <summary>The rows that open in place. A map row and LANGUAGE unfold instead; FRAME RATE NOW lives in the picture.</summary>
-    static bool Opens(Row r) => r.Kind == Kind.Segments || r.Kind == Kind.Switch || r.Kind == Kind.Slider || r.Kind == Kind.Action;
+    static bool Opens(Row r) => r.Kind == Kind.Segments || r.Kind == Kind.Switch || r.Kind == Kind.Slider || r.Kind == Kind.Action || r.Kind == Kind.Picker;
 
     // No row open, the list at its top, and the first ↑ ↓ opening the focused row where it is: a fresh sheet or tab.
     void ResetOpen()
@@ -1650,7 +1730,15 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     {
         if (closing) { AnimateClose(FrontRoomsTouchMotion.Now); return; }
         if (!open) return;
+        if (FrontRoomsLanguage.Current != wordsIn) OnLanguageChanged();
         if (Screen.width != shownW || Screen.height != shownH) { shownW = Screen.width; shownH = Screen.height; Refresh(); }
+        // The list's width follows the canvas, which can settle a frame after the window does; DISPLAY's state moved (12-11); a new
+        // width waits to be built for (Refresh).
+        if (!Mathf.Approximately(ListWidth, listContent.sizeDelta.x) || FrontRoomsDisplay.Revision != displayRevision || laidWidth != builtWidth)
+        {
+            displayRevision = FrontRoomsDisplay.Revision;
+            Refresh();
+        }
         var fps = FrontRoomsQuality.MeasuredFps;
         var target = Mathf.Max(1, FrontRoomsQuality.TargetFps);
         var text = Mathf.RoundToInt(fps) + " FPS  ·  " + (1000f / Mathf.Max(1f, fps)).ToString("0.0") + " MS  ·  " + FrontRoomsLanguage.T("TARGET") + " " + target;
@@ -1720,18 +1808,52 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         DrawTabs();
         ShowPage();
         if (pageOpen) page.Refresh();
-        var sig = CurrentTab.ToString();
+        // The list's width too (12-11): a 16:10, 21:9 or 32:9 change made from this sheet, or a window dragged narrower, moves it,
+        // and the controls, notes and keylines stood where the old width put them while the clicks used the new one. A new sheet or
+        // tab takes the width at once; a width that moves waits until it has rested 0.1 s (12-11 review).
+        var laid = Mathf.RoundToInt(listContent.sizeDelta.x);
+        if (laid != laidWidth) { laidWidth = laid; laidSince = Time.unscaledTime; }
+        if (signature == null || Time.unscaledTime - laidSince >= .1f) builtWidth = laid;
+        var sig = CurrentTab + "|" + builtWidth;
         foreach (var r in rows) sig += "|" + r.Key + r.Kind + (r.Options != null ? string.Join(",", r.Options) : "") + r.Label + r.Explain;
         if (sig != signature) { signature = sig; RebuildRows(); }
+        HoldQuestion();
         UpdateRows();
         DrawDetail();
         if (pageOpen) DrawPageDetail();
     }
 
+    // Columns 1–7 at 1920, narrower on a window narrower than 16:9.
+    float ListWidth => Mathf.Clamp(root.rect.width - M - DetailW - M - 96f, 640f, 1026f);
+
+    // Red 12-11 22:59: on a view wider than 16:9 the sheet's content stands in a centred content container, the 16:9 of the view's
+    // height, so nothing flies to the edges; the frost, veil and backing still cover the screen. The phone's and the HUD's rule
+    // (信息设计 PHONE_SCREEN_SPEC §3.3, FrontRooms3DGame.HudContentFrame): right edge = min(view right, floor(view.x / 2 + 8/9 view.y)).
+    // At 16:9 and narrower the frame is the whole view and nothing moves. The root is the frame; the full-screen layers reach out.
+    void FitContentFrame()
+    {
+        var view = root.parent as RectTransform;
+        if (view == null) return;
+        var w = view.rect.width;
+        var inset = contentFrame != null && contentFrame.rect.width > 1f
+            ? Mathf.Max(0f, (w - contentFrame.rect.width) * .5f)
+            : Mathf.Max(0f, w - Mathf.Min(w, Mathf.Floor(w * .5f + 8f / 9f * view.rect.height)));
+        if (Mathf.Approximately(inset, frameInset)) return;
+        frameInset = inset;
+        root.offsetMin = new Vector2(inset, 0f);
+        root.offsetMax = new Vector2(-inset, 0f);
+        foreach (var layer in fullScreen)
+        {
+            layer.offsetMin = new Vector2(-inset, 0f);
+            layer.offsetMax = new Vector2(inset, 0f);
+        }
+    }
+
     void LayoutFrame()
     {
+        FitContentFrame();
         var w = root.rect.width;
-        var listW = Mathf.Clamp(w - M - DetailW - M - 96f, 640f, 1026f);
+        var listW = ListWidth;
         // CONTROLS has no picture: its list has the right column too, for a map, and runs to just over the hint line.
         var controls = CurrentTab == Tab.Controls;
         Place(listMask, M, ListTop, controls ? Mathf.Max(listW, w - 2f * M) + 24f : listW + 24f, Mathf.Max(200f, root.rect.height - ListTop - (controls ? 96f : 120f)));
@@ -1794,7 +1916,10 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
             var t = tabTexts[i];
             t.text = key ? string.Empty : FrontRoomsSettingsMenu.TabName(names[i - 1]);
             var selected = !key && names[i - 1] == CurrentTab;
-            t.color = new Color(Paper.r, Paper.g, Paper.b, selected ? 1f : .6f);
+            // The open tab, word and rule, in the brand yellow (Red 2026-12-11 17:55, with a screenshot of the open tab: the
+            // selected section in the brand yellow on every sheet; 交互设计 does the touch sheet's). The other tabs stay paper at
+            // 60 %, Q and E keep their chips.
+            t.color = selected ? Accent : new Color(Paper.r, Paper.g, Paper.b, .6f);
             var tw = key ? 24f : FrontRoomsSettingsMenu.TextWidth(t.text, 20f, false) + 2f;
             if (key)
             {
@@ -1809,7 +1934,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
             PlaceIn(t.rectTransform, x, key ? -2f : 0f, key ? tw : tw + 4f, 24f);
             var u = tabRules[i];
             PlaceIn(u.rectTransform, x, 28f, tw, 2f);
-            u.color = key ? Color.clear : new Color(Paper.r, Paper.g, Paper.b, selected ? 1f : 0f);
+            u.color = selected ? Accent : Color.clear;
             x += tw + (key ? 24f : 40f);
         }
         // Both chips on the tab words' eye line.
@@ -1945,6 +2070,8 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         else if (notes != null && (r.Kind == Kind.Segments || r.Kind == Kind.Slider))
         {
             FrontRoomsSettingsMenu.TrackSpan(Mx, out var low, out _);
+            // RENDER SCALE's one note follows the thumb (FollowStop): room for it over the low end too, and no rule (12-11).
+            var follows = r.Key == FrontRoomsSettingsMenu.Key.RenderScale;
             var count = r.Kind == Kind.Slider ? (r.Stops != null ? r.Stops.Length : 0) : r.Options.Length;
             var x = w - FrontRoomsSettingsMenu.ControlWidth(r, Mx);
             for (var i = 0; i < count; i++)
@@ -1957,13 +2084,14 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
                 var nw = FrontRoomsSettingsMenu.TextWidth(notes[i], NoteSize, true);
                 var note = AddNote(v, i, Mathf.Round(c) - 120f, 240f, TextAnchor.MiddleCenter);
                 note.text = notes[i];
-                left = Mathf.Min(left, c - nw * .5f);
+                left = Mathf.Min(left, (follows ? w - low : c) - nw * .5f);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 // A note wider than its choice goes back to the strings, never cut with "…" (SETTINGS_MOTION.md).
                 if (r.Kind == Kind.Segments && nw > cell + 1f && warnedNotes.Add(notes[i]))
                     Debug.LogWarning("[settings] note wider than its choice (" + r.Label + "): " + notes[i]);
 #endif
-                if (i != r.DefaultIndex) continue;
+                // DISPLAY's rows have no default (DefaultIndex follows the choice), so no default's mark (12-11 review).
+                if (i != r.DefaultIndex || follows || IsDisplayRow(r)) continue;
                 // The default's mark spans its whole note, 1 px, 4 px under the note's baseline (RuleY; VL487 D-1).
                 var rw = Mathf.Ceil(note.preferredWidth);
                 v.Rule = Img(v.Rect, Paper, 0f);
@@ -1971,6 +2099,23 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
                 v.RuleSlot = v.Notes.Count - 1;
             }
         }
+        else if (notes != null && r.Kind == Kind.Picker)
+        {
+            // One note under the value, the current choice's (UpdateRows): NATIVE, or a display's own size (12-11).
+            var c = w - Mx.SegH - FrontRoomsSettingsMenu.PickerCell(r, Mx) * .5f;
+            AddNote(v, -1, Mathf.Round(c) - 120f, 240f, TextAnchor.MiddleCenter);
+            foreach (var n in notes) left = Mathf.Min(left, c - FrontRoomsSettingsMenu.TextWidth(n, NoteSize, true) * .5f);
+        }
+        else if (notes != null && r.Kind == Kind.Action)
+        {
+            // KEEP THIS DISPLAY?'s countdown, centred under its two answers (12-11).
+            var c = w - FrontRoomsSettingsMenu.ControlWidth(r, Mx) * .5f;
+            AddNote(v, -1, Mathf.Round(c) - 120f, 240f, TextAnchor.MiddleCenter);
+            foreach (var n in notes) left = Mathf.Min(left, c - FrontRoomsSettingsMenu.TextWidth(n, NoteSize, true) * .5f);
+        }
+        // APPLY DISPLAY's sentence keeps the room KEEP THIS DISPLAY? leaves it in every phase, so it never rewraps, and the rows
+        // below never jump, as the row turns into the question and back (12-11 review).
+        if (r.Key == FrontRoomsSettingsMenu.Key.ApplyDisplay) left = Mathf.Min(left, w - QuestionWidth());
         var line = DefaultLineOf(r);
         if (line.Length > 0)
         {
@@ -2012,8 +2157,9 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
         return t;
     }
 
-    // The second line's right end, DEFAULT  HIGH; QUALITY names this computer, as the column did.
-    static string DefaultLineOf(Row r) => r.Key == FrontRoomsSettingsMenu.Key.Quality && r.DefaultText.Length > 0
+    // The second line's right end, DEFAULT  HIGH; QUALITY names this computer, as the column did. DISPLAY's rows have no
+    // default to go back to (12-11).
+    static string DefaultLineOf(Row r) => IsDisplayRow(r) ? string.Empty : r.Key == FrontRoomsSettingsMenu.Key.Quality && r.DefaultText.Length > 0
         ? FrontRoomsLanguage.F("DEFAULT  {0}", FrontRoomsLanguage.F("{0} ON THIS COMPUTER", r.DefaultText)) : r.DefaultLine;
 
     // FRAME COST as three bars of rising height in a column of the list (the mock's COST column; the right column keeps only
@@ -2072,14 +2218,16 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
             case Kind.Action:
             {
                 var x = x0;
-                var n = r.Kind == Kind.Action ? 1 : r.Options.Length;
+                // An action is one cell; KEEP THIS DISPLAY? is two, a segment row's (12-11).
+                var single = r.Kind == Kind.Action && (r.Options == null || r.Options.Length < 2);
+                var n = single ? 1 : r.Options.Length;
                 for (var i = 0; i < n; i++)
                 {
-                    var cell = r.Kind == Kind.Action ? cw : FrontRoomsSettingsMenu.CellWidth(r, i, Mx);
+                    var cell = single ? cw : FrontRoomsSettingsMenu.CellWidth(r, i, Mx);
                     var fill = Img(v.Rect, Paper, 0f);
                     PlaceIn(fill.rectTransform, x, mid - Mx.SegH * .5f, cell, Mx.SegH);
                     v.Cells.Add(fill);
-                    var t = Txt(v.Rect, r.Kind == Kind.Action ? r.ValueText : r.Options[i], r.Mono ? mono : bayon, 20, Paper, TextAnchor.MiddleCenter);
+                    var t = Txt(v.Rect, single ? r.ValueText : r.Options[i], r.Mono ? mono : bayon, 20, Paper, TextAnchor.MiddleCenter);
                     PlaceIn(t.rectTransform, x, mid - Mx.SegH * .5f, cell, Mx.SegH);
                     v.CellTexts.Add(t);
                     if (i > 0) { var d = Img(v.Rect, Paper, .5f); PlaceIn(d.rectTransform, x, mid - Mx.SegH * .5f, 1f, Mx.SegH); v.Bits.Add(d); }
@@ -2135,6 +2283,24 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
                 // The scheme's word after the label (UpdateRows), never past the first keycap.
                 v.TagLimit = right + 6f;
                 v.Tag = Txt(v.Rect, "", mono, 13, Paper, TextAnchor.MiddleLeft);
+                break;
+            }
+            case Kind.Picker:
+            {
+                // ‹ value › (12-11): three cells in the segments' keyline, the chevrons square, the value in Plex Mono 20 as wide as
+                // the widest choice. UpdateRows writes the value and dims a chevron at the end of the list (no wrap).
+                var x = x0;
+                var value = FrontRoomsSettingsMenu.PickerCell(r, Mx);
+                for (var i = 0; i < 3; i++)
+                {
+                    var cell = i == 1 ? value : Mx.SegH;
+                    var t = Txt(v.Rect, i == 0 ? "‹" : i == 2 ? "›" : "", mono, 20, Paper, TextAnchor.MiddleCenter);
+                    PlaceIn(t.rectTransform, x, mid - Mx.SegH * .5f, cell, Mx.SegH);
+                    v.CellTexts.Add(t);
+                    if (i > 0) { var d = Img(v.Rect, Paper, .5f); PlaceIn(d.rectTransform, x, mid - Mx.SegH * .5f, 1f, Mx.SegH); v.Bits.Add(d); }
+                    x += cell;
+                }
+                Keyline(v, x0, mid - Mx.SegH * .5f, cw, Mx.SegH, .5f);
                 break;
             }
             case Kind.Language:
@@ -2194,8 +2360,20 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
                         v.Cells[c].color = new Color(Paper.r, Paper.g, Paper.b, sel ? 1f : 0f);
                         v.CellTexts[c].color = sel ? Ink : new Color(Paper.r, Paper.g, Paper.b, .75f);
                     }
+                    RefreshNotes(v, r);
                     break;
+                case Kind.Picker:
+                {
+                    // The draft's choice, the chevrons at 40 % where the list ends, and its one note (12-11).
+                    var last = r.Options != null ? r.Options.Length - 1 : 0;
+                    v.CellTexts[0].color = new Color(Paper.r, Paper.g, Paper.b, r.Index > 0 ? .75f : .4f);
+                    v.CellTexts[1].text = r.ValueText;
+                    v.CellTexts[2].color = new Color(Paper.r, Paper.g, Paper.b, r.Index < last ? .75f : .4f);
+                    if (v.Notes.Count > 0) v.Notes[0].text = r.Notes != null && r.Index >= 0 && r.Index < r.Notes.Length ? r.Notes[r.Index] : string.Empty;
+                    break;
+                }
                 case Kind.Action:
+                    if (r.Key == FrontRoomsSettingsMenu.Key.ApplyDisplay) { PaintApply(v, r); break; }
                     v.CellTexts[0].text = r.ValueText;
                     v.Cells[0].color = FrontRoomsSettingsMenu.Armed(r) ? Accent : new Color(0f, 0f, 0f, 0f);
                     v.CellTexts[0].color = FrontRoomsSettingsMenu.Armed(r) ? Ink : Paper;
@@ -2222,6 +2400,7 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
                     PlaceIn(v.Fill.rectTransform, tx, Mx.Row * .5f - 1f, Mathf.Max(0f, px), 3f);
                     PlaceIn(v.Thumb.rectTransform, tx + Mathf.Clamp(px - Mx.ThumbW * .5f, 0f, Mx.Track - Mx.ThumbW), Mx.Row * .5f - Mx.ThumbH * .5f, Mx.ThumbW, Mx.ThumbH);
                     v.Value.text = r.ValueText;
+                    if (r.Key == FrontRoomsSettingsMenu.Key.RenderScale) FollowStop(v, r, tx);
                     break;
                 }
             }
@@ -2447,11 +2626,162 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     {
         FrontRoomsInput.SuspendRestart = false;
         FrontRoomsLanguage.Changed -= OnLanguageChanged;
+        if (open) FrontRoomsDisplay.SheetClosed();
         open = false;
         DrawPhone();
         ReleasePreview();
         ReleaseFrost();
         if (peekLayer != null) Destroy(peekLayer.gameObject);
+    }
+
+    // ------------------------------------------------------------- DISPLAY (display group, 12-11)
+
+    static bool IsDisplayRow(Row r) => r.Key == FrontRoomsSettingsMenu.Key.Monitor || r.Key == FrontRoomsSettingsMenu.Key.WindowMode
+        || r.Key == FrontRoomsSettingsMenu.Key.AspectRatio || r.Key == FrontRoomsSettingsMenu.Key.DisplayResolution
+        || r.Key == FrontRoomsSettingsMenu.Key.ApplyDisplay;
+
+    int DisplayRow()
+    {
+        if (rows != null) for (var i = 0; i < rows.Count; i++) if (rows[i].Key == FrontRoomsSettingsMenu.Key.ApplyDisplay) return i;
+        return -1;
+    }
+
+    // APPLYING and KEEP THIS DISPLAY? hold GRAPHICS until the screen has landed and the question is answered.
+    bool DisplayHolds => FrontRoomsDisplay.Phase != FrontRoomsDisplay.State.Idle && CurrentTab == Tab.Graphics && DisplayRow() >= 0;
+
+    // The question keeps the focus on its row, open, and the corner out of it.
+    void HoldQuestion()
+    {
+        if (!DisplayHolds) return;
+        var at = DisplayRow();
+        corner = Corner.None;
+        if (Focus != at) Focus = at;
+        if (openRow != at) { armed = false; SetOpenRow(at); }
+    }
+
+    // Its keys: ← → between KEEP and REVERT, Enter (A) answers with the focused one, Esc (B) goes back (ConsumeEscape). Q, E, Tab,
+    // ↑ ↓, Space and the rest wait until it is answered; APPLYING waits for the screen. Enter (A) waits 0.4 s more (AnswerReady),
+    // so a second press of the one that applied does not KEEP a screen not seen yet (12-11 review).
+    void HandleDisplayKeys(FrontRoomsInput.PadMenu pad)
+    {
+        if (FrontRoomsDisplay.Phase != FrontRoomsDisplay.State.Asking) return;
+        var at = DisplayRow();
+        var step = Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A) ? -1 : Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D) ? 1 : pad.Dir.x;
+        if (step != 0) { FrontRoomsSettingsMenu.Step(rows[at], step); Refresh(); return; }
+        if ((Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || pad.Confirm) && FrontRoomsDisplay.AnswerReady) { FrontRoomsSettingsMenu.Activate(rows[at]); Refresh(); }
+    }
+
+    // The two answers on the bar: the focused one on Enter (A), REVERT on Esc (B), ← → between them. APPLYING keeps the pair (12-11
+    // review): KEEP dead until the question, and Esc (B) asks for the way back while it still can, else it closes the sheet.
+    void DisplayPrompts()
+    {
+        if (FrontRoomsDisplay.Phase == FrontRoomsDisplay.State.Asking)
+        {
+            prompts.Add(new Prompt(PromptRole.Confirm, FrontRoomsDisplay.Answer == 1 ? "{0}  REVERT" : "{0}  KEEP", FrontRoomsDisplay.AnswerReady));
+            prompts.Add(new Prompt(PromptRole.Back, "{0}  REVERT"));
+            prompts.Add(new Prompt(PromptRole.Change, "{0}  CHOOSE"));
+            return;
+        }
+        prompts.Add(new Prompt(PromptRole.Confirm, "{0}  KEEP", false));
+        prompts.Add(new Prompt(PromptRole.Back, FrontRoomsDisplay.CanRevert ? "{0}  REVERT" : "{0}  RESUME"));
+        prompts.Add(new Prompt(PromptRole.Text, "APPLYING"));
+    }
+
+    // A click while the question stands: on one of its cells it answers; RESUME and END RUN still close the sheet, which goes back.
+    // Only the question as drawn answers, and only once it has stood 0.4 s: a click on APPLYING, or the apply's click doubled, never
+    // KEEPs or REVERTs a screen not seen yet (12-11 review).
+    void PointDisplay(PointerEventData e)
+    {
+        if (InRect(back.rectTransform, e)) { FrontRoomsDesktopSettingsHost.RequestClose?.Invoke(); return; }
+        if (InRect(restart.rectTransform, e)) { FrontRoomsDesktopSettingsHost.RequestRestart?.Invoke(); return; }
+        if (!FrontRoomsDisplay.AnswerReady) return;
+        rows = ListRows();
+        var row = RowAt(e, out var fromRight, out var down);
+        if (row < 0 || row != DisplayRow() || down >= Mx.Row || row >= views.Count || views[row] == null || views[row].Cells.Count != 2
+            || rows[row].Options == null || rows[row].Options.Length != 2) return;
+        var answer = AnswerAt(rows[row], fromRight);
+        if (answer == 0) FrontRoomsDisplay.Keep();
+        else if (answer == 1) FrontRoomsDisplay.Revert();
+        else return;
+        Refresh();
+    }
+
+    static readonly string[] AnswerWords = { "KEEP", "REVERT" };
+
+    // KEEP THIS DISPLAY? as BuildControl lays it, from the row's right edge: its two answers' cells (CellWidth's rule, in the
+    // current language), or the countdown centred under them where that reaches further left.
+    static float QuestionWidth()
+    {
+        var cells = 0f;
+        foreach (var o in AnswerWords) cells += Mathf.Max(Mx.MinCell, Mathf.Ceil(FrontRoomsSettingsMenu.TextWidth(FrontRoomsLanguage.T(o), Mx.Label, false)) + 2f * Mx.SegPad);
+        var note = FrontRoomsSettingsMenu.TextWidth(FrontRoomsLanguage.F("GOES BACK IN {0} S", "20"), NoteSize, true);
+        return Mathf.Max(cells, (cells + note) * .5f);
+    }
+
+    // The answer cell under x (from the row's right edge), laid out as BuildControl lays the cells; -1 off them.
+    static int AnswerAt(Row r, float fromRight)
+    {
+        var right = 0f;
+        for (var i = r.Options.Length - 1; i >= 0; i--)
+        {
+            var cell = FrontRoomsSettingsMenu.CellWidth(r, i, Mx);
+            if (fromRight >= right && fromRight < right + cell) return i;
+            right += cell;
+        }
+        return -1;
+    }
+
+    // APPLY DISPLAY: lit only while the draft differs from the screen (40 % otherwise, as DEFAULTS dims); APPLYING as it runs. As
+    // KEEP THIS DISPLAY? its focused answer in Accent with ink, as focus is everywhere in settings, and its countdown note.
+    void PaintApply(RowView v, Row r)
+    {
+        var phase = FrontRoomsDisplay.Phase;
+        var asking = phase == FrontRoomsDisplay.State.Asking;
+        var lit = phase != FrontRoomsDisplay.State.Idle || FrontRoomsDisplay.DraftDiffers;
+        for (var c = 0; c < v.Cells.Count && c < v.CellTexts.Count; c++)
+        {
+            var focused = asking && c == r.Index;
+            v.Cells[c].color = focused ? Accent : new Color(0f, 0f, 0f, 0f);
+            if (r.Options != null && c < r.Options.Length) v.CellTexts[c].text = r.Options[c];
+            v.CellTexts[c].color = focused ? Ink : new Color(Paper.r, Paper.g, Paper.b, lit ? 1f : .4f);
+        }
+        if (v.Notes.Count > 0)
+        {
+            var note = r.Notes != null && r.Notes.Length > 0 ? r.Notes[0] : string.Empty;
+            // The countdown's figure space (U+2007) where the face has one, else a plain space (12-11).
+            if (note.IndexOf('\u2007') >= 0 && v.Notes[0].font != null && !v.Notes[0].font.HasCharacter('\u2007')) note = note.Replace('\u2007', ' ');
+            v.Notes[0].text = note;
+        }
+    }
+
+    // A segment row's notes as the row has them now: RENDER RESOLUTION's drawn pixels follow the window and RENDER SCALE, ASPECT
+    // RATIO's AUTO the monitor, and the line was built once. The default's rule keeps to its note's width.
+    void RefreshNotes(RowView v, Row r)
+    {
+        if (r.Notes == null) return;
+        for (var n = 0; n < v.Notes.Count; n++)
+        {
+            var of = v.NoteOf[n];
+            if (of < 0 || of >= r.Notes.Length || v.Notes[n].text == r.Notes[of]) continue;
+            v.Notes[n].text = r.Notes[of];
+            if (v.Rule == null || n != v.RuleSlot) continue;
+            var rw = Mathf.Ceil(v.Notes[n].preferredWidth);
+            var c = v.Notes[n].rectTransform.anchoredPosition.x + 120f;
+            PlaceIn(v.Rule.rectTransform, Mathf.Round(c - rw * .5f), RuleY, rw, 1f);
+        }
+    }
+
+    // RENDER SCALE's one note, the pixels drawn at the current stop, follows the thumb (the line was built at the stop it had then).
+    void FollowStop(RowView v, Row r, float trackX)
+    {
+        if (v.Notes.Count == 0 || r.Notes == null || r.Index < 0 || r.Index >= r.Notes.Length) return;
+        var c = trackX + Mathf.Round(Mx.Track * FrontRoomsSettingsMenu.StopPosition(r, r.Index));
+        v.Notes[0].text = r.Notes[r.Index];
+        // Centred under the thumb, but never past the track's ends at the first and last stops (平面视觉 12-11).
+        var half = Mathf.Ceil(v.Notes[0].preferredWidth) * .5f;
+        if (half * 2f < Mx.Track) c = Mathf.Clamp(c, trackX + half, trackX + Mx.Track - half);
+        PlaceIn(v.Notes[0].rectTransform, Mathf.Round(c) - 120f, NoteY - 10f, 240f, 20f);
+        v.NoteOf[0] = r.Index;
     }
 
     // ------------------------------------------------------------- pointer
@@ -2521,6 +2851,8 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
     {
         if (!open) return;
         if (Peeking) { SetPeek(false); return; }
+        // DISPLAY's question takes only its answers and the corner until it is answered (12-11).
+        if (DisplayHolds) { PointDisplay(e); return; }
         if (pageOpen && page.Capturing) return;
         if (pageOpen && InRect(pageBack.rectTransform, e)) { ClosePage(); return; }
         if (pageOpen && InRect(pageDefaults.rectTransform, e)) { PressDefaults(); return; }
@@ -2598,6 +2930,14 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
                 if (used) { dragRow = row; if (stop != r.Index) FrontRoomsSettingsMenu.Set(r, stop); }
                 break;
             }
+            case Kind.Picker:
+            {
+                // ‹ steps down, › and the value step up, without wrapping (12-11).
+                var step = down < Mx.Row ? FrontRoomsSettingsMenu.PickerAt(r, fromRight, Mx) : 0;
+                used = step != 0;
+                if (used) FrontRoomsSettingsMenu.Step(r, step);
+                break;
+            }
         }
         if (!wasOpen) SetOpenRow(row);
         else if (!used && down < Mx.Row) SetOpenRow(-1);
@@ -2618,7 +2958,8 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
 
     public void OnScroll(PointerEventData e)
     {
-        if (!open || Peeking) return;
+        // DISPLAY's question keeps its row in view until it is answered (12-11 review).
+        if (!open || Peeking || DisplayHolds) return;
         scroll = Mathf.Clamp(scroll - e.scrollDelta.y * 48f, 0f, Mathf.Max(0f, contentH - listMask.rect.height));
         scrollFrom = scrollTo = scroll;
         scrollAt = -100f;

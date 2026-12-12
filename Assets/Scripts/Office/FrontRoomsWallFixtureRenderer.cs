@@ -430,7 +430,8 @@ public static class FrontRoomsWallFixtureRenderer
             m.subMeshCount = sub.Count;
             for (var s = 0; s < sub.Count; s++) m.SetTriangles(sub[s], s);
             m.RecalculateBounds();
-            return m;
+            // H17: no CPU copy on handhelds (FrontRoomsMemoryRelease); only bounds, sub-mesh bounds and index counts are read.
+            return FrontRoomsMemoryRelease.Seal(m);
         }
     }
 

@@ -2202,15 +2202,53 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         if (room.lightDiffusers != null && fixtureIndex < room.lightDiffusers.Length && room.lightDiffusers[fixtureIndex] != null)
         {
             var renderer = room.lightDiffusers[fixtureIndex];
-            var block = room.lightDiffuserBlocks[fixtureIndex] ?? (room.lightDiffuserBlocks[fixtureIndex] = new MaterialPropertyBlock());
-            renderer.GetPropertyBlock(block);
-            // The lens's top: the troffer kit's LensPeak (1.8 as seen, Red 2026-10-31); the old flat lens kept 2.6.
-            var emission = color * Mathf.Lerp(.02f, KitLens(room, fixtureIndex) ? FrontRoomsTrofferKit.LensPeak : 2.6f, enabled ? level : 0f);
-            block.SetColor("_EmissionColor", emission);
-            block.SetColor("_Color", Color.Lerp(new Color(.045f, .042f, .035f), Color.white, enabled ? level : 0f));
-            renderer.SetPropertyBlock(block);
+            // Handheld row H5 (iPhone and iPad only, LensUserValue): the lens's drive in a shared material and its level in the
+            // renderer's user value; everywhere else, and for a lens that is not FrontRooms/Surface, the block as before.
+            if (!LensUserValue(renderer, color, KitLens(room, fixtureIndex) ? FrontRoomsTrofferKit.LensPeak : 2.6f, enabled ? level : 0f))
+            {
+                var block = room.lightDiffuserBlocks[fixtureIndex] ?? (room.lightDiffuserBlocks[fixtureIndex] = new MaterialPropertyBlock());
+                renderer.GetPropertyBlock(block);
+                // The lens's top: the troffer kit's LensPeak (1.8 as seen, Red 2026-10-31); the old flat lens kept 2.6.
+                var emission = color * Mathf.Lerp(.02f, KitLens(room, fixtureIndex) ? FrontRoomsTrofferKit.LensPeak : 2.6f, enabled ? level : 0f);
+                block.SetColor("_EmissionColor", emission);
+                block.SetColor("_Color", Color.Lerp(new Color(.045f, .042f, .035f), Color.white, enabled ? level : 0f));
+                renderer.SetPropertyBlock(block);
+            }
         }
         ApplyDustShaft(room, fixtureIndex, color, level, enabled);
+    }
+
+    /// <summary>
+    /// Handheld row H5 (research/tech_art/50_handheld.md; FrontRoomsUserValue): on iPhone and iPad a FrontRooms/Surface lens
+    /// takes the shared material that holds its drive, <paramref name="color"/> x lerp(.02, peak, 1) (what the block held at full
+    /// level), and its level as the user value's factor, lerp(.02, peak, lit) over that drive (exactly 1 at full level), so the lens
+    /// stays in the SRP batcher. False on the desktop, WebGL and in the Editor, and for a lens on another shader or renderer: the
+    /// caller writes its block as before. The profile switch (RefreshRoomMaterials) puts the lens's own material back and calls
+    /// ApplyFixtureVisual right after, which picks the shared material again.
+    /// </summary>
+    static bool LensUserValue(Renderer renderer, Color color, float peak, float lit)
+    {
+        if (!FrontRoomsUserValue.Enabled) return false;
+        var full = Mathf.Lerp(.02f, peak, 1f);
+        return full > 0f && LensDrive(renderer, color * full, Mathf.Lerp(.02f, peak, lit) / full);
+    }
+
+    /// <summary>H5: the renderer on the shared material for <paramref name="drive"/> (a gamma colour, as a block passes it) at
+    /// <paramref name="factor"/> of it, no dip. False (the caller's block) where FrontRoomsUserValue does not take the lens.</summary>
+    static bool LensDrive(Renderer renderer, Color drive, float factor)
+    {
+        if (!FrontRoomsUserValue.Enabled || !FrontRoomsUserValue.CanWrite(renderer)) return false;
+        var current = renderer.sharedMaterial;
+        var shared = FrontRoomsUserValue.LensMaterial(current, drive);
+        if (!FrontRoomsUserValue.IsLens(shared))
+        {
+            // not taken (another shader, no emission, too many drives): the lens's own material and no value, the block as before
+            if (shared != null && shared != current && FrontRoomsUserValue.IsLens(current)) renderer.sharedMaterial = shared;
+            FrontRoomsUserValue.Clear(renderer);
+            return false;
+        }
+        if (shared != current) renderer.sharedMaterial = shared;
+        return FrontRoomsUserValue.Write(renderer, FrontRoomsUserValue.Lens(factor, 1f));
     }
 
     // ------------------------------------------------------------------ dust in lamp light (技术美术调研 row 9)

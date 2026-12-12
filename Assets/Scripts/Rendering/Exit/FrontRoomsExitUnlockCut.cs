@@ -59,6 +59,8 @@ public sealed class FrontRoomsExitUnlockCut
     public const float CrossCutDistance = .28f, CrossCutBelow = .035f, CrossCutSide = .07f;
     /// <summary>The cross-cut's render scale on phones and tablets (1 on desktop).</summary>
     public const float CrossCutMobileScale = .75f;
+    /// <summary>H10 (handhelds): the cross-cut gives back its cover claim this long (at least two frames) before CrossCutOut.</summary>
+    public const float CrossCutClaimLead = .05f;
 
     // ---------------------------------------------------------------- sound sync points (names only)
 
@@ -129,6 +131,9 @@ public sealed class FrontRoomsExitUnlockCut
     Camera crossCamera;
     RenderTexture crossTexture;
     GameObject crossCanvas;
+    // H10: the frame the picture was made, and whether the last frame claimed the screen with it (FrontRoomsCoverRender.Hold)
+    int crossMade = -1;
+    bool crossHeld;
 
     /// <summary>The cut's clock (s on the unlock shot's clock, then its own).</summary>
     public float Clock => t;
@@ -230,7 +235,10 @@ public sealed class FrontRoomsExitUnlockCut
         cancelLift = Lift(t);
         cancelTwist = Twist(t);
         cancelKeyFrom = key != null ? key.Root.position : Vector3.zero;
-        CrossCut(false);
+        // H10: a picture that claimed the screen last frame stays this frame, unclaimed (the game camera draws under it), and
+        // goes at the next pose; otherwise it goes now, as before
+        if (crossHeld && crossCanvas != null) crossHeld = false;
+        else CrossCut(false);
     }
 
     void RaiseCues()
@@ -553,8 +561,24 @@ public sealed class FrontRoomsExitUnlockCut
     void UpdateCrossCut()
     {
         var want = CrossCutAtMotionOff && FrontRoomsSettings.CameraMotionScale <= 0f && cancelClock < 0f && t >= CrossCutIn && t < CrossCutOut && Application.isPlaying;
-        CrossCut(want);
+        // H10 (handhelds only; FrontRoomsCoverRender): the still close-up hides every pixel of the game camera's image (opaque:
+        // the copied post pass writes alpha 1), so from the frame after it is made that camera's screen render is skipped. The
+        // claim ends CrossCutClaimLead (two frames at least) before CrossCutOut, so the game camera draws under the picture
+        // again before the cut back and the first frame seen after it is drawn on today's state; a picture that must go while
+        // still claimed (a cancel, a long frame) stays one frame more, unclaimed, then goes.
+        if (!want && crossHeld && crossCanvas != null) crossHeld = false;
+        else
+        {
+            crossHeld = false;
+            CrossCut(want);
+        }
         if (crossCamera == null) return;
+        if (want && FrontRoomsHandheld.Active && Time.frameCount > crossMade && crossCamera.GetUniversalAdditionalCameraData().renderPostProcessing
+            && t + Mathf.Max(2f * Time.deltaTime, CrossCutClaimLead) < CrossCutOut)
+        {
+            FrontRoomsCoverRender.Hold(this, true);
+            crossHeld = true;
+        }
         // a still close-up (it never moves while it is on screen): three-quarter on the shut lock's face from just under its keyway
         var shut = K.LockedPadlockRotation;
         var face = frame.TransformDirection(shut * Vector3.forward).normalized;
@@ -582,6 +606,7 @@ public sealed class FrontRoomsExitUnlockCut
             crossCamera = null;
             crossCanvas = null;
             crossTexture = null;
+            crossHeld = false;
             return;
         }
         var view = FrontRoomsHeldItem.ViewCamera;
@@ -592,6 +617,7 @@ public sealed class FrontRoomsExitUnlockCut
             name = "A13 cross-cut", hideFlags = HideFlags.DontSave,
         };
         crossTexture.Create();
+        crossMade = Time.frameCount;
         var camGo = new GameObject("A13 cross-cut camera") { hideFlags = HideFlags.DontSave };
         crossCamera = camGo.AddComponent<Camera>();
         crossCamera.CopyFrom(view);

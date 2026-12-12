@@ -5,7 +5,7 @@
     "atlases": 3,
     "tail": 6,
     "base_sha1": "44cb5721954646b94622789ad4761a5f9ed7d8c6",
-    "source_sha1": "b7b1a6b9e03a64462758602830dabb2cb8f249ed",
+    "source_sha1": "8f87746ea8a24dbaebcedd2c7dde581d0f785c89",
     "rects": [
         0, 0, 0, 1152, 128, 128, 128,
         0, 1152, 0, 896, 128, 1408, 128,

@@ -83,6 +83,12 @@ public static class FrontRoomsAdaptiveLayoutTests
             CheckResizeContinuity(controls);
             CheckUnfoldPauses(controls);
             CheckUseVerbs();
+            CheckHangRows();
+            CheckLogColumn();
+            CheckUseVerbFit();
+            CheckLeadWords();
+            CheckKeyNames();
+            CheckDesktopLook();
         }
         catch (Exception e)
         {
@@ -129,9 +135,23 @@ public static class FrontRoomsAdaptiveLayoutTests
                 name + ": USE, inspect BACK and sprint hit targets stay in safe area");
             var pauseBounds = new Rect(0f, safe.yMin, frame.x, safe.height);
             Check(Inside(pauseBounds, Box(l.PauseCenter, Vector2.one * l.PauseHitSize)) &&
-                Mathf.Abs(l.PauseCenterBase.x - 28f) < Epsilon && (Vector2.Distance(l.PauseCenter, l.PauseCenterBase) < 24f ||
-                CameraAt(shape, l.PauseCenterBase, l.PauseHitSize * .5f + 12f) && l.PauseCenter.x > l.PauseCenterBase.x && Mathf.Abs(l.PauseCenter.y - l.PauseCenterBase.y) < 24f),
-                name + ": pause target retains 44 pt at the left screen bleed (A91) with vertical safe bounds, moving only for a corner or, along its line, for a camera");
+                Mathf.Abs(l.PauseCenterBase.x - (frame.x - l.PauseBleed)) < Epsilon && Mathf.Abs(l.PauseBleed - (FrontRoomsHandheld.IsTablet ? 44f : 28f)) < Epsilon &&
+                Vector2.Distance(l.PauseCenter, l.PauseCenterBase) < 24f,
+                name + ": pause target retains 44 pt at the right screen bleed again (2026-12-11; the left bleed from A91; on a tablet 44 pt in, its keycap 28 pt from the edges, 3B) with vertical safe bounds, moving only for a camera or corner");
+            // The safe-area audit (Red 12-11 23:2x, 1B and 2): a tablet's sheet keeps one frame on every side, 6 % of the height
+            // (32-64 pt), its sides never narrower than the phone's card; a phone's card never reaches past the safe area, so the
+            // words (24 pt in from the card) keep 28 pt inside it.
+            var sheetCard = l.SettingsCardSize;
+            var sheetLeft = frame.x * .5f - sheetCard.x * .5f;
+            if (FrontRoomsHandheld.IsTablet)
+                Check(Mathf.Abs(frame.y - l.SafeTop - sheetCard.y - l.SettingsTabletFrame) < Epsilon && l.SettingsTabletFrame >= 32f - Epsilon && l.SettingsTabletFrame <= 64f + Epsilon
+                    && (sheetLeft >= l.SettingsTabletFrame - Epsilon || sheetCard.x >= Mathf.Min(742f, frame.x - 16f) - Epsilon),
+                    name + ": the tablet sheet keeps its frame of " + l.SettingsTabletFrame.ToString("0") + " pt (top " + (frame.y - l.SafeTop - sheetCard.y).ToString("0.0")
+                    + ", side " + sheetLeft.ToString("0.0") + ")");
+            else
+                Check(sheetLeft + 24f >= Mathf.Max(l.SafeLeft, l.SafeRight) + 28f - Epsilon,
+                    name + ": the phone sheet's words keep 28 pt inside the safe area (card from " + sheetLeft.ToString("0.0") + ", safe side "
+                    + Mathf.Max(l.SafeLeft, l.SafeRight).ToString("0.0") + ")");
             Check(CornerGap(shape, l.PauseCenter, l.PauseHitSize * .5f) >= FrontRoomsHandheld.HudCornerGap - .01f,
                 name + ": pause keeps the HUD's 16 pt from a rounded corner (gap " + CornerGap(shape, l.PauseCenter, l.PauseHitSize * .5f).ToString("0.0") + ")");
             Check(CircleClear(shape, l.PauseCenter, l.PauseHitSize * .5f) && CircleClear(shape, l.UseCenter, Mathf.Max(l.UseHitRadius, l.HoldRingRadius)) &&
@@ -253,6 +273,24 @@ public static class FrontRoomsAdaptiveLayoutTests
                 rects.Add(hit);
             }
         }
+
+        // TR5 (the graphic line's FIX_CARD_VL217 F4): the caught card with the most its alarm log can ask, a two-line sentence and four log
+        // rows (three lines, one wrapped): TRY AGAIN stays a 44 pt target inside the safe area under the log, and CAUGHT's box stays
+        // CaughtTopClear under the safe top.
+        Set(controls, "menuState", FrontRoomsTouchControls.MenuState.Caught);
+        controls.SetRestartConfirmation(false);
+        controls.CaughtSentenceHeight = 2f * 20f * 1.371f;
+        controls.CaughtLogRows = 4;
+        var card = controls.Layout.Caught(controls.CaughtSentenceHeight, controls.CaughtLogRows);
+        var shown = controls.TryGetChip(FrontRoomsTouchControls.Button.TryAgain, out var retry, out var retrySize);
+        var retryHit = Box(retry, new Vector2(retrySize.x + 12f, Mathf.Max(FrontRoomsTouchLayout.ChipHitHeight, retrySize.y + 4f)));
+        var bounds = new Rect(0f, safe.yMin, safe.xMax + safe.xMin, safe.height);
+        var logBottom = card.LogTop - FrontRoomsTouchLayout.CaughtLogPitch * controls.CaughtLogRows;
+        Check(shown && Inside(bounds, retryHit) && card.At(437f, FrontRoomsTouchLayout.CaughtTitleTop).y <= safe.yMax - FrontRoomsTouchLayout.CaughtTopClear + Epsilon &&
+            logBottom >= retry.y + FrontRoomsTouchLayout.ChipHeight * .5f - Epsilon && card.LogTop <= card.Sentence - controls.CaughtSentenceHeight * .5f + Epsilon,
+            name + ": caught with the longest alarm log (TR5): TRY AGAIN inside the safe area under the log, the log under the sentence, CAUGHT under the safe top");
+        controls.CaughtSentenceHeight = 0f;
+        controls.CaughtLogRows = 0;
     }
 
     /// <summary>The display shape on the Duo, as iOS 27.1 reports it, and how content gives way to it.</summary>
@@ -393,15 +431,6 @@ public static class FrontRoomsAdaptiveLayoutTests
     }
 
     /// <summary>Whether a circle at its authored place already meets no cutout and no corner.</summary>
-    // A camera within <paramref name="reach"/> of <paramref name="c"/> on both axes (the give-way's keep rect).
-    static bool CameraAt(FrontRoomsHandheld.DisplayShape s, Vector2 c, float reach)
-    {
-        if (s.Cutouts == null) return false;
-        foreach (var cut in s.Cutouts)
-            if (c.x > cut.xMin - reach && c.x < cut.xMax + reach && c.y > cut.yMin - reach && c.y < cut.yMax + reach) return true;
-        return false;
-    }
-
     static bool Untouched(FrontRoomsHandheld.DisplayShape s, Vector2 c, float radius) =>
         FrontRoomsHandheld.ClearCircle(s, c, radius, 12f, 4f) == c;
 
@@ -410,10 +439,269 @@ public static class FrontRoomsAdaptiveLayoutTests
         var l = new FrontRoomsTouchLayout(new Vector2(874, 402), new Rect(62, 21, 750, 381), 1f, false, false, 0f);
         Check(Vector2.Distance(l.StickRest, new Vector2(150, 112)) < Epsilon &&
             Vector2.Distance(l.UseCenter, new Vector2(740, 140)) < Epsilon &&
-            Vector2.Distance(l.PauseCenter, new Vector2(28, 368)) < Epsilon,
-            "Standard iPhone: stick/USE positions preserved and pause at the left bleed (A91; the right bleed of 2026-10-24 until then)");
+            Vector2.Distance(l.PauseCenter, new Vector2(846, 368)) < Epsilon,
+            "Standard iPhone: stick/USE positions preserved and pause at the right bleed (2026-10-24, and again since 2026-12-11; the left bleed from A91)");
         Check(!l.SettingsSingleColumn && Mathf.Abs(l.SettingsColumn(0).width - 337f) < Epsilon,
             "Standard iPhone: existing two-column settings width preserved");
+    }
+
+    // TR5 (the graphic line's FIX_CARD_VL217 F2, 12-11): the caught card's alarm log rows when a line must wrap. Next rows hang one
+    // space past the colon column; a row breaks after the last middle dot that fits, else at the last space; never starts with a dot.
+    static void CheckHangRows()
+    {
+        var method = typeof(FrontRoomsTouchControlsView).GetMethod("HangRows", BindingFlags.Static | BindingFlags.NonPublic);
+        if (method == null)
+        {
+            Check(false, "TR5: FrontRoomsTouchControlsView.HangRows exists");
+            return;
+        }
+        string Rows(string line, int columns) => (string)method.Invoke(null, new object[] { line, columns, 7 });
+        Check(Rows("   NEXT: LEVEL 0 \u00B7 NEW BUILDING", 28) == "   NEXT: LEVEL 0 \u00B7\n         NEW BUILDING",
+            "TR5: a value breaks after the last middle dot that fits, NEW BUILDING whole, under the value");
+        Check(Rows("  ALARM: STAIR KEY REMOVED FROM THE STATION ON LEVEL B2, WEST STAIRWELL", 28) ==
+            "  ALARM: STAIR KEY REMOVED\n         FROM THE STATION ON\n         LEVEL B2, WEST\n         STAIRWELL",
+            "TR5: with no middle dot a value breaks at the last space that fits, its next rows hanging under the value");
+        var narrow = Rows("   NEXT: LEVEL 0 \u00B7 NEW BUILDING", 17);
+        var dotFirst = false;
+        foreach (var row in narrow.Split('\n')) dotFirst |= row.TrimStart().StartsWith("\u00B7", StringComparison.Ordinal);
+        Check(narrow == "   NEXT: LEVEL\n         0 \u00B7\n         NEW\n         BUILDING" && !dotFirst,
+            "TR5: in 17 columns no row starts with a middle dot");
+        Check(Rows("LOCATED: BY SIGHT", 28) == "LOCATED: BY SIGHT", "TR5: a line that fits stays one row");
+    }
+
+    // TR5 (F2, 12-11 13:41): the touch card aligns by the shared colon rule (FrontRoomsCaughtCause.AlignedLines) and hangs next rows
+    // past the column it leaves; lines the game already aligned stay as they are.
+    static void CheckLogColumn()
+    {
+        var method = typeof(FrontRoomsTouchControlsView).GetMethod("AlignColons", BindingFlags.Static | BindingFlags.NonPublic);
+        if (method == null)
+        {
+            Check(false, "TR5: FrontRoomsTouchControlsView.AlignColons exists");
+            return;
+        }
+        string[] Align(string[] lines, out int column)
+        {
+            var args = new object[] { lines, -1 };
+            var aligned = (string[])method.Invoke(null, args);
+            column = (int)args[1];
+            return aligned;
+        }
+        var mono = FrontRoomsCaughtCause.MonospacedLogFace;
+        var raw = new[] { "ALARM: WINDOW BROKEN", "LOCATED: BY SIGHT", "", "NEXT: LEVEL 0" };
+        var shared = FrontRoomsCaughtCause.AlignedLines(new[] { raw[0], raw[1], raw[3] }, mono);
+        var touch = Align(raw, out var column);
+        var again = Align(touch, out var columnAgain);
+        Check(touch.Length == 3 && string.Join("\n", touch) == string.Join("\n", shared),
+            "TR5: the touch card leaves out empty lines and aligns the rest by the shared rule (AlignedLines)");
+        Check(mono ? column == 7 && touch[0] == "  ALARM: WINDOW BROKEN" && touch[2] == "   NEXT: LEVEL 0" : column == -1,
+            "TR5: the colon column the touch card hangs rows past (7 in Plex Mono, none for a CJK face)");
+        Check(string.Join("\n", again) == string.Join("\n", touch) && columnAgain == column,
+            "TR5: lines the game already aligned stay as they are");
+        Check(Align(new[] { "LOCATED: BY SIGHT" }, out var single)[0] == "LOCATED: BY SIGHT" && single == -1,
+            "TR5: a single line keeps no colon column");
+    }
+
+    // Localization's ask 4 and the graphic line's VL581 (12-11): the USE verb grows with the disc above CONTROLS SIZE 100 % and
+    // shrinks until its glyphs clear the disc's ring by 2 pt (radius - 4), never under its face's floor (Bayon 11, Oswald Bold 9,
+    // CJK 12); a word that fits keeps its size. At 3x, as on an iPhone.
+    static void CheckUseVerbFit()
+    {
+        var view = typeof(FrontRoomsTouchControlsView);
+        const BindingFlags StaticPrivate = BindingFlags.Static | BindingFlags.NonPublic;
+        var size = view.GetMethod("UseVerbSize", StaticPrivate);
+        var corner = view.GetMethod("VerbCorner", StaticPrivate);
+        var target = view.GetMethod("UseVerbTarget", StaticPrivate);
+        var floorOf = view.GetMethod("UseVerbFloorOf", StaticPrivate);
+        var english = view.GetMethod("UseEnglish", StaticPrivate);
+        var oswald = Resources.Load<Font>("Fonts/Oswald-Bold");
+        var bayon = Resources.Load<Font>("Fonts/Bayon-Regular");
+        if (size == null || corner == null || target == null || floorOf == null || english == null || oswald == null || bayon == null)
+        {
+            Check(false, "USE verb fit: UseVerbSize, VerbCorner, UseVerbTarget, UseVerbFloorOf, UseEnglish and the two faces exist");
+            return;
+        }
+        var root = new GameObject("USE VERB FIT TEST") { hideFlags = HideFlags.HideAndDontSave };
+        var previous = FrontRoomsLanguage.Current;
+        try
+        {
+            var canvas = root.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.scaleFactor = 3f;
+            UnityEngine.UI.Text Make(Font font, int at)
+            {
+                var go = new GameObject("verb", typeof(RectTransform)) { hideFlags = HideFlags.HideAndDontSave };
+                go.transform.SetParent(root.transform, false);
+                var t = go.AddComponent<UnityEngine.UI.Text>();
+                t.font = font;
+                t.fontSize = at;
+                t.alignment = TextAnchor.MiddleCenter;
+                t.horizontalOverflow = HorizontalWrapMode.Overflow;
+                t.verticalOverflow = VerticalWrapMode.Overflow;
+                t.rectTransform.sizeDelta = new Vector2(80f, 22f);
+                return t;
+            }
+            var generator = new TextGenerator();
+            int Fit(UnityEngine.UI.Text t, string word, int at, float radius, int floor) => (int)size.Invoke(null, new object[] { t, word, at, radius, floor, generator });
+            float Far(UnityEngine.UI.Text t, string word, int at) => (float)corner.Invoke(null, new object[] { t, word, at, generator });
+            int Target(int at, float scale) => (int)target.Invoke(null, new object[] { at, scale });
+            int FloorOf(Font font, bool cjk) => (int)floorOf.Invoke(null, new object[] { font, cjk });
+
+            var text = Make(oswald, 14);
+            var phone = Fit(text, "DESTRANCAR", 14, 36f, 9);
+            Check(phone >= 9 && phone < 14 && Far(text, "DESTRANCAR", phone) <= 32f,
+                "USE verb fit: pt-BR DESTRANCAR shrinks inside the ring on the phone at 100 % (size " + phone + ")");
+            Check(Fit(text, "ABRIR", 14, 36f, 9) == 14, "USE verb fit: a word that fits keeps its size (ABRIR, 14)");
+            var unlockFr = "D" + (char)0x00C9 + "VERROUILLER";
+            Check(Fit(text, unlockFr, 14, 28.8f, 9) == 9 && Far(text, unlockFr, 9) > 24.8f,
+                "USE verb fit: a word too long even at the floor stops there (fr DEVERROUILLER at 80 %, 9, over the ring)");
+            Check(Target(17, 1.4f) == 24 && Target(14, 1.2f) == 17 && Target(15, 1.4f) == 21 && Target(17, .8f) == 17 && Target(14, 1f) == 14,
+                "USE verb fit: above 100 % the verb grows with the disc (Bayon 24, Oswald 17, CJK 21), not at 80 or 100 %");
+            Check(FloorOf(bayon, false) == 11 && FloorOf(oswald, false) == 9 && FloorOf(bayon, true) == 12,
+                "USE verb fit: the floors are Bayon 11, Oswald Bold 9, CJK 12");
+
+            // Every verb USE can say, in every language, at every CONTROLS SIZE on a phone: inside the room, with a 3x pixel's
+            // grace at the floor (the glyph quads carry that pixel). fr LOCKED (VERROUILLEE) at 80 % is the one expected miss until
+            // localization's shorter word lands (VL581).
+            var words = new List<string>();
+            foreach (FrontRoomsTouchControls.UseKind kind in Enum.GetValues(typeof(FrontRoomsTouchControls.UseKind)))
+                foreach (var tap in new[] { false, true })
+                {
+                    var w = (string)english.Invoke(null, new object[] { new FrontRoomsTouchControls.UsePrompt { Kind = kind, TapMode = tap } });
+                    if (!string.IsNullOrEmpty(w) && !words.Contains(w)) words.Add(w);
+                }
+            var styled = Make(bayon, 17);
+            FrontRoomsLanguage.Style(styled);
+            var cases = 0;
+            var misses = new List<string>();
+            var unexpected = 0;
+            foreach (var language in FrontRoomsLanguage.All)
+            {
+                FrontRoomsLanguage.PreviewForTest(language);
+                var own = styled.fontSize;
+                var floor = FloorOf(styled.font, language.MetaFace != null);
+                foreach (var w in words)
+                {
+                    var word = FrontRoomsLanguage.T(w);
+                    foreach (var scale in new[] { .8f, 1f, 1.2f, 1.4f })
+                    {
+                        cases++;
+                        var radius = 36f * scale;
+                        var at = Fit(styled, word, Target(own, scale), radius, floor);
+                        var far = Far(styled, word, at);
+                        if (far <= radius - 4f + (at == floor ? 1f / 3f : 0f)) continue;
+                        misses.Add(language.Code + " " + w + " at " + Mathf.RoundToInt(scale * 100f) + " % (" + at + " pt, "
+                            + far.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " of "
+                            + (radius - 4f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + ")");
+                        if (!(language.Code == "fr" && w == "LOCKED" && scale < 1f)) unexpected++;
+                    }
+                }
+            }
+            Check(unexpected == 0, "USE verb fit: " + cases + " verb, language and size cases inside the ring"
+                + (misses.Count > 0 ? "; outside: " + string.Join(", ", misses) : "") + " (expected outside: fr LOCKED at 80 %)");
+        }
+        finally
+        {
+            FrontRoomsLanguage.PreviewForTest(previous);
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    // Localization's N9 and N8 (12-11): a keyboard prompt's HOLD / TAP and its key in the language's own order (the tables'
+    // "HOLD {0}" / "TAP {0}", as a pad's WithPadNames writes them), and the key capture's walk back from a row of its own
+    // (BACKWARD), never BACK's go back. English keeps both as they were.
+    static void CheckLeadWords()
+    {
+        var lead = typeof(FrontRooms3DGame).GetMethod("LeadWords", BindingFlags.Static | BindingFlags.NonPublic);
+        var part = typeof(FrontRoomsKeyMapView).GetMethod("PartWord", BindingFlags.Static | BindingFlags.NonPublic);
+        var ja = FrontRoomsLanguage.Find("ja");
+        var de = FrontRoomsLanguage.Find("de");
+        if (lead == null || part == null || ja == null || de == null)
+        {
+            Check(false, "N9 / N8: LeadWords, PartWord and the ja and de tables exist");
+            return;
+        }
+        string Lead(string s) => (string)lead.Invoke(null, new object[] { s });
+        string Part(FrontRoomsInput.Bind b) => (string)part.Invoke(null, new object[] { b });
+        var previous = FrontRoomsLanguage.Current;
+        try
+        {
+            FrontRoomsLanguage.PreviewForTest(FrontRoomsLanguage.All[0]);
+            Check(Lead("HOLD E  \u00B7  BREAK GLASS") == "HOLD E  \u00B7  BREAK GLASS" && Part(FrontRoomsInput.Bind.Back) == "BACK",
+                "N9 / N8: English keeps HOLD E and BACK");
+            FrontRoomsLanguage.PreviewForTest(ja);
+            var hold = FrontRoomsLanguage.T("HOLD {0}");
+            var line = Lead("HOLD E  \u00B7  BREAK GLASS");
+            Check(line == hold.Replace("{0}", "E") + "  \u00B7  BREAK GLASS" && line.StartsWith("E", StringComparison.Ordinal) == hold.StartsWith("{0}", StringComparison.Ordinal),
+                "N9: ja puts the key where its HOLD {0} row puts it");
+            FrontRoomsLanguage.PreviewForTest(de);
+            Check(Lead("TAP LEFT CLICK  \u00B7  PRY SASH") == FrontRoomsLanguage.T("TAP {0}").Replace("{0}", "LEFT CLICK") + "  \u00B7  PRY SASH",
+                "N9: a key with a space stays whole (de, LEFT CLICK)");
+            Check(Part(FrontRoomsInput.Bind.Back) == FrontRoomsLanguage.T("BACKWARD") && Part(FrontRoomsInput.Bind.Back) != FrontRoomsLanguage.T("BACK"),
+                "N8: the capture's walk back reads BACKWARD's row, not BACK's (de)");
+        }
+        finally
+        {
+            FrontRoomsLanguage.PreviewForTest(previous);
+        }
+    }
+
+    // Localization's K6 (Red L3, 12-09: named keys and buttons follow the language): key and pad names through the tables.
+    // English reads as before; another language reads each name's row, the arrows from rows of their own (never the direction
+    // words' rows), and the USE key's cached name is read again in the new language.
+    static void CheckKeyNames()
+    {
+        var de = FrontRoomsLanguage.Find("de");
+        var padPath = typeof(FrontRoomsInput).GetMethod("PadPathName", BindingFlags.Static | BindingFlags.NonPublic);
+        if (de == null || padPath == null)
+        {
+            Check(false, "K6: the de table and PadPathName exist");
+            return;
+        }
+        string Pad(string control) => (string)padPath.Invoke(null, new object[] { control });
+        var previous = FrontRoomsLanguage.Current;
+        try
+        {
+            FrontRoomsLanguage.PreviewForTest(FrontRoomsLanguage.All[0]);
+            var useEnglish = FrontRoomsInput.UseKey;
+            Check(FrontRoomsInput.KeyName("<keyboard>/space") == "SPACE" && FrontRoomsInput.KeyName("<keyboard>/leftArrow") == "LEFT"
+                && FrontRoomsInput.KeyName("<mouse>/leftButton") == "LEFT CLICK" && FrontRoomsInput.KeyName(string.Empty) == "UNBOUND"
+                && FrontRoomsInput.KeyName("<keyboard>/numpad5") == "NUM 5" && Pad("dpad/up") == "D-PAD UP",
+                "K6: English key and pad names read as before");
+            FrontRoomsLanguage.PreviewForTest(de);
+            var left = FrontRoomsInput.KeyName("<keyboard>/leftArrow");
+            var leftRow = FrontRoomsLanguage.T("LEFT ARROW");
+            Check(FrontRoomsInput.KeyName("<keyboard>/space") == FrontRoomsLanguage.T("SPACE") && Pad("dpad/up") == FrontRoomsLanguage.T("D-PAD UP")
+                && left == (leftRow == "LEFT ARROW" ? "LEFT" : leftRow) && (left != FrontRoomsLanguage.T("LEFT") || leftRow == FrontRoomsLanguage.T("LEFT")),
+                "K6: de names read their rows, the left arrow its own row (LEFT ARROW), never the direction LEFT's");
+            Check(FrontRoomsInput.UseKey == FrontRoomsInput.KeyName(FrontRoomsInput.PathOf(FrontRoomsInput.Bind.Use)) && useEnglish.Length > 0,
+                "K6: the USE key's name is read again in a new language");
+            var minus = FrontRoomsInput.KeyName("<keyboard>/minus");
+            Check(UnityEngine.InputSystem.Keyboard.current == null ? minus == FrontRoomsLanguage.T("MINUS") : minus.Length >= 1,
+                "K6: a symbol key reads the board's printed character, or its row without a keyboard (de MINUS)");
+        }
+        finally
+        {
+            FrontRoomsLanguage.PreviewForTest(previous);
+        }
+    }
+
+    // Red 12-11 (research/interaction/controls_settings/10_research.md section 5, items 1-3): the desktop's LOOK rows on the look:
+    // each device scaled by its percent and its vertical flipped when inverted, the other device untouched.
+    static void CheckDesktopLook()
+    {
+        var mouse = new Vector2(2f, 1f);
+        var pad = new Vector2(.5f, .25f);
+        Check(FrontRoomsInput.ScaleLook(mouse, pad, 100, false, 100, false) == mouse + pad, "Desktop look: 100 % and no invert leave the look as it was");
+        var half = FrontRoomsInput.ScaleLook(mouse, Vector2.zero, 50, false, 100, false);
+        Check(Mathf.Approximately(half.x, 1f) && Mathf.Approximately(half.y, .5f), "Desktop look: MOUSE SENSITIVITY 50 % halves the mouse's turn");
+        var inverted = FrontRoomsInput.ScaleLook(mouse, pad, 100, true, 100, false);
+        Check(Mathf.Approximately(inverted.x, 2.5f) && Mathf.Approximately(inverted.y, -.75f), "Desktop look: INVERT MOUSE flips the mouse's vertical only");
+        var stick = FrontRoomsInput.ScaleLook(Vector2.zero, pad, 100, false, 150, true);
+        Check(Mathf.Approximately(stick.x, .75f) && Mathf.Approximately(stick.y, -.375f), "Desktop look: CONTROLLER LOOK SPEED 150 % and INVERT CONTROLLER act on the stick");
+        var ms = FrontRoomsSettings.MouseSensitivityStops;
+        var ps = FrontRoomsSettings.PadLookSpeedStops;
+        Check(ms[0] <= 50 && ms[ms.Length - 1] >= 150 && ps[0] <= 50 && ps[ps.Length - 1] >= 150 && System.Array.IndexOf(ms, 100) >= 0 && System.Array.IndexOf(ps, 100) >= 0,
+            "Desktop look: both sliders hold 100 % and reach half and one and a half times (XAG 107)");
     }
 
     // HUD key B touch contract T-1 / T-2: USE's verb comes from the map's kind (H4), never from the prompt's words.

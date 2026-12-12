@@ -54,6 +54,8 @@ public sealed partial class FrontRoomsMapHunter
         // Fired only when this Relay's break throw actually meets the player's capsule.
         // The stopped-throw safety rule applies to legacy doors as well as body doors.
         caught = true;
+        // TR5: the caught card's HOW (FrontRoomsCaughtCause): a broken leaf thrown against the player.
+        CaughtHow = FrontRoomsCaughtHow.DoorThrown;
         Caught?.Invoke();
     }
 }

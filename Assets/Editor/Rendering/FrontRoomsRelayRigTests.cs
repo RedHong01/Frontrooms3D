@@ -27,6 +27,8 @@ using UnityEngine;
 ///   L2  Reduce Flashing: every swing of 10 % or more lasts >= 0.5 s
 ///   L3  no radar: the same script with the camera at 2 m and at 30 m gives identical lens and light series
 ///   L4  steady levels: Listen 0.06 (light off), Walk 0.25 (light on, desktop), Run 1.0 (light on)
+///   L5  the shed standby (A97 item 7): InShed lifts Listen's and Search's standby 0.06 -> 0.15 in 0.8 s, back in 1.0 s, never
+///       above 0.15, never a transition; Reduce Flashing: every swing a ramp; Walk untouched
 ///   E1  CeilingBrush: <= 2/s, >= 0.5 s apart, only while pressed and moving (none in Tall, none standing)
 ///   E2  Squeeze without colliders (the fallback rule): at the start and at each +0.3 of DoorSqueeze
 ///   E3  Step: alternating feet, at the planted boot, cadence = ground speed / step length
@@ -78,6 +80,7 @@ public static class FrontRoomsRelayRigTests
             Run("L2 Reduce Flashing: swings last >= 0.5 s", () => L1Photosafe(true));
             Run("L3 no radar: camera at 2 m vs 30 m", L3NoRadar);
             Run("L4 steady lens levels and the light", L4Levels);
+            Run("L5 the shed standby: 0.06 -> 0.15 in 0.8 s, back in 1.0 s", L5Shed);
             Run("E1 CeilingBrush rate and gating", E1Brush);
             Run("E2 Squeeze: start and every +0.3 (fallback rule)", E2Squeeze);
             Run("E3 Step: alternating, at the boot, cadence from ground speed", E3Step);
@@ -535,6 +538,51 @@ public static class FrontRoomsRelayRigTests
         Check(FrontRoomsRelayRig.MotionState.Run, FrontRoomsRelayLens.FullLevel, true);
         Check(FrontRoomsRelayRig.MotionState.IdleListen, FrontRoomsRelayLens.StandbyLevel, false);
         Kill(rig);
+        return (fails.Count == 0 ? "" : "FAIL " + string.Join(",", fails) + " | ") + string.Join(" | ", lines);
+    }
+
+    // A97 item 7 (structures_assets/lamp_territory/shed_look/design.md 6): the lens alone, InShed on and off.
+    static string L5Shed()
+    {
+        var lines = new List<string>();
+        var fails = new List<string>();
+        foreach (var reduced in new[] { false, true })
+        foreach (var s in new[] { FrontRoomsRelayRig.MotionState.IdleListen, FrontRoomsRelayRig.MotionState.Search })
+        {
+            var lens = new FrontRoomsRelayLens();
+            lens.Reset();
+            for (var i = 0; i < 120; i++) lens.Tick(Dt, s, reduced);
+            var start = lens.Level;
+            lens.InShed = true;
+            float up = -1f, max = 0f;
+            for (var i = 0; i < 180; i++)
+            {
+                lens.Tick(Dt, s, reduced);
+                max = Mathf.Max(max, lens.Level);
+                if (up < 0f && lens.Level >= FrontRoomsRelayLens.ShedStandbyLevel - .002f) up = (i + 1) * Dt;
+            }
+            var held = lens.Level;
+            lens.InShed = false;
+            float down = -1f;
+            for (var i = 0; i < 180; i++)
+            {
+                lens.Tick(Dt, s, reduced);
+                if (down < 0f && lens.Level <= FrontRoomsRelayLens.StandbyLevel + .002f) down = (i + 1) * Dt;
+            }
+            var tag = s + (reduced ? " RF" : "");
+            lines.Add(tag + ": " + F(start) + " -> " + F(held) + " in " + F(up) + " s, back in " + F(down) + " s, max " + F(max) + ", transitions " + lens.TransitionsInWindow);
+            if (Mathf.Abs(start - FrontRoomsRelayLens.StandbyLevel) > .002f || Mathf.Abs(held - FrontRoomsRelayLens.ShedStandbyLevel) > .002f || max > FrontRoomsRelayLens.ShedStandbyLevel + 1e-4f)
+                fails.Add(tag + " levels");
+            if (!reduced && (up < .75f || up > .87f || down < .95f || down > 1.07f)) fails.Add(tag + " timing");
+            if (reduced && (up < .75f || up > 2.0f || down < .95f || down > 2.2f)) fails.Add(tag + " RF timing");
+        }
+        // Walk keeps 0.25 in a shed
+        var walk = new FrontRoomsRelayLens();
+        walk.Reset();
+        walk.InShed = true;
+        for (var i = 0; i < 240; i++) walk.Tick(Dt, FrontRoomsRelayRig.MotionState.Walk, false);
+        lines.Add("Walk in a shed " + F(walk.Level));
+        if (Mathf.Abs(walk.Level - FrontRoomsRelayLens.WalkLevel) > .005f) fails.Add("Walk");
         return (fails.Count == 0 ? "" : "FAIL " + string.Join(",", fails) + " | ") + string.Join(" | ", lines);
     }
 

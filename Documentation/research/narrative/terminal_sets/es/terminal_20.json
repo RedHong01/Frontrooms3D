@@ -1,0 +1,217 @@
+{
+  "_about": "VISITOR REGISTER, es (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand.",
+  "program": "VISITOR REGISTER",
+  "titles": {
+    "main": "Menú principal",
+    "doc": "Leer página",
+    "list": "Registro de llaves",
+    "help": "Ayuda"
+  },
+  "main": {
+    "headline": "PUESTO",
+    "second": "REGISTRO",
+    "secondNone": "REGISTRO",
+    "listItem": "Registro de llaves",
+    "listMessage": "Ver dónde se guarda cada llave.",
+    "helpItem": "Ayuda",
+    "helpMessage": "Ver qué hace cada tecla."
+  },
+  "memos": [
+    {
+      "index": "Registrar entrada",
+      "date": "{DATE_NOW}",
+      "message": "Registrar la entrada como visitante.",
+      "head": [
+        {
+          "label": "Lugar:",
+          "value": "Puesto de seguridad, entrada principal"
+        },
+        {
+          "label": "Fecha:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "Hora:",
+          "value": "{CLOCK}"
+        }
+      ],
+      "body": [
+        "El teléfono VISITOR del vigilante está en el puesto de seguridad.",
+        "Recójalo primero: el terminal funciona con el teléfono en la mano.",
+        "",
+        "Luego registre su entrada y desbloquee el armario de llaves de la pared, detrás de este puesto."
+      ],
+      "sign": "Seguridad"
+    },
+    {
+      "index": "Desbloquear armario de llaves",
+      "date": "{DATE_NOW}",
+      "message": "Desbloquear el armario de llaves detrás de este puesto.",
+      "head": [
+        {
+          "label": "Arm.:",
+          "value": "Armario de llaves 1, pared detrás del puesto"
+        },
+        {
+          "label": "Est.:",
+          "value": "Bloqueado"
+        }
+      ],
+      "body": [
+        "Primero recoja el teléfono VISITOR del vigilante en el puesto de seguridad.",
+        "El armario se desbloquea desde aquí, con el teléfono VISITOR en la mano."
+      ],
+      "sign": "Seguridad"
+    },
+    {
+      "index": "D.K., Seguridad   Fuera de horario",
+      "date": "{DATE_BACK4}",
+      "message": "Leer el memorando de D.K., Seguridad.",
+      "head": [
+        {
+          "label": "De:",
+          "value": "D.K., Seguridad"
+        },
+        {
+          "label": "Para:",
+          "value": "Todos los inquilinos"
+        },
+        {
+          "label": "Fecha:",
+          "value": "{DATE_BACK4}"
+        },
+        {
+          "label": "Ref.:",
+          "value": "Fuera de horario"
+        }
+      ],
+      "body": [
+        "Fuera de horario, la entrada principal está cerrada con llave.",
+        "Firme la entrada y la salida en el puesto de seguridad.",
+        "",
+        "Toda salida de llaves debe firmarse.",
+        "",
+        "Seguridad recorre el edificio una vez por hora, de 2300 a 0700."
+      ],
+      "sign": "D.K."
+    },
+    {
+      "index": "R.M., Mantenimiento  Procedimiento de alarma",
+      "date": "{DATE_NOW}",
+      "message": "Leer el memorando de R.M., Mantenimiento.",
+      "head": [
+        {
+          "label": "De:",
+          "value": "R.M., Mantenimiento"
+        },
+        {
+          "label": "Para:",
+          "value": "Todos los inquilinos"
+        },
+        {
+          "label": "Fecha:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "Ref.:",
+          "value": "Procedimiento de alarma"
+        }
+      ],
+      "body": [
+        "En caso de alarma de incendio, camine; no corra. Siga el plano expuesto hasta la escalera A.",
+        "Ante una alarma, un encargado de piso revisa cada sala.",
+        "",
+        "Romper una ventana activa la alarma.",
+        "",
+        "Próximo simulacro: {DRILL_WEEKDAY} {DRILL_DAY} de {DRILL_MONTH}, a las 10:00."
+      ],
+      "sign": "R.M."
+    }
+  ],
+  "list": {
+    "heading": "Registro de llaves      Puesto: ENTRADA PRINCIPAL      Fecha: {DATE_NOW}",
+    "columns": [
+      "N.º",
+      "Llave",
+      "Nivel",
+      "Llavero",
+      "Estado"
+    ],
+    "jobs": [
+      {
+        "job": "08",
+        "document": "Vestíbulo (abre la recepción)",
+        "owner": "Nivel 0",
+        "pages": "Redondo",
+        "status": "Bloqueado",
+        "message": "Cuelga del gancho 8 del armario de llaves detrás de este puesto."
+      },
+      {
+        "job": "11",
+        "document": "Escalera A (para bajar)",
+        "owner": "Nivel 0",
+        "pages": "Largo",
+        "status": "Bloqueado",
+        "message": "Cuelga del gancho 11 del armario de llaves detrás de este puesto."
+      },
+      {
+        "job": "--",
+        "document": "Llaves de escalera, más abajo",
+        "owner": "Cada una",
+        "pages": "Largo",
+        "status": "En cada puesto",
+        "message": "La llave de escalera de cada planta cuelga en su puesto de seguridad."
+      }
+    ]
+  },
+  "help": {
+    "heading": "Teclas",
+    "rows": [
+      {
+        "action": "Move",
+        "text": "Elegir un elemento"
+      },
+      {
+        "action": "Side",
+        "text": "Anterior o siguiente"
+      },
+      {
+        "action": "Select",
+        "text": "Abrir el elemento elegido"
+      },
+      {
+        "action": "Page",
+        "text": "Página anterior o siguiente"
+      },
+      {
+        "action": "Cancel",
+        "text": "Retroceder un paso"
+      },
+      {
+        "action": "Exit",
+        "text": "Salir de {PROGRAM}"
+      },
+      {
+        "action": "Help",
+        "text": "Esta ayuda"
+      }
+    ]
+  },
+  "words": {
+    "help": "Ayuda",
+    "select": "Elegir",
+    "cancel": "Cancelar",
+    "exit": "Salir",
+    "page": "Página",
+    "softSelect": "Enter",
+    "softCancel": "Cancelar",
+    "softHelp": "Ayuda",
+    "more": "Más:",
+    "memoOf": "Página {N} de {M}"
+  },
+  "refusals": {
+    "notAuthorized": "Sin autorización: solo Seguridad puede cambiar el registro de llaves.",
+    "topOfData": "Inicio de la lista: nada antes de esta página.",
+    "bottomOfData": "Fin de la lista: nada después de esta página."
+  }
+}

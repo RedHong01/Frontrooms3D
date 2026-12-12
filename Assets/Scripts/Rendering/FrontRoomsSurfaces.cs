@@ -16,6 +16,8 @@ public static class FrontRoomsSurfaces
 
     static readonly Dictionary<string, Material> Cache = new Dictionary<string, Material>();
     static readonly HashSet<string> Missing = new HashSet<string>();
+    /// <summary>The names whose cached material came from Resources/Surfaces (H17: ReleaseForUnload drops these).</summary>
+    static readonly HashSet<string> FromResources = new HashSet<string>();
 
     public static Material Room(RoomRule rule, Slot slot)
     {
@@ -62,6 +64,7 @@ public static class FrontRoomsSurfaces
                 Debug.LogWarning("[FrontRooms3D] Surface material '" + name + "' is missing. Run FrontRooms → Rendering → Set up URP, post and surfaces.");
             material = Lit("Missing / " + name, new Color(.55f, .52f, .45f), .2f);
         }
+        else FromResources.Add(name);
         Cache[name] = material;
         return material;
     }
@@ -75,8 +78,30 @@ public static class FrontRoomsSurfaces
         if (string.IsNullOrEmpty(name)) return null;
         if (Cache.TryGetValue(name, out var cached) && cached != null) return cached;
         var material = Resources.Load<Material>("Surfaces/" + name);
-        if (material != null) Cache[name] = material;
+        if (material != null)
+        {
+            Cache[name] = material;
+            FromResources.Add(name);
+        }
         return material;
+    }
+
+    /// <summary>
+    /// H17 (Documentation/research/tech_art/50_handheld.md, memory hygiene): on handhelds, forget every material this cache took
+    /// from Resources/Surfaces, so the map's Resources.UnloadUnusedAssets can free those no renderer uses any more (the zones left
+    /// behind) with their textures. A material still drawn is the same live object at its next Get or TryGet (Resources.Load
+    /// returns it), so nothing on screen changes or doubles; the runtime Lit materials stay cached (nothing could load them
+    /// again). The map calls this right before its UnloadUnusedAssets, at a quiet moment. Returns the entries dropped: 0 on
+    /// desktop and WebGL (FrontRoomsHandheld.Active is false there), where nothing changes.
+    /// </summary>
+    public static int ReleaseForUnload()
+    {
+        if (!FrontRoomsHandheld.Active || FromResources.Count == 0) return 0;
+        var dropped = 0;
+        foreach (var name in FromResources)
+            if (Cache.Remove(name)) dropped++;
+        FromResources.Clear();
+        return dropped;
     }
 
     /// <summary>

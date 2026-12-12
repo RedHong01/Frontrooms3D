@@ -829,7 +829,7 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
     ///   shows exactly what it showed without the response.
     /// - A change (another texture, or its Texture.updateCount moved: Compose applies only on a change) starts a settle: each
     ///   frame one step (Hidden/FrontRooms/PhoneLCDResponse pass 2 into a pooled step texture, the copy pass into the shown
-    ///   strip, its mips made again) moves R, the lit, toward the strip's R at the dots' rates (Response.Rates: tau 46.7 ms
+    ///   strip, its mips made again: below) moves R, the lit, toward the strip's R at the dots' rates (Response.Rates: tau 46.7 ms
     ///   inking, 84.0 ms clearing, unscaled), never past it; G, the ghost, is copied as it is and never eases. The mips are
     ///   made from the eased top level after every step, so the layer's 4 x 4 box (at the mip whose texels are a quarter of
     ///   a pixel) and the docked panel's far coverage read the eased value at every size: near and far agree. The shown
@@ -851,15 +851,27 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
     ///   WebGL 2 with EXT_color_buffer_float, filtering in core; 32-bit floats where the device filters them, as the
     ///   matrix's: <see cref="Response"/>); none: the strip switches at once, as before. 32-bit first for the matrix's reason
     ///   (the clone run of 12-10: Apple's GPU stores a half by truncation, and the eased lit ran up to 1.6/1023 under its
-    ///   curve at 120 Hz; a 32-bit store keeps the float maths' value). The mips, by RenderTexture.GenerateMips: to 108 x 9
-    ///   (mip 4) each level is the 2 x 2 box of the one above, as in the strip's own CPU mips, so at the settle's end the
-    ///   hand-back to the strip moves those levels by under half an 8-bit level; the levels below (odd heights from 54 x 4
-    ///   on: a docked glass a few pixels tall) are each filter's own.
+    ///   curve at 120 Hz; a 32-bit store keeps the float maths' value).
+    /// - The mips (<see cref="Mips"/>, the far strip fix of 12-11): each level of the shown strip is the strip's own level (its
+    ///   CPU mips, Texture2D.Apply) plus the eased strip's difference from the strip at that level, the difference made by
+    ///   GenerateMips from two top levels made alike, the step's and a copy of the strip's (made at a change, borrowed until
+    ///   the settle ends): 0 at every level wherever the texels have landed. So what does not change reads as the strip itself
+    ///   at every distance through the settle, and the settled strip is the strip's own mips bit for bit (to a half's
+    ///   precision at RGHalf): the hand-back changes nothing. From the first level made from an odd side (54 x 4 from
+    ///   108 x 9) the difference is made by the strip's own rule (pass 4), its mips below by GenerateMips. Before, the mips
+    ///   were GenerateMips' alone: one 2 x 2 box on every even side, as the strip's, but at an odd height the strip's CPU
+    ///   mips weight the centre tap's two texels the other way round (the 12-11 run: its crisp far views fit that rule within
+    ///   a level, the eased ones GenerateMips' centre tap; across, 27 to 13, both take the centre tap), so from 54 x 4 on,
+    ///   which the docked panel's one trilinear tap reads from 1.33 dots a pixel (a glass under 108 px wide: 0.30 m on a
+    ///   1080p desktop), the eased strip read heavier through the settle (the battery up to 40 levels of coverage, 27 to 49
+    ///   display levels on the glass at 0.45 to 1.10 m; the date and the legend too) and stepped back at the hand-back.
     /// - Cost: the shown strip, 2.5 MB with its mips at RGFloat (the clone run's 1.27 MB at RGHalf, doubled), per panel whose
-    ///   strip has changed (the held one, the cradle), made at its first ask and kept; the step texture (2 MB; 1 MB at
-    ///   RGHalf) is borrowed from the temporary pool for each step. A step moves about 12 MB at RGFloat (6 MB at RGHalf: two
-    ///   passes over 249k texels and the mip chain); a settle is about 39 steps at 60 Hz, a few times a minute. The harness
-    ///   measures the GPU's time a step and that nothing runs at rest.
+    ///   strip has changed (the held one, the cradle), made at its first ask and kept; from the temporary pool, the step
+    ///   texture with its mips (2.7 MB at RGFloat, 1.3 MB at RGHalf) for each step and the strip's copy with its mips (the
+    ///   same) for a settle. A step moves about 14 MB at RGFloat (7 MB at RGHalf: two passes over 249k texels, the step
+    ///   texture's mip chain, and the shown strip's levels from the strip's, the step's and the copy's, 83k texels in 11
+    ///   small draws); a change adds the copy and its mips once (about 6 MB); a settle is about 39 steps at 60 Hz, a few
+    ///   times a minute. The harness measures the GPU's time a step and that nothing runs at rest.
     /// </summary>
     public sealed class StripResponse
     {
@@ -870,9 +882,13 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
         /// <summary>Steps run by every strip so far (tools: the cost a step; nothing runs at rest).</summary>
         public static int StepsRun { get; private set; }
 
-        const int StepPass = 2, CopyPass = 1;
+        const int StepPass = 2, CopyPass = 1, LevelPass = 3, OddPass = 4, OddLevelPass = 5;
         static readonly int PrevId = Shader.PropertyToID("_FR_LCDPrev");
         static readonly int RateId = Shader.PropertyToID("_FR_LCDRate");
+        static readonly int MainTexId = Shader.PropertyToID("_MainTex");
+        static readonly int DeltaId = Shader.PropertyToID("_FR_LCDDelta");
+        static readonly int BaseId = Shader.PropertyToID("_FR_LCDBase");
+        static readonly int LevelId = Shader.PropertyToID("_FR_LCDLevel");
         static readonly RenderTextureFormat[] Formats =
         {
             RenderTextureFormat.RGFloat, RenderTextureFormat.RGHalf, RenderTextureFormat.ARGBHalf,
@@ -884,6 +900,11 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
         RenderTexture shown;
         Texture target, showing;
         uint targetCount;
+        // the strip's copy with its GenerateMips chain (Mips), of the strip as at stripChainCount; borrowed from the pool while
+        // a settle runs
+        RenderTexture stripChain;
+        Texture stripChainOf;
+        uint stripChainCount;
         float bound, settling;
         int askedFrame = -10;
         bool valid, snap = true, fromClear, failed;
@@ -996,6 +1017,8 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
             bound = a.y >= 1f ? 0f : bound * (1f - a.y);
             if (dt > 0f && dt <= Response.SnapSeconds) settling += dt;
             if (bound <= Response.LandDistance || settling >= SettleSeconds) bound = 0f;
+            // the strip's copy back to the pool once nothing settles (the next change makes it again)
+            if (bound <= 0f) ReleaseStripChain();
             return bound > 0f ? (Texture)shown : source;
         }
 
@@ -1003,6 +1026,7 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
         public void Release()
         {
             Response.Discard(shown);
+            ReleaseStripChain();
             shown = null;
             showing = null;
             target = null;
@@ -1012,24 +1036,120 @@ public sealed class FrontRoomsPhoneLcd : MonoBehaviour
         }
 
         // One step: the lit toward the strip's at the shares a (x inking, y clearing; 1 lands), the ghost copied, into a pooled
-        // step texture, then copied into the shown strip and its mips made from it.
+        // step texture, then copied into the shown strip's top level and its mips made (Mips; from the top level alone, by
+        // GenerateMips as before, for a strip without its full chain of mips).
         void Run(Texture source, Vector2 a)
         {
             var mat = Response.StepMaterial;
             var keep = RenderTexture.active;
-            var work = RenderTexture.GetTemporary(shown.width, shown.height, 0, format, RenderTextureReadWrite.Linear);
+            var own = shown.mipmapCount > 1 && source.mipmapCount >= shown.mipmapCount;
+            var work = Temp(shown.width, shown.height, own);
             mat.SetTexture(PrevId, fromClear ? (Texture)Texture2D.blackTexture : shown);
             mat.SetVector(RateId, new Vector4(a.x, a.y, Response.LandDistance, 0f));
             Graphics.Blit(source, work, mat, StepPass);
             Graphics.Blit(work, shown, mat, CopyPass);
             // the mips once the shown strip is no longer the render target
             RenderTexture.active = keep;
-            shown.GenerateMips();
+            if (own) Mips(source, work, keep);
+            else shown.GenerateMips();
             RenderTexture.ReleaseTemporary(work);
             fromClear = false;
             snap = false;
             valid = true;
             StepsRun++;
+        }
+
+        /// <summary>
+        /// The shown strip's levels 1 and down (the far strip fix of 12-11): the strip's own level (its CPU mips) plus the eased
+        /// strip's difference from the strip at that level, so a texel that has landed adds nothing at any level and the
+        /// settled strip is the strip's own mips exactly. The difference: GenerateMips on <paramref name="work"/> (the step's
+        /// top level) less GenerateMips on a copy of the strip (stripChain, made when the strip changes), one rule from top
+        /// levels made alike, to the level above the first odd side (pass 3); there pass 4 takes it one level down by the
+        /// strip's own rule into a small pooled texture, whose GenerateMips gives the rest (pass 5; every later step of the
+        /// strip's sides is even, or odd across, where both rules take the centre tap). Each level is one quad (DrawLevel),
+        /// every texel read by its place.
+        /// </summary>
+        void Mips(Texture source, RenderTexture work, RenderTexture keep)
+        {
+            var mat = Response.StepMaterial;
+            int w = shown.width, h = shown.height, levels = shown.mipmapCount;
+            work.GenerateMips();
+            if (stripChain == null || stripChainOf != source || stripChainCount != source.updateCount || !stripChain.IsCreated()
+                || stripChain.width != w || stripChain.height != h)
+            {
+                ReleaseStripChain();
+                stripChain = Temp(w, h, true);
+                Graphics.Blit(source, stripChain, mat, CopyPass);
+                RenderTexture.active = keep;
+                stripChain.GenerateMips();
+                stripChainOf = source;
+                stripChainCount = source.updateCount;
+            }
+            var odd = FirstOddLevel(w, h, levels);
+            mat.SetTexture(MainTexId, source);
+            mat.SetTexture(DeltaId, work);
+            mat.SetTexture(BaseId, stripChain);
+            for (var k = 1; k < odd; k++) DrawLevel(mat, shown, k, LevelPass, new Vector4(k, k, 0f, 0f));
+            if (odd < levels)
+            {
+                var below = Temp(Mathf.Max(1, w >> odd), Mathf.Max(1, h >> odd), levels - odd > 1);
+                DrawLevel(mat, below, 0, OddPass, new Vector4(0f, odd - 1, Mathf.Max(1, w >> (odd - 1)), Mathf.Max(1, h >> (odd - 1))));
+                RenderTexture.active = keep;
+                if (levels - odd > 1) below.GenerateMips();
+                mat.SetTexture(DeltaId, below);
+                for (var k = odd; k < levels; k++) DrawLevel(mat, shown, k, OddLevelPass, new Vector4(k, k - odd, 0f, 0f));
+                RenderTexture.ReleaseTemporary(below);
+            }
+            RenderTexture.active = keep;
+            mat.SetTexture(DeltaId, null);
+            mat.SetTexture(BaseId, null);
+        }
+
+        // A pooled float target of the shown strip's format, linear, with mips (made by GenerateMips) or without.
+        static RenderTexture Temp(int w, int h, bool mips)
+        {
+            var desc = new RenderTextureDescriptor(w, h, format, 0)
+            {
+                sRGB = false,
+                useMipMap = mips,
+                autoGenerateMips = false,
+                msaaSamples = 1,
+            };
+            return RenderTexture.GetTemporary(desc);
+        }
+
+        // One level of dst through pass: a quad over the whole viewport, its corners in clip space (the pass's vertex stage takes
+        // them as they are), with the material as set and _FR_LCDLevel = level.
+        static void DrawLevel(Material mat, RenderTexture dst, int mip, int pass, Vector4 level)
+        {
+            mat.SetVector(LevelId, level);
+            Graphics.SetRenderTarget(dst, mip);
+            mat.SetPass(pass);
+            GL.Begin(GL.QUADS);
+            GL.Vertex3(-1f, -1f, 0f);
+            GL.Vertex3(-1f, 1f, 0f);
+            GL.Vertex3(1f, 1f, 0f);
+            GL.Vertex3(1f, -1f, 0f);
+            GL.End();
+        }
+
+        // The first level made from a level with an odd side over 1 (the strip's 1728 x 144: level 5, 54 x 4 from 108 x 9); the
+        // level count where there is none.
+        static int FirstOddLevel(int w, int h, int levels)
+        {
+            for (var k = 1; k < levels; k++)
+            {
+                int pw = Mathf.Max(1, w >> (k - 1)), ph = Mathf.Max(1, h >> (k - 1));
+                if ((pw > 1 && (pw & 1) == 1) || (ph > 1 && (ph & 1) == 1)) return k;
+            }
+            return levels;
+        }
+
+        void ReleaseStripChain()
+        {
+            if (stripChain != null) RenderTexture.ReleaseTemporary(stripChain);
+            stripChain = null;
+            stripChainOf = null;
         }
 
         bool Ensure(int w, int h)

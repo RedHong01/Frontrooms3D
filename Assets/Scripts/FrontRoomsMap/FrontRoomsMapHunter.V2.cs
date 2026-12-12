@@ -53,7 +53,8 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunter
     // Arrive's soft rules dropped in RELAY 5's order: a, b, c, d, e, then f widened (stage 6 keeps only the 6-20 band).
     static readonly int[] SoftStages = { 63, 62, 60, 56, 48, 32, 0 };
 
-    enum ListenKindV2 : byte { Plain, StepIn, GiveUp }
+    // Append only. Show: A97 item 8's stand at the show cell (FrontRoomsMapHunter.FirstLesson.cs).
+    enum ListenKindV2 : byte { Plain, StepIn, GiveUp, Show }
 
     ListenKindV2 listenKindV2;
     // The call it answers (null when placed by tools), the estimate it hunts after the step-in's listen.
@@ -149,6 +150,10 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunter
             : PlaceV2(call, placement == FrontRoomsRelayPlacement.Relaxed, playerFeet, playerEye, playerForward);
         if (!placed) return false;
         BeginArriveV2(call, first);
+        // A97 item 8: a dispatch's step-in may look for the show stop's circuit first, within ShowTries encounters of the first try
+        // (FrontRoomsMapHunter.FirstLesson.cs).
+        NoteShowEncounterV2();
+        showWantedV2 = ShowWantedV2();
         return true;
     }
 
@@ -195,6 +200,8 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunter
 
     void BeginArriveV2(FrontRoomsRelayCall call, bool firstSend)
     {
+        // A97 item 8: a show stop under way or looked for belongs to the encounter before (a handoff, a sweep, tools).
+        EndShowEncounterV2("a new Arrive");
         callV2 = call;
         firstSendArriveV2 = firstSend;
         // The onboarding (Red 2026-10-30): this encounter is the run's first send (its grace), or a later one (none).
@@ -225,6 +232,8 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunter
 
     void TickArriveV2(float dt, Vector3 playerFeet, Vector3 playerEye)
     {
+        // A97 item 8: the show stop's search runs on game time from the step-in it holds, re-picks included.
+        TickShowSearchClockV2(dt);
         if (repickingV2)
         {
             repickClockV2 += dt;
@@ -239,7 +248,10 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunter
             if (placed)
             {
                 repickingV2 = false;
-                arriveClockV2 = 0f;
+                // A97 item 8: a re-placement while the show stop's search holds the step-in, within its 10 s, keeps it due (no fresh
+                // arrive delay): the search goes on from here at its next 0.5 s tick, its clock running on (FirstLesson.cs,
+                // ShowHoldKeepsDueV2). Outside a hold, or after its 10 s, the arrive delay starts again as ever.
+                if (!ShowHoldKeepsDueV2()) arriveClockV2 = 0f;
                 arriveCellV2 = world.CellOf(position);
                 arriveFeetV2 = position;
                 // V3b: the re-pick is the dispatch now: its licences are the new way's.
@@ -255,13 +267,17 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunter
         if (arriveClockV2 + TimeSlack < arriveDelayV2) return;
         if (!StepInClearV2(playerFeet, playerEye))
         {
-            // RELAY 5: the step-in re-check failed (W under 39 m, or seen): re-pick through the same retry.
+            // RELAY 5: the step-in re-check failed (W under 39 m, or seen): re-pick through the same retry. It runs every frame of
+            // the show stop's hold too, so its step-in (a pick, or the time up) comes only on a frame it passed; a re-pick that ends
+            // within the hold's 10 s keeps the step-in due (ShowHoldKeepsDueV2).
             repickingV2 = true;
             repickClockV2 = 0f;
             repickRetryV2 = 0f;
             LastArriveReport += " - step-in refused";
             return;
         }
+        // A97 item 8: while it looks for its show circuit (every 0.5 s, at most 10 s) it holds the step-in, backstage.
+        if (ShowHoldsStepInV2(playerFeet, playerEye)) return;
         StepInV2();
     }
 
@@ -542,6 +558,8 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunter
                     BeginSweepV2(myCell);
                     return;
                 }
+                // A97 item 8: the show stop's walk to its show cell first, its real call after its stand (FirstLesson.cs).
+                if (BeginShowWalkV2(myCell)) return;
                 if (hasEstimateV2)
                 {
                     ListenPoint = estimateV2;
@@ -550,6 +568,10 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunter
                     HuntToward(estimateCellV2, estimateV2);
                 }
                 else BeginGiveUpV2(true);
+                return;
+            case ListenKindV2.Show:
+                // A97 item 8: the show stop's stand (the head canvasses by standing), its shed, then the real call.
+                TickShowStandV2();
                 return;
             case ListenKindV2.GiveUp:
                 if (StateTime < GiveUpSeconds) return;
@@ -1024,6 +1046,8 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunter
     /// <summary>The encounter's state: the call, Arrive, FADE, the beat, the patrol and Withdraw (Park, DebugPlace, Away).</summary>
     void ResetEncounterV2()
     {
+        // A97 item 8: a show stop under way or looked for ends with its encounter (its try spent, no shed).
+        EndShowEncounterV2("the encounter ended");
         listenKindV2 = ListenKindV2.Plain;
         callV2 = null;
         hasEstimateV2 = false;

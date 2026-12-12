@@ -29,19 +29,17 @@ public static class FrontRoomsPhoneGesture
     public const float DeliberateSpeed = 90f;
     /// <summary>The deliberate push's speed window (GESTURE_SPEC 4.1: "over the last 60 ms").</summary>
     public const float DeliberateWindow = .06f;
-    /// <summary>The bring-back band: this far in from the view's right edge (Android's 30 dp back inset) on a compact view (the
-    /// iPhones, the Duo's outer display), where the look's side is narrow.</summary>
-    public const float BandWidth = 30f;
-    /// <summary>A94 (系统设计's ruling, 2026-12-06, on Red's 13:44:50 "召唤出手机…区域判定有一些严格"; research_notes/游戏内 随身智能设备
-    /// 界面调研/device_shell_handling.md, last section): on a large view (the iPads, the Duo's inner display) the band is 48 pt, over
-    /// the HIG's 44 pt target, so a thumb that lands on the bezel side of a landscape iPad still starts in it. A large view is
-    /// FrontRoomsHandheld.IsTablet's rule (the shortest side at least LargeViewSide points), read from the layout's own frame so
-    /// the Editor's profiles and a Split View window answer as the device does.</summary>
-    public const float BandWidthLarge = 48f;
-    public const float LargeViewSide = 600f;
-    /// <summary>The band's width for a view of <paramref name="framePoints"/> (points): BandWidthLarge on a large view, else BandWidth.</summary>
-    public static float BandWidthFor(Vector2 framePoints) =>
-        Mathf.Min(framePoints.x, framePoints.y) >= LargeViewSide ? BandWidthLarge : BandWidth;
+    /// <summary>The bring-back band's width (2026-12-11, Red in 交互设计's chat: "phone的呼出范围有一点小……并不符合手指大小和交互范围的
+    /// 习惯，一般苹果做交互设计都有把可交互范围做大的习惯"; research_notes/游戏内 随身智能设备 界面调研/device_shell_handling.md, the
+    /// edge band's last section): the view's right side inset, at least BandWidthMin and at most
+    /// BandWidthMax. A thumb resting on the edge lands about 5 mm in (more with a case lip), where A94's 30 pt (5.0 mm on a
+    /// 460 ppi iPhone) ended; 48 pt is the iPad's band since A94, over the HIG's 44 pt target (9.2 mm on an iPhone SE); on a Face
+    /// ID iPhone the band is the whole side inset (59 pt, 62 on the Pro models, 9.8-10.3 mm), where no control lives, so the look
+    /// keeps its whole safe area and USE's hit keeps 28 pt from it. The cap keeps a wide inset (the Air's 68) from eating the look.</summary>
+    public const float BandWidthMin = 48f, BandWidthMax = 72f;
+    /// <summary>The band's width for a view whose right side inset is <paramref name="safeRight"/> points (the layout's SafeRight,
+    /// from the bleed safe area): 16 Pro 62, 15 Pro 59, 13 mini 50, 16e and SE 48, the Duo's displays and every iPad 48.</summary>
+    public static float BandWidthFor(float safeRight) => Mathf.Clamp(safeRight, BandWidthMin, BandWidthMax);
     /// <summary>A band touch brings the phone when it goes this far inward within BandWindow, inside BandConeDeg about -x; else
     /// the held look (at most this far, 1.6 degrees at LOOK SPEED 100 %) is released into the look. A94: the window 0.25 -> 0.5 s
     /// (a thumb that rests before it moves no longer misses it) and the band's own cone 40 -> 45 degrees (the push cone on the
@@ -453,26 +451,27 @@ public static class FrontRoomsPhoneGesture
 
     // =================================================================== the band and the edge mark (GESTURE_SPEC 4.1, 16)
 
-    /// <summary>The bring-back band's foot: max(the safe bottom, 20) + this; the band's gap round a cutout. (BandPauseGap, its gap
-    /// under pause's hit, went with A91: pause stands at the left bleed, so nothing above the band but the read-only top band.)</summary>
-    public const float BandFootRise = 8f, BandCutoutGap = 12f;
+    /// <summary>The bring-back band's foot: max(the safe bottom, 20) + this; the band's gap under pause's hit (back with pause at
+    /// the right bleed, 2026-12-11; gone from A91 to then) and round a cutout.</summary>
+    public const float BandFootRise = 8f, BandPauseGap = 8f, BandCutoutGap = 12f;
 
     /// <summary>The bring-back band, points, bottom-left origin (GESTURE_SPEC 4.1; sim/final_numbers.py final_state, F2): BandWidthFor
-    /// the view (30 pt, 48 on a large view: A94) in from the view's right edge (not the safe area's: on Face ID iPhones it lies in the side inset, where no control lives);
-    /// its foot max(the safe bottom, 20) + 8, raised past the bottom-right corner's 45 degree point and past a cutout iOS reports
-    /// (+ 12) that lies wholly below the view's middle and reaches the band (the Duo outer in turn 4: 78.3); its top under TL's
-    /// top band and under the top-right corner's 45 degree point. Until A91 (2026-12-06) it also stopped 8 under pause's hit,
-    /// when pause stood at the right bleed above it (16 Pro 325.3, now 338). 16 Pro 844-874 x 29-338, SE 637-667 x 28-311,
-    /// iPad Air 11 1132-1180 x 28-756.</summary>
+    /// the view's right side inset (48 to 72 pt, 2026-12-11; 30 pt, 48 on a large view, from A94 to then) in from the view's right
+    /// edge, not the safe area's: on a Face ID iPhone it is the side inset itself, where no control lives. Its foot max(the safe
+    /// bottom, 20) + 8, raised past the bottom-right corner's 45 degree point and past a cutout iOS reports (+ 12) that lies wholly
+    /// below the view's middle and reaches the band (the Duo outer in turn 4: 78.3); its top under TL's top band, 8 under pause's
+    /// hit (pause at the right bleed again since 2026-12-11; the band stopped under the top band only from A91 to then) and under
+    /// the top-right corner's 45 degree point. 16 Pro 812-874 x 29-325.3, SE 619-667 x 28-311, iPad Air 11 1132-1180 x 28-756.</summary>
     public static Rect Band(FrontRoomsTouchLayout L, FrontRoomsHandheld.DisplayShape s)
     {
-        var x0 = L.Frame.x - BandWidthFor(L.Frame);
+        var x0 = L.Frame.x - BandWidthFor(L.SafeRight);
         var foot = Mathf.Max(Mathf.Max(L.SafeBottom, 20f) + BandFootRise, CornerKeep(s.Corners.y));
         var middle = L.Frame.y * .5f;
         if (s.Cutouts != null)
             foreach (var c in s.Cutouts)
                 if (c.xMax + BandCutoutGap > x0 && c.yMax + BandCutoutGap <= middle) foot = Mathf.Max(foot, c.yMax + BandCutoutGap);
-        var top = Mathf.Min(L.TopBandBottom, L.Frame.y - CornerKeep(s.Corners.w));
+        var pause = L.PauseCenter.y - L.PauseHitSize * .5f - BandPauseGap;
+        var top = Mathf.Min(L.TopBandBottom, Mathf.Min(pause, L.Frame.y - CornerKeep(s.Corners.w)));
         return Rect.MinMaxRect(x0, foot, L.Frame.x, Mathf.Max(foot, top));
     }
 

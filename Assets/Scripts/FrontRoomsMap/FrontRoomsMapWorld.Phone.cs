@@ -471,6 +471,10 @@ public sealed partial class FrontRoomsMapWorld
     /// A lost-player sheet's plan (placard_live_n): the cells it draws (CellShown) with the edges as drawn (a snapshot, as the
     /// paper), its red route, YOU ARE HERE at the sheet, the EXIT where the window shows it, the station when the route leads
     /// there. A cell's room is the cell itself: the paper draws walls, not rooms.
+    /// The route runs on (routeContinues: past the paper) when it ends short of the goal, except where it ends at a key door with the
+    /// cell beyond that door still on the paper (Input.endsAtKeyDoor; 20_design.md section 10 item 3): the paper stops it at that door,
+    /// so the phone does too (its arrowhead short of the door, no run-on over the paper's own cells). A key door on the window's edge,
+    /// its cell beyond off the paper, still runs on, as the route to the MATCH LINE does.
     /// </summary>
     public static FrontRoomsPhoneLink.Plan PhoneSheetPlan(int floor, in FrontRoomsEgressSheet.Input input, string id)
     {
@@ -499,7 +503,8 @@ public sealed partial class FrontRoomsMapWorld
             kind = FrontRoomsPhoneLink.PlanKind.LostSheet,
             cells = cells.ToArray(),
             route = route,
-            routeContinues = count > 0 && input.goal != FrontRoomsEgressSheet.GoalKind.None && route[count - 1] != input.goalCell,
+            routeContinues = count > 0 && input.goal != FrontRoomsEgressSheet.GoalKind.None && route[count - 1] != input.goalCell
+                && !(input.endsAtKeyDoor && InSheetWindow(input, route[count - 1])),
             exits = exitShown ? new[] { e } : new GridCoord[0],
             stairs = new GridCoord[0],
             youAreHere = input.sheetCell,

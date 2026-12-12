@@ -51,10 +51,10 @@ MonoBehaviour:
   m_RenderingMode: 2
   m_DepthPrimingMode: 0
   m_CopyDepthMode: 1
-  m_DepthAttachmentFormat: 0
+  m_DepthAttachmentFormat: 93
   m_DepthTextureFormat: 0
   m_AccurateGbufferNormals: 0
-  m_IntermediateTextureMode: 1
+  m_IntermediateTextureMode: 0
 --- !u!114 &6390552224675199521
 MonoBehaviour:
   m_ObjectHideFlags: 0

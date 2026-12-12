@@ -284,3 +284,21 @@ The cards use the era's words on purpose: zh `膝上电脑` and zh-Hant `膝上�
 3. **The TV ad's voice.** Supers and cards are translated in every case. The voice: (a) stay English with the `[TV]` captions translated (no cost), or (b) dub nine voices (casting, recording, mixing per language: 声音设计 + 广告, days per language). **Recommend (a) now, (b) later if Red wants it.** 广告 confirms whether the supers are burned into the video.
 4. **Terminals.** Per-language 1990 bitmap faces (§4), which is era-true and a real type job, versus terminals staying English with the TEXT panel. Red's words cover them. **Recommend the per-language faces, after the signs.**
 5. **Order.** 简体中文 first, which Red can check; the other eight follow from the same pipeline. WebGL stays English (separate track).
+
+## 7. The EGRESS sheet's READ text (C), signed 2026-12-11
+
+The live evacuation plan's transcript (Red 11-12 "C+D"; 12-09 "全部按推荐" on the lost-help proposals; wayfinding `20_design.md` §8.4, §10). 游戏视觉's `Rendering/FrontRoomsEgressSheetDraw.cs` composes each way line from templates. Since 12-09 it says the line in the reader's language when every template it uses has a row; otherwise the whole line is English.
+- **English: signed as built.** "EXIT: THROUGH THE DOOR ON YOUR LEFT, THEN 2 ROOMS NORTH."
+  - Clause 1: THROUGH THE DOOR / THE OPENING (ahead, on your left, behind you, on your right), or GO (ahead / left / right) / TURN AROUND.
+  - Later clauses: THEN 1 ROOM / THEN {0} ROOMS (compass), or THEN AS SHOWN.
+  - Goals: EXIT, SECURITY DESK, THE WAY GOES ON … SEE SHEET A-{1}, DOOR MARKED IN RED.
+  - Title blocks: LEVEL … · SHEET A-{n} · PRINTED 11/89.
+- **Nine languages:** 30 templates × 9 = 270 rows in `~/FrontRoomsNarrativeWork/rows/egress_rows.tsv`, for localization to land.
+  - Each clause reads alone and chained. Each language writes its own separator (zh ，, ja 、, ", " elsewhere).
+  - Register and terms follow each table's YOU ARE HERE, EXIT, SECURITY DESK, LEVEL and SHEET. 11/89 stays (a US date, L3).
+  - ru avoids plural agreement with ПОМЕЩ., the plan's word for room. ko says 출입구 for OPENING, because 통로 is HALL.
+  - de: AUSGANG: DURCH DIE TÜR LINKS, DANN 2 RÄUME NACH NORDEN. · fr: SORTIE : PAR LA PORTE À VOTRE GAUCHE, PUIS 2 PIÈCES VERS LE NORD. · ru: ВЫХОД: ЧЕРЕЗ ДВЕРЬ СЛЕВА, ЗАТЕМ 2 ПОМЕЩ. НА СЕВЕР. · zh-Hans: 出口：从左侧的门出去，再向北穿过 2 个房间。 · ja: 出口：左手のドアから、北へ2部屋。 · ko: 출구: 왼쪽 문 통과, 이어서 북쪽으로 방 2개 이동.
+- **New glyphs in the UI faces:** zh-Hans / zh-Hant 北 南 洞, ja 東 北 西, ko 북. localization re-cuts them (`subset_fonts.py`).
+- **A code bug blocks six languages** (游戏视觉's; sent 12-11).
+  - `FrontRoomsEgressSheet.Say()` keeps a row only when it differs from the English. The separator `", "` is the same as the English in de, es, fr, pt-BR, ru and ko, so `Way()` gets null for it and every line in those languages falls back to English. zh and ja are not affected.
+  - The fix: fall back to `DraftJoin` when the separator has no row of its own.

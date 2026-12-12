@@ -95,9 +95,10 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsTouchHost
         // A keyboard on a phone or an iPad names its key as bound (E unless remapped); touch drops it (USE and the stick carry it).
         if (mode == FrontRoomsTouchControls.InputMode.Keyboard) return LeadWords(FrontRoomsInput.WithKeyNames(PromptWords(text)));
         var words = PromptWords(text);
-        if (words.StartsWith("E  ·  ")) return words.Substring(6);
-        if (words.StartsWith("HOLD E  ·  ")) return FrontRoomsLanguage.T("HOLD") + "  ·  " + words.Substring(11);
-        if (words.StartsWith("TAP E  ·  ")) return FrontRoomsLanguage.T("TAP") + "  ·  " + words.Substring(10);
+        // H16: ordinal prefix tests (the culture-aware default compares through the current culture each call).
+        if (words.StartsWith("E  ·  ", System.StringComparison.Ordinal)) return words.Substring(6);
+        if (words.StartsWith("HOLD E  ·  ", System.StringComparison.Ordinal)) return FrontRoomsLanguage.T("HOLD") + "  ·  " + words.Substring(11);
+        if (words.StartsWith("TAP E  ·  ", System.StringComparison.Ordinal)) return FrontRoomsLanguage.T("TAP") + "  ·  " + words.Substring(10);
         return words;
     }
 
@@ -115,18 +116,29 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsTouchHost
     // pad, so on a Mac or a PC in another language a pad's hint arrives translated (2026-10-31). The lookup allocates nothing.
     static bool IsHint(string text, string hint) => text == hint || text == FrontRoomsLanguage.T(hint);
 
-    /// <summary>"E  ·  OPEN DOOR": the words after the control go through the table, and the control before them stays for the
-    /// lines above to read; a word in its place (LOCKED) is translated too. In English nothing changes.</summary>
-    /// <summary>Keyboard prompts: the lead word of "HOLD E  ·  …" / "TAP E  ·  …" goes through the table too (按住 E  ·  打碎玻璃),
-    /// after WithKeyNames has put the bound key in; the key and the verb keep their places. In English nothing changes.</summary>
+    /// <summary>Keyboard prompts: "HOLD E  ·  …" / "TAP E  ·  …", after WithKeyNames has put the bound key in, take their lead
+    /// word and the key in the language's own order from the tables' "HOLD {0}" / "TAP {0}" (按住 E, E長押し, E HALTEN; the
+    /// pad's WithPadNames does the same), so the key HUD reads them as it reads a pad's (FrontRoomsKeyHud.ParseUse). A key
+    /// ends at the two spaces before the middle dot ("LEFT CLICK"). A table with no such row keeps the old order (its HOLD /
+    /// TAP word, then the key). In English nothing changes. (Localization's N9, 12-11.)</summary>
     static string LeadWords(string text)
     {
         if (FrontRoomsLanguage.IsEnglish || string.IsNullOrEmpty(text)) return text;
-        if (text.StartsWith("HOLD ", System.StringComparison.Ordinal)) return FrontRoomsLanguage.T("HOLD") + text.Substring(4);
-        if (text.StartsWith("TAP ", System.StringComparison.Ordinal)) return FrontRoomsLanguage.T("TAP") + text.Substring(3);
-        return text;
+        var hold = text.StartsWith("HOLD ", System.StringComparison.Ordinal);
+        if (!hold && !text.StartsWith("TAP ", System.StringComparison.Ordinal)) return text;
+        var word = hold ? "HOLD" : "TAP";
+        var format = hold ? "HOLD {0}" : "TAP {0}";
+        var start = word.Length + 1;
+        var end = text.IndexOf("  ", start, System.StringComparison.Ordinal);
+        if (end < 0) end = text.Length;
+        if (end <= start) return text;
+        var row = FrontRoomsLanguage.T(format);
+        if (row == format || row.IndexOf("{0}", System.StringComparison.Ordinal) < 0) return FrontRoomsLanguage.T(word) + text.Substring(word.Length);
+        return row.Replace("{0}", text.Substring(start, end - start)) + text.Substring(end);
     }
 
+    /// <summary>"E  ·  OPEN DOOR": the words after the control go through the table, and the control before them stays for the
+    /// lines above to read; a word in its place (LOCKED) is translated too. In English nothing changes.</summary>
     static string PromptWords(string text)
     {
         if (FrontRoomsLanguage.IsEnglish) return text;
@@ -196,14 +208,16 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsTouchHost
 
     public bool CreepCounts => mobileCreepCounts;
 
-    /// <summary>A91 (Red 2026-12-06 20:28:21, 交互设计's chat: "可以，A + 方案 1"): where the touch top band may start, in HUD units
-    /// (one is a point, as the touch layer's): 12 pt right of pause's 44 pt hit, which stands at the left bleed
-    /// (FrontRoomsTouchLayout.PauseCenter, after a corner or a camera moved it). Pause's place reads only the view, its safe area
-    /// and its shape, so a fresh layout gives it whatever the order of updates. The key panel gives way to it sideways, as to a
-    /// camera (UpdateMobileGiveWay): 46 pt on a display with no side inset (the iPads, the SE, the Duo), none on Face ID iPhones.</summary>
+    /// <summary>Where the touch top band may start, in HUD units (one is a point, as the touch layer's): 12 pt right of pause's
+    /// 44 pt hit while pause stands left of the view's middle (A91, Red 2026-12-06 20:28:21, 交互设计's chat: "可以，A + 方案 1": the
+    /// key panel gave way to it sideways, as to a camera, in UpdateMobileGiveWay). Since 2026-12-11 pause stands at the right bleed
+    /// again (Red, 交互设计's chat: "同时把这个给我移动到右边就像是之前一样"), far from the key panel at the top left, so this asks for
+    /// no give-way: negative infinity, which the caller's Mathf.Max drops for the camera's and the zone's. Pause's place reads only
+    /// the view, its safe area and its shape, so a fresh layout gives it whatever the order of updates.</summary>
     float MobilePauseClearX()
     {
         var l = new FrontRoomsTouchLayout(FrontRoomsHandheld.ScreenPoints, FrontRoomsHandheld.Shape.BleedSafe, 1f, false, FrontRoomsHandheld.IsTablet, 0f);
+        if (l.PauseCenter.x > l.Frame.x * .5f) return float.NegativeInfinity;
         return l.PauseCenter.x + l.PauseHitSize * .5f + MobilePauseKeyGap;
     }
 
@@ -243,7 +257,10 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsTouchHost
         Keys = keysTaken,
         DoorsBroken = relay == null ? 0 : relay.DoorsBroken,
         // The case rule below is English's: elsewhere the zone name is already the table's, capitals and all.
-        Where = FrontRoomsLanguage.IsEnglish ? SentenceCase(MobileZoneName()) : MobileZoneName()
+        Where = FrontRoomsLanguage.IsEnglish ? SentenceCase(MobileZoneName()) : MobileZoneName(),
+        // TR5: the alarm log as both cards draw it (FrontRoomsCaughtCause.AlignedLines: Lines() with the colons in one column while
+        // the log's face, Plex Mono's role, is monospaced; a new array each call; the touch card reads CaughtStats once, as it opens).
+        Alarm = caughtCause?.AlignedLines(FrontRoomsCaughtCause.MonospacedLogFace)
     };
 
     string MobileZoneName()

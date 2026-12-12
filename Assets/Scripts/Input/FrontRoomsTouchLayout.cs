@@ -31,8 +31,9 @@ public readonly struct FrontRoomsTouchLayout
     public readonly float SettingsFooter;
     /// <summary>The raised phone in points while the rules say raised, Rect.zero otherwise: since A91 (2026-12-06) its whole
     /// body's box with the glass (FrontRoomsPhone.BodyRect and ScreenRect over the point scale, at Lift 1; before, the glass
-    /// alone). USE's BACK gives way to it with an 8 pt margin (A78: BUILD_BRIEF B8; GESTURE_SPEC section 8); pause no longer
-    /// meets it (A91: pause stands at the left bleed, the phone always at the right). The touch layer passes it each frame.</summary>
+    /// alone). USE's BACK gives way to it with an 8 pt margin (A78: BUILD_BRIEF B8; GESTURE_SPEC section 8). Pause, back at the
+    /// right bleed since 2026-12-11, is hidden where the phone's box meets it (PauseMeetsPhone, read by the touch layer from the
+    /// phone's box at Lift 1 whatever its pose). The touch layer passes it each frame.</summary>
     public readonly Rect RaisedGlass;
     public Rect SafeRect => Rect.MinMaxRect(SafeLeft, SafeBottom, Frame.x - SafeRight, Frame.y - SafeTop);
 
@@ -113,8 +114,8 @@ public readonly struct FrontRoomsTouchLayout
     // is pushed aside from its own body and brought back from the right edge (FrontRoomsPhoneGesture; GESTURE_SPEC section 0).
     // What stays here is what gives way to the raised glass.
 
-    /// <summary>How far USE's BACK keeps from the raised glass (BUILD_BRIEF B8; HP section 3.4). Pause kept it too until A91 moved
-    /// it to the left bleed, where the phone never reaches.</summary>
+    /// <summary>How far USE's BACK keeps from the raised glass (BUILD_BRIEF B8; HP section 3.4), and pause from the phone's box
+    /// before it hides (PauseMeetsPhone, 2026-12-11).</summary>
     public const float RaisedGlassMargin = 8f;
 
     /// <summary>A disc meets the raised glass and its 8 pt (BUILD_BRIEF B8: USE's BACK under the glass is not shown, so its hit is
@@ -186,44 +187,43 @@ public readonly struct FrontRoomsTouchLayout
     public float PauseSize => 32f;
     public float PauseHitSize => 44f;
     /// <summary>
-    /// The pause control sits at the left bleed since A91 (Red 2026-12-06 19:11:35, on the A91 sheet's pause places: "每一个设置菜单的
-    /// 按钮需要从新安排一下"; 20:28:21 "可以，A + 方案 1"): 28 pt from the window's left edge whatever the side insets, 34 pt under the
-    /// top safe inset. The raised phone always stands at the right (Red, 2026-12-04 20:45) and A91 keeps its body right of the
-    /// view's middle, so pause never gives way to it and never moves when the phone rises; it moves only for a camera or a
-    /// rounded corner (<see cref="PauseCenter"/>). Until A91 it sat at the right bleed (Red, 2026-10-24) and stepped round the
-    /// raised phone.
+    /// The pause control sits at the right bleed again since 2026-12-11 (Red, 交互设计's chat: "同时把这个给我移动到右边就像是之前一样，
+    /// 现在变成左边了"): 28 pt from the window's right edge whatever the side insets, 34 pt under the top safe inset (on a tablet 44 and
+    /// 44, <see cref="PauseBleed"/>), where it stood
+    /// from 2026-10-24 to A91 (2026-12-06, the left bleed). It moves only for a camera or a rounded corner (<see cref="PauseCenter"/>),
+    /// never for the phone: where the raised phone's box would meet it, it hides instead (<see cref="PauseMeetsPhone"/>).
     /// </summary>
     public Vector2 PauseCenterBase => new Vector2(
-        28f,
-        ClampCenter(Frame.y - SafeTop - 34f,
+        Frame.x - PauseBleed,
+        ClampCenter(Frame.y - SafeTop - (Tablet ? PauseBleed : 34f),
             SafeBottom + PauseHitSize * .5f,
             Frame.y - SafeTop - PauseHitSize * .5f));
 
-    /// <summary>Where pause draws and takes its press: a camera at the top left (the Duo's outer display turned over) moves it
-    /// right along its line until its hit keeps 12 pt from it, as it moves the rest of the top band (Red, 2026-10-24: the outer
-    /// camera at the top left pushes the zone right); then it is drawn in along a rounded corner's diagonal until its hit circle
-    /// keeps the HUD's 16 pt from the curve. The same with the phone up or down (A91).</summary>
-    public Vector2 PauseCenter
+    /// <summary>Pause's centre in from the right edge: 28 pt on a phone (the bleed); on a tablet 44 pt, and as far under the safe
+    /// top, so its 32 pt keycap keeps 28 pt from both edges, as far in as the stick's ring (Red 2026-12-11 23:2x, the safe-area
+    /// audit's 3B: on an iPad the keycap had stood 12 pt from the right and 18 from the top).</summary>
+    public float PauseBleed => Tablet ? 44f : 28f;
+
+    /// <summary>Where pause draws and takes its press: drawn in toward a rounded corner's centre until its hit circle keeps the
+    /// HUD's 16 pt from the curve, out of a camera's 12 pt the shorter way (16 Pro 830.5, 355.3). The same with the phone up or
+    /// down: A91's whole phone reaches the top edge on every iPhone, so no step aside clears it (the 12-06 sheet put pause on the
+    /// body, past the top edge or near the middle, and Red asked for a fixed place); it hides there instead.</summary>
+    public Vector2 PauseCenter => FrontRoomsHandheld.ClearCircle(PauseCenterBase, PauseHitSize * .5f, 12f, FrontRoomsHandheld.HudCornerGap);
+
+    /// <summary>The phone's box in points (its glass and body at Lift 1) and its 8 pt meet pause's 44 pt square: while the phone
+    /// is not away (raised, rising, going or under the thumb), pause hides and takes no touch, and comes back once the phone is
+    /// gone (FrontRoomsTouchControls.PauseHidden). True on every iPhone, the Duo and the iPad mini 6; false on the 11 and 13 inch
+    /// iPads at 100 %, where the body's top stays under the top band.</summary>
+    public bool PauseMeetsPhone(Rect phone) =>
+        phone.width > 0f && phone.height > 0f && PauseMeets(PauseCenter, Grow(phone, RaisedGlassMargin));
+
+    /// <summary>Pause's 44 pt square overlaps <paramref name="r"/> (touching edges do not count).</summary>
+    bool PauseMeets(Vector2 centre, Rect r)
     {
-        get
-        {
-            var c = PauseCenterBase;
-            var grow = PauseHitSize * .5f + 12f;
-            var cuts = FrontRoomsHandheld.Shape.Cutouts;
-            if (cuts != null)
-                for (var pass = 0; pass < 4; pass++)
-                {
-                    var moved = false;
-                    foreach (var cut in cuts)
-                        if (c.x > cut.xMin - grow && c.x < cut.xMax + grow && c.y > cut.yMin - grow && c.y < cut.yMax + grow)
-                        {
-                            c.x = cut.xMax + grow;
-                            moved = true;
-                        }
-                    if (!moved) break;
-                }
-            return FrontRoomsHandheld.ClearCircle(c, PauseHitSize * .5f, 12f, FrontRoomsHandheld.HudCornerGap);
-        }
+        var half = PauseHitSize * .5f;
+        var ox = Mathf.Min(centre.x + half, r.xMax) - Mathf.Max(centre.x - half, r.xMin);
+        var oy = Mathf.Min(centre.y + half, r.yMax) - Mathf.Max(centre.y - half, r.yMin);
+        return ox > .001f && oy > .001f;
     }
 
     /// <summary>The read-only top band (zone, key, pause): touches starting above it never move or look.</summary>
@@ -289,11 +289,116 @@ public readonly struct FrontRoomsTouchLayout
     public const float ChipHeight = 40f;
     public const float ChipHitHeight = 44f;
 
+    // ---------------------------------------------------------- the caught card
+    // 平面视觉's FIX_CARD_VL217 §F4 (2026-12-11, VL577) with TR5's alarm log: the card has its own column rule and vertical scale.
+
+    /// <summary>The caught card keeps its four numbers in one row down to a 600 pt column (the iPhone SE's 651, the mini's 696; the
+    /// widest label, de SCHLÜSSEL GENOMMEN, is 136 pt in Bayon 17); under it (narrow iPad windows) two rows.</summary>
+    public bool CaughtTwoRows => MenuWidth < 600f;
+    /// <summary>MenuVerticalScale's rule over the caught card's own span: 344 with one row of numbers (the menus' span), 446 with two.</summary>
+    public float CaughtScale => Mathf.Min(1f, Mathf.Max(.01f, (SafeRect.height - 24f) / (CaughtTwoRows ? 446f : 344f)));
+    /// <summary>CAUGHT's box top on the master (y from the top).</summary>
+    public const float CaughtTitleTop = 40f;
+    /// <summary>The log's line pitch (pt). It never squeezes: only the log's place follows the master.</summary>
+    public const float CaughtLogPitch = 21f;
+    /// <summary>A window too short for §F4's places (none of the phones and tablets it checks) keeps at least these gaps (pt): the
+    /// sentence's text to the log's first line box, the log's last line box to TRY AGAIN's chip.</summary>
+    public const float CaughtLogGapMin = 2f, CaughtActionGapMin = 8f;
+    /// <summary>With a log, TRY AGAIN's touch area keeps at least this far above the safe bottom, and a raised card keeps CAUGHT's
+    /// box at least this far under the safe top (pt).</summary>
+    public const float CaughtFootClear = 8f, CaughtTopClear = 10f;
+
+    /// <summary>The caught card as laid out for its sentence and its alarm log (Caught).</summary>
+    public readonly struct CaughtCard
+    {
+        /// <summary>The card's centre line, the master's y 201 on screen and the card's vertical scale; the sentence's centre, the
+        /// log's top (its first line box) and TRY AGAIN's centre (points from the bottom).</summary>
+        public readonly float X, Y, Scale, Sentence, LogTop, Action;
+
+        public CaughtCard(float x, float y, float scale, float sentence, float logTop, float action)
+        {
+            X = x;
+            Y = y;
+            Scale = scale;
+            Sentence = sentence;
+            LogTop = logTop;
+            Action = action;
+        }
+
+        /// <summary>A master point on this card: FromMaster with the card's own place and scale.</summary>
+        public Vector2 At(float x, float yFromTop) => new Vector2(X + x - 437f, Y + (201f - yFromTop) * Scale);
+    }
+
+    /// <summary>
+    /// The caught card for its sentence as drawn (pt) and TR5's alarm log in rows (CaughtLogPitch apart; 0 for no log), on §F4's
+    /// master places. One row of numbers: the rule at 196; with a log the sentence at 222, the log's first line at 251, TRY AGAIN 43
+    /// under the last line (336 / 315 / 294 for three / two / one); without one today's sentence 235 and TRY AGAIN 300. Two rows:
+    /// the rule at 256, the sentence at 288, the log from 328, TRY AGAIN 43 under the last line (338 without a log). Every place
+    /// follows the master through the card's own centre and CaughtScale; the log's pitch does not. A window shorter than §F4 checks
+    /// keeps CaughtLogGapMin and CaughtActionGapMin, raises the card so TRY AGAIN's touch area clears the safe bottom by
+    /// CaughtFootClear (CAUGHT's box stays CaughtTopClear under the safe top), and presses the scale only if it still does not fit.
+    /// </summary>
+    public CaughtCard Caught(float sentenceHeight, int logRows)
+    {
+        var two = CaughtTwoRows;
+        var scale = CaughtScale;
+        var log = logRows > 0;
+        var sentenceAt = two ? 288f : log ? 222f : 235f;
+        var firstAt = two ? 328f : 251f;
+        var actionAt = log ? firstAt + CaughtLogPitch * (logRows - 1) + 43f : two ? 338f : 300f;
+        var logHeight = CaughtLogPitch * Mathf.Max(0, logRows);
+        if (log)
+        {
+            // CAUGHT's box top to TRY AGAIN's touch bottom at the least gaps (pt below the sentence's centre) against the room.
+            var least = sentenceHeight * .5f + CaughtLogGapMin + logHeight + CaughtActionGapMin + ChipHeight * .5f + ChipHitHeight * .5f;
+            var span = sentenceAt - CaughtTitleTop;
+            var room = SafeRect.height - CaughtTopClear - CaughtFootClear;
+            if (span * scale + least > room) scale = Mathf.Max(.01f, (room - least) / span);
+        }
+        var y = ClampCenter(Center.y, SafeBottom + 173f * scale, Frame.y - SafeTop - 171f * scale);
+        var sentence = y + (201f - sentenceAt) * scale;
+        var action = y + (201f - actionAt) * scale;
+        var logTop = y + (201f - firstAt) * scale + CaughtLogPitch * .5f;
+        if (log)
+        {
+            logTop = Mathf.Min(logTop, sentence - sentenceHeight * .5f - CaughtLogGapMin);
+            action = Mathf.Min(action, logTop - logHeight - CaughtActionGapMin - ChipHeight * .5f);
+            var lowest = action - ChipHitHeight * .5f - CaughtFootClear;
+            var top = y + (201f - CaughtTitleTop) * scale;
+            var lift = Mathf.Clamp(SafeBottom - lowest, 0f, Mathf.Max(0f, Frame.y - SafeTop - CaughtTopClear - top));
+            y += lift;
+            sentence += lift;
+            logTop += lift;
+            action += lift;
+        }
+        return new CaughtCard(Frame.x * .5f, y, scale, sentence, logTop, action);
+    }
+
     // The settings sheet (Figma: a 742 × 369 card at 66, 10 on the phone master). Red, 2026-10-24: one black frosted
     // sheet whose list runs full bleed to the bottom edge, its last row scrolling clear of the home indicator
     // (SettingsBottomInset); the heading keeps 10 pt under the safe top, as on the master. A tablet's sheet is wider
     // (SETTINGS_MOTION.md, Platforms): the phone's list beside a picture column, as the desktop's columns 1-7 and 9-12.
-    public Vector2 SettingsCardSize => new Vector2(Mathf.Min(Tablet ? SettingsTabletCardWidth : 742f, Mathf.Max(1f, Frame.x - 16f)), Mathf.Max(1f, Frame.y - SafeTop - 10f));
+    // Red 2026-12-11 23:2x, the safe-area audit (交互设计's chat, "按推荐：1B、2、3B"): on a tablet (the iPads, the Duo's inner
+    // display) the sheet keeps one frame on every side, 6 % of the view's height (32-64 pt; the heading had stood 18 pt under the top
+    // edge with 32-162 pt at the sides), its sides never narrower than the phone's card in a narrow window (1B); on a phone the card
+    // never reaches past the safe area, so its words keep 28 pt inside it, as on the 16 Pro (the 742 pt card left the 13 mini's
+    // words 9 pt from its safe edge, the 15 Pro's 20) (2). research/interaction/duo/rounded_corners/README.md section 6.
+    public Vector2 SettingsCardSize
+    {
+        get
+        {
+            if (Tablet)
+            {
+                var frame = SettingsTabletFrame;
+                var width = Mathf.Min(SettingsTabletCardWidth, Mathf.Max(Mathf.Min(742f, Frame.x - 16f), Frame.x - 2f * frame));
+                return new Vector2(Mathf.Max(1f, width), Mathf.Max(1f, Frame.y - SafeTop - frame));
+            }
+            var phone = Mathf.Min(742f, Mathf.Min(Frame.x - 16f, Frame.x - 2f * Mathf.Max(SafeLeft, SafeRight) - 8f));
+            return new Vector2(Mathf.Max(1f, phone), Mathf.Max(1f, Frame.y - SafeTop - 10f));
+        }
+    }
+    /// <summary>A tablet sheet's frame on every side (1B, 2026-12-11): 6 % of the view's height, 32 to 64 pt.</summary>
+    public float SettingsTabletFrame => Mathf.Clamp(Mathf.Round(Frame.y * .06f), 32f, 64f);
     public const float SettingsTabletCardWidth = 1100f;
     /// <summary>The list's widest: the phone master's whole sheet less its margins (710 pt with the open row's bar, SETTINGS_MOTION.md).</summary>
     public const float SettingsListWidest = 694f;
@@ -313,13 +418,17 @@ public readonly struct FrontRoomsTouchLayout
     public static float SettingsRowHeightOf(FrontRoomsSettingsMenu.Row row) =>
         row != null && row.Kind == FrontRoomsSettingsMenu.Kind.Language ? LanguageMetrics.Row : SettingsRowHeight;
 
+    /// <summary>The sheet's head above its list (Red 12-11, option b of the header sheet: SETTINGS on its own line at Bayon 34, a
+    /// keyline, the tabs under it; 52 pt when SETTINGS shared the tab row at Bayon 17).</summary>
+    public const float SettingsHeadHeight = 88f;
+
     public Rect SettingsColumn(int column)
     {
         var card = SettingsCardSize;
         var c = SettingsCardCenter;
         var width = SettingsSingleColumn ? card.x - 48f : (card.x - 68f) * .5f;
         var left = c.x - card.x * .5f + 24f + (SettingsSingleColumn ? 0 : column) * (width + 20f);
-        var top = c.y + card.y * .5f - 52f;
+        var top = c.y + card.y * .5f - SettingsHeadHeight;
         var bottom = c.y - card.y * .5f + SettingsFooter;
         return new Rect(left, bottom, Mathf.Max(1f, width), Mathf.Max(1f, top - bottom));
     }
@@ -342,7 +451,7 @@ public readonly struct FrontRoomsTouchLayout
             var c = SettingsCardCenter;
             var left = c.x - card.x * .5f + 24f;
             var width = SettingsPictures ? card.x - 48f - 20f - SettingsDetailWidth : card.x - 48f;
-            var top = c.y + card.y * .5f - 52f;
+            var top = c.y + card.y * .5f - SettingsHeadHeight;
             var bottom = c.y - card.y * .5f + SettingsFooter;
             return new Rect(left, bottom, Mathf.Max(1f, width), Mathf.Max(1f, top - bottom));
         }

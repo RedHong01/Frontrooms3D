@@ -1,0 +1,217 @@
+{
+  "_about": "VISITOR REGISTER, zh-Hans (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand.",
+  "program": "VISITOR REGISTER",
+  "titles": {
+    "main": "主菜单",
+    "doc": "阅读页面",
+    "list": "钥匙登记簿",
+    "help": "帮助"
+  },
+  "main": {
+    "headline": "保安台",
+    "second": "访客登记",
+    "secondNone": "访客登记",
+    "listItem": "钥匙登记簿",
+    "listMessage": "查看每把钥匙的存放位置。",
+    "helpItem": "帮助",
+    "helpMessage": "查看各键的用途。"
+  },
+  "memos": [
+    {
+      "index": "访客登记",
+      "date": "{DATE_NOW}",
+      "message": "以访客身份登记。",
+      "head": [
+        {
+          "label": "地点:",
+          "value": "正门保安台"
+        },
+        {
+          "label": "日期:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "时间:",
+          "value": "{CLOCK}"
+        }
+      ],
+      "body": [
+        "保安的 VISITOR 手机放在保安台上。",
+        "请先拿起手机：拿在手里，终端才能使用。",
+        "",
+        "然后登记，再给保安台后面墙上的钥匙柜开锁。"
+      ],
+      "sign": "保安部"
+    },
+    {
+      "index": "钥匙柜开锁",
+      "date": "{DATE_NOW}",
+      "message": "给保安台后面的钥匙柜开锁。",
+      "head": [
+        {
+          "label": "柜号:",
+          "value": "1 号钥匙柜，保安台后面的墙上"
+        },
+        {
+          "label": "状态:",
+          "value": "已上锁"
+        }
+      ],
+      "body": [
+        "请先从保安台上拿起保安的 VISITOR 手机。",
+        "手里拿着 VISITOR 手机，就能在这里给钥匙柜开锁。"
+      ],
+      "sign": "保安部"
+    },
+    {
+      "index": "D.K., 保安部      非办公时间",
+      "date": "{DATE_BACK4}",
+      "message": "阅读保安部 D.K. 的备忘。",
+      "head": [
+        {
+          "label": "发件:",
+          "value": "D.K., 保安部"
+        },
+        {
+          "label": "收件:",
+          "value": "全体租户"
+        },
+        {
+          "label": "日期:",
+          "value": "{DATE_BACK4}"
+        },
+        {
+          "label": "事由:",
+          "value": "非办公时间"
+        }
+      ],
+      "body": [
+        "非办公时间，大楼正门上锁。",
+        "进出请在保安台登记。",
+        "",
+        "领用钥匙必须登记。",
+        "",
+        "保安每小时巡楼一次，2300 至 0700。"
+      ],
+      "sign": "D.K."
+    },
+    {
+      "index": "R.M., 物业部      火警须知",
+      "date": "{DATE_NOW}",
+      "message": "阅读物业部 R.M. 的备忘。",
+      "head": [
+        {
+          "label": "发件:",
+          "value": "R.M., 物业部"
+        },
+        {
+          "label": "收件:",
+          "value": "全体租户"
+        },
+        {
+          "label": "日期:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "事由:",
+          "value": "火警须知"
+        }
+      ],
+      "body": [
+        "火警时请步行，不要奔跑。按张贴的平面图前往楼梯 A。",
+        "警报响起时，楼层巡查员会检查每个房间。",
+        "",
+        "打破窗户会触发警报。",
+        "",
+        "下次演习：{DRILL_MONTH}月{DRILL_DAY}日（{DRILL_WEEKDAY}）上午 10:00。"
+      ],
+      "sign": "R.M."
+    }
+  ],
+  "list": {
+    "heading": "钥匙登记簿      地点: 正门      日期: {DATE_NOW}",
+    "columns": [
+      "挂钩",
+      "钥匙",
+      "楼层",
+      "钥匙牌",
+      "状态"
+    ],
+    "jobs": [
+      {
+        "job": "08",
+        "document": "大厅门（打开接待区）",
+        "owner": "第 0 层",
+        "pages": "圆形",
+        "status": "已上锁",
+        "message": "挂在保安台后面钥匙柜的 8 号挂钩上。"
+      },
+      {
+        "job": "11",
+        "document": "楼梯 A（通往下层）",
+        "owner": "第 0 层",
+        "pages": "长条",
+        "status": "已上锁",
+        "message": "挂在保安台后面钥匙柜的 11 号挂钩上。"
+      },
+      {
+        "job": "--",
+        "document": "下面各层的楼梯钥匙",
+        "owner": "各层",
+        "pages": "长条",
+        "status": "各层保安台",
+        "message": "各层的楼梯钥匙都挂在该层的保安台。"
+      }
+    ]
+  },
+  "help": {
+    "heading": "按键",
+    "rows": [
+      {
+        "action": "Move",
+        "text": "选择项目"
+      },
+      {
+        "action": "Side",
+        "text": "上一个或下一个"
+      },
+      {
+        "action": "Select",
+        "text": "打开所选项目"
+      },
+      {
+        "action": "Page",
+        "text": "上一页或下一页"
+      },
+      {
+        "action": "Cancel",
+        "text": "返回上一步"
+      },
+      {
+        "action": "Exit",
+        "text": "退出 {PROGRAM}"
+      },
+      {
+        "action": "Help",
+        "text": "本帮助"
+      }
+    ]
+  },
+  "words": {
+    "help": "帮助",
+    "select": "选择",
+    "cancel": "取消",
+    "exit": "退出",
+    "page": "翻页",
+    "softSelect": "Enter",
+    "softCancel": "取消",
+    "softHelp": "帮助",
+    "more": "更多:",
+    "memoOf": "第 {N} / {M} 页"
+  },
+  "refusals": {
+    "notAuthorized": "无权操作：只有保安部才能更改钥匙登记簿。",
+    "topOfData": "已到列表开头：本页之前没有内容。",
+    "bottomOfData": "已到列表末尾：本页之后没有内容。"
+  }
+}

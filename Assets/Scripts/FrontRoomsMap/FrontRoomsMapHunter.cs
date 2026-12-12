@@ -51,7 +51,8 @@ using UnityEngine;
 /// licences OPEN / BREAK / WALL and the Ajar push, the handoff and on-map re-dispatch, the quiet-player sweep) is in
 /// FrontRoomsMapHunter.V3b.cs, step V4a (hearing: the sense link, its estimate, which noise wins) in
 /// FrontRoomsMapHunter.V4a.cs, step V4b (its own sight, the lock-on, the chase and the search) in
-/// FrontRoomsMapHunter.V4b.cs, all under the same define. Without the define (main's default) this file behaves exactly
+/// FrontRoomsMapHunter.V4b.cs, A97 item 8 (the first lesson: the learning window's hunter half and the show stop) in
+/// FrontRoomsMapHunter.FirstLesson.cs, all under the same define. Without the define (main's default) this file behaves exactly
 /// as before; the hooks into it below are all inside #if.
 /// </summary>
 public sealed partial class FrontRoomsMapHunter
@@ -112,6 +113,12 @@ public sealed partial class FrontRoomsMapHunter
     /// </summary>
     public const float RelayLitMetres = 16f, RelayLitLevel = .15f, LampNeighbourShare = .02f;
     /// <summary>
+    /// A97 item 6 (50_lamp_territory.md 2.6): RelayLit is also true while the Relay's cell is shed (FrontRoomsMapWorld.IsShed: it
+    /// stands in its own shed circuit, lit by its lens and the emergency pools) and it is within this many flat metres of the player.
+    /// Nothing changes while no circuit is shed.
+    /// </summary>
+    public const float ShedLitReach = 16f;
+    /// <summary>
     /// ThreatPerceivable's holds and ranges (20_design §6.1, v1): the chase bed and heartbeat fade over 3 s after a chase;
     /// a blow is heard within 36 m straight (the FMOD event max and the caption radius), the break within 40 m.
     /// </summary>
@@ -133,7 +140,7 @@ public sealed partial class FrontRoomsMapHunter
     readonly List<int> entriesBehind = new List<int>(), entriesAny = new List<int>();
     // A26 M7: the first send's rungs 1-3 (FirstSend).
     readonly List<GridCoord> rungFar = new List<GridCoord>(), rungNear = new List<GridCoord>(), rungWide = new List<GridCoord>();
-    // A40: the player's route down the FLOW field to its target, for the generic ladder (FirstSend, FlowRoute).
+    // A40: the way the generic ladder keeps clear, the player's way toward the FLOW target (FirstSend, FlowRoute; LastFlowRoute).
     readonly List<GridCoord> flowRoute = new List<GridCoord>();
     readonly RaycastHit[] hits = new RaycastHit[16];
     readonly RaycastHit[] bodyHits = new RaycastHit[64];
@@ -427,6 +434,12 @@ public sealed partial class FrontRoomsMapHunter
     /// <summary>M1 (door break): every blow with its door: the door, BlowIndex, BlowCount, where the Relay stands. Raised just before DoorBlow on the same frame (and JoltForBlow's).</summary>
     public event Action<FrontRoomsMapWorld.Door, int, int, Vector3> DoorBlowStruck;
     public event Action Caught;
+    /// <summary>
+    /// TR5 (the caught card's HOW, FrontRoomsCaughtCause): how the catch found the player, set just before Caught: Contact or
+    /// Sight, the lock-on that began the chase (LastLockOnTouch; v1 catches only a player it sees: Sight), or DoorThrown (a broken
+    /// leaf thrown against the player, BodyDoorBrokeAgainstPlayer). Unknown until a catch.
+    /// </summary>
+    public FrontRoomsCaughtHow CaughtHow { get; private set; }
     /// <summary>It appeared (released, or relayed): its feet, and the Relay entry's tag ("vent", "doorway", ...) or null for an unmarked cell.</summary>
     public event Action<Vector3, string> Arrived;
     public event Action<int> WarnStageChanged;
@@ -842,6 +855,8 @@ public sealed partial class FrontRoomsMapHunter
 #if FRONTROOMS_RELAY_V2
         // RELAY 7 (V4a): what it heard during a door break reaches it as the break ends.
         FlushSenseV2();
+        // A97 item 8: the show stop's walk and stand, cut short by anything else (FrontRoomsMapHunter.FirstLesson.cs).
+        TickShowV2();
 #endif
         var step = position - before;
         step.y = 0f;
@@ -875,6 +890,13 @@ public sealed partial class FrontRoomsMapHunter
 #endif
         {
             caught = true;
+#if FRONTROOMS_RELAY_V2
+            // TR5: how it found the player is the lock-on that began this chase (no other comes in a chase): touch or sight.
+            CaughtHow = FrontRoomsCaughtCause.HowOfLockOn(LastLockOnTouch);
+#else
+            // TR5: v1's chase begins at sight and its catch needs sight.
+            CaughtHow = FrontRoomsCaughtHow.Sight;
+#endif
             Caught?.Invoke();
         }
     }
@@ -1180,6 +1202,8 @@ public sealed partial class FrontRoomsMapHunter
     void BeginSearch(GridCoord around)
     {
 #if FRONTROOMS_RELAY_V2
+        // A97 item 8: the show stop's walk ends in its stand, not a search (FrontRoomsMapHunter.FirstLesson.cs).
+        if (ShowWalkEndsV2()) return;
         // RELAY 8 (V4b): the cautious look or the full search (FrontRoomsMapHunter.V4b.cs).
         BeginSearchV2(around);
 #else
@@ -1274,6 +1298,10 @@ public sealed partial class FrontRoomsMapHunter
 
     void HuntToward(GridCoord cell, Vector3? point)
     {
+#if FRONTROOMS_RELAY_V2
+        // A97 item 8: any hunt ends a show stop still to walk or under way (its own walk is planned without this).
+        ShowCutShortV2("a hunt elsewhere");
+#endif
         Plan(RouteCell(world.CellOf(position)), cell, point ?? world.CellCenter(cell));
         SetState(HunterState.Hunt);
     }
@@ -1472,10 +1500,11 @@ public sealed partial class FrontRoomsMapHunter
             // A40 (系统设计 10-30, research/relay_pursuit/NOTE_1030_onboarding_system.md §4): off the station's layout the
             // ladder anchors on the player and the current FLOW target, as C32 anchored on the station: rung 1 on the far
             // side from the target, and no cell within 2 of the player's route to it (C32's walk back: never block the way
-            // the arrows point). A target past the field's reach falls back to behind the player.
+            // the arrows point; FlowRoute: the arrows' way, else the walking route, else the field's descent). A target past
+            // the field's reach falls back to behind the player, with no way kept.
             sourceField.Build(world, flow);
             playerField = sourceField.DistanceTo(start);
-            if (!float.IsPositiveInfinity(playerField)) FlowRoute(start);
+            if (!float.IsPositiveInfinity(playerField)) FlowRoute(start, flow);
         }
         var byField = !float.IsPositiveInfinity(playerField);
         // C32's W fix: the player-rooted field the warning stage reads (EnsurePlayerField, as Tick builds it).
@@ -1559,7 +1588,11 @@ public sealed partial class FrontRoomsMapHunter
     public IReadOnlyList<GridCoord> LastFirstSendRung1 => rungFar;
     public IReadOnlyList<GridCoord> LastFirstSendRung2 => rungNear;
 
-    /// <summary>A40: the player's route to the FLOW target the last generic first send kept clear (empty on the station's layout or with no target in reach).</summary>
+    /// <summary>
+    /// A40: the way the last generic first send kept clear, 2 cells (Chebyshev) round it: the player's way toward the FLOW target,
+    /// the player's cell first (FlowRoute: the way the arrows point, else the walking route, else the FLOW field's descent; at most
+    /// 64 cells). Empty on the station's layout, with no target, or with the player past its field's reach.
+    /// </summary>
     public IReadOnlyList<GridCoord> LastFlowRoute => flowRoute;
 
     // A40: the current FLOW target, as the wayfinding has it: the station's TV (its beacon cell) while the station's key is
@@ -1572,10 +1605,21 @@ public sealed partial class FrontRoomsMapHunter
         return false;
     }
 
-    // A40: the player's route down sourceField (built from the FLOW target) to the target: steepest descent over the 8
-    // neighbours from the player's cell, at most 64 cells. FirstSendExcluded keeps the ladder 2 cells off it.
-    void FlowRoute(GridCoord from)
+    // A40: the way the generic ladder keeps clear (FirstSendExcluded keeps it 2 cells off; LastFlowRoute), the player's way toward
+    // the FLOW target, into flowRoute: the player's cell first, then each next cell toward the target, at most 64 cells. Its
+    // sources, in order (FRONTROOMS_RELAY_V2, KeepWayV2: the same way rule 1 of the show stop reads and its rule 3 keeps the
+    // dark off): (1) the way the wall arrows point, when it is theirs to this target now (on to it, or by the frontier rule to
+    // the edge of the built map); (2) the walking route toward it (no wall, no intact pane, a diagonal only round a plain corner
+    // with no column). Else, and alone without the define, (3) the steepest descent of sourceField (built from the target by the
+    // caller, as is the gate: the player within its reach) over the 8 neighbours, which asks no edge whether it can be walked
+    // through.
+    void FlowRoute(GridCoord from, GridCoord target)
     {
+        flowRoute.Clear();
+#if FRONTROOMS_RELAY_V2
+        // The caller's gate is the walking route's too: sourceField, from this target, reaches the player.
+        if (KeepWayV2(from, target, flowRoute, FlowReachYes) > 0) return;
+#endif
         var cell = from;
         var here = sourceField.DistanceTo(cell);
         for (var i = 0; i < 64 && !float.IsPositiveInfinity(here); i++)
@@ -1618,7 +1662,7 @@ public sealed partial class FrontRoomsMapHunter
             if (world.InStairwell(new GridCoord(cell.x + dx, cell.y + dy))) return true;
         if (!hasLayout)
         {
-            // A40: 2 cells off the player's route to the FLOW target (C32's walk back, re-anchored).
+            // A40: 2 cells off the player's way to the FLOW target (C32's walk back, re-anchored; FlowRoute).
             for (var i = 0; i < flowRoute.Count; i++)
                 if (Mathf.Abs(cell.x - flowRoute[i].x) <= 2 && Mathf.Abs(cell.y - flowRoute[i].y) <= 2) return true;
             // BS3: nor on the walk from the arrival door to a floor's station, wherever the player stands by now.
@@ -2454,7 +2498,10 @@ public sealed partial class FrontRoomsMapHunter
             return;
         }
         PlayerSeesRelay = RelayInView(FrontRoomsRelayFrustum.Reference(sightEye, sightForward, world.SightDistance));
-        RelayLit = LitBy(Flat(position - sightFeet).magnitude, LampW(world, world.CellOf(position)));
+        var flat = Flat(position - sightFeet).magnitude;
+        var cell = world.CellOf(position);
+        // A97 item 6 (50_lamp_territory.md 2.6): in its own shed circuit within ShedLitReach its lens and the emergency pools light it.
+        RelayLit = LitBy(flat, LampW(world, cell)) || (flat <= ShedLitReach && world.IsShed(cell));
     }
 
     /// <summary>

@@ -23,7 +23,7 @@ BEYOND BREAK: NOT TO SCALE	절단선 너머: 축척 없음	TEXT panel
 BLOOM	블룸
 BREAK	깨기
 BREAK GLASS	유리 깨기
-BROKEN	고장
+BROKEN	부서짐	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "고장"
 BUTTON	버튼
 CAMERA MOTION	카메라 흔들림
 CANCEL	취소
@@ -103,7 +103,7 @@ How far the view turns for each point you drag. 100% turns 0.20° per point.	드
 How much close-ups, shakes and dips move the camera. OFF keeps the view still; everything still happens.	클로즈업, 흔들림, 내려앉음이 카메라를 움직이는 정도입니다. 끔은 시점을 고정합니다. 일은 그대로 일어납니다.
 How sharp shadows are and how far they reach. LOW draws coarser shadows that end sooner.	그림자의 선명도와 도달 거리입니다. 낮음은 더 거칠고 더 일찍 끝납니다.
 How solid the empty controls look. A control that carries a word stays solid.	글자 없는 조작 버튼이 얼마나 뚜렷하게 보이는지입니다. 글자가 있는 버튼은 항상 불투명합니다.
-How the smaller picture is scaled up to the screen. SHARP restores edges (FSR 1); SOFT is a plain, smooth scale.	작은 그림을 어떻게 확대할지 정합니다. 선명은 윤곽을 되살리고(FSR 1), 부드럽게는 단순하고 매끈하게 확대합니다.
+How the smaller picture is scaled up to the screen. SHARP restores edges (FSR 1); SOFT is a plain, smooth scale.	작은 그림을 어떻게 확대할지 정합니다. 선명은 윤곽을 되살리고(FSR 1), 부드럽게는 단순하고 매끈하게 확대합니다.	signed 叙事设计 2026-12-11 (50 §7)
 IGNORE	무시
 IN A CLOSE-UP	클로즈업 중
 IN CASE OF ALARM	경보 시	TEXT panel, region head
@@ -167,13 +167,13 @@ PRESET	프리셋
 PRESS A KEY	키를 누르세요
 PRESS A KEY OR A MOUSE BUTTON     ESC  CANCEL	키나 마우스 버튼을 누르세요     ESC  취소
 PRESS SPACE TO START	스페이스로 시작
-PRESS {0} TO START	{0}(으)로 시작
+PRESS {0} TO START	{0} 버튼으로 시작	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "{0}(으)로 시작"
 PREVIEW	미리보기
 PREVIEW  ·  TAP ANYWHERE TO RETURN	미리보기  ·  탭하면 돌아갑니다
 Pauses the run and opens this page; Esc again goes back to the game. In a close-up it steps back; on a page like this one it goes back a level.	일시정지하고 이 페이지를 엽니다. Esc를 다시 누르면 게임으로 돌아갑니다. 클로즈업에서는 한 단계 물러나고, 이런 페이지에서는 한 단계 위로 갑니다.
 Press the key for {0}, then LEFT, BACK and RIGHT. Esc stops; the keys already set stay.	{0} 키를 누른 뒤 왼쪽, 뒤, 오른쪽을 누르세요. Esc로 멈춰도 이미 정한 키는 남습니다.
 Press the key for {0}. Esc stops; the keys already set stay.	{0} 키를 누르세요. Esc로 멈춰도 이미 정한 키는 남습니다.
-Press the key or mouse button you want for {0}. Esc cancels; it keeps {1}.	{0}에 쓸 키나 마우스 버튼을 누르세요. Esc로 취소하면 {1}이(가) 유지됩니다.
+Press the key or mouse button you want for {0}. Esc cancels; it keeps {1}.	{0}에 쓸 키나 마우스 버튼을 누르세요. Esc로 취소하면 기존 설정({1})이 유지됩니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "{0}에 쓸 키나 마우스 버튼을 누르세요. Esc로 취소하면 {1}이(가) 유지됩니다."
 Push the stick to walk; past its ring you run.	스틱을 밀면 걷고, 링을 넘으면 달립니다.
 Puts every graphics row back to this device's default. Press twice to confirm.	모든 그래픽 항목을 이 기기의 기본값으로 되돌립니다. 두 번 눌러 확인합니다.
 QUALITY	화질
@@ -218,7 +218,7 @@ STICK: push past the ring to run. BUTTON: a RUN button above the stick.	스틱: 
 STRAIGHT TO THE TITLE	바로 타이틀로
 SURVIVED	생존
 SWAP	바꾸기
-SWAP WITH {0}?	{0}와(과) 바꿀까요?
+SWAP WITH {0}?	{0} 동작과 바꿀까요?	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "{0}와(과) 바꿀까요?"
 Sets every detail at once. BATTERY saves power, BALANCED holds the frame, QUALITY keeps detail, ULTRA draws it all. A change reads CUSTOM.	세부 항목을 한 번에 정합니다. 배터리는 전력을 아끼고, 균형은 프레임을 지키고, 화질은 디테일을 살리고, 울트라는 모두 그립니다. 바꾸면 사용자 지정이 됩니다.
 Sets every detail below at once. ULTRA is the game's full look; lower presets keep the frame steady on smaller computers. Change a detail and it reads CUSTOM.	아래 세부 항목을 한 번에 정합니다. 울트라는 게임의 완전한 모습입니다. 낮은 프리셋은 작은 컴퓨터에서도 프레임을 안정시킵니다. 항목을 바꾸면 사용자 지정이 됩니다.
 Shows what hunts you, its state, its distance and its tier, on the HUD. The tier rises as you explore. An assist; off by default.	당신을 쫓는 것의 상태, 거리, 티어를 HUD에 표시합니다. 티어는 탐험할수록 오릅니다. 보조 기능이며 기본값은 꺼짐입니다.
@@ -231,10 +231,10 @@ TAP	탭
 TAP  ·  CLOSER	탭  ·  가까이	close-up hint, whole line
 TAP AT GLASS: BREAK IT	유리 앞에서 탭: 깨기
 TAP E  ·  BREAK GLASS	TAP E  ·  유리 깨기
-PRY SASH	창틀 비집어 열기
-TAP E  ·  PRY SASH	TAP E  ·  창틀 비집어 열기
-PRY SASH  ·  ALARMED	창틀 비집어 열기  ·  경보 장착	signed 叙事设计 90 s3; AI draft 2026-11-01
-TAP E  ·  PRY SASH  ·  ALARMED	TAP E  ·  창틀 비집어 열기  ·  경보 장착	signed 叙事设计 90 s3; AI draft 2026-11-01
+PRY SASH	창문 비집어 열기	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "창틀 비집어 열기"
+TAP E  ·  PRY SASH	TAP E  ·  창문 비집어 열기	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "TAP E  ·  창틀 비집어 열기"
+PRY SASH  ·  ALARMED	창문 비집어 열기  ·  경보 장착	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "창틀 비집어 열기  ·  경보 장착"; signed 叙事设计 90 s3; AI draft 2026-11-01
+TAP E  ·  PRY SASH  ·  ALARMED	TAP E  ·  창문 비집어 열기  ·  경보 장착	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "TAP E  ·  창틀 비집어 열기  ·  경보 장착"; signed 叙事设计 90 s3; AI draft 2026-11-01
 TAP HERE TO SEE IT FULL SCREEN	여기를 탭해 전체 화면으로
 TAP THE PICTURE TO SEE IT FULL SCREEN	사진을 탭해 전체 화면으로
 TAP TO START	탭하여 시작
@@ -284,8 +284,7 @@ WITHDRAW	물러남
 WON'T SHUT	안 닫힘
 Words on the stick that teach the walk and the run. ON shows them again.	스틱에 걷기와 달리기를 알려 주는 글자입니다. 켬으로 다시 표시합니다.
 YOU ARE HERE	현재 위치	TEXT panel
-ZONE {0}	구역 {0}
-ZONES CROSSED	지난 구역
+ZONES CROSSED	지나온 구역	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "지난 구역"
 ZOOM	줌
 ZOOM STEP	줌 단계
 {0}  END RUN	{0}  이번 판 끝내기
@@ -297,12 +296,11 @@ ZOOM STEP	줌 단계
 {0} DOORS BROKEN	부서진 문 {0}개
 {0} KEY	열쇠 {0}개
 {0} KEYS	열쇠 {0}개
-{0} M	{0} M
 {0} ON THIS COMPUTER	이 컴퓨터에서는 {0}
 {0} OR ESC BACK	{0} 또는 ESC로 뒤로	signed 叙事设计 90 K6; AI draft 2026-11-01
 {0} S	{0}초
-{0} ZONE	{0}구역
-{0} ZONES	{0}구역
+{0} ZONE	구역 {0}개	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "{0}구역"
+{0} ZONES	구역 {0}개	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "{0}구역"
 {0} s	{0}초
 # Captions: keep ASCII [ ] (FrontRoomsCaptions.Format)
 [FAR DOOR SLAMS]	[멀리서 문이 쾅 닫힘]
@@ -320,7 +318,7 @@ ZOOM STEP	줌 단계
 [TV, MUFFLED]	[TV, 먹먹하게]
 [TV SWITCHES OFF]	[TV 꺼짐]
 [IT STOPS AND TURNS]	[그것이 멈춰 돌아섬]
-[SASH SLIDES UP]	[창틀이 위로 밀려 올라감]	caption (声音设计 2026-10-31 11:46); draft 2026-10-31
+[SASH SLIDES UP]	[창문이 위로 밀려 올라감]	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "[창틀이 위로 밀려 올라감]"; caption (声音设计 2026-10-31 11:46); draft 2026-10-31
 [IT CLIMBS THROUGH A WINDOW]	[그것이 창문을 넘어감]	caption (声音设计 2026-10-31 11:46); draft 2026-10-31
 AHEAD	앞
 BEHIND	뒤
@@ -351,14 +349,14 @@ MOUSE	마우스	key map / controller page; draft 2026-10-31
 LEFT STICK	왼쪽 스틱	key map / controller page; draft 2026-10-31
 RIGHT STICK	오른쪽 스틱	key map / controller page; draft 2026-10-31
 HALF TILT	살짝 기울이기	key map / controller page; draft 2026-10-31
-{0} IS FIXED	{0}은(는) 고정	key map / controller page; draft 2026-10-31
-{0} IS {1}'S	{0}은(는) {1} 전용	key map / controller page; draft 2026-10-31
-{0} is {1}'s key. Swap them? {2} takes {0} and {1} takes {3}.	{0}은(는) {1}의 키입니다. 서로 바꿀까요? {2}은(는) {0}, {1}은(는) {3}을(를) 쓰게 됩니다.	key map / controller page; draft 2026-10-31
-{0} is {1}'s button. Swap them? {2} takes {0} and {1} takes {3}.	{0}은(는) {1}의 버튼입니다. 서로 바꿀까요? {2}은(는) {0}, {1}은(는) {3}을(를) 쓰게 됩니다.	key map / controller page; draft 2026-10-31
+{0} IS FIXED	{0}: 고정	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "{0}은(는) 고정"; key map / controller page; draft 2026-10-31
+{0} IS {1}'S	{0}: {1} 전용	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "{0}은(는) {1} 전용"; key map / controller page; draft 2026-10-31
+{0} is {1}'s key. Swap them? {2} takes {0} and {1} takes {3}.	{0} 키는 {1}에 쓰이고 있습니다. 서로 바꿀까요? {2}에는 {0}, {1}에는 {3} 키를 쓰게 됩니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "{0}은(는) {1}의 키입니다. 서로 바꿀까요? {2}은(는) {0}, {1}은(는) {3}을(를) 쓰게 됩니다."; key map / controller page; draft 2026-10-31
+{0} is {1}'s button. Swap them? {2} takes {0} and {1} takes {3}.	{0} 버튼은 {1}에 쓰이고 있습니다. 서로 바꿀까요? {2}에는 {0}, {1}에는 {3} 버튼을 쓰게 됩니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "{0}은(는) {1}의 버튼입니다. 서로 바꿀까요? {2}은(는) {0}, {1}은(는) {3}을(를) 쓰게 됩니다."; key map / controller page; draft 2026-10-31
 PRESS A BUTTON	버튼을 누르세요	key map / controller page; draft 2026-10-31
-Press the button you want for {0}. {1} cancels; it keeps {2}.	{0}에 쓸 버튼을 누르세요. {1}(으)로 취소하면 {2}이(가) 유지됩니다.	key map / controller page; draft 2026-10-31
+Press the button you want for {0}. {1} cancels; it keeps {2}.	{0}에 쓸 버튼을 누르세요. {1} 버튼으로 취소하면 기존 설정({2})이 유지됩니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "{0}에 쓸 버튼을 누르세요. {1}(으)로 취소하면 {2}이(가) 유지됩니다."; key map / controller page; draft 2026-10-31
 {0} (LOCKED)	{0} (고정)	key map / controller page; draft 2026-10-31
-{0} OR {1} BACK	{0} 또는 {1}(으)로 뒤로	signed 叙事设计 90 K6; AI draft 2026-11-01
+{0} OR {1} BACK	{0} 또는 {1} 버튼으로 뒤로	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "{0} 또는 {1}(으)로 뒤로"; signed 叙事设计 90 K6; AI draft 2026-11-01
 CONNECT A CONTROLLER	컨트롤러를 연결하세요	key map / controller page; draft 2026-10-31
 HALF TILT · UNHEARD	살짝 기울이기 · 안 들림	key map / controller page; draft 2026-10-31
 HALF TILT · QUIET STEPS	살짝 기울이기 · 조용한 발소리	key map / controller page; draft 2026-10-31
@@ -367,12 +365,12 @@ LEAVES A CLOSE-UP	클로즈업 나가기	key map / controller page; draft 2026-1
 THE RIGHT STICK	오른쪽 스틱	key map / controller page; draft 2026-10-31
 THE LEFT STICK ALWAYS WALKS	왼쪽 스틱은 항상 걷기	key map / controller page; draft 2026-10-31
 THE RIGHT STICK ALWAYS LOOKS	오른쪽 스틱은 항상 시점	key map / controller page; draft 2026-10-31
-{0} ALWAYS PAUSES AND GOES BACK	{0}은(는) 항상 일시정지와 뒤로	key map / controller page; draft 2026-10-31
+{0} ALWAYS PAUSES AND GOES BACK	{0} 버튼은 항상 일시정지와 뒤로	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "{0}은(는) 항상 일시정지와 뒤로"; key map / controller page; draft 2026-10-31
 THE D-PAD ALWAYS STEPS THE ZOOM	방향 패드는 항상 줌 단계	key map / controller page; draft 2026-10-31
 The left stick walks. Tilted less than halfway it is the slow walk, whose steps are not heard; further, a normal walk, which is.	왼쪽 스틱으로 걷습니다. 절반보다 덜 기울이면 발소리가 들리지 않는 느린 걸음이고, 그보다 더 기울이면 발소리가 들리는 보통 걸음입니다.	signed 叙事设计 90 K4; AI draft 2026-11-01
 In a close-up, each press of the d-pad's up or down zooms one step. In the menus the d-pad moves the choice.	클로즈업에서 방향 패드 위나 아래를 누를 때마다 한 단계 줌합니다. 메뉴에서는 방향 패드로 선택을 옮깁니다.	key map / controller page; draft 2026-10-31
-Pauses the run and opens this page; {0} again goes back to the game. In a close-up it steps back; on a page like this one it goes back a level. On the title, it and {1} start the run.	일시정지하고 이 페이지를 엽니다. {0}을(를) 다시 누르면 게임으로 돌아갑니다. 클로즈업에서는 한 단계 물러나고, 이런 페이지에서는 한 단계 위로 갑니다. 타이틀에서는 이 버튼이나 {1}(으)로 판을 시작합니다.	key map / controller page; draft 2026-10-31
-Steps back out of a close-up. The menus keep their own buttons whatever this is: {0} chooses, {1} goes back.	클로즈업에서 물러납니다. 이것을 무엇으로 바꾸든 메뉴는 제 버튼을 씁니다. {0}(으)로 선택하고 {1}(으)로 뒤로 갑니다.	key map / controller page; draft 2026-10-31
+Pauses the run and opens this page; {0} again goes back to the game. In a close-up it steps back; on a page like this one it goes back a level. On the title, it and {1} start the run.	일시정지하고 이 페이지를 엽니다. {0} 버튼을 다시 누르면 게임으로 돌아갑니다. 클로즈업에서는 한 단계 물러나고, 이런 페이지에서는 한 단계 위로 갑니다. 타이틀에서는 이 버튼이나 {1} 버튼으로 판을 시작합니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "일시정지하고 이 페이지를 엽니다. {0}을(를) 다시 누르면 게임으로 돌아갑니다. 클로즈업에서는 한 단계 물러나고, 이런 페이지에서는 한 단계 위로 갑니다. 타이틀에서는 이 버튼이나 {1}(으)로 판을 시작합니다."; key map / controller page; draft 2026-10-31
+Steps back out of a close-up. The menus keep their own buttons whatever this is: {0} chooses, {1} goes back.	클로즈업에서 물러납니다. 이것을 무엇으로 바꾸든 메뉴는 제 버튼을 씁니다. {0} 버튼으로 선택하고 {1} 버튼으로 뒤로 갑니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "클로즈업에서 물러납니다. 이것을 무엇으로 바꾸든 메뉴는 제 버튼을 씁니다. {0}(으)로 선택하고 {1}(으)로 뒤로 갑니다."; key map / controller page; draft 2026-10-31
 Turn your head. The further you push, the faster you turn; a small push aims finely.	고개를 돌립니다. 많이 밀수록 빨리 돌고, 살짝 밀면 정밀하게 겨냥합니다.	key map / controller page; draft 2026-10-31
 CONTROLLER	컨트롤러	key map / controller page; draft 2026-10-31
 Every button and stick the game uses, drawn on a controller. Choose one to read what it does, or to change its button.	게임에 쓰이는 모든 버튼과 스틱을 컨트롤러 그림에 표시합니다. 하나를 고르면 기능을 보거나 버튼을 바꿀 수 있습니다.	key map / controller page; draft 2026-10-31
@@ -437,7 +435,7 @@ MAILROOM · RM 214 · BLDG SVCS · FRONT OFFICE · STOCK RM 3 · RM 118	우편�
 NIGHT DESK	야간 데스크	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
 ON DUTY D.K.	근무 시작 D.K.	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
 TOUR 1 COMPLETE  ALL SECURE	1차 순찰 완료  이상 없음	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
-BLDG SVCS CALLED  LAMPS OUT STOCK RM 3	시설관리 호출  3번 창고 소등	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
+BLDG SVCS CALLED  LAMPS OUT STOCK RM 3	시설관리 호출  3번 창고 전등 나감	signed 叙事设计 2026-12-11 (50 §7), was "시설관리 호출  3번 창고 소등": 소등 is lights switched off; the lamps went out; re-bake: station paper night log (游戏视觉) | world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
 TOUR 3	3차 순찰	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
 KEY CONTROL	열쇠 관리	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
 ALL KEYS MUST BE SIGNED OUT	모든 열쇠는 반출 기록 필수	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
@@ -467,9 +465,6 @@ DEFAULT  {0}	기본값  {0}	settings note (叙事设计 signed 2026-11-04, 90 §
 + AO HIGH	+ AO 높음	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 FULL RES	원해상도	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 YOUR MIX	내 설정	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-3.2 MPX	3.2 MPX	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-SOFTEST	가장 부드럽게	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-SHARPEST	가장 선명하게	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 FSR 1	FSR 1	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 BILINEAR	바이리니어	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 33 MS	33 MS	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
@@ -478,7 +473,7 @@ BILINEAR	바이리니어	settings note (叙事设计 signed 2026-11-04, 90 §9);
 8 MS	8 MS	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 DISPLAY	화면	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 NO CAP	무제한	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-JAGGED	계단	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+JAGGED	계단 현상	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "계단"; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 MSAA 2×	MSAA 2×	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 MSAA 4×	MSAA 4×	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 HALF	절반	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
@@ -492,9 +487,9 @@ FULL RANGE	전체 범위	settings note (叙事设计 signed 2026-11-04, 90 §9);
 AS SET	설정대로	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 STILL	정지	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 STROBES	점멸	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-SOFT DIPS	부드러운 감광	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+SOFT DIPS	부드러운 밝기 변화	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "부드러운 감광"; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 HELD DOWN	계속 누름	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-+0.35 S	+0.35 S	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
++0.35 S	+0.35초	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "+0.35 S"; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 0.20° PER PT	pt당 0.20°	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 DRAG UP · LOOK UP	위로 드래그 · 위를 봄	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 DRAG UP · LOOK DOWN	위로 드래그 · 아래를 봄	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
@@ -507,8 +502,8 @@ OVER STICK	스틱 위	settings note (叙事设计 signed 2026-11-04, 90 §9); AI
 WORDS ON THE STICK	스틱에 글자	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 SOUNDS THAT HUNT YOU	당신을 쫓는 소리	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 STATE · DISTANCE · TIER	상태 · 거리 · 티어	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-How the smaller picture is scaled up to the screen. SHARP restores edges from the last few frames (STP); SOFT is a plain, smooth scale.	작은 그림을 어떻게 확대할지 정합니다. 선명은 최근 프레임으로 윤곽을 되살리고(STP), 부드럽게는 단순하고 매끈하게 확대합니다.	settings, UPSCALING when SHARP is STP (tech_art 20_ranked_changes §3.13, 2026-11-04; shown once FrontRooms/Surface writes motion vectors); AI draft, 叙事设计 to sign
-STP	STP	settings note, UPSCALING when SHARP is STP (tech_art 20 §3.13, 2026-11-04); AI draft, 叙事设计 to sign
+How the smaller picture is scaled up to the screen. SHARP restores edges from the last few frames (STP); SOFT is a plain, smooth scale.	작은 그림을 어떻게 확대할지 정합니다. 선명은 최근 프레임으로 윤곽을 되살리고(STP), 부드럽게는 단순하고 매끈하게 확대합니다.	settings, UPSCALING when SHARP is STP (tech_art 20_ranked_changes §3.13, 2026-11-04; shown once FrontRooms/Surface writes motion vectors); AI draft, 叙事设计 to sign; signed 叙事设计 2026-12-11 (50 §7)
+STP	STP	settings note, UPSCALING when SHARP is STP (tech_art 20 §3.13, 2026-11-04); AI draft, 叙事设计 to sign; signed 叙事设计 2026-12-11 (50 §7)
 [CRADLE CLICKS]	[충전 거치대 딸깍 소리]	signed 叙事设计 97 §3.2; caption (声音设计, the in-game phone); AI draft 2026-12-03
 [CHARGER HUMS]	[충전기가 웅웅거림]	signed 叙事设计 97 §3.2; caption (声音设计, the in-game phone); AI draft 2026-12-03
 [LOW-BATTERY TONE]	[배터리 부족 알림음]	signed 叙事设计 97 §3.2; caption (声音设计, the in-game phone); AI draft 2026-12-03
@@ -586,7 +581,7 @@ RAISE PHONE	전화기 들기	phone settings (research/interaction/settings/IA.md
 TOGGLE	전환	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 STAYS UP	계속 듦	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 IF HELD	누를 때만	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
-TOGGLE: {0} raises the phone, {0} again lowers it. HOLD: it stays up only while you hold {0}.	‘전환’: {0}(으)로 전화기를 들고, {0}(으)로 다시 내립니다. ‘길게 누르기’: {0} 입력을 누르는 동안에만 듭니다.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE: {0} raises the phone, {0} again lowers it. HOLD: it stays up only while you hold {0}.	‘전환’: {0} 누르면 전화기를 들고, {0} 다시 누르면 내립니다. ‘길게 누르기’: {0} 누르고 있는 동안에만 듭니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "‘전환’: {0}(으)로 전화기를 들고, {0}(으)로 다시 내립니다. ‘길게 누르기’: {0} 입력을 누르는 동안에만 듭니다."; phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 PHONE MAP ARROW	전화기 지도 화살표	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	전화기 지도의 현재 방에 바라보는 방향 화살표를 표시합니다. 보조 기능이며 기본값은 꺼짐입니다.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 YOUR FACING	바라보는 방향	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
@@ -613,17 +608,213 @@ PHONE BY TAP	탭으로 전화기	phone settings, A78 on touch (research/interact
 A tap on the groove at the right edge brings the phone; a tap on its plastic puts it away.	오른쪽 가장자리의 홈을 탭하면 전화기가 나오고, 전화기의 플라스틱 테두리를 탭하면 치웁니다.	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
 PUT AWAY	치우기	phone first-time cue L3, A78 on touch: three chevrons over the word on the raised phone's left plastic, at its first raises until the first push aside (交互设计's GESTURE_SPEC sections 16-17; Red 2026-12-05 00:39, question 2); must fit 59-70 pt in Bayon 17, else the chevrons show alone; AI draft 2026-12-05, 叙事设计 to sign
 # localization 2026-12-09 (README §10.2 rows 2, 10, 12): strings that reach T through constants and had no row. UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it.
-KEY AT SECURITY DESK	열쇠는 경비 데스크에	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; RG5 placeholder: line 2 on a locked reception door without the door key, and the reception doors' prompt after LOCKED; words as plan line 4
-SIGN IN AT THE TERMINAL	단말기에 방문 기록을 남기십시오	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; 12-09 placeholder: the shut reception key cabinet's prompt after LOCKED (FrontRoomsMapWorld.ReceptionDesk.cs)
-DOOR KEY	문 열쇠	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; RG5/RG7 placeholder: the door key's HUD panel label, and line 2 on a reception door with the key
-OPENS THE LOBBY DOORS	로비 문을 연다	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; RG5 placeholder: the door key's HUD panel meta, as OPENS THE STAIR DOOR
-READ THE EVACUATION PLAN	대피도를 읽으십시오	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; RG5 placeholder: the door key's prompt before the plan is read (where TAKE KEY would be)
-[ALARM CHIME: YOU ARE SEEN]	[경보음: 발각됨]	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; caption (声音设计, FrontRoomsSoundDirector.cs relay lock-on)
-AS HIGH	높음 동급	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; settings note under ULTRA, desktop QUALITY (ULTRA sets what HIGH sets); 叙事设计's item 8 asks whether it stays; width not measured
-3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.	3 모든 조명이 한꺼번에 어두워지면 그 구역을 떠나십시오.	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; W1 placard line 3 (Red-approved English, relayed by 平面视觉 from 系统设计 12-09) and the TEXT panel; the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
-1 WALK SLOWLY AND QUIETLY. DO NOT RUN.	1 천천히 조용히 걸으십시오. 뛰지 마십시오.	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; W1 placard and TEXT panel (Red-approved English, relayed by 教程设计, TR4); the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
-LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM	범례: 현재 위치 · 계단 (출구), 한 층 아래 · 경비 데스크 (열쇠) · 벽 화살표, 조명이 어두워지면 길 표시	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; W1 placard and TEXT panel (Red-approved English, relayed by 教程设计, TR4); the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
-LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM	범례: 현재 위치 · 계단 (출구), 한 층 아래 · 벽 화살표, 조명이 어두워지면 길 표시	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; W1 placard and TEXT panel (Red-approved English, relayed by 教程设计, TR4); the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
-AFTER HOURS · SIGN IN AT THE TERMINAL BEHIND THE DESK →	업무 시간 외 · 데스크 뒤 단말기에 방문 기록을 남기십시오 →	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; English is 教程设计's placeholder (research/tutorial/20_requests.md RT4); the tent card in the station paper atlas (W11), → points to the visitor's right; re-baked by 平面视觉 (VL571), in the game 12-09 13:52 (station_paper_1209), PLEASE SIGN IN retired
-MATCH LINE — SEE SHEET A-{0}	매치라인 — 연결 도면 A-{0}	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; EGRESS live sheet (lost-player sheet), the match line's label; 平面视觉's egress_words generator cuts the head at {0} as it cuts SHEET A- (keep {0} last: the game sets only digits after it); the sheet word as in LEVEL 0 · SHEET A-2 OF 4; the TEXT panel once 游戏视觉 composes it (README §10.2 row 6)
-SCALE: {0}	축척: {0}	UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it; EGRESS live sheet's first note; {0} = the inch scale (1/16" = 1'-0"), a US format that stays (L3); the word as in NOT TO SCALE; the TEXT panel once 游戏视觉 composes it (README §10.2 row 6)
+KEY AT SECURITY DESK	열쇠는 경비 데스크에	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; RG5 placeholder: line 2 on a locked reception door without the door key, and the reception doors' prompt after LOCKED; words as plan line 4
+DOOR KEY	문 열쇠	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; RG5/RG7 placeholder: the door key's HUD panel label, and line 2 on a reception door with the key
+OPENS THE LOBBY DOORS	로비 문을 연다	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; RG5 placeholder: the door key's HUD panel meta, as OPENS THE STAIR DOOR
+READ THE EVACUATION PLAN	대피도를 읽으세요	signed 叙事设计 2026-12-11 (50 §7), was "대피도를 읽으십시오": Register: a HUD prompt (where TAKE KEY sits); the table's HUD prompts use -세요 (키를 누르세요, 넘어가세요, 컨트롤러를 연결하세요) and keep -십시오 for signs. Shorter; no new glyph. | AI draft; RG5 placeholder: the door key's prompt before the plan is read (where TAKE KEY would be)
+[ALARM CHIME: YOU ARE SEEN]	[경보음: 발각됨]	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; caption (声音设计, FrontRoomsSoundDirector.cs relay lock-on)
+AS HIGH	높음 동급	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; settings note under ULTRA, desktop QUALITY (ULTRA sets what HIGH sets); 叙事设计's item 8 asks whether it stays; width not measured
+3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.	3 모든 조명이 한꺼번에 어두워지면 그 구역을 떠나십시오.	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; W1 placard line 3 (Red-approved English, relayed by 平面视觉 from 系统设计 12-09) and the TEXT panel; the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
+1 WALK SLOWLY AND QUIETLY. DO NOT RUN.	1 천천히 조용히 걸으십시오. 뛰지 마십시오.	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; W1 placard and TEXT panel (Red-approved English, relayed by 教程设计, TR4); the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM	범례: 현재 위치 · 계단 (출구), 한 층 아래 · 경비 데스크 (열쇠) · 벽 화살표, 조명이 어두워지면 길 표시	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; W1 placard and TEXT panel (Red-approved English, relayed by 教程设计, TR4); the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM	범례: 현재 위치 · 계단 (출구), 한 층 아래 · 벽 화살표, 조명이 어두워지면 길 표시	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; W1 placard and TEXT panel (Red-approved English, relayed by 教程设计, TR4); the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
+AFTER HOURS · SIGN IN AT THE TERMINAL BEHIND THE DESK →	업무 시간 외 · 데스크 뒤 단말기에 방문 기록을 남기십시오 →	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; English is 教程设计's placeholder (research/tutorial/20_requests.md RT4); the tent card in the station paper atlas (W11), → points to the visitor's right; re-baked by 平面视觉 (VL571), in the game 12-09 13:52 (station_paper_1209), PLEASE SIGN IN retired
+MATCH LINE — SEE SHEET A-{0}	매치라인 — 연결 도면 A-{0}	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; EGRESS live sheet (lost-player sheet), the match line's label; 平面视觉's egress_words generator cuts the head at {0} as it cuts SHEET A- (keep {0} last: the game sets only digits after it); the sheet word as in LEVEL 0 · SHEET A-2 OF 4; the TEXT panel once 游戏视觉 composes it (README §10.2 row 6)
+SCALE: {0}	축척: {0}	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; EGRESS live sheet's first note; {0} = the inch scale (1/16" = 1'-0"), a US format that stays (L3); the word as in NOT TO SCALE; the TEXT panel once 游戏视觉 composes it (README §10.2 row 6)
+# localization 2026-12-11 (12-10 sweep N1, N2, K2, N6; Red 12-11 in chat local_4770431b: "批准落地"): strings that reach T through constants or Row() and had no row. UNSIGNED (localization 12-11, Red L4): AI draft until 叙事设计 signs it.
+UNLOCK AT TERMINAL	단말기에서 잠금 해제	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; 12-10 sweep N1: the shut reception key cabinet's line after LOCKED (FrontRoomsMapWorld.ReceptionDesk.cs CabinetLocked, split at the dot); replaces SIGN IN AT THE TERMINAL; verb as each table's UNLOCK, place as its SIGN IN AT THE TERMINAL
+SIGN IN	방문 기록하기	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; 12-10 sweep N2: the reception terminal's aim line after E (ReceptionDesk.cs TerminalSignInPrompt, through PromptWords); verb of each table's SIGN IN AT THE TERMINAL, in the form of READ / TAKE KEY
+READ CARD	카드 읽기	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; 12-10 sweep K2: the phone hand-off kit's card (FrontRoomsInspectCatalog.cs PromptReadCard); pattern of READ SIGN / READ PLAN
+DEFAULT	기본값	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; 12-10 sweep N6: the key map's detail line before the default key (FrontRoomsKeyMapView.Row, .Pad.cs); word of DEFAULT  {0}
+# localization 2026-12-11 (交互设计 N8, land_lead_order 14:31; Red 12-11 in chat local_4770431b: "批准落地"): the walk-back direction's own row; BACK stays for the menus.
+BACKWARD	뒤	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; 交互设计 N8 (land_lead_order 12-11 14:31): the key capture's walk-back step and its help line (FrontRoomsKeyMapView.PartWord); BACK stays for the menus; the walk back's word in this table's step-0 help line, paired with FORWARD 앞
+# localization 2026-12-11 (TR5 alarm log, 关卡设计 tr5_caught_cause 11:22; K6 key and pad names, 交互设计 land_key_names 14:43; Red 12-11 in chat local_4770431b: "批准落地"): rows for strings the code asks for and no table had.
+NEXT: LEVEL 0 · NEW BUILDING	다음: 0층 · 새 건물	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: ROUTINE PATROL	경보: 정기 순찰	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: RUNNING HEARD	경보: 달리는 소리	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: DOOR SLAMMED	경보: 문 쾅 닫힘	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: DOOR FORCED	경보: 문 강제 돌파	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: GLASS BROKEN	경보: 유리 깨짐	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: STAIR KEY REMOVED	경보: 계단 열쇠 반출	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: LOW-BATTERY TONE	경보: 배터리 부족 알림음	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: CHARGER HEARD	경보: 충전기 소리	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: DOOR OPENED	경보: 문 열림	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: DOOR UNLOCKED	경보: 문 잠금 해제	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: LOCKED DOOR TRIED	경보: 잠긴 문 열기 시도	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: WINDOW PRIED	경보: 창문 강제 개방	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: NOISE HEARD	경보: 소음	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: FOOTSTEPS HEARD	경보: 발소리	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: ROOM ALARM TRIPPED	경보: 방 경보 작동	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: DOOR ALARM TRIPPED	경보: 문 경보 작동	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: WINDOW ALARM TRIPPED	경보: 창문 경보 작동	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+LOCATED: BY SIGHT	발견: 육안	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+LOCATED: BY CONTACT	발견: 접촉	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+LOCATED: DOOR THROWN	발견: 날아온 문짝	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+LEFT CLICK	좌클릭	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+RIGHT CLICK	우클릭	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+MIDDLE CLICK	휠 클릭	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+MOUSE 4	마우스 4	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+MOUSE 5	마우스 5	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+WHEEL	휠	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+UNBOUND	미지정	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+SHIFT	SHIFT	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+CTRL	CTRL	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+ALT	ALT	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+OPTION	OPTION	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+WIN	WIN	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+CMD	CMD	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+MENU	메뉴	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+SPACE	스페이스	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+ENTER	엔터	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+NUM ENTER	숫자패드 엔터	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+TAB	TAB	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+BACKSPACE	백스페이스	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+CAPS	CAPS	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+ESC	ESC	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+BACKQUOTE	`	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+MINUS	-	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+EQUALS	=	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+LEFT BRACKET	[	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+RIGHT BRACKET	]	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+BACKSLASH	\	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+SEMICOLON	;	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+QUOTE	'	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+COMMA	,	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+PERIOD	.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+SLASH	/	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+DELETE	DELETE	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+INSERT	INSERT	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+HOME	HOME	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+END	END	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+PAGE UP	PAGE UP	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+PAGE DOWN	PAGE DOWN	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+NUM {0}	숫자패드 {0}	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+UP ARROW	위 화살표	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+DOWN ARROW	아래 화살표	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+LEFT ARROW	왼쪽 화살표	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+RIGHT ARROW	오른쪽 화살표	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+CROSS	엑스	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+CIRCLE	동그라미	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+SQUARE	네모	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+TRIANGLE	세모	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+OPTIONS	OPTIONS	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+CREATE	CREATE	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+SHARE	SHARE	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+VIEW	보기	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+D-PAD	방향 패드	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+D-PAD UP	방향 패드 위	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+D-PAD DOWN	방향 패드 아래	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+D-PAD LEFT	방향 패드 왼쪽	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+D-PAD RIGHT	방향 패드 오른쪽	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+# localization 2026-12-11 (desktop LOOK group and the pad pair, 交互设计 land_desktop_look 16:23; Red 12-11 in chat local_4770431b: "批准落地"): rows for strings the code asks for and no table had.
+MOUSE SENSITIVITY	마우스 감도	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+How far the view turns as you move the mouse. 100% is the game's own speed; lower it to look finely at small things.	마우스를 움직일 때 시점이 도는 정도입니다. 100%는 게임 본래의 속도이며, 낮추면 작은 것을 세밀하게 볼 수 있습니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+INVERT MOUSE	마우스 반전	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+Moving the mouse up looks down.	마우스를 위로 움직이면 아래를 봅니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+MOUSE UP · LOOK UP	마우스 위로 · 위를 봄	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+MOUSE UP · LOOK DOWN	마우스 위로 · 아래를 봄	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+CONTROLLER LOOK SPEED	컨트롤러 시점 감도	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+How fast the right stick turns the view. 100% turns 160° a second at full tilt.	오른쪽 스틱이 시점을 돌리는 속도입니다. 100%는 끝까지 기울이면 초당 160° 돕니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+80°/S	80°/초	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+160°/S	160°/초	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+240°/S	240°/초	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+INVERT CONTROLLER	컨트롤러 반전	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+Pushing the right stick up looks down.	오른쪽 스틱을 위로 밀면 아래를 봅니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+STICK UP · LOOK UP	스틱 위로 · 위를 봄	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+STICK UP · LOOK DOWN	스틱 위로 · 아래를 봄	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+# localization 2026-12-11 (run / slow-walk toggles, 交互设计 land_gait_toggles 17:28; Red 12-11 in chat local_4770431b: "批准落地"): rows for strings the code asks for and no table had.
+HOLD: you run while {0} is down. TOGGLE: {0} starts a run; {0} again, or stopping, ends it.	‘길게 누르기’: {0} 누르고 있는 동안 달립니다. ‘전환’: {0} 누르면 달리기 시작, {0} 다시 누르거나 멈추면 끝납니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+HOLD: you walk slowly while {0} is down. TOGGLE: {0} starts the slow walk; {0} again, or a run, ends it.	‘길게 누르기’: {0} 누르고 있는 동안 천천히 걷습니다. ‘전환’: {0} 누르면 천천히 걷기 시작, {0} 다시 누르거나 달리면 끝납니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+STAYS ON	계속 켜짐	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+TOGGLE · FORWARD ONLY	전환 · 전진만	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+TOGGLE · UNHEARD	전환 · 안 들림	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+TOGGLE · QUIET STEPS	전환 · 조용한 발소리	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+Press it to run, forward only, and again to walk; stopping walks too. Running is loud: it carries further than a walk.	누르면 달립니다. 앞으로만 달릴 수 있고, 다시 누르거나 멈추면 걷기로 돌아갑니다. 달리기는 시끄러워서 걸을 때보다 멀리 퍼집니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+Press it to walk slowly, and again to walk; a run ends it too. Slow steps are not heard; a normal walk is. A door still makes a sound.	누르면 천천히 걷고, 다시 누르면 보통 걸음으로 돌아갑니다. 달려도 끝납니다. 천천히 걷는 발소리는 들리지 않고, 보통 걸음은 들립니다. 문에서는 여전히 소리가 납니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+Hold it to walk slowly at any tilt. Slow steps are not heard; a normal walk is. A door still makes a sound.	길게 누르면 스틱을 얼마나 기울이든 천천히 걷습니다. 천천히 걷는 발소리는 들리지 않고, 보통 걸음은 들립니다. 문에서는 여전히 소리가 납니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+Press it to walk slowly at any tilt, and again to walk; a run ends it too. Slow steps are not heard; a normal walk is. A door still makes a sound.	누르면 스틱을 얼마나 기울이든 천천히 걷고, 다시 누르면 보통 걸음으로 돌아갑니다. 달려도 끝납니다. 천천히 걷는 발소리는 들리지 않고, 보통 걸음은 들립니다. 문에서는 여전히 소리가 납니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+# localization 2026-12-11 (controller response, dead zone, vertical look, gyro speed, controller type, 交互设计 land_pad_type 17:41; Red 12-11 in chat local_4770431b: "批准落地"): rows for strings the code asks for and no table had.
+CONTROLLER RESPONSE	컨트롤러 반응	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+LINEAR	선형	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+CURVED	곡선	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+PRECISE	정밀	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+EVEN	균일	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+FINE AIM	정밀 조준	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+FINEST AIM	초정밀 조준	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+How the right stick's push becomes turning speed. CURVED turns slowly for a small push and fast at full tilt; LINEAR turns in step with the push; PRECISE is slower still for a small push.	오른쪽 스틱을 민 정도가 회전 속도로 바뀌는 방식입니다. ‘곡선’은 살짝 밀면 느리게, 끝까지 기울이면 빠르게 돕니다. ‘선형’은 민 만큼 돕니다. ‘정밀’은 살짝 밀 때 더 느립니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+CONTROLLER DEAD ZONE	컨트롤러 데드존	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+How far the sticks move before they count. Raise it if the view drifts on its own; lower it for a lighter touch.	스틱을 얼마나 움직여야 입력으로 인정되는지입니다. 시점이 저절로 흘러가면 올리고, 더 가벼운 조작을 원하면 낮추세요.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+VERTICAL LOOK	상하 시점	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+How fast the view turns up and down against left and right, with the mouse, a controller or a drag. 100% keeps the game's own balance.	좌우에 비해 시점이 위아래로 도는 속도입니다. 마우스, 컨트롤러, 드래그 모두에 적용됩니다. 100%는 게임 본래의 균형입니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+GYRO SPEED	자이로 감도	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+How far the view turns as you turn the phone, with GYRO LOOK on. 100% turns it exactly as far as the phone.	‘자이로 시점’이 켜져 있을 때 기기를 돌리면 시점이 얼마나 도는지입니다. 100%는 기기와 정확히 같은 만큼 돕니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+CONTROLLER TYPE	컨트롤러 종류	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+XBOX	XBOX	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+PLAYSTATION	PLAYSTATION	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+NINTENDO	NINTENDO	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+AUTO names the buttons as your controller reports itself. Pick yours if they read wrong: a browser or Steam can show a PlayStation or Nintendo controller as an Xbox one. NINTENDO also confirms with A, on the right.	‘자동’은 컨트롤러가 알려 주는 종류대로 버튼 이름을 붙입니다. 이름이 틀리면 직접 고르세요. 브라우저나 Steam은 PlayStation이나 Nintendo 컨트롤러를 Xbox 컨트롤러로 보여 줄 수 있습니다. NINTENDO는 확인도 오른쪽의 A로 합니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+# localization 2026-12-11 (controller vibration and its strength, the phone's STRENGTH, PHONE's key-map notes, 交互设计 land_phone_key 17:53 and land_haptics_strength 17:56; Red 12-11 in chat local_4770431b: "批准落地"): rows for strings the code asks for and no table had.
+CONTROLLER VIBRATION	컨트롤러 진동	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller vibration and its strength, the phone's STRENGTH, PHONE's key-map note (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs; 交互设计 land_phone_key 17:53, land_haptics_strength 17:56), worded as HAPTICS, the CONTROLLER rows and RAISE PHONE's notes
+A controller in hand rumbles for doors, glass, being seen and being caught. Some controllers on a Mac do not rumble.	손에 든 컨트롤러가 문, 유리, 들켰을 때, 잡혔을 때 진동합니다. Mac에서는 진동하지 않는 컨트롤러도 있습니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller vibration and its strength, the phone's STRENGTH, PHONE's key-map note (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs; 交互设计 land_phone_key 17:53, land_haptics_strength 17:56), worded as HAPTICS, the CONTROLLER rows and RAISE PHONE's notes
+VIBRATION STRENGTH	진동 세기	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller vibration and its strength, the phone's STRENGTH, PHONE's key-map note (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs; 交互设计 land_phone_key 17:53, land_haptics_strength 17:56), worded as HAPTICS, the CONTROLLER rows and RAISE PHONE's notes
+How hard the controller rumbles.	컨트롤러 진동의 세기입니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller vibration and its strength, the phone's STRENGTH, PHONE's key-map note (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs; 交互设计 land_phone_key 17:53, land_haptics_strength 17:56), worded as HAPTICS, the CONTROLLER rows and RAISE PHONE's notes
+STRENGTH	세기	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller vibration and its strength, the phone's STRENGTH, PHONE's key-map note (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs; 交互设计 land_phone_key 17:53, land_haptics_strength 17:56), worded as HAPTICS, the CONTROLLER rows and RAISE PHONE's notes
+How hard the phone's vibration plays, for both rows above.	기기 진동의 세기입니다. 위의 두 항목에 적용됩니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller vibration and its strength, the phone's STRENGTH, PHONE's key-map note (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs; 交互设计 land_phone_key 17:53, land_haptics_strength 17:56), worded as HAPTICS, the CONTROLLER rows and RAISE PHONE's notes
+HOLD · UP IF HELD	길게 누르기 · 누를 때만 듦	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller vibration and its strength, the phone's STRENGTH, PHONE's key-map note (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs; 交互设计 land_phone_key 17:53, land_haptics_strength 17:56), worded as HAPTICS, the CONTROLLER rows and RAISE PHONE's notes
+TOGGLE · STAYS UP	전환 · 계속 듦	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller vibration and its strength, the phone's STRENGTH, PHONE's key-map note (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs; 交互设计 land_phone_key 17:53, land_haptics_strength 17:56), worded as HAPTICS, the CONTROLLER rows and RAISE PHONE's notes
+# localization 2026-12-11 (the desktop DISPLAY group, 设置菜单与画质预设 stage_display_group 20:42, words signed by 叙事设计 2026-12-11 in 50_settings_strings_review.md §6; Red 12-11 in chat local_4770431b: "批准落地"): rows for strings the code asks for and no table had; DISPLAY zh-Hans 显示器 → 屏幕. Retired with it: 3.2 MPX, SOFTEST, SHARPEST (no code asks for them: RESOLUTION and RENDER SCALE show drawn pixels).
+MONITOR	모니터	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+WINDOW MODE	화면 모드	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+FULL SCREEN	전체 화면	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+WINDOWED	창 모드	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+EDGE TO EDGE	화면 가득	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+MOVABLE	이동 가능	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+ASPECT RATIO	화면 비율	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+NATIVE	네이티브	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+APPLY DISPLAY	화면 설정 적용	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+APPLY	적용	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+APPLYING	적용 중	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+KEEP THIS DISPLAY?	이 화면 설정을 유지할까요?	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+KEEP	유지	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+REVERT	되돌리기	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+GOES BACK IN {0} S	{0}초 후 되돌림	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+RENDER RESOLUTION	렌더 해상도	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+The screen the game shows on.	게임을 표시할 모니터입니다.	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+FULL SCREEN fills the screen edge to edge. WINDOWED is a window you can move and resize.	전체 화면은 화면을 가득 채웁니다. 창 모드는 옮기고 크기를 바꿀 수 있는 창입니다.	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+The picture's shape. Wider shows more at the sides. In full screen, a shape other than the screen's adds black bars.	화면의 모양입니다. 넓을수록 양옆이 더 보입니다. 전체 화면에서 화면과 다른 비율을 고르면 검은 띠가 생깁니다.	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+The pixels sent to the screen. Below its own size everything, text too, is scaled up and softer; for more frames, use RENDER RESOLUTION.	화면으로 보내는 픽셀 수입니다. 화면 원래 크기보다 낮으면 글자를 포함해 전체가 확대되어 흐려집니다. 프레임을 높이려면 렌더 해상도를 쓰세요.	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+Display changes wait here until you apply them. Then you have 20 seconds to keep them, or they go back.	화면 설정 변경은 적용할 때까지 여기서 기다립니다. 적용 후 20초 안에 유지하지 않으면 되돌아갑니다.	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+{0}  APPLY	{0}  적용	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the prompt bar's verb (FrontRoomsDesktopSettingsView.cs 173, 2626-2633), 叙事设计's signed APPLY / KEEP / REVERT word after {0}
+{0}  KEEP	{0}  유지	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the prompt bar's verb (FrontRoomsDesktopSettingsView.cs 173, 2626-2633), 叙事设计's signed APPLY / KEEP / REVERT word after {0}
+{0}  REVERT	{0}  되돌리기	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the prompt bar's verb (FrontRoomsDesktopSettingsView.cs 173, 2626-2633), 叙事设计's signed APPLY / KEEP / REVERT word after {0}
+# localization 2026-12-11 step 16 (叙事设计's sign-off, 50 §7; Red 12-11 in chat local_4770431b: "批准落地"): the EGRESS READ text's templates, signed by 叙事设计 in nine.
+THROUGH THE DOOR AHEAD	앞쪽 문 통과	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THROUGH THE DOOR ON YOUR LEFT	왼쪽 문 통과	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THROUGH THE DOOR BEHIND YOU	뒤쪽 문 통과	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THROUGH THE DOOR ON YOUR RIGHT	오른쪽 문 통과	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THROUGH THE OPENING AHEAD	앞쪽 출입구 통과	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THROUGH THE OPENING ON YOUR LEFT	왼쪽 출입구 통과	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THROUGH THE OPENING BEHIND YOU	뒤쪽 출입구 통과	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THROUGH THE OPENING ON YOUR RIGHT	오른쪽 출입구 통과	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+GO AHEAD	앞으로 이동	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+GO LEFT	왼쪽으로 이동	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+TURN AROUND	뒤로 돌아 이동	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+GO RIGHT	오른쪽으로 이동	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THEN 1 ROOM EAST	이어서 동쪽으로 방 1개 이동	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THEN 1 ROOM NORTH	이어서 북쪽으로 방 1개 이동	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THEN 1 ROOM WEST	이어서 서쪽으로 방 1개 이동	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THEN 1 ROOM SOUTH	이어서 남쪽으로 방 1개 이동	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THEN {0} ROOMS EAST	이어서 동쪽으로 방 {0}개 이동	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THEN {0} ROOMS NORTH	이어서 북쪽으로 방 {0}개 이동	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THEN {0} ROOMS WEST	이어서 서쪽으로 방 {0}개 이동	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THEN {0} ROOMS SOUTH	이어서 남쪽으로 방 {0}개 이동	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THEN AS SHOWN	나머지는 도면 참조	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+, 	, 	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+EXIT: {0}.	출구: {0}.	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+SECURITY DESK: {0}.	경비 데스크: {0}.	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THE WAY GOES ON: {0}; SEE SHEET A-{1}.	경로 계속: {0}; 연결 도면 A-{1}.	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+DOOR MARKED IN RED: {0}.	빨간색으로 표시된 문: {0}.	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+LEVEL 0 · SHEET A-{0} · PRINTED 11/89	0층 · 도면 A-{0} · 인쇄 11/89	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+LEVEL B{0} · SHEET A-{1} · PRINTED 11/89	B{0}층 · 도면 A-{1} · 인쇄 11/89	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+LEVEL B10+ · SHEET A-{0} · PRINTED 11/89	B10+층 · 도면 A-{0} · 인쇄 11/89	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+DOOR MARKED IN RED (the way goes on through it)	빨간색으로 표시된 문 (경로가 이 문을 지나 이어짐)	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)

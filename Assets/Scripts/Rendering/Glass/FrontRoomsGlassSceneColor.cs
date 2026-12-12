@@ -9,6 +9,11 @@
 // The shader reads _FR_GlassSceneColor (1 = this camera has the textures). Without them (WebGL, reflection-probe captures,
 // previews, overlay cameras) the cracks mirror the zone cube instead, dimmed by the lamps that light them.
 // WebGL tier: never requested (#if UNITY_WEBGL; plan sec 4.8: no refraction on WebGL). Desktop is the reference.
+// Handhelds (row H14, research/tech_art/50_handheld.md; FrontRoomsHandheld.Active only): the copy is also skipped while no window
+// that can draw a crack face is in the camera's frustum (CrackInView). The flag is per camera and every crack face reads it, a
+// shattered window's teeth, floor glass, shards and crumbs too (they are not in the pane list), so a window counts by the region
+// all of those stay in around its root, and the registered panes and every live floor glass (FrontRoomsGlassDebris.liveFloors)
+// count: a crack face in view still mirrors the scene exactly when it did. The desktop is unchanged.
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -77,6 +82,8 @@ public static class FrontRoomsGlassSceneColor
             var r2 = Range * Range;
             for (var i = 0; i < panes.Count; i++)
                 if (panes[i] != null && (panes[i].position - eye).sqrMagnitude <= r2) { on = true; break; }
+            // H14 (handhelds): no copy while no crack face can be in this camera's view
+            if (on && FrontRoomsHandheld.Active && !CrackInView(cam)) on = false;
             if (on)
             {
                 renderer.EnqueuePass(pass);
@@ -84,5 +91,25 @@ public static class FrontRoomsGlassSceneColor
             }
         }
         Shader.SetGlobalFloat(SceneColorId, on ? 1f : 0f);
+    }
+
+    static readonly Plane[] frustum = new Plane[6];
+    // Where a window's crack faces can draw, around its root (on the floor under the pane, FrontRoomsGlassFracturePattern.SlabCentreY
+    // below the slab's centre): the slab and its stages, the teeth in the stop, the shards in flight and the floor glass and crumbs
+    // they settle into (the debris world's proxies hold them within +-3.2 m and 3.2 m up, ProxyHalf); +-5 m covers it for any turn
+    // of the root about y.
+    static readonly Vector3 RegionCentre = new Vector3(0f, 1.5f, 0f), RegionSize = new Vector3(10f, 5f, 10f);
+
+    /// <summary>H14: whether a window that can draw a crack face (a registered pane, or a live floor glass: a shattered or
+    /// restored window's teeth and floor glass) has its region in the camera's frustum, at any distance.</summary>
+    static bool CrackInView(Camera cam)
+    {
+        GeometryUtility.CalculateFrustumPlanes(cam, frustum);
+        for (var i = 0; i < panes.Count; i++)
+            if (panes[i] != null && GeometryUtility.TestPlanesAABB(frustum, new Bounds(panes[i].position + RegionCentre, RegionSize))) return true;
+        var floors = FrontRoomsGlassDebris.liveFloors;
+        for (var i = 0; i < floors.Count; i++)
+            if (floors[i] != null && GeometryUtility.TestPlanesAABB(frustum, new Bounds(floors[i].transform.position + RegionCentre, RegionSize))) return true;
+        return false;
     }
 }

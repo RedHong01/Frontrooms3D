@@ -141,6 +141,77 @@ public static class FrontRoomsTouchSprites
         return sprite;
     }
 
+    /// <summary>A <see cref="Stroke"/>'s clear screen pixels round its shape: past its 1 px feather, so the quad's own edge always lies
+    /// on alpha 0 and the edge the eye sees is the texture's.</summary>
+    public const float StrokeMarginPx = 2f;
+
+    /// <summary>A <see cref="Stroke"/>'s texels per screen pixel. Its 1 px feather is then drawn over 4 texels, and the bilinear filter
+    /// adds a quarter pixel to it: the edge reads as crisp as the screen's 4 samples made it (at one texel a pixel the filter doubles
+    /// the feather to about 2 px, a visibly softer line: the first comparison, 12-11). No mipmaps, so the screen reads the finest.</summary>
+    const int StrokeTexelsPerPixel = 4;
+
+    /// <summary>
+    /// A stroke <paramref name="thickness"/> points thick whose edges are its texture's, not its quad's (H8, 技术美术 2026-12-11: on
+    /// iOS's 1-sample screen a turned quad's own edge, smoothed today only by the screen's 4 or 2 samples, shows 1 px stairs; a
+    /// texture's edge filters the same at any sample count). Its sides and ends are feathered over 1 screen pixel (a pixel's
+    /// coverage at the edge, as the rings' here), with <see cref="StrokeMarginPx"/> clear beyond; its ends are half round (a
+    /// capsule, <paramref name="round"/>) or square. Drawn at StrokeTexelsPerPixel texels a pixel. A 9-slice: a longer stroke
+    /// stretches two uniform middle columns, never its ends or its thickness. Draw it on the quad <see cref="StrokeQuad"/> gives,
+    /// centred where the stroke is.
+    /// </summary>
+    public static Sprite Stroke(float thickness, bool round)
+    {
+        var density = Density;
+        const int k = StrokeTexelsPerPixel;
+        var perPoint = density * k;
+        // In texels: half the thickness, the clear margin, the 1 px feather.
+        var r = Mathf.Max(.25f * k, thickness * perPoint * .5f);
+        const float m = StrokeMarginPx * k;
+        var key = "stroke:" + (round ? "round:" : "square:") + Mathf.RoundToInt(r * 100f) + ":" + Mathf.RoundToInt(density * 100f);
+        if (cache.TryGetValue(key, out var cached) && cached != null) return cached;
+        // The ends (columns) and the sides (rows) in whole texels, with two uniform middle columns and rows between them.
+        var endTexels = Mathf.CeilToInt(m + (round ? r : k));
+        var sideTexels = Mathf.CeilToInt(m + r);
+        var w = endTexels * 2 + 2;
+        var h = sideTexels * 2 + 2;
+        var tex = NewTexture(w, h, key);
+        var pixels = new Color32[w * h];
+        var capX = m + r;
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+        {
+            // Texels across from the stroke's middle line, and along from the nearer end of the texture.
+            var v = y + .5f - h * .5f;
+            var u = Mathf.Min(x + .5f, w - (x + .5f));
+            float d;
+            if (round) d = u < capX ? Mathf.Sqrt((capX - u) * (capX - u) + v * v) - r : Mathf.Abs(v) - r;
+            else
+            {
+                var ox = m - u;
+                var oy = Mathf.Abs(v) - r;
+                var qx = Mathf.Max(ox, 0f);
+                var qy = Mathf.Max(oy, 0f);
+                d = Mathf.Sqrt(qx * qx + qy * qy) + Mathf.Min(Mathf.Max(ox, oy), 0f);
+            }
+            pixels[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(.5f - d / k) * 255f));
+        }
+        tex.SetPixels32(pixels);
+        tex.Apply(false, true);
+        var sprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(.5f, .5f), 100f * perPoint, 0, SpriteMeshType.FullRect,
+            new Vector4(endTexels, sideTexels, endTexels, sideTexels));
+        sprite.name = key;
+        sprite.hideFlags = HideFlags.DontSave;
+        cache[key] = sprite;
+        return sprite;
+    }
+
+    /// <summary>A <see cref="Stroke"/> sprite's clear margin at each end, in points (0 for null).</summary>
+    public static float StrokeMargin(Sprite stroke) => stroke == null ? 0f : StrokeMarginPx * StrokeTexelsPerPixel * 100f / stroke.pixelsPerUnit;
+
+    /// <summary>The quad, in points, that draws a <paramref name="length"/> point stroke (tip to tip when round) with a
+    /// <see cref="Stroke"/> sprite: the length and the clear margin at each end, by the sprite's own height.</summary>
+    public static Vector2 StrokeQuad(Sprite stroke, float length) => new Vector2(length + 2f * StrokeMargin(stroke), PointSize(stroke).y);
+
     /// <summary>A white square for washes, rules and dividers.</summary>
     public static Sprite Solid()
     {

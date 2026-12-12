@@ -480,6 +480,7 @@ public sealed class FrontRoomsWindowSash : MonoBehaviour
     static Material SlotInk => Surface("Window sash / slot", new Color(.06f, .05f, .04f), .15f, 0f);
 
     // =========================================================================================== meshes (once per tier)
+    // On handhelds each part mesh keeps no CPU copy (H17, FrontRoomsMemoryRelease: only their bounds are read here).
     sealed class Parts
     {
         public bool phone;
@@ -489,7 +490,7 @@ public sealed class FrontRoomsWindowSash : MonoBehaviour
         public static Parts For(bool phone)
         {
             var i = phone ? 1 : 0;
-            if (cache[i] != null && cache[i].lockBody != null) return cache[i];
+            if (cache[i] != null && FrontRoomsMemoryRelease.Usable(cache[i].lockBody)) return cache[i];
             var p = new Parts { phone = phone };
             p.lowerBody = BuildLowerBody(phone);
             p.upperBody = BuildUpperBody();
@@ -930,7 +931,7 @@ public sealed class FrontRoomsWindowSash : MonoBehaviour
             for (var i = 0; i < tris.Length; i++) mesh.SetTriangles(tris[i], i);
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
-            return mesh;
+            return FrontRoomsMemoryRelease.Seal(mesh);
         }
     }
 }

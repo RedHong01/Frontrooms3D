@@ -16,6 +16,8 @@ using UnityEngine.Rendering;
 /// box sizes ride in the shared mesh (one per lamp shape). Nothing is built until something asks for dust: the stream's
 /// rooms through FrontRoomsRoomStream.SetRoomDust (no room family asks today); other lamps (a vignette's own fixtures) can
 /// use Build and Drive directly. WebGL builds none (its own track). Handhelds march fewer steps.
+/// Handhelds also draw a shaft whose box the camera is outside by its near faces, depth-tested, so a shaft behind a wall or
+/// a shut door is rejected before its march runs, with the same dust (row H13: the block at the end).
 /// </summary>
 public static class FrontRoomsDustShaft
 {
@@ -94,6 +96,7 @@ public static class FrontRoomsDustShaft
         renderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
         renderer.SetShaderUserValue(0u);
         renderer.enabled = false;
+        if (FrontRoomsHandheld.Active) Register(renderer);
         return renderer;
     }
 
@@ -221,5 +224,188 @@ public static class FrontRoomsDustShaft
         mesh.UploadMeshData(true);
         meshes[key] = mesh;
         return mesh;
+    }
+
+    // ------------------------------------------------------------------ handhelds: a shaft seen from outside its box (row H13)
+    //
+    // research/tech_art/50_handheld.md row H13 (Red 2026-12-10, every row as recommended). Material draws a shaft's far faces
+    // with no depth test, the one way a camera inside the box still sees it once; so every shaft in view runs its march, also
+    // one behind a wall or a shut door, where the march adds 0. On handhelds a camera outside a shaft's box, grown by the reach
+    // of its near plane, draws the shaft with Outside instead: the same shader and values, near faces (Cull Back), ZTest
+    // LEqual, so a shaft behind the scene is rejected by the depth test before its march runs. The dust is the same: outside
+    // a convex box every view ray enters through a near face in front of the camera, the fragment marches the same segment of
+    // its own pixel's ray, and a near face behind the scene depth is exactly the case where the march adds nothing (b <= a);
+    // the dust is 0 on the box's faces, so the depth test's precision at a contact line adds nothing either. Only a box wholly
+    // nearer than the far plane goes Outside (with Material its far faces past the far plane draw nothing). Every shaft built
+    // while FrontRoomsHandheld.Active registers here, the air's (FrontRoomsAir.Dust) and the stream's alike; before a game or
+    // scene-view camera culls, every live shaft gets the material that camera needs, assigned only when it changes. Other
+    // cameras (reflection probes, water mirrors, previews), orthographic, oblique or mirrored ones, and Active false get
+    // Material back. The desktop registers nothing, so nothing here runs there.
+
+    sealed class Registered
+    {
+        public MeshRenderer renderer;
+        public Transform transform;
+        public Vector3 min, max;    // the box in the shaft's own space (its mesh's bounds)
+        public bool outside;        // drawn with Outside now
+    }
+
+    // Metres added to the near plane's reach (rounding, a camera nudged after the test) and kept from the far plane.
+    const float Slack = .05f;
+    static List<Registered> registry;
+    static Material outside;
+    static int outsideCount, outsideFrame = -1, layers;
+    static bool hooked;
+
+    static void Register(MeshRenderer renderer)
+    {
+        var filter = renderer.GetComponent<MeshFilter>();
+        if (filter == null || filter.sharedMesh == null) return;
+        var box = filter.sharedMesh.bounds;
+        if (registry == null) registry = new List<Registered>(128);
+        registry.Add(new Registered { renderer = renderer, transform = renderer.transform, min = box.min, max = box.max });
+        layers |= 1 << renderer.gameObject.layer;
+        if (hooked) return;
+        RenderPipelineManager.beginCameraRendering += OnBeginCamera;
+        hooked = true;
+    }
+
+    // Before the camera culls: every live shaft gets Outside while this camera is outside its grown box, else Material.
+    static void OnBeginCamera(ScriptableRenderContext context, Camera camera)
+    {
+        if (camera == null || registry == null || (camera.cullingMask & layers) == 0) return;
+        var shared = material;
+        float reach = 0f, far = 0f;
+        var seen = shared != null && FrontRoomsHandheld.Active && Plain(camera, out reach, out far) ? OutsideMaterial(shared) : null;
+        if (seen == null)
+        {
+            if (outsideCount > 0) Restore();
+            return;
+        }
+        var view = camera.transform;
+        var eye = view.position;
+        var forward = view.forward;
+        for (var i = registry.Count - 1; i >= 0; i--)
+        {
+            var s = registry[i];
+            if (s.renderer == null) { Drop(i); continue; }
+            var want = SeenFromOutside(s, eye, forward, reach, far);
+            if (want == s.outside) continue;
+            s.renderer.sharedMaterial = want ? seen : shared;
+            s.outside = want;
+            outsideCount += want ? 1 : -1;
+        }
+        if (registry.Count == 0) Unhook();
+    }
+
+    // Every shaft back on Material (another kind of camera, or the handheld path switched off in the Editor).
+    static void Restore()
+    {
+        var shared = material;
+        if (shared == null) return;
+        for (var i = registry.Count - 1; i >= 0; i--)
+        {
+            var s = registry[i];
+            if (s.renderer == null) { Drop(i); continue; }
+            if (!s.outside) continue;
+            s.renderer.sharedMaterial = shared;
+            s.outside = false;
+            outsideCount--;
+        }
+        if (registry.Count == 0) Unhook();
+    }
+
+    // A destroyed shaft leaves the registry (the last one takes its place; the loops run from the end).
+    static void Drop(int i)
+    {
+        if (registry[i].outside) outsideCount--;
+        var last = registry.Count - 1;
+        registry[i] = registry[last];
+        registry.RemoveAt(last);
+    }
+
+    static void Unhook()
+    {
+        if (hooked) RenderPipelineManager.beginCameraRendering -= OnBeginCamera;
+        hooked = false;
+        layers = 0;
+        outsideCount = 0;
+    }
+
+    // A game or scene-view camera with a perspective projection as Camera builds one (an off-centre lens allowed, no oblique
+    // clip plane) and an unmirrored view: its near and far planes sit at fixed view depths, read from the matrix. reach is
+    // the farthest a point of the frustum in front of the near plane can be from the eye (a near-plane corner) plus Slack:
+    // 0.18 m for the game camera (near 0.06, fov 76, FrontRooms3DGame.CreateCamera) on a 19.5:9 phone.
+    static bool Plain(Camera camera, out float reach, out float far)
+    {
+        reach = 0f;
+        far = 0f;
+        var type = camera.cameraType;
+        if ((type != CameraType.Game && type != CameraType.SceneView) || camera.orthographic) return false;
+        var p = camera.projectionMatrix;
+        if (p.m20 != 0f || p.m21 != 0f || p.m30 != 0f || p.m31 != 0f || p.m32 != -1f || p.m33 != 0f || !(p.m00 > 0f) || !(p.m11 > 0f)) return false;
+        var v = camera.worldToCameraMatrix;
+        var det = v.m00 * (v.m11 * v.m22 - v.m12 * v.m21) - v.m01 * (v.m10 * v.m22 - v.m12 * v.m20) + v.m02 * (v.m10 * v.m21 - v.m11 * v.m20);
+        if (!(det < 0f)) return false;
+        var n = p.m23 / (p.m22 - 1f);
+        var f = p.m23 / (p.m22 + 1f);
+        if (!(n > 0f) || !(f > n)) return false;
+        var x = (1f + Mathf.Abs(p.m02)) / p.m00;
+        var y = (1f + Mathf.Abs(p.m12)) / p.m11;
+        reach = n * Mathf.Sqrt(1f + x * x + y * y) + Slack;
+        far = f * .999f - Slack;
+        return true;
+    }
+
+    // Whether the eye is outside the shaft's box grown by reach (world metres, whatever the shaft's scale) with the whole box
+    // nearer than far along forward. The camera goes into the shaft's own space through the inverse of its matrix; a world
+    // step of reach moves a point along local axis k by at most reach times the length of the inverse's row k.
+    static bool SeenFromOutside(Registered s, Vector3 eye, Vector3 forward, float reach, float far)
+    {
+        var m = s.transform.localToWorldMatrix;
+        float a = m.m00, b = m.m01, c = m.m02, d = m.m10, e = m.m11, f = m.m12, g = m.m20, h = m.m21, k = m.m22;
+        float ca = e * k - f * h, cb = f * g - d * k, cc = d * h - e * g;
+        var det = a * ca + b * cb + c * cc;
+        if (!(Mathf.Abs(det) > 1e-12f)) return false;
+        var inv = 1f / det;
+        float i00 = ca * inv, i01 = (c * h - b * k) * inv, i02 = (b * f - c * e) * inv;
+        float i10 = cb * inv, i11 = (a * k - c * g) * inv, i12 = (c * d - a * f) * inv;
+        float i20 = cc * inv, i21 = (b * g - a * h) * inv, i22 = (a * e - b * d) * inv;
+        float wx = eye.x - m.m03, wy = eye.y - m.m13, wz = eye.z - m.m23;
+        var px = i00 * wx + i01 * wy + i02 * wz;
+        var py = i10 * wx + i11 * wy + i12 * wz;
+        var pz = i20 * wx + i21 * wy + i22 * wz;
+        var gx = reach * Mathf.Sqrt(i00 * i00 + i01 * i01 + i02 * i02);
+        var gy = reach * Mathf.Sqrt(i10 * i10 + i11 * i11 + i12 * i12);
+        var gz = reach * Mathf.Sqrt(i20 * i20 + i21 * i21 + i22 * i22);
+        if (px > s.min.x - gx && px < s.max.x + gx && py > s.min.y - gy && py < s.max.y + gy && pz > s.min.z - gz && pz < s.max.z + gz)
+            return false;
+        // The box's farthest view depth: forward . (M q + t - eye), largest at the corner picked per axis by the sign.
+        float fx = a * forward.x + d * forward.y + g * forward.z;
+        float fy = b * forward.x + e * forward.y + h * forward.z;
+        float fz = c * forward.x + f * forward.y + k * forward.z;
+        var depth = (fx > 0f ? fx * s.max.x : fx * s.min.x) + (fy > 0f ? fy * s.max.y : fy * s.min.y) + (fz > 0f ? fz * s.max.z : fz * s.min.z)
+            - (forward.x * wx + forward.y * wy + forward.z * wz);
+        return depth < far;
+    }
+
+    // Material's copy for a camera outside a shaft's box: near faces (Cull Back), ZTest LEqual. Made on first use on a
+    // handheld; its values follow Material once a frame (a value set on Material, the air's for one, reaches both).
+    static Material OutsideMaterial(Material shared)
+    {
+        if (outside == null)
+        {
+            outside = new Material(shared) { name = "FrontRooms / dust shaft, seen from outside its box" };
+            outsideFrame = -1;
+        }
+        if (outsideFrame != Time.frameCount)
+        {
+            outsideFrame = Time.frameCount;
+            outside.CopyPropertiesFromMaterial(shared);
+            outside.renderQueue = shared.renderQueue;
+            outside.SetFloat("_FR_DustCull", (float)CullMode.Back);
+            outside.SetFloat("_FR_DustZTest", (float)CompareFunction.LessEqual);
+        }
+        return outside;
     }
 }

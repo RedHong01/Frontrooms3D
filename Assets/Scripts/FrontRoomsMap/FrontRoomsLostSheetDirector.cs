@@ -16,6 +16,9 @@ using UnityEngine;
 /// - Seen: Ready, in view and within SeenMetres for SeenFrames frames; then it stays (a snapshot: hung again under the chunk's new
 ///   root when that chunk is built again at the same revision with the wall still standing; a shift forgets it).
 /// - Withdraw: the leg ends (the goal near, the key, a re-plan, a floor) and the sheet was never seen: it goes once it may go unseen.
+/// - v2 (20_design.md section 10 item 3; Red 2026-12-09, all as recommended): every hang and move takes the lost sheet's own input,
+///   whose route ends at a key door when the goal is not reached inside the window (FrontRoomsMapWorld.LostSheetInput), and a seen
+///   sheet keeps it for its re-hangs; the latch tells the game (SheetSeen), which stores the sheet into the phone's records on sight.
 /// The same on desktop, iPhone, iPad and WebGL (their own cameras). Since 游戏视觉's egress_webgl_slice (11-12 23:58), WebGL draws the print
 /// over several frames after the hang (about 4 ms a frame, Ready about 5 frames later), like the other platforms' worker draw; moves stay throttled.
 /// </summary>
@@ -63,6 +66,12 @@ public sealed class FrontRoomsLostSheetDirector
     public Func<GameObject, bool> Ready;
     public Func<Collider, bool> Ignore;
     public Action<string> Log, Event;
+    /// <summary>
+    /// A sheet latched seen (once a sheet: the live one in SeenStep, or MarkSeenForTools), told after it became a snapshot. The game
+    /// stores it into the phone's records then (20_design.md section 10 item 3; FrontRooms3DGame.Phone.cs, PhoneStoreSeenSheet). A
+    /// listener that throws is logged and stops nothing.
+    /// </summary>
+    public Action<Sheet> SheetSeen;
 
     readonly FrontRoomsLostSheet.Cadence cadence = new FrontRoomsLostSheet.Cadence();
     readonly FrontRoomsLostSheet.Predictor predictor = new FrontRoomsLostSheet.Predictor();
@@ -70,6 +79,9 @@ public sealed class FrontRoomsLostSheetDirector
     readonly List<FrontRoomsLostSheet.Spot> spots = new List<FrontRoomsLostSheet.Spot>();
     readonly Dictionary<string, int> refusals = new Dictionary<string, int>();
     readonly List<Sheet> snapshots = new List<Sheet>();
+    // Snapshots past MaxSnapshots: never hung again, but each frame stays on its wall until its chunk goes, so SheetOf still finds it
+    // (its close-up keys as its store on sight did). Pruned once a frame is gone; cleared with the snapshots.
+    readonly List<Sheet> retired = new List<Sheet>();
     readonly List<GridCoord> roomScratch = new List<GridCoord>();
     readonly List<FrontRoomsWallFixtureSet> sets = new List<FrontRoomsWallFixtureSet>();
     readonly RaycastHit[] hits = new RaycastHit[24];
@@ -94,8 +106,9 @@ public sealed class FrontRoomsLostSheetDirector
     public Sheet Live => live;
 
     /// <summary>
-    /// The sheet (the live one or a snapshot) whose hung object holds <paramref name="o"/>, or null: the player phone stores
-    /// what a read sheet shows (FrontRooms3DGame.Phone.cs, research/outlets/10_spec.md sec. 10).
+    /// The sheet (the live one, a snapshot, or a seen one past MaxSnapshots still on its wall) whose hung object holds
+    /// <paramref name="o"/>, or null: the player phone stores what a read sheet shows (FrontRooms3DGame.Phone.cs,
+    /// research/outlets/10_spec.md sec. 10).
     /// </summary>
     public Sheet SheetOf(GameObject o)
     {
@@ -105,6 +118,11 @@ public sealed class FrontRoomsLostSheetDirector
         for (var i = 0; i < snapshots.Count; i++)
         {
             var s = snapshots[i];
+            if (s != null && s.root != null && t.IsChildOf(s.root.transform)) return s;
+        }
+        for (var i = 0; i < retired.Count; i++)
+        {
+            var s = retired[i];
             if (s != null && s.root != null && t.IsChildOf(s.root.transform)) return s;
         }
         return null;
@@ -135,6 +153,7 @@ public sealed class FrontRoomsLostSheetDirector
         if (live != null && live.root != null) Kill(live.root);
         live = null;
         snapshots.Clear();
+        retired.Clear();
         cadence.NewLeg();
         predictor.Reset();
         lastStage = 0;
@@ -148,6 +167,7 @@ public sealed class FrontRoomsLostSheetDirector
         if (live != null && live.root != null) Kill(live.root);
         live = null;
         snapshots.Clear();
+        retired.Clear();
     }
 
     static void Kill(GameObject go)
@@ -214,9 +234,34 @@ public sealed class FrontRoomsLostSheetDirector
         cadence.Seen();
         Say("sheet", "seen #" + s.number + " at " + metres.ToString("0.0", CultureInfo.InvariantCulture) + " m, " + (f.now - s.hungAt).ToString("0", CultureInfo.InvariantCulture)
             + " s after the hang, " + s.moves + " moves; the next one " + FrontRoomsLostSheet.NextSheetWalked.ToString("0", CultureInfo.InvariantCulture) + " lost metres on");
-        snapshots.Add(s);
-        while (snapshots.Count > FrontRoomsLostSheet.MaxSnapshots) snapshots.RemoveAt(0);
+        KeepSnapshot(s);
         live = null;
+        RaiseSeen(s);
+    }
+
+    // A seen sheet becomes a snapshot; past MaxSnapshots the oldest is no longer hung again (as before) and goes to retired, where
+    // SheetOf still finds it while its frame stands.
+    void KeepSnapshot(Sheet s)
+    {
+        snapshots.Add(s);
+        while (snapshots.Count > FrontRoomsLostSheet.MaxSnapshots)
+        {
+            retired.Add(snapshots[0]);
+            snapshots.RemoveAt(0);
+        }
+        for (var i = retired.Count - 1; i >= 0; i--)
+            if (retired[i] == null || retired[i].root == null) retired.RemoveAt(i);
+    }
+
+    // SheetSeen's listeners, each on its own: one that throws is logged and never stops the director or the others.
+    void RaiseSeen(Sheet s)
+    {
+        if (SheetSeen == null) return;
+        foreach (Action<Sheet> listener in SheetSeen.GetInvocationList())
+        {
+            try { listener(s); }
+            catch (Exception e) { Debug.LogException(e); }
+        }
     }
 
     // ---------- sight ----------
@@ -457,7 +502,7 @@ public sealed class FrontRoomsLostSheetDirector
         var p = s.spot;
         var goal = s.input.goal == FrontRoomsEgressSheet.GoalKind.Station ? "the station" : s.input.goal == FrontRoomsEgressSheet.GoalKind.Exit ? "the EXIT" : "no goal";
         var last = s.input.routeCount > 0 ? s.input.route[s.input.routeCount - 1] : p.cell;
-        var ends = last == s.input.goalCell ? goal : "the match line";
+        var ends = s.input.endsAtKeyDoor ? "the key door into " + last : last == s.input.goalCell ? goal : "the match line";
         return p.ToString() + " via " + p.from + "->" + p.into + ", " + p.metres.ToString("0.0", CultureInfo.InvariantCulture) + " m " + p.degrees.ToString("0", CultureInfo.InvariantCulture)
             + " deg from the opening (room rank " + p.rank + "), route " + s.input.routeCount + " cells to " + ends + ", chunk " + s.owner;
     }
@@ -466,7 +511,9 @@ public sealed class FrontRoomsLostSheetDirector
     public Sheet HangAt(FrontRoomsLostSheet.Spot spot, float now, int number = 0)
     {
         var w = way != null ? way() : null;
-        var input = map.EgressInput(spot.cell, spot.dir, spot.along, w, floor != null ? floor() : 1);
+        // 20_design.md section 10 item 3: the lost sheet's own input (its route ends at a key door when it does not reach the goal
+        // inside the window); a snapshot re-hangs with this same input (OnChunkBuilt)
+        var input = map.LostSheetInput(spot.cell, spot.dir, spot.along, w, floor != null ? floor() : 1);
         if (input.goal == FrontRoomsEgressSheet.GoalKind.None) { LastRefusals = "no goal"; return null; }
         var owner = FrontRoomsMapWorld.WallOwnerChunk(spot.cell, FrontRoomsLostSheet.Step(spot.cell, spot.dir));
         var parent = map.ChunkRoot(owner);
@@ -485,16 +532,17 @@ public sealed class FrontRoomsLostSheetDirector
     /// <summary>Tools and tests: forget the predicted opening (each search from a new spot starts fresh).</summary>
     public void ResetPrediction() => predictor.Reset();
 
-    /// <summary>Tests: the live sheet counts as seen now (a snapshot).</summary>
+    /// <summary>Tests: the live sheet counts as seen now (a snapshot; SheetSeen is told, as by the latch).</summary>
     public void MarkSeenForTools(float now)
     {
         if (live == null) return;
-        for (var i = 0; i < FrontRoomsLostSheet.SeenFrames; i++) live.latch.Step(true, true, 0f);
+        var s = live;
+        for (var i = 0; i < FrontRoomsLostSheet.SeenFrames; i++) s.latch.Step(true, true, 0f);
         SeenCount++;
         cadence.Seen();
-        snapshots.Add(live);
-        while (snapshots.Count > FrontRoomsLostSheet.MaxSnapshots) snapshots.RemoveAt(0);
+        KeepSnapshot(s);
         live = null;
+        RaiseSeen(s);
     }
 
     void TryMove(Frame f)

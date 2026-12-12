@@ -76,42 +76,42 @@ MonoBehaviour:
       hearing: 1
       breakDoor: 1
       search: 1
-      lampSteady: 0.62
-      lampStutter: 0.2
-      lampFailing: 0.1
-      lampDead: 0.05
+      lampSteady: 0.84
+      lampStutter: 0.05
+      lampFailing: 0.04
+      lampDead: 0.03
     - chaseSpeed: 1.07
       hearing: 1.15
       breakDoor: 0.88
       search: 1.15
-      lampSteady: 0.57
-      lampStutter: 0.21
-      lampFailing: 0.12
-      lampDead: 0.06
+      lampSteady: 0.8
+      lampStutter: 0.06
+      lampFailing: 0.05
+      lampDead: 0.04
     - chaseSpeed: 1.14
       hearing: 1.3
       breakDoor: 0.76
       search: 1.3
-      lampSteady: 0.52
-      lampStutter: 0.22
-      lampFailing: 0.14
-      lampDead: 0.08
+      lampSteady: 0.75
+      lampStutter: 0.08
+      lampFailing: 0.06
+      lampDead: 0.06
     - chaseSpeed: 1.21
       hearing: 1.45
       breakDoor: 0.64
       search: 1.45
-      lampSteady: 0.46
-      lampStutter: 0.24
-      lampFailing: 0.16
-      lampDead: 0.1
+      lampSteady: 0.7
+      lampStutter: 0.1
+      lampFailing: 0.08
+      lampDead: 0.07
     - chaseSpeed: 1.29
       hearing: 1.6
       breakDoor: 0.52
       search: 1.6
-      lampSteady: 0.4
-      lampStutter: 0.25
-      lampFailing: 0.18
-      lampDead: 0.12
+      lampSteady: 0.64
+      lampStutter: 0.12
+      lampFailing: 0.1
+      lampDead: 0.09
   dressOffices: 1
   pileChance: 0.35
   transitions: 1

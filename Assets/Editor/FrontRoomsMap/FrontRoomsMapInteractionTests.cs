@@ -204,7 +204,12 @@ using UnityEngine;
 ///   8-10 cells behind the player, rungs 2 and 3 in their bands, never in or within 2 cells (Chebyshev) of either
 ///   stairwell, rungs forced empty down to Arrive; v1: the Dormant release releaseDelaySeconds after the shut goes through
 ///   ReleasePolicy (the gentle first send) or, the first send done, Arrive; v2: a FirstSend dispatch with no station takes
-///   the generic ladder and the next Normal dispatch clears OnFirstSend.
+///   the generic ladder and the next Normal dispatch clears OnFirstSend; v2 (A40, 2026-12-11): the way the generic ladder
+///   keeps clear (FlowRoute) from every other cell within 12 of the start door is, with no cue driver, a walking way to N
+///   (from the player's cell, no wall or intact pane crossed, no diagonal past a corner or a column, each step nearer N by
+///   the walking metres) and, with the cue driver bound, the way the arrows point (on to N, or by the frontier rule to the
+///   edge of the built map; a field led elsewhere: the walking way), rule 1 reading its next cells and rungs 1-3 more than 2
+///   cells off it.
 /// - M3 / M6 / R3, the floor key (notes/a26_group_m3_plan.md 6.1; the pin seed at both door parities, set up as the game
 ///   will, the EXIT locked before Begin): the one-line prompts are the key HUD's; with no station nothing changes (no
 ///   floor key rule, the keys flag rules the inner doors, zone keys, the zone keys' prompt); with one the floor key lies at
@@ -318,6 +323,16 @@ using UnityEngine;
 ///   read, E and a walk-over; both doors locked without it, the stair key never opening them; the read, the take, the unlock of both
 ///   with the key left in the lock; the stair key and the EXIT unchanged; rebuilds; a key-holder's door opening unread; -readGateOff;
 ///   the rollback to today's arches).
+/// - The Relay's ground (A97 item 6, research/relay_pursuit/50_lamp_territory.md 2.2-2.6; FrontRoomsMapInteractionTests.Territory.cs):
+///   TerritoryRows (the switch off by default and LampFx.Shed appended; the lamp circuits over 6 seeds: every cell in exactly one,
+///   rooms of at most 16 cells and Tall halls whole, no small circuit beside one of its zone, the same partition again and on a
+///   second world; floor 1's station one circuit; the start area, X and the EXIT's 5 x 5 never shed, nor 1-3 cells; a re-plan's
+///   station, X and carve let go of what they changed; RelayLit in a shed cell within 16 m). The presence, shed, hold, relight,
+///   cap and Reset rows are FrontRoomsFixtureTickTests.Territory's.
+/// - The first lesson (A97 item 8, research/relay_pursuit/50_lamp_territory.md 4.1, 4.2; FrontRoomsMapInteractionTests.FirstLesson.cs):
+///   FirstLessonRows (the learning window: no lock-on beyond 9 m, the sweep's waypoint 1 at W 16-20 m; the show stop with the
+///   territory lamps on: a pick checked against its rules 1-5, the stop played out, the tries, none with them off, the FLOW far side).
+///   The window's numbers, the policy's dry spell and the director's open and close are FrontRoomsLearningWindowTests'.
 /// Writes Verification/map-interaction-tests.json.
 /// Headless: -executeMethod FrontRoomsMapInteractionTests.RunBatch -quit (throws on FAIL).
 /// </summary>
@@ -384,6 +399,7 @@ public static partial class FrontRoomsMapInteractionTests
             FillKeepsClear(roots, profiles);
             StartKeepClear(roots, profiles);
             BuildGuard(roots);
+            PlayStepRows(roots);   // H6, stepped chunk builds in play on handhelds (FrontRoomsMapInteractionTests.PlaySteps.cs)
             Tiers(roots, profiles);
             RelayV2Contracts(roots);
             KeySpot(roots, profiles);
@@ -431,6 +447,8 @@ public static partial class FrontRoomsMapInteractionTests
             LostHelpRows(roots, profiles);
             OfficeRecordsRows(roots, profiles);
             ReceptionGateRows(roots);
+            TerritoryRows(roots);
+            FirstLessonRows(roots, profiles);   // A97 item 8 (FrontRoomsMapInteractionTests.FirstLesson.cs)
         }
         catch (Exception e)
         {
@@ -3450,7 +3468,7 @@ public static partial class FrontRoomsMapInteractionTests
     {
         var mid = world.CellOf(world.SpawnWorldPosition);
         var far = world.CellCenter(new GridCoord(mid.x + 40, mid.y + 40));
-        var probe = new FrontRoomsWarnLamps(world, 1);
+        var probe = new FrontRoomsWarnLamps(world, 1) { WarnForm = FrontRoomsWarnLamps.Form.Classic };
         var player = default(GridCoord);
         var found = false;
         for (var y = mid.y - 10; y <= mid.y + 10 && !found; y++)
@@ -3472,7 +3490,7 @@ public static partial class FrontRoomsMapInteractionTests
         Check(probe.LiveLamps.All(c => Mathf.Max(Mathf.Abs(c.x - relayCell.x), Mathf.Abs(c.y - relayCell.y)) > 2),
             label + "with the Relay in the room, no live lamp within 2 cells of it (" + probe.LiveLamps.Count + " of " + live.Count + " left)");
 
-        var warn = new FrontRoomsWarnLamps(world, 12345);
+        var warn = new FrontRoomsWarnLamps(world, 12345) { WarnForm = FrontRoomsWarnLamps.Form.Classic };
         var clock = 0f;
         var times = new List<float>();
         var cells = new List<GridCoord>();
@@ -3566,7 +3584,7 @@ public static partial class FrontRoomsMapInteractionTests
 
         // Reduce flashing: a burst is one sag per lamp.
         FrontRoomsSettings.SetReduceFlashing(true);
-        var reduced = new FrontRoomsWarnLamps(world, 777);
+        var reduced = new FrontRoomsWarnLamps(world, 777) { WarnForm = FrontRoomsWarnLamps.Form.Classic };
         var start = times.Count;
         for (var s = 0f; s < 2.6f; s += Dt) { clock += Dt; reduced.Tick(Dt, 1, false, p, far); world.TickFixturesForTools(Dt); }
         var perLamp = times.Skip(start).Count();
@@ -3590,7 +3608,7 @@ public static partial class FrontRoomsMapInteractionTests
         var roomModes = roomCells.Select(world.LampModeOf).ToList();
         var joined = probe.LiveLamps.Contains(failing) && probe.LiveLamps.Contains(stutter);
         var watched = stutter != failing ? new[] { failing, stutter } : new[] { failing };
-        var flicker = new FrontRoomsWarnLamps(world, 4242);
+        var flicker = new FrontRoomsWarnLamps(world, 4242) { WarnForm = FrontRoomsWarnLamps.Form.Classic };
         var flickerStart = times.Count;
         var flickerBursts = 0;
         var flickerLamps = 0;
@@ -3649,7 +3667,7 @@ public static partial class FrontRoomsMapInteractionTests
             + string.Join(" / ", rampFrames) + " frames (1.2 s = 72), and are let go (" + letGo + "), their modes kept");
 
         // A lamp left behind (the player's cell far off, not this room) lets go 2-6 s later; Reset lets go at once.
-        var mover = new FrontRoomsWarnLamps(world, 4343);
+        var mover = new FrontRoomsWarnLamps(world, 4343) { WarnForm = FrontRoomsWarnLamps.Form.Classic };
         for (var s = 0f; s < 1.5f; s += Dt) { clock += Dt; mover.Tick(Dt, 1, false, p, far); world.TickFixturesForTools(Dt); }
         var heldThen = watched.All(c => world.LampHoldWeight(c) >= 1f);
         clock += Dt;
@@ -3659,7 +3677,7 @@ public static partial class FrontRoomsMapInteractionTests
             && delay >= FrontRoomsWarnLamps.RestoreMin - 2f * Dt && delay <= FrontRoomsWarnLamps.RestoreMax);
         mover.Reset();
         for (var s = 0f; s < 12f && watched.Any(world.LampHeld); s += Dt) world.TickFixturesForTools(Dt);
-        var resetter = new FrontRoomsWarnLamps(world, 4444);
+        var resetter = new FrontRoomsWarnLamps(world, 4444) { WarnForm = FrontRoomsWarnLamps.Form.Classic };
         for (var s = 0f; s < 1.5f; s += Dt) { clock += Dt; resetter.Tick(Dt, 1, false, p, far); world.TickFixturesForTools(Dt); }
         var heldAgain = watched.All(c => world.LampHoldWeight(c) >= 1f);
         resetter.Reset();
@@ -3692,7 +3710,7 @@ public static partial class FrontRoomsMapInteractionTests
         var outside = other.Value;
         foreach (var c in deadIn) world.SetLampMode(c, ModuleLamp.Dead);
         world.SetLampMode(outside, ModuleLamp.Dead);
-        var holder = new FrontRoomsWarnLamps(world, 31337);
+        var holder = new FrontRoomsWarnLamps(world, 31337) { WarnForm = FrontRoomsWarnLamps.Form.Classic };
         int litIn = 0, litOutside = 0;
         void RunHold(float seconds, int stage, Vector3 at)
         {
@@ -4030,9 +4048,11 @@ public static partial class FrontRoomsMapInteractionTests
         unset.Normalize();
         Check(unset.cellsPerTier == 150, "tiers: Normalize gives a Cells Per Tier of 0 the default 150 (" + unset.cellsPerTier + ")");
         var t1 = rules.At(1);
-        Check(t1.LampMode(.61f) == 0 && t1.LampMode(.63f) == 1 && t1.LampMode(.83f) == 2 && t1.LampMode(.93f) == 3 && t1.LampMode(.98f) == 4,
-            "tiers: tier 1 lamp odds are the old 62 / 20 / 10 / 5 / 3");
-        // P6 (V1): stutter <= 0.20 and failing <= 0.12 at every tier, the excess on steady; T5 .51/.20/.12/.12/.05.
+        // A97 (Red 2026-12-09, 50_lamp_territory.md section 3.2; lamp_decay_thin 2026-12-11): tier 1 is 84 / 5 / 4 / 3 / 4 (was 62 / 20 / 10 / 5 / 3).
+        Check(t1.LampMode(.83f) == 0 && t1.LampMode(.85f) == 1 && t1.LampMode(.90f) == 2 && t1.LampMode(.94f) == 3 && t1.LampMode(.98f) == 4,
+            "tiers: tier 1 lamp odds are A97's 84 / 5 / 4 / 3 / 4");
+        // P6 (V1): stutter <= 0.20 and failing <= 0.12 at every tier, the excess on steady (A97's rows are all under the caps);
+        // A97's T4 .70/.10/.08/.07/.05 and T5 .64/.12/.10/.09/.05.
         // The code rows and the resolved profile's own rows (an asset saved with the old odds is capped where read).
         var inv = System.Globalization.CultureInfo.InvariantCulture;
         string Row(FrontRoomsTier r) => r.Steady.ToString("0.00", inv) + "/" + r.Stutter.ToString("0.00", inv) + "/" + r.Failing.ToString("0.00", inv) + "/" + r.Dead.ToString("0.00", inv) + "/" + r.Dim.ToString("0.00", inv);
@@ -4045,7 +4065,7 @@ public static partial class FrontRoomsMapInteractionTests
             allCapped &= Capped(rules.At(t)) && Capped(assetRules.At(t)) && Row(rules.At(t)) == Row(assetRules.At(t));
             lampRows.Add("T" + t + " " + Row(rules.At(t)));
         }
-        Check(allCapped && Row(rules.At(5)) == "0.51/0.20/0.12/0.12/0.05" && Row(rules.At(4)) == "0.54/0.20/0.12/0.10/0.04",
+        Check(allCapped && Row(rules.At(5)) == "0.64/0.12/0.10/0.09/0.05" && Row(rules.At(4)) == "0.70/0.10/0.08/0.07/0.05",
             "tiers: lamp odds capped at every tier, code and profile alike (steady/stutter/failing/dead/dim): " + string.Join(", ", lampRows));
         var old5 = new FrontRoomsTier(1.29f, 1.6f, .52f, 1.6f, .40f, .25f, .18f, .12f);
         Check(Row(old5) == "0.51/0.20/0.12/0.12/0.05" && old5.lampStutter == .25f && old5.LampMode(.505f) == 0 && old5.LampMode(.515f) == 1 && old5.LampMode(.705f) == 1
@@ -12166,7 +12186,7 @@ public static partial class FrontRoomsMapInteractionTests
         for (var dy = -8; dy <= 8; dy++)
         for (var dx = -8; dx <= 8; dx++) cells.Add(new GridCoord(from.x + dx, from.y + dy));
         var floor1 = cells.Select(cell => probe.PathDistanceFromRelay(cell)).ToList();
-        var warn = new FrontRoomsWarnLamps(world, 31);
+        var warn = new FrontRoomsWarnLamps(world, 31) { WarnForm = FrontRoomsWarnLamps.Form.Classic };
         var relayFar = world.CellCenter(new GridCoord(from.x + 20, from.y));
         for (var t = 0f; t < 3f && warn.BurstCount == 0; t += Dt) warn.Tick(Dt, 1, false, spawn, relayFar);
         var room1 = new List<GridCoord>(warn.RoomSet);
@@ -12193,7 +12213,7 @@ public static partial class FrontRoomsMapInteractionTests
         var bursts = warn.BurstCount;
         for (var t = 0f; t < 3f && warn.BurstCount == bursts; t += Dt) warn.Tick(Dt, 1, false, spawn, relayFar);
         var room2 = new HashSet<GridCoord>(warn.RoomSet);
-        var freshWarn = new FrontRoomsWarnLamps(world, 32);
+        var freshWarn = new FrontRoomsWarnLamps(world, 32) { WarnForm = FrontRoomsWarnLamps.Form.Classic };
         freshWarn.RoomForTools(spawn, relayFar);
         var expected = new HashSet<GridCoord>(freshWarn.RoomSet);
         Check(warn.BurstCount == bursts + 1 && room2.SetEquals(expected) && !expected.SetEquals(room1),
@@ -14743,6 +14763,267 @@ public static partial class FrontRoomsMapInteractionTests
         Check(v2BelowFirst && v2BelowAway && v2LaterOk,
             label + "(v2) floor 2, no station: FirstSend " + v2BelowSent + " by \"" + v2BelowReport + "\" (station " + v2BelowRep.station + ", unseen " + v2BelowRep.unseen + "), FirstSendDone "
             + v2Below.FirstSendDone + "; Away, OnFirstSend kept " + v2BelowAway + "; the next dispatch (" + v2Later + ") clears OnFirstSend (" + v2LaterOk + ")");
+
+        {
+            // 7c. v2: the way the generic first send keeps clear (A40; FlowRoute, LastFlowRoute; 2026-12-11). No cue driver reads this
+            //     map, so it is the walking route toward N (no wall, no intact pane, a door at its opening cost, a diagonal only round a
+            //     corner of four plain edges with no column). From every other cell within 12 walking cells of the start door (not
+            //     reserved, not a stairwell; the nearest first, then x, then y), looking along the four axes in turn, every generic send
+            //     anchored on the FLOW target (report.flow): its way starts at the player's cell and ends at N (or runs KeepWayCells
+            //     cells), each step one a player walks (FirstLessonStepFault) and nearer N by the walking metres (FirstLessonWalkMetres,
+            //     out to the walk's 180 m); KeepWayForTools gives the same way from the walking route (source 2); a rung 1-3 placement
+            //     more than 2 cells (Chebyshev) off it. The FLOW field's descent (source 3) only where no walking way reaches N within
+            //     those 180 m, counted apart. For information: the starts from which that descent (the way the ladder kept clear
+            //     before) would have left cells of the walking way more than 2 cells off its own route, and how many.
+            var n2 = world.ExitFrontCell;
+            var keepMetres = FirstLessonWalkMetres(world, n2, 2f * FirstLessonFlowReach);
+            var keepFlow = new FrontRoomsMapPathField(FirstLessonFlowReach);
+            keepFlow.Build(world, n2);
+            var keepCells = Walk(world, startDoor2, 12).Where(p => !world.IsReserved(p.Key) && !world.InStairwell(p.Key) && !world.InStartArea(p.Key))
+                .OrderBy(p => p.Value).ThenBy(p => p.Key.x).ThenBy(p => p.Key.y).Select(p => p.Key).ToList();
+            var keepStarts = new List<GridCoord>();
+            for (var i = 0; i < keepCells.Count; i += 2) keepStarts.Add(keepCells[i]);
+            var keepHunter = NewHunter(null);
+            var keepWrong = new List<string>();
+            var keepTool = new List<GridCoord>();
+            var keepDescent = new List<GridCoord>();
+            int keepChecked = 0, keepWalked = 0, keepDescended = 0, keepFar = 0, keepRung13 = 0, keepLeftStarts = 0, keepLeftCells = 0, keepLongest = 0, keepGapMin = int.MaxValue;
+            for (var i = 0; i < keepStarts.Count; i++)
+            {
+                var from = keepStarts[i];
+                Stand(from);
+                keepHunter.Park();
+                var ok = keepHunter.ReleaseNow(FrontRoomsMapHunter.FirstSendPolicy.Generic(), feet, PlayerEye(), looks[i % looks.Length]);
+                var rep = keepHunter.LastFirstSend;
+                if (!ok)
+                {
+                    keepWrong.Add(from + ": not sent");
+                    continue;
+                }
+                if (!rep.flow)
+                {
+                    keepFar++;
+                    continue;
+                }
+                keepChecked++;
+                var way = keepHunter.LastFlowRoute.ToList();
+                keepLongest = Mathf.Max(keepLongest, way.Count);
+                var toolCount = keepHunter.KeepWayForTools(feet, keepTool, out var toolSource);
+                string problem = null;
+                if (way.Count == 0 || way[0] != from) problem = "the way does not start at the player's cell (" + way.Count + " cells)";
+                else if (toolCount != way.Count || !keepTool.SequenceEqual(way)) problem = "KeepWayForTools gave " + toolCount + " cells, not the way the send kept";
+                else if (way.Count > FrontRoomsMapHunter.KeepWayCells || (way[way.Count - 1] != n2 && way.Count < FrontRoomsMapHunter.KeepWayCells))
+                    problem = "the way of " + way.Count + " cells ends at " + way[way.Count - 1] + ", short of N";
+                else if (toolSource == 3)
+                {
+                    keepDescended++;
+                    if (keepMetres.ContainsKey(from)) problem = "a walking way reaches N within 180 m, but the FLOW field's descent was kept";
+                }
+                else if (toolSource != 2) problem = "KeepWayForTools gave source " + toolSource + " with no cue driver";
+                else if (!keepMetres.TryGetValue(from, out var fromMetres)) problem = "the walking route kept, but no walking metres to N at the player's cell";
+                else
+                {
+                    keepWalked++;
+                    for (var k = 1; k < way.Count && problem == null; k++)
+                    {
+                        var why = FirstLessonStepFault(world, way[k - 1], way[k]);
+                        if (why != null) problem = "the step " + way[k - 1] + " -> " + way[k] + ": " + why;
+                        else if (!keepMetres.TryGetValue(way[k], out var stepMetres) || stepMetres >= fromMetres - 1e-3f)
+                            problem = "the step " + way[k - 1] + " -> " + way[k] + " comes no nearer N";
+                        else fromMetres = stepMetres;
+                    }
+                }
+                if (rep.rung >= 1 && rep.rung <= 3)
+                {
+                    keepRung13++;
+                    var gap = int.MaxValue;
+                    foreach (var c in way) gap = Mathf.Min(gap, Mathf.Max(Mathf.Abs(c.x - rep.cell.x), Mathf.Abs(c.y - rep.cell.y)));
+                    keepGapMin = Mathf.Min(keepGapMin, gap);
+                    if (problem == null && gap <= FrontRoomsMapHunter.FirstSendWalkGap) problem = "rung " + rep.rung + " at " + rep.cell + ", " + gap + " cells off the way";
+                }
+                if (problem != null) keepWrong.Add(from + " (rung " + rep.rung + " at " + rep.cell + "): " + problem);
+                // The FLOW field's steepest descent from the player's cell over the 8 neighbours, KeepWayCells at most (the hunter's
+                // FlowRoute before 2026-12-11), and the cells of the way kept now that lie more than 2 cells off it.
+                keepDescent.Clear();
+                var down = from;
+                var downMetres = keepFlow.DistanceTo(down);
+                while (keepDescent.Count < FrontRoomsMapHunter.KeepWayCells && !float.IsPositiveInfinity(downMetres))
+                {
+                    keepDescent.Add(down);
+                    if (downMetres <= 0f) break;
+                    var best = down;
+                    var bestMetres = downMetres;
+                    for (var dy = -1; dy <= 1; dy++)
+                    for (var dx = -1; dx <= 1; dx++)
+                    {
+                        if (dx == 0 && dy == 0) continue;
+                        var next = new GridCoord(down.x + dx, down.y + dy);
+                        var nextMetres = keepFlow.DistanceTo(next);
+                        if (nextMetres < bestMetres)
+                        {
+                            bestMetres = nextMetres;
+                            best = next;
+                        }
+                    }
+                    if (best == down) break;
+                    down = best;
+                    downMetres = bestMetres;
+                }
+                var left = 0;
+                foreach (var c in way)
+                {
+                    var off = int.MaxValue;
+                    foreach (var r in keepDescent) off = Mathf.Min(off, Mathf.Max(Mathf.Abs(r.x - c.x), Mathf.Abs(r.y - c.y)));
+                    if (off > FrontRoomsMapHunter.FirstSendWalkGap) left++;
+                }
+                if (left > 0)
+                {
+                    keepLeftStarts++;
+                    keepLeftCells += left;
+                }
+            }
+            Check(keepWrong.Count == 0 && keepWalked >= 10 && keepRung13 > 0,
+                label + "(v2) floor 2, the way the generic first send keeps clear (no cue driver here: the walking route toward N " + n2 + "): " + keepStarts.Count + " sends from every other cell"
+                + " within 12 walking cells of the start door, " + keepChecked + " anchored on the FLOW target (" + keepFar + " past its field's reach keep no way); " + keepWalked + " kept the"
+                + " walking route (at least 10), each from the player's cell to N (or " + FrontRoomsMapHunter.KeepWayCells + " cells; the longest way " + keepLongest + " cells), no step through"
+                + " a wall or glass, no diagonal past a corner or a column, each nearer N by the walking metres, KeepWayForTools the same; " + keepDescended + " with no walking way within 180 m"
+                + " kept the FLOW field's descent; " + keepRung13 + " rung 1-3 placements, the nearest " + (keepGapMin == int.MaxValue ? "-" : keepGapMin.ToString()) + " cells off the way (more than "
+                + FrontRoomsMapHunter.FirstSendWalkGap + "); the FLOW field's descent (kept clear before) would have left cells of the way more than 2 cells off its route from " + keepLeftStarts
+                + " of the " + keepChecked + " starts (" + keepLeftCells + " cells)" + (keepWrong.Count > 0 ? "; WRONG: " + string.Join("; ", keepWrong.Take(6).ToArray()) : ""));
+
+            // 7d. v2, the run's cue driver bound to this map (as the game binds it at MapRunStarted; its field leads to N): the way kept
+            //     clear is the way the arrows point. From the same starts, every generic send anchored on the FLOW target whose arrows'
+            //     route from the player's cell (FrontRoomsWayfinding.Route, followed here, every cell built) reaches N, runs
+            //     KeepWayCells cells, or leaves the built map by the frontier rule (a frontier seed's step to a cell of no region,
+            //     RegionAt 0, as FrontRoomsWayfindingTests' walks end: that way ends at the seed) kept that route (LastFlowRoute;
+            //     KeepWayForTools source 1); one whose arrows stop short kept the walking route (source 2), or where no walking way
+            //     reaches N within 180 m the FLOW field's descent (source 3), each counted; rule 1 reads the next ShowRouteCells cells
+            //     of the way kept (ShowRouteForTools), none on the descent; a rung 1-3 placement more than 2 cells off it. A field that
+            //     leads elsewhere (a station target sent by SetStationTarget, as M4's tools may; the map's FLOW target still N) is not
+            //     the arrows' way to N: the walking route; brought back to N, the arrows' way again.
+            var driver = world.gameObject.AddComponent<FrontRoomsWayCueDriver>();
+            try
+            {
+                driver.Bind(world, null);
+                driver.TickForTools(Dt);
+                var arrowsField = driver.Way;
+                var fieldToN = arrowsField != null && arrowsField.HasTarget && arrowsField.Target == n2 && !arrowsField.TargetIsStation;
+                var arrows = new List<GridCoord>();
+                var rule1 = new List<GridCoord>();
+                var arrowWrong = new List<string>();
+                int arrowChecked = 0, arrowWhole = 0, arrowToN = 0, arrowFrontier = 0, arrowShortWalk = 0, arrowShortDescent = 0, arrowGapMin = int.MaxValue;
+                var probe = default(GridCoord);
+                var haveProbe = false;
+                for (var i = 0; i < keepStarts.Count && fieldToN; i++)
+                {
+                    var from = keepStarts[i];
+                    Stand(from);
+                    arrows.Clear();
+                    arrows.Add(from);
+                    var at = from;
+                    var whole = true;
+                    var frontier = false;
+                    while (at != n2 && arrows.Count < FrontRoomsMapHunter.KeepWayCells)
+                    {
+                        if (!arrowsField.Route(at, out var dir))
+                        {
+                            whole = false;
+                            break;
+                        }
+                        var next = new GridCoord(at.x + FrontRoomsWayfinding.DirX[dir], at.y + FrontRoomsWayfinding.DirY[dir]);
+                        // The frontier rule's step out of the built map: the arrows' way ends at its seed.
+                        if (arrowsField.RegionAt(next) == 0 && arrowsField.IsFrontierSeed(at))
+                        {
+                            frontier = true;
+                            break;
+                        }
+                        if (!world.IsBuilt(next))
+                        {
+                            whole = false;
+                            break;
+                        }
+                        at = next;
+                        arrows.Add(at);
+                    }
+                    keepHunter.Park();
+                    var ok = keepHunter.ReleaseNow(FrontRoomsMapHunter.FirstSendPolicy.Generic(), feet, PlayerEye(), looks[i % looks.Length]);
+                    var rep = keepHunter.LastFirstSend;
+                    if (!ok)
+                    {
+                        arrowWrong.Add(from + ": not sent");
+                        continue;
+                    }
+                    if (!rep.flow) continue;
+                    arrowChecked++;
+                    var way = keepHunter.LastFlowRoute.ToList();
+                    keepHunter.KeepWayForTools(feet, keepTool, out var toolSource);
+                    keepHunter.ShowRouteForTools(feet, rule1);
+                    string problem = null;
+                    if (whole)
+                    {
+                        arrowWhole++;
+                        if (frontier) arrowFrontier++;
+                        else if (at == n2) arrowToN++;
+                        if (!haveProbe && keepMetres.ContainsKey(from))
+                        {
+                            probe = from;
+                            haveProbe = true;
+                        }
+                        if (toolSource != 1 || !way.SequenceEqual(arrows) || !keepTool.SequenceEqual(arrows))
+                            problem = "the arrows lead " + (frontier ? "out of the built map" : at == n2 ? "to N" : "on") + " in " + arrows.Count + " cells, the way kept has " + way.Count
+                                + " (the arrows' " + way.SequenceEqual(arrows) + "), KeepWayForTools source " + toolSource;
+                    }
+                    else
+                    {
+                        // The walking route, or where no walking way reaches N within 180 m the FLOW field's descent.
+                        var keepFallback = keepMetres.ContainsKey(from) ? 2 : 3;
+                        if (toolSource == 2) arrowShortWalk++;
+                        else if (toolSource == 3) arrowShortDescent++;
+                        if (toolSource != keepFallback || !keepTool.SequenceEqual(way))
+                            problem = "the arrows stop short, KeepWayForTools gave source " + toolSource + ", not " + keepFallback + " (the way kept " + keepTool.SequenceEqual(way) + ")";
+                    }
+                    // Rule 1: the next cells of the way kept, unless that is the FLOW field's descent (never read by rule 1).
+                    if (problem == null && !rule1.SequenceEqual(toolSource == 3 ? Enumerable.Empty<GridCoord>() : way.Skip(1).Take(FrontRoomsMapHunter.ShowRouteCells)))
+                        problem = "rule 1 read " + rule1.Count + " cells, not the way's next " + FrontRoomsMapHunter.ShowRouteCells;
+                    if (rep.rung >= 1 && rep.rung <= 3)
+                    {
+                        var gap = int.MaxValue;
+                        foreach (var c in way) gap = Mathf.Min(gap, Mathf.Max(Mathf.Abs(c.x - rep.cell.x), Mathf.Abs(c.y - rep.cell.y)));
+                        arrowGapMin = Mathf.Min(arrowGapMin, gap);
+                        if (problem == null && gap <= FrontRoomsMapHunter.FirstSendWalkGap) problem = "rung " + rep.rung + " at " + rep.cell + ", " + gap + " cells off the way";
+                    }
+                    if (problem != null) arrowWrong.Add(from + ": " + problem);
+                }
+                // A field that leads elsewhere: the start door as a station target (no TV edge); the map's FLOW target is still N.
+                var elsewhereField = false;
+                var elsewhereSource = -1;
+                var backSource = -1;
+                if (haveProbe)
+                {
+                    Stand(probe);
+                    driver.SetStationTarget(startDoor2, -1);
+                    driver.TickForTools(Dt);
+                    elsewhereField = arrowsField.HasTarget && arrowsField.Target == startDoor2;
+                    keepHunter.KeepWayForTools(feet, keepTool, out elsewhereSource);
+                    driver.SetStationTarget(null, -1);
+                    driver.TickForTools(Dt);
+                    keepHunter.KeepWayForTools(feet, keepTool, out backSource);
+                }
+                Check(fieldToN && arrowWrong.Count == 0 && arrowWhole > 0 && elsewhereField && elsewhereSource == 2 && backSource == 1,
+                    label + "(v2) floor 2 with the cue driver bound (its field to N " + fieldToN + "): of the " + arrowChecked + " generic sends from the same starts anchored on the FLOW target, "
+                    + arrowWhole + " whose arrows lead from the player's cell to N (" + arrowToN + "), run " + FrontRoomsMapHunter.KeepWayCells + " cells (" + (arrowWhole - arrowToN - arrowFrontier)
+                    + ") or leave the built map by the frontier rule, ending at its seed (" + arrowFrontier + "), kept that way (KeepWayForTools source 1); " + (arrowChecked - arrowWhole)
+                    + " whose arrows stop short kept the walking route (source 2) or, with no walking way within 180 m, the FLOW field's descent (source 3): " + arrowShortWalk + "/" + arrowShortDescent
+                    + "; rule 1 reading the next " + FrontRoomsMapHunter.ShowRouteCells + " cells of the way kept (none on the descent), rung 1-3 placements at least "
+                    + (arrowGapMin == int.MaxValue ? "-" : arrowGapMin.ToString()) + " cells off it; the field led to the start door " + startDoor2 + " instead (" + elsewhereField + "): source "
+                    + elsewhereSource + " (the walking route), brought back to N: source " + backSource + " (the arrows)"
+                    + (arrowWrong.Count > 0 ? "; WRONG: " + string.Join("; ", arrowWrong.Take(6).ToArray()) : ""));
+            }
+            finally
+            {
+                driver.Unbind();
+            }
+        }
 #endif
         // V3c, C32's W fix: the ladder sends above (WRule after each).
         Check(wBad.Count == 0 && wSends >= 100 && wCells2 > 0,

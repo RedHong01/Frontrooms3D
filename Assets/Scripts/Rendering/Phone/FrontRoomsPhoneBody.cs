@@ -57,6 +57,19 @@ using UnityEngine.Rendering.RendererUtils;
 ///   constant while raised; it never varies with anything else); the depth punch (the held item's shader: the phone's
 ///   pixels go to the far plane, so no wall ever cuts it); the phone, opaque then transparent, with URP's SSAO term at
 ///   zero (the AO the world had behind it must not darken it); the camera's matrices back.
+/// - STP (the tech-art finding of 12-11 18:3x on Red's iPad recording of 18:07: the raised phone left ghosts). Where URP
+///   upscales with STP (a handheld under AUTO below 100 %) it rebuilds each frame from its history through two inputs made
+///   before this pass: the camera's motion vectors and its depth copy (_CameraDepthTexture, copied after the skybox there,
+///   before the transparents). At the phone's pixels both held the wall behind it, so STP moved the phone with the wall and
+///   kept its old place in the history. So while the camera is jittered (STP, or URP's TAA) the phone is drawn with the
+///   camera's own jitter (the same NDC offset on the left of its lens-shifted projection), and a second pass right after it
+///   ("FR Phone motion") punches the phone's pixels again and draws its renderers once more with ZTest LEqual (its own
+///   pixels only, each with its nearest surface), writing each point's motion from the last frame's view, projection,
+///   pre-warp and pose to this frame's (unjittered, in URP's convention) into the motion-vector target, and its depth into
+///   the depth copy STP reads (only where that copy is a colour texture: a prepass straight into a depth texture keeps it).
+///   The punch stays: it only ever touched the depth attachment, for the phone's own depth test, and no wall cuts the phone
+///   in either pass. Not jittered (the desktop, MSAA, FSR 1): no pass, no jitter, the same pixels. Tools:
+///   WriteMotionVectorsForTools (false = as before), MotionFramesForTools.
 /// - Light: the phone stands in the world where the virtual view puts it, ViewDistance in front of the eye and ViewPitch
 ///   below the view, so the room's own lights, probes and Forward+ clusters light it like everything else. Its cluster
 ///   lookups use the camera's tiles and depth bins at a point 0.3 m from the eye, where a light that reaches the phone
@@ -106,6 +119,10 @@ using UnityEngine.Rendering.RendererUtils;
 /// - Title-time prebuild (space_frame, 12-05): with a prebuilt slot the body is built at MapPrebuilt, on the held title, and
 ///   put away inactive: not Current, no core writes, no camera callbacks, renderers off. MapRunStarted shows it with
 ///   Create's tail. Without a slot (a retry, WebGL, title loading switched off) the run's start makes it as before.
+/// - ShellRect and PanelRect (the take shot's design 17.5 and 17.12, for the interaction line's marks on the raised phone): the
+///   visible shell's and the lit panel's boxes at Lift 1 in Screen px, from the model's own outline (the plastic's points and the
+///   window, read once at Build) through this body's registered view; ShellMeasured / PanelMeasured say when they are this body's
+///   own measure, else the fallbacks (the core's BodyRect; ScreenRect grown by PanelGrowOfWidth of its width).
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class FrontRoomsPhoneBody : MonoBehaviour
@@ -248,6 +265,16 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     /// screen's light, -1 the core's own, 0 lowered, 1 raised.</summary>
     public static int RaisedOverride = -1;
 
+    /// <summary>Tools: false draws the phone as before STP's fix (no jitter, no motion vectors, no depth for STP), for a
+    /// before-and-after check in one session; true (shipped) gives STP the phone's own motion and depth while the camera is
+    /// jittered. Nothing changes on a camera that is not jittered either way.</summary>
+    public static bool WriteMotionVectorsForTools = true;
+    /// <summary>Tools (readouts, never reset by the body): the frames the motion pass was recorded for, and of those the
+    /// frames it also wrote the depth copy STP reads.</summary>
+    public static int MotionFramesForTools, MotionDepthFramesForTools;
+    /// <summary>The motion pass's shader (Resources/Rendering, found by name like the dim and the punch).</summary>
+    public const string MotionShaderName = "Hidden/FrontRooms/PhoneMotion";
+
     /// <summary>Tools: as the core's LowerStarted, for a capture that drives the body without the core's own lower.</summary>
     public static void ToolLowerStarted() => CoreLink.NoteLower();
 
@@ -293,6 +320,14 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     readonly List<ShellPart> shellParts = new List<ShellPart>();
     float shellKeep = .0265f, shellSqueeze = 1f;
 
+    // The model's own outline for ShellRect and PanelRect (rig metres, read once at Build; see ReadOutline): the lit panel's half size
+    // (the window round the active area, on the panel's plane); the plastic's points (the kit's Prop_PhonePlastic submesh at LOD0) and,
+    // per side, the one that stands furthest out as seen from the eye at shellAt metres (the silhouette at Lift 1; -1 = not solved).
+    Vector2 windowHalf = new Vector2(.023f, .030f);
+    readonly List<Vector3> shellPoints = new List<Vector3>();
+    Vector3 shellLeft, shellRight, shellBottom, shellTop;
+    float shellAt = -1f;
+
     // The framed glass this frame in NDC (centre xy at the current slide, half size zw), for the lens pre-warp.
     Vector4 frameNdc;
     bool prewarp;
@@ -330,6 +365,17 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     CullingResults cull;
     Camera cullCamera;
     int cullFrame = -1;
+
+    // STP's view of the phone (the motion pass; see the summary): the renderers the phone's own pass draws (the kit's, but a
+    // forced-off LOD's) with their mesh filters, each one's object-to-world matrix and the unjittered view-projection (GPU, into a
+    // texture) this frame and the last frame the pass was recorded for this camera; whether that last frame was the one before.
+    readonly List<Renderer> motionRenderers = new List<Renderer>();
+    readonly List<MeshFilter> motionFilters = new List<MeshFilter>();
+    Matrix4x4[] motionM = new Matrix4x4[0], motionPrevM = new Matrix4x4[0];
+    Matrix4x4 motionVP, motionPrevVP;
+    int motionFrame = -1;
+    bool motionPrevOk, motionListed;
+    Camera motionCamera;
 #endif
 
     /// <summary>Builds the phone in hand (hidden until raised) and makes it Current.</summary>
@@ -412,6 +458,8 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         }
         instance.GetComponentsInChildren(true, lods);
         foreach (var lod in lods) lod.ForceLOD(0);
+        // ShellRect's and PanelRect's outline, while the rig still stands at the origin unturned (the frame the readings use)
+        ReadOutline(info);
         Lcd = FrontRoomsPhoneLcd.Attach(instance, info);
         SetDrawn(false);
         if (live) Enter();
@@ -472,6 +520,381 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         return .36f;
     }
 
+    // ---------------------------------------------------------------- the take shot's flight (structures_assets/phone_take_shot/design.md section 5)
+    // From the guard's phone's take commit to its landing this body draws that handset (FrontRoomsPhoneTakeShot drives the progress
+    // s). At s = 0 with the drawing camera's own matrices and the handset's own pose relative to it, so the frame the world handset is
+    // hidden is the same picture; at s = 1 the registered pose at Lift 1 (Pose's square branch). In between only what decides the
+    // picture is blended: the handset's pose relative to the drawing camera (position lerped, rotation slerped) and the lens (the focal
+    // length chosen each frame so the glass's size on screen, a share of the frame's height, runs log-linearly between the two ends;
+    // the aspect's ratio and the lens shift linearly, plus the arc). The drawing camera's world rotation, the view's turned toward
+    // ViewPitch below it by s, only places the phone for its light, probes and clusters. A run during the flight bends its end toward
+    // the aside pose (a = bend, off the right edge). The world dim, the lens pre-warp and the shell's squeeze go by s; the screen is
+    // held dark (the flight is never the first drawn frame's wake) and nothing sways. The landed hold then keeps the registered pose
+    // until the core's Lift reads 1 (the interaction line's raise in hand: the next frame; their RaiseOnMap's IN under it until then,
+    // the panel drawing the view's raised screen meanwhile, as on the aside axis). Nothing changes while no flight runs.
+    bool flight, landedHold;
+    float flightS, flightArc, flightBend, flightScale0 = 1f, holdClock, prewarpWeight = 1f;
+    Vector3 flightRelPos0;
+    Quaternion flightRelRot0 = Quaternion.identity;
+    // The commit's lens, per drawing size (the game's camera, a capture's): taken from each camera that draws the commit frame.
+    Vector2Int lensSizeA, lensSizeB;
+    Matrix4x4 lensA, lensB;
+    bool hasLensA, hasLensB;
+    // The flight's stand-in (the take shot's copy of the world handset, made and destroyed there): posed here, in the drawing camera,
+    // under the drawn phone, shrunk away by flightStandInUntil (in s).
+    Transform flightStandIn;
+    float flightStandInUntil = .35f;
+    // The take's dark glass (the fix round of 12-11): from the flight's start to the wake's first lit frame the held panel is drawn
+    // as the undriven world panel is drawn (no grade solve, no vignette division; see RawDark), so the switch frame's glass is the
+    // world handset's own and the solve comes on inside the wake's first step.
+    bool takeDark;
+
+    /// <summary>The longest the landed hold waits for the core's Lift to read 1 (its raise's IN takes 0.35 s).</summary>
+    public const float LandedHoldMax = 1f;
+
+    /// <summary>The take shot's flight is drawn, from BeginFlight to EndFlight.</summary>
+    public bool Flying => flight && isActiveAndEnabled;
+
+    /// <summary>The landed hold runs: the registered pose until the core's Lift reads 1.</summary>
+    public bool LandedHold => landedHold;
+
+    /// <summary>
+    /// The take shot's commit: from this frame the body draws <paramref name="handset"/> (a Kit_Phone_Handset, which the caller hides
+    /// in the same frame), recorded relative to <paramref name="camera"/> as it stands now; the lens is taken from each camera that
+    /// draws this frame. False, with nothing changed, without a live body or its kit.
+    /// </summary>
+    public bool BeginFlight(Transform handset, Camera camera)
+    {
+        if (handset == null || camera == null || model == null || !live || !isActiveAndEnabled) return false;
+        var ct = camera.transform;
+        var inverse = Quaternion.Inverse(ct.rotation);
+        // The handset as this body's rig (Build's frame): the origin at its glass centre, the kit turned a half turn about Y.
+        flightRelPos0 = inverse * (handset.TransformPoint(lcdCentreModel) - ct.position);
+        flightRelRot0 = inverse * (handset.rotation * Quaternion.Inverse(model.localRotation));
+        var ms = model.localScale.x;
+        flightScale0 = Mathf.Abs(ms) > 1e-6f ? handset.lossyScale.x / ms : 1f;
+        if (!IsFinite(flightScale0) || flightScale0 <= 0f) flightScale0 = 1f;
+        hasLensA = hasLensB = false;
+        flightS = flightArc = flightBend = 0f;
+        flight = true;
+        landedHold = false;
+        flightStandIn = null;
+        takeDark = true;
+        Current = this;
+        dimNow = 1f;
+        SetDrawn(true);
+        if (Lcd != null) Lcd.ForceDark();
+        lit = false;
+        ScreenLight = 0f;
+        swayInit = false;
+        swayRegistered = true;
+        swayGate = 0f;
+        return true;
+    }
+
+    /// <summary>The flight's progress this frame (0 the commit, 1 landed), its arc (NDC, up) and a run's bend (0 the hand, 1 aside).</summary>
+    public void SetFlight(float s, float arcNdc, float bend)
+    {
+        if (!flight) return;
+        flightS = Mathf.Clamp01(IsFinite(s) ? s : 0f);
+        flightArc = IsFinite(arcNdc) ? arcNdc : 0f;
+        flightBend = Mathf.Clamp01(IsFinite(bend) ? bend : 0f);
+        dimNow = Mathf.Lerp(1f, WorldDim, flightS * (1f - flightBend));
+    }
+
+    /// <summary>The take shot's stand-in, a copy of the world handset (its root, the handset's kit root's twin; null = none), from this
+    /// frame posed in the drawing camera exactly where and as large as the body draws the phone (at s = 0 the handset's own pose), so
+    /// the drawn phone covers it while its depth keeps the handset's contact darkening (URP's SSAO) on the desk; shrunk about the glass
+    /// centre (smoothstep) to nothing by <paramref name="until"/>. The copy is the take shot's: it makes and destroys it; the body only
+    /// poses it.</summary>
+    public void SetFlightStandIn(Transform copy, float until)
+    {
+        flightStandIn = flight ? copy : null;
+        flightStandInUntil = Mathf.Max(1e-3f, until);
+    }
+
+    /// <summary>The stand-in's scale on the flight at <paramref name="s"/> (and the share of the screen-space AO the drawn phone takes):
+    /// 1 at s = 0, smoothstep to 0 at <paramref name="until"/> (pure: the tests call it).</summary>
+    public static float FlightStandInScale(float s, float until) => 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(s / Mathf.Max(until, 1e-3f)));
+
+    /// <summary>
+    /// Where the stand-in's glass centre goes in the drawing camera (its local frame, +z ahead) so that camera sees it where and as large
+    /// as the body's lens draws the glass this frame (pure: the tests call it): on the camera's ray through the glass centre's NDC under
+    /// <paramref name="lens"/>, at the depth where the glass (<paramref name="relRot"/>, <paramref name="scale"/>) spans
+    /// <paramref name="share"/> of the height under <paramref name="cameraProj"/>. With the lens the camera's own and the share the
+    /// handset's (the commit), exactly <paramref name="relPos"/>. False for a degenerate projection.
+    /// </summary>
+    public static bool StandInPlace(Matrix4x4 lens, Matrix4x4 cameraProj, Vector3 relPos, Quaternion relRot, float scale, float share, Vector2 glass, out Vector3 at)
+    {
+        at = relPos;
+        if (Mathf.Abs(cameraProj.m00) < 1e-6f || Mathf.Abs(cameraProj.m11) < 1e-6f) return false;
+        var rz = Mathf.Max(relPos.z, 1e-4f);
+        var u = lens.m00 * relPos.x / rz - lens.m02;
+        var v = lens.m11 * relPos.y / rz - lens.m12;
+        at = new Vector3((u + cameraProj.m02) * rz / cameraProj.m00, (v + cameraProj.m12) * rz / cameraProj.m11, rz);
+        var share1 = cameraProj.m11 * GlassSpan(at, relRot, scale, glass) * .5f;
+        if (share > 1e-6f && share1 > 1e-6f) at *= share1 / share;
+        return true;
+    }
+
+    // The stand-in in the drawing camera: on that camera's ray through the glass centre as the body's lens draws it this frame, at the
+    // depth where the glass would look as large as drawn, turned as the drawn phone is to its own view; then shrunk about the glass
+    // centre. At s = 0 this is the handset's own pose (the body's lens is the camera's, the relative pose the handset's). At zero it is
+    // switched off until the take shot destroys it.
+    void PoseFlightStandIn(Camera camera, Matrix4x4 lens, Vector3 relPos, Quaternion relRot, float scale, float share)
+    {
+        if (flightStandIn == null) return;
+        var k = FlightStandInScale(flightS, flightStandInUntil);
+        var on = k > 1e-4f;
+        if (flightStandIn.gameObject.activeSelf != on) flightStandIn.gameObject.SetActive(on);
+        if (!on) return;
+        if (!StandInPlace(lens, camera.projectionMatrix, relPos, relRot, scale, share, lcdSize, out var at)) return;
+        var camT = camera.transform;
+        var rot = camT.rotation * relRot * model.localRotation;
+        var size = scale * model.localScale.x * k;
+        flightStandIn.SetPositionAndRotation(camT.position + camT.rotation * at - rot * (lcdCentreModel * size), rot);
+        flightStandIn.localScale = new Vector3(size, size, size);
+    }
+
+    /// <summary>The flight is over: <paramref name="hold"/> keeps the registered pose (the landed hold) until the core's Lift reads 1,
+    /// drawn from this frame; else nothing is drawn (the pocket's bend, an abort) and the core's own Lift rules again.</summary>
+    public void EndFlight(bool hold)
+    {
+        var was = flight;
+        flight = false;
+        flightStandIn = null;
+        takeDark = hold && takeDark;
+        if (!Supported) Shear(0f, 0f);
+        transform.localScale = Vector3.one;
+        prewarpWeight = 1f;
+        if (hold)
+        {
+            landedHold = true;
+            holdClock = 0f;
+            eased = raise = 1f;
+            wantRaised = true;
+            aside = false;
+            dimNow = WorldDim;
+            SetDrawn(true);
+            return;
+        }
+        landedHold = false;
+        if (!was) return;
+        eased = raise = 0f;
+        wantRaised = false;
+        dimNow = 1f;
+        SetDrawn(false);
+    }
+
+    // Update while the flight runs: drawn, dark, unswayed; the panel's look follows the room at once, its light stays out.
+    void UpdateFlight(bool core)
+    {
+        handClock += HandStep();
+        SetDrawn(true);
+        if (Lcd != null)
+        {
+            var dark = false;
+            if (core)
+            {
+                fieldTint = !CoreLink.LooksAB;
+                Lcd.SetPower(CoreLink.Dead ? FrontRoomsPhoneLcd.Power.Dead
+                    : CoreLink.Segments <= 1 ? FrontRoomsPhoneLcd.Power.Low : FrontRoomsPhoneLcd.Power.On);
+                Lcd.ReduceEffects = CoreLink.EffectsOff;
+                dark = CoreLink.LooksAB && CoreLink.ScreenDark;
+            }
+            Lcd.ForceDark();
+            heldLook.Step(dark, false, Lcd.ReduceEffects);
+            Lcd.SetLook(heldLook.Mix);
+            Lcd.Tick(core ? HandStep() : Time.deltaTime, true);
+            Shader.SetGlobalVector(ScreenId, new Vector4(1f - Lcd.ShownBacklight, heldLook.Mix,
+                Lcd.State == FrontRoomsPhoneLcd.Power.Dead ? 1f : 0f, 0f));
+        }
+        lit = false;
+        ScreenLight = 0f;
+        aside = false;
+        swayInit = false;
+        swayRegistered = true;
+        swayGate = 0f;
+        ScreenRegistered = true;
+        handover = 1f;
+        handoverFrame = Time.frameCount;
+        RegisteredWeight = 1f;
+        // the landing's first frame counts as the first drawn one (its wake follows the room's look at once)
+        wasDrawn = false;
+        prevEased = 0f;
+        if (core && Current == this) CheckDrawn();
+        if (core) UpdateDock();
+    }
+
+    // The flight's pose on this camera (Pose's place while it runs).
+    void FlightPose(Camera camera)
+    {
+        var camT = camera.transform;
+        var eye = camT.position;
+        var camRot = camT.rotation;
+        var pw = Mathf.Max(1, camera.pixelWidth);
+        var ph = Mathf.Max(1, camera.pixelHeight);
+        var aspect = pw / (float)ph;
+        // The registered end on this camera: Pose's square branch at Lift 1 (u = 0), or the aside pose at a = the run's bend.
+        GetFrame(pw, ph, out var frame, out var square);
+        var lcdAspect = lcdSize.x / Mathf.Max(lcdSize.y, 1e-4f);
+        var stretch = square ? Mathf.Clamp(frame.width / Mathf.Max(frame.height, 1f) / lcdAspect, 1f / MaxStretch, MaxStretch) : 1f;
+        var coverH = square ? Mathf.Max(frame.height, frame.width / (lcdAspect * stretch)) : frame.height;
+        var h = Mathf.Clamp(coverH / ph, .05f, 1.6f);
+        var ndcX = frame.center.x / pw * 2f - 1f;
+        var ndcY = frame.center.y / ph * 2f - 1f;
+        var tanHalf = lcdSize.y / (2f * ViewDistance * h);
+        var registered = Matrix4x4.Perspective(2f * Mathf.Atan(tanHalf) * Mathf.Rad2Deg, aspect, camera.nearClipPlane, camera.farClipPlane);
+        var a = flightBend;
+        AsideTurn(a, out var turn, out var dropShare, out var back);
+        var sx = a > 0f ? 2f * a * AsideTravel(pw, frame, coverH / Mathf.Max(lcdSize.y, 1e-4f) * stretch) / pw : 0f;
+        var sy = -2f * dropShare * coverH / ph;
+        registered.m02 = -(ndcX + sx);
+        registered.m12 = -(ndcY + sy);
+        registered.m00 *= stretch;
+        var regPos = new Vector3(0f, 0f, ViewDistance + back);
+        // The commit's lens: this camera's own while the commit frame draws (each camera's size kept), else the one kept for its size.
+        var s = flightS;
+        Matrix4x4 commit;
+        if (s <= 0f || !FindLens(pw, ph, out commit))
+        {
+            commit = camera.projectionMatrix;
+            KeepLens(pw, ph, commit);
+        }
+        var lens = FlightLens(s, commit, flightRelPos0, flightRelRot0, flightScale0, registered, regPos, turn, flightArc, lcdSize,
+            out var relPos, out var relRot, out var scale, out var share);
+        // before this camera culls: the stand-in under the phone drawn this frame
+        PoseFlightStandIn(camera, lens, relPos, relRot, scale, share);
+        var viewRot = Quaternion.Slerp(camRot, camRot * Quaternion.Euler(ViewPitch, 0f, 0f), s);
+        prewarp = square;
+        prewarpWeight = s;
+        var grow = share / Mathf.Max(h, 1e-4f);
+        frameNdc = new Vector4(-lens.m02, -lens.m12, frame.width / pw * grow, coverH / ph * grow);
+        SqueezeShell(Mathf.Lerp(1f, ShellSqueezeFor(registered, pw, frame.center.x), s));
+        motionInit = false;
+        if (Supported)
+        {
+            transform.localScale = new Vector3(scale, scale, scale);
+            transform.SetPositionAndRotation(eye + viewRot * relPos, viewRot);
+            Shear(0f, 0f);
+            rig.localRotation = relRot;
+            viewMatrix = Matrix4x4.Scale(new Vector3(1f, 1f, -1f)) * Matrix4x4.TRS(eye, viewRot, Vector3.one).inverse;
+            projMatrix = lens;
+        }
+        else
+        {
+            // WebGL (no pass: the camera draws the phone): the world pose from the handset's to the sheared registered one, by s
+            // (position about the eye, rotation, shear and scale), exact at both ends as that branch is.
+            var camT2 = Mathf.Tan(camera.fieldOfView * .5f * Mathf.Deg2Rad);
+            var dist = lcdSize.y / (2f * camT2 * h);
+            var dir = new Vector3((ndcX + sx) * camT2 * aspect, (ndcY + sy) * camT2, 1f);
+            var at = dir * (dist * (ViewDistance + back) / ViewDistance);
+            var near = Mathf.Max(1f, 1.1f * camera.nearClipPlane / Mathf.Max(dist + NearestDepth(turn), 1e-4f));
+            transform.SetPositionAndRotation(eye + camRot * Vector3.Lerp(flightRelPos0, at * near, s), camRot * Quaternion.Slerp(flightRelRot0, Quaternion.identity, s));
+            var k = Mathf.Lerp(flightScale0, near, s);
+            transform.localScale = new Vector3(k, k, k);
+            Shear(dir.x * s, dir.y * s);
+            rig.localRotation = Quaternion.Slerp(Quaternion.identity, turn, s);
+            viewMatrix = camera.worldToCameraMatrix;
+            projMatrix = camera.projectionMatrix;
+        }
+        poseValid = true;
+    }
+
+    /// <summary>The take's dark glass this frame: the held panel drawn as the undriven world panel (no grade solve, no vignette
+    /// division) while the flight runs and after its landing until the wake's first lit frame. Why: the world handset's panel
+    /// (FrontRooms/PhoneLCD, _Driven 0) is drawn while no phone is held, when this body binds no grade (the grade pass runs only while
+    /// the phone is held or docked), so its unlit colour (spec 2.1, A (20, 25, 24)) goes through the camera's grade like the world
+    /// (in the reception a warm olive-grey); the held panel solves its light through that grade to leave the post at the spec's colour
+    /// (a cooler slate). The shader takes the solve as a switch (_FR_PhoneUnpost.x below or above 0.5), so it cannot be weighted by
+    /// s; drawn unsolved until lit, the flight starts on the world panel's own pixels and the solve comes on inside the wake's first
+    /// step (the backlight's 0 to 10 % changes the glass far more).</summary>
+    bool RawDark => flight || (takeDark && raise > 0f && Lcd != null && Lcd.ShownBacklight <= 0f);
+
+    bool FindLens(int w, int h, out Matrix4x4 proj)
+    {
+        if (hasLensA && lensSizeA.x == w && lensSizeA.y == h) { proj = lensA; return true; }
+        if (hasLensB && lensSizeB.x == w && lensSizeB.y == h) { proj = lensB; return true; }
+        // a size that did not draw the commit frame: the last kept
+        proj = hasLensA ? lensA : lensB;
+        return hasLensA || hasLensB;
+    }
+
+    void KeepLens(int w, int h, Matrix4x4 proj)
+    {
+        if (hasLensA && lensSizeA.x == w && lensSizeA.y == h) { lensA = proj; return; }
+        if (hasLensB && lensSizeB.x == w && lensSizeB.y == h) { lensB = proj; return; }
+        lensB = lensA;
+        lensSizeB = lensSizeA;
+        hasLensB = hasLensA;
+        lensA = proj;
+        lensSizeA = new Vector2Int(w, h);
+        hasLensA = true;
+    }
+
+    /// <summary>
+    /// The flight's lens and the handset's pose relative to the drawing camera at progress <paramref name="s"/> (pure: the tests call
+    /// it). At s = 0 exactly the commit's (<paramref name="commitProj"/>, the drawing camera's own; the handset's pose relative to it),
+    /// at s = 1 exactly the registered ones. Between: the pose lerped and slerped, the scale lerped to 1, the focal length (m11) chosen
+    /// so the glass's size on screen (GlassSpan x m11 / 2, a share of the frame's height) runs log-linearly between the ends, the
+    /// across-to-up ratio (m00 / m11) and the lens shift (-m02, -m12) linearly, plus <paramref name="arc"/> (NDC, up) on the shift.
+    /// The near and far terms stay the camera's. <paramref name="share"/>: the glass's size this frame, as a share of the height.
+    /// </summary>
+    public static Matrix4x4 FlightLens(float s, Matrix4x4 commitProj, Vector3 relPos0, Quaternion relRot0, float scale0, Matrix4x4 registeredProj,
+        Vector3 regPos, Quaternion regRot, float arc, Vector2 glass, out Vector3 relPos, out Quaternion relRot, out float scale, out float share)
+    {
+        s = Mathf.Clamp01(s);
+        relPos = Vector3.Lerp(relPos0, regPos, s);
+        relRot = Quaternion.Slerp(relRot0, regRot, s);
+        scale = Mathf.Lerp(scale0, 1f, s);
+        var f0 = Mathf.Abs(commitProj.m11) > 1e-6f ? commitProj.m11 : registeredProj.m11;
+        var f1 = registeredProj.m11;
+        var h0 = Mathf.Max(1e-5f, f0 * GlassSpan(relPos0, relRot0, scale0, glass) * .5f);
+        var h1 = Mathf.Max(1e-5f, f1 * GlassSpan(regPos, regRot, 1f, glass) * .5f);
+        if (s <= 0f) { share = h0; return commitProj; }
+        if (s >= 1f) { share = h1; return registeredProj; }
+        share = Mathf.Exp(Mathf.Lerp(Mathf.Log(h0), Mathf.Log(h1), s));
+        var span = GlassSpan(relPos, relRot, scale, glass);
+        var f = span > 1e-6f ? 2f * share / span : Mathf.Lerp(f0, f1, s);
+        var m = registeredProj;
+        m.m11 = f;
+        m.m00 = f * Mathf.Lerp(commitProj.m00 / f0, registeredProj.m00 / f1, s);
+        m.m02 = -(Mathf.Lerp(-commitProj.m02, -registeredProj.m02, s));
+        m.m12 = -(Mathf.Lerp(-commitProj.m12, -registeredProj.m12, s) + arc);
+        return m;
+    }
+
+    /// <summary>The glass's size on a screen of focal length 1 (tan units), its centre at <paramref name="pos"/> (camera-local, +z ahead):
+    /// the mean of its two centre lines' projected lengths, the across one at the glass's height-to-width ratio, so a roll changes
+    /// nothing and a glass square to the view measures its height.</summary>
+    public static float GlassSpan(Vector3 pos, Quaternion rot, float scale, Vector2 glass)
+    {
+        var up = rot * new Vector3(0f, .5f * glass.y * scale, 0f);
+        var across = rot * new Vector3(.5f * glass.x * scale, 0f, 0f);
+        return .5f * (Span(pos + up, pos - up) + Span(pos + across, pos - across) * (glass.y / Mathf.Max(glass.x, 1e-5f)));
+    }
+
+    static float Span(Vector3 a, Vector3 b)
+    {
+        if (a.z <= 1e-4f || b.z <= 1e-4f) return 0f;
+        var dx = a.x / a.z - b.x / b.z;
+        var dy = a.y / a.z - b.y / b.z;
+        return Mathf.Sqrt(dx * dx + dy * dy);
+    }
+
+    /// <summary>The post's lens pre-warp at a weight (0 none: the flight's start is warped by the post like the world; 1 the framed phone's).</summary>
+    static Matrix4x4 Weighted(Matrix4x4 prewarpMatrix, float weight)
+    {
+        if (weight >= 1f) return prewarpMatrix;
+        var m = Matrix4x4.identity;
+        if (weight <= 0f) return m;
+        m.m00 = Mathf.Lerp(1f, prewarpMatrix.m00, weight);
+        m.m11 = Mathf.Lerp(1f, prewarpMatrix.m11, weight);
+        m.m03 = prewarpMatrix.m03 * weight;
+        m.m13 = prewarpMatrix.m13 * weight;
+        return m;
+    }
+
     void OnEnable()
     {
         RenderPipelineManager.beginCameraRendering += OnBeginCamera;
@@ -529,6 +952,12 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     {
         float dt = Time.deltaTime;
         var core = CoreDriven;
+        // The take shot's flight: its own frame (drawn, dark, unswayed); the pose is FlightPose's.
+        if (flight)
+        {
+            UpdateFlight(core);
+            return;
+        }
         if (core)
         {
             // the core's Lift as it is (on the aside axis it comes raw, linear under the finger: A78 spec
@@ -550,6 +979,18 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             // one curve both ways, so a turn mid-way never jumps: out of the frame fast and settling slow on the way up
             // (ease-out), leaving slow and dropping fast on the way down (ease-in)
             eased = 1f - Cube(1f - raise);
+        }
+        // The take shot's landed hold: the registered pose (Lift 1 drawn) until the core's own Lift reads 1, so the hand-over is the
+        // same picture whatever the core's raise does under it; over when the core lowers, docks, or after LandedHoldMax.
+        if (landedHold)
+        {
+            holdClock += HandStep();
+            if (!core || CoreLink.Lift >= .999f || (CoreLink.HasRaised && !CoreLink.Raised) || CoreLink.Docked || holdClock > LandedHoldMax) landedHold = false;
+            else
+            {
+                eased = raise = 1f;
+                wantRaised = true;
+            }
         }
         // A78: the axis matters only while the phone moves (at Lift 1 both axes pose alike, at 0 nothing is drawn). The core
         // sets its LiftAxis when a move starts and keeps it until Lift is 0 or 1 (the interaction line's GESTURE_SPEC 5.5),
@@ -598,6 +1039,8 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
                 Lcd.State == FrontRoomsPhoneLcd.Power.Dead ? 1f : 0f, 0f));
         }
         ScreenLight = Lcd != null && raise > 0f ? Lcd.ShownBacklight : 0f;
+        // The take's dark glass ends at the wake's first lit frame (or when the phone goes down, or with no panel).
+        if (takeDark && (raise <= 0f || Lcd == null || Lcd.ShownBacklight > 0f)) takeDark = false;
         // Down, the sway starts over from the view at the next raise (a turn made while the phone was down is not a lag to swing
         // out of: without this the bring-back's first frames whipped through it) and the body counts as registered (交互设计 12-05
         // 06:13: it hands its raised screen only while Lift > 0, and the statics now read registered while down too).
@@ -811,6 +1254,254 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     // A side's reach as the shell draws it now: past shellKeep the side band is narrowed by the squeeze.
     float DrawnReach(float reach) => reach > shellKeep ? shellKeep + (reach - shellKeep) * shellSqueeze : reach;
 
+    // ---------------------------------------------------------------- the shell's and the lit panel's boxes at Lift 1 (design 17.5, 17.12)
+    /// <summary>
+    /// The visible shell's box with the phone at Lift 1: Screen px, bottom-left origin (the units of the core's ScreenRect and BodyRect),
+    /// for the interaction line's marks on the raised phone (the first-take guide's clip behind the lit panel, design 17.5 and 17.12).
+    /// The kit's plastic body (its Prop_PhonePlastic submesh at LOD0, read once at Build) as this body draws it at Lift 1 through its own
+    /// view (the face square to the virtual view, ViewDistance from the eye, the lens framing the active area on ScreenRect): the side
+    /// walls where they stand furthest out from the eye (their nearest full-width points, 4.5 mm behind the panel, so a hair inside the
+    /// box at the panel's plane), the shell's own top (under the antenna's collar and knob) and its bottom end (below the frame). The
+    /// rubber parts are not the shell: the volume rocker on its left side (BodyRect's 34.1 mm reach) and the antenna's knob (BodyRect's
+    /// top). On the iPhone 16 Pro (design 17.5, film 3 f300) the shell's edges were measured at 466.3 and 864.0 pt.
+    /// Valid (ShellMeasured) while a live body draws for the core's layer (Current, the core driving it), its plastic read, and the core's
+    /// ScreenRect laid out: from the run's start, with the phone up or down (Lift 1's box does not depend on the lift), worked out at each
+    /// read from the pose's own inputs (the core's ScreenRect, the screen's height, ViewDistance, the shell's squeeze), so it is the box
+    /// the pose draws at Lift 1 this frame. Otherwise the fallback, the core's BodyRect (wider: the rocker, the knob, its edges rounded
+    /// outward); empty without a core. No allocation.
+    /// </summary>
+    [UnityEngine.Scripting.Preserve]
+    public static Rect ShellRect
+    {
+        get
+        {
+            if (ReadingFrame(out var body, out var frame, out var viewH) && body.TryShellRectFor(frame, viewH, out var shell)) return shell;
+            return CoreDriven ? CoreLink.BodyRect : default(Rect);
+        }
+    }
+
+    /// <summary>
+    /// The lit panel's box with the phone at Lift 1: Screen px, bottom-left origin, as ShellRect. The panel quad (FrontRooms/PhoneLCD's,
+    /// the window round the active area: the kit's "lcd_window_tr" against "lcd", 46 x 60 mm on the REC handset) on the panel's plane,
+    /// through the same view: the active area is ScreenRect exactly, so this is ScreenRect grown by the window's margin (2 mm a side,
+    /// 4.8 % of the active area's width), the stretch included. On the iPhone 16 Pro (design 17.5) the lit panel was measured at 524.0-805.7
+    /// x 15.7-383.0 pt (top-left origin). Valid (PanelMeasured) while a live body draws for the core's layer and the core's ScreenRect is
+    /// laid out (as ShellRect, without the plastic's condition). Otherwise the fallback, ScreenRect grown by PanelGrowOfWidth of its width
+    /// on every side (GrownPanel); empty without a core or a laid-out ScreenRect. No allocation.
+    /// </summary>
+    [UnityEngine.Scripting.Preserve]
+    public static Rect PanelRect
+    {
+        get
+        {
+            if (ReadingFrame(out var body, out var frame, out var viewH) && body.TryPanelRectFor(frame, viewH, out var panel)) return panel;
+            return GrownPanel(CoreDriven ? CoreLink.ScreenRect : default(Rect));
+        }
+    }
+
+    /// <summary>ShellRect is this body's own measure now (else the fallback, the core's BodyRect).</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static bool ShellMeasured => ReadingFrame(out var body, out var frame, out var viewH) && body.TryShellRectFor(frame, viewH, out _);
+
+    /// <summary>PanelRect is this body's own measure now (else the fallback, GrownPanel of the core's ScreenRect).</summary>
+    [UnityEngine.Scripting.Preserve]
+    public static bool PanelMeasured => ReadingFrame(out var body, out var frame, out var viewH) && body.TryPanelRectFor(frame, viewH, out _);
+
+    /// <summary>PanelRect's fallback growth past ScreenRect on every side, of ScreenRect's width (the REC handset's 2 mm window margin round
+    /// its 42 mm active area).</summary>
+    public const float PanelGrowOfWidth = .048f;
+
+    /// <summary>PanelRect's fallback (pure): <paramref name="screenRect"/> grown by PanelGrowOfWidth of its width on every side; empty when
+    /// it is not laid out (4 px or less either way).</summary>
+    public static Rect GrownPanel(Rect screenRect)
+    {
+        if (screenRect.width <= 4f || screenRect.height <= 4f) return default(Rect);
+        var g = PanelGrowOfWidth * screenRect.width;
+        return new Rect(screenRect.x - g, screenRect.y - g, screenRect.width + 2f * g, screenRect.height + 2f * g);
+    }
+
+    // The readings' frame: the live body drawing for the core's layer, the core's ScreenRect (Screen px) and the screen's height.
+    static bool ReadingFrame(out FrontRoomsPhoneBody body, out Rect frame, out float viewHeight)
+    {
+        body = Current;
+        frame = default(Rect);
+        viewHeight = Screen.height;
+        if (body == null || !body.live || body.model == null || !CoreDriven || viewHeight <= 0f) return false;
+        frame = CoreLink.ScreenRect;
+        return frame.width > 4f && frame.height > 4f;
+    }
+
+    /// <summary>
+    /// The shell's box at Lift 1 for the active area framed on <paramref name="frame"/> (pixels, bottom-left origin, as the core's
+    /// ScreenRect) on a view <paramref name="viewHeight"/> pixels tall: ShellRect's measure for any frame (the tests give it the 16 Pro's
+    /// and the desktop's). False, and an empty box, without a laid-out frame or without the kit's plastic (no Prop_PhonePlastic slot, a
+    /// mesh not readable).
+    /// </summary>
+    public bool TryShellRectFor(Rect frame, float viewHeight, out Rect shell)
+    {
+        shell = default(Rect);
+        if (frame.width <= 4f || frame.height <= 4f || viewHeight <= 0f || !SolveShell(ViewDistance)) return false;
+        var d = ViewDistance;
+        var l = RegisteredPoint(frame, viewHeight, lcdSize, d, Squeezed(shellLeft));
+        var r = RegisteredPoint(frame, viewHeight, lcdSize, d, Squeezed(shellRight));
+        var b = RegisteredPoint(frame, viewHeight, lcdSize, d, shellBottom);
+        var t = RegisteredPoint(frame, viewHeight, lcdSize, d, shellTop);
+        shell = Rect.MinMaxRect(Mathf.Min(l.x, r.x), Mathf.Min(b.y, t.y), Mathf.Max(l.x, r.x), Mathf.Max(b.y, t.y));
+        return true;
+    }
+
+    /// <summary>The lit panel's box at Lift 1 for a frame, as TryShellRectFor (PanelRect's measure). False, and an empty box, without a
+    /// laid-out frame.</summary>
+    public bool TryPanelRectFor(Rect frame, float viewHeight, out Rect panel)
+    {
+        panel = default(Rect);
+        if (frame.width <= 4f || frame.height <= 4f || viewHeight <= 0f) return false;
+        var d = ViewDistance;
+        var lo = RegisteredPoint(frame, viewHeight, lcdSize, d, new Vector3(-windowHalf.x, -windowHalf.y, 0f));
+        var hi = RegisteredPoint(frame, viewHeight, lcdSize, d, new Vector3(windowHalf.x, windowHalf.y, 0f));
+        panel = Rect.MinMaxRect(Mathf.Min(lo.x, hi.x), Mathf.Min(lo.y, hi.y), Mathf.Max(lo.x, hi.x), Mathf.Max(lo.y, hi.y));
+        return true;
+    }
+
+    /// <summary>
+    /// Where a rig point (metres: x right, y up, z away from the eye; the origin the glass centre) lands on screen with the phone at
+    /// Lift 1 (pure: the tests call it): Pose's square branch with the raise done, no aside and no sway, for the active area
+    /// <paramref name="lcd"/> (metres) framed on <paramref name="frame"/> (pixels, bottom-left origin) on a view
+    /// <paramref name="viewHeight"/> pixels tall, the rig <paramref name="viewDistance"/> ahead of the eye and square to its view. The
+    /// frame's centre + (x x the stretch, y) x the pixels a metre at the panel's plane (the frame's height over the active area's,
+    /// with Pose's 0.05-1.6 view heights) x viewDistance / (viewDistance + z): the lens-shifted projection's own arithmetic.
+    /// </summary>
+    public static Vector2 RegisteredPoint(Rect frame, float viewHeight, Vector2 lcd, float viewDistance, Vector3 point)
+    {
+        var lcdAspect = lcd.x / Mathf.Max(lcd.y, 1e-4f);
+        var stretch = Mathf.Clamp(frame.width / Mathf.Max(frame.height, 1f) / lcdAspect, 1f / MaxStretch, MaxStretch);
+        var coverH = Mathf.Max(frame.height, frame.width / (lcdAspect * stretch));
+        var vh = Mathf.Max(viewHeight, 1f);
+        var h = Mathf.Clamp(coverH / vh, .05f, 1.6f);
+        var perMetre = h * vh / Mathf.Max(lcd.y, 1e-4f) * viewDistance / Mathf.Max(viewDistance + point.z, 1e-4f);
+        return new Vector2(frame.center.x + point.x * stretch * perMetre, frame.center.y + point.y * perMetre);
+    }
+
+    // A side point as the shell draws it now: past shellKeep across, the side band narrowed by the squeeze (1 in play).
+    Vector3 Squeezed(Vector3 p)
+    {
+        var ax = Mathf.Abs(p.x);
+        if (ax > shellKeep) p.x = Mathf.Sign(p.x) * (shellKeep + (ax - shellKeep) * shellSqueeze);
+        return p;
+    }
+
+    /// <summary>The kit slot of the phone's plastic body (the shell, its battery, the screen's surround, the antenna's collar).</summary>
+    public const string ShellSlot = "Prop_PhonePlastic";
+
+    // Build, once: the lit panel's half size from the kit's anchors (the window round the active area; the REC handset's 23 x 30 mm by
+    // default) and the plastic's points in the rig's frame, from the drawn level's meshes (LOD0; the kit is imported readable for
+    // SqueezeShell). Allocates its lists once, here only.
+    void ReadOutline(FrontRoomsKitLibrary.Info info)
+    {
+        if (info != null && info.TryAnchor("lcd", out var c) && info.TryAnchor("lcd_window_tr", out var w))
+        {
+            var half = new Vector2(Mathf.Abs(w.x - c.x), Mathf.Abs(w.y - c.y));
+            if (half.x > 1e-4f && half.y > 1e-4f) windowHalf = half;
+        }
+        shellPoints.Clear();
+        shellAt = -1f;
+        try
+        {
+            // the levels the phone does not draw (Build forced its LOD groups to 0)
+            var skip = new List<Renderer>();
+            foreach (var lod in lods)
+            {
+                if (lod == null) continue;
+                var levels = lod.GetLODs();
+                for (var l = 1; l < levels.Length; l++)
+                    if (levels[l].renderers != null) skip.AddRange(levels[l].renderers);
+            }
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            var mats = new List<Material>();
+            var worldToRig = rig.worldToLocalMatrix;
+            foreach (var r in renderers)
+            {
+                if (r == null || skip.Contains(r)) continue;
+                var mf = r.GetComponent<MeshFilter>();
+                var mesh = mf != null ? mf.sharedMesh : null;
+                if (mesh == null || !mesh.isReadable) continue;
+                r.GetSharedMaterials(mats);
+                var toRig = worldToRig * mf.transform.localToWorldMatrix;
+                verts.Clear();
+                mesh.GetVertices(verts);
+                var taken = new bool[verts.Count];
+                for (var s = 0; s < mesh.subMeshCount && s < mats.Count; s++)
+                {
+                    if (mats[s] == null || !mats[s].name.StartsWith(ShellSlot, StringComparison.Ordinal)) continue;
+                    tris.Clear();
+                    mesh.GetTriangles(tris, s);
+                    for (var i = 0; i < tris.Count; i++)
+                    {
+                        var v = tris[i];
+                        if (v < 0 || v >= taken.Length || taken[v]) continue;
+                        taken[v] = true;
+                        shellPoints.Add(toRig.MultiplyPoint3x4(verts[v]));
+                    }
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            // no outline is a fallback reading (BodyRect), never a failed body
+            Debug.LogException(e);
+            shellPoints.Clear();
+        }
+    }
+
+    // The shell's silhouette for the eye d metres from the rig, square to it (Lift 1): left and right the plastic points furthest out
+    // (x / (d + z): the side walls' nearest full-width points); bottom and top where the plastic stands furthest out in both outer thirds
+    // across (the antenna's collar, plastic too, stands in one third only, so the top is the shell's own). Solved once a distance (no
+    // allocation). False without the plastic.
+    bool SolveShell(float d)
+    {
+        if (shellPoints.Count == 0) return false;
+        if (shellAt >= 0f && Mathf.Abs(d - shellAt) < 1e-6f) return true;
+        float xMin = float.MaxValue, xMax = float.MinValue;
+        for (var i = 0; i < shellPoints.Count; i++)
+        {
+            var x = shellPoints[i].x;
+            if (x < xMin) xMin = x;
+            if (x > xMax) xMax = x;
+        }
+        var third = (xMax - xMin) / 3f;
+        float left = float.MaxValue, right = float.MinValue, lowL = float.MaxValue, lowR = float.MaxValue, highL = float.MinValue, highR = float.MinValue;
+        Vector3 pLeft = default(Vector3), pRight = default(Vector3), pLowL = default(Vector3), pLowR = default(Vector3), pHighL = default(Vector3), pHighR = default(Vector3);
+        for (var i = 0; i < shellPoints.Count; i++)
+        {
+            var p = shellPoints[i];
+            var q = d + p.z;
+            if (q <= 1e-4f) continue;
+            var tx = p.x / q;
+            var ty = p.y / q;
+            if (tx < left) { left = tx; pLeft = p; }
+            if (tx > right) { right = tx; pRight = p; }
+            if (p.x <= xMin + third)
+            {
+                if (ty < lowL) { lowL = ty; pLowL = p; }
+                if (ty > highL) { highL = ty; pHighL = p; }
+            }
+            if (p.x >= xMax - third)
+            {
+                if (ty < lowR) { lowR = ty; pLowR = p; }
+                if (ty > highR) { highR = ty; pHighR = p; }
+            }
+        }
+        if (left == float.MaxValue || lowL == float.MaxValue || lowR == float.MaxValue) return false;
+        shellLeft = pLeft;
+        shellRight = pRight;
+        // the higher of the two thirds' lowest points, the lower of their highest
+        shellBottom = lowL >= lowR ? pLowL : pLowR;
+        shellTop = highL <= highR ? pHighL : pHighR;
+        shellAt = d;
+        return true;
+    }
+
     // A rig point on screen. The rig, not the root: the hand's turn and WebGL's shear stand between them (the matrix is
     // exact under the shear, where Transform's own rotation is not).
     bool Project(Camera camera, Vector3 local, out Vector2 pixel)
@@ -903,6 +1594,11 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
     /// or size (a capture), so the motion is integrated once per frame.</param>
     void Pose(Camera camera, float dt)
     {
+        if (flight)
+        {
+            FlightPose(camera);
+            return;
+        }
         var camT = camera.transform;
         var eye = camT.position;
         var camRot = camT.rotation;
@@ -912,6 +1608,7 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
 
         GetFrame(pw, ph, out var frame, out var square);
         prewarp = square;
+        prewarpWeight = 1f;
         // A layout rect off the panel's own shape (the layer widens the screen at large text sizes): the phone stretches
         // across by at most MaxStretch (barely seen), and what that leaves over it takes by growing whole, so the panel
         // always covers the rect (blank panel above and below a wide rect, beside a tall one) and the phone never fattens.
@@ -1446,11 +2143,14 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         // RegisteredWeight, the panel's dots at 1 - it; while the glass turns aside at full, the layer hidden). Where the
         // view stops handing its raised screen the moment the body is registered again, the hand-over's last frames show
         // the panel's copy from a frame or two before (a picture under 50 ms old).
-        var own = aside || !swayRegistered || handover < 1f;
+        // The take shot's landed hold under the core's IN on the aside axis: the view hides its layer (aside, Lift below 1), so the panel
+        // draws the raised screen itself, at full, as while the glass turns aside.
+        var holdOwn = landedHold && CoreLink.LiftAside && CoreLink.Lift < 1f;
+        var own = aside || holdOwn || !swayRegistered || handover < 1f;
         var mask = !own ? null : RaisedMaskOverride != null ? RaisedMaskOverride : CoreLink.RaisedScreen;
         if (mask != null && !MaskSizeOk(mask)) mask = null;
         var strip = RaisedStripOverride != null ? RaisedStripOverride : CoreLink.StripTexture;
-        var weight = aside ? 1f : 1f - handover;
+        var weight = aside || holdOwn ? 1f : 1f - handover;
         if (mask != null && raisedCopy.Take(mask))
         {
             maskOk = true;
@@ -1497,7 +2197,7 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         // 10:00, (b)). Natively the phone has its own pass on layer 29, which no texture render draws.
         if (camera.targetTexture != null && camera != CameraOverride)
         {
-            if (!Supported && body != null && body.raise > 0f)
+            if (!Supported && body != null && (body.raise > 0f || body.flight))
             {
                 body.SetDrawn(false);
                 hiddenForCamera = camera;
@@ -1513,7 +2213,7 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             Debug.LogWarning("[FrontRoomsPhoneBody] the phone in hand had lost Current while live; taken back");
         }
         if (body == null || !body.isActiveAndEnabled) { missWhy = body == null ? "no phone body" : "the phone body is switched off"; return; }
-        var held = body.raise > 0f;
+        var held = body.raise > 0f || body.flight;
         if (!held && body.Charger == null) return;
         if (camera != ViewCamera()) { missWhy = "the camera drawing is not the phone's view camera"; return; }
         if (held) { viewFrame = Time.frameCount; missWhy = "the phone pass was not set up"; }
@@ -1579,7 +2279,7 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         {
             hiddenForCamera = null;
             var body = Current;
-            if (body != null) body.SetDrawn(body.raise > 0f);
+            if (body != null) body.SetDrawn(body.raise > 0f || body.flight);
         }
     }
 
@@ -2104,6 +2804,14 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             cmd.SetGlobalVector(Vignette2Id, st.vignette2);
         }
 
+        /// <summary>The panels drawn as with no grade bound (the take's dark glass, RawDark): no solve, no vignette division, exactly
+        /// what an undriven world panel gets while no phone is held (Unbind's values).</summary>
+        public static void BindRaw(IBaseCommandBuffer cmd)
+        {
+            cmd.SetGlobalVector(UnpostId, Vector4.zero);
+            cmd.SetGlobalVector(Vignette2Id, Vector4.zero);
+        }
+
         // URP's UberPost DistortUV: where the post reads the scene for an output uv.
         static Vector2 Distort(Vector2 uv, Vector4 p1, Vector4 p2)
         {
@@ -2140,6 +2848,84 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
 #if !(UNITY_WEBGL && !UNITY_EDITOR)
     static PhonePass pass;
     static GradePass gradePass;
+
+    // The renderers the phone's own pass draws, for the motion pass: the kit's, but those only in a LOD above 0 (Build forces
+    // LOD0, so its culling never draws them). Once a body (its kit never changes).
+    void ListMotionRenderers()
+    {
+        motionListed = true;
+        motionRenderers.Clear();
+        motionFilters.Clear();
+        var off = new HashSet<Renderer>();
+        foreach (var g in lods)
+        {
+            if (g == null) continue;
+            var levels = g.GetLODs();
+            for (var l = 1; l < levels.Length; l++)
+                foreach (var r in levels[l].renderers)
+                    if (r != null) off.Add(r);
+            if (levels.Length > 0)
+                foreach (var r in levels[0].renderers)
+                    if (r != null) off.Remove(r);
+        }
+        foreach (var r in renderers)
+        {
+            if (r == null || off.Contains(r)) continue;
+            motionRenderers.Add(r);
+            motionFilters.Add(r.GetComponent<MeshFilter>());
+        }
+        if (motionM.Length < motionRenderers.Count)
+        {
+            motionM = new Matrix4x4[motionRenderers.Count];
+            motionPrevM = new Matrix4x4[motionRenderers.Count];
+        }
+    }
+
+    // This frame's matrices for the motion pass, the last frame's kept (again in the same frame, for another render of the view
+    // camera, only this frame's are read again). A frame that follows no recorded frame of this camera has no last pose: it is
+    // given this frame's, so the phone reads still for that one frame. False when there is nothing to draw.
+    bool MotionStep(Camera camera, Matrix4x4 viewProjection)
+    {
+        if (!motionListed) ListMotionRenderers();
+        var n = motionRenderers.Count;
+        if (n == 0) return false;
+        var frame = Time.frameCount;
+        if (motionFrame != frame)
+        {
+            var follows = motionFrame == frame - 1 && motionCamera == camera;
+            if (follows)
+            {
+                var t = motionPrevM;
+                motionPrevM = motionM;
+                motionM = t;
+                motionPrevVP = motionVP;
+            }
+            motionPrevOk = follows;
+            motionFrame = frame;
+            motionCamera = camera;
+        }
+        for (var i = 0; i < n; i++)
+        {
+            var r = motionRenderers[i];
+            motionM[i] = r != null ? r.localToWorldMatrix : Matrix4x4.identity;
+        }
+        motionVP = viewProjection;
+        if (!motionPrevOk)
+        {
+            Array.Copy(motionM, motionPrevM, n);
+            motionPrevVP = viewProjection;
+        }
+        return true;
+    }
+
+    // The submeshes of a motion renderer's mesh as drawn now (the shell's narrowed copies keep the kit's count).
+    int MotionSubmeshes(int i)
+    {
+        var f = motionFilters[i];
+        if (f != null) return f.sharedMesh != null ? f.sharedMesh.subMeshCount : 0;
+        var s = motionRenderers[i] as SkinnedMeshRenderer;
+        return s != null && s.sharedMesh != null ? s.sharedMesh.subMeshCount : 0;
+    }
 
     /// <summary>Binds the view camera's grade for the panels before the world draws (the docked phone is drawn with it).</summary>
     sealed class GradePass : ScriptableRenderPass
@@ -2189,18 +2975,166 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             public Material dimMaterial;
             public Vector4 aoRestore;
             public PostLink.State post;
+            public bool raw;
+            public float aoWeight;
+        }
+
+        // The motion pass (see the summary): the phone's renderers once more with FrontRooms/PhoneMotion, each with its own last
+        // object-to-world matrix, into the motion-vector target (and the depth copy STP reads when that copy is a colour texture).
+        sealed class MotionData
+        {
+            public Material material;
+            public int shaderPass, count;
+            public Matrix4x4 view, proj, camView, camProj, curVP, prevVP;
+            public Renderer[] renderers = new Renderer[0];
+            public int[] submeshes = new int[0];
+            public Matrix4x4[] prevM = new Matrix4x4[0];
+            public TextureHandle depth;
         }
 
         static readonly int AoParam = Shader.PropertyToID("_AmbientOcclusionParam");
         static readonly int DimId = Shader.PropertyToID("_FR_PhoneDim");
+        static readonly int MotionCurVPId = Shader.PropertyToID("_FR_PhoneMotionCurVP");
+        static readonly int MotionPrevVPId = Shader.PropertyToID("_FR_PhoneMotionPrevVP");
+        static readonly int MotionPrevMId = Shader.PropertyToID("_FR_PhoneMotionPrevM");
         // URP's SSAO value for this renderer (Intensity 1, DirectLightingStrength 0.35), used only if the global is unset.
         static readonly Vector4 AoFallback = new Vector4(1f, 0f, 0f, .35f);
+        static readonly ProfilingSampler MotionSampler = new ProfilingSampler("FR Phone motion");
+        static Material motionMaterial;
+        static bool motionMissingTold;
 
         public PhonePass(Material punchMaterial, Material dimMaterial)
         {
             punch = punchMaterial;
             dim = dimMaterial;
             profilingSampler = new ProfilingSampler("FR Phone");
+        }
+
+        // The camera's TAA or STP jitter, as URP puts it on the left of the camera's projection: GetProjectionMatrix() is the
+        // jitter matrix (a translation in NDC, TemporalAA.CalculateJitterMatrix) x the camera's projectionMatrix (a base camera's,
+        // UniversalRenderPipeline.InitializeStackedCameraData). False, identity, when the camera is not jittered: no TAA or STP
+        // (the desktop, MSAA, FSR 1). A jitter is under half a pixel: anything larger is not one, and is left alone.
+        static bool CameraJitter(UniversalCameraData cameraData, out Matrix4x4 jitter)
+        {
+            jitter = Matrix4x4.identity;
+            var camera = cameraData.camera;
+            if (camera == null || cameraData.xr.enabled) return false;
+            var p = camera.projectionMatrix;
+            var pj = cameraData.GetProjectionMatrix();
+            // (J x P) row 0 = P row 0 + jx P row 3, row 1 = P row 1 + jy P row 3
+            var r3 = p.GetRow(3);
+            var n = Vector4.Dot(r3, r3);
+            if (n < 1e-12f) return false;
+            var jx = Vector4.Dot(pj.GetRow(0) - p.GetRow(0), r3) / n;
+            var jy = Vector4.Dot(pj.GetRow(1) - p.GetRow(1), r3) / n;
+            if (Mathf.Abs(jx) < 1e-7f && Mathf.Abs(jy) < 1e-7f) return false;
+            var w = Mathf.Max(1, cameraData.cameraTargetDescriptor.width);
+            var h = Mathf.Max(1, cameraData.cameraTargetDescriptor.height);
+            if (Mathf.Abs(jx) > 2f / w || Mathf.Abs(jy) > 2f / h) return false;
+            jitter = Matrix4x4.Translate(new Vector3(jx, jy, 0f));
+            return true;
+        }
+
+        // The motion pass can run for this camera: it is jittered (then URP has drawn its motion vectors this frame), the shader is
+        // there, and the motion-vector target and the camera's depth attachment have one size and one sample.
+        static bool MotionReady(RenderGraph renderGraph, UniversalResourceData resources, UniversalCameraData cameraData, ref Matrix4x4 jitter)
+        {
+            if (!CameraJitter(cameraData, out jitter)) return false;
+            if (!resources.motionVectorColor.IsValid() || !resources.activeDepthTexture.IsValid() || resources.isActiveTargetBackBuffer) return false;
+            if (motionMaterial == null)
+            {
+                var shader = Shader.Find(MotionShaderName);
+                if (shader == null)
+                {
+                    if (!motionMissingTold)
+                    {
+                        motionMissingTold = true;
+                        Debug.LogWarning("[FrontRoomsPhoneBody] " + MotionShaderName + " is missing: under STP the phone has no motion vectors of its own");
+                    }
+                    return false;
+                }
+                motionMaterial = CoreUtils.CreateEngineMaterial(shader);
+            }
+            var mv = renderGraph.GetTextureDesc(resources.motionVectorColor);
+            var depth = renderGraph.GetTextureDesc(resources.activeDepthTexture);
+            return mv.width == depth.width && mv.height == depth.height && depth.msaaSamples == MSAASamples.None;
+        }
+
+        // "FR Phone motion", right after the phone, with its view and jittered projection: its renderers sent to the far plane in the
+        // camera's depth attachment (FrontRooms/PhoneMotion pass 0, the phone pass's punch again), then drawn again with ZTest LEqual
+        // and ZWrite On (pass 1, or 2 with the depth copy), so each of the phone's pixels ends with its nearest surface, whatever stands
+        // in the world, and no other pixel is touched. Into the motion-vector target: this frame's position under the unjittered view
+        // and projection (the pre-warp and the lens shift in it) less the last frame's, in URP's convention (CameraMotionVectors.shader,
+        // ObjectMotionVectors.hlsl). Into the depth copy STP reads (when it is a colour texture, R32F): the phone's own depth, near, so
+        // STP's nearest-depth picks take the phone's motion at its edges. The attachment keeps the phone's depth (the glass's now too);
+        // nothing after this reads it but URP's own end-of-frame copies.
+        void RecordMotion(RenderGraph renderGraph, UniversalResourceData resources, UniversalCameraData cameraData, Matrix4x4 proj, Matrix4x4 jitter)
+        {
+            var b = body;
+            var view = b.viewMatrix;
+            if (!b.MotionStep(cameraData.camera, GL.GetGPUProjectionMatrix(proj, true) * view)) return;
+            var writeDepth = false;
+            if (resources.cameraDepthTexture.IsValid())
+            {
+                var mv = renderGraph.GetTextureDesc(resources.motionVectorColor);
+                var copy = renderGraph.GetTextureDesc(resources.cameraDepthTexture);
+                writeDepth = !UnityEngine.Experimental.Rendering.GraphicsFormatUtility.IsDepthStencilFormat(copy.format)
+                    && copy.width == mv.width && copy.height == mv.height && copy.msaaSamples == MSAASamples.None;
+            }
+            using (var builder = renderGraph.AddRasterRenderPass<MotionData>("FR Phone motion", out var m, MotionSampler))
+            {
+                builder.SetRenderAttachment(resources.motionVectorColor, 0, AccessFlags.ReadWrite);
+                if (writeDepth) builder.SetRenderAttachment(resources.cameraDepthTexture, 1, AccessFlags.ReadWrite);
+                builder.SetRenderAttachmentDepth(resources.activeDepthTexture, AccessFlags.ReadWrite);
+                m.material = motionMaterial;
+                m.shaderPass = writeDepth ? 2 : 1;
+                m.view = view;
+                m.proj = jitter * proj;
+                m.camView = cameraData.GetViewMatrix();
+                m.camProj = cameraData.GetProjectionMatrix();
+                m.curVP = b.motionVP;
+                m.prevVP = b.motionPrevVP;
+                m.depth = resources.activeDepthTexture;
+                var n = b.motionRenderers.Count;
+                if (m.renderers.Length < n)
+                {
+                    m.renderers = new Renderer[n];
+                    m.submeshes = new int[n];
+                    m.prevM = new Matrix4x4[n];
+                }
+                m.count = 0;
+                for (var i = 0; i < n; i++)
+                {
+                    var r = b.motionRenderers[i];
+                    if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || r.gameObject.layer != Layer) continue;
+                    var subs = b.MotionSubmeshes(i);
+                    if (subs <= 0) continue;
+                    m.renderers[m.count] = r;
+                    m.submeshes[m.count] = subs;
+                    m.prevM[m.count] = b.motionPrevM[i];
+                    m.count++;
+                }
+                MotionFramesForTools++;
+                if (writeDepth) MotionDepthFramesForTools++;
+                builder.AllowPassCulling(false);
+                builder.AllowGlobalStateModification(true);
+                builder.SetRenderFunc((MotionData d, RasterGraphContext ctx) =>
+                {
+                    var cmd = ctx.cmd;
+                    var yFlip = ctx.GetTextureUVOrigin(d.depth) == TextureUVOrigin.BottomLeft;
+                    cmd.SetGlobalMatrix(MotionCurVPId, d.curVP);
+                    cmd.SetGlobalMatrix(MotionPrevVPId, d.prevVP);
+                    RenderingUtils.SetViewAndProjectionMatrices(cmd, d.view, GL.GetGPUProjectionMatrix(d.proj, yFlip), false);
+                    for (var i = 0; i < d.count; i++)
+                        for (var s = 0; s < d.submeshes[i]; s++) cmd.DrawRenderer(d.renderers[i], d.material, s, 0);
+                    for (var i = 0; i < d.count; i++)
+                    {
+                        cmd.SetGlobalMatrix(MotionPrevMId, d.prevM[i]);
+                        for (var s = 0; s < d.submeshes[i]; s++) cmd.DrawRenderer(d.renderers[i], d.material, s, d.shaderPass);
+                    }
+                    RenderingUtils.SetViewAndProjectionMatrices(cmd, d.camView, GL.GetGPUProjectionMatrix(d.camProj, yFlip), false);
+                });
+            }
         }
 
         public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
@@ -2212,6 +3146,10 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
             if (body == null || body.cullCamera != cameraData.camera || body.cullFrame != Time.frameCount || !body.poseValid) { missWhy = "the phone pass saw no pose for this camera and frame"; return; }
             if (!resources.activeColorTexture.IsValid() || !resources.activeDepthTexture.IsValid()) { missWhy = "the camera had no colour or depth target for the phone pass"; return; }
             passFrame = Time.frameCount;
+            // STP or TAA on this camera: the phone takes the camera's jitter and the motion pass follows (see the summary)
+            var jitter = Matrix4x4.identity;
+            var motion = WriteMotionVectorsForTools && MotionReady(renderGraph, resources, cameraData, ref jitter);
+            var unjittered = Matrix4x4.identity;
             using (var builder = renderGraph.AddRasterRenderPass<PassData>("FR Phone", out var data, profilingSampler))
             {
                 builder.SetRenderAttachment(resources.activeColorTexture, 0, AccessFlags.ReadWrite);
@@ -2237,11 +3175,17 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
                 if (data.post.graded) builder.UseTexture(data.post.lut);
                 data.view = body.viewMatrix;
                 // framed for the layer: pre-warped by the post's lens distortion, so it lands on the layer's rect
-                data.proj = body.prewarp ? PostLink.Prewarp(body.frameNdc, data.post) * body.projMatrix : body.projMatrix;
+                unjittered = body.prewarp ? Weighted(PostLink.Prewarp(body.frameNdc, data.post), body.prewarpWeight) * body.projMatrix : body.projMatrix;
+                // jittered as the camera is (STP's history expects every pixel there), only while the motion pass follows
+                data.proj = motion ? jitter * unjittered : unjittered;
                 data.camView = cameraData.GetViewMatrix();
                 data.camProj = cameraData.GetProjectionMatrix();
                 data.dim = body.dimNow;
                 data.dimMaterial = dim;
+                data.raw = body.RawDark;
+                // the take's flight: the drawn phone takes the screen-space AO by the stand-in's share (at s = 0 the AO at its pixels is
+                // the stand-in's own, the world handset's), none after; the camera's own value is the restore
+                data.aoWeight = body.flight && body.flightStandIn != null ? FlightStandInScale(body.flightS, body.flightStandInUntil) : 0f;
                 var ao = Shader.GetGlobalVector(AoParam);
                 data.aoRestore = ao == Vector4.zero ? AoFallback : ao;
                 builder.AllowPassCulling(false);
@@ -2254,17 +3198,19 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
                         cmd.SetGlobalFloat(DimId, d.dim);
                         cmd.DrawProcedural(Matrix4x4.identity, d.dimMaterial, 0, MeshTopology.Triangles, 3, 1);
                     }
-                    PostLink.Bind(cmd, d.post);
+                    if (d.raw) PostLink.BindRaw(cmd);
+                    else PostLink.Bind(cmd, d.post);
                     var yFlip = ctx.GetTextureUVOrigin(d.color) == TextureUVOrigin.BottomLeft;
                     RenderingUtils.SetViewAndProjectionMatrices(cmd, d.view, GL.GetGPUProjectionMatrix(d.proj, yFlip), false);
                     cmd.DrawRendererList(d.punch);
-                    cmd.SetGlobalVector(AoParam, Vector4.zero);
+                    cmd.SetGlobalVector(AoParam, d.aoWeight > 0f ? new Vector4(d.aoRestore.x * d.aoWeight, d.aoRestore.y, d.aoRestore.z, d.aoRestore.w) : Vector4.zero);
                     cmd.DrawRendererList(d.opaque);
                     cmd.DrawRendererList(d.transparent);
                     cmd.SetGlobalVector(AoParam, d.aoRestore);
                     RenderingUtils.SetViewAndProjectionMatrices(cmd, d.camView, GL.GetGPUProjectionMatrix(d.camProj, yFlip), false);
                 });
             }
+            if (motion) RecordMotion(renderGraph, resources, cameraData, unjittered, jitter);
         }
     }
 #endif

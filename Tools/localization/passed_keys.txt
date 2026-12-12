@@ -228,6 +228,9 @@ DN
 {0}  BACK
 {0}  ALL DEFAULTS
 {0}  END RUN
+{0}  APPLY
+{0}  KEEP
+{0}  REVERT
 PRESS A BUTTON
 # The in-game phone's words that reach T through a variable (97 §3, §3.1, §5; checked against the core in main, 2026-12-03).
 PHONE
@@ -277,7 +280,6 @@ NO SVC
 PUT AWAY
 # Constants passed to T (localization 2026-12-09): KeyHud TWO-KEYS, the reception prompts, the caption and the ULTRA note.
 KEY AT SECURITY DESK
-SIGN IN AT THE TERMINAL
 DOOR KEY
 OPENS THE LOBBY DOORS
 READ THE EVACUATION PLAN
@@ -286,3 +288,46 @@ AS HIGH
 AFTER HOURS · SIGN IN AT THE TERMINAL BEHIND THE DESK →
 MATCH LINE — SEE SHEET A-{0}
 SCALE: {0}
+UNLOCK AT TERMINAL
+SIGN IN
+READ CARD
+DEFAULT
+# localization 2026-12-11 step 12: plain literals their callers send through T (FrontRoomsKeyMapView.cs SprintNote / SlowNote and their sentences, .Pad.cs SLOW callout), so the checker counts them
+HOLD · UNHEARD
+TOGGLE · UNHEARD
+TOGGLE · QUIET STEPS
+Press it to run, forward only, and again to walk; stopping walks too. Running is loud: it carries further than a walk.
+Press it to walk slowly, and again to walk; a run ends it too. Slow steps are not heard; a normal walk is. A door still makes a sound.
+Hold it to walk slowly at any tilt. Slow steps are not heard; a normal walk is. A door still makes a sound.
+Press it to walk slowly at any tilt, and again to walk; a run ends it too. Slow steps are not heard; a normal walk is. A door still makes a sound.
+# localization 2026-12-11 step 16: the EGRESS READ text's templates (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say()), so the checker counts them; ', ' is the separator, with its space
+THROUGH THE DOOR AHEAD
+THROUGH THE DOOR ON YOUR LEFT
+THROUGH THE DOOR BEHIND YOU
+THROUGH THE DOOR ON YOUR RIGHT
+THROUGH THE OPENING AHEAD
+THROUGH THE OPENING ON YOUR LEFT
+THROUGH THE OPENING BEHIND YOU
+THROUGH THE OPENING ON YOUR RIGHT
+GO AHEAD
+GO LEFT
+TURN AROUND
+GO RIGHT
+THEN 1 ROOM EAST
+THEN 1 ROOM NORTH
+THEN 1 ROOM WEST
+THEN 1 ROOM SOUTH
+THEN {0} ROOMS EAST
+THEN {0} ROOMS NORTH
+THEN {0} ROOMS WEST
+THEN {0} ROOMS SOUTH
+THEN AS SHOWN
+, 
+EXIT: {0}.
+SECURITY DESK: {0}.
+THE WAY GOES ON: {0}; SEE SHEET A-{1}.
+DOOR MARKED IN RED: {0}.
+LEVEL 0 · SHEET A-{0} · PRINTED 11/89
+LEVEL B{0} · SHEET A-{1} · PRINTED 11/89
+LEVEL B10+ · SHEET A-{0} · PRINTED 11/89
+DOOR MARKED IN RED (the way goes on through it)

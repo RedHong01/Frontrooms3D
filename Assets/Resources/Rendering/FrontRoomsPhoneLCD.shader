@@ -42,8 +42,10 @@
 //               reflection and the sheen held back by the share of the panel the layer would keep). The dock's mode 2
 //               is unchanged. What the shader cannot match is the post (bloom, grain, aberration) and the resolution,
 //               which the layer, drawn after post at native resolution, does not get. Mode 3 also carries the held phone
-//               while it sways off its registered pose (walking, a turn; the A78 revision of 12-05), its dots weighted by
-//               _RaisedWeight against the bare field for the three-frame hand-over with the layer.
+//               while it sways off its registered pose (walking, a turn; the A78 revision of 12-05), and the three-frame
+//               hand-over with the layer: _RaisedWeight is the panel's share (the layer at 1 - it), the panel's dots
+//               stay whole and are mixed with the bare field in linear light so that the two add up to one picture
+//               (Frag, the glare's block; sheet 2's finding of 12-11).
 //               The panel's response (PHONE_SCREEN_SPEC 2.4, Red 12-09 16:37; FrontRoomsPhoneLcd.Response): in modes 2
 //               and 3 _ContentTex is then the response's shown ink, a float texture whose G is 1 and whose R is
 //               the ink as it stands (a fraction while a dot changes); FRPhoneMaskDot reads it as it is, and a mask
@@ -83,7 +85,7 @@ Shader "FrontRooms/PhoneLCD"
         _StripTex ("Strip (modes 2, 3): R lit, G ghost", 2D) = "black" {}
         _ContentMode ("Content: 0 field, 1 field and off-dot tint, 2 whole screen, 3 raised (the layer's shading)", Float) = 0
         _RaisedTurn ("Raised (mode 3): 0 square to the view .. 1 turned (C#)", Range(0, 1)) = 0
-        _RaisedWeight ("Raised (mode 3): the panel's own dots against the bare field, the layer's hand-over (C#)", Range(0, 1)) = 1
+        _RaisedWeight ("Raised (mode 3): the panel's share of the hand-over, the layer at 1 - this (C#)", Range(0, 1)) = 1
         _Dots ("Dots: x, y; z, w = 1/x, 1/y", Vector) = (144, 192, 0.0069444444, 0.0052083333)
         _ActiveRect ("Active area in window UV: min xy, max zw", Vector) = (0.0434783, 0.0333333, 0.9565217, 0.9666667)
         _WindowMM ("Window: x w mm, y h mm, z recess mm, w unused", Vector) = (46.0, 60.0, 1.4, 0.55)
@@ -455,16 +457,17 @@ Shader "FrontRooms/PhoneLCD"
                 UNITY_BRANCH
                 if (raised > 0.5)
                     g = FRPD_Gauss(floor(p / w));
-                // mode 3 while the held phone sways (A78 revision, 12-05): the panel's own dots against the bare field by
-                // _RaisedWeight, the layer drawing at 1 - weight, three frames each way at the hand-over (FrontRoomsPhoneBody.
-                // RegisteredWeight); 1 while the glass turns aside, the layer hidden. At 0 this is mode 0's field exactly.
+                // mode 3 while the held phone sways (A78 revision, 12-05) and through the hand-over with the layer, three
+                // frames each way (FrontRoomsPhoneBody.RegisteredWeight: the layer at RW, this panel's share _RaisedWeight =
+                // 1 - RW; 1 while the glass turns aside, the layer hidden): the panel's own dots whole, mixed with the bare
+                // field below (the glare's block) so that the two add up to one picture. At 0 this is mode 0's field exactly.
                 UNITY_BRANCH
                 if (raised > 0.5)
                 {
-                    float wr = saturate((float)_RaisedWeight);
-                    cov *= wr;
-                    strip *= wr;
-                    g *= wr;
+                    float whole = _RaisedWeight > 0.0h ? 1.0 : 0.0;
+                    cov *= whole;
+                    strip *= whole;
+                    g *= whole;
                 }
 
                 // The screen in its look(s), display colour, and the light that puts it on screen through the post.
@@ -479,6 +482,34 @@ Shader "FrontRooms/PhoneLCD"
                 float3 shownB = FRPD_Backlit(B, FRPD_Shade(B, cov.x, cov.y, strip.r, strip.g, g, vB), b);
                 float3 shown = lerp(shownA, shownB, saturate(_Look));
                 half alive = (half)(1.0 - saturate(_Dead));
+                // mode 3: the glare (the sheen and the window's reflection, below) held back where the layer would cover
+                // the panel, by the share of the panel its premultiplied dots keep (FRPD_Over), as on the layer's glass:
+                // under look A's ink about 0.02, over the field and B's lit dots all of it.
+                // The hand-over (0 < _RaisedWeight < 1; sheet 2's finding of 12-11): the layer is no plain alpha over this
+                // panel. Its dots are premultiplied for the bare field under them (FRPD_Over, linear light: src = want -
+                // keep x under, coverage 1 - keep) and its alpha RW scales both, so it keeps share = wr + (1 - wr) x keep of
+                // whatever the panel shows (wr = 1 - RW). The panel's dots scaled by wr before the shading (a lerp in display
+                // terms) had left look A's ink up to 64 levels paler and B's lit dots up to 25 darker than either picture
+                // alone, two frames each way; dots whole under it would double B's light. So the panel shows the bare field
+                // and its whole picture mixed in linear light at wr / share, and its glare at keep / share: RW x src plus
+                // share x the panel is then the picture and its glare as at either end, at every weight (offline model:
+                // W/structures_assets/phone_lcd_response/fix/build/crossfade_model.py). At 1 and at 0 nothing changes.
+                half keepGlare = 1.0h;
+                UNITY_BRANCH
+                if (raised > 0.5 && alive > 0.0h)
+                {
+                    float3 under = lerp(FRPD_Panel(A, vA, b), FRPD_Panel(B, vB, b), saturate(_Look));
+                    float keep = 1.0 - FRPD_Over(shown, under).a;
+                    float wr = saturate((float)_RaisedWeight);
+                    UNITY_BRANCH
+                    if (wr > 0.0 && wr < 1.0)
+                    {
+                        float share = wr + (1.0 - wr) * keep;
+                        shown = FRPD_ToDisplay(lerp(FRPD_ToLinear(under), FRPD_ToLinear(shown), wr / share));
+                        keep /= share;
+                    }
+                    keepGlare = (half)keep;
+                }
                 float3 light = float3(0, 0, 0);
                 UNITY_BRANCH
                 if (alive > 0.0h)
@@ -488,16 +519,6 @@ Shader "FrontRooms/PhoneLCD"
                     float3 vig = FRPhoneCameraVignette(screenUV);
                     float3 cap = _FR_PhoneUnpost.y > 0.5 ? vig : float3(1e4, 1e4, 1e4);
                     light = FRPhoneUnpost(shown, cap) / vig * alive;
-                }
-                // mode 3: the glare (the sheen and the window's reflection, below) held back where the layer would cover
-                // the panel, by the share of the panel its premultiplied dots keep (FRPD_Over), as on the layer's glass:
-                // under look A's ink about 0.02, over the field and B's lit dots all of it
-                half keepGlare = 1.0h;
-                UNITY_BRANCH
-                if (raised > 0.5 && alive > 0.0h)
-                {
-                    float3 under = lerp(FRPD_Panel(A, vA, b), FRPD_Panel(B, vB, b), saturate(_Look));
-                    keepGlare = (half)(1.0 - FRPD_Over(shown, under).a);
                 }
 
                 // The unlit panel (dead): the EL sheet's pale phosphor behind the clear, undriven crystal, with a fine

@@ -86,10 +86,21 @@ public sealed class FrontRoomsRelayCall
     public readonly bool Explicit;
     public readonly bool Queued;
     public readonly float AttentionAtCall;
+    /// <summary>TR5: an Attention call's loudest kind, the one that added most to Attention since it last rested (the policy's LoudestSinceRest at the call); null for every other cause, or with nothing heard.</summary>
+    public readonly FrontRoomsRelayDisturbanceKind? Loudest;
+    /// <summary>TR5: a Device or Handoff call's device id as tripped ("glass", "station", ...), kept through the queued slot; null when none was given.</summary>
+    public readonly string DeviceId;
 
     public FrontRoomsRelayCall(Vector3 estimate, int errorCells,
         FrontRoomsRelayCallCause cause, bool explicitCall, bool queued,
         float attentionAtCall)
+        : this(estimate, errorCells, cause, explicitCall, queued, attentionAtCall, null, null)
+    {
+    }
+
+    public FrontRoomsRelayCall(Vector3 estimate, int errorCells,
+        FrontRoomsRelayCallCause cause, bool explicitCall, bool queued,
+        float attentionAtCall, FrontRoomsRelayDisturbanceKind? loudest, string deviceId)
     {
         Estimate = estimate;
         ErrorCells = Mathf.Max(0, errorCells);
@@ -97,7 +108,13 @@ public sealed class FrontRoomsRelayCall
         Explicit = explicitCall;
         Queued = queued;
         AttentionAtCall = attentionAtCall;
+        Loudest = loudest;
+        DeviceId = deviceId;
     }
+
+    /// <summary>The same call at another estimate (a placement's): its cause, flags, loudest kind and device id kept (TR5).</summary>
+    public FrontRoomsRelayCall At(Vector3 estimate, int errorCells) =>
+        new FrontRoomsRelayCall(estimate, errorCells, Cause, Explicit, Queued, AttentionAtCall, Loudest, DeviceId);
 }
 
 /// <summary>
@@ -228,6 +245,15 @@ public sealed class FrontRoomsRelayDirectorPolicy
     bool lockOnCounted;
 #endif
     int currentStage;
+    // A97 item 8 (50_lamp_territory.md 4.2): the run's learning window is open (the director's FrontRoomsLearningWindow sets it).
+    bool learningWindow;
+    // TR5: what each disturbance kind has added to Attention since the meter last rested (by kind), each kind's latest gain in
+    // order (a tie goes to the later), and whether anything is held.
+    static readonly int KindSlots = KindSlotCount();
+    readonly float[] restGain = new float[KindSlots];
+    readonly int[] restOrder = new int[KindSlots];
+    int restClock;
+    bool restHeard;
 
     public FrontRoomsRelayDirectorPhase Phase { get; private set; }
     public float Attention => attention;
@@ -254,6 +280,61 @@ public sealed class FrontRoomsRelayDirectorPolicy
     /// <summary>Why the current or last FADE began (GiveUp: the give-up beat's own).</summary>
     public FrontRoomsRelayAwayReason FadeReason => fadeReason;
 
+    /// <summary>A97 item 8 (50_lamp_territory.md 4.2): the run's learning window is open (SetLearningWindow): DrySpellLimit is its shorter one.</summary>
+    public bool LearningWindow => learningWindow;
+
+    /// <summary>
+    /// TR5 (the caught card's WHY): the disturbance kind that added most to Attention since the meter last rested, or null with
+    /// nothing heard. The meter rests at Arm, at Disarm and at an Away (Attention back to its initial value, RELAX after it), and
+    /// when BUILD-UP's decay brings it back down to that value or below: what was heard before no longer counts. A PENDING drop
+    /// is no rest. Each gain counts what it really added (less at the maxAttention clamp); a tie goes to the kind that added
+    /// last. An Attention call carries it (FrontRoomsRelayCall.Loudest).
+    /// </summary>
+    public FrontRoomsRelayDisturbanceKind? LoudestSinceRest
+    {
+        get
+        {
+            var best = -1;
+            for (var i = 0; i < restGain.Length; i++)
+            {
+                if (restGain[i] <= 0f) continue;
+                if (best < 0 || restGain[i] > restGain[best] + RestTieMargin
+                    || (restGain[i] >= restGain[best] - RestTieMargin && restOrder[i] > restOrder[best])) best = i;
+            }
+            return best < 0 ? (FrontRoomsRelayDisturbanceKind?)null : (FrontRoomsRelayDisturbanceKind)best;
+        }
+    }
+
+    /// <summary>TR5: what <paramref name="kind"/> has added to Attention since the meter last rested (LoudestSinceRest).</summary>
+    public float GainSinceRest(FrontRoomsRelayDisturbanceKind kind)
+    {
+        var i = (int)kind;
+        return i >= 0 && i < restGain.Length ? restGain[i] : 0f;
+    }
+
+    // TR5: two kinds' gains this close are a tie.
+    const float RestTieMargin = 1e-3f;
+
+    /// <summary>
+    /// The dry spell's limit now (BUILD-UP with no call this long: the quiet-player sweep): the tier's drySpellSeconds; while the
+    /// learning window is open, FrontRoomsLearningWindow.DrySpellSeconds(tier) (T1 120 s ... T5 140 s) or the tier's own, whichever
+    /// is less. The rules' rows are never changed: the window is read here only.
+    /// </summary>
+    public float DrySpellLimit
+    {
+        get
+        {
+            var today = rules.At(rules.drySpellSeconds, tier, 240f);
+            return learningWindow ? Mathf.Min(today, FrontRoomsLearningWindow.DrySpellSeconds(tier)) : today;
+        }
+    }
+
+    /// <summary>A97 item 8: the director sets it as the run's learning window opens and closes. Like the tier, Arm and Disarm keep it.</summary>
+    public void SetLearningWindow(bool open)
+    {
+        learningWindow = open;
+    }
+
     /// <summary>
     /// RELAY 6 (V3b): an on-map device call may re-dispatch now: armed, the Relay on the map, no first call held, the
     /// encounter's budget not spent, and the phase ENCOUNTER or SUSTAIN, or the give-up beat's own FADE (its patrol is still
@@ -274,10 +355,11 @@ public sealed class FrontRoomsRelayDirectorPolicy
     {
         if (!CanRedispatch) return null;
         redispatches++;
-        var device = new FrontRoomsRelayCall(point, 0, FrontRoomsRelayCallCause.Device, true, false, attention);
+        // TR5: both calls carry the device's id (a handoff's names its visit on the caught card).
+        var device = new FrontRoomsRelayCall(point, 0, FrontRoomsRelayCallCause.Device, true, false, attention, null, deviceId);
         DeviceTriggered?.Invoke(device);
         if (Phase == FrontRoomsRelayDirectorPhase.Fade) SetPhase(FrontRoomsRelayDirectorPhase.Encounter);
-        var call = handoff ? new FrontRoomsRelayCall(point, 0, FrontRoomsRelayCallCause.Handoff, true, false, attention) : device;
+        var call = handoff ? new FrontRoomsRelayCall(point, 0, FrontRoomsRelayCallCause.Handoff, true, false, attention, null, deviceId) : device;
         Called?.Invoke(call);
         DispatchRequested?.Invoke(call);
         return call;
@@ -327,6 +409,8 @@ public sealed class FrontRoomsRelayDirectorPolicy
         armed = true;
         firstRunGrace = true;
         attention = rules.initialAttention;
+        // TR5: a guard with Attention's own reset: nothing can be heard while unarmed and Disarm rests the meter, so it is a no-op today.
+        RestMeter();
         pressure = 0f;
         drySpell = 0f;
         relaxRemaining = Mathf.Max(0f, rules.firstRunGraceSeconds);
@@ -357,6 +441,7 @@ public sealed class FrontRoomsRelayDirectorPolicy
         disturbances.Clear();
         lastGainTime = float.NegativeInfinity;
         attention = rules.initialAttention;
+        RestMeter();
         pressure = 0f;
         drySpell = 0f;
         relaxRemaining = 0f;
@@ -385,8 +470,9 @@ public sealed class FrontRoomsRelayDirectorPolicy
         firstCallHeld = value;
         if (value || !armed || !queuedDevice || onMap || pending != null) return;
         if (Phase != FrontRoomsRelayDirectorPhase.Relax && Phase != FrontRoomsRelayDirectorPhase.BuildUp) return;
+        // TR5: the queued call keeps its device's id.
         var queued = new FrontRoomsRelayCall(queuedPoint, 0, FrontRoomsRelayCallCause.Device,
-            true, true, attention);
+            true, true, attention, null, queuedDeviceId);
         queuedDevice = false;
         queuedDeviceId = null;
         BeginPending(queued);
@@ -415,7 +501,8 @@ public sealed class FrontRoomsRelayDirectorPolicy
     {
         if (!armed || !queuedDevice || onMap || pending != null || firstCallHeld) return false;
         if (Phase != FrontRoomsRelayDirectorPhase.Relax && Phase != FrontRoomsRelayDirectorPhase.BuildUp) return false;
-        var queued = new FrontRoomsRelayCall(queuedPoint, 0, FrontRoomsRelayCallCause.Device, true, true, attention);
+        // TR5: the queued call keeps its device's id.
+        var queued = new FrontRoomsRelayCall(queuedPoint, 0, FrontRoomsRelayCallCause.Device, true, true, attention, null, queuedDeviceId);
         queuedDevice = false;
         queuedDeviceId = null;
         BeginPending(queued);
@@ -458,12 +545,17 @@ public sealed class FrontRoomsRelayDirectorPolicy
         if (Phase == FrontRoomsRelayDirectorPhase.BuildUp)
         {
             if (!float.IsNegativeInfinity(lastGainTime) && now - lastGainTime >= 3f)
+            {
                 attention = Mathf.Max(0f, attention - rules.At(rules.attentionDecay, tier, 0f) * dt);
+                // TR5: decayed back to its resting value the meter has rested: what was heard before no longer counts.
+                if (attention <= rules.initialAttention) RestMeter();
+            }
 
             if (!inSanctuary && !firstCallHeld)
             {
                 drySpell += dt;
-                var dryLimit = rules.At(rules.drySpellSeconds, tier, 240f);
+                // A97 item 8: the learning window's shorter dry spell while it is open (DrySpellLimit).
+                var dryLimit = DrySpellLimit;
                 if (drySpell >= dryLimit) RequestSweep();
             }
 
@@ -534,8 +626,11 @@ public sealed class FrontRoomsRelayDirectorPolicy
         if (sanctuary || inSanctuary) gain = 0f;
         if (gain <= 0f) return;
 
+        var before = attention;
         attention = Mathf.Clamp(attention + gain, 0f, rules.maxAttention);
         lastGainTime = now;
+        // TR5: what this kind really added since the meter last rested (LoudestSinceRest).
+        NoteRestGain(kind, attention - before);
         disturbances.Add(new Disturbance { point = point, weight = gain, errorCells = ErrorCells(kind), time = now });
         if (Phase == FrontRoomsRelayDirectorPhase.BuildUp && attention >= rules.At(rules.callThreshold, tier, 60f))
             RequestAttentionCall();
@@ -547,8 +642,9 @@ public sealed class FrontRoomsRelayDirectorPolicy
     public bool DeviceTrigger(Vector3 point, string deviceId = null)
     {
         if (!armed) return false;
+        // TR5: the call carries the device's id, pending or queued.
         var call = new FrontRoomsRelayCall(point, 0, FrontRoomsRelayCallCause.Device,
-            true, false, attention);
+            true, false, attention, null, deviceId);
         DeviceTriggered?.Invoke(call);
         if (!onMap && !firstCallHeld && Phase != FrontRoomsRelayDirectorPhase.Pending && Phase != FrontRoomsRelayDirectorPhase.Fade)
         {
@@ -560,7 +656,7 @@ public sealed class FrontRoomsRelayDirectorPolicy
         queuedPoint = point;
         queuedDeviceId = deviceId;
         CallQueued?.Invoke(new FrontRoomsRelayCall(point, 0, FrontRoomsRelayCallCause.Device,
-            true, true, attention));
+            true, true, attention, null, deviceId));
         return false;
     }
 
@@ -572,8 +668,9 @@ public sealed class FrontRoomsRelayDirectorPolicy
         if (!accepted) return false;
 
         var call = pending;
+        // TR5: At keeps the call's loudest kind and device id.
         if (estimate != default(Vector3))
-            call = new FrontRoomsRelayCall(estimate, errorCells, call.Cause, call.Explicit, call.Queued, call.AttentionAtCall);
+            call = call.At(estimate, errorCells);
         pending = null;
         pendingTime = 0f;
         drySpell = 0f;
@@ -703,6 +800,7 @@ public sealed class FrontRoomsRelayDirectorPolicy
         redispatches = 0;
         currentChaseTime = 0f;
         attention = rules.initialAttention;
+        RestMeter();
         drySpell = 0f;
         relaxRemaining = rules.At(rules.relaxSeconds, tier, 100f);
         if (reason == FrontRoomsRelayAwayReason.UnbuiltCell)
@@ -713,8 +811,9 @@ public sealed class FrontRoomsRelayDirectorPolicy
         // A held first call keeps it queued until HoldFirstCall(false).
         if (queuedDevice && !firstCallHeld)
         {
+            // TR5: the queued call keeps its device's id.
             var queued = new FrontRoomsRelayCall(queuedPoint, 0, FrontRoomsRelayCallCause.Device,
-                true, true, attention);
+                true, true, attention, null, queuedDeviceId);
             queuedDevice = false;
             queuedDeviceId = null;
             // Device calls are allowed to leave RELAX immediately.  The
@@ -727,8 +826,9 @@ public sealed class FrontRoomsRelayDirectorPolicy
     {
         if (Phase != FrontRoomsRelayDirectorPhase.BuildUp || onMap || pending != null || firstCallHeld) return;
         var estimate = EstimateRecent(out var error);
+        // TR5: the call carries the kind that added most to the meter since it last rested.
         BeginPending(new FrontRoomsRelayCall(estimate, error, FrontRoomsRelayCallCause.Attention,
-            false, false, attention));
+            false, false, attention, LoudestSinceRest, null));
     }
 
     void RequestSweep()
@@ -761,6 +861,8 @@ public sealed class FrontRoomsRelayDirectorPolicy
         {
             queuedDevice = true;
             queuedPoint = dropped.Estimate;
+            // TR5: the slot holds the dropped call again, its device's id with its point.
+            queuedDeviceId = dropped.DeviceId;
         }
     }
 
@@ -859,5 +961,33 @@ public sealed class FrontRoomsRelayDirectorPolicy
     {
         for (var i = disturbances.Count - 1; i >= 0; i--)
             if (now - disturbances[i].time > 10f) disturbances.RemoveAt(i);
+    }
+
+    // TR5: a gain that really added to the meter, under its kind (LoudestSinceRest).
+    void NoteRestGain(FrontRoomsRelayDisturbanceKind kind, float added)
+    {
+        var i = (int)kind;
+        if (added <= 0f || i < 0 || i >= restGain.Length) return;
+        restGain[i] += added;
+        restOrder[i] = ++restClock;
+        restHeard = true;
+    }
+
+    // TR5: the meter rested (LoudestSinceRest): nothing heard before counts.
+    void RestMeter()
+    {
+        if (!restHeard) return;
+        Array.Clear(restGain, 0, restGain.Length);
+        Array.Clear(restOrder, 0, restOrder.Length);
+        restHeard = false;
+    }
+
+    // TR5: one slot per disturbance kind (the enum is append only).
+    static int KindSlotCount()
+    {
+        var max = 0;
+        foreach (FrontRoomsRelayDisturbanceKind kind in Enum.GetValues(typeof(FrontRoomsRelayDisturbanceKind)))
+            max = Mathf.Max(max, (int)kind);
+        return max + 1;
     }
 }

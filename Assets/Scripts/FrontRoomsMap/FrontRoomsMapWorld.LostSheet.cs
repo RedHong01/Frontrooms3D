@@ -9,6 +9,13 @@ using UnityEngine;
 /// section 2, filled field by field as design.txt 2.7 says). Read only: nothing here builds, shifts or generates a chunk (a side
 /// toward a chunk not built is the seed's border rule, FrontRoomsWayfinding.FrontierEdgeOf). ChunkBuiltAt is the one new event
 /// (raised by Build once a chunk is registered), so a seen sheet hangs again when its wall's chunk comes back at the same revision.
+/// v2 (20_design.md section 10 item 3): the lost sheet's own input, LostSheetInput, ends the route at a key door when the goal is
+/// not reached inside the window (EndAtKeyDoor); EgressInput, which the office terminals' FLOOR PLAN page also reads, is unchanged.
+/// v3 (the game visual line's composition, 2026-12-11): the lost sheet's window moves, same size and turn (LostSheetWindow), so
+/// YOU ARE HERE, SheetReaderInset cells in from every edge, and the goal fit when they can, else the longest run of the route
+/// does (and with it the farthest key door any window could show). The field's dead end never moves it, and a moved window that
+/// would end the route short of its edge with no door is not taken (LostSheetInput keeps the centred one and its MATCH LINE).
+/// EgressInput keeps WindowFor's centred window.
 /// </summary>
 public sealed partial class FrontRoomsMapWorld
 {
@@ -205,10 +212,15 @@ public sealed partial class FrontRoomsMapWorld
     /// stands; edges toward a chunk not built by the seed's border rule; door bits in map terms; arch spans), the calm route from
     /// the reader's cell to the goal or the first cell outside the window, the goal (the station's TV, else N), the EXIT, the floor.
     /// </summary>
-    public FrontRoomsEgressSheet.Input EgressInput(GridCoord sheetCell, int wallDir, float along, FrontRoomsWayfinding way, int floor)
+    public FrontRoomsEgressSheet.Input EgressInput(GridCoord sheetCell, int wallDir, float along, FrontRoomsWayfinding way, int floor) =>
+        SheetInputOver(FrontRoomsEgressSheet.WindowFor(sheetCell, wallDir), sheetCell, wallDir, along, way, floor);
+
+    // EgressInput's fill over a given window `rect` (EgressInput: WindowFor's, centred on the reader; the lost sheet: LostSheetWindow's):
+    // every cell's four edges, the calm route from the reader's cell by the field's own steps to the goal, RouteMax cells, or the first
+    // cell outside rect, the goal, the EXIT, the floor. One fill, so the office terminals' page and the lost sheet read the map alike.
+    FrontRoomsEgressSheet.Input SheetInputOver(RectInt rect, GridCoord sheetCell, int wallDir, float along, FrontRoomsWayfinding way, int floor)
     {
         FrontRoomsLostSheet.Pose(transform, sheetCell, wallDir, along, out var position, out var rotation);
-        var rect = FrontRoomsEgressSheet.WindowFor(sheetCell, wallDir);
         var input = new FrontRoomsEgressSheet.Input
         {
             min = new GridCoord(rect.xMin, rect.yMin), width = rect.width, height = rect.height,
@@ -257,6 +269,197 @@ public sealed partial class FrontRoomsMapWorld
         input.routeCount = path.Count;
         return input;
     }
+
+    /// <summary>
+    /// The lost sheet keeps at least this many cells between the reader's cell and each edge of its window (the game visual line's
+    /// N, 2026-12-11): YOU ARE HERE's ring, its halo and its label's keep-off stay on the plan on every side, the label taking the
+    /// side that is free (their PlaceNear). At 15 x 9 the reader's cell is the 3rd to the 13th across and the 3rd to the 7th deep.
+    /// </summary>
+    public const int SheetReaderInset = 2;
+
+    /// <summary>
+    /// The lost sheet's window (the game visual line's composition, 2026-12-11; Red 2026-12-09: YOU ARE HERE and the goal, or the next
+    /// key door on the way, both on the plan): WindowFor's size and turn, so up stays the reader's facing, with only its min moved,
+    /// over every offset that keeps the reader's cell SheetReaderInset cells in from each edge. The calm route is walked once from the
+    /// reader's cell, as EgressInput walks it but past the window (the field's own steps to the goal, RouteMax cells, or as far as the
+    /// field leads), up to its last cell with a route of its own or the goal: the field's dead end (the unbuilt cell a frontier seed
+    /// steps out into, where the field stops short of the goal) is no cell of that run, since holding it only ends the route in blank
+    /// paper with no MATCH LINE (a door on the step into it is still on the sheet: its near cell is held). The offset is chosen by it:
+    /// 1. when some offsets hold every cell of the route up to and including the goal, the one of them nearest WindowFor's centred
+    ///    min (the least shift);
+    /// 2. else the offsets that hold the longest leading run of route cells (the way shown before the route first leaves the sheet),
+    ///    the one of them nearest the centred min.
+    /// Both come to one step: the longest run any offset holds (in case 1 all of it, to the goal), then the nearest offset holding it.
+    /// The offsets that hold a run form a box (one interval per axis: the reader's inset and the run's extent), so the nearest is the
+    /// centred min clamped into it axis by axis: the least shift on each axis at once (the same under |dx| + |dy| and dx^2 + dy^2)
+    /// and the only offset that is, so no tie is ever left and nothing is drawn at random. The fixed tie-break, for the record (the MIT
+    /// row's brute force over every offset applies it and counts that it never has to choose): the smaller min.y, then the smaller
+    /// min.x. No goal or no route: the centred window. The chosen window holds every door of that run, so the door EndAtKeyDoor takes
+    /// is the farthest any such window could show. Pure on the field: the same field gives the same window. A window that still holds
+    /// the dead end (the run's extent can force it in) is set aside by LostSheetInput when the route would end there with no door.
+    /// </summary>
+    public static RectInt LostSheetWindow(GridCoord sheetCell, int wallDir, FrontRoomsWayfinding way)
+    {
+        var centred = FrontRoomsEgressSheet.WindowFor(sheetCell, wallDir);
+        var w = centred.width;
+        var h = centred.height;
+        // the offsets (the window's min) that keep the reader's cell SheetReaderInset in from every edge; the centred min is one
+        var x0 = sheetCell.x - (w - 1 - SheetReaderInset);
+        var x1 = sheetCell.x - SheetReaderInset;
+        var y0 = sheetCell.y - (h - 1 - SheetReaderInset);
+        var y1 = sheetCell.y - SheetReaderInset;
+        if (x0 > x1 || y0 > y1) return centred;
+        if (way != null && way.TryGetTarget(out var target, out _))
+        {
+            // the run held so far and its extent: route[0], the reader's cell, is held by every offset in the box
+            int lx = sheetCell.x, hx = sheetCell.x, ly = sheetCell.y, hy = sheetCell.y;
+            var at = sheetCell;
+            var count = 1;
+            while (count < FrontRoomsLostSheet.RouteMax && at != target && way.Route(at, out var d))
+            {
+                var next = new GridCoord(at.x + FrontRoomsWayfinding.DirX[d], at.y + FrontRoomsWayfinding.DirY[d]);
+                // the field's dead end (no route of its own and not the goal: the unbuilt cell a frontier seed steps out into) ends
+                // the run before it, so it never drives the shift
+                if (next != target && !way.Route(next, out _)) break;
+                at = next;
+                count++;
+                var nlx = Mathf.Min(lx, at.x);
+                var nhx = Mathf.Max(hx, at.x);
+                var nly = Mathf.Min(ly, at.y);
+                var nhy = Mathf.Max(hy, at.y);
+                // the offsets that also hold this cell: min.x in [nhx - w + 1, nlx] and min.y in [nhy - h + 1, nly], inside the box
+                var ax = Mathf.Max(x0, nhx - w + 1);
+                var bx = Mathf.Min(x1, nlx);
+                var ay = Mathf.Max(y0, nhy - h + 1);
+                var by = Mathf.Min(y1, nly);
+                // none: the longest run ends before this cell (every window the reader allows loses the route here)
+                if (ax > bx || ay > by) break;
+                x0 = ax;
+                x1 = bx;
+                y0 = ay;
+                y1 = by;
+                lx = nlx;
+                hx = nhx;
+                ly = nly;
+                hy = nhy;
+            }
+        }
+        return new RectInt(Mathf.Clamp(centred.xMin, x0, x1), Mathf.Clamp(centred.yMin, y0, y1), w, h);
+    }
+
+    /// <summary>
+    /// The lost sheet's input (20_design.md section 10 item 3; Red 2026-12-09, all as recommended): EgressInput's fill over the lost
+    /// sheet's own window (LostSheetWindow: WindowFor's size and turn, moved so YOU ARE HERE and the goal fit, else the longest run of
+    /// the route), then EndAtKeyDoor. A moved window whose route would still end short of its edge with no door to end at (the field's
+    /// dead end on the paper: the drawer's open end, no MATCH LINE) is not taken: the input is the centred window's, EgressInput's fill
+    /// then EndAtKeyDoor, whose route leaves it at its MATCH LINE (that window holds less of the run than the moved one, which has no
+    /// door, so it has none either and cannot end short). A short end is so left only where the centred window has one too.
+    /// FrontRoomsLostSheetDirector.HangAt takes it for every hang and every move, and a seen sheet keeps the input it was hung with, so
+    /// its re-hung snapshots draw the same. The office terminals' FLOOR PLAN page keeps EgressInput (the centred window) as it is.
+    /// </summary>
+    public FrontRoomsEgressSheet.Input LostSheetInput(GridCoord sheetCell, int wallDir, float along, FrontRoomsWayfinding way, int floor)
+    {
+        var rect = LostSheetWindow(sheetCell, wallDir, way);
+        var input = SheetInputOver(rect, sheetCell, wallDir, along, way, floor);
+        EndAtKeyDoor(ref input);
+        var centred = FrontRoomsEgressSheet.WindowFor(sheetCell, wallDir);
+        if ((rect.xMin != centred.xMin || rect.yMin != centred.yMin) && SheetRouteEndsShort(input))
+        {
+            input = SheetInputOver(centred, sheetCell, wallDir, along, way, floor);
+            EndAtKeyDoor(ref input);
+        }
+        return input;
+    }
+
+    // The input's route ends short of its window's edge with no door to end at: the flag false, its last cell on the sheet and not the
+    // goal (the drawer's open end: the route stops in that cell, the field's dead end, with no MATCH LINE).
+    static bool SheetRouteEndsShort(in FrontRoomsEgressSheet.Input input)
+    {
+        if (input.endsAtKeyDoor || input.goal == FrontRoomsEgressSheet.GoalKind.None || input.route == null) return false;
+        var n = Mathf.Clamp(input.routeCount, 0, input.route.Length);
+        if (n < 2) return false;
+        var last = input.route[n - 1];
+        return last != input.goalCell && InSheetWindow(input, last);
+    }
+
+    /// <summary>
+    /// 20_design.md section 10 item 3: YOU ARE HERE and the goal sit inside the window; when the goal cannot, the route stops at a key
+    /// door on it and the sheet marks that door (FrontRoomsEgressSheet.Input.endsAtKeyDoor). A route that reaches the goal inside the
+    /// window stays as it is. Otherwise: of the route's steps k to k + 1 taken while route[0..k] are all inside the window (the step
+    /// into the first cell outside it included), the LAST whose edge is a door as the input's own cells hand it to the drawer (the
+    /// side of route[k] toward route[k + 1], the kind its KeyDoorOf reads) and is not the EXIT door (N's north edge into X, the
+    /// drawer's own test, here whatever the goal): the farthest door the sheet can show, so the most of the way, ending at a door the
+    /// reader can find. The route is cut after that step (the cell beyond the door last, inside the window or the first outside it)
+    /// and the flag set. No such door: the route stays as it is (to the MATCH LINE, or short of it where the field stops) and the flag
+    /// false. Pure, on the input alone; true when it set the flag.
+    /// A door at step 0 (its near cell the reader's own, so its red door touches YOU ARE HERE: KeyDoorAtReader) is taken only when no
+    /// later step qualifies, which taking the LAST already gives. The lost sheet's window (LostSheetWindow) holds the longest run of
+    /// the route any window can (a door on the step into the field's dead end included), so a later door is on the sheet whenever one
+    /// could be; for a door still at the reader's cell the game visual line's drawer is to add a leader (their call, 2026-12-11).
+    /// </summary>
+    public static bool EndAtKeyDoor(ref FrontRoomsEgressSheet.Input input)
+    {
+        input.endsAtKeyDoor = false;
+        if (input.goal == FrontRoomsEgressSheet.GoalKind.None || input.route == null || input.cells == null) return false;
+        var n = Mathf.Clamp(input.routeCount, 0, input.route.Length);
+        if (n < 2) return false;
+        if (input.route[n - 1] == input.goalCell && InSheetWindow(input, input.goalCell)) return false;
+        // the last qualifying door: each one found replaces the one before, so a door at step 0 (on the reader's own cell's edge)
+        // stays only when no later step has one
+        var door = -1;
+        for (var k = 0; k + 1 < n && InSheetWindow(input, input.route[k]); k++)
+        {
+            var a = input.route[k];
+            var b = input.route[k + 1];
+            var dir = SheetStepDir(a, b);
+            var index = (a.x - input.min.x) + (a.y - input.min.y) * input.width;
+            if (dir < 0 || index >= input.cells.Length) break;
+            var cell = input.cells[index];
+            var side = dir == 0 ? cell.east : dir == 1 ? cell.north : dir == 2 ? cell.west : cell.south;
+            if (side.kind == EdgeKind.Door && !IsSheetExitDoor(input, a, b)) door = k;
+        }
+        if (door < 0) return false;
+        var count = door + 2;
+        if (input.route.Length != count)
+        {
+            var route = new GridCoord[count];
+            Array.Copy(input.route, route, count);
+            input.route = route;
+        }
+        input.routeCount = count;
+        input.endsAtKeyDoor = true;
+        return true;
+    }
+
+    /// <summary>
+    /// The input ends at a key door on an edge of the reader's own cell (one of the door's two cells is sheetCell): its red door
+    /// touches YOU ARE HERE (the game visual line's drawer is to add a leader to it). The field's steps never come back to the
+    /// reader's cell, so that door is the route's step 0, kept by EndAtKeyDoor only when no later door qualifies.
+    /// </summary>
+    public static bool KeyDoorAtReader(in FrontRoomsEgressSheet.Input input)
+    {
+        if (!input.endsAtKeyDoor || input.route == null) return false;
+        var n = Mathf.Clamp(input.routeCount, 0, input.route.Length);
+        return n >= 2 && (input.route[n - 2] == input.sheetCell || input.route[n - 1] == input.sheetCell);
+    }
+
+    /// <summary>The cell lies in the input's window (its min and size as built: WindowFor's centred rect for EgressInput, the moved
+    /// one for the lost sheet, LostSheetWindow).</summary>
+    public static bool InSheetWindow(in FrontRoomsEgressSheet.Input input, GridCoord c) =>
+        c.x >= input.min.x && c.y >= input.min.y && c.x < input.min.x + input.width && c.y < input.min.y + input.height;
+
+    /// <summary>A 4-neighbour step as the drawer numbers it (0 E, 1 N, 2 W, 3 S, the cell sides' order), or -1.</summary>
+    public static int SheetStepDir(GridCoord a, GridCoord b)
+    {
+        var dx = b.x - a.x;
+        var dy = b.y - a.y;
+        if (Mathf.Abs(dx) + Mathf.Abs(dy) != 1) return -1;
+        return dx == 1 ? 0 : dy == 1 ? 1 : dx == -1 ? 2 : 3;
+    }
+
+    /// <summary>The step crosses the EXIT door as the drawer tells it (KeyDoorOf, EdgeBetween): N's north edge into X.</summary>
+    public static bool IsSheetExitDoor(in FrontRoomsEgressSheet.Input input, GridCoord a, GridCoord b) =>
+        a.x == input.exitCell.x && b.x == input.exitCell.x && Mathf.Min(a.y, b.y) == input.exitCell.y - 1 && Mathf.Max(a.y, b.y) == input.exitCell.y;
 
     FrontRoomsEgressSheet.Side SheetSide(GridCoord c, GridCoord n)
     {

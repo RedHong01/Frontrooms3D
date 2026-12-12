@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using FrontRooms.Map;
 using UnityEditor;
@@ -23,8 +24,8 @@ using UnityEngine;
 /// in turn and run 120 s at 60 fps; this file's own WCAG 2.3.1 counter (a change
 /// = a swing of 0.10 or more between turning points with the darker side under
 /// 0.80, a flash = two) finds at most 4 changes (2 flashes) in every closed 1 s
-/// window of every lamp (hard limit 3 flashes); Stutter episodes of 2-3 dips,
-/// at most 1.5 s, at least 2 s apart, never under 0.5 of the level; Failing
+/// window of every lamp (hard limit 3 flashes); Stutter episodes of one dip (A97, 12-09),
+/// at most 1.5 s, at least 2 s apart, never under 0.65 of the level; Failing
 /// dropouts held 0.34 s or more, at most one a second; Dead strikes at least
 /// 4 s apart; with Reduce flashing one sag to 0.7, at most 0.05 of gain a frame;
 /// Steady, Dim, Off and every lamp between its events bit-identical to the
@@ -46,6 +47,13 @@ using UnityEngine;
 /// (every lamp, 60 s at 60 fps, Reduce flashing off and on) hashes to the
 /// value main's own trigger gave; a Dead lamp switched away and back right
 /// after a strike has its next blink refused if it comes within 4 s.
+/// A97 item 6, the Relay's ground (FrontRoomsTerritoryLamps; research/relay_pursuit/50_lamp_territory.md 2.3-2.5), on a map of
+/// its own after the pins, with a Relay moved by hand: off, nothing; standing, a circuit sheds at presence 3.0, its lamps at 0
+/// and every cell IsShed once the drop has run, a W1 sag in it showing nothing; the relight 45-90 s after the last presence (20 s
+/// or more after the drop), done within 1.2 + 0.8 s, CircuitRelit once; travel at 2.6 m/s sheds nothing, slow work at 1.82 m/s
+/// sheds after about 5 s; the Away moment moves a relight due within 3 s to 3-5 s after it; the cap of 6 (the seventh waits until
+/// the earliest is untouched for 20 s); Reset; ShedNow; Reduce flashing's drop and ramp (the ramp read at the relight);
+/// CircuitInfo.inView.
 /// Writes Verification/fixture-tick-tests.json.
 /// Headless: -executeMethod FrontRoomsFixtureTickTests.RunBatch -quit (throws on FAIL).
 /// </summary>
@@ -108,6 +116,8 @@ public static class FrontRoomsFixtureTickTests
             finally { FrontRoomsMapWorld.LightBudgetForTools = -1; }
             Flicker(roots);
             Pin(roots);
+            // A97 item 6 last, on a map of its own (the pins above never see it).
+            Territory(roots);
         }
         catch (Exception e)
         {
@@ -490,7 +500,7 @@ public static class FrontRoomsFixtureTickTests
             run.runs++;
             run.maxRun = Math.Max(run.maxRun, length);
             run.minRun = Math.Min(run.minRun, length);
-            if (mode == ModuleLamp.Stutter && (reduced ? w.runDips != 1 : w.runDips < 2 || w.runDips > 3)) run.runsBadDips++;
+            if (mode == ModuleLamp.Stutter && w.runDips != 1) run.runsBadDips++;   // A97: one dip, or one sag under Reduce Flashing
             w.lastRunEnd = time;
             w.runStart = double.NaN;
         }
@@ -572,12 +582,12 @@ public static class FrontRoomsFixtureTickTests
                 if (!reduced)
                     Check(r.runs >= 1000 && r.runsBadDips == 0 && r.maxRun <= 1.5 + 1e-6 && r.minGapAfter >= 2.0 && r.minGain >= FrontRoomsMapWorld.StutterFloor - 1e-6f
                         && r.minRunLevel >= FrontRoomsMapWorld.StutterFloor * .94f - 1e-6f,
-                        r.label + ": " + r.runs + " episodes of 2-3 dips (" + r.runsBadDips + " not), " + r.minRun.ToString("0.000") + "-" + r.maxRun.ToString("0.000") + " s (at most 1.5), then "
-                        + r.minGapAfter.ToString("0.00") + " s or more steady (at least 2); dips down to " + r.minGain.ToString("0.000") + " of the level (floor 0.5), level " + r.minRunLevel.ToString("0.000"));
+                        r.label + ": " + r.runs + " episodes of one dip (" + r.runsBadDips + " not), " + r.minRun.ToString("0.000") + "-" + r.maxRun.ToString("0.000") + " s (at most 1.5), then "
+                        + r.minGapAfter.ToString("0.00") + " s or more steady (at least 2); dips down to " + r.minGain.ToString("0.000") + " of the level (floor 0.65), level " + r.minRunLevel.ToString("0.000"));
                 else
                     Check(r.runs >= 1000 && r.runsBadDips == 0 && r.maxRun <= 2.0 + 1e-6 && r.minGapAfter >= 2.0 && r.minGain >= FrontRoomsMapWorld.ReducedAmbientDepth - 1e-6f
                         && r.maxGainStep <= .05f && r.minDescent >= FrontRoomsMapWorld.ReducedFlashingEnvelopeSeconds - 2.0 * Dt && r.minAscent >= FrontRoomsMapWorld.ReducedFlashingEnvelopeSeconds - 2.0 * Dt,
-                        r.label + ": " + r.runs + " episodes, each one sag (" + r.runsBadDips + " not) to " + r.minGain.ToString("0.000") + " (0.7), down in " + r.minDescent.ToString("0.000") + " s and back in "
+                        r.label + ": " + r.runs + " episodes, each one sag (" + r.runsBadDips + " not) to " + r.minGain.ToString("0.000") + " (0.85), down in " + r.minDescent.ToString("0.000") + " s and back in "
                         + r.minAscent.ToString("0.000") + " s or more (0.5), largest gain step " + r.maxGainStep.ToString("0.0000") + " a frame (at most 0.05; level step with the shimmer "
                         + r.maxLevelStep.ToString("0.000") + "), " + r.maxRun.ToString("0.00") + " s at most, " + r.minGapAfter.ToString("0.00") + " s or more apart");
                 break;
@@ -588,7 +598,7 @@ public static class FrontRoomsFixtureTickTests
                 if (reduced)
                     Check(r.minGain >= FrontRoomsMapWorld.ReducedAmbientDepth - 1e-6f && r.maxGainStep <= .05f && r.minDescent >= FrontRoomsMapWorld.ReducedFlashingEnvelopeSeconds - 2.0 * Dt
                         && r.minAscent >= FrontRoomsMapWorld.ReducedFlashingEnvelopeSeconds - 2.0 * Dt,
-                        r.label + ": a dropout is one sag to " + r.minGain.ToString("0.000") + " (0.7), down in " + r.minDescent.ToString("0.000") + " s, back in " + r.minAscent.ToString("0.000")
+                        r.label + ": a dropout is one sag to " + r.minGain.ToString("0.000") + " (0.85), down in " + r.minDescent.ToString("0.000") + " s, back in " + r.minAscent.ToString("0.000")
                         + " s (0.5), largest gain step " + r.maxGainStep.ToString("0.0000") + " a frame (at most 0.05; level step " + r.maxLevelStep.ToString("0.000") + ")");
                 break;
             case ModuleLamp.Dead:
@@ -1019,7 +1029,7 @@ public static class FrontRoomsFixtureTickTests
         if (FrontRoomsSettings.ReduceFlashing) FrontRoomsSettings.SetReduceFlashing(false);
         var mid = world.CellOf(world.SpawnWorldPosition);
         var far = world.CellCenter(new GridCoord(mid.x + 40, mid.y + 40));
-        var probe = new FrontRoomsWarnLamps(world, 1);
+        var probe = new FrontRoomsWarnLamps(world, 1) { WarnForm = FrontRoomsWarnLamps.Form.Classic };
         var lamps = new List<GridCoord>();
         var at = Vector3.zero;
         foreach (var least in new[] { 6, 4 })
@@ -1106,7 +1116,7 @@ public static class FrontRoomsFixtureTickTests
         {
             for (var k = 0; k < WarnTrials; k++)
             {
-                var warn = new FrontRoomsWarnLamps(world, 9001 + 37 * k) { HoldFlickeringForTools = m1 };
+                var warn = new FrontRoomsWarnLamps(world, 9001 + 37 * k) { HoldFlickeringForTools = m1, WarnForm = FrontRoomsWarnLamps.Form.Classic };
                 warn.WarnBurst += (centre, count) =>
                 {
                     run.bursts++;
@@ -1315,10 +1325,13 @@ public static class FrontRoomsFixtureTickTests
     // into the clone, by a temporary dump that read main's trigger itself (the frame Fixture.eventEnd is
     // reassigned) in the same sequence as StutterPin below; the same dump on M2 (map 223da401) gave the same
     // frames (logs/m2/pin/base_dump.txt, m2_dump.txt). Any change to that sequence (the map round the spawn, the
-    // lamps' RNG, SetLampMode's draw, the trigger, an extra draw in it) moves these.
+    // lamps' RNG, SetLampMode's draw, the trigger, an extra draw in it) moves these. Re-pinned 2026-12-11 on A97's main
+    // (lamp_decay_thin: the tier rows and SingleDecay change which mode each lamp rolls before the pin switches it to
+    // Stutter, so SetLampMode's draws and the frames move; the trigger, its timers and draws are as before), from proj5's
+    // combined test (FrontRoomsMapWork/logs/combined_1211/fixture.log: 7174 and 7158 starts; before 7157 and 7159).
     const int PinLamps = 1597, PinFrames = 3600;
-    const ulong PinHashOff = 0xFD913715ACCA1685UL, PinHashReduced = 0xEAED3C1C207C73E8UL;
-    const int PinCountOff = 7157, PinCountReduced = 7159;
+    const ulong PinHashOff = 0x96906A55C8D049A2UL, PinHashReduced = 0xA9693B511789E0B6UL;
+    const int PinCountOff = 7174, PinCountReduced = 7158;
     const ulong FnvOffset = 14695981039346656037UL, FnvPrime = 1099511628211UL;
 
     // FNV-1a, 64 bit, over the 4 bytes of v (low byte first).
@@ -1464,5 +1477,394 @@ public static class FrontRoomsFixtureTickTests
             "flicker Dead gap: " + switches + " of " + n + " lamps switched away and back to Dead on a strike's frame; " + inside + " had the next blink come within 4 s of it, "
             + refused + " refused (" + insideShown + " shown), " + early + " lit within 4 s" + (firstEarly != null ? " (first " + firstEarly + ")" : "")
             + "; " + outsideShown + " later shown (" + outsideRefused + " refused); " + open + " not yet due, " + notFresh + " not a fresh cycle");
+    }
+
+    // ---------- A97 item 6: the Relay's ground (FrontRoomsTerritoryLamps; research/relay_pursuit/50_lamp_territory.md 2.3-2.5) ----------
+
+    // Circuits round the spawn (its chunk, then the ring round it), every cell built and free to shed (not reserved, not the EXIT's
+    // 5 x 5, no Run! room), at least 2 lamps lit (0.3 or more) now.
+    static List<FrontRoomsLampCircuits.Key> TerritoryCircuits(FrontRoomsMapWorld world, FrontRoomsLampCircuits circuits)
+    {
+        var found = new List<FrontRoomsLampCircuits.Key>();
+        var seen = new HashSet<FrontRoomsLampCircuits.Key>();
+        var cells = new List<GridCoord>();
+        var mid = MapGrid.ChunkOf(world.CellOf(world.SpawnWorldPosition));
+        for (var r = 0; r <= 1; r++)
+        for (var dy = -r; dy <= r; dy++)
+        for (var dx = -r; dx <= r; dx++)
+        {
+            if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != r) continue;
+            var o = MapGrid.ChunkOrigin(new GridCoord(mid.x + dx, mid.y + dy));
+            for (var j = 0; j < MapGrid.ChunkCells; j++)
+            for (var i = 0; i < MapGrid.ChunkCells; i++)
+            {
+                var key = circuits.CircuitOf(new GridCoord(o.x + i, o.y + j));
+                if (!key.Valid || !seen.Add(key)) continue;
+                circuits.CellsOf(key, cells);
+                if (cells.Count < 4 || !cells.All(world.IsBuilt) || cells.Count(c => world.LampLevel(c) >= .3f) < 2) continue;
+                if (cells.Any(c => world.IsReserved(c) || world.InExitApproach(c) || world.RunRoomAt(c) != null)) continue;
+                found.Add(key);
+            }
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// A97 item 6 on a map of its own (nothing else ticks on it), with a Relay this test moves by hand and the map's lamps ticked
+    /// every frame: off, nothing at all; standing, a circuit sheds at presence 3.0 (not at 2.95 s, by 3.05 s), CircuitShed telling
+    /// its lamps and cells; after the drop every lamp of it reads 0 and every cell IsShed, and a W1 sag in it shows nothing; gone, it
+    /// relights no sooner than its last presence + 45 s and the drop + 20 s and is done by the last presence + 90 + 1.2 + 0.8 s,
+    /// CircuitRelit once, every lamp its own level again; travel at 2.6 m/s for 10 s sheds nothing; slow work at 1.82 m/s sheds after
+    /// about 5 s; a relight due within 3 s of the Away moment waits 3-5 s past it; at most 6 shed, the seventh waiting at 3.0 until the
+    /// earliest is untouched for 20 s, then relighting that one early; Reset clears every Shed override (CircuitRelit for each);
+    /// ShedNow; Reduce flashing's 0.5 s drop and 1.0 s ramp back, the ramp read at the relight (the switch turned on while dark
+    /// counts); CircuitInfo.inView with a camera in the circuit, not from 100 m.
+    /// </summary>
+    static void Territory(List<GameObject> roots)
+    {
+        const string label = "territory: ";
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        FrontRoomsMapWorld.TickFixturesNearOnly = false;
+        if (FrontRoomsSettings.ReduceFlashing) FrontRoomsSettings.SetReduceFlashing(false);
+        var root = new GameObject("FIXTURE TICK TEST / territory") { hideFlags = HideFlags.DontSave };
+        roots.Add(root);
+        root.transform.position = new Vector3(-57f * ModuleUnits.WorldPeriod, 0f, -27f * ModuleUnits.WorldPeriod);
+        var world = root.AddComponent<FrontRoomsMapWorld>();
+        world.Profile = FrontRoomsLevelProfiles.Resolve();
+        world.BuildForCapture();
+        Physics.SyncTransforms();
+        for (var i = 0; i < 60; i++) world.TickFixturesForTools(Dt);
+        var probe = new FrontRoomsLampCircuits(world);
+        var picks = TerritoryCircuits(world, probe);
+        if (picks.Count < 8) { Check(false, label + "only " + picks.Count + " circuits round the spawn with every cell built and 2 lamps lit (8 wanted)"); return; }
+        var shedEvents = new List<FrontRoomsTerritoryLamps.CircuitInfo>();
+        var relitEvents = new List<FrontRoomsTerritoryLamps.CircuitInfo>();
+        Action<FrontRoomsTerritoryLamps.CircuitInfo> onShed = info => shedEvents.Add(info);
+        Action<FrontRoomsTerritoryLamps.CircuitInfo> onRelit = info => relitEvents.Add(info);
+        FrontRoomsTerritoryLamps.CircuitShed += onShed;
+        FrontRoomsTerritoryLamps.CircuitRelit += onRelit;
+        try
+        {
+            TerritoryRun(roots, world, probe, picks, shedEvents, relitEvents, label, inv);
+        }
+        finally
+        {
+            FrontRoomsTerritoryLamps.CircuitShed -= onShed;
+            FrontRoomsTerritoryLamps.CircuitRelit -= onRelit;
+            if (FrontRoomsSettings.ReduceFlashing) FrontRoomsSettings.SetReduceFlashing(false);
+        }
+    }
+
+    static void TerritoryRun(List<GameObject> roots, FrontRoomsMapWorld world, FrontRoomsLampCircuits probe, List<FrontRoomsLampCircuits.Key> picks,
+        List<FrontRoomsTerritoryLamps.CircuitInfo> shedEvents, List<FrontRoomsTerritoryLamps.CircuitInfo> relitEvents, string label, IFormatProvider inv)
+    {
+        // A, the circuit the Relay stands in (the first with 2 built Steady lamps): its cells, its built lamps, its lamp cells as the
+        // territory counts them, its calm (Steady or Dim) lamps, a spot in it.
+        var cc = new List<GridCoord>();
+        var aIndex = picks.FindIndex(k =>
+        {
+            probe.CellsOf(k, cc);
+            return cc.Count(c => world.LampLevel(c) != FrontRoomsMapWorld.NoLamp && world.LampModeOf(c) == ModuleLamp.Steady) >= 2;
+        });
+        if (aIndex < 0) { Check(false, label + "no circuit round the spawn with 2 built Steady lamps"); return; }
+        var a = picks[aIndex];
+        var aCells = new List<GridCoord>();
+        probe.CellsOf(a, aCells);
+        var aLamps = aCells.Where(c => world.LampLevel(c) != FrontRoomsMapWorld.NoLamp).ToList();
+        var aLampCount = aCells.Count(c => world.LampModeOf(c) != ModuleLamp.Off);
+        var aCalm = aLamps.Where(c => world.LampModeOf(c) == ModuleLamp.Steady || world.LampModeOf(c) == ModuleLamp.Dim).ToList();
+        var standA = world.CellCenter(aCells[0]);
+        // A line to travel along, rows clear of A.
+        var travelFrom = world.CellCenter(new GridCoord(aCells.Min(c => c.x) - 4, aCells.Max(c => c.y) + 6));
+        void Step(FrontRoomsTerritoryLamps t, bool onMap, Vector3 at)
+        {
+            t.Tick(Dt, onMap, at, null);
+            world.TickFixturesForTools(Dt);
+        }
+        void Settle(float seconds)
+        {
+            for (var s = 0f; s < seconds - 1e-4f; s += Dt) world.TickFixturesForTools(Dt);
+        }
+
+        // 1. Off (the default): nothing at all.
+        var off = new FrontRoomsTerritoryLamps(world);
+        for (var f = 0; f < 360; f++) Step(off, true, standA);
+        Check(!off.Enabled && off.ShedCount == 0 && off.Presence(a) == 0f && off.Clock == 0f && world.LampOverrideCount == 0 && !aCells.Any(world.IsShed) && shedEvents.Count == 0,
+            label + "off (the default): 6 s standing in a circuit gives it no presence, sheds nothing and sets no override (" + world.LampOverrideCount + " overrides, clock "
+            + off.Clock.ToString("0.00", inv) + ")");
+
+        // 2. Standing: the shed at presence 3.0 (180 frames), not before.
+        var t = new FrontRoomsTerritoryLamps(world) { Enabled = true };
+        for (var f = 1; f <= 177; f++) Step(t, true, standA);
+        var shedEarly = t.ShedCount;
+        var pEarly = t.Presence(a);
+        var shedFrame = -1;
+        for (var f = 178; f <= 183 && shedFrame < 0; f++)
+        {
+            Step(t, true, standA);
+            if (t.ShedCount > 0) shedFrame = f;
+        }
+        var info = shedEvents.Count > 0 ? shedEvents[0] : default(FrontRoomsTerritoryLamps.CircuitInfo);
+        Check(shedEarly == 0 && pEarly > 2.9f && pEarly < 3f && shedFrame >= 180 && shedFrame <= 182 && shedEvents.Count == 1 && info.key == a && info.lamps == aLampCount
+              && info.cells == aCells.Count && !info.inView && t.ShedCount == 1 && t.ShedCircuits[0].key == a && t.IsShedCell(aCells[0]) && t.Presence(a) == FrontRoomsTerritoryLamps.Threshold,
+            label + "standing in " + a + " (" + aCells.Count + " cells, " + aLampCount + " lamps): presence " + pEarly.ToString("0.000", inv) + " and nothing shed at 2.95 s; shed on frame "
+            + shedFrame + " (3.0 s = 180), CircuitShed once with its lamps and cells (" + info.lamps + ", " + info.cells + "), in view false with no camera, presence held at 3.0");
+
+        // 3. The drop: 0.5 s on (0.15 s stagger + 0.25 s), every built lamp of it at 0 and every cell IsShed.
+        for (var f = 0; f < 30; f++) Step(t, true, standA);
+        var darkLamps = aLamps.Count(c => world.LampLevel(c) == 0f);
+        var shedCells = aCells.Count(world.IsShed);
+        Check(aLamps.Count >= 2 && darkLamps == aLamps.Count && shedCells == aCells.Count,
+            label + "0.5 s after the drop (0.15 s stagger + 0.25 s): " + darkLamps + " of " + aLamps.Count + " built lamps at level 0, " + shedCells + " of " + aCells.Count + " cells IsShed");
+
+        // 4. A W1 sag (x0.35 for 1.2 s) in a shed cell shows nothing: the lowest multiplier wins.
+        var sagCell = aCalm[0];
+        world.SetLampOverride(sagCell, FrontRoomsMapWorld.LampFx.Warn, .35f, 1.2f, new FrontRoomsMapWorld.LampEnvelope(.08f, .5f, .09f));
+        var sagLit = 0;
+        for (var f = 0; f < 150; f++)
+        {
+            Step(t, true, standA);
+            if (world.LampLevel(sagCell) != 0f) sagLit++;
+        }
+        Check(sagLit == 0 && world.IsShed(sagCell), label + "a W1 sag in a shed cell (x0.35 for 1.2 s) shows nothing: its lamp at 0 on every frame (" + sagLit + " lit)");
+
+        // 5. The hold and the relight: the Relay gone, it relights 45-90 s after its last presence (20 s or more after the drop),
+        //    each lamp back within 1.2 + 0.8 s, CircuitRelit once.
+        var lastIn = t.Clock;
+        var dropAt = info.at;
+        var relitBefore = relitEvents.Count;
+        float relitAt = -1f, doneAt = -1f;
+        for (var f = 0; f < 60 * 100 && doneAt < 0f; f++)
+        {
+            Step(t, false, standA);
+            if (relitAt < 0f && relitEvents.Count > relitBefore) relitAt = relitEvents[relitBefore].at;
+            if (relitAt >= 0f && !aCells.Any(world.IsShed) && aLamps.All(c => world.LampLevel(c) == world.LampBaseLevel(c))) doneAt = t.Clock;
+        }
+        for (var f = 0; f < 130; f++) Step(t, false, standA);
+        var relitCount = relitEvents.Count - relitBefore;
+        var hold = relitAt - lastIn;
+        Check(relitAt >= lastIn + FrontRoomsTerritoryLamps.HoldMin - 1e-3f && relitAt >= dropAt + FrontRoomsTerritoryLamps.MinDark && relitAt <= lastIn + FrontRoomsTerritoryLamps.HoldMax + Dt
+              && doneAt >= relitAt && doneAt <= lastIn + FrontRoomsTerritoryLamps.HoldMax + FrontRoomsTerritoryLamps.RelightStagger + FrontRoomsTerritoryLamps.RelightSeconds + 3f * Dt
+              && relitCount == 1 && relitEvents[relitBefore].key == a && t.ShedCount == 0 && t.Presence(a) == 0f && world.LampOverrideCount == 0,
+            label + "the Relay gone (its last presence at " + lastIn.ToString("0.00", inv) + " s, the drop at " + dropAt.ToString("0.00", inv) + " s): relit at " + relitAt.ToString("0.00", inv)
+            + " s (hold " + hold.ToString("0.00", inv) + " s: 45-90 after the last presence, 20 or more after the drop), every lamp its own level again at " + doneAt.ToString("0.00", inv)
+            + " s (by +90 + 1.2 + 0.8 s), CircuitRelit " + relitCount + " time(s), presence 0, " + world.LampOverrideCount + " overrides left");
+        t.Reset();
+
+        // 6. Travel at 2.6 m/s for 10 s: nothing sheds (2.5 m/s and over gains nothing; the smoothing's first half second at most a little).
+        var t2 = new FrontRoomsTerritoryLamps(world) { Enabled = true };
+        var shedBefore = shedEvents.Count;
+        var maxP = 0f;
+        for (var f = 1; f <= 600; f++)
+        {
+            var at = travelFrom + Vector3.right * (2.6f * f * Dt);
+            Step(t2, true, at);
+            maxP = Mathf.Max(maxP, t2.Presence(t2.Circuits.CircuitOf(world.CellOf(at))));
+        }
+        Check(t2.ShedCount == 0 && shedEvents.Count == shedBefore && maxP < 1f && Mathf.Abs(t2.RelaySpeed - 2.6f) < .05f,
+            label + "travel at 2.6 m/s for 10 s sheds nothing (most presence " + maxP.ToString("0.00", inv) + ", smoothed speed " + t2.RelaySpeed.ToString("0.00", inv) + " m/s)");
+        t2.Reset();
+
+        // 7. Slow work at 1.82 m/s (a search walk) to and fro over three cells of one circuit: shed after about 5 s (3.0 / 0.6).
+        var slowKey = default(FrontRoomsLampCircuits.Key);
+        var c0 = default(GridCoord);
+        foreach (var k in picks)
+        {
+            if (k == a) continue;
+            probe.CellsOf(k, cc);
+            var set = new HashSet<GridCoord>(cc);
+            foreach (var c in cc)
+            {
+                if (!set.Contains(new GridCoord(c.x + 1, c.y)) || !set.Contains(new GridCoord(c.x + 2, c.y))) continue;
+                slowKey = k;
+                c0 = c;
+                break;
+            }
+            if (slowKey.Valid) break;
+        }
+        if (!slowKey.Valid) Check(false, label + "slow work: no circuit round the spawn with three cells in a row");
+        else
+        {
+            var t3 = new FrontRoomsTerritoryLamps(world) { Enabled = true };
+            var p0 = world.CellCenter(c0);
+            var along = world.CellCenter(new GridCoord(c0.x + 2, c0.y)) - p0;
+            var span = along.magnitude;
+            along /= span;
+            float slowShed = -1f, slowSpeed = 0f;
+            for (var f = 1; f <= 60 * 8 && slowShed < 0f; f++)
+            {
+                Step(t3, true, p0 + along * Mathf.PingPong(1.82f * f * Dt, span));
+                if (f == 120) slowSpeed = t3.RelaySpeed;
+                if (t3.ShedCount > 0) slowShed = t3.Clock;
+            }
+            Check(slowShed >= 4.7f && slowShed <= 5.2f && t3.ShedCircuits.Count == 1 && t3.ShedCircuits[0].key == slowKey && Mathf.Abs(slowSpeed - 1.82f) < .05f,
+                label + "slow work at 1.82 m/s (smoothed " + slowSpeed.ToString("0.00", inv) + ") to and fro in " + slowKey + ": shed after " + slowShed.ToString("0.00", inv) + " s (about 5)");
+            t3.Reset();
+        }
+
+        // 8. The Away moment: A shed again (its first shed on a new instance: the same hold), the Relay off travelling elsewhere until
+        //    its relight is 1 s off, then off the map: the relight moves to 3-5 s after that moment.
+        var t4 = new FrontRoomsTerritoryLamps(world) { Enabled = true };
+        for (var f = 0; f < 240 && t4.ShedCount == 0; f++) Step(t4, true, standA);
+        var shed4 = t4.ShedCount == 1;
+        var due4 = t4.Clock + hold;
+        var k4 = 0;
+        while (shed4 && t4.Clock < due4 - 1f - 1e-4f && k4 < 60 * 100)
+        {
+            k4++;
+            Step(t4, true, travelFrom + Vector3.right * Mathf.PingPong(2.6f * k4 * Dt, 24f));
+        }
+        var stillShed = t4.ShedCount == 1;
+        var relit4Before = relitEvents.Count;
+        Step(t4, false, standA);
+        var awayAt = t4.Clock;
+        var relit4 = relitEvents.Count > relit4Before ? relitEvents[relit4Before].at : -1f;
+        for (var f = 0; f < 60 * 8 && relit4 < 0f; f++)
+        {
+            Step(t4, false, standA);
+            if (relitEvents.Count > relit4Before) relit4 = relitEvents[relit4Before].at;
+        }
+        Check(shed4 && stillShed && relit4 >= awayAt + FrontRoomsTerritoryLamps.AwayClear - 1e-3f && relit4 <= awayAt + FrontRoomsTerritoryLamps.AwayClear + FrontRoomsTerritoryLamps.AwayPush + Dt
+              && relit4 > due4 && relitEvents[relit4Before].key == a,
+            label + "the Away moment " + (due4 - awayAt).ToString("0.00", inv) + " s before A's relight was due: relit " + (relit4 - awayAt).ToString("0.00", inv) + " s after it (3-5), not on its due time");
+        t4.Reset();
+        Settle(1.5f);
+
+        // 9. The cap: six circuits shed in turn (a tick off the map before each, so it arrives standing); the seventh reaches 3.0
+        //    while each was touched within 20 s and waits; once the earliest is untouched for 20 s it relights early, the seventh sheds.
+        var t5 = new FrontRoomsTerritoryLamps(world) { Enabled = true };
+        var d = picks.Where(k => k != a).Take(7).ToList();
+        var dAt = new List<Vector3>();
+        foreach (var k in d)
+        {
+            probe.CellsOf(k, cc);
+            dAt.Add(world.CellCenter(cc[0]));
+        }
+        var shedAt = new float[6];
+        var maxShed = 0;
+        for (var i = 0; i < 6; i++)
+        {
+            Step(t5, false, dAt[i]);
+            for (var f = 0; f < 360 && t5.ShedCount == i; f++) Step(t5, true, dAt[i]);
+            shedAt[i] = t5.Clock;
+            maxShed = Mathf.Max(maxShed, t5.ShedCount);
+        }
+        var six = t5.ShedCount == FrontRoomsTerritoryLamps.Cap;
+        var inOrder = six;
+        for (var i = 0; i < 6 && inOrder; i++) inOrder = t5.ShedCircuits[i].key == d[i];
+        Step(t5, false, dAt[6]);
+        var relit5Before = relitEvents.Count;
+        var waited = false;
+        var shed7At = -1f;
+        for (var f = 0; f < 60 * 12 && shed7At < 0f; f++)
+        {
+            Step(t5, true, dAt[6]);
+            maxShed = Mathf.Max(maxShed, t5.ShedCount);
+            if (t5.ShedCircuits.Any(s => s.key == d[6])) shed7At = t5.Clock;
+            else if (t5.Presence(d[6]) >= FrontRoomsTerritoryLamps.Threshold && t5.ShedCount == FrontRoomsTerritoryLamps.Cap) waited = true;
+        }
+        var early = relitEvents.Count - relit5Before;
+        var earlyKey = early > 0 ? relitEvents[relit5Before].key : default(FrontRoomsLampCircuits.Key);
+        var keptOthers = d.Skip(1).Take(5).All(k => t5.ShedCircuits.Any(s => s.key == k));
+        Check(six && inOrder && waited && shed7At >= shedAt[0] + FrontRoomsTerritoryLamps.CapUntouched - 1e-3f && shed7At <= shedAt[0] + FrontRoomsTerritoryLamps.CapUntouched + 2f * Dt
+              && early == 1 && earlyKey == d[0] && t5.ShedCount == FrontRoomsTerritoryLamps.Cap && maxShed <= FrontRoomsTerritoryLamps.Cap && keptOthers,
+            label + "the cap: 6 shed in turn (" + inOrder + "); the seventh at presence 3.0 waits while each was touched within 20 s (" + waited + "), sheds "
+            + (shed7At - shedAt[0]).ToString("0.00", inv) + " s after the first's last presence (20), relighting that one early (" + early + " relit, " + earlyKey + "); never more than " + maxShed + " shed");
+
+        // 10. Reset: every Shed override let go at once (IsShed false), CircuitRelit for each shed circuit, every lamp back.
+        var resetKeys = t5.ShedCircuits.Select(s => s.key).ToList();
+        var resetCells = new List<GridCoord>();
+        foreach (var k in resetKeys)
+        {
+            probe.CellsOf(k, cc);
+            resetCells.AddRange(cc);
+        }
+        var relitResetBefore = relitEvents.Count;
+        t5.Reset();
+        var noneShed = !resetCells.Any(world.IsShed) && t5.ShedCount == 0 && t5.ShedCircuits.Count == 0 && t5.Presence(d[6]) == 0f;
+        var relitOnReset = relitEvents.Count - relitResetBefore;
+        Settle(1.5f);
+        var resetBack = world.LampOverrideCount == 0 && resetCells.All(c => world.LampLevel(c) == world.LampBaseLevel(c));
+        Check(resetKeys.Count == FrontRoomsTerritoryLamps.Cap && noneShed && relitOnReset == resetKeys.Count && resetBack,
+            label + "Reset with " + resetKeys.Count + " shed: no cell IsShed at once (" + noneShed + "), CircuitRelit for each (" + relitOnReset + "), every override gone and every lamp its own level within 1.5 s ("
+            + resetBack + ")");
+
+        // 11. ShedNow, and Reduce flashing: the drop's 0.5 s floor (a lamp still above 0 at 0.45 s, all at 0 by 0.70 s), the ramp back
+        //     1.0 s (still ramping 0.9 s after a Reset, back by 1.1 s).
+        FrontRoomsSettings.SetReduceFlashing(true);
+        var t6 = new FrontRoomsTerritoryLamps(world) { Enabled = true };
+        var shedNow = t6.ShedNow(a);
+        var again = t6.ShedNow(a);
+        var none = t6.ShedNow(default(FrontRoomsLampCircuits.Key));
+        for (var f = 0; f < 27; f++) Step(t6, false, standA);
+        var midDrop = aCalm.Count > 0 && aCalm.All(c => world.LampLevel(c) > 0f);
+        for (var f = 0; f < 15; f++) Step(t6, false, standA);
+        var droppedRf = aLamps.All(c => world.LampLevel(c) == 0f) && aCells.All(world.IsShed) && t6.IsShedCell(aCells[0]);
+        t6.Reset();
+        Settle(.9f);
+        var ramping = aCalm.Count > 0 && aCalm.Any(c => world.LampLevel(c) < world.LampBaseLevel(c));
+        Settle(.2f);
+        var backRf = aLamps.All(c => world.LampLevel(c) == world.LampBaseLevel(c)) && world.LampOverrideCount == 0;
+        FrontRoomsSettings.SetReduceFlashing(false);
+        Check(shedNow && !again && !none && midDrop && droppedRf && ramping && backRf,
+            label + "ShedNow sheds A at once (" + shedNow + "), not twice (" + !again + "), not None (" + !none + "); Reduce flashing: " + aCalm.Count + " calm lamps still above 0 at 0.45 s ("
+            + midDrop + "), all at 0 by 0.70 s (" + droppedRf + "); after a Reset still ramping at 0.9 s (" + ramping + "), back at 1.1 s (" + backRf + ")");
+
+        // 11b. The ramp back is read at the relight, not at the drop: A shed with Reduce flashing off (its overrides set with the
+        //      0.8 s release) and the switch turned on while it is dark comes back over 1.0 s all the same.
+        var t6b = new FrontRoomsTerritoryLamps(world) { Enabled = true };
+        var shedOff = t6b.ShedNow(a);
+        for (var f = 0; f < 30; f++) Step(t6b, false, standA);
+        var darkOff = aLamps.All(c => world.LampLevel(c) == 0f);
+        FrontRoomsSettings.SetReduceFlashing(true);
+        t6b.Reset();
+        Settle(.9f);
+        var rampingLate = aCalm.Count > 0 && aCalm.Any(c => world.LampLevel(c) < world.LampBaseLevel(c));
+        Settle(.2f);
+        var backLate = aLamps.All(c => world.LampLevel(c) == world.LampBaseLevel(c)) && world.LampOverrideCount == 0;
+        FrontRoomsSettings.SetReduceFlashing(false);
+        Check(shedOff && darkOff && rampingLate && backLate,
+            label + "Reduce flashing turned on while A is dark (shed with it off: " + shedOff + ", every lamp at 0: " + darkOff + "): the ramp back is read at the relight, still ramping at 0.9 s ("
+            + rampingLate + "), back at 1.1 s (" + backLate + ")");
+
+        // 12. CircuitInfo.inView: a camera standing in a lamp cell of A looking at its centre 1.2 m up sees it; from 100 m away not.
+        var camGo = new GameObject("FIXTURE TICK TEST / territory camera") { hideFlags = HideFlags.DontSave };
+        roots.Add(camGo);
+        var cam = camGo.AddComponent<Camera>();
+        cam.enabled = false;
+        cam.fieldOfView = 76f;
+        cam.aspect = 16f / 9f;
+        var viewCell = default(GridCoord);
+        var clear = false;
+        foreach (var c in aLamps)
+        {
+            var target = world.CellCenter(c) + Vector3.up * FrontRoomsTerritoryLamps.ViewLow;
+            var eye = world.CellCenter(c) + Vector3.up * 1.9f - Vector3.forward * .4f;
+            if (Physics.Linecast(eye, target, ~0, QueryTriggerInteraction.Ignore)) continue;
+            viewCell = c;
+            clear = true;
+            break;
+        }
+        var nearSeen = false;
+        var farSeen = true;
+        if (clear)
+        {
+            var target = world.CellCenter(viewCell) + Vector3.up * FrontRoomsTerritoryLamps.ViewLow;
+            camGo.transform.position = world.CellCenter(viewCell) + Vector3.up * 1.9f - Vector3.forward * .4f;
+            camGo.transform.rotation = Quaternion.LookRotation(target - camGo.transform.position);
+            var t7 = new FrontRoomsTerritoryLamps(world) { Enabled = true };
+            t7.Tick(0f, false, standA, cam);
+            var seen0 = shedEvents.Count;
+            nearSeen = t7.ShedNow(a) && shedEvents.Count == seen0 + 1 && shedEvents[seen0].inView;
+            t7.Reset();
+            camGo.transform.position += new Vector3(100f, 0f, 0f);
+            t7.Tick(0f, false, standA, cam);
+            var seen1 = shedEvents.Count;
+            farSeen = !t7.ShedNow(a) || shedEvents.Count != seen1 + 1 || shedEvents[seen1].inView;
+            t7.Reset();
+            Settle(1.5f);
+        }
+        Check(clear && nearSeen && !farSeen && world.LampOverrideCount == 0,
+            label + "CircuitInfo.inView: a camera in " + viewCell + " looking at its centre 1.2 m up sees A (" + nearSeen + "); the same camera 100 m off does not (" + !farSeen + ")");
     }
 }

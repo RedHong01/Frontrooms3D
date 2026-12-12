@@ -722,7 +722,7 @@ MonoBehaviour:
   Path: FMOD/FrontRooms/Build/Desktop/Music.bank
   Name: Music
   StudioPath: bank:/Music
-  lastModified: 639319329646465086
+  lastModified: 639319329640000000
   FileSizes:
   - Name: Desktop
     Value: 1326
@@ -1845,7 +1845,7 @@ MonoBehaviour:
   StringsBanks:
   - {fileID: 328245436203601040}
   cacheVersion: 131861
-  cacheTime: 639319329646552680
+  cacheTime: 639319329640000000
   SerializableEventsDict:
   - key: event:/Ambience/HumBed
     index: 0
@@ -2239,7 +2239,7 @@ MonoBehaviour:
   Path: FMOD/FrontRooms/Build/Desktop/Master.strings.bank
   Name: Master.strings
   StudioPath: bank:/Master.strings
-  lastModified: 639319329646457360
+  lastModified: 639319329640000000
   FileSizes:
   - Name: Desktop
     Value: 6876
@@ -2285,7 +2285,7 @@ MonoBehaviour:
   Path: FMOD/FrontRooms/Build/Desktop/Master.bank
   Name: Master
   StudioPath: bank:/Master
-  lastModified: 639319329646444814
+  lastModified: 639319329640000000
   FileSizes:
   - Name: Desktop
     Value: 5198
@@ -2409,7 +2409,7 @@ MonoBehaviour:
   Path: FMOD/FrontRooms/Build/Desktop/Ambience.bank
   Name: Ambience
   StudioPath: bank:/Ambience
-  lastModified: 639319329646377969
+  lastModified: 639319329640000000
   FileSizes:
   - Name: Desktop
     Value: 1288640
@@ -3351,7 +3351,7 @@ MonoBehaviour:
   Path: FMOD/FrontRooms/Build/Desktop/SFX.bank
   Name: SFX
   StudioPath: bank:/SFX
-  lastModified: 639319329646552680
+  lastModified: 639319329640000000
   FileSizes:
   - Name: Desktop
     Value: 2517248

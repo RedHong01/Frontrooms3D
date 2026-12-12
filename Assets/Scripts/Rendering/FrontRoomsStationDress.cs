@@ -401,7 +401,7 @@ public sealed class FrontRoomsStationDress : MonoBehaviour
         m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.SetTriangles(tri, 0);
         m.RecalculateBounds();
         m.RecalculateTangents();
-        return m;
+        return FrontRoomsMemoryRelease.Seal(m);   // H17: no CPU copy on handhelds (nothing reads it back)
     }
 
     // ------------------------------------------------------------------ rendering layers (61 §7)

@@ -255,3 +255,15 @@ The fiction is in `station/NOTE_1022_first_room_narrative.md` §1–§2: the fro
   - [search] 2026-10-22. The text read is the current one; that it existed before 1990 is **not verified**.
 - **Fire Engineering, "WTC: Actions of fire safety directors and fire warden teams":** per-floor teams of fire wardens, deputy wardens and searchers in a Local Law 5 high-rise. https://www.fireengineering.com/?p=229344 [search] 2026-10-22. The article's date is not checked. The 1973 law text (https://www.nyc.gov/assets/buildings/local_laws/ll_0573.pdf) names a fire safety director and evacuation supervisors; its warden wording is unread (a PDF download needs Red's OK).
 - Backrooms wiki level numbering, the IP-distance reason in §2: `stairwell/SOURCES.md` S16, S17.
+
+## 10. The caught card's alarm log (TR5), signed 2026-12-11
+
+Red, 2026-12-09, 教程设计's chat (transcript f5f861e6, reported by 教程设计): "Q2 加，用报警记录的口吻". 关卡设计 B landed the three lines 12-11 11:22 (`tr5_caught_cause`; `FrontRoomsMap/FrontRoomsCaughtCause.cs`; MAP_GENERATION.md "The caught card's alarm log (TR5)"); localization drafted the nine languages (step 13, 17:57).
+
+**English: all 21 keys signed as built.** Each is true to a cause the code freezes at the catch, and together they read as one log: a label, a colon, what the building registered.
+- WHY (17): `ALARM:` ROUTINE PATROL, RUNNING HEARD, DOOR SLAMMED, DOOR FORCED, GLASS BROKEN, STAIR KEY REMOVED, LOW-BATTERY TONE, CHARGER HEARD, DOOR OPENED, DOOR UNLOCKED, LOCKED DOOR TRIED, WINDOW PRIED, NOISE HEARD, FOOTSTEPS HEARD, ROOM ALARM TRIPPED, DOOR ALARM TRIPPED, WINDOW ALARM TRIPPED.
+- HOW (3): `LOCATED:` BY SIGHT, BY CONTACT (the lock-on began by touch), DOOR THROWN (a broken leaf thrown at the player).
+- NEXT (1): `NEXT: LEVEL 0 · NEW BUILDING`.
+- Kept on purpose: DOOR FORCED and GLASS BROKEN are the access-control and glass-break terms. DOOR ALARM TRIPPED and WINDOW ALARM TRIPPED repeat the captions' `[DOOR ALARM]` and `[WINDOW ALARM]`, so the player ties the line to the sound they heard. No key changes: no code change for 关卡设计, no new rows for localization.
+- Rules held: no "relay", the hunter is never named, no advice (each line records what happened).
+- Both cards align the colons in one column in the monospaced Latin and Cyrillic faces (`AlignedLines`). Each language keeps one word for each label across all 21 rows (the nine languages: 50 §7).

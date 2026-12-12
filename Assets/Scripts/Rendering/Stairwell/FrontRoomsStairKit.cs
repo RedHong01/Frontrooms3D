@@ -215,12 +215,14 @@ public static class FrontRoomsStairKit
         }
     }
 
+    // On handhelds every shared mesh made here keeps no CPU copy (H17, FrontRoomsMemoryRelease: nothing reads them back). Sealed
+    // here, not in MB.ToMesh: other builders' MB meshes are theirs.
     static Mesh Cached(string key, System.Func<MB, bool> build)
     {
-        if (meshes.TryGetValue(key, out var m) && m != null) return m;
+        if (meshes.TryGetValue(key, out var m) && FrontRoomsMemoryRelease.Usable(m)) return m;
         var mb = new MB();
         if (!build(mb)) return null;
-        m = mb.ToMesh("Stair A / " + key);
+        m = FrontRoomsMemoryRelease.Seal(mb.ToMesh("Stair A / " + key));
         meshes[key] = m;
         return m;
     }

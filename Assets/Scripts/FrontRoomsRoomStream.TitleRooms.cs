@@ -899,18 +899,28 @@ public sealed partial class FrontRoomsRoomStream
         if (room.lightDiffusers != null && fixtureIndex < room.lightDiffusers.Length && room.lightDiffusers[fixtureIndex] != null)
         {
             var renderer = room.lightDiffusers[fixtureIndex];
-            var block = room.lightDiffuserBlocks[fixtureIndex] ?? (room.lightDiffuserBlocks[fixtureIndex] = new MaterialPropertyBlock());
-            renderer.GetPropertyBlock(block);
-            block.SetColor("_EmissionColor", emission);
-            renderer.SetPropertyBlock(block);
+            // Handheld row H5 (iPhone and iPad only): the drive and the level as ApplyFixtureVisual's (LensUserValue); else the block.
+            if (!LensUserValue(renderer, lensColor, lensPeak, lit))
+            {
+                var block = room.lightDiffuserBlocks[fixtureIndex] ?? (room.lightDiffuserBlocks[fixtureIndex] = new MaterialPropertyBlock());
+                renderer.GetPropertyBlock(block);
+                block.SetColor("_EmissionColor", emission);
+                renderer.SetPropertyBlock(block);
+            }
         }
         var second = room.lightSecond != null && fixtureIndex < room.lightSecond.Length ? room.lightSecond[fixtureIndex] : null;
         if (second != null && v.secondDrive != FrontRoomsTitleVignette.SecondDrive.None)
         {
-            var block = room.lightSecondBlocks[fixtureIndex];
-            second.GetPropertyBlock(block);
-            block.SetColor("_EmissionColor", v.secondDrive == FrontRoomsTitleVignette.SecondDrive.RedTube ? v.secondColor * lit : emission);
-            second.SetPropertyBlock(block);
+            // H5 as the lens, where the second renderer is a FrontRooms/Surface lens: the red tube's drive is its coating at full
+            // (x lit, as the block's), the patch's the lens's own; any other shader (the pendant's LampGlow patch) keeps its block
+            var redTube = v.secondDrive == FrontRoomsTitleVignette.SecondDrive.RedTube;
+            if (!(redTube ? FrontRoomsUserValue.Enabled && LensDrive(second, v.secondColor * 1f, lit) : LensUserValue(second, lensColor, lensPeak, lit)))
+            {
+                var block = room.lightSecondBlocks[fixtureIndex];
+                second.GetPropertyBlock(block);
+                block.SetColor("_EmissionColor", v.secondDrive == FrontRoomsTitleVignette.SecondDrive.RedTube ? v.secondColor * lit : emission);
+                second.SetPropertyBlock(block);
+            }
         }
         var halo = room.lightHalo != null && fixtureIndex < room.lightHalo.Length ? room.lightHalo[fixtureIndex] : null;
         if (halo != null)

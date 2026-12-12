@@ -17,8 +17,9 @@ public static class FrontRoomsSettingsMenu
     public enum Tab { Graphics, Comfort, Controls, Assist }
     /// <summary>Keys: a read-only row that names a key or a gesture (› GESTURES on phones: the old pause legend); a tap on a
     /// phone only explains it. Page: a row that opens a second-level page of its tab (the desktop's KEYBOARD &amp; MOUSE map
-    /// and, since 2026-10-31, its CONTROLLER map). Language: the row FrontRoomsLanguageStrip draws; the sheet sends it its input.</summary>
-    public enum Kind { Header, Switch, Segments, Slider, Meter, Action, Keys, Page, Language }
+    /// and, since 2026-10-31, its CONTROLLER map). Language: the row FrontRoomsLanguageStrip draws; the sheet sends it its input.
+    /// Picker: ‹ value › for a list too long for segments, stepped without wrapping (the desktop's DISPLAY rows, 2026-12-11).</summary>
+    public enum Kind { Header, Switch, Segments, Slider, Meter, Action, Keys, Page, Language, Picker }
 
     public enum Key
     {
@@ -36,6 +37,20 @@ public static class FrontRoomsSettingsMenu
         Air,
         // A78 on touch (2026-12-05): GESTURES' PHONE · SWIPE row and the PHONE BY TAP switch.
         GesturePhone, PhoneByTap,
+        // The desktop's LOOK (交互设计, Red 12-11: research/interaction/controls_settings/10_research.md §5 items 1-3).
+        MouseSensitivity, InvertMouse, PadLookSpeed, InvertPad,
+        // SPRINT and SLOW: HOLD or TOGGLE for a keyboard and a pad (交互设计, Red 12-11: the same research's items 7 and 4).
+        SprintMode, SlowMode,
+        // The look's fine tuning (交互设计, Red 12-11: the same research's items 8, 9 and 16).
+        PadDeadZone, PadResponse, VerticalLook, GyroSpeed,
+        // CONTROLLER TYPE (交互设计, Red 12-11: the same research's item 17).
+        PadType,
+        // CONTROLLER VIBRATION and its strength (交互设计, Red 12-11: the same research's item 15).
+        PadRumble, PadRumbleStrength,
+        // The touch sheet's HAPTICS › STRENGTH (交互设计, Red 12-11: the same research's item 15).
+        HapticsStrength,
+        // DISPLAY, the desktop's screen at the top of GRAPHICS (settings line, Red 12-11 18:16; research/display_group.md).
+        Monitor, WindowMode, AspectRatio, DisplayResolution, ApplyDisplay,
     }
 
     public static readonly Tab[] Tabs = { Tab.Graphics, Tab.Comfort, Tab.Controls, Tab.Assist };
@@ -165,9 +180,7 @@ public static class FrontRoomsSettingsMenu
     // Desktop: render scale is the difference felt (the AA steps are the rows below); ULTRA sets what HIGH sets today, so it
     // says so until the presets differ (平面视觉, 11-01: each note fits its own segment, Plex Mono 12 under Bayon 18).
     static readonly string[] QualityNotes = { "70 %", "85 %", "100 %", "AS HIGH", "YOUR MIX" };
-    static readonly string[] HandheldResolutionNotes = { "3.2 MPX", "50–100 %" };
-    static readonly string[] ResolutionNotes = { "100 %", "50–100 %" };
-    static readonly string[] ScaleNotes = { "SOFTEST", "", "", "", "", "", "", "", "", "", "SHARPEST" };
+    // RESOLUTION's and RENDER SCALE's notes are the pixels drawn (FrontRoomsQuality.ResolutionPixelNotes, display group 12-11).
     static readonly string[] UpscalingNotes = { "FSR 1", "BILINEAR" };
     static readonly string[] TemporalUpscalingNotes = { "STP", "BILINEAR" };
     static readonly string[] HandheldRateNotes = { "33 MS", "17 MS" };
@@ -185,6 +198,9 @@ public static class FrontRoomsSettingsMenu
     static readonly string[] BreakGlassNotes = { "HELD DOWN", "+0.35 S" };
     static readonly string[] LookNotes = { "0.12°", "", "0.20° PER PT", "", "0.30°" };
     static readonly string[] InvertNotes = { "DRAG UP · LOOK UP", "DRAG UP · LOOK DOWN" };
+    static readonly string[] InvertMouseNotes = { "MOUSE UP · LOOK UP", "MOUSE UP · LOOK DOWN" };
+    static readonly string[] PadLookNotes = { "80°/S", "", "160°/S", "", "240°/S" };
+    static readonly string[] InvertPadNotes = { "STICK UP · LOOK UP", "STICK UP · LOOK DOWN" };
     static readonly string[] GyroNotes = { "", "FINGER DOWN", "ANY TIME" };
     static readonly string[] StickNotes = { "UNDER THUMB", "ONE SPOT" };
     static readonly string[] RunNotes = { "PUSH OUT", "OVER STICK" };
@@ -196,8 +212,19 @@ public static class FrontRoomsSettingsMenu
     static readonly string[] PhoneReduceNotes = { "FULL LOOK", "PLAIN" };
     static readonly string[] RaiseNames = { "TOGGLE", "HOLD" };
     static readonly string[] RaiseNotes = { "STAYS UP", "IF HELD" };
+    static readonly string[] GaitNames = { "HOLD", "TOGGLE" };
+    // As short as BREAK GLASS's and RAISE PHONE's: a 1080p HOLD cell is about 70 px (land_gait_toggles' capture, 12-11).
+    static readonly string[] SprintNotes = { "HELD DOWN", "STAYS ON" };
+    static readonly string[] SlowNotes = { "HELD DOWN", "STAYS ON" };
+    static readonly string[] ResponseNames = { "LINEAR", "CURVED", "PRECISE" };
+    static readonly string[] ResponseNotes = { "EVEN", "FINE AIM", "FINEST AIM" };
+    static readonly string[] GyroSpeedNotes = { "", "", "1:1", "", "" };
+    static readonly string[] PadTypeNames = { "AUTO", "XBOX", "PLAYSTATION", "NINTENDO" };
     static readonly string[] PhoneArrowNotes = { "", "YOUR FACING" };
     static readonly string[] PhoneHintNotes = { "", "KEYS BESIDE THE PHONE" };
+    static readonly string[] WindowModeNames = { "FULL SCREEN", "WINDOWED" };
+    static readonly string[] WindowModeNotes = { "EDGE TO EDGE", "MOVABLE" };
+    static readonly string[] ApplyNames = { "APPLY" }, ApplyingNames = { "APPLYING" }, KeepNames = { "KEEP", "REVERT" };
 
     static string[] Percents(int[] stops, bool offAtZero)
     {
@@ -266,6 +293,8 @@ public static class FrontRoomsSettingsMenu
 
     static void Graphics(List<Row> list)
     {
+        // DISPLAY first, before PRESET, on a Mac, Windows or Linux player and in the Editor (display group, 12-11).
+        if (FrontRoomsDisplay.Active) DisplayRows(list);
         var defaults = FrontRoomsQuality.DefaultPreset;
         list.Add(Header(Tab.Graphics, "PRESET"));
         var q = Get(Key.Quality, Kind.Segments, "QUALITY",
@@ -282,12 +311,14 @@ public static class FrontRoomsSettingsMenu
         list.Add(f);
 
         list.Add(Header(Tab.Graphics, "DETAIL"));
-        var res = Get(Key.Resolution, Kind.Segments, "RESOLUTION",
+        // RENDER RESOLUTION on the desktop, below DISPLAY's RESOLUTION (the output); handhelds and WebGL keep RESOLUTION, which has
+        // no twin there. Its notes on every platform are the pixels each choice draws: digits, so set untranslated (12-11).
+        var res = Get(Key.Resolution, Kind.Segments, FrontRoomsDisplay.Active ? "RENDER RESOLUTION" : "RESOLUTION",
             Handheld ? "AUTO draws every screen at about the same number of pixels: less on big displays such as the iPhone Duo's inner one. FIXED lets you set it."
                      : "AUTO draws at the window's full size. FIXED lets you draw at a share of it.",
             new[] { "AUTO", "FIXED" }, cost: 3, visual: true);
         res.Index = FrontRoomsQuality.Resolution;
-        Note(res, Handheld ? HandheldResolutionNotes : ResolutionNotes);
+        res.Notes = FrontRoomsQuality.ResolutionPixelNotes;
         res.DefaultIndex = defaults == FrontRoomsQuality.Preset.Ultra && Handheld ? 1 : 0;
         list.Add(res);
         if (FrontRoomsQuality.Resolution == 1)
@@ -296,7 +327,7 @@ public static class FrontRoomsSettingsMenu
                 "Draws the picture at this share of the screen, then scales it up. Lower is smoother and softer; text and the HUD stay sharp.",
                 Percents(ScaleStops, false), ScaleStops, cost: 3, visual: true);
             rs.Index = IndexOf(ScaleStops, FrontRoomsQuality.RenderScalePercent);
-            Note(rs, ScaleNotes);
+            rs.Notes = FrontRoomsQuality.ScalePixelNotes(ScaleStops, rs.Index);
             rs.DefaultIndex = ScaleStops.Length - 1;
             list.Add(rs);
         }
@@ -378,6 +409,50 @@ public static class FrontRoomsSettingsMenu
             "Puts every graphics row back to this device's default. Press twice to confirm.", new[] { "RESET" });
         reset.Options = new[] { FrontRoomsLanguage.T(ResetArmed ? "AGAIN TO RESET" : "RESET") };
         list.Add(reset);
+    }
+
+    // DISPLAY (Red 12-11 18:16, research/display_group.md): the rows edit FrontRoomsDisplay's draft, so a step never switches the
+    // screen; APPLY DISPLAY applies it and turns into KEEP THIS DISPLAY? for 20 s. Out of QUALITY, CUSTOM and RESET GRAPHICS, and
+    // no row has a default to go back to (DefaultIndex follows Index). Monitor names and sizes are set as they are; the ratios
+    // pass through T() as FRAME RATE's numbers do.
+    static void DisplayRows(List<Row> list)
+    {
+        var d = FrontRoomsDisplay.Draft;
+        list.Add(Header(Tab.Graphics, "DISPLAY"));
+        if (FrontRoomsDisplay.Monitors > 1)
+        {
+            var monitor = Get(Key.Monitor, Kind.Picker, "MONITOR", "The screen the game shows on.", mono: true);
+            monitor.Options = FrontRoomsDisplay.MonitorNames;
+            monitor.Notes = FrontRoomsDisplay.MonitorNotes;
+            monitor.Index = monitor.DefaultIndex = d.Monitor;
+            list.Add(monitor);
+        }
+        var mode = Get(Key.WindowMode, Kind.Segments, "WINDOW MODE",
+            "FULL SCREEN fills the screen edge to edge. WINDOWED is a window you can move and resize.", WindowModeNames);
+        mode.Index = mode.DefaultIndex = (int)d.Mode;
+        Note(mode, WindowModeNotes);
+        list.Add(mode);
+        var aspect = Get(Key.AspectRatio, Kind.Segments, "ASPECT RATIO",
+            "The picture's shape. Wider shows more at the sides. In full screen, a shape other than the screen's adds black bars.",
+            FrontRoomsDisplay.AspectOptions, mono: true);
+        aspect.Index = aspect.DefaultIndex = FrontRoomsDisplay.DraftAspectOption;
+        aspect.Notes = FrontRoomsDisplay.AspectNotes;
+        list.Add(aspect);
+        var size = Get(Key.DisplayResolution, Kind.Picker, "RESOLUTION",
+            "The pixels sent to the screen. Below its own size everything, text too, is scaled up and softer; for more frames, use RENDER RESOLUTION.",
+            mono: true);
+        size.Options = FrontRoomsDisplay.ResolutionList;
+        size.Notes = FrontRoomsDisplay.ResolutionNotes;
+        size.Index = size.DefaultIndex = FrontRoomsDisplay.DraftSizeIndex;
+        list.Add(size);
+        var phase = FrontRoomsDisplay.Phase;
+        var asking = phase == FrontRoomsDisplay.State.Asking;
+        var apply = Get(Key.ApplyDisplay, Kind.Action, asking ? "KEEP THIS DISPLAY?" : "APPLY DISPLAY",
+            "Display changes wait here until you apply them. Then you have 20 seconds to keep them, or they go back.",
+            asking ? KeepNames : phase == FrontRoomsDisplay.State.Applying ? ApplyingNames : ApplyNames);
+        apply.Index = apply.DefaultIndex = asking ? FrontRoomsDisplay.Answer : 0;
+        if (asking) apply.Notes = FrontRoomsDisplay.CountdownNote;
+        list.Add(apply);
     }
 
     static void Comfort(List<Row> list)
@@ -557,7 +632,7 @@ public static class FrontRoomsSettingsMenu
         return string.Join("|", names);
     }
 
-    /// <summary>The CONTROLLER row's caps (2026-10-31): USE, SPRINT, BACK and ZOOM as bound now, named as the pad in hand
+    /// <summary>The CONTROLLER row's caps (2026-10-31): USE, SPRINT, BACK, ZOOM and SLOW as bound now, named as the pad in hand
     /// prints them (A LB B RT; CROSS L1 CIRCLE R2 on PlayStation), '|' between them (the desktop sheet's preview follows
     /// FrontRoomsInput.PadBinds' order).</summary>
     static string PadPreview()
@@ -590,6 +665,12 @@ public static class FrontRoomsSettingsMenu
             // the sheet latched when the list was entered, so a row never moves under the focus or the pointer.
             list.Add(FirstScheme == Scheme.Pad ? pads : keys);
             list.Add(FirstScheme == Scheme.Pad ? keys : pads);
+            // CONTROLLER TYPE under the maps (Red 12-11, research §5 item 17): the names both maps and every prompt use.
+            list.Add(PadTypeRow());
+            // SPRINT and SLOW (Red 12-11, research §5 items 7 and 4): HOLD or TOGGLE, before the other holds (BREAK GLASS, RAISE
+            // PHONE); their words name the control in hand, as BREAK GLASS's do.
+            list.Add(SprintModeRow(FrontRoomsInput.PadInUse));
+            list.Add(SlowModeRow(FrontRoomsInput.PadInUse));
             // The USE control in hand as the player bound it: its key (KEYBOARD & MOUSE), or with a pad in use its button
             // (CONTROLLER): HOLD A / TAP A.
             var use = FrontRoomsInput.PadInUse ? FrontRoomsInput.ControlName(FrontRoomsInput.Bind.PadUse) : FrontRoomsInput.UseKey;
@@ -600,10 +681,42 @@ public static class FrontRoomsSettingsMenu
             Note(bg, BreakGlassNotes);
             list.Add(bg);
             if (FrontRoomsPhone.Exists) { list.Add(RaiseRow()); list.Add(PhoneHintsRow()); }
+            // LOOK (Red 12-11: the 12-09 research's top three desktop gaps; IA.md's P2 rows): the mouse's and the right stick's speed
+            // and direction, the pair of the device in hand first, as the maps above. Handhelds keep LOOK SPEED and INVERT LOOK.
+            list.Add(Header(Tab.Controls, "LOOK"));
+            // Then the controller's response and dead zone after its pair (12-11, research §5 items 8 and 16), and VERTICAL LOOK, which
+            // both devices share, last.
+            if (FirstScheme == Scheme.Pad)
+            {
+                list.Add(PadLookSpeedRow()); list.Add(InvertPadRow()); list.Add(PadResponseRow()); list.Add(PadDeadZoneRow());
+                list.Add(MouseSensitivityRow()); list.Add(InvertMouseRow());
+            }
+            else
+            {
+                list.Add(MouseSensitivityRow()); list.Add(InvertMouseRow());
+                list.Add(PadLookSpeedRow()); list.Add(InvertPadRow()); list.Add(PadResponseRow()); list.Add(PadDeadZoneRow());
+            }
+            list.Add(VerticalLookRow());
+            // HAPTICS (12-11, research §5 item 15): a pad's rumble on the world's moments, as the touch sheet's GAMEPLAY haptics; not
+            // in a browser, where Unity drives no pad's motors.
+            if (Application.platform != RuntimePlatform.WebGLPlayer)
+            {
+                list.Add(Header(Tab.Controls, "HAPTICS"));
+                var rumble = Get(Key.PadRumble, Kind.Switch, "CONTROLLER VIBRATION",
+                    "A controller in hand rumbles for doors, glass, being seen and being caught. Some controllers on a Mac do not rumble.", OffOn);
+                rumble.Index = FrontRoomsSettings.PadRumble ? 1 : 0; rumble.DefaultIndex = 1;
+                list.Add(rumble);
+                var strength = Get(Key.PadRumbleStrength, Kind.Slider, "VIBRATION STRENGTH",
+                    "How hard the controller rumbles.", Percents(FrontRoomsSettings.PadRumbleStops, false), FrontRoomsSettings.PadRumbleStops);
+                strength.Index = IndexOf(FrontRoomsSettings.PadRumbleStops, FrontRoomsSettings.PadRumblePercent);
+                strength.DefaultIndex = IndexOf(FrontRoomsSettings.PadRumbleStops, 100);
+                list.Add(strength);
+            }
             return;
         }
         // The scheme in hand first on a handheld too (Red, 2026-11-01; "这部分如果使用的是键盘，也应该是一样的"): a pad's or a
         // keyboard's own list heads the tab while it was the scheme in use as the list was entered. Touch keeps GESTURES first.
+        gaitListed = false;
         if (FirstScheme == Scheme.Pad) PadList(list); else if (FirstScheme == Scheme.Keyboard) KeyList(list);
         // The phone's PAUSED legend lives here now (Red, 2026-10-24: the pause is this sheet). PAST THE RING · RUN and
         // HOLD USE · BREAK GLASS are the RUN and BREAK GLASS rows below, so only the other four, and A78's phone swipe, are named here.
@@ -624,11 +737,15 @@ public static class FrontRoomsSettingsMenu
         il.Index = FrontRoomsSettings.TouchInvertLook ? 1 : 0; il.DefaultIndex = 0;
         Note(il, InvertNotes);
         list.Add(il);
+        // VERTICAL LOOK (12-11): the drag's up and down, and a connected pad's and mouse's, against left and right.
+        list.Add(VerticalLookRow());
         var gy = Get(Key.GyroLook, Kind.Segments, "GYRO LOOK",
             "Turn by tilting the phone: only while a finger is on the screen, or always.", new[] { "OFF", "WHILE TOUCHING", "ALWAYS" });
         gy.Index = FrontRoomsSettings.TouchGyroMode; gy.DefaultIndex = 0;
         Note(gy, GyroNotes);
         list.Add(gy);
+        // GYRO SPEED (12-11, research §5 item 16): the gyro's turn against the phone's own; it acts while GYRO LOOK is on.
+        list.Add(GyroSpeedRow());
         list.Add(Header(Tab.Controls, "MOVE"));
         var st = Get(Key.Stick, Kind.Segments, "STICK",
             "FLOATING starts the stick where your thumb lands; FIXED keeps it in one place.", new[] { "FLOATING", "FIXED" });
@@ -672,6 +789,12 @@ public static class FrontRoomsSettingsMenu
             var hc = Get(Key.HapticsControls, Kind.Switch, "CONTROLS", "Vibration for the run click, USE and menu presses.", OffOn);
             hc.Index = FrontRoomsSettings.TouchHapticsControls ? 1 : 0; hc.DefaultIndex = 1;
             list.Add(hc);
+            // STRENGTH (12-11, research §5 item 15): how hard both rows' pulses play, 100 % by default.
+            var hs = Get(Key.HapticsStrength, Kind.Slider, "STRENGTH", "How hard the phone's vibration plays, for both rows above.",
+                Percents(FrontRoomsSettings.PadRumbleStops, false), FrontRoomsSettings.PadRumbleStops);
+            hs.Index = IndexOf(FrontRoomsSettings.PadRumbleStops, FrontRoomsSettings.TouchHapticsPercent);
+            hs.DefaultIndex = IndexOf(FrontRoomsSettings.PadRumbleStops, 100);
+            list.Add(hs);
         }
         // A pad or a keyboard that is in but not first: its list after the touch rows.
         if (FirstScheme != Scheme.Pad && FrontRoomsInput.PadConnected) PadList(list);
@@ -689,7 +812,143 @@ public static class FrontRoomsSettingsMenu
         // One row that unfolds into the controller's map, the desktop's CONTROLLER drawing (SETTINGS_MOTION.md, E4c: "On the phone
         // the controller fills the 710 pt list"); its callouts change a button as the per-button rows did. DEFAULTS stays under it.
         list.Add(PageRow(Key.PadMap, "CONTROLLER", "Every button and stick the game uses, drawn on a controller. Choose one to read what it does, or to change its button.", PadPreview()));
+        list.Add(PadTypeRow());
+        // The pad's look on a handheld too (three-platform parity, Red 10-30): the desktop LOOK group's controller pair. LOOK SPEED
+        // and INVERT LOOK above stay the touch drag's (and a mouse's).
+        list.Add(PadLookSpeedRow());
+        list.Add(InvertPadRow());
+        list.Add(PadResponseRow());
+        list.Add(PadDeadZoneRow());
+        GaitRows(list, true);
         list.Add(DefaultsRow(Key.PadDefaults, "Puts every button back to its default. Press twice to confirm."));
+    }
+
+    // SPRINT and SLOW once on a handheld (Red 12-11, research §5 items 7 and 4; parity, Red 10-30): in the first of the pad's and
+    // the keyboard's lists, so the scheme in hand has them. One value for both devices, as on the desktop.
+    static bool gaitListed;
+
+    static void GaitRows(List<Row> list, bool pad)
+    {
+        if (gaitListed) return;
+        gaitListed = true;
+        list.Add(SprintModeRow(pad));
+        list.Add(SlowModeRow(pad));
+    }
+
+    // SPRINT and SLOW (Red 12-11, research/interaction/controls_settings/10_research.md §5 items 7 and 4): a keyboard's and a
+    // pad's run and slow walk, HOLD or TOGGLE, HOLD by default so nobody's changes until they choose. Touch keeps its RUN row
+    // (BUTTON already toggles) and the stick's ring. FrontRoomsInput.ReadGait has the rules.
+    static Row SprintModeRow(bool pad)
+    {
+        var control = FrontRoomsInput.ControlName(pad ? FrontRoomsInput.Bind.PadSprint : FrontRoomsInput.Bind.Sprint);
+        var r = Get(Key.SprintMode, Kind.Segments, "SPRINT",
+            FrontRoomsLanguage.F("HOLD: you run while {0} is down. TOGGLE: {0} starts a run; {0} again, or stopping, ends it.", control), GaitNames);
+        r.Index = FrontRoomsSettings.SprintToggle ? 1 : 0; r.DefaultIndex = 0;
+        Note(r, SprintNotes);
+        return r;
+    }
+
+    static Row SlowModeRow(bool pad)
+    {
+        var control = FrontRoomsInput.ControlName(pad ? FrontRoomsInput.Bind.PadSlow : FrontRoomsInput.Bind.Slow);
+        var r = Get(Key.SlowMode, Kind.Segments, "SLOW",
+            FrontRoomsLanguage.F("HOLD: you walk slowly while {0} is down. TOGGLE: {0} starts the slow walk; {0} again, or a run, ends it.", control), GaitNames);
+        r.Index = FrontRoomsSettings.SlowToggle ? 1 : 0; r.DefaultIndex = 0;
+        Note(r, SlowNotes);
+        return r;
+    }
+
+    // The LOOK rows (Red 12-11, research/interaction/controls_settings/10_research.md §5 items 1-3): MOUSE SENSITIVITY and INVERT
+    // MOUSE on the desktop; CONTROLLER LOOK SPEED and INVERT CONTROLLER on every platform. Each at 100 % or off by default.
+    static Row MouseSensitivityRow()
+    {
+        var r = Get(Key.MouseSensitivity, Kind.Slider, "MOUSE SENSITIVITY",
+            "How far the view turns as you move the mouse. 100% is the game's own speed; lower it to look finely at small things.",
+            Percents(FrontRoomsSettings.MouseSensitivityStops, false), FrontRoomsSettings.MouseSensitivityStops);
+        r.Index = IndexOf(FrontRoomsSettings.MouseSensitivityStops, FrontRoomsSettings.MouseSensitivityPercent);
+        r.DefaultIndex = IndexOf(FrontRoomsSettings.MouseSensitivityStops, 100);
+        return r;
+    }
+
+    static Row InvertMouseRow()
+    {
+        var r = Get(Key.InvertMouse, Kind.Switch, "INVERT MOUSE", "Moving the mouse up looks down.", OffOn);
+        r.Index = FrontRoomsSettings.InvertMouse ? 1 : 0; r.DefaultIndex = 0;
+        Note(r, InvertMouseNotes);
+        return r;
+    }
+
+    static Row PadLookSpeedRow()
+    {
+        var r = Get(Key.PadLookSpeed, Kind.Slider, "CONTROLLER LOOK SPEED",
+            "How fast the right stick turns the view. 100% turns 160° a second at full tilt.",
+            Percents(FrontRoomsSettings.PadLookSpeedStops, false), FrontRoomsSettings.PadLookSpeedStops);
+        r.Index = IndexOf(FrontRoomsSettings.PadLookSpeedStops, FrontRoomsSettings.PadLookSpeedPercent);
+        r.DefaultIndex = IndexOf(FrontRoomsSettings.PadLookSpeedStops, 100);
+        Note(r, PadLookNotes);
+        return r;
+    }
+
+    // The look's fine tuning (Red 12-11, research/interaction/controls_settings/10_research.md §5 items 8, 9 and 16): each at the
+    // game's own feel by default (CURVED, 12 %, 100 %, 1:1), so nothing changes until a player moves it.
+    static Row PadResponseRow()
+    {
+        var r = Get(Key.PadResponse, Kind.Segments, "CONTROLLER RESPONSE",
+            "How the right stick's push becomes turning speed. CURVED turns slowly for a small push and fast at full tilt; LINEAR turns in step with the push; PRECISE is slower still for a small push.",
+            ResponseNames);
+        r.Index = FrontRoomsSettings.PadResponse; r.DefaultIndex = 1;
+        Note(r, ResponseNotes);
+        return r;
+    }
+
+    static Row PadDeadZoneRow()
+    {
+        var r = Get(Key.PadDeadZone, Kind.Slider, "CONTROLLER DEAD ZONE",
+            "How far the sticks move before they count. Raise it if the view drifts on its own; lower it for a lighter touch.",
+            Percents(FrontRoomsSettings.PadDeadZoneStops, false), FrontRoomsSettings.PadDeadZoneStops);
+        r.Index = IndexOf(FrontRoomsSettings.PadDeadZoneStops, FrontRoomsSettings.PadDeadZonePercent);
+        r.DefaultIndex = IndexOf(FrontRoomsSettings.PadDeadZoneStops, 12);
+        return r;
+    }
+
+    static Row VerticalLookRow()
+    {
+        var r = Get(Key.VerticalLook, Kind.Slider, "VERTICAL LOOK",
+            "How fast the view turns up and down against left and right, with the mouse, a controller or a drag. 100% keeps the game's own balance.",
+            Percents(FrontRoomsSettings.VerticalLookStops, false), FrontRoomsSettings.VerticalLookStops);
+        r.Index = IndexOf(FrontRoomsSettings.VerticalLookStops, FrontRoomsSettings.VerticalLookPercent);
+        r.DefaultIndex = IndexOf(FrontRoomsSettings.VerticalLookStops, 100);
+        return r;
+    }
+
+    static Row GyroSpeedRow()
+    {
+        var r = Get(Key.GyroSpeed, Kind.Slider, "GYRO SPEED",
+            "How far the view turns as you turn the phone, with GYRO LOOK on. 100% turns it exactly as far as the phone.",
+            Percents(FrontRoomsSettings.GyroSpeedStops, false), FrontRoomsSettings.GyroSpeedStops);
+        r.Index = IndexOf(FrontRoomsSettings.GyroSpeedStops, FrontRoomsSettings.TouchGyroSpeedPercent);
+        r.DefaultIndex = IndexOf(FrontRoomsSettings.GyroSpeedStops, 100);
+        Note(r, GyroSpeedNotes);
+        return r;
+    }
+
+    // CONTROLLER TYPE (Red 12-11, research/interaction/controls_settings/10_research.md §5 item 17): AUTO by default, the pad's
+    // own report; a pick names its buttons as that family prints them everywhere (FrontRoomsInput.PickedFamily).
+    static Row PadTypeRow()
+    {
+        var r = Get(Key.PadType, Kind.Segments, "CONTROLLER TYPE",
+            "AUTO names the buttons as your controller reports itself. Pick yours if they read wrong: a browser or Steam can show a PlayStation or Nintendo controller as an Xbox one. NINTENDO also confirms with A, on the right.",
+            PadTypeNames);
+        r.Index = FrontRoomsSettings.PadFamilyPick; r.DefaultIndex = 0;
+        return r;
+    }
+
+    static Row InvertPadRow()
+    {
+        var r = Get(Key.InvertPad, Kind.Switch, "INVERT CONTROLLER", "Pushing the right stick up looks down.", OffOn);
+        r.Index = FrontRoomsSettings.InvertPad ? 1 : 0; r.DefaultIndex = 0;
+        Note(r, InvertPadNotes);
+        return r;
     }
 
     static void KeyList(List<Row> list)
@@ -698,6 +957,7 @@ public static class FrontRoomsSettingsMenu
         h.Label = Tagged(h.Label, Scheme.Keyboard);
         list.Add(h);
         foreach (var b in FrontRoomsInput.Binds) list.Add(BindRow(b, "Choose it, then press the key you want for it. A key another action has asks before it swaps."));
+        GaitRows(list, false);
         list.Add(DefaultsRow(Key.KeyDefaults, "Puts every key back to its default. Press twice to confirm."));
     }
 
@@ -790,6 +1050,20 @@ public static class FrontRoomsSettingsMenu
             case Key.BreakGlass: FrontRoomsSettings.SetTapToBreak(index == 1); break;
             case Key.LookSpeed: FrontRoomsSettings.SetTouchLookSpeed(stop); break;
             case Key.InvertLook: FrontRoomsSettings.SetTouchInvertLook(index == 1); break;
+            case Key.MouseSensitivity: FrontRoomsSettings.SetMouseSensitivity(stop); break;
+            case Key.InvertMouse: FrontRoomsSettings.SetInvertMouse(index == 1); break;
+            case Key.PadLookSpeed: FrontRoomsSettings.SetPadLookSpeed(stop); break;
+            case Key.InvertPad: FrontRoomsSettings.SetInvertPad(index == 1); break;
+            case Key.SprintMode: FrontRoomsSettings.SetSprintToggle(index == 1); break;
+            case Key.SlowMode: FrontRoomsSettings.SetSlowToggle(index == 1); break;
+            case Key.PadDeadZone: FrontRoomsSettings.SetPadDeadZone(stop); break;
+            case Key.PadResponse: FrontRoomsSettings.SetPadResponse(index); break;
+            case Key.VerticalLook: FrontRoomsSettings.SetVerticalLook(stop); break;
+            case Key.GyroSpeed: FrontRoomsSettings.SetTouchGyroSpeed(stop); break;
+            case Key.PadType: FrontRoomsSettings.SetPadFamilyPick(index); break;
+            case Key.PadRumble: FrontRoomsSettings.SetPadRumble(index == 1); break;
+            case Key.PadRumbleStrength: FrontRoomsSettings.SetPadRumbleStrength(stop); break;
+            case Key.HapticsStrength: FrontRoomsSettings.SetTouchHapticsStrength(stop); break;
             case Key.GyroLook: FrontRoomsSettings.SetTouchGyro(index); break;
             case Key.Stick: FrontRoomsSettings.SetTouchFloatingStick(index == 0); break;
             case Key.Run: FrontRoomsSettings.SetTouchSprintSocket(index == 0); break;
@@ -815,6 +1089,11 @@ public static class FrontRoomsSettingsMenu
             // OFF retires every keyboard and pad hint, ON gives them all back and restarts their 60 s.
             case Key.PhoneHints: FrontRoomsPhoneHints.SetPhoneHintsTaught(index == 0); break;
             case Key.PhoneByTap: FrontRoomsSettings.SetTouchPhoneByTap(index == 1); break;
+            // DISPLAY's rows change the draft only; APPLY DISPLAY puts it on screen (12-11).
+            case Key.Monitor: FrontRoomsDisplay.SetDraftMonitor(index); break;
+            case Key.WindowMode: FrontRoomsDisplay.SetDraftMode(index); break;
+            case Key.AspectRatio: FrontRoomsDisplay.SetDraftAspect(index); break;
+            case Key.DisplayResolution: FrontRoomsDisplay.SetDraftSize(index); break;
         }
         Changed?.Invoke();
     }
@@ -826,9 +1105,14 @@ public static class FrontRoomsSettingsMenu
         switch (row.Kind)
         {
             case Kind.Switch: Set(row, row.Index == 1 ? 0 : 1); return;
-            case Kind.Action: if (direction == 0) Activate(row); return;
+            case Kind.Action:
+                if (direction == 0) Activate(row);
+                // KEEP THIS DISPLAY?: ← → go between KEEP and REVERT (12-11).
+                else if (row.Key == Key.ApplyDisplay) FrontRoomsDisplay.ChooseAnswer(direction);
+                return;
             case Kind.Segments:
             case Kind.Slider:
+            case Kind.Picker:
             {
                 var n = row.Options.Length - (row.Key == Key.Quality ? 1 : 0);
                 var from = row.Key == Key.Quality && row.Index == 4 ? (int)FrontRoomsQuality.CurrentPreset : row.Index;
@@ -854,6 +1138,15 @@ public static class FrontRoomsSettingsMenu
                 if (row.Key == Key.PadDefaults) FrontRoomsInput.ResetAllPadBinds(); else FrontRoomsInput.ResetAllBinds();
             }
             else { defaultsArmed = row.Key; DefaultsArmedUntil = Time.unscaledTime + 3f; }
+            Changed?.Invoke();
+            return;
+        }
+        // APPLY DISPLAY applies the draft; as KEEP THIS DISPLAY? it answers with its focused cell (12-11).
+        if (row.Key == Key.ApplyDisplay)
+        {
+            if (FrontRoomsDisplay.Phase != FrontRoomsDisplay.State.Asking) FrontRoomsDisplay.Apply();
+            else if (row.Index == 1) FrontRoomsDisplay.Revert();
+            else FrontRoomsDisplay.Keep();
             Changed?.Invoke();
             return;
         }
@@ -911,9 +1204,45 @@ public static class FrontRoomsSettingsMenu
         return w * size;
     }
 
-    /// <summary>A segment cell's width: its label plus padding, never under the minimum target.</summary>
-    public static float CellWidth(Row row, int i, Metrics m) =>
-        Mathf.Max(m.MinCell, Mathf.Ceil(TextWidth(row.Options[i], m.Label, row.Mono)) + 2f * (row.Compact ? Mathf.Round(m.SegPad * .5f) : m.SegPad));
+    /// <summary>A segment cell's width: its label plus padding, never under the minimum target. RESOLUTION's cells also hold its
+    /// drawn-pixel note with 2 px a side (平面视觉 12-11: a note fits its own cell less 4 px; "2560×1600" is 64.8 px in Plex Mono 12 and
+    /// about 87 px in a CJK face at its floor, wider than AUTO or FIXED in every language), both at the note's width, so the pair holds
+    /// still as the choice moves.</summary>
+    public static float CellWidth(Row row, int i, Metrics m)
+    {
+        var w = Mathf.Max(m.MinCell, Mathf.Ceil(TextWidth(row.Options[i], m.Label, row.Mono)) + 2f * (row.Compact ? Mathf.Round(m.SegPad * .5f) : m.SegPad));
+        if (row.Notes == null) return w;
+        if (row.Key == Key.Resolution)
+        {
+            foreach (var note in row.Notes)
+                if (!string.IsNullOrEmpty(note)) w = Mathf.Max(w, Mathf.Ceil(TextWidth(note, NotePx(m), true)) + 4f);
+        }
+        // Every other segment row with choice notes, uncosted and not compact, widens a cell for its own note (交互设计 and
+        // localization's width pass 12-11: CONTROLLER RESPONSE's notes overlapped in zh-Hans / ko / ja, SPRINT and SLOW's sat 5 px
+        // apart). Costed rows keep cells whose notes were cut to fit, since a costed control past ~419 px hides FRAME COST; the
+        // compact handheld QUALITY and FRAME RATE keep theirs.
+        // Neighbouring notes stand one em of their own face apart (平面视觉 12-11): ko 정밀 조준 / 초정밀 조준 at 4 px read as one phrase,
+        // their own word space being about 8 px.
+        else if (row.Kind == Kind.Segments && row.Cost == 0 && !row.Compact && i < row.Notes.Length && !string.IsNullOrEmpty(row.Notes[i]))
+            w = Mathf.Max(w, Mathf.Ceil(TextWidth(row.Notes[i], NotePx(m), true)) + 2f * NoteMargin(m));
+        return w;
+    }
+
+    // A note's margin each side of its cell: half its drawn size, never under 2 px (desktop Plex 12: 6 px; a CJK gothic at its 16 px
+    // floor: 8 px; touch Plex 11: 5.5 pt, CJK 12 pt phone / 13 pt tablet: 6 / 6.5 pt).
+    static float NoteMargin(Metrics m) => Mathf.Max(2f, NoteDrawnPx(m) * .5f);
+
+    // The size a note draws at: the sheet's note size, raised to the language's small-text floor where it swaps Plex Mono for its own
+    // gothic (16 px desktop, 12 pt phone, 13 pt tablet; keep in step with FrontRoomsLanguage.MetaFloor).
+    static float NoteDrawnPx(Metrics m)
+    {
+        var px = NotePx(m);
+        if (FrontRoomsLanguage.Current == null || FrontRoomsLanguage.Current.MetaFace == null) return px;
+        return Mathf.Max(px, FrontRoomsHandheld.Active ? (FrontRoomsHandheld.IsTablet ? 13f : 12f) : 16f);
+    }
+
+    // The size each sheet draws its second line's notes at: the desktop sheet's NoteSize 12, the touch sheet's 11 (12-11).
+    static float NotePx(Metrics m) => Mathf.Approximately(m.Label, Desktop.Label) ? 12f : 11f;
 
     /// <summary>The control's width (it sits against the row's right edge).</summary>
     public static float ControlWidth(Row row, Metrics m)
@@ -928,10 +1257,40 @@ public static class FrontRoomsSettingsMenu
                 return w;
             }
             case Kind.Slider: return m.Track + m.TrackGap + m.ValueW;
+            // KEEP THIS DISPLAY?'s two answers (12-11): a cell each, as a segment row's.
+            case Kind.Action when row.Options != null && row.Options.Length > 1:
+            {
+                var w = 0f;
+                for (var i = 0; i < row.Options.Length; i++) w += CellWidth(row, i, m);
+                return w;
+            }
+            // APPLY DISPLAY keeps one width through APPLY and APPLYING, so its cell does not jump as it lands (12-11 review).
+            case Kind.Action when row.Key == Key.ApplyDisplay:
+                return Mathf.Ceil(Mathf.Max(TextWidth(FrontRoomsLanguage.T("APPLY"), m.Label, row.Mono), TextWidth(FrontRoomsLanguage.T("APPLYING"), m.Label, row.Mono))) + 2f * m.SegPad;
             // A bind row's button is set in IBM Plex Mono (2026-11-01: a control's name, as the GESTURES rows'), RESET in Bayon.
             case Kind.Action: return Mathf.Ceil(TextWidth(row.ValueText, m.Label, row.Mono)) + 2f * m.SegPad;
+            // ‹ value ›: square chevron cells, the segments' height, either side of the value (12-11).
+            case Kind.Picker: return 2f * m.SegH + PickerCell(row, m);
             default: return 0f;
         }
+    }
+
+    /// <summary>A picker's value cell: as wide as its widest option, with the segments' padding (12-11).</summary>
+    public static float PickerCell(Row row, Metrics m)
+    {
+        var widest = 0f;
+        if (row.Options != null) foreach (var o in row.Options) widest = Mathf.Max(widest, TextWidth(o, m.Label, row.Mono));
+        return Mathf.Max(m.MinCell, Mathf.Ceil(widest) + 2f * m.SegPad);
+    }
+
+    /// <summary>A picker's step under x (x from the row's right edge): -1 on ‹, +1 on › or on the value (a click there steps
+    /// forward), 0 off the control.</summary>
+    public static int PickerAt(Row row, float fromRight, Metrics m)
+    {
+        if (row.Kind != Kind.Picker || fromRight < 0f) return 0;
+        var value = PickerCell(row, m);
+        if (fromRight < m.SegH + value) return 1;
+        return fromRight < 2f * m.SegH + value ? -1 : 0;
     }
 
     /// <summary>The segment under x (x measured from the row's right edge, leftwards positive), or -1.</summary>
@@ -955,13 +1314,14 @@ public static class FrontRoomsSettingsMenu
         lowFromRight = highFromRight + m.Track;
     }
 
-    /// <summary>Where a stop sits along the track (0 at the low end, 1 at the high end).</summary>
+    /// <summary>Where a stop sits along the track (0 at the low end, 1 at the high end): by step, so one press is one equal move
+    /// whatever the values (平面视觉 VL583, 12-11: MOUSE SENSITIVITY's 150 → 200 % stood twice as far as its other steps and its
+    /// 100 % at 43 % of the track; by step it sits at the middle, over CONTROLLER LOOK SPEED's). Evenly spaced stops sit as they
+    /// did; the value label gives the number.</summary>
     public static float StopPosition(Row row, int i)
     {
         if (row.Stops == null || row.Stops.Length < 2) return 0f;
-        var lo = row.Stops[0];
-        var hi = row.Stops[row.Stops.Length - 1];
-        return Mathf.InverseLerp(lo, hi, row.Stops[Mathf.Clamp(i, 0, row.Stops.Length - 1)]);
+        return Mathf.Clamp(i, 0, row.Stops.Length - 1) / (float)(row.Stops.Length - 1);
     }
 
     /// <summary>The stop nearest to x on the track (x from the row's right edge), or -1 when x is off the track.</summary>

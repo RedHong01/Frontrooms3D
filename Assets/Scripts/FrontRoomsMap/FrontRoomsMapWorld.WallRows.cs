@@ -29,7 +29,8 @@ using UnityEngine.Rendering;
 /// the highest of the sub-rays that cross it. FrontRooms/Surface multiplies each map lamp's attenuation by the row's verdict.
 ///
 /// ROOM TONE. A toroidal 128 x 128 table of WORLD cells (floor(world xz / 3) mod 128, what the shader computes) holds, per
-/// cell: lamp row + 1 (0 while the cell has no ENABLED lamp with a row), fill 0..1, the zone theme, built 0/1. The fill of a
+/// cell: lamp row + 1 (0 while the cell has no ENABLED lamp with a row), fill 0..1, the zone theme, built 0/1 (2: built and shed,
+/// A97 item 7's A1a; readers test built as > 0.5). The fill of a
 /// built cell c is clamp01(sum over lit lamps L with a row within 2 cells (Chebyshev) of share(L) x fall x vis(L, c) / 1.6):
 /// share = clamp01(intensity / base intensity), fall 1 / 0.5 / 0.25 by ring, vis the row's own verdict on c's centre at 1.0 m.
 /// The shader scales the ambient by lerp(_FR_RoomToneFloor, 1, fill) x the theme's tint. While room tone is on, this partial
@@ -115,7 +116,7 @@ public sealed partial class FrontRoomsMapWorld
     public const int WallRowBins = 512, WallRowSlots = 256, WallRowTableSide = 128;
 
     /// <summary>The row texture (512 x 256 RGBAHalf, texel (bin, slot) = wallDist, openDist, openHead, openSill) and the cell table
-    /// (128 x 128 RGBAHalf, texel (world cell mod 128) = lamp row + 1, fill, theme, built), for tools' read-backs. Null before the first step.</summary>
+    /// (128 x 128 RGBAHalf, texel (world cell mod 128) = lamp row + 1, fill, theme, built: 0 / 1, 2 shed), for tools' read-backs. Null before the first step.</summary>
     public static Texture WallRowsTexture => wrRowsTex;
     public static Texture LampCellsTexture => wrCellsTex;
 
@@ -523,6 +524,17 @@ public sealed partial class FrontRoomsMapWorld
     void WallRowsLampSwitched(Fixture f)
     {
         if (wallRows != null && f != null) wallRows.LampSwitched(f);
+    }
+
+    /// <summary>
+    /// A97 item 7 (the game visual line's ask A1a, 2026-12-11): the cell's shed state (<see cref="IsShed"/>) changed; its room-tone record is
+    /// written again at the wall rows' next step, so the cell table's alpha reads 2 for a built shed cell (1 built, 0 not built) and
+    /// Lighting's room tone can darken a shed ceiling. FrontRoomsTerritoryLamps calls it as each Shed override is set or removed.
+    /// Nothing without the wall rows; a cell not in the table is read with its chunk, as every cell is.
+    /// </summary>
+    public void TouchRoomToneCell(GridCoord cell)
+    {
+        if (wallRows != null) wallRows.TouchCell(cell);
     }
 
     // Hook (OnDisable, OnDestroy): the job finished and its memory freed; if this map held the textures, both switches off,
@@ -1145,6 +1157,7 @@ public sealed partial class FrontRoomsMapWorld
         readonly List<WrLamp> queue = new List<WrLamp>();
         readonly List<WrLamp> pending = new List<WrLamp>();     // lamps the tick switched since the last step
         readonly List<WrLamp> waiting = new List<WrLamp>();     // lit lamps with no slot yet (all slots lit, or a cell conflict)
+        readonly HashSet<GridCoord> toneTouched = new HashSet<GridCoord>();   // cells whose shed state changed since the last step (A1a)
 
         // Cell table (main thread): slot = (wx & 127) + (wy & 127) * 128 for the world cell (wx, wy); keyed by the map cell.
         readonly int[] keyX = new int[WrT * WrT], keyY = new int[WrT * WrT];
@@ -1256,6 +1269,7 @@ public sealed partial class FrontRoomsMapWorld
             queue.Clear();
             pending.Clear();
             waiting.Clear();
+            toneTouched.Clear();
             haveRowData = haveCellData = false;
             cache = null;
         }
@@ -1319,6 +1333,7 @@ public sealed partial class FrontRoomsMapWorld
                             for (var n = 0; n < rec.lamps.Count; n++) MarkPending(rec.lamps[n]);
                     ProcessPending();
                     RetryWaiting();
+                    TouchedCells();
                     if (full)
                     {
                         for (var s = 0; s < WrMaxRows; s++)
@@ -1404,6 +1419,7 @@ public sealed partial class FrontRoomsMapWorld
             queue.Clear();
             pending.Clear();
             waiting.Clear();
+            toneTouched.Clear();   // every cell is written again as its chunk is read
             for (var s = 0; s < WrMaxRows; s++)
             {
                 slotOwner[s] = null;
@@ -1814,6 +1830,23 @@ public sealed partial class FrontRoomsMapWorld
             WrLamp l;
             if (!lamps.TryGetValue(f, out l)) return;   // its chunk is added at the next scan, which reads its state then
             MarkPending(l);
+        }
+
+        // A97 item 7 (A1a): the cell's shed state changed; its record is written again at the next step (TouchedCells), where the
+        // cell texture's data is taken, as a switched lamp waits for it. A set, so a cell shed and relit before a step counts once.
+        public void TouchCell(GridCoord cell) => toneTouched.Add(cell);
+
+        // The cells touched since the last step: each one still in the table written again (WriteCell reads IsShed now); one not
+        // in it is read with its chunk.
+        void TouchedCells()
+        {
+            if (toneTouched.Count == 0) return;
+            foreach (var c in toneTouched)
+            {
+                var s = Slot(c.x, c.y);
+                if (keyX[s] == c.x && keyY[s] == c.y) WriteCell(s);
+            }
+            toneTouched.Clear();
         }
 
         void MarkPending(WrLamp l)
@@ -2227,7 +2260,9 @@ public sealed partial class FrontRoomsMapWorld
             var r = WallRowJob.ToHalf(row);
             var g = WallRowJob.ToHalf(b ? cellFill[s] : 0f);
             var bl = WallRowJob.ToHalf(b ? cellTheme[s] : 0f);
-            var a = WallRowJob.ToHalf(b ? 1f : 0f);
+            // A97 item 7 (the game visual line's ask A1a): 2 = built and shed (the room tone may darken a shed ceiling), 1 = built, 0 = not built.
+            // Every reader tests built as alpha > 0.5 (FrontRoomsLightVis.hlsl, FrontRoomsAir.shader), so 2 reads built too.
+            var a = WallRowJob.ToHalf(b ? (map.IsShed(new GridCoord(keyX[s], keyY[s])) ? 2f : 1f) : 0f);
             var data = CellData();
             var o = s * 4;
             if (data[o] == r && data[o + 1] == g && data[o + 2] == bl && data[o + 3] == a) return;

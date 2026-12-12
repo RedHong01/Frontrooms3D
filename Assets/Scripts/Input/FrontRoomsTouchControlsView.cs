@@ -140,6 +140,20 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     bool useLabelOnA = true;
     bool wasUseHeld;
     float holdShown;
+    // Localization's ask 4 (12-11): a verb wider than the disc shrinks until its ink clears the disc's ring (FitUseVerb). The
+    // floor follows Bayon 11's caps in each face (平面视觉 VL581: Oswald Bold 9's caps are 7.3 pt, Bayon 11's 7.65, iOS's 11 pt
+    // minimum's 7.75); the CJK gothic keeps 12.
+    const float UseRingWidth = 2f, UseVerbClear = 2f;
+    const int UseVerbFloorBayon = 11, UseVerbFloorOswald = 9, UseVerbFloorCjk = 12;
+    sealed class VerbFit
+    {
+        public string Word;
+        public float Radius = -1f;
+        public FrontRoomsLanguage.Language Language;
+        public int Base;
+    }
+    readonly VerbFit useFitA = new VerbFit(), useFitB = new VerbFit();
+    readonly TextGenerator useFitGenerator = new TextGenerator();
 
     // ---------------------------------------------------- pause, sprint toggle
     RectTransform pauseRoot, sprintToggleRoot;
@@ -149,6 +163,8 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     Image pauseKeycapFill, pauseKeycapLine, sprintToggleDisc, sprintToggleRing;
     Text sprintToggleText;
     readonly MotionValue pausePress = new MotionValue();
+    // Pause shown (1) or hidden under the phone (0, FrontRoomsTouchControls.PauseHidden; 2026-12-11), eased.
+    readonly MotionValue pauseShown = new MotionValue(1f);
     // How far each control has given way to a camera or a rounded corner, eased (GiveWay).
     readonly MotionValue pauseGiveX = new MotionValue(), pauseGiveY = new MotionValue();
     readonly MotionValue useGiveX = new MotionValue(), useGiveY = new MotionValue();
@@ -168,13 +184,27 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     //   slot word: Bayon 17 with the HUD keyline), 4 s at its first coming and after each set-aside, 2 s after a tap on the mark. Born
     //   at each set-aside as an ACCENT line the glass's height where the phone left, shrinking into the groove over 0.4 s. A finger in
     //   the band lights the core (.95, 56 pt); a bring-back fades it out (0.10 s). With PHONE BY TAP on the groove stays (question 3).
-    // L3, PUT AWAY under three chevrons on the raised phone's left plastic, 0.3 s after it stands up, until the first set-aside by
-    //   touch or 60 s shown; it fades out as a push starts.
-    RectTransform markRoot, markGroove, cueRoot;
+    // L3, PUT AWAY with three chevrons beside the raised phone, 0.3 s after it stands up, until the first set-aside by touch or 60 s
+    //   shown; it fades out as a push starts. Since 2026-12-11 on L2's row (the first-take guide's place, 游戏视觉's design 17.5 and
+    //   17.12): the word right-aligned 8 pt left of the shell, the trio at 1.25 x on the left plastic from 4 pt inside the shell.
+    // The first-take guide (FrontRoomsPhoneGuide; Red 12-11 17:50:29 "为什么不直接引用PHONE字样位置的箭头去做现在做的motion
+    //   transition而是新添加一个下方的箭头组合呢？"): dealt by the take, beat A runs L3's trio under the lit panel and out past the
+    //   screen's edge, beat B runs a trail of three out of L2's chevron along L2's row; both draw nothing of their own.
+    RectTransform markRoot, markGroove, markChevronNode, cueRoot, cueClipLeft, cueClipRight;
     CanvasGroup markGroup, cueGroup;
     Image markSlot, markCore, markFlash;
     readonly Image[] markChevron = new Image[2];
-    readonly Image[] cueChevrons = new Image[6];
+    // Beat B's trail (three left chevrons at 1.25 x, keylined) and L3's trio, each chevron drawn in the left and the right plastic's
+    // clips (arms: chevron i's two in 2i, 2i + 1; the right clip's from 6).
+    readonly RectTransform[] markTrail = new RectTransform[3];
+    readonly Image[] markTrailArms = new Image[6];
+    readonly Outline[] markTrailLines = new Outline[6];
+    readonly RectTransform[] cueTrioLeft = new RectTransform[3], cueTrioRight = new RectTransform[3];
+    readonly Image[] cueArms = new Image[12];
+    readonly FrontRoomsPhoneGuide.Mark[] guideTrio = new FrontRoomsPhoneGuide.Mark[3], guideTrail = new FrontRoomsPhoneGuide.Mark[3];
+    /// <summary>游戏视觉's second film (design 17.12, ACROSS): beat A's trio runs across the glass on L3's row instead of under it.
+    /// Off in the game; the film harness turns it on.</summary>
+    public static bool GuideAcross;
     Text markWord, cueWord;
     readonly MotionValue markShown = new MotionValue();
     readonly MotionValue markLit = new MotionValue();
@@ -190,10 +220,9 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     const float MarkGrooveIn = 6.5f, MarkChevronIn = 15.5f, MarkWordIn = 23.5f, MarkBirthSeconds = .4f, MarkReducedIn = .15f,
         MarkWordSeconds = 4f, MarkTapWordSeconds = 2f, MarkNudgeSeconds = .3f, MarkNudgePoints = 4f, CueWait = .3f, CueRetireSeconds = 60f;
     // A chevron 10 pt tall with a 2 pt stroke: its arms 4.2 pt across and 5 pt up or down, so 6.53 pt long at 50 degrees (the mocks'
-    // chevron, runs/a78/design/guided/mocks_guided.py); L3's three stand 7.5 pt apart over PUT AWAY, 12 pt above and 8 pt below its
-    // centre on the plastic; its rect for a push after a rest is 58.9 pt wide and its height + 8 pt (review C5).
-    const float ChevronArm = 6.53f, ChevronTurn = 50f, CueChevronPitch = 7.5f, CueChevronsUp = 12f, CueWordDown = 8f, CueKeepClear = 8f;
-    static readonly Vector2 CueHit = new Vector2(58.9f, 42f);
+    // chevron, runs/a78/design/guided/mocks_guided.py). L3's clips are 24 pt tall round L2's row (the 1.25 x chevron's 15 pt and its
+    // keyline); its rect for a push after a rest runs from the shell's edge to the screen's, the row +- 21 (design 17.5; review C5).
+    const float ChevronArm = 6.53f, ChevronTurn = 50f, CueClipHeight = 24f, CueRectHalf = 21f;
 
     // ------------------------------------------------------ EXAMINE text (T6, T7)
     RectTransform textChipRoot, panelRoot, panelViewport, panelContent;
@@ -254,12 +283,13 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     RawImage frostFrame, frostPaper;
     Image frostVeil;
     // The frost's first child, under the frozen frame: card black at alpha 1, drawn only in a frame where the Settings sheet
-    // is whole over a frozen frame (CoversScreen; LateUpdate's finally turns it on and off), so the sheet then hides the game
-    // camera's screen in every pixel (游戏视觉's warm pass, 12-05 10:08: a re-warm poses that camera under the cover). The
-    // frame alone cannot promise it: its ARGB32 target keeps whatever alpha the camera wrote, and the RawImage multiplies by
-    // it. Never drawn in a fade, a peek, the pause card or CAUGHT, so each of those frames is today's to the pixel. Under a
-    // whole sheet it shows only where the frame's alpha a is below 1, by at most .14 x (1 - a) toward card black under the
-    // 86 % veil; today's frames have none (the camera's post pass writes alpha 1).
+    // or CAUGHT is whole over a frozen frame (CoversScreen; LateUpdate's finally turns it on and off), so the card then hides
+    // the game camera's screen in every pixel (游戏视觉's warm pass, 12-05 10:08: a re-warm poses that camera under the cover;
+    // H10, 12-11: on handhelds that screen render is skipped then). The frame alone cannot promise it: its ARGB32 target keeps
+    // whatever alpha the camera wrote, and the RawImage multiplies by it. Never drawn in a fade, a peek or the pause card, so
+    // each of those frames is today's to the pixel. Under a whole sheet it shows only where the frame's alpha a is below 1, by
+    // at most .14 x (1 - a) toward card black under the 86 % veil, under a whole CAUGHT by at most .70 x (1 - a) under its
+    // 30 % paper veil; today's frames have none (the camera's post pass writes alpha 1).
     Image frostBase;
     RenderTexture frostTexture;
     // This opening froze no frame because the warm pass had the game camera at the press (FrontRoomsWarmPass.Running): its
@@ -272,6 +302,11 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     const float FrostVeil = .30f;
     /// <summary>Bayon's cap height in em (平面视觉, measured; Figma's glyph bounds agree at 12.17 pt for 17 pt).</summary>
     const float BayonCapHeightEm = .714f;
+    // The sheet's head (Red 12-11, option b; points down from the card's top): SETTINGS' caps from 12.9 to 37.2 (Bayon 34), the
+    // keyline 8 under its baseline, the tabs' middle 63 (their caps 12 under the keyline), the list from 88
+    // (FrontRoomsTouchLayout.SettingsHeadHeight). Each tab's target is 44 pt tall and reaches half a gap either side.
+    const int HeadTitleSize = 34;
+    const float HeadTitleCapsMiddle = 25.07f, HeadRuleDown = 45.2f, HeadTabsMiddle = 63f, HeadTabTarget = 44f, HeadRuleChipGap = 12f;
     /// <summary>IBM Plex Mono's cap height in em (698 / 1000 units).</summary>
     const float PlexCapHeightEm = .698f;
     /// <summary>Source Serif 4's cap height in em (670 / 1000 units): the LANGUAGE strip's names.</summary>
@@ -282,6 +317,19 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     Item pauseTitle, pauseMeta, legendA, legendB, confirmText, titlePrompt, caughtTitle, caughtSubtitle, caughtRule, caughtLine, settingsCard;
     Text titlePromptText;
     Text pauseMetaText, confirmTextText, caughtLineText;
+    // TR5, the alarm log (平面视觉 FIX_CARD_VL217 §F2, §F4): up to three lines, one card each; how many this catch shows, the rows
+    // each takes (a long translation wraps) and the block's width (its widest row).
+    readonly Item[] caughtLogs = new Item[3];
+    readonly Text[] caughtLogTexts = new Text[3];
+    readonly int[] caughtLogRows = new int[3];
+    int caughtLogCount;
+    float caughtLogWidth;
+    // The lines as aligned (before any wrap), their colon column (-1: none, so a wrap starts at the block's left edge) and the
+    // text block width they were last wrapped for. IBM Plex Mono's advance is 0.6 em, so a row holds width / (0.6 × size) columns.
+    readonly string[] caughtLogLines = new string[3];
+    int caughtLogColumn = -1;
+    float caughtLogWrapWidth = -1f;
+    const float PlexAdvanceEm = .6f;
 
     // One legend, word for word on the pause card (ink on the frost) and the title (paper with the keyline): X2 §3.2.
     sealed class Legend
@@ -361,6 +409,8 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     RectTransform cardRoot, cardViewportLeft, cardViewportRight, scrollBar;
     Image scrollBarImage;
     Text cardHeading;
+    // The head's keyline under SETTINGS (Red 12-11, option b): 1 pt paper at 20 %.
+    Image cardHeadRule;
     readonly List<RowView> rows = new List<RowView>();
     readonly MotionValue scrollBarAlpha = new MotionValue();
     // Tabs beside SETTINGS, the explanation column, the GRAPHICS preview and the full-screen preview (Red, 2026-10-24).
@@ -442,6 +492,8 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     readonly float[] frameTimes = new float[48];
     int frameTimeHead, frameTimeCount, frameTimeFrames;
     float frameTimeSum, frameTimeAt;
+    // Its strokes' sprite at the device's density (ApplyGeometry; H8): 1.5 pt, square ends, its edges the texture's.
+    Sprite traceStroke;
 
     // ------------------------------------------------------------ the group switch (Q / E): 4 · RE-DEAL
     // Red, 2026-12-05 12:21 (交互设计's chat: "选4redeal"), of 交互设计's four directions: the touch half of
@@ -618,7 +670,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         markBornAt = FrontRoomsTouchMotion.Now;
         markWordUntil = markBornAt + MarkWordSeconds;
         var scale = Mathf.Max(.01f, FrontRoomsHandheld.PointScale);
-        var glass = FrontRoomsPhone.ScreenRect;
+        var glass = FrontRoomsTouchControls.PhoneGlassPx();
         markBornGlass = new Rect(glass.x / scale, glass.y / scale, glass.width / scale, glass.height / scale);
     }
 
@@ -1095,41 +1147,72 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         markSlot.type = Image.Type.Sliced;
         markCore = Img("core", markGroove, new Vector2(2f, 36f), Paper);
         markCore.type = Image.Type.Sliced;
-        // The inward chevron "‹": its tip toward the screen's middle, its arms back toward the edge.
-        for (var i = 0; i < 2; i++)
+        // The inward chevron "‹": its tip toward the screen's middle, its arms back toward the edge (no keyline: a mark at the edge).
+        markChevronNode = Chevron("chevron", markRoot, false, markChevron, 0, 1f, false);
+        markChevronNode.anchoredPosition = new Vector2(-MarkChevronIn, 0f);
+        // Beat B's trail: three left chevrons at 1.25 x, keylined, out of the resting one (shown only while the guide draws).
+        for (var i = 0; i < 3; i++)
         {
-            var arm = Img("chevron", markRoot, new Vector2(ChevronArm + 2f, 2f), Paper);
-            arm.type = Image.Type.Sliced;
-            arm.rectTransform.anchoredPosition = new Vector2(-MarkChevronIn, i == 0 ? 2.5f : -2.5f);
-            arm.rectTransform.localEulerAngles = new Vector3(0f, 0f, i == 0 ? ChevronTurn : -ChevronTurn);
-            markChevron[i] = arm;
+            markTrail[i] = Chevron("trail", markRoot, false, markTrailArms, i * 2);
+            markTrail[i].gameObject.SetActive(false);
         }
+        for (var i = 0; i < markTrailArms.Length; i++) markTrailLines[i] = markTrailArms[i].GetComponent<Outline>();
         markWord = Txt("word", markRoot, "PHONE", bayon, 17, Paper, TextAnchor.MiddleRight, new Vector2(160f, 22f));
         Keyline(markWord, FrontRoomsHudStyle.KeylineDistance);
         markRoot.gameObject.SetActive(false);
     }
 
-    /// <summary>L3, PUT AWAY (A78, GESTURE_SPEC section 16): three right chevrons over the word, keylined as the HUD's words, on the
-    /// raised phone's left plastic.</summary>
+    /// <summary>L3, PUT AWAY (A78, GESTURE_SPEC section 16; its place since 2026-12-11 the first-take guide's, 游戏视觉's design 17.5
+    /// and 17.12): the word right-aligned 8 pt left of the raised phone's shell, its caps on L2's row, keylined as the HUD's words;
+    /// three right chevrons at 1.25 x on the left plastic from 4 pt inside the shell, each drawn in two clips, one on the left plastic
+    /// (to the lit panel's left edge) and one on the right (from the panel's right edge to the screen's), so beat A's run passes under
+    /// the panel (a RectMask2D clip, H15) and comes out past it.</summary>
     void BuildAsideCue(Transform parent)
     {
         cueRoot = Node("PUT AWAY cue", parent, Vector2.zero);
         cueGroup = cueRoot.gameObject.AddComponent<CanvasGroup>();
         cueGroup.alpha = 0f;
-        for (var i = 0; i < cueChevrons.Length; i++)
+        cueClipLeft = CueClip("left plastic");
+        cueClipRight = CueClip("right plastic");
+        for (var i = 0; i < 3; i++)
         {
-            // Chevron i / 2 of three, its upper arm (even i) or its lower: the tip toward the right edge, where the phone goes.
-            var upper = i % 2 == 0;
-            var arm = Img("chevron", cueRoot, new Vector2(ChevronArm + 2f, 2f), Paper);
-            arm.type = Image.Type.Sliced;
-            Keyline(arm, FrontRoomsHudStyle.KeylineDistance);
-            arm.rectTransform.anchoredPosition = new Vector2((i / 2 - 1) * CueChevronPitch, CueChevronsUp + (upper ? 2.5f : -2.5f));
-            arm.rectTransform.localEulerAngles = new Vector3(0f, 0f, upper ? -ChevronTurn : ChevronTurn);
-            cueChevrons[i] = arm;
+            cueTrioLeft[i] = Chevron("chevron", cueClipLeft, true, cueArms, i * 2);
+            cueTrioRight[i] = Chevron("chevron", cueClipRight, true, cueArms, 6 + i * 2);
         }
-        cueWord = Txt("word", cueRoot, "PUT AWAY", bayon, 17, Paper, TextAnchor.MiddleCenter, new Vector2(240f, 22f));
+        cueWord = Txt("word", cueRoot, "PUT AWAY", bayon, 17, Paper, TextAnchor.MiddleRight, new Vector2(240f, 22f));
         Keyline(cueWord, FrontRoomsHudStyle.KeylineDistance);
         cueRoot.gameObject.SetActive(false);
+    }
+
+    /// <summary>One of L3's clips: its left edge and its middle at its place (set each frame), CueClipHeight tall.</summary>
+    RectTransform CueClip(string name)
+    {
+        var rt = Node(name, cueRoot, new Vector2(0f, CueClipHeight));
+        rt.pivot = new Vector2(0f, .5f);
+        rt.gameObject.AddComponent<RectMask2D>();
+        return rt;
+    }
+
+    /// <summary>A78's chevron as a node of two round-capped arms (2 pt strokes, 50 degrees each side of the tip), anchored at its
+    /// parent's left middle, pointing right (L3: where the phone goes) or left (L2: in from the edge), at <paramref name="size"/>
+    /// (the guide's 1.25 x by default) with the HUD keyline kept at 1 unit. Its arms go into <paramref name="arms"/> from
+    /// <paramref name="at"/>; their sprites are ApplyGeometry's.</summary>
+    RectTransform Chevron(string name, Transform parent, bool right, Image[] arms, int at, float size = FrontRoomsPhoneGuide.Size, bool keyline = true)
+    {
+        var node = Node(name, parent, Vector2.zero);
+        node.anchorMin = node.anchorMax = new Vector2(0f, .5f);
+        node.localScale = Vector3.one * size;
+        for (var i = 0; i < 2; i++)
+        {
+            var upper = i == 0;
+            var arm = Img("arm", node, new Vector2(ChevronArm + 2f, 2f), Paper);
+            arm.type = Image.Type.Sliced;
+            if (keyline) Keyline(arm, FrontRoomsHudStyle.KeylineDistance / size);
+            arm.rectTransform.anchoredPosition = new Vector2(0f, upper ? 2.5f : -2.5f);
+            arm.rectTransform.localEulerAngles = new Vector3(0f, 0f, (upper == right ? -1f : 1f) * ChevronTurn);
+            arms[at + i] = arm;
+        }
+        return node;
     }
 
     void ApplyGeometry(FrontRoomsTouchLayout L)
@@ -1158,7 +1241,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         var ud = L.UseRadius * 2f;
         useDisc.sprite = usePressed.sprite = FrontRoomsTouchSprites.Disc(ud);
         useDisc.rectTransform.sizeDelta = usePressed.rectTransform.sizeDelta = new Vector2(ud, ud);
-        useRing.sprite = FrontRoomsTouchSprites.Ring(ud, 2f);
+        useRing.sprite = FrontRoomsTouchSprites.Ring(ud, UseRingWidth);
         useRing.rectTransform.sizeDelta = new Vector2(ud, ud);
         var hr = (L.HoldRingRadius + 1.75f) * 2f;
         holdTrack.sprite = FrontRoomsTouchSprites.Ring(hr, 3f);
@@ -1172,12 +1255,19 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         sprintToggleDisc.sprite = FrontRoomsTouchSprites.Disc(sb);
         sprintToggleRing.sprite = FrontRoomsTouchSprites.Ring(sb, 2f);
         sprintToggleDisc.rectTransform.sizeDelta = sprintToggleRing.rectTransform.sizeDelta = new Vector2(sb, sb);
-        // A78's cues: rounded ends at the device's density (the slot's 2.5 pt, the core's and the chevrons' 1 pt, the birth line's 1.5).
+        // A78's cues: rounded ends at the device's density (the slot's 2.5 pt, the core's 1 pt, the birth line's 1.5).
         markSlot.sprite = FrontRoomsTouchSprites.RoundRect(2.5f, 0f);
         markCore.sprite = FrontRoomsTouchSprites.RoundRect(1f, 0f);
         markFlash.sprite = FrontRoomsTouchSprites.RoundRect(1.5f, 0f);
-        foreach (var arm in markChevron) arm.sprite = FrontRoomsTouchSprites.RoundRect(1f, 0f);
-        foreach (var arm in cueChevrons) arm.sprite = FrontRoomsTouchSprites.RoundRect(1f, 0f);
+        // H8 (技术美术 2026-12-11, iOS's 1-sample screen): the chevrons' turned arms are 2 pt capsules whose edges are their texture's
+        // (FrontRoomsTouchSprites.Stroke), each on a quad grown by its clear margin round the same centre and turn, so an arm reads at
+        // 1 sample as at 4. Until then each was RoundRect(1, 0) filling its 2 pt quad, its long edges the quad's own.
+        var armStroke = FrontRoomsTouchSprites.Stroke(2f, true);
+        var armQuad = FrontRoomsTouchSprites.StrokeQuad(armStroke, ChevronArm + 2f);
+        foreach (var arm in markChevron) { arm.sprite = armStroke; arm.rectTransform.sizeDelta = armQuad; }
+        foreach (var arm in markTrailArms) { arm.sprite = armStroke; arm.rectTransform.sizeDelta = armQuad; }
+        foreach (var arm in cueArms) { arm.sprite = armStroke; arm.rectTransform.sizeDelta = armQuad; }
+        traceStroke = FrontRoomsTouchSprites.Stroke(1.5f, false);
         frostBase.sprite = frostVeil.sprite = FrontRoomsTouchSprites.Solid();
         foreach (var fill in chipFills.Values) fill.sprite = FrontRoomsTouchSprites.Solid();
         ApplyMenuSprites();
@@ -1194,16 +1284,20 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         TickControlsSwitch(L, shown);
         outsideInspect.To(inspect ? 0f : 1f, Dur(inspect ? .12f : .18f), inspect ? Ease.InCubic : Ease.OutCubic);
         // The phone up: RUN stays, since its tap puts the phone away (A79; it stepped away under A72 until then).
-        pauseGroup.alpha = outsideInspect;
+        // Pause at the right bleed (2026-12-11) hides while the phone covers its corner: it fades out as the phone starts to rise
+        // (0.12 s, the close-up's ease) and back in once the phone is gone (0.18 s); its hit goes with it (PauseHidden).
+        var pauseHidden = controls.PauseHidden;
+        pauseShown.To(pauseHidden ? 0f : 1f, Dur(pauseHidden ? .12f : .18f), pauseHidden ? Ease.InCubic : Ease.OutCubic);
+        pauseGroup.alpha = outsideInspect * pauseShown;
         sprintToggleGroup.alpha = outsideInspect;
         var opacity = Mathf.Clamp(FrontRoomsSettings.TouchOpacityPercent / 34f, .5f, 1.9f);
 
         TickStick(L, opacity);
         TickUse(L, opacity);
 
-        // Pause keycap: at the left bleed since A91 (2026-12-06), giving way to a camera or a rounded corner with a motion
-        // transition (the give-way is in L.PauseCenter, so the drawing eases to where the hit already is). The raised phone stands
-        // at the right and never reaches it, so it no longer moves when the phone rises (until A91 it stepped round the glass).
+        // Pause keycap: at the right bleed again since 2026-12-11 (the left bleed from A91, 2026-12-06), giving way to a camera or a
+        // rounded corner with a motion transition (the give-way is in L.PauseCenter, so the drawing eases to where the hit already
+        // is). It never moves for the phone: where the phone's box would meet it, it fades instead (pauseShown above).
         var pauseGive = L.PauseCenter - L.PauseCenterBase;
         var controlsOff = controlsGroup.alpha < .01f;
         GiveWay(pauseGiveX, pauseGive.x, controlsOff);
@@ -1249,7 +1343,13 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     {
         var now = FrontRoomsTouchMotion.Now;
         var playing = controls.CurrentMenuState == FrontRoomsTouchControls.MenuState.Playing;
-        var teach = FrontRoomsTouchControls.PhoneCues && !FrontRoomsTouchControls.TaughtPhoneEdge && markCame;
+        // The first-take guide's beat B (FrontRoomsPhoneGuide): with touch in hand while the way back is unlearned; a take that
+        // left the phone away deals it with no raise before, so it brings the mark too.
+        var hold = FrontRoomsSettings.PhoneHoldToRaise;
+        FrontRoomsPhoneGuide.Tick(hold);
+        var gateB = !controls.ExternalInput && FrontRoomsTouchControls.PhoneCues && !FrontRoomsTouchControls.TaughtPhoneEdge;
+        var dealtB = gateB && FrontRoomsPhoneGuide.Current == FrontRoomsPhoneGuide.Beat.BringBack && !FrontRoomsPhoneGuide.Halted;
+        var teach = FrontRoomsTouchControls.PhoneCues && !FrontRoomsTouchControls.TaughtPhoneEdge && (markCame || dealtB);
         var want = playing && !controls.ExternalInput && controls.BandLive && (teach || FrontRoomsSettings.TouchPhoneByTap);
         // In over 0.15 s under Reduce Motion (no birth line), with the birth's 0.14 s otherwise; out in 0.10 s.
         markShown.To(want ? 1f : 0f, Dur(want ? (Reduced ? MarkReducedIn : SlotIn) : SlotOut), want ? Ease.OutCubic : Ease.InCubic);
@@ -1301,10 +1401,44 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         markSlot.color = WithAlpha(Media, Mathf.Min(1f, (.30f + .20f * light) * opacity) * e);
         markCore.color = WithAlpha(Paper, Mathf.Min(1f, (.55f + .40f * light) * opacity) * e);
         var chevron = WithAlpha(Paper, Mathf.Min(1f, (.55f + .40f * light) * opacity));
-        foreach (var arm in markChevron) arm.color = chevron;
 
-        // PHONE: X2's slot word, solid (a word on the control), its caps on the row, its right edge 23.5 pt in.
-        var wordOn = now < markWordUntil;
+        // Beat B: a trail of three out of the resting chevron along the row (游戏视觉 12-11 19:0x): the resting one hands its place to
+        // the lead (the trail's first, its colour and size blending to the guide's 1.25 x paper as it leaves) and fades back in after
+        // the trail; PHONE goes out once a period and stands in its still. The run keeps 4 pt off USE's disc (FrontRoomsPhoneGuide.RunB).
+        var guide = dealtB && want && !coming && FrontRoomsPhoneGuide.Clock >= 0f;
+        var restAlpha = 1f;
+        var guideWord = true;
+        if (guide)
+        {
+            FrontRoomsPhoneGuide.Draws(0);
+            var run = FrontRoomsPhoneGuide.RunB(L.Frame.x, y, MarkChevronIn, L.UseCenter, L.UseRadius);
+            FrontRoomsPhoneGuide.PoseB(FrontRoomsPhoneGuide.Clock, hold, Reduced, FrontRoomsSettings.ReduceFlashing, -MarkChevronIn, run,
+                guideTrail, out restAlpha, out guideWord);
+        }
+        for (var i = 0; i < 3; i++)
+        {
+            var m = guideTrail[i];
+            var on = guide && m.Alpha > .001f;
+            if (markTrail[i].gameObject.activeSelf != on) markTrail[i].gameObject.SetActive(on);
+            if (!on) continue;
+            markTrail[i].anchoredPosition = new Vector2(m.X, 0f);
+            markTrail[i].localScale = Vector3.one * m.Size;
+            // The lead leaves at the resting chevron's look and is the guide's paper at 1.25 x by the end of its growth.
+            var grown = Mathf.Clamp01((m.Size - 1f) / (FrontRoomsPhoneGuide.Size - 1f));
+            var ink = m.Accent ? Accent : Color.Lerp(chevron, Paper, grown);
+            var c = WithAlpha(ink, (m.Accent ? 1f : Mathf.Lerp(chevron.a, 1f, grown)) * m.Alpha);
+            markTrailArms[i * 2].color = markTrailArms[i * 2 + 1].color = c;
+            // Its keyline comes with its growth (平面视觉 12-11: the resting chevron has none, so a keyline at once would pop).
+            var lineInk = FrontRoomsHudStyle.KeylineColor;
+            var lineColor = new Color(lineInk.r, lineInk.g, lineInk.b, FrontRoomsHudStyle.OutlineTapAlpha * grown);
+            markTrailLines[i * 2].effectColor = markTrailLines[i * 2 + 1].effectColor = lineColor;
+        }
+        var restChevron = WithAlpha(chevron, chevron.a * restAlpha);
+        foreach (var arm in markChevron) arm.color = restChevron;
+
+        // PHONE: X2's slot word, solid (a word on the control), its caps on the row, its right edge 23.5 pt in. Beat B takes it out
+        // once a period (0.10 s) and brings it back with the still (0.14 s).
+        var wordOn = guide ? guideWord : now < markWordUntil;
         markWordAlpha.To(wordOn ? 1f : 0f, Dur(wordOn ? SlotIn : SlotOut), wordOn ? Ease.OutCubic : Ease.InCubic);
         var caps = Caps(markWord);
         markWord.rectTransform.anchoredPosition = new Vector2(-MarkWordIn - 80f, -caps.y);
@@ -1314,9 +1448,12 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     /// <summary>
     /// L3, PUT AWAY, each frame: 0.3 s after the raised phone stands up (N30's wait), in play with touch in hand, until the first
     /// set-aside by touch or 60 s shown in all; it fades as a push starts (0.10 s) and arrives as X2's words do (0.14 s, a 6 pt rise;
-    /// the fade alone under Reduce Motion). Centred on the plastic between the body's left edge and the glass, at the glass's
-    /// mid-height; a language whose word does not fit with 8 pt each side keeps the chevrons. It hands the touch layer its rect,
-    /// where a push after a rest counts as on the glass (review C5).
+    /// the fade alone under Reduce Motion); gone at once while the phone is not live. On L2's row since 2026-12-11 (design 17.5): the
+    /// word right-aligned 8 pt left of the shell (FrontRoomsPhoneBody.ShellRect), the trio at rest on the left plastic. When the take
+    /// deals the guide's beat A (FrontRoomsPhoneGuide) it runs 17.6's periods instead: the trio under the lit panel
+    /// (FrontRoomsPhoneBody.PanelRect) and out past the screen's edge, the lead in accent as it comes out; a push ends it. It hands
+    /// the touch layer its rect, where a push after a rest counts as on the glass (review C5): the shell's edge to the screen's edge,
+    /// the row +- 21.
     /// </summary>
     void TickAsideCue(FrontRoomsTouchLayout L)
     {
@@ -1326,13 +1463,17 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         if (!up) cueUpSince = -1f;
         else if (cueUpSince < 0f) cueUpSince = now;
         var scale = Mathf.Max(.01f, FrontRoomsHandheld.PointScale);
-        var glassPx = FrontRoomsPhone.ScreenRect;
-        var bodyPx = FrontRoomsPhone.BodyRect;
-        var placed = glassPx.width > 0f && bodyPx.width > 0f;
+        var shellPx = FrontRoomsTouchControls.PhoneShellPx();
+        var panelPx = FrontRoomsTouchControls.PhonePanelPx();
+        var placed = shellPx.width > 0f && panelPx.width > 0f;
         var moving = FrontRoomsPhone.LiftAside && FrontRoomsPhone.Lift < 1f;
-        var want = up && placed && now - cueUpSince >= CueWait && !controls.ExternalInput && FrontRoomsTouchControls.PhoneCues
-            && !FrontRoomsTouchControls.TaughtPhoneAside && !controls.SetAsideDriving && !moving;
-        cueAlpha.To(want ? 1f : 0f, Dur(want ? SlotIn : .10f), want ? Ease.OutCubic : Ease.InCubic);
+        FrontRoomsPhoneGuide.Tick(FrontRoomsSettings.PhoneHoldToRaise);
+        var gate = !controls.ExternalInput && FrontRoomsTouchControls.PhoneCues && !FrontRoomsTouchControls.TaughtPhoneAside;
+        var dealt = gate && FrontRoomsPhoneGuide.Current == FrontRoomsPhoneGuide.Beat.PutAway && !FrontRoomsPhoneGuide.Halted;
+        var ready = dealt ? FrontRoomsPhoneGuide.Clock >= 0f && !FrontRoomsPhoneGuide.Pushing : now - cueUpSince >= CueWait;
+        var want = up && placed && ready && gate && !controls.SetAsideDriving && !moving;
+        if (!FrontRoomsPhone.Live) cueAlpha.Snap(0f);
+        else cueAlpha.To(want ? 1f : 0f, Dur(want ? SlotIn : .10f), want ? Ease.OutCubic : Ease.InCubic);
         controls.AsideCueShown = want;
         if (want && cueAlpha.Current > .5f)
         {
@@ -1342,17 +1483,53 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         var visible = want || cueAlpha.Current > .001f;
         if (cueRoot.gameObject.activeSelf != visible) cueRoot.gameObject.SetActive(visible);
         if (!visible || !placed) return;
-        var glassLeft = glassPx.xMin / scale;
-        var bodyLeft = Mathf.Max(0f, bodyPx.xMin / scale);
-        var centre = new Vector2((bodyLeft + glassLeft) * .5f, glassPx.center.y / scale);
+        if (dealt) FrontRoomsPhoneGuide.Draws(0);
+
+        var shell = new Rect(shellPx.x / scale, shellPx.y / scale, shellPx.width / scale, shellPx.height / scale);
+        var panel = new Rect(panelPx.x / scale, panelPx.y / scale, panelPx.width / scale, panelPx.height / scale);
+        var row = controls.MarkPlace.center.y;
+        var track = new FrontRoomsPhoneGuide.TrackA
+        {
+            TrioLeft = shell.xMin + FrontRoomsPhoneGuide.ShellClip, PanelLeft = panel.xMin, PanelRight = panel.xMax, ScreenRight = L.Frame.x,
+            Across = GuideAcross
+        };
+        float wordAlpha, wordDrop;
+        if (dealt) FrontRoomsPhoneGuide.PoseA(FrontRoomsPhoneGuide.Clock, track, Reduced, FrontRoomsSettings.ReduceFlashing, out wordAlpha, out wordDrop, guideTrio);
+        else
+        {
+            // L3 as always: the word and the trio at rest, the word's 6 pt rise with its arrival.
+            wordAlpha = 1f;
+            wordDrop = Reduced ? 0f : 6f * (1f - cueAlpha.Current);
+            for (var j = 0; j < 3; j++) guideTrio[j] = new FrontRoomsPhoneGuide.Mark { X = FrontRoomsPhoneGuide.RestX(track, j), Alpha = 1f, Size = FrontRoomsPhoneGuide.Size };
+        }
         cueGroup.alpha = cueAlpha;
-        cueRoot.anchoredPosition = centre + new Vector2(0f, Reduced ? 0f : -6f * (1f - cueAlpha.Current));
-        var fits = cueWord.preferredWidth <= glassLeft - bodyLeft - 2f * CueKeepClear;
+        cueRoot.anchoredPosition = new Vector2(0f, row);
+
+        // The clips: the left plastic from 4 pt inside the shell to the lit panel's left edge, the right plastic from its right edge to
+        // the screen's (ACROSS: one clip from the shell to the screen's edge, over the glass).
+        var leftEnd = GuideAcross ? L.Frame.x : panel.xMin;
+        cueClipLeft.anchoredPosition = new Vector2(track.TrioLeft, 0f);
+        cueClipLeft.sizeDelta = new Vector2(Mathf.Max(0f, leftEnd - track.TrioLeft), CueClipHeight);
+        var rightShown = !GuideAcross;
+        if (cueClipRight.gameObject.activeSelf != rightShown) cueClipRight.gameObject.SetActive(rightShown);
+        cueClipRight.anchoredPosition = new Vector2(panel.xMax, 0f);
+        cueClipRight.sizeDelta = new Vector2(Mathf.Max(0f, L.Frame.x - panel.xMax), CueClipHeight);
+        for (var j = 0; j < 3; j++)
+        {
+            var m = guideTrio[j];
+            var c = WithAlpha(m.Accent ? Accent : Paper, m.Alpha);
+            cueArms[j * 2].color = cueArms[j * 2 + 1].color = c;
+            cueArms[6 + j * 2].color = cueArms[6 + j * 2 + 1].color = c;
+            cueTrioLeft[j].anchoredPosition = new Vector2(m.X - track.TrioLeft, 0f);
+            cueTrioRight[j].anchoredPosition = new Vector2(m.X - panel.xMax, 0f);
+        }
+
+        // PUT AWAY: right-aligned 8 pt left of the shell, its caps on the row (X2's slot word, keylined).
         var caps = Caps(cueWord);
-        cueWord.rectTransform.anchoredPosition = new Vector2(-caps.x, -CueWordDown - caps.y);
-        cueWord.color = WithAlpha(Paper, fits ? 1f : 0f);
-        var hit = new Vector2(Mathf.Max(CueHit.x, fits ? caps.z : 0f), CueHit.y);
-        controls.AsideCueRect = new Rect(centre - hit * .5f, hit);
+        var wordRight = shell.xMin - FrontRoomsPhoneGuide.WordGap;
+        cueWord.rectTransform.anchoredPosition = new Vector2(wordRight - caps.x - caps.z * .5f, -caps.y - wordDrop);
+        cueWord.color = WithAlpha(Paper, wordAlpha);
+        controls.AsideCueRect = Rect.MinMaxRect(shell.xMin, row - CueRectHalf, L.Frame.x, row + CueRectHalf);
     }
 
     // A89: one card for the whole layer. In: from hidden it starts at 0.04 s, x = 2.34 % of the frame x (1 - OutQuart(u / 0.14)),
@@ -1739,6 +1916,8 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             }
             useLabelShown = label;
         }
+        FitUseVerb(useTextA, useFitA, L.UseRadius, L.Scale);
+        FitUseVerb(useTextB, useFitB, L.UseRadius, L.Scale);
         // LOCKED and BROKEN are refusals: the verb in muted ink, and a press says no instead of "go".
         var refused = !phoneBack && (prompt.Kind == FrontRoomsTouchControls.UseKind.Locked || prompt.Kind == FrontRoomsTouchControls.UseKind.Broken || prompt.Locked);
         var press = usePress.Current;
@@ -1860,6 +2039,70 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         }
     }
 
+    // A verb Text's size for its word on the disc (UseVerbSize from UseVerbTarget, with its face's floor), made again only when
+    // the word, the disc (its radius follows Scale) or the language changes. A language change re-dresses the Text at that
+    // language's own size (FrontRoomsLanguage.Dress): the size the target starts from, read once per language.
+    void FitUseVerb(Text text, VerbFit fit, float radius, float scale)
+    {
+        var language = FrontRoomsLanguage.Current;
+        if (fit.Language != language)
+        {
+            fit.Language = language;
+            fit.Base = text.fontSize;
+            fit.Word = null;
+        }
+        if (fit.Word == text.text && Mathf.Abs(fit.Radius - radius) < .01f) return;
+        fit.Word = text.text;
+        fit.Radius = radius;
+        var floor = UseVerbFloorOf(text.font, language != null && language.MetaFace != null);
+        text.fontSize = UseVerbSize(text, text.text, UseVerbTarget(fit.Base, scale), radius, floor, useFitGenerator);
+    }
+
+    /// <summary>
+    /// 平面视觉 VL581 (12-11): the verb's size before the fit. Up to CONTROLS SIZE 100 % (Scale 1) the language's own size; above
+    /// it the verb grows with the disc, the language's size x Scale, rounded (Bayon 20 / 24, Oswald 17 / 20, CJK 18 / 21 at
+    /// 120 / 140 % on a phone; a tablet's Scale carries its 1.4).
+    /// </summary>
+    static int UseVerbTarget(int languageSize, float scale) => scale > 1f ? Mathf.RoundToInt(languageSize * scale) : languageSize;
+
+    /// <summary>The smallest size a verb shrinks to in its face (VL581): Bayon 11, Oswald Bold 9, the CJK gothic 12.</summary>
+    static int UseVerbFloorOf(Font font, bool cjk) =>
+        cjk ? UseVerbFloorCjk : font != null && font.name.StartsWith("Oswald", System.StringComparison.Ordinal) ? UseVerbFloorOswald : UseVerbFloorBayon;
+
+    /// <summary>
+    /// Localization's ask 4 (12-11): the size <paramref name="text"/> draws <paramref name="word"/> at on a USE disc of
+    /// <paramref name="radius"/> pt. The target <paramref name="size"/> (UseVerbTarget) while every glyph quad stays inside the ring's inner
+    /// edge less UseVerbClear; else the largest size under it that does, never under <paramref name="floor"/> (a word too long even
+    /// there spills over the ring: its language needs a shorter word). Glyph quads from Unity's own layout of the Text, from its
+    /// pivot, the disc's centre (the verb's box is centred on it); a press or a swing scales and turns both together.
+    /// </summary>
+    static int UseVerbSize(Text text, string word, int size, float radius, int floor, TextGenerator generator)
+    {
+        if (text == null || string.IsNullOrEmpty(word) || size <= floor) return size;
+        var room = radius - UseRingWidth - UseVerbClear;
+        var corner = VerbCorner(text, word, size, generator);
+        if (corner <= room) return size;
+        var fit = Mathf.Clamp(Mathf.FloorToInt(size * room / corner), floor, size - 1);
+        while (fit > floor && VerbCorner(text, word, fit, generator) > room) fit--;
+        return fit;
+    }
+
+    // The farthest glyph-quad corner of word at size from the Text's pivot, in pt.
+    static float VerbCorner(Text text, string word, int size, TextGenerator generator)
+    {
+        var settings = text.GetGenerationSettings(text.rectTransform.rect.size);
+        settings.fontSize = size;
+        generator.Populate(word, settings);
+        var verts = generator.verts;
+        var farthest = 0f;
+        for (var i = 0; i < verts.Count; i++)
+        {
+            var p = verts[i].position;
+            farthest = Mathf.Max(farthest, p.x * p.x + p.y * p.y);
+        }
+        return Mathf.Sqrt(farthest) / Mathf.Max(.01f, text.pixelsPerUnit);
+    }
+
     // ================================================================= menus
 
     static void Stretch(RectTransform rt)
@@ -1971,15 +2214,28 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     /// poses the game camera round itself inside that camera's own screen renders (six views; the pass's header and
     /// TourStep), and those are views the player must never see. So: the sheet whole (SheetWhole) over an opaque layer at
     /// alpha 1, the base under a frozen frame (LateUpdate's finally draws it in exactly these frames) or an opening's opaque
-    /// veil; the screen image then adds nothing to any pixel. The pause card and CAUGHT never cover. Any frame with an alpha
-    /// below 1 reads false, and every way out that stays in the scene (RESUME, a peek; the pause card and the END RUN
-    /// question, neither of which a touch run opens today) reads false a frame before that: its fade starts from 1 in the
+    /// veil; the screen image then adds nothing to any pixel. CAUGHT covers too once it is whole over its frozen frame
+    /// (CaughtWhole; H10, 游戏视觉's ask of 2026-12-11 05:1x: on handhelds FrontRoomsCoverRender skips the game camera's screen
+    /// render while ScreenCovered reads true). The pause card never covers. Any frame with an alpha below 1 reads false,
+    /// and every way out that stays in the scene (RESUME, a peek; the pause card and the END RUN question, neither of which a
+    /// touch run opens today) reads false a frame before that: its fade starts from 1 in the
     /// frame it is seen, so the pass unposes and stops at that frame's screen render, under a cover still whole. END RUN and
-    /// R reload the scene (ReturnToTitle): the cover stays whole until the unload, where OnDisable clears the bit before the
-    /// new scene's first render.
+    /// R reload the scene (ReturnToTitle), and so do CAUGHT's TRY AGAIN (ReloadForRetry) and RETURN TITLE: the cover stays whole
+    /// until the unload, where OnDisable clears the bit before the new scene's first render. A way out of CAUGHT that stays in
+    /// the scene would read false in its press frame all the same (the state leaves Caught there), as RESUME does for the sheet.
     /// </summary>
     bool CoversScreen() =>
-        SheetWhole() && (frostTexture != null || (veilOpaque && frostVeil.enabled && frostVeil.color.a == 1f));
+        (SheetWhole() && (frostTexture != null || (veilOpaque && frostVeil.enabled && frostVeil.color.a == 1f)))
+        || CaughtWhole();
+
+    /// <summary>CAUGHT drawn whole over its own frozen frame (H10, 游戏视觉 2026-12-11): the overlay canvas, the caught card, the
+    /// frost exactly 1 as this frame draws it (the glass's 0.32 s, GlassAlpha: exactly 1 once its time is up), and a frozen
+    /// frame (the opaque base goes under it in exactly these frames, as for the sheet). An opening whose capture the warm pass
+    /// skipped (veilOpaque, no frame) does not cover.</summary>
+    bool CaughtWhole() =>
+        canvas.isActiveAndEnabled && canvas.renderMode == RenderMode.ScreenSpaceOverlay
+        && controls.CurrentMenuState == FrontRoomsTouchControls.MenuState.Caught
+        && frostGroup.alpha == 1f && frostTexture != null;
 
     /// <summary>The opaque base: on exactly while CoversScreen holds over a frozen frame (LateUpdate), off otherwise.</summary>
     void ShowFrostBase(bool on)
@@ -2048,6 +2304,15 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         caughtRule = MakeItem("rule", rule.rectTransform);
         caughtLineText = Txt("Caught line", menuLayer, string.Empty, serif, 20, Ink, TextAnchor.MiddleCenter, new Vector2(700f, 24f), true);
         caughtLine = MakeItem("line", caughtLineText.rectTransform);
+        // TR5, the alarm log under the sentence (平面视觉 FIX_CARD_VL217 §F4): IBM Plex Mono 15 on phones and tablets alike, ink, a
+        // 21 pt pitch; each line's Text as wide as the block and left-aligned in it, the block centred by its widest line (§F2).
+        for (var i = 0; i < caughtLogTexts.Length; i++)
+        {
+            caughtLogTexts[i] = Txt("Caught log " + (i + 1), menuLayer, string.Empty, plex, 15, Ink, TextAnchor.MiddleLeft,
+                new Vector2(700f, FrontRoomsTouchLayout.CaughtLogPitch), true);
+            caughtLogTexts[i].horizontalOverflow = HorizontalWrapMode.Wrap;
+            caughtLogs[i] = MakeItem("log " + (i + 1), caughtLogTexts[i].rectTransform);
+        }
 
         // Title lockup (X2, 平面视觉's board 3564:7362, option c): TAP TO START in paper with the keyline, no chip, and
         // the legend under it, word for word the pause card's, also paper with the keyline. Static once in (no alpha
@@ -2287,7 +2552,11 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         card.sprite = FrontRoomsTouchSprites.Solid();
         card.raycastTarget = false;
         settingsCard = MakeItem("card", cardRoot);
-        cardHeading = Txt("SETTINGS", cardRoot, "SETTINGS", bayon, 17, Paper, TextAnchor.MiddleLeft, new Vector2(200f, 22f));
+        // SETTINGS on its own line at Bayon 34 over a keyline, the tabs under it (Red 12-11: option b of the header sheet, after
+        // "移动端的settings没能和其他的分开"; 平面视觉's scale: the tabs Bayon 17, the title twice their size).
+        cardHeading = Txt("SETTINGS", cardRoot, "SETTINGS", bayon, HeadTitleSize, Paper, TextAnchor.MiddleLeft, new Vector2(420f, 44f));
+        cardHeadRule = Img("head keyline", cardRoot, new Vector2(100f, 1f), WithAlpha(Paper, 0f));
+        cardHeadRule.sprite = FrontRoomsTouchSprites.Solid();
         cardViewportLeft = Node("Left column", cardRoot, Vector2.zero, false);
         // A group switch's old hand (4 · RE-DEAL, SPEC §8.3): its rows in a viewport of their own, made once, before the list's so
         // the new rows draw over them, placed at each press where the list's mask was last drawn, widened up to the card's edges
@@ -3243,6 +3512,8 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
                 }
                 Show(caughtRule, caughtState, .3f, 0f);
                 Show(caughtLine, caughtState, .34f, 6f);
+                // TR5: the alarm log's lines after the sentence, before TRY AGAIN (§F4).
+                for (var i = 0; i < caughtLogs.Length; i++) Show(caughtLogs[i], caughtState && i < caughtLogCount, .38f + i * .04f, 6f);
                 // TRY AGAIN waits: a thumb still pressed from the chase must not restart by accident.
                 ShowChip(FrontRoomsTouchControls.Button.TryAgain, caughtState, .6f);
             }
@@ -3274,6 +3545,8 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
                 Place(legendB, L.FromMaster(437f, 151f + pauseLegend.RowsA * 28f + 8f + (pauseLegend.RowsB - 1) * 14f));
             }
         }
+        // TR5: the caught sentence and its alarm log as drawn, before the chips: TRY AGAIN sits under the log (TC's Caught chip).
+        MeasureCaught(L);
         foreach (var pair in chips)
         {
             if (controls.TryGetChipBase(pair.Key, out var center, out var size) && controls.TryGetChip(pair.Key, out var cleared, out _))
@@ -3294,26 +3567,35 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
                 : (pressed ? Color.Lerp(Accent, Ink, .08f) : Accent);
             if (chipLabels.TryGetValue(pair.Key, out var label)) label.color = focused ? Ink : DarkChip(pair.Key) || KeylineChip(pair.Key) ? Paper : Ink;
         }
-        // Four columns on the authored phone master; two readable rows in a compact window.
-        Place(caughtTitle, L.FromMaster(437f, 64f));
-        Place(caughtSubtitle, L.FromMaster(437f, 97f));
-        var statColumns = L.CompactMenus ? 2 : 4;
+        // Four columns on the authored phone master, down to a 600 pt column; two readable rows under it (平面视觉 FIX_CARD_VL217 §F4).
+        // TR5: every place through the card's own centre and scale (FrontRoomsTouchLayout.Caught); the log's lines 21 pt apart from
+        // its top, each as wide as the block and centred, so the block is centred by its widest line.
+        var card = L.Caught(controls.CaughtSentenceHeight, controls.CaughtLogRows);
+        Place(caughtTitle, card.At(437f, 64f));
+        Place(caughtSubtitle, card.At(437f, 97f));
+        var statColumns = L.CaughtTwoRows ? 2 : 4;
         var statWidth = L.MenuWidth / statColumns;
         for (var i = 0; i < 4; i++)
         {
             var x = 437f - L.MenuWidth * .5f + statWidth * (i % statColumns + .5f);
             var row = i / statColumns;
-            Place(caughtNumbers[i], L.FromMaster(x, 135f + row * 60f));
-            Place(caughtLabels[i], L.FromMaster(x, 164f + row * 60f));
+            Place(caughtNumbers[i], card.At(x, 135f + row * 60f));
+            Place(caughtLabels[i], card.At(x, 164f + row * 60f));
             caughtNumbers[i].Rect.sizeDelta = new Vector2(statWidth - 8f, 30f);
             caughtLabels[i].Rect.sizeDelta = new Vector2(statWidth - 8f, 20f);
             FitText(caughtLabels[i].Rect.GetComponent<Text>(), 17, 14);
         }
-        Place(caughtRule, L.FromMaster(437f, L.CompactMenus ? 256f : 196f));
-        Place(caughtLine, L.FromMaster(437f, L.CompactMenus ? 288f : 235f));
+        Place(caughtRule, card.At(437f, L.CaughtTwoRows ? 256f : 196f));
+        Place(caughtLine, new Vector2(card.X, card.Sentence));
         caughtRule.Rect.sizeDelta = new Vector2(Mathf.Min(718f, L.MenuWidth - 16f), 1f);
-        caughtLine.Rect.sizeDelta = new Vector2(Mathf.Min(700f, L.MenuWidth - 16f), L.CompactMenus ? 48f : 24f);
-        caughtLineText.horizontalOverflow = L.CompactMenus ? HorizontalWrapMode.Wrap : HorizontalWrapMode.Overflow;
+        var logTop = card.LogTop;
+        for (var i = 0; i < caughtLogs.Length; i++)
+        {
+            var height = FrontRoomsTouchLayout.CaughtLogPitch * Mathf.Max(1, caughtLogRows[i]);
+            caughtLogs[i].Rect.sizeDelta = new Vector2(caughtLogWidth, height);
+            Place(caughtLogs[i], new Vector2(card.X, logTop - height * .5f));
+            if (i < caughtLogCount) logTop -= height;
+        }
         foreach (var item in new[] { pauseTitle, pauseMeta, confirmText, caughtTitle, caughtSubtitle })
         {
             item.Rect.sizeDelta = new Vector2(Mathf.Min(item == pauseMeta ? 700f : 600f, L.MenuWidth), item.Rect.sizeDelta.y);
@@ -3365,6 +3647,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     {
         Apply(pauseTitle); Apply(pauseMeta); Apply(legendA); Apply(legendB); Apply(confirmText);
         Apply(caughtTitle); Apply(caughtSubtitle); Apply(caughtRule); Apply(caughtLine); Apply(titlePrompt);
+        foreach (var log in caughtLogs) Apply(log);
         for (var i = 0; i < 4; i++) { Apply(caughtNumbers[i]); Apply(caughtLabels[i]); }
         foreach (var chip in chips.Values) Apply(chip);
         Apply(settingsCard);
@@ -3401,6 +3684,199 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         caughtTargets[2] = stats.Keys;
         caughtTargets[3] = stats.DoorsBroken;
         caughtLineText.text = string.IsNullOrEmpty(stats.Where) ? string.Empty : FrontRoomsLanguage.F("Caught in {0}.", stats.Where);
+        // TR5: the alarm log as the run knows it, a line each, its colons in one column (§F2); none: the card as before.
+        var lines = AlignColons(stats.Alarm, out caughtLogColumn);
+        caughtLogCount = Mathf.Min(lines.Length, caughtLogTexts.Length);
+        for (var i = 0; i < caughtLogTexts.Length; i++)
+        {
+            caughtLogLines[i] = i < caughtLogCount ? lines[i] : string.Empty;
+            caughtLogTexts[i].text = caughtLogLines[i];
+        }
+        // MeasureCaught wraps them for the frame's width.
+        caughtLogWrapWidth = -1f;
+        CaughtDeal();
+    }
+
+    // The colons a log label ends at (FrontRoomsCaughtCause's rule): ASCII and fullwidth.
+    static readonly char[] LogColons = { ':', '：' };
+
+    /// <summary>
+    /// TR5 (平面视觉 FIX_CARD_VL217 §F2): the alarm log's lines, the empty ones left out, with their colons in one column by the one
+    /// rule both cards share, 关卡设计's FrontRoomsCaughtCause.AlignedLines (each led with spaces up to the longest label, only with
+    /// two lines or more, every one with a colon, and MonospacedLogFace: Plex Mono's role with no language face; otherwise as
+    /// given). The game already hands them over aligned (FrontRooms3DGame.Mobile.cs), so here that changes nothing; any other host
+    /// (the tests' stub) gets the same rule. <paramref name="column"/>: the index of every line's colon once aligned, the one
+    /// HangRows hangs next rows past; -1 when the lines stay as given (or their colons do not share one index).
+    /// </summary>
+    static string[] AlignColons(string[] given, out int column)
+    {
+        column = -1;
+        var known = new List<string>(3);
+        if (given != null)
+            foreach (var line in given)
+                if (!string.IsNullOrEmpty(line)) known.Add(line);
+        var monospaced = FrontRoomsCaughtCause.MonospacedLogFace;
+        var lines = FrontRoomsCaughtCause.AlignedLines(known.ToArray(), monospaced);
+        if (!monospaced || lines.Length < 2) return lines;
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var at = lines[i].IndexOfAny(LogColons);
+            if (at < 0 || (i > 0 && at != column)) { column = -1; break; }
+            column = at;
+        }
+        return lines;
+    }
+
+    /// <summary>
+    /// TR5 (§F2, 平面视觉 12-11 12:04 and 12:14): a line longer than <paramref name="columns"/> broken into rows, each next row led
+    /// with spaces to one past the colon <paramref name="column"/>, so it hangs under the value and the labels stay one clean column.
+    /// A row that must break breaks after the last middle dot that fits (each item, such as NEW BUILDING, stays whole), else at the
+    /// last space that fits. A middle dot rides with the word before it, so a row may end on one but never starts with one. A word
+    /// longer than a row stays whole.
+    /// </summary>
+    static string HangRows(string line, int columns, int column)
+    {
+        if (string.IsNullOrEmpty(line) || line.Length <= columns || column < 0 || column >= line.Length) return line;
+        var words = new List<string>();
+        foreach (var word in line.Substring(column + 1).Split(' '))
+        {
+            if (word.Length == 0) continue;
+            if (word == "·" && words.Count > 0) words[words.Count - 1] += " " + word;
+            else words.Add(word);
+        }
+        if (words.Count == 0) return line;
+        // Each row is its lead (the label through its colon, then as many spaces), a space and its words.
+        var rows = new System.Text.StringBuilder(line.Length + 16);
+        var lead = line.Substring(0, column + 1);
+        var row = new List<string>();
+        var width = lead.Length;
+        foreach (var word in words)
+        {
+            while (row.Count > 0 && width + 1 + word.Length > columns)
+            {
+                var keep = row.Count;
+                for (var k = row.Count - 1; k >= 0; k--)
+                {
+                    if (row[k][row[k].Length - 1] != '·') continue;
+                    keep = k + 1;
+                    break;
+                }
+                rows.Append(lead).Append(' ').Append(string.Join(" ", row.GetRange(0, keep))).Append('\n');
+                row.RemoveRange(0, keep);
+                lead = new string(' ', column + 1);
+                width = lead.Length;
+                foreach (var kept in row) width += 1 + kept.Length;
+            }
+            row.Add(word);
+            width += 1 + word.Length;
+        }
+        return rows.Append(lead).Append(' ').Append(string.Join(" ", row)).ToString();
+    }
+
+    /// <summary>ESC 2's CAUGHT cards for this catch (§F4): the numbers (each with its label), the rule with its sentence, the alarm
+    /// log's lines one card each, then TRY AGAIN.</summary>
+    void CaughtDeal()
+    {
+        MenuCards();
+        var cards = new List<Item>(16);
+        var slots = new List<int>(16);
+        for (var i = 0; i < 4; i++)
+        {
+            cards.Add(caughtNumbers[i]);
+            cards.Add(caughtLabels[i]);
+            slots.Add(i);
+            slots.Add(i);
+        }
+        cards.Add(caughtRule);
+        cards.Add(caughtLine);
+        slots.Add(4);
+        slots.Add(4);
+        for (var i = 0; i < caughtLogCount; i++)
+        {
+            cards.Add(caughtLogs[i]);
+            slots.Add(5 + i);
+        }
+        cards.Add(tryAgainChip);
+        slots.Add(5 + caughtLogCount);
+        caughtCards = cards.ToArray();
+        caughtSlots = slots.ToArray();
+    }
+
+    /// <summary>TR5: the caught sentence as drawn (pt) and the alarm log in rows at this frame's width, for the card's layout and TRY
+    /// AGAIN's touch (FrontRoomsTouchLayout.Caught through TC's CaughtSentenceHeight and CaughtLogRows). A log line longer than the
+    /// card's text block wraps: with a colon column into rows hanging under the value (HangRows), without one where Unity breaks it,
+    /// from the block's left edge; the rows CaughtLogPitch apart. The block is as wide as its widest row. An empty sentence keeps a
+    /// line.</summary>
+    void MeasureCaught(FrontRoomsTouchLayout L)
+    {
+        var width = Mathf.Min(700f, L.MenuWidth - 16f);
+        var two = L.CaughtTwoRows;
+        caughtLine.Rect.sizeDelta = new Vector2(width, two ? 48f : 24f);
+        caughtLineText.horizontalOverflow = two ? HorizontalWrapMode.Wrap : HorizontalWrapMode.Overflow;
+        controls.CaughtSentenceHeight = string.IsNullOrEmpty(caughtLineText.text) ? caughtLineText.fontSize * SerifLineEm : caughtLineText.preferredHeight;
+        var hang = caughtLogColumn >= 0;
+        if (caughtLogCount > 0 && width != caughtLogWrapWidth)
+        {
+            caughtLogWrapWidth = width;
+            for (var i = 0; i < caughtLogCount; i++)
+            {
+                var text = caughtLogTexts[i];
+                text.horizontalOverflow = hang ? HorizontalWrapMode.Overflow : HorizontalWrapMode.Wrap;
+                text.text = hang ? HangRows(caughtLogLines[i], Mathf.FloorToInt(width / (PlexAdvanceEm * text.fontSize)), caughtLogColumn)
+                    : caughtLogLines[i];
+            }
+        }
+        var widest = 0f;
+        for (var i = 0; i < caughtLogCount; i++)
+        {
+            var text = caughtLogTexts[i];
+            // Rows CaughtLogPitch apart in any face: Unity's own line for this face, size and density, measured (NaturalLine).
+            text.lineSpacing = FrontRoomsTouchLayout.CaughtLogPitch / NaturalLine(text);
+            widest = Mathf.Max(widest, text.preferredWidth);
+        }
+        // A point over the widest row, so float rounding never wraps it.
+        caughtLogWidth = Mathf.Min(width, Mathf.Ceil(widest) + 1f);
+        var rows = 0;
+        for (var i = 0; i < caughtLogTexts.Length; i++)
+        {
+            caughtLogRows[i] = 0;
+            if (i >= caughtLogCount) continue;
+            var text = caughtLogTexts[i];
+            var generator = text.cachedTextGeneratorForLayout;
+            generator.Populate(text.text, text.GetGenerationSettings(new Vector2(caughtLogWidth, 0f)));
+            caughtLogRows[i] = Mathf.Max(1, generator.lineCount);
+            rows += caughtLogRows[i];
+        }
+        controls.CaughtLogRows = rows;
+    }
+
+    // Unity's natural line for a face at a size and pixel density (pt), measured once each: two rows at line spacing 1. A TextGenerator
+    // is a native object, so it is made on first use, not in a field initializer.
+    TextGenerator lineProbe;
+    readonly Dictionary<string, float> naturalLines = new Dictionary<string, float>();
+
+    /// <summary>TR5: the distance Unity puts between two rows of <paramref name="text"/> at line spacing 1 (pt): Plex Mono 15 measured
+    /// 19.2 pt on a 3x screen, not the 19.5 of its 1.3 em, so the log's rows take their CaughtLogPitch from this, not from the em.</summary>
+    float NaturalLine(Text text)
+    {
+        if (text.font == null) return PlexLineEm * text.fontSize;
+        var key = text.font.name + "@" + text.fontSize + "@" + text.pixelsPerUnit;
+        if (naturalLines.TryGetValue(key, out var line)) return line;
+        if (lineProbe == null) lineProbe = new TextGenerator();
+        var settings = text.GetGenerationSettings(new Vector2(1000f, 0f));
+        settings.lineSpacing = 1f;
+        settings.horizontalOverflow = HorizontalWrapMode.Overflow;
+        settings.verticalOverflow = VerticalWrapMode.Overflow;
+        settings.resizeTextForBestFit = false;
+        line = PlexLineEm * text.fontSize;
+        if (lineProbe.Populate("X\nX", settings) && lineProbe.lineCount >= 2)
+        {
+            var rows = lineProbe.lines;
+            var measured = (rows[0].topY - rows[1].topY) / Mathf.Max(.01f, text.pixelsPerUnit);
+            if (measured > 1f) line = measured;
+        }
+        naturalLines[key] = line;
+        return line;
     }
 
     void TickCaught(float now)
@@ -3497,31 +3973,43 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             widths[i] = Mathf.Ceil(tabTexts[i].preferredWidth);
             tabsWidth += widths[i];
         }
-        // A long language can't share the line with the chips: the gaps close, then the heading goes (the tabs say where you are).
+        // Option b (Red 12-11): SETTINGS on its own line, the chips on that line at the right; the tabs on the line under the
+        // keyline, which runs under the chips' foot, so they may use the list's width; a long language closes their gaps.
+        midY = cardCenter.y + card.y * .5f - HeadTabsMiddle;
         var chipsLeft = controls.TryGetChipBase(FrontRoomsTouchControls.Button.Restart, out var endRun, out var endSize) ? endRun.x - endSize.x * .5f : stripLeft + card.x;
-        var room = chipsLeft - 12f - stripLeft;
+        var listRight = controls.SettingsScrollViewport.xMax;
+        var room = listRight - stripLeft;
         var gaps = tabTexts.Length - 1;
-        var tabGap = Mathf.Clamp((room - headingW - 28f - tabsWidth) / gaps, 10f, 18f);
-        var headed = headingW + 28f + tabsWidth + tabGap * gaps <= room;
-        if (!headed) tabGap = Mathf.Clamp((room - tabsWidth) / gaps, 6f, 18f);
-        cardHeading.enabled = headed;
+        var tabGap = Mathf.Clamp((room - tabsWidth) / gaps, 6f, 18f);
+        cardHeading.enabled = true;
         cardHeading.color = WithAlpha(Paper, fa);
-        var total = (headed ? headingW + 28f : 0f) + tabsWidth + tabGap * gaps;
-        var stripBase = new Rect(stripLeft, midY - 11f, total, 22f);
+        var tabsTotal = tabsWidth + tabGap * gaps;
+        var cardTop = cardCenter.y + card.y * .5f;
+        var stripBase = Rect.MinMaxRect(stripLeft, midY - HeadTabTarget * .5f, stripLeft + Mathf.Max(headingW, tabsTotal), cardTop - HeadTitleCapsMiddle + 13f);
         var stripClear = FrontRoomsHandheld.ClearRect(stripBase, false, 12f, FrontRoomsHandheld.HudCornerGap);
         GiveWay(headingGive, stripClear.x - stripBase.x, settingsCard.Alpha.Current < .01f);
-        cardHeading.rectTransform.anchoredPosition = new Vector2(-card.x * .5f + 24f + 100f + headingGive, card.y * .5f - 27f);
-        var x = stripLeft + (headed ? headingW + 28f : 0f) + headingGive;
+        var titleCaps = Caps(cardHeading);
+        cardHeading.rectTransform.anchoredPosition = new Vector2(-card.x * .5f + 24f + 210f + headingGive, card.y * .5f - HeadTitleCapsMiddle - titleCaps.y);
+        // The keyline: from SETTINGS' left to 12 pt short of the chips, 8 pt under the title's baseline.
+        var ruleLeft = stripLeft + headingGive;
+        var ruleRight = Mathf.Max(ruleLeft + headingW, chipsLeft - HeadRuleChipGap);
+        cardHeadRule.rectTransform.sizeDelta = new Vector2(ruleRight - ruleLeft, 1f);
+        cardHeadRule.rectTransform.anchoredPosition = Local(new Vector2((ruleLeft + ruleRight) * .5f, cardTop - HeadRuleDown - .5f));
+        cardHeadRule.color = WithAlpha(Paper, .20f * fa);
+        var x = stripLeft + headingGive;
         for (var i = 0; i < tabTexts.Length; i++)
         {
             var selected = FrontRoomsSettingsMenu.Tabs[i] == controls.SettingsTab;
             tabTexts[i].rectTransform.sizeDelta = new Vector2(widths[i] + 4f, 22f);
             tabTexts[i].rectTransform.anchoredPosition = Local(new Vector2(x + widths[i] * .5f, midY));
-            tabTexts[i].color = WithAlpha(Paper, (selected ? 1f : .6f) * fa);
+            // The open tab in the brand yellow, its word and its 2 pt rule (Red 12-11 in 交互设计's chat: "然后我希望所有的UI在被选中的
+            // 这个 section应该变成品牌黄色"); the others stay paper at 60 %.
+            tabTexts[i].color = selected ? WithAlpha(Accent, fa) : WithAlpha(Paper, .6f * fa);
             tabRules[i].rectTransform.sizeDelta = new Vector2(widths[i], 2f);
             tabRules[i].rectTransform.anchoredPosition = Local(new Vector2(x + widths[i] * .5f, midY - 15f));
-            tabRules[i].color = WithAlpha(Paper, (selected ? 1f : 0f) * fa);
-            controls.SettingsTabRects[i] = settingsOpen ? new Rect(x, midY - 11f, widths[i], 22f) : default;
+            tabRules[i].color = WithAlpha(Accent, (selected ? 1f : 0f) * fa);
+            // A 44 pt target (Apple's minimum; Red 12-11 on targets), reaching half a gap either side.
+            controls.SettingsTabRects[i] = settingsOpen ? new Rect(x - tabGap * .5f, midY - HeadTabTarget * .5f, widths[i] + tabGap, HeadTabTarget) : default;
             x += widths[i] + tabGap;
         }
 
@@ -4369,7 +4857,8 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
 
     /// <summary>ESC 2: each menu screen's frame and its cards in slot order, made once. The pause card: RESUME, SETTINGS, RESTART,
     /// RETURN TITLE (reading order, the old stagger's); CAUGHT: its four numbers (each with its label, one card each), the rule
-    /// with its line (one card), TRY AGAIN; TAP TO START with its legend: one card.</summary>
+    /// with its line (one card), TRY AGAIN (each catch deals TR5's alarm log lines between them: CaughtDeal); TAP TO START with its
+    /// legend: one card.</summary>
     void MenuCards()
     {
         if (pauseCards != null) return;
@@ -5211,7 +5700,8 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         for (var i = 0; i < frameTimes.Length - 1; i++)
         {
             var stroke = Img("trace", v.Line, new Vector2(1f, 1.5f), WithAlpha(Paper, 0f));
-            stroke.sprite = FrontRoomsTouchSprites.Solid();
+            stroke.sprite = traceStroke != null ? traceStroke : FrontRoomsTouchSprites.Solid();
+            stroke.type = Image.Type.Sliced;
             stroke.rectTransform.pivot = new Vector2(0f, .5f);
             v.Trace.Add(stroke);
         }
@@ -5237,6 +5727,11 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         v.TargetWord.color = WithAlpha(Paper, .6f * alpha);
         var n = frameTimes.Length;
         var step = (gx1 - gx0) / (n - 1);
+        // H8: each stroke 1.5 pt with its edges its texture's (traceStroke), on a quad grown by the sprite's clear margin round the
+        // same line: from p, 0.5 pt past q as before, so the joins overlap by 0.5 pt (a pixel or more at 2x and 3x: no seam).
+        var sprite = traceStroke != null ? traceStroke : FrontRoomsTouchSprites.Solid();
+        var margin = FrontRoomsTouchSprites.StrokeMargin(traceStroke);
+        var thick = traceStroke != null ? FrontRoomsTouchSprites.PointSize(traceStroke).y : 1.5f;
         for (var i = 0; i < v.Trace.Count; i++)
         {
             var stroke = v.Trace[i];
@@ -5247,8 +5742,11 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             var p = new Vector2(gx0 + i * step, Mathf.Lerp(bottom, top, Mathf.Clamp01(a / scale)));
             var q = new Vector2(gx0 + (i + 1) * step, Mathf.Lerp(bottom, top, Mathf.Clamp01(b / scale)));
             var d = q - p;
-            stroke.rectTransform.anchoredPosition = p;
-            stroke.rectTransform.sizeDelta = new Vector2(d.magnitude + .5f, 1.5f);
+            var length = d.magnitude;
+            var along = length > 1e-4f ? d / length : Vector2.right;
+            stroke.sprite = sprite;
+            stroke.rectTransform.anchoredPosition = p - along * margin;
+            stroke.rectTransform.sizeDelta = new Vector2(length + .5f + 2f * margin, thick);
             stroke.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
             stroke.color = WithAlpha(Paper, alpha);
         }
@@ -5523,6 +6021,15 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     static void FitText(Text text, int maximum, int minimum)
     {
         if (text == null) return;
+        // Best fit starts from the language's own size (FrontRoomsLanguage.Style: Oswald x 0.85, the CJK gothic x 0.9), never from
+        // English's: best fit ignores fontSize, so another face drew at the English size, larger than every measure and than the
+        // desktop draws it (平面视觉 VL587, 12-11: German BEIM BERUHREN wrapped onto two lines in GYRO LOOK's middle cell on an iPad,
+        // its row label drawn larger than English's). English keeps its sizes.
+        if (!FrontRoomsLanguage.IsEnglish && text.fontSize > 0 && text.fontSize < maximum)
+        {
+            maximum = text.fontSize;
+            minimum = Mathf.Min(minimum, maximum);
+        }
         text.resizeTextForBestFit = true;
         text.resizeTextMinSize = minimum;
         text.resizeTextMaxSize = maximum;

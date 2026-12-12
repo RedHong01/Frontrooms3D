@@ -32,8 +32,8 @@ using UnityEngine;
 /// - The guard's phone (Red 2026-12-09: a phone left by the last guard, no cradle): Kit_Phone_Handset lying face up on the guard's
 ///   desk behind the counter, beside the terminal's keyboard (Red 2026-12-09, via 教程设计: "放电脑旁边"; LoosePhoneSpotLocal, on 游戏视觉's
 ///   new desk), "E  ·  TAKE PHONE" at any time. While it lies there the run has no phone
-///   (FrontRoomsPhoneLink.IssueHeld, set by the game); the take removes it (or hands it to LoosePhonePresenter, the launch's first
-///   take), releases the issue (the phone's host is made then) and raises LoosePhoneTaken.
+///   (FrontRoomsPhoneLink.IssueHeld, set by the game); the take removes it (or hands it to LoosePhonePresenter, at any take
+///   it shows), releases the issue (the phone's host is made then) and raises LoosePhoneTaken.
 /// The cabinet and the phone answer through the map's Describe, Kind and Use like the phone's targets (one proxy collider the game
 /// aims, never enabled, never in physics: DeskTargetOnRay). Everything resets with ForgetStation; the reception's part with ForgetReception.
 /// </summary>
@@ -243,7 +243,6 @@ public sealed partial class FrontRoomsMapWorld
     {
         puttySteel = null;
         puttyLooked = false;
-        loosePhonePresented = false;
     }
 
     /// <summary>
@@ -535,18 +534,17 @@ public sealed partial class FrontRoomsMapWorld
     public event Action<Vector3, bool> LoosePhoneTaken;
 
     /// <summary>
-    /// Who shows the guard's phone at the launch's first take (教程设计's R2, research/tutorial/10_proposal.md §3b: 游戏视觉's hand-off
+    /// Who shows the guard's phone at its take (教程设计's R2, research/tutorial/10_proposal.md §3b: 游戏视觉's hand-off
     /// close-up with its card, built like the charging set's, FrontRoomsPhoneSetShot; its prompt row offers the phone's raise as a
     /// plan's PH3 row does). The PhoneSetPresenter grammar: called at the take, after the issue is released, with the phone's object
     /// (moved under the map) and what to call once that close-up has shut (once, also when the shot is cut short). True: the shot
-    /// takes it over (shows it, then destroys it). False, or no presenter: the plain take, the object goes at once. Once a launch.
+    /// takes it over (shows it, then destroys it). False, or no presenter: the plain take, the object goes at once. Every take:
+    /// the presenter tells the launch's first itself (游戏视觉's phone take shot, structures_assets/phone_take_shot/map_ask.md L2).
     /// </summary>
     public Func<Transform, Action, bool> LoosePhonePresenter { get; set; }
 
     /// <summary>The presented take's close-up has shut (LoosePhonePresenter's call back).</summary>
     public event Action LoosePhoneShotClosed;
-
-    static bool loosePhonePresented;
 
     void SpawnLoosePhone()
     {
@@ -579,7 +577,7 @@ public sealed partial class FrontRoomsMapWorld
         deskAim = DeskTarget.None;
         FrontRoomsPhoneLink.ReleaseIssue();
         var presented = false;
-        if (!loosePhonePresented && LoosePhonePresenter != null && phone.GetComponentInChildren<Renderer>(true) != null)
+        if (LoosePhonePresenter != null && phone.GetComponentInChildren<Renderer>(true) != null)
         {
             var shut = false;
             Action closed = () =>
@@ -591,7 +589,6 @@ public sealed partial class FrontRoomsMapWorld
             // Under the map before the shot sees it (a close-up keeps the parent it finds): it never goes with the station's room.
             phone.transform.SetParent(transform, true);
             presented = LoosePhonePresenter(phone.transform, closed);
-            if (presented) loosePhonePresented = true;
         }
         if (!presented) Kill(phone);
         // The phone is in the hand: the terminal works now (with no terminal the take unlocks), and its set follows.
