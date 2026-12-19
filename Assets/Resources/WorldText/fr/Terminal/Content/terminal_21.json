@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, fr (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand.",
+  "_about": "VISITOR REGISTER, fr (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows).",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "Menu principal",
@@ -40,7 +40,7 @@
         "",
         "Ensuite: Déverrouiller l'armoire à clés, dans le menu principal.",
         "",
-        "Évacuation: à chaque étage, trouvez l'escalier A et descendez.",
+        "Évacuation: à chaque étage, trouvez la SORTIE vers l'escalier A et descendez.",
         "C'est par l'escalier A que l'on descend.",
         "Lisez le plan d'évacuation affiché avec le VISITOR en main:",
         "le plan y est copié."
@@ -163,6 +163,25 @@
         "Prochain exercice: {DRILL_WEEKDAY} {DRILL_DAY} {DRILL_MONTH}, à 10 h 00."
       ],
       "sign": "R.M."
+    },
+    {
+      "index": "Appeler le bureau du couloir",
+      "date": "{DATE_NOW}",
+      "message": "Appeler le bureau du couloir, poste 214.",
+      "head": [
+        {
+          "label": "Poste:",
+          "value": "214"
+        },
+        {
+          "label": "Ligne:",
+          "value": "{LINE_214}"
+        }
+      ],
+      "body": [
+        "Le poste 214 sonne au bureau au fond du couloir, derrière la vitre."
+      ],
+      "sign": "Sécurité"
     }
   ],
   "list": {

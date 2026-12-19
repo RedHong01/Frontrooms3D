@@ -63,7 +63,8 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     public enum MenuState { Title, Playing, Paused, Settings, Caught, Inspect }
 
     // Unlock and Examine are appended (HUD key B touch contract T-1 / T-2), so the earlier values keep their numbers.
-    public enum UseKind { Hidden, Open, Shut, Take, Locked, Hold, Tap, Broken, Read, Back, Unlock, Examine, Watch, Peek }
+    // Hide and Leave (交互设计 · 躲藏, 2026-12-17): a hide spot, and the way out of one (FrontRooms3DGame.Hide.cs).
+    public enum UseKind { Hidden, Open, Shut, Take, Locked, Hold, Tap, Broken, Read, Back, Unlock, Examine, Watch, Peek, Hide, Leave }
 
     /// <summary>Buttons the view draws a press state for.</summary>
     public enum Button { None, Pause, Use, SprintToggle, Resume, Settings, Restart, ReturnTitle, RestartCancel, RestartConfirm, TryAgain, SettingsClose, SettingsRow, TextChip, SettingsTab, SettingsPreview, SettingsPeekBack, LanguageRow, PadMapTap, PhoneBack, PhoneChip, PeekCell }

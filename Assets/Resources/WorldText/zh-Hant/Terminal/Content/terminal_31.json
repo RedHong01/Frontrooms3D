@@ -1,0 +1,131 @@
+{
+  "_about": "AI draft (map_events 2026-12-17) of terminal_31.json in zh-Hant, UNSIGNED until narrative design signs it.",
+  "program": "OFFICE MEMO",
+  "titles": {
+    "main": "主選單",
+    "doc": "閱讀備忘",
+    "list": "列印佇列",
+    "help": "說明"
+  },
+  "main": {
+    "headline": "備忘錄",
+    "second": "{UNREAD} 未讀",
+    "secondNone": "全部已讀",
+    "listItem": "列印佇列",
+    "listMessage": "查看等待列印的文件。",
+    "helpItem": "說明",
+    "helpMessage": "查看各鍵的用途。"
+  },
+  "memos": [
+    {
+      "index": "夜班              燈光",
+      "date": "{DATE_NOW}",
+      "message": "閱讀夜班警衛的留言。",
+      "head": [
+        {
+          "label": "寄件:",
+          "value": "夜班"
+        },
+        {
+          "label": "收件:",
+          "value": "日班"
+        },
+        {
+          "label": "日期:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "主旨:",
+          "value": "燈光"
+        }
+      ],
+      "body": [
+        "在下面，一整間房間的燈會一下子全滅，過一陣子又亮回來。",
+        "不是保險絲的問題。那些房間裡站著什麼東西。暗掉的地方，就是它待過的地方。",
+        "哪間房間只剩緊急照明燈亮著，我就不進去。",
+        "{GUARD_HINT}",
+        "",
+        "{GUARD_RUN}"
+      ],
+      "sign": "夜班"
+    }
+  ],
+  "list": {
+    "heading": "佇列: MAIN             印表機: LASER 2          狀態: 列印中",
+    "columns": [
+      "工作",
+      "文件",
+      "擁有者",
+      "頁數",
+      "狀態"
+    ],
+    "jobs": [
+      {
+        "job": "0412",
+        "document": "火警演習通知",
+        "owner": "R.M.",
+        "pages": "2",
+        "status": "列印中",
+        "message": "正在列印第 2 頁，共 2 頁。"
+      },
+      {
+        "job": "0413",
+        "document": "鑰匙登記表",
+        "owner": "D.K.",
+        "pages": "1",
+        "status": "等待中",
+        "message": "正在等待印表機。"
+      }
+    ]
+  },
+  "help": {
+    "heading": "按鍵",
+    "rows": [
+      {
+        "action": "Move",
+        "text": "選擇項目"
+      },
+      {
+        "action": "Side",
+        "text": "上一個或下一個"
+      },
+      {
+        "action": "Select",
+        "text": "開啟所選項目"
+      },
+      {
+        "action": "Page",
+        "text": "上一頁或下一頁"
+      },
+      {
+        "action": "Cancel",
+        "text": "返回上一步"
+      },
+      {
+        "action": "Exit",
+        "text": "離開 {PROGRAM}"
+      },
+      {
+        "action": "Help",
+        "text": "本說明"
+      }
+    ]
+  },
+  "words": {
+    "help": "說明",
+    "select": "選擇",
+    "cancel": "取消",
+    "exit": "離開",
+    "page": "翻頁",
+    "softSelect": "Enter",
+    "softCancel": "取消",
+    "softHelp": "說明",
+    "more": "更多:",
+    "memoOf": "備忘 {N} / {M}"
+  },
+  "refusals": {
+    "notAuthorized": "無權操作：只有工作擁有者才能更改。",
+    "topOfData": "已到資料夾開頭：沒有更早的備忘。",
+    "bottomOfData": "已到資料夾結尾：沒有更多備忘。"
+  }
+}

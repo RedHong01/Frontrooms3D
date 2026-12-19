@@ -5,7 +5,7 @@ using FrontRooms.Map;
 using UnityEngine;
 
 // ---------- A97 item 6, the lamp circuits and the Relay's ground (research/relay_pursuit/50_lamp_territory.md 2.2-2.6) ----------
-// TerritoryRows runs the rows: TerritorySwitch (the profile's territoryShed off in a new profile and in the shipped one; LampFx.Shed
+// TerritoryRows runs the rows: TerritorySwitch (the profile's territoryShed off in a new profile, on in the shipped one since 2026-12-16; LampFx.Shed
 // appended after Dip, Sag and Warn; its default envelope), TerritoryPartition (FrontRoomsLampCircuits over 6 seeds x 9 x 9 chunks:
 // every cell in exactly one circuit, each room of at most 16 owned cells and each Tall room one circuit holding all its owned cells, a
 // larger room left to its blocks, no circuit of 1-3 cells beside a circuit of its zone in its chunk, the same partition worked out
@@ -104,9 +104,9 @@ public static partial class FrontRoomsMapInteractionTests
         var env = FrontRoomsMapWorld.DefaultEnvelope(FrontRoomsMapWorld.LampFx.Shed);
         var appended = (int)FrontRoomsMapWorld.LampFx.Dip == 0 && (int)FrontRoomsMapWorld.LampFx.Sag == 1 && (int)FrontRoomsMapWorld.LampFx.Warn == 2
             && (int)FrontRoomsMapWorld.LampFx.Shed == 3;
-        Check(freshOff && !shipped.territoryShed && appended && Mathf.Abs(env.attack - FrontRoomsTerritoryLamps.DropSeconds) < 1e-6f
+        Check(freshOff && shipped.territoryShed && appended && Mathf.Abs(env.attack - FrontRoomsTerritoryLamps.DropSeconds) < 1e-6f
               && Mathf.Abs(env.release - FrontRoomsTerritoryLamps.RelightSeconds) < 1e-6f && env.tail == 0f,
-            label + "a new profile's territoryShed off (" + freshOff + "), the shipped profile's off until item 7's look and Lighting's captures (" + !shipped.territoryShed
+            label + "a new profile's territoryShed off (" + freshOff + "), the shipped profile's on (Red 2026-12-16, the show stop for the first sighting; item 7's look in, Lighting's captures after) (" + shipped.territoryShed
             + "); LampFx.Shed appended after Dip, Sag and Warn (" + appended + "); its default envelope " + env.attack.ToString("0.00", inv) + " / "
             + env.release.ToString("0.00", inv) + " s");
     }

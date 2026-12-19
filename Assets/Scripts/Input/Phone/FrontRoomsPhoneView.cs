@@ -554,7 +554,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     internal static int InvariantRepairs;
     readonly List<FrontRoomsPhoneDocument> items = new List<FrontRoomsPhoneDocument>();
     FrontRoomsPhoneRecords itemsRecords;
-    int itemsVersion = -1, itemsPage = -1;
+    int itemsVersion = -1, itemsPage = -1, itemsCodex = -1;
     readonly List<int> floorsShown = new List<int>();
     readonly Dictionary<int, Finger> fingers = new Dictionary<int, Finger>();
     float pinchSpread;
@@ -641,12 +641,17 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         // 4 · 重新发牌: a document filed while its list shows deals its card in (SPEC section 9.1, PC.Filed)
         FrontRoomsPhone.Filed -= DealFiled;
         FrontRoomsPhone.Filed += DealFiled;
+        // the RULES page: rules released at a landing (TR15: never at the moment they are learned) lift it over the pages filed
+        // so far, dealt in as a filing
+        FrontRoomsCodex.Released -= RulesReleased;
+        FrontRoomsCodex.Released += RulesReleased;
     }
 
     internal void Finish()
     {
         if (live == this) live = null;
         FrontRoomsPhone.Filed -= DealFiled;
+        FrontRoomsCodex.Released -= RulesReleased;
         dealOn = false;
         fingers.Clear();
         if (canvas != null) Destroy(canvas.gameObject);
@@ -659,6 +664,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         if (live == this) live = null;
         if (preview == this) preview = null;
         FrontRoomsPhone.Filed -= DealFiled;
+        FrontRoomsCodex.Released -= RulesReleased;
         Release();
     }
 
@@ -1713,6 +1719,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             toastUntil = Time.unscaledTime + StandStillSeconds;
             return FrontRoomsPhoneHints.RefusalCountsAsOpen;
         }
+        if (d.id == RulesId) FrontRoomsCodex.MarkRead();
         records.MarkOpened(d);
         readerDoc = d;
         readerScroll = 0f;
@@ -2269,6 +2276,42 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         return frames >= 0 && (frames < 2 || since < FlickerSeconds) ? .35f : 1f;
     }
 
+    // =================================================================== W7: the interference (交互设计, 2026-12-17)
+    // Red, 12-17 00:1x in 总控's chat: "重新打开 W7：敌人靠近时，办公室的 CRT 和你的手机屏出现干扰。" (then "就这么改"). The
+    // shared level the office CRTs read (FrontRoomsInterference.Level, 游戏视觉's) tears the raised glass in short bursts
+    // (FrontRoomsPhoneNoise): near and nearer, never where (rule 11). It goes over the mask at upload, so the page, the deal and
+    // the hit tests stay as drawn, and through 游戏视觉's panel response, which smears it as it smears every change.
+    readonly FrontRoomsPhoneNoise noise = new FrontRoomsPhoneNoise();
+    // the noise's picture: bumped when it changes; what the mask and RaisedScreen last went up with
+    int noiseStamp, maskNoise = -1, raisedNoise = -1;
+
+    /// <summary>The interference's state for this frame, before anything is drawn: the shared level and tears, the still variant
+    /// under the signal's Soft (REDUCE FLASHING) or REDUCE SCREEN EFFECTS. A band starts only while the phone is up and the
+    /// world runs (not under the reader's hold or a pause); one running ends on time.</summary>
+    void TickNoise()
+    {
+        // the reader holds the world (STAND STILL TO READ): its page stays clean, the still scatter too
+        var level = FrontRoomsPhone.Live && !FrontRoomsPhone.Dead && !FrontRoomsPhone.Docked && !FrontRoomsPhone.ReaderOpen
+            ? FrontRoomsInterference.Level : 0f;
+        var steady = FrontRoomsInterference.Soft || FrontRoomsPhoneSettings.EffectsOff;
+        var mayStart = FrontRoomsPhone.Raised && !FrontRoomsPhone.ReaderOpen && Time.timeScale > 0f;
+        // stage 2 (or a lock-on): the shared tears come, and the phone's bands are theirs alone
+        var tearStage = FrontRoomsInterference.Stage >= 2;
+        if (noise.Tick(Time.unscaledTime, level, FrontRoomsInterference.TearCount, tearStage, steady, mayStart)) noiseStamp++;
+    }
+
+    /// <summary>The mask up to its texture with the interference over it (or, without the shader, the look-A copy).</summary>
+    void UploadMask()
+    {
+        if (maskTex == null)
+        {
+            CopyLookA();
+            return;
+        }
+        dotCanvas.Upload(maskTex, noise);
+        maskNoise = noiseStamp;
+    }
+
     // =================================================================== per frame: drawing
 
     void LateUpdate()
@@ -2277,6 +2320,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         if (isPreview) { DrawPreview(); return; }
         TickEvents();
         TickLift();
+        TickNoise();
 
         // Hidden under the pause sheet and in a close-up; in the cradle the phone is not in hand. A78: never while the phone moves
         // on the aside axis, where 游戏视觉's body shows RaisedScreen instead: one condition, so no frame shows both dot layers or
@@ -2285,6 +2329,11 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         // that has not committed (the rules away), it shows the glass blank there, by the content rule (DrawFrame, ContentAwake).
         var shown = drawLift > .001f && FrontRoomsPhone.Live && !FrontRoomsPhone.Docked
             && !(FrontRoomsPhone.LiftAside && FrontRoomsPhone.Lift < 1f) && LayerAlpha > 0f;
+        // TR17: the map's legend keeps its views and its time on the glass (FrontRoomsPhoneLegend), before this frame's draw. A view
+        // runs from the raise to the lower, the aside axis's motion included (游戏视觉's body shows the same mask there,
+        // DrawRaisedScreen), so the map never resizes as the phone settles.
+        FrontRoomsPhoneLegend.Tick(FrontRoomsPhone.Raised && FrontRoomsPhone.Live && !FrontRoomsPhone.Docked && !FrontRoomsPhone.Dead
+            && ContentAwake && page == FrontRoomsPhonePage.Map && ReaderShown() == null, screens.LegendDrawn, Time.unscaledDeltaTime);
         if (warmStep == 2) EndWarm();
         if (canvas != null && canvas.enabled != shown) canvas.enabled = shown;
         EnsureMetrics();
@@ -2498,9 +2547,13 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         return area.width > 0f && area.height > 0f ? area : FrontRoomsHandheld.SafeAreaPixels;
     }
 
+    /// <summary>Tools only (a capture in a batch Editor, which has no Game view to size Screen): the view to lay the glass out
+    /// against, in pixels; zero (the default) reads Screen.</summary>
+    public static Vector2 ViewForTools;
+
     void EnsureMetrics()
     {
-        var view = new Vector2(Screen.width, Screen.height);
+        var view = ViewForTools.x > 0f && ViewForTools.y > 0f ? ViewForTools : new Vector2(Screen.width, Screen.height);
         var safe = FrontRoomsHandheld.Active ? HandheldSafe() : new Rect(0f, 0f, view.x, view.y);
         // 游戏视觉's body takes the placeholder's place, or gives it back, at any moment (DrawBezel).
         if (laidBezel != DrawBezel) metricsValid = false;
@@ -2563,11 +2616,12 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         {
             DrawMask();
             EnsureRaisedTexture(dotCanvas.Density);
-            if (raisedHolds == 2 && raisedVersion == maskVersion) return;
-            if (dotCanvas.Upload(raisedTex))
+            if (raisedHolds == 2 && raisedVersion == maskVersion && raisedNoise == noiseStamp) return;
+            if (dotCanvas.Upload(raisedTex, noise))
             {
                 raisedHolds = 2;
                 raisedVersion = maskVersion;
+                raisedNoise = noiseStamp;
             }
             return;
         }
@@ -2642,6 +2696,12 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         if (dead) return;
         // O6: blank, the mask is left as it was (DrawMask draws again on the first frame with content, on a change only)
         if (awake) DrawMask();
+        // W7: the interference changed and the page did not: the same page goes up again with it
+        if (awake && !isPreview && maskTex != null && maskNoise != noiseStamp)
+        {
+            UploadMask();
+            maskVersion++;
+        }
         // γ: under their body the layer fades by their RegisteredWeight (LayerAlpha); the preview, and the placeholder, at 1
         Bind(strip.Texture, ownPanel, dark, light, isPreview ? 1f : LayerAlpha, !awake);
     }
@@ -2725,15 +2785,18 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         public string Lang, Warn, Toast, Foreign;
         public FrontRoomsPhoneRecords Records;
         public FrontRoomsPhoneDocument Reader;
-        public int Version, Settings, Type, CurrentFloor, Page, MapFloor, Cell, Stamp, Arrow, Selected, PointerCol, PointerRow;
+        public int Version, Settings, Type, CurrentFloor, Page, MapFloor, Cell, Stamp, Arrow, Selected, PointerCol, PointerRow, Codex;
         public bool Follow, Garble, Touch, ShowSelection, ArrowOff;
         public float CentreX, CentreY, Scroll;
+        /// <summary>TR17: the map's legend as FrontRoomsPhoneLegend.RowFor gives it (-1 none). Initialised by MakeKey.</summary>
+        public int Legend;
 
         public bool Same(ref DrawKey o) =>
             string.Equals(Lang, o.Lang, StringComparison.Ordinal) && string.Equals(Warn, o.Warn, StringComparison.Ordinal)
             && string.Equals(Toast, o.Toast, StringComparison.Ordinal) && string.Equals(Foreign, o.Foreign, StringComparison.Ordinal)
-            && ReferenceEquals(Records, o.Records) && ReferenceEquals(Reader, o.Reader) && Version == o.Version
+            && ReferenceEquals(Records, o.Records) && ReferenceEquals(Reader, o.Reader) && Version == o.Version && Codex == o.Codex
             && Settings == o.Settings && Type == o.Type && CurrentFloor == o.CurrentFloor && Page == o.Page && MapFloor == o.MapFloor
+            && Legend == o.Legend
             && Cell == o.Cell && Stamp == o.Stamp && Arrow == o.Arrow && Selected == o.Selected && PointerCol == o.PointerCol
             && PointerRow == o.PointerRow && Follow == o.Follow && Garble == o.Garble && Touch == o.Touch && ArrowOff == o.ArrowOff
             && ShowSelection == o.ShowSelection && CentreX == o.CentreX && CentreY == o.CentreY && Scroll == o.Scroll;
@@ -2747,6 +2810,8 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         // The lists show only the documents: a walked cell or room (which bumps Version) leaves them as they are.
         var lists = page != FrontRoomsPhonePage.Map && ReaderShown() == null;
         k.Version = records == null ? 0 : lists ? records.DocumentsVersion : records.Version;
+        // the Map page has no list: its stamp is the DOCS key's dot alone (TR15)
+        k.Codex = lists ? RulesStamp : RulesDot ? 1 : 0;
         k.CurrentFloor = records != null ? records.CurrentFloor : 0;
         k.Settings = FrontRoomsPhoneSettings.Version;
         k.Type = TypeScale;
@@ -2773,6 +2838,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             k.Stamp = stampArmed;
             k.Arrow = ArrowNow();
             k.ArrowOff = ArrowOffNow();
+            k.Legend = LegendNow();
             k.Follow = follow;
             k.Garble = GarbleNow();
             k.Touch = TouchMode();
@@ -2831,6 +2897,9 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         s.Toast = ToastWord();
         s.Items = null;
         s.Foreign = null;
+        s.Codex = s.ExtraUnread = 0;
+        // TR15: the DOCS key's unread dot, on every page, while a shown rule is unread
+        s.RulesDot = RulesDot;
         if (s.ReaderDoc != null) s.ReaderScroll = readerScroll;
         else if (page == FrontRoomsPhonePage.Map)
         {
@@ -2846,6 +2915,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             s.Garble = GarbleNow();
             s.Arrow = ArrowNow();
             s.ArrowOff = ArrowOffNow();
+            s.Legend = LegendNow();
             s.Touch = TouchMode();
             s.StampArmed = stampArmed;
         }
@@ -2858,6 +2928,8 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             else selDocs = sel;
             s.Items = items;
             s.Foreign = ForeignNow();
+            s.Codex = RulesStamp;
+            s.ExtraUnread = !notes && !isPreview && RulesListed && FrontRoomsCodex.UnreadShown ? 1 : 0;
             s.ShowSelection = navKeys;
             s.Selected = sel;
             s.Scroll = notes ? scrollNotes : scrollDocs;
@@ -2879,8 +2951,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         else scrollDocs = screens.ScrollDrawn;
         // mid-deal the composite that DrawMask makes next is this frame's one upload (SPEC 9.4 step 9; T24)
         if (dealOn) return;
-        if (maskTex != null) dotCanvas.Upload(maskTex);
-        else CopyLookA();
+        UploadMask();
         // A78: RaisedScreen uploads this mask again when it shows it (DrawRaisedScreen)
         maskVersion++;
     }
@@ -3098,8 +3169,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         Buffer.BlockCopy(destBytes, 0, dotCanvas.A, 0, destBytes.Length);
         int col, row;
         if (PointerDot(out col, out row)) FrontRoomsPhoneScreens.Pointer(dotCanvas, col, row);
-        if (maskTex != null) dotCanvas.Upload(maskTex);
-        else CopyLookA();
+        UploadMask();
         maskVersion++;
     }
 
@@ -3392,8 +3462,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         // last, the desktop pointer: drawn at full strength on every frame, never part of a hand
         int col, row;
         if (PointerDot(out col, out row)) FrontRoomsPhoneScreens.Pointer(dotCanvas, col, row);
-        if (maskTex != null) dotCanvas.Upload(maskTex);
-        else CopyLookA();
+        UploadMask();
         maskVersion++;
         dealBarNew = barNew;
     }
@@ -3496,6 +3565,10 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     bool ArrowOffNow() =>
         !isPreview && LostNow() && !FrontRoomsPhoneSettings.MotionOff && ((int)(Time.unscaledTime / LostArrowBlink) & 1) == 1;
 
+    /// <summary>TR17: the map's legend this frame (FrontRoomsPhoneLegend.RowFor at the view's type scale): -1 none, 3 all three
+    /// rows, 0 to 2 the row whose turn it is in double type. Never in the settings preview.</summary>
+    int LegendNow() => isPreview ? -1 : FrontRoomsPhoneLegend.RowFor(TypeScale);
+
     /// <summary>The lost watch's stage is 1 or more on this leg.</summary>
     static bool LostNow()
     {
@@ -3532,17 +3605,26 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         return floorLabel;
     }
 
-    static readonly Comparison<FrontRoomsPhoneDocument> NewestFirst = (a, b) => b.FiledOrder.CompareTo(a.FiledOrder);
+    static readonly Comparison<FrontRoomsPhoneDocument> NewestFirst = (a, b) =>
+    {
+        var c = b.FiledOrder.CompareTo(a.FiledOrder);
+        if (c != 0) return c;
+        // the RULES page takes the number of the page filed before it and stands over that page
+        bool ar = a.id == RulesId, br = b.id == RulesId;
+        return ar == br ? 0 : ar ? -1 : 1;
+    };
 
     /// <summary>The page's documents, newest first; Notes only those with a note that does not repeat another (the records'
     /// NoteRepeats). Built again only when the records, their version or the page change.</summary>
     void BuildItems()
     {
         var version = records != null ? records.DocumentsVersion : 0;
-        if (ReferenceEquals(itemsRecords, records) && itemsVersion == version && itemsPage == (int)page) return;
+        var codex = RulesStamp;
+        if (ReferenceEquals(itemsRecords, records) && itemsVersion == version && itemsPage == (int)page && itemsCodex == codex) return;
         itemsRecords = records;
         itemsVersion = version;
         itemsPage = (int)page;
+        itemsCodex = codex;
         items.Clear();
         if (records == null) return;
         var docs = records.Documents;
@@ -3552,7 +3634,81 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             if (page == FrontRoomsPhonePage.Notes && (string.IsNullOrEmpty(d.note) || d.NoteRepeats)) continue;
             items.Add(d);
         }
+        // the RULES page lists in Documents (it has no note)
+        if (page == FrontRoomsPhonePage.Documents && !isPreview && RulesListed) items.Add(RulesDoc());
         items.Sort(NewestFirst);
+    }
+
+    // ------------------------------------------------------------------ the RULES page (交互设计, 2026-12-17)
+    // Red, 12-17 00:1x in 总控's chat ("加跨局保留的东西。最深纪录、手机里的规则图鉴。一个无尽往下走的游戏需要这个。", then
+    // "就这么改"): the rules the player has learned (FrontRoomsCodex) and the deepest record (FrontRoomsRecord), kept across runs,
+    // as one page in DOCUMENTS that the reader opens. No fourth soft key: four keys would leave every language's keys with words
+    // or icons alone (spec 6.1). The page lists from the first rule learned, or the first record below LEVEL 0. It stands below
+    // the run's pages (older than any of them) until a rule learned in this run is released; then it stands over the pages filed
+    // so far, its card dealt in as a filing's while Documents shows. Its unread dot stays, run after run, until it is opened. The
+    // page is the view's own document, never filed in the records: a filing marks the room it was read in (FrontRoomsPhoneLink.OnFiled).
+    // TR15 (12-17, 教程设计's review; rule 11): a rule shows here from its release at the next safe moment (a landing, the caught
+    // card, the next run's start: FrontRoomsCodexLines), never at the Relay event that taught it; while a shown rule is unread the
+    // DOCS soft key carries the unread dot on every page (RulesDot; FrontRoomsPhoneScreens.SoftKeys).
+
+    /// <summary>The RULES page's id (never a filed document's).</summary>
+    public const string RulesId = "codex:rules";
+    FrontRoomsPhoneDocument rulesDoc;
+    int rulesCodex = -1, rulesRecord = -1, rulesOrder;
+    string rulesLang;
+
+    // TR15: the page shows released rules only (FrontRoomsCodex.ShownCount); a rule learned since the last landing is held
+    static bool RulesListed => FrontRoomsCodex.ShownCount > 0 || FrontRoomsRecord.Shown;
+
+    /// <summary>TR15: the DOCS soft key shows the unread dot while a shown rule is unread (until the page is opened).</summary>
+    bool RulesDot => !isPreview && RulesListed && FrontRoomsCodex.UnreadShown;
+
+    /// <summary>Changes with the page's words, its unread dot and its place in the list.</summary>
+    int RulesStamp => !isPreview && RulesListed ? FrontRoomsCodex.Version * 8191 + FrontRoomsRecord.Version * 31 + rulesOrder : 0;
+
+    /// <summary>The RULES page as it stands: a new document whenever its words change (the reader lays out by reference).</summary>
+    FrontRoomsPhoneDocument RulesDoc()
+    {
+        var lang = LanguageCode();
+        if (rulesDoc == null || rulesCodex != FrontRoomsCodex.Version || rulesRecord != FrontRoomsRecord.Version
+            || !string.Equals(rulesLang, lang, StringComparison.Ordinal))
+        {
+            rulesCodex = FrontRoomsCodex.Version;
+            rulesRecord = FrontRoomsRecord.Version;
+            rulesLang = lang;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var known = FrontRoomsCodex.ShownCount;
+            var body = new System.Text.StringBuilder(256);
+            for (var i = 0; i < FrontRoomsCodex.RuleCount; i++)
+            {
+                if (i > 0) body.Append('\n');
+                body.Append((i + 1).ToString(inv)).Append(' ');
+                // the rules in the order learned; one not learned yet keeps its place as ? ? ?
+                body.Append(i < known ? FrontRoomsCodex.Words(FrontRoomsCodex.LearnedAt(i)) : "? ? ?");
+            }
+            var place = FrontRoomsLanguage.T("{0} OF {1}").Replace("{0}", known.ToString(inv))
+                .Replace("{1}", FrontRoomsCodex.RuleCount.ToString(inv));
+            if (FrontRoomsRecord.Shown) place += " \u00B7 " + FrontRoomsRecord.Line(FrontRoomsRecord.Deepest);
+            rulesDoc = new FrontRoomsPhoneDocument
+            {
+                id = RulesId,
+                kind = FrontRoomsPhoneDocKind.Memo,
+                title = FrontRoomsLanguage.T("RULES"),
+                body = body.ToString(),
+                floor = 1,
+                place = place,
+            };
+        }
+        rulesDoc.FiledOrder = rulesOrder;
+        rulesDoc.Opened = !FrontRoomsCodex.UnreadShown;
+        return rulesDoc;
+    }
+
+    void RulesReleased()
+    {
+        // over every page filed so far (NewestFirst puts it over the page whose number it shares)
+        rulesOrder = records != null ? records.Documents.Count : 0;
+        DealFiled(RulesId);
     }
 
     // ------------------------------------------------------------------ the strip's date (decision 5)

@@ -170,6 +170,8 @@ namespace FrontRooms.Map
         public int zonesDecided, placed, notReady, ineligible, noFit, suppressed;
         // Placed rooms by host theme, by goal (a forced Door onto a Standard cell, or a Standard-to-Low border door), those straddling zones, and module Relay entries the world would hide (within minEntryCells).
         public int level0, office, ownZoneDoors, borderDoors, multiZone, entriesHidden;
+        // F4's entry row (12-17): module Relay entries inside a room or within 2 cells of the cell beyond its goal door (every one hidden: HidesEntry).
+        public int entriesInside;
         // The Run! rethink (71 s.9, card 1): rooms by length and twist; the competing zones of the square and how many hold a
         // straight of the checked length (the fit rate's two counts).
         public int cells7, cells9, cells12, cells14, doorEntrances, receding, competing, fit;
@@ -185,6 +187,8 @@ namespace FrontRooms.Map
         public string timestampUtc;
         public bool goalDoorForced, office;
         public int radiusChunks, seedCount, passed, failed, placed, notReady, ineligible, noFit, suppressed, ownZoneDoors, borderDoors, multiZone, entriesHidden;
+        // F4's entry row (12-17): module Relay entries inside a room or just beyond its goal door, all hidden from the Relay.
+        public int entriesInside;
         // The Run! rethink (71 s.9, card 1): the card every room is (per zone: forceCard, else plain 9), rooms by length and twist,
         // and the fit rate: competing zones of the squares that hold a straight of the card's length (fit / competing).
         public string card;
@@ -217,7 +221,7 @@ namespace FrontRooms.Map
     public sealed class MapRunDeckReport
     {
         public string suite = "FrontRooms Run! deck and calm (71 s.9, cards 2 and 3)";
-        public string scope = "Per seed a run of floors 1..N at the tiers given (non-decreasing), each a fresh cache on its floor seed with the run's one FrontRoomsRunDeck, the start door at cell (0, 0) met at tier 1, every other zone met at the floor's tier after the first send, foil and alarm doors forced on the one budget, every placed room counted as met. Rows: at most one Run! a floor; the run's first Run! plain 7, built at 7 (never shortened), and plain until one is met; no twist on two floors running (the receding end never); the receding end only on B2+ (9 -> 14 only on B3+ at T5); lengths by tier (decision 3: T2-T3 9, T4 12, T5 14 or 12 where 14 does not fit; a twist that cannot be dealt plays as the tier's plain room; a 9-cell room at T4-T5 only as a Run door or ramp twist; FitOrder shortens only 14 to 12 and a receding 9 -> 14 to 9 -> 12); each room's structure (CR-1, CR-5, CR-6, the entrance arch or Run door, F5 never the only route, F7 no chain or dead end beyond the goal door); card 3: no foiled window or alarm door decided after a room touches its host zone or the zone beyond its goal door; a replay of the same run deals the same. Then a devices-first pass per seed (card 3's other order: every device of the square's west half decided at tier 1 before the floor's zones are met): no room placed whose goal door opens into a zone a decided device touches (they are refused, CalmRefused), and every device in a room's calm zones was decided before it and touches only its host zone (built later, it reads plain). Data only.";
+        public string scope = "Per seed a run of floors 1..N at the tiers given (non-decreasing), each a fresh cache on its floor seed with the run's one FrontRoomsRunDeck, the start door at cell (0, 0) met at tier 1, every other zone met at the floor's tier after the first send, foil and alarm doors forced on the one budget, every placed room counted as met. Rows: at most one Run! a floor; 12-17: no deal below the rules' minFloor (B1: LEVEL 0 never deals), whatever the tier, and the run's first deal never nothing (its deck card nothing is played as plain 7); the run's first Run! plain 7, built at 7 (never shortened), and plain until one is met; no twist on two floors running (the receding end never); the receding end only on B2+ (9 -> 14 only on B3+ at T5); lengths by tier (decision 3: T2-T3 9, T4 12, T5 14 or 12 where 14 does not fit; a twist that cannot be dealt plays as the tier's plain room; a 9-cell room at T4-T5 only as a Run door or ramp twist; FitOrder shortens only 14 to 12 and a receding 9 -> 14 to 9 -> 12); each room's structure (CR-1, CR-5, CR-6, the entrance arch or Run door, F5 never the only route, F7 no chain or dead end beyond the goal door); card 3: no foiled window or alarm door decided after a room touches its host zone or the zone beyond its goal door; a replay of the same run deals the same. Then a devices-first pass per seed (card 3's other order: every device of the square's west half decided at tier 1 before the floor's zones are met): no room placed whose goal door opens into a zone a decided device touches (they are refused, CalmRefused), and every device in a room's calm zones was decided before it and touches only its host zone (built later, it reads plain). Data only.";
         public string timestampUtc;
         public bool doorEntrance, recede, ramps;
         public string tiers;
@@ -225,6 +229,48 @@ namespace FrontRooms.Map
         // Rooms by what was built (plain 7 / 9 / 12 / 14, door 9, recede 9->12 / 9->14) and by tier.
         public List<string> builtCounts = new List<string>();
         public List<MapRunDeckSeedRow> seeds = new List<MapRunDeckSeedRow>();
+    }
+
+    /// <summary>One floor of the way check (RunRunWay, 12-17): where its Run! went and how near the way.</summary>
+    [Serializable]
+    public sealed class MapRunWayFloorRow
+    {
+        public int seed, floor, tier;
+        // N and its walking cells from the start door; the zones met while the EXIT was planned (waiting for Begin).
+        public string exit;
+        public int waited;
+        // Where the floor's Run! went: "begin, on the way", "begin, fallback", "play, on the way", "play, fallback", "none fitted",
+        // "nothing dealt", "below B1"; the room; its entrance's distance to the way in cells (-1: no room); zones passed over.
+        public string where, room;
+        public float entranceToWay = -1f;
+        public int offWay;
+        // The ground the EXIT's and the station's walks met before Begin (the zones that waited): competing for a Run!, eligible
+        // now (the roll at the floor's tier, the slot, the gate), holding a straight of the card's length, one with its entrance
+        // within wayCells of the way, one on it (the entrance near and, with wayShortcut, toward the leg's target). And the station.
+        public int waitedZones, competing, eligible, withStraight, nearEntrance, onWayZones;
+        public bool station;
+    }
+
+    /// <summary>
+    /// Run! on the way (12-17; Red 12-16 23:5x in the coordinator's chat: 「把它放到去 EXIT 的路上」, 「现在 Run! 房要走满 150 格才出现，
+    /// 要改成按楼层出现」): floors played the game's way with the EXIT planned first, so the ground round the way waits for Begin.
+    /// </summary>
+    [Serializable]
+    public sealed class MapRunWayReport
+    {
+        public string suite = "FrontRooms Run! on the way and by floor (12-17)";
+        public string scope = "Per seed a run of floors 1..N (LEVEL 0, B1 ...) at the tiers given, the run's one FrontRoomsRunDeck, the run's first send gone out from the start: each floor a fresh cache on its floor seed, the start door at (0, 0) south of a one-cell start area, the EXIT chosen first by FrontRoomsExitPlanner.ChooseExit (14-22 walking cells, widened as the game widens it) while the map is not Ready, so the zones of its walk wait; then Ready, SetStart and BeginWay (the way: the start door -> N; the station is left out here); then the square's chunks generated nearest the way first, as a player walking it streams them; every placed room met. Rows: no deal below minFloor (LEVEL 0); the run's first deal never nothing; a room placed on the way lies on it (OnWay: its entrance within wayCells of the way, its goal end toward N, a shortcut); every room's structure (CheckRunRoom: CR-1, CR-5, CR-6, F5, F7), a room placed at Begin included (its chunks generated again with it); N still reached from the start door. Counts: where each floor's Run! went, the entrance's distance to the way. Data only.";
+        public string timestampUtc;
+        public string tiers;
+        public int wayCells, wayFallbackZones, seedCount, floors, radiusChunks, passed, failed;
+        public int onWayAtBegin, fallbackAtBegin, onWayInPlay, fallbackInPlay, noneFitted, nothingDealt, belowB1, firstDealsRooms, waited;
+        // The rules' shortcut switch, floors with a station, and the waiting ground's funnel summed over the floors from B1 (see the floor row).
+        public bool wayShortcut;
+        public int stations, competing, eligible, withStraight, nearEntrance, onWayZones;
+        // Over placed rooms: the mean and the largest distance from the entrance to the way, in cells.
+        public float meanEntranceToWay, maxEntranceToWay;
+        public List<MapRunWayFloorRow> floorsPlayed = new List<MapRunWayFloorRow>();
+        public List<string> errors = new List<string>();
     }
 
     /// <summary>One seed of the foil check (RunFoil; C13, Relay v2 step V7a): counts, and the rows' errors.</summary>
@@ -365,6 +411,7 @@ namespace FrontRooms.Map
                 report.borderDoors += row.borderDoors;
                 report.multiZone += row.multiZone;
                 report.entriesHidden += row.entriesHidden;
+                report.entriesInside += row.entriesInside;
                 report.cells7 += row.cells7;
                 report.cells9 += row.cells9;
                 report.cells12 += row.cells12;
@@ -666,6 +713,13 @@ namespace FrontRooms.Map
                                 foreach (var c in room.Cells)
                                     if (!near && Math.Abs(c.x - ec.x) + Math.Abs(c.y - ec.y) < rules.minEntryCells) near = true;
                                 if (near) row.entriesHidden++;
+                                // F4's entry row (71 s.7.6; 12-17): no Relay entry inside the room or just beyond its goal door (within 2
+                                // cells of the far cell) is offered to the Relay: the world's rule (HidesEntry, minEntryCells) hides it.
+                                if (room.Contains(ec) || Math.Abs(room.Beyond.x - ec.x) + Math.Abs(room.Beyond.y - ec.y) <= 2)
+                                {
+                                    row.entriesInside++;
+                                    if (!run.HidesEntry(ec)) fail(RunTag(room) + ": F4, a Relay entry at " + ec + " inside it or just beyond its goal door is offered to the Relay");
+                                }
                             }
                         }
                     }
@@ -769,7 +823,8 @@ namespace FrontRooms.Map
             {
                 var home = cache.Get(z);
                 if (home.hasKey && room.Contains(home.keyCell)) fail(tag + ": zone " + z + "'s key lies in it at " + home.keyCell);
-                if (cache.ZoneTier(z) < rules.minTier && !rules.force) fail(tag + ": touches zone " + z + " met at tier " + cache.ZoneTier(z));
+                // 12-17: the deck by floor reads no tier (TierOk).
+                if (!rules.TierOk(cache.ZoneTier(z))) fail(tag + ": touches zone " + z + " met at tier " + cache.ZoneTier(z));
                 if (run.HasStart && z == run.ArrivalZone) fail(tag + ": touches the arrival zone " + z);
                 if (run.MetAt(z, out _, out var afterSend) && !afterSend) fail(tag + ": touches zone " + z + " met before the first send");
             }
@@ -989,7 +1044,9 @@ namespace FrontRooms.Map
                 };
                 if (devicesFirst)
                 {
-                    // The square's west half walked first, at tier 1 (no Run! there): every plan of its zones decided now.
+                    // The square's west half walked first, at tier 1, before the first send (no Run! there; since 12-17 the deck
+                    // deals by floor whatever the tier, so the walk is held before Open): every plan of its zones decided now.
+                    run.Open = false;
                     var walked = new HashSet<GridCoord>();
                     for (var y = min * MapGrid.ChunkCells; y < max * MapGrid.ChunkCells; y++)
                     for (var x = min * MapGrid.ChunkCells; x < 0; x++)
@@ -998,6 +1055,7 @@ namespace FrontRooms.Map
                         if (!walked.Add(id)) continue;
                         if (cache.Generator.Zone(id).height == ZoneHeight.Tall) foil.Plan(id); else doors.Plan(id);
                     }
+                    run.Open = true;
                 }
                 cache.Tier = tiers[f];
                 for (var cy = min; cy < max; cy++)
@@ -1010,6 +1068,8 @@ namespace FrontRooms.Map
                 if (!devicesFirst && run.CalmRefused > 0) fail("floor " + floor + ": " + run.CalmRefused + " zones refused for a device beyond the goal door, with no device decided before the rooms");
                 var deal = deck.DealOn(floor);
                 if (run.Placed > 1) fail("floor " + floor + ": " + run.Placed + " Run! rooms (one a floor)");
+                // 12-17: the deck deals from minFloor (B1), never on LEVEL 0.
+                if (rules.ByFloor && floor < rules.minFloor && (deal != null || run.Placed > 0)) fail("floor " + floor + ": dealt below floor " + rules.minFloor + " (the deck deals from B1)");
                 if (run.Placed == 1 && (deal == null || deal.Built.IsNothing || deal.RoomId != run.Rooms[0].Id)) fail("floor " + floor + ": a room with no deal");
                 if (deal == null) continue;
                 if (deal.Floor != floor || deal.Tier < tiers[f]) fail("floor " + floor + ": dealt as floor " + deal.Floor + " at T" + deal.Tier);
@@ -1032,7 +1092,11 @@ namespace FrontRooms.Map
                 if (!deal.Deck.IsNothing && deal.Deck.variant == RunVariant.Plain && deal.Deck.cells != FrontRoomsRunRooms.PlainCellsAt(deal.Tier))
                     fail("floor " + floor + ": plain " + deal.Deck.cells + " in T" + deal.Tier + "'s deck (the table: " + FrontRoomsRunRooms.PlainCellsAt(deal.Tier) + ")");
                 if (before > 0 && !deal.Deck.IsNothing && deal.Deck.variant == RunVariant.Plain && p != deal.Deck) fail("floor " + floor + ": the deck's " + deal.Deck + " played as " + p);
-                if (deal.Deck.IsNothing != p.IsNothing) fail("floor " + floor + ": the deck's " + deal.Deck + " played as " + p);
+                // 12-17: the run's first deal is never nothing (its deck card nothing played as the teaching room).
+                var firstDeal = deck.History.Count > 0 && ReferenceEquals(deck.History[0], deal);
+                if (firstDeal && rules.firstDealRoom && p.IsNothing) fail("floor " + floor + ": the run's first deal is nothing");
+                if (deal.Deck.IsNothing != p.IsNothing && !(firstDeal && rules.firstDealRoom && deal.Deck.IsNothing && p == RunCard.Plain(FrontRoomsRunRooms.FirstCells)))
+                    fail("floor " + floor + ": the deck's " + deal.Deck + " played as " + p);
                 // Decision 3: once a Run! was met, a plain card (the deck's, or a twist that cannot be dealt) is the tier's length.
                 if (before > 0 && !p.IsNothing && p.variant == RunVariant.Plain && p.cells != FrontRoomsRunRooms.PlainCellsAt(deal.Tier))
                     fail("floor " + floor + ": played " + p + " at T" + deal.Tier + ", not the tier's plain " + FrontRoomsRunRooms.PlainCellsAt(deal.Tier) + (deal.Why != null ? " (" + deal.Why + ")" : ""));
@@ -1090,6 +1154,200 @@ namespace FrontRooms.Map
                 }
             }
             return deck;
+        }
+
+        /// <summary>The floor tiers the way check plays by default: LEVEL 0 and B1 at T1 (B1 deals whatever the tier), then T2 ... T5.</summary>
+        public static readonly int[] WayTiers = { 1, 1, 2, 3, 4, 5 };
+
+        /// <summary>
+        /// Run! on the way and by floor (12-17; MapRunWayReport.scope): <paramref name="seedCount"/> runs of floors 1 ..
+        /// tiers.Length, each with the EXIT planned before the map is Ready (the zones of its walk wait for BeginWay), then the
+        /// square of <paramref name="radius"/> chunks round the start generated nearest the way first. <paramref name="rules"/>:
+        /// the Run! rules (the deck on, not forced; wayCells and wayFallbackZones as given).
+        /// </summary>
+        public static MapRunWayReport RunRunWay(MapSettings settings, int firstSeed, int seedCount, int radius, IReadOnlyList<RoomModuleData> modules, FrontRoomsRunRules rules, int[] tiers = null,
+            FloorStationTemplate waiting = null, FloorStationTemplate desk = null, bool bandsOn = false, bool awayOn = false)
+        {
+            tiers = tiers ?? WayTiers;
+            rules = (rules ?? new FrontRoomsRunRules()).Clone();
+            rules.deck = true;
+            rules.force = false;
+            rules.forceCard = RunCard.Nothing;
+            var report = new MapRunWayReport
+            {
+                seedCount = seedCount, floors = tiers.Length, radiusChunks = radius, wayCells = rules.wayCells, wayFallbackZones = rules.wayFallbackZones, wayShortcut = rules.wayShortcut,
+                timestampUtc = DateTime.UtcNow.ToString("o"), tiers = string.Join(" ", Array.ConvertAll(tiers, t => "T" + t)),
+            };
+            float distSum = 0f;
+            var distCount = 0;
+            for (var i = 0; i < seedCount; i++)
+            {
+                var runSeed = unchecked(firstSeed + i * 7919);
+                var deck = new FrontRoomsRunDeck(runSeed);
+                var errors = 0;
+                void Fail(string message)
+                {
+                    errors++;
+                    if (report.errors.Count < 40) report.errors.Add("seed " + runSeed + ": " + message);
+                }
+                for (var f = 0; f < tiers.Length; f++)
+                {
+                    var floor = f + 1;
+                    var row = new MapRunWayFloorRow { seed = runSeed, floor = floor, tier = tiers[f] };
+                    PlayWayFloor(settings, runSeed, floor, tiers[f], radius, modules, rules, deck, row, Fail, waiting, desk, bandsOn, awayOn);
+                    report.floorsPlayed.Add(row);
+                    report.waited += row.waited;
+                    if (row.station) report.stations++;
+                    report.competing += row.competing;
+                    report.eligible += row.eligible;
+                    report.withStraight += row.withStraight;
+                    report.nearEntrance += row.nearEntrance;
+                    report.onWayZones += row.onWayZones;
+                    switch (row.where)
+                    {
+                        case "begin, on the way": report.onWayAtBegin++; break;
+                        case "begin, fallback": report.fallbackAtBegin++; break;
+                        case "play, on the way": report.onWayInPlay++; break;
+                        case "play, fallback": report.fallbackInPlay++; break;
+                        case "nothing dealt": report.nothingDealt++; break;
+                        case "below B1": report.belowB1++; break;
+                        default: report.noneFitted++; break;
+                    }
+                    if (row.entranceToWay >= 0f)
+                    {
+                        distSum += row.entranceToWay;
+                        distCount++;
+                        report.maxEntranceToWay = Math.Max(report.maxEntranceToWay, row.entranceToWay);
+                    }
+                }
+                if (deck.History.Count > 0 && !deck.History[0].Built.IsNothing) report.firstDealsRooms++;
+                if (errors == 0) report.passed++; else report.failed++;
+            }
+            report.meanEntranceToWay = distCount > 0 ? distSum / distCount : 0f;
+            return report;
+        }
+
+        // One floor of the way check: the EXIT first (zones wait), Begin's way, then play nearest the way first; its rows into row.
+        static void PlayWayFloor(MapSettings settings, int runSeed, int floor, int tier, int radius, IReadOnlyList<RoomModuleData> modules, FrontRoomsRunRules rules, FrontRoomsRunDeck deck, MapRunWayFloorRow row, Action<string> fail,
+            FloorStationTemplate waiting, FloorStationTemplate desk, bool bandsOn, bool awayOn)
+        {
+            var s = (settings ?? new MapSettings()).Clone();
+            s.seed = floor == 1 ? runSeed : FrontRoomsExitPlanner.FloorSeed(runSeed, floor, 0);
+            var cache = new FrontRoomsMapCache(s, modules);
+            var run = new FrontRoomsRunRooms(rules) { Floor = floor, Deck = deck, Open = true };
+            cache.SetRunRooms(run);
+            cache.Tier = tier;
+            var area = new CellRect(0, -1, 1, 1);
+            var door = new GridCoord(0, 0);
+            var hasExit = false;
+            var exitArea = new CellRect(0, 0, 0, 0);
+            // RunBlocked's stand-in: the start area, X, and a ring round each.
+            run.Blocked = c => FrontRoomsExitPlanner.InAreaOrRing(area, c) || (hasExit && FrontRoomsExitPlanner.InAreaOrRing(exitArea, c));
+            FrontRoomsExitPlanner.BandFor(floor, out var bandMin, out var bandMax);
+            var plan = FrontRoomsExitPlanner.ChooseExit(cache, area, door, s.seed, bandMin, bandMax);
+            hasExit = plan.found;
+            if (hasExit) exitArea = new CellRect(plan.exitCell.x, plan.exitCell.y, 1, 1);
+            row.exit = hasExit ? plan.frontCell + " (" + plan.distance + " cells)" : "none";
+            var exitFront = hasExit ? plan.frontCell : door;
+            // The floor station as the game plans it below floor 1 (BS2, with its EXIT known; its bands and its "away" rule as the
+            // profile switches them), when templates are given: the way runs through it, and its walks meet zones too.
+            var hasStation = false;
+            var stationCell = door;
+            if (hasExit && floor >= 2 && (waiting != null || desk != null))
+            {
+                var sp = FrontRoomsFloorStation.Plan(cache, waiting, desk, area, door, plan, 1, bandsOn, awayOn);
+                if (sp.Ready)
+                {
+                    cache.SetCarve(sp.mapCarve);
+                    hasStation = true;
+                    var st = sp.layout.station;
+                    stationCell = new GridCoord(st.x + st.w / 2, st.y + st.h / 2);
+                    var stationArea = st;
+                    var keep = run.Blocked;
+                    run.Blocked = c => keep(c) || FrontRoomsExitPlanner.InAreaOrRing(stationArea, c);
+                }
+            }
+            row.station = hasStation;
+            run.SetStart(door);
+            run.Ready = true;
+            // The waiting ground's funnel (before anything is decided): the zones of every chunk the walks generated.
+            var preZones = new HashSet<GridCoord>();
+            foreach (var ch in cache.Built)
+            {
+                preZones.Add(ch.ownZone.id);
+                foreach (var id in ch.zone) preZones.Add(id);
+            }
+            if (!(rules.ByFloor && floor < rules.minFloor))
+            {
+                run.SetWay(door, hasStation, stationCell, hasExit, exitFront);
+                var card = deck.Peek(floor, tier, rules, out _, out _);
+                row.waitedZones = preZones.Count;
+                foreach (var id in preZones)
+                {
+                    if (!run.CompetesForTools(id)) continue;
+                    row.competing++;
+                    if (!run.EligibleForTools(id, tier)) continue;
+                    row.eligible++;
+                    if (card.IsNothing) continue;
+                    run.WayCountsForTools(id, card.cells, out var straights, out var near, out var onWayCount);
+                    if (straights > 0) row.withStraight++;
+                    if (near > 0) row.nearEntrance++;
+                    if (onWayCount > 0) row.onWayZones++;
+                }
+            }
+            var dealsBefore = deck.History.Count;
+            run.BeginWay(door, hasStation, stationCell, hasExit, exitFront, null);
+            row.waited = run.WaitedForBegin;
+            var atBegin = run.Placed;
+            // Play: the square's chunks nearest the way first (chunk centres), as a player walking it streams them.
+            var chunks = new List<GridCoord>();
+            for (var cy = -radius; cy < radius; cy++)
+            for (var cx = -radius; cx < radius; cx++)
+                chunks.Add(new GridCoord(cx, cy));
+            var key = new Dictionary<GridCoord, float>();
+            foreach (var ch in chunks)
+            {
+                var o = MapGrid.ChunkOrigin(ch);
+                key[ch] = run.HasWay ? run.WayDistance(o.x + MapGrid.ChunkCells * .5f, o.y + MapGrid.ChunkCells * .5f, out _) : 0f;
+            }
+            chunks.Sort((a, b) =>
+            {
+                var byKey = key[a].CompareTo(key[b]);
+                return byKey != 0 ? byKey : a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y);
+            });
+            foreach (var ch in chunks) cache.Get(ch);
+            foreach (var room in run.Rooms) run.MarkMet(room);
+            row.offWay = run.OffWay;
+            var deal = deck.DealOn(floor);
+            if (rules.ByFloor && floor < rules.minFloor)
+            {
+                row.where = "below B1";
+                if (deal != null || run.Placed > 0) fail("floor " + floor + ": dealt below floor " + rules.minFloor);
+                return;
+            }
+            if (deal != null && dealsBefore == 0 && rules.firstDealRoom && deal.Played.IsNothing) fail("floor " + floor + ": the run's first deal is nothing");
+            if (run.Placed > 1) fail("floor " + floor + ": " + run.Placed + " Run! rooms (one a floor)");
+            if (run.Placed == 0)
+            {
+                row.where = deal != null && deal.Built.IsNothing ? "nothing dealt" : "none fitted";
+                return;
+            }
+            var r = run.Rooms[0];
+            var onWay = r.Where != null && r.Where.StartsWith("on the way", StringComparison.Ordinal);
+            row.where = (atBegin > 0 ? "begin, " : "play, ") + (onWay ? "on the way" : "fallback");
+            row.room = r.ToString();
+            row.entranceToWay = run.WayDistance(r.Outside.x, r.Outside.y, out _);
+            if (onWay && !run.OnWay(r)) fail("floor " + floor + ": " + r + " placed on the way, but not on it");
+            // The structure (CR-1, CR-5, CR-6, F5, F7), a room placed at Begin included: its chunks were generated again with it.
+            var shadow = new MapRunSeedRow();
+            CheckRunRoom(cache, r, rules, null, shadow, m => fail("floor " + floor + ": " + m));
+            // The way is still walked: N from the start door (glass never; doors pass).
+            if (hasExit)
+            {
+                // With the glass rule the EXIT was chosen with (an EXIT only reached through glass: no station, A35).
+                var steps = FrontRoomsExitPlanner.WalkDistancesAround(cache, area, door, exitArea, 96, plan.throughGlass);
+                if (!steps.ContainsKey(exitFront)) fail("floor " + floor + ": N " + exitFront + " no longer reached from the start door with " + r);
+            }
         }
 
         // ---------- 10. C13's foiled windows, the trigger budget, the auto Relay entries and cover (Relay v2 step V7a) ----------
@@ -2444,11 +2702,25 @@ namespace FrontRooms.Map
                 Want(new GridCoord(xx, y0 - 1), new GridCoord(xx, y0), EdgeKind.Wall, xx == d.x ? "D's south edge" : "the station's south wall");
                 Want(new GridCoord(xx, y1), new GridCoord(xx, y1 + 1), xx == d.x ? EdgeKind.Arch : EdgeKind.Wall, xx == d.x ? "E1" : "the station's north wall");
             }
+            // The floor-1 set piece's gallery (2026-12-17, FrontRoomsStartGroup.TryGallery): its glass, a Window in the station's wall at its row.
+            bool Glass(int side, int y) => l.HasGallery && l.gallerySide == side && y0 + l.galleryRow == y;
             for (var y = y0; y <= y1; y++)
             {
-                Want(new GridCoord(x0 - 1, y), new GridCoord(x0, y), y == e2Out.y ? EdgeKind.Arch : EdgeKind.Wall, y == e2Out.y ? "E2" : "the station's west wall");
-                Want(new GridCoord(x1, y), new GridCoord(x1 + 1, y), EdgeKind.Wall, "the station's east wall");
+                Want(new GridCoord(x0 - 1, y), new GridCoord(x0, y), y == e2Out.y ? EdgeKind.Arch : Glass(-1, y) ? EdgeKind.Window : EdgeKind.Wall,
+                    y == e2Out.y ? "E2" : Glass(-1, y) ? "the set piece's glass" : "the station's west wall");
+                Want(new GridCoord(x1, y), new GridCoord(x1 + 1, y), Glass(1, y) ? EdgeKind.Window : EdgeKind.Wall, Glass(1, y) ? "the set piece's glass" : "the station's east wall");
             }
+            // The gallery itself: Open inside, both long sides and the far end walled but the arch on the far cell.
+            if (l.HasGallery)
+                for (var i = 0; i < l.galleryLength; i++)
+                {
+                    var g = l.Gallery(i);
+                    if (i + 1 < l.galleryLength) Want(g, l.Gallery(i + 1), EdgeKind.Open, "the gallery");
+                    var last = i == l.galleryLength - 1;
+                    Want(g, new GridCoord(g.x, g.y + 1), last && l.galleryArchSide > 0 ? EdgeKind.Arch : EdgeKind.Wall, "the gallery's north side");
+                    Want(new GridCoord(g.x, g.y - 1), g, last && l.galleryArchSide < 0 ? EdgeKind.Arch : EdgeKind.Wall, "the gallery's south side");
+                    if (last) Want(g, new GridCoord(g.x + l.gallerySide, g.y), EdgeKind.Wall, "the gallery's far end");
+                }
             for (var y = y1 + 1; y < front.y; y++) Want(new GridCoord(d.x, y), new GridCoord(d.x, y + 1), EdgeKind.Open, "the corridor");
             Want(new GridCoord(front.x - 1, front.y), front, EdgeKind.Wall, "N's west side");
             Want(front, new GridCoord(front.x + 1, front.y), EdgeKind.Wall, "N's east side");

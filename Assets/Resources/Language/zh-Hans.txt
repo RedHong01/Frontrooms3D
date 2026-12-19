@@ -144,7 +144,11 @@ MOVE BACK	向后移动
 MOVE FORWARD	向前移动
 MOVE LEFT	向左移动
 MOVE RIGHT	向右移动
-NEEDS STAIR KEY	需要楼梯钥匙
+# 叙事设计 2026-12-17 (TR16 one name for the goal and the lock says where its key is; TR19 the take line; research/tutorial/20_requests.md). Replaces NEEDS STAIR KEY and OPENS THE STAIR DOOR (both retired). UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17.
+OPENS EXIT · STAIR A	打开出口 · 楼梯 A	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; TR16 (research/tutorial/20_requests.md): the stair key's HUD panel, line 2 (FrontRoomsKeyHud.Strings.PanelMeta), was OPENS THE STAIR DOOR; EXIT and STAIR A as the door shows them (the sign over it, the plate on its leaf), each as its own row translates it (EXIT, STAIR A)
+STAIR KEY AT SECURITY DESK	楼梯钥匙在保安台	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; TR16: line 2 on the locked EXIT without the stair key on LEVEL 0 (FrontRoomsKeyHud.NeedsKeyFor), and the map's one-line prompt after LOCKED (FrontRoomsMapWorld.LockedNeedsStairKey); was NEEDS STAIR KEY; SECURITY DESK and the word order as in KEY AT SECURITY DESK
+STAIR KEY AT THIS FLOOR'S SECURITY DESK	楼梯钥匙在本层保安台	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; TR16: the same line on a B floor, where each floor's stair key hangs at its own desk (FrontRoomsKeyHud.NeedsKeyFor); THIS FLOOR as in THIS FLOOR MAY DIFFER FROM PLAN
+SILENT ALARM TRIPPED	无声警报被触发	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; TR19: the stair key panel's line 2 for 4 s after each take, every floor, then OPENS EXIT · STAIR A (FrontRoomsKeyHud.Strings.TakeLine); the take is a silent alarm's call; the alarm-log voice and verb of the caught card's ALARM: DOOR ALARM TRIPPED and ALARM: STAIR KEY REMOVED
 NEEDS THIS ZONE'S KEY	需要本区域的钥匙
 NO REENTRY (the door into this floor)	禁止返回（进入本层的门）	TEXT panel
 NOW	当前
@@ -156,7 +160,6 @@ ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.	警报响起时，楼层巡查员会
 ON THIS DEVICE	本设备
 OPEN	打开
 OPEN DOOR	开门
-OPENS THE STAIR DOOR	打开楼梯门	key panel, line 2
 On the title screen, starts the run.	在标题画面开始一局。
 PAST THE RING · RUN	越过圆环 · 奔跑
 PAUSE · BACK	暂停 · 返回
@@ -583,8 +586,11 @@ STAYS UP	保持举起	phone settings (research/interaction/settings/IA.md sectio
 IF HELD	按住时	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 TOGGLE: {0} raises the phone, {0} again lowers it. HOLD: it stays up only while you hold {0}.	“切换”：按 {0} 举起手机，再按 {0} 放下。“按住”：只在按住 {0} 时举着。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 PHONE MAP ARROW	手机地图箭头	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
-Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	在手机地图上你所在的房间里加一个箭头，显示你面朝的方向。这是辅助选项，默认关闭。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Adds an arrow to your room on the phone's map, showing which way you face. On by default.	在手机地图上你所在的房间里加一个箭头，显示你面朝的方向。默认开启。	UNSIGNED (交互设计 12-17, Red L4): AI draft; TR17: the arrow is on by default, the sentence after the first redrafted (was "在手机地图上你所在的房间里加一个箭头，显示你面朝的方向。这是辅助选项，默认关闭。"); phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 YOUR FACING	你的朝向	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+# 交互设计 2026-12-17 (TR17, side session interaction_map; Red 12-17 in 总控's chat: "开子对话做最急的 5 条"): the phone map's legend under the floor switcher (FrontRoomsPhoneScreens.Legend, FrontRoomsPhoneLegend); its first row is the TEXT panel's YOU ARE HERE. UNSIGNED (交互设计 12-17, Red L4): AI draft until 叙事设计 signs it.
+LOCKED DOOR	已上锁的门	UNSIGNED (交互设计 12-17, Red L4): AI draft; TR17 phone map legend, row 2: beside the padlock, a door the player tried and found locked
+PLAN YOU READ	读过的平面图	UNSIGNED (交互设计 12-17, Red L4): AI draft; TR17 phone map legend, row 3: beside the plan glyph (the Map key's floor plan), where a plan the player read hangs
 Lamp strobes become soft dips, dead tubes stop blinking and the phone's low warning dims smoothly. It reduces flashing; some bright changes remain.	灯管频闪变成柔和的明暗变化，坏灯管不再闪烁，手机的低电量警告改为平缓变暗。闪烁会减少，但部分亮度变化仍然存在。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 SCREENS	界面	phone key hints (N30): beside the raised phone, the keys that switch its screens; AI draft 2026-12-04, 叙事设计 to sign
 LEVEL	楼层	phone key hints (N30): the keys that step the map's level; the glass's word in LEVEL {0}; AI draft 2026-12-04, 叙事设计 to sign
@@ -818,3 +824,31 @@ LEVEL 0 · SHEET A-{0} · PRINTED 11/89	第 0 层 · 图纸 A-{0} · 印于 11/8
 LEVEL B{0} · SHEET A-{1} · PRINTED 11/89	第 B{0} 层 · 图纸 A-{1} · 印于 11/89	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
 LEVEL B10+ · SHEET A-{0} · PRINTED 11/89	第 B10+ 层 · 图纸 A-{0} · 印于 11/89	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
 DOOR MARKED IN RED (the way goes on through it)	红色标记的门（路线穿过此门继续）	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+# 交互设计 2026-12-17 (W7 round; Red 12-17 00:1x in 总控's chat: "就这么改"): the phone's RULES page (FrontRoomsCodex) and the deepest record (FrontRoomsRecord). UNSIGNED (交互设计 12-17, Red L4): AI draft until 叙事设计 signs it.
+IT COMES TO SOUND.	它循声而来。	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule (FrontRoomsCodex.Words), learned when a noise of the player's brought the Relay
+WHERE THE LIGHTS ARE OUT, IT HAS BEEN.	灯灭的地方，它来过。	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule, learned when lamps it darkened went out in sight
+CLOSE DOORS BEHIND YOU.	随手关门。	UNSIGNED (交互设计 12-17, Red L4): AI draft; signed text of the placard's row 2, number dropped; phone RULES page: a rule; the placard's row 2 without its number
+AN ALARM ZONE TRIPS THE ALARM. MAKE FOR THE LIT DOOR.	进入警报区会触发警报。朝亮着的门走。	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule, learned at the first Run! trip (ALARM ZONE is the room's card)
+HIDE WHEN IT COMES.	它来时，躲起来。	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule, learned at the first hide
+IT GOES TO A RINGING PHONE.	它会去响铃的电话那里。	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule, learned when the Relay went to a ringing phone
+RULES	规则	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone: the RULES page's title in DOCUMENTS and the reader
+{0} OF {1}	{0} / {1} 条	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone: the RULES page's count, rules learned of all; {0} and {1} are numbers
+RECORD {0}	最深纪录 {0}	UNSIGNED (交互设计 12-17, Red L4): AI draft; the deepest floor reached in any run: title, phone, landing flash; {0} is a floor token (B4)
+NEW RECORD	新纪录	UNSIGNED (交互设计 12-17, Red L4): AI draft; landing flash past the record the run started with: B5 · NEW RECORD
+
+# 关卡设计 map_events 2026-12-17 (the last guard's memo hints, FrontRooms3DGame.Anomalies.cs GuardToken; the caught card's PHONE RANG, FrontRoomsCaughtCause TR5). UNSIGNED (关卡设计 12-17, Red L4): AI draft until 叙事设计 signs it.
+There is no key on this floor. The EXIT is unlocked: follow the arrows.	这层没有钥匙。出口没有上锁：跟着箭头走。	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; the guard memo hint, terminal and phone Notes (FrontRooms3DGame.Anomalies.cs GuardHint); TR16: the EXIT, was "the stair door"
+The stair key hangs in the cabinet by the TV. Take it, then follow the arrows to the EXIT.	楼梯钥匙挂在电视旁边的钥匙柜里。拿上它，再跟着箭头走到出口。	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; the guard memo hint, terminal and phone Notes (FrontRooms3DGame.Anomalies.cs GuardHint); TR16: the EXIT, was "the stair door"
+The stair key hangs in the cabinet by the TV. The EXIT is further on, the same way.	楼梯钥匙挂在电视旁边的钥匙柜里。出口在同一个方向，还要再往前。	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; the guard memo hint, terminal and phone Notes (FrontRooms3DGame.Anomalies.cs GuardHint); TR16: the EXIT, was "the stair door"
+The stair key hangs in the cabinet by the TV. Then turn back: the EXIT is back toward the stair you came down.	楼梯钥匙挂在电视旁边的钥匙柜里。然后往回走：出口在你下来的那道楼梯那边。	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; the guard memo hint, terminal and phone Notes (FrontRooms3DGame.Anomalies.cs GuardHint); TR16: the EXIT, was "the stair door"
+The stair key hangs in the cabinet by the TV. The EXIT is off to one side of it.	楼梯钥匙挂在电视旁边的钥匙柜里。出口在它的一侧。	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; the guard memo hint, terminal and phone Notes (FrontRooms3DGame.Anomalies.cs GuardHint); TR16: the EXIT, was "the stair door"
+Some halls down here have an alarm. If one goes off around you, run for the far door and do not stop.	下面有些走廊装了警报。要是在你身边响起来，就朝尽头的门跑，别停下。	UNSIGNED (关卡设计 12-17, Red L4): AI draft; the guard memo hint, terminal and phone Notes
+Ringing.	正在响铃。	UNSIGNED (关卡设计 12-17, TR14's option, Red 「要做」): AI draft; the reception terminal's {LINE_214} (Call hall desk): the line rings
+No answer.	无人接听。	UNSIGNED (关卡设计 12-17, TR14's option, Red 「要做」): AI draft; the reception terminal's {LINE_214} (Call hall desk): nothing rings
+ALARM: PHONE RANG	警报：电话响了	UNSIGNED (关卡设计 12-17, Red L4): AI draft; the caught card WHY line (TR5), alarm-log voice
+IT MAKES ITS ROUNDS. NOISE BRINGS IT STRAIGHT TO YOU.	它会四处巡逻。一有声响，它就直奔你来。	UNSIGNED (交互设计 12-17, Red L4): AI draft; English signed 叙事设计 12-17; phone RULES page: rule 7 (TR19), learned at a sweep the player perceived
+# 关卡设计 2026-12-17 (TR19 with TR1, C07; Red 12-17 10:0x in 总控's chat: "开子对话做最急的 5 条"): the alarm panel's CALLED tick and RESTORE's hum return, captions (FrontRoomsSoundDirector). UNSIGNED (关卡设计 12-17, Red L4): AI draft until 叙事设计 signs it.
+[ALARM PANEL CLICKS]	[警报面板咔哒作响]	UNSIGNED (关卡设计 12-17, Red L4): AI draft; caption (FrontRoomsSoundDirector.cs, the CALLED tick: a call the player caused went out, or the stair key's take signals the panel)
+[HUM RETURNS]	[嗡鸣恢复]	UNSIGNED (关卡设计 12-17, Red L4): AI draft; caption (FrontRoomsSoundDirector.cs, RESTORE: it truly left after a felt warning, the room hum comes back)
+RULE · {0}	规则 · {0}	UNSIGNED (交互设计 12-17, Red L4): AI draft; English signed 叙事设计 12-17; TR15: the landing flash naming a rule learned since the last landing (RULE · IT COMES TO SOUND.); {0} is the rule's words
+RULE: {0}	规则：{0}	UNSIGNED (交互设计 12-17, Red L4): AI draft; English signed 叙事设计 12-17; TR15: the caught card's alarm-log line for the rule the catch taught (RULE: IT COMES TO SOUND.); {0} is the rule's words

@@ -32,7 +32,7 @@ using UnityEngine;
 ///   can, never in the station, its ring or within 2 cells of that walk; its
 ///   first leg hunts to the station's key once that is taken; and no Arrive
 ///   ever puts it in the station or its ring. The gate is the onboarding's
-///   (Red 2026-10-30): 150 cells of the floor explored or 180 s, never the key;
+///   (Red 2026-10-30): 150 cells of the floor explored or 90 s (180 s until Red 2026-12-16), never the key;
 /// - the run's first send is gentle wherever it comes (floor 1 after the gate,
 ///   or the first floor below it): that ladder, from the player, behind them
 ///   with no station's layout (FirstSendPolicy.Generic); and it starts no chase
@@ -455,8 +455,8 @@ public sealed partial class FrontRoomsMapHunter
     /// tier's worth of walking.
     /// </summary>
     public const int StationExploreCells = 150;
-    /// <summary>The onboarding gate's fallback: due this long after the start door shut behind the player (the game's clock, never from Space; 150 s until Red 2026-10-30), wherever the player is.</summary>
-    public const float StationSendSeconds = 180f;
+    /// <summary>The onboarding gate's fallback: due this long after the start door shut behind the player (the game's clock, never from Space; 150 s until Red 2026-10-30, 180 s until Red 2026-12-16: the teacher's Alpha grade, meet the Relay in the first few minutes), wherever the player is.</summary>
+    public const float StationSendSeconds = 90f;
     /// <summary>The tools' old gate (-autopilotOnboardOff, the 5-argument StationSendDue): its fallback, M7's 150 s before the onboarding (A15, 61 9).</summary>
     public const float OnboardOffSendSeconds = 150f;
     /// <summary>
@@ -721,7 +721,10 @@ public sealed partial class FrontRoomsMapHunter
 #if FRONTROOMS_RELAY_V2
         // RELAY 8, 10 (V4b): a sanctuary cell (X, or the stairwell the floor began in) is never seen, spotted, touched or caught.
         var sanctuary = world.InStairwell(playerCell);
-        SeesPlayer = !sanctuary && Sees(playerEye);
+        // Hiding (FrontRoomsMapHunter.Hide.cs): a player hidden in a spot is never seen or touched; only a check of that spot finds them.
+        var hidden = PlayerHidden;
+        SeesPlayer = !sanctuary && !hidden && Sees(playerEye);
+        TickHideSightV2(dt);
 #else
         SeesPlayer = !playerSafe && Sees(playerEye);
 #endif
@@ -771,7 +774,7 @@ public sealed partial class FrontRoomsMapHunter
         }
 #if FRONTROOMS_RELAY_V2
         // RELAY 8 (V4b): no chase at first sight: the meter, the G3 gate, touch, the lock-on and its hold (FrontRoomsMapHunter.V4b.cs).
-        TickSightV2(dt, myCell, playerCell, playerFeet, playerEye, sanctuary);
+        TickSightV2(dt, myCell, playerCell, playerFeet, playerEye, sanctuary || hidden);
         EndLookPastTimeoutV2();
 #endif
 
@@ -828,6 +831,12 @@ public sealed partial class FrontRoomsMapHunter
             case HunterState.Search:
                 TickSearch(myCell, dt);
                 break;
+#if FRONTROOMS_RELAY_V2
+            case HunterState.CheckHide:
+                // Hiding: the look into a hide spot (FrontRoomsMapHunter.Hide.cs).
+                TickHideCheckV2();
+                break;
+#endif
             case HunterState.Chase:
 #if FRONTROOMS_RELAY_V2
                 // RELAY 8 (V4b): the ramp, the lose meter, the 24 m exit.
@@ -1204,6 +1213,9 @@ public sealed partial class FrontRoomsMapHunter
 #if FRONTROOMS_RELAY_V2
         // A97 item 8: the show stop's walk ends in its stand, not a search (FrontRoomsMapHunter.FirstLesson.cs).
         if (ShowWalkEndsV2()) return;
+        // Hiding: a hunt that ended at a hide spot it means to check looks in instead; after a lost chase, now and then, the
+        // spot nearest where it lost the player first (FrontRoomsMapHunter.Hide.cs).
+        if (HideCheckBeginsV2(around)) return;
         // RELAY 8 (V4b): the cautious look or the full search (FrontRoomsMapHunter.V4b.cs).
         BeginSearchV2(around);
 #else

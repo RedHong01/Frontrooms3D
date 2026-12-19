@@ -316,17 +316,19 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     readonly MotionValue washAlpha = new MotionValue();
     Item pauseTitle, pauseMeta, legendA, legendB, confirmText, titlePrompt, caughtTitle, caughtSubtitle, caughtRule, caughtLine, settingsCard;
     Text titlePromptText;
+    // The deepest record under the title legend (交互设计, 2026-12-17; FrontRoomsRecord): empty until some run got below LEVEL 0.
+    Text titleRecordText;
     Text pauseMetaText, confirmTextText, caughtLineText;
-    // TR5, the alarm log (平面视觉 FIX_CARD_VL217 §F2, §F4): up to three lines, one card each; how many this catch shows, the rows
-    // each takes (a long translation wraps) and the block's width (its widest row).
-    readonly Item[] caughtLogs = new Item[3];
-    readonly Text[] caughtLogTexts = new Text[3];
-    readonly int[] caughtLogRows = new int[3];
+    // TR5, the alarm log (平面视觉 FIX_CARD_VL217 §F2, §F4): up to four lines (TR15 added RULE before NEXT), one card each; how
+    // many this catch shows, the rows each takes (a long translation wraps) and the block's width (its widest row).
+    readonly Item[] caughtLogs = new Item[4];
+    readonly Text[] caughtLogTexts = new Text[4];
+    readonly int[] caughtLogRows = new int[4];
     int caughtLogCount;
     float caughtLogWidth;
     // The lines as aligned (before any wrap), their colon column (-1: none, so a wrap starts at the block's left edge) and the
     // text block width they were last wrapped for. IBM Plex Mono's advance is 0.6 em, so a row holds width / (0.6 × size) columns.
-    readonly string[] caughtLogLines = new string[3];
+    readonly string[] caughtLogLines = new string[4];
     int caughtLogColumn = -1;
     float caughtLogWrapWidth = -1f;
     const float PlexAdvanceEm = .6f;
@@ -2035,6 +2037,8 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             case FrontRoomsTouchControls.UseKind.Back: return "BACK";
             case FrontRoomsTouchControls.UseKind.Hold: return prompt.TapMode ? "TAP" : "BREAK";
             case FrontRoomsTouchControls.UseKind.Tap: return "TAP";
+            case FrontRoomsTouchControls.UseKind.Hide: return "HIDE";
+            case FrontRoomsTouchControls.UseKind.Leave: return "LEAVE";
             default: return string.Empty;
         }
     }
@@ -2321,6 +2325,9 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         titlePromptText = Txt("TAP TO START", promptRoot, "TAP TO START", bayon, 17, Paper, TextAnchor.MiddleCenter, new Vector2(300f, 22f));
         Keyline(titlePromptText, FrontRoomsHudStyle.KeylineDistance);
         titleLegend = BuildLegend(Node("Title legend 1", promptRoot, new Vector2(700f, 24f), false), Node("Title legend 2", promptRoot, new Vector2(700f, 24f), false), Paper, true);
+        // the record, one legend row under it: the legend's face, size, paper and keyline, in the same card
+        titleRecordText = Txt("Title record", promptRoot, string.Empty, plex, LegendSize, Paper, TextAnchor.MiddleCenter, new Vector2(700f, 16f));
+        Keyline(titleRecordText, FrontRoomsHudStyle.KeylineDistance);
         titlePrompt = MakeItem("TAP TO START", promptRoot);
 
         BuildSettingsCard();
@@ -3912,8 +3919,13 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         var rowA = -(17f * BayonCapHeightEm * .5f + 16f + LegendSize * PlexCapHeightEm * .5f);
         titleLegend.RowA.anchoredPosition = new Vector2(0f, rowA - (titleLegend.RowsA - 1) * 14f);
         titleLegend.RowB.anchoredPosition = new Vector2(0f, rowA - titleLegend.RowsA * 28f - 2f - (titleLegend.RowsB - 1) * 14f);
-        // The expanded legend must clear the home indicator after a live resize.
-        var bottom = titleLegend.RowB.anchoredPosition.y - (titleLegend.RowsB - 1) * 14f - 11f;
+        // The deepest record: one row pitch under row B's last line, once some run got below LEVEL 0.
+        var record = FrontRoomsRecord.Shown ? FrontRoomsRecord.Line(FrontRoomsRecord.Deepest) : string.Empty;
+        if (titleRecordText.text != record) titleRecordText.text = record;
+        var rowRecord = titleLegend.RowB.anchoredPosition.y - (titleLegend.RowsB - 1) * 14f - 28f;
+        titleRecordText.rectTransform.anchoredPosition = new Vector2(0f, rowRecord);
+        // The expanded legend (and the record) must clear the home indicator after a live resize.
+        var bottom = (record.Length > 0 ? rowRecord : titleLegend.RowB.anchoredPosition.y - (titleLegend.RowsB - 1) * 14f) - 11f;
         var basePoint = titlePrompt.Base;
         basePoint.y = Mathf.Max(basePoint.y, L.SafeBottom + 8f - bottom);
         titlePrompt.Base = basePoint;

@@ -23,6 +23,9 @@ using UnityEngine;
 /// hunter cannot take queues (the latest wins) and its QueuedCallOut (the CALLED tick) comes at the next placement; A40's
 /// hold still queues; the give-up beat's FADE still re-dispatches; the dry spell's sweep is the hunter's, along
 /// RecentHeading (the run's first send keeps V3a's stand-in). FakeHunter (no V3b) keeps V3a's behaviour throughout.
+/// TR19 / TR1 (C07, 12-17), under the define: the game's CallTicks rule over the director's Dispatched (the panel ticks for the
+/// player's noise and for a queued trip of theirs going out, never for a sweep, a trip going out at once, a ringing desk phone's
+/// call or a tools Summon) and Restore only after a felt warning.
 /// Headless: -executeMethod FrontRoomsRelayDirectorTests.RunBatch -quit (throws on FAIL).
 /// </summary>
 public static class FrontRoomsRelayDirectorTests
@@ -101,8 +104,11 @@ public static class FrontRoomsRelayDirectorTests
     /// (on the map; off it, Queue) and whether Handoff and Sweep find a placement; Handoff and Sweep go to Arrive, Redirect
     /// to Hunt.
     /// </summary>
-    sealed class FakeHunterV3b : IFrontRoomsRelayHunter, IFrontRoomsRelayHunterV3b
+    sealed class FakeHunterV3b : IFrontRoomsRelayHunter, IFrontRoomsRelayHunterV3b, IFrontRoomsRelayHunterGuarantee
     {
+        // The guarantee (12-17): the step the director hands over, and the step each Sweep call saw.
+        public int SweepStep { get; set; }
+        public readonly List<int> StepsAtSweep = new List<int>();
         public HunterState State { get; set; } = HunterState.Dormant;
         public bool Armed => State != HunterState.Dormant;
         public bool OnMap => FrontRoomsMapHunter.IsOnMap(State);
@@ -177,6 +183,7 @@ public static class FrontRoomsRelayDirectorTests
         public bool Sweep(FrontRoomsRelayCall call, bool relaxed, Vector3 playerFeet, Vector3 playerEye, Vector3 playerForward, Vector3 playerHeading)
         {
             SweepCalls++;
+            StepsAtSweep.Add(SweepStep);
             LastHeading = playerHeading;
             if (!SweepAccept || State != HunterState.Away) return false;
             LastSweep = call;
@@ -806,6 +813,118 @@ public static class FrontRoomsRelayDirectorTests
                 && h3.LastCall.Cause == FrontRoomsRelayCallCause.Sweep && d3.Sweeps == 0;
             return swept && lookOk && firstSendStandIn;
         });
+
+        Check("the guarantee (12-17), on: an encounter nothing of which is perceived ends in BUILD-UP and the next sweep is handed step 1 before its Sweep; the hunter's stage 2 (or its PlayerPerceivesRelay, or a chase) is noted, that Away RELAXes 100 s and the step goes back to 0; off (the default), nothing is noted and the step stays 0", () =>
+        {
+            var h = new FakeHunterV3b();
+            var d = new FrontRoomsRelayDirector(h) { GuaranteeEnabled = true };
+            var noted = new List<string>();
+            var stepped = new List<int>();
+            d.Perceived += how => noted.Add(how);
+            d.GuaranteeStepped += (step, perceived, skipRelax) => stepped.Add(step);
+            PlaceOnMapV3b(d, h);
+            TickV3b(d, h, 2f);
+            h.SendAway(FrontRoomsRelayAwayReason.GiveUp);
+            var quiet = d.Phase == FrontRoomsRelayDirectorPhase.BuildUp && d.Policy.SweepStep == 1 && noted.Count == 0;
+            var dry = new FrontRoomsRelayDirectorRules().drySpellSeconds[1];
+            TickV3b(d, h, dry + 1f);
+            var handed = h.SweepCalls == 1 && h.StepsAtSweep.Count == 1 && h.StepsAtSweep[0] == 1 && h.State == HunterState.Arrive;
+            h.State = HunterState.Listen;
+            h.WarnStage = 2;
+            TickV3b(d, h, Dt);
+            h.WarnStage = 0;
+            h.PlayerPerceivesRelay = true;
+            TickV3b(d, h, Dt);
+            h.PlayerPerceivesRelay = false;
+            h.SendAway(FrontRoomsRelayAwayReason.GiveUp);
+            var felt = noted.Count == 1 && noted[0] == "stage 2" && d.Phase == FrontRoomsRelayDirectorPhase.Relax && Near(d.Policy.RelaxRemaining, 100f) && d.Policy.SweepStep == 0;
+            // A chase is perceived (TrackChase).
+            TickV3b(d, h, 101f);
+            d.Summon(new Vector3(40f, 0f, 40f));
+            TickV3b(d, h, Dt);
+            h.State = HunterState.Chase;
+            TickV3b(d, h, Dt);
+            var chase = noted.Count == 2 && noted[1] == "chase";
+            // Off (a director by default): no note, RELAX after a quiet encounter, step 0 handed.
+            var h2 = new FakeHunterV3b();
+            var d2 = new FrontRoomsRelayDirector(h2);
+            var noted2 = 0;
+            d2.Perceived += how => noted2++;
+            PlaceOnMapV3b(d2, h2);
+            h2.WarnStage = 2;
+            TickV3b(d2, h2, Dt);
+            h2.WarnStage = 0;
+            h2.SendAway(FrontRoomsRelayAwayReason.GiveUp);
+            var off = !d2.GuaranteeEnabled && noted2 == 0 && d2.Phase == FrontRoomsRelayDirectorPhase.Relax && d2.Policy.SweepStep == 0;
+            return quiet && handed && felt && chase && off && string.Join(",", stepped.ConvertAll(x => x.ToString()).ToArray()) == "1,0";
+        });
+
+#if FRONTROOMS_RELAY_V2
+        Check("TR19 / TR1, the panel's tick (C07): FrontRooms3DGame.CallTicks over the director's Dispatched ticks once for a call of the player's noise, at its placement, and once for a trip queued in a chase when its call goes out after the Away; never for the dry spell's sweep, a trip whose call goes out at once, a ringing desk phone's queued call or a tools Summon; Restore comes once, after the encounter whose warning was felt", () =>
+        {
+            var phoneId = FrontRoomsCaughtCause.PhoneDeviceTag + ":2:3,4";
+            var rule = FrontRooms3DGame.CallTicks(FrontRoomsRelayCallCause.Attention, false, null)
+                && FrontRooms3DGame.CallTicks(FrontRoomsRelayCallCause.Device, true, "glass") && FrontRooms3DGame.CallTicks(FrontRoomsRelayCallCause.Device, true, "station")
+                && FrontRooms3DGame.CallTicks(FrontRoomsRelayCallCause.Device, true, null) && !FrontRooms3DGame.CallTicks(FrontRoomsRelayCallCause.Device, false, "glass")
+                && !FrontRooms3DGame.CallTicks(FrontRoomsRelayCallCause.Device, true, phoneId) && !FrontRooms3DGame.CallTicks(FrontRoomsRelayCallCause.Sweep, false, null)
+                && !FrontRooms3DGame.CallTicks(FrontRoomsRelayCallCause.Gate, false, null) && !FrontRooms3DGame.CallTicks(FrontRoomsRelayCallCause.Summon, false, null)
+                && !FrontRooms3DGame.CallTicks(FrontRoomsRelayCallCause.Handoff, false, "glass");
+            var h = new FakeHunterV3b { Kind = FrontRoomsRelayRedispatchKind.NoiseOnly };
+            var d = new FrontRoomsRelayDirector(h);
+            var ticks = new List<string>();
+            var restores = 0;
+            d.Dispatched += (c, placement) => { if (FrontRooms3DGame.CallTicks(c.Cause, c.Queued, c.DeviceId)) ticks.Add(c.Cause + (c.Queued ? " queued" : "")); };
+            d.Restore += () => restores++;
+            d.Arm(false);
+            TickV3b(d, h, 60f);
+            // The player's noise: sprint steps until the call goes out and is placed.
+            var guard = 0;
+            while (d.Calls == 0 && guard++ < 80)
+            {
+                d.Disturb(FrontRoomsRelayDisturbanceKind.Sprint, Feet, false);
+                TickV3b(d, h, Dt);
+            }
+            var noise = d.Calls == 1 && d.LastCall != null && d.LastCall.Cause == FrontRoomsRelayCallCause.Attention && ticks.Count == 1 && ticks[0] == "Attention";
+            // Its warning felt (stage 1), then it leaves: Restore.
+            h.State = HunterState.Listen;
+            h.WarnStage = 1;
+            TickV3b(d, h, Dt);
+            h.WarnStage = 0;
+            h.SendAway(FrontRoomsRelayAwayReason.GiveUp);
+            var restored = restores == 1;
+            // The dry spell's sweep after RELAX: no tick; it leaves unfelt: no Restore.
+            var dry = new FrontRoomsRelayDirectorRules().drySpellSeconds[1];
+            TickV3b(d, h, 100f + dry + 1f);
+            var swept = h.SweepCalls == 1 && d.LastCall != null && d.LastCall.Cause == FrontRoomsRelayCallCause.Sweep && ticks.Count == 1;
+            h.SendAway(FrontRoomsRelayAwayReason.GiveUp);
+            // A trip whose call goes out at once (from RELAX): the device's own sound is the cue, no tick.
+            d.DeviceTrigger(new Vector3(6f, 0f, 18f), "glass");
+            TickV3b(d, h, Dt);
+            var atOnce = d.LastCall != null && d.LastCall.Cause == FrontRoomsRelayCallCause.Device && !d.LastCall.Queued && ticks.Count == 1;
+            // A trip in a chase waits in the queued slot; after the Away its call goes out: one tick.
+            h.State = HunterState.Chase;
+            d.DeviceTrigger(new Vector3(9f, 0f, 9f), "glass");
+            h.SendAway(FrontRoomsRelayAwayReason.Test);
+            TickV3b(d, h, Dt);
+            var queued = d.LastCall != null && d.LastCall.Queued && d.LastCall.DeviceId == "glass" && ticks.Count == 2 && ticks[1] == "Device queued";
+            // A ringing desk phone's call queued the same way (a call to the phone, not the player's): no tick.
+            h.State = HunterState.Chase;
+            d.DeviceTrigger(new Vector3(12f, 0f, 9f), phoneId);
+            h.SendAway(FrontRoomsRelayAwayReason.Test);
+            TickV3b(d, h, Dt);
+            var phone = d.LastCall != null && d.LastCall.Queued && d.LastCall.DeviceId == phoneId && ticks.Count == 2;
+            // A tools Summon: no tick.
+            h.SendAway(FrontRoomsRelayAwayReason.Test);
+            TickV3b(d, h, 101f);
+            var summoned = d.Summon(new Vector3(40f, 0f, 40f));
+            TickV3b(d, h, Dt);
+            var summon = summoned && d.LastCall != null && d.LastCall.Cause == FrontRoomsRelayCallCause.Summon && ticks.Count == 2;
+            if (!(rule && noise && restored && swept && atOnce && queued && phone && summon && restores == 1))
+                Debug.Log("[RelayDirectorTests] TR19 tick: rule " + rule + ", noise " + noise + ", restored " + restored + ", swept " + swept + ", at once " + atOnce + ", queued " + queued
+                    + ", phone " + phone + ", summon " + summon + ", restores " + restores + ", ticks " + string.Join("|", ticks.ToArray()));
+            return rule && noise && restored && swept && atOnce && queued && phone && summon && restores == 1;
+        });
+#endif
 
         Debug.Log("[RelayDirectorTests] PASS: " + checks + " checks"
 #if FRONTROOMS_RELAY_V2

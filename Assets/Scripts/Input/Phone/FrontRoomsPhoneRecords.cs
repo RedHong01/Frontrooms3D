@@ -78,6 +78,9 @@ public sealed class FrontRoomsPhoneDocument
     public string note;
     /// <summary>The condition that strikes the note (FrontRoomsPhoneRecords.Happened), e.g. "key:door" or "door:E1".</summary>
     public string noteUse;
+    /// <summary>Not null: the line the list and the reader show in place of where the page was found (the RULES page's
+    /// count and record, 交互设计 2026-12-17).</summary>
+    public string place;
 
     /// <summary>Opened on the phone at least once (the unread dot goes).</summary>
     public bool Opened { get; internal set; }

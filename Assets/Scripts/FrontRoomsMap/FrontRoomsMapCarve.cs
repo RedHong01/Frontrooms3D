@@ -115,9 +115,15 @@ namespace FrontRooms.Map
             for (var i = 0; i < s.w; i++)
                 carve.AddLamp(new GridCoord(s.x + i, s.y + j), template.LampAt(i, j));
             carve.AddLamp(layout.e1Out, ModuleLamp.Steady);
+            // The floor-1 set piece's gallery (2026-12-17): every cell Steady, so the hall reads lit until its circuits shed.
+            if (layout.HasGallery)
+                for (var i = 0; i < layout.galleryLength; i++) carve.AddLamp(layout.Gallery(i), ModuleLamp.Steady);
             carve.AddKeyMoves(overlay);
             return carve;
         }
+
+        /// <summary>The floor-1 set piece's gallery is carved (StartGroupLayout.HasGallery).</summary>
+        public bool HasGallery => Layout.HasGallery;
 
         /// <summary>
         /// The carve of a floor station (BS1): the overlay FrontRoomsStartGroup.BuildFloorCarve built, the module's lamps, E1's

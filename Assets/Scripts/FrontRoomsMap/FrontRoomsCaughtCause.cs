@@ -40,7 +40,9 @@ public enum FrontRoomsCaughtWhy
     /// <summary>A device: an alarm push-bar door opened ("alarmdoor:..."; placeholder).</summary>
     DoorAlarm,
     /// <summary>A device: a foiled window, its pane broken or its sash pried ("foil:..."; the id does not say which; placeholder).</summary>
-    WindowAlarm
+    WindowAlarm,
+    /// <summary>A device: a desk phone rang in an empty office ("phone:..."; 关卡设计's anomaly A, 2026-12-17; placeholder words).</summary>
+    PhoneRang
 }
 
 /// <summary>TR5: how it found the player, as the caught card's alarm log says it. Append only.</summary>
@@ -110,6 +112,8 @@ public sealed class FrontRoomsCaughtCause
     public const string NextLine = "NEXT: LEVEL 0 \u00B7 NEW BUILDING";
     /// <summary>The device ids the game gives a broken window and the station take (FrontRooms3DGame's DeviceTrigger calls).</summary>
     public const string GlassDeviceId = "glass", StationDeviceId = "station";
+    /// <summary>The ringing phone's device id's tag (FrontRooms3DGame.Anomalies.cs: "phone:&lt;floor&gt;:&lt;zone&gt;").</summary>
+    public const string PhoneDeviceTag = "phone";
 
     /// <summary>A visit is on the map (BeginVisit, until EndVisit).</summary>
     public bool OnVisit { get; private set; }
@@ -285,6 +289,7 @@ public sealed class FrontRoomsCaughtCause
         if (IsDevice(deviceId, FrontRoomsRunRooms.Tag)) return FrontRoomsCaughtWhy.RoomAlarm;
         if (IsDevice(deviceId, FrontRoomsAlarmDoors.Tag)) return FrontRoomsCaughtWhy.DoorAlarm;
         if (IsDevice(deviceId, FrontRoomsFoil.Tag)) return FrontRoomsCaughtWhy.WindowAlarm;
+        if (IsDevice(deviceId, PhoneDeviceTag)) return FrontRoomsCaughtWhy.PhoneRang;
         return FrontRoomsCaughtWhy.Unknown;
     }
 
@@ -316,6 +321,7 @@ public sealed class FrontRoomsCaughtCause
             case FrontRoomsCaughtWhy.RoomAlarm: return "ALARM: ROOM ALARM TRIPPED";
             case FrontRoomsCaughtWhy.DoorAlarm: return "ALARM: DOOR ALARM TRIPPED";
             case FrontRoomsCaughtWhy.WindowAlarm: return "ALARM: WINDOW ALARM TRIPPED";
+            case FrontRoomsCaughtWhy.PhoneRang: return "ALARM: PHONE RANG";
             default: return null;
         }
     }
@@ -354,6 +360,7 @@ public sealed class FrontRoomsCaughtCause
             case FrontRoomsCaughtWhy.RoomAlarm: return FrontRoomsLanguage.T("ALARM: ROOM ALARM TRIPPED");
             case FrontRoomsCaughtWhy.DoorAlarm: return FrontRoomsLanguage.T("ALARM: DOOR ALARM TRIPPED");
             case FrontRoomsCaughtWhy.WindowAlarm: return FrontRoomsLanguage.T("ALARM: WINDOW ALARM TRIPPED");
+            case FrontRoomsCaughtWhy.PhoneRang: return FrontRoomsLanguage.T("ALARM: PHONE RANG");
             default: return null;
         }
     }
@@ -392,6 +399,7 @@ public sealed class FrontRoomsCaughtCause
             case FrontRoomsCaughtWhy.RoomAlarm: return "room_alarm";
             case FrontRoomsCaughtWhy.DoorAlarm: return "door_alarm";
             case FrontRoomsCaughtWhy.WindowAlarm: return "window_alarm";
+            case FrontRoomsCaughtWhy.PhoneRang: return "phone_rang";
             default: return "unknown";
         }
     }

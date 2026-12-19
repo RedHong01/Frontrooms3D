@@ -78,6 +78,9 @@ internal sealed class FrontRoomsPhoneScreens
         public int Arrow;
         /// <summary>The lost blink's off half: the arrow keeps its slot and is not drawn (spec 7.4).</summary>
         public bool ArrowOff;
+        /// <summary>TR17, the map's legend under the floor switcher (FrontRoomsPhoneLegend.RowFor): -1 none, 3 its three rows
+        /// (single type), 0 to 2 the one row whose turn it is (double type).</summary>
+        public int Legend = -1;
         /// <summary>Touch mode: the zoom keys show (spec 7.1, E29).</summary>
         public bool Touch;
         public int StampArmed;
@@ -96,12 +99,19 @@ internal sealed class FrontRoomsPhoneScreens
         /// <summary>The reader's scroll: dots of memo above its top (the nearest whole line is drawn). In double type the head
         /// scrolls with the memo and its rows count too, a line's pitch (28 dots) each, the rule's included.</summary>
         public float ReaderScroll;
+        /// <summary>The RULES page (交互设计, 2026-12-17): unread pages outside the records (its unread dot counts in the
+        /// heading's {0} NEW), and a stamp that changes with its words (the list lays out again).</summary>
+        public int ExtraUnread, Codex;
+        /// <summary>TR15 (交互设计, 2026-12-17): a shown rule is unread: the DOCS soft key carries the unread dot on every page.</summary>
+        public bool RulesDot;
     }
 
     // ------------------------------------------------------------------ what the last Draw settled
     /// <summary>The map as drawn (its origin, clamped centre and stamp tiles): a pan and a tap go on from it.</summary>
     public readonly FrontRoomsPhoneMapDots.Result Map = new FrontRoomsPhoneMapDots.Result();
     public bool MapDrawn;
+    /// <summary>TR17: the map's legend was drawn (FrontRoomsPhoneLegend counts its time on the glass only then).</summary>
+    public bool LegendDrawn;
     /// <summary>The list's or the reader's scroll to keep: the asked one clamped to its range, or the line or item the
     /// selection moved to.</summary>
     public float ScrollDrawn;
@@ -176,9 +186,11 @@ internal sealed class FrontRoomsPhoneScreens
     /// c.Finish() after (the CJK runs, over everything) and draws the pointer last.</summary>
     public void Draw(FrontRoomsPhoneCanvas c, State s)
     {
+        keysDot = s.RulesDot;
         Targets.Clear();
         Areas.Clear();
         MapDrawn = false;
+        LegendDrawn = false;
         ScrollDrawn = 0f;
         ReaderRoom = 0;
         ListOverflows = false;
@@ -257,20 +269,25 @@ internal sealed class FrontRoomsPhoneScreens
         return y + c.Lp;
     }
 
+    // TR15: this draw's State.RulesDot (Draw sets it): the DOCS key carries the unread dot.
+    bool keysDot;
+
     void PageKeys(FrontRoomsPhoneCanvas c, int active)
     {
         keyLabels[0] = FrontRoomsLanguage.T("MAP");
         keyLabels[1] = FrontRoomsLanguage.T("NOTES");
         keyLabels[2] = FrontRoomsLanguage.T("DOCS");
-        SoftKeys(c, active, keyLabels, PageIcons, 3);
+        SoftKeys(c, active, keyLabels, PageIcons, 3, keysDot ? 2 : -1);
     }
 
     /// <summary>soft_keys(): icon + word on every key at equal widths when every word fits its share; else each key its
     /// content plus an equal share of what is left; failing both, all keys drop their icons together and try the words
     /// alone the same two ways; only if even that fails do they show their icons alone (spec 5.3, E3-E11). No keyboard
-    /// hints and no unread dot (decision 10). Each key's touch band is rows H - Sk to H - 1 across its width and the gap
-    /// column after it (decision 9).</summary>
-    void SoftKeys(FrontRoomsPhoneCanvas c, int active, string[] labels, string[] icons, int n)
+    /// hints, and no unread dot (decision 10) but one: TR15 (交互设计, 2026-12-17; 教程设计's review) gives key
+    /// <paramref name="dotKey"/> (the DOCS key while a shown rule is unread; -1 none) the unread dot, in its icon's place
+    /// (centred in the icon's box), or, with the words alone, before its word (its width counted in the fit). Each key's
+    /// touch band is rows H - Sk to H - 1 across its width and the gap column after it (decision 9).</summary>
+    void SoftKeys(FrontRoomsPhoneCanvas c, int active, string[] labels, string[] icons, int n, int dotKey = -1)
     {
         var t = c.T;
         var y0 = H - c.Sk;
@@ -281,8 +298,9 @@ internal sealed class FrontRoomsPhoneScreens
         int sumBoth = 0, sumAlone = 0;
         for (var i = 0; i < n; i++)
         {
-            keyAlone[i] = c.Tw(labels[i]);
-            keyBoth[i] = 11 * t + keyAlone[i];
+            var word = c.Tw(labels[i]);
+            keyAlone[i] = word + (i == dotKey ? 7 * t : 0);   // TR15: the dot (5 dots) and 2 clear before the word
+            keyBoth[i] = 11 * t + word;
             sumBoth += keyBoth[i];
             sumAlone += keyAlone[i];
             keyWidths[i] = i < n - 1 ? bw : avail - bw * (n - 1);   // equal
@@ -322,8 +340,10 @@ internal sealed class FrontRoomsPhoneScreens
             var v = on ? 0 : 1;
             var total = mode == ModeBoth ? keyBoth[i] : mode == ModeWord ? keyAlone[i] : 7 * t;
             var xs = x + FloorDiv(w - total, 2);
-            if (mode != ModeWord) c.IBlit(Icon(icons[i]), xs, ky + 3 * t, v);
-            if (mode != ModeIcon) c.Text(xs + (mode == ModeBoth ? 11 * t : 0), ky + t, labels[i], v);
+            var dot = i == dotKey;
+            if (mode != ModeWord) c.IBlit(Icon(dot ? "unread" : icons[i]), dot ? xs + t : xs, ky + (dot ? 4 : 3) * t, v);
+            else if (dot) c.IBlit(Icon("unread"), xs, ky + 4 * t, v);
+            if (mode != ModeIcon) c.Text(xs + (mode == ModeBoth ? 11 * t : dot ? 7 * t : 0), ky + t, labels[i], v);
             AddTarget(TSoft, i, x, y0, i == n - 1 ? W - 1 : x + w, H - 1);
             x += w + 1;
         }
@@ -465,11 +485,14 @@ internal sealed class FrontRoomsPhoneScreens
             mi.Garble = s.Garble;
             mi.Arrow = mi.ShowCurrent ? s.Arrow : -1;
             mi.ArrowOff = mi.Arrow >= 0 && s.ArrowOff;
-            var mh = nameY - y - 1;
-            FrontRoomsPhoneMapDots.Draw(c, 0, y, W, mh, mi, Map);
+            // TR17: the legend under the switcher while it stands (FrontRoomsPhoneLegend), the map's area under it
+            var top = s.Legend >= 0 ? Legend(c, s.Legend, y, nameY, s.Cell) : y;
+            LegendDrawn = top > y;
+            var mh = nameY - top - 1;
+            FrontRoomsPhoneMapDots.Draw(c, 0, top, W, mh, mi, Map);
             c.ResetClip();
             MapDrawn = Map.Drawn;
-            if (MapDrawn) AddArea(TMap, -1, 0, y, W - 1, y + mh - 1);
+            if (MapDrawn) AddArea(TMap, -1, 0, top, W - 1, top + mh - 1);
             // the name line: the current room's word on the player's floor (N38: blank on another floor), the here mark
             // before it while it fits, else its first line alone
             string name;
@@ -519,6 +542,60 @@ internal sealed class FrontRoomsPhoneScreens
             if (k == 0) AddTarget(kind, index, 0, keyY0, x - KeyGrow - 1, keyY1);
         }
         PageKeys(c, 0);
+    }
+
+    // ================================================================== the map's legend (TR17)
+
+    // The legend's words, wrapped, a list a row (reused: a draw comes on change only).
+    readonly List<string>[] legendLines = new List<string>[FrontRoomsPhoneLegend.Rows];
+
+    /// <summary>TR17 (交互设计 side session, 2026-12-17; FrontRoomsPhoneLegend): the map's legend from row <paramref name="y0"/>,
+    /// under the floor switcher. A row is its sign in a column as wide as a palette key (11 dots, 18 in double type) at the
+    /// margin, then its words 4 dots on, wrapped to the rest of the line; a sign stands on its first line's capitals, as the
+    /// switcher's triangles do. The rows: the lit room, solid, with the facing arrow knocked out of it (while PHONE MAP ARROW
+    /// draws one), YOU ARE HERE; the padlock, LOCKED DOOR; the plan glyph, PLAN YOU READ. Single type draws all three
+    /// (<paramref name="row"/> = 3); double type the row whose turn it is, in a band as tall as the tallest row, so the map's
+    /// area holds still while they take turns. Under the rows the reader's dotted rule with a clear row on each side; the map's
+    /// area starts under it, the row returned. Where that would leave the map under three cells, nothing is drawn and
+    /// <paramref name="y0"/> is returned (the map keeps its whole area).</summary>
+    int Legend(FrontRoomsPhoneCanvas c, int row, int y0, int nameY, int cell)
+    {
+        var t = c.T;
+        var col = t == 1 ? 11 : 18;
+        var tx = M + col + 4;
+        var all = row >= FrontRoomsPhoneLegend.Rows;
+        var lines = 0;
+        for (var k = 0; k < FrontRoomsPhoneLegend.Rows; k++)
+        {
+            // literals inside T, so the language tables' check finds them
+            var words = k == 0 ? FrontRoomsLanguage.T("YOU ARE HERE") : k == 1 ? FrontRoomsLanguage.T("LOCKED DOOR")
+                : FrontRoomsLanguage.T("PLAN YOU READ");
+            legendLines[k] = c.Wrap(words, W - M - tx);
+            var n = Math.Max(1, legendLines[k].Count);
+            lines = all ? lines + n : Math.Max(lines, n);
+        }
+        var ruleY = y0 + lines * c.Lp - 1;
+        var top = ruleY + 2;
+        if (nameY - top - 1 < 3 * Math.Max(1, cell)) return y0;
+        var y = y0;
+        for (var k = 0; k < FrontRoomsPhoneLegend.Rows; k++)
+        {
+            if (!all && k != row) continue;
+            if (k == 0)
+            {
+                // the lit room: solid, as the current room is drawn, the arrow knocked out as it shows in that room
+                var by = y + c.Toff + FloorDiv(11 * t - col, 2);
+                c.Rect(M, by, col, col, 1);
+                if (FrontRoomsPhoneSettings.MapArrow)
+                    c.IBlit(Icon("arrow_n"), M + FloorDiv(col - 7 * t, 2), by + FloorDiv(col - 7 * t, 2), 0);
+            }
+            else c.IBlit(Icon(k == 1 ? "m_locked" : FrontRoomsPhoneMapDots.PlanGlyph), M + FloorDiv(col - 7 * t, 2), y + c.Toff + 2 * t);
+            var ls = legendLines[k];
+            for (var j = 0; j < ls.Count; j++) c.Text(tx, y + j * c.Lp + c.Toff, ls[j]);
+            y += Math.Max(1, ls.Count) * c.Lp;
+        }
+        c.HLine(M, ruleY, W - 2 * M, 1, 1, 1);
+        return top;
     }
 
     // ================================================================== Notes (screen_notes; spec 6.3, E33-E41)
@@ -723,7 +800,7 @@ internal sealed class FrontRoomsPhoneScreens
         var t = c.T;
         var y = MTop;
         if (s.Warn != null) y = WarnBar(c, y, s.Warn);
-        var unread = s.Records != null ? s.Records.UnreadCount : 0;   // E47: {0} NEW = UnreadCount
+        var unread = (s.Records != null ? s.Records.UnreadCount : 0) + s.ExtraUnread;   // E47: {0} NEW = UnreadCount (and RULES)
         AddCard(y, y + c.Lp, 0, CardHead, -1);
         y = Heading(c, y, FrontRoomsLanguage.T("DOCUMENTS"), -1, unread, FrontRoomsLanguage.T("DOCS"));
         var top = y;
@@ -827,7 +904,7 @@ internal sealed class FrontRoomsPhoneScreens
         var key = new LayoutKey
         {
             Source = s.Records, Version = s.Records != null ? s.Records.DocumentsVersion : 0, Count = items.Count,
-            T = c.T, Lang = c.Lang, Extra = places ? "places" : null,
+            T = c.T, Lang = c.Lang, Extra = places ? "places" : null, Codex = s.Codex,
         };
         if (docsLaid && key.Same(ref docsKey)) return;
         docsKey = key;
@@ -862,7 +939,7 @@ internal sealed class FrontRoomsPhoneScreens
     /// translated at draw time: E26, E76); the floor alone when no room was recorded. No PLAN word and no joined spaces:
     /// the reference has neither (N61).</summary>
     static string MetaOf(FrontRoomsPhoneDocument d, string place) =>
-        string.IsNullOrEmpty(d.roomName) ? place : place + MiddleJoin + FrontRoomsLanguage.T(d.roomName);
+        d.place != null ? d.place : string.IsNullOrEmpty(d.roomName) ? place : place + MiddleJoin + FrontRoomsLanguage.T(d.roomName);
 
     // ================================================================== the reader (screen_reader; spec 6.5, E51-E57)
 
@@ -1300,11 +1377,11 @@ internal sealed class FrontRoomsPhoneScreens
     struct LayoutKey
     {
         public object Source;
-        public int Version, Count, T;
+        public int Version, Count, T, Codex;
         public string Lang, Extra;
 
         public bool Same(ref LayoutKey o) =>
-            ReferenceEquals(Source, o.Source) && Version == o.Version && Count == o.Count && T == o.T
+            ReferenceEquals(Source, o.Source) && Version == o.Version && Count == o.Count && T == o.T && Codex == o.Codex
             && string.Equals(Lang, o.Lang, StringComparison.Ordinal) && ReferenceEquals(Extra, o.Extra);
     }
 }

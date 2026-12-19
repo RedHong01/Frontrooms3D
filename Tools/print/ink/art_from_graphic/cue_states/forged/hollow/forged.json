@@ -1,0 +1,99 @@
+{
+  "name": "FR_Cue_Forged_HardEdge",
+  "variant": "HOLLOW",
+  "slices": 8,
+  "sliceWidth": 2048,
+  "sliceHeight": 2048,
+  "tileMetres": [
+    0.75,
+    1.125
+  ],
+  "encoded": true,
+  "lut_sha1": "353e29eba14d68d93a86656c49df76754e79f93a",
+  "encoding": "R/G = print_encode(raw density, raw cream); B = 0; A = 1; linear",
+  "layout": {
+    "plus": [
+      1,
+      2,
+      3,
+      3
+    ],
+    "minus": [
+      5,
+      6,
+      7,
+      7
+    ],
+    "slice": "state - 1 (+4 on -u faces); F4 = F3, F8 = F7"
+  },
+  "outline_mm": {
+    "A": 16.0,
+    "B": 12.0
+  },
+  "slicesReport": [
+    {
+      "file": "encoded/F01.png",
+      "name": "F01_turn30_pu",
+      "encoded_mean": [
+        0.2288,
+        0.1186
+      ]
+    },
+    {
+      "file": "encoded/F02.png",
+      "name": "F02_turn60_pu",
+      "encoded_mean": [
+        0.2172,
+        0.1182
+      ]
+    },
+    {
+      "file": "encoded/F03.png",
+      "name": "F03_turn90_pu",
+      "encoded_mean": [
+        0.2097,
+        0.1179
+      ]
+    },
+    {
+      "file": "encoded/F04.png",
+      "name": "F04_turn90_pu_repeat",
+      "encoded_mean": [
+        0.2097,
+        0.1179
+      ]
+    },
+    {
+      "file": "encoded/F05.png",
+      "name": "F05_turn30_mu",
+      "encoded_mean": [
+        0.2288,
+        0.1186
+      ]
+    },
+    {
+      "file": "encoded/F06.png",
+      "name": "F06_turn60_mu",
+      "encoded_mean": [
+        0.2172,
+        0.1182
+      ]
+    },
+    {
+      "file": "encoded/F07.png",
+      "name": "F07_turn90_mu",
+      "encoded_mean": [
+        0.2097,
+        0.1179
+      ]
+    },
+    {
+      "file": "encoded/F08.png",
+      "name": "F08_turn90_mu_repeat",
+      "encoded_mean": [
+        0.2097,
+        0.1179
+      ]
+    }
+  ]
+}

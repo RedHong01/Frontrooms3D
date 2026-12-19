@@ -1,0 +1,562 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using FrontRooms.Map;
+using UnityEngine;
+
+/// <summary>
+/// Hiding (interaction design, the hide side session, 2026-12-17): where the hide spots are (FrontRoomsHideSpots) and the Relay's
+/// side (FrontRoomsMapHunter.Hide.cs): a hidden player is never seen or touched, an entry it hears or sees is checked and a player
+/// found there is caught, an unheard and unseen entry is safe, an empty check ends, and a lost chase now and then checks the spot
+/// nearest where it lost the player. Brief rows, run once with the map interaction tests.
+/// </summary>
+public static partial class FrontRoomsMapInteractionTests
+{
+    /// <summary>
+    /// The hiding rows alone, a brief check (fr test clone FrontRoomsMapInteractionTests --method RunHideBatch): the same rows the whole
+    /// suite runs. Writes Verification/map-interaction-hide.json; throws on a failure, as RunBatch does.
+    /// </summary>
+    public static void RunHideBatch()
+    {
+        report = new Report();
+        var roots = new List<GameObject>();
+        var profiles = new List<FrontRoomsLevelProfile>();
+        var ambientMode = RenderSettings.ambientMode;
+        var sky = RenderSettings.ambientSkyColor;
+        var equator = RenderSettings.ambientEquatorColor;
+        var ground = RenderSettings.ambientGroundColor;
+        var fog = RenderSettings.fog;
+        var skybox = RenderSettings.skybox;
+        try
+        {
+            HideRows(roots, profiles);
+        }
+        catch (System.Exception e)
+        {
+            Check(false, "exception: " + e.GetType().Name + " " + e.Message + "\n" + e.StackTrace);
+        }
+        finally
+        {
+            foreach (var r in roots)
+            {
+                if (r == null) continue;
+                var w = r.GetComponent<FrontRoomsMapWorld>();
+                if (w != null) w.Release();
+                UnityEngine.Object.DestroyImmediate(r);
+            }
+            foreach (var p in profiles) if (p != null) UnityEngine.Object.DestroyImmediate(p);
+            RenderSettings.ambientMode = ambientMode;
+            RenderSettings.ambientSkyColor = sky;
+            RenderSettings.ambientEquatorColor = equator;
+            RenderSettings.ambientGroundColor = ground;
+            RenderSettings.fog = fog;
+            RenderSettings.skybox = skybox;
+        }
+        var pass = report.failed == 0 && report.passed > 0;
+        report.verdict = (pass ? "PASS" : "FAIL") + ": " + report.passed + " passed, " + report.failed + " failed";
+        var path = System.IO.Path.Combine(System.IO.Directory.GetParent(Application.dataPath).FullName, "Verification", "map-interaction-hide.json");
+        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
+        System.IO.File.WriteAllText(path, JsonUtility.ToJson(report, true));
+        var text = "[MapInteractionTests hide] " + report.verdict + "\n" + string.Join("\n", report.checks.ToArray());
+        if (pass) Debug.Log(text); else Debug.LogError(text);
+        if (!pass) throw new System.Exception(report.verdict);
+    }
+
+    static void HideRows(List<GameObject> roots, List<FrontRoomsLevelProfile> profiles)
+    {
+        HidePlacementRows(roots);
+#if FRONTROOMS_RELAY_V2
+        HideRelayRows(roots);
+#endif
+    }
+
+    // ---------- Placement ----------
+
+    static void HidePlacementRows(List<GameObject> roots)
+    {
+        const string label = "hide spots: ";
+        var inv = CultureInfo.InvariantCulture;
+        var world = World(roots, FrontRoomsLevelProfiles.Resolve(), -481f, "MAP INTERACTION TEST / hide spots");
+        world.BuildForCapture();
+        Physics.SyncTransforms();
+        var chunks = new List<GridCoord>();
+        world.BuiltChunks(chunks);
+        var spots = new List<FrontRoomsHideSpot>();
+        var nextId = 0;
+        var desksSeen = 0;
+        var storageRooms = 0;
+        foreach (var c in chunks)
+        {
+            var root = world.ChunkRoot(c);
+            if (root == null) continue;
+            FrontRoomsHideSpots.Read(world, c, root, spots, ref nextId);
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name == FrontRoomsHideSpots.DeskKit) desksSeen++;
+            MapChunk data;
+            if (world.Cache == null || !world.Cache.TryGetGenerated(c, out data) || data == null || data.rooms == null) continue;
+            for (var r = 0; r < data.rooms.Length; r++)
+            {
+                var module = data.ModuleOf(r);
+                if (module != null && module.backOfHouse && data.RoomIntact(r)) storageRooms++;
+            }
+        }
+        // The read built closets and moved chairs: physics in step before any overlap test.
+        Physics.SyncTransforms();
+        var desks = spots.Where(s => s.Kind == FrontRoomsHideKind.Desk).ToList();
+        var corners = spots.Where(s => s.Kind == FrontRoomsHideKind.Closet && s.Closet == null && !s.Planned).ToList();
+        var closets = spots.Where(s => s.Closet != null).ToList();
+        var unbuilt = spots.Count(s => s.Planned);
+        var withoutClosets = spots.Where(s => s.Closet == null).ToList();
+
+        // 1. The rules hold for every spot read: never a stairwell, the start area, the station, a Run! room or its armed area.
+        var broken = new List<string>();
+        foreach (var s in spots)
+        {
+            string why;
+            if (!FrontRoomsHideSpots.Allowed(world, s, out why)) broken.Add(s + ": " + why);
+            else if (world.InStairwell(s.Cell) || world.InStairwell(s.StandCell) || world.InStartArea(s.Cell) || world.InStation(s.Cell)) broken.Add(s + ": excluded cell");
+            else if (world.RunRoomAt(s.Cell) != null || world.RunRoomAt(s.StandCell) != null) broken.Add(s + ": a Run! room");
+        }
+        Check(spots.Count > 0 && broken.Count == 0 && unbuilt == 0,
+            label + spots.Count + " spots over " + chunks.Count + " chunks (" + desks.Count + " under desks of " + desksSeen + " Kit_OfficeDesk, " + corners.Count
+            + " storage corners of " + storageRooms + " storage rooms, " + closets.Count + " office closets built, " + unbuilt + " left unbuilt), none in a stairwell, the start area, the station, a Run! room or its armed area"
+            + (broken.Count > 0 ? ": " + string.Join("; ", broken.Take(6).ToArray()) : "") + (world.RunRoomsOn ? " (Run! rooms on)" : " (Run! rooms off in this profile)"));
+
+        // 2. A desk's spot: the hidden feet inside the desk's box (its knee space), the stand point in front of it, out of the box, the way out from one to the other.
+        var badDesk = new List<string>();
+        var blocked = 0;
+        foreach (var s in desks)
+        {
+            var hide = s.HidePoint + Vector3.up * .2f;
+            var stand = s.StandPoint + Vector3.up * .2f;
+            var outward = new Vector3(s.StandPoint.x - s.HidePoint.x, 0f, s.StandPoint.z - s.HidePoint.z);
+            if (!s.AimBox.Contains(hide) || s.AimBox.Contains(stand) || Vector3.Dot(outward.normalized, s.Out) < .9f) badDesk.Add(s.ToString());
+            if (s.Source.Contains("blocked")) blocked++;
+        }
+        var undressed = 0;
+        foreach (var c in chunks)
+        {
+            var root = world.ChunkRoot(c);
+            if (root == null) continue;
+            foreach (var tr in root.GetComponentsInChildren<Transform>(true))
+                if (tr.name == FrontRoomsHideSpots.DeskKit && Vector3.Dot(tr.up, Vector3.up) >= .9f && !FrontRoomsHideDress.KneeOf(tr).HasValue) undressed++;
+        }
+        Check(desks.Count > 0 && badDesk.Count == 0 && desks.Count <= desksSeen && undressed == 0,
+            label + "each desk spot hides the feet in the desk's box and stands out in front of it, facing out (" + desks.Count + " spots, " + blocked
+            + " with every stand point tried blocked, kept); every upright desk's knee cleared by the dressing (" + undressed + " not)"
+            + (badDesk.Count > 0 ? ": " + string.Join("; ", badDesk.Take(6).ToArray()) : ""));
+
+        // 3. Enough in each Office zone for a player under pressure: most of an Office zone's cells lie within 5 cells (15 m) of walking
+        //    of a spot's stand point, and the spots per Office zone.
+        var officeCells = new List<GridCoord>();
+        var perZone = new Dictionary<GridCoord, int>();
+        foreach (var c in chunks)
+        {
+            MapChunk data;
+            if (world.Cache == null || !world.Cache.TryGetGenerated(c, out data) || data == null) continue;
+            for (var j = 0; j < MapGrid.ChunkCells; j++)
+            for (var i = 0; i < MapGrid.ChunkCells; i++)
+            {
+                var cell = data.Cell(i, j);
+                if (!world.IsBuilt(cell) || world.InStartArea(cell) || world.InStairwell(cell)) continue;
+                var zone = world.Cache.Generator.ZoneOf(cell);
+                if (zone.theme != ZoneTheme.Office) continue;
+                officeCells.Add(cell);
+                if (!perZone.ContainsKey(zone.id)) perZone[zone.id] = 0;
+            }
+        }
+        foreach (var s in spots)
+        {
+            var zone = world.Cache.Generator.ZoneOf(s.Cell);
+            if (zone.theme == ZoneTheme.Office && perZone.ContainsKey(zone.id)) perZone[zone.id] = perZone[zone.id] + 1;
+        }
+        // Walking from every stand point at once (open ways and doors, never a wall or a pane), 5 cells out: with the planned closets
+        // (as once dressed), and with the spots in use today.
+        var reach = HideReach(world, spots, 5);
+        var reachLive = HideReach(world, withoutClosets, 5);
+        var covered = officeCells.Count(cell => reach.ContainsKey(cell));
+        var coveredLive = officeCells.Count(cell => reachLive.ContainsKey(cell));
+        var share = officeCells.Count > 0 ? covered / (float)officeCells.Count : 0f;
+        var shareLive = officeCells.Count > 0 ? coveredLive / (float)officeCells.Count : 0f;
+        var counts = perZone.Values.OrderBy(v => v).ToList();
+        var empty = perZone.Count(p => p.Value == 0);
+        Check(officeCells.Count > 0 && share >= .75f,
+            label + "an Office zone's cells within 5 cells of walking of a spot: " + covered + " of " + officeCells.Count + " (" + (share * 100f).ToString("0", inv) + " %, at least 75 %, with the "
+            + closets.Count + " office closets built; " + (shareLive * 100f).ToString("0", inv) + " % with the desks and storage corners alone); "
+            + perZone.Count + " Office zones in reach, spots per zone " + (counts.Count > 0 ? counts[0] + " to " + counts[counts.Count - 1] + " (median " + counts[counts.Count / 2] + ")" : "none")
+            + ", " + empty + " with none (an Office zone with no furnished room has no desk)");
+
+        // 4. Storage rooms: one back corner each where a clear one stands, facing into the room.
+        var badCorner = corners.Where(s => s.Kind != FrontRoomsHideKind.Closet || (s.StandPoint - s.HidePoint).magnitude < .9f || !world.IsBuilt(s.StandCell)).Select(s => s.ToString()).ToList();
+        Check(corners.Count <= storageRooms && badCorner.Count == 0 && (storageRooms == 0 || corners.Count > 0),
+            label + corners.Count + " storage corners for " + storageRooms + " storage rooms (at most one each; at least one when any is built)"
+            + (badCorner.Count > 0 ? ": " + string.Join("; ", badCorner.ToArray()) : ""));
+
+        // 5. The office closets, built: in an Office cell with no door, arch or window side, at most MaxClosetsPerChunk a chunk, the door ajar
+        //    at rest, the hidden feet inside it, nothing but its own parts in its volume, the stand point clear (of all but the closet).
+        var badCloset = new List<string>();
+        var perChunk = new Dictionary<GridCoord, int>();
+        foreach (var s in closets)
+        {
+            var zone = world.Cache.Generator.ZoneOf(s.StandCell);
+            var doorway = false;
+            foreach (var st in Steps)
+            {
+                var edge = world.EffectiveEdge(s.StandCell, s.StandCell + st);
+                doorway |= edge == EdgeKind.Door || edge == EdgeKind.Arch || edge == EdgeKind.Window;
+            }
+            var own = s.Closet.transform;
+            var blockers = Physics.OverlapBox(s.AimBox.center, s.AimBox.extents - new Vector3(.05f, .05f, .05f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)
+                .Where(col => !col.transform.IsChildOf(own)).ToArray();
+            var standBlockers = Physics.OverlapCapsule(s.StandPoint + Vector3.up * .35f, s.StandPoint + Vector3.up * 1.45f, .27f, ~0, QueryTriggerInteraction.Ignore)
+                .Where(col => !col.transform.IsChildOf(own)).ToArray();
+            var inside = s.Closet.Inner.Contains(own.InverseTransformPoint(s.HidePoint + Vector3.up * .3f));
+            var ajar = Mathf.Abs(s.Closet.Open01 - FrontRoomsHideCloset.DefaultOpen) < .01f;
+            var depthOk = Vector3.Dot(s.StandPoint - s.HidePoint, s.Out) > .5f;
+            if (zone.theme != ZoneTheme.Office || doorway || blockers.Length > 0 || standBlockers.Length > 0 || !inside || !ajar || !depthOk || s.Kind != FrontRoomsHideKind.Closet)
+                badCloset.Add(s + (zone.theme != ZoneTheme.Office ? " not Office" : "") + (doorway ? " doorway" : "") + (blockers.Length > 0 ? " blocked by " + blockers[0].name : "")
+                    + (standBlockers.Length > 0 ? " stand blocked by " + standBlockers[0].name : "") + (!inside ? " feet outside" : "") + (!ajar ? " door at " + s.Closet.Open01.ToString("0.00", inv) : "")
+                    + (!depthOk ? " faces in" : ""));
+            var chunk = MapGrid.ChunkOf(s.StandCell);
+            int n;
+            perChunk.TryGetValue(chunk, out n);
+            perChunk[chunk] = n + 1;
+        }
+        var crowded = perChunk.Count(p => p.Value > FrontRoomsHideSpots.MaxClosetsPerChunk);
+        Check(badCloset.Count == 0 && crowded == 0,
+            label + closets.Count + " office closets built in " + perChunk.Count + " chunks (at most " + FrontRoomsHideSpots.MaxClosetsPerChunk + " a chunk), each in an Office cell with no doorway side, its "
+            + FrontRoomsHideSpots.ClosetWidth.ToString("0.0", inv) + " x " + FrontRoomsHideSpots.ClosetHeight.ToString("0.0", inv) + " x " + FrontRoomsHideSpots.ClosetDepth.ToString("0.0", inv)
+            + " m volume holding only its own parts, the door ajar, the hidden feet inside, the stand point " + FrontRoomsHideSpots.ClosetStandOut.ToString("0.0", inv)
+            + " m out and clear, facing out of its wall" + (badCloset.Count > 0 ? ": " + string.Join("; ", badCloset.Take(6).ToArray()) : ""));
+
+        // 6. Reading a chunk again gives the same spots at the same points and builds no closet twice (a chunk read again keeps its own).
+        var closetsBefore = chunks.Sum(c => world.ChunkRoot(c) != null ? world.ChunkRoot(c).GetComponentsInChildren<FrontRoomsHideCloset>(true).Length : 0);
+        Physics.SyncTransforms();
+        var again = new List<FrontRoomsHideSpot>();
+        var againId = 0;
+        foreach (var c in chunks)
+        {
+            var root = world.ChunkRoot(c);
+            if (root != null) FrontRoomsHideSpots.Read(world, c, root, again, ref againId);
+        }
+        var closetsAfter = chunks.Sum(c => world.ChunkRoot(c) != null ? world.ChunkRoot(c).GetComponentsInChildren<FrontRoomsHideCloset>(true).Length : 0);
+        var firstPoints = spots.Select(s => s.Kind + " " + s.HidePoint.x.ToString("0.000", inv) + " " + s.HidePoint.z.ToString("0.000", inv)).OrderBy(x => x).ToList();
+        var againPoints = again.Select(s => s.Kind + " " + s.HidePoint.x.ToString("0.000", inv) + " " + s.HidePoint.z.ToString("0.000", inv)).OrderBy(x => x).ToList();
+        var same = firstPoints.SequenceEqual(againPoints) && closetsAfter == closetsBefore;
+        Check(same, label + "a second read is the same " + spots.Count + " spots, point for point (" + again.Count + " read), and builds no closet twice ("
+            + closetsBefore + " closets before, " + closetsAfter + " after)");
+    }
+
+    // Cells within maxDepth of walking (open ways and doors, never a wall or a pane) of any spot's stand point.
+    static Dictionary<GridCoord, int> HideReach(FrontRoomsMapWorld world, List<FrontRoomsHideSpot> from, int maxDepth)
+    {
+        var reach = new Dictionary<GridCoord, int>();
+        var queue = new Queue<GridCoord>();
+        foreach (var s in from)
+            if (!reach.ContainsKey(s.StandCell)) { reach[s.StandCell] = 0; queue.Enqueue(s.StandCell); }
+        while (queue.Count > 0)
+        {
+            var cell = queue.Dequeue();
+            if (reach[cell] >= maxDepth) continue;
+            foreach (var st in Steps)
+            {
+                var n = cell + st;
+                if (reach.ContainsKey(n) || !world.IsBuilt(n)) continue;
+                var passage = world.PassageBetween(cell, n);
+                if (passage == FrontRoomsMapWorld.Passage.Wall || passage == FrontRoomsMapWorld.Passage.Glass) continue;
+                reach[n] = reach[cell] + 1;
+                queue.Enqueue(n);
+            }
+        }
+        return reach;
+    }
+
+#if FRONTROOMS_RELAY_V2
+    // ---------- The Relay ----------
+
+    // A spot of the tests' own: the stand point at a cell's middle, the hidden feet 0.7 m behind it, the way out along outward.
+    static FrontRoomsHideSpot HideTestSpot(FrontRoomsMapWorld world, int id, GridCoord standCell, Vector3 outward)
+    {
+        outward.y = 0f;
+        outward.Normalize();
+        var stand = world.CellCenter(standCell);
+        var hide = stand - outward * .7f;
+        return new FrontRoomsHideSpot(id, FrontRoomsHideKind.Desk, world.CellOf(hide), standCell, stand, hide, outward, FrontRoomsHideSpots.DeskEyeHeight,
+            new Bounds(hide + Vector3.up * .4f, new Vector3(1.2f, .8f, 1.2f)), "test");
+    }
+
+    static bool HideCellOk(FrontRoomsMapWorld world, GridCoord c) => world.IsBuilt(c) && !world.InStartArea(c) && !world.InStairwell(c) && !world.InStation(c);
+
+    static void HideRelayRows(List<GameObject> roots)
+    {
+        const string label = "hide relay: ";
+        var inv = CultureInfo.InvariantCulture;
+        var world = World(roots, FrontRoomsLevelProfiles.Resolve(), -483f, "MAP INTERACTION TEST / hide relay");
+        world.BuildForCapture();
+        Physics.SyncTransforms();
+        var body = BodyV3b(roots, "MAP INTERACTION TEST / hide player");
+        var spawnCell = world.CellOf(world.SpawnWorldPosition);
+        var near = Walk(world, spawnCell, 20).Where(p => HideCellOk(world, p.Key)).OrderBy(p => p.Value).ThenBy(p => p.Key.x).ThenBy(p => p.Key.y).Select(p => p.Key).ToList();
+        // A straight run of four open cells (a, a+d, a+2d, a+3d), none excluded, with a clear sight from a's middle to a+2d's: the Relay at
+        // one end, the spots further on.
+        GridCoord a = default(GridCoord), dir = default(GridCoord);
+        var found = false;
+        var tried = 0;
+        foreach (var c in near)
+        {
+            foreach (var s in Steps)
+            {
+                var ok = true;
+                for (var k = 1; k <= 3 && ok; k++)
+                {
+                    var prev = new GridCoord(c.x + s.x * (k - 1), c.y + s.y * (k - 1));
+                    var next = new GridCoord(c.x + s.x * k, c.y + s.y * k);
+                    ok = HideCellOk(world, next) && world.PassageBetween(prev, next) == FrontRoomsMapWorld.Passage.Open;
+                }
+                if (!ok) continue;
+                // The probe: a Relay at a's middle, its head held forward, sees a player standing at a+2d's middle.
+                tried++;
+                var probeFeet = world.CellCenter(c);
+                var target = world.CellCenter(new GridCoord(c.x + 2 * s.x, c.y + 2 * s.y));
+                body.transform.position = target;
+                Physics.SyncTransforms();
+                var probe = new FrontRoomsMapHunter(world, new FrontRoomsHunterTuning(), body, null, 499);
+                probe.DebugPlace(probeFeet, target - probeFeet);
+                probe.LookHeldForTools = true;
+                probe.Tick(Dt, target, target + Vector3.up * ModuleUnits.PlayerEye, Vector3.forward);
+                if (!probe.SeesPlayer) continue;
+                a = c;
+                dir = s;
+                found = true;
+                break;
+            }
+            if (found || tried >= 60) break;
+        }
+        body.transform.position = Vector3.zero;
+        Physics.SyncTransforms();
+        if (!found)
+        {
+            Check(false, label + "no straight run of four open cells with a clear sight near the spawn (" + tried + " tried)");
+            return;
+        }
+        var far = new GridCoord(a.x + 3 * dir.x, a.y + 3 * dir.y);
+        var mid = new GridCoord(a.x + 2 * dir.x, a.y + 2 * dir.y);
+        var relayFeet = world.CellCenter(a);
+        var toSpot = world.CellCenter(far) - relayFeet;
+        toSpot.y = 0f;
+        // The spot at the far end, its way out toward the Relay.
+        var spot = HideTestSpot(world, 1, far, -toSpot);
+        var metres = HeardPathV4a(world, world.CellOf(spot.Opening), a, out _);
+        var blind = new FrontRoomsHunterTuning { sightRange = 0f };
+        var eye = Vector3.up * ModuleUnits.PlayerEye;
+
+        // The hunter ticked with the player hidden in a spot (or at feet, out of it) until a catch or the time runs out.
+        System.Func<FrontRoomsMapHunter, FrontRoomsHideSpot, FrontRoomsHidePhase, Vector3, float, System.Func<bool>, int> Run = (h, inSpot, phase, feet, seconds, stop) =>
+        {
+            var frames = 0;
+            for (var t = 0f; t < seconds; t += Dt)
+            {
+                h.SetHiding(inSpot, phase);
+                h.Tick(Dt, feet, feet + eye, Vector3.forward);
+                world.TickDoorsForTools(Dt);
+                frames++;
+                if (stop != null && stop()) break;
+            }
+            return frames;
+        };
+
+        // 1. Heard going in: it hunts to the spot, looks in for HideCheckSeconds, and the player there is caught (CaughtHow Sight).
+        {
+            var h = new FrontRoomsMapHunter(world, blind, body, null, 501);
+            h.DebugPlace(relayFeet);
+            h.SetHideSpots(new[] { spot });
+            var caught = false;
+            h.Caught += () => caught = true;
+            h.SetHiding(spot, FrontRoomsHidePhase.Entering);
+            var heard = h.HideNoise(spot, Mathf.Max(1f, metres * 1.5f));
+            var hunted = h.State == HunterState.Hunt && h.HideCheckSpot == spot && h.HideCheckWhy == "heard";
+            var checkAt = -1;
+            var frames = 0;
+            for (var t = 0f; t < 30f && !caught; t += Dt)
+            {
+                h.SetHiding(spot, t < .6f ? FrontRoomsHidePhase.Entering : FrontRoomsHidePhase.Hidden);
+                h.Tick(Dt, spot.HidePoint, spot.HidePoint + Vector3.up * spot.EyeHeight, Vector3.forward);
+                world.TickDoorsForTools(Dt);
+                frames++;
+                if (checkAt < 0 && h.State == HunterState.CheckHide) checkAt = frames;
+            }
+            var lookSeconds = checkAt >= 0 ? (frames - checkAt + 1) * Dt : -1f;
+            var atStand = new Vector2(h.Position.x - spot.StandPoint.x, h.Position.z - spot.StandPoint.z).magnitude;
+            Check(heard && hunted && checkAt >= 0 && caught && h.HideCatches == 1 && h.CaughtHow == FrontRoomsCaughtHow.Sight && Mathf.Abs(lookSeconds - FrontRoomsMapHunter.HideCheckSeconds) <= 3f * Dt && atStand < 2f,
+                label + "heard going in (" + metres.ToString("0.0", inv) + " m of path, loudness x1.5): it hunts to the spot " + hunted + ", looks in for " + lookSeconds.ToString("0.00", inv)
+                + " s (" + FrontRoomsMapHunter.HideCheckSeconds.ToString("0.0", inv) + "), " + atStand.ToString("0.0", inv) + " m from the stand point, and the player there is caught " + caught
+                + " (" + h.CaughtHow + "); " + h.LastHideReport);
+        }
+
+        // 2. Unheard and unseen going in: safe. No check, no catch, for 20 s hidden.
+        {
+            var h = new FrontRoomsMapHunter(world, blind, body, null, 503);
+            h.DebugPlace(relayFeet);
+            h.SetHideSpots(new[] { spot });
+            var caught = false;
+            h.Caught += () => caught = true;
+            h.SetHiding(spot, FrontRoomsHidePhase.Entering);
+            var heard = h.HideNoise(spot, Mathf.Max(.5f, metres * .5f));
+            var why = h.LastHeard;
+            var checks = false;
+            Run(h, spot, FrontRoomsHidePhase.Hidden, spot.HidePoint, 20f, () => { checks |= h.State == HunterState.CheckHide; return caught; });
+            Check(!heard && why == FrontRoomsRelayHeard.OutOfRange && !checks && !caught && h.HideChecks == 0,
+                label + "unheard (loudness x0.5: " + why + ") and unseen going in is safe: no check " + !checks + ", no catch " + !caught + " in 20 s hidden");
+        }
+
+        // 3. Heard, but out before the look ends: the check is empty and it leaves (the give-up beat), no catch.
+        {
+            var h = new FrontRoomsMapHunter(world, blind, body, null, 505);
+            h.DebugPlace(relayFeet);
+            h.SetHideSpots(new[] { spot });
+            var caught = false;
+            h.Caught += () => caught = true;
+            h.SetHiding(spot, FrontRoomsHidePhase.Entering);
+            h.HideNoise(spot, Mathf.Max(1f, metres * 1.5f));
+            Run(h, spot, FrontRoomsHidePhase.Hidden, spot.HidePoint, 30f, () => h.State == HunterState.CheckHide);
+            var checking = h.State == HunterState.CheckHide;
+            var away = FarFeetV3b(world, spot.StandPoint, 24f);
+            body.transform.position = away;
+            Physics.SyncTransforms();
+            Run(h, null, FrontRoomsHidePhase.None, away, 5f, () => caught || h.State != HunterState.CheckHide);
+            Check(checking && !caught && h.State == HunterState.Listen && h.HideChecks == 1 && h.HideCatches == 0,
+                label + "heard, then out before the look ended: the check was under way " + checking + ", it ends empty in " + h.State + " (the give-up beat), no catch " + !caught + "; " + h.LastHideReport);
+            body.transform.position = Vector3.zero;
+            Physics.SyncTransforms();
+        }
+
+        // 4. Hidden: never seen and never touched, in the open in front of it; the phone up shows the player again.
+        {
+            var h = new FrontRoomsMapHunter(world, new FrontRoomsHunterTuning(), body, null, 507);
+            var feet = world.CellCenter(mid);
+            h.DebugPlace(relayFeet, feet - relayFeet);
+            h.LookHeldForTools = true;
+            var here = HideTestSpot(world, 2, mid, relayFeet - feet);
+            h.SetHideSpots(new[] { here });
+            body.transform.position = feet;
+            Physics.SyncTransforms();
+            h.DebugRefreshSight(feet, feet + eye, Vector3.forward);
+            h.Tick(Dt, feet, feet + eye, Vector3.forward);
+            var seenOpen = h.SeesPlayer;
+            h.SetHiding(here, FrontRoomsHidePhase.Hidden);
+            var seenHidden = 0;
+            var touched = 0;
+            for (var k = 0; k < 30; k++)
+            {
+                h.Tick(Dt, feet, feet + eye, Vector3.forward);
+                if (h.SeesPlayer) seenHidden++;
+                if (h.TouchingPlayer) touched++;
+            }
+            var close = new FrontRoomsMapHunter(world, new FrontRoomsHunterTuning(), body, null, 509);
+            var closeFeet = feet + (relayFeet - feet).normalized * 1f;
+            close.DebugPlace(closeFeet, feet - closeFeet);
+            close.LookHeldForTools = true;
+            close.SetHideSpots(new[] { here });
+            close.SetHiding(here, FrontRoomsHidePhase.Hidden);
+            for (var k = 0; k < 30; k++)
+            {
+                close.Tick(Dt, feet, feet + eye, Vector3.forward);
+                if (close.SeesPlayer) seenHidden++;
+                if (close.TouchingPlayer) touched++;
+            }
+            h.HidePhoneUp = true;
+            var seenPhone = 0;
+            for (var k = 0; k < 6; k++)
+            {
+                h.SetHiding(here, FrontRoomsHidePhase.Hidden);
+                h.Tick(Dt, feet, feet + eye, Vector3.forward);
+                if (h.SeesPlayer) seenPhone++;
+            }
+            Check(seenOpen && seenHidden == 0 && touched == 0 && seenPhone > 0,
+                label + "in the open " + (feet - relayFeet).magnitude.ToString("0.0", inv) + " m ahead it sees the player " + seenOpen + "; hidden there, seen " + seenHidden
+                + " and touched " + touched + " of 60 ticks (at 6 m and at 1 m); with the phone up, seen again on " + seenPhone + " of 6 ticks");
+            body.transform.position = Vector3.zero;
+            Physics.SyncTransforms();
+        }
+
+        // 5. Seen going in: it comes and checks the spot, and the player there is caught.
+        {
+            var h = new FrontRoomsMapHunter(world, new FrontRoomsHunterTuning(), body, null, 511);
+            var feet = world.CellCenter(mid);
+            h.DebugPlace(relayFeet, feet - relayFeet);
+            h.LookHeldForTools = true;
+            var here = HideTestSpot(world, 3, mid, relayFeet - feet);
+            h.SetHideSpots(new[] { here });
+            var caught = false;
+            h.Caught += () => caught = true;
+            body.transform.position = feet;
+            Physics.SyncTransforms();
+            var seenIn = 0;
+            for (var t = 0f; t < .6f; t += Dt)
+            {
+                h.SetHiding(here, FrontRoomsHidePhase.Entering);
+                h.Tick(Dt, feet, feet + eye, Vector3.forward);
+                if (h.SeesPlayer) seenIn++;
+            }
+            h.SetHiding(here, FrontRoomsHidePhase.Hidden);
+            var why = h.HideCheckWhy;
+            var pending = h.HideCheckSpot == here;
+            body.transform.position = Vector3.zero;
+            Physics.SyncTransforms();
+            Run(h, here, FrontRoomsHidePhase.Hidden, here.HidePoint, 20f, () => caught);
+            Check(seenIn > 0 && pending && why == "seen" && caught && h.HideCatches == 1,
+                label + "seen going in (" + seenIn + " ticks of the entry in sight): it means to check the spot " + pending + " (" + why + "), and the player there is caught " + caught + "; " + h.LastHideReport);
+        }
+
+        // 6. A lost chase: with the share at 1 it first checks the spot nearest where it lost the player (the player there is caught); at 0 it never
+        //    does; a player in a farther spot is not found by that check, and the full search goes on.
+        {
+            var lost = world.CellCenter(mid);
+            var nearest = HideTestSpot(world, 4, mid, relayFeet - lost);
+            var fartherCell = near.FirstOrDefault(c => c != mid && c != a && CellsApartV4a(c, mid) >= 2 && CellsApartV4a(c, mid) <= 3 && HeardPathV4a(world, c, mid, out _) <= 4 * MapGrid.CellSize);
+            var farther = HideTestSpot(world, 5, fartherCell, relayFeet - world.CellCenter(fartherCell));
+            var both = new[] { farther, nearest };
+            int checks1, catches1, checks0, checksFar, catchesFar;
+            bool caught1, caught0, caughtFar;
+            HunterState afterFar;
+            string report1, reportFar;
+            LostHideRun(world, body, relayFeet, lost, both, nearest, 1f, Run, 513, out checks1, out catches1, out caught1, out report1, out _);
+            LostHideRun(world, body, relayFeet, lost, both, nearest, 0f, Run, 515, out checks0, out _, out caught0, out _, out _);
+            LostHideRun(world, body, relayFeet, lost, both, farther, 1f, Run, 517, out checksFar, out catchesFar, out caughtFar, out reportFar, out afterFar);
+            Check(fartherCell != default(GridCoord) && checks1 == 1 && catches1 == 1 && caught1 && checks0 == 0 && !caught0 && checksFar == 1 && catchesFar == 0 && !caughtFar
+                && afterFar == HunterState.Search,
+                label + "a lost chase at " + mid + ": share 1 checks the nearest spot first and catches the player there " + caught1 + " (" + report1 + "); share 0 checks none ("
+                + checks0 + " checks, caught " + caught0 + "); the player in a farther spot (" + fartherCell + ") is not found by it (" + checksFar + " check, caught " + caughtFar
+                + "), the full search goes on (" + afterFar + "; " + reportFar + ")");
+        }
+    }
+
+    // One lost chase: the Relay locks on at the lost point (blind, so the chase is lost), the player hidden in a spot; until a catch or 30 s.
+    static void LostHideRun(FrontRoomsMapWorld world, CapsuleCollider body, Vector3 relayFeet, Vector3 lostAt, FrontRoomsHideSpot[] spots, FrontRoomsHideSpot playerIn, float share,
+        System.Func<FrontRoomsMapHunter, FrontRoomsHideSpot, FrontRoomsHidePhase, Vector3, float, System.Func<bool>, int> run, int seed,
+        out int checks, out int catches, out bool caught, out string report, out HunterState after)
+    {
+        var h = new FrontRoomsMapHunter(world, new FrontRoomsHunterTuning { sightRange = 0f }, body, null, seed);
+        h.DebugPlace(relayFeet);
+        h.SetHideSpots(spots);
+        h.HideCheckShareForTools = share;
+        var gotCaught = false;
+        h.Caught += () => gotCaught = true;
+        h.SetHiding(playerIn, FrontRoomsHidePhase.Hidden);
+        h.DebugLockOn(lostAt);
+        var checkSeen = false;
+        var afterCheck = HunterState.Dormant;
+        run(h, playerIn, FrontRoomsHidePhase.Hidden, playerIn.HidePoint, 30f, () =>
+        {
+            if (h.State == HunterState.CheckHide) checkSeen = true;
+            else if (checkSeen && afterCheck == HunterState.Dormant) afterCheck = h.State;
+            return gotCaught || (checkSeen && afterCheck != HunterState.Dormant);
+        });
+        checks = h.HideChecks;
+        catches = h.HideCatches;
+        caught = gotCaught;
+        report = h.LastHideReport;
+        after = afterCheck;
+    }
+#endif
+}

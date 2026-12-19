@@ -641,7 +641,7 @@ public static class FrontRoomsKeyHudSoundCueTests
             Frames(s, 60, 120, i => s.hud.SetAim(FrontRoomsKeyHud.Aim.None, Id, false, null));
             aim(120, false);
             Require(a.text == FrontRoomsLanguage.T("LOCKED") && a.text != "LOCKED", "LOCKED: " + a.text);
-            Require(run("meta").text == FrontRoomsLanguage.T("OPENS THE STAIR DOOR"), "the panel's fixed line follows the language");
+            Require(run("meta").text == FrontRoomsLanguage.T(FrontRoomsKeyHud.Strings.PanelMeta), "the panel's fixed line follows the language");
 
             change(english);
             Frames(s, 150, 210, i => s.hud.SetAim(FrontRoomsKeyHud.Aim.None, Id, false, null));

@@ -1153,6 +1153,9 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         {
             if (hasStartArea) Cache.Run.SetStart(startDoorCell);
             Cache.Run.Ready = true;
+            // 12-17, on the way (FrontRoomsRunRooms.BeginWay): the floor's way (start door, station, N), and the zones met while the
+            // EXIT and the station were planned decided in its favour now (a room placed has its chunks generated again).
+            if (hasStartArea) Cache.Run.BeginWay(startDoorCell, hasStation, StationBeaconCell, hasExitArea, exitFront, c => built.ContainsKey(c));
         }
         // C13 (V7a): likewise the foil planner: Tall zones are decided from now on, with the floor's device rules.
         if (Cache != null && Cache.Foil != null) ArmFoil();
@@ -2008,8 +2011,10 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// The one-line prompts on a floor-key floor (A22, FIX_CARD_VL217 B): the locked door without the floor key, and
     /// with it. The same words as FrontRoomsKeyHud.Strings (Locked + NeedsKey joined; Unlock), which draws them as two
     /// lines whenever it owns the prompt; these show only where it does not (no key HUD, or its vector shader failed).
+    /// TR16 (narrative 2026-12-17): the lock says where its key is, SECURITY DESK as the plan and the phone name it; the key HUD
+    /// adds "THIS FLOOR'S" on a B floor (FrontRoomsKeyHud.NeedsKeyFor), this fallback keeps LEVEL 0's words on every floor.
     /// </summary>
-    public const string LockedNeedsStairKey = "LOCKED  ·  NEEDS STAIR KEY", UnlockPrompt = "E  ·  UNLOCK";
+    public const string LockedNeedsStairKey = "LOCKED  ·  STAIR KEY AT SECURITY DESK", UnlockPrompt = "E  ·  UNLOCK";
 
     // This floor's locks follow one floor key (M3): SetStation with a KeySpot sets it; ForgetStation clears it.
     bool floorKey;
@@ -2416,7 +2421,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// it without the key (UseResult.Rattled with DoorLocked, DoorRattled and the leaf's jolt, which the leaf rig and its
     /// chain follow), TryOpenDoor leaves it and LockedByRule is true for it. No zone key fits it (Kind Locked, KeyFor
     /// none, the zone keys' prompt). M3: on a floor-key floor (FloorKeyRule) the game locks it from the floor's start
-    /// (after SetExitArea, before Begin) and the floor key opens it: Describe "LOCKED  ·  NEEDS STAIR KEY", then with the
+    /// (after SetExitArea, before Begin) and the floor key opens it: Describe LockedNeedsStairKey, then with the
     /// key Kind LockedHaveKey, "E  ·  UNLOCK", and E's key turn (the unlock shot) lifts the lock at its commit
     /// (CommitUnlock). False on every floor without a station. Kept by the map, not the door, so rebuilds and
     /// revisits keep it (read it in ExitDoorBuilt). A new or cleared exit area (SetExitArea, ClearExitArea, so every

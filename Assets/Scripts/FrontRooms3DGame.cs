@@ -186,6 +186,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     // question, else the first line. None of it is built on handhelds (the touch layer draws those cards).
     Text menuLegend, menuStats, menuSubtitle, menuTitleProbe, titleLegend;
     Text menuDoorLegend, titleDoorLegend; // DL1: the door lesson's second legend row (title and pause)
+    Text titleRecordLegend;   // the deepest record, the title legend's last row (交互设计, 2026-12-17)
     readonly Text[] menuLines = new Text[3];
     readonly Image[] menuHits = new Image[3];
     // Each shown action line's cap middle (canvas y) and width, for the marker.
@@ -200,12 +201,12 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     // face, size and ink, as many as the run knows (menuCauseCount, in that order; SetCaughtCauseLines), the colons in one
     // column (FrontRoomsCaughtCause.AlignedLines). The graphic line's layout (FIX_CARD_VL217 section F3): between the stats and
     // TRY AGAIN, on overlayText's own slots, left-aligned in one block centred on the card (LayoutCaughtCauseLines).
-    readonly Text[] menuCauseLines = new Text[3];
+    readonly Text[] menuCauseLines = new Text[4];   // TR15: ALARM, LOCATED, RULE, NEXT
     int menuCauseCount;
     // TR5: the block's width (its widest line, capped by CauseLineWidth), the slots each line takes (one, or one a row when a
     // line too long for the card wraps: the safety net) and the slots of the whole log (MeasureCaughtLog).
     float caughtLogWidth;
-    readonly int[] caughtLogRows = new int[3];
+    readonly int[] caughtLogRows = new int[4];
     int caughtLogSlots;
     // TR5: the log's lines wrap inside the card's text block, and inside the screen by at least this much a side (4:3 too).
     const float CauseLineMargin = 96f;
@@ -223,7 +224,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     bool titleLegendDismissed;
     bool titlePromptUp, titlePromptReduced;
     float titlePromptAt = -10f;
-    readonly float[] titlePromptX = new float[2], titlePromptA = new float[2], titlePromptX0 = new float[2], titlePromptA0 = new float[2];
+    readonly float[] titlePromptX = new float[3], titlePromptA = new float[3], titlePromptX0 = new float[3], titlePromptA0 = new float[3];
     // Lays out the menus' text off screen, as the Text components will (slots, ink bands, widths). Made on first use:
     // a TextGenerator is a native object, which a MonoBehaviour's field initializer may not create.
     TextGenerator menuGeneratorCache;
@@ -1157,12 +1158,15 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         pitch = 0f;
         fallSpeed = 0f;
         climbTime = -1f;
+        // 交互设计 · 躲藏: a new body is in no hide spot; the floor's spots are read again (FrontRooms3DGame.Hide.cs).
+        ResetHide();
         stamina = StaminaSeconds;
         FrontRoomsCaptions.Clear();
         winded = false;
         PlayerStamina01 = 1f;
         PlayerWinded = PlayerSprinting = false;
         WarnBursting = false;
+        FrontRoomsInterference.Clear();
         PlayerGait = FrontRoomsGait.Still;
         sinceSprint = 0f;
         glide = Vector3.forward * FrontRoomsRoomStream.TitleSpeed;
@@ -2197,6 +2201,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         FloorChanged?.Invoke(map, relay, floor);
         // The player phone: the last floor's stair door gone through; the new floor's rooms, marks and plans.
         PhoneFloorBegin();
+        // The landing's flash lines (交互设计, 2026-12-17; TR15): the floor and the record to beat, then each rule learned since the
+        // last landing ("RULE · ..."), one after another as the flash line comes free (FrontRoomsCodexLines; taken in Update).
+        FrontRoomsCodexLines.Landing(floor);
         // H17 (handhelds): the old floor is gone; its materials and textures are let go next frame, under the change's cover.
         MemoryReleaseAfterFloorChange();
 #if UNITY_EDITOR
@@ -2729,6 +2736,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // seal found them, deep in X: the EXIT door shuts behind them and the stairwell goes dark. The look stays free.
         // A walkable-stair EXIT never freezes: the player walks on down the shell (StairSwap).
         if (floorSwap != FloorSwap.None && !StairSwap) { local = Vector2.zero; sprintHeld = false; }
+        // 交互设计 · 躲藏: going into, in or out of a hide spot the body does not walk; inside, the look keeps to the peek (FrontRooms3DGame.Hide.cs).
+        if (HideHoldsBody(dt, ref yaw, ref pitch)) { local = Vector2.zero; sprintHeld = false; }
         playerRoot.rotation = Quaternion.Euler(0f, yaw, 0f);
         if (rig != null) rig.SetBase(pitch);
         else cam.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
@@ -2787,7 +2796,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         PlayerGait = GaitOf(sprinting, wish.sqrMagnitude);
         fallSpeed = playerBody.isGrounded ? StairGroundStick() : fallSpeed - 9.81f * dt;
         var before = playerPos;
-        if (climbTime >= 0f || TryStartClimb(wish)) Climb(dt);
+        // 交互设计 · 躲藏: in a hide spot the hide places the body (its controller off): no climb, no move, no fall.
+        if (HideOwnsBody) fallSpeed = 0f;
+        else if (climbTime >= 0f || TryStartClimb(wish)) Climb(dt);
         else playerBody.Move((wish * (sprinting ? Run : Walk) + glide + stepVelocity + Vector3.up * fallSpeed) * dt);
         glide = Vector3.MoveTowards(glide, Vector3.zero, FrontRoomsRoomStream.TitleSpeed / GlideSeconds * dt);
         playerPos = Flat(playerRoot.position);
@@ -2898,16 +2909,23 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             if (rig != null && relay.Threat.Any) rig.CancelForRelay();
         }
 #endif
-        // W1: stage 1 and 2 dip the lamps of the player's room; a chase (v1's lock-on) starts no new burst.
+        // W1: stage 1 and 2 dip the lamps of the player's room; a chase (v1's lock-on) starts no new burst. TR14 (12-17): while the
+        // hunter is not Released, the floor-1 set piece's stand behind the reception's glass is stage 1 (SetPieceWarnStage).
 #if FRONTROOMS_RELAY_V2
         // V4b (RELAY 9.4): from the lock-on, not the chase: no new bursts from TargetAcquired on (the current one finishes).
-        warnLamps?.Tick(dt, relay.Released ? relay.WarnStage : 0, relay.LockedOn, playerRoot.position, relay.Position);
+        warnLamps?.Tick(dt, relay.Released ? relay.WarnStage : SetPieceWarnStage, relay.LockedOn, playerRoot.position, relay.Released ? relay.Position : SetPieceWarnFrom(relay.Position));
 #else
-        warnLamps?.Tick(dt, relay.Released ? relay.WarnStage : 0, relay.State == HunterState.Chase, playerRoot.position, relay.Position);
+        warnLamps?.Tick(dt, relay.Released ? relay.WarnStage : SetPieceWarnStage, relay.State == HunterState.Chase, playerRoot.position, relay.Released ? relay.Position : SetPieceWarnFrom(relay.Position));
 #endif
         // A97 item 6: the Relay's ground, after the warning's lamps (does nothing unless switched on).
         territoryLamps?.Tick(dt, relay != null && relay.OnMap, relay != null ? relay.Position : Vector3.zero, cam);
         WarnBursting = warnLamps != null && warnLamps.Bursting;
+        // W7 (2026-12-17): the screens' shared interference, "it is near" (FrontRoomsInterference; the desk CRTs and the phone read it).
+#if FRONTROOMS_RELAY_V2
+        FrontRoomsInterference.Tick(dt, relay.Released ? relay.WarnStage : 0, relay.Released && relay.LockedOn);
+#else
+        FrontRoomsInterference.Tick(dt, relay.Released ? relay.WarnStage : 0, relay.Released && relay.State == HunterState.Chase);
+#endif
         // Run! rooms (L7): the first send opens them; v1's reset bridge (nothing while the map holds none).
         if (map.RunRoomsOn) UpdateRunRooms(dt);
 #if UNITY_EDITOR
@@ -3404,6 +3422,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             }
         }
         if (map.BodyDoors && prompt == null && bodyBumpUntil > elapsed) prompt = FrontRoomsLanguage.T(bodyBumpPrompt);
+        // 交互设计 · 躲藏: inside a hide spot only LEAVE is aimed; outside, a spot in reach takes the aim when nothing else has it (FrontRooms3DGame.Hide.cs).
+        HideAim(ray);
         // Red 2026-12-09: the guard's phone on the reception's guard desk and the shut key cabinet (FrontRooms3DGame.Reception.cs).
         DeskAim(ray);
         // The player phone (CONTRACT sec. 4): raised, nothing is aimed and no prompt shows; lowered, the docked phone, the
@@ -3430,6 +3450,12 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         var eDown = EDown();
         var glassOwnsE = glassShot != null && aimedHold && aimed == glassPane && !glassShot.Shattered && (glassShot.Active || glassShot.Blending);
         var pressed = eDown && (glassOwnsE || rig == null || !rig.Consume(ShotInput.Use));
+        // 交互设计 · 躲藏: E on HIDE goes in, on LEAVE comes out; nothing behind it takes E (FrontRooms3DGame.Hide.cs).
+        if (HidePress(pressed))
+        {
+            holdProgress = 0f;
+            return;
+        }
         // C5: E on a close-up target is committed after relay.Tick (C5b). A transient refusal (latch, cooldown, a
         // shot running) keeps the prompt and swallows E: it never falls through to the door or wall behind.
         if (inspectAimed != null)
@@ -3557,6 +3583,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     void UpdateRelayRig(float dt)
     {
         if (relay == null || hunter == null) return;
+        // The floor-1 set piece drives the rig while the hunter is not out (FrontRooms3DGame.SetPiece.cs).
+        if (SetPieceDrivesRig(dt)) return;
         if (hunter.gameObject.activeSelf != relay.Released) hunter.gameObject.SetActive(relay.Released);
         if (!relay.Released) return;
         var position = relay.Position;
@@ -4171,6 +4199,16 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         FrontRoomsLanguage.Style(titleDoorLegend, DoorLessonLine);
         AddKeyline(titleDoorLegend);
         titleDoorLegend.gameObject.SetActive(false);
+        // The deepest record (交互设计, 2026-12-17; FrontRoomsRecord): the same face, ink, keyline and deal, one row pitch under
+        // the last row shown, only once some run got below LEVEL 0.
+        titleRecordLegend = Text(canvas.transform, "Title record legend", new Vector2(.5f, .5f), new Vector2(0f, TitleLegendY - 48f), new Vector2(1440f, 24f), 13, TextAnchor.MiddleCenter);
+        titleRecordLegend.font = monoFont;
+        titleRecordLegend.color = paper;
+        titleRecordLegend.horizontalOverflow = HorizontalWrapMode.Overflow;
+        titleRecordLegend.text = FrontRoomsRecord.Line(FrontRoomsRecord.Deepest);
+        FrontRoomsLanguage.Style(titleRecordLegend);
+        AddKeyline(titleRecordLegend);
+        titleRecordLegend.gameObject.SetActive(false);
     }
 
     // One of a desktop card's own lines: centred on the card, one line, laid on its slot by LayoutDesktopMenu.
@@ -4294,7 +4332,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     {
         menuCauseCount = 0;
         if (caughtCause == null || menuCauseLines[0] == null) return;
-        var lines = caughtCause.AlignedLines(FrontRoomsCaughtCause.MonospacedLogFace);
+        // TR15: with the RULE line before NEXT when the catch names a rule (FrontRoomsCodexLines.CaughtLog).
+        var lines = FrontRoomsCodexLines.CaughtLog(caughtCause);
         for (var i = 0; i < lines.Length && i < menuCauseLines.Length; i++)
         {
             menuCauseLines[i].text = lines[i];
@@ -4536,36 +4575,47 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     {
         var now = FrontRoomsTouchMotion.Now;
         var door = titleDoorLegend != null && DoorLessonShown;
-        var n = door ? 2 : 1;
+        var record = titleRecordLegend != null && FrontRoomsRecord.Shown;
+        var n = 1 + (door ? 1 : 0) + (record ? 1 : 0);
+        if (record)
+        {
+            var line = FrontRoomsRecord.Line(FrontRoomsRecord.Deepest);
+            if (titleRecordLegend.text != line) titleRecordLegend.text = line;
+            var rrt = titleRecordLegend.rectTransform;
+            var y = TitleLegendY - (door ? 48f : 24f);
+            if (rrt.anchoredPosition.y != y) rrt.anchoredPosition = new Vector2(rrt.anchoredPosition.x, y);
+        }
         if (shown != titlePromptUp)
         {
             titlePromptUp = shown;
             titlePromptAt = now - Mathf.Min(FrontRoomsTouchMotion.Delta, 1f / 60f);
             titlePromptReduced = FrontRoomsHandheld.ReduceMotion;
-            for (var k = 0; k < 2; k++)
+            for (var k = 0; k < 3; k++)
             {
                 titlePromptX0[k] = titlePromptX[k];
                 titlePromptA0[k] = titlePromptA[k];
             }
         }
         var drop = phase != Phase.Title && phase != Phase.Playing;
-        for (var k = 0; k < 2; k++)
+        for (var k = 0; k < 3; k++)
         {
-            var text = k == 0 ? titleLegend : titleDoorLegend;
+            var text = k == 0 ? titleLegend : k == 1 ? titleDoorLegend : titleRecordLegend;
             if (text == null) continue;
+            // the record row deals as the next card after the rows above it
+            var slot = k == 2 && !door ? 1 : k;
             float x = 0f, a = 0f;
-            if (!drop && (k == 0 || door) && titlePromptAt > -5f)
+            if (!drop && (k == 0 || (k == 1 && door) || (k == 2 && record)) && titlePromptAt > -5f)
             {
                 // A row is measured only while it moves: landed or gone, its width changes nothing (a text layout a frame saved).
                 var since = now - titlePromptAt;
                 if (titlePromptUp)
                 {
-                    var u = since - (titlePromptReduced ? 0f : CardInAt + k * CardInStepFor(n, false));
+                    var u = since - (titlePromptReduced ? 0f : CardInAt + slot * CardInStepFor(n, false));
                     CardIn(u, u >= CardInX ? 0f : text.preferredWidth, titlePromptReduced, out x, out a);
                 }
                 else
                 {
-                    var u = since - k * CardOutStepFor(n, titlePromptReduced);
+                    var u = since - slot * CardOutStepFor(n, titlePromptReduced);
                     CardOut(u, u >= CardOutS ? 0f : text.preferredWidth, titlePromptReduced, titlePromptX0[k], titlePromptA0[k], out x, out a);
                 }
             }
@@ -5535,6 +5585,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         {
             elapsed += dt;
             flashTime -= dt;
+            // TR15: the landing's lines (FrontRoomsCodexLines.Landing), each once the flash line is free.
+            if (flashTime <= 0f && FrontRoomsCodexLines.Next(out var landingLine, out var landingSeconds)) Flash(landingLine, landingSeconds);
             FrontRoomsCaptions.Tick(dt);
             for (var i = rattleJolts.Count - 1; i >= 0; i--)
             {
@@ -5912,6 +5964,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         PlayerStamina01 = 1f;
         PlayerWinded = PlayerSprinting = false;
         WarnBursting = false;
+        FrontRoomsInterference.Clear();
         PlayerGait = FrontRoomsGait.Still;
         // C12: a close-up torn down (R restart, Play stopped) gives the world back.
         FrontRoomsInspect.AbortRequested -= OnInspectAbortRequested;
@@ -5986,6 +6039,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         WarnBursting = false;
         // TR5: the catch is filed before the card is laid (SetPhase reads it).
         FileCaughtCause();
+        // TR15: the rule this catch taught, or the last learned since the landing, for the card's log (FrontRoomsCodexLines).
+        FrontRoomsCodexLines.Caught(caughtCause);
         SetPhase(Phase.Caught); FrontRoomsMobileInteractionEvents.Caught(); Sound(caughtClip, playerPos);
         // The outcome row, then TR5's caught row (PT1), before the save.
         EventCatch();

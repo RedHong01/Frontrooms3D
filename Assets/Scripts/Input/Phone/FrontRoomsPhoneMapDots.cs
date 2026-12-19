@@ -67,6 +67,9 @@ internal static class FrontRoomsPhoneMapDots
 
     // PhoneIcons.json names (the reference's ICONS; the atlas holds all eight arrows, checked equal to its rotations).
     static readonly string[] ArrowIcons = { "arrow_n", "arrow_ne", "arrow_e", "arrow_se", "arrow_s", "arrow_sw", "arrow_w", "arrow_nw" };
+    /// <summary>TR17: the sign for where a plan the player read hangs (the plan's YOU ARE HERE): the Map key's floor plan, a
+    /// framed plan with its inner walls, 7 x 7 as the other cell glyphs. The ring (m_yah) is no longer drawn.</summary>
+    internal const string PlanGlyph = "k_map";
     // FrontRoomsPhoneStamp order: the bits of FrontRoomsPhoneFloorRecord.Stamps.
     static readonly string[] StampIcons = { "s_door", "s_key", "s_note", "s_q" };
     // map_view's garble: each band rolls right by this many cells (spec 7.5).
@@ -368,7 +371,9 @@ internal static class FrontRoomsPhoneMapDots
         for (var i = 0; i < f.Stairs.Count; i++) CellGlyph(c, stair, f.Stairs[i], ox, oy, cell);
         var exit = FrontRoomsPhoneAssets.Icon("m_exit");
         for (var i = 0; i < f.Exits.Count; i++) CellGlyph(c, exit, f.Exits[i], ox, oy, cell);
-        if (f.HasYouAreHere) CellGlyph(c, FrontRoomsPhoneAssets.Icon("m_yah"), f.YouAreHere, ox, oy, cell);
+        // TR17 (交互设计, 2026-12-17): the plan's YOU ARE HERE is where its paper hangs, so it is drawn as the plan glyph, never as
+        // a ring a player takes for themselves (Jinqi 12-07 "圆圈是什么意思"); the legend names it (FrontRoomsPhoneLegend).
+        if (f.HasYouAreHere) CellGlyph(c, FrontRoomsPhoneAssets.Icon(PlanGlyph), f.YouAreHere, ox, oy, cell);
         BuildRows(f, hasCur, cur, input.Arrow);
         inkCount = 0;
         for (var r = 0; r < rowCount; r++)

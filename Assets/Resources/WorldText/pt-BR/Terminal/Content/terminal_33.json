@@ -1,0 +1,131 @@
+{
+  "_about": "AI draft (map_events 2026-12-17) of terminal_33.json in pt-BR, UNSIGNED until narrative design signs it.",
+  "program": "OFFICE MEMO",
+  "titles": {
+    "main": "Menu principal",
+    "doc": "Ler memorando",
+    "list": "Fila de impressão",
+    "help": "Ajuda"
+  },
+  "main": {
+    "headline": "MEMORANDOS",
+    "second": "{UNREAD} NÃO LIDOS",
+    "secondNone": "TODOS LIDOS",
+    "listItem": "Fila de impressão",
+    "listMessage": "Ver o que aguarda na impressora.",
+    "helpItem": "Ajuda",
+    "helpMessage": "Ver o que cada tecla faz."
+  },
+  "memos": [
+    {
+      "index": "Turno da noite    Café",
+      "date": "{DATE_NOW}",
+      "message": "Ler o recado que o vigia noturno deixou.",
+      "head": [
+        {
+          "label": "De:",
+          "value": "Turno da noite"
+        },
+        {
+          "label": "Para:",
+          "value": "Turno do dia"
+        },
+        {
+          "label": "Data:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "Ref.:",
+          "value": "Café"
+        }
+      ],
+      "body": [
+        "Em todo posto onde paro, passo um café. Costume.",
+        "Se achar uma xícara ainda quente, eu estive lá pouco antes de você.",
+        "Meu recado vai estar no terminal ao lado.",
+        "{GUARD_HINT}",
+        "",
+        "{GUARD_RUN}"
+      ],
+      "sign": "Turno da noite"
+    }
+  ],
+  "list": {
+    "heading": "Fila: MAIN             Impressora: LASER 2      Estado: Imprimindo",
+    "columns": [
+      "Nº",
+      "Documento",
+      "Dono",
+      "Págs.",
+      "Estado"
+    ],
+    "jobs": [
+      {
+        "job": "0412",
+        "document": "Aviso de simulado de incêndio",
+        "owner": "R.M.",
+        "pages": "2",
+        "status": "Imprimindo",
+        "message": "Imprimindo página 2 de 2."
+      },
+      {
+        "job": "0413",
+        "document": "Registro de retirada de chaves",
+        "owner": "D.K.",
+        "pages": "1",
+        "status": "Aguardando",
+        "message": "Aguardando a impressora."
+      }
+    ]
+  },
+  "help": {
+    "heading": "Teclas",
+    "rows": [
+      {
+        "action": "Move",
+        "text": "Escolher um item"
+      },
+      {
+        "action": "Side",
+        "text": "Anterior ou próximo"
+      },
+      {
+        "action": "Select",
+        "text": "Abrir o item escolhido"
+      },
+      {
+        "action": "Page",
+        "text": "Página anterior ou próxima"
+      },
+      {
+        "action": "Cancel",
+        "text": "Voltar um passo"
+      },
+      {
+        "action": "Exit",
+        "text": "Sair do {PROGRAM}"
+      },
+      {
+        "action": "Help",
+        "text": "Esta ajuda"
+      }
+    ]
+  },
+  "words": {
+    "help": "Ajuda",
+    "select": "Escolher",
+    "cancel": "Cancelar",
+    "exit": "Sair",
+    "page": "Página",
+    "softSelect": "Enter",
+    "softCancel": "Cancelar",
+    "softHelp": "Ajuda",
+    "more": "Mais:",
+    "memoOf": "Memorando {N} de {M}"
+  },
+  "refusals": {
+    "notAuthorized": "Sem autorização: só o dono de um trabalho pode alterá-lo.",
+    "topOfData": "Início da pasta: não há memorandos anteriores.",
+    "bottomOfData": "Fim da pasta: não há mais memorandos."
+  }
+}

@@ -8,8 +8,9 @@ using UnityEngine;
 /// Away, Arrive and Withdraw are Relay v2's (RELAY_PURSUIT_REDESIGN section 5): Away is off the map between
 /// encounters (armed), Arrive is the backstage placement and its delay (not on the map, no rig, no audio),
 /// Withdraw is the walk out after the give-up beat. Nothing enters them until FRONTROOMS_RELAY_V2.
+/// CheckHide (交互设计 · 躲藏, 2026-12-17) is the look into a hide spot, standing at it (FrontRoomsMapHunter.Hide.cs; v2 only).
 /// </summary>
-public enum HunterState { Dormant, Listen, Hunt, Search, Chase, BreakDoor, Wander, Away = 7, Arrive = 8, Withdraw = 9 }
+public enum HunterState { Dormant, Listen, Hunt, Search, Chase, BreakDoor, Wander, Away = 7, Arrive = 8, Withdraw = 9, CheckHide = 10 }
 
 /// <summary>Designer-facing numbers for the Relay. Edit them on the FrontRooms 3D object.</summary>
 [Serializable]

@@ -2523,7 +2523,13 @@ Shader "FrontRooms/Surface"
             //                  addressed TOROIDALLY: texel = (cellX & 63, cellZ & 63) with
             //                  cell = floor((world xz - _FR_WayOrigin.xy) / _FR_WayOrigin.z), 64 x 3 m = 192 m.
             //                  R from-state, G to-state (0 live print, 1..3 turn 30/60/90, 4..8 flow clicks 1..5),
-            //                  B cross-fade from -> to, A = dir (0 +x, 1 +z, 2 -x, 3 -z) + 4 * message (0 none, 1 FLOW).
+            //                  B cross-fade from -> to, A = dir (0 +x, 1 +z, 2 -x, 3 -z) + 4 * message (0 none, 1 FLOW,
+            //                  2 FORGED: a forged set's turn, states 1..3 only, drawn from _FR_CueForged).
+            //   _FR_CueForged  Texture2DArray of the forged turn slices F1..F8 (Resources/Print/FR_Cue_Forged_HardEdge.png,
+            //                  a 4 x 2 sheet): slice = state - 1 + 4 * (face on the -u set) (F4 and F8 repeat F3 and F7).
+            //                  Bound by FrontRoomsCueInk.BindForged on a floor that has forged sets (C29 reopened, Red
+            //                  2026-12-17: "同时不可信的箭头应该不一样"); _FR_CueForgedReady 1 once bound. Until then a forged cell
+            //                  shows the plain print, never a building's arrow. Shares sampler_FR_Print.
             //   _FR_WayOrigin  xy world x/z of the map root (cell (0, 0)'s corner), z cell size (3 m), w enable.
             //   _FR_CueReady   1 while FrontRoomsCueInk has bound _FR_Cue (Bind), else 0.
             // The map's FrontRoomsWayCueDriver writes _FR_WayCells and _FR_WayOrigin; FrontRoomsCueInk writes
@@ -2533,9 +2539,10 @@ Shader "FrontRooms/Surface"
         #if !defined(SHADER_API_GLES3) && !defined(SHADER_API_WEBGPU)
             #define FR_CUE_INK 1
             TEXTURE2D_ARRAY(_FR_Cue);
+            TEXTURE2D_ARRAY(_FR_CueForged);
             TEXTURE2D(_FR_WayCells);
             float4 _FR_WayOrigin;
-            float _FR_CueReady;
+            float _FR_CueReady, _FR_CueForgedReady;
         #endif
 
             // Mip bias (render scale < 1, upscalers): URP (Core.hlsl) scales the gradients of
@@ -2723,20 +2730,30 @@ Shader "FrontRooms/Surface"
                 uint2 texel = (uint2)(int2)floor(p) & 63u;                       // toroidal: 64 cells = 192 m
                 half4 w = LOAD_TEXTURE2D(_FR_WayCells, texel);
                 uint code = (uint)round(w.a * 255.0);
-                if ((code >> 2) == 0u) return;                                    // no message here
+                uint msg = code >> 2;
+                if (msg == 0u) return;                                            // no message here
+                // a forged set (message 2) draws from _FR_CueForged; until that array is bound, the plain print (never the
+                // building's arrows on a forged route)
+                float forged = msg == 2u ? 1.0 : 0.0;
+                if (forged > 0.5 && _FR_CueForgedReady < 0.5) return;
                 uint dir = code & 3u;
                 float2 d = dir == 0u ? float2(1, 0) : dir == 1u ? float2(0, 1) : dir == 2u ? float2(-1, 0) : float2(0, -1);
                 float faceSign = dot(d, float2(n.z, -n.x));                       // route . t
                 if (abs(faceSign) < 0.5) return;                                  // across the route: plain print
-                float set = faceSign < 0.0 ? 7.0 : -1.0;                          // slice = state - 1 (+8 on -u faces)
+                // slice = state - 1 (+8 on -u faces); forged: state - 1 (+4 on -u faces), states 1..3 only
+                float set = faceSign < 0.0 ? lerp(7.0, 3.0, forged) : -1.0;
                 float from = round(w.r * 255.0), to = round(w.g * 255.0);
+                float fromS = lerp(from, min(from, 3.0), forged), toS = lerp(to, min(to, 3.0), forged);
                 half k = (half)w.b;
                 dx *= FR_PRINT_GRAD_SCALE; dy *= FR_PRINT_GRAD_SCALE;
-                half2 c0 = from < 0.5 ? ink : SAMPLE_TEXTURE2D_ARRAY_GRAD(_FR_Cue, sampler_FR_Print, puv, from + set, dx, dy).rg;
+                // both arrays tapped and one kept: the same flow as before the forged sets (no new branch for the compiler)
+                half2 c0 = from < 0.5 ? ink : (half2)lerp(SAMPLE_TEXTURE2D_ARRAY_GRAD(_FR_Cue, sampler_FR_Print, puv, fromS + set, dx, dy).rg,
+                    SAMPLE_TEXTURE2D_ARRAY_GRAD(_FR_CueForged, sampler_FR_Print, puv, fromS + set, dx, dy).rg, (half)forged);
                 UNITY_BRANCH
                 if (k > 0.002h && to != from)
                 {
-                    half2 c1 = to < 0.5 ? ink : SAMPLE_TEXTURE2D_ARRAY_GRAD(_FR_Cue, sampler_FR_Print, puv, to + set, dx, dy).rg;
+                    half2 c1 = to < 0.5 ? ink : (half2)lerp(SAMPLE_TEXTURE2D_ARRAY_GRAD(_FR_Cue, sampler_FR_Print, puv, toS + set, dx, dy).rg,
+                        SAMPLE_TEXTURE2D_ARRAY_GRAD(_FR_CueForged, sampler_FR_Print, puv, toS + set, dx, dy).rg, (half)forged);
                     c0 = lerp(c0, c1, k);
                 }
                 ink = c0;

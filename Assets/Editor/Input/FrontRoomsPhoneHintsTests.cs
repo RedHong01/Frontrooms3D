@@ -52,6 +52,9 @@ public static class FrontRoomsPhoneHintsTests
         var hadAside = PlayerPrefs.HasKey(FrontRoomsTouchControls.TaughtPhoneAsideKey);
         var edge = PlayerPrefs.GetInt(FrontRoomsTouchControls.TaughtPhoneEdgeKey, 0);
         var aside = PlayerPrefs.GetInt(FrontRoomsTouchControls.TaughtPhoneAsideKey, 0);
+        // TR17: the map legend's time on the glass, written by SetPhoneHintsTaught too.
+        var hadLegend = PlayerPrefs.HasKey(FrontRoomsPhoneLegend.Pref);
+        var legend = PlayerPrefs.GetFloat(FrontRoomsPhoneLegend.Pref, 0f);
         try
         {
             FrontRoomsLanguage.PreviewForTest(FrontRoomsLanguage.All[0]);  // English
@@ -75,6 +78,8 @@ public static class FrontRoomsPhoneHintsTests
             else PlayerPrefs.DeleteKey(FrontRoomsTouchControls.TaughtPhoneEdgeKey);
             if (hadAside) PlayerPrefs.SetInt(FrontRoomsTouchControls.TaughtPhoneAsideKey, aside);
             else PlayerPrefs.DeleteKey(FrontRoomsTouchControls.TaughtPhoneAsideKey);
+            if (hadLegend) PlayerPrefs.SetFloat(FrontRoomsPhoneLegend.Pref, legend);
+            else PlayerPrefs.DeleteKey(FrontRoomsPhoneLegend.Pref);
             PlayerPrefs.Save();   // SetPhoneHintsTaught saved the test's values: the disk gets the player's back
             FrontRoomsLanguage.PreviewForTest(language);
         }
@@ -112,6 +117,7 @@ public static class FrontRoomsPhoneHintsTests
         Check(!FrontRoomsPhoneHints.PhoneHintsOn, "OFF reads OFF");
         Check(FrontRoomsTouchControls.TaughtPhoneEdge && FrontRoomsTouchControls.TaughtPhoneAside,
             "OFF retires A78's two touch cues, the edge mark and PUT AWAY (L7)");
+        Check(!FrontRoomsPhoneLegend.On, "OFF retires the map's legend (TR17)");
 
         FrontRoomsPhoneHints.SetPhoneHintsTaught(false);
         Check(Keys() == 0 && Pad() == 0, "ON gives every hint back (" + Keys() + ", " + Pad() + ")");
@@ -119,6 +125,7 @@ public static class FrontRoomsPhoneHintsTests
         Check(!FrontRoomsTouchControls.TaughtPhoneEdge && !FrontRoomsTouchControls.TaughtPhoneAside
             && FrontRoomsTouchControls.EdgeReturns == 0 && FrontRoomsTouchControls.AsideCueShownFor == 0f,
             "ON gives both touch cues back and restarts their counts (L7)");
+        Check(FrontRoomsPhoneLegend.On && FrontRoomsPhoneLegend.Seconds == 0f, "ON gives the map's legend back with its whole time (TR17)");
 
         FrontRoomsPhoneHints.Used(Hint.Stamp, false);
         Check(Keys() == 1 << (int)Hint.Stamp && Pad() == 0, "a key's use sets its own bit, the keyboard's only (" + Keys() + ", " + Pad() + ")");

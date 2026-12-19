@@ -247,6 +247,12 @@ public sealed class FrontRoomsRelayDirectorPolicy
     int currentStage;
     // A97 item 8 (50_lamp_territory.md 4.2): the run's learning window is open (the director's FrontRoomsLearningWindow sets it).
     bool learningWindow;
+    // The guarantee (12-17; Red 12-17 00:0x in the coordinator's chat, 「就这么改」): on (SetGuarantee, the game's), the encounters
+    // in a row that ended with nothing perceived (run-level: Arm and Disarm keep it), and this encounter's first perception.
+    bool guarantee;
+    int unperceived;
+    bool encounterPerceived;
+    string perceivedHow;
     // TR5: what each disturbance kind has added to Attention since the meter last rested (by kind), each kind's latest gain in
     // order (a tie goes to the later), and whether anything is held.
     static readonly int KindSlots = KindSlotCount();
@@ -333,6 +339,66 @@ public sealed class FrontRoomsRelayDirectorPolicy
     public void SetLearningWindow(bool open)
     {
         learningWindow = open;
+    }
+
+    // ---------- The guarantee: no quiet stretch without the Relay perceived (12-17) ----------
+
+    /// <summary>The most steps the next sweep comes nearer: today's band, then about 20 m, then about 12 m of walking W.</summary>
+    public const int CloserSteps = 2;
+
+    /// <summary>
+    /// The guarantee (关卡设计 12-17; Red 12-17 00:0x in the coordinator's chat, quoting the proposal 「如果 3 到 4 分钟里玩家没感知到
+    /// 敌人，下次巡逻就更近一步（30 米 → 20 米 → 12 米），直到发生一次能被感知的遭遇。遭遇之后给喘息时间。」 then 「就这么改」). On (the
+    /// game's switch; off here, so tools and tests that make a policy keep today's numbers): every encounter that ends (Away) with
+    /// nothing perceived (NotePerceived never called while it was out), and every sweep call dropped by PENDING, moves the next
+    /// sweep's waypoint 1 one band nearer (SweepStep, at most CloserSteps), and after such an Away BUILD-UP starts at once (the
+    /// dry spell from 0: nothing was felt, so no RELAX is owed); an encounter perceived resets the step and RELAXes as ever
+    /// (relaxSeconds by tier). The dry spell before a sweep is unchanged (DrySpellLimit: 240 s at T1, the learning window's 120 s).
+    /// </summary>
+    public bool Guarantee => guarantee;
+
+    /// <summary>The game turns the guarantee on (12-17). Run-level: Arm and Disarm keep it.</summary>
+    public void SetGuarantee(bool on)
+    {
+        guarantee = on;
+    }
+
+    /// <summary>The next sweep's step nearer (0 today's band, 1 about 20 m, 2 about 12 m); 0 with the guarantee off.</summary>
+    public int SweepStep => guarantee ? unperceived : 0;
+
+    /// <summary>Encounters (and dropped sweeps) in a row that ended with nothing perceived; run-level.</summary>
+    public int UnperceivedStreak => unperceived;
+
+    /// <summary>This encounter was perceived (NotePerceived), and its first way ("stage 2", "seen", "almost", "lock-on", "chase", "brownout", "shed in view").</summary>
+    public bool EncounterPerceived => encounterPerceived;
+    public string PerceivedHow => perceivedHow;
+
+    /// <summary>The first perception of an encounter (its way), as NotePerceived took it.</summary>
+    public event Action<string> Perceived;
+    /// <summary>The guarantee's step after an Away or a dropped sweep: the new step, whether that encounter was perceived, and whether RELAX was skipped.</summary>
+    public event Action<int, bool, bool> GuaranteeStepped;
+
+    /// <summary>
+    /// The player perceived the Relay this encounter (12-17): a warning episode whose W1 brownout plays in the player's room,
+    /// stage 2 (its steps heard), PlayerSeesRelay, an "almost", a lock-on or a chase, or a territory shed in view. The first one
+    /// an encounter is kept (Perceived); Away reads it. Nothing while unarmed.
+    /// </summary>
+    public void NotePerceived(string how)
+    {
+        if (!armed || encounterPerceived) return;
+        encounterPerceived = true;
+        perceivedHow = how;
+        Perceived?.Invoke(how);
+    }
+
+    // The guarantee at an Away (or a sweep dropped by PENDING: perceived false): the step, and whether RELAX is skipped.
+    bool StepGuarantee(bool perceived, bool away)
+    {
+        if (!guarantee) return false;
+        unperceived = perceived ? 0 : Mathf.Min(unperceived + 1, CloserSteps);
+        var skipRelax = away && !perceived;
+        GuaranteeStepped?.Invoke(unperceived, perceived, skipRelax);
+        return skipRelax;
     }
 
     /// <summary>
@@ -426,6 +492,10 @@ public sealed class FrontRoomsRelayDirectorPolicy
     /// </summary>
     public void Disarm()
     {
+        // The guarantee: an encounter perceived before the floor change counts; one cut short unperceived moves nothing.
+        if (guarantee && encounterPerceived) unperceived = 0;
+        encounterPerceived = false;
+        perceivedHow = null;
         armed = false;
         firstRunGrace = false;
         onMap = false;
@@ -802,10 +872,15 @@ public sealed class FrontRoomsRelayDirectorPolicy
         attention = rules.initialAttention;
         RestMeter();
         drySpell = 0f;
-        relaxRemaining = rules.At(rules.relaxSeconds, tier, 100f);
+        // The guarantee (12-17): an encounter nothing of which was perceived moves the next sweep nearer and owes no RELAX.
+        var perceived = encounterPerceived;
+        encounterPerceived = false;
+        perceivedHow = null;
+        var skipRelax = StepGuarantee(perceived, true);
+        relaxRemaining = skipRelax ? 0f : rules.At(rules.relaxSeconds, tier, 100f);
         if (reason == FrontRoomsRelayAwayReason.UnbuiltCell)
             relaxRemaining *= .5f;
-        SetPhase(FrontRoomsRelayDirectorPhase.Relax);
+        SetPhase(skipRelax ? FrontRoomsRelayDirectorPhase.BuildUp : FrontRoomsRelayDirectorPhase.Relax);
         if (shouldRestore) Restore?.Invoke();
 
         // A held first call keeps it queued until HoldFirstCall(false).
@@ -857,6 +932,8 @@ public sealed class FrontRoomsRelayDirectorPolicy
         attention = Mathf.Max(0f, rules.At(rules.callThreshold, tier, 60f) - rules.pendingDropAttention);
         SetPhase(FrontRoomsRelayDirectorPhase.BuildUp);
         PendingDropped?.Invoke(dropped);
+        // The guarantee (12-17): a sweep that never came is another quiet stretch: the next one nearer.
+        if (dropped.Cause == FrontRoomsRelayCallCause.Sweep) StepGuarantee(false, false);
         if (dropped.Cause == FrontRoomsRelayCallCause.Device)
         {
             queuedDevice = true;

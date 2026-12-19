@@ -741,7 +741,8 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV4b
         var forwardOnly = State == HunterState.Withdraw || fadingV2;
         float target;
         if (LockingOn || (spotMeterV2 >= AlmostLevel && !forwardOnly && !InChase)) target = BearingV2(lastSeen);
-        else if (InChase || forwardOnly || State == HunterState.BreakDoor) target = 0f;
+        // Hiding: the look into a hide spot faces it (FrontRoomsMapHunter.Hide.cs).
+        else if (InChase || forwardOnly || State == HunterState.BreakDoor || State == HunterState.CheckHide) target = 0f;
         else if (Moving)
         {
             lookPhaseV2 += dt * 2f * Mathf.PI / WalkSweepSeconds;

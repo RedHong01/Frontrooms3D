@@ -32,7 +32,8 @@ using UnityEngine;
 /// Run! rooms (L7), only with the profile's runRooms on: the structure check per zone at today's plain 9
 /// (Verification/run-rooms-verification.json), then the Run! rethink's cards (71 s.9, RunCards): every length and twist per
 /// zone with its fit rate (run-lengths-verification.json) and the deck with the calm rule over a run of floors
-/// (run-deck-verification.json). RunRunCardsBatch runs them with Run! rooms forced on and the twists' switches on.
+/// (run-deck-verification.json), and since 12-17 the deck by floor and on the way, the EXIT planned before Begin
+/// (run-way-verification.json, with the wayCells tuning rows). RunRunCardsBatch runs them with Run! rooms forced on and the twists' switches on.
 /// Run with -executeMethod FrontRoomsMapVerification.RunBatch; failures throw after the JSON report is saved.
 /// </summary>
 public static class FrontRoomsMapVerification
@@ -351,6 +352,75 @@ public static class FrontRoomsMapVerification
                 if (!seed.passed) { Debug.LogError("[FrontRoomsMap] Run! deck, seed " + seed.seed + ": " + string.Join(" | ", seed.errors)); break; }
             Debug.LogError(deckLine);
         }
+        pass &= RunWay(rules, profile, modules, dir, inv);
+        return pass;
+    }
+
+    /// <summary>The way check's report (Verification/run-way-verification.json): the rules' own wayCells on every seed, then the tuning rows.</summary>
+    [Serializable]
+    public sealed class RunWayReport
+    {
+        public string suite = "FrontRooms Run! on the way and by floor (12-17): the rules' wayCells and shortcut switch on 100 seeds, then wayCells 3, and the shortcut switch flipped at 6 and 3, on 40 for the tuning";
+        public string timestampUtc;
+        public List<string> lines = new List<string>();
+        public List<MapRunWayReport> runs = new List<MapRunWayReport>();
+    }
+
+    // The way check's square (chunks each way) and its tuning rows, on fewer seeds (12-17's tuning kept as rows: wayCells 3
+    // with the rules' shortcut switch; and with it flipped, at the rules' wayCells and at 3).
+    const int WayRadiusChunks = 4, WayTuneSeeds = 40;
+    static readonly int[] WayTuneCells = { 3 };
+    static readonly int[] WayFlippedCells = { 6, 3 };
+
+    /// <summary>
+    /// 12-17, Run! on the way and by floor (FrontRoomsMapValidator.RunRunWay): runs of six floors (LEVEL 0 and B1 at T1, then T2-T5)
+    /// with the EXIT planned before Begin, the way's rows checked on the 100 seeds with the rules' wayCells; then the same on
+    /// WayTuneSeeds with other wayCells (counts only, the tuning). Report in Verification/run-way-verification.json.
+    /// </summary>
+    static bool RunWay(FrontRoomsRunRules rules, FrontRoomsLevelProfile profile, List<RoomModuleData> modules, string dir, IFormatProvider inv)
+    {
+        var report = new RunWayReport { timestampUtc = DateTime.UtcNow.ToString("o") };
+        var pass = true;
+        // The floor stations as the game plans them below floor 1 (the profile's modules, its bands and "away" switches).
+        var waitingStation = profile.FloorStationData(ZoneTheme.Level0);
+        var deskStation = profile.FloorStationData(ZoneTheme.Office);
+        var waiting = waitingStation != null ? FloorStationTemplate.From(waitingStation, FrontRoomsMapWorld.KitFootprint, out _) : null;
+        var desk = deskStation != null ? FloorStationTemplate.From(deskStation, FrontRoomsMapWorld.KitFootprint, out _) : null;
+        // The tries: the rules' own (all seeds, the rows that count), the wayCells tuning rows, the shortcut switch flipped.
+        var tries = new List<int[]> { new[] { rules.wayCells, rules.wayShortcut ? 1 : 0 } };
+        foreach (var c in WayTuneCells) if (c != rules.wayCells) tries.Add(new[] { c, rules.wayShortcut ? 1 : 0 });
+        foreach (var c in WayFlippedCells) tries.Add(new[] { c, rules.wayShortcut ? 0 : 1 });
+        foreach (var t in tries)
+        {
+            var cells = t[0];
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var r = rules.Clone();
+            r.wayCells = cells;
+            r.wayShortcut = t[1] == 1;
+            var main = cells == rules.wayCells && r.wayShortcut == rules.wayShortcut;
+            var way = FrontRoomsMapValidator.RunRunWay(profile.generation, FirstSeed, main ? SeedCount : WayTuneSeeds, WayRadiusChunks, modules, r, null,
+                waiting, desk, profile.floorBands, profile.floorBandStation);
+            report.runs.Add(way);
+            var ok = way.failed == 0;
+            if (main) pass &= ok;
+            var dealt = way.floorsPlayed.Count - way.belowB1;
+            var line = "[FrontRoomsMap] Run! on the way, wayCells " + cells + (r.wayShortcut ? ", the shortcut rule" : ", no shortcut rule") + (main ? " (the rules')" : " (tuning)") + " " + (ok ? "PASS" : "FAIL") + " - " + way.passed + "/" + way.seedCount + " runs of "
+                + way.floors + " floors (" + way.tiers + "), fallback after " + way.wayFallbackZones + " - of " + dealt + " floors from B1: at Begin " + way.onWayAtBegin + " on the way, " + way.fallbackAtBegin
+                + " by the fallback; in play " + way.onWayInPlay + " on the way, " + way.fallbackInPlay + " by the fallback; " + way.nothingDealt + " dealt nothing, " + way.noneFitted + " none fitted - the run's first deal a room "
+                + way.firstDealsRooms + "/" + way.seedCount + " - entrance to the way mean " + way.meanEntranceToWay.ToString("0.0", inv) + ", max " + way.maxEntranceToWay.ToString("0.0", inv) + " cells - "
+                + way.waited + " zones waited for Begin (" + way.stations + " floors with a station); of them competing " + way.competing + ", eligible now " + way.eligible + ", with a straight " + way.withStraight
+                + ", its entrance within " + cells + " cells of the way " + way.nearEntrance + ", on the way " + way.onWayZones + " - " + watch.Elapsed.TotalSeconds.ToString("0.0", inv) + " s";
+            report.lines.Add(line);
+            if (ok || !main) Debug.Log(line);
+            else
+            {
+                Debug.LogError("[FrontRoomsMap] Run! on the way: " + string.Join(" | ", way.errors.Take(6).ToArray()));
+                Debug.LogError(line);
+            }
+        }
+        var path = Path.Combine(dir, "run-way-verification.json");
+        File.WriteAllText(path, JsonUtility.ToJson(report, true));
+        Debug.Log("[FrontRoomsMap] Run! on the way: report " + path);
         return pass;
     }
 

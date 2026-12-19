@@ -255,12 +255,19 @@ internal sealed partial class FrontRoomsPhoneCanvas
     // ------------------------------------------------------------------ out
     /// <summary>Copies the mask into an R8 texture of Mw x Mh in Unity's orientation (the glass's bottom row first) and
     /// applies it (keeps it readable: the cradle copies the docked one on the CPU). False when the texture does not fit.</summary>
-    public bool Upload(Texture2D tex)
+    public bool Upload(Texture2D tex) => Upload(tex, null);
+
+    /// <summary>The mask into <paramref name="tex"/>, with the interference over it while <paramref name="noise"/> shows
+    /// (W7, FrontRoomsPhoneNoise): A itself is never changed, so the page, the deal and the hit tests stay as drawn.</summary>
+    internal bool Upload(Texture2D tex, FrontRoomsPhoneNoise noise)
     {
         if (tex == null || tex.width != Mw || tex.height != Mh || tex.format != TextureFormat.R8) return false;
         int mw = Mw, mh = Mh;
         if (upload == null || upload.Length != mw * mh) upload = new byte[mw * mh];
-        for (var y = 0; y < mh; y++) Buffer.BlockCopy(A, y * mw, upload, (mh - 1 - y) * mw, mw);
+        if (noise != null && noise.Shows)
+            for (var y = 0; y < mh; y++) noise.CopyRow(A, y * mw, upload, (mh - 1 - y) * mw, mw, y, Density);
+        else
+            for (var y = 0; y < mh; y++) Buffer.BlockCopy(A, y * mw, upload, (mh - 1 - y) * mw, mw);
         tex.SetPixelData(upload, 0);
         tex.Apply(false, false);
         return true;

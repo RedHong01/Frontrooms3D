@@ -9,7 +9,9 @@ using UnityEngine;
 // first lock-on comes within C37's 9 m only (10 m and 9.05 m: the meter held at the G3 gate's 0.9, "almost" played, no gate hold;
 // 8.95 m and 8 m lock on); the window closed, 10 m locks on. FirstLessonSweep: inside the window the sweep's waypoint 1 stands at W
 // 16-20 m (or today's 21-30 m, said so, when none fits), waypoints 2-4 at 21 m or more, the walk into waypoint 1 kept at W 16 m and
-// reaching it; at the same spots without the window, today's 21-30 m. FirstLessonShow, the territory lamps on: a show circuit found
+// reaching it; at the same spots without the window, today's 21-30 m. FirstLessonCloser (the guarantee, 12-17): sweeps the
+// director's step moves nearer (about 20 m, about 12 m; inside the window one band nearer again) stand in the band they say,
+// never nearer than asked, waypoints 2-4 at 21 m, a walk into a 10-14 m waypoint 1 kept at its 10 m floor. FirstLessonShow, the territory lamps on: a show circuit found
 // on a clear line satisfies rules 1-5 checked apart from the hunter (seen from the player's eye through what the rule lets pass,
 // 15-30 m straight from the feet and from that viewpoint, W 30 m or less, behind the player with no FLOW target and so is every
 // cell its circuit would shed, those more than 2 cells off the player's cell, lit cells between and none shed, reachable with no
@@ -37,6 +39,7 @@ public static partial class FrontRoomsMapInteractionTests
 #if FRONTROOMS_RELAY_V2
         FirstLessonLockOn(roots);
         FirstLessonSweep(roots);
+        FirstLessonCloser(roots);
         FirstLessonShow(roots, profiles);
 #endif
     }
@@ -280,6 +283,101 @@ public static partial class FrontRoomsMapInteractionTests
             label + placedOn + " of " + spots.Count + " placed inside the window: " + inBand + " with waypoint 1 at W 16-20 m, " + fallbacks + " at today's 21-30 m (none fitting, said so), waypoints 2-4 under 21 m "
             + restBad + ", reports wrong " + reportBad + "; " + walked + " walked, " + reached + " reached waypoint 1, least W walking " + (float.IsPositiveInfinity(walkLeast) ? "-" : walkLeast.ToString("0.0", inv))
             + " m; without the window " + offInBand + " of " + placedOff + " at today's 21-30 m - " + string.Join("; ", rows));
+    }
+
+    // The guarantee (12-17; FrontRoomsRelayDirectorPolicy.Guarantee): at the same spots as FirstLessonSweep's, sweeps moved nearer by
+    // the director's step: step 1 (window closed) waypoint 1 at about 20 m (16-20 m), step 2 at about 12 m (10-14 m), step 1 inside the
+    // window one band nearer again (10-14 m); a band with no cell it can step in for falls back to the next band out, said so. Each
+    // waypoint 1 stands in the band it says, never nearer than the step asks, its report names the step; waypoints 2-4 at 21 m or
+    // more; one walk into a 10-14 m waypoint 1 keeps W at its 10 m floor (a cell's slack) and reaches it.
+    static void FirstLessonCloser(List<GameObject> roots)
+    {
+        const string label = "the guarantee's closer sweeps (12-17): ";
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var world = World(roots, FrontRoomsLevelProfiles.Resolve(), -401f, "MAP INTERACTION TEST / guarantee sweep");
+        world.BuildForCapture();
+        var body = BodyV3b(roots, "MAP INTERACTION TEST / guarantee sweep player");
+        var playerCell = world.CellOf(world.SpawnWorldPosition);
+        var tuning = new FrontRoomsHunterTuning { sightRange = 0f };
+        var fromPlayer = Walk(world, playerCell, 40);
+        var spots = new List<GridCoord> { playerCell };
+        foreach (var want in new[] { 4, 8, 12, 16, 20 })
+        {
+            var at = fromPlayer.Where(x => x.Value == want && !world.InStartArea(x.Key) && !world.InStairwell(x.Key)).OrderBy(x => x.Key.x).ThenBy(x => x.Key.y).Select(x => x.Key).ToList();
+            if (at.Count > 0) spots.Add(at[0]);
+        }
+        // (step, window open): the band asked first.
+        var cases = new[] { new[] { 1, 0 }, new[] { 2, 0 }, new[] { 1, 1 } };
+        int placed = 0, nearest = 0, band2 = 0, bad = 0, walked = 0, reached = 0;
+        var walkLeast = float.PositiveInfinity;
+        var rows = new List<string>();
+        for (var k = 0; k < spots.Count; k++)
+        {
+            var spot = spots[k];
+            var sFeet = world.CellCenter(spot);
+            var sEye = sFeet + Vector3.up * ModuleUnits.PlayerEye;
+            body.transform.position = sFeet;
+            Physics.SyncTransforms();
+            var sField = new FrontRoomsMapPathField(45f);
+            sField.Build(world, spot);
+            var heading = Vector3.forward;
+            var sum = Vector3.zero;
+            foreach (var pair in Walk(world, spot, 10))
+            {
+                if (pair.Value < 8) continue;
+                var d = world.CellCenter(pair.Key) - sFeet;
+                d.y = 0f;
+                if (d.sqrMagnitude > .01f) sum += d.normalized;
+            }
+            if (sum.sqrMagnitude > 1e-4f) heading = sum.normalized;
+            float WAt(GridCoord c) => Mathf.Min(sField.DistanceTo(c), 3f * Vector3.Distance(world.CellCenter(c), sFeet));
+            var call = new FrontRoomsRelayCall(sFeet, 0, FrontRoomsRelayCallCause.Sweep, false, false, 20f);
+            foreach (var c in cases)
+            {
+                var h = new FrontRoomsMapHunter(world, tuning, body, null, 733 + 7 * k + c[0] + 3 * c[1]) { LearningWindow = c[1] == 1, SweepStep = c[0] };
+                h.TierV2 = new FrontRoomsTierV2 { sweepSeconds = 40f, patrolSeconds = 15f };
+                h.Arm();
+                if (!h.Sweep(call, false, sFeet, sEye, heading, heading)) { rows.Add(spot + " step " + c[0] + (c[1] == 1 ? " (window)" : "") + ": none (" + h.LastArriveReport + ")"); continue; }
+                placed++;
+                var ask = Mathf.Clamp(c[0] + c[1], 0, 2);
+                var band = h.LastSweepBand;
+                var ways = new List<GridCoord>(h.SweepWaypointsV2);
+                var w1 = WAt(ways[0]);
+                var inBand = w1 >= FrontRoomsMapHunter.SweepBandMinW(band) - .01f && w1 <= FrontRoomsMapHunter.SweepBandMaxW(band) + .01f;
+                var said = h.LastArriveReport.Contains("closer (step " + c[0]) && h.LastSweepCloser;
+                if (!inBand || band > ask || !said) bad++;
+                if (band == ask) nearest++;
+                if (band == 2) band2++;
+                for (var i = 1; i < ways.Count; i++)
+                    if (WAt(ways[i]) < FrontRoomsMapHunter.SweepMinW - .01f) bad++;
+                var row = spot + " step " + c[0] + (c[1] == 1 ? " (window)" : "") + ": W1 " + w1.ToString("0.0", inv) + " m, band " + band + " of " + ask;
+                if (band == 2 && walked == 0 && !h.LastSweepRuleB)
+                {
+                    // The walk into a 10-14 m waypoint 1: its way keeps W 10 m (a cell's slack) and gets there.
+                    walked++;
+                    var r = new DoorRunV3b(h);
+                    var least = float.PositiveInfinity;
+                    var got = false;
+                    r.Run(world, sFeet, heading, 60f, () =>
+                    {
+                        if (h.State == HunterState.Wander && h.Sweeping)
+                        {
+                            least = Mathf.Min(least, h.WarningDistance);
+                            if (world.CellOf(h.Position) == ways[0]) got = true;
+                        }
+                        return got || h.State == HunterState.Away;
+                    });
+                    if (got) reached++;
+                    if (!float.IsPositiveInfinity(least)) walkLeast = Mathf.Min(walkLeast, least);
+                    row += ", walked (least W " + (float.IsPositiveInfinity(least) ? "-" : least.ToString("0.0", inv)) + " m, reached " + got + ")";
+                }
+                rows.Add(row);
+            }
+        }
+        Check(placed >= 6 && bad == 0 && band2 >= 1 && walked >= 1 && reached >= 1 && walkLeast >= FrontRoomsMapHunter.SweepCloseMinW - MapGrid.CellSize,
+            label + placed + " sweeps placed at " + spots.Count + " spots (steps 1 and 2, step 1 inside the window): " + nearest + " in the band asked, " + band2 + " at W 10-14 m, wrong "
+            + bad + " (out of its band, nearer than asked, not said, or waypoints 2-4 under 21 m); " + walked + " walked into a 10-14 m waypoint 1, " + reached + " reached it, least W "
+            + (float.IsPositiveInfinity(walkLeast) ? "-" : walkLeast.ToString("0.0", inv)) + " m - " + string.Join("; ", rows.ToArray()));
     }
 
     // ---------- The show stop ----------

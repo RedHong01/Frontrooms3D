@@ -260,7 +260,8 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsTouchHost
         Where = FrontRoomsLanguage.IsEnglish ? SentenceCase(MobileZoneName()) : MobileZoneName(),
         // TR5: the alarm log as both cards draw it (FrontRoomsCaughtCause.AlignedLines: Lines() with the colons in one column while
         // the log's face, Plex Mono's role, is monospaced; a new array each call; the touch card reads CaughtStats once, as it opens).
-        Alarm = caughtCause?.AlignedLines(FrontRoomsCaughtCause.MonospacedLogFace)
+        // TR15: with the RULE line before NEXT when the catch names a rule (FrontRoomsCodexLines.CaughtLog).
+        Alarm = caughtCause != null ? FrontRoomsCodexLines.CaughtLog(caughtCause) : null
     };
 
     string MobileZoneName()
@@ -361,6 +362,8 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsTouchHost
     void HandleMobileLookTap(Vector2 viewport)
     {
         if (phase != Phase.Playing || map == null || cam == null || playerRoot == null) return;
+        // 交互设计 · 躲藏: in a hide spot a tap uses nothing in the world; USE says LEAVE (FrontRooms3DGame.Hide.cs).
+        if (Hiding) return;
         // C15: no taps through a shot camera (it may sit 0.36 m from a leaf); a tap on a close-up target opens it through the gate.
         if (rig != null && rig.InShot) return;
         var ray = cam.ViewportPointToRay(new Vector3(viewport.x, viewport.y, 0f));
@@ -485,6 +488,13 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsTouchHost
         if (map.BodyDoors && (aimKind == FrontRoomsMapWorld.AimKind.Open || aimKind == FrontRoomsMapWorld.AimKind.Shut || aimKind == FrontRoomsMapWorld.AimKind.AlarmDoor || (target != null && map.DoorOf(target) != null && this.aimKind == FrontRoomsMapWorld.AimKind.None))) kind = FrontRoomsTouchControls.UseKind.Hidden;
         // A close-up target aimed: USE takes its verb from the target's kind; its press is E's (EXAMINE C14 / G10).
         if (playing && kind == FrontRoomsTouchControls.UseKind.Hidden && inspectAimed != null) kind = CloseUpUseKind(inspectAimed);
+        // 交互设计 · 躲藏: HIDE on a hide spot, LEAVE inside one, keyed on the hide (FrontRooms3DGame.Hide.cs); a broken door behind it is not tried.
+        var hideKind = HideTouchKind(kind);
+        if (hideKind != kind)
+        {
+            kind = hideKind;
+            mobileBrokenAimed = null;
+        }
         // A close-up: USE is BACK (EXAMINE, contract T2), until the close-up starts closing.
         // The full view shows the content and nothing else (Red 2026-10-30): one more tap, or Back, returns to BACK's close-up.
         if (phase == Phase.Inspect) kind = FrontRoomsInspect.Closing || FrontRoomsInspect.FullView ? FrontRoomsTouchControls.UseKind.Hidden : FrontRoomsTouchControls.UseKind.Back;

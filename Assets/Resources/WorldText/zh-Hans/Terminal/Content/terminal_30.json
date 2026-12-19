@@ -1,0 +1,141 @@
+{
+  "_about": "AI draft (map_events 2026-12-17) of terminal_30.json in zh-Hans, UNSIGNED until narrative design signs it. tokenWords: what {GUARD_HINT} and {GUARD_RUN} can print in this language, copied from the Language table rows that the game reads (FrontRooms3DGame.Anomalies.cs GuardWords). The game ignores this key; the terminal and phone face cuts read it, so the faces draw those characters. Keep it equal to those rows.",
+  "tokenWords": [
+    "这层没有钥匙。出口没有上锁：跟着箭头走。",
+    "楼梯钥匙挂在电视旁边的钥匙柜里。拿上它，再跟着箭头走到出口。",
+    "楼梯钥匙挂在电视旁边的钥匙柜里。出口在同一个方向，还要再往前。",
+    "楼梯钥匙挂在电视旁边的钥匙柜里。然后往回走：出口在你下来的那道楼梯那边。",
+    "楼梯钥匙挂在电视旁边的钥匙柜里。出口在它的一侧。",
+    "下面有些走廊装了警报。要是在你身边响起来，就朝尽头的门跑，别停下。"
+  ],
+  "program": "OFFICE MEMO",
+  "titles": {
+    "main": "主菜单",
+    "doc": "阅读备忘",
+    "list": "打印队列",
+    "help": "帮助"
+  },
+  "main": {
+    "headline": "备忘录",
+    "second": "{UNREAD} 未读",
+    "secondNone": "全部已读",
+    "listItem": "打印队列",
+    "listMessage": "查看等待打印的文件。",
+    "helpItem": "帮助",
+    "helpMessage": "查看各键的用途。"
+  },
+  "memos": [
+    {
+      "index": "夜班              下楼去了",
+      "date": "{DATE_NOW}",
+      "message": "阅读夜班保安的留言。",
+      "head": [
+        {
+          "label": "发件:",
+          "value": "夜班"
+        },
+        {
+          "label": "收件:",
+          "value": "白班"
+        },
+        {
+          "label": "日期:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "事由:",
+          "value": "下楼去了"
+        }
+      ],
+      "body": [
+        "楼上的报警控制盘显示，下面几层有故障。",
+        "我从楼梯 A 下来查看。VISITOR 手机留在保安台上了。",
+        "下面每一层都有保安台，都配有钥匙柜。",
+        "{GUARD_HINT}",
+        "",
+        "走廊的监控摄像机还连着各台终端。要是哪台照出了你的背影，",
+        "就说明那条路你之前走过。我自己就绕了两回圈子。",
+        "我经过的每一层，都会留下这样一条留言。"
+      ],
+      "sign": "夜班"
+    }
+  ],
+  "list": {
+    "heading": "队列: MAIN             打印机: LASER 2          状态: 正在打印",
+    "columns": [
+      "作业",
+      "文件",
+      "所有者",
+      "页数",
+      "状态"
+    ],
+    "jobs": [
+      {
+        "job": "0412",
+        "document": "火警演习通知",
+        "owner": "R.M.",
+        "pages": "2",
+        "status": "正在打印",
+        "message": "正在打印第 2 页，共 2 页。"
+      },
+      {
+        "job": "0413",
+        "document": "钥匙登记表",
+        "owner": "D.K.",
+        "pages": "1",
+        "status": "等待中",
+        "message": "正在等待打印机。"
+      }
+    ]
+  },
+  "help": {
+    "heading": "按键",
+    "rows": [
+      {
+        "action": "Move",
+        "text": "选择项目"
+      },
+      {
+        "action": "Side",
+        "text": "上一个或下一个"
+      },
+      {
+        "action": "Select",
+        "text": "打开所选项目"
+      },
+      {
+        "action": "Page",
+        "text": "上一页或下一页"
+      },
+      {
+        "action": "Cancel",
+        "text": "返回上一步"
+      },
+      {
+        "action": "Exit",
+        "text": "退出 {PROGRAM}"
+      },
+      {
+        "action": "Help",
+        "text": "本帮助"
+      }
+    ]
+  },
+  "words": {
+    "help": "帮助",
+    "select": "选择",
+    "cancel": "取消",
+    "exit": "退出",
+    "page": "翻页",
+    "softSelect": "Enter",
+    "softCancel": "取消",
+    "softHelp": "帮助",
+    "more": "更多:",
+    "memoOf": "备忘 {N} / {M}"
+  },
+  "refusals": {
+    "notAuthorized": "无权操作：只有作业的所有者才能更改。",
+    "topOfData": "已到文件夹开头：没有更早的备忘。",
+    "bottomOfData": "已到文件夹末尾：没有更多备忘。"
+  }
+}

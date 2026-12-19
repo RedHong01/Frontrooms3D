@@ -7,6 +7,9 @@ using UnityEngine;
 // the game is today's.
 // - Open (A40): the map plans no Run! room in a zone met before the run's first send. The game raises map.RunRoomsOpen
 //   once the Relay has been sent (its first send, or its first time on the map); the map keeps it through the floors.
+//   12-17 (关卡设计; Red 12-16 23:5x in the coordinator's chat, 「先做 Run! 房」): the deck deals from B1 (the planner's minFloor)
+//   whatever the tier, the run's first deal never nothing, on the floor's way first (start door -> station -> EXIT, set by
+//   the map at Begin: FrontRoomsRunRooms.BeginWay); one RUN · way line per floor says how it went.
 // - The trip (CR-2, RELAY 6): RoomTriggered(Alarm, room, "run") is a device. Under FRONTROOMS_RELAY_V2 it reaches the
 //   director as a device trigger at the device (error 0; RELAX included; on the map a re-dispatch while the budget lasts,
 //   else heard and queued) and the on-map ears hear it at the device loudness (45). On v1 it is v1's device bridge (the
@@ -18,6 +21,7 @@ using UnityEngine;
 //   length and twist, or nothing), marks the first room the player meets (map.RunRoomMet: plain first) and seats a receding
 //   end (map.RunRoomSeated); the game only logs them.
 // - Logs: RUN lines for every room planned, dealt, met, built, tripped, seated and reset (the tester's report fields).
+// - The rules codex (12-17, 交互设计's FrontRoomsCodex): every trip calls FrontRoomsCodex.Learn(RunRoomRingsAlarm); only the first ever stores it.
 public sealed partial class FrontRooms3DGame
 {
     /// <summary>v1's stand-in for the zone reset (v2's WITHDRAW): seconds of a calm Relay since the last trip (SP).</summary>
@@ -26,6 +30,8 @@ public sealed partial class FrontRooms3DGame
     float runCalmFor;
 #endif
     float runLastTripAt = -1f;
+    // 12-17: the floor planner whose RUN · way line was logged (one per floor).
+    FrontRoomsRunRooms runWayLogged;
 
     /// <summary>Once per map run, after the Relay (and v2's director) exist: wire the map's Run! events; nothing with Run! rooms off.</summary>
     void WireRunRooms()
@@ -37,7 +43,9 @@ public sealed partial class FrontRooms3DGame
         runLastTripAt = -1f;
         var rules = map.RunRooms.Rules;
         Log("RUN · Run! rooms ON · call 2 (forced goal door) " + (rules.goalDoorForced ? "on" : "off") + ", call 5 (Office zones) " + (rules.office ? "on" : "off")
-            + (rules.force ? ", placement FORCED (tools)" : "") + " · tier " + rules.minTier + "+, after the run's first send, " + rules.minStartCells + "+ cells from the start door, not the arrival zone"
+            + (rules.force ? ", placement FORCED (tools)" : "") + " · " + (rules.ByFloor ? "from floor " + rules.minFloor + " (B1) whatever the tier, the run's first deal " + (rules.firstDealRoom ? "never nothing" : "as dealt")
+                + ", on the way first (" + rules.wayCells + " cells, then any after " + rules.wayFallbackZones + " passed over)" : "tier " + rules.minTier + "+")
+            + ", after the run's first send, " + rules.minStartCells + "+ cells from the start door, not the arrival zone"
             + " · " + (map.RunRooms.DeckMode ? "one a floor from the deck" : "per zone") + ", calm " + (rules.calm ? "on" : "off") + ", Run door " + (rules.doorEntrance ? "on" : "off")
             + ", receding " + (rules.recede ? "on" : "off") + ", ramp " + (rules.ramps ? "on" : "off") + (rules.forceCard.IsNothing ? "" : ", every room " + rules.forceCard + " (tools)"));
         map.RunRoomPlanned += room => Log("RUN · planned " + RunRoomText(room) + " · floor " + floor + ", zone tier " + room.Tier);
@@ -75,8 +83,24 @@ public sealed partial class FrontRooms3DGame
         if (!map.RunRoomsOpen && (relay.FirstSendDone || relay.OnMap))
         {
             map.RunRoomsOpen = true;
-            Log("RUN · open at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s on floor " + floor + ": the run's first send has gone out (A40); zones met from now on at tier "
-                + map.RunRooms.Rules.minTier + "+ may hold a Run! room");
+            var r = map.RunRooms.Rules;
+            Log("RUN · open at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s on floor " + floor + ": the run's first send has gone out (A40); "
+                + (r.ByFloor ? "from floor " + r.minFloor + " (B1) on, zones met may hold a Run! room, whatever the tier" : "zones met from now on at tier " + r.minTier + "+ may hold a Run! room"));
+        }
+        // 12-17: one line per floor once the map has set the floor's way (Begin): the way, the zones met before it that waited,
+        // and where the floor's Run! went so far (the deck's own line says the card).
+        var run = map.RunRooms;
+        if (run != null && run.HasWay && runWayLogged != run)
+        {
+            runWayLogged = run;
+            var way = run.Way;
+            var text = new System.Text.StringBuilder();
+            for (var i = 0; i < way.Count; i++) text.Append(i == 0 ? "" : " -> ").Append(way[i]);
+            var deal = map.RunDeck != null ? map.RunDeck.DealOn(map.RunFloor) : null;
+            Log("RUN · way · floor " + floor + " (map floor " + map.RunFloor + "): " + text + " (start door" + (way.Count > 2 ? ", station" : "") + ", N) · " + run.WaitedForBegin
+                + " zones met while the EXIT and the station were planned waited for it · " + (deal == null ? "not dealt yet"
+                    : deal.Built.IsNothing ? "dealt nothing" : "room " + deal.RoomId + " " + deal.Built + (deal.Where != null ? " (" + deal.Where + ")" : ""))
+                + (run.Rules.ByFloor && run.Floor < run.Rules.minFloor ? " · this floor never deals (below B1)" : ""));
         }
 #if !FRONTROOMS_RELAY_V2
         if (!map.AnyRunRoomTripped) { runCalmFor = 0f; return; }
@@ -115,6 +139,8 @@ public sealed partial class FrontRooms3DGame
         runCalmFor = 0f;
 #endif
         Event("run", "tripped " + room.Id);
+        // The rules codex (交互设计's FrontRoomsCodex, 12-17): a Run! room rings the alarm. Every ring asks; only the first ever stores it.
+        if (FrontRoomsCodex.Learn(FrontRoomsRule.RunRoomRingsAlarm)) Log("RUN · codex: " + FrontRoomsRule.RunRoomRingsAlarm + " learned at this ring (the first ever)");
         Log("RUN · tripped " + RunRoomText(room) + " · " + trigger + " \"" + tag + "\" at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s (trip " + room.Trips + ", from the "
             + (room.TrippedFromGoal ? "goal" : "entrance") + " end, arming " + (room.TrippedFromGoal ? room.GoalTrip : room.EntranceTrip).ToString("0.0", CultureInfo.InvariantCulture) + " m in), device "
             + Flat(p) + " · the Relay " + (relay != null ? relay.State.ToString() : "none"));

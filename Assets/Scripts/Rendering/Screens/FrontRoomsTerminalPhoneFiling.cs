@@ -27,8 +27,9 @@ using UnityEngine;
 public static class FrontRoomsTerminalPhoneFiling
 {
     /// <summary>97 sec. 4.3: the body entry each memo's note copies, by set, memo 0 then memo 1 (M1-M8).</summary>
-    static readonly string[] NoteSets = { "interoffice", "terminal_1", "terminal_2", "terminal_3" };
-    static readonly int[][] NoteEntries = { new[] { 3, 0 }, new[] { 4, 1 }, new[] { 3, 0 }, new[] { 3, 0 } };
+    // 关卡设计 (2026-12-17): the last guard's memos, terminal_30-35, one memo each, its note the floor's hint (body line 3).
+    static readonly string[] NoteSets = { "interoffice", "terminal_1", "terminal_2", "terminal_3", "terminal_30", "terminal_31", "terminal_32", "terminal_33", "terminal_34", "terminal_35" };
+    static readonly int[][] NoteEntries = { new[] { 3, 0 }, new[] { 4, 1 }, new[] { 3, 0 }, new[] { 3, 0 }, new[] { 3 }, new[] { 3 }, new[] { 3 }, new[] { 3 }, new[] { 3 }, new[] { 3 } };
     /// <summary>The phone's own joiner (FrontRoomsPhoneScreens.MiddleJoin): a space, U+00B7, a space.</summary>
     public const string Join = " \u00B7 ";
 

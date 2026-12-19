@@ -20,7 +20,9 @@ using UnityEngine.Rendering.Universal;
 ///
 /// What it dresses:
 /// - the EXIT door: the putty steel leaf and the hollow-metal frame finishes (A13's leaf / lock contrast needs the
-///   pale leaf), three hinge knuckles, a 10 in kick plate and the STAIR A letter plate on the push face (maze side),
+///   pale leaf), three hinge knuckles, a 10 in kick plate and the STAIR A letter plate on the push face (maze side; TR16, 12-17
+///   P0: at LetterAScale, 12 x 12 in, centred LetterAAlong from the hinge edge, so its A reads at 10 m: about 11 px tall on a
+///   1080-line screen, where the 6 in plate's A was about 5 px; the art, the fob's copy and the 1.524 m centre stay),
 ///   the regular-arm closer solved every frame from the swing and the NO REENTRY / NEAREST REENTRY ON LEVEL {to}
 ///   plate on the pull face (stair side). The crossbar, the EXIT sign and A13's chain and padlock are not this
 ///   file's: the map's and FrontRoomsExitChain's (Rendering/Exit). The sign's EmissionGain and no-shadow rule are
@@ -440,7 +442,8 @@ public sealed class FrontRoomsStairwellDresser : MonoBehaviour
                 // Push face (the maze side): the kick plate and the STAIR A letter plate (SPEC #6).
                 Part(ld, "kick plate", FrontRoomsStairKit.KickPlate(.93f), FrontRoomsStairKit.Kick,
                     new Vector3(push * face, .012f, .5f), Quaternion.Euler(0f, 90f * push, 0f), ShadowCastingMode.Off);
-                Plate(ld, b.owner, FrontRoomsStairSigns.Plate.LetterA, e.k, new Vector3(push * (face + PlateOut), 1.524f, .5f), new Vector3(push, 0f, 0f));
+                var letterA = Plate(ld, b.owner, FrontRoomsStairSigns.Plate.LetterA, e.k, new Vector3(push * (face + PlateOut), 1.524f, LetterAAlong), new Vector3(push, 0f, 0f));
+                if (letterA != null) letterA.transform.localScale = new Vector3(LetterAScale, LetterAScale, 1f);
                 // Pull face (the stair side): NO REENTRY / NEAREST REENTRY ON LEVEL {to} (SPEC #3).
                 Plate(ld, b.owner, FrontRoomsStairSigns.Plate.ExitDoor, e.k, new Vector3(-push * (face + PlateOut), 1.524f, .5f), new Vector3(-push, 0f, 0f));
                 break;
@@ -493,6 +496,10 @@ public sealed class FrontRoomsStairwellDresser : MonoBehaviour
 
     /// <summary>Plates on a skinned face stand this far off the leaf (the skin is SkinOut off it).</summary>
     const float PlateOut = .001f, SkinOut = .0008f;
+
+    /// <summary>TR16 (12-17 P0): the push face's STAIR A plate at this scale of its 6 in art (12 x 12 in), its centre this far
+    /// along the leaf from the hinge edge: its latch-side edge about 75 mm short of the lite's frame (z 0.66).</summary>
+    public const float LetterAScale = 2f, LetterAAlong = .43f;
 
     /// <summary>The C22 door's lite (door vision set A, F13): a rated 4 x 25 in wired kit (Tools interact_door_lite_exit.py).</summary>
     public const string ExitLiteKit = "Kit_DoorLite_Exit";

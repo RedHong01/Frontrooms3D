@@ -112,6 +112,18 @@ public interface IFrontRoomsRelayHunterLearning
 }
 
 /// <summary>
+/// The guarantee's half of the hunter contract (关卡设计 12-17; FrontRoomsRelayDirectorPolicy.Guarantee), apart from
+/// IFrontRoomsRelayHunter so a hunter without it (the director tests' fakes) keeps today's sweep: the step nearer the next
+/// sweep's waypoint 1 stands (0 today's band, 21-30 m, or the learning window's 16-20 m; 1 about 20 m; 2 about 12 m of walking
+/// W). The director sets it before each sweep's placement. FrontRoomsMapHunter implements it under FRONTROOMS_RELAY_V2
+/// (FrontRoomsMapHunter.V3b.cs).
+/// </summary>
+public interface IFrontRoomsRelayHunterGuarantee
+{
+    int SweepStep { get; set; }
+}
+
+/// <summary>
 /// Relay v2's pacing director (RELAY_PURSUIT_REDESIGN section 4; step V3a), the adapter that owns
 /// FrontRoomsRelayDirectorPolicy and drives the hunter through IFrontRoomsRelayHunter. Pure C#, ticked by
 /// FrontRooms3DGame before the hunter, testable in EditMode with a fake hunter.
@@ -149,6 +161,13 @@ public interface IFrontRoomsRelayHunterLearning
 ///   warning episode (the hunter's WarnStage 0 to 1 or more while the Relay is out) or 600 s of game time after it (Tick runs its
 ///   clock armed or not); the policy reads it for the dry spell, a hunter that implements IFrontRoomsRelayHunterLearning for the
 ///   sweep's waypoint 1 and the lock-on beyond 9 m. LearningWindowChanged as it opens and as it closes.
+/// - The guarantee (关卡设计 12-17; Red 12-17 00:0x in the coordinator's chat, 「就这么改」; FrontRoomsRelayDirectorPolicy.Guarantee):
+///   with GuaranteeEnabled (the game's switch; off here) each frame the Relay is on the map the director notes what the player
+///   perceives of it (stage 2: its steps heard; PlayerPerceivesRelay; an "almost"; a lock-on; a chase), the game adds the W1
+///   brownout in the player's room and a territory shed in view (NotePerceived); an encounter that ends with none moves the next
+///   sweep one band nearer (a hunter that implements IFrontRoomsRelayHunterGuarantee: 21-30 m, about 20, about 12 m) and owes no
+///   RELAX; one perceived resets the band and RELAXes as ever. The dry spell, the G3 gate, the learning window's 9 m and floor 1's
+///   hold (A40) are untouched.
 /// - TR5 (the caught card's WHY), the run's FrontRoomsCaughtCause (CaughtCause, run-level like the learning window): a visit
 ///   begins with each placement (TryPlace, the tools' DebugPlaceOnMap) and with a handoff (a new Arrive placement for its
 ///   device), from the call's cause, loudest kind and device id; a walk re-dispatch is the same visit, now for its device
@@ -193,6 +212,8 @@ public sealed class FrontRoomsRelayDirector
     // A97 item 8: the run's learning window, and the hunter's half of it (or null: today's numbers there).
     readonly FrontRoomsLearningWindow learningWindow = new FrontRoomsLearningWindow();
     readonly IFrontRoomsRelayHunterLearning hunterLearning;
+    // The guarantee's half of the hunter (or null: today's sweep).
+    readonly IFrontRoomsRelayHunterGuarantee hunterGuarantee;
     // TR5: the run's caught-card record (the visit now on the map).
     readonly FrontRoomsCaughtCause caughtCause = new FrontRoomsCaughtCause();
 
@@ -201,6 +222,7 @@ public sealed class FrontRoomsRelayDirector
         this.hunter = hunter ?? throw new ArgumentNullException(nameof(hunter));
         hunterV3b = hunter as IFrontRoomsRelayHunterV3b;
         hunterLearning = hunter as IFrontRoomsRelayHunterLearning;
+        hunterGuarantee = hunter as IFrontRoomsRelayHunterGuarantee;
 #if FRONTROOMS_RELAY_V2
         hunterV4b = hunter as IFrontRoomsRelayHunterV4b;
         if (hunterV4b != null)
@@ -218,6 +240,8 @@ public sealed class FrontRoomsRelayDirector
         policy.SendAwayRequested += OnSendAwayRequested;
         policy.Restore += OnRestore;
         policy.DeviceTriggered += OnDeviceTriggered;
+        policy.Perceived += how => Perceived?.Invoke(how);
+        policy.GuaranteeStepped += (step, perceived, skipRelax) => GuaranteeStepped?.Invoke(step, perceived, skipRelax);
         hunter.WentAway += OnWentAway;
         hunter.GaveUp += OnGaveUp;
     }
@@ -286,6 +310,25 @@ public sealed class FrontRoomsRelayDirector
         get => learningWindow.Enabled;
         set => learningWindow.Enabled = value;
     }
+
+    /// <summary>
+    /// The guarantee (12-17; FrontRoomsRelayDirectorPolicy.Guarantee): the game turns it on at the run's start (-relayGuaranteeOff
+    /// in the Editor and a desktop player). Off (the default here, so tools and tests that make a director keep today's numbers):
+    /// nothing is noted and every Away RELAXes.
+    /// </summary>
+    public bool GuaranteeEnabled
+    {
+        get => policy.Guarantee;
+        set => policy.SetGuarantee(value);
+    }
+
+    /// <summary>The guarantee: the game's own perceptions of the Relay this encounter (the W1 brownout in the player's room, a territory shed in view).</summary>
+    public void NotePerceived(string how) => policy.NotePerceived(how);
+
+    /// <summary>The guarantee: an encounter's first perception (its way).</summary>
+    public event Action<string> Perceived;
+    /// <summary>The guarantee: the step after an Away or a dropped sweep (the step, perceived, RELAX skipped).</summary>
+    public event Action<int, bool, bool> GuaranteeStepped;
 
     /// <summary>
     /// V3b (Q2: "chosen along the player's recent heading, so walking forward doesn't dodge it"): the flat direction of the
@@ -512,6 +555,16 @@ public sealed class FrontRoomsRelayDirector
             policy.NotifyStage(hunter.WarnStage);
 #endif
             policy.NotifyPlayerPerceivesRelay(hunter.PlayerPerceivesRelay);
+            // The guarantee (12-17): what the player perceives of it on the map (the first way an encounter is kept).
+            if (policy.Guarantee)
+            {
+                if (hunter.WarnStage >= 2) policy.NotePerceived("stage 2");
+                else if (hunter.PlayerPerceivesRelay) policy.NotePerceived("seen");
+#if FRONTROOMS_RELAY_V2
+                else if (hunterV4b != null && hunterV4b.LockedOn) policy.NotePerceived("lock-on");
+                else if (hunterV4b != null && hunterV4b.Spotting >= FrontRoomsMapHunter.AlmostLevel) policy.NotePerceived("almost");
+#endif
+            }
         }
         TrackChase(dt, state);
         if (present)
@@ -556,6 +609,8 @@ public sealed class FrontRoomsRelayDirector
         if (call.Cause == FrontRoomsRelayCallCause.Sweep && hunterV3b != null && placement != FrontRoomsRelayPlacement.FirstSend)
         {
             // V3b (Q2): the hunter picks the zone along the player's recent heading and its waypoints, and places for the first.
+            // The guarantee (12-17): the band its waypoint 1 stands in, nearer by the quiet encounters in a row.
+            if (hunterGuarantee != null) hunterGuarantee.SweepStep = policy.SweepStep;
             if (!hunterV3b.Sweep(call, relaxed, feet, eye, forward, RecentHeading))
             {
                 FailedTries++;
@@ -627,6 +682,8 @@ public sealed class FrontRoomsRelayDirector
             chaseSeconds = 0f;
             chaseCapped = false;
             LockOns++;
+            // The guarantee (12-17): a chase is perceived.
+            if (policy.Guarantee) policy.NotePerceived("chase");
 #if FRONTROOMS_RELAY_V2
             // V4b: TargetAcquired came at the fill (OnTargetAcquired); a hunter without it: the chase's start is the lock-on.
             if (hunterV4b == null) policy.NotifyTargetAcquired();

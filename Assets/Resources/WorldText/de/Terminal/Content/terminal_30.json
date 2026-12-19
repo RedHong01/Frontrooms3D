@@ -1,0 +1,133 @@
+{
+  "_about": "AI draft (map_events 2026-12-17) of terminal_30.json in de, UNSIGNED until narrative design signs it.",
+  "program": "OFFICE MEMO",
+  "titles": {
+    "main": "Hauptmenü",
+    "doc": "Mitteilung lesen",
+    "list": "Druckaufträge",
+    "help": "Hilfe"
+  },
+  "main": {
+    "headline": "MITTEILUNGEN",
+    "second": "{UNREAD} UNGELESEN",
+    "secondNone": "ALLE GELESEN",
+    "listItem": "Druckaufträge",
+    "listMessage": "Sehen, was am Drucker wartet.",
+    "helpItem": "Hilfe",
+    "helpMessage": "Sehen, welche Taste was tut."
+  },
+  "memos": [
+    {
+      "index": "Nachtschicht      Nach unten gegangen",
+      "date": "{DATE_NOW}",
+      "message": "Die Notiz des Nachtwächters lesen.",
+      "head": [
+        {
+          "label": "Von:",
+          "value": "Nachtschicht"
+        },
+        {
+          "label": "An:",
+          "value": "Tagschicht"
+        },
+        {
+          "label": "Datum:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "Betr.:",
+          "value": "Nach unten gegangen"
+        }
+      ],
+      "body": [
+        "Die Alarmzentrale oben hat eine Störung auf den unteren Etagen angezeigt.",
+        "Ich bin über Treppe A hinuntergegangen, um nachzusehen. Mein VISITOR-Telefon habe ich am Posten liegen lassen.",
+        "Jede Etage hier unten hat einen Sicherheitsposten mit Schlüsselschrank.",
+        "{GUARD_HINT}",
+        "",
+        "Die Flurkameras sind immer noch auf die Terminals geschaltet. Wenn eines davon Sie von hinten zeigt,",
+        "sind Sie diesen Weg schon einmal gegangen. Ich bin zweimal im Kreis gelaufen.",
+        "Ich hinterlasse so eine Notiz auf jeder Etage, durch die ich komme."
+      ],
+      "sign": "Nachtschicht"
+    }
+  ],
+  "list": {
+    "heading": "Warteschlange: MAIN    Drucker: LASER 2         Status: Druckt",
+    "columns": [
+      "Nr.",
+      "Dokument",
+      "Besitzer",
+      "Seiten",
+      "Status"
+    ],
+    "jobs": [
+      {
+        "job": "0412",
+        "document": "Hinweis Brandschutzübung",
+        "owner": "R.M.",
+        "pages": "2",
+        "status": "Druckt",
+        "message": "Druckt Seite 2 von 2."
+      },
+      {
+        "job": "0413",
+        "document": "Schlüssel-Ausgabeliste",
+        "owner": "D.K.",
+        "pages": "1",
+        "status": "Wartet",
+        "message": "Wartet auf den Drucker."
+      }
+    ]
+  },
+  "help": {
+    "heading": "Tasten",
+    "rows": [
+      {
+        "action": "Move",
+        "text": "Eintrag wählen"
+      },
+      {
+        "action": "Side",
+        "text": "Vorheriger oder nächster"
+      },
+      {
+        "action": "Select",
+        "text": "Gewählten Eintrag öffnen"
+      },
+      {
+        "action": "Page",
+        "text": "Vorherige oder nächste Seite"
+      },
+      {
+        "action": "Cancel",
+        "text": "Einen Schritt zurück"
+      },
+      {
+        "action": "Exit",
+        "text": "{PROGRAM} verlassen"
+      },
+      {
+        "action": "Help",
+        "text": "Diese Hilfe"
+      }
+    ]
+  },
+  "words": {
+    "help": "Hilfe",
+    "select": "Wählen",
+    "cancel": "Abbruch",
+    "exit": "Ende",
+    "page": "Seite",
+    "softSelect": "Enter",
+    "softCancel": "Abbruch",
+    "softHelp": "Hilfe",
+    "more": "Mehr:",
+    "memoOf": "Mitteilung {N} von {M}"
+  },
+  "refusals": {
+    "notAuthorized": "Nicht berechtigt: Nur der Besitzer eines Auftrags kann ihn ändern.",
+    "topOfData": "Anfang des Ordners: keine früheren Mitteilungen.",
+    "bottomOfData": "Ende des Ordners: keine weiteren Mitteilungen."
+  }
+}

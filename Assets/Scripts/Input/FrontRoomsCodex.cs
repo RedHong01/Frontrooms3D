@@ -1,0 +1,413 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using UnityEngine;
+
+// What a player keeps from run to run (交互设计, 2026-12-17). Red in 总控's chat, 12-17 00:1x, quoting the proposal
+// "加跨局保留的东西。最深纪录、手机里的规则图鉴。一个无尽往下走的游戏需要这个。" and then "就这么改": the rules the player
+// has learned, which the phone lists on its RULES page, and the deepest floor reached, which the title, the phone and the
+// stairwell landings show. Everything else of a run still goes with it.
+//
+// Saved in PlayerPrefs at each change, under FrontRooms.Codex.* and FrontRooms.Record.*. A clone that enters Play mode
+// carries a private productName (RULES 18), so its prefs never touch Red's. Tests call UseMemoryForTests first: nothing is
+// read from or written to PlayerPrefs then.
+//
+// Rule 11: a rule is learned once, from something the player lived through. Nothing here reads or shows the Relay.
+//
+// TR15 (教程设计's 12-17 review, P0; 总控's chat 12-17 10:0x, Red: "开子对话做最急的 5 条"): each rule is named at the next safe
+// moment, never at the moment of the Relay event that taught it. Learn stores a rule at once but holds it from every screen;
+// Release lets the held rules out at the next landing, the caught card or the next run's start (FrontRoomsCodexLines says
+// them there). The phone's RULES page, its count and its dots show only released rules (ShownCount, UnreadShown).
+
+/// <summary>A rule the player can learn (the phone's RULES page). Saved by number: append only, never renumber or reuse.</summary>
+public enum FrontRoomsRule
+{
+    /// <summary>It comes to sound: the Relay turned toward a noise the player made.</summary>
+    ComesToSound = 0,
+    /// <summary>Where the lights are out, it has been: a room it darkened by lingering, seen.</summary>
+    DarknessWhereItWas = 1,
+    /// <summary>Close doors behind you: a door the player shut held it.</summary>
+    CloseDoors = 2,
+    /// <summary>An alarm zone trips the alarm: the first Run! trip.</summary>
+    RunRoomRingsAlarm = 3,
+    /// <summary>Hide when it comes: the first hide.</summary>
+    HideWhenItComes = 4,
+    /// <summary>It goes to a ringing phone: the floor-1 set piece or a ringing-phone anomaly.</summary>
+    GoesToRingingPhone = 5,
+    /// <summary>It makes its rounds; noise brings it straight to you: a sweep the player perceived (TR19, 2026-12-17; the
+    /// director's line calls Learn).</summary>
+    MakesItsRounds = 6,
+}
+
+/// <summary>
+/// The rules the player has learned, kept across runs. Any line calls <see cref="Learn"/> once its event happens: one line,
+/// safe in any frame, idempotent. The phone's RULES page lists them in the order they were learned.
+/// </summary>
+public static class FrontRoomsCodex
+{
+    /// <summary>How many rules there are (the page's "n OF 7"). TR19 (2026-12-17) added the seventh.</summary>
+    public const int RuleCount = 7;
+
+    const string LearnedKey = "FrontRooms.Codex.Learned";   // the rules learned, in order, as numbers: "4,0,3"
+    const string UnreadKey = "FrontRooms.Codex.Unread";     // a bit for each rule learned since the RULES page was last opened
+
+    static readonly List<FrontRoomsRule> order = new List<FrontRoomsRule>(RuleCount);
+    static int known, unread, held, heldCount;   // held: learned since the last Release (this session only, never saved)
+    static bool loaded, memoryOnly;
+
+    /// <summary>A rule was learned for the first time (it stays learned in every later run). Held: no screen shows it yet.</summary>
+    public static event Action<FrontRoomsRule> Learned;
+
+    /// <summary>Held rules came out (Release): the screens may show them now. The phone's RULES page is dealt in on it.</summary>
+    public static event Action Released;
+
+    /// <summary>Bumped at every change the screens show (rules released, the page read); a learn alone leaves it, as the
+    /// learned rule is held. The phone redraws on it.</summary>
+    public static int Version { get; private set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        order.Clear();
+        known = unread = held = heldCount = 0;
+        loaded = memoryOnly = false;
+        Learned = null;
+        Released = null;
+        Version++;
+    }
+
+    /// <summary>The player has learned <paramref name="rule"/>. True only the first time ever; later calls do nothing. Stored
+    /// at once and held from every screen until the next Release (TR15).</summary>
+    public static bool Learn(FrontRoomsRule rule)
+    {
+        var i = (int)rule;
+        if (i < 0 || i >= RuleCount) return false;
+        Load();
+        if ((known & (1 << i)) != 0) return false;
+        known |= 1 << i;
+        unread |= 1 << i;
+        held |= 1 << i;
+        heldCount++;
+        order.Add(rule);
+        Save();
+        var e = Learned;
+        if (e != null)
+        {
+            try { e(rule); }
+            catch (Exception x) { Debug.LogException(x); }
+        }
+        return true;
+    }
+
+    public static bool Known(FrontRoomsRule rule)
+    {
+        var i = (int)rule;
+        if (i < 0 || i >= RuleCount) return false;
+        Load();
+        return (known & (1 << i)) != 0;
+    }
+
+    /// <summary>How many rules are learned.</summary>
+    public static int KnownCount
+    {
+        get
+        {
+            Load();
+            return order.Count;
+        }
+    }
+
+    /// <summary>The <paramref name="index"/>th rule learned, oldest first.</summary>
+    public static FrontRoomsRule LearnedAt(int index)
+    {
+        Load();
+        return order[index];
+    }
+
+    /// <summary>A rule was learned since the RULES page was last opened, a held one included (the screens read UnreadShown).</summary>
+    public static bool Unread
+    {
+        get
+        {
+            Load();
+            return unread != 0;
+        }
+    }
+
+    /// <summary>Rules learned since the last Release: no screen shows them yet. They are the last HeldCount of the learned
+    /// order (LearnedAt).</summary>
+    public static int HeldCount
+    {
+        get
+        {
+            Load();
+            return heldCount;
+        }
+    }
+
+    /// <summary>The <paramref name="index"/>th held rule, oldest first.</summary>
+    public static FrontRoomsRule HeldAt(int index)
+    {
+        Load();
+        return order[order.Count - heldCount + index];
+    }
+
+    /// <summary>The rules the screens show: learned and released, LearnedAt(0) to LearnedAt(ShownCount - 1).</summary>
+    public static int ShownCount
+    {
+        get
+        {
+            Load();
+            return order.Count - heldCount;
+        }
+    }
+
+    /// <summary>A shown rule is unread: the RULES row's dot and the DOCS key's, in every run until the page is opened.</summary>
+    public static bool UnreadShown
+    {
+        get
+        {
+            Load();
+            return (unread & ~held) != 0;
+        }
+    }
+
+    /// <summary>
+    /// The next safe moment (a landing, the caught card, a run's start): the held rules come out, oldest first, added to
+    /// <paramref name="into"/> when given, and the screens may show them (unread until the RULES page is opened). Returns how
+    /// many came out; with none, nothing changes.
+    /// </summary>
+    public static int Release(List<FrontRoomsRule> into = null)
+    {
+        Load();
+        var n = heldCount;
+        if (n == 0) return 0;
+        if (into != null)
+            for (var k = order.Count - n; k < order.Count; k++) into.Add(order[k]);
+        held = heldCount = 0;
+        Version++;
+        var e = Released;
+        if (e != null)
+        {
+            try { e(); }
+            catch (Exception x) { Debug.LogException(x); }
+        }
+        return n;
+    }
+
+    /// <summary>The RULES page was opened: the shown rules' unread dot goes (a held rule stays unread until it is shown).</summary>
+    public static void MarkRead()
+    {
+        Load();
+        var keep = unread & held;
+        if (unread == keep) return;
+        unread = keep;
+        Version++;
+        Save();
+    }
+
+    /// <summary>The rule's words in the current language (the English is the table's key).</summary>
+    public static string Words(FrontRoomsRule rule)
+    {
+        switch (rule)
+        {
+            case FrontRoomsRule.ComesToSound: return FrontRoomsLanguage.T("IT COMES TO SOUND.");
+            case FrontRoomsRule.DarknessWhereItWas: return FrontRoomsLanguage.T("WHERE THE LIGHTS ARE OUT, IT HAS BEEN.");
+            case FrontRoomsRule.CloseDoors: return FrontRoomsLanguage.T("CLOSE DOORS BEHIND YOU.");
+            case FrontRoomsRule.RunRoomRingsAlarm: return FrontRoomsLanguage.T("AN ALARM ZONE TRIPS THE ALARM. MAKE FOR THE LIT DOOR.");
+            case FrontRoomsRule.HideWhenItComes: return FrontRoomsLanguage.T("HIDE WHEN IT COMES.");
+            case FrontRoomsRule.GoesToRingingPhone: return FrontRoomsLanguage.T("IT GOES TO A RINGING PHONE.");
+            case FrontRoomsRule.MakesItsRounds: return FrontRoomsLanguage.T("IT MAKES ITS ROUNDS. NOISE BRINGS IT STRAIGHT TO YOU.");
+        }
+        return string.Empty;
+    }
+
+    /// <summary>Tests: start empty and never touch PlayerPrefs (until the next domain reload).</summary>
+    public static void UseMemoryForTests()
+    {
+        order.Clear();
+        known = unread = held = heldCount = 0;
+        loaded = memoryOnly = true;
+        Version++;
+    }
+
+    static void Load()
+    {
+        if (loaded) return;
+        loaded = true;
+        order.Clear();
+        known = unread = held = heldCount = 0;
+        string saved;
+        try
+        {
+            saved = PlayerPrefs.GetString(LearnedKey, string.Empty);
+            unread = PlayerPrefs.GetInt(UnreadKey, 0);
+        }
+        catch (Exception x)
+        {
+            Debug.LogWarning("[Codex] the saved rules were not read: " + x.Message);
+            return;
+        }
+        var parts = saved.Split(',');
+        for (var p = 0; p < parts.Length; p++)
+        {
+            int i;
+            if (!int.TryParse(parts[p], NumberStyles.Integer, CultureInfo.InvariantCulture, out i)) continue;
+            if (i < 0 || i >= RuleCount || (known & (1 << i)) != 0) continue;
+            known |= 1 << i;
+            order.Add((FrontRoomsRule)i);
+        }
+        unread &= known;
+        Version++;
+    }
+
+    static void Save()
+    {
+        if (memoryOnly) return;
+        var sb = new StringBuilder(2 * RuleCount);
+        for (var k = 0; k < order.Count; k++)
+        {
+            if (k > 0) sb.Append(',');
+            sb.Append(((int)order[k]).ToString(CultureInfo.InvariantCulture));
+        }
+        try
+        {
+            PlayerPrefs.SetString(LearnedKey, sb.ToString());
+            PlayerPrefs.SetInt(UnreadKey, unread);
+            PlayerPrefs.Save();
+        }
+        catch (Exception x)
+        {
+            Debug.LogWarning("[Codex] the rules were not saved: " + x.Message);
+        }
+    }
+}
+
+/// <summary>
+/// The deepest floor any run has reached, kept across runs, in the phone's numbering (1 = LEVEL 0, 2 = LEVEL B1 ...).
+/// The phone's host calls <see cref="Reach"/> at every floor change; the title, the phone and the landings read it.
+/// </summary>
+public static class FrontRoomsRecord
+{
+    const string DeepestKey = "FrontRooms.Record.Deepest";
+
+    static int deepest, atRunStart;
+    static bool loaded, memoryOnly;
+
+    /// <summary>A run went deeper than any before it (the new deepest floor).</summary>
+    public static event Action<int> NewRecord;
+
+    /// <summary>Bumped at every change: readers redraw on it.</summary>
+    public static int Version { get; private set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        deepest = atRunStart = 0;
+        loaded = memoryOnly = false;
+        NewRecord = null;
+        Version++;
+    }
+
+    /// <summary>The deepest floor reached, 0 before any run reached a floor.</summary>
+    public static int Deepest
+    {
+        get
+        {
+            Load();
+            return deepest;
+        }
+    }
+
+    /// <summary>The record as the current run found it (BeginRun): the floor a landing's RECORD line names.</summary>
+    public static int AtRunStart
+    {
+        get
+        {
+            Load();
+            return atRunStart;
+        }
+    }
+
+    /// <summary>There is a record worth showing: some run got below LEVEL 0.</summary>
+    public static bool Shown => Deepest >= 2;
+
+    /// <summary>A run begins: the record it has to beat is the one standing now.</summary>
+    public static void BeginRun()
+    {
+        Load();
+        if (atRunStart == deepest) return;
+        atRunStart = deepest;
+        Version++;
+    }
+
+    /// <summary>The player is on <paramref name="floor"/> (1 = LEVEL 0). True when that is deeper than any run before.</summary>
+    public static bool Reach(int floor)
+    {
+        Load();
+        if (floor <= deepest) return false;
+        deepest = floor;
+        Version++;
+        Save();
+        var e = NewRecord;
+        if (e != null)
+        {
+            try { e(floor); }
+            catch (Exception x) { Debug.LogException(x); }
+        }
+        return true;
+    }
+
+    /// <summary>A floor's short form as the phone's switcher shows it alone: 0, B1, B2 ... (not translated).</summary>
+    public static string Short(int floor) =>
+        floor <= 1 ? "0" : "B" + (floor - 1).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>"RECORD B4" in the current language, or empty while no run has got below LEVEL 0.</summary>
+    public static string Line(int floor) => floor >= 2 ? FrontRoomsLanguage.F("RECORD {0}", Short(floor)) : string.Empty;
+
+    /// <summary>The flash line on reaching <paramref name="floor"/>'s landing: "B3 · RECORD B4" up to the record this run
+    /// started with, "B5 · NEW RECORD" past it; empty while no run before this one got below LEVEL 0.</summary>
+    public static string LandingLine(int floor)
+    {
+        var before = AtRunStart;
+        if (before < 2 || floor < 2) return string.Empty;
+        return Short(floor) + " \u00B7 " + (floor > before ? FrontRoomsLanguage.T("NEW RECORD") : Line(before));
+    }
+
+    /// <summary>Tests: start at <paramref name="floor"/> (0 for none) and never touch PlayerPrefs (until the next domain reload).</summary>
+    public static void UseMemoryForTests(int floor = 0)
+    {
+        deepest = atRunStart = Mathf.Max(0, floor);
+        loaded = memoryOnly = true;
+        Version++;
+    }
+
+    static void Load()
+    {
+        if (loaded) return;
+        loaded = true;
+        try { deepest = Mathf.Max(0, PlayerPrefs.GetInt(DeepestKey, 0)); }
+        catch (Exception x)
+        {
+            Debug.LogWarning("[Record] the record was not read: " + x.Message);
+            deepest = 0;
+        }
+        atRunStart = deepest;
+        Version++;
+    }
+
+    static void Save()
+    {
+        if (memoryOnly) return;
+        try
+        {
+            PlayerPrefs.SetInt(DeepestKey, deepest);
+            PlayerPrefs.Save();
+        }
+        catch (Exception x)
+        {
+            Debug.LogWarning("[Record] the record was not saved: " + x.Message);
+        }
+    }
+}

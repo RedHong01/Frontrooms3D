@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, de (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand.",
+  "_about": "VISITOR REGISTER, de (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows).",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "Hauptmenü",
@@ -40,7 +40,7 @@
         "",
         "Als Nächstes: Schlüsselschrank entsperren, im Hauptmenü.",
         "",
-        "Evakuierung: Auf jeder Etage Treppe A suchen und hinuntergehen.",
+        "Evakuierung: Auf jeder Etage den AUSGANG zu Treppe A suchen und hinuntergehen.",
         "Treppe A ist der Weg nach unten.",
         "Den ausgehängten Fluchtplan mit dem VISITOR in der Hand lesen:",
         "Der Plan wird darauf kopiert."
@@ -163,6 +163,25 @@
         "Nächste Übung: {DRILL_WEEKDAY}, {DRILL_DAY}. {DRILL_MONTH}, um 10:00 Uhr."
       ],
       "sign": "R.M."
+    },
+    {
+      "index": "Schreibtisch im Flur anrufen",
+      "date": "{DATE_NOW}",
+      "message": "Den Schreibtisch im Flur anrufen, Durchwahl 214.",
+      "head": [
+        {
+          "label": "DW.:",
+          "value": "214"
+        },
+        {
+          "label": "Ltg.:",
+          "value": "{LINE_214}"
+        }
+      ],
+      "body": [
+        "Durchwahl 214 klingelt am Schreibtisch ganz hinten im Flur, hinter dem Glas."
+      ],
+      "sign": "Sicherheitsdienst"
     }
   ],
   "list": {

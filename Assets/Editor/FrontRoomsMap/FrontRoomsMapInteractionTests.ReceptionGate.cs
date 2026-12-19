@@ -454,8 +454,9 @@ public static partial class FrontRoomsMapInteractionTests
             var kitReads = FrontRoomsInteractableKit.DoorOpeningTop(door);
             var leafOk = Mathf.Abs(leafTop - (top - ModuleUnits.DoorLeafGap)) < 1e-4f && Mathf.Abs(kitReads - top) < 1e-4f;
             // The kit's row for this door, as DressDoor picks it in the shipped game: the 8 ft pair iff the opening is 8 ft, A's 2.1 m
-            // pair otherwise. The shipped game has no Run! member hook (runRooms is off in FrontRoomsLevel0); an earlier row's Run!
-            // world may have left its hook set, so it is held off for this one read.
+            // pair otherwise. Since 12-17 the shipped game sets the map's member hook (runRooms is on in FrontRoomsLevel0), which
+            // gives a reception door Reception as the theme rule does; an earlier row's Run! world may have left its hook set, so it
+            // is held off for this one read (the theme rule's answer).
             var hook = FrontRoomsInteractableKit.DoorMemberFromMap;
             FrontRoomsInteractableKit.DoorRow row;
             try

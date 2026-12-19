@@ -42,6 +42,21 @@ public static class FrontRoomsCueInk
     static readonly int CueId = Shader.PropertyToID("_FR_Cue");
     static readonly int ReadyId = Shader.PropertyToID("_FR_CueReady");
 
+    /// <summary>
+    /// Forged sets (C29 reopened: Red 2026-12-17, "深层再出现"不完全可信"的箭头" -> "就这么改", and "同时不可信的箭头应该不一样"): the
+    /// forged turn slices F1..F8 (FrontRoomsWayCueDriver's message 2, from B2 down), a 4 x 2 sheet built like the cue's
+    /// (Tools/print/ink/art_from_graphic/cue_states/cue_forged.py; FrontRoomsPrintArray's importer gives it the cue's tabs and print
+    /// mips). slice = state - 1 (+4 on -u faces); F4 / F8 repeat F3 / F7 (the importer's 4 columns).
+    /// </summary>
+    public const string DefaultForged = "Print/FR_Cue_Forged_HardEdge";
+    static readonly int ForgedId = Shader.PropertyToID("_FR_CueForged");
+    static readonly int ForgedReadyId = Shader.PropertyToID("_FR_CueForgedReady");
+    static Texture2DArray forged;
+    static ResourceRequest forgedLoading;
+
+    /// <summary>The forged array is bound and _FR_CueForgedReady is 1: forged cells draw from it (else the plain print).</summary>
+    public static bool ForgedReady { get; private set; }
+
     static Texture2DArray cue;
     static ResourceRequest loading;
     static bool wanted, unloadWhenLoaded;
@@ -82,6 +97,50 @@ public static class FrontRoomsCueInk
         loading = null;
         Ready = false;
         Shader.SetGlobalFloat(ReadyId, 0f);
+        forgedLoading = null;
+        ForgedReady = false;
+        Shader.SetGlobalFloat(ForgedReadyId, 0f);
+    }
+
+    /// <summary>
+    /// Forged sets: loads the forged array in the background (synchronous for tools and captures) and binds it with
+    /// _FR_CueForgedReady = 1 once there. Where the cue is not supported (WebGL) it does nothing; once bound it stays bound for
+    /// the run (Unbind keeps the cue's own switch only; Release drops both). The driver starts no forgery before it is ready.
+    /// </summary>
+    public static bool BindForged(bool synchronous = false)
+    {
+        if (!Supported) return false;
+        if (forged == null && synchronous)
+        {
+            forged = Resources.Load<Texture2DArray>(DefaultForged);
+            forgedLoading = null;
+            if (forged == null) Debug.LogWarning("[CueInk] Resources/" + DefaultForged + " is missing; no forged sets");
+        }
+        if (forged != null) { SetForgedReady(true); return true; }
+        if (synchronous) return false;
+        if (forgedLoading == null)
+        {
+            forgedLoading = Resources.LoadAsync<Texture2DArray>(DefaultForged);
+            if (forgedLoading == null) return false;
+            forgedLoading.completed += OnForgedLoaded;
+        }
+        return true;
+    }
+
+    static void OnForgedLoaded(AsyncOperation op)
+    {
+        if (op != forgedLoading) return;
+        forged = forgedLoading.asset as Texture2DArray;
+        forgedLoading = null;
+        if (forged == null) Debug.LogWarning("[CueInk] Resources/" + DefaultForged + " is missing; no forged sets");
+        SetForgedReady(forged != null);
+    }
+
+    static void SetForgedReady(bool on)
+    {
+        ForgedReady = on;
+        if (on) Shader.SetGlobalTexture(ForgedId, forged);
+        Shader.SetGlobalFloat(ForgedReadyId, on ? 1f : 0f);
     }
 
     /// <summary>
@@ -132,6 +191,8 @@ public static class FrontRoomsCueInk
     public static void Release()
     {
         Unbind();
+        SetForgedReady(false);
+        if (forged != null && forgedLoading == null) { Resources.UnloadAsset(forged); forged = null; }
         if (loading != null) { unloadWhenLoaded = true; return; }
         if (cue == null) return;
         Resources.UnloadAsset(cue);
@@ -142,6 +203,9 @@ public static class FrontRoomsCueInk
     {
         Ready = on;
         if (on) Shader.SetGlobalTexture(CueId, cue);
+        // the forged slot always holds a valid array (FrontRooms/Surface taps it beside _FR_Cue and keeps one): the cue's own until
+        // the forged array is bound (_FR_CueForgedReady 0 keeps forged cells on the plain print meanwhile)
+        if (on && !ForgedReady) Shader.SetGlobalTexture(ForgedId, cue);
         Shader.SetGlobalFloat(ReadyId, on ? 1f : 0f);
     }
 

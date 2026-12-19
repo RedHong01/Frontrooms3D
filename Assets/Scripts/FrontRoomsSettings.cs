@@ -124,8 +124,9 @@ public static class FrontRoomsSettings
     public static bool PhoneReduceEffects { get; private set; }
     /// <summary>RAISE PHONE: HOLD (up only while the input is held) instead of TOGGLE.</summary>
     public static bool PhoneHoldToRaise { get; private set; }
-    /// <summary>PHONE MAP ARROW, an assist: off by default.</summary>
-    public static bool PhoneMapArrow { get; private set; }
+    /// <summary>PHONE MAP ARROW: on by default since TR17 (2026-12-17, 交互设计; was an assist, off): the player's own mark on the
+    /// phone's map, the facing arrow in the lit room. A stored choice stands.</summary>
+    public static bool PhoneMapArrow { get; private set; } = true;
     /// <summary>The phone's low warning as one steady dim: REDUCE FLASHING or REDUCE SCREEN EFFECTS.</summary>
     public static bool PhoneSteadyWarning => ReduceFlashing || PhoneReduceEffects;
 
@@ -172,7 +173,7 @@ public static class FrontRoomsSettings
         PhoneScreen = (FrontRoomsPhoneScreenLook)Mathf.Clamp(PlayerPrefs.GetInt(PhoneScreenKey, 0), 0, 2);
         PhoneReduceEffects = PlayerPrefs.GetInt(PhoneReduceKey, 0) != 0;
         PhoneHoldToRaise = PlayerPrefs.GetInt(PhoneHoldKey, 0) != 0;
-        PhoneMapArrow = PlayerPrefs.GetInt(PhoneArrowKey, 0) != 0;
+        PhoneMapArrow = PlayerPrefs.GetInt(PhoneArrowKey, 1) != 0;
         PushPhone();
     }
 

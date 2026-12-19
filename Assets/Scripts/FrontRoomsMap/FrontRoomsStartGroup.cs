@@ -139,6 +139,15 @@ namespace FrontRooms.Map
         /// liner, the riser, the first send's layout) asks this first.
         /// </summary>
         public bool floorStation;
+        /// <summary>
+        /// The floor-1 set piece's gallery (Red 2026-12-17, 关卡设计 · 一楼遭遇: "玩家拿到钥匙后，隔着玻璃看到敌人走过"; MAP_GENERATION.md
+        /// "The floor-1 set piece"): a straight row of <see cref="galleryLength"/> cells G0..G(n-1) running out from the station's
+        /// west (<see cref="gallerySide"/> -1) or east (+1) wall at station row <see cref="galleryRow"/> (0 none), glazed to the
+        /// station (a map Window on that wall edge, the set piece's sealed glass), Open inside, walled but one Arch on the far
+        /// cell's north (<see cref="galleryArchSide"/> +1) or south (-1) edge. Planned only by TryGallery at the root the planner
+        /// already chose, and kept only when every rule of the plain carve still holds; none on a floor station.
+        /// </summary>
+        public int gallerySide, galleryRow, galleryLength, galleryArchSide;
 
         public static StartGroupLayout For(StartGroupTemplate t, GridCoord door, int corridor, int stripRows)
         {
@@ -165,8 +174,23 @@ namespace FrontRooms.Map
         public bool InStation(GridCoord cell) => FrontRoomsExitPlanner.InArea(station, cell);
         public bool InStrip(GridCoord cell) => FrontRoomsExitPlanner.InArea(strip, cell);
         public bool InCorridor(GridCoord cell) => corridor > 0 && cell.x == door.x && cell.y > station.y + station.h - 1 && cell.y <= front.y;
-        /// <summary>The cells the carve protects: the station, C1..N and X (4.2).</summary>
-        public bool Protected(GridCoord cell) => InStation(cell) || InCorridor(cell) || cell == exit;
+        /// <summary>The cells the carve protects: the station, C1..N and X (4.2), and the set piece's gallery when it has one.</summary>
+        public bool Protected(GridCoord cell) => InStation(cell) || InCorridor(cell) || cell == exit || InGallery(cell);
+        /// <summary>The set piece's gallery is planned (see <see cref="gallerySide"/>).</summary>
+        public bool HasGallery => gallerySide != 0 && galleryLength > 0 && !floorStation;
+        /// <summary>The station cell inside the glass (the station's west or east column, row galleryRow).</summary>
+        public GridCoord GalleryWindowIn => new GridCoord(gallerySide < 0 ? station.x : station.x + station.w - 1, station.y + galleryRow);
+        /// <summary>Gallery cell G<paramref name="i"/>, i = 0..galleryLength-1 (G0 is just behind the glass).</summary>
+        public GridCoord Gallery(int i) => new GridCoord(GalleryWindowIn.x + gallerySide * (1 + i), station.y + galleryRow);
+        public bool InGallery(GridCoord cell)
+        {
+            if (!HasGallery || cell.y != station.y + galleryRow) return false;
+            var i = (cell.x - GalleryWindowIn.x) * gallerySide - 1;
+            return i >= 0 && i < galleryLength;
+        }
+        /// <summary>The gallery's far cell (its arch's inside cell) and the cell its arch opens onto.</summary>
+        public GridCoord GalleryArchIn => Gallery(galleryLength - 1);
+        public GridCoord GalleryArchOut => new GridCoord(GalleryArchIn.x, GalleryArchIn.y + galleryArchSide);
         /// <summary>c, the start door's chunk.</summary>
         public GridCoord DoorChunk => MapGrid.ChunkOf(door);
         /// <summary>c', X's chunk (c + (0, 1) for every valid template, 4.1).</summary>
@@ -330,6 +354,14 @@ namespace FrontRooms.Map
         /// <summary>BS1, floors below the first (FrontRoomsFloorStation.Plan): the walk from the arrival door to the station (the door's cell first, the station's cell it enters last; BS3's first send keeps off it), and what the planner found, fit or miss. Null on floor 1.</summary>
         public List<GridCoord> walk;
         public FloorStationReport floor;
+        /// <summary>
+        /// The set piece's gallery (TryGallery, 2026-12-17): what was planned ("east 8 cells, arch north"), or null with
+        /// galleryWhy saying why none fits; the plan as it was without it (plainLayout, plainCarve), which PlanUntimed falls
+        /// back to if the gallery's carve fails an assert on the cache.
+        /// </summary>
+        public string gallery, galleryWhy;
+        public StartGroupLayout plainLayout;
+        public StartGroupCarve plainCarve;
         /// <summary>The plan is made: its carve is on the cache and its EXIT found.</summary>
         public bool Ready => mapCarve != null && exit.found;
     }
@@ -562,20 +594,25 @@ namespace FrontRooms.Map
                 plan.error = "no zone root in " + FrontRoomsExitPlanner.RootRings + " rings fits the station, its corridor and E2o";
                 return plan;
             }
-            var l = plan.layout;
+            // The set piece's gallery (2026-12-17), at the root just chosen; the plan is unchanged when none fits.
+            TryGallery(cache, t, plan);
             var c = plan.carve;
             if (!plan.leadsOnE2 || !plan.leadsOnC1)
                 plan.warning = "no root of " + plan.zoneRoots + " leads on from both E2o and C1 (E2o " + plan.leadsOnE2 + ", C1 " + plan.leadsOnC1 + "): the nearest accepted";
             else if (c.windowJoins > 0 || c.repairFailures > 0)
                 plan.warning = "glass join: no root of " + plan.zoneRoots + " joins c and c' without glass (" + c.windowJoins + " window joins, " + c.repairFailures + " unjoined): the nearest accepted";
 
-            var carve = FrontRoomsMapCarve.From(c, t, l, plan.root);
-            cache.SetCarve(carve);
-            var problems = new List<string>();
-            if (LeadsOn(cache, NoOverlay, l, l.e2Out) != plan.leadsOnE2 || LeadsOn(cache, NoOverlay, l, l.e1Out) != plan.leadsOnC1) problems.Add("leads-on differs from the overlay");
-            if (!FrontRoomsExitPlanner.StartDoorWestOpen(cache, l.door)) problems.Add("G1 (the start door's west edge is not Open)");
-            var exit = FrontRoomsExitPlanner.FromStartGroup(cache, l, out var failed);
-            if (!exit.found) problems.Add("FromStartGroup: " + failed);
+            var problems = SetAndAssert(cache, t, plan, out var carve, out var exit);
+            if (problems.Count > 0 && plan.gallery != null)
+            {
+                // The gallery's carve failed on the cache: the plain plan instead (never today's start for the set piece's sake).
+                cache.ClearCarve();
+                plan.galleryWhy = "its carve failed on the cache: " + string.Join("; ", problems);
+                plan.gallery = null;
+                plan.layout = plan.plainLayout;
+                plan.carve = plan.plainCarve;
+                problems = SetAndAssert(cache, t, plan, out carve, out exit);
+            }
             if (problems.Count > 0)
             {
                 cache.ClearCarve();
@@ -585,6 +622,20 @@ namespace FrontRooms.Map
             plan.mapCarve = carve;
             plan.exit = exit;
             return plan;
+        }
+
+        // The plan's carve as map data on the cache (FrontRoomsMapCarve.From, SetCarve), then the asserts: the problems found.
+        static List<string> SetAndAssert(FrontRoomsMapCache cache, StartGroupTemplate t, StartGroupPlan plan, out FrontRoomsMapCarve carve, out ExitPlan exit)
+        {
+            var l = plan.layout;
+            carve = FrontRoomsMapCarve.From(plan.carve, t, l, plan.root);
+            cache.SetCarve(carve);
+            var problems = new List<string>();
+            if (LeadsOn(cache, NoOverlay, l, l.e2Out) != plan.leadsOnE2 || LeadsOn(cache, NoOverlay, l, l.e1Out) != plan.leadsOnC1) problems.Add("leads-on differs from the overlay");
+            if (!FrontRoomsExitPlanner.StartDoorWestOpen(cache, l.door)) problems.Add("G1 (the start door's west edge is not Open)");
+            exit = FrontRoomsExitPlanner.FromStartGroup(cache, l, out var failed);
+            if (!exit.found) problems.Add("FromStartGroup: " + failed);
+            return problems;
         }
 
         /// <summary>G1 (StartDoorWestOpen, EP:597-598) on the overlay: D's west edge is Open.</summary>
@@ -695,8 +746,136 @@ namespace FrontRooms.Map
                     carve.glassWalled++;
                 }
             }
+            if (l.HasGallery) ForceGallery(carve, l);
             FinishCarve(cache, carve, l);
             return carve;
+        }
+
+        /// <summary>
+        /// The set piece's gallery (StartGroupLayout.gallerySide), protected: the glass in the station's wall at the gallery's row
+        /// (a map Window, in place of the station's Wall there; the game seals it: FrontRooms3DGame.SetPiece.cs), the gallery Open
+        /// inside, its two long sides and its far end Wall but one Arch on the far cell's
+        /// <see cref="StartGroupLayout.galleryArchSide"/> edge.
+        /// </summary>
+        static void ForceGallery(StartGroupCarve carve, StartGroupLayout l)
+        {
+            const StartGroupCarve.Source T = StartGroupCarve.Source.Template;
+            var n = l.galleryLength;
+            carve.Force(l.GalleryWindowIn, l.Gallery(0), EdgeKind.Window, T);
+            for (var i = 0; i < n; i++)
+            {
+                var g = l.Gallery(i);
+                if (i + 1 < n) carve.Force(g, l.Gallery(i + 1), EdgeKind.Open, T);
+                var north = new GridCoord(g.x, g.y + 1);
+                var south = new GridCoord(g.x, g.y - 1);
+                var archHere = i == n - 1;
+                carve.Force(g, north, archHere && l.galleryArchSide > 0 ? EdgeKind.Arch : EdgeKind.Wall, T);
+                carve.Force(south, g, archHere && l.galleryArchSide < 0 ? EdgeKind.Arch : EdgeKind.Wall, T);
+            }
+            var last = l.Gallery(n - 1);
+            carve.Force(last, new GridCoord(last.x + l.gallerySide, last.y), EdgeKind.Wall, T);
+        }
+
+        /// <summary>The gallery's lengths tried, longest first (18-24 m from the glass, the set piece's 15-30 m).</summary>
+        public static readonly int[] GalleryLengths = { 8, 7, 6 };
+        // The station walls tried, best seen first: the west wall's rows 2 and 3 (across the room from the key cabinet, beside
+        // E2 and the placard), then the east wall's row 1 (the visitor's side); E2's row, the row on the strip's ring and the
+        // riser and desk rows of the east wall are never tried.
+        static readonly int[] GalleryWallSides = { -1, -1, 1 }, GalleryWallRows = { 2, 3, 1 };
+        static readonly int[] GalleryArchSides = { 1, -1 };
+
+        /// <summary>Tools: false plans no gallery (the plain carve of before 2026-12-17). The game leaves it on.</summary>
+        public static bool GalleryOn = true;
+
+        /// <summary>
+        /// The zones a gallery needs, before any carve: every cell and the arch's outside cell Standard height and not a pool
+        /// theme, none in the strip or its ring, none X, N or the EXIT's 5 x 5, none on the station or the corridor. Reads zones
+        /// only. False with the first reason.
+        /// </summary>
+        public static bool GalleryZonesFit(FrontRoomsMapCache cache, StartGroupLayout l, out string why)
+        {
+            why = null;
+            for (var i = -1; i < l.galleryLength && why == null; i++)
+            {
+                var cell = i < 0 ? l.GalleryArchOut : l.Gallery(i);
+                var zone = cache.ZoneOf(cell);
+                if (zone.height != ZoneHeight.Standard) why = "a cell is " + zone.height + " height";
+                else if (zone.theme != ZoneTheme.Level0 && zone.theme != ZoneTheme.Office) why = "a cell is " + zone.theme;
+                else if (FrontRoomsExitPlanner.InAreaOrRing(l.strip, cell)) why = "a cell is on the strip or its ring";
+                else if (l.InStation(cell) || l.InCorridor(cell) || cell == l.exit) why = "a cell is on the start group";
+                else if (Math.Abs(cell.x - l.exit.x) <= 2 && Math.Abs(cell.y - l.exit.y) <= 2) why = "a cell is in the EXIT's 5 x 5";
+                else if (cache.IsPoolCell(cell)) why = "a cell is a pool cell";
+            }
+            return why == null;
+        }
+
+        /// <summary>
+        /// The set piece's gallery on a chosen plan (Red 2026-12-17; MAP_GENERATION.md "The floor-1 set piece"): at the plan's own
+        /// root (the plan is never moved for it), each station wall in GalleryWallSides / GalleryWallRows order, each length
+        /// longest first, the arch north then south, the first whose zones fit and whose carve keeps every answer the plain carve
+        /// gave (leads-on from E2o and C1, the glass
+        /// rule's joins and failures, ExitFits, KeepsChunkWhole, the dead end, the Sightline, the flat sign, FrontStandard, G1,
+        /// the D-N distance) and whose arch leads on into the maze. Kept: the plan's layout and carve become the gallery's.
+        /// None: the plan stays as it was and galleryWhy says why. Floor stations are never asked.
+        /// </summary>
+        static void TryGallery(FrontRoomsMapCache cache, StartGroupTemplate t, StartGroupPlan plan)
+        {
+            if (!GalleryOn || plan == null || !plan.found || plan.layout.floorStation || plan.carve == null) return;
+            var why = "no wall fits";
+            for (var w = 0; w < GalleryWallSides.Length; w++)
+            foreach (var length in GalleryLengths)
+            foreach (var arch in GalleryArchSides)
+            {
+                var l = plan.layout;
+                var side = GalleryWallSides[w];
+                l.gallerySide = side;
+                l.galleryRow = GalleryWallRows[w];
+                l.galleryLength = length;
+                l.galleryArchSide = arch;
+                if (l.galleryRow >= l.station.h || (side < 0 && l.station.y + l.galleryRow == l.e2In.y)) { why = "no wall row"; continue; }
+                if (!GalleryZonesFit(cache, l, out var zoneWhy)) { why = zoneWhy; continue; }
+                var c = BuildCarve(cache, t, l);
+                var p = plan.carve;
+                if (LeadsOn(cache, c, l, l.e2Out) != plan.leadsOnE2 || LeadsOn(cache, c, l, l.e1Out) != plan.leadsOnC1) { why = "leads-on changes"; continue; }
+                if (c.windowJoins != p.windowJoins || c.repairFailures != p.repairFailures) { why = "the repair needs glass or fails"; continue; }
+                if (ExitFits(cache, c, l, out _, out _) != plan.exitFits || KeepsChunkWhole(cache, c, l) != plan.chunkWhole) { why = "X's rules change"; continue; }
+                if (IsDeadEnd(cache, c, l) != plan.deadEnd || Sightline(cache, c, l) != plan.sightline || CorridorPastDoor(cache, c, l) != plan.corridor) { why = "the EXIT's view changes"; continue; }
+                if (FrontRoomsExitPlanner.FrontStandard(cache, l.front) != plan.frontStandard || G1(cache, c, l) != plan.g1) { why = "N or G1 changes"; continue; }
+                var steps = WalkSteps(cache, c, l, l.door, l.front, FrontRoomsExitPlanner.WidestBandMax);
+                if ((steps < 0 ? -1 : steps + 1) != plan.distance) { why = "the walk D-N changes"; continue; }
+                if (!GalleryLeadsOn(cache, c, l)) { why = "its arch leads nowhere"; continue; }
+                plan.plainLayout = plan.layout;
+                plan.plainCarve = plan.carve;
+                plan.layout = l;
+                plan.carve = c;
+                plan.gallery = (side > 0 ? "east" : "west") + " wall row " + l.galleryRow + ", " + length + " cells, arch " + (arch > 0 ? "north" : "south");
+                plan.galleryWhy = null;
+                return;
+            }
+            plan.galleryWhy = why;
+        }
+
+        /// <summary>The gallery's arch leads on: from its outside cell, never back into the gallery, the station, the strip or X, the walk reaches LeadsOnCells cells.</summary>
+        public static bool GalleryLeadsOn(FrontRoomsMapCache cache, StartGroupCarve carve, StartGroupLayout l)
+        {
+            var start = l.GalleryArchOut;
+            var seen = new HashSet<GridCoord> { start };
+            var queue = new Queue<GridCoord>();
+            queue.Enqueue(start);
+            while (queue.Count > 0)
+            {
+                var cell = queue.Dequeue();
+                foreach (var step in Steps4)
+                {
+                    var next = cell + step;
+                    if (seen.Contains(next) || l.InGallery(next) || l.InStrip(next) || l.InStation(next) || next == l.exit) continue;
+                    if (!FrontRoomsExitPlanner.Walkable(carve.Edge(cache, cell, next))) continue;
+                    seen.Add(next);
+                    if (seen.Count >= FrontRoomsExitPlanner.LeadsOnCells) return true;
+                    queue.Enqueue(next);
+                }
+            }
+            return false;
         }
 
         /// <summary>
@@ -718,6 +897,9 @@ namespace FrontRooms.Map
             for (var y = l.station.y; y < l.station.y + l.station.h; y++)
             for (var x = l.station.x; x < l.station.x + l.station.w; x++) AddChunk(new GridCoord(x, y));
             for (var i = 1; i <= l.corridor; i++) AddChunk(l.Corridor(i));
+            // The set piece's gallery: its chunks pinned too, so its rooms drop and it never shifts.
+            if (l.HasGallery)
+                for (var i = 0; i < l.galleryLength; i++) AddChunk(l.Gallery(i));
             if (l.floorStation)
             {
                 AddChunk(l.e1Out);

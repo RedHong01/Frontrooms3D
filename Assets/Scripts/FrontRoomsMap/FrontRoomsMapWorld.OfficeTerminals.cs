@@ -107,6 +107,38 @@ public sealed partial class FrontRoomsMapWorld
     }
 
     readonly List<OfficeTerminal> officeTerminals = new List<OfficeTerminal>();
+
+    // ---------- The last guard's memos (2026-12-17; MAP_GENERATION.md "The last guard's memos") ----------
+
+    /// <summary>The guard's memo sets: content keys GuardSetFirst.. (terminal_30.json is B1's, terminal_35.json B6's).</summary>
+    public const int GuardSetFirst = 30, GuardSetCount = 6;
+    public static bool IsGuardSet(int set) => set >= GuardSetFirst && set < GuardSetFirst + GuardSetCount;
+
+    /// <summary>
+    /// This floor's guard memo set, asked at each placement (the game's: GuardSetFirst + floor - 2 on B1..B6, else -1; asked then,
+    /// so a terminal placed during a floor change gets the new floor's). The first terminal placed on a floor takes it instead of
+    /// its first pick, once a floor, and keeps it as the zone's deal (rebuilds show it again; the round of four never deals it).
+    /// </summary>
+    public Func<int> OfficeGuardSetNow;
+    readonly HashSet<int> officeGuardSeeds = new HashSet<int>();
+
+    /// <summary>A point on an office terminal's desk top in its root's frame: <paramref name="x"/> across the desk (0 its centre, the
+    /// monitor's side +), <paramref name="fromFront"/> metres back from the desk's front edge.</summary>
+    public static Vector3 OfficeDeskTopLocal(float x, float fromFront)
+    {
+        OfficeDeskSize(out _, out var deskD, out var top, out _);
+        return new Vector3(x, top, OfficeTerminalWallGap + deskD - fromFront);
+    }
+
+    /// <summary>The office terminal standing for a zone of this floor (null: none built now).</summary>
+    public OfficeTerminal OfficeTerminalIn(GridCoord zone)
+    {
+        PruneOfficeTerminals();
+        var seed = Cache != null ? Cache.Generator.Seed : 0;
+        foreach (var t in officeTerminals)
+            if (t != null && t.zone == zone && t.seed == seed) return t;
+        return null;
+    }
     // The run's deal (computer_ui section 8.5): the set of each floor and zone met so far, the sets used in this round of four.
     readonly Dictionary<long, int> officeDealt = new Dictionary<long, int>();
     readonly bool[] officeUsed = new bool[OfficeTerminalSets];
@@ -406,7 +438,16 @@ public sealed partial class FrontRoomsMapWorld
         var seed = Cache.Generator.Seed;
         var key = OfficeDealKey(seed, spot.zone);
         var dealt = officeDealt.TryGetValue(key, out var set);
-        if (!dealt) set = OfficeFirstPick(seed, spot.zone);
+        var guard = !dealt && OfficeGuardSetNow != null ? OfficeGuardSetNow() : -1;
+        if (guard >= 0 && !officeGuardSeeds.Contains(seed))
+        {
+            // The last guard's memo for this floor (2026-12-17): the floor's first terminal placed, dealt for good.
+            set = guard;
+            officeDealt[key] = set;
+            officeGuardSeeds.Add(seed);
+            dealt = true;
+        }
+        else if (!dealt) set = OfficeFirstPick(seed, spot.zone);
         var screen = FrontRoomsTerminalScreen.Attach(monitor, set);
         if (screen == null) return;
         var entry = new OfficeTerminal { screen = screen, root = root.gameObject, zone = spot.zone, seed = seed, cell = spot.cell, dir = spot.dir, set = set, dealt = dealt };
@@ -421,6 +462,7 @@ public sealed partial class FrontRoomsMapWorld
     public void OfficeTerminalsRunBegin(int runSeed)
     {
         officeDealt.Clear();
+        officeGuardSeeds.Clear();
         for (var i = 0; i < officeUsed.Length; i++) officeUsed[i] = false;
         officeDealSeed = runSeed;
         for (var i = 0; i < officeTerminals.Count; i++) if (officeTerminals[i] != null) officeTerminals[i].dealt = false;

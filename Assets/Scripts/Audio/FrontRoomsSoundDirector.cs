@@ -153,6 +153,10 @@ namespace FrontRooms.Audio
             FrontRoomsRunRigBinder.RigDropped += OnRunRigDropped;
             FrontRoomsDoorBreakVisual.DoorStageChanged += OnDoorStageChanged;
             FrontRoomsKeyHud.SoundCue += OnHudSoundCue;
+#if FRONTROOMS_RELAY_V2
+            FrontRooms3DGame.RelayCallTick += OnRelayCallTick;
+            FrontRooms3DGame.RelayHumReturns += OnRelayHumReturns;
+#endif
             SceneManager.sceneLoaded += OnSceneLoaded;
         }
 
@@ -175,6 +179,10 @@ namespace FrontRooms.Audio
             runRigs.Clear();
             FrontRoomsDoorBreakVisual.DoorStageChanged -= OnDoorStageChanged;
             FrontRoomsKeyHud.SoundCue -= OnHudSoundCue;
+#if FRONTROOMS_RELAY_V2
+            FrontRooms3DGame.RelayCallTick -= OnRelayCallTick;
+            FrontRooms3DGame.RelayHumReturns -= OnRelayHumReturns;
+#endif
             foreach (var s in stairwells) if (s != null) { s.NorthDoorLatched -= OnNorthDoorLatched; s.NorthDoorMoved -= OnNorthDoorMoved; }
             stairwells.Clear();
             phoneReading = false;
@@ -240,6 +248,9 @@ namespace FrontRooms.Audio
                 UpdateSubjective();
             }
             UpdateGroan();
+#if FRONTROOMS_RELAY_V2
+            UpdateHumStrain();
+#endif
             UpdateStairwell(now);
             UpdateExitCloser();
             if (stopLimitAt >= 0f && Time.time >= stopLimitAt)
@@ -271,6 +282,9 @@ namespace FrontRooms.Audio
             {
                 humBed = FrontRoomsFmod.Create2D(SoundIds.HumBed);
                 if (humBed.isValid()) humBed.start();
+#if FRONTROOMS_RELAY_V2
+                strainSent = -1f;   // a new voice: UpdateHumStrain sets its volume and pitch again
+#endif
             }
             if (FrontRoomsFmod.Finished(ref airBed)) { airBed = FrontRoomsFmod.Create2D(SoundIds.AirBed); if (airBed.isValid()) airBed.start(); }
         }
@@ -1244,6 +1258,46 @@ namespace FrontRooms.Audio
         {
             if (!FrontRoomsFmod.Ready || caught || relayBody == null) return;
             if (relayBody.Scuff(position, "relay almost saw the player")) FrontRoomsFmod.Caption("[IT STOPS AND TURNS]", position);
+        }
+
+        /// <summary>
+        /// TR19 / TR1 (C07; RELAY 6's CALLED, 总控 12-17): the alarm panel's dry, non-tonal tick (Relay/Clicks, its 2-3 latch ticks)
+        /// from the ceiling of the player's room, where the lock-on cue plays: a call the player caused went out, or the stair key's
+        /// take signalled the panel (FrontRooms3DGame.RelayCallTick). Never in the stairwell (no warning there). The first three
+        /// calls' annunciator buzz (RELAY 6) waits for a recording.
+        /// </summary>
+        void OnRelayCallTick(FrontRooms3DGame.RelayTickKind kind, Vector3 point)
+        {
+            if (!FrontRoomsFmod.Ready || caught || map == null || ListenerInSafeZone()) return;
+            var ear = listener != null ? listener.position : point + Vector3.up * 1.6f;
+            FrontRoomsFmod.OneShot(SoundIds.RelayClicks, ear + Vector3.up * CeilingOverEar);
+            FrontRoomsFmod.Note("relay called, panel tick (" + kind + ")");
+            FrontRoomsFmod.Caption("[ALARM PANEL CLICKS]", null, 2f);
+        }
+
+        // TR19 / TR1 (RELAY 9.4's RESTORE: "the HumBed returns to normal pitch and +3 dB over 1.5 s"): from an encounter's first felt
+        // warning (FrontRooms3DGame.RelayWarningHeld) the room hum holds 3 dB down and 40 cents flat, eased in over 2 s under the
+        // bursts' own groan (the Groan parameter stays WarnBurst's: this is the voice's own volume and pitch), and when it truly
+        // leaves the hum comes back over 1.5 s. Out of the stairwell only; a catch, a floor change and the run's end let it go.
+        const float StrainDb = -3f, StrainCents = -40f, StrainInSeconds = 2f, HumReturnSeconds = 1.5f;
+        float strain, strainSent = -1f;
+
+        void UpdateHumStrain()
+        {
+            var target = FrontRooms3DGame.RelayWarningHeld && map != null && !caught && !ListenerInSafeZone() ? 1f : 0f;
+            strain = Mathf.MoveTowards(strain, target, Time.deltaTime / (target > strain ? StrainInSeconds : HumReturnSeconds));
+            if (!humBed.isValid() || strain == strainSent) return;
+            humBed.setVolume(Mathf.Pow(10f, StrainDb * strain / 20f));
+            humBed.setPitch(Mathf.Pow(2f, StrainCents * strain / 1200f));
+            strainSent = strain;
+        }
+
+        /// <summary>TR19 / TR1: RESTORE (FrontRooms3DGame.RelayHumReturns): the held hum comes back, [HUM RETURNS]; with nothing held down (the stairwell, a warning felt a moment before it left) nothing returns.</summary>
+        void OnRelayHumReturns()
+        {
+            if (!FrontRoomsFmod.Ready || caught || strain < .05f) return;
+            FrontRoomsFmod.Note("relay restore, the hum returns from " + (StrainDb * strain).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " dB");
+            FrontRoomsFmod.Caption("[HUM RETURNS]", null, 2.5f);
         }
 #endif
 

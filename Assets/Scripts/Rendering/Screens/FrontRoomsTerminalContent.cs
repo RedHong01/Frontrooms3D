@@ -248,6 +248,12 @@ public sealed class FrontRoomsTerminalContent
     // ---------------------------------------------------------------- live clock and calendar
 
     /// <summary>Harness: a fixed wall clock (captures and tests). Null = the device's local time.</summary>
+    /// <summary>
+    /// Tokens this class does not know, asked of the hook with the token (without braces or ":U") and the set's language; null
+    /// leaves them as written. 关卡设计's last guard's memos (2026-12-17): {GUARD_HINT} and {GUARD_RUN}, made from the floor's plan.
+    /// </summary>
+    public static Func<string, string, string> TokenSource;
+
     public static DateTime? ClockOverride;
     public static DateTime Now => ClockOverride ?? DateTime.Now;
 
@@ -361,7 +367,7 @@ public sealed class FrontRoomsTerminalContent
                 case "N": v = n.ToString(CultureInfo.InvariantCulture); break;
                 case "M": v = m.ToString(CultureInfo.InvariantCulture); break;
                 case "PROGRAM": v = program ?? ""; break;
-                default: v = null; break;
+                default: v = TokenSource != null ? TokenSource(token, Language) : null; break;
             }
             if (v == null) { sb.Append(s, i, close - i + 1); i = close; continue; }
             sb.Append(upper ? v.ToUpperInvariant() : v);

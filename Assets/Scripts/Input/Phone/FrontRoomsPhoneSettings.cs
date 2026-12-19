@@ -9,10 +9,10 @@ public enum FrontRoomsPhoneScreenLook { Auto, Light, Dark }
 /// The player phone's settings (system spec player_phone.md section 11; 交互设计's CONTRACT.md section 4, 2026-12-03).
 /// 设置菜单与画质预设's FrontRoomsSettings owns the values and PlayerPrefs and pushes them here with <see cref="Set"/> and
 /// <see cref="SetScreen"/> at load and on every change; the phone only reads them. Until that line wires its rows, the
-/// defaults hold (100 %, effects on, flicker warning, TOGGLE, no facing arrow, AUTO). On the fixed dot grid (12-04,
-/// PHONE_SCREEN_SPEC.md sections 3 and 9) REDUCE SCREEN EFFECTS gives the steady low warning, the docked charging bar as a
-/// still outline and the A/B swap as a crossfade; REDUCE FLASHING (FrontRoomsSettings.ReduceFlashing) also gives the
-/// steady warning and stills the docked bar (IA section 8.2).
+/// defaults hold (100 %, effects on, flicker warning, TOGGLE, the facing arrow (on since TR17, 2026-12-17), AUTO). On the
+/// fixed dot grid (12-04, PHONE_SCREEN_SPEC.md sections 3 and 9) REDUCE SCREEN EFFECTS gives the steady low warning, the
+/// docked charging bar as a still outline and the A/B swap as a crossfade; REDUCE FLASHING (FrontRoomsSettings.ReduceFlashing)
+/// also gives the steady warning and stills the docked bar (IA section 8.2).
 /// </summary>
 public static class FrontRoomsPhoneSettings
 {
@@ -34,8 +34,9 @@ public static class FrontRoomsPhoneSettings
     public static bool SteadyWarning { get; private set; }
     /// <summary>RAISE PHONE: HOLD (up while held) instead of TOGGLE.</summary>
     public static bool HoldToRaise { get; private set; }
-    /// <summary>PHONE MAP ARROW: the facing arrow in the current room (the assist A66 offers).</summary>
-    public static bool MapArrow { get; private set; }
+    /// <summary>PHONE MAP ARROW: the facing arrow in the current room (the assist A66 offered; on by default since TR17,
+    /// 2026-12-17: the player's own mark, named by the map's legend, FrontRoomsPhoneLegend).</summary>
+    public static bool MapArrow { get; private set; } = true;
     /// <summary>PHONE SCREEN: AUTO (default), LIGHT or DARK. FrontRoomsPhone.ScreenDark gives the look it resolves to.</summary>
     public static FrontRoomsPhoneScreenLook Screen { get; private set; } = FrontRoomsPhoneScreenLook.Auto;
 
@@ -90,7 +91,7 @@ public static class FrontRoomsPhoneSettings
     /// <summary>Back to the defaults (tests and a settings reset).</summary>
     public static void ResetToDefaults()
     {
-        Set(100, 100, false, false, false, false);
+        Set(100, 100, false, false, false, true);
         SetScreen(FrontRoomsPhoneScreenLook.Auto);
     }
 }

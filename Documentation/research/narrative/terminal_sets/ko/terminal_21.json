@@ -1,5 +1,9 @@
 {
-  "_about": "VISITOR REGISTER, ko (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand.",
+  "_about": "VISITOR REGISTER, ko (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows). tokenWords: what {LINE_214} can print in this language (the two table rows); the face cuts read it, the game ignores it.",
+  "tokenWords": [
+    "신호가 가는 중.",
+    "연결 안 됨."
+  ],
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "주 메뉴",
@@ -40,7 +44,7 @@
         "",
         "다음: 주 메뉴에서 '열쇠함 잠금 해제'를 선택하십시오.",
         "",
-        "대피: 각 층에서 계단 A를 찾아 내려가십시오.",
+        "대피: 각 층에서 계단 A로 가는 출구를 찾아 내려가십시오.",
         "계단 A가 내려가는 길입니다.",
         "VISITOR를 손에 들고 게시된 대피도를 읽으십시오:",
         "대피도가 전화기에 복사됩니다."
@@ -163,6 +167,25 @@
         "다음 훈련: {DRILL_MONTH}월 {DRILL_DAY}일 ({DRILL_WEEKDAY}) 오전 10:00."
       ],
       "sign": "R.M."
+    },
+    {
+      "index": "복도 책상에 전화",
+      "date": "{DATE_NOW}",
+      "message": "복도 책상에 전화합니다(내선 214).",
+      "head": [
+        {
+          "label": "내선:",
+          "value": "214"
+        },
+        {
+          "label": "회선:",
+          "value": "{LINE_214}"
+        }
+      ],
+      "body": [
+        "내선 214는 유리 너머 복도 끝의 책상에서 울립니다."
+      ],
+      "sign": "경비부"
     }
   ],
   "list": {

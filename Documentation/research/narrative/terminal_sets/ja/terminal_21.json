@@ -1,5 +1,9 @@
 {
-  "_about": "VISITOR REGISTER, ja (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand.",
+  "_about": "VISITOR REGISTER, ja (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows). tokenWords: what {LINE_214} can print in this language (the two table rows); the face cuts read it, the game ignores it.",
+  "tokenWords": [
+    "鳴っています。",
+    "応答なし。"
+  ],
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "メインメニュー",
@@ -40,7 +44,7 @@
         "",
         "次は、メインメニューの「キーボックス解錠」を選んでください。",
         "",
-        "避難：各階で階段 A を見つけ、下へ降りてください。",
+        "避難：各階で階段 A への出口を見つけ、下へ降りてください。",
         "下の階へは階段 A で降ります。",
         "掲示の避難経路図は、VISITOR を手に持って読んでください。",
         "図が携帯に取り込まれます。"
@@ -163,6 +167,25 @@
         "次回訓練：{DRILL_MONTH}月{DRILL_DAY}日（{DRILL_WEEKDAY}）午前 10:00。"
       ],
       "sign": "R.M."
+    },
+    {
+      "index": "廊下の机に電話",
+      "date": "{DATE_NOW}",
+      "message": "廊下の机に電話をかける（内線214）。",
+      "head": [
+        {
+          "label": "内線:",
+          "value": "214"
+        },
+        {
+          "label": "回線:",
+          "value": "{LINE_214}"
+        }
+      ],
+      "body": [
+        "内線214は、ガラスの向こう、廊下の奥の机で鳴る。"
+      ],
+      "sign": "警備"
     }
   ],
   "list": {

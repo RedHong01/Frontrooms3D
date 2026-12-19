@@ -1,5 +1,5 @@
 {
- "_about": "Signed by narrative design (叙事设计, account B, local_12e8bc8c, 2026-12-11) from level design's 12-09 placeholders (account A, local_6d3db2ae) for Red's reception desk, on tutorial design's beats (research/tutorial/10_proposal.md section 3b), and Red's answer relayed by tutorial design: the cabinet locked at first and unlocked by an unlock step inside the computer (MAP_GENERATION.md 'Reception gate'; FrontRoomsMapWorld.ReceptionDesk.cs). Narrative design owns this file and replaces it whole; plain ASCII; the shape is interoffice.json's. Set 20 shows while the last guard's phone (the VISITOR) still lies on the guard's desk behind the counter; set 21 with it in the hand, where opening memo 0 (the visitor's pass) signs in and opening memo 1 (Unlock key cabinet) unlocks the cabinet, so those two stay first and in that order in set 21; it stays after the unlock (one set with the phone in the hand, so the phone files each memo once). The two building memos are interoffice.json's, word for word. Layout limits (the C20 block type, 80 cells): MAIN headline at most 6 characters, its second line at most 8. Languages: WorldText/<code>/Terminal/Content/ copies built by narrative's build_terminal_langs.py.",
+ "_about": "Signed by narrative design (叙事设计, account B, local_12e8bc8c, 2026-12-11) from level design's 12-09 placeholders (account A, local_6d3db2ae) for Red's reception desk, on tutorial design's beats (research/tutorial/10_proposal.md section 3b), and Red's answer relayed by tutorial design: the cabinet locked at first and unlocked by an unlock step inside the computer (MAP_GENERATION.md 'Reception gate'; FrontRoomsMapWorld.ReceptionDesk.cs). Narrative design owns this file and replaces it whole; plain ASCII; the shape is interoffice.json's. Set 20 shows while the last guard's phone (the VISITOR) still lies on the guard's desk behind the counter; set 21 with it in the hand, where opening memo 0 (the visitor's pass) signs in and opening memo 1 (Unlock key cabinet) unlocks the cabinet, so those two stay first and in that order in set 21; it stays after the unlock (one set with the phone in the hand, so the phone files each memo once). The two building memos are interoffice.json's, word for word. Layout limits (the C20 block type, 80 cells): MAIN headline at most 6 characters, its second line at most 8. Languages: WorldText/<code>/Terminal/Content/ copies built by narrative's build_terminal_langs.py. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows).",
  "program": "VISITOR REGISTER",
  "titles": {
   "main": "Main Menu",
@@ -40,7 +40,7 @@
     "",
     "Next: Unlock key cabinet, on the main menu.",
     "",
-    "Evacuation: on every floor find Stair A and go down.",
+    "Evacuation: on every floor find the EXIT to Stair A and go down.",
     "Stair A is the way down.",
     "Read the posted evacuation plan with the VISITOR in hand:",
     "the plan copies to it."
@@ -96,7 +96,7 @@
     "",
     "Lift it to look at the plan. Put it away to use your hands.",
     "",
-    "Its battery is low. There is a charger at the security post downstairs."
+    "Its battery is low. There is a charger at the security desk downstairs."
    ],
    "sign": "Night shift"
   },
@@ -163,6 +163,25 @@
     "Next drill: {DRILL_WEEKDAY}, {DRILL_MONTH} {DRILL_DAY}, at 10:00 AM."
    ],
    "sign": "R.M."
+  },
+  {
+   "index": "Call hall desk",
+   "date": "{DATE_NOW}",
+   "message": "Call the hall desk, ext. 214.",
+   "head": [
+    {
+     "label": "EXT.:",
+     "value": "214"
+    },
+    {
+     "label": "LINE:",
+     "value": "{LINE_214}"
+    }
+   ],
+   "body": [
+    "Ext. 214 rings the desk at the far end of the hall behind the glass."
+   ],
+   "sign": "Security"
   }
  ],
  "list": {
@@ -196,8 +215,8 @@
     "document": "Stair keys, lower floors",
     "owner": "Each",
     "pages": "Long",
-    "status": "At each post",
-    "message": "Each floor's stair key hangs at that floor's security post."
+    "status": "At each desk",
+    "message": "Each floor's stair key hangs at that floor's security desk."
    }
   ]
  },

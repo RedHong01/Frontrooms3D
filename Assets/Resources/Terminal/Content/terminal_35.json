@@ -1,0 +1,131 @@
+{
+  "_about": "The last guard's memo for B6 (floor 7): content key 35, dealt by \u5173\u5361\u8bbe\u8ba1 (FrontRoomsMapWorld.OfficeTerminals.cs, OfficeGuardSet) to the floor's first office terminal met; the story line of 2026-12-17 (Red in the coordinator's chat: \"\u5c31\u8fd9\u4e48\u6539\"; MAP_GENERATION.md \"The last guard's memos\"). English draft by \u5173\u5361\u8bbe\u8ba1 (map_events, account E), UNSIGNED: narrative design signs or rewrites it and replaces this file whole. One memo: his note, signed Night shift (the reception's set 21 note). {GUARD_HINT} and {GUARD_RUN} are the game's tokens (FrontRooms3DGame.Anomalies.cs GuardToken, through FrontRoomsTerminalContent.TokenSource): the floor's own hint from its plan, and a Run! warning where Run! rooms can come (else empty). The phone files it as memo:terminal_35:0 with body line 3 (the hint) as its note. Plain ASCII only.",
+  "program": "OFFICE MEMO",
+  "titles": {
+    "main": "Main Menu",
+    "doc": "Read Memo",
+    "list": "Print Queue",
+    "help": "Help"
+  },
+  "main": {
+    "headline": "MEMOS",
+    "second": "{UNREAD} UNREAD",
+    "secondNone": "ALL READ",
+    "listItem": "Print queue",
+    "listMessage": "See what is waiting at the printer.",
+    "helpItem": "Help",
+    "helpMessage": "See which keys do what."
+  },
+  "memos": [
+    {
+      "index": "Night shift       Last note",
+      "date": "{DATE_NOW}",
+      "message": "Read the note the night guard left.",
+      "head": [
+        {
+          "label": "FROM:",
+          "value": "Night shift"
+        },
+        {
+          "label": "TO:",
+          "value": "Day shift"
+        },
+        {
+          "label": "DATE:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "RE:",
+          "value": "Last note"
+        }
+      ],
+      "body": [
+        "This is my last note. The floors below this one are on no plan I have.",
+        "I am going down anyway. Somebody has to reset the panel.",
+        "If you are reading this, you are doing better than I did.",
+        "{GUARD_HINT}",
+        "",
+        "Keep the VISITOR. Keep going down. Keep out of the dark rooms."
+      ],
+      "sign": "Night shift"
+    }
+  ],
+  "list": {
+    "heading": "Queue: MAIN            Printer: LASER 2         Status: Printing",
+    "columns": [
+      "Job",
+      "Document",
+      "Owner",
+      "Pages",
+      "Status"
+    ],
+    "jobs": [
+      {
+        "job": "0412",
+        "document": "Fire drill notice",
+        "owner": "R.M.",
+        "pages": "2",
+        "status": "Printing",
+        "message": "Printing page 2 of 2."
+      },
+      {
+        "job": "0413",
+        "document": "Key sign-out sheet",
+        "owner": "D.K.",
+        "pages": "1",
+        "status": "Waiting",
+        "message": "Waiting for the printer."
+      }
+    ]
+  },
+  "help": {
+    "heading": "Keys",
+    "rows": [
+      {
+        "action": "Move",
+        "text": "Choose an item"
+      },
+      {
+        "action": "Side",
+        "text": "Previous or next"
+      },
+      {
+        "action": "Select",
+        "text": "Open the chosen item"
+      },
+      {
+        "action": "Page",
+        "text": "Previous or next page"
+      },
+      {
+        "action": "Cancel",
+        "text": "Back one step"
+      },
+      {
+        "action": "Exit",
+        "text": "Leave {PROGRAM}"
+      },
+      {
+        "action": "Help",
+        "text": "This help"
+      }
+    ]
+  },
+  "words": {
+    "help": "Help",
+    "select": "Select",
+    "cancel": "Cancel",
+    "exit": "Exit",
+    "page": "Page",
+    "softSelect": "Enter",
+    "softCancel": "Cancel",
+    "softHelp": "Help",
+    "more": "More:",
+    "memoOf": "Memo {N} of {M}"
+  },
+  "refusals": {
+    "notAuthorized": "Not authorized: only the owner of a job can change it.",
+    "topOfData": "Top of folder: no earlier memos.",
+    "bottomOfData": "End of folder: no more memos."
+  }
+}

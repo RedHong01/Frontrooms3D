@@ -50,12 +50,15 @@ sealed class FrontRoomsKitImporter : AssetPostprocessor
         // one skinned body that flies them (FrontRoomsRunRestack). The phone in hand (FrontRoomsPhoneBody.ModelName and
         // its alternates) is readable because its interim shell narrows the handset's side bands at run time when the
         // screen is too narrow for the whole body (PHONE_SCREEN_SPEC 10, FrontRoomsPhoneBody.SqueezeShell); a new
-        // ModelName reimports through its own meta. Every other kit stays GPU-only.
+        // ModelName reimports through its own meta. The desk phones (Kit_DeskPhone, Kit_DeskPhone_Corded) are readable because a
+        // ringing phone's handset is split out of the kit mesh at run time to rattle in its cradle (FrontRoomsDeskPhoneRing, 2026-12-17).
+        // Every other kit stays GPU-only.
         var stem = Path.GetFileNameWithoutExtension(assetPath);
         importer.isReadable = (stem.StartsWith("Kit_DoorLeafBreak_", System.StringComparison.Ordinal) && stem.Contains("_Deb"))
             || FrontRoomsStationPaper.IsDatedKit(stem)
             || stem.StartsWith(FrontRoomsRunRestack.KitPrefix, System.StringComparison.Ordinal)
-            || stem.StartsWith(FrontRoomsPhoneBody.ModelName, System.StringComparison.Ordinal);
+            || stem.StartsWith(FrontRoomsPhoneBody.ModelName, System.StringComparison.Ordinal)
+            || stem.StartsWith(FrontRoomsDeskPhoneRing.KitPrefix, System.StringComparison.Ordinal);
         importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
 
         var sidecar = Path.ChangeExtension(assetPath, ".json");

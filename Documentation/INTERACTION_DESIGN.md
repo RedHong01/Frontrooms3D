@@ -268,3 +268,52 @@ The desktop autopilot covers Game.cs: `-autopilotExit 2554`.
 
 Results: iPhone 205/0 and iPad 205/0 (2026-10-29).
 
+---
+
+## W7 on the phone · RULES · RECORD (Red, 2026-12-17)
+
+Red in 总控's chat, 12-17 00:1x, quoting two proposals and then "就这么改":
+- "重新打开 W7：敌人靠近时，办公室的 CRT 和你的手机屏出现干扰。……Jinqi 自己也提过“它来时手机闪屏”。这样你的玩家体验目标第 1 条才能成立：玩家知道停下来看地图有代价，还是停下来看了。"
+- "加跨局保留的东西。最深纪录、手机里的规则图鉴。一个无尽往下走的游戏需要这个。"
+
+### The phone breaks up when it is near (W7, the phone half)
+
+1. **One cue, one meaning.** The phone reads the signal the office CRTs read (`FrontRoomsInterference`, 游戏视觉's: Level 0.4 at warning stage 1, 1 at stage 2 or a lock-on; the shared tears at stage 2; Soft under REDUCE FLASHING). It says near and nearer, never where (rule 11), and only as noise on its own glass.
+2. **Two kinds of band, one look** (`FrontRoomsPhoneNoise`): a light band of its own below stage 2 (one dot of shift, a quarter to a third of its ink dropped, every 1.8 to 3.2 s), and at stage 2 only a strong band with each shared tear (two or three dots, about half the ink, across the glass in the tear's 0.42 s), so the CRTs and the phone break up together; a band of its own there could start within 0.9 s before a tear and make the phone miss it.
+3. **The look grows from the screen's own parts** (rule 9): a band of rows rolls down the glass, its rows shifted by whole dots as PlanGarbled shifts its bands (spec 7.5), some ink dropped, a dotted row at each edge in the landing tick's dots (spec 6.1), through the panel's own response (spec 2.4). The panel's ink and field only; the strip and the docked screen keep still.
+4. **A cost, never a lockout.** A band crosses in at most 0.5 s; between bands the map is clean. No band starts while the phone is down or the world is held (the reader, a pause).
+5. **Photosafety.** Two bands never start within 0.9 s of each other, so no part of the glass changes more than about once a second (WCAG 2.3.1: three flashes a second). The dropped ink is scattered, never stripes. REDUCE FLASHING and REDUCE SCREEN EFFECTS: no motion; still snow instead, a few dots and dotted streak rows on the clear field and never within a dot of the ink, in steps of the level, changed at most once a second, each step the last one's dots plus more. (Dropping ink was tried first: even 14 % of it read E as F, M as N and 0 as 6, since the face's strokes are one dot wide.) The reader holds the world, so its page stays clean.
+6. It goes over the mask at upload (`FrontRoomsPhoneCanvas.Upload`), so the page, the deal and every hit test stay as drawn.
+
+### RULES, kept across runs
+
+1. **`FrontRoomsCodex.Learn(FrontRoomsRule)`**: one line for any line's event, idempotent, true only the first time ever; saved in PlayerPrefs (`FrontRooms.Codex.Learned`, the order learned; `FrontRooms.Codex.Unread`). `FrontRoomsRule` is append-only, saved by number.
+2. **Seven rules** (English drafts; nine languages as AI drafts marked UNSIGNED until 叙事设计 signs them):
+   - IT COMES TO SOUND. (this line: a noise of the player's brought it and the player saw it come within 12 s, or the call that caught them was a noise of theirs: learned at `End`, before the caught card is laid)
+   - WHERE THE LIGHTS ARE OUT, IT HAS BEEN. (this line: a circuit it darkened went out in the player's sight)
+   - CLOSE DOORS BEHIND YOU. (this line: the player held a door against it, or saw it stop to open one; the placard's own words)
+   - AN ALARM ZONE TRIPS THE ALARM. MAKE FOR THE LIT DOOR. (the Run! line, at the first trip)
+   - HIDE WHEN IT COMES. (躲藏; TR15 asks: only from a hide with the Relay on the map)
+   - IT GOES TO A RINGING PHONE. (一楼遭遇, the floor-1 set piece or a ringing-phone anomaly; TR15 asks: only once the ring was heard or seen, with TR14)
+   - IT MAKES ITS ROUNDS. NOISE BRINGS IT STRAIGHT TO YOU. (TR19, 2026-12-17, `FrontRoomsRule.MakesItsRounds`; the director's line, at a sweep the player perceived; English signed by 叙事设计 12-17: the guard's own idiom, NOISE as the player's own)
+3. **Where it shows: a RULES page in DOCUMENTS, read in the reader** (not a fourth soft key: four keys would leave every language's keys with words or icons alone, spec 6.1). It lists once a rule is shown or a record stands below LEVEL 0. Its place line reads `2 OF 7 · RECORD B4`; the reader lists the rules in the order learned, numbered, the rest as `? ? ?`. It stands under the run's pages until a rule learned in the run is released (item 4), then over the pages filed so far, its card dealt in as a filing's; its unread dot (and the heading's `1 NEW`) stays from run to run until it is opened, and while it is unread the DOCS soft key carries the same dot on every page, in its icon's place (or before its word when the keys drop their icons).
+4. **Each rule named at the next safe moment** (TR15, 教程设计's 12-17 review, P0; rule 11: nothing at the moment of a Relay event). `Learn` stores a rule at once but holds it from every screen. The held rules come out (`FrontRoomsCodex.Release`; `FrontRoomsCodexLines` says them) at:
+   - **the next landing:** the flash line shows the record line, then `RULE · IT COMES TO SOUND.` for each rule learned since the last landing, 4 s each, one after another as the flash line comes free;
+   - **the caught card:** its alarm log names one rule before NEXT, `RULE: IT COMES TO SOUND.` (both labels' English signed by 叙事设计 12-17), the newest held at the catch (the one the catch taught, else the last learned since the landing), on desktop and touch alike (the colons in one column); any other held rule goes to the phone unread;
+   - **the next run's start** (a run quit to the title): silently, unread.
+   Until then nothing shows it: not the RULES page, its count, its dots, nor a card dealt in while DOCUMENTS is up. It is the view's own document, never filed in the records (a filing marks the room it was read in).
+
+### RECORD, kept across runs
+
+1. **`FrontRoomsRecord`**: the deepest floor any run reached (`FrontRooms.Record.Deepest`, 1 = LEVEL 0), set at every floor change (`FrontRoomsPhoneHost` hears MapRunStarted and FloorChanged; no phone needed).
+2. **Title:** one more legend row, `RECORD B4`, under the keys and the door lesson, the same face, paper, keyline and deal (desktop `FrontRooms3DGame`, handheld `FrontRoomsTouchControlsView`), once some run got below LEVEL 0.
+3. **Phone:** the RULES page's place line.
+4. **Landings:** each floor's arrival flashes `B3 · RECORD B4` in the flash line (paper and keyline, no card), or `B5 · NEW RECORD` past the record the run started with; nothing on a first run. The ID plates are baked from glyph atlases with 0-9 and B only, and the stair's `StencilPainter` hook waits for 平面视觉's numeral, so the line is the HUD's.
+5. A clone that plays carries a private productName (RULES 18): test prefs never reach Red's.
+
+### Verification
+
+- Gate: Roslyn macOS + iOS, 0 errors (`fr gate`, both packages; 12-17 TR15/TR19: `land_rule7`, `land_rule_moments`).
+- Capture pass, 2026-12-17 (clone `proj_r6unfold`, the clone-only harness `FrontRoomsCodexShot`, silent, a private productName, the codex and the record in memory only, 游戏视觉's staged `w7_signal` forced to stage 2), desktop 1920 × 1080 and iPhone 16 Pro, in the shot format: `~/FrontRoomsInteractionWork/codex/shots/framed/` (`w7_codex_record_desktop1080.jpg`, `w7_codex_record_iphone16pro.jpg`, `w7_glass_zoom_desktop1080.jpg`). The title's RECORD row (desktop third legend row; handheld under the legend), the landing flash `B3 · RECORD B4`, a strong band with the shared tear (level 1.00, tear 2, rows 32-62), DOCUMENTS with RULES (`1 NEW`, the unread dot, `3 OF 6 · RECORD B4`), the RULES reader. One finding, fixed and run once more: REDUCE FLASHING's first still variant dropped ink and misread words (above); the snow keeps every word whole.
+- The handset's 3D body does not draw into a batch texture render, so in these shots the dots stand over the world; in play they stand on the panel.
+- TR15 / TR19 check, 2026-12-17 (clone `proj_r6unfold`, the clone-only harness `FrontRoomsRuleMomentsShot`, silent, English, the codex and the record in memory only): logic 18 of 18 (a learn is held and changes nothing shown; the landing's lines in order, record 3 s then RULE 4 s; release once; MarkRead keeps a held rule unread; the caught log `LOCATED / RULE / NEXT` in one colon column, the newest held rule; a record the codex never saw draws its own lines; a run's start lets held rules out silently; rule 7 is the seventh), then desktop 1920 × 1080 and iPhone 16 Pro: the landing's record and RULE lines, the DOCS key's dot, DOCUMENTS with RULES (`3 OF 7`), the caught card's RULE line, PASS, in the shot format: `~/FrontRoomsInteractionWork/codex/tr15/shots/framed/` (`tr15_rule_moments_desktop1080.jpg`, `tr15_rule_moments_iphone16pro.jpg`, `tr15_zoom_desktop1080.jpg`). The first run stalled on synchronous shader compiles (the harness had async compilation off); the rerun compiles asynchronously and waits for it.

@@ -1,0 +1,133 @@
+{
+  "_about": "AI draft (map_events 2026-12-17) of terminal_30.json in es, UNSIGNED until narrative design signs it.",
+  "program": "OFFICE MEMO",
+  "titles": {
+    "main": "Menú principal",
+    "doc": "Leer memorando",
+    "list": "Cola de impresión",
+    "help": "Ayuda"
+  },
+  "main": {
+    "headline": "MEMORANDOS",
+    "second": "{UNREAD} SIN LEER",
+    "secondNone": "TODO LEÍDO",
+    "listItem": "Cola de impresión",
+    "listMessage": "Ver qué espera en la impresora.",
+    "helpItem": "Ayuda",
+    "helpMessage": "Ver qué hace cada tecla."
+  },
+  "memos": [
+    {
+      "index": "Turno de noche    Bajé",
+      "date": "{DATE_NOW}",
+      "message": "Leer la nota que dejó el vigilante nocturno.",
+      "head": [
+        {
+          "label": "De:",
+          "value": "Turno de noche"
+        },
+        {
+          "label": "Para:",
+          "value": "Turno de día"
+        },
+        {
+          "label": "Fecha:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "Ref.:",
+          "value": "Bajé"
+        }
+      ],
+      "body": [
+        "El panel de alarmas de arriba marcó una avería en las plantas de abajo.",
+        "Bajé por la escalera A a revisar. Dejé mi teléfono VISITOR en el puesto.",
+        "Cada planta de aquí abajo tiene un puesto de seguridad con un armario de llaves.",
+        "{GUARD_HINT}",
+        "",
+        "Las cámaras de los pasillos aún transmiten a los terminales. Si en uno se ve de espaldas,",
+        "es que ya pasó antes por ahí. Yo di vueltas en círculo dos veces.",
+        "Dejaré una nota como esta en cada planta por la que pase."
+      ],
+      "sign": "Turno de noche"
+    }
+  ],
+  "list": {
+    "heading": "Cola: MAIN             Impresora: LASER 2       Estado: Imprimiendo",
+    "columns": [
+      "N.º",
+      "Documento",
+      "Dueño",
+      "Págs.",
+      "Estado"
+    ],
+    "jobs": [
+      {
+        "job": "0412",
+        "document": "Aviso de simulacro",
+        "owner": "R.M.",
+        "pages": "2",
+        "status": "Imprimiendo",
+        "message": "Imprimiendo página 2 de 2."
+      },
+      {
+        "job": "0413",
+        "document": "Registro de salida de llaves",
+        "owner": "D.K.",
+        "pages": "1",
+        "status": "En espera",
+        "message": "Esperando la impresora."
+      }
+    ]
+  },
+  "help": {
+    "heading": "Teclas",
+    "rows": [
+      {
+        "action": "Move",
+        "text": "Elegir un elemento"
+      },
+      {
+        "action": "Side",
+        "text": "Anterior o siguiente"
+      },
+      {
+        "action": "Select",
+        "text": "Abrir el elemento elegido"
+      },
+      {
+        "action": "Page",
+        "text": "Página anterior o siguiente"
+      },
+      {
+        "action": "Cancel",
+        "text": "Retroceder un paso"
+      },
+      {
+        "action": "Exit",
+        "text": "Salir de {PROGRAM}"
+      },
+      {
+        "action": "Help",
+        "text": "Esta ayuda"
+      }
+    ]
+  },
+  "words": {
+    "help": "Ayuda",
+    "select": "Elegir",
+    "cancel": "Cancelar",
+    "exit": "Salir",
+    "page": "Página",
+    "softSelect": "Enter",
+    "softCancel": "Cancelar",
+    "softHelp": "Ayuda",
+    "more": "Más:",
+    "memoOf": "Memorando {N} de {M}"
+  },
+  "refusals": {
+    "notAuthorized": "Sin autorización: solo el dueño de un trabajo puede cambiarlo.",
+    "topOfData": "Inicio de la carpeta: no hay memorandos anteriores.",
+    "bottomOfData": "Fin de la carpeta: no hay más memorandos."
+  }
+}

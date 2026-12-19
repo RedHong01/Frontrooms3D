@@ -120,14 +120,30 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
     public static class Strings
     {
         public const string Locked = "LOCKED";
-        public const string NeedsKey = "NEEDS STAIR KEY";
+        /// <summary>TR16 (narrative 2026-12-17; research/tutorial/20_requests.md TR16): line 2 on a door the stair key opens, without it.
+        /// The lock says where its key is, in the words the plan (SECURITY DESK (KEY), KEY AT SECURITY DESK), the phone's map and the
+        /// reception doors already use: on LEVEL 0 the desk the run began at (NeedsKey), on a B floor this floor's own desk
+        /// (NeedsKeyBelow; every floor's stair key hangs at its own desk). NeedsKeyFor picks one by the lock's floor token. Was
+        /// "NEEDS STAIR KEY", which never said where: the door key alone opens the reception, so this line is the one place that
+        /// can send a player back for the stair key.</summary>
+        public const string NeedsKey = "STAIR KEY AT SECURITY DESK";
+        public const string NeedsKeyBelow = "STAIR KEY AT THIS FLOOR'S SECURITY DESK";
         public const string Unlock = "E  \u00B7  UNLOCK";
         public const string HasKey = "STAIR KEY";
         /// <summary>Line 1 on a broken door; line 2 WontShut shows only during the 0.55 s won't-shut reaction (#29).</summary>
         public const string Broken = "BROKEN";
         public const string WontShut = "WON'T SHUT";
         public const string PanelKey = "STAIR KEY";
-        public const string PanelMeta = "OPENS THE STAIR DOOR";
+        /// <summary>TR16: one name for the goal. The key names its door as the door shows it: EXIT, the lit sign over it, and STAIR A,
+        /// the plate on its leaf (also the fob's window, the plan's label, the phone's room and the key register's hook 11). Was
+        /// "OPENS THE STAIR DOOR", a name the door never shows.</summary>
+        public const string PanelMeta = "OPENS EXIT \u00B7 STAIR A";
+        /// <summary>TR19 (narrative 2026-12-17): the panel's line 2 at each stair key's take, on every floor, until it has been in view
+        /// TakeLineSeconds; then it cross-fades to PanelMeta. The take is the silent alarm's call (FrontRooms3DGame.OnStationKeyTaken: a
+        /// device call to the take point): the key plate's SILENT ALARM: REMOVAL SIGNALS PANEL, said at the moment it happens, and the
+        /// caught card's ALARM: STAIR KEY REMOVED (TR5) is its log. Words about the alarm the player set off, never the Relay's place or
+        /// state (rule 11).</summary>
+        public const string TakeLine = "SILENT ALARM TRIPPED";
         /// <summary>TWO-KEYS (RG7; the words are narrative's RG5 placeholders, each a row for the nine language tables): line 2
         /// on a locked reception door without the door key, on EVERY input (parity, tutorial design 2026-11-22); line 2 with it; the door
         /// key's panel label and meta.</summary>
@@ -140,6 +156,14 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         public const string ReadFallback = "E  \u00B7  READ";
         public const string ExamineFallback = "E  \u00B7  EXAMINE";
     }
+
+    /// <summary>TR16: line 2's words on a stair-key lock without the key, by the lock's floor token (Identity.number: 0 = LEVEL 0,
+    /// n = Bn): on LEVEL 0 the security desk the run began at, on a B floor this floor's own desk.</summary>
+    public static string NeedsKeyFor(int floorToken) { return floorToken > 0 ? Strings.NeedsKeyBelow : Strings.NeedsKey; }
+
+    /// <summary>TR19: seconds the take line (Strings.TakeLine) is in full view (the panel in, the HUD up) before line 2 cross-fades
+    /// to PanelMeta, so a pause, a close-up or a shot's fade does not use it up.</summary>
+    public const float TakeLineSeconds = 4f;
 
     // ------------------------------------------------------------------ the sound cues (DECISIONS #34, with the sound line)
     /// <summary>
@@ -245,8 +269,8 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
 
     /// <summary>stream_feedback (2026-11-12): every frame, instead of SetAim, while the crosshair is on a door that does not open by
     /// default (FrontRoomsLockedDoor: no key opens it). The padlock as on any locked door (this floor's token, <paramref name="id"/>),
-    /// line 1 LOCKED and no line 2: NEEDS STAIR KEY would send the player for a key that does not open it. The reaction to a try
-    /// (NoKey: the tug and its cue) is the same.</summary>
+    /// line 1 LOCKED and no line 2: naming the stair key's desk (NeedsKeyFor) would send the player for a key that does not open it.
+    /// The reaction to a try (NoKey: the tug and its cue) is the same.</summary>
     public void SetAimLockedDoor(Identity id) { SetAim(Aim.Locked, id, false, FrontRoomsLockedDoor.Prompt); }
 
     /// <summary>The map's AimKind as a crosshair state (grammar sec. 2 / sec. 4): Locked and LockedHaveKey = the padlock,
@@ -1047,7 +1071,8 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
             var i = H.aimId;
             if (!geoSet || !id.Equals(i)) { geo = HM.GeoOf((HM.Shape)(int)i.shape); geoSet = true; }
             id = i; haveKey = H.aimHaveKey; lockText = LockText(H.aimText);
-            H.SetLines(Aim.Locked, haveKey, lockText, -1);
+            // TR16: the lines carry the lock's floor token, so line 2 names this floor's desk (NeedsKeyFor) and is written again when it changes
+            H.SetLines(Aim.Locked, haveKey, lockText, id.number);
             fade = ReduceMotion; fresh = true; fa = 0f;
             lockIn = true; u = u0 = 0f; tDir = now; textA = text0 = 0f; tText = now;
             tDeny = -99f; unlocking = false;
@@ -1083,7 +1108,7 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         public override bool Step(float now, bool aimed, bool waiting)
         {
             // (a dwell hold, #39 (2), keeps this door's lines: the aim it would read has left)
-            if (aimed && !H.dwellHold && (H.aimHaveKey != haveKey || LockText(H.aimText) != lockText)) { haveKey = H.aimHaveKey; lockText = LockText(H.aimText); H.SetLines(Aim.Locked, haveKey, lockText, -1); }
+            if (aimed && !H.dwellHold && (H.aimHaveKey != haveKey || LockText(H.aimText) != lockText)) { haveKey = H.aimHaveKey; lockText = LockText(H.aimText); H.SetLines(Aim.Locked, haveKey, lockText, id.number); }
             if (unlocking) return StepUnlock(now, aimed, waiting);
             // #19: the tug holds the dot until its 0.50 s window ends, then the leave starts
             var want = aimed || (lockIn && DenyOn(now));
@@ -1617,8 +1642,9 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         {
             // stream_feedback: a door that does not open by default says LOCKED alone (SetAimLockedDoor).
             // TWO-KEYS (RG7, parity): a reception door names the door key's place, and the door key, on every input
+            // TR16: any other lock names where the stair key is, by the lock's floor token (LEVEL 0 or this B floor's security desk)
             var reception = string.Equals(linesText, FrontRoomsMapWorld.ReceptionLockedPrompt, StringComparison.Ordinal);
-            if (!linesHaveKey) { a = FrontRoomsLanguage.T(Strings.Locked); two = string.Equals(linesText, FrontRoomsLockedDoor.Prompt, StringComparison.Ordinal) ? "" : FrontRoomsLanguage.T(reception ? Strings.ReceptionNeedsKey : Strings.NeedsKey); }
+            if (!linesHaveKey) { a = FrontRoomsLanguage.T(Strings.Locked); two = string.Equals(linesText, FrontRoomsLockedDoor.Prompt, StringComparison.Ordinal) ? "" : FrontRoomsLanguage.T(reception ? Strings.ReceptionNeedsKey : NeedsKeyFor(linesNumber)); }
             else
             {
                 two = FrontRoomsLanguage.T(reception ? Strings.DoorHasKey : Strings.HasKey);
@@ -1883,6 +1909,8 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
     void StartFlight(float now)
     {
         panelId = flightId;
+        // TR19: a stair key's take says its consequence in line 2 (Strings.TakeLine) until it has been seen (StepPanel)
+        if (!flightId.door) { takeLine = true; takeShown = 0f; takeSwapT = -99f; panelWordsDirty = true; }
         gestureOn = false; gestureCancel = false; gestureQueued = false; tGesture = -99f;
         cueFlight = cueLand = true;   // #34: StepPanel raises both, as the flight leaves and lands (or the fade-in starts and ends)
         if (ReduceMotion)
@@ -1977,7 +2005,7 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
             panelWordsDirty = false;
             homeWordsDoor = panelId.door;
             labelKey.text = FrontRoomsLanguage.T(homeWordsDoor ? Strings.DoorPanelKey : Strings.PanelKey);
-            meta.text = FrontRoomsLanguage.T(homeWordsDoor ? Strings.DoorPanelMeta : Strings.PanelMeta);
+            meta.text = FrontRoomsLanguage.T(homeWordsDoor ? Strings.DoorPanelMeta : takeLine ? Strings.TakeLine : Strings.PanelMeta);
         }
         var H = canvasRect.rect.height;
         Vector2 slot; float s1;
@@ -2051,6 +2079,20 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
             var lc = labelOutline.effectColor; lc.a = FrontRoomsHudStyle.OutlineTapAlpha * lw; labelOutline.effectColor = lc;
         }
         labelRect.anchoredPosition = new Vector2(HM.P4LabelDx * (1f - labA) * pS, 0f);
+        // TR19: the take line counts only time in full view (line 2 in, the panel up); then line 2 fades out over HM.FadeSeconds,
+        // turns to PanelMeta and fades in over HM.FadeSeconds (an alpha change only, as under Reduce Motion; no blink)
+        if (takeLine && !homeWordsDoor && takeSwapT < -98f)
+        {
+            if (metaA >= 1f && panelGroup.alpha >= .99f) takeShown += dt;
+            if (takeShown >= TakeLineSeconds) takeSwapT = now;
+        }
+        if (takeSwapT > -98f)
+        {
+            var r = (now - takeSwapT) / HM.FadeSeconds;
+            if (r >= 1f && takeLine) { takeLine = false; meta.text = FrontRoomsLanguage.T(homeWordsDoor ? Strings.DoorPanelMeta : Strings.PanelMeta); }
+            metaA *= r < 1f ? 1f - HM.Clamp01(r) : HM.Clamp01(r - 1f);
+            if (r >= 2f) takeSwapT = -99f;
+        }
         metaGroup.alpha = metaA;
         // textures at the density the glyph is drawn at
         var gpx = scf * Mathf.Max(sx, sy);
@@ -2086,6 +2128,11 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
     // its own (a door key taken second fades in here, 0.15 s, as under Reduce Motion; it leaves at the unlock, 0.15 s). Built on
     // first use; nothing is allocated per frame after that.
     bool slot2Want, homeWordsDoor, panelWordsDirty;
+    // TR19: the take line (Strings.TakeLine) is line 2 from a stair key's take until the swap; takeShown its seconds in full view;
+    // takeSwapT when line 2 began its cross-fade to PanelMeta (-99: none)
+    bool takeLine; float takeShown, takeSwapT = -99f;
+    /// <summary>TR19, harness and checks: line 2 of the home panel shows the take line (Strings.TakeLine) now.</summary>
+    public bool TakeLineShowing => takeLine && ps != PS.Hidden && !homeWordsDoor;
     float homeLeaveT = -99f;
     RectTransform panel2Root, content2, glyph2; CanvasGroup panel2Group;
     Text label2, meta2;

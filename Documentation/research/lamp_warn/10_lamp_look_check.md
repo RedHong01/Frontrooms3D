@@ -316,3 +316,75 @@ Rewritten with verdicts in `W/vl_pending/c10_lamps.md` (slot images largest firs
   - the verify stage's own scripts and decoded frames: `W/lamp_warn_c10/verify_v2/`.
 
   Work files are in `W/lamp_warn_c10/analysis_v2/` and `analysis_v3/`.
+
+## 12-18 proposal: a warning that frightens, and a room that goes wrong (Red's final round; PROPOSAL, nothing built)
+
+游戏视觉 (E, local_e781f716), 2026-12-18 23:xx. Routed by 周志 · 课程交付 (E, local_bfb187e4), `Takeover_2026-10-18/briefs/visual.md` 23:12. Same round to 教程设计, 关卡设计, 声音设计. Rules of the round: propose only; no edit to main's code, no `fr land`, no Unity build until Red says 批准落地 in this line's chat; a prototype, if any, brief and run once.
+
+**Red, 2026-12-18 ~23:00, course chat, voice-typed (verbatim):** "在我的老师进行试玩的时候目前没有很明确的说这个 hunter 正在去追逐这个玩家，很多玩家是感受不到 hunter 正在前来的。" … "然后并且灯光的闪烁的时候也应该更加恐怖，更加比如说对应区域应该更 abnormal 一些。"
+
+### P0. What the game does today (main, read 12-18)
+- **Near (W1-B, since 12-11, the default form):** while the hunter's WarnStage is 1 or 2, every live lamp of the player's room set sags together to x0.30-0.40 (attack 0.08 s, hold 1.0-1.5 s, release 0.5 s), one sag per burst, bursts 3-6.5 s apart at stage 1, 2.5-4 s at stage 2; the hum groans with it (声音设计); the lens dims harder than the light (`_FR_LampDip`, k 2.5, `FrontRoomsSurface.shader`). Reduce flashing: one slow sag to x0.50. Code: `FrontRoomsMap/FrontRoomsWarnLamps.cs` (关卡设计's file, 系统设计's numbers: `research/relay_pursuit/50_lamp_territory.md` 3.1).
+- **Its ground (the shed, landed 12-16):** where it lingers a 4 x 4-cell circuit goes fully off with a clack, and this line's 1980s twin-head emergency units lay warm hard pools (`FrontRoomsTerritoryLamps.cs`, `Rendering/Shed/FrontRoomsShedLook.cs`).
+- **Around the player during a warning, everything else gets calmer:** M1 holds the room's Stutter and Failing lamps steady, M2 stops the Dead lamps' strikes, and the wallpaper's own motion stops on its K00 frame for the arrows (`FrontRoomsPrintDriver.cs`: "while any hold is set (warning stage >= 1 ...) the live mix fades to 0"). So at the moment of danger the only change is a smooth dim of the same white light.
+
+### P1. Why it neither frightens nor reads
+1. **A smooth, symmetric dim reads as a dimmer, not as a fault.** Nothing struggles; the light is the same white, only less. Ambient decay has already taught "a dim tube is an old tube".
+2. **The room becomes quieter, not stranger** (M1, M2, the print held): the opposite of Red's "更 abnormal".
+3. **It is a level change only:** no colour, no air, no space; on a phone screen in a lit room 30-40 % of a lamp for a second is easy to miss (Jinqi relied on captions for the steps, 07:02-07:26).
+4. **Competing "clues" are brighter than the warning.** Jinqi chased the air's glinting dust motes twice ("我得研究一下这闪光是哪儿来的", 05:32, 11:04): `Lighting/FrontRoomsAir.cs` Glint (35 % of motes are flakes, gain x10). Rita asked about a stray light (20:05). Red's first learning: EVERY OBJECT LOOKED LIKE A CLUE. What did work: Rita, 11:40, "因为我看到那个规则说，如果变暗了，你就得赶紧走" (placard line 3).
+
+### P2. The proposal (same trigger as W1 today: no new information, so no new radar)
+
+**2.1 The light fights (the first burst of each warning episode; the later bursts keep 2.3's sag).**
+| t (s) | lamps of the room set (x their level) | reads as |
+|---|---|---|
+| 0 | hard dropout to x0.08 for 0.08-0.12 s, back to x0.6 | the arc lost |
+| 0.35-0.5 | sink over 0.25 s to x0.15-0.20 | the tube starving |
+| to 1.6-2.4 | held, with a slow uneven wobble of ±6 % at 0.4-0.8 Hz (under the 10 % flash step) | it struggles |
+| end | one restrike: up to x0.8 for 0.06 s, back to x0.2 for 0.15 s, then home over 0.35 s | it barely comes back |
+- Flashes: at most 2 opposing pairs in any 1 s window (the dropout, the sag; later the restrike), one episode's first burst only: under the 3 a second limit with margin. Measured before landing with the per-pixel method of this page (§1), Reduce flashing off and on, every lit room type.
+- **Reduce flashing:** no dropout, no restrike; one slow sag to x0.4 (0.6 s down, 1.2 s held, 0.8 s back), the colour of 2.2 eased over the same times.
+- Never fully off (off stays the ground's, 50_ 2.1); every lamp of the set together (all or none, as W1-B).
+
+**2.2 The tubes starve: a colour that no other light state uses.** While a burst holds (and, faintly, for the rest of the episode):
+- The cast light turns from the office white to a dim, cold pink-violet (a starved discharge; SP sRGB about (0.62, 0.42, 0.78) at the sag's depth), and the lens shows it: the tube's middle goes dark, its two ends glow orange (the cathode glow a real failing fluorescent tube shows at its ends).
+- Between bursts in the episode the room's lamps keep a trace of it (x0.85, 25 % of the tint, the ends faintly orange), so the room stays wrong while it is near; it clears 3-6.5 s after stage 0 (the print's quiet slot), so the clearing is never an all-clear tell.
+- One meaning per light state (50_ 2.1) holds: warm amber pools = its ground (the shed); red = EXIT and Run!; a single dim or dead white tube = age; **pink-violet with orange ends, the whole room at once = it is near.** No saturated red, so the red-flash rule is not touched.
+
+**2.3 The room goes wrong with it (the same room set, the same episode).**
+- A grade on the player's view while the episode runs: saturation -25 %, shadows pushed toward a green-violet cast, blacks crushed (contrast +), exposure -0.3 EV at the sag, a slightly tighter vignette; in over 1.5 s from the first burst, out over 2 s after the quiet slot. A post volume of its own (`FrontRoomsPost_Warn`), weighted by the episode, on every platform (a weight, no new pass).
+- Later, if Red wants more (not in the first build): the air thickens in the room (Lighting's haze density x1.5 in the set) and its dust stops drifting; a slow camera "breath" (0.5-1° FOV at 0.3 Hz, off under Reduce motion; `level_space/74_corridor_distortion.md` §10, the BREATH lens).
+- Sound (声音设计's, coordinated): the hum cuts out on the dropout, a starved-ballast buzz rises during the sag, a tick on the restrike; positional from the room's lamps, never 2D.
+
+**2.4 Danger here, not a clue to study.**
+- Room-wide and simultaneous: every lamp and every surface of the room, never one lamp, one object or a point.
+- Time-locked to the Relay: it comes only with W1's stage, leaves a few seconds after it.
+- Unpleasant to stay in: darker, sick colour, the hum gone: it pushes the player out, which is placard line 3 ("IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA").
+- No interactable grammar: no outline, glint, particle or object to walk up to; nothing in it takes E.
+- **Fewer false clues:** ask Lighting to take the glinting motes out of ordinary rooms (Glint off by default, or GlintGain x10 -> x2), since a sparkle is the one thing players walked toward. The dust itself can stay.
+
+### P3. Files and lines
+| Part | Files | Line |
+|---|---|---|
+| 2.1 the first burst's envelope, 2.2's episode trace and quiet slot (numbers) | `research/relay_pursuit/50_lamp_territory.md` 3.1, systems.json | 系统设计 (via `briefs/system.md`) |
+| the envelope in code, the starve value per lamp | `FrontRoomsMap/FrontRoomsWarnLamps.cs`; `FrontRoomsMapWorld.cs` (hot file: the lamp tick writes the light's colour and a lens value, a small hook) | 关卡设计 |
+| the lens look (dark middle, orange ends) | `Resources/Rendering/FrontRoomsSurface.shader` lens path (a uniform, no new keyword: no new variants to compile) | 游戏视觉 |
+| the grade | `Rendering/FrontRoomsPostStack.cs`, a new `Resources/Rendering/FrontRoomsPost_Warn.asset` | 游戏视觉 |
+| the sound | the hum bed, a ballast buzz, the restrike tick | 声音设计 |
+| fewer glints; the air later | `Lighting/FrontRoomsAir.cs` | Lighting (B) |
+| words: none needed (line 3 already says it) | | 叙事设计, 教程设计 informed |
+
+### P4. Risks
+- **Photosafety:** the envelope is built for at most 2 flashes in any second; it must pass this page's per-pixel check (Reduce flashing off and on) before it lands. If 关卡设计's answer to the same round makes bursts more frequent, only the episode's first burst carries the dropout, so the count does not grow with it.
+- **A radar (rule 11):** none of it adds information; it shows W1's stage more strongly. The episode's trace clears with the print's quiet slot, not on the stage-0 frame.
+- **Too much, too often:** a full struggle every 3-6.5 s would turn into noise; hence the first burst only, then sags.
+- **The shader:** a FrontRoomsSurface change recompiles its variants in every clone (the 12-09 LMDB crash came during such a compile); a uniform branch keeps the variant count unchanged.
+- **Comfort:** the grade and the colour are safe for motion; the camera breath is not in the first build and is off under Reduce motion.
+- **Cost:** a per-lamp colour and a post weight: no new pass; the lens term is a few ALU on lens pixels only.
+
+### P5. The test, once (rule 26), after Red's pick
+In clone `proj_unlock`, the harness forces one warning episode in two rooms (a Level 0 hall and an office): today's W1-B against the proposal, desktop and iPhone, Reduce flashing off and on; a 6-second film and a sheet for Red; the per-pixel flash check on the same frames. Nothing lands until Red's 批准落地.
+
+### P6. The decision for Red
+Should the warning **change colour** (A, recommended: the room's tubes starve to a dim pink-violet with orange ends, and the room's grade goes sick with them) or **stay white** (B: only darker and struggling, no colour, no grade)?

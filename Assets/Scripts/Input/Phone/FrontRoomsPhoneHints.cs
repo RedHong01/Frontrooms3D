@@ -80,8 +80,9 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
     }
 
     /// <summary>PHONE HINTS' write: OFF (<paramref name="learned"/> true) retires every keyboard and pad hint and A78's two touch
-    /// cues (L7, through the touch layer, which also restarts their counts), ON gives them all back. A menu action, so it saves
-    /// at once.</summary>
+    /// cues (L7, through the touch layer, which also restarts their counts), ON gives them all back. TR17 (2026-12-17): the map's
+    /// legend too (FrontRoomsPhoneLegend: OFF retires it, ON gives it back with its whole time; the read is unchanged). A menu
+    /// action, so it saves at once.</summary>
     public static void SetPhoneHintsTaught(bool learned)
     {
         for (var i = 0; i < Count; i++)
@@ -90,6 +91,7 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
             SetTaught((Hint)i, true, learned);
         }
         FrontRoomsTouchControls.SetPhoneCuesTaught(learned);
+        FrontRoomsPhoneLegend.SetTaught(learned);
         savePending = true;
         SaveIfPending();
     }

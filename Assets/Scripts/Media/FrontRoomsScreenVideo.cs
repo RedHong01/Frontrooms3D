@@ -267,7 +267,7 @@ public sealed class FrontRoomsScreenVideo : MonoBehaviour
         if (deskScreen) UpdateDeskStill(camera);
         else UpdateInspectTarget();
         // A still desk never asks the shared decoder to play.
-        var visible = !stillMode && terminalPicture == null && poweredOn && camera != null && surfaceRenderer.isVisible &&
+        var visible = !stillMode && terminalPicture == null && feedPicture == null && poweredOn && camera != null && surfaceRenderer.isVisible &&
             Vector3.Distance(camera.transform.position, surfaceRenderer.bounds.center) <= visibleDistance;
         if (visible != countedVisible)
         {
@@ -324,7 +324,7 @@ public sealed class FrontRoomsScreenVideo : MonoBehaviour
             // station-look-v1: a set powered off for good (the station TV at the take) offers no E at all.
             if (next != null && next.offForGood) next = null;
             // terminal: a terminal's E is its READ close-up (the EXAMINE extension), never TURN OFF.
-            if (next != null && next.terminalPicture != null) next = null;
+            if (next != null && (next.terminalPicture != null || next.feedPicture != null)) next = null;
         }
 
         focusedScreen = next;
@@ -485,7 +485,7 @@ public sealed class FrontRoomsScreenVideo : MonoBehaviour
         if (surfaceObject != null && !stillMode && WantsStill()) EnterStill(ResolveCamera());
     }
 
-    bool WantsStill() => deskInMaze && FrontRoomsStationPresence.FloorHasStation && terminalPicture == null;
+    bool WantsStill() => deskInMaze && FrontRoomsStationPresence.FloorHasStation && terminalPicture == null && feedPicture == null;
 
     /// <summary>Switches between the ad and the still frame when the floor's answer changes, only while nobody can see the screen.</summary>
     void UpdateDeskStill(Camera camera)
@@ -560,8 +560,9 @@ public sealed class FrontRoomsScreenVideo : MonoBehaviour
     internal void BindTexture(Texture texture)
     {
         // V4: a still desk keeps its still frame; the bank's RenderTexture (Register, OnEnable) never reaches it.
-        // terminal: a terminal keeps its own picture likewise.
-        if (terminalPicture != null) texture = terminalPicture;
+        // terminal: a terminal keeps its own picture likewise; the back feed wins over both while it runs.
+        if (feedPicture != null) texture = feedPicture;
+        else if (terminalPicture != null) texture = terminalPicture;
         else if (stillMode) texture = stillTexture;
         if (surfaceMaterial == null || texture == null) return;
         if (surfaceMaterial.HasProperty("_BaseMap")) surfaceMaterial.SetTexture("_BaseMap", texture);
@@ -718,6 +719,11 @@ public sealed class FrontRoomsScreenVideo : MonoBehaviour
     // Power and the warning language stay apart (section 3): nothing here reads LampLevel, the Warn overrides or WarnBurst
     // (the WarnBurst sag waits on Red's go for section 4 and is not built). The only change a screen ever makes is a power
     // change; its brightness never rises faster than a 1.5 s attack and it never goes above the steady picture's white.
+    // W7 (Red 2026-12-17, "重新打开 W7：敌人靠近时，办公室的 CRT 和你的手机屏出现干扰" -> "就这么改"; section 4 reopened): the
+    // desk CRTs and the terminals (AttachDesk: deskScreen) join the warning with interference, one meaning, "it is near",
+    // from FrontRoomsInterference's shader globals (the hunter's warning stage, never a lamp or a burst); here only the
+    // per-set switch _Interfere (1 on a desk screen, 0 on the station TV, the title TV and any other set: the broadcast beacon
+    // stays clean, C09) and the set's own seed _InterfereSeed (where its bars and tears fall). The look is the shader's.
     // A set that is off is dark glass: the picture surface swaps to one shared material with _BaseColor black (the RT trace
     // reads it as no emission) and the phosphor body shows under the faceplate; a flat screen shows the kit's own dark face.
 
@@ -790,6 +796,12 @@ public sealed class FrontRoomsScreenVideo : MonoBehaviour
     static readonly int SignalId = Shader.PropertyToID("_Signal"), StillId = Shader.PropertyToID("_Still"), LinesId = Shader.PropertyToID("_Lines");
     static readonly int RasterId = Shader.PropertyToID("_Raster"), FaceId = Shader.PropertyToID("_Face"), StillRectId = Shader.PropertyToID("_StillRect");
     static readonly int TubeBaseMapId = Shader.PropertyToID("_BaseMap"), TubeBaseColorId = Shader.PropertyToID("_BaseColor");
+    static readonly int InterfereId = Shader.PropertyToID("_Interfere"), InterfereSeedId = Shader.PropertyToID("_InterfereSeed");
+    static readonly int MonoId = Shader.PropertyToID("_Mono");
+
+    /// <summary>W7: this set joins the warning's interference (a desk CRT, a terminal, or any set showing the back feed; never the
+    /// station TV's broadcast).</summary>
+    public bool JoinsWarning => deskScreen || feedPicture != null;
 
     TubeFace tubeFace = MonitorFace;
     bool tubeShaped;
@@ -1041,7 +1053,8 @@ public sealed class FrontRoomsScreenVideo : MonoBehaviour
         surfaceMaterial.SetVector(StillRectId, stillRect);
         surfaceMaterial.SetVector(FaceId, new Vector4(fw * wx, fh * wy, tubeFace.maskPitch, 0f));
         surfaceMaterial.SetFloat(StillId, still ? 1f : 0f);
-        surfaceMaterial.SetFloat(LinesId, terminalPicture != null ? TerminalLines : BroadcastLines);
+        surfaceMaterial.SetFloat(LinesId, terminalPicture != null && feedPicture == null ? TerminalLines : BroadcastLines);
+        surfaceMaterial.SetFloat(MonoId, feedPicture != null ? 1f : 0f);
     }
 
     // ---- power: a power change animates; ticked once per frame before any camera renders, after every LateUpdate
@@ -1052,6 +1065,7 @@ public sealed class FrontRoomsScreenVideo : MonoBehaviour
     bool tubeInit, tubeOn, tubeAnimating, tubeStill;
     float tubeT, tubePowerH = 1f, tubePowerV = 1f, tubeBeam, tubeWarm = 1f, tubeDotAspect = .758f;
     float lastLevel = float.NaN, lastPowerH = float.NaN, lastPowerV = float.NaN, lastBeam = float.NaN, lastWarm = float.NaN, lastSignal = float.NaN;
+    float lastInterfere = float.NaN, interfereSeed = -1f;
     static int tubeTickFrame = -1;
 
     /// <summary>Harness: is this screen in a power animation, and is the picture (not the off material) drawn.</summary>
@@ -1148,12 +1162,21 @@ public sealed class FrontRoomsScreenVideo : MonoBehaviour
             SetTubeSteady(tubeOn);
             tubeStill = stillMode;
             tubeTerminal = terminalPicture != null;
+            tubeFeed = feedPicture != null;
             PushTubeGeometry(tubeStill);
         }
-        if (stillMode != tubeStill || (terminalPicture != null) != tubeTerminal)
+        if (interfereSeed < 0f)
+        {
+            // W7: the set's own place for its bars and tears, from where it stands when first drawn
+            var p = transform.position;
+            interfereSeed = Mathf.Repeat(Mathf.Sin(p.x * 12.9898f + p.y * 78.233f + p.z * 37.719f) * 43758.5453f, 1f);
+            surfaceMaterial.SetFloat(InterfereSeedId, interfereSeed);
+        }
+        if (stillMode != tubeStill || (terminalPicture != null) != tubeTerminal || (feedPicture != null) != tubeFeed)
         {
             tubeStill = stillMode;
             tubeTerminal = terminalPicture != null;
+            tubeFeed = feedPicture != null;
             PushTubeGeometry(tubeStill);
         }
         if (poweredOn != tubeOn)
@@ -1189,13 +1212,14 @@ public sealed class FrontRoomsScreenVideo : MonoBehaviour
         if (!showPicture) return;
         // VL245 belt and braces: a live picture with no decoded frame yet draws the tube's own raster glow, never a hole
         var signal = 1f;
-        if (!tubeStill && terminalPicture == null && bank != null && !bank.HasFrame) signal = 0f;
+        if (!tubeStill && terminalPicture == null && feedPicture == null && bank != null && !bank.HasFrame) signal = 0f;
         Push(TubeLevelId, (float)level, ref lastLevel);
         Push(PowerHId, tubePowerH, ref lastPowerH);
         Push(PowerVId, tubePowerV, ref lastPowerV);
         Push(BeamId, tubeBeam, ref lastBeam);
         Push(WarmId, tubeWarm, ref lastWarm);
         Push(SignalId, signal, ref lastSignal);
+        Push(InterfereId, JoinsWarning ? 1f : 0f, ref lastInterfere);
     }
 
     void Push(int id, float value, ref float last)
@@ -1215,12 +1239,12 @@ public sealed class FrontRoomsScreenVideo : MonoBehaviour
     // the READ close-up), and the tube draws the live raster path (underscan 276 x 207 mm, its barrel and effects) with
     // VGA text mode's 400 scan lines and never the no-frame glow (TickTube, PushTubeGeometry).
     Texture terminalPicture;
-    bool tubeTerminal;
+    bool tubeTerminal, tubeFeed;
     /// <summary>VGA text mode's visible lines (720 x 400 at 70 Hz): the tube's scan lines on a terminal.</summary>
     const float TerminalLines = 400f;
 
     /// <summary>This screen shows an office terminal's picture.</summary>
-    public bool ShowsTerminal => terminalPicture != null;
+    public bool ShowsTerminal => terminalPicture != null && feedPicture == null;
 
     /// <summary>The picture surface's centre in world space (the monitor's face before the surface exists).</summary>
     public Vector3 PictureCentre => surfaceObject != null ? surfaceObject.transform.position : transform.TransformPoint(screenAnchor);
@@ -1256,6 +1280,50 @@ public sealed class FrontRoomsScreenVideo : MonoBehaviour
         BindTexture(bank != null ? bank.TargetTexture : null);
     }
     // [TERMINAL-END]
+
+    // [FEED-BEGIN] The back feed (game visual, 2026-12-17; FrontRoomsBackFeed, the floor-1 encounter's "your own back"): a live
+    // camera picture on this set's tube, over the ad, a V4 still and a terminal while it runs (BindTexture), drawn as a 1990
+    // black-and-white CCTV signal (_Mono) with the broadcast's 480 lines; E never toggles the power while it shows. A set that was
+    // off powers on for it (the tube's own power-on) and goes off again when it ends. INERT until FrontRoomsBackFeed.Begin.
+    Texture feedPicture;
+    bool feedPoweredOn;
+
+    /// <summary>This set shows the back feed.</summary>
+    public bool ShowsFeed => feedPicture != null;
+
+    /// <summary>The back feed's picture on this set (FrontRoomsBackFeed; each new frame's texture is passed again).</summary>
+    public void ShowFeed(Texture picture)
+    {
+        if (picture == null) { ClearFeed(); return; }
+        var first = feedPicture == null;
+        feedPicture = picture;
+        if (first)
+        {
+            if (stillMode) ExitStill();
+            stillForcedOff = false;
+            feedPoweredOn = !poweredOn && !offForGood;
+            if (feedPoweredOn) SetPower(true);
+            if (countedVisible)
+            {
+                countedVisible = false;
+                bank?.SetVisible(this, false);
+            }
+            SetSurfaceScaleOffset(Vector2.one, Vector2.zero);
+        }
+        BindTexture(picture);
+    }
+
+    /// <summary>The feed is over: the set shows what it showed before (its terminal, its ad; V4's still mix when nobody looks)
+    /// and, if the feed powered it on, goes off again.</summary>
+    public void ClearFeed()
+    {
+        if (feedPicture == null) return;
+        feedPicture = null;
+        BindTexture(bank != null ? bank.TargetTexture : null);
+        if (feedPoweredOn && poweredOn && terminalPicture == null) SetPower(false);
+        feedPoweredOn = false;
+    }
+    // [FEED-END]
 
     // ---------------------------------------------------------------- ad_by_language (localization, 2026-12-09)
     // The shared ad follows the game's language (README section 10.2 row 3; Red 2026-12-09 "全部按推荐"). The language is
@@ -1312,7 +1380,7 @@ public sealed class FrontRoomsScreenVideo : MonoBehaviour
     /// surface drawn by a camera last frame (Renderer.isVisible), at any distance (past visibleDistance it holds the bank's
     /// paused frame, which a re-pointed decoder would change). A bank re-points at once only while none of its screens does.
     /// </summary>
-    internal bool ShowsBankPicture => poweredOn && !stillMode && terminalPicture == null && surfaceRenderer != null &&
+    internal bool ShowsBankPicture => poweredOn && !stillMode && terminalPicture == null && feedPicture == null && surfaceRenderer != null &&
         surfaceRenderer.enabled && surfaceRenderer.isVisible;
 
     // ---------------------------------------------------------------- V5 (agreed with 声音设计, 2026-10-22 15:2x)

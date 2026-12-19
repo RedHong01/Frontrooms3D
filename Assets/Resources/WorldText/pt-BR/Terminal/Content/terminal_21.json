@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, pt-BR (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand.",
+  "_about": "VISITOR REGISTER, pt-BR (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows).",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "Menu principal",
@@ -40,7 +40,7 @@
         "",
         "Próximo passo: Destrancar armário de chaves, no menu principal.",
         "",
-        "Evacuação: em cada andar, encontre a escada A e desça.",
+        "Evacuação: em cada andar, encontre a SAÍDA para a escada A e desça.",
         "A escada A é o caminho para descer.",
         "Leia a planta de evacuação afixada com o VISITOR na mão:",
         "a planta é copiada para ele."
@@ -163,6 +163,25 @@
         "Próximo simulado: {DRILL_WEEKDAY}, {DRILL_DAY} de {DRILL_MONTH}, às 10h."
       ],
       "sign": "R.M."
+    },
+    {
+      "index": "Ligar para a mesa do corredor",
+      "date": "{DATE_NOW}",
+      "message": "Ligar para a mesa do corredor, ramal 214.",
+      "head": [
+        {
+          "label": "Ramal:",
+          "value": "214"
+        },
+        {
+          "label": "Linha:",
+          "value": "{LINE_214}"
+        }
+      ],
+      "body": [
+        "O ramal 214 toca na mesa no fundo do corredor, atrás do vidro."
+      ],
+      "sign": "Segurança"
     }
   ],
   "list": {

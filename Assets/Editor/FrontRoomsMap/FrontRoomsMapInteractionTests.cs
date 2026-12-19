@@ -449,6 +449,7 @@ public static partial class FrontRoomsMapInteractionTests
             ReceptionGateRows(roots);
             TerritoryRows(roots);
             FirstLessonRows(roots, profiles);   // A97 item 8 (FrontRoomsMapInteractionTests.FirstLesson.cs)
+            HideRows(roots, profiles);   // hiding, 2026-12-17 (FrontRoomsMapInteractionTests.Hide.cs)
         }
         catch (Exception e)
         {
@@ -4205,8 +4206,9 @@ public static partial class FrontRoomsMapInteractionTests
 
         // States: appended, so every v1 value is unchanged.
         Check((int)HunterState.Dormant == 0 && (int)HunterState.Chase == 4 && (int)HunterState.BreakDoor == 5 && (int)HunterState.Wander == 6
-              && (int)HunterState.Away == 7 && (int)HunterState.Arrive == 8 && (int)HunterState.Withdraw == 9 && Enum.GetValues(typeof(HunterState)).Length == 10,
-            label + "HunterState appends Away 7, Arrive 8, Withdraw 9; Dormant..Wander keep 0..6");
+              && (int)HunterState.Away == 7 && (int)HunterState.Arrive == 8 && (int)HunterState.Withdraw == 9 && (int)HunterState.CheckHide == 10
+              && Enum.GetValues(typeof(HunterState)).Length == 11,
+            label + "HunterState appends Away 7, Arrive 8, Withdraw 9, CheckHide 10 (hiding, 2026-12-17); Dormant..Wander keep 0..6");
 
         // Tuning: the v2 loudness table beside v1's numbers, which stay as they were.
         var t = new FrontRoomsHunterTuning();
@@ -11386,7 +11388,8 @@ public static partial class FrontRoomsMapInteractionTests
     /// seat, kept through a rebuild); the deck and the floor through NextFloor; card 3 in a world whose zones beyond are walked
     /// before the host zones (the order made on purpose: a device built armed beside an unmet host zone, whose room is refused;
     /// every built door and window as it was built); F4 (RelayEntries offers no entry within 9 cells of a room or the cell beyond
-    /// its goal door, read after every stream step).
+    /// its goal door, read after every stream step); 12-17 (RunWayRows): the deck by floor and on the way in a world played the
+    /// game's way, and F4's route half (a call into a room never answered through its goal door, placed or on foot).
     /// </summary>
     static void RunCards(List<GameObject> roots, List<FrontRoomsLevelProfile> profiles)
     {
@@ -11886,7 +11889,10 @@ public static partial class FrontRoomsMapInteractionTests
         // markers and, with foil on, the auto entries), read on the same map after every step above.
         Check(calmRun != null && calmRun.Placed > 0 && offeredAll > 0 && nearOffered == 0 && nearAuto > 0,
             label + "F4 (card 3), read after every step: " + offeredAll + " Relay entries offered, " + nearOffered + " within " + minEntry + " cells of a Run! room's cells or the cell beyond its goal door; the rule hid "
-            + nearAuto + " of " + autoSeen + " auto entries (the route half, the goal door never on the Relay's route, waits for the systems line's rule: open)");
+            + nearAuto + " of " + autoSeen + " auto entries (the route half: RunF4Route, 12-17)");
+
+        // 12-17: by floor, on the way, and F4's route half (FrontRoomsMapInteractionTests.RunWay.cs).
+        RunWayRows(roots, profiles);
     }
 
     /// <summary>
@@ -13736,16 +13742,21 @@ public static partial class FrontRoomsMapInteractionTests
 
         // 3. (a) The built shell is the data: across every template edge (not a reserved cell's), 27 rays at 1.0 m meet the
         //    chunk's shell collider exactly where the data has a wall; E1 and E2 are measured to 5 mm.
-        int walls = 0, opens = 0, arches = 0, shellRays = 0;
+        //    12-17 (the floor-1 set piece, MAP_GENERATION.md): with a gallery the carve also holds its edges, among them its far
+        //    arch (an ordinary map arch, MapArch's off-centre span) and its window in the station's wall. Neither is E1 or E2:
+        //    the arch is counted apart and must be open under a header at its own centre; the window must not build as a wall.
+        int walls = 0, opens = 0, arches = 0, shellRays = 0, galleryArches = 0, windows = 0;
         var shellBad = new List<string>();
         var spans = new List<string>();
+        var gallerySpan = "";
         foreach (var e in world.Cache.Carve.Edges)
         {
             if (!e.isProtected || world.IsReserved(e.a) || world.IsReserved(e.b)) continue;
             if (world.EffectiveEdge(e.a, e.b) != e.kind) { shellBad.Add(e.a + "-" + e.b + " builds " + world.EffectiveEdge(e.a, e.b) + ", data " + e.kind); continue; }
+            var inGallery = l.HasGallery && (l.InGallery(e.a) || l.InGallery(e.b));
             if (e.kind == EdgeKind.Arch)
             {
-                arches++;
+                if (!inGallery) arches++;
                 int first = -1, last = -1;
                 for (var k = 0; k <= 520; k++)
                 {
@@ -13757,6 +13768,16 @@ public static partial class FrontRoomsMapInteractionTests
                 }
                 var width = first < 0 ? 0f : (last - first + 1) * .005f;
                 var centre = first < 0 ? 0f : .2f + (first + last) * .5f * .005f;
+                if (inGallery)
+                {
+                    galleryArches++;
+                    var galleryOpen = first >= 0 && !ShellHit(EdgePoint(e.a, e.b, centre, -.5f, 2.1f), EdgePoint(e.a, e.b, centre, .5f, 2.1f));
+                    var galleryHeader = ShellHit(EdgePoint(e.a, e.b, centre, -.5f, 2.3f), EdgePoint(e.a, e.b, centre, .5f, 2.3f));
+                    gallerySpan = width.ToString("0.000") + " m centred at " + centre.ToString("0.000");
+                    if (width < .5f || !galleryOpen || !galleryHeader)
+                        shellBad.Add("the gallery's arch " + e.a + "-" + e.b + " " + width + " m at " + centre + " (open at 2.1 m " + galleryOpen + ", header at 2.3 m " + galleryHeader + ")");
+                    continue;
+                }
                 var isE1 = e.b == l.e1Out;
                 var want = isE1 ? template.e1Width : template.e2Width;
                 var underTop = !ShellHit(EdgePoint(e.a, e.b, 1.5f, -.5f, 2.1f), EdgePoint(e.a, e.b, 1.5f, .5f, 2.1f));
@@ -13774,11 +13795,19 @@ public static partial class FrontRoomsMapInteractionTests
                 var along = .2f + k * .1f;
                 if (ShellHit(EdgePoint(e.a, e.b, along, -.5f, 1f), EdgePoint(e.a, e.b, along, .5f, 1f))) blocked++;
             }
+            if (e.kind == EdgeKind.Window)
+            {
+                windows++;
+                if (!inGallery || blocked == 27) shellBad.Add(e.a + "-" + e.b + " Window" + (inGallery ? "" : " (not the gallery's)") + ": " + blocked + "/27 rays blocked");
+                continue;
+            }
             if (e.kind == EdgeKind.Wall) walls++; else opens++;
             if ((e.kind == EdgeKind.Wall && blocked != 27) || (e.kind == EdgeKind.Open && blocked != 0)) shellBad.Add(e.a + "-" + e.b + " " + e.kind + ": " + blocked + "/27 rays blocked");
         }
-        Check(shellBad.Count == 0 && arches == 2 && walls > 0 && opens > 0,
-            label + "(a) the shell is the data: " + walls + " walls, " + opens + " open edges, " + arches + " arches (" + string.Join("; ", spans.ToArray()) + ") over " + shellRays
+        var galleryWant = l.HasGallery ? 1 : 0;
+        Check(shellBad.Count == 0 && arches == 2 && galleryArches == galleryWant && windows == galleryWant && walls > 0 && opens > 0,
+            label + "(a) the shell is the data: " + walls + " walls, " + opens + " open edges, " + arches + " arches (" + string.Join("; ", spans.ToArray()) + ")"
+            + (l.HasGallery ? ", the gallery's window (" + windows + ") and arch (" + galleryArches + ", " + gallerySpan + ") apart" : ", no gallery") + " over " + shellRays
             + " rays; colliders on the walls only" + (shellBad.Count > 0 ? "; WRONG: " + string.Join("; ", shellBad.Take(6).ToArray()) : ""));
 
         // 4. (b) The skin, with a collider laid on every shell renderer of c and c' and on the set's panels (test only):
@@ -13822,7 +13851,7 @@ public static partial class FrontRoomsMapInteractionTests
             return found;
         }
         Lay();
-        int skinRays = 0, seamRays = 0;
+        int skinRays = 0, seamRays = 0, skinWindows = 0;
         var skinBad = new List<string>();
         var doorWest = (l.door.x + .5f) * cs - FrontRoomsStationSet.StreamDoorWidth * .5f;
         var doorEast = doorWest + FrontRoomsStationSet.StreamDoorWidth;
@@ -13839,6 +13868,13 @@ public static partial class FrontRoomsMapInteractionTests
                 var hi = insideIsLo ? outside : inside;
                 var into = insideIsLo ? 1f : -1f;
                 var built = world.EffectiveEdge(lo, hi);
+                // 12-17: the set piece's gallery window (its pane, the window's own casing) is no station wall: left out.
+                if (built == EdgeKind.Window)
+                {
+                    skinWindows++;
+                    if (!(l.HasGallery && (l.InGallery(lo) || l.InGallery(hi)))) skinBad.Add("a window at " + lo + "-" + hi + " that is not the gallery's");
+                    continue;
+                }
                 var south = step.y < 0;
                 world.Cache.ArchOverride(lo, hi, out var aw, out var ac);
                 foreach (var along in new[] { .4f, .75f, 1.5f, 2.25f, 2.6f })
@@ -13912,9 +13948,10 @@ public static partial class FrontRoomsMapInteractionTests
                 }
             }
         }
-        Check(skinBad.Count == 0 && wallVerts > 0 && floorVerts > 0 && paperInRoom == 0 && wallOut == 0 && floorOut == 0,
+        Check(skinBad.Count == 0 && skinWindows == (l.HasGallery ? 1 : 0) && wallVerts > 0 && floorVerts > 0 && paperInRoom == 0 && wallOut == 0 && floorOut == 0,
             label + "(b) the skin: " + skinRays + " rays meet the station's material on every face of the room (the liner on the south side, " + (doorEast - doorWest).ToString("0.0")
-            + " m of stream door left open) and the zone's paper on the maze side; " + seamRays + " rays in E1 and E2 split at the jambs (the only seams); vertices: " + wallVerts
+            + " m of stream door left open) and the zone's paper on the maze side; " + seamRays + " rays in E1 and E2 split at the jambs (the only seams); "
+            + (l.HasGallery ? skinWindows + " gallery window edge left out (its pane and casing); " : "") + "vertices: " + wallVerts
             + " station wall (" + wallOut + " outside its walls), " + floorVerts + " station floor (" + floorOut + " outside its cells), " + paperInRoom + " paper in the room"
             + (skinBad.Count > 0 ? "; WRONG: " + string.Join("; ", skinBad.Take(6).ToArray()) : ""));
 
@@ -13951,7 +13988,15 @@ public static partial class FrontRoomsMapInteractionTests
 
         // 6. (e) The pins: c, c' and a control chunk dropped, then streamed back past the shift delay (31 s): c and c' keep
         //    revision 0 and the carve; the control chunk shifts. The set hides while neither c nor c' stands.
+        //    12-17: the control is a built neighbour of c that the carve does not pin (a west gallery pins c.x - 1, as c and c').
         var control = new GridCoord(c.x - 1, c.y);
+        foreach (var dc in new[] { new GridCoord(-1, 0), new GridCoord(1, 0), new GridCoord(0, -1), new GridCoord(-1, -1), new GridCoord(1, -1) })
+        {
+            var cand = c + dc;
+            if (cand == c2 || world.Cache.IsPinned(cand) || !world.IsChunkBuiltAt(MapGrid.ChunkOrigin(cand))) continue;
+            control = cand;
+            break;
+        }
         var controlBuilt = world.IsChunkBuiltAt(MapGrid.ChunkOrigin(control));
         var revControl = world.Cache.Get(control).revision;
         var revs = world.Cache.Get(c).revision + world.Cache.Get(c2).revision;
@@ -14182,7 +14227,7 @@ public static partial class FrontRoomsMapInteractionTests
         }
 
         // 0. The onboarding's gate (Red 2026-10-30, delay by exploration; the 3-argument StationSendDue the game asks): Explored at
-        //    StationExploreCells (150) unique floor cells, else Fallback at StationSendSeconds (180) since the start door
+        //    StationExploreCells (150) unique floor cells, else Fallback at StationSendSeconds (90; 180 until 2026-12-16) since the start door
         //    shut, else Waiting; Explored first when both hold; no station (or no world): Waiting whatever the counts. The
         //    key and the player's cell are no argument at all (the stream room cannot count: the game's floorExplored is
         //    the tier's cells, never the title's rooms, the station or X).
@@ -14196,14 +14241,14 @@ public static partial class FrontRoomsMapInteractionTests
         var onbUnder = FrontRoomsMapHunter.StationSendDue(world, onbSeconds - .1f, onbExplore - 1);
         var onbNull = FrontRoomsMapHunter.StationSendDue(null, 1000f, 1000);
         var onbKeyBefore = world.StationKeyIsTaken;
-        Check(onbExplore == 150 && Mathf.Approximately(onbSeconds, 180f) && Mathf.Approximately(FrontRoomsMapHunter.OnboardOffSendSeconds, 150f) && !FrontRoomsMapHunter.StationSendNeedsKey
+        Check(onbExplore == 150 && Mathf.Approximately(onbSeconds, 90f) && Mathf.Approximately(FrontRoomsMapHunter.OnboardOffSendSeconds, 150f) && !FrontRoomsMapHunter.StationSendNeedsKey
                 && (int)FrontRoomsMapHunter.StationGate.Explored == 4 && (int)FrontRoomsMapHunter.StationGate.Fallback == 2 && (int)FrontRoomsMapHunter.StationGate.Left == 1
                 && onb149 == FrontRoomsMapHunter.StationGate.Waiting && onb150 == FrontRoomsMapHunter.StationGate.Explored
                 && onb1799 == FrontRoomsMapHunter.StationGate.Waiting && onb180 == FrontRoomsMapHunter.StationGate.Fallback
                 && onbBoth == FrontRoomsMapHunter.StationGate.Explored && onbUnder == FrontRoomsMapHunter.StationGate.Waiting && onbNull == FrontRoomsMapHunter.StationGate.Waiting && !onbKeyBefore,
             label + "the onboarding's gate (3-argument StationSendDue, StationExploreCells " + onbExplore + ", StationSendSeconds " + onbSeconds.ToString("0") + ", the key gates "
-            + FrontRoomsMapHunter.StationSendNeedsKey + "): 149 cells " + onb149 + ", 150 cells " + onb150 + "; 179.9 s " + onb1799 + ", 180 s " + onb180 + "; both " + onbBoth
-            + "; 149 cells at 179.9 s " + onbUnder + "; no world " + onbNull + " (key taken " + onbKeyBefore + ")");
+            + FrontRoomsMapHunter.StationSendNeedsKey + "): 149 cells " + onb149 + ", 150 cells " + onb150 + "; " + (onbSeconds - .1f).ToString("0.0") + " s " + onb1799 + ", " + onbSeconds.ToString("0") + " s " + onb180 + "; both " + onbBoth
+            + "; 149 cells at " + (onbSeconds - .1f).ToString("0.0") + " s " + onbUnder + "; no world " + onbNull + " (key taken " + onbKeyBefore + ")");
 
         // 1. The tools' gate (-autopilotOnboardOff: M7's old gate, the 5-argument StationSendDue) at path distance 0, 1 and
         //    2, through E1 (E1's inside, C1, C2) and through E2 (E2's inside, E2o, a cell one step on through an Open edge),

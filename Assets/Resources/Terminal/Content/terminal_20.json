@@ -159,8 +159,8 @@
     "document": "Stair keys, lower floors",
     "owner": "Each",
     "pages": "Long",
-    "status": "At each post",
-    "message": "Each floor's stair key hangs at that floor's security post."
+    "status": "At each desk",
+    "message": "Each floor's stair key hangs at that floor's security desk."
    }
   ]
  },

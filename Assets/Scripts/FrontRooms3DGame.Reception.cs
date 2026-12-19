@@ -151,6 +151,8 @@ public sealed partial class FrontRooms3DGame
     // The run's start (StartRunInPlace, right after HoldStation, before Begin): the switch, the map's gate, the HUD's seam, the events.
     void ReceptionRunBegin(FrontRoomsLevelProfile profile)
     {
+        // The floor-1 set piece behind the reception's glass (FrontRooms3DGame.SetPiece.cs), with the station just held.
+        SetPieceRunBegin();
         receptionOn = false;
         receptionCloseUp = receptionLook = 0f;
         receptionUnlockAt = -1f;

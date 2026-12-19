@@ -315,6 +315,9 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunter
     /// V3c (the sweep, PlaceSweepV2): while sweepSafeOnlyV2 only the cells of sweepSafeV2 are candidates (their way to
     /// waypoint 1 keeps W at least 21 m, so rule b counts as kept); while sweepKeepRouteV2 (the guard) rule b is kept at
     /// every stage, and the relaxed pick takes a cell keeping it first.
+    /// F4 (12-17, a hard rule): for a call into a Run! room the search from the estimate keeps off that room's goal door
+    /// (SearchToV2), so no candidate's walk in comes through it, and no candidate stands in the room or on the cell beyond its
+    /// goal door (LastArriveRunGuard).
     /// </summary>
     bool PlaceV2(FrontRoomsRelayCall call, bool relaxed, Vector3 playerFeet, Vector3 playerEye, Vector3 playerForward)
     {
@@ -336,7 +339,10 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunter
             var c = world.CellOf(entries[k].pos);
             if (!entryAtV2.ContainsKey(c)) entryAtV2[c] = k;
         }
-        Search(estCell, ArriveWideMax, true);
+        // F4 (71 s.7.6; 12-17): for a call into a Run! room the search keeps off its goal door, so no candidate's walk in comes
+        // through it (Search's cameFrom, walked by rule b, is that walk), and none stands in the room or just beyond its door.
+        SearchToV2(estCell, ArriveWideMax, 3, estCell);
+        LastArriveRunGuard = runGuardRoomAV2 != null;
         v2Cells.Clear();
         v2Depth.Clear();
         v2Flags.Clear();
@@ -355,6 +361,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunter
             var d = pair.Value;
             if (d < minCells || d > ArriveWideMax || !world.IsBuilt(cell) || IsArriveExcluded(cell) || world.InStartArea(cell) || world.InStairwell(cell)) continue;
             if (sweepSafeOnlyV2 && !sweepSafeV2.Contains(cell)) continue;
+            if (LastArriveRunGuard && InRunGuardRoomV2(cell)) continue;
             var entry = entryAtV2.TryGetValue(cell, out var e) ? e : -1;
             var feet = entry >= 0 ? EntryFeet(entry, cell) : world.CellCenter(cell);
             var w = WAtV2(cell, feet, playerFeet);
@@ -509,7 +516,8 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunter
         estimateV2 = estPoint;
         hasEstimateV2 = true;
         if (errorCells <= 0) return;
-        Search(estCell, errorCells, true);
+        // F4 (12-17): an estimate in a Run! room never errs through its goal door (SearchToV2).
+        SearchToV2(estCell, errorCells, 3, estCell);
         candidates.Clear();
         foreach (var pair in depth)
             if (pair.Value > 0 && EstimateCellOkV2(pair.Key)) candidates.Add(pair.Key);

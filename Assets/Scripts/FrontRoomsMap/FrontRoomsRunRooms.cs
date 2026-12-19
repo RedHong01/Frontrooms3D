@@ -60,8 +60,10 @@ namespace FrontRooms.Map
         public string Why, Fit;
         /// <summary>The room's id on its floor (0: nothing).</summary>
         public int RoomId;
+        /// <summary>12-17: where the room went (FrontRoomsRunRoom.Where: on the way, the fallback, at Begin), or null.</summary>
+        public string Where;
 
-        public override string ToString() => "floor " + Floor + " T" + Tier + ": " + Built + " (deck " + Deck + (Why != null ? "; " + Why : "") + (Fit != null ? "; " + Fit : "") + ")";
+        public override string ToString() => "floor " + Floor + " T" + Tier + ": " + Built + " (deck " + Deck + (Why != null ? "; " + Why : "") + (Fit != null ? "; " + Fit : "") + (Where != null ? "; " + Where : "") + ")";
     }
 
     /// <summary>
@@ -74,7 +76,8 @@ namespace FrontRooms.Map
     ///   9 ramp, 9 Run door, nothing}; T4 {12 plain, 9 ramp, 9 Run door, 9 -> 12 receding, nothing}; T5 {14 plain, 9 ramp, 9 Run
     ///   door, 9 -> 14 receding, nothing}. The floor takes the next card of the tier its host zone was met at; a used-up deck
     ///   is shuffled again, never opening on the card it closed on (no successive repeat). No changed door anywhere (8c).
-    /// - The rules on the card (Play): F9 plain first: until a Run! has been met in this run (the player stood in one or at
+    /// - The rules on the card (Play): the run's first deal is never nothing (rules.firstDealRoom, 12-17: the floor that first
+    ///   deals, B1, gets the teaching room where one fits). F9 plain first: until a Run! has been met in this run (the player stood in one or at
     ///   one of its openings: MarkMet), every card but nothing is the 7-cell teaching room (plain, arched), so the run's first
     ///   Run! is 7 cells (decision 3); a twist whose structure is not on is the tier's plain room (PlainCellsAt: 9 at T2-T3, 12
     ///   at T4, 14 at T5; the ramp until the map holds per-cell floor levels; the Run door and the receding end until Red has
@@ -159,7 +162,14 @@ namespace FrontRooms.Map
         public RunCard Play(RunCard card, int floor, int tier, FrontRoomsRunRules rules, out string why)
         {
             why = null;
-            if (card.IsNothing) return card;
+            if (card.IsNothing)
+            {
+                // 12-17 (关卡设计; Red 12-16 23:5x 「先做 Run! 房」): the run's first deal is never nothing, so the first floor that
+                // may deal (B1) gets its teaching room where one fits.
+                if (rules == null || !rules.firstDealRoom || history.Count > 0) return card;
+                why = "the run's first deal is never nothing: the teaching room (7 cells, arched)";
+                return RunCard.Plain(FrontRoomsRunRooms.FirstCells);
+            }
             if (!Met)
             {
                 why = "plain first: the run's first Run! (7 cells, arched) until one is met";
@@ -265,8 +275,37 @@ namespace FrontRooms.Map
         /// at tier minTier or later and after the run's first send, and the budget roll always passes. Placement is per zone (no
         /// deck), every room forceCard's or today's plain 9.</summary>
         public bool force;
-        /// <summary>RELAY 6 (系统设计 2026-10-31): Run! rooms are the tier-2 trigger kind.</summary>
+        /// <summary>RELAY 6 (系统设计 2026-10-31): Run! rooms are the tier-2 trigger kind. Since 12-17 the deck (the game's way) deals by
+        /// floor instead (minFloor); per zone (the checks, deck off) and with minFloor 0 the tier gate holds as before.</summary>
         public int minTier = 2;
+        /// <summary>
+        /// 12-17 (关卡设计; Red 12-16 23:5x in the coordinator's chat: 「现在 Run! 房要走满 150 格才出现，要改成按楼层出现」): the deck
+        /// deals from this floor (2 = B1) once the run's first send has gone out (Open), whatever the tier; LEVEL 0 never deals.
+        /// 0: by tier (minTier), as before. Only the deck reads it (ByFloor); per zone and forced placement keep their own gates.
+        /// </summary>
+        public int minFloor = 2;
+        /// <summary>12-17: the run's first deal is never nothing (FrontRoomsRunDeck.Play): the floor that first deals gets the 7-cell teaching room where one fits.</summary>
+        public bool firstDealRoom = true;
+        /// <summary>
+        /// 12-17, on the way (Red 12-16 23:5x: 「把它放到去 EXIT 的路上」): a straight lies on the floor's way when its entrance's outside
+        /// cell is within this many cells of the way (start door -> station -> N, in straight legs); with wayShortcut also its goal
+        /// end toward that leg's target (a shortcut, 71 s.7.4 R1). Tuned with FrontRoomsMapVerification.RunCards (the way rows,
+        /// 2026-12-17, 100 seeds of six floors): at 3 cells with the shortcut rule 1 floor in 500 got its Run! on the way at Begin;
+        /// at 6 cells without it 69 of 200 (the shortcut rarely fits: on B1 and below N is only 14-22 walking cells from the start
+        /// door and every Run! cell must lie 15 or more from it, RELAY 6).
+        /// </summary>
+        public int wayCells = 6;
+        /// <summary>12-17: after this many eligible zones whose straights all lie off the way (each would have held the card), the floor's card takes any eligible zone.</summary>
+        public int wayFallbackZones = 3;
+        /// <summary>12-17: on the way needs the goal end toward the leg's target (a shortcut, 71 s.7.4 R1). Off (the tuning's pick, see
+        /// wayCells): the entrance near the way is enough, and WayScore still ranks a shortcut first.</summary>
+        public bool wayShortcut;
+
+        /// <summary>12-17: the deck deals by floor (minFloor), not by tier: the game's way (deck on, not forced, minFloor above 0).</summary>
+        public bool ByFloor => deck && !force && minFloor > 0;
+
+        /// <summary>The tier gate as this rule set reads it: forced placement and the floor gate (ByFloor) pass any tier; else minTier or more.</summary>
+        public bool TierOk(int tier) => force || ByFloor || tier >= minTier;
         /// <summary>RELAY 6: no trigger within 15 cells of the start door (walking cells, bounded below by the Manhattan distance used here).</summary>
         public int minStartCells = 15;
         /// <summary>CR-5: a Relay entry (a module marker) within this many cells of a Run! room is not offered to the Relay.</summary>
@@ -382,6 +421,9 @@ namespace FrontRooms.Map
         public ulong RecedeRecord;
         /// <summary>Card 2's run flag: the player has stood in it or at one of its openings (FrontRoomsRunRooms.MarkMet).</summary>
         public bool Met;
+        /// <summary>12-17: how the deck placed it, for the logs ("on the way", "on the way, at Begin", "off the way, after n zones
+        /// passed over" ...); null per zone (tools, checks) or with no way known.</summary>
+        public string Where;
 
         // ---------- The alarm (CR-2), kept by the room so drops and rebuilds keep it ----------
         public RunRoomState State;
@@ -481,12 +523,21 @@ namespace FrontRooms.Map
     /// How a room comes to be (CR-1, CR-5, cards 1 and 2):
     /// - A zone is decided once, when the cache first meets it (the moment its tier is recorded, RELAY 12): a room only if the
     ///   map is Ready (Begin: the start area, station and EXIT are set), the run's first send has gone out (Open, A40), the
-    ///   zone's tier is at least minTier (T2), it is not the arrival zone (P2), it is Standard Level 0 (Office too with call
-    ///   5), and its budget roll passes (1 / the tier's zonesPerDevice: the zone's slot). Zones met earlier never get one.
-    /// - The deck (rules.deck, the game's way; FrontRoomsRunDeck): the floor's first such zone takes the floor's card at its
-    ///   tier. Nothing: no Run! on this floor. A room: the card's length, or where 14 does not fit 12 (FitOrder: a plain 14 as
-    ///   12, a receding 9 -> 14 as 9 -> 12; nothing else shortens); when none fits the card waits for the floor's next such
-    ///   zone. Once a room is placed (or nothing dealt) no other zone of the floor gets one (F10). Per zone (rules.deck off, or force for tools):
+    ///   gate passes (the deck's, since 12-17: the floor is B1 or deeper, minFloor, whatever the tier; per zone: the zone's
+    ///   tier is at least minTier, T2), it is not the arrival zone (P2), it is Standard Level 0 (Office too with call 5), and
+    ///   its budget roll passes (1 / the tier's zonesPerDevice: the zone's slot). Per zone, zones met earlier never get one.
+    ///   With the deck (12-17) the zones met before Ready (the EXIT's and the station's planning walks, the ground round the
+    ///   floor's way) wait for Begin: BeginWay decides them then, the way known, and drops from the cache the two chunks of a
+    ///   room it places there, so they are generated again with it (nothing of a new floor is built before Begin).
+    /// - The deck (rules.deck, the game's way; FrontRoomsRunDeck): the floor's card at the tier its host zone was met at.
+    ///   Nothing: no Run! on this floor (never the run's first deal, 12-17). A room: the card's length, or where 14 does not fit
+    ///   12 (FitOrder: a plain 14 as 12, a receding 9 -> 14 as 9 -> 12; nothing else shortens); when none fits the card waits
+    ///   for the floor's next such zone. On the way first (12-17; Red 12-16 23:5x: 「把它放到去 EXIT 的路上」): with the floor's way
+    ///   known (BeginWay: start door -> station -> N) the card goes to a straight on the way (OnWay: its entrance within wayCells
+    ///   of a leg; with wayShortcut also its goal end toward that leg's target); at Begin the best such straight of every waiting zone; then each
+    ///   eligible zone met with a straight that fits but none on the way is passed over (OffWay), and after wayFallbackZones of
+    ///   them the card takes any eligible zone. F5 holds as ever: Apply joins the chunks again without the corridor.
+    ///   Once a room is placed (or nothing dealt) no other zone of the floor gets one (F10). Per zone (rules.deck off, or force for tools):
     ///   every such zone gets forceCard's room, else today's plain 9; of two candidates sharing a chunk the lower priority hash
     ///   wins (Priority), whether or not the winner is placed, so no plan depends on the order chunks are generated in.
     /// - The candidate is a pure function of the seed, the zone, the length and the rules (Candidate): a straight of L cells,
@@ -500,8 +551,8 @@ namespace FrontRooms.Map
     ///   area, X, the station) or next to one, none is any zone's key cell (RELAY 6: the key never only inside a trigger
     ///   room), no long side faces a Tall zone (no glass and no C33 arch is walled), every cell and the entrance's outside cell
     ///   are 15+ cells (Manhattan) from the start door.
-    /// - Placed only if every other zone it touches is not the arrival zone and was either not met yet or met at minTier+
-    ///   after the first send (ZonesStillOk).
+    /// - Placed only if every other zone it touches is not the arrival zone and was either not met yet or met after the first
+    ///   send (at minTier+ unless the deck deals by floor: ZonesStillOk).
     /// - Card 3 (calm): the host zone and the zone beyond the goal door become calm zones (CalmTouches): the foil and alarm-door
     ///   planners exclude windows and doors touching them, and the world reads one decided before the room but not yet built
     ///   as plain (a Run! planned later wins, as A53 rules for its own cells), so nothing else trips there. A candidate whose
@@ -593,6 +644,14 @@ namespace FrontRooms.Map
         readonly Dictionary<GridCoord, GridCoord> keyCells = new Dictionary<GridCoord, GridCoord>();
         // Card 4: how many receding rooms this floor holds (HeldShut and IsHiddenCell answer at once without one).
         int receding;
+        // 12-17, on the way: the floor's way (BeginWay: the start door, the station when there is one, N), the zones met before
+        // Ready waiting for BeginWay (the deck only), and per length each zone's straights on the way, best first, memoised.
+        readonly List<GridCoord> way = new List<GridCoord>();
+        readonly List<GridCoord> waiting = new List<GridCoord>();
+        readonly Dictionary<GridCoord, List<FrontRoomsRunRoom>>[] wayLists = new Dictionary<GridCoord, List<FrontRoomsRunRoom>>[CapCells + 1];
+        // BeginWay's drops: the cache's chunks a room placed at Begin lies in (generated again with it), and the world's test
+        // for a chunk it has built (a room is never placed in one: BeginWay refuses it).
+        Func<GridCoord, bool> chunkBuilt;
 
         public FrontRoomsRunRooms(FrontRoomsRunRules rules) { this.rules = (rules ?? new FrontRoomsRunRules()).Clone(); }
 
@@ -654,6 +713,15 @@ namespace FrontRooms.Map
         /// <summary>Card 3: zones whose room was refused because its goal door would open into a zone with a decided device (BeyondHoldsDevice).</summary>
         public int CalmRefused { get; private set; }
         public int Placed => rooms.Count;
+        /// <summary>12-17, on the way: eligible zones passed over (a straight fit, none on the way) before the fallback; the floor's
+        /// room placed on the way, by the fallback, or by BeginWay (from a zone met before Ready); zones BeginWay found waiting.</summary>
+        public int OffWay { get; private set; }
+        public int OnWayPlaced { get; private set; }
+        public int FallbackPlaced { get; private set; }
+        public int BeginPlaced { get; private set; }
+        public int WaitedForBegin { get; private set; }
+        /// <summary>12-17: the floor's way as BeginWay set it (the start door, the station when the floor has one, N); empty before (no preference).</summary>
+        public IReadOnlyList<GridCoord> Way => way;
 
         /// <summary>Raised when a zone's room is planned (before any of its chunks is generated): the world logs it.</summary>
         public event Action<FrontRoomsRunRoom> Planned;
@@ -681,6 +749,23 @@ namespace FrontRooms.Map
         }
         public IReadOnlyList<FrontRoomsRunRoom> RoomsIn(GridCoord chunk) => byChunk.TryGetValue(chunk, out var list) ? list : (IReadOnlyList<FrontRoomsRunRoom>)Array.Empty<FrontRoomsRunRoom>();
         public bool Decided(GridCoord zoneId, out FrontRoomsRunRoom room) => decided.TryGetValue(zoneId, out room);
+
+        /// <summary>
+        /// CR-5 and F4 (71 s.7.6: no Relay entry inside a Run! room or just beyond its goal door), the rule the world's RelayEntries
+        /// keeps (FrontRoomsMapWorld.NearRunRoom): a cell within rules.minEntryCells (Manhattan, 9) of any room's cell or of the
+        /// cell beyond its goal door. The validator reads it (F4's entry row).
+        /// </summary>
+        public bool HidesEntry(GridCoord cell)
+        {
+            var reach = rules.minEntryCells;
+            foreach (var room in rooms)
+            {
+                if (Math.Abs(room.Beyond.x - cell.x) + Math.Abs(room.Beyond.y - cell.y) < reach) return true;
+                foreach (var c in room.Cells)
+                    if (Math.Abs(c.x - cell.x) + Math.Abs(c.y - cell.y) < reach) return true;
+            }
+            return false;
+        }
 
         /// <summary>Card 3: a placed room's host zone or the zone beyond its goal door (no other trigger kind there).</summary>
         public bool IsCalmZone(GridCoord zoneId) => rules.calm && calmZones.Contains(zoneId);
@@ -755,14 +840,23 @@ namespace FrontRooms.Map
 
         // ---------- The decision (CR-5, card 2) ----------
 
-        /// <summary>The cache met a zone for the first time, at <paramref name="tier"/>: decide its Run! room once.</summary>
+        /// <summary>
+        /// The cache met a zone for the first time, at <paramref name="tier"/>: decide its Run! room once. With the deck dealing
+        /// by floor (12-17), a zone met before Ready on a floor that may deal also waits for BeginWay, which may decide it again
+        /// (the way known); until then it is decided "none" (NotReady), as every zone met before Ready was before.
+        /// </summary>
         public void Meet(GridCoord zoneId, int tier)
         {
             if (gen == null || decided.ContainsKey(zoneId)) return;
             metTier[zoneId] = tier;
-            if (Ready && (Open || rules.force)) metOpen.Add(zoneId);
+            var waits = !Ready && DeckMode && rules.ByFloor && Floor >= rules.minFloor;
+            if ((Ready || waits) && (Open || rules.force)) metOpen.Add(zoneId);
             FrontRoomsRunRoom room = null;
-            if (!Ready) NotReady++;
+            if (!Ready)
+            {
+                NotReady++;
+                if (waits) waiting.Add(zoneId);
+            }
             else if (!Eligible(zoneId, tier)) Ineligible++;
             else if (DeckMode) room = FromDeck(zoneId, tier);
             else room = PerZone(zoneId, tier);
@@ -783,37 +877,313 @@ namespace FrontRooms.Map
 
         // Card 2: the floor's card at this zone's tier (forceCard for tools), placed at the first length that fits (FitOrder).
         // Nothing spends the floor at once; a card that fits nowhere here (or only into a zone beyond with a decided device,
-        // card 3) waits for the floor's next eligible zone.
+        // card 3) waits for the floor's next eligible zone. 12-17, on the way: with the floor's way known (BeginWay), a straight
+        // on the way first (WayStraights, the best that may be placed); a zone whose straights all lie off the way is passed
+        // over (OffWay) until wayFallbackZones of them, then the card takes this zone's straight (Candidate) as before.
         FrontRoomsRunRoom FromDeck(GridCoord zoneId, int tier)
         {
             if (deck.Dealt(Floor)) { Spent++; return null; }
-            RunCard top, played;
-            string why;
+            if (!PeekCard(tier, out var top, out var played, out var why)) return null;
+            var byWay = HasWay;
+            if (byWay)
+                foreach (var card in FitOrder(played))
+                {
+                    var w = BestOnWay(zoneId, card.cells);
+                    if (w == null) continue;
+                    OnWayPlaced++;
+                    return PlaceDealt(w, tier, top, played, card, why, "on the way");
+                }
+            var refused = false;
+            foreach (var card in FitOrder(played))
+            {
+                var c = Candidate(zoneId, card.cells);
+                if (c == null || !ZonesStillOk(c) || InBuiltChunk(c)) continue;
+                if (BeyondHoldsDevice(c)) { refused = true; continue; }
+                if (byWay && OffWay < rules.wayFallbackZones)
+                {
+                    // Off the way: passed over; the card waits for a zone on the way, or the fallback.
+                    OffWay++;
+                    return null;
+                }
+                if (byWay) FallbackPlaced++;
+                return PlaceDealt(c, tier, top, played, card, why, byWay ? "off the way, after " + OffWay + " zones passed over" : null);
+            }
+            if (refused) CalmRefused++; else NoFit++;
+            return null;
+        }
+
+        // The floor's card now at <paramref name="tier"/> (forceCard for tools). Nothing is committed at once (the floor spent, no
+        // room: false); else true with the card to place.
+        bool PeekCard(int tier, out RunCard top, out RunCard played, out string why)
+        {
             if (rules.forceCard.IsNothing) played = deck.Peek(Floor, tier, rules, out top, out why);
             else
             {
                 top = played = rules.forceCard;
                 why = "forced (tools)";
             }
-            if (played.IsNothing)
+            if (!played.IsNothing) return true;
+            var none = deck.Commit(Floor, tier, top, played, RunCard.Nothing, why, null, 0);
+            Dealt?.Invoke(none);
+            return false;
+        }
+
+        // Place a dealt card's room and commit the deal (<paramref name="where"/>: on the way, the fallback, at Begin; for the log).
+        FrontRoomsRunRoom PlaceDealt(FrontRoomsRunRoom c, int tier, RunCard top, RunCard played, RunCard card, string why, string where)
+        {
+            var room = Place(c, tier, card, played);
+            room.Where = where;
+            var deal = deck.Commit(Floor, tier, top, played, card, why, card == played ? null : "fitted as " + card, room.Id);
+            deal.Where = where;
+            Dealt?.Invoke(deal);
+            return room;
+        }
+
+        // ---------- On the way (12-17; Red 12-16 23:5x in the coordinator's chat: 「把它放到去 EXIT 的路上」) ----------
+
+        /// <summary>The floor's way is known (BeginWay set two points or more): the deck prefers it.</summary>
+        public bool HasWay => way.Count >= 2;
+
+        /// <summary>
+        /// 12-17: the world at Begin, after Ready and SetStart: the floor's way (<paramref name="start"/>, the start door; the
+        /// station when <paramref name="hasStation"/>; <paramref name="exitFront"/>, N, when <paramref name="hasExit"/>), then the
+        /// zones met before Ready (the EXIT's and the station's planning walks: the ground round the way) decided in its favour,
+        /// nearest the way first: the best straight on the way among every eligible one takes the floor's card; with none, each
+        /// eligible zone that fits off the way is passed over (OffWay) until wayFallbackZones, then the card takes the next. A room
+        /// placed here has its two chunks dropped from the cache, so they are generated again with it; a chunk the world has
+        /// built (<paramref name="chunkBuiltNow"/>) never takes one (nothing of a new floor is built before Begin). Per zone, forced,
+        /// below minFloor (LEVEL 0) or before the first send it sets the way only. Returns the room placed, or null.
+        /// </summary>
+        public FrontRoomsRunRoom BeginWay(GridCoord start, bool hasStation, GridCoord station, bool hasExit, GridCoord exitFront, Func<GridCoord, bool> chunkBuiltNow)
+        {
+            SetWay(start, hasStation, station, hasExit, exitFront);
+            chunkBuilt = chunkBuiltNow;
+            var queue = new List<GridCoord>(waiting);
+            waiting.Clear();
+            WaitedForBegin = queue.Count;
+            if (gen == null || !Ready || !DeckMode || queue.Count == 0 || deck.Dealt(Floor)) return null;
+            // Nearest the way first (a zone's site), then the order they were met in.
+            var keys = new Dictionary<GridCoord, float>();
+            var met = new Dictionary<GridCoord, int>();
+            for (var i = 0; i < queue.Count; i++)
             {
-                var none = deck.Commit(Floor, tier, top, played, RunCard.Nothing, why, null, 0);
-                Dealt?.Invoke(none);
-                return null;
+                var z = gen.Zone(queue[i]);
+                keys[queue[i]] = WayDistance(z.siteX / MapGrid.CellSize - .5f, z.siteZ / MapGrid.CellSize - .5f, out _);
+                met[queue[i]] = i;
             }
-            var refused = false;
-            foreach (var card in FitOrder(played))
+            queue.Sort((a, b) =>
             {
-                var c = Candidate(zoneId, card.cells);
-                if (c == null || !ZonesStillOk(c)) continue;
-                if (BeyondHoldsDevice(c)) { refused = true; continue; }
-                var room = Place(c, tier, card, played);
-                var deal = deck.Commit(Floor, tier, top, played, card, why, card == played ? null : "fitted as " + card, room.Id);
-                Dealt?.Invoke(deal);
-                return room;
+                var byWay = keys[a].CompareTo(keys[b]);
+                return byWay != 0 ? byWay : met[a].CompareTo(met[b]);
+            });
+            var eligible = new List<GridCoord>();
+            foreach (var zoneId in queue)
+                if (Eligible(zoneId, metTier[zoneId])) eligible.Add(zoneId);
+            if (eligible.Count == 0) return null;
+            // The floor's card, dealt at the first eligible zone's tier (the waiting zones were all met at the floor's tier, in the
+            // floor change's frame); nothing spends the floor here (committed by PeekCard).
+            var dealTier = metTier[eligible[0]];
+            if (!PeekCard(dealTier, out var top, out var played, out var why)) return null;
+            var fits = FitOrder(played);
+            // On the way: the best straight among every eligible zone, at the first length (FitOrder) it has one.
+            FrontRoomsRunRoom best = null;
+            var bestCard = default(RunCard);
+            var bestScore = float.MaxValue;
+            foreach (var zoneId in eligible)
+                foreach (var card in fits)
+                {
+                    var w = BestOnWay(zoneId, card.cells);
+                    if (w == null) continue;
+                    var score = WayScore(w);
+                    if (score < bestScore)
+                    {
+                        best = w;
+                        bestScore = score;
+                        bestCard = card;
+                    }
+                    break;
+                }
+            FrontRoomsRunRoom room = null;
+            if (best != null)
+            {
+                OnWayPlaced++;
+                room = PlaceDealt(best, dealTier, top, played, bestCard, why, "on the way, at Begin");
             }
-            if (refused) CalmRefused++; else NoFit++;
+            else
+                // None on the way: off the way, nearest the way first, after wayFallbackZones zones passed over.
+                foreach (var zoneId in eligible)
+                {
+                    var refused = false;
+                    var passed = false;
+                    foreach (var card in fits)
+                    {
+                        var c = Candidate(zoneId, card.cells);
+                        if (c == null || !ZonesStillOk(c) || InBuiltChunk(c)) continue;
+                        if (BeyondHoldsDevice(c)) { refused = true; continue; }
+                        // With no way (no EXIT known) the card takes the first zone that fits, as before 12-17.
+                        if (HasWay && OffWay < rules.wayFallbackZones)
+                        {
+                            OffWay++;
+                            passed = true;
+                            break;
+                        }
+                        if (HasWay) FallbackPlaced++;
+                        room = PlaceDealt(c, dealTier, top, played, card, why, HasWay ? "off the way at Begin, after " + OffWay + " zones passed over" : "at Begin (no way known)");
+                        break;
+                    }
+                    if (room != null) break;
+                    if (!passed && refused) CalmRefused++;
+                }
+            if (room == null) return null;
+            BeginPlaced++;
+            decided[room.Zone] = room;
+            // Its chunks were generated for the planners' walks (never built): generated again with it.
+            cache.Drop(room.ChunkA);
+            cache.Drop(room.ChunkB);
+            return room;
+        }
+
+        /// <summary>The floor's way only (BeginWay's first step; tools read the way before anything is decided): start door, station, N.</summary>
+        public void SetWay(GridCoord start, bool hasStation, GridCoord station, bool hasExit, GridCoord exitFront)
+        {
+            way.Clear();
+            for (var i = 0; i < wayLists.Length; i++) wayLists[i] = null;
+            way.Add(start);
+            if (hasStation && station != start) way.Add(station);
+            if (hasExit && exitFront != way[way.Count - 1]) way.Add(exitFront);
+        }
+
+        // A straight in a chunk the world has built (BeginWay's guard: a room is never written under built geometry).
+        bool InBuiltChunk(FrontRoomsRunRoom c) => chunkBuilt != null && (chunkBuilt(c.ChunkA) || chunkBuilt(c.ChunkB));
+
+        // The best straight of the zone on the way at this length that may be placed now (ZonesStillOk, not into a zone with a
+        // decided device, not in a built chunk), or null.
+        FrontRoomsRunRoom BestOnWay(GridCoord zoneId, int cells)
+        {
+            foreach (var w in WayStraights(zoneId, cells))
+                if (ZonesStillOk(w) && !BeyondHoldsDevice(w) && !InBuiltChunk(w)) return w;
             return null;
+        }
+
+        static readonly List<FrontRoomsRunRoom> NoStraights = new List<FrontRoomsRunRoom>();
+
+        /// <summary>
+        /// 12-17: the zone's straights of <paramref name="cells"/> on the floor's way (OnWay), best first (WayScore: the entrance
+        /// nearest the way, then the most gained toward the leg's target, then their order), memoised for the floor. Empty with
+        /// no way or none on it.
+        /// </summary>
+        public IReadOnlyList<FrontRoomsRunRoom> WayStraights(GridCoord zoneId, int cells)
+        {
+            if (!HasWay || gen == null || cells < MinCells || cells > CapCells) return NoStraights;
+            var memo = wayLists[cells] ?? (wayLists[cells] = new Dictionary<GridCoord, List<FrontRoomsRunRoom>>());
+            if (memo.TryGetValue(zoneId, out var known)) return known;
+            var list = NoStraights;
+            if (Competes(zoneId))
+            {
+                var found = new List<FrontRoomsRunRoom>();
+                Straights(zoneId, cells, found);
+                var on = new List<FrontRoomsRunRoom>();
+                var scores = new Dictionary<FrontRoomsRunRoom, float>();
+                var order = new Dictionary<FrontRoomsRunRoom, int>();
+                foreach (var s in found)
+                {
+                    if (!OnWay(s)) continue;
+                    scores[s] = WayScore(s);
+                    order[s] = on.Count;
+                    on.Add(s);
+                }
+                on.Sort((a, b) =>
+                {
+                    var byScore = scores[a].CompareTo(scores[b]);
+                    return byScore != 0 ? byScore : order[a].CompareTo(order[b]);
+                });
+                if (on.Count > 0) list = on;
+            }
+            memo[zoneId] = list;
+            return list;
+        }
+
+        /// <summary>
+        /// Tools (the way check, 12-17): the zone's straights of <paramref name="cells"/>, those whose entrance's outside cell lies
+        /// within rules.wayCells of the way, and those on it (OnWay); zeros with no way or a zone that does not compete.
+        /// </summary>
+        public void WayCountsForTools(GridCoord zoneId, int cells, out int straights, out int near, out int onWay)
+        {
+            straights = near = onWay = 0;
+            if (!HasWay || gen == null || cells < MinCells || cells > CapCells || !Competes(zoneId)) return;
+            var found = new List<FrontRoomsRunRoom>();
+            Straights(zoneId, cells, found);
+            straights = found.Count;
+            foreach (var c in found)
+            {
+                if (WayDistance(c.Outside.x, c.Outside.y, out _) <= rules.wayCells) near++;
+                if (OnWay(c)) onWay++;
+            }
+        }
+
+        /// <summary>Tools (the way check): the zone would host the floor's card now at <paramref name="tier"/> (Eligible: Open, the gate, not the arrival zone, competing, its slot free, its roll under the tier's chance).</summary>
+        public bool EligibleForTools(GridCoord zoneId, int tier) => gen != null && Eligible(zoneId, tier);
+
+        /// <summary>
+        /// 12-17: the straight lies on the floor's way: its entrance's outside cell within rules.wayCells of a leg (start door ->
+        /// station -> N, in straight lines between cell centres); with rules.wayShortcut also its axis within 60 deg of the way from
+        /// there to that leg's target and its goal's far cell nearer that target by half its length or more (a shortcut, 71 s.7.4
+        /// R1). False with no way.
+        /// </summary>
+        public bool OnWay(FrontRoomsRunRoom c) => c != null && WayLeg(c, out _) >= 0;
+
+        // The leg the straight lies on (its index; -1: none) and the cells it gains toward that leg's target.
+        int WayLeg(FrontRoomsRunRoom c, out float gain)
+        {
+            gain = 0f;
+            if (!HasWay || c == null) return -1;
+            var best = -1;
+            for (var i = 0; i + 1 < way.Count; i++)
+            {
+                if (SegmentDistance(c.Outside.x, c.Outside.y, way[i], way[i + 1]) > rules.wayCells) continue;
+                var q = way[i + 1];
+                float tx = q.x - c.Outside.x, ty = q.y - c.Outside.y;
+                var reach = (float)Math.Sqrt(tx * tx + ty * ty);
+                float bx = q.x - c.Beyond.x, by = q.y - c.Beyond.y;
+                var g = reach - (float)Math.Sqrt(bx * bx + by * by);
+                if (rules.wayShortcut && (reach < 1e-3f || (c.AxisX * tx + c.AxisY * ty) / reach < .5f || g < c.LengthCells * .5f)) continue;
+                if (best >= 0 && g <= gain) continue;
+                best = i;
+                gain = g;
+            }
+            return best;
+        }
+
+        // The order among straights on the way: the entrance nearest the way first (4 per cell), the most gained next.
+        float WayScore(FrontRoomsRunRoom c)
+        {
+            WayLeg(c, out var gain);
+            return 4f * WayDistance(c.Outside.x, c.Outside.y, out _) - gain;
+        }
+
+        /// <summary>A point's distance in cells (cell centres) to the floor's way, and the nearest leg (-1 with no way: infinity).</summary>
+        public float WayDistance(float x, float y, out int leg)
+        {
+            leg = -1;
+            var best = float.PositiveInfinity;
+            for (var i = 0; i + 1 < way.Count; i++)
+            {
+                var d = SegmentDistance(x, y, way[i], way[i + 1]);
+                if (d >= best) continue;
+                best = d;
+                leg = i;
+            }
+            return best;
+        }
+
+        static float SegmentDistance(float x, float y, GridCoord a, GridCoord b)
+        {
+            float dx = b.x - a.x, dy = b.y - a.y;
+            var len2 = dx * dx + dy * dy;
+            var t = len2 > 0f ? ((x - a.x) * dx + (y - a.y) * dy) / len2 : 0f;
+            t = Math.Max(0f, Math.Min(1f, t));
+            float px = a.x + t * dx - x, py = a.y + t * dy - y;
+            return (float)Math.Sqrt(px * px + py * py);
         }
 
         /// <summary>
@@ -843,7 +1213,8 @@ namespace FrontRooms.Map
                 if (HasStart && z == ArrivalZone) return false;
                 if (z == c.Zone || !metTier.TryGetValue(z, out var t)) continue;
                 if (!metOpen.Contains(z)) return false;
-                if (!rules.force && t < rules.minTier) return false;
+                // 12-17: the deck by floor reads no tier (TierOk).
+                if (!rules.TierOk(t)) return false;
             }
             return true;
         }
@@ -857,7 +1228,8 @@ namespace FrontRooms.Map
 
         bool Eligible(GridCoord zoneId, int tier)
         {
-            if (!rules.force && (!Open || tier < rules.minTier)) return false;
+            // 12-17: the deck deals from minFloor (B1) whatever the tier; per zone the tier gate (TierOk).
+            if (!rules.force && (!Open || !rules.TierOk(tier) || (rules.ByFloor && Floor < rules.minFloor))) return false;
             if (HasStart && zoneId == ArrivalZone) return false;
             if (!Competes(zoneId)) return false;
             // V7a: one device per slot: a zone whose slot another device holds gets no room (a foil only ever takes a Tall zone's).
@@ -954,22 +1326,28 @@ namespace FrontRooms.Map
             FrontRoomsRunRoom result = null;
             if (Competes(zoneId))
             {
-                var zoneCells = new List<GridCoord>();
-                KeyCellOf(zoneId, zoneCells);
                 var found = new List<FrontRoomsRunRoom>();
-                // The entrance's outside cell is in the host zone: every straight starts one step from one of its cells.
-                foreach (var o in zoneCells)
-                {
-                    Consider(zoneId, new GridCoord(o.x + 1, o.y), 1, 0, false, cells, found);
-                    Consider(zoneId, new GridCoord(o.x, o.y + 1), 0, 1, false, cells, found);
-                    Consider(zoneId, new GridCoord(o.x - cells, o.y), 1, 0, true, cells, found);
-                    Consider(zoneId, new GridCoord(o.x, o.y - cells), 0, 1, true, cells, found);
-                }
+                Straights(zoneId, cells, found);
                 if (found.Count > 0)
                     result = found[(int)(MapHash.Hash(gen.Seed, zoneId.x, zoneId.y, PickSalt, cells == Length ? 0 : cells) % (uint)found.Count)];
             }
             memo[zoneId] = result;
             return result;
+        }
+
+        // Every straight of <paramref name="cells"/> the zone may host (Consider's rules), in the order Candidate picks from: the
+        // entrance's outside cell is in the host zone, so every straight starts one step from one of its cells.
+        void Straights(GridCoord zoneId, int cells, List<FrontRoomsRunRoom> found)
+        {
+            var zoneCells = new List<GridCoord>();
+            KeyCellOf(zoneId, zoneCells);
+            foreach (var o in zoneCells)
+            {
+                Consider(zoneId, new GridCoord(o.x + 1, o.y), 1, 0, false, cells, found);
+                Consider(zoneId, new GridCoord(o.x, o.y + 1), 0, 1, false, cells, found);
+                Consider(zoneId, new GridCoord(o.x - cells, o.y), 1, 0, true, cells, found);
+                Consider(zoneId, new GridCoord(o.x, o.y - cells), 0, 1, true, cells, found);
+            }
         }
 
         static int Mod(int v) => ((v % N) + N) % N;

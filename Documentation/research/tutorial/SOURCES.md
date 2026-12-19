@@ -144,6 +144,14 @@ T72–T78 were read by the 12-03 phone research (系统设计's report `research
 | T107 | Game Accessibility Guidelines, "Indicate / allow reminder of controls during gameplay" (Cognitive, Intermediate: reminders reachable through the UI) | https://gameaccessibilityguidelines.com/indicate-allow-reminder-of-controls-during-gameplay/ | read (round C) | 40 §2.8, N30 |
 | T108 | Xbox Accessibility Guideline 109, Objective clarity (tutorials available on demand whether or not completed; options for hints and reminders) | https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/109 | read (round C) | 40 §2.8, N30 |
 | T109 | Valve Developer Community, the Game Instructor and `env_instructor_hint` (a lesson's display limit and success limit; a hint's timeout) | https://developer.valvesoftware.com/wiki/Env_instructor_hint | search (round C; the wiki refused the fetch, 403) | 40 §2.8 |
+| T110 | Zelda Wiki, Sheikah Slate Terminal (Breath of the Wild: "Hold the Sheikah Slate up to the pedestal. That will show you the way."; "Authenticating... Sheikah Slate confirmed."; "Travel Gate registered to map.") | https://zeldawiki.wiki/wiki/Sheikah_Slate_Terminal | read (built-in browser, 12-18) | 01 §10.1 |
+| T111 | Zelda Wiki, Shrine of Resurrection (the pedestal, the Sheikah Slate, the door to the second room; sources differ on whether the first door opens at the take) | https://zeldawiki.wiki/wiki/Shrine_of_Resurrection | search summary only (12-18) | 01 §10.1 |
+| T112 | GamerGuides, Fallout 4 walkthrough, Vault 111 (the Pip-Boy by the Vault Door Controls, then the controls) | https://gamerguides.com/fallout-4/guide/walkthrough/sanctuary/vault-111 | read (web-fetch, 12-18) | 01 §10.1 |
+| T113 | Nintendo Life, Metroid Prime Remastered: Space Pirate Frigate walkthrough ("scan the panel to the left to activate the airlock") | https://www.nintendolife.com/guides/metroid-prime-remastered-space-pirate-frigate-walkthrough | read (web-fetch, 12-18) | 01 §10.1 |
+| T114 | Dark Deception Wiki, Monkey Business (introduction, Acts I-II, final act; Bierce's tablet) | https://dark-deception-game.fandom.com/wiki/Monkey_Business | read (built-in browser, 12-18) | 01 §10.1-10.2 |
+| T115 | Dark Deception Wiki, Gold Watchers (Deadly Decadence: the saluting statue before the hedge maze) | https://dark-deception-game.fandom.com/wiki/Gold_Watchers | read (built-in browser, 12-18) | 01 §10.2 |
+| T116 | Dark Deception Wiki, Dark Deception (the change log: checkpoints, tablet detector, directional attack sound, death tips, Easy mode) | https://dark-deception-game.fandom.com/wiki/Dark_Deception | read (built-in browser, 12-18) | 01 §10.2 |
+| T117 | Playism, The Exit 8 store page (the rules; the first loop not counted; the sign after two loops) | https://playism.com/game/the-exit-8/?lang=en | read (web-fetch, 12-18) | 01 §10.2 |
 
 ## 2. Project sources (in the repo or the work roots)
 

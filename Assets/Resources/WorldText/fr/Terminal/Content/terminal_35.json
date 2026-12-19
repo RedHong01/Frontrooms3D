@@ -1,0 +1,131 @@
+{
+  "_about": "AI draft (map_events 2026-12-17) of terminal_35.json in fr, UNSIGNED until narrative design signs it.",
+  "program": "OFFICE MEMO",
+  "titles": {
+    "main": "Menu principal",
+    "doc": "Lire la note",
+    "list": "File d'impression",
+    "help": "Aide"
+  },
+  "main": {
+    "headline": "NOTES",
+    "second": "{UNREAD} NON LUES",
+    "secondNone": "TOUT EST LU",
+    "listItem": "File d'impression",
+    "listMessage": "Voir ce qui attend à l'imprimante.",
+    "helpItem": "Aide",
+    "helpMessage": "Voir le rôle de chaque touche."
+  },
+  "memos": [
+    {
+      "index": "Équipe de nuit    Dernière note",
+      "date": "{DATE_NOW}",
+      "message": "Lire la note laissée par le gardien de nuit.",
+      "head": [
+        {
+          "label": "De:",
+          "value": "Équipe de nuit"
+        },
+        {
+          "label": "À:",
+          "value": "Équipe de jour"
+        },
+        {
+          "label": "Date:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "Objet:",
+          "value": "Dernière note"
+        }
+      ],
+      "body": [
+        "C'est ma dernière note. Les étages sous celui-ci ne sont sur aucun de mes plans.",
+        "Je descends quand même. Il faut bien que quelqu'un réarme le tableau.",
+        "Si vous lisez ceci, vous vous en sortez mieux que moi.",
+        "{GUARD_HINT}",
+        "",
+        "Gardez le VISITOR. Continuez à descendre. N'entrez pas dans les pièces sombres."
+      ],
+      "sign": "Équipe de nuit"
+    }
+  ],
+  "list": {
+    "heading": "File: MAIN             Imprimante: LASER 2      État: Impression",
+    "columns": [
+      "N°",
+      "Document",
+      "Titulaire",
+      "Pages",
+      "État"
+    ],
+    "jobs": [
+      {
+        "job": "0412",
+        "document": "Avis d'exercice incendie",
+        "owner": "R.M.",
+        "pages": "2",
+        "status": "Impression",
+        "message": "Impression de la page 2 sur 2."
+      },
+      {
+        "job": "0413",
+        "document": "Registre de sortie des clés",
+        "owner": "D.K.",
+        "pages": "1",
+        "status": "En attente",
+        "message": "En attente de l'imprimante."
+      }
+    ]
+  },
+  "help": {
+    "heading": "Touches",
+    "rows": [
+      {
+        "action": "Move",
+        "text": "Choisir un élément"
+      },
+      {
+        "action": "Side",
+        "text": "Précédent ou suivant"
+      },
+      {
+        "action": "Select",
+        "text": "Ouvrir l'élément choisi"
+      },
+      {
+        "action": "Page",
+        "text": "Page précédente ou suivante"
+      },
+      {
+        "action": "Cancel",
+        "text": "Revenir en arrière"
+      },
+      {
+        "action": "Exit",
+        "text": "Quitter {PROGRAM}"
+      },
+      {
+        "action": "Help",
+        "text": "Cette aide"
+      }
+    ]
+  },
+  "words": {
+    "help": "Aide",
+    "select": "Choisir",
+    "cancel": "Annuler",
+    "exit": "Quitter",
+    "page": "Page",
+    "softSelect": "Enter",
+    "softCancel": "Annuler",
+    "softHelp": "Aide",
+    "more": "Suite:",
+    "memoOf": "Note {N} sur {M}"
+  },
+  "refusals": {
+    "notAuthorized": "Non autorisé: seul le titulaire d'une tâche peut la modifier.",
+    "topOfData": "Début du dossier: aucune note plus ancienne.",
+    "bottomOfData": "Fin du dossier: aucune autre note."
+  }
+}

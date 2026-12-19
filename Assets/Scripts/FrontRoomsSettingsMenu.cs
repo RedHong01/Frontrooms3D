@@ -1014,9 +1014,10 @@ public static class FrontRoomsSettingsMenu
         Note(rr, ReadoutNotes);
         list.Add(rr);
         if (!FrontRoomsPhone.Exists) return;
+        // TR17 (交互设计, 2026-12-17): on by default, the player's own mark on the phone's map
         var arrow = Get(Key.PhoneArrow, Kind.Switch, "PHONE MAP ARROW",
-            "Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.", OffOn);
-        arrow.Index = FrontRoomsSettings.PhoneMapArrow ? 1 : 0; arrow.DefaultIndex = 0;
+            "Adds an arrow to your room on the phone's map, showing which way you face. On by default.", OffOn);
+        arrow.Index = FrontRoomsSettings.PhoneMapArrow ? 1 : 0; arrow.DefaultIndex = 1;
         Note(arrow, PhoneArrowNotes);
         list.Add(PhonePictured(arrow, FrontRoomsPhonePage.Map));
     }

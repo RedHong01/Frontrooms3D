@@ -238,3 +238,49 @@ T1 (HL2 nodes cn_134, cn_097, cn_127, cn_039, cn_217), T2 (TLOU, 2014-09-06), T3
 Two corrections to the workflow corpus:
 - T7 does not name Valve or car headlights.
 - T9 does not describe the lock-on-one-arc rule; T10 does.
+
+## 10. A device that opens a door, and a new mechanic around a chase (2026-12-18, Red's request)
+
+Red, 12-18, this line's chat (transcript 3386a05b): "目前从教程设计来说，我需要你先给我research，比如说教学玩家可以使用设备操作并打开门，一半清苦选哪个这个环节在主流的3A游戏里一般都是怎么做的，玩家应该经历什么process才能最终开门？其次，在玩家被追逐的时候，比如说在Exit 8这个游戏里还有黑暗欺骗当中，他们都是怎么去一步步的sequncing玩家的process去学习一个新的机制？"
+
+### 10.1 A device and a terminal open the door
+
+- **Breath of the Wild (T110, T111).** Link wakes, is led to a pedestal and takes the Sheikah Slate; the chamber's door opens onto a second room holding one terminal. Zelda's voice: "Hold the Sheikah Slate up to the pedestal. That will show you the way." The terminal: "Authenticating... Sheikah Slate confirmed." The shrine's door opens onto the Great Plateau. Every shrine later has the same terminal outside it: it confirms the slate, registers the shrine's gate to the map ("Travel Gate registered to map.") and opens the shrine.
+- **Fallout 4, Vault 111 (T112).** The Pip-Boy lies by the Vault Door Controls; the player takes it ("your all-in-one gameplay management device"), then uses the controls and the vault door opens. (Whether the Pip-Boy is plugged into the console: a search summary of the Fallout wiki says the Pip-Boy works vault control panels; the page we could read does not say.)
+- **Metroid Prime Remastered, the frigate (T113).** The locked door is in view first; "scan the panel to the left to activate the airlock. Once the locked door on the far end activates, shoot it." The same scan-then-open act repeats room after room.
+- **Dark Deception, Monkey Business (T114).** In a safe room by the ring altar, Bierce states the goal, "provides him a tablet, explaining that it was left behind by her previous servant", says what it shows (the layout, the shards and interactables nearby, the objective, the shards remaining, two ability slots) and warns of the monsters; then "Doug is then urged to break down the boards". (This confirms the hand-over that T72 had left unconfirmed.)
+
+**The process they share.**
+1. The barrier is seen before the device (lock before key).
+2. The device is handed over in a calm, empty place, with a reason (a pedestal; the dead vault worker; the previous servant; for us, the last guard).
+3. One target in view, nothing else to do.
+4. The instruction comes at the moment of use, inside the fiction (Zelda's voice, Bierce, a line on the terminal).
+5. Device and terminal confirm each other with a beat the player sees and hears ("Authenticating... confirmed").
+6. The door opens where the player can see it from where they stand.
+7. The same act returns soon and keeps paying (every shrine terminal, every panel): the first time is the rehearsal of a verb the whole game uses.
+
+### 10.2 A new mechanic around a chase
+
+- **Dark Deception, Monkey Business (T114), the first level.** A safe lobby with a vacant reception desk (a service bell, cardboard cutouts) → an elevator opens on a Murder Monkey with its back turned, which shrieks and leaps as the doors close (seen where it cannot reach) → the safe altar room (the goal, the tablet, the warning) → the chase begins only when the player breaks the boards; the three monkeys' "presence is indicated by loud, thumping footsteps and shrill breathing noises", and they cannot outrun a sprint → at half the shards Bierce comments; at all shards she names the escalation ("the monsters will go into a frenzy") → a scripted escape at the end (monkeys pour out of the elevators).
+- **Dark Deception, Deadly Decadence (T115): a new rule taught before the chase.** "The first Gold Watcher Doug encounters poses as a saluting statue before the hedge maze. Once Doug passes the statue and towards the gate, he can be heard laughing. If Doug turns around, the Watcher is seen staring at him. Once the gate is opened, the Watcher disappears. Upon entering the maze, a cackling sound can be heard. Three Watchers will then chase Doug." The rule: they move only while not looked at; fast far away, slow near; they laugh or growl by distance. A plaque reads "Tread no further. We are watching." Then spike traps with "a distinctive sound cue before protruding"; then the Manor (seven Watchers, three of them fakes, pendulum traps); then the frenzy and the courtyard's final run.
+- **Dark Deception's patches (T116).** What its makers added after release to make the game learnable: checkpoints ("Death no longer restarts the entire level"), a tablet detector for the last shards and the objectives, the monkeys' "directional attack sound when approaching", death tips (1.4), an Easy mode (1.6.1), four monkeys cut to three with smarter AI.
+- **The Exit 8 (T4, T117).** One rule on a sign by the start: "If you find anomalies, turn back immediately. If you don't find anomalies, do not turn back." (Playism: "This game does not count your first loop of the passageway. A sign with guidelines only appears after going around the passageway twice."; Wikipedia: the sign is next to the player at the start, at Exit 0. The two disagree on when.) A wrong call sends the player back to Exit 0; eight right in a row wins. "Certain anomalies can actually reset the player's progress should they not turn back quick enough, such as a flood of red water, or a man camouflaged as the wall tiles that will chase after the player if they get too close": the chase asks for the same verb, faster. Kotake Create kept the anomalies "borderline horror", chose "proceed or turn back" over camera or gun ideas, and cited Inside for its lack of a tutorial.
+
+**The sequence they share.**
+1. The rule shown working once, alone, where it cannot hurt (the statue now staring; the monkey behind closing doors; the uncounted first loop that shows the normal corridor).
+2. The rule in one short line in the world (the sign; the plaque; the guide's line).
+3. The first real test with few threats, in open space, by fair rules (three in the open hedge maze, slow when near; monkeys that cannot outrun a sprint; the first loops).
+4. Loud, distinct cues that change with distance (laugh or growl; steps and breathing; the trap's click).
+5. Then more: more of them, fakes, tight rooms, traps; an escalation named out loud; a final run.
+6. A chase never asks for a new verb, only for one already learned (turn back, faster; sprint, look at them, keep them grouped).
+7. A cheap mistake while learning (back to Exit 0 with no death; checkpoints and death tips added in patches).
+
+### 10.3 What FrontRooms takes from this (for §3c)
+
+- **S2 is Breath of the Wild's terminal.** The terminal asks: "HOLD UP THE VISITOR PHONE" (the player's raise input named on the control); the CRT answers "Authenticating… VISITOR confirmed."; the door's release is heard and seen from the desk; this floor's route is registered to the phone's map. This keeps Red's 12-11 pick ("every take flies to the hand"): the take raises the phone, the player puts it away (the PUT AWAY hint), and the terminal makes them raise it with their own input.
+- **S0-S2 follow 10.1's seven steps.** The one locked door is in view from the desk before the phone is taken; the phone is the last guard's; one target; the instruction at the moment of use; confirmation; the door in view; the same act on every office terminal below (FLOOR PLAN page, the guard's memos).
+- **S3 follows Dark Deception's statue.** The set piece shows the Relay where it cannot reach (as the elevator monkey); the hide is rehearsed once with no stakes; the first real test on B1 is fair (the learning window: no lock-on beyond 9 m).
+- **Every new sign gets its own "statue" before it can hurt** (the ringing phone, the Run! room, the forged arrows, W7): §15's TR24 order.
+- **The cost of a mistake is the biggest difference.** A catch sends the player to LEVEL 0 in a new building; Dark Deception added checkpoints and death tips, and The Exit 8 resets progress without death. An open question for 系统设计 and Red, not proposed here: a cheaper first catch while the player is still learning.
+
+Sources: T4 (re-read 12-18 for the chasing anomalies and Kotake's quotes), T110-T117 in `SOURCES.md`. Fandom and Zelda Wiki refused the automated reader (HTTP 402/403); those pages were read in the built-in browser, read-only, with no sign-in.

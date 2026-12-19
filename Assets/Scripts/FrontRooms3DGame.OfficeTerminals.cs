@@ -58,6 +58,8 @@ public sealed partial class FrontRooms3DGame
         terminalPlanShown = null;
         terminalPlanKey = null;
         if (map != null) map.OfficeTerminalsRunBegin(runSeed);
+        // The anomalies and the last guard's memos (FrontRooms3DGame.Anomalies.cs).
+        AnomaliesRunBegin();
         Log("OFFICE · terminals " + (FrontRoomsMapWorld.OfficeTerminals ? "on: one per Office zone, FLOOR PLAN on MAIN (stored on the phone at "
             + FrontRoomsPhoneLink.PlanReadSeconds.ToString("0", CultureInfo.InvariantCulture) + " s of the page open); the reception's VISITOR REGISTER keeps it off" : "off (-officeTerminalsOff)"));
     }
@@ -73,6 +75,8 @@ public sealed partial class FrontRooms3DGame
         }
         officeHookedMap = null;
         if (officePlanSource != null && FrontRoomsTerminalPlan.Source == officePlanSource) FrontRoomsTerminalPlan.Source = null;
+        // The guard's tokens: cleared if they are still this game's.
+        if (FrontRoomsTerminalContent.TokenSource == (System.Func<string, string, string>)GuardToken) FrontRoomsTerminalContent.TokenSource = null;
         terminalPlanShown = null;
         terminalPlanKey = null;
     }
@@ -81,6 +85,8 @@ public sealed partial class FrontRooms3DGame
     void UpdateOfficeTerminals()
     {
         if (map == null) return;
+        // The anomalies first: this floor's guard memo set and ringing phone are known to the deal below.
+        UpdateAnomalies();
         map.OfficeTerminalsTick();
 #if UNITY_EDITOR
         if (autopilot) AutoTerminalTick();
@@ -115,6 +121,7 @@ public sealed partial class FrontRooms3DGame
         if (t == null) return;
         Log("OFFICE · " + FloorLabel(floor) + " (floor " + floor + ") · a terminal in zone " + t.zone + ": reader's cell " + t.cell + " facing "
             + TerminalFacingName(t.dir) + ", set " + t.set + (t.dealt ? " (dealt before)" : " (first pick)"));
+        AnomalyTerminalPlaced(t);
     }
 
     // The deal (computer_ui 8.5): a terminal's first ACTIVE or read frame gave its zone a set.
@@ -122,7 +129,8 @@ public sealed partial class FrontRooms3DGame
     {
         if (t == null) return;
         Log("OFFICE · " + FloorLabel(floor) + " (floor " + floor + ") · zone " + t.zone + " dealt set " + t.set + " at its terminal's first ACTIVE frame (first pick "
-            + pick + (t.set == pick ? ", kept)" : ", the round had it: swapped)"));
+            + pick + (t.set == pick ? ", kept)" : FrontRoomsMapWorld.IsGuardSet(t.set) ? ": the last guard's memo for this floor)" : ", the round had it: swapped)"));
+        if (FrontRoomsMapWorld.IsGuardSet(t.set)) Event("anomaly", "guard memo on terminal " + t.zone);
     }
 
     static string TerminalFacingName(int dir)

@@ -45,6 +45,16 @@ namespace FrontRooms.Audio
         /// <summary>Heard at all: warning stage 2, in the player's sight, or walking its L11 beat at the stairwell door.</summary>
         public bool Audible => audible;
 
+        /// <summary>
+        /// TR14 (12-17, 关卡设计): the floor-1 set piece (FrontRooms3DGame.SetPiece.cs) drives this rig along its script while the
+        /// hunter is not Released, behind the reception's sealed glass and in the player's sight; the game sets this while the player
+        /// is in the reception. Its steps are then heard as seen (§9.3's 18/F past 18 m), muffled by the pane (one shut opening,
+        /// 0.55) or by the distance, whichever is more; no hum, no drone. Off (the default) changes nothing.
+        /// </summary>
+        public bool ScriptedBehindGlass;
+
+        bool BehindGlass => ScriptedBehindGlass && hunter != null && !hunter.Released;
+
         /// <summary>The listener is in the stairwell (the map's exit area X): the safe zone (Red, 2026-10-22).</summary>
         bool ListenerInSafeZone => map != null && listener != null && map.InExitArea(map.CellOf(listener.position));
 
@@ -81,6 +91,12 @@ namespace FrontRooms.Audio
             lastPosition = p;
             if (delta.magnitude > 3f) return;                         // relayed / teleported closer
             speed = Mathf.Lerp(speed, delta.magnitude / dt, 1f - Mathf.Exp(-dt * 10f));
+            if (BehindGlass)
+            {
+                UpdateBehindGlass();
+                FrontRoomsFmod.Stop(ref presence);
+                return;
+            }
             UpdateHearing();
             if (FrontRoomsSoundDirector.HumByStage) UpdateHum(dt);
             else
@@ -92,7 +108,7 @@ namespace FrontRooms.Audio
 
         void OnStep(int foot, Vector3 position)
         {
-            if (hunter == null || !hunter.Released || !audible || gain <= .001f) return;   // past the exit band: silent, no caption
+            if (hunter == null || !(hunter.Released || BehindGlass) || !audible || gain <= .001f) return;   // past the exit band: silent, no caption
             var gait = SoundIds.RelayGait.Walk;
             if (hunter.State == HunterState.Chase) gait = SoundIds.RelayGait.Run;
             else if (speed < 1.2f) gait = SoundIds.RelayGait.Drag;
@@ -138,6 +154,19 @@ namespace FrontRooms.Audio
             // A peek has the head against the leaf, so the far side comes a little closer (door_vision/60_landing.md §7).
             if (FrontRoomsInspect.PeekActive) openings = Mathf.Max(0f, openings - PeekEar);
             muffle = Mathf.Max(openings, .5f * Mathf.Clamp01((f - 3f) / 21f));
+        }
+
+        /// <summary>TR14: the set piece's rig behind the glass: heard as seen, with the pane's muffle (one shut opening) or the distance's.</summary>
+        void UpdateBehindGlass()
+        {
+            if (!audible)
+            {
+                audible = true;
+                FrontRoomsFmod.Note("relay audible (the set piece, behind the glass)");
+            }
+            var f = listener != null ? Vector3.Distance(listener.position, transform.position) : NearBand;
+            gain = Mathf.Clamp01(f <= NearBand ? GainFloor + (1f - GainFloor) * (1f - f / NearBand) : GainFloor * NearBand / f);
+            muffle = Mathf.Max(MuffleOf(ShutOpeningCost), .5f * Mathf.Clamp01((f - 3f) / 21f));
         }
 
         /// <summary>Door vision: a Relay seen through a shut door's lite counts as seen, but the leaf still stands between them.

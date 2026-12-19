@@ -742,7 +742,8 @@ public sealed class FrontRoomsTerritoryLamps
             {
                 var point = floor + Vector3.up * (k == 0 ? ViewLow : ViewHigh);
                 if ((point - eye).sqrMagnitude > reach || !frustum.Contains(point)) continue;
-                if (!Physics.Linecast(eye, point, ~0, QueryTriggerInteraction.Ignore)) return true;
+                // 12-17 (TR14): a collider marked see-through (the floor-1 set piece's seal in its pane, FrontRoomsSightLine) does not block the view.
+                if (FrontRoomsSightLine.Clear(eye, point)) return true;
             }
         }
         return false;

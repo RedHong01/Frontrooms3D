@@ -17,6 +17,9 @@ using UnityEngine.Rendering;
 /// BS5: a floor station (floors below the first, a found room) takes the same parts from BuildFloorStation: the room side
 /// round every inner wall face and the trim of E1 and E2 on whichever walls they open (FloorRoom, Opening). Floor 1's
 /// Room / BuildRoomSide / BuildOpenings are unchanged.
+/// 12-17 (一楼遭遇's set piece): when the station has the gallery window (map.StationLayout.HasGallery: the map Window edge
+/// between GalleryWindowIn and Gallery(0) on the west or east wall), the crash rail stops at the window's casing on both
+/// sides; the base runs on under its sill (the casing's foot is at 0.25 m, the base's top at 0.10 m).
 /// </summary>
 public static class FrontRoomsStationTrim
 {
@@ -61,6 +64,10 @@ public static class FrontRoomsStationTrim
         public float riserX, riserZ;                  // the riser chase's west and south faces
         public float doorX0, doorX1;                  // the stream door's opening
         public float ceiling;
+        /// <summary>12-17: the gallery window (map.StationLayout.HasGallery): its wall's inner face line and the span its casing
+        /// covers along that wall (z, map metres). The crash rail stops there; the base runs on under the sill.</summary>
+        public bool gallery;
+        public float galleryFace, galleryZ0, galleryZ1;
 
         public static Room From(FrontRoomsMapWorld map)
         {
@@ -94,6 +101,17 @@ public static class FrontRoomsStationTrim
             var axis = (l.door.x + .5f) * cs;
             r.doorX0 = axis - FrontRoomsStationSet.StreamDoorWidth * .5f;
             r.doorX1 = axis + FrontRoomsStationSet.StreamDoorWidth * .5f;
+            // 12-17: the gallery window sits on its cell edge's middle (FrontRoomsMapWorld: c = length / 2), on the west
+            // (gallerySide -1) or east (+1) wall in row station.y + galleryRow. HasGallery is false on floor stations and on the
+            // floor-1 seeds with no room for a gallery: the trim is then as before.
+            if (l.HasGallery)
+            {
+                r.gallery = true;
+                r.galleryFace = l.gallerySide < 0 ? r.west + ModuleUnits.WallHalf : r.east - ModuleUnits.WallHalf;
+                var zc = (l.station.y + l.galleryRow + .5f) * cs;
+                r.galleryZ0 = zc - GalleryCasingHalf;
+                r.galleryZ1 = zc + GalleryCasingHalf;
+            }
             return r;
         }
     }
@@ -273,6 +291,31 @@ public static class FrontRoomsStationTrim
         return runs;
     }
 
+    /// <summary>12-17: half the gallery window's width over its casing on the room face: the window kit's casing
+    /// (WindowSection.FaceOuterX 0.775 m) or the map's own frame (0.70 + 0.07 m), whichever is wider.</summary>
+    public static readonly float GalleryCasingHalf = Mathf.Max(FrontRoomsInteractableKit.WindowSection.FaceOuterX,
+        ModuleUnits.WindowWidth * .5f + ModuleUnits.TrimFace);
+
+    // 12-17: the runs on the gallery window's wall, cut where its casing is (each piece keeps its run's direction).
+    static List<WallRun> GalleryCut(Room r, List<WallRun> runs)
+    {
+        if (!r.gallery) return runs;
+        var cut = new List<WallRun>(runs.Count + 1);
+        foreach (var run in runs)
+        {
+            var onWall = Mathf.Abs(run.a.x - r.galleryFace) < .01f && Mathf.Abs(run.b.x - r.galleryFace) < .01f;
+            float lo = Mathf.Min(run.a.z, run.b.z), hi = Mathf.Max(run.a.z, run.b.z);
+            if (!onWall || hi <= r.galleryZ0 || lo >= r.galleryZ1) { cut.Add(run); continue; }
+            var up = run.b.z >= run.a.z;
+            if (lo < r.galleryZ0) cut.Add(Piece(run, lo, r.galleryZ0, up));
+            if (hi > r.galleryZ1) cut.Add(Piece(run, r.galleryZ1, hi, up));
+        }
+        return cut;
+    }
+
+    static WallRun Piece(WallRun run, float z0, float z1, bool up) =>
+        up ? new WallRun(run.a.x, z0, run.a.x, z1, run.outward) : new WallRun(run.a.x, z1, run.a.x, z0, run.outward);
+
     static void AddRun(Builder b, WallRun run, Vector2[] profile)
     {
         var d = run.b - run.a;
@@ -309,7 +352,7 @@ public static class FrontRoomsStationTrim
     {
         var buckets = new Dictionary<string, Bucket>();
         var rail = Get(buckets, "Station_CrashRail", MaskClass.StationOnly, true);
-        foreach (var run in Runs(r, southFace, RailProud)) AddRun(rail.b, run, RailProfile);
+        foreach (var run in GalleryCut(r, Runs(r, southFace, RailProud))) AddRun(rail.b, run, RailProfile);
         var bse = Get(buckets, "Station_Base", MaskClass.StationOnly, false);
         foreach (var run in Runs(r, southFace, BaseProud)) AddRun(bse.b, run, BaseProfile);
         var border = Get(buckets, "Station_FloorBorder", MaskClass.StationOnly, false);

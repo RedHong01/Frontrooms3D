@@ -345,7 +345,95 @@ public static class FrontRoomsRelayDirectorPolicyTests
         }, ref checks);
 #endif
 
+        // ---------- The guarantee (12-17): no quiet stretch without the Relay perceived ----------
+
+        Check("the guarantee off (the default): an encounter with nothing perceived ends in RELAX as ever, the sweep's step stays 0", () =>
+        {
+            var policy = NewPolicy();
+            policy.Arm();
+            for (var i = 0; i < 60; i++) policy.Tick(1f);
+            EncounterOf(policy);
+            policy.NotePerceived("stage 2");
+            policy.NotifyAway(FrontRoomsRelayAwayReason.GiveUp);
+            var relax = policy.Phase == FrontRoomsRelayDirectorPhase.Relax && Near(policy.RelaxRemaining, 100f);
+            EncounterAfterRelax(policy);
+            policy.NotifyAway(FrontRoomsRelayAwayReason.GiveUp);
+            return !policy.Guarantee && relax && policy.Phase == FrontRoomsRelayDirectorPhase.Relax && policy.SweepStep == 0 && policy.UnperceivedStreak == 0;
+        }, ref checks);
+
+        Check("the guarantee on: nothing perceived, BUILD-UP at once (no RELAX, the dry spell from 0) and the next sweep one band nearer, at most 2; perceived, RELAX relaxSeconds and back to today's band", () =>
+        {
+            var policy = NewPolicy();
+            policy.SetGuarantee(true);
+            var steps = new System.Collections.Generic.List<string>();
+            policy.GuaranteeStepped += (step, perceived, skipRelax) => steps.Add(step + (perceived ? "p" : "") + (skipRelax ? "s" : ""));
+            policy.Arm();
+            for (var i = 0; i < 60; i++) policy.Tick(1f);
+            EncounterOf(policy);
+            policy.NotifyAway(FrontRoomsRelayAwayReason.GiveUp);
+            var first = policy.Phase == FrontRoomsRelayDirectorPhase.BuildUp && Near(policy.RelaxRemaining, 0f) && Near(policy.DrySpell, 0f) && policy.SweepStep == 1;
+            EncounterOf(policy);
+            policy.NotifyAway(FrontRoomsRelayAwayReason.Watched);
+            var second = policy.Phase == FrontRoomsRelayDirectorPhase.BuildUp && policy.SweepStep == 2;
+            EncounterOf(policy);
+            policy.NotifyAway(FrontRoomsRelayAwayReason.Timeout);
+            var capped = policy.SweepStep == FrontRoomsRelayDirectorPolicy.CloserSteps && policy.UnperceivedStreak == 2;
+            EncounterOf(policy);
+            policy.NotePerceived("brownout");
+            policy.NotePerceived("seen");
+            var how = policy.EncounterPerceived && policy.PerceivedHow == "brownout";
+            policy.NotifyAway(FrontRoomsRelayAwayReason.GiveUp);
+            var reset = policy.Phase == FrontRoomsRelayDirectorPhase.Relax && Near(policy.RelaxRemaining, 100f) && policy.SweepStep == 0 && !policy.EncounterPerceived && policy.PerceivedHow == null;
+            return first && second && capped && how && reset && string.Join(",", steps.ToArray()) == "1s,2s,2s,0p";
+        }, ref checks);
+
+        Check("the guarantee on: after a quiet Away the sweep comes a dry spell later (240 s at T1, no RELAX before it); a sweep dropped by PENDING moves the band nearer too; Disarm keeps the step (a perceived encounter cut short resets it); unarmed, nothing is noted", () =>
+        {
+            var policy = NewPolicy();
+            policy.SetGuarantee(true);
+            var swept = -1f;
+            var clock = 0f;
+            policy.CallQueued += call => { if (call.Cause == FrontRoomsRelayCallCause.Sweep && swept < 0f) swept = clock; };
+            policy.Arm();
+            for (var i = 0; i < 60; i++) policy.Tick(1f);
+            EncounterOf(policy);
+            policy.NotifyAway(FrontRoomsRelayAwayReason.GiveUp);
+            for (var i = 0; i < 245 && swept < 0f; i++)
+            {
+                clock += 1f;
+                policy.Tick(1f);
+            }
+            var dry = Mathf.Abs(swept - policy.DrySpellLimit) <= 1f && Near(policy.DrySpellLimit, 240f) && policy.Phase == FrontRoomsRelayDirectorPhase.Pending && policy.SweepStep == 1;
+            for (var i = 0; i < 12; i++) policy.Tick(1f);
+            var dropped = policy.Phase == FrontRoomsRelayDirectorPhase.BuildUp && policy.SweepStep == 2;
+            policy.Disarm();
+            var kept = policy.SweepStep == 2;
+            policy.NotePerceived("seen");
+            var unarmed = !policy.EncounterPerceived;
+            policy.Arm();
+            for (var i = 0; i < 60; i++) policy.Tick(1f);
+            EncounterOf(policy);
+            policy.NotePerceived("chase");
+            policy.Disarm();
+            return dry && dropped && kept && unarmed && policy.SweepStep == 0;
+        }, ref checks);
+
         Debug.Log("[RelayDirectorPolicyTests] PASS: " + checks + " checks");
+    }
+
+    // A device call placed from BUILD-UP: ENCOUNTER, on the map.
+    static void EncounterOf(FrontRoomsRelayDirectorPolicy policy)
+    {
+        policy.DeviceTrigger(Vector3.zero);
+        policy.ResolvePending(true);
+        policy.SetOnMap(true);
+    }
+
+    // Past RELAX into BUILD-UP, then an encounter.
+    static void EncounterAfterRelax(FrontRoomsRelayDirectorPolicy policy)
+    {
+        for (var i = 0; i < 110 && policy.Phase == FrontRoomsRelayDirectorPhase.Relax; i++) policy.Tick(1f);
+        EncounterOf(policy);
     }
 
     static bool Near(float a, float b) => Mathf.Abs(a - b) < .001f;

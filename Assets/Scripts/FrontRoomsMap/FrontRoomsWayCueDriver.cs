@@ -69,6 +69,18 @@ using UnityEngine;
 /// still shows another frame (its hold toward K00 begins with the warning or the chase itself, a 1.2 s fade), the cue's
 /// clock waits, so the old frame fades out under the hold and the first click changes only the arrows (WaitForK00, capped
 /// at WallSettleCapSeconds).
+/// - Forged sets (C29 reopened: Red 2026-12-17 in 总控's chat, quoting "深层再出现"不完全可信"的箭头。老师很喜欢这一点。" then
+///   "就这么改", and Red's own "同时不可信的箭头应该不一样"): from <see cref="ForgedFromFloor"/> (B2) down, a share of the room set's
+///   turn episodes (a lean's rise from 0 or a stage-1 entry; never a stage-2 entry and never the chase wave) starts a forgery: a dead
+///   end 3-12 cells off whose way out does not begin with the true route's first step, and a field toward it over a window round the
+///   player. While it holds, room-set cells on the way down to it turn along the forged field with message 2 (A = dir + 8): the
+///   shader draws them from the forged array (_FR_CueForged, FrontRoomsCueInk.BindForged), the same arrows as outlines without the
+///   print's ink layers, so a player can learn to tell them from the building's filled ones. Turn only (states 1-3, never a flow
+///   click); the Relay exclusion as for any turn; never glowing (A24: the same paper and inks). It ends when the player reaches the
+///   dead end (the room set then turns true: the building's arrows point back out), walks back up past where it began, after
+///   ForgedMaxSeconds, at the chase wave (which takes the walls) and at a floor change; then ForgedCooldownSeconds pass before the
+///   next, at most ForgedPerFloor a floor. Deterministic per map seed, floor and episode. The forged array loads when a floor at or
+///   past ForgedFromFloor begins; no forgery starts before it is ready. ArrowsTurned reports "... forged".
 /// </summary>
 public sealed class FrontRoomsWayCueDriver : MonoBehaviour
 {
@@ -82,6 +94,17 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     /// <summary>The lean (Red 2026-12-09): its first click after a rise, the delay per cell of Manhattan distance from the
     /// player (the sweep that makes the first turn read as a change), and the gap to its second click.</summary>
     public const float LeanFirstAt = .20f, LeanRipple = .12f, LeanClickGap = .30f;
+    /// <summary>Forged sets (C29 reopened 2026-12-17): the first floor that has them (3 = B2), the share of turn episodes that start
+    /// one, the dead end's path length from the player (cells), the search window (cells, Chebyshev), the most a floor, the rest
+    /// after one ends, the longest one holds, and the slack (m) round where it began past which the player has walked back out.</summary>
+    public const int ForgedFromFloor = 3, ForgedMinCells = 3, ForgedMaxCells = 12, ForgedWindow = 14, ForgedPerFloor = 3;
+    public const float ForgedShare = .35f, ForgedCooldownSeconds = 75f, ForgedMaxSeconds = 150f, ForgedRegionSlack = 3f, ForgedLeaveSlack = 6f;
+    /// <summary>Forged sets on (default) or off (tools, a quick A/B).</summary>
+    public static bool ForgedSets { get; set; } = true;
+    /// <summary>Tools: the floor the forged sets read (null: the run's).</summary>
+    public static int? FloorForTools { get; set; }
+    /// <summary>Tools: every turn episode on a forged floor starts a forgery (the share is skipped; the cooldown and the cap too).</summary>
+    public static bool ForgeEveryEpisodeForTools { get; set; }
 
     const byte Idle = 0, Up = 1, Held = 2, Flow = 3, Back = 4;
     const byte StageTurn = 0, WaveTurn = 1, LeanTurn = 2;
@@ -225,6 +248,21 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
 
     readonly System.Diagnostics.Stopwatch stepWatch = new System.Diagnostics.Stopwatch();
 
+    // Forged sets: the floor, the map as the field reads it, the forgery (its dead end, where it began, its field per slot), the
+    // floor's count and the rest before the next.
+    int floorNow = 1, forgeEpisode, forgedThisFloor, forgeStamp;
+    FrontRoomsWayfinding.WorldMap forgeMap;
+    bool forgeryOn;
+    GridCoord forgeEnd, forgeFrom;
+    float forgeEntry, forgeStartedAt, forgeCooldownUntil;
+    readonly float[] fField = new float[Slots];
+    readonly int[] fStamp = new int[Slots];
+    readonly GridCoord[] fCell = new GridCoord[Slots];
+    readonly int[] fFirst = new int[Slots];
+    readonly int[] heapSlot = new int[Slots * 4];
+    readonly float[] heapKey = new float[Slots * 4];
+    int heapCount;
+
     public FrontRoomsWayfinding Way { get; private set; }
     public FrontRoomsMapWorld World => world;
     public int Stage => stage;
@@ -238,6 +276,11 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     public Texture2D CellsTexture => tex;
     /// <summary>The slowest Step so far (field rebuilds included), in ms.</summary>
     public float MaxStepMs { get; private set; }
+    /// <summary>A forgery holds now (its dead end in ForgeryEnd).</summary>
+    public bool ForgeryOn => forgeryOn;
+    public GridCoord? ForgeryEnd => forgeryOn ? forgeEnd : (GridCoord?)null;
+    /// <summary>Forgeries started on this floor.</summary>
+    public int ForgedThisFloor => forgedThisFloor;
 
     /// <summary>
     /// M4/M6 (A20): the floor's station, the TV's cell and the cell edge it hangs on (-1: none); the arrows then lead to
@@ -325,6 +368,12 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         hunter = relay;
         bound = true;
         Way = new FrontRoomsWayfinding(new FrontRoomsWayfinding.WorldMap(map));
+        forgeMap = new FrontRoomsWayfinding.WorldMap(map);
+        floorNow = Mathf.Max(1, FrontRoomsStationPresence.Floor);
+        forgedThisFloor = 0;
+        forgeEpisode = 0;
+        forgeCooldownUntil = 0f;
+        if (ForgedSets && (FloorForTools ?? floorNow) >= ForgedFromFloor) FrontRoomsCueInk.BindForged();
         if (relay != null) Way.RelayDistance = relay.PathDistanceFromRelay;
         tex = new Texture2D(Side, Side, TextureFormat.RGBA32, false, true)
         {
@@ -399,6 +448,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         world = null;
         hunter = null;
         Way = null;
+        forgeMap = null;
+        forgeryOn = false;
     }
 
     void OnDestroy() => Unbind();
@@ -417,7 +468,13 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     {
         if (map != world) return;
         LogStats("floor " + floor);
+        floorNow = Mathf.Max(1, floor);
+        forgedThisFloor = 0;
+        forgeEpisode = 0;
+        forgeCooldownUntil = 0f;
         ResetForFloor(false);
+        // forged sets: their array loads as the first floor that has them begins (no forgery starts before it is ready)
+        if (ForgedSets && (FloorForTools ?? floorNow) >= ForgedFromFloor) FrontRoomsCueInk.BindForged();
         // M5: the new floor's station, if the map holds one by now (else the next step takes it up).
         SyncMapStation();
     }
@@ -437,6 +494,20 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     public void CaughtForTools() => frozen = true;
     /// <summary>Tools: what a floor change does (every cell to 0, no station, the key not taken, no tie memory, the field rebuilt for the map's EXIT).</summary>
     public void ResetForTools() => ResetForFloor(true);
+    /// <summary>Tools and captures: start a forgery from where the player stands now (true when one holds after the call).</summary>
+    public bool ForgeNowForTools()
+    {
+        if (!bound || Way == null || world == null) return false;
+        if (!forgeryOn) BuildForgery();
+        if (forgeryOn) RefreshRoomTurns();
+        return forgeryOn;
+    }
+    /// <summary>Tools: this cell is turned on a forged set (message 2).</summary>
+    public bool ForgedForTools(GridCoord c)
+    {
+        var s = FrontRoomsWayfinding.Slot(c);
+        return used[s] && cell[s] == c && mode[s] != Idle && (cdir[s] & 4) != 0;
+    }
 
     /// <summary>Tools: the current wave's number (a new chase counts one up; BreakDoor and a repeated Chase do not).</summary>
     public int WaveIdForTools => waveId;
@@ -475,7 +546,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     public int TurnedDir(GridCoord c)
     {
         var s = FrontRoomsWayfinding.Slot(c);
-        return used[s] && cell[s] == c && mode[s] != Idle ? cdir[s] : -1;
+        return used[s] && cell[s] == c && mode[s] != Idle ? cdir[s] & 3 : -1;
     }
 
     // ---------- Option A: a cue starts on K00 (Red 2026-12-05) ----------
@@ -575,6 +646,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             UpdateRoom();
             if (wave) UpdatePressure(false);
             SyncLean();
+            UpdateForgery();
         }
         Advance();
         Flush();
@@ -625,8 +697,9 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         stage = value;
         System.Array.Clear(excluded, 0, Slots);
         UpdateRoom();
+        if (value == 1) MaybeForge();
         for (var i = 0; i < room.Count; i++) TryTurn(room[i], false);
-        if (FrontRoomsCueInk.Ready) ArrowsTurned?.Invoke("stage " + value);
+        if (FrontRoomsCueInk.Ready) ArrowsTurned?.Invoke("stage " + value + (forgeryOn ? " forged" : ""));
     }
 
     // ---------- The lean (Red 2026-12-09) ----------
@@ -644,9 +717,14 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         if (frozen || wave || stage >= 1) return;
         if (want > was)
         {
-            if (was == 0) System.Array.Clear(excluded, 0, Slots);
+            if (was == 0)
+            {
+                System.Array.Clear(excluded, 0, Slots);
+                UpdateRoom();
+                MaybeForge();
+            }
             LeanRoom(true);
-            if (FrontRoomsCueInk.Ready) ArrowsTurned?.Invoke("lean " + want);
+            if (FrontRoomsCueInk.Ready) ArrowsTurned?.Invoke("lean " + want + (forgeryOn ? " forged" : ""));
         }
         else if (want == 0) BackAll();
         else LeanRoom(false);
@@ -665,7 +743,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         if (lean < 1) return;
         var e = FrontRoomsWayfinding.Slot(c);
         if (retry && excluded[e] && excludedCell[e] == c) return;
-        if (!Way.Route(c, out var dir)) return;
+        if (!RoomRoute(c, out var dir)) return;
         if (NearRelay(c))
         {
             excluded[e] = true;
@@ -720,6 +798,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         System.Array.Clear(excluded, 0, Slots);
         wave = false;
         burstWait = false;
+        forgeryOn = false;
         // Every cell is back on the print: the lean is taken up again from the watch on the next step.
         lean = 0;
         roomValid = false;
@@ -931,7 +1010,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     {
         var e = FrontRoomsWayfinding.Slot(c);
         if (retry && excluded[e] && excludedCell[e] == c) return;
-        if (!Way.Route(c, out var dir)) return;
+        if (!RoomRoute(c, out var dir)) return;
         if (NearRelay(c))
         {
             excluded[e] = true;
@@ -1068,7 +1147,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         if (pkind[s] == StageTurn || pkind[s] == LeanTurn)
         {
             // The room set's turn as it stands now: the stage's full turn, else the lean, else none.
-            if ((stage == 0 && lean == 0) || wave || !Way.Route(cell[s], out var dir)) return;
+            if ((stage == 0 && lean == 0) || wave || !RoomRoute(cell[s], out var dir)) return;
             if (NearRelay(cell[s]))
             {
                 excluded[s] = true;
@@ -1123,7 +1202,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     bool WaveDir(GridCoord c, out int dir) => UsePressureRoute ? Way.ChaseRoute(c, out dir) : Way.Route(c, out dir);
 
     // A cell may step now: not turn only, and its turned dir is one 9.6 lets step (in the wave and through its retract).
-    bool StepOk(int s) => !TurnOnly && Way.StepAllowed(cell[s], cdir[s]);
+    bool StepOk(int s) => !TurnOnly && (cdir[s] & 4) == 0 && Way.StepAllowed(cell[s], cdir[s] & 3);
 
     // A cell's retract moment (the end of its loop at or after its time): the room set lands on the stage, on the
     // calm route; everything else turns back.
@@ -1135,7 +1214,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         flowAfter[s] = false;
         flowClicks[s] = 0;
         bottom[s] = 0;
-        if (how == RetractStage && (stage >= 1 || lean >= 1) && !wave && InRoom(cell[s]) && Way.Route(cell[s], out var dir))
+        if (how == RetractStage && (stage >= 1 || lean >= 1) && !wave && InRoom(cell[s]) && RoomRoute(cell[s], out var dir))
         {
             var turn = RoomTurn;
             if (dir == cdir[s])
@@ -1173,7 +1252,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         var k = from[s] == to[s] ? 1f : Mathf.Clamp01((clock - fadeAt[s]) / FrontRoomsCueTiming.CrossFade);
         // The turned dir until the last fade back to the print is done: else that fade would run under another dir's
         // faces, or pop where the route is message 0 (review m1).
-        var a = mode[s] == Idle && to[s] == 0 && (from[s] == 0 || k >= 1f) ? Way.TexelA(s) : (byte)(cdir[s] + 4);
+        // A forged set (cdir's bit 2) is message 2: A = dir + 8 (FrontRooms/Surface's CueInk draws it from the forged array).
+        var a = mode[s] == Idle && to[s] == 0 && (from[s] == 0 || k >= 1f) ? Way.TexelA(s) : (byte)((cdir[s] & 3) + ((cdir[s] & 4) != 0 ? 8 : 4));
         var v = to[s] == 0 && k >= 1f ? new Color32(0, 0, 0, a) : new Color32(from[s], to[s], (byte)Mathf.RoundToInt(k * 255f), a);
         var old = px[s];
         if (old.r == v.r && old.g == v.g && old.b == v.b && old.a == v.a) return;
@@ -1206,18 +1286,259 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             if (!isActive[s]) WriteTexel(s);
         }
         roomValid = false;
+        RefreshRoomTurns();
+    }
+
+    // At stage 1-2 (or under the lean) the room set follows the route: a turned cell whose dir changed turns back and turns
+    // again (R5: within one rebuild); one that lost its route turns back. A forged set's dir code carries its look (+4), so a
+    // cell going from forged to true (or back) on the same dir also turns back first: the look never changes under a turn.
+    void RefreshRoomTurns()
+    {
         if (wave || (stage == 0 && lean == 0) || frozen) return;
-        // At stage 1-2 (or under the lean) the room set follows the route: a turned cell whose dir changed turns back and
-        // turns again (R5: within one rebuild); one that lost its route turns back.
         var turn = RoomTurn;
         for (var i = 0; i < room.Count; i++)
         {
             var c = room[i];
             var s = FrontRoomsWayfinding.Slot(c);
             if (!used[s] || cell[s] != c || retractAt[s] < Never || (mode[s] != Up && mode[s] != Held)) continue;
-            if (!Way.Route(c, out var dir)) StartBack(s, clock);
+            if (!RoomRoute(c, out var dir)) StartBack(s, clock);
             else if (dir != cdir[s]) Order(s, dir, turn, turn == LeanTurn ? clock + LeanFirstAt : clock, false);
         }
+    }
+
+    // ---------- Forged sets (C29 reopened, 2026-12-17) ----------
+
+    // The room set's route: the forged field where a forgery holds over the cell (dir + 4), else the calm route. While one holds,
+    // a cell of its window off the forged way (uphill of where it began, or the dead end itself) turns not at all, so a room never
+    // shows forged and true arrows together.
+    bool RoomRoute(GridCoord c, out int dir)
+    {
+        if (forgeryOn)
+        {
+            if (ForgedDir(c, out dir)) { dir |= 4; return true; }
+            if (InForgeWindow(c)) { dir = -1; return false; }
+        }
+        return Way.Route(c, out dir);
+    }
+
+    bool InForgeWindow(GridCoord c) => Mathf.Abs(c.x - forgeFrom.x) <= ForgedWindow + 2 && Mathf.Abs(c.y - forgeFrom.y) <= ForgedWindow + 2;
+
+    bool ForgeField(GridCoord c, out float v)
+    {
+        var s = FrontRoomsWayfinding.Slot(c);
+        v = fField[s];
+        return fStamp[s] == forgeStamp && fCell[s] == c;
+    }
+
+    // The way down the forged field from a cell of its region (never the dead end itself: there the forgery ends).
+    bool ForgedDir(GridCoord c, out int dir)
+    {
+        dir = -1;
+        if (c == forgeEnd || !ForgeField(c, out var here) || here > forgeEntry + ForgedRegionSlack) return false;
+        var best = here - 1e-3f;
+        for (var k = 0; k < 4; k++)
+        {
+            var n = new GridCoord(c.x + FrontRoomsWayfinding.DirX[k], c.y + FrontRoomsWayfinding.DirY[k]);
+            if (!ForgeField(n, out var v)) continue;
+            var cost = StepCost(c, n);
+            if (float.IsInfinity(cost)) continue;
+            if (v + cost <= here + 1e-3f && v < best) { best = v; dir = k; }
+        }
+        return dir >= 0;
+    }
+
+    // A step between side-by-side built cells: the cell (3 m) plus the opening's cost; infinite through walls, glass and locked doors.
+    float StepCost(GridCoord a, GridCoord b)
+    {
+        if (!world.IsBuilt(a) || !world.IsBuilt(b)) return float.PositiveInfinity;
+        var x = forgeMap.Crossing(a, b, out _);
+        return float.IsInfinity(x) ? x : MapGrid.CellSize + x;
+    }
+
+    static float Hash01(int a, int b, int c)
+    {
+        unchecked
+        {
+            var h = (uint)a * 0x9E3779B1u ^ (uint)b * 0x85EBCA77u ^ (uint)c * 0xC2B2AE3Du;
+            h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12; h *= 0x297A2D39u; h ^= h >> 15;
+            return (h & 0xFFFFFFu) / 16777216f;
+        }
+    }
+
+    // A turn episode begins (a stage-1 entry, a lean's rise from 0): on a forged floor, a share of them start a forgery.
+    void MaybeForge()
+    {
+        if (!ForgedSets || forgeryOn || wave || frozen || world == null || Way == null) return;
+        var fl = FloorForTools ?? floorNow;
+        if (fl < ForgedFromFloor) return;
+        if (!FrontRoomsCueInk.ForgedReady)
+        {
+            FrontRoomsCueInk.BindForged();
+            return;
+        }
+        forgeEpisode++;
+        if (!ForgeEveryEpisodeForTools)
+        {
+            if (clock < forgeCooldownUntil || forgedThisFloor >= ForgedPerFloor) return;
+            if (Hash01(world.Seed, fl, forgeEpisode) >= ForgedShare) return;
+        }
+        BuildForgery();
+    }
+
+    void HeapPush(int slot, float key)
+    {
+        if (heapCount >= heapSlot.Length) return;
+        var i = heapCount++;
+        while (i > 0)
+        {
+            var p = (i - 1) >> 1;
+            if (heapKey[p] <= key) break;
+            heapSlot[i] = heapSlot[p];
+            heapKey[i] = heapKey[p];
+            i = p;
+        }
+        heapSlot[i] = slot;
+        heapKey[i] = key;
+    }
+
+    int HeapPop(out float key)
+    {
+        var top = heapSlot[0];
+        key = heapKey[0];
+        var lastSlot = heapSlot[--heapCount];
+        var lastKey = heapKey[heapCount];
+        var i = 0;
+        while (true)
+        {
+            var l = 2 * i + 1;
+            if (l >= heapCount) break;
+            var r = l + 1;
+            var m = r < heapCount && heapKey[r] < heapKey[l] ? r : l;
+            if (heapKey[m] >= lastKey) break;
+            heapSlot[i] = heapSlot[m];
+            heapKey[i] = heapKey[m];
+            i = m;
+        }
+        if (heapCount > 0)
+        {
+            heapSlot[i] = lastSlot;
+            heapKey[i] = lastKey;
+        }
+        return top;
+    }
+
+    // From the player's cell: a dead end (one walkable side) 3-12 cells off whose way does not begin with the true route's first
+    // step, chosen by the map seed, the floor and the episode; then the field toward it over the window. False when none fits.
+    bool BuildForgery()
+    {
+        var player = world.Player;
+        if (player == null || forgeMap == null) return false;
+        var p = world.CellOf(player.position);
+        if (!world.IsBuilt(p)) return false;
+        Way.Route(p, out var trueFirst);
+        // the walk out from the player (bfsQueue / bfsStamp / bfsDist are the wave's, idle at an episode's start)
+        bfsId++;
+        var ps = FrontRoomsWayfinding.Slot(p);
+        var head = 0;
+        var tail = 0;
+        bfsQueue[tail++] = ps;
+        bfsStamp[ps] = bfsId;
+        bfsDist[ps] = 0;
+        fFirst[ps] = -1;
+        fCell[ps] = p;
+        var pick = -1;
+        var pickKey = float.PositiveInfinity;
+        var fl = FloorForTools ?? floorNow;
+        GridCoord? exit = ExitNow;
+        while (head < tail)
+        {
+            var s = bfsQueue[head++];
+            var c = fCell[s];
+            var d = bfsDist[s];
+            var open = 0;
+            for (var k = 0; k < 4; k++)
+            {
+                var n = new GridCoord(c.x + FrontRoomsWayfinding.DirX[k], c.y + FrontRoomsWayfinding.DirY[k]);
+                if (Mathf.Abs(n.x - p.x) > ForgedWindow || Mathf.Abs(n.y - p.y) > ForgedWindow) continue;
+                if (float.IsInfinity(StepCost(c, n))) continue;
+                open++;
+                var ns = FrontRoomsWayfinding.Slot(n);
+                if (bfsStamp[ns] == bfsId || d + 1 > ForgedMaxCells) continue;
+                bfsStamp[ns] = bfsId;
+                bfsDist[ns] = d + 1;
+                fFirst[ns] = d == 0 ? k : fFirst[s];
+                fCell[ns] = n;
+                bfsQueue[tail++] = ns;
+            }
+            // a dead end: one walkable side, far enough, not the EXIT's front, not a station, its way out not the truth's
+            if (open == 1 && d >= ForgedMinCells && (!exit.HasValue || exit.Value != c) && (!Way.Station.HasValue || Way.Station.Value != c)
+                && fFirst[s] >= 0 && fFirst[s] != trueFirst)
+            {
+                var key = Hash01(c.x * 73856093 ^ c.y * 19349663, fl, forgeEpisode + 7919);
+                if (key < pickKey) { pickKey = key; pick = s; }
+            }
+        }
+        if (pick < 0) return false;
+        forgeEnd = fCell[pick];
+        forgeFrom = p;
+        // the field toward the dead end over the window (Dijkstra, a cell plus the opening's cost a step)
+        forgeStamp++;
+        heapCount = 0;
+        var es = FrontRoomsWayfinding.Slot(forgeEnd);
+        fStamp[es] = forgeStamp;
+        fCell[es] = forgeEnd;
+        fField[es] = 0f;
+        HeapPush(es, 0f);
+        while (heapCount > 0)
+        {
+            var s = HeapPop(out var dist);
+            var c = fCell[s];
+            if (fStamp[s] != forgeStamp || fField[s] < dist - 1e-3f) continue;
+            for (var k = 0; k < 4; k++)
+            {
+                var n = new GridCoord(c.x + FrontRoomsWayfinding.DirX[k], c.y + FrontRoomsWayfinding.DirY[k]);
+                if (!InForgeWindow(n)) continue;
+                var cost = StepCost(n, c);
+                if (float.IsInfinity(cost)) continue;
+                var ns = FrontRoomsWayfinding.Slot(n);
+                var nd = dist + cost;
+                if (fStamp[ns] == forgeStamp && fCell[ns] == n && fField[ns] <= nd) continue;
+                fStamp[ns] = forgeStamp;
+                fCell[ns] = n;
+                fField[ns] = nd;
+                HeapPush(ns, nd);
+            }
+        }
+        if (!ForgeField(p, out var entry)) return false;
+        // where it began: the room set's highest value (the whole room turns with it), never more than the player's + two cells
+        forgeEntry = entry;
+        for (var i = 0; i < room.Count; i++)
+            if (ForgeField(room[i], out var v) && v > forgeEntry && v <= entry + 2f * MapGrid.CellSize) forgeEntry = v;
+        forgeryOn = true;
+        forgeStartedAt = clock;
+        forgedThisFloor++;
+        Debug.Log("[FrontRoomsWayCue] forged set " + forgedThisFloor + " on floor " + fl + ": from " + p + " to the dead end " + forgeEnd
+            + " (" + entry.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " m; the true first step " + trueFirst + ")");
+        return true;
+    }
+
+    // Each step while one holds: it ends at the dead end (the room set then turns true), when the player walks back up out of it,
+    // and after ForgedMaxSeconds.
+    void UpdateForgery()
+    {
+        if (!forgeryOn || world == null || world.Player == null) return;
+        var p = world.CellOf(world.Player.position);
+        var reached = Mathf.Abs(p.x - forgeEnd.x) <= 1 && Mathf.Abs(p.y - forgeEnd.y) <= 1;
+        var left = !InForgeWindow(p) || !ForgeField(p, out var v) || v > forgeEntry + ForgedLeaveSlack;
+        if (reached || left || clock - forgeStartedAt > ForgedMaxSeconds) EndForgery(true);
+    }
+
+    void EndForgery(bool turnTrue)
+    {
+        if (!forgeryOn) return;
+        forgeryOn = false;
+        forgeCooldownUntil = clock + ForgedCooldownSeconds;
+        if (turnTrue) RefreshRoomTurns();
     }
 
     // ---------- The room set ----------
@@ -1329,6 +1650,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
 
     void StartWave()
     {
+        EndForgery(false);
         if (wave) return;
         // A97: a chase ends the first-burst wait at once (the wave over the stage): its retract lands on the stage as it stands.
         if (burstWait)

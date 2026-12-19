@@ -66,6 +66,8 @@ MonoBehaviour:
   floorBands: 1
   floorBandStation: 1
   floorBandStrength: 3
+  territoryShed: 1
+  runRooms: 1
   lostReplan: 1
   lostSheet: 1
   tiers:

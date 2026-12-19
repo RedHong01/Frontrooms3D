@@ -53,7 +53,21 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
         FrontRooms3DGame.Inspecting += OnInspecting;
         FrontRooms3DGame.FloorChanged -= OnFloorChanged;
         FrontRooms3DGame.FloorChanged += OnFloorChanged;
+        // The deepest record (交互设计, 2026-12-17): every run's floors count, with or without a phone in hand.
+        FrontRooms3DGame.MapRunStarted -= RecordRunStarted;
+        FrontRooms3DGame.MapRunStarted += RecordRunStarted;
+        FrontRooms3DGame.FloorChanged -= RecordFloor;
+        FrontRooms3DGame.FloorChanged += RecordFloor;
     }
+
+    // A run starts on LEVEL 0 (floor 1); FloorChanged then names each floor below it (2 = LEVEL B1 ...).
+    static void RecordRunStarted(FrontRoomsMapWorld map, FrontRoomsMapHunter hunter)
+    {
+        FrontRoomsRecord.BeginRun();
+        FrontRoomsRecord.Reach(1);
+    }
+
+    static void RecordFloor(FrontRoomsMapWorld map, FrontRoomsMapHunter hunter, int floor) => FrontRoomsRecord.Reach(floor);
 
     static bool CommandLineOff()
     {

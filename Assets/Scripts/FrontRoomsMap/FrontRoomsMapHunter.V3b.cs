@@ -16,6 +16,12 @@ using UnityEngine;
 ///   else it stops at the door and listens 2 s, then gives up in a hunt (the give-up beat and Withdraw: "shut the door
 ///   and walk away ends an investigation"), waits out its lose meter in a chase, and drops the leg in a patrol, a
 ///   search or Withdraw. An Ajar door is pushed in any state. Withdraw may OPEN one exit door (exits 1-2, RELAY 11).
+/// - F4, the hunter never arrives ahead (71 s.7.6, s.4.8 item 4; 关卡设计 12-17 on Red's 「先做 Run! 房」): a walk toward a call
+///   into a Run! room (its target within RunGuardCells of one of the room's cells: a placement's estimate, a hunt's goal, a
+///   dispatch's licences, an estimate's error) treats that room's goal door as a wall (SearchToV2), so it comes by the arch or
+///   round, never through the door the player runs for; a placement for it stands neither in the room nor just beyond its door.
+///   An on-map re-dispatch (Redirect) and every replan route round it the same way. Not in a chase, a break or a lock-on. With
+///   no way round in the search (F5 keeps one) the shortest way is taken and counted (RunGuardFallbacks).
 /// - Re-dispatch (IFrontRoomsRelayHunterV3b): an on-map device call is a walk to the device, or the handoff (while
 ///   investigating, the device more than 20 walking cells away, unseen, stage 0, W at least 30 m: straight from the map
 ///   to Arrive at a new placement, no Away hooks); in a chase or a break there is no re-dispatch (V3c: the director
@@ -31,8 +37,13 @@ using UnityEngine;
 ///   of it (and their replans, the region it is placed from, its route's licences) keep W 16 m or more; waypoints 2-4 and every
 ///   other leg are as above. With no waypoint 1 at 16-20 m, or none there it can step in for (its tries and its guard fail), it
 ///   falls back to 21-30 m (LastSweepLearningFallback, in the report).
+///   The guarantee (关卡设计 12-17; IFrontRoomsRelayHunterGuarantee, FrontRoomsRelayDirectorPolicy.Guarantee): the director's SweepStep
+///   moves waypoint 1 nearer by bands, 0 today's (21-30 m), 1 about 20 m (the learning window's 16-20 m), 2 about 12 m (10-14 m);
+///   the nearest band tried is the step, one nearer inside the learning window (whose own band is 1), and a band that holds no
+///   cell, or none it can step in for, falls back to the next band out, said in the report. The legs into and out of waypoint 1
+///   keep W at the band's floor (21, 16 or 10 m); waypoints 2-4 and every other leg keep 21 m.
 /// </summary>
-public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b
+public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFrontRoomsRelayHunterGuarantee
 {
     // ---------- RELAY 5, 6, 10's numbers (SP) ----------
 
@@ -46,6 +57,8 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b
     /// <summary>The sweep (Q2): 4 waypoints, every waypoint and leg at least SweepMinW, the nearest SweepMinW to SweepNearMaxW.</summary>
     public const int SweepWaypoints = 4;
     public const float SweepMinW = 21f, SweepNearMaxW = 30f;
+    /// <summary>The guarantee's nearest band (12-17): waypoint 1 at about 12 m of walking W (stage 2 throughout: its steps heard).</summary>
+    public const float SweepCloseMinW = 10f, SweepCloseMaxW = 14f;
     // The sweep's zone is looked for this far from the player (cells of walking); legs between waypoints run 3-12 open cells
     // and no waypoint stands within 2 cells (Chebyshev) of another; "along the heading" first means within 60 deg of it.
     const int SweepSearchCells = 24, SweepLegMinCells = 3, SweepLegMaxCells = 12, SweepSpacingCells = 2;
@@ -100,6 +113,26 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b
     bool sweepLearningV2;
     float sweepLegMinWV2 = SweepMinW;
     int sweepLearningTriedV2;
+    // The guarantee (12-17): the band waypoint 1 came from (0 today's, 1 about 20 m, 2 about 12 m), and the report of the nearer
+    // bands tried before it ("" none).
+    int sweepBandV2;
+    string sweepCloserTriedV2 = "";
+
+    /// <summary>The guarantee (12-17, the director's): waypoint 1's step nearer for the next sweeps (0 today's band, 1 about 20 m, 2 about 12 m).</summary>
+    public int SweepStep { get; set; }
+    /// <summary>The guarantee: the band the last sweep's waypoint 1 came from (0 21-30 m, 1 16-20 m, 2 10-14 m).</summary>
+    public int LastSweepBand => sweepBandV2;
+    /// <summary>The guarantee: the last sweep placement was moved nearer by SweepStep (a step above 0).</summary>
+    public bool LastSweepCloser { get; private set; }
+
+    /// <summary>The guarantee's bands (0 today's, 1 about 20 m, 2 about 12 m): waypoint 1's W from and to, the floor of the legs into and out of it.</summary>
+    public static float SweepBandMinW(int band) => band >= 2 ? SweepCloseMinW : band == 1 ? FrontRoomsLearningWindow.SweepNearMinW : SweepMinW;
+    public static float SweepBandMaxW(int band) => band >= 2 ? SweepCloseMaxW : band == 1 ? FrontRoomsLearningWindow.SweepNearMaxW : SweepNearMaxW;
+
+    // The nearest band a sweep tries first: the guarantee's step, one nearer inside the learning window (its own band is 1).
+    int SweepNearestBandV2 => Mathf.Clamp(SweepStep + (LearningWindow ? 1 : 0), 0, 2);
+
+    static string BandText(int band) => SweepBandMinW(band).ToString("0") + "-" + SweepBandMaxW(band).ToString("0") + " m";
 
     /// <summary>V3b counts (run-long, like DoorsBroken): doors OPENed, Ajar doors pushed through, WALLs met (one per door per act), handoffs.</summary>
     public int DoorsOpened { get; private set; }
@@ -261,7 +294,10 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b
             : "waypoint 1 where it steps in (" + LastSweepFirstTries + (LastSweepFirstTries == 1 ? " try" : " tries") + ")") + " - "
         + (LastSweepLearning ? "learning window: waypoint 1 at W 16-20 m, its legs at 16 m or more - "
             : LastSweepLearningFallback ? "learning window: no waypoint 1 at W 16-20 m" + (sweepLearningTriedV2 > 0 ? " it could step in for (" + sweepLearningTriedV2 + " tried, then rule b)" : "")
-                + ", today's 21-30 m - " : "");
+                + ", today's 21-30 m - " : "")
+        // The guarantee (12-17): the step that moved it nearer, the band it came from, and the nearer bands tried first.
+        + (SweepStep > 0 ? "closer (step " + SweepStep + ", the band " + BandText(SweepNearestBandV2) + "): waypoint 1 at W " + BandText(sweepBandV2) + ", its legs at "
+            + SweepBandMinW(sweepBandV2).ToString("0") + " m or more" + sweepCloserTriedV2 + " - " : "");
 
     /// <summary>
     /// V3c (Fix 3): a sweep's step-in re-pick (the step-in re-check failed): the sweep's placement again from where the
@@ -298,10 +334,11 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b
         var from = RouteCell(world.CellOf(position));
         var to = estimateCellV2;
         if (from == to) return;
-        SearchV2(from, 64, 2);
+        // F4 (12-17): no licence for a Run! room's goal door on the way in to a call into it (SearchToV2).
+        SearchToV2(from, 64, 2, to);
         if (!depth.ContainsKey(to))
         {
-            Search(from, 64, true);
+            SearchToV2(from, 64, 3, to);
             if (!depth.ContainsKey(to)) return;
         }
         for (var c = to; c != from; )
@@ -353,10 +390,92 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b
 
     /// <summary>
     /// Search (BFS, as Search) where a shut door passes by <paramref name="doorMode"/>: 0 none (a patrol's, a search's,
-    /// Withdraw's plan), 1 licensed ones (a hunt's or a chase's), 2 any the Relay may open (a dispatch's route); Withdraw's
-    /// one OPEN passes in every mode until spent. Ajar doors always pass (it pushes them).
+    /// Withdraw's plan), 1 licensed ones (a hunt's or a chase's), 2 any the Relay may open (a dispatch's route), 3 every shut
+    /// door (Search's throughDoors, 12-17: so F4's guard reads the same walk); Withdraw's one OPEN passes in every mode until
+    /// spent. Ajar doors always pass (it pushes them). F4 (SearchToV2): the goal doors its target closes are walls.
     /// </summary>
     void SearchV2(GridCoord start, int maxDepth, int doorMode) => SearchV2(start, maxDepth, doorMode, 0f, default(Vector3));
+
+    // ---------- F4: the hunter never arrives ahead (71 s.7.6 F4, s.4.8 item 4; 关卡设计 12-17, Red 「先做 Run! 房」) ----------
+
+    /// <summary>F4: a target within this many cells (Chebyshev) of a Run! room's cell is a call into that room (at its arch too).</summary>
+    public const int RunGuardCells = 2;
+    // The goal doors SearchV2 reads as walls while SearchToV2 runs (at most two rooms near one target), and the rooms of the
+    // last SearchToV2 that closed one (PlaceV2 keeps its candidates out of them and from the cell beyond their goal doors).
+    long runGuardEdgeAV2, runGuardEdgeBV2;
+    int runGuardShutV2;
+    FrontRoomsRunRoom runGuardRoomAV2, runGuardRoomBV2;
+
+    /// <summary>F4 counts (run-long): searches toward a call into a Run! room with its goal door closed, and plans that found no
+    /// way round within the search and went the shortest way (the fallback; F5 keeps another route, so it should stay 0).</summary>
+    public int RunGuardSearches { get; private set; }
+    public int RunGuardFallbacks { get; private set; }
+    /// <summary>F4: the last placement (PlaceV2) answered a call into a Run! room: its walk in kept off that room's goal door.</summary>
+    public bool LastArriveRunGuard { get; private set; }
+
+    /// <summary>
+    /// F4: SearchV2 from <paramref name="start"/> for a walk toward <paramref name="target"/> (a placement's estimate, a hunt's
+    /// goal, a dispatch's licences): when the target is a call into a Run! room (one of its cells within RunGuardCells), that
+    /// room's goal door is a wall to this search, so the walk in comes by its arch or round, never through the door the player
+    /// runs for. Not in a chase, a door break or a lock-on (it follows the player it sees). Nothing changes with no Run! room.
+    /// </summary>
+    void SearchToV2(GridCoord start, int maxDepth, int doorMode, GridCoord target)
+    {
+        runGuardShutV2 = GuardRunTargetV2(target);
+        if (runGuardShutV2 > 0) RunGuardSearches++;
+        SearchV2(start, maxDepth, doorMode, 0f, default(Vector3));
+        runGuardShutV2 = 0;
+    }
+
+    // The Run! rooms the target is a call into (at most two), their goal doors into runGuardEdge*; their count (0 in a chase,
+    // a break or a lock-on, or with none).
+    int GuardRunTargetV2(GridCoord target)
+    {
+        runGuardRoomAV2 = runGuardRoomBV2 = null;
+        var rooms = world != null ? world.RunRooms : null;
+        if (rooms == null || rooms.Placed == 0 || State == HunterState.Chase || State == HunterState.BreakDoor || LockingOn) return 0;
+        for (var dy = -RunGuardCells; dy <= RunGuardCells; dy++)
+        for (var dx = -RunGuardCells; dx <= RunGuardCells; dx++)
+        {
+            var room = rooms.RoomAt(new GridCoord(target.x + dx, target.y + dy));
+            if (room == null || room == runGuardRoomAV2 || room == runGuardRoomBV2) continue;
+            if (runGuardRoomAV2 == null)
+            {
+                runGuardRoomAV2 = room;
+                runGuardEdgeAV2 = MapGrid.EdgeId(room.GoalCell, room.Beyond);
+            }
+            else if (runGuardRoomBV2 == null)
+            {
+                runGuardRoomBV2 = room;
+                runGuardEdgeBV2 = MapGrid.EdgeId(room.GoalCell, room.Beyond);
+            }
+        }
+        return runGuardRoomAV2 == null ? 0 : runGuardRoomBV2 == null ? 1 : 2;
+    }
+
+    // F4: the edge a-b is a goal door the search under way keeps shut.
+    bool RunGuardShutsV2(GridCoord a, GridCoord b)
+    {
+        var edge = MapGrid.EdgeId(a, b);
+        return edge == runGuardEdgeAV2 || (runGuardShutV2 > 1 && edge == runGuardEdgeBV2);
+    }
+
+    // F4: a cell of a room the last guarded search was a call into, or the cell beyond its goal door (no placement there).
+    bool InRunGuardRoomV2(GridCoord c) =>
+        (runGuardRoomAV2 != null && (runGuardRoomAV2.Contains(c) || c == runGuardRoomAV2.Beyond))
+        || (runGuardRoomBV2 != null && (runGuardRoomBV2.Contains(c) || c == runGuardRoomBV2.Beyond));
+
+    // A route from <paramref name="from"/> to <paramref name="to"/> by <paramref name="doorMode"/> into path, F4's goal doors shut;
+    // with none that way, F4's fallback: the shortest way (counted). False when nothing reaches the cell.
+    bool GuardedRouteV2(GridCoord from, GridCoord to, int doorMode)
+    {
+        SearchToV2(from, 64, doorMode, to);
+        if (BuildPathV2(from, to)) return true;
+        if (runGuardRoomAV2 == null) return false;
+        RunGuardFallbacks++;
+        SearchV2(from, 64, doorMode);
+        return BuildPathV2(from, to);
+    }
 
     /// <summary>
     /// SearchV2; with <paramref name="minW"/> above 0 (V3c: a sweep's way, RELAY 6) every cell but the start also keeps W
@@ -381,6 +500,8 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b
                 var passage = world.PassageBetween(cell, next);
                 if (passage == FrontRoomsMapWorld.Passage.Wall || passage == FrontRoomsMapWorld.Passage.Glass) continue;
                 if (passage == FrontRoomsMapWorld.Passage.ClosedDoor && !DoorPassesV2(cell, next, doorMode)) continue;
+                // F4 (SearchToV2): a goal door the target closes.
+                if (runGuardShutV2 > 0 && RunGuardShutsV2(cell, next)) continue;
                 if (minW > 0f && WAtV2(next, world.CellCenter(next), feet) < minW) continue;
                 depth[next] = d + 1;
                 cameFrom[next] = cell;
@@ -391,6 +512,8 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b
 
     bool DoorPassesV2(GridCoord a, GridCoord b, int doorMode)
     {
+        // 3: every shut door, as Search's throughDoors (built or not).
+        if (doorMode == 3) return true;
         var door = world.DoorBetween(a, b);
         if (door == null) return false;
         if (withdrawOpenV2 && !withdrawOpenSpentV2 && door.edge == withdrawOpenEdgeV2) return true;
@@ -415,18 +538,14 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b
 
     bool PlanPathV2(GridCoord from, GridCoord to, bool throughDoors)
     {
-        if (!throughDoors)
-        {
-            SearchV2(from, 64, 0);
-            return BuildPathV2(from, to);
-        }
-        Search(from, 64, true);
-        if (!BuildPathV2(from, to)) return false;
+        // F4 (12-17): a plan toward a call into a Run! room keeps off its goal door (GuardedRouteV2, SearchToV2).
+        if (!throughDoors) return GuardedRouteV2(from, to, 0);
+        if (!GuardedRouteV2(from, to, 3)) return false;
         if (!PathHasUnlicensedDoorV2(from)) return true;
         var through = path.Count;
         planKeepV2.Clear();
         planKeepV2.AddRange(path);
-        SearchV2(from, 64, 1);
+        SearchToV2(from, 64, 1, to);
         if (depth.TryGetValue(to, out var licensed) && licensed <= WallReplanRatio * through && BuildPathV2(from, to)) return true;
         path.Clear();
         path.AddRange(planKeepV2);
@@ -767,26 +886,38 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b
         LastSweepRuleB = false;
         LastSweepFirstTries = 0;
         sweepLearningTriedV2 = 0;
-        if (!SweepFirstCandidatesV2(playerFeet, heading, false))
+        sweepCloserTriedV2 = "";
+        LastSweepCloser = SweepStep > 0;
+        if (!SweepFirstCandidatesV2(playerFeet, heading, 2))
         {
             LastArriveReport = "no sweep: no cell along the heading at W " + SweepMinW.ToString("0") + "-" + SweepNearMaxW.ToString("0") + " m"
-                + (LastSweepLearningFallback ? " (nor at the learning window's " + FrontRoomsLearningWindow.SweepNearMinW.ToString("0") + "-" + FrontRoomsLearningWindow.SweepNearMaxW.ToString("0") + " m)" : "");
+                + (LastSweepLearningFallback ? " (nor at the learning window's " + FrontRoomsLearningWindow.SweepNearMinW.ToString("0") + "-" + FrontRoomsLearningWindow.SweepNearMaxW.ToString("0") + " m)" : "")
+                + (SweepStep > 0 ? " (nor nearer, the guarantee's step " + SweepStep + ")" : "");
             return false;
         }
         var placedFirst = PlaceSweepFirstV2(call, relaxed, playerFeet, playerEye, playerForward, out placed, out var first);
         var before = "";
-        if (!placedFirst && sweepLearningV2)
+        // A band nearer than today's that held cells but no waypoint 1 it could step in for (nor its guard): the next band out,
+        // the same way. A97 item 8: the learning window's 16-20 m then today's 21-30 m; the guarantee (12-17): about 12 m first.
+        while (!placedFirst && sweepBandV2 > 0)
         {
-            // A97 item 8: the window's band had cells but no waypoint 1 it could step in for, nor the guard: today's 21-30 m band.
-            sweepLearningTriedV2 = Mathf.Max(1, LastSweepFirstTries);
-            before = "; before them " + LastSweepFirstTries + " at the learning window's W " + FrontRoomsLearningWindow.SweepNearMinW.ToString("0") + "-"
-                + FrontRoomsLearningWindow.SweepNearMaxW.ToString("0") + " m, then rule b";
-            if (SweepFirstCandidatesV2(playerFeet, heading, true)) placedFirst = PlaceSweepFirstV2(call, relaxed, playerFeet, playerEye, playerForward, out placed, out first);
+            var band = sweepBandV2;
+            if (band == 1 && LearningWindow) sweepLearningTriedV2 = Mathf.Max(1, LastSweepFirstTries);
+            if (band == 1 && LearningWindow && SweepStep == 0)
+                before += "; before them " + LastSweepFirstTries + " at the learning window's W " + FrontRoomsLearningWindow.SweepNearMinW.ToString("0") + "-"
+                    + FrontRoomsLearningWindow.SweepNearMaxW.ToString("0") + " m, then rule b";
+            else
+            {
+                before += "; before them " + LastSweepFirstTries + " at W " + BandText(band) + ", then rule b";
+                sweepCloserTriedV2 += " (" + LastSweepFirstTries + " tried at W " + BandText(band) + " first)";
+            }
+            if (SweepFirstCandidatesV2(playerFeet, heading, band - 1)) placedFirst = PlaceSweepFirstV2(call, relaxed, playerFeet, playerEye, playerForward, out placed, out first);
             else
             {
                 LastSweepRuleB = false;
                 LastSweepFirstTries = 0;
-                before += ", and no cell along the heading at W " + SweepMinW.ToString("0") + "-" + SweepNearMaxW.ToString("0") + " m";
+                before += ", and no cell along the heading at W " + BandText(band - 1) + (band - 1 > 0 ? " or farther" : "");
+                break;
             }
         }
         if (!placedFirst)
@@ -845,15 +976,18 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b
     /// player's side of <paramref name="heading"/> (dot at least 0), ordered as V3b picked its one: in a zone next to the
     /// player's within 60 deg of the heading, then in a zone next to theirs, then their own zone; the larger dot first,
     /// then the search's order. False: none. A97 item 8: inside the learning window the band is 16-20 m first, today's 21-30 m
-    /// only when it holds none or, <paramref name="todayBand"/>, when none of its cells could be placed (LastSweepLearning,
-    /// LastSweepLearningFallback; the sweep's legs into and out of a waypoint 1 from the window's band keep W 16 m).
+    /// only when it holds none or when none of its cells could be placed (LastSweepLearning, LastSweepLearningFallback; the
+    /// sweep's legs into and out of a waypoint 1 from the window's band keep W 16 m). The guarantee (12-17): the nearest band tried
+    /// is SweepNearestBandV2 (the step, one nearer in the window: 10-14 m at most), then each band out in turn; none nearer than
+    /// <paramref name="maxBand"/> (PlaceSweepV2's fallback when a band's cells could not be placed).
     /// </summary>
-    bool SweepFirstCandidatesV2(Vector3 feet, Vector3 heading, bool todayBand)
+    bool SweepFirstCandidatesV2(Vector3 feet, Vector3 heading, int maxBand)
     {
         sweepFirstV2.Clear();
         sweepFirstKeyV2.Clear();
         sweepOrderV2.Clear();
         LastSweepLearning = LastSweepLearningFallback = sweepLearningV2 = false;
+        sweepBandV2 = 0;
         var playerCell = world.CellOf(feet);
         EnsurePlayerField(playerCell);
         var head = Flat(heading);
@@ -861,16 +995,14 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b
         head = head.sqrMagnitude > 1e-6f ? head.normalized : Vector3.forward;
         var playerZone = world.ZoneOf(playerCell).id;
         Search(playerCell, SweepSearchCells, true);
-        if (LearningWindow && !todayBand)
+        for (var band = Mathf.Min(maxBand, SweepNearestBandV2); band >= 0 && sweepFirstV2.Count == 0; band--)
         {
-            SweepFirstBandV2(feet, head, playerZone, FrontRoomsLearningWindow.SweepNearMinW, FrontRoomsLearningWindow.SweepNearMaxW);
-            LastSweepLearning = sweepLearningV2 = sweepFirstV2.Count > 0;
+            SweepFirstBandV2(feet, head, playerZone, SweepBandMinW(band), SweepBandMaxW(band));
+            if (sweepFirstV2.Count > 0) sweepBandV2 = band;
         }
-        if (sweepFirstV2.Count == 0)
-        {
-            LastSweepLearningFallback = LearningWindow;
-            SweepFirstBandV2(feet, head, playerZone, SweepMinW, SweepNearMaxW);
-        }
+        // A97 item 8's flags as before: the window's own band (16-20 m) held its waypoint 1, or the window fell back to today's.
+        LastSweepLearning = sweepLearningV2 = LearningWindow && sweepFirstV2.Count > 0 && sweepBandV2 == 1;
+        LastSweepLearningFallback = LearningWindow && sweepBandV2 == 0;
         sweepOrderV2.Sort((a, b) =>
         {
             var byKey = sweepFirstKeyV2[a].CompareTo(sweepFirstKeyV2[b]);
@@ -903,7 +1035,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b
 
     // A97 item 8: the floor of the first leg (from the placement into waypoint 1), and of the leg out of it: the learning window's
     // 16 m for a waypoint 1 from its band, else SweepMinW.
-    float SweepFirstLegMinWV2 => sweepLearningV2 ? FrontRoomsLearningWindow.SweepNearMinW : SweepMinW;
+    float SweepFirstLegMinWV2 => SweepBandMinW(sweepBandV2);
 
     // The cells round <paramref name="first"/> (at most ArriveWideMax steps, doors it may open) whose way to it keeps W at
     // least SweepMinW (A97 item 8: the first leg's floor), into sweepSafeV2; true when one of them has W at least
@@ -1111,9 +1243,15 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b
         sweepWayV2 = 0;
         sweepLeftV2 = 0f;
         sightSearchV2 = false;
-        // A97 item 8: the learning window's waypoint 1 and its legs' floor belong to the sweep.
+        // A97 item 8: the learning window's waypoint 1 and its legs' floor belong to the sweep; the guarantee's band too (12-17).
         sweepLearningV2 = false;
         sweepLegMinWV2 = SweepMinW;
+        sweepBandV2 = 0;
+        sweepCloserTriedV2 = "";
+        // F4: the last guarded search's rooms belong to the encounter.
+        runGuardRoomAV2 = runGuardRoomBV2 = null;
+        runGuardShutV2 = 0;
+        LastArriveRunGuard = false;
     }
 }
 #endif

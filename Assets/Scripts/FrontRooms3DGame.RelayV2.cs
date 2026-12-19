@@ -38,6 +38,11 @@ using UnityEngine;
 //   learningWindow is off or -learningWindowOff says so (LearningWindowNow); the director is ticked every frame of map play,
 //   armed or not, so its clock is game time; its open and its close are logged. The show stop is the hunter's (it needs the
 //   territory lamps on): one RELAY line a try.
+// - TR19 with TR1 (C07, decided 2026-10-21: RELAY 6's CALLED and 9.4's RESTORE; 总控 12-17, for Red's 「开子对话做最急的 5 条」): the
+//   panel is heard. A placed call the player caused (CallTicks: their noise, or a trip of theirs that waited in the queued slot) and
+//   the stair key's take on every floor (at once; floor 1's call stays held, A40) raise RelayCallTick; RESTORE raises RelayHumReturns;
+//   RelayWarningHeld is the director's WarningFelt. FrontRoomsSoundDirector plays them; one RELAY line each. A sweep perceived
+//   (the guarantee's Perceived on a visit that came as a sweep) files RULES' seventh line (FrontRoomsCodex).
 public sealed partial class FrontRooms3DGame
 {
     FrontRoomsRelayDirector director;
@@ -48,6 +53,33 @@ public sealed partial class FrontRooms3DGame
     float relaySinceSprint = NoSprintYet;
     Vector3 relayHeardStepAt;
     bool relayHeardStep;
+
+    /// <summary>
+    /// TR19 / TR1 (C07; RELAY 6's CALLED): why the panel ticks. Noise: a call of the player's noise went out (placed). Queued: a trip
+    /// of the player's that waited in the queued slot went out (its device sounded at the trip). Take: the stair key's take signals the
+    /// panel (its plate: SILENT ALARM: REMOVAL SIGNALS PANEL), at once, though floor 1's call stays held (A40).
+    /// </summary>
+    public enum RelayTickKind : byte { Noise, Queued, Take }
+
+    /// <summary>TR19 / TR1: the panel ticked: why, and the call's point (the take's at a take). FrontRoomsSoundDirector plays the dry tick from the ceiling of the player's room, caption [ALARM PANEL CLICKS].</summary>
+    public static event System.Action<RelayTickKind, Vector3> RelayCallTick;
+    /// <summary>TR19 / TR1 (RELAY 9.4's RESTORE): it truly left after a felt warning. FrontRoomsSoundDirector brings the room hum back, caption [HUM RETURNS].</summary>
+    public static event System.Action RelayHumReturns;
+    // The game whose director RelayWarningHeld reads (a retry reloads the scene: a game that is gone reads false).
+    static FrontRooms3DGame relayHumGame;
+    /// <summary>TR19 / TR1: a warning was felt in the encounter now running (the armed director's WarningFelt): the room hum holds strained until RESTORE.</summary>
+    public static bool RelayWarningHeld => relayHumGame != null && relayHumGame.director != null && relayHumGame.director.Armed && relayHumGame.director.Policy.WarningFelt;
+
+    /// <summary>
+    /// TR19 / TR1: whether a placed call ticks the panel: the player's noise (Attention), or a device call that waited in the queued
+    /// slot (its device sounded at the trip), unless the device is a ringing desk phone (a call to it, never the player's). A sweep,
+    /// floor 1's onboarding send (Gate), a tools Summon, a re-dispatch and a device's call that goes out at once (the device's own
+    /// sound is the cue) never do.
+    /// </summary>
+    public static bool CallTicks(FrontRoomsRelayCallCause cause, bool queued, string deviceId) =>
+        cause == FrontRoomsRelayCallCause.Attention
+        || (cause == FrontRoomsRelayCallCause.Device && queued
+            && (deviceId == null || !deviceId.StartsWith(FrontRoomsCaughtCause.PhoneDeviceTag + ":", System.StringComparison.Ordinal)));
 
     /// <summary>V5 (RELAY 10's fast test): a door verb is fast while sprinting or within this many seconds of the last sprint frame.</summary>
     public const float FastAfterSprintSeconds = .5f;
@@ -93,6 +125,11 @@ public sealed partial class FrontRooms3DGame
                 + " of the encounter's budget spent - " + (handoff ? relay.LastArriveReport : "the Relay " + relay.State + ", " + relay.DoorLicences));
         };
         director.QueuedCallOut += p => Event("called", "queued device " + Flat(p));
+        // TR19 / TR1: RESTORE brings the room hum back; the stair key's take ticks the panel (placed calls tick in OnRelayDispatched).
+        relayHumGame = this;
+        director.Restore += OnRelayRestore;
+        map.StationKeyTaken -= OnRelayTakeTick;
+        map.StationKeyTaken += OnRelayTakeTick;
         relay.GaveUp += p => Event("gave up", Flat(p).ToString());
         // V3b's doors: OPEN (latch, 1.0 s to Ajar), the 0.4 s push through an Ajar door, a WALL (no licence, no way round).
         relay.RelayDoorOpened += p => Event("relay door", "OPEN " + Flat(p));
@@ -122,11 +159,68 @@ public sealed partial class FrontRooms3DGame
         // line a try (the show itself runs only with the territory lamps on).
         director.LearningWindowEnabled = LearningWindowNow();
         director.LearningWindowChanged += OnLearningWindowChanged;
+        // The guarantee (关卡设计 12-17; Red 12-17 00:0x in the coordinator's chat, 「就这么改」): no 3-4 minutes without the Relay
+        // perceived. The director notes stage 2, sight, "almost", a lock-on and a chase; the game adds the W1 brownout in the
+        // player's room and a territory shed in view, both only while it is out (TR19: the set piece's are not an encounter's).
+        // One RELAY line at the first perception of an encounter, one at each step.
+        director.GuaranteeEnabled = RelayGuaranteeNow();
+        if (director.GuaranteeEnabled)
+        {
+            if (warnLamps != null) warnLamps.WarnBurst += OnRelayBurstPerceived;
+            if (relayShedPerceived != null) FrontRoomsTerritoryLamps.CircuitShed -= relayShedPerceived;
+            relayShedPerceived = info =>
+            {
+                // A handler of a game that is gone (a retry reloads the scene) takes itself off the static event.
+                if (this == null) { FrontRoomsTerritoryLamps.CircuitShed -= relayShedPerceived; return; }
+                // Only while it is out (as the brownout): a shed seen with no visit on the map (the floor-1 set piece behind its glass)
+                // would mark the next encounter perceived before it begins.
+                if (info.inView && director != null && relay != null && relay.OnMap) director.NotePerceived("shed in view");
+            };
+            FrontRoomsTerritoryLamps.CircuitShed += relayShedPerceived;
+            director.Perceived += how =>
+            {
+                Event("perceived", how);
+                Log("RELAY - perceived: " + how + " at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s (" + relay.State + ", stage " + relay.WarnStage + ") - the guarantee resets at this encounter's end");
+                // TR19: a sweep perceived (the visit on the map came on its rounds, not to a call) files RULES' seventh line,
+                // IT MAKES ITS ROUNDS (交互设计's FrontRoomsRule.MakesItsRounds); a call, floor 1's onboarding send (Gate) or the set piece never does.
+                if (director.CaughtCause.VisitCause == FrontRoomsRelayCallCause.Sweep && FrontRoomsCodex.Learn(FrontRoomsRule.MakesItsRounds))
+                    Log("RELAY - codex: " + FrontRoomsRule.MakesItsRounds + " learned at a perceived sweep (" + how + ")");
+            };
+            director.GuaranteeStepped += (step, perceived, skipRelax) =>
+            {
+                var inv = CultureInfo.InvariantCulture;
+                var band = FrontRoomsMapHunter.SweepBandMinW(Mathf.Clamp(step + (director.LearningWindow.IsOpen ? 1 : 0), 0, 2)).ToString("0", inv) + "-"
+                    + FrontRoomsMapHunter.SweepBandMaxW(Mathf.Clamp(step + (director.LearningWindow.IsOpen ? 1 : 0), 0, 2)).ToString("0", inv) + " m";
+                Event("guarantee", "step " + step + (perceived ? " (perceived)" : " (not perceived)"));
+                Log("RELAY - guarantee: " + (perceived ? "perceived (" + (director.Policy.PerceivedHow ?? "this encounter") + "): back to today's band, RELAX as ever"
+                        : "nothing perceived " + (skipRelax ? "this encounter: no RELAX (BUILD-UP now, the dry spell " + director.Policy.DrySpellLimit.ToString("0", inv) + " s)" : "(a sweep dropped by PENDING)")
+                        + ", " + director.Policy.UnperceivedStreak + " in a row")
+                    + " - the next sweep's waypoint 1 at W " + band + " (step " + step + ") - floor " + floor + ", " + elapsed.ToString("0.0", inv) + " s");
+            };
+        }
         relay.ShowStopLogged += line =>
         {
             Event("show", line);
             Log("RELAY - " + line);
         };
+    }
+
+    // The guarantee's handler on FrontRoomsTerritoryLamps' static CircuitShed (set while the guarantee is on).
+    System.Action<FrontRoomsTerritoryLamps.CircuitInfo> relayShedPerceived;
+
+    // The guarantee's switch (12-17): on in every build; -relayGuaranteeOff in the Editor and a desktop player turns it off (A/B).
+    static bool RelayGuaranteeNow()
+    {
+#if UNITY_EDITOR || UNITY_STANDALONE
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-relayGuaranteeOff") >= 0) return false;
+#endif
+        return true;
+    }
+
+    // The guarantee: a W1 burst that plays on lamps (the player's room set: a brownout they see; 0 lamps is audio only).
+    void OnRelayBurstPerceived(Vector3 centre, int lamps)
+    {
+        if (lamps > 0 && director != null && relay != null && relay.OnMap) director.NotePerceived("brownout");
     }
 
     // A97 item 8's switch (50_lamp_territory.md 4.2): the level profile's learningWindow (on by default), or -learningWindowOff /
@@ -251,9 +345,10 @@ public sealed partial class FrontRooms3DGame
     Vector3 takeCallPoint;
     int takeCallFloor;
 
-    bool FirstSendMayStep(GridCoord cell) =>
+    // The floor-1 set piece holds the first send while it may still play, plays, and SetPieceHoldAfter after (FrontRooms3DGame.SetPiece.cs).
+    bool FirstSendMayStep(GridCoord cell) => !SetPieceHoldsFirstSend && (
         map.StationPathDistance(cell, FirstSendCellsOut + 1) >= FirstSendCellsOut
-        || (firstSendTakeClock >= 0f && map.StationKeyIsTaken && elapsed - firstSendTakeClock >= FirstSendTakeWaitSeconds);
+        || (firstSendTakeClock >= 0f && map.StationKeyIsTaken && elapsed - firstSendTakeClock >= FirstSendTakeWaitSeconds));
 
     // The station take's call held back for the first send's rule: it goes out once the rule is met, or at once if the first send
     // came another way meanwhile (then it is an ordinary device call); a floor change drops it.
@@ -275,6 +370,8 @@ public sealed partial class FrontRooms3DGame
     void OnRelayDispatched(FrontRoomsRelayCall call, FrontRoomsRelayPlacement placement)
     {
         Event("dispatch", call.Cause + " " + placement);
+        // TR19 / TR1: a call the player caused went out: the panel ticks.
+        if (CallTicks(call.Cause, call.Queued, call.DeviceId)) RelayTick(call.Queued ? RelayTickKind.Queued : RelayTickKind.Noise, call.Estimate);
         if (placement != FrontRoomsRelayPlacement.FirstSend)
         {
             Log("RELAY - dispatched (" + call.Cause + ", " + placement + ") - " + relay.LastArriveReport);
@@ -308,6 +405,30 @@ public sealed partial class FrontRooms3DGame
 #if UNITY_EDITOR
         if (autopilot && autoStationPlanned) AutoFirstSendBelowRow();
 #endif
+    }
+
+    // TR19 / TR1: the panel ticks (FrontRoomsSoundDirector plays it); one RELAY line.
+    void RelayTick(RelayTickKind kind, Vector3 at)
+    {
+        Event("panel tick", kind + " " + Flat(at));
+        Log("RELAY - panel tick: " + (kind == RelayTickKind.Noise ? "a call of the player's noise went out" : kind == RelayTickKind.Queued ? "a queued trip's call went out"
+                : "the stair key's take signals the panel" + (director.FirstCallHeld ? " (its call held, A40)" : ""))
+            + " - floor " + floor + ", " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s");
+        RelayCallTick?.Invoke(kind, at);
+    }
+
+    // TR19 / TR1: the stair key's take (StationKeyTaken, every floor) ticks the panel at once while the director is armed.
+    void OnRelayTakeTick(Vector3 at)
+    {
+        if (director != null && director.Armed) RelayTick(RelayTickKind.Take, at);
+    }
+
+    // TR19 / TR1 (RELAY 9.4's RESTORE): it truly left after a felt warning: the room hum returns.
+    void OnRelayRestore()
+    {
+        Event("restore", "hum returns");
+        Log("RELAY - restore: it left after a felt warning, the room hum returns - floor " + floor + ", " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s");
+        RelayHumReturns?.Invoke();
     }
 
     // V3b: the run's door outcomes and on-map device calls so far, for the logs.
