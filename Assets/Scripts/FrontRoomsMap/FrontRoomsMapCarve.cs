@@ -270,16 +270,28 @@ namespace FrontRooms.Map
         /// not move, and a floor station (BS1) is never asked. The caller drops and rebuilds the chunks holding the two edges
         /// (FrontRoomsMapWorld.SetReception). False with no forced E1 or E2 (nothing changed).
         /// </summary>
-        public bool SetReceptionDoors(bool doors)
+        public bool SetReceptionDoors(bool doors) => SetReceptionDoors(doors, false);
+
+        /// <summary>
+        /// SetReceptionDoors with <paramref name="e2Wall"/> (Red's first room, 2026-12-18: "第一个房间的时候不应该有2道门"; the plan in
+        /// ~/FrontRoomsMapWork/notes/floor1_start_group_plan.md section 11): with the doors, E2's edge becomes a Wall, so the reception
+        /// keeps one way out, E1, toward the EXIT. The floor stays whole: the repair's phases B and C already join E1o and E2o without
+        /// the station. Without the doors E2 is its arch again.
+        /// </summary>
+        public bool SetReceptionDoors(bool doors, bool e2Wall)
         {
             var l = Layout;
             if (l.floorStation || !TryForced(l.e1In, l.e1Out, out _) || !TryForced(l.e2In, l.e2Out, out _)) return false;
             var kind = doors ? EdgeKind.Door : EdgeKind.Arch;
             Force(l.e1In, l.e1Out, kind);
-            Force(l.e2In, l.e2Out, kind);
+            Force(l.e2In, l.e2Out, doors && e2Wall ? EdgeKind.Wall : kind);
             ReceptionDoors = doors;
+            ReceptionE2Wall = doors && e2Wall;
             return true;
         }
+
+        /// <summary>The reception keeps one door: E2's edge is a Wall (SetReceptionDoors with e2Wall).</summary>
+        public bool ReceptionE2Wall { get; private set; }
 
         // One forced edge's kind, in the edge list, both chunks' writes and the border override (as Common wrote them).
         void Force(GridCoord a, GridCoord b, EdgeKind kind)

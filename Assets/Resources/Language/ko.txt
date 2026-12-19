@@ -852,3 +852,10 @@ IT MAKES ITS ROUNDS. NOISE BRINGS IT STRAIGHT TO YOU.	그것은 순찰한다. �
 [HUM RETURNS]	[웅웅거림이 다시 들림]	UNSIGNED (关卡设计 12-17, Red L4): AI draft; caption (FrontRoomsSoundDirector.cs, RESTORE: it truly left after a felt warning, the room hum comes back)
 RULE · {0}	규칙 · {0}	UNSIGNED (交互设计 12-17, Red L4): AI draft; English signed 叙事设计 12-17; TR15: the landing flash naming a rule learned since the last landing (RULE · IT COMES TO SOUND.); {0} is the rule's words
 RULE: {0}	규칙: {0}	UNSIGNED (交互设计 12-17, Red L4): AI draft; English signed 叙事设计 12-17; TR15: the caught card's alarm-log line for the rule the catch taught (RULE: IT COMES TO SOUND.); {0} is the rule's words
+Locked. Take the stair key first.	잠김. 먼저 계단 열쇠를 가져가십시오.	signed 叙事设计 2026-12-19 (narrative 70 §9): the reception terminal's {LOBBY_DOOR}, Unlock lobby door's STATE until the lobby door (E1) is unlocked
+Unlocked.	잠금 해제됨.	signed 叙事设计 2026-12-19 (narrative 70 §9): the reception terminal's {LOBBY_DOOR}, Unlock lobby door's STATE once E1 is unlocked
+HIDE	숨기	signed 叙事设计 2026-12-19 (narrative 70 §9): the hiding spot's control after E (FrontRooms3DGame.Hide.cs HidePrompt, split at the dot; touch UseKind.Hide); line 3's verb
+LEAVE	나가기	signed 叙事设计 2026-12-19 (narrative 70 §9): the hiding spot's control after E while hidden (FrontRooms3DGame.Hide.cs LeaveHidePrompt; touch UseKind.Leave)
+HOLD UP THE VISITOR PHONE	VISITOR 전화기 들기	signed 叙事设计 2026-12-19 (narrative 70 §10, the first room's stage 3): the reception terminal's E · SIGN IN refused before the raise, the raise input named beside it (OP3)
+FLOOR CHECK IN PROGRESS	층 순찰 중	signed 叙事设计 2026-12-19 (narrative 70 §10, the first room's stage 3): E1 while the set piece holds the release, line 2 under LOCKED on the key HUD (OP4)
+Floor check in progress. The door unlocks after the check.	층 순찰 중. 순찰이 끝나면 잠금이 해제됩니다.	signed 叙事设计 2026-12-19 (narrative 70 §10, the first room's stage 3): the reception terminal's {LOBBY_DOOR} while the set piece holds the release, Unlock lobby door's STATE (OP4)

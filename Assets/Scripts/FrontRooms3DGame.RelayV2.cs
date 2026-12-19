@@ -346,9 +346,12 @@ public sealed partial class FrontRooms3DGame
     int takeCallFloor;
 
     // The floor-1 set piece holds the first send while it may still play, plays, and SetPieceHoldAfter after (FrontRooms3DGame.SetPiece.cs).
+    // TR25 (Red 2026-12-18 in 关卡设计's chat, 「等玩家出门再派」): on floor 1, whose reception has one door since the same round, the
+    // take's FirstSendTakeWaitSeconds never lets the first send step in: it waits until the player stands FirstSendCellsOut cells out.
+    // Below floor 1 a station keeps both ways.
     bool FirstSendMayStep(GridCoord cell) => !SetPieceHoldsFirstSend && (
         map.StationPathDistance(cell, FirstSendCellsOut + 1) >= FirstSendCellsOut
-        || (firstSendTakeClock >= 0f && map.StationKeyIsTaken && elapsed - firstSendTakeClock >= FirstSendTakeWaitSeconds));
+        || (!(floor == 1 && receptionOn) && firstSendTakeClock >= 0f && map.StationKeyIsTaken && elapsed - firstSendTakeClock >= FirstSendTakeWaitSeconds));
 
     // The station take's call held back for the first send's rule: it goes out once the rule is met, or at once if the first send
     // came another way meanwhile (then it is an ordinary device call); a floor change drops it.

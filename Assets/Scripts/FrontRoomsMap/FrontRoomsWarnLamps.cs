@@ -39,6 +39,9 @@ using UnityEngine;
 ///   so fully off stays the ground's. Reduce flashing: one slow sag to 0.5 (0.6 s down, 1.0 s held, 0.6 s back). Gaps, the first
 ///   burst, stage 2's re-arm, the lock-on stop, M1 and M2 are the same in both forms. Classic keeps the dips for the A/B (the
 ///   level profile's warnForm, or -warnClassic in the Editor and a desktop player).
+/// - WarnPhase (2026-12-19, the sound layer's read-only hook, 声音设计's 12-18 proposal item 7): the phases of an episode's
+///   first burst as its envelope plays them (0 dropout, 1 sag, 2 restrike, 3 home), static, at the burst's centre. Today's
+///   envelopes raise 1 at the onset and 3 when home; 0 and 2 come with the 12-18 envelope (游戏视觉's proposal 2.1), not built.
 /// Built on the map's lamp overrides (LampFx.Warn); one instance per map, ticked by the game after the Relay.
 /// </summary>
 public sealed class FrontRoomsWarnLamps
@@ -101,6 +104,35 @@ public sealed class FrontRoomsWarnLamps
     /// <summary>A burst began: the room's centre and how many lamps dip (0 = audio only). The sound layer's ballast groan.</summary>
     public event Action<Vector3, int> WarnBurst;
 
+    /// <summary>
+    /// The sound layer's read-only hook (声音设计's 2026-12-18 proposal item 7, the shape agreed with 关卡设计 12-18 23:4x): the
+    /// phases of an episode's first burst as the envelope plays them, so a sound cuts and strikes on the picture's own moments
+    /// (the lamp level would tick at a dropout and miss a restrike). The burst's centre (WarnBurst's) and the phase:
+    /// PhaseDropout 0, PhaseSag 1, PhaseRestrike 2, PhaseHome 3. Only the first burst of an episode (EpisodeBursts 1, whatever
+    /// stage the episode starts in); later bursts are plain, WarnBurst alone. Today's envelopes have no dropout and no
+    /// restrike: the first burst raises PhaseSag at its onset and PhaseHome when its last lamp is home (Brownout, Classic and
+    /// Reduce flashing alike). 0 and 2 come only with the 12-18 envelope (游戏视觉's research/lamp_warn/10_lamp_look_check.md
+    /// "12-18 proposal" 2.1, which waits for Red's pick), which schedules them itself; under Reduce flashing it raises sag and
+    /// home only. An audio-only burst raises them on its nominal times, as WarnBurst does. Stage 0 mid-burst drops what is
+    /// left but home and brings home to the release's end; Reset raises a pending home at once. Static, so the sound layer needs
+    /// no hook in the game; raised by every instance (the game has one; tests and tools make their own). Main thread.
+    /// </summary>
+    public static event Action<Vector3, int> WarnPhase;
+    public const int PhaseDropout = 0, PhaseSag = 1, PhaseRestrike = 2, PhaseHome = 3;
+
+    // The episode's first burst: its phases still to come, in time order, and where they are raised.
+    readonly List<PhaseAt> phases = new List<PhaseAt>();
+    Vector3 phaseCentre;
+
+    struct PhaseAt
+    {
+        public float at;
+        public int phase;
+    }
+
+    /// <summary>Tools and tests: the first burst's phases still to come (0 when none).</summary>
+    public int PhasesPending => phases.Count;
+
     /// <summary>Tools and tests: bursts begun, and the room and live lamps of the last one.</summary>
     public int BurstCount { get; private set; }
     public IReadOnlyList<GridCoord> RoomSet => room;
@@ -133,6 +165,7 @@ public sealed class FrontRoomsWarnLamps
         warnStage = Mathf.Clamp(warnStage, 0, 2);
         if (warnStage != stage) StageChanged(warnStage);
         PlayDue();
+        PlayPhases();
         if (stage == 0) return;
         HoldRoom(world.CellOf(player));
         if (lockedOn || clock < nextBurst || Bursting) return;
@@ -176,6 +209,7 @@ public sealed class FrontRoomsWarnLamps
         nextBurst = float.PositiveInfinity;
         burstEnd = float.NegativeInfinity;
         pending.Clear();
+        HomeNow();
         ReleaseAll();
         ReleaseHolds();
         ReleaseFlickering(false);
@@ -194,6 +228,7 @@ public sealed class FrontRoomsWarnLamps
             ReleaseHolds();
             ReleaseFlickering(true);
             burstEnd = Mathf.Min(burstEnd, clock + DipRelease);
+            CutPhases();
             return;
         }
         if (from == 0)
@@ -271,7 +306,54 @@ public sealed class FrontRoomsWarnLamps
         BurstCount++;
         EpisodeBursts++;
         WarnBurst?.Invoke(Centre(), live.Count);
+        if (EpisodeBursts == 1) PlanPhases(last);
         PlayDue();
+    }
+
+    // WarnPhase: the episode's first burst. Today's envelopes sag from the onset and are home at `last` (no dropout, no restrike).
+    // A home still to come from the episode before is raised first, so every sag has its one home.
+    void PlanPhases(float last)
+    {
+        HomeNow();
+        phaseCentre = Centre();
+        phases.Add(new PhaseAt { at = clock, phase = PhaseSag });
+        phases.Add(new PhaseAt { at = last, phase = PhaseHome });
+        PlayPhases();
+    }
+
+    void PlayPhases()
+    {
+        while (phases.Count > 0 && phases[0].at <= clock)
+        {
+            var p = phases[0];
+            phases.RemoveAt(0);
+            WarnPhase?.Invoke(phaseCentre, p.phase);
+        }
+    }
+
+    // Stage 0 mid-burst: the lamps release from where they are (the dips not begun are dropped), so only home is left to come, when
+    // the release that is now the longest ends (the form's own; StageChanged keeps Bursting's shorter mark as it was).
+    void CutPhases()
+    {
+        if (phases.Count == 0) return;
+        var homeAt = float.NegativeInfinity;
+        foreach (var p in phases)
+            if (p.phase == PhaseHome) homeAt = p.at;
+        phases.Clear();
+        if (float.IsNegativeInfinity(homeAt)) return;
+        var reduced = FrontRoomsSettings.ReduceFlashing;
+        var release = WarnForm == Form.Brownout ? (reduced ? ReducedSagUp : SagRelease) : (reduced ? ReducedSeconds : DipRelease);
+        phases.Add(new PhaseAt { at = Mathf.Min(homeAt, clock + release), phase = PhaseHome });
+    }
+
+    // Reset, and a new episode's first burst: a home still to come is raised at once, the rest dropped.
+    void HomeNow()
+    {
+        var home = false;
+        foreach (var p in phases)
+            if (p.phase == PhaseHome) home = true;
+        phases.Clear();
+        if (home) WarnPhase?.Invoke(phaseCentre, PhaseHome);
     }
 
     void PlayDue()

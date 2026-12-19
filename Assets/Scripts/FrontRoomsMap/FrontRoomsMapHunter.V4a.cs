@@ -191,6 +191,8 @@ public sealed partial class FrontRoomsMapHunter
     {
         LastHeard = FrontRoomsRelayHeard.Deaf;
         if (world == null || !Released) return;
+        // Hiding (FrontRoomsMapHunter.Hide.cs, 12-19): deaf while it pulls the player out of a spot; the catch comes at the end.
+        if (PullingV2) return;
         var chasing = State == HunterState.Chase;
         var breaking = State == HunterState.BreakDoor;
         // Deaf in a chase with sight, and in the lock-on's hold; ruled for V4b: a door it sees move there counts as heard (RELAY 5).

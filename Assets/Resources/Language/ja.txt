@@ -852,3 +852,10 @@ IT MAKES ITS ROUNDS. NOISE BRINGS IT STRAIGHT TO YOU.	それは巡回してい�
 [HUM RETURNS]	[うなりが戻る]	UNSIGNED (关卡设计 12-17, Red L4): AI draft; caption (FrontRoomsSoundDirector.cs, RESTORE: it truly left after a felt warning, the room hum comes back)
 RULE · {0}	規則 · {0}	UNSIGNED (交互设计 12-17, Red L4): AI draft; English signed 叙事设计 12-17; TR15: the landing flash naming a rule learned since the last landing (RULE · IT COMES TO SOUND.); {0} is the rule's words
 RULE: {0}	規則：{0}	UNSIGNED (交互设计 12-17, Red L4): AI draft; English signed 叙事设计 12-17; TR15: the caught card's alarm-log line for the rule the catch taught (RULE: IT COMES TO SOUND.); {0} is the rule's words
+Locked. Take the stair key first.	施錠中。先に階段の鍵を取ってください。	signed 叙事设计 2026-12-19 (narrative 70 §9): the reception terminal's {LOBBY_DOOR}, Unlock lobby door's STATE until the lobby door (E1) is unlocked
+Unlocked.	解錠済み。	signed 叙事设计 2026-12-19 (narrative 70 §9): the reception terminal's {LOBBY_DOOR}, Unlock lobby door's STATE once E1 is unlocked
+HIDE	隠れる	signed 叙事设计 2026-12-19 (narrative 70 §9): the hiding spot's control after E (FrontRooms3DGame.Hide.cs HidePrompt, split at the dot; touch UseKind.Hide); line 3's verb
+LEAVE	出る	signed 叙事设计 2026-12-19 (narrative 70 §9): the hiding spot's control after E while hidden (FrontRooms3DGame.Hide.cs LeaveHidePrompt; touch UseKind.Leave)
+HOLD UP THE VISITOR PHONE	携帯 VISITOR を持ち上げる	signed 叙事设计 2026-12-19 (narrative 70 §10, the first room's stage 3): the reception terminal's E · SIGN IN refused before the raise, the raise input named beside it (OP3)
+FLOOR CHECK IN PROGRESS	フロア巡回中	signed 叙事设计 2026-12-19 (narrative 70 §10, the first room's stage 3): E1 while the set piece holds the release, line 2 under LOCKED on the key HUD (OP4)
+Floor check in progress. The door unlocks after the check.	フロア巡回中。巡回が終わると解錠します。	signed 叙事设计 2026-12-19 (narrative 70 §10, the first room's stage 3): the reception terminal's {LOBBY_DOOR} while the set piece holds the release, Unlock lobby door's STATE (OP4)

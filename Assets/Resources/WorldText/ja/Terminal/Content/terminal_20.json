@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, ja (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand.",
+  "_about": "VISITOR REGISTER, ja (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language.",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "メインメニュー",
@@ -20,7 +20,7 @@
     {
       "index": "入館記帳",
       "date": "{DATE_NOW}",
-      "message": "来訪者として記帳します。",
+      "message": "携帯 VISITOR をこの端末の前で持ち上げて記帳してください。",
       "head": [
         {
           "label": "場所:",
@@ -39,18 +39,19 @@
         "警備員の携帯 VISITOR が警備デスクに置いてあります。",
         "先に携帯を手に取ってください。手に持っていれば端末が使えます。",
         "",
-        "次に記帳し、このデスクの後ろの壁にあるキーボックスを解錠してください。"
+        "次に携帯をこの端末の前で持ち上げて記帳してください。",
+        "ロビーのドアもここで解錠します。"
       ],
       "sign": "警備"
     },
     {
-      "index": "キーボックス解錠",
+      "index": "ロビーのドア解錠",
       "date": "{DATE_NOW}",
-      "message": "このデスクの後ろのキーボックスを解錠します。",
+      "message": "階段の鍵を手に、ロビーのドアを解錠します。",
       "head": [
         {
-          "label": "対象:",
-          "value": "キーボックス 1、デスク後ろの壁"
+          "label": "扉:",
+          "value": "ロビーのドア"
         },
         {
           "label": "状態:",
@@ -59,7 +60,7 @@
       ],
       "body": [
         "先に警備デスクから警備員の携帯 VISITOR を取ってください。",
-        "携帯 VISITOR を手に持っていれば、ここからキーボックスを解錠できます。"
+        "携帯 VISITOR と階段の鍵を持っていれば、ここでロビーのドアを解錠できます。"
       ],
       "sign": "警備"
     },
@@ -87,9 +88,7 @@
       ],
       "body": [
         "時間外は正面玄関を施錠します。",
-        "入退館は警備デスクで記帳してください。",
-        "",
-        "鍵の持出しは必ず記入してください。",
+        "来訪者は警備デスクで記帳してください。",
         "",
         "警備員が 2300 から 0700 まで毎時 1 回巡回します。"
       ],
@@ -135,24 +134,24 @@
       "鍵",
       "階",
       "タグ",
-      "状態"
+      "場所"
     ],
     "jobs": [
       {
-        "job": "08",
-        "document": "ロビーのドア（受付を開放）",
-        "owner": "0階",
-        "pages": "丸形",
-        "status": "施錠中",
-        "message": "デスク後ろのキーボックスの 8 番フックに掛かっています。"
-      },
-      {
-        "job": "11",
-        "document": "階段 A（下の階へ）",
+        "job": "01",
+        "document": "階段 A（出口だけ開く）",
         "owner": "0階",
         "pages": "長形",
-        "status": "施錠中",
-        "message": "デスク後ろのキーボックスの 11 番フックに掛かっています。"
+        "status": "火災報知盤の横",
+        "message": "この階の鍵はこれだけです。火災報知盤の横のキープレートに掛かっています。"
+      },
+      {
+        "job": "--",
+        "document": "ロビーのドア（鍵なし）",
+        "owner": "0階",
+        "pages": "--",
+        "status": "この端末",
+        "message": "ロビーのドアに鍵はありません。この端末で解錠します。"
       },
       {
         "job": "--",

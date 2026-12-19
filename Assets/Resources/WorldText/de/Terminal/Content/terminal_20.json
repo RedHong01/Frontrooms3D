@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, de (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand.",
+  "_about": "VISITOR REGISTER, de (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language.",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "Hauptmenü",
@@ -20,7 +20,7 @@
     {
       "index": "Anmelden",
       "date": "{DATE_NOW}",
-      "message": "Als Besucher anmelden.",
+      "message": "Zum Anmelden das VISITOR-Telefon vor diesem Terminal hochhalten.",
       "head": [
         {
           "label": "Ort:",
@@ -39,18 +39,19 @@
         "Das VISITOR-Telefon des Nachtwächters liegt am Sicherheitsposten.",
         "Zuerst an sich nehmen: Mit dem Telefon in der Hand funktioniert das Terminal.",
         "",
-        "Dann anmelden und den Schlüsselschrank an der Wand hinter diesem Posten entsperren."
+        "Dann das Telefon zum Anmelden vor diesem Terminal hochhalten.",
+        "Die Foyertür wird von hier aus entsperrt."
       ],
       "sign": "Sicherheitsdienst"
     },
     {
-      "index": "Schlüsselschrank entsperren",
+      "index": "Foyertür entsperren",
       "date": "{DATE_NOW}",
-      "message": "Den Schlüsselschrank hinter diesem Posten entsperren.",
+      "message": "Die Foyertür entsperren, mit dem Treppenschlüssel in der Hand.",
       "head": [
         {
-          "label": "Schr.:",
-          "value": "Schlüsselschrank 1, Wand hinter dem Posten"
+          "label": "Tür:",
+          "value": "Foyertür"
         },
         {
           "label": "Stand:",
@@ -59,7 +60,7 @@
       ],
       "body": [
         "Zuerst das VISITOR-Telefon des Nachtwächters vom Sicherheitsposten nehmen.",
-        "Der Schrank wird von hier aus entsperrt, mit dem VISITOR-Telefon in der Hand."
+        "Die Foyertür wird von hier aus entsperrt, mit dem VISITOR-Telefon und dem Treppenschlüssel in der Hand."
       ],
       "sign": "Sicherheitsdienst"
     },
@@ -87,9 +88,7 @@
       ],
       "body": [
         "Nach Dienstschluss ist der Haupteingang verschlossen.",
-        "Bitte am Sicherheitsposten ein- und austragen.",
-        "",
-        "Alle Schlüssel müssen ausgetragen werden.",
+        "Besucher melden sich am Sicherheitsposten an.",
         "",
         "Der Sicherheitsdienst geht von 2300 bis 0700 stündlich Streife."
       ],
@@ -131,28 +130,28 @@
   "list": {
     "heading": "Schlüsselliste      Posten: HAUPTEINGANG      Datum: {DATE_NOW}",
     "columns": [
-      "Haken",
+      "Nr.",
       "Schlüssel",
       "Ebene",
       "Form",
-      "Status"
+      "Ort"
     ],
     "jobs": [
       {
-        "job": "08",
-        "document": "Foyertüren (öffnet den Empfang)",
-        "owner": "Ebene 0",
-        "pages": "Rund",
-        "status": "Gesperrt",
-        "message": "Hängt an Haken 8 des Schlüsselschranks hinter diesem Posten."
-      },
-      {
-        "job": "11",
-        "document": "Treppe A (der Weg nach unten)",
+        "job": "01",
+        "document": "Treppe A (öffnet nur den AUSGANG)",
         "owner": "Ebene 0",
         "pages": "Lang",
-        "status": "Gesperrt",
-        "message": "Hängt an Haken 11 des Schlüsselschranks hinter diesem Posten."
+        "status": "An der Zentrale",
+        "message": "Der einzige Schlüssel der Etage, an der Platte neben der Brandmeldezentrale."
+      },
+      {
+        "job": "--",
+        "document": "Foyertür (kein Schlüssel)",
+        "owner": "Ebene 0",
+        "pages": "--",
+        "status": "Dieses Terminal",
+        "message": "Die Foyertür hat keinen Schlüssel. Sie wird an diesem Terminal entsperrt."
       },
       {
         "job": "--",

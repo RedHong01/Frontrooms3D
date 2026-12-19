@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, ko (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand.",
+  "_about": "VISITOR REGISTER, ko (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language.",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "주 메뉴",
@@ -20,7 +20,7 @@
     {
       "index": "방문 기록",
       "date": "{DATE_NOW}",
-      "message": "방문객으로 명부에 기록합니다.",
+      "message": "VISITOR 전화기를 이 단말기 앞에서 들어 올려 방문 기록을 하십시오.",
       "head": [
         {
           "label": "위치:",
@@ -39,18 +39,19 @@
         "경비원의 VISITOR 전화기가 경비 데스크 위에 놓여 있습니다.",
         "먼저 전화기를 집으십시오. 손에 들고 있어야 단말기가 작동합니다.",
         "",
-        "그다음 방문 기록을 하고, 이 데스크 뒤쪽 벽의 열쇠함 잠금을 해제하십시오."
+        "그다음 전화기를 이 단말기 앞에서 들어 올려 방문 기록을 하십시오.",
+        "로비 문 잠금도 여기서 해제합니다."
       ],
       "sign": "경비부"
     },
     {
-      "index": "열쇠함 잠금 해제",
+      "index": "로비 문 잠금 해제",
       "date": "{DATE_NOW}",
-      "message": "이 데스크 뒤 열쇠함의 잠금을 해제합니다.",
+      "message": "계단 열쇠를 손에 들고 로비 문 잠금을 해제합니다.",
       "head": [
         {
-          "label": "장치:",
-          "value": "1번 열쇠함, 데스크 뒤쪽 벽"
+          "label": "문:",
+          "value": "로비 문"
         },
         {
           "label": "상태:",
@@ -59,7 +60,7 @@
       ],
       "body": [
         "먼저 경비 데스크에서 경비원의 VISITOR 전화기를 집으십시오.",
-        "VISITOR 전화기를 손에 들고 여기에서 열쇠함 잠금을 해제합니다."
+        "VISITOR 전화기, 계단 열쇠를 들고 여기에서 로비 문 잠금을 해제합니다."
       ],
       "sign": "경비부"
     },
@@ -87,9 +88,7 @@
       ],
       "body": [
         "업무시간 외에는 정문을 잠급니다.",
-        "경비 데스크에서 출입을 기록해 주십시오.",
-        "",
-        "모든 열쇠는 반출 기록이 필요합니다.",
+        "방문객은 경비 데스크에서 방문 기록을 하십시오.",
         "",
         "경비원이 2300부터 0700까지 매시간 순찰합니다."
       ],
@@ -131,28 +130,28 @@
   "list": {
     "heading": "열쇠 대장      데스크: 정문      날짜: {DATE_NOW}",
     "columns": [
-      "고리",
+      "번호",
       "열쇠",
       "층",
       "꼬리표",
-      "상태"
+      "위치"
     ],
     "jobs": [
       {
-        "job": "08",
-        "document": "로비 문 (이 층으로 나가는 길)",
-        "owner": "0층",
-        "pages": "원형",
-        "status": "잠김",
-        "message": "이 데스크 뒤 열쇠함의 8번 고리에 걸려 있습니다."
-      },
-      {
-        "job": "11",
-        "document": "계단 A (내려가는 길)",
+        "job": "01",
+        "document": "계단 A (출구만)",
         "owner": "0층",
         "pages": "막대형",
-        "status": "잠김",
-        "message": "이 데스크 뒤 열쇠함의 11번 고리에 걸려 있습니다."
+        "status": "화재 패널 옆",
+        "message": "이 층의 유일한 열쇠입니다. 화재 패널 옆에 걸려 있습니다."
+      },
+      {
+        "job": "--",
+        "document": "로비 문 (열쇠 없음)",
+        "owner": "0층",
+        "pages": "--",
+        "status": "이 단말기",
+        "message": "로비 문에는 열쇠가 없습니다. 이 단말기에서 잠금을 해제합니다."
       },
       {
         "job": "--",

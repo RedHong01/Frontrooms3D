@@ -12,8 +12,11 @@ using UnityEngine;
 ///   beyond CloseLockOnMetres (LearningCapsV2, read by V4b's meter: held at GateLevel unless the player is within 9 m, measured as
 ///   C37's hold measures it; no gate hold is logged, the stare drops after 1.5 s; "almost" still plays), and the quiet-player
 ///   sweep's waypoint 1 at W 16-20 m with the legs into and out of it at W 16 m or more (V3b).
-/// - The show stop (4.1), only while the territory lamps are on for this map (FrontRoomsTerritoryLamps.Current, Enabled, its World
-///   this map); otherwise nothing here runs and every dispatch is today's. Tried at the run's first encounter that can try (a
+/// - The show stop (4.1), only while the run's wall traces are bound to this map (FrontRoomsRelayTraces.Current, its World this map)
+///   and the run has no S3 gallery (RelayTraces.RunHadGallery: S3 teaches A99 there); otherwise nothing here runs and every
+///   dispatch is today's. CS5 (Red 2026-12-19 「暗电路交给 W1 的痕迹」; 教程设计's 20_requests.md CS5, 10_proposal.md 3c): the show
+///   leaves a wall trace where the shed circuit was (the lamp shed is off: territoryShed); the rules below read "the trace" for
+///   "the shed" and the trace areas (FrontRoomsLampCircuits' partition, the traces' own instance) for the circuits. Tried at the run's first encounter that can try (a
 ///   dispatch: FirstSend, Normal or Relaxed; never a sweep, a handoff or tools) and, while no show has shed, at the dispatches among
 ///   the encounters after it, within ShowTries encounters from the first that tried or was skipped, its own included (a sweep's
 ///   encounter counts and tries nothing; ShowStopEncounters): a dispatch whose step-in comes due clear (every Arrive rule kept) holds it, backstage,
@@ -35,11 +38,11 @@ using UnityEngine;
 ///   the run's first dispatch that tried or was skipped, its own included (ShowStopEncounters), so the show stays among the
 ///   run's first encounters whichever way it began.
 ///   Found: it steps in, listens its 1.5 s, walks to the show cell at hunt pace (no shut door on the
-///   way: travel paints nothing), stands ShowStandSeconds (Listen; the head canvasses by standing) and the circuit sheds at presence 3.0 (ShedNow at
-///   the end of the stand if it has not): FrontRoomsTerritoryLamps marks that shed CircuitInfo.show ("show-stop success":
+///   way: travel paints nothing), stands ShowStandSeconds (Listen; the head canvasses by standing) and the area takes its trace at presence 3.0 (LeaveTraceAt at
+///   the end of the stand if it has not): FrontRoomsRelayTraces marks that trace TraceInfo.show ("show-stop success":
 ///   ShowStopDone, no more tries). Then its real call: the dispatch's OPEN licences for the way from where it stands added to
 ///   those it holds, and today's cautious hunt to the estimate. A hunt elsewhere (a noise, a glimpse), a lock-on, a WALL on the
-///   walk, a handoff or the encounter's end cuts it short (no shed: the next encounter tries again).
+///   walk, a handoff or the encounter's end cuts it short (no trace: the next encounter tries again).
 /// - The show circuit (FindShowV2), for the player where they stand now and the Relay where it was placed:
 ///   (1) the player sees the show cell (its 1.6 m and 1.95 m points, RelayInView's two) from their eye or from one of the next
 ///       ShowRouteCells cells of their way toward the FLOW target (KeepWayV2, the first send's keep-clear way's own sources: the
@@ -56,12 +59,12 @@ using UnityEngine;
 ///       layout with the exit field from N and the walk D..N; else the FLOW target's field, more than 2 cells off the way the
 ///       ladder keeps clear, FlowRoute, whose first cells rule 1 reads; with neither, behind the player), for the show cell and
 ///       for every cell its circuit would shed
-///       (FrontRoomsTerritoryLamps.ShedCellsOf): each on the far side, more than 2 cells (Chebyshev) off that way or the walk
+///       (FrontRoomsRelayTraces.TraceableCellsOf): each on the far side, more than 2 cells (Chebyshev) off that way or the walk
 ///       D..N (the strip, X's band, the station and its ring; a floor station's walk), off the player's cell and the route cells
 ///       rule 1 reads (ShowCircuitKeepsOffV2), so the dark never lies on the way the arrows point;
 ///   (4) at least ShowLitCells lit cells (a lamp Steady, Stutter, Failing or Dim, not shed) on that line between the viewpoint's
 ///       cell and the circuit, and none shed, so the hole reads;
-///   (5) FrontRoomsTerritoryLamps.CanShed (ShedNow's own rules) with the show cell among the cells it sheds; reachable from the
+///   (5) FrontRoomsRelayTraces.CanTrace (LeaveTraceAt's own rules) with the show cell among the cells it traces; reachable from the
 ///       Relay within ShowWalkCells walking cells with no shut door (Ajar ones it pushes), the way never nearer the player than
 ///       where it stands or its calm sight, whichever is less; its body fits there.
 ///   The nearest by walking first (then the search's order); at most ShowSightTests candidates take the sight tests. Nothing here
@@ -127,7 +130,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
         public int nearSide;
         /// <summary>The way there comes nearer the player than where the Relay stands or its calm sight, whichever is less.</summary>
         public int wayNear;
-        /// <summary>FrontRoomsTerritoryLamps.CanShed refused (the circuit, the cell, the cap). The show's reach does not read it.</summary>
+        /// <summary>FrontRoomsRelayTraces.CanTrace refused (the area, the cell, the cap). The show's reach does not read it.</summary>
         public int cannotShed;
         /// <summary>A cell its circuit would shed lies off the far side or within 2 cells of the player's way (ShowCircuitKeepsOffV2). The show's reach does not read it.</summary>
         public int circuitNear;
@@ -154,9 +157,9 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
     float showSearchClockV2, showRetryV2;
     int showSearchesV2, showRepicksV2;
     ShowStopPick showPickV2;
-    // The show under way: walking, standing, its shed seen; the territory lamps it marked and their show count at the mark.
+    // The show under way: walking, standing, its trace seen; the wall traces it marked and their show count at the mark.
     bool showWalkV2, showStandV2, showShedV2;
-    FrontRoomsTerritoryLamps showLampsV2;
+    FrontRoomsRelayTraces showLampsV2;
     int showMarkV2;
     // Scratch: the viewpoints (cells, eyes), the route, the candidates (cells, walking cells, order), the first send's kept-clear way
     // kept round the search (LastFlowRoute), and the player's way rule 1 reads its cells from (KeepWayV2).
@@ -227,17 +230,18 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
     /// </summary>
     public event Action<string> ShowStopLogged;
 
-    // The run's territory lamps when they are on for this map; null otherwise (the show stop then never runs).
-    FrontRoomsTerritoryLamps TerritoryV2
+    // CS5: the run's wall traces bound to this map, while the run has no S3 gallery (S3 teaches A99 there); null otherwise (the show
+    // stop then never runs).
+    FrontRoomsRelayTraces TerritoryV2
     {
         get
         {
-            var t = FrontRoomsTerritoryLamps.Current;
-            return t != null && t.Enabled && world != null && ReferenceEquals(t.World, world) ? t : null;
+            var t = FrontRoomsRelayTraces.Current;
+            return t != null && world != null && ReferenceEquals(t.World, world) && !t.RunHadGallery ? t : null;
         }
     }
 
-    // A show is wanted for a dispatch: the territory lamps on for this map, no show shed yet, a try left, and this encounter within
+    // A show is wanted for a dispatch: the wall traces on for this map (and no S3 gallery), no show trace yet, a try left, and this encounter within
     // the ShowTries of the window (any encounter before the window opens may open it).
     bool ShowWantedV2() => !showDoneV2 && showTriesV2 < ShowTries && showEncountersV2 <= ShowTries && TerritoryV2 != null;
 
@@ -293,7 +297,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
             // Off before the try's first search: nothing spent, nothing to say; off during the try: its none.
             var tried = showSearchingV2 && !showTryPendingV2;
             showWantedV2 = false;
-            if (tried) LogShowNoneV2("the territory lamps went off");
+            if (tried) LogShowNoneV2("the wall traces went off");
             showSearchingV2 = showTryPendingV2 = false;
             return false;
         }
@@ -414,7 +418,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
         var band = "out of " + ShowMinMetres.ToString("0", inv) + "-" + ShowMaxMetres.ToString("0", inv) + " m";
         var overW = "W over " + FirstSendMaxW.ToString("0", inv);
         var s = r.walked + (r.walked == 1 ? " cell" : " cells") + " walked" + RejectionV2("excluded", r.excluded) + RejectionV2(band, r.distance) + RejectionV2(overW, r.w)
-            + RejectionV2("near side", r.nearSide) + RejectionV2("way too near", r.wayNear) + RejectionV2("cannot shed", r.cannotShed)
+            + RejectionV2("near side", r.nearSide) + RejectionV2("way too near", r.wayNear) + RejectionV2("cannot take a trace", r.cannotShed)
             + RejectionV2("circuit near the way", r.circuitNear);
         if (reach) return s;
         if (r.candidates == 0) return s + ", no candidate";
@@ -438,7 +442,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
     /// <summary>
     /// Tools and tests: the show stop's search now (every rule the step-in's search keeps), for a player at
     /// <paramref name="playerFeet"/> with that eye and look and the Relay where it stands. Changes nothing but the search's scratch.
-    /// False with the territory lamps off for this map, or with no show circuit.
+    /// False with the wall traces off for this map (or an S3 gallery on the run), or with no show area.
     /// </summary>
     public bool FindShowForTools(Vector3 playerFeet, Vector3 playerEye, Vector3 playerForward, out ShowStopPick pick) =>
         FindShowV2(playerFeet, playerEye, playerForward, out pick);
@@ -460,14 +464,14 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
     /// step-in makes before a try is spent: the Relay's own walk (ShowWalkCells, no shut door, Ajar ones pushed), then 15-30 m
     /// straight from the feet, W at most FirstSendMaxW and the way never nearer the player than where it stands or its calm sight,
     /// whichever is less. True: at least one cell passes (<paramref name="reach"/>.reachable). Neither the player's view nor the
-    /// territory lamps are read; nothing changes but the search's scratch.
+    /// wall traces are read; nothing changes but the search's scratch.
     /// </summary>
     public bool ShowReachableForTools(Vector3 playerFeet, out ShowRejections reach) => ShowReachV2(playerFeet, out reach);
 
     /// <summary>
     /// Tools and tests: on the map in the step-in's listen (PlaceOnMapForTools), a show circuit found now becomes this encounter's,
     /// as the step-in's search would take it: a try spent, its line logged, the walk at the listen's end. False, nothing changed,
-    /// off the step-in's listen, with the territory lamps off, no try left, or none found.
+    /// off the step-in's listen, with the wall traces off (or an S3 gallery on the run), no try left, or none found.
     /// </summary>
     public bool TryShowForTools(Vector3 playerFeet, Vector3 playerEye, Vector3 playerForward)
     {
@@ -494,9 +498,9 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
         showPickedV2 = false;
         var t = TerritoryV2;
         var p = showPickV2;
-        if (t == null || !t.CanShed(p.circuit, p.cell))
+        if (t == null || !t.CanTrace(p.circuit, p.cell))
         {
-            LastShowReport += " - not walked (its circuit can no longer shed)";
+            LastShowReport += " - not walked (its area can no longer take a trace)";
             return false;
         }
         // No shut door on the way (as the pick's way), at hunt pace: travel paints nothing.
@@ -507,7 +511,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
         }
         t.MarkShow(p.circuit);
         showLampsV2 = t;
-        showMarkV2 = t.ShowSheds;
+        showMarkV2 = t.ShowTraces;
         showShedV2 = false;
         showWalkV2 = true;
         ListenPoint = null;
@@ -522,7 +526,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
         if (!showWalkV2) return false;
         showWalkV2 = false;
         var here = world.CellOf(position);
-        if (showLampsV2 != null && showLampsV2.Circuits.CircuitOf(here) == showPickV2.circuit)
+        if (showLampsV2 != null && showLampsV2.Areas.CircuitOf(here) == showPickV2.circuit)
         {
             ResetSteering();
             path.Clear();
@@ -537,19 +541,19 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
         return true;
     }
 
-    // The stand (Listen, kind Show): ShowStandSeconds, then ShedNow if the circuit has not shed by presence, then the real call.
+    // The stand (Listen, kind Show): ShowStandSeconds, then LeaveTraceAt if the area has not taken its trace by presence, then the real call.
     void TickShowStandV2()
     {
         if (StateTime + TimeSlack < ShowStandSeconds) return;
-        var refused = showLampsV2 != null && !ShowShedSeenV2() && !showLampsV2.ShedNow(showPickV2.circuit);
-        EndShowV2(refused ? "ShedNow refused at the end of its stand" : null);
+        var refused = showLampsV2 != null && !ShowShedSeenV2() && !showLampsV2.LeaveTraceAt(showPickV2.cell);
+        EndShowV2(refused ? "LeaveTraceAt refused at the end of its stand" : null);
         GoAboutCallV2();
     }
 
-    // The show's shed seen: the territory lamps' show count past the one at the mark.
+    // The show's trace seen: the wall traces' show count past the one at the mark.
     bool ShowShedSeenV2()
     {
-        if (!showShedV2 && showLampsV2 != null && showLampsV2.ShowSheds > showMarkV2) showShedV2 = true;
+        if (!showShedV2 && showLampsV2 != null && showLampsV2.ShowTraces > showMarkV2) showShedV2 = true;
         return showShedV2;
     }
 
@@ -559,12 +563,12 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
         if (ShowShedSeenV2())
         {
             showDoneV2 = true;
-            LastShowReport += " - shed (the show stop)";
+            LastShowReport += " - traced (the show stop)";
         }
         else
         {
             if (showLampsV2 != null) showLampsV2.ClearShow(showPickV2.circuit);
-            LastShowReport += " - no shed" + (why != null ? " (" + why + ")" : "");
+            LastShowReport += " - no trace" + (why != null ? " (" + why + ")" : "");
         }
         showWalkV2 = showStandV2 = showShedV2 = false;
         showLampsV2 = null;
@@ -843,7 +847,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
     /// cells, or ending at the frontier seed where it steps out of the built map), else the walking route toward it (no wall, no
     /// intact pane, doors at the path field's opening cost, a diagonal only round a corner of four plain open edges with no column;
     /// for a player the FLOW field reaches, a walk of 180 m at most; none past that field's reach), else none; never past the
-    /// target. Into <paramref name="into"/>, cleared first; its count. Neither the territory lamps nor the Relay are read, and
+    /// target. Into <paramref name="into"/>, cleared first; its count. Neither the wall traces nor the Relay are read, and
     /// nothing changes but the route's cache.
     /// </summary>
     public int ShowRouteForTools(Vector3 playerFeet, List<GridCoord> into)
@@ -1021,7 +1025,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
         }
     }
 
-    bool SearchShowV2(FrontRoomsTerritoryLamps t, bool hasLayout, StartGroupLayout layout, float playerField, bool byField, Vector3 playerFeet,
+    bool SearchShowV2(FrontRoomsRelayTraces t, bool hasLayout, StartGroupLayout layout, float playerField, bool byField, Vector3 playerFeet,
         Vector3 playerForward, GridCoord playerCell, GridCoord from, out ShowStopPick pick)
     {
         pick = default;
@@ -1066,8 +1070,8 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
                 showRejectV2.wayNear++;
                 continue;
             }
-            var key = t.Circuits.CircuitOf(cell);
-            if (!t.CanShed(key, cell))
+            var key = t.Areas.CircuitOf(cell);
+            if (!t.CanTrace(key, cell))
             {
                 showRejectV2.cannotShed++;
                 continue;
@@ -1105,7 +1109,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
                 continue;
             }
             tests++;
-            var key = t.Circuits.CircuitOf(cell);
+            var key = t.Areas.CircuitOf(cell);
             var low = centre + Vector3.up * RelayLowPoint;
             var high = centre + Vector3.up * RelayHighPoint;
             var seen = false;
@@ -1192,16 +1196,16 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
         return true;
     }
 
-    // Rule 3 for the circuit (C32: never block the way the arrows point): every cell it would shed now (ShedNow's own) lies on the
+    // Rule 3 for the circuit (C32: never block the way the arrows point): every cell its trace would take now (LeaveTraceAt's own) lies on the
     // far side (FarSide, as the show cell), more than 2 cells (Chebyshev) off the way FirstSendExcluded keeps clear
     // (OnFirstSendWayV2) and off the viewpoints rule 1 reads (the player's cell, the next cells of their way: the first cells of
     // that same way whenever the ladder keeps one that is not the FLOW field's descent). Once per circuit a search (many
     // candidates share one).
-    bool ShowCircuitKeepsOffV2(FrontRoomsTerritoryLamps t, FrontRoomsLampCircuits.Key key, bool hasLayout, StartGroupLayout layout, float playerField, bool byField,
+    bool ShowCircuitKeepsOffV2(FrontRoomsRelayTraces t, FrontRoomsLampCircuits.Key key, bool hasLayout, StartGroupLayout layout, float playerField, bool byField,
         Vector3 playerFeet, Vector3 playerForward)
     {
         if (showCircuitOkV2.TryGetValue(key, out var ok)) return ok;
-        ok = t.ShedCellsOf(key, showShedCellsV2) > 0;
+        ok = t.TraceableCellsOf(key, showShedCellsV2) > 0;
         for (var i = 0; ok && i < showShedCellsV2.Count; i++)
         {
             var c = showShedCellsV2[i];
@@ -1342,7 +1346,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
 
     // Rule 4: the lit cells (a lamp Steady, Stutter, Failing or Dim, not shed) on the flat line from a viewpoint's eye to the show
     // cell, between the viewpoint's cell and the show circuit; -1 when a cell on it is shed (the hole would not read).
-    int ShowLitBetweenV2(FrontRoomsTerritoryLamps t, GridCoord viewCell, Vector3 eye, GridCoord cell, FrontRoomsLampCircuits.Key key)
+    int ShowLitBetweenV2(FrontRoomsRelayTraces t, GridCoord viewCell, Vector3 eye, GridCoord cell, FrontRoomsLampCircuits.Key key)
     {
         var to = world.CellCenter(cell);
         var samples = Mathf.Max(1, Mathf.CeilToInt(Flat(to - eye).magnitude / (MapGrid.CellSize * .25f)));
@@ -1353,7 +1357,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterLearning
             var c = world.CellOf(Vector3.Lerp(eye, to, i / (float)samples));
             if (c == last) continue;
             last = c;
-            if (c == viewCell || t.Circuits.CircuitOf(c) == key) continue;
+            if (c == viewCell || t.Areas.CircuitOf(c) == key) continue;
             if (world.IsShed(c)) return -1;
             var mode = world.LampModeOf(c);
             if (mode == ModuleLamp.Steady || mode == ModuleLamp.Stutter || mode == ModuleLamp.Failing || mode == ModuleLamp.Dim) lit++;

@@ -34,6 +34,18 @@ using UnityEngine;
 ///   new desk), "E  ·  TAKE PHONE" at any time. While it lies there the run has no phone
 ///   (FrontRoomsPhoneLink.IssueHeld, set by the game); the take removes it (or hands it to LoosePhonePresenter, at any take
 ///   it shows), releases the issue (the phone's host is made then) and raises LoosePhoneTaken.
+/// - Stage 2 (Red 2026-12-18 / 12-19; SetReception's terminalUnlock, FrontRoomsMapWorld.Reception.cs): no cabinet and no door key; the
+///   desk (the terminal, the guard's phone, the sign-in) stands all the same (DeskOn). Memo 1, Unlock lobby door, signs in and unlocks
+///   E1 only with the stair key in the hand (ReleaseAtTerminal), else ReceptionReleaseRefused; the page's STATE says which
+///   ({LOBBY_DOOR}: LobbyDoorUnlockedWord or LobbyDoorLockedWord, the terminal lays the page out after MemoRead). With no terminal in
+///   the build the stair key's take unlocks, the phone in the hand or not (never a deadlock, the key still first).
+/// - Stage 3 (Red 2026-12-19 "做第三步"; 教程设计's OP3 and OP4): the raise is the sign-in. With the guard's phone taken and no sign-in yet,
+///   the phone held up with the eye within RaiseSignInMetres of the terminal's screen, on the guard's side, for RaiseSignInSeconds
+///   signs in (TickRaiseSignIn, ReceptionRaiseSignedIn; the game refuses E on the terminal until then). Unlock lobby door made while
+///   the game's floor check runs (the set piece's beat, SetReceptionFloorCheck) waits: ReceptionReleaseHeldSet, {LOBBY_DOOR} says
+///   LobbyDoorHeldWord, and E1 unlocks as the check ends or ReleaseHoldCap after the press (ReceptionHoldEnded). While the game's raise
+///   gate is on (SetReceptionRaiseGate) the terminal keeps set 20 until the raise signs in, so set 21 comes up with the sign-in and its
+///   MAIN confirms it on the CRT (叙事设计's Authenticating... VISITOR confirmed.).
 /// The cabinet and the phone answer through the map's Describe, Kind and Use like the phone's targets (one proxy collider the game
 /// aims, never enabled, never in physics: DeskTargetOnRay). Everything resets with ForgetStation; the reception's part with ForgetReception.
 /// </summary>
@@ -65,6 +77,21 @@ public sealed partial class FrontRoomsMapWorld
     /// <summary>PLACEHOLDER strings for 叙事设计: the shut cabinet before it is unlocked at the terminal (no key opens it: the refusal
     /// grammar), and the terminal's aim until the sign-in (where E . READ SCREEN would be; 教程设计's §3b).</summary>
     public const string CabinetLockedPrompt = "LOCKED  ·  UNLOCK AT TERMINAL";
+
+    /// <summary>Stage 2's {LOBBY_DOOR} (叙事设计's signed rows, 12-19): Unlock lobby door's STATE once E1 is unlocked, and until then.</summary>
+    public const string LobbyDoorUnlockedWord = "Unlocked.", LobbyDoorLockedWord = "Locked. Take the stair key first.";
+
+    /// <summary>Stage 2's {LOBBY_DOOR} now (an English key; the game's token hook translates it).</summary>
+    public string LobbyDoorWord => ReceptionUnlocked ? LobbyDoorUnlockedWord : releaseHeld ? LobbyDoorHeldWord : LobbyDoorLockedWord;
+
+    /// <summary>Stage 3's {LOBBY_DOOR} while Unlock lobby door waits for the floor check (叙事设计's signed row, 12-19).</summary>
+    public const string LobbyDoorHeldWord = "Floor check in progress. The door unlocks after the check.";
+
+    /// <summary>Stage 3: E1's prompt while its release waits for the floor check; the key HUD shows LOCKED / FLOOR CHECK IN PROGRESS.</summary>
+    public const string ReceptionHeldPrompt = "LOCKED  ·  FLOOR CHECK IN PROGRESS";
+
+    // The desk (terminal, guard's phone, sign-in) stands: the keys in the cabinet (12-09), or the terminal's unlock (stage 2).
+    bool DeskOn => KeysInCabinet || receptionTerminalUnlock;
     public const string TerminalSignInPrompt = "E  ·  SIGN IN";
 
     /// <summary>
@@ -310,7 +337,7 @@ public sealed partial class FrontRoomsMapWorld
     /// <summary>A world point stands on the guard's side of the reception's counter (floor 1 with the reception doors); false elsewhere.</summary>
     public bool OnGuardSide(Vector3 world)
     {
-        if (!receptionDoors || !KeysInCabinet) return false;
+        if (!receptionDoors || !DeskOn) return false;
         var a = transform.InverseTransformPoint(StationPoint(new Vector3(GuardSideMinLocal.x, 0f, GuardSideMinLocal.y)));
         var b = transform.InverseTransformPoint(StationPoint(new Vector3(GuardSideMaxLocal.x, 0f, GuardSideMaxLocal.y)));
         var p = transform.InverseTransformPoint(world);
@@ -327,7 +354,45 @@ public sealed partial class FrontRoomsMapWorld
     /// order on MAIN is the content set's, so these two stay first in terminal_21.json.</summary>
     public const int TerminalSignInMemo = 0, TerminalUnlockMemo = 1;
 
-    bool receptionSignIn, receptionSignedIn, unlockAtTake;
+    bool receptionSignIn, receptionSignedIn, unlockAtTake, deskKeyHooked;
+
+    /// <summary>Stage 2: Unlock lobby door was opened without the stair key in the hand (signed in; E1 stays locked).</summary>
+    public event Action ReceptionReleaseRefused;
+
+    /// <summary>Stage 3 (OP3): the raise that signs in: the eye within this of the terminal's screen (level), for this long.</summary>
+    public const float RaiseSignInMetres = 1.5f, RaiseSignInSeconds = .5f;
+    /// <summary>Stage 3 (OP4): Unlock lobby door waits at most this long for the floor check (教程设计's cap; 50 s since CS1, as S3's
+    /// charge makes the beat up to about 44 s; a backstop only, the hold still ends with the beat; 游戏视觉 A108).</summary>
+    public const float ReleaseHoldCap = 50f;
+    float raiseHeldFor, releaseHeldFor;
+    bool releaseHeld, floorCheck, raisedSignIn, raiseGate;
+
+    /// <summary>Stage 3: the game's raise is how this floor signs in (the raise on, the phone present); the game sets it every frame. While
+    /// the sign-in waits for the raise the terminal keeps set 20, so set 21 comes up with the sign-in (its MAIN confirms it).</summary>
+    public bool ReceptionRaiseGate => raiseGate;
+    public void SetReceptionRaiseGate(bool on)
+    {
+        if (raiseGate == on) return;
+        raiseGate = on;
+        ReceptionTerminalRefresh();
+    }
+
+    /// <summary>Stage 3: the sign-in waits for the raise (the terminal's unlock, the guard's phone taken, no sign-in yet).</summary>
+    public bool ReceptionNeedsRaise => receptionDoors && receptionTerminalUnlock && receptionSignIn && !receptionSignedIn && loosePhone == null;
+    /// <summary>Stage 3: the raise's progress toward the sign-in, 0..1 (tools, tests).</summary>
+    public float RaiseSignInProgress => Mathf.Clamp01(raiseHeldFor / RaiseSignInSeconds);
+    /// <summary>Stage 3: this floor's sign-in was made by the raise.</summary>
+    public bool ReceptionRaisedSignIn => raisedSignIn;
+    /// <summary>Stage 3: the raise signed in (after ReceptionSignedInSet): the game confirms it on the terminal's screen.</summary>
+    public event Action ReceptionRaiseSignedIn;
+    /// <summary>Stage 3: Unlock lobby door was made with the stair key while the floor check runs; E1 waits for it.</summary>
+    public bool ReceptionReleaseHeld => releaseHeld;
+    /// <summary>Stage 3: the floor check runs (as the game last set it).</summary>
+    public bool ReceptionFloorCheck => floorCheck;
+    /// <summary>Stage 3: Unlock lobby door began to wait for the floor check.</summary>
+    public event Action ReceptionReleaseHeldSet;
+    /// <summary>Stage 3: the held release went through: true by ReleaseHoldCap, false as the check ended.</summary>
+    public event Action<bool> ReceptionHoldEnded;
     FrontRoomsTerminalScreen receptionTerminal;
     GameObject receptionMonitor;
     bool memoHooked;
@@ -350,7 +415,7 @@ public sealed partial class FrontRoomsMapWorld
         target != null && receptionTerminal != null && receptionTerminal.ReadTarget == target;
 
     /// <summary>The content set the terminal shows now (TerminalSetNoHandset or TerminalSetUnlock).</summary>
-    public int TerminalSetNow => loosePhone != null ? TerminalSetNoHandset : TerminalSetUnlock;
+    public int TerminalSetNow => loosePhone != null || raiseGate && ReceptionNeedsRaise ? TerminalSetNoHandset : TerminalSetUnlock;
 
     /// <summary>The terminal's screen centre (world), for the aim and the tools; false with no terminal.</summary>
     public bool ReceptionTerminalPoint(out Vector3 position, out Quaternion rotation)
@@ -378,14 +443,17 @@ public sealed partial class FrontRoomsMapWorld
         return true;
     }
 
-    // SetReception's part: the guard's phone and the terminal on the guard's desk behind the counter, the cabinet held or open.
+    // SetReception's part: the guard's phone and the terminal on the guard's desk behind the counter, the cabinet held or open, and
+    // the first room's lesson closet.
     void ReceptionDeskBegin(bool signIn, bool phoneOnDesk)
     {
-        receptionSignIn = signIn && KeysInCabinet;
+        receptionSignIn = signIn && DeskOn;
         receptionSignedIn = !receptionSignIn;
         unlockAtTake = false;
+        SpawnLessonCloset();
         if (KeysInCabinet && !receptionSignIn && !cabinetOpen) OpenStationCabinet();
-        if (!KeysInCabinet || stationSet == null) return;
+        if (receptionTerminalUnlock && !receptionSignIn) UnlockReceptionAtTerminal();
+        if (!DeskOn || stationSet == null) return;
         // The phone first: the terminal's set depends on it.
         if (phoneOnDesk) SpawnLoosePhone();
         var parent = stationSet.transform;
@@ -404,7 +472,16 @@ public sealed partial class FrontRoomsMapWorld
         }
         else if (receptionSignIn)
         {
-            // Never a deadlock: no terminal in this build (no kit, edit mode, tools): the phone's take unlocks (at once with no phone).
+            // Never a deadlock: no terminal in this build (no kit, edit mode, tools): the phone's take unlocks (at once with no phone);
+            // stage 2: the stair key's take does (the key still first), with the phone in the hand or not.
+            if (receptionTerminalUnlock)
+            {
+                Debug.LogWarning("[FrontRoomsMap] SetReception: no terminal at the desk; the stair key's take unlocks E1.");
+                KeyTaken += OnDeskKeyTaken;
+                deskKeyHooked = true;
+                if (HoldsKeyKind(FrontRoomsKeyKind.Stair)) ReleaseAtTerminal(true);
+                return;
+            }
             Debug.LogWarning("[FrontRoomsMap] SetReception: no terminal at the desk; the guard's phone's take unlocks the cabinet.");
             unlockAtTake = true;
             if (loosePhone == null) UnlockCabinet();
@@ -440,7 +517,13 @@ public sealed partial class FrontRoomsMapWorld
     void ReceptionDeskForget()
     {
         ReceptionDeskUnhook();
+        if (deskKeyHooked) KeyTaken -= OnDeskKeyTaken;
+        deskKeyHooked = false;
+        if (lessonCloset != null) Kill(lessonCloset);
+        lessonCloset = null;
         receptionSignIn = receptionSignedIn = unlockAtTake = false;
+        raiseHeldFor = releaseHeldFor = 0f;
+        releaseHeld = floorCheck = raisedSignIn = raiseGate = false;
         receptionTerminal = null;
         if (receptionMonitor != null) Kill(receptionMonitor);
         receptionMonitor = null;
@@ -453,7 +536,109 @@ public sealed partial class FrontRoomsMapWorld
     {
         if (screen == null || screen != receptionTerminal || screen.ContentKey != TerminalSetUnlock) return;
         if (memo == TerminalSignInMemo) SignIn();
-        else if (memo == TerminalUnlockMemo) UnlockCabinet();
+        else if (memo == TerminalUnlockMemo)
+        {
+            if (receptionTerminalUnlock) ReleaseAtTerminal(false);
+            else UnlockCabinet();
+        }
+    }
+
+    // Stage 2's Unlock lobby door, with the guard's phone in the hand: signed in as well; E1 unlocks only with the stair key in the hand
+    // (Red 12-19 「有钥匙才放行第一扇门，可以」), else ReceptionReleaseRefused. Forced (no terminal: the stair key's take): no phone or key asked.
+    bool ReleaseAtTerminal(bool force)
+    {
+        if (!receptionDoors || !receptionTerminalUnlock || receptionUnlocked || !receptionSignIn) return false;
+        if (!force && loosePhone != null) return false;
+        if (loosePhone == null) SignIn();
+        if (!force && !HoldsKeyKind(FrontRoomsKeyKind.Stair))
+        {
+            ReceptionReleaseRefused?.Invoke();
+            return false;
+        }
+        // Stage 3 (OP4): while the floor check runs the release waits (SetReceptionFloorCheck lets it go); forced, never.
+        if (!force && floorCheck)
+        {
+            if (!releaseHeld)
+            {
+                releaseHeld = true;
+                releaseHeldFor = 0f;
+                ReceptionReleaseHeldSet?.Invoke();
+            }
+            return true;
+        }
+        releaseHeld = false;
+        return UnlockReceptionAtTerminal();
+    }
+
+    /// <summary>
+    /// Stage 3 (OP3), every frame from the game in play: the phone raised with the eye within RaiseSignInMetres of the terminal's screen
+    /// (level distance) and on the guard's side, for RaiseSignInSeconds in a row, signs in (SignIn: ReceptionSignedInSet, then
+    /// ReceptionRaiseSignedIn). Anything else starts the count again. True on the frame it signs in.
+    /// </summary>
+    public bool TickRaiseSignIn(bool raised, Vector3 eye, float dt)
+    {
+        if (!ReceptionNeedsRaise || !raised || !RaiseReaches(eye))
+        {
+            raiseHeldFor = 0f;
+            return false;
+        }
+        raiseHeldFor += Mathf.Max(0f, dt);
+        if (raiseHeldFor < RaiseSignInSeconds) return false;
+        raiseHeldFor = 0f;
+        SignIn();
+        if (!receptionSignedIn) return false;
+        raisedSignIn = true;
+        ReceptionRaiseSignedIn?.Invoke();
+        return true;
+    }
+
+    /// <summary>Stage 3: a phone raised at this eye reaches the reader: the terminal's screen within RaiseSignInMetres (level), the guard's side.</summary>
+    public bool RaiseReaches(Vector3 eye)
+    {
+        if (!ReceptionTerminalPoint(out var screen, out _) || !OnGuardSide(eye)) return false;
+        var d = eye - screen;
+        d.y = 0f;
+        return d.sqrMagnitude <= RaiseSignInMetres * RaiseSignInMetres;
+    }
+
+    /// <summary>
+    /// Stage 3 (OP4), every frame from the game: whether the floor check runs (the set piece's beat plays). A held release goes through
+    /// as it stops, or ReleaseHoldCap after Unlock lobby door was made (ReceptionHoldEnded); dropped if E1 was unlocked another way.
+    /// </summary>
+    public void SetReceptionFloorCheck(bool running, float dt)
+    {
+        floorCheck = running;
+        if (!releaseHeld) return;
+        if (receptionUnlocked)
+        {
+            releaseHeld = false;
+            releaseHeldFor = 0f;
+            return;
+        }
+        releaseHeldFor += Mathf.Max(0f, dt);
+        var byCap = releaseHeldFor >= ReleaseHoldCap;
+        if (running && !byCap) return;
+        releaseHeld = false;
+        releaseHeldFor = 0f;
+        UnlockReceptionAtTerminal();
+        ReceptionHoldEnded?.Invoke(running);
+    }
+
+    // Stage 2 with no terminal in the build: the stair key's take unlocks E1.
+    void OnDeskKeyTaken(GridCoord zone)
+    {
+        if (KeyKindOf(zone) == FrontRoomsKeyKind.Stair) ReleaseAtTerminal(true);
+    }
+
+    /// <summary>
+    /// Stage 2's Unlock lobby door as the terminal's memo would make it (the autopilot, the bots and the tests; the harness never opens
+    /// the close-up): signed in, and E1 unlocked with the stair key in the hand (<paramref name="needKey"/> false: without it, the
+    /// tools' path). The guard's phone must be in the hand. False when refused, made already, or not stage 2.
+    /// </summary>
+    public bool ReleaseReceptionForTools(bool needKey = true)
+    {
+        if (loosePhone != null) return false;
+        return ReleaseAtTerminal(!needKey);
     }
 
     // The sign-in (the visitor's pass), with the guard's phone in the hand: the terminal registers it. The cabinet stays locked.
@@ -462,6 +647,8 @@ public sealed partial class FrontRoomsMapWorld
         if (!receptionDoors || receptionSignedIn || loosePhone != null) return;
         receptionSignedIn = true;
         ReceptionSignedInSet?.Invoke();
+        // Stage 3: set 21 comes up with the sign-in while the raise gate kept set 20 (never while the terminal is read).
+        ReceptionTerminalRefresh();
     }
 
     // The unlock (Unlock key cabinet), with the guard's phone in the hand: signed in as well; the cabinet waits to unlatch and swing
@@ -490,6 +677,41 @@ public sealed partial class FrontRoomsMapWorld
     /// still waits for the game's frame (CabinetOpenPending); OpenStationCabinet opens it at once.
     /// </summary>
     public bool UnlockCabinetForTools() => UnlockCabinet();
+
+    // ---------- The first room's lesson closet (Red 2026-12-18 round) ----------
+
+    /// <summary>
+    /// Where the reception's lesson closet stands (Red's 12-18 round: ~/FrontRoomsMapWork/notes/floor1_start_group_plan.md section 11;
+    /// 教程设计's S3, 躲藏's MarkLesson): the middle of its front at floor height, station metres like a module marker, its door facing the
+    /// set piece's glass so the hide is learned behind sealed glass while the reception's lamps sag. The pane on the west wall (rows 2-3):
+    /// against the east wall on the visitor's side, door facing west, the pane 11-12 m away within the louvre's 35 deg peek. The pane
+    /// on the east wall (row 1): against the west wall in row 1, door facing east, only where E2's edge is a wall (one door). Both
+    /// keep the closet's 1.0 x 2.1 x 0.7 m, its door's 0.70 m swing and its stand point (1.0 m out, a station cell, never the start
+    /// area) clear of the module's props.
+    /// </summary>
+    public static readonly Vector3 LessonClosetEastLocal = new Vector3(11.2f, 0f, 4f), LessonClosetWestLocal = new Vector3(.8f, 0f, 4.5f);
+
+    GameObject lessonCloset;
+
+    /// <summary>The reception's lesson closet (null with none: no gallery, a floor station, or the pane east with two doors).</summary>
+    public FrontRoomsHideCloset LessonCloset => lessonCloset != null ? lessonCloset.GetComponent<FrontRoomsHideCloset>() : null;
+
+    // One built closet (游戏视觉's FrontRoomsHideDress.Closet, its pose the front middle facing out), marked a lesson spot (躲藏's
+    // FrontRoomsHideSpots.MarkLesson: a hide spot wherever it stands, read within 0.5 s), in the station set so it shows and hides with it.
+    void SpawnLessonCloset()
+    {
+        if (lessonCloset != null || stationSet == null || !hasStation || station.floorStation || !station.HasGallery) return;
+        var west = station.gallerySide < 0;
+        if (!west && !receptionOneDoor) return;
+        var local = west ? LessonClosetEastLocal : LessonClosetWestLocal;
+        var facing = transform.rotation * (west ? Vector3.left : Vector3.right);
+        var closet = FrontRoomsHideDress.Closet(stationSet.transform, new Pose(StationPoint(local), Quaternion.LookRotation(facing, Vector3.up)));
+        if (closet == null) return;
+        closet.gameObject.name = "Reception lesson closet";
+        lessonCloset = closet.gameObject;
+        stationSet.Adopt(lessonCloset);
+        FrontRoomsHideSpots.MarkLesson(closet);
+    }
 
     // ---------- The guard's phone (floor 1) ----------
 
@@ -593,6 +815,7 @@ public sealed partial class FrontRoomsMapWorld
         if (!presented) Kill(phone);
         // The phone is in the hand: the terminal works now (with no terminal the take unlocks), and its set follows.
         if (unlockAtTake) UnlockCabinet();
+        // Stage 2: the sign-in waits for the terminal (memo 0, or Unlock lobby door), as before.
         ReceptionTerminalRefresh();
         LoosePhoneTaken?.Invoke(at, presented);
         return true;

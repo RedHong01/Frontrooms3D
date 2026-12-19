@@ -189,6 +189,17 @@ public sealed class FrontRoomsRelayRig : MonoBehaviour
     /// blends into its door-squeeze pose; the prototype rig ignores it.</summary>
     public float DoorSqueeze { get; set; }
 
+    /// <summary>12-19 (game visual): the pull-out of a hidden player, 0..1 through the hiding line's tail
+    /// (FrontRoomsMapHunter.HidePullSpot / HidePullLeft over HidePullOutSeconds), -1 none. The squeezed-giant rig
+    /// reaches in, grabs and hauls back (FrontRoomsRelayBody.SetPull); the prototype rig ignores it.</summary>
+    public float PullOut { get; set; } = -1f;
+
+    /// <summary>12-19: the pull-out is from under a desk (it crouches and reaches under), else a closet or a storage corner.</summary>
+    public bool PullLow { get; set; }
+
+    /// <summary>12-19: world point the hands reach for in the pull-out (the hidden player's chest).</summary>
+    public Vector3 PullTarget { get; set; }
+
     /// <summary>The back / hood / load scraping the ceiling: world contact point, at most
     /// ~2 per second while moving pressed under it. Raised only when <see cref="PressesCeiling"/>.</summary>
     public event Action<Vector3> CeilingBrush;
@@ -354,6 +365,7 @@ public sealed class FrontRoomsRelayRig : MonoBehaviour
             // A97 item 7: the lens's standby in its own shed circuit (its own cell only)
             productionBody.Lens.InShed = shedMap != null && shedMap.Cache != null && shedMap.IsShed(shedMap.CellOf(transform.position));
             // cadence from the body's measured ground speed (speedScale is not used); hooks raised by the body
+            productionBody.SetPull(PullOut, PullLow, PullTarget);   // 12-19: the pull-out's arms (-1 none)
             productionBody.Tick(deltaTime, state, moving, CeilingHeight, DoorSqueeze, listenTarget, faceLift, FrontRoomsSettings.ReduceFlashing);
             PressesCeiling = productionBody.PressesCeiling;
             if (Application.isPlaying) productionBody.EnsureGlassMirror();

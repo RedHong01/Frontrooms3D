@@ -15,7 +15,7 @@ using UnityEngine;
 // on a clear line satisfies rules 1-5 checked apart from the hunter (seen from the player's eye through what the rule lets pass,
 // 15-30 m straight from the feet and from that viewpoint, W 30 m or less, behind the player with no FLOW target and so is every
 // cell its circuit would shed, those more than 2 cells off the player's cell, lit cells between and none shed, reachable with no
-// shut door, ShedNow sheds it and just the cells ShedCellsOf names); the stop played out (the walk after the step-in's 1.5 s
+// shut door, LeaveTraceAt traces it and just the cells TraceableCellsOf names (CS5); the stop played out (the walk after the step-in's 1.5 s
 // listen, the 4 s stand canvassing in the circuit, its shed marked show, ShowStopDone, the real call after); a show shed ends the
 // tries, three cut short use them up and the mark goes each time; the territory lamps off: none is looked for and a dispatch's
 // step-in is not held, while on it is tried; a first send held by the search with the player moved 21-30 walking cells off its
@@ -30,7 +30,10 @@ using UnityEngine;
 // send's ladder keeps clear (FlowRoute: with no cue driver, the walking route from the player's cell to N), and rule 1's route
 // toward N (the first cells of that way) never steps through a wall or glass nor takes a diagonal past a corner or a column, each
 // step nearer N (2026-12-11). The window's own
-// numbers, the policy's dry spell and the director's open and close are FrontRoomsLearningWindowTests'. The show stop's survey
+// numbers, the policy's dry spell and the director's open and close are FrontRoomsLearningWindowTests'. CS5 (2026-12-19): the show stop
+// reads the run's wall traces (FrontRoomsRelayTraces) where these rows once read the territory lamps: a show "shed" is now the show's
+// trace (LeaveTraceAt, TraceInfo.show), the cap is the traces' 6 fresh, and "the territory lamps off" is a run with S3's gallery
+// (FrontRoomsRelayTraces.GalleryForTools true), where S3 teaches A99 and no show is looked for. The show stop's survey
 // (FrontRoomsShowStopSurvey) builds its maps with these rows' helpers (Survey*). Editor script: ASCII only, no tuples.
 public static partial class FrontRoomsMapInteractionTests
 {
@@ -40,7 +43,14 @@ public static partial class FrontRoomsMapInteractionTests
         FirstLessonLockOn(roots);
         FirstLessonSweep(roots);
         FirstLessonCloser(roots);
-        FirstLessonShow(roots, profiles);
+        try
+        {
+            FirstLessonShow(roots, profiles);
+        }
+        finally
+        {
+            FrontRoomsRelayTraces.GalleryForTools = null;
+        }
 #endif
     }
 
@@ -511,19 +521,30 @@ public static partial class FrontRoomsMapInteractionTests
         return pass;
     }
 
-    // The territory lamps' cap filled (FrontRoomsTerritoryLamps.Cap circuits shed at once, the first that may near the spawn): with
-    // its clock standing none may be relit early, so CanShed refuses every circuit and no show can be picked. True when full.
-    static bool FirstLessonFillCap(FrontRoomsMapWorld world, FrontRoomsTerritoryLamps t)
+    // The wall traces' cap filled (FrontRoomsRelayTraces.Cap fresh traces left at once, the first areas that may take one near the
+    // spawn): with its clock standing none may age early, so CanTrace refuses every area and no show can be picked. True when full.
+    static bool FirstLessonFillCap(FrontRoomsMapWorld world, FrontRoomsRelayTraces t)
     {
         var tried = new HashSet<FrontRoomsLampCircuits.Key>();
         foreach (var cell in FirstLessonCells(world))
         {
-            if (t.ShedCount >= FrontRoomsTerritoryLamps.Cap) break;
-            var key = t.Circuits.CircuitOf(cell);
+            if (t.FreshCount >= FrontRoomsRelayTraces.Cap) break;
+            var key = t.Areas.CircuitOf(cell);
             if (!key.Valid || !tried.Add(key)) continue;
-            t.ShedNow(key);
+            t.LeaveTraceAt(cell);
         }
-        return t.ShedCount >= FrontRoomsTerritoryLamps.Cap;
+        return t.FreshCount >= FrontRoomsRelayTraces.Cap;
+    }
+
+    // CS5: the run's wall traces for a test map, bound for tools (the hunter's show stop reads FrontRoomsRelayTraces.Current), with
+    // the run's gallery stood for as none (a capture map may hold S3's gallery), so the show stop runs; FirstLessonRows puts it back.
+    static FrontRoomsRelayTraces FirstLessonTraces(FrontRoomsMapWorld world)
+    {
+        var t = world.GetComponent<FrontRoomsRelayTraces>();
+        if (t == null) t = world.gameObject.AddComponent<FrontRoomsRelayTraces>();
+        t.BindForTools(world);
+        FrontRoomsRelayTraces.GalleryForTools = false;
+        return t;
     }
 
     // The hunter's step-in sight (VisibleToPlayer) checked apart: the nearest collider on the line from the eye is the player's body
@@ -761,7 +782,7 @@ public static partial class FrontRoomsMapInteractionTests
         int[] seeds = { 0, 20261209, 5150, 777 };
         FrontRoomsMapWorld world = null;
         CapsuleCollider body = null;
-        FrontRoomsTerritoryLamps t = null;
+        FrontRoomsRelayTraces t = null;
         var line0 = Vector3.zero;
         var dir = Vector3.forward;
         var lineMetres = 0f;
@@ -784,7 +805,7 @@ public static partial class FrontRoomsMapInteractionTests
             body = BodyV3b(roots, "MAP INTERACTION TEST / first lesson show player " + seeds[s]);
             body.transform.position = new Vector3(0f, -100f, 0f);
             Physics.SyncTransforms();
-            t = new FrontRoomsTerritoryLamps(world) { Enabled = true };
+            t = FirstLessonTraces(world);
             var finder = new FrontRoomsMapHunter(world, new FrontRoomsHunterTuning(), body, null, 801 + s);
             var name = seeds[s] == 0 ? "the shipped seed" : "seed " + seeds[s];
             // Clear lines of 21-30 m from cells near the spawn, the longest each way first, at most FirstLessonLines of them: the player
@@ -827,7 +848,7 @@ public static partial class FrontRoomsMapInteractionTests
         {
             Check(false, label + "no show circuit for a player at the start of a clear line of 21-30 m, looking back, and the Relay 3 m short of its far end, in " + seeds.Length + " maps ("
                 + string.Join("; ", tried) + ")");
-            if (t != null) t.Enabled = false;
+            if (t != null) t.Unbind();
             return;
         }
         var feet = line0;
@@ -848,20 +869,20 @@ public static partial class FrontRoomsMapInteractionTests
             field.Build(world, playerCell);
             var w = Mathf.Min(field.DistanceTo(pick.cell), 3f * Vector3.Distance(pick.point, feet));
             var behind = Vector3.Dot(FirstLessonFlat(pick.point - feet), forward) < 0f;
-            var lit = FirstLessonLit(world, t.Circuits, pick.circuit, viewCell, viewEye, pick.point, out var shedOnLine);
+            var lit = FirstLessonLit(world, t.Areas, pick.circuit, viewCell, viewEye, pick.point, out var shedOnLine);
             var walk = FirstLessonWalk(world, relayCell, pick.cell, FrontRoomsMapHunter.ShowWalkCells);
             var circuitCells = new List<GridCoord>();
-            t.Circuits.CellsOf(pick.circuit, circuitCells);
-            var inCircuit = circuitCells.Contains(pick.cell) && t.Circuits.CircuitOf(pick.cell) == pick.circuit;
-            // (2) from the viewpoint too; (3) for the circuit: every cell it would shed (ShedCellsOf, what ShedNow darkens) behind the
+            t.Areas.CellsOf(pick.circuit, circuitCells);
+            var inCircuit = circuitCells.Contains(pick.cell) && t.Areas.CircuitOf(pick.cell) == pick.circuit;
+            // (2) from the viewpoint too; (3) for the circuit: every cell its trace would take (TraceableCellsOf, what LeaveTraceAt marks) behind the
             // player (no FLOW target here) and more than 2 cells off the player's cell.
             var viewMetres = FirstLessonFlat(pick.point - viewEye).magnitude;
             var shedCells = new List<GridCoord>();
-            t.ShedCellsOf(pick.circuit, shedCells);
+            t.TraceableCellsOf(pick.circuit, shedCells);
             var circuitBehind = shedCells.Count > 0 && shedCells.All(c => Vector3.Dot(FirstLessonFlat(world.CellCenter(c) - feet), forward) < 0f);
             var circuitOff = shedCells.All(c => Mathf.Max(Mathf.Abs(c.x - playerCell.x), Mathf.Abs(c.y - playerCell.y)) > FrontRoomsMapHunter.FirstSendWalkGap);
-            var sheds = t.ShedNow(pick.circuit) && t.IsShedCell(pick.cell) && !t.ShedCircuits[0].show;
-            var shedAsSaid = sheds && shedCells.All(c => t.IsShedCell(c)) && t.ShedCircuits[0].cells == shedCells.Count;
+            var sheds = t.LeaveTraceAt(pick.cell) && t.IsFreshCell(pick.cell) && !t.FreshTraces[0].show;
+            var shedAsSaid = sheds && shedCells.All(c => t.IsFreshCell(c)) && t.FreshTraces[0].cells == shedCells.Count;
             t.Reset();
             Check(seen && straight >= FrontRoomsMapHunter.ShowMinMetres - .01f && straight <= FrontRoomsMapHunter.ShowMaxMetres + .01f && w <= FrontRoomsMapHunter.FirstSendMaxW + .01f
                   && behind && lit >= FrontRoomsMapHunter.ShowLitCells && shedOnLine == 0 && walk >= 1 && walk <= FrontRoomsMapHunter.ShowWalkCells && walk == pick.walk && inCircuit && sheds
@@ -871,15 +892,15 @@ public static partial class FrontRoomsMapInteractionTests
                 + " at both its points (" + seen + "); (2) " + straight.ToString("0.0", inv) + " m straight, W " + w.ToString("0.0", inv) + " m, " + viewMetres.ToString("0.0", inv)
                 + " m from that viewpoint (the pick says " + pick.viewMetres.ToString("0.0", inv) + "); (3) behind the player, no FLOW target here (" + behind + "), the " + shedCells.Count
                 + " cells its circuit would shed behind (" + circuitBehind + ") and more than 2 cells off the player's cell (" + circuitOff + "); (4) " + lit + " lit cells between, " + shedOnLine
-                + " shed; (5) " + walk + " walking cells from the Relay with no shut door (the pick says " + pick.walk + "), in its circuit (" + inCircuit + "), ShedNow sheds it with the cell ("
-                + sheds + ") and just the cells ShedCellsOf named (" + shedAsSaid + ")");
+                + " shed; (5) " + walk + " walking cells from the Relay with no shut door (the pick says " + pick.walk + "), in its circuit (" + inCircuit + "), LeaveTraceAt traces it with the cell ("
+                + sheds + ") and just the cells TraceableCellsOf named (" + shedAsSaid + ")");
         }
 
         // 2. The stop played out: the Relay on the map at its spot in the step-in's listen (tools), the show taken as the step-in's
         //    search would; the player stands still; the territory lamps tick with it.
-        var shedInfos = new List<FrontRoomsTerritoryLamps.CircuitInfo>();
-        Action<FrontRoomsTerritoryLamps.CircuitInfo> onShed = info => shedInfos.Add(info);
-        FrontRoomsTerritoryLamps.CircuitShed += onShed;
+        var shedInfos = new List<FrontRoomsRelayTraces.TraceInfo>();
+        Action<FrontRoomsRelayTraces.TraceInfo> onShed = info => shedInfos.Add(info);
+        FrontRoomsRelayTraces.TraceLeft += onShed;
         try
         {
             var lines = new List<string>();
@@ -895,7 +916,7 @@ public static partial class FrontRoomsMapInteractionTests
             {
                 clock += Dt;
                 h.Tick(Dt, feet, playerEye, forward);
-                t.Tick(Dt, h.OnMap, h.Position, null);
+                t.TickForTools(Dt, h.OnMap, h.Position, feet);
                 world.TickDoorsForTools(Dt);
                 Physics.SyncTransforms();
                 if (walkAt < 0f && h.ShowStopUnderWay && h.State == HunterState.Hunt) walkAt = clock;
@@ -903,7 +924,7 @@ public static partial class FrontRoomsMapInteractionTests
                 if (shedAt < 0f && shedInfos.Any(x => x.show)) shedAt = clock;
                 if (standAt >= 0f && h.ShowStopUnderWay)
                 {
-                    if (t.Circuits.CircuitOf(world.CellOf(h.Position)) != pick.circuit) stayed = false;
+                    if (t.Areas.CircuitOf(world.CellOf(h.Position)) != pick.circuit) stayed = false;
                     yawLo = Mathf.Min(yawLo, h.LookYaw);
                     yawHi = Mathf.Max(yawHi, h.LookYaw);
                 }
@@ -913,7 +934,7 @@ public static partial class FrontRoomsMapInteractionTests
             var stand = endAt - standAt;
             var after = h.State;
             var report = h.LastShowReport;
-            var showSheds = t.ShowSheds;
+            var showSheds = t.ShowTraces;
             var markGone = !t.ShowKey.Valid;
             // A show shed ends the tries: the next encounter (off the map, then placed again) takes none.
             h.SendAway(FrontRoomsRelayAwayReason.Test);
@@ -921,7 +942,7 @@ public static partial class FrontRoomsMapInteractionTests
             Check(taken && lines.Count == 1 && lines[0].StartsWith("show: " + pick.circuit + " at ") && Mathf.Abs(walkAt - FrontRoomsMapHunter.StepInListenSeconds) <= 2f * Dt
                   && standAt > walkAt && stayed && Mathf.Abs(stand - FrontRoomsMapHunter.ShowStandSeconds) <= 2f * Dt && shedAt >= walkAt && shedAt <= endAt + Dt
                   && shows.Count == 1 && shows[0].key == pick.circuit && showSheds == 1 && markGone && yawHi - yawLo >= 20f
-                  && h.ShowStopDone && h.ShowStopTries == 1 && after == HunterState.Hunt && report.EndsWith("shed (the show stop)") && noMore,
+                  && h.ShowStopDone && h.ShowStopTries == 1 && after == HunterState.Hunt && report.EndsWith("traced (the show stop)") && noMore,
                 label + "played out on the map: taken (" + taken + ", \"" + (lines.Count > 0 ? lines[0] : "no line") + "\"); the walk at " + walkAt.ToString("0.00", inv) + " s (the step-in's listen "
                 + FrontRoomsMapHunter.StepInListenSeconds.ToString("0.0", inv) + " s), the stand from " + standAt.ToString("0.00", inv) + " s for " + stand.ToString("0.00", inv) + " s in its circuit ("
                 + stayed + "), the head canvassing over " + (yawHi - yawLo).ToString("0", inv) + " deg; the shed at " + shedAt.ToString("0.00", inv) + " s marked show (" + shows.Count + ", ShowSheds "
@@ -940,11 +961,11 @@ public static partial class FrontRoomsMapInteractionTests
                 for (var i = 0; i < 120 && !marked; i++)
                 {
                     h2.Tick(Dt, feet, playerEye, forward);
-                    t.Tick(Dt, h2.OnMap, h2.Position, null);
+                    t.TickForTools(Dt, h2.OnMap, h2.Position, feet);
                     marked = h2.ShowStopUnderWay && t.ShowKey.Valid;
                 }
                 h2.SendAway(FrontRoomsRelayAwayReason.Test);
-                if (marked && !t.ShowKey.Valid && !h2.ShowStopUnderWay && !h2.ShowStopDone && h2.LastShowReport.Contains("no shed")) cut++;
+                if (marked && !t.ShowKey.Valid && !h2.ShowStopUnderWay && !h2.ShowStopDone && h2.LastShowReport.Contains("no trace")) cut++;
             }
             t.Reset();
             var fourth = h2.PlaceOnMapForTools(toolsCall, relayFeet, forward) && h2.TryShowForTools(feet, playerEye, forward);
@@ -987,7 +1008,7 @@ public static partial class FrontRoomsMapInteractionTests
         }
         finally
         {
-            FrontRoomsTerritoryLamps.CircuitShed -= onShed;
+            FrontRoomsRelayTraces.TraceLeft -= onShed;
         }
 
         // 4. The territory lamps off: nothing is looked for and a dispatch's step-in comes at its arrive delay; on, the same dispatch
@@ -1001,7 +1022,7 @@ public static partial class FrontRoomsMapInteractionTests
         var delay = new FrontRoomsTierV2().arriveDelay;
         {
             t.Reset();
-            t.Enabled = false;
+            FrontRoomsRelayTraces.GalleryForTools = true;
             var offFinder = new FrontRoomsMapHunter(world, new FrontRoomsHunterTuning(), body, null, 831);
             offFinder.DebugPlace(relayFeet, forward);
             var offFound = offFinder.FindShowForTools(feet, playerEye, forward, out _);
@@ -1047,13 +1068,13 @@ public static partial class FrontRoomsMapInteractionTests
                 var hOff = new FrontRoomsMapHunter(world, new FrontRoomsHunterTuning(), body, null, sendSeed);
                 var offAt = StepIn(hOff, out var offSearched);
                 var offOnTime = offAt >= 0f && (Mathf.Abs(offAt - delay) <= 2f * Dt || hOff.LastArriveReport.Contains("step-in refused"));
-                t.Enabled = true;
+                FrontRoomsRelayTraces.GalleryForTools = false;
                 var hOn = new FrontRoomsMapHunter(world, new FrontRoomsHunterTuning(), body, null, sendSeed);
                 var onAt = StepIn(hOn, out _);
                 t.Reset();
                 Check(!offFound && offOnTime && !offSearched && hOff.ShowStopTries == 0 && hOff.LastShowReport.Length == 0 && onAt >= 0f && hOn.ShowStopTries == 1
                       && hOn.LastShowReport.StartsWith("show: ") && !hOn.LastShowReport.StartsWith("show: skipped"),
-                    label + "the territory lamps off: no show circuit looked for (" + !offFound + "), the first send's step-in " + offAt.ToString("0.00", inv) + " s after the dispatch (arrive delay "
+                    label + "a run with S3's gallery (CS5: S3 teaches A99): no show circuit looked for (" + !offFound + "), the first send's step-in " + offAt.ToString("0.00", inv) + " s after the dispatch (arrive delay "
                     + delay.ToString("0.00", inv) + " s), never held (" + !offSearched + "), no try (" + hOff.ShowStopTries + "); on, the same dispatch (seed " + sendSeed + ", placed at " + sendCell
                     + ", " + sendReach + " cells a show could stand in within reach) steps in at " + onAt.ToString("0.00", inv) + " s having tried once: " + hOn.LastShowReport);
             }
@@ -1066,7 +1087,7 @@ public static partial class FrontRoomsMapInteractionTests
             // where they stand), else skipped with none; either line says it was placed again. Gone Away first: no try, no line.
             {
                 t.Reset();
-                t.Enabled = true;
+                FrontRoomsRelayTraces.GalleryForTools = false;
                 var moveHunter = new FrontRoomsMapHunter(world, new FrontRoomsHunterTuning(), body, null, 835);
                 moveHunter.Arm();
                 var moveCall = new FrontRoomsRelayCall(relayFeet, 0, FrontRoomsRelayCallCause.Gate, false, false, 20f);
@@ -1126,7 +1147,7 @@ public static partial class FrontRoomsMapInteractionTests
                 }
                 t.Reset();
             }
-            t.Enabled = true;
+            FrontRoomsRelayTraces.GalleryForTools = false;
         }
 
         // 4b. The show's reach (a try is spent only when a show can be reached from where the Relay steps in; FirstLessonReach checks
@@ -1143,7 +1164,7 @@ public static partial class FrontRoomsMapInteractionTests
         {
             var reachLabel = label + "the show's reach: ";
             t.Reset();
-            t.Enabled = true;
+            FrontRoomsRelayTraces.GalleryForTools = false;
             FrontRoomsRelayCall FarCall(GridCoord e) => new FrontRoomsRelayCall(world.CellCenter(e), 0, FrontRoomsRelayCallCause.Summon, false, false, 20f);
             float ToStepIn(FrontRoomsMapHunter hunter, out bool held, out float heldAt)
             {
@@ -1262,7 +1283,7 @@ public static partial class FrontRoomsMapInteractionTests
                 // A count is named with its number, and a rule that left nothing out is not named.
                 bool Named(string what, int n) => n > 0 ? reachLine.Contains(", " + what + " " + n) : !reachLine.Contains(", " + what + " ");
                 var named = Named("excluded", r.excluded) && Named(band, r.distance) && Named("W over " + FrontRoomsMapHunter.FirstSendMaxW.ToString("0", inv), r.w)
-                    && Named("near side", r.nearSide) && Named("way too near", r.wayNear) && Named("cannot shed", r.cannotShed) && Named("circuit near the way", r.circuitNear);
+                    && Named("near side", r.nearSide) && Named("way too near", r.wayNear) && Named("cannot take a trace", r.cannotShed) && Named("circuit near the way", r.circuitNear);
                 Check(capFull && reachPlaced && reachCell == sendCell && reachPass > 0 && reachHeld && Mathf.Abs(reachHeldAt - delay) <= 2f * Dt
                       && reachAt - reachHeldAt >= FrontRoomsMapHunter.ShowSearchSeconds - 2f * Dt && hReach.ShowStopTries == 1 && hReach.ShowStopEncounters == 1 && reachLines.Count == 1
                       && reachLine == hReach.LastShowReport && reachLine.StartsWith("show: none (no show circuit in ") && reachLine.Contains(", " + r.searches + " searches over ")
@@ -1290,7 +1311,7 @@ public static partial class FrontRoomsMapInteractionTests
         {
             var againLabel = label + "a held first send placed again during the hold: ";
             t.Reset();
-            t.Enabled = true;
+            FrontRoomsRelayTraces.GalleryForTools = false;
             var againCap = FirstLessonFillCap(world, t);
             var hAgain = new FrontRoomsMapHunter(world, new FrontRoomsHunterTuning(), body, null, sendSeed);
             hAgain.Arm();
@@ -1414,7 +1435,7 @@ public static partial class FrontRoomsMapInteractionTests
         {
             var capLabel = label + "the sight tests' cap: ";
             t.Reset();
-            t.Enabled = true;
+            FrontRoomsRelayTraces.GalleryForTools = false;
             var capFinder = new FrontRoomsMapHunter(world, new FrontRoomsHunterTuning(), body, null, 871);
             int capSearches = 0, capPicks = 0, capBad = 0, capMost = 0, capFit = 0;
             var capBound = "";
@@ -1550,7 +1571,7 @@ public static partial class FrontRoomsMapInteractionTests
                 // Rule 3 for the circuit: every cell it would shed (the EXIT still set) on the FLOW field's far side and more than 2
                 // cells off the way kept clear, so the dark is never on the way the arrows point.
                 var flowShed = new List<GridCoord>();
-                if (flowFound) t.ShedCellsOf(flowPick.circuit, flowShed);
+                if (flowFound) t.TraceableCellsOf(flowPick.circuit, flowShed);
                 int circuitGap = int.MaxValue, circuitDescentGap = int.MaxValue;
                 var circuitMargin = float.PositiveInfinity;
                 foreach (var c in flowShed)
@@ -1589,7 +1610,7 @@ public static partial class FrontRoomsMapInteractionTests
             }
         }
         t.Reset();
-        t.Enabled = false;
+        FrontRoomsRelayTraces.GalleryForTools = true;
     }
 #endif
 }

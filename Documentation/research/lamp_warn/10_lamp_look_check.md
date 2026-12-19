@@ -336,6 +336,11 @@ Rewritten with verdicts in `W/vl_pending/c10_lamps.md` (slot images largest firs
 
 ### P2. The proposal (same trigger as W1 today: no new information, so no new radar)
 
+**P2.0 The three gaps the course line found in the numbers (12-18 23:2x), answered** (films in P7):
+1. *Stage 1 and stage 2 look the same today* (one sag, only the gap differs). The proposal holds the room's lamps at x0.85 at stage 1 and x0.65 at stage 2 between bursts (tint 0.25 / 0.6, grade 0.35 / 0.7), and deepens the bursts to x0.20 / x0.14: a ladder you see without waiting for a burst (film 1 B, 15.6-25.9 s; film 1b going down).
+2. *The chase does nothing to the lights today* (no burst after the lock-on). The proposal holds the room at x0.45 with the full tint and grade while it is locked on, with no flashing (film 1 B from 25.9 s; the escape films).
+3. *The first warning only comes at 30 m* (12.9 s to the catch for a still player in film 1, doors included). That is 系统设计's band, not a look; two options for them and Red, neither built: (a) stage 1's entry 30 -> 36 m and its exit 36 -> 42 m (about 2.3 s more at 2.6 m/s); (b) a far step at W <= 45 m with no dip at all: the hum sags (声音设计's M6) and the room takes a faint trace (x0.95, tint 0.1). (b) adds a third band to the coarse ladder rule 11 allows, so it is the riskier of the two. 声音设计's same-round proposal (steps from stage 1, briefs/system.md 12-18 23:35) is the sound side of the same gap.
+
 **2.1 The light fights (the first burst of each warning episode; the later bursts keep 2.3's sag).**
 | t (s) | lamps of the room set (x their level) | reads as |
 |---|---|---|
@@ -343,7 +348,7 @@ Rewritten with verdicts in `W/vl_pending/c10_lamps.md` (slot images largest firs
 | 0.35-0.5 | sink over 0.25 s to x0.15-0.20 | the tube starving |
 | to 1.6-2.4 | held, with a slow uneven wobble of ±6 % at 0.4-0.8 Hz (under the 10 % flash step) | it struggles |
 | end | one restrike: up to x0.8 for 0.06 s, back to x0.2 for 0.15 s, then home over 0.35 s | it barely comes back |
-- Flashes: at most 2 opposing pairs in any 1 s window (the dropout, the sag; later the restrike), one episode's first burst only: under the 3 a second limit with margin. Measured before landing with the per-pixel method of this page (§1), Reduce flashing off and on, every lit room type.
+- **Flashes, against the spec (50_lamp_territory.md 3.1 says: one flash pair per burst, at most one flash every 3 s).** The default keeps that rule: the stammer is the burst's one flash. The dropout recovers only to the sag's level, with no climb back to x0.6 first and no restrike at the end, so a burst is one down, one small up and the long way home. **The filmed prototype (P7) also had the restrike**: two opposing pairs within about 2 s on the episode's first burst. That is still under the 3 a second limit, but it is a change to 3.1. It is an option only on Red's word, with 系统设计's record (briefs/system.md 12-19). Either way the per-pixel method of this page (§1) measures it before landing, Reduce flashing off and on, every lit room type.
 - **Reduce flashing:** no dropout, no restrike; one slow sag to x0.4 (0.6 s down, 1.2 s held, 0.8 s back), the colour of 2.2 eased over the same times.
 - Never fully off (off stays the ground's, 50_ 2.1); every lamp of the set together (all or none, as W1-B).
 
@@ -362,7 +367,7 @@ Rewritten with verdicts in `W/vl_pending/c10_lamps.md` (slot images largest firs
 - Time-locked to the Relay: it comes only with W1's stage, leaves a few seconds after it.
 - Unpleasant to stay in: darker, sick colour, the hum gone: it pushes the player out, which is placard line 3 ("IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA").
 - No interactable grammar: no outline, glint, particle or object to walk up to; nothing in it takes E.
-- **Fewer false clues:** ask Lighting to take the glinting motes out of ordinary rooms (Glint off by default, or GlintGain x10 -> x2), since a sparkle is the one thing players walked toward. The dust itself can stay.
+- **Fewer false clues: a decision for Red, not an ask of Lighting.** Jinqi walked toward the air's glinting motes twice ("我得研究一下这闪光是哪儿来的", 05:32, 11:04). But the glints are Red's own picks of 12-05 (Lighting's chat): only under a lamp, "按建议压暗" for the plain dust, then "闪光亮半挡". Lighting is building that half step now (ledger row lighting, air_glint_g1225). Taking them out of ordinary rooms, or back to x2, would reverse it, so Red decides; nothing is asked of Lighting.
 
 ### P3. Files and lines
 | Part | Files | Line |
@@ -372,7 +377,7 @@ Rewritten with verdicts in `W/vl_pending/c10_lamps.md` (slot images largest firs
 | the lens look (dark middle, orange ends) | `Resources/Rendering/FrontRoomsSurface.shader` lens path (a uniform, no new keyword: no new variants to compile) | 游戏视觉 |
 | the grade | `Rendering/FrontRoomsPostStack.cs`, a new `Resources/Rendering/FrontRoomsPost_Warn.asset` | 游戏视觉 |
 | the sound | the hum bed, a ballast buzz, the restrike tick | 声音设计 |
-| fewer glints; the air later | `Lighting/FrontRoomsAir.cs` | Lighting (B) |
+| the glints (only if Red reverses his 12-05 picks); the air later | `Lighting/FrontRoomsAir.cs` | Lighting (B), on Red's word |
 | words: none needed (line 3 already says it) | | 叙事设计, 教程设计 informed |
 
 ### P4. Risks
@@ -388,3 +393,87 @@ In clone `proj_unlock`, the harness forces one warning episode in two rooms (a L
 
 ### P6. The decision for Red
 Should the warning **change colour** (A, recommended: the room's tubes starve to a dim pink-violet with orange ends, and the room's grade goes sick with them) or **stay white** (B: only darker and struggling, no colour, no grade)?
+
+### P7. The test films (Red's 12-18 23:2x add-on: "录制测试视频…距离玩家多远对应的灯光将会发生变化…玩家会需要多久来跑多远"), 12-19 00:1x
+Clone `proj_unlock` synced to main 12-18 23:33; the stronger look is a clone-only prototype (`W/structures_assets/warn_look/FrontRoomsWarnLookProto.cs`: held level x0.85 / x0.65 / x0.45 by stage 1 / 2 / chase, the first burst's stammer to x0.08 and a failed restart, bursts deepened to x0.20 / x0.14, the light and lenses tinted toward a dim pink-violet, a grade volume by stage; same trigger as W1, nothing landed). Seed 516574485, desktop, films 1280 x 720 at 30 fps, every film once, each with a data strip under the picture (W, straight line, path, stage, Relay state and speed, player speed, lamp level). The Relay is put on the map through the director (DebugPlaceOnMap) and sent with a noise, or locked on (DebugLockOn); the rest is the game's own. Films and their TSVs: `W/structures_assets/warn_look/films/`; sheets `warn_ladder_ab.jpg`, `warn_situations.jpg`.
+
+| Film | What it shows | Numbers |
+|---|---|---|
+| 1 ladder, A today / B stronger (identical runs) | the Relay from 45 m down a 75 m pillar hall at 2.6 m/s, the player still | it broke two doors on the way (4.3-7.1 s, 13.1-15.9 s); stage 1 at 15.6 s, W 28.2 m; stage 2 at 19.7 s, W 16.2 m; lock-on at 25.9 s **3.3 m away**; caught at 28.5 s: **12.9 s from the first warning to the catch**. Today: **two dims in those 12.9 s** (16.4 s to x0.30, 23.0 s to x0.33), nothing at the lock-on or the chase. B: the stammer at 16.3 s, then the room held darker and sicker by stage; frame mean down to 0.013 (A 0.045) |
+| 1, Reduce flashing on (B) | the same run | the stammer and restart become slow sags (the map's 0.5 s floor); frame-wide flashes at most 1 a second (A, B and B with RF alike; a coarse mean-luminance check, the per-pixel check comes before any landing) |
+| 1b retreat | from 16 m (stage 2) it searches its way out at 1.82 m/s | stage 1 at 9.2 s (W 27 m), stage 0 at 15.9 s (W 39 m); three circuits shed behind it |
+| 2 behind you | film 1 with the player looking the other way | the room's change is the only sign before the catch (the clone is silent; its steps are 声音设计's) |
+| 2b through a wall | the Relay put 9.5 m (straight line) behind a wall, then 6.7 m | W = 3 x the straight line there: 9.5 m gives W 28.5 (stage 1 at once); stage 2 only once it came to 5.9 m (W 17.9) |
+| 3 40 m (a clear 69 m corridor, marks every 5 m) | walk, slow walk, sprint then walk | walk 12.5 s (3.2 m/s); slow 27.8 s (1.44 m/s); sprint 27.5 m in 5.0 s, then walk with one 1 s re-sprint, 40 m in 8.2 s. The chase (4.2 m/s) would need 9.5 s |
+| 4 escape, lock-on at 9 m and 18 m | the player sprints down the clear corridor at the lock-on | 9 m: the lock-on's hold 1.7 s, it gave up at 4.7 s (path past 24 m for 1 s), the player reached 68 m at 15.1 s, not caught. 18 m: it gave up at 3.3 s. **In an open corridor a sprint at the lock-on always got away**; the danger is doors, dead ends and mazes |
+| 5 its ground | it searches 21 m down the hall | its circuit shed at 8.5 s; it withdrew (Away at 10.9 s); the circuit relit at 38.6 s (30 s after the shed) |
+
+What the films say about the strengthening:
+1. The warning is sparse, not weak: two dims in 12.9 s. A state that holds (darker and sicker by stage) reads; a dim every 3-6.5 s does not.
+2. The chase has no light sign today; the prototype's chase state (x0.45, full tint, full grade) reads at once.
+3. Standing still, it locked on only 3.3 m away (the hunter's perception; 关卡设计 / 系统设计), and through a wall the warning starts at 10 m straight, stage 2 at 6 m.
+4. Most of what the prototype makes readable comes from the grade on the whole view: the lamps that change are the player's room set, often overhead or out of frame. A view grade is not diegetic: Red's call.
+5. Not filmed (later, if wanted): 6 patrol against chase, 7 from a closet, 9 the blue office and a Tall hall, 10 the start area and the EXIT never shedding, 11 the iPad, and the per-pixel flash check.
+
+Found on the way (not this line's): the desktop caught card throws IndexOutOfRangeException every frame since TR15 (FrontRooms3DGame.cs:4800, cardX / cardA / cardX0 / cardA0 are new float[5] while the caught card can have 6 cards); for 交互设计 (its session and 总控's are archived; told to Red).
+
+### P8. v2: every lamp by its distance to the Relay, no ambient flicker, the arrows glow (Red 12-19 00:4x; a clone prototype and films, nothing landed)
+
+Red, after the 12-18 films (his chat with this line, voice-typed): the escape film is "正在接近我想要的效果", but "如果是正排的灯光一起灭掉的话可能会看起来没有那么有阶段感，同时灯这边灭掉的特别生硬"; "越靠近怪物的部分，灯光闪烁约严重，同时越接近完全关灯的状态。因此把普通状态下，灯光闪烁的那个逻辑给静默掉，这样玩家就能够把灯光完全读作一个危险到来的sign了"; and "在昏暗的环境下，墙上的sign 如何能够易读这件事也应该也有对应的处理…墙上的箭头会有颜色变换类似于荧光，可以apply 这个逻辑然后优化之前灯光变暗的逻辑，从新录制视频给我".
+
+**What v2 does** (clone only: `FrontRoomsWarnLookProto.cs`, look "v2"; `proto_v2_patch.py` on the clone's `FrontRoomsMapWorld.cs` and `FrontRooms/Surface`; all in `W/structures_assets/warn_look/`):
+
+| | Today (W1-B, A97) | v2 |
+|---|---|---|
+| Which lamps | the player's room set, all together ("all or none", 50_lamp_territory.md §3.1) | every lamp, by its own straight distance d to the Relay while it is on the map (not Away, Arrive or Dormant) |
+| How dark | one sag per burst, x0.30-0.40 for 1.0-1.5 s | held at 1 - 0.96 s^2.2, s = smoothstep from 34 m (0) to 3 m (1); it follows d with tau 0.35 s down and 1.2 s back up, so the dark comes and goes with the Relay, never as one step |
+| Flicker | none between bursts | each lamp on its own clock, out of phase with its neighbours: dips of 0.05-0.16 s, 0.20 + 0.70 s deep, started each frame at the current rate 0.08 + 1.6 s^2 a second, 0.45 s at least apart, a double now and then (0.35 s); nearer than s 0.85 the lamp is out and only tries to strike (x0.22-0.45 for 0.04-0.12 s); at most two starts a second per lamp |
+| Ambient (no Relay near) | stutter, failing and dead lamps blink anywhere (A97's tiers, §3.2) | none: stutter and failing lamps steady, a dead lamp dark |
+| Colour | (12-18 prototype: the room set by stage, a violet that kept half the light on the yellow paper) | per lamp by s (none below 0.1, all of it from 0.8), a lighter violet (light (0.85, 0.66, 1.0), keeping about 0.72 of it) |
+| View grade | (12-18 prototype: by stage, up to 1) | by s where the player stands, 0.8 while locked on, capped at 0.55 |
+| Wall arrows | the print's ink: in the dark they go with the wall | the placard's phosphor rules (FrontRoomsPhosphor / FrontRoomsPhosphorCell) on the cue's ink: charged while lit, glowing pale yellow-green as the cell's lamps fail; cue cells only, so only the arrows; peak 0.30, about twice the placard's 0.158 (at 0.158 they were barely there) |
+| Reduce flashing | one slow sag to x0.50 | the held level alone (tau 1.0 / 1.5 s): no dips, no strikes |
+
+The level a lamp is held at, before its flicker: 24 m x0.96 · 18 m x0.77 · 12 m x0.42 · 8 m x0.18 · 5 m x0.06. W1 still runs underneath (its bursts, its sound, the arrows' wait for its first burst); only its lamp overrides are ignored.
+
+Three passes were needed (all clone, all filmed): v2.0 went black from 12 m (the violet halved the light on the yellow paper, then the grade's exposure); v2.1 drew each lamp's next flicker once, at the rate of the moment, so lamps the Relay came toward kept waiting and did not flicker; v2.2 (below) is the one shown.
+
+**The films** (12-19 01:3x-02:0x, one pass each; `W/structures_assets/warn_look/films/*_v2*.mp4` with their `.tsv`; frames under `~/FrontRooms_Internal/visual/films/filmsV22a-e`; sheets `warn_look/sheets/warn_v2_ladder_ab.jpg`, `warn_v2_arrows.jpg`):
+
+| Film | What it shows (v2) |
+|---|---|
+| `ladder_A_today_vs_v2.mp4` (1, the ladder: a still player, the Relay from 45 m; the same run, seed and timeline as today's: stage 1 at 15.6 s, stage 2 at 19.7 s, lock-on 25.9 s at 3 m, caught 28.5 s) | today: two short dims, otherwise nothing until the catch. v2: the room's lamps x0.97 at 16 s (W 28), x0.68 at 19 s (W 19), x0.51 at 21 s (W 13), x0.26 at 23 s (W 10), x0.08 at 25 s (W 6); the arrows glow from 21 s (0.09), 0.54 at 23 s, 0.64 at 25 s |
+| `arrows_v2.mp4` (6: the same approach; at 18.4 s the view turns to the nearest wall whose arrows have turned and holds there until the Relay is within 6 m, at 24.2 s) | the wall's arrows in the room's light at 19.7 s (x0.69), glowing faintly at 21.4 s (x0.45, 0.13), clearly at 22.9 s (x0.27, 0.52) and brightest at 23.9 s (x0.20, 0.66); the wall across the route (the door's) never glows; back down the hall, a row of glowing arrows to the catch |
+| `escape9_v2.mp4` (4: locked on at 9 m, the player sprints) | the room x0.47 at 9 m, x0.58 at 14.5 m, x0.87 at 19.6 m, all back by 29 m: running away is running into the light. The chase is lost at 4.7 s, as on 12-18 |
+| `retreat_v2.mp4` (1b: it walks off from 16 m) | x0.52 at 16 m, x0.80 at 22 m, x0.91 at 29 m, all back past 32 m |
+| `ladder_v2_rf.mp4` (1 with Reduce flashing) | no dips and no strikes; the held level alone (x0.83 at 19 s, x0.60 at 21 s, x0.32 at 23 s, x0.13 at 25 s); the arrows still glow (0.61 at 25 s) |
+
+What the films say:
+1. The ladder now has stages you can see: the same timeline as today's, where today nothing changes between the two dims, v2 goes pink-violet at 19 s (W 19), the near lamps flicker 1-2 times a second, the arrows light at 21 s (W 13), and from 23 s (W 10) only the glowing arrows are left.
+2. Flicker grows toward it (flicker_report.py, the ladder's doorway lamp): none before 12 s, 1 dip at 12 s (W 40), 1 a second at 16-18 s, 2 a second at 19-21 s, then out with a strike about once a second (23.8, 25.0, 25.7, 26.9, 27.7 s).
+3. Within about 6 m the Relay itself is hard to see in v2 (today it shows at 6 m, on the left): the dark hides it. If that is not wanted, the lamps nearest it keep a floor (x0.12), or its own lens shows it.
+4. The retreat gives an all-clear: the lamps come back as it walks off (x0.52 at 16 m, x0.91 at 29 m, all back past 32 m). 12-18's quiet slot (the trace held 3-6.5 s after) is gone in v2 and could come back.
+
+**Flash check** (`flash_check.py`, 12-19: linear luminance in tiles a third of the frame wide and high on a half-tile stride; a flash is two opposing changes of at least 0.10 with the darker under 0.80; the worst second of any tile):
+
+| Film | Worst second, at 0.10 / at 0.05 |
+|---|---|
+| ladder_v2, arrows_v2, retreat_v2, ladder_v2_rf | 0 / 0 |
+| escape9_v2 | 1 / 1 (7.5 s and 3.6 s, while the player runs past lamps) |
+| 12-18: today's ladder / the strong ladder / the strong escape | 1 / 1 (the catch) · 0 / 0 · 1 / 1 |
+
+Under the general limit (3 a second) in every film: the flicker is one lamp at a time, out of phase, in dark rooms. This is a tile approximation, not the per-pixel 25 % area rule: the per-pixel measurement still comes before anything lands.
+
+**What it changes, and whose it is** (Red decides each; nothing is asked of another line until he does):
+1. **Rule 11 ("cues are never a radar") and §2.7 / §3.1 ("all or none", so a lit patch never points at it; 系统设计, A97-A98, Red's "全部按推荐" of 12-09):** v2 points at the Relay on purpose. The dark side is where it is, live, in line of sight only (no HUD, no map, never through a wall). That is what Red asked for, and it reverses 系统设计's ruling. Softer forms if he wants one: coarse (the severity by room set or 12 m block, not per lamp), or lagged (the dark follows where it was 2-3 s ago).
+2. **A97's ambient tiers (§3.2, `FrontRoomsLevel0.asset`; the map's lamp modes):** silenced. Stutter and failing lamps steady; dead lamps dark, never blinking.
+3. **A24 ("walls never glow", Red 10-22 in 叙事设计's chat):** the arrows glow. The forged arrows (C29) glow too, as outlines (the same ink rule), which keeps the outline-against-filled tell in the dark; whether a forged set may glow is Red's call.
+4. **§3.1's photosafety ("one flash pair per burst, at most one flash every 3 s"):** per-lamp flicker replaces it; the tile check passes, but it is an approximation, so the per-pixel measurement still comes before anything lands.
+5. **Files, if Red takes it:** the field in `FrontRoomsWarnLamps.cs` (关卡设计) or the map's lamp tick (`FrontRoomsMapWorld.cs`); the numbers in 50_lamp_territory.md (系统设计); the cue's glow in `FrontRooms/Surface` and the phosphor cells (this line; the cue's art is 平面视觉's); the sound (声音设计: each fixture's hum already follows its level). 一楼遭遇's reception set piece (SetPieceWarnStage, W1's path) would need the staged Relay's position as the field's source.
+
+**P8.1 After the reviews (12-19 02:1x-02:4x: 教程设计 local_484f72f6, the course line local_bfb187e4; systems.json A106 recast):**
+1. **Rule 11 needs Red's ruling, not a look pick.** Its 12-09 amendment allows circuits dark where the Relay lingered, and says "anything that shows its live position is still a radar" (RELAY §9.7, A97). v2's field is exactly that, so A106 now asks him the rule first.
+2. **The Relay must not hide in its own dark.** Within about 6 m v2.2 lost it (today's ladder shows it at 6 m on the left). That breaks two things: S3's first sighting behind the reception glass (the teaching closet faces that pane) and §7's fair catch (on screen at least 1 s in the 5 s before a catch; Rita's "你没看见它，它在你后边" of 12-06). **Default fix, as 教程设计 prefers: its lens fill.** A light just in front of its lens (FrontRoomsRelayBody.LensWorld / LensDirWorld) lights its hood, shoulders and the floor at its feet. It is set by the darkness of its own cell only, as A97 item 7's InShed, and low-passed over 1 s so a neighbour's strike never flickers it. The lit lens is the identity cue learned behind the glass; it shows only in line of sight. **Option for Red:** a x0.12 floor on the lamps nearest it (which at 13.5 m through glass may still not read as a shape). Prototyped and filmed 02:2x (`films/ladder_v2_lensfill.mp4`, `sheets/warn_v2_lensfill.jpg`, the same run as the v2.2 ladder). In this shot it comes round the doorway's left side, not down the hall. With the fill, its light reaches the left wall from 24.5 s and lights the near panel as it comes round at 26.5 s (W 3), so the light announces it before its body is in frame (today's film shows only its edge, at 25 s). The flash check gives 1 a second, at the catch card only. At 1.6 within 2.4 m the fill is the brightest thing in the last two seconds; if taken, about 1.0 is likely enough. §7's fair catch (its body on screen at least 1 s) is measured by the bot test in the build, not by one film.
+3. **The set piece needs no new hook.** W1's Tick already gets the staged Relay's feet when the hunter is not Released (`FrontRooms3DGame.cs:2919/2921`, `SetPieceWarnFrom(relay.Position)`). The field should read Tick's position argument; the prototype reads `relay.Position` and so shows nothing there yet. S3 under v2 is filmed once Red picks v2.
+4. **The forged (hollow) arrows: unlit, decided on purpose.** The phosphor lives in the building's printed ink layers, which the hollow sets lack. In the dark only the building's arrows glow: the tell between them and the forger's that TR20 still lacks. The forger still misleads in the light (a lost player's lean), never in the dark of a chase. The prototype glows their outlines; none were on screen on floor 1.
+5. **Words, if v2 is taken:** the placard's line 3 ("IF ALL THE LIGHTS DIM AT ONCE…") no longer describes the sign. 叙事设计 rewords it in the same reprint as the pending "… OR HIDE"; 教程设计's S3 line becomes "when the lights around you flicker and go out, hide".

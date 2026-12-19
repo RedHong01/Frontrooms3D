@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, es (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand.",
+  "_about": "VISITOR REGISTER, es (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language.",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "Menú principal",
@@ -20,7 +20,7 @@
     {
       "index": "Registrar entrada",
       "date": "{DATE_NOW}",
-      "message": "Registrar la entrada como visitante.",
+      "message": "Levante el teléfono VISITOR ante este terminal para registrar su entrada.",
       "head": [
         {
           "label": "Lugar:",
@@ -39,27 +39,28 @@
         "El teléfono VISITOR del vigilante está en el puesto de seguridad.",
         "Recójalo primero: el terminal funciona con el teléfono en la mano.",
         "",
-        "Luego registre su entrada y desbloquee el armario de llaves de la pared, detrás de este puesto."
+        "Luego levántelo frente a este terminal para registrar su entrada.",
+        "La puerta del vestíbulo se desbloquea desde aquí."
       ],
       "sign": "Seguridad"
     },
     {
-      "index": "Desbloquear armario de llaves",
+      "index": "Desbloquear puerta del vestíbulo",
       "date": "{DATE_NOW}",
-      "message": "Desbloquear el armario de llaves detrás de este puesto.",
+      "message": "Desbloquear la puerta del vestíbulo, con la llave de escalera en la mano.",
       "head": [
         {
-          "label": "Arm.:",
-          "value": "Armario de llaves 1, pared detrás del puesto"
+          "label": "Pta.:",
+          "value": "Puerta del vestíbulo"
         },
         {
           "label": "Est.:",
-          "value": "Bloqueado"
+          "value": "Bloqueada"
         }
       ],
       "body": [
         "Primero recoja el teléfono VISITOR del vigilante en el puesto de seguridad.",
-        "El armario se desbloquea desde aquí, con el teléfono VISITOR en la mano."
+        "La puerta del vestíbulo se desbloquea desde aquí, con el teléfono VISITOR y la llave de escalera en la mano."
       ],
       "sign": "Seguridad"
     },
@@ -87,9 +88,7 @@
       ],
       "body": [
         "Fuera de horario, la entrada principal está cerrada con llave.",
-        "Firme la entrada y la salida en el puesto de seguridad.",
-        "",
-        "Toda salida de llaves debe firmarse.",
+        "Los visitantes registran su entrada en el puesto de seguridad.",
         "",
         "Seguridad recorre el edificio una vez por hora, de 2300 a 0700."
       ],
@@ -135,24 +134,24 @@
       "Llave",
       "Nivel",
       "Llavero",
-      "Estado"
+      "Dónde"
     ],
     "jobs": [
       {
-        "job": "08",
-        "document": "Vestíbulo (abre la recepción)",
-        "owner": "Nivel 0",
-        "pages": "Redondo",
-        "status": "Bloqueado",
-        "message": "Cuelga del gancho 8 del armario de llaves detrás de este puesto."
-      },
-      {
-        "job": "11",
-        "document": "Escalera A (para bajar)",
+        "job": "01",
+        "document": "Escalera A (solo abre la SALIDA)",
         "owner": "Nivel 0",
         "pages": "Largo",
-        "status": "Bloqueado",
-        "message": "Cuelga del gancho 11 del armario de llaves detrás de este puesto."
+        "status": "Junto al panel",
+        "message": "La única llave de esta planta, en la placa junto al panel de incendios."
+      },
+      {
+        "job": "--",
+        "document": "Puerta del vestíbulo (sin llave)",
+        "owner": "Nivel 0",
+        "pages": "--",
+        "status": "Este terminal",
+        "message": "La puerta del vestíbulo no tiene llave. Se desbloquea desde este terminal."
       },
       {
         "job": "--",

@@ -1,6 +1,6 @@
 # 50 · Its ground: the lamp warning, and darkness as the Relay's territory (build spec)
 
-*Owner: 系统设计 (line `system`). Status 2026-12-09: **decided, not built**. Decisions `system_design/systems.json` A97, A98, A99 (2026-12-09b); `RELAY_PURSUIT_REDESIGN.md` decisions block and §9.7; `Takeover_2026-10-18/RULES.md` rule 11. Real sources: `SOURCES.md` in this folder. The research behind it (eight notes with file:line and URLs) is in the system line's work folder `~/FrontRoomsVisualWork/system_catchup/lamp_territory/`: 10 layout and coverage, 20 the warning signal (+ frequency tables), 30 learning and history, 35 the 12-06 playtest, 40 and 50 precedents, 60 theory and period facts, 70 the territory design, 80 the minimum design. Numbers marked SP are starting points for playtest.*
+*Owner: 系统设计 (line `system`). Status 2026-12-09: **decided, not built**. Decisions `system_design/systems.json` A97, A98, A99 (2026-12-09b); **12-19: numbers signed by 游戏视觉 for 系统设计 on Red's word ("系统设计的数字由游戏视觉来签"): A102-A103, A107-A108; open for Red: A104 (the first warning's distance), A105 (the restrike), A106 (the lamp warning v2, which would replace §3.1's bursts on the lamps, silence §3.2's ambient tiers and reverse §2.7 for the lamps)**; `RELAY_PURSUIT_REDESIGN.md` decisions block and §9.7; `Takeover_2026-10-18/RULES.md` rule 11. Real sources: `SOURCES.md` in this folder. The research behind it (eight notes with file:line and URLs) is in the system line's work folder `~/FrontRoomsVisualWork/system_catchup/lamp_territory/`: 10 layout and coverage, 20 the warning signal (+ frequency tables), 30 learning and history, 35 the 12-06 playtest, 40 and 50 precedents, 60 theory and period facts, 70 the territory design, 80 the minimum design. Numbers marked SP are starting points for playtest.*
 
 ## 0. Red's words and the decisions
 
@@ -85,7 +85,7 @@
 - At relight: the hums swell back.
 - Never a 2D or global cue, a stinger, or any shed sound past the clack's reach. Player-facing text never says "relay".
 - Captions (assist, off by default): "[lights cut out nearby]", "[hum stops]", "[lights come back on]" (叙事设计's words).
-- With W1-B (§3.1): the hum drops with each sag (M6: about -15 dB / -150 cents in 50 ms or less, held with the sag, audible on phone speakers), still driven only by WarnBurst.
+- With W1-B (§3.1): the hum drops with each sag (M6: about -15 dB / -150 cents in 50 ms or less, held with the sag, audible on phone speakers), still driven only by WarnBurst. *12-19 (A103, signed, built by 声音设计, not landed): -15 dB and -150 cents within 0.05 s, held while WarnBursting, out over 0.3 s; measured -16.0 dB. The 12-18 proposal's first-burst extras (the hum to -30 dB on the dropout, a strike at the two nearest lamps on the restrike, a starved-ballast buzz) hold only while W1's bursts drive the lamps.*
 
 ### 2.9 Parameters (SP; the same at every tier: the tiers make the Relay better, never the warnings shorter)
 
@@ -109,7 +109,7 @@
 - One sag per burst, replacing the 2-3 dips: attack 0.08 s, hold U(1.0, 1.5) s at U(0.30, 0.40) x the lamp's level, release 0.5 s with the existing exponential tail; every lamp within +-40 ms (the cell-hash jitter, unchanged). Gaps unchanged (3-6.5 s at stage 1, 2.5-4 s at stage 2; first burst 0.3-1.0 s into stage 1; the stage-2 re-arm unchanged); no new burst after lock-on.
 - **All or none:** while the Relay stands in the player's room set (or the widened set), the burst is audio only; otherwise every live lamp of the set sags. Lamps outside the set never sag. This replaces "drop the lamps within 2 cells" (`FrontRoomsWarnLamps.cs:339`), whose lit patch next to a wall would point at the Relay once the sag is deep and held. Never below x0.30, so fully off stays the ground's.
 - Reduce Flashing: one slow sag to x0.50 (0.6 s down, 1.0 s hold, 0.6 s back).
-- Photosafety: one flash pair per burst, at most one flash every 3 s; the per-pixel re-check still runs.
+- Photosafety: one flash pair per burst, at most one flash every 3 s; the per-pixel re-check still runs. *12-19: the 12-18 proposal's optional restrike (two opposing pairs within about 2 s, once an episode; within the 3-a-second limit) is A105, open, recommended no.*
 - **A switch for the A/B:** a profile field (warn form Classic / Brownout) and a desktop flag (e.g. `-warnClassic`), so old and new W1 can be played and captured side by side.
 - **V1, the lenses dim:** lens emission x pow(_FR_LampDip, k), k from 2.5 (sweep 1.5-4), calibrated so the rendered lens loses at least 0.8 x (1 - dip) of its display-linear luminance (the 10-22 lamp check's target); desktop first, handhelds with it, WebGL decided apart (RULES 5).
 - **Lamps first, arrows second:** at a stage 0 -> 1 entry the room set's arrow turn waits until the episode's first burst has ended (about 1.6-2.0 s after its onset; after the sound if the burst is audio only). Room-set changes inside an episode, stage 2, the chase wave and the lost lean (A96) are unchanged.

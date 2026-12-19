@@ -1,8 +1,11 @@
 {
-  "_about": "VISITOR REGISTER, zh-Hans (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows). tokenWords: what {LINE_214} can print in this language (the two table rows); the face cuts read it, the game ignores it.",
+  "_about": "VISITOR REGISTER, zh-Hans (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows). tokenWords: what {LINE_214} and {LOBBY_DOOR} can print in this language, five table rows; the face cuts read it, the game ignores it.",
   "tokenWords": [
     "正在响铃。",
-    "无人接听。"
+    "无人接听。",
+    "已上锁。请先取楼梯钥匙。",
+    "已开锁。",
+    "本层巡查中。巡查完成后，门会开锁。"
   ],
   "program": "VISITOR REGISTER",
   "titles": {
@@ -22,9 +25,9 @@
   },
   "memos": [
     {
-      "index": "访客登记",
+      "index": "访客证",
       "date": "{DATE_NOW}",
-      "message": "使用您的 VISITOR 登记。",
+      "message": "正在读取... VISITOR 已通过。",
       "head": [
         {
           "label": "证号:",
@@ -41,38 +44,36 @@
       ],
       "body": [
         "您已完成登记。这部 VISITOR 手机已登记在您名下。",
+        "本层通往出口的路线已存入 VISITOR。",
         "",
-        "下一步：在主菜单中选择“钥匙柜开锁”。",
+        "下一步：到保安台后面，从火警控制盘旁取下楼梯钥匙，",
+        "然后在主菜单中选择“大厅门开锁”。",
         "",
         "疏散：每到一层，都要找到通往楼梯 A 的出口往下走。",
-        "楼梯 A 通往下层。",
-        "手持 VISITOR 阅读张贴的疏散平面图：",
-        "平面图就会复制到手机里。"
+        "楼梯 A 通往下层。"
       ],
       "sign": "保安部"
     },
     {
-      "index": "钥匙柜开锁",
+      "index": "大厅门开锁",
       "date": "{DATE_NOW}",
-      "message": "给保安台后面的钥匙柜开锁。",
+      "message": "手拿楼梯钥匙，给大厅门开锁。",
       "head": [
         {
-          "label": "柜号:",
-          "value": "1 号钥匙柜，保安台后面的墙上"
+          "label": "门:",
+          "value": "大厅门"
         },
         {
           "label": "状态:",
-          "value": "{CLOCK} 已开锁"
+          "value": "{LOBBY_DOOR}"
         }
       ],
       "body": [
-        "1 号钥匙柜已开锁。离开终端后，柜门就会打开。",
+        "非办公时间，访客从楼梯 A 离开。",
+        "只有手里拿着楼梯钥匙时，大厅门才能开锁。",
         "",
-        "请取走以下钥匙：",
-        "  8 号挂钩   大厅门，圆形钥匙牌。",
-        "  11 号挂钩  楼梯 A，长条钥匙牌。",
-        "",
-        "大厅门通往本层各处。楼梯 A 通往下层。"
+        "本层只有楼梯钥匙这一把钥匙，它只能打开出口。",
+        "本层通往出口的路线已存入 VISITOR。"
       ],
       "sign": "保安部"
     },
@@ -128,9 +129,7 @@
       ],
       "body": [
         "非办公时间，大楼正门上锁。",
-        "进出请在保安台登记。",
-        "",
-        "领用钥匙必须登记。",
+        "访客请在保安台登记。",
         "",
         "保安每小时巡楼一次，2300 至 0700。"
       ],
@@ -191,28 +190,28 @@
   "list": {
     "heading": "钥匙登记簿      地点: 正门      日期: {DATE_NOW}",
     "columns": [
-      "挂钩",
+      "号",
       "钥匙",
       "楼层",
       "钥匙牌",
-      "状态"
+      "位置"
     ],
     "jobs": [
       {
-        "job": "08",
-        "document": "大厅门（打开接待区）",
-        "owner": "第 0 层",
-        "pages": "圆形",
-        "status": "已上锁",
-        "message": "挂在保安台后面钥匙柜的 8 号挂钩上。"
-      },
-      {
-        "job": "11",
-        "document": "楼梯 A（通往下层）",
+        "job": "01",
+        "document": "楼梯 A（只能开出口）",
         "owner": "第 0 层",
         "pages": "长条",
-        "status": "已上锁",
-        "message": "挂在保安台后面钥匙柜的 11 号挂钩上。"
+        "status": "火警控制盘旁",
+        "message": "本层只有这一把钥匙，挂在火警控制盘旁。"
+      },
+      {
+        "job": "--",
+        "document": "大厅门（无钥匙）",
+        "owner": "第 0 层",
+        "pages": "--",
+        "status": "本终端",
+        "message": "大厅门没有钥匙，在本终端开锁。"
       },
       {
         "job": "--",

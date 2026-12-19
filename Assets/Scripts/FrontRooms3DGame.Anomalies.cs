@@ -263,14 +263,17 @@ public sealed partial class FrontRooms3DGame
     /// <summary>
     /// FrontRoomsTerminalContent's hook for the guard's tokens, in the set's language (FrontRoomsLanguage rows, AI drafts marked
     /// UNSIGNED until 叙事设计 signs them; the English signed 12-17, TR16): {GUARD_HINT} the EXIT's side from the floor's TV (the floor station's beacon) as the
-    /// floor's plan has it, or the floor with no key; {GUARD_RUN} a Run! warning where Run! rooms may come, else empty. Null for any
-    /// other token (left as written).
+    /// floor's plan has it, or the floor with no key; {GUARD_RUN} a Run! warning where Run! rooms may come, else empty; {LINE_214} the
+    /// hall desk's line (SetPiece.cs); {LOBBY_DOOR} Unlock lobby door's STATE (stage 2, FrontRooms3DGame.Reception.cs: Unlocked. once E1 is
+    /// unlocked, else Locked. Take the stair key first.). Null for any other token (left as written).
     /// </summary>
     string GuardToken(string token, string language)
     {
         if (token == "GUARD_HINT") return GuardWords(GuardHint(), language);
         // TR14's option: the reception terminal's Call hall desk (set 21's 6th item) says whether the line rings (SetPiece.cs).
         if (token == "LINE_214") return GuardWords(SetPieceLineWord, language);
+        // The first room's stage 2 (关卡设计, with 一楼遭遇's OK 12-19): the reception terminal's Unlock lobby door says whether E1 is unlocked.
+        if (token == "LOBBY_DOOR") return GuardWords(ReceptionLobbyDoorWord, language);
         if (token == "GUARD_RUN") return map != null && map.RunRoomsOn ? GuardWords("Some halls down here have an alarm. If one goes off around you, run for the far door and do not stop.", language) : "";
         return null;
     }

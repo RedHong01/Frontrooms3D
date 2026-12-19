@@ -342,3 +342,10 @@ The stair key hangs in the cabinet by the TV. The EXIT is off to one side of it.
 Some halls down here have an alarm. If one goes off around you, run for the far door and do not stop.
 Ringing.
 No answer.
+Locked. Take the stair key first.
+Unlocked.
+HIDE
+LEAVE
+HOLD UP THE VISITOR PHONE
+Floor check in progress. The door unlocks after the check.
+FLOOR CHECK IN PROGRESS

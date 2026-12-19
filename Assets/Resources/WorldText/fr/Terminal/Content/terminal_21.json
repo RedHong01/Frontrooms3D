@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, fr (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows).",
+  "_about": "VISITOR REGISTER, fr (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows).",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "Menu principal",
@@ -18,9 +18,9 @@
   },
   "memos": [
     {
-      "index": "Enregistrer l'arrivée",
+      "index": "Badge visiteur",
       "date": "{DATE_NOW}",
-      "message": "Enregistrer l'arrivée avec votre VISITOR.",
+      "message": "Authentification... VISITOR confirmé.",
       "head": [
         {
           "label": "Badge:",
@@ -37,38 +37,36 @@
       ],
       "body": [
         "Votre arrivée est enregistrée. Le téléphone VISITOR est inscrit à votre nom.",
+        "Le chemin de la SORTIE de cet étage est maintenant sur votre VISITOR.",
         "",
-        "Ensuite: Déverrouiller l'armoire à clés, dans le menu principal.",
+        "Ensuite: prenez la clé de l'escalier sur sa plaque à côté du tableau incendie, derrière ce poste,",
+        "puis choisissez Déverrouiller la porte du hall, dans le menu principal.",
         "",
         "Évacuation: à chaque étage, trouvez la SORTIE vers l'escalier A et descendez.",
-        "C'est par l'escalier A que l'on descend.",
-        "Lisez le plan d'évacuation affiché avec le VISITOR en main:",
-        "le plan y est copié."
+        "C'est par l'escalier A que l'on descend."
       ],
       "sign": "Sécurité"
     },
     {
-      "index": "Déverrouiller l'armoire à clés",
+      "index": "Déverrouiller la porte du hall",
       "date": "{DATE_NOW}",
-      "message": "Déverrouiller l'armoire à clés derrière ce poste.",
+      "message": "Déverrouiller la porte du hall, la clé de l'escalier en main.",
       "head": [
         {
-          "label": "Arm.:",
-          "value": "Armoire à clés 1, mur derrière le poste"
+          "label": "Porte:",
+          "value": "Porte du hall"
         },
         {
           "label": "État:",
-          "value": "Déverrouillée {CLOCK}"
+          "value": "{LOBBY_DOOR}"
         }
       ],
       "body": [
-        "L'armoire à clés 1 est déverrouillée. Sa porte s'ouvre quand vous quittez le terminal.",
+        "Hors des heures, les visiteurs sortent par l'escalier A.",
+        "La porte du hall ne se déverrouille que si vous tenez la clé de l'escalier.",
         "",
-        "Prenez vos clés:",
-        "  Crochet 8   Portes du hall, étiquette ronde.",
-        "  Crochet 11  Escalier A, étiquette longue.",
-        "",
-        "Les portes du hall donnent sur l'étage. C'est par l'escalier A que l'on descend."
+        "La clé de l'escalier est la seule clé de cet étage. Elle n'ouvre que la SORTIE.",
+        "Le chemin de la SORTIE de cet étage est maintenant sur votre VISITOR."
       ],
       "sign": "Sécurité"
     },
@@ -124,9 +122,7 @@
       ],
       "body": [
         "Hors des heures, l'entrée principale est fermée à clé.",
-        "Merci de signer à l'arrivée et au départ au poste de sécurité.",
-        "",
-        "Toute clé sortie doit être signée.",
+        "Les visiteurs s'enregistrent au poste de sécurité.",
         "",
         "La sécurité fait une ronde par heure, de 2300 à 0700."
       ],
@@ -191,24 +187,24 @@
       "Clé",
       "Niveau",
       "Étiq.",
-      "État"
+      "Où"
     ],
     "jobs": [
       {
-        "job": "08",
-        "document": "Portes du hall (ouvre l'accueil)",
-        "owner": "Niveau 0",
-        "pages": "Ronde",
-        "status": "Verrouillée",
-        "message": "Accrochée au crochet 8 de l'armoire à clés, derrière ce poste."
-      },
-      {
-        "job": "11",
-        "document": "Escalier A (pour descendre)",
+        "job": "01",
+        "document": "Escalier A (SORTIE seulement)",
         "owner": "Niveau 0",
         "pages": "Longue",
-        "status": "Verrouillée",
-        "message": "Accrochée au crochet 11 de l'armoire à clés, derrière ce poste."
+        "status": "Près du tableau",
+        "message": "La seule clé de cet étage, sur la plaque à côté du tableau incendie."
+      },
+      {
+        "job": "--",
+        "document": "Porte du hall (sans clé)",
+        "owner": "Niveau 0",
+        "pages": "--",
+        "status": "Ce terminal",
+        "message": "La porte du hall n'a pas de clé. Elle se déverrouille depuis ce terminal."
       },
       {
         "job": "--",

@@ -60,24 +60,6 @@ MonoBehaviour:
       yaw: 270
       y: 0
       noCollider: 1
-    - kit: Kit_KeyCabinet_Putty
-      x: 11.25
-      z: 9.9
-      yaw: 180
-      y: 0
-      noCollider: 1
-    - kit: Kit_Clipboard_Wall
-      x: 10.55
-      z: 9.9
-      yaw: 180
-      y: 0
-      noCollider: 1
-    - kit: Kit_HookHeavy
-      x: 10.36
-      z: 9.9
-      yaw: 180
-      y: 0
-      noCollider: 1
     - kit: Kit_StationCounter_Run120
       x: 9.5
       z: 7.5
@@ -138,65 +120,11 @@ MonoBehaviour:
       yaw: 0
       y: 0.74
       noCollider: 1
-    - kit: Kit_RegisterBook
-      x: 9.55
-      z: 7.35
-      yaw: 180
-      y: 1.07
-      noCollider: 1
     - kit: Kit_TentCard
       x: 10
       z: 7.35
       yaw: 180
       y: 1.07
-      noCollider: 1
-    - kit: Kit_BinderPostOrders
-      x: 9.08
-      z: 7.62
-      yaw: 90
-      y: 0.74
-      noCollider: 1
-    - kit: Kit_Clipboard
-      x: 9.37
-      z: 7.56
-      yaw: 0
-      y: 0.74
-      noCollider: 1
-    - kit: Kit_DeskBlotter
-      x: 9.655
-      z: 8.346
-      yaw: 0
-      y: 0.74
-      noCollider: 1
-    - kit: Kit_CoffeeCup
-      x: 9.48
-      z: 7.975
-      yaw: 283
-      y: 0.74
-      noCollider: 1
-    - kit: Kit_Ashtray
-      x: 9.8
-      z: 7.93
-      yaw: 0
-      y: 0.74
-      noCollider: 1
-    - kit: Kit_DeskPhone_Corded
-      x: 10.085
-      z: 8.02
-      yaw: 345
-      y: 0.74
-      noCollider: 1
-    - kit: Kit_NoticeBoard
-      x: 11.92
-      z: 8.4
-      yaw: 270
-      y: 0
-      noCollider: 1
-    - kit: Kit_WallClock
-      x: 3
-      z: 11.92
-      yaw: 180
-      y: 2.2
       noCollider: 1
     - kit: Kit_TVCords
       x: 9.55
@@ -210,20 +138,14 @@ MonoBehaviour:
       yaw: 180
       y: 0.3
       noCollider: 1
-    - kit: Kit_JackF
-      x: 9.75
-      z: 11.92
-      yaw: 180
-      y: 0.3
-      noCollider: 1
     markers:
     - kind: 0
-      x: 11.328
-      z: 9.8772
-      y: 1.535
-      yaw: 180
+      x: 10.232
+      z: 10.4
+      y: 1.4215
+      yaw: 270
       tag: 
-      host: Kit_KeyCabinet
+      host: Kit_KeySwitchPlate
     - kind: 2
       x: 9.35
       z: 11.316

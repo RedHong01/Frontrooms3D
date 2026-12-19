@@ -15,7 +15,14 @@ using UnityEngine;
 ///   room rect over it, its arch leading on into the maze, none of it in the EXIT's 5 x 5;
 /// - its cost: the plan's ms with and without (p95 and max, the title's budget);
 /// - the guard's memo floors (GuardSetFor) and FrontRoomsTerminalContent's TokenSource (a known token's words; an unknown one left
-///   as written; the hook cleared).
+///   as written; the hook cleared);
+/// - the hide lesson's window (FrontRooms3DGame.LessonWindowOpen / HideTeaches): open exactly from Stand to Leave; with the Relay
+///   on the map a hide teaches at every stage, without it only in the window;
+/// - S3's charge (CS1, 12-19): the branch at the stand's end both ways (seen and not hiding: charged; hiding or unseen: never), the
+///   charge's stages between Stand and Ring (they play and open the lesson window), and the "seen" line (through a marked seal,
+///   not through an unmarked one or a wall, not barred by the player's own body; no range, a show exception);
+/// - OP8 (12-19): the beat starts at the take (armed and in play, no view asked), and the reception's warning runs from its
+///   coming within 30 m to its reaching the phone, only with the player in the reception.
 /// Prints SETPIECE lines and PASS / FAIL; throws on FAIL. Headless: -executeMethod FrontRoomsSetPieceTests.RunBatch -quit
 /// (-setPieceSeeds N, default 40). Editor script: ASCII only, no tuples.
 /// </summary>
@@ -122,6 +129,119 @@ public static class FrontRoomsSetPieceTests
             bad.Count == 0, string.Join("; ", bad.ToArray()));
     }
 
+    // The hide lesson's window (land_hide_lesson_window, 12-19; the tutorial's OP4): without the Relay on the map the lesson
+    // closet is offered, and a hide teaches HIDE WHEN IT COMES, only while the set piece is on stage, Stand to Leave. The window
+    // is written out stage by stage, not as a range, so a stage added inside the enum fails this row until someone decides
+    // whether it belongs in the window. 12-19 (CS1): S3's Charge and AtGlass are in it, so the closet is offered through the charge.
+    static void LessonWindow()
+    {
+        var open = new[] {
+            FrontRooms3DGame.SetPieceStage.Stand, FrontRooms3DGame.SetPieceStage.Charge, FrontRooms3DGame.SetPieceStage.AtGlass,
+            FrontRooms3DGame.SetPieceStage.Ring, FrontRooms3DGame.SetPieceStage.Turn, FrontRooms3DGame.SetPieceStage.ToPhone,
+            FrontRooms3DGame.SetPieceStage.Answer, FrontRooms3DGame.SetPieceStage.Leave };
+        var stages = (FrontRooms3DGame.SetPieceStage[])Enum.GetValues(typeof(FrontRooms3DGame.SetPieceStage));
+        var bad = new List<string>();
+        foreach (var s in stages)
+        {
+            var want = Array.IndexOf(open, s) >= 0;
+            var window = FrontRooms3DGame.LessonWindowOpen(s);
+            var offMap = FrontRooms3DGame.HideTeaches(false, s);
+            if (window != want) bad.Add(s + ": window " + window);
+            if (!FrontRooms3DGame.HideTeaches(true, s)) bad.Add(s + ": the Relay on the map does not teach");
+            if (offMap != want) bad.Add(s + ": off the map teaches " + offMap);
+        }
+        Check("hide lesson window: open exactly Stand..Leave over all " + stages.Length + " stages; a hide teaches with the Relay on the map"
+            + " at every stage, without it only in the window", bad.Count == 0, string.Join("; ", bad.ToArray()));
+    }
+
+    // S3's charge (CS1, 12-19): the branch at the stand's end both ways, and the charge's stages inside the beat: Charge and
+    // AtGlass sit between Stand and Ring, so they play (the first send's hold and the release hold wait on them) and open the
+    // lesson window (the closet offered through the charge).
+    static void Charge()
+    {
+        var seen = FrontRooms3DGame.SetPieceCharges(false, true);
+        var hiding = FrontRooms3DGame.SetPieceCharges(true, true);
+        var unseen = FrontRooms3DGame.SetPieceCharges(false, false);
+        var both = FrontRooms3DGame.SetPieceCharges(true, false);
+        Check("charge: a player seen through the pane and not hiding is charged; a hiding one never; an unseen one never",
+            seen && !hiding && !unseen && !both, "seen " + seen + ", hiding " + hiding + ", unseen " + unseen + ", both " + both);
+        var bad = new List<string>();
+        var plays = new List<string>();
+        foreach (FrontRooms3DGame.SetPieceStage s in Enum.GetValues(typeof(FrontRooms3DGame.SetPieceStage)))
+            if (FrontRooms3DGame.SetPieceStagePlays(s)) plays.Add(s.ToString());
+        var playing = string.Join(",", plays.ToArray());
+        if (playing != "Walk,Stand,Charge,AtGlass,Ring,Turn,ToPhone,Answer,Leave") bad.Add("playing " + playing);
+        foreach (var s in new[] { FrontRooms3DGame.SetPieceStage.Charge, FrontRooms3DGame.SetPieceStage.AtGlass })
+        {
+            if (!(s > FrontRooms3DGame.SetPieceStage.Stand && s < FrontRooms3DGame.SetPieceStage.Ring)) bad.Add(s + " not between Stand and Ring");
+            if (!FrontRooms3DGame.LessonWindowOpen(s)) bad.Add(s + " outside the lesson window");
+        }
+        Check("charge: Charge and AtGlass sit between Stand and Ring, play (the holds wait on them) and open the lesson window",
+            bad.Count == 0, string.Join("; ", bad.ToArray()));
+    }
+
+    // S3's "seen" line (FrontRooms3DGame.SetPieceSightClear): from the Relay's eye to a player's eye 20 m off (past its 12 m calm
+    // sight: no range, a show exception) it sees through a marked seal, not through an unmarked one or a wall, and the player's own body
+    // round the eye does not bar it.
+    static void ChargeSight()
+    {
+        var seal = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        var sealCollider = seal.GetComponent<Collider>();
+        try
+        {
+            var feet = new Vector3(6000f, 50f, 6000f);
+            var eye = new Vector3(6000f, 50f + ModuleUnits.PlayerEye, 6020f);
+            seal.transform.position = new Vector3(6000f, 51.4f, 6014f);
+            seal.transform.localScale = new Vector3(1.4f, 1.6f, .08f);
+            body.transform.position = new Vector3(6000f, 50f + ModuleUnits.PlayerHeight * .5f, 6020f);
+            body.transform.localScale = new Vector3(ModuleUnits.PlayerRadius * 2f, ModuleUnits.PlayerHeight * .5f, ModuleUnits.PlayerRadius * 2f);
+            wall.transform.position = new Vector3(6010f, 51.4f, 6008f);
+            Physics.SyncTransforms();
+            FrontRoomsSightLine.SetSeeThrough(sealCollider, true);
+            var through = FrontRooms3DGame.SetPieceSightClear(feet, eye);
+            FrontRoomsSightLine.SetSeeThrough(sealCollider, false);
+            var unmarked = !FrontRooms3DGame.SetPieceSightClear(feet, eye);
+            FrontRoomsSightLine.SetSeeThrough(sealCollider, true);
+            wall.transform.position = new Vector3(6000f, 51.4f, 6008f);
+            wall.transform.localScale = new Vector3(3f, 3f, .2f);
+            Physics.SyncTransforms();
+            var walled = !FrontRooms3DGame.SetPieceSightClear(feet, eye);
+            Check("charge sight: 20 m through a marked seal it sees (the player's own body no bar), not through an unmarked seal or a wall",
+                through && unmarked && walled, "through " + through + ", unmarked blocks " + unmarked + ", the wall blocks " + walled);
+        }
+        finally
+        {
+            FrontRoomsSightLine.SetSeeThrough(sealCollider, false);
+            UnityEngine.Object.DestroyImmediate(seal);
+            UnityEngine.Object.DestroyImmediate(wall);
+            UnityEngine.Object.DestroyImmediate(body);
+        }
+    }
+
+    // OP8 (12-19): the beat starts at the take (armed and in play; the pane's view no longer asked), and the reception's warning
+    // runs from its coming within the real warning's 30 m to its reaching the phone, only with the player in the reception.
+    static void StartAndWarn()
+    {
+        var start = FrontRooms3DGame.SetPieceStartsAtTake(true, true);
+        var unarmed = FrontRooms3DGame.SetPieceStartsAtTake(false, true);
+        var outOfPlay = FrontRooms3DGame.SetPieceStartsAtTake(true, false);
+        Check("op8: armed and in play starts the beat with no view asked; unarmed or out of play does not",
+            start && !unarmed && !outOfPlay, "start " + start + ", unarmed " + unarmed + ", out of play " + outOfPlay);
+        var bad = new List<string>();
+        foreach (FrontRooms3DGame.SetPieceStage s in Enum.GetValues(typeof(FrontRooms3DGame.SetPieceStage)))
+        {
+            var want = s >= FrontRooms3DGame.SetPieceStage.Walk && s <= FrontRooms3DGame.SetPieceStage.ToPhone;
+            if (FrontRooms3DGame.SetPieceWarns(s, true, true) != want) bad.Add(s + ": warns " + !want);
+            if (FrontRooms3DGame.SetPieceWarns(s, false, true)) bad.Add(s + ": warns before it comes near");
+            if (FrontRooms3DGame.SetPieceWarns(s, true, false)) bad.Add(s + ": warns with the player out of the reception");
+        }
+        if (Mathf.Abs(FrontRooms3DGame.SetPieceWarnMetres - 30f) > 1e-4f) bad.Add("warn metres " + FrontRooms3DGame.SetPieceWarnMetres.ToString("0.0", Inv));
+        Check("op8: the reception's warning from 30 m to the phone (Walk..ToPhone), never before it comes near or with the player outside",
+            bad.Count == 0, string.Join("; ", bad.ToArray()));
+    }
+
     static string Run()
     {
         fails.Clear();
@@ -133,6 +253,10 @@ public static class FrontRoomsSetPieceTests
             Floors();
             SightLine();
             DialItem();
+            LessonWindow();
+            Charge();
+            ChargeSight();
+            StartAndWarn();
             return Plans() + " - " + checks + " checks, " + fails.Count + " failed";
         }
         finally
@@ -229,7 +353,10 @@ public static class FrontRoomsSetPieceTests
         var p95On = msOn.Count > 0 ? msOn[Mathf.Min(msOn.Count - 1, Mathf.CeilToInt(msOn.Count * .95f) - 1)] : 0f;
         var p95Off = msOff.Count > 0 ? msOff[Mathf.Min(msOff.Count - 1, Mathf.CeilToInt(msOff.Count * .95f) - 1)] : 0f;
         var maxOn = msOn.Count > 0 ? msOn[msOn.Count - 1] : 0f;
-        Check("plan ms with the gallery: p95 within 25 ms more than without", p95On <= p95Off + 25f, p95On.ToString("0.0", Inv) + " vs " + p95Off.ToString("0.0", Inv));
+        // Relative since 12-19: a loaded machine (another clone's build, an encode) slows both sides alike, and an absolute margin
+        // then measures the load (stage 2's run at load 127: 191.8 vs 164.9 ms). At normal speed it is the old bar: 44.6 ms plain
+        // allows 68.9 ms (it was 69.6).
+        Check("plan ms with the gallery: p95 within 1.5 x (+2 ms) of without", p95On <= p95Off * 1.5f + 2f, p95On.ToString("0.0", Inv) + " vs " + p95Off.ToString("0.0", Inv));
         var line = "plans " + plans + ", gallery " + fits + " (" + (plans > 0 ? (100f * fits / plans).ToString("0", Inv) : "0") + " %)"
             + ", walls " + string.Join(", ", walls.Select(kv => kv.Key + " " + kv.Value).ToArray())
             + ", lengths " + string.Join(", ", lengths.OrderByDescending(kv => kv.Key).Select(kv => kv.Key + " cells " + kv.Value).ToArray())

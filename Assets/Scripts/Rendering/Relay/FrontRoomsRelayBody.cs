@@ -57,7 +57,7 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
     Vector3 up = Vector3.up, forward = Vector3.forward, left = Vector3.left;
 
     int bRoot, bPelvis, bChest, bShrug, bNeck1, bNeck2, bNeck3, bHead;
-    int bThighL, bShinL, bFootL, bToeL, bThighR, bShinR, bFootR, bToeR, bArmL, bArmR, bHandR, bFingersR;
+    int bThighL, bShinL, bFootL, bToeL, bThighR, bShinR, bFootR, bToeR, bArmL, bArmR, bHandR, bFingersR;   // bHandL: the pull-out
     int[] subPelvis, subNeck2, subNeck3, subHead, subArmL, subArmR, subChest;
     float thighLen, shinLen;
 
@@ -142,6 +142,76 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
     /// (below 0: none), the opening's crossing point on the wall line (world, floor height) and the opening's normal in the
     /// direction of the step (world, flat). Picture only: nothing in the hunter reads it.
     /// </summary>
+    // ---- 12-19 (game visual; the hiding line's pull-out tail, local_43f753ec; Red held the Windows build for it): the pull-out
+    /// <summary>The pull-out of a hidden player: u 0..1 through the tail (1.4 s from a closet or a storage corner, 1.6 s from under
+    /// a desk), -1 none; low: under a desk. Fed every frame by FrontRoomsRelayRig.PullOut / PullLow.</summary>
+    public void SetPull(float u, bool low, Vector3 target) { pullU = u; pullLow = low; pullTarget = target; }
+    float pullU = -1f, pullW;
+    bool pullLow;
+    Vector3 pullTarget;   // world: the hidden player's chest (the game: the spot's HidePoint + 0.8 of its EyeHeight)
+    int bHandL = -1;
+    /// <summary>The reach's end, down to where the player crouches (a closet's corner: the eye at 0.95 m; under a desk: 0.5 m):
+    /// degrees the arms come forward on top of the chest's stoop, degrees the chest stoops, metres the pelvis drops (the knees take
+    /// it in Legs). PullHaul m the pelvis goes back as it hauls. First take 12-19: the arms level at the chest went over a crouched
+    /// player's head, so neither camera saw them.</summary>
+    public const float PullArmsCloset = 40f, PullArmsDesk = 22f, PullStoopCloset = 42f, PullStoopDesk = 55f, PullDropCloset = .55f,
+        PullDropDesk = .75f, PullHaul = .18f;   // third take: the hands stopped 0.9-1.0 m over a crouched player (shoulders ~2.4 m)
+
+    // The pull-out over its tail: the reach in (0-0.30 of it), the grab (a snap at 0.28-0.44), the haul back (0.42-0.70, fast), then
+    // the weight of what it holds (0.70-1). As StepLayers: the arms reach forward positive about `left`, the chest stoops negative;
+    // it comes back past upright as it hauls. Under a desk the pelvis drops (the knees take it in Legs) and the chest stoops deeper.
+    void PullLayer(float dt)
+    {
+        pullW = Mathf.MoveTowards(pullW, pullU >= 0f ? 1f : 0f, dt / .12f);
+        if (pullW <= 0f) return;
+        var u = pullU >= 0f ? Mathf.Clamp01(pullU) : 1f;
+        var reach = Smooth(0f, .30f, u);
+        var grab = Smooth(.28f, .34f, u) * (1f - Smooth(.34f, .44f, u));
+        var haul = Smooth(.42f, .70f, u);
+        var after = Smooth(.70f, 1f, u);
+        var arms = (pullLow ? PullArmsDesk : PullArmsCloset) * (reach - .6f * haul - .1f * after) + 7f * grab;
+        var stoop = (pullLow ? PullStoopDesk : PullStoopCloset) * (reach - 1.15f * haul + .1f * after);
+        var w = pullW;
+        // the stoop bends at the lower spine (spine_01): at the chest it hardly moves the shoulders (third take: the hands stayed put)
+        if (subSpine1 == null) { var s1 = set != null ? set.IndexOf("spine_01") : -1; subSpine1 = s1 >= 0 ? Subtree(s1) : subChest; }
+        if (subSpine1 != null && subSpine1.Length > 0) RotateSubtree(subSpine1, Quaternion.AngleAxis(-stoop * w, left));
+        RotateSubtree(subHead, Quaternion.AngleAxis(-.4f * stoop * w, left));
+        RotateSubtree(subArmL, Quaternion.AngleAxis(arms * w, left));
+        RotateSubtree(subArmR, Quaternion.AngleAxis(arms * w, left));
+        pullDrop = (pullLow ? PullDropDesk : PullDropCloset) * reach * (1f - .6f * haul) * w;
+        pullBack = PullHaul * haul * (1f - .3f * after) * w;
+    }
+
+    int[] subSpine1;
+    float pullDrop, pullBack;
+
+    // The hands at the hidden player: once the pose stands (after Forward and the pin), each arm turns at its shoulder so its hand
+    // points at the target, 0.12 m either side of it; in with the reach and held through the haul (it hauls on what it holds while
+    // the body goes back). Second take 12-19: rotating the arms alone left the hands above a crouched player, out of every camera.
+    void PullAim()
+    {
+        if (pullW <= 0f) return;
+        // the drop and the haul move the body as a whole: positions, so after Forward (which rebuilds them), as the ceiling pin does;
+        // the legs' IK below bends the knees to the planted feet
+        if (pullDrop > 0f || pullBack > 0f) ShiftSubtree(subPelvis, -up * pullDrop - forward * pullBack);
+        var u = pullU >= 0f ? Mathf.Clamp01(pullU) : 1f;
+        var a = pullW * Smooth(0f, .30f, u);
+        if (a <= 0f) return;
+        var t = transform.InverseTransformPoint(pullTarget);
+        AimArm(subArmL, bHandL, t + left * .12f, a);
+        AimArm(subArmR, bHandR, t - left * .12f, a);
+    }
+
+    void AimArm(int[] sub, int hand, Vector3 target, float w)
+    {
+        if (sub == null || sub.Length == 0 || hand < 0) return;
+        var shoulder = P[sub[0]];
+        var from = P[hand] - shoulder;
+        var to = target - shoulder;
+        if (from.sqrMagnitude < 1e-6f || to.sqrMagnitude < 1e-6f) return;
+        RotateArmAtShoulder(sub, Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(from, to), w));
+    }
+
     public void SetWindowStep(float progress, Vector3 crossing, Vector3 normal)
     {
         if (progress < 0f)
@@ -894,7 +964,7 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
         bNeck1 = poses.IndexOf("neck_01"); bNeck2 = poses.IndexOf("neck_02"); bNeck3 = poses.IndexOf("neck_03"); bHead = poses.IndexOf("head");
         bThighL = poses.IndexOf("thigh_L"); bShinL = poses.IndexOf("shin_L"); bFootL = poses.IndexOf("foot_L"); bToeL = poses.IndexOf("toe_L");
         bThighR = poses.IndexOf("thigh_R"); bShinR = poses.IndexOf("shin_R"); bFootR = poses.IndexOf("foot_R"); bToeR = poses.IndexOf("toe_R");
-        bArmL = poses.IndexOf("upperarm_L"); bArmR = poses.IndexOf("upperarm_R"); bHandR = poses.IndexOf("hand_R"); bFingersR = poses.IndexOf("fingers_R");
+        bArmL = poses.IndexOf("upperarm_L"); bArmR = poses.IndexOf("upperarm_R"); bHandR = poses.IndexOf("hand_R"); bHandL = poses.IndexOf("hand_L"); bFingersR = poses.IndexOf("fingers_R");
         if (bRoot < 0 || bPelvis < 0 || bHead < 0 || bThighL < 0 || bThighR < 0 || bFootL < 0 || bFootR < 0 || bArmL < 0 || bArmR < 0 || bNeck2 < 0 || bNeck3 < 0)
         {
             Debug.LogWarning("[FrontRoomsRelayBody] the armature lacks a required bone; the primitive Relay stays.");
@@ -1105,7 +1175,8 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
         var low = 1f - Smooth(2.4f, 2.9f, h);
         var tall = Smooth(4.0f, 5.2f, h);
         var std = Mathf.Max(0f, 1f - low - tall);
-        var listening = state == FrontRoomsRelayRig.MotionState.IdleListen || state == FrontRoomsRelayRig.MotionState.Search;
+        // 12-19: never the Listen glove on the tile while it pulls someone out
+        var listening = (state == FrontRoomsRelayRig.MotionState.IdleListen || state == FrontRoomsRelayRig.MotionState.Search) && pullU < 0f;
 #if FRONTROOMS_RELAY_V2
         UpdateHold(dt, state);
         // the glove comes off the tile for the lock-on; the "almost" stop moves nothing but the head, wherever the glove was
@@ -1170,6 +1241,7 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
             RotateSubtree(subArmL, Quaternion.AngleAxis(Mathf.Sin(time * 7f) * 8f, forward));
             RotateSubtree(subArmR, Quaternion.AngleAxis(-Mathf.Sin(time * 6f) * 8f, forward));
         }
+        PullLayer(dt);                   // 12-19: the pull-out (nothing while pullU < 0 and its weight is out)
         if (stepU >= 0f) StepLayers();   // V6: a window's frame step
 #if FRONTROOMS_RELAY_V2
         SquareUp();
@@ -1201,6 +1273,7 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
         if (stepDrop != 0f) ShiftSubtree(subPelvis, up * stepDrop);
         // the Listen glove on a plain tile
         if (LampRules) GloveRule(dt, listenW * std * room * pinW);
+        PullAim();   // 12-19: both hands at the hidden player (after the pose and the pin, before the legs)
 
         // ---- the catch: camera clearance and the reach (Run or Listen, camera within 1.5 m of the head)
         Catch(state);
@@ -1601,7 +1674,7 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
 
     void UpdateHead(float dt, FrontRoomsRelayRig.MotionState state, Vector3? listenTarget, bool reduceFlashing)
     {
-        var listening = state == FrontRoomsRelayRig.MotionState.IdleListen || state == FrontRoomsRelayRig.MotionState.Search;
+        var listening = (state == FrontRoomsRelayRig.MotionState.IdleListen || state == FrontRoomsRelayRig.MotionState.Search) && pullU < 0f;
 #if FRONTROOMS_RELAY_V2
         // Tracked, not latched: walking (the body keeps its heading) and in a hold, the head follows the hunter's LookPoint.
         // One headYaw through every state, so a change of state never pops it; the map clamps LookYaw from Heading, this clamps

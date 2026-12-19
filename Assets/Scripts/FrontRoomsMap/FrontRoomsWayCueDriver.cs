@@ -48,6 +48,19 @@ using UnityEngine;
 ///   Turn only everywhere, so the same on desktop, phones and WebGL. ArrowsTurned says "lean 1" or "lean 2".
 /// - Reduce Motion (CAMERA MOTION off, FrontRoomsPrintDriver's switch), the WebGL tier and phones (C34): turn only, no flow clicks,
 ///   the wave a one-time turn as it passes. Same states, same timing.
+/// - T0 motion (Red 2026-12-19, Documentation/Course/CHASE_SIGNALS_RESEARCH.md 2.2 T0 and 6 item 4, "全部按推荐"; T0Motion, on):
+///   the same 30-degree slices, timed after 2.2's springs. A stage turn clicks at +0.07 / +0.14 / +0.21 s (the 2 Hz spring crosses
+///   the slices' half-way angles within 0.15 s; each click is held to one cross-fade, so every fade ends before the next), each cell
+///   0-80 ms late by its hash and the episode (+-40 ms round the mean). The wave's turn clicks 0.07 s apart; it leaves the room set
+///   at 8-12 m/s, drawn per chase from the map seed and the wave's number, each cell +-40 ms by its hash (never before the start).
+///   The third click is followed by a bounce, 3 -> 2 -> 3 as a cross-fade toward the 60-degree slice: a stage turn 0.3 of the
+///   slice (about 9 degrees, the spring's 10 % overshoot) out 0.09 s and back 0.10 s, the wave the whole slice (its 30 %) out
+///   0.06 s and back 0.07 s, then the rows step. A cell held on the full arrow jitters by the stage only, never by the Relay:
+///   12 degrees x 0.2 (stage 1), 0.5 (stage 2), 1 (the chase), drawn as the same cross-fade toward the 60-degree slice (at most
+///   0.4 of it, under half a slice) on smooth noise at 3.5 Hz, so the arrow always settles back on the route and its direction
+///   always reads. Turn-backs, the lean and the retract keep their timing (no overshoot). No bounce and no jitter under Reduce
+///   Motion, on phones or on WebGL (PlainMotion). The tools read the states unchanged (StateOf); only the texel carries the
+///   bounce and the jitter. A chase still points the doors away from it, the look unchanged (2.3).
 /// - Reset to all 0 on a run start, a floor change (FloorChanged: the new floor's EXIT, its station only if one was
 ///   set for that EXIT, the key not taken, no tie memory), the Relay parked or not yet out (StateChanged(Dormant): its
 ///   warning metrics reset) and a dropped or re-windowed cell (a field rebuild after streaming). Game time in
@@ -139,6 +152,27 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     public static bool TurnOnly => (ReduceMotionForTools ?? FrontRoomsSettings.CameraMotionPercent == 0) || WebGLTier
         || (HandheldTurnOnly && FrontRoomsHandheld.Active);
 
+    // ---------- T0 motion (CHASE_SIGNALS_RESEARCH.md 2.2; Red 2026-12-19) ----------
+
+    /// <summary>T0 on (default): the springs' timing on the existing slices (see the class notes); off: the timing before T0, as FrontRoomsCueTiming gives it.</summary>
+    public static bool T0Motion { get; set; } = true;
+    /// <summary>No bounce and no jitter: Reduce Motion, the WebGL tier or a phone (2.2: "Reduce Motion、手机、WebGL：不过冲、不抖").</summary>
+    public static bool PlainMotion => TurnOnly || FrontRoomsHandheld.Active;
+    /// <summary>T0: a stage turn's three clicks after its start (s), and the wave turn's click spacing (s): one cross-fade each.</summary>
+    public static readonly float[] T0StageAt = { .07f, .14f, .21f };
+    public const float T0WaveStep = .07f;
+    /// <summary>T0: a stage turn's cell starts up to this late (s), by its cell hash and the episode.</summary>
+    public const float T0StageSpread = .08f;
+    /// <summary>T0: the wave's speed range (m/s), one draw per chase; each cell's own delay, +- this (s).</summary>
+    public const float T0WaveSpeedMin = 8f, T0WaveSpeedMax = 12f, T0WaveJitter = .04f;
+    /// <summary>T0 bounce (3 -> 2 -> 3, from the third click's fade end): its depth toward the 60-degree slice (1 = the whole slice), out and back (s).</summary>
+    public const float T0StageBounce = .3f, T0StageBounceOut = .09f, T0StageBounceBack = .10f;
+    public const float T0WaveBounce = 1f, T0WaveBounceOut = .06f, T0WaveBounceBack = .07f;
+    /// <summary>T0 jitter: at most this many degrees (under half of a 30-degree slice) times the stage's share, on smooth noise at T0JitterHz.</summary>
+    public const float T0JitterDegrees = 12f, T0JitterHz = 3.5f;
+    /// <summary>T0 jitter's share by the driver's stage (0, 1, 2); the chase is 1. Never by the Relay's position or distance.</summary>
+    public static readonly float[] T0JitterShare = { 0f, .2f, .5f };
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Boot()
     {
@@ -217,6 +251,12 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     // Per slot: the state an Up stops at (TurnStates, or the lean), and the state a Back stops at (0, or the lean).
     readonly byte[] top = new byte[Slots], bottom = new byte[Slots];
     readonly float[] fadeAt = new float[Slots], baseAt = new float[Slots], next = new float[Slots], arrive = new float[Slots], retractAt = new float[Slots];
+    // T0: when a cell's bounce begins (+inf: none), and whether it is the wave's (deeper and quicker) or a stage turn's.
+    readonly float[] bounceAt = new float[Slots];
+    readonly bool[] bounceWave = new bool[Slots];
+    // T0: the turn episode (a stage entry or a chase) the stage spread is drawn for, and this chase's wave speed (m/s).
+    int t0Episode;
+    float waveSpeed = FrontRoomsCueTiming.WaveSpeed;
     readonly int[] flowClicks = new int[Slots], waveTag = new int[Slots], waveDist = new int[Slots];
     readonly int[] active = new int[Slots];
     int activeCount;
@@ -407,7 +447,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         originSet = false;
         if (map.transform.rotation != Quaternion.identity)
             Debug.LogWarning("[FrontRoomsWayCue] the map root is rotated (" + map.transform.eulerAngles + "): _FR_WayOrigin assumes world x/z = map x/z, as the game places it");
-        Debug.Log("[FrontRoomsWayCue] on: map seed " + map.Seed + ", " + Side + " x " + Side + " toroidal cells, turn only " + TurnOnly + ", pressure route " + UsePressureRoute);
+        Debug.Log("[FrontRoomsWayCue] on: map seed " + map.Seed + ", " + Side + " x " + Side + " toroidal cells, turn only " + TurnOnly + ", pressure route " + UsePressureRoute
+            + ", T0 " + T0Motion + (T0Motion && PlainMotion ? " (plain: no bounce, no jitter)" : ""));
     }
 
     /// <summary>Let go of the run: events, the print hold, the texture; the shader's w goes to 0 (the plain print).</summary>
@@ -540,6 +581,23 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     {
         var s = FrontRoomsWayfinding.Slot(c);
         return used[s] && cell[s] == c && waveTag[s] == waveId && waveId > 0 ? waveDist[s] : -1;
+    }
+
+    /// <summary>Tools: this chase's wave speed (m/s): T0 draws it in 8-12 per chase; before T0, FrontRoomsCueTiming.WaveSpeed.</summary>
+    public float WaveSpeedForTools => waveSpeed;
+
+    /// <summary>Tools: when the wave reaches a cell (+inf: not due).</summary>
+    public float ArriveAtForTools(GridCoord c)
+    {
+        var s = FrontRoomsWayfinding.Slot(c);
+        return used[s] && cell[s] == c ? arrive[s] : Never;
+    }
+
+    /// <summary>Tools: T0's cross-fade toward the 60-degree slice a cell shows now (the bounce or the jitter; 0: none).</summary>
+    public float WobbleForTools(GridCoord c)
+    {
+        var s = FrontRoomsWayfinding.Slot(c);
+        return used[s] && cell[s] == c ? Wobble(s) : 0f;
     }
 
     /// <summary>Tools: the dir a cell's machine is turned to (-1 while it is at rest).</summary>
@@ -695,6 +753,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     void EnterStage(int value)
     {
         stage = value;
+        t0Episode++;
         System.Array.Clear(excluded, 0, Slots);
         UpdateRoom();
         if (value == 1) MaybeForge();
@@ -845,6 +904,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         retractMode[s] = RetractNone;
         fadeAt[s] = float.NegativeInfinity;
         waveTag[s] = 0;
+        bounceAt[s] = Never;
     }
 
     // The slot of a cell, taken over when it holds another cell at rest; -1 while another cell's machine runs there
@@ -872,6 +932,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         from[s] = to[s];
         to[s] = (byte)state;
         fadeAt[s] = t;
+        bounceAt[s] = Never;
     }
 
     static int FlowState(int q)
@@ -882,10 +943,50 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
 
     // A lean turn's clicks: its first at baseAt (LeanFirstAt and the sweep already in it), then LeanClickGap apart.
     float UpTime(int s, int i) => kind[s] == StageTurn
-        ? baseAt[s] + FrontRoomsCueTiming.StageTurnAt[Mathf.Min(i, FrontRoomsCueTiming.TurnStates - 1)]
+        ? baseAt[s] + StageAt(Mathf.Min(i, FrontRoomsCueTiming.TurnStates - 1))
         : kind[s] == LeanTurn
             ? baseAt[s] + i * LeanClickGap
-            : baseAt[s] + i * FrontRoomsCueTiming.WaveTurnStep;
+            : baseAt[s] + i * WaveStep;
+
+    // A stage turn's click times and the wave turn's spacing: T0's, or FrontRoomsCueTiming's.
+    static float StageAt(int i) => T0Motion ? T0StageAt[i] : FrontRoomsCueTiming.StageTurnAt[i];
+    static float WaveStep => T0Motion ? T0WaveStep : FrontRoomsCueTiming.WaveTurnStep;
+
+    // T0: a stage turn's cell starts 0..T0StageSpread late, by its cell hash and the episode (nothing before T0, or for a wave or a lean).
+    float Spread(int s, byte turn) => T0Motion && turn == StageTurn ? T0StageSpread * Hash01(cell[s].x, cell[s].y, 7703 + t0Episode) : 0f;
+
+    // T0: the turn that just reached the full arrow bounces (a stage turn or the wave's; never the lean, never under PlainMotion).
+    bool Bounces(int s) => T0Motion && !PlainMotion && (kind[s] == StageTurn || kind[s] == WaveTurn) && top[s] >= FrontRoomsCueTiming.TurnStates;
+
+    // T0: the bounce's length after the third click's fade ends (out and back).
+    static float BounceLength(bool waveTurn) => waveTurn ? T0WaveBounceOut + T0WaveBounceBack : T0StageBounceOut + T0StageBounceBack;
+
+    // T0: the cross-fade toward the 60-degree slice a cell held on the full arrow shows now: its bounce while it runs, then the
+    // stage's jitter (Held only). 0 before T0, under PlainMotion, while caught, mid-click, or off the full arrow.
+    float Wobble(int s)
+    {
+        if (!T0Motion || PlainMotion || frozen || to[s] != FrontRoomsCueTiming.TurnStates || clock - fadeAt[s] < FrontRoomsCueTiming.CrossFade) return 0f;
+        var held = mode[s] == Held;
+        if (!held && !(mode[s] == Flow && flowClicks[s] == 0)) return 0f;
+        var w = 0f;
+        var b = clock - bounceAt[s];
+        var settled = true;
+        if (b >= 0f)
+        {
+            float depth, outS, backS;
+            if (bounceWave[s]) { depth = T0WaveBounce; outS = T0WaveBounceOut; backS = T0WaveBounceBack; }
+            else { depth = T0StageBounce; outS = T0StageBounceOut; backS = T0StageBounceBack; }
+            if (b < outS) { w = depth * Mathf.Sin(.5f * Mathf.PI * b / outS); settled = false; }
+            else if (b < outS + backS) { w = depth * Mathf.Cos(.5f * Mathf.PI * (b - outS) / backS); settled = false; }
+        }
+        if (!held || !settled) return Mathf.Clamp01(w);
+        var share = wave ? 1f : T0JitterShare[Mathf.Clamp(stage, 0, 2)];
+        if (share <= 0f) return 0f;
+        var c = cell[s];
+        var n = Mathf.Clamp((Mathf.PerlinNoise(clock * T0JitterHz + 97f * Hash01(c.x, c.y, 5501), 13f + 61f * Hash01(c.x, c.y, 5507)) - .5f) * 2.5f, -1f, 1f);
+        // One-sided: the slices hold nothing past the route, so the arrow leans back toward 60 degrees and returns.
+        return Mathf.Clamp01(share * T0JitterDegrees / 30f * Mathf.Max(0f, -n));
+    }
 
     // The state a turn of this kind goes to: the full arrow, or the lean.
     byte TurnTop(byte turn) => turn == LeanTurn ? (byte)Mathf.Max(1, lean) : (byte)FrontRoomsCueTiming.TurnStates;
@@ -895,7 +996,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         mode[s] = Up;
         cdir[s] = (byte)dir;
         kind[s] = turn;
-        baseAt[s] = t;
+        baseAt[s] = t + Spread(s, turn);
         clicks[s] = 0;
         top[s] = TurnTop(turn);
         bottom[s] = 0;
@@ -954,9 +1055,9 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             bottom[s] = 0;
             clicks[s] = c;
             // The next click at t (a stage turn's at t + its first beat), the rest at the turn's own spacing.
-            baseAt[s] = turn == StageTurn ? t + FrontRoomsCueTiming.StageTurnAt[0] - FrontRoomsCueTiming.StageTurnAt[c]
+            baseAt[s] = turn == StageTurn ? t + Spread(s, turn) + StageAt(0) - StageAt(c)
                 : turn == LeanTurn ? t - c * LeanClickGap
-                : t - c * FrontRoomsCueTiming.WaveTurnStep;
+                : t - c * WaveStep;
         }
         else
         {
@@ -1071,13 +1172,21 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
                     clicks[s]++;
                     Click(s, clicks[s], t);
                     if (clicks[s] < top[s]) continue;
+                    // T0: the full arrow bounces once its third click's fade is done (3 -> 2 -> 3); the rows step after it.
+                    var bounce = Bounces(s);
+                    if (bounce)
+                    {
+                        bounceAt[s] = t + FrontRoomsCueTiming.CrossFade;
+                        bounceWave[s] = kind[s] == WaveTurn;
+                    }
                     // Stepping starts only inside the wave (a turn finishing during the retract just holds), and only from
                     // the full arrow (a lean holds short of it).
                     if (top[s] >= FrontRoomsCueTiming.TurnStates && flowAfter[s] && wave && StepOk(s))
                     {
                         mode[s] = Flow;
                         flowClicks[s] = 0;
-                        next[s] = t + FrontRoomsCueTiming.WaveTurnStep;
+                        next[s] = t + (bounce ? FrontRoomsCueTiming.CrossFade + BounceLength(bounceWave[s])
+                            : T0Motion ? T0WaveStep : FrontRoomsCueTiming.WaveTurnStep);
                     }
                     else
                     {
@@ -1255,6 +1364,12 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         // A forged set (cdir's bit 2) is message 2: A = dir + 8 (FrontRooms/Surface's CueInk draws it from the forged array).
         var a = mode[s] == Idle && to[s] == 0 && (from[s] == 0 || k >= 1f) ? Way.TexelA(s) : (byte)((cdir[s] & 3) + ((cdir[s] & 4) != 0 ? 8 : 4));
         var v = to[s] == 0 && k >= 1f ? new Color32(0, 0, 0, a) : new Color32(from[s], to[s], (byte)Mathf.RoundToInt(k * 255f), a);
+        // T0: a cell held on the full arrow shows its bounce or jitter as a cross-fade from it toward the 60-degree slice.
+        if (k >= 1f && to[s] == FrontRoomsCueTiming.TurnStates)
+        {
+            var w = Wobble(s);
+            if (w > .002f) v = new Color32((byte)FrontRoomsCueTiming.TurnStates, (byte)(FrontRoomsCueTiming.TurnStates - 1), (byte)Mathf.RoundToInt(w * 255f), a);
+        }
         var old = px[s];
         if (old.r == v.r && old.g == v.g && old.b == v.b && old.a == v.a) return;
         px[s] = v;
@@ -1660,6 +1775,9 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         }
         wave = true;
         waveId++;
+        t0Episode++;
+        // T0: this chase's wave speed, 8-12 m/s from the map seed and the wave's number (before T0: 8 m/s).
+        waveSpeed = T0Motion ? Mathf.Lerp(T0WaveSpeedMin, T0WaveSpeedMax, Hash01(world.Seed, waveId, 7717)) : FrontRoomsCueTiming.WaveSpeed;
         if (FrontRoomsCueInk.Ready) ArrowsTurned?.Invoke("chase");
         UpdateRoom();
         UpdatePressure(true);
@@ -1702,7 +1820,10 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             if (slot < 0) continue;
             waveTag[slot] = waveId;
             waveDist[slot] = d;
-            arrive[slot] = t0 + d * MapGrid.CellSize / FrontRoomsCueTiming.WaveSpeed;
+            var at = t0 + d * MapGrid.CellSize / waveSpeed;
+            // T0: each cell +-40 ms by its hash and the wave, never before the wave's start.
+            if (T0Motion) at = Mathf.Max(t0, at + T0WaveJitter * (2f * Hash01(c.x, c.y, 7727 + waveId) - 1f));
+            arrive[slot] = at;
             // A new chase takes over a retract still running.
             retractAt[slot] = Never;
             retractMode[slot] = RetractNone;

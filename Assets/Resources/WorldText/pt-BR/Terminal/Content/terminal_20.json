@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, pt-BR (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand.",
+  "_about": "VISITOR REGISTER, pt-BR (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language.",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "Menu principal",
@@ -20,7 +20,7 @@
     {
       "index": "Registrar entrada",
       "date": "{DATE_NOW}",
-      "message": "Registrar a entrada como visitante.",
+      "message": "Erga o telefone VISITOR diante deste terminal para registrar a entrada.",
       "head": [
         {
           "label": "Posto:",
@@ -39,27 +39,28 @@
         "O telefone VISITOR do vigia está no posto de segurança.",
         "Pegue-o primeiro: o terminal funciona com o telefone na mão.",
         "",
-        "Depois registre a entrada e destranque o armário de chaves na parede atrás deste posto."
+        "Depois erga-o diante deste terminal para registrar a entrada.",
+        "A porta do hall é destrancada daqui."
       ],
       "sign": "Segurança"
     },
     {
-      "index": "Destrancar armário de chaves",
+      "index": "Destrancar porta do hall",
       "date": "{DATE_NOW}",
-      "message": "Destrancar o armário de chaves atrás deste posto.",
+      "message": "Destrancar a porta do hall, com a chave da escada na mão.",
       "head": [
         {
-          "label": "Arm.:",
-          "value": "Armário de chaves 1, parede atrás do posto"
+          "label": "Porta:",
+          "value": "Porta do hall"
         },
         {
           "label": "Est.:",
-          "value": "Trancado"
+          "value": "Trancada"
         }
       ],
       "body": [
         "Primeiro pegue o telefone VISITOR do vigia no posto de segurança.",
-        "O armário é destrancado daqui, com o telefone VISITOR na mão."
+        "A porta do hall é destrancada daqui, com o telefone VISITOR e a chave da escada na mão."
       ],
       "sign": "Segurança"
     },
@@ -87,9 +88,7 @@
       ],
       "body": [
         "Fora do expediente, a entrada principal fica trancada.",
-        "Registre a entrada e a saída no posto de segurança.",
-        "",
-        "Toda retirada de chave deve ser assinada.",
+        "Visitantes registram a entrada no posto de segurança.",
         "",
         "A segurança faz uma ronda por hora no prédio, das 2300 às 0700."
       ],
@@ -135,24 +134,24 @@
       "Chave",
       "Nível",
       "Etiq.",
-      "Estado"
+      "Onde"
     ],
     "jobs": [
       {
-        "job": "08",
-        "document": "Portas do hall (abre a recepção)",
-        "owner": "Nível 0",
-        "pages": "Redonda",
-        "status": "Trancado",
-        "message": "Pendurada no gancho 8 do armário de chaves atrás deste posto."
-      },
-      {
-        "job": "11",
-        "document": "Escada A (para descer)",
+        "job": "01",
+        "document": "Escada A (só abre a SAÍDA)",
         "owner": "Nível 0",
         "pages": "Longa",
-        "status": "Trancado",
-        "message": "Pendurada no gancho 11 do armário de chaves atrás deste posto."
+        "status": "Junto à central",
+        "message": "A única chave deste andar, na placa ao lado da central de incêndio."
+      },
+      {
+        "job": "--",
+        "document": "Porta do hall (sem chave)",
+        "owner": "Nível 0",
+        "pages": "--",
+        "status": "Este terminal",
+        "message": "A porta do hall não tem chave. Ela é destrancada neste terminal."
       },
       {
         "job": "--",

@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, fr (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand.",
+  "_about": "VISITOR REGISTER, fr (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language.",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "Menu principal",
@@ -20,7 +20,7 @@
     {
       "index": "Enregistrer l'arrivée",
       "date": "{DATE_NOW}",
-      "message": "Enregistrer votre arrivée en tant que visiteur.",
+      "message": "Levez le téléphone VISITOR devant ce terminal pour enregistrer votre arrivée.",
       "head": [
         {
           "label": "Poste:",
@@ -39,18 +39,19 @@
         "Le téléphone VISITOR du gardien est resté au poste de sécurité.",
         "Prenez-le d'abord: le terminal fonctionne quand vous l'avez en main.",
         "",
-        "Enregistrez ensuite votre arrivée et déverrouillez l'armoire à clés, au mur derrière ce poste."
+        "Levez-le ensuite devant ce terminal pour enregistrer votre arrivée.",
+        "La porte du hall se déverrouille d'ici."
       ],
       "sign": "Sécurité"
     },
     {
-      "index": "Déverrouiller l'armoire à clés",
+      "index": "Déverrouiller la porte du hall",
       "date": "{DATE_NOW}",
-      "message": "Déverrouiller l'armoire à clés derrière ce poste.",
+      "message": "Déverrouiller la porte du hall, la clé de l'escalier en main.",
       "head": [
         {
-          "label": "Arm.:",
-          "value": "Armoire à clés 1, mur derrière le poste"
+          "label": "Porte:",
+          "value": "Porte du hall"
         },
         {
           "label": "État:",
@@ -59,7 +60,7 @@
       ],
       "body": [
         "Prenez d'abord le téléphone VISITOR du gardien, au poste de sécurité.",
-        "L'armoire se déverrouille d'ici, avec le téléphone VISITOR en main."
+        "La porte du hall se déverrouille d'ici, avec le téléphone VISITOR et la clé de l'escalier en main."
       ],
       "sign": "Sécurité"
     },
@@ -87,9 +88,7 @@
       ],
       "body": [
         "Hors des heures, l'entrée principale est fermée à clé.",
-        "Merci de signer à l'arrivée et au départ au poste de sécurité.",
-        "",
-        "Toute clé sortie doit être signée.",
+        "Les visiteurs s'enregistrent au poste de sécurité.",
         "",
         "La sécurité fait une ronde par heure, de 2300 à 0700."
       ],
@@ -135,24 +134,24 @@
       "Clé",
       "Niveau",
       "Étiq.",
-      "État"
+      "Où"
     ],
     "jobs": [
       {
-        "job": "08",
-        "document": "Portes du hall (ouvre l'accueil)",
-        "owner": "Niveau 0",
-        "pages": "Ronde",
-        "status": "Verrouillée",
-        "message": "Accrochée au crochet 8 de l'armoire à clés, derrière ce poste."
-      },
-      {
-        "job": "11",
-        "document": "Escalier A (pour descendre)",
+        "job": "01",
+        "document": "Escalier A (SORTIE seulement)",
         "owner": "Niveau 0",
         "pages": "Longue",
-        "status": "Verrouillée",
-        "message": "Accrochée au crochet 11 de l'armoire à clés, derrière ce poste."
+        "status": "Près du tableau",
+        "message": "La seule clé de cet étage, sur la plaque à côté du tableau incendie."
+      },
+      {
+        "job": "--",
+        "document": "Porte du hall (sans clé)",
+        "owner": "Niveau 0",
+        "pages": "--",
+        "status": "Ce terminal",
+        "message": "La porte du hall n'a pas de clé. Elle se déverrouille depuis ce terminal."
       },
       {
         "job": "--",

@@ -47,6 +47,13 @@ using UnityEngine;
 ///   "cabinet unlatched" ("the close-up shut" or "at once (no close-up)"), "cabinet opened" (what swung it, "in view" or the wait,
 ///   and the seconds after the unlatch; or "opened directly"), "tried cabinet before sign-in", "tv muted", "behind counter" (the
 ///   first step onto the guard's side of the counter, once a run).
+/// - Stage 3 (Red 2026-12-19 "做第三步"; 教程设计's OP3 and OP4): the raise is the sign-in. The terminal says E . SIGN IN; E before the
+///   raise is refused (ReceptionRefusesInspect, asked by the close-up's commit) and the prompt names the raise from then on
+///   ("TAB  .  HOLD UP THE VISITOR PHONE", a pad's button, on touch the words alone); the phone held up at the reader signs in
+///   (FrontRoomsMapWorld.TickRaiseSignIn, every frame in play), and the sign-in stores the route as before. The set piece's beat
+///   (SetPiecePlaying, Walk..Leave) is the floor check: Unlock lobby door made then waits until it stops, at most 30 s
+///   (SetReceptionFloorCheck); the terminal keeps set 20 until the raise signs in (SetReceptionRaiseGate), so set 21's MAIN confirms it. -raiseSignInOff (desktop, Editor) gives stage 2's sign-in back. Events CSV: "sign-in refused",
+///   "signed in by raise", "lobby door held", "lobby door released".
 /// </summary>
 public sealed partial class FrontRooms3DGame
 {
@@ -119,6 +126,45 @@ public sealed partial class FrontRooms3DGame
     }
 
     // The run's switches: the profile, then the tools' command line (desktop and the Editor).
+    // One door (Red 2026-12-18): on in every build; -receptionTwoDoors in the Editor and a desktop player gives E2 back (A/B).
+    static bool ReceptionOneDoorNow()
+    {
+#if UNITY_EDITOR || UNITY_STANDALONE
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-receptionTwoDoors") >= 0) return false;
+#endif
+        return true;
+    }
+
+    // Stage 2 (Red 2026-12-18 / 12-19, the notes' section 11): the terminal unlocks E1 with the stair key in the hand, no door key, no
+    // cabinet; on in every build. -receptionDoorKey in the Editor and a desktop player gives the door key's flow back (A/B; its words
+    // read the terminal's now).
+    static bool ReceptionTerminalUnlockNow()
+    {
+#if UNITY_EDITOR || UNITY_STANDALONE
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-receptionDoorKey") >= 0) return false;
+#endif
+        return true;
+    }
+
+    // Stage 3 (Red 2026-12-19 "做第三步"; 教程设计's OP3): the raise signs in at the terminal, on in every build with the terminal's
+    // unlock. -raiseSignInOff in the Editor and a desktop player gives stage 2's sign-in back (E opens the terminal, the pass signs in).
+    static bool ReceptionRaiseSignInNow()
+    {
+#if UNITY_EDITOR || UNITY_STANDALONE
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-raiseSignInOff") >= 0) return false;
+#endif
+        return true;
+    }
+
+    /// <summary>Stage 3 (OP3): the terminal's prompt once E was refused before the raise (叙事设计's signed row, 12-19).</summary>
+    public const string ReceptionHoldUpWords = "HOLD UP THE VISITOR PHONE";
+
+    // Stage 3: the raise signs in this run (the terminal's unlock, not -raiseSignInOff); E was refused once (the prompt names the raise).
+    bool receptionRaiseSignIn, receptionRaiseAsked;
+
+    /// <summary>{LOBBY_DOOR} (stage 2, FrontRooms3DGame.Anomalies.cs GuardToken): the map's word, an English key.</summary>
+    string ReceptionLobbyDoorWord => map != null ? map.LobbyDoorWord : FrontRoomsMapWorld.LobbyDoorLockedWord;
+
     void ReceptionSwitches(FrontRoomsLevelProfile profile, out bool doors, out bool gate, out bool signIn,
         out FrontRoomsLevelProfile.ReceptionReadRepeat repeat, out string why)
     {
@@ -154,6 +200,7 @@ public sealed partial class FrontRooms3DGame
         // The floor-1 set piece behind the reception's glass (FrontRooms3DGame.SetPiece.cs), with the station just held.
         SetPieceRunBegin();
         receptionOn = false;
+        receptionRaiseSignIn = receptionRaiseAsked = false;
         receptionCloseUp = receptionLook = 0f;
         receptionUnlockAt = -1f;
         receptionCloseUpOpen = false;
@@ -176,7 +223,8 @@ public sealed partial class FrontRooms3DGame
         var readBefore = gate && repeat == FrontRoomsLevelProfile.ReceptionReadRepeat.OncePerLaunch && receptionReadThisLaunch;
         // The guard's phone lies on the guard's desk where the phone is in the build and the sign-in stands (-signInOff: in the hand).
         var loosePhone = signIn && FrontRoomsPhoneLink.Phone != null && FrontRoomsPhoneHost.WillRun;
-        receptionOn = doors && map.SetReception(true, gate && !readBefore, signIn, loosePhone);
+        // One door (Red 2026-12-18, "第一个房间的时候不应该有2道门"): E2 a wall, E1 the reception's way out (-receptionTwoDoors: both, as before).
+        receptionOn = doors && map.SetReception(true, gate && !readBefore, signIn, loosePhone, ReceptionOneDoorNow(), ReceptionTerminalUnlockNow());
         if (!receptionOn)
         {
             // Never a shut cabinet without the reception's terminal: its keys go on their hooks now.
@@ -208,9 +256,24 @@ public sealed partial class FrontRooms3DGame
         map.ReceptionDoorTried += OnReceptionDoorTried;
         map.ReceptionUnlockedBy -= OnReceptionUnlocked;
         map.ReceptionUnlockedBy += OnReceptionUnlocked;
+        map.ReceptionReleaseRefused -= OnReceptionReleaseRefused;
+        map.ReceptionReleaseRefused += OnReceptionReleaseRefused;
+        map.ReceptionRaiseSignedIn -= OnReceptionRaiseSignedIn;
+        map.ReceptionRaiseSignedIn += OnReceptionRaiseSignedIn;
+        map.ReceptionReleaseHeldSet -= OnReceptionReleaseHeld;
+        map.ReceptionReleaseHeldSet += OnReceptionReleaseHeld;
+        map.ReceptionHoldEnded -= OnReceptionHoldEnded;
+        map.ReceptionHoldEnded += OnReceptionHoldEnded;
+        receptionRaiseSignIn = receptionOn && map.ReceptionTerminalUnlock && ReceptionRaiseSignInNow();
+        receptionRaiseAsked = false;
         var l = stationPlan.layout;
-        Log("RECEPTION · E1 " + l.e1In + "-" + l.e1Out + " and E2 " + l.e2In + "-" + l.e2Out + " are doors on one lock; "
-            + (map.KeysInCabinet ? "both keys hang in the wall key cabinet, " + (map.CabinetShutNow ? "shut until the sign-in at the terminal" : "open")
+        Log("RECEPTION · " + (map.ReceptionOneDoor ? "E1 " + l.e1In + "-" + l.e1Out + " is the one door (E2 " + l.e2In + "-" + l.e2Out + " a wall)"
+                + (map.LessonCloset != null ? ", the lesson closet facing the set piece's glass" : "") + "; "
+                : "E1 " + l.e1In + "-" + l.e1Out + " and E2 " + l.e2In + "-" + l.e2Out + " are doors on one lock; ")
+            + (map.ReceptionTerminalUnlock ? "the terminal unlocks it with the stair key in hand (no door key, no cabinet; the stair key on its plate)"
+                + (map.ReceptionTerminal != null ? " (the terminal on the guard's desk behind the counter, content set " + map.ReceptionTerminal.ContentKey + ")" : " (no terminal: the stair key's take unlocks)")
+                + (map.LoosePhoneWaiting ? "; the guard's phone lies on the guard's desk beside the keyboard, no phone until it is taken" : "")
+              : map.KeysInCabinet ? "both keys hang in the wall key cabinet, " + (map.CabinetShutNow ? "shut until the sign-in at the terminal" : "open")
                 + (map.ReceptionTerminal != null ? " (the terminal on the guard's desk behind the counter, content set " + map.ReceptionTerminal.ContentKey + ")" : " (no terminal)")
                 + (map.LoosePhoneWaiting ? "; the guard's phone lies on the guard's desk beside the keyboard, no phone until it is taken" : "")
                 : "the door key lies on the counter")
@@ -224,6 +287,15 @@ public sealed partial class FrontRooms3DGame
     // Every frame of map play (Playing or a close-up): count the read while it is pending.
     void UpdateReception()
     {
+        // Stage 3 (OP3 / OP4): the raise at the reader signs in; the set piece's beat is the floor check that holds Unlock lobby door.
+        if (receptionOn && map != null && phase == Phase.Playing)
+        {
+            map.SetReceptionRaiseGate(receptionRaiseSignIn && FrontRoomsPhoneLink.Present);
+            if (map.ReceptionRaiseGate && cam != null)
+                map.TickRaiseSignIn(FrontRoomsPhoneLink.Raised, cam.transform.position, Time.deltaTime);
+            // OP4: the floor check is the set piece's SetPiecePlaying (Walk..Leave, 一楼遭遇's one definition); any stop ends it, a skip too.
+            map.SetReceptionFloorCheck(SetPiecePlaying, Time.deltaTime);
+        }
         // Red 2026-12-09: the unlock is made inside the terminal's close-up (the world paused). Since Red moved the terminal behind the
         // counter its reader faces away from the cabinet, so (教程设计 (c), 12-09) the cabinet unlatches the moment the close-up shuts
         // (CabinetUnlatched: the hook for 声音设计's solenoid sound from the cabinet, behind the reader; silent until that lands) and its door swings the first time its face is
@@ -363,13 +435,40 @@ public sealed partial class FrontRooms3DGame
         Log("RECEPTION · the door key refused before the read (" + FrontRoomsMapWorld.ReceptionReadPrompt + ") at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s");
     }
 
+    void OnReceptionReleaseRefused()
+    {
+        Event("lobby door refused", "no stair key in hand");
+        Log("RECEPTION · Unlock lobby door refused at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s after Space: no stair key in hand (signed in)");
+    }
+
+    void OnReceptionRaiseSignedIn()
+    {
+        Event("signed in by raise", receptionRaiseAsked ? "after E was refused" : "before any E");
+        Log("RECEPTION · the visitor phone held up at the reader: signed in at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture)
+            + " s after Space (the CRT's Authenticating... VISITOR confirmed.)");
+    }
+
+    void OnReceptionReleaseHeld()
+    {
+        Event("lobby door held", "floor check in progress (" + SetPieceNow + ")");
+        Log("RECEPTION · Unlock lobby door made during the floor check (the set piece's " + SetPieceNow + ") at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture)
+            + " s after Space: E1 waits for its end, at most " + FrontRoomsMapWorld.ReleaseHoldCap.ToString("0", CultureInfo.InvariantCulture) + " s");
+    }
+
+    void OnReceptionHoldEnded(bool byCap)
+    {
+        Event("lobby door released", byCap ? "the floor check's cap" : "the floor check ended");
+        Log("RECEPTION · E1 released after the floor check at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s after Space ("
+            + (byCap ? "the " + FrontRoomsMapWorld.ReleaseHoldCap.ToString("0", CultureInfo.InvariantCulture) + " s cap" : "the beat at " + SetPieceNow) + ")");
+    }
+
     void OnReceptionDoorTried(FrontRoomsMapWorld.Door door, Vector3 lockPoint) =>
         Event("tried reception locked", ReceptionDoorName(door) + (map.DoorKeyHeld ? " (door key in hand)" : ""));
 
     void OnReceptionUnlocked(FrontRoomsMapWorld.Door door)
     {
         receptionUnlockAt = elapsed;
-        Event("reception unlocked", ReceptionDoorName(door) + " by the door key");
+        Event("reception unlocked", ReceptionDoorName(door) + (map != null && map.ReceptionTerminalUnlock ? " at the terminal (stair key in hand)" : " by the door key"));
         Log("RECEPTION · unlocked at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s after Space (" + ReceptionDoorName(door)
             + "; both doors, the door key left in the lock); the onboarding's clock starts now (" + FrontRoomsMapHunter.StationExploreCells + " cells or "
             + FrontRoomsMapHunter.StationSendSeconds.ToString("0", CultureInfo.InvariantCulture) + " s)");
@@ -390,11 +489,47 @@ public sealed partial class FrontRooms3DGame
     }
 
     // UpdateAim: the reception's terminal says E . SIGN IN until the sign-in (its READ target's prompt otherwise); null: not it.
-    string ReceptionTerminalPrompt(FrontRoomsInspectable target) =>
-        receptionOn && map != null && !map.ReceptionSignedIn && map.IsReceptionTerminalTarget(target) ? FrontRoomsLanguage.T(FrontRoomsMapWorld.TerminalSignInPrompt) : null;
+    string ReceptionTerminalPrompt(FrontRoomsInspectable target)
+    {
+        if (!receptionOn || map == null || map.ReceptionSignedIn || !map.IsReceptionTerminalTarget(target)) return null;
+        // Stage 3 (OP3): once E was refused, the prompt names the raise.
+        return receptionRaiseAsked && ReceptionRaiseWanted ? ReceptionRaisePrompt() : FrontRoomsLanguage.T(FrontRoomsMapWorld.TerminalSignInPrompt);
+    }
+
+    // Stage 3: the sign-in waits for the raise: the terminal's unlock with the raise on, the guard's phone in the hand, no sign-in yet.
+    bool ReceptionRaiseWanted => receptionOn && receptionRaiseSignIn && map != null && map.ReceptionNeedsRaise && FrontRoomsPhoneLink.Present;
+
+    // Stage 3 (OP3): "<the raise's input>  .  HOLD UP THE VISITOR PHONE", the input as the phone's own prompt row names it (PhoneChipWords:
+    // a keyboard's key, a pad's button); on touch the words alone (the touch layer's PHONE chip is the control).
+    string ReceptionRaisePrompt()
+    {
+        var mode = mobileTouch != null ? mobileTouch.Mode : FrontRoomsTouchControls.InputMode.Touch;
+        var device = (FrontRoomsHandheld.Active ? mode == FrontRoomsTouchControls.InputMode.Gamepad : FrontRoomsInput.PadInUse) ? 1
+            : !FrontRoomsHandheld.Active || mode == FrontRoomsTouchControls.InputMode.Keyboard ? 0 : 2;
+        var control = device == 1 ? FrontRoomsPhoneLink.PadName : device == 0 ? FrontRoomsPhoneLink.KeyName : null;
+        var words = FrontRoomsLanguage.T(ReceptionHoldUpWords);
+        return string.IsNullOrEmpty(control) ? words : control + "  ·  " + words;
+    }
+
+    // Stage 3 (OP3), asked by the close-up's commit (FrontRooms3DGame.cs): E on the reception's terminal before the raise is refused and
+    // the prompt names the raise from then on. True swallows the press (E, a pad's A and a touch tap all commit there).
+    bool ReceptionRefusesInspect(FrontRoomsInspectable t)
+    {
+        if (!ReceptionRaiseWanted || !map.IsReceptionTerminalTarget(t)) return false;
+        if (!receptionRaiseAsked)
+        {
+            receptionRaiseAsked = true;
+            Event("sign-in refused", "hold up the visitor phone");
+            Log("RECEPTION · E on the terminal refused at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s after Space: the raise signs in (\"" + ReceptionHoldUpWords + "\")");
+        }
+        return true;
+    }
 
     void OnReceptionSignedIn()
     {
+        // Stage 2 (教程设计 section 3c, 叙事设计's memo 0): the sign-in puts this floor's way to the EXIT on the phone, the station plan the
+        // placard's read stored before (D1 gone).
+        if (map != null && map.ReceptionTerminalUnlock) OnPhoneReceptionRead();
         Event("signed in", map != null && map.ReceptionPlanRead ? "after the read" : map != null && map.ReceptionReadGate ? "read asked" : "no read asked");
         Log("RECEPTION · signed in at the terminal at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s after Space (the guard's phone registered)");
     }
@@ -473,7 +608,7 @@ public sealed partial class FrontRooms3DGame
         // TWO-KEYS (RG7, parity): the padlock with the door key's tag and its own line 2 on every input: LOCKED / KEY AT SECURITY
         // DESK without the door key, E . UNLOCK / DOOR KEY with it (FrontRoomsKeyHud.SetAimReceptionDoor)
         if (aimKind != FrontRoomsMapWorld.AimKind.Locked && aimKind != FrontRoomsMapWorld.AimKind.LockedHaveKey) return false;
-        keyHud.SetAimReceptionDoor(HudIdentity(FrontRoomsMapWorld.DoorKeyZone), aimKind == FrontRoomsMapWorld.AimKind.LockedHaveKey);
+        keyHud.SetAimReceptionDoor(HudIdentity(FrontRoomsMapWorld.DoorKeyZone), aimKind == FrontRoomsMapWorld.AimKind.LockedHaveKey, map.ReceptionReleaseHeld);
         return true;
     }
 
@@ -653,7 +788,7 @@ public sealed partial class FrontRooms3DGame
             case AutoReception.Idle:
                 if (inStartRooms || !map.InStation(here) || (here == startDoorCell && Vector3.Dot(feet - startDoorPoint, AutoExitNorthOf(feet)) < 2.2f)) return;
                 if (map.ReceptionUnlocked) { AutoReceptionGo(AutoReception.Done); return; }
-                autoReceptionCabinet = map.KeysInCabinet;
+                autoReceptionCabinet = map.KeysInCabinet || map.ReceptionTerminalUnlock;
                 if (!autoReceptionCabinet) AutoReceptionGo(AutoReception.KeyWalk);
                 else AutoReceptionGo(map.LoosePhoneWaiting ? AutoReception.PhoneWalk : AutoReceptionAfterPhone());
                 return;
@@ -707,7 +842,8 @@ public sealed partial class FrontRooms3DGame
 
     // The desk walk after the guard's phone: the terminal until signed in, then the cabinet (the door key refuses before the read,
     // which sends the walk to the placard and back, as on the counter).
-    AutoReception AutoReceptionAfterPhone() => map.CabinetUnlockedNow ? AutoReception.KeyWalk : AutoReception.SignWalk;
+    AutoReception AutoReceptionAfterPhone() => map.ReceptionTerminalUnlock ? (map.ReceptionUnlocked ? AutoReception.Done : AutoReception.SignWalk)
+        : map.CabinetUnlockedNow ? AutoReception.KeyWalk : AutoReception.SignWalk;
 
     void AutoReceptionPhoneFace()
     {
@@ -768,6 +904,29 @@ public sealed partial class FrontRooms3DGame
         var eye = rig != null ? rig.BaseEye.position : cam.transform.position;
         var side = AutoInFrontOfCounter() ? "the visitor's side" : "behind the counter (the guard's side)";
         var reach = map.ReceptionTerminalPoint(out var screenAt, out _) ? AutoF(Vector3.Distance(eye, screenAt)) + " m from the screen" : "no screen";
+        if (map.ReceptionTerminalUnlock)
+        {
+            // Stage 3 (OP3): the raise from where the run reads the terminal (the harness holds up no phone: the map's own count, at once).
+            var raiseOk = true;
+            var raiseSays = "";
+            if (receptionRaiseSignIn && map.ReceptionNeedsRaise)
+            {
+                raiseOk = map.RaiseReaches(eye) && map.TickRaiseSignIn(true, eye, FrontRoomsMapWorld.RaiseSignInSeconds);
+                raiseSays = raiseOk ? "signed in by the raise from the reader's stand; " : "the raise would NOT reach the reader from the stand; ";
+            }
+            // Stage 2: the sign-in, then Unlock lobby door as the tools make it (the stair key is the station walk's, later in the run).
+            var refusedFirst = !map.ReleaseReceptionForTools(true) && !map.ReceptionUnlocked;
+            var released = map.ReleaseReceptionForTools(false) || map.ReceptionUnlocked;
+            var okRelease = aimOk && raiseOk && map.ReceptionSignedIn && released && (map.HoldsKeyKind(FrontRoomsKeyKind.Stair) || refusedFirst)
+                && (terminal == null || terminal.ContentKey == FrontRoomsMapWorld.TerminalSetUnlock);
+            AutoStationCheck(okRelease, "reception (stage 2): " + raiseSays + "signed in at the terminal with the guard's phone in hand; Unlock lobby door "
+                + (refusedFirst ? "refused without the stair key, then made by the tools' path" : "made with the stair key in hand") + " (the harness never opens its close-up): the aim read "
+                + autoReceptionAim + " from " + side + ", " + reach + "; " + (terminal == null ? "NO terminal" : "content set " + terminal.ContentKey) + ", signed in "
+                + map.ReceptionSignedIn + ", E1 " + (map.ReceptionUnlocked ? "unlocked" : "still LOCKED"));
+            if (!map.ReceptionUnlocked) map.UnlockReceptionForTools();
+            AutoReceptionGo(AutoReception.Done);
+            return;
+        }
         var shutBefore = map.CabinetShutNow;
         var unlocked = map.UnlockCabinetForTools();
         var ok = aimOk && unlocked && map.ReceptionSignedIn && shutBefore && map.CabinetOpenPending
@@ -883,7 +1042,7 @@ public sealed partial class FrontRooms3DGame
             && door != null && map.IsUnlockedForTools(door) && (other == null || map.IsUnlockedForTools(other))
             && autoReceptionAim.StartsWith("\"" + FrontRoomsMapWorld.UnlockPrompt + "\"", StringComparison.Ordinal);
         AutoStationCheck(ok, "reception: E1's door unlocked with the door key: the aim read " + autoReceptionAim + "; E turned it (the unlock shot seen " + autoReceptionShot + "), ReceptionUnlockedBy "
-            + autoReceptionUnlocks + "x, both doors unlocked (E1 " + (door != null && map.IsUnlockedForTools(door)) + ", E2 " + (other == null ? "not built" : map.IsUnlockedForTools(other).ToString())
+            + autoReceptionUnlocks + "x, both doors unlocked (E1 " + (door != null && map.IsUnlockedForTools(door)) + ", E2 " + (map.ReceptionOneDoor ? "a wall (one door)" : other == null ? "not built" : map.IsUnlockedForTools(other).ToString())
             + "), the key left in the lock (held " + map.DoorKeyHeld + "), the leaf at " + (door != null ? AutoF(door.angle, "0") : "-") + " deg " + AutoF(after) + " s after E; the onboarding's clock from "
             + AutoF(receptionUnlockAt, "0.0") + " s");
         if (!map.ReceptionUnlocked) map.UnlockReceptionForTools();

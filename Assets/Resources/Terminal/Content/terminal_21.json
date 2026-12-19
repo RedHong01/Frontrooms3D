@@ -1,5 +1,5 @@
 {
- "_about": "Signed by narrative design (叙事设计, account B, local_12e8bc8c, 2026-12-11) from level design's 12-09 placeholders (account A, local_6d3db2ae) for Red's reception desk, on tutorial design's beats (research/tutorial/10_proposal.md section 3b), and Red's answer relayed by tutorial design: the cabinet locked at first and unlocked by an unlock step inside the computer (MAP_GENERATION.md 'Reception gate'; FrontRoomsMapWorld.ReceptionDesk.cs). Narrative design owns this file and replaces it whole; plain ASCII; the shape is interoffice.json's. Set 20 shows while the last guard's phone (the VISITOR) still lies on the guard's desk behind the counter; set 21 with it in the hand, where opening memo 0 (the visitor's pass) signs in and opening memo 1 (Unlock key cabinet) unlocks the cabinet, so those two stay first and in that order in set 21; it stays after the unlock (one set with the phone in the hand, so the phone files each memo once). The two building memos are interoffice.json's, word for word. Layout limits (the C20 block type, 80 cells): MAIN headline at most 6 characters, its second line at most 8. Languages: WorldText/<code>/Terminal/Content/ copies built by narrative's build_terminal_langs.py. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows).",
+ "_about": "Signed by narrative design (叙事设计). 2026-12-11 (account B, local_12e8bc8c) from level design's 12-09 placeholders for Red's reception desk; 2026-12-19 (account E, local_36726157) for the first room's stages 2 and 3 (Red 12-18 ~23:00 and 12-19 00:01 in the course chat local_bfb187e4: one door, unlocked from this terminal, only with the stair key in hand; 关卡设计's fork local_9109f949, ~/FrontRoomsMapWork/notes/floor1_start_group_plan.md section 11; 教程设计's research/tutorial/10_proposal.md section 3c, OP3 and OP4; stage 3 on Red's 12-19 「做第三步」 in the fork's chat). Narrative design owns this file and replaces it whole; plain ASCII; the shape is interoffice.json's. Set 20 shows while the last guard's phone (the VISITOR) still lies on the guard's desk behind the counter; set 21 with it in the hand. Holding the VISITOR up to this terminal signs in (stage 3; the HUD says HOLD UP THE VISITOR PHONE until then, and set 20 memo 0's message says so on MAIN's message row; at the sign-in set 21 replaces set 20 and memo 0's message, Authenticating... VISITOR confirmed., is the CRT's confirmation); memo 0 is the visitor's pass, and opening memo 1 (Unlock lobby door) unlocks the lobby door (E1) when the stair key is in the hand, unless the set piece's floor check holds the release; those two stay first and in that order. One verb, UNLOCK, on the door (LOCKED  .  UNLOCK AT TERMINAL), the menu and the page. No cabinet, hook or door key on floor 1 since stage 2: the stair key is the floor's only key, on its plate behind the desk, and opens only the EXIT. The two building memos are interoffice.json's, except that D.K.'s drops the sign-in-and-out and sign-out lines here (no register or sign-out sheet on floor 1). Layout limits (the C20 block type, 80 cells): MAIN headline at most 6 characters, its second line at most 8. Languages: WorldText/<code>/Terminal/Content/ copies built by narrative's build_reception_langs.py. Memo 5, Call hall desk (TR14, 12-17; keep it the 6th memo: FrontRooms3DGame.SetPiece.cs SetPieceDialMemo): {LINE_214} is the game's token (Ringing. or No answer., table rows). Memo 1's STATE {LOBBY_DOOR} is the game's token too: 'Locked. Take the stair key first.' until the lobby door is unlocked, 'Floor check in progress. The door unlocks after the check.' while the set piece's floor check holds the release, 'Unlocked.' after (table rows; the terminal lays the page out again after MemoRead). The raise signs in and stores this floor's route on the phone (stage 3), so memo 0 and memo 1 both say so.",
  "program": "VISITOR REGISTER",
  "titles": {
   "main": "Main Menu",
@@ -18,9 +18,9 @@
  },
  "memos": [
   {
-   "index": "Sign in",
+   "index": "Visitor pass",
    "date": "{DATE_NOW}",
-   "message": "Sign in with your VISITOR.",
+   "message": "Authenticating... VISITOR confirmed.",
    "head": [
     {
      "label": "PASS:",
@@ -37,38 +37,36 @@
    ],
    "body": [
     "You are signed in. The VISITOR phone is registered to you.",
+    "This floor's way to the EXIT is now on your VISITOR.",
     "",
-    "Next: Unlock key cabinet, on the main menu.",
+    "Next: take the stair key from its plate beside the fire panel, behind this desk,",
+    "then choose Unlock lobby door on the main menu.",
     "",
     "Evacuation: on every floor find the EXIT to Stair A and go down.",
-    "Stair A is the way down.",
-    "Read the posted evacuation plan with the VISITOR in hand:",
-    "the plan copies to it."
+    "Stair A is the way down."
    ],
    "sign": "Security"
   },
   {
-   "index": "Unlock key cabinet",
+   "index": "Unlock lobby door",
    "date": "{DATE_NOW}",
-   "message": "Unlock the key cabinet behind this desk.",
+   "message": "Unlock the lobby door, with the stair key in hand.",
    "head": [
     {
-     "label": "CAB.:",
-     "value": "Key cabinet 1, wall behind the desk"
+     "label": "DOOR:",
+     "value": "Lobby door"
     },
     {
      "label": "STATE:",
-     "value": "Unlocked {CLOCK}"
+     "value": "{LOBBY_DOOR}"
     }
    ],
    "body": [
-    "Key cabinet 1 is unlocked. Its door opens when you leave the terminal.",
+    "After hours, visitors leave by Stair A.",
+    "The lobby door unlocks only while you hold the stair key.",
     "",
-    "Take your keys:",
-    "  Hook 8   Lobby doors, round tag.",
-    "  Hook 11  Stair A, long tag.",
-    "",
-    "The lobby doors lead out to the floor. Stair A is the way down."
+    "The stair key is the only key on this floor. It opens only the EXIT.",
+    "This floor's way to the EXIT is now on your VISITOR."
    ],
    "sign": "Security"
   },
@@ -124,9 +122,7 @@
    ],
    "body": [
     "After hours the main entrance is locked.",
-    "Please sign in and out at the security desk.",
-    "",
-    "All keys must be signed out.",
+    "Visitors sign in at the security desk.",
     "",
     "Security tours the building once an hour, 2300 to 0700."
    ],
@@ -187,28 +183,28 @@
  "list": {
   "heading": "Key register      Desk: MAIN ENTRANCE      Date: {DATE_NOW}",
   "columns": [
-   "Hook",
+   "No.",
    "Key",
    "Level",
    "Tag",
-   "Status"
+   "Where"
   ],
   "jobs": [
    {
-    "job": "08",
-    "document": "Lobby doors (opens the reception)",
-    "owner": "Level 0",
-    "pages": "Round",
-    "status": "Locked",
-    "message": "Hangs on hook 8 of the key cabinet behind this desk."
-   },
-   {
-    "job": "11",
-    "document": "Stair A (the way down)",
+    "job": "01",
+    "document": "Stair A (opens only the EXIT)",
     "owner": "Level 0",
     "pages": "Long",
-    "status": "Locked",
-    "message": "Hangs on hook 11 of the key cabinet behind this desk."
+    "status": "By fire panel",
+    "message": "The only key on this floor. It hangs on the plate beside the fire panel."
+   },
+   {
+    "job": "--",
+    "document": "Lobby door (no key)",
+    "owner": "Level 0",
+    "pages": "--",
+    "status": "This terminal",
+    "message": "The lobby door has no key. It is unlocked from this terminal."
    },
    {
     "job": "--",

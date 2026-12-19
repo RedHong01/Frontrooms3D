@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, ru (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows).",
+  "_about": "VISITOR REGISTER, ru (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows).",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "Главное меню",
@@ -18,9 +18,9 @@
   },
   "memos": [
     {
-      "index": "Отметиться",
+      "index": "Пропуск посетителя",
       "date": "{DATE_NOW}",
-      "message": "Отметиться с помощью VISITOR.",
+      "message": "Проверка подлинности... VISITOR подтверждён.",
       "head": [
         {
           "label": "Проп.:",
@@ -37,38 +37,36 @@
       ],
       "body": [
         "Вы отмечены. Телефон VISITOR зарегистрирован на вас.",
+        "Путь к ВЫХОДУ на этом этаже теперь в вашем VISITOR.",
         "",
-        "Далее: Отпереть шкаф для ключей, в главном меню.",
+        "Далее: возьмите ключ от лестницы со щитка рядом с пожарным пультом за этим столом,",
+        "затем выберите в главном меню Отпереть дверь вестибюля.",
         "",
         "Эвакуация: на каждом этаже найдите ВЫХОД на лестницу A и спуститесь.",
-        "Лестница A ведёт вниз.",
-        "Прочтите вывешенный план эвакуации, держа VISITOR в руке:",
-        "план скопируется в него."
+        "Лестница A ведёт вниз."
       ],
       "sign": "Охрана"
     },
     {
-      "index": "Отпереть шкаф для ключей",
+      "index": "Отпереть дверь вестибюля",
       "date": "{DATE_NOW}",
-      "message": "Отпереть шкаф для ключей за этим столом.",
+      "message": "Отпереть дверь вестибюля, держа в руке ключ от лестницы.",
       "head": [
         {
-          "label": "Шкаф:",
-          "value": "Шкаф для ключей № 1, стена за столом"
+          "label": "Дверь:",
+          "value": "Дверь вестибюля"
         },
         {
           "label": "Сост.:",
-          "value": "Отперт в {CLOCK}"
+          "value": "{LOBBY_DOOR}"
         }
       ],
       "body": [
-        "Шкаф для ключей № 1 отперт. Его дверца откроется, когда вы выйдете из терминала.",
+        "В нерабочее время посетители выходят по лестнице A.",
+        "Дверь вестибюля отпирается, только когда ключ от лестницы у вас в руке.",
         "",
-        "Возьмите ключи:",
-        "  Крючок 8   Двери вестибюля, круглая бирка.",
-        "  Крючок 11  Лестница A, длинная бирка.",
-        "",
-        "Двери вестибюля выводят на этаж. Лестница A ведёт вниз."
+        "На этом этаже только один ключ: от лестницы. Он открывает только ВЫХОД.",
+        "Путь к ВЫХОДУ на этом этаже теперь в вашем VISITOR."
       ],
       "sign": "Охрана"
     },
@@ -124,9 +122,7 @@
       ],
       "body": [
         "В нерабочее время главный вход заперт.",
-        "Отмечайтесь при входе и выходе на посту охраны.",
-        "",
-        "Выдача ключей только под роспись.",
+        "Посетители отмечаются на посту охраны.",
         "",
         "Охрана обходит здание раз в час, с 2300 до 0700."
       ],
@@ -187,28 +183,28 @@
   "list": {
     "heading": "Журнал ключей      Пост: ГЛАВНЫЙ ВХОД      Дата: {DATE_NOW}",
     "columns": [
-      "Крюч.",
+      "№",
       "Ключ",
       "Этаж",
       "Бирка",
-      "Состояние"
+      "Где"
     ],
     "jobs": [
       {
-        "job": "08",
-        "document": "Двери вестибюля (путь на этаж)",
-        "owner": "Этаж 0",
-        "pages": "Круглая",
-        "status": "Заперт",
-        "message": "Висит на крючке 8 в шкафу для ключей за этим столом."
-      },
-      {
-        "job": "11",
-        "document": "Лестница A (путь вниз)",
+        "job": "01",
+        "document": "Лестница A (только ВЫХОД)",
         "owner": "Этаж 0",
         "pages": "Длинная",
-        "status": "Заперт",
-        "message": "Висит на крючке 11 в шкафу для ключей за этим столом."
+        "status": "У пульта",
+        "message": "Единственный ключ на этаже. Висит на щитке рядом с пожарным пультом."
+      },
+      {
+        "job": "--",
+        "document": "Дверь вестибюля (без ключа)",
+        "owner": "Этаж 0",
+        "pages": "--",
+        "status": "Этот терминал",
+        "message": "У двери вестибюля нет ключа. Её отпирают с этого терминала."
       },
       {
         "job": "--",

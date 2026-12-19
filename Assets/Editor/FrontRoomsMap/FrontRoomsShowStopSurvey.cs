@@ -91,7 +91,7 @@ using UnityEngine;
 /// cells off its route, and how many such cells.
 /// It touches nothing outside its own temporary objects, as the interaction tests: the maps, bodies and profile copies it makes are
 /// released and destroyed and the render settings put back; each hunter is sent Away after its hold;
-/// FrontRoomsTerritoryLamps.Current is left on its last instance, switched off, as those tests leave it. No prefs. Nothing is drawn
+/// FrontRoomsRelayTraces.Current is let go (CS5: the show stop reads the wall traces; GalleryForTools back to null), as those tests do. No prefs. Nothing is drawn
 /// but by each point's own hunter, so the numbers repeat run to run. Not modelled: floor 1's start group (the ForStation ladder);
 /// the wall arrows (no cue driver is bound: rule 1 and the first send's keep-clear way read the walking route toward the leg's
 /// target); the player's walk during the arrive delay before the hold
@@ -462,7 +462,7 @@ public static class FrontRoomsShowStopSurvey
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var tally = new Tally(speeds.Length);
         var roots = new List<GameObject>();
-        FrontRoomsTerritoryLamps t = null;
+        FrontRoomsRelayTraces t = null;
         var name = "seed " + seed + (shipped ? " (the profile's own)" : "");
         try
         {
@@ -499,7 +499,10 @@ public static class FrontRoomsShowStopSurvey
             world.Begin(eye, true);
             Physics.SyncTransforms();
             tally.maps++;
-            t = new FrontRoomsTerritoryLamps(world) { Enabled = true };
+            // CS5: the show stop reads the run's wall traces; the run's gallery stood for as none, so it runs here.
+            t = world.gameObject.AddComponent<FrontRoomsRelayTraces>();
+            t.BindForTools(world);
+            FrontRoomsRelayTraces.GalleryForTools = false;
             var body = FrontRoomsMapInteractionTests.SurveyBody(roots, "SHOW STOP SURVEY / player " + seed);
 
             // The legs, worked out over the chunks round the door and both targets (a path field reads built cells only); the
@@ -675,7 +678,8 @@ public static class FrontRoomsShowStopSurvey
             if (t != null)
             {
                 t.Reset();
-                t.Enabled = false;
+                t.Unbind();
+                FrontRoomsRelayTraces.GalleryForTools = null;
             }
             foreach (var r in roots)
             {

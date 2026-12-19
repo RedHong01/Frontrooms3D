@@ -1090,15 +1090,19 @@ public static class FrontRoomsWayfindingTests
         var hunter = new FrontRoomsMapHunter(world, new FrontRoomsHunterTuning { sightRange = 0f }, null, null, 7);
         var driver = root.AddComponent<FrontRoomsWayCueDriver>();
         var reduce = FrontRoomsWayCueDriver.ReduceMotionForTools;
+        var t0Motion = FrontRoomsWayCueDriver.T0Motion;
         try
         {
             FrontRoomsWayCueDriver.ReduceMotionForTools = false;
+            // The checks pin the timing before T0 (FrontRoomsCueTiming); T0's own block runs near their end (2026-12-19).
+            FrontRoomsWayCueDriver.T0Motion = false;
             driver.Bind(world, hunter);
             DriverChecks(world, hunter, driver);
         }
         finally
         {
             FrontRoomsWayCueDriver.ReduceMotionForTools = reduce;
+            FrontRoomsWayCueDriver.T0Motion = t0Motion;
             driver.Unbind();
         }
     }
@@ -1661,6 +1665,182 @@ public static class FrontRoomsWayfindingTests
                 + "); the key taken with no EXIT leaves no target and every cell at 0 (" + noTarget + "); the last fade keeps the turned dir (texel " + fade + ", m1), then (0, 0, 0, 0) (" + restOk + ")");
             driver.WarnStageForTools(0);
             Until(driver.Clock + .5f);
+        }
+
+        // T0 (Red 2026-12-19, Documentation/Course/CHASE_SIGNALS_RESEARCH.md 2.2 T0): the springs' timing on the existing slices.
+        // A stage turn clicks at +0.07 / +0.14 / +0.21 s, each cell 0-0.08 s late; the full arrow bounces 3 -> 2 -> 3 (0.3 of the
+        // slice on a stage turn, the whole slice on the wave's); a held cell jitters by the stage only (12 deg x 0.2 / 0.5 / 1 =
+        // 0.08 / 0.2 / 0.4 of the slice, toward 60 deg); the wave runs at 8-12 m/s, each cell +-0.04 s; nothing of the bounce or
+        // the jitter under Reduce Motion; the states the tools read (StateOf) are the same slices.
+        {
+            FrontRoomsWayCueDriver.T0Motion = true;
+            try
+            {
+                driver.ResetForTools();
+                driver.SetStationTarget(tv, -1);
+                eye.position = world.CellCenter(player);
+                driver.TickForTools(Dt);
+                FrontRoomsWayfinding.RoomSet(world, player, room);
+                var routedT0 = new List<GridCoord>();
+                foreach (var c in room) if (way.Route(c, out _)) routedT0.Add(c);
+                float MaxWobble(List<GridCoord> cells)
+                {
+                    var m = 0f;
+                    foreach (var c in cells) m = Mathf.Max(m, driver.WobbleForTools(c));
+                    return m;
+                }
+
+                // Stage 1: the clicks, the spread, the bounce.
+                var ts = driver.Clock;
+                driver.WarnStageForTools(1);
+                var firstAt = new Dictionary<GridCoord, float>();
+                var bounceMax = 0f;
+                var end = ts + .8f;
+                while (driver.Clock < end - 1e-5f)
+                {
+                    driver.TickForTools(.005f);
+                    foreach (var c in routedT0)
+                    {
+                        if (!firstAt.ContainsKey(c) && driver.StateOf(c) >= 1) firstAt[c] = driver.Clock - ts;
+                        bounceMax = Mathf.Max(bounceMax, driver.WobbleForTools(c));
+                    }
+                }
+                var firstLo = float.PositiveInfinity;
+                var firstHi = 0f;
+                foreach (var kv in firstAt) { firstLo = Mathf.Min(firstLo, kv.Value); firstHi = Mathf.Max(firstHi, kv.Value); }
+                var stageThree = All(routedT0, 3);
+                Check(routedT0.Count >= 4 && firstAt.Count == routedT0.Count && firstLo >= .07f - .006f && firstHi <= .07f + FrontRoomsWayCueDriver.T0StageSpread + .006f
+                    && firstHi - firstLo > .005f && stageThree && bounceMax > .25f && bounceMax <= FrontRoomsWayCueDriver.T0StageBounce + .005f,
+                    "T0 stage 1: first clicks between +" + F(firstLo) + " and +" + F(firstHi) + " s (0.07 + 0-0.08 by cell), all " + routedT0.Count + " cells on the full arrow by +0.8 s ("
+                    + stageThree + "); the bounce reaches " + F(bounceMax) + " of the slice toward 60 deg (0.3)");
+
+                // Stage 1 held: the jitter stays under 0.08 of the slice, shows (3, 2, w) in the texel, and the states stay 3.
+                var jitterMax = 0f;
+                var texelOk = true;
+                var texelSeen = false;
+                var heldThree = true;
+                end = driver.Clock + 3f;
+                while (driver.Clock < end - 1e-5f)
+                {
+                    driver.TickForTools(.01f);
+                    foreach (var c in routedT0)
+                    {
+                        var w = driver.WobbleForTools(c);
+                        jitterMax = Mathf.Max(jitterMax, w);
+                        if (driver.StateOf(c) != 3) heldThree = false;
+                        if (w <= .05f) continue;
+                        var jt = driver.TexelOf(c);
+                        texelSeen = true;
+                        if (jt.r != 3 || jt.g != 2 || Mathf.Abs(jt.b / 255f - w) > .01f) texelOk = false;
+                    }
+                }
+                var share1 = FrontRoomsWayCueDriver.T0JitterShare[1] * FrontRoomsWayCueDriver.T0JitterDegrees / 30f;
+                Check(jitterMax > .01f && jitterMax <= share1 + .002f && heldThree && texelOk,
+                    "T0 stage 1 jitter: at most " + F(jitterMax) + " of the slice (cap " + F(share1) + " = 12 deg x 0.2), the states stay 3 (" + heldThree + "), the texel (3, 2, w) ("
+                    + texelOk + ", seen " + texelSeen + ")");
+
+                // Stage 2: no new turn; the jitter's cap rises to 0.2 of the slice.
+                driver.WarnStageForTools(2);
+                var jitter2 = 0f;
+                var still = true;
+                end = driver.Clock + 3f;
+                while (driver.Clock < end - 1e-5f)
+                {
+                    driver.TickForTools(.01f);
+                    jitter2 = Mathf.Max(jitter2, MaxWobble(routedT0));
+                    if (!All(routedT0, 3)) still = false;
+                }
+                var share2 = FrontRoomsWayCueDriver.T0JitterShare[2] * FrontRoomsWayCueDriver.T0JitterDegrees / 30f;
+                Check(still && jitter2 > share1 * .5f && jitter2 <= share2 + .002f,
+                    "T0 stage 2: no click (" + still + "), jitter up to " + F(jitter2) + " of the slice (cap " + F(share2) + " = 12 deg x 0.5)");
+
+                // Reduce Motion: no jitter, the plain texel.
+                FrontRoomsWayCueDriver.ReduceMotionForTools = true;
+                var plainMax = 0f;
+                var plainTexel = true;
+                end = driver.Clock + 1f;
+                while (driver.Clock < end - 1e-5f)
+                {
+                    driver.TickForTools(.01f);
+                    plainMax = Mathf.Max(plainMax, MaxWobble(routedT0));
+                    foreach (var c in routedT0)
+                    {
+                        var pt = driver.TexelOf(c);
+                        if (pt.r != 2 || pt.g != 3 || pt.b != 255) plainTexel = false;
+                    }
+                }
+                FrontRoomsWayCueDriver.ReduceMotionForTools = false;
+                Check(plainMax == 0f && plainTexel, "T0 Reduce Motion: no jitter (max " + F(plainMax) + "), every texel the plain (2, 3, 255)");
+
+                driver.WarnStageForTools(0);
+                Until(driver.Clock + .6f);
+                var backT0 = OffZero() == 0;
+
+                // The chase: 8-12 m/s, each cell +-0.04 s; the room set turns at once and bounces a whole slice; the rows step after it.
+                var t3 = driver.Clock;
+                driver.HunterStateForTools(HunterState.Chase);
+                var v = driver.WaveSpeedForTools;
+                var arrivals = 0;
+                var spread = 0;
+                var arriveOk = true;
+                for (var s = 0; s < FrontRoomsWayfinding.Slots; s++)
+                {
+                    var c = way.CellAtSlot(s);
+                    var st = driver.WaveStepsForTools(c);
+                    var at = driver.ArriveAtForTools(c);
+                    if (st < 0 || float.IsInfinity(at)) continue;
+                    arrivals++;
+                    var ideal = t3 + st * MapGrid.CellSize / v;
+                    var dev = at - ideal;
+                    if (at < t3 - 1e-4f || dev > FrontRoomsWayCueDriver.T0WaveJitter + 1e-4f || (dev < -FrontRoomsWayCueDriver.T0WaveJitter - 1e-4f)) arriveOk = false;
+                    if (Mathf.Abs(dev) > .002f) spread++;
+                }
+                var waveBounce = 0f;
+                var earlyStep = false;
+                end = t3 + .3f;
+                while (driver.Clock < end - 1e-5f)
+                {
+                    driver.TickForTools(.005f);
+                    waveBounce = Mathf.Max(waveBounce, MaxWobble(routedT0));
+                    foreach (var c in routedT0) if (driver.StateOf(c) > 3) earlyStep = true;
+                }
+                var roomThree = All(routedT0, 3);
+                Until(t3 + 1.4f);
+                var stepped = false;
+                foreach (var c in routedT0) if (driver.SteppingForTools(c) && driver.StateOf(c) > 3) stepped = true;
+                for (var k = 0; k < 120 && !stepped; k++)
+                {
+                    driver.TickForTools(.01f);
+                    foreach (var c in routedT0) if (driver.StateOf(c) > 3) stepped = true;
+                }
+                Check(v >= FrontRoomsWayCueDriver.T0WaveSpeedMin && v <= FrontRoomsWayCueDriver.T0WaveSpeedMax && arrivals > 20 && arriveOk && spread > arrivals / 4
+                    && roomThree && !earlyStep && waveBounce >= .9f && (stepped || !way.PressureReachesPlayer) && backT0,
+                    "T0 wave: " + F(v) + " m/s (8-12), " + arrivals + " arrivals within +-0.04 s of steps x 3 m / v (" + arriveOk + ", " + spread + " moved), the room set on the full arrow by +0.3 s ("
+                    + roomThree + ") with a whole-slice bounce (" + F(waveBounce) + "), no step before it (" + !earlyStep + "), then the rows step (" + stepped + "; a door qualifies: "
+                    + way.PressureReachesPlayer + ")");
+
+                // Its end: the retract and the turn-back keep their timing (no bounce); every cell ends at 0 (G7).
+                var t4 = driver.Clock;
+                driver.HunterStateForTools(HunterState.Search);
+                var retractBounce = 0f;
+                end = t4 + FrontRoomsCueTiming.RetractWindow + FrontRoomsCueTiming.FlowLoop * FrontRoomsCueTiming.FlowClick + 3f * FrontRoomsCueTiming.TurnBackStep + .3f;
+                while (driver.Clock < end - 1e-5f)
+                {
+                    driver.TickForTools(.01f);
+                    for (var s = 0; s < FrontRoomsWayfinding.Slots; s++)
+                    {
+                        var c = way.CellAtSlot(s);
+                        if (driver.StateOf(c) < 3) retractBounce = Mathf.Max(retractBounce, driver.WobbleForTools(c));
+                    }
+                }
+                Check(OffZero() == 0 && driver.ActiveCells == 0 && retractBounce == 0f,
+                    "T0 retract: every cell back at 0 and none active (G7), nothing below the full arrow wobbles (" + F(retractBounce) + ")");
+            }
+            finally
+            {
+                FrontRoomsWayCueDriver.T0Motion = false;
+                FrontRoomsWayCueDriver.ReduceMotionForTools = false;
+            }
         }
         way.RelayDistance = real;
         report.costs.Add("driver: field " + way.Builds + " rebuilds, max " + F(way.MaxBuildMs) + " ms on the built test map; pressure " + way.PressureBuilds + " builds, max " + F(way.MaxPressureMs)

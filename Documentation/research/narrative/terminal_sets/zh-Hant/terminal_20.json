@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, zh-Hant (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand.",
+  "_about": "VISITOR REGISTER, zh-Hant (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language.",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "主選單",
@@ -20,7 +20,7 @@
     {
       "index": "訪客登記",
       "date": "{DATE_NOW}",
-      "message": "以訪客身分登記。",
+      "message": "請把 VISITOR 手機舉到本終端機前完成登記。",
       "head": [
         {
           "label": "地點:",
@@ -39,18 +39,19 @@
         "警衛的 VISITOR 手機就放在警衛台上。",
         "請先拿起手機：拿在手上，終端機才能使用。",
         "",
-        "然後登記，再為警衛台後方牆上的鑰匙櫃開鎖。"
+        "然後把手機舉到本終端機前完成登記。",
+        "大廳門在本終端機開鎖。"
       ],
       "sign": "警衛部"
     },
     {
-      "index": "鑰匙櫃開鎖",
+      "index": "大廳門開鎖",
       "date": "{DATE_NOW}",
-      "message": "為警衛台後方的鑰匙櫃開鎖。",
+      "message": "手拿樓梯鑰匙，為大廳門開鎖。",
       "head": [
         {
-          "label": "櫃號:",
-          "value": "1 號鑰匙櫃，警衛台後方牆上"
+          "label": "門:",
+          "value": "大廳門"
         },
         {
           "label": "狀態:",
@@ -59,7 +60,7 @@
       ],
       "body": [
         "請先從警衛台上拿起警衛的 VISITOR 手機。",
-        "手上拿著 VISITOR 手機，就能在這裡為鑰匙櫃開鎖。"
+        "手上拿著 VISITOR 手機和樓梯鑰匙，就能在這裡為大廳門開鎖。"
       ],
       "sign": "警衛部"
     },
@@ -87,9 +88,7 @@
       ],
       "body": [
         "非上班時間，大樓正門上鎖。",
-        "進出請在警衛台登記。",
-        "",
-        "領用鑰匙必須登記。",
+        "訪客請在警衛台登記。",
         "",
         "警衛每小時巡樓一次，2300 至 0700。"
       ],
@@ -131,28 +130,28 @@
   "list": {
     "heading": "鑰匙登記簿      地點: 正門      日期: {DATE_NOW}",
     "columns": [
-      "掛鉤",
+      "號",
       "鑰匙",
       "樓層",
       "鑰匙牌",
-      "狀態"
+      "位置"
     ],
     "jobs": [
       {
-        "job": "08",
-        "document": "大廳門（開啟接待區）",
-        "owner": "第 0 層",
-        "pages": "圓形",
-        "status": "已上鎖",
-        "message": "掛在警衛台後方鑰匙櫃的 8 號掛鉤上。"
-      },
-      {
-        "job": "11",
-        "document": "樓梯 A（通往下層）",
+        "job": "01",
+        "document": "樓梯 A（只能開出口）",
         "owner": "第 0 層",
         "pages": "長條",
-        "status": "已上鎖",
-        "message": "掛在警衛台後方鑰匙櫃的 11 號掛鉤上。"
+        "status": "火警控制盤旁",
+        "message": "本層只有這一把鑰匙，掛在火警控制盤旁。"
+      },
+      {
+        "job": "--",
+        "document": "大廳門（無鑰匙）",
+        "owner": "第 0 層",
+        "pages": "--",
+        "status": "本終端機",
+        "message": "大廳門沒有鑰匙，在本終端機開鎖。"
       },
       {
         "job": "--",

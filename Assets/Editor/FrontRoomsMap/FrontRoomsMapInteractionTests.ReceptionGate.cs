@@ -23,6 +23,11 @@ using UnityEngine;
 //   doors), here through E2, which unlocks E1 too;
 // - ReceptionGateOff (-readGateOff): the key takes at once, nothing is counted, the doors stay locked until it turns;
 // - ReceptionOff: SetReception(false): today's arches, no door key, nothing raised.
+// - ReceptionOneDoor (Red 2026-12-18, the first room's one door): SetReception's oneDoor makes E2's edge a Wall and E1 the one
+//   reception door; the floor stays whole (the planner's loop from E2o to E1o without the station); the tools' unlock opens E1;
+// - ReceptionLessonCloset (12-18, tutorial design's S3; the hiding line's MarkLesson, its station half here): with one door and the
+//   set piece's gallery the map builds one closet facing the glass; SyncLessonSpots yields exactly its spot (Lesson), Allowed takes
+//   it in the station, its stand cell is a built station cell.
 // - ReceptionTallOpenings (RG7 A8; lands with contracts/CONTRACT_map_A8.diff only, research/double_doors/20_design.md Part R), on t 0,
 //   t 1 and ReceptionOff: E1 and E2 are 8 ft (ReceptionDoorHeight, 2.438 m) exactly where both their cells' ceilings clear
 //   ReceptionDoorMinCeiling (the opening, its head trim and an arch's header), DoorHeight otherwise; the leaf collider's top is the
@@ -47,6 +52,10 @@ public static partial class FrontRoomsMapInteractionTests
         ReceptionWorld(roots, profile, template, 1, true);
         ReceptionGateOff(roots, profile, template);
         ReceptionOff(roots, profile, template);
+        ReceptionOneDoor(roots, profile, template);
+        ReceptionLessonCloset(roots, profile, template);
+        ReceptionTerminalUnlock(roots, profile, template);
+        ReceptionRaiseAndHold(roots, profile, template);
         ReceptionTallGuard();
     }
 
@@ -108,7 +117,8 @@ public static partial class FrontRoomsMapInteractionTests
 
     // StartGroupKeys' set-up with the reception gate as asked, begun round D: null (a FAIL row) when the plan or the station is refused.
     static FrontRoomsMapWorld ReceptionWorldAt(List<GameObject> roots, FrontRoomsLevelProfile profile, StartGroupTemplate template, int t, float period, string name,
-        bool doors, bool readGate, out StartGroupLayout l, out EdgeKind e1Before, out EdgeKind e2Before, out EdgeKind dSouthBefore, out bool set)
+        bool doors, bool readGate, out StartGroupLayout l, out EdgeKind e1Before, out EdgeKind e2Before, out EdgeKind dSouthBefore, out bool set, bool oneDoor = false,
+        bool terminalUnlock = false, bool signIn = false)
     {
         l = default;
         e1Before = e2Before = dSouthBefore = EdgeKind.Wall;
@@ -127,7 +137,7 @@ public static partial class FrontRoomsMapInteractionTests
         e1Before = world.Cache.Edge(l.e1In, l.e1Out);
         e2Before = world.Cache.Edge(l.e2In, l.e2Out);
         dSouthBefore = world.Cache.Edge(l.door, new GridCoord(l.door.x, l.door.y - 1));
-        set = world.SetReception(doors, readGate);
+        set = world.SetReception(doors, readGate, signIn, false, oneDoor, terminalUnlock);
         world.SetExitLocked(true);
         var eye = world.Player;
         eye.position = world.CellCenter(l.door) + Vector3.up * .05f;
@@ -424,6 +434,208 @@ public static partial class FrontRoomsMapInteractionTests
               && !world.UnlockReceptionForTools() && raised == 0 && world.ReceptionDoor(0) == null,
             label + "SetReception(false) " + set + ": E1 " + e1 + ", E2 " + e2 + " (today's arches), " + count + " door keys, no reception door, nothing raised (" + raised + ")");
         ReceptionTallOpenings(world, l, label);
+    }
+
+    // One door (Red 2026-12-18, "the first room should not have two doors"; the first room's stage 1).
+    // Stage 2 (Red 2026-12-18 / 12-19; the notes' section 11): the terminal unlocks E1 with the stair key in the hand. The shipped module:
+    // the KeySpot on Kit_KeySwitchPlate, the plate back, no shut cabinet. On the stand-in station with one door, the sign-in asked and the
+    // guard's phone in the hand: no door key (DoorKeySpot false, none under the map), the read gate off though asked; E1 locked with
+    // ReceptionLockedPrompt; Unlock lobby door (ReleaseReceptionForTools, the memo's own path) without the stair key refused (one
+    // ReceptionReleaseRefused, signed in, still locked, the locked word), with the stair key made (one ReceptionUnlockedBy with E1's door,
+    // E1 unlocked, the unlocked word, E1 no longer says the locked line). A second world: with no terminal in the build, the stair key's
+    // take unlocks E1 (never a deadlock, the key still first); skipped where a terminal stands.
+    static void ReceptionTerminalUnlock(List<GameObject> roots, FrontRoomsLevelProfile profile, StartGroupTemplate template)
+    {
+        const string label = "reception gate, the terminal unlocks (12-19, stage 2): ";
+        var module = AssetDatabase.LoadAssetAtPath<FrontRoomsRoomModule>("Assets/Levels/Modules/Station_FrontDesk_4x4.asset");
+        string host = null;
+        bool plate = false, cabinet = false;
+        if (module != null && module.data != null)
+        {
+            if (module.data.markers != null)
+                foreach (var mk in module.data.markers)
+                    if (mk.kind == ModuleMarkerKind.KeySpot) host = mk.host;
+            if (module.data.props != null)
+                foreach (var pr in module.data.props)
+                {
+                    if (pr.kit == "Kit_KeySwitchPlate") plate = true;
+                    if (pr.kit == FrontRoomsMapWorld.CabinetShutKit) cabinet = true;
+                }
+        }
+        var plateOk = host == "Kit_KeySwitchPlate" && plate && !cabinet;
+        var world = ReceptionWorldAt(roots, profile, template, 0, 189f, "MAP INTERACTION TEST / reception terminal unlock", true, true, out var l, out _, out _, out _, out var set,
+            true, true, true);
+        if (world == null) return;
+        var refusals = 0;
+        var unlocks = new List<FrontRoomsMapWorld.Door>();
+        world.ReceptionReleaseRefused += () => refusals++;
+        world.ReceptionUnlockedBy += d => unlocks.Add(d);
+        ReceptionKey(world, out var doorKeys);
+        var noDoorKey = world.ReceptionTerminalUnlock && !world.DoorKeySpot(out _, out _, out _) && doorKeys == 0;
+        var gateOff = !world.ReceptionReadGate;
+        var door1 = world.ReceptionDoor(0);
+        world.ReceptionDoorCells(0, out var inside, out _);
+        ReceptionTry(world, door1, inside, out _, out _, out _, out var lockedWords, out _);
+        var locked = door1 != null && lockedWords == FrontRoomsMapWorld.ReceptionLockedPrompt && world.ReceptionLocked;
+        var hasTerminal = world.ReceptionTerminal != null;
+        var refused = !world.ReleaseReceptionForTools(true) && refusals == 1 && world.ReceptionSignedIn && world.ReceptionLocked
+            && world.LobbyDoorWord == FrontRoomsMapWorld.LobbyDoorLockedWord;
+        world.GiveKeyForTools(FrontRoomsMapWorld.FloorKeyZone);
+        var made = world.ReleaseReceptionForTools(true) && world.ReceptionUnlocked && unlocks.Count == 1 && door1 != null && unlocks[0] == door1
+            && world.IsUnlockedForTools(door1) && world.LobbyDoorWord == FrontRoomsMapWorld.LobbyDoorUnlockedWord;
+        ReceptionTry(world, door1, inside, out _, out _, out _, out var openWords, out _);
+        var opens = openWords != FrontRoomsMapWorld.ReceptionLockedPrompt;
+        var w2 = ReceptionWorldAt(roots, profile, template, 1, 191f, "MAP INTERACTION TEST / reception terminal unlock, no terminal", true, true, out _, out _, out _, out _, out var set2,
+            true, true, true);
+        var fallback = "the second world: skipped, a terminal stands in this build";
+        var fallbackOk = w2 != null;
+        if (w2 != null && w2.ReceptionTerminal == null)
+        {
+            CountKeys(w2, out _, out _, out var stair);
+            var trigger = stair != null ? stair.GetComponent<Collider>() : null;
+            var lockedBefore = w2.ReceptionLocked;
+            var take = trigger != null ? w2.Use(trigger) : FrontRoomsMapWorld.UseResult.None;
+            fallbackOk = set2 && lockedBefore && take == FrontRoomsMapWorld.UseResult.KeyTaken && w2.ReceptionUnlocked;
+            fallback = "no terminal in this build: locked before " + lockedBefore + ", the stair key's take " + take + ", then unlocked " + w2.ReceptionUnlocked;
+        }
+        Check(plateOk && set && noDoorKey && gateOff && locked && refused && made && opens && fallbackOk,
+            label + "the module's KeySpot on " + (host ?? "nothing") + ", the plate " + plate + ", no shut cabinet " + !cabinet + "; SetReception(..., terminalUnlock) " + set
+            + ": no door key (" + doorKeys + " under the map) " + noDoorKey + ", the read gate off though asked " + gateOff + "; E1 says \"" + lockedWords + "\" " + locked
+            + "; Unlock lobby door without the stair key refused " + refused + " (" + refusals + " refusal, signed in " + world.ReceptionSignedIn + "), with it made " + made
+            + " (" + unlocks.Count + " unlock), then E1 says \"" + openWords + "\" (" + opens + "); the terminal " + (hasTerminal ? "stands" : "absent in this build") + "; " + fallback);
+    }
+
+    // Stage 3 (12-19, OP3 and OP4): the raise at the reader signs in (0.5 s within 1.5 m, on the guard's side); Unlock lobby door made
+    // during the floor check waits, and goes through as the check ends, or at the 30 s cap (a second world).
+    static void ReceptionRaiseAndHold(List<GameObject> roots, FrontRoomsLevelProfile profile, StartGroupTemplate template)
+    {
+        const string label = "reception gate, the raise and the hold (12-19, stage 3): ";
+        var world = ReceptionWorldAt(roots, profile, template, 0, 231f, "MAP INTERACTION TEST / reception raise and hold", true, true, out _, out _, out _, out _, out var set,
+            true, true, true);
+        if (world == null) return;
+        var signs = 0;
+        var raises = 0;
+        var helds = 0;
+        var unlocks = 0;
+        var ends = new List<bool>();
+        world.ReceptionSignedInSet += () => signs++;
+        world.ReceptionRaiseSignedIn += () => raises++;
+        world.ReceptionReleaseHeldSet += () => helds++;
+        world.ReceptionHoldEnded += b => ends.Add(b);
+        world.ReceptionUnlockedBy += d => unlocks++;
+        var raiseOk = false;
+        var raise = "no terminal in this build (signed in by the tools)";
+        if (world.ReceptionTerminalPoint(out var screen, out var turn))
+        {
+            var ahead = turn * Vector3.forward;
+            ahead.y = 0f;
+            ahead = ahead.sqrMagnitude > 1e-4f ? ahead.normalized : Vector3.forward;
+            var stand = new Vector3(screen.x, screen.y + .2f, screen.z) + ahead * .75f;
+            var far = new Vector3(screen.x, screen.y + .2f, screen.z) + ahead * 2.5f;
+            world.SetReceptionRaiseGate(true);
+            var term = world.ReceptionTerminal;
+            var set20 = world.TerminalSetNow == FrontRoomsMapWorld.TerminalSetNoHandset && (term == null || term.ContentKey == FrontRoomsMapWorld.TerminalSetNoHandset);
+            var needs = world.ReceptionNeedsRaise;
+            var reaches = world.RaiseReaches(stand);
+            var farOut = !world.RaiseReaches(far);
+            var lowered = !world.TickRaiseSignIn(false, stand, 1f) && !world.ReceptionSignedIn;
+            var farNo = !world.TickRaiseSignIn(true, far, 1f) && !world.ReceptionSignedIn;
+            var shortNo = !world.TickRaiseSignIn(true, stand, .3f) && !world.ReceptionSignedIn && world.RaiseSignInProgress > .5f;
+            var made = world.TickRaiseSignIn(true, stand, .3f) && world.ReceptionSignedIn && world.ReceptionRaisedSignIn && raises == 1 && signs == 1;
+            var once = !world.TickRaiseSignIn(true, stand, 1f) && raises == 1 && !world.ReceptionNeedsRaise;
+            term = world.ReceptionTerminal;
+            var set21 = world.TerminalSetNow == FrontRoomsMapWorld.TerminalSetUnlock && (term == null || term.ContentKey == FrontRoomsMapWorld.TerminalSetUnlock);
+            raiseOk = needs && reaches && farOut && lowered && farNo && shortNo && made && once && set20 && set21;
+            raise = "needs it " + needs + ", the reader's stand (0.75 m) reaches " + reaches + ", 2.5 m out does not " + farOut + "; lowered 1 s nothing " + lowered
+                + ", raised 1 s at 2.5 m nothing " + farNo + ", raised 0.3 s not yet " + shortNo + ", 0.3 s more signs in " + made
+                + " (" + raises + " raise, " + signs + " sign-in), once " + once + "; the terminal's set 20 while it waits " + set20 + ", set 21 with the sign-in " + set21;
+        }
+        else
+        {
+            world.SignInForTools();
+            raiseOk = world.ReceptionSignedIn;
+        }
+        world.GiveKeyForTools(FrontRoomsMapWorld.FloorKeyZone);
+        world.SetReceptionFloorCheck(true, 0f);
+        var held = world.ReleaseReceptionForTools(true) && world.ReceptionReleaseHeld && world.ReceptionLocked && unlocks == 0 && helds == 1;
+        var heldWord = world.LobbyDoorWord;
+        held = held && heldWord == FrontRoomsMapWorld.LobbyDoorHeldWord;
+        world.SetReceptionFloorCheck(true, 10f);
+        var waits = world.ReceptionReleaseHeld && world.ReceptionLocked && unlocks == 0;
+        world.SetReceptionFloorCheck(false, .02f);
+        var released = !world.ReceptionReleaseHeld && world.ReceptionUnlocked && unlocks == 1 && ends.Count == 1 && !ends[0]
+            && world.LobbyDoorWord == FrontRoomsMapWorld.LobbyDoorUnlockedWord;
+        var capOk = false;
+        var cap = "no second world";
+        var w2 = ReceptionWorldAt(roots, profile, template, 1, 233f, "MAP INTERACTION TEST / reception hold cap", true, true, out _, out _, out _, out _, out var set2,
+            true, true, true);
+        if (w2 != null)
+        {
+            var ends2 = new List<bool>();
+            w2.ReceptionHoldEnded += b => ends2.Add(b);
+            w2.GiveKeyForTools(FrontRoomsMapWorld.FloorKeyZone);
+            w2.SetReceptionFloorCheck(true, 0f);
+            var held2 = w2.ReleaseReceptionForTools(true) && w2.ReceptionReleaseHeld;
+            w2.SetReceptionFloorCheck(true, FrontRoomsMapWorld.ReleaseHoldCap - .5f);
+            var before = w2.ReceptionReleaseHeld && w2.ReceptionLocked;
+            w2.SetReceptionFloorCheck(true, 1f);
+            var after = !w2.ReceptionReleaseHeld && w2.ReceptionUnlocked && ends2.Count == 1 && ends2[0];
+            capOk = set2 && held2 && before && after;
+            cap = "held " + held2 + ", still held " + (FrontRoomsMapWorld.ReleaseHoldCap - .5f).ToString("0.0") + " s in " + before + ", released by the cap " + after;
+        }
+        Check(set && raiseOk && held && waits && released && capOk,
+            label + "the raise: " + raise + "; the hold: Unlock lobby door with the stair key during the floor check held " + held + " (E1 locked, the page says \"" + heldWord
+            + "\", " + helds + " hold), still held 10 s on " + waits + ", released as the check ended " + released + " (" + unlocks + " unlock); the cap: " + cap);
+    }
+
+    static void ReceptionOneDoor(List<GameObject> roots, FrontRoomsLevelProfile profile, StartGroupTemplate template)
+    {
+        const string label = "reception gate, one door (12-18): ";
+        var world = ReceptionWorldAt(roots, profile, template, 0, 177f, "MAP INTERACTION TEST / reception one door", true, false, out var l, out var e1Before, out var e2Before, out _, out var set, true);
+        if (world == null) return;
+        var e1 = world.Cache.Edge(l.e1In, l.e1Out);
+        var e2 = world.Cache.Edge(l.e2In, l.e2Out);
+        var door1 = world.ReceptionDoor(0);
+        var door2 = world.ReceptionDoor(1);
+        var cells2 = world.ReceptionDoorCells(1, out _, out _);
+        var loop = FrontRoomsStartGroup.Loop(world.Cache, new StartGroupCarve(), l, 400);
+        var oneDoor = world.ReceptionOneDoor && world.Cache.Carve != null && world.Cache.Carve.ReceptionE2Wall;
+        var unlocked = world.UnlockReceptionForTools() && world.ReceptionUnlocked && door1 != null && world.IsUnlockedForTools(door1);
+        Check(set && oneDoor && e1 == EdgeKind.Door && e2 == EdgeKind.Wall && door1 != null && door2 == null && !cells2 && world.IsReceptionDoor(door1) && loop >= 0 && unlocked,
+            label + "SetReception(..., oneDoor) " + set + ": E1 " + e1Before + " -> " + e1 + ", E2 " + e2Before + " -> " + e2 + " (one door " + oneDoor + "); ReceptionDoor(0) "
+            + (door1 != null) + ", ReceptionDoor(1) " + (door2 != null) + ", E2's cells " + cells2 + "; the walk from E2o to E1o without the station " + loop
+            + " cells (the floor whole); the tools' unlock opens E1 " + unlocked);
+    }
+
+    // The first room's lesson closet (12-18): up to four door rows are tried for a station with the set piece's gallery; with none the
+    // row fails as untested.
+    static void ReceptionLessonCloset(List<GameObject> roots, FrontRoomsLevelProfile profile, StartGroupTemplate template)
+    {
+        const string label = "reception gate, the lesson closet (12-18, the hiding line's station half): ";
+        var tried = "";
+        for (var t = 0; t < 4; t++)
+        {
+            var world = ReceptionWorldAt(roots, profile, template, t, 179f + 2f * t, "MAP INTERACTION TEST / reception lesson closet t" + t, true, false, out var l, out _, out _, out _, out var set, true);
+            if (world == null) return;
+            if (!l.HasGallery) { tried += "t" + t + " no gallery; "; continue; }
+            var closet = world.LessonCloset;
+            var spots = new List<FrontRoomsHideSpot>();
+            var id = 1000;
+            FrontRoomsHideSpots.SyncLessonSpots(world, spots, ref id);
+            var mine = spots.FindAll(sp => sp.Lesson && sp.Closet == closet);
+            var spot = mine.Count == 1 ? mine[0] : null;
+            var why = "";
+            var allowed = spot != null && FrontRoomsHideSpots.Allowed(world, spot, out why);
+            var standBuilt = spot != null && world.IsBuilt(spot.StandCell);
+            var inStation = spot != null && world.InStation(spot.StandCell);
+            Check(set && closet != null && spot != null && allowed && standBuilt && inStation,
+                label + tried + "t" + t + " (gallery " + (l.gallerySide < 0 ? "west" : "east") + " row " + l.galleryRow + "): the closet "
+                + (closet != null ? world.transform.InverseTransformPoint(closet.transform.position).ToString("F2") : "MISSING") + ", SyncLessonSpots " + spots.Count + " spot(s), the closet's "
+                + mine.Count + "; Allowed " + allowed + (allowed ? "" : " (" + why + ")") + ", its stand cell " + (spot != null ? spot.StandCell.ToString() : "-") + " built " + standBuilt
+                + ", in the station " + inStation);
+            return;
+        }
+        Check(false, label + "no door row gave the station a gallery (" + tried + "): untested");
     }
 
     // RG7 A8 (lands with CONTRACT_map_A8): E1 and E2 as built: the opening by the guard (both cells' ceilings against

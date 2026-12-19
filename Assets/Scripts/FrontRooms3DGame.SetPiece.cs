@@ -10,28 +10,32 @@ using UnityEngine;
 /// "The floor-1 set piece"). The map's half is the start group's gallery (FrontRoomsStartGroup.TryGallery: a straight lit hall of
 /// 6-8 cells behind a pane in the reception's west or east wall, one arch at its far end). This file plays the beat in it, once a
 /// run, on floor 1, when the gallery was planned:
-/// - Armed at the first key taken from the reception's cabinet (the door key or the stair key; with no reception doors, the stair
-///   key's take). Then, once the player stands in the reception with the pane in view (in the camera's frustum, within
-///   SetPieceViewDegrees of the look and SetPieceViewMetres, the line to it clear), the beat runs:
+/// - Armed at the first key taken in the reception (the stair key, or the door key where a reception still has one:
+///   map.DoorKeyTaken || map.StationKeyIsTaken). Then, as play resumes after the take (OP8, 12-19: it no longer waits for the
+///   pane's view, which only stamps what the player saw: SetPiecePaneInView, setPieceSeenAt), the beat runs:
 ///   Walk: the Relay steps in through the far arch (from its outside cell, never seen appearing) and walks toward the glass at
 ///   SetPieceWalkSpeed; each lamp circuit it leaves sheds behind it (FrontRoomsTerritoryLamps.ShedNow: "darkness is where it has
 ///   been"). Stand: it stops SetPieceStandMetres from the glass (13.5 m, past its 12 m calm sight) and canvasses; its own circuit
 ///   sheds SetPieceShedInStand in. Ring: the desk phone at the far end rings (游戏视觉's FrontRoomsDeskPhoneRing); it turns
 ///   SetPieceTurnReaction after the first burst (Turn), walks back to the phone (ToPhone, SetPieceReturnSpeed); the ringing stops
 ///   as it reaches it (Answer); it stands there, then leaves by the arch (Leave) and is gone (Done): Away.
-/// - It cannot see, lock on or chase (A40: no chase while the player learns floor 1): it is the Relay's own rig (the Hunter, the
-///   one FrontRoomsSoundDirector binds) driven along the script while the hunter is not Released; the hunter, the director and
+/// - It cannot lock on or chase (A40: no chase while the player learns floor 1; S3's charge, below, ends at the sealed glass): it
+///   is the Relay's own rig (the Hunter, the one FrontRoomsSoundDirector binds) driven along the script while the hunter is not
+///   Released; the hunter, the director and
 ///   the learning window never hear of it. The hunter is Dormant or Away all through: the run's first send is held from the
 ///   arming until SetPieceHoldAfter after the beat (FirstSendMayStep reads SetPieceHoldsFirstSend), so the two never meet.
-/// - Given up (Skipped, logged): no view within SetPiecePendingSeconds of the arming; the run's first send came first or the
-///   hunter is out; the floor left. The show stop then teaches as before, and it stays for the run's first send after the beat.
+/// - Given up (Skipped, logged): the run's first send came first or the hunter is out; the floor left (OP8, 12-19, dropped
+///   the skip for no view within SetPiecePendingSeconds). The show stop then teaches as before, and it stays for the run's first send after the beat.
 /// - The pane is sealed (the reception's doors are its only way out): no E on it, no break, no pry, a solid block in the opening
 ///   (SealSetPieceWindow, at every build of that window).
-/// - Logs: one SETPIECE line per step; events rows "setpiece" (armed, seen, shed, ring, answered, away, skipped).
+/// - Logs: one SETPIECE line per step; events rows "setpiece" (armed, start, seen, shed, ring, charge, no charge, answered, away, skipped).
 /// - TR14 (12-17; Red 「开子对话做最急的 5 条」, 20_requests.md TR14, 10_proposal.md §15 F11): a cause seen and heard. Its steps
 ///   are heard through the glass while the player is in the reception (FrontRoomsRelaySound.ScriptedBehindGlass: the rig's own
-///   Step, as seen, muffled by the pane); the reception's own lamps sag while it stands and rings (SetPieceWarnStage: W1 stage 1
-///   for the warning lamps, with the hum bed's groan and [LIGHTS DIP]); it turns on the phone's first burst; the seal is
+///   Step, as seen, muffled by the pane); the reception's own lamps sag from when it comes within SetPieceWarnMetres (30 m, the
+///   real warning's stage 1; OP8, 12-19; its stand before) until it reaches the phone and come home as it leaves
+///   (SetPieceWarnStage: W1 stage 1 for the warning lamps, with the hum bed's groan and [LIGHTS DIP]; held through
+///   the turn and the walk to the phone since 12-19, 教程设计: in play the room stays dim while the Relay is near); it turns on
+///   the phone's first burst; the seal is
 ///   see-through for sight (FrontRoomsSightLine), so a lamp going out in the gallery is a shed in view. The ring's own sound is
 ///   the sound line's: the project has no desk-phone ring yet, so FrontRoomsAnomalies.RingHeard stays off.
 /// - TR14's option (Red 12-17 「要做」): the call. After the sign-in the reception terminal's set 21 has a 6th item, Call hall
@@ -42,6 +46,15 @@ using UnityEngine;
 /// - TR15's line: the rule card (GoesToRingingPhone) is filed only if the player watched it walk to the phone and the ring was
 ///   perceived: heard (RingHeard, in the reception, during a burst) or the far phone seen ringing (游戏视觉's held red glow; in view
 ///   within SetPieceRingSeenMetres while it rings, the line clear but for the seal). This file posts no sound itself (rule 24).
+/// - S3's charge (CS1, 2026-12-19; 教程设计 on Red's 「全部按推荐」 09:00, "安全演示放在 S3，由教程设计确认"; 20_requests.md CS1,
+///   10_proposal.md §3c "S3 with the chase signals"): at the stand's end (by itself or by the player's call) a player it can see
+///   through the pane (SetPieceSeesPlayer: in the reception, not Hiding, the line from its eye clear but for the seal; no range,
+///   a show exception) is charged: it runs at the glass at the Relay's chase speed (Charge), stops SetPieceGlassStopMetres short of the
+///   sealed glass and holds SetPieceAtGlassSeconds (AtGlass), then the phone rings (or, called, already rings) and it turns,
+///   walks back to it from the glass and leaves as before. A hidden player is never charged: it stands, the phone rings, it
+///   goes. The charge's first frame raises SetPieceChargeStarted (CS3's body sound, CS2's live change round it); each spot it
+///   stood at and leaves raises SetPieceLeftSpot (CS2's trace). Charge and AtGlass sit inside Walk..Leave, so the first send's
+///   hold, the release hold (FLOOR CHECK IN PROGRESS) and the lesson window cover them, and the sag holds through them.
 /// The same on desktop, iPhone, iPad and WebGL.
 /// </summary>
 public sealed partial class FrontRooms3DGame
@@ -54,14 +67,20 @@ public sealed partial class FrontRooms3DGame
     // phone counts as seen ringing within this many metres of the eye (the whole reception to an 8-cell gallery's far desk:
     // 游戏视觉's glow is held at 1/60 of the screen height at any distance, its red wash shows round the Relay's outline).
     const float SetPieceTurnReaction = .3f, SetPieceRingSeenMetres = 40f;
+    // S3's charge (CS1): where it stops at the sealed glass (its body's front a hand short of the seal) and how long it holds there.
+    const float SetPieceGlassStopMetres = .8f, SetPieceAtGlassSeconds = 1.5f;
     /// <summary>TR14's option: set 21's 6th item, Call hall desk (the reception terminal's MemoRead index).</summary>
     public const int SetPieceDialMemo = 5;
     /// <summary>TR14's option: how long it stands at the glass for the player's call, once the player has signed in.</summary>
     public const float SetPieceDialWait = 12f;
     /// <summary>Where it stops: this far from the glass (past the Relay's 12 m calm sight).</summary>
     public const float SetPieceStandMetres = 13.5f;
-    /// <summary>The first send stays held this long after the beat; the beat waits at most SetPiecePendingSeconds for the view.</summary>
+    /// <summary>The first send stays held this long after the beat, and at most SetPiecePendingSeconds while the beat is armed (OP8:
+    /// it starts as play resumes after the take, so only a long pause comes near that).</summary>
     public const float SetPieceHoldAfter = 20f, SetPiecePendingSeconds = 90f;
+    /// <summary>OP8 (12-19): the reception's warning starts once it comes this near the player: the real warning's stage-1 band
+    /// (FrontRoomsMapHunter's WarnStage1Enter, public as FirstSendMaxW).</summary>
+    public const float SetPieceWarnMetres = FrontRoomsMapHunter.FirstSendMaxW;
     /// <summary>The view that starts it: the pane within this many degrees of the look and metres of the eye.</summary>
     public const float SetPieceViewDegrees = 50f, SetPieceViewMetres = 16f;
     // The desk at the far end: its back off the far wall, and where the Relay stands to answer (from the desk's front).
@@ -69,7 +88,10 @@ public sealed partial class FrontRooms3DGame
     // The pane's opening (FrontRoomsMapWorld's window kit: 1.367 x 1.617 m of glass, 0.3665 m up) and the seal's block.
     const float SetPieceGlassCentreY = 1.175f, SetPieceGlassWidth = 1.37f, SetPieceGlassHeight = 1.62f;
 
-    public enum SetPieceStage { Off, Armed, Walk, Stand, Ring, Turn, ToPhone, Answer, Leave, Done, Skipped }
+    /// <summary>The beat's stages. 12-19 (CS1): S3's Charge and AtGlass sit between Stand and Ring on purpose, inside Walk..Leave,
+    /// which the first send's hold, the release hold and the lesson window read as ranges. Keep the order; tell 关卡设计 (the
+    /// release hold) and 躲藏 (the lesson window) before changing it.</summary>
+    public enum SetPieceStage { Off, Armed, Walk, Stand, Charge, AtGlass, Ring, Turn, ToPhone, Answer, Leave, Done, Skipped }
 
     /// <summary>Where the beat is (tools and tests).</summary>
     public SetPieceStage SetPieceNow => setPieceStage;
@@ -78,12 +100,52 @@ public sealed partial class FrontRooms3DGame
     /// <summary>The circuits it shed, in order (tools).</summary>
     public int SetPieceSheds => setPieceSheds;
 
+    /// <summary>S3 (CS1): the charge's first frame, from its body (the point SetPieceWarnFrom gives the warning lamps): CS3's body
+    /// sound plays once behind the glass, CS2's live change starts round it. This file plays and shows nothing itself.</summary>
+    public static event Action<Vector3> SetPieceChargeStarted;
+    /// <summary>S3 (CS1, CS2's trace): a spot on the gallery's line it stood at and now leaves, its feet, once each: its stand (in
+    /// both branches; atGlass false) and, after a charge, its stop at the glass (atGlass true).</summary>
+    public static event Action<Vector3, bool> SetPieceLeftSpot;
+
+    /// <summary>S3 (CS1): whether the stand's end charges: a player it can see through the pane who is not hiding; never a hidden one.</summary>
+    public static bool SetPieceCharges(bool playerHiding, bool seenThroughPane) => !playerHiding && seenThroughPane;
+
+    /// <summary>The stages that play the beat (Walk..Leave, S3's charge inside): the run's first send and the release hold wait
+    /// on them, and the rig is the set piece's.</summary>
+    public static bool SetPieceStagePlays(SetPieceStage stage) => stage >= SetPieceStage.Walk && stage <= SetPieceStage.Leave;
+
+    /// <summary>OP8 (12-19): the beat starts once armed and in play (the stair key's close-up over); the pane's view is not asked.</summary>
+    public static bool SetPieceStartsAtTake(bool armed, bool inPlay) => armed && inPlay;
+
+    /// <summary>OP8 (12-19): the reception's warning while the set piece plays: the player in the reception, the beat from its
+    /// walk-in to its reaching the phone (Walk..ToPhone), once it has come within SetPieceWarnMetres of the player (latched).</summary>
+    public static bool SetPieceWarns(SetPieceStage stage, bool cameNear, bool playerInReception) =>
+        playerInReception && cameNear && stage >= SetPieceStage.Walk && stage <= SetPieceStage.ToPhone;
+
+    /// <summary>S3 (CS1): the "seen" line from the Relay's eye (ModuleUnits.RelayEye over <paramref name="relayFeet"/>) to a
+    /// player's eye: clear but for marked colliders (the seal; FrontRoomsSightLine). It starts inside its body and stops short of
+    /// the player's. No light test (rule 11: darkness is never cover). No range: a show exception, so every watching player sees
+    /// the demonstration (in play it sees 12 m calm, 15 m in a chase).</summary>
+    public static bool SetPieceSightClear(Vector3 relayFeet, Vector3 playerEye)
+    {
+        var from = relayFeet + Vector3.up * ModuleUnits.RelayEye;
+        var d = playerEye - from;
+        var length = d.magnitude;
+        var shortOf = ModuleUnits.PlayerRadius + .15f;
+        if (length <= shortOf) return true;
+        return FrontRoomsSightLine.Clear(from, playerEye - d / length * shortOf);
+    }
+
     SetPieceStage setPieceStage;
     string setPieceWhy;
     StartGroupLayout setPieceLayout;
     float setPieceArmedAt = -1f, setPieceStageAt, setPieceEndedAt = -1f, setPieceSeenAt = -1f;
     Vector3 setPieceFeet, setPieceFacing;
     bool setPieceMoving, setPieceOwnsRig, setPieceStandShedTried, setPieceSawToPhone, setPieceRingPerceived;
+    // S3: it stood at the glass's 13.5 m (Stand reached), it charged, the far phone was rung this beat (once).
+    bool setPieceStood, setPieceCharged, setPieceRang;
+    // OP8: it has come within SetPieceWarnMetres of the player this beat (the reception's warning, latched until the phone).
+    bool setPieceNear;
     float setPieceRingAt = -1f;
     bool setPieceDialPending, setPieceDialled, setPieceDialHooked;
     string setPieceLine = "No answer.";
@@ -104,7 +166,7 @@ public sealed partial class FrontRooms3DGame
     readonly List<GameObject> setPieceSeals = new List<GameObject>();
 
     /// <summary>
-    /// The run's first send waits (FirstSendMayStep): from the arming until the beat is seen, for at most SetPiecePendingSeconds;
+    /// The run's first send waits (FirstSendMayStep): from the arming until the beat starts (as play resumes; OP8), at most SetPiecePendingSeconds;
     /// while it plays; and SetPieceHoldAfter after it. Never off floor 1.
     /// </summary>
     bool SetPieceHoldsFirstSend =>
@@ -112,7 +174,7 @@ public sealed partial class FrontRooms3DGame
             || SetPiecePlaying
             || setPieceStage == SetPieceStage.Done && elapsed - setPieceEndedAt < SetPieceHoldAfter);
 
-    bool SetPiecePlaying => setPieceStage >= SetPieceStage.Walk && setPieceStage <= SetPieceStage.Leave;
+    bool SetPiecePlaying => SetPieceStagePlays(setPieceStage);
 
     // ---------- The run's start (ReceptionRunBegin, right after the station is held, before Begin) ----------
 
@@ -143,7 +205,7 @@ public sealed partial class FrontRooms3DGame
         SealSetPieceWindowIfBuilt();
         var l = setPieceLayout;
         Log("SETPIECE · the gallery: " + (stationPlan.gallery ?? "?") + ", G0 " + l.Gallery(0) + " to " + l.GalleryArchIn + ", arch to " + l.GalleryArchOut
-            + ", the pane on the " + (l.gallerySide < 0 ? "west" : "east") + " wall of " + l.GalleryWindowIn + " (sealed); the beat arms at the first key off the cabinet"
+            + ", the pane on the " + (l.gallerySide < 0 ? "west" : "east") + " wall of " + l.GalleryWindowIn + " (sealed); the beat arms at the first key taken in the reception"
             + (territoryLamps != null && territoryLamps.Enabled ? "" : "; the territory lamps are off, so nothing sheds"));
     }
 
@@ -164,7 +226,7 @@ public sealed partial class FrontRooms3DGame
         if (setPieceOwnsRig) ReleaseSetPieceRig();
         setPieceShed.Clear();
         setPieceSheds = 0;
-        setPieceStandShedTried = setPieceSawToPhone = setPieceRingPerceived = false;
+        setPieceStandShedTried = setPieceSawToPhone = setPieceRingPerceived = setPieceStood = setPieceCharged = setPieceRang = setPieceNear = false;
         setPieceRingAt = -1f;
         setPieceDialPending = setPieceDialled = false;
         setPieceLine = "No answer.";
@@ -208,6 +270,7 @@ public sealed partial class FrontRooms3DGame
             return false;
         }
         AdvanceSetPiece(dt);
+        NoteSetPieceSeen();
         if (!SetPiecePlaying)
         {
             if (setPieceOwnsRig) ReleaseSetPieceRig();
@@ -225,7 +288,7 @@ public sealed partial class FrontRooms3DGame
             if (!taken) return;
             setPieceArmedAt = elapsed;
             Log("SETPIECE · armed: " + (map.DoorKeyTaken ? "the door key" : "the stair key") + " taken at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture)
-                + " s; the run's first send waits for the beat (at most " + SetPiecePendingSeconds.ToString("0", CultureInfo.InvariantCulture) + " s for the view)");
+                + " s; the beat starts as play resumes (OP8), and the run's first send waits for it");
             Event("setpiece", "armed");
         }
         if (relay != null && relay.FirstSendDone)
@@ -233,14 +296,11 @@ public sealed partial class FrontRooms3DGame
             SkipSetPiece("the run's first send came first");
             return;
         }
-        if (elapsed - setPieceArmedAt >= SetPiecePendingSeconds)
-        {
-            SkipSetPiece("the pane not seen within " + SetPiecePendingSeconds.ToString("0", CultureInfo.InvariantCulture) + " s");
-            return;
-        }
-        if (phase != Phase.Playing || !SetPiecePaneInView(out var metres, out var degrees)) return;
-        setPieceSeenAt = elapsed;
-        StartSetPiece(metres, degrees);
+        // OP8 (12-19, Red 「按这个改」 in 教程设计's chat): the beat starts as play resumes after the take, not at the pane's view,
+        // so stage 3's hold runs from the take and no path leaves the reception before it ends; the view only stamps what the
+        // player saw (NoteSetPieceSeen). The 90 s skip for no view is gone.
+        if (!SetPieceStartsAtTake(setPieceArmedAt >= 0f, phase == Phase.Playing)) return;
+        StartSetPiece();
     }
 
     // The pane in view: the player in the station, the pane's opening in the frustum, within the angle and the distance, the line clear.
@@ -309,7 +369,7 @@ public sealed partial class FrontRooms3DGame
         line = SetPieceLine(along);
     }
 
-    void StartSetPiece(float metres, float degrees)
+    void StartSetPiece()
     {
         SetPieceArch(out _, out _, out _, out var gone);
         setPieceFeet = gone;
@@ -317,10 +377,30 @@ public sealed partial class FrontRooms3DGame
         setPieceLeg = 0;
         setPiecePrevCircuit = default;
         SetPieceStageTo(SetPieceStage.Walk);
-        Log("SETPIECE · seen at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s (" + (elapsed - setPieceArmedAt).ToString("0.0", CultureInfo.InvariantCulture)
-            + " s after the arming, the pane " + metres.ToString("0.0", CultureInfo.InvariantCulture) + " m off, " + degrees.ToString("0", CultureInfo.InvariantCulture)
-            + " deg from the look): the Relay steps in by the far arch");
-        Event("setpiece", "seen");
+        Log("SETPIECE · it starts at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s (" + (elapsed - setPieceArmedAt).ToString("0.0", CultureInfo.InvariantCulture)
+            + " s after the arming, as play resumes; OP8): the Relay steps in by the far arch");
+        Event("setpiece", "start");
+    }
+
+    // OP8: what the player saw, now that the beat does not wait for it: the first time the pane is in view while it plays (the
+    // "seen" log and event), and the warning's latch, once it comes within SetPieceWarnMetres of the player.
+    void NoteSetPieceSeen()
+    {
+        if (!SetPiecePlaying || playerRoot == null) return;
+        if (setPieceSeenAt < 0f && phase == Phase.Playing && SetPiecePaneInView(out var metres, out var degrees))
+        {
+            setPieceSeenAt = elapsed;
+            Log("SETPIECE · the pane seen at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s (" + (elapsed - setPieceArmedAt).ToString("0.0", CultureInfo.InvariantCulture)
+                + " s after the arming, in " + setPieceStage + ", the pane " + metres.ToString("0.0", CultureInfo.InvariantCulture) + " m off, "
+                + degrees.ToString("0", CultureInfo.InvariantCulture) + " deg from the look)");
+            Event("setpiece", "seen");
+        }
+        if (!setPieceNear && SetPieceFlat(playerRoot.position - setPieceFeet).magnitude <= SetPieceWarnMetres)
+        {
+            setPieceNear = true;
+            Log("SETPIECE · it comes within " + SetPieceWarnMetres.ToString("0", CultureInfo.InvariantCulture) + " m of the player in " + setPieceStage
+                + ": the reception's warning starts");
+        }
     }
 
     void SetPieceStageTo(SetPieceStage stage)
@@ -348,7 +428,7 @@ public sealed partial class FrontRooms3DGame
         var t = elapsed - setPieceStageAt;
         setPieceMoving = false;
         SetPieceArch(out var outside, out var inside, out var line, out var gone);
-        if (setPieceStage >= SetPieceStage.Ring && setPieceStage <= SetPieceStage.ToPhone) NoteSetPieceRing();
+        if (setPieceStage >= SetPieceStage.Charge && setPieceStage <= SetPieceStage.ToPhone) NoteSetPieceRing();
         switch (setPieceStage)
         {
             case SetPieceStage.Walk:
@@ -366,6 +446,7 @@ public sealed partial class FrontRooms3DGame
                     if (setPieceLeg < 3) setPieceLeg++;
                     else
                     {
+                        setPieceStood = true;
                         SetPieceStageTo(SetPieceStage.Stand);
                         Log("SETPIECE · it stands " + SetPieceStandMetres.ToString("0.0", CultureInfo.InvariantCulture) + " m from the glass");
                     }
@@ -381,7 +462,20 @@ public sealed partial class FrontRooms3DGame
                     if (territoryLamps != null && territoryLamps.Enabled) ShedSetPieceCircuit(territoryLamps.Circuits.CircuitOf(map.CellOf(setPieceFeet)), "where it stands");
                 }
                 // TR14's option: signed in, it stands up to SetPieceDialWait for the player's call; then the phone rings by itself.
-                if (t >= (map.ReceptionSignedIn ? SetPieceDialWait : SetPieceStandSeconds)) SetPieceRing("by itself");
+                // S3 (CS1): at the stand's end a player it can see through the pane is charged first (SetPieceStandEnds).
+                if (t >= (map.ReceptionSignedIn ? SetPieceDialWait : SetPieceStandSeconds)) SetPieceStandEnds(false);
+                break;
+            case SetPieceStage.Charge:
+                // S3 (CS1): straight at the glass along the gallery's line at its chase speed; it stops short of the seal.
+                if (WalkSetPiece(SetPieceLine(SetPieceGlassStopMetres), SetPieceChargeSpeed, dt))
+                {
+                    SetPieceStageTo(SetPieceStage.AtGlass);
+                    Log("SETPIECE · it stops at the sealed glass, " + SetPieceGlassStopMetres.ToString("0.0", CultureInfo.InvariantCulture) + " m off");
+                }
+                break;
+            case SetPieceStage.AtGlass:
+                FaceSetPiece(SetPiecePaneCentre(), dt);
+                if (t >= SetPieceAtGlassSeconds) SetPieceRing(setPieceDialled ? "the player's call, after the charge" : "by itself, after the charge");
                 break;
             case SetPieceStage.Ring:
                 // TR14: it turns on the ring's first burst (burst 1 starts with Ring(true)), a beat's reaction later; the old fixed
@@ -395,7 +489,12 @@ public sealed partial class FrontRooms3DGame
                 break;
             case SetPieceStage.Turn:
                 FaceSetPiece(SetPieceLine(SetPieceAnswerMetres), dt);
-                if (t >= SetPieceTurnSeconds) SetPieceStageTo(SetPieceStage.ToPhone);
+                if (t >= SetPieceTurnSeconds)
+                {
+                    // S3 (CS2's trace): the spot it stood at and leaves now: the glass after a charge, else its stand.
+                    if (setPieceCharged || setPieceStood) SetPieceLeaves(setPieceCharged);
+                    SetPieceStageTo(SetPieceStage.ToPhone);
+                }
                 break;
             case SetPieceStage.ToPhone:
                 // The rule card (交互设计's codex): learnt only if the player watched it go to the phone and (TR15) the ring was heard
@@ -443,10 +542,57 @@ public sealed partial class FrontRooms3DGame
     {
         SetPieceStageTo(SetPieceStage.Ring);
         setPieceRingAt = -1f;
+        if (!setPieceRang) SetPieceRingPhone(why);
+    }
+
+    // The far phone starts ringing, once a beat (S3: a call that ends the stand in a charge rings it before the Ring stage).
+    void SetPieceRingPhone(string why)
+    {
+        setPieceRang = true;
         if (setPiecePhone != null) setPiecePhone.Ring(true);
         Log("SETPIECE · the phone at the far end rings (" + why + ")" + (setPiecePhone == null ? " (no phone: the far chunk is not built)" : ""));
         Event("setpiece", "ring " + (setPieceDialled ? "(the player's call)" : "(by itself)"));
     }
+
+    // S3 (CS1): the stand's end, by itself or by the player's call. A player it can see through the pane who is not hiding is
+    // charged first (a call rings the phone meanwhile, and it turns to it after the hold at the glass); else the phone rings now.
+    void SetPieceStandEnds(bool called)
+    {
+        var why = called ? "the player's call from the reception terminal" : "by itself";
+        var hiding = Hiding;
+        var seen = !hiding && SetPieceSeesPlayer();
+        if (!SetPieceCharges(hiding, seen))
+        {
+            Log("SETPIECE · the stand ends: " + (hiding ? "the player is hiding" : "the player is not seen through the pane") + ", so no charge");
+            Event("setpiece", hiding ? "no charge: hiding" : "no charge: not seen");
+            SetPieceRing(why);
+            return;
+        }
+        if (called) SetPieceRingPhone(why);
+        setPieceCharged = true;
+        SetPieceLeaves(false);
+        SetPieceStageTo(SetPieceStage.Charge);
+        Log("SETPIECE · it sees the player through the pane: it charges the glass at " + SetPieceChargeSpeed.ToString("0.0", CultureInfo.InvariantCulture)
+            + " m/s from " + SetPieceStandMetres.ToString("0.0", CultureInfo.InvariantCulture) + " m");
+        Event("setpiece", "charge");
+        SetPieceChargeStarted?.Invoke(setPieceFeet);
+    }
+
+    // S3 (CS2's trace): a spot on the gallery's line it stood at and leaves now.
+    void SetPieceLeaves(bool atGlass)
+    {
+        Log("SETPIECE · it leaves " + (atGlass ? "the glass (the charge's stop)" : "where it stood"));
+        SetPieceLeftSpot?.Invoke(setPieceFeet, atGlass);
+    }
+
+    // S3 (CS1): it sees the player through the pane: the player in the reception (the gallery's only view of anyone is the pane)
+    // and the sight line clear (SetPieceSightClear).
+    bool SetPieceSeesPlayer() =>
+        cam != null && playerRoot != null && map != null && map.InStation(map.CellOf(playerRoot.position))
+        && SetPieceSightClear(setPieceFeet, cam.transform.position);
+
+    // S3 (CS1): the charge's pace: the Relay's chase speed for the run's tier (ChasePace's reading), never below its walk.
+    float SetPieceChargeSpeed => Mathf.Max(SetPieceWalkSpeed, hunterTuning.chaseSpeed * ChasePace);
 
     // TR14's option: the reception terminal's MemoRead. Set 20 has 4 memos, so index SetPieceDialMemo is set 21's Call hall desk.
     void OnSetPieceMemoRead(FrontRoomsTerminalScreen screen, int memo)
@@ -461,13 +607,17 @@ public sealed partial class FrontRooms3DGame
     // inside the terminal's key handling before the page is laid out, so {LINE_214} reads the result.
     void SetPieceDial()
     {
-        var take = setPieceStage == SetPieceStage.Stand || setPieceStage == SetPieceStage.Walk && setPieceLeg >= 2;
+        // S3: during the charge and its hold at the glass the call rings the phone too; it turns to it after the hold.
+        var charging = setPieceStage == SetPieceStage.Charge || setPieceStage == SetPieceStage.AtGlass;
+        var take = setPieceStage == SetPieceStage.Stand || charging || setPieceStage == SetPieceStage.Walk && setPieceLeg >= 2;
         if (take || setPieceStage == SetPieceStage.Walk)
         {
             setPieceDialled = true;
             setPieceRingPerceived = true;
             setPieceLine = "Ringing.";
-            if (take) SetPieceRing("the player's call from the reception terminal");
+            if (setPieceStage == SetPieceStage.Stand) SetPieceStandEnds(true);
+            else if (charging) { if (!setPieceRang) SetPieceRingPhone("the player's call from the reception terminal, during the charge"); }
+            else if (take) SetPieceRing("the player's call from the reception terminal");
             else
             {
                 setPieceDialPending = true;
@@ -504,12 +654,15 @@ public sealed partial class FrontRooms3DGame
 
     /// <summary>
     /// TR14: the W1 stage the warning lamps take while the hunter is not Released (FrontRooms3DGame.cs, beside the hunter's own): 1
-    /// while the set piece's Relay stands behind the glass and rings (Stand, Ring) with the player in the reception, so the
-    /// reception's own lamps sag with it near (one burst; Reduce Flashing's one slow sag); else 0, as before.
+    /// with the player in the reception from when the set piece's Relay comes within SetPieceWarnMetres of the player (OP8, 12-19:
+    /// the real warning's 30 m, in the walk-in; its stand before) until it reaches the phone (SetPieceWarns: Walk..ToPhone, S3's
+    /// charge too), so the reception's own lamps sag with it near and come home as it answers and leaves (W1's bursts; Reduce
+    /// Flashing's slow sags); else 0, as before. 12-19 (教程设计): held through the turn and the walk to the phone, as in play the
+    /// room stays dim while the Relay is near; letting go at the turn would teach that the lights come back when it turns away.
     /// </summary>
     int SetPieceWarnStage =>
-        floor == 1 && (setPieceStage == SetPieceStage.Stand || setPieceStage == SetPieceStage.Ring)
-        && map != null && playerRoot != null && map.InStation(map.CellOf(playerRoot.position)) ? 1 : 0;
+        floor == 1 && SetPieceWarns(setPieceStage, setPieceNear,
+            map != null && playerRoot != null && map.InStation(map.CellOf(playerRoot.position))) ? 1 : 0;
 
     /// <summary>TR14: where the warning lamps take the Relay to be while the set piece plays (its rig's feet); else <paramref name="otherwise"/>.</summary>
     Vector3 SetPieceWarnFrom(Vector3 otherwise) => SetPiecePlaying ? setPieceFeet : otherwise;
@@ -583,17 +736,20 @@ public sealed partial class FrontRooms3DGame
         hunter.position = setPieceFeet;
         if (setPieceFacing.sqrMagnitude > 1e-4f) hunter.rotation = Quaternion.LookRotation(setPieceFacing, Vector3.up);
         if (hunterRig == null) return;
-        var listening = setPieceStage == SetPieceStage.Stand || setPieceStage == SetPieceStage.Ring || setPieceStage == SetPieceStage.Answer;
-        var listenAt = setPieceStage == SetPieceStage.Stand ? SetPiecePaneCentre()
+        var staring = setPieceStage == SetPieceStage.Stand || setPieceStage == SetPieceStage.AtGlass;
+        var listening = staring || setPieceStage == SetPieceStage.Ring || setPieceStage == SetPieceStage.Answer;
+        var listenAt = staring ? SetPiecePaneCentre()
             : setPieceStage == SetPieceStage.Ring || setPieceStage == SetPieceStage.Answer ? SetPieceLine(SetPieceFarWall) + Vector3.up * .8f : (Vector3?)null;
         hunterRig.SetListenTarget(listening ? listenAt : null);
         hunterRig.CeilingHeight = MapGrid.CeilingHeight(map.ZoneOf(map.CellOf(setPieceFeet)).height);
         hunterRig.DoorSqueeze = 0f;
         // TR14: its steps heard through the glass while the player is in the reception (the sound line's FrontRoomsRelaySound).
         SetPieceStepsBehindGlass(playerRoot != null && map.InStation(map.CellOf(playerRoot.position)));
-        hunterRig.TickAnimation(dt, setPieceMoving ? FrontRoomsRelayRig.MotionState.Walk
-            : setPieceStage == SetPieceStage.Stand ? FrontRoomsRelayRig.MotionState.Search : FrontRoomsRelayRig.MotionState.IdleListen,
-            setPieceMoving, 1f);
+        // S3: the charge is its run (the run cycle at the tier's pace, ChasePace, so the feet keep up).
+        var charging = setPieceStage == SetPieceStage.Charge;
+        hunterRig.TickAnimation(dt, setPieceMoving ? (charging ? FrontRoomsRelayRig.MotionState.Run : FrontRoomsRelayRig.MotionState.Walk)
+            : staring ? FrontRoomsRelayRig.MotionState.Search : FrontRoomsRelayRig.MotionState.IdleListen,
+            setPieceMoving, charging ? ChasePace : 1f);
     }
 
     void ReleaseSetPieceRig()
@@ -646,7 +802,7 @@ public sealed partial class FrontRooms3DGame
         // 游戏视觉's ringing desk phone (the handset's rattle, the line key's LED; FrontRoomsDeskPhoneRing.AnyRingBurst for the sound line).
         // TR14: toward the desk's outer edge (x 0.58), so it shows past the Relay standing on the gallery's line.
         setPiecePhone = phone != null ? FrontRoomsDeskPhoneRing.Attach(phone) : null;
-        if (setPieceStage == SetPieceStage.Ring || setPieceStage == SetPieceStage.Turn || setPieceStage == SetPieceStage.ToPhone)
+        if (setPieceRang && setPieceStage >= SetPieceStage.Charge && setPieceStage <= SetPieceStage.ToPhone)
             setPiecePhone?.Ring(true);
     }
 

@@ -147,7 +147,9 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         /// <summary>TWO-KEYS (RG7; the words are narrative's RG5 placeholders, each a row for the nine language tables): line 2
         /// on a locked reception door without the door key, on EVERY input (parity, tutorial design 2026-11-22); line 2 with it; the door
         /// key's panel label and meta.</summary>
-        public const string ReceptionNeedsKey = "KEY AT SECURITY DESK";
+        public const string ReceptionNeedsKey = "UNLOCK AT TERMINAL";
+        /// <summary>Stage 3 (12-19, OP4; 叙事设计's signed row): line 2 on E1 while the terminal holds its release for the floor check.</summary>
+        public const string ReceptionHeld = "FLOOR CHECK IN PROGRESS";
         public const string DoorHasKey = "DOOR KEY";
         public const string DoorPanelKey = "DOOR KEY";
         public const string DoorPanelMeta = "OPENS THE LOBBY DOORS";
@@ -369,7 +371,8 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
     /// <summary>TWO-KEYS (RG7, parity): every frame instead of SetAimLockedDoor on a reception door: the padlock with the door
     /// key's tag, line 1 LOCKED and line 2 KEY AT SECURITY DESK without the door key, line 1 E . UNLOCK and line 2 DOOR KEY with
     /// it, the same on desktop, a pad and touch (the lines are this component's on every device).</summary>
-    public void SetAimReceptionDoor(Identity id, bool haveKey) { SetAim(Aim.Locked, id, haveKey, FrontRoomsMapWorld.ReceptionLockedPrompt); }
+    // Stage 3 (OP4): held, line 2 says FLOOR CHECK IN PROGRESS (the map's ReceptionHeldPrompt tells the two apart).
+    public void SetAimReceptionDoor(Identity id, bool haveKey, bool held = false) { SetAim(Aim.Locked, id, haveKey, held ? FrontRoomsMapWorld.ReceptionHeldPrompt : FrontRoomsMapWorld.ReceptionLockedPrompt); }
 
     /// <summary>Every frame (ApplyGameplayHudAlpha): the gameplay HUD alpha and the shot takeover fade (rig.HudFade).</summary>
     public void SetHudAlpha(float gameplay, float shotFade) { gameplayA = Mathf.Clamp01(gameplay); this.shotFade = Mathf.Clamp01(shotFade); }
@@ -1049,7 +1052,8 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
         public override bool Same(Aim a, Identity i, string text) { return a == Aim.Locked && i.Equals(id) && LockText(text) == lockText; }
         // stream_feedback: the words of a door that does not open by default (SetAimLockedDoor), else null (every other lock).
         static string LockText(string text) => string.Equals(text, FrontRoomsLockedDoor.Prompt, StringComparison.Ordinal) ? FrontRoomsLockedDoor.Prompt
-            : string.Equals(text, FrontRoomsMapWorld.ReceptionLockedPrompt, StringComparison.Ordinal) ? FrontRoomsMapWorld.ReceptionLockedPrompt : null;
+            : string.Equals(text, FrontRoomsMapWorld.ReceptionLockedPrompt, StringComparison.Ordinal) ? FrontRoomsMapWorld.ReceptionLockedPrompt
+            : string.Equals(text, FrontRoomsMapWorld.ReceptionHeldPrompt, StringComparison.Ordinal) ? FrontRoomsMapWorld.ReceptionHeldPrompt : null;
         string lockText;
         public override string Phase => unlocking ? (umode == UMode.B && peakFade > 0f ? (tRet < 0f ? "unlock-hidden" : "unlock-return") : "unlock") : lockIn ? (u < 1f ? "in" : "hold") : "out";
         public override bool Open => unlocking || lockIn;
@@ -1643,8 +1647,9 @@ public sealed class FrontRoomsKeyHud : MonoBehaviour
             // stream_feedback: a door that does not open by default says LOCKED alone (SetAimLockedDoor).
             // TWO-KEYS (RG7, parity): a reception door names the door key's place, and the door key, on every input
             // TR16: any other lock names where the stair key is, by the lock's floor token (LEVEL 0 or this B floor's security desk)
-            var reception = string.Equals(linesText, FrontRoomsMapWorld.ReceptionLockedPrompt, StringComparison.Ordinal);
-            if (!linesHaveKey) { a = FrontRoomsLanguage.T(Strings.Locked); two = string.Equals(linesText, FrontRoomsLockedDoor.Prompt, StringComparison.Ordinal) ? "" : FrontRoomsLanguage.T(reception ? Strings.ReceptionNeedsKey : NeedsKeyFor(linesNumber)); }
+            var held = string.Equals(linesText, FrontRoomsMapWorld.ReceptionHeldPrompt, StringComparison.Ordinal);
+            var reception = held || string.Equals(linesText, FrontRoomsMapWorld.ReceptionLockedPrompt, StringComparison.Ordinal);
+            if (!linesHaveKey) { a = FrontRoomsLanguage.T(Strings.Locked); two = string.Equals(linesText, FrontRoomsLockedDoor.Prompt, StringComparison.Ordinal) ? "" : FrontRoomsLanguage.T(held ? Strings.ReceptionHeld : reception ? Strings.ReceptionNeedsKey : NeedsKeyFor(linesNumber)); }
             else
             {
                 two = FrontRoomsLanguage.T(reception ? Strings.DoorHasKey : Strings.HasKey);

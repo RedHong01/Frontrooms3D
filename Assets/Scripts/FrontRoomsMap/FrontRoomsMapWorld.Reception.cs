@@ -32,6 +32,17 @@ public enum FrontRoomsKeyKind { Stair, Door }
 /// since then) keeps BOTH keys in the cabinet instead: the door key hangs on CabinetDoorHook (DoorKeySpot), the stair key on the KeySpot;
 /// the cabinet is shut until it is unlocked at the reception's terminal, with the guard's phone in the hand. The read gate below
 /// works on the hung door key as it did on the counter's (教程设计's R6, 12-09): READ THE EVACUATION PLAN until the read.
+/// One door (Red 2026-12-18, "第一个房间的时候不应该有2道门"; ~/FrontRoomsMapWork/notes/floor1_start_group_plan.md section 11, stage 1;
+/// the game asks it, SetReception's oneDoor): E2's edge is a Wall (FrontRoomsMapCarve.SetReceptionDoors with e2Wall), E1 is the
+/// reception's one door; the door key unlocks it alone. The floor stays whole (the carve's repair joins E1o and E2o without the
+/// station). The tests' two-door rows keep the older overloads.
+/// The terminal unlocks (Red 2026-12-18, "第一个门呢可以不用是钥匙…让这个电脑上就能去进行一个解锁。然后在…第一个这个 exit 的时候才要用这个钥匙去
+/// 打开 exit"; with the stair key in hand, Red 2026-12-19 「有钥匙才放行第一扇门，可以」; the notes' section 11 stage 2; SetReception's
+/// terminalUnlock, the game's default): no door key at all; the reception's terminal (FrontRoomsMapWorld.ReceptionDesk.cs) works
+/// without a cabinet, its Unlock lobby door signs in and unlocks E1 (and E2 where it stands) only with the stair key in the hand
+/// (UnlockReceptionAtTerminal: ReceptionUnlockedBy with E1's door, as the door key's commit raised it); until then E1 says
+/// ReceptionLockedPrompt (LOCKED  ·  UNLOCK AT TERMINAL, the cabinet's signed row). The read gate gates nothing there (no door key:
+/// Red's 12-18 「去掉」 for D1). The stair key is the floor's only key, on the station's KeySpot (the SILENT ALARM plate since stage 2).
 /// Off (SetReception(false, ...), the profile's receptionDoors off, or -receptionDoorsOff): E1 and E2 are today's arches and
 /// nothing here exists. Floor stations below floor 1 never have it. Everything resets with ForgetStation (a new floor, ClearStation).
 /// </summary>
@@ -59,10 +70,10 @@ public sealed partial class FrontRoomsMapWorld
     /// the reception doors' locked line without the door key, and the door key's tag words (no 3D tag prints them yet: RG7).
     /// </summary>
     public const string ReceptionReadPrompt = "READ THE EVACUATION PLAN";
-    public const string ReceptionLockedPrompt = "LOCKED  ·  KEY AT SECURITY DESK";
+    public const string ReceptionLockedPrompt = "LOCKED  ·  UNLOCK AT TERMINAL";
     public const string DoorKeyTagText = "LOBBY DOORS";
 
-    bool receptionDoors, receptionReadGate, receptionReadDone, receptionUnlocked, doorKeyTaken;
+    bool receptionDoors, receptionReadGate, receptionReadDone, receptionUnlocked, doorKeyTaken, receptionOneDoor, receptionTerminalUnlock;
     long receptionE1Edge, receptionE2Edge;
     float doorKeyRefusedAt = float.NegativeInfinity;
 
@@ -77,6 +88,10 @@ public sealed partial class FrontRoomsMapWorld
 
     /// <summary>Floor 1's reception doors stand on this floor (SetReception): E1 and E2 are map doors on one lock.</summary>
     public bool ReceptionDoorsOn => receptionDoors;
+    /// <summary>The reception has one door (12-18): E2 is a wall, E1 the one way out (SetReception's oneDoor).</summary>
+    public bool ReceptionOneDoor => receptionDoors && receptionOneDoor;
+    /// <summary>The terminal unlocks the reception (stage 2): no door key; Unlock lobby door at the terminal, with the stair key in the hand.</summary>
+    public bool ReceptionTerminalUnlock => receptionDoors && receptionTerminalUnlock;
     /// <summary>The read gate applies on this floor (the profile's receptionReadGate, not -readGateOff, not read before in this launch).</summary>
     public bool ReceptionReadGate => receptionDoors && receptionReadGate;
     /// <summary>The evacuation plan was read on this floor (MarkReceptionPlanRead). False when the gate does not apply (nothing is counted then).</summary>
@@ -108,7 +123,20 @@ public sealed partial class FrontRoomsMapWorld
     /// way), and <paramref name="loosePhone"/> lays the last guard's phone on the guard's desk behind the counter. A station whose keys are not in a cabinet
     /// ignores both. Call ReceptionCabinetHeld (before HoldStation) with the same signIn, so no key is hung before this call.
     /// </summary>
-    public bool SetReception(bool doors, bool readGate, bool signIn, bool loosePhone)
+    public bool SetReception(bool doors, bool readGate, bool signIn, bool loosePhone) => SetReception(doors, readGate, signIn, loosePhone, false);
+
+    /// <summary>
+    /// SetReception with <paramref name="oneDoor"/> (Red 2026-12-18, the first room's one door; the game's ReceptionRunBegin): E2's edge
+    /// a Wall, E1 the reception's one door, which the door key unlocks alone.
+    /// </summary>
+    public bool SetReception(bool doors, bool readGate, bool signIn, bool loosePhone, bool oneDoor) => SetReception(doors, readGate, signIn, loosePhone, oneDoor, false);
+
+    /// <summary>
+    /// SetReception with <paramref name="terminalUnlock"/> (Red 2026-12-18 / 12-19, the first room's stage 2; the game's ReceptionRunBegin):
+    /// no door key, the reception's terminal unlocks the doors with the stair key in the hand (and with no cabinet; signIn still asks the
+    /// sign-in, loosePhone still lays the guard's phone on its desk); <paramref name="readGate"/> gates nothing then.
+    /// </summary>
+    public bool SetReception(bool doors, bool readGate, bool signIn, bool loosePhone, bool oneDoor, bool terminalUnlock)
     {
         var carve = Cache != null ? Cache.Carve : null;
         var wasDoors = carve != null && carve.ReceptionDoors;
@@ -119,15 +147,19 @@ public sealed partial class FrontRoomsMapWorld
             if (doors) Debug.LogWarning("[FrontRoomsMap] SetReception: " + (!hasStation ? "no station" : station.floorStation ? "a floor station (floor 1 only)" : "no carve on the cache") + "; no reception doors.");
             return false;
         }
-        if (!carve.SetReceptionDoors(true))
+        if (!carve.SetReceptionDoors(true, oneDoor))
         {
             Debug.LogWarning("[FrontRoomsMap] SetReception: the carve forces no E1 or E2 edge; no reception doors.");
             return false;
         }
         receptionDoors = true;
-        receptionReadGate = readGate;
+        receptionTerminalUnlock = terminalUnlock;
+        // The read gate gates the door key's take: with the terminal's unlock there is none (D1, Red 12-18 「去掉」).
+        receptionReadGate = readGate && !terminalUnlock;
+        receptionOneDoor = oneDoor;
         receptionE1Edge = EdgeId(station.e1In, station.e1Out);
-        receptionE2Edge = EdgeId(station.e2In, station.e2Out);
+        // One door: E2 is a wall, so no door there is a reception door (0 matches nothing: IsReceptionDoor tests it first).
+        receptionE2Edge = oneDoor ? 0 : EdgeId(station.e2In, station.e2Out);
         RebuildReceptionChunks();
         ReceptionDeskBegin(signIn, loosePhone);
         return true;
@@ -153,7 +185,7 @@ public sealed partial class FrontRoomsMapWorld
     void ForgetReception()
     {
         ReceptionDeskForget();
-        receptionDoors = receptionReadGate = receptionReadDone = receptionUnlocked = doorKeyTaken = false;
+        receptionDoors = receptionReadGate = receptionReadDone = receptionUnlocked = doorKeyTaken = receptionOneDoor = receptionTerminalUnlock = false;
         receptionE1Edge = receptionE2Edge = 0;
         doorKeyRefusedAt = float.NegativeInfinity;
         keysHeld.Remove(DoorKeyZone);
@@ -173,7 +205,7 @@ public sealed partial class FrontRoomsMapWorld
     }
 
     /// <summary>This door is one of floor 1's two reception doors (E1 or E2) while they stand.</summary>
-    public bool IsReceptionDoor(Door door) => receptionDoors && door != null && (door.edge == receptionE1Edge || door.edge == receptionE2Edge);
+    public bool IsReceptionDoor(Door door) => receptionDoors && door != null && (door.edge == receptionE1Edge || (receptionE2Edge != 0 && door.edge == receptionE2Edge));
 
     /// <summary>This collider is a reception door's leaf.</summary>
     public bool IsReceptionDoorLeaf(Collider c) => receptionDoors && c != null && doorByCollider.TryGetValue(c, out var door) && IsReceptionDoor(door);
@@ -185,24 +217,25 @@ public sealed partial class FrontRoomsMapWorld
         return which == 0 ? DoorBetween(station.e1In, station.e1Out) : DoorBetween(station.e2In, station.e2Out);
     }
 
-    /// <summary>A reception door's two cells: <paramref name="inside"/> the station's, <paramref name="outside"/> the floor's (0 = E1, 1 = E2). False with no reception doors.</summary>
+    /// <summary>A reception door's two cells: <paramref name="inside"/> the station's, <paramref name="outside"/> the floor's (0 = E1, 1 = E2). False with no reception doors, and for E2 with one door (a wall there).</summary>
     public bool ReceptionDoorCells(int which, out GridCoord inside, out GridCoord outside)
     {
         inside = which == 0 ? station.e1In : station.e2In;
         outside = which == 0 ? station.e1Out : station.e2Out;
-        return receptionDoors;
+        return receptionDoors && (which == 0 || !receptionOneDoor);
     }
 
     /// <summary>
     /// Where the door key lies (DoorKeySpotLocal in the station, world space): the counter's surface point, its turn (yaw
-    /// DoorKeySpotYaw: forward toward the visitor's side) and its cell. False with no reception doors.
+    /// DoorKeySpotYaw: forward toward the visitor's side) and its cell. False with no reception doors, and with the terminal's
+    /// unlock (there is no door key).
     /// </summary>
     public bool DoorKeySpot(out Vector3 position, out Quaternion rotation, out GridCoord cell)
     {
         position = Vector3.zero;
         rotation = Quaternion.identity;
         cell = default;
-        if (!receptionDoors || !hasStation) return false;
+        if (!receptionDoors || !hasStation || receptionTerminalUnlock) return false;
         // Red 2026-12-09: with the keys in the cabinet the door key hangs on its hook there (the host's turn, +Z the room).
         if (KeysInCabinet) return CabinetHook(CabinetDoorHook, out position, out rotation, out cell);
         var local = new Vector3(station.station.x * MapGrid.CellSize + DoorKeySpotLocal.x, DoorKeySpotLocal.y, station.station.y * MapGrid.CellSize + DoorKeySpotLocal.z);
@@ -273,13 +306,27 @@ public sealed partial class FrontRoomsMapWorld
         if (!IsReceptionDoor(door) || receptionUnlocked) return false;
         receptionUnlocked = true;
         unlockedDoors.Add(receptionE1Edge);
-        unlockedDoors.Add(receptionE2Edge);
+        if (receptionE2Edge != 0) unlockedDoors.Add(receptionE2Edge);
         keysHeld.Remove(DoorKeyZone);
         TouchPassageRevision();
         return true;
     }
 
     void RaiseReceptionUnlocked(Door door) => ReceptionUnlockedBy?.Invoke(door);
+
+    // The terminal's unlock (ReceptionDesk.cs's Unlock lobby door, with the stair key in the hand): E1 (and E2 where it stands) unlocked for
+    // the floor as the door key's commit leaves them, no key in any lock; ReceptionUnlockedBy with E1's door (null while its chunk is not
+    // built), so A40's clock, the events and the bots read the same moment. False unless the terminal unlocks and the doors are locked.
+    bool UnlockReceptionAtTerminal()
+    {
+        if (!receptionDoors || !receptionTerminalUnlock || receptionUnlocked) return false;
+        receptionUnlocked = true;
+        unlockedDoors.Add(receptionE1Edge);
+        if (receptionE2Edge != 0) unlockedDoors.Add(receptionE2Edge);
+        TouchPassageRevision();
+        ReceptionUnlockedBy?.Invoke(ReceptionDoor(0));
+        return true;
+    }
 
     /// <summary>
     /// Tools only (the autopilot's fail-safe after a FAIL row, so a run never stalls in the reception): both reception doors unlocked
@@ -292,7 +339,7 @@ public sealed partial class FrontRoomsMapWorld
         receptionUnlocked = true;
         doorKeyTaken = true;
         unlockedDoors.Add(receptionE1Edge);
-        unlockedDoors.Add(receptionE2Edge);
+        if (receptionE2Edge != 0) unlockedDoors.Add(receptionE2Edge);
         keysHeld.Remove(DoorKeyZone);
         TouchPassageRevision();
         ReceptionUnlockedBy?.Invoke(ReceptionDoor(0));

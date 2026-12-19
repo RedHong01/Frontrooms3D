@@ -530,6 +530,7 @@ The full report is `Verification/relay-baseline/summary.md`. Two auditors checke
 - The existing Presence instance becomes a continuous **coil hum** at stage 2, same gain and muffle (Q3d), so a still Relay (Listen, a look, a break wind-up, the hold) stays audible: no gap > 1.2 s.
 - **FMOD:** the RelayFootstep (max 42 m) and RelayPresence (max 30 m) events lose their straight-line distance attenuation (bank change in `fmod_frontrooms.py`) and take a `PathGain` parameter; added to `fmod_check contract`.
 - Acceptance: at the stage-2 entry distance through one shut door, step peaks are ≥ 3 dB above room tone (SP; sound chat measures).
+- **2026-12-19, signed, not landed (A102: 游戏视觉 signing for 系统设计 on Red's word "系统设计的数字由游戏视觉来签"; built by 声音设计):** the steps play from stage 1 (WarnStage ≥ 1), not 2, as Red asked on 12-18 (heard sooner and placed). The far band F 18–30 gains 0.2 at 30, rising to 0.55 at 18, and is gone by 36 (stage 1's exit); far steps not seen are muffled at least 0.6; inside 18 m as above. The new acceptance, replacing the bullet above: at F 30 through a shut door ≥ +3 dB over the room tone (measured +5.5), and at the stage-2 entry ≥ +6 dB over the player's own step (measured +8.1), both in a 150 Hz high-passed laptop band. The first bullet's "only at stage ≥ 2" holds until it lands (Red's 批准落地 in 声音设计's chat).
 
 ### 9.4 Stage 3 and the cue sheet
 

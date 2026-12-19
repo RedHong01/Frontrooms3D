@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, ru (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand.",
+  "_about": "VISITOR REGISTER, ru (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language.",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "Главное меню",
@@ -20,7 +20,7 @@
     {
       "index": "Отметиться",
       "date": "{DATE_NOW}",
-      "message": "Отметиться как посетитель.",
+      "message": "Поднимите телефон VISITOR перед этим терминалом, чтобы отметиться.",
       "head": [
         {
           "label": "Пост:",
@@ -39,27 +39,28 @@
         "Телефон VISITOR охранника лежит на посту охраны.",
         "Сначала возьмите его: терминал работает, только когда телефон у вас в руке.",
         "",
-        "Затем отметьтесь и отоприте шкаф для ключей на стене за этим столом."
+        "Затем поднимите его перед этим терминалом, чтобы отметиться.",
+        "Дверь вестибюля отпирается отсюда."
       ],
       "sign": "Охрана"
     },
     {
-      "index": "Отпереть шкаф для ключей",
+      "index": "Отпереть дверь вестибюля",
       "date": "{DATE_NOW}",
-      "message": "Отпереть шкаф для ключей за этим столом.",
+      "message": "Отпереть дверь вестибюля, держа в руке ключ от лестницы.",
       "head": [
         {
-          "label": "Шкаф:",
-          "value": "Шкаф для ключей № 1, стена за столом"
+          "label": "Дверь:",
+          "value": "Дверь вестибюля"
         },
         {
           "label": "Сост.:",
-          "value": "Заперт"
+          "value": "Заперта"
         }
       ],
       "body": [
         "Сначала возьмите телефон VISITOR охранника на посту охраны.",
-        "Шкаф отпирается отсюда, когда телефон VISITOR у вас в руке."
+        "Дверь вестибюля отпирается отсюда, когда телефон VISITOR и ключ от лестницы у вас в руке."
       ],
       "sign": "Охрана"
     },
@@ -87,9 +88,7 @@
       ],
       "body": [
         "В нерабочее время главный вход заперт.",
-        "Отмечайтесь при входе и выходе на посту охраны.",
-        "",
-        "Выдача ключей только под роспись.",
+        "Посетители отмечаются на посту охраны.",
         "",
         "Охрана обходит здание раз в час, с 2300 до 0700."
       ],
@@ -131,28 +130,28 @@
   "list": {
     "heading": "Журнал ключей      Пост: ГЛАВНЫЙ ВХОД      Дата: {DATE_NOW}",
     "columns": [
-      "Крюч.",
+      "№",
       "Ключ",
       "Этаж",
       "Бирка",
-      "Состояние"
+      "Где"
     ],
     "jobs": [
       {
-        "job": "08",
-        "document": "Двери вестибюля (путь на этаж)",
-        "owner": "Этаж 0",
-        "pages": "Круглая",
-        "status": "Заперт",
-        "message": "Висит на крючке 8 в шкафу для ключей за этим столом."
-      },
-      {
-        "job": "11",
-        "document": "Лестница A (путь вниз)",
+        "job": "01",
+        "document": "Лестница A (только ВЫХОД)",
         "owner": "Этаж 0",
         "pages": "Длинная",
-        "status": "Заперт",
-        "message": "Висит на крючке 11 в шкафу для ключей за этим столом."
+        "status": "У пульта",
+        "message": "Единственный ключ на этаже. Висит на щитке рядом с пожарным пультом."
+      },
+      {
+        "job": "--",
+        "document": "Дверь вестибюля (без ключа)",
+        "owner": "Этаж 0",
+        "pages": "--",
+        "status": "Этот терминал",
+        "message": "У двери вестибюля нет ключа. Её отпирают с этого терминала."
       },
       {
         "job": "--",

@@ -7,13 +7,16 @@ using UnityEngine.Rendering;
 /// The office closet of the hiding spots (the 12-17 round; 躲藏 plans it, FrontRoomsHideSpots' "office closet, to dress": 1.0 m along
 /// a plain wall, 2.1 m tall, 0.7 m out of it, at the spot's Doorway pose; Red 2026-12-17 via 总控: "用办公室现成的地方，比如桌底和储物间").
 /// A 1990 built-out supply closet: stud walls in the office's own wall finish (Office_Wall, 90 mm thick), a painted steel frame, and a
-/// 0.70 x 1.95 m steel door (Door_Enamel) hung on its left jamb as seen from the room, opening out, with a ventilation louvre
-/// (Kit_DoorLouvre_F12) centred at a crouched eye's height (0.95 m), so a hider sees slits of the room and the room sees nothing in;
-/// a knob both sides. Inside: two plywood shelves on the back wall at 1.45 and 1.80 m (above the crouched body: 1.0 m), records
+/// 0.70 x 1.95 m steel door (Door_Enamel) hung on its left jamb as seen from the room, opening out, with a see-through louvre
+/// centred at a crouched eye's height (0.95 m; Red 12-19: 「玩家应该可以透过缝隙看到外部」): a 0.40 x 0.42 m opening lined with a
+/// frame, across it thin steel slats tilted with the room's edge down, so a hider sees the room through the slits (no kit:
+/// Kit_DoorLouvre_F12 is sight-proof, its blades overlap); past LouvrePanelMetres one flat panel stands in for the slats, which
+/// would crawl and moire there (thinner than a pixel); a knob both sides. Inside: two plywood shelves on the back wall at 1.45 and 1.80 m (above the crouched body: 1.0 m), records
 /// cartons, paper and a fanfold box on them; the floor clear for the hidden body.
 /// The door starts ajar (DefaultOpen) so the closet reads as one; <see cref="SetOpen"/> moves it (game time, eased); the hiding
 /// session drives it. Colliders: the walls, the frame's head, the leaf (it turns with the hinge). Built once, where nobody sees it.
-/// Cost: three combined meshes (walls, frame, shelves) + the leaf, about 600 triangles of ours and the kits (louvre, knobs, cartons).
+/// Cost: three combined meshes (walls, frame, shelves) + the leaf and its louvre (frame, slats; the far panel), about 430 triangles
+/// of ours and the kits (knobs, cartons).
 /// The meshes are shared by every closet of the same build, so a chunk that drops and rebuilds makes none new (nothing to leak).
 /// Outside Play (a chunk built for a capture) it builds the same, and SetOpen goes at once.
 /// </summary>
@@ -21,7 +24,22 @@ using UnityEngine.Rendering;
 public sealed class FrontRoomsHideCloset : MonoBehaviour
 {
     public const float Wall = .09f, DoorW = .70f, DoorH = 1.95f, LeafT = .044f, FrameFace = .04f, DefaultOpen = .1f, OpenDegrees = 100f;
-    const float LouvreY = .95f, LouvreW = .292f, LouvreH = .444f, KnobY = .92f, KnobIn = .065f, Gap = .003f;
+    const float LouvreY = .95f, KnobY = .92f, KnobIn = .065f, Gap = .003f;
+    /// <summary>
+    /// The louvre (Red 12-19: the hider sees out through its slits): the opening in the leaf (wide, tall; the stiles beside it clear the
+    /// knob), the frame lining it, and the slats across it: thickness, depth through the leaf, pitch, and tilt in degrees with the room's
+    /// edge down (from the hidden eye at rest the room shows on about 2/3 of the view, a little less looking up, down or aside).
+    /// </summary>
+    public const float LouvreW = .40f, LouvreH = .42f, LouvreFrame = .015f, SlatT = .004f, SlatD = .014f, SlatPitch = .028f, SlatTilt = 6f;
+    /// <summary>
+    /// Past this many metres (render pixels: the same on every screen, lodBias divided back out) the slats give way to one flat panel in
+    /// the door's enamel times LouvrePanelShade: past it the slats are well under a pixel and would crawl and moire. The shade matches
+    /// the slats-and-gaps brightness at the switch (measured 12-19 in six closets: 0.65 in dim rooms to 0.80 down a lit corridor). The
+    /// switch cross-fades as the kits' LODs do (FrontRoomsLodFade); the hidden eye and the stand point always see the slats. It is set
+    /// when the closet is built, from QualitySettings.lodBias and the 76 degree FOV: a quality or FOV change mid-run moves it until the
+    /// closet is built again.
+    /// </summary>
+    public const float LouvrePanelMetres = 9f, LouvrePanelShade = .7f;
 
     /// <summary>The hinge (its local Y is the hinge axis); the leaf turns about it.</summary>
     public Transform Hinge { get; private set; }
@@ -40,9 +58,15 @@ public sealed class FrontRoomsHideCloset : MonoBehaviour
 
     // the parts' meshes by name and boxes (0.1 mm): one set for every closet of the same build
     static readonly Dictionary<string, Mesh> Meshes = new Dictionary<string, Mesh>();
+    // the louvre's far panel: the door's enamel darkened, made once from it
+    static Material panelMat;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() => Meshes.Clear();
+    static void ResetStatics()
+    {
+        Meshes.Clear();
+        panelMat = null;
+    }
 
     /// <summary>
     /// Build the closet at <paramref name="doorway"/> (the middle of its front at floor height, facing out into the room), under
@@ -162,7 +186,38 @@ public sealed class FrontRoomsHideCloset : MonoBehaviour
         };
         Part("leaf", enamel, leaf, true, Leaf);
         louvreLocal = new Vector3(cx, LouvreY, lz);
-        Kit("Kit_DoorLouvre_F12", Leaf, louvreLocal, Quaternion.identity);
+        // the louvre: a frame lining the opening (2 mm proud of either face), always drawn; across it the slats, and past
+        // LouvrePanelMetres one flat panel instead (an LOD group, cross-faded); the door's enamel, no colliders
+        var fw = LouvreFrame;
+        var ft = LeafT + .004f;
+        Part("louvre frame", enamel, new List<Box>
+        {
+            new Box(new Vector3(cx, louvreBottom + fw * .5f, lz), new Vector3(LouvreW, fw, ft)),
+            new Box(new Vector3(cx, louvreTop - fw * .5f, lz), new Vector3(LouvreW, fw, ft)),
+            new Box(new Vector3(cx - LouvreW * .5f + fw * .5f, LouvreY, lz), new Vector3(fw, LouvreH - 2f * fw, ft)),
+            new Box(new Vector3(cx + LouvreW * .5f - fw * .5f, LouvreY, lz), new Vector3(fw, LouvreH - 2f * fw, ft)),
+        }, false, Leaf);
+        var slatBoxes = new List<Box>();
+        var slats = Mathf.FloorToInt((LouvreH - 2f * fw) / SlatPitch);
+        for (var i = 0; i < slats; i++)
+            slatBoxes.Add(new Box(new Vector3(cx, LouvreY + (i - (slats - 1) * .5f) * SlatPitch, lz), new Vector3(LouvreW - 2f * fw, SlatT, SlatD), SlatTilt));
+        var louvre = new GameObject("louvre");
+        louvre.layer = gameObject.layer;
+        louvre.transform.SetParent(Leaf, false);
+        var slatsR = Part("louvre slats", enamel, slatBoxes, false, louvre.transform);
+        var panelR = Part("louvre panel", PanelMaterial(enamel), new List<Box>
+        {
+            new Box(new Vector3(cx, LouvreY, lz), new Vector3(LouvreW - 2f * fw, LouvreH - 2f * fw, SlatT)),
+        }, false, louvre.transform);
+        panelR.shadowCastingMode = ShadowCastingMode.Off;
+        var group = louvre.AddComponent<LODGroup>();
+        group.SetLODs(new[] { new LOD(.5f, new Renderer[] { slatsR }), new LOD(0f, new Renderer[] { panelR }) });
+        group.RecalculateBounds();
+        // the switch in render pixels at LouvrePanelMetres: lodBias would move it, so it is divided back out
+        var lods = group.GetLODs();
+        lods[0].screenRelativeTransitionHeight = Mathf.Clamp(group.size * QualitySettings.lodBias / (2f * LouvrePanelMetres * Mathf.Tan(38f * Mathf.Deg2Rad)), .001f, .99f);
+        group.SetLODs(lods);
+        FrontRoomsLodFade.Apply(group);
         // knobs: the free edge, both faces
         Kit("Kit_Lock_Knob", Leaf, new Vector3(lx1 - KnobIn, KnobY, lz + LeafT * .5f), Quaternion.identity);
         Kit("Kit_Lock_Knob", Leaf, new Vector3(lx1 - KnobIn, KnobY, lz - LeafT * .5f), Quaternion.Euler(0f, 180f, 0f));
@@ -181,6 +236,20 @@ public sealed class FrontRoomsHideCloset : MonoBehaviour
 
     static Material Mat(string name) => FrontRoomsSurfaces.TryGet(name);
 
+    // The louvre's far panel: the door's enamel, its colour times LouvrePanelShade (the slats-and-gaps brightness); one for every closet.
+    static Material PanelMaterial(Material enamel)
+    {
+        if (enamel == null) return null;
+        if (panelMat != null) return panelMat;
+        panelMat = new Material(enamel) { name = "Door_Enamel louvre panel", hideFlags = HideFlags.DontSave };
+        if (panelMat.HasProperty("_BaseColor"))
+        {
+            var col = panelMat.GetColor("_BaseColor");
+            panelMat.SetColor("_BaseColor", new Color(col.r * LouvrePanelShade, col.g * LouvrePanelShade, col.b * LouvrePanelShade, col.a));
+        }
+        return panelMat;
+    }
+
     void Kit(string kit, Transform parent, Vector3 local, Quaternion rot)
     {
         if (!FrontRoomsKitLibrary.Has(kit, true)) return;
@@ -191,10 +260,12 @@ public sealed class FrontRoomsHideCloset : MonoBehaviour
     struct Box
     {
         public Vector3 c, s;
-        public Box(Vector3 centre, Vector3 size) { c = centre; s = size; }
+        // degrees about the box's own x through its centre (a louvre slat); 0 for every other part
+        public float tilt;
+        public Box(Vector3 centre, Vector3 size, float tiltX = 0f) { c = centre; s = size; tilt = tiltX; }
     }
 
-    void Part(string name, Material mat, List<Box> boxes, bool colliders, Transform parent = null)
+    MeshRenderer Part(string name, Material mat, List<Box> boxes, bool colliders, Transform parent = null)
     {
         var go = new GameObject(name);
         go.layer = gameObject.layer;
@@ -204,13 +275,15 @@ public sealed class FrontRoomsHideCloset : MonoBehaviour
         var r = go.AddComponent<MeshRenderer>();
         r.sharedMaterial = mat;
         r.shadowCastingMode = ShadowCastingMode.On;
-        if (!colliders) return;
+        if (!colliders) return r;
+        // axis-aligned boxes: a tilted part (the slats) is built without colliders
         foreach (var b in boxes)
         {
             var bc = go.AddComponent<BoxCollider>();
             bc.center = b.c;
             bc.size = b.s;
         }
+        return r;
     }
 
     static Mesh SharedBoxesMesh(List<Box> boxes, string name)
@@ -218,7 +291,8 @@ public sealed class FrontRoomsHideCloset : MonoBehaviour
         var key = new StringBuilder(name, 16 + boxes.Count * 48);
         foreach (var b in boxes)
             key.Append('|').Append(Q(b.c.x)).Append(',').Append(Q(b.c.y)).Append(',').Append(Q(b.c.z))
-                .Append(',').Append(Q(b.s.x)).Append(',').Append(Q(b.s.y)).Append(',').Append(Q(b.s.z));
+                .Append(',').Append(Q(b.s.x)).Append(',').Append(Q(b.s.y)).Append(',').Append(Q(b.s.z))
+                .Append('/').Append(Mathf.RoundToInt(b.tilt * 100f));
         var k = key.ToString();
         Mesh m;
         if (Meshes.TryGetValue(k, out m) && m != null) return m;
@@ -240,12 +314,15 @@ public sealed class FrontRoomsHideCloset : MonoBehaviour
         foreach (var b in boxes)
         {
             var h = b.s * .5f;
-            Face(v, n, uv, tri, b.c, Vector3.right, Vector3.forward, Vector3.up, h.x, h.z, h.y);
-            Face(v, n, uv, tri, b.c, Vector3.left, Vector3.back, Vector3.up, h.x, h.z, h.y);
-            Face(v, n, uv, tri, b.c, Vector3.up, Vector3.right, Vector3.forward, h.y, h.x, h.z);
-            Face(v, n, uv, tri, b.c, Vector3.down, Vector3.right, Vector3.back, h.y, h.x, h.z);
-            Face(v, n, uv, tri, b.c, Vector3.forward, Vector3.left, Vector3.up, h.z, h.x, h.y);
-            Face(v, n, uv, tri, b.c, Vector3.back, Vector3.right, Vector3.up, h.z, h.x, h.y);
+            // a tilted box (a slat) turns its faces about its own x; the rest are as before (the identity)
+            var q = Quaternion.Euler(b.tilt, 0f, 0f);
+            Vector3 R = q * Vector3.right, L = q * Vector3.left, U = q * Vector3.up, D = q * Vector3.down, F = q * Vector3.forward, B = q * Vector3.back;
+            Face(v, n, uv, tri, b.c, R, F, U, h.x, h.z, h.y);
+            Face(v, n, uv, tri, b.c, L, B, U, h.x, h.z, h.y);
+            Face(v, n, uv, tri, b.c, U, R, F, h.y, h.x, h.z);
+            Face(v, n, uv, tri, b.c, D, R, B, h.y, h.x, h.z);
+            Face(v, n, uv, tri, b.c, F, L, U, h.z, h.x, h.y);
+            Face(v, n, uv, tri, b.c, B, R, U, h.z, h.x, h.y);
         }
         var m = new Mesh { name = "FrontRooms hide closet " + name };
         m.SetVertices(v);

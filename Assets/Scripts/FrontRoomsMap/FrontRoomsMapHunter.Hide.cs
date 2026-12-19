@@ -60,6 +60,11 @@ public sealed class FrontRoomsHideSpot
     public readonly Pose Doorway;
     /// <summary>The closet built there (游戏视觉's FrontRoomsHideCloset: its door, louvre and inside), or null (a desk, a storage corner).</summary>
     public readonly FrontRoomsHideCloset Closet;
+    /// <summary>
+    /// A lesson closet (FrontRoomsHideSpots.MarkLesson; 12-18, floor 1's reception, 教程设计 S3): it may stand in the station, where
+    /// no other spot may; never in a stairwell or a Run! room all the same.
+    /// </summary>
+    public readonly bool Lesson;
 
     public FrontRoomsHideSpot(int id, FrontRoomsHideKind kind, GridCoord cell, GridCoord standCell, Vector3 standPoint, Vector3 hidePoint, Vector3 outward, float eyeHeight, Bounds aimBox, string source)
         : this(id, kind, cell, standCell, standPoint, hidePoint, outward, eyeHeight, aimBox, source, false, Pose.identity)
@@ -67,7 +72,7 @@ public sealed class FrontRoomsHideSpot
     }
 
     public FrontRoomsHideSpot(int id, FrontRoomsHideKind kind, GridCoord cell, GridCoord standCell, Vector3 standPoint, Vector3 hidePoint, Vector3 outward, float eyeHeight, Bounds aimBox, string source,
-        bool planned, Pose doorway, FrontRoomsHideCloset closet = null)
+        bool planned, Pose doorway, FrontRoomsHideCloset closet = null, bool lesson = false)
     {
         Id = id;
         Kind = kind;
@@ -83,12 +88,13 @@ public sealed class FrontRoomsHideSpot
         Planned = planned;
         Doorway = doorway;
         Closet = closet;
+        Lesson = lesson;
     }
 
     /// <summary>The middle of the opening, where its noises are made and where the Relay looks.</summary>
     public Vector3 Opening => (StandPoint + HidePoint) * .5f;
 
-    public override string ToString() => "spot " + Id + " (" + (Planned ? "planned " : "") + Kind + " " + Source + " at " + HidePoint.x.ToString("0.0", CultureInfo.InvariantCulture) + ", "
+    public override string ToString() => "spot " + Id + " (" + (Planned ? "planned " : "") + (Lesson ? "lesson " : "") + Kind + " " + Source + " at " + HidePoint.x.ToString("0.0", CultureInfo.InvariantCulture) + ", "
         + HidePoint.z.ToString("0.0", CultureInfo.InvariantCulture) + ")";
 }
 
@@ -108,7 +114,11 @@ public sealed class FrontRoomsHideSpot
 ///   shelves inside). A chunk read again keeps the closets it has: they count as spots, as cover and toward the chunk's
 ///   MaxClosetsPerChunk, so reading a chunk again never adds closets (the combined test, 12-17 09:20: a second read built 5 more).
 /// - Reading dresses too (游戏视觉's, idempotent): every desk's knee space is cleared (FrontRoomsHideDress.DeskKnee: chairs rolled
-///   out, the solid box swapped for the desk's parts) before its spot is made. The game reads a chunk only out of the camera's view.
+///   out, the solid box swapped for the desk's parts) before its spot is made. A chunk in the camera's view is read undressed (Read's
+///   dress false: desks as they stand, the kit's box still in the knee, no closet planned or built) and read again, dressed, once it
+///   is out of sight (12-18: until then a chunk in view was not read at all, so the chunk the player stood in offered no spot).
+/// - Lesson closets (MarkLesson; 12-18, floor 1's reception, 教程设计 S3): a closet built anywhere and marked is a spot while it
+///   stands, read at once (it needs no dressing); the station takes it; it counts toward no chunk's closets.
 /// - Never in a stairwell, the start area, the station, a Run! room or a Run! room's armed area (Allowed; the game asks again when it
 ///   offers HIDE, as Run! rooms are planned when their zones are first met).
 /// </summary>
@@ -129,6 +139,13 @@ public static class FrontRoomsHideSpots
     static readonly List<FrontRoomsHideCloset> closetScratch = new List<FrontRoomsHideCloset>();
     /// <summary>A closet's stand point this far in front of it: clear of its door, which swings 0.70 m out on its left jamb.</summary>
     public const float ClosetStandOut = 1f;
+    /// <summary>
+    /// A closet's hidden feet, and so its eye, this far behind its front: about 0.11 m behind the louvre's slats (centred on the door at
+    /// the crouched eye, ClosetEyeHeight), so the slits fill the view and the room shows through them (Red 12-19: 「玩家应该能够透过缝隙
+    /// 去看周围的环境」). The game lowers the camera's near clip while hidden in a closet (FrontRooms3DGame.HideClosetNearClip), so no
+    /// slat is cut at any look on any screen.
+    /// </summary>
+    public const float ClosetPeekBack = .14f;
     static readonly List<GridCoord> roomCells = new List<GridCoord>();
     static readonly Dictionary<GridCoord, int> roomDepth = new Dictionary<GridCoord, int>();
     static readonly Queue<GridCoord> roomQueue = new Queue<GridCoord>();
@@ -148,9 +165,11 @@ public static class FrontRoomsHideSpots
     /// <summary>
     /// The hide spots of one built chunk (its root as built now), allowed by the rules, added to <paramref name="into"/>; ids from
     /// <paramref name="nextId"/> on. <paramref name="ignore"/>: a collider the clearance tests pass by (the player's own). Physics
-    /// must be in step with the transforms (the caller syncs). Returns how many it added.
+    /// must be in step with the transforms (the caller syncs). Returns how many it added. <paramref name="dress"/> false (a chunk in
+    /// the camera's view): nothing is dressed or built (no knee cleared, no closet planned); the closets already standing are read.
     /// </summary>
-    public static int Read(FrontRoomsMapWorld map, GridCoord chunk, GameObject root, List<FrontRoomsHideSpot> into, ref int nextId, Collider ignore = null)
+    public static int Read(FrontRoomsMapWorld map, GridCoord chunk, GameObject root, List<FrontRoomsHideSpot> into, ref int nextId, Collider ignore = null,
+        bool dress = true)
     {
         if (map == null || root == null || into == null) return 0;
         var before = into.Count;
@@ -162,7 +181,7 @@ public static class FrontRoomsHideSpots
         {
             var t = scratch[i];
             if (t == null || t.name != DeskKit || !t.gameObject.activeInHierarchy || !Upright(t)) continue;
-            FrontRoomsHideDress.DeskKnee(t.gameObject, true);
+            if (dress) FrontRoomsHideDress.DeskKnee(t.gameObject, true);
             desks.Add(t);
         }
         scratch.Clear();
@@ -181,12 +200,16 @@ public static class FrontRoomsHideSpots
         {
             // Every closet standing in the chunk counts toward its cap, a spot or not (one a Run! room took since).
             if (closetScratch[i] != null) closetsHere++;
-            var spot = closetScratch[i] != null ? ClosetSpotOf(map, closetScratch[i], nextId) : null;
+            // A lesson closet (MarkLesson) is the game's to read, wherever it stands.
+            if (closetScratch[i] == null || lessons.Contains(closetScratch[i])) continue;
+            var spot = ClosetSpotOf(map, closetScratch[i], nextId);
             if (spot == null || !Allowed(map, spot, out _)) continue;
             nextId++;
             into.Add(spot);
         }
         closetScratch.Clear();
+        // In the camera's view no closet is planned or built (it would be seen to appear): the game reads the chunk again out of sight.
+        if (!dress) return into.Count - before;
         var planned = into.Count;
         PlanClosets(map, chunk, into, before, closetsHere, ref nextId, ignore);
         for (var i = planned; i < into.Count; i++)
@@ -198,14 +221,56 @@ public static class FrontRoomsHideSpots
         return into.Count - before;
     }
 
+    // Lesson closets (MarkLesson), wherever they stand (floor 1's reception props are the map's, not a chunk's); a destroyed one drops out.
+    static readonly List<FrontRoomsHideCloset> lessons = new List<FrontRoomsHideCloset>();
+
+    /// <summary>
+    /// Floor 1's reception lesson closet (12-18; Red 「教玩家去如何使用这个柜子去进行躲避」, 教程设计 S3, 关卡设计's first room): a built
+    /// closet (FrontRoomsHideDress.Closet) marked here is a hide spot while it stands, wherever it stands, the station included (never
+    /// a stairwell, the start area, which is reserved and never built, or a Run! room). It counts toward no chunk's closets.
+    /// </summary>
+    public static void MarkLesson(FrontRoomsHideCloset closet)
+    {
+        if (closet != null && !lessons.Contains(closet)) lessons.Add(closet);
+    }
+
+    /// <summary>
+    /// Keeps <paramref name="spots"/> in step with this map's lesson closets: one spot for each that stands, is enabled and is
+    /// allowed (ids from <paramref name="nextId"/> on), the same spot while it stays, none once it goes. True when it changed.
+    /// </summary>
+    public static bool SyncLessonSpots(FrontRoomsMapWorld map, List<FrontRoomsHideSpot> spots, ref int nextId)
+    {
+        if (map == null || spots == null) return false;
+        var changed = false;
+        lessons.RemoveAll(c => c == null);
+        for (var i = spots.Count - 1; i >= 0; i--)
+        {
+            var closet = spots[i].Closet;
+            if (closet != null && closet.enabled && closet.gameObject.activeInHierarchy && lessons.Contains(closet)) continue;
+            spots.RemoveAt(i);
+            changed = true;
+        }
+        for (var i = 0; i < lessons.Count; i++)
+        {
+            var closet = lessons[i];
+            if (!closet.enabled || !closet.gameObject.activeInHierarchy || !closet.transform.IsChildOf(map.transform) || spots.Exists(s => s.Closet == closet)) continue;
+            var spot = ClosetSpotOf(map, closet, nextId, true);
+            if (spot == null || !Allowed(map, spot, out _)) continue;
+            nextId++;
+            spots.Add(spot);
+            changed = true;
+        }
+        return changed;
+    }
+
     // A desk standing up (not a pile's piece on its side).
     static bool Upright(Transform desk) => Vector3.Dot(desk.up, Vector3.up) >= .9f;
 
     /// <summary>
-    /// A built closet's spot: the hidden feet 0.25 m behind its front (the louvre at the crouched eye, ClosetEyeHeight), the stand point
+    /// A built closet's spot: the hidden feet ClosetPeekBack behind its front (the eye just behind the louvre, at ClosetEyeHeight), the stand point
     /// ClosetStandOut in front of it (clear of the door's swing), facing out. Null when its stand point is off the map.
     /// </summary>
-    public static FrontRoomsHideSpot ClosetSpotOf(FrontRoomsMapWorld map, FrontRoomsHideCloset closet, int id)
+    public static FrontRoomsHideSpot ClosetSpotOf(FrontRoomsMapWorld map, FrontRoomsHideCloset closet, int id, bool lesson = false)
     {
         if (map == null || closet == null) return null;
         var frame = closet.transform;
@@ -214,7 +279,7 @@ public static class FrontRoomsHideSpots
         if (outward.sqrMagnitude < 1e-4f) return null;
         outward.Normalize();
         var floorY = frame.position.y;
-        var hide = frame.TransformPoint(new Vector3(0f, 0f, -.25f));
+        var hide = frame.TransformPoint(new Vector3(0f, 0f, -ClosetPeekBack));
         hide.y = floorY;
         var stand = frame.position + outward * ClosetStandOut;
         stand.y = floorY;
@@ -223,11 +288,11 @@ public static class FrontRoomsHideSpots
         var across = Mathf.Abs(outward.x) > .5f;
         var box = new Bounds(frame.position - outward * (ClosetDepth * .5f) + Vector3.up * (ClosetHeight * .5f),
             new Vector3(across ? ClosetDepth : ClosetWidth, ClosetHeight, across ? ClosetWidth : ClosetDepth));
-        return new FrontRoomsHideSpot(id, FrontRoomsHideKind.Closet, map.CellOf(hide), standCell, stand, hide, outward, ClosetEyeHeight, box, "office closet",
-            false, new Pose(frame.position, frame.rotation), closet);
+        return new FrontRoomsHideSpot(id, FrontRoomsHideKind.Closet, map.CellOf(hide), standCell, stand, hide, outward, ClosetEyeHeight, box, lesson ? "lesson closet" : "office closet",
+            false, new Pose(frame.position, frame.rotation), closet, lesson);
     }
 
-    /// <summary>The rules: both cells built and none in a stairwell, the start area or the station; neither cell in a Run! room, neither point in a Run! room's armed area.</summary>
+    /// <summary>The rules: both cells built and none in a stairwell, the start area or the station (a lesson closet may stand in the station); neither cell in a Run! room, neither point in a Run! room's armed area.</summary>
     public static bool Allowed(FrontRoomsMapWorld map, FrontRoomsHideSpot spot, out string why)
     {
         why = null;
@@ -236,7 +301,7 @@ public static class FrontRoomsHideSpots
             why = "no map";
             return false;
         }
-        if (!CellFine(map, spot.Cell, out why) || !CellFine(map, spot.StandCell, out why)) return false;
+        if (!CellFine(map, spot.Cell, spot.Lesson, out why) || !CellFine(map, spot.StandCell, spot.Lesson, out why)) return false;
         var runs = map.RunRooms;
         if (runs == null) return true;
         if (map.RunRoomAt(spot.Cell) != null || map.RunRoomAt(spot.StandCell) != null)
@@ -257,9 +322,10 @@ public static class FrontRoomsHideSpots
         return true;
     }
 
-    static bool CellFine(FrontRoomsMapWorld map, GridCoord cell, out string why)
+    static bool CellFine(FrontRoomsMapWorld map, GridCoord cell, bool lesson, out string why)
     {
-        why = !map.IsBuilt(cell) ? "unbuilt" : map.InStairwell(cell) ? "a stairwell" : map.InStartArea(cell) ? "the start area" : map.InStation(cell) ? "the station" : null;
+        why = !map.IsBuilt(cell) ? "unbuilt" : map.InStairwell(cell) ? "a stairwell" : map.InStartArea(cell) ? "the start area"
+            : !lesson && map.InStation(cell) ? "the station" : null;
         return why == null;
     }
 
@@ -419,7 +485,7 @@ public static class FrontRoomsHideSpots
         for (var i = 0; i < MapGrid.ChunkCells; i++)
         {
             var c = chunk.Cell(i, j);
-            if (!CellFine(map, c, out _) || map.RunRoomAt(c) != null) continue;
+            if (!CellFine(map, c, false, out _) || map.RunRoomAt(c) != null) continue;
             if (map.Cache.Generator.ZoneOf(c).theme == ZoneTheme.Office) officeCells.Add(c);
         }
         if (officeCells.Count == 0) return;
@@ -559,13 +625,20 @@ public static class FrontRoomsHideSpots
 /// Hiding, the Relay's side (交互设计 · 躲藏, 2026-12-17), compiled only with FRONTROOMS_RELAY_V2:
 /// - A player hidden in a spot (SetHiding, phase Hidden) is never seen and never touched (FrontRoomsMapHunter.cs passes it to the sight
 ///   test and to touch as it passes a sanctuary), whatever the light: the place hides them, never the dark (rule 11).
+/// - What it does about an entry turns on how much it saw of the player first (Red 2026-12-19, 「照做，选 B」: how long they stood in its
+///   sight before they hid). Seen going in (SeesPlayer for HideSeenSeconds of the entry): it knows the spot, a chase or its hold ends
+///   there (LoseTrack), and it walks over and pulls them out. Unseen going in, but its spotting meter at HideSuspectMeter or more during
+///   the entry (a chase or the lock-on count as full): it searches the HideSearchSpots spots nearest where it last saw them, the nearest
+///   first (after its chase, if it was in one), then leaves. Less, a glimpse at most: it walks on.
 /// - Going in and coming out make a small noise at the spot (HideNoise, the game's loudness), heard by the path hearing like any noise
-///   (HearV2). Taken, it is heard AT the spot: the Relay walks to the spot's stand point itself (not the estimate) and checks it.
-/// - Seen going in (SeesPlayer for HideSeenSeconds of the entry): it knows the spot. A chase or its hold ends there (LoseTrack) and it
-///   walks over and checks it.
-/// - The check is HunterState.CheckHide (appended): it stands facing the spot for HideCheckSeconds; the player in that spot then (in,
-///   going in or coming out) is caught (CaughtHow Sight: it looked in and saw them). Empty: after a heard check it leaves (the give-up
-///   beat), after a seen one it searches round the spot, after a lost-chase one its full search goes on.
+///   (HearV2). Taken (Red's B): it searches the HideSearchSpots spots nearest where it thinks the noise was (its estimate), the nearest
+///   first, then leaves; in a chase without sight the spot becomes the last known point, and in a door break the check waits.
+/// - A check is HunterState.CheckHide (appended): it stands facing the spot for HideCheckSeconds; the player in that spot then (in,
+///   going in or coming out) is found. It pulls them out, still in CheckHide facing the spot, for HidePullOutSeconds (游戏视觉's
+///   animation, 12-19: a closet or a storage corner 1.4 s, a desk 1.6 s), deaf and never seeing or touching them meanwhile, and the
+///   catch comes at the end (CaughtHow Sight: it looked in and saw them). Empty: a search goes on to its next spot, and after its last
+///   it leaves (the give-up beat); after a seen one it searches round the spot; after a lost-chase one its full search goes on.
+///   A search ends when it sees the player again in the open (what it sees leads), and it follows a spot read again (the same place).
 /// - Never invulnerable: a full search after a lost chase first checks the hide spot nearest where it lost the player (open walking,
 ///   HideCheckRadiusCells) HideCheckShare of the time. Blind: it never reads where the player is, only where it lost them.
 /// - Hiding adds no Attention (the director hears nothing of it). Its rolls use their own sequence (never the run's main one).
@@ -574,6 +647,15 @@ public sealed partial class FrontRoomsMapHunter
 {
     /// <summary>The look into a spot, seconds where it stands.</summary>
     public const float HideCheckSeconds = 1.4f;
+    /// <summary>
+    /// A look that found the player: it pulls them out of a closet or a storage corner for this long, still in CheckHide facing the spot,
+    /// and the catch comes at the end (游戏视觉's pull-out, 12-19: the caught card waits for it).
+    /// </summary>
+    public const float HidePullOutClosetSeconds = 1.4f;
+    /// <summary>The same from under a desk (the crawl out is longer).</summary>
+    public const float HidePullOutDeskSeconds = 1.6f;
+    /// <summary>The pull-out's seconds for a spot: HidePullOutDeskSeconds under a desk, else HidePullOutClosetSeconds.</summary>
+    public static float HidePullOutSeconds(FrontRoomsHideSpot spot) => spot != null && spot.Kind == FrontRoomsHideKind.Desk ? HidePullOutDeskSeconds : HidePullOutClosetSeconds;
     /// <summary>After a lost chase, how often the full search first checks the hide spot nearest where it lost the player (Red to decide; 0 never, 1 always).</summary>
     public const float HideCheckShare = .35f;
     /// <summary>That spot's stand cell lies within this many cells of open walking from where it lost the player.</summary>
@@ -582,10 +664,17 @@ public sealed partial class FrontRoomsMapHunter
     public const float HideCheckValidSeconds = 30f;
     /// <summary>Seen going in: SeesPlayer for this long of the entry (one stray tick is no sighting).</summary>
     public const float HideSeenSeconds = .1f;
+    /// <summary>
+    /// Unseen going in: its spotting meter (0 to 1; a chase or the lock-on count as full) at this share or more during the entry, it
+    /// searches the spots nearest where it last saw the player; less, a glimpse at most, it walks on (Red 12-19).
+    /// </summary>
+    public const float HideSuspectMeter = .3f;
+    /// <summary>A search (unseen going in but suspected, or heard) checks this many spots, the nearest first, then it leaves (Red 12-19).</summary>
+    public const int HideSearchSpots = 3;
     // A hunt that ends this close (cells, Chebyshev) to the spot's stand cell has arrived to check it.
     const int HideArriveCells = 1;
 
-    enum HideCheckKind : byte { None, Heard, Seen, Lost }
+    enum HideCheckKind : byte { None, Heard, Seen, Lost, Suspect }
 
     readonly List<FrontRoomsHideSpot> hideSpotsV2 = new List<FrontRoomsHideSpot>();
     // The player's spot and phase (the game's), and how long it saw them during this entry.
@@ -599,6 +688,23 @@ public sealed partial class FrontRoomsMapHunter
     GridCoord hideResumeV2;
     int hideRelaysV2;
     uint hideRngV2;
+    // A search (Suspect, Heard): the spots still to check after the current one, the nearest first; whether the walk to the current spot
+    // has begun (a hunt that ends elsewhere then passes it by); the spotting meter's peak during this entry.
+    readonly List<FrontRoomsHideSpot> hidePlanV2 = new List<FrontRoomsHideSpot>();
+    readonly List<HideRankV2> hideRankV2 = new List<HideRankV2>();
+    bool hideWalkingV2;
+    float hideMeterV2;
+    // The pull-out (a look found the player): the spot, why it looked, and the StateTime of the catch.
+    FrontRoomsHideSpot hidePullSpotV2;
+    HideCheckKind hidePullKindV2;
+    float hidePullUntilV2;
+
+    struct HideRankV2
+    {
+        public FrontRoomsHideSpot spot;
+        public int cells;
+        public float metres;
+    }
 
     /// <summary>The floor's hide spots (SetHideSpots).</summary>
     public IReadOnlyList<FrontRoomsHideSpot> HideSpots => hideSpotsV2;
@@ -610,11 +716,14 @@ public sealed partial class FrontRoomsMapHunter
     /// touched as anywhere, through whatever the place leaves open). Red to decide (the phone while hidden).
     /// </summary>
     public bool HidePhoneUp { get; set; }
-    /// <summary>The player is hidden in a spot, the phone down: never seen, never touched.</summary>
-    public bool PlayerHidden => hidePhaseV2 == FrontRoomsHidePhase.Hidden && hideSpotV2 != null && !HidePhoneUp;
+    /// <summary>
+    /// The player is hidden in a spot, the phone down: never seen, never touched. So too while it pulls them out of one (HidePullSpot),
+    /// whatever their phase or phone: the pull-out's catch is the only one.
+    /// </summary>
+    public bool PlayerHidden => (hidePhaseV2 == FrontRoomsHidePhase.Hidden && hideSpotV2 != null && !HidePhoneUp) || PullingV2;
     /// <summary>The spot it means to check or is checking (null: none).</summary>
     public FrontRoomsHideSpot HideCheckSpot => hideCheckSpotV2;
-    /// <summary>Why: "heard", "seen" or "lost" (after a lost chase); "" for none.</summary>
+    /// <summary>Why: "heard", "seen", "lost" (after a lost chase) or "suspect" (unseen going in after it saw them); "" for none.</summary>
     public string HideCheckWhy => hideCheckKindV2 == HideCheckKind.None ? "" : hideCheckKindV2.ToString().ToLowerInvariant();
     /// <summary>This run's checks begun, catches in a spot, hide noises taken, lost-chase checks.</summary>
     public int HideChecks { get; private set; }
@@ -625,10 +734,40 @@ public sealed partial class FrontRoomsMapHunter
     public string LastHideReport { get; private set; } = "";
     /// <summary>Tools and tests: the lost-chase share (0 to 1) in place of HideCheckShare; negative: HideCheckShare.</summary>
     public float HideCheckShareForTools { get; set; } = -1f;
+    /// <summary>This run's searches begun (suspected or heard entries, Red 12-19).</summary>
+    public int HideSearches { get; private set; }
+    /// <summary>The search under way: the spot it means to check now, then the rest in order (empty: none). A copy.</summary>
+    public List<FrontRoomsHideSpot> HideSearchPlan
+    {
+        get
+        {
+            var plan = new List<FrontRoomsHideSpot>();
+            if (hideCheckSpotV2 != null && Searching(hideCheckKindV2)) plan.Add(hideCheckSpotV2);
+            plan.AddRange(hidePlanV2);
+            return plan;
+        }
+    }
+    /// <summary>Tools and tests: the spotting meter as an entry reads it (0 to 1) in place of its own; negative: its own.</summary>
+    public float HideEntryMeterForTools { get; set; } = -1f;
+    /// <summary>Tools and tests: where it last saw the player (a suspected entry's search starts there), as if it had just seen them.</summary>
+    public void DebugLastSeenForTools(Vector3 feet)
+    {
+        lastSeen = feet;
+        lastSeenTime = clock;
+    }
     /// <summary>Sound and rig: a look into a spot began (the spot, the opening).</summary>
     public event Action<FrontRoomsHideSpot> HideCheckBegan;
-    /// <summary>Sound and rig: the look ended (the spot; true: the player was there, the catch follows at once).</summary>
+    /// <summary>
+    /// Sound and rig: the look ended (the spot; true: the player was there, and the pull-out begins now: HidePullSpot, HidePullLeft;
+    /// the catch, Caught, comes at its end).
+    /// </summary>
     public event Action<FrontRoomsHideSpot, bool> HideCheckEnded;
+    /// <summary>A look found the player and it is pulling them out of this spot (CheckHide, until the catch; null: none).</summary>
+    public FrontRoomsHideSpot HidePullSpot => PullingV2 ? hidePullSpotV2 : null;
+    /// <summary>Seconds of the pull-out left before the catch (0: none).</summary>
+    public float HidePullLeft => PullingV2 ? Mathf.Max(0f, hidePullUntilV2 - StateTime) : 0f;
+    // The pull-out under way: it holds CheckHide to the catch, deaf meanwhile (HearV2, FrontRoomsMapHunter.V4a.cs).
+    bool PullingV2 => hidePullSpotV2 != null && State == HunterState.CheckHide && !caught;
 
     /// <summary>
     /// The floor's hide spots (the game, as chunks are read; null or empty: none). The player's spot and phase stay (the game sets them);
@@ -640,7 +779,29 @@ public sealed partial class FrontRoomsMapHunter
         if (spots != null)
             for (var i = 0; i < spots.Count; i++)
                 if (spots[i] != null) hideSpotsV2.Add(spots[i]);
-        if (hideCheckSpotV2 != null && !hideSpotsV2.Contains(hideCheckSpotV2) && State != HunterState.CheckHide) DropHideCheckV2("its spot is gone");
+        // A spot read again (its chunk dressed out of sight) is the same place: the check and the search follow it.
+        for (var i = hidePlanV2.Count - 1; i >= 0; i--)
+        {
+            var same = SameSpotV2(hidePlanV2[i]);
+            if (same != null) hidePlanV2[i] = same;
+            else hidePlanV2.RemoveAt(i);
+        }
+        if (hideCheckSpotV2 == null || hideSpotsV2.Contains(hideCheckSpotV2)) return;
+        var now = SameSpotV2(hideCheckSpotV2);
+        if (now != null)
+        {
+            hideCheckSpotV2 = now;
+            return;
+        }
+        if (State == HunterState.CheckHide) return;
+        if (Searching(hideCheckKindV2) && hidePlanV2.Count > 0)
+        {
+            var walking = hideWalkingV2;
+            PendNextPlannedV2(hideCheckKindV2);
+            if (walking) GoCheckV2(hideCheckSpotV2);
+            return;
+        }
+        DropHideCheckV2("its spot is gone");
     }
 
     /// <summary>
@@ -655,12 +816,24 @@ public sealed partial class FrontRoomsMapHunter
         var wasSpot = hideSpotV2;
         hideSpotV2 = spot;
         hidePhaseV2 = phase;
-        if (phase == FrontRoomsHidePhase.Entering && (wasPhase != FrontRoomsHidePhase.Entering || wasSpot != spot)) hideSeenForV2 = 0f;
+        if (phase == FrontRoomsHidePhase.Entering && (wasPhase != FrontRoomsHidePhase.Entering || wasSpot != spot))
+        {
+            hideSeenForV2 = 0f;
+            hideMeterV2 = EntryMeterV2();
+        }
         if (phase == FrontRoomsHidePhase.Hidden && wasPhase == FrontRoomsHidePhase.Entering && wasSpot == spot)
         {
+            // Red 12-19: how much it saw of them decides. Seen going in, it pulls them out; suspected, it searches; a glimpse, it walks on.
             var seen = hideSeenForV2 + TimeSlack >= HideSeenSeconds;
+            var meter = Mathf.Max(hideMeterV2, EntryMeterV2());
             hideSeenForV2 = 0f;
+            hideMeterV2 = 0f;
+            // In already when its look found them going in: it is pulling them out, nothing more to decide.
+            if (PullingV2) return;
             if (seen) SawHideV2(spot);
+            else if (meter + 1e-4f >= HideSuspectMeter) SuspectHideV2(spot, meter);
+            else if (OnMap && hideCheckSpotV2 == null)
+                LastHideReport = "the player went into " + spot + " unseen, a glimpse at most (meter " + meter.ToString("0.00", CultureInfo.InvariantCulture) + "): it walks on";
         }
     }
 
@@ -682,36 +855,70 @@ public sealed partial class FrontRoomsMapHunter
             return false;
         }
         HideNoisesTaken++;
-        // A spot it saw the player go into keeps its reason.
-        if (hideCheckSpotV2 != spot || hideCheckKindV2 != HideCheckKind.Seen) PendHideCheckV2(spot, HideCheckKind.Heard);
+        // A spot it saw the player go into keeps its reason: it comes for that spot already.
+        if (hideCheckSpotV2 == spot && hideCheckKindV2 == HideCheckKind.Seen)
+        {
+            LastHideReport = "the noise at " + spot + " heard: it comes for that spot already (seen going in)";
+            return true;
+        }
         if (heard == FrontRoomsRelayHeard.Queued)
         {
+            hidePlanV2.Clear();
+            PendHideCheckV2(spot, HideCheckKind.Heard);
             LastHideReport = "the noise at " + spot + " queued in a door break: the check waits for the hunt after it";
             return true;
         }
         if (State == HunterState.Chase)
         {
+            hidePlanV2.Clear();
+            PendHideCheckV2(spot, HideCheckKind.Heard);
             lastSeen = spot.StandPoint;
             LastHideReport = "the noise at " + spot + " heard in a chase without sight: the spot is the last known point";
             return true;
         }
-        GoCheckV2(spot);
-        LastHideReport = "the noise at " + spot + " heard (" + heard + ", " + LastHeardMetres.ToString("0.0", CultureInfo.InvariantCulture) + " m of "
-            + LastHeardRange.ToString("0.0", CultureInfo.InvariantCulture) + "): it comes to check the spot";
+        // Red's B (12-19): it searches the spots nearest where it thinks the noise was (its estimate), the nearest first, then leaves.
+        var how = "heard (" + heard + ", " + LastHeardMetres.ToString("0.0", CultureInfo.InvariantCulture) + " m of "
+            + LastHeardRange.ToString("0.0", CultureInfo.InvariantCulture) + ")";
+        var around = hasEstimateV2 ? estimateCellV2 : world.CellOf(spot.Opening);
+        if (!PlanHideSearchV2(around, HideCheckKind.Heard))
+        {
+            PendHideCheckV2(spot, HideCheckKind.Heard);
+            GoCheckV2(spot);
+            LastHideReport = "the noise at " + spot + " " + how + ", no spot near its estimate " + around + ": it comes to check the spot";
+            return true;
+        }
+        GoCheckV2(hideCheckSpotV2);
+        LastHideReport = "the noise at " + spot + " " + how + ": it searches the " + (hidePlanV2.Count + 1) + " spots nearest its estimate " + around
+            + ", from " + hideCheckSpotV2;
         return true;
     }
 
     // ---------- Hooks (FrontRoomsMapHunter.cs) ----------
 
-    /// <summary>Each on-map tick, after the sight test: a check from an older placement, or too old, goes; an entry it sees is counted.</summary>
+    /// <summary>
+    /// Each on-map tick, after the sight test: a pull-out it left, or a check from an older placement or too old, goes; an entry it sees
+    /// is counted.
+    /// </summary>
     void TickHideSightV2(float dt)
     {
+        // A pull-out cut short (it left CheckHide some other way): no catch comes of it.
+        if (hidePullSpotV2 != null && State != HunterState.CheckHide)
+        {
+            LastHideReport = "the pull-out of " + hidePullSpotV2 + " was cut short (" + State + "): no catch";
+            hidePullSpotV2 = null;
+        }
         if (hideCheckSpotV2 != null && State != HunterState.CheckHide)
         {
             if (Relays != hideRelaysV2) DropHideCheckV2("it was placed again");
             else if (clock > hideCheckUntilV2) DropHideCheckV2("too old");
         }
-        if (hidePhaseV2 == FrontRoomsHidePhase.Entering && SeesPlayer) hideSeenForV2 += dt;
+        if (hidePhaseV2 == FrontRoomsHidePhase.Entering)
+        {
+            if (SeesPlayer) hideSeenForV2 += dt;
+            hideMeterV2 = Mathf.Max(hideMeterV2, EntryMeterV2());
+        }
+        // A search ends when it sees the player again in the open: what it sees now leads (its sight, its chase).
+        if (SeesPlayer && !PlayerHidden && State != HunterState.CheckHide && Searching(hideCheckKindV2)) DropHideCheckV2("it sees the player again");
     }
 
     /// <summary>
@@ -727,6 +934,23 @@ public sealed partial class FrontRoomsMapHunter
             {
                 BeginHideCheckV2(spot);
                 return true;
+            }
+            if (Searching(hideCheckKindV2))
+            {
+                // A search: its chase ended (now to its first spot), or its walk to a spot ended elsewhere (no way there: the next one).
+                if (!hideWalkingV2)
+                {
+                    GoCheckV2(spot);
+                    LastHideReport = "searches (" + HideCheckWhy + "): walks to " + spot;
+                    return true;
+                }
+                if (hidePlanV2.Count > 0)
+                {
+                    PendNextPlannedV2(hideCheckKindV2);
+                    GoCheckV2(hideCheckSpotV2);
+                    LastHideReport = "no way to " + spot + ": on to " + hideCheckSpotV2;
+                    return true;
+                }
             }
             DropHideCheckV2("its hunt ended at " + around + ", not at the spot");
         }
@@ -748,9 +972,19 @@ public sealed partial class FrontRoomsMapHunter
         return true;
     }
 
-    /// <summary>The look (HunterState.CheckHide): it faces the spot; at HideCheckSeconds the player in it is caught.</summary>
+    /// <summary>
+    /// The look (HunterState.CheckHide): it faces the spot; at HideCheckSeconds the player in it is found, and it pulls them out, facing
+    /// the spot, to the catch HidePullOutSeconds later.
+    /// </summary>
     void TickHideCheckV2()
     {
+        if (hidePullSpotV2 != null)
+        {
+            var pull = Flat(hidePullSpotV2.HidePoint - position);
+            if (pull.sqrMagnitude > 1e-4f) Heading = pull.normalized;
+            if (StateTime + TimeSlack >= hidePullUntilV2) EndPullV2();
+            return;
+        }
         var spot = hideCheckSpotV2;
         if (spot == null)
         {
@@ -771,13 +1005,17 @@ public sealed partial class FrontRoomsMapHunter
         hideCheckKindV2 = kind;
         hideCheckUntilV2 = clock + HideCheckValidSeconds;
         hideRelaysV2 = Relays;
+        hideWalkingV2 = false;
     }
 
-    void DropHideCheckV2(string why)
+    // keepPlan: a search's next spots stay (its check ended, the search goes on).
+    void DropHideCheckV2(string why, bool keepPlan = false)
     {
         if (hideCheckSpotV2 != null && why != null) LastHideReport = "dropped the check of " + hideCheckSpotV2 + ": " + why;
         hideCheckSpotV2 = null;
         hideCheckKindV2 = HideCheckKind.None;
+        hideWalkingV2 = false;
+        if (!keepPlan) hidePlanV2.Clear();
     }
 
     // It walks to the spot's stand point itself, the shut doors on its way licensed as for a heard noise (RELAY 5).
@@ -786,6 +1024,7 @@ public sealed partial class FrontRoomsMapHunter
         LicenseRouteV2(RouteCell(world.CellOf(position)), spot.StandCell);
         ListenPoint = spot.Opening;
         lastContactTime = clock;
+        hideWalkingV2 = true;
         HuntToward(spot.StandCell, spot.StandPoint);
     }
 
@@ -793,6 +1032,7 @@ public sealed partial class FrontRoomsMapHunter
     void SawHideV2(FrontRoomsHideSpot spot)
     {
         if (caught || world == null || !OnMap) return;
+        hidePlanV2.Clear();
         PendHideCheckV2(spot, HideCheckKind.Seen);
         lastSeen = spot.StandPoint;
         if (State == HunterState.BreakDoor)
@@ -809,6 +1049,7 @@ public sealed partial class FrontRoomsMapHunter
 
     void BeginHideCheckV2(FrontRoomsHideSpot spot)
     {
+        hidePullSpotV2 = null;
         ResetSteering();
         path.Clear();
         pathIndex = 0;
@@ -831,18 +1072,30 @@ public sealed partial class FrontRoomsMapHunter
         var resume = hideResumeV2;
         // In it, going in or coming out of it: the look finds them.
         var found = hidePhaseV2 != FrontRoomsHidePhase.None && hideSpotV2 == spot;
-        DropHideCheckV2(null);
-        HideCheckEnded?.Invoke(spot, found);
+        DropHideCheckV2(null, true);
         if (found)
         {
-            HideCatches++;
-            LastHideReport = "found the player in " + spot + " (" + kind.ToString().ToLowerInvariant() + " check)";
-            caught = true;
-            CaughtHow = FrontRoomsCaughtHow.Sight;
-            Caught?.Invoke();
+            // 游戏视觉 (12-19): it pulls them out, still in CheckHide facing the spot; the catch comes at the end (EndPullV2).
+            hidePlanV2.Clear();
+            hidePullSpotV2 = spot;
+            hidePullKindV2 = kind;
+            hidePullUntilV2 = StateTime + HidePullOutSeconds(spot);
+            LastHideReport = "found the player in " + spot + " (" + kind.ToString().ToLowerInvariant() + " check): pulls them out, "
+                + HidePullOutSeconds(spot).ToString("0.0", CultureInfo.InvariantCulture) + " s";
+            HideCheckEnded?.Invoke(spot, true);
             return;
         }
+        HideCheckEnded?.Invoke(spot, false);
         LastHideReport = "checked " + spot + ": empty (" + kind.ToString().ToLowerInvariant() + " check)";
+        if (Searching(kind) && hidePlanV2.Count > 0)
+        {
+            // A search: on to its next spot, the nearest of those left.
+            PendNextPlannedV2(kind);
+            GoCheckV2(hideCheckSpotV2);
+            LastHideReport += "; on to " + hideCheckSpotV2 + " (" + hidePlanV2.Count + " more)";
+            return;
+        }
+        hidePlanV2.Clear();
         if (kind == HideCheckKind.Lost)
         {
             // The full search goes on from where it lost the player (no second check).
@@ -858,9 +1111,109 @@ public sealed partial class FrontRoomsMapHunter
             BeginSearchV2(spot.StandCell);
             return;
         }
-        // Heard there, and nothing: it leaves (the give-up beat, then a patrol from tier 3, then Withdraw).
+        // Heard or suspected, and every spot of its search empty: it leaves (the give-up beat, then a patrol from tier 3, then Withdraw).
         BeginGiveUpV2(true);
     }
+
+    // The pull-out's end: the catch (CaughtHow Sight: it looked in and saw them).
+    void EndPullV2()
+    {
+        var spot = hidePullSpotV2;
+        var kind = hidePullKindV2;
+        hidePullSpotV2 = null;
+        HideCatches++;
+        LastHideReport = "pulled the player out of " + spot + " (" + kind.ToString().ToLowerInvariant() + " check): caught";
+        caught = true;
+        CaughtHow = FrontRoomsCaughtHow.Sight;
+        Caught?.Invoke();
+    }
+
+    static bool Searching(HideCheckKind kind) => kind == HideCheckKind.Suspect || kind == HideCheckKind.Heard;
+
+    // The spotting meter as an entry reads it: a chase or the lock-on count as full (tools may set it).
+    float EntryMeterV2()
+    {
+        if (HideEntryMeterForTools >= 0f) return Mathf.Clamp01(HideEntryMeterForTools);
+        if (!OnMap) return 0f;
+        if (InChase || LockingOn) return 1f;
+        return Mathf.Clamp01(spotMeterV2);
+    }
+
+    // Unseen going in, but it had seen them (the meter at HideSuspectMeter or more): it searches the spots nearest where it last saw them.
+    void SuspectHideV2(FrontRoomsHideSpot spot, float meter)
+    {
+        if (caught || world == null || !OnMap) return;
+        var m = meter.ToString("0.00", CultureInfo.InvariantCulture);
+        if (hideCheckSpotV2 != null && hideCheckKindV2 != HideCheckKind.Lost)
+        {
+            LastHideReport = "the player went into " + spot + " unseen (meter " + m + "): it is coming already (" + HideCheckWhy + ")";
+            return;
+        }
+        var around = world.CellOf(lastSeen);
+        if (!PlanHideSearchV2(around, HideCheckKind.Suspect))
+        {
+            LastHideReport = "the player went into " + spot + " unseen (meter " + m + "): no spot near where it last saw them (" + around + ")";
+            return;
+        }
+        var count = hidePlanV2.Count + 1;
+        if (InChase || LockingOn)
+        {
+            // Its chase goes on to where it last saw them; when that ends, the search begins (HideCheckBeginsV2).
+            LastHideReport = "the player went into " + spot + " unseen in its chase (meter " + m + "): then it searches the " + count + " spots nearest " + around;
+            return;
+        }
+        GoCheckV2(hideCheckSpotV2);
+        LastHideReport = "the player went into " + spot + " unseen (meter " + m + "): it searches the " + count + " spots nearest where it last saw them ("
+            + around + "), from " + hideCheckSpotV2;
+    }
+
+    // A search: the HideSearchSpots spots nearest `around` (open walking, then metres), the first pended, the rest kept in order. False: none.
+    bool PlanHideSearchV2(GridCoord around, HideCheckKind kind)
+    {
+        hidePlanV2.Clear();
+        NearestHideSpotsV2(around, HideSearchSpots, hidePlanV2);
+        if (hidePlanV2.Count == 0) return false;
+        HideSearches++;
+        PendNextPlannedV2(kind);
+        return true;
+    }
+
+    void PendNextPlannedV2(HideCheckKind kind)
+    {
+        var next = hidePlanV2[0];
+        hidePlanV2.RemoveAt(0);
+        PendHideCheckV2(next, kind);
+    }
+
+    // The listed spot at the same place (a spot read again after its chunk was dressed is a new object at the same hidden feet).
+    FrontRoomsHideSpot SameSpotV2(FrontRoomsHideSpot old)
+    {
+        if (old == null) return null;
+        if (hideSpotsV2.Contains(old)) return old;
+        for (var i = 0; i < hideSpotsV2.Count; i++)
+            if ((hideSpotsV2[i].HidePoint - old.HidePoint).sqrMagnitude < .0025f) return hideSpotsV2[i];
+        return null;
+    }
+
+    // The spots whose stand cells lie within HideCheckRadiusCells of open walking from `around`, the nearest first (cells, then metres), up to count.
+    void NearestHideSpotsV2(GridCoord around, int count, List<FrontRoomsHideSpot> into)
+    {
+        Search(around, HideCheckRadiusCells, false);
+        var from = world.CellCenter(around);
+        hideRankV2.Clear();
+        for (var i = 0; i < hideSpotsV2.Count; i++)
+        {
+            var s = hideSpotsV2[i];
+            if (!depth.TryGetValue(s.StandCell, out var cells)) continue;
+            hideRankV2.Add(new HideRankV2 { spot = s, cells = cells, metres = Flat(s.StandPoint - from).magnitude });
+        }
+        hideRankV2.Sort(NearerV2);
+        for (var i = 0; i < hideRankV2.Count && into.Count < count; i++) into.Add(hideRankV2[i].spot);
+        hideRankV2.Clear();
+    }
+
+    static int NearerV2(HideRankV2 a, HideRankV2 b) =>
+        a.cells != b.cells ? a.cells.CompareTo(b.cells) : a.metres != b.metres ? a.metres.CompareTo(b.metres) : a.spot.Id.CompareTo(b.spot.Id);
 
     // The spot whose stand cell is nearest where it lost the player, in cells of open walking (no shut door), then straight metres.
     FrontRoomsHideSpot NearestHideSpotV2(GridCoord around)

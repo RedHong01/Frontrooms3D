@@ -201,7 +201,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     // face, size and ink, as many as the run knows (menuCauseCount, in that order; SetCaughtCauseLines), the colons in one
     // column (FrontRoomsCaughtCause.AlignedLines). The graphic line's layout (FIX_CARD_VL217 section F3): between the stats and
     // TRY AGAIN, on overlayText's own slots, left-aligned in one block centred on the card (LayoutCaughtCauseLines).
-    readonly Text[] menuCauseLines = new Text[4];   // TR15: ALARM, LOCATED, RULE, NEXT
+    readonly Text[] menuCauseLines = new Text[MenuCauseMax];   // TR15: ALARM, LOCATED, RULE, NEXT
+    // The most cause lines the caught card shows; the card slots are sized from it (12-19: four lines made 6 cards for 5 slots).
+    const int MenuCauseMax = 4;
     int menuCauseCount;
     // TR5: the block's width (its widest line, capped by CauseLineWidth), the slots each line takes (one, or one a row when a
     // line too long for the card wraps: the safety net) and the slots of the whole log (MeasureCaughtLog).
@@ -278,8 +280,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     bool cardLifting, cardReduced, cardAtRest, cardMarkerOn;
     float cardAt = -10f, cardFrame, cardFrame0, cardGlass, cardGlass0;
     int cardHoverAtDeal = -1;
-    // Up to five cards: caught, the stats, TR5's three alarm-log lines and TRY AGAIN; pause, three action lines.
-    readonly float[] cardX = new float[5], cardA = new float[5], cardX0 = new float[5], cardA0 = new float[5];
+    // One slot per card: the caught card's stats, its cause lines and TRY AGAIN (2 + MenuCauseMax), more than the pause card's 3.
+    const int CardSlots = 2 + MenuCauseMax;
+    readonly float[] cardX = new float[CardSlots], cardA = new float[CardSlots], cardX0 = new float[CardSlots], cardA0 = new float[CardSlots];
     CanvasGroup retryGroup;
     Font monoFont, bayonFont, serifFont;
     GameObject overlay, roomPanel, threatPanel, contextPanel, displaySettingsPanel;
@@ -2947,7 +2950,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         {
             var t = pendingInspect;
             pendingInspect = null;
-            if (CanShowInspect(t) && CanPressInspect()) BeginInspect(t);
+            // Stage 3 (OP3): E on the reception's terminal before the raise sign-in is refused (FrontRooms3DGame.Reception.cs).
+            if (CanShowInspect(t) && CanPressInspect() && !ReceptionRefusesInspect(t)) BeginInspect(t);
         }
         // Picture layers last, after gameplay has read BaseEye this frame.
         rig?.Tick(dt);
@@ -3623,6 +3627,11 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
             // The room it stands in and how deep it is in a doorway, for the rig's crammed poses.
             hunterRig.CeilingHeight = MapGrid.CeilingHeight(map.ZoneOf(map.CellOf(position)).height);
             hunterRig.DoorSqueeze = relay.DoorSqueeze;
+            // game visual 12-19: the pull-out's arms over the hiding line's tail (FrontRoomsRelayBody.PullLayer; -1 none)
+            var pullSpot = relay.HidePullSpot;
+            hunterRig.PullOut = pullSpot != null ? 1f - relay.HidePullLeft / FrontRoomsMapHunter.HidePullOutSeconds(pullSpot) : -1f;
+            hunterRig.PullLow = pullSpot != null && pullSpot.Kind == FrontRoomsHideKind.Desk;
+            if (pullSpot != null) hunterRig.PullTarget = HidePullTarget;
             hunterRig.TickAnimation(dt, motion, relay.Moving, state == HunterState.Chase ? 1.15f * ChasePace : 1f);
         }
         // Under FMOD the sound layer plays its steps from the rig's foot plants (AUDIO_CONTRACT.md).

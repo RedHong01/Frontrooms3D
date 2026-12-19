@@ -1,8 +1,11 @@
 {
-  "_about": "VISITOR REGISTER, ko (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows). tokenWords: what {LINE_214} can print in this language (the two table rows); the face cuts read it, the game ignores it.",
+  "_about": "VISITOR REGISTER, ko (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows). tokenWords: what {LINE_214} and {LOBBY_DOOR} can print in this language, five table rows; the face cuts read it, the game ignores it.",
   "tokenWords": [
     "신호가 가는 중.",
-    "연결 안 됨."
+    "연결 안 됨.",
+    "잠김. 먼저 계단 열쇠를 가져가십시오.",
+    "잠금 해제됨.",
+    "층 순찰 중. 순찰이 끝나면 잠금이 해제됩니다."
   ],
   "program": "VISITOR REGISTER",
   "titles": {
@@ -22,9 +25,9 @@
   },
   "memos": [
     {
-      "index": "방문 기록",
+      "index": "방문객 패스",
       "date": "{DATE_NOW}",
-      "message": "들고 있는 VISITOR로 방문 기록을 합니다.",
+      "message": "대조 중... VISITOR 확인됨.",
       "head": [
         {
           "label": "신분:",
@@ -41,38 +44,36 @@
       ],
       "body": [
         "방문이 기록되었습니다. VISITOR 전화기가 귀하에게 등록되었습니다.",
+        "이 층의 출구로 가는 길이 VISITOR에 저장되었습니다.",
         "",
-        "다음: 주 메뉴에서 '열쇠함 잠금 해제'를 선택하십시오.",
+        "다음: 이 데스크 뒤 화재 패널 옆에서 계단 열쇠를 가져간 뒤,",
+        "주 메뉴에서 '로비 문 잠금 해제'를 선택하십시오.",
         "",
         "대피: 각 층에서 계단 A로 가는 출구를 찾아 내려가십시오.",
-        "계단 A가 내려가는 길입니다.",
-        "VISITOR를 손에 들고 게시된 대피도를 읽으십시오:",
-        "대피도가 전화기에 복사됩니다."
+        "계단 A가 내려가는 길입니다."
       ],
       "sign": "경비부"
     },
     {
-      "index": "열쇠함 잠금 해제",
+      "index": "로비 문 잠금 해제",
       "date": "{DATE_NOW}",
-      "message": "이 데스크 뒤 열쇠함의 잠금을 해제합니다.",
+      "message": "계단 열쇠를 손에 들고 로비 문 잠금을 해제합니다.",
       "head": [
         {
-          "label": "장치:",
-          "value": "1번 열쇠함, 데스크 뒤쪽 벽"
+          "label": "문:",
+          "value": "로비 문"
         },
         {
           "label": "상태:",
-          "value": "잠금 해제 {CLOCK}"
+          "value": "{LOBBY_DOOR}"
         }
       ],
       "body": [
-        "1번 열쇠함의 잠금이 해제되었습니다. 단말기에서 나가면 문이 열립니다.",
+        "업무시간 외에는 방문객이 계단 A로 나갑니다.",
+        "로비 문 잠금은 계단 열쇠를 손에 들고 있을 때만 해제할 수 있습니다.",
         "",
-        "열쇠를 가져가십시오:",
-        "  8번 고리   로비 문, 원형 꼬리표.",
-        "  11번 고리  계단 A, 막대형 꼬리표.",
-        "",
-        "로비 문은 이 층으로 나가는 문입니다. 계단 A가 내려가는 길입니다."
+        "계단 열쇠는 이 층의 유일한 열쇠입니다. 출구만 열 수 있습니다.",
+        "이 층의 출구로 가는 길이 VISITOR에 저장되었습니다."
       ],
       "sign": "경비부"
     },
@@ -128,9 +129,7 @@
       ],
       "body": [
         "업무시간 외에는 정문을 잠급니다.",
-        "경비 데스크에서 출입을 기록해 주십시오.",
-        "",
-        "모든 열쇠는 반출 기록이 필요합니다.",
+        "방문객은 경비 데스크에서 방문 기록을 하십시오.",
         "",
         "경비원이 2300부터 0700까지 매시간 순찰합니다."
       ],
@@ -191,28 +190,28 @@
   "list": {
     "heading": "열쇠 대장      데스크: 정문      날짜: {DATE_NOW}",
     "columns": [
-      "고리",
+      "번호",
       "열쇠",
       "층",
       "꼬리표",
-      "상태"
+      "위치"
     ],
     "jobs": [
       {
-        "job": "08",
-        "document": "로비 문 (이 층으로 나가는 길)",
-        "owner": "0층",
-        "pages": "원형",
-        "status": "잠김",
-        "message": "이 데스크 뒤 열쇠함의 8번 고리에 걸려 있습니다."
-      },
-      {
-        "job": "11",
-        "document": "계단 A (내려가는 길)",
+        "job": "01",
+        "document": "계단 A (출구만)",
         "owner": "0층",
         "pages": "막대형",
-        "status": "잠김",
-        "message": "이 데스크 뒤 열쇠함의 11번 고리에 걸려 있습니다."
+        "status": "화재 패널 옆",
+        "message": "이 층의 유일한 열쇠입니다. 화재 패널 옆에 걸려 있습니다."
+      },
+      {
+        "job": "--",
+        "document": "로비 문 (열쇠 없음)",
+        "owner": "0층",
+        "pages": "--",
+        "status": "이 단말기",
+        "message": "로비 문에는 열쇠가 없습니다. 이 단말기에서 잠금을 해제합니다."
       },
       {
         "job": "--",

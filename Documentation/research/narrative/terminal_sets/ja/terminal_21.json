@@ -1,8 +1,11 @@
 {
-  "_about": "VISITOR REGISTER, ja (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows). tokenWords: what {LINE_214} can print in this language (the two table rows); the face cuts read it, the game ignores it.",
+  "_about": "VISITOR REGISTER, ja (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows). tokenWords: what {LINE_214} and {LOBBY_DOOR} can print in this language, five table rows; the face cuts read it, the game ignores it.",
   "tokenWords": [
     "鳴っています。",
-    "応答なし。"
+    "応答なし。",
+    "施錠中。先に階段の鍵を取ってください。",
+    "解錠済み。",
+    "フロア巡回中。巡回が終わると解錠します。"
   ],
   "program": "VISITOR REGISTER",
   "titles": {
@@ -22,9 +25,9 @@
   },
   "memos": [
     {
-      "index": "入館記帳",
+      "index": "来訪者パス",
       "date": "{DATE_NOW}",
-      "message": "お持ちの VISITOR で記帳します。",
+      "message": "照合中... VISITOR を確認しました。",
       "head": [
         {
           "label": "パス:",
@@ -41,38 +44,36 @@
       ],
       "body": [
         "記帳が完了しました。携帯 VISITOR はあなたの名前で登録されました。",
+        "この階の出口までの道順が VISITOR に入りました。",
         "",
-        "次は、メインメニューの「キーボックス解錠」を選んでください。",
+        "次は、デスク後ろの火災報知盤の横から階段の鍵を取り、",
+        "メインメニューの「ロビーのドア解錠」を選んでください。",
         "",
         "避難：各階で階段 A への出口を見つけ、下へ降りてください。",
-        "下の階へは階段 A で降ります。",
-        "掲示の避難経路図は、VISITOR を手に持って読んでください。",
-        "図が携帯に取り込まれます。"
+        "下の階へは階段 A で降ります。"
       ],
       "sign": "警備"
     },
     {
-      "index": "キーボックス解錠",
+      "index": "ロビーのドア解錠",
       "date": "{DATE_NOW}",
-      "message": "このデスクの後ろのキーボックスを解錠します。",
+      "message": "階段の鍵を手に、ロビーのドアを解錠します。",
       "head": [
         {
-          "label": "対象:",
-          "value": "キーボックス 1、デスク後ろの壁"
+          "label": "扉:",
+          "value": "ロビーのドア"
         },
         {
           "label": "状態:",
-          "value": "{CLOCK} 解錠済み"
+          "value": "{LOBBY_DOOR}"
         }
       ],
       "body": [
-        "キーボックス 1 を解錠しました。端末を離れると扉が開きます。",
+        "時間外の来訪者は階段 A から退出します。",
+        "ロビーのドアは、階段の鍵を手に持っているときだけ解錠できます。",
         "",
-        "以下の鍵をお取りください。",
-        "  8 番フック   ロビーのドア、丸いタグ。",
-        "  11 番フック  階段 A、長いタグ。",
-        "",
-        "ロビーのドアからフロアへ出られます。下の階へは階段 A で降ります。"
+        "この階の鍵は階段の鍵だけです。開けられるのは出口だけです。",
+        "この階の出口までの道順が VISITOR に入りました。"
       ],
       "sign": "警備"
     },
@@ -128,9 +129,7 @@
       ],
       "body": [
         "時間外は正面玄関を施錠します。",
-        "入退館は警備デスクで記帳してください。",
-        "",
-        "鍵の持出しは必ず記入してください。",
+        "来訪者は警備デスクで記帳してください。",
         "",
         "警備員が 2300 から 0700 まで毎時 1 回巡回します。"
       ],
@@ -195,24 +194,24 @@
       "鍵",
       "階",
       "タグ",
-      "状態"
+      "場所"
     ],
     "jobs": [
       {
-        "job": "08",
-        "document": "ロビーのドア（受付を開放）",
-        "owner": "0階",
-        "pages": "丸形",
-        "status": "施錠中",
-        "message": "デスク後ろのキーボックスの 8 番フックに掛かっています。"
-      },
-      {
-        "job": "11",
-        "document": "階段 A（下の階へ）",
+        "job": "01",
+        "document": "階段 A（出口だけ開く）",
         "owner": "0階",
         "pages": "長形",
-        "status": "施錠中",
-        "message": "デスク後ろのキーボックスの 11 番フックに掛かっています。"
+        "status": "火災報知盤の横",
+        "message": "この階の鍵はこれだけです。火災報知盤の横のキープレートに掛かっています。"
+      },
+      {
+        "job": "--",
+        "document": "ロビーのドア（鍵なし）",
+        "owner": "0階",
+        "pages": "--",
+        "status": "この端末",
+        "message": "ロビーのドアに鍵はありません。この端末で解錠します。"
       },
       {
         "job": "--",

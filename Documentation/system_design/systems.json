@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated": "2026-12-09e",
+ "updated": "2026-12-19g",
  "owner_data": "系统设计 (system design)",
  "owner_visuals": "平面视觉 · 信息设计 (information design)",
  "groups": [
@@ -2966,6 +2966,87 @@
    "status": "answered",
    "date": "2026-12-09",
    "answer": "Red, 2026-12-09, in 教程设计's chat (relayed by 教程设计 (local_50a0c71f, transcript f5f861e6; briefs/system.md 10:26 and 10:28) and quoted in research/tutorial/20_requests.md; a design decision, so not re-checked (rule 26)): \"字母由assit 选项里开，永远不要自动开\" (字母 = 字幕) = captions stay off by default on every platform, the player turns them on in ASSIST, and nothing ever turns them on by itself. Closes TR6 with no change. A playtest facilitator switching them on by hand for half the players (the Dec 10 kit) is a test condition, not the game turning them on."
+  },
+  {
+   "id": "A102",
+   "system": "W2",
+   "ref": "RELAY_PURSUIT_REDESIGN.md §9.3; briefs/system.md 2026-12-18 23:35 and 2026-12-19 02:2x; ~/FrontRoomsSoundWork/c10/README_c10.md §Built (声音设计 local_526c4166)",
+   "question": "Do the Relay's steps start at stage 1 (W 30 m) instead of stage 2, and with what numbers?",
+   "recommendation": "Yes: far band F 18-30, gain 0.2 at 30 to 0.55 at 18, gone by 36, muffle at least 0.6 unseen; inside 18 m unchanged",
+   "rationale": "Red's round of 12-18: the steps heavier, heard sooner and placed. The new 9.3 acceptance, measured on silent FMOD NRT renders: at F 30 through a shut door +5.5 dB over the room tone (target at least +3), at the stage-2 entry +8.1 dB over the player's own step (target at least +6), both in a 150 Hz high-passed laptop band.",
+   "status": "answered",
+   "date": "2026-12-19",
+   "answer": "Red, 2026-12-18, course chat, voice-typed: \"steps 的声音它应该更重更 heavy，就可能玩家能够更快的听到然后在哪里\" (the design). The numbers signed 2026-12-19 by 游戏视觉 (E, local_e781f716) for 系统设计, on Red's word \"系统设计的数字由游戏视觉来签\" (12-19 00:3x in the course chat, relayed by local_bfb187e4 and checked in its transcript). Landing: Red's 批准落地 in 声音设计's chat."
+  },
+  {
+   "id": "A103",
+   "system": "W1",
+   "ref": "research/relay_pursuit/50_lamp_territory.md §2.8 (M6); briefs/system.md 2026-12-18 23:35 and 2026-12-19 02:2x; README_c10.md §Built",
+   "question": "M6: how far does the room hum drop with each W1 sag, and what does the episode's first burst add?",
+   "recommendation": "-15 dB and -150 cents in 0.05 s, held while WarnBursting, out over 0.3 s; the first-burst extras only with W1's bursts",
+   "rationale": "Measured -16.0 dB. The first-burst extras (the hum to -30 dB on the dropout, measured -30.8; the fixture's strike at the two nearest lamps on the restrike; a starved-ballast buzz +6.4 dB(A) over the room tone at 2 m through the sag) follow the 12-18 proposal's dropout and restrike, so they hold only while W1's bursts drive the lamps (A105, A106). Under v2 (A106) the sound would follow each lamp: each fixture's hum already follows its level; a strike sound per lamp strike and a buzz per starved lamp would be new asks of 声音设计.",
+   "status": "answered",
+   "date": "2026-12-19",
+   "answer": "§2.8's own numbers, built and measured by 声音设计; signed 2026-12-19 by 游戏视觉 (E, local_e781f716) for 系统设计, on Red's word \"系统设计的数字由游戏视觉来签\" (12-19 00:3x in the course chat, relayed by local_bfb187e4 and checked in its transcript). Landing: Red's 批准落地 in 声音设计's chat."
+  },
+  {
+   "id": "A104",
+   "system": "S6",
+   "ref": "research/lamp_warn/10_lamp_look_check.md P2.0 (gap 3) and P8; briefs/system.md 2026-12-19 00:3x",
+   "question": "The first warning comes only at W 30 m (12.9 s before a still player is caught). Move stage 1 out, add a far band, or neither?",
+   "recommendation": "Neither if v2 (A106) is taken: its lamp field and A102's steps reach about 30 m; else (a), stage 1 at 36 / 42 m",
+   "rationale": "(a) stage 1 enters at 36 m and leaves at 42 m: about 2.3 s more at 2.6 m/s; W1's first burst, the arrows' turn, A102's far band (then gone by 42) and G3's clock move with it. (b) a far step at W 45 m with no dip (the hum sags, a faint trace): a third band on rule 11's coarse ladder, the riskier one. Both are consistent with the stage machine (signed as numbers, 12-19); the pick is Red's.",
+   "status": "open"
+  },
+  {
+   "id": "A105",
+   "system": "W1",
+   "ref": "research/lamp_warn/10_lamp_look_check.md P2.1; 50_lamp_territory.md §3.1 (photosafety); briefs/system.md 2026-12-19 00:3x",
+   "question": "May the episode's first burst end in a restrike (two opposing flash pairs within about 2 s, once an episode)?",
+   "recommendation": "No: keep §3.1's one flash pair per burst; moot if v2 (A106) takes the bursts off the lamps",
+   "rationale": "Within the general limit (3 a second; the 12-18 films measured at most 1 frame-wide flash a second) but looser than §3.1's one pair per burst and one flash every 3 s. Signed as within the limit (12-19); loosening §3.1 is Red's pick.",
+   "status": "open"
+  },
+  {
+   "id": "A106",
+   "system": "W1",
+   "ref": "research/lamp_warn/10_lamp_look_check.md P8 (films W/structures_assets/warn_look/films/*_v2*); briefs/system.md 2026-12-19 02:0x; W6, W9; RULES.md rule 11; A24, A97, A98; FrontRooms3DGame.cs:2919/2921 (W1's Tick position: SetPieceWarnFrom when not Released); 50_lamp_territory.md §7 (the fair catch); research/tutorial S3",
+   "question": "v2's look, now that rule 11 changes: every lamp by its own distance to the Relay, flickering only, never out; its floor, the lens fill",
+   "recommendation": "Rule 11's new text first; then v2 with a floor (never out, about x0.15), lens fill about 1.0, forged arrows unlit",
+   "rationale": "Red's own notes of 12-19 00:4x (this line's chat). Rule 11 as amended on 12-09 allows circuits dark where it lingered and says \"anything that shows its live position is still a radar\" (RELAY §9.7, A97): v2 is that, so it needs Red's explicit ruling, not a look pick (教程设计, 12-19). It also silences A97's ambient tiers, reverses A24 (the cue's ink glows) and replaces §3.1's bursts on the lamps. Five films, a tile flash check of 0-1 flashes a second (limit 3). In v2.2 the Relay hid in its own dark within about 6 m, against S3's first sighting behind the reception glass and §7's fair catch (on screen at least 1 s in the 5 s before a catch): the default fix is its lens fill (a light at its lens by its own cell's darkness, as A97 item 7's InShed), the option a x0.12 floor on the lamps nearest it. The field reads W1's Tick position, so the staged Relay of the set piece needs no new hook. The forged (hollow) arrows: unlit, the tell between the building's arrows and the forger's that TR20 lacks (the films glowed their outlines; none were on screen). Words if taken: the placard's line 3 (\"IF ALL THE LIGHTS DIM AT ONCE\") reworded by 叙事设计 in the reprint with \"... OR HIDE\"; 教程设计's S3 line \"when the lights around you flicker and go out, hide\". The numbers signed as filmed (12-19); the pick is Red's. 2026-12-19 rulings (Red, checked in the transcripts): 08:51 chase-signals 「rule 11 改，墙面变化选 W1」; 09:28 course 「改，用 W1」; 09:00 「全部按推荐」; 09:13 「暗电路交给 W1 的痕迹」. So rule 11 changes (its new text goes to Red with this item), the wall change is W1, the dark circuits go (the wall traces, the wall W1, replace them; Red confirmed (c) at 09:56 「确认 (c)，关掉 territoryShed」), and the lamps only flicker, never fully out: v2's x0.04 at the Relay needs a floor. The lens fill at 1.6 gave 2-3 tile flashes a second at the office catch (12-19 films): about 1.0. Lamp proposal: research/lamp_warn/30_always_lit.md. Also (threat-marks films, 12-19): under v2 the walls round the Relay go near black, so the wall W1's live change can hardly be seen. Either v2's floor goes up, or the wall change shows by itself in the dark (an A24 exception, as R1's arrows). Red picks with the floor.",
+   "status": "open"
+  },
+  {
+   "id": "A107",
+   "system": "N7",
+   "ref": "research/tutorial/20_requests.md TR25; ~/FrontRoomsMapWork/notes/floor1_start_group_plan.md §11; A40; A97 item 4 (关卡设计 fork local_9109f949)",
+   "question": "Floor 1's first send: how far out of the reception must the player be, and does the 12 s after the stair key's take still apply?",
+   "recommendation": "2 walking cells out of the reception (FirstSendCellsOut 2); the 12 s alternative dropped on floor 1, B floors keep it",
+   "status": "answered",
+   "date": "2026-12-19",
+   "answer": "Red's rule (「等玩家出门再派」, in 关卡设计's chat); the number signed 2026-12-19 by 游戏视觉 (E, local_e781f716) for 系统设计, on Red's word \"系统设计的数字由游戏视觉来签\" (12-19 00:3x in the course chat, relayed by local_bfb187e4 and checked in its transcript). RG8's fallback (A108) still covers a player who stays in."
+  },
+  {
+   "id": "A108",
+   "system": "D10",
+   "ref": "~/FrontRoomsMapWork/notes/floor1_start_group_plan.md §11 (§11.5c); RG8; 一楼遭遇's measured beat; 躲藏's E · HIDE (关卡设计 fork local_9109f949)",
+   "question": "The first room's numbers: RG8's clock, the release hold, the sign-in raise, E1's crack, the lesson closet",
+   "recommendation": "RG8 from the terminal's release (90 s, 150 cells kept); hold at most 30 s; raise 1.5 m for 0.5 s; E1 cracks 10 deg",
+   "rationale": "The release hold never waits for the pane; 30 s covers the beat's measured Stand..Leave of 23-28 s with 2 s to spare. The raise's 0.5 s dwell keeps a phone carried past the reader from signing in. E1 cracks 10 degrees the first time it is in view, or 8 s after the release (the cabinet's swing rule). The lesson closet's cue at 3 m and E · HIDE at 1.4 m are 躲藏's own, unchanged.",
+   "status": "answered",
+   "date": "2026-12-19",
+   "answer": "Numbers signed 2026-12-19 by 游戏视觉 (E, local_e781f716) for 系统设计, on Red's word \"系统设计的数字由游戏视觉来签\" (12-19 00:3x in the course chat, relayed by local_bfb187e4 and checked in its transcript). The build is 关卡设计 fork's, on Red's 批准落地 in its chat (its own report). 2026-12-19 10:0x, also signed by 游戏视觉 (教程设计's ask via the 关卡设计 fork local_9109f949): the release hold's cap goes from 30 s to 50 s when 一楼遭遇's CS1 (S3's charge at the glass, beat about 36-44 s) lands. It is a backstop only; the hold still ends with the beat. Stage 3 itself lands with 30 s, as Red approved."
+  },
+  {
+   "id": "A110",
+   "system": "W1",
+   "ref": "side-session-notes/local_9109f949-218d-44c6-bd35-0184ac450e65/w1_presence_interface.txt; ~/FrontRooms_Internal/map_chase/chase_signals (FrontRoomsRelayTraces, staged by 关卡设计 · 追逐信号 local_98f3730d); Documentation/Course/CHASE_SIGNALS_RESEARCH.md 3.2-3.3; RELAY 9.7; 50_lamp_territory.md 2.3-2.5",
+   "question": "The wall W1's presence numbers: when it is live, how its trail lags, when a trace is left and how long it stays fresh",
+   "recommendation": "As staged: 12 m on / 12.5 m hold, 0.75 s trail, the 9.7 dwell rates, fresh 45-90 s, at most 6 fresh a floor",
+   "rationale": "Red 12-19, chase-signals chat: 08:51 「rule 11 改，墙面变化选 W1」, 09:13 「暗电路交给 W1 的痕迹」, 09:56 「确认 (c)，关掉 territoryShed」. The dwell count moves from the lamps to the walls with the numbers already signed for the shed (+1.0/s standing, +0.6/s slow work, -0.1/s elsewhere, a trace at 3.0, never from travel or the 1.5 s step-in; the same never-areas). Live: a straight flat line player to Relay over Open/Arch edges only, within 12 m, held to 12.5 m; the trail 0.75 s behind (the research's 0.5-1 s); LiveRadius 3 m; traces TraceRadiusMax 12 m. 6 fresh a floor = at most 6 fresh at once (old ones stay as wear; a seventh ages the earliest fresh one untouched for 20 s). Sound mark 1.2 m up, re-armed 0.5 / 0.4; FreshTraceSeen 40 m, 4 Hz, 0.15 m in, 1.2 and 2.1 m up. One open point: Live treats glass as a wall, while the rule 11 draft for Red (briefs/system.md 12-19 10:1x) lets glass count as seeing it. If Red takes that text, windows (sealed glass) count as open for Live; S3 takes its live change from SetPieceWarnFrom / SetPieceChargeStarted either way. The switch is FrontRoomsRelayTraces.LiveThroughGlass (static, default false = glass is a wall; true = a window edge, whole or open, counts as open for Live, never a door or a wall), staged by 关卡设计 · 追逐信号 12-19 (RelayTraceTests 19/0). Set it with Red's rule 11 text. S3 exception (12-19 11:2x, asked by 一楼遭遇 for 关卡设计 · 追逐信号, signed by 游戏视觉; 一楼遭遇 prefers it; 教程设计 owns S3): the set piece's traces cover only the gallery cells near each spot (G0-G2 at the glass stop, G3-G6 at the stand), with no 4-cell minimum. The usual block would mark 9-12 cells beyond the gallery's walls that it never walked, and on east-wall and some 6-cell west galleries would drop the glass trace, the one seen closest through the pane.",
+   "status": "answered",
+   "answer": "Numbers signed 2026-12-19 by 游戏视觉 (E, local_e781f716) for 系统设计, on Red's word 「系统设计的数字由游戏视觉来签」; the glass point follows Red's rule 11 text. The build is 关卡设计 · 追逐信号's, on Red's 批准落地 in its chat.",
+   "date": "2026-12-19"
   }
  ],
  "landing_order_proposed": [

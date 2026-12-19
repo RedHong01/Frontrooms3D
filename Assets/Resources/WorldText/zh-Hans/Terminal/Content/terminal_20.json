@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, zh-Hans (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand.",
+  "_about": "VISITOR REGISTER, zh-Hans (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language.",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "主菜单",
@@ -20,7 +20,7 @@
     {
       "index": "访客登记",
       "date": "{DATE_NOW}",
-      "message": "以访客身份登记。",
+      "message": "请把 VISITOR 手机举到本终端前完成登记。",
       "head": [
         {
           "label": "地点:",
@@ -39,18 +39,19 @@
         "保安的 VISITOR 手机放在保安台上。",
         "请先拿起手机：拿在手里，终端才能使用。",
         "",
-        "然后登记，再给保安台后面墙上的钥匙柜开锁。"
+        "然后把手机举到本终端前完成登记。",
+        "大厅门在本终端开锁。"
       ],
       "sign": "保安部"
     },
     {
-      "index": "钥匙柜开锁",
+      "index": "大厅门开锁",
       "date": "{DATE_NOW}",
-      "message": "给保安台后面的钥匙柜开锁。",
+      "message": "手拿楼梯钥匙，给大厅门开锁。",
       "head": [
         {
-          "label": "柜号:",
-          "value": "1 号钥匙柜，保安台后面的墙上"
+          "label": "门:",
+          "value": "大厅门"
         },
         {
           "label": "状态:",
@@ -59,7 +60,7 @@
       ],
       "body": [
         "请先从保安台上拿起保安的 VISITOR 手机。",
-        "手里拿着 VISITOR 手机，就能在这里给钥匙柜开锁。"
+        "手里拿着 VISITOR 手机和楼梯钥匙，就能在这里给大厅门开锁。"
       ],
       "sign": "保安部"
     },
@@ -87,9 +88,7 @@
       ],
       "body": [
         "非办公时间，大楼正门上锁。",
-        "进出请在保安台登记。",
-        "",
-        "领用钥匙必须登记。",
+        "访客请在保安台登记。",
         "",
         "保安每小时巡楼一次，2300 至 0700。"
       ],
@@ -131,28 +130,28 @@
   "list": {
     "heading": "钥匙登记簿      地点: 正门      日期: {DATE_NOW}",
     "columns": [
-      "挂钩",
+      "号",
       "钥匙",
       "楼层",
       "钥匙牌",
-      "状态"
+      "位置"
     ],
     "jobs": [
       {
-        "job": "08",
-        "document": "大厅门（打开接待区）",
-        "owner": "第 0 层",
-        "pages": "圆形",
-        "status": "已上锁",
-        "message": "挂在保安台后面钥匙柜的 8 号挂钩上。"
-      },
-      {
-        "job": "11",
-        "document": "楼梯 A（通往下层）",
+        "job": "01",
+        "document": "楼梯 A（只能开出口）",
         "owner": "第 0 层",
         "pages": "长条",
-        "status": "已上锁",
-        "message": "挂在保安台后面钥匙柜的 11 号挂钩上。"
+        "status": "火警控制盘旁",
+        "message": "本层只有这一把钥匙，挂在火警控制盘旁。"
+      },
+      {
+        "job": "--",
+        "document": "大厅门（无钥匙）",
+        "owner": "第 0 层",
+        "pages": "--",
+        "status": "本终端",
+        "message": "大厅门没有钥匙，在本终端开锁。"
       },
       {
         "job": "--",

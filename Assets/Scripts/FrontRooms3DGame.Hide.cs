@@ -10,22 +10,28 @@ using UnityEngine;
 /// - The spots: read from each built chunk once the map has settled (FrontRoomsHideSpots.Read: the knee space under every Kit_OfficeDesk,
 ///   the back corner of every storage room), kept per chunk (a rebuilt or dropped chunk's spots go with it) and handed to the Relay
 ///   (FrontRoomsMapHunter.SetHideSpots). Never a Run! room or its armed area, a stairwell, the start area or the station
-///   (FrontRoomsHideSpots.Allowed, asked again when HIDE is offered).
+///   (FrontRoomsHideSpots.Allowed, asked again when HIDE is offered; a lesson closet may stand in the station).
 /// - The verb is USE (E, the pad's A, the touch USE disc) in the crosshair grammar: "E · HIDE" at a spot within HideReach, in front of
 ///   it; "E · LEAVE" inside one. The touch disc says HIDE and LEAVE (UseKind Hide, Leave). No new key, nothing about the Relay in it.
 /// - Going in: the body walks to the opening and crawls in (HideEnterSeconds), the eye going down (the rig's StanceDrop) and the look
 ///   turning out; coming out takes HideLeaveSeconds. Each makes a small noise at the spot as it begins (HideEnterLoudness,
 ///   HideLeaveLoudness), heard by the Relay's path hearing (FrontRoomsMapHunter.HideNoise). Inside, the body does not move (its
 ///   controller off), the eye is low and the look keeps to a narrow peek round the way out.
+/// - Hidden in a built closet the camera's near clip is HideClosetNearClip (the louvre's slats sit 0.11 m from the eye), put back on
+///   the way out.
 /// - A closet's door (游戏视觉's FrontRoomsHideCloset) opens as the player goes in or out and shuts once they are in; the Relay's look
-///   yanks it open, and an empty look leaves it ajar again. A chunk is read (its desks dressed, its closets built) only out of the
-///   camera's view, so nothing is seen to move or appear.
+///   yanks it open, and an empty look leaves it ajar again. A chunk in the camera's view is read undressed (its desks as they stand,
+///   no closet built) and read again, dressed, once it is out of sight: nothing is seen to move or appear, and the chunk the player
+///   stands in has its spots (12-18). Lesson closets (FrontRoomsHideSpots.MarkLesson: floor 1's reception) are read at once.
 /// - The phone may be raised inside (Red to decide): while it is up its light shows the player and the spot hides nothing
 ///   (FrontRoomsMapHunter.HidePhoneUp). USE, and so LEAVE, waits for it to come down, as everywhere.
 /// - Logs: "HIDE · ..." lines and "hide" event rows. Sound (audio as events, briefs/sound.md): HideEntering, HideLeaving and the
 ///   Relay's HideCheckBegan / HideCheckEnded; their captions go through the sound layer (FrontRoomsFmod.Caption) until it takes them.
+/// - Found (12-19, 游戏视觉's pull-out): from the Relay's HideCheckEnded(spot, true) to its catch (HidePullOutSeconds later) it pulls
+///   the player out: no LEAVE, a find as they come out holds them at the stand point, and a closet's door stays open.
 /// - Codex (TR15): FrontRoomsCodex.Learn(HideWhenItComes) only from a hide with the Relay on the map (hidden while it is there, or
-///   still hidden when it steps on), tried once a run; HideFirstTime once a run, when the player is first hidden.
+///   still hidden when it steps on) or during floor 1's set piece (12-18), tried once a run; HideFirstTime once a run, when the
+///   player is first hidden.
 /// </summary>
 public sealed partial class FrontRooms3DGame
 {
@@ -35,6 +41,13 @@ public sealed partial class FrontRooms3DGame
     public const float HideEnterLoudness = 6f, HideLeaveLoudness = 6f;
     /// <summary>HIDE is offered within this many flat metres of a spot's stand point, in front of its opening.</summary>
     public const float HideReach = 1.4f;
+    /// <summary>
+    /// The camera's near clip while hidden in a built closet (12-19, the see-through louvre's review): its slats stand 0.11 m from the
+    /// eye, and at the game's 0.06 m a sideways peek on a screen wider than 16:9 (21:9, 32:9, a phone in landscape) or on a squarer iPad
+    /// cut the nearest slats at the screen's edge. At 0.03 m no corner of the near plane comes within 0.092 m of the eye (32:9), at any
+    /// look. Lowered while hidden and put back on the way out, as FrontRoomsInspect does at a door's glass.
+    /// </summary>
+    public const float HideClosetNearClip = .03f;
     /// <summary>The crosshair's words (the grammar's "E · VERB"; DisplayPrompt names the bound key). The touch disc says HIDE and LEAVE.</summary>
     public const string HidePrompt = "E  ·  HIDE", LeaveHidePrompt = "E  ·  LEAVE";
     /// <summary>Captions (stand-ins until the sound layer posts them with its sounds): going in or out, and the Relay's look.</summary>
@@ -59,6 +72,8 @@ public sealed partial class FrontRooms3DGame
     sealed class HideChunk
     {
         public GameObject root;
+        // False: read in the camera's view, undressed; read again, dressed, once out of sight.
+        public bool dressed;
         public readonly List<FrontRoomsHideSpot> spots = new List<FrontRoomsHideSpot>();
     }
 
@@ -68,6 +83,8 @@ public sealed partial class FrontRooms3DGame
     readonly List<FrontRoomsHideSpot> hidePlanned = new List<FrontRoomsHideSpot>();
     readonly List<GridCoord> hideBuilt = new List<GridCoord>();
     readonly List<GridCoord> hideGone = new List<GridCoord>();
+    // Lesson closets (FrontRoomsHideSpots.MarkLesson), outside the chunks, kept in step every scan.
+    readonly List<FrontRoomsHideSpot> hideLessonSpots = new List<FrontRoomsHideSpot>();
     FrontRoomsMapWorld hideMap;
     int hideFloor = -1, hideNextId;
     Vector3 hideRootAt;
@@ -83,6 +100,8 @@ public sealed partial class FrontRooms3DGame
     int hidesThisRun;
     bool hideFirstDone;
     bool hideRuleDone;   // TR15: HIDE WHEN IT COMES tried this run (a hide with the Relay on the map)
+    // The camera's near clip the hide lowered from in a closet (0: not lowered).
+    float hideNearFrom;
 
     /// <summary>The player is in a hide spot (going in, in, or coming out).</summary>
     public bool Hiding => hidePhase != FrontRoomsHidePhase.None;
@@ -105,6 +124,7 @@ public sealed partial class FrontRooms3DGame
         hideRuleDone = false;
         HideForgetFloor();
         UnbindHideRelay();
+        HideNearClip();
     }
 
     /// <summary>The body is the hide's (its controller off): UpdateMapPlay neither climbs nor moves it, and nothing falls.</summary>
@@ -149,7 +169,8 @@ public sealed partial class FrontRooms3DGame
                 var s = Mathf.SmoothStep(0f, 1f, t);
                 PlaceHideBody(Vector3.Lerp(hideSpot.HidePoint, hideSpot.StandPoint, s));
                 SetHideDrop(Mathf.Lerp(drop, 0f, s));
-                if (t >= 1f) EndHide();
+                // Found as they came out: held at the stand point until the catch.
+                if (t >= 1f && !HidePulledOut) EndHide();
                 break;
             }
         }
@@ -176,7 +197,7 @@ public sealed partial class FrontRooms3DGame
             aimedHold = false;
             prompt = null;
             aimKind = FrontRoomsMapWorld.AimKind.None;
-            if (hidePhase != FrontRoomsHidePhase.Hidden || FrontRoomsPhoneLink.Raised) return;
+            if (!HideLeaveOffered(hidePhase, FrontRoomsPhoneLink.Raised, HidePulledOut)) return;
             hideAimed = hideSpot;
             prompt = LeaveHidePrompt;
             aimKind = FrontRoomsMapWorld.AimKind.TakeKey;
@@ -236,6 +257,8 @@ public sealed partial class FrontRooms3DGame
             if (Vector3.Dot(HideFlat(feet - s.HidePoint), s.Out) <= .2f) continue;
             if (!s.AimBox.IntersectRay(ray, out var distance) || distance > Reach || distance > solid || distance >= bestDistance) continue;
             if (!FrontRoomsHideSpots.Allowed(map, s, out _)) continue;
+            // Floor 1's lesson closet (12-19, 教程设计 S3 with 关卡设计): offered only while the set piece's Relay stands at the glass.
+            if (s.Lesson && !SetPieceOnStage) continue;
             best = s;
             bestDistance = distance;
         }
@@ -266,7 +289,7 @@ public sealed partial class FrontRooms3DGame
 
     void BeginLeaveHide()
     {
-        if (hideSpot == null) return;
+        if (hideSpot == null || HidePulledOut) return;
         SetHidePhase(FrontRoomsHidePhase.Leaving);
         HideDoor(hideSpot, 1f, HideDoorOpenSeconds);
         var heard = HideNoiseAt(hideSpot, HideLeaveLoudness);
@@ -297,7 +320,8 @@ public sealed partial class FrontRooms3DGame
         relay?.SetHiding(hideSpot, hidePhase);
 #endif
         if (next != FrontRoomsHidePhase.Hidden || hideSpot == null) return;
-        HideDoor(hideSpot, 0f, HideDoorShutSeconds);
+        // In while it pulls them out (found going in): the door stays open.
+        if (!HidePulledOut) HideDoor(hideSpot, 0f, HideDoorShutSeconds);
         Log("HIDE · hidden in " + hideSpot + " at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s" + HideCheckText());
         HideLearnRule();
         if (hideFirstDone) return;
@@ -306,14 +330,64 @@ public sealed partial class FrontRooms3DGame
         HideFirstTime?.Invoke(hideSpot);
     }
 
+    /// <summary>
+    /// Floor 1's lesson window (12-19, 教程设计 S3 with 关卡设计): the set piece's Relay stands at the gallery glass, SetPieceStage
+    /// Stand..Leave. The lesson closet (FrontRoomsHideSpots.MarkLesson) offers E · HIDE then only. A pure function of the stage, for tests.
+    /// </summary>
+    public static bool LessonWindowOpen(SetPieceStage stage) => stage >= SetPieceStage.Stand && stage <= SetPieceStage.Leave;
+
+    /// <summary>TR15: a hide teaches HIDE WHEN IT COMES with the Relay on the map, or in floor 1's lesson window. Pure, for tests.</summary>
+    public static bool HideTeaches(bool relayOnMap, SetPieceStage stage) => relayOnMap || LessonWindowOpen(stage);
+
+    bool SetPieceOnStage => LessonWindowOpen(setPieceStage);
+
+    /// <summary>LEAVE is offered in a spot (in, not going in or out), the phone down, unless the Relay is pulling the player out. Pure, for tests.</summary>
+    public static bool HideLeaveOffered(FrontRoomsHidePhase phase, bool phoneRaised, bool pulledOut) => phase == FrontRoomsHidePhase.Hidden && !phoneRaised && !pulledOut;
+
+    /// <summary>
+    /// Where the Relay's hands reach in its pull-out (游戏视觉's arms: FrontRoomsRelayRig.PullTarget, set in UpdateRelayRig): in the
+    /// spot or going in, 0.8 of the spot's eye height over its hidden feet; found as they came out (held at the stand point), the
+    /// player's chest, 0.25 m under the eye, so the hands reach the standing player (12-19, the louvre review; 游戏视觉's OK).
+    /// </summary>
+    Vector3 HidePullTarget
+    {
+        get
+        {
+            FrontRoomsHideSpot spot = null;
+#if FRONTROOMS_RELAY_V2
+            if (relay != null) spot = relay.HidePullSpot;
+#endif
+            if (spot == null) spot = hideSpot;
+            if (hidePhase == FrontRoomsHidePhase.Leaving && cam != null) return cam.transform.position - Vector3.up * .25f;
+            if (spot != null) return spot.HidePoint + Vector3.up * (spot.EyeHeight * .8f);
+            return playerRoot != null ? playerRoot.position : Vector3.zero;
+        }
+    }
+
+    // The Relay found the player and is pulling them out (its HidePullSpot): the catch comes at the end, nothing gets them out.
+    bool HidePulledOut
+    {
+        get
+        {
+#if FRONTROOMS_RELAY_V2
+            return relay != null && relay.HidePullSpot != null;
+#else
+            return false;
+#endif
+        }
+    }
+
     // TR15 (总控's list, Red 12-17): HIDE WHEN IT COMES is learned only by a hide with the Relay on the map: hidden while it is there,
-    // or still hidden when it steps on (Away and Arrive are backstage). Tried once a run: FrontRoomsCodex.Learn stores it once, and the
-    // phone holds a new rule for the next landing or the caught card.
+    // or still hidden when it steps on (Away and Arrive are backstage); or (12-18, floor 1's lesson, 教程设计 S3) hidden while the set
+    // piece's Relay stands at the gallery glass (SetPieceStage Stand..Leave: it is not on the map then). Tried once a run:
+    // FrontRoomsCodex.Learn stores it once, and the phone holds a new rule for the next landing or the caught card.
     void HideLearnRule()
     {
-        if (hideRuleDone || hidePhase != FrontRoomsHidePhase.Hidden || hideSpot == null || relay == null || !relay.OnMap) return;
+        if (hideRuleDone || hidePhase != FrontRoomsHidePhase.Hidden || hideSpot == null) return;
+        var onStage = SetPieceOnStage;
+        if (!HideTeaches(relay != null && relay.OnMap, setPieceStage)) return;
         hideRuleDone = true;
-        if (FrontRoomsCodex.Learn(FrontRoomsRule.HideWhenItComes)) Log("HIDE · codex: HIDE WHEN IT COMES learned");
+        if (FrontRoomsCodex.Learn(FrontRoomsRule.HideWhenItComes)) Log("HIDE · codex: HIDE WHEN IT COMES learned" + (onStage ? " (the set piece)" : ""));
     }
 
     void PlaceHideBody(Vector3 feet)
@@ -382,6 +456,25 @@ public sealed partial class FrontRooms3DGame
 #endif
         // TR15: hidden when the Relay steps onto the map: the rule is learned then.
         HideLearnRule();
+        HideNearClip();
+    }
+
+    // Each frame and at a run's reset: the near clip lowered while hidden in a built closet, put back otherwise (never raised past what
+    // it found, never lowered twice).
+    void HideNearClip()
+    {
+        if (cam == null) return;
+        var low = hidePhase == FrontRoomsHidePhase.Hidden && hideSpot != null && hideSpot.Closet != null;
+        if (low && hideNearFrom <= 0f && cam.nearClipPlane > HideClosetNearClip)
+        {
+            hideNearFrom = cam.nearClipPlane;
+            cam.nearClipPlane = HideClosetNearClip;
+        }
+        else if (!low && hideNearFrom > 0f)
+        {
+            cam.nearClipPlane = hideNearFrom;
+            hideNearFrom = 0f;
+        }
     }
 
     void BindHideRelay()
@@ -433,7 +526,10 @@ public sealed partial class FrontRooms3DGame
     string HideCheckText()
     {
 #if FRONTROOMS_RELAY_V2
-        return relay != null && relay.HideCheckSpot == hideSpot && hideSpot != null ? " (it means to check this spot: " + relay.HideCheckWhy + ")" : "";
+        if (relay == null || !relay.Released) return "";
+        // Red 12-19: what it does about this entry (pulls them out, searches, walks on), in the Relay's words.
+        var mine = relay.HideCheckSpot == hideSpot && hideSpot != null ? " (it means to check this spot: " + relay.HideCheckWhy + ")" : "";
+        return mine + "; Relay: " + relay.LastHideReport;
 #else
         return "";
 #endif
@@ -457,7 +553,9 @@ public sealed partial class FrontRooms3DGame
         if (spot == null) return;
         Event("hide check", spot.Kind + " " + spot.Id + (found ? ": FOUND the player" : ": empty"));
         if (!found) HideDoor(spot, FrontRoomsHideCloset.DefaultOpen, HideDoorRestSeconds);
-        Log("HIDE · the Relay's check of " + spot + (found ? " FOUND the player (caught)" : " was empty") + " at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s");
+        Log("HIDE · the Relay's check of " + spot + (found ? " FOUND the player: it pulls them out, the catch in "
+            + FrontRoomsMapHunter.HidePullOutSeconds(spot).ToString("0.0", CultureInfo.InvariantCulture) + " s" : " was empty")
+            + " at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s");
     }
 #endif
 
@@ -468,6 +566,7 @@ public sealed partial class FrontRooms3DGame
         hideChunks.Clear();
         hideSpots.Clear();
         hidePlanned.Clear();
+        hideLessonSpots.Clear();
         hideMap = null;
         hideFloor = -1;
         hideScanClock = 0f;
@@ -476,8 +575,9 @@ public sealed partial class FrontRooms3DGame
 #endif
     }
 
-    // Every built chunk read once its rooms are furnished (the map settled); a dropped or rebuilt chunk's spots go; a new floor or a
-    // moved root starts again. The Relay gets the list whenever it changes.
+    // Every built chunk read once its rooms are furnished (the map settled): in the camera's view undressed, once out of sight dressed
+    // (12-18); a dropped or rebuilt chunk's spots go; a new floor or a moved root starts again; lesson closets are kept in step every
+    // scan. The Relay gets the list whenever it changes.
     void HideScan()
     {
         if (map == null) return;
@@ -488,48 +588,84 @@ public sealed partial class FrontRooms3DGame
             hideFloor = floor;
             hideRootAt = map.transform.position;
         }
-        if (!map.Settled) return;
+        // Lesson closets stand outside the chunks (floor 1's reception props are the map's) and need no dressing.
+        var changed = FrontRoomsHideSpots.SyncLessonSpots(map, hideLessonSpots, ref hideNextId);
+        if (!map.Settled)
+        {
+            if (changed) HidePublish();
+            return;
+        }
         hideBuilt.Clear();
         map.BuiltChunks(hideBuilt);
         hideGone.Clear();
         foreach (var pair in hideChunks)
             if (pair.Value.root == null || !hideBuilt.Contains(pair.Key) || map.ChunkRoot(pair.Key) != pair.Value.root) hideGone.Add(pair.Key);
-        var changed = hideGone.Count > 0;
+        changed |= hideGone.Count > 0;
         for (var i = 0; i < hideGone.Count; i++) hideChunks.Remove(hideGone[i]);
         var synced = false;
         var planes = false;
         var read = 0;
+        var readInView = 0;
+        var dressedNow = 0;
         var added = 0;
-        var waiting = 0;
         for (var i = 0; i < hideBuilt.Count; i++)
         {
             var coord = hideBuilt[i];
-            if (hideChunks.ContainsKey(coord)) continue;
+            hideChunks.TryGetValue(coord, out var known);
+            if (known != null && known.dressed) continue;
             var root = map.ChunkRoot(coord);
             if (root == null) continue;
-            // Reading dresses (chairs out, closets built): never where the camera would see it; the next scan tries again.
-            if (HideChunkInView(coord, ref planes))
-            {
-                waiting++;
-                continue;
-            }
+            // Dressing (chairs out, closets built) is never seen: a chunk in the camera's view is read undressed, its desks as they stand,
+            // and read again, dressed, once it is out of sight. (12-18: before, a chunk in view was not read at all, so the chunk the
+            // player stood in offered no spot.)
+            var inView = HideChunkInView(coord, ref planes);
+            if (known != null && inView) continue;
             if (!synced)
             {
                 Physics.SyncTransforms();
                 synced = true;
             }
-            var entry = new HideChunk { root = root };
-            added += FrontRoomsHideSpots.Read(map, coord, root, entry.spots, ref hideNextId, playerBody);
+            var entry = new HideChunk { root = root, dressed = !inView };
+            added += FrontRoomsHideSpots.Read(map, coord, root, entry.spots, ref hideNextId, playerBody, entry.dressed);
             hideChunks[coord] = entry;
-            read++;
+            if (known != null) dressedNow++;
+            else
+            {
+                read++;
+                if (inView) readInView++;
+            }
             changed = true;
         }
         if (!changed) return;
+        HidePublish();
+        var desks = 0;
+        var closets = 0;
+        var lessons = 0;
+        var undressed = 0;
+        for (var i = 0; i < hideSpots.Count; i++)
+        {
+            var s = hideSpots[i];
+            if (s.Kind == FrontRoomsHideKind.Desk) desks++;
+            else if (s.Lesson) lessons++;
+            else if (s.Closet != null) closets++;
+        }
+        foreach (var pair in hideChunks)
+            if (!pair.Value.dressed) undressed++;
+        Log("HIDE · " + FloorLabel(floor) + ": " + hideSpots.Count + " hide spots (" + desks + " desks, " + closets + " office closets, "
+            + (hideSpots.Count - desks - closets - lessons) + " storage corners, " + lessons + " lesson) and " + hidePlanned.Count
+            + " office closets planned (unbuilt) in " + hideChunks.Count + " chunks (" + undressed + " in view, undressed); " + read + " read now ("
+            + readInView + " in view, +" + added + " spots), " + dressedNow + " dressed now, " + hideGone.Count + " gone");
+    }
+
+    // The floor's spots, its chunks' and its lesson closets', to the player's aim and the Relay.
+    void HidePublish()
+    {
         hideSpots.Clear();
         hidePlanned.Clear();
         foreach (var pair in hideChunks)
             foreach (var s in pair.Value.spots)
                 (s.Planned ? hidePlanned : hideSpots).Add(s);
+        hideSpots.AddRange(hideLessonSpots);
         // The player's own spot, its chunk read again: the same place keeps them.
         if (hideSpot != null && !hideSpots.Contains(hideSpot))
         {
@@ -539,11 +675,5 @@ public sealed partial class FrontRooms3DGame
 #if FRONTROOMS_RELAY_V2
         relay?.SetHideSpots(hideSpots);
 #endif
-        var desks = 0;
-        for (var i = 0; i < hideSpots.Count; i++)
-            if (hideSpots[i].Kind == FrontRoomsHideKind.Desk) desks++;
-        Log("HIDE · " + FloorLabel(floor) + ": " + hideSpots.Count + " hide spots (" + desks + " desks, " + (hideSpots.Count - desks) + " storage corners) and "
-            + hidePlanned.Count + " office closets planned (waiting for their dressing) in " + hideChunks.Count + " chunks; " + read + " chunks read now (+" + added + "), "
-            + hideGone.Count + " gone, " + waiting + " in view, waiting");
     }
 }
