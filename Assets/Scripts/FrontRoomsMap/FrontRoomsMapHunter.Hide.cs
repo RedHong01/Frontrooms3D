@@ -69,6 +69,20 @@ public sealed class FrontRoomsHideSpot
     /// no other spot may; never in a stairwell or a Run! room all the same.
     /// </summary>
     public readonly bool Lesson;
+    /// <summary>
+    /// A desk's front (the plane of Kit_OfficeDesk's front edge, the knee's mouth): this many metres out of HidePoint along Out (12-19,
+    /// the clip review: the crawl's duck point, FrontRoomsHideSpots.DuckEye, stands in front of it; 0.3555 m with the knee's middle as
+    /// the hidden feet, 0.271 m with D-B's). 0 for other spots.
+    /// </summary>
+    public readonly float FrontOut;
+    /// <summary>
+    /// F7 (D4 i), 12-19: a desk read undressed (its chunk in the camera's view) with something drawn that is not the desk's own in its
+    /// knee (a bin, a carton, a chair pushed in: render-only things no clearance test sees), named for the logs; null when clear. It
+    /// is a spot all the same (a chunk's desks are the same spots in view and out of it), but HIDE is not offered there
+    /// (FrontRooms3DGame.HideSpotOffered) until the chunk is read again, dressed, out of sight. r6's D4 option i, Red's call (not made
+    /// yet): every hunk tagged "F7 (D4 i)" goes together if Red picks otherwise.
+    /// </summary>
+    public string KneeHeld { get; internal set; }
 
     public FrontRoomsHideSpot(int id, FrontRoomsHideKind kind, GridCoord cell, GridCoord standCell, Vector3 standPoint, Vector3 hidePoint, Vector3 outward, float eyeHeight, Bounds aimBox, string source)
         : this(id, kind, cell, standCell, standPoint, hidePoint, outward, eyeHeight, aimBox, source, false, Pose.identity)
@@ -76,7 +90,7 @@ public sealed class FrontRoomsHideSpot
     }
 
     public FrontRoomsHideSpot(int id, FrontRoomsHideKind kind, GridCoord cell, GridCoord standCell, Vector3 standPoint, Vector3 hidePoint, Vector3 outward, float eyeHeight, Bounds aimBox, string source,
-        bool planned, Pose doorway, FrontRoomsHideCloset closet = null, bool lesson = false)
+        bool planned, Pose doorway, FrontRoomsHideCloset closet = null, bool lesson = false, float frontOut = 0f)
     {
         Id = id;
         Kind = kind;
@@ -93,6 +107,7 @@ public sealed class FrontRoomsHideSpot
         Doorway = doorway;
         Closet = closet;
         Lesson = lesson;
+        FrontOut = frontOut;
     }
 
     /// <summary>The middle of the opening, where its noises are made and where the Relay looks.</summary>
@@ -121,21 +136,31 @@ public sealed class FrontRoomsHideSpot
 ///   out, the solid box swapped for the desk's parts) before its spot is made. A chunk in the camera's view is read undressed (Read's
 ///   dress false: desks as they stand, the kit's box still in the knee, no closet planned or built) and read again, dressed, once it
 ///   is out of sight (12-18: until then a chunk in view was not read at all, so the chunk the player stood in offered no spot).
+///   F7 (D4 i), 12-19: read undressed, a desk's colliders are opened all the same (FrontRoomsHideDress.OpenColliders: the kit's box
+///   swapped for its parts, colliders only, nothing drawn moves), and a desk whose knee holds something drawn that is not its own is
+///   marked (FrontRoomsHideSpot.KneeHeld): still a spot, not offered until its dressed read.
 /// - Lesson closets (MarkLesson; 12-18, floor 1's reception, 教程设计 S3): a closet built anywhere and marked is a spot while it
 ///   stands, read at once (it needs no dressing); the station takes it; it counts toward no chunk's closets.
 /// - Never in a stairwell, the start area, the station, a Run! room or a Run! room's armed area (Allowed; the game asks again when it
 ///   offers HIDE, as Run! rooms are planned when their zones are first met).
+/// - The crawl's eye path (12-19, the clip review; Red 「确保任何情况下都不能穿模」): a desk's stand point is the first try whose body
+///   AND eye path (EyePathClear: the standing eye, down to DuckEye in front of the desk, under to the hidden eye) are clear, among the
+///   tries that keep the spot as the body test alone would (the same desks are spots whatever stands in front of them, so a chunk
+///   read in view and read dressed give the same desks); none: the body test's stand point, kept, and the game offers no HIDE there
+///   until a walk-in end is clear (FrontRooms3DGame.HideEntryFeet).
 /// </summary>
 public static class FrontRoomsHideSpots
 {
     public const string DeskKit = "Kit_OfficeDesk";
     /// <summary>The camera over the hidden feet: under a desk's apron (0.665 m), and crouched in a closet (between two of its louvres' blades) or a storage corner.</summary>
-    public const float DeskEyeHeight = .5f, ClosetEyeHeight = FrontRoomsHideCloset.HideEye;
+    public const float DeskEyeHeight = .5f, ClosetEyeHeight = FrontRoomsHideCloset.HideEye, CornerEyeHeight = .95f;
     // Kit_OfficeDesk's knee space, kit-local: the middle across and the front edge, where the stand tries start (the hidden feet:
     // FrontRoomsHideDress.OfficeDeskHideEye since D-B, 12-19).
     const float DeskKneeX = .2f, DeskFrontZ = .381f;
+    /// <summary>The nearest a stand point comes to a desk's front (m), the least of DeskStandOut: the dressing keeps chairs off it.</summary>
+    public const float DeskStandOutMin = .6f;
     // Where the stand point may go out from the desk's front and across it, tried in order (a chair may stand in the first).
-    static readonly float[] DeskStandOut = { .75f, 1f, .6f, 1.25f };
+    static readonly float[] DeskStandOut = { .75f, 1f, DeskStandOutMin, 1.25f };
     static readonly float[] DeskStandAcross = { 0f, -.4f, .4f };
     // A storage corner: this far from each wall; the stand point this far from it toward the cell's middle; the crouched body's height.
     const float CornerInset = .55f, CornerStand = 1.1f, CrouchHeight = 1f;
@@ -176,9 +201,13 @@ public static class FrontRoomsHideSpots
     /// <paramref name="nextId"/> on. <paramref name="ignore"/>: a collider the clearance tests pass by (the player's own). Physics
     /// must be in step with the transforms (the caller syncs). Returns how many it added. <paramref name="dress"/> false (a chunk in
     /// the camera's view): nothing is dressed or built (no knee cleared, no closet planned); the closets already standing are read.
+    /// F7 (D4 i), 12-19: with dress false the desks' colliders are opened all the same (colliders only: nothing drawn moves).
+    /// TW9 (D2, Red 12-19 19:1x 「全部按推荐」): with dress false and <paramref name="unseen"/> given, the closets are planned too, and those
+    /// whose box it says nobody sees now are built, so the floor a player arrives on has closets behind them from the first read; the
+    /// ones in sight are left out (planned again by the dressed read): none is seen to appear.
     /// </summary>
     public static int Read(FrontRoomsMapWorld map, GridCoord chunk, GameObject root, List<FrontRoomsHideSpot> into, ref int nextId, Collider ignore = null,
-        bool dress = true)
+        bool dress = true, Func<Bounds, bool> unseen = null)
     {
         if (map == null || root == null || into == null) return 0;
         var before = into.Count;
@@ -191,6 +220,13 @@ public static class FrontRoomsHideSpots
             var t = scratch[i];
             if (t == null || t.name != DeskKit || !t.gameObject.activeInHierarchy || !Upright(t)) continue;
             if (dress) FrontRoomsHideDress.DeskKnee(t.gameObject, true);
+            // F7 (D4 i), 12-19: read in view, the kit's one box in the knee is swapped for the desk's parts all the same (colliders only,
+            // nothing drawn moves: 12-18's rule holds), so the crawl's eye path and the hide camera meet the desk's real parts.
+            else
+            {
+                FrontRoomsHideDress.OpenColliders(t.gameObject);
+                Physics.SyncTransforms();
+            }
             desks.Add(t);
         }
         scratch.Clear();
@@ -217,13 +253,18 @@ public static class FrontRoomsHideSpots
             into.Add(spot);
         }
         closetScratch.Clear();
-        // In the camera's view no closet is planned or built (it would be seen to appear): the game reads the chunk again out of sight.
-        if (!dress) return into.Count - before;
+        // In the camera's view no closet is built where it would be seen to appear: the game reads the chunk again out of sight.
+        if (!dress && unseen == null) return into.Count - before;
         var planned = into.Count;
         PlanClosets(map, chunk, into, before, closetsHere, ref nextId, ignore);
         for (var i = planned; i < into.Count; i++)
         {
             var plan = into[i];
+            if (!dress && !unseen(plan.AimBox))
+            {
+                into.RemoveAt(i--);
+                continue;
+            }
             var built = FrontRoomsHideDress.Closet(root.transform, plan.Doorway, ClosetWidth, ClosetHeight, ClosetDepth);
             into[i] = (built != null ? ClosetSpotOf(map, built, plan.Id) : null) ?? plan;
         }
@@ -374,7 +415,82 @@ public static class FrontRoomsHideSpots
         var cell = map.CellOf(hide);
         var standCell = map.CellOf(stand);
         if (!map.IsBuilt(cell) || !map.IsBuilt(standCell) || !Joined(map, cell, standCell)) return null;
-        return new FrontRoomsHideSpot(nextId++, FrontRoomsHideKind.Desk, cell, standCell, stand, hide, outward, eye, DeskBox(desk), clear ? DeskKit : DeskKit + ", stand blocked");
+        // 12-19, the clip review (Red 「确保任何情况下都不能穿模」): the crawl's eye path (EyePathClear) from the stand point chosen so
+        // far may meet a chair; then the first try whose body AND eye path are clear takes it, among those that keep the spot as this
+        // one is (built, joined, allowed: a desk is a spot or not whatever stands in front of it, so a chunk read in view and read
+        // dressed give the same desks, RunHideBatch's check 0). None: this stand point, and the game offers no HIDE until a walk-in
+        // end is clear (FrontRooms3DGame.HideEntryFeet). FrontOut: the desk's front out of the hidden feet, for DuckEye.
+        var frontOut = Vector3.Dot(front - hide, outward);
+        var spot = new FrontRoomsHideSpot(nextId, FrontRoomsHideKind.Desk, cell, standCell, stand, hide, outward, eye, DeskBox(desk),
+            clear ? DeskKit : DeskKit + ", stand blocked", false, Pose.identity, frontOut: frontOut);
+        var settled = !clear || EyePathClear(spot, StandEye(stand), ignore) || !Allowed(map, spot, out _);
+        for (var o = 0; o < DeskStandOut.Length && !settled; o++)
+        for (var a = 0; a < DeskStandAcross.Length && !settled; a++)
+        {
+            var p = front + outward * DeskStandOut[o] + across * DeskStandAcross[a];
+            var pCell = map.CellOf(p);
+            if (p == stand || !map.IsBuilt(pCell) || !Joined(map, cell, pCell) || !BodyClear(p, ModuleUnits.PlayerHeight, ignore)) continue;
+            var tried = new FrontRoomsHideSpot(nextId, FrontRoomsHideKind.Desk, cell, pCell, p, hide, outward, eye, spot.AimBox, DeskKit, false, Pose.identity,
+                frontOut: frontOut);
+            if (!Allowed(map, tried, out _) || !EyePathClear(tried, StandEye(p), ignore)) continue;
+            spot = tried;
+            settled = true;
+        }
+        nextId++;
+        // F7 (D4 i), 12-19: read undressed, something drawn in the knee that is not the desk's own marks the spot (not offered).
+        if (!FrontRoomsHideDress.KneeOf(desk).HasValue) spot.KneeHeld = KneeHeldBy(desk, knee);
+        return spot;
+    }
+
+    // The standing eye over a stand point: the feet raised by the player's skin (0.03, FrontRooms3DGame.cs:1134; HideStandFeet),
+    // then PlayerEye (the rig's eye; its StanceDrop is the window climb's duck only, 0 whenever HIDE is offered).
+    static Vector3 StandEye(Vector3 stand) => stand + Vector3.up * (StandSkin + ModuleUnits.PlayerEye);
+
+    const float StandSkin = .03f;
+
+    // F7 (D4 i), 12-19: the first renderer that is not the desk's own and meets its knee (desk-local, from 3 cm over the floor, so the
+    // floor's own never counts), named; null when none. The desk's station is searched (its parent's renderers, as DeskKnee does):
+    // the bin a station puts in the knee half the time (Kit_TrashBin, render-only), a carton, a chair pushed in.
+    static readonly List<Renderer> kneeRenderers = new List<Renderer>();
+
+    static string KneeHeldBy(Transform desk, Bounds knee)
+    {
+        var station = desk.parent;
+        if (station == null) return null;
+        var test = new Bounds(knee.center + Vector3.up * .015f, knee.size - Vector3.up * .03f);
+        string held = null;
+        kneeRenderers.Clear();
+        station.GetComponentsInChildren(false, kneeRenderers);
+        for (var i = 0; i < kneeRenderers.Count && held == null; i++)
+        {
+            var r = kneeRenderers[i];
+            if (r == null || !r.enabled || r.transform.IsChildOf(desk)) continue;
+            // A caster chair is pushed aside on the way in (FrontRooms3DGame.HideChairPlan; Red 12-19 19:38): it holds no knee.
+            if (r.GetComponentInParent<FrontRoomsCasterChair>() != null) continue;
+            if (Meets(r.bounds, desk, test)) held = r.name;
+        }
+        kneeRenderers.Clear();
+        return held;
+    }
+
+    // F7 (D4 i): a world box meets a box in a frame's own space (separating axes: the world's three and the frame's three; boxes apart
+    // only along an edge pair count as meeting, the safe side).
+    static bool Meets(Bounds world, Transform frame, Bounds local)
+    {
+        var centre = frame.TransformPoint(local.center);
+        var ax = frame.TransformVector(new Vector3(local.extents.x, 0f, 0f));
+        var ay = frame.TransformVector(new Vector3(0f, local.extents.y, 0f));
+        var az = frame.TransformVector(new Vector3(0f, 0f, local.extents.z));
+        var d = world.center - centre;
+        var e = world.extents;
+        for (var i = 0; i < 6; i++)
+        {
+            var n = i == 0 ? Vector3.right : i == 1 ? Vector3.up : i == 2 ? Vector3.forward : (i == 3 ? ax : i == 4 ? ay : az).normalized;
+            var reach = Mathf.Abs(Vector3.Dot(ax, n)) + Mathf.Abs(Vector3.Dot(ay, n)) + Mathf.Abs(Vector3.Dot(az, n))
+                + Mathf.Abs(n.x) * e.x + Mathf.Abs(n.y) * e.y + Mathf.Abs(n.z) * e.z;
+            if (Mathf.Abs(Vector3.Dot(d, n)) > reach) return false;
+        }
+        return true;
     }
 
     // Kit_OfficeDesk's own box (1.524 x 0.741 x 0.762, pivot at the floor's middle) as a world box: its single collider goes once dressed.
@@ -485,7 +601,7 @@ public static class FrontRoomsHideSpots
             var stand = hide + toMiddle * CornerStand;
             if (!BodyClear(hide, CrouchHeight, ignore) || !BodyClear(stand, ModuleUnits.PlayerHeight, ignore)) continue;
             var box = new Bounds(hide + Vector3.up * .5f, new Vector3(1.1f, 1f, 1.1f));
-            return new FrontRoomsHideSpot(nextId++, FrontRoomsHideKind.Closet, cell, map.CellOf(stand), stand, hide, toMiddle, ClosetEyeHeight, box, "storage room corner");
+            return new FrontRoomsHideSpot(nextId++, FrontRoomsHideKind.Closet, cell, map.CellOf(stand), stand, hide, toMiddle, CornerEyeHeight, box, "storage room corner");
         }
         return null;
     }
@@ -651,6 +767,284 @@ public static class FrontRoomsHideSpots
             if (overlaps[i] != null && overlaps[i] != ignore) return false;
         return true;
     }
+
+    /// <summary>
+    /// Where the Relay may stand to look into a spot and pull someone out of it (12-19, the clip review's F9; Red 「确保任何情况下都不能
+    /// 穿模」, and 「全部按推荐」 21:04 for the hands that come to the opening): (out of the spot's front, to the side), metres, the first
+    /// that its body fits. Measured on its new arms (游戏视觉's FK on the pose file and the LOD0 skin, W/structures_assets/relay_clip/fk/
+    /// anchor_grid.txt, anchor_grid_closet.txt; both ceiling heights): from each of these both gloves reach HidePullTargetFor with no
+    /// part of it in the desk, the door or the frame and no glove within 0.30 m of the hidden eye. Nearer than 1.00 m, or square in
+    /// front of a closet, an arm stands 1-5 cm in the desk's top or the open door. A desk's: to either side of the hidden eye's line. A
+    /// closet's: off the middle of its way in (ClosetOpening), away from the door's hinge, out from the planned front. The wardrobe's, in
+    /// the order of the same study on it as it is built, the body's own arm guard with it (I/clip/land_hide_ha/work/anchors_ha.txt): from
+    /// 0.60 m off both hands make the whole reach (0.91 of it at least), 4.5 cm clear of the open door, and the door it yanks open swings
+    /// clear of its hood and gloves whichever way it faces (5 cm at least; from 1.00 m out, which takes 0.75 m off, 3 cm).
+    /// </summary>
+    static readonly Vector2[] DeskAnchors =
+    {
+        new Vector2(1f, 0f), new Vector2(1f, .2f), new Vector2(1f, -.2f), new Vector2(1.15f, 0f), new Vector2(1f, .4f), new Vector2(1f, -.4f),
+        new Vector2(1.15f, .2f), new Vector2(1.15f, -.2f), new Vector2(1f, .6f), new Vector2(1f, -.6f), new Vector2(1.15f, .4f), new Vector2(1.15f, -.4f),
+        new Vector2(1.15f, .6f), new Vector2(1.15f, -.6f), new Vector2(1.3f, 0f), new Vector2(1.3f, .2f), new Vector2(1.3f, -.2f), new Vector2(1.3f, .4f),
+        new Vector2(1.3f, -.4f), new Vector2(1.3f, .6f), new Vector2(1.3f, -.6f),
+    };
+    static readonly Vector2[] ClosetAnchors =
+    {
+        new Vector2(1.3f, .6f), new Vector2(1.3f, .75f), new Vector2(1.15f, .75f), new Vector2(1.15f, .6f), new Vector2(1.45f, .6f), new Vector2(1.3f, .9f),
+        new Vector2(1.15f, .9f), new Vector2(1f, .9f), new Vector2(1f, .75f),
+    };
+    // The wardrobe's last ones, where those and their finer steps all have something solid in them: nothing meets anything here either, but
+    // the hand on the hinge's side stops short of the opening (0.86 to 0.47 of the reach in a 2.4 m room). Nearer in on that side the door
+    // it yanks meets its gloves there: in no list.
+    static readonly Vector2[] ClosetShort = { new Vector2(1.45f, .45f), new Vector2(1.3f, .45f), new Vector2(1.45f, .3f), new Vector2(1.3f, .3f) };
+    // The same ground in finer steps, nearest the first place first, for a spot where none of the places above is free (a panel and a
+    // neighbour's desk to either side: the probe, 12-20, its boot 3 cm in the panel at one desk of 51).
+    // A closet's from 1.15 m out and 0.60 m off on: all of that ground is clean, and 7 cm to either side of it (RelayToMiddle) nothing meets
+    // anything either.
+    static readonly Vector2[] DeskFine = FineSteps(1f, -.6f, .6f, .1f, new Vector2(1f, 0f)), ClosetFine = FineSteps(1.15f, .6f, .9f, .05f, new Vector2(1.3f, .6f));
+    static Vector2[] FineSteps(float nearest, float from, float to, float step, Vector2 first)
+    {
+        var at = new List<Vector2>();
+        for (var o = nearest; o < nearest + .31f; o += .075f)
+            for (var a = from; a < to + .01f; a += step) at.Add(new Vector2(o, a));
+        at.Sort((a, b) => (a - first).sqrMagnitude.CompareTo((b - first).sqrMagnitude));
+        return at.ToArray();
+    }
+    // Its body as its walk tests it (FrontRoomsMapHunter: Radius, ProbeBottom, ProbeTop), and the way its hands go in, to either side of
+    // its line to the opening.
+    const float RelayProbeBottom = .4f, RelayProbeTop = 1.95f, RelayHandsWay = .40f;
+    // What it takes standing there (12-19 23:2x: fk/footprint.py, its skin in the 2.4 m and the 2.9 m pose; the thinner walk's body let a
+    // shin stand in a divider panel): boots and shins, trunk and hanging arms, the hood and hands ahead of it, behind it its last
+    // stride in, and its knees, which stand out 0.82 m in the squat of the look and the pull (the probe's panel at one desk, 12-20;
+    // review_0020/scratch/desk/knees.py). Each a box in its own frame (x across, y up from the floor, z along its facing): centre, half
+    // size; and what a solid thing in it counts (RelayInTheWay).
+    static readonly Vector3[] RelayStandAt = { new Vector3(0f, .35f, -.03f), new Vector3(0f, 1.26f, -.02f), new Vector3(0f, 1.48f, .64f), new Vector3(0f, .35f, -.80f), new Vector3(0f, .63f, .08f) };
+    static readonly Vector3[] RelayStandHalf = { new Vector3(.64f, .28f, .53f), new Vector3(.67f, .64f, .40f), new Vector3(.50f, .44f, .28f), new Vector3(.50f, .28f, .25f), new Vector3(.82f, .34f, .38f) };
+    static readonly int[] RelayStandCounts = { 10, 10, 10, 1, 10 };
+    const float RelayDeskFar = 1.2f;
+    // Its stance this much narrower still has its boots and shins clear (their boxes are the widest of both rooms' poses).
+    const float RelayNarrow = .88f;
+
+    /// <summary>
+    /// Where the Relay stands to look into <paramref name="s"/> and pull someone out of it: of DeskAnchors (a desk) or ClosetAnchors (a
+    /// built closet) on built floor in the stand point's cell, or joined to it, that its walk's body fits, the one where the least is in
+    /// its stance (RelayInTheWay; the first of equals); where each has something solid in it, of the same ground in finer steps, then with
+    /// a slightly narrower stance, then (a closet) of ClosetShort. A storage corner's is its stand point. None: the stand point, as
+    /// before. With no <paramref name="map"/> the first, untested.
+    /// <paramref name="ignore"/>: a collider to pass by (the player's). Public for the clip probe and the tests.
+    /// </summary>
+    public static Vector3 RelayAnchor(FrontRoomsHideSpot s, FrontRoomsMapWorld map = null, Collider ignore = null)
+    {
+        Vector3 front, side;
+        Vector2[] tries, fine;
+        if (s.Kind == FrontRoomsHideKind.Desk)
+        {
+            front = s.HidePoint + s.Out * s.FrontOut;
+            side = Vector3.Cross(Vector3.up, s.Out);
+            tries = DeskAnchors;
+            fine = DeskFine;
+        }
+        else if (s.Closet != null)
+        {
+            ClosetOpening(s, out front, out side);
+            tries = ClosetAnchors;
+            fine = ClosetFine;
+        }
+        else return s.StandPoint;
+        front.y = s.StandPoint.y;
+        if (map == null) return front + s.Out * tries[0].x + side * tries[0].y;
+        var best = s.StandPoint;
+        var least = RelayTry(s, map, ignore, front, side, tries, 1f, int.MaxValue, ref best);
+        if (least >= 10) least = RelayTry(s, map, ignore, front, side, fine, 1f, least, ref best);
+        if (least >= 10 && (least = RelayTry(s, map, ignore, front, side, fine, RelayNarrow, least, ref best)) < 10) best += RelayToMiddle(s, best, ignore);
+        if (least >= 10 && s.Closet != null) RelayTry(s, map, ignore, front, side, ClosetShort, 1f, least, ref best);
+        return best;
+    }
+
+    // In a gap hardly wider than its stance: from this place to the gap's middle (m, flat, at most 7 cm), by the room the narrower stance has to
+    // either side.
+    static Vector3 RelayToMiddle(FrontRoomsHideSpot s, Vector3 p, Collider ignore)
+    {
+        var f = s.HidePoint - p;
+        f.y = 0f;
+        if (f.sqrMagnitude < 1e-6f) return Vector3.zero;
+        var turn = Quaternion.LookRotation(f, Vector3.up);
+        var across = turn * Vector3.right;
+        return across * (.5f * (RelayRoom(s, p, turn, across, ignore) - RelayRoom(s, p, turn, -across, ignore)));
+    }
+
+    // How far its boots, shins, knees, trunk and arms could go that way before something solid (up to 0.14 m; a chair rolls off).
+    static float RelayRoom(FrontRoomsHideSpot s, Vector3 p, Quaternion turn, Vector3 way, Collider ignore)
+    {
+        var room = .14f;
+        for (var k = 0; k < RelayStandAt.Length; k++)
+        {
+            if (k == 2 || k == 3) continue;   // the hood and the last stride have room
+            var half = RelayStandHalf[k];
+            half.x *= RelayNarrow;
+            var n = Physics.BoxCastNonAlloc(p + turn * RelayStandAt[k], half, way, eyeHits, turn, room, ~0, QueryTriggerInteraction.Ignore);
+            for (var i = 0; i < n; i++)
+            {
+                var c = eyeHits[i].collider;
+                if (c == null || c == ignore || c is CharacterController || s.Closet != null && c.transform.IsChildOf(s.Closet.transform)) continue;
+                if (c.GetComponentInParent<FrontRoomsCasterChair>() != null) continue;
+                room = Mathf.Min(room, eyeHits[i].distance);
+            }
+        }
+        return room;
+    }
+
+    // The place of these with the least in its stance, when that is less than least; returns the least.
+    static int RelayTry(FrontRoomsHideSpot s, FrontRoomsMapWorld map, Collider ignore, Vector3 front, Vector3 side, Vector2[] tries, float stance, int least, ref Vector3 best)
+    {
+        var r = ModuleUnits.RelayRadius;
+        for (var i = 0; i < tries.Length && least > 0; i++)
+        {
+            var p = front + s.Out * tries[i].x + side * tries[i].y;
+            var cell = map.CellOf(p);
+            if (!map.IsBuilt(cell) || !Joined(map, s.StandCell, cell)) continue;
+            var n = Physics.OverlapCapsuleNonAlloc(p + Vector3.up * (RelayProbeBottom + r), p + Vector3.up * (RelayProbeTop - r), r, overlaps, ~0, QueryTriggerInteraction.Ignore);
+            if (InItsWay(n, s, ignore, out _) > 0) continue;
+            // from further out under a desk its hands stop well short of the opening (the film, 12-20): only where nearer has more in the way
+            var way = RelayInTheWay(s, p, front, ignore, stance) + (s.Kind == FrontRoomsHideKind.Desk && tries[i].x > RelayDeskFar ? 2 : 0);
+            if (way >= least) continue;
+            least = way;
+            best = p;
+        }
+        return least;
+    }
+
+    // What stands in its stance there (RelayStandAt), facing the hidden feet: 10 for each wall, panel or piece of furniture a box meets (1
+    // in its last stride's), as much for a task chair with no room to roll away from it, 3 for one that has (its legs push it on the way
+    // in) and for one before the opening (its boot shoves it).
+    static int RelayInTheWay(FrontRoomsHideSpot s, Vector3 p, Vector3 front, Collider ignore, float stance = 1f)
+    {
+        var f = s.HidePoint - p;
+        f.y = 0f;
+        var turn = f.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(f, Vector3.up) : Quaternion.LookRotation(-s.Out, Vector3.up);
+        var way = FrontRoomsCasterChair.Blocking(p, front, RelayHandsWay) != null ? 3 : 0;
+        for (var k = 0; k < RelayStandAt.Length; k++)
+        {
+            var half = RelayStandHalf[k];
+            half.x *= stance;
+            var n = Physics.OverlapBoxNonAlloc(p + turn * RelayStandAt[k], half, overlaps, turn, ~0, QueryTriggerInteraction.Ignore);
+            way += RelayStandCounts[k] * InItsWay(n, s, ignore, out var chairs);
+            if (chairs > 0 && RelayStandCounts[k] > 1) way += ChairsInItsWay(n, p);
+        }
+        return way;
+    }
+
+    // The task chairs among the first n of overlaps, as they count beside its place p.
+    static int ChairsInItsWay(int n, Vector3 p)
+    {
+        var way = 0;
+        for (var k = 0; k < n; k++)
+        {
+            var chair = overlaps[k] != null ? overlaps[k].GetComponentInParent<FrontRoomsCasterChair>() : null;
+            if (chair == null) continue;
+            var off = chair.transform.position - p;
+            off.y = 0f;
+            way += off.sqrMagnitude > 1e-4f && chair.FreeDistance(off, .6f) >= .55f ? 3 : 10;
+        }
+        return way;
+    }
+
+    // How many of the first n of overlaps stand in its way, the task chairs counted apart; the player and the spot's own closet are none
+    // (nor the floor: the boxes begin 7 cm over it).
+    static int InItsWay(int n, FrontRoomsHideSpot s, Collider ignore, out int chairs)
+    {
+        chairs = 0;
+        var solid = 0;
+        for (var k = 0; k < n; k++)
+        {
+            var c = overlaps[k];
+            if (c == null || c == ignore || c is CharacterController || s.Closet != null && c.transform.IsChildOf(s.Closet.transform)) continue;
+            if (c.GetComponentInParent<FrontRoomsCasterChair>() != null) chairs++;
+            else solid++;
+        }
+        return solid;
+    }
+
+    /// <summary>
+    /// A built closet's way in, for what stands or reaches in front of it: its middle on the floor (FrontRoomsHideCloset.OpeningWorld: the
+    /// moving door's half of the wardrobe), brought out from the door plane to the planned front (Doorway's: 0.075 m before the wardrobe's
+    /// doors), and the flat way along the front away from the door's hinge. A closet that tells none (not built yet): the doorway's middle.
+    /// </summary>
+    public static void ClosetOpening(FrontRoomsHideSpot s, out Vector3 middle, out Vector3 awayFromHinge)
+    {
+        middle = s.Doorway.position;
+        var right = s.Doorway.rotation * Vector3.right;
+        var hinge = s.Closet != null && s.Closet.Hinge != null ? s.Closet.Hinge.localPosition.x : -1f;
+        awayFromHinge = hinge <= 0f ? right : -right;
+        if (s.Closet == null || !s.Closet.OpeningWorld(out var centre, out _, out _, out _, out _)) return;
+        middle = centre + s.Out * Vector3.Dot(s.Doorway.position - centre, s.Out);
+        awayFromHinge = Vector3.Dot(centre - s.Closet.Hinge.position, right) >= 0f ? right : -right;
+    }
+
+    /// <summary>
+    /// The crawl's duck point under a desk (12-19, the clip review): DeskDuckOut in front of the desk's front, DeskDuckEye over the
+    /// floor. From each of the 12 stand tries the path then passes the desk's parts at 0.1338 m or more (the apron, from the 0.75 m try
+    /// 0.4 m across; the brace 0.159, the top 0.174; with D-B's feet 0.137 / 0.261 / 0.177), and within 0.097 m of the front it is at
+    /// most 0.545 m up (0.568 clears the apron's underside 0.6655 by the 32:9 reach 0.0916 + 5 mm): r6 Appendix A, the T row "desk path".
+    /// </summary>
+    public const float DeskDuckOut = .15f, DeskDuckEye = .55f;
+    /// <summary>
+    /// How near nothing may come to the eye's path into a spot (EyePathClear): the near plane's corners reach 0.0916 m from the eye at
+    /// 32:9 with the hide's near clip (FrontRooms3DGame.HideClosetNearClip 0.03), and a little more.
+    /// </summary>
+    public const float EyePathRadius = .1f;
+    static readonly RaycastHit[] eyeHits = new RaycastHit[16];
+
+    /// <summary>
+    /// Where the eye ducks on its way under a desk (12-19, the clip review; Red 「确保任何情况下都不能穿模」): in front of the desk's
+    /// front (FrontRoomsHideSpot.FrontOut) by DeskDuckOut, at the hidden eye's place across, DeskDuckEye over the floor. Going in, the
+    /// eye drops there from the standing eye, then slides under to the hidden eye (FrontRooms3DGame.HideEyeAt); the way out runs it
+    /// back. Taken from the spot itself, so it follows the hidden feet wherever the desk's read puts them (the knee's middle, 0.3555 m
+    /// inside the front; D-B's, 0.271 m). Public for the clip probe and the tests.
+    /// </summary>
+    public static Vector3 DuckEye(FrontRoomsHideSpot s) => s.HidePoint + s.Out * (s.FrontOut + DeskDuckOut) + Vector3.up * DeskDuckEye;
+
+    /// <summary>
+    /// Nothing within EyePathRadius of the eye's path into <paramref name="s"/> from the standing eye <paramref name="standEye"/>, the
+    /// path FrontRooms3DGame.HideEyeAt draws (a desk: down to DuckEye, then under to the hidden eye; another kind: the straight line;
+    /// this package asks it for desks only). An overlap at the start first (a sweep that starts inside something does not see it),
+    /// then a sphere swept along each leg; every layer, triggers ignored. Passed by: <paramref name="ignore"/> (the player's own
+    /// collider) and a Kit_OfficeDesk's own box with the hidden eye inside it (the kit's one box: an undressed desk's, or the one
+    /// OpenColliders destroys only at the frame's end in Play). Colliders only: the desk's render-only cross brace is cleared by the
+    /// path itself (0.159 m from the nearest stand try; 0.261 m with D-B's feet).
+    /// </summary>
+    public static bool EyePathClear(FrontRoomsHideSpot s, Vector3 standEye, Collider ignore)
+    {
+        if (s == null) return false;
+        var hideEye = s.HidePoint + Vector3.up * s.EyeHeight;
+        var n = Physics.OverlapSphereNonAlloc(standEye, EyePathRadius, overlaps, ~0, QueryTriggerInteraction.Ignore);
+        for (var i = 0; i < n; i++)
+            if (!EyePathPasses(overlaps[i], ignore, hideEye)) return false;
+        if (s.Kind != FrontRoomsHideKind.Desk) return EyeLegClear(standEye, hideEye, ignore, hideEye);
+        var duck = DuckEye(s);
+        return EyeLegClear(standEye, duck, ignore, hideEye) && EyeLegClear(duck, hideEye, ignore, hideEye);
+    }
+
+    static bool EyeLegClear(Vector3 from, Vector3 to, Collider ignore, Vector3 hideEye)
+    {
+        var leg = to - from;
+        var length = leg.magnitude;
+        if (length < 1e-4f) return true;
+        var n = Physics.SphereCastNonAlloc(from, EyePathRadius, leg / length, eyeHits, length, ~0, QueryTriggerInteraction.Ignore);
+        for (var i = 0; i < n; i++)
+            if (!EyePathPasses(eyeHits[i].collider, ignore, hideEye)) return false;
+        return true;
+    }
+
+    // The player's own collider, or a Kit_OfficeDesk's own box with the hidden eye inside it (that desk's, never a neighbour's).
+    static bool EyePathPasses(Collider c, Collider ignore, Vector3 hideEye)
+    {
+        if (c == null || c == ignore) return true;
+        var box = c as BoxCollider;
+        if (box == null || c.name != DeskKit) return false;
+        var local = box.transform.InverseTransformPoint(hideEye) - box.center;
+        var half = box.size * .5f;
+        return Mathf.Abs(local.x) <= half.x && Mathf.Abs(local.y) <= half.y && Mathf.Abs(local.z) <= half.z;
+    }
 }
 
 /// <summary>
@@ -664,6 +1058,8 @@ public sealed partial class FrontRoomsMapHunter
     /// and the catch comes at the end (游戏视觉's pull-out, 12-19: the caught card waits for it).
     /// </summary>
     public const float HidePullOutClosetSeconds = 1.4f;
+    /// <summary>A hide spot this near (m, flat, to its stand point) is within reach (TW9, OfferedHideSpotNear).</summary>
+    public const float HideNearMetres = 6f;
     /// <summary>The same from under a desk (the crawl out is longer).</summary>
     public const float HidePullOutDeskSeconds = 1.6f;
     /// <summary>The pull-out's seconds for a spot: HidePullOutDeskSeconds under a desk, else HidePullOutClosetSeconds.</summary>
@@ -735,6 +1131,12 @@ public sealed partial class FrontRoomsMapHunter
     readonly List<HideRankV2> hideRankV2 = new List<HideRankV2>();
     bool hideWalkingV2;
     float hideMeterV2;
+    // The walk to the current spot began again once, when it ended short of its place there (F8, 12-19); the place it walks to (chosen as
+    // the walk begins: the chairs it pushes on the way in must not change it).
+    bool hideWalkedTwiceV2;
+    Vector3 hidePlaceV2;
+    // A look begins this near its place in front of the spot (m, flat), or where the second walk ends.
+    const float HideAnchorSlack = .3f;
     // The pull-out (a look found the player): the spot, why it looked, and the StateTime of the catch.
     FrontRoomsHideSpot hidePullSpotV2;
     HideCheckKind hidePullKindV2;
@@ -749,6 +1151,54 @@ public sealed partial class FrontRoomsMapHunter
 
     /// <summary>The floor's hide spots (SetHideSpots).</summary>
     public IReadOnlyList<FrontRoomsHideSpot> HideSpots => hideSpotsV2;
+
+    /// <summary>
+    /// The hide spots HIDE is offered at within <paramref name="reach"/> m (flat, to the stand point) of <paramref name="feet"/> on this
+    /// floor, the nearest first, into a caller's array; returns how many (TW9: 关卡设计's guarantee asks on its tick, so a first meeting on
+    /// a floor can wait until the player has somewhere to hide). Left out: the spot it is checking or pulling someone out of, one a Run!
+    /// room took since (FrontRoomsHideSpots.Allowed), and a desk whose way in is blocked (FrontRooms3DGame.HideSpotOffered: a few
+    /// overlap tests, only for the ones that near). No allocation.
+    /// </summary>
+    public int OfferedHideSpotsNear(Vector3 feet, float reach, FrontRoomsHideSpot[] into)
+    {
+        if (into == null || into.Length == 0 || world == null) return 0;
+        var skin = playerCollider is CharacterController body ? body.skinWidth : .03f;
+        var count = 0;
+        var past = -1f;
+        var pastId = -1;
+        while (count < into.Length)
+        {
+            FrontRoomsHideSpot best = null;
+            var least = reach * reach;
+            for (var i = 0; i < hideSpotsV2.Count; i++)
+            {
+                var s = hideSpotsV2[i];
+                if (Mathf.Abs(s.StandPoint.y - feet.y) > 1.5f) continue;
+                var d = Flat(s.StandPoint - feet).sqrMagnitude;
+                if (d > least || d < past || d == past && s.Id <= pastId || best != null && d == least && s.Id > best.Id) continue;
+                best = s;
+                least = d;
+            }
+            if (best == null) break;
+            past = least;
+            pastId = best.Id;
+            if (best == hideCheckSpotV2 || best == hidePullSpotV2 || best.Planned || !FrontRoomsHideSpots.Allowed(world, best, out _)
+                || !FrontRooms3DGame.HideSpotOffered(best, skin, playerCollider, world, out _)) continue;
+            into[count++] = best;
+        }
+        return count;
+    }
+
+    readonly FrontRoomsHideSpot[] hideNearOneV2 = new FrontRoomsHideSpot[1];
+
+    /// <summary>The nearest such spot (OfferedHideSpotsNear), within HideNearMetres unless told otherwise.</summary>
+    public bool OfferedHideSpotNear(Vector3 feet, out FrontRoomsHideSpot spot, float reach = HideNearMetres)
+    {
+        hideNearOneV2[0] = null;
+        var any = OfferedHideSpotsNear(feet, reach, hideNearOneV2) > 0;
+        spot = hideNearOneV2[0];
+        return any;
+    }
     /// <summary>The spot the player is in, going into or coming out of (null: none).</summary>
     public FrontRoomsHideSpot HidingIn => hidePhaseV2 == FrontRoomsHidePhase.None ? null : hideSpotV2;
     public FrontRoomsHidePhase HidePhase => hidePhaseV2;
@@ -973,6 +1423,16 @@ public sealed partial class FrontRoomsMapHunter
         {
             if (CellsApartV2(around, spot.StandCell) <= HideArriveCells || CellsApartV2(world.CellOf(position), spot.StandCell) <= HideArriveCells)
             {
+                // F8 (12-19): the look begins at its own place in front of the spot (a hunt could end a cell off, and the look and the
+                // pull-out then reached in from there); it walks on once, then looks from where it got to.
+                var place = hideWalkingV2 ? hidePlaceV2 : FrontRoomsHideSpots.RelayAnchor(spot, world, playerCollider);
+                if (!hideWalkedTwiceV2 && Flat(place - position).sqrMagnitude > HideAnchorSlack * HideAnchorSlack)
+                {
+                    hideWalkedTwiceV2 = true;
+                    GoCheckV2(spot);
+                    LastHideReport = "walks up to " + spot;
+                    return true;
+                }
                 BeginHideCheckV2(spot);
                 return true;
             }
@@ -1047,6 +1507,7 @@ public sealed partial class FrontRoomsMapHunter
         hideCheckUntilV2 = clock + HideCheckValidSeconds;
         hideRelaysV2 = Relays;
         hideWalkingV2 = false;
+        hideWalkedTwiceV2 = false;
     }
 
     // keepPlan: a search's next spots stay (its check ended, the search goes on).
@@ -1059,14 +1520,17 @@ public sealed partial class FrontRoomsMapHunter
         if (!keepPlan) hidePlanV2.Clear();
     }
 
-    // It walks to the spot's stand point itself, the shut doors on its way licensed as for a heard noise (RELAY 5).
+    // It walks to its own place in front of the spot (FrontRoomsHideSpots.RelayAnchor, 12-19: where its arms reach in without meeting
+    // the desk, the door or the frame), the shut doors on its way licensed as for a heard noise (RELAY 5).
     void GoCheckV2(FrontRoomsHideSpot spot)
     {
-        LicenseRouteV2(RouteCell(world.CellOf(position)), spot.StandCell);
+        var at = hidePlaceV2 = FrontRoomsHideSpots.RelayAnchor(spot, world, playerCollider);
+        var cell = world.CellOf(at);
+        LicenseRouteV2(RouteCell(world.CellOf(position)), cell);
         ListenPoint = spot.Opening;
         lastContactTime = clock;
         hideWalkingV2 = true;
-        HuntToward(spot.StandCell, spot.StandPoint);
+        HuntToward(cell, at);
     }
 
     // Seen going in: a chase or its hold ends at the spot (LoseTrack) and it walks over to check it. In a door break it only knows the spot.
@@ -1304,5 +1768,18 @@ public sealed partial class FrontRoomsMapHunter
     public FrontRoomsHideSpot HidePullSpot => null;
     /// <summary>Never a pull-out without V2.</summary>
     public float HidePullLeft => 0f;
+    /// <summary>No spot is offered without V2 (FrontRooms3DGame.HideAim).</summary>
+    public int OfferedHideSpotsNear(Vector3 feet, float reach, FrontRoomsHideSpot[] into) => 0;
+    /// <summary>No spot is offered without V2.</summary>
+    public bool OfferedHideSpotNear(Vector3 feet, out FrontRoomsHideSpot spot, float reach = HideNearMetres)
+    {
+        spot = null;
+        return false;
+    }
+    /// <summary>Never a look into a spot without V2: callers (声音设计's FrontRoomsHideSound, 20:05) still subscribe; nothing fires
+    /// (12-19 20:4x: without these, builds without FRONTROOMS_RELAY_V2 failed with CS1061).</summary>
+    public event Action<FrontRoomsHideSpot> HideCheckBegan { add { } remove { } }
+    /// <summary>Never a look into a spot without V2.</summary>
+    public event Action<FrontRoomsHideSpot, bool> HideCheckEnded { add { } remove { } }
 }
 #endif

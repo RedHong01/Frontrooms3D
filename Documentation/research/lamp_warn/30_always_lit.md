@@ -1,6 +1,6 @@
 # Always lit: lamps steady by default, flicker only when the Relay comes (proposal)
 
-Status: proposal, 2026-12-19, 游戏视觉 (visual line). Nothing in main has changed. Red asked for it through the course session (local_bfb187e4):
+Status, 2026-12-20: **B1 and B2 are in main** with the black and white round the Relay (Red 02:06 in the lighting_zones chat: 「我预览了目前这样可以，给我直接合并到主工程。」): while `FrontRoomsWarnLook` runs no map lamp flickers, fails or strikes by itself (`FrontRoomsMapWorld.LampsSteady`; a Dead one burns Dim), and every lamp within 27 m of the Relay's way to it flickers by its own distance, out within 7.5 m. The level profile's `warnLook` (or `-warnLookOff`) switches all of it. Still a proposal: A1, A2, A3 (areas dark until reached), B4-B6. The text below is the proposal of 2026-12-19 as written, 游戏视觉 (visual line). Red asked for it through the course session (local_bfb187e4):
 
 > 「基于灯光的原理，我希望之前玩家走到特定的区域的时候灯光才亮的这个逻辑可以优化，变成所有区域默认常亮，并且如果没有怪物则不会闪烁，只有怪物迫近之后才会闪烁。」
 

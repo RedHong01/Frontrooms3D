@@ -73,9 +73,94 @@ public sealed class FrontRoomsRelayRig : MonoBehaviour
         mapRelay = null;
     }
 
-    static void OnMapRunStarted(FrontRoomsMapWorld map, FrontRoomsMapHunter relay) => mapRelay = relay;
-    static void OnMapRunEnded() => mapRelay = null;
+    static void OnMapRunStarted(FrontRoomsMapWorld map, FrontRoomsMapHunter relay)
+    {
+        if (mapRelay != null) mapRelay.HideCheckBegan -= OnHideCheckBegan;
+        mapRelay = relay;
+        checkSpot = null;
+        if (relay != null) relay.HideCheckBegan += OnHideCheckBegan;
+    }
+
+    static void OnMapRunEnded()
+    {
+        if (mapRelay != null) mapRelay.HideCheckBegan -= OnHideCheckBegan;
+        mapRelay = null;
+        checkSpot = null;
+    }
+
+    // The caster chairs (Red 12-19 19:38:16, the Relay-body clip chat): when a look into a hiding spot begins, a caster chair standing
+    // in the corridor from the Relay to the spot is swept aside by its boot on the lane's side, inside the 1.4 s look (the hunter is
+    // unchanged).
+    static FrontRoomsHideSpot checkSpot;
+    static void OnHideCheckBegan(FrontRoomsHideSpot spot) => checkSpot = spot;
+
+    void ShoveBlockingChair(Vector3 spotPoint)
+    {
+        if (productionBody == null) return;
+        var from = transform.position;
+        // the first one ahead of its feet (a chair at its heels is not in its way), near enough for the boot (the body checks the reach)
+        var chair = FrontRoomsCasterChair.Blocking(from, spotPoint, ShoveCorridor, .10f);
+        if (chair == null) return;
+        var d = chair.transform.position - from;
+        d.y = 0f;
+        if (d.magnitude <= ShoveReachMax) productionBody.ShoveChair(chair, spotPoint);
+    }
 #endif
+
+    /// <summary>The closet whose door it is about to pull open, or is pulling open (null: none): the body holds back from the door's swing
+    /// (FrontRoomsRelayBody.SetDoorSwing). In Play the hunter's check sets it; tools and tests set it themselves.</summary>
+    public FrontRoomsHideCloset DoorAhead { get; set; }
+#if FRONTROOMS_RELAY_V2
+    FrontRoomsHideCloset doorLookedIn;
+#endif
+
+    /// <summary>The closet whose door is in the way of a body standing at <paramref name="at"/> (null: none): the one it walks up to or
+    /// looks into (<paramref name="check"/>) until its door is open; then, found empty, the same one (<paramref name="lookedIn"/>, kept by
+    /// the caller) until its door is back ajar: it swung shut through the hood (review 12-20).</summary>
+    public static FrontRoomsHideCloset SwingAhead(ref FrontRoomsHideCloset lookedIn, FrontRoomsHideSpot check, bool pulling, Vector3 at)
+    {
+        var closet = check != null ? check.Closet : null;
+        if (closet != null && closet.Open01 >= .98f) { lookedIn = closet; return null; }
+        if (lookedIn != null && !pulling && lookedIn.Hinge != null && lookedIn.Open01 > FrontRoomsHideCloset.DefaultOpen + .01f && InReach(lookedIn.transform.position, at)) return lookedIn;
+        lookedIn = null;
+        return closet != null && closet.Hinge != null && InReach(check.StandPoint, at) ? closet : null;
+    }
+
+    static bool InReach(Vector3 p, Vector3 at)
+    {
+        p -= at;
+        p.y = 0f;
+        return p.sqrMagnitude < 9f;
+    }
+
+    // A closet's door as it swings: how far its colliders reach from the hinge, and their top (world y). Read once a closet.
+    static FrontRoomsHideCloset swingOf;
+    static float swingReach, swingTop;
+    static readonly System.Collections.Generic.List<BoxCollider> swingBoxes = new System.Collections.Generic.List<BoxCollider>(8);
+
+    static void MeasureSwing(FrontRoomsHideCloset closet)
+    {
+        swingOf = closet;
+        swingReach = 0f;
+        swingTop = float.MinValue;
+        closet.Hinge.GetComponentsInChildren(true, swingBoxes);
+        for (var i = 0; i < swingBoxes.Count; i++)
+        {
+            var b = swingBoxes[i];
+            for (var k = 0; k < 8; k++)
+            {
+                var w = b.transform.TransformPoint(b.center + .5f * Vector3.Scale(b.size, new Vector3((k & 1) == 0 ? -1f : 1f, (k & 2) == 0 ? -1f : 1f, (k & 4) == 0 ? -1f : 1f)));
+                var l = closet.Hinge.InverseTransformPoint(w);
+                swingReach = Mathf.Max(swingReach, Mathf.Sqrt(l.x * l.x + l.z * l.z));
+                swingTop = Mathf.Max(swingTop, w.y);
+            }
+        }
+        swingBoxes.Clear();
+    }
+
+    /// <summary>The chairs (Red 12-19 19:38:16): the corridor's half width (m) a chair must come within to be in the Relay's way at a
+    /// look, and the farthest its pivot may stand from the Relay's feet to be shoved (the body checks the boot's reach itself).</summary>
+    public const float ShoveCorridor = .45f, ShoveReachMax = 1.7f;
 
     // ------------------------------------------------------------------ A97 item 7: the lens's standby in its own shed
     // The shed look (structures_assets/lamp_territory/shed_look/design.md 6): in a shed lamp circuit the production body's lens
@@ -363,9 +448,27 @@ public sealed class FrontRoomsRelayRig : MonoBehaviour
                 productionBody.SetWindowStep(stepShown ? stepProgress : -1f, stepAt, stepAxis);
             }
             // A97 item 7: the lens's standby in its own shed circuit (its own cell only)
-            productionBody.Lens.InShed = shedMap != null && shedMap.Cache != null && shedMap.IsShed(shedMap.CellOf(transform.position));
+            // (and in the dark the black and white round it makes: FrontRoomsWarnLook, A106)
+            var dark = false;
+            if (shedMap != null && shedMap.Cache != null)
+            {
+                var under = shedMap.CellOf(transform.position);
+                dark = shedMap.IsShed(under) || shedMap.LookDark(under);
+            }
+            productionBody.Lens.InShed = dark;
             // cadence from the body's measured ground speed (speedScale is not used); hooks raised by the body
             productionBody.SetPull(PullOut, PullLow, PullTarget);   // 12-19: the pull-out's arms (-1 none)
+#if FRONTROOMS_RELAY_V2
+            if (checkSpot != null && Application.isPlaying)
+            {
+                var spot = checkSpot;
+                checkSpot = null;
+                ShoveBlockingChair(spot.HidePoint);   // the chairs: a chair in the way is shoved aside first
+            }
+            if (Application.isPlaying) DoorAhead = mapRelay != null ? SwingAhead(ref doorLookedIn, mapRelay.HideCheckSpot, mapRelay.HidePullSpot != null, transform.position) : null;
+#endif
+            if (DoorAhead != null && DoorAhead != swingOf) MeasureSwing(DoorAhead);
+            productionBody.SetDoorSwing(DoorAhead != null ? DoorAhead.Hinge.position : Vector3.zero, DoorAhead != null ? swingReach : 0f, swingTop);
             productionBody.Tick(deltaTime, state, moving, CeilingHeight, DoorSqueeze, listenTarget, faceLift, FrontRoomsSettings.ReduceFlashing);
             PressesCeiling = productionBody.PressesCeiling;
             if (Application.isPlaying) productionBody.EnsureGlassMirror();

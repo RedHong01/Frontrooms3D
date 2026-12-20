@@ -117,8 +117,9 @@ using UnityEngine;
 ///   ForgedMaxSeconds, at the chase wave (which takes the walls) and at a floor change; then ForgedCooldownSeconds pass before the
 ///   next, at most ForgedPerFloor a floor. Deterministic per map seed, floor and episode. The forged array loads when a floor at or
 ///   past ForgedFromFloor begins; no forgery starts before it is ready. ArrowsTurned reports "... forged".
+/// - Toward it (A112): inside the black and white round the Relay the arrows point at it, over everything above: FrontRoomsWayCueDriver.Toward.cs.
 /// </summary>
-public sealed class FrontRoomsWayCueDriver : MonoBehaviour
+public sealed partial class FrontRoomsWayCueDriver : MonoBehaviour
 {
     public const int Side = FrontRoomsWayfinding.Side, Slots = FrontRoomsWayfinding.Slots;
     /// <summary>SP: while a chase runs, the pressure route is rebuilt at most this often as the Relay moves; cells take it as the wave reaches them.</summary>
@@ -632,10 +633,11 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     /// <summary>Tools: the current wave's number (a new chase counts one up; BreakDoor and a repeated Chase do not).</summary>
     public int WaveIdForTools => waveId;
 
-    /// <summary>Tools: a cell's from- and to-state (0, 0 when no machine holds it).</summary>
+    /// <summary>A cell's to-state (0 when no machine holds it; the full turn where its arrows point at the Relay, FrontRoomsWayCueDriver.Toward.cs). Tools, and the walls' wear: no mark over a turned arrow.</summary>
     public int StateOf(GridCoord c)
     {
         var s = FrontRoomsWayfinding.Slot(c);
+        if (lay[s] && layCell[s] == c) return FrontRoomsCueTiming.TurnStates;
         return used[s] && cell[s] == c ? to[s] : 0;
     }
 
@@ -826,6 +828,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             UpdateForgery();
         }
         Advance();
+        TowardStep(dt);
         Flush();
         var ms = (float)stepWatch.Elapsed.TotalMilliseconds;
         if (ms > MaxStepMs) MaxStepMs = ms;
@@ -963,6 +966,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
 
     void ResetCells()
     {
+        TowardDrop();
         for (var s = 0; s < Slots; s++)
         {
             ResetSlot(s);
@@ -1031,7 +1035,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         turnW[s] = 0f;
         turnZ[s] = 1f;
         turnT[s] = clock;
-        if (turnTex != null && tpx[s] != 0)
+        if (lay[s]) ownTurn[s] = 0;
+        else if (turnTex != null && tpx[s] != 0)
         {
             tpx[s] = 0;
             turnDirty = true;
@@ -1169,6 +1174,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         turnShown[s] = shown;
         if (turnTex == null) return;
         var hv = Mathf.FloatToHalf(shown);
+        if (lay[s]) { ownTurn[s] = hv; return; }
         if (tpx[s] == hv) return;
         tpx[s] = hv;
         turnDirty = true;
@@ -1229,6 +1235,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     {
         turnY[s] = turnV[s] = turnX[s] = turnShown[s] = 0f;
         turnT[s] = Mathf.Max(t, turnT[s]);
+        if (lay[s]) { ownTurn[s] = 0; return; }
         if (turnTex == null || tpx[s] == 0) return;
         tpx[s] = 0;
         turnDirty = true;
@@ -1705,6 +1712,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             var w = Wobble(s);
             if (w > .002f) v = new Color32((byte)FrontRoomsCueTiming.TurnStates, (byte)(FrontRoomsCueTiming.TurnStates - 1), (byte)Mathf.RoundToInt(w * 255f), a);
         }
+        if (lay[s]) { ownTexel[s] = v; return; }
         var old = px[s];
         if (old.r == v.r && old.g == v.g && old.b == v.b && old.a == v.a) return;
         px[s] = v;
@@ -2247,14 +2255,14 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             turnDirty = false;
         }
         // 0 while no cell is active (every turn is then exactly 0: the print), so the shader's T2 branch is skipped.
-        var turnOn = T2Motion && turnTex != null && activeCount > 0 && !tooWide ? 1 : 0;
+        var turnOn = T2Motion && turnTex != null && (activeCount > 0 || layCount > 0) && !tooWide ? 1 : 0;
         if (turnOn != turnOnSet)
         {
             turnOnSet = turnOn;
             Shader.SetGlobalFloat(TurnOnId, turnOn);
         }
         // The cue slices are authored on K00: the ambient print holds there while any cell is off 0.
-        var any = activeCount > 0 && !tooWide;
+        var any = (activeCount > 0 || layCount > 0) && !tooWide;
         if (any != holdSet && Application.isPlaying)
         {
             var print = FrontRoomsPrintDriver.Instance;

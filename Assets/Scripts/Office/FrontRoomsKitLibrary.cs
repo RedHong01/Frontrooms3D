@@ -261,6 +261,11 @@ public static class FrontRoomsKitLibrary
         if (Application.isPlaying && assetName == FrontRoomsSecurityLetters.Kit && instance.GetComponent<FrontRoomsSecurityLetters>() == null)
             instance.AddComponent<FrontRoomsSecurityLetters>();
 #endif
+        // Caster task chairs roll when pushed (Red 12-19 19:38:16: the chairs are not dead; FrontRoomsCasterChair): Play Mode only, as
+        // EXAMINE below; never a pile piece (its label carries " / ") and never without colliders (nothing would stop it).
+        if (Application.isPlaying && colliders && FrontRoomsCasterChair.IsCasterKit(assetName) && instance.name.IndexOf(" / ", StringComparison.Ordinal) < 0
+            && instance.GetComponent<FrontRoomsCasterChair>() == null)
+            instance.AddComponent<FrontRoomsCasterChair>();
         // EXAMINE: Play Mode only, so editor tools and Level Designer saves never carry the component.
         if (inspectable && Application.isPlaying) AttachInspect(assetName, instance);
         return instance;

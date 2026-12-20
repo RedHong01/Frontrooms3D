@@ -20,6 +20,16 @@ using UnityEngine;
 // Release lets the held rules out at the next landing, the caught card or the next run's start (FrontRoomsCodexLines says
 // them there). The phone's RULES page, its count and its dots show only released rules (ShownCount, UnreadShown).
 //
+// TW11 and TW13 (教程设计's 12-19 plan, section 3d W2 and D4 as Red ruled it, 19:27 in the zone-look chat 「指向怪物」): the
+// two signs of the black and white round the Relay (FrontRoomsWarnLook), each a rule: the flicker means it is near; in the gray
+// the wall arrows point to it. FrontRoomsCodexWatch files both from what the look shows.
+//
+// CS6 (教程设计's row, 12-19; Red: 「暗电路交给 W1 的痕迹」, 「确认 (c)，关掉 territoryShed」): rule 2 moved from the lamps to the
+// walls, its words with it. The words say what the walls mean since Red's 12-20 ruling (systems.json A115:
+// 「如果是怪物巡逻过的地方的话，可能再回去就没有什么好处了」, then 「只用墙纸提示」): torn walls, it has been through; bare walls,
+// nothing left for you. Rules are saved by number, so a machine that learned it shows the new words; Revise gives such a
+// machine the rule's dot once, so the player reads them.
+//
 // TW10 (教程设计's 12-19 plan, section 3d H3; Red 12-19 19:15 「全部按推荐」 in its chat): the hide rule says how hiding works,
 // TR22's words signed by 叙事设计 in ten languages (HIDE WHEN IT COMES. named a moment that is already too late). Rules are
 // saved by number, so a machine that learned it shows the new words; Revise gives such a machine the rule's dot once.
@@ -29,7 +39,9 @@ public enum FrontRoomsRule
 {
     /// <summary>It comes to sound: the Relay turned toward a noise the player made.</summary>
     ComesToSound = 0,
-    /// <summary>Where the lights are out, it has been: a room it darkened by lingering, seen.</summary>
+    /// <summary>Where the walls are torn, it has been; bare walls have nothing left for you: a wall that came down where it
+    /// lingered, seen, or a stripped room walked into (CS6, 2026-12-19; its words and signs 2026-12-20, A115; before, where the
+    /// lights are out: a room it darkened by lingering, seen). The name stays: rules are saved by number.</summary>
     DarknessWhereItWas = 1,
     /// <summary>Close doors behind you: a door the player shut held it.</summary>
     CloseDoors = 2,
@@ -43,6 +55,12 @@ public enum FrontRoomsRule
     /// <summary>It makes its rounds; noise brings it straight to you: a sweep the player perceived (TR19, 2026-12-17; the
     /// director's line calls Learn).</summary>
     MakesItsRounds = 6,
+    /// <summary>When the lights flicker, it is near: the lamp over the player flickered because of it, then it was in their sight
+    /// (TW11, 2026-12-19; S3's staged one counts).</summary>
+    FlickerMeansNear = 7,
+    /// <summary>In the gray, the wall arrows point to it, not the way out: the player stood in its black and white with the arrows
+    /// round them pointing at it (TW13, 2026-12-19; Red's D4, 「指向怪物」).</summary>
+    GrayArrowsPointToIt = 8,
 }
 
 /// <summary>
@@ -51,8 +69,9 @@ public enum FrontRoomsRule
 /// </summary>
 public static class FrontRoomsCodex
 {
-    /// <summary>How many rules there are (the page's "n OF 7"). TR19 (2026-12-17) added the seventh.</summary>
-    public const int RuleCount = 7;
+    /// <summary>How many rules there are (the page's "n OF 9"). TR19 (2026-12-17) added the seventh, TW11 and TW13 (2026-12-19)
+    /// the eighth and the ninth.</summary>
+    public const int RuleCount = 9;
 
     const string LearnedKey = "FrontRooms.Codex.Learned";   // the rules learned, in order, as numbers: "4,0,3"
     const string UnreadKey = "FrontRooms.Codex.Unread";     // a bit for each rule learned since the RULES page was last opened
@@ -61,7 +80,7 @@ public static class FrontRoomsCodex
     // A learned rule whose words changed gets its dot back once (Revise), so the player reads the new words. One bit a
     // change, fixed by the change and never reused: 1 << 0 CS6 (rule 2 moved from the lamps to the walls' fresh traces),
     // 1 << 1 TW10 (the hide rule says how hiding works, TR22's words). WordsChanges holds the changes this build's words carry.
-    const int WordsChanges = 1 << 1;
+    const int WordsChanges = 1 << 0 | 1 << 1;
 
     static FrontRoomsRule WordsChangeRule(int bit) => bit == 0 ? FrontRoomsRule.DarknessWhereItWas : FrontRoomsRule.HideWhenItComes;
 
@@ -226,12 +245,14 @@ public static class FrontRoomsCodex
         switch (rule)
         {
             case FrontRoomsRule.ComesToSound: return FrontRoomsLanguage.T("IT COMES TO SOUND.");
-            case FrontRoomsRule.DarknessWhereItWas: return FrontRoomsLanguage.T("WHERE THE LIGHTS ARE OUT, IT HAS BEEN.");
+            case FrontRoomsRule.DarknessWhereItWas: return FrontRoomsLanguage.T("WHERE THE WALLS ARE TORN, IT HAS BEEN. BARE WALLS HAVE NOTHING LEFT FOR YOU.");
             case FrontRoomsRule.CloseDoors: return FrontRoomsLanguage.T("CLOSE DOORS BEHIND YOU.");
             case FrontRoomsRule.RunRoomRingsAlarm: return FrontRoomsLanguage.T("AN ALARM ZONE TRIPS THE ALARM. MAKE FOR THE LIT DOOR.");
             case FrontRoomsRule.HideWhenItComes: return FrontRoomsLanguage.T("HIDE BEFORE IT SEES YOU. IF IT HEARS YOU GO IN, IT LOOKS IN.");
             case FrontRoomsRule.GoesToRingingPhone: return FrontRoomsLanguage.T("IT GOES TO A RINGING PHONE.");
             case FrontRoomsRule.MakesItsRounds: return FrontRoomsLanguage.T("IT MAKES ITS ROUNDS. NOISE BRINGS IT STRAIGHT TO YOU.");
+            case FrontRoomsRule.FlickerMeansNear: return FrontRoomsLanguage.T("WHEN THE LIGHTS FLICKER, IT IS NEAR.");
+            case FrontRoomsRule.GrayArrowsPointToIt: return FrontRoomsLanguage.T("IN THE GRAY, THE WALL ARROWS POINT TO IT, NOT THE WAY OUT.");
         }
         return string.Empty;
     }

@@ -789,11 +789,25 @@ namespace FrontRooms.Map
         public static int FloorSeed(int runSeed, int floor, int k) => unchecked((int)MapHash.Hash(runSeed, floor, k, SaltFloorSeed));
 
         /// <summary>
+        /// A later floor's start has an EXIT the player can walk to: one of the three bands holds a candidate with glass counted as a
+        /// wall. A start may lead on and still have none (2026-12-20, 1 of 300 floors with rooms that end at doorways: a pocket whose one
+        /// way out is the arch of a Tall hall, and no Standard cell for N within 40 steps beyond it), and ChooseExit would then send
+        /// the player through a window. SeedFor and SeedForStair ask it last, of the one seed that passed everything else.
+        /// </summary>
+        static bool ExitOnFoot(FrontRoomsMapCache cache, CellRect area, GridCoord door, int seed, bool stair)
+        {
+            var plan = new ExitPlan { stair = stair };
+            return TryBand(cache, area, door, seed, LaterBandMin, LaterBandMax, LaterBandMin, LaterBandMax, false, stair, ref plan, out _)
+                || TryBand(cache, area, door, seed, WideBandMin, WideBandMax, LaterBandMin, LaterBandMax, false, stair, ref plan, out _)
+                || TryBand(cache, area, door, seed, WidestBandMin, WidestBandMax, LaterBandMin, LaterBandMax, false, stair, ref plan, out _);
+        }
+
+        /// <summary>
         /// The seed of floor <paramref name="floor"/> (2 and up) whose start door, X's north edge, fits: the cell
         /// X + (0, 1) is Standard-height Level 0 and the way on from it is open and leads into the maze. These are
         /// MapRootFor's tests for a 1-cell start area (X), with one change: glass blocks the way on, so a new floor
-        /// never starts behind a window, and one more: G1's placard fits at P1 west beside the door
-        /// (StairDoorPlacardWest). The root cannot move under a sealed player, so the seed is searched instead:
+        /// never starts behind a window, and two more: G1's placard fits at P1 west beside the door
+        /// (StairDoorPlacardWest), and the floor has an EXIT on foot (ExitOnFoot). The root cannot move under a sealed player, so the seed is searched instead:
         /// k = 0, 1, ... up to MaxSeedTries; failing that, the first Standard seed without the placard wall; then the
         /// first seed whose way on only leads on (any height), and failing that k = 0. <paramref name="cacheForSeed"/> makes the cache the floor's map
         /// would make for a seed (its tier already set); the one that passed is returned in <paramref name="cache"/>,
@@ -816,7 +830,7 @@ namespace FrontRooms.Map
                 if (!StartRowLeadsOn(probe, door, 0, 1, true)) continue;
                 var west = standard && StairDoorPlacardWest(probe, door);
                 var plan = new FloorSeedPlan { seed = seed, tries = k + 1, standard = standard, leadsOn = true, placardWest = west };
-                if (west)
+                if (west && ExitOnFoot(probe, new CellRect(exitCell.x, exitCell.y, 1, 1), door, seed, false))
                 {
                     cache = probe;
                     return plan;
@@ -854,7 +868,8 @@ namespace FrontRooms.Map
         /// the same fallbacks as SeedFor, with the tests turned round: N' is Standard-height Level 0 (StartRowStandard), the
         /// edge from N' to N' + (0, -1) is neither wall nor glass and the walk from there leads into the maze without coming
         /// back into N' or X1-X2 (StairRowLeadsOn, glass blocks it); no zone key or key site lies in X1 or X2 (a reserved
-        /// cell's key is never spawned; StairKeyInArea); preferred, the placard wall beside the door, east of N' (FarDoorPlacardEast).
+        /// cell's key is never spawned; StairKeyInArea); preferred, the placard wall beside the door, east of N' (FarDoorPlacardEast),
+        /// and an EXIT on foot (ExitOnFoot).
         /// </summary>
         public static FloorSeedPlan SeedForStair(int runSeed, int floor, GridCoord exitCell, Func<int, FrontRoomsMapCache> cacheForSeed, out FrontRoomsMapCache cache)
         {
@@ -875,7 +890,7 @@ namespace FrontRooms.Map
                 if (StairKeyInArea(probe, area)) continue;
                 var placard = standard && FarDoorPlacardEast(probe, door);
                 var plan = new FloorSeedPlan { seed = seed, tries = k + 1, standard = standard, leadsOn = true, placardWest = placard };
-                if (placard)
+                if (placard && ExitOnFoot(probe, area, door, seed, true))
                 {
                     cache = probe;
                     return plan;

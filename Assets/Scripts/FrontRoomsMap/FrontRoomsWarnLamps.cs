@@ -61,6 +61,12 @@ public sealed class FrontRoomsWarnLamps
     public enum Form { Brownout, Classic }
     /// <summary>This warning's form; the game sets it from the level profile and the -warnClassic flag at the run's start.</summary>
     public Form WarnForm { get; set; } = Form.Brownout;
+
+    /// <summary>
+    /// The black and white round the Relay runs (FrontRoomsWarnLook, A106: every lamp by its own distance to it): the bursts keep their times, their events and their count of live lamps (the hum's
+    /// groan and caption, the arrows' wait, the director's "brownout", Run! rooms, the run log), but no lamp dips and none is held: the lamps are the look's.
+    /// </summary>
+    public static bool LampsTaken { get; set; }
     /// <summary>W1-B's sag (§3.1): attack, the hold's range, the depth's range (of the lamp's level), the release (the exponential
     /// tail is DipTail's); Reduce flashing's slow sag: its depth, down, hold and back.</summary>
     public const float SagAttack = .08f, SagHoldMin = 1f, SagHoldMax = 1.5f, SagDepthMin = .30f, SagDepthMax = .40f, SagRelease = .5f;
@@ -362,6 +368,7 @@ public sealed class FrontRoomsWarnLamps
         {
             var d = pending[i];
             if (d.at > clock) continue;
+            if (LampsTaken) { pending.RemoveAt(i--); continue; }
             handles.Add(world.SetLampOverride(d.cell, FrontRoomsMapWorld.LampFx.Warn, d.multiplier, d.hold,
                 new FrontRoomsMapWorld.LampEnvelope(d.attack, d.release, d.tail)));
             pending.RemoveAt(i--);
@@ -380,6 +387,11 @@ public sealed class FrontRoomsWarnLamps
     // left behind is let go.
     void HoldRoom(GridCoord p)
     {
+        if (LampsTaken)
+        {
+            if (holdValid || held.Count > 0 || flickering.Count > 0) { ReleaseHolds(); ReleaseFlickering(false); }
+            return;
+        }
         if (holdValid && p == holdFor) return;
         holdFor = p;
         holdValid = true;
@@ -483,7 +495,7 @@ public sealed class FrontRoomsWarnLamps
             // Dark lamps have nothing to dip; stuttering ones take part only while held (M1), else they would flicker through.
             var mode = world.LampModeOf(c);
             if (mode == ModuleLamp.Dead || mode == ModuleLamp.Off) continue;
-            if ((mode == ModuleLamp.Stutter || mode == ModuleLamp.Failing) && !holds.ContainsKey(c)) continue;
+            if ((mode == ModuleLamp.Stutter || mode == ModuleLamp.Failing) && !LampsTaken && !holds.ContainsKey(c)) continue;
             if ((world.CellCenter(c) - centre).sqrMagnitude > r2) continue;
             live.Add(c);
         }

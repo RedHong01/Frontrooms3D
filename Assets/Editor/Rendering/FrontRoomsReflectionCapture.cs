@@ -22,10 +22,10 @@ using UnityEngine.Rendering;
 /// light radius, the nearest-lamps shadow pick), and bakes a 256 px HDR cube at eye height with
 /// a Custom ReflectionProbe that also renders dynamic objects (Lightmapping.BakeReflectionProbe;
 /// URP renders the faces, Unity writes an EXR and convolves its mips for roughness).
-///   Refl_Level0   a lit Level 0 room (standard ceiling, steady lamp, lit neighbours): L03 troffers
+///   Refl_Level0   a lit Level 0 room (standard ceiling, steady lamp, lit neighbours): Q2's L11 pairs (A111; L03 before)
 ///   Refl_Office   a lit Office room of standard height: the pendants it hangs since O-C (zone lamps, 2026-10-31)
 ///   Refl_Tall     a lit tall hall: L03 troffers
-///   Refl_DeadLamp a Level 0 cell whose own lamp is dead, with lit lamps around it: L03 troffers
+///   Refl_DeadLamp a Level 0 cell whose own lamp is dead, with lit lamps around it: Q2's L11 pairs (L03 before)
 /// The pool family's three (Refl_Pool, Refl_PoolDead, Refl_PoolLevel) come from the pool family's own rooms and tool and
 /// are never touched here (not baked, importers left alone).
 ///
@@ -50,7 +50,13 @@ using UnityEngine.Rendering;
 /// RECAPTURE after: any change WarnIfStale reports (FrontRoomsSurface.shader, the ambient, the fog, the level profile, the
 /// wallpaper print, the room tone constants, the wall rows / room tone switches); a lens drive change (LW3); the Office
 /// pendant's light (S8, research/light_design/20_light_leaks.md); the map switching lamp families.
-/// WarnIfStale() (called by FrontRoomsGlassSetup) compares the manifest with the project.
+/// WarnIfStale() (called by FrontRoomsGlassSetup) compares the manifest with the project; since A111 (Q2, the square lamps) it
+/// also sees the lamps: the family each capture zone hangs (FrontRoomsLampKit.ForCell: a family switch) and each of those
+/// families' lens materials with everything they load (maps, shaders) and the troffer's LensPeak (a lens change, or the
+/// troffer drive's peak; a zone lens tint is not covered). A zone this run could not pick or bake is written NOT CAPTURED, so
+/// the check keeps flagging its old cube. Q2 (A111): a Square cell keeps no ambient Dead (the map reads it Dim), so when no
+/// Level 0 cell has a dead lamp the DeadLamp cube's cell is a lit one whose own lamp is put out for its bake (SetLampMode Dead,
+/// its mode given back after).
 /// Menu: FrontRooms > Rendering > Capture zone reflection cubemaps
 /// Batch: -executeMethod FrontRoomsReflectionCapture.RunBatch
 /// ASCII only.
@@ -64,7 +70,7 @@ public static class FrontRoomsReflectionCapture
     public const int WebResolution = 128;
     /// <summary>The map's light radius (the level profile's lightRadius): lamps past it are dark.</summary>
     const float LampReach = 16f;
-    const string LightingKey = "lighting";
+    const string LightingKey = "lighting", LampFamiliesKey = "lamp families";
     const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
     const BindingFlags Public = BindingFlags.Instance | BindingFlags.Public;
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -87,6 +93,9 @@ public static class FrontRoomsReflectionCapture
         public Vector3 point;
         public string note;
         public bool found;
+        /// <summary>DeadLamp under Q2: the cell's own lit lamp is put out for the bake (modeWas: its mode, given back after).</summary>
+        public bool forceDead;
+        public int modeWas;
     }
 
     [MenuItem("FrontRooms/Rendering/Capture zone reflection cubemaps")]
@@ -129,6 +138,7 @@ public static class FrontRoomsReflectionCapture
             Shader.SetGlobalFloat(NominalId, 0f);
             // Every pick first, on the spawn window as built (a later window round one pick never moves another's choice).
             var picks = new List<Pick>();
+            var notCaptured = new List<string>();
             foreach (FrontRoomsLook.ReflectionZone zone in Enum.GetValues(typeof(FrontRoomsLook.ReflectionZone)))
             {
                 // the pool family's cubes come from its own rooms (the pool look tool), never from a Level 0 cell
@@ -137,9 +147,16 @@ public static class FrontRoomsReflectionCapture
                     log.AppendLine(zone + ": kept (baked from the pool family's rooms, not from the map)");
                     continue;
                 }
-                var pick = PickCell(map, zone);
+                var pick = PickCell(map, zone, false);
+                if (!pick.found && zone == FrontRoomsLook.ReflectionZone.DeadLamp)
+                {
+                    // Q2 (A111): no Level 0 cell keeps an ambient Dead (a Square cell reads it Dim): a lit cell, its lamp put out
+                    pick = PickCell(map, zone, true);
+                    if (pick.found) log.AppendLine(zone + ": no dead lamp in Level 0 (Q2 reads it Dim); its own lamp is put out for the bake");
+                }
                 log.AppendLine(zone + ": " + (pick.found ? "cell " + pick.cell + " at " + pick.point.ToString("F2") + " - " + pick.note : "NO CELL FOUND"));
                 if (pick.found) picks.Add(pick);
+                else notCaptured.Add(zone.ToString());
             }
             var bakes = new List<string>();
             var baked = new List<string>();
@@ -148,6 +165,7 @@ public static class FrontRoomsReflectionCapture
             {
                 var extra = BuildWindowAround(map, pick.cell);
                 if (extra > 0) panes = SwapPanes(world, log);
+                if (pick.forceDead) world.SetLampMode(pick.cell, ModuleLamp.Dead);
                 LightLampsFor(world, pick.point);
                 var state = LightAsInPlay(world);
                 states.Add(state.text);
@@ -155,11 +173,14 @@ public static class FrontRoomsReflectionCapture
                 var ok = Bake(pick.point, world.SightDistance, path);
                 log.AppendLine("  " + pick.zone + " bake " + (ok ? "ok " : "FAILED ") + path + LampSummary(map.lamps, pick.point)
                     + "; chunks built round the pick " + extra + "; " + state.detail);
-                bakes.Add("bake." + pick.zone + " = " + (ok ? "" : "FAILED; ") + OwnLamp(map, pick.cell) + "; " + state.detail + "; chunks built round the pick " + extra);
+                bakes.Add("bake." + pick.zone + " = " + (ok ? "" : "FAILED; ") + OwnLamp(map, pick.cell) + (pick.forceDead ? " (put out for the bake, mode " + pick.modeWas + " before)" : "")
+                    + "; " + state.detail + "; chunks built round the pick " + extra);
                 bakes.Add("lens." + pick.zone + " = " + LensNote(map, pick.point));
+                if (pick.forceDead) world.SetLampMode(pick.cell, (ModuleLamp)(pick.modeWas + 1));
                 if (ok) baked.Add(FrontRoomsZoneReflection.CubeNames[(int)pick.zone]);
+                else notCaptured.Add(pick.zone.ToString());
             }
-            WriteManifest(world, picks, bakes, panes, Common(states), log);
+            WriteManifest(world, picks, bakes, panes, Common(states), notCaptured, log);
             AssetDatabase.Refresh();
             foreach (var name in baked) ConfigureImporter(OutDir + "/" + name + ".exr", log);
             Shader.SetGlobalFloat(RTWeightId, rtWeightWas);
@@ -321,10 +342,87 @@ public static class FrontRoomsReflectionCapture
             { "ambient", C(FrontRoomsLook.AmbientSky) + " " + C(FrontRoomsLook.AmbientEquator) + " " + C(FrontRoomsLook.AmbientGround) },
             { "fog", C(FrontRoomsLook.FogColor) + " " + FrontRoomsLook.FogDensity.ToString(Inv) },
             { "FrontRoomsSurface.shader", Md5("Assets/Resources/Rendering/FrontRoomsSurface.shader") },
+            // what it includes for the lamps' light: the square pair's two lenses, the wall rows and the room tone (12-20)
+            { "FrontRoomsPairLight.hlsl", Md5("Assets/Resources/Rendering/FrontRoomsPairLight.hlsl") },
+            { "FrontRoomsLightVis.hlsl", Md5("Assets/Resources/Lighting/FrontRoomsLightVis.hlsl") },
             { "level profile", FrontRoomsLevelProfiles.Resolve() != null ? FrontRoomsLevelProfiles.Resolve().name : "none" },
             { LightingKey, RowsToneText(FrontRoomsMapWorld.WallRowsWanted, FrontRoomsMapWorld.RoomToneWanted) },
             { "room tone", RoomToneText() },
+            { LampFamiliesKey, LampFamiliesText() },
+            { "lamp lenses", LampLensesText() },
         };
+    }
+
+    // The lamp each capture zone's cells hang now (FrontRoomsLampKit.ForCell, the map's own choice; a back-of-house Low module's wrap
+    // is never a capture pick): a switch of family (Q2's L11 pairs for L03, A111) makes every cube that shows it stale.
+    static FrontRoomsLampKit.MapLamp[] LampFamilies()
+    {
+        return new[]
+        {
+            FrontRoomsLampKit.ForCell(ZoneTheme.Level0, ZoneHeight.Standard, ModuleUnits.StandardCeiling, false),
+            FrontRoomsLampKit.ForCell(ZoneTheme.Office, ZoneHeight.Standard, ModuleUnits.StandardCeiling, false),
+            FrontRoomsLampKit.ForCell(ZoneTheme.Level0, ZoneHeight.Tall, ModuleUnits.TallCeiling, false),
+        };
+    }
+
+    static string LampFamiliesText()
+    {
+        var f = LampFamilies();
+        return "Level0 " + f[0] + ", Office " + f[1] + ", Tall " + f[2] + ", DeadLamp " + f[0];
+    }
+
+    // Each family the cubes show: its lens material(s) and everything they load (maps, shaders), hashed together; and the drive.
+    static string LampLensesText()
+    {
+        var parts = new SortedSet<string>();
+        foreach (var family in LampFamilies())
+        {
+            string[] mats;
+            switch (family)
+            {
+                case FrontRoomsLampKit.MapLamp.Square:
+                    mats = new[] { TrofferMaterials + "Troffer_L11_Lens.mat", TrofferMaterials + "Troffer_L11_LensDepth.mat" };
+                    break;
+                case FrontRoomsLampKit.MapLamp.Pendant:
+                    mats = new[] { "Assets/Resources/" + FrontRoomsLampKit.ResourceRoot + "Pendant/Materials/ZL_PEND_Lens.mat",
+                        "Assets/Resources/" + FrontRoomsLampKit.ResourceRoot + "Pendant/Materials/ZL_PEND_Glow.mat" };
+                    break;
+                case FrontRoomsLampKit.MapLamp.Wrap:
+                    mats = new[] { "Assets/Resources/" + FrontRoomsLampKit.ResourceRoot + "Wrap/Materials/ZL_WrapLens_R1.mat" };
+                    break;
+                default:
+                    mats = new[] { TrofferMaterials + "Troffer_L03_Lens.mat" };
+                    break;
+            }
+            parts.Add(family + " " + DependencyMd5(mats));
+        }
+        return string.Join("; ", parts) + "; peak " + F(FrontRoomsTrofferKit.LensPeak);
+    }
+
+    const string TrofferMaterials = "Assets/Resources/" + FrontRoomsTrofferKit.ResourceRoot + "Materials/";
+
+    // One md5 over the files and every asset they depend on (sorted paths, then contents): "missing" for a path not in the project.
+    static string DependencyMd5(string[] paths)
+    {
+        var files = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var p in paths)
+        {
+            if (string.IsNullOrEmpty(AssetDatabase.AssetPathToGUID(p))) { files.Add(p + " missing"); continue; }
+            foreach (var d in AssetDatabase.GetDependencies(p, true)) files.Add(d);
+        }
+        var root = Directory.GetParent(Application.dataPath).FullName;
+        using (var md5 = MD5.Create())
+        {
+            var sb = new StringBuilder();
+            foreach (var f in files)
+            {
+                sb.Append(f).Append('\n');
+                var full = Path.Combine(root, f);
+                if (File.Exists(full)) sb.Append(BitConverter.ToString(md5.ComputeHash(File.ReadAllBytes(full))));
+                sb.Append('\n');
+            }
+            return BitConverter.ToString(md5.ComputeHash(Encoding.UTF8.GetBytes(sb.ToString()))).Replace("-", "").ToLowerInvariant().Substring(0, 12);
+        }
     }
 
     /// <summary>The asset path of a script by its file name (a partial's too: "FrontRoomsMapWorld.WallRows").</summary>
@@ -340,7 +438,7 @@ public static class FrontRoomsReflectionCapture
         return "missing";
     }
 
-    static void WriteManifest(FrontRoomsMapWorld world, List<Pick> picks, List<string> bakes, string panes, string lighting, StringBuilder log)
+    static void WriteManifest(FrontRoomsMapWorld world, List<Pick> picks, List<string> bakes, string panes, string lighting, List<string> notCaptured, StringBuilder log)
     {
         var sb = new StringBuilder();
         sb.AppendLine("# Zone reflection cubes: what they were captured from (FrontRoomsReflectionCapture). Recapture when any line below changes.");
@@ -352,8 +450,10 @@ public static class FrontRoomsReflectionCapture
         sb.AppendLine("panes = " + panes);
         sb.AppendLine("lens materials = " + LensMaterials(world));
         sb.AppendLine("wallpaper print = " + PrintVersion());
+        // a zone this run did not capture keeps its old cube: its "lamp families" line never matches, so WarnIfStale keeps flagging it
+        var missing = notCaptured != null && notCaptured.Count > 0 ? "; NOT CAPTURED: " + string.Join(", ", notCaptured.ToArray()) : "";
         foreach (var kv in CurrentInputs())
-            sb.AppendLine(kv.Key + " = " + (kv.Key == LightingKey ? lighting : kv.Value));
+            sb.AppendLine(kv.Key + " = " + (kv.Key == LightingKey ? lighting : kv.Key == LampFamiliesKey ? kv.Value + missing : kv.Value));
         sb.AppendLine("not in the cubes = directional fill (the map holds it off), the air (game cameras only), post (none in a probe), reflections (first bounce)");
         // Information only (the map script changes daily; WarnIfStale does not compare it).
         sb.AppendLine("info.FrontRoomsMapWorld.cs = " + Md5(FindScript("FrontRoomsMapWorld")));
@@ -374,7 +474,8 @@ public static class FrontRoomsReflectionCapture
         return names.Count > 0 ? string.Join(", ", names) : "none found by name";
     }
 
-    /// <summary>The lenses of the lamps lit round a capture point, by material (the lens, + its ceiling glow where it has one).</summary>
+    /// <summary>The lenses of the lamps lit round a capture point, by material (the lens, + its ceiling glow where it has one): every
+    /// lens a lamp hangs (Q2's pair of L11 counts as two, A111).</summary>
     static string LensNote(MapCapture map, Vector3 point)
     {
         var counts = new SortedDictionary<string, int>();
@@ -387,8 +488,24 @@ public static class FrontRoomsReflectionCapture
             near++;
             if (!l.light.enabled) continue;
             on++;
-            var key = (l.panel != null && l.panel.sharedMaterial != null ? l.panel.sharedMaterial.name : "no lens")
-                + (l.glow != null && l.glow.sharedMaterial != null ? " + " + l.glow.sharedMaterial.name : "");
+            var glow = l.glow != null && l.glow.sharedMaterial != null ? " + " + l.glow.sharedMaterial.name : "";
+            var lenses = 0;
+            // the lenses hang directly under the lamp's "Fixture (x, y)" root (a pool lamp's Light may hang under its chunk instead)
+            var root = l.light.transform.parent;
+            if (root != null && root.name.StartsWith("Fixture (", StringComparison.Ordinal))
+                for (var ci = 0; ci < root.childCount; ci++)
+                {
+                    var child = root.GetChild(ci);
+                    if (child.name != FrontRoomsLampKit.LensName) continue;
+                    var r = child.GetComponent<Renderer>();
+                    if (r == null || r.sharedMaterial == null) continue;
+                    lenses++;
+                    var lensKey = r.sharedMaterial.name + glow;
+                    int lc;
+                    counts[lensKey] = counts.TryGetValue(lensKey, out lc) ? lc + 1 : 1;
+                }
+            if (lenses > 0) continue;
+            var key = (l.panel != null && l.panel.sharedMaterial != null ? l.panel.sharedMaterial.name : "no lens") + glow;
             int c;
             counts[key] = counts.TryGetValue(key, out c) ? c + 1 : 1;
         }
@@ -505,7 +622,10 @@ public static class FrontRoomsReflectionCapture
     const int DeadMode = 3;
 
     /// <summary>The best cell for a zone type: its own lamp in the wanted state, most lit neighbours in the same zone, nothing in the way at eye height.</summary>
-    public static Pick PickCell(MapCapture map, FrontRoomsLook.ReflectionZone kind)
+    public static Pick PickCell(MapCapture map, FrontRoomsLook.ReflectionZone kind) => PickCell(map, kind, false);
+
+    /// <summary>As PickCell; <paramref name="forceDead"/> (DeadLamp only): a cell whose own lamp is lit, marked to be put out for its bake.</summary>
+    public static Pick PickCell(MapCapture map, FrontRoomsLook.ReflectionZone kind, bool forceDead)
     {
         var world = map.world;
         var lamps = map.lamps;
@@ -522,7 +642,8 @@ public static class FrontRoomsReflectionCapture
                 var zone = world.ZoneOf(cell);
                 if (!Matches(kind, zone)) continue;
                 if (!lamps.TryGetValue(cell, out var own)) continue;
-                if (kind == FrontRoomsLook.ReflectionZone.DeadLamp ? own.mode != DeadMode : !Lit(own.mode)) continue;
+                var wantDead = kind == FrontRoomsLook.ReflectionZone.DeadLamp && !forceDead;
+                if (wantDead ? own.mode != DeadMode : !Lit(own.mode)) continue;
                 var lit = 0;
                 var same = 0;
                 for (var dy = -1; dy <= 1; dy++)
@@ -539,7 +660,9 @@ public static class FrontRoomsReflectionCapture
                 var score = lit * 2f + same - Vector3.Distance(point, centre) * .02f;
                 if (score <= bestScore) continue;
                 bestScore = score;
-                best = new Pick { zone = kind, cell = cell, point = point, found = true, note = zone.theme + "/" + zone.height + ", own lamp mode " + own.mode + ", same-zone neighbours " + same + ", lit " + lit };
+                var forced = forceDead && kind == FrontRoomsLook.ReflectionZone.DeadLamp;
+                best = new Pick { zone = kind, cell = cell, point = point, found = true, forceDead = forced, modeWas = own.mode,
+                    note = zone.theme + "/" + zone.height + ", own lamp mode " + own.mode + (forced ? " (put out for the bake)" : "") + ", same-zone neighbours " + same + ", lit " + lit };
             }
         }
         return best;

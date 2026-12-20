@@ -201,6 +201,11 @@ public sealed class FrontRoomsCameraRig
     /// <summary>A "push open" buffered by one E in the last moments of a door shot (read and cleared by the owner).</summary>
     public bool BufferedPush { get; set; }
 
+    /// <summary>The held layer (FrontRoomsHideCamera binds the game's rig at MapRunStarted), or null: IFrontRoomsHeldLayer.</summary>
+    public IFrontRoomsHeldLayer HeldLayer { get; set; }
+    // True only inside Tick's own world clamp while the held layer acted (its ClampIgnores never reach DoorShot's clamps).
+    bool heldClamp;
+
     /// <summary>The newest shot's FOV delta as the last Tick applied it (after its blend weight and the Camera motion setting), for ReleaseFov.</summary>
     public float ShotFovDelta { get; private set; }
 
@@ -358,6 +363,7 @@ public sealed class FrontRoomsCameraRig
     /// <summary>Drop every shot and layer at once (a run start, a teleport).</summary>
     public void ResetLayers()
     {
+        HeldLayer?.Reset();
         foreach (var shot in shots) { shot.Ended = true; ShotEnded?.Invoke(shot.spec.kind, shot.spec.focus); }
         shots.Clear();
         offsets.Clear();
@@ -450,6 +456,15 @@ public sealed class FrontRoomsCameraRig
             if (shot.spec.kind == ShotKind.Inspect) fovFloor = BaseFov - MaxFovDrop(shot.spec);
         }
         ShotFovDelta = shotFov;
+        // The held layer (the hide camera): over the shots, under the offsets, kicks and shake; it may hold the look and move the clamp's origin.
+        var clampFrom = basePose.position;
+        var held = false;
+        if (HeldLayer != null)
+        {
+            var heldLock = false;
+            held = HeldLayer.Apply(dt, motion, basePose, shots.Count > 0, ref position, ref rotation, ref fov, ref clampFrom, ref heldLock);
+            if (held && heldLock && motion > 0f) LookLocked = true;
+        }
 
         // Offsets: sine there and back, camera-local.
         var offset = Vector3.zero;
@@ -507,11 +522,23 @@ public sealed class FrontRoomsCameraRig
             trauma = Mathf.MoveTowards(trauma, 0f, traumaPeak * dt / traumaDecay);
         }
 
-        // Never into a wall: from the eye, a short spherecast to where the layers put the camera.
-        position = ClampToWorld(basePose.position, position);
+        // Never into a wall: a short spherecast to where the layers put the camera, from the eye (a held layer: from its last picture).
+        heldClamp = held;
+        var clamped = ClampToWorld(clampFrom, position);
+        // A sweep from the last picture that starts in contact holds still: then clamp from the eye, as before, unless that sweep
+        // starts in contact too (the eye inside a slab, as the desk top mid-crouch): there the picture holds still, never riding the eye through.
+        if (held && (clampFrom - basePose.position).sqrMagnitude > 1e-8f && (clamped - clampFrom).sqrMagnitude < 1e-10f
+            && (position - clampFrom).sqrMagnitude > 1e-8f)
+        {
+            var fromBase = ClampToWorld(basePose.position, position);
+            if ((fromBase - basePose.position).sqrMagnitude > 1e-10f || (position - basePose.position).sqrMagnitude <= 1e-8f) clamped = fromBase;
+        }
+        heldClamp = false;
+        position = clamped;
         camera.transform.SetPositionAndRotation(position, rotation);
         authoredFov = fov;
         camera.fieldOfView = FrontRoomsHandheld.AspectFov(fov, camera.aspect);
+        HeldLayer?.Rendered(held, position);
     }
 
     /// <summary>
@@ -546,7 +573,8 @@ public sealed class FrontRoomsCameraRig
         for (var i = 0; i < count; i++)
         {
             var c = hits[i].collider;
-            if (c == null || c.transform.IsChildOf(body) || (ignore != null && c == ignore)) continue;
+            if (c == null || c.transform.IsChildOf(body) || (ignore != null && c == ignore)
+                || (heldClamp && HeldLayer != null && HeldLayer.ClampIgnores(c))) continue;
             // A hit at distance 0 is a sphere starting in contact: stay at the eye.
             reach = Mathf.Min(reach, hits[i].distance);
         }

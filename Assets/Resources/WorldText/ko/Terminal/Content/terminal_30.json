@@ -1,8 +1,10 @@
 {
   "_about": "AI draft (map_events 2026-12-17) of terminal_30.json in ko, UNSIGNED until narrative design signs it. tokenWords: what {GUARD_HINT} and {GUARD_RUN} can print in this language, copied from the Language table rows that the game reads (FrontRooms3DGame.Anomalies.cs GuardWords). The game ignores this key; the terminal and phone face cuts read it, so the faces draw those characters. Keep it equal to those rows. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/ko/.",
   "tokenWords": [
-    "이 층에는 열쇠가 없습니다. 출구는 열려 있습니다. 화살표를 따라가세요.",
-    "계단 열쇠는 TV 옆 열쇠함에 걸려 있습니다. 열쇠를 집은 다음, 화살표를 따라 출구로 가세요.",
+    "이 층에는 열쇠가 없습니다. 출구는 열려 있습니다. 회색 속이 아니면 화살표를 따라가세요.",
+    "계단 열쇠는 TV 옆 열쇠함에 걸려 있습니다. 열쇠를 집은 다음, 회색 속이 아니면 화살표를 따라 출구로 가세요.",
+    "이 층에는 열쇠가 없습니다. 출구는 열려 있습니다. 회색 속이 아니면 채워진 화살표를 따라가세요.",
+    "계단 열쇠는 TV 옆 열쇠함에 걸려 있습니다. 열쇠를 집은 다음, 회색 속이 아니면 채워진 화살표를 따라 출구로 가세요.",
     "계단 열쇠는 TV 옆 열쇠함에 걸려 있습니다. 출구는 같은 방향으로 더 가면 있습니다.",
     "계단 열쇠는 TV 옆 열쇠함에 걸려 있습니다. 그다음 되돌아가세요. 출구는 내려온 계단 쪽으로 돌아가면 있습니다.",
     "계단 열쇠는 TV 옆 열쇠함에 걸려 있습니다. 출구는 거기서 옆쪽으로 비켜나 있습니다.",

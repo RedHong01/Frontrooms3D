@@ -37,7 +37,7 @@
       ],
       "body": [
         "Votre arrivée est enregistrée. Le téléphone VISITOR est inscrit à votre nom.",
-        "Le chemin de la SORTIE de cet étage est maintenant sur votre VISITOR.",
+        "Le chemin pour sortir de ce hall est maintenant sur votre VISITOR.",
         "",
         "Ensuite : prenez la clé de l'escalier sur sa plaque à côté du tableau incendie, derrière ce poste,",
         "puis choisissez Déverrouiller la porte du hall, dans le menu principal.",
@@ -66,7 +66,7 @@
         "La porte du hall ne se déverrouille que si vous tenez la clé de l'escalier.",
         "",
         "La clé de l'escalier est la seule clé de cet étage. Elle n'ouvre que la SORTIE.",
-        "Le chemin de la SORTIE de cet étage est maintenant sur votre VISITOR."
+        "Le chemin pour sortir de ce hall est maintenant sur votre VISITOR."
       ],
       "sign": "Sécurité"
     },

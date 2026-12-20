@@ -643,9 +643,29 @@ public static class FrontRoomsDoorShotTests
         var lockBad = "";
         var holdOk = false;
         var holdChecked = false;
+        // 6 push, the swing (2026-12-20): the natural open as the map builds it for an unlock (FrontRoomsMapWorld.NaturalOpenOf; the same presets as
+        // FrontRoomsMapInteractionTests.DoorSwing's NaturalOpen): eased out of the frame, its stop met, one knock-back, home. Counted on the door's
+        // own clock, which starts one frame before the open's event (the door ticks in the open's own frame). These rows held the old ease-out's times
+        // until then (95 by 1.56, settled by 1.67); Red's swings of 11-12 and 12-05 replaced it. The old curve keeps its old row.
+        var natural = FrontRoomsMapWorld.NaturalDoorSwing;
+        var swing = new FrontRoomsDoorSwing.Open
+        {
+            from = 0f, stop = ModuleUnits.DoorSwingDegrees, push = FrontRoomsDoorSwing.EasePush, keep = FrontRoomsDoorSwing.EaseKeep, stopping = FrontRoomsDoorSwing.MapStop,
+            launch = FrontRoomsDoorSwing.RestLaunch(0f, ModuleUnits.DoorSwingDegrees, 2f * ModuleUnits.DoorSwingDegrees / FrontRoomsShotTimings.Open.SwingSeconds, FrontRoomsDoorSwing.EasePush, FrontRoomsDoorSwing.EaseKeep)
+        };
+        float swingContact = FrontRoomsDoorSwing.ContactTime(swing, out _), swingRest = FrontRoomsDoorSwing.OpenSeconds(swing);
+        float swingPeak = 0f, swingByContact = 0f, swingLow = float.MaxValue, swingRestOff = -1f;
         RunTo(h, 1.75f, () =>
         {
             var c = h.clock;
+            if (h.began.Count > 0)
+            {
+                var since = c - h.began[0].t + Dt;
+                swingPeak = Mathf.Max(swingPeak, h.door.angle);
+                if (since <= swingContact + Dt) swingByContact = Mathf.Max(swingByContact, h.door.angle);
+                else swingLow = Mathf.Min(swingLow, h.door.angle);
+                if (since >= swingRest + Dt) swingRestOff = Mathf.Max(swingRestOff, Mathf.Abs(h.door.angle - ModuleUnits.DoorSwingDegrees));
+            }
             maxBase = Mathf.Max(maxBase, (h.rig.BaseEye.position - h.eye0.position).magnitude);
             var fov = h.camera.fieldOfView;
             maxFovDev = Mathf.Max(maxFovDev, Mathf.Abs(fov - 76f));
@@ -719,7 +739,12 @@ public static class FrontRoomsDoorShotTests
         Check(h.handles.Count == 0 && h.began.Count == 1 && open.source == FrontRoomsMapWorld.DoorOpenSource.Unlock && open.latchDrawn && Near(open.t, U.KnobTurnEnd, Dt * 1.01f)
               && h.moves.Count >= 1 && Near(h.moves[0], U.KnobTurnEnd, Dt * 1.01f) && Near(h.BeatAt(DoorBeat.Open), U.KnobTurnEnd, Dt * 1.01f),
             "6 push: no DoorHandleTurned; DoorOpenBegan(Unlock, latch drawn), DoorMoved and Beat(Open) at " + open.t.ToString("0.000"));
-        Check(angle102 > 0f && angle156 >= ModuleUnits.DoorSwingDegrees - .5f && angle167 == ModuleUnits.DoorSwingDegrees && minGap >= .1f,
+        if (natural)
+            Check(angle102 > 0f && swingPeak <= ModuleUnits.DoorSwingDegrees + 1e-3f && swingByContact >= ModuleUnits.DoorSwingDegrees - .5f && swingLow >= 88f && swingRestOff == 0f && minGap >= .1f,
+                "6 push: the leaf moving by 1.02 (" + angle102.ToString("0.0") + " deg), at its stop " + swingContact.ToString("0.00") + " s after the open (" + swingByContact.ToString("0.0") + " deg), knocked back to "
+                + swingLow.ToString("0.0") + " deg (never under 88), at rest at 95 deg from " + swingRest.ToString("0.00") + " s (off by " + swingRestOff.ToString("0.000") + "), never past it (" + swingPeak.ToString("0.00")
+                + "); the leaf at least 0.1 m from the camera (" + minGap.ToString("0.00") + ")");
+        else Check(angle102 > 0f && angle156 >= ModuleUnits.DoorSwingDegrees - .5f && angle167 == ModuleUnits.DoorSwingDegrees && minGap >= .1f,
             "6 push: the leaf moving by 1.02 (" + angle102.ToString("0.0") + "°), at 95° by 1.56 (" + angle156.ToString("0.0") + "°), settled by 1.67 (" + angle167.ToString("0.0") + "°); the leaf ≥ 0.1 m from the camera (" + minGap.ToString("0.00") + ")");
         // 7: the locks.
         Check(lockBad.Length == 0, "7 locks: move held to the commit" + (m > 0f ? " and to 1.45 s; look 0 to 1.30, 0.5 at 1.40, 1 from 1.50" : " only; look free") + (lockBad.Length > 0 ? " — " + lockBad : ""));

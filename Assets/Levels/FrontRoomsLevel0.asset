@@ -43,6 +43,12 @@ MonoBehaviour:
     officeShare: 0.3
     moduleChance: 0.3
     moduleTier: 0
+    doorRooms: 1
+    roomCells: 54
+    roomMinCells: 8
+    roomBridges: 0.7
+    doorsPerPair: 2
+    roomIdleWall: 0.5
   runSeed: 0
   buildRadius: 2
   chunksPerFrame: 1

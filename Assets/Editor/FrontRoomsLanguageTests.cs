@@ -42,8 +42,8 @@ public static class FrontRoomsLanguageTests
         {
             codes.Add(language.Code);
             Check(!string.IsNullOrEmpty(language.OwnName), "own name of " + language.Code);
-            Check(language.Finished || FrontRoomsLanguage.FromDevice(CodeDevice(language.Code)) == FrontRoomsLanguage.All[0],
-                "an unfinished language is never picked from the device: " + language.Code);
+            Check(FrontRoomsLanguage.FromDevice(CodeDevice(language.Code)) == (FrontRoomsLanguage.Listed(language) ? language : FrontRoomsLanguage.All[0]),
+                "the first launch follows the device into a listed language, reviewed or not (2026-12-09, L2): " + language.Code);
             if (language != FrontRoomsLanguage.All[0])
             {
                 var asset = Resources.Load<TextAsset>("Language/" + language.Code);

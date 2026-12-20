@@ -285,8 +285,14 @@ public sealed partial class FrontRooms3DGame
 
     string GuardHint()
     {
+        // TW13 (教程设计's plan; Red 12-19 19:27 in the zone-look chat: in the gray the wall arrows point at it, A112): every
+        // "follow the arrows" adds "but never in the gray". From the floor where forged turn sets begin (FrontRoomsWayCueDriver,
+        // ForgedSets and ForgedFromFloor: B2; Red 12-17, the untrustworthy arrows are hollow) it names the solid arrows. Words
+        // signed by 叙事设计 12-19 in ten languages.
+        var solid = FrontRoomsWayCueDriver.ForgedSets && floor >= FrontRoomsWayCueDriver.ForgedFromFloor;
         if (map == null || !map.HasStation || !map.StationLayout.floorStation)
-            return "There is no key on this floor. The EXIT is unlocked: follow the arrows.";
+            return solid ? "There is no key on this floor. The EXIT is unlocked: follow the solid arrows, but never in the gray."
+                : "There is no key on this floor. The EXIT is unlocked: follow the arrows, but never in the gray.";
         var l = map.StationLayout;
         var arrival = startDoorCell;
         var tv = new GridCoord(l.station.x + l.station.w / 2, l.station.y + l.station.h / 2);
@@ -294,7 +300,8 @@ public sealed partial class FrontRooms3DGame
         var toTv = new Vector2(tv.x - arrival.x, tv.y - arrival.y);
         var toExit = new Vector2(x.x - tv.x, x.y - tv.y);
         if (toTv.sqrMagnitude < .01f || toExit.sqrMagnitude < .01f)
-            return "The stair key hangs in the cabinet by the TV. Take it, then follow the arrows to the EXIT.";
+            return solid ? "The stair key hangs in the cabinet by the TV. Take it, then follow the solid arrows to the EXIT, but never in the gray."
+                : "The stair key hangs in the cabinet by the TV. Take it, then follow the arrows to the EXIT, but never in the gray.";
         var angle = Vector2.Angle(toTv, toExit);
         if (angle < 60f) return "The stair key hangs in the cabinet by the TV. The EXIT is further on, the same way.";
         if (angle > 120f) return "The stair key hangs in the cabinet by the TV. Then turn back: the EXIT is back toward the stair you came down.";

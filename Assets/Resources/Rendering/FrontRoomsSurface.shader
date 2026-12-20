@@ -347,6 +347,10 @@ Shader "FrontRooms/Surface"
             // constants, FRWallRowVis, FRStreamGateVis and FRRoomTone. This file keeps its own light loops (FRWallRowsPBR, FRLitPBR,
             // FRVertexLighting and every loop below), each additional light's attenuation x FRWallRowVis(...) x FRStreamGateVis(...).
             #include "Assets/Resources/Lighting/FrontRoomsLightVis.hlsl"
+            // The square lamps' light (Q2; Red 2026-12-19 23:50): a cell with two L11 lenses under one Light is lit from its two
+            // lenses. Every pixel loop of this file takes its punctual lights through FRAdditionalLight, and the ambient has FRPairTop;
+            // any other light comes as URP gives it.
+            #include "Assets/Resources/Rendering/FrontRoomsPairLight.hlsl"
 
             // ---------------------------------------------------------------- handhelds (rows H4, H5, H14; game visual line)
             // research/tech_art/50_handheld.md (Red 2026-12-10 16:00:40, all as recommended). FR_HANDHELD (FrontRoomsUserValue.hlsl)
@@ -379,6 +383,14 @@ Shader "FrontRooms/Surface"
                 return FRUVShell(y, snap) ? y : _CeilingHeight;
             }
 
+            // FRPairTop's slack: a shell knows its own ceiling, any other renderer may hold the default 2.9 m in a 2.4 m room
+            float FRCeilingSlack()
+            {
+                float y;
+                half snap;
+                return FRUVShell(y, snap) ? 0.0 : 0.5;
+            }
+
             half FRPlanarSnap()
             {
                 float y;
@@ -394,11 +406,13 @@ Shader "FrontRooms/Surface"
             }
 
             #define FR_CEILING_HEIGHT FRCeilingHeight()
+            #define FR_CEILING_SLACK FRCeilingSlack()
             #define FR_PLANAR_SNAP FRPlanarSnap()
             #define FR_LAMP_DIP FRLampDipValue()
             #define FR_EMISSION_COLOR FRUVLensColor(_EmissionColor.rgb)
         #else
             #define FR_CEILING_HEIGHT _CeilingHeight
+            #define FR_CEILING_SLACK 0.5
             #define FR_PLANAR_SNAP _FR_PlanarSnap
             #define FR_LAMP_DIP _FR_LampDip
             #define FR_EMISSION_COLOR _EmissionColor.rgb
@@ -554,10 +568,10 @@ Shader "FrontRooms/Surface"
                     half frVis;
                     if (!FRLightLive(lightIndex, inputData.positionWS, inputData.normalWS, frVis))
                         continue;
-                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    Light light = FRAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                     light.distanceAttenuation *= frVis;
             #else
-                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    Light light = FRAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                     light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS) * FRStreamGateVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #endif
             #ifdef _LIGHT_LAYERS
@@ -1291,10 +1305,10 @@ Shader "FrontRooms/Surface"
                     half frVis;
                     if (!FRLightLive(lightIndex, inputData.positionWS, inputData.normalWS, frVis))
                         continue;
-                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    Light light = FRAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                     light.distanceAttenuation *= frVis;
             #else
-                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    Light light = FRAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                     light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS) * FRStreamGateVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #endif
             #ifdef _LIGHT_LAYERS
@@ -1403,10 +1417,10 @@ Shader "FrontRooms/Surface"
                     half frVis;
                     if (!FRLightLive(lightIndex, inputData.positionWS, inputData.normalWS, frVis))
                         continue;
-                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    Light light = FRAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                     light.distanceAttenuation *= frVis;
             #else
-                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    Light light = FRAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                     light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS) * FRStreamGateVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #endif
             #ifdef _LIGHT_LAYERS
@@ -2442,10 +2456,10 @@ Shader "FrontRooms/Surface"
                     half frVis;
                     if (!FRLightLive(lightIndex, inputData.positionWS, inputData.normalWS, frVis))
                         continue;
-                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    Light light = FRAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                     light.distanceAttenuation *= frVis;
             #else
-                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    Light light = FRAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                     light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS) * FRStreamGateVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #endif
             #ifdef _LIGHT_LAYERS
@@ -2524,7 +2538,9 @@ Shader "FrontRooms/Surface"
             //                  cell = floor((world xz - _FR_WayOrigin.xy) / _FR_WayOrigin.z), 64 x 3 m = 192 m.
             //                  R from-state, G to-state (0 live print, 1..3 turn 30/60/90, 4..8 flow clicks 1..5),
             //                  B cross-fade from -> to, A = dir (0 +x, 1 +z, 2 -x, 3 -z) + 4 * message (0 none, 1 FLOW,
-            //                  2 FORGED: a forged set's turn, states 1..3 only, drawn from _FR_CueForged).
+            //                  2 FORGED: a forged set's turn, states 1..3 only, drawn from _FR_CueForged,
+            //                  3 TOWARD: in the black and white round the Relay (FrontRoomsWarnLook; Red 2026-12-19 19:27, A112: they point at
+            //                  it): the true arrows on a quiet wall: the stripes, the small marks and the ground fade as the arrows turn).
             //   _FR_CueForged  Texture2DArray of the forged turn slices F1..F8 (Resources/Print/FR_Cue_Forged_HardEdge.png,
             //                  a 4 x 2 sheet): slice = state - 1 + 4 * (face on the -u set) (F4 and F8 repeat F3 and F7).
             //                  Bound by FrontRoomsCueInk.BindForged on a floor that has forged sets (C29 reopened, Red
@@ -2794,13 +2810,15 @@ Shader "FrontRooms/Surface"
 
             // The T2 ink at print uv puv (gradients dx, dy already scaled), arrows along +u (sgn 1) or -u (-1), the rows slid by hA, hB mm;
             // the field stacks from slices field and field + 1 (1: the true arrows, 4: a forged set's).
-            half2 CueInkT2(float2 puv, float2 dx, float2 dy, float sgn, float turn, float hA, float hB, float field)
+            // quiet 1 (message 3): the field arrows deep; the stripes and the small marks sink to a third or away and the ground lifts toward the cream, by the turn, so nothing jumps at turn 0.
+            half2 CueInkT2(float2 puv, float2 dx, float2 dy, float sgn, float turn, float hA, float hB, float field, float quiet)
             {
                 float2 t = frac(puv);
                 float2 p = float2(t.x, 1.0 - t.y) * FR_T2_TILE;                    // tile mm, y down (the slices' image rows)
                 float2 px = float2(dx.x, -dx.y) * FR_T2_TILE, py = float2(dy.x, -dy.y) * FR_T2_TILE;
                 half4 bg = (half4)SAMPLE_TEXTURE2D_ARRAY_GRAD(_FR_CueT2, sampler_FR_Print, puv, 0.0, dx, dy);
                 half2 P = FRT2ToP(bg.rg);
+                half big = 0.0h;                                                   // how much of a field arrow is here
                 float tp = saturate(turn / FR_T2_FIT_TURN);
                 float sa, ca;
                 sincos(turn * (PI * 0.5) * sgn, sa, ca);
@@ -2813,6 +2831,7 @@ Shader "FrontRooms/Surface"
                     FRT2FieldRow(W, field, FR_T2_ROWA_Y, hA, sgn, p, px, py, cs, s);
                     FRT2FieldRow(W, field + 1.0, FR_T2_ROWB_Y, hB, sgn, p, px, py, cs, s);
                     P += bg.b * (W - FR_T2_GROUND);
+                    big = bg.b * (W.x - FR_T2_GROUND.x);
                 }
                 UNITY_BRANCH
                 if (bg.a > 0.002h)
@@ -2826,6 +2845,12 @@ Shader "FrontRooms/Surface"
                     float2 qy = float2(cs.x * py.x - cs.y * py.y, cs.y * py.x + cs.x * py.y) / s;
                     half3 g = FRT2Glyph(3.0, FR_T2_MOTIF_BOX, q, qx, qy);
                     P += bg.a * (g.xy - FR_T2_GROUND);
+                }
+                UNITY_BRANCH
+                if (quiet > 0.0)
+                {
+                    half2 hushed = lerp(FRT2ToP(bg.rg * half2(0.30h, 0.40h) + half2(0.0h, 0.43h)), half2(1.0h, 0.0h), saturate(big * 1.8h));
+                    P = lerp(P, hushed, (half)smoothstep(0.04, 0.60, turn));
                 }
                 return FRT2FromP(P);
             }
@@ -2853,7 +2878,7 @@ Shader "FrontRooms/Surface"
                 // settle: Reduce Motion mid-step, or the way on now leads toward the Relay) slides back to click 0. The print below
                 // turn 0.005 (where the driver rests), T2 above: no frame mixes two pictures (Red 2026-12-19 20:3x).
                 UNITY_BRANCH
-                if (_FR_WayTurnOn > 0.5 && _FR_CueT2Ready > 0.5 && msg <= 2u)
+                if (_FR_WayTurnOn > 0.5 && _FR_CueT2Ready > 0.5 && msg <= 3u)
                 {
                     float turn = LOAD_TEXTURE2D(_FR_WayTurn, texel).r;
                     float cF = max(round(w.r * 255.0) - 3.0, 0.0), cT = max(round(w.g * 255.0) - 3.0, 0.0);
@@ -2863,7 +2888,7 @@ Shader "FrontRooms/Surface"
                     float hB = 375.0 * lerp(step(2.0, cF) + step(5.0, cF), step(2.0, cT) + step(5.0, cT), e);
                     if (abs(turn) < 0.005 && hA + hB < 1e-3) return;
                     ink = CueInkT2(puv, dx * FR_PRINT_GRAD_SCALE, dy * FR_PRINT_GRAD_SCALE, faceSign > 0.0 ? 1.0 : -1.0, turn, hA, hB,
-                                   forged > 0.5 ? 4.0 : 1.0);
+                                   forged > 0.5 ? 4.0 : 1.0, msg == 3u ? 1.0 : 0.0);
                     return;
                 }
                 // slice = state - 1 (+8 on -u faces); forged: state - 1 (+4 on -u faces), states 1..3 only
@@ -3008,10 +3033,10 @@ Shader "FrontRooms/Surface"
                     half frVis;
                     if (!FRLightLive(lightIndex, inputData.positionWS, inputData.normalWS, frVis))
                         continue;
-                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    Light light = FRAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                     light.distanceAttenuation *= frVis;
             #else
-                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    Light light = FRAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                     light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS) * FRStreamGateVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #endif
             #ifdef _LIGHT_LAYERS
@@ -3199,10 +3224,10 @@ Shader "FrontRooms/Surface"
                         half frVis;
                         if (!FRLightLive(lightIndex, inputData.positionWS, inputData.normalWS, frVis))
                             continue;
-                        Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                        Light light = FRAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                         light.distanceAttenuation *= frVis;
             #else
-                        Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                        Light light = FRAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                         light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS) * FRStreamGateVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #endif
             #ifdef _LIGHT_LAYERS
@@ -3292,10 +3317,10 @@ Shader "FrontRooms/Surface"
                         half frVis;
                         if (!FRLightLive(lightIndex, inputData.positionWS, inputData.normalWS, frVis))
                             continue;
-                        Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                        Light light = FRAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                         light.distanceAttenuation *= frVis;
             #else
-                        Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                        Light light = FRAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
                         light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, inputData.normalWS) * FRStreamGateVis(lightIndex, inputData.positionWS, inputData.normalWS);
             #endif
             #ifdef _LIGHT_LAYERS
@@ -3420,10 +3445,10 @@ Shader "FrontRooms/Surface"
                     half frVis;
                     if (!FRLightLive(lightIndex, inputData.positionWS, nb, frVis))
                         continue;
-                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    Light light = FRAdditionalLightFor(lightIndex, inputData, shadowMask, aoFactor, nb);
                     light.distanceAttenuation *= frVis;
             #else
-                    Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
+                    Light light = FRAdditionalLightFor(lightIndex, inputData, shadowMask, aoFactor, nb);
                     light.distanceAttenuation *= FRWallRowVis(lightIndex, inputData.positionWS, nb) * FRStreamGateVis(lightIndex, inputData.positionWS, nb);
             #endif
             #ifdef _LIGHT_LAYERS
@@ -3944,7 +3969,8 @@ Shader "FrontRooms/Surface"
                 inputData.fogCoord = InitializeInputDataFog(float4(input.positionWS, 1.0), input.fogAndVertexLight.x);
                 inputData.vertexLighting = input.fogAndVertexLight.yzw;
                 inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
-                inputData.bakedGI = FRRoomTone(SampleSH(inputData.normalWS), inputData.positionWS, inputData.normalWS);
+                inputData.bakedGI = FRRoomTone(SampleSH(inputData.normalWS), inputData.positionWS, inputData.normalWS)
+                    + FRPairTop(inputData.positionWS, inputData.normalWS, FR_CEILING_HEIGHT - inputData.positionWS.y, FR_CEILING_SLACK);
                 inputData.shadowMask = half4(1, 1, 1, 1);
 
                 SurfaceData s = (SurfaceData)0;

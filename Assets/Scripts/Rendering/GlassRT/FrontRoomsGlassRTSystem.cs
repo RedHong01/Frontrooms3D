@@ -1122,7 +1122,9 @@ static partial class FrontRoomsGlassRTSystem
         public LightType type;
         public float invRange2, invAngleRange, angleAdd, shadowStrength;
         public Color colorLinear;
-        public Inst lens;                  // this fixture's troffer lens (its emission follows the lamp: read with it)
+        // This fixture's lenses (their emission follows the lamp: read with it). One for L03, a pendant, a wrap; two for Q2's
+        // pair of L11 under one Light (A111): every "Lens" of the fixture, so neither keeps a stale glow in the reflections.
+        public readonly List<Inst> lenses = new List<Inst>(2);
         // The map's lamp cell (parent "Fixture (x, y)"): the lens glow is re-read from its property block only when the
         // map's logical level for that cell moved (FrontRoomsMapWorld.LampLevel), the light switched, or the start-lamp
         // holds changed (fix round 31: lamps_ms was 0.23 ms p50, one GetPropertyBlock per lens per frame).
@@ -2139,9 +2141,10 @@ static partial class FrontRoomsGlassRTSystem
         foreach (var l in c.walkLights)
             if (l != null && l.type != LightType.Directional) { var rec = MakeLamp(l); c.lights.Add(rec); scratchLampByLight[ObjectId(l)] = rec; lc += rec.pos; }
         c.walkLights.Clear();
-        // each lens follows its fixture's lamp: BuildLamps reads it with the lamp (every frame while lit, once when it goes out)
+        // each lens follows its fixture's lamp: BuildLamps reads it with the lamp (every frame while lit, once when it goes out);
+        // a lamp may hold more than one (Q2: two L11 under the cell's one Light), each read with it
         foreach (var inst in c.byRenderer.Values)
-            if (inst.lens && inst.lensLight != null && scratchLampByLight.TryGetValue(ObjectId(inst.lensLight), out var lampRec)) lampRec.lens = inst;
+            if (inst.lens && inst.lensLight != null && scratchLampByLight.TryGetValue(ObjectId(inst.lensLight), out var lampRec)) lampRec.lenses.Add(inst);
         scratchLampByLight.Clear();
         c.lightCenter = c.lights.Count > 0 ? lc / c.lights.Count : c.root.position;
         c.lightRadius = 0f;
@@ -2935,8 +2938,9 @@ static partial class FrontRoomsGlassRTSystem
                 var l = rec.light;
                 if (l == null) continue;
                 var lit = l.isActiveAndEnabled;
-                var lens = rec.lens;
-                if (lens != null && lens.alive)
+                var anyLens = false;
+                for (var li = 0; li < rec.lenses.Count && !anyLens; li++) anyLens = rec.lenses[li] != null && rec.lenses[li].alive;
+                if (anyLens)
                 {
                     // MapWorld.TickFixtures writes every lens glow every frame on the desktop as emission x max(0.04,
                     // level x held): the glow moves only when the lamp's logical level (LampLevel) or the start hold moves.
@@ -2950,15 +2954,20 @@ static partial class FrontRoomsGlassRTSystem
                         var lv = map.LampLevel(rec.cell);
                         if (lv != FrontRoomsMapWorld.NoLamp && Mathf.Abs(lv - rec.lastLevel) <= Mathf.Max(.004f, .01f * rec.lastLevel)) read = false;
                     }
-                    if (read)
+                    if (read && LensLevelSkip && rec.hasCell && map != null) rec.lastLevel = map.LampLevel(rec.cell);
+                    for (var li = 0; li < rec.lenses.Count; li++)
                     {
-                        if (LensLevelSkip && rec.hasCell && map != null) rec.lastLevel = map.LampLevel(rec.cell);
-                        ReadLensForFrame(lens, d2 < NearLens2);
-                        LensReads++;
+                        var lens = rec.lenses[li];
+                        if (lens == null || !lens.alive) continue;
+                        if (read)
+                        {
+                            ReadLensForFrame(lens, d2 < NearLens2);
+                            LensReads++;
+                        }
+                        else LensSkips++;
+                        lens.lensLit = lit;
                     }
-                    else LensSkips++;
                     rec.lastLit = lit;
-                    lens.lensLit = lit;
                 }
                 if (!lit || d2 > r2) continue;
                 lampCandidates.Add((d2, rec));

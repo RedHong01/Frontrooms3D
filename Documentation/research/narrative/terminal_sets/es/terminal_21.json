@@ -37,7 +37,7 @@
       ],
       "body": [
         "Su entrada está registrada. El teléfono VISITOR queda a su nombre.",
-        "El camino a la SALIDA de este piso ya está en su VISITOR.",
+        "El camino para salir de este vestíbulo ya está en su VISITOR.",
         "",
         "Siguiente paso: tome la llave de escalera de su placa junto al panel de incendios, detrás de este puesto",
         "y luego elija Desbloquear puerta del vestíbulo, en el menú principal.",
@@ -66,7 +66,7 @@
         "La puerta del vestíbulo solo se desbloquea si tiene en la mano la llave de escalera.",
         "",
         "La llave de escalera es la única llave de este piso. Solo abre la SALIDA.",
-        "El camino a la SALIDA de este piso ya está en su VISITOR."
+        "El camino para salir de este vestíbulo ya está en su VISITOR."
       ],
       "sign": "Seguridad"
     },

@@ -37,7 +37,7 @@
    ],
    "body": [
     "You are signed in. The VISITOR phone is registered to you.",
-    "This floor's way to the EXIT is now on your VISITOR.",
+    "The way out of this lobby is now on your VISITOR.",
     "",
     "Next: take the stair key from its plate beside the fire panel, behind this desk,",
     "then choose Unlock lobby door on the main menu.",
@@ -66,7 +66,7 @@
     "The lobby door unlocks only while you hold the stair key.",
     "",
     "The stair key is the only key on this floor. It opens only the EXIT.",
-    "This floor's way to the EXIT is now on your VISITOR."
+    "The way out of this lobby is now on your VISITOR."
    ],
    "sign": "Security"
   },

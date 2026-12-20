@@ -80,6 +80,15 @@ public static class FrontRoomsRoomMarkers
     /// back-of-house wrap on the same root, Kit_WrapFixture_4ft turned along z: its desktop LOD0, +-0.125 x +-0.6175 (the phone's
     /// LOD2, +-0.6115 long, fits inside); a wrap cell has no troffer.</summary>
     public const float TrofferX0 = 1.188f, TrofferX1 = 1.812f, TrofferZ0 = 1.188f, TrofferZ1 = 2.412f;
+    /// <summary>Q2's pair (A111, FrontRoomsLampKit.MapLamp.Square): two L11 on the cell's centre column, the root at the cell centre,
+    /// FrontRoomsLampKit.SquarePairOffset either side along z, each housing and phone mesh to its T-bar ring's outer edge,
+    /// +-0.312 m (Troffer_L11.fbx), 12 mm past its tile's lines: tiles (2, 1) and (2, 3); its soil stain, as L03's, is not kept.
+    /// Kept out as ONE rectangle over both rings and the tile between them (2, 2): a plate squeezed between the two lamps reads
+    /// cramped, and the kind comes from ForCell, so a cell the map hangs otherwise after all (an L03 fallback when the pair cannot
+    /// be built: X [1.188, 1.812], Z [1.188, 2.412]) stays covered too. The kind is the map's own (FrontRoomsMapWorld.LampFor: ForCell
+    /// and the map's tools switch), the offset the map's (ModuleUnits.SquareLensOffsetZ), so markers keep off what BuildFixture hangs.</summary>
+    public const float SquareRingHalf = .312f, SquareX0 = ModuleUnits.Cell * .5f - SquareRingHalf, SquareX1 = ModuleUnits.Cell * .5f + SquareRingHalf,
+        SquareZ0 = ModuleUnits.Cell * .5f - ModuleUnits.SquareLensOffsetZ - SquareRingHalf, SquareZ1 = ModuleUnits.Cell * .5f + ModuleUnits.SquareLensOffsetZ + SquareRingHalf;
     public const float WrapX0 = 1.375f, WrapX1 = 1.625f, WrapZ0 = 1.1825f, WrapZ1 = 2.4175f;
 
     /// <summary>Edge bits of CellFacts.open / header.</summary>
@@ -330,7 +339,7 @@ public static class FrontRoomsRoomMarkers
                     var dx = (x - tx) * wx;
                     var dz = (z - tz) * wz;
                     var score = Mathf.Sqrt(dx * dx + dz * dz);
-                    if (lens) score += LensPenalty(a, b);
+                    if (lens) score += f.lampKind == FrontRoomsLampKit.MapLamp.Square ? SquareLensPenalty(a, b) : LensPenalty(a, b);
                     var sides = (a == 0 ? West : 0) | (a == TilesPerCell - 1 ? East : 0) | (b == 0 ? South : 0) | (b == TilesPerCell - 1 ? North : 0);
                     if ((sides & ~f.open) != 0) score += WallHugPenalty;
                     var take = bestK < 0 || score < bestScore - TieEpsilon;
@@ -418,6 +427,10 @@ public static class FrontRoomsRoomMarkers
             {
                 if (!PlateClear(x, z, x0 + WrapX0, z0 + WrapZ0, x0 + WrapX1, z0 + WrapZ1, lampClear)) return false;
             }
+            else if (f.lampKind == FrontRoomsLampKit.MapLamp.Square)
+            {
+                if (!PlateClear(x, z, x0 + SquareX0, z0 + SquareZ0, x0 + SquareX1, z0 + SquareZ1, lampClear)) return false;
+            }
             else if (!PlateClear(x, z, x0 + TrofferX0, z0 + TrofferZ0, x0 + TrofferX1, z0 + TrofferZ1, lampClear)) return false;
         }
         if (f.southPendant && a == 2 && b == 0) return false;
@@ -454,6 +467,16 @@ public static class FrontRoomsRoomMarkers
         if (a == 2 && (b == 1 || b == 4)) return AdjacentPenalty;
         if ((a == 1 || a == 3) && (b == 2 || b == 3)) return AdjacentPenalty;
         if ((a == 1 || a == 3) && (b == 1 || b == 4)) return CornerPenalty;
+        return 0f;
+    }
+
+    // Next to an L11 of Q2's pair (tiles (2, 1) and (2, 3); the tile between them is kept out): an edge shared with either, or
+    // only a corner (tiles (1, 2) and (3, 2) touch both lamps at a corner).
+    static float SquareLensPenalty(int a, int b)
+    {
+        if (a == 2 && (b == 0 || b == 2 || b == 4)) return AdjacentPenalty;
+        if ((a == 1 || a == 3) && (b == 1 || b == 3)) return AdjacentPenalty;
+        if (a == 1 || a == 3) return CornerPenalty;
         return 0f;
     }
 
@@ -659,7 +682,7 @@ public static class FrontRoomsRoomMarkers
                 // the zone's height, FrontRoomsMapGenerator.Generate), its inner edges open.
                 f.ceiling = MapGrid.CeilingHeight(zone.height);
                 f.lamp = true;
-                f.lampKind = FrontRoomsLampKit.ForCell(zone.theme, zone.height, f.ceiling, false);
+                f.lampKind = FrontRoomsMapWorld.LampFor(zone.theme, zone.height, f.ceiling, false);
                 for (var d = 0; d < 4; d++)
                     if (world.InStation(new GridCoord(c.x + Dx[d], c.y + Dy[d]))) f.open |= (byte)(1 << d);
             }
@@ -675,7 +698,7 @@ public static class FrontRoomsRoomMarkers
                 var li = MapGrid.LocalIndex(i, j);
                 f.ceiling = MapGrid.CeilingHeight(data.height[li]);
                 f.lamp = data.lamp[li] != ModuleLamp.Off;
-                f.lampKind = FrontRoomsLampKit.ForCell(zone.theme, zone.height, f.ceiling, BackOfHouse(data, i, j));
+                f.lampKind = FrontRoomsMapWorld.LampFor(zone.theme, zone.height, f.ceiling, BackOfHouse(data, i, j));
                 f.run = (run != null && run.IsRunCell(c)) || world.IsReserved(c);
                 Edges(world, data, i, j, zone.theme, ref f);
             }
@@ -683,7 +706,7 @@ public static class FrontRoomsRoomMarkers
             if (!world.IsReserved(south))
             {
                 var sz = gen.ZoneOf(south);
-                f.southPendant = FrontRoomsLampKit.ForCell(sz.theme, sz.height, MapGrid.CeilingHeight(sz.height), false) == FrontRoomsLampKit.MapLamp.Pendant;
+                f.southPendant = FrontRoomsMapWorld.LampFor(sz.theme, sz.height, MapGrid.CeilingHeight(sz.height), false) == FrontRoomsLampKit.MapLamp.Pendant;
             }
             if (!f.run) allRun = false;
             facts.Add(f);

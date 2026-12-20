@@ -1,8 +1,10 @@
 {
   "_about": "AI draft (map_events 2026-12-17) of terminal_30.json in ja, UNSIGNED until narrative design signs it. tokenWords: what {GUARD_HINT} and {GUARD_RUN} can print in this language, copied from the Language table rows that the game reads (FrontRooms3DGame.Anomalies.cs GuardWords). The game ignores this key; the terminal and phone face cuts read it, so the faces draw those characters. Keep it equal to those rows. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/ja/.",
   "tokenWords": [
-    "この階に鍵はありません。出口は施錠されていません。矢印に従ってください。",
-    "階段の鍵は、テレビのそばのキーボックスにあります。それを取ってから、矢印に従って出口へ向かってください。",
+    "この階に鍵はなく、出口は開いています。グレーの中以外は矢印に従ってください。",
+    "階段の鍵はテレビのそばのキーボックスにあります。取ったら、グレーの中以外は矢印に従って出口へ。",
+    "この階に鍵はなく、出口は開いています。グレーの中以外は、中が空でない矢印に従ってください。",
+    "階段の鍵はテレビのそばのキーボックスにあります。取ったら、グレーの中以外は、中が空でない矢印に従って出口へ。",
     "階段の鍵は、テレビのそばのキーボックスにあります。出口は、同じ方向のさらに先です。",
     "階段の鍵は、テレビのそばのキーボックスにあります。そこから引き返してください。出口は、来た階段の方へ戻った所です。",
     "階段の鍵は、テレビのそばのキーボックスにあります。出口は、そこから横へそれた所です。",

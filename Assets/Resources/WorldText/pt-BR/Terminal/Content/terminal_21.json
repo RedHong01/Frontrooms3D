@@ -37,7 +37,7 @@
       ],
       "body": [
         "Sua entrada foi registrada. O telefone VISITOR agora está em seu nome.",
-        "O caminho até a SAÍDA deste andar já está no seu VISITOR.",
+        "O caminho para sair deste hall já está no seu VISITOR.",
         "",
         "Próximo passo: pegue a chave da escada na placa ao lado da central de incêndio, atrás deste posto",
         "e depois escolha Destrancar porta do hall, no menu principal.",
@@ -66,7 +66,7 @@
         "A porta do hall só é destrancada com a chave da escada na mão.",
         "",
         "A chave da escada é a única chave deste andar. Ela só abre a SAÍDA.",
-        "O caminho até a SAÍDA deste andar já está no seu VISITOR."
+        "O caminho para sair deste hall já está no seu VISITOR."
       ],
       "sign": "Segurança"
     },

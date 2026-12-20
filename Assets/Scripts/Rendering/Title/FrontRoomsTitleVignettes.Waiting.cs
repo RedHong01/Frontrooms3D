@@ -107,7 +107,7 @@ public static partial class FrontRoomsTitleVignettes
         v.occluders = Occluders(t, dress);
         if (WaitingLamps(v, t))
             // Row 4: the lamps over the rows and the post cast, tight; the rest light unshadowed at the L03's own cone and range.
-            PickOwnShadows(v, 162f, 96f, WaitingLampRange);
+            PickOwnShadows(v, 162f, v.second.Length > 0 && v.second[0] != null ? FrontRooms.Map.ModuleUnits.SquareLightInner : 96f, WaitingLampRange);
         return v;
     }
 
@@ -121,7 +121,10 @@ public static partial class FrontRoomsTitleVignettes
         if (!FrontRoomsTrofferKit.Available) return false;
         v.ownLamps = true;
         v.keepSlotFixtures = false;
-        v.secondDrive = FrontRoomsTitleVignette.SecondDrive.None;
+        // Q2 (A111, FrontRoomsLampKit.SquareLamps): each troffer a pair of L11 on its column, centred SquareFromTroffer from the L03's
+        // centre (the light with it), the second lens in the channel's second slot, driven as the first (SecondDrive.LensBlock)
+        var square = FrontRoomsLampKit.SquareLamps;
+        v.secondDrive = square ? FrontRoomsTitleVignette.SecondDrive.LensBlock : FrontRoomsTitleVignette.SecondDrive.None;
         v.lampColor = WaitingLampColour;
         v.lensColor = WaitingLampColour;
         v.lensPeak = FrontRoomsTrofferKit.LensPeak;
@@ -130,7 +133,8 @@ public static partial class FrontRoomsTitleVignettes
         v.unstableChance = 0f;
         var lit = 0;
         for (var k = 0; k < WaitingLampPlan.Length; k++) if (WaitingLampPlan[k] != 'O') lit++;
-        Alloc(v, lit, false, false);
+        Alloc(v, lit, square, false);
+        var shift = square ? FrontRoomsLampKit.SquareFromTroffer : 0f;
         v.lensPeaks = new float[lit];
         var dimPeak = Mathf.Lerp(.02f, FrontRoomsTrofferKit.LensPeak, WaitingDimLevel);
         var lamps = new GameObject("night post troffers").transform;
@@ -142,16 +146,45 @@ public static partial class FrontRoomsTitleVignettes
                 var mode = WaitingLampPlan[r * WaitingLampX.Length + c];
                 var frame = new GameObject("night post troffer " + r + "-" + c).transform;
                 frame.SetParent(lamps, false);
-                frame.localPosition = new Vector3(WaitingLampX[c], H, WaitingLampZ[r]);
+                frame.localPosition = new Vector3(WaitingLampX[c], H, WaitingLampZ[r] + shift);
                 if (mode == 'O')
                 {
+                    MeshRenderer offA = null, offB = null;
+                    if (square)
+                        offA = FrontRoomsLampKit.BuildSquarePair(frame, Vector3.zero, "night post troffer lens off " + r + "-" + c,
+                            "night post troffer lens off " + r + "-" + c + " b", out offB);
+                    if (square && offA != null && offB != null)
+                    {
+                        WaitingLensOff(offA);
+                        WaitingLensOff(offB);
+                        continue;
+                    }
+                    if (square)
+                    {
+                        // no whole pair (part of L11's kit missing): L03 on its 2 x 4 ft cell, as before Q2
+                        for (var k = frame.childCount - 1; k >= 0; k--) UnityEngine.Object.Destroy(frame.GetChild(k).gameObject);
+                        frame.localPosition -= new Vector3(0f, 0f, shift);
+                    }
                     WaitingLensOff(FrontRoomsTrofferKit.Build(frame, Vector3.zero, Quaternion.identity, "night post troffer lens off " + r + "-" + c));
                     continue;
                 }
                 var share = mode == 'S' ? 1f : WaitingDimLevel;
-                v.lens[i] = FrontRoomsTrofferKit.Build(frame, Vector3.zero, Quaternion.identity, "night post troffer lens " + i);
+                if (square)
+                {
+                    v.lens[i] = FrontRoomsLampKit.BuildSquarePair(frame, Vector3.zero, "night post troffer lens " + i, "night post troffer lens " + i + " b", out var second);
+                    v.second[i] = second;
+                    // no whole pair (part of L11's kit missing): this troffer stays L03, its frame back on its 2 x 4 ft cell
+                    if (v.lens[i] == null || v.second[i] == null)
+                    {
+                        for (var k = frame.childCount - 1; k >= 0; k--) UnityEngine.Object.Destroy(frame.GetChild(k).gameObject);
+                        v.second[i] = null;
+                        frame.localPosition -= new Vector3(0f, 0f, shift);
+                        v.lens[i] = FrontRoomsTrofferKit.Build(frame, Vector3.zero, Quaternion.identity, "night post troffer lens " + i);
+                    }
+                }
+                else v.lens[i] = FrontRoomsTrofferKit.Build(frame, Vector3.zero, Quaternion.identity, "night post troffer lens " + i);
                 // "fluorescent light N": the sound line's fixture hum finds the lamp by name (a T12 troffer)
-                v.lights[i] = DownLight(frame, "fluorescent light " + i, .05f, 162f, 96f, WaitingLampColour, WaitingLampIntensity * share, WaitingLampRange, false);
+                v.lights[i] = DownLight(frame, "fluorescent light " + i, .05f, 162f, square && v.second[i] != null ? FrontRooms.Map.ModuleUnits.SquareLightInner : 96f, WaitingLampColour, WaitingLampIntensity * share, WaitingLampRange, false);
                 v.baseIntensity[i] = WaitingLampIntensity * share;
                 v.lensPeaks[i] = mode == 'S' ? FrontRoomsTrofferKit.LensPeak : dimPeak;
                 i++;

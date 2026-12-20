@@ -23,6 +23,9 @@ namespace FrontRooms.Map
         public int window;
         public int pillars;
         public int modulesPlaced;
+        // Rooms that end at doorways (row 10; 0 with the rule off): rooms wholly inside the square, the cells of the largest one and of
+        // the largest Tall hall, and the doorways with the same room on both sides (they end nothing; a designer's own inside a module).
+        public int rooms, largestRoom, largestHall, idleDoorways;
         public List<string> errors = new List<string>();
     }
 
@@ -637,11 +640,73 @@ namespace FrontRooms.Map
                 }
             }
 
+            // 10. Rooms that end at doorways (Red 2026-12-20).
+            if (settings.doorRooms) CheckRooms(cache, x0, x1, y0, y1, settings.roomCells, report, Fail);
+
             // 9. Run! rooms (CR-1, CR-5, CR-6), with them in.
             if (runRules != null) CheckRunRooms(cache, freshCache, min, max, runRules, runRow, Fail);
 
             report.passed = report.errors.Count == 0;
             return report;
+        }
+
+        // ---------- 10. Rooms that end at doorways ----------
+
+        /// <summary>
+        /// Every room of the square (cells joined by open floor of one theme; only the cells inside the square are followed): at most
+        /// <paramref name="most"/> cells, a Tall hall one zone's. The doorways inside a room are counted, not failed: a designer may
+        /// draw one in a module.
+        /// </summary>
+        static void CheckRooms(FrontRoomsMapCache cache, int x0, int x1, int y0, int y1, int most, MapSeedReport report, Action<string> fail)
+        {
+            var gen = cache.Generator;
+            var room = new Dictionary<GridCoord, int>();
+            var cells = new List<GridCoord>();
+            var next = new GridCoord[4];
+            var id = 0;
+            for (var y = y0; y < y1; y++)
+            for (var x = x0; x < x1; x++)
+            {
+                var first = new GridCoord(x, y);
+                if (room.ContainsKey(first)) continue;
+                id++;
+                var zone = gen.ZoneOf(first);
+                var hall = zone.height == ZoneHeight.Tall;
+                bool whole = true, oneZone = true;
+                cells.Clear();
+                cells.Add(first);
+                room[first] = id;
+                for (var q = 0; q < cells.Count; q++)
+                {
+                    var c = cells[q];
+                    if (gen.ZoneOf(c).id != zone.id) oneZone = false;
+                    next[0] = new GridCoord(c.x + 1, c.y);
+                    next[1] = new GridCoord(c.x - 1, c.y);
+                    next[2] = new GridCoord(c.x, c.y + 1);
+                    next[3] = new GridCoord(c.x, c.y - 1);
+                    foreach (var to in next)
+                    {
+                        if (to.x < x0 || to.x >= x1 || to.y < y0 || to.y >= y1) { whole = false; continue; }
+                        if (room.ContainsKey(to) || !cache.SameRoom(c, to)) continue;
+                        room[to] = id;
+                        cells.Add(to);
+                    }
+                }
+                if (hall && !oneZone) fail("a Tall hall at " + first + " runs on into the next zone (" + cells.Count + " cells)");
+                if (!hall && cells.Count > most) fail("a room of " + cells.Count + " cells at " + first + ", over " + most);
+                if (hall) report.largestHall = Math.Max(report.largestHall, cells.Count);
+                else report.largestRoom = Math.Max(report.largestRoom, cells.Count);
+                if (whole) report.rooms++;
+            }
+            foreach (var at in room)
+            {
+                var c = at.Key;
+                for (var k = 0; k < 2; k++)
+                {
+                    var to = k == 0 ? new GridCoord(c.x + 1, c.y) : new GridCoord(c.x, c.y + 1);
+                    if (room.TryGetValue(to, out var other) && other == at.Value && cache.Edge(c, to) == EdgeKind.Arch) report.idleDoorways++;
+                }
+            }
         }
 
         // ---------- 9. Run! rooms (L7; the Run! rethink, 71 s.9 cards 1, 3, 4, 5) ----------

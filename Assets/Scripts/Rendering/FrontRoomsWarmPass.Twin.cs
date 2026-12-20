@@ -1718,7 +1718,9 @@ public static partial class FrontRoomsWarmPass
                 attr = -1 - (r.GetType().GetHashCode() & 0x0fffffff);
                 sub = matScratch.Count;
             }
-            var count = Mathf.Min(sub, matScratch.Count);
+            // Every slot Unity draws: a mesh renderer with more materials than submeshes draws each extra one on its last submesh
+            // (L11's desktop lens: the shared Surface lens, then the depth lens on the same mesh; A111), so those are warmed too.
+            var count = mesh != null && sub > 0 ? matScratch.Count : Mathf.Min(sub, matScratch.Count);
             var first = mats.Count;
             var any = false;
             for (var j = 0; j < count; j++)
@@ -1785,7 +1787,8 @@ public static partial class FrontRoomsWarmPass
         int SlotSig(TwinCand c, int j)
         {
             if (c.attr < 0 || c.mesh == null) return c.attr;
-            var topology = j < c.mesh.subMeshCount ? (int)c.mesh.GetTopology(j) : 0;
+            var subs = c.mesh.subMeshCount;
+            var topology = subs > 0 ? (int)c.mesh.GetTopology(Mathf.Min(j, subs - 1)) : 0;
             return SlotSigOf(c.attr, topology) | (c.skinned ? SkinnedBit : 0);
         }
 

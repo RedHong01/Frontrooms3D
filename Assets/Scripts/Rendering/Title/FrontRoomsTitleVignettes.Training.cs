@@ -126,7 +126,7 @@ public static partial class FrontRoomsTitleVignettes
         TrainingLamps(v, t);
         // Row 4: the lamps over the rows and the front cast, tight; the rest light unshadowed at the L03's own cone and range.
         v.occluders = Occluders(t, dress);
-        PickOwnShadows(v, 162f, 96f, TrainingLampRange);
+        PickOwnShadows(v, 162f, v.second.Length > 0 && v.second[0] != null ? FrontRooms.Map.ModuleUnits.SquareLightInner : 96f, TrainingLampRange);
         return v;
     }
 
@@ -213,12 +213,15 @@ public static partial class FrontRoomsTitleVignettes
 
     // ---------------------------------------------------------------------------------------------------------- the lamps
     /// <summary>The room's own L03 troffers: twelve lit channels (rows from the entrance, columns from the left), each with the slot's
-    /// light under it, and the screen row's four troffers built switched off (no Light; the lens at the stream's unlit level).</summary>
+    /// light under it, and the screen row's four troffers built switched off (no Light; the lens at the stream's unlit level).
+    /// Q2 (A111, FrontRoomsLampKit.SquareLamps): each troffer a pair of L11 on its column, centred SquareFromTroffer from the L03's
+    /// centre (the light with it), the pair's second lens in the channel's second slot, driven as the first (SecondDrive.LensBlock).</summary>
     static void TrainingLamps(FrontRoomsTitleVignette v, Transform t)
     {
         v.ownLamps = true;
         v.keepSlotFixtures = false;
-        v.secondDrive = FrontRoomsTitleVignette.SecondDrive.None;
+        var square = FrontRoomsLampKit.SquareLamps;
+        v.secondDrive = square ? FrontRoomsTitleVignette.SecondDrive.LensBlock : FrontRoomsTitleVignette.SecondDrive.None;
         v.lampColor = TrainingLampColour;
         v.lensColor = TrainingLampColour;
         v.lensPeak = FrontRoomsTrofferKit.LensPeak;
@@ -227,26 +230,62 @@ public static partial class FrontRoomsTitleVignettes
         var lamps = new GameObject("training troffers").transform;
         lamps.SetParent(t, false);
         var count = TrainingLampX.Length * TrainingLampZ.Length;
-        Alloc(v, count, false, false);
+        Alloc(v, count, square, false);
+        var shift = square ? FrontRoomsLampKit.SquareFromTroffer : 0f;
         for (var r = 0; r < TrainingLampZ.Length; r++)
             for (var c = 0; c < TrainingLampX.Length; c++)
             {
                 var i = r * TrainingLampX.Length + c;
                 var frame = new GameObject("training troffer " + i).transform;
                 frame.SetParent(lamps, false);
-                frame.localPosition = new Vector3(TrainingLampX[c], H, TrainingLampZ[r]);
-                v.lens[i] = FrontRoomsTrofferKit.Build(frame, Vector3.zero, Quaternion.identity, "training troffer lens " + i);
+                frame.localPosition = new Vector3(TrainingLampX[c], H, TrainingLampZ[r] + shift);
+                if (square)
+                {
+                    v.lens[i] = FrontRoomsLampKit.BuildSquarePair(frame, Vector3.zero, "training troffer lens " + i, "training troffer lens " + i + " b", out var second);
+                    v.second[i] = second;
+                }
+                // no whole pair (part of L11's kit missing): this troffer stays L03, its frame back on its 2 x 4 ft cell
+                if (square && (v.lens[i] == null || v.second[i] == null)) v.lens[i] = TrainingL03Instead(frame, v, i, shift);
+                else if (!square) v.lens[i] = FrontRoomsTrofferKit.Build(frame, Vector3.zero, Quaternion.identity, "training troffer lens " + i);
                 // "fluorescent light N": the sound line's fixture hum finds the lamp by name (a T8 / T12 troffer)
-                v.lights[i] = DownLight(frame, "fluorescent light " + i, .05f, 162f, 96f, TrainingLampColour, TrainingLampIntensity, TrainingLampRange, false);
+                v.lights[i] = DownLight(frame, "fluorescent light " + i, .05f, 162f, square && v.second[i] != null ? FrontRooms.Map.ModuleUnits.SquareLightInner : 96f, TrainingLampColour, TrainingLampIntensity, TrainingLampRange, false);
                 v.baseIntensity[i] = TrainingLampIntensity;
             }
         for (var c = 0; c < TrainingLampX.Length; c++)
         {
             var frame = new GameObject("training troffer screen row " + c).transform;
             frame.SetParent(lamps, false);
-            frame.localPosition = new Vector3(TrainingLampX[c], H, TrainingScreenRowZ);
+            frame.localPosition = new Vector3(TrainingLampX[c], H, TrainingScreenRowZ + shift);
+            MeshRenderer offA = null, offB = null;
+            if (square) offA = FrontRoomsLampKit.BuildSquarePair(frame, Vector3.zero, "training troffer lens off " + c, "training troffer lens off " + c + " b", out offB);
+            if (square && offA != null && offB != null)
+            {
+                TrainingLensOff(offA);
+                TrainingLensOff(offB);
+                continue;
+            }
+            if (square)
+            {
+                // no whole pair (part of L11's kit missing): L03 on its 2 x 4 ft cell, as before Q2
+                for (var k = frame.childCount - 1; k >= 0; k--) UnityEngine.Object.Destroy(frame.GetChild(k).gameObject);
+                frame.localPosition -= new Vector3(0f, 0f, shift);
+            }
             TrainingLensOff(FrontRoomsTrofferKit.Build(frame, Vector3.zero, Quaternion.identity, "training troffer lens off " + c));
         }
+    }
+
+    // Q2's pair could not be built: what of it was built goes, the frame moves back by the pair's shift and hangs L03.
+    static Renderer TrainingL03Instead(Transform frame, FrontRoomsTitleVignette v, int i, float shift)
+    {
+        for (var c = frame.childCount - 1; c >= 0; c--)
+        {
+            var go = frame.GetChild(c).gameObject;
+            if (go.GetComponent<Light>() != null) continue;
+            UnityEngine.Object.Destroy(go);
+        }
+        if (v.second != null && i < v.second.Length) v.second[i] = null;
+        frame.localPosition -= new Vector3(0f, 0f, shift);
+        return FrontRoomsTrofferKit.Build(frame, Vector3.zero, Quaternion.identity, "training troffer lens " + i);
     }
 
     static MaterialPropertyBlock trainingOffBlock;

@@ -334,8 +334,10 @@ LEVEL B{0} · SHEET A-{1} · PRINTED 11/89
 LEVEL B10+ · SHEET A-{0} · PRINTED 11/89
 DOOR MARKED IN RED (the way goes on through it)
 # 叙事设计 2026-12-17 (TR16): the last guard's memo lines (FrontRooms3DGame.Anomalies.cs GuardHint and GuardToken, sent through T by GuardWords), so the checker counts them
-There is no key on this floor. The EXIT is unlocked: follow the arrows.
-The stair key hangs in the cabinet by the TV. Take it, then follow the arrows to the EXIT.
+There is no key on this floor. The EXIT is unlocked: follow the arrows, but never in the gray.
+The stair key hangs in the cabinet by the TV. Take it, then follow the arrows to the EXIT, but never in the gray.
+There is no key on this floor. The EXIT is unlocked: follow the solid arrows, but never in the gray.
+The stair key hangs in the cabinet by the TV. Take it, then follow the solid arrows to the EXIT, but never in the gray.
 The stair key hangs in the cabinet by the TV. The EXIT is further on, the same way.
 The stair key hangs in the cabinet by the TV. Then turn back: the EXIT is back toward the stair you came down.
 The stair key hangs in the cabinet by the TV. The EXIT is off to one side of it.

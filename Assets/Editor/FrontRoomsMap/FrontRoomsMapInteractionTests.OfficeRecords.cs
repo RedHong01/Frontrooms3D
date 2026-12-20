@@ -674,7 +674,7 @@ public static partial class FrontRoomsMapInteractionTests
                             var cs = child.GetComponentsInChildren<Collider>(true);
                             foreach (var c in cs) recordCols.Add(c);
                             var dp = child.position - target;
-                            if (new Vector2(dp.x, dp.z).magnitude <= 6.5f) near++;
+                            if (new Vector2(dp.x, dp.z).magnitude <= 9f) near++;
                         }
                 var floorY = world.transform.position.y;
                 for (var z = -6f; z <= 6f; z += .25f)
@@ -708,7 +708,7 @@ public static partial class FrontRoomsMapInteractionTests
                     }
             }
             Check(floors > 0 && near > 0 && hidden == 0,
-                label + "EXIT sign: over " + floors + " floors whose N has Office within 2 cells (" + scanned + " EXITs planned), " + near + " records pieces within 6.5 m of the sign; of "
+                label + "EXIT sign: over " + floors + " floors whose N has Office within 2 cells (" + scanned + " EXITs planned), " + near + " records pieces within 9 m of the sign (none in the 12 x 6 m before it, FrontRoomsMapWorld.ExitSignFloor); of "
                 + spots + " walkable spots 2-6 m from it, " + saw + " see its centre from 1.62 m with the records left out and " + hidden + " lose it to a records piece"
                 + (bad.Count > 0 ? " (" + string.Join("; ", bad) + ")" : ""));
             DropWorld(roots, world);

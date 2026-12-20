@@ -133,6 +133,43 @@ public static class FrontRoomsInput
     static int frameNumber = -1;
     static FrameSnapshot frame;
 
+    /// <summary>Who answers the RESTART press (the caught TV's way back, FrontRoomsCaughtTvReturn, 2026-12-20). None: the game, as ever. Taken: the
+    /// caught TV; the game reads an empty frame and no pad confirm, and <see cref="RetryPressed"/> has the press. Given: the game reads the press
+    /// now. Still: the game reads nothing (the new run, until its picture has the screen).</summary>
+    internal enum Retry { None, Taken, Given, Still }
+
+    static Retry retryHold;
+    static bool retryDown, retryConfirm;
+    static readonly FrameSnapshot RetryPress = new FrameSnapshot(Vector2.zero, Vector2.zero, restartDown: true);
+
+    internal static Retry RetryHold
+    {
+        get => retryHold;
+        set
+        {
+            if (retryHold == value) return;
+            retryHold = value;
+            BeginFrame();
+        }
+    }
+
+    /// <summary>The RESTART key or the pad's confirm went down in this frame, whoever holds it.</summary>
+    internal static bool RetryPressed
+    {
+        get
+        {
+            RawFrame();
+            ReadPadMenu();
+            return retryDown || retryConfirm;
+        }
+    }
+
+    static FrameSnapshot Held(FrameSnapshot read)
+    {
+        retryDown = read.RestartDown;
+        return retryHold == Retry.None ? read : retryHold == Retry.Given ? RetryPress : FrameSnapshot.Empty;
+    }
+
     // The virtual layer is intended for the mobile UI. It is an entire
     // snapshot so touch code can update held and edge-triggered values in one
     // operation and avoid coupling this facade to a particular Canvas system.
@@ -273,14 +310,14 @@ public static class FrontRoomsInput
 #if UNITY_EDITOR
         if (editorSnapshotActive)
         {
-            frame = editorSnapshot;
+            frame = Held(editorSnapshot);
             frameNumber = now;
             frameReady = true;
             return frame;
         }
 #endif
 
-        frame = virtualActive ? virtualSnapshot : SuspendGameplay ? FrameSnapshot.Empty : PhysicalFrame();
+        frame = Held(virtualActive ? virtualSnapshot : SuspendGameplay ? FrameSnapshot.Empty : PhysicalFrame());
         frameNumber = now;
         frameReady = true;
         return frame;
@@ -1470,6 +1507,7 @@ public static class FrontRoomsInput
         padMenuFrame = now;
         padMenu = new PadMenu();
         var pad = Gamepad.current;
+        retryConfirm = false;
         if (pad == null) { padHeld = Vector2Int.zero; return padMenu; }
         var held = pad.dpad.ReadValue();
         var stick = pad.leftStick.ReadValue();
@@ -1481,7 +1519,8 @@ public static class FrontRoomsInput
         else if (dir == Vector2Int.zero) padHeld = Vector2Int.zero;
         else if (dir != padHeld) { padHeld = dir; padRepeatAt = t + .35f; padMenu.Dir = dir; }
         else if (t >= padRepeatAt) { padRepeatAt = t + .12f; padMenu.Dir = dir; }
-        padMenu.Confirm = PadControl(pad, ConfirmButton).wasPressedThisFrame;
+        retryConfirm = PadControl(pad, ConfirmButton).wasPressedThisFrame;
+        padMenu.Confirm = retryConfirm && retryHold == Retry.None;
         padMenu.Back = PadControl(pad, BackButton).wasPressedThisFrame;
         padMenu.Reset = PadControl(pad, ResetButton).wasPressedThisFrame;
         padMenu.Defaults = PadControl(pad, ExtraButton).wasPressedThisFrame;

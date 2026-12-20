@@ -105,10 +105,35 @@ public static class FrontRoomsLampKit
 {
     public enum Family : byte { Strip, RemotePlate, Pendant, Wrap, WallBox, Niche, NicheSmall, Flush, Globe, WallPack, DockArm }
 
-    /// <summary>What the map hangs at a cell (ForCell, BuildMapLamp, LensDrive). Square: L11, L03's 2'x2' sibling
-    /// (FrontRoomsTrofferKit.BuildSquare), one per 0.6 m tile where a caller places it; ForCell never returns it (its placement in
-    /// the zoned rooms is the lighting-zones line's and Red's).</summary>
+    /// <summary>What the map hangs at a cell (ForCell, BuildMapLamp, LensDrive). Square: Q2's pair of L11, L03's 2'x2' sibling
+    /// (FrontRoomsTrofferKit.BuildSquare; BuildSquarePair), which ForCell gives every cell that hung L03 under the Tall height.</summary>
     public enum MapLamp : byte { Troffer, Pendant, Wrap, Square }
+
+    /// <summary>
+    /// Q2, the square lamps across the game (Red 2026-12-19 18:12 in the lighting-zones chat on the zonesR9 film: Q2 picked; 18:27
+    /// in the system design chat: the whole game's lighting on the small square lamps; A111, research/relay_pursuit/50_lamp_territory.md
+    /// s.10). Where a cell or a stream channel hung one L03 under the Tall height, two L11 hang on the same lamp column, each on a
+    /// 0.6 m tile's centre with one tile between them: SquarePairOffset either side of the lamp's centre along its Z, under the
+    /// lamp's one Light (a lamp in every rule is still one cell: one Light, one mode, one level, both lenses driven alike). The map
+    /// centres the pair on the cell centre (cell-local (1.5, 0.9) and (1.5, 2.1)); the stream and the title vignettes, whose L03 sat
+    /// on the print's 2'x4' cells (its centre on a tile line), centre it SquareFromTroffer along Z from today's L03 centre (a tile
+    /// centre), so every other tile of a lamp column holds a lamp, about the map's density. Tall halls keep L03 (Red 10:37: indoor rooms, not the tall floors).
+    /// </summary>
+    public const float SquarePairOffset = ModuleUnits.SquareLensOffsetZ, SquareFromTroffer = -.3f;
+    /// <summary>The walls square to a pair (north and south, 0.8 m from the near lens), 0..1: 0 lights them as ray traced, their upper half
+    /// and the heads over their doors bright; 1 draws the two lenses in toward the cell's centre for those walls alone (the same place 0.78
+    /// for 1.13; the long lamp's single point gave it 0.47). The one number to change if the door heads are too bright: no shader compiles
+    /// (_FR_PairHeads, FrontRoomsPairLight.hlsl; Red 2026-12-19 23:50 by ray tracing, 2026-12-04 on lit door heads). The zone cubes hold it.</summary>
+    public const float PairHeads = 0f;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void SetPairHeads() => Shader.SetGlobalFloat("_FR_PairHeads", PairHeads);
+
+    /// <summary>Q2's switch (tools: A|B films, tests): false, every caller hangs L03 where it did before Q2. Read at each build.</summary>
+    public static bool SquareCells = true;
+    /// <summary>Q2 is on and L11's kit is in the build: the map's non-Tall troffer cells, the stream rooms and the title vignettes
+    /// hang L11 pairs (BuildSquarePair) where they hung L03.</summary>
+    public static bool SquareLamps => SquareCells && FrontRoomsTrofferKit.SquareAvailable;
 
     public const string ResourceRoot = "Props/Lamps/";
     public const string LensName = "Lens", HousingName = "Housing", GlowName = "Glow";
@@ -163,6 +188,7 @@ public static class FrontRoomsLampKit
         warned = wrapLoaded = wrapOk = false;
         wrapDesktop = wrapPhone = null;
         wrapDesktopMaterials = wrapPhoneMaterials = null;
+        SquareCells = true;
     }
 
     static Kit Get(Family family)
@@ -553,18 +579,26 @@ public static class FrontRoomsLampKit
     /// wrap in a module marked back-of-house (Lo-A + Lo-C, "low zones as recommended"); an Office room of Standard height
     /// O-C's pendant (where its bottom clears PendantMinBottom under <paramref name="ceiling"/>); everything else L03 (Level 0,
     /// tall halls: H-C, "keep today's"). A family whose kit is missing gives L03.
+    /// Q2 (A111, SquarePairOffset's header): every cell that would hang L03 under the Tall height hangs Square, the two L11 of
+    /// BuildSquarePair, while SquareLamps (L11's kit missing or Q2 off: L03 as before); the tall halls keep L03, the pendants and
+    /// the wraps their own.
     /// </summary>
     public static MapLamp ForCell(ZoneTheme theme, ZoneHeight height, float ceiling, bool backOfHouse)
     {
-        if (height == ZoneHeight.Low) return backOfHouse && Available(Family.Wrap) ? MapLamp.Wrap : MapLamp.Troffer;
+        if (height == ZoneHeight.Low) return backOfHouse && Available(Family.Wrap) ? MapLamp.Wrap : TrofferFor(height);
         if (theme == ZoneTheme.Office && height == ZoneHeight.Standard && ceiling - PendantDrop >= PendantMinBottom && Available(Family.Pendant))
             return MapLamp.Pendant;
-        return MapLamp.Troffer;
+        return TrofferFor(height);
     }
+
+    // L03's cells: Q2's pair under the Tall height (SquareLamps), L03 in the tall halls.
+    static MapLamp TrofferFor(ZoneHeight height) => height != ZoneHeight.Tall && SquareLamps ? MapLamp.Square : MapLamp.Troffer;
 
     /// <summary>The map's lamp centred on its fixture root (on the ceiling plane): the lens renderer named "Lens", and for the
     /// pendant its glow renderer ("Lens glow", else null). Null (nothing built) when the kit is missing: the map's flat lens.
-    /// Square (L11) is centred on the root as L03 is: put the root on a 0.6 m tile's centre.</summary>
+    /// Square here builds ONE L11 centred on the root (put the root on a 0.6 m tile's centre). The map's Q2 cell hangs its pair
+    /// itself (FrontRoomsMapWorld.BuildFixture: two FrontRoomsTrofferKit.BuildSquare at -/+ ModuleUnits.SquareLensOffsetZ on a
+    /// cell-centred root; its code lands before this file's ForCell answers Square), as BuildSquarePair does for the stream rooms.</summary>
     public static MeshRenderer BuildMapLamp(MapLamp lamp, Transform fixtureRoot, out MeshRenderer glow)
     {
         glow = null;
@@ -575,6 +609,23 @@ public static class FrontRoomsLampKit
             case MapLamp.Square: return FrontRoomsTrofferKit.BuildSquare(fixtureRoot);
             default: return FrontRoomsTrofferKit.Build(fixtureRoot);
         }
+    }
+
+    /// <summary>
+    /// Q2's pair under <paramref name="root"/> (SquarePairOffset's header): two L11 (FrontRoomsTrofferKit.BuildSquare: lens, and on
+    /// the desktop housing and soil, each registered for the Relay's body) on the ceiling plane at <paramref name="ceilingCentre"/>
+    /// (root-local) -/+ SquarePairOffset along the root's Z, not turned (return channels on +-X, sockets toward +Z), named
+    /// <paramref name="lensName"/> and <paramref name="secondName"/>. Returns the -Z lens, the +Z one in <paramref name="second"/>;
+    /// null (nothing built) when L11's kit is missing. The caller drives both lenses with the lamp's one block or value.
+    /// </summary>
+    public static MeshRenderer BuildSquarePair(Transform root, Vector3 ceilingCentre, string lensName, string secondName, out MeshRenderer second)
+    {
+        second = null;
+        if (root == null || !FrontRoomsTrofferKit.SquareAvailable) return null;
+        var first = FrontRoomsTrofferKit.BuildSquare(root, ceilingCentre + new Vector3(0f, 0f, -SquarePairOffset), Quaternion.identity, lensName);
+        if (first == null) return null;
+        second = FrontRoomsTrofferKit.BuildSquare(root, ceilingCentre + new Vector3(0f, 0f, SquarePairOffset), Quaternion.identity, secondName);
+        return first;
     }
 
     /// <summary>The map's lens drive for its lamp: L03's (FrontRoomsTrofferKit.LensDrive: the zone lens at 1.8 as seen), and the

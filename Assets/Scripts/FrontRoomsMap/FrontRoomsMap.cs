@@ -141,6 +141,18 @@ namespace FrontRooms.Map
         // takes the modules whose tier range holds moduleTier + t - 1.
         public int moduleTier = 0;
 
+        // Rooms that end at doorways (Red 2026-12-20; FrontRoomsMapRooms.cs). On, a room (cells joined by open floor) holds at
+        // most roomCells cells, its passages to the next room are doorways, and no doorway stands inside it; a room under
+        // roomMinCells joins a neighbour. A Tall hall is its whole zone. Off: the map as before.
+        public bool doorRooms = false;
+        public int roomCells = 54, roomMinCells = 8;
+        // The share of chunk borders with a room across them, half of it at most on each side.
+        public float roomBridges = .7f;
+        // Doorways between the same two rooms, at most (0: every one), and the share of the old map's doorways inside a room
+        // (they end nothing) that become wall; the rest become open floor.
+        public int doorsPerPair = 2;
+        public float roomIdleWall = .5f;
+
         public MapSettings Clone() => (MapSettings)MemberwiseClone();
     }
 
@@ -235,7 +247,9 @@ namespace FrontRooms.Map
     {
         public const int SiteX = 11, SiteZ = 13, Height = 17, EdgeEast = 23, EdgeNorth = 29,
             GateEast = 31, GateNorth = 37, Tree = 41, Pillar = 43, ZoneTint = 47, Rooms = 53, Theme = 59, Columns = 61,
-            Modules = 67, ModulePick = 71, ModuleSpot = 73;
+            Modules = 67, ModulePick = 71, ModuleSpot = 73,
+            // 79, 83: the EXIT planner's; 89, 97: the map world's.
+            RoomEast = 101, RoomNorth = 103;
 
         static uint Mix(uint h)
         {
@@ -452,14 +466,22 @@ namespace FrontRooms.Map
             // Pool family: a pool plan's border edges, so both chunks' copies agree (null with no plan).
             if (poolBorders != null && poolBorders.TryGetValue(MapGrid.EdgeId(cell, east ? new GridCoord(cell.x + 1, cell.y) : new GridCoord(cell.x, cell.y + 1)), out var poolEdge))
                 return poolEdge;
-            var chunk = MapGrid.ChunkOf(cell);
-            var seed = settings.seed;
-            var local = east ? cell.y - chunk.y * MapGrid.ChunkCells : cell.x - chunk.x * MapGrid.ChunkCells;
-            var gate = (int)(MapHash.Hash(seed, chunk.x, chunk.y, east ? MapHash.GateEast : MapHash.GateNorth) % MapGrid.ChunkCells);
-            var other = east ? new GridCoord(cell.x + 1, cell.y) : new GridCoord(cell.x, cell.y + 1);
-            var roll = MapHash.Unit(MapHash.Hash(seed, cell.x, cell.y, east ? MapHash.EdgeEast : MapHash.EdgeNorth));
-            return Resolve(cell, other, local == gate, false, roll);
+            return settings.doorRooms ? BorderRoomEdge(cell, east) : BorderRoll(cell, east);
         }
+
+        /// <summary>The map's own roll for a chunk-border edge: the gate always a passage, every other edge by its zone's grammar.</summary>
+        EdgeKind BorderRoll(GridCoord cell, bool east)
+        {
+            var chunk = MapGrid.ChunkOf(cell);
+            var local = east ? cell.y - chunk.y * MapGrid.ChunkCells : cell.x - chunk.x * MapGrid.ChunkCells;
+            var other = east ? new GridCoord(cell.x + 1, cell.y) : new GridCoord(cell.x, cell.y + 1);
+            var roll = MapHash.Unit(MapHash.Hash(settings.seed, cell.x, cell.y, east ? MapHash.EdgeEast : MapHash.EdgeNorth));
+            return Resolve(cell, other, local == BorderGate(chunk, east), false, roll);
+        }
+
+        /// <summary>The required opening of a chunk's east or north border: the local row (east) or column (north).</summary>
+        int BorderGate(GridCoord chunk, bool east) =>
+            (int)(MapHash.Hash(settings.seed, chunk.x, chunk.y, east ? MapHash.GateEast : MapHash.GateNorth) % MapGrid.ChunkCells);
 
         EdgeKind Resolve(GridCoord a, GridCoord b, bool required, bool inRoom, float roll)
         {
@@ -718,6 +740,7 @@ namespace FrontRooms.Map
                 var h = roomMin + (int)(Next(ref roomRng) % (uint)(roomMax - roomMin + 1));
                 var x0 = (int)(Next(ref roomRng) % (uint)(n - w + 1));
                 var y0 = (int)(Next(ref roomRng) % (uint)(n - h + 1));
+                StepOffBridges(coord, ref x0, ref y0, w, h);
                 chunk.rooms[r - 1] = new CellRect(x0, y0, w, h);
                 for (var y = y0; y < y0 + h; y++)
                 for (var x = x0; x < x0 + w; x++)
@@ -743,6 +766,7 @@ namespace FrontRooms.Map
             }
             PlaceColumns(chunk, revision);
             PlaceModules(chunk, revision);
+            CloseRooms(chunk, revision);
 
             PlaceKey(chunk);
             return chunk;

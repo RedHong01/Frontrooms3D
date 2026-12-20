@@ -1496,8 +1496,13 @@ public static partial class FrontRoomsTransitionKit
             for (var i = 0; i < TilesPerCell; i++)
                 for (var j = 0; j < TilesPerCell; j++)
                     slots.Add(new Rect2(i * Tile, j * Tile, i * Tile + Tile, j * Tile + Tile, 0));
-            // The cell's troffer (FrontRoomsMapWorld.BuildFixture): two whole tiles, the cross tee under it left out.
-            var troffer = new Rect2(1.2f, 1.2f, 1.8f, 2.4f, 0);
+            // The cell's troffer (FrontRoomsMapWorld.BuildFixture): two whole tiles, the cross tee under it left out. Q2 (A111,
+            // FrontRoomsLampKit.SquareLamps): under the Tall height the cell hangs two L11 on tiles (2, 1) and (2, 3) of the centre
+            // column (FrontRoomsLampKit.SquarePairOffset either side of the centre), so tiles (2, 1) to (2, 3) stay out: both
+            // L11, and the L03 or wrap a cell the kits leave on today's lamp hangs there; the tall halls keep L03's two tiles.
+            var square = FrontRoomsLampKit.SquareLamps && h < ModuleUnits.TallCeiling - .01f;
+            var troffer = square ? new Rect2(1.2f, Cell * .5f - ModuleUnits.SquareLensOffsetZ - Tile * .5f, 1.8f, Cell * .5f + ModuleUnits.SquareLensOffsetZ + Tile * .5f, 0)
+                : new Rect2(1.2f, 1.2f, 1.8f, 2.4f, 0);
             bool Overlaps(Rect2 a, Rect2 b) => a.x0 < b.x1 - 1e-4f && b.x0 < a.x1 - 1e-4f && a.z0 < b.z1 - 1e-4f && b.z0 < a.z1 - 1e-4f;
             // The strip of slots touching the line, and the next row in.
             Rect2 band = primary.side == 0 ? new Rect2(0f, 0f, Cell, .6f, 0) : primary.side == 1 ? new Rect2(0f, Cell - .6f, Cell, Cell, 0)

@@ -29,7 +29,8 @@ public sealed class FrontRoomsTitlePoolGlaze
     public const int ProxyMask = 1 << ProxyLayer;
     /// <summary>A copy's radiance: (the lamp's tint, linear, x ProxyGain), linearised once more (scene 4's ProxyRadiance). Scene 4's
     /// 30 is set for compact 0.17 m2 lenses; the L03 lens is about 0.63 m2 and the room hangs twelve: 30 washed the walls x2.4 and
-    /// the ceiling x3.6-5, 12 lit the ceiling's grout, 8 holds white lamp cores per tile with the grout dark (title_pool, 15:0x).</summary>
+    /// the ceiling x3.6-5, 12 lit the ceiling's grout, 8 holds white lamp cores per tile with the grout dark (title_pool, 15:0x).
+    /// Q2 (A111): the slot hangs 24 L11 of about 0.30 m2 where it hung 12 L03, so the lit area and the gain stay as they were.</summary>
     public const float ProxyGain = 8f;
     /// <summary>How far a copy sits in front of its lens, along its lamp's beam (m).</summary>
     public const float ProxyOffset = .002f;
@@ -49,6 +50,8 @@ public sealed class FrontRoomsTitlePoolGlaze
     public static readonly Vector3 AnchorLocal = new Vector3(0f, 1.4f, FrontRoomsRoomStream.RoomLength * .5f);
     public static readonly Vector3 OffAxisLocal = new Vector3(50f, 1.4f, FrontRoomsRoomStream.RoomLength * .5f);
     const string ProxyName = "title pool reflection copy (layer 27, probe only) ";
+    // A copy's key: its lamp's index, plus SecondKey for a lamp's second lens (Q2); its lamp is key & LampOfKey.
+    const int SecondKey = 1 << 16, LampOfKey = SecondKey - 1;
 
     public readonly ReflectionProbe probe;
     public readonly Transform anchor, offAxisAnchor;
@@ -155,13 +158,22 @@ public sealed class FrontRoomsTitlePoolGlaze
     /// time-sliced render (one face a frame, then the filtering); Tick ends it. False when the probe cannot run here.</summary>
     public bool Capture(Transform slotRoot, Renderer[] lenses, Light[] slotLights, bool[] slotDead, float[] slotBase, Transform[] doorRoots, Camera viewer)
     {
+        return Capture(slotRoot, lenses, null, slotLights, slotDead, slotBase, doorRoots, viewer);
+    }
+
+    /// <summary>As Capture, with each lamp's second lens (Q2's pair: the second L11 of lamp i in <paramref name="secondLenses"/>[i],
+    /// null where a lamp has one), copied and shown with its lamp.</summary>
+    public bool Capture(Transform slotRoot, Renderer[] lenses, Renderer[] secondLenses, Light[] slotLights, bool[] slotDead, float[] slotBase, Transform[] doorRoots, Camera viewer)
+    {
         if (probe == null || slotRoot == null || !Supported) return false;
         var watch = System.Diagnostics.Stopwatch.StartNew();
         RestoreForced();
         lamps = slotLights;
         dead = slotDead;
         baseIntensity = slotBase;
-        PoseProxies(lenses);
+        for (var k = 0; k < proxyPosed.Count; k++) proxyPosed[k] = false;
+        PoseProxies(lenses, 0);
+        PoseProxies(secondLenses, SecondKey);
         ProxyCount = ShowProxies(true);
         Anchor(slotRoot, doorRoots);
         StripProxyLayer(viewer);
@@ -252,9 +264,8 @@ public sealed class FrontRoomsTitlePoolGlaze
     }
 
     // ---------------------------------------------------------------------------------------------------------- the lamp copies
-    void PoseProxies(Renderer[] lenses)
+    void PoseProxies(Renderer[] lenses, int keyBase)
     {
-        for (var k = 0; k < proxyPosed.Count; k++) proxyPosed[k] = false;
         if (lenses == null) return;
         var m = ProxyMaterial();
         if (m == null) return;
@@ -263,12 +274,12 @@ public sealed class FrontRoomsTitlePoolGlaze
         {
             var lens = lenses[i];
             var mf = lens != null ? lens.GetComponent<MeshFilter>() : null;
-            var k = proxyLamp.IndexOf(i);
+            var k = proxyLamp.IndexOf(keyBase + i);
             if (mf == null || mf.sharedMesh == null) continue;
             Renderer r;
             if (k < 0 || proxies[k] == null)
             {
-                var go = new GameObject(ProxyName + i);
+                var go = new GameObject(ProxyName + i + (keyBase != 0 ? " b" : ""));
                 go.SetActive(false);
                 go.layer = ProxyLayer;
                 go.transform.SetParent(root, false);
@@ -283,7 +294,7 @@ public sealed class FrontRoomsTitlePoolGlaze
                 {
                     k = proxies.Count;
                     proxies.Add(mr);
-                    proxyLamp.Add(i);
+                    proxyLamp.Add(keyBase + i);
                     proxyPosed.Add(false);
                 }
                 else proxies[k] = mr;
@@ -316,7 +327,7 @@ public sealed class FrontRoomsTitlePoolGlaze
         {
             var r = proxies[k];
             if (r == null) continue;
-            var i = proxyLamp[k];
+            var i = proxyLamp[k] & LampOfKey;
             var live = on && proxyPosed[k] && lamps != null && i < lamps.Length && lamps[i] != null && !(dead != null && i < dead.Length && dead[i]);
             if (r.gameObject.activeSelf != live) r.gameObject.SetActive(live);
             if (live) shown++;
@@ -332,17 +343,17 @@ public sealed class FrontRoomsTitlePoolGlaze
     static readonly int EmissionMapId = Shader.PropertyToID("_EmissionMap");
     static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness");
 
-    /// <summary>The copies' material: the L03 lens's own (FrontRooms/Surface with _EMISSION, in Resources, so its variant is in every
-    /// player), made flat: no tint, a white emission map, no gloss; its emission is the copy's radiance. URP Unlit (scene 4's) only
-    /// as a fallback: no material of the build uses its opaque variant.</summary>
+    /// <summary>The copies' material: the slot's lens's own (FrontRooms/Surface with _EMISSION, in Resources, so its variant is in
+    /// every player: L11's under Q2, A111, else L03's), made flat: no tint, a white emission map, no gloss; its emission is the
+    /// copy's radiance. URP Unlit (scene 4's) only as a fallback: no material of the build uses its opaque variant.</summary>
     static Material ProxyMaterial()
     {
         if (proxyMaterial != null) return proxyMaterial;
         if (proxyMissing) return null;
-        var lens = FrontRoomsTrofferKit.LensMaterial;
+        var lens = FrontRoomsLampKit.SquareLamps ? FrontRoomsTrofferKit.SquareLensMaterial : FrontRoomsTrofferKit.LensMaterial;
         if (lens != null && lens.HasProperty(EmissionColorId) && lens.IsKeywordEnabled("_EMISSION"))
         {
-            var m = new Material(lens) { name = "Title pool reflection copy (L03 lens, probe only)", hideFlags = HideFlags.DontSave };
+            var m = new Material(lens) { name = "Title pool reflection copy (troffer lens, probe only)", hideFlags = HideFlags.DontSave };
             if (m.HasProperty(BaseColorId)) m.SetColor(BaseColorId, Color.black);
             if (m.HasProperty(EmissionMapId)) m.SetTexture(EmissionMapId, Texture2D.whiteTexture);
             if (m.HasProperty(SmoothnessId)) m.SetFloat(SmoothnessId, 0f);

@@ -65,6 +65,8 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
     // column comes first so fixtures 0..3 are the shadow casters; the side
     // columns light the walls the way a real drop-ceiling grid does.
     static readonly int[] FixtureColumns = { 0, -6, 6 };
+    /// <summary>Q2 (A111): the second L11 of a lamp channel is named "fluorescent diffuser N" + this (CacheRoomLightVisuals).</summary>
+    public const string SecondDiffuserSuffix = " b";
     static int FixtureCount => FixtureColumns.Length * FixtureZ.Length;
     // Room-stream lights use a deterministic variation per sequence rather
     // than one global flash cue. The sequence is hashed, so recycling a pool
@@ -175,12 +177,23 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         // The lens is the troffer kit's (FrontRoomsTrofferKit): it keeps the kit's material and tops out at its LensPeak.
         public bool[] lightDiffuserKit;
         public MaterialPropertyBlock[] lightDiffuserBlocks;
+        // Q2 (A111, FrontRoomsLampKit.SquarePairOffset): the room hangs a pair of L11 where it hung each L03 (SquareLamps when it
+        // was built): each lamp channel's second lens ("fluorescent diffuser N b", driven with the first), which channels hang
+        // L11 (their lenses keep their own materials as built: the desktop lens's second slot is the depth lens), and those.
+        public bool squareLamps;
+        public Renderer[] lightDiffusersB;
+        public bool[] lightDiffuserSquare;
+        public Material[][] lightDiffuserMaterials;
+        public MaterialPropertyBlock[] lightDiffuserBlocksB;
         // Dust in lamp light (row 9, SetRoomDust): 0 = clear air (every room today). The shafts, one under each troffer's
         // lens, are built the first time the room's air is dusty and follow its lamps from then on.
         public float dust;
         public MeshRenderer[] dustShafts;
         public Light[] dustLights;
         public uint[] dustValues;
+        // Q2: the shaft under each lamp's second L11 (one under each lens, at L11's size).
+        public MeshRenderer[] dustShaftsB;
+        public uint[] dustValuesB;
         public float[] lightOutputLevel;
         public bool[] lightOutputEnabled;
         public GameObject[] profileVariants;
@@ -199,7 +212,8 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         public bool lightsDimmed, wakeLit;
         public Light[] ownLights;
         public float[] ownBaseIntensity;
-        public bool[] ownWasEnabled, ownDiffuserKit;
+        public bool[] ownWasEnabled, ownDiffuserKit, ownDiffuserSquare;
+        public Renderer[] ownDiffusersB;
         public Renderer[] ownDiffusers, lightSecond, lightHalo;
         public MaterialPropertyBlock[] lightSecondBlocks, lightHaloBlocks;
         public GameObject shellFloor;
@@ -1271,13 +1285,33 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
             // stain hang from the ceiling plane; no colliders (the ceiling box
             // keeps its own). Without the kit's assets: the painted-steel pan
             // with the lens inset, as before.
+            // Q2 (A111, Red 2026-12-19; FrontRoomsLampKit.SquarePairOffset): with SquareLamps each lamp hangs a pair of L11 on its
+            // column (the second lens "fluorescent diffuser N b"), centred SquareFromTroffer from where its L03 hung (AlignFixtures),
+            // one tile between them, under the same light.
+            room.squareLamps = FrontRoomsLampKit.SquareLamps;
             room.fixtures = new Transform[FixtureCount];
             for (var fixtureIndex = 0; fixtureIndex < FixtureCount; fixtureIndex++)
             {
                 var fixture = new GameObject("fluorescent fixture " + fixtureIndex).transform;
                 fixture.SetParent(room.root.transform, false);
                 room.fixtures[fixtureIndex] = fixture;
-                if (FrontRoomsTrofferKit.Build(fixture, new Vector3(0f, RoomHeight, 0f), Quaternion.identity, "fluorescent diffuser " + fixtureIndex) == null)
+                MeshRenderer built = null, second = null;
+                if (room.squareLamps)
+                {
+                    built = FrontRoomsLampKit.BuildSquarePair(fixture, new Vector3(0f, RoomHeight, 0f), "fluorescent diffuser " + fixtureIndex,
+                        "fluorescent diffuser " + fixtureIndex + SecondDiffuserSuffix, out second);
+                    if (built == null || second == null)
+                    {
+                        // no whole pair (part of L11's kit missing: the kit keeps its failure, so it is the room's first lamp): the
+                        // room hangs L03 as before Q2, unshifted (AlignFixtures runs after this loop)
+                        if (built != null) DestroyLens(built);
+                        if (second != null) DestroyLens(second);
+                        built = null;
+                        room.squareLamps = false;
+                    }
+                }
+                if (!room.squareLamps) built = FrontRoomsTrofferKit.Build(fixture, new Vector3(0f, RoomHeight, 0f), Quaternion.identity, "fluorescent diffuser " + fixtureIndex);
+                if (built == null)
                 {
                     Box(fixture, "fluorescent recessed pan " + fixtureIndex, new Vector3(0f, RoomHeight - .015f, 0f), new Vector3(TrofferWidth - .012f, .03f, TrofferLength - .012f), FrontRoomsSurfaces.PaintedMetal);
                     Box(fixture, "fluorescent diffuser " + fixtureIndex, new Vector3(0f, RoomHeight - .033f, 0f), new Vector3(TrofferWidth - .06f, .006f, TrofferLength - .06f), fixtureMaterial ?? roomCeiling);
@@ -1296,7 +1330,7 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
                 UnityEngine.Rendering.Universal.LightExtensions.GetUniversalAdditionalLightData(light).softShadowQuality = UnityEngine.Rendering.Universal.SoftShadowQuality.Low;
                 light.type = LightType.Spot;
                 light.spotAngle = 162f;
-                light.innerSpotAngle = 96f;
+                light.innerSpotAngle = room.squareLamps ? FrontRooms.Map.ModuleUnits.SquareLightInner : 96f;   // a pair is lit from its two lenses (FrontRoomsPairLight.hlsl)
                 light.range = ProfileLightRange(room.rule);
                 light.intensity = ProfileLightIntensity(room.rule);
                 light.color = ProfileLightColor(room.rule);
@@ -1344,12 +1378,14 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         if (room?.fixtures == null || room.root == null) return;
         var origin = room.root.transform.position;
         var cellX = (Mathf.Floor((origin.x + GridX * .5f) / GridX) + .5f) * GridX;
+        // Q2: the pair's centre a tile's centre, SquareFromTroffer from the L03's (its lenses on the tiles either side of the next)
+        var shift = room.squareLamps ? FrontRoomsLampKit.SquareFromTroffer : 0f;
         for (var i = 0; i < room.fixtures.Length; i++)
         {
             if (room.fixtures[i] == null) continue;
             var column = FixtureColumns[i / FixtureZ.Length];
             var cellZ = (Mathf.Floor((origin.z + FixtureZ[i % FixtureZ.Length]) / GridZ) + .5f) * GridZ;
-            room.fixtures[i].localPosition = new Vector3(cellX + column * GridX - origin.x, 0f, cellZ - origin.z);
+            room.fixtures[i].localPosition = new Vector3(cellX + column * GridX - origin.x, 0f, cellZ + shift - origin.z);
         }
     }
 
@@ -1949,7 +1985,21 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         var kitLens = FrontRoomsTrofferKit.LensMaterial;
         if (room.lightDiffusers != null && !OwnLampsIn(room))
             for (var i = 0; i < room.lightDiffusers.Length; i++)
+            {
+                if (SquareLens(room, i))
+                {
+                    // Q2: both L11 of the pair get their own materials back (the desktop lens: the Surface lens, then the depth lens)
+                    var own = room.lightDiffuserMaterials[i];
+                    if (own != null)
+                    {
+                        if (room.lightDiffusers[i] != null) room.lightDiffusers[i].sharedMaterials = own;
+                        var b = SecondDiffuser(room, i);
+                        if (b != null) b.sharedMaterials = own;
+                    }
+                    continue;
+                }
                 if (room.lightDiffusers[i] != null) room.lightDiffusers[i].sharedMaterial = KitLens(room, i) && kitLens != null ? kitLens : lens;
+            }
         if (room.lightOutputLevel != null)
             for (var i = 0; i < room.lightOutputLevel.Length; i++)
                 ApplyFixtureVisual(room, i, room.lightOutputLevel[i], room.lightOutputEnabled != null && i < room.lightOutputEnabled.Length && room.lightOutputEnabled[i]);
@@ -1984,6 +2034,10 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         room.lightDiffusers = new Renderer[count];
         room.lightDiffuserKit = new bool[count];
         room.lightDiffuserBlocks = new MaterialPropertyBlock[count];
+        room.lightDiffusersB = new Renderer[count];
+        room.lightDiffuserSquare = new bool[count];
+        room.lightDiffuserMaterials = new Material[count][];
+        room.lightDiffuserBlocksB = new MaterialPropertyBlock[count];
         room.lightOutputLevel = new float[count];
         room.lightOutputEnabled = new bool[count];
         var renderers = room.root.GetComponentsInChildren<Renderer>(true);
@@ -1994,15 +2048,36 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
             var name = renderer.gameObject.name;
             var marker = name.IndexOf("fluorescent diffuser ", StringComparison.OrdinalIgnoreCase);
             if (marker < 0) continue;
-            if (!int.TryParse(name.Substring(marker + "fluorescent diffuser ".Length), out var fixtureIndex) || fixtureIndex < 0 || fixtureIndex >= count) continue;
+            // Q2: "fluorescent diffuser N b" is lamp channel N's second L11
+            var index = name.Substring(marker + "fluorescent diffuser ".Length);
+            var second = index.EndsWith(SecondDiffuserSuffix, StringComparison.Ordinal);
+            if (second) index = index.Substring(0, index.Length - SecondDiffuserSuffix.Length);
+            if (!int.TryParse(index, out var fixtureIndex) || fixtureIndex < 0 || fixtureIndex >= count) continue;
+            if (second)
+            {
+                room.lightDiffusersB[fixtureIndex] = renderer;
+                room.lightDiffuserBlocksB[fixtureIndex] = new MaterialPropertyBlock();
+                continue;
+            }
             room.lightDiffusers[fixtureIndex] = renderer;
-            room.lightDiffuserKit[fixtureIndex] = FrontRoomsTrofferKit.IsKitLens(renderer);
+            var square = FrontRoomsTrofferKit.IsSquareLens(renderer);
+            room.lightDiffuserKit[fixtureIndex] = square || FrontRoomsTrofferKit.IsKitLens(renderer);
+            room.lightDiffuserSquare[fixtureIndex] = square;
+            if (square) room.lightDiffuserMaterials[fixtureIndex] = renderer.sharedMaterials;
             room.lightDiffuserBlocks[fixtureIndex] = new MaterialPropertyBlock();
         }
     }
 
     static bool KitLens(RoomSlot room, int fixtureIndex) =>
         room.lightDiffuserKit != null && fixtureIndex >= 0 && fixtureIndex < room.lightDiffuserKit.Length && room.lightDiffuserKit[fixtureIndex];
+
+    // Q2: the channel's lenses are L11 (they keep the materials they were built with; the drive tops out at LensPeak as L03's).
+    static bool SquareLens(RoomSlot room, int fixtureIndex) =>
+        room.lightDiffuserSquare != null && fixtureIndex >= 0 && fixtureIndex < room.lightDiffuserSquare.Length && room.lightDiffuserSquare[fixtureIndex];
+
+    // Q2: the channel's second L11 (null for an L03 channel, a vignette's lamps and every channel of a room built without Q2).
+    static Renderer SecondDiffuser(RoomSlot room, int fixtureIndex) =>
+        room.lightDiffusersB != null && fixtureIndex >= 0 && fixtureIndex < room.lightDiffusersB.Length ? room.lightDiffusersB[fixtureIndex] : null;
 
     void ResetRoomLights(RoomSlot room)
     {
@@ -2201,21 +2276,29 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         var color = RoomLightColor(room);
         if (room.lightDiffusers != null && fixtureIndex < room.lightDiffusers.Length && room.lightDiffusers[fixtureIndex] != null)
         {
-            var renderer = room.lightDiffusers[fixtureIndex];
-            // Handheld row H5 (iPhone and iPad only, LensUserValue): the lens's drive in a shared material and its level in the
-            // renderer's user value; everywhere else, and for a lens that is not FrontRooms/Surface, the block as before.
-            if (!LensUserValue(renderer, color, KitLens(room, fixtureIndex) ? FrontRoomsTrofferKit.LensPeak : 2.6f, enabled ? level : 0f))
-            {
-                var block = room.lightDiffuserBlocks[fixtureIndex] ?? (room.lightDiffuserBlocks[fixtureIndex] = new MaterialPropertyBlock());
-                renderer.GetPropertyBlock(block);
-                // The lens's top: the troffer kit's LensPeak (1.8 as seen, Red 2026-10-31); the old flat lens kept 2.6.
-                var emission = color * Mathf.Lerp(.02f, KitLens(room, fixtureIndex) ? FrontRoomsTrofferKit.LensPeak : 2.6f, enabled ? level : 0f);
-                block.SetColor("_EmissionColor", emission);
-                block.SetColor("_Color", Color.Lerp(new Color(.045f, .042f, .035f), Color.white, enabled ? level : 0f));
-                renderer.SetPropertyBlock(block);
-            }
+            DriveDiffuser(room, fixtureIndex, room.lightDiffusers[fixtureIndex], room.lightDiffuserBlocks, color, level, enabled);
+            // Q2: the pair's second L11, driven alike
+            var second = SecondDiffuser(room, fixtureIndex);
+            if (second != null) DriveDiffuser(room, fixtureIndex, second, room.lightDiffuserBlocksB, color, level, enabled);
         }
         ApplyDustShaft(room, fixtureIndex, color, level, enabled);
+    }
+
+    void DriveDiffuser(RoomSlot room, int fixtureIndex, Renderer renderer, MaterialPropertyBlock[] blocks, Color color, float level, bool enabled)
+    {
+        // Handheld row H5 (iPhone and iPad only, LensUserValue): the lens's drive in a shared material and its level in the
+        // renderer's user value; everywhere else, and for a lens that is not FrontRooms/Surface or has more than one material
+        // (an L11 built on the desktop tier: its depth slot reads the drive from the block, Q2), the block as before.
+        if (!LensUserValue(renderer, color, KitLens(room, fixtureIndex) ? FrontRoomsTrofferKit.LensPeak : 2.6f, enabled ? level : 0f))
+        {
+            var block = blocks[fixtureIndex] ?? (blocks[fixtureIndex] = new MaterialPropertyBlock());
+            renderer.GetPropertyBlock(block);
+            // The lens's top: the troffer kit's LensPeak (1.8 as seen, Red 2026-10-31); the old flat lens kept 2.6.
+            var emission = color * Mathf.Lerp(.02f, KitLens(room, fixtureIndex) ? FrontRoomsTrofferKit.LensPeak : 2.6f, enabled ? level : 0f);
+            block.SetColor("_EmissionColor", emission);
+            block.SetColor("_Color", Color.Lerp(new Color(.045f, .042f, .035f), Color.white, enabled ? level : 0f));
+            renderer.SetPropertyBlock(block);
+        }
     }
 
     /// <summary>
@@ -2233,11 +2316,19 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         return full > 0f && LensDrive(renderer, color * full, Mathf.Lerp(.02f, peak, lit) / full);
     }
 
+    static readonly System.Collections.Generic.List<Material> lensSlots = new System.Collections.Generic.List<Material>(2);
+
     /// <summary>H5: the renderer on the shared material for <paramref name="drive"/> (a gamma colour, as a block passes it) at
     /// <paramref name="factor"/> of it, no dip. False (the caller's block) where FrontRoomsUserValue does not take the lens.</summary>
     static bool LensDrive(Renderer renderer, Color drive, float factor)
     {
         if (!FrontRoomsUserValue.Enabled || !FrontRoomsUserValue.CanWrite(renderer)) return false;
+        // Q2 (A111): a lens of more than one material (L11 built on the desktop tier: the Surface lens, then its depth lens) keeps
+        // its block, which reaches every slot; one shared material would take the depth slot away
+        renderer.GetSharedMaterials(lensSlots);
+        var slots = lensSlots.Count;
+        lensSlots.Clear();
+        if (slots > 1) return false;
         var current = renderer.sharedMaterial;
         var shared = FrontRoomsUserValue.LensMaterial(current, drive);
         if (!FrontRoomsUserValue.IsLens(shared))
@@ -2279,23 +2370,58 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         room.dustShafts = new MeshRenderer[room.fixtures.Length];
         room.dustLights = new Light[room.fixtures.Length];
         room.dustValues = new uint[room.fixtures.Length];
+        room.dustShaftsB = new MeshRenderer[room.fixtures.Length];
+        room.dustValuesB = new uint[room.fixtures.Length];
         for (var i = 0; i < room.fixtures.Length; i++)
         {
             if (room.fixtures[i] == null) continue;
             // The lamp this shaft hangs under: a shaft shows only that lamp's light (a family that hands the room's lamp
             // channels to lamps of its own leaves these shafts dark).
             room.dustLights[i] = room.fixtures[i].GetComponentInChildren<Light>(true);
+            // Q2: the slot's own fixture hangs a pair (its second lens a direct child; read from the fixture, not from the
+            // channel arrays, which hold a vignette's lamps while one stands in the room)
+            if (room.squareLamps && room.fixtures[i].Find("fluorescent diffuser " + i + SecondDiffuserSuffix) != null)
+            {
+                // Q2: one shaft under each L11 of the pair, at L11's size, both following the lamp's one light
+                var a = new Vector3(0f, RoomHeight - .03f, -FrontRoomsLampKit.SquarePairOffset);
+                var b = new Vector3(0f, RoomHeight - .03f, FrontRoomsLampKit.SquarePairOffset);
+                room.dustShafts[i] = HideWithRoom(room, FrontRoomsDustShaft.Build(room.fixtures[i], a, FrontRoomsDustShaft.SquareLensHalfX,
+                    FrontRoomsDustShaft.SquareLensHalfZ, FrontRoomsDustShaft.TrofferShaftLength, "dust shaft " + i));
+                room.dustShaftsB[i] = HideWithRoom(room, FrontRoomsDustShaft.Build(room.fixtures[i], b, FrontRoomsDustShaft.SquareLensHalfX,
+                    FrontRoomsDustShaft.SquareLensHalfZ, FrontRoomsDustShaft.TrofferShaftLength, "dust shaft " + i + SecondDiffuserSuffix));
+                continue;
+            }
             // Under the lens face (the kit hangs it 2 cm below the ceiling plane), in the fixture's grid cell.
             var shaft = FrontRoomsDustShaft.Build(room.fixtures[i], new Vector3(0f, RoomHeight - .03f, 0f), FrontRoomsDustShaft.TrofferLensHalfX,
                 FrontRoomsDustShaft.TrofferLensHalfZ, FrontRoomsDustShaft.TrofferShaftLength, "dust shaft " + i);
-            room.dustShafts[i] = shaft;
-            // A room out of sight (door culling) draws nothing: the new shafts join its hidden parts and come back with them.
-            if (shaft != null && !room.portalDrawn)
-            {
-                shaft.forceRenderingOff = true;
-                room.portalRenderers.Add(shaft);
-            }
+            room.dustShafts[i] = HideWithRoom(room, shaft);
         }
+    }
+
+    // A lens BuildSquare made and the housing and soil it hung beside it (a pair that could not be finished): gone at once.
+    static void DestroyLens(MeshRenderer lens)
+    {
+        if (lens == null) return;
+        var root = lens.transform.parent;
+        if (Application.isPlaying) UnityEngine.Object.Destroy(lens.gameObject); else UnityEngine.Object.DestroyImmediate(lens.gameObject);
+        if (root == null) return;
+        for (var i = root.childCount - 1; i >= 0; i--)
+        {
+            var c = root.GetChild(i).gameObject;
+            if (c.name != FrontRoomsTrofferKit.HousingName && c.name != FrontRoomsTrofferKit.SoilName) continue;
+            if (Application.isPlaying) UnityEngine.Object.Destroy(c); else UnityEngine.Object.DestroyImmediate(c);
+        }
+    }
+
+    // A room out of sight (door culling) draws nothing: a new shaft joins its hidden parts and comes back with them.
+    static MeshRenderer HideWithRoom(RoomSlot room, MeshRenderer shaft)
+    {
+        if (shaft != null && !room.portalDrawn)
+        {
+            shaft.forceRenderingOff = true;
+            room.portalRenderers.Add(shaft);
+        }
+        return shaft;
     }
 
     void ApplyDustShaft(RoomSlot room, int fixtureIndex, Color color, float level, bool enabled)
@@ -2303,8 +2429,20 @@ public sealed partial class FrontRoomsRoomStream : MonoBehaviour
         if (room.dustShafts == null || room.dustValues == null || fixtureIndex < 0 || fixtureIndex >= room.dustShafts.Length || room.dustShafts[fixtureIndex] == null) return;
         var own = room.roomLights != null && fixtureIndex < room.roomLights.Length && room.dustLights[fixtureIndex] != null
             && ReferenceEquals(room.roomLights[fixtureIndex], room.dustLights[fixtureIndex]);
-        // The seed keeps each shaft's dust its own (12 shafts a room, 5 rooms).
-        var value = FrontRoomsDustShaft.Pack(color, own && enabled ? level * room.dust : 0f, 37 * fixtureIndex + 101 * PoolIndex(room) + 11);
+        // The seed keeps each shaft's dust its own (12 shafts a room, 5 rooms; Q2: 24).
+        var lit = own && enabled ? level * room.dust : 0f;
+        var value = FrontRoomsDustShaft.Pack(color, lit, 37 * fixtureIndex + 101 * PoolIndex(room) + 11);
+        // Q2: the pair's second shaft, with the lamp's level and a seed of its own
+        var b = room.dustShaftsB != null && fixtureIndex < room.dustShaftsB.Length ? room.dustShaftsB[fixtureIndex] : null;
+        if (b != null)
+        {
+            var valueB = FrontRoomsDustShaft.Pack(color, lit, 37 * fixtureIndex + 101 * PoolIndex(room) + 23);
+            if (valueB != room.dustValuesB[fixtureIndex] || b.enabled != (valueB != 0u))
+            {
+                room.dustValuesB[fixtureIndex] = valueB;
+                FrontRoomsDustShaft.Drive(b, valueB);
+            }
+        }
         if (value == room.dustValues[fixtureIndex] && room.dustShafts[fixtureIndex].enabled == (value != 0u)) return;
         room.dustValues[fixtureIndex] = value;
         FrontRoomsDustShaft.Drive(room.dustShafts[fixtureIndex], value);

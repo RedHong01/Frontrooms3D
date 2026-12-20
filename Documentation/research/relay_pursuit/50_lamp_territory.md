@@ -82,6 +82,8 @@
 
 The numbers in it are 游戏视觉's, signed (A110). Since 19:5x this text is rule 11 in RULES.md. RELAY §9.6-9.7 and §2.2-2.5 here are aligned to it: the never-mark rule is the arrows' only, and the shed is retired. The bullets after the quote are the 12-09 shed's, kept as its record.
 
+**12-20: the Walls bullet has changed in RULES.md (A115), on Red's words** (02:18:20 and 02:19:07 in 游戏视觉 · 墙面脱落's chat, 「只用墙纸提示」 at 02:20:48 in 总控's). The traces are no longer gone after 45-90 s: every room the Relay has walked through loses its wallpaper while the player is away and stays stripped until the floor changes, except where something is still left for the player. The quote below is the text Red agreed to on 12-19, kept as it was.
+
 > 11. **Relay and cues.** Darkness is never cover, for you or for it: where lamps go out near it, its own lens light keeps it visible. Cues show where it is only in the world and only near it. Nothing shows it on the HUD, the phone, the plan or the map. Cues never point at windows or glass. Photosensitive limits apply. **What may show the Relay (Red, 2026-12-19: 「rule 11 改，墙面变化选 W1」, 「暗电路交给 W1 的痕迹」, 「指向怪物」):**
 > - *Walls (the wall W1, the chase-signals research).* The walls round it change while it is within 12 m **and** the player can see it: in the same open space, or through glass, but never through a door or a wall.
 >   - Where it has lingered 3 s or more, it leaves fresh traces (12 m or one room). They age and are gone 45-90 s after it leaves, and are seen only in line of sight.

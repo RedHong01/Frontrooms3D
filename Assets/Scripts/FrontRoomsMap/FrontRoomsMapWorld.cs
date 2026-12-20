@@ -422,6 +422,9 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         public float emissionWritten = -1f;
         // H5's C6 (handhelds): the dip written with that factor (-1: none yet), so an unchanged lens value is not written again.
         public float dipWritten = -1f;
+        // The black and white round the Relay (ILampLook): the first lens's own level this frame and the second's, where they differ from the light's (-1: the light's, as always without it), and
+        // what was last written of them.
+        public float lensLevel = -1f, lensLevel2 = -1f, lensWritten = -1f, lensWritten2 = -1f;
         // The light budget (LightBudget > 0: handheld and WebGL): this tick's distance, rank score and distance fade,
         // whether the cap chose it, its light's share (0..1, fading over BudgetFadeSeconds; -1 = place at once) and
         // the tick it was last a candidate.
@@ -917,6 +920,12 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     static MethodInfo officeBegin, pileBegin;
     // OFFICE-PORT: the kit's MapRecords switch (FrontRoomsOfficeKit.MapRecords), set round each Office room's Dress / BeginDress call.
     static FieldInfo officeRecordsField;
+    // And its RecordsClear: the floor in front of the EXIT sign, which no file, carton or screen takes (ExitSignFloor).
+    static FieldInfo officeRecordsClearField;
+
+    /// <summary>The 12 x 6 m in front of the EXIT sign (over N's north edge), in the metres of the chunk whose first cell is <paramref name="o"/>; empty with no exit area.</summary>
+    Rect[] ExitSignFloor(GridCoord o) => !hasExitArea ? Array.Empty<Rect>()
+        : new[] { new Rect((exitFront.x - o.x + .5f) * MapGrid.CellSize - 6f, (exitFront.y - o.y + 1) * MapGrid.CellSize - 6f, 12f, 6f) };
 
     /// <summary>
     /// OFFICE-PORT (game visual's records and screens, landed 2026-11-13 00:37; MAP_GENERATION.md "Office records and screens"):
@@ -5174,7 +5183,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                 }
                 // Off: only a real change of glow reaches the renderer, or a lens on screen.
                 if (f.shadowMode != LightShadows.None) SetShadow(f, LightShadows.None, ShadowStrength);
-                if (seen && LensSeen(f) || Mathf.Abs(factor - f.emissionWritten) > FarEmissionStep) WriteEmission(f, factor);
+                if (seen && LensSeen(f) || Mathf.Abs(factor - f.emissionWritten) > FarEmissionStep
+                    || Mathf.Abs(f.lensLevel - f.lensWritten) > FarEmissionStep || Mathf.Abs(f.lensLevel2 - f.lensWritten2) > FarEmissionStep) WriteEmission(f, factor);
             }
         }
         if (cap > 0) BudgetLights(cap, dt);
@@ -5222,7 +5232,11 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     // false (desktop, WebGL, the Editor) every call writes, as before. A metal-halide lamp (hid) writes every call as before: it
     // keeps its block, and HidLevel retints its drive (f.emission) each tick, which the factor and the dip do not carry.
     bool LensDue(Fixture f, float factor) =>
-        !FrontRoomsUserValue.Enabled || f.hid || LensSeen(f) || factor != f.emissionWritten || f.dip != f.dipWritten;
+        !FrontRoomsUserValue.Enabled || f.hid || LensSeen(f) || factor != f.emissionWritten || f.dip != f.dipWritten
+        || f.lensLevel != f.lensWritten || f.lensLevel2 != f.lensWritten2;
+
+    // The black and white round the Relay (ILampLook): what a lens shows, its lamp's light being at factor: its own level where it has one, else exactly factor.
+    float LensFactor(Fixture f, float factor, float level) => level < 0f ? factor : Mathf.Clamp(level * Held(f), .04f, 1f);
 
     void WriteEmission(Fixture f, float factor)
     {
@@ -5238,14 +5252,14 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             var shared = FrontRoomsUserValue.LensMaterial(f.panel.sharedMaterial, f.emission);
             if (FrontRoomsUserValue.IsLens(shared))
             {
-                var value = FrontRoomsUserValue.Lens(factor, f.dip);
+                var value = FrontRoomsUserValue.Lens(LensFactor(f, factor, f.lensLevel), f.dip);
                 if (f.panel.sharedMaterial != shared) f.panel.sharedMaterial = shared;
                 FrontRoomsUserValue.Write(f.panel, value);
                 if (f.panel2 != null)
                 {
-                    // Q2: the same L11 material at the same drive, so the same shared instance and the same value.
+                    // Q2: the same L11 material at the same drive, so the same shared instance and the same value (its own near the Relay: lensLevel2).
                     if (f.panel2.sharedMaterial != shared) f.panel2.sharedMaterial = shared;
-                    FrontRoomsUserValue.Write(f.panel2, value);
+                    FrontRoomsUserValue.Write(f.panel2, f.lensLevel2 == f.lensLevel ? value : FrontRoomsUserValue.Lens(LensFactor(f, factor, f.lensLevel2), f.dip));
                 }
                 if (f.glow != null)
                 {
@@ -5256,18 +5270,27 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                 }
                 f.emissionWritten = factor;
                 f.dipWritten = f.dip;
+                f.lensWritten = f.lensLevel;
+                f.lensWritten2 = f.lensLevel2;
                 return;
             }
         }
         f.panel.GetPropertyBlock(block);
-        block.SetColor(EmissionColorId, f.emission * factor);
+        block.SetColor(EmissionColorId, f.emission * LensFactor(f, factor, f.lensLevel));
         block.SetFloat(LampDipId, f.dip);
         f.panel.SetPropertyBlock(block);
-        // Q2: the second L11 the same block (A111 ruling 1); the whole-renderer call reaches every material slot.
-        if (f.panel2 != null) f.panel2.SetPropertyBlock(block);
+        // Q2: the second L11 the same block (A111 ruling 1); the whole-renderer call reaches every material slot. Near the Relay each lens has its own level (ILampLook).
+        if (f.panel2 != null)
+        {
+            if (f.lensLevel2 != f.lensLevel) block.SetColor(EmissionColorId, f.emission * LensFactor(f, factor, f.lensLevel2));
+            f.panel2.SetPropertyBlock(block);
+            if (f.lensLevel2 != f.lensLevel) block.SetColor(EmissionColorId, f.emission * LensFactor(f, factor, f.lensLevel));
+        }
         if (f.glow != null) f.glow.SetPropertyBlock(block);
         f.emissionWritten = factor;
         f.dipWritten = f.dip;
+        f.lensWritten = f.lensLevel;
+        f.lensWritten2 = f.lensLevel2;
     }
 
     public void TickFixturesForTools(float dt) => TickFixtures(dt);
@@ -5321,7 +5344,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             var factor = Mathf.Max(.04f, f.level * held);
             f.panel.GetPropertyBlock(read);
             var glow = read.GetColor(EmissionColorId);
-            var expectedGlow = f.emission * factor;
+            var expectedGlow = f.emission * LensFactor(f, factor, f.lensLevel);
             var forced = f.forceShadow && cap == 0;
             var expectedShadows = !NearestShadows
                 ? ((f.castsShadow && d < shadowRadius) || forced ? LightShadows.Soft : LightShadows.None)
@@ -5337,7 +5360,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             else if (on && (glow - expectedGlow).maxColorComponent > 1e-4f) problem = "lit glow " + glow + " expected " + expectedGlow;
             else if (on && Mathf.Abs(read.GetFloat(LampDipId) - f.dip) > 1e-5f) problem = "lens dip " + read.GetFloat(LampDipId) + " expected " + f.dip;
             else if (!on && Mathf.Abs(glow.maxColorComponent - expectedGlow.maxColorComponent) > FarEmissionStep * Mathf.Max(f.emission.maxColorComponent, 1e-6f) + 1e-4f) problem = "far glow " + glow + " expected about " + expectedGlow;
-            else if (f.panel2 != null && !SameLensBlock(f.panel2, read, read2)) problem = "second lens " + read2.GetColor(EmissionColorId) + " dip " + read2.GetFloat(LampDipId) + " differs from the first";
+            else if (f.panel2 != null && f.lensWritten2 == f.lensWritten && !SameLensBlock(f.panel2, read, read2)) problem = "second lens " + read2.GetColor(EmissionColorId) + " dip " + read2.GetFloat(LampDipId) + " differs from the first";
             if (on) lit++;
             if (problem == null) continue;
             mismatches++;
@@ -5411,6 +5434,9 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// <summary>Reduce flashing: an ambient dip is one sag to this share of the lamp's level, in and out over ReducedFlashingEnvelopeSeconds
     /// (A97, 12-09: x0.85, shallower than the warning's own x0.7, so the warning stays the deeper sign; it was x0.7 too).</summary>
     public const float ReducedAmbientDepth = .85f;
+
+    // LampsSteady: a lamp's own level without its temper: lit, or Dim (a Dead one too: FrontRoomsWarnLook puts lamps out, nothing else does).
+    static float SteadyLevel(Fixture f) => f.mode == 5 ? 0f : f.mode == 3 || f.mode == 4 ? .42f : 1f;
 
     static float Level(Fixture f)
     {
@@ -5685,6 +5711,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                     new[] { typeof(Transform), typeof(Rect), typeof(float), typeof(int), typeof(Rect[]), typeof(Rect[]) }, null);
             if (kit != null && officeRecordsField == null)
                 officeRecordsField = kit.GetField("MapRecords", BindingFlags.Public | BindingFlags.Static);
+            if (kit != null && officeRecordsClearField == null)
+                officeRecordsClearField = kit.GetField("RecordsClear", BindingFlags.Public | BindingFlags.Static);
             var pile = assembly.GetType("FrontRoomsFurniturePile");
             if (pile != null && pileBuild == null)
                 pileBuild = pile.GetMethod("Build", BindingFlags.Public | BindingFlags.Static, null,
@@ -5868,6 +5896,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                 // OFFICE-PORT: the records stage on or off for this room (the kit reads MapRecords as the room's dressing starts).
                 var kitRecords = officeRecordsField != null ? officeRecordsField.GetValue(null) : null;
                 if (kitRecords != null) officeRecordsField.SetValue(null, OfficeRecords);
+                if (officeRecordsClearField != null) officeRecordsClearField.SetValue(null, ExitSignFloor(o));
                 try
                 {
                     // The job's "office dressing" root is made now; DressNext steps the rest over the next frames.
@@ -5878,6 +5907,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                 finally
                 {
                     if (kitRecords != null) officeRecordsField.SetValue(null, kitRecords);
+                    if (officeRecordsClearField != null) officeRecordsClearField.SetValue(null, null);
                 }
                 if (OfficeDressProbe != null && chunk.root.transform.childCount > children)
                     OfficeDressProbe(chunk.root.transform.GetChild(chunk.root.transform.childCount - 1), floor, (Rect[])args[4], (Rect[])args[5]);
@@ -8007,6 +8037,32 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// <summary>Tools and tests (Q2): the lens renderers the cell's lamp drives (0 none built, 1, 2 a square-lamp cell).</summary>
     public int LampLensCountForTools(GridCoord cell) => fixtureByCell.TryGetValue(cell, out var f) ? (f.panel2 != null ? 2 : 1) : 0;
 
+    /// <summary>
+    /// The black and white round the Relay (A106; Scripts/Rendering/WarnLook/FrontRoomsWarnLook.cs), as the lamps see it: asked for every built lamp each tick, after its own level and every
+    /// override. light is the cell's real light's share, south and north its two lenses' (a lamp with one lens shows south). False: the lamp as without it, to the bit.
+    /// </summary>
+    public interface ILampLook
+    {
+        bool Lamp(GridCoord cell, out float light, out float south, out float north);
+        /// <summary>The cell's lamps are out because of it.</summary>
+        bool Dark(GridCoord cell);
+    }
+
+    /// <summary>The run's look, or null (none, or its profile switch off): then no lamp changes.</summary>
+    public ILampLook LampLook { get; set; }
+
+    /// <summary>
+    /// Red 2026-12-19 (the course chat): 「变成所有区域默认常亮，并且如果没有怪物则不会闪烁，只有怪物迫近之后才会闪烁」. On (the look sets it while it runs): no lamp flickers, fails or strikes by itself; a Steady,
+    /// Stutter or Failing one burns steadily at full, a Dim or Dead one at Dim's level, one switched Off stays off. Off: each by its own temperament, as before. The modes are unchanged.
+    /// </summary>
+    public bool LampsSteady { get; set; }
+
+    /// <summary>The cell's lamps are out because the Relay is there (FrontRoomsWarnLook): it counts as lit by its own lens light, as in a shed circuit (IsShed).</summary>
+    public bool LookDark(GridCoord cell) => LampLook != null && LampLook.Dark(cell);
+
+    /// <summary>The lenses the cell's built lamp drives: 0 no lamp, 1, or 2 for the two square ones.</summary>
+    public int LampLenses(GridCoord cell) => fixtureByCell.TryGetValue(cell, out var f) ? (f.panel2 != null ? 2 : 1) : 0;
+
     /// <summary>A built lamp's logical level this frame before any override (its own temperament); NoLamp where there is none.</summary>
     public float LampBaseLevel(GridCoord cell) => fixtureByCell.TryGetValue(cell, out var f) ? f.baseLevel : NoLamp;
 
@@ -8439,15 +8495,27 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     float LampTick(Fixture f)
     {
         // M1: a held Stutter or Failing lamp shows its crossfade (every other mode, and every lamp with no hold: Level).
-        f.baseLevel = f.hold != null && (f.mode == 1 || f.mode == 2) ? HeldLevel(f) : Level(f);
+        f.baseLevel = LampsSteady ? SteadyLevel(f) : f.hold != null && (f.mode == 1 || f.mode == 2) ? HeldLevel(f) : Level(f);
         var level = f.baseLevel;
         f.dip = 1f;
+        f.lensLevel = f.lensLevel2 = -1f;
         if (overridesByCell.Count > 0 && overridesByCell.TryGetValue(f.cell, out var list))
         {
             var lowest = 1f;
             foreach (var o in list) lowest = Mathf.Min(lowest, 1f + (o.multiplier - 1f) * o.weight);
             level *= lowest;
             f.dip = lowest;
+        }
+        if (LampLook != null && LampLook.Lamp(f.cell, out var light, out var south, out var north))
+        {
+            // each lens at its own level, the light at the cell's; an arc (f.hid) takes it as a dip of its line
+            if (f.hid) f.dip = Mathf.Min(f.dip, light);
+            else
+            {
+                f.lensLevel = level * south;
+                f.lensLevel2 = level * north;
+            }
+            level *= light;
         }
         if (f.hid) level = HidLevel(f);
         if (f.band < 0)
@@ -8480,7 +8548,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             f.emission = f.hidEmission;
             return 0f;
         }
-        f.hidLamp.failing = f.mode == 2;
+        f.hidLamp.failing = f.mode == 2 && !LampsSteady;
         var output = FrontRoomsLampKit.HidTick(ref f.hidLamp, f.dip, dt, out var tint, out var auxiliary);
         if (f.mode == 1 || f.mode == 4) output *= .6f;
         var quartz = auxiliary * HidQuartzLevel;

@@ -107,6 +107,11 @@ public static class FrontRoomsOfficeKit
     /// </summary>
     public static bool MapRecords = false;
 
+    /// <summary>Floor the records stage keeps free (the room's metres, as keepClear), read as the room's dressing starts, like
+    /// <see cref="MapRecords"/>; null: no such rule, every room as before (the title's). The map hands in the floor in front of the EXIT
+    /// sign (empty: no EXIT), and with it an open drawer's aisle stays free of every later piece too.</summary>
+    public static Rect[] RecordsClear;
+
     // ------------------------------------------------------------- occupancy
     /// <summary>
     /// The floor as 0.25 m cells with a prop layer and a reserved layer.
@@ -227,11 +232,19 @@ public static class FrontRoomsOfficeKit
                     noBuild[y * w + x] = true;
         }
 
+        /// <summary>Floor only the records stage keeps free, exact metres: the EXIT sign's (RecordsClear), an open drawer's aisle.</summary>
+        public void KeepLate(Rect r) => late.Add(r);
+        /// <summary>The map's rooms: an open drawer's aisle is kept as well.</summary>
+        public bool KeepsDrawerAisle;
+        readonly List<Rect> late = new List<Rect>();
+
         /// <summary>OFFICE-PORT: inside the floor, on no prop (exact footprints) and no unbuilt reserved cell, read on the rect
         /// less 0.13 m a side so a neighbour's cell at a shared edge is no hit (a pod's halo is allowed).</summary>
         public bool FreeForLate(Rect r)
         {
             if (!Inside(r) || HitsProp(r, .005f)) return false;
+            foreach (var k in late)
+                if (Mathf.Min(k.xMax, r.xMax) - Mathf.Max(k.xMin, r.xMin) > .005f && Mathf.Min(k.yMax, r.yMax) - Mathf.Max(k.yMin, r.yMin) > .005f) return false;
             var s = Rect.MinMaxRect(r.xMin + .13f, r.yMin + .13f, Mathf.Max(r.xMin + .13f, r.xMax - .13f), Mathf.Max(r.yMin + .13f, r.yMax - .13f));
             Range(s, out var x0, out var y0, out var x1, out var y1);
             if (x1 <= x0) x1 = Mathf.Min(w, x0 + 1);
@@ -585,12 +598,13 @@ public static class FrontRoomsOfficeKit
         // The inputs are read when solving starts; copies keep a caller's later edits out.
         var clearCopy = keepClear != null ? (Rect[])keepClear.Clone() : null;
         var obstacleCopy = (Rect[])obstacles.Clone();
-        job.Start(Solve(build, floorXZ, ceilingHeight, seed, clearCopy, obstacleCopy, placeColumns, records, recordsSeed).GetEnumerator(), build);
+        var recordsClear = records && RecordsClear != null ? (Rect[])RecordsClear.Clone() : null;
+        job.Start(Solve(build, floorXZ, ceilingHeight, seed, clearCopy, obstacleCopy, placeColumns, records, recordsSeed, recordsClear).GetEnumerator(), build);
         return job;
     }
 
     /// <summary>The layout, a placement attempt (or a few cheap ones) per step.</summary>
-    static IEnumerable<bool> Solve(FrontRoomsDressBuild b, Rect floorXZ, float ceilingHeight, int seed, Rect[] keepClear, Rect[] obstacles, bool placeColumns, bool records, int recordsSeed)
+    static IEnumerable<bool> Solve(FrontRoomsDressBuild b, Rect floorXZ, float ceilingHeight, int seed, Rect[] keepClear, Rect[] obstacles, bool placeColumns, bool records, int recordsSeed, Rect[] recordsClear)
     {
         var rng = new Rng(seed);
         var chairs = Mix((uint)seed);   // W2 chair lot: an integer hash of the seed, no rng draw (ChairFor)
@@ -626,6 +640,8 @@ public static class FrontRoomsOfficeKit
             foreach (var s in PlaceWallRows(b, floorXZ, rng, occ, clear, sides, 1, runs, chairs, placed)) yield return s;
         }
         // OFFICE-PORT: the records and screens go last, from their own stream, so nothing above moves.
+        occ.KeepsDrawerAisle = recordsClear != null;
+        if (recordsClear != null) foreach (var r in recordsClear) occ.KeepLate(r);
         if (records)
             foreach (var s in PlaceRecords(b, floorXZ, ceilingHeight, recordsSeed != 0 ? recordsSeed : seed, occ, clear, sides, placed, chairs)) yield return s;
     }
@@ -1433,7 +1449,13 @@ public static class FrontRoomsOfficeKit
         }
         var band = FrontBand(side, centre, w, d, MinAisle, Cell);
         if (!TryCommit(occ, clear, fp, band, true)) return false;
-        if (drawer.HasValue) occ.TakeProp(drawer.Value);
+        if (drawer.HasValue)
+        {
+            occ.TakeProp(drawer.Value);
+            // What the drawer leaves of the aisle stays free of every later piece too (its full width and 30 mm, a turned stack's corner).
+            var from = FrontRoomsKitLibrary.GetInfo(LateralFile4Open).Max.z - FrontRoomsKitLibrary.GetInfo(LateralFile4).Max.z;
+            if (occ.KeepsDrawerAisle) occ.KeepLate(FootprintRect(centre + side.inward * (d * .5f + from + (OpenDrawerAisle + .03f) * .5f), side.Along, side.inward, w * .5f + .03f, (OpenDrawerAisle + .03f) * .5f));
+        }
         var kit = drawer.HasValue ? LateralFile4Open : asset;
         var info = FrontRoomsKitLibrary.GetInfo(kit);
         // The footprint is centred on the planned rect; the kit's origin sits off its footprint's centre by the sidecar's

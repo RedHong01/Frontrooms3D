@@ -486,6 +486,9 @@ public sealed partial class FrontRoomsRoomStream
         room.ownWasEnabled = (bool[])room.lightWasEnabled.Clone();
         room.ownDiffusers = (Renderer[])room.lightDiffusers.Clone();
         room.ownDiffuserKit = (bool[])room.lightDiffuserKit.Clone();
+        // Q2: the slot's second L11 per channel and which channels hang L11 (handed back with the rest)
+        room.ownDiffusersB = room.lightDiffusersB != null ? (Renderer[])room.lightDiffusersB.Clone() : new Renderer[n];
+        room.ownDiffuserSquare = room.lightDiffuserSquare != null ? (bool[])room.lightDiffuserSquare.Clone() : new bool[n];
         room.lightSecond = new Renderer[n];
         room.lightHalo = new Renderer[n];
         room.lightSecondBlocks = new MaterialPropertyBlock[n];
@@ -703,6 +706,9 @@ public sealed partial class FrontRoomsRoomStream
             room.lightWasEnabled[i] = has;
             room.lightDiffusers[i] = i < v.lens.Length ? v.lens[i] : null;
             room.lightDiffuserKit[i] = false;
+            // a vignette's own lamps: a second lens rides its 'second' slot (Q2's pair: SecondDrive.LensBlock), never these
+            if (room.lightDiffusersB != null && i < room.lightDiffusersB.Length) room.lightDiffusersB[i] = null;
+            if (room.lightDiffuserSquare != null && i < room.lightDiffuserSquare.Length) room.lightDiffuserSquare[i] = false;
             room.lightSecond[i] = i < v.second.Length ? v.second[i] : null;
             room.lightHalo[i] = i < v.halo.Length ? v.halo[i] : null;
             if (has) v.lights[i].bounceIntensity = diffuseCoefficient;
@@ -723,6 +729,10 @@ public sealed partial class FrontRoomsRoomStream
             room.lightWasEnabled[i] = room.ownWasEnabled[i];
             room.lightDiffusers[i] = room.ownDiffusers[i];
             room.lightDiffuserKit[i] = room.ownDiffuserKit[i];
+            if (room.lightDiffusersB != null && room.ownDiffusersB != null && i < room.lightDiffusersB.Length && i < room.ownDiffusersB.Length)
+                room.lightDiffusersB[i] = room.ownDiffusersB[i];
+            if (room.lightDiffuserSquare != null && room.ownDiffuserSquare != null && i < room.lightDiffuserSquare.Length && i < room.ownDiffuserSquare.Length)
+                room.lightDiffuserSquare[i] = room.ownDiffuserSquare[i];
             room.lightSecond[i] = null;
             room.lightHalo[i] = null;
         }
@@ -881,7 +891,7 @@ public sealed partial class FrontRoomsRoomStream
             var light = room.roomLights[i];
             if (light == null || light.type != LightType.Spot) continue;
             var tight = picks != null && Array.IndexOf(picks, i) >= 0;
-            FrontRoomsTitleVignettes.SetShadowRole(light, tight, 162f, 96f, light.range);
+            FrontRoomsTitleVignettes.SetShadowRole(light, tight, 162f, room.squareLamps ? FrontRooms.Map.ModuleUnits.SquareLightInner : 96f, light.range);
         }
     }
 
@@ -1272,7 +1282,7 @@ public sealed partial class FrontRoomsRoomStream
             }
             ok = g.Capture(room.root.transform, null, lights, dead, steady, titleDoorRoots, streamCamera);
         }
-        else ok = g.Capture(room.root.transform, room.lightDiffusers, room.roomLights, room.lampDead, room.lightBaseIntensity, titleDoorRoots, streamCamera);
+        else ok = g.Capture(room.root.transform, room.lightDiffusers, room.lightDiffusersB, room.roomLights, room.lampDead, room.lightBaseIntensity, titleDoorRoots, streamCamera);
         for (var i = 0; i < titleDoorRoots.Length; i++) titleDoorRoots[i] = null;
         if (ok && Debug.isDebugBuild)
             Debug.Log("[FrontRooms3D] title pool glaze: R" + room.sequence + " probe capture " + g.Captures + " (" + g.ProxyCount + " lamp copies at gain "

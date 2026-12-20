@@ -278,6 +278,10 @@ Shader "FrontRooms/Glass"
             // cube, dimmed by the lamps that actually light the crack.
             float _FR_GlassSceneColor;
 
+            // A square lamp's highlight comes from its mirrored lenses, not from the tile between them (Q2): from here on
+            // GetAdditionalLight is FRGlintLight, in UniversalFragmentPBR too.
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RealtimeLights.hlsl"
+            #include "Assets/Resources/Rendering/FrontRoomsPairGlint.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         #if defined(LOD_FADE_CROSSFADE)
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"

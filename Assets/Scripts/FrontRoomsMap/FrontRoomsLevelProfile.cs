@@ -99,6 +99,10 @@ public sealed class FrontRoomsLevelProfile : ScriptableObject
     [Tooltip("Brownout (the default since 2026-12-11): each W1 burst is one sag of every live lamp of the player's room set, x0.30-0.40 for 1.0-1.5 s, all or none (audio only while the Relay stands in the set). Classic: the 2-3 dips that came before, for A/B captures. -warnClassic / -warnBrownout on the command line win in the Editor and a desktop player.")]
     public FrontRoomsWarnLamps.Form warnForm = FrontRoomsWarnLamps.Form.Brownout;
 
+    [Header("The black and white round the Relay (A106; Red 2026-12-20 02:06, landed)")]
+    [Tooltip("On: every lamp flickers by its own distance to the Relay (from 27 m of its way to it, out within 7.5 m) and none by itself, whole 3 m squares round it turn black and white through a strip of 1990 screen pixels, the arrows there point at it, and the screen ages into a black and white tube round a player who stands in it (Scripts/Rendering/WarnLook; its numbers: FrontRoomsWarnTuning). The W1 bursts then keep their sound and timing but dip no lamp. Off: the lamp warning and the lamps' own temperaments as before. -warnLookOff / -warnLookOn on the command line win in the Editor and a desktop player. Takes effect on the next run.")]
+    public bool warnLook = true;
+
     [Header("The Relay's ground (A97 item 6, 50_lamp_territory.md 2.2-2.5; off until its look lands)")]
     [Tooltip("A97 item 6, 50_lamp_territory.md 2.2-2.5: the lamp circuits (4 x 4-cell blocks, a room of at most 16 cells, a Tall hall, the station) go fully dark where the Relay lingers (presence 3.0: about 3 s standing or 5 s of slow work), stay dark until its last presence + 45-90 s (at least 20 s after the drop), at most 6 a floor, and relight lamp by lamp; RelayLit holds in its own shed circuit within 16 m. Never the start area, X, the EXIT's 5 x 5, a pool or a Run! room. Off (the default) until the game visual line's shed look (item 7) and Lighting's captures land: then nothing sheds and play is as before. -territoryOn / -territoryOff on the command line win in the Editor and a desktop player.")]
     public bool territoryShed = false;

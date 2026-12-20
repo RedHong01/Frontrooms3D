@@ -70,7 +70,8 @@ Done jointly on 2026-10-02 (P0b, metric grid):
 |---|---|
 | Ceiling grid | **0.6 m tile pitch anchored at world (0, 0)**; every sheet repeats at 1.2 m and prints 2'×2' tiles, Level 0 and Office alike (Level 0 was 2'×4' until 2026-10-31), so the troffer fills two whole tiles in every cell |
 | Troffer | one per cell: 0.6 (X) × 1.2 (Z) × 0.025 lens filling whole tiles, X [1.2, 1.8] and Z [1.2, 2.4] of the cell (centre +0.3 m Z, `TrofferOffsetZ`), its centre 0.02 below the ceiling (`TrofferDrop`); a real 2×4 troffer in the grid with one cross tee left out |
-| Lamp | downward spot at the lens centre, 0.06 below the ceiling (`LampDrop`), 162°/96°, colour (1, .96, .88), range 10 (12 tall), intensity 5 / Office 5.5 / ×1.6 tall |
+| Square lamps | Q2 (A111): every cell under the Tall height that hung the troffer hangs two 2'×2' L11 instead, 0.6 m either side of the cell centre along Z (`SquareLensOffsetZ`), one lamp still: one Light over the centre, one mode |
+| Lamp | downward spot over the cell centre, 0.06 below the ceiling (`LampDrop`), 162°/96° (a square-lamp cell 162°/95°, `SquareLightInner`: the surface shader lights it from its two lenses), colour (1, .96, .88), range 10 (12 tall), intensity 5 / Office 5.5 / ×1.6 tall |
 | Budget | lights on within `lightRadius` 16 m (3 m fade); 1 lamp in 3 may cast Soft shadows within `shadowRadius` 9 m; both in the level profile |
 
 Lamp intensity, colour, flicker odds and lens materials are the visual chat's numbers. The map chat owns placement, count and the budget radii. Office troffers keep clear of bulkheads (the lens is ≥ 0.15 m from any bulkhead).
@@ -152,7 +153,7 @@ Props ≤ 0.3 m cast no shadows. Acceptance is the autopilot (`FrontRoomsMainSce
 Built (`RoomModuleData`, `FrontRoomsRoomModule` assets in `Assets/Levels/Modules`; the editor is in `LEVEL_DESIGNER.md`). A module is authored in these units:
 
 - **footprint** 1–8 × 1–8 cells (a room never crosses a chunk); ceiling class (§2); theme Level 0 or Office (Office is Standard height);
-- **edges**: perimeter and inner, each Wall / Arch / Open. An arch is §3's arch. Doors and windows are not authored: where the room meets another height, or the chunk border, the map's rule stands (§3), and the map may reopen one of the module's walls to keep the chunk connected (generated walls first, then the module's perimeter, its inside last);
+- **edges**: perimeter and inner, each Wall / Arch / Open. An arch is §3's arch. Doors and windows are not authored: where the room meets another height, or the chunk border, the map's rule stands (§3), and the map may reopen one of the module's walls to keep the chunk connected (generated walls first, then the module's perimeter, its inside last). With the room rule (`MAP_GENERATION.md`, "Rooms that end at doorways", 2026-12-20) an **Open** perimeter edge is built as a doorway where the floor beyond it is another room; Arches, Walls and every inner edge stay as drawn;
 - **columns**: Auto (§3's rule on the world 6 m grid; never on a corner where an inner wall or arch meets), None, or Custom (inner corners, 0.6 or 0.9 m);
 - **props** by kit asset name at (x, z) metres from the room's south-west corner, snapped to 0.05 m, any yaw (the plan turns in 90° steps; the Scene view keeps whole degrees), a height for wall pieces, and *no collider* for clutter. Placement comes from the kit's sidecar: `footprint`, `placement` (Floor / Wall / DeskTop / Ceiling), the `top` support and the `hang` anchor;
 - **fill** None / Auto (as a generated room) / Office (the kit fills round the props) / Pile; **lamps** per cell (Auto rolls them as the map does, with the odds of the chunk's tier);

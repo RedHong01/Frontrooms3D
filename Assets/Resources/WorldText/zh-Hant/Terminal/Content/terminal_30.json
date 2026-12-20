@@ -1,8 +1,10 @@
 {
   "_about": "AI draft (map_events 2026-12-17) of terminal_30.json in zh-Hant, UNSIGNED until narrative design signs it. tokenWords: what {GUARD_HINT} and {GUARD_RUN} can print in this language, copied from the Language table rows that the game reads (FrontRooms3DGame.Anomalies.cs GuardWords). The game ignores this key; the terminal and phone face cuts read it, so the faces draw those characters. Keep it equal to those rows. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/zh-Hant/.",
   "tokenWords": [
-    "這層沒有鑰匙。出口沒有上鎖：跟著箭頭走。",
-    "樓梯鑰匙掛在電視邊的鑰匙櫃裡。取下後，再跟著箭頭走到出口。",
+    "這層沒有鑰匙。出口沒有上鎖：跟著箭頭走，但在變成黑白的地方不要跟。",
+    "樓梯鑰匙掛在電視邊的鑰匙櫃裡。取下後，再跟著箭頭走到出口，但在變成黑白的地方不要跟。",
+    "這層沒有鑰匙。出口沒有上鎖：跟著填滿的箭頭走，但在變成黑白的地方不要跟。",
+    "樓梯鑰匙掛在電視邊的鑰匙櫃裡。取下後，再跟著填滿的箭頭走到出口，但在變成黑白的地方不要跟。",
     "樓梯鑰匙掛在電視邊的鑰匙櫃裡。出口在同一個方向，還要再向前。",
     "樓梯鑰匙掛在電視邊的鑰匙櫃裡。然後往回走：出口就在你下來的樓梯那一頭。",
     "樓梯鑰匙掛在電視邊的鑰匙櫃裡。出口在鑰匙櫃的一側。",

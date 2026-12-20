@@ -8,15 +8,18 @@ using UnityEngine;
 
 /// <summary>
 /// The walls break where the Relay has stood: the look of its fresh traces (FrontRoomsRelayTraces; RULES.md rule 11, the wall W1) on
-/// Level 0's wallpaper. Red 2026-12-20, after the film: 「可以，这个墙纸没问题了。直接进入主项目」. (The office's paint follows; until then an
-/// office trace breaks nothing.)
+/// Level 0's wallpaper and on the office's painted drywall. Red 2026-12-20, after the films: 「可以，这个墙纸没问题了。直接进入主项目」, and for
+/// the office 「进主工程」.
 /// - When an area takes a fresh trace (TraceLeft) ONE wall of it gives way: the nearest stretch of paper, four rolls wide and cut on the
 ///   paper's own seams, that is whole (no opening, casing, sign or furniture, free floor in front). One roll frees its top and hangs,
 ///   the next comes down whole, the third folds a corner, over about 19 s. It is a recording (FrontRoomsWallDamagePlayer), so it costs
 ///   next to nothing and starts without a hitch: one made in a 2.4 m room, two in a 2.9 m one, each also mirrored. A Tall hall (5.4 m)
 ///   has none: its walls stay whole.
+/// - In the office the paint goes (FrontRoomsWallPaintPlayer): damp comes through, it cracks and blisters, then comes off in sheets down to the
+///   drywall, over about 26 s, on a whole stretch of 3.3 m whose board joints are where the recording's are.
 /// - Never over an arrow that is turning (FrontRoomsWayCueDriver): such a wall waits until its cells stand still, or is not taken.
 /// - It never starts within reach of the player's eyes or of the Relay's body: it waits until they are 0.8 m clear of where the paper falls.
+/// - A whole room that has lost its paper or paint while the player was away is FrontRoomsWallDamageAreas'; this class gives it one such wall.
 /// - What lies on the floor is gone once the player has seen it and has left: behind walls or 18 m off, out of the picture, for 2 s (Red
 ///   2026-12-19: 「玩家离开了这个房间整个区域之后，它可能就消散了，只留下剥脱的墙面」). The stripped wall stays, through the trace's ageing
 ///   too: old wear.
@@ -33,7 +36,7 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
     /// <summary>The one switch: false, and nothing is loaded, listened to or drawn.</summary>
     public const bool On = true;
 
-    static readonly string[] Recordings = { "paper_low_a", "paper_std_a", "paper_std_b" };
+    static readonly string[] Recordings = { "paper_low_a", "paper_std_a", "paper_std_b", "office_a" };
 
     /// <summary>Walls at once, and moving at once; on phones.</summary>
     public const int MaxWalls = 6, MaxMoving = 2, MaxWallsOnPhones = 2;
@@ -67,19 +70,21 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
         public float since, notBefore;
         public int next;
         public readonly List<Face> faces = new List<Face>();
-        public bool found;
+        public bool found, still, traced;
+        public List<GridCoord> room;                 // a room stripped while nobody was there
         public FrontRoomsWallFrame frame;
         public Face face;
-        public FrontRoomsWallDamageBake fit;         // any recording of that room's height
+        public FrontRoomsWallRecording fit;          // any recording of that room's height
+        public bool paint, mirrored;                 // an office wall; its place along the wall is right for a wall built that way round
     }
 
     sealed class Wall
     {
         public FrontRoomsLampCircuits.Key key;
         public GridCoord cell, beyond;
-        public FrontRoomsWallDamagePlayer player;
+        public FrontRoomsWallDamagePiece player;
         public Bounds bounds;
-        public bool seen, away, inPicture;
+        public bool seen, away, inPicture, covers;
         public float left, look, order;
     }
 
@@ -87,6 +92,7 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
     static void Boot()
     {
         Current = null;
+        Surfaces = null;
         QualityForTools = -1;
         FrontRooms3DGame.MapRunStarted -= OnMapRunStarted;
         if (On) FrontRooms3DGame.MapRunStarted += OnMapRunStarted;
@@ -116,21 +122,23 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
     }
 
     FrontRoomsMapWorld world;
+    FrontRoomsMapCache floor;
     FrontRooms3DGame game;
     bool bound, paused, phone;
     float now, lastCrack = float.NegativeInfinity;
     int count;
-    Material paper, back, board;
+    Material paper, back, board, officeWall;
+    readonly FrontRoomsWallPaintPlayer.Materials paint = new FrontRoomsWallPaintPlayer.Materials();
     Transform holder;
-    readonly List<FrontRoomsWallDamageBake> bakes = new List<FrontRoomsWallDamageBake>();
-    readonly List<FrontRoomsWallDamagePlayer> idle = new List<FrontRoomsWallDamagePlayer>();
+    readonly List<FrontRoomsWallRecording> bakes = new List<FrontRoomsWallRecording>();
+    readonly List<FrontRoomsWallDamagePiece> idle = new List<FrontRoomsWallDamagePiece>();
     readonly List<Wanted> wanted = new List<Wanted>();
     readonly List<Wall> walls = new List<Wall>();
     readonly List<GridCoord> cells = new List<GridCoord>();
     readonly List<MeshRenderer> drawn = new List<MeshRenderer>();
     readonly Plane[] planes = new Plane[6];
-    static readonly int TileId = Shader.PropertyToID("_TileSize"), BaseId = Shader.PropertyToID("_BaseMap"), SheetId = Shader.PropertyToID("_SheetParams");
-    FrontRoomsWallDamagePlayer building;
+    static readonly int TileId = Shader.PropertyToID("_TileSize"), BaseId = Shader.PropertyToID("_BaseMap"), SheetId = Shader.PropertyToID("_SheetParams"), KindId = Shader.PropertyToID("_DetailKind");
+    FrontRoomsWallDamagePiece building;
     Coroutine loading;
 
     /// <summary>Walls broken now; of these, moving.</summary>
@@ -154,8 +162,23 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
     public float WorstMs { get; private set; }
     public void ResetMeter() => WorstMs = 0f;
     /// <summary>Tools: a wall's player (0 the oldest).</summary>
-    public FrontRoomsWallDamagePlayer PlayerForTools(int i) => i >= 0 && i < walls.Count ? walls[i].player : null;
+    public FrontRoomsWallDamagePiece PlayerForTools(int i) => i >= 0 && i < walls.Count ? walls[i].player : null;
     public bool SeenForTools(int i) => i >= 0 && i < walls.Count && walls[i].seen;
+
+    /// <summary>
+    /// What the wall damage draws, all of it, hangs under this child of the map's object, "Wall damage" (null: no run, or nothing yet): MeshRenderers
+    /// whose materials carry _FR_PRINT where paper still shows its face, and do not where it is bare (the board, the paper's back). The warning
+    /// look reads it: bare walls are plain black there, without arrows (Red 2026-12-20: 「它就会只是一个纯黑的一个墙了」).
+    /// </summary>
+    public static Transform Surfaces { get; private set; }
+
+    internal static Transform SurfacesOf(FrontRoomsMapWorld map)
+    {
+        if (Surfaces != null && Surfaces.parent == map.transform) return Surfaces;
+        Surfaces = new GameObject("Wall damage").transform;
+        Surfaces.SetParent(map.transform, false);
+        return Surfaces;
+    }
 
     // ---------- the run ----------
 
@@ -163,6 +186,7 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
     {
         Unbind();
         world = map;
+        floor = map.Cache;
         game = map.GetComponentInParent<FrontRooms3DGame>();
         phone = FrontRoomsHandheld.Active;
         now = 0f;
@@ -172,7 +196,9 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
         FrontRoomsRelayTraces.TraceRemoved += OnTraceRemoved;
         FrontRooms3DGame.MapRunEnded += Unbind;
         FrontRooms3DGame.Paused += OnPaused;
+        FrontRooms3DGame.FloorChanged += OnFloorChanged;
         world.ChunkShifted += OnChunkShifted;
+        world.ChunkBuiltAt += OnChunkBuilt;
         loading = StartCoroutine(Load());
     }
 
@@ -186,17 +212,23 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
         FrontRoomsRelayTraces.TraceRemoved -= OnTraceRemoved;
         FrontRooms3DGame.MapRunEnded -= Unbind;
         FrontRooms3DGame.Paused -= OnPaused;
-        if (world != null) world.ChunkShifted -= OnChunkShifted;
+        FrontRooms3DGame.FloorChanged -= OnFloorChanged;
+        if (world != null)
+        {
+            world.ChunkShifted -= OnChunkShifted;
+            world.ChunkBuiltAt -= OnChunkBuilt;
+        }
         wanted.Clear();
-        foreach (var w in walls) w.player.Dispose();
-        foreach (var p in idle) p.Dispose();
-        if (building != null) building.Dispose();
+        var gone = new List<FrontRoomsWallDamagePiece>(idle);
+        foreach (var w in walls) gone.Add(w.player);
+        if (building != null) gone.Add(building);
+        foreach (var p in gone) p.Dispose();
         walls.Clear();
         idle.Clear();
         building = null;
         foreach (var b in bakes) b.Dispose();
         bakes.Clear();
-        if (holder != null) Destroy(holder.gameObject);
+        foreach (var w in gone) if (w != null) Destroy(w.gameObject);
         holder = null;
         if (Current == this) Current = null;
         world = null;
@@ -205,6 +237,20 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
     void OnDestroy() => Unbind();
 
     void OnPaused(bool on) => paused = on;
+
+    void OnFloorChanged(FrontRoomsMapWorld map, FrontRoomsMapHunter relay, int number)
+    {
+        if (map == world) NewFloor();
+    }
+
+    // The same map object goes one floor down (FrontRoomsMapWorld.NextFloor) and the run goes on: its walls are other walls now. A trace's wall
+    // also goes with its trace; a stripped room's has only this.
+    void NewFloor()
+    {
+        floor = world.Cache;
+        wanted.Clear();
+        for (var i = walls.Count - 1; i >= 0; i--) Release(i);
+    }
 
     IEnumerator Load()
     {
@@ -217,6 +263,24 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
         var paperAsk = Resources.LoadAsync<Material>("Surfaces/L0_Wallpaper");
         yield return paperAsk;
         paper = paperAsk.asset as Material;
+        var wallAsk = Resources.LoadAsync<Material>("Surfaces/Office_Wall");
+        yield return wallAsk;
+        officeWall = wallAsk.asset as Material;
+        foreach (var part in new[] { "film", "primer", "crack", "joint", "under", "back" })
+        {
+            var ask = Resources.LoadAsync<Material>("WallDamage/office_" + part);
+            yield return ask;
+            var m = ask.asset as Material;
+            switch (part)
+            {
+                case "film": paint.film = m; break;
+                case "primer": paint.primer = m; break;
+                case "crack": paint.crack = m; break;
+                case "joint": paint.joint = m; break;
+                case "under": paint.under = m; break;
+                default: paint.back = m; break;
+            }
+        }
         var endOnly = Tier < 2;
         foreach (var name in Recordings)
         {
@@ -224,18 +288,19 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
             var ask = Resources.LoadAsync<TextAsset>("WallDamage/" + name);
             yield return ask;
             var file = ask.asset as TextAsset;
-            if (file == null || paper == null || back == null || board == null)
+            var office = name.StartsWith("office", StringComparison.Ordinal);
+            if (file == null || (office ? officeWall == null || !paint.Complete : paper == null || back == null || board == null))
             {
                 Debug.LogWarning("[FrontRoomsWallDamage] Resources/WallDamage is not complete (" + name + "): no wall breaks");
                 yield break;
             }
             var bytes = file.bytes;
             Resources.UnloadAsset(file);
-            FrontRoomsWallDamageBake bake = null;
+            FrontRoomsWallRecording bake = null;
 #if UNITY_WEBGL && !UNITY_EDITOR
-            bake = FrontRoomsWallDamageBake.Parse(bytes, name, endOnly);
+            bake = Read(bytes, name, office, endOnly);
 #else
-            var work = Task.Run(() => FrontRoomsWallDamageBake.Parse(bytes, name, endOnly));
+            var work = Task.Run(() => Read(bytes, name, office, endOnly));
             while (!work.IsCompleted) yield return null;
             if (work.IsFaulted)
             {
@@ -247,11 +312,13 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
             while (!bake.StepUpload()) yield return null;
             bakes.Add(bake);
         }
-        holder = new GameObject("Wall damage").transform;
-        holder.SetParent(transform, false);
+        holder = SurfacesOf(world);
         loading = null;
         Debug.Log("[FrontRoomsWallDamage] on: tier " + Tier + ", " + bakes.Count + " recordings");
     }
+
+    static FrontRoomsWallRecording Read(byte[] bytes, string name, bool office, bool endOnly) =>
+        office ? (FrontRoomsWallRecording)FrontRoomsWallPaintBake.Parse(bytes, name, endOnly) : FrontRoomsWallDamageBake.Parse(bytes, name, endOnly);
 
     // ---------- traces ----------
 
@@ -268,7 +335,7 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
     void OnTraceRemoved(FrontRoomsRelayTraces.TraceInfo info)
     {
         for (var i = wanted.Count - 1; i >= 0; i--) if (wanted[i].key == info.key) wanted.RemoveAt(i);
-        for (var i = walls.Count - 1; i >= 0; i--) if (walls[i].key == info.key) Release(i);
+        for (var i = walls.Count - 1; i >= 0; i--) if (walls[i].key == info.key) Release(i, world.IsBuilt(walls[i].cell) && Stands(walls[i]));
     }
 
     void OnChunkShifted(GridCoord chunk)
@@ -277,6 +344,26 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
             if (wanted[i].found && (MapGrid.ChunkOf(wanted[i].face.cell) == chunk || MapGrid.ChunkOf(wanted[i].face.beyond) == chunk)) wanted.RemoveAt(i);
         for (var i = walls.Count - 1; i >= 0; i--)
             if (MapGrid.ChunkOf(walls[i].cell) == chunk || MapGrid.ChunkOf(walls[i].beyond) == chunk) Release(i);
+    }
+
+    // A chunk can come back with other walls without a shift: the start area's go when it is given back.
+    void OnChunkBuilt(GridCoord chunk)
+    {
+        for (var i = walls.Count - 1; i >= 0; i--)
+            if ((MapGrid.ChunkOf(walls[i].cell) == chunk || MapGrid.ChunkOf(walls[i].beyond) == chunk) && !Stands(walls[i])) Release(i);
+    }
+
+    // There is wall behind all of it.
+    bool Stands(Wall w)
+    {
+        var f = w.player.Frame;
+        for (var k = -1; k <= 1; k++)
+        {
+            var at = f.origin + f.along * ((w.player.Recording.HalfWidth - .1f) * k);
+            GridCoord a = world.CellOf(at + f.normal * .5f), b = world.CellOf(at - f.normal * .6f);
+            if (a != b && world.EffectiveEdge(a, b) != EdgeKind.Wall) return false;
+        }
+        return true;
     }
 
     /// <summary>Tools and tests: break a wall of this cell or the ones round it, as a trace there would. False: none of them has a papered wall.</summary>
@@ -288,12 +375,66 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
         return Want(default, world.CellCenter(cell), null);
     }
 
-    bool Want(FrontRoomsLampCircuits.Key key, Vector3 from, FrontRoomsRelayTraces traces)
+    // ---------- a room stripped while nobody was there (FrontRoomsWallDamageAreas) ----------
+
+    /// <summary>One of this room's walls is to have strips hanging and a roll on the floor, as a recording ends. False: it has one, or none can be.</summary>
+    public bool HangIn(List<GridCoord> room)
     {
-        var w = new Wanted { key = key, since = now };
+        if (!bound || loading != null || bakes.Count == 0 || Tier == 0) return false;
+        foreach (var w in walls) if (room.Contains(w.cell)) return false;
+        cells.Clear();
+        cells.AddRange(room);
+        if (!Want(default, world.CellCenter(room[room.Count / 2]), null, true)) return false;
+        wanted[wanted.Count - 1].room = room;
+        return true;
+    }
+
+    /// <summary>Its wall is still being looked for.</summary>
+    public bool HangingIn(List<GridCoord> room)
+    {
+        foreach (var w in wanted) if (w.room == room) return true;
+        return false;
+    }
+
+    public void GiveUpIn(List<GridCoord> room)
+    {
+        for (var i = wanted.Count - 1; i >= 0; i--) if (wanted[i].room == room) wanted.RemoveAt(i);
+    }
+
+    /// <summary>The last paper of this room is gone: nothing hangs there any more.</summary>
+    public void ReleaseIn(List<GridCoord> room)
+    {
+        for (var i = walls.Count - 1; i >= 0; i--) if (room.Contains(walls[i].cell)) Release(i);
+    }
+
+    /// <summary>The stretches of wall that have a recording on them; the cells those walls face.</summary>
+    public void StretchesInto(List<FrontRoomsWallDamageSkin.Stretch> into)
+    {
+        foreach (var w in walls) into.Add(Of(w));
+    }
+
+    public void CellsInto(List<GridCoord> into)
+    {
+        foreach (var w in walls) into.Add(world.CellOf(w.player.Frame.origin + w.player.Frame.normal * .6f));
+    }
+
+    static FrontRoomsWallDamageSkin.Stretch Of(Wall w)
+    {
+        var f = w.player.Frame;
+        return new FrontRoomsWallDamageSkin.Stretch { origin = f.origin, along = f.along, normal = f.normal, half = w.player.Recording.HalfWidth };
+    }
+
+    static bool Bare(GridCoord cell) => FrontRoomsWallDamageAreas.Current != null && FrontRoomsWallDamageAreas.Current.LevelAt(cell) > 0;
+
+    bool Want(FrontRoomsLampCircuits.Key key, Vector3 from, FrontRoomsRelayTraces traces, bool still = false)
+    {
+        var w = new Wanted { key = key, since = now, still = still, traced = traces != null };
         foreach (var cell in cells)
         {
-            if (!world.IsBuilt(cell) || world.ZoneOf(cell).theme != ZoneTheme.Level0 || (traces != null && traces.NeverTraces(cell))) continue;
+            // a trace: nor in a room that is stripped already (a recording begins whole: paper would be back on the bare wall)
+            if (!world.IsBuilt(cell) || (traces != null && (traces.NeverTraces(cell) || Bare(cell)))) continue;
+            var theme = world.ZoneOf(cell).theme;
+            if (theme != ZoneTheme.Level0 && theme != ZoneTheme.Office) continue;
             var centre = world.CellCenter(cell);
             for (var k = 0; k < 4; k++)
             {
@@ -325,6 +466,7 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
     void LateUpdate()
     {
         if (!bound || paused || world == null) return;
+        if (world.Cache != floor) NewFloor();
         var t0 = Time.realtimeSinceStartupAsDouble;
         var dt = Time.deltaTime;
         now += dt;
@@ -346,7 +488,9 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
         {
             var bake = Next();
             if (bake == null) return false;
-            building = FrontRoomsWallDamagePlayer.Create(holder, bake, (count & 1) != 0, paper, back, board);
+            var mirrored = (count & 1) != 0;
+            building = bake is FrontRoomsWallPaintBake office ? FrontRoomsWallPaintPlayer.Create(holder, office, mirrored, officeWall, paint)
+                : (FrontRoomsWallDamagePiece)FrontRoomsWallDamagePlayer.Create(holder, (FrontRoomsWallDamageBake)bake, mirrored, paper, back, board);
             building.Broke += OnBroke;
             count++;
             return true;
@@ -358,23 +502,25 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
     }
 
     // The recording to build next: of a height that has no wall waiting, the one built the longest ago.
-    FrontRoomsWallDamageBake Next()
+    FrontRoomsWallRecording Next()
     {
-        FrontRoomsWallDamageBake next = null;
+        FrontRoomsWallRecording next = null;
         if (holder == null || walls.Count + idle.Count >= (phone ? MaxWallsOnPhones : MaxWalls) + 1) return null;
         for (var i = 0; i < bakes.Count; i++)
         {
             var b = bakes[(count + i) % bakes.Count];
-            if (Waiting(b.height) < 0 && next == null) next = b;
+            if (Waiting(b) < 0 && next == null) next = b;
         }
         return next;
     }
 
-    int Waiting(float height)
+    int Waiting(FrontRoomsWallRecording like)
     {
-        for (var i = 0; i < idle.Count; i++) if (Mathf.Abs(idle[i].Bake.height - height) < .01f) return i;
+        for (var i = 0; i < idle.Count; i++) if (Alike(idle[i].Recording, like)) return i;
         return -1;
     }
+
+    static bool Alike(FrontRoomsWallRecording a, FrontRoomsWallRecording b) => a.Paint == b.Paint && Mathf.Abs(a.Room - b.Room) < .01f;
 
     // ---------- finding a wall ----------
 
@@ -397,7 +543,22 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
                     Debug.Log("[FrontRoomsWallDamage] a trace found no whole stretch of paper (" + w.faces.Count + " faces)");
                     return;
                 }
-                if (Fits(w.faces[f], Shifts[w.next % Shifts.Length], out w.frame, out w.fit))
+                w.paint = world.ZoneOf(w.faces[f].cell).theme == ZoneTheme.Office;
+                var ready = -1;
+                if (w.paint)
+                {
+                    for (var k = 0; k < idle.Count && ready < 0; k++) if (idle[k].Recording.Paint) ready = k;
+                    if (ready < 0)
+                    {
+                        // the pool is full and none of the office's is free: the oldest office wall he cannot see gives its own
+                        w.notBefore = now + .25f;
+                        foreach (var b in bakes) if (b.Paint) { DropOldest(b, eye); break; }
+                        continue;
+                    }
+                    w.mirrored = idle[ready].Mirrored;
+                }
+                if (w.paint ? FitsPaint(w.faces[f], Shifts[w.next % Shifts.Length], (FrontRoomsWallPaintBake)idle[ready].Recording, w.mirrored, out w.frame, out w.fit)
+                    : Fits(w.faces[f], Shifts[w.next % Shifts.Length], out w.frame, out w.fit))
                 {
                     w.found = true;
                     w.face = w.faces[f];
@@ -405,7 +566,7 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
                 w.next++;
                 return;
             }
-            if (now - w.since > GiveUpAfter)
+            if (now - w.since > GiveUpAfter || w.traced && Bare(w.face.cell))
             {
                 NotFound++;
                 wanted.RemoveAt(i);
@@ -413,10 +574,16 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
             }
             w.notBefore = now + .25f;
             if (!Free(w, eye)) continue;
-            var still = tier < 2 || w.fit.EndOnly || Moving >= MaxMoving;
+            var still = w.still || tier < 2 || w.fit.EndOnly || Moving >= MaxMoving;
             // what is put up already broken must not be seen coming
             if (still && InPicture(BoundsOf(w), eye.position)) continue;
-            if ((walls.Count >= (phone ? MaxWallsOnPhones : MaxWalls) || Waiting(w.fit.height) < 0) && !DropOldest(w.fit.height, eye)) continue;
+            if ((walls.Count >= (phone ? MaxWallsOnPhones : MaxWalls) || Waiting(w.fit) < 0) && !DropOldest(w.fit, eye)) continue;
+            if (w.paint && idle[Waiting(w.fit)].Mirrored != w.mirrored)
+            {
+                w.found = false;                                // the other way round: its joints are elsewhere, so is its place
+                w.next = 0;
+                return;
+            }
             Break(w, still);
             wanted.RemoveAt(i);
             return;
@@ -425,7 +592,7 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
 
     void Break(Wanted w, bool still)
     {
-        var at = Waiting(w.fit.height);
+        var at = Waiting(w.fit);
         var p = idle[at];
         idle.RemoveAt(at);
         p.Place(w.frame, world.WallPaperOf(w.face.cell), still);
@@ -436,20 +603,23 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
     }
 
     // Makes room for a wall of that height: the oldest one the player cannot see goes (one of that height when none waits).
-    bool DropOldest(float height, Transform eye)
+    bool DropOldest(FrontRoomsWallRecording like, Transform eye)
     {
         var pick = -1;
         for (var i = 0; i < walls.Count; i++)
-            if ((pick < 0 || walls[i].order < walls[pick].order) && (Waiting(height) >= 0 || Mathf.Abs(walls[i].player.Bake.height - height) < .01f) && OutOfSight(walls[i].player.Frame, eye)) pick = i;
+            if ((pick < 0 || walls[i].order < walls[pick].order) && (Waiting(like) >= 0 || Alike(walls[i].player.Recording, like)) && OutOfSight(walls[i].player.Frame, eye)) pick = i;
         if (pick < 0) return false;
-        Release(pick);
+        Release(pick, true);
         return true;
     }
 
-    void Release(int i)
+    /// <param name="stands">The wall it was on still stands: in a stripped room that stretch must not be whole again.</param>
+    void Release(int i, bool stands = false)
     {
-        var p = walls[i].player;
+        var w = walls[i];
+        var p = w.player;
         walls.RemoveAt(i);
+        if (stands && FrontRoomsWallDamageAreas.Current != null) FrontRoomsWallDamageAreas.Current.Released(w.cell, Of(w));
         p.Hide();
         idle.Add(p);
     }
@@ -477,15 +647,15 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
         var d = p - f.origin;
         if (d.y < -.5f || d.y > 3f) return false;
         float x = Vector3.Dot(d, f.along), z = Vector3.Dot(d, f.normal);
-        return z > -.2f && z < w.fit.Reach + Clear && Mathf.Abs(x) < 1f + Clear;
+        return z > -.2f && z < w.fit.Reach + Clear && Mathf.Abs(x) < w.fit.HalfWidth - .5f + Clear;
     }
 
     static Bounds BoundsOf(Wanted w)
     {
         var f = w.frame;
         var b = new Bounds(f.origin + f.normal * (.5f * w.fit.Reach), Vector3.zero);
-        b.Encapsulate(f.origin + f.along * 1.6f);
-        b.Encapsulate(f.origin - f.along * 1.6f + f.normal * w.fit.Reach + Vector3.up * w.fit.Room);
+        b.Encapsulate(f.origin + f.along * (w.fit.HalfWidth + .1f));
+        b.Encapsulate(f.origin - f.along * (w.fit.HalfWidth + .1f) + f.normal * w.fit.Reach + Vector3.up * w.fit.Room);
         return b;
     }
 
@@ -495,10 +665,13 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
 
     // Four whole rolls of paper round this cell's face, moved by some rolls, in a room as high as a recording's, nothing hanging on them and
     // the floor in front of them free.
-    bool Fits(Face face, int shift, out FrontRoomsWallFrame frame, out FrontRoomsWallDamageBake fit)
+    bool Fits(Face face, int shift, out FrontRoomsWallFrame frame, out FrontRoomsWallRecording found)
     {
         frame = default;
-        fit = null;
+        found = null;
+        FrontRoomsWallDamageBake any = null, fit = null;
+        foreach (var b in bakes) if (any == null) any = b as FrontRoomsWallDamageBake;
+        if (any == null) return false;
         RaycastHit hit;
         var from = world.CellCenter(face.cell) + Vector3.up * 1.4f;
         if (!Ray(from, -face.inward, MapGrid.CellSize, out hit)) return false;
@@ -510,9 +683,9 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
         // the seams: FrontRoomsSurface draws one every roll of the wall's planar metres, at _SheetParams.x of the print's tile
         var tile = wall.GetVector(TileId);
         var roll = tile.x / Mathf.Max(.001f, wall.GetTextureScale(BaseId).x);
-        float width = bakes[0].width, half = bakes[0].HalfWidth;
+        float width = any.width, half = any.HalfWidth;
         if (Mathf.Abs(roll - width) > .002f) return false;
-        var rolls = bakes[0].strips.Length;
+        var rolls = any.strips.Length;
         var seam = (wall.GetVector(SheetId).x - wall.GetTextureOffset(BaseId).x) * roll;
         var u = Vector3.Dot(hit.point, along);
         var first = seam + (Mathf.RoundToInt((u - seam) / roll - .5f * rolls) + shift) * roll;
@@ -521,8 +694,9 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
         var mid = origin + n * .06f;
         if (!Ray(mid, Vector3.down, 3f, out floor) || !Ray(mid, Vector3.up, 4f, out ceiling)) return false;
         var room = ceiling.point.y - floor.point.y;
-        foreach (var b in bakes) if (Mathf.Abs(room - b.Room) <= HeightPlay) { fit = b; break; }
+        foreach (var b in bakes) if (fit == null && b is FrontRoomsWallDamageBake paperBake && Mathf.Abs(room - b.Room) <= HeightPlay) fit = paperBake;
         if (fit == null) return false;
+        found = fit;
         origin.y = floor.point.y;
         for (var k = 0; k < rolls; k++)
             if (!Whole(origin + along * ((k - .5f * rolls) * roll) + Vector3.up * fit.foot, along, n, roll, fit.height, true)) return false;
@@ -534,7 +708,45 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
                 if (Ray(origin + along * x + n * .05f + Vector3.up * y, n, fit.Reach + .1f, out hit) && !(hit.collider is CharacterController)) return false;
         foreach (var w in walls)
             if (Vector3.Dot(w.player.Frame.normal, n) > .9f && (w.player.Frame.origin - origin).sqrMagnitude < 4f * half * half) return false;
-        if (Hung(floor.collider.transform.parent, wall, origin, along, n, half, fit.Room)) return false;
+        if (Hung(floor.collider.transform.parent, wall, origin, along, n, half, fit.Room) || Hung(Owner(face), wall, origin, along, n, half, fit.Room)) return false;
+        frame = new FrontRoomsWallFrame { origin = origin, along = along, normal = n, floorY = floor.point.y, ceilingY = ceiling.point.y };
+        return true;
+    }
+
+    // A whole stretch of the office's painted board on this cell's face, as wide as the recording, its own joints where the recording's are (every
+    // 1.2 m of the wall's planar metres, FrontRoomsSurface's _FR_DETAIL), nothing hanging on it and the floor in front of it free.
+    bool FitsPaint(Face face, int shift, FrontRoomsWallPaintBake bake, bool mirrored, out FrontRoomsWallFrame frame, out FrontRoomsWallRecording found)
+    {
+        frame = default;
+        found = bake;
+        RaycastHit hit;
+        var from = world.CellCenter(face.cell) + Vector3.up * 1.4f;
+        if (!Ray(from, -face.inward, MapGrid.CellSize, out hit)) return false;
+        var n = Axis(hit.normal);
+        if (Vector3.Dot(n, face.inward) < .9f) return false;
+        var wall = world.WallPaperOf(face.cell);
+        if (wall == null || wall.IsKeywordEnabled("_FR_PRINT") || !wall.HasProperty(KindId) || Mathf.Abs(wall.GetVector(KindId).x - 1f) > .01f) return false;
+        const float Joints = 1.2f;
+        var along = Vector3.Cross(Vector3.up, n);
+        float u = Vector3.Dot(hit.point, along), phase = mirrored ? -bake.u0 : bake.u0, x0 = mirrored ? -bake.x1 : bake.x0, x1 = mirrored ? -bake.x0 : bake.x1;
+        var at = phase + (Mathf.RoundToInt((u - .5f * (x0 + x1) - phase) / Joints) + shift) * Joints;
+        var origin = hit.point + along * (at - u);
+        RaycastHit floor, ceiling;
+        var mid = origin + n * .06f;
+        if (!Ray(mid, Vector3.down, 3f, out floor) || !Ray(mid, Vector3.up, 5f, out ceiling)) return false;
+        origin.y = floor.point.y;
+        if (ceiling.point.y - floor.point.y < bake.y1 + .2f) return false;
+        const int Pieces = 4;
+        float w = (x1 - x0) / Pieces, h = bake.y1 - bake.y0 - .06f;
+        var foot = Vector3.up * (bake.y0 + .04f);
+        for (var k = 0; k < Pieces; k++) if (!Whole(origin + along * (x0 + k * w) + foot, along, n, w, h, true)) return false;
+        if (!Whole(origin + along * (x0 - .09f) + foot, along, n, .02f, h, false) || !Whole(origin + along * (x1 + .07f) + foot, along, n, .02f, h, false)) return false;
+        for (var x = x0 + .2f; x < x1; x += .45f)
+            for (var y = .16f; y < 1.2f; y += .5f)
+                if (Ray(origin + along * x + n * .05f + Vector3.up * y, n, bake.Reach + .1f, out hit) && !(hit.collider is CharacterController)) return false;
+        foreach (var k in walls)
+            if (Vector3.Dot(k.player.Frame.normal, n) > .9f && (k.player.Frame.origin - origin).sqrMagnitude < 4f * bake.HalfWidth * bake.HalfWidth) return false;
+        if (Hung(floor.collider.transform.parent, wall, origin, along, n, bake.HalfWidth, bake.y1) || Hung(Owner(face), wall, origin, along, n, bake.HalfWidth, bake.y1)) return false;
         frame = new FrontRoomsWallFrame { origin = origin, along = along, normal = n, floorY = floor.point.y, ceilingY = ceiling.point.y };
         return true;
     }
@@ -556,6 +768,14 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
         }
         drawn.Clear();
         return hung;
+    }
+
+    // The chunk that built this wall, when it is not the one of the floor before it: a sheet that hangs on a wall goes with the wall.
+    Transform Owner(Face face)
+    {
+        var chunk = FrontRoomsMapWorld.WallOwnerChunk(face.cell, face.beyond);
+        var root = chunk != MapGrid.ChunkOf(face.cell) ? world.ChunkRoot(chunk) : null;
+        return root != null ? root.transform : null;
     }
 
     static Vector3 Abs(Vector3 v) => new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
@@ -584,6 +804,7 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
     bool TickWalls(float dt, int tier, Transform eye)
     {
         var busy = false;
+        for (var i = walls.Count - 1; i >= 0; i--) if (walls[i].covers) Release(i, true);
         for (var i = 0; i < walls.Count; i++)
         {
             var w = walls[i];
@@ -612,7 +833,21 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
     // Four times a second: has the player seen it, and has he left since.
     void Look(Wall w, Transform eye)
     {
+        if (!w.player.Still) return;                      // seen is what came down, not a wall that is about to
         var f = w.player.Frame;
+        // a lost player's sheet has been hung on this stretch since: the paper that hangs there would hide it
+        var live = game != null && game.SheetDirector != null ? game.SheetDirector.Live : null;
+        if (live != null && live.root != null)
+        {
+            var d = live.input.position - f.origin;                // (its root stays at the chunk's origin)
+            if (Mathf.Abs(Vector3.Dot(d, f.normal)) < .15f && Mathf.Abs(Vector3.Dot(d, f.along)) < w.player.Recording.HalfWidth + .25f)
+            {
+                w.covers = true;
+                for (var k = 0; k < 6 && w.covers; k++)
+                    w.covers = FrontRoomsWallDamageAreas.Hidden(world, eye.position, f.origin + f.along * (1.4f * (k % 3 - 1)) + f.normal * .3f + Vector3.up * (k < 3 ? .3f : 1.7f));
+                if (w.covers) return;
+            }
+        }
         if (!w.seen)
         {
             var at = f.origin + f.along * (.75f * (Mathf.RoundToInt(now * 4f) % 3 - 1)) + f.normal * .3f + Vector3.up * .5f;
@@ -620,7 +855,7 @@ public sealed class FrontRoomsWallDamage : MonoBehaviour
             w.seen = d.sqrMagnitude < SeenWithin * SeenWithin && Vector3.Dot(d.normalized, eye.forward) > .6f && FrontRoomsSightLine.Clear(eye.position, at);
             return;
         }
-        if (w.player.Cleared || !w.player.Still) return;
+        if (w.player.Cleared) return;
         w.left = OutOfSight(f, eye) ? w.left + LookEvery : 0f;
         if (w.left >= LeftFor) w.player.ClearLanded();
     }

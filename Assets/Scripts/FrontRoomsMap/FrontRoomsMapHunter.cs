@@ -2547,7 +2547,8 @@ public sealed partial class FrontRoomsMapHunter
         var flat = Flat(position - sightFeet).magnitude;
         var cell = world.CellOf(position);
         // A97 item 6 (50_lamp_territory.md 2.6): in its own shed circuit within ShedLitReach its lens and the emergency pools light it.
-        RelayLit = LitBy(flat, LampW(world, cell)) || (flat <= ShedLitReach && world.IsShed(cell));
+        // A106: likewise in the dark FrontRoomsWarnLook makes round it (its lens light shows it there).
+        RelayLit = LitBy(flat, LampW(world, cell)) || (flat <= ShedLitReach && (world.IsShed(cell) || world.LookDark(cell)));
     }
 
     /// <summary>

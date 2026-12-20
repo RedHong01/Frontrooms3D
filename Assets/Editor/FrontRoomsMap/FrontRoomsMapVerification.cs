@@ -93,6 +93,12 @@ public static class FrontRoomsMapVerification
         Debug.Log("[FrontRoomsMap] EXIT planner per floor (" + exitSeconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s): " + ExitDetail(exits));
         Debug.Log("[FrontRoomsMap] " + FrontRulesSummary(exits));
         Debug.Log("[FrontRoomsMap] " + WidenedFloors(exits));
+        // Row 10 (2026-12-20): the rooms that end at doorways, only with the profile's doorRooms on (a room over its cap fails its seed above).
+        if (profile.generation != null && profile.generation.doorRooms)
+            Debug.Log("[FrontRoomsMap] rooms that end at doorways: " + report.seeds.Average(x => x.rooms).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " a seed, the largest "
+                + report.seeds.Max(x => x.largestRoom) + " of " + profile.generation.roomCells + " cells, the largest Tall hall " + report.seeds.Max(x => x.largestHall) + "; "
+                + report.seeds.Average(x => x.idleDoorways).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " of " + report.seeds.Average(x => x.arch).ToString("0", System.Globalization.CultureInfo.InvariantCulture)
+                + " doorways a seed have one room on both sides");
         Debug.Log("[FrontRoomsMap] " + RootPortCheck(profile, modules));
         var groupPass = StartGroup(profile, modules);
         // Run! rooms (L7): only with the profile's runRooms on; off, nothing here runs and no file is written.

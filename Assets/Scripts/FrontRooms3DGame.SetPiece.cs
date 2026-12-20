@@ -89,8 +89,8 @@ public sealed partial class FrontRooms3DGame
     const float SetPieceGlassCentreY = 1.175f, SetPieceGlassWidth = 1.37f, SetPieceGlassHeight = 1.62f;
 
     /// <summary>The beat's stages. 12-19 (CS1): S3's Charge and AtGlass sit between Stand and Ring on purpose, inside Walk..Leave,
-    /// which the first send's hold, the release hold and the lesson window read as ranges. Keep the order; tell 关卡设计 (the
-    /// release hold) and 躲藏 (the lesson window) before changing it.</summary>
+    /// which the first send's hold, the release hold, the lesson window and WarnStagedNow (the black and white) read as ranges. Keep the
+    /// order; tell 关卡设计 (the release hold), 躲藏 (the lesson window) and 游戏视觉 (FrontRoomsWarnLook) before changing it.</summary>
     public enum SetPieceStage { Off, Armed, Walk, Stand, Charge, AtGlass, Ring, Turn, ToPhone, Answer, Leave, Done, Skipped }
 
     /// <summary>Where the beat is (tools and tests).</summary>

@@ -24,6 +24,9 @@ public static class FrontRoomsDustShaft
     public const string ShaderResource = "Rendering/FrontRoomsDustShaft";
     /// <summary>The 2'x4' troffer's lens (L03, FrontRoomsTrofferKit), half sizes across (x) and along (z), metres.</summary>
     public const float TrofferLensHalfX = .27f, TrofferLensHalfZ = .56f;
+    /// <summary>The 2'x2' troffer's lens (L11, FrontRoomsTrofferKit.BuildSquare: 0.510 x 0.524 m), half sizes as L03's are taken
+    /// (15 mm past the lens's edge): Q2 hangs one shaft under each L11 of a pair (A111), not one L03 box over both.</summary>
+    public const float SquareLensHalfX = .27f, SquareLensHalfZ = .27f;
     /// <summary>How far below a troffer's lens its shaft's box reaches: 1.7 m, to about 1.2 m above the floor (ceiling
     /// 2.9 m; the light has fallen to a tenth at eye height).</summary>
     public const float TrofferShaftLength = 1.7f;

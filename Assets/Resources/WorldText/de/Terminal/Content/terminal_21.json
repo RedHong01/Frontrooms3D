@@ -37,7 +37,7 @@
       ],
       "body": [
         "Sie sind angemeldet. Das VISITOR-Telefon ist auf Sie eingetragen.",
-        "Der Weg zum AUSGANG dieser Etage ist jetzt auf Ihrem VISITOR.",
+        "Der Weg aus diesem Foyer ist jetzt auf Ihrem VISITOR.",
         "",
         "Als Nächstes: den Treppenschlüssel von seiner Platte neben der Brandmeldezentrale hinter diesem Posten nehmen,",
         "dann im Hauptmenü »Foyertür entriegeln« wählen.",
@@ -66,7 +66,7 @@
         "Die Foyertür lässt sich nur entriegeln, solange Sie den Treppenschlüssel halten.",
         "",
         "Der Treppenschlüssel ist der einzige Schlüssel dieser Etage. Er öffnet nur den AUSGANG.",
-        "Der Weg zum AUSGANG dieser Etage ist jetzt auf Ihrem VISITOR."
+        "Der Weg aus diesem Foyer ist jetzt auf Ihrem VISITOR."
       ],
       "sign": "Sicherheitsdienst"
     },

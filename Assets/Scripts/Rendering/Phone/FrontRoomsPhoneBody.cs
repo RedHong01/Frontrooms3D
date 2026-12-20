@@ -2955,6 +2955,30 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
         }
     }
 
+    static readonly ShaderTagId[] MaskTags = { new ShaderTagId("UniversalForward"), new ShaderTagId("UniversalForwardOnly"), new ShaderTagId("SRPDefaultUnlit") };
+    Matrix4x4 drawnView, drawnProj;
+    int drawnFrame = -1;
+
+    /// <summary>
+    /// The pixels of the phone drawn in hand this frame, for a later pass of the same camera that must leave it as it is (FrontRoomsWarnLook: the black and white lies on the place, and no depth
+    /// texture holds the phone): its renderers with the caller's material, and the view and projection it was drawn with (pre-warped for the film look's lens, so read the mask where that lens takes
+    /// its colour from). False: no phone in hand, nothing to leave out.
+    /// </summary>
+    internal static bool MaskList(RenderGraph graph, Camera camera, Material material, int shaderPass, out RendererListHandle list, out Matrix4x4 view, out Matrix4x4 proj)
+    {
+        list = default;
+        view = proj = Matrix4x4.identity;
+        var body = Current;
+        if (body == null || material == null || body.drawnFrame != Time.frameCount || body.cullFrame != Time.frameCount || body.cullCamera != camera) return false;
+        list = graph.CreateRendererList(new RendererListDesc(MaskTags, body.cull, camera)
+        {
+            layerMask = LayerBit, renderQueueRange = RenderQueueRange.all, sortingCriteria = SortingCriteria.CommonOpaque, overrideMaterial = material, overrideMaterialPassIndex = shaderPass,
+        });
+        view = body.drawnView;
+        proj = body.drawnProj;
+        return true;
+    }
+
     sealed class PhonePass : ScriptableRenderPass
     {
         public FrontRoomsPhoneBody body;
@@ -3178,6 +3202,9 @@ public sealed class FrontRoomsPhoneBody : MonoBehaviour
                 unjittered = body.prewarp ? Weighted(PostLink.Prewarp(body.frameNdc, data.post), body.prewarpWeight) * body.projMatrix : body.projMatrix;
                 // jittered as the camera is (STP's history expects every pixel there), only while the motion pass follows
                 data.proj = motion ? jitter * unjittered : unjittered;
+                body.drawnView = data.view;
+                body.drawnProj = data.proj;
+                body.drawnFrame = Time.frameCount;
                 data.camView = cameraData.GetViewMatrix();
                 data.camProj = cameraData.GetProjectionMatrix();
                 data.dim = body.dimNow;

@@ -21,7 +21,26 @@ using UnityEngine;
 ///   P1  pose envelope (BakeMesh of LOD0): low / std / tall x neck long / face +0.3: the ceiling pin (top within
 ///       0.05 m under the ceiling), PressesCeiling, the lens height bands
 ///   D1  door sequence: DoorSqueeze 0 -> 1 -> 0 while walking: door weight 1, phase approaching -> leaving, back to 0
-///   C1  the catch at 0.7 m: the lens >= 0.30 m and every LOD0 vertex >= 0.15 m from the camera
+///   C1  the catch (clip pass 12-19): straight at 0.40 / 0.55 / 0.70 / 1.30 m, from the side (45 and 90 deg), in a 2.4 m room
+///       and at crouched eyes (0.95 / 0.50 m): the lens >= 0.29 m and every LOD0 vertex >= 0.188 m from the camera (the near
+///       rectangle reaches 0.183 m on 32:9 at near 0.06)
+///   C2  a camera inside the body (the player standing in it): the body stands off until every LOD0 vertex is >= 0.188 m away
+///   P2  the found pull-out never clips (desk with the D-B eye from its place on the eye's line and from 0.60 m beside it, the old
+///       closet's yanked leaf, the steel wardrobe as FrontRoomsHideCloset builds it, a storage corner; 2.9 and 2.4 m; the places and
+///       targets of FrontRoomsHideSpots.RelayAnchor and FrontRooms3DGame.HidePullTargetFor): every LOD0 vertex >= 0.188 m and every
+///       glove vertex >= 0.28 m from the hidden eye, none inside the spot's parts (colliders, the render-only jambs, the wardrobe's
+///       doors whole with their louvres), the boots on the floor, the gloves over it, the full reach
+///   W1  V3: an arm that would stand in a collider beside it (the yanked leaf by the hanging glove, 2.4 m room) turns off it
+///   W3  the same off a wall of the map's one chunk collider, its ceiling leaving the Listen glove on the tile
+///   W2  V5d: the stand-back: a partition and a wall ahead, no LOD0 vertex inside them
+///   G4  no allocation with every guard working (a near camera, a pull-out, colliders, physics on)
+///   K1  a caster chair shoved at 1 m/s rolls 0.2-0.45 m on the carpet and settles; one Pushed, no Bumped
+///   K2  shoved at 2 m/s at a wall it stops short of it (never inside), bumps, and rolls back a little
+///   K3  the player's controller walking into a chair pushes it ahead, never more than 2 cm inside it
+///   K4  the Relay walking into a chair: its legs push it, no leg vertex more than 2 cm inside it
+///   K5  the Relay's shove: a chair between it and the spot is swept out of the corridor by the boot on its side (no arm vertex in
+///       the chair; the boot at most 5 cm into its coarse box at the base)
+///   K6  no allocation while chairs roll, a player pushes and the Relay walks among them
 ///   L1  photosafety: a hostile 60 s state script: <= 3 transitions (>= 10 % of full) in any sliding 1 s window,
 ///       for the lens and for the light
 ///   L2  Reduce Flashing: every swing of 10 % or more lasts >= 0.5 s
@@ -75,7 +94,27 @@ public static class FrontRoomsRelayRigTests
             Run("A3 fallback: useProductionBody off", A3Fallback);
             Run("P1 pose envelope: ceiling pin, PressesCeiling, lens heights", P1Envelope);
             Run("D1 door sequence from DoorSqueeze", D1Door);
-            Run("C1 the catch at 0.7 m: camera clearance", C1Catch);
+            Run("C1 the catch: camera clearance, 0.40-1.30 m, side, 2.4 m room, crouched eyes", C1Catch);
+            Run("C2 a camera inside the body: the stand-off", C2Inside);
+            Run("P2 the found pull-out never clips (desk, closet, wardrobe, corner; 2.9 / 2.4 m)", P2PullOut);
+            Run("W1 an arm off a collider beside it (the yanked leaf, V3)", W1ArmOffLeaf);
+            Run("W2 the stand-back from a partition and a wall ahead (V5d)", W2StandBack);
+            Run("W3 an arm off a wall of the chunk's collider, the glove still on the tile", W3ChunkWall);
+            Run("W4 a closet's door pulled open in front of it swings clear of it", W4DoorSwing);
+            Run("W5 walking past a panel's end: no arm in it, no arm jumps", W5PanelEnd);
+            Run("W6 the door break: every blow lands on the leaf", W6BreakDoor);
+            Run("W7 a catch beside a wall or in a corner: no arm jumps", W7CatchByWall);
+            Run("F1 the boots on the carpet at every ceiling, standing and walking", F1Boots);
+            Run("G4 no allocation with every guard working", G4AllocGuards);
+            Run("K1 a caster chair rolls and stops on the carpet", K1Roll);
+            Run("K2 a chair at a wall: stops short, bumps", K2Wall);
+            Run("K3 the player's body pushes a chair", K3PlayerPush);
+            Run("K4 the Relay's legs push a chair", K4RelayLegs);
+            Run("K5 the Relay shoves a chair out of its way", K5Shove);
+            Run("K6 no allocation with chairs rolling", K6AllocChairs);
+            Run("K7 a door's leaf pushes a chair out of its way", K7Leaf);
+            Run("K8 walking along desks into a chair wedged against them", K8Wedged);
+            Run("K9 through a doorway with a chair standing in it", K9Doorway);
             Run("L1 photosafety: <= 3 transitions per sliding 1 s", () => L1Photosafe(false));
             Run("L2 Reduce Flashing: swings last >= 0.5 s", () => L1Photosafe(true));
             Run("L3 no radar: camera at 2 m vs 30 m", L3NoRadar);
@@ -132,9 +171,21 @@ public static class FrontRoomsRelayRigTests
             pass = false;
             detail = "FAIL exception " + e.GetType().Name + ": " + e.Message + " " + e.StackTrace;
         }
+        ResetShared();
         Results.Add(new Result { name = name, pass = pass, detail = detail });
         Log.AppendLine((pass ? "PASS " : "FAIL ") + name + " :: " + detail);
         Debug.Log("[RelayRigTests] " + (pass ? "PASS " : "FAIL ") + name + " :: " + detail);
+    }
+
+    // After every check (the clip pass, 12-19): a check that failed or threw leaves no viewer, physics flag, player or object behind.
+    static void ResetShared()
+    {
+        FrontRoomsRelayBody.ViewerOverride = null;
+        FrontRoomsRelayBody.PhysicsInEditMode = false;
+        FrontRoomsCasterChair.PlayerOverride = null;
+        FrontRoomsCasterChair.PlayerVelocityOverride = null;
+        FrontRoomsCasterChair.InEditMode = false;
+        foreach (var go in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects()) UnityEngine.Object.DestroyImmediate(go);
     }
 
     static string Q(string s) => "\"" + (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", " ") + "\"";
@@ -344,28 +395,1379 @@ public static class FrontRoomsRelayRigTests
     {
         var lines = new List<string>();
         var fails = new List<string>();
-        foreach (var face in new[] { 0f, 1f })
-            foreach (var dist in new[] { .7f, 1.3f })
+        // h, face, distance, bearing (deg off the facing), eye height
+        var cases = new[]
+        {
+            new[] { 2.9f, 0f, .40f, 0f, 1.62f }, new[] { 2.9f, 0f, .55f, 0f, 1.62f }, new[] { 2.9f, 0f, .70f, 0f, 1.62f }, new[] { 2.9f, 0f, 1.30f, 0f, 1.62f },
+            new[] { 2.9f, 1f, .40f, 0f, 1.62f }, new[] { 2.9f, 1f, .70f, 0f, 1.62f }, new[] { 2.9f, 1f, 1.30f, 0f, 1.62f },
+            new[] { 2.9f, 0f, .55f, 45f, 1.62f }, new[] { 2.9f, 0f, .70f, 90f, 1.62f }, new[] { 2.9f, 0f, .55f, -90f, 1.62f },
+            new[] { 2.4f, 0f, .70f, 0f, 1.62f }, new[] { 2.4f, 0f, .40f, 0f, 1.62f },
+            new[] { 2.9f, 0f, .70f, 0f, .95f }, new[] { 2.9f, 0f, .70f, 0f, .50f }, new[] { 2.4f, 0f, .70f, 0f, .95f },
+            new[] { 2.4f, 0f, .50f, -45f, 1.62f },
+        };
+        foreach (var c in cases)
+        {
+            var rig = NewRig();
+            var body = BodyOf(rig);
+            var cam = new GameObject("viewer").transform;
+            FrontRoomsRelayBody.ViewerOverride = cam;
+            rig.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            var dir = Quaternion.AngleAxis(c[3], Vector3.up) * Vector3.forward;
+            cam.position = dir * c[2] + Vector3.up * c[4];
+            cam.rotation = Quaternion.LookRotation(-dir);
+            Settle(rig, c[0], c[1], FrontRoomsRelayRig.MotionState.Run, 2f);
+            BakeTop(body, out var minDist, cam.position);
+            var lensDist = Vector3.Distance(body.LensWorld, cam.position);
+            // never thrown back further than the near catch needs (0.14 m at most in the FK at 0.40 m and more; past every vertex at
+            // once it was 0.90 m for the side catch in a low room)
+            var ok = lensDist >= .29f && minDist >= .188f && body.StandOffNow <= .40f;
+            var tag = "h " + F(c[0]) + " face " + F(c[1]) + " d " + F(c[2]) + " at " + c[3].ToString("0", IC) + " deg eye " + F(c[4]);
+            if (!ok) fails.Add(tag + ": lens " + F(lensDist) + " min vertex " + F(minDist) + " stand-off " + F(body.StandOffNow));
+            lines.Add(tag + ": lens " + F(lensDist) + ", nearest " + F(minDist) + ", head push " + F(body.HeadPush) + ", stand-off " + F(body.StandOffNow));
+            FrontRoomsRelayBody.ViewerOverride = null;
+            UnityEngine.Object.DestroyImmediate(cam.gameObject);
+            Kill(rig);
+        }
+        return (fails.Count == 0 ? "" : "FAIL " + string.Join("; ", fails) + " | ") + string.Join(" | ", lines);
+    }
+
+    // ------------------------------------------------------------------ clip pass 12-19 (C2, P2, W1, W2, G4)
+    static Mesh clipMesh;
+    static readonly List<Vector3> ClipVerts = new List<Vector3>();
+
+    // LOD0 baked to world (as BakeTop), into ClipVerts
+    static void BakeWorld(FrontRoomsRelayBody body)
+    {
+        if (clipMesh == null) clipMesh = new Mesh();
+        ClipVerts.Clear();
+        foreach (var r in body.Renderers)
+        {
+            if (!r.name.EndsWith("_LOD0", StringComparison.Ordinal)) continue;
+            r.BakeMesh(clipMesh, true);
+            var m = r.transform.localToWorldMatrix;
+            var vs = clipMesh.vertices;
+            for (var i = 0; i < vs.Length; i++) ClipVerts.Add(m.MultiplyPoint3x4(vs[i]));
+            return;
+        }
+    }
+
+    // per LOD0 vertex, its dominant bone's kind: 1 glove (hand, fingers, thumb), 2 leg (thigh, shin, foot, toe), 3 arm (the rest of it), 0 other
+    static int[] VertexKinds(FrontRoomsRelayBody body)
+    {
+        foreach (var r in body.Renderers)
+        {
+            if (!r.name.EndsWith("_LOD0", StringComparison.Ordinal)) continue;
+            var w = r.sharedMesh.boneWeights;
+            var bones = r.bones;
+            var kinds = new int[w.Length];
+            for (var i = 0; i < w.Length; i++)
             {
+                var b = w[i].boneIndex0;
+                var n = b >= 0 && b < bones.Length && bones[b] != null ? bones[b].name : "";
+                if (n.StartsWith("hand_", StringComparison.Ordinal) || n.StartsWith("fingers_", StringComparison.Ordinal) || n.StartsWith("thumb_", StringComparison.Ordinal)) kinds[i] = 1;
+                else if (n.StartsWith("thigh_", StringComparison.Ordinal) || n.StartsWith("shin_", StringComparison.Ordinal) || n.StartsWith("foot_", StringComparison.Ordinal) || n.StartsWith("toe_", StringComparison.Ordinal)) kinds[i] = 2;
+                else if (n.StartsWith("upperarm_", StringComparison.Ordinal) || n.StartsWith("forearm", StringComparison.Ordinal)) kinds[i] = 3;
+            }
+            return kinds;
+        }
+        return new int[0];
+    }
+
+    // how deep a world point is inside a box (> 0 inside, metres to its nearest face)
+    static float Inside(BoxCollider b, Vector3 w)
+    {
+        var l = b.transform.InverseTransformPoint(w) - b.center;
+        var h = b.size * .5f;
+        return Mathf.Min(h.x - Mathf.Abs(l.x), Mathf.Min(h.y - Mathf.Abs(l.y), h.z - Mathf.Abs(l.z)));
+    }
+
+    static BoxCollider Box(GameObject root, string name, Vector3 centre, Vector3 size, Quaternion rot, bool collider)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(root.transform, false);
+        go.transform.SetPositionAndRotation(centre, rot);
+        var b = go.AddComponent<BoxCollider>();
+        b.size = size;
+        b.enabled = collider;   // a render-only part: measured, never seen by the guard
+        return b;
+    }
+
+    static string C2Inside()
+    {
+        var lines = new List<string>();
+        var fails = new List<string>();
+        foreach (var s in new[] { FrontRoomsRelayRig.MotionState.IdleListen, FrontRoomsRelayRig.MotionState.Walk, FrontRoomsRelayRig.MotionState.Search })
+        {
+            var rig = NewRig();
+            var body = BodyOf(rig);
+            var cam = new GameObject("viewer").transform;
+            FrontRoomsRelayBody.ViewerOverride = cam;
+            rig.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            // the player's eye at the Relay's own feet (r2 2.4: LEAVE into it at the stand point), looking at the spot
+            cam.position = new Vector3(0f, 1.65f, .03f);
+            cam.rotation = Quaternion.LookRotation(Vector3.forward);
+            Settle(rig, 2.9f, 0f, s, 1f);
+            BakeTop(body, out var minDist, cam.position);
+            var ok = minDist >= .188f;
+            if (!ok) fails.Add(s + ": min vertex " + F(minDist));
+            lines.Add(s + ": nearest " + F(minDist) + " m, stand-off " + F(body.StandOffNow) + " m");
+            FrontRoomsRelayBody.ViewerOverride = null;
+            UnityEngine.Object.DestroyImmediate(cam.gameObject);
+            Kill(rig);
+        }
+        return (fails.Count == 0 ? "" : "FAIL " + string.Join("; ", fails) + " | ") + string.Join(" | ", lines);
+    }
+
+    sealed class PullCase
+    {
+        public string name;
+        public bool desk;
+        public float seconds, h;
+        public Vector3 eye, hide, anchor, target;
+        public GameObject root;
+        public readonly List<BoxCollider> boxes = new List<BoxCollider>();
+    }
+
+    // The spots as the clip audit measured them (r2/r3; W/structures_assets/relay_clip/fk/pull.py): world = the spot's own frame.
+    static PullCase DeskCase(float h, float aside)
+    {
+        var c = new PullCase { name = "desk D-B" + (aside != 0f ? " from " + F(aside) + " m beside" : "") + " h " + F(h), desk = true, seconds = 1.6f, h = h };
+        c.root = new GameObject("P2 desk");
+        var id = Quaternion.identity;
+        // Kit_OfficeDesk's parts (FrontRoomsHideDress.PartCentres / PartSizes), the knee opening facing +z
+        c.boxes.Add(Box(c.root, "top", new Vector3(0f, .725f, 0f), new Vector3(1.524f, .03f, .762f), id, true));
+        c.boxes.Add(Box(c.root, "pedestal", new Vector3(-.492f, .355f, .071f), new Vector3(.38f, .71f, .56f), id, true));
+        c.boxes.Add(Box(c.root, "modesty", new Vector3(0f, .496f, -.333f), new Vector3(1.42f, .33f, .02f), id, true));
+        foreach (var lx in new[] { .712f, -.712f })
+            foreach (var lz in new[] { .331f, -.331f })
+                c.boxes.Add(Box(c.root, "leg", new Vector3(lx, .363f, lz), new Vector3(.04f, .71f, .04f), id, true));
+        c.boxes.Add(Box(c.root, "apron", new Vector3(.197f, .688f, .327f), new Vector3(.99f, .045f, .025f), id, true));
+        c.boxes.Add(Box(c.root, "brace", new Vector3(.20f, .699f, -.002f), new Vector3(.030f, .022f, .6325f), id, true));   // a collider in main since 12-19
+        c.boxes.Add(Box(c.root, "cubicle panel", new Vector3(0f, .76f, -.381f - .012f - .02f), new Vector3(5f, 1.52f, .04f), id, true));
+        Box(c.root, "floor", new Vector3(0f, -.05f, 0f), new Vector3(10f, .1f, 10f), id, true);
+        c.hide = new Vector3(.419f, 0f, .110f);
+        c.eye = c.hide + Vector3.up * .50f;
+        // FrontRoomsHideSpots.RelayAnchor: 1.00 m in front of the desk's front, on the eye's line or up to 0.60 m beside it;
+        // FrontRooms3DGame.HidePullTargetFor: 0.05 m in front of it, 0.40 m up (both the clip review's F6 / F9)
+        c.anchor = new Vector3(.419f + aside, 0f, .381f + 1.00f);
+        c.target = new Vector3(.419f, .40f, .381f + .05f);
+        return c;
+    }
+
+    static PullCase ClosetCase(float h)
+    {
+        var c = new PullCase { name = "closet (leaf 100 deg, F9 1.15 m out, 0.45 m off) h " + F(h), desk = false, seconds = 1.4f, h = h };
+        c.root = new GameObject("P2 closet");
+        var id = Quaternion.identity;
+        // closet-local, +z out of its front toward the room; the hinge on the left as seen from the room (closet-local x -0.31)
+        var a = 100f * Mathf.Deg2Rad;
+        var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));      // the shut leaf runs +x from the hinge; open, it swings out to +z
+        var hinge = new Vector3(-.31f, 0f, 0f);
+        var leafRot = Quaternion.LookRotation(Vector3.Cross(Vector3.up, d), Vector3.up);
+        c.boxes.Add(Box(c.root, "door leaf", hinge + d * .307f + Vector3.up * .985f, new Vector3(.614f, 1.95f, .044f), leafRot, true));
+        c.boxes.Add(Box(c.root, "jamb hinge (render only)", new Vector3(-.33f, 1.0f, -.02f), new Vector3(.04f, 2.0f, .06f), id, false));
+        c.boxes.Add(Box(c.root, "jamb latch (render only)", new Vector3(.33f, 1.0f, -.02f), new Vector3(.04f, 2.0f, .06f), id, false));
+        c.boxes.Add(Box(c.root, "head", new Vector3(0f, 2.0f, -.02f), new Vector3(.80f, .06f, .06f), id, true));
+        c.boxes.Add(Box(c.root, "front L", new Vector3(-.55f, 1.0f, -.025f), new Vector3(.40f, 2.0f, .05f), id, true));
+        c.boxes.Add(Box(c.root, "front R", new Vector3(.55f, 1.0f, -.025f), new Vector3(.40f, 2.0f, .05f), id, true));
+        Box(c.root, "floor", new Vector3(0f, -.05f, 0f), new Vector3(10f, .1f, 10f), id, true);
+        c.hide = new Vector3(0f, 0f, -.14f);
+        c.eye = c.hide + Vector3.up * .95f;
+        c.anchor = new Vector3(.45f, 0f, 1.15f);
+        c.target = new Vector3(0f, .65f, .20f);
+        return c;
+    }
+
+    // The steel wardrobe (Red 12-19 18:37, H-A) as the game has it: FrontRoomsHideCloset's own boxes (both doors, the jambs, head and
+    // base, sides, back, top and shelf), its moving door pulled 100 degrees open, the Relay at the first of its places and the hands'
+    // target as the game gives them. Its louvres have no collider: each door is measured whole besides, as it is drawn.
+    static PullCase WardrobeCase(float h)
+    {
+        var c = new PullCase { desk = false, seconds = 1.4f, h = h };
+        c.root = new GameObject("P2 wardrobe");
+        Box(c.root, "floor", new Vector3(0f, -.05f, 0f), new Vector3(10f, .1f, 10f), Quaternion.identity, true);
+        var closet = FrontRoomsHideCloset.Build(c.root.transform, Pose.identity);
+        closet.SetOpen(1f, 0f);
+        foreach (var b in closet.GetComponentsInChildren<BoxCollider>()) if (b.enabled) c.boxes.Add(b);
+        c.boxes.Add(WholeDoor(closet.Leaf));
+        c.boxes.Add(WholeDoor(closet.transform.Find("leaf fixed")));
+        // its hide spot, as FrontRoomsHideSpots.ClosetSpotOf makes it (that one needs a map)
+        var cell = new FrontRooms.Map.GridCoord(0, 0);
+        var spot = new FrontRoomsHideSpot(0, FrontRoomsHideKind.Closet, cell, cell, Vector3.forward * FrontRoomsHideSpots.ClosetStandOut, closet.HideLocal, Vector3.forward,
+            FrontRoomsHideSpots.ClosetEyeHeight, new Bounds(Vector3.up, Vector3.one * 2f), "P2 wardrobe", false, Pose.identity, closet);
+        c.hide = spot.HidePoint;
+        c.eye = c.hide + Vector3.up * spot.EyeHeight;
+        c.anchor = FrontRoomsHideSpots.RelayAnchor(spot);
+        c.target = FrontRooms3DGame.HidePullTargetFor(spot);
+        c.name = "steel wardrobe (its door 100 deg, the Relay at x " + F(c.anchor.x) + " z " + F(c.anchor.z) + ", the hands to x " + F(c.target.x) + " z " + F(c.target.z) + ") h " + F(h);
+        return c;
+    }
+
+    // A wardrobe's door whole, as it is drawn (its louvres have no collider): measured, never seen by a guard. It turns with the door.
+    static BoxCollider WholeDoor(Transform door)
+    {
+        var low = Vector3.one * 9f;
+        var high = -low;
+        foreach (var b in door.GetComponents<BoxCollider>())
+        {
+            low = Vector3.Min(low, b.center - b.size * .5f);
+            high = Vector3.Max(high, b.center + b.size * .5f);
+        }
+        return Box(door.gameObject, door.name + " whole", door.TransformPoint((low + high) * .5f), high - low, door.rotation, false);
+    }
+
+    static PullCase CornerCase(float h)
+    {
+        var c = new PullCase { name = "storage corner h " + F(h), desk = false, seconds = 1.4f, h = h };
+        c.root = new GameObject("P2 corner");
+        var id = Quaternion.identity;
+        c.boxes.Add(Box(c.root, "wall x", new Vector3(-.05f, 1.4f, 1.5f), new Vector3(.1f, 2.8f, 3f), id, true));
+        c.boxes.Add(Box(c.root, "wall z", new Vector3(1.5f, 1.4f, -.05f), new Vector3(3f, 2.8f, .1f), id, true));
+        Box(c.root, "floor", new Vector3(0f, -.05f, 0f), new Vector3(10f, .1f, 10f), id, true);
+        var o = new Vector3(1f, 0f, 1f).normalized;
+        c.hide = new Vector3(.55f, 0f, .55f);
+        c.eye = c.hide + Vector3.up * .95f;
+        c.anchor = c.hide + o * 1.10f;
+        c.target = c.hide + o * .35f + Vector3.up * .55f;
+        return c;
+    }
+
+    static string P2PullOut()
+    {
+        var lines = new List<string>();
+        var fails = new List<string>();
+        var cases = new List<Func<PullCase>> { () => DeskCase(2.9f, 0f), () => DeskCase(2.4f, 0f), () => DeskCase(2.3f, .40f), () => DeskCase(2.9f, -.60f), () => DeskCase(2.9f, .60f), () => ClosetCase(2.9f), () => ClosetCase(2.4f),
+            () => WardrobeCase(2.9f), () => WardrobeCase(2.4f), () => CornerCase(2.9f) };
+        FrontRoomsRelayBody.PhysicsInEditMode = true;
+        try
+        {
+            foreach (var make in cases)
+            {
+                var c = make();
+                Physics.SyncTransforms();
                 var rig = NewRig();
                 var body = BodyOf(rig);
+                var kinds = VertexKinds(body);
                 var cam = new GameObject("viewer").transform;
                 FrontRoomsRelayBody.ViewerOverride = cam;
-                rig.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-                // the map's catch: the player's capsule centre `dist` m from the nav axis, eye 1.62 m
-                cam.position = new Vector3(0f, 1.62f, dist);
-                cam.rotation = Quaternion.LookRotation(-Vector3.forward);
-                Settle(rig, 2.9f, face, FrontRoomsRelayRig.MotionState.Run, 2f);
-                BakeTop(body, out var minDist, cam.position);
-                var lensDist = Vector3.Distance(body.LensWorld, cam.position);
-                var ok = lensDist >= .29f && minDist >= .145f;
-                if (!ok) fails.Add("face " + face + " dist " + dist + ": lens " + F(lensDist) + " min vertex " + F(minDist));
-                lines.Add("catch " + F(dist) + " face " + F(face) + ": lens " + F(lensDist) + " m, nearest vertex " + F(minDist) + " m, pull " + F(body.Clearance) + " m, lens y " + F(body.LensWorld.y));
+                var face = c.hide - c.anchor;
+                face.y = 0f;
+                rig.transform.SetPositionAndRotation(c.anchor, Quaternion.LookRotation(face));
+                cam.position = c.eye;
+                cam.rotation = Quaternion.LookRotation(-face);
+                rig.PullOut = -1f;
+                Settle(rig, c.h, 0f, FrontRoomsRelayRig.MotionState.IdleListen, 1f);
+                float near = 9f, nearGlove = 9f, deepest = -9f, feet = 9f, gloveLow = 9f, keptL = 1f, keptR = 1f;
+                float nearU = 0f, gloveU = 0f, deepU = 0f;
+                float offL = 9f, offR = 9f, upL = 0f, upR = 0f;   // at the grab: each hand from where it reaches (PullSide to its side), and its height
+                var deepName = "-";
+                var n = Mathf.RoundToInt(c.seconds / Dt);
+                for (var i = 0; i <= n; i++)
+                {
+                    var u = i / (float)n;
+                    rig.PullOut = u;
+                    rig.PullLow = c.desk;
+                    rig.PullTarget = c.target;
+                    rig.TickAnimation(Dt, FrontRoomsRelayRig.MotionState.IdleListen, false, 1f);
+                    // at the opening from the grab on (u 0.30): before it the hanging arm may touch an open leaf beside it
+                    if (u >= .30f) { keptL = Mathf.Min(keptL, body.PullReachLeft); keptR = Mathf.Min(keptR, body.PullReachRight); }
+                    if (u >= .28f && u <= .44f)
+                    {
+                        var across = rig.transform.right * FrontRoomsRelayBody.PullSide;
+                        var hl = rig.transform.TransformPoint(body.BoneModel("hand_L"));
+                        var hr = rig.transform.TransformPoint(body.BoneModel("hand_R"));
+                        var dl = Vector3.Distance(hl, c.target - across);
+                        var dr = Vector3.Distance(hr, c.target + across);
+                        if (dl < offL) { offL = dl; upL = hl.y; }
+                        if (dr < offR) { offR = dr; upR = hr.y; }
+                    }
+                    if (i % 2 != 0 && i != n) continue;
+                    BakeWorld(body);
+                    for (var v = 0; v < ClipVerts.Count; v++)
+                    {
+                        var w = ClipVerts[v];
+                        var k = v < kinds.Length ? kinds[v] : 0;
+                        var d = (w - c.eye).magnitude;
+                        if (d < near) { near = d; nearU = u; }
+                        if (k == 1 && d < nearGlove) { nearGlove = d; gloveU = u; }
+                        if (k == 2) feet = Mathf.Min(feet, w.y);
+                        if (k == 1) gloveLow = Mathf.Min(gloveLow, w.y);
+                        foreach (var b in c.boxes)
+                        {
+                            var dep = Inside(b, w);
+                            if (dep > deepest) { deepest = dep; deepU = u; deepName = b.name; }
+                        }
+                    }
+                }
+                // the hands really get there: within 0.36 m of what each reaches for (the gloves stop 0.30 m from the eye), under the desk's top
+                var ok = near >= .188f && nearGlove >= .28f && deepest <= .005f && feet >= -.03f && gloveLow >= 0f && keptL >= .7f && keptR >= .7f
+                    && offL <= .36f && offR <= .36f && (!c.desk || upL <= .55f && upR <= .55f);
+                var line = c.name + ": nearest " + F(near) + " (u " + F(nearU) + "), glove " + F(nearGlove) + " (u " + F(gloveU) + "), deepest in a part " + F(deepest) + " (" + deepName + ", u " + F(deepU) + "), boots " + F(feet) + ", gloves over the floor " + F(gloveLow) + ", reach kept L " + F(keptL) + " R " + F(keptR);
+                line += ", the hands " + F(offL) + " / " + F(offR) + " m from what they reach for, " + F(upL) + " / " + F(upR) + " m up";
+                lines.Add(line);
+                if (!ok) fails.Add(line);
                 FrontRoomsRelayBody.ViewerOverride = null;
                 UnityEngine.Object.DestroyImmediate(cam.gameObject);
                 Kill(rig);
+                UnityEngine.Object.DestroyImmediate(c.root);
             }
+        }
+        finally { FrontRoomsRelayBody.PhysicsInEditMode = false; }
         return (fails.Count == 0 ? "" : "FAIL " + string.Join("; ", fails) + " | ") + string.Join(" | ", lines);
+    }
+
+    // Between two room poses (2.4 to 2.9 m, 4.0 to 5.2 m, a deep lamp over the body) the mix of both left the boots up to 49 mm under
+    // the carpet (the clip probe, 12-19 22:5x: 47 mm at the desks).
+    // A divider panel (1.52 m and 1.65 m tall) across its way, its end 0.32-0.60 m off its line, to either side: the gloves and the elbows
+    // never move further in a frame than an arm that turns back at twice TuckBackSpeed does.
+    static string W5PanelEnd()
+    {
+        var lines = new List<string>();
+        var fails = new List<string>();
+        FrontRoomsRelayBody.PhysicsInEditMode = true;
+        try
+        {
+            foreach (var h in new[] { 2.4f, 2.9f })
+                foreach (var tall in new[] { 1.52f, 1.65f })
+                    foreach (var off in new[] { .34f, .42f, .52f })
+                        foreach (var side in new[] { 1f, -1f })
+                        {
+                            var root = new GameObject("W5 room");
+                            Box(root, "floor", new Vector3(0f, -.05f, 0f), new Vector3(20f, .1f, 20f), Quaternion.identity, true);
+                            Box(root, "panel", new Vector3(side * (off + .762f), tall * .5f, 0f), new Vector3(1.524f, tall, .064f), Quaternion.identity, true);
+                            Physics.SyncTransforms();
+                            var rig = NewRig();
+                            var body = BodyOf(rig);
+                            rig.transform.SetPositionAndRotation(new Vector3(0f, 0f, -2.6f), Quaternion.identity);
+                            Settle(rig, h, 0f, FrontRoomsRelayRig.MotionState.Walk, .3f);
+                            var bones = new[] { "hand_L", "hand_R", "forearm_L", "forearm_R" };
+                            var was = new Vector3[bones.Length];
+                            for (var k = 0; k < bones.Length; k++) was[k] = body.BoneModel(bones[k]);
+                            var most = 0f;
+                            var at = "";
+                            for (var i = 0; i < 110; i++)
+                            {
+                                rig.transform.position += Vector3.forward * (2.6f * Dt);
+                                Physics.SyncTransforms();
+                                rig.TickAnimation(Dt, FrontRoomsRelayRig.MotionState.Walk, true, 1f);
+                                for (var k = 0; k < bones.Length; k++)
+                                {
+                                    var p = body.BoneModel(bones[k]);
+                                    var d = (p - was[k]).magnitude;
+                                    was[k] = p;
+                                    if (d <= most) continue;
+                                    most = d;
+                                    at = bones[k] + " " + F(rig.transform.position.z) + " m from it, tuck L " + F(body.ArmTuckLeft) + " R " + F(body.ArmTuckRight);
+                                }
+                            }
+                            var line = "h " + F(h) + " panel " + F(tall) + " off " + F(side * off) + ": " + F(most) + " m in a frame (" + at + ")";
+                            lines.Add(line);
+                            if (most > .26f) fails.Add(line);   // 10 deg a frame of an arm 1.1 m long, and its own swing
+                            Kill(rig);
+                            UnityEngine.Object.DestroyImmediate(root);
+                        }
+        }
+        finally { FrontRoomsRelayBody.PhysicsInEditMode = false; }
+        return (fails.Count == 0 ? "" : "FAIL " + string.Join("; ", fails) + " | ") + string.Join(" | ", lines);
+    }
+
+    // It hammers a shut leaf 0.45 m ahead of its feet (the hunter's place), the wall over the door as the map has it, both room heights: at
+    // each blow the right glove's front is at the leaf's face, never through it, and the arm never jumps.
+    static string W6BreakDoor()
+    {
+        var lines = new List<string>();
+        var fails = new List<string>();
+        FrontRoomsRelayBody.PhysicsInEditMode = true;
+        try
+        {
+            foreach (var h in new[] { 2.4f, 2.6f, 2.9f })
+            {
+                var root = new GameObject("W6 room");
+                Box(root, "floor", new Vector3(0f, -.05f, 0f), new Vector3(20f, .1f, 20f), Quaternion.identity, true);
+                var leaf = Box(root, "Door leaf", new Vector3(0f, 1.02f, .475f), new Vector3(.91f, 2.04f, .05f), Quaternion.identity, true);
+                Box(root, "wall over", new Vector3(0f, (2.1f + h) * .5f, .475f), new Vector3(3f, h - 2.1f, .12f), Quaternion.identity, true);
+                Box(root, "wall left", new Vector3(-.98f, h * .5f, .475f), new Vector3(1f, h, .12f), Quaternion.identity, true);
+                Box(root, "wall right", new Vector3(.98f, h * .5f, .475f), new Vector3(1f, h, .12f), Quaternion.identity, true);
+                Physics.SyncTransforms();
+                var rig = NewRig();
+                var body = BodyOf(rig);
+                var kinds = VertexKinds(body);
+                // it walks up to the door and starts at once
+                rig.transform.SetPositionAndRotation(new Vector3(0f, 0f, -2.6f), Quaternion.identity);
+                Settle(rig, h, 0f, FrontRoomsRelayRig.MotionState.Walk, .3f);
+                for (var i = 1; i <= 60; i++)
+                {
+                    rig.transform.position = new Vector3(0f, 0f, -2.6f * (1f - i / 60f));
+                    Physics.SyncTransforms();
+                    rig.TickAnimation(Dt, FrontRoomsRelayRig.MotionState.Walk, true, 1f);
+                }
+                var worstGap = -9f;
+                var top = -9f;
+                var deepest = -9f;
+                var most = 0f;
+                var was = body.BoneModel("hand_R");
+                for (var blow = 0; blow < 4; blow++)
+                    for (var i = 0; i < 54; i++)
+                    {
+                        if (i == 0) rig.DoorBlow(blow, 5);
+                        rig.TickAnimation(Dt, FrontRoomsRelayRig.MotionState.BreakDoor, false, 1f);
+                        var p = body.BoneModel("hand_R");
+                        most = Mathf.Max(most, (p - was).magnitude);
+                        was = p;
+                        top = Mathf.Max(top, Mathf.Max(p.y, Mathf.Max(body.BoneModel("forearm_R").y, body.BoneModel("fingers_R").y)) * body.transform.lossyScale.y);
+                        if (blow == 0 || i != 3 && i != 10) continue;
+                        BakeWorld(body);
+                        var front = -9f;
+                        for (var v = 0; v < ClipVerts.Count && v < kinds.Length; v++)
+                        {
+                            deepest = Mathf.Max(deepest, Inside(leaf, ClipVerts[v]));
+                            if (kinds[v] == 1 && ClipVerts[v].x > 0f) front = Mathf.Max(front, ClipVerts[v].z);
+                        }
+                        if (i == 3) worstGap = Mathf.Max(worstGap, .45f - front);
+                    }
+                var line = "h " + F(h) + ": the glove at most " + F(worstGap) + " m short of the leaf at a blow, deepest in it " + F(deepest) + " m, " + F(most) + " m in a frame, the arm's highest joint " + F(h - top) + " m under the ceiling, stood back " + F(body.BreakBack) + " m";
+                lines.Add(line);
+                if (worstGap > .16f || deepest > .02f || most > .35f || top > h - .02f) fails.Add(line);
+                Kill(rig);
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+        finally { FrontRoomsRelayBody.PhysicsInEditMode = false; }
+        return (fails.Count == 0 ? "" : "FAIL " + string.Join("; ", fails) + " | ") + string.Join(" | ", lines);
+    }
+
+    // A chase that ends in a 3 m cell (its floor, ceiling and three walls one chunk collider), the player beside a wall, in a corner or before
+    // the far wall: over the last 2.35 m no glove jumps and no arm comes near the eye (review 12-20: in four such catches of five a glove
+    // went up to 2.5 m and back from frame to frame, the wall's turn and the camera's each throwing the arm into the other).
+    static string W7CatchByWall()
+    {
+        var lines = new List<string>();
+        var fails = new List<string>();
+        FrontRoomsRelayBody.PhysicsInEditMode = true;
+        try
+        {
+            foreach (var h in new[] { 2.4f, 2.9f })
+                foreach (var at in new[] { new Vector2(.45f, 1.9f), new Vector2(2.55f, 2.2f), new Vector2(.41f, 2.31f), new Vector2(2.5f, 2.5f), new Vector2(1.5f, 2.55f) })
+                {
+                    var root = new GameObject("W7 cell");
+                    var go = new GameObject("Collision");
+                    go.transform.SetParent(root.transform, false);
+                    var mesh = BoxMesh(new[]
+                    {
+                        new Bounds(new Vector3(1.5f, -.08f, 0f), new Vector3(9f, .16f, 9f)), new Bounds(new Vector3(1.5f, h + .08f, 0f), new Vector3(9f, .16f, 9f)),
+                        new Bounds(new Vector3(0f, h * .5f, 1.5f), new Vector3(.16f, h, 3f)), new Bounds(new Vector3(3f, h * .5f, 1.5f), new Vector3(.16f, h, 3f)),
+                        new Bounds(new Vector3(1.5f, h * .5f, 3f), new Vector3(3f, h, .16f)),
+                    });
+                    go.AddComponent<MeshCollider>().sharedMesh = mesh;
+                    Physics.SyncTransforms();
+                    var eye = new GameObject("W7 eye").transform;
+                    eye.SetParent(root.transform, false);
+                    eye.position = new Vector3(at.x, 1.62f, at.y);
+                    FrontRoomsRelayBody.ViewerOverride = eye;
+                    var player = new Vector3(at.x, 0f, at.y);
+                    var way = (player - new Vector3(1.5f, 0f, .05f)).normalized;
+                    var rig = NewRig();
+                    var body = BodyOf(rig);
+                    var kinds = VertexKinds(body);
+                    rig.transform.SetPositionAndRotation(player - way * 3.9f, Quaternion.LookRotation(way));
+                    Settle(rig, h, 0f, FrontRoomsRelayRig.MotionState.Run, .2f);
+                    Vector3 wasL = body.BoneModel("fingers_L"), wasR = body.BoneModel("fingers_R");
+                    var jump = 0f;
+                    var when = 0f;
+                    var near = 9f;
+                    for (var off = 3.9f; off > .7f;)
+                    {
+                        off = Mathf.Max(.7f, off - 4.2f * Dt);
+                        rig.transform.position = player - way * off;
+                        Physics.SyncTransforms();
+                        rig.TickAnimation(Dt, FrontRoomsRelayRig.MotionState.Run, true, 1f);
+                        Vector3 l = body.BoneModel("fingers_L"), r = body.BoneModel("fingers_R");
+                        var d = Mathf.Max((l - wasL).magnitude, (r - wasR).magnitude);
+                        wasL = l;
+                        wasR = r;
+                        if (off > 2.35f) continue;
+                        if (d > jump) { jump = d; when = off; }
+                        BakeWorld(body);
+                        for (var v = 0; v < ClipVerts.Count && v < kinds.Length; v++)
+                            if (kinds[v] == 1 || kinds[v] == 3) near = Mathf.Min(near, (ClipVerts[v] - eye.position).magnitude);
+                    }
+                    var line = "h " + F(h) + " player at " + F(at.x) + ", " + F(at.y) + ": a glove " + F(jump) + " m in a frame at most (" + F(when) + " m off), an arm " + F(near) + " m from the eye at least";
+                    lines.Add(line);
+                    if (jump > .6f || near < .15f) fails.Add(line);   // (0.585 m once, in a corner of a 2.4 m room, two frames before the catch)
+                    Kill(rig);
+                    FrontRoomsRelayBody.ViewerOverride = null;
+                    UnityEngine.Object.DestroyImmediate(root);
+                    UnityEngine.Object.DestroyImmediate(mesh);
+                }
+        }
+        finally
+        {
+            FrontRoomsRelayBody.PhysicsInEditMode = false;
+            FrontRoomsRelayBody.ViewerOverride = null;
+        }
+        return (fails.Count == 0 ? "" : "FAIL " + string.Join("; ", fails) + " | ") + string.Join(" | ", lines);
+    }
+
+    static string F1Boots()
+    {
+        var lines = new List<string>();
+        var fails = new List<string>();
+        foreach (var h in new[] { 2.4f, 2.5f, 2.6f, 2.65f, 2.75f, 2.9f, 3.4f, 4.3f, 4.6f, 4.9f, 5.4f })
+        {
+            var rig = NewRig();
+            var body = BodyOf(rig);
+            var kinds = VertexKinds(body);
+            rig.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            float still = 9f, listen = 9f, walk = 9f, high = -9f;
+            Settle(rig, h, 0f, FrontRoomsRelayRig.MotionState.Walk, 1.2f);
+            BootsLow(body, kinds, ref still, ref high);
+            Settle(rig, h, 0f, FrontRoomsRelayRig.MotionState.IdleListen, 1f);
+            BootsLow(body, kinds, ref listen, ref high);
+            for (var i = 0; i < 90; i++)
+            {
+                rig.transform.position += Vector3.forward * (1.6f * Dt);
+                rig.CeilingHeight = h;
+                rig.TickAnimation(Dt, FrontRoomsRelayRig.MotionState.Walk, true, 1f);
+                if (i < 30 || i % 2 != 0) continue;
+                var none = 0f;
+                BootsLow(body, kinds, ref walk, ref none);
+            }
+            var line = "h " + F(h) + ": still " + F(still) + ", listening " + F(listen) + ", walking " + F(walk);
+            lines.Add(line);
+            if (still < -.02f || listen < -.02f || walk < -.025f || high > .02f) fails.Add(line + " (standing sole at most " + F(high) + ")");
+            Kill(rig);
+        }
+        return (fails.Count == 0 ? "" : "FAIL " + string.Join("; ", fails) + " | ") + "the boots' lowest point over the floor (m): " + string.Join(" | ", lines);
+    }
+
+    static void BootsLow(FrontRoomsRelayBody body, int[] kinds, ref float low, ref float high)
+    {
+        BakeWorld(body);
+        var y = 9f;
+        for (var v = 0; v < ClipVerts.Count && v < kinds.Length; v++) if (kinds[v] == 2) y = Mathf.Min(y, ClipVerts[v].y);
+        low = Mathf.Min(low, y);
+        high = Mathf.Max(high, y);
+    }
+
+    static string W1ArmOffLeaf()
+    {
+        var lines = new List<string>();
+        var fails = new List<string>();
+        FrontRoomsRelayBody.PhysicsInEditMode = true;
+        try
+        {
+            // a 2.9 m room's IdleListen lifts the right glove onto a tile (above the leaf): Walk standing still hangs both arms there
+            foreach (var h in new[] { 2.4f, 2.9f })
+                foreach (var s in new[] { FrontRoomsRelayRig.MotionState.IdleListen, FrontRoomsRelayRig.MotionState.Walk })
+                {
+                    var rig = NewRig();
+                    var body = BodyOf(rig);
+                    var kinds = VertexKinds(body);
+                    rig.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                    // a yanked leaf standing along the facing through the hanging right glove (the clip audit's FK: 0.02 m in a 2.4 m room)
+                    var root = new GameObject("W1 leaf");
+                    var leaf = Box(root, "door leaf", new Vector3(.40f, .985f, .55f), new Vector3(.044f, 1.95f, .80f), Quaternion.identity, true);
+                    Physics.SyncTransforms();
+                    Settle(rig, h, 0f, s, 1f);
+                    BakeWorld(body);
+                    var deepest = -9f;
+                    for (var v = 0; v < ClipVerts.Count; v++) if (v < kinds.Length && (kinds[v] == 1 || kinds[v] == 3)) deepest = Mathf.Max(deepest, Inside(leaf, ClipVerts[v]));
+                    var line = "h " + F(h) + " " + s + ": arm's deepest in the leaf " + F(deepest) + ", tuck L " + F(body.ArmTuckLeft) + " R " + F(body.ArmTuckRight) + " deg";
+                    lines.Add(line);
+                    if (deepest > .005f) fails.Add(line);
+                    UnityEngine.Object.DestroyImmediate(root);
+                    Kill(rig);
+                }
+        }
+        finally { FrontRoomsRelayBody.PhysicsInEditMode = false; }
+        return (fails.Count == 0 ? "" : "FAIL " + string.Join("; ", fails) + " | ") + string.Join(" | ", lines);
+    }
+
+    // It walks up to its place in front of a built closet (the first of FrontRoomsHideSpots.RelayAnchor's), its door shut, and the
+    // look begins: the door flies open in 0.2 s; found empty it falls back to ajar (HideDoorDropSeconds), the Relay standing on, or walking off past its hinge
+    // or straight away. No vertex of it stands in the door at any moment, and it has leaned in again at the end of the look.
+    static string W4DoorSwing()
+    {
+        var lines = new List<string>();
+        var fails = new List<string>();
+        FrontRoomsRelayBody.PhysicsInEditMode = true;
+        try
+        {
+            foreach (var h in new[] { 2.9f, 2.4f })
+            foreach (var leave in new[] { 0, 1, 2 })
+            {
+                var root = new GameObject("W4 closet");
+                Box(root, "floor", new Vector3(0f, -.05f, 0f), new Vector3(12f, .1f, 12f), Quaternion.identity, true);
+                var closet = FrontRoomsHideCloset.Build(root.transform, new Pose(Vector3.zero, Quaternion.identity));
+                closet.SetOpen(0f, 0f);
+                var spot = FrontRoomsHideSpotFor(closet);
+                var place = FrontRoomsHideSpots.RelayAnchor(spot);
+                var face = spot.HidePoint - place;
+                face.y = 0f;
+                Physics.SyncTransforms();
+                var rig = NewRig();
+                var body = BodyOf(rig);
+                rig.transform.SetPositionAndRotation(place - face.normalized * 1.6f, Quaternion.LookRotation(face));
+                Settle(rig, h, 0f, FrontRoomsRelayRig.MotionState.Walk, .5f);
+                var leaf = new[] { WholeDoor(closet.Leaf) };
+                var deepest = -9f;
+                var at = 0f;
+                var most = 0f;
+                const int walk = 60, look = 84, shut = 60;   // 1 s of walk, 1.4 s of look, 1 s of the door going back
+                var atRest = 0f;
+                var off = leave == 1 ? closet.Hinge.position - spot.HidePoint : spot.Out;
+                off.y = 0f;
+                if (leave == 1) off -= spot.Out * Vector3.Dot(off, spot.Out);
+                FrontRoomsHideCloset lookedIn = null;
+                for (var i = 1; i <= walk + look + shut; i++)
+                {
+                    var t = (i - walk) * Dt;
+                    var moving = i <= walk || i > walk + look && leave > 0;
+                    if (i <= walk) rig.transform.position = place - face.normalized * (1.6f * (1f - i / (float)walk));
+                    else if (i <= walk + look) closet.SetOpen(Mathf.SmoothStep(0f, 1f, t / .2f), 0f);
+                    else
+                    {
+                        if (i == walk + look + 1) atRest = body.WalkBack;
+                        closet.SetOpen(Mathf.SmoothStep(1f, FrontRoomsHideCloset.DefaultOpen, (i - walk - look) * Dt / FrontRooms3DGame.HideDoorDropSeconds), 0f);
+                        if (moving) rig.transform.SetPositionAndRotation(rig.transform.position + off.normalized * (2.6f * Dt), Quaternion.RotateTowards(rig.transform.rotation, Quaternion.LookRotation(off), 360f * Dt));
+                    }
+                    Physics.SyncTransforms();
+                    rig.DoorAhead = FrontRoomsRelayRig.SwingAhead(ref lookedIn, i <= walk + look ? spot : null, false, rig.transform.position);
+                    rig.TickAnimation(Dt, moving ? FrontRoomsRelayRig.MotionState.Walk : i > walk + look ? FrontRoomsRelayRig.MotionState.Search : FrontRoomsRelayRig.MotionState.IdleListen, moving, 1f);
+                    most = Mathf.Max(most, body.WalkBack);
+                    if (t > .5f && i <= walk + look && i % 6 != 0) continue;
+                    BakeWorld(body);
+                    foreach (var v in ClipVerts)
+                        foreach (var b in leaf)
+                        {
+                            var d = Inside(b, v);
+                            if (d > deepest) { deepest = d; at = t; }
+                        }
+                }
+                var line = "h " + F(h) + (leave == 0 ? ", stands on" : leave == 1 ? ", off past the hinge" : ", straight away") + ": deepest in the door " + F(deepest) + " m (" + F(at) + " s into the look), held back "
+                    + F(most) + " m at most, " + F(atRest) + " at the end of the look";
+                lines.Add(line);
+                if (deepest > .003f || atRest > .12f) fails.Add(line);
+                Kill(rig);
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+        finally { FrontRoomsRelayBody.PhysicsInEditMode = false; }
+        return (fails.Count == 0 ? "" : "FAIL " + string.Join("; ", fails) + " | ") + string.Join(" | ", lines);
+    }
+
+    // A built closet's hide spot with no map (FrontRoomsHideSpots.ClosetSpotOf needs one): the same points.
+    static FrontRoomsHideSpot FrontRoomsHideSpotFor(FrontRoomsHideCloset closet)
+    {
+        var f = closet.transform;
+        return new FrontRoomsHideSpot(0, FrontRoomsHideKind.Closet, new FrontRooms.Map.GridCoord(0, 0), new FrontRooms.Map.GridCoord(0, 0), f.position + f.forward * FrontRoomsHideSpots.ClosetStandOut,
+            f.TransformPoint(closet.HideLocal), f.forward, FrontRoomsHideSpots.ClosetEyeHeight, new Bounds(f.position, Vector3.one), "test closet", false,
+            new Pose(f.position, f.rotation), closet);
+    }
+
+    // The map's chunk collision: one non-convex MeshCollider named "Collision" that holds the floor, the walls and the ceiling.
+    static string W3ChunkWall()
+    {
+        var lines = new List<string>();
+        var fails = new List<string>();
+        FrontRoomsRelayBody.PhysicsInEditMode = true;
+        try
+        {
+            foreach (var h in new[] { 2.4f, 2.9f })
+                foreach (var side in new[] { 1f, -1f })
+                {
+                    var root = new GameObject("W3 chunk");
+                    var go = new GameObject("Collision");
+                    go.transform.SetParent(root.transform, false);
+                    var parts = new[]
+                    {
+                        new Bounds(new Vector3(0f, -.08f, 0f), new Vector3(9f, .16f, 9f)), new Bounds(new Vector3(0f, h + .08f, 0f), new Vector3(9f, .16f, 9f)),
+                        new Bounds(new Vector3(side * .65f, h * .5f, 0f), new Vector3(.12f, h, 9f)),   // a wall 0.59 m beside the feet
+                    };
+                    var mesh = BoxMesh(parts);
+                    go.AddComponent<MeshCollider>().sharedMesh = mesh;
+                    var wall = Box(root, "the wall, for measuring", parts[2].center, parts[2].size, Quaternion.identity, false);
+                    Physics.SyncTransforms();
+                    var rig = NewRig();
+                    var body = BodyOf(rig);
+                    var kinds = VertexKinds(body);
+                    rig.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                    Settle(rig, h, 0f, FrontRoomsRelayRig.MotionState.IdleListen, 1f);
+                    BakeWorld(body);
+                    var deepest = -9f;
+                    var gloveTop = -9f;
+                    for (var v = 0; v < ClipVerts.Count && v < kinds.Length; v++)
+                    {
+                        if (kinds[v] == 1) gloveTop = Mathf.Max(gloveTop, ClipVerts[v].y);
+                        if (kinds[v] == 1 || kinds[v] == 3) deepest = Mathf.Max(deepest, Inside(wall, ClipVerts[v]));
+                    }
+                    var line = "h " + F(h) + " wall on the " + (side > 0f ? "right" : "left") + ": arm's deepest in it " + F(deepest) + ", tuck L " + F(body.ArmTuckLeft) + " R " + F(body.ArmTuckRight)
+                        + " deg, the glove's top " + F(h - gloveTop) + " m under the ceiling";
+                    lines.Add(line);
+                    // along a wall 0.35 and 0.5 m beside its feet, then it stops to listen: the arm comes out of the wall, no jump
+                    foreach (var off in new[] { .35f, .5f })
+                    {
+                        rig.transform.position = new Vector3(side * (.59f - off), 0f, -2.6f);
+                        Settle(rig, h, 0f, FrontRoomsRelayRig.MotionState.Walk, .3f);
+                        var hand = side > 0f ? "hand_R" : "hand_L";
+                        var last = body.BoneModel(hand);
+                        var jump = 0f;
+                        var when = 0f;
+                        for (var i = 0; i < 120; i++)
+                        {
+                            var going = i < 72;
+                            if (going) rig.transform.position += Vector3.forward * (2.6f * Dt);
+                            Physics.SyncTransforms();
+                            rig.TickAnimation(Dt, going ? FrontRoomsRelayRig.MotionState.Walk : FrontRoomsRelayRig.MotionState.IdleListen, going, 1f);
+                            var p = body.BoneModel(hand);
+                            if ((p - last).magnitude > jump) { jump = (p - last).magnitude; when = (i - 72) * Dt; }
+                            last = p;
+                        }
+                        var walked = "h " + F(h) + " wall " + F(off) + " m on the " + (side > 0f ? "right" : "left") + ", walking along it, then listening: the hand " + F(jump) + " m in a frame at most (" + F(when) + " s from the stop)";
+                        lines.Add(walked);
+                        if (jump > .45f) fails.Add(walked);
+                    }
+                    // the ceiling is in the same collider: the Listen glove (the right one, 2.9 m) stays on its tile unless the wall is on its side
+                    if (deepest > .01f || h > 2.8f && side < 0f && (h - gloveTop > .05f || Mathf.Abs(body.ArmTuckRight) > .01f)) fails.Add(line);
+                    Kill(rig);
+                    UnityEngine.Object.DestroyImmediate(root);
+                    UnityEngine.Object.DestroyImmediate(mesh);
+                }
+        }
+        finally { FrontRoomsRelayBody.PhysicsInEditMode = false; }
+        return (fails.Count == 0 ? "" : "FAIL " + string.Join("; ", fails) + " | ") + string.Join(" | ", lines);
+    }
+
+    static Mesh BoxMesh(Bounds[] boxes)
+    {
+        var v = new List<Vector3>();
+        var t = new List<int>();
+        foreach (var b in boxes)
+            for (var axis = 0; axis < 3; axis++)
+                for (var s = -1; s <= 1; s += 2)
+                {
+                    var n = Vector3.zero; n[axis] = s;
+                    var u = Vector3.zero; u[(axis + 1) % 3] = 1f;
+                    var w = Vector3.Cross(n, u);
+                    var c = b.center + Vector3.Scale(n, b.extents);
+                    var eu = Vector3.Scale(u, b.extents);
+                    var ew = Vector3.Scale(w, b.extents);
+                    var k = v.Count;
+                    v.Add(c - eu - ew); v.Add(c - eu + ew); v.Add(c + eu + ew); v.Add(c + eu - ew);
+                    // outward faces, whichever way round the cross product left them
+                    var front = Vector3.Dot(Vector3.Cross(v[k + 1] - v[k], v[k + 2] - v[k]), n) > 0f;
+                    if (front) t.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3 });
+                    else t.AddRange(new[] { k, k + 2, k + 1, k, k + 3, k + 2 });
+                }
+        var mesh = new Mesh();
+        mesh.SetVertices(v);
+        mesh.SetTriangles(t, 0);
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    static string W2StandBack()
+    {
+        var lines = new List<string>();
+        var fails = new List<string>();
+        FrontRoomsRelayBody.PhysicsInEditMode = true;
+        try
+        {
+            // a 1.52 m cubicle panel 0.55 m ahead of the boots; a full wall 0.70 m ahead (the std hood leads by about 0.8 m)
+            var walls = new[] { new[] { .55f, 1.52f }, new[] { .70f, 2.8f } };
+            foreach (var wv in walls)
+                foreach (var s in new[] { FrontRoomsRelayRig.MotionState.IdleListen, FrontRoomsRelayRig.MotionState.Walk })
+                {
+                    var rig = NewRig();
+                    var body = BodyOf(rig);
+                    rig.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                    var root = new GameObject("W2 wall");
+                    var wall = Box(root, "partition", new Vector3(0f, wv[1] * .5f, wv[0] + .025f), new Vector3(3f, wv[1], .05f), Quaternion.identity, true);
+                    Physics.SyncTransforms();
+                    Settle(rig, 2.9f, 0f, s, 1.5f);
+                    BakeWorld(body);
+                    var deepest = -9f;
+                    for (var v = 0; v < ClipVerts.Count; v++) deepest = Mathf.Max(deepest, Inside(wall, ClipVerts[v]));
+                    var line = "wall " + F(wv[0]) + " m ahead, " + F(wv[1]) + " m tall, " + s + ": deepest " + F(deepest) + ", stood back " + F(body.WalkBack) + " m";
+                    lines.Add(line);
+                    if (deepest > .005f) fails.Add(line);
+                    UnityEngine.Object.DestroyImmediate(root);
+                    Kill(rig);
+                }
+            // the floor 1 charge: at 4.2 m/s to a dead stop 0.8 m from a pane, then it searches: the body stands back what it needs there, no more
+            {
+                var rig = NewRig();
+                var body = BodyOf(rig);
+                rig.transform.SetPositionAndRotation(new Vector3(0f, 0f, -5f), Quaternion.identity);
+                var root = new GameObject("W2 pane");
+                Box(root, "pane", new Vector3(0f, 1.175f, .04f), new Vector3(1.47f, 1.72f, .08f), Quaternion.identity, true);
+                Physics.SyncTransforms();
+                Settle(rig, 2.9f, 0f, FrontRoomsRelayRig.MotionState.Run, .2f);
+                while (rig.transform.position.z < -.8f - 1e-5f)
+                {
+                    rig.transform.position = new Vector3(0f, 0f, Mathf.Min(-.8f, rig.transform.position.z + 4.2f * Dt));
+                    rig.TickAnimation(Dt, FrontRoomsRelayRig.MotionState.Run, true, 1f);
+                }
+                var most = 0f;
+                for (var i = 0; i < 90; i++)
+                {
+                    // (as the set piece drives it: one frame of Walk on the spot, then Search)
+                    rig.TickAnimation(Dt, i == 0 ? FrontRoomsRelayRig.MotionState.Walk : FrontRoomsRelayRig.MotionState.Search, false, 1f);
+                    most = Mathf.Max(most, body.WalkBack);
+                }
+                var line = "a run to a dead stop 0.8 m from a pane: stood back " + F(most) + " m at most, " + F(body.WalkBack) + " m at rest";
+                lines.Add(line);
+                if (most > body.WalkBack + .05f) fails.Add(line);
+                UnityEngine.Object.DestroyImmediate(root);
+                Kill(rig);
+            }
+        }
+        finally { FrontRoomsRelayBody.PhysicsInEditMode = false; }
+        return (fails.Count == 0 ? "" : "FAIL " + string.Join("; ", fails) + " | ") + string.Join(" | ", lines);
+    }
+
+    // ------------------------------------------------------------------ the caster chairs (K1-K6)
+    // A Kit_TaskChair as Spawn builds it for these checks: the sidecar's one box collider on the root (centre (-0.003, 0.467, -0.030),
+    // size (0.617, 0.933, 0.654), Resources/Props/Models/Kit_TaskChair.json) and the component; a floor under it.
+    static FrontRoomsCasterChair NewChair(GameObject root, Vector3 at, float yaw)
+    {
+        var go = new GameObject("Kit_TaskChair (test)");
+        go.transform.SetParent(root.transform, false);
+        go.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
+        var b = go.AddComponent<BoxCollider>();
+        b.center = new Vector3(-.003f, .467f, -.030f);
+        b.size = new Vector3(.617f, .933f, .654f);
+        return go.AddComponent<FrontRoomsCasterChair>();
+    }
+
+    static GameObject ChairRoom(string name)
+    {
+        var root = new GameObject(name);
+        Box(root, "floor", new Vector3(0f, -.05f, 0f), new Vector3(20f, .1f, 20f), Quaternion.identity, true);
+        return root;
+    }
+
+    // how deep a world point is in a chair's box collider (> 0 inside)
+    static float InsideChair(FrontRoomsCasterChair c, Vector3 w)
+    {
+        var b = c.GetComponent<BoxCollider>();
+        return Inside(b, w);
+    }
+
+    static int k1Pushed, k1Bumped;
+    static void K1OnPush(FrontRoomsCasterChair c, FrontRoomsChairPush why, Vector3 p) => k1Pushed++;
+    static void K1OnBump(FrontRoomsCasterChair c, FrontRoomsChairHit what, Vector3 p, float s) => k1Bumped++;
+
+    static string K1Roll()
+    {
+        var root = ChairRoom("K1 room");
+        var chair = NewChair(root, Vector3.zero, 0f);
+        Physics.SyncTransforms();
+        k1Pushed = k1Bumped = 0;
+        FrontRoomsCasterChair.Pushed += K1OnPush;
+        FrontRoomsCasterChair.Bumped += K1OnBump;
+        float travelled;
+        bool settledAtEnd;
+        try
+        {
+            chair.Shove(new Vector3(1f, 0f, 0f), 0f, FrontRoomsChairPush.Other, chair.BackPoint(new Vector3(-1f, 0f, 0f)));
+            for (var i = 0; i < 120; i++) { chair.Step(Dt); Physics.SyncTransforms(); }
+            travelled = chair.transform.position.x;
+            settledAtEnd = chair.Settled;
+        }
+        finally
+        {
+            FrontRoomsCasterChair.Pushed -= K1OnPush;
+            FrontRoomsCasterChair.Bumped -= K1OnBump;
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+        var detail = "rolled " + F(travelled) + " m, settled at the end " + settledAtEnd + ", Pushed " + k1Pushed + ", Bumped " + k1Bumped;
+        return travelled >= .2f && travelled <= .45f && settledAtEnd && k1Pushed == 1 && k1Bumped == 0 ? detail : "FAIL " + detail;
+    }
+
+    static string K2Wall()
+    {
+        var root = ChairRoom("K2 room");
+        var wall = Box(root, "wall", new Vector3(.75f, 1f, 0f), new Vector3(.1f, 2f, 3f), Quaternion.identity, true);
+        var chair = NewChair(root, Vector3.zero, 0f);
+        Physics.SyncTransforms();
+        var deepest = -9f;
+        var maxX = 0f;
+        for (var i = 0; i < 120; i++)
+        {
+            if (i == 0) chair.Shove(new Vector3(2f, 0f, 0f), 0f, FrontRoomsChairPush.Other, chair.BackPoint(new Vector3(-1f, 0f, 0f)));
+            chair.Step(Dt);
+            Physics.SyncTransforms();
+            maxX = Mathf.Max(maxX, chair.transform.position.x);
+            // the chair's box corners and edges against the wall
+            var cb = chair.GetComponent<BoxCollider>();
+            for (var cx = -1; cx <= 1; cx++)
+                for (var cy = -1; cy <= 1; cy++)
+                    for (var cz = -1; cz <= 1; cz++)
+                    {
+                        var lp = cb.center + Vector3.Scale(cb.size * .5f, new Vector3(cx, cy, cz));
+                        if (lp.y < .06f) continue;   // the casters' plane: the swept box starts 0.05 m over the floor
+                        deepest = Mathf.Max(deepest, Inside(wall, chair.transform.TransformPoint(lp)));
+                    }
+        }
+        var bumps = chair.Bumps;
+        var endX = chair.transform.position.x;
+        UnityEngine.Object.DestroyImmediate(root);
+        var detail = "furthest " + F(maxX) + " m (the wall's face at " + F(.70f - .3085f + .003f) + " for the pivot), end " + F(endX) + ", deepest in the wall " + F(deepest) + ", bumps " + bumps;
+        return deepest <= .002f && bumps >= 1 ? detail : "FAIL " + detail;
+    }
+
+    // The player's body takes a step, and the chairs read its true speed (in edit mode CharacterController.velocity is 0: review 12-20, with it
+    // these checks pushed chairs that took no speed and no turn from the body).
+    static void WalkBody(CharacterController cc, Vector3 step, float dt)
+    {
+        var was = cc.transform.position;
+        cc.Move(step);
+        FrontRoomsCasterChair.PlayerVelocityOverride = (cc.transform.position - was) / dt;
+    }
+
+    static string K3PlayerPush()
+    {
+        var root = ChairRoom("K3 room");
+        var chair = NewChair(root, new Vector3(0f, 0f, 1.2f), 180f);
+        var pgo = new GameObject("player");
+        pgo.transform.SetParent(root.transform, false);
+        var cc = pgo.AddComponent<CharacterController>();
+        cc.radius = .30f; cc.height = 1.75f; cc.center = new Vector3(0f, .875f, 0f); cc.skinWidth = .03f; cc.stepOffset = .30f;
+        pgo.transform.position = Vector3.zero;
+        FrontRoomsCasterChair.PlayerOverride = cc;
+        Physics.SyncTransforms();
+        var deepest = -9f;
+        var start = chair.transform.position;
+        try
+        {
+            for (var i = 0; i < 150; i++)
+            {
+                WalkBody(cc, Vector3.forward * 1.4f * Dt, Dt);
+                chair.Step(Dt);
+                Physics.SyncTransforms();
+                // the player's capsule axis points at chest height vs the chair's box
+                var c = pgo.transform.TransformPoint(cc.center);
+                var l = chair.transform.InverseTransformPoint(new Vector3(c.x, chair.transform.position.y + .47f, c.z)) - chair.GetComponent<BoxCollider>().center;
+                var h = chair.GetComponent<BoxCollider>().size * .5f;
+                var dx = Mathf.Max(0f, Mathf.Abs(l.x) - h.x);
+                var dz = Mathf.Max(0f, Mathf.Abs(l.z) - h.z);
+                var gap = Mathf.Sqrt(dx * dx + dz * dz) - cc.radius;
+                if (Mathf.Abs(l.x) <= h.x && Mathf.Abs(l.z) <= h.z) gap = -cc.radius - Mathf.Min(h.x - Mathf.Abs(l.x), h.z - Mathf.Abs(l.z));
+                deepest = Mathf.Max(deepest, -gap);
+            }
+        }
+        finally { FrontRoomsCasterChair.PlayerOverride = null; }
+        var moved = (chair.transform.position - start).magnitude;
+        var lastMover = chair.LastPush;
+        UnityEngine.Object.DestroyImmediate(root);
+        var detail = "the chair moved " + F(moved) + " m ahead of the player (" + lastMover + "), the player's capsule at most " + F(deepest) + " m inside its footprint";
+        var ok = moved >= .5f && deepest <= .02f && lastMover == FrontRoomsChairPush.Body;
+        // pressed 0.2 m off its middle for a second at the walk it turns, as much at 30 frames a second as at 60
+        foreach (var fps in new[] { 60, 30 })
+        {
+            root = ChairRoom("K3 turn");
+            chair = NewChair(root, new Vector3(.2f, 0f, .75f), 180f);
+            pgo = new GameObject("player");
+            pgo.transform.SetParent(root.transform, false);
+            cc = pgo.AddComponent<CharacterController>();
+            cc.radius = .30f; cc.height = 1.75f; cc.center = new Vector3(0f, .875f, 0f); cc.skinWidth = .03f; cc.stepOffset = .30f;
+            FrontRoomsCasterChair.PlayerOverride = cc;
+            Physics.SyncTransforms();
+            var dt = 1f / fps;
+            try
+            {
+                for (var i = 0; i < fps; i++) { WalkBody(cc, Vector3.forward * 3.2f * dt, dt); chair.Step(dt); Physics.SyncTransforms(); }
+            }
+            finally { FrontRoomsCasterChair.PlayerOverride = null; }
+            var turned = Mathf.Abs(Mathf.DeltaAngle(180f, chair.transform.eulerAngles.y));
+            UnityEngine.Object.DestroyImmediate(root);
+            detail += ", pressed off its middle it turns " + F(turned) + " deg in a second at " + fps + " fps";
+            ok &= turned > 5f && turned < 45f;
+        }
+        return ok ? detail : "FAIL " + detail;
+    }
+
+    static string K4RelayLegs()
+    {
+        var root = ChairRoom("K4 room");
+        var rig = NewRig();
+        var body = BodyOf(rig);
+        var kinds = VertexKinds(body);
+        rig.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        var chair = NewChair(root, new Vector3(.15f, 0f, 1.4f), 200f);
+        Physics.SyncTransforms();
+        Settle(rig, 2.9f, 0f, FrontRoomsRelayRig.MotionState.Walk, .5f);
+        var start = chair.transform.position;
+        var deepest = -9f;
+        for (var i = 0; i < 150; i++)
+        {
+            rig.transform.position += Vector3.forward * 1.5f * Dt;
+            rig.TickAnimation(Dt, FrontRoomsRelayRig.MotionState.Walk, true, 1f);
+            chair.Step(Dt);
+            Physics.SyncTransforms();
+            if (i % 3 != 0) continue;
+            BakeWorld(body);
+            for (var v = 0; v < ClipVerts.Count; v++)
+                if (v < kinds.Length && kinds[v] == 2 && ClipVerts[v].y > .06f) deepest = Mathf.Max(deepest, InsideChair(chair, ClipVerts[v]));
+        }
+        var moved = (chair.transform.position - start).magnitude;
+        var mover = chair.LastPush;
+        Kill(rig);
+        UnityEngine.Object.DestroyImmediate(root);
+        var detail = "the Relay walked 3.75 m through the chair's place: the chair moved " + F(moved) + " m (" + mover + "), a leg vertex at most " + F(deepest) + " m inside it";
+        return moved >= .3f && deepest <= .02f && mover == FrontRoomsChairPush.RelayLeg ? detail : "FAIL " + detail;
+    }
+
+    static string K5Shove()
+    {
+        // standing there already, and as in play: walked in at a hunt's pace, the look beginning on the tick it arrives
+        var standing = K5Case(false);
+        var arriving = K5Case(true);
+        return (standing.StartsWith("FAIL") || arriving.StartsWith("FAIL") ? "FAIL " : "") + "standing: " + standing + " | walked in: " + arriving;
+    }
+
+    static string K5Case(bool walkIn)
+    {
+        var root = ChairRoom("K5 room");
+        var rig = NewRig();
+        var body = BodyOf(rig);
+        var kinds = VertexKinds(body);
+        rig.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        // the desk's knee 2 m ahead; a chair rolled out in front of it, a little to the Relay's right, where its steering stops the
+        // 0.30 m capsule (the footprint's edge about 0.32 m ahead of the feet)
+        var spot = new Vector3(0f, 0f, 2.0f);
+        var chair = NewChair(root, new Vector3(.20f, 0f, .65f), 165f);
+        Physics.SyncTransforms();
+        FrontRoomsRelayBody.PhysicsInEditMode = true;
+        var deepest = -9f;
+        var legDeepest = -9f;
+        float off;
+        bool pushed;
+        var found = false;
+        try
+        {
+            if (walkIn)
+            {
+                const float pace = 2.6f;
+                const int steps = 48;
+                rig.transform.position = Vector3.back * (pace * Dt * steps);
+                Settle(rig, 2.9f, 0f, FrontRoomsRelayRig.MotionState.Walk, .3f);
+                for (var i = 1; i <= steps; i++)
+                {
+                    rig.transform.position = Vector3.back * (pace * Dt * (steps - i));
+                    if (i < steps) rig.TickAnimation(Dt, FrontRoomsRelayRig.MotionState.Walk, true, 1f);
+                }
+                Physics.SyncTransforms();
+            }
+            else Settle(rig, 2.9f, 0f, FrontRoomsRelayRig.MotionState.IdleListen, .5f);
+            found = FrontRoomsCasterChair.Blocking(rig.transform.position, spot, FrontRoomsRelayRig.ShoveCorridor) == chair;
+            var accepted = body.ShoveChair(chair, spot);
+            found = found && accepted;
+            for (var i = 0; i < 90; i++)
+            {
+                rig.TickAnimation(Dt, FrontRoomsRelayRig.MotionState.IdleListen, false, 1f);
+                chair.Step(Dt);
+                Physics.SyncTransforms();
+                if (i % 2 != 0) continue;
+                BakeWorld(body);
+                for (var v = 0; v < ClipVerts.Count; v++)
+                {
+                    if (v >= kinds.Length) continue;
+                    if (kinds[v] == 1 || kinds[v] == 3) deepest = Mathf.Max(deepest, InsideChair(chair, ClipVerts[v]));
+                    // the boot meets the base at the box's edge (the box is the chair's coarse collider): 5 cm allowed there
+                    else if (kinds[v] == 2 && ClipVerts[v].y > .06f) legDeepest = Mathf.Max(legDeepest, InsideChair(chair, ClipVerts[v]));
+                }
+            }
+            pushed = body.ShovePushed;
+            for (var i = 0; i < 60; i++) { chair.Step(Dt); Physics.SyncTransforms(); }
+            // how far the footprint ended from the corridor's line (x = 0)
+            off = Mathf.Abs(chair.transform.position.x) - .33f;
+        }
+        finally { FrontRoomsRelayBody.PhysicsInEditMode = false; }
+        var mover = chair.LastPush;
+        Kill(rig);
+        UnityEngine.Object.DestroyImmediate(root);
+        var detail = "in the corridor and reachable " + found + ", pushed " + pushed + " (" + mover + "), the footprint ended " + F(off) + " m off the corridor's line, an arm vertex at most " + F(deepest) + " m and a leg vertex " + F(legDeepest) + " m inside the chair's box";
+        return found && pushed && mover == FrontRoomsChairPush.RelayShove && off >= .12f && deepest <= .02f && legDeepest <= .05f ? detail : "FAIL " + detail;
+    }
+
+    // A 1.0 m doorway in a wall, one chair askew in it (or two in line), the player making for its middle at the walk and at the run: past it
+    // within 2.5 s of the first touch, never stuck (review 12-20: a wedged chair held them up for over 3 s in 27 % of tries).
+    static string K9Doorway()
+    {
+        var cases = 0;
+        var slowest = 0f;
+        var at = "";
+        var bad = 0;
+        var which = "";
+        foreach (var pace in new[] { 3.2f, 5.2f })
+            foreach (var two in new[] { false, true })
+                foreach (var yaw in new[] { 20f, 61f, 120f, 165f, 211f, 250f, 300f })
+                    foreach (var x in new[] { -.15f, .05f, .25f })
+                    {
+                        cases++;
+                        var root = ChairRoom("K9 room");
+                        Box(root, "wall left", new Vector3(-2.5f, 1.2f, 0f), new Vector3(4f, 2.4f, .16f), Quaternion.identity, true);
+                        Box(root, "wall right", new Vector3(2.5f, 1.2f, 0f), new Vector3(4f, 2.4f, .16f), Quaternion.identity, true);
+                        var chair = NewChair(root, new Vector3(x, 0f, .12f), yaw);
+                        var other = two ? NewChair(root, new Vector3(x * .5f, 0f, -.75f), yaw + 70f) : null;
+                        var pgo = new GameObject("player");
+                        pgo.transform.SetParent(root.transform, false);
+                        var cc = pgo.AddComponent<CharacterController>();
+                        cc.radius = .30f; cc.height = 1.75f; cc.center = new Vector3(0f, .875f, 0f); cc.skinWidth = .03f; cc.stepOffset = .30f;
+                        pgo.transform.position = new Vector3(0f, .03f, 1.6f);
+                        FrontRoomsCasterChair.PlayerOverride = cc;
+                        Physics.SyncTransforms();
+                        var met = -1f;
+                        var past = -1f;
+                        var furthest = 9f;
+                        try
+                        {
+                            for (var i = 0; i < 360 && past < 0f; i++)
+                            {
+                                // (dead straight, a body that an askew chair has slid past the jamb walks into the wall)
+                                var p0 = pgo.transform.position;
+                                var way = Mathf.Abs(p0.x) > .15f && p0.z > .35f ? new Vector3(-p0.x, 0f, .3f - p0.z).normalized : Vector3.back;
+                                WalkBody(cc, way * (pace * Dt), Dt);
+                                chair.Step(Dt);
+                                if (other != null) other.Step(Dt);
+                                Physics.SyncTransforms();
+                                var z = pgo.transform.position.z;
+                                if (met < 0f && z < .85f) met = i * Dt;
+                                furthest = Mathf.Min(furthest, z);
+                                if (z < -1.6f) past = i * Dt;
+                            }
+                        }
+                        finally { FrontRoomsCasterChair.PlayerOverride = null; }
+                        UnityEngine.Object.DestroyImmediate(root);
+                        var took = past < 0f ? 9f : past - met;
+                        if (took > slowest) { slowest = took; at = "yaw " + F(yaw) + " x " + F(x) + (two ? " two chairs " : " ") + F(pace) + " m/s"; }
+                        if (took > 2.5f && ++bad <= 8) which += " [yaw " + F(yaw) + " x " + F(x) + (two ? " two" : " one") + " " + F(pace) + ": " + F(took) + " s, reached z " + F(furthest) + "]";
+                    }
+        var detail = cases + " tries: the slowest " + F(slowest) + " s from the first touch to 1.6 m past the wall (" + at + "); " + bad + " bad" + which;
+        return bad == 0 ? detail : "FAIL " + detail;
+    }
+
+    // A row of desks (one box, its front at z 0), a chair standing askew against it, the player walking along the desks into it at the walk
+    // and at the run, 60 and 30 frames a second: the body never goes into the chair, the chair never jumps, the body is never thrown back
+    // (review 12-20: 17 % of such walks went 0.15 to 0.6 m into it, the chair then jumping as far).
+    static string K8Wedged()
+    {
+        var cases = 0;
+        var worstIn = 0f;
+        var worstJump = 0f;
+        var worstBack = 0f;
+        var at = "";
+        var rolled = 0f;
+        var bad = 0;
+        var which = "";
+        foreach (var fps in new[] { 60, 30 })
+            foreach (var pace in new[] { 3.2f, 5.2f })
+                foreach (var yaw in new[] { 130f, 150f, 170f, 200f, 215f, 235f })
+                    foreach (var slant in new[] { 0f, 20f, 45f })
+                        foreach (var off in new[] { .35f, .6f })
+                        {
+                            cases++;
+                            var dt = 1f / fps;
+                            var root = ChairRoom("K8 room");
+                            Box(root, "desks", new Vector3(0f, .3705f, -.381f), new Vector3(20f, .741f, .762f), Quaternion.identity, true);
+                            var chair = NewChair(root, Vector3.zero, yaw);
+                            Physics.SyncTransforms();
+                            var box = chair.GetComponent<BoxCollider>();
+                            var low = 9f;
+                            foreach (var sx in new[] { -.5f, .5f })
+                                foreach (var sz in new[] { -.5f, .5f })
+                                    low = Mathf.Min(low, box.transform.TransformPoint(box.center + new Vector3(box.size.x * sx, 0f, box.size.z * sz)).z);
+                            chair.transform.position = new Vector3(0f, 0f, .02f - low);
+                            var pgo = new GameObject("player");
+                            pgo.transform.SetParent(root.transform, false);
+                            var cc = pgo.AddComponent<CharacterController>();
+                            cc.radius = .30f; cc.height = 1.75f; cc.center = new Vector3(0f, .875f, 0f); cc.skinWidth = .03f; cc.stepOffset = .30f;
+                            var way = new Vector3(-Mathf.Cos(slant * Mathf.Deg2Rad), 0f, -Mathf.Sin(slant * Mathf.Deg2Rad));
+                            pgo.transform.position = new Vector3(.35f, .03f, off) - way * 1.2f;
+                            FrontRoomsCasterChair.PlayerOverride = cc;
+                            Physics.SyncTransforms();
+                            float deep = 0f, jump = 0f, back = 0f;
+                            try
+                            {
+                                var n = Mathf.RoundToInt(3.2f / pace * 1.4f * fps);
+                                for (var i = 0; i < n; i++)
+                                {
+                                    var was = pgo.transform.position;
+                                    var chairWas = chair.transform.position;
+                                    WalkBody(cc, way * (pace * dt), dt);
+                                    chair.Step(dt);
+                                    Physics.SyncTransforms();
+                                    back = Mathf.Max(back, -Vector3.Dot(pgo.transform.position - was, way));
+                                    jump = Mathf.Max(jump, (chair.transform.position - chairWas).magnitude - pace * dt * 1.6f);
+                                    var c = pgo.transform.position;
+                                    var near = box.ClosestPoint(new Vector3(c.x, .47f, c.z));
+                                    deep = Mathf.Max(deep, cc.radius - new Vector2(near.x - c.x, near.z - c.z).magnitude);
+                                }
+                            }
+                            finally { FrontRoomsCasterChair.PlayerOverride = null; }
+                            rolled += chair.Travelled;
+                            UnityEngine.Object.DestroyImmediate(root);
+                            if (deep > .04f || jump > .06f || back > .05f)
+                            {
+                                bad++;
+                                if (bad <= 6) which += " [yaw " + F(yaw) + " slant " + F(slant) + " off " + F(off) + " " + F(pace) + " m/s " + fps + " fps: in " + F(deep) + ", jump " + F(jump) + ", back " + F(back) + "]";
+                            }
+                            if (deep > worstIn) { worstIn = deep; at = "yaw " + F(yaw) + " slant " + F(slant) + " off " + F(off) + " at " + F(pace) + " m/s, " + fps + " fps"; }
+                            worstJump = Mathf.Max(worstJump, jump);
+                            worstBack = Mathf.Max(worstBack, back);
+                        }
+        var detail = cases + " walks: the body at most " + F(worstIn) + " m in the chair (" + at + "), the chair at most " + F(worstJump) + " m further in a frame than it is pushed, the body thrown back at most "
+            + F(worstBack) + " m, the chairs rolled " + F(rolled / cases) + " m each; " + bad + " bad" + which;
+        return bad == 0 ? detail : "FAIL " + detail;
+    }
+
+    // A room door's leaf (its collider: 0.05 x 2.0 x 0.85 m) swings 90 deg in 0.35 s into a chair left in its way, at 60 and at 30
+    // frames a second; a chair the dressing stood 3 cm into a tall panel stays where it is.
+    static string K7Leaf()
+    {
+        var lines = new List<string>();
+        var ok = true;
+        foreach (var fps in new[] { 60, 30 })
+        foreach (var at in new[] { new Vector3(.45f, 0f, .42f), new Vector3(.75f, 0f, .30f) })
+        {
+            var root = ChairRoom("K7 room");
+            var hinge = new GameObject("hinge").transform;
+            hinge.SetParent(root.transform, false);
+            var leafGo = new GameObject("Door leaf");
+            leafGo.transform.SetParent(hinge, false);
+            var leaf = leafGo.AddComponent<BoxCollider>();
+            leaf.size = new Vector3(.85f, 2.0f, .05f);
+            leafGo.transform.localPosition = new Vector3(.425f, 1.0f, 0f);
+            var chair = NewChair(root, at, 200f);
+            // the player opens it: near enough to keep the chair awake, out of its way
+            var pgo = new GameObject("player");
+            pgo.transform.SetParent(root.transform, false);
+            var cc = pgo.AddComponent<CharacterController>();
+            cc.radius = .30f; cc.height = 1.75f; cc.center = new Vector3(0f, .875f, 0f);
+            pgo.transform.position = new Vector3(.4f, 0f, -.8f);
+            FrontRoomsCasterChair.PlayerOverride = cc;
+            Physics.SyncTransforms();
+            var deepest = 0f;
+            float off;
+            var dt = 1f / fps;
+            try
+            {
+                for (var i = 0; i < 5; i++) chair.Step(dt);
+                var n = Mathf.RoundToInt(.35f * fps);
+                for (var i = 1; i <= n + fps; i++)
+                {
+                    hinge.localRotation = Quaternion.Euler(0f, -90f * Mathf.Clamp01(i / (float)n), 0f);
+                    chair.Step(dt);
+                    Physics.SyncTransforms();
+                    var b = chair.GetComponent<BoxCollider>();
+                    if (Physics.ComputePenetration(b, b.transform.position, b.transform.rotation, leaf, leaf.transform.position, leaf.transform.rotation, out _, out var d)) deepest = Mathf.Max(deepest, d);
+                }
+                off = (chair.transform.position - at).magnitude;
+            }
+            finally { FrontRoomsCasterChair.PlayerOverride = null; }
+            var line = fps + " fps, the chair at " + F(at.x) + ", " + F(at.z) + ": the leaf at most " + F(deepest) + " m in it after its step, moved " + F(off) + " m (" + chair.LastPush + ")";
+            lines.Add(line);
+            ok &= deepest <= .012f && off >= .10f;
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+        {
+            var root = ChairRoom("K7 stand");
+            Box(root, "tall panel", new Vector3(0f, 1f, .33f + .02f - .03f + .025f), new Vector3(2f, 2f, .05f), Quaternion.identity, true);
+            var chair = NewChair(root, Vector3.zero, 180f);
+            var pgo = new GameObject("player");
+            pgo.transform.SetParent(root.transform, false);
+            var cc = pgo.AddComponent<CharacterController>();
+            cc.radius = .30f; cc.height = 1.75f; cc.center = new Vector3(0f, .875f, 0f);
+            pgo.transform.position = new Vector3(0f, 0f, -1.2f);
+            FrontRoomsCasterChair.PlayerOverride = cc;
+            Physics.SyncTransforms();
+            try { for (var i = 0; i < 60; i++) chair.Step(Dt); }
+            finally { FrontRoomsCasterChair.PlayerOverride = null; }
+            var off = chair.transform.position.magnitude;
+            lines.Add("stood 3 cm into a panel by the dressing: moved " + F(off) + " m");
+            ok &= off < .002f;
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+        var detail = string.Join(" | ", lines);
+        return ok ? detail : "FAIL " + detail;
+    }
+
+    static string K6AllocChairs()
+    {
+        var root = ChairRoom("K6 room");
+        var chairs = new List<FrontRoomsCasterChair>();
+        for (var i = 0; i < 6; i++) chairs.Add(NewChair(root, new Vector3(-1.5f + i * .7f, 0f, 1.6f), i * 40f));
+        var pgo = new GameObject("player");
+        pgo.transform.SetParent(root.transform, false);
+        var cc = pgo.AddComponent<CharacterController>();
+        cc.radius = .30f; cc.height = 1.75f; cc.center = new Vector3(0f, .875f, 0f);
+        pgo.transform.position = new Vector3(-1.5f, 0f, 0f);
+        FrontRoomsCasterChair.PlayerOverride = cc;
+        var rig = NewRig();
+        rig.transform.SetPositionAndRotation(new Vector3(1.2f, 0f, 0f), Quaternion.identity);
+        Physics.SyncTransforms();
+        long bytes;
+        try
+        {
+            for (var i = 0; i < 60; i++) { foreach (var c in chairs) c.Step(Dt); rig.TickAnimation(Dt, FrontRoomsRelayRig.MotionState.Walk, true, 1f); }
+            var near = new List<FrontRoomsCasterChair>(8);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 300; i++)
+            {
+                WalkBody(cc, Vector3.forward * 1.2f * Dt, Dt);
+                rig.transform.position += Vector3.forward * 1.2f * Dt;
+                rig.TickAnimation(Dt, FrontRoomsRelayRig.MotionState.Walk, true, 1f);
+                for (var k = 0; k < chairs.Count; k++) chairs[k].Step(Dt);
+                if (i % 50 == 0) chairs[i / 50].Shove(new Vector3(.8f, 0f, .3f), 40f, FrontRoomsChairPush.Other, chairs[i / 50].transform.position);
+                FrontRoomsCasterChair.Near(rig.transform.position, 2f, near);
+                Physics.SyncTransforms();
+            }
+            bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+        finally { FrontRoomsCasterChair.PlayerOverride = null; }
+        Kill(rig);
+        UnityEngine.Object.DestroyImmediate(root);
+        var detail = bytes + " bytes over 300 frames (6 chairs, a player pushing, the Relay walking, shoves, Near)";
+        return bytes == 0 ? detail : "FAIL " + detail;
+    }
+
+    static string G4AllocGuards()
+    {
+        var rig = NewRig();
+        var cam = new GameObject("viewer").transform;
+        FrontRoomsRelayBody.ViewerOverride = cam;
+        var root = new GameObject("G4 parts");
+        Box(root, "leaf", new Vector3(.40f, .985f, .55f), new Vector3(.044f, 1.95f, .80f), Quaternion.identity, true);
+        Box(root, "panel", new Vector3(0f, .76f, 1.2f), new Vector3(3f, 1.52f, .05f), Quaternion.identity, true);
+        Physics.SyncTransforms();
+        FrontRoomsRelayBody.PhysicsInEditMode = true;
+        long bytes;
+        try
+        {
+            for (var i = 0; i < 120; i++) { cam.position = new Vector3(0f, 1.62f, .6f); rig.TickAnimation(Dt, FrontRoomsRelayRig.MotionState.IdleListen, false, 1f); }
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 600; i++)
+            {
+                var phase = (i / 100) % 3;
+                cam.position = phase == 0 ? new Vector3(0f, 1.62f, .45f) : phase == 1 ? new Vector3(.3f, .9f, 1.0f) : new Vector3(0f, 1.65f, .05f);
+                rig.CeilingHeight = (i / 150) % 2 == 0 ? 2.9f : 2.4f;
+                rig.PullOut = phase == 1 ? (i % 100) / 100f : -1f;
+                rig.PullLow = (i / 300) % 2 == 0;
+                rig.PullTarget = new Vector3(0f, .5f, 1.0f);
+                var s = phase == 0 ? FrontRoomsRelayRig.MotionState.Run : phase == 1 ? FrontRoomsRelayRig.MotionState.IdleListen : FrontRoomsRelayRig.MotionState.Walk;
+                rig.TickAnimation(Dt, s, phase == 2, 1f);
+            }
+            bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+        finally { FrontRoomsRelayBody.PhysicsInEditMode = false; }
+        FrontRoomsRelayBody.ViewerOverride = null;
+        UnityEngine.Object.DestroyImmediate(cam.gameObject);
+        UnityEngine.Object.DestroyImmediate(root);
+        Kill(rig);
+        var detail = bytes + " bytes over 600 ticks (a near camera, a pull-out, a leaf and a panel, physics on)";
+        return bytes == 0 ? detail : "FAIL " + detail;
     }
 
     // ------------------------------------------------------------------ L

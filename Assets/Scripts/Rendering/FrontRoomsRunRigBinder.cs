@@ -582,8 +582,9 @@ public sealed class FrontRoomsRunRigBinder : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ C42: the far room's lamp
-    /// <summary>The far room's lamp cells (the goal door's far cell and the next one along the axis) and their fixture
-    /// points (the map's BuildFixture: the cell centre + TrofferOffsetZ along map +Z; chunk roots only translate).</summary>
+    /// <summary>The far room's lamp cells (the goal door's far cell and the next one along the axis) and their lamp points: the
+    /// cell centre, where the map's BuildFixture hangs every cell's Light since M1 (its lamp fade measures from the Light), whatever
+    /// the lens takes: L03 at +TrofferOffsetZ, Q2's two L11 either side of the centre (A111). Chunk roots only translate.</summary>
     void FarLamps(Entry e)
     {
         var r = e.room;
@@ -594,7 +595,7 @@ public sealed class FrontRoomsRunRigBinder : MonoBehaviour
         for (var i = 0; i < e.farCells.Length; i++)
         {
             var c = e.farCells[i];
-            e.farLamps[i] = map.transform.TransformPoint(new Vector3((c.x + .5f) * cs, 0f, (c.y + .5f) * cs + ModuleUnits.TrofferOffsetZ));
+            e.farLamps[i] = map.transform.TransformPoint(new Vector3((c.x + .5f) * cs, 0f, (c.y + .5f) * cs));
         }
     }
 

@@ -89,6 +89,14 @@ public sealed partial class FrontRooms3DGame
             : Vector3.zero;
 
     /// <summary>
+    /// The floor-1 set piece is playing (Walk..Leave, its staged warden in view) and the Relay is not Released yet. For 游戏视觉's
+    /// black and white round the Relay (asked 12-19; FrontRoomsWarnLook): the look runs then too, and gives no station cell an arrow
+    /// direction (A112). False with no game. Read-only, no allocation.
+    /// </summary>
+    public static bool WarnStagedNow =>
+        relayHumGame != null && relayHumGame.relay != null && !relayHumGame.relay.Released && relayHumGame.SetPiecePlaying;
+
+    /// <summary>
     /// TR19 / TR1: whether a placed call ticks the panel: the player's noise (Attention), or a device call that waited in the queued
     /// slot (its device sounded at the trip), unless the device is a ringing desk phone (a call to it, never the player's). A sweep,
     /// floor 1's onboarding send (Gate), a tools Summon, a re-dispatch and a device's call that goes out at once (the device's own
@@ -660,5 +668,16 @@ public sealed partial class FrontRooms3DGame
         AutoExitNext(ExitRoute);
     }
 #endif
+}
+#endif
+
+#if !FRONTROOMS_RELAY_V2
+// Builds without Relay v2 (Android, visionOS, tvOS, consoles): the floor-1 scene has no staged warden there, so its two readers (FrontRoomsWarnLook, FrontRoomsCodexWatch) find none.
+public sealed partial class FrontRooms3DGame
+{
+    /// <summary>Relay v2's: the staged warden of the floor-1 set piece is in view. Never here.</summary>
+    public static bool WarnStagedNow => false;
+    /// <summary>Relay v2's: where the warning takes the threat to be while it is staged. Nowhere here.</summary>
+    public static UnityEngine.Vector3 WarnPositionNow => UnityEngine.Vector3.zero;
 }
 #endif

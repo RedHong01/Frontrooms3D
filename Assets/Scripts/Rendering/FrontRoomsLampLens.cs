@@ -229,13 +229,14 @@ public static class FrontRoomsLampLens
     }
 
     /// <summary>
-    /// The lens-only share a builder baked into today's drive <paramref name="todayDrive"/>: for an L03 lens, its peak over
-    /// LensPeak (SP1's pool grid: 0.72 / 1.8 = FrontRoomsTrofferKit.PoolGridLensLevel 0.4), at most 1; 1 for every other lens
-    /// (their drives are their kits' full drives). Call once per lamp with the drive it was built with.
+    /// The lens-only share a builder baked into today's drive <paramref name="todayDrive"/>: for an L03 or L11 lens (both driven
+    /// at LensPeak), its peak over LensPeak (SP1's pool grid: 0.72 / 1.8 = FrontRoomsTrofferKit.PoolGridLensLevel 0.4), at most 1;
+    /// 1 for every other lens (their drives are their kits' full drives). Call once per lamp with the drive it was built with.
+    /// Q2 (A111): one Light drives both L11 of a pair, so a tied caller divides its intensity over both openings (2 x AreaL11).
     /// </summary>
     public static float ShareOf(Renderer lens, Color todayDrive)
     {
-        if (lens == null || !FrontRoomsTrofferKit.IsKitLens(lens)) return 1f;
+        if (lens == null || !(FrontRoomsTrofferKit.IsKitLens(lens) || FrontRoomsTrofferKit.IsSquareLens(lens))) return 1f;
         return Mathf.Clamp01(todayDrive.maxColorComponent / FrontRoomsTrofferKit.LensPeak);
     }
 

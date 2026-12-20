@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
-using System.Text;
 using Unity.Collections;
 using Unity.Mathematics;
 using UnityEngine;
@@ -15,7 +13,7 @@ using UnityEngine;
 /// Parse touches no Unity object, so it may run on a worker thread; StepUpload then hands the keys to the jobs, once for all walls. File: 'FRWZ', int32 length, gzip of the layout read below.
 /// Panel frame: x along the wall from the middle of the four strips (cross(up, out of the wall)), y up from the floor, z out of the wall.
 /// </summary>
-public sealed class FrontRoomsWallDamageBake
+public sealed class FrontRoomsWallDamageBake : FrontRoomsWallRecording
 {
     /// <summary>One strip of paper: an nx x ny sheet, of which the points in <see cref="index"/> move.</summary>
     public sealed class Strip
@@ -43,39 +41,22 @@ public sealed class FrontRoomsWallDamageBake
         public NativeArray<int> drawnData;
     }
 
-    public struct Moment
-    {
-        public float time;
-        /// <summary>0 the paper tears, 1 a strip has come down.</summary>
-        public int kind;
-        public Vector2 at;
-    }
-
-    public string name;
-    /// <summary>Until nothing moves any more (s); the strips' foot over the floor; their height and width (m).</summary>
-    public float duration, foot, height, width;
+    /// <summary>The strips' foot over the floor; their height and width (m).</summary>
+    public float foot, height, width;
     public Strip[] strips;
-    public Moment[] moments;
     /// <summary>The bare board under all that moves: rectangles, two corners each (panel frame).</summary>
     public Vector2[] board;
 
     /// <summary>Half the stretch of wall the four strips take (m).</summary>
-    public float HalfWidth => .5f * width * strips.Length;
-    /// <summary>How far the paper comes out of the wall (m).</summary>
-    public float Reach { get; private set; }
+    public override float HalfWidth => .5f * width * strips.Length;
     /// <summary>The height of the room it was recorded in (m).</summary>
-    public float Room => height + .02f;
-    /// <summary>It holds only the end (phones, Reduce Motion).</summary>
-    public bool EndOnly { get; private set; }
+    public override float Room => height + .02f;
+    public override bool Paint => false;
 
     /// <param name="endOnly">Keep only the last key of each strip (phones and Reduce Motion show the end and never move).</param>
     public static FrontRoomsWallDamageBake Parse(byte[] data, string name, bool endOnly)
     {
-        if (data == null || data.Length < 16 || Encoding.ASCII.GetString(data, 0, 4) != "FRWZ") throw new InvalidDataException("wall damage: " + name + " is no recording");
-        var raw = new byte[BitConverter.ToInt32(data, 4)];
-        using (var gz = new GZipStream(new MemoryStream(data, 8, data.Length - 8), CompressionMode.Decompress))
-            for (int n = 0, got; n < raw.Length; n += got)
-                if ((got = gz.Read(raw, n, raw.Length - n)) <= 0) throw new InvalidDataException("wall damage: " + name + " is cut short");
+        var raw = Unpack(data, name);
         var at = 0;
         int I() { at += 4; return BitConverter.ToInt32(raw, at - 4); }
         float F() { at += 4; return BitConverter.ToSingle(raw, at - 4); }
@@ -210,7 +191,7 @@ public sealed class FrontRoomsWallDamageBake
     int uploaded;
 
     /// <summary>Main thread: one strip's keys to where the jobs read them; true when all are there.</summary>
-    public bool StepUpload()
+    public override bool StepUpload()
     {
         if (uploaded >= strips.Length) return true;
         var s = strips[uploaded++];
@@ -221,7 +202,7 @@ public sealed class FrontRoomsWallDamageBake
         return uploaded >= strips.Length;
     }
 
-    public void Dispose()
+    public override void Dispose()
     {
         foreach (var s in strips)
         {

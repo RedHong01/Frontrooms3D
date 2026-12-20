@@ -22,7 +22,7 @@ public struct FrontRoomsWallFrame
 /// sheet's density so folds stay round, normals and tangents) and one vertex upload the frame after; otherwise the clock alone. Nothing is
 /// allocated after <see cref="StepBuild"/>. The driver is FrontRoomsWallDamage.
 /// </summary>
-public sealed class FrontRoomsWallDamagePlayer : MonoBehaviour
+public sealed class FrontRoomsWallDamagePlayer : FrontRoomsWallDamagePiece
 {
     const float Face = .0015f, Board = .0007f;      // the paper's face and the bare board in front of the wall's own surface (m)
     const float ReliefFade = .5f;                   // loose paper keeps its print, not the relief of the board it was on (s)
@@ -44,6 +44,9 @@ public sealed class FrontRoomsWallDamagePlayer : MonoBehaviour
         new VertexAttributeDescriptor(VertexAttribute.Tangent, VertexAttributeFormat.SNorm16, 4, 0),
         new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2, 1),
     };
+
+    /// <summary>For the title's warm pass (FrontRoomsWallDamageWarm); the paint's pieces have the same.</summary>
+    internal static VertexAttributeDescriptor[] MeshLayout => Layout;
 
     const MeshUpdateFlags Quiet = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers | MeshUpdateFlags.DontResetBoneBounds;
 
@@ -171,44 +174,15 @@ public sealed class FrontRoomsWallDamagePlayer : MonoBehaviour
     Mesh board;
     MeshRenderer boardRenderer;
     MaterialPropertyBlock block;
-    Bounds panelBounds;
-    FrontRoomsWallFrame frame;
     Vector2[] boardUv, boardAt;
     Material paperMaterial, backMaterial, boardMaterial;
-    bool mirrored;
     int built, nextMoment;
     bool coming, disposed;
-    float clock, reliefScale, reliefTone;
+    float reliefScale, reliefTone;
 
-    /// <summary>A tear or a strip landing came up in the recording (0 or 1; its place in the world). Raised whether it is seen or not.</summary>
-    public event Action<Vector3, int> Broke;
-
-    public FrontRoomsWallDamageBake Bake => bake;
-    public bool Mirrored => mirrored;
+    public override FrontRoomsWallRecording Recording => bake;
     public bool Ready { get; private set; }
-    public bool Placed { get; private set; }
-    /// <summary>Its first picture is drawn (a frame after <see cref="Place"/>).</summary>
-    public bool Shown => Placed && !coming;
-    public bool Cleared { get; private set; }
-    /// <summary>The recording's second it is at.</summary>
-    public float Clock => clock;
-    /// <summary>Nothing moves any more.</summary>
-    public bool Still => clock >= bake.duration;
-    public FrontRoomsWallFrame Frame => frame;
-    /// <summary>The box everything stays in, world.</summary>
-    public Bounds WorldBounds
-    {
-        get
-        {
-            var b = new Bounds(transform.TransformPoint(panelBounds.center), Vector3.zero);
-            for (var i = 0; i < 8; i++)
-                b.Encapsulate(transform.TransformPoint(panelBounds.center + Vector3.Scale(panelBounds.extents, new Vector3((i & 1) * 2 - 1, (i >> 1 & 1) * 2 - 1, (i >> 2) * 2 - 1))));
-            return b;
-        }
-    }
-
-    /// <summary>The main thread's time of the last <see cref="Tick"/> (ms; tools).</summary>
-    public float LastTickMs { get; private set; }
+    public override bool Shown => Placed && !coming;
 
     /// <param name="paper">Any wallpaper of the zone: its copies for the strips are made ahead, the wall's own values come with <see cref="Place"/>.</param>
     public static FrontRoomsWallDamagePlayer Create(Transform parent, FrontRoomsWallDamageBake bake, bool mirrored, Material paper, Material back, Material board)
@@ -218,17 +192,17 @@ public sealed class FrontRoomsWallDamagePlayer : MonoBehaviour
         go.transform.SetParent(parent, false);
         var p = go.AddComponent<FrontRoomsWallDamagePlayer>();
         p.bake = bake;
-        p.mirrored = mirrored;
+        p.Mirrored = mirrored;
         p.paperMaterial = paper;
         p.backMaterial = back;
         p.boardMaterial = board;
         p.block = new MaterialPropertyBlock();
-        p.panelBounds = new Bounds(new Vector3(0f, .5f * (bake.foot + bake.height), .5f * bake.Reach), new Vector3(2f * bake.HalfWidth + .1f, bake.height + .1f, bake.Reach + .1f));
+        p.box = new Bounds(new Vector3(0f, .5f * (bake.foot + bake.height), .5f * bake.Reach), new Vector3(2f * bake.HalfWidth + .1f, bake.height + .1f, bake.Reach + .1f));
         return p;
     }
 
     /// <summary>Builds one strip (or the board): call it once a frame until it returns true.</summary>
-    public bool StepBuild()
+    public override bool StepBuild()
     {
         if (Ready) return true;
         if (built < bake.strips.Length) BuildSheet(bake.strips[built]);
@@ -244,17 +218,18 @@ public sealed class FrontRoomsWallDamagePlayer : MonoBehaviour
         var sh = new Sheet
         {
             strip = s, sheet = new NativeArray<float3>(s.rest, Allocator.Persistent), fine = new NativeArray<float3>((2 * nx - 1) * (2 * ny - 1), Allocator.Persistent),
-            verts = new NativeArray<Vert>(2 * n, Allocator.Persistent, NativeArrayOptions.UninitializedMemory), uv = new NativeArray<float2>(2 * n, Allocator.Persistent, NativeArrayOptions.UninitializedMemory),
+            verts = new NativeArray<Vert>(2 * n, Allocator.Persistent), uv = new NativeArray<float2>(2 * n, Allocator.Persistent, NativeArrayOptions.UninitializedMemory),
         };
         sh.mesh = new Mesh { name = "Wallpaper strip " + s.role };
         sh.mesh.MarkDynamic();
         sh.mesh.SetVertexBufferParams(2 * n, Layout);
         sh.mesh.SetIndexBufferParams(2 * t, IndexFormat.UInt16);
-        sh.mesh.SetIndexBufferData(mirrored ? s.facesMirrored : s.faces, 0, 0, 2 * t, Quiet);
+        sh.mesh.SetIndexBufferData(Mirrored ? s.facesMirrored : s.faces, 0, 0, 2 * t, Quiet);
+        sh.mesh.SetVertexBufferData(sh.verts, 0, 0, 2 * n, 0, Quiet);             // the submesh count reads the points: none may be undefined
         sh.mesh.subMeshCount = 2;
-        sh.mesh.SetSubMesh(0, new SubMeshDescriptor(0, t) { vertexCount = n, bounds = panelBounds }, Quiet);
-        sh.mesh.SetSubMesh(1, new SubMeshDescriptor(t, t) { firstVertex = n, vertexCount = n, bounds = panelBounds }, Quiet);
-        sh.mesh.bounds = panelBounds;
+        sh.mesh.SetSubMesh(0, new SubMeshDescriptor(0, t) { vertexCount = n, bounds = box }, Quiet);
+        sh.mesh.SetSubMesh(1, new SubMeshDescriptor(t, t) { firstVertex = n, vertexCount = n, bounds = box }, Quiet);
+        sh.mesh.bounds = box;
         sh.renderer = Child("Strip " + s.role, sh.mesh);
         sh.face = new Material(paperMaterial) { name = paperMaterial.name + " (coming off)" };
         sh.materials = new[] { sh.face, backMaterial };
@@ -278,15 +253,15 @@ public sealed class FrontRoomsWallDamagePlayer : MonoBehaviour
             for (var k = 0; k < 4; k++)
             {
                 var p = new Vector2((k & 1) == 0 ? a.x : b.x, (k & 2) == 0 ? a.y : b.y);
-                if (mirrored) p.x = -p.x;
+                if (Mirrored) p.x = -p.x;
                 boardAt[4 * i + k] = p;
                 v[4 * i + k] = new Vector3(p.x, p.y, Board);
                 normals[4 * i + k] = Vector3.forward;
                 tangents[4 * i + k] = new Vector4(1f, 0f, 0f, 1f);
             }
             int o = 4 * i, j = 6 * i;
-            tri[j] = o; tri[j + 1] = o + (mirrored ? 2 : 1); tri[j + 2] = o + (mirrored ? 1 : 2);
-            tri[j + 3] = o + 1; tri[j + 4] = o + (mirrored ? 2 : 3); tri[j + 5] = o + (mirrored ? 3 : 2);
+            tri[j] = o; tri[j + 1] = o + (Mirrored ? 2 : 1); tri[j + 2] = o + (Mirrored ? 1 : 2);
+            tri[j + 3] = o + 1; tri[j + 4] = o + (Mirrored ? 2 : 3); tri[j + 5] = o + (Mirrored ? 3 : 2);
         }
         board = new Mesh { name = "Bare board" };
         board.vertices = v;
@@ -294,29 +269,18 @@ public sealed class FrontRoomsWallDamagePlayer : MonoBehaviour
         board.tangents = tangents;
         board.uv = boardUv;
         board.triangles = tri;
-        board.bounds = panelBounds;
+        board.bounds = box;
         boardRenderer = Child("Bare board", board);
         boardRenderer.sharedMaterial = boardMaterial;
     }
 
-    MeshRenderer Child(string name, Mesh mesh)
-    {
-        var go = new GameObject(name);
-        go.layer = gameObject.layer;
-        go.transform.SetParent(transform, false);
-        go.AddComponent<MeshFilter>().sharedMesh = mesh;
-        var r = go.AddComponent<MeshRenderer>();
-        r.shadowCastingMode = ShadowCastingMode.Off;
-        return r;
-    }
-
     /// <summary>On a wall, whole (until the clock runs it cannot be told from it), or <paramref name="atEnd"/> as it stays.</summary>
-    public void Place(FrontRoomsWallFrame where, Material wall, bool atEnd)
+    public override void Place(FrontRoomsWallFrame where, Material wall, bool atEnd)
     {
         if (!Ready) throw new InvalidOperationException("wall damage: not built yet");
-        frame = where;
+        Frame = where;
         transform.SetPositionAndRotation(new Vector3(where.origin.x, where.floorY, where.origin.z), Quaternion.LookRotation(where.normal, Vector3.up));
-        clock = atEnd ? bake.duration : 0f;
+        Clock = atEnd ? bake.duration : 0f;
         nextMoment = atEnd ? bake.moments.Length : 0;
         Cleared = false;
         Placed = true;
@@ -331,7 +295,7 @@ public sealed class FrontRoomsWallDamagePlayer : MonoBehaviour
             sh.renderer.shadowCastingMode = ShadowCastingMode.Off;
             sh.renderer.enabled = true;
             int cx = 2 * sh.strip.nx - 1;
-            float dx = bake.width / (cx - 1), side = mirrored ? -1f : 1f;
+            float dx = bake.width / (cx - 1), side = Mirrored ? -1f : 1f;
             sh.metres = new Metres
             {
                 drawn = sh.strip.drawnData, uv = sh.uv, across = cx, u0 = u0 + side * sh.strip.x0, v0 = where.floorY + bake.foot, dx = side * dx, dy = bake.height / (2 * sh.strip.ny - 2),
@@ -370,22 +334,22 @@ public sealed class FrontRoomsWallDamagePlayer : MonoBehaviour
     }
 
     /// <summary>Game time goes on. <paramref name="seen"/>: it may be in the picture; unseen, only the clock runs.</summary>
-    public void Tick(float dt, bool seen)
+    public override void Tick(float dt, bool seen)
     {
         var t0 = Time.realtimeSinceStartupAsDouble;
         if (coming) Show();
-        clock = Mathf.Min(clock + dt, bake.duration);
-        for (; nextMoment < bake.moments.Length && bake.moments[nextMoment].time <= clock; nextMoment++)
+        Clock = Mathf.Min(Clock + dt, bake.duration);
+        for (; nextMoment < bake.moments.Length && bake.moments[nextMoment].time <= Clock; nextMoment++)
         {
             var m = bake.moments[nextMoment];
-            Broke?.Invoke(transform.TransformPoint(new Vector3(mirrored ? -m.at.x : m.at.x, m.at.y, .05f)), m.kind);
+            Raise(transform.TransformPoint(new Vector3(Mirrored ? -m.at.x : m.at.x, m.at.y, .05f)), m.kind);
         }
         foreach (var sh in sheets)
         {
             if (sh.running) Finish(sh);
             if (Cleared && sh.strip.falls) continue;
             if (!seen) continue;
-            if (!sh.stale && Covers(sh.strip, sh.shown, clock)) continue;
+            if (!sh.stale && Covers(sh.strip, sh.shown, Clock)) continue;
             Schedule(sh);
         }
         JobHandle.ScheduleBatchedJobs();
@@ -403,7 +367,7 @@ public sealed class FrontRoomsWallDamagePlayer : MonoBehaviour
     void Schedule(Sheet sh)
     {
         var s = sh.strip;
-        var t = clock;
+        var t = Clock;
         while (sh.key > 0 && s.times[sh.key] > t) sh.key--;
         while (sh.key < s.keys - 2 && s.times[sh.key + 1] <= t) sh.key++;
         var b = Mathf.Min(sh.key + 1, s.keys - 1);
@@ -412,7 +376,7 @@ public sealed class FrontRoomsWallDamagePlayer : MonoBehaviour
         {
             q = s.keyData, index = s.pointData, drawn = s.drawnData, sheet = sh.sheet, fine = sh.fine, verts = sh.verts, nx = s.nx, ny = s.ny, points = s.points,
             keyA = sh.key, keyB = b, rowFrom = s.rowFrom, rowTo = s.rowTo, between = span > 1e-5f ? Mathf.Clamp01((t - s.times[sh.key]) / span) : 1f,
-            x0 = s.x0, foot = bake.foot, min = s.min, size = s.size, mirrored = mirrored,
+            x0 = s.x0, foot = bake.foot, min = s.min, size = s.size, mirrored = Mirrored,
         }.Schedule();
         sh.running = true;
         sh.stale = false;
@@ -434,10 +398,10 @@ public sealed class FrontRoomsWallDamagePlayer : MonoBehaviour
     }
 
     /// <summary>To the end at once: the wall as it stays.</summary>
-    public void JumpToEnd()
+    public override void JumpToEnd()
     {
         if (coming) Show();
-        clock = bake.duration;
+        Clock = bake.duration;
         nextMoment = bake.moments.Length;
         foreach (var sh in sheets)
         {
@@ -448,7 +412,7 @@ public sealed class FrontRoomsWallDamagePlayer : MonoBehaviour
     }
 
     /// <summary>What lies on the floor is gone; the stripped wall and what still hangs stay.</summary>
-    public void ClearLanded()
+    public override void ClearLanded()
     {
         if (Cleared) return;
         Cleared = true;
@@ -459,7 +423,7 @@ public sealed class FrontRoomsWallDamagePlayer : MonoBehaviour
     }
 
     /// <summary>Off the wall, back to the pool.</summary>
-    public void Hide()
+    public override void Hide()
     {
         foreach (var sh in sheets)
         {
@@ -471,10 +435,8 @@ public sealed class FrontRoomsWallDamagePlayer : MonoBehaviour
         gameObject.SetActive(false);
     }
 
-    void OnDestroy() => Dispose();
-
     /// <summary>Frees what it holds. Unity calls OnDestroy only on an object that has been active once, so the driver calls this for every wall.</summary>
-    public void Dispose()
+    public override void Dispose()
     {
         if (disposed) return;
         disposed = true;

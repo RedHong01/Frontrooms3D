@@ -2713,8 +2713,20 @@ public static partial class FrontRoomsMapInteractionTests
 #endif
             // Where a leg goes is the rng's pick: try seeds (odd, so each is its own rng) until one leaves its start cell
             // through the open door. A wander starts on either side in turn: one side may be a pocket with nowhere 6 cells off.
-            for (var i = 0; i < 32 && !shutting; i++)
+            // v2's search ranks its spots (the nearest hidden one first, RELAY 8), so the rng moves them little: with no leg through
+            // this door after 8 seeds, the next door of the same kind (16 doors at most).
+            var searched = new HashSet<long>();
+            var tries = 0;
+            for (var i = 0; i < (leg == HunterState.Search ? 128 : 32) && !shutting; i++)
             {
+                if (leg == HunterState.Search && i > 0 && i % 8 == 0)
+                {
+                    searched.Add(door.edge);
+                    if (!FindDoor(world, out var nextA, out var nextB, out var nextC, (d, near) => !searched.Contains(d.edge) && !InRoom(world, near) && OpenWalk(world, near, d.a == near ? d.b : d.a, 64) < 0)) break;
+                    a = nextA; b = nextB; c = nextC;
+                    door = world.DoorBetween(a, b);
+                }
+                tries++;
                 seed = 2 * i + 1;
                 from = leg == HunterState.Wander && i % 2 == 1 ? b : a;
                 to = from == a ? b : a;
@@ -2753,7 +2765,7 @@ public static partial class FrontRoomsMapInteractionTests
             if (!shutting)
             {
 #if FRONTROOMS_RELAY_V2
-                Check(false, label + "no " + leg + " leg went through the open door " + a + "->" + b + " in 32 tries (v2: zones " + world.ZoneOf(a).id + " / " + world.ZoneOf(b).id
+                Check(false, label + "no " + leg + " leg went through the open door " + a + "->" + b + " in " + tries + " tries, " + (searched.Count + 1) + " doors (v2: zones " + world.ZoneOf(a).id + " / " + world.ZoneOf(b).id
                     + ", " + patrols + " seeds patrolling, the last: " + lastSteering + ")");
 #else
                 Check(false, label + "no " + leg + " leg went through the open door " + a + "→" + b + " in 32 tries");
@@ -11878,7 +11890,9 @@ public static partial class FrontRoomsMapInteractionTests
                                 + (calmRun.CalmTouches(a, b) ? ", calm" : "");
                         continue;
                     }
-                    if (calmRun.MetAt(host, out _, out _)) { orderSpoiled++; break; }
+                    // Met, or what was done for the device since CalmFree now stops it by another rule (a straight closed or outranked,
+                    // its slot given to another device): not the order wanted, the next host.
+                    if (calmRun.MetAt(host, out _, out _) || !CalmFree(host, cand) || (calmCache.Budget != null && calmCache.Budget.HolderOf(host) != TriggerDeviceKind.None)) { orderSpoiled++; break; }
                     // Then the host zone, met as a chunk build meets it.
                     var refusedBefore = calmRun.CalmRefused;
                     var placedBefore = calmRun.Placed;
@@ -11908,6 +11922,18 @@ public static partial class FrontRoomsMapInteractionTests
             SweepCalm(calmWorld.CellOf(spawn + step));
             ReadF4();
         }
+        // Which zones border which changes with the map: where these ten stops offer no such host, the map is walked on, farther out
+        // the eight ways, until one does (door_rooms, 2026-12-20: every host near the spawn was met by the build itself).
+        var farStops = 0;
+        for (var far = 2; far <= 6 && orderText == null; far++)
+        for (var way = 1; way <= 8 && orderText == null; way++)
+        {
+            var at = spawn + steps[way] * far;
+            calmWorld.StreamForTools(at, 0f);
+            orderText = CalmOrder(steps.Length + farStops++, calmWorld.CellOf(at));
+            SweepCalm(calmWorld.CellOf(at));
+        }
+        if (farStops > 0) calmWorld.StreamForTools(spawn, 0f);
         Check(problems.Count == 0 && calmRun != null && calmRun.Placed > 0 && orderText != null && alarmSeen > 0 && foiledSeen > 0,
             label + "card 3 when the zone beyond is walked first (foil and alarm doors forced and built first, then a Run! room per zone; the map streamed two chunks out eight ways and back): "
             + (calmRun != null ? calmRun.Placed + " rooms placed, " + calmRun.CalmRefused + " refused (a goal door into a zone with a decided device)" : "no planner") + "; the made order: "
@@ -12394,11 +12420,12 @@ public static partial class FrontRoomsMapInteractionTests
             HoldAfterRelease(world, pn, strip, rolled, label + "beside a start strip: ");
         }
 
-        // 9. The overlap as the game meets it (C23 round 2; 5 of the 100 floor-1 EXITs of the verification): seed 20656951's
-        //    floor 1, its title strip where the game makes it (RootFor, as FrontRoomsMapVerification places it), its planned
-        //    EXIT (X (81, 1), N (81, 0) there), whose 5 x 5 takes 5 cells of the strip: the hold reaches them once
-        //    ClearStartArea gives the strip back.
-        const int overlapSeed = 20656951;
+        // 9. The overlap as the game meets it (C23 round 2; 5 of the 100 floor-1 EXITs of the verification): the first floor 1
+        //    from seed 20656951 on, its title strip where the game makes it (RootFor, as FrontRoomsMapVerification places it),
+        //    whose planned EXIT's 5 x 5 takes cells of the strip: the hold reaches them once ClearStartArea gives the strip
+        //    back. Found, not pinned: which seed has it changes with the map (door_rooms, 2026-12-20).
+        const int overlapFrom = 20656951;
+        var overlapSeed = overlapFrom;
         var cs9 = MapGrid.CellSize;
         var titleDoor = new GridCoord(Mathf.FloorToInt(FrontRooms3DGame.TitleCenterX / cs9), Mathf.FloorToInt((FrontRoomsRoomStream.RoomLength * 1.5f + cs9 * .5f) / cs9));
         var titleRows = Mathf.RoundToInt(FrontRoomsRoomStream.RoomLength * 2f / cs9);
@@ -12409,6 +12436,24 @@ public static partial class FrontRoomsMapInteractionTests
         var gameStrip = new RectInt(root.doorCell.x - 2, root.doorCell.y - titleRows, 5, titleRows);
         var overlapPlan = FrontRoomsExitPlanner.ChooseExit(world.Cache, new CellRect(gameStrip.x, gameStrip.y, gameStrip.width, gameStrip.height), root.doorCell, overlapSeed,
             FrontRoomsExitPlanner.Floor1BandMin, FrontRoomsExitPlanner.Floor1BandMax);
+        int StripCells()
+        {
+            var cells = 0;
+            for (var dy = -FrontRoomsMapWorld.ExitLampHoldCells; overlapPlan.found && dy <= FrontRoomsMapWorld.ExitLampHoldCells; dy++)
+            for (var dx = -FrontRoomsMapWorld.ExitLampHoldCells; dx <= FrontRoomsMapWorld.ExitLampHoldCells; dx++)
+                if (gameStrip.Contains(new Vector2Int(overlapPlan.frontCell.x + dx, overlapPlan.frontCell.y + dy))) cells++;
+            return cells;
+        }
+        var overlapFloors = 1;
+        for (; StripCells() == 0 && overlapFloors < 400; overlapFloors++)
+        {
+            overlapSeed = FrontRoomsExitPlanner.FloorSeed(overlapFrom, 1, overlapFloors);
+            world.NextFloor(overlapSeed, 1, new RectInt(0, 0, 0, 0), default(GridCoord));
+            root = FrontRoomsExitPlanner.RootFor(world.Cache, titleDoor, 2, titleRows, placardWest: false);
+            gameStrip = new RectInt(root.doorCell.x - 2, root.doorCell.y - titleRows, 5, titleRows);
+            overlapPlan = FrontRoomsExitPlanner.ChooseExit(world.Cache, new CellRect(gameStrip.x, gameStrip.y, gameStrip.width, gameStrip.height), root.doorCell, overlapSeed,
+                FrontRoomsExitPlanner.Floor1BandMin, FrontRoomsExitPlanner.Floor1BandMax);
+        }
         if (!overlapPlan.found) Check(false, label + "seed " + overlapSeed + ": the planner found no floor-1 EXIT from the title door " + root.doorCell);
         else
         {
@@ -12416,9 +12461,9 @@ public static partial class FrontRoomsMapInteractionTests
             var rolled9 = RolledModes(world, on);
             world.NextFloor(overlapSeed, 1, gameStrip, root.doorCell);
             world.SetExitArea(overlapPlan.exitCell);
-            Check(overlapPlan.exitCell == new GridCoord(81, 1),
+            Check(StripCells() > 0,
                 label + "seed " + overlapSeed + " floor 1 as the game makes it: title door " + root.doorCell + ", strip " + gameStrip + ", X " + overlapPlan.exitCell + " (N " + on + ", "
-                + overlapPlan.distance + " walking cells), the verification's X (81, 1)");
+                + overlapPlan.distance + " walking cells): the 5 x 5 round N takes " + StripCells() + " cells of the strip (floor " + overlapFloors + " looked at)");
             HoldAfterRelease(world, on, gameStrip, rolled9, label + "seed " + overlapSeed + " floor 1: ");
         }
         world.NextFloor(seed, 1, new RectInt(0, 0, 0, 0), default(GridCoord));
