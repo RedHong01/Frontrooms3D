@@ -63,7 +63,7 @@ public sealed partial class FrontRoomsWarnLook
     void Drop(int s)
     {
         used[s] = false;
-        path[s] = number[s] = Far;
+        path[s] = number[s] = even[s] = Far;
         loss[s] = dark[s] = 0f;
         kinds[s] = edges[s] = 0;
         cellsPx[4 * s] = cellsPx[4 * s + 1] = cellsPx[4 * s + 2] = cellsPx[4 * s + 3] = 0;
@@ -209,7 +209,8 @@ public sealed partial class FrontRoomsWarnLook
             var want = float.IsInfinity(d) ? Far : Mathf.Min(d, Far);
             // it comes as fast as it must and goes back unhurried (a Relay that only stops for a moment does not whip it about)
             path[s] = Mathf.MoveTowards(path[s], want, (want < path[s] ? Mathf.Max(7f, 3f * (path[s] - want)) : Mathf.Max(3f, .5f * (want - path[s]))) * dt);
-            number[s] = SquareNumber(c, path[s], number[s], number[s] < Far - .01f, dt);
+            even[s] = SquareNumber(s, c, path[s], even[s], even[s] < Far - .01f, dt);
+            number[s] = Shown(s, c, number[s], dt);
             // the colour it has lost, for the grey's curve
             var dd = on ? Dist(c) : float.PositiveInfinity;
             if (number[s] < dd && (on || number[s] < p0)) dd = number[s];
@@ -262,8 +263,9 @@ public sealed partial class FrontRoomsWarnLook
         reads--;                      // (the rest of them next frame)
         used[s] = true;
         cells[s] = c;
-        path[s] = number[s] = Far;
+        path[s] = number[s] = even[s] = Far;
         loss[s] = dark[s] = 0f;
+        beats[s] = new Beat { rng = Seed(c, (uint)(clock * 60f)) };
         ReadCell(s, c);
         list[live++] = s;
     }
@@ -309,7 +311,7 @@ public sealed partial class FrontRoomsWarnLook
         OriginId = Shader.PropertyToID("_ZD_Origin"), WindowId = Shader.PropertyToID("_ZD_Window"), LensId = Shader.PropertyToID("_ZD_Lens"), LensSignId = Shader.PropertyToID("_ZD_LensSign"),
         StyleId = Shader.PropertyToID("_ZD_Style"), LookId = Shader.PropertyToID("_ZD_Look"), Look2Id = Shader.PropertyToID("_ZD_Look2"), EdgeId = Shader.PropertyToID("_ZD_Edge"),
         Edge2Id = Shader.PropertyToID("_ZD_Edge2"), Edge4Id = Shader.PropertyToID("_ZD_Edge4"), Edge5Id = Shader.PropertyToID("_ZD_Edge5"), Edge6Id = Shader.PropertyToID("_ZD_Edge6"),
-        TuneAId = Shader.PropertyToID("_ZD_TuneA"), TuneBId = Shader.PropertyToID("_ZD_TuneB"), TuneCId = Shader.PropertyToID("_ZD_TuneC"), RelayLId = Shader.PropertyToID("_ZD_RelayL"),
+        TuneAId = Shader.PropertyToID("_ZD_TuneA"), TuneBId = Shader.PropertyToID("_ZD_TuneB"), TuneCId = Shader.PropertyToID("_ZD_TuneC"), BwId = Shader.PropertyToID("_ZD_Bw"), InkId = Shader.PropertyToID("_ZD_Ink"), RelayLId = Shader.PropertyToID("_ZD_RelayL"),
         LiteId = Shader.PropertyToID("_ZD_Lite"), PrintTexId = Shader.PropertyToID("_ZD_PrintTex"), PrintStId = Shader.PropertyToID("_ZD_PrintST"),
         BedNId = Shader.PropertyToID("_SlotBedN"), BedMId = Shader.PropertyToID("_SlotBedM");
     bool bedAlongX;
@@ -340,12 +342,15 @@ public sealed partial class FrontRoomsWarnLook
         mat.SetVector(LookId, new Vector4(3f, 3f, Mathf.Repeat(clock, 600f), 0f));
         mat.SetVector(Look2Id, new Vector4(1f, o.y, 0f, 0f));
         float own = Mathf.Clamp(-1f + 2f * t.ownShare, -1f, 1f), colour = Mathf.Clamp(-1f + 2f * (t.ownShare + t.colourShare), own, 1f);
-        mat.SetVector(EdgeId, new Vector4(t.reach, .5f * t.stripWidth, 12f, 0f));
+        mat.SetVector(EdgeId, new Vector4(t.reach, .5f * t.stripWidth, t.linesGap, 0f));
         mat.SetVector(Edge2Id, new Vector4(1f, t.glow, 0f, t.wander));
         mat.SetVector(Edge4Id, new Vector4(FrontRoomsSettings.ReduceFlashing ? 0f : 1f, 2f, t.snow, t.lines));
         mat.SetVector(TuneAId, new Vector4(t.turnWander, Mathf.Max(.05f, t.coastSize), own, colour));
         mat.SetVector(TuneBId, new Vector4(t.redraw, Mathf.Clamp(t.pixelSize, 5f, 300f) * .001f, t.printContrast, t.bwContrast));
         var lite = FrontRoomsHandheld.Active;
+        mat.SetVector(BwId, new Vector4(t.bwBlack, t.bwWhite, 1f / Mathf.Max(.1f, t.bwMid), Mathf.Abs(t.bwBlack) + Mathf.Abs(t.bwWhite - 1f) + Mathf.Abs(t.bwMid - 1f) > 1e-4f ? 1f : 0f));
+        // (the stripes' ink lies at .469 of the arrows': the power that shows them at printWhite of the arrows' light)
+        mat.SetVector(InkId, new Vector4(t.arrowWhite, Mathf.Log(Mathf.Clamp(t.printWhite, .01f, .9f)) / Mathf.Log(.4690416f), Mathf.Max(1f, t.snowSize), Mathf.Clamp(t.snowRate, 1f, 60f)));
         mat.SetVector(TuneCId, new Vector4(t.grille, lite ? 0f : t.relief, t.shine, t.breath));
         mat.SetFloat(LiteId, lite ? 1f : 0f);
         mat.SetVector(RelayLId, RelayLight(out var at, out var level) ? new Vector4(at.x, at.y, at.z, level) : Vector4.zero);

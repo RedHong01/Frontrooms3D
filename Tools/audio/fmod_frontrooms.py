@@ -617,7 +617,26 @@ BALLAST_DB = -9.0
 # Door layers against the hit and the rip they join (+3, +3, -4 dB, loudest 0.1 s), the body's against its walking step (-6, -2, -3),
 # the yank's bend +3 over the yank; the hum keeps its old loudness, half of it now a real transformer.
 GAP_DB = dict(splinter=1.0, kick=.5, loose=-5.0, bend=-5.0, drone=-8.5, coil=-3.5, rattle=6.0, squeeze=7.0, lean=7.0,
-              contactor=8.5, grab=7.5, switch=-8.0, tube=-7.5, disk=-19.5)
+              contactor=8.5, grab=7.5, switch=-8.0, tube=-7.5, disk=-19.5,
+              roll=0.0, casters=0.0, bump=0.0, steel=-6.0, shove=0.0, pullgrab=0.0, drag=0.0, knee=0.0)
+# The black and white round the Relay (Red 2026-12-20: 「甲 翻牌」; FrontRoomsWarnSound): per layer, set on NRT against the sketch Red chose
+# (FrontRoomsSoundWork/warn_sound: the front passing over the player about -29 LUFS, the screen turning about -30, the old set at rest about
+# -39, the room tone -39, the Relay's steps 6 dB or more over them in 150-600 Hz).
+WARN_DB = dict(patch=-15.0, far=-22.0, edge=-15.0, glass=-7.0, static=-15.5, hum=-15.5, whine=-15.5, creak=-11.0, groan=-9.0, channel=-9.0)
+# Patch, Far: a level the game works out from the walking distance and the doors (0..1 = -80..0 dB on the curve below). Screen: the flips
+# on the glass (0..1 each step) and the height of the row now turning (0 bottom, low and dull .. 1 top, high and bright).
+TURN_DB = [[0, -80], [0.02, -34], [0.05, -26], [0.1, -20], [0.2, -14], [0.35, -9.1], [0.5, -6], [0.7, -3.1], [1, 0]]
+TURN_HEIGHT_PITCH = [[0, -8], [1, 5]]
+TURN_HP = 1000      # Hz, 24 dB (甲 层层: 520 let the far steps lose their 6 dB, measured in spread3d): the flips stay out of the Relay's steps (150-600 Hz keeps 6 dB or more for the steps)
+TURN_HEIGHT_CUTOFF = [[0.0, 1100], [0.0833, 1346], [0.1667, 1648], [0.25, 2017], [0.3333, 2469], [0.4167, 3023], [0.5, 3700], [0.5833, 4502], [0.6667, 5477], [0.75, 6663], [0.8333, 8107], [0.9167, 9863], [1, 12000]]
+# The aged screen (FrontRoomsWarnLook.AgeClock / AgeSeconds): the room heard through an old set's small speaker as the picture's rows age,
+# the low end going first (the bottom rows), the highs later (the top), as the sketch's band-by-band ageing did. On the AMB and Foley buses
+# only: the Relay, the doors, the screens and the menus stay whole. Global, so every frame of it renders in FMOD.
+OLD_TUBE = dict(param="OldTube", buses=["AMB", "Foley"], highpass=[[0.0, 20], [0.0267, 20], [0.0533, 20], [0.08, 20], [0.1067, 20], [0.1333, 20], [0.16, 20], [0.1733, 27], [0.1867, 35], [0.2, 47], [0.2133, 62], [0.2267, 83], [0.24, 110], [0.2533, 132], [0.2667, 159], [0.28, 191], [0.2933, 229], [0.3067, 275], [0.32, 330], [0.3333, 351], [0.3467, 374], [0.36, 398], [0.3733, 424], [0.3867, 451], [0.4, 480], [0.5, 480], [0.6, 480], [0.7, 480], [0.8, 480], [0.9, 480], [1, 480]], lowpass=[[0.0, 22000], [0.0667, 22000], [0.1333, 22000], [0.2, 22000], [0.2667, 22000], [0.3333, 22000], [0.4, 22000], [0.4167, 19291], [0.4333, 16915], [0.45, 14832], [0.4667, 13006], [0.4833, 11404], [0.5, 10000], [0.5167, 8967], [0.5333, 8041], [0.55, 7211], [0.5667, 6466], [0.5833, 5799], [0.6, 5200], [0.6133, 4957], [0.6267, 4725], [0.64, 4503], [0.6533, 4293], [0.6667, 4092], [0.68, 3900], [0.7333, 3900], [0.7867, 3900], [0.84, 3900], [0.8933, 3900], [0.9467, 3900], [1, 3900]])
+# An office chair: how far a push carries, and how loud a speed is (Speed and Impact are 1 at 1.6 m/s; BumpMinSpeed is 0.1).
+CHAIR3D = dict(spatial=True, min=1.0, max=14.0, extent=60, bus="Mechanism", bank="SFX")
+CHAIR_SPEED_DB = [[0, -80], [.04, -34], [.15, -20], [.4, -9], [.7, -3], [1, 0]]
+CHAIR_HIT_DB = [[0, -30], [.1, -22], [.3, -11], [.6, -4], [1, 0]]
 # The stereo panner already drops a source straight behind the ears about 7 dB (NRT probe 2026-12-18): Rita's "it was behind
 # you". Behind, the steps get those dB back and turn darker instead (the shelf on Relay/Footstep): behind reads, never quieter.
 BEHIND_BACK = [dict(prop="volume", param="Behind", points=[[0, 0], [1, 6.5]])]
@@ -694,6 +713,17 @@ SPEC = {
         "ChaseCue": dict(labels=["Full", "Short"]),
         "WallKind": dict(labels=["Crack", "Settle"]),
         "Swing": dict(labels=["Quick", "Slow"]),
+        "Speed": dict(min=0, max=1),
+        "ChairHit": dict(labels=["Soft", "Steel"]),
+        "Spot": dict(labels=["Closet", "Desk"]),
+        "Pulled": dict(labels=["No", "Yes"]),
+        "TurnStep": dict(labels=["Paper", "Colour", "Contact", "Still"]),   # a pixel: its own colour, red green blue, black or white, still
+        "Amount": dict(min=0, max=1),
+        "Paper": dict(min=0, max=1), "Colour": dict(min=0, max=1), "Contact": dict(min=0, max=1), "Still": dict(min=0, max=1),
+        "Height": dict(min=0, max=1),
+        "Age": dict(min=0, max=1),
+        "Bulge": dict(min=0, max=1),
+        "OldTube": dict(min=0, max=1, isGlobal=True),
         "FixtureEvent": dict(labels=["Strike", "Tick", "Pop"]),
         "Leaf": dict(labels=["Lead", "Follow"]),
         # S2: the station TV's level and top end from the path to the set (FrontRoomsScreenSound), in dB and Hz
@@ -716,6 +746,7 @@ SPEC = {
                    wet=[[0, -12], [1, -10], [2, -6], [3, -15], [4, -3], [5, -6]]),
     "vcas": {"VCA Music": ["Music"], "VCA SFX": ["SFX", "Subjective", "UI"], "VCA Ambience": ["AMB"]},
     "banks": ["Ambience", "SFX", "Music"],
+    "oldTube": OLD_TUBE,
     "events": [
         # ---------------------------------------------------------- ambience
         dict(path="Ambience/HumBed", bus="Hum", bank="Ambience", params=["Tension", "Groan"], ahdsr=[1500, 2000],
@@ -963,6 +994,18 @@ SPEC = {
                   "alarmDoor): the exit alarm's piezo horn, one 1.4 s blast at the horn over the door (2.242 m). Caption [DOOR ALARM].",
              tracks=[dict(name="Horn", sounds=[dict(files=lib("Alarm/alarm_door_horn"), volume=-9, randPitch=.2)])]),
         # ---------------------------------------------------------- Run! rooms (关卡设计's CR-2; research/room_visuals/20_run_emergency_power.md §4)
+        # ---------------------------------------------------------- office chairs (游戏视觉's caster chair; Red 12-19 19:38)
+        dict(path="Mechanism/Chair/Roll", **CHAIR3D, params=["Speed"], ahdsr=[40, 180], note="One voice a rolling chair (FrontRoomsChairSound), Speed from its own velocity.",
+             tracks=[dict(name="Roll", sounds=[dict(files=[rec("Chair/chair_roll_loop.wav")], loop=True, volume=GAP_DB["roll"],
+                                                    auto=[dict(prop="volume", param="Speed", points=CHAIR_SPEED_DB)])])]),
+        dict(path="Mechanism/Chair/Casters", **CHAIR3D, params=["Impact"], note="Pushed: the casters swivelling as a push begins.",
+             tracks=[dict(name="Casters", sounds=[dict(files=lib("Chair/chair_casters"), randPitch=1, randVol=1.5, volume=GAP_DB["casters"],
+                                                       auto=[dict(prop="volume", param="Impact", points=CHAIR_HIT_DB)])])]),
+        dict(path="Mechanism/Chair/Bump", **CHAIR3D, params=["Impact", "ChairHit"], note="Bumped: Impact the closing speed, Steel for a desk.",
+             tracks=[dict(name="Bump", sounds=[dict(files=lib("Chair/chair_bump"), randPitch=1, randVol=1, volume=GAP_DB["bump"],
+                                                    auto=[dict(prop="volume", param="Impact", points=CHAIR_HIT_DB)])]),
+                     dict(name="Steel", sounds=[dict(files=lib("Chair/chair_bump_steel"), cond=[["ChairHit", "Steel"]], randPitch=1, volume=GAP_DB["steel"],
+                                                     auto=[dict(prop="volume", param="Impact", points=CHAIR_HIT_DB)])])]),
         dict(path="Mechanism/Run/MainsDrop", **RUN3D, note="A Run! B room trips (游戏视觉's FrontRoomsRunRig.MainsDropped, CR-S3, "
              "at the room's centre), inert until runRooms is on: the lighting contactor drops out and every wraparound goes dark in "
              "0.06 s (their hum stops with them: the director hums `run b wrap light`). The bell stays silent (EGRESS, C07).",
@@ -1089,11 +1132,11 @@ SPEC = {
                   "(Red 10-30, grade C), and since Red's 12-18 round (A + B) the floor's answer and its weight at 150-600 Hz for small "
                   "speakers, +3 dB, min extent 60 (was 140) so 45 degrees reads; heard from warning stage 1. The player's damp layers follow Dampness.",
              masterAuto=[dict(prop="volume", param="PathGain", points=PATH_GAIN_STEP_DB)],
-             tracks=[dict(name="Walk", sounds=[dict(files=lib("Relay/rly_step_weight_walk_body"), cond=[["RelayGait", "Walk"]],
+             tracks=[dict(name="Walk", sounds=[dict(files=lib("Relay/rly_step_hit_walk_body"), cond=[["RelayGait", "Walk"]],
                                                     randPitch=1, randVol=1.5, volume=8)], auto=BEHIND_BACK),
-                     dict(name="Run", sounds=[dict(files=lib("Relay/rly_step_weight_run_body"), cond=[["RelayGait", "Run"]],
+                     dict(name="Run", sounds=[dict(files=lib("Relay/rly_step_hit_run_body"), cond=[["RelayGait", "Run"]],
                                                    randPitch=1, randVol=1.5, volume=9)], auto=BEHIND_BACK),
-                     dict(name="Drag", sounds=[dict(files=lib("Relay/rly_step_weight_drag_body"), cond=[["RelayGait", "Drag"]],
+                     dict(name="Drag", sounds=[dict(files=lib("Relay/rly_step_hit_drag_body"), cond=[["RelayGait", "Drag"]],
                                                     volume=8, randPitch=1)], auto=BEHIND_BACK),
                      dict(name="Moist", sounds=[dict(files=lib("Foley/plr_step_damp_any_moist"), pitch=-5, volume=1,
                                                      randPitch=1.5, auto=[dict(prop="volume", param="Dampness",
@@ -1120,6 +1163,31 @@ SPEC = {
         dict(path="Relay/DoorLean", **RELAY_BODY3D, note="FrontRoomsMapHunter.DoorWalled: it stands at a shut door and listens (2 s); the wood creaks "
                   "under its hand. What someone hiding behind that door hears.",
              tracks=[dict(name="Lean", sounds=[dict(files=lib("Relay/rly_door_lean"), randPitch=.6, randVol=1, volume=GAP_DB["lean"])], auto=BEHIND_BACK)]),
+        dict(path="Relay/ChairShove", **RELAY_BODY3D, note="FrontRoomsCasterChair.Pushed RelayShove: its boot sweeping a chair away before it reaches under a desk.",
+             tracks=[dict(name="Boot", sounds=[dict(files=lib("Relay/rly_chair_shove"), randPitch=.6, randVol=1, volume=GAP_DB["shove"])], auto=BEHIND_BACK),
+                     dict(name="Casters", sounds=[dict(files=lib("Chair/chair_casters"), start=.06, randPitch=.8, volume=GAP_DB["shove"] - 5)], auto=BEHIND_BACK)]),
+        dict(path="Relay/PullGrab", spatial=True, min=.8, max=14.0, extent=100, bus="Relay", bank="SFX",
+             note="FrontRoomsRelayBody.PullBeatReached Grab: its hands close on the player in the closet, the corner or under the desk.",
+             tracks=[dict(name="Grab", sounds=[dict(files=lib("Subjective/sbj_caught_grab"), randPitch=.5, volume=GAP_DB["pullgrab"])])]),
+        dict(path="Relay/PullHaul", spatial=True, min=.8, max=14.0, extent=100, bus="Relay", bank="SFX", params=["Spot"],
+             note="PullBeatReached Haul: the player dragged out over the carpet; under a desk a knee meets the steel 0.35 s in.",
+             tracks=[dict(name="Drag", sounds=[dict(files=lib("Relay/rly_pull_drag"), randPitch=.5, volume=GAP_DB["drag"])]),
+                     dict(name="Knee", sounds=[dict(files=lib("Chair/chair_bump_steel"), cond=[["Spot", "Desk"]], start=.35, randPitch=.6, volume=GAP_DB["knee"])])]),
+        # ---------------------------------------------------------- the black and white round the Relay (FrontRoomsWarnSound)
+        dict(path="Relay/TurnPatch", spatial=True, min=1.5, max=28.0, extent=50, bus="Relay", bank="SFX", params=["TurnStep", "Occlusion"], occlusion=True, highpass=TURN_HP,
+             masterAuto=[dict(prop="volume", param="Occlusion", points=OCCLUSION_DB)],
+             note="About a square metre of wall, floor or ceiling taking one step of its turn to black and white (or back), half a second of small "
+                  "relays and cards, where it happens. Many at once as the front runs over the squares near the player.",
+             tracks=[dict(name=n, sounds=[dict(files=lib("Relay/rly_turn_" + n.lower()), cond=[["TurnStep", n]], randPitch=.6, randVol=1.5,
+                                               volume=WARN_DB["patch"])]) for n in ("Paper", "Colour", "Contact", "Still")]),
+        dict(path="Relay/TurnFar", spatial=True, min=1.5, max=60.0, rolloff=4, extent=90, bus="Relay", bank="SFX", params=["Amount", "Occlusion"], highpass=TURN_HP,
+             occlusion=True, ahdsr=[300, 900], note="The black and white running over the squares farther off: one dull, roomy loop per direction it "
+                  "comes from; Amount is the game's level for it (the walking distance, the doors).",
+             masterAuto=[dict(prop="volume", param="Amount", points=TURN_DB)],
+             tracks=[dict(name="Far", sounds=[dict(files=[rec("Relay/rly_turn_far_loop.wav")], loop=True, volume=WARN_DB["far"])])]),
+        dict(path="Relay/TurnEdge", spatial=True, min=2.5, max=11.0, extent=40, bus="Relay", bank="SFX", params=["Occlusion"], occlusion=True, highpass=TURN_HP,
+             note="The resting edge in a doorway stays alive: now and then a pixel or two goes over.",
+             tracks=[dict(name="Edge", sounds=[dict(files=lib("Relay/rly_turn_edge"), randPitch=1, randVol=3, volume=WARN_DB["edge"])])]),
         # ---------------------------------------------------------- hiding (交互设计's hide events; 教程设计 12-18; A + B)
         dict(path="Foley/Hide/ClosetShut", **HIDE3D, note="Going into the supply closet: the steel leaf pulled to, the latch into the "
                   "strike (FrontRoomsHideCloset.Open01 reaching 0), the louvre buzzing once. A 6 m noise to the Relay, so as loud as easing a door.",
@@ -1220,11 +1288,11 @@ SPEC = {
              tracks=[dict(name="Hinge", sounds=[dict(files=[rec("UI/hud_broken_build.wav")], start=.44, volume=HUD_DB["broken_build"])])]),
         dict(path="UI/HudBrokenKnock", bus="UI", bank="SFX", note="E on a broken door: a wooden knock, then a groan.",
              tracks=[dict(name="Knock", sounds=[dict(files=[rec("UI/hud_broken_knock.wav")], volume=HUD_DB["broken_knock"])])]),
-        dict(path="Subjective/Caught", bus="Subjective", bank="SFX",
+        dict(path="Subjective/Caught", bus="Subjective", bank="SFX", params=["Pulled"],
              note="The catch, under the ring: a contactor slamming in and a hand taking the coat. 2D, on the one bus the hard cut leaves. "
                   "Not for a broken door thrown at the player (CaughtHow DoorThrown).",
              tracks=[dict(name="Contactor", sounds=[dict(files=lib("Subjective/sbj_caught_contactor"), randPitch=.5, volume=GAP_DB["contactor"])]),
-                     dict(name="Grab", sounds=[dict(files=lib("Subjective/sbj_caught_grab"), start=.02, randPitch=.5, volume=GAP_DB["grab"])])]),
+                     dict(name="Grab", sounds=[dict(files=lib("Subjective/sbj_caught_grab"), cond=[["Pulled", "No"]], start=.02, randPitch=.5, volume=GAP_DB["grab"])])]),
         dict(path="Subjective/Tinnitus", bus="Subjective", bank="SFX",
              tracks=[dict(name="Ring", sounds=[dict(files=["Subjective/tinnitus.wav"], volume=-6)])]),
         # ---------------------------------------------------------- music
@@ -1254,6 +1322,31 @@ SPEC = {
                      dict(name="Tube", sounds=[dict(files=lib("Screen/scr_terminal_tube"), start=.07, randPitch=.3, volume=GAP_DB["tube"])])]),
         dict(path="Screen/TerminalDisk", **TERMINAL3D, ahdsr=[5, 250], note="BootSound TerminalDiskSeek (2.55 s in): the disk as DOS loads; let go if a key skips the boot.",
              tracks=[dict(name="Disk", sounds=[dict(files=lib("Screen/scr_terminal_disk"), volume=GAP_DB["disk"])])]),
+        dict(path="Screen/PictureTurns", bus="Screen", bank="SFX", params=["Paper", "Colour", "Contact", "Still", "Height"], ahdsr=[60, 300],
+             lowpass=dict(param="Height", points=TURN_HEIGHT_CUTOFF),
+             note="The player's picture ageing into an old tube from the bottom up (FrontRoomsWarnLook.AgeClock): the same flips close to the ear, "
+                  "low and dull while the bottom rows turn, high and bright at the top; back down when it goes back.",
+             tracks=[dict(name=n, sounds=[dict(files=lib("Screen/scr_turn_" + n.lower()), loop=True, volume=WARN_DB["glass"],
+                                               auto=[dict(prop="pitch", param="Height", points=TURN_HEIGHT_PITCH)])],
+                          auto=[dict(prop="volume", param=n, points=TURN_DB)]) for n in ("Paper", "Colour", "Contact", "Still")]),
+        dict(path="Screen/OldSet", bus="Screen", bank="SFX", params=["Age"], ahdsr=[200, 600],
+             note="The aged screen at rest: an old set's light static, what is left of its hum over 320 Hz, and its line whine, as the picture is old.",
+             tracks=[dict(name="Static", sounds=[dict(files=[rec("Screen/scr_old_static_loop.wav")], loop=True, volume=WARN_DB["static"])],
+                          auto=[dict(prop="volume", param="Age", points=[[0, -80], [.25, -40], [.6, -8], [.95, 0], [1, 0]])]),
+                     dict(name="Hum", sounds=[dict(files=[rec("Screen/scr_old_hum_loop.wav")], loop=True, volume=WARN_DB["hum"])],
+                          auto=[dict(prop="volume", param="Age", points=[[0, -80], [.45, -40], [.75, -8], [1, 0]])]),
+                     dict(name="Whine", sounds=[dict(files=[rec("Screen/scr_whine_loop.wav")], loop=True, volume=WARN_DB["whine"])],
+                          auto=[dict(prop="volume", param="Age", points=[[0, -80], [.6, -40], [.85, -8], [1, 0]])])]),
+        dict(path="Screen/PaneCreak", bus="Screen", bank="SFX", params=["Bulge"],
+             note="The aged screen bulging toward the player as the Relay comes near (FrontRoomsWarnLook.Tube): the pane creaks while it moves.",
+             masterAuto=[dict(prop="volume", param="Bulge", points=[[0, -30], [.3, -11], [.6, -4], [1, 0]])],
+             tracks=[dict(name="Creak", sounds=[dict(files=lib("Screen/scr_pane_creak"), randPitch=1.5, randVol=3, volume=WARN_DB["creak"])])]),
+        dict(path="Screen/PaneGroan", bus="Screen", bank="SFX", params=["Bulge"], note="Once as the bulge passes halfway: the long creak.",
+             masterAuto=[dict(prop="volume", param="Bulge", points=[[0, -20], [.5, -4], [1, 0]])],
+             tracks=[dict(name="Groan", sounds=[dict(files=lib("Screen/scr_pane_groan"), randPitch=.6, volume=WARN_DB["groan"])])]),
+        dict(path="Screen/ChannelChange", bus="Screen", bank="SFX",
+             note="The caught TV's channel switch (FrontRoomsCaughtTvReturn, asked 2026-12-20): the knob and a breath of snow, after the hard cut.",
+             tracks=[dict(name="Change", sounds=[dict(files=lib("Screen/scr_channel_change"), randPitch=.5, volume=WARN_DB["channel"])])]),
         dict(path="Music/Title", bus="Music", bank="Music",
              markers=dict(region=[0, 20.8696, "Title loop (2 rooms, 8 bars @ 92 BPM)"],
                           named=[["Room A", 0], ["Room B", 10.4348]], tempo=92),

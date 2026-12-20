@@ -149,11 +149,39 @@ namespace FrontRooms.Audio
             else if (speed < 1.2f) gait = SoundIds.RelayGait.Drag;
             var damp = dampnessAt != null ? dampnessAt(position) : .4f;
             var at = BehindGlass ? position : HeardAt(position);
+            var w = StepWeight(foot, gait);
             FrontRoomsFmod.OneShot(SoundIds.RelayFootstep, at,
                 SoundIds.Param.RelayGait, (float)gait, SoundIds.Param.Occlusion, muffle, SoundIds.Param.Dampness, damp,
-                p4: SoundIds.Param.PathGain, v4: gain, p5: SoundIds.Param.Behind, v5: BehindOf(at));
+                volumeDb: WeightDb(w), p4: SoundIds.Param.PathGain, v4: gain, p5: SoundIds.Param.Behind, v5: BehindOf(at), semitones: (.55f - w) * 1.6f);
             FrontRoomsFmod.Caption(StepCaption(), at, 1.2f);
         }
+
+        // How hard each step comes down (Red 2026-12-20: 「也没有那种随机的强弱变化」). Never two the same: one side of the big body lands a
+        // little heavier, now and then the weight comes down hard, the first step out of a stand is careful, a step that slows it plants
+        // harder, a step that turns it pivots. 0.62 is the old level (0 dB); heavier is louder and a touch lower, lighter softer and higher.
+        readonly System.Random stepRandom = new System.Random();   // a private generator: a sound never moves the game's random sequence
+        float lastStepAt = -9f, speedAtStep, yawAtStep;
+
+        float StepWeight(int foot, SoundIds.RelayGait gait)
+        {
+            var now = Time.time;
+            var w = gait == SoundIds.RelayGait.Run ? .70f : gait == SoundIds.RelayGait.Drag ? .52f : .60f;
+            w += foot == 1 ? .05f : -.03f;
+            var g = 0f;
+            for (var i = 0; i < 4; i++) g += (float)stepRandom.NextDouble();
+            w += (g - 2f) * .16f;                                    // about +-0.1, bell-shaped
+            if (stepRandom.NextDouble() < .12) w += .22f;
+            if (now - lastStepAt > 1.2f && speed < .35f) w -= .12f;   // out of a stand, not every slow step
+            if (speed < speedAtStep - .25f) w += .15f;
+            var yaw = transform.eulerAngles.y;
+            if (Mathf.Abs(Mathf.DeltaAngle(yaw, yawAtStep)) > 25f) w += .08f;
+            lastStepAt = now;
+            speedAtStep = speed;
+            yawAtStep = yaw;
+            return Mathf.Clamp01(w);
+        }
+
+        static float WeightDb(float w) => w < .62f ? -7f * (.62f - w) / .62f : 2.5f * (w - .62f) / .38f;
 
         /// <summary>Where a step is heard: at its foot in sight, else at the entry of its path into the player's room set, gliding
         /// to the foot as the body comes within EntryNear + EntryGlide metres of that point (the foot's own side kept).</summary>
@@ -487,6 +515,9 @@ namespace FrontRooms.Audio
             leanAt = now + LeanAgain;
             if (++leans >= 2) leaning = false;
         }
+
+        /// <summary>FrontRoomsCasterChair.Pushed, RelayShove: its boot sweeps a chair out of the way (FrontRoomsChairSound).</summary>
+        public void ChairShove(Vector3 at) => BodySound(SoundIds.RelayChairShove, at, "[CHAIR SHOVED ASIDE]");
 
         /// <summary>A sound of its body at a point, at the steps' level and muffle. False when its steps could not be heard either.</summary>
         bool BodySound(string path, Vector3 at, string caption)

@@ -5,7 +5,7 @@
 //   2. the nearer the Relay, the more the picture lies on the pane of the caught TV (the interaction line's, option d v2), flat at 18 m, .8 of it at 3 m;
 //   3. from about 20 m the lines bend sideways a little at the picture's sides, as a set's do with its hum; the middle 35 % stays still, so the way can be read.
 // It never says where the Relay is, only that it is near: always the whole width (RULES 11). Uniforms:
-//   _Screen   z the bend's amplitude at the sides (uv), w the clock (s, wraps at 600)
+//   _Screen   x the old screen's fine grain, z the bend's amplitude at the sides (uv), w the clock (s, wraps at 600)
 //   _AgeW     x the ageing clock (s; below 0 none), y how much later the top begins than the bottom (s), z one pixel's life (s), w how far their beginnings scatter (s)
 //   _AgeA     x a triad's width (px at 1080 rows), y the bed's depth, z its phosphors' strength, w the relief
 //   _AgeB     x the share of dark lamps, y the lines at rest, z how much colour beyond the doors stays, w the greatest step from a lamp's light to the grille (linear; ITU-R BT.1702)
@@ -165,7 +165,9 @@ Shader "Hidden/FrontRooms/WarnScreen"
                     float u3 = H3(ux, uy, 35u), u4 = H3(ux, uy, 36u), dead = H3(ux, uy, 34u) < _AgeB.x ? 1.0 : 0.0;
                     float live = BedLife(_Screen.w, u3, u4, H3(ux, uy, 80u + (uint)(int)BedRound(_Screen.w, u4)), px.y / res.y * 1.4 - 0.45 * _Screen.w);      // alive, as on the walls
                     o *= lerp(1.0, live, 0.7 * gls);
-                    o *= lerp(1.0, H3(ux, uy, 900u + (uint)(_Screen.w * (0.8 + 0.6 * u4) + u3 * 9.0)) < 0.5 ? 1.0 + _AgeC.w : 1.0 - _AgeC.w, worn);      // white or black, drawn anew about once a second
+                    // black and white: what the picture is at the pixel's middle, its contrast against what is round it raised: the dark black, the bright white (Red 12-20 11:4x: 「屏幕变老也是」, no random pattern)
+                    float m0 = sqrt(Ys), qo = sqrt(max(dot(o, kW), 1e-6)), qv = max(m0 + (qo - m0) * (1.0 + 2.5 * _AgeC.w), 0.0);
+                    o *= lerp(1.0, min(qv / qo, 3.0), worn);
                     float3 weak = float3(u3 < 0.45 ? 1 : 0, u3 >= 0.80 ? 1 : 0, u3 >= 0.45 && u3 < 0.80 ? 1 : 0);
                     float loss = worn * (0.34 * dot(weak, b.cov) / max(covs, 1e-3) + 0.16 * u4) * _AgeA.y + worn * 0.8 * dead;
                     o *= (1.0 + s * (b.lit / BED_F - 1.0)) * (1.0 - loss * lerp(0.6, 1.0, saturate(sr))) * (1.0 - 0.07 * opn * (1.0 - run));   // behind the grille the picture is a little dimmer
@@ -202,7 +204,7 @@ Shader "Hidden/FrontRooms/WarnScreen"
                 float ln = dot(exp2(-4.0 * yk * yk), float3(1.0, 1.0, 1.0)), mean = 0.5 * sqrt(3.14159265 / 0.6931472) * wl;
                 float sl = min(run * (1.0 - calm) * 0.9 + calm * _AgeB.y * 2.2, _AgeB.w / max(Y, 1e-4)) * smoothstep(0.62, 0.80, a);
                 float gn = H3((uint)(px.x * 0.5), (uint)(px.y * 0.5), 77u) - 0.5;
-                return max(o * (1.0 + sl * (ln / mean - 1.0)) * (1.0 + calm * 0.07 * gn), 0.0);
+                return max(o * (1.0 + sl * (ln / mean - 1.0)) * (1.0 + calm * _Screen.x * gn), 0.0);
             }
 
             half4 Frag(Varyings input) : SV_Target

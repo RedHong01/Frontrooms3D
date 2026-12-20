@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{e90d18ce-f359-435f-88a4-f6f0ce9e071f}">
+		<property name="name">
+			<value>Bulge</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{86979086-a1b5-4d36-bdf8-0d6b4b1c9b76}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{86979086-a1b5-4d36-bdf8-0d6b4b1c9b76}" />
+</objects>

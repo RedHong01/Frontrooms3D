@@ -18,7 +18,8 @@ public enum FrontRoomsChairHit { Desk, Wall, Chair, Player, Relay, Other }
 /// its footprint push it out (their own speed carried on), scripted shoves set its velocity; it slides on the floor with carpet
 /// friction, turns a little, and every move is swept with its own box against the world (all layers, triggers ignored, the floor and
 /// the pusher left out) so it stops at walls, panels, desks, doors and other chairs, never through them. A door's leaf (a room's, a
-/// closet's) that swings into it pushes it out of its way (12-19 23:2x: it passed through a chair left there). While it is free to give way,
+/// closet's) that swings into it pushes it out of its way (12-19 23:2x: it passed through a chair left there); a room's leaf asks it before
+/// it moves (MakeWay, Red 12-20: one shut on a chair in its doorway still went through it). While it is free to give way,
 /// the player's controller ignores its collider; once it is stuck, the collider stands again and stops the player as before.
 /// A move made from outside (the hide dressing's roll-out, out of view) is a jump: taken as the new rest, silent.
 /// Sound: static events and properties only (AUDIO_CONTRACT.md: game code never plays a sound; the sound line binds them in its
@@ -108,6 +109,17 @@ public sealed class FrontRoomsCasterChair : MonoBehaviour
     readonly Collider[] stands = new Collider[4];
     readonly Pose[] standAt = new Pose[4];
     int standCount = -1;       // -1: not read since its last move from outside
+    // A room door's leaf on its way (MakeWay): how fast it works the chair round (deg/s) and along itself (m/s), how much of it may stay in
+    // the box (m; WayPinch while the leaf waits: between the leaf and a jamb's corner it is pinched a little), and what is tried in turn, as
+    // shares of that slide and that turn.
+    const float WayTurn = 420f, WaySlide = 2.4f, WayIn = .004f, WayPinch = .01f;
+    static readonly int[] waySlides = { 1, 1, 0, 0, 1, 0 }, wayTurns = { 1, 0, 1, 0, -1, -1 };
+    Collider asking;           // that leaf: MakeWay measures it by its angle, the sweeps leave it out
+    bool carried, wasAsked;    // it has moved the chair since the last step: a move of its own, not one from outside; it has asked
+    static bool leafMoved;     // a leaf moves beside a chair this frame: the chairs' own rolls are swept against it where it is now
+    int waySide;               // which way along the leaf (toward its tip 1, its hinge -1), kept while one leaf goes on asking
+    const float KnockQuiet = 1.2f;
+    float knockQuiet, sentFor, pressedFor;   // s: no new knock from a leaf; a chair a leaf pressed into this one has just sent it off; a leaf has just pressed this one into something
     readonly RaycastHit[] hits = new RaycastHit[12];
     static readonly Vector3[] legA = new Vector3[6], legB = new Vector3[6];
     static readonly float[] legR = new float[6];
@@ -205,6 +217,9 @@ public sealed class FrontRoomsCasterChair : MonoBehaviour
     {
         live.Remove(this);
         SetIgnorePlayer(null, false);
+        carried = wasAsked = false;
+        waySide = 0;
+        knockQuiet = sentFor = pressedFor = 0f;
         velocity = Vector3.zero;
         spin = 0f;
         Velocity = Vector3.zero;
@@ -361,13 +376,21 @@ public sealed class FrontRoomsCasterChair : MonoBehaviour
     /// <summary>One step of the chair (Update calls it; tests drive it directly).</summary>
     public void Step(float dt)
     {
+        if (leafMoved) { leafMoved = false; Physics.SyncTransforms(); }
+        knockQuiet = Mathf.Max(0f, knockQuiet - dt);
+        sentFor = Mathf.Max(0f, sentFor - dt);
+        pressedFor = Mathf.Max(0f, pressedFor - dt);
         if (adopt == 0) { AdoptRiders(); adopt = 1; }
         var pos = transform.position;
         var rot = transform.rotation;
         if (!known) { lastPos = pos; lastRot = rot; known = true; }
         // a move from outside (the dressing's roll-out, out of view) is the new rest, silent; a long one drops its roll too
         var outside = pos - lastPos;
-        if (outside.sqrMagnitude > 1e-8f || rot != lastRot)
+        var byLeaf = carried;
+        carried = false;
+        if (!wasAsked) waySide = 0;
+        wasAsked = false;
+        if (!byLeaf && (outside.sqrMagnitude > 1e-8f || rot != lastRot))
         {
             if (outside.sqrMagnitude > JumpMetres * JumpMetres) { velocity = Vector3.zero; spin = 0f; }
             lastPos = pos;
@@ -399,7 +422,7 @@ public sealed class FrontRoomsCasterChair : MonoBehaviour
             playerNear = wake && player.enabled;
         }
         if (!playerNear) { SetIgnorePlayer(null, false); stuckOn = through = false; held = 0f; }
-        if (!wake && !relayNear && velocity.sqrMagnitude < 1e-8f && Mathf.Abs(spin) < .01f && Settled) { lastPos = pos; lastRot = rot; return; }
+        if (!wake && !relayNear && !byLeaf && velocity.sqrMagnitude < 1e-8f && Mathf.Abs(spin) < .01f && Settled) { lastPos = pos; lastRot = rot; return; }
         if (adopt == 1) { AdoptRiders(); adopt = 2; }
 
         // ---- pushes: what stands in the footprint pushes the chair out, its own speed carried on
@@ -501,11 +524,17 @@ public sealed class FrontRoomsCasterChair : MonoBehaviour
                         if (closing >= BumpMinSpeed)
                         {
                             var kind = HitKind(hitCol, pos.y);
-                            Bump(kind, hitPoint, closing);
+                            // (pressed on by a leaf it meets the same thing frame after frame: one contact, one bump, one push handed on)
+                            if (!byLeaf || pressedFor <= 0f) Bump(kind, hitPoint, closing);
+                            if (byLeaf) pressedFor = .2f;
                             if (kind == FrontRoomsChairHit.Chair)
                             {
                                 var other = hitCol != null ? hitCol.GetComponentInParent<FrontRoomsCasterChair>() : null;
-                                if (other != null && other != this) other.Shove(-hitNormal * (closing * ChairHitShare), 0f, FrontRoomsChairPush.Chair, hitPoint);
+                                if (other != null && other != this)
+                                {
+                                    if (byLeaf) other.SentOff(-hitNormal, hitPoint);
+                                    else other.Shove(-hitNormal * (closing * ChairHitShare), 0f, FrontRoomsChairPush.Chair, hitPoint);
+                                }
                             }
                             velocity -= (1f + Bounce) * into * hitNormal;
                         }
@@ -538,11 +567,8 @@ public sealed class FrontRoomsCasterChair : MonoBehaviour
         if (speed > MaxSpeed) { velocity *= MaxSpeed / speed; speed = MaxSpeed; }
 
         var changed = (pos - transform.position).sqrMagnitude > 1e-12f || rot != transform.rotation;
-        if (changed)
-        {
-            transform.SetPositionAndRotation(pos, rot);
-            Physics.SyncTransforms();   // auto-sync is off: the Relay's steering, the hide checks and the player see it this frame
-        }
+        if (changed) transform.SetPositionAndRotation(pos, rot);
+        if (changed || byLeaf) Physics.SyncTransforms();   // auto-sync is off: the Relay's steering, the hide checks and the player see it this frame
         // the player passes into a chair that gives way; a stuck one stays solid to them until a push from where they stand now would
         // move it (walking round a chair against a wall frees it). Asked from SolidFrom before they reach it: a run's step at 30 frames a
         // second is 0.18 m, so far into it they would come before its first push.
@@ -694,6 +720,179 @@ public sealed class FrontRoomsCasterChair : MonoBehaviour
         return true;
     }
 
+    /// <summary>A room door, flat: the hinge on the floor, the way the wall runs from it to the latch jamb and the side the leaf stands open to
+    /// (unit, world), the opening's width, half the wall, the leaf's length from the hinge and half its thickness (m).</summary>
+    public struct Doorway
+    {
+        public Vector3 hinge, along, side;
+        public float width, wallHalf, leafLength, leafHalf;
+    }
+
+    /// <summary>
+    /// A room door's leaf is about to stand at <paramref name="degrees"/> (0: in its frame): the chair gets out of its way first. It is pushed
+    /// out ahead of the leaf, its nearest face turning along it; under a leaf that shuts it also slides along it, clear of the latch jamb's
+    /// corner, so that it goes out through the opening and the leaf shuts (a leaf 45 deg open has no room for a chair between it and that
+    /// corner: pushed straight on, it stuck there and the leaf went through it). Every move is swept, all within <paramref name="dt"/>.
+    /// True: the leaf may stand there. False: something is in the chair's way (a jamb for a moment; somebody, or another chair, which is sent
+    /// off): it has not moved. <paramref name="waiting"/>: the leaf stays at that angle this frame, and the chair goes on turning and
+    /// sliding beside it. Worked out in the doors' plan first (7500 places, no chair left stuck, the leaf never over 1 cm in one):
+    /// W/structures_assets/relay_clip/door_chair/last.py.
+    /// </summary>
+    public bool MakeWay(in Doorway d, float degrees, Collider leaf, bool shutting, bool waiting, float dt)
+    {
+        if (box == null || !box.enabled || !enabled || !gameObject.activeInHierarchy) return true;
+        var pos = transform.position;
+        var rot = transform.rotation;
+        if (Mathf.Abs(pos.y - d.hinge.y) > 1f) return true;   // another floor's
+        leafMoved = true;
+        if (!waiting && LeafDepth(d, degrees, pos, rot, SkinGap * .5f, out _) <= 0f) return true;
+        wasAsked = true;
+        var a = degrees * Mathf.Deg2Rad;
+        var tip = d.along * Mathf.Cos(a) + d.side * Mathf.Sin(a);
+        var slide = shutting ? Mathf.Clamp(PastJamb(d, degrees, tip, pos, rot), -WaySlide * dt, WaySlide * dt) : 0f;
+        var turn = Mathf.Repeat(Vector3.SignedAngle(rot * Vector3.right, tip, Vector3.up), 90f);
+        if (turn > 45f) turn -= 90f;
+        turn = Mathf.Abs(turn) < .1f ? 0f : Mathf.Clamp(turn, -WayTurn * dt, WayTurn * dt);
+        asking = leaf;
+        Collider stop = null;
+        var stopWay = Vector3.zero;
+        for (var i = 0; i < waySlides.Length; i++)
+        {
+            if (waySlides[i] != 0 && slide == 0f || wayTurns[i] != 0 && turn == 0f) continue;
+            if (waiting && waySlides[i] == 0 && wayTurns[i] == 0) continue;
+            var p = pos;
+            var dir = Vector3.zero;
+            var want = 0f;
+            if (waySlides[i] != 0)
+            {
+                // along the leaf, round what it meets there
+                want = Mathf.Abs(slide);
+                dir = slide > 0f ? tip : -tip;
+                var got = Sweep(p, rot, dir, want, null, out var normal, out _, out _);
+                p += dir * got;
+                normal.y = 0f;
+                if (got < want - 1e-4f && normal.sqrMagnitude > 1e-8f) p += Slide(p, rot, dir * (want - got), normal.normalized, null);
+            }
+            var r = wayTurns[i] == 0 ? rot : Quaternion.AngleAxis(turn * wayTurns[i], Vector3.up) * rot;
+            if (wayTurns[i] != 0 && !Clear(p, r, null)) continue;
+            if (OutOfLeaf(d, degrees, ref p, r, out var met, out var way) > (waiting ? WayPinch : WayIn))
+            {
+                if (met != null) { stop = met; stopWay = way; }
+                continue;
+            }
+            if (waiting && Vector3.Dot(p - pos, dir) < want * .25f) continue;   // round the jamb, and pushed back by the leaf: that way is shut
+            asking = null;
+            p.y = pos.y;
+            var moved = p - pos;
+            var far = moved.magnitude;
+            transform.SetPositionAndRotation(p, r);
+            carried = true;
+            Travelled += far;
+            LastPush = FrontRoomsChairPush.Other;
+            if (far > 1e-5f && !waiting)   // (shuffled along beside a leaf that waits, it is not sent rolling: it bumped a second chair again and again)
+            {
+                moved /= far;
+                var now = Vector3.Dot(velocity, moved);
+                var go = Mathf.Min(far / Mathf.Max(dt, 1e-3f), LeafSpeed);
+                if (go > now) velocity += moved * (go - now);
+            }
+            return true;
+        }
+        asking = null;
+        if (waiting) { waySide = -waySide; return false; }   // that way is shut: the other, from the next frame on
+        // another chair behind it: that one is sent off, and this one follows
+        var other = stop != null ? stop.GetComponentInParent<FrontRoomsCasterChair>() : null;
+        if (other != null && other != this) other.SentOff(stopWay, pos + stopWay * footHalf.x + Vector3.up * .5f);
+        return false;
+    }
+
+    // A chair that a leaf presses has met this one. Pushed goes out as that contact begins; while it lasts the press goes on without one, and
+    // only into room to roll (a chair with something at its own back was sent off every frame).
+    void SentOff(Vector3 way, Vector3 at)
+    {
+        if (Vector3.Dot(velocity, way) < LeafSpeed * .5f)
+        {
+            if (sentFor <= 0f) Shove(way * LeafSpeed, 0f, FrontRoomsChairPush.Chair, at);
+            else if (FreeDistance(way, .05f) > .02f)
+            {
+                velocity = way * LeafSpeed;
+                pushedNow = true;
+            }
+        }
+        sentFor = .2f;
+    }
+
+    /// <summary>Sound: a leaf met it and stopped on it (Bumped, Other): once, by the door. A body that goes on pressing the leaf on it has the
+    /// door try again every half second: quiet until nothing has tried for KnockQuiet seconds. False: the chair has bumped into something
+    /// under BumpMinGap ago; the door asks again.</summary>
+    public bool Knock(Vector3 at, float closing)
+    {
+        if (knockQuiet <= 0f && !Bump(FrontRoomsChairHit.Other, at, closing)) return false;
+        knockQuiet = KnockQuiet;
+        return true;
+    }
+
+    // How deep the leaf at this angle stands in the footprint there (m; 0: clear of it), and the shortest flat way out of it.
+    float LeafDepth(in Doorway d, float degrees, Vector3 pos, Quaternion rot, float grow, out Vector3 way)
+    {
+        way = Vector3.zero;
+        var a = degrees * Mathf.Deg2Rad;
+        float cos = Mathf.Cos(a), sin = Mathf.Sin(a);
+        Vector3 tip = d.along * cos + d.side * sin, face = d.along * sin - d.side * cos, x = rot * Vector3.right, z = rot * Vector3.forward;
+        var apart = pos + rot * new Vector3(footCentre.x, 0f, footCentre.y) - (d.hinge + tip * (d.leafLength * .5f));
+        apart.y = 0f;
+        var depth = float.MaxValue;
+        for (var i = 0; i < 4; i++)
+        {
+            var axis = i == 0 ? tip : i == 1 ? face : i == 2 ? x : z;
+            var off = Vector3.Dot(apart, axis);
+            var over = Mathf.Abs(Vector3.Dot(tip, axis)) * (d.leafLength * .5f + grow) + Mathf.Abs(Vector3.Dot(face, axis)) * (d.leafHalf + grow)
+                + Mathf.Abs(Vector3.Dot(x, axis)) * footHalf.x + Mathf.Abs(Vector3.Dot(z, axis)) * footHalf.y - Mathf.Abs(off);
+            if (over <= 0f) return 0f;
+            if (over >= depth) continue;
+            depth = over;
+            way = off >= 0f ? axis : -axis;
+        }
+        return depth;
+    }
+
+    // Out of the leaf at this angle the shortest way, sliding along what it meets: how much of the leaf is still in it where that ends (m),
+    // and what stopped it.
+    float OutOfLeaf(in Doorway d, float degrees, ref Vector3 pos, Quaternion rot, out Collider stop, out Vector3 way)
+    {
+        stop = null;
+        way = Vector3.zero;
+        for (var i = 0; i < 2; i++)
+        {
+            var depth = LeafDepth(d, degrees, pos, rot, 0f, out var dir);
+            if (depth < WayIn * .5f) return depth;
+            var dist = depth + SkinGap;
+            var got = Sweep(pos, rot, dir, dist, null, out var normal, out _, out var met);
+            pos += dir * got;
+            if (got >= dist - 1e-4f) continue;
+            stop = met;
+            way = dir;
+            normal.y = 0f;
+            if (normal.sqrMagnitude > 1e-8f) pos += Slide(pos, rot, dir * (dist - got), normal.normalized, null);
+        }
+        return LeafDepth(d, degrees, pos, rot, 0f, out _);
+    }
+
+    // Along a shutting leaf, how far (m, toward its tip positive) the chair must go to be clear of the latch jamb's corner by the time the
+    // leaf has come to 45 deg: in toward the hinge, through the opening, or out past the tip where that is much shorter (waySide keeps it).
+    float PastJamb(in Doorway d, float degrees, Vector3 tip, Vector3 pos, Quaternion rot)
+    {
+        var mid = Vector3.Dot(pos + rot * new Vector3(footCentre.x, 0f, footCentre.y) - d.hinge, tip);
+        var half = Mathf.Abs(Vector3.Dot(rot * Vector3.right, tip)) * footHalf.x + Mathf.Abs(Vector3.Dot(rot * Vector3.forward, tip)) * footHalf.y;
+        var a = Mathf.Min(degrees, 45f) * Mathf.Deg2Rad;
+        var corner = d.width * Mathf.Cos(a) + d.wallHalf * Mathf.Sin(a);
+        var inward = corner - .02f - (mid + half);
+        var outward = corner + .02f - (mid - half);
+        if (inward >= 0f || outward <= 0f) { waySide = 0; return 0f; }
+        if (waySide == 0) waySide = mid - half + inward >= .02f && -inward <= outward * 1.5f ? -1 : 1;
+        return waySide < 0 ? inward : outward;
+    }
+
     static bool IsLeaf(Collider c)
     {
         if (c.bounds.size.y >= LeafTall) return true;
@@ -726,7 +925,8 @@ public sealed class FrontRoomsCasterChair : MonoBehaviour
             if (h.distance <= 0f)
             {
                 // already touching at the start: only a move into it is stopped
-                if (Physics.ComputePenetration(box != null ? (Collider)box : c, box != null ? box.transform.position : pos, box != null ? box.transform.rotation : rot, c, c.transform.position, c.transform.rotation, out var sep, out _))
+                var turned = rot * Quaternion.Inverse(transform.rotation);
+                if (box != null && Physics.ComputePenetration(box, pos + turned * (box.transform.position - transform.position), turned * box.transform.rotation, c, c.transform.position, c.transform.rotation, out var sep, out _))
                 {
                     if (Vector3.Dot(sep, dir) >= -1e-4f) continue;
                     best = 0f;
@@ -798,7 +998,7 @@ public sealed class FrontRoomsCasterChair : MonoBehaviour
     // (none), the Relay's rig (it has none) or a floor (a collider whose top is under the chair's FloorLift).
     bool Counts(Collider c, Collider ignore)
     {
-        if (c == null || c == ignore || c.isTrigger) return false;
+        if (c == null || c == ignore || c == asking || c.isTrigger) return false;
         if (c.transform == transform || c.transform.IsChildOf(transform)) return false;
         if (c is CharacterController && c != PlayerCollider()) return false;
         if (c.bounds.max.y < transform.position.y + boxBottom + FloorLift) return false;

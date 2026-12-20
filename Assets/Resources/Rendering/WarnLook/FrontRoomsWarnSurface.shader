@@ -20,6 +20,8 @@
 //   _ZD_Edge5   y which way the pixels on floors and ceilings lie (0 along z, 1 along x), z how far they have turned to it
 //   _ZD_Edge6   the Relay itself: x its mask is drawn, z the loss where it stands
 //   _ZD_BareOn  walls that have lost their paper (FrontRoomsWallDamage): x their mask is drawn, y how black they are
+//   _ZD_Bw      the black and white as it is tuned: x black (above 0 crushed, below 0 lifted), y white, z the power of the greys between, w 0: all at their plain values
+//   _ZD_Ink     x the glowing arrows' white, y the power that keeps the rest of the print below it, z the snow's grains (times), w how often a second it is drawn anew
 //   _ZD_TuneA, B, C  FrontRoomsWarnTuning's numbers for ZdScreen; _ZD_RelayL the light it carries (xyz where, w how strong); _ZD_Lite 1 on phones and tablets
 // Photosafety (crt_research/10_crt_boundary.md 6): nothing here flashes: a pixel changes at once but each at its own moment; the snow moves a pixel by at most .08 of relative luminance; the step
 // from a lamp to the grille is capped (ITU-R BT.1702). WebGL does not draw it (its own track), so it is not compiled for it.
@@ -51,7 +53,7 @@ Shader "Hidden/FrontRooms/WarnSurface"
             TEXTURE2D(_ZD_Body);    // the Relay's own eye depth (m, 0: not the Relay), pass 1
             TEXTURE2D(_ZD_Hand);    // the phone in the player's hand (1 where it is), pass 2
             TEXTURE2D(_ZD_Bare);    // walls coming off: eye depth, above 0 the bare board or the paper's back, below 0 paper still on it, 0 neither; passes 3 and 4
-            float4 _ZD_BareOn;
+            float4 _ZD_BareOn, _ZD_Bw, _ZD_Ink;
             // the Level 0 wallpaper's print (R ink density) and where it lies (rollUV = metres x xy + zw), and the arrows' own globals (FrontRoomsCueInk, FrontRoomsWayCueDriver), so that both glow
             TEXTURE2D(_ZD_PrintTex); SAMPLER(sampler_ZD_PrintTex);
             float4 _ZD_PrintST;
@@ -272,7 +274,7 @@ Shader "Hidden/FrontRooms/WarnSurface"
                 float3 p = sqrt(max((float3)c, 0.0));
                 // the deep ink (the arrows, about .95) a set's white; the print's stripes (about .55) a dim grey, under BT.1702's 20 cd/m2 for a pattern; the ground black
                 float g = saturate((ink - 0.2) / 0.75);
-                p = lerp(p, (0.82 * g * g).xxx, k);
+                p = lerp(p, (_ZD_Ink.x * pow(max(g, 1e-4), _ZD_Ink.y)).xxx, k);
                 return (half3)(p * p);
             }
 
@@ -465,6 +467,67 @@ Shader "Hidden/FrontRooms/WarnSurface"
                             lerp(lerp(ZdH3(x, y, k), ZdH3(x + 1u, y, k), t.x), lerp(ZdH3(x, y + 1u, k), ZdH3(x + 1u, y + 1u, k), t.x), t.y), t.z) * 2.0 - 1.0;
             }
 
+            // the black and white as it is tuned: black, the greys between and white, in the set's own even steps
+            half ZdLevels(half g)
+            {
+                [branch] if (_ZD_Bw.w < 0.5) return g;
+                float q = sqrt(max((float)g, 0.0));
+                q = _ZD_Bw.x > 0.0 ? max(q - _ZD_Bw.x, 0.0) / (1.0 - _ZD_Bw.x) : q - _ZD_Bw.x * (1.0 - min(q, 1.0));
+                q = _ZD_Bw.y * pow(max(q, 1e-5), _ZD_Bw.z);
+                return (half)min(q * q, max((float)g, 1.0));
+            }
+
+            // ---- the black and white picture at a place of a surface: the picture itself and the strip's black and white pixels both come from here. l the scene's light there, d the loss of colour,
+            // p the place in cells, wp and nw the place and its snapped normal, uv where it is on the screen, mpp the metres its print is read over. glows: how far the
+            // print glows white there by itself (0: the place is as the scene lights it)
+            half3 ZdPicture(half l, float d, float2 p, float3 wp, float3 nw, float2 uv, float2 mpp, bool body, out float glows)
+            {
+                glows = 0.0;
+                half g = l;
+                [branch] if (_ZD_Look.x > 0.5 && d > 0.15) g = ZdGrey(l, d, uv);
+                half3 o = g;
+                float y = wp.y - _ZD_Look2.y;
+                int2 c = (int2)floor(p);
+                float2 f = p - (float2)c - 0.5;
+                half4 t = LOAD_TEXTURE2D(_ZD_Cells, (uint2)c & 63u);
+                uint e = (uint)round(t.g * 255.0), ca = (uint)round(t.a * 255.0);
+                [branch] if (!body && _ZD_Look2.x > 0.5 && d > 0.6 && (ca & 1u) != 0u && y < t.a * 8.0 - 0.10)
+                {
+                    // the white glow, only on walls with the Level 0 print: never on the Relay, a prop, a doorsill or a shut door. A wall is drawn on this cell's side behind the surface, the surface
+                    // lies on that side, and not in the doorway it may have
+                    float2 pg = p - 0.5;
+                    int2 cg = (int2)floor(pg);
+                    float2 fg = pg - (float2)cg;
+                    float d00 = LOAD_TEXTURE2D(_ZD_Cells, (uint2)cg & 63u).b, d10 = LOAD_TEXTURE2D(_ZD_Cells, (uint2)(cg + int2(1, 0)) & 63u).b;
+                    float d01 = LOAD_TEXTURE2D(_ZD_Cells, (uint2)(cg + int2(0, 1)) & 63u).b, d11 = LOAD_TEXTURE2D(_ZD_Cells, (uint2)(cg + int2(1, 1)) & 63u).b;
+                    float dark = lerp(lerp(d00, d10, fg.x), lerp(d01, d11, fg.x), fg.y);
+                    uint wb = nw.x > 0.5 ? 32u : nw.x < -0.5 ? 16u : nw.z > 0.5 ? 128u : nw.z < -0.5 ? 64u : 0u;
+                    float to = abs(nw.x) > 0.5 ? wp.x - _ZD_Origin.x : wp.z - _ZD_Origin.y;
+                    to = abs(frac(to / _ZD_Origin.z + 0.5) - 0.5) * _ZD_Origin.z;
+                    float on = (e & wb) != 0u ? (1.0 - smoothstep(0.22, 0.30, to)) * smoothstep(0.05, 0.12, y) : 0.0;
+                    [branch] if (on > 0.0 && (e & (wb >> 4u)) != 0u)
+                    {
+                        uint2 gt = (uint2)c & 63u;
+                        float4 mid = LOAD_TEXTURE2D(_ZD_Gaps, gt) * 3.0 - 1.5, wide = LOAD_TEXTURE2D(_ZD_Gaps, gt + uint2(0u, 64u)) * 1.5;
+                        float4 pick = float4(wb == 16u ? 1.0 : 0.0, wb == 32u ? 1.0 : 0.0, wb == 64u ? 1.0 : 0.0, wb == 128u ? 1.0 : 0.0);
+                        float lat = (abs(nw.x) > 0.5 ? f.y : f.x) * _ZD_Origin.z;
+                        if (y < 2.2 && abs(lat - dot(mid, pick)) < dot(wide, pick)) on = 0.0;
+                    }
+                    o = ZdGlow(o, d, wp, nw, dark * on, mpp);
+                    glows = dark * on * smoothstep(0.60, 0.90, d);
+                }
+                return ZdLevels(o.g).xxx;
+            }
+
+            // the same at the middle of a pixel of the strip, over the pixel's whole width; where the paper is gone it is plain black, as the picture is. raw the depth seen there; ra is for the tuning
+            // page, which reads its finished picture instead (build_tuner.py)
+            float ZdBw(float l, float loss, float2 p, float3 w, float3 ns, float2 uv, float raw, float2 wide, float ra, out float glows)
+            {
+                glows = 1.0;
+                [branch] if (ZdIsBare(ZdDistortUV(uv), raw)) return ZdLevels((half)(l * (1.0 - _ZD_BareOn.y)));
+                return dot((float3)ZdPicture((half)l, loss, p, w, ns, uv, wide, false, glows), kZdW);
+            }
+
             // loss: the cell's, for the grey's curve; even: how nearly the surface lies along the model's axes (a slanted face would draw the pixels out)
             half3 ZdScreen(half3 c0, half gk, float loss, float3 wp, float3 ns, float even, float2 px, float depth, bool body, float2 uv, float2 jx, float2 jy, float2 mpp, float mm, float mw,
                            float k0, float sg, float lim, out float4 tvA, out float3 tvB)
@@ -554,7 +617,9 @@ Shader "Hidden/FrontRooms/WarnSurface"
                     rawC = lerp(UNITY_NEAR_CLIP_VALUE, 1.0, rawC);
                 #endif
                 float3 pC = ComputeWorldSpacePosition(ZdDistortUV(st / ps), rawC, UNITY_MATRIX_I_VP);
-                if (abs(dot(pC - wp, ns)) > 0.03 + 0.012 * length(wp - C)) { cm = (float3)c0; cB = cm; }
+                float2 at = st;                                                   // where the pixel's middle is seen; hidden behind something: this very place
+                if (abs(dot(pC - wp, ns)) > 0.03 + 0.012 * length(wp - C)) { cm = (float3)c0; cB = cm; at = px; rawC = depth; }
+                float l0 = max(dot(cm, kZdW), 1e-5);
                 cB = clamp(cB, 0.5 * cm, 2.0 * cm + 1e-4);                        // (a lamp or a shadow's edge beside it is no print)
                 cm = max(cB + (cm - cB) * _ZD_TuneB.z, 0.12 * cB);
                 float lC = max(dot(cm, kZdW), 1e-5), lB = max(dot(cB, kZdW), 1e-5), gr = 1.0;
@@ -568,13 +633,21 @@ Shader "Hidden/FrontRooms/WarnSurface"
                 if (abs(ns.y) < 0.5 && wallOff > 0.25 && wp.y > _ZD_Look2.y + LOAD_TEXTURE2D(_ZD_Cells, (uint2)(int2)floor(pp) & 63u).a * 8.0 - 0.20) glass = 0.0;
                 b.lit = lerp(BED_F, b.lit, glass); b.cov = lerp(float3(0.147, 0.147, 0.147), b.cov, glass); b.n *= glass;
 
-                // its light: the place's own colours; or red, green and blue, all three lit alike; or black and white, a pixel white or black, drawn anew about once a second
+                // its light: the place's own colours; or red, green and blue, all three lit alike; or black and white
                 float glow = _ZD_Edge2.y, Ys = lB;                                // (and the phosphor's own little light: the strip reads in the dark)
                 float3 E;
-                float bw = _ZD_TuneB.w * (gmax > 1.5 ? 0.70 : 1.0);
                 if (is < 1.5) E = max(lC + (cm - lC) * 1.25, 0.0) * (1.0 + glow / lB);
                 else if (is < 2.5) E = float3(1.0, 1.0, 1.0) * (1.15 * lC * lerp(1.0, gr, 0.5) * (1.0 + 1.5 * glow / lB));
-                else { Ys = lB * gr; E = float3(1.0, 1.0, 1.0) * ((Ys + glow) * (ZdH3(ux, uy, 900u + (uint)(ck * (0.6 + 0.5 * a2) + a1 * 9.0)) < saturate(0.5 + 1.5 * (lC / lB - 1.0)) ? 1.0 + 0.96 * bw : 1.0 - 1.03 * bw)); }      // the print's dark: black
+                else
+                {
+                    // Red 12-20 11:3x: the black and white should follow what the black and white wall really shows there, as the colours do, and be no regular pattern: 「相当于彩色部分的逻辑，but对应的
+                    // 是黑白的」. So the pixel is the black and white picture at its own middle: black on a black wall, white in an arrow, the floor's grey on the floor; the print's contrast doubled, as it
+                    // is in the own colours, and raised by _ZD_TuneB.w
+                    float own, w = ZdBw(l0, loss, (wc.xz + back - _ZD_Origin.xy) / _ZD_Origin.z, wc, ns, at / ps, rawC, max(mpp, 0.5 * P * grp), ra, own);
+                    w = lerp(min(w * lC / l0 * pow(lC / lB, 3.0 * _ZD_TuneB.w), max(w, 0.67)), w, own);      // (a print that glows by itself is black and white enough)
+                    E = float3(1.0, 1.0, 1.0) * (w + 0.08 * glow * min(lC / lB, 2.0));
+                    Ys = max(lB * gr, 0.22 * w);                                  // (an arrow is a small thing: its lamps may stand out)
+                }
                 // alive: the signal is never quite still, every lamp breathes a little, a few flare, a soft bar of light climbs through all of it (2 m apart, 1 m a second)
                 uint ul = (uint)(int)floor(q.x) * 3u + (uint)clamp(floor(frac(q.x) * 3.0), 0.0, 2.0);
                 float b1 = ZdH3(ul, uy, 53u), b2 = ZdH3(ul, uy, 54u);
@@ -604,6 +677,7 @@ Shader "Hidden/FrontRooms/WarnSurface"
                 BedLight(nb, float3(-0.62, 0.26, 0.74), ve, 1.0, nn, nd, sky);
                 spec += sky * 1.3 * Yv / (Yv + 0.02);
                 v *= 1.0 + (clamp(rel, 0.25, 1.9) - 1.0) * 0.85 * glass;
+                if (is > 2.5) spec *= 0.08 + 0.92 * Yv / (Yv + 0.05);               // (a black and white pixel is as dark as the wall there: its glass may not light it up)
                 v += _ZD_TuneC.z * spec * glass * (0.15 * covs + 0.015) * (1.0 + 5.0 * Yv) * b.ao * (1.0 + (tint - 1.0) * 0.2);
                 return (half3)max(v, 0.0);
             }
@@ -648,8 +722,8 @@ Shader "Hidden/FrontRooms/WarnSurface"
                 float q0 = dot(p, kZdW);
                 // fine grains as wide as high on the surface (Red 12-20 01:1x: nothing drawn out), 1.3 to 2.6 px on the screen, blurred along the row as a set's are, a random phase a row, a new field 30
                 // times a second
-                float2 cs = float2(1.0, 1.0) * (base * exp2(ceil(log2(max(1.3 * max(1.0, _ZD_Size.y / 1080.0) * sqrt(a.z * a.w), base) / base))));
-                uint f30 = (uint)(_ZD_Look.z * 30.0 + 0.5);
+                float2 cs = float2(1.0, 1.0) * (base * exp2(ceil(log2(max(1.3 * _ZD_Ink.z * max(1.0, _ZD_Size.y / 1080.0) * sqrt(a.z * a.w), base) / base))));
+                uint f30 = (uint)(_ZD_Look.z * _ZD_Ink.w + 0.5);
                 uint row = (uint)(int)floor(a.y / cs.y);
                 float cx = a.x / cs.x + ZdH3(row, 11u, f30) * 8.0;
                 uint ix = (uint)(int)floor(cx);
@@ -704,36 +778,9 @@ Shader "Hidden/FrontRooms/WarnSurface"
                 [branch] if (gZdState < 3.5) return col;
 
                 // the black and white picture itself; where the paper is gone there is nothing to glow or to point: plain black
-                [branch] if (!body && ZdIsBare(suv, depth)) { col.rgb = l * (1.0 - _ZD_BareOn.y); return col; }
-                half g = l;
-                [branch] if (_ZD_Look.x > 0.5 && d > 0.15) g = ZdGrey(l, d, input.texcoord);
-                col.rgb = g;
-                float y = wp.y - _ZD_Look2.y;
-                uint ca = (uint)round(t.a * 255.0);
-                [branch] if (!body && _ZD_Look2.x > 0.5 && d > 0.6 && (ca & 1u) != 0u && y < t.a * 8.0 - 0.10)
-                {
-                    // the white glow, only on walls with the Level 0 print: never on the Relay, a prop, a doorsill or a shut door. A wall is drawn on this cell's side behind the surface, the surface
-                    // lies on that side, and not in the doorway it may have
-                    float2 pg = p - 0.5;
-                    int2 cg = (int2)floor(pg);
-                    float2 fg = pg - (float2)cg;
-                    float d00 = LOAD_TEXTURE2D(_ZD_Cells, (uint2)cg & 63u).b, d10 = LOAD_TEXTURE2D(_ZD_Cells, (uint2)(cg + int2(1, 0)) & 63u).b;
-                    float d01 = LOAD_TEXTURE2D(_ZD_Cells, (uint2)(cg + int2(0, 1)) & 63u).b, d11 = LOAD_TEXTURE2D(_ZD_Cells, (uint2)(cg + int2(1, 1)) & 63u).b;
-                    float dark = lerp(lerp(d00, d10, fg.x), lerp(d01, d11, fg.x), fg.y);
-                    uint wb = nw.x > 0.5 ? 32u : nw.x < -0.5 ? 16u : nw.z > 0.5 ? 128u : nw.z < -0.5 ? 64u : 0u;
-                    float to = abs(nw.x) > 0.5 ? wp.x - _ZD_Origin.x : wp.z - _ZD_Origin.y;
-                    to = abs(frac(to / _ZD_Origin.z + 0.5) - 0.5) * _ZD_Origin.z;
-                    float on = (e & wb) != 0u ? (1.0 - smoothstep(0.22, 0.30, to)) * smoothstep(0.05, 0.12, y) : 0.0;
-                    [branch] if (on > 0.0 && (e & (wb >> 4u)) != 0u)
-                    {
-                        uint2 gt = (uint2)c & 63u;
-                        float4 mid = LOAD_TEXTURE2D(_ZD_Gaps, gt) * 3.0 - 1.5, wide = LOAD_TEXTURE2D(_ZD_Gaps, gt + uint2(0u, 64u)) * 1.5;
-                        float4 pick = float4(wb == 16u ? 1.0 : 0.0, wb == 32u ? 1.0 : 0.0, wb == 64u ? 1.0 : 0.0, wb == 128u ? 1.0 : 0.0);
-                        float lat = (abs(nw.x) > 0.5 ? f.y : f.x) * _ZD_Origin.z;
-                        if (y < 2.2 && abs(lat - dot(mid, pick)) < dot(wide, pick)) on = 0.0;
-                    }
-                    col.rgb = ZdGlow(col.rgb, d, wp, nw, dark * on, tvA.zw);
-                }
+                [branch] if (!body && ZdIsBare(suv, depth)) { col.rgb = ZdLevels(l * (1.0 - _ZD_BareOn.y)); return col; }
+                float glows;
+                col.rgb = ZdPicture(l, d, p, wp, nw, input.texcoord, tvA.zw, body, glows);
                 col.rgb = ZdSurfTv(col.rgb, tvA, tvB);
                 return col;
             }

@@ -121,6 +121,22 @@ These raw files stay in `AudioSource/Recorded/` for provenance. No asset, bank o
 | [723974](https://freesound.org/people/Saladsounds/sounds/723974/) | Saladsounds | CC0 | Doors | The Relay's blows: the wood splitting (C3) |
 | [438439](https://freesound.org/people/craigsmith/sounds/438439/) | craigsmith | CC0 | Doors | A broken door's loose hardware (C6) |
 | [616850](https://freesound.org/people/TRP/sounds/616850/) | TRP | CC0 | Screen | The office terminal's tube coming on (D2) |
+| [419518](https://freesound.org/people/14GPanska_Dollingerova_Nikol/sounds/419518/) | 14GPanska_Dollingerova_Nikol | CC0 | Chairs | An office chair rolling on carpet (B1) |
+| [511838](https://freesound.org/people/arms84/sounds/511838/) | arms84 | CC0 | Chairs | Its casters swivelling (B2) |
+| [702165](https://freesound.org/people/badbear904/sounds/702165/) | badbear904 | CC0 | Chairs | A chair running into something (B3) |
+| [507473](https://freesound.org/people/Wallch503/sounds/507473/) | Wallch503 | CC0 | Cloth | Being pulled out of a hiding place (B5) |
+| [559681](https://freesound.org/people/jakubp.jp/sounds/559681/) | jakubp.jp | CC0 | Metal | A knee on the steel desk (B6) |
+| [339015](https://freesound.org/people/ROBAMOS/sounds/339015/) | ROBAMOS | CC0 | Paper | The black and white's flips: a pixel taking the place's own colour |
+| [319154](https://freesound.org/people/cmorris035/sounds/319154/) | cmorris035 | CC0 | Paper | The same: index cards |
+| [854140](https://freesound.org/people/Oldome/sounds/854140/) | Oldome | CC0 | Metal | The flips: red, green and blue (one ratchet at three rates) |
+| [643563](https://freesound.org/people/el_boss/sounds/643563/) | el_boss | CC0 | Metal | The same: a dial's detents |
+| [807384](https://freesound.org/people/tt_runscript/sounds/807384/) | tt_runscript | CC0 | Electric | The flips: black or white (small relays) |
+| [174770](https://freesound.org/people/Zott820/sounds/174770/) | Zott820 | CC0 | Metal | The same: a plastic dial |
+| [877301](https://freesound.org/people/loganzsound/sounds/877301/) | loganzsound | CC0 | Metal | The flips: a pixel coming to rest |
+| [154674](https://freesound.org/people/crcavol/sounds/154674/) | crcavol | CC0 | Screen | The aged screen: its static at rest |
+| [541812](https://freesound.org/people/hetanoyokozuki/sounds/541812/) | hetanoyokozuki | CC0 | Screen | The aged screen: what is left of a tube's hum over 320 Hz |
+| [174754](https://freesound.org/people/sgarrison2127/sounds/174754/) | sgarrison2127 | CC0 | Glass | The aged screen bulging: glass under load |
+| [176577](https://freesound.org/people/sgarrison2127/sounds/176577/) | sgarrison2127 | CC0 | Glass | The same: the long one |
 
 | BigSoundBank | Author | Licence | Folder | Used for |
 | --- | --- | --- | --- | --- |

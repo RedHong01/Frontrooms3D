@@ -68,6 +68,18 @@ function makeMixer() {
         if (b.volume !== undefined) g.volume = b.volume;
         BUS[b.name] = g;
     });
+    // The aged screen (FrontRoomsWarnSound, 2026-12-20): before any send, so the room reverb hears the same small speaker.
+    if (SPEC.oldTube) SPEC.oldTube.buses.forEach(function (busName) {
+        attempt("old tube " + busName, function () {
+            var eq = BUS[busName].effectChain.addEffect("MultibandEqEffect");
+            eq.filterTypeA = 5;        // high-pass 24 dB
+            eq.frequencyA = 20;
+            eq.filterTypeB = 2;        // low-pass 24 dB
+            eq.frequencyB = 22000;
+            automate(eq, { prop: "frequencyA", param: SPEC.oldTube.param, points: SPEC.oldTube.highpass });
+            automate(eq, { prop: "frequencyB", param: SPEC.oldTube.param, points: SPEC.oldTube.lowpass });
+        });
+    });
     var rv = SPEC.reverb;
     var ret = studio.project.create("MixerReturn");
     ret.name = rv.name;
@@ -273,6 +285,12 @@ function makeEvent(e) {
         hs.frequencyA = e.shelf.freq;
         hs.gainA = 0;
         automate(hs, { prop: "gainA", param: e.shelf.param, points: e.shelf.points });
+    }
+    if (e.highpass) {
+        // A fixed high-pass (24 dB) on the master: the black and white's flips leave 150-600 Hz to the Relay's steps (2026-12-20).
+        var hpf = master.effectChain.addEffect("MultibandEqEffect");
+        hpf.filterTypeA = 5;           // high-pass 24 dB
+        hpf.frequencyA = e.highpass;
     }
     if (e.lowpass) {
         // A parameter-driven low-pass (24 dB) on the master: the station TV's path muffle (S2), cut-off in Hz.

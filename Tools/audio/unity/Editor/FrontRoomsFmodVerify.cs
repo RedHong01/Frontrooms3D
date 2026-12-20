@@ -127,12 +127,26 @@ public static class FrontRoomsFmodVerify
         { SoundIds.RelayCeilingBrush, new[] { SoundIds.Param.Occlusion, SoundIds.Param.PathGain, SoundIds.Param.Behind } },
         { SoundIds.RelayDoorSqueeze, new[] { SoundIds.Param.Occlusion, SoundIds.Param.PathGain, SoundIds.Param.Behind } },
         { SoundIds.RelayDoorLean, new[] { SoundIds.Param.Occlusion, SoundIds.Param.PathGain, SoundIds.Param.Behind } },
-        { SoundIds.CaughtGrab, new string[0] },
+        { SoundIds.CaughtGrab, new[] { SoundIds.Param.Pulled } },
+        { SoundIds.RelayChairShove, new[] { SoundIds.Param.Occlusion, SoundIds.Param.PathGain, SoundIds.Param.Behind } },
+        { SoundIds.RelayPullGrab, new string[0] },
+        { SoundIds.RelayPullHaul, new[] { SoundIds.Param.Spot } },
+        { SoundIds.ChairRoll, new[] { SoundIds.Param.Speed } },
+        { SoundIds.ChairCasters, new[] { SoundIds.Param.Impact } },
+        { SoundIds.ChairBump, new[] { SoundIds.Param.Impact, SoundIds.Param.ChairHit } },
+        { SoundIds.TurnPatch, new[] { SoundIds.Param.TurnStep, SoundIds.Param.Occlusion } },
+        { SoundIds.TurnFar, new[] { SoundIds.Param.Amount, SoundIds.Param.Occlusion } },
+        { SoundIds.TurnEdge, new[] { SoundIds.Param.Occlusion } },
+        { SoundIds.PictureTurns, new[] { SoundIds.Param.Paper, SoundIds.Param.Colour, SoundIds.Param.Contact, SoundIds.Param.Still, SoundIds.Param.Height } },
+        { SoundIds.OldSet, new[] { SoundIds.Param.Age } },
+        { SoundIds.PaneCreak, new[] { SoundIds.Param.Bulge } },
+        { SoundIds.PaneGroan, new[] { SoundIds.Param.Bulge } },
+        { SoundIds.ChannelChange, new string[0] },
         { SoundIds.TerminalPowerOn, new string[0] },
         { SoundIds.TerminalDisk, new string[0] },
     };
 
-    static readonly string[] Globals = { SoundIds.Param.Tension, SoundIds.Param.Zone, SoundIds.Param.Tier };
+    static readonly string[] Globals = { SoundIds.Param.Tension, SoundIds.Param.Zone, SoundIds.Param.Tier, SoundIds.Param.OldTube };
     static readonly string[] Buses = { SoundIds.BusAmbience, SoundIds.BusSfx, SoundIds.BusMusic, SoundIds.BusSubjective, SoundIds.BusScreen, SoundIds.BusPhone };
 
     [MenuItem("FrontRooms/Audio/Verify FMOD banks against code")]

@@ -13,6 +13,7 @@ import array
 import json
 import math
 import os
+import random
 import shutil
 import subprocess
 import sys
@@ -189,6 +190,39 @@ CATALOG = [
      "A broken door's loose hardware (C6)"),
     (616850, "TRP", "616850__trp__tv-crt-turning-on-off-static-click__preview-hq.ogg", "CC0", "Screen",
      "The office terminal's tube coming on (D2)"),
+    (419518, "14GPanska_Dollingerova_Nikol", "419518__14gpanska_dollingerova_nikol__chair-on-carpet__preview-hq.ogg", "CC0", "Chairs",
+     "An office chair rolling on carpet (B1)"),
+    (511838, "arms84", "511838__arms84__office-chair-rolls-01__preview-hq.ogg", "CC0", "Chairs",
+     "Its casters swivelling (B2)"),
+    (702165, "badbear904", "702165__badbear904__chair-bump__preview-hq.ogg", "CC0", "Chairs",
+     "A chair running into something (B3)"),
+    (507473, "Wallch503", "507473__wallch503__body-drag__preview-hq.ogg", "CC0", "Cloth",
+     "Being pulled out of a hiding place (B5)"),
+    (559681, "jakubp.jp", "559681__jakubp.jp__metal-desk-fist-punch__preview-hq.ogg", "CC0", "Metal",
+     "A knee on the steel desk (B6)"),
+    # The black and white round the Relay (Red 2026-12-20: 「甲 翻牌」): also previews, for the same reason.
+    (339015, "ROBAMOS", "339015__robamos__index-card-flip-manipulation__preview-hq.ogg", "CC0", "Paper",
+     "The black and white's flips: a pixel taking the place's own colour"),
+    (319154, "cmorris035", "319154__cmorris035__index-card-flips__preview-hq.ogg", "CC0", "Paper",
+     "The same: index cards"),
+    (854140, "Oldome", "854140__oldome__ratchet-crank-small-clicking__preview-hq.ogg", "CC0", "Metal",
+     "The flips: red, green and blue (one ratchet at three rates)"),
+    (643563, "el_boss", "643563__el_boss__radial-knob-clicks__preview-hq.ogg", "CC0", "Metal",
+     "The same: a dial's detents"),
+    (807384, "tt_runscript", "807384__tt_runscript__contactor-overload-relay__preview-hq.ogg", "CC0", "Electric",
+     "The flips: black or white (small relays)"),
+    (174770, "Zott820", "174770__zott820__clicking-dial-on-toy__preview-hq.ogg", "CC0", "Metal",
+     "The same: a plastic dial"),
+    (877301, "loganzsound", "877301__loganzsound__rotary-selector-ticks__preview-hq.ogg", "CC0", "Metal",
+     "The flips: a pixel coming to rest"),
+    (154674, "crcavol", "154674__crcavol__tv-light-static__preview-hq.ogg", "CC0", "Screen",
+     "The aged screen: its static at rest"),
+    (541812, "hetanoyokozuki", "541812__hetanoyokozuki__60hz-tube-radio-hum__preview-hq.ogg", "CC0", "Screen",
+     "The aged screen: what is left of a tube's hum over 320 Hz"),
+    (174754, "sgarrison2127", "174754__sgarrison2127__glass-creaking__preview-hq.ogg", "CC0", "Glass",
+     "The aged screen bulging: glass under load"),
+    (176577, "sgarrison2127", "176577__sgarrison2127__creaking-glass-slowed-down__preview-hq.ogg", "CC0", "Glass",
+     "The same: the long one"),
 ]
 
 # BigSoundBank originals (CC0, recorded by Joseph SARDIN): number, file, folder, page, what it becomes
@@ -1930,6 +1964,37 @@ def build_relay_weight():
              "a Relay step with the floor's answer and its weight where small speakers play it", tight=False)
 
 
+def build_relay_hit():
+    """The Relay's steps with the foot's landing first (Red 2026-12-20: 「hunter的脚步声没有完全对上它的实际脚步动画」): seven of the
+    weight takes had their loudest moment 35 to 120 ms after the start (a second landing, the building's answer), so the step was
+    heard late or doubled against the boot. Each take keeps everything, but what comes after its first 25 ms is held at least 1.5 dB
+    under the landing (a gain glide from 25 to 45 ms); takes that were right stay as they were. New names: the builder never
+    re-imports a path."""
+    print("relay, landing first")
+    for gait, count in (("walk", 10), ("drag", 4), ("run", 8)):
+        items, sources = [], []
+        for i in range(count):
+            rel = "Relay/rly_step_weight_%s_body_%02d.wav" % (gait, i + 1)
+            x = list(decode(os.path.join(LIB, rel)))
+            w = int(.005 * SR)
+            sq = [0.0]
+            for v in x:
+                sq.append(sq[-1] + v * v)
+            loud = [math.sqrt((sq[min(len(x), k + w)] - sq[k]) / w) for k in range(0, len(x), int(.001 * SR))]
+            first = max(loud[:25] or [1e-9])
+            late = max(loud[25:] or [0.0])
+            over = 20 * math.log10(max(late, 1e-9) / first) + 1.5
+            if over > 0:
+                k = 10 ** (-over / 20)
+                a, b = int(.025 * SR), int(.045 * SR)
+                for n in range(a, len(x)):
+                    g = 1 + (k - 1) * min(1.0, (n - a) / (b - a))
+                    x[n] *= g
+            items.append(x)
+            sources.append(MANIFEST[rel]["source"] + ("; after 25 ms %.1f dB down" % over if over > 0 else ""))
+        emit("Relay/rly_step_hit_%s_body" % gait, items, sources, "a Relay step, its landing the loudest moment", level=False, tight=False)
+
+
 def ballast_starve(rnd):
     """A starved ballast: the tube's arc re-striking unevenly each half cycle of the room's 60.01 Hz mains (some half cycles
     barely), a rasp through the fixture's body, the arc's hiss while it conducts, the mains family under it, and the slow
@@ -2055,6 +2120,7 @@ def build_round18():
     """Red's 12-18 round (声音设计, A + B): the Relay's weight, the starved ballast, hiding."""
     import random
     build_relay_weight()
+    build_relay_hit()
     emit_one("Ambience/amb_ballast_starve_loop.wav", level_rms(ballast_starve(random.Random(1220)), -24.0),
              "synthesized: %d cycles of %.2f Hz mains" % (PHONE_HUM_CYCLES, PHONE_MAINS),
              "a starved ballast under a warning's first sag: uneven re-strikes, the fixture's rasp, a slow wobble")
@@ -2186,6 +2252,16 @@ GAP_PICKS = [
      "the office terminal's tube coming on"),
     ("Screen/scr_terminal_disk", "bsb1396", "highpass=f=90", [(4.60, 3.45, 0)], .25,
      "the office terminal's disk seeking as DOS loads"),
+    ("Chair/chair_casters", 511838, "highpass=f=90", [(.64, .85, 0), (1.15, .8, 0), (.22, .8, 0), (8.61, .85, 0), (8.14, .8, 0)], .2,
+     "an office chair's casters swivelling as it starts to move"),
+    ("Chair/chair_bump", 702165, "highpass=f=45", [(2.62, .85, 0), (6.23, .7, 0), (7.00, .95, 0), (11.18, .6, 0)], .2,
+     "an office chair running into something"),
+    ("Chair/chair_bump_steel", 559681, "highpass=f=60", [(8.01, .45, 0), (10.01, .45, 0), (12.01, .45, 0)], .15,
+     "the steel desk answering a bump, or a knee"),
+    ("Relay/rly_chair_shove", 702165, "highpass=f=40", [(6.23, .75, -3), (7.00, 1.0, -3), (2.62, .9, -2.5)], .25,
+     "its boot sweeping a chair out of the way"),
+    ("Relay/rly_pull_drag", 507473, "highpass=f=45", [(1.19, .85, 0), (1.19, .9, -1.5), (1.19, .8, 1)], .25,
+     "the player dragged out: a body over carpet"),
 ]
 
 
@@ -2204,13 +2280,15 @@ def build_gap_picks():
     y, corr = loop_from(prepared(453445, "highpass=f=40"), 5.0, 8.0, .6, f0=60, power=False)
     emit_one("Relay/rly_hum_coil_loop.wav", level_rms(y, -20.0), "453445@5.00s, 8 s loop on its 60 Hz period",
              "the Relay's low hum: a transformer in a large room")
+    y, corr = loop_from(prepared(419518, "highpass=f=60"), 1.4, 4.0, .6, power=True)
+    emit_one("Chair/chair_roll_loop.wav", level_rms(y, -20.0), "419518@1.40s, 4 s loop", "an office chair rolling on carpet")
 
 
 def gap_picks_only():
     """Rebuild Red's mix alone into the existing library."""
     with open(os.path.join(LIB, "LIBRARY.json")) as f:
         MANIFEST.update(json.load(f))
-    names = [g[0] + "_" for g in GAP_PICKS] + ["Relay/rly_hum_coil_loop"]
+    names = [g[0] + "_" for g in GAP_PICKS] + ["Relay/rly_hum_coil_loop", "Chair/chair_roll_loop"]
     for k in [k for k in MANIFEST if any(k.startswith(n) for n in names)]:
         del MANIFEST[k]
         try:
@@ -2220,6 +2298,229 @@ def gap_picks_only():
     build_gap_picks()
     write_manifest()
     print("rebuilt Red's mix;", len(MANIFEST), "assets in", LIB)
+
+
+# ----------------------------------------------------------------- the black and white round the Relay (Red 2026-12-20: flips)
+# Every pixel of the look changes four times: it takes the place's own colours (an index card), red, green or blue (one ratchet at three
+# rates), black or white (a small relay at two), then it is still (a soft tap). The single ticks: source, [(second, milliseconds)].
+TURN_TICKS = {
+    "paper": [
+        (339015, [(0.722, 45), (1.183, 70), (1.223, 8), (1.521, 37), (1.862, 20), (1.937, 11), (2.142, 30), (2.221, 19),
+               (2.332, 8), (2.54, 43), (4.094, 19), (4.741, 38), (5.738, 57), (7.095, 22), (7.236, 24), (7.277, 9), (8.449, 8),
+               (8.673, 46)]),
+        (319154, [(0.526, 49), (2.158, 44), (2.502, 64), (4.216, 71), (6.205, 34), (11.243, 25), (13.433, 69), (14.79, 22),
+               (14.826, 46)]),
+    ],
+    "colour": [
+        (854140, [(0.077, 25), (0.516, 23), (1.261, 24), (2.2, 24), (2.996, 23), (3.649, 36), (4.06, 15), (5.001, 40),
+               (5.524, 28), (6.109, 16), (6.478, 23), (6.891, 18), (7.255, 9), (8.264, 15), (8.757, 10), (9.092, 8),
+               (9.588, 10), (9.903, 12), (11.08, 9), (11.616, 71), (11.846, 14), (12.305, 9), (12.864, 9), (13.708, 10),
+               (14.568, 16), (16.605, 23)]),
+        (643563, [(0.736, 31), (1.693, 17), (2.583, 25), (3.346, 24), (3.544, 24), (3.645, 34), (3.741, 27), (3.842, 14),
+               (3.92, 14), (4.04, 20), (4.18, 25), (5.209, 21)]),
+    ],
+    "contact": [
+        (807384, [(3.452, 30), (6.502, 35), (8.145, 41), (9.126, 34), (10.598, 43), (13.195, 19), (14.181, 26), (16.001, 21),
+               (17.094, 22), (17.898, 70), (19.053, 17), (78.9, 28), (86.792, 47), (99.725, 27), (106.429, 36), (110.515, 30)]),
+        (174770, [(0.134, 13), (0.706, 13), (1.769, 12), (3.056, 71), (3.966, 43), (4.987, 13), (6.058, 27), (7.622, 12),
+               (8.864, 13), (9.56, 14), (12.818, 48), (13.762, 13), (15.031, 13), (15.954, 16), (17.272, 14), (18.52, 17),
+               (20.29, 28), (21.104, 13), (22.185, 59), (23.459, 13), (24.611, 57), (25.239, 11), (26.908, 63), (27.829, 14)]),
+    ],
+    "still": [
+        (877301, [(0.087, 35), (0.261, 23), (0.373, 34), (0.491, 33), (0.85, 34), (0.982, 34), (1.166, 35), (1.26, 24),
+               (1.45, 21), (1.739, 23), (1.809, 35), (1.924, 34), (2.302, 36), (2.387, 36), (2.46, 36), (2.557, 34),
+               (2.671, 34), (2.973, 32), (3.127, 19), (3.276, 20)]),
+    ],
+}
+# the high-pass (nothing under 300 Hz: the Relay's steps live there), the rates, the level against a card (dB)
+TURN_STEPS = {"paper": (460, (.85, 1.0, 1.2), 0), "colour": (900, (.42, .53, .67), -5), "contact": (700, (.62, 1.05), 0),
+              "still": (260, (.8, 1.0), -6)}
+
+
+def varied(x, r):
+    """x played r times as fast (linear interpolation; these are ticks of a few milliseconds)."""
+    n = max(1, int((len(x) - 2) / r))
+    out = [0.0] * n
+    for i in range(n):
+        p = i * r
+        k = int(p)
+        out[i] = x[k] + (x[k + 1] - x[k]) * (p - k)
+    return out
+
+
+def turn_kit(step):
+    """The step's ticks, each with the same energy and no lone spike."""
+    low = TURN_STEPS[step][0]
+    out = []
+    for sid, ticks in TURN_TICKS[step]:
+        sig = prepared(sid, "highpass=f=%d" % low)
+        for t, ms in ticks:
+            s = [float(v) for v in sig[int(t * SR):int(t * SR) + int(ms * SR / 1000)]]
+            m = len(s) // 3
+            for i in range(min(24, len(s))):
+                s[i] *= i / 24
+            for i in range(m):
+                s[-1 - i] *= (i / m) ** 2
+            e = math.sqrt(sum(v * v for v in s) / (.005 * SR)) or 1.0
+            out.append([.3 * math.tanh(v / e * .4) for v in s])
+    return out
+
+
+def turn_run(step, kit, rnd):
+    """One row of pixels going over one after another: 6 to 14 ticks, 15 to 30 ms apart, strongest in its middle."""
+    _, rates, level = TURN_STEPS[step]
+    count, gap = rnd.randint(6, 14), rnd.uniform(.015, .030)
+    one, r0 = rnd.choice(kit), rnd.choice(rates)
+    layers = []
+    for j in range(count):
+        s = one if rnd.random() < .55 else rnd.choice(kit)
+        r = (rates[j % len(rates)] if step == "contact" else r0) * rnd.uniform(.97, 1.03)
+        layers.append((varied(s, r), gap * j * (1 + .06 * rnd.uniform(-1, 1)), level - 4 * abs(2 * j / (count - 1) - 1) + rnd.uniform(-2, 0)))
+    return mix(*layers)
+
+
+def write24_stereo(rel, left, right):
+    path = os.path.join(LIB, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    buf = bytearray()
+    for a, b in zip(left, right):
+        for v in (a, b):
+            buf += int(round(max(-1.0, min(1.0, v)) * 8388607)).to_bytes(3, "little", signed=True)
+    with wave.open(path, "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(3)
+        w.setframerate(SR)
+        w.writeframes(bytes(buf))
+
+
+def hall(x, t60=.55, low=1700):
+    """What is left of a sound that comes down a carpeted corridor: hardly any direct sound, no highs (a small Schroeder room)."""
+    n = len(x) + int(t60 * SR)
+    src = list(x) + [0.0] * (n - len(x))
+    a, y = math.exp(-TAU * low / SR), 0.0
+    for i, v in enumerate(src):
+        y = (1 - a) * v + a * y
+        src[i] = y
+    out = [0.0] * n
+    for d in (.0297, .0371, .0411, .0437):
+        k, g = int(d * SR), 10 ** (-3 * d / t60)
+        buf = [0.0] * n
+        for i in range(n):
+            buf[i] = src[i] + (g * buf[i - k] if i >= k else 0.0)
+            out[i] += buf[i] * .25
+    for d in (.005, .0017):
+        k, g = int(d * SR), .7
+        buf = [0.0] * n
+        for i in range(n):
+            z = buf[i - k] if i >= k else 0.0
+            buf[i] = out[i] + g * z
+            out[i] = z - g * buf[i]
+    return out
+
+
+def build_turning():
+    """The black and white's takes. Patches: about a square metre of one step, half a second, at the place where it happens. Glass: the same
+    ticks close to the ear, for the ageing screen. All from one gain, so the four steps keep their places against each other."""
+    print("the black and white round the Relay")
+    kits = {s: turn_kit(s) for s in TURN_STEPS}
+    rnd = random.Random(20261220)
+    k = 10 ** (4.0 / 20)
+    for step in TURN_STEPS:
+        items = []
+        for _ in range(8):
+            runs = [turn_run(step, kits[step], rnd) for _ in range(4)]
+            at = sorted(min(.34, max(0.0, rnd.gauss(.17, .09))) for _ in runs)
+            x = mix(*[(r, t - at[0], rnd.uniform(-7, 0)) for r, t in zip(runs, at)])
+            items.append([v * k for v in fade_out(x, .05)])
+        emit("Relay/rly_turn_" + step, items, [" + ".join(str(s) for s, _ in TURN_TICKS[step])] * len(items),
+             "the black and white spreading, one patch of wall: " + step, level=False, tight=False)
+    # far off: all four steps at once, a whole stretch of corridor, with the room on it and no highs
+    n = int(7 * SR)
+    far = [0.0] * n
+    for i in range(110):
+        step = rnd.choice(("paper", "contact", "contact", "colour", "still"))
+        r, j0, g = turn_run(step, kits[step], rnd), rnd.randrange(n), 10 ** (rnd.uniform(-10, 0) / 20)
+        for i2, v in enumerate(r):
+            far[(j0 + i2) % n] += v * g
+    wet = hall(far + far[:int(1.2 * SR)])
+    loop = [wet[i + int(.6 * SR)] for i in range(n)]       # the room has settled; its end runs on into its start
+    x = int(.3 * SR)
+    for i in range(x):
+        loop[i] = loop[i] * math.sqrt(i / x) + wet[i + int(.6 * SR) + n] * math.sqrt(1 - i / x)
+    emit_one("Relay/rly_turn_far_loop.wav", level_rms(loop, -24.0), "the flips' ticks + synthesized room", "the black and white spreading, far off")
+    items = []
+    for _ in range(10):
+        step = rnd.choice(("paper", "colour", "contact"))
+        ticks, t, layers = rnd.randint(1, 4), 0.0, []
+        for _ in range(ticks):
+            layers.append((varied(rnd.choice(kits[step]), rnd.choice(TURN_STEPS[step][1])), t, TURN_STEPS[step][2] + rnd.uniform(-6, 0)))
+            t += rnd.uniform(.016, .06)
+        items.append([v * k for v in mix(*layers)])
+    emit("Relay/rly_turn_edge", items, ["the flips' ticks"] * len(items), "the edge in a doorway, alive: a pixel or two going over", level=False, tight=False)
+    # on the glass: the same ticks with nothing of a room, across the picture from left to right
+    for step in TURN_STEPS:
+        for take in range(3):
+            n = int(2.6 * SR)
+            left, right = [0.0] * n, [0.0] * n
+            for _ in range(26):
+                r = turn_run(step, kits[step], rnd)
+                j0 = rnd.randrange(max(1, n - len(r)))
+                p, q = rnd.uniform(-.85, .85), rnd.choice((-.35, .35))
+                g = 10 ** (rnd.uniform(-10, 0) / 20)
+                for i, v in enumerate(r):
+                    w = (max(-.95, min(.95, p + q * i / len(r))) + 1) * math.pi / 4
+                    left[j0 + i] += v * g * math.cos(w)
+                    right[j0 + i] += v * g * math.sin(w)
+            rel = "Screen/scr_turn_%s_%02d.wav" % (step, take + 1)
+            write24_stereo(rel, left, right)
+            MANIFEST[rel] = dict(seconds=round(n / SR, 4), source=" + ".join(str(s) for s, _ in TURN_TICKS[step]),
+                                 note="the ageing screen, its pixels on the glass: %s (stereo)" % step)
+        print("  %-48s  3  the ageing screen: %s" % ("Screen/scr_turn_" + step, step))
+    y, _ = loop_from(prepared(154674, "highpass=f=500,lowpass=f=8000"), .25, 3.9, .5, power=True)
+    emit_one("Screen/scr_old_static_loop.wav", level_rms(y, -26.0), "154674@0.25s, 3.9 s loop", "the old set at rest: its static")
+    y, _ = loop_from(prepared(541812, "highpass=f=320,highpass=f=320,lowpass=f=1100"), 8.0, 5.0, .6, f0=60, power=False)
+    emit_one("Screen/scr_old_hum_loop.wav", level_rms(y, -26.0), "541812@8.00s, 5 s loop on its 60 Hz period, over 320 Hz", "the old set at rest: what is left of its hum")
+    glass = prepared(174754, "highpass=f=500")
+    cuts = ((1.15, .75), (2.0, .7), (2.8, .7), (3.5, .62), (4.52, .64), (8.09, .8))
+    emit("Screen/scr_pane_creak", [cut(glass, t, d, pre=.01, fin=.1, fout=.2) for t, d in cuts], ["174754@%.2fs" % t for t, _ in cuts],
+         "the aged screen bulging: the pane creaks as it moves", tight=False)
+    items = [cut(prepared(176577, "highpass=f=350" + c), 1.25 / s, 3.43 / s, pre=.02, fin=.5, fout=.7) for c, s in (("", 1.0), ("," + varispeed(st(-1.5)), st(-1.5)))]
+    emit("Screen/scr_pane_groan", items, ["176577@1.25s", "176577@1.25s, -1.5 st"], "the aged screen bulging: the long one as the Relay is close", tight=False)
+    # the caught TV's channel switch, made by the caught screen's own line from 784207's knob and filtered noise; taken as it is
+    items = [list(decode(os.path.join(RAW, "Screen", "channel_change_0%d__784207_and_noise.wav" % i), SR)) for i in (1, 2, 3)]
+    emit("Screen/scr_channel_change", items, ["784207's knob + filtered noise (the caught screen's line, 2026-12-20)"] * 3,
+         "the caught TV's channel switch: the knob and a breath of snow", level=False, tight=False)
+
+
+def relay_hit_only():
+    """Rebuild the Relay's landing-first steps alone into the existing library."""
+    with open(os.path.join(LIB, "LIBRARY.json")) as f:
+        MANIFEST.update(json.load(f))
+    for k in [k for k in MANIFEST if k.startswith("Relay/rly_step_hit_")]:
+        del MANIFEST[k]
+        try:
+            os.remove(os.path.join(LIB, k))
+        except OSError:
+            pass
+    build_relay_hit()
+    write_manifest()
+    print("rebuilt the Relay's landing-first steps;", len(MANIFEST), "assets in", LIB)
+
+
+def turning_only():
+    """Rebuild the black and white's takes alone into the existing library."""
+    with open(os.path.join(LIB, "LIBRARY.json")) as f:
+        MANIFEST.update(json.load(f))
+    names = ("Relay/rly_turn_", "Screen/scr_turn_", "Screen/scr_old_", "Screen/scr_pane_", "Screen/scr_channel_change")
+    for k in [k for k in MANIFEST if k.startswith(names)]:
+        del MANIFEST[k]
+        try:
+            os.remove(os.path.join(LIB, k))
+        except OSError:
+            pass
+    build_turning()
+    write_manifest()
+    print("rebuilt the black and white;", len(MANIFEST), "assets in", LIB)
 
 
 # ----------------------------------------------------------------- B3: the chase's signals (2026-12-19)
@@ -2507,6 +2808,7 @@ def build():
     build_round18()
     build_wardrobe()
     build_gap_picks()
+    build_turning()
     build_chase()
     write_manifest()
     print("built", len(MANIFEST), "assets into", LIB)
@@ -2557,4 +2859,4 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "build"
     {"ingest": ingest, "analyze": analyze, "build": build, "credits": credits, "phone": phone_only,
      "round18": round18_only, "wardrobe": wardrobe_only, "gap_picks": gap_picks_only,
-     "chase": chase_only}[cmd]()
+     "turning": turning_only, "relay_hit": relay_hit_only, "chase": chase_only}[cmd]()

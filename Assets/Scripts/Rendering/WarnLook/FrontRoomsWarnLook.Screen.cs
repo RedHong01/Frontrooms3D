@@ -59,8 +59,9 @@ public sealed partial class FrontRoomsWarnLook
         outFor = d > p0 + .5f ? outFor + dt : 0f;
         if (!ageIn && inFor >= tune.ageDelay) ageIn = true;        // a moment of rest after the grey has gone over them
         else if (ageIn && outFor >= .5f) ageIn = false;
-        if (ageIn) AgeClock = Mathf.Min(age.Total, AgeClock + dt);
-        else if (Tube < .05f) AgeClock = Mathf.Max(0f, AgeClock - tune.ageBack * dt);      // the glass lies flat first
+        var beat = calm ? dt : Mathf.Lerp(dt, marched, tune.beatScreen);                   // the squares' halts and bursts, as far as it takes them
+        if (ageIn) AgeClock = Mathf.Min(age.Total, AgeClock + beat);
+        else if (Tube < .05f) AgeClock = Mathf.Max(0f, AgeClock - tune.ageBack * beat);      // the glass lies flat first
         var b = on ? BodyAt(feet) : Far;
         var want = still ? 0f : tune.bulgeMax * Step(0f, 1f, (tune.bulgeFar - b) / Mathf.Max(.5f, tune.bulgeFar - tune.bulgeNear)) * (1f - Step(p0 - 1.5f, p0 + .5f, d)) * Step(.72f, 1f, AgeClock / age.Total);
         Tube = Mathf.MoveTowards(Tube, want, (want > Tube ? .5f : .9f) * dt);
@@ -69,12 +70,10 @@ public sealed partial class FrontRoomsWarnLook
         var near = on ? Step(0f, 1f, (34f - Flat(rp, feet)) / 31f) : 0f;
         if (near > severity) { severity += (near - severity) * (1f - Mathf.Exp(-dt / .6f)); severityHold = clock + 3f; }
         else if (clock >= severityHold) { severity += (near - severity) * (1f - Mathf.Exp(-dt / 1.2f)); if (near <= 0f && severity < 1e-3f) severity = 0f; }
-        var bendTo = calm || still ? 0f : BendMax * Step(.45f, 1f, severity);
-        bend = calm || still ? 0f : Mathf.MoveTowards(bend, bendTo, BendMax / 4f * dt);
+        var bendTo = calm || still ? 0f : tune.bend * Step(.45f, 1f, severity);
+        bend = calm || still ? 0f : Mathf.MoveTowards(bend, bendTo, Mathf.Max(tune.bend, .002f) / 4f * dt);
         PushScreen();
     }
-
-    const float BendMax = .007f;
 
     static readonly int ScreenId = Shader.PropertyToID("_Screen"), AgeWId = Shader.PropertyToID("_AgeW"), AgeAId = Shader.PropertyToID("_AgeA"), AgeBId = Shader.PropertyToID("_AgeB"), AgeCId = Shader.PropertyToID("_AgeC"),
         TubeId = Shader.PropertyToID("_Tube"), TubeUId = Shader.PropertyToID("_TubeU"), TubeVId = Shader.PropertyToID("_TubeV"), TubeXId = Shader.PropertyToID("_TubeX");
@@ -91,16 +90,17 @@ public sealed partial class FrontRoomsWarnLook
         var mat = ScreenMaterial;
         if (mat == null || !ScreenOn) return;
         var flat = Flatter;
-        mat.SetVector(ScreenId, new Vector4(0f, 0f, bend * flat, Mathf.Repeat(clock, 600f)));
+        var tune = FrontRoomsWarnTuning.Active;
+        mat.SetVector(ScreenId, new Vector4(tune.tubeNoise, 0f, bend * flat, Mathf.Repeat(clock, 600f)));
         mat.SetVector(AgeWId, new Vector4(AgeClock > 0f ? AgeClock : -1f, age.climb, age.life, age.wander));
         mat.SetVector(AgeAId, new Vector4(age.pixel, age.strength, age.colour, age.relief));
         mat.SetVector(AgeBId, new Vector4(age.dead, age.rest, age.keep, age.grille));
         mat.SetVector(AgeCId, new Vector4(age.line, age.Total, age.one, age.bw));
-        // the caught TV's own pane (its option d v2): the same numbers
+        // the caught TV's own pane (its option d v2): the defaults are its numbers; a set that moves far from them makes the catch a small jump
         mat.SetVector(TubeId, new Vector4(Tube * flat, 0f, 0f, 0f));
-        mat.SetVector(TubeUId, new Vector4(.985f, .22f, .050f, .045f));   // PaneSize, Corner, Bow, Margin
-        mat.SetVector(TubeVId, new Vector4(.30f, .11f, .050f, .22f));     // Vig, Glass, RimGlass, RimLight
-        mat.SetVector(TubeXId, new Vector4(1.2f, .05f, .20f, 0f));        // Refl, Halo, EdgeShadow
+        mat.SetVector(TubeUId, new Vector4(.985f, tune.paneCorner, tune.paneBow, tune.paneMargin));   // PaneSize, Corner, Bow, Margin
+        mat.SetVector(TubeVId, new Vector4(tune.paneVig, tune.paneGlass, .050f, tune.paneRim));       // Vig, Glass, RimGlass, RimLight
+        mat.SetVector(TubeXId, new Vector4(tune.paneMirror, .05f, tune.paneShadow, 0f));              // Refl, Halo, EdgeShadow
         // the lamps near the player as the glass of the screen sees them: where in the picture, always from in front of it, so that a lamp up on the left lights every pixel from up on the left
         var n = cam != null && AgeClock > 0f && AgeClock < age.Total ? LampsNear(cam.transform.position) : 0;
         for (var i = 0; i < 4; i++)

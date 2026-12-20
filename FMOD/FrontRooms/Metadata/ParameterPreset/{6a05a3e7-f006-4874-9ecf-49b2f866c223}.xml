@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{6a05a3e7-f006-4874-9ecf-49b2f866c223}">
+		<property name="name">
+			<value>PathGain</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{33a3da3e-84ca-4b6f-a047-af4e1b04251e}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{33a3da3e-84ca-4b6f-a047-af4e1b04251e}">
+		<property name="initialValue">
+			<value>1</value>
+		</property>
+	</object>
+</objects>

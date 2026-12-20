@@ -132,13 +132,27 @@ namespace FrontRooms.Audio
             gameObject.AddComponent<FrontRoomsHideSound>();
             // The office terminals' boot (游戏视觉's BootSound; Red's mix of 2026-12-19): their own component too.
             gameObject.AddComponent<FrontRoomsTerminalSound>();
+            // Office chairs on casters and the pull-out's beats (游戏视觉's hooks; Red 2026-12-19): the same.
+            chairs = gameObject.AddComponent<FrontRoomsChairSound>();
+            // The black and white round the Relay (游戏视觉's FrontRoomsWarnLook; Red 2026-12-20): the same.
+            gameObject.AddComponent<FrontRoomsWarnSound>();
         }
 
         /// <summary>The ears (the camera's listener), for sounds placed by the player (FrontRoomsPhoneSound).</summary>
         internal Transform Ears => listener;
 
+        FrontRoomsChairSound chairs;
+        /// <summary>The Relay's own sounds, while it is in the scene (the chair it shoves).</summary>
+        internal FrontRoomsRelaySound RelayBody => relayBody;
+
         /// <summary>The Relay caught the player: everything has been cut to silence.</summary>
         internal bool Caught => caught;
+
+        /// <summary>The run's map, while there is one (FrontRoomsWarnSound reads its ways).</summary>
+        internal FrontRoomsMapWorld Map => map;
+
+        /// <summary>The listener stands in the stairwell, where nothing warns.</summary>
+        internal bool InSafeZone => ListenerInSafeZone();
 
         void OnEnable()
         {
@@ -665,6 +679,10 @@ namespace FrontRooms.Audio
         /// <summary>A warning burst began in the player's room: the room-tone hum sags with the lamps (driven by WarnBurst only).</summary>
         void OnWarnBurst(Vector3 roomCentre, int lamps)
         {
+            // While the black and white round the Relay holds the lamps (FrontRoomsWarnLamps.LampsTaken, 12-20) a burst dips none: it counts as
+            // an audio-only burst here ([HUM DROPS], no starved ballast, the lamps' own ticks and strikes keep following their flicker). The
+            // count itself stays true for the game (its "brownout" reads lamps > 0).
+            if (FrontRoomsWarnLamps.LampsTaken) lamps = 0;
             burstLamps = lamps;   // before any return: WarnPhase's first-burst extras read it (the lamps raise WarnBurst first, then the phases)
             if (!FrontRoomsFmod.Ready || map == null || caught || ListenerInSafeZone()) return;   // no warning in the stairwell
             FrontRoomsFmod.Note("warn burst, " + lamps + " lamps");
@@ -1510,7 +1528,8 @@ namespace FrontRooms.Audio
             RuntimeManager.GetBus(SoundIds.BusMusic).stopAllEvents(STOP_MODE.IMMEDIATE);
             // Under the ring, the catch itself (Red's mix, 2026-12-19): a contactor and a hand on the coat, on the one bus the cut leaves.
             // A broken door thrown at the player is no hand (CaughtHow DoorThrown).
-            if (relay == null || relay.CaughtHow != FrontRoomsCaughtHow.DoorThrown) FrontRoomsFmod.OneShot2D(SoundIds.CaughtGrab);
+            if (relay == null || relay.CaughtHow != FrontRoomsCaughtHow.DoorThrown) 
+                FrontRoomsFmod.OneShot2D(SoundIds.CaughtGrab, SoundIds.Param.Pulled, chairs != null && chairs.JustPulled ? 1f : 0f);
             FrontRoomsFmod.OneShot2D(SoundIds.Tinnitus);
         }
 

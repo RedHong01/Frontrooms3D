@@ -96,6 +96,22 @@ namespace FrontRooms.Audio
         public const string RelayCeilingBrush = "event:/Relay/CeilingBrush"; // the rig's CeilingBrush: its load on the ceiling grid
         public const string RelayDoorSqueeze = "event:/Relay/DoorSqueeze";   // the rig's Squeeze: forcing through a door frame
         public const string RelayDoorLean = "event:/Relay/DoorLean";         // DoorWalled: the wood under its hand as it listens
+        public const string RelayChairShove = "event:/Relay/ChairShove";     // its boot sweeping a chair away before it reaches in
+        public const string RelayPullGrab = "event:/Relay/PullGrab";         // the pull-out: its hands close on the player
+        public const string RelayPullHaul = "event:/Relay/PullHaul";         // the pull-out: dragged out (Spot: Closet, Desk)
+        // The black and white round the Relay (FrontRoomsWarnSound, from FrontRoomsWarnLook)
+        public const string TurnPatch = "event:/Relay/TurnPatch";             // a patch of a square taking one step, where it happens (TurnStep)
+        public const string TurnFar = "event:/Relay/TurnFar";                 // the front farther off, one loop a direction (Amount)
+        public const string TurnEdge = "event:/Relay/TurnEdge";               // the edge in a doorway, alive
+        public const string PictureTurns = "event:/Screen/PictureTurns";      // the picture ageing, the flips on the glass (Paper..Still, Height)
+        public const string OldSet = "event:/Screen/OldSet";                  // the aged picture at rest (Age)
+        public const string PaneCreak = "event:/Screen/PaneCreak";            // the aged picture bulging as the Relay comes near (Bulge)
+        public const string PaneGroan = "event:/Screen/PaneGroan";
+        public const string ChannelChange = "event:/Screen/ChannelChange";    // the caught TV's channel switch (FrontRoomsCaughtTvReturn)
+        // Office chairs on casters (FrontRoomsChairSound, from FrontRoomsCasterChair)
+        public const string ChairRoll = "event:/Mechanism/Chair/Roll";       // one voice a rolling chair, Speed
+        public const string ChairCasters = "event:/Mechanism/Chair/Casters"; // a push begins
+        public const string ChairBump = "event:/Mechanism/Chair/Bump";       // it meets something, Impact and ChairHit
         // Run! B rooms (FrontRoomsRunRig, CR-S3): the devices' own sounds, no bell.
         public const string RunMainsDrop = "event:/Mechanism/Run/MainsDrop";
         public const string RunTransferRelay = "event:/Mechanism/Run/TransferRelay";
@@ -194,6 +210,20 @@ namespace FrontRooms.Audio
             public const string WallKind = "WallKind";     // WallDamage: Crack (the live change), Settle (a trace left)
             public const string Swing = "Swing";           // ClosetCreak: Quick, Slow (Reduce Motion's longer swing)
             public const string FixtureEvent = "FixtureEvent"; // Strike, Tick, Pop
+            public const string Speed = "Speed";           // Chair/Roll: 1 at 1.6 m/s
+            public const string ChairHit = "ChairHit";     // Chair/Bump: Soft, Steel (a desk)
+            public const string Spot = "Spot";             // PullHaul: Closet, Desk
+            public const string Pulled = "Pulled";         // Caught: Yes after a pull-out, whose grab has just sounded
+            public const string TurnStep = "TurnStep";     // TurnPatch: Paper, Colour, Contact, Still
+            public const string Amount = "Amount";         // TurnFar: its level, 0..1
+            public const string Paper = "Paper";           // PictureTurns: each step's level, 0..1
+            public const string Colour = "Colour";
+            public const string Contact = "Contact";
+            public const string Still = "Still";
+            public const string Height = "Height";         // PictureTurns: the row now turning, 0 bottom .. 1 top
+            public const string Age = "Age";               // OldSet: AgeClock / AgeSeconds
+            public const string Bulge = "Bulge";           // PaneCreak, PaneGroan: FrontRoomsWarnLook.Tube
+            public const string OldTube = "OldTube";       // global: the room through the old set's speaker
             public const string Leaf = "Leaf";             // Lead, Follow: the two leaves of a stream double door
         }
 
@@ -204,6 +234,9 @@ namespace FrontRooms.Audio
         public enum ChaseCue { Full = 0, Short = 1 }
         public enum WallKind { Crack = 0, Settle = 1 }
         public enum Swing { Quick = 0, Slow = 1 }
+        public enum ChairHit { Soft = 0, Steel = 1 }
+        public enum Spot { Closet = 0, Desk = 1 }
+        public enum TurnStep { Paper = 0, Colour = 1, Contact = 2, Still = 3 }
         public enum FixtureKind { Strike = 0, Tick = 1, Pop = 2 }
         public enum Zone { Low = 0, Standard = 1, Tall = 2, Office = 3, Stair = 4, Corridor = 5 }
         public enum Leaf { Lead = 0, Follow = 1 }

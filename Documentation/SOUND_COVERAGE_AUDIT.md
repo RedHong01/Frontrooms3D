@@ -1,6 +1,6 @@
 # Sound coverage audit
 
-Refreshed 2026-12-19 from main at code 2026-12-19.35, right after the December package landed (A + B, hooks, B3, S3, W1). Updated 2026-12-20 for code 2026-12-20.38 (the steel wardrobe, Red's mix): the rows that changed, the counts and the gaps. Earlier versions: 2026-10-22 and 2026-10-02.
+Refreshed 2026-12-19 from main at code 2026-12-19.35, right after the December package landed (A + B, hooks, B3, S3, W1). Updated 2026-12-20 for code 2026-12-20.38 (the steel wardrobe, Red's mix) and for code 2026-12-20.40 (chairs, the pull-out, the black and white, the caught TV's channel): the rows that changed, the counts and the gaps. Earlier versions: 2026-10-22 and 2026-10-02.
 
 This file records what each game moment plays now. All sound goes through FMOD; Unity's built-in audio is off (`m_DisableAudio: 1`). Every recording in the banks is CC0 or made for FrontRooms (`AUDIO_LICENSES.md`). How the Relay is heard is binding, and is set out in `AUDIO_CONTRACT.md`. The audit was read from code and docs only; nothing was played. Asked by Red in the 声音设计 chat (12-19: 「缺口清单要」).
 
@@ -42,7 +42,8 @@ Build state read for this audit: `FRONTROOMS_RELAY_V2` is defined for Standalone
 | Caught by the Relay's hide check | `MHHide`:1162 `Caught` | same | Recorded |
 | Caught by a thrown broken door | `MHBody`:59 `Caught` | same cut and tinnitus; the door's own impact is `DoorSlammedInto` -> `Door/StopLimit` | Partial |
 | Caught card, retry bar (`Phase.Caught`), retry (R) | `G`:35, :4294, :4528; `MapRunEnded` `G`:6088 -> `Dir`:828 | nothing on the card; the beds restart silently on the next run | Silent |
-| A caught TV or screen | not verifiable from code: no screen with a caught role exists (`SoundRole` is only TitleTV or Beacon) | nothing | Silent |
+| The caught TV changes channel | `FrontRoomsCaughtTvReturn` | `Screen/ChannelChange` | Recorded |
+| The player's picture ageing into an old tube, bulging | `FrontRoomsWarnLook.AgeClock`, `Tube` -> `FrontRoomsWarnSound` | `Screen/PictureTurns`, `Screen/OldSet`, the room through `OldTube`, `Screen/PaneCreak`, `PaneGroan` | Recorded |
 
 ### 2. Hiding (closet and desk) ★ December
 
@@ -132,6 +133,9 @@ Build state read for this audit: `FRONTROOMS_RELAY_V2` is defined for Standalone
 | ★ S3 first-floor charge at the glass | `G.SetPiece`:578 `SetPieceChargeStarted` -> `Dir`:1443-1449 | `ChaseStart(false)` through the pane, then `WallDamage` Crack 0.35 s later | Recorded |
 | ★ W1 wall tearing near it, settle where it stayed | `FrontRoomsRelayTraces.cs`:138 `WallMarked` -> `Dir`:1460-1466 -> `Relay`:396-419 | `Relay/WallDamage` Crack / Settle, `[WALL TEARS]`, `[CHIPS FALL]` | Recorded |
 | It leaves or gives up | `MHV2`:115-119 `GaveUp`, `Withdrew`, `WentAway` | nothing by design | Silent |
+| It shoves a chair aside before a desk | `FrontRoomsCasterChair.Pushed` RelayShove -> `Relay` `ChairShove` | `Relay/ChairShove`, `[CHAIR SHOVED ASIDE]` | Recorded |
+| The pull-out: its grab, the haul | `FrontRoomsRelayBody.PullBeatReached` -> `FrontRoomsChairSound` | `Relay/PullGrab`, `Relay/PullHaul` (a knee on the steel under a desk) | Recorded |
+| The black and white spreading round it | `FrontRoomsWarnLook.NumberAt` -> `FrontRoomsWarnSound` | `Relay/TurnPatch` where each square turns, `Relay/TurnFar`, `Relay/TurnEdge`, `[CLATTER RUNS OVER THE WALLS]` | Recorded |
 
 ### 6. Lamps, lighting and Run! rooms
 
@@ -176,6 +180,7 @@ Build state read for this audit: `FRONTROOMS_RELAY_V2` is defined for Standalone
 | Phone: dock, charger hum, unplug | `DockedAt`, `Undocked` -> `PhoneS`:89-105, :148-155 | `Phone/Dock`, `ChargerHum`, `Unplug`, `[CRADLE CLICKS]`, `[CHARGER HUMS]` | Recorded |
 | Phone: battery segment lost, died, charge full, charger given | `FrontRoomsPhone.cs`:263, :266, :271, :274 | nothing | Silent |
 | Phone: filed, plan stored, set-aside drag | `FrontRoomsPhone.cs`:257, :275, :276 | nothing | Silent |
+| An office chair pushed, rolling, bumping | `FrontRoomsCasterChair.Pushed`, `Bumped` -> `FrontRoomsChairSound` | `Mechanism/Chair/Casters`, `Roll`, `Bump` | Recorded |
 
 ### 8. Menus, title, pause, EXAMINE, tutorial, stairwell and floor changes
 
@@ -205,18 +210,18 @@ DEC rows 15
 
 ## Counts
 
-127 moments: 75 Recorded, 11 Partial, 33 Silent (8 of them by design or behind an off profile flag), 3 Synth, 3 Planned, 2 Mix. The December package added 15 rows, all bound and Recorded; 2026-12-20 (the wardrobe, Red's mix) added one row and changed eight.
+133 moments: 81 Recorded, 11 Partial, 32 Silent (8 of them by design or behind an off profile flag), 3 Synth, 3 Planned, 3 Mix. The December package added 15 rows, all bound and Recorded; 2026-12-20 (the wardrobe, Red's mix) added one row and changed eight; 2026-12-20 (chairs, the pull-out, the black and white, the caught TV's channel) added five rows and changed one.
 
 | Area | Rec. | Part. | Sil. | Synth | Plan. | Mix |
 |---|---|---|---|---|---|---|
-| 1 Player | 9 | 2 | 3 | 0 | 0 | 0 |
+| 1 Player | 11 | 2 | 2 | 0 | 0 | 0 |
 | 2 Hiding | 9 | 0 | 3 | 0 | 0 | 0 |
 | 3 Doors | 15 | 2 | 3 | 0 | 0 | 0 |
 | 4 Windows | 5 | 0 | 2 | 2 | 0 | 0 |
-| 5 Relay | 21 | 3 | 2 | 1 | 1 | 0 |
+| 5 Relay | 24 | 3 | 2 | 1 | 1 | 0 |
 | 6 Lamps and Run! | 9 | 2 | 4 | 0 | 0 | 0 |
-| 7 Screens and phones | 6 | 1 | 11 | 0 | 1 | 0 |
-| 8 Menus and flow | 1 | 1 | 5 | 0 | 1 | 2 |
+| 7 Screens and phones | 7 | 1 | 11 | 0 | 1 | 0 |
+| 8 Menus and flow | 1 | 1 | 5 | 0 | 1 | 3 |
 
 ## What changed since 2026-10-22
 
@@ -249,7 +254,7 @@ Closed on 2026-12-20 (Red's mix): P1 4 (the catch), P1 11 (the Relay at a door f
 11. The Relay's body: steel and cable scraping a door jamb (`Squeeze`), a dull drag on ceiling tile or conduit (`CeilingBrush`), both under the steps' path-gain and muffle rules so they never say "near" through walls.
 12. The phone's loose ends: the guard's phone lifted from a laminate desk and pocketed, a dull thump and power-down click for a lost segment and a dead phone (never a beep), a small click at full charge.
 13. Door odds and ends: a leaf held against the Relay creaking under load, a thrown door stopped by the player, the reception door refusing a key (key on brass).
-14. Office chairs (游戏视觉's caster component, contract sent 2026-12-19): casters rolling on carpet, the casters' swivel clatter, bumps into steel desks, walls and chairs, and the Relay's shove (`[CHAIR SHOVED ASIDE]`).
+14. (Closed 2026-12-20, code .40.) Office chairs (游戏视觉's caster component, contract sent 2026-12-19): casters rolling on carpet, the casters' swivel clatter, bumps into steel desks, walls and chairs, and the Relay's shove (`[CHAIR SHOVED ASIDE]`).
 
 ### P2 (nice to have)
 

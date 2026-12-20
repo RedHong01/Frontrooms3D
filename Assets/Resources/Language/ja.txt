@@ -895,3 +895,6 @@ CHECKHIDE	隠れ場所を確認	UNSIGNED (localization 12-19, Red: 继续做本�
 AIM ASSIST	照準アシスト	UNSIGNED (交互设计 12-20, Red L4): AI draft; ASSIST > AIM ASSIST's label (FrontRoomsSettingsMenu.cs), on by default
 With a mouse or a controller, aiming just beside a small thing, such as a key or a screen, still aims at it. On by default.	マウスやコントローラーで、鍵や画面のような小さなもののすぐ横を指しても、照準が合います。初期設定はオンです。	UNSIGNED (交互设计 12-20, Red L4): AI draft; AIM ASSIST's line: aiming just beside a small usable thing counts as aiming at it; nothing changes on touch
 KEYS · SCREENS · PLANS	鍵 · 画面 · 図面	UNSIGNED (交互设计 12-20, Red L4): AI draft; AIM ASSIST's note while ON: what it catches (door keys, not keyboard keys; terminal and TV screens; evacuation plans)
+# Sound (声音设计 2026-12-20): the Relay shoving a chair aside, the black and white running over the walls; drafts, unsigned
+[CHAIR SHOVED ASIDE]	[イスが押しのけられる]	UNSIGNED (声音设计 12-20, a draft for 叙事设计): the Relay's boot sweeping an office chair away before it reaches under a desk (FrontRoomsRelaySound)
+[CLATTER RUNS OVER THE WALLS]	[カタカタと壁を走る音]	UNSIGNED (声音设计 12-20, a draft for 叙事设计): the black and white round the Relay turning the squares near the player, small relays and cards (FrontRoomsWarnSound)

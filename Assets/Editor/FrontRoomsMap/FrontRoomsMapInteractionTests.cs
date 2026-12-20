@@ -454,6 +454,7 @@ public static partial class FrontRoomsMapInteractionTests
             FirstLessonRows(roots, profiles);   // A97 item 8 (FrontRoomsMapInteractionTests.FirstLesson.cs)
             HideRows(roots, profiles);   // hiding, 2026-12-17 (FrontRoomsMapInteractionTests.Hide.cs)
             SoundHookRows(roots);   // the sound layer's read-only hooks, 2026-12-19 (FrontRoomsMapInteractionTests.SoundHooks.cs)
+            DoorChairRows(roots, profiles);   // a caster chair in a doorway, 2026-12-20 (FrontRoomsMapInteractionTests.DoorChair.cs)
         }
         catch (Exception e)
         {

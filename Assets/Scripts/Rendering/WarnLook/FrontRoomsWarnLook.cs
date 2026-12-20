@@ -9,6 +9,7 @@ using UnityEngine.Rendering.Universal;
 /// What the player meets, from far to near:
 /// - The lamps (FrontRoomsWarnLook.Lamps.cs): within 27 m of the Relay's way to them every lamp flickers by its own distance, the nearer the more wrong; within 7.5 m they are out. No lamp
 ///   flickers by itself any more while the Relay is away (FrontRoomsMapWorld.LampsSteady).
+/// - Its beat (FrontRoomsWarnLook.Beat.cs): the squares turn in bursts and halts, all of them together.
 /// - The squares (PanelsTick): whole 3 m squares of floor, wall and ceiling within <c>reach</c> metres of walking turn black and white, the edge on wall faces or in doorways, and stay so until
 ///   the Relay has moved <c>roomStep</c> metres. Red 12-20 00:3x: 「以一个方形墙面为terminal，不是整个房间都grey，只要hunter没有移动超过一个阈值，就会一直停在哪里」. They turn one after another, every pixel at its own moment;
 ///   between them and the real place lies a strip of a real 1990 colour screen (FrontRoomsWarnSurface.shader): the place's own colours, red green and blue, black and white.
@@ -141,6 +142,7 @@ public sealed partial class FrontRoomsWarnLook : MonoBehaviour, FrontRoomsMapWor
         panelSet.Clear(); panelHold.Clear(); panelStep.Clear(); panelStart.Clear();
         panelAt = new Vector3(1e9f, 0f, 0f);
         panelLead = false;
+        ClearBeat();
         ClearTables();
         ClearLamps();
         ClearScreen();
@@ -272,7 +274,7 @@ public sealed partial class FrontRoomsWarnLook : MonoBehaviour, FrontRoomsMapWor
     readonly HashSet<GridCoord> panelSet = new HashSet<GridCoord>(), panelNew = new HashSet<GridCoord>(), panelTmp = new HashSet<GridCoord>();
     readonly Dictionary<GridCoord, float> panelHold = new Dictionary<GridCoord, float>();
     readonly Dictionary<GridCoord, int> panelStep = new Dictionary<GridCoord, int>();        // how many squares from where the grey began
-    readonly Dictionary<GridCoord, float> panelStart = new Dictionary<GridCoord, float>();   // when this square starts to turn, or to turn back
+    readonly Dictionary<GridCoord, Vector2> panelStart = new Dictionary<GridCoord, Vector2>();   // when this square starts to turn, or to turn back: by the clock, by the shared beat's
     readonly Dictionary<GridCoord, int> spread = new Dictionary<GridCoord, int>();
     readonly Queue<GridCoord> queue = new Queue<GridCoord>();
     readonly FrontRoomsMapPathField panelA = new FrontRoomsMapPathField(30f), panelL = new FrontRoomsMapPathField(30f);
@@ -307,7 +309,7 @@ public sealed partial class FrontRoomsWarnLook : MonoBehaviour, FrontRoomsMapWor
                 // it has gone: the farthest turn back first
                 var last0 = 0;
                 foreach (var c in panelSet) if (panelStep.TryGetValue(c, out var k0)) last0 = Mathf.Max(last0, k0);
-                foreach (var c in panelSet) panelStart[c] = clock + each * (last0 - (panelStep.TryGetValue(c, out var k1) ? k1 : last0));
+                foreach (var c in panelSet) Begin(c, last0 - (panelStep.TryGetValue(c, out var k1) ? k1 : last0), each);
                 panelSet.Clear();
             }
             panelHold.Clear();
@@ -389,7 +391,7 @@ public sealed partial class FrontRoomsWarnLook : MonoBehaviour, FrontRoomsMapWor
             spread.Clear();
             queue.Clear();
             foreach (var c in panelNew) if (panelSet.Contains(c)) { queue.Enqueue(c); spread[c] = 0; }
-            if (queue.Count == 0) { queue.Enqueue(root); spread[root] = 0; }
+            if (queue.Count == 0) { queue.Enqueue(root); spread[root] = 0; shared = new Beat { rng = Seed(root, (uint)(clock * 60f)) }; }      // it begins: a beat of its own
             while (queue.Count > 0)
             {
                 var c = queue.Dequeue();
@@ -404,11 +406,11 @@ public sealed partial class FrontRoomsWarnLook : MonoBehaviour, FrontRoomsMapWor
             foreach (var kv in spread)
             {
                 panelStep[kv.Key] = kv.Value;
-                if (!panelSet.Contains(kv.Key)) panelStart[kv.Key] = clock + each * kv.Value;
+                if (!panelSet.Contains(kv.Key)) Begin(kv.Key, kv.Value, each);
             }
             var last = 0;
             foreach (var c in panelSet) if (!panelNew.Contains(c) && panelStep.TryGetValue(c, out var k0)) last = Mathf.Max(last, k0);
-            foreach (var c in panelSet) if (!panelNew.Contains(c)) panelStart[c] = clock + each * (last - (panelStep.TryGetValue(c, out var k1) ? k1 : last));
+            foreach (var c in panelSet) if (!panelNew.Contains(c)) Begin(c, last - (panelStep.TryGetValue(c, out var k1) ? k1 : last), each);
         }
         panelSet.Clear();
         panelSet.UnionWith(panelNew);
@@ -416,7 +418,7 @@ public sealed partial class FrontRoomsWarnLook : MonoBehaviour, FrontRoomsMapWor
 
     // a whole square at a time: its own number (the pass's tables: P0 + 4 and more real, P0 - 4 black and white, P0 - 7 at rest). The turn is 8 m of it, in squareSeconds, every pixel at its own
     // moment; the last 3 m are the strip's, which runs out of the openings in settleSeconds (Red 12-20 02:0x: it must not be there in one stroke); leaving, the strip draws back first
-    float SquareNumber(GridCoord c, float path, float was, bool known, float dt)
+    float SquareNumber(int s, GridCoord c, float path, float was, bool known, float dt)
     {
         var tune = FrontRoomsWarnTuning.Active;
         var p0 = P0;
@@ -424,10 +426,12 @@ public sealed partial class FrontRoomsWarnLook : MonoBehaviour, FrontRoomsMapWor
         var goal = grey ? Mathf.Min(path, p0 - 7f) : Mathf.Max(path, p0 + 4f);
         if (!known) was = grey ? p0 + 4f : goal;
         if (!grey && was < p0 - 7f) was = p0 - 7f;
-        if ((was < p0) != grey && panelStart.TryGetValue(c, out var t0) && clock < t0) return was;
+        var ours = Together(c, tune);
+        if ((was < p0) != grey && panelStart.TryGetValue(c, out var t0) && (ours ? march < t0.y : clock < t0.x)) return was;
         var settling = grey ? was <= p0 - 4f : was < p0 - 4f;
         var pace = settling ? 3f / Mathf.Max(.05f, tune.settleSeconds) : 8f / Mathf.Max(.05f, grey ? tune.squareSeconds : tune.leaveSeconds);
         if (was > p0 + 4.01f || was < p0 - 7.01f) pace = Mathf.Max(pace, 3f * Mathf.Abs(goal - was));
+        else dt = ours ? marched : Run(ref beats[s], dt, tune);       // on its way: by its beat
         return Mathf.MoveTowards(was, goal, pace * dt);
     }
 
@@ -453,6 +457,7 @@ public sealed partial class FrontRoomsWarnLook : MonoBehaviour, FrontRoomsMapWor
             fieldsFor = map.PassageRevision;
         }
         quiet = false;
+        BeatTick(dt);
         slide = on ? LeadSlide(rp) : 0f;
         var feet = map.Player != null ? map.Player.position : Vector3.zero;
         var refresh = TablesRefresh(feet);
@@ -566,7 +571,7 @@ public sealed partial class FrontRoomsWarnLook : MonoBehaviour, FrontRoomsMapWor
         fillDark += (dark - fillDark) * (1f - Mathf.Exp(-dt));
         fill.enabled = fillDark > .01f && body.isActiveAndEnabled;
         fill.transform.position = body.LensWorld + body.LensDirWorld * .25f;
-        fill.intensity = FillIntensity * fillDark;
+        fill.intensity = FillIntensity * fillDark * Mathf.Max(.5f, FrontRoomsWarnTuning.Active.relayGlow);      // (never less than it takes to see it: RULES 11)
     }
 
     // the light it carries: the strongest lit one under its rig

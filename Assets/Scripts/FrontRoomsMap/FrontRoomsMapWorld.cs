@@ -551,6 +551,12 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         internal float settleSpeed;
         internal int settleFrame;
         internal bool settleBySolver;
+        // Seconds this swing has stood still on a caster chair that cannot get out of its way (LimitByChairs), and whether the chair's
+        // knock has gone out for it; a new verb starts at 0.
+        internal float chairHeld;
+        internal bool chairKnocked;
+        // The angle a leaf being shut came to rest at on such a chair (RestOnChair); -1: none. It says so only while the leaf stands there.
+        internal float chairRest = -1f;
         // A bounce that came back onto a body (TickSwing's blocked branch) eases back onto its stop as a quiet Swing; for the
         // body it is still a leaf settling on its stop (at rest for push-shut, touch-close and the pull), not a moving leaf.
         internal bool settleReturn;
@@ -6788,6 +6794,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         door.swingKind = kind;
         // A new verb starts at its own speed; a body's verb is planned again (PlanBodySwing).
         door.bodySeconds = 0f;
+        door.chairHeld = 0f;
+        door.chairKnocked = false;
         door.fastSwing = kind == DoorSwingKind.Barge || kind == DoorSwingKind.Slam;
         door.swingLocked = kind != DoorSwingKind.Relay && kind != DoorSwingKind.World;
         LastSwingKind = kind;
@@ -7215,14 +7223,114 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     // The smoothstep's input for an output in 0..1.
     static float InverseSmoothstep(float y) => .5f - Mathf.Sin(Mathf.Asin(1f - 2f * y) / 3f);
 
-    // How far the leaf may go this frame from one angle toward another without entering the player's or the Relay's body.
+    // How far the leaf may go this frame from one angle toward another without entering the player's or the Relay's body, or a caster
+    // chair it is being shut on that cannot get out of its way.
     float LimitByBodies(Door door, float from, float to)
     {
         if (Mathf.Abs(to - from) < 1e-5f) return to;
         if (player != null) to = LimitByBody(door, from, to, player.position, PlayerClearance);
         var relay = RelayBody?.Invoke();
         if (relay.HasValue) to = LimitByBody(door, from, to, relay.Value, RelayClearance);
-        return to;
+        return LimitByChairs(door, from, to);
+    }
+
+    // ---------- A caster chair in a leaf's way (Red 2026-12-20: a leaf shut on a chair in its doorway went through it) ----------
+    // Before a leaf moves, every chair in its way gets out of it (FrontRoomsCasterChair.MakeWay): pushed ahead, turned along the leaf,
+    // and under a leaf that shuts drawn clear of the latch jamb, so that it goes out through the opening and the leaf shuts.
+    // A leaf being shut on one that cannot (somebody, or another chair, behind it) waits on it; held ChairHoldSeconds it rests there as a
+    // squeeze leaves a leaf (RestOnChair): ajar for the passage, the Relay and the next press. A push back through the frame waits
+    // ChairPushSeconds in all, for the body behind it. Everything else (an opening, a settle, the Relay's swings, a broken leaf, the
+    // EXIT door, the last BodyShutLatchDegrees into the frame) never waits and goes on as before.
+    /// <summary>Caster chairs get out of a room door's way before its leaf moves, and a leaf being shut waits on one that cannot (Red 2026-12-20).
+    /// False: as before (the leaf goes on, through a chair caught on a jamb), for tests and films of the two.</summary>
+    public static bool ChairsGiveWay = true;
+    const float ChairHoldSeconds = .5f, ChairPushSeconds = .35f;
+    // A fast leaf's step at a low frame rate is asked for in parts of this many degrees, so that it never jumps past a chair's middle.
+    const float ChairStepDegrees = 8f;
+    readonly List<FrontRoomsCasterChair> doorChairs = new List<FrontRoomsCasterChair>(8);
+    // This frame's seconds (TickDoors, SolveBodyDoors): what a chair may turn and slide in.
+    float leafDt = 1f / 60f;
+
+    float LimitByChairs(Door door, float from, float to)
+    {
+        if (!ChairsGiveWay || door.hinge == null || Mathf.Abs(to - from) < 1e-4f) return to;
+        FrontRoomsCasterChair.Near(HingePoint(door), LeafLength + .5f, doorChairs);
+        if (doorChairs.Count == 0) return to;
+        var rotation = DoorRotation(door);
+        var way = new FrontRoomsCasterChair.Doorway
+        {
+            hinge = HingePoint(door), along = rotation * Vector3.forward, side = rotation * Vector3.right * -door.swing,
+            width = DoorWidth, wallHalf = ModuleUnits.WallHalf + .01f, leafLength = LeafLength, leafHalf = LeafHalfThickness
+        };
+        var shutting = to < from;
+        var shut = BeingShut(door);
+        var waits = shutting && from > BodyShutLatchDegrees && !door.broken && !IsExitDoor(door)
+            && (shut || door.motion == DoorMotion.Through && door.chairHeld < ChairPushSeconds);
+        var parts = Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(to - from) / ChairStepDegrees));
+        var dt = leafDt / parts;
+        var at = from;
+        for (var i = 1; i <= parts; i++)
+        {
+            var want = i == parts ? to : from + (to - from) * i / parts;
+            var got = want;
+            for (var c = 0; c < doorChairs.Count; c++) got = LeafPastChair(doorChairs[c], way, door, at, got, shutting, waits, dt);
+            at = got;
+            if (Mathf.Abs(got - want) > 1e-4f) break;
+        }
+        // Only a leaf that waits ever falls short of its step.
+        if (Mathf.Abs(at - to) < 1e-4f || Mathf.Abs(at - from) > .05f)
+        {
+            if (shut) door.chairHeld = 0f;
+            return at;
+        }
+        if (!door.chairKnocked) door.chairKnocked = KnockOnChair(door, way, from);
+        // (a squeeze stands wherever its body leaves it: no clock, which the next swing of the leaf would find run out)
+        if (door.motion != DoorMotion.Follow) door.chairHeld += leafDt;
+        return at;
+    }
+
+    // A leaf on its way back to its frame for good, by a hand or by a body (the Relay never shuts one: its settle to Ajar is a Swing).
+    static bool BeingShut(Door door) => door.motion == DoorMotion.Shut || door.bodyShut && (door.motion == DoorMotion.Through || door.motion == DoorMotion.Follow);
+
+    // As much of this part of the leaf's step as the chair clears: all of it, else (a leaf that waits) half, a quarter, an eighth, or none.
+    float LeafPastChair(FrontRoomsCasterChair chair, in FrontRoomsCasterChair.Doorway way, Door door, float from, float to, bool shutting, bool waits, float dt)
+    {
+        if (chair.MakeWay(way, to, door.leaf, shutting, false, dt) || !waits) return to;
+        for (var k = .5f; k > .1f; k *= .5f)
+        {
+            var part = from + (to - from) * k;
+            if (chair.MakeWay(way, part, door.leaf, shutting, false, dt)) return part;
+        }
+        chair.MakeWay(way, from, door.leaf, shutting, true, dt);
+        return from;
+    }
+
+    // The leaf has met a chair it has to wait on: the chair's own knock (FrontRoomsCasterChair.Bumped), at the speed of the leaf there.
+    bool KnockOnChair(Door door, in FrontRoomsCasterChair.Doorway way, float angle)
+    {
+        FrontRoomsCasterChair near = null;
+        var best = float.MaxValue;
+        var leaf = way.hinge + (way.along * Mathf.Cos(angle * Mathf.Deg2Rad) + way.side * Mathf.Sin(angle * Mathf.Deg2Rad)) * (LeafLength * .7f);
+        for (var i = 0; i < doorChairs.Count; i++)
+        {
+            var d = Flat(doorChairs[i].transform.position - leaf).sqrMagnitude;
+            if (d < best) { best = d; near = doorChairs[i]; }
+        }
+        return near == null || near.Knock(Vector3.Lerp(leaf, near.transform.position, .5f) + Vector3.up * .5f, door.fastSwing ? 2f : 1f);
+    }
+
+    // A leaf being shut that a chair has held for ChairHoldSeconds comes to rest on it, as a squeeze leaves one (RestBodyDoor).
+    bool RestOnChair(Door door)
+    {
+        if (door.chairHeld < ChairHoldSeconds || !BeingShut(door) || IsLatched(door)) return false;
+        door.motion = DoorMotion.None;
+        door.chairRest = door.angle;
+        door.swingLocked = false;
+        door.chairHeld = 0f;
+        BodySwingCompleted(door, false);
+        RememberBodyRest(door);
+        TouchPassageRevision();
+        return true;
     }
 
     /// <summary>
@@ -7514,6 +7622,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     {
         // Paused: every leaf, jolt and key-turn hold waits with the game.
         if (DoorsPaused) return;
+        leafDt = dt;
         doorClock += dt;
         doorTicks++;
         TickKeyTurnWatchdog(dt);
@@ -7682,6 +7791,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         PoseDoor(door);
         if (blocked)
         {
+            if (RestOnChair(door)) return false;
             // V5: a leaf resting on a body is free of the swing lock (the player may turn it back).
             door.swingLocked = false;
             // Resting on the body: the swing starts again from here once it moves away.

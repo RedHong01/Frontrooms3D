@@ -195,6 +195,7 @@ public sealed partial class FrontRoomsMapWorld
             return result;
         }
         var dt = Mathf.Min(input.dt, .25f);
+        leafDt = dt;
         bodyClock += dt;
         input.inputMove.y = 0f;
         input.viewForward.y = 0f;
@@ -315,8 +316,9 @@ public sealed partial class FrontRoomsMapWorld
             bodyContacts.Add(d.edge, episode);
         }
         episode.nearAt = episode.pressedAt = bodyClock;
-        // A door the body itself just shut stays shut while the body keeps walking at it: no lean, no reopen (holdDoor).
-        if (d == holdDoor && IsLatched(d)) return result;
+        // A door the body itself just shut stays shut while the body keeps walking at it: no lean, no reopen (holdDoor); one that a caster
+        // chair stopped on its way stays where it rests (RestOnChair), or the same press would open it again at once.
+        if (d == holdDoor && (IsLatched(d) || !contactShut && d.motion == DoorMotion.None && d.angle == d.chairRest)) return result;
         // A press on the other face of a leaf at rest, or for another act (an open, a push-shut, a touch-close), is a new act in
         // the episode (the body went round the leaf's tip, or the leaf finished the last one).
         if (episode.verb && (episode.shut != contactShut || episode.close != contactClose) && d.motion == DoorMotion.None)
@@ -520,7 +522,8 @@ public sealed partial class FrontRoomsMapWorld
         door.bodyAngleFloor = required;
         if (allowed <= door.angle) return;
         var wasPassable = door.angle >= DoorPassableDegrees;
-        door.angle = Mathf.Min(allowed, door.angle + maxStep);
+        // A caster chair ahead of it gets out of its way (an opening never waits on one).
+        door.angle = LimitByChairs(door, door.angle, Mathf.Min(allowed, door.angle + maxStep));
         PoseDoor(door);
         if (wasPassable != (door.angle >= DoorPassableDegrees)) TouchPassageRevision();
         bodySyncPending = true;
@@ -630,8 +633,11 @@ public sealed partial class FrontRoomsMapWorld
         var relay = RelayBody?.Invoke();
         if (relay.HasValue) target = LimitByBody(door, door.angle, target, relay.Value, RelayClearance);
         if (target >= door.angle) return;
+        // A caster chair in the doorway gets out of its way, or the leaf waits on it.
+        target = LimitByChairs(door, door.angle, Mathf.Max(target, door.angle - maxStep));
+        if (target >= door.angle) return;
         var wasPassable = door.angle >= DoorPassableDegrees;
-        door.angle = Mathf.Max(target, door.angle - maxStep);
+        door.angle = target;
         bodySyncPending = true;
         if (door.angle <= BodyShutLatchDegrees) { LatchBodyShut(door); return; }
         PoseDoor(door);

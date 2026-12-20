@@ -49,7 +49,7 @@ namespace FrontRooms.Audio
         }
 
         /// <summary>Bumped with every change to the audio scripts, so a console line says which code is running.</summary>
-        public const string CodeVersion = "2026-12-20.39";
+        public const string CodeVersion = "2026-12-20.40";
 
         /// <summary>
         /// Which sound set is loaded: the audio code version plus the bank build time and short checksums of the
@@ -174,7 +174,8 @@ namespace FrontRooms.Audio
 
         /// <summary>Fire-and-forget one-shot with up to three parameters.</summary>
         public static void OneShot(string path, Vector3 position, string p1 = null, float v1 = 0f, string p2 = null, float v2 = 0f,
-            string p3 = null, float v3 = 0f, float volumeDb = 0f, string p4 = null, float v4 = 0f, string p5 = null, float v5 = 0f)
+            string p3 = null, float v3 = 0f, float volumeDb = 0f, string p4 = null, float v4 = 0f, string p5 = null, float v5 = 0f,
+            float semitones = 0f)
         {
             Trace("oneshot", path, p1, v1, p2, v2, p3, v3, p4, v4, p5, v5);
             if (!Ready) return;
@@ -188,6 +189,7 @@ namespace FrontRooms.Audio
                 if (p4 != null) instance.setParameterByName(p4, v4);
                 if (p5 != null) instance.setParameterByName(p5, v5);
                 if (volumeDb != 0f) instance.setVolume(Mathf.Pow(10f, volumeDb / 20f));
+                if (semitones != 0f) instance.setPitch(Mathf.Pow(2f, semitones / 12f));
                 instance.start();
                 instance.release();
             }

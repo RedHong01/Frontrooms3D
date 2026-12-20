@@ -9,7 +9,7 @@
    "min": 0.4,
    "max": 6,
    "step": 0.05,
-   "def": 1.9,
+   "def": 1,
    "first": 1,
    "live": 1,
    "note": "how long one 3 m square takes from colour to black and white, its pixels one after another"
@@ -22,7 +22,7 @@
    "min": 1.5,
    "max": 30,
    "step": 0.1,
-   "def": 8.4,
+   "def": 16,
    "first": 1,
    "live": 1,
    "note": "how fast the turning runs on from square to square"
@@ -35,7 +35,7 @@
    "min": 0.1,
    "max": 8,
    "step": 0.05,
-   "def": 1.6,
+   "def": 0.8,
    "first": 1,
    "live": 1,
    "note": "how long the strip takes to run out of an opening, pixel by pixel, and come to rest there; leaving, it draws back first, as long"
@@ -48,7 +48,7 @@
    "min": 0.4,
    "max": 6,
    "step": 0.05,
-   "def": 1.9,
+   "def": 1,
    "first": 1,
    "live": 1,
    "note": "how long a square takes back to colour once the hunter has gone"
@@ -91,6 +91,123 @@
    "first": 0,
    "live": 0,
    "note": "metres of walking from the hunter that are grey"
+  },
+  {
+   "id": "beatPause",
+   "group": "beat",
+   "zh": "每次停多久",
+   "unit": "秒",
+   "min": 0,
+   "max": 3,
+   "step": 0.05,
+   "def": 0.35,
+   "first": 1,
+   "live": 1,
+   "note": "how long the spreading halts between two bursts, on average (each halt is drawn anew); 0: it never halts"
+  },
+  {
+   "id": "beatEvery",
+   "group": "beat",
+   "zh": "铺多久停一次",
+   "unit": "秒",
+   "min": 0.1,
+   "max": 4,
+   "step": 0.05,
+   "def": 0.45,
+   "first": 1,
+   "live": 1,
+   "note": "how long one burst lasts, on average; each one also draws its own speed"
+  },
+  {
+   "id": "beatSurge",
+   "group": "beat",
+   "zh": "忽快忽慢",
+   "unit": "",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "def": 0.55,
+   "first": 1,
+   "live": 1,
+   "note": "how far one burst is faster or slower than the next; 1: from a third of the speed to three times"
+  },
+  {
+   "id": "beatRush",
+   "group": "beat",
+   "zh": "越铺越快",
+   "unit": "",
+   "min": -1,
+   "max": 1,
+   "step": 0.05,
+   "def": 0,
+   "first": 1,
+   "live": 1,
+   "note": "above 0 the squares follow one another slowly at first and in a rush at the end; below 0 the other way round"
+  },
+  {
+   "id": "beatJumble",
+   "group": "beat",
+   "zh": "先后顺序有多乱",
+   "unit": "",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "def": 0.25,
+   "first": 1,
+   "live": 1,
+   "note": "how far the squares turn out of their order"
+  },
+  {
+   "id": "beatBack",
+   "group": "beat",
+   "zh": "停的时候往回缩",
+   "unit": "",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "def": 0,
+   "first": 1,
+   "live": 1,
+   "note": "how far the front gives way while it halts half way"
+  },
+  {
+   "id": "beatSteps",
+   "group": "beat",
+   "zh": "一格一格跳，每秒几下",
+   "unit": "次",
+   "min": 0,
+   "max": 15,
+   "step": 1,
+   "def": 0,
+   "first": 1,
+   "live": 1,
+   "note": "0: it runs on; else it only shows how far it has got this many times a second"
+  },
+  {
+   "id": "beatTogether",
+   "group": "beat",
+   "zh": "多少墙一起停",
+   "unit": "",
+   "min": 0,
+   "max": 1,
+   "step": 0.05,
+   "def": 1,
+   "first": 0,
+   "live": 1,
+   "note": "the share of the squares that halt and run together; the others each in their own time"
+  },
+  {
+   "id": "beatScreen",
+   "group": "beat",
+   "zh": "屏幕变老也这样停",
+   "unit": "",
+   "min": 0,
+   "max": 1,
+   "step": 0.05,
+   "def": 0.6,
+   "first": 0,
+   "live": 1,
+   "note": "how far the ageing of the screen takes the same halts and bursts"
   },
   {
    "id": "stripWidth",
@@ -212,15 +329,15 @@
   {
    "id": "bwContrast",
    "group": "pixel",
-   "zh": "黑白两色差多少",
+   "zh": "黑白像素的花纹对比",
    "unit": "",
    "min": 0,
    "max": 1,
    "step": 0.01,
-   "def": 0.68,
+   "def": 0.35,
    "first": 1,
    "live": 1,
-   "note": "how far apart the white and the black pixels are"
+   "note": "a black and white pixel shows what the black and white wall is there; this raises its print further: 0 no more than the own colours have"
   },
   {
    "id": "grille",
@@ -308,7 +425,7 @@
    "min": 0,
    "max": 8,
    "step": 0.05,
-   "def": 2,
+   "def": 0.65,
    "first": 1,
    "live": 1,
    "note": "how much later the top of the screen begins than the bottom"
@@ -321,7 +438,7 @@
    "min": 0.3,
    "max": 8,
    "step": 0.05,
-   "def": 2.2,
+   "def": 0.65,
    "first": 1,
    "live": 1,
    "note": "one pixel of the screen, from the picture through the three steps to the tube"
@@ -373,7 +490,7 @@
    "min": 0,
    "max": 1,
    "step": 0.01,
-   "def": 0.95,
+   "def": 1,
    "first": 0,
    "live": 1,
    "note": "the strength of red, green and blue"
@@ -386,7 +503,7 @@
    "min": 0,
    "max": 1.5,
    "step": 0.05,
-   "def": 0.9,
+   "def": 1,
    "first": 0,
    "live": 1,
    "note": "the glass of the screen's lamps"
@@ -399,7 +516,7 @@
    "min": 0,
    "max": 1,
    "step": 0.05,
-   "def": 0.9,
+   "def": 1,
    "first": 0,
    "live": 1,
    "note": "1: a pixel shows one light; 0: the picture runs through it"
@@ -407,15 +524,15 @@
   {
    "id": "ageBw",
    "group": "screen",
-   "zh": "屏幕黑白差多少",
+   "zh": "黑白那一步的对比",
    "unit": "",
    "min": 0,
    "max": 1,
    "step": 0.01,
-   "def": 0.42,
+   "def": 0.6,
    "first": 0,
    "live": 1,
-   "note": "how far apart the white and the black pixels of the screen are"
+   "note": "a black and white pixel of the screen shows what the picture is there; this raises its contrast against what is round it"
   },
   {
    "id": "ageGrille",
@@ -425,36 +542,10 @@
    "min": 0.01,
    "max": 0.5,
    "step": 0.01,
-   "def": 0.15,
+   "def": 0.2,
    "first": 0,
    "live": 1,
    "note": "the greatest step from a lamp to the grille (linear light)"
-  },
-  {
-   "id": "ageRest",
-   "group": "screen",
-   "zh": "停下来后的横线",
-   "unit": "",
-   "min": 0,
-   "max": 0.2,
-   "step": 0.005,
-   "def": 0.045,
-   "first": 1,
-   "live": 1,
-   "note": "the lines of the tube at rest"
-  },
-  {
-   "id": "ageLine",
-   "group": "screen",
-   "zh": "横线的间隔",
-   "unit": "像素",
-   "min": 2,
-   "max": 8,
-   "step": 1,
-   "def": 3,
-   "first": 0,
-   "live": 1,
-   "note": "their period on a picture of 1080 rows"
   },
   {
    "id": "ageDead",
@@ -464,7 +555,7 @@
    "min": 0,
    "max": 0.05,
    "step": 0.001,
-   "def": 0.001,
+   "def": 0.003,
    "first": 0,
    "live": 1,
    "note": "the share of pixels that stay dark"
@@ -477,7 +568,7 @@
    "min": 0,
    "max": 1,
    "step": 0.05,
-   "def": 0,
+   "def": 0.85,
    "first": 1,
    "live": 1,
    "note": "how much colour seen beyond the grey stays on the old screen"
@@ -496,9 +587,74 @@
    "note": "the screen turns new again this much faster"
   },
   {
+   "id": "bwBlack",
+   "group": "grey",
+   "zh": "黑有多黑",
+   "unit": "",
+   "min": -0.15,
+   "max": 0.3,
+   "step": 0.005,
+   "def": 0,
+   "first": 1,
+   "live": 1,
+   "note": "above 0 the dark greys go to pure black; below 0 black is lifted to a dark grey"
+  },
+  {
+   "id": "bwMid",
+   "group": "grey",
+   "zh": "中间的灰有多亮",
+   "unit": "倍",
+   "min": 0.4,
+   "max": 2.5,
+   "step": 0.05,
+   "def": 1,
+   "first": 1,
+   "live": 1,
+   "note": "the greys between black and white"
+  },
+  {
+   "id": "bwWhite",
+   "group": "grey",
+   "zh": "白有多亮",
+   "unit": "倍",
+   "min": 0.5,
+   "max": 1.6,
+   "step": 0.02,
+   "def": 1,
+   "first": 1,
+   "live": 1,
+   "note": "everything bright, the arrows too"
+  },
+  {
+   "id": "arrowWhite",
+   "group": "grey",
+   "zh": "箭头有多白",
+   "unit": "",
+   "min": 0.1,
+   "max": 1,
+   "step": 0.01,
+   "def": 0.82,
+   "first": 1,
+   "live": 1,
+   "note": "the arrows that glow where the lamps are out"
+  },
+  {
+   "id": "printWhite",
+   "group": "grey",
+   "zh": "墙纸其他花纹有多亮",
+   "unit": "",
+   "min": 0.02,
+   "max": 0.35,
+   "step": 0.01,
+   "def": 0.22,
+   "first": 1,
+   "live": 1,
+   "note": "the stripes of the print there; kept dim, as a bright fine pattern is hard on the eyes (ITU-R BT.1702)"
+  },
+  {
    "id": "snow",
    "group": "grey",
-   "zh": "黑白里的雪花",
+   "zh": "雪花有多强",
    "unit": "",
    "min": 0,
    "max": 0.2,
@@ -507,6 +663,32 @@
    "first": 1,
    "live": 1,
    "note": "the set's snow on the black and white surfaces"
+  },
+  {
+   "id": "snowSize",
+   "group": "grey",
+   "zh": "雪花颗粒多大",
+   "unit": "倍",
+   "min": 1,
+   "max": 8,
+   "step": 1,
+   "def": 1,
+   "first": 0,
+   "live": 1,
+   "note": "the snow's grains on the surfaces"
+  },
+  {
+   "id": "snowRate",
+   "group": "grey",
+   "zh": "雪花每秒变几次",
+   "unit": "次",
+   "min": 5,
+   "max": 30,
+   "step": 1,
+   "def": 30,
+   "first": 0,
+   "live": 1,
+   "note": "how often the snow is drawn anew"
   },
   {
    "id": "bareBlack",
@@ -524,7 +706,7 @@
   {
    "id": "lines",
    "group": "grey",
-   "zh": "黑白里的竖线",
+   "zh": "墙上的竖线",
    "unit": "",
    "min": 0,
    "max": 0.05,
@@ -532,7 +714,72 @@
    "def": 0.01,
    "first": 0,
    "live": 1,
-   "note": "the faint upright lines there"
+   "note": "the faint upright lines on the black and white walls"
+  },
+  {
+   "id": "linesGap",
+   "group": "grey",
+   "zh": "竖线至少隔多远",
+   "unit": "像素",
+   "min": 6,
+   "max": 60,
+   "step": 1,
+   "def": 12,
+   "first": 0,
+   "live": 1,
+   "note": "the least distance between two of them on the screen"
+  },
+  {
+   "id": "relayGlow",
+   "group": "grey",
+   "zh": "怪物自己的灯有多亮",
+   "unit": "倍",
+   "min": 0.5,
+   "max": 3,
+   "step": 0.05,
+   "def": 1,
+   "first": 0,
+   "live": 0,
+   "note": "the cool light at its lens, in the dark it makes; it must stay visible (RULES 11), so never below a half"
+  },
+  {
+   "id": "ageRest",
+   "group": "tube",
+   "zh": "横线有多明显",
+   "unit": "",
+   "min": 0,
+   "max": 0.2,
+   "step": 0.005,
+   "def": 0.045,
+   "first": 1,
+   "live": 1,
+   "note": "the lines of the tube at rest"
+  },
+  {
+   "id": "ageLine",
+   "group": "tube",
+   "zh": "横线的间隔",
+   "unit": "像素",
+   "min": 2,
+   "max": 8,
+   "step": 1,
+   "def": 4,
+   "first": 0,
+   "live": 1,
+   "note": "their period on a picture of 1080 rows"
+  },
+  {
+   "id": "tubeNoise",
+   "group": "tube",
+   "zh": "细噪点有多强",
+   "unit": "",
+   "min": 0,
+   "max": 0.4,
+   "step": 0.01,
+   "def": 0.07,
+   "first": 1,
+   "live": 1,
+   "note": "the fine grain of the old screen at rest"
   },
   {
    "id": "bulgeMax",
@@ -572,12 +819,133 @@
    "first": 0,
    "live": 1,
    "note": "metres of walking"
+  },
+  {
+   "id": "paneVig",
+   "group": "bulge",
+   "zh": "四周压暗多少",
+   "unit": "",
+   "min": 0,
+   "max": 0.8,
+   "step": 0.01,
+   "def": 0.3,
+   "first": 1,
+   "live": 1,
+   "note": "how dark the picture falls toward its edges (at a full bulge, as all that follows)"
+  },
+  {
+   "id": "paneGlass",
+   "group": "bulge",
+   "zh": "玻璃有多灰",
+   "unit": "",
+   "min": 0,
+   "max": 0.3,
+   "step": 0.005,
+   "def": 0.11,
+   "first": 1,
+   "live": 1,
+   "note": "the grey of the glass itself: the black of the picture is never darker"
+  },
+  {
+   "id": "paneMirror",
+   "group": "bulge",
+   "zh": "玻璃上的反光",
+   "unit": "倍",
+   "min": 0,
+   "max": 4,
+   "step": 0.05,
+   "def": 1.2,
+   "first": 1,
+   "live": 1,
+   "note": "the room mirrored in the glass"
+  },
+  {
+   "id": "paneCorner",
+   "group": "bulge",
+   "zh": "四角有多圆",
+   "unit": "",
+   "min": 0,
+   "max": 0.6,
+   "step": 0.01,
+   "def": 0.22,
+   "first": 1,
+   "live": 1,
+   "note": "the radius of the picture's corners"
+  },
+  {
+   "id": "paneBow",
+   "group": "bulge",
+   "zh": "四条边往外弯多少",
+   "unit": "",
+   "min": 0,
+   "max": 0.15,
+   "step": 0.005,
+   "def": 0.05,
+   "first": 0,
+   "live": 1,
+   "note": "how far the picture's edges bow"
+  },
+  {
+   "id": "paneMargin",
+   "group": "bulge",
+   "zh": "画面外的黑边",
+   "unit": "",
+   "min": 0,
+   "max": 0.15,
+   "step": 0.005,
+   "def": 0.045,
+   "first": 0,
+   "live": 1,
+   "note": "the dark margin round the picture"
+  },
+  {
+   "id": "paneRim",
+   "group": "bulge",
+   "zh": "玻璃边上的亮线",
+   "unit": "",
+   "min": 0,
+   "max": 0.8,
+   "step": 0.01,
+   "def": 0.22,
+   "first": 0,
+   "live": 1,
+   "note": "the thin light on one shoulder of the glass"
+  },
+  {
+   "id": "paneShadow",
+   "group": "bulge",
+   "zh": "画面边上的影子",
+   "unit": "",
+   "min": 0,
+   "max": 0.6,
+   "step": 0.01,
+   "def": 0.2,
+   "first": 0,
+   "live": 1,
+   "note": "the shadow along the picture's edge"
+  },
+  {
+   "id": "bend",
+   "group": "bulge",
+   "zh": "两侧的画面晃多少",
+   "unit": "",
+   "min": 0,
+   "max": 0.03,
+   "step": 0.001,
+   "def": 0.007,
+   "first": 0,
+   "live": 1,
+   "note": "how far the lines bend sideways at the picture's sides, from about 20 m on"
   }
  ],
  "groups": [
   [
    "spread",
    "蔓延"
+  ],
+  [
+   "beat",
+   "节奏"
   ],
   [
    "strip",
@@ -594,6 +962,10 @@
   [
    "grey",
    "黑白画面"
+  ],
+  [
+   "tube",
+   "旧电视屏幕"
   ],
   [
    "bulge",
@@ -633,6 +1005,83 @@
     }
    ]
   ],
+  "beat": [
+   [
+    "even",
+    "平滑",
+    {
+     "beatPause": 0,
+     "beatEvery": 0.8,
+     "beatSurge": 0,
+     "beatRush": 0,
+     "beatJumble": 0,
+     "beatBack": 0,
+     "beatSteps": 0,
+     "beatTogether": 1,
+     "beatScreen": 0
+    }
+   ],
+   [
+    "halts",
+    "一顿一顿",
+    {
+     "beatPause": 0.35,
+     "beatEvery": 0.45,
+     "beatSurge": 0.55,
+     "beatRush": 0,
+     "beatJumble": 0.25,
+     "beatBack": 0,
+     "beatSteps": 0,
+     "beatTogether": 1,
+     "beatScreen": 0.6
+    }
+   ],
+   [
+    "breath",
+    "喘息",
+    {
+     "beatPause": 0.8,
+     "beatEvery": 0.9,
+     "beatSurge": 0.6,
+     "beatRush": 0,
+     "beatJumble": 0.2,
+     "beatBack": 0.6,
+     "beatSteps": 0,
+     "beatTogether": 1,
+     "beatScreen": 0.5
+    }
+   ],
+   [
+    "signal",
+    "坏信号",
+    {
+     "beatPause": 0.25,
+     "beatEvery": 0.3,
+     "beatSurge": 0.8,
+     "beatRush": 0,
+     "beatJumble": 0.9,
+     "beatBack": 0.35,
+     "beatSteps": 7,
+     "beatTogether": 0.3,
+     "beatScreen": 0.8
+    }
+   ],
+   [
+    "lunge",
+    "猛扑",
+    {
+     "beatPause": 1,
+     "beatEvery": 1.1,
+     "beatSurge": 0.5,
+     "beatRush": 0.9,
+     "beatJumble": 0.15,
+     "beatBack": 0.2,
+     "beatSteps": 0,
+     "beatTogether": 1,
+     "beatScreen": 0.3
+    }
+   ]
+  ],
   "screen": [
    [
     "a",
@@ -646,10 +1095,8 @@
      "ageColour": 1,
      "ageRelief": 1,
      "ageDead": 0.003,
-     "ageRest": 0.07,
      "ageKeep": 0,
      "ageGrille": 0.2,
-     "ageLine": 4,
      "ageOne": 1,
      "ageBw": 0.6
     }
@@ -666,10 +1113,8 @@
      "ageColour": 0.95,
      "ageRelief": 0.9,
      "ageDead": 0.001,
-     "ageRest": 0.045,
      "ageKeep": 0,
      "ageGrille": 0.15,
-     "ageLine": 3,
      "ageOne": 0.9,
      "ageBw": 0.42
     }
@@ -686,10 +1131,8 @@
      "ageColour": 0.65,
      "ageRelief": 0.5,
      "ageDead": 0,
-     "ageRest": 0.025,
      "ageKeep": 1,
      "ageGrille": 0.08,
-     "ageLine": 3,
      "ageOne": 0.6,
      "ageBw": 0.22
     }
