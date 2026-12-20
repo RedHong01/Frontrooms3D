@@ -53,6 +53,7 @@ namespace FrontRooms.Audio
 
         Quaternion closed;
         float previousAngle, lastMovingSpeed, stillTime, contactSpeed, latchedAt = -10f, barAt = -10f;
+        bool stopFired;   // this motion's hit at the open stop already played, on the frame it got there (audit door-1)
         bool moving, initialised;
         EventInstance swing;
         PARAMETER_ID velocityId, opennessId;
@@ -94,7 +95,10 @@ namespace FrontRooms.Audio
         public static void Latched(Vector3 doorPosition, string closeEvent = SoundIds.DoorLatchStrike)
         {
             var best = NearestLeaf(doorPosition);
-            var impact = best != null ? Mathf.Clamp01(best.contactSpeed / VelocityFull) : .1f;
+            // A leaf shut within one frame has no contact speed yet: its last angle over that frame stands in (audit door-1, 30 fps).
+            var speed = best == null ? 0f : best.previousAngle < 45f && Time.deltaTime > 0f
+                ? Mathf.Max(best.contactSpeed, best.previousAngle / Time.deltaTime) : best.contactSpeed;
+            var impact = best != null ? Mathf.Clamp01(speed / VelocityFull) : .1f;
             if (best != null) best.latchedAt = Time.time;
             FrontRoomsFmod.OneShot(closeEvent, doorPosition, SoundIds.Param.Impact, impact);
         }
@@ -173,6 +177,12 @@ namespace FrontRooms.Audio
                     lastMovingSpeed = speed;
                     if (angle < ContactAngle && angle < previousAngle) contactSpeed = speed;   // closing into the frame
                     UpdateSwing(angle, speed);
+                    // The hit at the wall stop on the frame the leaf gets there, not after 50 ms of stillness (a rebound never rests).
+                    if (mode == Mode.Manual && !stopFired && angle >= openLimit - 3f && angle > previousAngle && speed > ImpactMin)
+                    {
+                        stopFired = true;
+                        FrontRoomsFmod.OneShot(SoundIds.DoorStopLimit, transform.position, SoundIds.Param.Impact, Mathf.Clamp01(speed / VelocityFull));
+                    }
                 }
                 else if ((stillTime += dt) > .05f)
                 {
@@ -186,6 +196,7 @@ namespace FrontRooms.Audio
         {
             moving = true;
             stillTime = 0f;
+            stopFired = false;
             if (mode == Mode.Stream)
             {
                 BeginStreamSwing(angle);
@@ -227,7 +238,7 @@ namespace FrontRooms.Audio
             if (angle >= openLimit - 3f)
             {
                 // Only a real hit: a leaf that eased into its stop (every A12 open) arrives at near zero speed.
-                if (lastMovingSpeed > ImpactMin)
+                if (lastMovingSpeed > ImpactMin && !stopFired)
                     FrontRoomsFmod.OneShot(SoundIds.DoorStopLimit, p, SoundIds.Param.Impact, Mathf.Clamp01(lastMovingSpeed / VelocityFull));
             }
             else if (angle <= ClosedAngle && Time.time - latchedAt > .5f)

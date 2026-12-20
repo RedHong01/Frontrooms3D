@@ -34,7 +34,11 @@ function cleanup() {
     var stock = studio.project.lookup("bus:/Reverb");          // unused return from the new-project template
     if (stock && stock.isOfType("MixerReturn")) studio.project.deleteObject(stock);
     SPEC.buses.slice().reverse().forEach(function (b) {
-        var path = b.parent ? (b.parent + "/" + b.name) : b.name;
+        var path = b.name, up = b.parent;   // the whole chain (ScreenSet sits two deep: SFX/Screen/ScreenSet)
+        while (up) {
+            path = up + "/" + path;
+            up = (SPEC.buses.filter(function (x) { return x.name === up; })[0] || {}).parent;
+        }
         var o = studio.project.lookup("bus:/" + path);
         if (o) studio.project.deleteObject(o);
     });
@@ -253,6 +257,10 @@ function makeEvent(e) {
     }
     ev.mixerInput.output = BUS[e.bus];
     ev.relationships.banks.add(BANK[e.bank]);
+    // Voices (audit mix-1, cost-1, pkg-3): the event macros' Priority, Max Instances and Stealing, as the scripting model names them.
+    if (e.priority !== undefined) ev.automatableProperties.priority = e.priority;
+    if (e.maxInstances !== undefined) ev.automatableProperties.maxVoices = e.maxInstances;
+    if (e.stealing !== undefined) ev.automatableProperties.voiceStealing = e.stealing;
     (e.params || []).forEach(function (p) { ev.addGameParameter(GP[p]); });
     var loopLen = 0;
     (e.tracks || []).forEach(function (t) { (t.sounds || []).forEach(function (s) {
@@ -262,7 +270,7 @@ function makeEvent(e) {
     (e.tracks || []).forEach(function (t) {
         var track = ev.addGroupTrack(t.name);
         (t.sounds || []).forEach(function (s) { addSound(ev, track, s); });
-        (t.auto || []).forEach(function (a) { automate(track.mixerGroup, a); });
+        (t.auto || []).concat(e.trackAuto || []).forEach(function (a) { automate(track.mixerGroup, a); });   // trackAuto: on every track
     });
     var master = ev.masterTrack.mixerGroup;
     (e.masterAuto || []).forEach(function (a) { automate(master, a); });

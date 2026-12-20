@@ -600,7 +600,7 @@ LOCK_DB = -18.0   # the keyhole is 0.45 m from the shot camera: about 3 dB over 
 PADLOCK_DB = LOCK_DB   # the EXIT's unlock cut: its padlock hangs where the door's lock beats were, 0.45 m from the shot camera
 EXIT_CUT_DB = -8.0     # the cut's chain: one part at a time on its own frame, 4-8 dB under Door/ExitChainDrop's chain layers
 SASH_DB = -10.0        # C12's pry is the quiet way through a window (8 m against the pane's 40 m)
-RUN3D = dict(spatial=True, min=1.5, max=30.0, extent=120, bus="Mechanism", bank="SFX")   # a Run! room's devices, at RunDevicePoint
+RUN3D = dict(spatial=True, min=1.5, max=30.0, extent=60, bus="Mechanism", bank="SFX")   # extent 60: its side reads (audit space-5)   # a Run! room's devices, at RunDevicePoint
 RUN_DB = -4.0
 # The in-game phone (声音设计 2026-12-03, Documentation/research/phone_sound/10_research.md). The handset's sounds play at the
 # hand (2D) on the Phone bus, which the reading pause leaves live; the cradle and charger sit at the outlet on Mechanism.
@@ -640,13 +640,20 @@ CHAIR_HIT_DB = [[0, -30], [.1, -22], [.3, -11], [.6, -4], [1, 0]]
 # The stereo panner already drops a source straight behind the ears about 7 dB (NRT probe 2026-12-18): Rita's "it was behind
 # you". Behind, the steps get those dB back and turn darker instead (the shelf on Relay/Footstep): behind reads, never quieter.
 BEHIND_BACK = [dict(prop="volume", param="Behind", points=[[0, 0], [1, 6.5]])]
+# Voices (audit mix-1, cost-1, pkg-3, 2026-12-20): player builds mix 64 real voices (FMODStudioSettings.asset, Default platform).
+# FMOD Studio's event macros as its scripting model names them (EventAutomatableProperties, probed 2026-12-20): priority, an int
+# 0..4 with Medium 2 the default; maxVoices (Max Instances, 65 = infinite); voiceStealing. Measured on NRT with 2 real voices
+# (audit_fix/probe/prio.py): an event at 0 never takes a voice from the default's, so 0 is Lowest and 4 Highest (the UI's order).
+# The Relay's own sounds are never the voices FMOD drops (the black and white's Turn* events keep the default: the 3D spread's).
+PRIORITY = dict(Lowest=0, Low=1, Medium=2, High=3, Highest=4)
+RELAY_VOICE = dict(priority=PRIORITY["Highest"])
 # What the Relay's body does besides walking (the ceiling, a door frame, a shut door it leans on): heard exactly as its steps are
 # (PathGain from the path, Occlusion the muffle, Behind darker), so it never says "near" through a wall.
-RELAY_BODY3D = dict(spatial=True, min=1.5, max=60.0, rolloff=4, extent=60, bus="Relay", bank="SFX",
+RELAY_BODY3D = dict(spatial=True, min=1.5, max=60.0, rolloff=4, extent=60, bus="Relay", bank="SFX", **RELAY_VOICE,
                     params=["Occlusion", "PathGain", "Behind"], occlusion=True,
                     shelf=dict(param="Behind", freq=2500, points=[[0, 0], [1, -14]]),
                     masterAuto=[dict(prop="volume", param="PathGain", points=PATH_GAIN_STEP_DB)])
-TERMINAL3D = dict(spatial=True, min=.8, max=14.0, extent=60, bus="Screen", bank="SFX")
+TERMINAL3D = dict(spatial=True, min=.8, max=14.0, extent=60, bus="ScreenSet", bank="SFX")
 PHONE_DB = dict(raise_=-24.0, lower=-25.5, key=-18.0, read_open=-15.0, read_close=-20.5, beep=-11.5, dock=-4.5, hum=-3.5,
                 unplug=-11.0)
 
@@ -736,9 +743,10 @@ SPEC = {
         dict(name="Relay", parent="SFX"), dict(name="Subjective", volume=-2), dict(name="Music", volume=-3),
         dict(name="UI", volume=0),   # only HUD B's cues use it (their levels are per event)
         dict(name="Screen", parent="SFX"),
+        dict(name="ScreenSet", parent="Screen"),   # the sets in the room (TV, terminal): a reverb send; the 2D look sounds stay dry on Screen (audit space-6)
         dict(name="Phone", parent="SFX"),   # the handset in the hand: live through the reading pause (EXAMINE holds Foley)
     ],
-    "reverb": dict(name="Room Reverb", sends={"Foley": -14, "Mechanism": -10, "Relay": -8, "Phone": -14},
+    "reverb": dict(name="Room Reverb", sends={"Foley": -14, "Mechanism": -10, "Relay": -8, "Phone": -14, "ScreenSet": -12},
                    # decay (ms) / wet (dB) per Zone label: Low, Standard, Tall, Office, Stair (painted block and steel
                    # pan stairs, a two-storey shaft: a long, bright, wet tail; C22 / look A, 2026-10-22), Corridor (a Run!
                    # room: painted block, service VCT, a painted soffit at 2.9 m; CR-S2, 2026-10-31)
@@ -887,28 +895,35 @@ SPEC = {
                                                      randVol=1.5)])]),
         dict(path="Mechanism/Door/Locked", **DOOR3D,
              tracks=[dict(name="Rattle", sounds=[dict(files=lib("Door/door_locked_rattle"), randPitch=1, randVol=1.5)])]),
-        dict(path="Mechanism/Door/Blow", spatial=True, min=1.0, max=36.0, bus="Mechanism", bank="SFX",
-             params=["Damage", "Stage", "DoorType"],
-             note="One Relay blow. Stage = the picture's stage (0 E .. 4 FINAL), DoorType = Wood or Steel, Damage = blow index / blows needed.",
+        dict(path="Mechanism/Door/Blow", spatial=True, min=1.0, max=36.0, extent=60, bus="Mechanism", bank="SFX", occlusion=True,
+             shelf=dict(param="Behind", freq=2500, points=[[0, 0], [1, -14]]),
+             params=["Damage", "Stage", "DoorType", "Occlusion", "Behind"],
+             note="One Relay blow. Stage = the picture's stage (0 E .. 4 FINAL), DoorType = Wood or Steel, Damage = blow index / blows needed. "
+                  "Heard by the Relay's path (FrontRoomsRelaySound.HeardWorld): Occlusion the shut openings on it but the struck leaf, "
+                  "Behind darker, the path's extra length as volume; extent 60 so its side reads (audit space-2, space-5, space-9).",
              tracks=[dict(name="Impact", sounds=[dict(files=lib("Door/door_blow_hit"), cond=[["DoorType", "Wood"]], randPitch=1.5)]),
                      dict(name="ImpactSteel", sounds=[dict(files=lib("Door/door_blow_steel"), cond=[["DoorType", "Steel"]], volume=3, randPitch=1)]),
                      dict(name="Rattle", sounds=[dict(files=lib("Door/door_blow_rattle"), cond=[["Stage", 1, 4]], volume=-4, randPitch=1)]),
                      dict(name="Creak", sounds=[dict(files=lib("Door/door_blow_creak"), cond=[["Stage", 1, 4], ["DoorType", "Wood"]], volume=-5, randPitch=1)]),
-                     dict(name="Wood", sounds=[dict(files=lib("Door/door_blow_splinter"), cond=[["DoorType", "Wood"]], volume=GAP_DB["splinter"], randPitch=1)])]),
-        dict(path="Mechanism/Door/BlowCrack", spatial=True, min=1.0, max=36.0, bus="Mechanism", bank="SFX",
-             params=["Stage", "DoorType"],
+                     dict(name="Wood", sounds=[dict(files=lib("Door/door_blow_splinter"), cond=[["DoorType", "Wood"]], volume=GAP_DB["splinter"], randPitch=1)])],
+             trackAuto=BEHIND_BACK),
+        dict(path="Mechanism/Door/BlowCrack", spatial=True, min=1.0, max=36.0, extent=60, bus="Mechanism", bank="SFX", occlusion=True,
+             shelf=dict(param="Behind", freq=2500, points=[[0, 0], [1, -14]]), trackAuto=BEHIND_BACK,
+             params=["Stage", "DoorType", "Occlusion", "Behind"],
              note="A new damage stage, on the picture's swap frame (D1, D2, FINAL). Crack, then the splinter tail (D2), then the screws (FINAL).",
              tracks=[dict(name="Crack", sounds=[dict(files=lib("Door/door_crack_wood"), cond=[["DoorType", "Wood"]], randPitch=1.5)]),
                      dict(name="Splinter", sounds=[dict(files=lib("Door/door_blow_split"), cond=[["Stage", 3, 4], ["DoorType", "Wood"]], volume=-2, randPitch=1)]),
                      dict(name="Screws", sounds=[dict(files=lib("Door/door_crack_screws"), cond=[["Stage", 4, 4], ["DoorType", "Wood"]], volume=-4, randPitch=1)]),
                      dict(name="Steel", sounds=[dict(files=lib("Door/door_crack_steel"), cond=[["DoorType", "Steel"]], randPitch=1)])]),
-        dict(path="Mechanism/Door/Break", spatial=True, min=1.0, max=40.0, bus="Mechanism", bank="SFX",
+        dict(path="Mechanism/Door/Break", spatial=True, min=1.0, max=40.0, extent=60, bus="Mechanism", bank="SFX", occlusion=True,
+             shelf=dict(param="Behind", freq=2500, points=[[0, 0], [1, -14]]), trackAuto=BEHIND_BACK,
+             params=["Occlusion", "Behind"],
              note="Latch rips out and the pivots shear. The game fires StopLimit at Impact 1 when the leaf hits the wall, ThrowSeconds later.",
              tracks=[dict(name="Break", sounds=[dict(files=lib("Door/door_break_rip"), randPitch=1)]),
                      dict(name="Shear", sounds=[dict(files=lib("Door/door_break_shear"), volume=-2, randPitch=1)]),
                      dict(name="Kick", sounds=[dict(files=lib("Door/door_break_kick"), volume=GAP_DB["kick"], randPitch=.8)]),
                      dict(name="Loose", sounds=[dict(files=lib("Door/door_break_loose"), start=.45, volume=GAP_DB["loose"], randPitch=.8)])]),
-        dict(path="Mechanism/Door/BrokenGrind", spatial=True, min=1.0, max=14.0, bus="Mechanism", bank="SFX",
+        dict(path="Mechanism/Door/BrokenGrind", spatial=True, min=1.0, max=14.0, extent=60, bus="Mechanism", bank="SFX",
              note="A try at a broken door: the hanging leaf grinds on its bottom pivot.",
              tracks=[dict(name="Grind", sounds=[dict(files=lib("Door/door_broken_grind"), volume=-6, randPitch=1.5)])]),
         dict(path="Mechanism/Door/StreamOpen", **DOOR3D, params=["Leaf"],
@@ -1056,7 +1071,7 @@ SPEC = {
              note="The loudest noise in the game (Relay hearing radius 40 m).",
              tracks=[dict(name="Shatter", sounds=[dict(files=lib("Window/win_shatter") + lib("Window/win_shatter_b"), randPitch=.6)])]),
         # ---------------------------------------------------------- player foley
-        dict(path="Foley/Player/Footstep", spatial=True, min=.5, max=16.0, bus="Foley", bank="SFX",
+        dict(path="Foley/Player/Footstep", spatial=True, min=.5, max=16.0, size=4.0, bus="Foley", bank="SFX",   # size 4: the ears inside, no pan with pitch (audit space-10)
              params=["Surface", "Gait", "Dampness"],
              note="Fire on each foot contact (stride distance), not on a timer. Body = recorded step for the "
                   "surface and gait; Moist / Peel / Squish are the damp-carpet layers, scaled by Dampness "
@@ -1117,13 +1132,15 @@ SPEC = {
                   "player when they walked away with it. Silent to the Relay.",
              tracks=[dict(name="Unplug", sounds=[dict(files=lib("Phone/phone_unplug"), volume=PHONE_DB["unplug"], randPitch=.4)])]),
         # ---------------------------------------------------------- the Relay
-        dict(path="Relay/WindowStep", spatial=True, min=1.5, max=30.0, extent=140, bus="Relay", bank="SFX",
-             note="RELAY 5 / C12: the Relay's 0.6 s frame step over a broken or pried window (relay.WindowStepped, at the crossing): "
-                  "a heavy foot on the sill, the body through the frame, the landing past it. Caption [IT CLIMBS THROUGH A WINDOW].",
-             tracks=[dict(name="Sill", sounds=[dict(files=lib("Relay/rly_step_heavy_walk_body"), volume=2, randPitch=1)]),
-                     dict(name="Brush", sounds=[dict(files=lib("Foley/plr_cloth_move"), start=.12, pitch=-5, volume=-6, randPitch=1)]),
-                     dict(name="Land", sounds=[dict(files=lib("Relay/rly_step_heavy_walk_body"), start=.6, volume=4, randPitch=1)])]),
-        dict(path="Relay/Footstep", spatial=True, min=1.5, max=60.0, rolloff=4, extent=60, bus="Relay", bank="SFX",
+        dict(path="Relay/WindowStep", **RELAY_BODY3D,
+             note="RELAY 5 / C12: the Relay's 0.6 s frame step over a broken or pried window (relay.WindowStepped, at the crossing), "
+                  "heard as its steps are (FrontRoomsRelaySound.WindowStep: PathGain, Occlusion, Behind, its path's entry; audit space-2): "
+                  "the body through the frame, the lead boot landing at 0.35 s and the trail boot at 0.58 s as the rig puts them down "
+                  "(audit relay-2). Caption [IT CLIMBS THROUGH A WINDOW] in the near half only.",
+             tracks=[dict(name="Brush", sounds=[dict(files=lib("Foley/plr_cloth_move"), start=.12, pitch=-5, volume=-6, randPitch=1)], auto=BEHIND_BACK),
+                     dict(name="Lead", sounds=[dict(files=lib("Relay/rly_step_hit_walk_body"), start=.35, volume=2, randPitch=1)], auto=BEHIND_BACK),
+                     dict(name="Trail", sounds=[dict(files=lib("Relay/rly_step_hit_walk_body"), start=.58, volume=4, randPitch=1)], auto=BEHIND_BACK)]),
+        dict(path="Relay/Footstep", spatial=True, min=1.5, max=60.0, rolloff=4, extent=60, bus="Relay", bank="SFX", **RELAY_VOICE,
              params=["RelayGait", "Occlusion", "Dampness", "PathGain", "Behind"], occlusion=True,
              shelf=dict(param="Behind", freq=2500, points=[[0, 0], [1, -14]]),
              note="Driven by the rig's foot contacts, heard only at warning stage 2 or in sight (W2). No straight-line "
@@ -1148,13 +1165,14 @@ SPEC = {
              masterAuto=[dict(prop="volume", param="Occlusion", points=OCCLUSION_DB)],
              tracks=[dict(name="Drone", sounds=[dict(files=["Relay/relay_presence_loop.wav"], loop=True, volume=-6)],
                           auto=[dict(prop="volume", param="Proximity", points=[[0, -4], [1, 0]])])]),
-        dict(path="Relay/Hum", spatial=True, min=2.0, max=60.0, rolloff=4, extent=140, bus="Relay", bank="SFX",
-             params=["Occlusion", "PathGain"], occlusion=True, ahdsr=[800, 1500],
+        dict(path="Relay/Hum", spatial=True, min=2.0, max=60.0, rolloff=4, extent=140, bus="Relay", bank="SFX", **RELAY_VOICE,
+             params=["Occlusion", "PathGain", "Behind"], occlusion=True, ahdsr=[800, 1500],
+             shelf=dict(param="Behind", freq=2500, points=[[0, 0], [1, -14]]),
              note="C06/C30: its low hum, only at warning stage 2 or in sight (W2: so a still Relay stays audible); played instead of Relay/Presence when FrontRoomsSoundDirector.HumByStage is on. Level from the "
                   "path (PathGain), muffle as Occlusion (low-pass only), no straight-line attenuation.",
              masterAuto=[dict(prop="volume", param="PathGain", points=PATH_GAIN_HUM_DB)],
-             tracks=[dict(name="Drone", sounds=[dict(files=["Relay/relay_presence_loop.wav"], loop=True, volume=GAP_DB["drone"])]),
-                     dict(name="Coil", sounds=[dict(files=[rec("Relay/rly_hum_coil_loop.wav")], loop=True, volume=GAP_DB["coil"])])]),
+             tracks=[dict(name="Drone", sounds=[dict(files=["Relay/relay_presence_loop.wav"], loop=True, volume=GAP_DB["drone"])], auto=BEHIND_BACK),
+                     dict(name="Coil", sounds=[dict(files=[rec("Relay/rly_hum_coil_loop.wav")], loop=True, volume=GAP_DB["coil"])], auto=BEHIND_BACK)]),
         dict(path="Relay/CeilingBrush", **RELAY_BODY3D, note="The rig's CeilingBrush: the load on its back scraping the ceiling grid as it "
                   "walks stooped; at most one in 3 s (FrontRoomsRelaySound).",
              tracks=[dict(name="Rattle", sounds=[dict(files=lib("Relay/rly_ceiling_rattle"), randPitch=1, randVol=1.5, volume=GAP_DB["rattle"])], auto=BEHIND_BACK)]),
@@ -1217,17 +1235,17 @@ SPEC = {
         dict(path="Relay/HideCrouch", spatial=True, min=1.0, max=20.0, extent=100, bus="Relay", bank="SFX",
              note="The Relay's look under a desk: a big body crouching, a knee on the carpet.",
              tracks=[dict(name="Crouch", sounds=[dict(files=lib("Relay/rly_hide_crouch"), randPitch=.5, volume=HIDE_DB["crouch"])])]),
-        dict(path="Relay/LockOn", spatial=True, min=2.0, max=14.0, extent=140, bus="Relay", bank="SFX",
+        dict(path="Relay/LockOn", spatial=True, min=2.0, max=14.0, extent=140, bus="Relay", bank="SFX", **RELAY_VOICE,
              note="RELAY 9.4: the lock-on cue from the ceiling over the player, the door-holder's thunk, then the only chime in the game. "
                   "0.6 s, no attack under 15 ms, at least 6 dB over the room tone in the laptop band (B3, 12-19). Never from OnRelayState.",
              tracks=[dict(name="Thunk", sounds=[dict(files=[rec("Relay/relay_lockon_thunk.wav")], volume=LOCKON_THUNK_DB)]),
                      dict(name="Chime", sounds=[dict(files=[rec("Relay/relay_lockon_chime.wav")], start=.07, volume=LOCKON_CHIME_DB)])]),
-        dict(path="Relay/LockOnShort", spatial=True, min=2.0, max=14.0, extent=140, bus="Relay", bank="SFX",
+        dict(path="Relay/LockOnShort", spatial=True, min=2.0, max=14.0, extent=140, bus="Relay", bank="SFX", **RELAY_VOICE,
              note="RELAY 8: a re-acquisition in the same encounter gets the thunk alone, 0.25 s.",
              tracks=[dict(name="Thunk", sounds=[dict(files=[rec("Relay/relay_lockon_thunk.wav")], volume=LOCKON_THUNK_DB)])]),
-        dict(path="Relay/Clicks", spatial=True, min=1.0, max=30.0, bus="Relay", bank="SFX",
+        dict(path="Relay/Clicks", spatial=True, min=1.0, max=30.0, bus="Relay", bank="SFX", **RELAY_VOICE,
              tracks=[dict(name="Clicks", sounds=[dict(files=files("Relay/relay_clicks", 4))])]),
-        dict(path="Relay/ChaseStart", spatial=True, min=1.5, max=60.0, rolloff=4, extent=60, bus="Relay", bank="SFX",
+        dict(path="Relay/ChaseStart", spatial=True, min=1.5, max=60.0, rolloff=4, extent=60, bus="Relay", bank="SFX", **RELAY_VOICE,
              params=["ChaseCue", "Occlusion", "PathGain", "Behind"], occlusion=True,
              shelf=dict(param="Behind", freq=2500, points=[[0, 0], [1, -14]]),
              note="B3 (Red 12-19 09:00; Documentation/Course/CHASE_SIGNALS_RESEARCH.md 4.3-4.4): the Relay's own body as a chase "
@@ -1299,7 +1317,7 @@ SPEC = {
         # ---------------------------------------------------------- sounding screens (tutorial T6 / S1-S5)
         # FrontRoomsScreenSound plays these for a FrontRoomsScreenVideo whose SoundRole is not None. The broadcast is the
         # clock: the shared ad player seeks to FrontRoomsScreenSound.LoopTime when a sounding screen comes into view.
-        dict(path="Screen/TitleTV", spatial=True, min=1.0, max=25.0, extent=90, bus="Screen", bank="SFX",
+        dict(path="Screen/TitleTV", spatial=True, min=1.0, max=25.0, extent=90, bus="ScreenSet", bank="SFX",
              params=["BeaconGain", "BeaconCutoff"],
              masterAuto=[dict(prop="volume", param="BeaconGain", points=BEACON_GAIN_POINTS)],
              lowpass=dict(param="BeaconCutoff", points=BEACON_CUTOFF_POINTS),
@@ -1308,13 +1326,13 @@ SPEC = {
                   "S2: for a Beacon set out of sight the game moves it to the doorway the sound leaks through, "
                   "overrides the distance range and drives BeaconGain (dB) and BeaconCutoff (Hz) from the path.",
              tracks=[dict(name="Broadcast", sounds=[dict(files=[scr("wtcz_loop.wav")], loop=True, volume=-4)])]),
-        dict(path="Screen/Whine", spatial=True, min=.3, max=2.0, rolloff=0, extent=60, bus="Screen", bank="SFX",
+        dict(path="Screen/Whine", spatial=True, min=.3, max=2.0, rolloff=0, extent=60, bus="ScreenSet", bank="SFX",
              note="The set's 15.7 kHz flyback whine while it is on, heard only within 2 m.",
              tracks=[dict(name="Whine", sounds=[dict(files=[rec("Screen/scr_whine_loop.wav")], loop=True, volume=-10)])]),
-        dict(path="Screen/PowerOn", spatial=True, min=.8, max=14.0, extent=90, bus="Screen", bank="SFX",
+        dict(path="Screen/PowerOn", spatial=True, min=.8, max=14.0, extent=90, bus="ScreenSet", bank="SFX",
              note="E turns the set on: relay click, degauss thunk.",
              tracks=[dict(name="On", sounds=[dict(files=lib("Screen/scr_power_on"), volume=-6, randPitch=.5)])]),
-        dict(path="Screen/PowerOff", spatial=True, min=.8, max=14.0, extent=90, bus="Screen", bank="SFX",
+        dict(path="Screen/PowerOff", spatial=True, min=.8, max=14.0, extent=90, bus="ScreenSet", bank="SFX",
              note="The set goes off (E, or the station take S4): the flyback zip, relay click, discharge crackle.",
              tracks=[dict(name="Off", sounds=[dict(files=lib("Screen/scr_power_off"), volume=-6, randPitch=.5)])]),
         dict(path="Screen/TerminalPowerOn", **TERMINAL3D, note="FrontRoomsTerminalScreen.BootSound TerminalPowerOn: the office PC's switch, then its tube coming on.",

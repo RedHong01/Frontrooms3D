@@ -105,7 +105,8 @@ namespace FrontRooms.Audio
                 return;
             }
             if (look != lastLook) { Forget(); lastLook = look; }
-            if (dt <= 0f) return;          // paused, or a close-up holding the world: nothing turns
+            if (dt <= 0f) { HoldScreen(true); return; }   // paused, or a close-up holding the world: nothing turns, the glass holds
+            HoldScreen(false);
             var hand = FrontRoomsHandheld.Active;
             tokens = Mathf.Min(hand ? BurstHand : BurstDesk, tokens + (hand ? RateHand : RateDesk) * dt);
             if (!director.InSafeZone) Walls(look, map, ears, hand, dt);
@@ -414,7 +415,7 @@ namespace FrontRooms.Audio
             oldTube = Mathf.MoveTowards(oldTube, u, dt * 3f);
             SendTube();
             // the pane bulging toward the player as it comes near
-            var tube = look.Tube;
+            var tube = look.Tube * (1f - Mathf.SmoothStep(0f, 1f, FrontRoomsPhone.Lift));   // the pane as drawn: the phone up flattens it (audit pkg-7)
             var moving = Mathf.Abs(tube - lastTube) / dt;
             lastTube = tube;
             if (tube > .05f && moving > .04f && clock >= nextCreak)
@@ -441,11 +442,24 @@ namespace FrontRooms.Audio
             lastAge = -1f;
         }
 
+        // A frozen close-up (EXAMINE) or the phone reader holds the picture, so its flips and the old set's static hold with it; the
+        // Screen bus itself plays on, as the inspected TV does (audit mix-2, pkg-4: the screen's part; the far loops are the walls').
+        bool screenHeld;
+
+        void HoldScreen(bool hold)
+        {
+            if (hold == screenHeld) return;
+            screenHeld = hold;
+            if (picture.isValid()) picture.setPaused(hold);
+            if (oldSet.isValid()) oldSet.setPaused(hold);
+        }
+
         void Quiet(bool now)
         {
             StopFar(now);
             FrontRoomsFmod.Stop(ref picture, now);
             FrontRoomsFmod.Stop(ref oldSet, now);
+            screenHeld = false;
             for (var i = 0; i < 4; i++) glass[i] = 0f;
             edges = 0;
             lastAge = -1f;

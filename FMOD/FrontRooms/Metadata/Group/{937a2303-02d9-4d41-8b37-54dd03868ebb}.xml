@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="MixerGroup" id="{937a2303-02d9-4d41-8b37-54dd03868ebb}">
+		<property name="name">
+			<value>Mechanism</value>
+		</property>
+		<relationship name="effectChain">
+			<destination>{a15ec552-7b0d-4cbd-88ed-80ec8076f9a1}</destination>
+		</relationship>
+		<relationship name="panner">
+			<destination>{540e915a-af36-45de-8b6d-b75f46c46400}</destination>
+		</relationship>
+		<relationship name="output">
+			<destination>{12252e3c-8bb6-428c-8417-cb3a17e3d7a1}</destination>
+		</relationship>
+	</object>
+	<object class="MixerBusEffectChain" id="{a15ec552-7b0d-4cbd-88ed-80ec8076f9a1}">
+		<relationship name="effects">
+			<destination>{926a8286-d1ef-46ec-b3f5-5cc1417ce9bb}</destination>
+			<destination>{a009c78f-00f9-400e-bfc4-e6438ce2138a}</destination>
+		</relationship>
+	</object>
+	<object class="MixerBusPanner" id="{540e915a-af36-45de-8b6d-b75f46c46400}" />
+	<object class="MixerBusFader" id="{926a8286-d1ef-46ec-b3f5-5cc1417ce9bb}" />
+	<object class="MixerSend" id="{a009c78f-00f9-400e-bfc4-e6438ce2138a}">
+		<property name="level">
+			<value>-10</value>
+		</property>
+		<property name="inputFormat">
+			<value>2</value>
+		</property>
+		<relationship name="mixerReturn">
+			<destination>{083477d8-56b6-49e5-a191-a1e5f6e926c5}</destination>
+		</relationship>
+	</object>
+</objects>

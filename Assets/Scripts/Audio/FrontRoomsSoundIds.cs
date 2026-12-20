@@ -176,6 +176,7 @@ namespace FrontRooms.Audio
         public const string BusMechanism = "bus:/SFX/Mechanism";
         public const string BusRelay = "bus:/SFX/Relay";
         public const string BusScreen = "bus:/SFX/Screen";
+        public const string BusReverb = "bus:/Room Reverb";   // the room's return: muted with the catch's cut (audit mix-4)
         public const string BusPhone = "bus:/SFX/Phone";     // the handset in the hand: live through the reading pause
 
         public static class Param

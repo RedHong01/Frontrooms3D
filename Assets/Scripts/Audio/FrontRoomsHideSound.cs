@@ -28,7 +28,11 @@ namespace FrontRooms.Audio
 
         FrontRoomsMapHunter hunter;
         FrontRoomsHideCloset door;
-        float lastOpen = -1f, settleAt = -1f;
+        float lastOpen = -1f, settleAt = -1f, knockAt = -1f;
+        Vector3 knockPoint;
+        // Under a desk the knee meets the steel half way through the crawl and the body settles at its end, after the walk to the way in
+        // (FrontRooms3DGame.Hide: at most 0.6 s at Walk 3.2 m/s, then HideDeskEnterSeconds); audit hide-1.
+        const float PlayerWalk = 3.2f;
         Vector3 settlePoint;
         string settleSound;
         bool yanked;
@@ -71,7 +75,7 @@ namespace FrontRooms.Audio
 #endif
             hunter = null;
             door = null;
-            lastOpen = settleAt = -1f;
+            lastOpen = settleAt = knockAt = -1f;
             yanked = false;
             closets.Clear();   // a new floor builds new closets
         }
@@ -84,9 +88,18 @@ namespace FrontRooms.Audio
                 if (!Track(spot)) Corner(spot);   // a built closet's latch and settle follow its door
                 return;
             }
-            FrontRoomsFmod.OneShot(SoundIds.HideDeskKnock, spot.Opening);
+            var ears = FrontRoomsSoundDirector.Instance != null ? FrontRoomsSoundDirector.Instance.Ears : null;
+            var walk = 0f;
+            if (ears != null)
+            {
+                var flat = FrontRooms3DGame.HideWayInFeet - ears.position;
+                flat.y = 0f;
+                walk = Mathf.Min(.6f, flat.magnitude / PlayerWalk);
+            }
+            knockAt = Time.time + walk + .5f * FrontRooms3DGame.HideDeskEnterSeconds;
+            knockPoint = spot.Opening;
             FrontRoomsFmod.Caption("[DESK CREAKS]", spot.Opening);
-            settleAt = Time.time + SettleAfterDesk;
+            settleAt = Time.time + walk + FrontRooms3DGame.HideDeskEnterSeconds;
             settlePoint = spot.HidePoint + Vector3.up * .4f;
             settleSound = SoundIds.HideSettle;
         }
@@ -94,7 +107,7 @@ namespace FrontRooms.Audio
         void OnHideLeaving(FrontRoomsHideSpot spot)
         {
             if (spot == null || !FrontRoomsFmod.Ready) return;
-            settleAt = -1f;
+            settleAt = knockAt = -1f;
             if (spot.Kind == FrontRoomsHideKind.Closet)
             {
                 if (Track(spot)) FrontRoomsFmod.OneShot(SoundIds.HideClosetKnob, door.PeekPoint);   // the latch lets go as the leaf moves
@@ -175,6 +188,12 @@ namespace FrontRooms.Audio
 
         void LateUpdate()
         {
+            if (knockAt >= 0f && Time.time >= knockAt)
+            {
+                knockAt = -1f;
+                var d = FrontRoomsSoundDirector.Instance;
+                if (FrontRoomsFmod.Ready && (d == null || !d.Caught)) FrontRoomsFmod.OneShot(SoundIds.HideDeskKnock, knockPoint);   // none after the cut
+            }
             if (settleAt >= 0f && Time.time >= settleAt)
             {
                 settleAt = -1f;

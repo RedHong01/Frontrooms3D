@@ -8,7 +8,9 @@ namespace FrontRooms.Audio
     /// Thin, allocation-free helpers over FMOD for Unity. Every call is a no-op
     /// until FMOD has initialised and its banks really resolve events, and no
     /// call can throw into gameplay code: an FMOD error switches the layer off
-    /// and the director hands the sound back to the legacy Unity audio.
+    /// and the sound stays off (Unity's own audio is disabled in AudioManager).
+    /// One missing event is logged once and skipped, never the whole session's
+    /// sound (audit robust-1).
     /// </summary>
     public static class FrontRoomsFmod
     {
@@ -49,7 +51,7 @@ namespace FrontRooms.Audio
         }
 
         /// <summary>Bumped with every change to the audio scripts, so a console line says which code is running.</summary>
-        public const string CodeVersion = "2026-12-20.40";
+        public const string CodeVersion = "2026-12-20.41";
 
         /// <summary>
         /// Which sound set is loaded: the audio code version plus the bank build time and short checksums of the
@@ -103,7 +105,7 @@ namespace FrontRooms.Audio
             {
                 failed = true;
                 Note("fmod failed: " + e.Message);
-                Debug.LogWarning("[FrontRoomsAudio] FMOD failed to start, the legacy Unity audio stays on: " + e.Message);
+                Debug.LogWarning("[FrontRoomsAudio] FMOD failed to start, the sound is off: " + e.Message);
             }
         }
 
@@ -130,9 +132,16 @@ namespace FrontRooms.Audio
                 {
                     if (!RuntimeManager.IsInitialized || !RuntimeManager.HaveAllBanksLoaded) return false;
                     if (probed) return true;
-                    if (RuntimeManager.StudioSystem.getEvent(SoundIds.HumBed, out _) == FMOD.RESULT.OK) return probed = true;
-                    Fail("FMOD started but no FrontRooms banks are loaded (FMOD settings list no banks; run FrontRooms/Audio/Configure FMOD).");
-                    return false;
+                    if (RuntimeManager.StudioSystem.getEvent(SoundIds.HumBed, out _) != FMOD.RESULT.OK)
+                    {
+                        Fail("FMOD started but no FrontRooms banks are loaded (FMOD settings list no banks; run FrontRooms/Audio/Configure FMOD).");
+                        return false;
+                    }
+                    // One event per bank (audit robust-1): a bank that failed to load is named once; the rest still sounds.
+                    foreach (var probe in BankProbes)
+                        if (RuntimeManager.StudioSystem.getEvent(probe, out _) != FMOD.RESULT.OK)
+                            Debug.LogWarning("[FrontRoomsAudio] " + probe + " does not resolve: its bank did not load; its sounds are off.");
+                    return probed = true;
                 }
                 catch (System.Exception e)
                 {
@@ -142,13 +151,28 @@ namespace FrontRooms.Audio
             }
         }
 
-        /// <summary>Audio must never throw into gameplay code: any FMOD error turns the layer off for the session.</summary>
+        static readonly string[] BankProbes = { SoundIds.RelayFootstep, SoundIds.MusicTitle };
+
+        /// <summary>Audio must never throw into gameplay code: any FMOD error turns the layer off for the session, and what was
+        /// playing stops (no loop left frozen; audit robust-1).</summary>
         static void Fail(string why)
         {
             if (failed) return;
             failed = true;
             Note("fmod failed: " + why);
-            Debug.LogWarning("[FrontRoomsAudio] " + why + " The legacy Unity audio stays on.");
+            Debug.LogWarning("[FrontRoomsAudio] " + why + " The sound is off.");
+            try { if (RuntimeManager.IsInitialized) RuntimeManager.GetBus(SoundIds.BusMaster).stopAllEvents(STOP_MODE.IMMEDIATE); }
+            catch (System.Exception) { }
+        }
+
+        static readonly System.Collections.Generic.HashSet<string> missing = new System.Collections.Generic.HashSet<string>();
+
+        /// <summary>An event path the banks do not have: logged once, skipped; the rest of the sound goes on (audit robust-1).</summary>
+        static void Missing(string path)
+        {
+            if (!missing.Add(path)) return;
+            Note("missing event " + path);
+            Debug.LogWarning("[FrontRoomsAudio] " + path + " is not in the loaded banks; skipped.");
         }
 
         public static EventInstance Create(string path, Vector3 position)
@@ -157,10 +181,11 @@ namespace FrontRooms.Audio
             if (!Ready) return default;
             try
             {
-                var instance = RuntimeManager.CreateInstance(path);
+                var instance = NewInstance(path);
                 instance.set3DAttributes(RuntimeUtils.To3DAttributes(position));
                 return instance;
             }
+            catch (EventNotFoundException) { Missing(path); return default; }
             catch (System.Exception e) { Fail(e.Message); return default; }
         }
 
@@ -168,7 +193,8 @@ namespace FrontRooms.Audio
         {
             Trace("start", path);
             if (!Ready) return default;
-            try { return RuntimeManager.CreateInstance(path); }
+            try { return NewInstance(path); }
+            catch (EventNotFoundException) { Missing(path); return default; }
             catch (System.Exception e) { Fail(e.Message); return default; }
         }
 
@@ -181,7 +207,7 @@ namespace FrontRooms.Audio
             if (!Ready) return;
             try
             {
-                var instance = RuntimeManager.CreateInstance(path);
+                var instance = NewInstance(path);
                 instance.set3DAttributes(RuntimeUtils.To3DAttributes(position));
                 if (p1 != null) instance.setParameterByName(p1, v1);
                 if (p2 != null) instance.setParameterByName(p2, v2);
@@ -193,6 +219,7 @@ namespace FrontRooms.Audio
                 instance.start();
                 instance.release();
             }
+            catch (EventNotFoundException) { Missing(path); }
             catch (System.Exception e) { Fail(e.Message); }
         }
 
@@ -202,11 +229,12 @@ namespace FrontRooms.Audio
             if (!Ready) return;
             try
             {
-                var instance = RuntimeManager.CreateInstance(path);
+                var instance = NewInstance(path);
                 if (p1 != null) instance.setParameterByName(p1, v1);
                 instance.start();
                 instance.release();
             }
+            catch (EventNotFoundException) { Missing(path); }
             catch (System.Exception e) { Fail(e.Message); }
         }
 
@@ -233,10 +261,42 @@ namespace FrontRooms.Audio
             instance = default;
         }
 
+        static readonly System.Collections.Generic.Dictionary<string, EventDescription> descriptions =
+            new System.Collections.Generic.Dictionary<string, EventDescription>();
+
+        /// <summary>A new instance from the event's description, looked up by path once (audit cost-3). Throws EventNotFoundException
+        /// for a path the banks do not have, as RuntimeManager.CreateInstance does.</summary>
+        static EventInstance NewInstance(string path)
+        {
+            if (!descriptions.TryGetValue(path, out var description) || !description.isValid())
+            {
+                description = RuntimeManager.GetEventDescription(path);
+                descriptions[path] = description;
+            }
+            description.createInstance(out var instance);
+            return instance;
+        }
+
+        static readonly System.Collections.Generic.Dictionary<string, PARAMETER_ID> globalIds =
+            new System.Collections.Generic.Dictionary<string, PARAMETER_ID>();
+        static readonly System.Collections.Generic.Dictionary<string, float> globalSent = new System.Collections.Generic.Dictionary<string, float>();
+
+        /// <summary>A global parameter, by an id looked up once and only when its value changes (audit cost-3).</summary>
         public static void SetGlobal(string name, float value)
         {
             if (!Ready) return;
-            try { RuntimeManager.StudioSystem.setParameterByName(name, value); }
+            try
+            {
+                if (globalSent.TryGetValue(name, out var sent) && Mathf.Abs(sent - value) <= 1e-3f) return;
+                if (!globalIds.TryGetValue(name, out var id))
+                {
+                    if (RuntimeManager.StudioSystem.getParameterDescriptionByName(name, out PARAMETER_DESCRIPTION info) != FMOD.RESULT.OK) return;
+                    id = info.id;
+                    globalIds[name] = id;
+                }
+                RuntimeManager.StudioSystem.setParameterByID(id, value);
+                globalSent[name] = value;
+            }
             catch (System.Exception e) { Fail(e.Message); }
         }
 
@@ -250,6 +310,7 @@ namespace FrontRooms.Audio
                 description.getParameterDescriptionByName(parameter, out PARAMETER_DESCRIPTION info);
                 return info.id;
             }
+            catch (EventNotFoundException) { Missing(eventPath); return default; }
             catch (System.Exception e) { Fail(e.Message); return default; }
         }
 

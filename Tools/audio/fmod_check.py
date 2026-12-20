@@ -143,7 +143,7 @@ def contract():
     globals_ = re.findall(r'SoundIds\.Param\.(\w+)', src.split("Globals =")[1].split(";")[0])
     buses = re.findall(r'SoundIds\.(Bus\w+)', src.split("Buses =")[1].split(";")[0])
     s = Studio()
-    fails = []
+    fails = relay_w2_cases()
     for name, plist in entries:
         path = consts[name]
         desc = s.event(path)
@@ -445,11 +445,26 @@ def scenario_keys(out):
     s.close()
 
 
-# W2 (RELAY §9.3, C10): the game's own gain and muffle rules (FrontRoomsRelaySound), so renders match play.
-def relay_w2_gain(f, seen=False):
+# W2 (RELAY §9.3, C10): the game's own gain and muffle rules (FrontRoomsRelaySound.UpdateHearing), so renders match play.
+FIELD_CAP = 45.0   # FrontRoomsMapPathField reaches 45 m (a shut door costs 9): past it F is infinite
+
+
+def relay_w2_gain(f, seen=False, straight=None, safe=False):
+    """PathGain for path metres f (None or past FIELD_CAP: no path). With no path the straight line counts only in sight or in
+    the stairwell, else the step is silent, as a path over 45 m would be (audit truth-1)."""
+    if f is None or f > FIELD_CAP:
+        if not (seen or safe) or straight is None:
+            return 0.0
+        f = straight
     if f <= 18:
-        return .55 + .45 * (1 - f / 18)
-    return .55 * 18 / f if seen else .55 * max(0.0, min(1.0, 1 - (f - 18) / 6))
+        g = .55 + .45 * (1 - f / 18)
+    elif f <= 30:
+        g = .2 + .35 * (30 - f) / 12
+    else:
+        g = .2 * max(0.0, min(1.0, (36 - f) / 6))
+    if seen and f > 18:
+        g = max(g, .55 * 18 / f)
+    return max(0.0, min(1.0, g))
 
 
 def relay_w2_muffle(f, cost, seen=False):
@@ -461,7 +476,19 @@ def relay_w2_muffle(f, cost, seen=False):
         if c <= 9:
             return .3 + .25 * (c - 4) / 5
         return min(.85, .55 + .3 * (c - 9) / 9)
-    return max(0.0 if seen else by_cost(cost), .5 * max(0.0, min(1.0, (f - 3) / 21)))
+    m = max(0.0 if seen else by_cost(cost), .5 * max(0.0, min(1.0, (f - 3) / 21)))
+    return max(m, .6) if not seen and f > 18 else m
+
+
+def relay_w2_cases():
+    """The hearing rules' own cases (no FMOD): failures as strings."""
+    fails = []
+    f = 2 * 9 + 30.0   # audit truth-1: two shut doors and a 30 m walk, 8 m in a straight line, unseen: silent
+    if relay_w2_gain(f, straight=8.0) != 0.0:
+        fails.append("relay_w2: two shut doors + 30 m walk (F %.0f, past the field), 8 m straight, unseen: gain %.2f, want 0" % (f, relay_w2_gain(f, straight=8.0)))
+    if relay_w2_gain(f, seen=True, straight=8.0) <= 0.0 or relay_w2_gain(f, safe=True, straight=8.0) <= 0.0:
+        fails.append("relay_w2: past the field but seen or in the stairwell: the straight line must still be heard")
+    return fails
 
 
 def scenario_relay_w2(out):

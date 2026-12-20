@@ -49,7 +49,7 @@ Build state read for this audit: `FRONTROOMS_RELAY_V2` is defined for Standalone
 
 | Moment | Trigger | Sound now | Status |
 |---|---|---|---|
-| ★ Go into the supply closet | `G.Hide`:300 `HideEntering`; the leaf reaches Open01 0 -> `HideS`:161-168 | `Foley/Hide/ClosetShut` + `HideSettle` 0.15 s later. Captions `[CLOSET DOOR CLICKS SHUT]` and the game's own `[BOXES SHIFT]` (`G.Hide`:301) | Recorded |
+| ★ Go into the supply closet | `G.Hide`:300 `HideEntering`; the leaf reaches Open01 0 -> `HideS`:161-168 | `Foley/Hide/ClosetShut` + `HideSettle` 0.15 s later. Captions `[CLOSET DOOR CLICKS SHUT]` (the closet's words come from `FrontRoomsHideSound` alone; the game captions only desks now, `G.Hide`:655/:689) | Recorded |
 | The first floor's wardrobe door eases further open by itself | `FrontRoomsHideCloset.Nudged` -> `HideS` | `Foley/Hide/ClosetCreak`, `[CLOSET DOOR CREAKS]` | Recorded |
 | ★ Storage corner with no closet built | `HideS`:122-127 `Corner` | `HideSettle`, `[BOXES SHIFT]` | Recorded |
 | ★ Come out of the closet | `G.Hide`:316 `HideLeaving`; `HideS`:88, :169-176 | `ClosetKnob` + `ClosetUnlatch`, `[CLOSET DOOR CLICKS OPEN]` | Recorded |
@@ -110,7 +110,7 @@ Build state read for this audit: `FRONTROOMS_RELAY_V2` is defined for Standalone
 | Steps coming at you | `Relay`:189-219 | +0.10 PathGain, -0.15 muffle, `[HEAVY STEPS, COMING CLOSER]` | Recorded |
 | Steps seen through a door's lite, a peek | `Relay`:288-304 | muffle by shut leaves on the line | Recorded |
 | Steps behind the reception glass (set piece) | `Relay`:63-70, :273-284 `ScriptedBehindGlass` | as seen, the pane's muffle | Recorded |
-| Low hum | `Relay` `UpdateHum` | `Relay/Hum`, `[LOW HUM]`: a recorded transformer with the synthesized beat under it | Recorded |
+| Low hum | `Relay` `UpdateHum` | `Relay/Hum` at the entry of its path (glided), darker behind, kept 2 s; `[LOW HUM]` renewed every 4 s from there: a recorded transformer with the synthesized beat under it | Recorded |
 | Warning stage rises | `MH`:2529 `WarnStageChanged` | no cue by design (Tension 0.05 / 0.2 / 0.4 and step audibility only) | Partial |
 | Lock-on ("you are seen") | `MHV4b`:547 `TargetAcquired` -> `Dir`:1344-1351 | `Relay/LockOn` (thunk recorded, chime synthesized by design) or `LockOnShort`, `[ALARM CHIME: YOU ARE SEEN]` | Recorded |
 | ★ Chase starts (B3) | `MH`:2677 `StateChanged` -> `Dir`:1401-1431 -> `Relay`:355-374 | `Relay/ChaseStart` Full or Short from its chest, `[ELECTRIC CLANG: IT GIVES CHASE]` (muffled variants) | Recorded |
@@ -118,20 +118,21 @@ Build state read for this audit: `FRONTROOMS_RELAY_V2` is defined for Standalone
 | Chase ends | `Dir`:1476-1482 | bed and heartbeat fade over 3 s; no sting by design (G7) | Recorded |
 | It almost saw you | `MHV4b`:456 `AlmostSeen` -> `Dir`:1354-1358 | one scuff (Footstep Drag), `[IT STOPS AND TURNS]` | Recorded |
 | It stops at the stairwell door | `MH`:1173 -> `Dir`:1335-1338 | one dragged step | Recorded |
-| It hits a door | `MH`:2381 `DoorBlow` -> `Dir`:1299-1323 | `Door/Blow` (Damage, Stage, DoorType) + `BlowCrack`, `[DOOR BLOWS]` | Recorded |
+| It hits a door | `MH`:2381 `DoorBlow` -> `Dir` `OnDoorBlow` -> `Relay` `HeardWorld` | `Door/Blow` (Damage, Stage, DoorType, Occlusion, Behind) + `BlowCrack`, heard by its path (entry, muffle without the struck leaf, extra length as volume), `[DOOR BLOWS]` within 36 m of path (audit 12-20) | Recorded |
 | A door gains a damage stage | `FrontRoomsDoorBreakVisual.cs`:693, :918 -> `Dir`:1326 | `Door/BlowCrack` | Recorded |
-| It breaks a door | `MW`:4391 `DoorBroken` -> `Dir`:983-993 | `Door/Break`, then `StopLimit` at the wall, `[DOOR BREAKS]` | Recorded |
+| It breaks a door | `MW`:4391 `DoorBroken` -> `Dir` `OnDoorBroken` -> `Relay` `HeardWorld` | `Door/Break` heard by its path, then `StopLimit` at the wall, `[DOOR BREAKS]` within 40 m of path (audit 12-20) | Recorded |
 | It opens a door (latch, 1.0 s push) | `MHV3b`:637 `RelayDoorOpened` (marked a sound design hook) | no binding. Hinge Foley only; whether `DoorHandleTurned` is raised for it is not verifiable from code | Partial |
 | It pushes through an ajar door | `MHV3b`:685 `RelayDoorPushed` | no binding; hinge Foley only | Partial |
 | It meets a wall door and listens | `MHV3b`:649 `DoorWalled` -> `Dir` -> `Relay` `ListenAt` | `Relay/DoorLean` twice, `[DOOR CREAKS]` | Recorded |
-| Frame step over a window | `MH`:1927 `WindowStepped` -> `Dir`:932-937 | `Relay/WindowStep`, `[IT CLIMBS THROUGH A WINDOW]` | Recorded |
+| Frame step over a window | `MH`:1927 `WindowStepped` -> `Dir` -> `Relay` `WindowStep` (a body sound: path, gain, muffle, Behind) | `Relay/WindowStep` (landings 0.35 / 0.58 s), `[IT CLIMBS THROUGH A WINDOW]` in the near half; inert while `sashPry` is 0 | Recorded |
 | Squeezes through a door frame | `FrontRoomsRelayRig.cs`:339 `Squeeze` -> `Relay` `OnSqueeze` | `Relay/DoorSqueeze`, `[DOOR CREAKS]` | Recorded |
 | The giant brushes the ceiling | `FrontRoomsRelayRig.cs`:338 `CeilingBrush` -> `Relay` `OnCeilingBrush` | `Relay/CeilingBrush`, `[CEILING RATTLES]` | Recorded |
 | Alarm panel tick when a call goes out | `G.RelayV2`:438 `RelayCallTick` -> `Dir`:1366-1373 | `Relay/Clicks`, `[ALARM PANEL CLICKS]`. Placeholder `relay_clicks` takes | Synth |
 | Annunciator buzz for the first three calls | `Dir`:1364 ("waits for a recording") | none yet | Planned |
 | The hum returns after it leaves (RESTORE) | `G.RelayV2`:452 `RelayHumReturns`, `Dir`:1382-1398 | room hum -3 dB / -40 cents eased in 2 s, back in 1.5 s, `[HUM RETURNS]` | Recorded |
 | ★ S3 first-floor charge at the glass | `G.SetPiece`:578 `SetPieceChargeStarted` -> `Dir`:1443-1449 | `ChaseStart(false)` through the pane, then `WallDamage` Crack 0.35 s later | Recorded |
-| ★ W1 wall tearing near it, settle where it stayed | `FrontRoomsRelayTraces.cs`:138 `WallMarked` -> `Dir`:1460-1466 -> `Relay`:396-419 | `Relay/WallDamage` Crack / Settle, `[WALL TEARS]`, `[CHIPS FALL]` | Recorded |
+| ★ W1 wall tearing near it, settle where it stayed | `FrontRoomsRelayTraces.cs`:138 `WallMarked` -> `Dir`:1460-1466 -> `Relay` `WallDamage` | `Relay/WallDamage` Crack / Settle, `[WALL TEARS]`, `[CHIPS FALL]`, heard at its path's entry, none past the path field | Recorded |
+| ★ A second binding: a wall piece breaking off after a trace | `Rendering/WallDamage/FrontRoomsWallDamage.cs`:877-891 (游戏视觉's file) plays `Relay/WallDamage` itself | Crack / Settle by straight distance (+5 m if blocked), `[WALL TEARS]`. It bypasses `RelaySound.WallDamage`'s gate (path, catch, stairwell). Asked of its owner: raise `PieceBroke` and let the director play it (audit truth-2) | Recorded (ungated) |
 | It leaves or gives up | `MHV2`:115-119 `GaveUp`, `Withdrew`, `WentAway` | nothing by design | Silent |
 | It shoves a chair aside before a desk | `FrontRoomsCasterChair.Pushed` RelayShove -> `Relay` `ChairShove` | `Relay/ChairShove`, `[CHAIR SHOVED ASIDE]` | Recorded |
 | The pull-out: its grab, the haul | `FrontRoomsRelayBody.PullBeatReached` -> `FrontRoomsChairSound` | `Relay/PullGrab`, `Relay/PullHaul` (a knee on the steel under a desk) | Recorded |
@@ -228,7 +229,7 @@ DEC rows 15
 - Bound since then (were Silent): the key-unlock beats (`Lock/*`), the broken-door try (`Door/BrokenGrind`), the stairwell door set (`NorthOpen`, `ExitCloser`, `ExitClose`), the EXIT chain and padlock cues, Relay v2's lock-on, panel tick, hum return and door verbs.
 - Recorded since then (were Synth): breath and heartbeat.
 - Still Synth: `Relay/Clicks`, `Window/Stress`, `Subjective/Tinnitus`. Still unused: `FixtureKind.Pop`. `Door/Swing` stays empty by design.
-- The game still posts its own hide captions beside the audio layer's: under a desk they merge; in the closet `[BOXES SHIFT]` shows at entry and `[CLOSET DOOR CLICKS SHUT]` follows.
+- The game still posts its own desk caption beside the audio layer's, and the two merge. A closet's words come from `FrontRoomsHideSound` alone: `[CLOSET DOOR CLICKS SHUT]`. `[BOXES SHIFT]` shows only for a storage corner with no closet.
 
 ## Ranked gaps
 
@@ -237,7 +238,7 @@ Closed on 2026-12-20 (Red's mix): P1 4 (the catch), P1 11 (the Relay at a door f
 ### P0 (hurts play or fairness)
 
 1. **The desk phone's bell.** A 1990 key-system desk phone ringing (two seconds of bell, four of silence) with the handset buzzing in its cradle, from the phone, loud enough to carry across the reception glass; the handset lifting when the Relay "answers". Bind `FrontRoomsDeskPhoneRing.AnyRingBurst` and set `FrontRoomsAnomalies.RingHeard`. It is the first-floor set piece's turn cue and the RingingPhone anomaly's only audible sign.
-2. **The Relay's hand on a door** (`RelayDoorOpened`, `RelayDoorPushed`, `DoorWalled`, none bound): a heavier, slower lever press and latch release than the player's, then a slow one-second push; a short shoulder push through an ajar leaf; while it listens at a wall door, one weight-settling footfall and wood creaking under a hand. It is what a hider behind a door hears. Check first which hinge cues already play for its opens.
+2. **The Relay's hand on a door** (`RelayDoorOpened`, `RelayDoorPushed`, not bound; `DoorWalled` is bound: `Relay/DoorLean`): a heavier, slower lever press and latch release than the player's, then a slow one-second push; a short shoulder push through an ajar leaf; while it listens at a wall door, one weight-settling footfall and wood creaking under a hand. It is what a hider behind a door hears. Check first which hinge cues already play for its opens.
 
 ### P1 (hurts polish)
 

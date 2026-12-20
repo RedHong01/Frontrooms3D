@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{406691d5-682e-4d03-bcbb-e540b5f2df2a}">
+		<property name="name">
+			<value>Colour</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{a1714164-731b-4054-886f-f98d4f07c2bc}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{a1714164-731b-4054-886f-f98d4f07c2bc}" />
+</objects>

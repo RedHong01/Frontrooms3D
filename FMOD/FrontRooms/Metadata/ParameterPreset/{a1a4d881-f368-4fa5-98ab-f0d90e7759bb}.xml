@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{a1a4d881-f368-4fa5-98ab-f0d90e7759bb}">
+		<property name="name">
+			<value>OldTube</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{1d3d6bc5-53c7-47a8-9fa4-d9f5fdd8a3e4}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{1d3d6bc5-53c7-47a8-9fa4-d9f5fdd8a3e4}">
+		<property name="isGlobal">
+			<value>true</value>
+		</property>
+	</object>
+</objects>

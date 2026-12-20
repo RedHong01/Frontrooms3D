@@ -49,6 +49,7 @@ namespace FrontRooms.Audio
 
         EventInstance broadcast, whine;
         bool on, primed, beaconNoted, inSight = true, far, farRoute, startHeld;
+        bool beaconSet;   // a Beacon: one distance curve (PathGainDb) in sight and out of it, FMOD's own range off (audit space-4)
         float nextCaption, nextSight, level = 1f, sightSince;
         bool sightPending;
         float gainDb, cutoffHz = 22000f, farMetres;
@@ -197,7 +198,7 @@ namespace FrontRooms.Audio
             var wantFar = beacon && !inSight && farRoute;
             var handheld = FrontRoomsHandheld.Active;
             var targetLevel = (!beacon || inSight || farRoute) && !(beacon && BeaconMuted) ? 1f : 0f;
-            var targetGain = wantFar ? PathGainDb(farMetres, farDoors, handheld) : 0f;
+            var targetGain = wantFar ? PathGainDb(farMetres, farDoors, handheld) : InSightGainDb(p, handheld);
             var targetCutoff = wantFar ? PathCutoffHz(farMetres, farDoors, handheld) : 22000f;
             var targetPos = wantFar ? portal + Vector3.up * EarHeight : p;
             if (wantFar != far) SetFar(wantFar);
@@ -235,14 +236,19 @@ namespace FrontRooms.Audio
             }
         }
 
+        /// <summary>A Beacon in sight: the same curve as out of sight, on the straight line, no doors, full top (audit space-4: it no
+        /// longer swells 7-11 dB as it leaves sight, nor falls silent in sight past 25 m). Any other set: the event's own range.</summary>
+        float InSightGainDb(Vector3 p, bool handheld) =>
+            beaconSet && listener != null ? PathGainDb(Vector3.Distance(listener.position, p), 0, handheld) : 0f;
+
         // Out of sight: FMOD's straight-line attenuation off (the path carries the level), back to the event's own range
-        // in sight. The emitter starts its glide from the set, so the hand-over at a doorway pans instead of jumping.
+        // in sight (a Beacon keeps it off in sight too: InSightGainDb carries its level). The emitter starts its glide from the set, so the hand-over at a doorway pans instead of jumping.
         void SetFar(bool value)
         {
             far = value;
             if (!broadcast.isValid()) return;
-            broadcast.setProperty(EVENT_PROPERTY.MINIMUM_DISTANCE, value ? FarMinDistance : -1f);
-            broadcast.setProperty(EVENT_PROPERTY.MAXIMUM_DISTANCE, value ? FarMaxDistance : -1f);
+            broadcast.setProperty(EVENT_PROPERTY.MINIMUM_DISTANCE, value || beaconSet ? FarMinDistance : -1f);
+            broadcast.setProperty(EVENT_PROPERTY.MAXIMUM_DISTANCE, value || beaconSet ? FarMaxDistance : -1f);
             if (value) emitter = screen.transform.position;
             FrontRoomsFmod.Note(value ? "screen beacon far: " + farMetres.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " m, " + farDoors + " shut" : "screen beacon in sight");
         }
@@ -291,7 +297,8 @@ namespace FrontRooms.Audio
             nextSight = Time.unscaledTime + SightEvery;
             level = inSight || farRoute ? 1f : 0f;
             far = false;
-            gainDb = farRoute ? PathGainDb(farMetres, farDoors, FrontRoomsHandheld.Active) : 0f;
+            beaconSet = beacon;
+            gainDb = farRoute ? PathGainDb(farMetres, farDoors, FrontRoomsHandheld.Active) : InSightGainDb(p, FrontRoomsHandheld.Active);
             cutoffHz = farRoute ? PathCutoffHz(farMetres, farDoors, FrontRoomsHandheld.Active) : 22000f;
             emitter = p;
             broadcast = FrontRoomsFmod.Create(SoundIds.ScreenTitleTV, p);
@@ -303,6 +310,11 @@ namespace FrontRooms.Audio
             }
             if (broadcast.isValid())
             {
+                if (beacon)
+                {
+                    broadcast.setProperty(EVENT_PROPERTY.MINIMUM_DISTANCE, FarMinDistance);
+                    broadcast.setProperty(EVENT_PROPERTY.MAXIMUM_DISTANCE, FarMaxDistance);
+                }
                 broadcast.setVolume(level);
                 broadcast.setParameterByID(gainId, gainDb);
                 broadcast.setParameterByID(cutoffId, cutoffHz);

@@ -18,7 +18,7 @@ Owner: the **声音设计** chat. The game's sound runs through FMOD. Gameplay c
 ## Rules for everyone else
 
 1. **No new AudioSources or AudioClips for game moments.** Raise an event (or tell the sound chat where the moment happens), and the sound chat adds the FMOD event and hook.
-2. **Don't set `AudioListener.volume` / `AudioListener.pause`.** The director mutes the legacy Unity audio while FMOD runs, and restores it if FMOD fails.
+2. **Don't set `AudioListener.volume` / `AudioListener.pause`.** The director mutes the legacy Unity audio while FMOD runs. If FMOD fails, the sound stays off: Unity's own audio is disabled. One missing event is logged once and skipped, and the rest keeps playing (audit robust-1).
 3. **The legacy Unity sounds in `FrontRooms3DGame` / `FrontRoomsFoley` / `FrontRoomsRoomStream` are dead code now** (Unity audio is disabled). Don't add new ones; gate any that remain on `!FrontRooms.Audio.FrontRoomsFmod.Ready`.
 4. **Hunter footsteps belong to the rig.** `FrontRoomsRelayRig.Step` drives them; don't add timer steps when FMOD is ready.
 
@@ -278,6 +278,36 @@ Red, 2026-12-20 in 声音设计's chat: 「甲 翻牌」 (the black and white's 
 - Off on WebGL (the look draws nothing there), without the look, and from a catch until the next run.
 - The spreading's layout (how many sources, where, far against near) is being redone by its own chat, 声音设计 · 黑白蔓延的 3D 声音; `FrontRoomsWarnSound` and the `Relay/Turn*` events are its to change.
 - All sources here are Freesound's high-quality previews; the channel switch was made by the caught screen's line from 784207 and filtered noise.
+
+## The audit's fixes (code 2026-12-20.41)
+
+The verified sound audit (`Work/FrontRoomsSoundWork/warn_sound/audit_verified.json`, batches 1-6, 10, 12, 13, 17, 18). One line per fix, with its finding id.
+
+- truth-1: when the Relay's path is past the path field (45 m, with a shut door costing 9 m), it is heard only by the straight line, and only in sight or in the stairwell. Otherwise its steps and hum are silent, and `WallDamage` returns false. `fmod_check contract` runs the two-door case (two shut doors, a 30 m walk, 8 m straight: gain 0).
+- space-1 / truth-3: the hum is created, moved and captioned at `HeardAt` (the entry of its path when unseen), glided there at 6 m/s. The scuff and the wall damage are heard there too, and `[IT STOPS AND TURNS]` uses the point the scuff returns.
+- a11y-1: `[LOW HUM]` is posted again every 4 s (shown 4.5 s) while the hum is audible, from where it is heard.
+- lifecycle-1: the hum keeps playing for 2 s after the near half ends, so a flickering sight test never restarts it. The stairwell stop and the catch stay immediate.
+- truth-4: `[MUFFLED HEAVY STEPS]` and ChaseStart's "through" read the openings' muffle alone (ajar or worse), never distance. FMOD still gets the combined muffle.
+- a11y-3: a step wording is held for at least 1.5 s before it changes, so the steps take one caption line.
+- mix-1 / cost-1: player builds mix 64 real voices and 256 virtual (`FMODStudioSettings.asset`, Default platform; Mac, Windows and iOS inherit). The Editor keeps 256/1024.
+- pkg-3 (the Relay's part): Relay/Footstep, Hum, ChaseStart, LockOn, LockOnShort, Clicks, WindowStep and the `RELAY_BODY3D` events get priority Highest. They are never the voices FMOD drops. `fmod_builder.js` sets `priority` / `maxVoices` / `voiceStealing`, and an NRT probe with 2 real voices showed the scripting int runs 0 Lowest .. 4 Highest. The Turn* events are unchanged (they belong to the 3D spread's chat).
+- space-4: a Beacon set uses one curve: `PathGainDb` on the straight line in sight, on the path out of sight, and FMOD's own range is always off. It no longer swells 7-11 dB as it leaves sight.
+- space-6: the sets in the room (TitleTV, Whine, PowerOn/Off, the terminal) sit on `bus:/SFX/Screen/ScreenSet`, with a -12 dB send to the room reverb. The 2D look sounds stay dry on Screen.
+- mix-4: the catch mutes `bus:/Room Reverb` (`SoundIds.BusReverb`), and the next run or scene load unmutes it, so no tail rings after the cut.
+- lifecycle-2: a catch and each run start reset Tension to 0.05 and clear the groan (and the strain), so a retry starts without the danger beat.
+- lifecycle-4: the stairwell's whistle and far-slam clocks hold under the pause screen, so nothing piles up and bursts at resume.
+- robust-1: `EventNotFoundException` is caught per path (logged once, skipped). `Ready` probes one event per bank. `Fail()` stops every event, and the catch's bus calls sit in a try.
+- mix-2 / pkg-4 (the screen's part): during a frozen hold (EXAMINE, the phone reader), PictureTurns and OldSet pause with the picture. The far loops belong to the walls and are not changed.
+- pkg-7: the pane's creak and groan follow the pane as drawn: `Tube x (1 - SmoothStep(Phone.Lift))`.
+- space-2 / truth-5 / space-3 / space-9 / space-5: Door/Blow, BlowCrack and Break are heard by the Relay's path (`FrontRoomsRelaySound.HeardWorld`). They play at its entry point, the muffle is the shut openings on the way except the struck leaf, and the path's extra length comes off as volume (never louder than before). They are darker behind (Behind, the 2.5 kHz shelf and the rear dB back), have extent 60, and are captioned by path metres. BrokenGrind and the Run! devices also get extent 60. The hum gets Behind as well.
+- relay-2: gait steps are silent while the hunter is window-stepping. Relay/WindowStep is a `RELAY_BODY3D` body sound played through `FrontRoomsRelaySound.WindowStep` (path, gain, muffle, Behind; words in the near half), with landings at 0.35 and 0.58 s. Still inert while `sashPry` is 0.
+- space-8 / truth-6 / lifecycle-3: fixture voices go only to lamps in the listener's room set (the straight line where no room set is built), within 9 m. Each voice stays on its lamp, a lamp that is voiced again starts with no reading (no phantom tick or strike), and the level glides. The ballast buzz and the restrike use the lamps around the burst.
+- space-10: Foley/Player/Footstep has size 4, so the ears sit inside the source (no panning with camera pitch).
+- player-1: the stop step fires 0.05 s after the body stops (raw speed). Each step gets a small weight: ±1.5 dB, the first step 2 dB lighter, +1.5 dB on a sharp slow-down or turn.
+- sync-1: below walk speed the stride shortens (0.75 m at 1.44 m/s). `FrontRoomsPlayerFootsteps.FootContact` (static event) and `StridePhase` are there for the phone's bob to lock to.
+- hide-1: under a desk, the knock plays at walk + half the crawl and the settle at the crawl's end. Leaving cancels both, and a catch skips the knock.
+- door-1: the stop hit plays on the frame the leaf reaches its open limit (once per motion). A one-frame close takes its latch tier from its last angle.
+- cost-2 / cost-3: discovery keeps a per-scene `HashSet<Transform>` instead of the global id table. Event descriptions are looked up once per path, and global parameters go by id and only when they change.
 
 ## Checking your change didn't break sound
 

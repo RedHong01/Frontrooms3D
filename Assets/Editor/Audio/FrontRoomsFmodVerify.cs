@@ -27,9 +27,9 @@ public static class FrontRoomsFmodVerify
         { SoundIds.DoorStopLimit, new[] { SoundIds.Param.Impact } },
         { SoundIds.DoorLatchStrike, new[] { SoundIds.Param.Impact } },
         { SoundIds.DoorLocked, new string[0] },
-        { SoundIds.DoorBlow, new[] { SoundIds.Param.Damage, SoundIds.Param.Stage, SoundIds.Param.DoorType } },
-        { SoundIds.DoorBlowCrack, new[] { SoundIds.Param.Stage, SoundIds.Param.DoorType } },
-        { SoundIds.DoorBreak, new string[0] },
+        { SoundIds.DoorBlow, new[] { SoundIds.Param.Damage, SoundIds.Param.Stage, SoundIds.Param.DoorType, SoundIds.Param.Occlusion, SoundIds.Param.Behind } },
+        { SoundIds.DoorBlowCrack, new[] { SoundIds.Param.Stage, SoundIds.Param.DoorType, SoundIds.Param.Occlusion, SoundIds.Param.Behind } },
+        { SoundIds.DoorBreak, new[] { SoundIds.Param.Occlusion, SoundIds.Param.Behind } },
         { SoundIds.DoorBrokenGrind, new string[0] },
         { SoundIds.DoorExitChainTug, new string[0] },
         { SoundIds.DoorExitChainDrop, new string[0] },
@@ -79,7 +79,7 @@ public static class FrontRoomsFmodVerify
         { SoundIds.WindowSashRailLand, new string[0] },
         { SoundIds.WindowFoilMagnet, new string[0] },
         { SoundIds.WindowFoilBlock, new string[0] },
-        { SoundIds.RelayWindowStep, new string[0] },
+        { SoundIds.RelayWindowStep, new[] { SoundIds.Param.Occlusion, SoundIds.Param.PathGain, SoundIds.Param.Behind } },
         { SoundIds.RunMainsDrop, new string[0] },
         { SoundIds.RunTransferRelay, new string[0] },
         { SoundIds.RunReset, new string[0] },
@@ -90,7 +90,7 @@ public static class FrontRoomsFmodVerify
         { SoundIds.KeyPickup, new string[0] },
         { SoundIds.RelayFootstep, new[] { SoundIds.Param.RelayGait, SoundIds.Param.Occlusion, SoundIds.Param.Dampness, SoundIds.Param.PathGain, SoundIds.Param.Behind } },
         { SoundIds.RelayPresence, new[] { SoundIds.Param.Proximity, SoundIds.Param.Occlusion } },
-        { SoundIds.RelayHum, new[] { SoundIds.Param.Occlusion, SoundIds.Param.PathGain } },
+        { SoundIds.RelayHum, new[] { SoundIds.Param.Occlusion, SoundIds.Param.PathGain, SoundIds.Param.Behind } },
         { SoundIds.RelayLockOn, new string[0] },
         { SoundIds.RelayLockOnShort, new string[0] },
         { SoundIds.RelayClicks, new string[0] },
@@ -147,7 +147,7 @@ public static class FrontRoomsFmodVerify
     };
 
     static readonly string[] Globals = { SoundIds.Param.Tension, SoundIds.Param.Zone, SoundIds.Param.Tier, SoundIds.Param.OldTube };
-    static readonly string[] Buses = { SoundIds.BusAmbience, SoundIds.BusSfx, SoundIds.BusMusic, SoundIds.BusSubjective, SoundIds.BusScreen, SoundIds.BusPhone };
+    static readonly string[] Buses = { SoundIds.BusAmbience, SoundIds.BusSfx, SoundIds.BusMusic, SoundIds.BusSubjective, SoundIds.BusScreen, SoundIds.BusPhone, SoundIds.BusReverb };
 
     [MenuItem("FrontRooms/Audio/Verify FMOD banks against code")]
     public static bool Verify()

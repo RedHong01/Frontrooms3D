@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{7b3bef5f-4402-4565-aea0-c781353e5c04}">
+		<property name="name">
+			<value>Groan</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{4583ccb5-0c2c-4595-9214-7bb8d7a5d888}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{4583ccb5-0c2c-4595-9214-7bb8d7a5d888}">
+		<property name="maximum">
+			<value>2</value>
+		</property>
+	</object>
+</objects>

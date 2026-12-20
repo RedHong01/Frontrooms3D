@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{86d8457d-8ff2-49c5-8582-8936b629096e}">
+		<property name="name">
+			<value>Behind</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{ce9eab5b-bffc-4cc6-9910-5a701eb61e71}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{ce9eab5b-bffc-4cc6-9910-5a701eb61e71}" />
+</objects>

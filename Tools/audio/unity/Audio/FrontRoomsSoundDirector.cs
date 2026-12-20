@@ -34,7 +34,7 @@ namespace FrontRooms.Audio
         const float FixtureStagger = .53f;
         // FrontRoomsRoomStream names its double door's pivots so (read-only to the audio layer).
         const string StreamLeftHinge = "double door left hinge", StreamRightHinge = "double door right hinge";
-        [SerializeField] float fixtureRadius = 10f;
+        [SerializeField] float fixtureRadius = 9f;   // Ambience/Fixture's max: no voice on a lamp it cannot sound (audit space-8)
 
         bool started, legacyRestored;
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -84,7 +84,7 @@ namespace FrontRooms.Audio
         Vector3 stopLimitPosition;
         float lastStressProgress;
 
-        readonly HashSet<int> seen = new HashSet<int>();
+        readonly HashSet<Transform> seen = new HashSet<Transform>();   // cleared per scene; no global id table grows (audit cost-2)
         readonly List<GameObject> roots = new List<GameObject>(32);
         readonly List<Transform> scan = new List<Transform>(4096);
 
@@ -232,12 +232,18 @@ namespace FrontRooms.Audio
         {
             seen.Clear();
             lamps.Clear(); lampMax.Clear(); lampPrev.Clear(); lampNextEvent.Clear(); lampRun.Clear(); lampUpAt.Clear();
+            lampCell.Clear(); lampVoicedPass.Clear(); lampCellMap = null;
             for (var i = 0; i < fixtureVoices; i++) fixtureLamp[i] = -1;
             listener = null;
             player = null;
             relayBody = null;
             nextDiscover = 0f;
             if (started) StartRoomTone();
+            if (FrontRoomsFmod.Ready)
+            {
+                try { RuntimeManager.GetBus(SoundIds.BusReverb).setMute(false); }   // a catch muted it (audit mix-4)
+                catch (System.Exception e) { Debug.LogWarning("[FrontRoomsAudio] reverb unmute: " + e.Message); }
+            }
         }
 
         void Update()
@@ -246,7 +252,7 @@ namespace FrontRooms.Audio
             FrontRoomsFmod.EnsureStarted();
             if (FrontRoomsFmod.Failed)
             {
-                // FMOD broke mid-session: give the sound back to the legacy Unity audio rather than go silent.
+                // FMOD broke mid-session: the sound is off from here (Unity's own audio is disabled in AudioManager; audit robust-1).
                 if (started && muteLegacyUnityAudio && !legacyRestored) { AudioListener.volume = 1f; legacyRestored = true; }
                 return;
             }
@@ -278,7 +284,19 @@ namespace FrontRooms.Audio
 #if FRONTROOMS_RELAY_V2
             UpdateHumStrain();
 #endif
-            UpdateStairwell(now);
+            // The pause screen holds the stairwell's clocks: no whistles queued on the paused AMB bus to burst at resume (audit lifecycle-4).
+            if (pausedNow) { if (stairPausedAt < 0f) stairPausedAt = now; }
+            else
+            {
+                if (stairPausedAt >= 0f)
+                {
+                    var held = now - stairPausedAt;
+                    nextWhistle += held;
+                    if (farSlamAt >= 0f) farSlamAt += held;
+                    stairPausedAt = -1f;
+                }
+                UpdateStairwell(now);
+            }
             UpdateExitCloser();
             if (stopLimitAt >= 0f && Time.time >= stopLimitAt)
             {
@@ -395,7 +413,7 @@ namespace FrontRooms.Audio
                 for (var i = 0; i < scan.Count; i++)
                 {
                     var t = scan[i];
-                    if (!seen.Add(FrontRoomsObjectId.Of(t))) continue;
+                    if (!seen.Add(t)) continue;
                     var name = t.name;
                     if (name.StartsWith("Door hinge"))
                         Attach(t, FrontRoomsDoorSound.Mode.Manual, 95f);
@@ -476,6 +494,42 @@ namespace FrontRooms.Audio
             if (Instance == null) Instance = this;
         }
 
+        // The lamps' voices (audit space-8, truth-6, lifecycle-3): only lamps in the listener's room set (the straight line alone when
+        // it stands where no room set is built: the start, X), each voice kept on its lamp while that lamp stays among the nearest, a lamp
+        // newly voiced starting from no reading (no phantom tick or strike), the level glided.
+        readonly List<GridCoord> lampCell = new List<GridCoord>(256);
+        readonly List<int> lampVoicedPass = new List<int>(256);
+        readonly List<GridCoord> roomCells = new List<GridCoord>(16);
+        readonly HashSet<GridCoord> roomSet = new HashSet<GridCoord>();
+        FrontRoomsMapWorld lampCellMap, roomMap;
+        GridCoord roomRoot;
+        int roomRevision = -1, fixturePass;
+        int[] voiceTarget;
+        bool[] nearestTaken;
+        float[] fixtureLevel;
+        const float FixtureLevelStep = .5f;   // per 0.2 s pass
+
+        bool InListenerRoom(int index)
+        {
+            if (map == null || roomSet.Count == 0) return true;
+            if (lampCellMap != map) { lampCell.Clear(); lampCellMap = map; }
+            while (lampCell.Count <= index) lampCell.Add(map.CellOf(lamps[lampCell.Count] != null ? lamps[lampCell.Count].transform.position : Vector3.zero));
+            return roomSet.Contains(lampCell[index]);
+        }
+
+        void RefreshRoomSet()
+        {
+            if (map == null || listener == null) { roomSet.Clear(); return; }
+            var root = map.CellOf(listener.position);
+            if (map == roomMap && root.x == roomRoot.x && root.y == roomRoot.y && map.PassageRevision == roomRevision) return;
+            roomMap = map;
+            roomRoot = root;
+            roomRevision = map.PassageRevision;
+            FrontRoomsWayfinding.RoomSet(map, root, roomCells);
+            roomSet.Clear();
+            foreach (var c in roomCells) roomSet.Add(c);
+        }
+
         void UpdateFixtures()
         {
             if (listener == null) return;
@@ -483,12 +537,21 @@ namespace FrontRooms.Audio
             var origin = listener.position;
             var found = 0;
             var r2 = fixtureRadius * fixtureRadius;
+            RefreshRoomSet();
+            fixturePass++;
+            if (voiceTarget == null || voiceTarget.Length != fixtureVoices)
+            {
+                voiceTarget = new int[fixtureVoices];
+                nearestTaken = new bool[fixtureVoices];
+                fixtureLevel = new float[fixtureVoices];
+            }
+            while (lampVoicedPass.Count < lamps.Count) lampVoicedPass.Add(int.MinValue);
             for (var i = 0; i < lamps.Count; i++)
             {
                 var lamp = lamps[i];
                 if (lamp == null) continue;
                 var d = (lamp.transform.position - origin).sqrMagnitude;
-                if (d > r2) continue;
+                if (d > r2 || !InListenerRoom(i)) continue;
                 // insertion into the fixed-size nearest list
                 var slot = found < nearest.Length ? found++ : nearest.Length;
                 if (slot == nearest.Length)
@@ -506,16 +569,30 @@ namespace FrontRooms.Audio
                 nearestDistance[slot] = d;
             }
 
+            // A voice keeps its lamp while that lamp is still among the nearest; a freed voice takes a lamp newly among them.
+            for (var n = 0; n < fixtureVoices; n++) { voiceTarget[n] = -1; nearestTaken[n] = false; }
+            for (var v = 0; v < fixtureVoices; v++)
+                for (var n = 0; n < found; n++)
+                    if (!nearestTaken[n] && fixtureLamp[v] >= 0 && nearest[n] == fixtureLamp[v]) { voiceTarget[v] = nearest[n]; nearestTaken[n] = true; break; }
+            for (int v = 0, n = 0; v < fixtureVoices; v++)
+            {
+                if (voiceTarget[v] >= 0) continue;
+                while (n < found && nearestTaken[n]) n++;
+                if (n < found) { voiceTarget[v] = nearest[n]; nearestTaken[n] = true; }
+            }
+
             for (var v = 0; v < fixtureVoices; v++)
             {
-                if (v >= found) { FrontRoomsFmod.Stop(ref fixtureVoice[v]); fixtureLamp[v] = -1; continue; }
-                var index = nearest[v];
+                if (voiceTarget[v] < 0) { FrontRoomsFmod.Stop(ref fixtureVoice[v]); fixtureLamp[v] = -1; continue; }
+                var index = voiceTarget[v];
                 var lamp = lamps[index];
+                if (fixtureLamp[v] >= 0 && fixtureLamp[v] != index) { FrontRoomsFmod.Stop(ref fixtureVoice[v]); fixtureLevel[v] = 0f; }   // to another lamp: fade there, no jump
                 var on = lamp.enabled && lamp.gameObject.activeInHierarchy;
                 var raw = on ? lamp.intensity : 0f;
                 if (raw > lampMax[index]) lampMax[index] = raw;
                 var level = Mathf.Clamp01(raw / lampMax[index]);
-                if (lampRun[index] && fixtureLamp[v] != index) lampPrev[index] = -1f;   // a Run! wrap newly voiced: nothing from a stale reading
+                if (lampVoicedPass[index] != fixturePass - 1) lampPrev[index] = -1f;   // newly voiced: nothing from a stale reading (audit truth-6)
+                lampVoicedPass[index] = fixturePass;
                 LampEvents(index, lamp.transform.position, level);
                 if (fixtureStarted[v] && FrontRoomsFmod.Finished(ref fixtureVoice[v])) fixtureStarted[v] = false;
                 if (!fixtureVoice[v].isValid())
@@ -525,6 +602,7 @@ namespace FrontRooms.Audio
                     if (!fixtureIdReady) { fixtureLevelId = FrontRoomsFmod.ParameterId(SoundIds.Fixture, SoundIds.Param.Level); fixtureIdReady = true; }
                     fixtureStartAt[v] = Time.unscaledTime + v * FixtureStagger;
                     fixtureStarted[v] = false;
+                    fixtureLevel[v] = 0f;
                 }
                 if (!fixtureStarted[v] && Time.unscaledTime >= fixtureStartAt[v])
                 {
@@ -532,7 +610,8 @@ namespace FrontRooms.Audio
                     fixtureStarted[v] = true;
                 }
                 fixtureLamp[v] = index;
-                fixtureVoice[v].setParameterByID(fixtureLevelId, level);
+                fixtureLevel[v] = Mathf.MoveTowards(fixtureLevel[v], level, FixtureLevelStep);
+                fixtureVoice[v].setParameterByID(fixtureLevelId, fixtureLevel[v]);
                 FrontRoomsFmod.Move(fixtureVoice[v], lamp.transform.position);
             }
         }
@@ -747,18 +826,25 @@ namespace FrontRooms.Audio
             }
         }
 
-        /// <summary>The k-th nearest voiced, lit lamp; the room set's centre stands in for the first when none is voiced.</summary>
+        /// <summary>The k-th lit lamp nearest the burst's centre, from all lamps within the fixtures' reach of it (the burst's own
+        /// lamps, not the four voiced ones; audit space-8); the centre stands in for the first when none is lit there.</summary>
         bool NearLamp(int k, Vector3 centre, out Vector3 at)
         {
             at = centre;
-            var found = 0;
-            for (var v = 0; v < fixtureVoices && fixtureLamp != null && v < fixtureLamp.Length; v++)
+            int best0 = -1, best1 = -1;
+            float d0 = float.MaxValue, d1 = float.MaxValue, r2 = fixtureRadius * fixtureRadius;
+            for (var i = 0; i < lamps.Count; i++)
             {
-                var i = fixtureLamp[v];
-                if (i < 0 || i >= lamps.Count || lamps[i] == null || !lamps[i].enabled) continue;
-                if (found++ == k) { at = lamps[i].transform.position; return true; }
+                var lamp = lamps[i];
+                if (lamp == null || !lamp.enabled || !lamp.gameObject.activeInHierarchy) continue;
+                var d = (lamp.transform.position - centre).sqrMagnitude;
+                if (d > r2) continue;
+                if (d < d0) { best1 = best0; d1 = d0; best0 = i; d0 = d; }
+                else if (d < d1) { best1 = i; d1 = d; }
             }
-            return k == 0 && found == 0;
+            var pick = k == 0 ? best0 : k == 1 ? best1 : -1;
+            if (pick >= 0) { at = lamps[pick].transform.position; return true; }
+            return k == 0;
         }
 
         void StartBallast(Vector3 centre)
@@ -825,6 +911,24 @@ namespace FrontRooms.Audio
             relay.DoorWalled += OnRelayDoorWalled;
 #endif
             if (relayBody != null) { relayBody.hunter = relay; relayBody.map = map; relayBody.Unhush(); }
+            ResetTension();
+            if (FrontRoomsFmod.Ready)
+            {
+                try { RuntimeManager.GetBus(SoundIds.BusReverb).setMute(false); }   // muted by the last catch (audit mix-4)
+                catch (System.Exception e) { Debug.LogWarning("[FrontRoomsAudio] reverb unmute: " + e.Message); }
+            }
+        }
+
+        /// <summary>A catch or a new run: no danger beat carried into the next try (audit lifecycle-2).</summary>
+        void ResetTension()
+        {
+            tension = .05f;
+            FrontRoomsFmod.SetGlobal(SoundIds.Param.Tension, tension);
+            groan = groanSent = 0f;
+#if FRONTROOMS_RELAY_V2
+            strain = 0f;
+            strainSent = -1f;
+#endif
         }
 
         /// <summary>Run voices and parameter ids, created once FMOD is ready (and again after a catch).</summary>
@@ -953,9 +1057,8 @@ namespace FrontRooms.Audio
         // RELAY 5 / C12: the Relay's 0.6 s frame step over a broken or pried window, the player's climb in time.
         void OnRelayWindowStepped(Vector3 crossing)
         {
-            if (!FrontRoomsFmod.Ready || caught) return;
-            FrontRoomsFmod.OneShot(SoundIds.RelayWindowStep, crossing + Vector3.up * .9f);
-            Cap("[IT CLIMBS THROUGH A WINDOW]", crossing, 30f);
+            if (!FrontRoomsFmod.Ready || caught || relayBody == null) return;
+            relayBody.WindowStep(crossing);   // heard as its steps are, words in the near half (audit space-2, relay-2)
         }
 
         // Run! B rooms (游戏视觉's FrontRoomsRunRig, CR-S3; inert until runRooms is on): each built rig's devices, at their own
@@ -1006,8 +1109,11 @@ namespace FrontRooms.Audio
         {
             // The leaf is off its hinges now: its motion is the break, not a door being opened.
             FrontRoomsDoorSound.MarkBroken(position);
-            FrontRoomsFmod.OneShot(SoundIds.DoorBreak, position);
-            Cap("[DOOR BREAKS]", position, 40f);
+            if (RelayHeard(position, out var heard, out var occlusion, out var db, out var behind, out var metres))
+            {
+                FrontRoomsFmod.OneShot(SoundIds.DoorBreak, heard, SoundIds.Param.Occlusion, occlusion, SoundIds.Param.Behind, behind, volumeDb: db);
+                if (metres <= 40f) FrontRoomsFmod.Caption("[DOOR BREAKS]", heard);
+            }
             // The pivots shear now (Door/Break); the leaf reaches the wall after the throw.
             stopLimitPosition = position;
             stopLimitAt = Time.time + FrontRoomsShotTimings.DoorBreak.ThrowSeconds;
@@ -1255,6 +1361,8 @@ namespace FrontRooms.Audio
 
         /// <summary>The stairwell while the listener is in X: air through the far door's gap, now and then a whistle at it, and at
         /// most once per stairwell a door shutting far below (research: the sound picks audit, sections 07, 08).</summary>
+        float stairPausedAt = -1f;
+
         void UpdateStairwell(float now)
         {
             var inside = !caught && ListenerInSafeZone();
@@ -1338,17 +1446,36 @@ namespace FrontRooms.Audio
                 : relay != null && relay.BlowIndex >= 0 && relay.BlowCount > 0 ? FrontRoomsDoorBreakVisual.StageOf(relay.BlowIndex, relay.BlowCount)
                 : Mathf.Clamp(blowCount - 1, 0, 4);
             var type = shown != null && shown.Steel ? 1f : 0f;
-            FrontRoomsFmod.OneShot(SoundIds.DoorBlow, position, SoundIds.Param.Damage, damage, SoundIds.Param.Stage, stage, SoundIds.Param.DoorType, type);
+            if (!RelayHeard(position, out var heard, out var occlusion, out var db, out var behind, out var metres)) return;
+            FrontRoomsFmod.OneShot(SoundIds.DoorBlow, heard, SoundIds.Param.Damage, damage, SoundIds.Param.Stage, stage, SoundIds.Param.DoorType, type,
+                volumeDb: db, p4: SoundIds.Param.Occlusion, v4: occlusion, p5: SoundIds.Param.Behind, v5: behind);
             if (shown == null && stage >= 2)
-                FrontRoomsFmod.OneShot(SoundIds.DoorBlowCrack, position, SoundIds.Param.Stage, stage, SoundIds.Param.DoorType, type);
-            Cap("[DOOR BLOWS]", position, 36f);
+                FrontRoomsFmod.OneShot(SoundIds.DoorBlowCrack, heard, SoundIds.Param.Stage, stage, SoundIds.Param.DoorType, type,
+                    SoundIds.Param.Occlusion, occlusion, volumeDb: db, p4: SoundIds.Param.Behind, v4: behind);
+            if (metres <= 36f) FrontRoomsFmod.Caption("[DOOR BLOWS]", heard);   // by the path heard, not straight metres
         }
 
         // The picture's new stage, on its swap frame (the hit-stop of D1, D2 and FINAL). 5 is the break, which has its own event.
         void OnDoorStageChanged(FrontRoomsMapWorld.Door door, int stage, bool steel)
         {
             if (door == null || stage < 2 || stage > 4) return;
-            FrontRoomsFmod.OneShot(SoundIds.DoorBlowCrack, door.position, SoundIds.Param.Stage, stage, SoundIds.Param.DoorType, steel ? 1f : 0f);
+            if (!RelayHeard(door.position, out var heard, out var occlusion, out var db, out var behind, out _)) return;
+            FrontRoomsFmod.OneShot(SoundIds.DoorBlowCrack, heard, SoundIds.Param.Stage, stage, SoundIds.Param.DoorType, steel ? 1f : 0f,
+                SoundIds.Param.Occlusion, occlusion, volumeDb: db, p4: SoundIds.Param.Behind, v4: behind);
+        }
+
+        /// <summary>A door the Relay strikes or breaks, heard by its path (FrontRoomsRelaySound.HeardWorld; audit truth-5, space-2,
+        /// space-3, space-9): the struck leaf itself is left out of the muffle. No Relay sound component: where it is, as before.</summary>
+        bool RelayHeard(Vector3 at, out Vector3 heard, out float occlusion, out float db, out float behind, out float metres)
+        {
+            if (relayBody == null)
+            {
+                heard = at;
+                occlusion = db = behind = 0f;
+                metres = listener != null ? Vector3.Distance(listener.position, at) : 0f;
+                return true;
+            }
+            return relayBody.HeardWorld(at, FrontRoomsRelaySound.ShutLeafCost, out heard, out occlusion, out db, out behind, out metres);
         }
 
         // C10 (RELAY §13 items 1 and 2): no 2D Hunt/Search/Chase/Lost stingers and no release clicks. They said
@@ -1382,7 +1509,7 @@ namespace FrontRooms.Audio
         void OnRelayAlmostSeen(Vector3 position)
         {
             if (!FrontRoomsFmod.Ready || caught || relayBody == null) return;
-            if (relayBody.Scuff(position, "relay almost saw the player")) FrontRoomsFmod.Caption("[IT STOPS AND TURNS]", position);
+            if (relayBody.Scuff(position, "relay almost saw the player", out var heard)) FrontRoomsFmod.Caption("[IT STOPS AND TURNS]", heard);   // where it was heard (audit space-1)
         }
 
         /// <summary>
@@ -1523,9 +1650,15 @@ namespace FrontRooms.Audio
             FrontRoomsFmod.Stop(ref heartbeat, true);
             FrontRoomsFmod.Stop(ref windowStress, true);
             FrontRoomsFmod.Stop(ref sashStrain, true);
-            RuntimeManager.GetBus(SoundIds.BusSfx).stopAllEvents(STOP_MODE.IMMEDIATE);
-            RuntimeManager.GetBus(SoundIds.BusAmbience).stopAllEvents(STOP_MODE.IMMEDIATE);
-            RuntimeManager.GetBus(SoundIds.BusMusic).stopAllEvents(STOP_MODE.IMMEDIATE);
+            try
+            {
+                RuntimeManager.GetBus(SoundIds.BusSfx).stopAllEvents(STOP_MODE.IMMEDIATE);
+                RuntimeManager.GetBus(SoundIds.BusAmbience).stopAllEvents(STOP_MODE.IMMEDIATE);
+                RuntimeManager.GetBus(SoundIds.BusMusic).stopAllEvents(STOP_MODE.IMMEDIATE);
+                RuntimeManager.GetBus(SoundIds.BusReverb).setMute(true);   // the tails stop with the cut (audit mix-4)
+            }
+            catch (System.Exception e) { Debug.LogWarning("[FrontRoomsAudio] catch cut: " + e.Message); }   // audit robust-1
+            ResetTension();
             // Under the ring, the catch itself (Red's mix, 2026-12-19): a contactor and a hand on the coat, on the one bus the cut leaves.
             // A broken door thrown at the player is no hand (CaughtHow DoorThrown).
             if (relay == null || relay.CaughtHow != FrontRoomsCaughtHow.DoorThrown) 
