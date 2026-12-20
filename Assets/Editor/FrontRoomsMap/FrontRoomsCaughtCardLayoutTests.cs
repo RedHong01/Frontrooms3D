@@ -22,6 +22,14 @@ using UnityEngine.UI;
 /// screen centre for every n), ESC 2's deal (the stats, the log lines, then TRY AGAIN with the marker and the chip; the pause
 /// card unchanged), and overlayText's own size: the caught card lays its text at CaughtTextSize, its smallest row, and every
 /// other card's text puts the dressed size back (SetCaughtCardText, SetOverlayText).
+/// The HUD's centred content frame (FrontRooms3DGame.HudContentFrame; Red 2026-12-11 22:5x, a "Centered Content Container" on
+/// very wide views), on a stand-in canvas (RectTransforms only, no Canvas, its world space in screen px as an overlay canvas's):
+/// HudFramePixels for 14 views against the info design line's numbers and the raised phone's own edge (FrontRoomsPhoneView.
+/// DeskRight, by reflection); the frame and its twin in 'Menu' as the game lays them (NewHudFrame, FitHudFrame) on the pixels to
+/// 0.01 px, exactly the canvas at 16:9 and narrower and 1920 units wide on a 1080-unit canvas wider; every moved piece of the HUD
+/// (BuildHud's desktop anchors, offsets and sizes) on the same screen rect as on the canvas itself at 1920 x 1080, 1920 x 1200,
+/// 1280 x 720 and 1280 x 1024, and wider (2560 x 1080, 3840 x 1080, 3440 x 1440, 5120 x 1440) inside the frame as a 16:9 view of
+/// the frame's size lays it, where the edge-anchored ones stood outside it on the canvas; full-screen layers still cover the view.
 /// Then Unity's own layout (a TextGenerator on Bayon with overlayText's settings, read as FrontRooms3DGame.MenuLineSlots reads
 /// it): a control showing Unity's rule (a row under the Text's own size is laid as tall as the Text's own size: the pause
 /// card's 13-size legend slot at 20, 36 tall in the s16 capture), every row of the caught text laid at its own size at
@@ -303,6 +311,136 @@ public static class FrontRoomsCaughtCardLayoutTests
             }
         });
 
+        // The HUD's centred content frame (FrontRooms3DGame.HudContentFrame), on a stand-in canvas: no scene, no game, no Canvas.
+        Check("the HUD content frame (HudFramePixels): the whole view at 16:9 and narrower, the centred 16:9 of the view's height wider, its right edge the raised phone's (FrontRoomsPhoneView.DeskRight), its middle the screen's, for 14 views", () =>
+        {
+            var deskRight = typeof(FrontRoomsPhoneView).GetMethod("DeskRight", Statics);
+            if (deskRight == null) return false;
+            var ok = true;
+            foreach (var c in FrameCases)
+            {
+                var f = FrontRooms3DGame.HudFramePixels(c[0], c[1]);
+                var phone = (float)deskRight.Invoke(null, new object[] { new Vector2(c[0], c[1]), new Rect(0f, 0f, c[0], c[1]) });
+                var good = f.xMin == c[2] && f.xMax == c[3] && f.yMin == 0 && f.height == c[1] && f.xMin + f.xMax == c[0] && phone == f.xMax;
+                if (!good)
+                    Debug.LogError("[CaughtCardLayoutTests] frame " + c[0] + " x " + c[1] + ": " + f.xMin + " to " + f.xMax + " (height " + f.height
+                        + "), the phone's edge " + phone + "; expected " + c[2] + " to " + c[3]);
+                ok &= good;
+            }
+            return ok;
+        });
+
+        Check("the frame and its twin in 'Menu', made and laid as the game does (NewHudFrame, FitHudFrame), stand on those pixels to 0.01 px: exactly the canvas at 16:9 and narrower (anchors 0 to 1, no offsets), 1920 units wide on the 1080-unit canvas of every wider view", () =>
+        {
+            var ok = true;
+            foreach (var view in FrameViews)
+            {
+                var canvas = StandInCanvas(view);
+                try
+                {
+                    var frame = StandInFrame(canvas, view);
+                    var menu = StandInLayer(canvas, "Menu", new Vector2(.5f, .5f));
+                    var menuFrame = StandInFrame(menu, view);
+                    var px = FrontRooms3DGame.HudFramePixels(view.x, view.y);
+                    var r = ScreenRect(frame);
+                    var good = Near(r.xMin, px.xMin, .01f) && Near(r.xMax, px.xMax, .01f) && Near(r.yMin, 0f, .01f) && Near(r.yMax, view.y, .01f)
+                        && SameRect(ScreenRect(menuFrame), r, .01f);
+                    if (px.xMin == 0)
+                        good &= frame.anchorMin == Vector2.zero && frame.anchorMax == Vector2.one && frame.offsetMin == Vector2.zero && frame.offsetMax == Vector2.zero
+                            && SameRect(frame.rect, canvas.rect, .0001f);
+                    else
+                        good &= Mathf.Abs(frame.rect.width - 1920f) < (px.width * 9 == px.height * 16 ? .01f : 2f) && Near(frame.rect.height, 1080f, .01f);
+                    if (!good)
+                        Debug.LogError("[CaughtCardLayoutTests] frame on a " + view.x + " x " + view.y + " canvas: " + Px(r) + " px, " + frame.rect.width.ToString("0.###")
+                            + " x " + frame.rect.height.ToString("0.###") + " units; the rule's " + px.xMin + " to " + px.xMax);
+                    ok &= good;
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(canvas.gameObject);
+                }
+            }
+            return ok;
+        });
+
+        Check("every moved piece of the HUD keeps its screen rect to 0.001 px at 1920 x 1080, 1920 x 1200, 1280 x 720 and 1280 x 1024, and wider stands inside the frame where a 16:9 view of the frame's size puts it (to 0.01 px), while the edge-anchored ones stood outside it on the canvas", () =>
+        {
+            var ok = true;
+            foreach (var view in FrameViews)
+            {
+                var px = FrontRooms3DGame.HudFramePixels(view.x, view.y);
+                var wide = px.xMin > 0;
+                // Wider than 16:9 with a whole 16:9 frame: the frame's own size as a view, laid on the canvas as before (the frame shows it).
+                var exact = wide && px.width * 9 == px.height * 16;
+                var canvas = StandInCanvas(view);
+                var frameView = exact ? StandInCanvas(new Vector2Int(px.width, px.height)) : null;
+                try
+                {
+                    var frame = StandInFrame(canvas, view);
+                    var menu = StandInLayer(canvas, "Menu", new Vector2(.5f, .5f));
+                    var menuFrame = StandInFrame(menu, view);
+                    var frameViewMenu = exact ? StandInLayer(frameView, "Menu", new Vector2(.5f, .5f)) : null;
+                    var frameRect = ScreenRect(frame);
+                    var outside = 0;
+                    foreach (var p in MovedPieces)
+                    {
+                        var before = ScreenRect(p.Place(p.Menu ? menu : canvas));
+                        var after = ScreenRect(p.Place(p.Menu ? menuFrame : frame));
+                        bool good;
+                        if (!wide) good = SameRect(after, before, .001f);
+                        else
+                        {
+                            good = Inside(after, frameRect, .01f);
+                            if (exact)
+                            {
+                                var asView = ScreenRect(p.Place(p.Menu ? frameViewMenu : frameView));
+                                good &= SameRect(after, new Rect(asView.x + px.xMin, asView.y, asView.width, asView.height), .01f);
+                            }
+                            if (p.EdgeAnchored && !Inside(before, frameRect, .01f)) outside++;
+                        }
+                        if (!good)
+                            Debug.LogError("[CaughtCardLayoutTests] " + p.Name + " on " + view.x + " x " + view.y + ": " + Px(after) + " in the frame "
+                                + Px(frameRect) + ", " + Px(before) + " on the canvas");
+                        ok &= good;
+                    }
+                    // The control: on a wider view the canvas's own edges put the edge-anchored pieces (the room, the threat, the key panel) outside the frame.
+                    if (wide && outside != EdgeAnchoredCount)
+                    {
+                        Debug.LogError("[CaughtCardLayoutTests] " + view.x + " x " + view.y + ": " + outside + " of " + EdgeAnchoredCount + " edge-anchored pieces stood outside the frame on the canvas");
+                        ok = false;
+                    }
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(canvas.gameObject);
+                    if (frameView != null) UnityEngine.Object.DestroyImmediate(frameView.gameObject);
+                }
+            }
+            return ok;
+        });
+
+        Check("the full-screen layers stay on the canvas and cover the view to 0.01 px at every size: 'Menu' (the paper wash) and a full-canvas layer pivoted at its corner (the key HUD's panel root)", () =>
+        {
+            var ok = true;
+            foreach (var view in FrameViews)
+            {
+                var canvas = StandInCanvas(view);
+                try
+                {
+                    var whole = new Rect(0f, 0f, view.x, view.y);
+                    var good = SameRect(ScreenRect(StandInLayer(canvas, "Menu", new Vector2(.5f, .5f))), whole, .01f)
+                        && SameRect(ScreenRect(StandInLayer(canvas, "KeyHud / Panel", Vector2.zero)), whole, .01f);
+                    if (!good) Debug.LogError("[CaughtCardLayoutTests] a full-screen layer does not cover " + view.x + " x " + view.y);
+                    ok &= good;
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(canvas.gameObject);
+                }
+            }
+            return ok;
+        });
+
         // Unity's own layout of the card's text, on the game's own font.
         var bayon = Resources.Load<Font>("Fonts/Bayon-Regular");
 
@@ -557,4 +695,161 @@ public static class FrontRoomsCaughtCardLayoutTests
         if (!ok) throw new Exception("[CaughtCardLayoutTests] FAIL: " + name + hint);
         Debug.Log("[CaughtCardLayoutTests] ok: " + name);
     }
+
+    // ---------- the HUD content frame on a stand-in canvas ----------
+
+    // View w, view h, then the frame's left and right edges in px (the info design line's PHONE_SCREEN_SPEC section 3.3: the
+    // phone's right edge, floor((9 w + 16 h) / 18) on a view wider than 16:9): 16:9, 16:10, 5:4 and an upright tablet stay whole;
+    // 21:9, 32:9 and their odd neighbours (a pixel short or over) take the centred 16:9 of the view's height.
+    static readonly int[][] FrameCases =
+    {
+        new[] { 1920, 1080, 0, 1920 }, new[] { 1920, 1200, 0, 1920 }, new[] { 1280, 720, 0, 1280 }, new[] { 2560, 1440, 0, 2560 },
+        new[] { 3840, 2160, 0, 3840 }, new[] { 1280, 1024, 0, 1280 }, new[] { 1024, 1366, 0, 1024 }, new[] { 2560, 1080, 320, 2240 },
+        new[] { 3440, 1440, 440, 3000 }, new[] { 3840, 1080, 960, 2880 }, new[] { 5120, 1440, 1280, 3840 }, new[] { 2560, 1079, 321, 2239 },
+        new[] { 2561, 1080, 321, 2240 }, new[] { 1920, 1079, 1, 1919 },
+    };
+
+    // The views the layout rows lay: four that keep the whole canvas, four wider ones whose frame is a whole 16:9, and an odd one.
+    static readonly Vector2Int[] FrameViews =
+    {
+        new Vector2Int(1920, 1080), new Vector2Int(1920, 1200), new Vector2Int(1280, 720), new Vector2Int(1280, 1024),
+        new Vector2Int(2560, 1080), new Vector2Int(3840, 1080), new Vector2Int(3440, 1440), new Vector2Int(5120, 1440),
+        new Vector2Int(2560, 1079),
+    };
+
+    // A moved piece of the desktop HUD as BuildHud lays it: per level, outermost first, its anchor (its pivot too, as
+    // TypographyGroup, Panel and Text set both), its position and its size, in threes. Menu: it stands in 'Menu''s content frame;
+    // EdgeAnchored: it hangs from a side of the screen (the room and threat typography, the key panel), the rest from the middle.
+    sealed class Piece
+    {
+        public string Name;
+        public bool Menu, EdgeAnchored;
+        public Vector2[] Levels;
+
+        // The piece built under <paramref name="parent"/>, each level as BuildHud sets it; the innermost level back.
+        public RectTransform Place(RectTransform parent)
+        {
+            var at = parent;
+            for (var i = 0; i + 2 < Levels.Length; i += 3)
+            {
+                var go = new GameObject("HUD FRAME TEST / " + Name, typeof(RectTransform)) { hideFlags = HideFlags.HideAndDontSave };
+                var rt = (RectTransform)go.transform;
+                rt.SetParent(at, false);
+                rt.anchorMin = Levels[i];
+                rt.anchorMax = Levels[i];
+                rt.pivot = Levels[i];
+                rt.anchoredPosition = Levels[i + 1];
+                rt.sizeDelta = Levels[i + 2];
+                at = rt;
+            }
+            return at;
+        }
+    }
+
+    static Piece Hud(string name, bool edge, params Vector2[] levels) => new Piece { Name = name, EdgeAnchored = edge, Levels = levels };
+
+    static Piece Card(string name, params Vector2[] levels) => new Piece { Name = name, Menu = true, Levels = levels };
+
+    static Vector2 V(float x, float y) => new Vector2(x, y);
+
+    // BuildHud's desktop numbers (FrontRooms3DGame.BuildHud, BuildDesktopMenu), the pieces and one child of each.
+    static readonly Piece[] MovedPieces =
+    {
+        Hud("Room typography", true, V(0f, 1f), V(72f, -72f), V(505f, 144f)),
+        Hud("Room typography / Room", true, V(0f, 1f), V(72f, -72f), V(505f, 144f), V(0f, 1f), V(24f, -44f), V(505f, 72f)),
+        Hud("Threat typography", true, V(1f, 1f), V(-72f, -72f), V(720f, 144f)),
+        Hud("Threat typography / Threat state", true, V(1f, 1f), V(-72f, -72f), V(720f, 144f), V(1f, 1f), V(-24f, -18f), V(660f, 40f)),
+        Hud("Context panel (the flash line)", false, V(.5f, 0f), V(0f, 72f), V(920f, 120f)),
+        Hud("Context panel / Context", false, V(.5f, 0f), V(0f, 72f), V(920f, 120f), V(.5f, .5f), V(10f, 0f), V(820f, 72f)),
+        Hud("HUD / Captions", false, V(.5f, 0f), V(0f, 208f), V(920f, 50f)),
+        Hud("HUD / Crosshair", false, V(.5f, .5f), V(0f, 0f), V(32f, 32f)),
+        Hud("HUD / Crosshair / Key prompt", false, V(.5f, .5f), V(0f, 0f), V(32f, 32f), V(.5f, .5f), V(0f, -45f), V(720f, 26f)),
+        Hud("HUD / Key", true, V(0f, 0f), V(72f, 118f), V(147f, 22f)),
+        Hud("HUD / Key / Key label", true, V(0f, 0f), V(72f, 118f), V(147f, 22f), V(0f, 0f), V(54f, 0f), V(110f, 22f)),
+        Hud("Title legend", false, V(.5f, .5f), V(0f, -168f), V(1440f, 24f)),
+        Card("Menu text (the pause and caught cards)", V(.5f, .5f), V(0f, 30f), V(1440f, 760f)),
+        Card("Menu stats (a card line on its slot)", V(.5f, .5f), V(0f, 30f + 60f), V(1440f, 36f)),
+        Card("Display settings (the old settings card)", V(.5f, .5f), V(0f, 0f), V(920f, 720f)),
+        Card("FrontRooms brand logo", V(.5f, .5f), V(0f, 0f), V(965f, 192f)),
+    };
+
+    static int EdgeAnchoredCount
+    {
+        get
+        {
+            var n = 0;
+            foreach (var p in MovedPieces)
+                if (p.EdgeAnchored) n++;
+            return n;
+        }
+    }
+
+    // CanvasScaler's ScaleWithScreenSize factor for the view (reference 1920 x 1080; match 1 above 16:9, else 0.5, as
+    // FrontRooms3DGame.UpdateHudMatch sets it): 2 ^ lerp(log2(w / 1920), log2(h / 1080), match).
+    static float HudScale(Vector2Int view)
+    {
+        var match = (long)view.x * 9 > (long)view.y * 16 ? 1f : .5f;
+        return Mathf.Pow(2f, Mathf.Lerp(Mathf.Log(view.x / 1920f, 2f), Mathf.Log(view.y / 1080f, 2f), match));
+    }
+
+    // The HUD canvas of a view as an overlay canvas lays it, without a Canvas: its rect the view over the scale factor, scaled by
+    // it, centred on the view, so its world space is the view's px (y up from the bottom-left corner).
+    static RectTransform StandInCanvas(Vector2Int view)
+    {
+        var go = new GameObject("HUD FRAME TEST / canvas " + view.x + " x " + view.y, typeof(RectTransform)) { hideFlags = HideFlags.HideAndDontSave };
+        var rt = (RectTransform)go.transform;
+        var s = HudScale(view);
+        rt.anchorMin = new Vector2(.5f, .5f);
+        rt.anchorMax = new Vector2(.5f, .5f);
+        rt.pivot = new Vector2(.5f, .5f);
+        rt.sizeDelta = new Vector2(view.x / s, view.y / s);
+        rt.localScale = new Vector3(s, s, 1f);
+        rt.position = new Vector3(view.x * .5f, view.y * .5f, 0f);
+        return rt;
+    }
+
+    // A content frame made and laid by the game's own code (FrontRooms3DGame.NewHudFrame, FitHudFrame) for the view.
+    static RectTransform StandInFrame(RectTransform parent, Vector2Int view)
+    {
+        var make = typeof(FrontRooms3DGame).GetMethod("NewHudFrame", Statics);
+        var fit = typeof(FrontRooms3DGame).GetMethod("FitHudFrame", Statics);
+        if (make == null) throw new MissingMemberException("FrontRooms3DGame", "NewHudFrame");
+        if (fit == null) throw new MissingMemberException("FrontRooms3DGame", "FitHudFrame");
+        var frame = (RectTransform)make.Invoke(null, new object[] { parent, "HUD FRAME TEST / frame" });
+        frame.gameObject.hideFlags = HideFlags.HideAndDontSave;
+        fit.Invoke(null, new object[] { frame, view.x, view.y });
+        return frame;
+    }
+
+    // A full-screen layer on <paramref name="parent"/>: anchors 0 to 1, no offsets, pivoted at <paramref name="pivot"/> ('Menu' in
+    // the middle, the key HUD's panel root at its corner).
+    static RectTransform StandInLayer(RectTransform parent, string name, Vector2 pivot)
+    {
+        var go = new GameObject("HUD FRAME TEST / " + name, typeof(RectTransform)) { hideFlags = HideFlags.HideAndDontSave };
+        var rt = (RectTransform)go.transform;
+        rt.SetParent(parent, false);
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.pivot = pivot;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
+        return rt;
+    }
+
+    static readonly Vector3[] frameCorners = new Vector3[4];
+
+    // A RectTransform's rect in the stand-in's world space: the view's px, y up.
+    static Rect ScreenRect(RectTransform rt)
+    {
+        rt.GetWorldCorners(frameCorners);
+        return Rect.MinMaxRect(frameCorners[0].x, frameCorners[0].y, frameCorners[2].x, frameCorners[2].y);
+    }
+
+    static bool SameRect(Rect a, Rect b, float tolerance) =>
+        Near(a.xMin, b.xMin, tolerance) && Near(a.xMax, b.xMax, tolerance) && Near(a.yMin, b.yMin, tolerance) && Near(a.yMax, b.yMax, tolerance);
+
+    static bool Inside(Rect a, Rect outer, float tolerance) =>
+        a.xMin >= outer.xMin - tolerance && a.xMax <= outer.xMax + tolerance && a.yMin >= outer.yMin - tolerance && a.yMax <= outer.yMax + tolerance;
+
+    static string Px(Rect r) => r.xMin.ToString("0.###") + "-" + r.xMax.ToString("0.###") + " x " + r.yMin.ToString("0.###") + "-" + r.yMax.ToString("0.###");
 }

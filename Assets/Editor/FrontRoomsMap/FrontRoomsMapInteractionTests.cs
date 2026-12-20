@@ -8606,6 +8606,32 @@ public static partial class FrontRoomsMapInteractionTests
             var chasing = noCatch.State == HunterState.Chase;
             for (var i = 0; i < 60 && noCatch.State == HunterState.Chase; i++) Step(noCatch, close);
             Check(chasing && !missed, label + "in a chase with neither sight nor touch (sightRange 0) it never catches a player 0.3 m off (" + !missed + ")");
+
+            // L1 (the interaction line's clip sub-chat, interaction_clip, 12-19): the catch stands off at catchDistance. The catcher above caught 0.3 m
+            // off (its step began inside), so its root went out to it. A frame hitch: a full-speed chase 1.5 m off, then one 0.333 s
+            // tick (the desktop's maximumDeltaTime) whose step would end well inside: the root stands exactly that far off, on its way in.
+            var cd = new FrontRoomsHunterTuning().catchDistance;
+            var standOff = Flat(catcher.Position - close);
+            Check(caught && Mathf.Abs(standOff - cd) <= .01f,
+                label + "L1: the catch 0.3 m off stands the root " + standOff.ToString("0.000", inv) + " m from the feet (catchDistance " + cd.ToString("0.0", inv) + ")");
+            var hitchFeet = line0 + dir * Mathf.Min(lineMetres - .5f, 10f);
+            var hitch = New(new FrontRoomsHunterTuning { sightRange = 12f }, 401, line0, dir, true);
+            var hitchCaught = false;
+            hitch.Caught += () => hitchCaught = true;
+            ToChase(hitch, hitchFeet);
+            for (var i = 0; i < 600 && !hitchCaught && Flat(hitch.Position - hitchFeet) > 1.5f; i++) Step(hitch, hitchFeet);
+            var hitchFrom = Flat(hitch.Position - hitchFeet);
+            var hitchState = hitch.State;
+            if (!hitchCaught)
+            {
+                hitch.Tick(1f / 3f, hitchFeet, hitchFeet + up, Vector3.forward);
+                world.TickDoorsForTools(1f / 3f);
+                Physics.SyncTransforms();
+            }
+            var hitchStand = Flat(hitch.Position - hitchFeet);
+            Check(hitchCaught && hitchFrom > cd && Mathf.Abs(hitchStand - cd) <= .01f,
+                label + "L1: a 0.333 s hitch from " + hitchFrom.ToString("0.00", inv) + " m off (" + hitchState + ") catches (" + hitchCaught + ") and stands the root "
+                + hitchStand.ToString("0.000", inv) + " m from the feet, not inside " + cd.ToString("0.0", inv));
         }
 
         // 9. Re-acquisition and "encounter" = one visit.

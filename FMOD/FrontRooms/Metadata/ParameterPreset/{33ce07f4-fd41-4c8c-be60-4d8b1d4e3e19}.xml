@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{33ce07f4-fd41-4c8c-be60-4d8b1d4e3e19}">
+		<property name="name">
+			<value>Impact</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{7eb6917a-b4b9-4245-998a-5c4e3b5dbc6c}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{7eb6917a-b4b9-4245-998a-5c4e3b5dbc6c}" />
+</objects>

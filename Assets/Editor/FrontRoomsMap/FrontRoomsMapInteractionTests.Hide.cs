@@ -66,6 +66,7 @@ public static partial class FrontRoomsMapInteractionTests
     {
         HidePlacementRows(roots);
         HideLouvreRow(roots);
+        HideStandRow(roots);
 #if FRONTROOMS_RELAY_V2
         HideRelayRows(roots);
 #endif
@@ -104,6 +105,126 @@ public static partial class FrontRoomsMapInteractionTests
             + away.ToString("0.000", inv) + " m away, and the near plane's corners reach " + hideReach.ToString("0.000", inv) + " m at the hide's clip ("
             + FrontRooms3DGame.HideClosetNearClip.ToString("0.00", inv) + " m, 32:9, any look; the game's 0.06 m would reach " + gameReach.ToString("0.000", inv) + " m)");
     }
+
+    // ---------- The stand height after a hide (12-19) ----------
+
+    // The game's own EndHide on its body (a controller as FrontRooms3DGame makes it) over a floor: the body comes back where a walked
+    // body rests, from the first frame on, and the first step after it lifts it by nothing (put on the floor itself, as before, it
+    // stood 3 cm low until a step lifted it).
+    static void HideStandRow(List<GameObject> roots)
+    {
+        const string label = "hide stand: ";
+        var inv = CultureInfo.InvariantCulture;
+        var holder = new GameObject("MAP INTERACTION TEST / hide stand") { hideFlags = HideFlags.DontSave };
+        roots.Add(holder);
+        // near the origin, below everything: a 20 m floor, its top at y -600
+        holder.transform.position = new Vector3(0f, -600f, 0f);
+        var floor = holder.AddComponent<BoxCollider>();
+        floor.center = new Vector3(0f, -.5f, 0f);
+        floor.size = new Vector3(20f, 1f, 20f);
+        var body = new GameObject("body");
+        body.transform.SetParent(holder.transform, false);
+        var cc = body.AddComponent<CharacterController>();
+        cc.height = ModuleUnits.PlayerHeight;
+        cc.radius = ModuleUnits.PlayerRadius;
+        cc.center = new Vector3(0f, ModuleUnits.PlayerHeight * .5f, 0f);
+        cc.stepOffset = .3f;
+        cc.skinWidth = .03f;
+        Physics.SyncTransforms();
+        var floorY = holder.transform.position.y;
+        var stand = holder.transform.position + new Vector3(0f, 0f, 2f);
+        var spot = new FrontRoomsHideSpot(0, FrontRoomsHideKind.Closet, new GridCoord(0, 0), new GridCoord(0, 0), stand, stand - Vector3.forward,
+            Vector3.forward, FrontRoomsHideSpots.ClosetEyeHeight, new Bounds(stand, Vector3.one), "stand row");
+        // walked there: 0.5 s at the game's walk, then still
+        HideStandPut(cc, stand - Vector3.forward * 2f);
+        HideStandMoves(cc, 15, Vector3.forward * 3.2f);
+        var walked = HideStandMoves(cc, 15, Vector3.zero) - floorY;
+        // the game's EndHide, on a game component that never woke (made on an inactive object, as the Relay rows' noise check makes
+        // one): the body was the hide's (its controller off, at the hidden feet); EndHide puts it back and turns the controller on, and
+        // the game's moves go on from there
+        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        var type = typeof(FrontRooms3DGame);
+        var gameRoot = new GameObject("MAP INTERACTION TEST / hide stand game") { hideFlags = HideFlags.DontSave };
+        gameRoot.SetActive(false);
+        roots.Add(gameRoot);
+        var game = gameRoot.AddComponent<FrontRooms3DGame>();
+        type.GetField("playerRoot", flags).SetValue(game, body.transform);
+        type.GetField("playerBody", flags).SetValue(game, cc);
+        type.GetField("hideSpot", flags).SetValue(game, spot);
+        type.GetField("hidePhase", flags).SetValue(game, FrontRoomsHidePhase.Leaving);
+        cc.enabled = false;
+        body.transform.position = spot.HidePoint;
+        type.GetMethod("EndHide", flags).Invoke(game, null);
+        var on = cc.enabled;
+        var placed = body.transform.position.y - floorY;
+        var first = HideStandMoves(cc, 1, Vector3.zero) - floorY;
+        var rest = HideStandMoves(cc, 14, Vector3.zero) - floorY;
+        var rise = HideStandStepRise(cc, rest + floorY);
+        // a box standing on the stand point (a chair the dress rolled out): put there the controller is shoved; the way out
+        // (HideExitFeet) ends beside it, where it is not
+        var chair = new GameObject("chair");
+        chair.transform.SetParent(holder.transform, false);
+        chair.transform.position = stand + Vector3.up * .45f;
+        var chairBox = chair.AddComponent<BoxCollider>();
+        chairBox.size = new Vector3(.6f, .9f, .6f);
+        Physics.SyncTransforms();
+        var standShove = HideStandShove(cc, FrontRooms3DGame.HideStandFeet(spot, cc.skinWidth));
+        var exit = FrontRooms3DGame.HideExitFeet(spot, cc.skinWidth, cc, null);
+        var exitAway = new Vector2(exit.x - stand.x, exit.z - stand.z).magnitude;
+        var exitShove = HideStandShove(cc, exit);
+        Object.DestroyImmediate(chair);
+        Physics.SyncTransforms();
+        // and on the floor itself, as before: low until a step
+        HideStandPut(cc, stand);
+        var floorRest = HideStandMoves(cc, 15, Vector3.zero) - floorY;
+        var floorRise = HideStandStepRise(cc, floorRest + floorY);
+        Check(walked > .01f && on && Mathf.Abs(placed - walked) < .001f && Mathf.Abs(first - walked) < .001f && Mathf.Abs(rest - walked) < .001f && rise < .001f
+            && standShove > .1f && exitAway > .1f && exitShove < .001f,
+            label + "over the floor a walked body rests " + HideStandMm(walked, inv) + " mm; the game's EndHide puts it back at " + HideStandMm(placed, inv)
+            + " mm (controller on " + on + "), " + HideStandMm(first, inv) + " mm after the first frame, " + HideStandMm(rest, inv) + " mm at rest, and the first step"
+            + " lifts it " + HideStandMm(rise, inv) + " mm (on the floor itself: " + HideStandMm(floorRest, inv) + " mm at rest, lifted " + HideStandMm(floorRise, inv)
+            + " mm by the step); a box on the stand point: put there the controller is shoved " + HideStandMm(standShove, inv) + " mm, the way out"
+            + " ends " + exitAway.ToString("0.00", inv) + " m beside it and is shoved " + HideStandMm(exitShove, inv) + " mm");
+    }
+
+    // The controller put at the feet (off, set, on, synced) and the game's first move after a hide (the fall from rest): how far it went.
+    static float HideStandShove(CharacterController cc, Vector3 feet)
+    {
+        HideStandPut(cc, feet);
+        cc.Move(Vector3.up * (-9.81f / 30f / 30f));
+        return (cc.transform.position - feet).magnitude;
+    }
+
+    // The most a step (8 frames at the game's walk) lifts the feet over a height: a one-frame pop shows whole.
+    static float HideStandStepRise(CharacterController cc, float from)
+    {
+        var most = 0f;
+        for (var i = 0; i < 8; i++) most = Mathf.Max(most, HideStandMoves(cc, 1, Vector3.forward * 3.2f) - from);
+        return most;
+    }
+
+    static void HideStandPut(CharacterController cc, Vector3 feet)
+    {
+        cc.enabled = false;
+        cc.transform.position = feet;
+        cc.enabled = true;
+        Physics.SyncTransforms();
+    }
+
+    // Frames of the game's move at 30 fps: the grounded stick (-1 m/s), else the fall, and a walk if given. Returns the feet's height.
+    static float HideStandMoves(CharacterController cc, int frames, Vector3 walk)
+    {
+        const float dt = 1f / 30f;
+        var fall = 0f;
+        for (var i = 0; i < frames; i++)
+        {
+            fall = cc.isGrounded ? -1f : fall - 9.81f * dt;
+            cc.Move((walk + Vector3.up * fall) * dt);
+        }
+        return cc.transform.position.y;
+    }
+
+    static string HideStandMm(float metres, CultureInfo inv) => (metres * 1000f).ToString("0.0", inv);
 
     // ---------- Placement ----------
 
@@ -180,7 +301,72 @@ public static partial class FrontRoomsMapInteractionTests
             + " storage corners of " + storageRooms + " storage rooms, " + closets.Count + " office closets built, " + unbuilt + " left unbuilt), none in a stairwell, the start area, the station, a Run! room or its armed area"
             + (broken.Count > 0 ? ": " + string.Join("; ", broken.Take(6).ToArray()) : "") + (world.RunRoomsOn ? " (Run! rooms on)" : " (Run! rooms off in this profile)"));
 
+        // 1b. The floor under every clear stand point lies at its height (within 2 mm): a hide puts the body back there raised by its
+        // controller's skin (FrontRooms3DGame.HideStandFeet), which is a walked body's rest only on that floor (12-19). A desk whose
+        // stand tries all met something ("stand blocked") is listed apart: its stand point is not clear, whatever the floor.
+        var offFloor = new List<string>();
+        var blockedStands = new List<string>();
+        var worstOff = 0f;
+        var floored = 0;
+        foreach (var s in spots)
+        {
+            RaycastHit hit;
+            var down = Physics.Raycast(s.StandPoint + Vector3.up, Vector3.down, out hit, 2f, ~0, QueryTriggerInteraction.Ignore);
+            if (s.Source.EndsWith("stand blocked", System.StringComparison.Ordinal))
+            {
+                blockedStands.Add("spot " + s.Id + (down ? " (" + hit.collider.name + " " + (hit.point.y - s.StandPoint.y).ToString("0.00", inv) + " m up)" : ""));
+                continue;
+            }
+            floored++;
+            if (!down) { offFloor.Add(s + ": no floor"); continue; }
+            var off = hit.point.y - s.StandPoint.y;
+            worstOff = Mathf.Max(worstOff, Mathf.Abs(off));
+            if (Mathf.Abs(off) > .002f) offFloor.Add(s + ": the floor " + (off * 1000f).ToString("0.0", inv) + " mm off");
+        }
+        Check(floored > 0 && offFloor.Count == 0, label + "the floor under all " + floored + " clear stand points lies at their height (worst "
+            + (worstOff * 1000f).ToString("0.0", inv) + " mm, 2 allowed)" + (offFloor.Count > 0 ? ": " + string.Join("; ", offFloor.Take(6).ToArray()) : "")
+            + "; desk stands blocked, left out: " + blockedStands.Count + (blockedStands.Count > 0 ? " (" + string.Join(", ", blockedStands.Take(6).ToArray()) + ")" : ""));
+
+        // 1c. No offered spot's way out ends in a shove: the player's controller (as FrontRooms3DGame makes it) put where the end of a
+        // hide puts it (FrontRooms3DGame.HideExitFeet: the stand point raised by the skin, or the nearest clear point beside or past it),
+        // on, and its first move (the fall from rest) leaves it where it was (12-19: a desk whose chair stood on every stand try shoved it
+        // 0.4-0.5 m in one frame). Off and away after, so no later read meets it.
+        var shoveHolder = new GameObject("MAP INTERACTION TEST / hide shove body") { hideFlags = HideFlags.DontSave };
+        roots.Add(shoveHolder);
+        var shoveBody = shoveHolder.AddComponent<CharacterController>();
+        shoveBody.height = ModuleUnits.PlayerHeight;
+        shoveBody.radius = ModuleUnits.PlayerRadius;
+        shoveBody.center = new Vector3(0f, ModuleUnits.PlayerHeight * .5f, 0f);
+        shoveBody.stepOffset = .3f;
+        shoveBody.skinWidth = .03f;
+        shoveBody.enabled = false;
+        var shoved = new List<string>();
+        var offered = 0;
+        var movedOut = 0;
+        foreach (var s in spots)
+        {
+            if (s.Planned) continue;
+            offered++;
+            var feet = FrontRooms3DGame.HideExitFeet(s, shoveBody.skinWidth, shoveBody, world);
+            if ((feet - FrontRooms3DGame.HideStandFeet(s, shoveBody.skinWidth)).sqrMagnitude > 1e-6f) movedOut++;
+            shoveBody.enabled = false;
+            shoveHolder.transform.position = feet;
+            shoveBody.enabled = true;
+            Physics.SyncTransforms();
+            shoveBody.Move(Vector3.up * (-9.81f / 30f / 30f));
+            var moved = (shoveHolder.transform.position - feet).magnitude;
+            if (moved > .001f) shoved.Add(s + ": " + (moved * 1000f).ToString("0", inv) + " mm");
+        }
+        shoveBody.enabled = false;
+        shoveHolder.transform.position = new Vector3(0f, -900f, 0f);
+        Physics.SyncTransforms();
+        Check(offered > 0 && shoved.Count == 0, label + "no way out of the " + offered + " offered spots ends in a shove of the player's controller ("
+            + movedOut + " end beside their stand point, where it does not fit)" + (shoved.Count > 0 ? ": " + string.Join("; ", shoved.Take(6).ToArray()) : ""));
+
         // 2. A desk's spot: the hidden feet inside the desk's box (its knee space), the stand point in front of it, out of the box, the way out from one to the other.
+        //    Since D-B (12-19: the feet at the knee's open end, FrontRoomsHideDress.OfficeDeskHideEye) a stand try on the pedestal side
+        //    runs up to 35 degrees off Out from the feet, so "in front" is a depth, as the closets' depthOk: at least 0.5 m out along Out
+        //    (D-B's nearest try is 0.871 m out).
         var badDesk = new List<string>();
         var blocked = 0;
         foreach (var s in desks)
@@ -188,7 +374,7 @@ public static partial class FrontRoomsMapInteractionTests
             var hide = s.HidePoint + Vector3.up * .2f;
             var stand = s.StandPoint + Vector3.up * .2f;
             var outward = new Vector3(s.StandPoint.x - s.HidePoint.x, 0f, s.StandPoint.z - s.HidePoint.z);
-            if (!s.AimBox.Contains(hide) || s.AimBox.Contains(stand) || Vector3.Dot(outward.normalized, s.Out) < .9f) badDesk.Add(s.ToString());
+            if (!s.AimBox.Contains(hide) || s.AimBox.Contains(stand) || Vector3.Dot(outward, s.Out) < .5f) badDesk.Add(s.ToString());
             if (s.Source.Contains("blocked")) blocked++;
         }
         var undressed = 0;
@@ -200,7 +386,7 @@ public static partial class FrontRoomsMapInteractionTests
                 if (tr.name == FrontRoomsHideSpots.DeskKit && Vector3.Dot(tr.up, Vector3.up) >= .9f && !FrontRoomsHideDress.KneeOf(tr).HasValue) undressed++;
         }
         Check(desks.Count > 0 && badDesk.Count == 0 && desks.Count <= desksSeen && undressed == 0,
-            label + "each desk spot hides the feet in the desk's box and stands out in front of it, facing out (" + desks.Count + " spots, " + blocked
+            label + "each desk spot hides the feet in the desk's box and stands at least 0.5 m out in front of it (" + desks.Count + " spots, " + blocked
             + " with every stand point tried blocked, kept); every upright desk's knee cleared by the dressing (" + undressed + " not)"
             + (badDesk.Count > 0 ? ": " + string.Join("; ", badDesk.Take(6).ToArray()) : ""));
 
@@ -373,6 +559,13 @@ public static partial class FrontRoomsMapInteractionTests
         return reach;
     }
 
+    // A plain built cell (no start area, stairwell or station): the placement rows' lesson cell and the Relay rows use it, so it is
+    // compiled in every build (12-19: without FRONTROOMS_RELAY_V2 the lesson row could not find it).
+    static bool HideCellOk(FrontRoomsMapWorld world, GridCoord c) => world.IsBuilt(c) && !world.InStartArea(c) && !world.InStairwell(c) && !world.InStation(c);
+
+    // A cell for the lesson row's start area: built, plain (no stairwell, station or start area yet) and in no Run! room.
+    static bool HideLessonCellOk(FrontRoomsMapWorld world, GridCoord c) => HideCellOk(world, c) && world.RunRoomAt(c) == null;
+
 #if FRONTROOMS_RELAY_V2
     // ---------- The Relay ----------
 
@@ -386,11 +579,6 @@ public static partial class FrontRoomsMapInteractionTests
         return new FrontRoomsHideSpot(id, FrontRoomsHideKind.Desk, world.CellOf(hide), standCell, stand, hide, outward, FrontRoomsHideSpots.DeskEyeHeight,
             new Bounds(hide + Vector3.up * .4f, new Vector3(1.2f, .8f, 1.2f)), "test");
     }
-
-    static bool HideCellOk(FrontRoomsMapWorld world, GridCoord c) => world.IsBuilt(c) && !world.InStartArea(c) && !world.InStairwell(c) && !world.InStation(c);
-
-    // A cell for the lesson row's start area: built, plain (no stairwell, station or start area yet) and in no Run! room.
-    static bool HideLessonCellOk(FrontRoomsMapWorld world, GridCoord c) => HideCellOk(world, c) && world.RunRoomAt(c) == null;
 
     static void HideRelayRows(List<GameObject> roots)
     {

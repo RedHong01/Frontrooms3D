@@ -292,6 +292,21 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     // UpdateHudMatch: the desktop HUD canvas's scaler and the screen size its match was last worked out for.
     CanvasScaler hudScaler;
     int hudMatchWidth, hudMatchHeight;
+    /// <summary>
+    /// The HUD's centred content frame (Red 2026-12-11 22:5x in this line's chat, with a 32:9 shot of the settings sheet: a
+    /// "Centered Content Container", so that on a very wide view the content stops flying to the screen's edges). On desktop and
+    /// WebGL a full-height RectTransform on the HUD canvas: wider than 16:9 the centred 16:9 of the view's height, the raised
+    /// phone's frame to the pixel (HudFramePixels); at 16:9 and narrower the whole canvas, so nothing in it moves there. The HUD's
+    /// content hangs from it with its own anchors, offsets and sizes (the room and threat typography, the flash line, the
+    /// captions, the crosshair and its prompt, the key panel, the title legend); the full-screen layers stay on the canvas. On
+    /// handhelds it is the canvas itself: their safe-area layout is untouched. Null before BuildHud.
+    /// </summary>
+    public RectTransform HudContentFrame { get; private set; }
+    // The desktop frame (null on handhelds) and its twin inside 'Menu', the one HUD object that was both a backdrop and a holder:
+    // the paper wash stays on the whole screen, the cards' content stands in menuFrame. menuContent is the cards' parent, that
+    // twin on desktop and 'Menu' itself on handhelds. UpdateHudMatch lays both on each new size (FitHudFrame).
+    RectTransform hudFrame, menuFrame;
+    Transform menuContent;
     Rect lastMobileHudSafeArea;
     // The phone HUD's top band (zone, key, threat): where each is laid out, and how far it has given way to a camera or a
     // rounded corner, eased (Red, 2026-10-24).
@@ -4134,6 +4149,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     /// The desktop menus' own pieces (never on handhelds): an EventSystem (the project's Input System UI module) and a
     /// GraphicRaycaster on the menu canvas, for the mouse (A3); on the card (overlay), above its text, the pause legend,
     /// the caught stats and the three action lines, A1's marker, and the lines' hit Images on top; and the T5 title legend.
+    /// The card's pieces stand in the menu's content frame (menuContent) and the title legend in HudContentFrame.
     /// </summary>
     void BuildDesktopMenu(GameObject canvas, Color paper, Color accent)
     {
@@ -4169,12 +4185,12 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // A1 + A3: each action its own line, Bayon 20 ink (ESC  RESUME, R  RESTART, O  SETTINGS; caught: R  TRY AGAIN).
         for (var i = 0; i < menuLines.Length; i++) menuLines[i] = MenuText(i == 0 ? "Menu CTA" : "Menu line " + (i + 1), bayonFont, 20, ink);
         // A1: the yellow is a marker now, 4 x 14 (Bayon 20's caps), its right edge 10 left of the marked line's text.
-        menuMarker = Panel(overlay.transform, "Menu CTA marker", new Vector2(.5f, .5f), Vector2.zero, new Vector2(4f, 14f), accent).GetComponent<Image>();
+        menuMarker = Panel(menuContent, "Menu CTA marker", new Vector2(.5f, .5f), Vector2.zero, new Vector2(4f, 14f), accent).GetComponent<Image>();
         menuMarker.rectTransform.pivot = new Vector2(0f, .5f);
         menuMarker.gameObject.SetActive(false);
         // The retry chip, ink on the paper card (the bar draws its glyphs in "paper" on "ink": the two swap here), centred like
         // the lines; placed each frame the card shows (UpdateRetryChip).
-        retryBar = FrontRoomsPromptBar.Create(overlay.transform as RectTransform, monoFont, ink, paper);
+        retryBar = FrontRoomsPromptBar.Create(menuContent as RectTransform, monoFont, ink, paper);
         // At the card's own strength (keyline .85, legend 1), as the touch caught card: the default .5/.8 reads as disabled on paper.
         retryBar.Solid = true;
         retryBar.Root.anchorMin = retryBar.Root.anchorMax = new Vector2(.5f, .5f);
@@ -4183,7 +4199,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         for (var i = 0; i < menuHits.Length; i++)
         {
             var line = i;
-            menuHits[i] = MenuHit(overlay.transform, "Menu hit " + (i + 1));
+            menuHits[i] = MenuHit(menuContent, "Menu hit " + (i + 1));
             AddTrigger(menuHits[i], UiEventTriggerType.PointerEnter, () => { menuHover = line; MarkMenuLine(); });
             AddTrigger(menuHits[i], UiEventTriggerType.PointerExit, () => { if (menuHover != line) return; menuHover = -1; MarkMenuLine(); });
             AddTrigger(menuHits[i], UiEventTriggerType.PointerClick, () => MenuLineClicked(line));
@@ -4191,7 +4207,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         }
         // T5 on the title: IBM Plex Mono 13 caps, 100 % paper with the keyline, under the wordmark. On the canvas itself,
         // not the card: the card goes the moment play starts, and the legend leaves with the wordmark (UpdateDesktopMenu).
-        titleLegend = Text(canvas.transform, "Title legend", new Vector2(.5f, .5f), new Vector2(0f, TitleLegendY), new Vector2(1440f, 24f), 13, TextAnchor.MiddleCenter);
+        // In the canvas's content frame (HudContentFrame), centred as before.
+        titleLegend = Text(HudContentFrame, "Title legend", new Vector2(.5f, .5f), new Vector2(0f, TitleLegendY), new Vector2(1440f, 24f), 13, TextAnchor.MiddleCenter);
         titleLegend.font = monoFont;
         titleLegend.color = paper;
         titleLegend.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -4200,7 +4217,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         AddKeyline(titleLegend);
         titleLegend.gameObject.SetActive(false);
         // DL1: the door lesson one row pitch (24) under the keys row: same face, size, paper ink, keyline and dismissal.
-        titleDoorLegend = Text(canvas.transform, "Title door legend", new Vector2(.5f, .5f), new Vector2(0f, TitleLegendY - 24f), new Vector2(1440f, 24f), 13, TextAnchor.MiddleCenter);
+        titleDoorLegend = Text(HudContentFrame, "Title door legend", new Vector2(.5f, .5f), new Vector2(0f, TitleLegendY - 24f), new Vector2(1440f, 24f), 13, TextAnchor.MiddleCenter);
         titleDoorLegend.font = monoFont;
         titleDoorLegend.color = paper;
         titleDoorLegend.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -4210,7 +4227,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         titleDoorLegend.gameObject.SetActive(false);
         // The deepest record (交互设计, 2026-12-17; FrontRoomsRecord): the same face, ink, keyline and deal, one row pitch under
         // the last row shown, only once some run got below LEVEL 0.
-        titleRecordLegend = Text(canvas.transform, "Title record legend", new Vector2(.5f, .5f), new Vector2(0f, TitleLegendY - 48f), new Vector2(1440f, 24f), 13, TextAnchor.MiddleCenter);
+        titleRecordLegend = Text(HudContentFrame, "Title record legend", new Vector2(.5f, .5f), new Vector2(0f, TitleLegendY - 48f), new Vector2(1440f, 24f), 13, TextAnchor.MiddleCenter);
         titleRecordLegend.font = monoFont;
         titleRecordLegend.color = paper;
         titleRecordLegend.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -4223,7 +4240,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     // One of a desktop card's own lines: centred on the card, one line, laid on its slot by LayoutDesktopMenu.
     Text MenuText(string name, Font font, int size, Color color)
     {
-        var t = Text(overlay.transform, name, new Vector2(.5f, .5f), Vector2.zero, new Vector2(1440f, 36f), size, TextAnchor.MiddleCenter);
+        var t = Text(menuContent, name, new Vector2(.5f, .5f), Vector2.zero, new Vector2(1440f, 36f), size, TextAnchor.MiddleCenter);
         t.font = font;
         t.color = color;
         t.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -4411,11 +4428,13 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     }
 
     // TR5: the alarm log's widest line: the card's text block (overlayText's width), and inside the screen by CauseLineMargin a
-    // side (1280 x 720 is 1920 units wide, 4:3 about 1660).
+    // side (1280 x 720 is 1920 units wide, 4:3 about 1660). The screen is the card's content frame (menuContent): the screen
+    // itself at 16:9 and narrower, the centred 16:9 wider (1920 units on a 1080-unit canvas).
     float CauseLineWidth()
     {
         var block = overlayText.rectTransform.rect.width;
-        var screen = overlay != null && overlay.transform is RectTransform frame ? frame.rect.width : block;
+        var frame = menuContent as RectTransform;
+        var screen = frame != null ? frame.rect.width : block;
         return Mathf.Max(240f, Mathf.Min(block, screen - 2f * CauseLineMargin));
     }
 
@@ -4854,6 +4873,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     void UpdateDesktopMenu()
     {
         if (FrontRoomsHandheld.Active) return;
+        // A new size lays the content frames first, so a layout below this frame measures the frame it will stand in.
+        UpdateHudMatch();
         // T5 and the caught card's line follow the device in use and the bindings at once (交互设计 2026-11-01): the legend is
         // cached in FrontRoomsInput, so this is a compare a frame; the card is laid out again when its line changes.
         var legend = FrontRoomsInput.ControlsLegend();
@@ -4963,7 +4984,12 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (mobileHud) scale.scaleFactor = FrontRoomsHandheld.PointScale;
         hudScaler = scale;
         hudMatchWidth = hudMatchHeight = 0;
+        // The centred content frame (HudContentFrame), the canvas's first child, made before the first match lays it. Handhelds
+        // keep the canvas itself, so nothing of theirs moves or changes parent.
+        hudFrame = mobileHud ? null : NewHudFrame(g.transform, "HUD content frame");
+        HudContentFrame = hudFrame != null ? hudFrame : (RectTransform)g.transform;
         UpdateHudMatch();
+        var frame = HudContentFrame;
         var media = new Color(.078f, .078f, .078f, .9f);
         var paper = C("F4F1E8");
         var accent = C("F4DF3B");
@@ -4971,7 +4997,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // The play HUD follows the 72px outer margin and 24px internal rhythm from UI_SYSTEM.
         // Room and threat are direct typography overlays. Their cards obscured the
         // environment and allowed long room names to bleed past the top-left edge.
-        roomPanel = TypographyGroup(g.transform, "Room typography", new Vector2(0, 1), mobileHud ? new Vector2(78, -16) : new Vector2(72, -72), mobileHud ? new Vector2(360, 40) : new Vector2(505, 144));
+        // Every piece of the play HUD hangs from the content frame, so the margins are the frame's (the screen's at 16:9).
+        roomPanel = TypographyGroup(frame, "Room typography", new Vector2(0, 1), mobileHud ? new Vector2(78, -16) : new Vector2(72, -72), mobileHud ? new Vector2(360, 40) : new Vector2(505, 144));
         roomHudGroup = roomPanel.AddComponent<CanvasGroup>();
         if (mobileHud) Rule(roomPanel.transform, "Mobile zone rule", new Vector2(0, 1), new Vector2(1.5f, 0f), new Vector2(3f, 40f), accent);
         roomMetaText = Text(roomPanel.transform, "Room meta", new Vector2(0, 1), mobileHud ? new Vector2(13, 0) : new Vector2(24, -18), mobileHud ? new Vector2(347, 16) : new Vector2(660, 22), mobileHud ? 11 : 13, TextAnchor.UpperLeft);
@@ -4990,7 +5017,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // the panel stays built but never shows and its words are no longer written. The checks read RoomLine().
         roomPanel.SetActive(false);
 
-        threatPanel = TypographyGroup(g.transform, "Threat typography", Vector2.one, mobileHud ? new Vector2(-78, -16) : new Vector2(-72, -72), mobileHud ? new Vector2(360, 40) : new Vector2(720, 144));
+        threatPanel = TypographyGroup(frame, "Threat typography", Vector2.one, mobileHud ? new Vector2(-78, -16) : new Vector2(-72, -72), mobileHud ? new Vector2(360, 40) : new Vector2(720, 144));
         threatHudGroup = threatPanel.AddComponent<CanvasGroup>();
         // A5 (平面视觉, FIX_CARD_VL217): Bayon 20's line is 36 px, so the desktop box is 40 tall (34 truncated it away).
         threatStateText = Text(threatPanel.transform, "Threat state", new Vector2(1, 1), mobileHud ? new Vector2(0, 0) : new Vector2(-24, -18), mobileHud ? new Vector2(360, 18) : new Vector2(660, 40), mobileHud ? 11 : 20, TextAnchor.UpperRight);
@@ -5002,7 +5029,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         distanceText.horizontalOverflow = HorizontalWrapMode.Overflow;
         distanceText.verticalOverflow = VerticalWrapMode.Truncate;
 
-        contextPanel = Panel(g.transform, "Context panel", new Vector2(.5f, 0), mobileHud ? new Vector2(0, 31) : new Vector2(0, 72), mobileHud ? new Vector2(452, 60) : new Vector2(920, 120), media);
+        contextPanel = Panel(frame, "Context panel", new Vector2(.5f, 0), mobileHud ? new Vector2(0, 31) : new Vector2(0, 72), mobileHud ? new Vector2(452, 60) : new Vector2(920, 120), media);
         contextHudGroup = contextPanel.AddComponent<CanvasGroup>();
         // Phones: the flash line sits on the slot's bottom edge (29 pt up), so a second line grows upward only as far as
         // it must and stays under a two-line caption card (平面视觉, 2026-10-22); centred, since the yellow rule is gone.
@@ -5013,7 +5040,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         contextPanel.GetComponent<Image>().enabled = false;
         AddKeyline(contextText);
 
-        captionPanel = Panel(g.transform, "HUD / Captions", new Vector2(.5f, 0), mobileHud ? new Vector2(0, 33) : new Vector2(0, 208), mobileHud ? new Vector2(234, 36) : new Vector2(920, 50), new Color(.078f, .078f, .078f, .75f));
+        captionPanel = Panel(frame, "HUD / Captions", new Vector2(.5f, 0), mobileHud ? new Vector2(0, 33) : new Vector2(0, 208), mobileHud ? new Vector2(234, 36) : new Vector2(920, 50), new Color(.078f, .078f, .078f, .75f));
         captionHudGroup = captionPanel.AddComponent<CanvasGroup>();
         captionText = Text(captionPanel.transform, "Captions", new Vector2(.5f, .5f), Vector2.zero, mobileHud ? new Vector2(220, 32) : new Vector2(880, 110), mobileHud ? 17 : 20, TextAnchor.MiddleCenter);
         captionText.color = paper;
@@ -5025,7 +5052,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         AddKeyline(captionText);
         captionPanel.SetActive(false);
 
-        var crosshairObject = Panel(g.transform, "HUD / Crosshair", new Vector2(.5f, .5f), Vector2.zero, mobileHud ? new Vector2(24, 24) : new Vector2(32, 32), Color.white);
+        var crosshairObject = Panel(frame, "HUD / Crosshair", new Vector2(.5f, .5f), Vector2.zero, mobileHud ? new Vector2(24, 24) : new Vector2(32, 32), Color.white);
         crosshairImage = crosshairObject.GetComponent<Image>();
         crosshairImage.sprite = LoadHudSprite("UI/HUD_Crosshair");
         crosshairImage.preserveAspect = true;
@@ -5050,7 +5077,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         }
 
         // Desktop keeps the key row bottom-left (72, 118 up from the corner); the phone HUD puts it top-left under the zone.
-        keyPanel = TypographyGroup(g.transform, "HUD / Key", mobileHud ? new Vector2(0, 1) : new Vector2(0, 0), mobileHud ? new Vector2(78, -16) : new Vector2(72, 118), mobileHud ? new Vector2(150, 22) : new Vector2(147, 22));
+        keyPanel = TypographyGroup(frame, "HUD / Key", mobileHud ? new Vector2(0, 1) : new Vector2(0, 0), mobileHud ? new Vector2(78, -16) : new Vector2(72, 118), mobileHud ? new Vector2(150, 22) : new Vector2(147, 22));
         keyHudGroup = keyPanel.AddComponent<CanvasGroup>();
         keyImage = Panel(keyPanel.transform, "Key glyph", new Vector2(0, 0), Vector2.zero, new Vector2(40, 22), Color.white).GetComponent<Image>();
         keyImage.sprite = LoadHudSprite("UI/HUD_KeyGlyph");
@@ -5076,7 +5103,13 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // the room remains visible behind it while the mark fades in.
         image.color = new Color(.93f, .92f, .88f, .98f);
         var rt = image.rectTransform; rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
-        overlayText = Text(overlay.transform, "Menu text", new Vector2(.5f, .5f), Vector2.zero, mobileHud ? new Vector2(742, 320) : new Vector2(1440, 760), mobileHud ? 16 : 20, TextAnchor.MiddleCenter);
+        // 'Menu' is split on desktop: its Image, the paper wash behind the pause and caught cards, keeps the whole screen, and
+        // the cards' content (the text, the lines, the marker, the hits, the retry chip, the old settings card, the logo)
+        // stands in its twin of the content frame, its first child, laid with HudContentFrame. Handhelds keep 'Menu' itself.
+        menuFrame = mobileHud ? null : NewHudFrame(overlay.transform, "Menu content frame");
+        FitHudFrame(menuFrame, hudMatchWidth, hudMatchHeight);
+        menuContent = menuFrame != null ? menuFrame : overlay.transform;
+        overlayText = Text(menuContent, "Menu text", new Vector2(.5f, .5f), Vector2.zero, mobileHud ? new Vector2(742, 320) : new Vector2(1440, 760), mobileHud ? 16 : 20, TextAnchor.MiddleCenter);
         overlayText.color = C("0A0A0A");
         overlayText.rectTransform.anchoredPosition = mobileHud ? Vector2.zero : new Vector2(0f, 30f);
         if (!mobileHud) BuildDesktopMenu(g, paper, accent);
@@ -5102,7 +5135,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         }
         if (!mobileHud)
         {
-            desktopSettings = FrontRoomsDesktopSettingsView.Create(overlay.transform, g.transform, bayonFont, monoFont, serifFont, cam);
+            // The sheet stays where it stands (beside 'Menu' on the canvas); it reads the content frame for its own content's width.
+            desktopSettings = FrontRoomsDesktopSettingsView.Create(overlay.transform, g.transform, bayonFont, monoFont, serifFont, cam, HudContentFrame);
             FrontRoomsDesktopSettingsHost.RequestClose = () => { if (displaySettingsOpen) CloseSettings(); };
             // END RUN on the page (the pause): back to the title at once (Red, 2026-10-30).
             FrontRoomsDesktopSettingsHost.RequestRestart = ReturnToTitle;
@@ -5112,14 +5146,14 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // same canvas-scale coordinates, then normalized after reparenting.
         if (displaySettingsPanel != null)
         {
-            displaySettingsPanel.transform.SetParent(overlay.transform, false);
+            displaySettingsPanel.transform.SetParent(menuContent, false);
             var settingsRect = displaySettingsPanel.GetComponent<RectTransform>();
             settingsRect.anchorMin = settingsRect.anchorMax = new Vector2(.5f, .5f);
             settingsRect.pivot = new Vector2(.5f, .5f);
             settingsRect.anchoredPosition = Vector2.zero;
             settingsRect.sizeDelta = mobileHud ? new Vector2(742f, 369f) : new Vector2(920f, 720f);
         }
-        logoImage = Panel(overlay.transform, "FrontRooms brand logo", new Vector2(.5f, .5f), Vector2.zero, mobileHud ? new Vector2(540f, 107.44f) : new Vector2(965f, 192f), Color.white).GetComponent<Image>();
+        logoImage = Panel(menuContent, "FrontRooms brand logo", new Vector2(.5f, .5f), Vector2.zero, mobileHud ? new Vector2(540f, 107.44f) : new Vector2(965f, 192f), Color.white).GetComponent<Image>();
         logoImage.raycastTarget = false;
         if (mobileHud) logoImage.rectTransform.anchoredPosition = new Vector2(0f, 14f);
         logoOutline = logoImage.gameObject.AddComponent<Outline>();
@@ -5622,20 +5656,81 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
     // against the height (the settings menu line's ASPECT RATIO, 2026-12-11: at 32:9 match 0.5 left 2715 x 764 units, about 41 %
     // larger, and cut the sheet's KEYBOARD & MOUSE map); 16:9 and narrower keep match 0.5. Handhelds draw at ConstantPixelSize
     // and never read it. Worked out again only when the screen's size changes (the ratio can change in the pause sheet).
+    // The same size lays the content frames (HudContentFrame and its twin in 'Menu': FitHudFrame). The size is HudPixels(), the
+    // screen's, or the target of the camera a capture tool draws the canvas through, so the match and the frame follow the picture.
     void UpdateHudMatch()
     {
         if (hudScaler == null || hudScaler.uiScaleMode != CanvasScaler.ScaleMode.ScaleWithScreenSize) return;
-        var w = Screen.width;
-        var h = Screen.height;
+        var view = HudPixels();
+        var w = view.x;
+        var h = view.y;
         if (w != hudMatchWidth || h != hudMatchHeight)
         {
             hudMatchWidth = w;
             hudMatchHeight = h;
             hudScaler.matchWidthOrHeight = h > 0 && (long)w * 9 > (long)h * 16 ? 1f : .5f;
+            FitHudFrame(hudFrame, w, h);
+            FitHudFrame(menuFrame, w, h);
         }
         // The logo's panel may be made after the HUD: it takes the HUD's match whenever it differs.
         var logo = vectorLogoDocument != null ? vectorLogoDocument.panelSettings : null;
         if (logo != null && logo.scaleMode == UiPanelScaleMode.ScaleWithScreenSize && logo.match != hudScaler.matchWidthOrHeight) logo.match = hudScaler.matchWidthOrHeight;
+    }
+
+    // The HUD canvas's size in px: the screen's for the game's own overlay canvas (FrontRoomsPhoneView's DeskRight reads the same
+    // Screen.width x Screen.height, so the content frame and the raised phone agree to the pixel), or the target of the camera a
+    // capture tool draws the canvas through (Screen Space - Camera), so the frame follows the picture's size there.
+    Vector2Int HudPixels()
+    {
+        var camera = hudCanvas != null && hudCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? hudCanvas.worldCamera : null;
+        return camera != null ? new Vector2Int(camera.pixelWidth, camera.pixelHeight) : new Vector2Int(Screen.width, Screen.height);
+    }
+
+    /// <summary>
+    /// The HUD content frame of a view <paramref name="width"/> x <paramref name="height"/> px, in px from its bottom-left corner:
+    /// the whole view at 16:9 and narrower; wider, the centred 16:9 of the view's height, the frame the info design line's
+    /// PHONE_SCREEN_SPEC section 3.3 (Wide displays) puts the raised desktop phone in (FrontRoomsPhoneView.DeskRight): its right
+    /// edge min(width, floor(width / 2 + 8 / 9 x height)), summed over 18 in whole numbers as the phone does
+    /// ((9 width + 16 height) / 18), its left edge as far from the left (width - right), so its middle is the screen's and the
+    /// crosshair stays put. 2560 x 1080: 320 to 2240; 3440 x 1440: 440 to 3000; 3840 x 1080: 960 to 2880; 1920 x 1080 and
+    /// 1920 x 1200: 0 to 1920.
+    /// </summary>
+    public static RectInt HudFramePixels(int width, int height)
+    {
+        width = Mathf.Max(1, width);
+        height = Mathf.Max(1, height);
+        var right = (int)Math.Min(width, (9L * width + 16L * height) / 18L);
+        return new RectInt(width - right, 0, 2 * right - width, height);
+    }
+
+    // Lays a content frame on its parent (the canvas, or 'Menu', which covers it) for a view of width x height px: the full height,
+    // its sides at the shares of the width HudFramePixels gives, so they fall on those pixels whatever the canvas's scale (none is
+    // read: CanvasScaler sets a new size's scale after Update, in preWillRenderCanvases) and the frame keeps up with the canvas in
+    // the same frame. At 16:9 and narrower it is its parent's rect exactly (anchors 0 to 1, no offsets): nothing in it moves.
+    static void FitHudFrame(RectTransform frame, int width, int height)
+    {
+        if (frame == null) return;
+        var px = HudFramePixels(width, height);
+        var w = (float)Mathf.Max(1, width);
+        var whole = px.xMin <= 0;
+        frame.anchorMin = new Vector2(whole ? 0f : px.xMin / w, 0f);
+        frame.anchorMax = new Vector2(whole ? 1f : px.xMax / w, 1f);
+        frame.pivot = new Vector2(.5f, .5f);
+        frame.offsetMin = frame.offsetMax = Vector2.zero;
+    }
+
+    // A content frame: a RectTransform alone, with no Canvas (GetComponentInParent<Canvas> from the HUD's pieces still finds the
+    // HUD's own: the autopilot's HUD check) and no Graphic (it draws nothing and takes no pointer). It starts as its parent's
+    // whole rect, the layout as it was, until FitHudFrame lays it for the view.
+    static RectTransform NewHudFrame(Transform parent, string name)
+    {
+        var frame = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+        frame.SetParent(parent, false);
+        frame.anchorMin = Vector2.zero;
+        frame.anchorMax = Vector2.one;
+        frame.pivot = new Vector2(.5f, .5f);
+        frame.offsetMin = frame.offsetMax = Vector2.zero;
+        return frame;
     }
 
     void UpdateHud()

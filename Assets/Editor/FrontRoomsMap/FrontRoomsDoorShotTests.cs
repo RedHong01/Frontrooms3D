@@ -349,6 +349,7 @@ public static class FrontRoomsDoorShotTests
         var h = new H { world = world, profile = profile, door = door, a = door.a, b = door.b, body = world.Player };
         h.camera = new GameObject("door shot camera").AddComponent<Camera>();
         h.camera.fieldOfView = 76f;
+        h.camera.nearClipPlane = .06f;   // the game camera's near: the rig sizes its clamp sphere from it (L3)
         h.camera.transform.SetParent(root.transform, false);
         h.rig = FrontRoomsCameraRig.Attach(h.body, h.camera, ModuleUnits.PlayerEye);
         h.shot = new FrontRoomsDoorShot(h.rig, world, h.camera, h.body);
@@ -371,7 +372,8 @@ public static class FrontRoomsDoorShotTests
         var eye = feet + Vector3.up * ModuleUnits.PlayerEye;
         var p = FrontRoomsDoorShot.UnlockPoseP(new Pose(key, Quaternion.identity), n, FrontRoomsMapWorld.TowardHinge(door), eye.y);
         var to = p.position - eye;
-        return !Physics.SphereCast(eye, FrontRoomsShotTimings.WorldClampRadius, to.normalized, out _, to.magnitude, ~0, QueryTriggerInteraction.Ignore);
+        // The rig's clamp sphere for the game camera at 16:9 (L3), the widest the harness camera draws.
+        return !Physics.SphereCast(eye, FrontRoomsCameraRig.ClampRadiusFor(.06f, 76f, 16f / 9f), to.normalized, out _, to.magnitude, ~0, QueryTriggerInteraction.Ignore);
     }
 
     // The door shut, locked and still; the body on one side, 0.9 m from the keyhole along the face normal, facing it.

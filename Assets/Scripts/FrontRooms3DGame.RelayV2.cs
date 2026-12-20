@@ -71,6 +71,24 @@ public sealed partial class FrontRooms3DGame
     public static bool RelayWarningHeld => relayHumGame != null && relayHumGame.director != null && relayHumGame.director.Armed && relayHumGame.director.Policy.WarningFelt;
 
     /// <summary>
+    /// D3 (教程设计's plan §3d; Red 12-19 19:1x in its chat: 「全部按推荐」): the W1 stage the warning lamps take this frame, for
+    /// 游戏视觉's zone look. The Relay's own once it is Released; before that the floor-1 set piece's staged warden (SetPieceWarnStage:
+    /// stage 1 from Walk to ToPhone with the player in the reception); 0 with no game. Read-only, no allocation.
+    /// </summary>
+    public static int WarnStageNow =>
+        relayHumGame != null && relayHumGame.relay != null ? (relayHumGame.relay.Released ? relayHumGame.relay.WarnStage : relayHumGame.SetPieceWarnStage) : 0;
+
+    /// <summary>
+    /// D3: where the warning lamps take the threat to be this frame: the Relay once it is Released; while the floor-1 set piece plays,
+    /// its staged warden's feet (SetPieceWarnFrom); else the Relay's position. The origin with no game. A reader wanting a heading or
+    /// a moving flag takes them from successive values.
+    /// </summary>
+    public static Vector3 WarnPositionNow =>
+        relayHumGame != null && relayHumGame.relay != null
+            ? (relayHumGame.relay.Released ? relayHumGame.relay.Position : relayHumGame.SetPieceWarnFrom(relayHumGame.relay.Position))
+            : Vector3.zero;
+
+    /// <summary>
     /// TR19 / TR1: whether a placed call ticks the panel: the player's noise (Attention), or a device call that waited in the queued
     /// slot (its device sounded at the trip), unless the device is a ringing desk phone (a call to it, never the player's). A sweep,
     /// floor 1's onboarding send (Gate), a tools Summon, a re-dispatch and a device's call that goes out at once (the device's own

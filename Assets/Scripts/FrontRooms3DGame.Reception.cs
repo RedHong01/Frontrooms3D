@@ -54,6 +54,11 @@ using UnityEngine;
 ///   (SetPiecePlaying, Walk..Leave) is the floor check: Unlock lobby door made then waits until it stops, at most 30 s
 ///   (SetReceptionFloorCheck); the terminal keeps set 20 until the raise signs in (SetReceptionRaiseGate), so set 21's MAIN confirms it. -raiseSignInOff (desktop, Editor) gives stage 2's sign-in back. Events CSV: "sign-in refused",
 ///   "signed in by raise", "lobby door held", "lobby door released".
+/// - TW1 (教程设计's P2, option B, per run, 12-19): the take's own raise never signs in (the hand-off shot lands the phone raised beside
+///   the terminal, which signed the player in about 1.6 s after E); the map follows it (TickTakeRaise, every frame in play before
+///   TickRaiseSignIn) until the phone is down again, so every sign-in is a raise the player made: after E was refused (the usual
+///   path, OP3's words) or before any E (a player doing what set 20's CRT says). The raise is read at the base eye, as the aim is.
+///   "signed in by raise" says which ("after E was refused" or "before any E").
 /// </summary>
 public sealed partial class FrontRooms3DGame
 {
@@ -291,8 +296,11 @@ public sealed partial class FrontRooms3DGame
         if (receptionOn && map != null && phase == Phase.Playing)
         {
             map.SetReceptionRaiseGate(receptionRaiseSignIn && FrontRoomsPhoneLink.Present);
+            // TW1: the take's own raise never signs in; a plain take's game raise still to come (receptionPhoneRaise) counts as the take's.
+            map.TickTakeRaise(FrontRoomsPhoneLink.Raised, receptionPhoneRaise);
+            // The base eye, as the aim's (never the take's pose or a lean).
             if (map.ReceptionRaiseGate && cam != null)
-                map.TickRaiseSignIn(FrontRoomsPhoneLink.Raised, cam.transform.position, Time.deltaTime);
+                map.TickRaiseSignIn(FrontRoomsPhoneLink.Raised, rig != null ? rig.BaseEye.position : cam.transform.position, Time.deltaTime);
             // OP4: the floor check is the set piece's SetPiecePlaying (Walk..Leave, 一楼遭遇's one definition); any stop ends it, a skip too.
             map.SetReceptionFloorCheck(SetPiecePlaying, Time.deltaTime);
         }
@@ -911,6 +919,8 @@ public sealed partial class FrontRooms3DGame
             var raiseSays = "";
             if (receptionRaiseSignIn && map.ReceptionNeedsRaise)
             {
+                // TW1: the harness's take raises nothing, so the take's raise is over by now (the frame's tick ended it); made sure here.
+                map.TickTakeRaise(false, false);
                 raiseOk = map.RaiseReaches(eye) && map.TickRaiseSignIn(true, eye, FrontRoomsMapWorld.RaiseSignInSeconds);
                 raiseSays = raiseOk ? "signed in by the raise from the reader's stand; " : "the raise would NOT reach the reader from the stand; ";
             }

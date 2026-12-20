@@ -249,6 +249,15 @@ function makeEvent(e) {
         eq.frequencyA = 22000;
         automate(eq, { prop: "frequencyA", param: "Occlusion", points: [[0, 22000], [.5, 2500], [1, 700]] });
     }
+    if (e.shelf) {
+        // A parameter-driven high shelf on the master (Red's 12-18 round: the Relay's steps behind the listener are darker,
+        // a cue apart from the door's low-pass). gainA in dB from the parameter.
+        var hs = master.effectChain.addEffect("MultibandEqEffect");
+        hs.filterTypeA = 8;            // high shelf
+        hs.frequencyA = e.shelf.freq;
+        hs.gainA = 0;
+        automate(hs, { prop: "gainA", param: e.shelf.param, points: e.shelf.points });
+    }
     if (e.lowpass) {
         // A parameter-driven low-pass (24 dB) on the master: the station TV's path muffle (S2), cut-off in Hz.
         var lp = master.effectChain.addEffect("MultibandEqEffect");

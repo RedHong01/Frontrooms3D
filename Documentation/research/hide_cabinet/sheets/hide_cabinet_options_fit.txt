@@ -1,0 +1,27 @@
+TODAY room   TODAY ROOM     label  162 px, data  350 px, room  418 px: OK
+A room   H-A ROOM REC   label  188 px, data  294 px, room  392 px: OK
+B room   H-B ROOM       label  128 px, data  266 px, room  452 px: OK
+C room   H-C ROOM       label  128 px, data  308 px, room  452 px: OK
+D room   H-D ROOM       label  128 px, data  210 px, room  452 px: OK
+TODAY open   TODAY OPEN     label  157 px, data  294 px, room  423 px: OK
+A open   H-A OPEN       label  122 px, data  294 px, room  458 px: OK
+B open   H-B OPEN       label  123 px, data  266 px, room  457 px: OK
+C open   H-C OPEN       label  123 px, data  308 px, room  457 px: OK
+D open   H-D OPEN       label  123 px, data  224 px, room  457 px: OK
+TODAY hidden TODAY HIDDEN   label  183 px, data  336 px, room  397 px: OK
+A hidden H-A HIDDEN     label  148 px, data  308 px, room  432 px: OK
+B hidden H-B HIDDEN     label  149 px, data  322 px, room  431 px: OK
+C hidden H-C HIDDEN     label  149 px, data  322 px, room  431 px: OK
+D hidden H-D HIDDEN     label  149 px, data  308 px, room  431 px: OK
+TODAY hero   TODAY HERO     label  159 px, data  322 px, room  421 px: OK
+A hero   H-A HERO       label  124 px, data  322 px, room  456 px: OK
+B hero   H-B HERO       label  125 px, data  336 px, room  455 px: OK
+C hero   H-C HERO       label  125 px, data  252 px, room  455 px: OK
+D hero   H-D HERO       label  125 px, data  280 px, room  455 px: OK
+TODAY COST tile: OK
+A COST tile: OK
+B COST tile: OK
+C COST tile: OK
+D COST tile: OK
+title 936 px of 2527: OK
+ALL LABELS FIT

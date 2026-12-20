@@ -128,6 +128,8 @@ namespace FrontRooms.Audio
             for (var i = 0; i < fixtureVoices; i++) fixtureLamp[i] = -1;
             // The in-game phone's sounds (交互设计's FrontRoomsPhone events): its own component, beside the director.
             gameObject.AddComponent<FrontRoomsPhoneSound>();
+            // Hiding's sounds (交互设计's hide events, 游戏视觉's supply closet; Red's 12-18 round): their own component too.
+            gameObject.AddComponent<FrontRoomsHideSound>();
         }
 
         /// <summary>The ears (the camera's listener), for sounds placed by the player (FrontRoomsPhoneSound).</summary>
@@ -145,6 +147,9 @@ namespace FrontRooms.Audio
             FrontRooms3DGame.Inspecting += OnInspecting;
             FrontRooms3DGame.ReaderHolding += OnReaderHolding;
             FrontRooms3DGame.WarnBurst += OnWarnBurst;
+            FrontRooms3DGame.SetPieceChargeStarted += OnSetPieceCharge;
+            FrontRoomsRelayTraces.WallMarked += OnWallMarked;
+            FrontRoomsWarnLamps.WarnPhase += OnWarnPhase;
             FrontRoomsDoorShot.Beat += OnDoorShotBeat;
             FrontRoomsExitUnlockCut.Cue += OnExitUnlockCue;
             FrontRoomsRunRigBinder.RigBuilt += OnRunRigBuilt;
@@ -169,6 +174,10 @@ namespace FrontRooms.Audio
             FrontRooms3DGame.Inspecting -= OnInspecting;
             FrontRooms3DGame.ReaderHolding -= OnReaderHolding;
             FrontRooms3DGame.WarnBurst -= OnWarnBurst;
+            FrontRooms3DGame.SetPieceChargeStarted -= OnSetPieceCharge;
+            FrontRoomsRelayTraces.WallMarked -= OnWallMarked;
+            FrontRoomsWarnLamps.WarnPhase -= OnWarnPhase;
+            EndEpisode();
             FrontRoomsDoorShot.Beat -= OnDoorShotBeat;
             FrontRoomsExitUnlockCut.Cue -= OnExitUnlockCue;
             FrontRoomsRunRigBinder.RigBuilt -= OnRunRigBuilt;
@@ -248,6 +257,8 @@ namespace FrontRooms.Audio
                 UpdateSubjective();
             }
             UpdateGroan();
+            UpdateChaseBed();
+            UpdateSetPieceWall();
 #if FRONTROOMS_RELAY_V2
             UpdateHumStrain();
 #endif
@@ -514,6 +525,7 @@ namespace FrontRooms.Audio
         {
             var previous = lampPrev[index];
             lampPrev[index] = level;
+            if (phaseEpisode) return;   // a warning's first burst: its dropout and restrike are WarnPhase's, never a tick or a strike here
             if (previous < 0f)                                          // first sight of this lamp: no event
             {
                 if (lampRun[index]) lampUpAt[index] = level < .15f ? -2f : -1f;
@@ -651,21 +663,101 @@ namespace FrontRooms.Audio
         /// <summary>A warning burst began in the player's room: the room-tone hum sags with the lamps (driven by WarnBurst only).</summary>
         void OnWarnBurst(Vector3 roomCentre, int lamps)
         {
+            burstLamps = lamps;   // before any return: WarnPhase's first-burst extras read it (the lamps raise WarnBurst first, then the phases)
             if (!FrontRoomsFmod.Ready || map == null || caught || ListenerInSafeZone()) return;   // no warning in the stairwell
             FrontRoomsFmod.Note("warn burst, " + lamps + " lamps");
             FrontRoomsFmod.Caption(lamps > 0 ? "[LIGHTS DIP]" : "[HUM DROPS]", null, 2f);
         }
 
-        /// <summary>The groan follows the burst: in over 0.1 s while its dips play, out over 0.3 s (scaled time, so a pause holds it).</summary>
+        /// <summary>The groan follows the burst: in over 0.05 s while its sag holds, out over 0.3 s (scaled time, so a pause holds it).
+        /// M6 (50_lamp_territory.md 2.8; Red's 12-18 round, A + B): the bank makes Groan 1 the hum 15 dB down and 150 cents flat,
+        /// audible on a phone's speaker; Groan 2 (-30 dB) is a warning episode's first-burst dropout (WarnPhase).</summary>
         void UpdateGroan()
         {
-            var target = FrontRooms3DGame.WarnBursting && map != null && !caught && !ListenerInSafeZone() ? 1f : 0f;
+            var live = map != null && !caught && !ListenerInSafeZone();
+            var target = !live ? 0f : phaseDropout ? 2f : FrontRooms3DGame.WarnBursting ? 1f : 0f;
             var dt = Time.deltaTime;
-            groan = Mathf.MoveTowards(groan, target, dt / (target > groan ? .10f : .30f));
+            groan = Mathf.MoveTowards(groan, target, dt / (target > groan ? .05f : .30f));
+            // A Home that never came (a burst cut short, a floor change): the episode ends with the burst, 6 s on at the latest.
+            if (phaseEpisode && !FrontRooms3DGame.WarnBursting && Time.time - episodeSince > EpisodeLongest) EndEpisode();
             if (!humBed.isValid() || (groan <= 0f && groanSent <= 0f)) return;
             if (!groanIdReady) { groanId = FrontRoomsFmod.ParameterId(SoundIds.HumBed, SoundIds.Param.Groan); groanIdReady = true; }
             humBed.setParameterByID(groanId, groan);
             groanSent = groan;
+        }
+
+        // ------------------------------------------------------------ a warning's first burst (WarnPhase)
+        // Red's 12-18 round, item 7 (关卡设计's FrontRoomsWarnLamps.WarnPhase; 游戏视觉's 12-18 envelope adds the dropout and the
+        // restrike): the dropout cuts the room hum out (Groan 2, about -30 dB) until the sag; from the sag a starved ballast buzzes
+        // at the two nearest voiced lamps (Ambience/BallastStarve, never 2D) until home; the restrike is the fixture's own strike
+        // there. LampEvents keeps quiet through the episode, so the dropout never ticks and the restrike never strikes twice.
+        // Only when the burst drives lamps (A103: the extras hold only while W1's bursts drive the lamps): an audio-only first burst
+        // (WarnBurst's 0 lamps: the Relay stands in the set, or no lamp there is lit) keeps the plain groan, and no lamp that stays
+        // full buzzes as if starved, nor a dark room from its centre.
+        const float EpisodeLongest = 6f;
+        bool phaseDropout, phaseEpisode;
+        float episodeSince;
+        int burstLamps = -1;   // the last WarnBurst's lamp count; -1 = none heard yet
+        readonly EventInstance[] ballast = new EventInstance[2];
+
+        void OnWarnPhase(Vector3 centre, int phase)
+        {
+            if (phase == FrontRoomsWarnLamps.PhaseHome) { EndEpisode(); return; }
+            if (!FrontRoomsFmod.Ready || map == null || caught || ListenerInSafeZone()) return;
+            if (burstLamps == 0) { FrontRoomsFmod.Note("warn phase " + phase + ", audio-only burst: no extras"); return; }
+            switch (phase)
+            {
+                case FrontRoomsWarnLamps.PhaseDropout:
+                    phaseDropout = phaseEpisode = true;
+                    episodeSince = Time.time;
+                    FrontRoomsFmod.Note("warn phase dropout");
+                    break;
+                case FrontRoomsWarnLamps.PhaseSag:
+                    phaseDropout = false;
+                    phaseEpisode = true;
+                    episodeSince = Time.time;
+                    StartBallast(centre);
+                    FrontRoomsFmod.Note("warn phase sag");
+                    break;
+                case FrontRoomsWarnLamps.PhaseRestrike:
+                    for (var k = 0; k < 2; k++)
+                        if (NearLamp(k, centre, out var at)) FrontRoomsFmod.OneShot(SoundIds.FixtureEvent, at, SoundIds.Param.FixtureEvent, (float)SoundIds.FixtureKind.Strike);
+                    FrontRoomsFmod.Note("warn phase restrike");
+                    break;
+            }
+        }
+
+        /// <summary>The k-th nearest voiced, lit lamp; the room set's centre stands in for the first when none is voiced.</summary>
+        bool NearLamp(int k, Vector3 centre, out Vector3 at)
+        {
+            at = centre;
+            var found = 0;
+            for (var v = 0; v < fixtureVoices && fixtureLamp != null && v < fixtureLamp.Length; v++)
+            {
+                var i = fixtureLamp[v];
+                if (i < 0 || i >= lamps.Count || lamps[i] == null || !lamps[i].enabled) continue;
+                if (found++ == k) { at = lamps[i].transform.position; return true; }
+            }
+            return k == 0 && found == 0;
+        }
+
+        void StartBallast(Vector3 centre)
+        {
+            for (var k = 0; k < ballast.Length; k++)
+            {
+                FrontRoomsFmod.Stop(ref ballast[k]);
+                if (!NearLamp(k, centre, out var at)) continue;
+                ballast[k] = FrontRoomsFmod.Create(SoundIds.BallastStarve, at);
+                if (ballast[k].isValid()) ballast[k].start();
+            }
+        }
+
+        /// <summary>Home (or the run, a catch, a lost Home): the buzz fades (its own release), the hum comes back with the burst.</summary>
+        void EndEpisode()
+        {
+            if (phaseEpisode) FrontRoomsFmod.Note("warn phase home");
+            phaseDropout = phaseEpisode = false;
+            for (var k = 0; k < ballast.Length; k++) FrontRoomsFmod.Stop(ref ballast[k]);
         }
 
         // ------------------------------------------------------------ game events
@@ -676,6 +768,8 @@ namespace FrontRooms.Audio
             relay = hunter;
             lastChase = float.NegativeInfinity;
             caught = false;
+            wasChasing = false;
+            FrontRoomsRelaySound.ResetChaseCue();
             FrontRoomsFmod.Note("map run started");
             // Hook the run first: whether FMOD has finished loading must never decide whether a run is heard.
             if (started) StartRoomTone();
@@ -709,7 +803,7 @@ namespace FrontRooms.Audio
             relay.TargetAcquired += OnRelayLockOn;
             relay.AlmostSeen += OnRelayAlmostSeen;
 #endif
-            if (relayBody != null) { relayBody.hunter = relay; relayBody.map = map; }
+            if (relayBody != null) { relayBody.hunter = relay; relayBody.map = map; relayBody.Unhush(); }
         }
 
         /// <summary>Run voices and parameter ids, created once FMOD is ready (and again after a catch).</summary>
@@ -733,6 +827,9 @@ namespace FrontRooms.Audio
 
         void OnMapRunEnded()
         {
+            EndEpisode();
+            FrontRoomsFmod.Stop(ref chaseBed, true);
+            wasChasing = false;
             if (map != null)
             {
                 map.GlassHold -= OnGlassHold;
@@ -1301,14 +1398,98 @@ namespace FrontRooms.Audio
         }
 #endif
 
-        void OnRelayState(HunterState state) => FrontRoomsFmod.Note("relay " + state);
+        void OnRelayState(HunterState state)
+        {
+            FrontRoomsFmod.Note("relay " + state);
+            // B3: a chase starts only from no chase (a door broken inside a chase keeps it); Hunt, Search, Lost and Withdraw
+            // never sound (C10).
+            var chasing = relay != null && relay.Released && RelayChasing;
+            if (chasing && !wasChasing) OnChaseStart();
+            wasChasing = chasing;
+        }
+
+        // ------------------------------------------------------------ B3: the chase's start and its bed (2026-12-19)
+        // Red 12-19 09:00 「全部按推荐」 (Documentation/Course/CHASE_SIGNALS_RESEARCH.md 4.3-4.4). At StateChanged(Chase), from no
+        // chase: the Relay's body (FrontRoomsRelaySound.ChaseStart: full, or short for a re-lock in the same encounter or within
+        // 30 s of a full one) and the 2D bed, in over 0.5 s; the fast heartbeat is UpdateSubjective's. When the chase ends the bed
+        // goes out over 3 s with the heartbeat, and nothing plays for losing it (no fake sting, G7).
+        EventInstance chaseBed;
+        bool wasChasing;
+
+        void OnChaseStart()
+        {
+            if (!FrontRoomsFmod.Ready || caught || relay == null || ListenerInSafeZone()) return;
+#if FRONTROOMS_RELAY_V2
+            var reacquired = relay.LastLockOnReacquired;
+#else
+            var reacquired = false;
+#endif
+            if (relayBody != null) relayBody.ChaseStart(reacquired);
+            if (chaseBed.isValid()) return;
+            chaseBed = FrontRoomsFmod.Create2D(SoundIds.RelayChaseBed);
+            if (chaseBed.isValid()) chaseBed.start();
+        }
+
+        // ------------------------------------------------------------ S3: the set piece's charge (2026-12-19)
+        // 教程设计's CS3 (research/tutorial/20_requests.md), 一楼遭遇's CS1 (FrontRooms3DGame.SetPiece.cs): the chase's start is
+        // first heard once, safely, behind the reception's sealed glass (CHASE_SIGNALS_RESEARCH.md 3.4). The charge's first frame:
+        // the body sound (ChaseStart(false): the rig is behind the glass, so the pane's muffle and the muffled caption), and a beat
+        // later W1's wall giving way round it, also through the glass. A trace left where it stood is W1's own (关卡设计 · 追逐信号's
+        // WallMarked, raised only when a trace is really left), never a sound of the set piece's.
+        const float SetPieceWallAfter = .35f, SetPieceWallHeight = 1.2f;
+        float setPieceWallAt = -1f;
+        Vector3 setPieceWallPoint;
+
+        void OnSetPieceCharge(Vector3 feet)
+        {
+            if (!FrontRoomsFmod.Ready || caught || relayBody == null) return;
+            relayBody.ChaseStart(false);
+            setPieceWallPoint = feet + Vector3.up * SetPieceWallHeight;
+            setPieceWallAt = Time.time + SetPieceWallAfter;
+        }
+
+        // ------------------------------------------------------------ W1: the wall giving way near it (2026-12-19)
+        // Red 12-19 08:51 「墙面变化选 W1」, 09:13 「暗电路交给 W1 的痕迹」, 09:28 「改，用 W1」 (CHASE_SIGNALS_RESEARCH.md 3.2-3.3).
+        // 关卡设计 · 追逐信号's FrontRoomsRelayTraces.WallMarked, once per change: MarkLive, a wall near the Relay begins to change
+        // (in the open with the player within 12 m): a crack, at most every WallCrackEvery so a walk does not rattle; MarkTrace, a
+        // fresh trace where it stayed: a settle. FrontRoomsRelaySound.WallDamage gives the reach (1 within 3 m of path, nothing by
+        // 15 m) and the muffle, as its steps have them.
+        const float WallCrackEvery = 2.5f;
+        float lastWallCrack = float.NegativeInfinity;
+
+        void OnWallMarked(Vector3 at, int kind)
+        {
+            if (!FrontRoomsFmod.Ready || caught || relayBody == null) return;
+            if (kind == FrontRoomsRelayTraces.MarkTrace) { relayBody.WallDamage(at, SoundIds.WallKind.Settle); return; }
+            if (kind != FrontRoomsRelayTraces.MarkLive || Time.time - lastWallCrack < WallCrackEvery) return;
+            if (relayBody.WallDamage(at, SoundIds.WallKind.Crack)) lastWallCrack = Time.time;
+        }
+
+        void UpdateSetPieceWall()
+        {
+            if (setPieceWallAt < 0f || Time.time < setPieceWallAt) return;
+            setPieceWallAt = -1f;
+            if (FrontRoomsFmod.Ready && !caught && relayBody != null) relayBody.WallDamage(setPieceWallPoint, SoundIds.WallKind.Crack);
+        }
+
+        /// <summary>The bed holds while the chase does (a door break inside it included); it fades over its 3 s release.</summary>
+        void UpdateChaseBed()
+        {
+            if (!chaseBed.isValid()) return;
+            if (relay != null && relay.Released && RelayChasing && !caught && !ListenerInSafeZone()) return;
+            FrontRoomsFmod.Stop(ref chaseBed);
+            FrontRoomsFmod.Note("chase bed out over 3 s");
+        }
 
         void OnCaught()
         {
             caught = true;
+            EndEpisode();
             if (!FrontRoomsFmod.Ready) return;
-            // Hard cut to silence, then a single ringing tone.
+            // Hard cut to silence, then a single ringing tone. The Relay first, so its hum does not start again (B3's fix).
+            if (relayBody != null) relayBody.Hush();
             StopRoomTone(true);
+            FrontRoomsFmod.Stop(ref chaseBed, true);
             for (var i = 0; i < fixtureVoices; i++) { FrontRoomsFmod.Stop(ref fixtureVoice[i], true); fixtureLamp[i] = -1; }
             FrontRoomsFmod.Stop(ref breath, true);
             FrontRoomsFmod.Stop(ref heartbeat, true);

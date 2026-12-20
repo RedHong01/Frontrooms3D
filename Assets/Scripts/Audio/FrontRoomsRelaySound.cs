@@ -7,11 +7,11 @@ namespace FrontRooms.Audio
     /// The Relay's body sound. Footsteps come from the rig's own Step event (a foot
     /// plant from the gait phase), so the footfall can never drift from the
     /// animation.
-    /// W2 (RELAY §9.3, C10): its steps are heard only at warning stage 2 or while the
-    /// player sees it, from its real position. The level comes from the path the sound
-    /// travels (the hunter's path distance F), never from the straight line through
-    /// walls, and the shut openings on that path muffle it (low-pass only), plus a
-    /// distance low-pass, so the first steps read muffled.
+    /// W2 (RELAY §9.3, C10): its steps are heard from warning stage 1 (Red's 12-18 round, A + B, 2026-12-19: heavier, sooner,
+    /// its direction readable), far and muffled past F 18 m, or while the player sees it, from its real position. The level
+    /// comes from the path the sound travels (the hunter's path distance F), never from the straight line through walls, and
+    /// the shut openings on that path muffle it (low-pass only), plus a distance low-pass, so the first steps read muffled.
+    /// Behind the ears a step is darker, not quieter (Behind); while F falls fast it is brighter and louder (coming at you).
     /// Its low sound (C30, FrontRoomsSoundDirector.HumByStage): on, the Relay/Hum event
     /// follows the same rules as the steps; off, the v1 Relay/Presence drone plays
     /// whenever it is released, from straight-line proximity and the walls between.
@@ -23,15 +23,27 @@ namespace FrontRooms.Audio
         public Transform listener;
         public System.Func<Vector3, float> dampnessAt;
 
-        // RELAY §9.3: gain 0.55 + 0.45 (1 - F/18) in stage 2 (a floor, so the first steps are heard), fading to 0
-        // across the 18-24 m exit band; in sight it falls off as 18/F past 18 m instead.
-        const float NearBand = 18f, ExitBand = 24f, GainFloor = .55f;
+        // RELAY §9.3: gain 0.55 + 0.45 (1 - F/18) inside the near band (a floor, so the near steps are clearly heard); in sight it
+        // falls off as 18/F past 18 m (or the far band's gain, whichever is more).
+        const float NearBand = 18f, GainFloor = .55f;
+        // Red's 12-18 round (RELAY 9.3 as 游戏视觉 signs it): from stage 1 the steps come far and muffled past the near band:
+        // gain 0.2 at F 30 rising to the floor 0.55 at 18, gone by 36 (stage 1's exit); muffle at least 0.6 out there.
+        const float FarBand = 30f, FarExit = 36f, FarGain = .2f, FarMuffle = .6f;
+        // Behind the ears: Behind 0 at 100 deg off the view, 1 at 160 (the bank gives back the panner's rear loss and darkens).
+        const float BehindFrom = 100f, BehindFull = 160f;
+        // Coming at you: F falling at least 1 m/s for 1 s (a door's 9 m jump ignored), let go after 1 s under 0.3 m/s;
+        // then +0.10 PathGain (about +4 dB) and 0.15 less muffle.
+        const float ComingRate = 1f, ComingHold = 1f, ComingLetGo = .3f, ComingGain = .10f, ComingMuffle = .15f, JumpMetres = 6f;
+        // Item 5 (关卡设计's TryPathEntryToPlayer): unseen, a step is heard where its path enters the player's room set (the
+        // doorway or the corridor's mouth it will come through), gliding to its real place over its last metres to that point.
+        const float EntryNear = 1f, EntryGlide = 3f;
 
         FrontRoomsRelayRig rig;
         Vector3 lastPosition;
         float speed, muffle, gain, humGain, humMuffle, wallOcclusion, nextOcclusionCheck, liteOcclusion, nextLiteCheck;
         const float ShutOpeningCost = 9f, PeekEar = .15f;   // FrontRoomsMapPathField's cost of one shut opening; muffle taken off during a peek
-        bool audible;
+        bool audible, audibleClose, coming, seenNow;
+        float sampleF, sampleAt = -1f, closing, comingFor, calmFor;
         readonly RaycastHit[] hits = new RaycastHit[12];
         EventInstance presence;
         PARAMETER_ID occlusionId, gainId, proximityId;
@@ -42,8 +54,10 @@ namespace FrontRooms.Audio
         public float Speed => speed;
         /// <summary>The level from the path, 0..1 (FMOD PathGain).</summary>
         public float PathGain => gain;
-        /// <summary>Heard at all: warning stage 2, in the player's sight, or walking its L11 beat at the stairwell door.</summary>
+        /// <summary>Heard at all: warning stage 1 or more, in the player's sight, or walking its L11 beat at the stairwell door.</summary>
         public bool Audible => audible;
+        /// <summary>F falling fast: the steps are coming at the player (brighter, louder, their own caption).</summary>
+        public bool Coming => coming;
 
         /// <summary>
         /// TR14 (12-17, 关卡设计): the floor-1 set piece (FrontRooms3DGame.SetPiece.cs) drives this rig along its script while the
@@ -71,8 +85,9 @@ namespace FrontRooms.Audio
             // old floor goes, so no step plays at the old level before UpdateHearing runs at the new release point.
             lastPosition = transform.position;
             speed = 0f;
-            audible = false;
+            audible = audibleClose = false;
             gain = 0f;
+            ResetComing();
         }
 
         void OnDisable()
@@ -81,10 +96,26 @@ namespace FrontRooms.Audio
             FrontRoomsFmod.Stop(ref presence, true);
         }
 
+        // The catch (found in 游戏视觉's sound films, 2026-12-19: V24a's only full-scale samples): the director stops every bus
+        // at once and rings the tinnitus, but the hum saw its loop stopped, 'finished by itself', and started it again at
+        // contact, a 50 Hz burst under the ringing. Hushed, the Relay makes no sound until the director's next run start.
+        bool hushed;
+
+        /// <summary>The catch: everything of the Relay's stops now and stays silent (the director's hard cut).</summary>
+        public void Hush()
+        {
+            hushed = true;
+            FrontRoomsFmod.Stop(ref presence, true);
+        }
+
+        /// <summary>A new run: heard again.</summary>
+        public void Unhush() => hushed = false;
+
         void Update()
         {
             var dt = Time.deltaTime;
             if (dt <= 0f) return;
+            if (hushed) return;
             var p = transform.position;
             var delta = p - lastPosition;
             delta.y = 0f;
@@ -108,38 +139,118 @@ namespace FrontRooms.Audio
 
         void OnStep(int foot, Vector3 position)
         {
+            if (hushed) return;
             if (hunter == null || !(hunter.Released || BehindGlass) || !audible || gain <= .001f) return;   // past the exit band: silent, no caption
             var gait = SoundIds.RelayGait.Walk;
             if (hunter.State == HunterState.Chase) gait = SoundIds.RelayGait.Run;
             else if (speed < 1.2f) gait = SoundIds.RelayGait.Drag;
             var damp = dampnessAt != null ? dampnessAt(position) : .4f;
-            FrontRoomsFmod.OneShot(SoundIds.RelayFootstep, position,
+            var at = BehindGlass ? position : HeardAt(position);
+            FrontRoomsFmod.OneShot(SoundIds.RelayFootstep, at,
                 SoundIds.Param.RelayGait, (float)gait, SoundIds.Param.Occlusion, muffle, SoundIds.Param.Dampness, damp,
-                p4: SoundIds.Param.PathGain, v4: gain);
-            FrontRoomsFmod.Caption(muffle > .2f ? "[MUFFLED HEAVY STEPS]" : "[HEAVY STEPS]", position, 1.2f);
+                p4: SoundIds.Param.PathGain, v4: gain, p5: SoundIds.Param.Behind, v5: BehindOf(at));
+            FrontRoomsFmod.Caption(StepCaption(), at, 1.2f);
+        }
+
+        /// <summary>Where a step is heard: at its foot in sight, else at the entry of its path into the player's room set, gliding
+        /// to the foot as the body comes within EntryNear + EntryGlide metres of that point (the foot's own side kept).</summary>
+        Vector3 HeardAt(Vector3 foot)
+        {
+            if (seenNow || hunter == null || !hunter.TryPathEntryToPlayer(out var entry)) return foot;
+            var body = transform.position;
+            var side = foot - body;
+            side.y = 0f;
+            var flat = new Vector3(body.x - entry.x, 0f, body.z - entry.z);
+            var u = Mathf.Clamp01((flat.magnitude - EntryNear) / EntryGlide);
+            return Vector3.Lerp(foot, new Vector3(entry.x, foot.y, entry.z) + side, u);
+        }
+
+        /// <summary>The steps' caption: far, coming at you, or near (muffled or clear).</summary>
+        string StepCaption()
+        {
+            if (coming) return "[HEAVY STEPS, COMING CLOSER]";
+            if (!audibleClose) return "[DISTANT HEAVY STEPS]";
+            return muffle > .2f ? "[MUFFLED HEAVY STEPS]" : "[HEAVY STEPS]";
+        }
+
+        /// <summary>0 in front .. 1 straight behind the listener's view (flat angle), eased.</summary>
+        float BehindOf(Vector3 at)
+        {
+            if (listener == null) return 0f;
+            var forward = listener.forward;
+            forward.y = 0f;
+            var to = at - listener.position;
+            to.y = 0f;
+            if (forward.sqrMagnitude < 1e-4f || to.sqrMagnitude < 1e-4f) return 0f;
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(BehindFrom, BehindFull, Vector3.Angle(forward, to)));
+        }
+
+        /// <summary>Coming at you: the path distance's fall rate over 0.25 s samples, smoothed; a jump (a door) starts it again.</summary>
+        void UpdateComing(float f)
+        {
+            var now = Time.time;
+            if (sampleAt < 0f || Mathf.Abs(f - sampleF) > JumpMetres)
+            {
+                sampleF = f;
+                sampleAt = now;
+                closing = 0f;
+                return;
+            }
+            var dt = now - sampleAt;
+            if (dt >= .25f)
+            {
+                closing = Mathf.Lerp(closing, (sampleF - f) / dt, Mathf.Clamp01(dt / .75f));
+                sampleF = f;
+                sampleAt = now;
+            }
+            var step = Time.deltaTime;
+            if (closing >= ComingRate) { comingFor += step; calmFor = 0f; }
+            else if (closing < ComingLetGo) { calmFor += step; comingFor = 0f; }
+            if (!coming && comingFor >= ComingHold)
+            {
+                coming = true;
+                FrontRoomsFmod.Note("relay coming (F falling " + closing.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " m/s)");
+            }
+            else if (coming && calmFor >= ComingHold)
+            {
+                coming = false;
+                FrontRoomsFmod.Note("relay no longer coming");
+            }
+        }
+
+        void ResetComing()
+        {
+            coming = false;
+            sampleAt = -1f;
+            closing = comingFor = calmFor = 0f;
         }
 
         /// <summary>W2: whether it is heard, how loud and how muffled, from the hunter's path fields (refreshed per cell).</summary>
         void UpdateHearing()
         {
             var seen = hunter != null && hunter.Released && hunter.PlayerSeesRelay;
+            seenNow = seen;
             // L11 (the stairwell is a safe zone): from the chase's end at the door until it has walked off, its steps are
             // heard whatever the stage, so the player hears it come to the door, stop outside and go.
             var beat = hunter != null && hunter.Released && hunter.SafeDoorBeat;
-            var now = hunter != null && hunter.Released && (hunter.WarnStage >= 2 || seen || beat);
+            audibleClose = hunter != null && hunter.Released && (hunter.WarnStage >= 2 || seen || beat);
+            var now = audibleClose || (hunter != null && hunter.Released && hunter.WarnStage >= 1);
             if (now != audible)
             {
                 audible = now;
                 FrontRoomsFmod.Note(audible ? "relay audible (stage " + hunter.WarnStage + (seen ? ", seen)" : beat ? ", safe door)" : ")") : "relay inaudible");
             }
-            if (!audible) { gain = 0f; return; }
+            if (!audible) { gain = 0f; ResetComing(); return; }
             var f = hunter.PathDistanceToPlayer;
             if (float.IsInfinity(f) || float.IsNaN(f))
                 f = listener != null ? Vector3.Distance(listener.position, transform.position) : NearBand;
             float g;
             if (f <= NearBand) g = GainFloor + (1f - GainFloor) * (1f - f / NearBand);
-            else if (seen) g = GainFloor * NearBand / f;
-            else g = GainFloor * Mathf.Clamp01(1f - (f - NearBand) / (ExitBand - NearBand));
+            else if (f <= FarBand) g = FarGain + (GainFloor - FarGain) * (FarBand - f) / (FarBand - NearBand);
+            else g = FarGain * Mathf.Clamp01((FarExit - f) / (FarExit - FarBand));
+            if (seen && f > NearBand) g = Mathf.Max(g, GainFloor * NearBand / f);
+            UpdateComing(f);
+            if (coming) g += ComingGain;
             gain = Mathf.Clamp01(g);
             float openings;
             if (seen) openings = LiteOcclusion();
@@ -154,6 +265,8 @@ namespace FrontRooms.Audio
             // A peek has the head against the leaf, so the far side comes a little closer (door_vision/60_landing.md §7).
             if (FrontRoomsInspect.PeekActive) openings = Mathf.Max(0f, openings - PeekEar);
             muffle = Mathf.Max(openings, .5f * Mathf.Clamp01((f - 3f) / 21f));
+            if (!seen && f > NearBand) muffle = Mathf.Max(muffle, FarMuffle);
+            if (coming) muffle = Mathf.Max(0f, muffle - ComingMuffle);
         }
 
         /// <summary>TR14: the set piece's rig behind the glass: heard as seen, with the pane's muffle (one shut opening) or the distance's.</summary>
@@ -164,6 +277,7 @@ namespace FrontRooms.Audio
                 audible = true;
                 FrontRoomsFmod.Note("relay audible (the set piece, behind the glass)");
             }
+            audibleClose = true;
             var f = listener != null ? Vector3.Distance(listener.position, transform.position) : NearBand;
             gain = Mathf.Clamp01(f <= NearBand ? GainFloor + (1f - GainFloor) * (1f - f / NearBand) : GainFloor * NearBand / f);
             muffle = Mathf.Max(MuffleOf(ShutOpeningCost), .5f * Mathf.Clamp01((f - 3f) / 21f));
@@ -203,7 +317,8 @@ namespace FrontRooms.Audio
         void UpdateHum(float dt)
         {
             if (!FrontRoomsFmod.Ready || listener == null) return;
-            if (!audible || ListenerInSafeZone) { FrontRoomsFmod.Stop(ref presence); return; }   // fades out (AHDSR release); never in the stairwell
+            // The hum stays the near half's (stage 2, sight, the safe-door beat): far steps come alone.
+            if (!audibleClose || ListenerInSafeZone) { FrontRoomsFmod.Stop(ref presence); return; }   // fades out (AHDSR release); never in the stairwell
             if (FrontRoomsFmod.Finished(ref presence))
             {
                 presence = FrontRoomsFmod.Create(SoundIds.RelayHum, transform.position);
@@ -227,14 +342,90 @@ namespace FrontRooms.Audio
             FrontRoomsFmod.Move(presence, transform.position + Vector3.up * 1.2f);
         }
 
+        // ------------------------------------------------------------ B3: the chase's start, from its body (2026-12-19)
+        // Red 12-19 09:00 「全部按推荐」 (B3; Documentation/Course/CHASE_SIGNALS_RESEARCH.md 4.3-4.4). The lock-on chime still says
+        // "seen"; the start of the chase is the Relay's own body, heard as its steps are: the path's level and muffle, darker
+        // behind, from its chest in sight, else where its path enters the player's room set. Full: a coil's thump, a relay
+        // slamming in, an arc (0.5-0.6 s, up in 10-30 ms); short: the thump and the slam, for a re-lock in the same encounter or
+        // within FullCueEvery of the last full one. The S3 set piece may call it too (its rig behind the glass: the pane's muffle).
+        public const float FullCueEvery = 30f, ChestHeight = 1.4f;
+        static float lastFullCue = float.NegativeInfinity;
+
+        /// <summary>Plays the chase's start from the body; returns whether it was the full one (false: short, or nothing heard).</summary>
+        public bool ChaseStart(bool reacquired)
+        {
+            if (hushed || hunter == null || !(hunter.Released || BehindGlass) || !FrontRoomsFmod.Ready) return false;
+            if (!BehindGlass && (!audible || gain <= .001f)) return false;   // never louder than its steps: a cue it could not make
+            var full = !reacquired && Time.time - lastFullCue >= FullCueEvery;
+            if (full) lastFullCue = Time.time;
+            var body = transform.position + Vector3.up * ChestHeight;
+            var at = BehindGlass ? body : HeardAt(body);
+            FrontRoomsFmod.OneShot(SoundIds.RelayChaseStart, at,
+                SoundIds.Param.ChaseCue, (float)(full ? SoundIds.ChaseCue.Full : SoundIds.ChaseCue.Short),
+                SoundIds.Param.Occlusion, muffle, SoundIds.Param.PathGain, gain, p4: SoundIds.Param.Behind, v4: BehindOf(at));
+            // 叙事设计's words (signed 2026-12-19, ten languages; the table rows land with this): through the pane or a shut door,
+            // the muffled ones (S3 teaches the full one). The two with a colon are in Tools/localization/passed_keys.txt.
+            var through = BehindGlass || muffle >= MuffleOf(ShutOpeningCost) - .001f;
+            FrontRoomsFmod.Caption(full ? (through ? "[MUFFLED ELECTRIC CLANG: IT GIVES CHASE]" : "[ELECTRIC CLANG: IT GIVES CHASE]")
+                                        : (through ? "[MUFFLED ELECTRIC CLANG]" : "[ELECTRIC CLANG]"), at, 2f);
+            FrontRoomsFmod.Note("chase start, " + (full ? "full" : "short") + " cue at path gain " + gain.ToString("0.00") +
+                                ", muffle " + muffle.ToString("0.00"));
+            return full;
+        }
+
+        /// <summary>A new run or floor: the next chase's start is a full one again.</summary>
+        public static void ResetChaseCue() => lastFullCue = float.NegativeInfinity;
+
+        // ------------------------------------------------------------ W1: the wall giving way near it (2026-12-19)
+        // Red 12-19 08:51 「墙面变化选 W1」, 09:13 「暗电路交给 W1 的痕迹」 (CHASE_SIGNALS_RESEARCH.md 3.2-3.3): 3D, heard only near,
+        // about 15 m of path, muffled as its steps are; it replaces §9.7's relay clack, which was never built. Nothing raises it
+        // yet: W1's look is 游戏视觉's, its triggers 关卡设计's; the director binds their hook when it lands.
+        public const float WallNear = 3f, WallReach = 15f;
+
+        /// <summary>Its caption only where it is heard over the room, as the scuff's: PathGain at least this, 12 m of path (NRT
+        /// 12-19, laptop band: 12 m about level with the chase room, 14 m 10 dB under it; S3's stand trace seen from the reception,
+        /// 14 m through the glass, 17 dB under the room, so none there; its glass stop, 1.5-3 m through the pane, 11-12 dB over).</summary>
+        public const float WallHeardGain = .25f;
+
+        /// <summary>The wall sound's level from its path: 1 within WallNear, 0 by WallReach (the bank shapes it in dB).</summary>
+        public static float WallGain(float pathMetres) =>
+            pathMetres <= WallNear ? 1f : pathMetres >= WallReach ? 0f : 1f - (pathMetres - WallNear) / (WallReach - WallNear);
+
+        /// <summary>Crack: W1's live change beside the Relay; Settle: a trace left where it stayed. `at` is the wall's point. Behind
+        /// the set piece's glass (S3) it is heard as its steps there are: the straight distance, the pane's muffle at least.</summary>
+        public bool WallDamage(Vector3 at, SoundIds.WallKind kind)
+        {
+            if (hushed || hunter == null || !FrontRoomsFmod.Ready) return false;
+            float g, m;
+            if (BehindGlass)
+            {
+                g = WallGain(listener != null ? Vector3.Distance(listener.position, at) : WallReach);
+                m = Mathf.Max(MuffleOf(ShutOpeningCost), muffle);
+            }
+            else
+            {
+                if (!hunter.Released) return false;
+                var f = hunter.PathDistanceToPlayer;
+                if (float.IsInfinity(f) || float.IsNaN(f)) f = listener != null ? Vector3.Distance(listener.position, at) : WallReach;
+                g = WallGain(f + Vector3.Distance(at, transform.position));   // the wall is beside it: its path, then the step across
+                m = audible ? muffle : MuffleOf(hunter.PathOpeningCost);
+            }
+            if (g <= .001f) return false;
+            FrontRoomsFmod.OneShot(SoundIds.RelayWallDamage, at, SoundIds.Param.WallKind, (float)kind,
+                SoundIds.Param.Occlusion, m, SoundIds.Param.PathGain, g);
+            if (g >= WallHeardGain)   // 叙事设计's words, signed 12-19 11:51 (painted peel); never for a sound under the room
+                FrontRoomsFmod.Caption(kind == SoundIds.WallKind.Settle ? "[CHIPS FALL]" : "[WALL TEARS]", at, 1.5f);
+            return true;
+        }
+
         /// <summary>One dragged step where it stands, at the steps' level and muffle: L11's stop at the stairwell door, RELAY 9.4's scuff-and-turn. False if it could not be heard.</summary>
         public bool Scuff(Vector3 feet, string note)
         {
-            if (hunter == null || !hunter.Released || !audible || gain <= .001f) return false;
+            if (hushed || hunter == null || !hunter.Released || !audible || gain <= .001f) return false;
             var damp = dampnessAt != null ? dampnessAt(feet) : .4f;
             FrontRoomsFmod.OneShot(SoundIds.RelayFootstep, feet,
                 SoundIds.Param.RelayGait, (float)SoundIds.RelayGait.Drag, SoundIds.Param.Occlusion, muffle, SoundIds.Param.Dampness, damp,
-                p4: SoundIds.Param.PathGain, v4: gain);
+                p4: SoundIds.Param.PathGain, v4: gain, p5: SoundIds.Param.Behind, v5: BehindOf(feet));
             FrontRoomsFmod.Note(note);
             return true;
         }

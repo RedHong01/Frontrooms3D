@@ -19,6 +19,10 @@ using UnityEngine;
 ///   controller off), the eye is low and the look keeps to a narrow peek round the way out.
 /// - Hidden in a built closet the camera's near clip is HideClosetNearClip (the louvre's slats sit 0.11 m from the eye), put back on
 ///   the way out.
+/// - Back out, the body stands at the spot's stand point raised by its controller's skin (HideStandFeet), where a body that walked
+///   there rests: the end of the hide and the first step after it leave the eye where it was (12-19). Where the player's controller
+///   does not fit there (a desk's chair the dress rolled onto it), the way out ends at the nearest point past or beside it that it
+///   fits, in the same cell (HideExitFeet, chosen as the leave begins; HideWayOutFeet), so nothing shoves the body out.
 /// - A closet's door (游戏视觉's FrontRoomsHideCloset) opens as the player goes in or out and shuts once they are in; the Relay's look
 ///   yanks it open, and an empty look leaves it ajar again. A chunk in the camera's view is read undressed (its desks as they stand,
 ///   no closet built) and read again, dressed, once it is out of sight: nothing is seen to move or appear, and the chunk the player
@@ -28,7 +32,7 @@ using UnityEngine;
 /// - Logs: "HIDE · ..." lines and "hide" event rows. Sound (audio as events, briefs/sound.md): HideEntering, HideLeaving and the
 ///   Relay's HideCheckBegan / HideCheckEnded; their captions go through the sound layer (FrontRoomsFmod.Caption) until it takes them.
 /// - Found (12-19, 游戏视觉's pull-out): from the Relay's HideCheckEnded(spot, true) to its catch (HidePullOutSeconds later) it pulls
-///   the player out: no LEAVE, a find as they come out holds them at the stand point, and a closet's door stays open.
+///   the player out: no LEAVE, a find as they come out holds them at the way out's end, and a closet's door stays open.
 /// - Codex (TR15): FrontRoomsCodex.Learn(HideWhenItComes) only from a hide with the Relay on the map (hidden while it is there, or
 ///   still hidden when it steps on) or during floor 1's set piece (12-18), tried once a run; HideFirstTime once a run, when the
 ///   player is first hidden.
@@ -66,6 +70,13 @@ public sealed partial class FrontRooms3DGame
     public static event Action<FrontRoomsHideSpot> HideEntering;
     /// <summary>Sound: the player began to come out of a hide spot.</summary>
     public static event Action<FrontRoomsHideSpot> HideLeaving;
+    /// <summary>
+    /// Where the way out that HideLeaving announces ends: the body's feet at the end (raised by its skin; the eye is PlayerEye over
+    /// them), set just before HideLeaving fires (HideExitFeet: the spot's stand point, or the nearest point past or beside it where the
+    /// player's controller does not fit there) and kept until the next leave: read it from HideLeaving to the end of that hide. For the
+    /// hide camera's way out.
+    /// </summary>
+    public static Vector3 HideWayOutFeet { get; private set; }
     /// <summary>The first time this run the player is hidden (the phone's codex learns hiding: FrontRoomsCodex.Learn once it lands).</summary>
     public static event Action<FrontRoomsHideSpot> HideFirstTime;
 
@@ -102,6 +113,9 @@ public sealed partial class FrontRooms3DGame
     bool hideRuleDone;   // TR15: HIDE WHEN IT COMES tried this run (a hide with the Relay on the map)
     // The camera's near clip the hide lowered from in a closet (0: not lowered).
     float hideNearFrom;
+    // Where the way out ends (HideExitFeet, chosen as the leave begins); not chosen: the stand point's HideStandFeet.
+    Vector3 hideExitFeet;
+    bool hideExitChosen;
 
     /// <summary>The player is in a hide spot (going in, in, or coming out).</summary>
     public bool Hiding => hidePhase != FrontRoomsHidePhase.None;
@@ -122,6 +136,7 @@ public sealed partial class FrontRooms3DGame
         hidesThisRun = 0;
         hideFirstDone = false;
         hideRuleDone = false;
+        hideExitChosen = false;
         HideForgetFloor();
         UnbindHideRelay();
         HideNearClip();
@@ -150,7 +165,8 @@ public sealed partial class FrontRooms3DGame
                 var crawl = Mathf.Clamp01((hideTime - hideWalkSeconds) / HideEnterSeconds);
                 var walk = hideWalkSeconds > 0f ? Mathf.Clamp01(hideTime / hideWalkSeconds) : 1f;
                 var s = Mathf.SmoothStep(0f, 1f, crawl);
-                PlaceHideBody(crawl <= 0f ? Vector3.Lerp(hideFrom, hideSpot.StandPoint, Mathf.SmoothStep(0f, 1f, walk)) : Vector3.Lerp(hideSpot.StandPoint, hideSpot.HidePoint, s));
+                var stand = HideStandFeetNow;
+                PlaceHideBody(crawl <= 0f ? Vector3.Lerp(hideFrom, stand, Mathf.SmoothStep(0f, 1f, walk)) : Vector3.Lerp(stand, hideSpot.HidePoint, s));
                 SetHideDrop(Mathf.Lerp(hideDropFrom, drop, s));
                 var turn = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(hideTime / (hideWalkSeconds + HideEnterSeconds)));
                 lookYaw = Mathf.LerpAngle(hideYawFrom, hideYawOut, turn);
@@ -167,9 +183,9 @@ public sealed partial class FrontRooms3DGame
             {
                 var t = Mathf.Clamp01(hideTime / HideLeaveSeconds);
                 var s = Mathf.SmoothStep(0f, 1f, t);
-                PlaceHideBody(Vector3.Lerp(hideSpot.HidePoint, hideSpot.StandPoint, s));
+                PlaceHideBody(Vector3.Lerp(hideSpot.HidePoint, HideOutFeetNow, s));
                 SetHideDrop(Mathf.Lerp(drop, 0f, s));
-                // Found as they came out: held at the stand point until the catch.
+                // Found as they came out: held at the way out's end until the catch.
                 if (t >= 1f && !HidePulledOut) EndHide();
                 break;
             }
@@ -257,8 +273,9 @@ public sealed partial class FrontRooms3DGame
             if (Vector3.Dot(HideFlat(feet - s.HidePoint), s.Out) <= .2f) continue;
             if (!s.AimBox.IntersectRay(ray, out var distance) || distance > Reach || distance > solid || distance >= bestDistance) continue;
             if (!FrontRoomsHideSpots.Allowed(map, s, out _)) continue;
-            // Floor 1's lesson closet (12-19, 教程设计 S3 with 关卡设计): offered only while the set piece's Relay stands at the glass.
-            if (s.Lesson && !SetPieceOnStage) continue;
+            // Floor 1's lesson closet (12-19, 教程设计 S3 with 关卡设计): offered while the set piece's Relay stands at the glass, and
+            // since TW7 from the reception's warning in its walk-in (the first flicker), not only from Stand (LessonOffered).
+            if (s.Lesson && !LessonOffered(setPieceStage, setPieceNear)) continue;
             best = s;
             bestDistance = distance;
         }
@@ -291,6 +308,9 @@ public sealed partial class FrontRooms3DGame
     {
         if (hideSpot == null || HidePulledOut) return;
         SetHidePhase(FrontRoomsHidePhase.Leaving);
+        hideExitFeet = HideExitFeet(hideSpot, playerBody != null ? playerBody.skinWidth : 0f, playerBody, map);
+        hideExitChosen = true;
+        HideWayOutFeet = hideExitFeet;
         HideDoor(hideSpot, 1f, HideDoorOpenSeconds);
         var heard = HideNoiseAt(hideSpot, HideLeaveLoudness);
         HideLeaving?.Invoke(hideSpot);
@@ -299,10 +319,12 @@ public sealed partial class FrontRooms3DGame
         Log("HIDE · coming out of " + hideSpot + " at " + elapsed.ToString("0.0", CultureInfo.InvariantCulture) + " s: " + HideRelayReport(heard));
     }
 
-    // Out, standing at the stand point: the body's controller back on, the eye up.
+    // Out, standing at the way out's end (HideOutFeetNow: the stand point raised by the skin, or where the body fits past or beside
+    // it): the body's controller back on, the eye up.
     void EndHide()
     {
-        if (playerRoot != null && hideSpot != null) playerRoot.position = hideSpot.StandPoint;
+        if (playerRoot != null && hideSpot != null) playerRoot.position = HideOutFeetNow;
+        hideExitChosen = false;
         HideDoor(hideSpot, FrontRoomsHideCloset.DefaultOpen, HideDoorRestSeconds);
         if (playerBody != null) playerBody.enabled = true;
         Physics.SyncTransforms();
@@ -336,6 +358,16 @@ public sealed partial class FrontRooms3DGame
     /// </summary>
     public static bool LessonWindowOpen(SetPieceStage stage) => stage >= SetPieceStage.Stand && stage <= SetPieceStage.Leave;
 
+    /// <summary>
+    /// TW7 (教程设计 12-19, research/tutorial/10_proposal.md §3d H1, 20_requests.md TW7; Red 「全部按推荐」 19:1x in 教程设计's chat):
+    /// the lesson closet offers E · HIDE from the reception's warning in the walk-in, its first flicker (OP8's latch: the set piece's
+    /// Relay came within SetPieceWarnMetres while it walks in, setPieceNear), not only from Stand: since OP8 the warning starts 4-8 s
+    /// before Stand. Then Stand..Leave as LessonWindowOpen. HIDE WHEN IT COMES is still learned only in LessonWindowOpen (HideTeaches,
+    /// read every frame while hidden): a player who hides at the flicker learns it at Stand, still hidden, as the Relay stands at the
+    /// glass. LessonWindowOpen keeps its meaning (FrontRoomsSetPieceTests pins it). A pure function, for tests.
+    /// </summary>
+    public static bool LessonOffered(SetPieceStage stage, bool warned) => LessonWindowOpen(stage) || warned && stage == SetPieceStage.Walk;
+
     /// <summary>TR15: a hide teaches HIDE WHEN IT COMES with the Relay on the map, or in floor 1's lesson window. Pure, for tests.</summary>
     public static bool HideTeaches(bool relayOnMap, SetPieceStage stage) => relayOnMap || LessonWindowOpen(stage);
 
@@ -346,7 +378,7 @@ public sealed partial class FrontRooms3DGame
 
     /// <summary>
     /// Where the Relay's hands reach in its pull-out (游戏视觉's arms: FrontRoomsRelayRig.PullTarget, set in UpdateRelayRig): in the
-    /// spot or going in, 0.8 of the spot's eye height over its hidden feet; found as they came out (held at the stand point), the
+    /// spot or going in, 0.8 of the spot's eye height over its hidden feet; found as they came out (held at the way out's end), the
     /// player's chest, 0.25 m under the eye, so the hands reach the standing player (12-19, the louvre review; 游戏视觉's OK).
     /// </summary>
     Vector3 HidePullTarget
@@ -388,6 +420,53 @@ public sealed partial class FrontRooms3DGame
         if (!HideTeaches(relay != null && relay.OnMap, setPieceStage)) return;
         hideRuleDone = true;
         if (FrontRoomsCodex.Learn(FrontRoomsRule.HideWhenItComes)) Log("HIDE · codex: HIDE WHEN IT COMES learned" + (onStage ? " (the set piece)" : ""));
+    }
+
+    /// <summary>
+    /// Where a hide has the body at a spot's stand point (the walk in ends there, and the way out where the controller fits there:
+    /// HideExitFeet): the stand point raised by the
+    /// body's skin. A CharacterController that has walked rests its skin (skinWidth, 0.03 m for the player) over the floor. Put on the
+    /// floor itself, a body sat on a knife edge: as float rounding fell, either it stayed 3 cm low until its first step lifted it in one
+    /// frame (desks and storage corners in 游戏视觉's hide camera films, every spot in a clone), or the controller's overlap recovery
+    /// lifted it 3 cm at once on the first move after EndHide (the filmed closet: PhysX pushes a capsule touching the floor out by its
+    /// contact offset). Raised by the skin it rests where a walked body rests, and neither happens (12-19; in a clone: walked 30.0 mm
+    /// over the floor, put back here 30.0 mm, after a step 30.0 mm). Public for the hide camera (the way out's end: HideWayOutFeet).
+    /// </summary>
+    public static Vector3 HideStandFeet(FrontRoomsHideSpot spot, float skinWidth) => spot.StandPoint + Vector3.up * skinWidth;
+
+    Vector3 HideStandFeetNow => HideStandFeet(hideSpot, playerBody != null ? playerBody.skinWidth : 0f);
+
+    // The way out's end: the one chosen as the leave began, else the stand point's.
+    Vector3 HideOutFeetNow => hideExitChosen ? hideExitFeet : HideStandFeetNow;
+
+    // Where the way out may end instead of the stand point: (along the way out, across it) in metres, nearest first. A closet takes
+    // only those straight out: its door swings out beside the stand point as the leave begins.
+    static readonly Vector2[] HideExitTries =
+    {
+        new Vector2(0f, 0f), new Vector2(.25f, 0f), new Vector2(0f, -.4f), new Vector2(0f, .4f), new Vector2(.25f, -.4f), new Vector2(.25f, .4f),
+        new Vector2(.5f, 0f), new Vector2(.5f, -.4f), new Vector2(.5f, .4f), new Vector2(0f, -.7f), new Vector2(0f, .7f), new Vector2(.25f, -.7f),
+        new Vector2(.25f, .7f), new Vector2(.5f, -.7f), new Vector2(.5f, .7f),
+    };
+
+    /// <summary>
+    /// Where the way out of <paramref name="spot"/> ends: its stand point raised by the skin (HideStandFeet) when the player's
+    /// controller fits there (FrontRoomsHideSpots.ControllerClear), else the nearest point past or beside it (HideExitTries; a
+    /// closet's only straight out) in the stand point's cell that it fits. None fits: the stand point all the same. 12-19: a desk whose stand tries
+    /// were all blocked (the dress rolls its chair onto them) kept its stand point inside the chair, and the end of the hide had the
+    /// controller's overlap recovery shove the body 0.4-0.5 m out in one frame (2 desks of 24, 106 spots in all, over six map seeds;
+    /// every other stand point was clean; their ways out now end 0.70 m beside). Public for the tests.
+    /// </summary>
+    public static Vector3 HideExitFeet(FrontRoomsHideSpot spot, float skinWidth, Collider ignore, FrontRoomsMapWorld world)
+    {
+        var across = Vector3.Cross(Vector3.up, spot.Out);
+        foreach (var t in HideExitTries)
+        {
+            if (spot.Closet != null && t.y != 0f) continue;
+            var p = spot.StandPoint + spot.Out * t.x + across * t.y;
+            if (world != null && world.CellOf(p) != spot.StandCell) continue;
+            if (FrontRoomsHideSpots.ControllerClear(p, skinWidth, ignore)) return p + Vector3.up * skinWidth;
+        }
+        return HideStandFeet(spot, skinWidth);
     }
 
     void PlaceHideBody(Vector3 feet)

@@ -55,7 +55,12 @@ public enum FrontRoomsCaughtHow
     /// <summary>The lock-on that began the chase came by touch (within FrontRoomsMapHunter.TouchMetres, 1.5 m).</summary>
     Contact,
     /// <summary>A broken door leaf, thrown by the Relay's break, met the player's capsule.</summary>
-    DoorThrown
+    DoorThrown,
+    /// <summary>
+    /// TW10 (教程设计's plan §3d H3; words signed by 叙事设计 12-19, 97_player_phone.md §9): a catch in a hiding place it heard the
+    /// player go into (it looked in because it heard). Set by the hide check's catch (FrontRoomsMapHunter.Hide.cs, 交互设计's).
+    /// </summary>
+    HeardGoingIn
 }
 
 /// <summary>
@@ -334,6 +339,7 @@ public sealed class FrontRoomsCaughtCause
             case FrontRoomsCaughtHow.Sight: return "LOCATED: BY SIGHT";
             case FrontRoomsCaughtHow.Contact: return "LOCATED: BY CONTACT";
             case FrontRoomsCaughtHow.DoorThrown: return "LOCATED: DOOR THROWN";
+            case FrontRoomsCaughtHow.HeardGoingIn: return "LOCATED: HEARD GOING IN";
             default: return null;
         }
     }
@@ -373,6 +379,7 @@ public sealed class FrontRoomsCaughtCause
             case FrontRoomsCaughtHow.Sight: return FrontRoomsLanguage.T("LOCATED: BY SIGHT");
             case FrontRoomsCaughtHow.Contact: return FrontRoomsLanguage.T("LOCATED: BY CONTACT");
             case FrontRoomsCaughtHow.DoorThrown: return FrontRoomsLanguage.T("LOCATED: DOOR THROWN");
+            case FrontRoomsCaughtHow.HeardGoingIn: return FrontRoomsLanguage.T("LOCATED: HEARD GOING IN");
             default: return null;
         }
     }
@@ -412,6 +419,7 @@ public sealed class FrontRoomsCaughtCause
             case FrontRoomsCaughtHow.Sight: return "sight";
             case FrontRoomsCaughtHow.Contact: return "contact";
             case FrontRoomsCaughtHow.DoorThrown: return "door_thrown";
+            case FrontRoomsCaughtHow.HeardGoingIn: return "heard_going_in";
             default: return "unknown";
         }
     }

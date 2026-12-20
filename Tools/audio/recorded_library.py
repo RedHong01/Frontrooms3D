@@ -1844,6 +1844,434 @@ def build_phone():
          ["synthesized: a rubber-dome key"] * 2, "the reader closed: a lighter key")
 
 
+# ----------------------------------------------------------------- Red's 12-18 round (声音设计; A + B chosen 2026-12-19)
+# Modes for the round's new sounds (Hz, gain, seconds to -60 dB). A heavy foot on a raised floor's joists: the weight a laptop
+# or a phone can play, between the sub thump they lose and the step's click.
+FLOOR_JOIST = [(150, 1.0, .14), (205, .85, .12), (265, .7, .10), (335, .55, .08), (410, .4, .06), (470, .3, .05)]
+# A fluorescent fixture's sheet-steel body and lens frame, rung by a starving arc's re-strikes.
+FIXTURE_BODY = [(820, .6, .02), (1480, 1.0, .016), (2550, .8, .012), (4100, .45, .008), (6200, .2, .005)]
+# The supply closet (游戏视觉's FrontRoomsHideCloset): a 0.70 x 1.95 m hollow steel leaf, its louvre's thin slats, the stud
+# walls in office finish, a 1990 steel desk's modesty panel, a knee on carpet.
+STEEL_LEAF = [(118, .5, .25), (176, .8, .22), (247, .9, .18), (331, 1.0, .15), (455, .7, .12), (640, .5, .09), (910, .35, .07),
+              (1380, .25, .05), (2100, .15, .03)]
+LOUVRE = [(1850, 1.0, .05), (2330, .8, .04), (2960, .7, .035), (3700, .5, .03), (4650, .35, .02)]
+GYPSUM = [(95, 1.0, .05), (160, .7, .04), (240, .45, .03), (390, .2, .02)]
+STEEL_PANEL = [(180, .5, .12), (310, .9, .10), (520, 1.0, .08), (780, .7, .06), (1150, .5, .045), (1700, .3, .03), (2500, .15, .02)]
+CARPET_KNEE = [(85, 1.0, .08), (140, .7, .06), (230, .4, .04)]
+HIDE_CLOTH = "highpass=f=150,lowpass=f=7000"      # a whole body moving in a small space
+RELAY_CLOTH = "highpass=f=90,lowpass=f=5000"      # a bigger body, duller
+
+
+def build_relay_weight():
+    """The Relay's steps with weight a laptop or a phone can play (Red 12-18: "steps 的声音它应该更重更 heavy"; A + B,
+    2026-12-19). Each grade-C take (rly_step_heavy_*) keeps everything and gains a floor's answer at 150-470 Hz (a heavy foot
+    on a raised floor's joists, as damped resonators) and its own weight under 150 Hz turned into harmonics a small speaker
+    plays (soft-clipped, 180-600 Hz), as the heart loops carry theirs. New names: the FMOD builder never re-imports a path."""
+    import random
+    print("relay, weight")
+    rnd = random.Random(1218)
+    over_chain = ("lowpass=f=150,lowpass=f=150,volume=20dB,asoftclip=type=tanh,highpass=f=180,highpass=f=180,"
+                  "lowpass=f=600,lowpass=f=600")
+    for gait, count, decay, thump_db, over_db in (("walk", 10, 1.0, -3.5, -4.5), ("drag", 4, 1.0, -4.5, -5.5),
+                                                   ("run", 8, .7, -3.5, -5.0)):
+        items, sources = [], []
+        for i in range(count):
+            rel = "Relay/rly_step_heavy_%s_body_%02d.wav" % (gait, i + 1)
+            path = os.path.join(LIB, rel)
+            body = decode(path)
+            over = decode(path, filters=over_chain)
+            hits = [(0, 1.0, rnd.uniform(.006, .008)), (rnd.uniform(.012, .022), rnd.uniform(.25, .4), .009)]
+            thump = knock(hits, FLOOR_JOIST, .6 * decay, rnd, jitter=.03)
+            items.append(mix((body, 0, 0), (peak1(over), 0, over_db), (thump, .006, thump_db)))
+            sources.append("%s + synthesized joists + its own sub as harmonics" % MANIFEST[rel]["source"])
+        emit("Relay/rly_step_weight_%s_body" % gait, items, sources,
+             "a Relay step with the floor's answer and its weight where small speakers play it", tight=False)
+
+
+def ballast_starve(rnd):
+    """A starved ballast: the tube's arc re-striking unevenly each half cycle of the room's 60.01 Hz mains (some half cycles
+    barely), a rasp through the fixture's body, the arc's hiss while it conducts, the mains family under it, and the slow
+    uneven wobble the lamps show (游戏视觉 12-18 2.1). 240 whole mains cycles, built over two loops and the second kept, so it
+    loops without a seam. Every partial sits on the mains: against the room's hum sagging 150 cents (M6) it beats."""
+    n = round(PHONE_HUM_CYCLES * SR / PHONE_MAINS)
+    secs = n / SR
+    halves = 2 * PHONE_HUM_CYCLES
+    amps = []
+    for k in range(halves):
+        a = (1.0 if k % 2 == 0 else .78) * rnd.uniform(.7, 1.15)
+        if rnd.random() < .06:
+            a *= .12
+        amps.append(a)
+    force = [0.0] * (2 * n)
+    gate = [0.0] * (2 * n)
+    p = pulse(.0004)
+    for rep in range(2):
+        for k in range(halves):
+            i0 = rep * n + int(round(k * n / halves))
+            for j, v in enumerate(p):
+                if i0 + j < 2 * n:
+                    force[i0 + j] += amps[k] * v
+            w = int(.6 * n / halves)
+            for j in range(w):
+                if i0 + j < 2 * n:
+                    gate[i0 + j] = amps[k] * math.sin(math.pi * j / w)
+    rasp = resonators(force, FIXTURE_BODY, 2 * n / SR)[n:2 * n]
+    noise, lp, hp = [], 0.0, 0.0
+    a_lp, a_hp = math.exp(-TAU * 8000 / SR), math.exp(-TAU * 3000 / SR)
+    for i in range(2 * n):
+        v = rnd.uniform(-1, 1)
+        lp = (1 - a_lp) * v + a_lp * lp
+        hp = (1 - a_hp) * lp + a_hp * hp
+        noise.append((lp - hp) * gate[i])
+    hiss = noise[n:2 * n]
+    fam = [(2, .5), (4, .25), (6, .35), (8, .15), (10, .12), (12, .08), (1, .1), (3, .12), (5, .08)]
+    phases = [rnd.uniform(0, TAU) for _ in fam]
+    tone = [sum(g * math.sin(TAU * k * PHONE_MAINS * i / SR + ph) for (k, g), ph in zip(fam, phases)) for i in range(n)]
+    f1, f2 = 2.0 / secs, 3.0 / secs
+    q1, q2 = rnd.uniform(0, TAU), rnd.uniform(0, TAU)
+    wob = [1 + .06 * math.sin(TAU * f1 * i / SR + q1) + .04 * math.sin(TAU * f2 * i / SR + q2) for i in range(n)]
+    x = mix((peak1(rasp), 0, 0), (peak1(tone), 0, -6), (peak1(hiss), 0, -18))
+    return [v * w for v, w in zip(x[:n], wob)]
+
+
+def chatter(rnd, seconds=.12, hits=5):
+    """The louvre's slats buzzing once after a knock: a few small impacts a few ms apart, dying."""
+    hs = []
+    t, a = 0.0, 1.0
+    for _ in range(hits):
+        hs.append((t, a, .0002))
+        t += rnd.uniform(.004, .011)
+        a *= rnd.uniform(.45, .7)
+    return knock(hs, LOUVRE, seconds, rnd, jitter=.02)
+
+
+def build_hide():
+    """Hiding (交互设计's hide events; 游戏视觉's steel supply closet; 教程设计's 12-18 ask for the floor-1 lesson): the
+    closet's latch going in, its knob and the latch letting go coming out, the Relay yanking the leaf to its stop, the body
+    settling, a knee on a steel desk's modesty panel, the Relay crouching to look under a desk. Real latch, knob and steel-door
+    contacts from the library (843829, 218324, 757195, 637477) and 429080's cloth, with synthesized steel, louvre and walls."""
+    import random
+    print("hide")
+    rnd = random.Random(1219)
+    lib = lambda rel: decode(os.path.join(LIB, rel))
+    latch = [decode(os.path.join(LIB, "Door/door_latch_soft_%02d.wav" % k), filters="highpass=f=600,highpass=f=600") for k in (1, 2)]
+    latch += [decode(os.path.join(LIB, "Door/door_latch_norm_b_%02d.wav" % k), filters="highpass=f=600,highpass=f=600") for k in (2, 5)]
+    shut = [decode(os.path.join(LIB, "Door/door_exitshut_%02d.wav" % k), filters="highpass=f=200," + varispeed(st(4)))
+            for k in (2, 4, 6, 8)]
+    unl = [decode(os.path.join(LIB, "Door/door_unlatch_bolt_%02d.wav" % k), filters="highpass=f=600") for k in (1, 3, 5)]
+    hard = [lib("Door/door_unlatch_bolt_b_%02d.wav" % k) for k in (1, 2, 3)]
+    knob = [decode(os.path.join(LIB, "Lock/lock_knob_turn_b_%02d.wav" % k), filters="highpass=f=300") for k in (1, 3, 5)]
+    cloth = prepared(429080, HIDE_CLOTH)
+    big = prepared(429080, RELAY_CLOTH)
+
+    def leaf(force, seconds=.7):
+        return knock([(0, 1, force)], STEEL_LEAF, seconds, rnd, jitter=.02)
+
+    items = []
+    for k in range(4):
+        items.append(mix((peak1(latch[k]), 0, 0), (leaf(.0005), .002, -9), (chatter(rnd), .004, -15),
+                         (peak1(cut(shut[k], .0, .22, pre=0, fin=.002, fout=.12)), 0, -13)))
+    emit("Foley/Hide/hide_closet_shut", items, ["843829 / 342873 latch, -600 Hz + 637477 +4 st + synthesized leaf and louvre"] * 4,
+         "the closet's steel leaf pulled to, its latch into the strike, the louvre buzzing once", tight=False)
+    emit("Foley/Hide/hide_closet_knob", [peak1(cut(x, 0, .3, pre=0, fin=.002, fout=.1)) for x in knob],
+         ["218324 (lock_knob_turn_b), -300 Hz"] * 3, "the closet's knob turned from inside", tight=False)
+    items = []
+    for k in range(3):
+        items.append(mix((peak1(unl[k]), 0, 0), (leaf(.001, .5), .004, -13), (chatter(rnd, .08, 3), .006, -19)))
+    emit("Foley/Hide/hide_closet_unlatch", items, ["843829 (door_unlatch_bolt), -600 Hz + synthesized leaf and louvre"] * 3,
+         "the closet's latch letting go as the leaf leaves the frame", tight=False)
+    items = []
+    for k in range(3):
+        stop = rnd.uniform(.18, .22)
+        items.append(mix((peak1(hard[k]), 0, 0), (leaf(.0003, .9), stop, 0), (chatter(rnd, .16, 7), stop + .002, -5),
+                         (peak1(cut(shut[k], .0, .3, pre=0, fin=.002, fout=.15)), stop, -6)))
+    emit("Relay/rly_hide_yank", items, ["757195 (door_unlatch_bolt_b) + 637477 +4 st + synthesized leaf and louvre"] * 3,
+         "the Relay yanks the closet's leaf open to its stop", tight=False)
+    t_body = (3.87, 14.26, 28.89, 41.95)
+    items = []
+    for t in t_body:
+        wall = knock([(0, 1, .012)], GYPSUM, .25, rnd, jitter=.04)
+        paper = rub(.18, 1200, 6000, rnd, lambda u: math.sin(math.pi * u) ** 2, grain=.04)
+        items.append(mix((peak1(cut(cloth, t, .55, pre=.02, fin=.03, fout=.2)), 0, 0), (wall, .18, -8), (paper, .30, -16)))
+    emit("Foley/Hide/hide_settle", items, ["%s + synthesized wall and paper" % ref(429080, t) for t in t_body],
+         "the body settling in the closet: cloth, a shoulder on the wall, the cartons' paper above", tight=False)
+    items = []
+    for t in (16.37, 33.03, 23.45):
+        panel = knock([(0, 1, .0025)], STEEL_PANEL, .45, rnd, jitter=.03)
+        items.append(mix((peak1(cut(cloth, t, .45, pre=.02, fin=.03, fout=.18)), 0, -2), (panel, .12, 0)))
+    emit("Foley/Hide/hide_desk_knock", items, ["%s + a synthesized steel modesty panel" % ref(429080, t) for t in (16.37, 33.03, 23.45)],
+         "under a 1990 steel desk: a knee on its modesty panel, cloth", tight=False)
+    items = []
+    for t in (30.20, 41.95):
+        knee = knock([(0, 1, .006)], CARPET_KNEE, .3, rnd, jitter=.05)
+        items.append(mix((peak1(cut(big, t, .7, pre=.03, fin=.04, fout=.3)), 0, 0), (knee, .32, -3)))
+    emit("Relay/rly_hide_crouch", items, ["%s, a bigger body + a synthesized knee on carpet" % ref(429080, t) for t in (30.20, 41.95)],
+         "the Relay crouches to look under a desk", tight=False)
+
+
+def build_round18():
+    """Red's 12-18 round (声音设计, A + B): the Relay's weight, the starved ballast, hiding."""
+    import random
+    build_relay_weight()
+    emit_one("Ambience/amb_ballast_starve_loop.wav", level_rms(ballast_starve(random.Random(1220)), -24.0),
+             "synthesized: %d cycles of %.2f Hz mains" % (PHONE_HUM_CYCLES, PHONE_MAINS),
+             "a starved ballast under a warning's first sag: uneven re-strikes, the fixture's rasp, a slow wobble")
+    build_hide()
+
+
+def round18_only():
+    """Rebuild the 12-18 round's assets alone into the existing library."""
+    with open(os.path.join(LIB, "LIBRARY.json")) as f:
+        MANIFEST.update(json.load(f))
+    for k in [k for k in MANIFEST if k.startswith(("Relay/rly_step_weight_", "Ambience/amb_ballast_starve", "Foley/Hide/",
+                                                   "Relay/rly_hide_"))]:
+        del MANIFEST[k]
+        try:
+            os.remove(os.path.join(LIB, k))
+        except OSError:
+            pass
+    build_round18()
+    write_manifest()
+    print("rebuilt the 12-18 round;", len(MANIFEST), "assets in", LIB)
+
+
+# ----------------------------------------------------------------- B3: the chase's signals (2026-12-19)
+# Red 12-19 09:00 「全部按推荐」 in the chase-signals chat (B3), 09:13 「暗电路交给 W1 的痕迹」, 09:28 「改，用 W1」
+# (Documentation/Course/CHASE_SIGNALS_RESEARCH.md §4.3-4.4, §3.3). The Relay's body at a chase's start, the chase bed, and the
+# wall giving way near it (W1). Everything electrical sits off the room's 60 Hz mains, so it never reads as a lamp.
+CHASE_CLICKS = (38.725, 41.490, 44.195, 46.727, .207)         # 637870's power relay (the Run! rooms use it 4 st down / up)
+CHASE_BURSTS = (.207, 46.727)                                 # 637870's degauss: a coil taking its inrush
+CHASE_CABINET = [(58, .8, .55), (97, 1.0, .5), (141, .85, .42), (196, .65, .35), (262, .5, .28), (355, .35, .2), (480, .22, .14)]
+ARC_CAN = [(2650, 1.0, .05), (3420, .8, .04), (4380, .6, .03), (5600, .35, .02), (7100, .2, .012)]
+PLASTER = [(1180, .6, .03), (2050, .8, .025), (3300, 1.0, .02), (5100, .6, .014), (7400, .3, .009)]
+PAPER_FLAP = [(210, 1.0, .04), (380, .6, .03), (720, .3, .02)]
+
+
+def onepole(x, fc, high=False):
+    a = math.exp(-TAU * fc / SR)
+    y, out = 0.0, []
+    for v in x:
+        y = (1 - a) * v + a * y
+        out.append(v - y if high else y)
+    return out
+
+
+def fade_in(x, seconds):
+    n = int(seconds * SR)
+    y = list(x)
+    for i in range(min(n, len(y))):
+        y[i] *= .5 - .5 * math.cos(math.pi * i / n)
+    return y
+
+
+def fade_out(x, seconds):
+    n = int(seconds * SR)
+    y = list(x)
+    for i in range(min(n, len(y))):
+        y[len(y) - 1 - i] *= .5 - .5 * math.cos(math.pi * i / n)
+    return y
+
+
+def sub_thump(f0, seconds, t60, drop=1.25, rise=0.0):
+    """A coil's inrush felt through the floor: a sine falling from drop x f0 to f0 in about 60 ms, building over `rise`, dying
+    over t60, with its own harmonics (soft-clipped, then 150-600 Hz) so a laptop plays it, as the Relay's steps carry their weight."""
+    n = int(seconds * SR)
+    k = math.log(1000.0) / (t60 * SR)
+    ph, out = 0.0, []
+    for i in range(n):
+        f = f0 * (1 + (drop - 1) * math.exp(-i / SR / .02))
+        ph += TAU * f / SR
+        out.append(math.exp(-k * i) * math.sin(ph))
+    if rise > 0:
+        out = fade_in(out, rise)
+    over = [math.tanh(3.0 * v) for v in out]
+    over = onepole(onepole(onepole(onepole(over, 150, True), 150, True), 600), 600)
+    return mix((peak1(out), 0, 0), (peak1(over), 0, -4))
+
+
+def arc(seconds, rnd, f_hi, f_lo, rise=.008, crackle=.35):
+    """An arc's short screech: the 60 Hz mains striking it each half cycle (noise bursts through a fixture can's modes), a
+    whine falling from f_hi to f_lo, a crackle; up in `rise`, dying over the length."""
+    n = int(seconds * SR)
+    force = [0.0] * n
+    half = SR / 120.0
+    k = 0
+    while k * half < n:
+        i0 = int(k * half)
+        a = rnd.uniform(.5, 1.0) * (.15 if rnd.random() < .12 else 1.0)
+        for j in range(int(half * .35)):
+            if i0 + j < n:
+                force[i0 + j] += a * rnd.uniform(-1, 1)
+        k += 1
+    for _ in range(int(crackle * seconds * 120)):
+        force[rnd.randrange(n)] += rnd.uniform(-3, 3)
+    body = resonators(force, ARC_CAN, seconds)
+    ph, whine = 0.0, []
+    for i in range(n):
+        f = f_hi * (f_lo / f_hi) ** (i / n)
+        ph += TAU * f / SR
+        whine.append(math.sin(ph) * (1 + .3 * math.sin(TAU * 120 * i / SR)))
+    x = mix((peak1(body), 0, 0), (peak1(whine), 0, -9))
+    return [v * min(1.0, i / SR / rise) * (1 - i / n) ** 1.6 for i, v in enumerate(x)]
+
+
+def coil_hum(seconds, rnd, hold, t60_hold, t60_after, sag=.02):
+    """A big coil taking its inrush: a 50.4 Hz family (the mains 3 st down, so never the room's 60 Hz), its 100-400 Hz
+    harmonics leading (what a laptop plays), up in 15 ms, sagging `sag` in pitch over 0.3 s, held with t60_hold until `hold`,
+    then dying with t60_after."""
+    n = int(seconds * SR)
+    fam = [(1, .45), (2, 1.0), (3, .8), (4, .7), (5, .5), (6, .42), (7, .25), (8, .2), (10, .12)]
+    phs = [rnd.uniform(0, TAU) for _ in fam]
+    k1, k2 = math.log(1000.0) / (t60_hold * SR), math.log(1000.0) / (t60_after * SR)
+    out, ph = [], 0.0
+    i_hold = int(hold * SR)
+    for i in range(n):
+        f0 = 50.4 * (1 - sag * min(1.0, i / SR / .3))
+        ph += TAU * f0 / SR
+        a = math.exp(-k1 * min(i, i_hold)) * math.exp(-k2 * max(0, i - i_hold)) * min(1.0, i / SR / .015)
+        out.append(a * sum(g * math.sin(h * ph + q) for (h, g), q in zip(fam, phs)))
+    return out
+
+
+def chase_full(rnd, clack, slam_ratio, burst, burst_ratio, i):
+    """The full body sound: a coil's thump, its inrush held about 0.55 s (synthesized, 50.4 Hz, under 637870's degauss 3 st
+    down), the relay slamming in at about 22 ms (637870's click, 7 st down: the peak), a short arc and the building's answer.
+    The rise to the slam is the attack (10-30 ms); the body lasts 0.5-0.8 s; the tail is gone by 1.5 s."""
+    thump = sub_thump(rnd.uniform(43, 50), 1.0, rnd.uniform(.32, .42), rise=.018)
+    hum = coil_hum(1.2, rnd, rnd.uniform(.52, .60), 2.4, .45)
+    t = CHASE_CLICKS[i % len(CHASE_CLICKS)]
+    slam = cut(clack, t / slam_ratio, .12 / slam_ratio, pre=.003, fout=.06)
+    b = CHASE_BURSTS[i % len(CHASE_BURSTS)]
+    coil = cut(burst, b / burst_ratio, .46 / burst_ratio, pre=.003, fout=.22)
+    scream = arc(rnd.uniform(.26, .34), rnd, rnd.uniform(3800, 4600), rnd.uniform(2300, 2800))
+    tail = knock([(0, 1.0, .004), (rnd.uniform(.02, .04), .4, .006)], CHASE_CABINET, 1.3, rnd, jitter=.03)
+    at = rnd.uniform(.020, .024)
+    x = mix((thump, 0, -3), (peak1(hum), 0, -6), (peak1(coil), 0, -9), (peak1(slam), at, 0),
+            (scream, at + rnd.uniform(.02, .04), -7), (tail, at, -13))
+    return fade_out(fade_in(x[:int(1.5 * SR)], .002), .3)
+
+
+def chase_short(rnd, clack, slam_ratio, burst, burst_ratio, i):
+    """The short one (a re-lock in the same encounter, or within 30 s of a full one): the thump, the slam at about 20 ms, a
+    shorter breath of the coil, no arc, a shorter answer."""
+    thump = sub_thump(rnd.uniform(44, 50), .55, rnd.uniform(.18, .24), rise=.016)
+    hum = coil_hum(.6, rnd, .15, 1.2, .25)
+    t = CHASE_CLICKS[(i + 2) % len(CHASE_CLICKS)]
+    slam = cut(clack, t / slam_ratio, .10 / slam_ratio, pre=.003, fout=.05)
+    tail = knock([(0, .8, .004)], CHASE_CABINET, .6, rnd, jitter=.03)
+    at = .020
+    x = mix((thump, 0, -3), (peak1(hum), 0, -8), (peak1(slam), at, 0), (tail, at, -15))
+    return fade_out(fade_in(x[:int(.7 * SR)], .002), .15)
+
+
+def chase_bed(rnd):
+    """The 2D chase bed (RELAY §9.4, B3): a low pressure, not music and not the mains: a band of strained air at 180-700 Hz
+    swelling twice a loop (it leads: what a laptop plays), a beating cluster at 41-46 Hz with its harmonics (82-131 Hz) 5 dB
+    under it, and a few arcs' ticks. 5.999 s; every partial a whole number of cycles of the loop, the noise built over two loops with the seam crossfaded."""
+    n = round(360 * SR / PHONE_MAINS)
+    T = n / SR
+
+    def fit(f):
+        return round(f * T) / T
+    parts = [(fit(41.2), 1.0), (fit(43.7), .8), (fit(46.3), .7), (fit(82.4), .45), (fit(87.4), .35), (fit(92.6), .3),
+             (fit(123.6), .2), (fit(131.1), .15)]
+    phases = [rnd.uniform(0, TAU) for _ in parts]
+    drone = [sum(g * math.sin(TAU * f * i / SR + p) for (f, g), p in zip(parts, phases)) for i in range(n)]
+    noise = [rnd.uniform(-1, 1) for _ in range(2 * n)]
+    band = onepole(onepole(onepole(onepole(noise, 180, True), 180, True), 700), 700)
+    xf = int(.08 * SR)
+    air = band[n:2 * n]
+    for j in range(xf):
+        w = (j + .5) / xf
+        i = n - xf + j
+        air[i] = math.cos(.5 * math.pi * w) * band[n + i] + math.sin(.5 * math.pi * w) * band[i]
+    swell = [.6 + .4 * math.sin(TAU * 2 * i / n - .5 * math.pi) ** 2 for i in range(n)]
+    force = [0.0] * (2 * n)
+    for _ in range(5):
+        i0 = rnd.randrange(n)
+        a = rnd.uniform(.4, 1.0)
+        for rep in range(2):
+            force[rep * n + i0] += a
+    ticks = resonators(force, ARC_CAN, 2 * n / SR)[n:2 * n]
+    x = mix((peak1(drone), 0, -5), (peak1([a * s for a, s in zip(air, swell)]), 0, 0), (peak1(ticks), 0, -22))
+    return x
+
+
+CHIP_CARPET = [(700, .5, .012), (1300, 1.0, .009), (2300, .7, .007), (3900, .35, .005)]   # a chip landing on carpet: short, damped
+
+
+def wall_tear(rnd):
+    """W1's live change, as 游戏视觉's painted peel draws it (wallpaper_motion/40_threat_marks.md Part 4): the wall's skin tearing,
+    taped joints and face paper ripping dry and fibrous in a few pulls, paint flakes crackling off, now and then one faint
+    hairline tick; 0.3-0.6 s."""
+    secs = rnd.uniform(.3, .6)
+    pulls = sorted(rnd.uniform(0, .85) for _ in range(rnd.randint(3, 5)))
+    rip = rub(secs, 1100, 7000, rnd,
+              lambda u: sum(math.exp(-((u - m) / .05) ** 2) * (1 - .3 * k / len(pulls)) for k, m in enumerate(pulls)) * (1 - .3 * u),
+              grain=.45)
+    hits = []
+    for m in pulls:
+        for _ in range(rnd.randint(2, 5)):
+            hits.append((m * secs + rnd.uniform(0, .06), rnd.uniform(.2, .6), rnd.uniform(.00005, .0002)))
+    parts = [(rip, 0, 0), (knock(hits, PLASTER, secs + .1, rnd, jitter=.05), 0, -10)]
+    if rnd.random() < .5:
+        parts.append((knock([(0, 1.0, .0001)], PLASTER, .15, rnd, jitter=.04), rnd.uniform(0, secs * .5), -14))
+    return mix(*parts)
+
+
+def wall_shed(rnd):
+    """W1's trace: a strip of the wall's skin tearing away, the chips pattering down onto the carpet (soft, damped), then the
+    strip's flap; about 1 s."""
+    tear = wall_tear(rnd)
+    land = len(tear) / SR * .6
+    hits, t, a = [], land, .8
+    while t < land + .7:
+        hits.append((t, a * rnd.uniform(.3, 1.0), rnd.uniform(.0008, .002)))   # a carpet landing: a longer, softer contact
+        t += rnd.uniform(.02, .09)
+        a *= .9
+    chips = knock(hits, CHIP_CARPET, land + .9, rnd, jitter=.08)
+    flap = knock([(land + rnd.uniform(.5, .7), .5, .004)], PAPER_FLAP, land + 1.0, rnd)
+    return mix((tear, 0, 0), (chips, 0, -6), (flap, 0, -12))
+
+
+def build_chase():
+    """B3 and W1's wall (2026-12-19): rly_chase_full (4), rly_chase_short (4), rly_chase_bed_loop, rly_wall_tear (5),
+    rly_wall_shed (4). The relay and the coil are real (637870); the rest is synthesized."""
+    import random
+    print("chase signals (B3) and the wall (W1)")
+    rnd = random.Random(1219)
+    slam_ratio, burst_ratio = st(-7), st(-3)
+    clack = prepared(637870, varispeed(slam_ratio) + ",highpass=f=250")
+    burst = prepared(637870, varispeed(burst_ratio) + ",highpass=f=35")
+    srcs = lambda i, k: "synthesized coil thump, arc and cabinet + %s -7 st (relay) + %s -3 st (coil)" % (
+        ref(637870, CHASE_CLICKS[(i + k) % len(CHASE_CLICKS)]), ref(637870, CHASE_BURSTS[i % len(CHASE_BURSTS)]))
+    emit("Relay/rly_chase_full", [chase_full(rnd, clack, slam_ratio, burst, burst_ratio, i) for i in range(4)],
+         [srcs(i, 0) for i in range(4)], "the Relay's body as a chase starts: a coil's thump, a relay slamming in, an arc", tight=False)
+    emit("Relay/rly_chase_short", [chase_short(rnd, clack, slam_ratio, burst, burst_ratio, i) for i in range(4)],
+         [srcs(i, 2) for i in range(4)], "the short one: thump and slam", tight=False)
+    emit_one("Relay/rly_chase_bed_loop.wav", level_rms(chase_bed(rnd), -20.0), "synthesized: a 5.999 s loop",
+             "the 2D chase bed: a low beating pressure and strained air, off the mains")
+    emit("Relay/rly_wall_tear", [wall_tear(rnd) for _ in range(5)], ["synthesized paper, tape and paint"] * 5,
+         "W1: the wall's skin tearing near it (painted peel): tape and face paper ripping, paint flakes, a hairline now and then")
+    emit("Relay/rly_wall_shed", [wall_shed(rnd) for _ in range(4)], ["synthesized paper, paint and carpet"] * 4,
+         "W1: a trace left: a strip tears away, chips patter onto the carpet, the strip flaps")
+
+
+def chase_only():
+    """Rebuild B3's assets alone into the existing library."""
+    with open(os.path.join(LIB, "LIBRARY.json")) as f:
+        MANIFEST.update(json.load(f))
+    for k in [k for k in MANIFEST if k.startswith(("Relay/rly_chase_", "Relay/rly_wall_"))]:
+        del MANIFEST[k]
+        try:
+            os.remove(os.path.join(LIB, k))
+        except OSError:
+            pass
+    build_chase()
+    write_manifest()
+    print("rebuilt B3;", len(MANIFEST), "assets in", LIB)
+
+
 def write_manifest():
     os.makedirs(BUILD, exist_ok=True)
     for path in (os.path.join(BUILD, "library_manifest.json"), os.path.join(LIB, "LIBRARY.json")):
@@ -1889,6 +2317,8 @@ def build():
     build_ambience()
     build_glass_keys()
     build_phone()
+    build_round18()
+    build_chase()
     write_manifest()
     print("built", len(MANIFEST), "assets into", LIB)
 
@@ -1933,4 +2363,5 @@ def credits():
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "build"
-    {"ingest": ingest, "analyze": analyze, "build": build, "credits": credits, "phone": phone_only}[cmd]()
+    {"ingest": ingest, "analyze": analyze, "build": build, "credits": credits, "phone": phone_only,
+     "round18": round18_only, "chase": chase_only}[cmd]()

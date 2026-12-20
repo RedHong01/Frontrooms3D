@@ -7,7 +7,8 @@ using UnityEngine;
 /// <summary>Hiding (交互设计 · 躲藏, 2026-12-17): what a hide spot is made of. Append only.</summary>
 public enum FrontRoomsHideKind : byte
 {
-    /// <summary>The knee space under an office desk: the player crouches under it, facing out.</summary>
+    /// <summary>The knee space under an office desk: the player lies under it along the knee, the head at the desk's open end turned
+    /// to the room (D-B, Red 2026-12-19 18:37; FrontRoomsHideDress.OfficeDeskHideEye).</summary>
     Desk,
     /// <summary>A storage room's back corner (a closet once it is dressed as one): the player crouches there, facing into the room.</summary>
     Closet
@@ -127,7 +128,8 @@ public static class FrontRoomsHideSpots
     public const string DeskKit = "Kit_OfficeDesk";
     /// <summary>The camera over the hidden feet: under a desk's apron (0.665 m), and crouched in a storage corner.</summary>
     public const float DeskEyeHeight = .5f, ClosetEyeHeight = .95f;
-    // Kit_OfficeDesk's knee space, kit-local: the middle across and the front edge (the hidden feet: the dressed knee's middle).
+    // Kit_OfficeDesk's knee space, kit-local: the middle across and the front edge, where the stand tries start (the hidden feet:
+    // FrontRoomsHideDress.OfficeDeskHideEye since D-B, 12-19).
     const float DeskKneeX = .2f, DeskFrontZ = .381f;
     // Where the stand point may go out from the desk's front and across it, tried in order (a chair may stand in the first).
     static readonly float[] DeskStandOut = { .75f, 1f, .6f, 1.25f };
@@ -341,7 +343,11 @@ public static class FrontRoomsHideSpots
         var floorY = desk.position.y;
         // The knee as 游戏视觉 dressed it (desk-local), else the kit's own numbers.
         var knee = FrontRoomsHideDress.KneeOf(desk) ?? FrontRoomsHideDress.OfficeDeskKnee;
-        var hide = desk.TransformPoint(new Vector3(knee.center.x, 0f, knee.center.z));
+        // The hidden feet under the hidden eye (D-B, Red 2026-12-19 18:37): the body along the knee's width, the head at the desk's
+        // open end turned to the room, the eye 0.27 m inside the front edge (FrontRoomsHideDress.OfficeDeskHideEye; until then the
+        // knee's middle). The knee still caps the eye under the apron.
+        var hideEye = FrontRoomsHideDress.OfficeDeskHideEye;
+        var hide = desk.TransformPoint(new Vector3(hideEye.x, 0f, hideEye.z));
         hide.y = floorY;
         var eye = Mathf.Min(DeskEyeHeight, knee.max.y - .12f);
         var front = desk.TransformPoint(new Vector3(DeskKneeX, 0f, DeskFrontZ));
@@ -618,6 +624,41 @@ public static class FrontRoomsHideSpots
             if (overlaps[i] != null && overlaps[i] != ignore) return false;
         return true;
     }
+
+    /// <summary>
+    /// Nothing in the player's controller where the end of a hide puts it at <paramref name="feet"/> on the floor, raised by
+    /// <paramref name="skinWidth"/> (the controller's, 0.03): its own capsule (PlayerRadius, PlayerHeight), so anything in it would shove the body out
+    /// on its first move. Measured 12-19 (clone, six map seeds): a desk's chair standing on the stand point shoved it 0.4-0.5 m; chairs
+    /// 0.302 and 0.324 m from its axis, inside the skin but outside the capsule, left it where it was. <paramref name="ignore"/>: the
+    /// player's own collider.
+    /// </summary>
+    public static bool ControllerClear(Vector3 feet, float skinWidth, Collider ignore)
+    {
+        var r = ModuleUnits.PlayerRadius;
+        var bottom = feet + Vector3.up * (skinWidth + r);
+        var top = feet + Vector3.up * (skinWidth + ModuleUnits.PlayerHeight - r);
+        var n = Physics.OverlapCapsuleNonAlloc(bottom, top, r, overlaps, ~0, QueryTriggerInteraction.Ignore);
+        for (var i = 0; i < n; i++)
+            if (overlaps[i] != null && overlaps[i] != ignore) return false;
+        return true;
+    }
+}
+
+/// <summary>
+/// The pull-out's lengths, in every build (12-19): the game's pull-out hook for the Relay's arms (FrontRooms3DGame.cs, 游戏视觉's)
+/// reads them, with HidePullSpot and HidePullLeft, outside FRONTROOMS_RELAY_V2.
+/// </summary>
+public sealed partial class FrontRoomsMapHunter
+{
+    /// <summary>
+    /// A look that found the player: it pulls them out of a closet or a storage corner for this long, still in CheckHide facing the spot,
+    /// and the catch comes at the end (游戏视觉's pull-out, 12-19: the caught card waits for it).
+    /// </summary>
+    public const float HidePullOutClosetSeconds = 1.4f;
+    /// <summary>The same from under a desk (the crawl out is longer).</summary>
+    public const float HidePullOutDeskSeconds = 1.6f;
+    /// <summary>The pull-out's seconds for a spot: HidePullOutDeskSeconds under a desk, else HidePullOutClosetSeconds.</summary>
+    public static float HidePullOutSeconds(FrontRoomsHideSpot spot) => spot != null && spot.Kind == FrontRoomsHideKind.Desk ? HidePullOutDeskSeconds : HidePullOutClosetSeconds;
 }
 
 #if FRONTROOMS_RELAY_V2
@@ -647,15 +688,6 @@ public sealed partial class FrontRoomsMapHunter
 {
     /// <summary>The look into a spot, seconds where it stands.</summary>
     public const float HideCheckSeconds = 1.4f;
-    /// <summary>
-    /// A look that found the player: it pulls them out of a closet or a storage corner for this long, still in CheckHide facing the spot,
-    /// and the catch comes at the end (游戏视觉's pull-out, 12-19: the caught card waits for it).
-    /// </summary>
-    public const float HidePullOutClosetSeconds = 1.4f;
-    /// <summary>The same from under a desk (the crawl out is longer).</summary>
-    public const float HidePullOutDeskSeconds = 1.6f;
-    /// <summary>The pull-out's seconds for a spot: HidePullOutDeskSeconds under a desk, else HidePullOutClosetSeconds.</summary>
-    public static float HidePullOutSeconds(FrontRoomsHideSpot spot) => spot != null && spot.Kind == FrontRoomsHideKind.Desk ? HidePullOutDeskSeconds : HidePullOutClosetSeconds;
     /// <summary>After a lost chase, how often the full search first checks the hide spot nearest where it lost the player (Red to decide; 0 never, 1 always).</summary>
     public const float HideCheckShare = .35f;
     /// <summary>That spot's stand cell lies within this many cells of open walking from where it lost the player.</summary>
@@ -1115,7 +1147,9 @@ public sealed partial class FrontRoomsMapHunter
         BeginGiveUpV2(true);
     }
 
-    // The pull-out's end: the catch (CaughtHow Sight: it looked in and saw them).
+    // The pull-out's end: the catch. CaughtHow Sight (it looked in and saw them), or HeardGoingIn when the check began because it
+    // heard the player go in (TW10, 教程设计 12-19 §3d H3; Red 「全部按推荐」 19:1x in 教程设计's chat; 关卡设计's card line
+    // LOCATED: HEARD GOING IN, FrontRoomsCaughtCause): the caught card then says why the hide failed.
     void EndPullV2()
     {
         var spot = hidePullSpotV2;
@@ -1124,7 +1158,7 @@ public sealed partial class FrontRoomsMapHunter
         HideCatches++;
         LastHideReport = "pulled the player out of " + spot + " (" + kind.ToString().ToLowerInvariant() + " check): caught";
         caught = true;
-        CaughtHow = FrontRoomsCaughtHow.Sight;
+        CaughtHow = kind == HideCheckKind.Heard ? FrontRoomsCaughtHow.HeardGoingIn : FrontRoomsCaughtHow.Sight;
         Caught?.Invoke();
     }
 
@@ -1247,5 +1281,19 @@ public sealed partial class FrontRoomsMapHunter
         hideRngV2 ^= hideRngV2 << 5;
         return hideRngV2;
     }
+}
+#endif
+
+#if !FRONTROOMS_RELAY_V2
+/// <summary>
+/// Without FRONTROOMS_RELAY_V2 (Android, visionOS, tvOS and the consoles today) the Relay has no hiding side and never pulls anyone out:
+/// the game's pull-out hook (FrontRooms3DGame.cs) reads no spot, and the rig's arms stay off (12-19).
+/// </summary>
+public sealed partial class FrontRoomsMapHunter
+{
+    /// <summary>Never a pull-out without V2.</summary>
+    public FrontRoomsHideSpot HidePullSpot => null;
+    /// <summary>Never a pull-out without V2.</summary>
+    public float HidePullLeft => 0f;
 }
 #endif

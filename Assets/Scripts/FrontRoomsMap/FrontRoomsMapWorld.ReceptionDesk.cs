@@ -45,7 +45,10 @@ using UnityEngine;
 ///   the game's floor check runs (the set piece's beat, SetReceptionFloorCheck) waits: ReceptionReleaseHeldSet, {LOBBY_DOOR} says
 ///   LobbyDoorHeldWord, and E1 unlocks as the check ends or ReleaseHoldCap after the press (ReceptionHoldEnded). While the game's raise
 ///   gate is on (SetReceptionRaiseGate) the terminal keeps set 20 until the raise signs in, so set 21 comes up with the sign-in and its
-///   MAIN confirms it on the CRT (叙事设计's Authenticating... VISITOR confirmed.).
+///   MAIN confirms it on the CRT (叙事设计's Authenticating... VISITOR confirmed.). The take's own raise never signs in (TW1, 教程设计's
+///   P2 option B, per run, 12-19): from TakeLoosePhone the raise in force is the take's (ReceptionTakeRaise) until the phone is down
+///   again, or until the take is over with nothing raised (TickTakeRaise; a take LoosePhonePresenter shows counts as coming until its
+///   closed()), so every sign-in is a raise the player made, after E was refused or before any E.
 /// The cabinet and the phone answer through the map's Describe, Kind and Use like the phone's targets (one proxy collider the game
 /// aims, never enabled, never in physics: DeskTargetOnRay). Everything resets with ForgetStation; the reception's part with ForgetReception.
 /// </summary>
@@ -366,6 +369,8 @@ public sealed partial class FrontRoomsMapWorld
     public const float ReleaseHoldCap = 50f;
     float raiseHeldFor, releaseHeldFor;
     bool releaseHeld, floorCheck, raisedSignIn, raiseGate;
+    // TW1: the raise in force is the take's own (from TakeLoosePhone), the take has been seen raised, the take's shot still runs.
+    bool takeRaise, takeRaiseSeen, takeShotOn;
 
     /// <summary>Stage 3: the game's raise is how this floor signs in (the raise on, the phone present); the game sets it every frame. While
     /// the sign-in waits for the raise the terminal keeps set 20, so set 21 comes up with the sign-in (its MAIN confirms it).</summary>
@@ -385,6 +390,27 @@ public sealed partial class FrontRoomsMapWorld
     public bool ReceptionRaisedSignIn => raisedSignIn;
     /// <summary>Stage 3: the raise signed in (after ReceptionSignedInSet): the game confirms it on the terminal's screen.</summary>
     public event Action ReceptionRaiseSignedIn;
+    /// <summary>TW1: the raise in force is the take's own (from TakeLoosePhone until the phone is down again, or the take is over with
+    /// nothing raised): it never signs in.</summary>
+    public bool ReceptionTakeRaise => takeRaise;
+
+    /// <summary>
+    /// TW1 (教程设计's P2, option B, per run; 12-19): every frame from the game in play, before TickRaiseSignIn: whether the phone is raised
+    /// now, and whether the game's own raise of a plain take is still to come (the launch's first plain take raises it on the next
+    /// play frame). The take's raise stops being the take's once it has been seen raised and the phone is down again, or when it was
+    /// never raised and nothing more is coming (the presented take's shot has closed, or no shot and no game raise): from then any
+    /// raise is the player's own.
+    /// </summary>
+    public void TickTakeRaise(bool raised, bool gameRaiseComing)
+    {
+        if (!takeRaise) return;
+        if (raised)
+        {
+            takeRaiseSeen = true;
+            return;
+        }
+        if (takeRaiseSeen || !(takeShotOn || gameRaiseComing)) takeRaise = false;
+    }
     /// <summary>Stage 3: Unlock lobby door was made with the stair key while the floor check runs; E1 waits for it.</summary>
     public bool ReceptionReleaseHeld => releaseHeld;
     /// <summary>Stage 3: the floor check runs (as the game last set it).</summary>
@@ -524,6 +550,7 @@ public sealed partial class FrontRoomsMapWorld
         receptionSignIn = receptionSignedIn = unlockAtTake = false;
         raiseHeldFor = releaseHeldFor = 0f;
         releaseHeld = floorCheck = raisedSignIn = raiseGate = false;
+        takeRaise = takeRaiseSeen = takeShotOn = false;
         receptionTerminal = null;
         if (receptionMonitor != null) Kill(receptionMonitor);
         receptionMonitor = null;
@@ -573,11 +600,12 @@ public sealed partial class FrontRoomsMapWorld
     /// <summary>
     /// Stage 3 (OP3), every frame from the game in play: the phone raised with the eye within RaiseSignInMetres of the terminal's screen
     /// (level distance) and on the guard's side, for RaiseSignInSeconds in a row, signs in (SignIn: ReceptionSignedInSet, then
-    /// ReceptionRaiseSignedIn). Anything else starts the count again. True on the frame it signs in.
+    /// ReceptionRaiseSignedIn). A raise of the take's own (ReceptionTakeRaise, TW1) never counts. Anything else starts the count
+    /// again. True on the frame it signs in.
     /// </summary>
     public bool TickRaiseSignIn(bool raised, Vector3 eye, float dt)
     {
-        if (!ReceptionNeedsRaise || !raised || !RaiseReaches(eye))
+        if (!ReceptionNeedsRaise || !raised || takeRaise || !RaiseReaches(eye))
         {
             raiseHeldFor = 0f;
             return false;
@@ -797,6 +825,9 @@ public sealed partial class FrontRoomsMapWorld
         var phone = loosePhone;
         loosePhone = null;
         deskAim = DeskTarget.None;
+        // TW1: the raise from here on is the take's own until the phone is down again (TickTakeRaise).
+        takeRaise = true;
+        takeRaiseSeen = takeShotOn = false;
         FrontRoomsPhoneLink.ReleaseIssue();
         var presented = false;
         if (LoosePhonePresenter != null && phone.GetComponentInChildren<Renderer>(true) != null)
@@ -806,11 +837,15 @@ public sealed partial class FrontRoomsMapWorld
             {
                 if (shut || this == null) return;
                 shut = true;
+                takeShotOn = false;
                 LoosePhoneShotClosed?.Invoke();
             };
             // Under the map before the shot sees it (a close-up keeps the parent it finds): it never goes with the station's room.
             phone.transform.SetParent(transform, true);
+            // TW1: set before the call, so a closed() made inside it still clears it.
+            takeShotOn = true;
             presented = LoosePhonePresenter(phone.transform, closed);
+            if (!presented) takeShotOn = false;
         }
         if (!presented) Kill(phone);
         // The phone is in the hand: the terminal works now (with no terminal the take unlocks), and its set follows.

@@ -514,7 +514,24 @@ public sealed class FrontRoomsCameraRig
         camera.fieldOfView = FrontRoomsHandheld.AspectFov(fov, camera.aspect);
     }
 
-    /// <summary>The furthest point toward <paramref name="to"/> a 0.1 m sphere reaches from <paramref name="from"/>, ignoring the body.</summary>
+    /// <summary>
+    /// The clamp sphere's radius for a camera (L3, 交互设计 · 被抓与躲藏 cutscene 穿模, 12-19): at least WorldClampRadius (0.1 m), and
+    /// never under the near rectangle's corner distance from the eye plus 5 mm, so a camera the sphere holds off a wall cannot cut
+    /// it with its near plane: reach = near x sqrt(1 + tan^2(v/2) + (aspect x tan(v/2))^2) (0.113 m at the game's near 0.06 and 76
+    /// degrees at 16:9, 0.183 m at 32:9).
+    /// </summary>
+    public static float ClampRadiusFor(float near, float verticalFovDegrees, float aspect)
+    {
+        var half = Mathf.Tan(verticalFovDegrees * .5f * Mathf.Deg2Rad);
+        var reach = near * Mathf.Sqrt(1f + half * half + aspect * half * (aspect * half));
+        return Mathf.Max(FrontRoomsShotTimings.WorldClampRadius, reach + .005f);
+    }
+
+    /// <summary>The clamp sphere's radius for this rig's camera now (ClampRadiusFor its near, field and aspect).</summary>
+    public float WorldClampRadiusNow() =>
+        camera != null ? ClampRadiusFor(camera.nearClipPlane, camera.fieldOfView, camera.aspect) : FrontRoomsShotTimings.WorldClampRadius;
+
+    /// <summary>The furthest point toward <paramref name="to"/> the clamp sphere (WorldClampRadiusNow) reaches from <paramref name="from"/>, ignoring the body.</summary>
     public Vector3 ClampToWorld(Vector3 from, Vector3 to)
     {
         // Door vision (I-L3): the leaf being peeked through does not hold the camera off its glass (else 0.175 m, not 0.10 m).
@@ -524,7 +541,7 @@ public sealed class FrontRoomsCameraRig
         var distance = d.magnitude;
         if (distance < 1e-4f) return to;
         var dir = d / distance;
-        var count = Physics.SphereCastNonAlloc(from, FrontRoomsShotTimings.WorldClampRadius, dir, hits, distance, ~0, QueryTriggerInteraction.Ignore);
+        var count = Physics.SphereCastNonAlloc(from, WorldClampRadiusNow(), dir, hits, distance, ~0, QueryTriggerInteraction.Ignore);
         var reach = distance;
         for (var i = 0; i < count; i++)
         {

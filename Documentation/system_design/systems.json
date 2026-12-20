@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated": "2026-12-19g",
+ "updated": "2026-12-19k",
  "owner_data": "系统设计 (system design)",
  "owner_visuals": "平面视觉 · 信息设计 (information design)",
  "groups": [
@@ -236,7 +236,9 @@
    "owner": "Level design",
    "needs": [],
    "closed_note": null,
-   "open_decisions": []
+   "open_decisions": [
+    "A104"
+   ]
   },
   {
    "id": "W1",
@@ -244,13 +246,16 @@
    "name": "Stage 1: your lamps",
    "status": "LIVE",
    "status_class": "in_game",
-   "summary": "Your room's lamps dip together, never near it (on v1 since 10-22); flickering and failing lamps are held steady (or dim) for the warning and dip with it (M1 + M3, 10-22 20:47). Each burst sags the room-tone hum with them (the ballast groan, since 10-22 15:23). Decided 12-09 (A97, A98): it becomes a whole-room brown-out (one sag to x0.30-0.40 for 1.0-1.5 s, all or none, never off), the lenses dim with it (V1), and ambient flicker stops copying it; lamps fully off belong to the Relay's ground (W9). Not built yet, except A98 (d): placard line 3 \"IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.\" is in the game since 12-09 16:59.",
+   "summary": "Your room's lamps dip together, never near it (on v1 since 10-22); flickering and failing lamps are held steady (or dim) for the warning and dip with it (M1 + M3, 10-22 20:47). Each burst sags the room-tone hum with them (the ballast groan, since 10-22 15:23). Decided 12-09 (A97, A98): it becomes a whole-room brown-out (one sag to x0.30-0.40 for 1.0-1.5 s, all or none, never off), the lenses dim with it (V1), and ambient flicker stops copying it; lamps fully off belong to the Relay's ground (W9). Not built yet, except A98 (d): placard line 3 \"IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.\" is in the game since 12-09 16:59. 12-19 (A111): the lamp becomes two square L11 a cell (Q2) under every non-Tall troffer ceiling; a lamp in the rules stays a cell (one Fixture, one Light); not built. 12-19 (A113): rule 11 rewritten; the lamps warn by path distance, and in the zone look the core's lamps may go out.",
    "owner": "Level design, Game visuals",
    "needs": [
     "S6"
    ],
    "closed_note": "Decided: your rule",
-   "open_decisions": []
+   "open_decisions": [
+    "A105",
+    "A106"
+   ]
   },
   {
    "id": "W2",
@@ -314,7 +319,7 @@
    "name": "Wallpaper arrows",
    "status": "PARTLY_LIVE",
    "status_class": "in_game",
-   "summary": "The print's arrows turn toward the station TV, then the EXIT (C24 = A + A20), and run with a chase; they never lie (C29) and never glow (A24). Motion: A + M4 + V1 (C31, 10-22). The ambient print motion they sit on is in main since 10-22. Live on desktop since 10-22 21:48, when the route driver landed; phones have turn-only arrows in main since 10-30 23:14 (C34), not yet run on a device, and full arrows wait for a device measure; WebGL shows no cue, and turn-only there is a team call. The station phase is live on Floor 1 since 10-29 19:17 (wired 17:33, M5); floors below LEVEL 0 wait for M4. Since 12-09 10:24 the print also leans for a lost player at warning stage 0 (A96): one click at lost stage 1, two at stages 2-3, sweeping out from the player; the full arrow and the stepping stay the Relay's. At a warning's stage 0 -> 1 entry the turn is to wait for the first burst, so the lamps come first (A97); not built yet.",
+   "summary": "The print's arrows turn toward the station TV, then the EXIT (C24 = A + A20), and run with a chase; they never lie (C29) and never glow (A24). Motion: A + M4 + V1 (C31, 10-22). The ambient print motion they sit on is in main since 10-22. Live on desktop since 10-22 21:48, when the route driver landed; phones have turn-only arrows in main since 10-30 23:14 (C34), not yet run on a device, and full arrows wait for a device measure; WebGL shows no cue, and turn-only there is a team call. The station phase is live on Floor 1 since 10-29 19:17 (wired 17:33, M5); floors below LEVEL 0 wait for M4. Since 12-09 10:24 the print also leans for a lost player at warning stage 0 (A96): one click at lost stage 1, two at stages 2-3, sweeping out from the player; the full arrow and the stepping stay the Relay's. At a warning's stage 0 -> 1 entry the turn is to wait for the first burst, so the lamps come first (A97); not built yet. 12-19 (A112, Red 「指向怪物」): inside the zone look's near ring and core the arrows point one step toward the Relay; elsewhere unchanged; not built (clone-only).",
    "owner": "Graphic, Level design",
    "needs": [
     "N1",
@@ -948,9 +953,9 @@
    "id": "W9",
    "group": 3,
    "name": "Its ground: dark circuits",
-   "status": "DESIGN",
-   "status_class": "not_built",
-   "summary": "Lamp circuits go dark where the Relay lingers: a 4 x 4-cell block, a room or a Tall hall sheds together with a relay clack, its hum gone and battery twin-head emergency lights on, and relights 45-90 s after it leaves (A97, 12-09). Coarse and lagged and seen only in line of sight: its ground, not its position. Step 2 adds far pools so a dark block reads from 20-30 m. Not built yet.",
+   "status": "BUILT_OFF",
+   "status_class": "built",
+   "summary": "Lamp circuits go dark where the Relay lingers: a 4 x 4-cell block, a room or a Tall hall sheds together with a relay clack, its hum gone and battery twin-head emergency lights on, and relights 45-90 s after it leaves (A97, 12-09). Coarse and lagged and seen only in line of sight: its ground, not its position. Step 2 adds far pools so a dark block reads from 20-30 m. Built 12-11 (territory_lamps, off by default), on 12-16, retired 12-19: territory_off landed 19:00 (Red 09:56 「确认 (c)，关掉 territoryShed」, 18:57 批准落地); its dwell count lives on as the wall traces (A110); rule 11 rewritten (A113): no circuit stays dark after it leaves.",
    "owner": "Level design, Game visuals, Lighting",
    "needs": [
     "L1",
@@ -3013,7 +3018,7 @@
    "ref": "research/lamp_warn/10_lamp_look_check.md P8 (films W/structures_assets/warn_look/films/*_v2*); briefs/system.md 2026-12-19 02:0x; W6, W9; RULES.md rule 11; A24, A97, A98; FrontRooms3DGame.cs:2919/2921 (W1's Tick position: SetPieceWarnFrom when not Released); 50_lamp_territory.md §7 (the fair catch); research/tutorial S3",
    "question": "v2's look, now that rule 11 changes: every lamp by its own distance to the Relay, flickering only, never out; its floor, the lens fill",
    "recommendation": "Rule 11's new text first; then v2 with a floor (never out, about x0.15), lens fill about 1.0, forged arrows unlit",
-   "rationale": "Red's own notes of 12-19 00:4x (this line's chat). Rule 11 as amended on 12-09 allows circuits dark where it lingered and says \"anything that shows its live position is still a radar\" (RELAY §9.7, A97): v2 is that, so it needs Red's explicit ruling, not a look pick (教程设计, 12-19). It also silences A97's ambient tiers, reverses A24 (the cue's ink glows) and replaces §3.1's bursts on the lamps. Five films, a tile flash check of 0-1 flashes a second (limit 3). In v2.2 the Relay hid in its own dark within about 6 m, against S3's first sighting behind the reception glass and §7's fair catch (on screen at least 1 s in the 5 s before a catch): the default fix is its lens fill (a light at its lens by its own cell's darkness, as A97 item 7's InShed), the option a x0.12 floor on the lamps nearest it. The field reads W1's Tick position, so the staged Relay of the set piece needs no new hook. The forged (hollow) arrows: unlit, the tell between the building's arrows and the forger's that TR20 lacks (the films glowed their outlines; none were on screen). Words if taken: the placard's line 3 (\"IF ALL THE LIGHTS DIM AT ONCE\") reworded by 叙事设计 in the reprint with \"... OR HIDE\"; 教程设计's S3 line \"when the lights around you flicker and go out, hide\". The numbers signed as filmed (12-19); the pick is Red's. 2026-12-19 rulings (Red, checked in the transcripts): 08:51 chase-signals 「rule 11 改，墙面变化选 W1」; 09:28 course 「改，用 W1」; 09:00 「全部按推荐」; 09:13 「暗电路交给 W1 的痕迹」. So rule 11 changes (its new text goes to Red with this item), the wall change is W1, the dark circuits go (the wall traces, the wall W1, replace them; Red confirmed (c) at 09:56 「确认 (c)，关掉 territoryShed」), and the lamps only flicker, never fully out: v2's x0.04 at the Relay needs a floor. The lens fill at 1.6 gave 2-3 tile flashes a second at the office catch (12-19 films): about 1.0. Lamp proposal: research/lamp_warn/30_always_lit.md. Also (threat-marks films, 12-19): under v2 the walls round the Relay go near black, so the wall W1's live change can hardly be seen. Either v2's floor goes up, or the wall change shows by itself in the dark (an A24 exception, as R1's arrows). Red picks with the floor.",
+   "rationale": "Red's own notes of 12-19 00:4x (this line's chat). Rule 11 as amended on 12-09 allows circuits dark where it lingered and says \"anything that shows its live position is still a radar\" (RELAY §9.7, A97): v2 is that, so it needs Red's explicit ruling, not a look pick (教程设计, 12-19). It also silences A97's ambient tiers, reverses A24 (the cue's ink glows) and replaces §3.1's bursts on the lamps. Five films, a tile flash check of 0-1 flashes a second (limit 3). In v2.2 the Relay hid in its own dark within about 6 m, against S3's first sighting behind the reception glass and §7's fair catch (on screen at least 1 s in the 5 s before a catch): the default fix is its lens fill (a light at its lens by its own cell's darkness, as A97 item 7's InShed), the option a x0.12 floor on the lamps nearest it. The field reads W1's Tick position, so the staged Relay of the set piece needs no new hook. The forged (hollow) arrows: unlit, the tell between the building's arrows and the forger's that TR20 lacks (the films glowed their outlines; none were on screen). Words if taken: the placard's line 3 (\"IF ALL THE LIGHTS DIM AT ONCE\") reworded by 叙事设计 in the reprint with \"... OR HIDE\"; 教程设计's S3 line \"when the lights around you flicker and go out, hide\". The numbers signed as filmed (12-19); the pick is Red's. 2026-12-19 rulings (Red, checked in the transcripts): 08:51 chase-signals 「rule 11 改，墙面变化选 W1」; 09:28 course 「改，用 W1」; 09:00 「全部按推荐」; 09:13 「暗电路交给 W1 的痕迹」. So rule 11 changes (its new text goes to Red with this item), the wall change is W1, the dark circuits go (the wall traces, the wall W1, replace them; Red confirmed (c) at 09:56 「确认 (c)，关掉 territoryShed」), and the lamps only flicker, never fully out: v2's x0.04 at the Relay needs a floor. The lens fill at 1.6 gave 2-3 tile flashes a second at the office catch (12-19 films): about 1.0. Lamp proposal: research/lamp_warn/30_always_lit.md. Also (threat-marks films, 12-19): under v2 the walls round the Relay go near black, so the wall W1's live change can hardly be seen. Either v2's floor goes up, or the wall change shows by itself in the dark (an A24 exception, as R1's arrows). Red picks with the floor. 12-19 19:5x (A113): rule 11's new text is agreed; it allows the core's lamps to go out (Red's 08:55 and 19:35 words), with its own lens light keeping it visible. The floor and the lens fill remain this decision's look call.",
    "status": "open"
   },
   {
@@ -3047,6 +3052,50 @@
    "status": "answered",
    "answer": "Numbers signed 2026-12-19 by 游戏视觉 (E, local_e781f716) for 系统设计, on Red's word 「系统设计的数字由游戏视觉来签」; the glass point follows Red's rule 11 text. The build is 关卡设计 · 追逐信号's, on Red's 批准落地 in its chat.",
    "date": "2026-12-19"
+  },
+  {
+   "id": "A111",
+   "system": "W1",
+   "ref": "research/relay_pursuit/50_lamp_territory.md §10; W/system_catchup/square_lamp/sweep_result.json (12-19 sweep); W/lighting_zones/README.md (Q2); W/zone_lamps/lamp_square/stage (L11); FrontRoomsMapWorld.cs BuildFixture; FrontRoomsLampKit.ForCell; Resources/Rendering/Reflections",
+   "question": "The ceiling lamp across the game becomes the square L11 in Red's Q2 layout: what is a 'lamp' in the rules, what keeps its Light, where does it apply, and what is re-baked?",
+   "recommendation": "Q2 L11 under every non-Tall troffer ceiling; a lamp = a cell (one Fixture, one Light); recapture the 4 map cubes",
+   "status": "answered",
+   "date": "2026-12-19",
+   "rationale": "Red picked Q2 from films that kept one real Light a cell (proto :206, for the iOS budget) and ran always-lit. A Light per L11 would double the Lights within 16 m (about 186 against iOS's 118 and the 22 handheld floor), and the wall rows allow one lit Light a cell. Every warning rule reads cells, so keeping the cell as the unit leaves W1, the circuits, RelayLit, the way cues and telemetry as they are. The only stored lighting bake is the four map zone cubes (captured under L03 on 12-05); the lamps themselves are realtime.",
+   "answer": "Red, 2026-12-19 18:27 PST, in 系统设计's chat (a plain user turn, this session): 「另外的对话目前已经把游戏做成了小正方形的方灯，然后我需要你基于这个去把整个游戏的光照烘焙替换成小的心布局的方灯，同时通知所有对话还在利用旧的长方形灯的替换成新灯。」 (心 read as 新), after 10:37 「…在室内的环境（并非高楼层）变成正方形的小一些的灯，然后让等的排列变得更加密集一些」 (the lighting chat) and 18:12 「这个选择Q2」 (lighting_zones chat: two L11 a cell, mid column, every other 0.6 m tile, not in Tall). 系统设计's rulings the same day: (1) a lamp in every rule is a cell: one Fixture (x, y), one Light over the cell centre, one mode, level and override list; the two L11 lenses (both 'Lens', the first kept as 'panel') at cell-local (1.5, 0.9) and (1.5, 2.1) take the same block; telemetry counts 'lamp cells'. (2) In Q2 cells an ambient Dead reads Dim (always-lit's rule), so two dark lenses side by side still mean only the Relay; Q2 lands with always-lit or after it. (3) Scope: every L03 under the Tall height in the whole game (map cells with stations and pool rooms, the start room and title corridor, the title vignettes, standard-height structure scenes); Tall halls and tall structure ceilings keep L03 (as filmed); pendants, wraps, stair lamps, emergency heads and the Relay's lens keep their own. (4) The four map zone cubes (Refl_Level0, Refl_DeadLamp, Refl_Office, Refl_Tall) are recaptured once L11 and Q2 are in the map. (5) No build round is held: 总控 rebuilds after each build-relevant landing (Red's ask for incremental builds, 总控 19:1x), so the switch goes into the first build after it lands; the App Store media are re-recorded after it. Not built: main has L03 only; L11 is staged (no 批准落地 yet); Q2 is clone-only. To build (spec §10): lamp_square (the L11 kit), 关卡设计 (placement), 游戏视觉 (the readers, the re-bake), Lighting (the air), shader_prewarm, tech_art_warn (device frame time, the flash check), telemetry (naming)."
+  },
+  {
+   "id": "A112",
+   "system": "W6",
+   "ref": "RELAY_PURSUIT_REDESIGN.md §9.6 (the never-mark rule, the 10-22 pressure-route ruling); Takeover RULES.md rule 11; W/lighting_zones/README.md (ArrowTick); W/proj_zones/Assets/Scripts/CloneOnly/FrontRoomsZoneLookProto.cs; research/tutorial/10_proposal.md §3d (D4)",
+   "question": "In the zone look's grey area (the near ring and the core), do the wall arrows point toward the Relay or the way out?",
+   "recommendation": "Toward the Relay, one step along its path, inside the near ring and the core only; everywhere else the cue's rules hold",
+   "status": "answered",
+   "date": "2026-12-19",
+   "rationale": "The zone chat put both of Red's statements side by side: his 10:41 words in the lighting chat 「我希望在附近的时候，所有被影响区域的箭头应该都指向怪物。」 and 教程设计's D4 (arrows always point the way out; the grey shows where it is), which he took at 19:1x with 「全部按推荐」. It recommended the way out, for rule 11's radar line. Red chose the Relay. This reverses, inside the rings, RELAY §9.6's 'Never: marks the Relay's position' and the 10-22 ruling that the pressure route never leads toward the Relay; it is the radar rule's one exception, on Red's word. A106 (the lamp warning v2) stays open.",
+   "answer": "Red, 2026-12-19 19:27:17 PST, in 游戏视觉 · 方形格栅灯与分区光照's chat (local_1976b70b, transcript 19fea61d, a plain user turn; checked by 系统设计 in the transcript at 19:2x), to the question 灰色区域里的箭头：指向怪物，还是指向出路？ with his 10:41 words beside 教程设计's D4: 「指向怪物」. In the zone look every wall arrow in the near ring and the core points one step along the path toward the Relay (the prototype's ArrowTick: state 3, message 1, overriding FrontRoomsWayCueDriver's texels). Outside the rings the cue driver's own rules are unchanged: at stage 0 every cell is calm, retracting or leaning for a lost player (A96), and the pressure route never leads toward it. It overrides 教程设计's D4 inside the rings. RULES rule 11 carries the exception. Not built: the zone look is clone-only (proj_zones); it lands with the lighting_zones package on Red's 批准落地 in that chat. Owners: lighting_zones (the look), 关卡设计 (FrontRoomsWayCueDriver)."
+  },
+  {
+   "id": "A113",
+   "system": "W1",
+   "ref": "Takeover RULES.md rule 11 (rewritten 12-19); research/relay_pursuit/50_lamp_territory.md §2.7; RELAY_PURSUIT_REDESIGN.md decisions block, §9.6-9.7; Documentation/Course/CHASE_SIGNALS_RESEARCH.md §3.2; briefs/system.md (游戏视觉's 10:1x draft)",
+   "question": "Rule 11's new text: what may show the Relay, now that the walls show it (the wall W1), the shed is off and the zone look's arrows point at it?",
+   "recommendation": "Cues only in the world and only near it; walls in sight within 12 m and traces; lamps by path distance, core may go out",
+   "status": "answered",
+   "date": "2026-12-19",
+   "rationale": "Red changed rule 11 at 08:51 (「rule 11 改，墙面变化选 W1」), retired the dark circuits (09:13, 09:56) and put the arrows toward the Relay inside the zone rings (19:27, A112). 游戏视觉 drafted the text at 10:1x as signer; the course chat handed it to this line at 19:3x. Two parts of the draft no longer held: its arrows line (A112) and 'never go fully out', against Red's 08:55 「…分成怪物最近的半径，直接就是灯光全灭…」 and 19:35 「…当灯关掉的时候…」. Its own lens light keeps the Relay visible in its dark, so darkness stays no cover for you or for it.",
+   "answer": "Red, 2026-12-19 19:5x PST, in 系统设计's chat (a plain user turn, this session): 「按这段改」, to the text in 50_lamp_territory.md §2.7. RULES rule 11 now reads, in short: darkness is never cover, for you or for it (where lamps go out near it, its own lens light keeps it visible); cues show where it is only in the world and only near it, never on the HUD, the phone, the plan or the map, and never point at windows or glass; the walls round it change while it is within 12 m and in sight (the same open space or through glass, never through a door or a wall) and leave traces where it lingered 3 s or more (12 m or one room, gone 45-90 s after it leaves, line of sight only), never flickering, still under Reduce Motion, never over a turning arrow cell; the lamps warn by its path distance (through doors, never through walls): the lamp warning (W1) or the zone look if A106 takes it, where nearer lamps look more wrong and the core's lamps may go out; a lamp's mode never changes for it; no circuit stays dark after it leaves; the arrows guide the way out, with A112's exception inside the zone rings; a wall change behind glass is not a cue pointing at the glass. RELAY §9.6 (the never-mark rule is the arrows' only) and §9.7 (retired) and the spec's §2.2-2.5 (retired) follow. The numbers are 游戏视觉's (A110). A106's look (the core's floor, the lens fill) stays open; the rule allows the core to go out."
+  },
+  {
+   "id": "A114",
+   "system": "W2",
+   "ref": "RELAY_PURSUIT_REDESIGN.md §9.4; Documentation/Course/CHASE_SIGNALS_RESEARCH.md §4.3-4.4; AUDIO_CONTRACT.md \"B3\"; ~/FrontRoomsSoundWork/c10/README_c10.md §B3 (声音设计 local_526c4166)",
+   "question": "B3, the chase's signals: what says 'seen' and what says 'the chase has started', and how loud?",
+   "recommendation": "The lock-on chime stays the only 'seen' cue, >= +6 dB over the room tone (laptop band); the chase's start is the Relay's own 3D body sound (full / short) with the 2D chase bed; on losing it, 3 s fades and nothing else",
+   "rationale": "Measured on FMOD NRT (laptop band): the lock-on +6.7 dB over the room; the full start in sight at 15 m +12.5 over the chase's room tone and +6.2 over the player's sprint step (targets >= +10 / >= +6); the bed at the room's level, at least 7.3 dB under the Relay's steps (target >= 6). The ladder still never lies (G7): Hunt, Search, Lost and Withdraw stay silent, no fake sting.",
+   "status": "answered",
+   "date": "2026-12-19",
+   "answer": "Red, 2026-12-19 09:00 in the chase-signals chat (transcript 5d0a7098): 「全部按推荐」, B3 among them. The numbers signed by 游戏视觉 (E, local_e781f716) for 系统设计, 2026-12-19, on Red's word \"系统设计的数字由游戏视觉来签\". Built by 声音设计 (code 2026-12-19.35); landing on Red's 批准落地 in 声音设计's chat."
   }
  ],
  "landing_order_proposed": [

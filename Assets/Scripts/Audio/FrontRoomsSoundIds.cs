@@ -84,7 +84,10 @@ namespace FrontRooms.Audio
         public const string RelayFootstep = "event:/Relay/Footstep";
         public const string RelayPresence = "event:/Relay/Presence";
         public const string RelayClicks = "event:/Relay/Clicks";
-        public const string RelayStinger = "event:/Relay/Stinger";
+        // B3 (Red 12-19 09:00; Documentation/Course/CHASE_SIGNALS_RESEARCH.md 4.3-4.4): Relay/Stinger, C10's 2D state stings, is retired.
+        public const string RelayChaseStart = "event:/Relay/ChaseStart"; // its body as a chase starts, 3D, heard as its steps are
+        public const string RelayChaseBed = "event:/Relay/ChaseBed";     // 2D, through a chase: in 0.5 s, out 3 s
+        public const string RelayWallDamage = "event:/Relay/WallDamage"; // W1: the wall giving way near it, heard only near
         public const string RelayHum = "event:/Relay/Hum";               // C30: the stage-gated low hum (W2), when HumByStage is on
         public const string RelayLockOn = "event:/Relay/LockOn";         // RELAY 9.4: thunk + the only chime, from TargetAcquired
         public const string RelayLockOnShort = "event:/Relay/LockOnShort"; // RELAY 8: a re-acquisition, the thunk alone
@@ -126,6 +129,15 @@ namespace FrontRooms.Audio
         public const string PhoneDock = "event:/Phone/Dock";                 // at the outlet; the Relay hears the seat at 3 m
         public const string PhoneChargerHum = "event:/Phone/ChargerHum";     // while docked; the Relay hears it at 3 m
         public const string PhoneUnplug = "event:/Phone/Unplug";
+        // Red's 12-18 round (A + B, 2026-12-19): hiding (交互设计's hide events, 游戏视觉's supply closet) and the starved ballast
+        public const string HideClosetShut = "event:/Foley/Hide/ClosetShut";       // going in: the latch into the strike
+        public const string HideClosetKnob = "event:/Foley/Hide/ClosetKnob";       // coming out: the knob from inside
+        public const string HideClosetUnlatch = "event:/Foley/Hide/ClosetUnlatch"; // coming out: the latch lets go
+        public const string HideSettle = "event:/Foley/Hide/Settle";               // the body settling in a hiding place
+        public const string HideDeskKnock = "event:/Foley/Hide/DeskKnock";         // under a desk, going in or out
+        public const string RelayHideYank = "event:/Relay/HideYank";               // the Relay yanks a closet open
+        public const string RelayHideCrouch = "event:/Relay/HideCrouch";           // the Relay crouches to look under a desk
+        public const string BallastStarve = "event:/Ambience/BallastStarve";       // a warning's first sag: the lamps' starved ballast
 
         // Buses
         public const string BusMaster = "bus:/";
@@ -159,15 +171,17 @@ namespace FrontRooms.Audio
             public const string Proximity = "Proximity";
             public const string Occlusion = "Occlusion";   // Relay: the muffle (low-pass only since W2)
             public const string PathGain = "PathGain";     // Relay steps / hum: level from the path distance F (W2), 0..1
+            public const string Behind = "Behind";         // Relay steps: 0 in front .. 1 straight behind the ears (darker, not quieter)
             public const string BeaconGain = "BeaconGain";     // Screen/TitleTV: the station TV's level from the path (S2), dB
             public const string BeaconCutoff = "BeaconCutoff"; // Screen/TitleTV: its low-pass from the path and shut doors (S2), Hz
-            public const string Groan = "Groan";           // HumBed: ballast brown-out under a warning burst (W1), 0..1
+            public const string Groan = "Groan";           // HumBed: 1 = a warning sag (M6: -15 dB, -150 cents), 2 = the first burst's dropout (-30 dB)
             public const string Arousal = "Arousal";       // Heartbeat: exertion (slow beat) .. chase (fast), never distance
             public const string Dampness = "Dampness";     // 0 dry .. 0.4 Level 0 carpet .. >0.75 waterlogged
             public const string Surface = "Surface";       // Carpet, CarpetTile, Metal, VCT (append-only)
             public const string Gait = "Gait";             // Walk, Run, Stop
             public const string RelayGait = "RelayGait";   // Walk, Run, Drag
-            public const string RelayState = "RelayState"; // Hunt, Search, Chase, Lost
+            public const string ChaseCue = "ChaseCue";     // ChaseStart: Full, Short
+            public const string WallKind = "WallKind";     // WallDamage: Crack (the live change), Settle (a trace left)
             public const string FixtureEvent = "FixtureEvent"; // Strike, Tick, Pop
             public const string Leaf = "Leaf";             // Lead, Follow: the two leaves of a stream double door
         }
@@ -176,7 +190,8 @@ namespace FrontRooms.Audio
         public enum Surface { Carpet = 0, CarpetTile = 1, Metal = 2, VCT = 3 }
         public enum Gait { Walk = 0, Run = 1, Stop = 2 }
         public enum RelayGait { Walk = 0, Run = 1, Drag = 2 }
-        public enum RelayState { Hunt = 0, Search = 1, Chase = 2, Lost = 3 }
+        public enum ChaseCue { Full = 0, Short = 1 }
+        public enum WallKind { Crack = 0, Settle = 1 }
         public enum FixtureKind { Strike = 0, Tick = 1, Pop = 2 }
         public enum Zone { Low = 0, Standard = 1, Tall = 2, Office = 3, Stair = 4, Corridor = 5 }
         public enum Leaf { Lead = 0, Follow = 1 }

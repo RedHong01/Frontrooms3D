@@ -95,6 +95,7 @@ public static class FrontRoomsCameraRigTests
         capsule.center = Vector3.up * (ModuleUnits.PlayerHeight * .5f);
         var camera = new GameObject("camera").AddComponent<Camera>();
         camera.fieldOfView = 76f;
+        camera.nearClipPlane = .06f;   // the game camera's near (FrontRooms3DGame.cs), which the clamp sphere is sized from (L3)
         camera.transform.SetParent(root, false);
         var rig = FrontRoomsCameraRig.Attach(body, camera, ModuleUnits.PlayerEye);
         Physics.SyncTransforms();
@@ -163,7 +164,8 @@ public static class FrontRoomsCameraRigTests
             rig.BeginShot(new ShotSpec { kind = ShotKind.Open, target = () => through, blendIn = .1f, blendOut = .1f });
             Tick(rig, .3f);
             var reach = Vector3.Dot(camera.transform.position - rig.BaseEye.position, body.forward);
-            Check(reach < .5f - FrontRoomsShotTimings.WorldClampRadius + .02f && reach > .2f, "clamp: a shot pose behind a wall stops 0.1 m short of it (" + reach.ToString("0.000") + " m in, wall face at 0.50)");
+            var clampRadius = rig.WorldClampRadiusNow();
+            Check(clampRadius >= FrontRoomsShotTimings.WorldClampRadius && reach < .5f - clampRadius + .02f && reach > .2f, "clamp: a shot pose behind a wall stops the clamp sphere's " + clampRadius.ToString("0.000") + " m short of it, the near rectangle's corners included (L3) (" + reach.ToString("0.000") + " m in, wall face at 0.50)");
             rig.ResetLayers();
             UnityEngine.Object.DestroyImmediate(wall);
             Physics.SyncTransforms();

@@ -104,9 +104,9 @@ public static partial class FrontRoomsMapInteractionTests
         var env = FrontRoomsMapWorld.DefaultEnvelope(FrontRoomsMapWorld.LampFx.Shed);
         var appended = (int)FrontRoomsMapWorld.LampFx.Dip == 0 && (int)FrontRoomsMapWorld.LampFx.Sag == 1 && (int)FrontRoomsMapWorld.LampFx.Warn == 2
             && (int)FrontRoomsMapWorld.LampFx.Shed == 3;
-        Check(freshOff && shipped.territoryShed && appended && Mathf.Abs(env.attack - FrontRoomsTerritoryLamps.DropSeconds) < 1e-6f
+        Check(freshOff && !shipped.territoryShed && appended && Mathf.Abs(env.attack - FrontRoomsTerritoryLamps.DropSeconds) < 1e-6f
               && Mathf.Abs(env.release - FrontRoomsTerritoryLamps.RelightSeconds) < 1e-6f && env.tail == 0f,
-            label + "a new profile's territoryShed off (" + freshOff + "), the shipped profile's on (Red 2026-12-16, the show stop for the first sighting; item 7's look in, Lighting's captures after) (" + shipped.territoryShed
+            label + "a new profile's territoryShed off (" + freshOff + "), the shipped profile's off again (Red 2026-12-19 (c), research/lamp_warn/30_always_lit.md section 3; on 12-16 to 12-19) (" + !shipped.territoryShed
             + "); LampFx.Shed appended after Dip, Sag and Warn (" + appended + "); its default envelope " + env.attack.ToString("0.00", inv) + " / "
             + env.release.ToString("0.00", inv) + " s");
     }

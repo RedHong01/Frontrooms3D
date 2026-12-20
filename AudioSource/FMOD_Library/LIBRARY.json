@@ -44,6 +44,11 @@
   "seconds": 22.0,
   "source": "155753@2.00s"
  },
+ "Ambience/amb_ballast_starve_loop.wav": {
+  "note": "a starved ballast under a warning's first sag: uneven re-strikes, the fixture's rasp, a slow wobble",
+  "seconds": 3.9993,
+  "source": "synthesized: 240 cycles of 60.01 Hz mains"
+ },
  "Ambience/amb_door_leak_loop.wav": {
   "note": "air through the far door's gap",
   "seconds": 16.0,
@@ -1068,6 +1073,91 @@
   "note": "a metal latch",
   "seconds": 0.1892,
   "source": "757195@0.57s"
+ },
+ "Foley/Hide/hide_closet_knob_01.wav": {
+  "note": "the closet's knob turned from inside",
+  "seconds": 0.3,
+  "source": "218324 (lock_knob_turn_b), -300 Hz"
+ },
+ "Foley/Hide/hide_closet_knob_02.wav": {
+  "note": "the closet's knob turned from inside",
+  "seconds": 0.3,
+  "source": "218324 (lock_knob_turn_b), -300 Hz"
+ },
+ "Foley/Hide/hide_closet_knob_03.wav": {
+  "note": "the closet's knob turned from inside",
+  "seconds": 0.3,
+  "source": "218324 (lock_knob_turn_b), -300 Hz"
+ },
+ "Foley/Hide/hide_closet_shut_01.wav": {
+  "note": "the closet's steel leaf pulled to, its latch into the strike, the louvre buzzing once",
+  "seconds": 0.702,
+  "source": "843829 / 342873 latch, -600 Hz + 637477 +4 st + synthesized leaf and louvre"
+ },
+ "Foley/Hide/hide_closet_shut_02.wav": {
+  "note": "the closet's steel leaf pulled to, its latch into the strike, the louvre buzzing once",
+  "seconds": 0.702,
+  "source": "843829 / 342873 latch, -600 Hz + 637477 +4 st + synthesized leaf and louvre"
+ },
+ "Foley/Hide/hide_closet_shut_03.wav": {
+  "note": "the closet's steel leaf pulled to, its latch into the strike, the louvre buzzing once",
+  "seconds": 0.702,
+  "source": "843829 / 342873 latch, -600 Hz + 637477 +4 st + synthesized leaf and louvre"
+ },
+ "Foley/Hide/hide_closet_shut_04.wav": {
+  "note": "the closet's steel leaf pulled to, its latch into the strike, the louvre buzzing once",
+  "seconds": 0.702,
+  "source": "843829 / 342873 latch, -600 Hz + 637477 +4 st + synthesized leaf and louvre"
+ },
+ "Foley/Hide/hide_closet_unlatch_01.wav": {
+  "note": "the closet's latch letting go as the leaf leaves the frame",
+  "seconds": 0.504,
+  "source": "843829 (door_unlatch_bolt), -600 Hz + synthesized leaf and louvre"
+ },
+ "Foley/Hide/hide_closet_unlatch_02.wav": {
+  "note": "the closet's latch letting go as the leaf leaves the frame",
+  "seconds": 0.504,
+  "source": "843829 (door_unlatch_bolt), -600 Hz + synthesized leaf and louvre"
+ },
+ "Foley/Hide/hide_closet_unlatch_03.wav": {
+  "note": "the closet's latch letting go as the leaf leaves the frame",
+  "seconds": 0.504,
+  "source": "843829 (door_unlatch_bolt), -600 Hz + synthesized leaf and louvre"
+ },
+ "Foley/Hide/hide_desk_knock_01.wav": {
+  "note": "under a 1990 steel desk: a knee on its modesty panel, cloth",
+  "seconds": 0.57,
+  "source": "429080@16.37s + a synthesized steel modesty panel"
+ },
+ "Foley/Hide/hide_desk_knock_02.wav": {
+  "note": "under a 1990 steel desk: a knee on its modesty panel, cloth",
+  "seconds": 0.57,
+  "source": "429080@33.03s + a synthesized steel modesty panel"
+ },
+ "Foley/Hide/hide_desk_knock_03.wav": {
+  "note": "under a 1990 steel desk: a knee on its modesty panel, cloth",
+  "seconds": 0.57,
+  "source": "429080@23.45s + a synthesized steel modesty panel"
+ },
+ "Foley/Hide/hide_settle_01.wav": {
+  "note": "the body settling in the closet: cloth, a shoulder on the wall, the cartons' paper above",
+  "seconds": 0.57,
+  "source": "429080@3.87s + synthesized wall and paper"
+ },
+ "Foley/Hide/hide_settle_02.wav": {
+  "note": "the body settling in the closet: cloth, a shoulder on the wall, the cartons' paper above",
+  "seconds": 0.57,
+  "source": "429080@14.26s + synthesized wall and paper"
+ },
+ "Foley/Hide/hide_settle_03.wav": {
+  "note": "the body settling in the closet: cloth, a shoulder on the wall, the cartons' paper above",
+  "seconds": 0.57,
+  "source": "429080@28.89s + synthesized wall and paper"
+ },
+ "Foley/Hide/hide_settle_04.wav": {
+  "note": "the body settling in the closet: cloth, a shoulder on the wall, the cartons' paper above",
+  "seconds": 0.57,
+  "source": "429080@41.95s + synthesized wall and paper"
  },
  "Foley/plr_cloth_move_01.wav": {
   "note": "body movement",
@@ -2249,6 +2339,76 @@
   "seconds": 0.255,
   "source": "407303@0.30s + 342873@19.66s"
  },
+ "Relay/rly_chase_bed_loop.wav": {
+  "note": "the 2D chase bed: a low beating pressure and strained air, off the mains",
+  "seconds": 5.999,
+  "source": "synthesized: a 5.999 s loop"
+ },
+ "Relay/rly_chase_full_01.wav": {
+  "note": "the Relay's body as a chase starts: a coil's thump, a relay slamming in, an arc",
+  "seconds": 1.3236,
+  "source": "synthesized coil thump, arc and cabinet + 637870@38.73s -7 st (relay) + 637870@0.21s -3 st (coil)"
+ },
+ "Relay/rly_chase_full_02.wav": {
+  "note": "the Relay's body as a chase starts: a coil's thump, a relay slamming in, an arc",
+  "seconds": 1.3215,
+  "source": "synthesized coil thump, arc and cabinet + 637870@41.49s -7 st (relay) + 637870@46.73s -3 st (coil)"
+ },
+ "Relay/rly_chase_full_03.wav": {
+  "note": "the Relay's body as a chase starts: a coil's thump, a relay slamming in, an arc",
+  "seconds": 1.3238,
+  "source": "synthesized coil thump, arc and cabinet + 637870@44.20s -7 st (relay) + 637870@0.21s -3 st (coil)"
+ },
+ "Relay/rly_chase_full_04.wav": {
+  "note": "the Relay's body as a chase starts: a coil's thump, a relay slamming in, an arc",
+  "seconds": 1.3223,
+  "source": "synthesized coil thump, arc and cabinet + 637870@46.73s -7 st (relay) + 637870@46.73s -3 st (coil)"
+ },
+ "Relay/rly_chase_short_01.wav": {
+  "note": "the short one: thump and slam",
+  "seconds": 0.62,
+  "source": "synthesized coil thump, arc and cabinet + 637870@44.20s -7 st (relay) + 637870@0.21s -3 st (coil)"
+ },
+ "Relay/rly_chase_short_02.wav": {
+  "note": "the short one: thump and slam",
+  "seconds": 0.62,
+  "source": "synthesized coil thump, arc and cabinet + 637870@46.73s -7 st (relay) + 637870@46.73s -3 st (coil)"
+ },
+ "Relay/rly_chase_short_03.wav": {
+  "note": "the short one: thump and slam",
+  "seconds": 0.62,
+  "source": "synthesized coil thump, arc and cabinet + 637870@0.21s -7 st (relay) + 637870@0.21s -3 st (coil)"
+ },
+ "Relay/rly_chase_short_04.wav": {
+  "note": "the short one: thump and slam",
+  "seconds": 0.62,
+  "source": "synthesized coil thump, arc and cabinet + 637870@38.73s -7 st (relay) + 637870@46.73s -3 st (coil)"
+ },
+ "Relay/rly_hide_crouch_01.wav": {
+  "note": "the Relay crouches to look under a desk",
+  "seconds": 0.73,
+  "source": "429080@30.20s, a bigger body + a synthesized knee on carpet"
+ },
+ "Relay/rly_hide_crouch_02.wav": {
+  "note": "the Relay crouches to look under a desk",
+  "seconds": 0.73,
+  "source": "429080@41.95s, a bigger body + a synthesized knee on carpet"
+ },
+ "Relay/rly_hide_yank_01.wav": {
+  "note": "the Relay yanks the closet's leaf open to its stop",
+  "seconds": 1.109,
+  "source": "757195 (door_unlatch_bolt_b) + 637477 +4 st + synthesized leaf and louvre"
+ },
+ "Relay/rly_hide_yank_02.wav": {
+  "note": "the Relay yanks the closet's leaf open to its stop",
+  "seconds": 1.0911,
+  "source": "757195 (door_unlatch_bolt_b) + 637477 +4 st + synthesized leaf and louvre"
+ },
+ "Relay/rly_hide_yank_03.wav": {
+  "note": "the Relay yanks the closet's leaf open to its stop",
+  "seconds": 1.0821,
+  "source": "757195 (door_unlatch_bolt_b) + 637477 +4 st + synthesized leaf and louvre"
+ },
  "Relay/rly_step_carpet_drag_body_01.wav": {
   "note": "slow step + dragged cloth on carpet",
   "seconds": 0.784,
@@ -2468,6 +2628,161 @@
   "note": "a Relay step with its landing, the building's answer and a low tail",
   "seconds": 1.514,
   "source": "560477@102.00s + 407303@3.09s + 570004@0.07s + 450791@3.55s"
+ },
+ "Relay/rly_step_weight_drag_body_01.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 1.514,
+  "source": "560477@57.60s + 611276@0.10s + 407303@0.32s + 570004@0.07s + 450791@0.10s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_drag_body_02.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 1.514,
+  "source": "560477@60.92s + 611276@2.63s + 407303@3.09s + 570004@0.07s + 450791@3.55s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_drag_body_03.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 1.514,
+  "source": "560477@78.55s + 611276@13.05s + 407303@9.34s + 570004@0.07s + 450791@7.65s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_drag_body_04.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 1.514,
+  "source": "560477@102.00s + 611276@39.20s + 407303@12.03s + 570004@0.07s + 450791@10.60s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_run_body_01.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 0.914,
+  "source": "560477@44.21s + 407303@0.32s + 570004@0.07s + 450791@0.10s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_run_body_02.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 0.914,
+  "source": "560477@96.03s + 407303@3.09s + 570004@0.07s + 450791@3.55s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_run_body_03.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 0.914,
+  "source": "560477@100.83s + 407303@9.34s + 570004@0.07s + 450791@7.65s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_run_body_04.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 0.914,
+  "source": "560477@102.50s + 407303@12.03s + 570004@0.07s + 450791@10.60s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_run_body_05.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 0.914,
+  "source": "560477@108.08s + 407303@0.32s + 570004@0.07s + 450791@0.10s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_run_body_06.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 0.914,
+  "source": "560477@109.24s + 407303@3.09s + 570004@0.07s + 450791@3.55s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_run_body_07.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 0.914,
+  "source": "560477@111.31s + 407303@9.34s + 570004@0.07s + 450791@7.65s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_run_body_08.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 0.914,
+  "source": "560477@117.60s + 407303@12.03s + 570004@0.07s + 450791@10.60s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_walk_body_01.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 1.514,
+  "source": "560477@13.49s + 407303@0.32s + 570004@0.07s + 450791@0.10s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_walk_body_02.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 1.514,
+  "source": "560477@50.37s + 407303@3.09s + 570004@0.07s + 450791@3.55s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_walk_body_03.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 1.514,
+  "source": "560477@57.60s + 407303@9.34s + 570004@0.07s + 450791@7.65s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_walk_body_04.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 1.514,
+  "source": "560477@60.93s + 407303@12.03s + 570004@0.07s + 450791@10.60s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_walk_body_05.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 1.514,
+  "source": "560477@67.38s + 407303@0.32s + 570004@0.07s + 450791@0.10s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_walk_body_06.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 1.514,
+  "source": "560477@76.06s + 407303@3.09s + 570004@0.07s + 450791@3.55s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_walk_body_07.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 1.514,
+  "source": "560477@77.31s + 407303@9.34s + 570004@0.07s + 450791@7.65s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_walk_body_08.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 1.514,
+  "source": "560477@78.55s + 407303@12.03s + 570004@0.07s + 450791@10.60s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_walk_body_09.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 1.514,
+  "source": "560477@101.60s + 407303@0.32s + 570004@0.07s + 450791@0.10s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_step_weight_walk_body_10.wav": {
+  "note": "a Relay step with the floor's answer and its weight where small speakers play it",
+  "seconds": 1.514,
+  "source": "560477@102.00s + 407303@3.09s + 570004@0.07s + 450791@3.55s + synthesized joists + its own sub as harmonics"
+ },
+ "Relay/rly_wall_shed_01.wav": {
+  "note": "W1: a trace left: a strip tears away, chips patter onto the carpet, the strip flaps",
+  "seconds": 1.2783,
+  "source": "synthesized paper, paint and carpet"
+ },
+ "Relay/rly_wall_shed_02.wav": {
+  "note": "W1: a trace left: a strip tears away, chips patter onto the carpet, the strip flaps",
+  "seconds": 1.3272,
+  "source": "synthesized paper, paint and carpet"
+ },
+ "Relay/rly_wall_shed_03.wav": {
+  "note": "W1: a trace left: a strip tears away, chips patter onto the carpet, the strip flaps",
+  "seconds": 1.1457,
+  "source": "synthesized paper, paint and carpet"
+ },
+ "Relay/rly_wall_shed_04.wav": {
+  "note": "W1: a trace left: a strip tears away, chips patter onto the carpet, the strip flaps",
+  "seconds": 1.2611,
+  "source": "synthesized paper, paint and carpet"
+ },
+ "Relay/rly_wall_tear_01.wav": {
+  "note": "W1: the wall's skin tearing near it (painted peel): tape and face paper ripping, paint flakes, a hairline now and then",
+  "seconds": 0.5661,
+  "source": "synthesized paper, tape and paint"
+ },
+ "Relay/rly_wall_tear_02.wav": {
+  "note": "W1: the wall's skin tearing near it (painted peel): tape and face paper ripping, paint flakes, a hairline now and then",
+  "seconds": 0.4078,
+  "source": "synthesized paper, tape and paint"
+ },
+ "Relay/rly_wall_tear_03.wav": {
+  "note": "W1: the wall's skin tearing near it (painted peel): tape and face paper ripping, paint flakes, a hairline now and then",
+  "seconds": 0.3013,
+  "source": "synthesized paper, tape and paint"
+ },
+ "Relay/rly_wall_tear_04.wav": {
+  "note": "W1: the wall's skin tearing near it (painted peel): tape and face paper ripping, paint flakes, a hairline now and then",
+  "seconds": 0.5994,
+  "source": "synthesized paper, tape and paint"
+ },
+ "Relay/rly_wall_tear_05.wav": {
+  "note": "W1: the wall's skin tearing near it (painted peel): tape and face paper ripping, paint flakes, a hairline now and then",
+  "seconds": 0.6172,
+  "source": "synthesized paper, tape and paint"
  },
  "Run/run_mains_drop_01.wav": {
   "note": "the lighting contactor drops out",

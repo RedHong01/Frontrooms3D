@@ -457,33 +457,7 @@ def render_relay():
             mix(sig, modal(.06, [(2100 + 80 * k, .01, .9), (70, .02, .5)], rng, noise_gain=.6),
                 int((dt + .01 * v) * SR))
         write("Relay/relay_clicks_%02d.wav" % (v + 1), fade(sig), -4)
-    rng = random.Random(5300)
-    sw = silence(2.4)                                     # hunt: low swell
-    for f, a in ((61.7, 1.0), (92.5, .6), (123.5, .4)):
-        mix(sw, [a * math.sin(TAU * f * i / SR) * min(1.0, i / (1.6 * SR)) * min(1.0, (len(sw) - i) / (.3 * SR))
-                 for i in range(len(sw))])
-    write("Relay/relay_sting_hunt.wav", fade(sw), -4)
-    se = silence(1.6)                                     # search: two dull pulses + a ping
-    for k in range(2):
-        mix(se, modal(.5, [(55, .1, 1.0), (110, .05, .4)], rng, noise_gain=.2), int(k * .45 * SR))
-    mix(se, modal(1.0, [(1568, .4, .3)], rng, noise_gain=0), int(.9 * SR), .5)
-    write("Relay/relay_sting_search.wav", fade(se), -4)
-    ch = silence(2.0)                                     # chase: hit + metal + rise
-    mix(ch, modal(1.2, [(45, .25, 1.0), (90, .15, .6), (2400, .2, .3), (3700, .15, .2)], rng, transient=.01,
-                  noise_gain=1.0))
-    rise = [math.sin(TAU * (200 + 400 * (i / SR) ** 2) * i / SR) * (i / (1.4 * SR)) * .3
-            for i in range(int(1.4 * SR))]
-    mix(ch, rise, int(.5 * SR))
-    write("Relay/relay_sting_chase.wav", fade(ch, fout=.1), -1)
-    lo = []                                               # lost: falling release
-    m = int(1.8 * SR)
-    ph = 0.0
-    for i in range(m):
-        t = i / SR
-        f = 300 * (80 / 300) ** (t / 1.8)
-        ph += TAU * f / SR
-        lo.append(math.sin(ph) * math.exp(-t / .9))
-    write("Relay/relay_sting_lost.wav", fade(lo), -6)
+    # B3 (2026-12-19): the four Relay/Stinger placeholders (hunt, search, chase, lost) are retired with the event.
 
 
 # ----------------------------------------------------------------- subjective
@@ -588,14 +562,20 @@ BEACON_CUTOFF_POINTS = [[round(100 * 220 ** (i / 23.0)), round(100 * 220 ** (i /
 # room tone -41 dB, the player's own walk -29 dB) the steps land at about -31 dB at the stage-2 entry through a
 # shut door (F 18), -26 dB at F 10 on an open path and -21 dB at F 5 in sight (the old close level), so the first
 # warning is clearly heard when you stop to listen and never louder than your own steps.
-PATH_GAIN_STEP_DB = [[0, -80], [.05, -45], [.2, -35], [.35, -28], [.55, -21.7], [.75, -16.7], [.875, -11.7], [.95, -6],
-                     [1, -4]]
+# Red's 12-18 round (A + B, 2026-12-19): the steps start at warning stage 1 (W 30 m, PathGain 0.2, far and muffled) and
+# grow faster as it comes (stage-2 entry 0.55 unchanged here; the weight takes and the event's +3 dB carry the rest).
+# The top stays under the master limiter: within 3 m the weight takes and +3 dB hit full scale (comparison renders 12-19).
+PATH_GAIN_STEP_DB = [[0, -80], [.05, -38], [.2, -27], [.35, -24.5], [.55, -21.7], [.75, -14.5], [.875, -9], [.95, -8],
+                     [1, -7.5]]
 # The low hum sits about 2 dB over the room tone at the stage-2 entry (-39 dB RMS against -41) and -31 dB at F 5 in
 # sight: a faint continuous layer, so a still Relay stays audible between steps.
 PATH_GAIN_HUM_DB = [[0, -80], [.05, -46], [.2, -32], [.55, -18], [.75, -13], [1, -6]]
 # W1 ballast groan (RELAY §9.2): the room-tone hum sags under a warning burst, driven by WarnBurst only.
-GROAN_PITCH = [[0, 0], [1, -.7]]      # semitones (-70 cents)
-GROAN_DB = [[0, 0], [1, -5]]
+# 50_lamp_territory.md 2.8, M6 (Red's 12-18 round, A + B; numbers 游戏视觉's to sign): each sag drops the hum 15 dB and
+# 150 cents, held with it (Groan 1); a warning episode's first burst cuts it out for its dropout (Groan 2, about -30 dB,
+# WarnPhase). Was -5 dB / -70 cents.
+GROAN_PITCH = [[0, 0], [1, -1.5], [2, -1.5]]      # semitones
+GROAN_DB = [[0, 0], [1, -15], [2, -30]]
 
 DAMP = {  # Dampness 0-1 on the player's step layers; 0.4 = ordinary Level 0 carpet
     "moist": [[0, -80], [.15, -40], [.4, -14], [.7, -6], [1, -3]],
@@ -625,6 +605,13 @@ RUN_DB = -4.0
 # hand (2D) on the Phone bus, which the reading pause leaves live; the cradle and charger sit at the outlet on Mechanism.
 # Levels from the NRT renders (fmod_check phone): see PHONE_DB's note in the research file, section 6.
 PHONE3D = dict(spatial=True, min=.5, extent=40, bus="Mechanism", bank="SFX")   # a small thing on the floor by the outlet
+# Red's 12-18 round (A + B): hiding's sounds at the spot (the listener sits half a metre inside a closet) and the starved ballast.
+HIDE3D = dict(spatial=True, min=.4, max=16.0, extent=60, bus="Foley", bank="SFX")
+HIDE_DB = dict(shut=1.0, knob=-14.0, unlatch=-6.0, settle=-13.0, desk=0.0, yank=0.0, crouch=-6.0)
+BALLAST_DB = -9.0
+# The stereo panner already drops a source straight behind the ears about 7 dB (NRT probe 2026-12-18): Rita's "it was behind
+# you". Behind, the steps get those dB back and turn darker instead (the shelf on Relay/Footstep): behind reads, never quieter.
+BEHIND_BACK = [dict(prop="volume", param="Behind", points=[[0, 0], [1, 6.5]])]
 PHONE_DB = dict(raise_=-24.0, lower=-25.5, key=-18.0, read_open=-15.0, read_close=-20.5, beep=-11.5, dock=-4.5, hum=-3.5,
                 unplug=-11.0)
 
@@ -634,7 +621,21 @@ PHONE_DB = dict(raise_=-24.0, lower=-25.5, key=-18.0, read_open=-15.0, read_clos
 FOLLOW_DELAY = .028
 
 
-LOCKON_THUNK_DB, LOCKON_CHIME_DB = -32, -33.5     # RELAY 9.4: the cue's peak sits 3-6 dB over room tone, measured through the banks
+# RELAY 9.4's lock-on cue: was -32 / -33.5 (3-6 dB over the room tone); B3 (Red 12-19 09:00) asks at least +6 dB over the room
+# in the laptop band (150 Hz high-pass), measured once on NRT (c10/chase/checks): +7 dB.
+LOCKON_THUNK_DB, LOCKON_CHIME_DB = -25, -26.5
+# B3 (2026-12-19): the chase's start from the Relay's body, the 2D bed, W1's wall; measured on NRT (c10/chase/checks).
+CHASE_FULL_DB, CHASE_SHORT_DB, CHASE_BED_DB = 11.0, 10.0, -3.2
+# 12-19 10:5x, the wall as painted peel (tearing, chips on carpet): the shed is brighter than the gypsum settle was, so -2 (was +4)
+# keeps the trace's reach: +15 within 6 m, about 0 at 12 m, nothing by 14 m (laptop band, c10/chase/checks).
+WALL_CRACK_DB, WALL_SETTLE_DB = 0.0, -2.0
+# The body's own path curve: the steps' below PathGain 0.55, 1 dB more at 0.55 (so 12-15 m in sight keep +6 dB over the
+# player's sprint with a margin), flatter above 0.75 (F 6 m), so a start within 3 m peaks near -4 dBFS, not at full scale
+# (NRT, c10/chase/checks/check3.txt: -1.4 dBFS at 3 m on the steps' curve).
+CHASE_PATH_DB = [[0, -80], [.05, -38], [.2, -27], [.35, -24.5], [.55, -20.7], [.75, -14.5], [.875, -11.5], [.95, -10.5], [1, -10]]
+# PathGain = the wall's own reach, 0 by 15 m of path; flat near the top, so a settle 3 m away peaks near -5 dBFS, not at full scale
+# (the demo's first pass, c10/chase/demos: a settle at 3 m reached 0 dBFS on [.75, -4], [1, 0]).
+WALL_PATH_DB = [[0, -80], [.05, -34], [.25, -20], [.5, -11], [.75, -6], [1, -5]]
 
 
 def leaf_tracks(name, takes, start=0.0, volume=0.0, follow_db=-2.0, **kw):
@@ -666,14 +667,16 @@ SPEC = {
         "Stamina": dict(min=0, max=1, initial=1),
         "Proximity": dict(min=0, max=1),
         "PathGain": dict(min=0, max=1, initial=1),
-        "Groan": dict(min=0, max=1),
+        "Groan": dict(min=0, max=2),
         "Arousal": dict(min=0, max=1),
         "Occlusion": dict(min=0, max=1),
+        "Behind": dict(min=0, max=1),
         "Dampness": dict(min=0, max=1, initial=.4),
         "Surface": dict(labels=["Carpet", "CarpetTile", "Metal", "VCT"]),
         "Gait": dict(labels=["Walk", "Run", "Stop"]),
         "RelayGait": dict(labels=["Walk", "Run", "Drag"]),
-        "RelayState": dict(labels=["Hunt", "Search", "Chase", "Lost"]),
+        "ChaseCue": dict(labels=["Full", "Short"]),
+        "WallKind": dict(labels=["Crack", "Settle"]),
         "FixtureEvent": dict(labels=["Strike", "Tick", "Pop"]),
         "Leaf": dict(labels=["Lead", "Follow"]),
         # S2: the station TV's level and top end from the path to the set (FrontRoomsScreenSound), in dB and Hz
@@ -743,6 +746,10 @@ SPEC = {
                                                     cond=[["FixtureEvent", "Tick"]], volume=-6)]),
                      dict(name="Pop", sounds=[dict(files=files("Ambience/amb_fixture_pop", 2),
                                                    cond=[["FixtureEvent", "Pop"]])])]),
+        dict(path="Ambience/BallastStarve", spatial=True, min=.5, max=12.0, rolloff=0, extent=140, bus="Hum", bank="Ambience",
+             ahdsr=[150, 600], note="Red's 12-18 round (游戏视觉's lamp proposal 2.1/2.3): a starved ballast buzzing at the room set's lamps "
+                  "through a warning episode's first sag (WarnPhase sag to home); never 2D. Synthesized on the room's mains.",
+             tracks=[dict(name="Buzz", sounds=[dict(files=[rec("Ambience/amb_ballast_starve_loop.wav")], loop=True, volume=BALLAST_DB)])]),
         # ---------------------------------------------------------- door modules
         dict(path="Mechanism/Door/Handle", **DOOR3D, max_=20.0,
              tracks=[dict(name="Handle", sounds=[dict(files=lib("Door/door_handle_press"), randPitch=1, randVol=1.5)])]),
@@ -1053,19 +1060,21 @@ SPEC = {
              tracks=[dict(name="Sill", sounds=[dict(files=lib("Relay/rly_step_heavy_walk_body"), volume=2, randPitch=1)]),
                      dict(name="Brush", sounds=[dict(files=lib("Foley/plr_cloth_move"), start=.12, pitch=-5, volume=-6, randPitch=1)]),
                      dict(name="Land", sounds=[dict(files=lib("Relay/rly_step_heavy_walk_body"), start=.6, volume=4, randPitch=1)])]),
-        dict(path="Relay/Footstep", spatial=True, min=1.5, max=60.0, rolloff=4, extent=140, bus="Relay", bank="SFX",
-             params=["RelayGait", "Occlusion", "Dampness", "PathGain"], occlusion=True,
+        dict(path="Relay/Footstep", spatial=True, min=1.5, max=60.0, rolloff=4, extent=60, bus="Relay", bank="SFX",
+             params=["RelayGait", "Occlusion", "Dampness", "PathGain", "Behind"], occlusion=True,
+             shelf=dict(param="Behind", freq=2500, points=[[0, 0], [1, -14]]),
              note="Driven by the rig's foot contacts, heard only at warning stage 2 or in sight (W2). No straight-line "
                   "distance attenuation (rolloff Custom): PathGain carries the level from the path, Occlusion the muffle "
                   "(low-pass only). Hard soles on damp carpet, slowed 2-4 st, with a deep landing, the building's answer and a low tail "
-                  "(Red 10-30, grade C); the player's damp layers follow Dampness.",
+                  "(Red 10-30, grade C), and since Red's 12-18 round (A + B) the floor's answer and its weight at 150-600 Hz for small "
+                  "speakers, +3 dB, min extent 60 (was 140) so 45 degrees reads; heard from warning stage 1. The player's damp layers follow Dampness.",
              masterAuto=[dict(prop="volume", param="PathGain", points=PATH_GAIN_STEP_DB)],
-             tracks=[dict(name="Walk", sounds=[dict(files=lib("Relay/rly_step_heavy_walk_body"), cond=[["RelayGait", "Walk"]],
-                                                    randPitch=1, randVol=1.5, volume=5)]),
-                     dict(name="Run", sounds=[dict(files=lib("Relay/rly_step_heavy_run_body"), cond=[["RelayGait", "Run"]],
-                                                   randPitch=1, randVol=1.5, volume=6)]),
-                     dict(name="Drag", sounds=[dict(files=lib("Relay/rly_step_heavy_drag_body"), cond=[["RelayGait", "Drag"]],
-                                                    volume=5, randPitch=1)]),
+             tracks=[dict(name="Walk", sounds=[dict(files=lib("Relay/rly_step_weight_walk_body"), cond=[["RelayGait", "Walk"]],
+                                                    randPitch=1, randVol=1.5, volume=8)], auto=BEHIND_BACK),
+                     dict(name="Run", sounds=[dict(files=lib("Relay/rly_step_weight_run_body"), cond=[["RelayGait", "Run"]],
+                                                   randPitch=1, randVol=1.5, volume=9)], auto=BEHIND_BACK),
+                     dict(name="Drag", sounds=[dict(files=lib("Relay/rly_step_weight_drag_body"), cond=[["RelayGait", "Drag"]],
+                                                    volume=8, randPitch=1)], auto=BEHIND_BACK),
                      dict(name="Moist", sounds=[dict(files=lib("Foley/plr_step_damp_any_moist"), pitch=-5, volume=1,
                                                      randPitch=1.5, auto=[dict(prop="volume", param="Dampness",
                                                                                points=DAMP["moist"])])]),
@@ -1082,9 +1091,27 @@ SPEC = {
                   "path (PathGain), muffle as Occlusion (low-pass only), no straight-line attenuation.",
              masterAuto=[dict(prop="volume", param="PathGain", points=PATH_GAIN_HUM_DB)],
              tracks=[dict(name="Drone", sounds=[dict(files=["Relay/relay_presence_loop.wav"], loop=True, volume=-6)])]),
+        # ---------------------------------------------------------- hiding (交互设计's hide events; 教程设计 12-18; A + B)
+        dict(path="Foley/Hide/ClosetShut", **HIDE3D, note="Going into the supply closet: the steel leaf pulled to, the latch into the "
+                  "strike (FrontRoomsHideCloset.Open01 reaching 0), the louvre buzzing once. A 6 m noise to the Relay, so as loud as easing a door.",
+             tracks=[dict(name="Shut", sounds=[dict(files=lib("Foley/Hide/hide_closet_shut"), randPitch=.5, randVol=1, volume=HIDE_DB["shut"])])]),
+        dict(path="Foley/Hide/ClosetKnob", **HIDE3D, note="Coming out: the knob turned from inside.",
+             tracks=[dict(name="Knob", sounds=[dict(files=lib("Foley/Hide/hide_closet_knob"), randPitch=.5, volume=HIDE_DB["knob"])])]),
+        dict(path="Foley/Hide/ClosetUnlatch", **HIDE3D, note="Coming out: the latch letting go as the leaf leaves the frame.",
+             tracks=[dict(name="Unlatch", sounds=[dict(files=lib("Foley/Hide/hide_closet_unlatch"), randPitch=.5, volume=HIDE_DB["unlatch"])])]),
+        dict(path="Foley/Hide/Settle", **HIDE3D, note="The body settling in a hiding place: cloth, a shoulder on the wall, paper above.",
+             tracks=[dict(name="Settle", sounds=[dict(files=lib("Foley/Hide/hide_settle"), randPitch=.5, volume=HIDE_DB["settle"])])]),
+        dict(path="Foley/Hide/DeskKnock", **HIDE3D, note="Under a desk, going in or out: a knee on the steel modesty panel, cloth. A 6 m noise.",
+             tracks=[dict(name="Knock", sounds=[dict(files=lib("Foley/Hide/hide_desk_knock"), randPitch=.6, randVol=1, volume=HIDE_DB["desk"])])]),
+        dict(path="Relay/HideYank", spatial=True, min=1.0, max=25.0, extent=100, bus="Relay", bank="SFX",
+             note="The Relay's look at a closet: the latch snapped and the leaf yanked to its stop (HideDoorYankSeconds 0.2 s).",
+             tracks=[dict(name="Yank", sounds=[dict(files=lib("Relay/rly_hide_yank"), randPitch=.5, volume=HIDE_DB["yank"])])]),
+        dict(path="Relay/HideCrouch", spatial=True, min=1.0, max=20.0, extent=100, bus="Relay", bank="SFX",
+             note="The Relay's look under a desk: a big body crouching, a knee on the carpet.",
+             tracks=[dict(name="Crouch", sounds=[dict(files=lib("Relay/rly_hide_crouch"), randPitch=.5, volume=HIDE_DB["crouch"])])]),
         dict(path="Relay/LockOn", spatial=True, min=2.0, max=14.0, extent=140, bus="Relay", bank="SFX",
              note="RELAY 9.4: the lock-on cue from the ceiling over the player, the door-holder's thunk, then the only chime in the game. "
-                  "0.6 s, no attack under 15 ms, peak 3-6 dB over room tone. Never from OnRelayState.",
+                  "0.6 s, no attack under 15 ms, at least 6 dB over the room tone in the laptop band (B3, 12-19). Never from OnRelayState.",
              tracks=[dict(name="Thunk", sounds=[dict(files=[rec("Relay/relay_lockon_thunk.wav")], volume=LOCKON_THUNK_DB)]),
                      dict(name="Chime", sounds=[dict(files=[rec("Relay/relay_lockon_chime.wav")], start=.07, volume=LOCKON_CHIME_DB)])]),
         dict(path="Relay/LockOnShort", spatial=True, min=2.0, max=14.0, extent=140, bus="Relay", bank="SFX",
@@ -1092,10 +1119,35 @@ SPEC = {
              tracks=[dict(name="Thunk", sounds=[dict(files=[rec("Relay/relay_lockon_thunk.wav")], volume=LOCKON_THUNK_DB)])]),
         dict(path="Relay/Clicks", spatial=True, min=1.0, max=30.0, bus="Relay", bank="SFX",
              tracks=[dict(name="Clicks", sounds=[dict(files=files("Relay/relay_clicks", 4))])]),
-        dict(path="Relay/Stinger", bus="Music", bank="SFX", params=["RelayState"],
-             note="State-change tells. Placeholders until the motif is chosen (Relay = inverted motif).",
-             tracks=[dict(name=s, sounds=[dict(files=["Relay/relay_sting_%s.wav" % s.lower()], cond=[["RelayState", s]])])
-                     for s in ("Hunt", "Search", "Chase", "Lost")]),
+        dict(path="Relay/ChaseStart", spatial=True, min=1.5, max=60.0, rolloff=4, extent=60, bus="Relay", bank="SFX",
+             params=["ChaseCue", "Occlusion", "PathGain", "Behind"], occlusion=True,
+             shelf=dict(param="Behind", freq=2500, points=[[0, 0], [1, -14]]),
+             note="B3 (Red 12-19 09:00; Documentation/Course/CHASE_SIGNALS_RESEARCH.md 4.3-4.4): the Relay's own body as a chase "
+                  "starts (StateChanged(Chase)), from it, heard as its steps are: PathGain from the path, Occlusion the muffle, "
+                  "Behind darker. Full: a coil's thump, a relay slamming in, an arc; up in 10-30 ms, the body 0.5-0.6 s, gone by "
+                  "1.5 s. Short (a re-lock in the same encounter, or within 30 s of a full one): the thump and the slam. Four "
+                  "takes each, +-1 st, +-1.5 dB. Replaces Relay/Stinger (C10's 2D state stings, retired).",
+             masterAuto=[dict(prop="volume", param="PathGain", points=CHASE_PATH_DB)],
+             tracks=[dict(name="Full", sounds=[dict(files=lib("Relay/rly_chase_full"), cond=[["ChaseCue", "Full"]],
+                                                    randPitch=1, randVol=1.5, volume=CHASE_FULL_DB)], auto=BEHIND_BACK),
+                     dict(name="Short", sounds=[dict(files=lib("Relay/rly_chase_short"), cond=[["ChaseCue", "Short"]],
+                                                     randPitch=1, randVol=1.5, volume=CHASE_SHORT_DB)], auto=BEHIND_BACK)]),
+        dict(path="Relay/ChaseBed", bus="Music", bank="SFX", ahdsr=[500, 3000],
+             note="B3: the 2D chase bed (RELAY 9.4's plan): in over 0.5 s as a chase starts, a 6 s loop, out over 3 s as it "
+                  "ends, with the fast heartbeat; nothing plays for losing it. A low beating pressure and strained air, off the "
+                  "mains, at least 6 dB under the Relay's steps in the laptop band, so the steps keep the direction.",
+             tracks=[dict(name="Bed", sounds=[dict(files=[rec("Relay/rly_chase_bed_loop.wav")], loop=True, volume=CHASE_BED_DB)])]),
+        dict(path="Relay/WallDamage", spatial=True, min=1.5, max=60.0, rolloff=4, extent=100, bus="Relay", bank="SFX",
+             params=["WallKind", "Occlusion", "PathGain"], occlusion=True,
+             note="W1 (Red 12-19 08:51 / 09:13; CHASE_SIGNALS_RESEARCH.md 3.2-3.3): the wall giving way near the Relay, 3D, "
+                  "heard only near: PathGain is the wall's own reach (1 within 3 m of path, 0 by 15 m), Occlusion the steps' "
+                  "muffle. As 游戏视觉's painted peel draws it: Crack, the live change near it, the wall's skin tearing; Settle, a "
+                  "trace left, a strip torn away and the chips falling on the carpet. Replaces §9.7's relay clack (not built).",
+             masterAuto=[dict(prop="volume", param="PathGain", points=WALL_PATH_DB)],
+             tracks=[dict(name="Crack", sounds=[dict(files=lib("Relay/rly_wall_tear"), cond=[["WallKind", "Crack"]],
+                                                     randPitch=1, randVol=2, volume=WALL_CRACK_DB)]),
+                     dict(name="Settle", sounds=[dict(files=lib("Relay/rly_wall_shed"), cond=[["WallKind", "Settle"]],
+                                                      randPitch=1, randVol=1.5, volume=WALL_SETTLE_DB)])]),
         # ---------------------------------------------------------- subjective
         dict(path="Subjective/Breath", bus="Subjective", bank="SFX", params=["Stamina"], ahdsr=[300, 600],
              tracks=[dict(name="Calm", sounds=[dict(files=[rec("Subjective/sub_breath_calm_loop.wav")], loop=True, volume=-8)],

@@ -284,3 +284,88 @@ Red, 12-18, this line's chat (transcript 3386a05b): "目前从教程设计来说
 - **The cost of a mistake is the biggest difference.** A catch sends the player to LEVEL 0 in a new building; Dark Deception added checkpoints and death tips, and The Exit 8 resets progress without death. An open question for 系统设计 and Red, not proposed here: a cheaper first catch while the player is still learning.
 
 Sources: T4 (re-read 12-18 for the chasing anomalies and Kotake's quotes), T110-T117 in `SOURCES.md`. Fandom and Zelda Wiki refused the automated reader (HTTP 402/403); those pages were read in the built-in browser, read-only, with no sign-in.
+
+## 11. The phone, hiding and the approach warning (2026-12-19, Red's request)
+
+Red, 12-19 17:17:57, this line's chat on account E (transcript 3386a05b): 「目前从教程设计上来说，没有教学玩家使用手机，使用躲藏以及了解怪物迫近之后整个游戏的变色整套逻辑。我希望你思考这些应该怎么安排，以及其他3A游戏是怎么处理的」. The plan is `10_proposal.md` §3d. Research by six read-only agents of this line on account A (12-19 18:1x-18:3x): three reference sweeps (36 games; new sources T118-T203) and three audits of main's code (`~/FrontRoomsVisualWork/tutorial/teach_phone_hide_warning/`, file:line for every claim). Where a walkthrough or a wiki is the only source for what happens in a game, its row says so; the makers' reasons come from interviews, talks, manuals or code.
+
+### 11.1 A device whose screen the player raises
+
+- **Alien: Isolation (T118-T120; T8, T29, T91).** The alien is glimpsed in the first missions; the motion tracker lies in a quiet room in mission 4, one door before the first hostile androids. It works only while held, and holding it blurs the room behind it: the information costs the view. The manual says its beep is loud and can give the player away. Its rim carries the objective marker, so it is raised for the goal too. The map starts blank and fills from the walk and from wall terminals.
+- **Dead Space (T20, T21, T121).** The health display and the locator are shown in a safe walk with the crew, before the first Slasher. The RIG's menus never pause: its makers wanted no "wall of safety".
+- **Metal Gear Solid V (T122-T124).** Ocelot has the player mark one distant building; the mark then lives on the iDroid. Kojima: the device does not pause, and a player spotted while looking at it is shot.
+- **Silent Hill: Shattered Memories (T125-T128).** The closest phone. It stays locked until a talk with a person; its first act is a waypoint home; each function arrives at the object that uses it (a poster of numbers by a broken payphone for dialling, a swing that moves by itself for the camera); its static leads to messages, never to monsters.
+- **Grand Theft Auto IV (T130, T131).** Roman hands Niko his old phone with one job: watch for the loan sharks and call. First the player only answers a call, in a safe wait; then they must place one under time pressure, and not warning Roman fails the mission. The phone is the reward.
+- **Far Cry 2 and Firewatch (T132-T134, T67, T86).** The map is held in the hands and never pauses. Firewatch's "you are here" is a coarse red dot that can be turned off; a cache lid's printed map adds to the player's own.
+- **Outlast (T135-T137, T6).** The order: a silhouette in a lit window (the threat, far off); a dark room (the need); the camera and night-vision prompts with the battery line; a battery in a desk drawer a few rooms on (the remedy within a minute). The camera's own icon blinks red when low.
+- **Five Nights at Freddy's (T138, T139, T101).** The predecessor's voicemail names the device, its cost and its danger in one call on night 1; the first minutes are quiet; the usage bars show the cost all the time.
+- **Silent Hill (T140, T22, T41).** The café radio is taken for broken; it bursts into static as the player tries to leave; a creature breaks in; when it dies the static stops; only then is the radio taken.
+- **Death Stranding (T141-T143).** Sam finds his dead colleague's BB pod in the cargo meant for the incinerator, and it is calibrated to him. The Odradek gives nearness and rough direction, never a position.
+- **Metro (T144) and Animal Crossing (T145).** Each reading is a gesture of the body (raise the wrist, open the journal). The NookPhone's apps appear one at a time, each with the event that gives it a use.
+
+**The pattern.**
+1. The need is seen before the device does anything.
+2. The device comes into the hand in a calm place, with a reason from the fiction, often from a predecessor.
+3. The raise is prompted once, at the first moment the world requires it, and the game checks it by needing its result (answer, then call; mark the village; cross the dark room).
+4. Its signal is shown working once, start to end, before it can hurt.
+5. Functions arrive one at a time, each at the event that uses it.
+6. The cost is named once, then taught by consequence, with the remedy close by.
+7. The screen runs in game time.
+8. It stays worth raising when nothing hunts (compass, story, save); "you are here" stays coarse.
+
+### 11.2 Hiding
+
+- **Alien: Isolation (T147-T154; T8, T28, T91).** The hide is prompted once at the locker; holding breath and leaning back are prompted only when the alien is close. Hiding is practised on looters and androids before the alien hunts; the first meeting asks only for stillness; its lethality is shown on the looters. Through the grille the player watches it sniff a locker and leave. Its behaviour tree holds back locker searches until the player has escaped by lockers again and again. Napper: a playtester felt safe in a locker and was pulled out.
+- **Outlast (T137, T155-T158, T136, T6).** The first hide is scripted and necessary: in the security room the power fails, the room has two lockers, an enemy walks in, searches and leaves. Seen going in means pulled out; enemies check several spots; a catch is three or four hits, so a failed hide becomes a chase.
+- **Amnesia (T159-T163, T100, T33).** No hide verb: out of sight, in the dark. Frictional's source shows the search drifting toward the player's real position on a timer, sanity draining in the dark, and hints that fire when the player does the wrong thing.
+- **Resident Evil 2 (T164-T166, T12, T40).** No hide verb: break his line of sight. The save rooms he never enters hold no objective; his steps are honest.
+- **Manhunt (T167-T169).** The Director's voice names the rules as they come; shadows hide the player unless a hunter saw them go in; a lure brings a hunter to check and turn away.
+- **Haunting Ground and Clock Tower (T170-T172).** Spots used again and again wear out; being found starts a chase, not a death; warnings come before the stalker.
+- **Until Dawn (T173, T174).** "Don't move" is rehearsed first on a squirrel: the story will not go on until the player holds still, with retries.
+- **Hello Neighbor (T175-T177).** Playtesters found the hunter too smart early, so a simpler AI runs early in the game while players learn.
+- **Thief (T178).** The light gem exists because playtesters could not tell how hidden they were, or why they were found.
+- **SOMA (T179).** Faced with an optional, unclear reaction, testers charged the monster or kept away; none stopped to try anything in between. Grip: the monsters should have shown more clearly what they would do.
+- **The Last of Us (T180, T2) and A Plague Tale (T181).** The Clicker's sound tells its state. The verbs are learned in a calm hunt before the stealth under threat.
+
+**The pattern.**
+1. Show the threat and its lethality on someone else, or where it cannot reach, before it hunts you.
+2. Make the first hide necessary, small and survivable: one room, the spot within reach of the trigger, nothing else to do; it comes in, searches and leaves.
+3. Name the verb once at the spot; add the next input only when it matters.
+4. Let the player watch the check from inside: that is the lesson that hiding works, and why.
+5. Teach the condition (seen or heard going in) by a cheap failure: a chase or a hit, not the end, while the player is learning.
+6. Keep the hide from becoming the answer: no objective inside it, searches drift toward the player, habits get answered.
+7. Few games check the lesson; those that do gate progress on the first success (Until Dawn).
+
+### 11.3 Making the approach legible: the warning
+
+- **Silent Hill (T140, T195, T196, T41).** The café shows the whole rule once, in a lit room: static, the creature at the window, the static gone when it dies. Townfall (2026) makes the radio a held CRT TV the player depends on and distrusts.
+- **Dead by Daylight (T182-T185).** The tutorial names the heartbeat in one line as the hidden Trapper breaks a wall and walks at the player. The Visual Terror Radius (6.7.0) is a heart beating in the survivor's chest, for hard-of-hearing players; hotfix 6.7.1 shows it only once the sound is audible. The Red Stain is the honest, line-of-sight "where".
+- **Left 4 Dead (T186, T109).** Booth's "Dramatic Anticipation": every special announces its arrival (music, steps, the Witch's crying, the Boomer's screen effect); the survivors call out what they see; the Game Instructor's hints retire. Booth warns against hand-placed triggers: players learn their places.
+- **Minecraft, the Warden (T187, T188).** The closest screen-wide look: Darkness pulses the whole view while the Warden is near. Before it first appears, the player's own noise brings three harmless, captioned warnings, each a step closer ("approaches", "advances", "draws close"). A slider removes the pulse but keeps the fog.
+- **Phasmophobia (T189-T191, T102).** The nearest to our rule: lights and electronics flicker while the ghost hunts, and its makers fix any flicker outside a hunt as a bug. The training's last stage: the lights flicker, the doors lock, the player must hide with electronics off, and the ghost appears only once they are hidden; a miss restarts the stage.
+- **Amnesia and SOMA (T192, T159, T193, T194, T179).** Amnesia's danger music is range-only, about 2 s in and 6 s out, through walls; its Hard Mode removes it because it is help. SOMA's screen breaks up near a creature.
+- **Silent Hill: Shattered Memories (T126, T129, T197).** The whole town freezes before the first chase: the look changes first, and the look itself is the instruction (run, along the blue-tinted way).
+- **Splinter Cell: Conviction to Blacklist (T198, T199).** A black-and-white screen meant "hidden". Blacklist made the change lighter because it hid the world, and its tie to the lighting made it hard to keep right.
+- **Dead Space remake (T200).** The counter-example: shifts of light and falling fixtures are mood from the Intensity Director, so players learn to ignore light.
+- **Death Stranding (T201).** The rain comes first, then the Odradek; its three spin tiers each carry a verb (walk, crouch, hold breath). The press found the tiers obscure at first, because nothing named them.
+- **Alien: Isolation (T8, T27, T28, T91).** The device first, in safety; one scripted sight of the threat; then a hunter whose behaviours, and so its signals, arrive one at a time.
+- **Accessibility (T202, T203, T103-T105).** A visual twin for every sound that never says more than the sound; never colour alone; flashes under about three a second over a small part of the screen, and no long sequences; prefer removing a trigger to warning about it; a "reduce" setting that keeps the meaning.
+
+**The pattern.**
+1. Stage the first occurrence once, with the threat in view, where it cannot hurt, and show the cue stop when the threat leaves.
+2. Name the cue in one line, from something in the world, at that moment.
+3. Let the look change before the threat arrives, with one instruction: leave or hide.
+4. Grade the signal, and tie each grade to one verb.
+5. Rehearse the response with the threat gated on it, and make a miss cheap.
+6. One meaning, never faked: a stray cue is a bug.
+7. Say "near", never "here": range-bound and lagged; the exact place only in line of sight.
+8. A visual twin that never says more than the sound; photosafe; an off setting that keeps the meaning.
+
+### 11.4 What FrontRooms takes (for §3d)
+
+- **The three lessons share one shape:** the need first; a safe first occurrence shown from start to end (the cue, the threat, the threat gone, the cue gone); one line in the world at that moment; the player's own act, asked for by the world and checked by its result; a first real test that is small, necessary and survivable; then one new rule at a time, each named at its first occurrence.
+- **The phone.** The hand-over already follows Death Stranding and FNaF: the last guard's handset, in a calm room. Main misses pattern 3: the take raises the phone for the player, and that raise signs in by itself at the desk (§3d), so the player's own raise is never asked for on floor 1, and keys and pads are never shown how to bring it back. Functions already arrive one at a time (the map at the sign-in, plans at terminals, RULES at the first rule). The cost (the tone is heard; it drains only while raised) is named nowhere before a catch names it.
+- **Hiding.** S3 is the "where it cannot reach" demonstration (pattern 1), but behind sealed glass the hide is optional, and SOMA's testers show what players do with an optional reaction. In main the closet offers nothing in the warning's first seconds, the west layouts show no difference between hiding and not, and a hider sees and hears nothing. The first necessary hide (Outlast's security room) and the first search seen from inside (Alien's sniff) do not exist: §3d puts them on B1.
+- **The warning.** Once the lighting and the look reach it, S3 is Silent Hill's café (the cue, the threat, the threat gone, the cue gone). In main, S3 shows the retired signs (ambient flicker, the territory blackout), and the colour change cannot play there (its prototypes switch on only while the hunter is released). Nothing names "flicker means it is near". Our "any flicker means it" is Phasmophobia's contract, the opposite of what AAA players learned from mood flicker (Dead Space), so it must be taught as a rule and never broken. The zone look Red picked (grey rings, failing lamps) is Minecraft's Darkness and Shattered Memories' freeze in kind: range-bound, one meaning, the look as the instruction. Conviction's lesson applies: keep it light enough to read the way.
+
+Sources: T118-T203 (new, `SOURCES.md`); T2, T6, T8, T12, T20-T22, T27-T29, T33, T35, T40, T41, T67, T86, T91, T100-T105, T109 re-read for these details.

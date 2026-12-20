@@ -30,6 +30,8 @@
 
 ## 2. The design: two lamp signs (A97, variant B)
 
+*12-19: §2.2-2.5 (the circuits, the shed, its look and its hold) are retired. Red at 09:56: 「确认 (c)，关掉 territoryShed」. territory_off landed at 19:00 on his 「批准落地」, and the dwell count lives on as the wall traces (A110). Rule 11 was rewritten at 19:5x (§2.7, A113): no circuit stays dark after the Relay leaves. These sections are kept as the record of what was built and switched off. §2.1's meanings now read: lit = normal; flicker = it is coming, nearer lamps more wrong in the zone look; out = the core of the zone look, never its ground.*
+
 ### 2.1 One meaning per light state
 
 | State | Extent | Look | Meaning |
@@ -72,6 +74,27 @@
 - A shed changes no door, route or rule; it is information. The way out stays readable (the Approach never sheds; the EXIT sign is lit-locked).
 
 ### 2.7 Not a radar (rule 11 on Red's word)
+
+**12-19: the new rule 11, agreed by Red at 19:5x in 系统设计's chat (a plain user turn: 「按这段改」) and written into RULES.md (A113).** It is built from 游戏视觉's 10:1x draft (`briefs/system.md`) and was handed to this line by the course chat at 19:3x. It has three changes:
+- the A112 exception for the arrows;
+- the shed, which has been off in main since 19:00;
+- Red's own words on the core lamps: 08:55 in the lighting chat, 「…分成怪物最近的半径，直接就是灯光全灭…」, and 19:35 in 分区光照's chat, 「…当灯关掉的时候，我认为墙上的壁纸应该还是能保持一个类似于黑白2分的那种反色的一个效果的…」. The draft said the lamps "never go fully out".
+
+The numbers in it are 游戏视觉's, signed (A110). Since 19:5x this text is rule 11 in RULES.md. RELAY §9.6-9.7 and §2.2-2.5 here are aligned to it: the never-mark rule is the arrows' only, and the shed is retired. The bullets after the quote are the 12-09 shed's, kept as its record.
+
+> 11. **Relay and cues.** Darkness is never cover, for you or for it: where lamps go out near it, its own lens light keeps it visible. Cues show where it is only in the world and only near it. Nothing shows it on the HUD, the phone, the plan or the map. Cues never point at windows or glass. Photosensitive limits apply. **What may show the Relay (Red, 2026-12-19: 「rule 11 改，墙面变化选 W1」, 「暗电路交给 W1 的痕迹」, 「指向怪物」):**
+> - *Walls (the wall W1, the chase-signals research).* The walls round it change while it is within 12 m **and** the player can see it: in the same open space, or through glass, but never through a door or a wall.
+>   - Where it has lingered 3 s or more, it leaves fresh traces (12 m or one room). They age and are gone 45-90 s after it leaves, and are seen only in line of sight.
+>   - The change never flickers, stays still under Reduce Motion, and never covers a turning arrow cell.
+> - *Lamps.* They warn of its approach by its path distance, the way it would walk, so through doors but never through walls. That is the lamp warning (systems.json W1, with its two stages), or the zone look if A106 takes it.
+>   - In the zone look, the nearer a lamp is to it, the more wrong the lamp looks, and in the core the lamps may go out.
+>   - A lamp's mode (Off, Dead) never changes for it, so the phone's dark style never reads it.
+>   - No circuit stays dark after it leaves (Red 09:56 「确认 (c)，关掉 territoryShed」).
+> - *Arrows.* They guide the way out and never point at the Relay, with one exception. Inside the zone look's near ring and core, every arrow points one step along the path toward it (A112).
+> - *Glass.* A wall change seen behind glass is not a cue pointing at the glass.
+>
+> (RELAY §9.6-9.7; systems.json A97, A106, A110, A112; Documentation/Course/CHASE_SIGNALS_RESEARCH.md §3.2.)
+
 - **Coarse:** a 12 m block, a whole room or a whole Tall hall, never a cell.
 - **Lagged:** about 3 s standing or 5 s of slow work first; travel paints nothing.
 - **Persistent, so ambiguous:** a dark circuit means "here now, or within the last minute or two".
@@ -225,3 +248,40 @@ Order: 1-4 first (small, independent, and they make the Dec 10 lessons testable 
 - ~~A CAUGHT line naming the cause after the run.~~ Decided 12-09 (A100, Red in 教程设计's chat: "Q2 加，用报警记录的口吻"): the card says why it came, how it found you and what happens next, in the alarm-log voice (`research/tutorial/20_requests.md` TR5). Captions never turn on by themselves (A101).
 - Step 2's far pools, and the straight-run bias: after step 1's playtest.
 - ~~The printed placard.~~ Red 12-09: "Yes, update it": the running 平面视觉 session reprinted line 3, with TR4's lines (Red "改" in 教程设计's chat); art in main 14:01 (VL572), in the game 16:57/16:59 (游戏视觉; §3.5).
+
+## 10. The square lamps (L11, Q2) across the game (Red 12-19; A111)
+
+- **Red's words.** 12-19 10:37 (the lighting chat, E local_e48c84f4): 「…可以让灯比如说在室内的环境（并非高楼层）变成正方形的小一些的灯，然后让等的排列变得更加密集一些」. 18:12 (lighting_zones chat local_1976b70b, on the zonesR9 a_lamps film): 「这个选择Q2」. 18:27 (系统设计's chat, a plain user turn): 「另外的对话目前已经把游戏做成了小正方形的方灯，然后我需要你基于这个去把整个游戏的光照烘焙替换成小的心布局的方灯，同时通知所有对话还在利用旧的长方形灯的替换成新灯。」 (心 read as 新).
+- **What exists (read-only sweep 12-19 18:35-19:00; `~/FrontRoomsVisualWork/system_catchup/square_lamp/sweep_result.json`).** Main has the L03 troffer only (2'x4', one a 3 m cell). L11, the 2'x2' version (lens 0.510 x 0.524 m on one 0.6 m tile, Blender-baked lens maps, a desktop depth lens, a 66-tri phone lens), is staged in `W/zone_lamps/lamp_square/stage`, not landed, no 批准落地 yet. Q2 exists only as clone-only prototype code in `W/proj_zones` (`Assets/Scripts/CloneOnly/FrontRoomsZoneLookProto.cs`: it builds L03, hides it and hangs two L11 near the player); there is no production placement. The square lamps are in the films, not yet in the game.
+- **What "the bake" is.** The lamps are realtime: one spot Light a cell (`FrontRoomsMapWorld.BuildFixture`). The only stored lighting bake is the four map zone reflection cubes in `Assets/Resources/Rendering/Reflections` (Refl_Level0, Refl_DeadLamp, Refl_Office, Refl_Tall), captured under L03 on 12-05; they also show in the title rooms, the start rooms and the floor 1 station. The pool cubes, the stair and Run! probes, the cover render and the shed look hold no troffer. L11's own lens maps are Blender bakes (lamp_square's, done).
+- **Rulings (系统设计, 12-19):**
+  1. **A lamp in every rule is a cell:** one `Fixture (x, y)`, one Light over the cell centre, one mode, level and override list. In a Q2 cell two L11 lenses hang under it at cell-local (1.5, 0.9) and (1.5, 2.1), both named `Lens` (the first kept as `panel`, which tools read by reflection), driven by the same property block. Light counts and budgets (22 on handhelds, 118 on iOS), wall rows, room tone, W1's sets, the circuits, RelayLit, the way cues and telemetry stay per cell; telemetry calls them 'lamp cells'. No Light per L11: it would double the Lights within 16 m past iOS's 118, and a second lit Light in a cell gets no wall row.
+  2. **Two dark lenses side by side still mean only the Relay (A98):** in Q2 cells an ambient Dead reads Dim, as always-lit has it (`research/lamp_warn/30_always_lit.md`, Red's ask, a proposal); the rule is moot once always-lit lands. Q2 lands with always-lit or after it, which is what Red saw in the films (`zones_map_patch.py`).
+  3. **Scope:** every L03 under the Tall height in the whole game: map cells (stations and pool rooms come through BuildFixture), the start room and title corridor (`FrontRoomsRoomStream`), the title vignettes, and the structure scenes at standard heights. Tall halls (5.4 m) and tall structure ceilings (e.g. SP1's grid) keep L03 (「并非高楼层」, as filmed). Pendants, wraps, stair lamps, the emergency heads and the Relay's lens keep their own. zone_lamps' table entry "L03 in the title corridor, start rooms and station" is superseded. For the 12 m stream rooms 游戏视觉 lays the L11 out in Q2's look: squares on tile centres, every other tile on the lamp columns, about the map's density, one Light for each of today's Lights.
+  4. **No build round is held.** 总控 confirmed this at 19:1x. Red has asked it for incremental builds, rebuilt as content lands, and its watcher rebuilds after every build-relevant landing once LANDINGS has been quiet for 10 min. The switch therefore goes into the first build after it lands, and the App Store media are re-recorded after it (`handoff/store.md` §3).
+- **Build list (each part through its own gate and owner OK, then one combined test, rule 25; Red's 批准落地 where the row needs it):**
+
+| # | Owner | Work |
+|---|---|---|
+| Q1 | lamp_square (local_1976b70b) | Finish and land the L11 kit: the lens v2 fixes, the maps, the gate, the check run, the A\|B sheet to Red, 游戏视觉's owner OK, Red's 批准落地. Give L11 users `IsSquareLens` beside `IsKitLens`; record the dust-shaft gap; sync proj_zones' kit to the stage; hand the Q2 rule (offsets, the Tall and pendant exclusions, squareGain) to 关卡设计; update the zone-lamp table in `W/zone_lamps`. |
+| Q2 | 关卡设计 (map, local_6d3db2ae) | Production Q2 in `BuildFixture` (one Fixture, one Light, two L11 lenses; Tall keeps L03; pendants kept); the Fixture record's second lens (WriteEmission, LensDue, the tool checks); Q2 variants in the structures kit and hub at standard heights and both lenses in the Look lamp list; Dead reads Dim in Q2 cells until always-lit; the plan view; the title-time preloads; the fixture tests run once. |
+| Q3 | 游戏视觉 (visual, local_b614ae2a) | `FrontRoomsLampKit.ForCell` returns Square for non-Tall troffer cells; GlassRT's `LampRec.lens` as a list; RoomStream (start room, title corridor) and the title vignettes on L11; Office room markers and the renovation crossings keep out the two L11 tiles; the Relay body's lamp buffer (12 to about 24, contact per L11); dust shafts per lens; the warm pass warms both lens slots; V1's k and the Relay's lens re-measured against L11's p99. |
+| Q4 | Lighting (lighting) | The air's lamp table reads both L11 lenses at their own size; `LIGHTING_SPEC.md` and `research/light_design` for two L11 a cell. |
+| Q5 | 游戏视觉 | **The re-bake:** once Q1-Q3 are in, recapture the four map cubes (FrontRooms > Rendering > Capture zone reflection cubemaps, or `FrontRoomsReflectionCapture.RunBatch`, in a clone with graphics) and add the lens materials to `WarnIfStale`, which today cannot see a lamp change. Refl_PoolLevel waits on Red's pool pick. |
+| Q6 | shader_prewarm | Re-trace the prewarm set (it lacks `FrontRooms/TrofferLensDepth`) after the landing. |
+| Q7 | tech_art_warn (local_7a015855) | Frame time on an iPhone and an iPad before and after (lamp renderers per non-Tall cell go from 3 to 6 on desktop, 1 to 2 on phones); the per-pixel flash check on the landing build (the Q2 films read 18.8 % of a tile, the limit is 25 %). |
+| Q8 | telemetry | Name the counts 'lamp cells' in `research/player_data/CONTRACT.md`. |
+
+- **Until it lands** every film and capture shows L03; lines that film say so when they send to Red, and re-sync their clones after the landing before they film lamps again.
+- **Told 12-19 19:0x (系统设计):**
+  - Tasks, sent to the chats and delivered: lamp_square + lighting_zones (local_1976b70b, Q1); 游戏视觉 (local_b614ae2a, Q3 and Q5); 关卡设计 (local_6d3db2ae, Q2); 总控 (local_5fbb5d4f: the build round, the App Store media, its own rows); tech_art_warn (local_7a015855, Q7).
+  - FYI, sent: visual_snow and visual_threat_marks, delivered; map_chase + map_firstroom (local_61ba45b3), delivered; interaction_caught and interaction_clip (local_16101491), queued.
+  - Inboxes: lighting (Q4), shader_prewarm (Q6), telemetry (Q8), modeling, level_space, with copies for map, visual and store.
+  - Not told: zone_lamps and water, which have no inbox (their briefs are their own state files). lamp_square takes zone_lamps' table.
+  - Not affected: sound (one Light a cell), settings_quality, tutorial, narrative, the graphic lines, wayfinding, playtest, map_events, map_run, course, hide_cabinet and desk_quake, visual_chase_t2, and promo (its door-only stills).
+- **Accepted 19:1x:**
+  - **Q1, lamp_square.** Its order: the lens v2 review, the rebuild, the gate, the proj_zones check run (after the zonesR11 films, about 19:35), the A|B sheet to Red, 游戏视觉's owner review, then Red's 批准落地 with A3 as "land it with the map switch". It sends 关卡设计 the Q2 spec once the kit's API is final, then does the zone table. IsSquareLens is already staged.
+  - **Q2, 关卡设计.** A read-only study of every map-side site comes first. The package follows once Q1 is in main, landing on Red's 批准落地 in its chat.
+  - **Q3 and Q5, 游戏视觉.** The L11 owner review stays in its own chat. The readers and the re-bake go to a 游戏视觉 sub-chat, which 总控 starts or assigns and which reports to this line.
+  - **总控.** No build held. The App Store media are re-recorded after the switch. None of its rows films ceilings.
+- **Open for Red:** the Tall rule as filmed (Tall halls keep the long lamp); wraps and pendants stay as they are; 批准落地 for L11 (lamp_square) and for Q2.

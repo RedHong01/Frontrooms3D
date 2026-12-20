@@ -898,6 +898,11 @@ public sealed partial class FrontRoomsMapHunter
         if (SeesPlayer && Flat(position - playerFeet).magnitude < tuning.catchDistance)
 #endif
         {
+            // L1 (交互设计 · 被抓与躲藏 cutscene 穿模; Red 12-19 17:0x in that chat: 「…我需要你确保任何情况下都不能穿模…」): the catch is
+            // tested after the tick's move, so a frame hitch brings the root well inside catchDistance (0.42 m at a handheld's 0.1 s,
+            // more at the desktop's 0.333 s) and the caught card freezes its hood in the lens. On the catch tick the root stands
+            // exactly catchDistance from the feet (CatchStandOff), the distance 游戏视觉's C1 poses the grab for.
+            position = CatchStandOff(before, position, playerFeet, tuning.catchDistance);
             caught = true;
 #if FRONTROOMS_RELAY_V2
             // TR5: how it found the player is the lock-on that began this chase (no other comes in a chase): touch or sight.
@@ -2245,6 +2250,35 @@ public sealed partial class FrontRoomsMapHunter
             return false;
         }
         return true;
+    }
+
+    /// <summary>
+    /// The root on the catch tick (L1): exactly <paramref name="r"/> from the feet on the floor plane. When this tick's step
+    /// (<paramref name="from"/> to <paramref name="to"/>) entered the circle, the point where it crossed: free space the body has
+    /// just walked. When the step began inside (it came close outside a chase, or with neither sight nor touch), the root goes out
+    /// radially to <paramref name="r"/> if the way is clear and the body fits there; else it keeps the farther of the two points
+    /// it stood at. A root already at <paramref name="r"/> or beyond is returned as it is.
+    /// </summary>
+    Vector3 CatchStandOff(Vector3 from, Vector3 to, Vector3 feet, float r)
+    {
+        var toFlat = Flat(to - feet);
+        if (toFlat.magnitude >= r - 1e-4f) return to;
+        var fromFlat = Flat(from - feet);
+        var d = Flat(to - from);
+        var a = Vector3.Dot(d, d);
+        if (fromFlat.magnitude >= r && a > 1e-10f)
+        {
+            // |fromFlat + t d| = r, the first root in [0, 1] (where the step enters the circle).
+            var b = 2f * Vector3.Dot(fromFlat, d);
+            var c = Vector3.Dot(fromFlat, fromFlat) - r * r;
+            var disc = b * b - 4f * a * c;
+            if (disc >= 0f) return Vector3.Lerp(from, to, Mathf.Clamp01((-b - Mathf.Sqrt(disc)) / (2f * a)));
+        }
+        var outward = toFlat.sqrMagnitude > 1e-8f ? toFlat.normalized : (Flat(Heading).sqrMagnitude > 1e-8f ? -Flat(Heading).normalized : Vector3.back);
+        var at = feet + outward * r;
+        at.y = to.y;
+        if (PathClear(to, at, true) && BodyFits(at)) return at;
+        return fromFlat.sqrMagnitude > toFlat.sqrMagnitude ? from : to;
     }
 
     /// <summary>True when the body standing here would touch nothing but the player or its own rig.</summary>

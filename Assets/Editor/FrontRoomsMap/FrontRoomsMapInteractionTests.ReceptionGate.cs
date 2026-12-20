@@ -28,6 +28,11 @@ using UnityEngine;
 // - ReceptionLessonCloset (12-18, tutorial design's S3; the hiding line's MarkLesson, its station half here): with one door and the
 //   set piece's gallery the map builds one closet facing the glass; SyncLessonSpots yields exactly its spot (Lesson), Allowed takes
 //   it in the station, its stand cell is a built station cell.
+// - ReceptionTakeRaise (12-19, TW1, the tutorial line's P2 option B, per run): with the guard's phone laid on the desk, the take's own
+//   raise never signs in: a plain take (no presenter) is the take's raise while a game raise is coming and while it is up, over once
+//   the phone is down again; a presented take (a stub shot) is the take's while the shot runs and over when it closes with nothing
+//   raised; then the player's own raise at the reader signs in at 0.5 s as before. Skipped with a note when the build has no terminal
+//   or lays no phone.
 // - ReceptionTallOpenings (RG7 A8; lands with contracts/CONTRACT_map_A8.diff only, research/double_doors/20_design.md Part R), on t 0,
 //   t 1 and ReceptionOff: E1 and E2 are 8 ft (ReceptionDoorHeight, 2.438 m) exactly where both their cells' ceilings clear
 //   ReceptionDoorMinCeiling (the opening, its head trim and an arch's header), DoorHeight otherwise; the leaf collider's top is the
@@ -56,6 +61,7 @@ public static partial class FrontRoomsMapInteractionTests
         ReceptionLessonCloset(roots, profile, template);
         ReceptionTerminalUnlock(roots, profile, template);
         ReceptionRaiseAndHold(roots, profile, template);
+        ReceptionTakeRaise(roots, profile, template);
         ReceptionTallGuard();
     }
 
@@ -118,7 +124,7 @@ public static partial class FrontRoomsMapInteractionTests
     // StartGroupKeys' set-up with the reception gate as asked, begun round D: null (a FAIL row) when the plan or the station is refused.
     static FrontRoomsMapWorld ReceptionWorldAt(List<GameObject> roots, FrontRoomsLevelProfile profile, StartGroupTemplate template, int t, float period, string name,
         bool doors, bool readGate, out StartGroupLayout l, out EdgeKind e1Before, out EdgeKind e2Before, out EdgeKind dSouthBefore, out bool set, bool oneDoor = false,
-        bool terminalUnlock = false, bool signIn = false)
+        bool terminalUnlock = false, bool signIn = false, bool phoneOnDesk = false)
     {
         l = default;
         e1Before = e2Before = dSouthBefore = EdgeKind.Wall;
@@ -137,7 +143,7 @@ public static partial class FrontRoomsMapInteractionTests
         e1Before = world.Cache.Edge(l.e1In, l.e1Out);
         e2Before = world.Cache.Edge(l.e2In, l.e2Out);
         dSouthBefore = world.Cache.Edge(l.door, new GridCoord(l.door.x, l.door.y - 1));
-        set = world.SetReception(doors, readGate, signIn, false, oneDoor, terminalUnlock);
+        set = world.SetReception(doors, readGate, signIn, phoneOnDesk, oneDoor, terminalUnlock);
         world.SetExitLocked(true);
         var eye = world.Player;
         eye.position = world.CellCenter(l.door) + Vector3.up * .05f;
@@ -586,6 +592,85 @@ public static partial class FrontRoomsMapInteractionTests
         Check(set && raiseOk && held && waits && released && capOk,
             label + "the raise: " + raise + "; the hold: Unlock lobby door with the stair key during the floor check held " + held + " (E1 locked, the page says \"" + heldWord
             + "\", " + helds + " hold), still held 10 s on " + waits + ", released as the check ended " + released + " (" + unlocks + " unlock); the cap: " + cap);
+    }
+
+    // TW1 (12-19, the tutorial line's P2 option B, per run): the take's own raise never signs in; the player's own raise after it does.
+    static void ReceptionTakeRaise(List<GameObject> roots, FrontRoomsLevelProfile profile, StartGroupTemplate template)
+    {
+        const string label = "reception gate, the take's own raise (12-19, TW1): ";
+        var world = ReceptionWorldAt(roots, profile, template, 0, 235f, "MAP INTERACTION TEST / reception take raise", true, true, out _, out _, out _, out _, out var set,
+            true, true, true, true);
+        if (world == null) return;
+        if (!world.ReceptionTerminalPoint(out var screen, out var turn) || !world.LoosePhoneWaiting)
+        {
+            Check(true, label + "skipped: " + (world.LoosePhoneWaiting ? "no terminal in this build" : "no guard's phone was laid in this build"));
+            return;
+        }
+        var raises = 0;
+        world.ReceptionRaiseSignedIn += () => raises++;
+        var stand = ReaderStand(screen, turn);
+        world.SetReceptionRaiseGate(true);
+        // Before the take the phone lies on the desk: nothing to sign in with.
+        var before = !world.ReceptionNeedsRaise && !world.ReceptionTakeRaise && !world.TickRaiseSignIn(true, stand, 1f) && !world.ReceptionSignedIn;
+        // A plain take (MIT sets no presenter): the take's raise, kept while the game's raise is still to come.
+        var took = world.TakeLoosePhone() && world.ReceptionTakeRaise && world.ReceptionNeedsRaise;
+        world.TickTakeRaise(false, true);
+        var coming = world.ReceptionTakeRaise;
+        // Raised by the take: held up at the reader for 1 s it signs nothing in.
+        world.TickTakeRaise(true, false);
+        var ignored = world.ReceptionTakeRaise && !world.TickRaiseSignIn(true, stand, 1f) && !world.ReceptionSignedIn && world.RaiseSignInProgress == 0f;
+        // Down again: from now a raise is the player's own, and 0.5 s at the reader signs in.
+        world.TickTakeRaise(false, false);
+        var down = !world.ReceptionTakeRaise;
+        var notYet = !world.TickRaiseSignIn(true, stand, .3f) && !world.ReceptionSignedIn;
+        var own = world.TickRaiseSignIn(true, stand, .3f) && world.ReceptionSignedIn && world.ReceptionRaisedSignIn && raises == 1;
+        var plainOk = set && before && took && coming && ignored && down && notYet && own;
+        var plain = "before the take nothing to sign in with " + before + "; the plain take is the take's raise " + took + ", a game raise to come keeps it " + coming
+            + "; raised by the take, 1 s at the reader signs nothing in " + ignored + "; down again it is over " + down + ", then the player's own raise signs in at 0.5 s ("
+            + notYet + ", " + own + ", " + raises + " raise)";
+        // A presented take (a stub shot): the take's while the shot runs; over when it closes with nothing raised (a sprint in the flight).
+        var shotOk = true;
+        var shot = "no second world";
+        var w2 = ReceptionWorldAt(roots, profile, template, 1, 237f, "MAP INTERACTION TEST / reception take shot", true, true, out _, out _, out _, out _, out var set2,
+            true, true, true, true);
+        if (w2 != null && w2.ReceptionTerminalPoint(out var screen2, out var turn2) && w2.LoosePhoneWaiting)
+        {
+            Action stubClosed = null;
+            w2.LoosePhonePresenter = (h, closed) => { stubClosed = closed; return true; };
+            w2.SetReceptionRaiseGate(true);
+            var stand2 = ReaderStand(screen2, turn2);
+            var fresh = !w2.ReceptionTakeRaise;
+            var took2 = w2.TakeLoosePhone() && w2.ReceptionTakeRaise;
+            if (stubClosed == null)
+            {
+                // The phone has no model in this build: the presenter is never asked, so nothing more is coming and it ends at once.
+                w2.TickTakeRaise(false, false);
+                shotOk = set2 && fresh && took2 && !w2.ReceptionTakeRaise;
+                shot = "the phone has no model in this build (no shot): the take's raise ends at once with nothing to come " + shotOk;
+            }
+            else
+            {
+                w2.TickTakeRaise(false, false);
+                var runs = w2.ReceptionTakeRaise && !w2.TickRaiseSignIn(true, stand2, 1f);
+                stubClosed();
+                w2.TickTakeRaise(false, false);
+                var over = !w2.ReceptionTakeRaise;
+                var signs2 = w2.TickRaiseSignIn(true, stand2, .5f) && w2.ReceptionSignedIn;
+                shotOk = set2 && fresh && took2 && runs && over && signs2;
+                shot = "a new run starts clean " + fresh + "; a presented take is the take's while its shot runs " + runs + ", over when it closes with nothing raised " + over
+                    + ", then the player's raise signs in " + signs2;
+            }
+        }
+        Check(plainOk && shotOk, label + plain + "; " + shot);
+    }
+
+    // The reader's stand for the raise rows: 0.75 m out from the terminal's screen, on its face's side, at about a standing eye.
+    static Vector3 ReaderStand(Vector3 screen, Quaternion turn)
+    {
+        var ahead = turn * Vector3.forward;
+        ahead.y = 0f;
+        ahead = ahead.sqrMagnitude > 1e-4f ? ahead.normalized : Vector3.forward;
+        return new Vector3(screen.x, screen.y + .2f, screen.z) + ahead * .75f;
     }
 
     static void ReceptionOneDoor(List<GameObject> roots, FrontRoomsLevelProfile profile, StartGroupTemplate template)

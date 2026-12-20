@@ -349,3 +349,6 @@ LEAVE
 HOLD UP THE VISITOR PHONE
 Floor check in progress. The door unlocks after the check.
 FLOOR CHECK IN PROGRESS
+# B3 (声音设计 2026-12-19): captions with a colon, passed to T by FrontRoomsFmod.Caption (FrontRoomsRelaySound.ChaseStart)
+[ELECTRIC CLANG: IT GIVES CHASE]
+[MUFFLED ELECTRIC CLANG: IT GIVES CHASE]
